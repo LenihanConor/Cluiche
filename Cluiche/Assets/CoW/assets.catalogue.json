@@ -229,6 +229,71 @@
         },
         {
             "content_hash": 0,
+            "id": "json.weather_preset_coastal_storm",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/coastal_storm.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_drought",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/drought.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_rain_shadow",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/rain_shadow.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_spring_melt",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/spring_melt.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_winter_snow",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/winter_snow.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.worldshape_archipelago",
             "references": [],
             "scope": "global",

@@ -3,6 +3,7 @@
 // before the step latches its inputs. Biome change and clear-wind apply through WeatherSimulation::SetCellBiome and
 // ClearWindOverrides; preset is drained and logged until Feature 6; state replace until Feature 4.
 #include "WeatherParamTestKit.h"
+#include <utility>
 
 namespace
 {
@@ -137,12 +138,14 @@ TEST_F(WeatherQueueTest, SideStorePayloadsSurviveAFullQueueOfSlotEntries)
     for (uint32_t i = 0; i < 128; ++i)
     {
         CoW::Weather::WeatherPreset p;
-        snprintf(p.id, sizeof(p.id), "preset_%u", i);
-        ASSERT_TRUE(stage.QueuePreset(p)) << i;
+        char label[32];
+        snprintf(label, sizeof(label), "preset_%u", i);
+        p.name.SetText(label);
+        ASSERT_TRUE(stage.QueuePreset(std::move(p))) << i;
     }
     CoW::Weather::WeatherPreset extra;
-    snprintf(extra.id, sizeof(extra.id), "refused");
-    EXPECT_FALSE(stage.QueuePreset(extra));
+    extra.name.SetText("refused");
+    EXPECT_FALSE(stage.QueuePreset(std::move(extra)));
     Step(0);
     EXPECT_GE(Log().IndexOf("preset 'preset_0'"), 0);
     EXPECT_GE(Log().IndexOf("preset 'preset_127'"), 0);
@@ -204,8 +207,8 @@ TEST_F(WeatherQueueTest, RegionForcingWithNoCellsOrOutOfRangeCellsIsHandled)
 TEST_F(WeatherQueueTest, PresetAndStateReplaceAreDrainedInArrivalOrderAndLogged)
 {
     CoW::Weather::WeatherPreset preset;
-    snprintf(preset.id, sizeof(preset.id), "drought");
-    ASSERT_TRUE(stage.QueuePreset(preset));
+    preset.name.SetText("drought");
+    ASSERT_TRUE(stage.QueuePreset(std::move(preset)));
     CoW::Weather::WeatherStateRecord record;
     record.cellCount = 48;
     ASSERT_TRUE(stage.QueueStateReplace(record));

@@ -227,7 +227,7 @@ public:
     bool QueueRegionForcing(const Draoi::HexWorld::Weather::WeatherForcing& forcing,
                             const Dia::Core::Containers::DynamicArray<uint32_t>& cells);
     bool QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex biome);
-    bool QueuePreset(const WeatherPreset& preset);
+    bool QueuePreset(WeatherPreset&& preset);
     bool QueueStateReplace(const WeatherStateRecord& record);
     bool QueueClearWindOverrides();
 

@@ -65,7 +65,7 @@ public:
     bool QueueForcing(const Draoi::HexWorld::Weather::WeatherForcing& f) { return mStage.QueueForcing(f); }
     bool QueueRegionForcing(const Draoi::HexWorld::Weather::WeatherForcing& f, const Dia::Core::Containers::DynamicArray<uint32_t>& cells) { return mStage.QueueRegionForcing(f, cells); }
     bool QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex biome) { return mStage.QueueBiomeChange(cell, biome); }
-    bool QueuePreset(const Weather::WeatherPreset& preset) { return mStage.QueuePreset(preset); }
+    bool QueuePreset(Weather::WeatherPreset&& preset) { return mStage.QueuePreset(std::move(preset)); }
     bool QueueStateReplace(const Weather::WeatherStateRecord& record) { return mStage.QueueStateReplace(record); }
     bool QueueClearWindOverrides() { return mStage.QueueClearWindOverrides(); }
 

@@ -1,0 +1,14 @@
+{
+    "format": "cow.weather_preset",
+    "version": 1,
+    "name": "spring_melt",
+    "season": "Spring",
+    "selectors": {
+        "high": { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "low":  { "op": "<",  "slot": "terrain", "field": "elevation", "value": 0.6 }
+    },
+    "fills": [
+        { "field": "snowPack", "value": 0.8, "where": "high" },
+        { "field": "snowPack", "value": 0.0, "where": "low" }
+    ]
+}

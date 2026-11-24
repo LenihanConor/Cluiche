@@ -1,14 +1,12 @@
-// Placeholder payload of a Preset queue entry. WeatherPreset / ApplyPreset belong to plan Feature 6 and do not exist
-// yet; this keeps the queue entry kind and its slot so Feature 6 replaces the struct and fills in the apply branch.
+// The weather preset type lives in Draoi (pure sim code); CoW queues it by value (it is move-only).
 #pragma once
+
+#include <DraoiHexWorldWeather/WeatherPreset.h>
 
 namespace CoW {
 namespace Weather {
 
-struct WeatherPreset
-{
-    char id[64] = {};
-};
+using WeatherPreset = Draoi::HexWorld::Weather::WeatherPreset;
 
 } // namespace Weather
 } // namespace CoW

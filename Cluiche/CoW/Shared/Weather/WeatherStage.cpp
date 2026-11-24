@@ -269,7 +269,7 @@ void WeatherHooks::ApplyEntry(WeatherSimulation& working, WeatherLatch&, const W
     case EntryKind::kPreset:
         // Plan Feature 6 owns WeatherPreset and ApplyPreset; the kind and slot are in place for it.
         DIA_LOG_WARNING(kLogChannel, "WTH: preset '%s' drained but not applied (preset support is Feature 6)",
-                        side.Get(entry.slot).preset.id);
+                        side.Get(entry.slot).preset.name.AsCStr());
         break;
     case EntryKind::kStateReplace:
         DIA_LOG_WARNING(kLogChannel, "WTH: state replace drained but not applied (state restore is Feature 4)");
@@ -469,12 +469,12 @@ bool WeatherStage::QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex b
     return Push(entry, false);
 }
 
-bool WeatherStage::QueuePreset(const WeatherPreset& preset)
+bool WeatherStage::QueuePreset(WeatherPreset&& preset)
 {
     WeatherEntry entry;
     entry.kind = EntryKind::kPreset;
     entry.slot = hooks.side.Acquire();
-    hooks.side.Get(entry.slot).preset = preset;
+    hooks.side.Get(entry.slot).preset = std::move(preset);
     return Push(entry, true);
 }
 
