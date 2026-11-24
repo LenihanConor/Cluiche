@@ -113,6 +113,12 @@
     <ClInclude Include="Testing\WeatherTestFixtures.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="WeatherPreset.h" />
+    <ClInclude Include="WeatherPresetApply.h" />
+    <ClInclude Include="InlandDirection.h" />
+    <ClInclude Include="Testing\WeatherTestTerrains.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -163,6 +169,12 @@
     <ClCompile Include="WeatherSimulation.cpp" />
     <ClCompile Include="WeatherPipeline.cpp" />
     <ClCompile Include="WindDirection.cpp" />
+    <ClCompile Include="WeatherPreset.cpp" />
+    <ClCompile Include="WeatherPresetApply.cpp" />
+    <ClCompile Include="InlandDirection.cpp" />
+    <ClCompile Include="Testing\WeatherTestTerrains.cpp">
+      <Filter>Testing</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md">

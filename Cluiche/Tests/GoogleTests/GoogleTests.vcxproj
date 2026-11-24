@@ -1421,6 +1421,9 @@
     <ClCompile Include="CoW\Weather\TestWeatherPendingSave.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\WeatherSaveFields.cpp" />
     <ClCompile Include="..\..\CoW\Modules\Weather\WeatherSaveParticipant.cpp" />
+    <ClCompile Include="Draoi\TestWeatherPreset.cpp" />
+    <ClCompile Include="Draoi\TestWeatherPresetApply.cpp" />
+    <ClCompile Include="Draoi\TestWeatherRegression.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

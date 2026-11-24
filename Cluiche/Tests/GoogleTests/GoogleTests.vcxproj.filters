@@ -3438,5 +3438,14 @@
     <ClCompile Include="..\..\CoW\Modules\Weather\WeatherSaveParticipant.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherPreset.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherPresetApply.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherRegression.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
