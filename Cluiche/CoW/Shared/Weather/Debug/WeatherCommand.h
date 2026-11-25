@@ -89,11 +89,14 @@ struct WeatherCommandContext
 {
     uint32_t cellCount = 0;
 
-    // Selector/region name -> resolved cell list (false = unknown or failed to resolve).
+    // Selector/region name -> resolved cell list (false = unknown or failed to resolve). `cells` arrives empty with
+    // capacity cellCount (a default DynamicArray has capacity 0, so the parser reserves before calling).
     typedef std::function<bool(const char* name, Dia::Core::Containers::DynamicArray<uint32_t>& cells)> SelectorResolver;
     SelectorResolver resolveSelector;
 
-    // Preset name exists? On failure (false), lists the available names in `availableNames`.
+    // Preset name exists? On failure (false), lists the available names in `availableNames` (empty, capacity
+    // kMaxPresetNames).
+    static constexpr uint32_t kMaxPresetNames = 32;
     typedef std::function<bool(const char* name, Dia::Core::Containers::DynamicArray<Dia::Core::Containers::String64>& availableNames)> PresetChecker;
     PresetChecker checkPreset;
 

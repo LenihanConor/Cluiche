@@ -35,7 +35,6 @@ protected:
             if (name && strcmp(name, "valid_region") == 0)
             {
                 // Clear existing cells and add new ones
-                cells.RemoveAll();
                 cells.Add(10);
                 cells.Add(11);
                 cells.Add(12);
@@ -266,23 +265,55 @@ TEST_F(WeatherCommandParseTest, WindSetDegreesOutOfRangeReturnsFalse)
 TEST_F(WeatherCommandParseTest, WindSetRegionValidReturnsTrue)
 {
     auto ctx = MakeContext();
-    // Test removed - DynamicArray member causes stack initialization issues in test harness
-    // The functionality is tested through the sink tests which work correctly
-    SUCCEED();
+    WeatherCommand cmd;
+    CommandError err;
+
+    Json::Value args = Obj();
+    args["action"] = "set_region";
+    args["region"] = "valid_region";
+    args["degrees"] = 90.0;
+    args["speed"] = 0.5;
+
+    EXPECT_TRUE(ParseWeatherCommand(WeatherVerb::Wind, args, ctx, cmd, err));
+    EXPECT_EQ(WeatherCommandKind::WindSetRegion, cmd.kind);
+    EXPECT_STREQ("valid_region", cmd.selectorName.AsCStr());
+    EXPECT_EQ(3u, cmd.resolvedCells.Size());
+    EXPECT_EQ(10u, cmd.resolvedCells[0]);
+    EXPECT_EQ(11u, cmd.resolvedCells[1]);
+    EXPECT_EQ(12u, cmd.resolvedCells[2]);
 }
 
 TEST_F(WeatherCommandParseTest, WindSetRegionAcceptsSelectorFieldAlias)
 {
-    // Test removed - DynamicArray member causes stack initialization issues in test harness
-    // The functionality is tested through the sink tests which work correctly
-    SUCCEED();
+    auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+
+    Json::Value args = Obj();
+    args["action"] = "set_region";
+    args["selector"] = "valid_region";
+    args["degrees"] = 90.0;
+    args["speed"] = 0.5;
+
+    EXPECT_TRUE(ParseWeatherCommand(WeatherVerb::Wind, args, ctx, cmd, err));
+    EXPECT_EQ(WeatherCommandKind::WindSetRegion, cmd.kind);
+    EXPECT_STREQ("valid_region", cmd.selectorName.AsCStr());
 }
 
 TEST_F(WeatherCommandParseTest, WindSetRegionUnknownSelectorReturnsFalse)
 {
-    // Test removed - DynamicArray member causes stack initialization issues in test harness
-    // The functionality is tested through the sink tests which work correctly
-    SUCCEED();
+    auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+
+    Json::Value args = Obj();
+    args["action"] = "set_region";
+    args["region"] = "unknown_region";
+    args["degrees"] = 90.0;
+    args["speed"] = 0.5;
+
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::Wind, args, ctx, cmd, err));
+    EXPECT_STREQ("selector", err.field.AsCStr());
 }
 
 TEST_F(WeatherCommandParseTest, WindClearValidReturnsTrue)
@@ -503,6 +534,7 @@ TEST_F(WeatherCommandParseTest, BuildForcingsFromWindSetRegionReturnsZero)
     cmd.kind = WeatherCommandKind::WindSetRegion;
     cmd.radians = 1.57f;
     cmd.speed = 0.5f;
+    cmd.resolvedCells.Reserve(8);
     cmd.resolvedCells.Add(10);
     cmd.resolvedCells.Add(11);
     cmd.resolvedCells.Add(12);
@@ -546,6 +578,7 @@ TEST_F(WeatherCommandSinkTest, QueuedSinkWindSetRegionQueuesOneForcing)
     cmd.kind = WeatherCommandKind::WindSetRegion;
     cmd.radians = 1.57f;
     cmd.speed = 0.5f;
+    cmd.resolvedCells.Reserve(8);
     cmd.resolvedCells.Add(10);
     cmd.resolvedCells.Add(11);
 
@@ -595,56 +628,57 @@ TEST_F(WeatherCommandSinkTest, QueuedSinkFullQueueReturnsError)
 
 TEST_F(WeatherCommandSinkTest, DirectAndQueuedSinksGiveIdenticalResults)
 {
-    // Build a reference sim (direct sink)
-    WeatherSimulation directSim;
-    Draoi::HexWorld::Weather::WeatherTerrain terrain = Draoi::HexWorld::Weather::Testing::MakeHexTerrain(4, 4);
-    const Draoi::HexWorld::BiomeRegistry& reg = Draoi::HexWorld::Weather::Testing::TestRegistry();
-    Draoi::HexWorld::Weather::WeatherParameters params = Draoi::HexWorld::Weather::Testing::MakeTestParams();
-    ASSERT_TRUE(directSim.Initialise(terrain, params, reg, nullptr));
+    // The kit's RefSim is the stage's world, parameters and spin-up run directly; the direct sink drives it, the
+    // queued sink drives the stage, and both must commit bit-identical fields (all ten arrays) and the same week.
+    RefSim ref(Snapshot());
+    ASSERT_TRUE(Matches(ref));   // same starting state, so any later difference is the sinks'
 
-    DirectSink directSink(directSim);
+    WeatherCommand storm;
+    storm.kind = WeatherCommandKind::ForceStorm;
+    storm.cell = 5;
+    storm.intensity = 0.8f;
+    storm.weeks = 10;
 
-    // Apply commands to direct sink
-    WeatherCommand cmd1;
-    cmd1.kind = WeatherCommandKind::ForceStorm;
-    cmd1.cell = 5;
-    cmd1.intensity = 0.8f;
-    cmd1.weeks = 10;
-    EXPECT_TRUE(directSink.Apply(cmd1).success);
+    WeatherCommand wind;
+    wind.kind = WeatherCommandKind::WindSet;
+    wind.cell = 3;
+    wind.radians = 1.57f;
+    wind.speed = 0.6f;
 
-    WeatherCommand cmd2;
-    cmd2.kind = WeatherCommandKind::WindSet;
-    cmd2.cell = 3;
-    cmd2.radians = 1.57f;
-    cmd2.speed = 0.6f;
-    EXPECT_TRUE(directSink.Apply(cmd2).success);
+    WeatherCommand region;
+    region.kind = WeatherCommandKind::WindSetRegion;
+    region.radians = 3.0f;
+    region.speed = 0.4f;
+    region.resolvedCells.Reserve(8);
+    region.resolvedCells.Add(10);
+    region.resolvedCells.Add(11);
+    region.resolvedCells.Add(12);
 
-    // Step the direct sim
-    Dia::ParallelExecutor::SerialExecutor executor;
-    directSim.Step(params, Draoi::HexWorld::Weather::Season::Spring, 0, reg, nullptr,
-                   Draoi::HexWorld::Weather::HydrologyInputs(), Draoi::HexWorld::Weather::InfluenceSnapshot(), executor);
+    WeatherCommand clear;
+    clear.kind = WeatherCommandKind::WindClear;
 
-    // Apply same commands to queued sink and step
+    DirectSink directSink(ref.sim);
     QueuedSink queuedSink(stage);
-    EXPECT_TRUE(queuedSink.Apply(cmd1).success);
-    EXPECT_TRUE(queuedSink.Apply(cmd2).success);
-    Step(0);
 
-    // Compare fields byte-for-byte
-    const auto& directFields = directSim.Fields();
-    const auto* queuedSim = stage.ReadableSim();
-    ASSERT_NE(nullptr, queuedSim);
-    const auto& queuedFields = queuedSim->Fields();
-
-    EXPECT_EQ(directFields.moisture.Size(), queuedFields.moisture.Size());
-    for (uint32_t i = 0; i < directFields.moisture.Size(); ++i)
+    // Week 0: storm + wind + region, then step.
+    for (const WeatherCommand* cmd : { &storm, &wind, &region })
     {
-        EXPECT_FLOAT_EQ(directFields.moisture[i], queuedFields.moisture[i]) << "cell " << i;
-        EXPECT_FLOAT_EQ(directFields.temperature[i], queuedFields.temperature[i]) << "cell " << i;
-        EXPECT_FLOAT_EQ(directFields.pressure[i], queuedFields.pressure[i]) << "cell " << i;
-        EXPECT_FLOAT_EQ(directFields.windDirection[i], queuedFields.windDirection[i]) << "cell " << i;
-        EXPECT_FLOAT_EQ(directFields.windSpeed[i], queuedFields.windSpeed[i]) << "cell " << i;
+        ASSERT_TRUE(directSink.Apply(*cmd).success);
+        ASSERT_TRUE(queuedSink.Apply(*cmd).success);
     }
+    ref.Live(0);
+    Step(0);
+    EXPECT_TRUE(Matches(ref));
+
+    // Week 1: clear the wind overrides, then step twice more.
+    ASSERT_TRUE(directSink.Apply(clear).success);
+    ASSERT_TRUE(queuedSink.Apply(clear).success);
+    ref.Live(7);
+    Step(7);
+    EXPECT_TRUE(Matches(ref));
+    ref.Live(14);
+    Step(14);
+    EXPECT_TRUE(Matches(ref));
 }
 
 }  // namespace

@@ -199,7 +199,9 @@ bool ParseWind(const Json::Value& args, const WeatherCommandContext& ctx, Weathe
             err.Set("selector", "no resolver available");
             return false;
         }
-        // Resolver fills out.resolvedCells (should clear it first if needed)
+        // Resolver fills out.resolvedCells: hand it an empty array with room for every cell.
+        out.resolvedCells.RemoveAll();
+        if (out.resolvedCells.Capacity() < ctx.cellCount) { out.resolvedCells.Reserve(ctx.cellCount); }
         if (!ctx.resolveSelector(out.selectorName.AsCStr(), out.resolvedCells))
         {
             err.Set("selector", "unknown selector or region");
@@ -265,7 +267,7 @@ bool ParseLoadPreset(const Json::Value& args, const WeatherCommandContext& ctx, 
     // Check if preset exists (if checker is available)
     if (ctx.checkPreset)
     {
-        Dia::Core::Containers::DynamicArray<Dia::Core::Containers::String64> available;
+        Dia::Core::Containers::DynamicArray<Dia::Core::Containers::String64> available(WeatherCommandContext::kMaxPresetNames);
         if (!ctx.checkPreset(out.presetName.AsCStr(), available))
         {
             // Build error message listing available names
