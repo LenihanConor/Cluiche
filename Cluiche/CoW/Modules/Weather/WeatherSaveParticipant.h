@@ -31,6 +31,8 @@ public:
         return true;
     }
     bool IsConfigured() const { return mConfigured; }
+    // The record spec (null until ConfigureSchema succeeded); `cow.weather.state import` validates against it.
+    const WorldStep::RecordSpec* Spec() const { return mConfigured ? &mSpec : nullptr; }
 
     void     Serialize(Dia::SaveGame::SaveContext& ctx) const override;
     bool     Validate(Dia::SaveGame::LoadContext& ctx) const override;

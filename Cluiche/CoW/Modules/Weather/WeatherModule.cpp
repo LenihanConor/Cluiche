@@ -56,6 +56,28 @@ private:
 
 namespace {
 
+// Registration surface over the SimQueryHostModule, so every name is also announced to the Main-side DebugServer.
+class SimQueryModuleAdapter : public Debug::ISimCommandHost
+{
+public:
+    explicit SimQueryModuleAdapter(Cluiche::AppFlow::SimQueryHostModule& host) : mHost(host) {}
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterQuery(name.AsChar(), help, handler);
+    }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterCommand(name.AsChar(), help, handler);
+    }
+    bool Unregister(const Dia::Core::StringCRC& name, Debug::EntryKind) override
+    {
+        mHost.UnregisterQuery(name.AsChar());
+        return true;
+    }
+private:
+    Cluiche::AppFlow::SimQueryHostModule& mHost;
+};
+
 // `ref` is a catalogue alias (registered by AssetServiceModule::DoStart, after every OnConfigure) or a literal path.
 // The one sanctioned PathStore read, same precedent as WorldGenerationModule's rules sidecar. Resolved at read time.
 std::string ResolveRef(const std::string& ref)
@@ -98,6 +120,8 @@ WeatherModule::WeatherModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
 {
     mSaveParticipant = std::make_unique<Weather::WeatherSaveParticipant>(mStage);
+    mCommands.SetRecordSpecSource([this]() { return mSaveParticipant->Spec(); });
+    mCommands.SetLayersRegisteredSource([this]() { return mLayers.IsRegistered(); });
 }
 
 WeatherModule::~WeatherModule() {}
@@ -343,9 +367,12 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         if (mWorldGen->AreBiomesLoaded()) { mStage.SetRegistry(&mWorldGen->GetBiomeRegistry()); }
         TryLoadParameters();
         RebuildCellFields();
+        RefreshRegionIds();
         mStage.OnWorldComplete(mWorldGen->GetWorldRevision());
         mLayersPending = true;
+        mCommandsPending = true;
         TryRegisterLayers();
+        TryRegisterCommands();
     }
     DIA_LOG_INFO(Weather::kLogChannel, "WeatherModule: stage '%s' registered", World::StageId(World::kWeather).c_str());
     return StartResult::kReady;
@@ -426,6 +453,7 @@ void WeatherModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     mWatcher.Update();
     mStage.Update();
     TryRegisterLayers();
+    TryRegisterCommands();
 #ifdef DIA_DEBUG
     // The schema service stream publishes after start: hand it to the overlay when it appears (ramp resolves at next draw).
     if (!mUseTestHosts && mOverlay.IsRegistered() && mSchemaReader.IsConnected() && mSchemaReader.IsAvailable())
@@ -438,9 +466,81 @@ void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded()) { mStage.SetRegistry(&mWorldGen->GetBiomeRegistry()); }
     TryLoadParameters();
     RebuildCellFields();
+    RefreshRegionIds();
     mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so register (and report Degraded) after it
     mLayersPending = true;
+    mCommandsPending = true;
     TryRegisterLayers();
+    TryRegisterCommands();
+}
+
+// Per-cell region ids of the current world (one byte per cell, in cell order), for `find droughts`. Only when the
+// module reads the world itself; a test-hosts run keeps whatever the test wired.
+void WeatherModule::RefreshRegionIds()
+{
+    if (mWorldGen == nullptr) { return; }
+    mRegionIds.clear();
+    const Draoi::HexWorld::WorldStructure* world = mWorldGen->GetCurrentWorld();
+    if (world != nullptr && world->CellCount() > 0)
+    {
+        const Draoi::HexWorld::Cell* cells = world->Cells();
+        const int count = world->CellCount();
+        mRegionIds.reserve(static_cast<size_t>(count));
+        for (int i = 0; i < count; ++i) { mRegionIds.push_back(cells[i].region); }
+    }
+    mCommands.SetRegionIds(mRegionIds.empty() ? nullptr : mRegionIds.data());
+}
+
+// Registers the seven cow.weather names once a world was announced and a SimQueryHost exists (DoUpdate retries until it
+// does). All-or-nothing: a refusal leaves no name registered, logs one Error (the SimCommandSet's) and sets the stage
+// Degraded naming the entry. Registered names are not re-registered per world (the handlers read the live stage), so a
+// new world only retries a registration that failed.
+void WeatherModule::TryRegisterCommands()
+{
+    if (!mCommandsPending) { return; }
+    Debug::ISimCommandHost* host = nullptr;
+    if (mUseTestHosts)
+    {
+        host = mTestHosts.commandHost;
+    }
+    else
+    {
+        Cluiche::AppFlow::SimQueryHostModule* queryHost = mSimQueryRef.Get();
+        if (queryHost == nullptr) { return; }
+        if (!mCommandHostAdapter) { mCommandHostAdapter = std::make_unique<SimQueryModuleAdapter>(*queryHost); }
+        host = mCommandHostAdapter.get();
+    }
+    if (host == nullptr) { return; }
+    mCommandsPending = false;
+    if (!mCommands.IsRegistered())
+    {
+        if (mOwnedSource)
+        {
+            // save_defaults: the production sidecar read and write (the file the source reads).
+            mCommands.SetSidecarIO(
+                [this](std::string& text, std::string& path) {
+                    path = ResolveRef(mSidecarRef);
+                    std::string error;
+                    return ReadRef(mSidecarRef, text, error);
+                },
+                [this](const std::string& text) {
+                    std::ofstream out(ResolveRef(mSidecarRef), std::ios::binary | std::ios::trunc);
+                    out << text;
+                    return out.good();
+                });
+        }
+        if (!mCommands.Register(*host))
+        {
+            mCommandsDegraded = true;
+            mStage.ReportDegradedCause(mCommands.FailedEntry());
+            return;
+        }
+    }
+    if (mCommandsDegraded)
+    {
+        mCommandsDegraded = false;
+        if (!mLayersDegraded) { mStage.ClearDegradedCause(); }
+    }
 }
 
 // The readers are stateless over the stage (they read committed arrays by cell index), so a rebuild is Clear + Register;
@@ -498,7 +598,7 @@ void WeatherModule::TryRegisterLayers()
     (void)overlayId;
     if (failed == nullptr)
     {
-        if (mLayersDegraded) { mStage.ClearDegradedCause(); }
+        if (mLayersDegraded && !mCommandsDegraded) { mStage.ClearDegradedCause(); }
         mLayersDegraded = false;
     }
     else
@@ -543,9 +643,14 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
 #endif
     mDetails.Unregister();
     mLayers.Unregister();
+    mCommands.Unregister();   // before the adapter and the host go
+    mCommandHostAdapter.reset();
+    if (mWorldGen != nullptr) { mCommands.SetRegionIds(nullptr); mRegionIds.clear(); }
     mCellFields.Clear();
     mLayersPending = false;
     mLayersDegraded = false;
+    mCommandsPending = false;
+    mCommandsDegraded = false;
     mRegistered = false;
     mParamsAttempted = false;
     mSchemaAttempted = false;

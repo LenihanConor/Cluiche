@@ -233,6 +233,8 @@ public:
     bool LoadParameters(IWeatherSidecarSource& source, const std::vector<Json::Value>& packs, ParamError& err);
     const WeatherParameterStore& Parameters() const { return hooks.store; }
     uint64_t ParametersHash() const { return hooks.store.Hash(); }
+    // The live parameter file for cow.weather.params (null until loaded; replaced by a Load, so re-fetch after one).
+    Dia::Attribute::ParameterFile* ParameterFile() { return hooks.store.File(); }
 
     // ---- queue API (SimPU, any time; entries apply in arrival order at the next Capture, before the step latches) ----
     // false = refused: invalid (err names the key; nothing queued) or the 128-entry queue is full (one Warning, Degraded).

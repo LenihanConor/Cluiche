@@ -1452,6 +1452,8 @@
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherQueries.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherQueries.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCommands.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherCommandHandlers.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

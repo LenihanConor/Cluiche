@@ -19,11 +19,13 @@
 #include <Shared/Weather/WeatherStage.h>
 #include <Modules/Weather/WeatherSaveParticipant.h>
 #include <Modules/Plumbing/SaveLoadModule.h>
+#include <Modules/SimQueryHostModule.h>
 #include <Modules/CellLayersModule.h>
 #include <Modules/WeatherDebug/WeatherCellFields.h>
 #include <Modules/WeatherDebug/WeatherLayerRegistration.h>
 #include <Modules/WeatherDebug/WeatherLayerSource.h>
 #include <Modules/WeatherDebug/WeatherCellDetails.h>
+#include <Modules/WeatherDebug/WeatherCommands.h>
 #include <Modules/WeatherDebug/WeatherWindOverlay.h>
 #include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
@@ -63,6 +65,10 @@ public:
     const WeatherDebug::WeatherLayerRegistration& GetLayers() const { return mLayers; }
     const WeatherDebug::IWeatherLayerSource& GetLayerSource() const { return mLayerSource; }
     const WeatherDebug::WeatherCellDetails& GetCellDetails() const { return mDetails; }
+    // The sim-hosted cow.weather.* commands. The host stage (S-2.5) wires the seams it owns through this: the precipitation
+    // history, the selector resolver, the preset source and the day provider.
+    WeatherDebug::WeatherCommands& GetCommands() { return mCommands; }
+    bool CommandsRegistered() const { return mCommands.IsRegistered(); }
 #ifdef DIA_DEBUG
     WeatherDebug::WeatherWindOverlay& GetWindOverlay() { return mOverlay; }
 #endif
@@ -101,6 +107,7 @@ public:
         const Dia::ValueSchema::ValueSchemaRegistry* schema = nullptr;   // null: no save schema is configured from hosts
         Dia::CellLayers::CellLayerRegistry* layerRegistry = nullptr;     // null: the cell layers are not registered
         const Dia::Graphics::CellGridDesc* layerGrid = nullptr;          // the shared hex grid's desc (with layerRegistry)
+        Debug::ISimCommandHost* commandHost = nullptr;                   // null: the cow.weather commands are not registered
     };
     void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
 
@@ -126,6 +133,8 @@ private:
     void TryLoadParameters();   // once per start, as soon as the stage has a biome registry
     void RebuildCellFields();   // WorldCellFields slot 'weather': cleared, then filled (a world was announced)
     void TryRegisterLayers();   // after a world was announced, as soon as the layer registry and the shared grid exist
+    void TryRegisterCommands(); // after a world was announced, as soon as a SimQueryHost exists (all-or-nothing)
+    void RefreshRegionIds();    // per-cell region ids of the current world, for `find droughts`
 
     std::unique_ptr<WorldGenAdapter> mAdapter;
     std::unique_ptr<LauncherAdapter> mLauncherAdapter;
@@ -168,6 +177,13 @@ private:
 #ifdef DIA_DEBUG
     WeatherDebug::WeatherWindOverlay mOverlay{mLayerSource};
 #endif
+    // Task 15a: the seven cow.weather names. The adapter is declared first so it outlives the registration (the set
+    // unregisters through it, in DoStop and in the destructor).
+    std::unique_ptr<Debug::ISimCommandHost> mCommandHostAdapter;
+    WeatherDebug::WeatherCommands mCommands{mStage};
+    std::vector<Draoi::HexWorld::RegionId> mRegionIds;
+    bool mCommandsPending = false;     // a world was announced and the commands are not registered yet
+    bool mCommandsDegraded = false;    // this module set the stage's Degraded cause (a command registration failed)
     Weather::WindOverlayConfig mOverlayConfig;
     bool mOverlayConfigValid = true;
     bool mLayersPending = false;     // a world was announced and the layers are not registered for it yet
@@ -185,6 +201,7 @@ private:
     Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryRef{this};   // soft: absent means no commands
     Dia::ApplicationFlow::ModuleRef<SaveLoadModule> mSaveLoadRef{this};   // soft: absent means nothing is registered
     Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule> mDeferredRef{this};   // spin-up capped launcher (WorldStepModule already hard-depends on it)
 };

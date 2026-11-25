@@ -3543,5 +3543,11 @@
     <ClCompile Include="CoW\Weather\TestWeatherQueries.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCommands.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherCommandHandlers.cpp">
+      <Filter>CoW\Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

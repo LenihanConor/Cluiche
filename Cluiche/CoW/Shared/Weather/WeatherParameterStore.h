@@ -61,6 +61,10 @@ public:
     // must outlive the store's use (Reload reads the source again).
     bool Load(IWeatherSidecarSource& source, const Draoi::HexWorld::BiomeRegistry& registry, ParamError& err);
     bool IsLoaded() const { return mLoaded; }
+    // The live ParameterFile for the kit's ParamCommandHelper (cow.weather.params). Null until loaded. The pointer is
+    // replaced by a Load (never by Reload/Set), so a holder must re-fetch it after any Load. Read access only: changes
+    // go through Set/ApplyPack/Reload above.
+    Dia::Attribute::ParameterFile* File() { return mLoaded ? mFile.get() : nullptr; }
 
     void Snapshot(Draoi::HexWorld::Weather::WeatherParameters& out) const;
     uint64_t Hash() const;
