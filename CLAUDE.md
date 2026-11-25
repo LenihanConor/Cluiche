@@ -207,7 +207,7 @@ Header: `**Spec:** @path` and `**Status:** In Progress | Done` (no dates — git
 When delegating plan tasks to subagents, follow `.claude/skills/dispatch.md`. Key rules:
 
 - **Link code, inline decisions** — subagents start with zero conversation history. Spec excerpts, design decisions, acceptance criteria and constraints must be in the prompt; code and signatures are linked (file + symbol, taken from the file at dispatch time), not pasted. Never say "read the plan."
-- **Two-stage verification** — after a subagent reports DONE, check (1) spec compliance and (2) code quality before marking the task complete.
+- **Mechanical gate, then two-stage verification** — after a subagent reports DONE, first run the dispatch.md Stage 0 gate (grep for disabled/hollow tests, claimed vs. per-shard test counts, committed files, project wiring), then check (1) spec compliance and (2) code quality before marking the task complete.
 - **Model matches task** — haiku for mechanical edits, sonnet for standard implementation, opus for architecture/debugging.
 - **Parallel only when independent** — different files, no shared headers/vcxproj, no output dependencies.
 - **BLOCKED triggers debugging** — if a subagent reports BLOCKED, enter the debug skill or fix the plan before re-dispatching.

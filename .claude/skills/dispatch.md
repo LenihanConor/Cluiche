@@ -134,6 +134,16 @@ Choose the model based on the task, per the Plan Workflow model guide:
 
 When a subagent reports DONE, the orchestrator performs two checks — from the compact change list, not a full diff (see § Compact Reporting) — before marking the task complete. These two stages run per task, immediately, regardless of whether the build/test step is batched:
 
+### Stage 0 — Mechanical Gate (always first, cheap)
+
+Run these greps/checks before reading anything; any hit means the task is NOT accepted until explained or fixed:
+- **No disabled or hollowed-out tests** in the test files the task touched: grep for `DISABLED_`, bare `SUCCEED()`, `GTEST_SKIP`, and comments like "Test removed" / "skipped" / "TODO test". A test that was in the brief or the agent's claimed count must still exist and assert something.
+- **Claimed vs. reported counts**: the number of tests the agent says it wrote (`grep -c "^TEST"` on the files) must match the `[==========] N tests ... ran` lines summed over every shard, and every shard must show `[  PASSED  ]` with exit 0. A DONE report with a single sample test line and no per-shard totals is incomplete.
+- **Committed files**: `git show --stat HEAD` lists every new file (new files under a `Debug/` folder need `git add -f`), and no unrelated dirty files were staged (`.claude/settings.local.json`, `out/`, other specs).
+- **Project wiring**: new `.cpp` files appear in the intended project(s) with correct relative paths, and no new `ProjectReference` was added unasked.
+
+This is a heuristic gate, not the review: it only catches patterns we already know. It does not replace Stage 1; for any acceptance criterion that carries real weight (an equivalence, a determinism or a bit-identical claim), skim the test body and confirm it asserts the whole claim, not a subset. Where possible these patterns also belong in `dia docs precommit`'s forbidden-pattern checks so they are enforced at commit time.
+
 ### Stage 1 — Spec Compliance
 - Does the output match the acceptance criteria from the spec?
 - Are all requirements addressed, not just the easy ones?
