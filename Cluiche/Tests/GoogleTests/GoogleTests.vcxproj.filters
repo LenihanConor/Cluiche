@@ -310,6 +310,9 @@
     <Filter Include="Tests\GoogleTests\CoW\Weather">
       <UniqueIdentifier>{b3e358bc-04bc-43eb-bb4f-d3e99d376b7a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Weather">
+      <UniqueIdentifier>{5d6bfc59-edec-4a77-b311-f9180c3ca366}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3470,6 +3473,18 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherCellDetails.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\StormDetector.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\DroughtDetector.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\ExplainCell.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -59,6 +59,9 @@
     <ClCompile Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp" />
     <ClCompile Include="Shared\Weather\Debug\WeatherCommand.cpp" />
     <ClCompile Include="Shared\Weather\Debug\WeatherCommandSink.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\StormDetector.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\DroughtDetector.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\ExplainCell.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -124,6 +127,9 @@
     <ClInclude Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.h" />
     <ClInclude Include="Shared\Weather\Debug\WeatherCommand.h" />
     <ClInclude Include="Shared\Weather\Debug\WeatherCommandSink.h" />
+    <ClInclude Include="Shared\Weather\Debug\StormDetector.h" />
+    <ClInclude Include="Shared\Weather\Debug\DroughtDetector.h" />
+    <ClInclude Include="Shared\Weather\Debug\ExplainCell.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
