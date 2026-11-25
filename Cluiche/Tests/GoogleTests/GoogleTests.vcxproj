@@ -1415,6 +1415,7 @@
     <ClCompile Include="CoW\Weather\TestWeatherParameters.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherQueue.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\WeatherParameterStore.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherEdgeCases.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherSaveFields.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherSaveParticipant.cpp" />
@@ -1425,8 +1426,13 @@
     <ClCompile Include="Draoi\TestWeatherPresetApply.cpp" />
     <ClCompile Include="Draoi\TestWeatherRegression.cpp" />
     <ClCompile Include="Draoi\TestWeatherLapse.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\CoW\CoW.vcxproj">
+      <Project>{2D30FBC3-28AE-54DF-910F-2F8404FA551F}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">
       <Project>{C3D4E5F6-A7B8-9012-CDEF-012345678901}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

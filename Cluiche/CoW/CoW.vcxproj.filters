@@ -49,6 +49,9 @@
     <Filter Include="Debug">
       <UniqueIdentifier>{b8d73d7c-5eca-4cdb-855f-2778ab974883}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Weather\Debug">
+      <UniqueIdentifier>{82d10cfe-9149-4684-8687-fe74927a23dd}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -147,6 +150,9 @@
     </ClCompile>
     <ClCompile Include="Modules\Weather\WeatherSaveParticipant.cpp">
       <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp">
+      <Filter>Weather\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -326,6 +332,12 @@
     </ClInclude>
     <ClInclude Include="Modules\Weather\WeatherSaveParticipant.h">
       <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\Debug\IPrecipitationHistory.h">
+      <Filter>Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.h">
+      <Filter>Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

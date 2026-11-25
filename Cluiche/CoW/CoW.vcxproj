@@ -56,6 +56,7 @@
     <ClCompile Include="Shared\Weather\WeatherParameterStore.cpp" />
     <ClCompile Include="Shared\Weather\WeatherSaveFields.cpp" />
     <ClCompile Include="Modules\Weather\WeatherSaveParticipant.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -117,6 +118,8 @@
     <ClInclude Include="Shared\Weather\WeatherSideStore.h" />
     <ClInclude Include="Shared\Weather\WeatherSaveFields.h" />
     <ClInclude Include="Modules\Weather\WeatherSaveParticipant.h" />
+    <ClInclude Include="Shared\Weather\Debug\IPrecipitationHistory.h" />
+    <ClInclude Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
@@ -272,11 +275,17 @@
     <ProjectReference Include="..\..\Dia\DiaCellLayers\DiaCellLayers.vcxproj">
       <Project>{F0B823EA-731E-5CE5-AC88-4DF3B45C6977}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaCellHistory\DiaCellHistory.vcxproj">
+      <Project>{4C0FE742-1308-4AF7-B068-FC624891E7A6}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiHexWorld\DraoiHexWorld.vcxproj">
       <Project>{6B1C3E52-9A47-4D8F-B2E0-5C7A1F3D9E84}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiHexWorldTerrain\DraoiHexWorldTerrain.vcxproj">
       <Project>{7E2D4F63-AB58-4E90-C3F1-6D8B2A4E0F95}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Draoi\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
+      <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiGameSpeed\DraoiGameSpeed.vcxproj">
       <Project>{9A3E5C74-BC69-4FA1-D402-7E9C3B5F1A06}</Project>

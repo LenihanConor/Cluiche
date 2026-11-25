@@ -301,6 +301,9 @@
     <Filter Include="CoWWeather">
       <UniqueIdentifier>{5a4ec01e-ca10-4d72-acea-7c8ce9008ba3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW\Weather">
+      <UniqueIdentifier>{19174eee-7095-4515-a38d-891aa99798e4}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3449,6 +3452,9 @@
     </ClCompile>
     <ClCompile Include="Draoi\TestWeatherLapse.cpp">
       <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp">
+      <Filter>CoW\Weather</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
