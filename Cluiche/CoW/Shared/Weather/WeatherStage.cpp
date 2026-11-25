@@ -299,6 +299,23 @@ namespace
         return static_cast<float>(static_cast<uint8_t>(
             static_cast<const Draoi::HexWorld::Weather::WeatherTerrain*>(ctx)->waterSource[c]));
     }
+    float TerrainBiomeIndex(const void* ctx, uint32_t c)
+    {
+        return static_cast<float>(static_cast<const Draoi::HexWorld::Weather::WeatherTerrain*>(ctx)->biome[c]);
+    }
+
+    // biome.tag.<name>: one context per registry tag (stack array in ApplyPresetEntry; readers only live during Resolve).
+    struct BiomeTagCtx
+    {
+        const Draoi::HexWorld::Weather::WeatherTerrain* terrain = nullptr;
+        const Draoi::HexWorld::BiomeRegistry* registry = nullptr;
+        Draoi::HexWorld::TagId tag = Draoi::HexWorld::kNoTag;
+    };
+    bool BiomeHasTag(const void* ctx, uint32_t c)
+    {
+        const BiomeTagCtx* t = static_cast<const BiomeTagCtx*>(ctx);
+        return t->registry->HasTag(t->terrain->biome[c], t->tag);
+    }
 }
 
 void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& preset)
@@ -320,6 +337,23 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
     fields.Register(slot, Dia::Core::StringCRC("latitude"), reader);
     reader.getFloat = &TerrainWaterSource;
     fields.Register(slot, Dia::Core::StringCRC("water_source"), reader);
+    const Dia::Core::StringCRC biomeSlot("biome");
+    reader.getFloat = &TerrainBiomeIndex;
+    fields.Register(biomeSlot, Dia::Core::StringCRC("index"), reader);
+    const uint32_t tagCount = BiomeRegistry::TagCount();
+    std::vector<BiomeTagCtx> tagCtx(tagCount);
+    for (uint32_t t = 0; t < tagCount; ++t)
+    {
+        tagCtx[t].terrain = &terrain;
+        tagCtx[t].registry = registry;
+        tagCtx[t].tag = static_cast<TagId>(t);
+        FieldReader tagReader{};
+        tagReader.ctx = &tagCtx[t];
+        tagReader.getBool = &BiomeHasTag;
+        char name[96];
+        snprintf(name, sizeof(name), "tag.%s", BiomeRegistry::TagName(static_cast<TagId>(t)));
+        fields.Register(biomeSlot, Dia::Core::StringCRC(name), tagReader);
+    }
 
     SelectorError se;
     const Dia::Geometry2D::HexTopology topo(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
@@ -327,6 +361,17 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied: selectors failed to resolve (%s: %s)",
                       preset.name.AsCStr(), se.item.AsCStr(), se.reason.AsCStr());
+        return;
+    }
+    Draoi::HexWorld::Weather::WeatherParameters snapshot;
+    SnapshotParameters(snapshot);
+    // Atomic: validate the scenario first (no mutation), so a preset the simulation would refuse never applies its pack.
+    const Draoi::HexWorld::Weather::PresetResult check = Draoi::HexWorld::Weather::ApplyPreset(
+        working, preset, snapshot, *registry, preset.selectors, nullptr, nullptr, nullptr, nullptr, true);
+    if (!check.ok)
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied at %s: %s", preset.name.AsCStr(),
+                      check.error.key.AsCStr(), check.error.reason.AsCStr());
         return;
     }
     // The pack goes through the store (atomic; keeps the store's probe in sync). A rejected pack rejects the preset.
@@ -340,9 +385,8 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
             return;
         }
         if (paramsChanged) { paramsChanged(true); }
+        SnapshotParameters(snapshot);   // the pack's values drive the reseed
     }
-    Draoi::HexWorld::Weather::WeatherParameters snapshot;
-    SnapshotParameters(snapshot);
     const Draoi::HexWorld::Weather::PresetResult result = Draoi::HexWorld::Weather::ApplyPreset(working, preset, snapshot, *registry, preset.selectors);
     if (!result.ok)
     {

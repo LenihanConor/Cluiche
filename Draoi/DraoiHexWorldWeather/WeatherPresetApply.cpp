@@ -49,7 +49,7 @@ Dia::Core::Containers::DynamicArray<float>& FieldArray(WeatherFields& f, Weather
 PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, const WeatherParameters& params,
                          const BiomeRegistry& registry, const CellSelectorSet& resolved,
                          Dia::Attribute::ParameterFile* paramFile, InfluenceBook* /*book*/, ClimateCycles* /*climate*/,
-                         const SeasonalBaselineInput* baseline)
+                         const SeasonalBaselineInput* baseline, bool validateOnly)
 {
     // 1. Preconditions.
     if (!sim.IsInitialised()) return Fail("simulation", "the weather simulation is not initialised");
@@ -118,6 +118,14 @@ PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, co
     }
     if (usedSelectors.size() > kMaxCellSets)
         return Fail("forcings", "a preset uses at most %s distinct forcing selectors (cell sets)", "16");
+
+    if (validateOnly)
+    {
+        PresetResult v;
+        v.ok = true;
+        v.season = preset.season;
+        return v;
+    }
 
     // 3. The parameter pack: atomic, so a rejection changes nothing. Last step that can fail.
     if (paramFile != nullptr && !preset.parameters.isNull())

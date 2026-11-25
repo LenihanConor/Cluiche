@@ -32,10 +32,13 @@ struct PresetResult
 // (atomic; the caller re-snapshots `params` afterwards if it needs the pack's values), then ClearForcings,
 // ClearCellSets, Reseed(season) (week 0), fills in file order, cell sets + forcings in file order.
 // `paramFile` may be null (no pack applied). `book` and `climate` are unused seams.
+// `validateOnly` runs the preconditions and the validation step and returns before anything (pack included) changes;
+// a caller that applies the pack itself uses it to make the whole preset atomic (validate, apply pack, apply).
 PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, const WeatherParameters& params,
                          const BiomeRegistry& registry, const CellSelectorSet& resolved,
                          Dia::Attribute::ParameterFile* paramFile = nullptr, InfluenceBook* book = nullptr,
-                         ClimateCycles* climate = nullptr, const SeasonalBaselineInput* baseline = nullptr);
+                         ClimateCycles* climate = nullptr, const SeasonalBaselineInput* baseline = nullptr,
+                         bool validateOnly = false);
 
 } // namespace Weather
 } // namespace HexWorld

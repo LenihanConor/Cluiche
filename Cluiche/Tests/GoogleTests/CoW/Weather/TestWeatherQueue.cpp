@@ -4,6 +4,8 @@
 // ClearWindOverrides; preset is drained and logged until Feature 6; state replace until Feature 4.
 #include "WeatherParamTestKit.h"
 #include <utility>
+#include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldWeather/WeatherPreset.h>
 
 namespace
 {
@@ -220,6 +222,119 @@ TEST_F(WeatherQueueTest, PresetAndStateReplaceAreDrainedInArrivalOrderAndLogged)
     EXPECT_GE(a, 0);
     EXPECT_LT(a, c);
     EXPECT_TRUE(stage.IsReady());   // neither fails the stage
+}
+
+// ---- preset apply through the queue (A4 F6): applied, rejected atomically, pack handling ----------------------------
+
+namespace
+{
+const char* kPresetSelectors = R"("selectors": {
+    "water": { "op": "!=", "slot": "terrain", "field": "water_source", "value": 0 },
+    "none":  { "op": ">=", "slot": "terrain", "field": "elevation", "value": 5.0 }
+  })";
+
+std::string PresetDoc(const char* name, const char* fills, const char* forcings, const char* selectors = kPresetSelectors)
+{
+    return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"") + name + "\",\"season\":\"Winter\"," +
+           selectors + ",\"fills\":[" + fills + "],\"forcings\":[" + forcings + "]}";
+}
+
+CoW::Weather::WeatherPreset LoadPreset(const std::string& text)
+{
+    CoW::Weather::WeatherPreset preset;
+    Draoi::HexWorld::Weather::PresetError perr;
+    EXPECT_TRUE(Draoi::HexWorld::Weather::LoadWeatherPreset(ParseJson(text), preset, perr))
+        << perr.key.AsCStr() << ": " << perr.reason.AsCStr();
+    return preset;
+}
+
+const char* kGoodFill = R"({"field":"moisture","value":0.9,"where":"water"})";
+const char* kGoodForcing = R"({"kind":"PressureHold","where":"water","value":0.2,"weeks":3})";
+const char* kEmptyFill = R"({"field":"moisture","value":0.9,"where":"none"})";
+
+Json::Value AlbedoPack(double v)
+{
+    Json::Value pack(Json::objectValue);
+    pack["format"] = "cow.weather_params";
+    pack["version"] = 1;
+    pack["solar.cloud_albedo"] = v;
+    return pack;
+}
+}
+
+TEST_F(WeatherQueueTest, ValidPresetThroughTheQueueChangesTheSimAndLogsApplied)
+{
+    RefSim unchanged(Snapshot(), kSpinUpWeeks);
+    unchanged.Live(0);
+    ASSERT_TRUE(stage.QueuePreset(LoadPreset(PresetDoc("good", kGoodFill, kGoodForcing))));
+    Step(0);
+    EXPECT_EQ(1u, Log().Count(LogLevel::kInfo, "preset 'good' applied"));
+    EXPECT_EQ(0u, Log().Count(LogLevel::kError, "preset 'good'"));
+    EXPECT_GE(Forcings(), 1u);
+    EXPECT_FALSE(Matches(unchanged)) << "the preset must be observable in the fields";
+}
+
+TEST_F(WeatherQueueTest, PresetSelectingNoCellsLeavesTheSimAndParametersUnchangedAndLogsAnError)
+{
+    RefSim unchanged(Snapshot(), kSpinUpWeeks);
+    unchanged.Live(0);
+    const uint64_t hash = stage.ParametersHash();
+    CoW::Weather::WeatherPreset bad = LoadPreset(PresetDoc("bad", kEmptyFill, ""));
+    bad.parameters = AlbedoPack(0.5);   // a pack on a doomed preset must not leak
+    ASSERT_TRUE(stage.QueuePreset(std::move(bad)));
+    Step(0);
+    EXPECT_EQ(1u, Log().Count(LogLevel::kError, "preset 'bad' not applied"));
+    EXPECT_EQ(0u, Log().Count(LogLevel::kInfo, "preset 'bad' applied"));
+    EXPECT_EQ(0u, Forcings());
+    EXPECT_TRUE(Matches(unchanged));
+    EXPECT_EQ(hash, stage.ParametersHash());
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
+    EXPECT_TRUE(stage.IsReady());
+}
+
+TEST_F(WeatherQueueTest, PresetPackAppliesOnSuccess)
+{
+    CoW::Weather::WeatherPreset good = LoadPreset(PresetDoc("pack_ok", kGoodFill, kGoodForcing));
+    good.parameters = AlbedoPack(0.5);
+    ASSERT_TRUE(stage.QueuePreset(std::move(good)));
+    Step(0);
+    EXPECT_EQ(1u, Log().Count(LogLevel::kInfo, "preset 'pack_ok' applied"));
+    EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);
+}
+
+TEST_F(WeatherQueueTest, PresetWithARejectedPackIsNotApplied)
+{
+    RefSim unchanged(Snapshot(), kSpinUpWeeks);
+    unchanged.Live(0);
+    CoW::Weather::WeatherPreset p = LoadPreset(PresetDoc("pack_bad", kGoodFill, kGoodForcing));
+    p.parameters = AlbedoPack(0.5);
+    p.parameters["format"] = "not.a.weather_pack";   // a wrong envelope refuses the whole pack (out-of-range values clamp instead)
+    ASSERT_TRUE(stage.QueuePreset(std::move(p)));
+    Step(0);
+    EXPECT_EQ(1u, Log().Count(LogLevel::kError, "preset 'pack_bad' not applied"));
+    EXPECT_EQ(0u, Forcings());
+    EXPECT_TRUE(Matches(unchanged));
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
+}
+
+TEST_F(WeatherQueueTest, PresetSelectorsCanUseBiomeIndex)
+{
+    // The stage resolves biome.index (and biome.tag.*) against the sim's terrain, not only elevation/latitude/water.
+    Draoi::HexWorld::WorldCellFields vocab;
+    Draoi::HexWorld::Weather::RegisterPresetFieldVocabulary(vocab);
+    Draoi::HexWorld::FieldReader zero{};
+    zero.getFloat = [](const void*, uint32_t) { return 0.0f; };
+    vocab.Register(Dia::Core::StringCRC("biome"), Dia::Core::StringCRC("index"), zero);
+    const char* selectors = R"("selectors": { "any": { "op": ">=", "slot": "biome", "field": "index", "value": 0 } })";
+    CoW::Weather::WeatherPreset preset;
+    Draoi::HexWorld::Weather::PresetError perr;
+    ASSERT_TRUE(Draoi::HexWorld::Weather::LoadWeatherPreset(
+        ParseJson(PresetDoc("by_biome", R"({"field":"moisture","value":0.9,"where":"any"})", "", selectors)), vocab, preset, perr))
+        << perr.key.AsCStr() << ": " << perr.reason.AsCStr();
+    ASSERT_TRUE(stage.QueuePreset(std::move(preset)));
+    Step(0);
+    EXPECT_EQ(1u, Log().Count(LogLevel::kInfo, "preset 'by_biome' applied"));
+    EXPECT_EQ(0u, Log().Count(LogLevel::kError, "preset 'by_biome'"));
 }
 
 // ---- biome change and clear-wind take effect at the next Capture ---------------------------------------------------
