@@ -7,6 +7,7 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaObservation/Profile/DiaProfile.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
 #include <chrono>
@@ -112,6 +113,35 @@ WindVector PressureGradient(uint32_t cell, const WeatherFields& fields, const Gr
     return g;
 }
 
+// Pass 0 Influence (weather-influence.md, Pass 0 evaluation). Skipped entirely on an empty snapshot (AC 24). Otherwise one
+// ParallelFor: per cell EvaluateInfluenceCell, dTemperature/dMoisture into the pipeline scratch for the hooks after passes
+// 1 and 4, the pressure delta straight into pressureAnomaly (clamped), and waterWeight into the handoff.
+void RunInfluencePass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor)
+{
+    if (context.inputs->influences.IsEmpty()) return;
+    DIA_PROFILE_SCOPE("Weather.Pass0.Influence", kWeatherCategory);
+    TimedFor(context, PassId::Influence, executor, [&context](uint32_t begin, uint32_t end)
+    {
+        const CapturedInputs& in = *context.inputs;
+        const InfluenceRules rules = RulesFrom(in.params);
+        const float anomalyMax = rules.pressureAnomalyMax;
+        WeatherFields& f = *context.fields;
+        GridTables& t = *context.tables;
+        const uint32_t width = context.terrain->width;
+        const uint32_t height = context.terrain->height;
+        for (uint32_t c = begin; c < end; ++c)
+        {
+            const InfluenceCellDelta d = EvaluateInfluenceCell(in.influences, c, width, height, rules);
+            t.dTemperature[c] = d.dTemperature;
+            t.dMoisture[c] = d.dMoisture;
+            float a = f.pressureAnomaly[c] + d.dPressure;
+            a = a > anomalyMax ? anomalyMax : (a < -anomalyMax ? -anomalyMax : a);
+            f.pressureAnomaly[c] = a;
+            context.handoff->influenceWater[c] = d.waterWeight;
+        }
+    });
+}
+
 // Pass 1 Solar (GDD s3).
 void RunSolarPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor)
 {
@@ -121,6 +151,7 @@ void RunSolarPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor
         const CapturedInputs& in = *context.inputs;
         const WeatherParameters& p = in.params;
         WeatherFields& f = *context.fields;
+        const bool hasInfluence = !in.influences.IsEmpty();
         for (uint32_t c = begin; c < end; ++c)
         {
             // Weekly reset first.
@@ -135,8 +166,9 @@ void RunSolarPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor
             const float solarInput = 1.0f - f.cloudCover[c] * p.cloudAlbedo;
             const float heatCapacity = (context.terrain->waterSource[c] != WaterSource::None) ? p.waterHeatCapacity : p.landHeatCapacity;
             const float delta = (target - f.temperature[c]) * heatCapacity * solarInput;
-            // Feature 7 hook: Influence dTemperature is added here (then clamped [0,1]).
             f.temperature[c] = Clamp01(f.temperature[c] + delta);
+            // Influence hook: dTemperature is added after relaxation (then clamped [0,1]); scratch is only valid when pass 0 ran.
+            if (hasInfluence) f.temperature[c] = Clamp01(f.temperature[c] + context.tables->dTemperature[c]);
         }
     });
 }
@@ -212,6 +244,7 @@ void RunEvaporationPass(PassContext& context, Dia::ParallelExecutor::IParallelEx
         const CapturedInputs& in = *context.inputs;
         const WeatherParameters& p = in.params;
         WeatherFields& f = *context.fields;
+        const bool hasInfluence = !in.influences.IsEmpty();
         for (uint32_t c = begin; c < end; ++c)
         {
             const float temp = f.temperature[c];
@@ -229,7 +262,8 @@ void RunEvaporationPass(PassContext& context, Dia::ParallelExecutor::IParallelEx
                 if (fromGround > 0.0f) m += fromGround;
             }
             f.moisture[c] = Clamp01(m);
-            // Feature 7 hook: Influence dMoisture is added here (then clamped [0,1]).
+            // Influence hook: dMoisture is added here (then clamped [0,1]); scratch is only valid when pass 0 ran.
+            if (hasInfluence) f.moisture[c] = Clamp01(f.moisture[c] + context.tables->dMoisture[c]);
             // Hook C: a moisture hold is applied after the influence delta, so it wins.
             if (const uint32_t w = Winner(context, ForcingKind::MoistureHold, c))
                 f.moisture[c] = Clamp01(in.forcings[w - 1].value);
@@ -538,9 +572,9 @@ const char* PassName(uint32_t index)
 
 void RunPipelineUntil(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor, PassId lastPass)
 {
-    // Pass 0 (Influence) is skipped until Feature 7.
-    if (lastPass < PassId::Solar) return;
     ResolveForcings(context);
+    RunInfluencePass(context, executor);   // pass 0; a no-op on an empty snapshot
+    if (lastPass < PassId::Solar) return;
     RunSolarPass(context, executor);
     if (lastPass < PassId::Pressure) return;
     RunPressurePass(context, executor);

@@ -91,6 +91,7 @@ void RunPipeline(PassContext& context, Dia::ParallelExecutor::IParallelExecutor&
 void RunPipelineUntil(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor, PassId lastPass);
 
 // Individual passes (each is one ParallelFor over the cells), exposed so they can be tested alone.
+void RunInfluencePass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor);  // pass 0 (no-op on an empty snapshot)
 void RunSolarPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor);     // pass 1
 void RunPressurePass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor);  // pass 2
 void RunWindPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor);      // pass 3
