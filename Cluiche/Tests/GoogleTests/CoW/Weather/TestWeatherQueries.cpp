@@ -296,18 +296,21 @@ TEST(WeatherQueriesInfo, MemoryReplyCarriesEveryDocumentedKey)
 {
     WeatherMemoryInfo m;
     m.cellCount = 48; m.committedBytes = 1920; m.workingBytes = 1920; m.queueDepth = 2; m.queueCapacity = 128;
-    m.parameterSource = "file"; m.baselineProvider = "table"; m.week = 30; m.season = 2; m.influenceCount = 0;
+    m.parameterSource = "file"; m.baselineProvider = "table"; m.week = 30; m.season = 2; m.influenceCount = 3; m.influenceCapacity = 64; m.pooledCells = 40; m.pooledCellCapacity = 65536;
     m.layersRegistered = true;
     const Json::Value r = InfoMemoryReply(m);
     const char* keys[] = { "cell_count", "committed_bytes", "working_bytes", "queue_depth", "queue_capacity",
-                           "parameter_source", "baseline_provider", "week", "season", "influence_count", "layers_registered" };
+                           "parameter_source", "baseline_provider", "week", "season", "influence_count", "influence_capacity", "pooled_cells", "pooled_cell_capacity", "layers_registered" };
     for (const char* k : keys) { EXPECT_TRUE(r.isMember(k)) << k; }
     EXPECT_EQ(48u, r["cell_count"].asUInt());
     EXPECT_EQ(128u, r["queue_capacity"].asUInt());
     EXPECT_EQ("file", r["parameter_source"].asString());
     EXPECT_EQ("table", r["baseline_provider"].asString());
     EXPECT_EQ(30u, r["week"].asUInt());
-    EXPECT_EQ(0u, r["influence_count"].asUInt());
+    EXPECT_EQ(3u, r["influence_count"].asUInt());
+    EXPECT_EQ(64u, r["influence_capacity"].asUInt());
+    EXPECT_EQ(40u, r["pooled_cells"].asUInt());
+    EXPECT_EQ(65536u, r["pooled_cell_capacity"].asUInt());
     EXPECT_TRUE(r["layers_registered"].asBool());
 }
 
@@ -337,6 +340,9 @@ TEST_F(WeatherQueriesStage, MemoryAfterSpinUpHasSaneValues)
     EXPECT_EQ(WeatherParamKit::kSpinUpWeeks, m.week);
     EXPECT_EQ(0u, m.season);
     EXPECT_EQ(0u, m.influenceCount);
+    EXPECT_EQ(64u, m.influenceCapacity);   // the sidecar default influence.max_active
+    EXPECT_EQ(0u, m.pooledCells);
+    EXPECT_EQ(65536u, m.pooledCellCapacity);
     EXPECT_FALSE(m.layersRegistered);
     const Json::Value r = InfoMemoryReply(m);
     EXPECT_EQ(1u, r["queue_depth"].asUInt());

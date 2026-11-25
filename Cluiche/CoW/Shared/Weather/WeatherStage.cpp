@@ -887,6 +887,7 @@ Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi
         hooks.book.Add(desc, hooks.lastCaptureDay, Draoi::HexWorld::Weather::RulesFrom(params), hooks.catalogue, cellCount, ready);
     if (!result.Ok())
     {
+        hooks.CountReject(desc.source.system);
         ++hooks.influencesRejected;   // published once per applied step by the module (SD-PERF-7)
         DIA_LOG_WARNING(kLogChannel, "WTH: influence refused (%s) from source %s/%u, kind %s",
                         Draoi::HexWorld::Weather::InfluenceRejectReasonName(result.reason),

@@ -118,9 +118,10 @@ protected:
         stage.SetLaunchMode(WeatherStage::LaunchMode::kManual);
         TextSource data(kKindsData), side(kKindsSidecar);
         ASSERT_TRUE(stage.LoadInfluenceKinds(data, side, "influence_kinds.json"));
-        stage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation&, uint64_t) {
+        stage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t) {
             ++observed;
-            metrics.RecordInfluences(stage.InfluenceCount(), stage.InfluencesRejectedCount());
+            lastPassMs = static_cast<double>(sim.GetLastProfile().wallMicros[Draoi::HexWorld::Weather::kProfileIndex(Draoi::HexWorld::Weather::PassId::Influence)]) / 1000.0;
+            metrics.RecordInfluences(stage.InfluenceCount(), stage.InfluencesRejectedCount(), lastPassMs);
         });
         stage.Start();
         stage.OnWorldComplete(1);
@@ -157,6 +158,7 @@ protected:
     WeatherStage stage;
     Dia::ParallelExecutor::SerialExecutor exec;
     uint32_t observed = 0;
+    double lastPassMs = -1.0;
 };
 }
 
@@ -258,4 +260,49 @@ TEST_F(WeatherInfluenceMetricsTest, ClearingTheBookLogsOneInfoAndAnEmptyBookLogs
     ASSERT_TRUE(stage.AddInfluence(WT::MakeCircleDesc("warmer", 22, 3, 0.9f, 4)).Ok());
     EXPECT_EQ(2u, stage.ClearInfluences());
     EXPECT_EQ(1u, Sink().Count(Log::LogLevel::kInfo, "influence book cleared"));
+}
+
+// influence_pass_ms: registered with info, 0 when pass 0 was skipped, the profile's wall time otherwise
+TEST_F(WeatherInfluenceMetricsTest, PassMsGaugeIsRegisteredZeroWhenSkippedAndTheProfileWallTimeOtherwise)
+{
+    const Metric::MetricInfo* info = Metric::MetricRegistry::Instance().GetInfo(Name("influence_pass_ms"));
+    ASSERT_NE(nullptr, info);
+    EXPECT_STREQ("ms", info->unit);
+    Step(0);   // empty book: pass 0 is skipped
+    EXPECT_DOUBLE_EQ(0.0, GaugeValue("influence_pass_ms"));
+    ASSERT_TRUE(stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3, 0.9f, 4)).Ok());
+    Step(7);
+    EXPECT_GE(lastPassMs, 0.0);
+    EXPECT_DOUBLE_EQ(lastPassMs, GaugeValue("influence_pass_ms"));
+    metrics.RecordInfluences(1, 0, 2.5);
+    EXPECT_DOUBLE_EQ(2.5, GaugeValue("influence_pass_ms"));
+}
+
+// Per-source reject counts: fixed table, 16 sources then 'other'; the total counter is unchanged
+TEST_F(WeatherInfluenceMetricsTest, RejectsAreCountedPerSourceWithAnOtherBucketPastSixteen)
+{
+    using Draoi::HexWorld::Weather::InfluenceFalloff;
+    EXPECT_EQ(0u, stage.RejectedSourceCount());
+    EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "stormcaller", 7)).Ok());
+    EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "stormcaller", 8)).Ok());
+    EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "tide", 1)).Ok());
+    ASSERT_TRUE(stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "tide", 1)).Ok());
+    ASSERT_EQ(2u, stage.RejectedSourceCount());
+    EXPECT_STREQ("stormcaller", stage.RejectedSource(0).AsChar());
+    EXPECT_EQ(2u, stage.RejectedBySource(0));
+    EXPECT_STREQ("tide", stage.RejectedSource(1).AsChar());
+    EXPECT_EQ(1u, stage.RejectedBySource(1));
+    EXPECT_EQ(0u, stage.RejectedOther());
+    for (int i = 0; i < 14; ++i)
+    {
+        const std::string name = "src" + std::to_string(i);
+        EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, name.c_str(), 1)).Ok());
+    }
+    EXPECT_EQ(16u, stage.RejectedSourceCount());
+    EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "late", 1)).Ok());
+    EXPECT_FALSE(stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 3, 0.9f, 4, InfluenceFalloff::Smooth, "stormcaller", 1)).Ok());
+    EXPECT_EQ(16u, stage.RejectedSourceCount());
+    EXPECT_EQ(1u, stage.RejectedOther());
+    EXPECT_EQ(3u, stage.RejectedBySource(0)) << "a known source keeps counting after the table is full";
+    EXPECT_EQ(19u, stage.InfluencesRejectedCount());
 }

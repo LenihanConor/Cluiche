@@ -1,6 +1,6 @@
 // A4 weather debug (Feature 5, task 20): the weather metrics written once per applied step on SimPU (SD-PERF-7).
 // cow.weather.raining_cells (gauge), cow.weather.mean_moisture (gauge), cow.weather.storm_tracks_dropped (counter).
-// cow.weather.influences_active (gauge) and cow.weather.influences_rejected (counter) come from weather-influence.
+// cow.weather.influences_active (gauge) and cow.weather.influences_rejected (counter) and cow.weather.influence_pass_ms (gauge) come from weather-influence.
 // cow.weather.step_ms and cow.weather.discarded_steps belong to the stage base and are not registered here.
 // Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Instrumentation", AC 25, 29).
 #pragma once
@@ -24,7 +24,8 @@ public:
 
     // Once per applied commit (weather-influence AC 52): the live book size and the stage's running rejected count; the
     // counter is advanced by the delta since the last call.
-    void RecordInfluences(uint32_t active, uint32_t rejectedTotal);
+    // `passMs` is the wall time of pass 0 for the applied step (0 when it was skipped).
+    void RecordInfluences(uint32_t active, uint32_t rejectedTotal, double passMs = 0.0);
 
 private:
     Dia::Observation::Metric::Gauge* mRaining = nullptr;
@@ -32,6 +33,7 @@ private:
     Dia::Observation::Metric::Counter* mDropped = nullptr;
     Dia::Observation::Metric::Gauge* mInfluencesActive = nullptr;
     Dia::Observation::Metric::Counter* mInfluencesRejected = nullptr;
+    Dia::Observation::Metric::Gauge* mInfluencePassMs = nullptr;
     uint32_t mRejectedPublished = 0;
 };
 

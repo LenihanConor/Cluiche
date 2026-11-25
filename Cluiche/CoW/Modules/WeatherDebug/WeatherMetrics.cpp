@@ -29,10 +29,14 @@ WeatherMetrics::WeatherMetrics()
         Dia::Core::StringCRC(World::MetricName(World::kWeather, "influences_active").c_str()), kActiveInfo);
     mInfluencesRejected = metrics.RegisterCounter(
         Dia::Core::StringCRC(World::MetricName(World::kWeather, "influences_rejected").c_str()), kRejectedInfo);
+    static const MetricInfo kPassMsInfo{ "Weather influence pass ms", "Wall time of pass 0 (influences) in the last applied step; 0 when skipped", "ms" };
+    mInfluencePassMs = metrics.RegisterGauge(
+        Dia::Core::StringCRC(World::MetricName(World::kWeather, "influence_pass_ms").c_str()), kPassMsInfo);
 }
 
-void WeatherMetrics::RecordInfluences(uint32_t active, uint32_t rejectedTotal)
+void WeatherMetrics::RecordInfluences(uint32_t active, uint32_t rejectedTotal, double passMs)
 {
+    if (mInfluencePassMs != nullptr) { mInfluencePassMs->Set(passMs); }
     if (mInfluencesActive != nullptr) { mInfluencesActive->Set(static_cast<double>(active)); }
     if (mInfluencesRejected != nullptr && rejectedTotal > mRejectedPublished) { mInfluencesRejected->Inc(rejectedTotal - mRejectedPublished); }
     mRejectedPublished = rejectedTotal;

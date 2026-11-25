@@ -200,6 +200,7 @@ public:
     // Replaces the contents of `out` with one InfluenceInfo per live entry (ascending id).
     void     List(Dia::Core::Containers::DynamicArray<InfluenceInfo>& out) const;
     uint32_t Count() const { return mEntries.Size(); }
+    uint32_t PooledCells() const { return mPoolUsed; }
     uint32_t Revision() const { return mRevision; }
     InfluenceId NextId() const { return mNextId; }
 

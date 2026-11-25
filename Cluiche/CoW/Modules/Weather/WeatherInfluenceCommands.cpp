@@ -353,6 +353,10 @@ Json::Value WeatherInfluenceCommands::List() const
     Json::Value kinds(Json::arrayValue);
     for (uint32_t i = 0; i < catalogue.Count(); ++i) { kinds.append(catalogue.At(i).idText.AsCStr()); }
     r["kinds"] = kinds;
+    Json::Value rejected(Json::objectValue);   // per-source reject counts (not a metric: cardinality)
+    for (uint32_t i = 0; i < mStage.RejectedSourceCount(); ++i) { rejected[mStage.RejectedSource(i).AsChar()] = mStage.RejectedBySource(i); }
+    if (mStage.RejectedOther() > 0) { rejected["other"] = mStage.RejectedOther(); }
+    r["rejected_by_source"] = rejected;
     return r;
 }
 

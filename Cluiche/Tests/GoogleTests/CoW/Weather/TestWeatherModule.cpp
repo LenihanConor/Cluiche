@@ -617,6 +617,48 @@ TEST(WeatherModuleDevReload, FileChangeQueuesExactlyOneReloadAppliedAtCaptureAnd
     std::filesystem::remove(path);
 }
 
+TEST(WeatherModuleDevReload, KindsFilesAreWatchedAndATouchQueuesExactlyOneKindsReload)
+{
+    ModuleRig rig;
+    const std::filesystem::path path = WriteTemp("weather_dev_reload_sidecar3.json", WeatherParamKit::SidecarText());
+    const std::filesystem::path kinds = WriteTemp("weather_dev_reload_kinds.json", "{}");
+    const std::filesystem::path kindsSide = WriteTemp("weather_dev_reload_kinds_schema.json", "{}");
+    rig.module.SetInfluenceKindPaths(kinds.string(), kindsSide.string());
+    rig.module.CallConfigure(("{\"sidecar\":\"" + JsonEscape(path.string()) + "\",\"dev_reload\":true}").c_str());
+    ASSERT_TRUE(rig.module.ConfigOk());
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(3u, rig.module.SidecarWatchCount());   // the params sidecar plus the two kinds files
+    CoW::Weather::WeatherStage& stage = rig.module.GetStage();
+
+    rig.module.CallUpdate();
+    EXPECT_EQ(0u, stage.QueueCount());
+    Touch(kinds, 1);
+    rig.module.CallUpdate();
+    EXPECT_EQ(1u, stage.QueueCount());
+    rig.module.CallUpdate();   // same mtime: no second event
+    EXPECT_EQ(1u, stage.QueueCount());
+    Touch(kindsSide, 1);
+    rig.module.CallUpdate();
+    EXPECT_EQ(2u, stage.QueueCount());
+
+    rig.module.CallStop();
+    EXPECT_EQ(0u, rig.module.SidecarWatchCount());
+    std::filesystem::remove(path);
+    std::filesystem::remove(kinds);
+    std::filesystem::remove(kindsSide);
+}
+
+TEST(WeatherModuleDevReload, NoKindsPathsMeansNoKindsWatchInTestHosts)
+{
+    ModuleRig rig;
+    const std::filesystem::path path = WriteTemp("weather_dev_reload_sidecar4.json", WeatherParamKit::SidecarText());
+    rig.module.CallConfigure(("{\"sidecar\":\"" + JsonEscape(path.string()) + "\",\"dev_reload\":true}").c_str());
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(1u, rig.module.SidecarWatchCount());   // the params sidecar only
+    rig.module.CallStop();
+    std::filesystem::remove(path);
+}
+
 TEST(WeatherModuleDevReload, DisabledByDefaultInTestHostsAndConfigMustBeABool)
 {
     ModuleRig rig;

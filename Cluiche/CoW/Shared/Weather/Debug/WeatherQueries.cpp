@@ -10,6 +10,7 @@
 #include <DraoiHexWorldWeather/WeatherPipeline.h>
 #include <DraoiHexWorldWeather/WindDirection.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -177,6 +178,9 @@ Json::Value InfoMemoryReply(const WeatherMemoryInfo& info)
     reply["week"] = static_cast<Json::UInt64>(info.week);
     reply["season"] = info.season;
     reply["influence_count"] = info.influenceCount;
+    reply["influence_capacity"] = info.influenceCapacity;
+    reply["pooled_cells"] = info.pooledCells;
+    reply["pooled_cell_capacity"] = info.pooledCellCapacity;
     reply["layers_registered"] = info.layersRegistered;
     return reply;
 }
@@ -195,7 +199,10 @@ WeatherMemoryInfo GatherMemoryInfo(const WeatherStage& stage, bool layersRegiste
     info.baselineProvider = stage.HasBaselineProvider() ? "A1" : "table";
     info.week = snap.week;
     info.season = static_cast<uint32_t>((snap.week / kWeeksPerSeason) % kSeasonsPerYear);
-    info.influenceCount = 0;   // Feature 7 (Influence) does not exist yet; the key stays so the reply shape is stable
+    info.influenceCount = stage.InfluenceCount();
+    info.influenceCapacity = std::min<uint32_t>(stage.GetInfluenceRules().maxActive, HW::InfluenceBook::kMaxEntries);
+    info.pooledCells = stage.InfluencePooledCells();
+    info.pooledCellCapacity = HW::InfluenceBook::kMaxPooledCells;
     info.layersRegistered = layersRegistered;
     return info;
 }

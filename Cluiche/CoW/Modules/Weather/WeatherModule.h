@@ -107,6 +107,10 @@ public:
     // both are injected). A bad file puts the stage in Failing (no fallback).
     void SetInfluenceKindSources(Weather::IWeatherSidecarSource* data, Weather::IWeatherSidecarSource* sidecar) { mKindsData = data; mKindsSidecar = sidecar; }
 
+    // Filesystem paths of the kinds data file and its sidecar for the dev-build watch (empty = the catalogue alias outside
+    // test-hosts runs, else not watched). Set before Start; the watch follows the same dev_reload rules as the params sidecar.
+    void SetInfluenceKindPaths(const std::string& data, const std::string& sidecar) { mKindsDataPath = data; mKindsSidecarPath = sidecar; }
+
     // Influence API (SimPU). Thin over the stage; see WeatherStage for the contracts.
     Draoi::HexWorld::Weather::InfluenceResult AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc) { return mStage.AddInfluence(desc); }
     bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return mStage.RemoveInfluence(id); }
@@ -174,6 +178,7 @@ private:
 
     Weather::IWeatherSidecarSource* mSidecarSource = nullptr;   // borrowed (injected) or points at mOwnedSource
     std::unique_ptr<Weather::IWeatherSidecarSource> mOwnedSource;
+    std::string mKindsDataPath, mKindsSidecarPath;
     Weather::IWeatherSidecarSource* mKindsData = nullptr;      // borrowed (injected)
     Weather::IWeatherSidecarSource* mKindsSidecar = nullptr;   // borrowed (injected)
     std::vector<Json::Value> mPacks;          // injected

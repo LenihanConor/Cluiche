@@ -6,6 +6,7 @@
 #include <Modules/Weather/WeatherMessages.h>
 #include <Shared/Weather/WeatherTerrainBuilder.h>
 #include <Shared/World/WorldSimNames.h>
+#include <DraoiHexWorldWeather/WeatherPipeline.h>
 #include <DiaCore/FilePath/PathStore.h>
 #include <Shared/Weather/Debug/WeatherQueries.h>
 
@@ -377,7 +378,9 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
     mStage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t week) {
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
-        mMetrics.RecordInfluences(mStage.InfluenceCount(), mStage.InfluencesRejectedCount());
+        mMetrics.RecordInfluences(
+            mStage.InfluenceCount(), mStage.InfluencesRejectedCount(),
+            static_cast<double>(sim.GetLastProfile().wallMicros[Draoi::HexWorld::Weather::kProfileIndex(Draoi::HexWorld::Weather::PassId::Influence)]) / 1000.0);
 #ifdef DIA_DEBUG
         RefreshDebugStats();   // once per applied commit: the card renders from this copy only
 #endif
@@ -413,13 +416,38 @@ void WeatherModule::StartSidecarWatch()
     if (!mDevReloadGiven && !mUseTestHosts) { enable = true; }
 #endif
     mWatcher.Stop();
-    if (!enable || !mOwnedSource) { return; }
+    if (!enable) { return; }
+
+    // The kinds files: explicit paths (SetInfluenceKindPaths), else the catalogue aliases outside test-hosts runs. No
+    // resolvable path means no watch.
+    std::string kindsPaths[2] = { mKindsDataPath, mKindsSidecarPath };
+    if (!mUseTestHosts)
+    {
+        const char* aliases[2] = { "json.influence_kinds", "json.influence_kinds_schema" };
+        for (int i = 0; i < 2; ++i)
+        {
+            if (kindsPaths[i].empty() && Dia::Core::PathStore::IsPathAliasRegistered(Dia::Core::Path::Alias(aliases[i])))
+                kindsPaths[i] = ResolveRef(aliases[i]);
+        }
+    }
+    if (!mOwnedSource && kindsPaths[0].empty() && kindsPaths[1].empty()) { return; }
     mWatcher.Start();
-    const std::string path = ResolveRef(mSidecarRef);
-    mWatcher.Watch(path.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
-        DIA_LOG_INFO(Weather::kLogChannel, "WTH: sidecar '%s' changed, reload queued", changed);
-        mStage.QueueReload();
-    });
+    if (mOwnedSource)
+    {
+        const std::string path = ResolveRef(mSidecarRef);
+        mWatcher.Watch(path.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
+            DIA_LOG_INFO(Weather::kLogChannel, "WTH: sidecar '%s' changed, reload queued", changed);
+            mStage.QueueReload();
+        });
+    }
+    for (const std::string& kindsPath : kindsPaths)
+    {
+        if (kindsPath.empty()) { continue; }
+        mWatcher.Watch(kindsPath.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
+            DIA_LOG_INFO(Weather::kLogChannel, "WTH: influence kinds file '%s' changed, reload queued", changed);
+            mStage.QueueReloadInfluenceKinds();
+        });
+    }
 }
 
 // Registers cow.weather with SaveLoadModule (soft: no SaveLoadModule means no registration and the module still runs).

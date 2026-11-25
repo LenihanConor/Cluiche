@@ -329,6 +329,11 @@ TEST(WeatherInfluenceCommands, ListReturnsEveryInfluenceAndTheCatalogueKinds)
     EXPECT_EQ(2u, r["influences"][0u]["radius"].asUInt());
     EXPECT_EQ(2u, r["influences"][1u]["id"].asUInt());
     EXPECT_EQ(2u, r["influences"][1u]["cells"].size());
+    EXPECT_TRUE(r["rejected_by_source"].isObject());
+    EXPECT_EQ(0u, r["rejected_by_source"].size());
+    EXPECT_FALSE(rig.stage.AddInfluence(WT::MakeCircleDesc("nokind", 20, 2, 0.5f, 3, Draoi::HexWorld::Weather::InfluenceFalloff::Smooth, "badsrc", 1)).Ok());
+    r = rig.Influence(R"({"action":"list"})");
+    EXPECT_EQ(1u, r["rejected_by_source"]["badsrc"].asUInt());
     // The kinds listing equals the catalogue.
     const auto& catalogue = rig.stage.GetInfluenceCatalogue();
     ASSERT_EQ(catalogue.Count(), r["kinds"].size());

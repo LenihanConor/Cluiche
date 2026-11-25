@@ -146,6 +146,26 @@ public:
     Draoi::HexWorld::Weather::InfluenceBook book;
     Draoi::HexWorld::Weather::InfluenceKindCatalogue catalogue;
     uint32_t influencesRejected = 0;  // running count of rejected AddInfluence calls (SimPU); metric cow.weather.influences_rejected
+    // Per-source reject counts: fixed table, no heap; sources past kRejectSources share the 'other' bucket. Not a metric.
+    static constexpr uint32_t kRejectSources = 16;
+    struct RejectBySource { Dia::Core::StringCRC source; uint32_t count = 0; };
+    RejectBySource rejectBySource[kRejectSources];
+    uint32_t rejectSourceCount = 0;
+    uint32_t rejectOther = 0;
+    void CountReject(const Dia::Core::StringCRC& system)
+    {
+        for (uint32_t i = 0; i < rejectSourceCount; ++i)
+        {
+            if (rejectBySource[i].source == system) { ++rejectBySource[i].count; return; }
+        }
+        if (rejectSourceCount < kRejectSources)
+        {
+            rejectBySource[rejectSourceCount].source = system;
+            rejectBySource[rejectSourceCount].count = 1;
+            ++rejectSourceCount;
+        }
+        else { ++rejectOther; }
+    }
     uint32_t lastCaptureDay = 0;      // the day of the latest Capture (addedDay of a new influence); 0 before any
     uint32_t bookRevision = 0;        // the world revision the book belongs to (0 = none yet)
     const WorldStep::WorldView* worldView = nullptr;   // the base's current world (set by the stage); restore reads its revision
@@ -299,6 +319,13 @@ public:
     // rejected AddInfluence calls.
     uint32_t InfluenceCount() const { return hooks.book.Count(); }
     uint32_t InfluencesRejectedCount() const { return hooks.influencesRejected; }
+    // Rejected AddInfluence calls per source system (16 sources, then 'other').
+    uint32_t RejectedSourceCount() const { return hooks.rejectSourceCount; }
+    const Dia::Core::StringCRC& RejectedSource(uint32_t i) const { return hooks.rejectBySource[i].source; }
+    uint32_t RejectedBySource(uint32_t i) const { return hooks.rejectBySource[i].count; }
+    uint32_t RejectedOther() const { return hooks.rejectOther; }
+    // Live book pooled-cell use for `info memory`.
+    uint32_t InfluencePooledCells() const { return hooks.book.PooledCells(); }
     void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { hooks.book.List(out); }
     uint32_t GetInfluenceRevision() const { return hooks.book.Revision(); }
     // Save and load (weather-influence Feature 4 participant). Validate: consistency only, mutates nothing; a record with
