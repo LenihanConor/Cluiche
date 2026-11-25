@@ -165,7 +165,7 @@ As Placement. New messages: none (a stats struct reaches the card through the ex
 ### Card and instrumentation
 24. The card's strings come from the stats struct, not from a cross-thread read of module state; its description is ≤ 80 characters and its accent is a `DebugGroupAccents` constant.
 25. The three metrics register with `MetricInfo` and are written only on SimPU once per applied step; `step_ms` equals the wall-clock time of the last step's `RunStep` (amended 2026-11-25; was "total CPU").
-26. In a Release build the layers, commands and metrics exist and the domain, card and overlay draw do not.
+26. In a Release build the commands and metrics exist and the layers, domain, card and overlay draw do not (amended 2026-11-25: the shared hex grid the layers register against is a Debug-only S-1 facility, so `WeatherModule` registers no layers in Release; verified by a Release build and the Weather and WindOverlay filter, 2026-11-25).
 
 ## Files Touched
 

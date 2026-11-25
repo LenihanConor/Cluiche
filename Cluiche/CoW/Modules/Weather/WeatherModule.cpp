@@ -630,8 +630,11 @@ void WeatherModule::TryRegisterLayers()
     else
     {
         registry = mLayerRegistryReader.IsConnected() ? Dia::CellLayers::FindCellLayerRegistry(mLayerRegistryReader) : nullptr;
+#ifdef DIA_DEBUG
+        // The shared hex grid is a Debug-only S-1 facility (WorldGenerationModule::GetHexGrid); Release has no grid.
         const Draoi::HexWorld::WorldHexGrid* hex = mWorldGen != nullptr ? mWorldGen->GetHexGrid() : nullptr;
         grid = hex != nullptr ? &hex->Desc() : nullptr;
+#endif
     }
     if (registry == nullptr || grid == nullptr) { return; }
     mLayersPending = false;
