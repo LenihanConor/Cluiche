@@ -141,6 +141,7 @@ bool WeatherSimulation::Initialise(const WeatherTerrain& terrain, const WeatherP
     SeedFields(Season::Spring, mTerrain, params, registry, baseline, mBuffers[mCommittedIndex]);
     mBuffers[1 - mCommittedIndex].Resize(n);   // working set sized identically; Commit flips, never reallocates
     mInitialised = true;
+    mStepInFlight = false;
     BuildGridTables();
     return true;
 }
@@ -249,6 +250,7 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
     }
     const uint32_t n = mTables.cellCount;
 
+    mStepInFlight = true;
     CopyFields(mBuffers[1 - mCommittedIndex], mBuffers[mCommittedIndex]);
 
     mCaptured.params = params;
@@ -352,6 +354,7 @@ void WeatherSimulation::Commit()
         DIA_LOG_WARNING("Weather", "WeatherSimulation: Commit ignored, not initialised");
         return;
     }
+    mStepInFlight = false;
     mCommittedIndex = 1 - mCommittedIndex;
     ++mCommittedWeek;
     mCommittedTotals = mTotals;
@@ -506,6 +509,7 @@ bool WeatherSimulation::RestoreCompleted(const WeatherFields& fields)
         return false;
     }
     CopyFields(mBuffers[1 - mCommittedIndex], fields);
+    mStepInFlight = true;
     return true;
 }
 

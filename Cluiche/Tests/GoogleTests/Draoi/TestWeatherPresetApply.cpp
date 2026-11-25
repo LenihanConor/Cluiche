@@ -7,6 +7,16 @@
 #include <DiaPathfinding/HexNeighbours.h>
 
 #include <vector>
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <DiaAttribute/ParameterFile.h>
+#include <DiaAttribute/Testing/AttributeTestHelpers.h>
+#include <DiaParallelExecutor/SerialExecutor.h>
+#include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
+#include <DraoiHexWorldWeather/Testing/WeatherTestTerrains.h>
+#include <DraoiHexWorldWeather/WeatherPresetApply.h>
+#include <DraoiHexWorldWeather/WeatherSimulation.h>
 
 // ---- InlandDirection block (Row 6) ----
 namespace
@@ -178,4 +188,427 @@ TEST(InlandDirection, UnreachedCellsContributeNothing)
 }
 // ---- end InlandDirection block ----
 
-// Feature 6 tests added in later tasks
+
+// ---- ApplyPreset (Row 9) ----
+namespace
+{
+    namespace WT = Draoi::HexWorld::Weather::Testing;
+    using namespace Draoi::HexWorld;
+    using namespace Draoi::HexWorld::Weather;
+
+    constexpr float kPiF = 3.14159265358979323846f;
+
+    Json::Value ParseJson(const std::string& text)
+    {
+        Json::Value v;
+        Json::Reader reader;
+        EXPECT_TRUE(reader.parse(text, v)) << text;
+        return v;
+    }
+
+    const char* kSelectors = R"("selectors": {
+        "ocean": { "op": "!=", "slot": "terrain", "field": "water_source", "value": 0 },
+        "high":  { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "none":  { "op": ">=", "slot": "terrain", "field": "elevation", "value": 5.0 }
+      })";
+
+    std::string PresetText(const std::string& season, const std::string& fills, const std::string& forcings,
+                           const std::string& selectors = kSelectors)
+    {
+        return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"t\",\"season\":\"") + season + "\"," +
+               selectors + ",\"fills\":[" + fills + "],\"forcings\":[" + forcings + "]}";
+    }
+
+    struct Snap
+    {
+        WeatherFields fields;
+        uint32_t forcings = 0, sets = 0;
+        uint64_t week = 0;
+        std::vector<WeatherForcing> list;
+        std::vector<uint32_t> setCounts;
+        bool inFlight = false;
+    };
+
+    Snap Take(const WeatherSimulation& sim)
+    {
+        Snap s;
+        WT::CloneFields(sim.Fields(), s.fields);
+        s.forcings = sim.ForcingCount();
+        s.sets = sim.CellSetCount();
+        s.week = sim.GetCommittedWeek();
+        s.inFlight = sim.StepInFlight();
+        for (uint32_t i = 0; i < sim.LiveForcings().Size(); ++i) s.list.push_back(sim.LiveForcings()[i]);
+        for (uint32_t i = 0; i < sim.CellSetCount(); ++i) s.setCounts.push_back(sim.LiveCellSets().counts[i]);
+        return s;
+    }
+
+    bool Same(const Snap& a, const Snap& b)
+    {
+        if (!WT::SameFields(a.fields, b.fields) || a.forcings != b.forcings || a.sets != b.sets || a.week != b.week
+            || a.inFlight != b.inFlight || a.setCounts != b.setCounts || a.list.size() != b.list.size())
+            return false;
+        for (size_t i = 0; i < a.list.size(); ++i)
+        {
+            const WeatherForcing& x = a.list[i];
+            const WeatherForcing& y = b.list[i];
+            if (x.kind != y.kind || x.cell != y.cell || x.cellSet != y.cellSet || x.value != y.value
+                || x.value2 != y.value2 || x.weeksRemaining != y.weeksRemaining)
+                return false;
+        }
+        return true;
+    }
+
+    struct Fix
+    {
+        WT::CoastRange coast;
+        WeatherParameters params;
+        WeatherSimulation sim;
+        Dia::Geometry2D::HexTopology topo;
+        Dia::ParallelExecutor::SerialExecutor serial;
+
+        Fix() : coast(WT::MakeCoastRange(40, 24)), params(WT::MakeTestParams()), topo(40, 24)
+        {
+            EXPECT_TRUE(sim.Initialise(coast.terrain, params, WT::TestRegistry()));
+        }
+
+        uint32_t N() const { return 40 * 24; }
+
+        bool Load(const std::string& text, WeatherPreset& p)
+        {
+            PresetError err;
+            const bool ok = LoadWeatherPreset(ParseJson(text), *coast.fields, p, err);
+            EXPECT_TRUE(ok) << err.key.AsCStr() << ": " << err.reason.AsCStr();
+            return ok && Resolve(p);
+        }
+
+        bool Resolve(WeatherPreset& p)
+        {
+            SelectorError se;
+            const bool ok = p.selectors.Resolve(*coast.fields, topo, se);
+            EXPECT_TRUE(ok) << se.reason.AsCStr();
+            return ok;
+        }
+
+        PresetResult Apply(const WeatherPreset& p, Dia::Attribute::ParameterFile* pf = nullptr)
+        {
+            return ApplyPreset(sim, p, params, WT::TestRegistry(), p.selectors, pf);
+        }
+
+        void StepWeeks(uint32_t weeks, uint32_t startWeek = 0)
+        {
+            HydrologyInputs hydro;
+            InfluenceSnapshot influences;
+            for (uint32_t w = 0; w < weeks; ++w)
+                sim.Step(params, Season::Spring, (startWeek + w) % 52, WT::TestRegistry(), nullptr, hydro, influences, serial);
+        }
+    };
+
+    std::string Wind(const char* where, const char* dir, int weeks, double speed = 0.7)
+    {
+        const std::string d = dir;
+        const std::string dirKey = (d == "inland" || d == "seaward") ? "\"direction\":\"" + d + "\"" : "\"angleDegrees\":" + d;
+        return std::string("{\"kind\":\"WindOverride\",\"where\":\"") + where + "\"," + dirKey +
+               ",\"speed\":" + std::to_string(speed) + ",\"weeks\":" + std::to_string(weeks) + "}";
+    }
+}
+
+TEST(WeatherPresetApplyValidation, FillOverEmptySelectorFailsNamingItAndChangesNothing)
+{
+    Fix f;
+    f.StepWeeks(5);
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", R"({"field":"moisture","value":0.5,"where":"none"})", ""), p));
+    const Snap before = Take(f.sim);
+    const PresetResult r = f.Apply(p);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(std::string(r.error.reason.AsCStr()).find("none"), std::string::npos) << r.error.reason.AsCStr();
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+}
+
+TEST(WeatherPresetApplyValidation, ForcingOverEmptySelectorFailsNamingItAndChangesNothing)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", R"({"kind":"PressureHold","where":"none","value":0.2,"weeks":3})"), p));
+    const Snap before = Take(f.sim);
+    const PresetResult r = f.Apply(p);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(std::string(r.error.reason.AsCStr()).find("none"), std::string::npos);
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+}
+
+TEST(WeatherPresetApplyValidation, MoreThan64ForcingsFailsAndChangesNothing)
+{
+    Fix f;
+    WeatherPreset p;
+    p.forcings.Reserve(kMaxForcings + 1);
+    for (uint32_t i = 0; i < kMaxForcings + 1; ++i)
+    {
+        PresetForcing pf;
+        pf.kind = ForcingKind::PressureHold;
+        pf.selector = 0;   // all
+        pf.value = 0.2f;
+        pf.weeks = 3;
+        p.forcings.Add(pf);
+    }
+    ASSERT_TRUE(f.Resolve(p));
+    f.StepWeeks(3);
+    const Snap before = Take(f.sim);
+    EXPECT_FALSE(f.Apply(p).ok);
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+}
+
+TEST(WeatherPresetApplyValidation, SixtyFourForcingsIsAccepted)
+{
+    Fix f;
+    WeatherPreset p;
+    p.forcings.Reserve(kMaxForcings);
+    for (uint32_t i = 0; i < kMaxForcings; ++i)
+    {
+        PresetForcing pf;
+        pf.kind = ForcingKind::PressureHold;
+        pf.selector = 0;
+        pf.value = 0.2f;
+        pf.weeks = 3;
+        p.forcings.Add(pf);
+    }
+    ASSERT_TRUE(f.Resolve(p));
+    EXPECT_TRUE(f.Apply(p).ok);
+    EXPECT_EQ(kMaxForcings, f.sim.ForcingCount());
+}
+
+TEST(WeatherPresetApplyValidation, MoreThan16CellSetsFailsAndChangesNothing)
+{
+    Fix f;
+    std::string selectors = "\"selectors\":{";
+    std::string forcings;
+    for (int i = 0; i < 17; ++i)
+    {
+        const std::string name = "s" + std::to_string(i);
+        selectors += (i ? "," : "") + std::string("\"") + name +
+                     "\":{\"op\":\">=\",\"slot\":\"terrain\",\"field\":\"elevation\",\"value\":0.0}";
+        forcings += (i ? "," : "") + std::string("{\"kind\":\"PressureHold\",\"where\":\"") + name + "\",\"value\":0.2,\"weeks\":3}";
+    }
+    selectors += "}";
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", forcings, selectors), p));
+    const Snap before = Take(f.sim);
+    EXPECT_FALSE(f.Apply(p).ok);
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+}
+
+TEST(WeatherPresetApplyValidation, UncommittedCaptureReturnsErrorWithoutMutating)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Winter", R"({"field":"moisture","value":0.5,"where":"all"})", ""), p));
+    HydrologyInputs hydro;
+    InfluenceSnapshot influences;
+    f.sim.Capture(f.params, Season::Spring, 0, WT::TestRegistry(), nullptr, hydro, influences);
+    ASSERT_TRUE(f.sim.StepInFlight());
+    const Snap before = Take(f.sim);
+    const PresetResult r = f.Apply(p);
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+
+    f.sim.Run(f.serial);
+    f.sim.Commit();
+    EXPECT_FALSE(f.sim.StepInFlight());
+    EXPECT_TRUE(f.Apply(p).ok);
+}
+
+TEST(WeatherPresetApplyValidation, UnresolvableInlandDirectionFailsAndChangesNothing)
+{
+    Fix f;
+    // An all-water world has distance 0 everywhere: no gradient, so no inland direction.
+    WeatherTerrain allWater = f.coast.terrain;
+    for (uint32_t i = 0; i < allWater.waterSource.Size(); ++i) allWater.waterSource[i] = WaterSource::Ocean;
+    ASSERT_TRUE(f.sim.Initialise(allWater, f.params, WT::TestRegistry()));
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("all", "inland", 4)), p));
+    const Snap before = Take(f.sim);
+    const PresetResult r = f.Apply(p);
+    EXPECT_FALSE(r.ok);
+    EXPECT_NE(std::string(r.error.reason.AsCStr()).find("no inland direction"), std::string::npos) << r.error.reason.AsCStr();
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+}
+
+namespace
+{
+    struct PackFile
+    {
+        Dia::Attribute::ParameterFile pf;
+        PackFile()
+        {
+            using namespace Dia::Attribute::Testing;
+            Dia::Attribute::ParamError err;
+            const std::string text = MakeSidecarText({ SidecarFloat("lo", 0, 1, 0.2), SidecarFloat("hi", 0, 1, 0.8) },
+                                                     R"([{"a":"lo","op":"<=","b":"hi"}])", "test.params");
+            EXPECT_TRUE(pf.Load(text.c_str(), "t", nullptr, err)) << err.reason.AsCStr();
+        }
+        float Base(const char* key) const { return pf.ToJson(Dia::Attribute::JsonShape::Full)[key].asFloat(); }
+    };
+
+    Json::Value Pack(const char* body)
+    {
+        return ParseJson(std::string(R"({"format":"test.params","version":1,)") + body + "}");
+    }
+}
+
+TEST(WeatherPresetApplyPack, ConstraintBreakingPackRejectsTheWholePresetAndChangesNothing)
+{
+    Fix f;
+    PackFile file;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Winter", R"({"field":"moisture","value":0.5,"where":"all"})", ""), p));
+    p.parameters = Pack(R"("lo":0.9,"hi":0.1)");
+    f.StepWeeks(4);
+    const Snap before = Take(f.sim);
+    const uint64_t hashBefore = file.pf.Hash();
+    const PresetResult r = f.Apply(p, &file.pf);
+    EXPECT_FALSE(r.ok);
+    EXPECT_TRUE(Same(before, Take(f.sim)));
+    EXPECT_EQ(hashBefore, file.pf.Hash());
+}
+
+TEST(WeatherPresetApplyPack, ValidPackChangesOnlyItsKeysAndUnknownKeysAreDropped)
+{
+    Fix f;
+    PackFile file;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Winter", "", ""), p));
+    p.parameters = Pack(R"("lo":0.4,"bogus":1.0)");
+    const PresetResult r = f.Apply(p, &file.pf);
+    ASSERT_TRUE(r.ok);
+    EXPECT_FLOAT_EQ(0.4f, file.Base("lo"));
+    EXPECT_FLOAT_EQ(0.8f, file.Base("hi"));
+}
+
+TEST(WeatherPresetApplyReset, StateIsIdenticalWhetherFreshAfter20WeeksOrHoldingForcings)
+{
+    const std::string text = PresetText("Autumn", R"({"field":"moisture","value":0.9,"where":"ocean"})",
+                                        R"({"kind":"PressureHold","where":"high","value":0.2,"weeks":6})");
+    Fix fresh, aged, held;
+    WeatherPreset pf, pa, ph;
+    ASSERT_TRUE(fresh.Load(text, pf));
+    ASSERT_TRUE(aged.Load(text, pa));
+    ASSERT_TRUE(held.Load(text, ph));
+
+    aged.StepWeeks(20);
+
+    WeatherForcing old;
+    old.kind = ForcingKind::PressureHold;
+    old.cell = 3;
+    old.value = 0.7f;
+    old.weeksRemaining = 30;
+    ASSERT_TRUE(held.sim.AddForcing(old));
+    WeatherPreset pre;
+    ASSERT_TRUE(held.Load(PresetText("Spring", "", Wind("ocean", "90", 0)), pre));
+    ASSERT_TRUE(held.Apply(pre).ok);   // earlier preset leaves a wind forcing and a cell set behind
+
+    const PresetResult rf = fresh.Apply(pf);
+    const PresetResult ra = aged.Apply(pa);
+    const PresetResult rh = held.Apply(ph);
+    ASSERT_TRUE(rf.ok && ra.ok && rh.ok);
+    EXPECT_EQ(Season::Autumn, rf.season);
+    EXPECT_EQ(0u, fresh.sim.GetCommittedWeek());
+    EXPECT_EQ(1u, fresh.sim.ForcingCount());
+    EXPECT_TRUE(Same(Take(fresh.sim), Take(aged.sim)));
+    EXPECT_TRUE(Same(Take(fresh.sim), Take(held.sim)));
+}
+
+TEST(WeatherPresetApplyReset, FillsApplyInOrderAndUnnamedFieldsHoldTheSeasonSeed)
+{
+    Fix f, reference;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer",
+        R"({"field":"moisture","value":0.9,"where":"all"},{"field":"moisture","value":0.2,"where":"high"})", ""), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    ASSERT_TRUE(reference.sim.Reseed(Season::Summer, reference.params, WT::TestRegistry()));
+
+    const int sel = p.selectors.FindSelector(Dia::Core::StringCRC("high"));
+    ASSERT_GE(sel, 0);
+    const uint32_t* high = p.selectors.ResolvedCells(sel);
+    const uint32_t highCount = p.selectors.ResolvedCount(sel);
+    ASSERT_GT(highCount, 0u);
+    std::vector<uint8_t> isHigh(f.N(), 0);
+    for (uint32_t i = 0; i < highCount; ++i) isHigh[high[i]] = 1;
+    const WeatherFields& got = f.sim.Fields();
+    const WeatherFields& seed = reference.sim.Fields();
+    for (uint32_t c = 0; c < f.N(); ++c)
+    {
+        EXPECT_FLOAT_EQ(isHigh[c] ? 0.2f : 0.9f, got.moisture[c]) << c;
+        EXPECT_EQ(seed.temperature[c], got.temperature[c]) << c;
+        EXPECT_EQ(seed.pressure[c], got.pressure[c]) << c;
+        EXPECT_EQ(seed.snowPack[c], got.snowPack[c]) << c;
+    }
+}
+
+TEST(WeatherPresetApplyReset, AppliedTwiceIsIdentical)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Winter", R"({"field":"snowPack","value":0.6,"where":"high"})",
+                                  R"({"kind":"Rain","where":"ocean","value":0.4,"weeks":4},)" + Wind("high", "180", 0)), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    const Snap first = Take(f.sim);
+    ASSERT_TRUE(f.Apply(p).ok);
+    EXPECT_TRUE(Same(first, Take(f.sim)));
+    EXPECT_EQ(2u, f.sim.CellSetCount());
+}
+
+TEST(WeatherPresetApplyForcings, WindOverrideCoversExactlyItsSelectorCellsAndMapsValues)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("high", "270", 0, 0.7)), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    ASSERT_EQ(1u, f.sim.ForcingCount());
+    const WeatherForcing& wf = f.sim.LiveForcings()[0u];
+    EXPECT_EQ(ForcingKind::WindOverride, wf.kind);
+    EXPECT_NEAR(1.5f * kPiF, wf.value, 1e-4f);
+    EXPECT_FLOAT_EQ(0.7f, wf.value2);
+    EXPECT_EQ(0u, wf.weeksRemaining);
+    ASSERT_NE(kNoCellSet, wf.cellSet);
+    const int sel = p.selectors.FindSelector(Dia::Core::StringCRC("high"));
+    ASSERT_GE(sel, 0);
+    const uint32_t count = p.selectors.ResolvedCount(sel);
+    ASSERT_EQ(count, f.sim.LiveCellSets().counts[wf.cellSet]);
+    for (uint32_t i = 0; i < count; ++i)
+        EXPECT_EQ(p.selectors.ResolvedCells(sel)[i], f.sim.LiveCellSets().cells[wf.cellSet * f.N() + i]);
+}
+
+TEST(WeatherPresetApplyForcings, UntilClearedOutlives52WeeksAndTimedForcingsExpire)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "",
+        Wind("high", "270", 0) + "," + Wind("ocean", "90", 3) + R"(,{"kind":"Rain","where":"ocean","value":0.4,"weeks":3})"), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    ASSERT_EQ(3u, f.sim.ForcingCount());
+    f.StepWeeks(3);
+    EXPECT_EQ(1u, f.sim.ForcingCount());   // both timed forcings gone, wind override included
+    f.StepWeeks(52, 3);
+    EXPECT_EQ(1u, f.sim.ForcingCount());
+    EXPECT_EQ(0u, f.sim.LiveForcings()[0u].weeksRemaining);
+}
+
+TEST(WeatherPresetApplyForcings, InlandAndSeawardResolveToTheInlandDirectionAndItsOpposite)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("high", "inland", 0) + "," + Wind("high", "seaward", 0)), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+
+    std::vector<uint8_t> water(f.N(), 0);
+    for (uint32_t c = 0; c < f.N(); ++c) water[c] = f.coast.terrain.waterSource[c] != WaterSource::None ? 1 : 0;
+    const int sel = p.selectors.FindSelector(Dia::Core::StringCRC("high"));
+    uint8_t inland = 99, seaward = 99;
+    ASSERT_TRUE(ResolveInlandDirectionFromWater(f.topo, water.data(), p.selectors.ResolvedCells(sel),
+                                                p.selectors.ResolvedCount(sel), InlandKind::Inland, inland));
+    ASSERT_TRUE(ResolveInlandDirectionFromWater(f.topo, water.data(), p.selectors.ResolvedCells(sel),
+                                                p.selectors.ResolvedCount(sel), InlandKind::Seaward, seaward));
+    ASSERT_EQ(2u, f.sim.ForcingCount());
+    EXPECT_NEAR((30.0f + 60.0f * inland) * kPiF / 180.0f, f.sim.LiveForcings()[0u].value, 1e-4f);
+    EXPECT_NEAR((30.0f + 60.0f * seaward) * kPiF / 180.0f, f.sim.LiveForcings()[1u].value, 1e-4f);
+}

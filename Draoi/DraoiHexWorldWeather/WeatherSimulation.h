@@ -45,8 +45,12 @@ public:
     void ClearForcings();
 
     bool                  IsInitialised() const { return mInitialised; }
+    // True from Capture (or RestoreCompleted) until the next Commit or Initialise: a step is in flight.
+    bool                  StepInFlight() const { return mStepInFlight; }
     // The committed fields (what the rest of the game reads). Unchanged between Capture and Commit.
     const WeatherFields&  Fields() const { return mBuffers[mCommittedIndex]; }
+    // Write access to the committed fields, for preset fills only. Call only when no step is in flight.
+    WeatherFields&        CommittedFieldsForWrite() { return mBuffers[mCommittedIndex]; }
     const WeatherTerrain& Terrain() const { return mTerrain; }
 
     // ---- Lifecycle (ca-pipeline.md "Lifecycle") -------------------------------------------------------------------
@@ -130,6 +134,7 @@ private:
     WeatherHandoff mHandoff;
     uint64_t       mCommittedWeek = 0;
     bool           mInitialised = false;
+    bool           mStepInFlight = false;
 
     GridTables     mTables;
     CapturedInputs mCaptured;

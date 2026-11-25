@@ -2,6 +2,9 @@
 #include <Shared/Weather/WeatherSaveFields.h>
 
 #include <DraoiHexWorld/BiomeRegistry.h>
+#include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldWeather/WeatherPresetApply.h>
+#include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaDeferredStep/IDeferredStep.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Profile/DiaProfile.h>
@@ -267,9 +270,7 @@ void WeatherHooks::ApplyEntry(WeatherSimulation& working, WeatherLatch&, const W
         }
         break;
     case EntryKind::kPreset:
-        // Plan Feature 6 owns WeatherPreset and ApplyPreset; the kind and slot are in place for it.
-        DIA_LOG_WARNING(kLogChannel, "WTH: preset '%s' drained but not applied (preset support is Feature 6)",
-                        side.Get(entry.slot).preset.name.AsCStr());
+        ApplyPresetEntry(working, side.Get(entry.slot).preset);
         break;
     case EntryKind::kStateReplace:
         DIA_LOG_WARNING(kLogChannel, "WTH: state replace drained but not applied (state restore is Feature 4)");
@@ -279,6 +280,74 @@ void WeatherHooks::ApplyEntry(WeatherSimulation& working, WeatherLatch&, const W
         break;
     default:
         break;
+    }
+}
+
+namespace
+{
+    // Readers over the sim's owned terrain; preset selectors resolve against these (SimPU, between steps).
+    float TerrainElevation(const void* ctx, uint32_t c)
+    {
+        return static_cast<const Draoi::HexWorld::Weather::WeatherTerrain*>(ctx)->elevation[c];
+    }
+    float TerrainLatitude(const void* ctx, uint32_t c)
+    {
+        return static_cast<const Draoi::HexWorld::Weather::WeatherTerrain*>(ctx)->latitude[c];
+    }
+    float TerrainWaterSource(const void* ctx, uint32_t c)
+    {
+        return static_cast<float>(static_cast<uint8_t>(
+            static_cast<const Draoi::HexWorld::Weather::WeatherTerrain*>(ctx)->waterSource[c]));
+    }
+}
+
+void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& preset)
+{
+    using namespace Draoi::HexWorld;
+    if (registry == nullptr)
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied: no biome registry", preset.name.AsCStr());
+        return;
+    }
+    const Draoi::HexWorld::Weather::WeatherTerrain& terrain = working.Terrain();
+    WorldCellFields fields;
+    const Dia::Core::StringCRC slot("terrain");
+    FieldReader reader;
+    reader.ctx = &terrain;
+    reader.getFloat = &TerrainElevation;
+    fields.Register(slot, Dia::Core::StringCRC("elevation"), reader);
+    reader.getFloat = &TerrainLatitude;
+    fields.Register(slot, Dia::Core::StringCRC("latitude"), reader);
+    reader.getFloat = &TerrainWaterSource;
+    fields.Register(slot, Dia::Core::StringCRC("water_source"), reader);
+
+    SelectorError se;
+    const Dia::Geometry2D::HexTopology topo(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
+    if (!preset.selectors.Resolve(fields, topo, se))
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied: selectors failed to resolve (%s: %s)",
+                      preset.name.AsCStr(), se.item.AsCStr(), se.reason.AsCStr());
+        return;
+    }
+    // The pack goes through the store (atomic; keeps the store's probe in sync). A rejected pack rejects the preset.
+    if (!preset.parameters.isNull() && store.IsLoaded())
+    {
+        ParamError perr;
+        if (!store.ApplyPack(preset.parameters, perr))
+        {
+            DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied: parameter pack rejected at '%s': %s",
+                          preset.name.AsCStr(), perr.key, perr.reason);
+            return;
+        }
+        if (paramsChanged) { paramsChanged(true); }
+    }
+    Draoi::HexWorld::Weather::WeatherParameters snapshot;
+    SnapshotParameters(snapshot);
+    const Draoi::HexWorld::Weather::PresetResult result = Draoi::HexWorld::Weather::ApplyPreset(working, preset, snapshot, *registry, preset.selectors);
+    if (!result.ok)
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied at %s: %s", preset.name.AsCStr(),
+                      result.error.key.AsCStr(), result.error.reason.AsCStr());
     }
 }
 

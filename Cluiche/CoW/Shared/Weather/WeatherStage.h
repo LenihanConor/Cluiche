@@ -94,6 +94,9 @@ public:
 
     void OnStopExtra() override { side.Reset(); }
 
+    // Applies a drained preset queue entry to the working sim (SimPU, between steps); failures are logged.
+    void ApplyPresetEntry(Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherPreset& preset);
+
     // Restore step 4 (weather-save): DecodeRecord against saveSpec/registry, then sim.RestoreCommitted. false -> the base
     // discards the restore. ExtraCountMatches keeps the base default (true): weather has no extra counts.
     bool RestoreCommitted(Draoi::HexWorld::Weather::WeatherSimulation& sim, const Json::Value& record) override;
