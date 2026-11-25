@@ -206,7 +206,7 @@ Header: `**Spec:** @path` and `**Status:** In Progress | Done` (no dates — git
 
 When delegating plan tasks to subagents, follow `.claude/skills/dispatch.md`. Key rules:
 
-- **Inline all context** — subagents start with zero conversation history. Spec excerpts, relevant code, and constraints must be in the prompt. Never say "read the plan."
+- **Link code, inline decisions** — subagents start with zero conversation history. Spec excerpts, design decisions, acceptance criteria and constraints must be in the prompt; code and signatures are linked (file + symbol, taken from the file at dispatch time), not pasted. Never say "read the plan."
 - **Two-stage verification** — after a subagent reports DONE, check (1) spec compliance and (2) code quality before marking the task complete.
 - **Model matches task** — haiku for mechanical edits, sonnet for standard implementation, opus for architecture/debugging.
 - **Parallel only when independent** — different files, no shared headers/vcxproj, no output dependencies.

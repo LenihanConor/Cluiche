@@ -72,7 +72,7 @@ For each batch, in order:
 #### 3a. Dispatch
 
 Dispatch tasks in the batch following `.claude/skills/dispatch.md`:
-- Inline all context: spec excerpt, relevant code paths, binding decisions, test approach
+- Inline the decisions (spec excerpt, binding decisions, acceptance criteria, test approach) and link the code (file + symbol in a Read First list), per `.claude/skills/dispatch.md` § Link Code, Inline Decisions
 - Set the model per the plan's Model column
 - Batch-eligible tasks: implement only — no build/test, that happens once for the whole batch in 3d. Solo (opus/RED-GREEN) tasks: implement AND run their own verification immediately, per `.claude/skills/verify.md`.
 - Tell the subagent to report DONE (with a compact change list, not a full diff — see `.claude/skills/dispatch.md` § Compact Reporting) or BLOCKED, per task

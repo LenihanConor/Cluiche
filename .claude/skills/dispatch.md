@@ -24,7 +24,18 @@ Escalation means dispatching a **fresh Agent call with `model: opus`** scoped to
 
 ## Core Principle
 
-A subagent starts with ZERO context from the current conversation. Everything it needs must be in the prompt. Never say "read the plan" or "check the spec" — inline the relevant content.
+A subagent starts with ZERO context from the current conversation. Everything it needs must be in the prompt or reachable from it by an exact pointer. Never say "read the plan" or "check the spec" — inline the relevant *decisions* (spec excerpt, formulas, acceptance criteria). **Code is linked, not pasted** (see § Link Code, Inline Decisions).
+
+## Link Code, Inline Decisions (standing rule)
+
+Signatures and existing code live in headers and source files, which are the single source of truth. Pasting them into a brief copies them: the copy goes stale, can carry an earlier agent's mistake forward, and costs orchestrator context for the rest of the session. So:
+
+- **Link code.** Give a "Read these first" list of `file path` + symbol name (+ an approximate line range as a hint only; line numbers drift, so tell the agent to search for the symbol if the range is off). Fetch the path and symbol from the file itself at dispatch time with Grep, never from memory or from a previous agent's report (those have been wrong). The agent reads the whole list in one parallel batch before writing code. The header wins over anything in the brief if they disagree, and the agent reports the disagreement.
+- **Inline decisions.** Everything that is not in code stays in the brief: acceptance criteria, design decisions and formulas, tie-break rules, what to leave out, gotchas, constraints, the verification command. These do not live in a header, and the plan must not be linked (it holds other tasks).
+- **Short is fine to paste.** One to three lines that are the whole point (a single signature the agent must match exactly) may be pasted next to its link.
+- **Spikes are exempt.** When the exploring is the deliverable, there is nothing to pre-link.
+- **Modified files.** For a file the agent will edit, link it; do not paste its current state.
+- Every brief also carries the build-log recipe: redirect `dia run` output to a file, grep it for `error` (MSBuild lines are `path(line,col): error ...`, often without a `C####` code), and read every shard's `ran`/`PASSED` lines.
 
 ## Dispatch Template
 
@@ -42,8 +53,8 @@ When sending a task to a subagent, the prompt MUST include all of these sections
 [Exactly what to implement/change — file paths, function names, expected behavior]
 [For new feature tasks: specify RED-GREEN — "Write a failing test for <behavior>, confirm FAIL, then implement until PASS"]
 
-## Existing Code
-[Inline the relevant current state of files being modified — enough that the subagent doesn't need to explore]
+## Read First (links, not pasted code)
+[File path + symbol (+ approximate line range) for every header/source the agent must match or modify. Take them from the files with Grep at dispatch time. Agent reads them in one parallel batch. See § Link Code, Inline Decisions]
 
 ## Constraints
 - [Module boundaries: what this code can and cannot depend on]
@@ -64,11 +75,13 @@ When done, report ONE of the following, per task (for batched dispatch, one such
 
 ## What to Inline vs. What to Let the Subagent Read
 
-**Always inline:**
+**Always inline (decisions, not code):**
 - The task description and acceptance criteria
-- Code that will be modified (current state)
-- Closely related code the subagent needs to understand patterns from
-- Platform constraints and naming conventions that apply
+- Design decisions, formulas, tie-break rules, what to leave out
+- Platform constraints, naming conventions and known gotchas that apply
+
+**Always link (code):**
+- Code that will be modified, and closely related code or signatures the subagent must match (path + symbol, in the Read First section)
 
 **OK to let the subagent read:**
 - Large files it needs to add entries to (e.g., vcxproj — just say "add to the vcxproj following the existing pattern")
