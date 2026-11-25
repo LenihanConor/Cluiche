@@ -1,7 +1,7 @@
 # Feature Spec: A4 Weather Debug
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 5)
-**Status:** Approved (2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9): the `weather.ground_water` layer becomes `weather.water_to_ground`; ground water is A5's `hydro.ground`. Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): eighth scalar layer `weather.climate_offset` (ten layers with the wind components), **eight** names (`cow.weather.influence`), 14-entry profile, `info cycles`, `params cycle`, `force storm` through the influence API, ten-field cell details.
+**Status:** Done (built 2026-11-25, plan weather-debug.plan.md; the `cow.weather.influence` name, `params cycle` and `info cycles` land with Features 7 and 8). Approved 2026-11-16. Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9): the `weather.ground_water` layer becomes `weather.water_to_ground`; ground water is A5's `hydro.ground`. Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): eighth scalar layer `weather.climate_offset` (ten layers with the wind components), **eight** names (`cow.weather.influence`), 14-entry profile, `info cycles`, `params cycle`, `force storm` through the influence API, ten-field cell details.
 **Depends on:** A4 Features 1, 2, 3, 4, 6 (fields, pipeline helpers, `WeatherModule` and its mutation queue, state codec, `ApplyPreset`); DiaCellLayers (`CellLayerRegistry`, `CellOverlayDesc`, `Details()`), DiaCellHistory (`CellHistoryRecorder`, events), DiaValueSchema, `SimQueryHostModule` with `SimHelpInfo`, `DiaDebugDomainRegistry`/`DiaDebugPanel`, DiaObservation (all built).
 **Consumed by:** S-2.5 (hosts everything here), S-3 and S-3.5 (host the layers), V-1 (reads nothing from here).
 
@@ -259,7 +259,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 ## Status
 
-**Status:** `Approved` (2026-11-16; T-1 consumer amendment added the same day). Amended 2026-11-17 (A5 hand-off). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): Features 7–9 now add one command name, one layer, the `cycles` info action and the `cycle` params action, specced in their own files and folded in above. Plan: [weather-debug.plan.md](weather-debug.plan.md) (written 2026-11-16, not started; fold in the T-1 consumer amendment).
+**Status:** `Done` (2026-11-25; approved 2026-11-16, T-1 consumer amendment added the same day). Amended 2026-11-17 (A5 hand-off). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): Features 7–9 now add one command name, one layer, the `cycles` info action and the `cycle` params action, specced in their own files and folded in above. Plan: [weather-debug.plan.md](weather-debug.plan.md) (all rows Done 2026-11-25).
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 
