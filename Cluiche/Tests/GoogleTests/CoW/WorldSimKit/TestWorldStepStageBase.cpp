@@ -422,6 +422,98 @@ TEST_F(WorldStepStageBaseTest, SecondStopIsANoOp)
     EXPECT_EQ(0u, hooks.log.Count());
 }
 
+// ----- kit task 10: Queue clearing on world change, failure, and restore ----------------------------------
+
+TEST_F(WorldStepStageBaseTest, NewRevisionClearsTheMutationQueueAndEntriesAreNotAppliedToTheNewWorld)
+{
+    stage.SpinUpNow(1);
+    stage.Capture(1);
+    FakeEntry e; e.value = 42;
+    ASSERT_TRUE(stage.Enqueue(e));
+    ASSERT_EQ(1u, stage.QueueCount());
+    // New world generation with a different revision should clear the queue
+    WorldView w; w.revision = 2; w.present = true;
+    stage.OnWorldGenerationComplete(w);
+    EXPECT_EQ(0u, stage.QueueCount());
+    // Complete the spin-up for the new world
+    stage.RunJobNow(2, stage.VisitGeneration(), w);
+    stage.Update();
+    hooks.log.Clear();
+    hooks.appliedCount = 0;
+    stage.Capture(10);
+    // The entry should NOT have been applied (the queue was cleared)
+    EXPECT_EQ(0u, hooks.appliedCount);
+}
+
+TEST_F(WorldStepStageBaseTest, WorldGenerationFailedClearsTheMutationQueue)
+{
+    stage.SpinUpNow(1);
+    FakeEntry e; e.value = 42;
+    ASSERT_TRUE(stage.Enqueue(e));
+    ASSERT_EQ(1u, stage.QueueCount());
+    stage.OnWorldGenerationFailed();
+    EXPECT_EQ(0u, stage.QueueCount());
+}
+
+TEST_F(WorldStepStageBaseTest, RestoreWithReadyRecordClearsTheMutationQueue)
+{
+    stage.SpinUpNow(1);
+    FakeEntry e; e.value = 42;
+    ASSERT_TRUE(stage.Enqueue(e));
+    ASSERT_EQ(1u, stage.QueueCount());
+    // Restore a record
+    Json::Value record(Json::objectValue);
+    record["ready"] = true;
+    record["width"] = static_cast<Json::UInt>(stage.GetWorld().width);
+    record["height"] = static_cast<Json::UInt>(stage.GetWorld().height);
+    record["sim_value"] = 100;
+    stage.Restore(record);
+    EXPECT_EQ(0u, stage.QueueCount());
+}
+
+TEST_F(WorldStepStageBaseTest, RestoreWithNotReadyRecordClearsTheMutationQueue)
+{
+    stage.SpinUpNow(1);
+    FakeEntry e; e.value = 42;
+    ASSERT_TRUE(stage.Enqueue(e));
+    ASSERT_EQ(1u, stage.QueueCount());
+    // Restore a not-ready record
+    Json::Value record(Json::objectValue);
+    record["ready"] = false;
+    stage.Restore(record);
+    EXPECT_EQ(0u, stage.QueueCount());
+}
+
+TEST_F(WorldStepStageBaseTest, AfterRestoreAReAnnounceOfTheSameRevisionDoesNotClearTheQueue)
+{
+    // Spin up revision 1
+    WorldView w; w.revision = 1; w.present = true; w.width = 10; w.height = 10;
+    stage.OnWorldGenerationComplete(w);
+    stage.RunJobNow(1, stage.VisitGeneration(), w);
+    stage.Update();
+    // Restore a record for revision 1
+    Json::Value record(Json::objectValue);
+    record["ready"] = true;
+    record["width"] = static_cast<Json::UInt>(w.width);
+    record["height"] = static_cast<Json::UInt>(w.height);
+    record["sim_value"] = 100;
+    ASSERT_EQ(RestoreResult::kApplied, stage.Restore(record));
+    // Queue an entry
+    FakeEntry e; e.value = 42;
+    ASSERT_TRUE(stage.Enqueue(e));
+    ASSERT_EQ(1u, stage.QueueCount());
+    // Re-announce the same revision (restore step 7)
+    stage.OnWorldGenerationComplete(w);
+    // The queue should NOT be cleared
+    EXPECT_EQ(1u, stage.QueueCount());
+    // And the entry should be applied at the next Capture
+    hooks.log.Clear();
+    hooks.appliedCount = 0;
+    stage.Capture(10);
+    EXPECT_EQ(1u, hooks.appliedCount);
+    EXPECT_EQ(42, hooks.applied[0]);
+}
+
 TEST_F(WorldStepStageBaseTest, StopJoinsAJobInFlightBeforeTheSimIsDestroyed)
 {
     const int live = FakeSim::sLive;

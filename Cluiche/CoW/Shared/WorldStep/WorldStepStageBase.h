@@ -185,6 +185,7 @@ public:
         mCause = 0;
         mHealth.SetFailing(Dia::Core::StringCRC("world_generation_failed"));
         DIA_LOG_ERROR(mLogChannel, "%s: world generation failed, dropping the held world", mLogChannel);
+        ClearQueue("world generation failed");
         if (mInFlight) { mDropAfterStep = true; }   // the worker may be reading the active sim
         else { DropSims(); }
     }
@@ -204,6 +205,7 @@ public:
         mCause = 0;
         if (!mParamsDegraded && !mFault) { mHealth.SetOK(); }
         mQueueDegraded = false;
+        ClearQueue("new world revision");
         if (mHaveStash && world.present)
         {
             // Event-order fallback: the record arrived before the world did.
@@ -233,6 +235,7 @@ public:
         mStashRecord = Json::Value();
         mHaveCommitted = false;
         mCommittedRecord = Json::Value();
+        ClearQueue("restore");
 
         // 2. ready:false, or no world: stop
         const bool recordReady = record.isObject() && record["ready"].isBool() && record["ready"].asBool();
@@ -467,6 +470,7 @@ public:
     }
     uint32_t RestoredRevision() const { return mRestoredRevision; }
     uint32_t QueueCount() const { return mQueue.Count(); }
+    const WorldView& GetWorld() const { return mWorld; }
     uint32_t VisitGeneration() const { return mVisitGeneration; }
     uint32_t TargetRevision() const { return mTargetRevision; }
     CauseCode GetCauseCode() const { return mCause; }
@@ -610,6 +614,17 @@ private:
         mTargetRevision = mWorld.revision;
         if (mStarted && mWorld.present) { BeginSpinUp(mWorld); }
         return RestoreResult::kDiscarded;
+    }
+
+    void ClearQueue(const char* why)
+    {
+        const uint32_t dropped = mQueue.Count();
+        mQueue.Clear();
+        if (dropped > 0)
+        {
+            DIA_LOG_INFO(mLogChannel, "%s: mutation queue cleared (%u %s dropped)", mLogChannel,
+                         static_cast<unsigned>(dropped), dropped == 1 ? "entry" : "entries");
+        }
     }
 
     void DropSims()
