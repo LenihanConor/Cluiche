@@ -3633,5 +3633,32 @@
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceParameters.cpp">
       <Filter>Weather\TestWeatherInfluenceParameters</Filter>
     </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesFile.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesWave.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesPattern.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesEval.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesStart.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesPipeline.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesSpinup.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesSave.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestClimateCyclesDebug.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

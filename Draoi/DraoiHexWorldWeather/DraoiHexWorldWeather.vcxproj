@@ -93,6 +93,9 @@
     <ClInclude Include="InfluenceKindCatalogue.h" />
     <ClInclude Include="WeatherInfluenceCodec.h" />
     <ClInclude Include="Testing\InfluenceTestHelpers.h" />
+    <ClInclude Include="ClimateCycles.h" />
+    <ClInclude Include="ClimateCycleFile.h" />
+    <ClInclude Include="Testing\ClimateTestCycles.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldWeather.cpp" />
@@ -109,6 +112,8 @@
     <ClCompile Include="InfluenceKindCatalogue.cpp" />
     <ClCompile Include="WeatherInfluencePass.cpp" />
     <ClCompile Include="WeatherInfluenceCodec.cpp" />
+    <ClCompile Include="ClimateCycles.cpp" />
+    <ClCompile Include="ClimateCycleFile.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md" />

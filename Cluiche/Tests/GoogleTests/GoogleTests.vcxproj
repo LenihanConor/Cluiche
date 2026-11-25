@@ -1474,6 +1474,15 @@
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceSaveModule.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceMetrics.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceParameters.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesFile.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesWave.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesPattern.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesEval.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesStart.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesPipeline.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesSpinup.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesSave.cpp" />
+    <ClCompile Include="CoW\Weather\TestClimateCyclesDebug.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">
