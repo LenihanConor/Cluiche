@@ -65,6 +65,19 @@ private:
     Dia::Core::Containers::DynamicArray<InfluenceKindRow> mRows;
 };
 
+// A kind a reload would remove while live influences still use it (AC 56).
+struct InfluenceKindInUse
+{
+    Dia::Core::StringCRC                                   kind;
+    Dia::Core::Containers::String64                        kindText;   // the id text from the current catalogue
+    Dia::Core::Containers::DynamicArray<InfluenceId>       ids;        // every live influence of that kind, ascending
+};
+
+// First kind (in book order) that `book` still uses and `next` lacks; fills `out` and returns true. False when the reload
+// removes nothing in use. Pure: neither catalogue nor the book changes.
+bool FindRemovedKindInUse(const InfluenceKindCatalogue& current, const InfluenceKindCatalogue& next,
+                          const InfluenceBook& book, InfluenceKindInUse& out);
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi

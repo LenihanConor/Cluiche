@@ -562,6 +562,26 @@ WeatherStage::WeatherStage()
     hooks.worldView = &GetWorld();
     hooks.reportDegraded = [this](const char* cause) { ReportDegradedCause(cause); };
     hooks.clearDegraded = [this]() { ClearDegradedCause(); };
+    hooks.reloadKinds = [this]() { mRecords.ApplyReload(); };
+    mRecords.SetListFn([this]() {
+        std::vector<std::string> ids;
+        for (uint32_t i = 0; i < hooks.catalogue.Count(); ++i) { ids.push_back(hooks.catalogue.At(i).idText.AsCStr()); }
+        return ids;
+    });
+    mRecords.SetReloadEnqueue([this]() { return QueueReloadInfluenceKinds(); });
+    mRecords.SetReloadFn([this]() { return ReloadInfluenceKinds(); });
+    mRecords.SetHealthFn([this](bool failing, const std::string& text) {
+        if (failing)
+        {
+            mKindsError = text;
+            FailStage(mKindsReason.c_str(), static_cast<uint32_t>(::CoW::Weather::CauseCode::kInfluenceKindsFault));
+        }
+        else
+        {
+            mKindsError.clear();
+            RecoverStage(static_cast<uint32_t>(::CoW::Weather::CauseCode::kInfluenceKindsFault));
+        }
+    });
     hooks.paramsChanged = [this](bool reloadOrPack) {
         SetCurrentParamsHash(hooks.store.Hash());
         if (reloadOrPack) { NotifyParamsReloaded(); }
@@ -590,9 +610,9 @@ bool WeatherStage::LoadParameters(IWeatherSidecarSource& source, const std::vect
     return false;
 }
 
-bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName)
+bool WeatherStage::ReadKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName,
+                             Draoi::HexWorld::Weather::InfluenceKindCatalogue& into, Draoi::HexWorld::Weather::InfluenceKindError& kerr)
 {
-    Draoi::HexWorld::Weather::InfluenceKindError kerr;
     auto fail = [&](const char* record, const char* field, const char* reason) {
         kerr.file = Dia::Core::Containers::String256(fileName != nullptr ? fileName : "influence_kinds");
         kerr.record = Dia::Core::Containers::String64(record);
@@ -607,23 +627,82 @@ bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidec
     };
     std::string dataText, sidecarText, readError;
     Json::Value dataJson, sidecarJson;
-    bool ok = true;
-    if (!data.Read(dataText, readError)) { fail("", "", readError.c_str()); ok = false; }
-    else if (!sidecar.Read(sidecarText, readError)) { fail("", "sidecar", readError.c_str()); ok = false; }
-    else if (!parse(dataText, dataJson)) { fail("", "", "not valid JSON"); ok = false; }
-    else if (!parse(sidecarText, sidecarJson)) { fail("", "sidecar", "sidecar is not valid JSON"); ok = false; }
-    else if (!hooks.catalogue.Load(dataJson, sidecarJson, fileName, kerr)) { ok = false; }
-    if (ok)
+    if (!data.Read(dataText, readError)) { fail("", "", readError.c_str()); return false; }
+    if (!sidecar.Read(sidecarText, readError)) { fail("", "sidecar", readError.c_str()); return false; }
+    if (!parse(dataText, dataJson)) { fail("", "", "not valid JSON"); return false; }
+    if (!parse(sidecarText, sidecarJson)) { fail("", "sidecar", "sidecar is not valid JSON"); return false; }
+    return into.Load(dataJson, sidecarJson, fileName, kerr);
+}
+
+bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName)
+{
+    mKindsData = &data;
+    mKindsSidecar = &sidecar;
+    mKindsFile = fileName != nullptr ? fileName : "influence_kinds";
+    Draoi::HexWorld::Weather::InfluenceKindError kerr;
+    if (ReadKinds(data, sidecar, fileName, hooks.catalogue, kerr))
     {
+        mKindsError.clear();
         DIA_LOG_INFO(kLogChannel, "WTH: influence kinds loaded (%u kinds)", static_cast<unsigned>(hooks.catalogue.Count()));
         return true;
     }
     char reason[96];
     std::snprintf(reason, sizeof(reason), "%s.%s", kerr.record.AsCStr(), kerr.field.AsCStr());
+    mKindsError = kerr.Message().AsCStr();
     FailStage(reason, static_cast<uint32_t>(::CoW::Weather::CauseCode::kInfluenceKindsFault));
     DIA_LOG_ERROR(kLogChannel, "WTH: influence kinds fault: %s (file '%s', record '%s', field '%s'); stage is Failing, no fallback",
                   kerr.reason.AsCStr(), kerr.file.AsCStr(), kerr.record.AsCStr(), kerr.field.AsCStr());
     return false;
+}
+
+bool WeatherStage::QueueReloadInfluenceKinds()
+{
+    WeatherEntry entry;
+    entry.kind = EntryKind::kReloadKinds;
+    return Push(entry, false);
+}
+
+// Applied inside Capture on SimPU. Strict: the live catalogue changes only when the file loads and no kind a live influence
+// uses is removed. Live entries never read the catalogue (they carry latched numbers), so a successful reload only changes
+// later adds.
+Debug::RecordReloadResult WeatherStage::ReloadInfluenceKinds()
+{
+    Debug::RecordReloadResult result;
+    result.error.file = mKindsFile;
+    if (mKindsData == nullptr || mKindsSidecar == nullptr)
+    {
+        result.ok = false;
+        result.error.text = "the influence kinds were never loaded, so there is no file to reload";
+        mKindsReason = "sources.none";
+        return result;
+    }
+    Draoi::HexWorld::Weather::InfluenceKindCatalogue next = hooks.catalogue;
+    Draoi::HexWorld::Weather::InfluenceKindError kerr;
+    if (!ReadKinds(*mKindsData, *mKindsSidecar, mKindsFile.c_str(), next, kerr))
+    {
+        result.ok = false;
+        result.error.record = kerr.record.AsCStr();
+        result.error.field = kerr.field.AsCStr();
+        result.error.text = kerr.reason.AsCStr();
+        mKindsReason = result.error.record + "." + result.error.field;
+        return result;
+    }
+    Draoi::HexWorld::Weather::InfluenceKindInUse use;
+    if (Draoi::HexWorld::Weather::FindRemovedKindInUse(hooks.catalogue, next, hooks.book, use))
+    {
+        std::string ids;
+        for (uint32_t i = 0; i < use.ids.Size(); ++i) { ids += (i == 0 ? "" : ", ") + std::to_string(use.ids[i]); }
+        result.ok = false;
+        result.error.record = use.kindText.AsCStr();
+        result.error.field = "kind";
+        result.error.text = "kind '" + result.error.record + "' is still used by influences " + ids + "; remove them before removing the kind";
+        mKindsReason = result.error.record + ".kind";
+        return result;
+    }
+    hooks.catalogue = next;
+    for (uint32_t i = 0; i < next.Count(); ++i) { result.ids.push_back(next.At(i).idText.AsCStr()); }
+    DIA_LOG_INFO(kLogChannel, "WTH: influence kinds reloaded (%u kinds)", static_cast<unsigned>(next.Count()));
+    return result;
 }
 
 bool WeatherStage::RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id)

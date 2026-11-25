@@ -201,6 +201,29 @@ const InfluenceKindRow* InfluenceKindCatalogue::Find(Dia::Core::StringCRC id) co
     return nullptr;
 }
 
+bool FindRemovedKindInUse(const InfluenceKindCatalogue& current, const InfluenceKindCatalogue& next,
+                          const InfluenceBook& book, InfluenceKindInUse& out)
+{
+    Dia::Core::Containers::DynamicArray<InfluenceInfo> live;
+    book.List(live);
+    for (unsigned int i = 0; i < live.Size(); ++i)
+    {
+        const Dia::Core::StringCRC kind = live[i].desc.kind;
+        if (next.Find(kind) != nullptr) { continue; }
+        out.kind = kind;
+        out.ids.RemoveAll();
+        out.ids.Reserve(live.Size() > 0 ? live.Size() : 1u);
+        for (unsigned int j = i; j < live.Size(); ++j)
+        {
+            if (live[j].desc.kind == kind) { out.ids.Add(live[j].id); }
+        }
+        const InfluenceKindRow* row = current.Find(kind);
+        out.kindText = Dia::Core::Containers::String64(row != nullptr ? row->idText.AsCStr() : static_cast<const char*>(kind));
+        return true;
+    }
+    return false;
+}
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi

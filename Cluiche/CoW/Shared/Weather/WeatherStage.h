@@ -8,6 +8,7 @@
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherInfluenceCodec.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
+#include <Shared/Debug/RecordsCommandHelper.h>
 #include <Shared/Weather/BiomeSeasonalBaseline.h>
 #include <Shared/Weather/HydrologyInputsProvider.h>
 #include <Shared/Weather/WeatherCause.h>
@@ -89,6 +90,13 @@ public:
     bool LatchInputs(WeatherLatch& latch, Dia::DeferredStep::StepKey key) override;
     void ApplyEntry(Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherLatch& latch,
                     const WeatherEntry& entry) override;
+    // kReloadKinds: runs the stage's strict kinds reload at Capture, even when the stage is Failing or has no sim.
+    bool ApplyEntryAlways(const WeatherEntry& entry) override
+    {
+        if (entry.kind != EntryKind::kReloadKinds) { return false; }
+        if (reloadKinds) { reloadKinds(); }
+        return true;
+    }
     void RunStep(Draoi::HexWorld::Weather::WeatherSimulation& working, const WeatherLatch& latch,
                  Dia::ParallelExecutor::IParallelExecutor& executor) override;
     void PublishCommit(const Draoi::HexWorld::Weather::WeatherSimulation& committed, uint32_t stepDay) override;
@@ -146,6 +154,7 @@ public:
     // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;
+    std::function<void()> reloadKinds;   // the stage's influence kinds reload (ApplyReload through the records helper)
 
     IBiomeSeasonalBaseline* baselineProvider = nullptr;
     IHydrologyInputsProvider* hydrologyProvider = nullptr;
@@ -254,6 +263,14 @@ public:
     // influence_kinds_fault, reason = the record and field) and it never becomes ready. `fileName` names the file in the
     // error. SimPU, before the first world is announced.
     bool LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName);
+    // cow.weather.records (the kit's records hook) over the influence kinds file. The reload is queued and applied at Capture,
+    // strictly (R1): a bad file or a removal of a kind still used by a live influence keeps the old catalogue, puts the stage in
+    // Failing (cause influence_kinds_fault) and a later good reload recovers it. The sources given to LoadInfluenceKinds must
+    // outlive the stage. SimPU only.
+    bool QueueReloadInfluenceKinds();
+    Debug::RecordsCommandHelper& InfluenceKindRecords() { return mRecords; }
+    // The last kinds fault in words (file, record, field, reason); empty when the last load or reload was good.
+    const std::string& LastInfluenceKindsError() const { return mKindsError; }
 
     // ---- influences (weather-influence Feature 7). SimPU only ----
     // NotReady (nothing added) before a spun-up world or when the stage is Failing. Rules come from the current parameters
@@ -331,6 +348,16 @@ protected:
     void LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world) override;
 
 private:
+    bool ReadKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName,
+                   Draoi::HexWorld::Weather::InfluenceKindCatalogue& into, Draoi::HexWorld::Weather::InfluenceKindError& kerr);
+    Debug::RecordReloadResult ReloadInfluenceKinds();
+
+    Debug::RecordsCommandHelper mRecords{World::kWeather};
+    IWeatherSidecarSource* mKindsData = nullptr;
+    IWeatherSidecarSource* mKindsSidecar = nullptr;
+    std::string mKindsFile;
+    std::string mKindsError;
+    std::string mKindsReason;   // "record.field": the Failing health reason
     bool Push(const WeatherEntry& entry, bool usedSlot);   // Enqueue; hands the side-store slot back when refused
 
     void WaitForPoolJobs();

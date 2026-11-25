@@ -85,6 +85,9 @@ public:
         virtual bool ExtraReady() const { return true; }
         virtual bool LatchInputs(TLatch& latch, Dia::DeferredStep::StepKey key) = 0;   // false -> step invalid
         virtual void ApplyEntry(TSim& working, TLatch& latch, const TEntry& entry) = 0;
+        // Entries that act on the stage rather than the sim (a records reload). Runs in Capture for every drained entry,
+        // before ApplyEntry, even when the stage is Failing or has no sim. true = handled (ApplyEntry is skipped).
+        virtual bool ApplyEntryAlways(const TEntry& /*entry*/) { return false; }
         virtual void RunStep(TSim& working, const TLatch& latch, Dia::ParallelExecutor::IParallelExecutor& executor) = 0;
         virtual void PublishCommit(const TSim& committed, uint32_t stepDay) = 0;
         // Optional mutating companions (default no-op, so existing systems are unaffected). CaptureSim runs in Capture
@@ -280,6 +283,16 @@ public:
         mHealth.SetFailing(Dia::Core::StringCRC(reason));
     }
     bool IsFaulted() const { return mFault; }
+    // Clears a FailStage fault raised with exactly `cause` (a strict reload that now succeeds). false = no such fault, so a
+    // different permanent fault (a parameter fault) is never cleared by it.
+    bool RecoverStage(CauseCode cause)
+    {
+        if (!mFault || mCause != cause) { return false; }
+        mFault = false;
+        mCause = 0;
+        if (!mParamsDegraded) { mHealth.SetOK(); }
+        return true;
+    }
 
     // ----- mutation queue --------------------------------------------------------------------------
 
@@ -349,6 +362,12 @@ public:
         TEntry entry;
         while (mQueue.Dequeue(entry))
         {
+            if (mHooks.ApplyEntryAlways(entry))
+            {
+                // A reload may have cleared (or raised) a fault: entries after it see the new validity.
+                mStepValid = !mFault && (mActive != nullptr && mActiveRevision == mTargetRevision);
+                continue;
+            }
             if (mStepValid) { mHooks.ApplyEntry(*mActive, mLatch, entry); }
         }
         if (mQueueDegraded)

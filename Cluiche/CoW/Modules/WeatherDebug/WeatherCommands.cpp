@@ -26,7 +26,7 @@ constexpr const char* kCategory = "weather";
 constexpr const char* kOwner = "WeatherModule";
 constexpr const char* kCycleStubText = "climate cycles are not built yet (Feature 8)";
 
-const char* const kVerbs[WeatherCommands::kCommandCount] = { "force", "wind", "params", "state", "load_preset", "find", "info", "influence" };
+const char* const kVerbs[WeatherCommands::kCommandCount] = { "force", "wind", "params", "state", "load_preset", "find", "info", "influence", "records" };
 
 }  // namespace
 
@@ -226,6 +226,15 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
 
     add(7, EntryKind::kCommand, "Weather influences: add (kind, strength, weeks, cells or centre+radius), remove, list, clear. Takes effect at the next weekly step",
         kInfluenceParams, sizeof(kInfluenceParams) / sizeof(kInfluenceParams[0]), [this](const Json::Value& a) { return Influence(a); });
+
+    {
+        // The kit's records helper builds its own entry (name cow.weather.records, help included); it must outlive the registration,
+        // and the stage that owns it does. Slot 8 of kVerbs is the same name, kept for the count.
+        SimCommandEntry& rec = entries[n++];
+        rec = mStage.InfluenceKindRecords().BuildEntry();
+        rec.help.category = kCategory;
+        rec.help.owner = kOwner;
+    }
 
     mHost.Bind(&host);
     mRegistered = mSet.RegisterAll(mHost, entries, n, kOwner);

@@ -3,6 +3,7 @@
 // capturing host (AC 47, the 8-name count) is asserted in TestWeatherCommandHandlers.cpp, which owns that host.
 #include <gtest/gtest.h>
 
+#include <set>
 #include <string>
 
 #include <DiaParallelExecutor/SerialExecutor.h>
@@ -64,6 +65,23 @@ const char* kKindsData =
     "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2},"
     "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.1},"
     "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"sustained\",\"moisture\":0.15,\"water\":1.0}]}";
+const char* kKindsSixData =
+    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2},"
+    "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.1},"
+    "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"sustained\",\"moisture\":0.15,\"water\":1.0},"
+    "{\"id\":\"heat_wave\",\"name\":\"Heat wave\",\"mode\":\"sustained\",\"temperature\":0.4,\"moisture\":-0.2}]}";
+const char* kKindsBadData =
+    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"sideways\",\"pressure\":-0.3}]}";
+const char* kKindsNoWarmerData =
+    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2},"
+    "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"sustained\",\"moisture\":0.15,\"water\":1.0}]}";
+const char* kKindsNoWetterData =
+    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2},"
+    "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.4}]}";
 const char* kKindsSidecar =
     "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
     "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
@@ -86,8 +104,7 @@ struct Rig
         stage.SetSpinupWeeks(kSpinUpWeeks);
         stage.SetGenerationHold(&hold);
         stage.SetLaunchMode(WeatherStage::LaunchMode::kManual);
-        TextSource data(kKindsData), sidecar(kKindsSidecar);
-        loaded = stage.LoadInfluenceKinds(data, sidecar, "influence_kinds.json");
+        loaded = stage.LoadInfluenceKinds(kindsData, kindsSidecar, "influence_kinds.json");
         stage.Start();
         if (spinUp)
         {
@@ -111,6 +128,10 @@ struct Rig
     float MoistureAt(uint32_t cell) const { return stage.GetSnapshot().fields->moisture[cell]; }
     uint32_t StormCount() { return cmds.Find(Args(R"({"what":"storms"})"))["count"].asUInt(); }
 
+    Json::Value Records(const char* text) { return cmds.Records(Args(text)); }
+
+    TextSource kindsData{kKindsData};   // the files a reload re-reads; tests edit .text; declared before the stage
+    TextSource kindsSidecar{kKindsSidecar};
     FakeWorldSource source;
     FakeHold hold;
     WeatherStage stage;
@@ -480,4 +501,138 @@ TEST(WeatherInfluenceCommands, APlantedStormSeedsTheAnomalyOnceAndFindStormsStil
     // Not re-seeded: the carried low is no deeper than after step one.
     EXPECT_GE(a.AnomalyAt(20), seeded - 1e-4f);
     EXPECT_GE(a.StormCount(), 1u) << "still reported a week later: the carried anomaly keeps the low (more than one week)";
+}
+
+// ---- Task 2c: cow.weather.records {list|reload} for the influence kinds file (AC 54-56) -------------------------------
+
+namespace
+{
+using Dia::Observation::Health::HealthStatus;
+
+bool SameCommitted(const Rig& x, const Rig& y)
+{
+    const CoW::Weather::WeatherSnapshot a = x.stage.GetSnapshot();
+    const CoW::Weather::WeatherSnapshot b = y.stage.GetSnapshot();
+    return a.fields != nullptr && b.fields != nullptr && WT::SameFields(*a.fields, *b.fields);
+}
+}  // namespace
+
+TEST(WeatherInfluenceRecords, ListReturnsEveryKindId)
+{
+    Rig rig;
+    ASSERT_TRUE(rig.loaded);
+    const Json::Value r = rig.Records(R"({"action":"list"})");
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    ASSERT_EQ(3u, r["records"].size());
+    std::set<std::string> ids;
+    for (const Json::Value& v : r["records"]) { ids.insert(v.asString()); }
+    EXPECT_EQ((std::set<std::string>{ "storm", "warmer", "wetter" }), ids);
+}
+
+TEST(WeatherInfluenceRecords, ReloadIsQueuedAndAppliedAtTheNextCapture)
+{
+    Rig rig;
+    rig.kindsData.text = kKindsSixData;
+    const Json::Value r = rig.Records(R"({"action":"reload"})");
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_TRUE(r["queued"].asBool());
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    EXPECT_EQ(3u, rig.stage.GetInfluenceCatalogue().Count()) << "nothing applies before Capture";
+    rig.Step(0);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+    EXPECT_EQ(4u, rig.stage.GetInfluenceCatalogue().Count());
+    EXPECT_NE(HealthStatus::kFailing, rig.stage.GetHealth().status);   // Degraded (fallback baseline) is the rig norm
+}
+
+TEST(WeatherInfluenceRecords, ANewKindInTheFileIsDataOnlyAddSucceedsAndEvaluates)
+{
+    Rig a;
+    Rig b;
+    ASSERT_TRUE(SameCommitted(a, b));
+    EXPECT_FALSE(a.stage.AddInfluence(WT::MakeCircleDesc("heat_wave", 20, 3, 0.9f, 4)).Ok()) << "unknown before the reload";
+    a.kindsData.text = kKindsSixData;
+    ASSERT_TRUE(a.Records(R"({"action":"reload"})")["success"].asBool());
+    a.Step(0);
+    b.Step(0);
+    ASSERT_TRUE(SameCommitted(a, b));
+    ASSERT_TRUE(a.stage.AddInfluence(WT::MakeCircleDesc("heat_wave", 20, 3, 0.9f, 4)).Ok());
+    for (uint64_t day = 1; day <= 3; ++day) { a.Step(day); b.Step(day); }
+    Infos list;
+    a.List(list);
+    ASSERT_EQ(1u, list.Size());
+    EXPECT_GE(list[0].weeksApplied, 1u);
+    EXPECT_FALSE(SameCommitted(a, b)) << "the new kind changed the committed weather, with no code change";
+}
+
+TEST(WeatherInfluenceRecords, ABadReloadKeepsTheOldCatalogueFailsNamingFileRecordFieldAndAGoodReloadRecovers)
+{
+    Rig rig;
+    rig.kindsData.text = kKindsBadData;
+    ASSERT_TRUE(rig.Records(R"({"action":"reload"})")["success"].asBool());
+    rig.Step(0);
+    EXPECT_EQ(HealthStatus::kFailing, rig.stage.GetHealth().status);
+    EXPECT_FALSE(rig.stage.IsReady());
+    EXPECT_EQ(3u, rig.stage.GetInfluenceCatalogue().Count()) << "the old catalogue is kept";
+    EXPECT_NE(nullptr, rig.stage.GetInfluenceCatalogue().Find(Dia::Core::StringCRC("warmer")));
+    const std::string text = rig.stage.LastInfluenceKindsError();
+    EXPECT_NE(std::string::npos, text.find("influence_kinds.json")) << text;
+    EXPECT_NE(std::string::npos, text.find("storm")) << text;
+    EXPECT_NE(std::string::npos, text.find("mode")) << text;
+    EXPECT_FALSE(rig.stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3)).Ok()) << "not ready while Failing";
+
+    rig.kindsData.text = kKindsData;   // fix the file; a good reload recovers
+    ASSERT_TRUE(rig.Records(R"({"action":"reload"})")["success"].asBool()) << "a reload is accepted while Failing";
+    rig.Step(1);
+    EXPECT_NE(HealthStatus::kFailing, rig.stage.GetHealth().status);   // Degraded (fallback baseline) is the rig norm
+    EXPECT_TRUE(rig.stage.IsReady());
+    EXPECT_TRUE(rig.stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3)).Ok());
+    EXPECT_STREQ("", rig.stage.LastInfluenceKindsError().c_str());
+}
+
+TEST(WeatherInfluenceRecords, AReloadRemovingAKindInUseFailsNamingKindAndIdsAndKeepsTheCatalogue)
+{
+    Rig rig;
+    const auto first = rig.stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3, 0.5f, 6));
+    const auto second = rig.stage.AddInfluence(WT::MakeCircleDesc("warmer", 30, 3, 0.5f, 6));
+    ASSERT_TRUE(first.Ok() && second.Ok());
+    rig.kindsData.text = kKindsNoWarmerData;
+    ASSERT_TRUE(rig.Records(R"({"action":"reload"})")["success"].asBool());
+    rig.Step(0);
+    EXPECT_EQ(HealthStatus::kFailing, rig.stage.GetHealth().status);
+    EXPECT_FALSE(rig.stage.IsReady());
+    EXPECT_EQ(3u, rig.stage.GetInfluenceCatalogue().Count());
+    EXPECT_NE(nullptr, rig.stage.GetInfluenceCatalogue().Find(Dia::Core::StringCRC("warmer")));
+    EXPECT_EQ(2u, rig.Count()) << "the live influences are untouched";
+    const std::string text = rig.stage.LastInfluenceKindsError();
+    EXPECT_NE(std::string::npos, text.find("warmer")) << text;
+    EXPECT_NE(std::string::npos, text.find(std::to_string(first.id))) << text;
+    EXPECT_NE(std::string::npos, text.find(std::to_string(second.id))) << text;
+    // Restoring the file recovers, and the influences keep evaluating.
+    rig.kindsData.text = kKindsData;
+    ASSERT_TRUE(rig.Records(R"({"action":"reload"})")["success"].asBool());
+    rig.Step(1);
+    EXPECT_NE(HealthStatus::kFailing, rig.stage.GetHealth().status);   // Degraded (fallback baseline) is the rig norm
+    EXPECT_EQ(2u, rig.Count());
+}
+
+TEST(WeatherInfluenceRecords, AReloadOfUnusedKindsRejectsNewAddsOfARemovedKindAndLiveEntriesKeepTheirLatchedRows)
+{
+    Rig a;
+    Rig b;   // control: never reloads
+    ASSERT_TRUE(a.stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3, 0.9f, 6)).Ok());
+    ASSERT_TRUE(b.stage.AddInfluence(WT::MakeCircleDesc("warmer", 20, 3, 0.9f, 6)).Ok());
+    // wetter is removed (unused) and the warmer row changes (0.1 to 0.4): the live warmer keeps its latched 0.1.
+    a.kindsData.text = kKindsNoWetterData;
+    ASSERT_TRUE(a.Records(R"({"action":"reload"})")["success"].asBool());
+    for (uint64_t day = 0; day < 3; ++day) { a.Step(day); b.Step(day); }
+    EXPECT_NE(HealthStatus::kFailing, a.stage.GetHealth().status);
+    EXPECT_EQ(2u, a.stage.GetInfluenceCatalogue().Count());
+    EXPECT_FALSE(a.stage.AddInfluence(WT::MakeCircleDesc("wetter", 20, 3)).Ok()) << "a removed kind is refused";
+    EXPECT_TRUE(SameCommitted(a, b)) << "the live entry evaluates from its latched numbers, not the reloaded row";
+}
+
+TEST(WeatherInfluenceRecords, AnUnknownActionIsAnErrorReply)
+{
+    Rig rig;
+    EXPECT_FALSE(rig.Records(R"({"action":"bogus"})")["success"].asBool());
 }

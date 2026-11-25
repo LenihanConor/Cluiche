@@ -55,14 +55,14 @@ private:
 class WeatherCommands
 {
 public:
-    static const uint32_t kCommandCount = 8;
+    static const uint32_t kCommandCount = 9;
 
     explicit WeatherCommands(Weather::WeatherStage& stage);
     WeatherCommands(const WeatherCommands&) = delete;
     WeatherCommands& operator=(const WeatherCommands&) = delete;
     ~WeatherCommands();
 
-    // Registers the eight names on `host` all-or-nothing (SimCommandSet). false: nothing is left registered and
+    // Registers the nine names on `host` all-or-nothing (SimCommandSet). false: nothing is left registered and
     // FailedEntry() names the entry the host refused. The host must outlive the registration (Unregister before it dies).
     bool Register(Debug::ISimCommandHost& host);
     void Unregister();
@@ -105,6 +105,8 @@ public:
     Json::Value Find(const Json::Value& args);
     Json::Value Info(const Json::Value& args);
     Json::Value Influence(const Json::Value& args) { return mInfluence.Handle(args); }
+    // cow.weather.records {action: list|reload}: the influence kinds file through the kit records helper (queued, strict).
+    Json::Value Records(const Json::Value& args) { return mStage.InfluenceKindRecords().Handle(args); }
 
 private:
     // Forwards to the real host and counts attempts, so a failure can be pinned to the entry that was refused.

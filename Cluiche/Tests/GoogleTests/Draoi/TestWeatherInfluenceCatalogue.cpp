@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 
 #include <cstring>
 #include <filesystem>
@@ -284,4 +285,93 @@ TEST(WeatherInfluenceCatalogue, OmittedNumericColumnTakesSidecarDefault)
     EXPECT_FLOAT_EQ(row->pressure, 0.0f);
     EXPECT_FLOAT_EQ(row->water, 0.0f);
     EXPECT_EQ(row->defaultFalloff, InfluenceFalloff::Smooth);
+}
+
+// ---- Task 2c: reload safety (AC 54-56) -----------------------------------------------------------------------------
+namespace
+{
+    namespace WT = Draoi::HexWorld::Weather::Testing;
+
+    // The fixture catalogue minus the named kinds (rebuilt through the strict loader so the rows are real).
+    InfluenceKindCatalogue WithoutKinds(std::initializer_list<const char*> drop)
+    {
+        InfluenceKindCatalogue full;
+        EXPECT_TRUE(WT::BuildFixtureCatalogue(full));
+        std::string rows;
+        for (uint32_t i = 0; i < full.Count(); ++i)
+        {
+            const InfluenceKindRow& r = full.At(i);
+            bool dropIt = false;
+            for (const char* d : drop) { dropIt = dropIt || std::strcmp(d, r.idText.AsCStr()) == 0; }
+            if (dropIt) { continue; }
+            if (!rows.empty()) { rows += ","; }
+            rows += "{\"id\":\"" + std::string(r.idText.AsCStr()) + "\",\"name\":\"" + std::string(r.name.AsCStr()) + "\",\"mode\":\"" +
+                    (r.mode == InfluenceMode::Impulse ? "impulse" : "sustained") + "\",\"temperature\":" + std::to_string(r.temperature) + "}";
+        }
+        InfluenceKindCatalogue out;
+        InfluenceKindError err;
+        EXPECT_TRUE(out.Load(OneRow(rows), Sidecar(), "next.json", err)) << err.Message().AsCStr();
+        return out;
+    }
+}
+
+TEST(WeatherInfluenceCatalogue, RemovedKindStillUsedNamesTheKindAndEveryInfluenceId)
+{
+    InfluenceKindCatalogue current;
+    ASSERT_TRUE(WT::BuildFixtureCatalogue(current));
+    InfluenceBook book;
+    const InfluenceRules rules = WT::DefaultTestRules();
+    const InfluenceResult a = book.Add(WT::MakeCircleDesc("warmer", 10, 2), 1, rules, current, 48, true);
+    const InfluenceResult b = book.Add(WT::MakeCircleDesc("storm", 12, 2), 1, rules, current, 48, true);
+    const InfluenceResult c = book.Add(WT::MakeCircleDesc("warmer", 20, 2), 1, rules, current, 48, true);
+    ASSERT_TRUE(a.Ok() && b.Ok() && c.Ok());
+    const InfluenceKindCatalogue next = WithoutKinds({ "warmer" });
+    InfluenceKindInUse use;
+    ASSERT_TRUE(FindRemovedKindInUse(current, next, book, use));
+    EXPECT_STREQ("warmer", use.kindText.AsCStr());
+    ASSERT_EQ(2u, use.ids.Size());
+    EXPECT_EQ(a.id, use.ids[0]);
+    EXPECT_EQ(c.id, use.ids[1]);
+}
+
+TEST(WeatherInfluenceCatalogue, ARemovalOfAnUnusedKindOrAnAdditionOnlyReloadIsNotInUse)
+{
+    InfluenceKindCatalogue current;
+    ASSERT_TRUE(WT::BuildFixtureCatalogue(current));
+    InfluenceBook book;
+    ASSERT_TRUE(book.Add(WT::MakeCircleDesc("warmer", 10, 2), 1, WT::DefaultTestRules(), current, 48, true).Ok());
+    InfluenceKindInUse use;
+    EXPECT_FALSE(FindRemovedKindInUse(current, WithoutKinds({ "cooler" }), book, use)) << "cooler is unused";
+    InfluenceKindCatalogue smaller = WithoutKinds({ "heat_wave" });
+    EXPECT_FALSE(FindRemovedKindInUse(smaller, current, book, use)) << "an addition-only reload removes nothing";
+    InfluenceBook empty;
+    EXPECT_FALSE(FindRemovedKindInUse(current, WithoutKinds({ "warmer" }), empty, use)) << "an empty book uses nothing";
+}
+
+TEST(WeatherInfluenceCatalogue, ASixthKindIsDataOnlyAnAddOfItFailsBeforeAndSucceedsAfter)
+{
+    InfluenceKindCatalogue five = WithoutKinds({ "heat_wave" });
+    EXPECT_EQ(nullptr, five.Find(Dia::Core::StringCRC("heat_wave")));
+    InfluenceBook book;
+    const InfluenceRules rules = WT::DefaultTestRules();
+    EXPECT_FALSE(book.Add(WT::MakeCircleDesc("heat_wave", 10, 2), 1, rules, five, 48, true).Ok());
+    InfluenceKindCatalogue six;
+    ASSERT_TRUE(WT::BuildFixtureCatalogue(six));
+    EXPECT_TRUE(book.Add(WT::MakeCircleDesc("heat_wave", 10, 2), 1, rules, six, 48, true).Ok());
+}
+
+TEST(WeatherInfluenceCatalogue, LatchedEntriesCarryTheirNumbersSoACatalogueChangeDoesNotMoveThem)
+{
+    InfluenceKindCatalogue current;
+    ASSERT_TRUE(WT::BuildFixtureCatalogue(current));
+    InfluenceBook book;
+    const InfluenceRules rules = WT::DefaultTestRules();
+    ASSERT_TRUE(book.Add(WT::MakeCircleDesc("warmer", 20, 3, 1.0f), 1, rules, current, 48, true).Ok());
+    const InfluenceSnapshot before = book.Latch();
+    const InfluenceCellDelta d0 = EvaluateInfluenceCell(before, 20, 8, 6, rules);
+    EXPECT_GT(d0.dTemperature, 0.0f);
+    current = WithoutKinds({ "warmer" });   // the catalogue the book was fed from is replaced; the book never held it
+    const InfluenceSnapshot after = book.Latch();
+    const InfluenceCellDelta d1 = EvaluateInfluenceCell(after, 20, 8, 6, rules);
+    EXPECT_FLOAT_EQ(d0.dTemperature, d1.dTemperature);
 }

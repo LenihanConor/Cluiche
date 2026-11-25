@@ -1,4 +1,4 @@
-// A4 weather-debug Feature 5, task 15a (eight names since weather-influence Task 20): the sim-hosted cow.weather.* names (AC 12) and the handlers behind them
+// A4 weather-debug Feature 5, task 15a (nine names since weather-influence Task 20): the sim-hosted cow.weather.* names (AC 12) and the handlers behind them
 // (AC 13, 14, 15, 19, load_preset). Registration runs over a capturing host (it validates the help through the real
 // CopyHelp and keeps the handlers); the handlers run over the real stage (hand-built 8x6 world, manual spin-up).
 #include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
@@ -92,9 +92,9 @@ private:
     }
 };
 
-const char* const kExpectedNames[8] = {
+const char* const kExpectedNames[9] = {
     "cow.weather.force", "cow.weather.wind", "cow.weather.params", "cow.weather.state",
-    "cow.weather.load_preset", "cow.weather.find", "cow.weather.info", "cow.weather.influence" };
+    "cow.weather.load_preset", "cow.weather.find", "cow.weather.info", "cow.weather.influence", "cow.weather.records" };
 
 fs::path RepoAssetRoot()
 {
@@ -216,7 +216,7 @@ TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheEightNamesEachWithHelp)
     EXPECT_TRUE(cmds->IsRegistered());
     EXPECT_STREQ("", cmds->FailedEntry());
     EXPECT_EQ(0u, host.helpRejected);
-    ASSERT_EQ(8u, host.live.size());
+    ASSERT_EQ(9u, host.live.size());
     std::set<std::string> got;
     for (const auto& e : host.live)
     {
@@ -228,7 +228,7 @@ TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheEightNamesEachWithHelp)
         EXPECT_LE(e.help.paramCount, 16u) << e.name;
         EXPECT_GT(e.help.paramCount, 0u) << e.name;
     }
-    EXPECT_EQ(std::set<std::string>(kExpectedNames, kExpectedNames + 8), got);
+    EXPECT_EQ(std::set<std::string>(kExpectedNames, kExpectedNames + 9), got);
     EXPECT_FALSE(host.Has("cow.weather.reload"));      // retired
     EXPECT_TRUE(host.Has("cow.weather.influence"));    // Feature 7 (weather-influence Task 20)
     for (const auto& e : host.live)
@@ -262,7 +262,7 @@ TEST_F(WeatherCommandHandlersTest, UnregisterRemovesEveryNameAndIsIdempotent)
     EXPECT_FALSE(cmds->IsRegistered());
     cmds->Unregister();
     ASSERT_TRUE(cmds->Register(host));   // again, no duplicates
-    EXPECT_EQ(8u, host.live.size());
+    EXPECT_EQ(9u, host.live.size());
 }
 
 TEST_F(WeatherCommandHandlersTest, ParamsActionsAndCycleAreReachableUnderTheOneName)
@@ -759,11 +759,11 @@ TEST(WeatherCommandHandlersModule, RegistersEightNamesAfterTheFirstWorldAndUnreg
     EXPECT_EQ(0u, rig.host.live.size());   // before the first world
     EXPECT_FALSE(rig.module.CommandsRegistered());
     rig.Announce(5);
-    EXPECT_EQ(8u, rig.host.live.size());
+    EXPECT_EQ(9u, rig.host.live.size());
     EXPECT_TRUE(rig.module.CommandsRegistered());
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
     rig.Announce(6);   // a second world: still exactly eight
-    EXPECT_EQ(8u, rig.host.live.size());
+    EXPECT_EQ(9u, rig.host.live.size());
     rig.module.CallStop();
     EXPECT_EQ(0u, rig.host.live.size());
     EXPECT_FALSE(rig.module.CommandsRegistered());
@@ -778,7 +778,7 @@ TEST(WeatherCommandHandlersModule, ReEntryRegistersAgainWithoutDuplicates)
     EXPECT_EQ(0u, rig.host.live.size());
     ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
     rig.Announce(6);
-    EXPECT_EQ(8u, rig.host.live.size());
+    EXPECT_EQ(9u, rig.host.live.size());
     rig.module.CallStop();
     EXPECT_EQ(0u, rig.host.live.size());
 }
@@ -811,7 +811,7 @@ TEST(WeatherCommandHandlersModule, AFailedRegistrationIsRetriedWithTheNextWorldA
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kDegraded, rig.module.GetStage().GetHealth().status);
     rig.host.failOnNth = 0;
     rig.Announce(6);
-    EXPECT_EQ(8u, rig.host.live.size());
+    EXPECT_EQ(9u, rig.host.live.size());
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
     rig.module.CallStop();
 }
