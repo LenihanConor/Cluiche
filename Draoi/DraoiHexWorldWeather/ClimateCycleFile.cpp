@@ -1,8 +1,374 @@
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 
+#include <cmath>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
 namespace Draoi {
 namespace HexWorld {
 namespace Weather {
+
+namespace
+{
+    struct Range { double min = 0.0; double max = 0.0; double def = 0.0; };
+
+    // Thrown-free early exit: every check returns false after filling the error.
+    struct Ctx
+    {
+        const Json::Value& sidecar;
+        const char*        file;
+        ClimateCycleError& err;
+
+        bool Fail(const std::string& path, const char* reason)
+        {
+            err.file.SetText(file != nullptr ? file : "");
+            err.path.SetText(path.c_str());
+            err.reason.SetText(reason);
+            return false;
+        }
+
+        // Range of sidecar entry `climate_cycles[].<column>`.
+        bool Lookup(const char* column, Range& out)
+        {
+            const std::string key = std::string("climate_cycles[].") + column;
+            const Json::Value& entries = sidecar["entries"];
+            if (entries.isArray())
+            {
+                for (const Json::Value& e : entries)
+                {
+                    if (e.isObject() && e["key"].isString() && e["key"].asString() == key)
+                    {
+                        if (!e["min"].isNumeric() || !e["max"].isNumeric()) { break; }
+                        out.min = e["min"].asDouble();
+                        out.max = e["max"].asDouble();
+                        out.def = e["default"].isNumeric() ? e["default"].asDouble() : 0.0;
+                        return true;
+                    }
+                }
+            }
+            return Fail("sidecar", (std::string("sidecar has no range for ") + key).c_str());
+        }
+
+        // A finite JSON number inside the sidecar range of `column`.
+        bool Number(const Json::Value& v, const std::string& path, const char* column, double& out, bool integer)
+        {
+            Range r;
+            if (!Lookup(column, r)) { return false; }
+            if (!v.isNumeric()) { return Fail(path, "value is not a number"); }
+            const double d = v.asDouble();
+            if (!std::isfinite(d)) { return Fail(path, "value is not finite"); }
+            if (integer && d != std::floor(d)) { return Fail(path, "value must be an integer"); }
+            if (d < r.min || d > r.max) { return Fail(path, "value outside the sidecar range"); }
+            out = d;
+            return true;
+        }
+
+        bool NoUnknownKeys(const Json::Value& obj, const std::string& path, const char* const* known, size_t count)
+        {
+            for (const std::string& k : obj.getMemberNames())
+            {
+                bool ok = false;
+                for (size_t i = 0; i < count; ++i) { if (k == known[i]) { ok = true; break; } }
+                if (!ok) { return Fail(path.empty() ? k : path + "." + k, "unknown key"); }
+            }
+            return true;
+        }
+    };
+
+    bool ValidId(const std::string& s)
+    {
+        if (s.empty() || s.size() > kMaxCycleIdLength) { return false; }
+        for (char c : s)
+        {
+            if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) { return false; }
+        }
+        return true;
+    }
+
+    bool ParseShape(Ctx& c, const Json::Value& rec, const std::string& rp, ClimateCycleDef& def)
+    {
+        const std::string sp = rp + ".shape";
+        if (!rec.isMember("shape")) { return c.Fail(sp, "shape is required"); }
+        const Json::Value& js = rec["shape"];
+        if (js.isString())
+        {
+            if (js.asString() == "SINE") { def.shape = CycleShape::Sine; return true; }
+            if (js.asString() == "KEYFRAME") { return c.Fail(sp, "KEYFRAME needs the object form {type, points}"); }
+            return c.Fail(sp, "unknown shape (expected SINE or a KEYFRAME object)");
+        }
+        if (!js.isObject()) { return c.Fail(sp, "shape must be \"SINE\" or an object"); }
+
+        static const char* const kShapeKeys[] = { "type", "points" };
+        if (!c.NoUnknownKeys(js, sp, kShapeKeys, 2)) { return false; }
+        if (!js["type"].isString() || js["type"].asString() != "KEYFRAME") { return c.Fail(sp + ".type", "unknown shape type (expected KEYFRAME)"); }
+        def.shape = CycleShape::Keyframe;
+
+        const std::string pp = sp + ".points";
+        if (!js["points"].isArray()) { return c.Fail(pp, "points must be an array of [u, value] pairs"); }
+        const Json::Value& pts = js["points"];
+        if (pts.size() < kMinCycleKeyframes || pts.size() > kMaxCycleKeyframes) { return c.Fail(pp, "keyframe count must be 2 to 64"); }
+
+        double prevU = 0.0;
+        for (Json::ArrayIndex i = 0; i < pts.size(); ++i)
+        {
+            const std::string ip = pp + "[" + std::to_string(i) + "]";
+            const Json::Value& pt = pts[i];
+            if (!pt.isArray() || pt.size() != 2) { return c.Fail(ip, "a keyframe point must be a [u, value] pair"); }
+
+            if (!pt[0].isNumeric() || !std::isfinite(pt[0].asDouble())) { return c.Fail(ip + ".u", "u must be a finite number"); }
+            double u = pt[0].asDouble();
+            double value = 0.0;
+            if (!c.Number(pt[1], ip + ".value", "shape.points[].value", value, false)) { return false; }
+
+            if (i == 0 && u != 0.0) { return c.Fail(ip + ".u", "first u must be 0"); }
+            if (i > 0 && !(u > prevU)) { return c.Fail(ip + ".u", "u must be strictly increasing"); }
+            if (u > 1.0) { return c.Fail(ip + ".u", "u must not exceed 1"); }
+            if (i + 1 == pts.size() && u != 1.0) { return c.Fail(ip + ".u", "last u must be 1"); }
+            prevU = u;
+
+            CycleKeyframe kf;
+            kf.u = static_cast<float>(u);
+            kf.value = static_cast<float>(value);
+            def.keyframes.Add(kf);
+        }
+        if (def.keyframes.Front().value != def.keyframes.Back().value)
+        {
+            return c.Fail(pp + "[" + std::to_string(pts.size() - 1) + "].value", "last value must equal the first (the curve must close)");
+        }
+        return true;
+    }
+
+    bool ParsePattern(Ctx& c, const Json::Value& rec, const std::string& rp, ClimateCycleDef& def)
+    {
+        if (!rec.isMember("pattern")) { return true; }   // omitted = GLOBAL
+        const std::string pp = rp + ".pattern";
+        const Json::Value& jp = rec["pattern"];
+        if (!jp.isObject()) { return c.Fail(pp, "pattern must be an object"); }
+        if (!jp["type"].isString()) { return c.Fail(pp + ".type", "pattern type is required"); }
+
+        const std::string type = jp["type"].asString();
+        CyclePattern& pat = def.pattern;
+        const char* const kGlobal[]   = { "type" };
+        const char* const kLatitude[] = { "type", "weight_at_equator", "weight_at_pole" };
+        const char* const kCoast[]    = { "type", "coast", "inland" };
+        const char* const kRegions[]  = { "type", "ids", "weight" };
+
+        auto weight = [&](const char* key, float& dst) -> bool
+        {
+            Range r;
+            if (!c.Lookup((std::string("pattern.") + key).c_str(), r)) { return false; }
+            double v = r.def;
+            if (jp.isMember(key) && !c.Number(jp[key], pp + "." + key, (std::string("pattern.") + key).c_str(), v, false)) { return false; }
+            dst = static_cast<float>(v);
+            return true;
+        };
+
+        if (type == "GLOBAL")
+        {
+            pat.type = CyclePatternType::Global;
+            return c.NoUnknownKeys(jp, pp, kGlobal, 1);
+        }
+        if (type == "LATITUDE")
+        {
+            pat.type = CyclePatternType::Latitude;
+            return c.NoUnknownKeys(jp, pp, kLatitude, 3) && weight("weight_at_equator", pat.a) && weight("weight_at_pole", pat.b);
+        }
+        if (type == "COAST_INLAND")
+        {
+            pat.type = CyclePatternType::CoastInland;
+            return c.NoUnknownKeys(jp, pp, kCoast, 3) && weight("coast", pat.a) && weight("inland", pat.b);
+        }
+        if (type == "REGIONS")
+        {
+            pat.type = CyclePatternType::Regions;
+            if (!c.NoUnknownKeys(jp, pp, kRegions, 3) || !weight("weight", pat.a)) { return false; }
+            pat.b = 0.0f;
+            if (!jp["ids"].isArray()) { return c.Fail(pp + ".ids", "ids must be an array of region ids"); }
+            if (jp["ids"].size() > kMaxCycleRegionIds) { return c.Fail(pp + ".ids", "too many region ids"); }
+            for (Json::ArrayIndex i = 0; i < jp["ids"].size(); ++i)
+            {
+                double id = 0.0;
+                if (!c.Number(jp["ids"][i], pp + ".ids[" + std::to_string(i) + "]", "pattern.ids[]", id, true)) { return false; }
+                pat.regionIds.Add(static_cast<uint16_t>(id));
+            }
+            return true;
+        }
+        return c.Fail(pp + ".type", "unknown pattern type");
+    }
+
+    bool ParseRecord(Ctx& c, const Json::Value& rec, uint32_t index, const ClimateCycleSet& soFar, ClimateCycleDef& def)
+    {
+        const std::string rp = "climate_cycles[" + std::to_string(index) + "]";
+        if (!rec.isObject()) { return c.Fail(rp, "record must be an object"); }
+
+        static const char* const kKeys[] = { "id", "enabled", "period_days", "phase_days", "shape", "amplitude", "pattern", "pinned_phase_days" };
+        if (!c.NoUnknownKeys(rec, rp, kKeys, 8)) { return false; }
+
+        if (!rec["id"].isString()) { return c.Fail(rp + ".id", "id is required (a string)"); }
+        const std::string id = rec["id"].asString();
+        if (!ValidId(id)) { return c.Fail(rp + ".id", "id must be 1 to 31 characters of a-z, 0-9 and _"); }
+        for (unsigned i = 0; i < soFar.cycles.Size(); ++i)
+        {
+            if (id == soFar.cycles[i].idText) { return c.Fail(rp + ".id", "duplicate id"); }
+        }
+        std::strncpy(def.idText, id.c_str(), sizeof(def.idText) - 1);
+        def.idText[sizeof(def.idText) - 1] = '\0';
+        def.id = Dia::Core::StringCRC(id.c_str());
+
+        if (rec.isMember("enabled"))
+        {
+            if (!rec["enabled"].isBool()) { return c.Fail(rp + ".enabled", "enabled must be a boolean"); }
+            def.enabled = rec["enabled"].asBool();
+        }
+
+        double period = 0.0;
+        if (!rec.isMember("period_days")) { return c.Fail(rp + ".period_days", "period_days is required"); }
+        if (!c.Number(rec["period_days"], rp + ".period_days", "period_days", period, true)) { return false; }
+        def.periodDays = static_cast<uint32_t>(period);
+
+        if (rec.isMember("phase_days"))
+        {
+            double phase = 0.0;
+            if (!c.Number(rec["phase_days"], rp + ".phase_days", "phase_days", phase, true)) { return false; }
+            if (phase >= period) { return c.Fail(rp + ".phase_days", "phase_days must be below period_days"); }
+            def.phaseDays = static_cast<uint32_t>(phase);
+        }
+
+        if (rec.isMember("pinned_phase_days"))
+        {
+            double pinned = 0.0;
+            if (!c.Number(rec["pinned_phase_days"], rp + ".pinned_phase_days", "pinned_phase_days", pinned, true)) { return false; }
+            def.hasPinned = true;
+            def.pinnedPhaseDays = static_cast<uint32_t>(pinned);
+        }
+
+        if (!ParseShape(c, rec, rp, def)) { return false; }
+
+        if (rec.isMember("amplitude"))
+        {
+            const Json::Value& ja = rec["amplitude"];
+            const std::string ap = rp + ".amplitude";
+            if (!ja.isObject()) { return c.Fail(ap, "amplitude must be an object"); }
+            static const char* const kAmpKeys[] = { "temperature", "evaporation", "wind_latitude_shift" };
+            if (!c.NoUnknownKeys(ja, ap, kAmpKeys, 3)) { return false; }
+            struct Col { const char* key; float CycleAmplitude::* member; };
+            const Col cols[] = { { "temperature", &CycleAmplitude::temperature }, { "evaporation", &CycleAmplitude::evaporation },
+                                 { "wind_latitude_shift", &CycleAmplitude::windLatitudeShift } };
+            for (const Col& col : cols)
+            {
+                if (!ja.isMember(col.key)) { continue; }
+                double v = 0.0;
+                if (!c.Number(ja[col.key], ap + "." + col.key, (std::string("amplitude.") + col.key).c_str(), v, false)) { return false; }
+                def.amplitude.*(col.member) = static_cast<float>(v);
+            }
+        }
+
+        return ParsePattern(c, rec, rp, def);
+    }
+}
+
+Dia::Core::Containers::String256 ClimateCycleError::Message() const
+{
+    Dia::Core::Containers::String256 m;
+    m.FormatArgs("%s: %s: %s", file.AsCStr(), path.AsCStr(), reason.AsCStr());
+    return m;
+}
+
+bool LoadClimateCycles(const Json::Value& data, const Json::Value& sidecar, const char* fileName,
+                       ClimateCycleSet& out, ClimateCycleError& err)
+{
+    out.cycles.RemoveAll();
+    Ctx c{ sidecar, fileName, err };
+
+    if (!sidecar.isObject() || !sidecar["entries"].isArray()) { return c.Fail("sidecar", "sidecar missing or has no entries"); }
+    if (!data.isObject() || !data["format"].isString() || data["format"].asString() != "cow.climate_cycles")
+    {
+        return c.Fail("format", "format must be 'cow.climate_cycles'");
+    }
+    if (!data["version"].isInt() || data["version"].asInt() != 1) { return c.Fail("version", "version must be 1"); }
+    static const char* const kRootKeys[] = { "format", "version", "climate_cycles" };
+    if (!c.NoUnknownKeys(data, "", kRootKeys, 3)) { return false; }
+
+    const Json::Value& list = data["climate_cycles"];
+    if (!list.isArray()) { return c.Fail("climate_cycles", "climate_cycles must be an array"); }
+    if (list.size() > kMaxClimateCycles) { return c.Fail("climate_cycles", "at most 16 cycles"); }
+
+    ClimateCycleSet built;
+    for (Json::ArrayIndex i = 0; i < list.size(); ++i)
+    {
+        ClimateCycleDef def;
+        if (!ParseRecord(c, list[i], i, built, def)) { return false; }
+        built.cycles.Add(def);
+    }
+    out = built;
+    return true;
+}
+
+ClimateCycleLoadStatus LoadClimateCyclesFile(const char* dataPath, const char* sidecarPath,
+                                             ClimateCycleSet& out, ClimateCycleError& err)
+{
+    out.cycles.RemoveAll();
+    Ctx c{ Json::Value(), dataPath, err };
+
+    std::ifstream dataIn(dataPath, std::ios::binary);
+    if (!dataIn.is_open()) { return ClimateCycleLoadStatus::Missing; }
+
+    auto parse = [](std::ifstream& in, Json::Value& v, std::string& errs)
+    {
+        std::stringstream ss;
+        ss << in.rdbuf();
+        std::istringstream text(ss.str());
+        Json::CharReaderBuilder b;
+        return Json::parseFromStream(b, text, &v, &errs);
+    };
+
+    Json::Value data;
+    std::string errs;
+    if (!parse(dataIn, data, errs)) { c.Fail("", ("file is not valid JSON: " + errs).c_str()); return ClimateCycleLoadStatus::Invalid; }
+
+    std::ifstream sideIn(sidecarPath, std::ios::binary);
+    Json::Value sidecar;
+    if (!sideIn.is_open() || !parse(sideIn, sidecar, errs)) { c.Fail("sidecar", "sidecar missing or not valid JSON"); return ClimateCycleLoadStatus::Invalid; }
+
+    return LoadClimateCycles(data, sidecar, dataPath, out, err) ? ClimateCycleLoadStatus::Loaded : ClimateCycleLoadStatus::Invalid;
+}
+
+ClimateCycleSet DefaultCycles()
+{
+    ClimateCycleSet set;
+
+    ClimateCycleDef osc;
+    osc.id = Dia::Core::StringCRC("oscillation_4y");
+    std::strcpy(osc.idText, "oscillation_4y");
+    osc.periodDays = 1456;
+    osc.shape = CycleShape::Sine;
+    osc.amplitude.temperature = 0.03f;
+    osc.amplitude.evaporation = 0.15f;
+    osc.amplitude.windLatitudeShift = 0.03f;
+    osc.pattern.type = CyclePatternType::CoastInland;
+    osc.pattern.a = 1.0f;   // coast
+    osc.pattern.b = 0.5f;   // inland
+    set.cycles.Add(osc);
+
+    ClimateCycleDef ice;
+    ice.id = Dia::Core::StringCRC("ice_age_40y");
+    std::strcpy(ice.idText, "ice_age_40y");
+    ice.periodDays = 14560;
+    ice.shape = CycleShape::Keyframe;
+    const CycleKeyframe pts[] = { { 0.0f, 0.0f }, { 0.6f, 1.0f }, { 1.0f, 0.0f } };
+    for (const CycleKeyframe& p : pts) { ice.keyframes.Add(p); }
+    ice.amplitude.temperature = -0.12f;
+    ice.amplitude.evaporation = -0.2f;
+    ice.amplitude.windLatitudeShift = -0.05f;
+    ice.pattern.type = CyclePatternType::Latitude;
+    ice.pattern.a = 0.6f;   // weight at equator
+    ice.pattern.b = 1.0f;   // weight at pole
+    set.cycles.Add(ice);
+
+    return set;
+}
 
 }  // namespace Weather
 }  // namespace HexWorld

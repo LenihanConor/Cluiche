@@ -255,6 +255,32 @@
         },
         {
             "content_hash": 0,
+            "id": "json.climate_cycles",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/climate_cycles.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.climate_cycles_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/climate_cycles.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.weather_preset_coastal_storm",
             "references": [],
             "scope": "global",
