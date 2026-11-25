@@ -215,7 +215,10 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 ## Status
 
-**Status:** `Approved` (2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (written 2026-11-16, not started). **Tuning log:** empty.
+**Status:** `Approved` (2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (written 2026-11-16, in progress). **Tuning log (2026-11-24):**
+1. `rain_shadow.weather_preset.json` `angleDegrees` 270 to 0 (preset data lever). 270 on-screen counter-clockwise is south; the wind must blow east from the west-coast ocean. Rain shadow went 0.56 to 2.03 (threshold 2.0, 1.4% margin).
+2. Not kept: `MakeCoastRange` at 66x42 for snow and melt; Alpine Spring baseline 0.22 to 0.4; Alpine only on the crest (e >= 0.85). None changed the result; all reverted.
+3. **Open, flagged to the GDD owner:** `winter_snow` accumulation (0.625 on 40x24, 0.587 on 66x42 against > 0.70) and spring melt (final/accumulated 1.02 against < 0.30; lowland water 0.16 against > 0.5). Mountain Spring temperature (about 0.155) stays well under `snow.melt_threshold` 0.35. Both tests are `DISABLED_` in `TestWeatherRegression.cpp` with the measured numbers.
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 

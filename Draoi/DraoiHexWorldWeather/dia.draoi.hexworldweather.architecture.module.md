@@ -16,6 +16,7 @@ dependencies:
     - dia.attribute
     - dia.parallelexecutor
     - dia.geometry2d
+    - dia.pathfinding
     - dia.observation
   forbidden: []
 public_api:
