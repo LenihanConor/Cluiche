@@ -16,6 +16,8 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <sstream>
+#include <string>
 
 namespace CoW {
 namespace Weather {
@@ -131,7 +133,8 @@ bool WeatherHooks::LatchInputs(WeatherLatch& latch, Dia::DeferredStep::StepKey k
     SnapshotParameters(latch.params);
     latch.hydro.present = false;
     if (hydrologyProvider != nullptr && !hydrologyProvider->GetInputs(latch.hydro)) { latch.hydro.present = false; }
-    latch.influences = Draoi::HexWorld::Weather::InfluenceSnapshot();   // Features 7-9 not built
+    lastCaptureDay = static_cast<uint32_t>(day);
+    book.LatchInto(latch.influences);   // marks every live influence in flight; Run reads only this copy
     return true;
 }
 
@@ -450,6 +453,7 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
     sim.Commit();
     sim.SetCommittedWeek(WeekOf(stepDay));
     ++commitCount;
+    book.Age(stepDay);   // once per applied step; a discarded step never reaches here
 }
 
 bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& record)
@@ -539,6 +543,58 @@ bool WeatherStage::LoadParameters(IWeatherSidecarSource& source, const std::vect
     DIA_LOG_ERROR(kLogChannel, "WTH: parameter fault at '%s': %s (%s); stage is Failing, no fallback", err.key, err.reason,
                   ::CoW::Weather::CauseText(::CoW::Weather::CauseCode::kParameterFault));
     return false;
+}
+
+bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName)
+{
+    Draoi::HexWorld::Weather::InfluenceKindError kerr;
+    auto fail = [&](const char* record, const char* field, const char* reason) {
+        kerr.file = Dia::Core::Containers::String256(fileName != nullptr ? fileName : "influence_kinds");
+        kerr.record = Dia::Core::Containers::String64(record);
+        kerr.field = Dia::Core::Containers::String64(field);
+        kerr.reason = Dia::Core::Containers::String256(reason);
+    };
+    auto parse = [](const std::string& text, Json::Value& out) {
+        Json::CharReaderBuilder builder;
+        std::string errs;
+        std::istringstream in(text);
+        return Json::parseFromStream(builder, in, &out, &errs);
+    };
+    std::string dataText, sidecarText, readError;
+    Json::Value dataJson, sidecarJson;
+    bool ok = true;
+    if (!data.Read(dataText, readError)) { fail("", "", readError.c_str()); ok = false; }
+    else if (!sidecar.Read(sidecarText, readError)) { fail("", "sidecar", readError.c_str()); ok = false; }
+    else if (!parse(dataText, dataJson)) { fail("", "", "not valid JSON"); ok = false; }
+    else if (!parse(sidecarText, sidecarJson)) { fail("", "sidecar", "sidecar is not valid JSON"); ok = false; }
+    else if (!hooks.catalogue.Load(dataJson, sidecarJson, fileName, kerr)) { ok = false; }
+    if (ok)
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: influence kinds loaded (%u kinds)", static_cast<unsigned>(hooks.catalogue.Count()));
+        return true;
+    }
+    char reason[96];
+    std::snprintf(reason, sizeof(reason), "%s.%s", kerr.record.AsCStr(), kerr.field.AsCStr());
+    FailStage(reason, static_cast<uint32_t>(::CoW::Weather::CauseCode::kInfluenceKindsFault));
+    DIA_LOG_ERROR(kLogChannel, "WTH: influence kinds fault: %s (file '%s', record '%s', field '%s'); stage is Failing, no fallback",
+                  kerr.reason.AsCStr(), kerr.file.AsCStr(), kerr.record.AsCStr(), kerr.field.AsCStr());
+    return false;
+}
+
+Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc)
+{
+    const bool ready = IsReady();
+    const WorldStep::WorldView& world = GetWorld();
+    const uint32_t cellCount = world.present ? world.width * world.height : 0;
+    Draoi::HexWorld::Weather::WeatherParameters params;
+    hooks.SnapshotParameters(params);
+    const Draoi::HexWorld::Weather::InfluenceResult result =
+        hooks.book.Add(desc, hooks.lastCaptureDay, Draoi::HexWorld::Weather::RulesFrom(params), hooks.catalogue, cellCount, ready);
+    if (!result.Ok())
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: influence refused (%s)", Draoi::HexWorld::Weather::InfluenceRejectReasonName(result.reason));
+    }
+    return result;
 }
 
 bool WeatherStage::Push(const WeatherEntry& entry, bool usedSlot)
@@ -698,6 +754,17 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     view.revision = revision;
     DIA_LOG_INFO(kLogChannel, "WTH: world %u announced (%ux%u)", static_cast<unsigned>(revision),
                  static_cast<unsigned>(view.width), static_cast<unsigned>(view.height));
+    if (revision != hooks.bookRevision)
+    {
+        // A new world: the book's cell indices mean nothing on it. A step in flight is discarded by the base anyway.
+        if (hooks.book.Count() > 0)
+        {
+            DIA_LOG_INFO(kLogChannel, "WTH: influence book cleared (%u influences) for new world revision %u",
+                         static_cast<unsigned>(hooks.book.Count()), static_cast<unsigned>(revision));
+            hooks.book.Clear();
+        }
+        hooks.bookRevision = revision;
+    }
     hooks.SnapshotParameters(input->params);
     input->registry = hooks.registry;
     input->spinupWeeks = hooks.spinupWeeks;

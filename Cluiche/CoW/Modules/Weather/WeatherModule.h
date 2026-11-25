@@ -102,6 +102,17 @@ public:
     // Dev-build sidecar watch (queues a Reload when the file changes). 0 when not watching.
     size_t SidecarWatchCount() const { return mWatcher.GetWatchCount(); }
 
+    // Influence kinds: the data file and its sidecar are read through these sources (borrowed; null = production default
+    // from the catalogue aliases json.influence_kinds and json.influence_kinds_schema; test-hosts runs load nothing unless
+    // both are injected). A bad file puts the stage in Failing (no fallback).
+    void SetInfluenceKindSources(Weather::IWeatherSidecarSource* data, Weather::IWeatherSidecarSource* sidecar) { mKindsData = data; mKindsSidecar = sidecar; }
+
+    // Influence API (SimPU). Thin over the stage; see WeatherStage for the contracts.
+    Draoi::HexWorld::Weather::InfluenceResult AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc) { return mStage.AddInfluence(desc); }
+    bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return mStage.RemoveInfluence(id); }
+    void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { mStage.ListInfluences(out); }
+    uint32_t GetInfluenceRevision() const { return mStage.GetInfluenceRevision(); }
+
     // Queue API (SimPU, any time). Thin over the stage; see WeatherStage for the contracts.
     bool QueueParameterSet(const char* dottedKey, float value, Weather::ParamError& err) { return mStage.QueueParameterSet(dottedKey, value, err); }
     bool QueueParameterOverrides(const Json::Value& pack, Weather::ParamError& err) { return mStage.QueueParameterOverrides(pack, err); }
@@ -147,6 +158,7 @@ private:
     void RegisterSaveParticipant(SaveLoadModule* saveLoad);
     void UnregisterSaveParticipant();
     void TryConfigureSaveSchema();   // once per start, as soon as a schema source is available
+    void TryLoadInfluenceKinds();   // once per start, before the stage registers
     void TryLoadParameters();   // once per start, as soon as the stage has a biome registry
     void RebuildCellFields();   // WorldCellFields slot 'weather': cleared, then filled (a world was announced)
     void TryRegisterLayers();   // after a world was announced, as soon as the layer registry and the shared grid exist
@@ -162,6 +174,8 @@ private:
 
     Weather::IWeatherSidecarSource* mSidecarSource = nullptr;   // borrowed (injected) or points at mOwnedSource
     std::unique_ptr<Weather::IWeatherSidecarSource> mOwnedSource;
+    Weather::IWeatherSidecarSource* mKindsData = nullptr;      // borrowed (injected)
+    Weather::IWeatherSidecarSource* mKindsSidecar = nullptr;   // borrowed (injected)
     std::vector<Json::Value> mPacks;          // injected
     std::vector<Json::Value> mActivePacks;    // injected + config packs, built per start
 

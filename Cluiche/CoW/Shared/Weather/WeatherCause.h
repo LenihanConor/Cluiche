@@ -12,6 +12,7 @@ enum class CauseCode : uint32_t
     kNoWaterSource,      // EC-01: the world has no water-source cell
     kParameterFault,     // the parameter sidecar failed to load or bind
     kInitialiseFailed,   // WeatherSimulation::Initialise refused the terrain
+    kInfluenceKindsFault, // the influence kinds file or its sidecar failed strict loading
     kCount
 };
 
@@ -23,6 +24,7 @@ inline const char* CauseText(CauseCode code)
     case CauseCode::kNoWaterSource:    return "no_water_source";
     case CauseCode::kParameterFault:   return "parameter_fault";
     case CauseCode::kInitialiseFailed: return "initialise_failed";
+    case CauseCode::kInfluenceKindsFault: return "influence_kinds_fault";
     default:                           return "unknown";
     }
 }

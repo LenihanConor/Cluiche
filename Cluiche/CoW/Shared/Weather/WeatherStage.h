@@ -4,6 +4,8 @@
 #pragma once
 
 #include <DiaDeferredStep/IStepLauncher.h>
+#include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 #include <Shared/Weather/BiomeSeasonalBaseline.h>
 #include <Shared/Weather/HydrologyInputsProvider.h>
@@ -129,6 +131,13 @@ public:
 
     WeatherParameterStore store;
     WeatherSideStore side;
+
+    // Feature 7 (weather-influence): the stage-owned book and kind catalogue. SimPU only. LatchInputs latches the book
+    // once per Capture; CommitSim ages it once per applied step.
+    Draoi::HexWorld::Weather::InfluenceBook book;
+    Draoi::HexWorld::Weather::InfluenceKindCatalogue catalogue;
+    uint32_t lastCaptureDay = 0;      // the day of the latest Capture (addedDay of a new influence); 0 before any
+    uint32_t bookRevision = 0;        // the world revision the book belongs to (0 = none yet)
     // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;
@@ -236,6 +245,20 @@ public:
     // stage in Failing naming the dotted key (cause parameter_fault), permanently: it never becomes ready, no fallback.
     // Needs SetRegistry first. SimPU, before the first world is announced.
     bool LoadParameters(IWeatherSidecarSource& source, const std::vector<Json::Value>& packs, ParamError& err);
+    // Loads the influence kinds file and its sidecar (strict, no fallback). Any fault puts the stage in Failing (cause
+    // influence_kinds_fault, reason = the record and field) and it never becomes ready. `fileName` names the file in the
+    // error. SimPU, before the first world is announced.
+    bool LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName);
+
+    // ---- influences (weather-influence Feature 7). SimPU only ----
+    // NotReady (nothing added) before a spun-up world or when the stage is Failing. Rules come from the current parameters
+    // snapshot and the catalogue; a step already in flight is not changed (the book is latched by copy at Capture).
+    Draoi::HexWorld::Weather::InfluenceResult AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc);
+    bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return hooks.book.Remove(id); }
+    void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { hooks.book.List(out); }
+    uint32_t GetInfluenceRevision() const { return hooks.book.Revision(); }
+    const Draoi::HexWorld::Weather::InfluenceBook& GetInfluenceBook() const { return hooks.book; }
+
     const WeatherParameterStore& Parameters() const { return hooks.store; }
     uint64_t ParametersHash() const { return hooks.store.Hash(); }
     // The live parameter file for cow.weather.params (null until loaded; replaced by a Load, so re-fetch after one).

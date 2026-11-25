@@ -333,6 +333,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
     StartSidecarWatch();
     if (!mUseTestHosts && mWorldGen != nullptr && mWorldGen->AreBiomesLoaded())
         mStage.SetRegistry(&mWorldGen->GetBiomeRegistry());
+    TryLoadInfluenceKinds();
     TryLoadParameters();
     if (!worldStep->RegisterStage(StageId(), mStage))
     {
@@ -681,6 +682,23 @@ void WeatherModule::RefreshDebugStats()
     mDebugDomain.SetStats(s);
 }
 #endif
+
+// Loads the influence kinds file once per start: the injected sources, else (outside test-hosts runs) the catalogue aliases.
+// A fault fails the stage (Failing, no fallback); the module itself still starts.
+void WeatherModule::TryLoadInfluenceKinds()
+{
+    RefSidecarSource dataRef("json.influence_kinds");
+    RefSidecarSource sidecarRef("json.influence_kinds_schema");
+    Weather::IWeatherSidecarSource* data = mKindsData;
+    Weather::IWeatherSidecarSource* sidecar = mKindsSidecar;
+    if (data == nullptr || sidecar == nullptr)
+    {
+        if (mUseTestHosts) { return; }
+        data = &dataRef;
+        sidecar = &sidecarRef;
+    }
+    mStage.LoadInfluenceKinds(*data, *sidecar, "influence_kinds.json");
+}
 
 // Loads the sidecar once per start. Without a configured source the stage keeps the parameters it was handed (tests).
 // A fault fails the stage (Failing naming the dotted key, never ready); the module itself still starts.
