@@ -234,6 +234,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | DiaParallelExecutor (extract from DiaDeferredStep; raised 2026-11-22) | 2026-11-23 | Done 2026-11-23: module `Dia/DiaParallelExecutor` (`Dia::ParallelExecutor`); DiaDeferredStep, CoW, CluicheTest and GoogleTests updated; scoped tests, CluicheTest pipeline, `dia check deps` and `dia check arch` clean. |
 | 3 | World-Sim Kit (Draoi + CoW halves) | 2026-11-24 | Both halves Done 2026-11-23: Draoi half (17 rows) and CoW half (plan rows 0-39, spec Done). |
 | CoW | **#3** World-Sim Kit, Draoi + CoW halves (ready; world-sim foundation 4) | 2026-11-24 | Both halves Done 2026-11-23. |
+| Dia | DiaCLI follow-ups from the a4 weather-debug run | 2026-11-25 | Done 2026-11-25: dia docs plan splits cells on unescaped pipes outside backticks and refuses rows with extra bare pipes (20 existing plan rows have bare pipes, need backticks); dia docs precommit hard-fails DISABLED_, bare SUCCEED(), GTEST_SKIP, 'Test removed' on added lines in Tests/ files. Tests: test_plan_pipe_cells.py, test_precommit_test_hygiene.py. |
 
 ---
 
