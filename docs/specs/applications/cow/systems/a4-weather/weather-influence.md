@@ -1,7 +1,7 @@
 # Feature Spec: A4 Weather Influence API
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 7)
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): carried `pressureAnomaly`, GDD §10a constant names and values, `IInfluencePreviewSource` and the A5 ground-water array.
+**Status:** Done (2026-11-25; see "Closed" note at the end). Was: Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): carried `pressureAnomaly`, GDD §10a constant names and values, `IInfluencePreviewSource` and the A5 ground-water array.
 **Design source:** GDD A4 TechnicalSpec §4.1 (pressure anomaly) and §18 (Influence API, DECISION-131), TuningParameters §10a, WeatherSystem decision 7. A4 was **re-locked 2026-11-17 (CHANGE-047)**. User decisions of 2026-11-17 win where the locked GDD differs (see "GDD differences").
 **Depends on:** A4 Feature 2 (pipeline passes, forcing hooks A–D, `Capture`/`Run`/`Commit`); A4 Feature 3 (`WeatherModule`, `WeatherStage`, mutation queue, sim-hosted commands, `SetHydrologyProvider`); A4 Feature 4 (save record, pending blob). Soft: A5 Feature 3 (translates the ground-water part).
 **Consumed by:** A4 Feature 5 (`force storm` routes here), A4 Feature 9 (Smoothing: reads the active/pending list for its preview), A5 Feature 3 (`extraWater` and sink translation), A1 (`water_dragon_emission` moves onto this path), future dragon abilities (not designed; see the backlog review row).
@@ -504,7 +504,7 @@ Each item supersedes contradicting text above.
 
 ## Status
 
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). The GDD is locked.
+**Status:** Done (2026-11-25). Approved 2026-11-17 (user, after the locked-GDD alignment); amended 2026-11-17 (CHANGE-047; row 6d).
 
 User decisions of 2026-11-17 encoded here:
 - Public, deterministic, CoW-only influence API with five kinds and the six fields (source, region as cell set or centre + radius, strength, lifetime, falloff).
@@ -524,3 +524,5 @@ Plan: [weather-influence.plan.md](weather-influence.plan.md) (written 2026-11-17
 ## Draoi layer amendment (2026-11-21)
 
 The pure-simulation part of this feature moves into `DraoiHexWorldWeather` with the rest of the A4 sim; the stage adapter, commands, save participant, debug wiring and content data stay in CoW. The split follows the "Draoi layer amendment" in @docs/specs/applications/cow/systems/a4-weather/a4-weather.md. The detailed section-by-section split is written when this feature is planned (#6 in the build order), not now.
+
+**Closed 2026-11-25 (implementation).** Built in Draoi (`DraoiHexWorldWeather`) and CoW as planned in the Draoi layer amendment. Three ACs are carried by other plans, by user decision, because they need systems that do not exist yet: AC 44a (module half), 45 and 46 (module half) are row 27a of `a5-hydrology/hydrology-module.plan.md` (`WeatherModule::CopyGroundWaterInfluence`); AC 51a is row 7b of `weather-smoothing.plan.md` (`InfluenceBookPreviewSource`, `GetInfluencePreviewSource()`). AC 14a was amended the same day (carried anomaly, not committed pressure). Kind-row `parameters` shape decided as `[{key, op, value}]` (plan open item 1).
