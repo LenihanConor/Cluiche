@@ -199,6 +199,7 @@ bool ParseWind(const Json::Value& args, const WeatherCommandContext& ctx, Weathe
             err.Set("selector", "no resolver available");
             return false;
         }
+        // Resolver fills out.resolvedCells (should clear it first if needed)
         if (!ctx.resolveSelector(out.selectorName.AsCStr(), out.resolvedCells))
         {
             err.Set("selector", "unknown selector or region");
@@ -510,19 +511,9 @@ uint32_t BuildForcingsFromCommand(const WeatherCommand& cmd, Draoi::HexWorld::We
             break;
         }
         case WeatherCommandKind::WindSetRegion:
-        {
-            // Wind set_region: one WindOverride per resolved cell, until cleared
-            for (uint32_t i = 0; i < cmd.resolvedCells.Size() && count < maxForcings; ++i)
-            {
-                forcingsOut[count].kind = ForcingKind::WindOverride;
-                forcingsOut[count].cell = cmd.resolvedCells[i];
-                forcingsOut[count].value = cmd.radians;
-                forcingsOut[count].value2 = cmd.speed;
-                forcingsOut[count].weeksRemaining = 0;
-                ++count;
-            }
+            // Wind set_region is not built through this function; the sinks call QueueRegionForcing/RegisterCellSet directly.
+            // Return 0 forcings (the caller handles region forcings separately).
             break;
-        }
         default:
             // Other kinds (clear, params, state, queries) don't produce forcings
             break;
