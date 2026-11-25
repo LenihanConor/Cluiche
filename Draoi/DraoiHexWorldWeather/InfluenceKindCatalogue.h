@@ -1,15 +1,71 @@
 #pragma once
-// A4 weather influence kinds catalogue: registry of available influences.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md (Feature 2)
+// A4 weather influence kinds catalogue: data-driven kinds (storm, warmer, ...) with strict loading.
+// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md (Feature 2, AC 54-56)
+//
+// The loader takes an already-parsed data file and its already-parsed sidecar (cow.weather_influence_kinds
+// value schema); reading files is the caller's job. Ranges come from the sidecar entries `kinds[].<column>`.
+// There is no compiled fallback catalogue: any fault fails the whole file.
 
-#include <DiaCore/Strings/String64.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
+
+#include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
+#include <DiaCore/Strings/String64.h>
+#include <DiaCore/Strings/String256.h>
 
-#include <cstdint>
+
+#include <DiaCore/Json/external/json/json.h>
 
 namespace Draoi {
 namespace HexWorld {
 namespace Weather {
+
+enum class InfluenceMode : uint8_t { Impulse, Sustained };
+
+// Per-kind columns only; global caps (max_strength, max_lifetime_weeks) stay in the parameters sidecar.
+struct InfluenceKindRow
+{
+    Dia::Core::StringCRC id;
+    Dia::Core::Containers::String64 idText;
+    Dia::Core::Containers::String64 name;
+    InfluenceMode        mode = InfluenceMode::Impulse;
+    float                pressure = 0.0f;      // per weight 1, signed
+    float                temperature = 0.0f;
+    float                moisture = 0.0f;
+    float                water = 0.0f;         // signed water-weight handed to A5
+    InfluenceFalloff     defaultFalloff = InfluenceFalloff::Smooth;
+};
+
+// Which file, record, and field failed, and why.
+struct InfluenceKindError
+{
+    Dia::Core::Containers::String256 file;
+    Dia::Core::Containers::String64  record;   // row id text, or "#<index>" when the id is unusable
+    Dia::Core::Containers::String64  field;
+    Dia::Core::Containers::String256 reason;
+    Dia::Core::Containers::String256 Message() const;
+};
+
+class InfluenceKindCatalogue
+{
+public:
+    InfluenceKindCatalogue() {}
+    InfluenceKindCatalogue(const InfluenceKindCatalogue& o) { CopyFrom(o); }
+    InfluenceKindCatalogue& operator=(const InfluenceKindCatalogue& o) { if (this != &o) { CopyFrom(o); } return *this; }
+
+    // Strict: on any fault returns false, fills err, and leaves the catalogue unchanged.
+    bool Load(const Json::Value& data, const Json::Value& sidecar, const char* fileName, InfluenceKindError& err);
+
+    const InfluenceKindRow* Find(Dia::Core::StringCRC id) const;   // null if unknown
+    uint32_t                Count() const { return mRows.Size(); }
+    const InfluenceKindRow& At(uint32_t i) const { return mRows[i]; }
+
+private:
+    void CopyFrom(const InfluenceKindCatalogue& o);
+    void SetRows(const Dia::Core::Containers::DynamicArray<InfluenceKindRow>& rows);
+
+    Dia::Core::Containers::DynamicArray<InfluenceKindRow> mRows;
+};
 
 } // namespace Weather
 } // namespace HexWorld

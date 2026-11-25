@@ -1,5 +1,11 @@
 {
   "format": "cow.weather_influence_kinds",
   "version": 1,
-  "kinds": []
+  "kinds": [
+    {"id": "storm",  "name": "Storm",  "mode": "impulse", "pressure": -0.3, "moisture": 0.2, "default_falloff": "smooth"},
+    {"id": "warmer", "name": "Warmer", "mode": "impulse", "temperature": 0.1, "default_falloff": "smooth"},
+    {"id": "cooler", "name": "Cooler", "mode": "impulse", "temperature": -0.1, "default_falloff": "smooth"},
+    {"id": "wetter", "name": "Wetter", "mode": "impulse", "moisture": 0.15, "water": 1.0, "default_falloff": "smooth"},
+    {"id": "drier",  "name": "Drier",  "mode": "impulse", "moisture": -0.15, "water": -1.0, "default_falloff": "smooth"}
+  ]
 }
