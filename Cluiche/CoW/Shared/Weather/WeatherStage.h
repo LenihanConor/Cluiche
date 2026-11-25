@@ -140,6 +140,9 @@ public:
     std::function<void(const char*)> reportDegraded;
     std::function<void()> clearDegraded;
     std::function<void(uint64_t, Draoi::HexWorld::Weather::Season)> publishWeather;
+    // Called once per APPLIED step, right after publishWeather (never for a discarded step): the committed sim and its
+    // week. SimPU. The module hangs the history events and metrics here.
+    std::function<void(const Draoi::HexWorld::Weather::WeatherSimulation&, uint64_t)> onCommitted;
 
     // SimPU: the input for a revision becomes current (older ones are dropped beyond a short history), or none is.
     void Publish(uint32_t revision, std::shared_ptr<const SpinUpInput> input);
@@ -225,6 +228,8 @@ public:
     bool HasBaselineProvider() const { return hooks.baselineProvider != nullptr; }   // for the debug info query
     // Called after commit with the step's week and season; the module posts WeatherUpdated on the bus.
     void SetPublishSeam(std::function<void(uint64_t, Draoi::HexWorld::Weather::Season)> fn) { hooks.publishWeather = std::move(fn); }
+    // Called once per applied step with the committed sim and its week (after the publish seam); null clears it.
+    void SetCommitObserver(std::function<void(const Draoi::HexWorld::Weather::WeatherSimulation&, uint64_t)> fn) { hooks.onCommitted = std::move(fn); }
     void SetSpinUpWeekObserver(std::function<void(uint32_t)> observer) { hooks.onSpinUpWeek = std::move(observer); }
 
     // Loads the parameter sidecar (strict, against the registry's biome ids, active packs applied). Any fault puts the

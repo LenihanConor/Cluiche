@@ -360,6 +360,10 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
             DIA_LOG_ERROR(Weather::kLogChannel, "WeatherModule: a bus subscription failed (handler pool full?)");
         }
     }
+    mStage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t week) {
+        mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
+        mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
+    });
     mStage.NotifySubscribed();   // generation may now announce worlds: we are listening
     if (mWorldGen != nullptr && mWorldGen->GetWorldRevision() > 0)
     {
@@ -368,6 +372,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         TryLoadParameters();
         RebuildCellFields();
         RefreshRegionIds();
+        mHistoryEvents.ResetWorld();
         mStage.OnWorldComplete(mWorldGen->GetWorldRevision());
         mLayersPending = true;
         mCommandsPending = true;
@@ -467,6 +472,7 @@ void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
     TryLoadParameters();
     RebuildCellFields();
     RefreshRegionIds();
+    mHistoryEvents.ResetWorld();
     mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so register (and report Degraded) after it
     mLayersPending = true;
     mCommandsPending = true;
@@ -489,6 +495,7 @@ void WeatherModule::RefreshRegionIds()
         for (int i = 0; i < count; ++i) { mRegionIds.push_back(cells[i].region); }
     }
     mCommands.SetRegionIds(mRegionIds.empty() ? nullptr : mRegionIds.data());
+    mHistoryEvents.SetRegionIds(mRegionIds.empty() ? nullptr : mRegionIds.data());
 }
 
 // Registers the seven cow.weather names once a world was announced and a SimQueryHost exists (DoUpdate retries until it
@@ -645,7 +652,7 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     mLayers.Unregister();
     mCommands.Unregister();   // before the adapter and the host go
     mCommandHostAdapter.reset();
-    if (mWorldGen != nullptr) { mCommands.SetRegionIds(nullptr); mRegionIds.clear(); }
+    if (mWorldGen != nullptr) { mCommands.SetRegionIds(nullptr); mHistoryEvents.SetRegionIds(nullptr); mRegionIds.clear(); }
     mCellFields.Clear();
     mLayersPending = false;
     mLayersDegraded = false;
@@ -657,6 +664,7 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     mWorldStep = nullptr;
     Unsubscribe();
     mStage.SetPublishSeam(nullptr);
+    mStage.SetCommitObserver(nullptr);
     mStage.Stop();   // joins any capped spin-up before the launcher adapter goes
     mStage.SetLauncherSource(nullptr);
     mLauncherAdapter.reset();

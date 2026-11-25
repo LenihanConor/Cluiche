@@ -498,12 +498,13 @@ bool WeatherHooks::RestorePending(WeatherSimulation& sim, const Json::Value& blo
     return true;
 }
 
-void WeatherHooks::PublishCommit(const WeatherSimulation&, uint32_t stepDay)
+void WeatherHooks::PublishCommit(const WeatherSimulation& committed, uint32_t stepDay)
 {
     if (publishWeather)
     {
         publishWeather(WeekOf(stepDay), static_cast<Season>(SeasonOf(stepDay) % kSeasonsPerYear));
     }
+    if (onCommitted) { onCommitted(committed, WeekOf(stepDay)); }
 }
 
 WeatherStage::WeatherStage()

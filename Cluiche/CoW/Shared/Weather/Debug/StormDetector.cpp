@@ -88,7 +88,7 @@ void StormDetector::Reset()
 }
 
 void StormDetector::Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, const float* pressure,
-                           const uint32_t* neighbours, float stormPressure)
+                           const uint32_t* neighbours, float stormPressure, uint32_t minSize)
 {
     const uint32_t n = mCellCount;
     for (uint32_t i = 0; i < n; ++i) { mComp[i] = kNone; }
@@ -112,6 +112,13 @@ void StormDetector::Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, 
                 mComp[nb] = compCount;
                 mCompCells[used++] = nb;
             }
+        }
+        if (used - start < minSize)
+        {
+            // Too small to be a storm: keep the cells marked (so they are not re-seeded) but give them no region.
+            for (uint32_t k = start; k < used; ++k) { mComp[mCompCells[k]] = kSmall; }
+            used = start;
+            continue;
         }
         mCompStart[compCount] = start;
         mCompSize[compCount] = used - start;
@@ -178,9 +185,13 @@ void StormDetector::Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, 
         info.minPressure = pressure[info.anchor];
         double sumCol = 0.0;
         double sumRow = 0.0;
+        double sumR = 0.0;
         for (uint32_t k = 0; k < mCompSize[c]; ++k)
         {
             const uint32_t cell = mCompCells[mCompStart[c] + k];
+            const int32_t col = static_cast<int32_t>(cell % mWidth);
+            const int32_t row = static_cast<int32_t>(cell / mWidth);
+            sumR += static_cast<double>(row - (col - (col & 1)) / 2);
             mPrevId[cell] = info.id;
             if (pressure[cell] < info.minPressure || (pressure[cell] == info.minPressure && cell < info.anchor))
             {
@@ -192,6 +203,8 @@ void StormDetector::Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, 
         }
         info.centroidCol = static_cast<float>(sumCol / mCompSize[c]);
         info.centroidRow = static_cast<float>(sumRow / mCompSize[c]);
+        info.centroidQ = info.centroidCol;
+        info.centroidR = static_cast<float>(sumR / mCompSize[c]);
         out.Add(info);
     }
 }

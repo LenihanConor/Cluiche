@@ -26,6 +26,8 @@
 #include <Modules/WeatherDebug/WeatherLayerSource.h>
 #include <Modules/WeatherDebug/WeatherCellDetails.h>
 #include <Modules/WeatherDebug/WeatherCommands.h>
+#include <Modules/WeatherDebug/WeatherHistoryEvents.h>
+#include <Modules/WeatherDebug/WeatherMetrics.h>
 #include <Modules/WeatherDebug/WeatherWindOverlay.h>
 #include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
@@ -68,6 +70,9 @@ public:
     // The sim-hosted cow.weather.* commands. The host stage (S-2.5) wires the seams it owns through this: the precipitation
     // history, the selector resolver, the preset source and the day provider.
     WeatherDebug::WeatherCommands& GetCommands() { return mCommands; }
+    // The four history events (weather.storm, storm_track, drought, drought_end), emitted once per applied step. The host
+    // stage (S-2.5) wires the sink (a RecorderEventSink over its CellHistoryRecorder) and the precipitation history.
+    WeatherDebug::WeatherHistoryEvents& GetHistoryEvents() { return mHistoryEvents; }
     bool CommandsRegistered() const { return mCommands.IsRegistered(); }
 #ifdef DIA_DEBUG
     WeatherDebug::WeatherWindOverlay& GetWindOverlay() { return mOverlay; }
@@ -182,6 +187,9 @@ private:
     std::unique_ptr<Debug::ISimCommandHost> mCommandHostAdapter;
     WeatherDebug::WeatherCommands mCommands{mStage};
     std::vector<Draoi::HexWorld::RegionId> mRegionIds;
+    // Task 20: history events and metrics, driven by the stage's commit observer (set in DoStart, cleared in DoStop).
+    WeatherDebug::WeatherHistoryEvents mHistoryEvents;
+    WeatherDebug::WeatherMetrics mMetrics;
     bool mCommandsPending = false;     // a world was announced and the commands are not registered yet
     bool mCommandsDegraded = false;    // this module set the stage's Degraded cause (a command registration failed)
     Weather::WindOverlayConfig mOverlayConfig;

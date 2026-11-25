@@ -3549,5 +3549,17 @@
     <ClCompile Include="CoW\Weather\TestWeatherCommandHandlers.cpp">
       <Filter>CoW\Weather</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherHistoryEvents.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherMetrics.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherHistoryEvents.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherMetrics.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

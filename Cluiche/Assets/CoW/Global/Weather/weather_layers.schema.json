@@ -164,6 +164,56 @@
       "ui": {
         "ramp": "diverging.blue_red"
       }
+    },
+    {
+      "key": "weather.storm",
+      "kind": "event",
+      "type": "string",
+      "label": "Storm",
+      "description": "A connected low-pressure region of at least 3 cells appeared (a new storm id). At most 4 per week.",
+      "payload": [
+        { "name": "id", "type": "int", "description": "Storm id, per world from 1, kept while the region overlaps last week's" },
+        { "name": "size", "type": "int", "description": "Cell count of the region" },
+        { "name": "minPressure", "type": "float", "description": "Pressure at the anchor, the lowest in the region" },
+        { "name": "anchor", "type": "int", "description": "Cell index of the lowest-pressure cell" }
+      ]
+    },
+    {
+      "key": "weather.storm_track",
+      "kind": "event",
+      "type": "string",
+      "label": "Storm track",
+      "description": "One point of an active storm's track, every applied week, largest storm first, at most 8 per week.",
+      "payload": [
+        { "name": "id", "type": "int", "description": "Storm id (same as weather.storm)" },
+        { "name": "anchor", "type": "int", "description": "Cell index of the lowest-pressure cell" },
+        { "name": "centroid", "type": "ref[]", "description": "[q, r] hex axial centroid of the storm's cells (odd-q layout)" },
+        { "name": "size", "type": "int", "description": "Cell count of the region" },
+        { "name": "minPressure", "type": "float", "description": "Pressure at the anchor" }
+      ]
+    },
+    {
+      "key": "weather.drought",
+      "kind": "event",
+      "type": "string",
+      "label": "Drought",
+      "description": "A region has cells dry for every one of the last drought_weeks weeks. Once per region per episode.",
+      "payload": [
+        { "name": "region", "type": "int", "description": "S-1 region id" },
+        { "name": "cells", "type": "int", "description": "Number of dry cells in the region" },
+        { "name": "weeks", "type": "int", "description": "Dry window length in weeks (drought_weeks)" }
+      ]
+    },
+    {
+      "key": "weather.drought_end",
+      "kind": "event",
+      "type": "string",
+      "label": "Drought end",
+      "description": "A region reported in drought has no dry cells at an evaluation. Evaluated every 4th applied week, so it can be up to 4 weeks late.",
+      "payload": [
+        { "name": "region", "type": "int", "description": "S-1 region id" },
+        { "name": "weeks", "type": "int", "description": "Episode length in weeks, from the first dry week of the reported window to the evaluation" }
+      ]
     }
   ]
 }

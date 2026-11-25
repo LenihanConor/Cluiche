@@ -578,4 +578,39 @@ TEST_F(WeatherDetectorDrought, AnErrorClearsThePreviousResult)
 	EXPECT_EQ(0u, mDetector.RegionCount());
 }
 
+// Task 20: Detect has a minimum region size (default 1) so regions below it take no id and are not carried over.
+TEST_F(WeatherDetectorStorm, MinSizeSkipsSmallRegionsWithoutConsumingIds)
+{
+	Dia::Core::Containers::DynamicArray<CoW::Weather::StormInfo> storms;
+	Low(0, 1);   // two cells: below the minimum
+	mDetector.Detect(storms, &mPressure[0], &mNeighbours[0], 0.3f, 3);
+	EXPECT_EQ(0u, storms.Size());
+	EXPECT_EQ(1u, mDetector.NextId());
+	Calm();
+	Low(0, 2);   // three cells
+	mDetector.Detect(storms, &mPressure[0], &mNeighbours[0], 0.3f, 3);
+	ASSERT_EQ(1u, storms.Size());
+	EXPECT_EQ(1u, storms[0].id);
+	EXPECT_TRUE(storms[0].isNew);
+}
+
+TEST_F(WeatherDetectorStorm, DefaultMinSizeKeepsSingleCellRegions)
+{
+	Dia::Core::Containers::DynamicArray<CoW::Weather::StormInfo> storms;
+	Low(0, 0);
+	Detect(storms);
+	EXPECT_EQ(1u, storms.Size());
+}
+
+// Task 20: the centroid is also reported in hex axial space (odd-q: q = col, r = row - (col - (col & 1)) / 2).
+TEST_F(WeatherDetectorStorm, AxialCentroidAveragesAxialCoordinates)
+{
+	Dia::Core::Containers::DynamicArray<CoW::Weather::StormInfo> storms;
+	Low(0, 2);   // row 2, cols 0..2: axial (0,2) (1,2) (2,1)
+	Detect(storms);
+	ASSERT_EQ(1u, storms.Size());
+	EXPECT_NEAR(1.0f, storms[0].centroidQ, 1e-5f);
+	EXPECT_NEAR(5.0f / 3.0f, storms[0].centroidR, 1e-5f);
+}
+
 }  // namespace

@@ -181,6 +181,10 @@
 | `snow_pack` | Snow pack | float |  | 0 .. 1 |  | Accumulated snow, 0 none to 1 full pack. |  |
 | `temperature` | Temperature | float |  | 0 .. 1 |  | Normalised temperature, 0 coldest to 1 hottest. |  |
 | `water_to_ground` | Water to ground | float |  | 0 .. 2 |  | Water reaching the ground this week (rain plus melt); can exceed 1, capped at 2. |  |
+| `weather.drought` | Drought | string |  |  |  | A region has cells dry for every one of the last drought_weeks weeks. Once per region per episode. |  |
+| `weather.drought_end` | Drought end | string |  |  |  | A region reported in drought has no dry cells at an evaluation. Evaluated every 4th applied week, so it can be up to 4 weeks late. |  |
+| `weather.storm` | Storm | string |  |  |  | A connected low-pressure region of at least 3 cells appeared (a new storm id). At most 4 per week. |  |
+| `weather.storm_track` | Storm track | string |  |  |  | One point of an active storm's track, every applied week, largest storm first, at most 8 per week. |  |
 | `wind_direction` | Wind direction | float |  | 0 .. 6.283185307179586 |  | Wind direction in radians, counter-clockwise on screen. The sim wraps into [0, 2pi); the range here is the inclusive 2pi bound. |  |
 | `wind_east` | Wind east | float |  | -1 .. 1 |  | Eastward wind component, wind speed times the cosine of the wind direction. Negative blows west. |  |
 | `wind_north` | Wind north | float |  | -1 .. 1 |  | Northward wind component, wind speed times the sine of the wind direction. Negative blows south. |  |

@@ -421,7 +421,14 @@ TEST_F(WeatherSaveFieldsTest, ShippedSidecarHasTheTenSaveEntriesPlusTheThreeLaye
     Json::Reader reader;
     ASSERT_TRUE(reader.parse(ReadShippedSidecar(), doc));
     EXPECT_EQ("cow.weather.layers", doc["for"].asString());
-    EXPECT_EQ(kWeatherSaveFieldCount + 3u, doc["entries"].size());
+    // Task 20 added the four kind:event entries (weather.storm, storm_track, drought, drought_end); they are not fields.
+    EXPECT_EQ(kWeatherSaveFieldCount + 3u + 4u, doc["entries"].size());
+    uint32_t events = 0;
+    for (Json::ArrayIndex e = 0; e < doc["entries"].size(); ++e)
+    {
+        if (doc["entries"][e]["kind"].asString() == "event") { ++events; }
+    }
+    EXPECT_EQ(4u, events);
     const CoW::WorldStep::FieldDecl* decls = CoW::Weather::WeatherSaveFieldDecls();
     for (uint32_t i = 0; i < kWeatherSaveFieldCount; ++i)
     {

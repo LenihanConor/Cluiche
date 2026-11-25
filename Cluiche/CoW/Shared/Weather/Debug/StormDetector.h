@@ -30,6 +30,8 @@ struct StormInfo
     float    minPressure = 1.0f;  // pressure at the anchor
     float    centroidCol = 0.0f;  // mean offset column (cell % width)
     float    centroidRow = 0.0f;  // mean offset row (cell / width)
+    float    centroidQ = 0.0f;    // mean hex axial q (odd-q layout: q = col); what weather.storm_track reports
+    float    centroidR = 0.0f;    // mean hex axial r (r = row - (col - (col & 1)) / 2), averaged in axial space
     bool     isNew = false;       // first week of this id (a new storm or the smaller part of a split)
 };
 
@@ -45,9 +47,11 @@ public:
     StormDetector(uint32_t cellCount, uint32_t width, uint32_t height);
 
     // `pressure` has cellCount entries; `neighbours` has cellCount * 6 (Dia::Geometry2D::kNoCell off the grid).
-    // `out` is cleared and grown as needed. Advances the week: this call's regions are next call's "last week".
+    // `out` is cleared and grown as needed (cell-index order of each region's first cell). Regions smaller than
+    // `minSize` are not storms: they get no id and are not carried to next week. Advances the week: this call's
+    // regions are next call's "last week".
     void Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, const float* pressure, const uint32_t* neighbours,
-                float stormPressure = 0.3f);
+                float stormPressure = 0.3f, uint32_t minSize = 1);
 
     // Stateless read: the connected regions with pressure < stormPressure, largest first (ties: lowest anchor). Touches
     // no detector state, so it never advances ids; Detect keeps its own copy of the flood fill (unchanged).
@@ -62,6 +66,7 @@ public:
 
 private:
     static constexpr uint32_t kNone = 0xFFFFFFFFu;
+    static constexpr uint32_t kSmall = 0xFFFFFFFEu;   // visited cell of a region below minSize
 
     uint32_t mCellCount;
     uint32_t mWidth;

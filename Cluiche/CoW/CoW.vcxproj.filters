@@ -202,6 +202,12 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherCommands.cpp">
       <Filter>Modules\WeatherDebug</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherHistoryEvents.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherMetrics.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -427,6 +433,12 @@
       <Filter>Weather\Debug</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WeatherDebug\WeatherCommands.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherHistoryEvents.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherMetrics.h">
       <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
   </ItemGroup>
