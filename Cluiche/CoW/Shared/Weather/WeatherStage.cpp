@@ -273,7 +273,7 @@ void WeatherHooks::ApplyEntry(WeatherSimulation& working, WeatherLatch&, const W
         ApplyPresetEntry(working, side.Get(entry.slot).preset);
         break;
     case EntryKind::kStateReplace:
-        DIA_LOG_WARNING(kLogChannel, "WTH: state replace drained but not applied (state restore is Feature 4)");
+        ApplyStateReplace(working, side.Get(entry.slot).record);
         break;
     case EntryKind::kClearWindOverrides:
         working.ClearWindOverrides();
@@ -396,6 +396,45 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
     }
     ++commitCount;   // the preset rewrote the committed fields
     DIA_LOG_INFO(kLogChannel, "WTH: preset '%s' applied", preset.name.AsCStr());
+}
+
+// Mirrors the preset path: reseed (clears the working set, totals and handoff; forcings stay), then the saved record
+// overwrites the committed fields, week and biomes. The record is validated up front so a refusal changes nothing.
+void WeatherHooks::ApplyStateReplace(WeatherSimulation& working, const WeatherStateRecord& record)
+{
+    const Draoi::HexWorld::Weather::WeatherTerrain& terrain = working.Terrain();
+    const uint32_t cells = terrain.biome.Size();
+    if (registry == nullptr)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: state replace refused: no biome registry");
+        return;
+    }
+    if (record.fields.CellCount() != cells || record.biomes.Size() != cells || record.width != terrain.width
+        || record.height != terrain.height)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: state replace refused: record has %u cells (%ux%u), the world has %u (%ux%u)",
+                        static_cast<unsigned>(record.fields.CellCount()), static_cast<unsigned>(record.width),
+                        static_cast<unsigned>(record.height), static_cast<unsigned>(cells),
+                        static_cast<unsigned>(terrain.width), static_cast<unsigned>(terrain.height));
+        return;
+    }
+    Draoi::HexWorld::Weather::WeatherParameters snapshot;
+    SnapshotParameters(snapshot);
+    const Season season = static_cast<Season>((record.week / kWeeksPerSeason) % kSeasonsPerYear);
+    if (!working.Reseed(season, snapshot, *registry, nullptr))
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: state replace refused: reseed failed");
+        return;
+    }
+    if (!working.RestoreCommitted(record.week, record.fields, record.biomes))
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: state replace: restore failed after reseed, the committed state is the reseeded one");
+        ++commitCount;
+        return;
+    }
+    ++commitCount;
+    ++stateReplaceCount;
+    DIA_LOG_INFO(kLogChannel, "WTH: state replace applied (week %u)", static_cast<unsigned>(record.week));
 }
 
 void WeatherHooks::RunStep(WeatherSimulation& working, const WeatherLatch&, Dia::ParallelExecutor::IParallelExecutor& executor)
@@ -603,7 +642,26 @@ bool WeatherStage::QueueStateReplace(const WeatherStateRecord& record)
     WeatherEntry entry;
     entry.kind = EntryKind::kStateReplace;
     entry.slot = hooks.side.Acquire();
-    hooks.side.Get(entry.slot).record = record;
+    // Element-wise: DynamicArray assignment truncates to the target's capacity (empty in a fresh slot).
+    WeatherStateRecord& slot = hooks.side.Get(entry.slot).record;
+    slot.cellCount = record.cellCount;
+    slot.week = record.week;
+    slot.paramsHash = record.paramsHash;
+    slot.width = record.width;
+    slot.height = record.height;
+    const uint32_t n = record.fields.CellCount();
+    slot.fields.Resize(n);
+    const float* src[kWeatherSaveFieldCount];
+    float* dst[kWeatherSaveFieldCount];
+    WeatherFieldPointers(record.fields, src);
+    WeatherFieldPointers(slot.fields, dst);
+    for (uint32_t f = 0; f < kWeatherSaveFieldCount; ++f)
+    {
+        for (uint32_t c = 0; c < n; ++c) { dst[f][c] = src[f][c]; }
+    }
+    slot.biomes.RemoveAll();
+    if (slot.biomes.Capacity() < record.biomes.Size()) { slot.biomes.Reserve(record.biomes.Size()); }
+    for (uint32_t i = 0; i < record.biomes.Size(); ++i) { slot.biomes.Add(record.biomes[i]); }
     return Push(entry, true);
 }
 

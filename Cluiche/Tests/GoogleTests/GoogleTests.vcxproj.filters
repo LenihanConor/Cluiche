@@ -3489,6 +3489,12 @@
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommandSink.cpp">
       <Filter>CoW\Shared\Weather\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherStateCommands.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherState.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
     </ClCompile>

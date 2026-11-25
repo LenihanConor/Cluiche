@@ -97,12 +97,17 @@ public:
     // Bumped (SimPU) whenever the committed fields change: a commit, a restore, an applied preset. The cell layers use it
     // as their version (task 11); a fresh sim is detected by its address, not here.
     uint64_t commitCount = 0;
+    // Bumped (SimPU) each time a queued StateReplace is applied; the storm-id tracker resets when it changes.
+    uint32_t stateReplaceCount = 0;
     // True while RunStep is executing (written on the step worker). Read only by WorldCellFields' Debug assert, which
     // forbids reads during Run; a single-word flag, so a torn read is impossible and a stale one only skips the assert.
     bool stepRunning = false;
 
     // Applies a drained preset queue entry to the working sim (SimPU, between steps); failures are logged.
     void ApplyPresetEntry(Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherPreset& preset);
+    // Applies a drained StateReplace: reseed (clears the working set and totals), then restore the record's committed
+    // fields, week and biomes. Refuses (logged Warning, nothing changed) a record that does not fit the sim.
+    void ApplyStateReplace(Draoi::HexWorld::Weather::WeatherSimulation& working, const WeatherStateRecord& record);
 
     // Restore step 4 (weather-save): DecodeRecord against saveSpec/registry, then sim.RestoreCommitted. false -> the base
     // discards the restore. ExtraCountMatches keeps the base default (true): weather has no extra counts.
@@ -256,6 +261,8 @@ public:
     }
     // Commit counter for readers that cache derived data (see WeatherHooks::commitCount).
     uint64_t CommitCount() const { return hooks.commitCount; }
+    // Number of StateReplace entries applied so far (a change means the committed state was swapped wholesale).
+    uint32_t StateReplaceCount() const { return hooks.stateReplaceCount; }
     // For WorldCellFields::SetReadsForbiddenFlag: true while the step runs. Valid for the stage's lifetime.
     const bool* StepRunningFlag() const { return &hooks.stepRunning; }
 

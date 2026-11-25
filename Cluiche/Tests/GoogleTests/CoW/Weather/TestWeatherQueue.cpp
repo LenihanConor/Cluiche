@@ -1,7 +1,7 @@
 // A4 WeatherModule Task 4: the Queue* API and ApplyEntry for the nine entry kinds (AC 19, 21, 22 and the forcing,
 // region forcing, biome change, preset, state-replace and wind-clear kinds). Entries apply in arrival order at Capture,
 // before the step latches its inputs. Biome change and clear-wind apply through WeatherSimulation::SetCellBiome and
-// ClearWindOverrides; preset is drained and logged until Feature 6; state replace until Feature 4.
+// ClearWindOverrides; preset and state replace apply through ApplyEntry.
 #include "WeatherParamTestKit.h"
 #include <utility>
 #include <DraoiHexWorld/WorldCellFields.h>
@@ -212,15 +212,17 @@ TEST_F(WeatherQueueTest, PresetAndStateReplaceAreDrainedInArrivalOrderAndLogged)
     preset.name.SetText("drought");
     ASSERT_TRUE(stage.QueuePreset(std::move(preset)));
     CoW::Weather::WeatherStateRecord record;
-    record.cellCount = 48;
+    record.cellCount = 48;   // an empty record does not fit the 48-cell sim: refused with a Warning (apply branch, task 18)
     ASSERT_TRUE(stage.QueueStateReplace(record));
     EXPECT_EQ(2u, stage.QueueCount());
     Step(0);
     EXPECT_EQ(0u, stage.QueueCount());
     const int a = Log().IndexOf("preset 'drought'");   // applied (Feature 6) or rejected: either way it is logged by name
-    const int c = Log().IndexOf("state replace drained");
+    const int c = Log().IndexOf("state replace refused");
     EXPECT_GE(a, 0);
+    EXPECT_GE(c, 0);
     EXPECT_LT(a, c);
+    EXPECT_EQ(-1, Log().IndexOf("state replace drained"));   // the old "drained but not applied" Warning is gone
     EXPECT_TRUE(stage.IsReady());   // neither fails the stage
 }
 

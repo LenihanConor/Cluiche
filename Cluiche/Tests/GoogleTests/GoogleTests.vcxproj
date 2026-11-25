@@ -1434,6 +1434,8 @@
     <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommand.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommandSink.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherStateCommands.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherState.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherCellDetails.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\StormDetector.cpp" />
