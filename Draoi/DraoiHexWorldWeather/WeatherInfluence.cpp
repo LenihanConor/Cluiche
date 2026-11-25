@@ -3,6 +3,8 @@
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -299,6 +301,47 @@ void InfluenceBook::List(Dia::Core::Containers::DynamicArray<InfluenceInfo>& out
                    : (e.weeksApplied == 0 ? InfluenceState::Pending : InfluenceState::Active);
         out.Add(info);
     }
+}
+
+namespace
+{
+    // The one weight core. Only + - * and one divide by the integer (radius + 1); no trig.
+    float WeightCore(bool isCircle, uint32_t centre, uint16_t radius, const uint32_t* cells, uint32_t cellCount,
+                     float strength, InfluenceFalloff falloff, uint32_t cell, uint32_t width, uint32_t height)
+    {
+        if (cell >= width * height) { return 0.0f; }
+        if (!isCircle)
+        {
+            uint32_t lo = 0, hi = cellCount;
+            while (lo < hi)
+            {
+                const uint32_t mid = lo + (hi - lo) / 2;
+                if (cells[mid] < cell) { lo = mid + 1; } else { hi = mid; }
+            }
+            return (lo < cellCount && cells[lo] == cell) ? strength : 0.0f;
+        }
+        if (centre >= width * height) { return 0.0f; }
+        const Dia::Geometry2D::HexTopology topo(static_cast<int>(width), static_cast<int>(height));
+        const uint32_t d = Dia::Geometry2D::HexTopology::Distance(topo.ToCoord(centre), topo.ToCoord(cell));
+        if (d > radius) { return 0.0f; }
+        const float t = static_cast<float>(d) / static_cast<float>(radius + 1u);
+        float f = 1.0f;
+        if (falloff == InfluenceFalloff::Linear) { f = 1.0f - t; }
+        else if (falloff == InfluenceFalloff::Smooth) { f = 1.0f - t * t * (3.0f - 2.0f * t); }
+        return strength * f;
+    }
+}
+
+float InfluenceWeight(const InfluenceDesc& desc, uint32_t cell, uint32_t width, uint32_t height)
+{
+    const uint32_t n = desc.region.cells.Size();
+    return WeightCore(desc.region.isCircle, desc.region.centre, desc.region.radius, n == 0 ? nullptr : &desc.region.cells[0], n,
+                      desc.strength, desc.falloff, cell, width, height);
+}
+
+float InfluenceEntryWeight(const InfluenceSnapshotEntry& e, const uint32_t* cellPool, uint32_t cell, uint32_t width, uint32_t height)
+{
+    return WeightCore(e.isCircle, e.centre, e.radius, cellPool, e.cellsCount, e.strength, e.falloff, cell, width, height);
 }
 
 } // namespace Weather

@@ -208,6 +208,13 @@ private:
 
 InfluenceRules RulesFrom(const WeatherParameters& params);
 
+// Per-cell weight of one influence on a flat-top odd-q grid of width x height (index = y * width + x).
+// GridTables carries no width/height, so callers pass them. Cells >= width * height weigh 0 (no wrap).
+// CellSet cells must be sorted ascending (the book stores them so). One shared core serves both overloads.
+float InfluenceWeight(const InfluenceDesc& desc, uint32_t cell, uint32_t width, uint32_t height);
+float InfluenceEntryWeight(const InfluenceSnapshotEntry& entry, const uint32_t* cellPool, uint32_t cell,
+                           uint32_t width, uint32_t height);
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi
