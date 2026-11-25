@@ -254,6 +254,13 @@ struct InfluenceCellDelta
 InfluenceCellDelta EvaluateInfluenceCell(const InfluenceSnapshot& snapshot, uint32_t cell, uint32_t width,
                                          uint32_t height, const InfluenceRules& rules);
 
+struct WeatherHandoff;
+
+// A5 hand-off (pure half): out[c] = handoff.influenceWater[c] * groundWaterFactor, out sized to the hand-off. Returns false
+// and leaves out untouched when no influence is active.
+bool FillGroundWaterInfluence(const WeatherHandoff& handoff, float groundWaterFactor, bool anyActive,
+                              Dia::Core::Containers::DynamicArray<float>& out);
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi

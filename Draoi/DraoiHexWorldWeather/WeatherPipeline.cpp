@@ -116,9 +116,19 @@ WindVector PressureGradient(uint32_t cell, const WeatherFields& fields, const Gr
 // Pass 0 Influence (weather-influence.md, Pass 0 evaluation). Skipped entirely on an empty snapshot (AC 24). Otherwise one
 // ParallelFor: per cell EvaluateInfluenceCell, dTemperature/dMoisture into the pipeline scratch for the hooks after passes
 // 1 and 4, the pressure delta straight into pressureAnomaly (clamped), and waterWeight into the handoff.
+static void ZeroInfluenceWater(WeatherHandoff& h)
+{
+    for (uint32_t c = 0; c < h.influenceWater.Size(); ++c) h.influenceWater[c] = 0.0f;
+}
+
 void RunInfluencePass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor& executor)
 {
-    if (context.inputs->influences.IsEmpty()) return;
+    if (context.inputs->influences.IsEmpty())
+    {
+        // Skipped (AC 24), but the transient hand-off must not keep the previous step's weights.
+        ZeroInfluenceWater(*context.handoff);
+        return;
+    }
     DIA_PROFILE_SCOPE("Weather.Pass0.Influence", kWeatherCategory);
     TimedFor(context, PassId::Influence, executor, [&context](uint32_t begin, uint32_t end)
     {

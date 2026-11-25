@@ -1,4 +1,5 @@
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
+#include <DraoiHexWorldWeather/WeatherTypes.h>
 
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
@@ -386,6 +387,21 @@ float InfluenceWeight(const InfluenceDesc& desc, uint32_t cell, uint32_t width, 
 float InfluenceEntryWeight(const InfluenceSnapshotEntry& e, const uint32_t* cellPool, uint32_t cell, uint32_t width, uint32_t height)
 {
     return WeightCore(e.isCircle, e.centre, e.radius, cellPool, e.cellsCount, e.strength, e.falloff, cell, width, height);
+}
+
+bool FillGroundWaterInfluence(const WeatherHandoff& handoff, float groundWaterFactor, bool anyActive,
+                              Dia::Core::Containers::DynamicArray<float>& out)
+{
+    if (!anyActive) return false;
+    const uint32_t n = handoff.influenceWater.Size();
+    if (out.Size() != n)
+    {
+        out.RemoveAll();
+        out.Reserve(n);
+        for (uint32_t i = 0; i < n; ++i) out.Add(0.0f);
+    }
+    for (uint32_t c = 0; c < n; ++c) out[c] = handoff.influenceWater[c] * groundWaterFactor;
+    return true;
 }
 
 } // namespace Weather

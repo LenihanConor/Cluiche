@@ -258,3 +258,59 @@ TEST(WeatherInfluencePipeline, InfluenceActsInExactlyLifetimeWeeksAppliedSteps)
     EXPECT_EQ(acted, 3u);
     EXPECT_EQ(idleAfter, 4u);
 }
+
+// ---- A5 hand-off (Task 15; ACs 44a pure half, 46) -------------------------------------------------------------------
+
+TEST(WeatherInfluenceHandoff, FillGroundWaterScalesAndPreservesSign)
+{
+    WeatherHandoff h;
+    h.Resize(3);
+    h.influenceWater[0] = 0.5f; h.influenceWater[1] = -1.0f; h.influenceWater[2] = 0.0f;
+    Dia::Core::Containers::DynamicArray<float> out;
+    ASSERT_TRUE(FillGroundWaterInfluence(h, 0.05f, true, out));
+    ASSERT_EQ(out.Size(), 3u);
+    EXPECT_FLOAT_EQ(out[0], 0.025f);
+    EXPECT_FLOAT_EQ(out[1], -0.05f);
+    EXPECT_EQ(out[2], 0.0f);
+}
+
+TEST(WeatherInfluenceHandoff, FillGroundWaterReturnsFalseAndLeavesOutUntouchedWhenInactive)
+{
+    WeatherHandoff h;
+    h.Resize(2);
+    h.influenceWater[0] = 0.5f;
+    Dia::Core::Containers::DynamicArray<float> out;
+    out.Reserve(1);
+    out.Add(7.0f);
+    EXPECT_FALSE(FillGroundWaterInfluence(h, 0.05f, false, out));
+    ASSERT_EQ(out.Size(), 1u);
+    EXPECT_EQ(out[0], 7.0f);
+}
+
+TEST(WeatherInfluenceHandoff, InfluenceWaterIsZeroAgainAfterTheSnapshotEmpties)
+{
+    Rig rig;
+    rig.Add(Circle("wetter", kCentre, 1, 1.0f, 1));
+    rig.Latch();
+    rig.Step(0);
+    EXPECT_GT(rig.sim.GetHandoff().influenceWater[kCentre], 0.0f);
+    rig.book.Age(0);
+    rig.Latch();
+    ASSERT_TRUE(rig.snapshot.IsEmpty());
+    rig.Step(1);
+    for (uint32_t c = 0; c < kW * kH; ++c) EXPECT_EQ(rig.sim.GetHandoff().influenceWater[c], 0.0f) << c;
+}
+
+// AC 46: influenceWater is computed whether or not A5 is attached, and does not depend on the hydrology input.
+TEST(WeatherInfluenceHandoff, InfluenceWaterIndependentOfHydrologyPresent)
+{
+    Rig a, b;
+    a.Add(Circle("wetter", kCentre, 1, 1.0f)); a.Latch();
+    b.Add(Circle("wetter", kCentre, 1, 1.0f)); b.Latch();
+    b.hydro.Resize(kW * kH);
+    b.hydro.present = true;
+    for (uint32_t w = 0; w < 3; ++w) { a.Step(w); b.Step(w); }
+    EXPECT_GT(a.sim.GetHandoff().influenceWater[kCentre], 0.0f);
+    for (uint32_t c = 0; c < kW * kH; ++c)
+        EXPECT_EQ(a.sim.GetHandoff().influenceWater[c], b.sim.GetHandoff().influenceWater[c]) << c;
+}
