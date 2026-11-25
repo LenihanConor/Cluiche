@@ -149,6 +149,8 @@ private:
     bool mNoHistoryLogged = false;
     bool mNotTrackedLogged = false;
     bool mEmitFailLogged = false;
+    bool mBadInputLogged = false;
+    bool mDroughtErrorLogged = false;
 };
 
 }  // namespace WeatherDebug

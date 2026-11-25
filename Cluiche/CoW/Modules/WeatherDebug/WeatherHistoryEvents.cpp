@@ -3,6 +3,7 @@
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
@@ -65,6 +66,8 @@ void WeatherHistoryEvents::ResetWorld()
     mNoHistoryLogged = false;
     mNotTrackedLogged = false;
     mEmitFailLogged = false;
+    mBadInputLogged = false;
+    mDroughtErrorLogged = false;
 }
 
 void WeatherHistoryEvents::EmitEvent(const char* type, uint32_t cell, const char* payload, const char* text)
@@ -80,9 +83,16 @@ void WeatherHistoryEvents::EmitEvent(const char* type, uint32_t cell, const char
 void WeatherHistoryEvents::OnCommit(const WeatherCommitView& view)
 {
     DIA_TRACE_ZONE("WeatherHistoryEvents::OnCommit", Dia::Observation::Trace::Category::kNone);
+    // Storm flood fill every applied week and a history read every 4th week, both on SimPU at Commit (spec Open Design Question 1).
+    DIA_PROFILE_SCOPE("WeatherHistoryEvents::OnCommit", Dia::Observation::Profile::Category::kNone);
     mLastTracksDropped = 0;
     if (view.pressure == nullptr || view.precipitation == nullptr || view.neighbours == nullptr || view.width == 0 || view.height == 0)
     {
+        if (!mBadInputLogged)
+        {
+            mBadInputLogged = true;
+            DIA_LOG_WARNING(kChannel, "WTH: weather history events skipped: the commit view has a missing array or a 0x0 grid (logged once per world)");
+        }
         return;
     }
     const bool changed = !mHaveCommit || view.source != mSource || view.width != mWidth || view.height != mHeight
@@ -185,7 +195,17 @@ void WeatherHistoryEvents::EvaluateDroughts(const WeatherCommitView& view)
     mHistory->SetPendingWeek(view.precipitation, view.width * view.height);
     const Weather::DroughtError err = mDrought->Detect(*mHistory, mRegionIds, mConfig.droughtWeeks, mConfig.dryThreshold);
     mHistory->ClearPendingWeek();
-    if (err != Weather::DroughtError::None) { return; }   // a window not yet filled is not an event
+    if (err != Weather::DroughtError::None)
+    {
+        // A window not yet filled is not an event; once it should be full, a failure is worth one Warning per world.
+        if (mApplied >= mConfig.droughtWeeks && !mDroughtErrorLogged)
+        {
+            mDroughtErrorLogged = true;
+            DIA_LOG_WARNING(kChannel, "WTH: drought evaluation failed after %u applied weeks: %s (logged once per world)",
+                            static_cast<unsigned>(mApplied), Weather::DroughtDetector::ErrorText(err));
+        }
+        return;
+    }
 
     bool present[kRegionSlots] = {};
     char payload[96];

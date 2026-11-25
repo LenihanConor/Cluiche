@@ -1,6 +1,7 @@
 #include <Modules/WeatherDebug/WeatherWindOverlay.h>
 
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaValueSchema/RampSample.h>
 #include <Shared/World/WorldSimNames.h>
@@ -146,6 +147,8 @@ void WeatherWindOverlay::Draw(Dia::Core::IDebugDraw& draw, const void*)
     if (mGrid == nullptr || mGrid->centresXY == nullptr) { return; }
     const uint32_t cells = static_cast<uint32_t>(mGrid->width) * static_cast<uint32_t>(mGrid->height);
     if (cells == 0 || mSource.CellCount() != cells) { return; }
+    // Per-frame work: up to kMaxArrows arrows, three line requests each and a ramp sample per arrow.
+    DIA_PROFILE_SCOPE("WeatherWindOverlay::Draw", Dia::Observation::Profile::Category::kNone);
     if (mPlan == nullptr) { mPlan = std::make_unique<Weather::WindOverlayPlan>(mGrid->width, mGrid->height, mConfig); }
     const float* direction = mSource.Field(WeatherField::WindDirection);
     const float* speed = mSource.Field(WeatherField::WindSpeed);
