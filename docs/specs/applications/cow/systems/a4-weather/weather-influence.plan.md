@@ -45,7 +45,7 @@ moisture-after-pass-4 delta application, the book codec, the ground-water fill, 
 the book in `presets-and-regression.plan.md`; name registration and the `force storm` routing in
 `weather-debug.plan.md`; the preview interface header in `weather-smoothing.plan.md`.
 
-All code is CoW (application) under `Cluiche/CoW/Shared/Weather/` and `Cluiche/CoW/Modules/`. No Dia files are
+All code is CoW (application) (pure logic, user decision 2026-11-25) in `Draoi/DraoiHexWorldWeather/` (namespace `Draoi::HexWorld::Weather`), with module wiring and commands under `Cluiche/CoW/Shared/Weather/` and `Cluiche/CoW/Modules/`. No Dia files are
 added or edited (AD-001). Hex distance exists as `Dia::Geometry2D::HexTopology::Distance(CellCoord, CellCoord)`
 (static, cube coordinates, flat-top odd-q), so no A4 distance helper is written. Where a task could need more than
 sonnet it says "ask before escalating" (feedback_confirm_opus).
@@ -53,17 +53,17 @@ sonnet it says "ask before escalating" (feedback_confirm_opus).
 ## Implementation Patterns
 
 ### Files (Task 1)
-- `Shared/Weather/WeatherInfluence.h/.cpp`: enums, `InfluenceDesc`, `InfluenceRegion`, `InfluenceInfo`,
+- `Draoi/DraoiHexWorldWeather/WeatherInfluence.h/.cpp`: enums, `InfluenceDesc`, `InfluenceRegion`, `InfluenceInfo`,
   `InfluenceRules`, `InfluenceSnapshot`, `InfluenceBook`, `InfluenceWeight`, `InfluenceRejectReasonName`.
-- `Shared/Weather/InfluenceKindCatalogue.h/.cpp`: the catalogue types, loader and lookup.
-- `Shared/Weather/WeatherInfluencePass.cpp`: the pure per-cell evaluation and the pass 0 body.
-- `Shared/Weather/WeatherInfluenceCodec.h/.cpp`: book to and from `Json::Value`, `Validate`.
+- `Draoi/DraoiHexWorldWeather/InfluenceKindCatalogue.h/.cpp`: the catalogue types, loader and lookup.
+- `Draoi/DraoiHexWorldWeather/WeatherInfluencePass.cpp`: the pure per-cell evaluation and the pass 0 body.
+- `Draoi/DraoiHexWorldWeather/WeatherInfluenceCodec.h/.cpp`: book to and from `Json::Value`, `Validate`.
 - `Modules/WeatherInfluenceCommands.h/.cpp`: `cow.weather.influence` handler over `WeatherModule`'s API.
-- `Shared/Weather/Testing/InfluenceTestHelpers.h`: builders for descriptors, a small hand-built grid, a fixture
+- `Draoi/DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h`: builders for descriptors, a small hand-built grid, a fixture
   catalogue (the five shipped rows plus an extra kind) and a fake A5 consumer (tests ship with libraries).
 - Data: `Assets/CoW/Global/Weather/influence_kinds.json` and `influence_kinds.schema.json` (format
   `cow.weather_influence_kinds`), catalogued and resolved through `PathStore`.
-- Tests in `Tests/GoogleTests/CoW/Weather/`: `TestWeatherInfluenceBook`, `Eval`, `Timing`, `Determinism`, `Save`,
+- Tests in `Cluiche/Tests/GoogleTests/Draoi/` (pure) and `Cluiche/Tests/GoogleTests/CoW/Weather/` (module): `TestWeatherInfluenceBook`, `Eval`, `Timing`, `Determinism`, `Save`,
   `Commands`, `Handoff`, `Catalogue`. Suite prefix `WeatherInfluence*` for all eight.
 - Namespace `CoW::Weather`. No STL in public signatures (PD-004): `DynamicArrayC`, POD records, `StringCRC`.
 

@@ -66,7 +66,7 @@ InfluenceInfo (what the book holds and ListInfluences returns)
 
 ### The influence book
 
-`InfluenceBook` (pure, SimPU only, `Cluiche/CoW/Shared/Weather/`) is the authoritative list. `WeatherModule` owns one. It is **not** inside `WeatherSimulation::Run`'s reach. `Run` only sees an immutable `InfluenceSnapshot` latched by `Capture`.
+`InfluenceBook` (pure, SimPU only, `Draoi/DraoiHexWorldWeather/`) is the authoritative list. `WeatherModule` owns one. It is **not** inside `WeatherSimulation::Run`'s reach. `Run` only sees an immutable `InfluenceSnapshot` latched by `Capture`.
 
 - `Add(desc, rules)` validates, assigns the next id and appends. It returns `InfluenceResult{ id, reason }`.
 - `Remove(id)` deletes the entry at once.
@@ -234,7 +234,7 @@ One new sim-hosted name, **`cow.weather.influence`**, with mandatory help (descr
 
 ## Public API
 
-New in `Cluiche/CoW/Shared/Weather/` (`CoW::Weather`; Dia containers, no STL in public APIs).
+New in `Draoi/DraoiHexWorldWeather/` (`Draoi::HexWorld::Weather`; the kind is a catalogue id, not an enum, per the world-sim review amendment; Dia containers, no STL in public APIs).
 
 ```cpp
 namespace CoW::Weather {
@@ -405,12 +405,12 @@ A Dia dependency is not needed. `HexGridTables` is Feature 2's precomputed grid.
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/Weather/WeatherInfluence.h/.cpp` | New: enums, `InfluenceDesc`, `InfluenceBook`, `InfluenceSnapshot`, `InfluenceWeight`, validation |
-| `Cluiche/CoW/Shared/Weather/WeatherInfluencePass.cpp` | New: pass 0 evaluation, caps, `influenceWater` |
-| `Cluiche/CoW/Shared/Weather/WeatherInfluenceCodec.h/.cpp` | New: book to and from `Json::Value`, `Validate` rules |
+| `Draoi/DraoiHexWorldWeather/WeatherInfluence.h/.cpp` | New: enums, `InfluenceDesc`, `InfluenceBook`, `InfluenceSnapshot`, `InfluenceWeight`, validation |
+| `Draoi/DraoiHexWorldWeather/WeatherInfluencePass.cpp` | New: pass 0 evaluation, caps, `influenceWater` |
+| `Draoi/DraoiHexWorldWeather/WeatherInfluenceCodec.h/.cpp` | New: book to and from `Json::Value`, `Validate` rules |
 | `Cluiche/CoW/Modules/WeatherInfluenceCommands.h/.cpp` | New: `cow.weather.influence` over the API |
-| `Cluiche/CoW/Shared/Weather/WeatherSimulation.h/.cpp` | Edited: `Capture` takes the snapshot; pass 0; hook points; `influenceWater` |
-| `Cluiche/CoW/Shared/Weather/WeatherParameters.h/.cpp` | Edited: `influence` block, defaults, validation |
+| `Draoi/DraoiHexWorldWeather/WeatherSimulation.h/.cpp` | Edited: `Capture` takes the snapshot; pass 0; hook points; `influenceWater` |
+| `Draoi/DraoiHexWorldWeather/WeatherParameters.h/.cpp` | Edited: `influence` block, defaults, validation |
 | `Cluiche/CoW/Modules/WeatherModule.h/.cpp`, `WeatherStage.cpp` | Edited: owns the book, public API, `Latch` in `Capture`, `Age` in `Commit`, clear on world change |
 | `Assets/CoW/Global/Weather/weather_parameters.json`, `weather_schema.json` | Edited: `influence` block; metric schema |
 | `Tests/GoogleTests/CoW/Weather/TestWeatherInfluence{Book,Eval,Timing,Determinism,Save,Commands,Handoff}.cpp` | New |
