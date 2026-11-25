@@ -1461,6 +1461,7 @@
     <ClCompile Include="CoW\Weather\TestWeatherMetrics.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherDebugDomain.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherDebugEdges.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

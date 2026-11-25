@@ -3570,5 +3570,8 @@
     <ClCompile Include="CoW\Weather\TestWeatherDebugDomain.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherDebugEdges.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
