@@ -145,6 +145,29 @@ struct InfluenceRules
     float    pressureAnomalyMax = 0.0f;
 };
 
+// One restored item: the saved fields plus the kind row's numbers resolved at decode time (the book copies them at Add).
+struct InfluenceSavedItem
+{
+    InfluenceId   id = 0;
+    InfluenceDesc desc;
+    uint32_t      addedDay = 0;
+    uint32_t      weeksApplied = 0;
+    bool          inFlight = false;
+    InfluenceMode mode = InfluenceMode::Impulse;
+    float         pressure = 0.0f, temperature = 0.0f, moisture = 0.0f, water = 0.0f;
+};
+
+// Scratch state a save decode fills; InfluenceBook::Restore copies it in. Items are in ascending id order.
+struct InfluenceBookState
+{
+    InfluenceBookState() = default;
+    InfluenceBookState(const InfluenceBookState&) = delete;
+    InfluenceBookState& operator=(const InfluenceBookState&) = delete;
+
+    InfluenceId                                             nextId = 1;
+    Dia::Core::Containers::DynamicArray<InfluenceSavedItem> items;
+};
+
 // The influence book: every live influence, in ascending id order. Holds no pointer to rules or catalogue; both are
 // passed on each Add so a parameter reload changes the next call only. Fixed storage allocated at construction.
 class InfluenceBook
@@ -169,11 +192,15 @@ public:
     // Each in-flight entry lands one more week; entries that reach their lifetime are deleted.
     void              Age(uint32_t commitDay);
     void              Clear();
+    // Replaces the whole book from a decoded state (in-flight items stay in flight; landedDay is not saved so it
+    // becomes kNotLanded). Returns false and changes nothing if the state exceeds the fixed storage.
+    bool              Restore(const InfluenceBookState& state);
 
     // Replaces the contents of `out` with one InfluenceInfo per live entry (ascending id).
     void     List(Dia::Core::Containers::DynamicArray<InfluenceInfo>& out) const;
     uint32_t Count() const { return mEntries.Size(); }
     uint32_t Revision() const { return mRevision; }
+    InfluenceId NextId() const { return mNextId; }
 
 private:
     struct Entry

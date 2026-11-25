@@ -274,6 +274,50 @@ void InfluenceBook::Clear()
     ++mRevision;
 }
 
+bool InfluenceBook::Restore(const InfluenceBookState& state)
+{
+    uint64_t totalCells = 0;
+    for (uint32_t i = 0; i < state.items.Size(); ++i)
+    {
+        totalCells += state.items[i].desc.region.isCircle ? 0u : state.items[i].desc.region.cells.Size();
+    }
+    if (state.items.Size() > kMaxEntries || totalCells > kMaxPooledCells) { return false; }
+
+    mEntries.RemoveAll();
+    mPoolUsed = 0;
+    for (uint32_t i = 0; i < state.items.Size(); ++i)
+    {
+        const InfluenceSavedItem& it = state.items[i];
+        Entry e;
+        e.id = it.id;
+        e.kind = it.desc.kind;
+        e.source = it.desc.source;
+        e.mode = it.mode;
+        e.pressure = it.pressure;
+        e.temperature = it.temperature;
+        e.moisture = it.moisture;
+        e.water = it.water;
+        e.isCircle = it.desc.region.isCircle;
+        e.centre = it.desc.region.centre;
+        e.radius = it.desc.region.radius;
+        e.cellsBegin = mPoolUsed;
+        e.cellsCount = e.isCircle ? 0u : it.desc.region.cells.Size();
+        e.strength = it.desc.strength;
+        e.lifetimeWeeks = it.desc.lifetimeWeeks;
+        e.falloff = it.desc.falloff;
+        e.addedDay = it.addedDay;
+        e.weeksApplied = it.weeksApplied;
+        e.landedDay = kNotLanded;
+        e.inFlight = it.inFlight;
+        for (uint32_t c = 0; c < e.cellsCount; ++c) { mPool[mPoolUsed + c] = it.desc.region.cells[c]; }
+        mPoolUsed += e.cellsCount;
+        mEntries.Add(e);
+    }
+    mNextId = state.nextId;
+    ++mRevision;
+    return true;
+}
+
 void InfluenceBook::List(Dia::Core::Containers::DynamicArray<InfluenceInfo>& out) const
 {
     out.RemoveAll();
