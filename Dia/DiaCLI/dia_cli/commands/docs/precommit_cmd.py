@@ -69,6 +69,53 @@ def _check_forbidden_patterns(files: List[Path]) -> List[Tuple[str, str, bool]]:
     return issues
 
 
+_TEST_HYGIENE_PATTERNS = [
+    (r"\bDISABLED_", "Disabled test (DISABLED_)"),
+    (r"\bSUCCEED\(\)\s*;", "Bare SUCCEED() hides an empty test"),
+    (r"\bGTEST_SKIP\b", "Skipped test (GTEST_SKIP)"),
+    (r"Test removed", "'Test removed' marker - a test was deleted/disabled"),
+]
+
+
+def _is_tests_file(f: Path) -> bool:
+    return "Tests" in f.parts and f.suffix in (".h", ".hpp", ".cpp", ".inl")
+
+
+def _git_added_lines(repo_root: Path):
+    """Return a callable file -> set of added line numbers (None = scan whole file)."""
+    def lookup(f: Path):
+        r = subprocess.run(
+            ["git", "diff", "-U0", "HEAD", "--", str(f)],
+            cwd=repo_root, capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            return None
+        added = set()
+        for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", r.stdout, re.M):
+            start, n = int(m.group(1)), int(m.group(2) or 1)
+            added.update(range(start, start + n))
+        return added
+    return lookup
+
+
+def _check_test_hygiene(files: List[Path], added_lines) -> List[Tuple[str, str, bool]]:
+    """Hard-fail disabled/skipped/hollow-test markers on added lines in Tests/ files."""
+    issues: List[Tuple[str, str, bool]] = []
+    for f in files:
+        if not _is_tests_file(f) or not f.exists():
+            continue
+        try:
+            text = f.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        only = added_lines(f)
+        for pattern, message in _TEST_HYGIENE_PATTERNS:
+            for m in re.finditer(pattern, text):
+                line_num = text[:m.start()].count("\n") + 1
+                if only is None or line_num in only:
+                    issues.append((f"{f.name}:{line_num}", message, True))
+    return issues
+
+
 _CODE_ROOTS = ("Dia", "Draoi", "Cluiche")
 
 
@@ -274,6 +321,7 @@ def precommit(scope: str, staged: bool) -> None:
 
     # Check 1: Forbidden patterns
     forbidden = _check_forbidden_patterns(files)
+    forbidden += _check_test_hygiene(files, _git_added_lines(repo_root))
     hard_fails = [f for f in forbidden if f[2]]
     soft_warns = [f for f in forbidden if not f[2]]
 

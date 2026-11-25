@@ -61,14 +61,14 @@ This is a Visual Studio C++ project using MSBuild.
 | `dia check spec-sync` | Check spec Public Interface symbols against Dia/Draoi/application headers; write spec-sync-status.md. |
 | `dia validate manifest` | Validate .diaapp/.diagame/.diastage against schemas. |
 | `dia env setup/verify` | First-time setup or diagnosing missing dependencies. |
-| `dia docs plan <path> <#> --status <S>` | Update a plan task row (status, notes, model). Validates transitions. |
+| `dia docs plan <path> <#> --status <S>` | Update a plan task row (status, notes, model). Validates transitions; cells split on unescaped pipes outside backticks, a row with extra bare pipes is refused. |
 | `dia docs registry` | Regenerate module-registry.md from all module YAML files. |
 | `dia docs spec-done <spec.md>` | Mark spec Done + update plan header + strike backlog entry. Add `--archive-plan` to move .plan.md to docs/archive/plans/. |
 | `dia docs vcxproj-add <Project> <File>` | Add .h/.cpp to vcxproj + filters. Idempotent. |
 | `dia docs backlog move <name>` | Move backlog entry to BACKLOG-HISTORY.md. |
 | `dia docs spec-scaffold <type> <name>` | Generate spec skeleton (feature or system). |
 | `dia docs test-scaffold <header.h>` | Generate GoogleTest file from header's public methods. |
-| `dia docs precommit` | Run pre-commit checks (forbidden patterns, vcxproj sync, manifests). |
+| `dia docs precommit` | Run pre-commit checks (forbidden patterns, test hygiene on added `Tests/` lines (`DISABLED_`, bare `SUCCEED()`, `GTEST_SKIP`, "Test removed"), vcxproj sync, manifests). |
 
 ```bash
 dia run googletest

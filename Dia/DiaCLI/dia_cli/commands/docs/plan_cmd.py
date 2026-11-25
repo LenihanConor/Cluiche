@@ -34,27 +34,49 @@ def _normalize_status(value: str) -> str:
     return _STATUS_ALIASES.get(value.strip().lower(), value.strip())
 
 
-_TABLE_ROW_RE = re.compile(
-    r"^\|\s*([\w.\-]+)\s*\|"
-    r"\s*(.*?)\s*\|"
-    r"\s*(.*?)\s*\|"
-    r"\s*(.*?)\s*\|"
-    r"\s*(.*?)\s*\|"
-    r"\s*(.*?)\s*\|$"
-)
+_ROW_START_RE = re.compile(r"^\|\s*([\w.\-]+)\s*\|")
+_CELL_COUNT = 6
+
+
+def _split_cells(line: str) -> list:
+    """Split a table row on unescaped pipes outside backticked spans."""
+    body = line.strip()
+    if not (body.startswith("|") and body.endswith("|")):
+        return []
+    body = body[1:-1]
+    cells, cur, in_code, i = [], [], False, 0
+    while i < len(body):
+        c = body[i]
+        if c == "\\" and i + 1 < len(body) and body[i + 1] == "|":
+            cur.append("\\|")
+            i += 2
+            continue
+        if c == "`":
+            in_code = not in_code
+        if c == "|" and not in_code:
+            cells.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    cells.append("".join(cur).strip())
+    return cells
 
 
 def _parse_plan_row(line: str) -> Optional[dict]:
-    m = _TABLE_ROW_RE.match(line)
-    if not m:
+    """Parse a six-cell plan task row; None for anything else (other tables, prose)."""
+    if not _ROW_START_RE.match(line):
+        return None
+    cells = _split_cells(line)
+    if len(cells) != _CELL_COUNT:
         return None
     return {
-        "task_num": m.group(1).strip(),
-        "task": m.group(2).strip(),
-        "test": m.group(3).strip(),
-        "status": m.group(4).strip(),
-        "model": m.group(5).strip(),
-        "notes": m.group(6).strip(),
+        "task_num": cells[0],
+        "task": cells[1],
+        "test": cells[2],
+        "status": cells[3],
+        "model": cells[4],
+        "notes": cells[5],
     }
 
 
@@ -87,7 +109,15 @@ def update_plan_task(
 
     for i, line in enumerate(lines):
         row = _parse_plan_row(line)
-        if row is None or row["task_num"] != task_num:
+        if row is None:
+            m = _ROW_START_RE.match(line)
+            if m and m.group(1) == task_num and len(_split_cells(line)) > _CELL_COUNT:
+                raise click.ClickException(
+                    f"Task #{task_num} row has {len(_split_cells(line))} cells, expected {_CELL_COUNT} "
+                    f"(bare '|' in a cell? wrap it in backticks or escape it): {line.strip()}"
+                )
+            continue
+        if row["task_num"] != task_num:
             continue
 
         found = True
