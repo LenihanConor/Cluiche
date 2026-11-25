@@ -7,6 +7,7 @@
 #include <Shared/Weather/WeatherTerrainBuilder.h>
 #include <Shared/World/WorldSimNames.h>
 #include <DiaCore/FilePath/PathStore.h>
+#include <Shared/Weather/Debug/WeatherQueries.h>
 
 #include <cstdio>
 #include <fstream>
@@ -122,6 +123,11 @@ WeatherModule::WeatherModule(const Dia::Core::StringCRC& instanceId)
     mSaveParticipant = std::make_unique<Weather::WeatherSaveParticipant>(mStage);
     mCommands.SetRecordSpecSource([this]() { return mSaveParticipant->Spec(); });
     mCommands.SetLayersRegisteredSource([this]() { return mLayers.IsRegistered(); });
+#ifdef DIA_DEBUG
+    // The card's toggle reaches the overlay through the domain's command handler (SimPU, via the relay adapter).
+    mDebugDomain.SetOverlayHandler([this](bool enabled) { mOverlay.SetEnabled(enabled); });
+    RefreshDebugStats();
+#endif
 }
 
 WeatherModule::~WeatherModule() {}
@@ -336,6 +342,13 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         return StartResult::kFailed;
     }
     mWorldStep = worldStep;
+#ifdef DIA_DEBUG
+    if (!mSlackProvider)
+    {
+        mSlackProvider = [worldStep]() { return worldStep->LastSlackDays(); };   // read from the coordinator, never recomputed
+        mSlackFromWorldStep = true;
+    }
+#endif
     mRegistered = true;
     RegisterSaveParticipant(mUseTestHosts ? mTestHosts.saveLoad : mSaveLoadRef.Get());
     TryConfigureSaveSchema();
@@ -363,6 +376,9 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
     mStage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t week) {
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
+#ifdef DIA_DEBUG
+        RefreshDebugStats();   // once per applied commit: the card renders from this copy only
+#endif
     });
     mStage.NotifySubscribed();   // generation may now announce worlds: we are listening
     if (mWorldGen != nullptr && mWorldGen->GetWorldRevision() > 0)
@@ -380,6 +396,9 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         TryRegisterCommands();
     }
     DIA_LOG_INFO(Weather::kLogChannel, "WeatherModule: stage '%s' registered", World::StageId(World::kWeather).c_str());
+#ifdef DIA_DEBUG
+    RefreshDebugStats();
+#endif
     return StartResult::kReady;
 }
 
@@ -478,6 +497,9 @@ void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
     mCommandsPending = true;
     TryRegisterLayers();
     TryRegisterCommands();
+#ifdef DIA_DEBUG
+    RefreshDebugStats();   // the world changed: the sim, parameter source and health may have too
+#endif
 }
 
 // Per-cell region ids of the current world (one byte per cell, in cell order), for `find droughts`. Only when the
@@ -548,6 +570,9 @@ void WeatherModule::TryRegisterCommands()
         mCommandsDegraded = false;
         if (!mLayersDegraded) { mStage.ClearDegradedCause(); }
     }
+#ifdef DIA_DEBUG
+    RefreshDebugStats();
+#endif
 }
 
 // The readers are stateless over the stage (they read committed arrays by cell index), so a rebuild is Clear + Register;
@@ -613,7 +638,49 @@ void WeatherModule::TryRegisterLayers()
         mLayersDegraded = true;
         mStage.ReportDegradedCause(failed);
     }
+#ifdef DIA_DEBUG
+    RefreshDebugStats();
+#endif
 }
+
+#ifdef DIA_DEBUG
+// Rebuilds the debug card's stats copy (SimPU). The only reader of the stage/sim for the card: the domain renders from
+// the copy alone. GatherMemoryInfo gives week, season, cell count, parameter source and baseline provider; the sim gives
+// the grid totals and the last step's CPU time; the slack comes from the coordinator through the provider.
+void WeatherModule::RefreshDebugStats()
+{
+    WeatherDebug::WeatherDebugStats s;
+    const Weather::WeatherMemoryInfo info = Weather::GatherMemoryInfo(mStage, mLayers.IsRegistered());
+    s.week = info.week;
+    s.season = info.season;
+    s.cellCount = info.cellCount;
+    s.parameterSource = info.parameterSource;
+    s.baselineProvider = info.baselineProvider;
+    s.layersRegistered = info.layersRegistered;
+    if (const Draoi::HexWorld::Weather::WeatherSimulation* sim = mStage.CommittedSim())
+    {
+        const Draoi::HexWorld::Weather::WeatherGridTotals& totals = sim->GetGridTotals();
+        s.meanMoisture = totals.meanMoisture;
+        s.totalSnowPack = totals.totalSnowPack;
+        s.rainingCells = totals.rainingCellCount;
+        s.lastStepMs = static_cast<double>(sim->GetLastProfile().totalCpuMicros) / 1000.0;
+    }
+    if (mSlackProvider)
+    {
+        s.slackKnown = true;
+        s.slackDays = mSlackProvider();
+    }
+    s.overlayEnabled = mOverlay.IsEnabled();
+    s.commandsRegistered = mCommands.IsRegistered();
+    const Dia::Observation::Health::Health health = mStage.GetHealth();
+    if (health.status != Dia::Observation::Health::HealthStatus::kOK)
+    {
+        const char* reason = health.reason.AsChar();
+        s.degradedReason = (reason != nullptr && reason[0] != '\0') ? reason : "unhealthy";
+    }
+    mDebugDomain.SetStats(s);
+}
+#endif
 
 // Loads the sidecar once per start. Without a configured source the stage keeps the parameters it was handed (tests).
 // A fault fails the stage (Failing naming the dotted key, never ready); the module itself still starts.
@@ -654,6 +721,9 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     mCommandHostAdapter.reset();
     if (mWorldGen != nullptr) { mCommands.SetRegionIds(nullptr); mHistoryEvents.SetRegionIds(nullptr); mRegionIds.clear(); }
     mCellFields.Clear();
+#ifdef DIA_DEBUG
+    if (mSlackFromWorldStep) { mSlackProvider = nullptr; mSlackFromWorldStep = false; }   // the coordinator may go first
+#endif
     mLayersPending = false;
     mLayersDegraded = false;
     mCommandsPending = false;
@@ -674,6 +744,9 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     mAdapter.reset();
     if (mOwnedSource) { mSidecarSource = nullptr; mOwnedSource.reset(); }
     mActivePacks.clear();
+#ifdef DIA_DEBUG
+    RefreshDebugStats();   // everything unregistered: the card shows the stopped state
+#endif
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 

@@ -130,6 +130,7 @@ public:
     uint64_t LastStepDay() const { return mStepDay; }
     double   LastStepMs() const { return mLastStepMs; }
     double   LastStallMs() const { return mLastStallMs; }
+    double   LastSlackDays() const { return mLastSlackDays; }   // apply key minus the day the step was found complete (the weather card reads it)
     uint32_t HistorySeamCalls() const { return mHistorySeamCalls; }
     uint32_t RetiredStageCount() const { return mRetiredCount; }
     uint32_t MissingStageCount() const { return mMissingCount; }

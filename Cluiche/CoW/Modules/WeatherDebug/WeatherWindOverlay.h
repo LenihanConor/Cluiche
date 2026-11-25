@@ -67,6 +67,11 @@ public:
     void Unregister();
     bool IsRegistered() const { return mRegistry != nullptr; }
 
+    // The weather debug card's toggle (default on). Disabled: Draw returns before touching the plan or the draw sink.
+    // Survives Register/Unregister (a new world keeps the user's choice).
+    void SetEnabled(bool enabled) { mEnabled = enabled; }
+    bool IsEnabled() const { return mEnabled; }
+
     // The schema service that holds the wind_speed ramp (borrowed, null detaches). The ramp is resolved at the next draw.
     void SetSchema(const Dia::ValueSchema::ValueSchemaService* schema);
 
@@ -102,6 +107,7 @@ private:
     Dia::ValueSchema::ResolvedRamp mRamp;
     bool mRampResolved = false;
     bool mFallbackLogged = false;
+    bool mEnabled = true;
 };
 
 #endif // DIA_DEBUG

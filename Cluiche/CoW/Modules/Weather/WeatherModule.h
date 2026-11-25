@@ -29,11 +29,13 @@
 #include <Modules/WeatherDebug/WeatherHistoryEvents.h>
 #include <Modules/WeatherDebug/WeatherMetrics.h>
 #include <Modules/WeatherDebug/WeatherWindOverlay.h>
+#include <Modules/WeatherDebug/WeatherDebugDomain.h>
 #include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -76,6 +78,16 @@ public:
     bool CommandsRegistered() const { return mCommands.IsRegistered(); }
 #ifdef DIA_DEBUG
     WeatherDebug::WeatherWindOverlay& GetWindOverlay() { return mOverlay; }
+    // The weather debug domain (Task 22), owned here and kept fresh on SimPU (stats refreshed once per applied commit and
+    // when a registration changes). The module does NOT register it: the host stage (S-2.5) calls
+    // DomainStateRelayModule::Attach(GetDebugDomain()), registers the returned adapter with the debug-domain registry, and on
+    // shutdown unregisters the adapter and calls Detach BEFORE this module's DoStop.
+    WeatherDebug::WeatherDebugDomain& GetDebugDomain() { return mDebugDomain; }
+    // The coordinator's slack for the card (days). DoStart wires WorldStepModule::LastSlackDays unless a provider was set
+    // here first; with none, the card shows "n/a". SimPU.
+    void SetSlackProvider(std::function<double()> provider) { mSlackProvider = std::move(provider); mSlackFromWorldStep = false; RefreshDebugStats(); }
+    // Rebuilds the card's stats copy from the committed sim and the module's state. SimPU only; public for tests.
+    void RefreshDebugStats();
 #endif
     // The `wind_overlay` config block (defaults when absent or invalid; an invalid block never stops the module).
     const Weather::WindOverlayConfig& GetWindOverlayConfig() const { return mOverlayConfig; }
@@ -181,6 +193,10 @@ private:
     WeatherDebug::WeatherCellDetails mDetails{mExplainSource, mCellFields};
 #ifdef DIA_DEBUG
     WeatherDebug::WeatherWindOverlay mOverlay{mLayerSource};
+    // Task 22: the debug card's domain and the slack seam. Declared after mOverlay (its handler drives it).
+    WeatherDebug::WeatherDebugDomain mDebugDomain;
+    std::function<double()> mSlackProvider;
+    bool mSlackFromWorldStep = false;   // DoStart set the provider (DoStop clears it again)
 #endif
     // Task 15a: the seven cow.weather names. The adapter is declared first so it outlives the registration (the set
     // unregisters through it, in DoStop and in the destructor).

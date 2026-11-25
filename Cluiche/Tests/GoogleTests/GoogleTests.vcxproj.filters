@@ -1894,6 +1894,9 @@
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.h">
       <Filter>CoW\Modules\WeatherDebug</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.h">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Animation2D\ClipCompletionBusAdapterTests.cpp">
@@ -3560,6 +3563,12 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherMetrics.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherDebugDomain.cpp">
+      <Filter>CoW</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

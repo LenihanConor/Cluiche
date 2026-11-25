@@ -208,6 +208,9 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherMetrics.cpp">
       <Filter>Modules\WeatherDebug</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherDebugDomain.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -439,6 +442,9 @@
       <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WeatherDebug\WeatherMetrics.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherDebugDomain.h">
       <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
   </ItemGroup>

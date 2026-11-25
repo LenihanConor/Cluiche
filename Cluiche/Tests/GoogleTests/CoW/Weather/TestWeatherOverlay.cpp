@@ -416,6 +416,30 @@ TEST(WeatherOverlayDraw, RegistersUnderTheWeatherWindIdAndUnregisters)
     EXPECT_FALSE(overlay.IsRegistered());
 }
 
+TEST(WeatherOverlayDraw, ADisabledOverlayDrawsNothingAndEnablingRestoresIt)   // Task 22: the card's wind toggle
+{
+    TestGrid grid(4, 4);
+    FakeSource source(16);
+    source.Array(WeatherField::WindSpeed)[3] = 0.5f;
+    CellLayerRegistry registry;
+    CoW::WeatherDebug::WeatherWindOverlay overlay(source);
+    EXPECT_TRUE(overlay.IsEnabled());   // default on
+    ASSERT_TRUE(overlay.Register(registry, &grid.desc, StrideOne()));
+    FakeDebugDraw draw;
+    overlay.SetEnabled(false);
+    overlay.Draw(draw, nullptr);
+    EXPECT_TRUE(draw.lines.empty());
+    EXPECT_EQ(0u, overlay.PlanRecomputes());   // returned before touching the plan
+    overlay.SetEnabled(true);
+    overlay.Draw(draw, nullptr);
+    EXPECT_EQ(3u, draw.lines.size());
+    overlay.SetEnabled(false);
+    overlay.Unregister();
+    ASSERT_TRUE(overlay.Register(registry, &grid.desc, StrideOne()));
+    EXPECT_FALSE(overlay.IsEnabled());   // a new world keeps the user's choice
+    overlay.Unregister();
+}
+
 TEST(WeatherOverlayDraw, ADuplicateIdLogsOneErrorAndReportsFailure)
 {
     TestGrid grid(4, 4);

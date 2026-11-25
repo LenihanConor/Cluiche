@@ -142,6 +142,7 @@ Dia::Core::RGBA WeatherWindOverlay::ColourFor(float speed)
 
 void WeatherWindOverlay::Draw(Dia::Core::IDebugDraw& draw, const void*)
 {
+    if (!mEnabled) { return; }
     if (mGrid == nullptr || mGrid->centresXY == nullptr) { return; }
     const uint32_t cells = static_cast<uint32_t>(mGrid->width) * static_cast<uint32_t>(mGrid->height);
     if (cells == 0 || mSource.CellCount() != cells) { return; }
