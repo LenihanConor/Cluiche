@@ -1450,6 +1450,8 @@
     <ClCompile Include="CoW\Weather\TestWeatherOverlay.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherQueries.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherQueries.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

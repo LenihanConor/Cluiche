@@ -6,9 +6,20 @@
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace CoW {
 namespace Weather {
+
+// One connected low-pressure region without an id (the stateless read used by `cow.weather.find storms`).
+struct StormRegion
+{
+    uint32_t size = 0;
+    uint32_t anchor = 0;          // lowest-pressure cell, ties by lowest index
+    float    minPressure = 1.0f;
+    float    centroidCol = 0.0f;
+    float    centroidRow = 0.0f;
+};
 
 // One connected region of cells with pressure < stormPressure (hex neighbours).
 struct StormInfo
@@ -37,6 +48,11 @@ public:
     // `out` is cleared and grown as needed. Advances the week: this call's regions are next call's "last week".
     void Detect(Dia::Core::Containers::DynamicArray<StormInfo>& out, const float* pressure, const uint32_t* neighbours,
                 float stormPressure = 0.3f);
+
+    // Stateless read: the connected regions with pressure < stormPressure, largest first (ties: lowest anchor). Touches
+    // no detector state, so it never advances ids; Detect keeps its own copy of the flood fill (unchanged).
+    static void FindRegions(std::vector<StormRegion>& out, const float* pressure, const uint32_t* neighbours,
+                            uint32_t cellCount, uint32_t width, float stormPressure = 0.3f);
 
     // World change or state import: ids restart from 1 and last week is forgotten.
     void Reset();

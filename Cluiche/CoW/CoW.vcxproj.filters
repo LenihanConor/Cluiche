@@ -196,6 +196,9 @@
     <ClCompile Include="Shared\Weather\Debug\WeatherStateCommands.cpp">
       <Filter>Shared\Weather\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Shared\Weather\Debug\WeatherQueries.cpp">
+      <Filter>Weather\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -416,6 +419,9 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\Debug\WeatherStateCommands.h">
       <Filter>Shared\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\Debug\WeatherQueries.h">
+      <Filter>Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -222,6 +222,7 @@ public:
     // Providers are borrowed (null = none); read only inside Capture on SimPU.
     void SetBaselineProvider(IBiomeSeasonalBaseline* provider) { hooks.baselineProvider = provider; }
     void SetHydrologyProvider(IHydrologyInputsProvider* provider) { hooks.hydrologyProvider = provider; }
+    bool HasBaselineProvider() const { return hooks.baselineProvider != nullptr; }   // for the debug info query
     // Called after commit with the step's week and season; the module posts WeatherUpdated on the bus.
     void SetPublishSeam(std::function<void(uint64_t, Draoi::HexWorld::Weather::Season)> fn) { hooks.publishWeather = std::move(fn); }
     void SetSpinUpWeekObserver(std::function<void(uint32_t)> observer) { hooks.onSpinUpWeek = std::move(observer); }

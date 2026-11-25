@@ -2,6 +2,8 @@
 
 #include <DiaCore/Core/Assert.h>
 
+#include <algorithm>
+
 namespace CoW {
 namespace Weather {
 
@@ -29,6 +31,54 @@ StormDetector::StormDetector(uint32_t cellCount, uint32_t width, uint32_t height
     SizeTo(mAssigned, cellCount, 0);
     mScratchIds.Reserve(cellCount > 0 ? cellCount : 1);
     mScratchCounts.Reserve(cellCount > 0 ? cellCount : 1);
+}
+
+void StormDetector::FindRegions(std::vector<StormRegion>& out, const float* pressure, const uint32_t* neighbours,
+                                uint32_t cellCount, uint32_t width, float stormPressure)
+{
+    out.clear();
+    if (width == 0) { return; }
+    std::vector<uint8_t> seen(cellCount, 0);
+    std::vector<uint32_t> queue;
+    queue.reserve(cellCount);
+    for (uint32_t seed = 0; seed < cellCount; ++seed)
+    {
+        if (seen[seed] || !(pressure[seed] < stormPressure)) { continue; }
+        queue.clear();
+        queue.push_back(seed);
+        seen[seed] = 1;
+        StormRegion region;
+        region.anchor = seed;
+        region.minPressure = pressure[seed];
+        double sumCol = 0.0;
+        double sumRow = 0.0;
+        for (size_t head = 0; head < queue.size(); ++head)
+        {
+            const uint32_t cell = queue[head];
+            if (pressure[cell] < region.minPressure || (pressure[cell] == region.minPressure && cell < region.anchor))
+            {
+                region.minPressure = pressure[cell];
+                region.anchor = cell;
+            }
+            sumCol += static_cast<double>(cell % width);
+            sumRow += static_cast<double>(cell / width);
+            for (uint32_t d = 0; d < 6; ++d)
+            {
+                const uint32_t nb = neighbours[cell * 6 + d];
+                if (nb >= cellCount || seen[nb] || !(pressure[nb] < stormPressure)) { continue; }
+                seen[nb] = 1;
+                queue.push_back(nb);
+            }
+        }
+        region.size = static_cast<uint32_t>(queue.size());
+        region.centroidCol = static_cast<float>(sumCol / region.size);
+        region.centroidRow = static_cast<float>(sumRow / region.size);
+        out.push_back(region);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const StormRegion& a, const StormRegion& b)
+    {
+        return a.size != b.size ? a.size > b.size : a.anchor < b.anchor;
+    });
 }
 
 void StormDetector::Reset()
