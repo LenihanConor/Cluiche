@@ -385,3 +385,15 @@ Applies the World-Sim Kit's "Draoi layer amendment" (@docs/specs/applications/co
 - **Files Touched:** sources under `DraoiHexWorldWeather/`; tests keep running in the GoogleTests project (paths tentative until the package folder exists); the golden file location is decided at re-plan.
 - **Stays in CoW:** the preset loader and `cow.weather.*` command wiring that call `AddForcing` (Features 5, 6).
 - **Open question:** none new.
+
+## Elevation lapse-rate amendment (2026-11-24)
+
+User-approved during Feature 6 close-out (design choices: additive form, default 0.15, melt constants re-measured). Supersedes the Solar row of the pass table and the seeding formula where they differ. Motivation: the solar target had no elevation term, so mountain cold depended on the biome table (Alpine) and not on altitude; Feature 6 needed a melt-constant workaround (D-6.4) that an altitude-driven cold removes.
+
+1. **New constant `solar.lapse_rate`** (default **0.15**, range [0, 0.4]) joins the `solar` group: the temperature target lost at elevation 1.0, in normalised 0-1 units. This is the **22nd** constant (21 after `cloud_decay`). 0 reproduces the previous behaviour exactly.
+2. **Target formula (pass 1 and week-0 seeding):** `target = clamp(baseline * (1 - latitude_cooling_factor * latitude) - lapse_rate * elevation, 0, 1)`, with `elevation` the per-cell terrain elevation in [0, 1] (immutable terrain). `SeasonalTargetTemperature` takes `elevation` and `lapseRate` and stays the single shared function, so seeding and the solar pass cannot disagree.
+3. **Biome baselines are unchanged.** Alpine and Tundra already carry cold; the lapse adds to it (a known double count at the crest, accepted; lower the default or raise those baselines if tuning says so).
+4. **Melt constants are re-measured** once the lapse is in (Feature 6 scenarios: spring melt and winter snow). The D-6.4 values (`snow.melt_threshold` 0.15, `snow.melt_rate` 3.0, no snow/melt constraint) stay unless the sweep shows a safe return toward the GDD values; every change goes in Feature 6's Tuning log.
+5. **Acceptance criteria.** (a) `SeasonalTargetTemperature` with `lapseRate` 0 equals the old result for every input; (b) a cell at elevation 1.0 has target lowered by exactly `lapse_rate` (before the clamp); (c) two cells equal in biome, latitude and water source but at elevation 0 and 1 converge to targets that differ by `lapse_rate`; (d) the sidecar lists `solar.lapse_rate` with default 0.15 and range [0, 0.4] and the loaded `WeatherParameters` carries it; (e) week-0 seeding uses the lapse term; (f) serial and 3-range executors stay bit-identical; (g) the `pipeline` and `weather_layers` goldens are re-recorded and the diff is explained by this change only.
+6. **GDD deviation D-2.x.** Elevation lapse rate added to the solar target. For the GDD fold-back list.
+
