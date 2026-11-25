@@ -4,7 +4,12 @@
 #include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include "WeatherParamTestKit.h"
 
+#include <DiaSaveGame/LoadContext.h>
+#include <DiaSaveGame/SaveContext.h>
+#include <DiaValueSchema/ValueSchemaLoader.h>
+#include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
+#include <Modules/Weather/WeatherSaveParticipant.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 
 namespace
@@ -209,4 +214,93 @@ TEST(WeatherInfluenceParametersCatalogue, TheFiveShippedKindsCarryNoParameters)
     ASSERT_TRUE(cat.Load(data, sidecar, "influence_kinds.json", err)) << err.Message().AsCStr();
     EXPECT_EQ(5u, cat.Count());
     for (uint32_t i = 0; i < cat.Count(); ++i) { EXPECT_EQ(0u, cat.At(i).parameterCount) << cat.At(i).idText.AsCStr(); }
+}
+
+// Task 2d save/restore: a restored live influence gets its kind's modifiers back (the restore re-applies them), an entry that
+// expired before the save is not re-applied, and removing the restored influence removes the modifier again.
+TEST_F(WeatherInfluenceParametersTest, RestoredLiveInfluencesGetTheirModifiersBackExpiredOnesDoNotAndRemovalRemovesThem)
+{
+    ASSERT_TRUE(LoadKinds(kAddHaze));
+    Ready();
+    const auto expiring = stage.AddInfluence(WT::MakeCircleDesc("haze", 20, 3, 0.9f, 1));
+    const auto living = stage.AddInfluence(WT::MakeCircleDesc("haze", 21, 3, 0.9f, 6));
+    ASSERT_TRUE(expiring.Ok());
+    ASSERT_TRUE(living.Ok());
+    Step(0);   // both applied: lifetime 1 expires at this commit
+    Step(7);
+    ASSERT_EQ(1u, stage.GetInfluenceBook().Count());
+    ASSERT_EQ(1u, ModifiersOn(kKey));
+
+    Dia::ValueSchema::ValueSchemaRegistry layers;
+    {
+        std::string text;
+        std::error_code ec;
+        std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
+        while (!dir.empty() && text.empty())
+        {
+            const std::filesystem::path c = dir / "Cluiche/Assets/CoW/Global/Weather/weather_layers.schema.json";
+            if (std::filesystem::is_regular_file(c, ec)) { std::ifstream in(c, std::ios::binary); std::stringstream ss; ss << in.rdbuf(); text = ss.str(); }
+            const std::filesystem::path parent = dir.parent_path();
+            if (parent == dir) { break; }
+            dir = parent;
+        }
+        ASSERT_FALSE(text.empty());
+        Dia::ValueSchema::LoadResult r = Dia::ValueSchema::ValueSchemaLoader::LoadFromText(text.c_str(), "fixture.json");
+        ASSERT_TRUE(r.mOk);
+        for (unsigned i = 0; i < r.mEntries.Size(); ++i)
+        {
+            ASSERT_EQ(Dia::ValueSchema::RegisterResult::Ok, layers.Register(r.mEntries[i]));
+        }
+        layers.Publish();
+    }
+    CoW::Weather::WeatherSaveParticipant saver(stage);
+    Draoi::HexWorld::SaveError serr;
+    ASSERT_TRUE(saver.ConfigureSchema(layers, serr)) << serr.field.AsCStr();
+    Dia::SaveGame::SaveContext sctx;
+    saver.Serialize(sctx);
+    const Json::Value record = ParseJson(DumpJson(sctx.Root()));
+    ASSERT_EQ(1u, record["influences"]["items"].size());
+
+    // A fresh stage: same kinds, same world, spun up, then the record restored over it.
+    CoW::Weather::WeatherStage fresh;
+    fresh.SetWorldSource(&world);
+    fresh.SetRegistry(&WT::TestRegistry());
+    fresh.SetSpinupWeeks(kSpinUpWeeks);
+    fresh.SetGenerationHold(&hold);
+    fresh.SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kManual);
+    fresh.Start();
+    CountingSource freshSource;
+    CoW::Weather::ParamError ferr;
+    ASSERT_TRUE(fresh.LoadParameters(freshSource, {}, ferr));
+    KindSource data(KindsWith(kAddHaze)), sidecar(ReadShipped("influence_kinds.schema.json"));
+    ASSERT_TRUE(fresh.LoadInfluenceKinds(data, sidecar, "influence_kinds.json"));
+    fresh.OnWorldComplete(1);
+    while (fresh.RunNextJob()) {}
+    fresh.Update();
+    ASSERT_TRUE(fresh.IsReadyForRevision(1));
+    CoW::Weather::WeatherSaveParticipant loader(fresh);
+    ASSERT_TRUE(loader.ConfigureSchema(layers, serr)) << serr.field.AsCStr();
+    {
+        Dia::SaveGame::LoadContext vctx(record);
+        ASSERT_TRUE(loader.Validate(vctx));
+        Dia::SaveGame::LoadContext lctx(record);
+        loader.Deserialize(lctx);
+    }
+    ASSERT_EQ(1u, fresh.GetInfluenceBook().Count());
+
+    auto freshFile = [&]() -> Dia::Attribute::ParameterFile& { return *const_cast<CoW::Weather::WeatherParameterStore&>(fresh.Parameters()).File(); };
+    EXPECT_EQ(1u, freshFile().Values().GetModifierCountForAttribute(StringCRC(kKey))) << "the expired entry is not re-applied";
+    fresh.Capture(static_cast<Dia::DeferredStep::StepKey>(14));
+    Draoi::HexWorld::Weather::WeatherParameters snap;
+    fresh.Parameters().Snapshot(snap);
+    EXPECT_NEAR(0.5f, snap.cloudAlbedo, 1e-5f) << "the snapshot taken at the next Capture reflects the restored modifier";
+    fresh.Run(exec);
+    fresh.Commit();
+
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> list;
+    fresh.ListInfluences(list);
+    ASSERT_EQ(1u, list.Size());
+    EXPECT_TRUE(fresh.RemoveInfluence(list[0].id));
+    EXPECT_EQ(0u, freshFile().Values().GetModifierCountForAttribute(StringCRC(kKey)));
+    fresh.Stop();
 }

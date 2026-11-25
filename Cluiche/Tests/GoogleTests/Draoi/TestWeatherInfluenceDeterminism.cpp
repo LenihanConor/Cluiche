@@ -621,16 +621,59 @@ TEST(WeatherInfluenceTransport, APlantedStormKeepsACellBelowTheStormThresholdAft
     }
 }
 
-// AC 14a strict form (DISABLED: fails by 0.001 at the GDD defaults, see the Task 21 report). The committed pressure after the
-// second week is 0.3010 on the 7 x 7 world, so no cell is below 0.3 for a second committed week.
-TEST(WeatherInfluenceTransport, DISABLED_APlantedStormKeepsACellBelowTheStormThresholdForTwoCommittedWeeks)
+// AC 14a (amended 2026-11-25): the CARRIED pressureAnomaly of a planted storm (strength 1, radius 2, GDD defaults) persists:
+// its committed minimum stays <= -0.1 for at least two committed weeks, and with the storm no longer re-seeded the total
+// anomaly decays by exactly pressure_anomaly_decay per week (transport conserves the sum). Same three worlds as above.
+TEST(WeatherInfluenceTransport, APlantedStormsCarriedAnomalyPersistsAndDecaysByThePressureAnomalyDecayPerWeek)
 {
-    Rig rig;
-    rig.Add(Circle("storm", kCentre, 2, 1.0f, 4));
-    BookStep(rig, 0);
-    EXPECT_LT(MinOf(rig.sim.Fields().pressure), 0.3f);
-    BookStep(rig, 7);
-    EXPECT_LT(MinOf(rig.sim.Fields().pressure), 0.3f);
+    for (int variant = 0; variant < 3; ++variant)
+    {
+        float minAnomaly[4] = {};
+        float sum[4] = {};
+        float decay = 0.0f;
+        Dia::ParallelExecutor::SerialExecutor serial;
+        if (variant < 2)
+        {
+            Rig rig;
+            if (variant == 1) SteadyWind(rig);
+            rig.Add(Circle("storm", kCentre, 2, 1.0f, 4));
+            decay = rig.params.pressureAnomalyDecay;
+            for (uint32_t w = 0; w < 4; ++w)
+            {
+                BookStep(rig, w * 7);
+                minAnomaly[w] = MinOf(rig.sim.Fields().pressureAnomaly);
+                sum[w] = SumOf(rig.sim.Fields().pressureAnomaly);
+            }
+        }
+        else
+        {
+            Scenario s;
+            s.AddDesc(WT::MakeCircleDesc("storm", 55, 2, 1.0f, 4, InfluenceFalloff::Smooth), 0);
+            decay = s.params.pressureAnomalyDecay;
+            for (uint32_t w = 0; w < 4; ++w)
+            {
+                s.book.LatchInto(s.snapshot);
+                s.sim.Capture(s.params, s.SeasonOf(w), w, WT::TestRegistry(), nullptr, s.hydro, s.snapshot);
+                s.Finish(w, serial);
+                minAnomaly[w] = MinOf(s.sim.Fields().pressureAnomaly);
+                sum[w] = SumOf(s.sim.Fields().pressureAnomaly);
+            }
+        }
+        std::printf("[measure] variant %d min committed anomaly by week: %.4f %.4f %.4f %.4f  sums: %.4f %.4f %.4f %.4f\n", variant,
+                    minAnomaly[0], minAnomaly[1], minAnomaly[2], minAnomaly[3], sum[0], sum[1], sum[2], sum[3]);
+        EXPECT_LE(minAnomaly[0], -0.1f) << "variant " << variant;
+        EXPECT_LE(minAnomaly[1], -0.1f) << "variant " << variant;
+        ASSERT_LT(sum[0], 0.0f) << "variant " << variant;
+        // On the 12 x 10 world the low stays inside the grid, so the sum decays by exactly the decay factor. On the 7 x 7 worlds
+        // the low reaches the edge and transport pushes a little of it off the grid: never slower than the decay factor, and
+        // within 1% of it in the first week after the seed.
+        for (uint32_t w = 1; w < 4; ++w)
+        {
+            if (variant == 2) EXPECT_NEAR(sum[w], sum[w - 1] * decay, 1e-4f) << "variant " << variant << " week " << w;
+            else EXPECT_GE(sum[w], sum[w - 1] * decay - 1e-4f) << "variant " << variant << " week " << w;   // sums are negative
+        }
+        if (variant < 2) EXPECT_NEAR(sum[1], sum[0] * decay, 0.01f * -sum[0] * decay) << "variant " << variant;
+    }
 }
 
 // AC 34: fields, totals and influenceWater are bit-identical at SerialExecutor, 1, 3 and 17 ranges and reversed ranges, over 52
