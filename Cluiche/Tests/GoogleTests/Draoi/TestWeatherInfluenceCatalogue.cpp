@@ -223,10 +223,10 @@ TEST(WeatherInfluenceCatalogue, ShippedFileLoadsStrictlyWithTheFiveGddRows)
     struct Expect { const char* id; InfluenceMode mode; float p, t, m, w; };
     const Expect expected[] = {
         { "storm",  InfluenceMode::Impulse, -0.3f, 0.0f,   0.2f,   0.0f },
-        { "warmer", InfluenceMode::Impulse,  0.0f, 0.1f,   0.0f,   0.0f },
-        { "cooler", InfluenceMode::Impulse,  0.0f, -0.1f,  0.0f,   0.0f },
-        { "wetter", InfluenceMode::Impulse,  0.0f, 0.0f,   0.15f,  1.0f },
-        { "drier",  InfluenceMode::Impulse,  0.0f, 0.0f,  -0.15f, -1.0f },
+        { "warmer", InfluenceMode::Sustained,  0.0f, 0.1f,   0.0f,   0.0f },
+        { "cooler", InfluenceMode::Sustained,  0.0f, -0.1f,  0.0f,   0.0f },
+        { "wetter", InfluenceMode::Sustained,  0.0f, 0.0f,   0.15f,  1.0f },
+        { "drier",  InfluenceMode::Sustained,  0.0f, 0.0f,  -0.15f, -1.0f },
     };
     for (const Expect& e : expected)
     {

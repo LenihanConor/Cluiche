@@ -215,6 +215,18 @@ float InfluenceWeight(const InfluenceDesc& desc, uint32_t cell, uint32_t width, 
 float InfluenceEntryWeight(const InfluenceSnapshotEntry& entry, const uint32_t* cellPool, uint32_t cell,
                            uint32_t width, uint32_t height);
 
+// Summed, capped effect of a latched snapshot on one cell (pass 0). Pure; sums in snapshot (ascending id) order.
+struct InfluenceCellDelta
+{
+    float dPressure = 0.0f;
+    float dTemperature = 0.0f;
+    float dMoisture = 0.0f;
+    float waterWeight = 0.0f;
+};
+
+InfluenceCellDelta EvaluateInfluenceCell(const InfluenceSnapshot& snapshot, uint32_t cell, uint32_t width,
+                                         uint32_t height, const InfluenceRules& rules);
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi

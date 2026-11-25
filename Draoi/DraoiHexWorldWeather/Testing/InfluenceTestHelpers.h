@@ -42,11 +42,12 @@ inline bool BuildFixtureCatalogue(InfluenceKindCatalogue& out)
     const Json::Value data = ParseJsonText(
         "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
         "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2},"
-        "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"impulse\",\"temperature\":0.1},"
-        "{\"id\":\"cooler\",\"name\":\"Cooler\",\"mode\":\"impulse\",\"temperature\":-0.1},"
-        "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"impulse\",\"moisture\":0.15,\"water\":1.0},"
-        "{\"id\":\"drier\",\"name\":\"Drier\",\"mode\":\"impulse\",\"moisture\":-0.15,\"water\":-1.0},"
-        "{\"id\":\"steady\",\"name\":\"Steady\",\"mode\":\"sustained\",\"temperature\":0.05}]}");
+        "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.1},"
+        "{\"id\":\"cooler\",\"name\":\"Cooler\",\"mode\":\"sustained\",\"temperature\":-0.1},"
+        "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"sustained\",\"moisture\":0.15,\"water\":1.0},"
+        "{\"id\":\"drier\",\"name\":\"Drier\",\"mode\":\"sustained\",\"moisture\":-0.15,\"water\":-1.0},"
+        "{\"id\":\"steady\",\"name\":\"Steady\",\"mode\":\"sustained\",\"temperature\":0.05},"
+        "{\"id\":\"heat_wave\",\"name\":\"Heat wave\",\"mode\":\"sustained\",\"temperature\":0.2,\"moisture\":-0.1}]}");
     InfluenceKindError err;
     return out.Load(data, sidecar, "fixture", err);
 }

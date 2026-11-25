@@ -156,3 +156,238 @@ TEST(WeatherInfluenceWeight, RepeatedSetCellDoesNotDoubleWeightAndEntryMatchesDe
         EXPECT_EQ(InfluenceEntryWeight(ce, snap.Cells(ce), c, kW, kH), InfluenceWeight(circle, c, kW, kH));
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Task 7: EvaluateInfluenceCell (sum in id order, then clamp each sum)
+// ---------------------------------------------------------------------------------------------------------------
+namespace
+{
+    struct EvalFixture
+    {
+        InfluenceBook          book;
+        InfluenceKindCatalogue cat;
+        InfluenceRules         rules = WT::DefaultTestRules();
+
+        EvalFixture() { EXPECT_TRUE(WT::BuildFixtureCatalogue(cat)); }
+
+        // Circle with no falloff, so weight == strength inside the region.
+        void Add(const char* kind, uint32_t centre = 24, uint16_t radius = 2, float strength = 1.0f)
+        {
+            const InfluenceResult r = book.Add(WT::MakeCircleDesc(kind, centre, radius, strength, 4, InfluenceFalloff::None),
+                                               10, rules, cat, kW * kH, true);
+            EXPECT_TRUE(r.Ok()) << kind;
+        }
+
+        InfluenceCellDelta Eval(uint32_t cell = 24)
+        {
+            const InfluenceSnapshot s = book.Latch();
+            return EvaluateInfluenceCell(s, cell, kW, kH, rules);
+        }
+    };
+}
+
+TEST(WeatherInfluenceEval, EmptySnapshotIsAllZero)
+{
+    EvalFixture f;
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_FLOAT_EQ(d.dPressure, 0.0f);
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.0f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.0f);
+    EXPECT_FLOAT_EQ(d.waterWeight, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, WarmerAddsPointOneTimesWeight)
+{
+    EvalFixture f;
+    f.Add("warmer", 24, 2, 0.6f);
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.1f * 0.6f);
+    EXPECT_FLOAT_EQ(d.dPressure, 0.0f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, CoolerSubtractsPointOneTimesWeight)
+{
+    EvalFixture f;
+    f.Add("cooler", 24, 2, 0.6f);
+    EXPECT_FLOAT_EQ(f.Eval().dTemperature, -0.1f * 0.6f);
+}
+
+TEST(WeatherInfluenceEval, WetterAndDrierMoistureValues)
+{
+    EvalFixture w;
+    w.Add("wetter", 24, 2, 0.4f);
+    EXPECT_FLOAT_EQ(w.Eval().dMoisture, 0.15f * 0.4f);
+    EvalFixture d;
+    d.Add("drier", 24, 2, 0.4f);
+    EXPECT_FLOAT_EQ(d.Eval().dMoisture, -0.15f * 0.4f);
+}
+
+TEST(WeatherInfluenceEval, TwoSameKindSumPerCell)
+{
+    EvalFixture f;
+    f.Add("warmer", 24, 2, 0.2f);
+    f.Add("warmer", 24, 2, 0.3f);
+    EXPECT_NEAR(f.Eval().dTemperature, 0.1f * 0.2f + 0.1f * 0.3f, 1e-6f);
+}
+
+TEST(WeatherInfluenceEval, OppositeKindsHaveOppositeSignsAndSum)
+{
+    EvalFixture f;
+    f.Add("warmer", 24, 2, 0.5f);
+    f.Add("cooler", 24, 2, 0.2f);
+    f.Add("wetter", 24, 2, 0.5f);
+    f.Add("drier", 24, 2, 0.2f);
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_NEAR(d.dTemperature, 0.1f * 0.5f - 0.1f * 0.2f, 1e-6f);
+    EXPECT_NEAR(d.dMoisture, 0.15f * 0.5f - 0.15f * 0.2f, 1e-6f);
+}
+
+TEST(WeatherInfluenceEval, EqualOppositeKindsGiveZero)
+{
+    EvalFixture f;
+    f.Add("warmer", 24, 2, 0.5f);
+    f.Add("cooler", 24, 2, 0.5f);
+    EXPECT_NEAR(f.Eval().dTemperature, 0.0f, 1e-7f);
+}
+
+TEST(WeatherInfluenceEval, AddOrderDoesNotChangeTheResult)
+{
+    EvalFixture a;
+    a.Add("warmer", 24, 2, 0.5f);
+    a.Add("cooler", 25, 2, 0.3f);
+    a.Add("wetter", 24, 1, 0.7f);
+    a.Add("drier", 23, 2, 0.4f);
+    EvalFixture b;
+    b.Add("drier", 23, 2, 0.4f);
+    b.Add("wetter", 24, 1, 0.7f);
+    b.Add("cooler", 25, 2, 0.3f);
+    b.Add("warmer", 24, 2, 0.5f);
+    for (uint32_t c = 0; c < kW * kH; ++c)
+    {
+        const InfluenceCellDelta x = a.Eval(c);
+        const InfluenceCellDelta y = b.Eval(c);
+        EXPECT_NEAR(x.dTemperature, y.dTemperature, 1e-6f) << c;
+        EXPECT_NEAR(x.dMoisture, y.dMoisture, 1e-6f) << c;
+        EXPECT_NEAR(x.waterWeight, y.waterWeight, 1e-6f) << c;
+    }
+}
+
+TEST(WeatherInfluenceEval, ExtraFixtureKindEvaluatesFromItsOwnRowWithNoCodeChange)
+{
+    EvalFixture f;
+    f.Add("heat_wave", 24, 2, 0.5f);
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.2f * 0.5f);
+    EXPECT_FLOAT_EQ(d.dMoisture, -0.1f * 0.5f);
+}
+
+TEST(WeatherInfluenceEval, StormFiresImpulseAtFullStrengthGivesPressureAndMoisture)
+{
+    EvalFixture f;
+    f.Add("storm", 24, 2, 1.0f);
+    const InfluenceCellDelta d = f.Eval();   // first latch: weeksApplied == 0, so it fires
+    EXPECT_FLOAT_EQ(d.dPressure, -0.3f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.2f);
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.0f);
+    EXPECT_FLOAT_EQ(d.waterWeight, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, StormImpulseScalesWithWeight)
+{
+    EvalFixture f;
+    f.Add("storm", 24, 2, 0.5f);
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_FLOAT_EQ(d.dPressure, -0.3f * 0.5f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.2f * 0.5f);
+}
+
+TEST(WeatherInfluenceEval, StormWithoutFiresImpulseContributesNothing)
+{
+    EvalFixture f;
+    f.Add("storm", 24, 2, 1.0f);
+    InfluenceSnapshot s = f.book.Latch();
+    ASSERT_EQ(s.Count(), 1u);
+    f.book.Age(11);
+    s = f.book.Latch();   // second week: still in the book, no longer fires
+    ASSERT_EQ(s.Count(), 1u);
+    ASSERT_FALSE(s.Entry(0).firesImpulse);
+    const InfluenceCellDelta d = EvaluateInfluenceCell(s, 24, kW, kH, f.rules);
+    EXPECT_FLOAT_EQ(d.dPressure, 0.0f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, CellOutsideEveryRegionIsZero)
+{
+    EvalFixture f;
+    f.Add("storm", 24, 0, 1.0f);
+    f.Add("warmer", 24, 0, 1.0f);
+    const InfluenceCellDelta d = f.Eval(0);
+    EXPECT_FLOAT_EQ(d.dPressure, 0.0f);
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, SixtyFourStackedInfluencesNeverExceedTheCaps)
+{
+    EvalFixture f;
+    for (int i = 0; i < 16; ++i)
+    {
+        f.Add("warmer");
+        f.Add("wetter");
+        f.Add("storm");
+        f.Add("heat_wave");
+    }
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_FLOAT_EQ(d.dTemperature, 0.15f);
+    EXPECT_FLOAT_EQ(d.dMoisture, 0.3f);
+    EXPECT_FLOAT_EQ(d.dPressure, -0.3f);
+    EXPECT_FLOAT_EQ(d.waterWeight, 1.0f);
+
+    EvalFixture g;
+    for (int i = 0; i < 16; ++i)
+    {
+        g.Add("cooler");
+        g.Add("drier");
+        g.Add("drier");
+        g.Add("cooler");
+    }
+    const InfluenceCellDelta n = g.Eval();
+    EXPECT_FLOAT_EQ(n.dTemperature, -0.15f);
+    EXPECT_FLOAT_EQ(n.dMoisture, -0.3f);
+    EXPECT_FLOAT_EQ(n.waterWeight, -1.0f);
+}
+
+TEST(WeatherInfluenceEval, CapsApplyToTheSumNotPerEntry)
+{
+    EvalFixture f;
+    // Each warmer adds 0.1 (under the 0.15 cap); three sum to 0.3, which clamps to 0.15.
+    f.Add("warmer");
+    f.Add("warmer");
+    f.Add("warmer");
+    EXPECT_FLOAT_EQ(f.Eval().dTemperature, 0.15f);
+}
+
+TEST(WeatherInfluenceEval, WaterWeightSignFollowsWetterAndDrier)
+{
+    EvalFixture w;
+    w.Add("wetter", 24, 2, 0.4f);
+    EXPECT_FLOAT_EQ(w.Eval().waterWeight, 0.4f);
+    EvalFixture d;
+    d.Add("drier", 24, 2, 0.4f);
+    EXPECT_FLOAT_EQ(d.Eval().waterWeight, -0.4f);
+    EvalFixture o;
+    o.Add("wetter", 24, 2, 0.7f);
+    o.Add("drier", 24, 2, 0.2f);
+    EXPECT_NEAR(o.Eval().waterWeight, 0.5f, 1e-6f);
+    EvalFixture none;
+    none.Add("warmer");
+    EXPECT_FLOAT_EQ(none.Eval().waterWeight, 0.0f);
+}
+
+TEST(WeatherInfluenceEval, WaterWeightCappedAtOne)
+{
+    EvalFixture f;
+    f.Add("wetter");
+    f.Add("wetter");
+    EXPECT_FLOAT_EQ(f.Eval().waterWeight, 1.0f);
+}
