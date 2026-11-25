@@ -304,6 +304,12 @@
     <Filter Include="CoW\Weather">
       <UniqueIdentifier>{19174eee-7095-4515-a38d-891aa99798e4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW\Shared\Weather\Debug">
+      <UniqueIdentifier>{814260a6-e00a-4725-aa4b-da1eac0718e7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Tests\GoogleTests\CoW\Weather">
+      <UniqueIdentifier>{b3e358bc-04bc-43eb-bb4f-d3e99d376b7a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3455,6 +3461,15 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp">
       <Filter>CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommand.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommandSink.cpp">
+      <Filter>CoW\Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

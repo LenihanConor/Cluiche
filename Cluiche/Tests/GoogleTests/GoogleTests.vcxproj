@@ -1427,6 +1427,9 @@
     <ClCompile Include="Draoi\TestWeatherRegression.cpp" />
     <ClCompile Include="Draoi\TestWeatherLapse.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommand.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommandSink.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

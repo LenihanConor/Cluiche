@@ -57,6 +57,8 @@
     <ClCompile Include="Shared\Weather\WeatherSaveFields.cpp" />
     <ClCompile Include="Modules\Weather\WeatherSaveParticipant.cpp" />
     <ClCompile Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\WeatherCommand.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\WeatherCommandSink.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -120,6 +122,8 @@
     <ClInclude Include="Modules\Weather\WeatherSaveParticipant.h" />
     <ClInclude Include="Shared\Weather\Debug\IPrecipitationHistory.h" />
     <ClInclude Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.h" />
+    <ClInclude Include="Shared\Weather\Debug\WeatherCommand.h" />
+    <ClInclude Include="Shared\Weather\Debug\WeatherCommandSink.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

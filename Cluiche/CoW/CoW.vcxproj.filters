@@ -52,6 +52,9 @@
     <Filter Include="Weather\Debug">
       <UniqueIdentifier>{82d10cfe-9149-4684-8687-fe74927a23dd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Shared\Weather\Debug">
+      <UniqueIdentifier>{72290cd5-0151-4ddc-b8bb-4fa6ee482083}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -153,6 +156,12 @@
     </ClCompile>
     <ClCompile Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.cpp">
       <Filter>Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\Debug\WeatherCommand.cpp">
+      <Filter>Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\Debug\WeatherCommandSink.cpp">
+      <Filter>Shared\Weather\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -338,6 +347,12 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\Debug\PrecipitationHistoryAdapter.h">
       <Filter>Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\Debug\WeatherCommand.h">
+      <Filter>Shared\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\Debug\WeatherCommandSink.h">
+      <Filter>Shared\Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
