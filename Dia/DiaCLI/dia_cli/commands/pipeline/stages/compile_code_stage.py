@@ -6,6 +6,7 @@ from pathlib import Path
 
 from loguru import logger
 
+from ..msbuild_errors import parse_msbuild_errors, summarise_errors
 from ..pipeline_config import PipelineConfig
 
 _VSWHERE = Path("C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe")
@@ -308,12 +309,19 @@ def run(config: PipelineConfig, target: str, build_config: str, force: bool, rep
                 if stripped:
                     output.log(system=system, level="info", message=stripped, stage=stage)
         if result.returncode != 0:
+            errors = parse_msbuild_errors((result.stdout or "") + "\n" + (result.stderr or ""))
             err = f"msbuild exited {result.returncode}"
+            if errors:
+                err += f": {len(errors)} error(s), first: {errors[0]}"
             if output and result.stderr:
                 for line in result.stderr.strip().splitlines():
-                    stripped = line.strip()
-                    if stripped:
-                        output.log(system=system, level="error", message=stripped, stage=stage)
+                    if line.strip():
+                        output.log(system=system, level="error", message=line.strip(), stage=stage)
+            for line in summarise_errors(errors):
+                logger.error(f"compile-code: {line}")
+                print(line, flush=True)
+                if output:
+                    output.log(system=system, level="error", message=line, stage=stage)
             if output:
                 output.step_failed(system=system, stage=stage, step="msbuild", error=err)
             return result.returncode

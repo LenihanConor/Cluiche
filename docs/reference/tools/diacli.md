@@ -215,6 +215,9 @@ dia test googletest [OPTIONS]
 
 Expects the binary at `Cluiche/bin/<Config>/x64/GoogleTests.exe`.
 
+With `--shards N` (N > 1) each shard's output is echoed with an `[s<i>]` prefix and saved to `Cluiche/out/GoogleTests/shard_<i>.log`. A final `[dia] shard <i>: ...` summary lists each shard; a shard that crashes (non-zero exit, hex for NTSTATUS codes), times out, or writes no XML is reported as `DIED`/`TIMED OUT` with the last test that had no `OK`, and fails the run.
+The compile stage prints a de-duplicated `file(line): error CODE: message` list when MSBuild fails.
+
 #### `dia test ui`
 
 Run the DiaApplicationEditor Vitest suite.

@@ -399,20 +399,39 @@ def test_run_shards_1_uses_normal_path(mock_run, tmp_path):
 # shard runner: shards>1 delegates to run_shards
 # ---------------------------------------------------------------------------
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+def _popen_side_effect(codes=None):
+    """Fake subprocess.Popen for shard runs: exits with the next code, writes the shard XML on exit 0."""
+    codes = list(codes) if codes is not None else None
+    state = {"i": 0}
+
+    def factory(cmd, **kwargs):
+        rc = codes[state["i"]] if codes is not None else 0
+        state["i"] += 1
+        if rc == 0:
+            xml = [a.split(":", 1)[1] for a in cmd if a.startswith("--gtest_output=xml:")][0]
+            Path(xml).write_text("<testsuites/>")
+        proc = MagicMock()
+        proc.stdout = iter([])
+        proc.wait.return_value = rc
+        return proc
+
+    return factory
+
+
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_delegates_when_shards_gt_1(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     code = run(repo_root=tmp_path, config="Debug", filter_pattern=None,
                verbose=False, docker=False, run_all=False, shards=2)
     assert code == 0
     assert mock_run.call_count == 2  # one per shard, no list_tests call
 
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_uses_gtest_env_vars(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     run(repo_root=tmp_path, config="Debug", filter_pattern=None,
         verbose=False, docker=False, run_all=False, shards=3)
     envs = [call[1]["env"] for call in mock_run.call_args_list]
@@ -422,10 +441,10 @@ def test_run_shards_uses_gtest_env_vars(mock_run, tmp_path):
 
 
 @patch("dia_cli.commands.test.shard_runner.with_asan_runtime_on_path")
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_puts_asan_runtime_on_path(mock_run, mock_asan, tmp_path):
     _make_staged(tmp_path, "Debug-Asan")
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     mock_asan.side_effect = lambda env, config: {"PATH": "ASAN;x"}
     run(repo_root=tmp_path, config="Debug-Asan", filter_pattern=None,
         verbose=False, docker=False, run_all=False, shards=2)
@@ -436,10 +455,10 @@ def test_run_shards_puts_asan_runtime_on_path(mock_run, mock_asan, tmp_path):
         assert "GTEST_SHARD_INDEX" in env
 
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_returns_nonzero_if_any_shard_fails(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.side_effect = [MagicMock(returncode=0), MagicMock(returncode=1)]
+    mock_run.side_effect = _popen_side_effect([0, 1])
     code = run(repo_root=tmp_path, config="Debug", filter_pattern=None,
                verbose=False, docker=False, run_all=False, shards=2)
     assert code != 0
@@ -458,10 +477,10 @@ def test_run_shards_no_tests_found_returns_nonzero(mock_run, tmp_path):
     assert mock_run.call_count == 1  # normal single-process path
 
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_composes_with_filter(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     run(repo_root=tmp_path, config="Debug", filter_pattern="SuiteA*",
         verbose=False, docker=False, run_all=False, shards=2)
     for call in mock_run.call_args_list:
@@ -469,10 +488,10 @@ def test_run_shards_composes_with_filter(mock_run, tmp_path):
         assert any("SuiteA*" in a for a in args)
 
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_composes_with_all(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     run(repo_root=tmp_path, config="Debug", filter_pattern=None,
         verbose=False, docker=False, run_all=True, shards=2)
     for call in mock_run.call_args_list:
@@ -480,10 +499,10 @@ def test_run_shards_composes_with_all(mock_run, tmp_path):
         assert not any("-SLOW_*" in a for a in args)
 
 
-@patch("dia_cli.commands.test.shard_runner.subprocess.run")
+@patch("dia_cli.commands.test.shard_runner.subprocess.Popen")
 def test_run_shards_creates_merged_xml(mock_run, tmp_path):
     _make_staged(tmp_path)
-    mock_run.return_value = MagicMock(returncode=0)
+    mock_run.side_effect = _popen_side_effect()
     # Pre-create shard XML so merger can read it
     out_base = tmp_path / "Cluiche" / "out" / "GoogleTests"
     out_base.mkdir(parents=True, exist_ok=True)
