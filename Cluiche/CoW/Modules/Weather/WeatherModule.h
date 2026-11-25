@@ -23,6 +23,9 @@
 #include <Modules/WeatherDebug/WeatherCellFields.h>
 #include <Modules/WeatherDebug/WeatherLayerRegistration.h>
 #include <Modules/WeatherDebug/WeatherLayerSource.h>
+#include <Modules/WeatherDebug/WeatherCellDetails.h>
+#include <Modules/WeatherDebug/WeatherWindOverlay.h>
+#include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
@@ -59,6 +62,13 @@ public:
     Draoi::HexWorld::WorldCellFields& GetCellFields() { return mCellFields; }
     const WeatherDebug::WeatherLayerRegistration& GetLayers() const { return mLayers; }
     const WeatherDebug::IWeatherLayerSource& GetLayerSource() const { return mLayerSource; }
+    const WeatherDebug::WeatherCellDetails& GetCellDetails() const { return mDetails; }
+#ifdef DIA_DEBUG
+    WeatherDebug::WeatherWindOverlay& GetWindOverlay() { return mOverlay; }
+#endif
+    // The `wind_overlay` config block (defaults when absent or invalid; an invalid block never stops the module).
+    const Weather::WindOverlayConfig& GetWindOverlayConfig() const { return mOverlayConfig; }
+    bool WindOverlayConfigValid() const { return mOverlayConfigValid; }
 
     // Config result (OnConfigure). A config error (key named) stops the module from starting: DoStart returns kFailed.
     bool ConfigOk() const { return mConfigOk; }
@@ -151,6 +161,15 @@ private:
     WeatherDebug::WeatherCellFields mCellFieldBinder{mLayerSource};
     WeatherDebug::WeatherLayerRegistration mLayers;
     Draoi::HexWorld::WorldCellFields mCellFields;
+    // Task 13: the per-cell detail rows (all configurations) and the wind overlay (DIA_DEBUG only). Both unregister in
+    // DoStop and are registered again for each world, after the layers.
+    WeatherDebug::StageExplainSource mExplainSource{mStage};
+    WeatherDebug::WeatherCellDetails mDetails{mExplainSource, mCellFields};
+#ifdef DIA_DEBUG
+    WeatherDebug::WeatherWindOverlay mOverlay{mLayerSource};
+#endif
+    Weather::WindOverlayConfig mOverlayConfig;
+    bool mOverlayConfigValid = true;
     bool mLayersPending = false;     // a world was announced and the layers are not registered for it yet
     bool mLayersDegraded = false;    // this module set the stage's Degraded cause (a layer registration failed)
     WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered

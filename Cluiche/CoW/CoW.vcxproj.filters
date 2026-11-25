@@ -187,6 +187,12 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherLayerSource.cpp">
       <Filter>Modules\WeatherDebug</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherWindOverlay.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherCellDetails.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -397,6 +403,12 @@
       <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WeatherDebug\WeatherLayerSource.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherWindOverlay.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherCellDetails.h">
       <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
   </ItemGroup>

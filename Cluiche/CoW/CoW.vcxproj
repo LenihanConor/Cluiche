@@ -66,6 +66,8 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherLayerRegistration.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherCellFields.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherLayerSource.cpp" />
+    <ClCompile Include="Modules\WeatherDebug\WeatherWindOverlay.cpp" />
+    <ClCompile Include="Modules\WeatherDebug\WeatherCellDetails.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -138,6 +140,8 @@
     <ClInclude Include="Modules\WeatherDebug\WeatherLayerRegistration.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherCellFields.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherLayerSource.h" />
+    <ClInclude Include="Modules\WeatherDebug\WeatherWindOverlay.h" />
+    <ClInclude Include="Modules\WeatherDebug\WeatherCellDetails.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

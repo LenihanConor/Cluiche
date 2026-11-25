@@ -247,6 +247,13 @@ public:
     void OnWorldFailed();
 
     WeatherSnapshot GetSnapshot() const;
+    // The readable (committed) sim, or null before a sim exists for the target world. SimPU only; do not hold across a
+    // Capture. For the debug explainer (needs terrain, neighbours and the latched baseline, which the snapshot omits).
+    const Draoi::HexWorld::Weather::WeatherSimulation* CommittedSim() const
+    {
+        const Draoi::HexWorld::Weather::WeatherSimulation* sim = ReadableSim();
+        return (sim != nullptr && sim->IsInitialised()) ? sim : nullptr;
+    }
     // Commit counter for readers that cache derived data (see WeatherHooks::commitCount).
     uint64_t CommitCount() const { return hooks.commitCount; }
     // For WorldCellFields::SetReadsForbiddenFlag: true while the step runs. Valid for the stage's lifetime.

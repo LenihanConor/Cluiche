@@ -1888,6 +1888,12 @@
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerSource.h">
       <Filter>CoW\Modules\WeatherDebug</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.h">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.h">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Animation2D\ClipCompletionBusAdapterTests.cpp">
@@ -3515,6 +3521,15 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherLayers.cpp">
       <Filter>CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherOverlay.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.cpp">
+      <Filter>CoW\Modules\WeatherDebug</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

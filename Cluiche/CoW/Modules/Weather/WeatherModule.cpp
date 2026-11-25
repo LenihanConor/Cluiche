@@ -8,6 +8,7 @@
 #include <Shared/World/WorldSimNames.h>
 #include <DiaCore/FilePath/PathStore.h>
 
+#include <cstdio>
 #include <fstream>
 #include <sstream>
 
@@ -117,6 +118,8 @@ void WeatherModule::OnConfigure(const char* configJson)
     mDevReloadGiven = false;
     mSidecarRef = "json.weather_parameters_schema";
     mSpinupWeeks = Weather::kDefaultSpinupWeeks;
+    mOverlayConfig = Weather::WindOverlayConfig();
+    mOverlayConfigValid = true;
 
     auto fail = [this](const char* key, const char* reason) {
         mConfigOk = false;
@@ -130,6 +133,22 @@ void WeatherModule::OnConfigure(const char* configJson)
     Json::Reader reader;
     if (!reader.parse(configJson, root) || !root.isObject()) { fail("config", "not a JSON object"); return; }
 
+    if (root.isMember("wind_overlay"))
+    {
+        // An invalid overlay block never stops the module: Warning naming the key, defaults used.
+        Weather::WindOverlayConfig parsed;
+        Weather::ConfigError err;
+        if (Weather::ValidateWindOverlayConfig(root["wind_overlay"], parsed, err))
+        {
+            mOverlayConfig = parsed;
+        }
+        else
+        {
+            mOverlayConfigValid = false;
+            DIA_LOG_WARNING(Weather::kLogChannel, "WTH: wind_overlay config invalid at '%s': %s; using the defaults",
+                            err.key.AsCStr(), err.message.AsCStr());
+        }
+    }
     if (root.isMember("spinup_weeks"))
     {
         const Json::Value& v = root["spinup_weeks"];
@@ -407,6 +426,11 @@ void WeatherModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     mWatcher.Update();
     mStage.Update();
     TryRegisterLayers();
+#ifdef DIA_DEBUG
+    // The schema service stream publishes after start: hand it to the overlay when it appears (ramp resolves at next draw).
+    if (!mUseTestHosts && mOverlay.IsRegistered() && mSchemaReader.IsConnected() && mSchemaReader.IsAvailable())
+        mOverlay.SetSchema(&mSchemaReader.Get());
+#endif
 }
 
 void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
@@ -449,7 +473,30 @@ void WeatherModule::TryRegisterLayers()
     }
     if (registry == nullptr || grid == nullptr) { return; }
     mLayersPending = false;
-    if (mLayers.Register(*registry, grid, mLayerSource))
+    const char* failed = nullptr;
+    char overlayId[64];
+    if (!mLayers.Register(*registry, grid, mLayerSource))
+    {
+        failed = mLayers.FailedLayerId();
+    }
+    else if (!mDetails.Register(*registry, grid))
+    {
+        failed = WeatherDebug::WeatherCellDetails::kProviderName;   // the registration logged the Error
+    }
+#ifdef DIA_DEBUG
+    else
+    {
+        if (!mUseTestHosts && mSchemaReader.IsConnected() && mSchemaReader.IsAvailable())
+            mOverlay.SetSchema(&mSchemaReader.Get());
+        if (!mOverlay.Register(*registry, grid, mOverlayConfig))
+        {
+            std::snprintf(overlayId, sizeof(overlayId), "%s", World::LayerId(World::kWeather, "wind").c_str());
+            failed = overlayId;
+        }
+    }
+#endif
+    (void)overlayId;
+    if (failed == nullptr)
     {
         if (mLayersDegraded) { mStage.ClearDegradedCause(); }
         mLayersDegraded = false;
@@ -457,7 +504,7 @@ void WeatherModule::TryRegisterLayers()
     else
     {
         mLayersDegraded = true;
-        mStage.ReportDegradedCause(mLayers.FailedLayerId());
+        mStage.ReportDegradedCause(failed);
     }
 }
 
@@ -490,6 +537,11 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
         mWorldStep->UnregisterStage(StageId());
     mWatcher.Stop();
     UnregisterSaveParticipant();
+#ifdef DIA_DEBUG
+    mOverlay.Unregister();
+    mOverlay.SetSchema(nullptr);
+#endif
+    mDetails.Unregister();
     mLayers.Unregister();
     mCellFields.Clear();
     mLayersPending = false;
