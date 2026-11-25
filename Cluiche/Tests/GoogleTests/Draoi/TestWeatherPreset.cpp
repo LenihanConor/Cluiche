@@ -787,3 +787,48 @@ TEST(WeatherPresetSelectors, EmptyUsedSelectorIsDetectedByName)
     ASSERT_TRUE(q.selectors.Resolve(wet.fields, topo, se));
     EXPECT_EQ("", FirstEmptyUsedSelector(q));
 }
+
+// ---- Row 21 edges: missing biome tag, selector-count cap ----
+namespace
+{
+    std::string SelectorDoc(const std::string& selectors)
+    {
+        return std::string(R"({"format":"cow.weather_preset","version":1,"name":"edge","season":"Summer",)") + selectors +
+               R"(,"fills":[],"forcings":[]})";
+    }
+}
+
+TEST(WeatherPresetEdges, SelectorNamingAMissingBiomeTagIsRejectedNamingTheSelector)
+{
+    const WT::CoastRange coast = WT::MakeCoastRange(40, 24);
+    WeatherPreset p = Sentinel();
+    PresetError err;
+    EXPECT_FALSE(LoadWeatherPreset(Parse(SelectorDoc(
+        R"("selectors":{"ghosts":{"op":"==","slot":"biome","field":"tag.no_such_tag","value":1}})")), *coast.fields, p, err));
+    EXPECT_TRUE(Names(err, "selectors.ghosts"));
+    ExpectUntouched(p);
+}
+
+TEST(WeatherPresetEdges, SelectorCountCapIsThirtyTwoDeclaredSelectors)
+{
+    const WT::CoastRange coast = WT::MakeCoastRange(40, 24);
+    const Dia::Geometry2D::HexTopology topo(40, 24);
+    for (int count : { 32, 33 })
+    {
+        SCOPED_TRACE(count);
+        std::string selectors = "\"selectors\":{";
+        for (int i = 0; i < count; ++i)
+            selectors += (i ? "," : "") + std::string("\"s") + std::to_string(i) +
+                         "\":{\"op\":\">=\",\"slot\":\"terrain\",\"field\":\"elevation\",\"value\":0.5}";
+        selectors += "}";
+        WeatherPreset p;
+        PresetError err;
+        bool accepted = LoadWeatherPreset(Parse(SelectorDoc(selectors)), *coast.fields, p, err);
+        if (accepted)
+        {
+            SelectorError se;
+            accepted = p.selectors.Resolve(*coast.fields, topo, se);
+        }
+        EXPECT_EQ(count == 32, accepted) << err.key.AsCStr() << ": " << err.reason.AsCStr();
+    }
+}

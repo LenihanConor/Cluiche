@@ -612,3 +612,242 @@ TEST(WeatherPresetApplyForcings, InlandAndSeawardResolveToTheInlandDirectionAndI
     EXPECT_NEAR((30.0f + 60.0f * inland) * kPiF / 180.0f, f.sim.LiveForcings()[0u].value, 1e-4f);
     EXPECT_NEAR((30.0f + 60.0f * seaward) * kPiF / 180.0f, f.sim.LiveForcings()[1u].value, 1e-4f);
 }
+
+// ---- Row 21: edge cases and AC 20 timing ----
+#include <chrono>
+#include <cstdio>
+
+namespace
+{
+    std::string CellBandSelector(const char* name, float elevation, float latitude)
+    {
+        auto band = [](const char* field, float v)
+        {
+            return std::string("{\"op\":\"and\",\"conditions\":[{\"op\":\">=\",\"slot\":\"terrain\",\"field\":\"") + field +
+                   "\",\"value\":" + std::to_string(v - 0.0005f) + "},{\"op\":\"<=\",\"slot\":\"terrain\",\"field\":\"" + field +
+                   "\",\"value\":" + std::to_string(v + 0.0005f) + "}]}";
+        };
+        return std::string("\"selectors\":{\"") + name + "\":{\"op\":\"and\",\"conditions\":[" + band("elevation", elevation) +
+               "," + band("latitude", latitude) + "]}}";
+    }
+
+    void FillAll(WeatherPreset& p, float moisture, ForcingKind kind)
+    {
+        p.fills.Reserve(1);
+        PresetFill fill;
+        fill.field = WeatherField::Moisture;
+        fill.value = moisture;
+        fill.selector = 0;
+        p.fills.Add(fill);
+        p.forcings.Reserve(1);
+        PresetForcing pf;
+        pf.kind = kind;
+        pf.selector = 0;
+        pf.value = 0.3f;
+        pf.weeks = 3;
+        p.forcings.Add(pf);
+    }
+}
+
+TEST(WeatherPresetApplyEdges, SelectorMatchingEveryCellFillsAndForcesEveryCell)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", R"({"field":"moisture","value":0.33,"where":"all"})",
+                                  R"({"kind":"PressureHold","where":"all","value":0.3,"weeks":3})"), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    for (uint32_t c = 0; c < f.N(); ++c) ASSERT_FLOAT_EQ(0.33f, f.sim.Fields().moisture[c]) << c;
+    ASSERT_EQ(1u, f.sim.CellSetCount());
+    EXPECT_EQ(f.N(), f.sim.LiveCellSets().counts[0]);
+}
+
+TEST(WeatherPresetApplyEdges, SelectorMatchingOneCellTouchesOnlyThatCell)
+{
+    Fix f, reference;
+    const uint32_t cell = 7 * 40 + f.coast.ridgeColumn;
+    const std::string selectors = CellBandSelector("one", f.coast.terrain.elevation[cell], f.coast.terrain.latitude[cell]);
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", R"({"field":"moisture","value":0.91,"where":"one"})",
+                                  R"({"kind":"PressureHold","where":"one","value":0.3,"weeks":3})", selectors), p));
+    const int sel = p.selectors.FindSelector(Dia::Core::StringCRC("one"));
+    ASSERT_GE(sel, 0);
+    ASSERT_EQ(1u, p.selectors.ResolvedCount(sel));
+    ASSERT_EQ(cell, p.selectors.ResolvedCells(sel)[0]);
+    ASSERT_TRUE(f.Apply(p).ok);
+    ASSERT_TRUE(reference.sim.Reseed(Season::Summer, reference.params, WT::TestRegistry()));
+    for (uint32_t c = 0; c < f.N(); ++c)
+        ASSERT_FLOAT_EQ(c == cell ? 0.91f : reference.sim.Fields().moisture[c], f.sim.Fields().moisture[c]) << c;
+    ASSERT_EQ(1u, f.sim.CellSetCount());
+    EXPECT_EQ(1u, f.sim.LiveCellSets().counts[0]);
+}
+
+TEST(WeatherPresetApplyEdges, PresetWithNoFillsAndNoForcingsIsJustTheSeasonSeed)
+{
+    Fix f, reference;
+    f.StepWeeks(6);
+    WeatherForcing old;
+    old.kind = ForcingKind::PressureHold;
+    old.cell = 2;
+    old.value = 0.6f;
+    old.weeksRemaining = 20;
+    ASSERT_TRUE(f.sim.AddForcing(old));
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Winter", "", ""), p));
+    const PresetResult r = f.Apply(p);
+    ASSERT_TRUE(r.ok);
+    EXPECT_EQ(Season::Winter, r.season);
+    ASSERT_TRUE(reference.sim.Reseed(Season::Winter, reference.params, WT::TestRegistry()));
+    EXPECT_TRUE(WT::SameFields(reference.sim.Fields(), f.sim.Fields()));
+    EXPECT_EQ(0u, f.sim.ForcingCount());
+    EXPECT_EQ(0u, f.sim.CellSetCount());
+    EXPECT_EQ(0u, f.sim.GetCommittedWeek());
+}
+
+TEST(WeatherPresetApplyEdges, NoForcingsClearsEarlierForcingsAndCellSets)
+{
+    Fix f;
+    WeatherPreset first, second;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("high", "270", 0) + "," + Wind("ocean", "90", 0)), first));
+    ASSERT_TRUE(f.Apply(first).ok);
+    ASSERT_EQ(2u, f.sim.ForcingCount());
+    ASSERT_EQ(2u, f.sim.CellSetCount());
+    ASSERT_TRUE(f.Load(PresetText("Summer", R"({"field":"moisture","value":0.4,"where":"all"})", ""), second));
+    ASSERT_TRUE(f.Apply(second).ok);
+    EXPECT_EQ(0u, f.sim.ForcingCount());
+    EXPECT_EQ(0u, f.sim.CellSetCount());
+}
+
+TEST(WeatherPresetApplyEdges, SameFieldFilledTwiceOnTheSameSelectorLastFillWins)
+{
+    Fix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", R"({"field":"moisture","value":0.1,"where":"high"},{"field":"moisture","value":0.7,"where":"high"})", ""), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    const int sel = p.selectors.FindSelector(Dia::Core::StringCRC("high"));
+    ASSERT_GE(sel, 0);
+    ASSERT_GT(p.selectors.ResolvedCount(sel), 0u);
+    for (uint32_t i = 0; i < p.selectors.ResolvedCount(sel); ++i)
+        EXPECT_FLOAT_EQ(0.7f, f.sim.Fields().moisture[p.selectors.ResolvedCells(sel)[i]]);
+}
+
+TEST(WeatherPresetApplyEdges, TwoForcingSelectorsWithIdenticalCellsRegisterTwoSets)
+{
+    Fix f;
+    const std::string selectors =
+        R"("selectors":{"a":{"op":">=","slot":"terrain","field":"elevation","value":0.0},)"
+        R"("b":{"op":">=","slot":"terrain","field":"elevation","value":0.0}})";
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "",
+        R"({"kind":"PressureHold","where":"a","value":0.3,"weeks":3},{"kind":"Rain","where":"b","value":0.4,"weeks":3})", selectors), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+    ASSERT_EQ(2u, f.sim.CellSetCount());
+    EXPECT_EQ(f.N(), f.sim.LiveCellSets().counts[0]);
+    EXPECT_EQ(f.N(), f.sim.LiveCellSets().counts[1]);
+    EXPECT_NE(f.sim.LiveForcings()[0u].cellSet, f.sim.LiveForcings()[1u].cellSet);
+}
+
+TEST(WeatherPresetApplyEdges, OneCellWideTerrainAppliesAndSteps)
+{
+    WT::HexTerrainOptions opt;
+    opt.waterColumns = 1;
+    WeatherTerrain t = WT::MakeHexTerrain(1, 6, opt);   // all water; make only row 0 water
+    for (uint32_t i = 1; i < 6; ++i) t.waterSource[i] = WaterSource::None;
+    const WeatherParameters params = WT::MakeTestParams();
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(t, params, WT::TestRegistry()));
+
+    WeatherPreset p;
+    FillAll(p, 0.5f, ForcingKind::PressureHold);
+    p.season = Season::Summer;
+    Draoi::HexWorld::WorldCellFields fields;
+    Draoi::HexWorld::SelectorError se;
+    ASSERT_TRUE(p.selectors.Resolve(fields, Dia::Geometry2D::HexTopology(1, 6), se)) << se.reason.AsCStr();
+    ASSERT_TRUE(ApplyPreset(sim, p, params, WT::TestRegistry(), p.selectors).ok);
+    for (uint32_t c = 0; c < 6; ++c) EXPECT_FLOAT_EQ(0.5f, sim.Fields().moisture[c]);
+    EXPECT_EQ(1u, sim.ForcingCount());
+
+    Dia::ParallelExecutor::SerialExecutor serial;
+    HydrologyInputs hydro;
+    InfluenceSnapshot influences;
+    for (uint32_t w = 0; w < 4; ++w)
+        sim.Step(params, Season::Summer, w, WT::TestRegistry(), nullptr, hydro, influences, serial);
+    for (uint32_t c = 0; c < 6; ++c) EXPECT_TRUE(std::isfinite(sim.Fields().moisture[c])) << c;
+}
+
+TEST(WeatherPresetApplyEdges, PresetReplacesASimulationHoldingSixtyThreeOrSixtyFourForcings)
+{
+    for (uint32_t held : { 63u, 64u })
+    {
+        SCOPED_TRACE(held);
+        Fix f;
+        for (uint32_t i = 0; i < held; ++i)
+        {
+            WeatherForcing old;
+            old.kind = ForcingKind::PressureHold;
+            old.cell = i;
+            old.value = 0.5f;
+            old.weeksRemaining = 30;
+            ASSERT_TRUE(f.sim.AddForcing(old));
+        }
+        ASSERT_EQ(held, f.sim.ForcingCount());
+        WeatherPreset p;
+        ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("high", "270", 0) + "," + Wind("ocean", "90", 4)), p));
+        ASSERT_TRUE(f.Apply(p).ok);
+        EXPECT_EQ(2u, f.sim.ForcingCount());   // the apply clears first, so the held count never counts against the cap
+    }
+}
+
+TEST(WeatherPresetApplyEdges, InlandDirectionWithWaterInOneCornerOnlyMatchesTheHelper)
+{
+    Fix f;
+    WeatherTerrain corner = f.coast.terrain;
+    for (uint32_t i = 0; i < corner.waterSource.Size(); ++i) corner.waterSource[i] = i == 0 ? WaterSource::Ocean : WaterSource::None;
+    ASSERT_TRUE(f.sim.Initialise(corner, f.params, WT::TestRegistry()));
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(PresetText("Summer", "", Wind("all", "inland", 4)), p));
+    ASSERT_TRUE(f.Apply(p).ok);
+
+    std::vector<uint8_t> water(f.N(), 0);
+    water[0] = 1;
+    uint8_t dir = 99;
+    ASSERT_TRUE(ResolveInlandDirectionFromWater(f.topo, water.data(), p.selectors.ResolvedCells(0), p.selectors.ResolvedCount(0),
+                                                InlandKind::Inland, dir));
+    ASSERT_EQ(1u, f.sim.ForcingCount());
+    EXPECT_NEAR((30.0f + 60.0f * dir) * kPiF / 180.0f, f.sim.LiveForcings()[0u].value, 1e-4f);
+}
+
+// AC 20: ApplyPreset at Large (104 x 64 = 6,656 cells). Reported, never asserted: Debug is not the 5 ms Release target.
+TEST(WeatherPresetApply, ApplyAtLargeTimingReported)
+{
+    constexpr uint32_t W = 104, H = 64;
+    WT::CoastRange coast = WT::MakeCoastRange(W, H);
+    const WeatherParameters params = WT::MakeTestParams();
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(coast.terrain, params, WT::TestRegistry()));
+    const Dia::Geometry2D::HexTopology topo(W, H);
+
+    const std::string text = PresetText("Autumn",
+        R"({"field":"moisture","value":0.8,"where":"ocean"},{"field":"snowPack","value":0.0,"where":"all"})",
+        R"({"kind":"PressureHold","where":"high","value":0.2,"weeks":6},)" + Wind("high", "inland", 6));
+    WeatherPreset p;
+    PresetError err;
+    ASSERT_TRUE(LoadWeatherPreset(ParseJson(text), *coast.fields, p, err)) << err.reason.AsCStr();
+
+    using Clock = std::chrono::steady_clock;
+    constexpr int kRuns = 5;
+    double resolveMs = 0.0, applyMs = 0.0;
+    for (int i = 0; i < kRuns; ++i)
+    {
+        SelectorError se;
+        const auto t0 = Clock::now();
+        ASSERT_TRUE(p.selectors.Resolve(*coast.fields, topo, se)) << se.reason.AsCStr();
+        const auto t1 = Clock::now();
+        const PresetResult r = ApplyPreset(sim, p, params, WT::TestRegistry(), p.selectors);
+        const auto t2 = Clock::now();
+        ASSERT_TRUE(r.ok) << r.error.reason.AsCStr();
+        resolveMs += std::chrono::duration<double, std::milli>(t1 - t0).count() / kRuns;
+        applyMs += std::chrono::duration<double, std::milli>(t2 - t1).count() / kRuns;
+    }
+    std::printf("[ TIMING  ] ApplyPreset on %ux%u (%u cells), Debug: apply %.3f ms avg of %d, selector resolve %.3f ms avg (target < 5 ms Release, not gated)\n",
+                W, H, W * H, applyMs, kRuns, resolveMs);
+}
