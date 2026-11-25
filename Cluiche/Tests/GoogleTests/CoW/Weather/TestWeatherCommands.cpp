@@ -451,28 +451,6 @@ TEST_F(WeatherCommandParseTest, NonNumericFieldReturnsFalse)
 
 // ---- AC 15: Forcing builders ---------------------------------------------------------------------------------------
 
-TEST_F(WeatherCommandParseTest, BuildForcingsFromStormCreatesTwo)
-{
-    WeatherCommand cmd;
-    cmd.kind = WeatherCommandKind::ForceStorm;
-    cmd.cell = 5;
-    cmd.intensity = 0.8f;
-    cmd.weeks = 10;
-
-    WeatherForcing forcings[4];
-    uint32_t count = BuildForcingsFromCommand(cmd, forcings, 4);
-
-    EXPECT_EQ(2u, count);
-    EXPECT_EQ(ForcingKind::PressureHold, forcings[0].kind);
-    EXPECT_EQ(5u, forcings[0].cell);
-    EXPECT_FLOAT_EQ(0.3f * (1.0f - 0.8f), forcings[0].value);
-    EXPECT_EQ(10u, forcings[0].weeksRemaining);
-    EXPECT_EQ(ForcingKind::MoistureHold, forcings[1].kind);
-    EXPECT_EQ(5u, forcings[1].cell);
-    EXPECT_FLOAT_EQ(0.6f + 0.4f * 0.8f, forcings[1].value);
-    EXPECT_EQ(10u, forcings[1].weeksRemaining);
-}
-
 TEST_F(WeatherCommandParseTest, BuildForcingsFromHighPressureCreatesTwo)
 {
     WeatherCommand cmd;
@@ -547,30 +525,6 @@ TEST_F(WeatherCommandParseTest, BuildForcingsFromWindSetRegionReturnsZero)
 
 // ---- AC 13, 19: Queued sink ----------------------------------------------------------------------------------------
 
-TEST_F(WeatherCommandSinkTest, QueuedSinkStormQueuesAtNextCapture)
-{
-    QueuedSink sink(stage);
-    WeatherCommand cmd;
-    cmd.kind = WeatherCommandKind::ForceStorm;
-    cmd.cell = 5;
-    cmd.intensity = 0.8f;
-    cmd.weeks = 10;
-
-    const uint32_t beforeCount = stage.QueueCount();
-    auto result = sink.Apply(cmd);
-    EXPECT_TRUE(result.success) << result.message.AsCStr();
-    EXPECT_EQ(beforeCount + 2, stage.QueueCount());   // storm = 2 forcings
-
-    // Not applied yet
-    const auto* sim = stage.ReadableSim();
-    ASSERT_NE(nullptr, sim);
-    EXPECT_EQ(0u, sim->ForcingCount());
-
-    // After step, applied
-    Step(0);
-    EXPECT_EQ(2u, sim->ForcingCount());
-}
-
 TEST_F(WeatherCommandSinkTest, QueuedSinkWindSetRegionQueuesOneForcing)
 {
     QueuedSink sink(stage);
@@ -633,12 +587,6 @@ TEST_F(WeatherCommandSinkTest, DirectAndQueuedSinksGiveIdenticalResults)
     RefSim ref(Snapshot());
     ASSERT_TRUE(Matches(ref));   // same starting state, so any later difference is the sinks'
 
-    WeatherCommand storm;
-    storm.kind = WeatherCommandKind::ForceStorm;
-    storm.cell = 5;
-    storm.intensity = 0.8f;
-    storm.weeks = 10;
-
     WeatherCommand wind;
     wind.kind = WeatherCommandKind::WindSet;
     wind.cell = 3;
@@ -660,8 +608,8 @@ TEST_F(WeatherCommandSinkTest, DirectAndQueuedSinksGiveIdenticalResults)
     DirectSink directSink(ref.sim);
     QueuedSink queuedSink(stage);
 
-    // Week 0: storm + wind + region, then step.
-    for (const WeatherCommand* cmd : { &storm, &wind, &region })
+    // Week 0: wind + region, then step.
+    for (const WeatherCommand* cmd : { &wind, &region })
     {
         ASSERT_TRUE(directSink.Apply(*cmd).success);
         ASSERT_TRUE(queuedSink.Apply(*cmd).success);

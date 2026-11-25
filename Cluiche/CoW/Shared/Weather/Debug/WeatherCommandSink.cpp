@@ -14,7 +14,6 @@ SinkResult QueuedSink::Apply(const WeatherCommand& cmd)
 
     switch (cmd.kind)
     {
-        case WeatherCommandKind::ForceStorm:
         case WeatherCommandKind::ForceHighPressure:
         case WeatherCommandKind::ForceRain:
         case WeatherCommandKind::WindSet:
@@ -77,7 +76,6 @@ SinkResult DirectSink::Apply(const WeatherCommand& cmd)
 
     switch (cmd.kind)
     {
-        case WeatherCommandKind::ForceStorm:
         case WeatherCommandKind::ForceHighPressure:
         case WeatherCommandKind::ForceRain:
         case WeatherCommandKind::WindSet:

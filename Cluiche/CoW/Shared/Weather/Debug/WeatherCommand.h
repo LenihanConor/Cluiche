@@ -110,13 +110,12 @@ struct WeatherCommandContext
 bool ParseWeatherCommand(WeatherVerb verb, const Json::Value& args, const WeatherCommandContext& ctx,
                          WeatherCommand& out, CommandError& err);
 
-// Builds WeatherForcings from a parsed command (storm, high_pressure, rain, wind set/set_region). One forcing per cell
+// Builds WeatherForcings from a parsed command (high_pressure, rain, wind set/set_region). One forcing per cell
 // (wind set) or the selector's cells (wind set_region) or one forcing + affected cells (storm with radius, etc.).
 // Returns the count of forcings built (0-N). forcingsOut must have room for at least maxForcings entries.
 // AC 15: mappings.
 //
-// Mappings (interim until Feature 7 Influence exists):
-//  - storm (interim): PressureHold value=0.3*(1-intensity) + MoistureHold value=0.6+0.4*intensity, weeks, cell
+// Mappings (storm is not built here: `force storm` adds a book influence, not holds):
 //  - high_pressure: PressureHold value=0.7+0.3*intensity + MoistureHold value=0.3*(1-intensity), weeks, cell
 //  - rain: Rain value=amount, weeks=1, cell
 //  - wind set: WindOverride value=radians value2=speed weeksRemaining=0 (until cleared), cell

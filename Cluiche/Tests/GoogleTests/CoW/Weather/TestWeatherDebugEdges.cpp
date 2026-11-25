@@ -474,12 +474,6 @@ TEST_F(WeatherDebugEdgesCommandsTest, DirectAndQueuedSinksStayIdenticalOverHighP
     wind.radians = 4.0f;
     wind.speed = 0.9f;
 
-    WeatherCommand storm;
-    storm.kind = WeatherCommandKind::ForceStorm;
-    storm.cell = 40;
-    storm.intensity = 0.6f;
-    storm.weeks = 6;
-
     WeatherCommand clear;
     clear.kind = WeatherCommandKind::WindClear;
 
@@ -495,7 +489,6 @@ TEST_F(WeatherDebugEdgesCommandsTest, DirectAndQueuedSinksStayIdenticalOverHighP
     Step(0);
     EXPECT_TRUE(Matches(ref)) << "week 0";
     both(wind);
-    both(storm);
     ref.Live(7);
     Step(7);
     EXPECT_TRUE(Matches(ref)) << "week 1";

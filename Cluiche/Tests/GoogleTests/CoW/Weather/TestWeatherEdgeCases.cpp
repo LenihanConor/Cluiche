@@ -272,16 +272,20 @@ TEST_F(EdgeTest, WorldFailureWhileAStepIsInFlightDropsTheSimsAtCommitWithoutPubl
     EXPECT_TRUE(SameAs(ref));
 }
 
-// Entries queued while a step is in flight wait for the next Capture and then apply to the new world's step.
-TEST_F(EdgeTest, EntriesQueuedDuringADiscardedStepApplyToTheNextValidStep)
+// A new world revision clears the mutation queue (ClearQueue in OnWorldGenerationComplete), so an entry queued before
+// it is dropped; an entry queued after the discarded step applies to the next valid step.
+TEST_F(EdgeTest, EntriesQueuedBeforeANewWorldAreDroppedAndLaterEntriesApplyToTheNextValidStep)
 {
     ASSERT_TRUE(Load());
     SpinUp(1);
     stage.Capture(static_cast<Dia::DeferredStep::StepKey>(7));
     ASSERT_TRUE(stage.QueueParameterSet("solar.cloud_albedo", 0.5f, err));
+    EXPECT_EQ(1u, stage.QueueCount());
     stage.OnWorldComplete(2);
+    EXPECT_EQ(0u, stage.QueueCount());
     stage.Run(exec);
     stage.Commit();   // discarded
+    ASSERT_TRUE(stage.QueueParameterSet("solar.cloud_albedo", 0.5f, err));
     EXPECT_EQ(1u, stage.QueueCount());
     RunAllJobs();
     ASSERT_TRUE(stage.IsReadyForRevision(2));

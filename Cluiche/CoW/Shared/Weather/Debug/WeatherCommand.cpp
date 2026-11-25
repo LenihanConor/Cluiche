@@ -460,23 +460,6 @@ uint32_t BuildForcingsFromCommand(const WeatherCommand& cmd, Draoi::HexWorld::We
 
     switch (cmd.kind)
     {
-        case WeatherCommandKind::ForceStorm:
-        {
-            // Storm (interim until Feature 7): PressureHold + MoistureHold at the centre cell.
-            // Note: Feature 7 will add AddInfluence instead; see spec.
-            if (count + 2 > maxForcings) { return count; }
-            forcingsOut[count].kind = ForcingKind::PressureHold;
-            forcingsOut[count].cell = cmd.cell;
-            forcingsOut[count].value = 0.3f * (1.0f - cmd.intensity);
-            forcingsOut[count].weeksRemaining = cmd.weeks;
-            ++count;
-            forcingsOut[count].kind = ForcingKind::MoistureHold;
-            forcingsOut[count].cell = cmd.cell;
-            forcingsOut[count].value = 0.6f + 0.4f * cmd.intensity;
-            forcingsOut[count].weeksRemaining = cmd.weeks;
-            ++count;
-            break;
-        }
         case WeatherCommandKind::ForceHighPressure:
         {
             // High pressure: PressureHold + MoistureHold
