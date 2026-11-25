@@ -35,6 +35,15 @@ public:
     bool Initialise(const WeatherTerrain& terrain, const WeatherParameters& params, const BiomeRegistry& registry,
                     const SeasonalBaselineInput* baseline = nullptr);
 
+    // Re-seeds the committed fields for `season` exactly as Initialise seeds them (same SeedFields, owned terrain), clears
+    // the working set, resets the committed week to 0 and the totals and handoff to fresh. Forcings and cell sets are
+    // kept (see ClearForcings). False, nothing changes, before Initialise or when `baseline` is not one entry per cell.
+    // No allocation. Call only when no step is in flight (between Commit and the next Capture).
+    bool Reseed(Season season, const WeatherParameters& params, const BiomeRegistry& registry,
+                const SeasonalBaselineInput* baseline = nullptr);
+    // Removes every forcing of every kind; cell sets stay. No allocation. Call only when no step is in flight.
+    void ClearForcings();
+
     bool                  IsInitialised() const { return mInitialised; }
     // The committed fields (what the rest of the game reads). Unchanged between Capture and Commit.
     const WeatherFields&  Fields() const { return mBuffers[mCommittedIndex]; }

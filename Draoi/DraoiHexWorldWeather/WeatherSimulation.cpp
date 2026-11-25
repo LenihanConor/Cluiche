@@ -196,6 +196,36 @@ void WeatherSimulation::BuildGridTables()
     mProfile = WeatherStepProfile();
 }
 
+bool WeatherSimulation::Reseed(Season season, const WeatherParameters& params, const BiomeRegistry& registry,
+                               const SeasonalBaselineInput* baseline)
+{
+    if (!mInitialised)
+    {
+        DIA_LOG_WARNING("Weather", "WeatherSimulation: Reseed ignored, not initialised");
+        return false;
+    }
+    const uint32_t n = mTerrain.width * mTerrain.height;
+    if (baseline != nullptr && baseline->temperature.Size() != n)
+    {
+        DIA_LOG_ERROR("Weather", "WeatherSimulation: Reseed rejected, baseline has %u entries for %u cells",
+                      baseline->temperature.Size(), n);
+        return false;
+    }
+
+    SeedFields(season, mTerrain, params, registry, baseline, mBuffers[mCommittedIndex]);
+    mBuffers[1 - mCommittedIndex].Resize(n);
+    mHandoff.Resize(n);
+    mCommittedWeek = 0;
+    mTotals = WeatherGridTotals();
+    mCommittedTotals = WeatherGridTotals();
+    return true;
+}
+
+void WeatherSimulation::ClearForcings()
+{
+    while (mForcings.Size() > 0) mForcings.Remove();
+}
+
 bool WeatherSimulation::SetOrographicFactor(const Dia::Core::Containers::DynamicArray<float>& factor)
 {
     if (!mInitialised || factor.Size() != mPendingOrographic.Size())

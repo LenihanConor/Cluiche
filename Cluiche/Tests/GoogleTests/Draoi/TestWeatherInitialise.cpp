@@ -6,6 +6,8 @@
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
+#include <DiaParallelExecutor/SerialExecutor.h>
+
 #include <cstring>
 
 namespace
@@ -375,4 +377,121 @@ TEST(WeatherInitialise, BaselineInputIgnoresTheBiomeArray)
     ASSERT_TRUE(sim.Initialise(t, MakeParams(), Reg(), &in));
     EXPECT_FLOAT_EQ(sim.Fields().temperature[0], Clamp01(0.7f * (1.0f - kCooling * t.latitude[0])));
     EXPECT_FLOAT_EQ(sim.Fields().temperature[1], Clamp01(0.7f * (1.0f - kCooling * t.latitude[1])));
+}
+
+// ---- Reseed / ClearForcings (presets-and-regression task 8) -------------------------------------------------------
+
+namespace
+{
+    void StepWeeks(WeatherSimulation& sim, uint32_t weeks)
+    {
+        HydrologyInputs   hydro;
+        InfluenceSnapshot influences;
+        Dia::ParallelExecutor::SerialExecutor serial;
+        const WeatherParameters p = MakeParams();
+        for (uint32_t w = 0; w < weeks; ++w) sim.Step(p, Season::Spring, w, Reg(), nullptr, hydro, influences, serial);
+    }
+}
+
+TEST(WeatherInitialise, ReseedSpringAfterStepsEqualsAFreshInitialise)
+{
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    StepWeeks(sim, 20);
+    ASSERT_GT(sim.GetCommittedWeek(), 0u);
+
+    ASSERT_TRUE(sim.Reseed(Season::Spring, MakeParams(), Reg()));
+
+    WeatherSimulation fresh;
+    ASSERT_TRUE(fresh.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    EXPECT_TRUE(SameFields(sim.Fields(), fresh.Fields()));
+    EXPECT_EQ(sim.GetCommittedWeek(), 0u);
+}
+
+TEST(WeatherInitialise, ReseedWinterUsesTheWinterTable)
+{
+    const WeatherTerrain t = MakeTerrain();
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(t, MakeParams(), Reg()));
+    StepWeeks(sim, 5);
+    ASSERT_TRUE(sim.Reseed(Season::Winter, MakeParams(), Reg()));
+    for (uint32_t i = 0; i < 24; ++i)
+        EXPECT_FLOAT_EQ(sim.Fields().temperature[i], Clamp01(TableValue(3, t.biome[i]) * (1.0f - kCooling * t.latitude[i]))) << "cell " << i;
+
+    WeatherSimulation other;
+    ASSERT_TRUE(other.Initialise(t, MakeParams(), Reg()));
+    ASSERT_TRUE(other.Reseed(Season::Winter, MakeParams(), Reg()));
+    EXPECT_TRUE(SameFields(sim.Fields(), other.Fields()));
+}
+
+TEST(WeatherInitialise, ReseedZeroesPressureAnomalyAndOtherFields)
+{
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    StepWeeks(sim, 20);
+    ASSERT_TRUE(sim.Reseed(Season::Spring, MakeParams(), Reg()));
+    for (uint32_t i = 0; i < 24; ++i)
+    {
+        EXPECT_EQ(sim.Fields().pressureAnomaly[i], 0.0f);
+        EXPECT_EQ(sim.Fields().snowPack[i], 0.0f);
+        EXPECT_EQ(sim.Fields().precipitation[i], 0.0f);
+        EXPECT_EQ(sim.GetWorkingFields().pressureAnomaly[i], 0.0f);
+    }
+    EXPECT_EQ(sim.GetGridTotals().rainingCellCount, 0u);
+}
+
+TEST(WeatherInitialise, ReseedTwiceIsIdentical)
+{
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    StepWeeks(sim, 7);
+    ASSERT_TRUE(sim.Reseed(Season::Autumn, MakeParams(), Reg()));
+    WeatherFields first;
+    first.Resize(24);
+    for (uint32_t i = 0; i < 24; ++i) first.temperature[i] = sim.Fields().temperature[i];
+    ASSERT_TRUE(sim.Reseed(Season::Autumn, MakeParams(), Reg()));
+    for (uint32_t i = 0; i < 24; ++i) EXPECT_EQ(sim.Fields().temperature[i], first.temperature[i]);
+}
+
+TEST(WeatherInitialise, ReseedRejectsWrongSizedBaselineWithoutChange)
+{
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    StepWeeks(sim, 3);
+    const uint64_t week = sim.GetCommittedWeek();
+    SeasonalBaselineInput in;
+    in.temperature.Reserve(5);
+    for (uint32_t i = 0; i < 5; ++i) in.temperature.Add(0.5f);
+    EXPECT_FALSE(sim.Reseed(Season::Spring, MakeParams(), Reg(), &in));
+    EXPECT_EQ(sim.GetCommittedWeek(), week);
+}
+
+TEST(WeatherInitialise, ReseedBeforeInitialiseReturnsFalse)
+{
+    WeatherSimulation sim;
+    EXPECT_FALSE(sim.Reseed(Season::Spring, MakeParams(), Reg()));
+    EXPECT_FALSE(sim.IsInitialised());
+}
+
+TEST(WeatherInitialise, ClearForcingsEmptiesForcingsAndKeepsCellSets)
+{
+    WeatherSimulation sim;
+    ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
+    Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Add(1u); cells.Add(2u);
+    const CellSetHandle h = sim.RegisterCellSet(cells);
+    ASSERT_NE(h, kNoCellSet);
+
+    WeatherForcing a;
+    a.kind = ForcingKind::Rain; a.cell = 3; a.weeksRemaining = 4; a.value = 0.5f;
+    WeatherForcing b;
+    b.kind = ForcingKind::WindOverride; b.cellSet = h; b.value = 1.0f; b.value2 = 0.5f;
+    ASSERT_TRUE(sim.AddForcing(a));
+    ASSERT_TRUE(sim.AddForcing(b));
+    ASSERT_EQ(sim.ForcingCount(), 2u);
+
+    sim.ClearForcings();
+    EXPECT_EQ(sim.ForcingCount(), 0u);
+    EXPECT_EQ(sim.CellSetCount(), 1u);
+    EXPECT_TRUE(sim.AddForcing(a));
 }
