@@ -1434,6 +1434,8 @@
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\StormDetector.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\DroughtDetector.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\ExplainCell.cpp" />
+    <ClCompile Include="CoW\Weather\TestWindOverlayPlan.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WindOverlayPlan.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

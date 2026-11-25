@@ -62,6 +62,7 @@
     <ClCompile Include="Shared\Weather\Debug\StormDetector.cpp" />
     <ClCompile Include="Shared\Weather\Debug\DroughtDetector.cpp" />
     <ClCompile Include="Shared\Weather\Debug\ExplainCell.cpp" />
+    <ClCompile Include="Shared\Weather\Debug\WindOverlayPlan.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -130,6 +131,7 @@
     <ClInclude Include="Shared\Weather\Debug\StormDetector.h" />
     <ClInclude Include="Shared\Weather\Debug\DroughtDetector.h" />
     <ClInclude Include="Shared\Weather\Debug\ExplainCell.h" />
+    <ClInclude Include="Shared\Weather\Debug\WindOverlayPlan.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
