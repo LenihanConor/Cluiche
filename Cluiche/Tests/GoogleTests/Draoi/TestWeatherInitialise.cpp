@@ -478,6 +478,7 @@ TEST(WeatherInitialise, ClearForcingsEmptiesForcingsAndKeepsCellSets)
     WeatherSimulation sim;
     ASSERT_TRUE(sim.Initialise(MakeTerrain(), MakeParams(), Reg()));
     Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Reserve(2);
     cells.Add(1u); cells.Add(2u);
     const CellSetHandle h = sim.RegisterCellSet(cells);
     ASSERT_NE(h, kNoCellSet);
