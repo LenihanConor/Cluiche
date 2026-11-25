@@ -636,7 +636,7 @@ private:
     void RegisterMetrics()
     {
         using Dia::Observation::Metric::MetricInfo;
-        static const MetricInfo kStepMsInfo{ "World sim step CPU", "CPU time of the last committed step", "ms" };
+        static const MetricInfo kStepMsInfo{ "World sim step time", "Wall-clock time of the last committed step (RunStep, as measured on the step worker)", "ms" };
         static const MetricInfo kDiscardedInfo{ "World sim discarded steps",
                                                 "Steps dropped because the world changed or the step was invalid", "count" };
         auto& metrics = Dia::Observation::Metric::MetricRegistry::Instance();

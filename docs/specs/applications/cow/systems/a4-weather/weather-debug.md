@@ -116,7 +116,7 @@ Emitted from the stage's `Commit` with `CellHistoryRecorder::Emit(HistoryEvent{t
 
 ### Instrumentation
 
-- **Metrics** (`MetricInfo` on each, written once per applied step on SimPU, SD-PERF-7): `cow.weather.step_ms` (total CPU of the last step, required by S-3.5 R5), `cow.weather.raining_cells`, `cow.weather.mean_moisture`.
+- **Metrics** (`MetricInfo` on each, written once per applied step on SimPU, SD-PERF-7): `cow.weather.step_ms` (wall-clock ms of the last step's `RunStep`, required by S-3.5 R5; amended 2026-11-25: the stage base measures elapsed time, not summed CPU, and the S-2.5 and S-3.5 budgets are elapsed-time budgets), `cow.weather.raining_cells`, `cow.weather.mean_moisture`.
 - **Trace/profile:** `DIA_TRACE_ZONE` on each command handler, the overlay plan and event detection; the pipeline's per-pass `DIA_PROFILE_SCOPE` already backs `info profile` (Feature 2).
 - **Health:** adds to Feature 3's: Degraded if layer, overlay or command registration fails.
 - **Logs** (`WTH`): Info on layers/commands registered, preset loaded, state exported/imported; Warning on a hotkey clash, a rejected command, a plan truncated by `max_arrows` (once per world), a history layer not tracked; Error on a registration failure.
@@ -164,7 +164,7 @@ As Placement. New messages: none (a stats struct reaches the card through the ex
 
 ### Card and instrumentation
 24. The card's strings come from the stats struct, not from a cross-thread read of module state; its description is ≤ 80 characters and its accent is a `DebugGroupAccents` constant.
-25. The three metrics register with `MetricInfo` and are written only on SimPU once per applied step; `step_ms` equals the last step's total CPU.
+25. The three metrics register with `MetricInfo` and are written only on SimPU once per applied step; `step_ms` equals the wall-clock time of the last step's `RunStep` (amended 2026-11-25; was "total CPU").
 26. In a Release build the layers, commands and metrics exist and the domain, card and overlay draw do not.
 
 ## Files Touched
