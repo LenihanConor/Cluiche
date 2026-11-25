@@ -229,6 +229,32 @@
         },
         {
             "content_hash": 0,
+            "id": "json.influence_kinds",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/influence_kinds.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.influence_kinds_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/influence_kinds.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.weather_preset_coastal_storm",
             "references": [],
             "scope": "global",

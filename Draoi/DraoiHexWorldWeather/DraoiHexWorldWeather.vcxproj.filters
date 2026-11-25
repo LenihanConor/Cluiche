@@ -10,6 +10,21 @@
     <Filter Include="TerrainFieldContribution">
       <UniqueIdentifier>{a3a66bdd-c126-4ddf-8040-f6ac59623c41}</UniqueIdentifier>
     </Filter>
+    <Filter Include="WeatherInfluence">
+      <UniqueIdentifier>{c3b227b7-6813-415e-ba43-2b2586284470}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="InfluenceKindCatalogue">
+      <UniqueIdentifier>{cf095a10-3512-43ef-bdac-65b5f25dd981}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WeatherInfluencePass">
+      <UniqueIdentifier>{8c1be3d3-50a8-48e8-a6dc-226c0fcc34b8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WeatherInfluenceCodec">
+      <UniqueIdentifier>{112bcdd2-0984-41fc-9fde-de23cba00552}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing\InfluenceTestHelpers">
+      <UniqueIdentifier>{0012854b-22f2-4159-a9b0-fb079d668716}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BiomeClassify.h" />
@@ -119,6 +134,18 @@
     <ClInclude Include="Testing\WeatherTestTerrains.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="WeatherInfluence.h">
+      <Filter>WeatherInfluence</Filter>
+    </ClInclude>
+    <ClInclude Include="InfluenceKindCatalogue.h">
+      <Filter>InfluenceKindCatalogue</Filter>
+    </ClInclude>
+    <ClInclude Include="WeatherInfluenceCodec.h">
+      <Filter>WeatherInfluenceCodec</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\InfluenceTestHelpers.h">
+      <Filter>Testing\InfluenceTestHelpers</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -174,6 +201,18 @@
     <ClCompile Include="InlandDirection.cpp" />
     <ClCompile Include="Testing\WeatherTestTerrains.cpp">
       <Filter>Testing</Filter>
+    </ClCompile>
+    <ClCompile Include="WeatherInfluence.cpp">
+      <Filter>WeatherInfluence</Filter>
+    </ClCompile>
+    <ClCompile Include="InfluenceKindCatalogue.cpp">
+      <Filter>InfluenceKindCatalogue</Filter>
+    </ClCompile>
+    <ClCompile Include="WeatherInfluencePass.cpp">
+      <Filter>WeatherInfluencePass</Filter>
+    </ClCompile>
+    <ClCompile Include="WeatherInfluenceCodec.cpp">
+      <Filter>WeatherInfluenceCodec</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

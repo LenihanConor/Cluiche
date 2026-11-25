@@ -89,6 +89,10 @@
     <ClInclude Include="WeatherPresetApply.h" />
     <ClInclude Include="InlandDirection.h" />
     <ClInclude Include="Testing\WeatherTestTerrains.h" />
+    <ClInclude Include="WeatherInfluence.h" />
+    <ClInclude Include="InfluenceKindCatalogue.h" />
+    <ClInclude Include="WeatherInfluenceCodec.h" />
+    <ClInclude Include="Testing\InfluenceTestHelpers.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldWeather.cpp" />
@@ -101,6 +105,10 @@
     <ClCompile Include="WeatherPresetApply.cpp" />
     <ClCompile Include="InlandDirection.cpp" />
     <ClCompile Include="Testing\WeatherTestTerrains.cpp" />
+    <ClCompile Include="WeatherInfluence.cpp" />
+    <ClCompile Include="InfluenceKindCatalogue.cpp" />
+    <ClCompile Include="WeatherInfluencePass.cpp" />
+    <ClCompile Include="WeatherInfluenceCodec.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md" />

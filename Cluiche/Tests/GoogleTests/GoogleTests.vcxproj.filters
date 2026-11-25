@@ -316,6 +316,30 @@
     <Filter Include="CoW\Modules\WeatherDebug">
       <UniqueIdentifier>{d28e4522-10b9-4686-9043-e5a2c83c28e5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceBook">
+      <UniqueIdentifier>{cbe82aee-347d-4211-ae76-e9e0ed0054a4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceEval">
+      <UniqueIdentifier>{bdf4a227-2bec-45b3-8e12-8acd880267c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceDeterminism">
+      <UniqueIdentifier>{c94c1133-c6ab-41f7-b9eb-a57159a981cc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceCatalogue">
+      <UniqueIdentifier>{e0754c91-7deb-4d4d-884e-12c26a91995c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceSave">
+      <UniqueIdentifier>{851d2d6d-002b-47c6-91b5-1aae3fa93abc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceTiming">
+      <UniqueIdentifier>{16f37eac-a832-4a5e-aaa6-5eb92a5428a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceCommands">
+      <UniqueIdentifier>{45b43f1e-dcf1-4c6b-b14d-92f60e473314}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceHandoff">
+      <UniqueIdentifier>{b1a08bdc-b761-40a7-b017-74f400898a41}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3572,6 +3596,30 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherDebugEdges.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp">
+      <Filter>Weather\TestWeatherInfluenceBook</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceEval.cpp">
+      <Filter>Weather\TestWeatherInfluenceEval</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp">
+      <Filter>Weather\TestWeatherInfluenceDeterminism</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp">
+      <Filter>Weather\TestWeatherInfluenceCatalogue</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceSave.cpp">
+      <Filter>Weather\TestWeatherInfluenceSave</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceTiming.cpp">
+      <Filter>Weather\TestWeatherInfluenceTiming</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceCommands.cpp">
+      <Filter>Weather\TestWeatherInfluenceCommands</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceHandoff.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

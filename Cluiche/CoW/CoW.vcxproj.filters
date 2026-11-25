@@ -58,6 +58,9 @@
     <Filter Include="Modules\WeatherDebug">
       <UniqueIdentifier>{055f3452-27b7-49e9-a9ab-ded940ba9507}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Weather\WeatherInfluenceCommands">
+      <UniqueIdentifier>{35222991-85f5-49f7-8a37-a91428679d99}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -210,6 +213,9 @@
     </ClCompile>
     <ClCompile Include="Modules\WeatherDebug\WeatherDebugDomain.cpp">
       <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\Weather\WeatherInfluenceCommands.cpp">
+      <Filter>Weather\WeatherInfluenceCommands</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -446,6 +452,9 @@
     </ClInclude>
     <ClInclude Include="Modules\WeatherDebug\WeatherDebugDomain.h">
       <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\Weather\WeatherInfluenceCommands.h">
+      <Filter>Weather\WeatherInfluenceCommands</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -1462,6 +1462,14 @@
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherDebugDomain.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherDebugEdges.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceEval.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceSave.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceTiming.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceCommands.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceHandoff.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

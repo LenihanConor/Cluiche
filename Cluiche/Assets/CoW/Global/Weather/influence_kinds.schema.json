@@ -1,0 +1,6 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "cow.weather_influence_kinds",
+  "entries": []
+}

@@ -74,6 +74,7 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherHistoryEvents.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherMetrics.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherDebugDomain.cpp" />
+    <ClCompile Include="Modules\Weather\WeatherInfluenceCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -154,6 +155,7 @@
     <ClInclude Include="Modules\WeatherDebug\WeatherHistoryEvents.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherMetrics.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherDebugDomain.h" />
+    <ClInclude Include="Modules\Weather\WeatherInfluenceCommands.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
