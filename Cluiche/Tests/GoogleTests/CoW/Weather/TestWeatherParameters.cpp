@@ -94,13 +94,13 @@ TEST_F(WeatherParamsTest, SidecarKeyWithNoBindingNamesTheKey)
     EXPECT_TRUE(Health(HealthStatus::kFailing));
 }
 
-TEST_F(WeatherParamsTest, PackThatBreaksAConstraintFailsTheLoad)
+TEST_F(WeatherParamsTest, PackWithAnOutOfRangeValueLoadsClamped)
 {
     std::vector<Json::Value> packs;
-    packs.push_back(ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.4}"));
-    EXPECT_FALSE(stage.LoadParameters(source, packs, err));
-    EXPECT_TRUE(Health(HealthStatus::kFailing));
-    EXPECT_FALSE(stage.Parameters().IsLoaded());   // no fallback to the sidecar defaults
+    packs.push_back(ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9}"));
+    EXPECT_TRUE(stage.LoadParameters(source, packs, err));   // lenient pack: clamped, not rejected (no constraints remain)
+    EXPECT_TRUE(stage.Parameters().IsLoaded());
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().snowThreshold);
 }
 
 TEST_F(WeatherParamsTest, ValidSidecarLoadsAndSnapshotsTheDefaults)
@@ -110,7 +110,7 @@ TEST_F(WeatherParamsTest, ValidSidecarLoadsAndSnapshotsTheDefaults)
     EXPECT_EQ(1u, source.reads);
     const Draoi::HexWorld::Weather::WeatherParameters p = Snapshot();
     EXPECT_FLOAT_EQ(0.4f, p.cloudAlbedo);
-    EXPECT_FLOAT_EQ(0.35f, p.meltThreshold);
+    EXPECT_FLOAT_EQ(0.15f, p.meltThreshold);
     EXPECT_TRUE(p.edgeInflow);
 }
 
@@ -215,17 +215,16 @@ TEST_F(WeatherParamsTest, FailedReloadKeepsThePreviousValuesAndLogsAnError)
     EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
 }
 
-TEST_F(WeatherParamsTest, PackIsAtomicRejectedWholeWhenAKeyBreaksAConstraint)
+TEST_F(WeatherParamsTest, PackWithAnOutOfRangeKeyAppliesClampedAlongsideTheGoodKeys)
 {
     ASSERT_TRUE(Load());
     SpinUp(1);
     ASSERT_TRUE(stage.QueueParameterOverrides(
-        ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.4,\"solar.cloud_albedo\":0.5}"), err));
+        ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9,\"solar.cloud_albedo\":0.5}"), err));
     EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);   // nothing before Capture
     Step(0);
-    EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);   // the good key did not apply either
-    EXPECT_FLOAT_EQ(0.3f, Snapshot().snowThreshold);
-    EXPECT_GE(Log().Count(LogLevel::kError, "parameter pack rejected"), 1u);
+    EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().snowThreshold);   // clamped to the range max
 }
 
 TEST_F(WeatherParamsTest, ValidPackAppliesAtCaptureAndIsVisibleToThatStep)

@@ -86,7 +86,7 @@ namespace
         { "orographic.precip_rate", 0.4, 0.8, 0.6 },
         { "precipitation.rain_threshold", 0.5, 0.8, 0.6 },  { "precipitation.snow_threshold", 0.2, 0.4, 0.3 },
         { "precipitation.precip_rate", 0.3, 0.7, 0.5 },
-        { "snow.melt_threshold", 0.3, 0.45, 0.35 },         { "snow.melt_rate", 0.2, 0.5, 0.3 },
+        { "snow.melt_threshold", 0.1, 0.45, 0.15 },         { "snow.melt_rate", 0.2, 5.0, 3.0 },
         { "snow.melt_cooling", 0.05, 0.2, 0.1 },
         { "init.initial_moisture_water", 0.0, 1.0, 0.8 },   { "init.initial_moisture_land", 0.0, 1.0, 0.3 },
         // boundary.edge_inflow is a bool, checked separately
@@ -265,9 +265,6 @@ TEST(WeatherSidecar, RangeBoundariesAreAcceptedAndOutsideValuesRefused)
         Loaded l;
         ASSERT_TRUE(l.ok);
         ParamError err;
-        // snow_threshold's max (0.4) is above the default melt_threshold (0.35): raise the partner first, as an author would.
-        if (std::strcmp(r.key, "precipitation.snow_threshold") == 0)
-            ASSERT_TRUE(l.file.Set(StringCRC("snow.melt_threshold"), Json::Value(F(0.45)), err));
         EXPECT_TRUE(l.file.Set(StringCRC(r.key), Json::Value(F(r.mn)), err)) << r.key << " min";
         EXPECT_TRUE(l.file.Set(StringCRC(r.key), Json::Value(F(r.mx)), err)) << r.key << " max";
         const double step = (r.mx - r.mn) * 0.01 + 0.5 * (r.mx - r.mn >= 1.0 ? 1.0 : 0.0);
@@ -286,35 +283,29 @@ TEST(WeatherSidecar, NonWholeValueOnAnIntRowIsRefused)
     EXPECT_TRUE(l.file.Set(StringCRC("influence.max_active"), Json::Value(65), err));
 }
 
-TEST(WeatherSidecar, SnowThresholdAboveMeltThresholdIsRefusedNamingBothKeys)
+TEST(WeatherSidecar, SnowAndMeltThresholdsAreIndependent)
 {
     Loaded l;
     ASSERT_TRUE(l.ok);
     ParamError err;
-    EXPECT_FALSE(l.file.Set(StringCRC("precipitation.snow_threshold"), Json::Value(0.4), err));   // melt is 0.35
-    const std::string both = std::string(err.key.AsCStr()) + "|" + err.otherKey.AsCStr();
-    EXPECT_NE(both.find("precipitation.snow_threshold"), std::string::npos) << both;
-    EXPECT_NE(both.find("snow.melt_threshold"), std::string::npos) << both;
-    EXPECT_FLOAT_EQ(l.file.Values().GetValue(StringCRC("precipitation.snow_threshold")), 0.3f);   // unchanged
+    // No ordering constraint: snow_threshold may sit above melt_threshold (both can happen in one week).
+    EXPECT_TRUE(l.file.Set(StringCRC("precipitation.snow_threshold"), Json::Value(F(0.4)), err));
+    EXPECT_TRUE(l.file.Set(StringCRC("snow.melt_threshold"), Json::Value(F(0.1)), err));
+    EXPECT_EQ(l.file.Schema().GetConstraintCount(), 0u);
 }
 
-TEST(WeatherSidecar, EqualThresholdsAreAllowed)
-{
-    Loaded l;
-    ASSERT_TRUE(l.ok);
-    ParamError err;
-    EXPECT_TRUE(l.file.Set(StringCRC("snow.melt_threshold"), Json::Value(F(0.3)), err));   // equals snow_threshold 0.3
-}
-
-TEST(WeatherSidecar, PackBreakingTheConstraintIsRejectedWhole)
+TEST(WeatherSidecar, PackOutOfRangeValueIsClampedWithAWarning)
 {
     Loaded l;
     ASSERT_TRUE(l.ok);
     ParamWarnings warn;
     ParamError err;
-    const Json::Value pack = ParseText(PackText(l.file, "\"precipitation.snow_threshold\":0.4,\"solar.cloud_albedo\":0.5"));
-    EXPECT_FALSE(l.file.ApplyPack(pack, warn, err));
-    EXPECT_FLOAT_EQ(l.file.Values().GetValue(StringCRC("solar.cloud_albedo")), 0.4f);   // the good key did not apply either
+    const Json::Value pack = ParseText(PackText(l.file, "\"precipitation.snow_threshold\":0.9,\"solar.cloud_albedo\":0.5"));
+    // No constraints remain, so nothing rejects a pack whole: lenient packs clamp out-of-range values and warn.
+    EXPECT_TRUE(l.file.ApplyPack(pack, warn, err));
+    EXPECT_GE(warn.items.Size(), 1u);
+    EXPECT_FLOAT_EQ(l.file.Values().GetValue(StringCRC("precipitation.snow_threshold")), 0.4f);   // clamped to max
+    EXPECT_FLOAT_EQ(l.file.Values().GetValue(StringCRC("solar.cloud_albedo")), 0.5f);
 }
 
 // ---- Task 6: baseline maps ---------------------------------------------------------------------------------------
@@ -564,8 +555,12 @@ namespace
         { "constraint violated by the defaults", nullptr,
           [](Json::Value& d)
           {
-              for (Json::Value& e : d["entries"])
-                  if (e["key"].asString() == "precipitation.snow_threshold") e["default"] = 0.4;   // melt default is 0.35
+              // The sidecar ships no constraints; add one the defaults break (snow_threshold 0.3 > melt_threshold 0.15).
+              Json::Value c(Json::objectValue);
+              c["a"] = "precipitation.snow_threshold";
+              c["op"] = "<=";
+              c["b"] = "snow.melt_threshold";
+              d["constraints"].append(c);
           } },
         { "bad band", "solar.latitude_cooling_factor",
           [](Json::Value& d)
@@ -579,7 +574,14 @@ namespace
           } },
         { "wrong format", nullptr, [](Json::Value& d) { d["format"] = "not.a.value_schema"; } },
         { "unknown constraint key", nullptr,
-          [](Json::Value& d) { d["constraints"][0]["b"] = "snow.no_such_key"; } },
+          [](Json::Value& d)
+          {
+              Json::Value c(Json::objectValue);
+              c["a"] = "precipitation.snow_threshold";
+              c["op"] = "<=";
+              c["b"] = "snow.no_such_key";
+              d["constraints"].append(c);
+          } },
     };
 }
 

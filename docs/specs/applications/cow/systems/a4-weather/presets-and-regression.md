@@ -177,7 +177,8 @@ New: the `WeatherPreset*` and `Testing/WeatherTestTerrains*` pairs, five preset 
 - **D-6.1.** Presets are scenarios (forced state), not packs.
 - **D-6.2.** The spring-melt test adds 13 Winter weeks of accumulation before measuring initial snow.
 - **D-6.3.** Region forcings (cell sets) replace per-cell wind overrides: the GDD's `set_wind_region` needs a region.
-- **D-6.4 (reserved).** Any default changed to meet a ratio (Tuning log).
+- **D-6.4.** Defaults changed to meet a ratio: `snow.melt_threshold` 0.15, `snow.melt_rate` 3.0, snow/melt constraint removed (Tuning log).
+- **D-6.5.** The spring-melt scenario is redefined: low snow melts by week 10, alpine persists through Spring and clears by week 20.
 
 ## Test Plan
 
@@ -218,7 +219,8 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 **Status:** `Approved` (2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (written 2026-11-16, in progress). **Tuning log (2026-11-24):**
 1. `rain_shadow.weather_preset.json` `angleDegrees` 270 to 0 (preset data lever). 270 on-screen counter-clockwise is south; the wind must blow east from the west-coast ocean. Rain shadow went 0.56 to 2.03 (threshold 2.0, 1.4% margin).
 2. Not kept: `MakeCoastRange` at 66x42 for snow and melt; Alpine Spring baseline 0.22 to 0.4; Alpine only on the crest (e >= 0.85). None changed the result; all reverted.
-3. **Open, flagged to the GDD owner:** `winter_snow` accumulation (0.625 on 40x24, 0.587 on 66x42 against > 0.70) and spring melt (final/accumulated 1.02 against < 0.30; lowland water 0.16 against > 0.5). Mountain Spring temperature (about 0.155) stays well under `snow.melt_threshold` 0.35. Both tests are `DISABLED_` in `TestWeatherRegression.cpp` with the measured numbers.
+3. **Snow melt rebalanced (user decision 2026-11-24, deviation D-6.4):** `snow.melt_threshold` 0.35 to 0.15 (range 0.3-0.45 to 0.1-0.45), `snow.melt_rate` 0.3 to 3.0 (range 0.2-0.5 to 0.2-5.0), and the constraint `precipitation.snow_threshold <= snow.melt_threshold` removed (snow and melt can overlap between 0.15 and 0.3). A `melt_rate` sweep at threshold 0.30 plateaued at 0.30 low snow and 0.63 alpine, so the threshold had to move. Forced by the redefined spring-melt test (D-6.5: snow below elevation 0.6 under 10% of its Winter amount by Spring week 10, alpine 70%+ retained at week 13 and under 15% by week 20). Measured 0.048 / 0.84 / 0.088. Pipeline goldens (`weather_pipeline`, `weather_layers`) re-recorded.
+4. **Open:** `winter_snow` accumulation 0.615 against > 0.70 (40x24): the leeward flank (half the elevation > 0.6 cells) holds 0.07-0.08 snow, under the 0.1 per-cell bar (rain shadow, not melt). `WinterSnowCoversMostHighCells` stays `DISABLED_`; candidate levers: `winter_snow` moisture fill 0.7 to 0.9, or the 0.1 bar.
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 

@@ -77,7 +77,7 @@ TEST_F(WeatherQueueTest, InvalidSetReturnsFalseAtOnceNamingTheKeyAndQueuesNothin
     EXPECT_FALSE(stage.QueueParameterSet("influence.max_active", 64.5f, err));   // non-whole int
     EXPECT_STREQ("influence.max_active", err.key);
 
-    EXPECT_FALSE(stage.QueueParameterSet("precipitation.snow_threshold", 0.4f, err));   // breaks a constraint
+    EXPECT_FALSE(stage.QueueParameterSet("precipitation.snow_threshold", 0.9f, err));   // out of range (max 0.4)
     EXPECT_STREQ("precipitation.snow_threshold", err.key);
     EXPECT_EQ(0u, stage.QueueCount());
     EXPECT_TRUE(Health(HealthStatus::kOK));

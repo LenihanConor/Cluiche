@@ -167,7 +167,7 @@
       "key": "precipitation.snow_threshold",
       "kind": "parameter",
       "label": "precipitation.snow_threshold",
-      "description": "Below this temperature precipitation falls as snow. Must not exceed snow.melt_threshold. Higher moves the snow line to more regions.",
+      "description": "Below this temperature precipitation falls as snow. Independent of snow.melt_threshold: snow falls below this temperature and melts above the melt threshold, so between the two both can happen in one week. Higher moves the snow line to more regions.",
       "type": "float",
       "min": 0.2,
       "max": 0.4,
@@ -187,21 +187,21 @@
       "key": "snow.melt_threshold",
       "kind": "parameter",
       "label": "snow.melt_threshold",
-      "description": "Snow melts when temperature rises above this. Must be at least precipitation.snow_threshold. Raise it if snow melts too early in spring.",
+      "description": "Snow melts when temperature rises above this. Independent of precipitation.snow_threshold: snow falls below the snow threshold and melts above this, so between the two both can happen in one week. Raise it if snow melts too early in spring.",
       "type": "float",
-      "min": 0.3,
+      "min": 0.1,
       "max": 0.45,
-      "default": 0.35
+      "default": 0.15
     },
     {
       "key": "snow.melt_rate",
       "kind": "parameter",
       "label": "snow.melt_rate",
-      "description": "Fraction of the snow pack that melts per week above the melt threshold. Raise it if spring floods feel too gradual; lower it if they are too sudden.",
+      "description": "Multiplies (temperature - melt threshold) to give the fraction of the snow pack that melts per week, capped at melting all the snow that week, so values above 1 are valid. Raise it if spring floods feel too gradual; lower it if they are too sudden.",
       "type": "float",
       "min": 0.2,
-      "max": 0.5,
-      "default": 0.3
+      "max": 5.0,
+      "default": 3.0
     },
     {
       "key": "snow.melt_cooling",
@@ -476,11 +476,5 @@
       }
     }
   ],
-  "constraints": [
-    {
-      "a": "precipitation.snow_threshold",
-      "op": "<=",
-      "b": "snow.melt_threshold"
-    }
-  ]
+  "constraints": []
 }

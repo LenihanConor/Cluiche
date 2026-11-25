@@ -396,8 +396,9 @@ TEST(WeatherRegression, RainShadowWindwardExceedsLeewardByTwo)
     EXPECT_GT(ratio, 2.0);
 }
 
-// DISABLED 2026-11-24 (presets-and-regression Tuning log): measured 0.625 on 40x24 and 0.587 on 66x42 against > 0.70.
-// Not fixture geometry; flagged to the GDD owner. Re-enable when resolved.
+// DISABLED 2026-11-24 (presets-and-regression Tuning log): 0.615 against > 0.70 with the rebalanced melt defaults.
+// The leeward flank (cols 25-26, half the elevation > 0.6 cells) holds 0.07-0.08 snow, just under the 0.1 bar: a rain-shadow
+// effect, not melt. Candidate levers: winter_snow moisture fill 0.7 -> 0.9 (preset data), or the 0.1 per-cell bar.
 TEST(WeatherRegression, DISABLED_WinterSnowCoversMostHighCells)
 {
     Rig r(40, 24);
@@ -421,12 +422,10 @@ TEST(WeatherRegression, DISABLED_WinterSnowCoversMostHighCells)
     EXPECT_GT(fraction, 0.7);
 }
 
-// Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision): alpine snow may last most of the year (20+ weeks);
-// snow below the mountain line (elevation < 0.6) must melt within the 13 Spring weeks. Measured on the cells that held
-// snow at the end of Winter.
-// DISABLED: low snow after 13 Spring weeks is 1.00 of Winter at the default meltRate 0.3 (0.81 at 1.0, 0.60 at 3.0);
-// the snowy low cells are mostly high-latitude rows whose Spring target is under meltThreshold. Alpine keeps 1.12.
-TEST(WeatherRegression, DISABLED_SpringMeltClearsLowSnowWithinThirteenWeeksAndAlpineKeepsIt)
+// Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision): snow below the mountain line (elevation < 0.6) is
+// gone within 10 weeks of Spring; alpine snow persists through Spring and is gone by week 20 after Winter. Needs the
+// rebalanced defaults (snow.melt_threshold 0.15, snow.melt_rate 3.0; see the spec Tuning log).
+TEST(WeatherRegression, SpringMeltClearsLowSnowByWeekTenAndAlpineByWeekTwenty)
 {
     Rig r(40, 24);
     Season season;
@@ -435,25 +434,33 @@ TEST(WeatherRegression, DISABLED_SpringMeltClearsLowSnowWithinThirteenWeeksAndAl
 
     auto snowOn = [&](bool alpine)
     {
-        double s = 0.0;
+        double sum = 0.0;
         for (uint32_t c = 0; c < r.n; ++c)
         {
-            if ((r.coast.terrain.elevation[c] >= 0.6f) == alpine) { s += r.sim.Fields().snowPack[c]; }
+            if ((r.coast.terrain.elevation[c] >= 0.6f) == alpine) { sum += r.sim.Fields().snowPack[c]; }
         }
-        return s;
+        return sum;
     };
     const double lowBefore = snowOn(false), alpineBefore = snowOn(true);
     std::printf("[WeatherRegression] spring_melt winter snow: low %.4f alpine %.4f\n", lowBefore, alpineBefore);
-    ASSERT_GT(alpineBefore, 0.0) << "no alpine snow accumulated in Winter";
-    ASSERT_GT(lowBefore, 1.0) << "no snow below the mountain line to melt: the fixture's lowlands never snow";
+    ASSERT_GT(lowBefore, 1.0) << "no snow below the mountain line to melt";
+    ASSERT_GT(alpineBefore, 1.0) << "no alpine snow accumulated in Winter";
 
-    for (uint32_t w = 0; w < 13; ++w) { r.Step(Season::Spring, FirstWeekOf(Season::Spring) + w); }
-    const double lowRatio = snowOn(false) / lowBefore;
-    const double alpineRatio = snowOn(true) / alpineBefore;
-    std::printf("[WeatherRegression] spring_melt after 13 Spring weeks: low %.4f of winter, alpine %.4f of winter\n", lowRatio, alpineRatio);
-    ReportMargin("spring_melt low snow remaining", lowRatio, 0.3, false);
-    EXPECT_LT(lowRatio, 0.3);
-    EXPECT_GT(alpineRatio, 0.7);   // alpine keeps most of its snow after 13 Spring weeks
+    double lowAt10 = 0.0, alpineAt13 = 0.0, alpineAt20 = 0.0;
+    for (uint32_t w = 0; w < 20; ++w)
+    {
+        const Season s = w < 13 ? Season::Spring : Season::Summer;
+        r.Step(s, FirstWeekOf(s) + (w % 13));
+        if (w == 9)  { lowAt10 = snowOn(false) / lowBefore; }
+        if (w == 12) { alpineAt13 = snowOn(true) / alpineBefore; }
+        if (w == 19) { alpineAt20 = snowOn(true) / alpineBefore; }
+    }
+    ReportMargin("spring_melt low snow remaining at week 10", lowAt10, 0.10, false);
+    ReportMargin("spring_melt alpine snow retained at week 13", alpineAt13, 0.70, true);
+    ReportMargin("spring_melt alpine snow remaining at week 20", alpineAt20, 0.15, false);
+    EXPECT_LT(lowAt10, 0.10);
+    EXPECT_GT(alpineAt13, 0.70);
+    EXPECT_LT(alpineAt20, 0.15);
 }
 
 TEST(WeatherRegression, AllPresetsRunThirteenWeeksHealthyAndExecutorIndependent)

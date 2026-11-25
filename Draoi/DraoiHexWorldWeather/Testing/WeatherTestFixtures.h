@@ -29,7 +29,7 @@ inline WeatherParameters MakeTestParams()
     p.moistureTransportRate = 0.4f; p.heatTransportRate = 0.2f;
     p.orographicCoolingRate = 0.3f; p.condensationTemp = 0.4f; p.orographicPrecipRate = 0.6f;
     p.rainThreshold = 0.6f; p.snowThreshold = 0.3f; p.precipRate = 0.5f;
-    p.meltThreshold = 0.35f; p.meltRate = 0.3f; p.meltCooling = 0.1f;
+    p.meltThreshold = 0.15f; p.meltRate = 3.0f; p.meltCooling = 0.1f;
     p.initialMoistureWater = 0.8f; p.initialMoistureLand = 0.3f;
     p.edgeInflow = true;
     p.influenceMaxStrength = 1.0f; p.influenceMaxDeltaPressure = 0.3f; p.influenceMaxDeltaMoisture = 0.3f;

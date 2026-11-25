@@ -224,13 +224,13 @@ TEST(WeatherSnowMelt, MeltMovesSnowToWaterToGroundAndCools)
 {
     Rig rig(Terrain());
     rig.Capture();
-    rig.Uniform(0.2f, 0.6f);
+    rig.Uniform(0.2f, 0.3f);   // (0.3 - 0.15) * 3.0 = 0.45 of the pack, under the cap of 1
     rig.Working().snowPack[kCell] = 0.5f;
     RunSnowMeltPass(rig.ctx, rig.serial);
-    const float melt = 0.5f * ((0.6f - rig.params.meltThreshold) * rig.params.meltRate);   // GDD s11.2
+    const float melt = 0.5f * ((0.3f - rig.params.meltThreshold) * rig.params.meltRate);   // GDD s11.2
     EXPECT_NEAR(rig.Working().snowPack[kCell], 0.5f - melt, 1e-6f);
     EXPECT_NEAR(rig.Working().waterToGround[kCell], melt, 1e-6f);
-    EXPECT_NEAR(rig.Working().temperature[kCell], 0.6f - melt * rig.params.meltCooling, 1e-6f);
+    EXPECT_NEAR(rig.Working().temperature[kCell], 0.3f - melt * rig.params.meltCooling, 1e-6f);
 }
 
 TEST(WeatherSnowMelt, CoolingNeverGoesBelowZero)
