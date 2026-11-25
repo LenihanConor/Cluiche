@@ -396,30 +396,37 @@ TEST(WeatherRegression, RainShadowWindwardExceedsLeewardByTwo)
     EXPECT_GT(ratio, 2.0);
 }
 
-// DISABLED 2026-11-24 (presets-and-regression Tuning log): 0.615 against > 0.70 with the rebalanced melt defaults.
-// The leeward flank (cols 25-26, half the elevation > 0.6 cells) holds 0.07-0.08 snow, just under the 0.1 bar: a rain-shadow
-// effect, not melt. Candidate levers: winter_snow moisture fill 0.7 -> 0.9 (preset data), or the 0.1 per-cell bar.
-TEST(WeatherRegression, DISABLED_WinterSnowCoversMostHighCells)
+// Winter snow cover (GDD 6.3). Deviation D-6.6 (2026-11-24, user decision): the per-cell bar is snowPack > 0.05, not 0.1.
+// The leeward flank of the ridge is in a rain shadow and holds 0.07-0.08 snow, which is thin but real; 0.1 failed a
+// correct rain shadow. The test also asserts the shadow itself: windward mean snow exceeds leeward mean snow.
+TEST(WeatherRegression, WinterSnowCoversMostHighCells)
 {
     Rig r(40, 24);
     Season season;
     ASSERT_TRUE(r.Apply("winter_snow", season));
     ASSERT_EQ(Season::Winter, season);
     for (uint32_t w = 0; w < 13; ++w) { r.Step(Season::Winter, FirstWeekOf(Season::Winter) + w); }
-    uint32_t high = 0, snowy = 0;
+    uint32_t high = 0, snowy = 0, windN = 0, leeN = 0;
+    double windSum = 0.0, leeSum = 0.0;
     for (uint32_t c = 0; c < r.n; ++c)
     {
         if (r.coast.terrain.elevation[c] > 0.6f)
         {
             ++high;
-            if (r.sim.Fields().snowPack[c] > 0.1f) { ++snowy; }
+            const float snow = r.sim.Fields().snowPack[c];
+            if (snow > 0.05f) { ++snowy; }
+            if ((c % 40u) <= r.coast.ridgeColumn) { windSum += snow; ++windN; } else { leeSum += snow; ++leeN; }
         }
     }
     ASSERT_GT(high, 0u);
+    ASSERT_GT(windN, 0u);
+    ASSERT_GT(leeN, 0u);
     const double fraction = double(snowy) / double(high);
-    std::printf("[WeatherRegression] snow_accumulation: %u of %u cells\n", snowy, high);
-    ReportMargin("snow_accumulation fraction of elev>0.6 cells with snowPack>0.1", fraction, 0.7, true);
+    std::printf("[WeatherRegression] snow_accumulation: %u of %u cells; mean snow windward %.3f leeward %.3f\n", snowy, high,
+                windSum / windN, leeSum / leeN);
+    ReportMargin("snow_accumulation fraction of elev>0.6 cells with snowPack>0.05", fraction, 0.7, true);
     EXPECT_GT(fraction, 0.7);
+    EXPECT_GT(windSum / windN, leeSum / leeN) << "windward snow should exceed leeward (rain shadow)";
 }
 
 // Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision): snow below the mountain line (elevation < 0.6) is

@@ -1,7 +1,7 @@
 # Feature Spec: A4 Presets & Regression
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 6)
-**Status:** Approved (2026-11-16). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `ApplyPreset` also clears the influence book and disables every climate cycle before applying the optional `climate` block; ten-field fills and goldens (50 hashes).
+**Status:** Done (2026-11-24; Approved 2026-11-16). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `ApplyPreset` also clears the influence book and disables every climate cycle before applying the optional `climate` block; ten-field fills and goldens (50 hashes).
 **Design source:** `DesignDocs/COW/Output Docs/GDD/08_SystemsDeepDive/A4_Weather/A4_AuthoringDebug.md` §5 (presets), §6.1–6.4 (regression), `A4_TuningParameters.md` §12 (emergent pattern targets), `A4_TechnicalSpec.md` §19 (cycles can be switched off or pinned; locked 2026-11-17)
 **Depends on:** A4 Feature 1 (types, parameters, `Initialise`, seeding); A4 Feature 2 (`Step`, forcings, `RegisterCellSet`). Both must be **built**, not only specced: the loader, predicates and fills need only Feature 1, but forcings and every regression test need Feature 2's `Step`.
 **Consumed by:** A4 Feature 5 (`cow.weather.load_preset`), S-2.5 Feature 4 (scenarios reference presets by name), S-2.5 Feature 1 (curated worlds).
@@ -179,6 +179,7 @@ New: the `WeatherPreset*` and `Testing/WeatherTestTerrains*` pairs, five preset 
 - **D-6.3.** Region forcings (cell sets) replace per-cell wind overrides: the GDD's `set_wind_region` needs a region.
 - **D-6.4.** Defaults changed to meet a ratio: `snow.melt_threshold` 0.15, `snow.melt_rate` 3.0, snow/melt constraint removed (Tuning log).
 - **D-6.5.** The spring-melt scenario is redefined: low snow melts by week 10, alpine persists through Spring and clears by week 20.
+- **D-6.6.** The winter-snow per-cell bar is 0.05, not 0.1 (leeward rain shadow), with a windward-over-leeward assertion.
 
 ## Test Plan
 
@@ -216,11 +217,11 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 ## Status
 
-**Status:** `Approved` (2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (written 2026-11-16, in progress). **Tuning log (2026-11-24):**
+**Status:** `Done` (2026-11-24; Approved 2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (done 2026-11-24; AC 7a/7b deferred to Features 7/8). **Tuning log (2026-11-24):**
 1. `rain_shadow.weather_preset.json` `angleDegrees` 270 to 0 (preset data lever). 270 on-screen counter-clockwise is south; the wind must blow east from the west-coast ocean. Rain shadow went 0.56 to 2.03 (threshold 2.0, 1.4% margin).
 2. Not kept: `MakeCoastRange` at 66x42 for snow and melt; Alpine Spring baseline 0.22 to 0.4; Alpine only on the crest (e >= 0.85). None changed the result; all reverted.
 3. **Snow melt rebalanced (user decision 2026-11-24, deviation D-6.4):** `snow.melt_threshold` 0.35 to 0.15 (range 0.3-0.45 to 0.1-0.45), `snow.melt_rate` 0.3 to 3.0 (range 0.2-0.5 to 0.2-5.0), and the constraint `precipitation.snow_threshold <= snow.melt_threshold` removed (snow and melt can overlap between 0.15 and 0.3). A `melt_rate` sweep at threshold 0.30 plateaued at 0.30 low snow and 0.63 alpine, so the threshold had to move. Forced by the redefined spring-melt test (D-6.5: snow below elevation 0.6 under 10% of its Winter amount by Spring week 10, alpine 70%+ retained at week 13 and under 15% by week 20). Measured 0.048 / 0.84 / 0.088. Pipeline goldens (`weather_pipeline`, `weather_layers`) re-recorded.
-4. **Open:** `winter_snow` accumulation 0.615 against > 0.70 (40x24): the leeward flank (half the elevation > 0.6 cells) holds 0.07-0.08 snow, under the 0.1 per-cell bar (rain shadow, not melt). `WinterSnowCoversMostHighCells` stays `DISABLED_`; candidate levers: `winter_snow` moisture fill 0.7 to 0.9, or the 0.1 bar.
+4. **Winter-snow bar (user decision 2026-11-24, deviation D-6.6):** `winter_snow` accumulation measured 0.615 against > 0.70 with the 0.1 per-cell bar: the leeward flank (half the elevation > 0.6 cells) is in a rain shadow and holds 0.07-0.08 snow. The per-cell bar is now `snowPack > 0.05`, and the test also asserts windward mean snow exceeds leeward. Measured 90 of 96 cells (0.9375), windward 0.451, leeward 0.232.
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 
