@@ -6,6 +6,7 @@
 #include <DiaDeferredStep/IStepLauncher.h>
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
+#include <DraoiHexWorldWeather/WeatherInfluenceCodec.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 #include <Shared/Weather/BiomeSeasonalBaseline.h>
 #include <Shared/Weather/HydrologyInputsProvider.h>
@@ -138,6 +139,9 @@ public:
     Draoi::HexWorld::Weather::InfluenceKindCatalogue catalogue;
     uint32_t lastCaptureDay = 0;      // the day of the latest Capture (addedDay of a new influence); 0 before any
     uint32_t bookRevision = 0;        // the world revision the book belongs to (0 = none yet)
+    const WorldStep::WorldView* worldView = nullptr;   // the base's current world (set by the stage); restore reads its revision
+    // Clears the book with one Info when it held anything; `why` names the cause in the log. SimPU.
+    void ClearBook(const char* why);
     // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;
@@ -257,6 +261,13 @@ public:
     bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return hooks.book.Remove(id); }
     void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { hooks.book.List(out); }
     uint32_t GetInfluenceRevision() const { return hooks.book.Revision(); }
+    // Save and load (weather-influence Feature 4 participant). Validate: consistency only, mutates nothing; a record with
+    // no `influences` key is valid (an older save). err.key names the failing key.
+    bool ValidateInfluenceBlock(const Json::Value& record, Draoi::HexWorld::Weather::InfluenceCodecError& err) const;
+    // Written into the weather record by the participant (the whole book, kind ids as text). false: nothing written.
+    bool EncodeInfluenceBlock(Json::Value& out) const;
+    // A loaded save replaces the live book: clears it before the restore runs (a discarded restore leaves it empty).
+    void ClearInfluencesForLoad() { hooks.ClearBook("save load"); }
     const Draoi::HexWorld::Weather::InfluenceBook& GetInfluenceBook() const { return hooks.book; }
 
     const WeatherParameterStore& Parameters() const { return hooks.store; }

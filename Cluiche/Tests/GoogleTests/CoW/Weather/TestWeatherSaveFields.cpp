@@ -870,13 +870,16 @@ TEST_F(WeatherSaveRecordTest, IncomingInfluencesAndClimateBlocksAreIgnoredWithOn
         ASSERT_TRUE(Decode(parsed, reg, rec, err));
         EXPECT_EQ(0u, log.Total());   // a clean record logs nothing on the weather channel
     }
+    // The influences block is consumed by the save participant (weather-influence 17b), not by DecodeRecord: it is
+    // neither decoded nor logged here. Only the climate block is still ignored with one Info.
     parsed["influences"] = Json::Value(Json::objectValue);
     parsed["climate"] = Json::Value(Json::objectValue);
     LogCapture log("WTH");
     CoW::Weather::WeatherRecord rec;
     SaveError err;
     ASSERT_TRUE(Decode(parsed, reg, rec, err));
-    EXPECT_EQ(1u, log.Infos("influences"));
+    EXPECT_EQ(0u, log.Infos("influences"));
+    EXPECT_EQ(1u, log.Infos("climate"));
     EXPECT_EQ(1u, log.Total());
     EXPECT_TRUE(WT::SameFields(sim.Fields(), rec.fields));
 }

@@ -3621,5 +3621,8 @@
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceHandoff.cpp">
       <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
     </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceSaveModule.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -158,9 +158,11 @@ bool DecodeRecord(const Json::Value& root, const WorldStep::RecordSpec& spec,
     rec.biomes.Reserve(cellCount);
     for (uint32_t i = 0; i < cellCount; ++i) { rec.biomes.Add(cells[i]); }
 
-    if (root.isMember("influences") || root.isMember("climate"))
+    // The `influences` block is not decoded here: the save participant validates and restores it against the stage's
+    // rules and kind catalogue. Only the climate block is still ignored.
+    if (root.isMember("climate"))
     {
-        DIA_LOG_INFO(kLogChannel, "WTH: weather save has influences/climate blocks; ignored (not built)");
+        DIA_LOG_INFO(kLogChannel, "WTH: weather save has a climate block; ignored (not built)");
     }
 
     out.ready      = rec.ready;
@@ -224,6 +226,10 @@ bool DecodeState(const Json::Value& root, const WorldStep::RecordSpec& spec,
     }
     WeatherRecord rec;
     if (!DecodeRecord(root, spec, registry, rec, err)) { return false; }
+    if (root.isMember("influences"))
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: weather state file has an influences block; ignored (a state import never carries influences)");
+    }
     if (!rec.ready)
     {
         err.field.SetText("ready");

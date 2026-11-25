@@ -1,4 +1,5 @@
 #include <Shared/Weather/WeatherStage.h>
+#include <DraoiHexWorldWeather/WeatherInfluenceCodec.h>
 #include <Shared/Weather/WeatherSaveFields.h>
 
 #include <DraoiHexWorld/BiomeRegistry.h>
@@ -398,6 +399,7 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
         return;
     }
     ++commitCount;   // the preset rewrote the committed fields
+    ClearBook("preset load");   // the book described the old state (AC 32)
     DIA_LOG_INFO(kLogChannel, "WTH: preset '%s' applied", preset.name.AsCStr());
 }
 
@@ -456,6 +458,13 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
     book.Age(stepDay);   // once per applied step; a discarded step never reaches here
 }
 
+void WeatherHooks::ClearBook(const char* why)
+{
+    if (book.Count() == 0) { return; }
+    DIA_LOG_INFO(kLogChannel, "WTH: influence book cleared (%u influences) for %s", static_cast<unsigned>(book.Count()), why);
+    book.Clear();
+}
+
 bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& record)
 {
     DIA_PROFILE_SCOPE("Weather.RestoreCommitted", Dia::Observation::Profile::Category::kNone);
@@ -471,11 +480,35 @@ bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& r
         DIA_LOG_ERROR(kLogChannel, "WTH: saved weather could not be decoded at '%s': %s", err.field.AsCStr(), err.reason.AsCStr());
         return false;
     }
+    // The influence block (absent in an older save: an empty book). Decoded before the sim is touched.
+    Draoi::HexWorld::Weather::InfluenceBookState influences;
+    if (record.isMember("influences"))
+    {
+        Draoi::HexWorld::Weather::WeatherParameters snapshot;
+        SnapshotParameters(snapshot);
+        Draoi::HexWorld::Weather::InfluenceCodecError ierr;
+        if (!Draoi::HexWorld::Weather::DecodeInfluences(record["influences"], rec.fields.CellCount(),
+                                                        Draoi::HexWorld::Weather::RulesFrom(snapshot), catalogue, influences, ierr))
+        {
+            DIA_LOG_ERROR(kLogChannel, "WTH: saved influences could not be decoded at '%s': %s, discarding the saved weather",
+                          ierr.key.AsCStr(), ierr.reason.AsCStr());
+            return false;
+        }
+    }
     if (!sim.RestoreCommitted(rec.week, rec.fields, rec.biomes))
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: saved weather does not fit the simulation, discarding it");
         return false;
     }
+    if (!book.Restore(influences))
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: saved influences do not fit the book, discarding the saved weather");
+        return false;
+    }
+    // The restored book belongs to the current world: the announce that follows must not clear it. New influences are
+    // stamped with the day of the restored step.
+    if (worldView != nullptr) { bookRevision = worldView->revision; }
+    if (record["step_day"].isIntegral()) { lastCaptureDay = static_cast<uint32_t>(record["step_day"].asUInt64()); }
     ++commitCount;
     return true;
 }
@@ -488,6 +521,7 @@ void WeatherHooks::WritePendingFields(Json::Value& blob, const WeatherSimulation
 bool WeatherHooks::RestorePending(WeatherSimulation& sim, const Json::Value& blob, const Json::Value&)
 {
     DIA_PROFILE_SCOPE("Weather.RestorePending", Dia::Observation::Profile::Category::kNone);
+    if (blob["step_day"].isIntegral()) { lastCaptureDay = static_cast<uint32_t>(blob["step_day"].asUInt64()); }
     if (!blob["cell_count"].isUInt())
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: pending blob has no cell_count, discarding the in-flight step");
@@ -515,6 +549,7 @@ WeatherStage::WeatherStage()
     : Detail::HooksHolder()
     , WeatherStageBase(hooks, World::kWeather, kLogChannel, &CauseTextRaw)
 {
+    hooks.worldView = &GetWorld();
     hooks.reportDegraded = [this](const char* cause) { ReportDegradedCause(cause); };
     hooks.clearDegraded = [this]() { ClearDegradedCause(); };
     hooks.paramsChanged = [this](bool reloadOrPack) {
@@ -595,6 +630,21 @@ Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi
         DIA_LOG_WARNING(kLogChannel, "WTH: influence refused (%s)", Draoi::HexWorld::Weather::InfluenceRejectReasonName(result.reason));
     }
     return result;
+}
+
+bool WeatherStage::ValidateInfluenceBlock(const Json::Value& record, Draoi::HexWorld::Weather::InfluenceCodecError& err) const
+{
+    if (!record.isObject() || !record.isMember("influences")) { return true; }
+    Draoi::HexWorld::Weather::WeatherParameters params;
+    hooks.SnapshotParameters(params);
+    const uint32_t cellCount = record["cell_count"].isUInt() ? record["cell_count"].asUInt() : 0;
+    return Draoi::HexWorld::Weather::ValidateInfluences(record["influences"], cellCount,
+                                                        Draoi::HexWorld::Weather::RulesFrom(params), hooks.catalogue, err);
+}
+
+bool WeatherStage::EncodeInfluenceBlock(Json::Value& out) const
+{
+    return Draoi::HexWorld::Weather::EncodeInfluences(hooks.book, out);
 }
 
 bool WeatherStage::Push(const WeatherEntry& entry, bool usedSlot)

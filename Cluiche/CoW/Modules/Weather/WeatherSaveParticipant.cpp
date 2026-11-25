@@ -21,6 +21,13 @@ void WeatherSaveParticipant::Serialize(Dia::SaveGame::SaveContext& ctx) const
         record = Json::Value(Json::objectValue);
         Draoi::HexWorld::WriteNotReady(record);
     }
+    else
+    {
+        // The influence book rides in the committed record (not the pending blob). A failed encode omits the block.
+        Json::Value influences(Json::objectValue);
+        if (mStage.EncodeInfluenceBlock(influences)) { record["influences"] = influences; }
+        else { DIA_LOG_ERROR(kLogChannel, "WTH: weather save omitted the influence book, a kind has no id text"); }
+    }
     Json::Value& root = ctx.CurrentNode();   // the SaveManager opened this participant's object
     const Json::Value::Members names = record.getMemberNames();
     for (const std::string& name : names) { root[name] = record[name]; }
@@ -51,6 +58,12 @@ bool WeatherSaveParticipant::Validate(Dia::SaveGame::LoadContext& ctx) const
         DIA_LOG_ERROR(kLogChannel, "WTH: saved weather rejected at '%s': %s", err.field.AsCStr(), err.reason.AsCStr());
         return false;
     }
+    Draoi::HexWorld::Weather::InfluenceCodecError ierr;
+    if (!mStage.ValidateInfluenceBlock(root, ierr))
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: saved weather rejected at 'influences.%s': %s", ierr.key.AsCStr(), ierr.reason.AsCStr());
+        return false;
+    }
     mStage.NoteCommittedRecord(root);
     return true;
 }
@@ -58,6 +71,7 @@ bool WeatherSaveParticipant::Validate(Dia::SaveGame::LoadContext& ctx) const
 void WeatherSaveParticipant::Deserialize(Dia::SaveGame::LoadContext& ctx)
 {
     DIA_PROFILE_SCOPE("WeatherSaveParticipant::Deserialize", Dia::Observation::Profile::Category::kNone);
+    mStage.ClearInfluencesForLoad();   // a load replaces the live book; a discarded restore leaves it empty
     mStage.Restore(ctx.Root());
 }
 

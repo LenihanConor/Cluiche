@@ -333,6 +333,7 @@ TEST(WeatherSaveParticipant, ValidateRejectsEveryDefectAndMutatesNothing)
     for (const std::string& name : names)
     {
         if (name == "biome_palette_hash") { continue; }   // optional: absent means no drift check
+        if (name == "influences") { continue; }           // optional: an older save has none (weather-influence 17b)
         Json::Value bad = good;
         bad.removeMember(name);
         defects.emplace_back("missing " + name, bad);
@@ -1104,7 +1105,7 @@ TEST(WeatherSaveParticipant, RecordWithoutInfluencesOrClimateLoadsCleanAndOneTha
     a.StepWeeks(1, 3);
     const Snap saved = Take(a.module.GetStage());
     const Json::Value plain = a.Record();
-    ASSERT_FALSE(plain.isMember("influences"));
+    ASSERT_TRUE(plain.isMember("influences"));   // the influence block is always written (it carries next_id)
     ASSERT_FALSE(plain.isMember("climate"));
 
     {   // no blocks: clean load, no weather-channel output
@@ -1120,19 +1121,18 @@ TEST(WeatherSaveParticipant, RecordWithoutInfluencesOrClimateLoadsCleanAndOneTha
         EXPECT_EQ(0u, log.Errors());
         EXPECT_EQ(saved, Take(b.module.GetStage()));
     }
-    {   // both blocks present: ignored, one Info, same state
+    {   // climate block present: ignored, one Info, same state (the influences block is consumed, see TestWeatherInfluenceSaveModule)
         Json::Value carrying = plain;
-        carrying["influences"] = Json::Value(Json::objectValue);
         carrying["climate"] = Json::Value(Json::objectValue);
         SaveWorld b(WsTest::UniqueSlot());
         b.Announce(5);
         RestoreLog log("WTH");
         Dia::SaveGame::LoadContext validateCtx(carrying);
         ASSERT_TRUE(b.module.GetSaveParticipant().Validate(validateCtx));
-        EXPECT_EQ(1u, log.Count(RestoreLog::Level::kInfo, "influences"));   // one per decode: Validate's
+        EXPECT_EQ(1u, log.Count(RestoreLog::Level::kInfo, "climate"));   // one per decode: Validate's
         Dia::SaveGame::LoadContext ctx(carrying);
         b.module.GetSaveParticipant().Deserialize(ctx);
-        EXPECT_EQ(2u, log.Count(RestoreLog::Level::kInfo, "influences"));   // plus Restore's own decode
+        EXPECT_EQ(2u, log.Count(RestoreLog::Level::kInfo, "climate"));   // plus Restore's own decode
         EXPECT_EQ(0u, log.Warnings());
         EXPECT_EQ(saved, Take(b.module.GetStage()));
     }
