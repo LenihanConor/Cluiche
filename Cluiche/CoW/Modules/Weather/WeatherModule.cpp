@@ -377,6 +377,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
     mStage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t week) {
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
+        mMetrics.RecordInfluences(mStage.InfluenceCount(), mStage.InfluencesRejectedCount());
 #ifdef DIA_DEBUG
         RefreshDebugStats();   // once per applied commit: the card renders from this copy only
 #endif

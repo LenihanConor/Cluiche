@@ -7,6 +7,7 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaObservation/Profile/DiaProfile.h>
+#include <DiaObservation/Trace/DiaTrace.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
@@ -130,6 +131,7 @@ void RunInfluencePass(PassContext& context, Dia::ParallelExecutor::IParallelExec
         return;
     }
     DIA_PROFILE_SCOPE("Weather.Pass0.Influence", kWeatherCategory);
+    DIA_TRACE_ZONE("Weather.Pass0.Influence", Dia::Observation::Trace::Category::kNone);
     TimedFor(context, PassId::Influence, executor, [&context](uint32_t begin, uint32_t end)
     {
         const CapturedInputs& in = *context.inputs;

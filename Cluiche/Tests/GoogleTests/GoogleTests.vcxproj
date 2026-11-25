@@ -1472,6 +1472,7 @@
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceCommands.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceHandoff.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceSaveModule.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceMetrics.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

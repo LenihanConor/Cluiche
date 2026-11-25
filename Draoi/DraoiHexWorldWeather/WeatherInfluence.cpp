@@ -250,7 +250,7 @@ InfluenceSnapshot InfluenceBook::Latch()
     return snapshot;
 }
 
-void InfluenceBook::Age(uint32_t commitDay)
+void InfluenceBook::Age(uint32_t commitDay, Dia::Core::Containers::DynamicArray<InfluenceInfo>* expired)
 {
     for (uint32_t i = 0; i < mEntries.Size(); ++i)
     {
@@ -262,7 +262,20 @@ void InfluenceBook::Age(uint32_t commitDay)
     }
     for (uint32_t i = mEntries.Size(); i > 0; --i)
     {
-        if (mEntries[i - 1].weeksApplied >= mEntries[i - 1].lifetimeWeeks) { RemoveAtIndex(i - 1); }
+        const Entry& e = mEntries[i - 1];
+        if (e.weeksApplied < e.lifetimeWeeks) { continue; }
+        if (expired != nullptr)
+        {
+            InfluenceInfo info;
+            info.id = e.id;
+            info.desc.kind = e.kind;
+            info.desc.source = e.source;
+            info.desc.lifetimeWeeks = e.lifetimeWeeks;
+            info.weeksApplied = e.weeksApplied;
+            if (expired->Size() >= expired->Capacity()) { expired->Reserve(expired->Size() + 4); }
+            expired->Add(info);
+        }
+        RemoveAtIndex(i - 1);
     }
     ++mRevision;
 }

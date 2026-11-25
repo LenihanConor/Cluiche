@@ -137,6 +137,7 @@ public:
     // once per Capture; CommitSim ages it once per applied step.
     Draoi::HexWorld::Weather::InfluenceBook book;
     Draoi::HexWorld::Weather::InfluenceKindCatalogue catalogue;
+    uint32_t influencesRejected = 0;  // running count of rejected AddInfluence calls (SimPU); metric cow.weather.influences_rejected
     uint32_t lastCaptureDay = 0;      // the day of the latest Capture (addedDay of a new influence); 0 before any
     uint32_t bookRevision = 0;        // the world revision the book belongs to (0 = none yet)
     const WorldStep::WorldView* worldView = nullptr;   // the base's current world (set by the stage); restore reads its revision
@@ -258,7 +259,11 @@ public:
     // NotReady (nothing added) before a spun-up world or when the stage is Failing. Rules come from the current parameters
     // snapshot and the catalogue; a step already in flight is not changed (the book is latched by copy at Capture).
     Draoi::HexWorld::Weather::InfluenceResult AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc);
-    bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return hooks.book.Remove(id); }
+    bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id);   // one Info on success
+    // For the weather metrics, read at the applied-step write on SimPU: the live book size and the running count of
+    // rejected AddInfluence calls.
+    uint32_t InfluenceCount() const { return hooks.book.Count(); }
+    uint32_t InfluencesRejectedCount() const { return hooks.influencesRejected; }
     void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { hooks.book.List(out); }
     uint32_t GetInfluenceRevision() const { return hooks.book.Revision(); }
     // Save and load (weather-influence Feature 4 participant). Validate: consistency only, mutates nothing; a record with
@@ -273,7 +278,7 @@ public:
     const Draoi::HexWorld::Weather::InfluenceKindCatalogue& GetInfluenceCatalogue() const { return hooks.catalogue; }
     Draoi::HexWorld::Weather::InfluenceRules GetInfluenceRules() const;
     // Removes every influence of `system` (returns how many). Same book call the C++ API would make.
-    uint32_t RemoveInfluencesBySource(Dia::Core::StringCRC system) { return hooks.book.RemoveBySource(system); }
+    uint32_t RemoveInfluencesBySource(Dia::Core::StringCRC system);   // one Info when anything was removed
     // Removes every influence (returns how many); one Info when the book was not empty.
     uint32_t ClearInfluences() { const uint32_t n = hooks.book.Count(); hooks.ClearBook("clear command"); return n; }
 

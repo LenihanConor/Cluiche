@@ -190,7 +190,8 @@ public:
     InfluenceSnapshot Latch();
     void              LatchInto(InfluenceSnapshot& out);
     // Each in-flight entry lands one more week; entries that reach their lifetime are deleted.
-    void              Age(uint32_t commitDay);
+    // `expired` (optional) receives one InfluenceInfo (id, kind, source, lifetime) per entry this call deleted.
+    void              Age(uint32_t commitDay, Dia::Core::Containers::DynamicArray<InfluenceInfo>* expired = nullptr);
     void              Clear();
     // Replaces the whole book from a decoded state (in-flight items stay in flight; landedDay is not saved so it
     // becomes kNotLanded). Returns false and changes nothing if the state exceeds the fixed storage.

@@ -23,6 +23,19 @@ WeatherMetrics::WeatherMetrics()
         Dia::Core::StringCRC(World::MetricName(World::kWeather, "mean_moisture").c_str()), kMoistureInfo);
     mDropped = metrics.RegisterCounter(
         Dia::Core::StringCRC(World::MetricName(World::kWeather, "storm_tracks_dropped").c_str()), kDroppedInfo);
+    static const MetricInfo kActiveInfo{ "Weather influences active", "Live influences in the book after the last applied step", "count" };
+    static const MetricInfo kRejectedInfo{ "Weather influences rejected", "AddInfluence calls rejected", "count" };
+    mInfluencesActive = metrics.RegisterGauge(
+        Dia::Core::StringCRC(World::MetricName(World::kWeather, "influences_active").c_str()), kActiveInfo);
+    mInfluencesRejected = metrics.RegisterCounter(
+        Dia::Core::StringCRC(World::MetricName(World::kWeather, "influences_rejected").c_str()), kRejectedInfo);
+}
+
+void WeatherMetrics::RecordInfluences(uint32_t active, uint32_t rejectedTotal)
+{
+    if (mInfluencesActive != nullptr) { mInfluencesActive->Set(static_cast<double>(active)); }
+    if (mInfluencesRejected != nullptr && rejectedTotal > mRejectedPublished) { mInfluencesRejected->Inc(rejectedTotal - mRejectedPublished); }
+    mRejectedPublished = rejectedTotal;
 }
 
 void WeatherMetrics::Record(const Draoi::HexWorld::Weather::WeatherGridTotals& totals, uint32_t tracksDropped)

@@ -135,7 +135,10 @@ bool WeatherHooks::LatchInputs(WeatherLatch& latch, Dia::DeferredStep::StepKey k
     latch.hydro.present = false;
     if (hydrologyProvider != nullptr && !hydrologyProvider->GetInputs(latch.hydro)) { latch.hydro.present = false; }
     lastCaptureDay = static_cast<uint32_t>(day);
-    book.LatchInto(latch.influences);   // marks every live influence in flight; Run reads only this copy
+    {
+        DIA_TRACE_ZONE("WeatherStage::LatchInfluences", Dia::Observation::Trace::Category::kNone);
+        book.LatchInto(latch.influences);   // marks every live influence in flight; Run reads only this copy
+    }
     return true;
 }
 
@@ -455,7 +458,14 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
     sim.Commit();
     sim.SetCommittedWeek(WeekOf(stepDay));
     ++commitCount;
-    book.Age(stepDay);   // once per applied step; a discarded step never reaches here
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> expired;
+    book.Age(stepDay, &expired);   // once per applied step; a discarded step never reaches here
+    for (uint32_t i = 0; i < expired.Size(); ++i)
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: influence %u expired (kind %s, source %s/%u)", static_cast<unsigned>(expired[i].id),
+                     static_cast<const char*>(expired[i].desc.kind), static_cast<const char*>(expired[i].desc.source.system),
+                     static_cast<unsigned>(expired[i].desc.source.entity));
+    }
 }
 
 void WeatherHooks::ClearBook(const char* why)
@@ -616,8 +626,33 @@ bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidec
     return false;
 }
 
+bool WeatherStage::RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id)
+{
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> live;
+    hooks.book.List(live);
+    const Draoi::HexWorld::Weather::InfluenceInfo* found = nullptr;
+    for (uint32_t i = 0; i < live.Size(); ++i) { if (live[i].id == id) { found = &live[i]; break; } }
+    if (found == nullptr || !hooks.book.Remove(id)) { return false; }
+    DIA_LOG_INFO(kLogChannel, "WTH: influence %u removed (kind %s, source %s/%u)", static_cast<unsigned>(id),
+                 static_cast<const char*>(found->desc.kind), static_cast<const char*>(found->desc.source.system),
+                 static_cast<unsigned>(found->desc.source.entity));
+    return true;
+}
+
+uint32_t WeatherStage::RemoveInfluencesBySource(Dia::Core::StringCRC system)
+{
+    const uint32_t removed = hooks.book.RemoveBySource(system);
+    if (removed > 0)
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: %u influences removed for source %s", static_cast<unsigned>(removed),
+                     static_cast<const char*>(system));
+    }
+    return removed;
+}
+
 Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc)
 {
+    DIA_TRACE_ZONE("WeatherStage::AddInfluence", Dia::Observation::Trace::Category::kNone);
     const bool ready = IsReady();
     const WorldStep::WorldView& world = GetWorld();
     const uint32_t cellCount = world.present ? world.width * world.height : 0;
@@ -627,7 +662,17 @@ Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi
         hooks.book.Add(desc, hooks.lastCaptureDay, Draoi::HexWorld::Weather::RulesFrom(params), hooks.catalogue, cellCount, ready);
     if (!result.Ok())
     {
-        DIA_LOG_WARNING(kLogChannel, "WTH: influence refused (%s)", Draoi::HexWorld::Weather::InfluenceRejectReasonName(result.reason));
+        ++hooks.influencesRejected;   // published once per applied step by the module (SD-PERF-7)
+        DIA_LOG_WARNING(kLogChannel, "WTH: influence refused (%s) from source %s/%u, kind %s",
+                        Draoi::HexWorld::Weather::InfluenceRejectReasonName(result.reason),
+                        static_cast<const char*>(desc.source.system), static_cast<unsigned>(desc.source.entity),
+                        static_cast<const char*>(desc.kind));
+    }
+    else
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: influence %u added (kind %s, source %s/%u, %u weeks)", static_cast<unsigned>(result.id),
+                     static_cast<const char*>(desc.kind), static_cast<const char*>(desc.source.system),
+                     static_cast<unsigned>(desc.source.entity), static_cast<unsigned>(desc.lifetimeWeeks));
     }
     return result;
 }
