@@ -241,7 +241,7 @@ TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheEightNamesEachWithHelp)
 
 TEST_F(WeatherCommandHandlersTest, ForcedFailureOfAnyNthRegistrationLeavesNothingAndNamesTheEntry)
 {
-    for (uint32_t n = 1; n <= 8; ++n)
+    for (uint32_t n = 1; n <= 9; ++n)
     {
         CapturingHost failing;
         failing.failOnNth = n;
@@ -785,7 +785,7 @@ TEST(WeatherCommandHandlersModule, ReEntryRegistersAgainWithoutDuplicates)
 
 TEST(WeatherCommandHandlersModule, ARefusalAtAnyNthRegistrationLeavesNothingAndReportsDegradedNamingTheEntry)
 {
-    for (uint32_t n = 1; n <= 8; ++n)
+    for (uint32_t n = 1; n <= 9; ++n)
     {
         ModuleCommandsRig rig;
         rig.host.failOnNth = n;

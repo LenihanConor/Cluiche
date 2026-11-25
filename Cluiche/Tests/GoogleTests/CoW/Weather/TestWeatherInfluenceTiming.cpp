@@ -4,8 +4,13 @@
 #include <gtest/gtest.h>
 
 #include <string.h>
+#include <memory>
 #include <string>
+#include <vector>
 
+#include <DiaDeferredStep/DeferredStepScheduler.h>
+#include <DiaDeferredStep/IDeferredStep.h>
+#include <DiaDeferredStep/Testing/ManualStepLauncher.h>
 #include <DiaObservation/Log/ISink.h>
 #include <DiaObservation/Log/LogEntry.h>
 #include <DiaObservation/Log/Logger.h>
@@ -342,4 +347,147 @@ TEST(WeatherInfluenceTiming, BadKindsFileFailsTheStageAndItNeverBecomesReady)
     rig.SpinUp(1);
     EXPECT_FALSE(rig.stage.IsReady());
     EXPECT_EQ(InfluenceRejectReason::NotReady, rig.stage.AddInfluence(Warmer()).reason);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Task 21 (old Task 13), AC 35: a Capture at key N applied at N+k through the DiaDeferredStep scheduler (ManualStepLauncher)
+// equals a synchronous Capture / Run / Commit loop bit for bit over 52 weeks, with influences added between kicks and while a
+// step is in flight.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+using Draoi::HexWorld::Weather::InfluenceDesc;
+using Draoi::HexWorld::Weather::InfluenceFalloff;
+
+// IDeferredStep over a WeatherStage: Capture takes the key set by the test, Apply is the stage's Commit.
+class StageStep : public Dia::DeferredStep::IDeferredStep
+{
+public:
+    explicit StageStep(WeatherStage& stage) : mStage(stage) {}
+    void Capture() override { mStage.Capture(key); }
+    void Run(Dia::ParallelExecutor::IParallelExecutor& executor) override { mStage.Run(executor); }
+    void Apply() override { mStage.Commit(); ++applies; }
+    uint32_t GetPendingVersion() const override { return 1; }
+    void SerializePending(Dia::SaveGame::SaveContext&) const override {}
+    void DeserializePending(Dia::SaveGame::LoadContext&) override {}
+    Dia::DeferredStep::StepKey key = 0;
+    uint32_t applies = 0;
+
+private:
+    WeatherStage& mStage;
+};
+
+// The influences added for week w (cells < 48 on the 8 x 6 world).
+void AddsForWeek(uint32_t w, std::vector<InfluenceDesc>& out)
+{
+    out.clear();
+    if (w % 4 == 0)
+        out.push_back(WT::MakeCircleDesc("storm", (w * 5 + 7) % 48, 2, 0.8f, static_cast<uint16_t>(1 + w % 3), InfluenceFalloff::Smooth));
+    if (w % 3 == 1)
+        out.push_back(WT::MakeCircleDesc("wetter", (w * 7 + 2) % 48, 2, 0.6f, 5, InfluenceFalloff::Linear));
+    if (w % 7 == 3)
+        out.push_back(WT::MakeSetDesc("wetter", { (w + 1) % 48, (w + 9) % 48, (w + 17) % 48, (w + 25) % 48 }, 0.7f, 4));
+    if (w == 2)
+        out.push_back(WT::MakeCircleDesc("warmer", 20, 3, 0.9f, 13, InfluenceFalloff::Smooth));
+    if (w == 11)
+        out.push_back(WT::MakeCircleDesc("storm", 20, 0, 1.0f, 2, InfluenceFalloff::None));
+}
+
+struct FieldsTrace
+{
+    std::vector<std::unique_ptr<Draoi::HexWorld::Weather::WeatherFields>> weeks;
+    void Record(const Rig& r)
+    {
+        const CoW::Weather::WeatherSnapshot s = r.stage.GetSnapshot();
+        ASSERT_NE(s.fields, nullptr);
+        weeks.emplace_back(new Draoi::HexWorld::Weather::WeatherFields());
+        WT::CloneFields(*s.fields, *weeks.back());
+    }
+};
+}
+
+TEST(WeatherInfluenceDeferred, ApplyAtKeyNPlusKEqualsTheSynchronousStepOverFiftyTwoWeeksWithInfluencesAddedBetweenKicks)
+{
+    constexpr uint32_t kWeeks = 52;
+    constexpr uint64_t kApplyAfter = 3;   // k: apply 3 days after the kick; the next kick is 7 days after the previous one
+
+    Rig sync;
+    Rig deferred;
+    sync.SpinUp(1);
+    deferred.SpinUp(1);
+    ASSERT_TRUE(sync.stage.IsReadyForRevision(1));
+    ASSERT_TRUE(deferred.stage.IsReadyForRevision(1));
+    ASSERT_TRUE(SameCommitted(sync, deferred));
+
+    // Synchronous reference.
+    FieldsTrace syncTrace;
+    std::vector<InfluenceDesc> adds;
+    for (uint32_t w = 0; w < kWeeks; ++w)
+    {
+        AddsForWeek(w, adds);
+        for (const InfluenceDesc& d : adds) { ASSERT_TRUE(sync.stage.AddInfluence(d).Ok()) << w; }
+        sync.Step(static_cast<uint64_t>(w) * 7);
+        syncTrace.Record(sync);
+    }
+
+    // Deferred: a real scheduler over the manual launcher. Even weeks add during the previous step's flight (kick + 1), odd
+    // weeks add on the idle day before the kick (kick - 1).
+    Dia::DeferredStep::Testing::ManualStepLauncher launcher;
+    Dia::DeferredStep::DeferredStepScheduler scheduler(launcher);
+    StageStep step(deferred.stage);
+    const Dia::Core::StringCRC channel("weather");
+    ASSERT_TRUE(scheduler.Register(channel, step));
+
+    FieldsTrace deferredTrace;
+    const uint64_t lastDay = static_cast<uint64_t>(kWeeks) * 7 + kApplyAfter;
+    uint32_t addedWeeks = 0;
+    uint32_t kicked = 0;
+    for (uint64_t day = 0; day <= lastDay; ++day)
+    {
+        // Adds for week w, scheduled by day.
+        for (uint32_t w = 0; w < kWeeks; ++w)
+        {
+            const uint64_t kickDay = static_cast<uint64_t>(w) * 7;
+            const uint64_t addDay = (w == 0) ? 0 : (w % 2 == 0 ? kickDay - 6 : kickDay - 1);
+            if (day != addDay) continue;
+            AddsForWeek(w, adds);
+            for (const InfluenceDesc& d : adds) { ASSERT_TRUE(deferred.stage.AddInfluence(d).Ok()) << w; }
+            ++addedWeeks;
+        }
+        const uint32_t appliesBefore = step.applies;
+        scheduler.Tick(static_cast<Dia::DeferredStep::StepKey>(day));
+        if (step.applies != appliesBefore) { deferredTrace.Record(deferred); }
+        if (day % 7 == 0 && kicked < kWeeks)
+        {
+            step.key = static_cast<Dia::DeferredStep::StepKey>(day);
+            ASSERT_EQ(Dia::DeferredStep::KickResult::kLaunched,
+                      scheduler.Kick(channel, static_cast<Dia::DeferredStep::StepKey>(day),
+                                     static_cast<Dia::DeferredStep::StepKey>(day + kApplyAfter)));
+            ++kicked;
+            if (day % 14 == 0) { launcher.CompleteNext(); }   // some steps finish early, the rest run at the stall on apply
+        }
+    }
+    scheduler.Unregister(channel);
+
+    ASSERT_EQ(kWeeks, addedWeeks);
+    ASSERT_EQ(kWeeks, step.applies);
+    ASSERT_EQ(syncTrace.weeks.size(), deferredTrace.weeks.size());
+    for (size_t w = 0; w < syncTrace.weeks.size(); ++w)
+    {
+        EXPECT_TRUE(WT::SameFields(*syncTrace.weeks[w], *deferredTrace.weeks[w])) << "week " << w;
+    }
+    EXPECT_TRUE(SameCommitted(sync, deferred));
+
+    // The books agree too: same ids, same ages.
+    Dia::Core::Containers::DynamicArray<InfluenceInfo> a, b;
+    sync.stage.ListInfluences(a);
+    deferred.stage.ListInfluences(b);
+    ASSERT_EQ(a.Size(), b.Size());
+    for (uint32_t i = 0; i < a.Size(); ++i)
+    {
+        EXPECT_EQ(a[i].id, b[i].id);
+        EXPECT_EQ(a[i].weeksApplied, b[i].weeksApplied);
+    }
+    EXPECT_EQ(sync.stage.GetInfluenceRevision(), deferred.stage.GetInfluenceRevision());
 }

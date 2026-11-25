@@ -391,3 +391,77 @@ TEST(WeatherInfluenceEval, WaterWeightCappedAtOne)
     f.Add("wetter");
     EXPECT_FLOAT_EQ(f.Eval().waterWeight, 1.0f);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Task 21: edge cases (AC 7, 9, 10, 11, 23)
+// ---------------------------------------------------------------------------------------------------------------
+
+// AC 10: radius 0 on each of the four corners touches exactly that corner.
+TEST(WeatherInfluenceWeight, RadiusZeroOnEachCornerTouchesOnlyThatCorner)
+{
+    const uint32_t corners[] = { 0, kW - 1, (kH - 1) * kW, kW * kH - 1 };
+    for (uint32_t corner : corners)
+    {
+        for (InfluenceFalloff f : { InfluenceFalloff::None, InfluenceFalloff::Linear, InfluenceFalloff::Smooth })
+        {
+            const InfluenceDesc d = Circle(corner, 0, f, 0.4f);
+            const std::set<uint32_t> expect = { corner };
+            EXPECT_EQ(Touched(d), expect) << corner;
+            EXPECT_FLOAT_EQ(InfluenceWeight(d, corner, kW, kH), 0.4f);
+        }
+    }
+}
+
+// AC 7, 9: radius 64 (the sidecar maximum) covers every in-grid cell of a small world with a positive weight and nothing outside.
+TEST(WeatherInfluenceWeight, RadiusSixtyFourCoversTheWholeSmallWorldWithPositiveWeight)
+{
+    for (InfluenceFalloff f : { InfluenceFalloff::None, InfluenceFalloff::Linear, InfluenceFalloff::Smooth })
+    {
+        const InfluenceDesc d = Circle(24, 64, f, 0.5f);
+        EXPECT_EQ(Touched(d).size(), static_cast<size_t>(kW * kH));
+        EXPECT_FLOAT_EQ(InfluenceWeight(d, 24, kW, kH), 0.5f);
+        EXPECT_FLOAT_EQ(InfluenceWeight(d, kW * kH, kW, kH), 0.0f);
+    }
+}
+
+// AC 11: a cell set holding every cell weighs the strength everywhere.
+TEST(WeatherInfluenceWeight, CellSetOfEveryCellWeighsStrengthEverywhere)
+{
+    InfluenceDesc d;
+    d.kind = WT::KindId("storm");
+    d.region.isCircle = false;
+    d.region.cells.Reserve(kW * kH);
+    for (uint32_t c = 0; c < kW * kH; ++c) { d.region.cells.Add(c); }
+    d.strength = 0.6f;
+    d.lifetimeWeeks = 4;
+    d.falloff = InfluenceFalloff::None;
+    for (uint32_t c = 0; c < kW * kH; ++c) { EXPECT_FLOAT_EQ(InfluenceWeight(d, c, kW, kH), 0.6f) << c; }
+    EXPECT_EQ(Touched(d).size(), static_cast<size_t>(kW * kH));
+}
+
+// AC 7, 10: a one-cell world (1 x 1): the centre weighs the strength, any radius touches nothing else, and the evaluation sums.
+TEST(WeatherInfluenceWeight, OneCellWorldWeighsOnlyCellZero)
+{
+    for (uint16_t radius : { uint16_t(0), uint16_t(1), uint16_t(32) })
+    {
+        const InfluenceDesc d = WT::MakeCircleDesc("storm", 0, radius, 0.5f, 4, InfluenceFalloff::None);
+        EXPECT_FLOAT_EQ(InfluenceWeight(d, 0, 1, 1), 0.5f) << radius;
+        EXPECT_FLOAT_EQ(InfluenceWeight(d, 1, 1, 1), 0.0f) << radius;
+    }
+    InfluenceBook          book;
+    InfluenceKindCatalogue cat;
+    ASSERT_TRUE(WT::BuildFixtureCatalogue(cat));
+    const InfluenceRules rules = WT::DefaultTestRules();
+    ASSERT_TRUE(book.Add(WT::MakeCircleDesc("warmer", 0, 3, 0.5f, 4, InfluenceFalloff::Smooth), 1, rules, cat, 1, true).Ok());
+    const InfluenceSnapshot snap = book.Latch();
+    EXPECT_NEAR(EvaluateInfluenceCell(snap, 0, 1, 1, rules).dTemperature, 0.1f * 0.5f, 1e-6f);
+}
+
+// AC 23: 64 stacked influences on one cell with a strength so small that the sum stays under the caps: no cap distortion.
+TEST(WeatherInfluenceEval, SixtyFourSmallStackedInfluencesSumExactlyBelowTheCap)
+{
+    EvalFixture f;
+    for (int i = 0; i < 64; ++i) { f.Add("warmer", 24, 0, 0.01f); }
+    const InfluenceCellDelta d = f.Eval();
+    EXPECT_NEAR(d.dTemperature, 64 * 0.01f * 0.1f, 1e-5f);   // 0.064, under the 0.15 cap
+}

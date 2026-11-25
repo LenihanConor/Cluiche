@@ -11,6 +11,7 @@
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <filesystem>
@@ -741,4 +742,126 @@ TEST(WeatherInfluenceBookAdd, EntryCapacityIsTheHardCeiling)
     f.rules.maxActive = 1000;   // above the fixed capacity of the book
     for (uint32_t i = 0; i < InfluenceBook::kMaxEntries; ++i) { ASSERT_TRUE(f.AddCircle().Ok()) << i; }
     ExpectReject(f, WT::MakeCircleDesc("storm", 5, 2), InfluenceRejectReason::ActiveCapReached);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Task 21: edge cases (AC 3, 6, 25, 26, 30)
+// ---------------------------------------------------------------------------------------------------------------
+
+// AC 3: the strength cap is inclusive, and the next representable float above it is rejected.
+TEST(WeatherInfluenceBookEdge, StrengthExactlyMaxIsLegalAndTheNextFloatUpIsBadStrength)
+{
+    BookFixture f;
+    const float max = f.rules.maxStrength;
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("storm", 5, 2, max)).Ok());
+    const float above = std::nextafter(max, std::numeric_limits<float>::infinity());
+    ASSERT_GT(above, max);
+    ExpectReject(f, WT::MakeCircleDesc("storm", 5, 2, above), InfluenceRejectReason::BadStrength);
+    const float tiny = std::numeric_limits<float>::denorm_min();
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("storm", 5, 2, tiny)).Ok()) << "any positive finite strength up to the max is legal";
+}
+
+// AC 3: lifetime 1 and max_lifetime_weeks are legal, one past is not.
+TEST(WeatherInfluenceBookEdge, LifetimeOneAndMaxAreLegalAndOnePastMaxIsBadLifetime)
+{
+    BookFixture f;
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("warmer", 5, 2, 0.5f, 1)).Ok());
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("warmer", 5, 2, 0.5f, static_cast<uint16_t>(f.rules.maxLifetimeWeeks))).Ok());
+    ExpectReject(f, WT::MakeCircleDesc("warmer", 5, 2, 0.5f, static_cast<uint16_t>(f.rules.maxLifetimeWeeks + 1)),
+                 InfluenceRejectReason::BadLifetime);
+    f.rules.maxLifetimeWeeks = 52;
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("warmer", 5, 2, 0.5f, 52)).Ok());
+    ExpectReject(f, WT::MakeCircleDesc("warmer", 5, 2, 0.5f, 53), InfluenceRejectReason::BadLifetime);
+}
+
+// AC 3: radius 64 is legal at max_radius 64 (the sidecar maximum), 65 is RadiusTooLarge, and max_radius 0 allows radius 0 only.
+TEST(WeatherInfluenceBookEdge, RadiusSixtyFourIsLegalAtMaxRadiusSixtyFourAndSixtyFiveIsRadiusTooLarge)
+{
+    BookFixture f;
+    f.rules.maxRadius = 64;
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("storm", 5, 64)).Ok());
+    ExpectReject(f, WT::MakeCircleDesc("storm", 5, 65), InfluenceRejectReason::RadiusTooLarge);
+    f.rules.maxRadius = 0;
+    EXPECT_TRUE(f.Add(WT::MakeCircleDesc("storm", 5, 0)).Ok());
+    ExpectReject(f, WT::MakeCircleDesc("storm", 5, 1), InfluenceRejectReason::RadiusTooLarge);
+}
+
+// A cell set holding every cell of the world is legal and latches every cell.
+TEST(WeatherInfluenceBookEdge, CellSetOfEveryCellIsAcceptedAndLatchedWhole)
+{
+    BookFixture f;
+    InfluenceDesc d;
+    d.kind = WT::KindId("wetter");
+    d.source.system = Dia::Core::StringCRC("test");
+    d.region.isCircle = false;
+    d.region.cells.Reserve(kCells);
+    for (uint32_t c = 0; c < kCells; ++c) { d.region.cells.Add(c); }
+    d.strength = 0.5f;
+    d.lifetimeWeeks = 2;
+    d.falloff = InfluenceFalloff::None;
+    ASSERT_TRUE(f.Add(d).Ok());
+    const InfluenceSnapshot snap = f.book.Latch();
+    ASSERT_EQ(snap.Count(), 1u);
+    ASSERT_EQ(snap.Entry(0).cellsCount, kCells);
+    EXPECT_EQ(snap.Cells(snap.Entry(0))[0], 0u);
+    EXPECT_EQ(snap.Cells(snap.Entry(0))[kCells - 1], kCells - 1);
+}
+
+// AC 6, 26: add then remove before any Latch leaves nothing to latch, frees the slot, and the id is not reused.
+TEST(WeatherInfluenceBookEdge, AddThenRemoveBeforeAnyLatchLeavesAnEmptySnapshotAndNoReuseOfTheId)
+{
+    BookFixture f;
+    const InfluenceResult a = f.AddCircle("storm", 4);
+    ASSERT_TRUE(a.Ok());
+    EXPECT_TRUE(f.book.Remove(a.id));
+    EXPECT_EQ(f.book.Count(), 0u);
+    const InfluenceSnapshot snap = f.book.Latch();
+    EXPECT_TRUE(snap.IsEmpty());
+    f.book.Age(7);
+    EXPECT_EQ(f.book.Count(), 0u);
+    const InfluenceResult b = f.AddCircle("storm", 4);
+    EXPECT_GT(b.id, a.id);
+}
+
+// AC 30: removing an in-flight entry between Latch and Age (the apply step) drops it, ages the rest, and the latched copy
+// is unaffected.
+TEST(WeatherInfluenceBookEdge, RemoveBetweenLatchAndAgeDropsOnlyThatEntryAndAgesTheOthers)
+{
+    BookFixture f;
+    const InfluenceResult a = f.AddCircle("storm", 3);
+    const InfluenceResult b = f.AddCircle("warmer", 3);
+    const InfluenceResult c = f.AddCircle("wetter", 1);
+    const InfluenceSnapshot snap = f.book.Latch();
+    ASSERT_EQ(snap.Count(), 3u);
+    EXPECT_TRUE(f.book.Remove(b.id));
+    DynamicArray<InfluenceInfo> expired(8);
+    f.book.Age(7, &expired);
+    EXPECT_FALSE(IsListed(f.book, b.id));
+    EXPECT_TRUE(IsListed(f.book, a.id));
+    EXPECT_FALSE(IsListed(f.book, c.id)) << "lifetime 1 expires in this Age";
+    EXPECT_EQ(InfoOf(f.book, a.id).weeksApplied, 1u);
+    EXPECT_EQ(expired.Size(), 1u) << "only the expiring entry is reported, not the removed one";
+    EXPECT_EQ(snap.Count(), 3u);
+}
+
+// A second Age without a Latch in between does not age again.
+TEST(WeatherInfluenceBookEdge, AgeTwiceAfterOneLatchAgesOnce)
+{
+    BookFixture f;
+    const InfluenceResult a = f.AddCircle("storm", 5);
+    f.book.Latch();
+    f.book.Age(7);
+    f.book.Age(14);
+    EXPECT_EQ(InfoOf(f.book, a.id).weeksApplied, 1u);
+    EXPECT_EQ(InfoOf(f.book, a.id).state, InfluenceState::Active);
+}
+
+// AC 3: a one-cell world accepts cell 0 only.
+TEST(WeatherInfluenceBookEdge, OneCellWorldAcceptsOnlyCellZero)
+{
+    BookFixture f;
+    EXPECT_EQ(f.book.Add(WT::MakeCircleDesc("storm", 0, 3), 1, f.rules, f.cat, 1, true).reason, InfluenceRejectReason::None);
+    EXPECT_EQ(f.book.Add(WT::MakeCircleDesc("storm", 1, 3), 1, f.rules, f.cat, 1, true).reason, InfluenceRejectReason::CellOutOfRange);
+    EXPECT_EQ(f.book.Add(WT::MakeSetDesc("storm", { 0, 1 }), 1, f.rules, f.cat, 1, true).reason, InfluenceRejectReason::CellOutOfRange);
+    EXPECT_EQ(f.book.Add(WT::MakeSetDesc("storm", { 0 }), 1, f.rules, f.cat, 1, true).reason, InfluenceRejectReason::None);
 }

@@ -375,3 +375,43 @@ TEST(WeatherInfluenceCatalogue, LatchedEntriesCarryTheirNumbersSoACatalogueChang
     const InfluenceCellDelta d1 = EvaluateInfluenceCell(after, 20, 8, 6, rules);
     EXPECT_FLOAT_EQ(d0.dTemperature, d1.dTemperature);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Task 21: edge cases (AC 54)
+// ---------------------------------------------------------------------------------------------------------------
+
+// 255 kinds load, each Find returns its own row, and a book can use the last one.
+TEST(WeatherInfluenceCatalogue, TwoHundredFiftyFiveKindsLoadAndEveryRowIsFindable)
+{
+    std::string rows;
+    for (int i = 0; i < 255; ++i)
+    {
+        if (i > 0) { rows += ","; }
+        rows += "{\"id\":\"kind" + std::to_string(i) + "\",\"name\":\"Kind " + std::to_string(i) +
+                "\",\"mode\":\"sustained\",\"temperature\":" + std::to_string((i % 11) * 0.01) + "}";
+    }
+    Result r = LoadData(OneRow(rows));
+    ASSERT_TRUE(r.ok) << r.err.Message().AsCStr();
+    EXPECT_EQ(r.cat.Count(), 255u);
+    for (int i = 0; i < 255; ++i)
+    {
+        const InfluenceKindRow* row = r.cat.Find(Dia::Core::StringCRC(("kind" + std::to_string(i)).c_str()));
+        ASSERT_NE(row, nullptr) << i;
+        EXPECT_NEAR(row->temperature, (i % 11) * 0.01f, 1e-6f) << i;
+    }
+    InfluenceBook book;
+    const InfluenceRules rules = Testing::DefaultTestRules();
+    EXPECT_TRUE(book.Add(Testing::MakeCircleDesc("kind254", 3, 1), 1, rules, r.cat, 48, true).Ok());
+}
+
+// Two kinds with the same id fail the whole file even when they are far apart, and the catalogue stays empty.
+TEST(WeatherInfluenceCatalogue, TwoKindsWithTheSameIdFailTheLoadWhenFarApart)
+{
+    const std::string rows =
+        "{\"id\":\"a\",\"name\":\"A\",\"mode\":\"sustained\"},{\"id\":\"b\",\"name\":\"B\",\"mode\":\"sustained\"},"
+        "{\"id\":\"c\",\"name\":\"C\",\"mode\":\"sustained\"},{\"id\":\"a\",\"name\":\"A again\",\"mode\":\"impulse\"}";
+    Result r = LoadData(OneRow(rows));
+    EXPECT_FALSE(r.ok);
+    EXPECT_EQ(r.cat.Count(), 0u);
+    EXPECT_STREQ(r.err.record.AsCStr(), "a");
+}
