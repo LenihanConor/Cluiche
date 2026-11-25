@@ -421,35 +421,39 @@ TEST(WeatherRegression, DISABLED_WinterSnowCoversMostHighCells)
     EXPECT_GT(fraction, 0.7);
 }
 
-// DISABLED 2026-11-24 (presets-and-regression Tuning log): final/accumulated 1.02 (< 0.30 needed), lowland water 0.16
-// (> 0.5 needed). Three levers tried (66x42 fixture, Alpine Spring 0.4, crest-only Alpine) with no effect; mountain
-// Spring temperature stays far under meltThreshold 0.35. Flagged to the GDD owner. Re-enable when resolved.
-TEST(WeatherRegression, DISABLED_SpringMeltRemovesSnowAndFeedsLowlandWater)
+// Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision): alpine snow may last most of the year (20+ weeks);
+// snow below the mountain line (elevation < 0.6) must melt within the 13 Spring weeks. Measured on the cells that held
+// snow at the end of Winter.
+// DISABLED: low snow after 13 Spring weeks is 1.00 of Winter at the default meltRate 0.3 (0.81 at 1.0, 0.60 at 3.0);
+// the snowy low cells are mostly high-latitude rows whose Spring target is under meltThreshold. Alpine keeps 1.12.
+TEST(WeatherRegression, DISABLED_SpringMeltClearsLowSnowWithinThirteenWeeksAndAlpineKeepsIt)
 {
     Rig r(40, 24);
     Season season;
     ASSERT_TRUE(r.Apply("winter_snow", season));
     for (uint32_t w = 0; w < 13; ++w) { r.Step(Season::Winter, FirstWeekOf(Season::Winter) + w); }
-    double accumulated = 0.0;
-    for (uint32_t c = 0; c < r.n; ++c) { accumulated += r.sim.Fields().snowPack[c]; }
-    ASSERT_GT(accumulated, 0.0) << "no snow accumulated in the Winter weeks";
 
-    double lowlandWater = 0.0;
-    for (uint32_t w = 0; w < 13; ++w)
+    auto snowOn = [&](bool alpine)
     {
-        r.Step(Season::Spring, FirstWeekOf(Season::Spring) + w);
-        lowlandWater += SumOver(r.coast.lowland, r.sim.Fields().waterToGround);
-    }
-    double finalSnow = 0.0;
-    for (uint32_t c = 0; c < r.n; ++c) { finalSnow += r.sim.Fields().snowPack[c]; }
+        double s = 0.0;
+        for (uint32_t c = 0; c < r.n; ++c)
+        {
+            if ((r.coast.terrain.elevation[c] >= 0.6f) == alpine) { s += r.sim.Fields().snowPack[c]; }
+        }
+        return s;
+    };
+    const double lowBefore = snowOn(false), alpineBefore = snowOn(true);
+    std::printf("[WeatherRegression] spring_melt winter snow: low %.4f alpine %.4f\n", lowBefore, alpineBefore);
+    ASSERT_GT(alpineBefore, 0.0) << "no alpine snow accumulated in Winter";
+    ASSERT_GT(lowBefore, 1.0) << "no snow below the mountain line to melt: the fixture's lowlands never snow";
 
-    const double remaining = finalSnow / accumulated;
-    const double waterRatio = lowlandWater / accumulated;
-    std::printf("[WeatherRegression] spring_melt: accumulated %.4f final %.4f lowlandWater %.4f\n", accumulated, finalSnow, lowlandWater);
-    ReportMargin("spring_melt final snow / accumulated", remaining, 0.3, false);
-    ReportMargin("spring_melt lowland waterToGround / accumulated snow", waterRatio, 0.5, true);
-    EXPECT_LT(remaining, 0.3);
-    EXPECT_GT(waterRatio, 0.5);
+    for (uint32_t w = 0; w < 13; ++w) { r.Step(Season::Spring, FirstWeekOf(Season::Spring) + w); }
+    const double lowRatio = snowOn(false) / lowBefore;
+    const double alpineRatio = snowOn(true) / alpineBefore;
+    std::printf("[WeatherRegression] spring_melt after 13 Spring weeks: low %.4f of winter, alpine %.4f of winter\n", lowRatio, alpineRatio);
+    ReportMargin("spring_melt low snow remaining", lowRatio, 0.3, false);
+    EXPECT_LT(lowRatio, 0.3);
+    EXPECT_GT(alpineRatio, 0.7);   // alpine keeps most of its snow after 13 Spring weeks
 }
 
 TEST(WeatherRegression, AllPresetsRunThirteenWeeksHealthyAndExecutorIndependent)
