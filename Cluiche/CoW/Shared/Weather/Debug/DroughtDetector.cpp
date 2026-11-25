@@ -42,7 +42,7 @@ DroughtError DroughtDetector::Detect(const IPrecipitationHistory& history, const
     for (uint32_t c = 0; c < mCellCount; ++c) { mDry[c] = 1; }
     for (uint32_t w = 0; w < weeks; ++w)
     {
-        if (!history.ReadWeek(w, &mWeek[0], mCellCount)) { return DroughtError::WindowTooShort; }
+        if (!history.ReadWeek(w, mWeek.Size() ? &mWeek[0] : nullptr, mCellCount)) { return DroughtError::WindowTooShort; }
         for (uint32_t c = 0; c < mCellCount; ++c)
         {
             if (!(mWeek[c] < dryThreshold)) { mDry[c] = 0; }

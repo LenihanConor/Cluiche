@@ -615,3 +615,32 @@ TEST_F(WeatherDebugEdgesStateTest, AnImportedFileWithExtraUnknownKeysIsAcceptedA
     EXPECT_EQ(before + 1, stage.QueueCount());
 }
 }  // namespace
+
+// ---- A zero-cell grid: the drought read loop must not index an empty array (was an assert, found by the gap audit) -----
+
+namespace
+{
+class EmptyGridHistory : public CoW::Weather::IPrecipitationHistory
+{
+public:
+    bool IsTracked() const override { return true; }
+    uint32_t RetainedWeeks() const override { return 4; }
+    uint32_t CellCount() const override { return 0; }
+    bool ReadWeek(uint32_t weeksAgo, float*, uint32_t n) const override { return weeksAgo < 4 && n == 0; }
+};
+}  // namespace
+
+TEST(WeatherDebugEdgesDrought, AnEmptyGridHasNoDroughtAndDoesNotAssert)
+{
+    EmptyGridHistory history;
+    CoW::Weather::DroughtDetector detector(0);
+    const Draoi::HexWorld::RegionId noCells = Draoi::HexWorld::kNoRegion;   // a non-null pointer to a zero-length region map
+    EXPECT_EQ(CoW::Weather::DroughtError::None, detector.Detect(history, &noCells, 2));
+    EXPECT_EQ(0u, detector.RegionCount());
+    EXPECT_EQ(0u, detector.DryCellCount());
+    const Json::Value r = CoW::Weather::FindDroughtsReply(history, &noCells, 2);
+    EXPECT_FALSE(r.isMember("error"));
+    EXPECT_EQ(0u, r["regions"].size());
+    // A null region map is still the explicit "region ids unavailable" error, never a silent empty answer.
+    EXPECT_TRUE(CoW::Weather::FindDroughtsReply(history, nullptr, 2).isMember("error"));
+}
