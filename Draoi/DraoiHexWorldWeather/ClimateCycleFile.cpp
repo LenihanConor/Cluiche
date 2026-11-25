@@ -370,6 +370,108 @@ ClimateCycleSet DefaultCycles()
     return set;
 }
 
+namespace
+{
+    uint64_t Fnv1a64Step(uint64_t h, uint8_t byte)
+    {
+        return (h ^ byte) * 1099511628211ull;
+    }
+}
+
+uint32_t ApplyClimateStart(ClimateCycleSet& set, const ClimateStartSpec& spec, uint64_t worldSeed)
+{
+    uint32_t unknown = 0;
+    if (spec.mode == ClimateStartMode::Seeded)
+    {
+        for (unsigned i = 0; i < set.cycles.Size(); ++i)
+        {
+            ClimateCycleDef& c = set.cycles[i];
+            if (c.periodDays == 0) { continue; }
+            uint64_t h = 14695981039346656037ull;
+            for (int b = 0; b < 8; ++b) { h = Fnv1a64Step(h, static_cast<uint8_t>((worldSeed >> (8 * b)) & 0xFFu)); }
+            for (const char* p = c.idText; *p != '\0'; ++p) { h = Fnv1a64Step(h, static_cast<uint8_t>(*p)); }
+            c.phaseDays = static_cast<uint32_t>(h % c.periodDays);
+        }
+    }
+    else if (spec.mode == ClimateStartMode::Fraction)
+    {
+        for (unsigned k = 0; k < spec.ids.Size() && k < spec.fractions.Size(); ++k)
+        {
+            bool found = false;
+            for (unsigned i = 0; i < set.cycles.Size(); ++i)
+            {
+                ClimateCycleDef& c = set.cycles[i];
+                if (!(c.id == spec.ids[k]) || c.periodDays == 0) { continue; }
+                const double days = std::floor(static_cast<double>(spec.fractions[k]) * c.periodDays + 0.5);
+                c.phaseDays = static_cast<uint32_t>(days) % c.periodDays;
+                found = true;
+            }
+            if (!found) { ++unknown; }
+        }
+    }
+    return unknown;
+}
+
+const ClimateStartSpec* ChooseStartSpec(const ClimateStartSpec* preset, const ClimateStartSpec* config)
+{
+    return preset != nullptr ? preset : config;
+}
+
+bool ParseClimateConfig(const Json::Value& block, ClimateConfig& out, ClimateCycleError& err)
+{
+    out = ClimateConfig();
+    if (block.isNull()) { return true; }
+
+    auto fail = [&](const std::string& path, const char* reason)
+    {
+        out = ClimateConfig();
+        err.file.SetText("climate");
+        err.path.SetText(path.c_str());
+        err.reason.SetText(reason);
+        return false;
+    };
+
+    if (!block.isObject()) { return fail("climate", "climate must be an object"); }
+    for (const std::string& k : block.getMemberNames())
+    {
+        if (k != "file" && k != "start") { return fail("climate." + k, "unknown key"); }
+    }
+    if (!block.isMember("file") || !block["file"].isString()) { return fail("climate.file", "file is required (a string)"); }
+
+    ClimateConfig built;
+    built.present = true;
+    built.file.SetText(block["file"].asString().c_str());
+
+    if (block.isMember("start"))
+    {
+        const Json::Value& s = block["start"];
+        built.hasStart = true;
+        if (s.isString())
+        {
+            if (s.asString() == "warm") { built.start.mode = ClimateStartMode::Warm; }
+            else if (s.asString() == "seeded") { built.start.mode = ClimateStartMode::Seeded; }
+            else { return fail("climate.start", "start must be \"warm\", \"seeded\" or an object of fractions"); }
+        }
+        else if (s.isObject())
+        {
+            built.start.mode = ClimateStartMode::Fraction;
+            if (s.size() > kMaxClimateCycles) { return fail("climate.start", "at most 16 cycle fractions"); }
+            for (const std::string& id : s.getMemberNames())
+            {
+                const Json::Value& f = s[id];
+                if (!f.isNumeric()) { return fail("climate.start." + id, "fraction must be a number"); }
+                const double d = f.asDouble();
+                if (!(d >= 0.0 && d <= 1.0)) { return fail("climate.start." + id, "fraction must be in [0, 1]"); }
+                built.start.ids.Add(Dia::Core::StringCRC(id.c_str()));
+                built.start.fractions.Add(static_cast<float>(d));
+            }
+        }
+        else { return fail("climate.start", "start must be \"warm\", \"seeded\" or an object of fractions"); }
+    }
+    out = built;
+    return true;
+}
+
 }  // namespace Weather
 }  // namespace HexWorld
 }  // namespace Draoi
