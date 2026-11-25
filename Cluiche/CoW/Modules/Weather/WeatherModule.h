@@ -19,6 +19,11 @@
 #include <Shared/Weather/WeatherStage.h>
 #include <Modules/Weather/WeatherSaveParticipant.h>
 #include <Modules/Plumbing/SaveLoadModule.h>
+#include <Modules/CellLayersModule.h>
+#include <Modules/WeatherDebug/WeatherCellFields.h>
+#include <Modules/WeatherDebug/WeatherLayerRegistration.h>
+#include <Modules/WeatherDebug/WeatherLayerSource.h>
+#include <DraoiHexWorld/WorldCellFields.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
 
@@ -49,6 +54,12 @@ public:
     void SetActivePacks(const std::vector<Json::Value>& packs) { mPacks = packs; }
     void SetSpinupWeeks(uint32_t weeks) { mStage.SetSpinupWeeks(weeks); }
 
+    // The WorldCellFields slot 'weather' (committed fields by cell index; empty before the first world and after DoStop;
+    // rebuilt on every WorldGenerationComplete). SimPU only. Reading while the step runs asserts in Debug.
+    Draoi::HexWorld::WorldCellFields& GetCellFields() { return mCellFields; }
+    const WeatherDebug::WeatherLayerRegistration& GetLayers() const { return mLayers; }
+    const WeatherDebug::IWeatherLayerSource& GetLayerSource() const { return mLayerSource; }
+
     // Config result (OnConfigure). A config error (key named) stops the module from starting: DoStart returns kFailed.
     bool ConfigOk() const { return mConfigOk; }
     const std::string& ConfigErrorKey() const { return mConfigErrorKey; }
@@ -78,12 +89,14 @@ public:
         WorldStep::IGenerationHold* generationHold = nullptr;
         SaveLoadModule* saveLoad = nullptr;                     // null: the participant is not registered
         const Dia::ValueSchema::ValueSchemaRegistry* schema = nullptr;   // null: no save schema is configured from hosts
+        Dia::CellLayers::CellLayerRegistry* layerRegistry = nullptr;     // null: the cell layers are not registered
+        const Dia::Graphics::CellGridDesc* layerGrid = nullptr;          // the shared hex grid's desc (with layerRegistry)
     };
     void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
 
 protected:
     void OnConfigure(const char* configJson) override;
-    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override { mJobsReader.Connect(app); mSchemaReader.Connect(app); }
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override { mJobsReader.Connect(app); mSchemaReader.Connect(app); mLayerRegistryReader.Connect(app); }
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
@@ -101,6 +114,8 @@ private:
     void UnregisterSaveParticipant();
     void TryConfigureSaveSchema();   // once per start, as soon as a schema source is available
     void TryLoadParameters();   // once per start, as soon as the stage has a biome registry
+    void RebuildCellFields();   // WorldCellFields slot 'weather': cleared, then filled (a world was announced)
+    void TryRegisterLayers();   // after a world was announced, as soon as the layer registry and the shared grid exist
 
     std::unique_ptr<WorldGenAdapter> mAdapter;
     std::unique_ptr<LauncherAdapter> mLauncherAdapter;
@@ -131,6 +146,13 @@ private:
 
     Weather::WeatherStage mStage;
     std::unique_ptr<Weather::WeatherSaveParticipant> mSaveParticipant;   // after mStage: destroyed first
+    // Task 11 (after mStage: the source borrows it). The layers unregister in DoStop and in the destructor.
+    WeatherDebug::StageLayerSource mLayerSource{mStage};
+    WeatherDebug::WeatherCellFields mCellFieldBinder{mLayerSource};
+    WeatherDebug::WeatherLayerRegistration mLayers;
+    Draoi::HexWorld::WorldCellFields mCellFields;
+    bool mLayersPending = false;     // a world was announced and the layers are not registered for it yet
+    bool mLayersDegraded = false;    // this module set the stage's Degraded cause (a layer registration failed)
     WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered
     bool mRegistered = false;
     SaveLoadModule* mSaveLoad = nullptr;   // borrowed; set while the participant is registered
@@ -140,6 +162,7 @@ private:
 
     Dia::ApplicationFlow::ServiceStreamReader<Dia::Threading::JobSystem> mJobsReader{this, "JobSystemService"};
     Dia::ApplicationFlow::ServiceStreamReader<Dia::ValueSchema::ValueSchemaService> mSchemaReader{this, "ValueSchemaService"};
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryReader{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
     Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};

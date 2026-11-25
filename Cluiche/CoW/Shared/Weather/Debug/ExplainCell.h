@@ -27,6 +27,11 @@ constexpr const char* kWaterToGround   = "water_to_ground";
 constexpr const char* kWindDirection   = "wind_direction";
 constexpr const char* kWindSpeed       = "wind_speed";
 constexpr const char* kPressureAnomaly = "pressure_anomaly";
+// Not committed sim arrays: the latched climate-cycle offset (all zero until Feature 8) and the two wind components
+// derived from the committed wind speed and direction (task 11; layers only, not WorldCellFields fields).
+constexpr const char* kClimateOffset   = "climate_offset";
+constexpr const char* kWindEast        = "wind_east";
+constexpr const char* kWindNorth       = "wind_north";
 }
 
 // distanceToWater when no water cell is reachable.

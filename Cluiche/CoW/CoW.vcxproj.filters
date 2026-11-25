@@ -55,6 +55,9 @@
     <Filter Include="Shared\Weather\Debug">
       <UniqueIdentifier>{72290cd5-0151-4ddc-b8bb-4fa6ee482083}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\WeatherDebug">
+      <UniqueIdentifier>{055f3452-27b7-49e9-a9ab-ded940ba9507}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -174,6 +177,15 @@
     </ClCompile>
     <ClCompile Include="Shared\Weather\Debug\WindOverlayPlan.cpp">
       <Filter>Shared\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherLayerRegistration.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherCellFields.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherDebug\WeatherLayerSource.cpp">
+      <Filter>Modules\WeatherDebug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -377,6 +389,15 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\Debug\WindOverlayPlan.h">
       <Filter>Shared\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherLayerRegistration.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherCellFields.h">
+      <Filter>Modules\WeatherDebug</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherDebug\WeatherLayerSource.h">
+      <Filter>Modules\WeatherDebug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

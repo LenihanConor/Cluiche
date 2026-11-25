@@ -414,13 +414,24 @@ TEST_F(WeatherSaveFieldsTest, AFieldMayTakeItsRangeFromTheStateEntry)
     EXPECT_EQ(0.5, f[kWeatherSaveFieldCount - 1].max);
 }
 
-TEST_F(WeatherSaveFieldsTest, ShippedSidecarHasExactlyTheTenEntries)
+TEST_F(WeatherSaveFieldsTest, ShippedSidecarHasTheTenSaveEntriesPlusTheThreeLayerOnlyOnes)
 {
+    // Task 11 added climate_offset, wind_east and wind_north (layer-only: never saved, no decl); the ten save entries stay.
     Json::Value doc;
     Json::Reader reader;
     ASSERT_TRUE(reader.parse(ReadShippedSidecar(), doc));
     EXPECT_EQ("cow.weather.layers", doc["for"].asString());
-    EXPECT_EQ(kWeatherSaveFieldCount, doc["entries"].size());
+    EXPECT_EQ(kWeatherSaveFieldCount + 3u, doc["entries"].size());
+    const CoW::WorldStep::FieldDecl* decls = CoW::Weather::WeatherSaveFieldDecls();
+    for (uint32_t i = 0; i < kWeatherSaveFieldCount; ++i)
+    {
+        bool found = false;
+        for (Json::ArrayIndex e = 0; e < doc["entries"].size(); ++e)
+        {
+            if (doc["entries"][e]["key"].asString() == decls[i].name) { found = true; }
+        }
+        EXPECT_TRUE(found) << decls[i].name;
+    }
 }
 
 TEST_F(WeatherSaveFieldsTest, ReadRejectsAMissingOrShortArray)

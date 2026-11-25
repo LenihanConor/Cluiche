@@ -394,12 +394,15 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
                       result.error.key.AsCStr(), result.error.reason.AsCStr());
         return;
     }
+    ++commitCount;   // the preset rewrote the committed fields
     DIA_LOG_INFO(kLogChannel, "WTH: preset '%s' applied", preset.name.AsCStr());
 }
 
 void WeatherHooks::RunStep(WeatherSimulation& working, const WeatherLatch&, Dia::ParallelExecutor::IParallelExecutor& executor)
 {
+    stepRunning = true;
     working.Run(executor);
+    stepRunning = false;
 }
 
 void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
@@ -407,6 +410,7 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
     DIA_TRACE_ZONE("WeatherStage::Commit", Dia::Observation::Trace::Category::kNone);
     sim.Commit();
     sim.SetCommittedWeek(WeekOf(stepDay));
+    ++commitCount;
 }
 
 bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& record)
@@ -429,6 +433,7 @@ bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& r
         DIA_LOG_ERROR(kLogChannel, "WTH: saved weather does not fit the simulation, discarding it");
         return false;
     }
+    ++commitCount;
     return true;
 }
 

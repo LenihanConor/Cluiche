@@ -323,7 +323,10 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         // A world already exists (imported before we started): ingest it now.
         if (mWorldGen->AreBiomesLoaded()) { mStage.SetRegistry(&mWorldGen->GetBiomeRegistry()); }
         TryLoadParameters();
+        RebuildCellFields();
         mStage.OnWorldComplete(mWorldGen->GetWorldRevision());
+        mLayersPending = true;
+        TryRegisterLayers();
     }
     DIA_LOG_INFO(Weather::kLogChannel, "WeatherModule: stage '%s' registered", World::StageId(World::kWeather).c_str());
     return StartResult::kReady;
@@ -403,13 +406,59 @@ void WeatherModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     TryConfigureSaveSchema();
     mWatcher.Update();
     mStage.Update();
+    TryRegisterLayers();
 }
 
 void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
 {
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded()) { mStage.SetRegistry(&mWorldGen->GetBiomeRegistry()); }
     TryLoadParameters();
-    mStage.OnWorldComplete(msg.worldRevision);
+    RebuildCellFields();
+    mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so register (and report Degraded) after it
+    mLayersPending = true;
+    TryRegisterLayers();
+}
+
+// The readers are stateless over the stage (they read committed arrays by cell index), so a rebuild is Clear + Register;
+// until the stage has a sim they read 0. Reads are forbidden while the step runs (Debug assert).
+void WeatherModule::RebuildCellFields()
+{
+    mCellFields.Clear();
+    mCellFieldBinder.Register(mCellFields);
+    mCellFields.SetReadsForbiddenFlag(mStage.StepRunningFlag());
+}
+
+// Registers the ten layers on the shared hex grid once a world was announced and the registry and grid exist (the
+// registry stream publishes a few frames after start; DoUpdate retries). A non-Ok result logs an Error (in the
+// registration) and sets the stage Degraded naming the layer.
+void WeatherModule::TryRegisterLayers()
+{
+    if (!mLayersPending) { return; }
+    Dia::CellLayers::CellLayerRegistry* registry = nullptr;
+    const Dia::Graphics::CellGridDesc* grid = nullptr;
+    if (mUseTestHosts)
+    {
+        registry = mTestHosts.layerRegistry;
+        grid = mTestHosts.layerGrid;
+    }
+    else
+    {
+        registry = mLayerRegistryReader.IsConnected() ? Dia::CellLayers::FindCellLayerRegistry(mLayerRegistryReader) : nullptr;
+        const Draoi::HexWorld::WorldHexGrid* hex = mWorldGen != nullptr ? mWorldGen->GetHexGrid() : nullptr;
+        grid = hex != nullptr ? &hex->Desc() : nullptr;
+    }
+    if (registry == nullptr || grid == nullptr) { return; }
+    mLayersPending = false;
+    if (mLayers.Register(*registry, grid, mLayerSource))
+    {
+        if (mLayersDegraded) { mStage.ClearDegradedCause(); }
+        mLayersDegraded = false;
+    }
+    else
+    {
+        mLayersDegraded = true;
+        mStage.ReportDegradedCause(mLayers.FailedLayerId());
+    }
 }
 
 // Loads the sidecar once per start. Without a configured source the stage keeps the parameters it was handed (tests).
@@ -441,6 +490,10 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
         mWorldStep->UnregisterStage(StageId());
     mWatcher.Stop();
     UnregisterSaveParticipant();
+    mLayers.Unregister();
+    mCellFields.Clear();
+    mLayersPending = false;
+    mLayersDegraded = false;
     mRegistered = false;
     mParamsAttempted = false;
     mSchemaAttempted = false;

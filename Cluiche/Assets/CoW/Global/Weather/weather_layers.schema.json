@@ -12,7 +12,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.blue"
+        "ramp": "sequential.blue",
+        "hotkey": "m"
       }
     },
     {
@@ -24,7 +25,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.heat"
+        "ramp": "sequential.heat",
+        "hotkey": "t"
       }
     },
     {
@@ -36,7 +38,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.purple"
+        "ramp": "sequential.purple",
+        "hotkey": "p"
       }
     },
     {
@@ -72,7 +75,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.blue"
+        "ramp": "sequential.blue",
+        "hotkey": "r"
       }
     },
     {
@@ -84,7 +88,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.grey"
+        "ramp": "sequential.grey",
+        "hotkey": "c"
       }
     },
     {
@@ -108,7 +113,8 @@
       "min": 0,
       "max": 1,
       "ui": {
-        "ramp": "sequential.grey"
+        "ramp": "sequential.grey",
+        "hotkey": "k"
       }
     },
     {
@@ -121,6 +127,42 @@
       "max": 0.5,
       "ui": {
         "ramp": "sequential.purple"
+      }
+    },
+    {
+      "key": "climate_offset",
+      "kind": "field",
+      "label": "Climate offset",
+      "description": "Latched climate-cycle temperature offset, negative cooler and positive warmer. All zero while no climate cycle is active.",
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "ui": {
+        "ramp": "diverging.blue_red"
+      }
+    },
+    {
+      "key": "wind_east",
+      "kind": "field",
+      "label": "Wind east",
+      "description": "Eastward wind component, wind speed times the cosine of the wind direction. Negative blows west.",
+      "type": "float",
+      "min": -1,
+      "max": 1,
+      "ui": {
+        "ramp": "diverging.blue_red"
+      }
+    },
+    {
+      "key": "wind_north",
+      "kind": "field",
+      "label": "Wind north",
+      "description": "Northward wind component, wind speed times the sine of the wind direction. Negative blows south.",
+      "type": "float",
+      "min": -1,
+      "max": 1,
+      "ui": {
+        "ramp": "diverging.blue_red"
       }
     }
   ]

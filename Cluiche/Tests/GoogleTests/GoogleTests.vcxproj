@@ -167,6 +167,9 @@
     <ClInclude Include="..\..\CoW\Shared\Weather\WeatherSideStore.h" />
     <ClInclude Include="..\..\CoW\Shared\Weather\WeatherSaveFields.h" />
     <ClInclude Include="..\..\CoW\Modules\Weather\WeatherSaveParticipant.h" />
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerRegistration.h" />
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellFields.h" />
+    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerSource.h" />
   </ItemGroup>
   <!-- Source Files -->
   <ItemGroup>
@@ -1436,6 +1439,10 @@
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\ExplainCell.cpp" />
     <ClCompile Include="CoW\Weather\TestWindOverlayPlan.cpp" />
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WindOverlayPlan.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerRegistration.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellFields.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerSource.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherLayers.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

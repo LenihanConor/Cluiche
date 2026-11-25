@@ -94,6 +94,13 @@ public:
 
     void OnStopExtra() override { side.Reset(); }
 
+    // Bumped (SimPU) whenever the committed fields change: a commit, a restore, an applied preset. The cell layers use it
+    // as their version (task 11); a fresh sim is detected by its address, not here.
+    uint64_t commitCount = 0;
+    // True while RunStep is executing (written on the step worker). Read only by WorldCellFields' Debug assert, which
+    // forbids reads during Run; a single-word flag, so a torn read is impossible and a stale one only skips the assert.
+    bool stepRunning = false;
+
     // Applies a drained preset queue entry to the working sim (SimPU, between steps); failures are logged.
     void ApplyPresetEntry(Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherPreset& preset);
 
@@ -240,6 +247,10 @@ public:
     void OnWorldFailed();
 
     WeatherSnapshot GetSnapshot() const;
+    // Commit counter for readers that cache derived data (see WeatherHooks::commitCount).
+    uint64_t CommitCount() const { return hooks.commitCount; }
+    // For WorldCellFields::SetReadsForbiddenFlag: true while the step runs. Valid for the stage's lifetime.
+    const bool* StepRunningFlag() const { return &hooks.stepRunning; }
 
 protected:
     // First step of Stop: cancels a running spin-up job (it checks between weeks) before the base joins it.
