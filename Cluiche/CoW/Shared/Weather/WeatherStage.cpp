@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -131,6 +132,7 @@ bool WeatherHooks::LatchInputs(WeatherLatch& latch, Dia::DeferredStep::StepKey k
         DIA_LOG_ERROR(kLogChannel, "WTH: step for day %u has no biome registry, step invalid", static_cast<unsigned>(day));
         return false;
     }
+    ApplyInfluenceModifiers();   // a kind's parameter effects take effect at the first Capture that includes the influence
     SnapshotParameters(latch.params);
     latch.hydro.present = false;
     if (hydrologyProvider != nullptr && !hydrologyProvider->GetInputs(latch.hydro)) { latch.hydro.present = false; }
@@ -460,6 +462,7 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
     ++commitCount;
     Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> expired;
     book.Age(stepDay, &expired);   // once per applied step; a discarded step never reaches here
+    if (expired.Size() > 0) { ReapInfluenceModifiers(); }
     for (uint32_t i = 0; i < expired.Size(); ++i)
     {
         DIA_LOG_INFO(kLogChannel, "WTH: influence %u expired (kind %s, source %s/%u)", static_cast<unsigned>(expired[i].id),
@@ -470,6 +473,7 @@ void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
 
 void WeatherHooks::ClearBook(const char* why)
 {
+    ClearInfluenceModifiers();
     if (book.Count() == 0) { return; }
     DIA_LOG_INFO(kLogChannel, "WTH: influence book cleared (%u influences) for %s", static_cast<unsigned>(book.Count()), why);
     book.Clear();
@@ -515,6 +519,9 @@ bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& r
         DIA_LOG_ERROR(kLogChannel, "WTH: saved influences do not fit the book, discarding the saved weather");
         return false;
     }
+    // Live restored entries get their kind's parameter effects back, so the run matches one that was never saved.
+    ClearInfluenceModifiers();
+    ApplyInfluenceModifiers();
     // The restored book belongs to the current world: the announce that follows must not clear it. New influences are
     // stamped with the day of the restored step.
     if (worldView != nullptr) { bookRevision = worldView->revision; }
@@ -610,6 +617,59 @@ bool WeatherStage::LoadParameters(IWeatherSidecarSource& source, const std::vect
     return false;
 }
 
+namespace
+{
+// The kind loader's view of the weather parameter file: a key must exist and the op must be legal for its kind.
+class ParamFileLegality : public Draoi::HexWorld::Weather::IParamLegality
+{
+public:
+    explicit ParamFileLegality(const Dia::Attribute::ParameterFile* file) : mFile(file) {}
+    bool IsLegal(const char* key, Draoi::HexWorld::Weather::KindParameterOp op, float value,
+                 Dia::Core::Containers::String256& why) const override
+    {
+        using Draoi::HexWorld::Weather::KindParameterOp;
+        using Dia::Attribute::AttributeKind;
+        if (mFile == nullptr || !mFile->IsLoaded())
+        {
+            why.SetText("no weather parameter file is loaded to check this key against");
+            return false;
+        }
+        const Dia::Attribute::AttributeDefinition* def = mFile->Schema().FindAttribute(Dia::Core::StringCRC(key));
+        if (def == nullptr) { why.SetText("unknown weather parameter key"); return false; }
+        if (op != KindParameterOp::Override)
+        {
+            if (def->kind != AttributeKind::Float && def->kind != AttributeKind::Int)
+            {
+                why.SetText("add and multiply are legal only on float and int parameters");
+                return false;
+            }
+            return true;
+        }
+        const bool whole = value == std::floor(value);
+        switch (def->kind)
+        {
+        case AttributeKind::Bool:
+            if (value != 0.0f && value != 1.0f) { why.SetText("override value for a bool parameter must be 0 or 1"); return false; }
+            break;
+        case AttributeKind::Enum:
+            if (!whole || value < 0.0f || value >= static_cast<float>(def->enumIdCount))
+            {
+                why.SetText("override value for an enum parameter must be an in-range ordinal");
+                return false;
+            }
+            break;
+        case AttributeKind::Int:
+            if (!whole) { why.SetText("override value for an int parameter must be a whole number"); return false; }
+            break;
+        default: break;
+        }
+        return true;
+    }
+private:
+    const Dia::Attribute::ParameterFile* mFile;
+};
+}
+
 bool WeatherStage::ReadKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName,
                              Draoi::HexWorld::Weather::InfluenceKindCatalogue& into, Draoi::HexWorld::Weather::InfluenceKindError& kerr)
 {
@@ -631,7 +691,91 @@ bool WeatherStage::ReadKinds(IWeatherSidecarSource& data, IWeatherSidecarSource&
     if (!sidecar.Read(sidecarText, readError)) { fail("", "sidecar", readError.c_str()); return false; }
     if (!parse(dataText, dataJson)) { fail("", "", "not valid JSON"); return false; }
     if (!parse(sidecarText, sidecarJson)) { fail("", "sidecar", "sidecar is not valid JSON"); return false; }
-    return into.Load(dataJson, sidecarJson, fileName, kerr);
+    const ParamFileLegality legality(hooks.store.File());
+    return into.Load(dataJson, sidecarJson, fileName, kerr, &legality);
+}
+
+void WeatherHooks::ApplyInfluenceModifiers()
+{
+    Dia::Attribute::ParameterFile* file = store.IsLoaded() ? store.File() : nullptr;
+    if (file != modifierFile)
+    {
+        appliedModifiers.clear();   // a re-Load replaced the file: the old handles died with it
+        modifierFile = file;
+    }
+    if (file == nullptr) { return; }
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> live;
+    book.List(live);
+    for (uint32_t i = 0; i < live.Size(); ++i)
+    {
+        const Draoi::HexWorld::Weather::InfluenceInfo& info = live[i];
+        const Draoi::HexWorld::Weather::InfluenceKindRow* row = catalogue.Find(info.desc.kind);
+        if (row == nullptr || row->parameterCount == 0) { continue; }
+        bool has = false;
+        for (const AppliedModifiers& a : appliedModifiers) { if (a.id == info.id) { has = true; break; } }
+        if (has) { continue; }
+        AppliedModifiers applied;
+        applied.id = info.id;
+        for (uint32_t p = 0; p < row->parameterCount; ++p)
+        {
+            const Draoi::HexWorld::Weather::KindParameter& kp = row->parameters[p];
+            Dia::Attribute::AttributeModifier mod;
+            mod.modifier_name = Dia::Core::StringCRC("weather.influence");
+            mod.attribute_name = kp.keyId;
+            mod.operation = kp.op == Draoi::HexWorld::Weather::KindParameterOp::Add ? Dia::Attribute::ModifierOperation::Add
+                          : kp.op == Draoi::HexWorld::Weather::KindParameterOp::Multiply ? Dia::Attribute::ModifierOperation::Multiply
+                          : Dia::Attribute::ModifierOperation::Override;
+            mod.value = kp.value;
+            mod.when_condition[0] = '\0';
+            const Dia::Attribute::ModifierHandle handle = file->Values().AddModifier(mod);
+            if (handle.IsValid()) { applied.handles.push_back(handle); }
+            else
+            {
+                DIA_LOG_WARNING(kLogChannel, "WTH: influence %u kind %s: parameter effect on '%s' was refused by the parameter file",
+                                static_cast<unsigned>(info.id), row->idText.AsCStr(), kp.key.AsCStr());
+            }
+        }
+        appliedModifiers.push_back(applied);
+    }
+}
+
+void WeatherHooks::ReapInfluenceModifiers()
+{
+    if (appliedModifiers.empty()) { return; }
+    Dia::Attribute::ParameterFile* file = store.IsLoaded() ? store.File() : nullptr;
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> live;
+    book.List(live);
+    for (size_t a = 0; a < appliedModifiers.size();)
+    {
+        bool stillLive = false;
+        for (uint32_t i = 0; i < live.Size(); ++i) { if (live[i].id == appliedModifiers[a].id) { stillLive = true; break; } }
+        if (stillLive) { ++a; continue; }
+        if (file != nullptr && file == modifierFile)
+        {
+            for (const Dia::Attribute::ModifierHandle& h : appliedModifiers[a].handles) { file->Values().RemoveModifier(h); }
+        }
+        appliedModifiers.erase(appliedModifiers.begin() + static_cast<std::ptrdiff_t>(a));
+    }
+}
+
+void WeatherHooks::ClearInfluenceModifiers()
+{
+    Dia::Attribute::ParameterFile* file = store.IsLoaded() ? store.File() : nullptr;
+    if (file != nullptr && file == modifierFile)
+    {
+        for (const AppliedModifiers& a : appliedModifiers)
+        {
+            for (const Dia::Attribute::ModifierHandle& h : a.handles) { file->Values().RemoveModifier(h); }
+        }
+    }
+    appliedModifiers.clear();
+}
+
+uint32_t WeatherHooks::InfluenceModifierCount() const
+{
+    uint32_t n = 0;
+    for (const AppliedModifiers& a : appliedModifiers) { n += static_cast<uint32_t>(a.handles.size()); }
+    return n;
 }
 
 bool WeatherStage::LoadInfluenceKinds(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, const char* fileName)
@@ -712,6 +856,7 @@ bool WeatherStage::RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id)
     const Draoi::HexWorld::Weather::InfluenceInfo* found = nullptr;
     for (uint32_t i = 0; i < live.Size(); ++i) { if (live[i].id == id) { found = &live[i]; break; } }
     if (found == nullptr || !hooks.book.Remove(id)) { return false; }
+    hooks.ReapInfluenceModifiers();
     DIA_LOG_INFO(kLogChannel, "WTH: influence %u removed (kind %s, source %s/%u)", static_cast<unsigned>(id),
                  static_cast<const char*>(found->desc.kind), static_cast<const char*>(found->desc.source.system),
                  static_cast<unsigned>(found->desc.source.entity));
@@ -723,6 +868,7 @@ uint32_t WeatherStage::RemoveInfluencesBySource(Dia::Core::StringCRC system)
     const uint32_t removed = hooks.book.RemoveBySource(system);
     if (removed > 0)
     {
+        hooks.ReapInfluenceModifiers();
         DIA_LOG_INFO(kLogChannel, "WTH: %u influences removed for source %s", static_cast<unsigned>(removed),
                      static_cast<const char*>(system));
     }
@@ -944,6 +1090,7 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
                          static_cast<unsigned>(hooks.book.Count()), static_cast<unsigned>(revision));
             hooks.book.Clear();
         }
+        hooks.ClearInfluenceModifiers();
         hooks.bookRevision = revision;
     }
     hooks.SnapshotParameters(input->params);

@@ -58,7 +58,7 @@ namespace
 
     bool IsKnownKey(const std::string& k)
     {
-        if (k == "id" || k == "name" || k == "mode" || k == "default_falloff") { return true; }
+        if (k == "id" || k == "name" || k == "mode" || k == "default_falloff" || k == "parameters") { return true; }
         for (const Column& c : kNumericColumns) { if (k == c.key) { return true; } }
         return false;
     }
@@ -71,7 +71,8 @@ Dia::Core::Containers::String256 InfluenceKindError::Message() const
     return m;
 }
 
-bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& sidecar, const char* fileName, InfluenceKindError& err)
+bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& sidecar, const char* fileName, InfluenceKindError& err,
+                                const IParamLegality* legality)
 {
     if (!sidecar.isObject() || !sidecar["entries"].isArray())
     {
@@ -94,6 +95,13 @@ bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& si
     if (const Json::Value* e = FindEntry(sidecar, "default_falloff"))
     {
         if ((*e)["default"].isString()) { ParseFalloff((*e)["default"].asString(), defaultFalloff); }
+    }
+
+    float valueMin = -1.0e6f, valueMax = 1.0e6f;
+    if (const Json::Value* e = FindEntry(sidecar, "parameters[].value"))
+    {
+        if ((*e)["min"].isNumeric()) { valueMin = static_cast<float>((*e)["min"].asDouble()); }
+        if ((*e)["max"].isNumeric()) { valueMax = static_cast<float>((*e)["max"].asDouble()); }
     }
 
     if (!data.isObject() || !data["format"].isString() || data["format"].asString() != "cow.weather_influence_kinds")
@@ -171,6 +179,57 @@ bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& si
             if (!jr["default_falloff"].isString() || !ParseFalloff(jr["default_falloff"].asString(), row.defaultFalloff))
             {
                 return Fail(err, fileName, row.idText.AsCStr(), "default_falloff", "default_falloff must be 'none', 'linear' or 'smooth'");
+            }
+        }
+
+        if (jr.isMember("parameters"))
+        {
+            const Json::Value& jp = jr["parameters"];
+            if (!jp.isArray()) { return Fail(err, fileName, row.idText.AsCStr(), "parameters", "parameters must be an array"); }
+            if (jp.size() > InfluenceKindRow::kMaxParameters)
+            {
+                return Fail(err, fileName, row.idText.AsCStr(), "parameters", "too many parameter effects on one kind");
+            }
+            if (jp.size() > 0 && legality == nullptr)
+            {
+                return Fail(err, fileName, row.idText.AsCStr(), "parameters", "parameter effects are not supported here (no parameter file to check them against)");
+            }
+            for (Json::ArrayIndex pi = 0; pi < jp.size(); ++pi)
+            {
+                const Json::Value& e = jp[pi];
+                const std::string field = "parameters[" + std::to_string(pi) + "]";
+                if (!e.isObject()) { return Fail(err, fileName, row.idText.AsCStr(), field.c_str(), "parameter effect is not an object"); }
+                for (const std::string& k : e.getMemberNames())
+                {
+                    if (k != "key" && k != "op" && k != "value")
+                    {
+                        return Fail(err, fileName, row.idText.AsCStr(), (field + "." + k).c_str(), "unknown key");
+                    }
+                }
+                if (!e["key"].isString() || e["key"].asString().empty() || e["key"].asString().size() >= 128)
+                {
+                    return Fail(err, fileName, row.idText.AsCStr(), (field + ".key").c_str(), "key missing, empty or too long");
+                }
+                KindParameter kp;
+                kp.key.SetText(e["key"].asString().c_str());
+                kp.keyId = Dia::Core::StringCRC(e["key"].asString().c_str());
+                const std::string op = e["op"].isString() ? e["op"].asString() : std::string();
+                if (op == "add")           { kp.op = KindParameterOp::Add; }
+                else if (op == "multiply") { kp.op = KindParameterOp::Multiply; }
+                else if (op == "override") { kp.op = KindParameterOp::Override; }
+                else { return Fail(err, fileName, row.idText.AsCStr(), (field + ".op").c_str(), "op must be 'add', 'multiply' or 'override'"); }
+                if (!e["value"].isNumeric()) { return Fail(err, fileName, row.idText.AsCStr(), (field + ".value").c_str(), "value is not a number"); }
+                kp.value = static_cast<float>(e["value"].asDouble());
+                if (!std::isfinite(kp.value) || kp.value < valueMin || kp.value > valueMax)
+                {
+                    return Fail(err, fileName, row.idText.AsCStr(), (field + ".value").c_str(), "value outside the sidecar range");
+                }
+                Dia::Core::Containers::String256 why;
+                if (!legality->IsLegal(kp.key.AsCStr(), kp.op, kp.value, why))
+                {
+                    return Fail(err, fileName, row.idText.AsCStr(), (field + ".key").c_str(), why.AsCStr());
+                }
+                row.parameters[row.parameterCount++] = kp;
             }
         }
         rows.Add(row);

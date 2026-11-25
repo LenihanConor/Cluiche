@@ -11,6 +11,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DiaCore/Strings/String64.h>
+#include <DiaCore/Strings/String128.h>
 #include <DiaCore/Strings/String256.h>
 
 
@@ -19,6 +20,26 @@
 namespace Draoi {
 namespace HexWorld {
 namespace Weather {
+
+// A kind row's optional parameter effect: applied as a modifier on the weather parameter file while an influence of the
+// kind is live (weather-influence amendment 2). The key is a weather parameter sidecar key.
+enum class KindParameterOp : uint8_t { Add, Multiply, Override };
+
+struct KindParameter
+{
+    Dia::Core::Containers::String128 key;
+    Dia::Core::StringCRC             keyId;
+    KindParameterOp                  op = KindParameterOp::Add;
+    float                            value = 0.0f;
+};
+
+// Supplied by the caller to the loader: whether `key` exists in the weather parameter sidecar and `op` is legal for its kind.
+class IParamLegality
+{
+public:
+    virtual ~IParamLegality() {}
+    virtual bool IsLegal(const char* key, KindParameterOp op, float value, Dia::Core::Containers::String256& why) const = 0;
+};
 
 // Per-kind columns only; global caps (max_strength, max_lifetime_weeks) stay in the parameters sidecar.
 struct InfluenceKindRow
@@ -32,6 +53,9 @@ struct InfluenceKindRow
     float                moisture = 0.0f;
     float                water = 0.0f;         // signed water-weight handed to A5
     InfluenceFalloff     defaultFalloff = InfluenceFalloff::Smooth;
+    static const uint32_t kMaxParameters = 8;
+    uint32_t             parameterCount = 0;
+    KindParameter        parameters[kMaxParameters];   // optional parameter effects; none on the shipped kinds
 };
 
 // Which file, record, and field failed, and why.
@@ -51,8 +75,10 @@ public:
     InfluenceKindCatalogue(const InfluenceKindCatalogue& o) { CopyFrom(o); }
     InfluenceKindCatalogue& operator=(const InfluenceKindCatalogue& o) { if (this != &o) { CopyFrom(o); } return *this; }
 
-    // Strict: on any fault returns false, fills err, and leaves the catalogue unchanged.
-    bool Load(const Json::Value& data, const Json::Value& sidecar, const char* fileName, InfluenceKindError& err);
+    // Strict: on any fault returns false, fills err, and leaves the catalogue unchanged. A row's `parameters` list is
+    // checked through `legality`; with none supplied a row that has parameters is rejected.
+    bool Load(const Json::Value& data, const Json::Value& sidecar, const char* fileName, InfluenceKindError& err,
+              const IParamLegality* legality = nullptr);
 
     const InfluenceKindRow* Find(Dia::Core::StringCRC id) const;   // null if unknown
     uint32_t                Count() const { return mRows.Size(); }

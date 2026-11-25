@@ -151,6 +151,24 @@ public:
     const WorldStep::WorldView* worldView = nullptr;   // the base's current world (set by the stage); restore reads its revision
     // Clears the book with one Info when it held anything; `why` names the cause in the log. SimPU.
     void ClearBook(const char* why);
+
+    // Kind-row parameter effects (weather-influence amendment 2). Each live influence whose kind row lists `parameters`
+    // holds one modifier per effect on the store's ParameterFile, added when the influence first latches (or is restored)
+    // and removed on expiry, removal, a book clear or a restore. SimPU.
+    //   Apply: adds the modifiers of every live influence that has none yet (a no-op without a loaded parameter file).
+    //   Reap:  removes the modifiers of influences no longer in the book.
+    //   Clear: removes every modifier this class added.
+    void ApplyInfluenceModifiers();
+    void ReapInfluenceModifiers();
+    void ClearInfluenceModifiers();
+    uint32_t InfluenceModifierCount() const;   // modifiers currently held (tests)
+    struct AppliedModifiers
+    {
+        Draoi::HexWorld::Weather::InfluenceId id = 0;
+        std::vector<Dia::Attribute::ModifierHandle> handles;
+    };
+    std::vector<AppliedModifiers> appliedModifiers;
+    const Dia::Attribute::ParameterFile* modifierFile = nullptr;   // the file the handles belong to; a re-Load replaces it
     // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;

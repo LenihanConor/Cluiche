@@ -83,6 +83,36 @@
         { "id": "linear", "label": "linear", "description": "Strength falls linearly to the edge." },
         { "id": "smooth", "label": "smooth", "description": "Strength falls smoothly to the edge." }
       ]
+    },
+    {
+      "key": "kinds[].parameters[].key",
+      "kind": "parameter",
+      "label": "Parameter key",
+      "description": "Optional parameter effect: the weather parameter (a weather_parameters sidecar key) the kind modifies while an influence of it is live. Checked at load against that sidecar.",
+      "type": "string"
+    },
+    {
+      "key": "kinds[].parameters[].op",
+      "kind": "parameter",
+      "label": "Parameter operation",
+      "description": "How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind.",
+      "type": "enum",
+      "default": "add",
+      "values": [
+        { "id": "add", "label": "add", "description": "Adds the value to the parameter." },
+        { "id": "multiply", "label": "multiply", "description": "Multiplies the parameter by the value." },
+        { "id": "override", "label": "override", "description": "Replaces the parameter with the value." }
+      ]
+    },
+    {
+      "key": "kinds[].parameters[].value",
+      "kind": "parameter",
+      "label": "Parameter value",
+      "description": "The modifier's operand. The loader also checks it against the parameter's own legality.",
+      "type": "float",
+      "min": -1000000.0,
+      "max": 1000000.0,
+      "default": 0.0
     }
   ]
 }

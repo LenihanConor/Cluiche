@@ -340,6 +340,9 @@
     <Filter Include="Weather\TestWeatherInfluenceHandoff">
       <UniqueIdentifier>{b1a08bdc-b761-40a7-b017-74f400898a41}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceParameters">
+      <UniqueIdentifier>{dca5ae0e-a050-4002-82a2-0f10a2dff973}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3626,6 +3629,9 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceMetrics.cpp">
       <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\Weather\TestWeatherInfluenceParameters.cpp">
+      <Filter>Weather\TestWeatherInfluenceParameters</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
