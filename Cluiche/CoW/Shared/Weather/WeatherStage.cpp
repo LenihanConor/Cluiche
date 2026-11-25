@@ -348,7 +348,9 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied at %s: %s", preset.name.AsCStr(),
                       result.error.key.AsCStr(), result.error.reason.AsCStr());
+        return;
     }
+    DIA_LOG_INFO(kLogChannel, "WTH: preset '%s' applied", preset.name.AsCStr());
 }
 
 void WeatherHooks::RunStep(WeatherSimulation& working, const WeatherLatch&, Dia::ParallelExecutor::IParallelExecutor& executor)

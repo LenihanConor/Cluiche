@@ -1,0 +1,472 @@
+{
+  "cases" : 
+  {
+    "presets/coastal_storm" : 
+    {
+      "cloudCover" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7164B0A5994ECEF4",
+        "max" : 0.59918129444122314,
+        "mean" : 0.03690670593246928,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4A7950D90636F799",
+        "max" : 1,
+        "mean" : 0.49584283671416757,
+        "min" : 0.0027834442444145679,
+        "nanCount" : 0
+      },
+      "precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC763E8A8B9653F1C",
+        "max" : 0.14519581198692322,
+        "mean" : 0.0030756502811628808,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA21A36E415D7AB72",
+        "max" : 0.70831155776977539,
+        "mean" : 0.54233030151323147,
+        "min" : 0.38029047846794128,
+        "nanCount" : 0
+      },
+      "pressureAnomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "snowPack" : 
+      {
+        "count" : 2772,
+        "hash" : "0xCC402F2FD1D4E130",
+        "max" : 1,
+        "mean" : 0.010691447974374843,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0x0B88800B1F3226D0",
+        "max" : 0.79790723323822021,
+        "mean" : 0.42541467210796663,
+        "min" : 0.092356108129024506,
+        "nanCount" : 0
+      },
+      "waterToGround" : 
+      {
+        "count" : 2772,
+        "hash" : "0x684F622BBB26540E",
+        "max" : 0.14519581198692322,
+        "mean" : 0.002471768934872508,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windDirection" : 
+      {
+        "count" : 2772,
+        "hash" : "0x0C97E1481A00D586",
+        "max" : 6.2831664085388184,
+        "mean" : 1.3970213758574657,
+        "min" : 6.1628699768334627e-05,
+        "nanCount" : 0
+      },
+      "windSpeed" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFEEF8F8BFE567EFF",
+        "max" : 0.61793398857116699,
+        "mean" : 0.60016077384890243,
+        "min" : 0.58168256282806396,
+        "nanCount" : 0
+      }
+    },
+    "presets/drought" : 
+    {
+      "cloudCover" : 
+      {
+        "count" : 2772,
+        "hash" : "0x61BBA713838EC106",
+        "max" : 0.099744148552417755,
+        "mean" : 0.0012525437777674816,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC80C127AB1D4C49B",
+        "max" : 1,
+        "mean" : 0.36336838784414272,
+        "min" : 0.0021286932751536369,
+        "nanCount" : 0
+      },
+      "precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0x3CDD55B93A6A3AF3",
+        "max" : 0.0092658493667840958,
+        "mean" : 0.00010588401328618765,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0x078FA7938AF1B511",
+        "max" : 0.64309042692184448,
+        "mean" : 0.48693263265176595,
+        "min" : 0.33453160524368286,
+        "nanCount" : 0
+      },
+      "pressureAnomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "snowPack" : 
+      {
+        "count" : 2772,
+        "hash" : "0x061C96B120EEF0B8",
+        "max" : 0.045688960701227188,
+        "mean" : 0.00088251910693500015,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0xEE1008C13934C132",
+        "max" : 0.88094472885131836,
+        "mean" : 0.51780409511033587,
+        "min" : 0.18823292851448059,
+        "nanCount" : 0
+      },
+      "waterToGround" : 
+      {
+        "count" : 2772,
+        "hash" : "0x04A095918F00D275",
+        "max" : 0.0094619709998369217,
+        "mean" : 5.982779860786273e-05,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windDirection" : 
+      {
+        "count" : 2772,
+        "hash" : "0x8A90F343BBF00147",
+        "max" : 6.2831592559814453,
+        "mean" : 1.4083977472661333,
+        "min" : 3.231982555007562e-05,
+        "nanCount" : 0
+      },
+      "windSpeed" : 
+      {
+        "count" : 2772,
+        "hash" : "0xAD59AA318DC85AC4",
+        "max" : 0.61648201942443848,
+        "mean" : 0.60027549341643527,
+        "min" : 0.58350515365600586,
+        "nanCount" : 0
+      }
+    },
+    "presets/rain_shadow" : 
+    {
+      "cloudCover" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9F3E73836E2199AF",
+        "max" : 0.70203548669815063,
+        "mean" : 0.084428697146483309,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xE2AEB9622387A7E6",
+        "max" : 1,
+        "mean" : 0.66349304532081232,
+        "min" : 0.01117924228310585,
+        "nanCount" : 0
+      },
+      "precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0x9A8EEF8E734E57F7",
+        "max" : 0.27754431962966919,
+        "mean" : 0.0048285242926711042,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0xEBD43E1CA4211DB9",
+        "max" : 0.70889925956726074,
+        "mean" : 0.54242915406414616,
+        "min" : 0.36669802665710449,
+        "nanCount" : 0
+      },
+      "pressureAnomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "snowPack" : 
+      {
+        "count" : 2772,
+        "hash" : "0x7EFCBF0E40BB70EA",
+        "max" : 1,
+        "mean" : 0.038646173318055116,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA40892BDD47DFF69",
+        "max" : 0.82003402709960938,
+        "mean" : 0.42511681596309076,
+        "min" : 0.11295896023511887,
+        "nanCount" : 0
+      },
+      "waterToGround" : 
+      {
+        "count" : 2772,
+        "hash" : "0x0146DE1974420747",
+        "max" : 0.27754431962966919,
+        "mean" : 0.0031288673813638923,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windDirection" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6FEF7ECECBBB194B",
+        "max" : 6.2831158638000488,
+        "mean" : 1.1120754710086336,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windSpeed" : 
+      {
+        "count" : 2772,
+        "hash" : "0x72ECADE28CE06791",
+        "max" : 0.69999998807907104,
+        "mean" : 0.6214492828255952,
+        "min" : 0.59403163194656372,
+        "nanCount" : 0
+      }
+    },
+    "presets/spring_melt" : 
+    {
+      "cloudCover" : 
+      {
+        "count" : 2772,
+        "hash" : "0x69581458C7FC9A03",
+        "max" : 0.59944993257522583,
+        "mean" : 0.074051005327944217,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4AD1A3E1A040F828",
+        "max" : 1,
+        "mean" : 0.4389622304151789,
+        "min" : 0.0027838628739118576,
+        "nanCount" : 0
+      },
+      "precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0xDDF601323B93375D",
+        "max" : 0.11846888065338135,
+        "mean" : 0.0058734152357139847,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0x07D6169289089F46",
+        "max" : 0.71647059917449951,
+        "mean" : 0.55700958114853838,
+        "min" : 0.39885461330413818,
+        "nanCount" : 0
+      },
+      "pressureAnomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "snowPack" : 
+      {
+        "count" : 2772,
+        "hash" : "0x5D52CF4F863BB326",
+        "max" : 1,
+        "mean" : 0.081886851629591709,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0x01E8950D94E23B6B",
+        "max" : 0.75914680957794189,
+        "mean" : 0.40100924666933341,
+        "min" : 0.080355934798717499,
+        "nanCount" : 0
+      },
+      "waterToGround" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6F54DDAB8FEAAAA7",
+        "max" : 0.064078986644744873,
+        "mean" : 0.0051697335784122098,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windDirection" : 
+      {
+        "count" : 2772,
+        "hash" : "0x6330BB3442A8479E",
+        "max" : 6.2831683158874512,
+        "mean" : 1.4060625741633572,
+        "min" : 5.1429506129352376e-05,
+        "nanCount" : 0
+      },
+      "windSpeed" : 
+      {
+        "count" : 2772,
+        "hash" : "0x8A0E4CC57BD9B4DC",
+        "max" : 0.6179347038269043,
+        "mean" : 0.60017995411613456,
+        "min" : 0.58204782009124756,
+        "nanCount" : 0
+      }
+    },
+    "presets/winter_snow" : 
+    {
+      "cloudCover" : 
+      {
+        "count" : 2772,
+        "hash" : "0xDBD2FAE7FC43D47F",
+        "max" : 0.67418926954269409,
+        "mean" : 0.13938549756775059,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "moisture" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC7BDB8329EDC0966",
+        "max" : 1,
+        "mean" : 0.42743713818329238,
+        "min" : 0.0027142865583300591,
+        "nanCount" : 0
+      },
+      "precipitation" : 
+      {
+        "count" : 2772,
+        "hash" : "0xF069111EA19FBF6F",
+        "max" : 0.31202208995819092,
+        "mean" : 0.011124914233745975,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "pressure" : 
+      {
+        "count" : 2772,
+        "hash" : "0xA672763A4262D498",
+        "max" : 0.77345371246337891,
+        "mean" : 0.62547301955811385,
+        "min" : 0.44716045260429382,
+        "nanCount" : 0
+      },
+      "pressureAnomaly" : 
+      {
+        "count" : 2772,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "snowPack" : 
+      {
+        "count" : 2772,
+        "hash" : "0x1A1E53BE0B90B0F4",
+        "max" : 1,
+        "mean" : 0.048970516905468095,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "temperature" : 
+      {
+        "count" : 2772,
+        "hash" : "0xC505FC13F8F3D2F2",
+        "max" : 0.66769033670425415,
+        "mean" : 0.28707266445735319,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "waterToGround" : 
+      {
+        "count" : 2772,
+        "hash" : "0x4F1827CE50FE6553",
+        "max" : 0.31202208995819092,
+        "mean" : 0.0088924976886909177,
+        "min" : 0,
+        "nanCount" : 0
+      },
+      "windDirection" : 
+      {
+        "count" : 2772,
+        "hash" : "0x79549F187A5E3563",
+        "max" : 6.2831811904907227,
+        "mean" : 1.4875996931143296,
+        "min" : 2.9826782821373854e-08,
+        "nanCount" : 0
+      },
+      "windSpeed" : 
+      {
+        "count" : 2772,
+        "hash" : "0xD5FC1C791A67B102",
+        "max" : 0.61508607864379883,
+        "mean" : 0.60007181146530186,
+        "min" : 0.58455747365951538,
+        "nanCount" : 0
+      }
+    }
+  },
+  "format" : "dia.cell_layer_golden",
+  "version" : 1
+}

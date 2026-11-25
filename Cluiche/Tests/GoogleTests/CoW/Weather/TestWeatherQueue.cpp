@@ -215,7 +215,7 @@ TEST_F(WeatherQueueTest, PresetAndStateReplaceAreDrainedInArrivalOrderAndLogged)
     EXPECT_EQ(2u, stage.QueueCount());
     Step(0);
     EXPECT_EQ(0u, stage.QueueCount());
-    const int a = Log().IndexOf("preset 'drought' drained");
+    const int a = Log().IndexOf("preset 'drought'");   // applied (Feature 6) or rejected: either way it is logged by name
     const int c = Log().IndexOf("state replace drained");
     EXPECT_GE(a, 0);
     EXPECT_LT(a, c);

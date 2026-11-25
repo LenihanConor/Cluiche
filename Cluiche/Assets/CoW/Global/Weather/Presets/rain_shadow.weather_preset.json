@@ -14,6 +14,6 @@
         { "field": "moisture", "value": 0.8, "where": "all" }
     ],
     "forcings": [
-        { "kind": "WindOverride", "where": "ridge_zone", "angleDegrees": 270, "speed": 0.7, "weeks": 0 }
+        { "kind": "WindOverride", "where": "ridge_zone", "angleDegrees": 0, "speed": 0.7, "weeks": 0 }
     ]
 }
