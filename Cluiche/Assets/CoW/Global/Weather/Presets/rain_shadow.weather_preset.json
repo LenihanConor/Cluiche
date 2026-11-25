@@ -11,9 +11,9 @@
         "ridge_zone": { "op": "<=", "slot": "derived", "field": "dist_high", "value": 4 }
     },
     "fills": [
-        { "field": "moisture", "value": 0.8, "where": "all" }
+        { "field": "moisture", "value": 0.7, "where": "all" }
     ],
     "forcings": [
-        { "kind": "WindOverride", "where": "ridge_zone", "angleDegrees": 0, "speed": 0.7, "weeks": 0 }
+        { "kind": "WindOverride", "where": "ridge_zone", "angleDegrees": 0, "speed": 0.5, "weeks": 0 }
     ]
 }

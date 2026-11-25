@@ -3447,5 +3447,8 @@
     <ClCompile Include="Draoi\TestWeatherRegression.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherLapse.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

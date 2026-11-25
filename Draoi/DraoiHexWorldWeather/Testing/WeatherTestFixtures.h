@@ -22,14 +22,14 @@ inline WeatherParameters MakeTestParams()
 {
     WeatherParameters p;
     p.latitudeCoolingFactor = 0.3f; p.cloudAlbedo = 0.4f; p.waterHeatCapacity = 0.3f; p.landHeatCapacity = 0.8f;
-    p.cloudDecay = 0.5f;
+    p.cloudDecay = 0.5f; p.lapseRate = 0.15f;
     p.pressureSensitivity = 0.6f;
     p.prevailingStrength = 0.6f; p.pressureStrength = 0.4f;
     p.oceanEvapRate = 0.3f; p.groundEvapRate = 0.05f;
     p.moistureTransportRate = 0.4f; p.heatTransportRate = 0.2f;
     p.orographicCoolingRate = 0.3f; p.condensationTemp = 0.4f; p.orographicPrecipRate = 0.6f;
     p.rainThreshold = 0.6f; p.snowThreshold = 0.3f; p.precipRate = 0.5f;
-    p.meltThreshold = 0.15f; p.meltRate = 3.0f; p.meltCooling = 0.1f;
+    p.meltThreshold = 0.15f; p.meltRate = 4.5f; p.meltCooling = 0.1f;
     p.initialMoistureWater = 0.8f; p.initialMoistureLand = 0.3f;
     p.edgeInflow = true;
     p.influenceMaxStrength = 1.0f; p.influenceMaxDeltaPressure = 0.3f; p.influenceMaxDeltaMoisture = 0.3f;
@@ -39,10 +39,10 @@ inline WeatherParameters MakeTestParams()
     p.influenceMaxRadius = 32; p.influenceMaxSetCells = 8192;
     p.influenceGroundWaterFactor = 0.05f;
 
-    static const float kSpring[13] = { 0.5f, 0.46f, 0.55f, 0.48f, 0.5f, 0.78f, 0.22f, 0.12f, 0.85f, 0.7f, 0.6f, 0.62f, 0.7f };
-    static const float kSummer[13] = { 0.58f, 0.6f, 0.72f, 0.64f, 0.66f, 0.95f, 0.4f, 0.3f, 0.88f, 0.8f, 0.8f, 0.8f, 0.88f };
-    static const float kAutumn[13] = { 0.54f, 0.5f, 0.58f, 0.5f, 0.52f, 0.8f, 0.24f, 0.14f, 0.85f, 0.72f, 0.62f, 0.64f, 0.72f };
-    static const float kWinter[13] = { 0.44f, 0.34f, 0.38f, 0.3f, 0.34f, 0.58f, 0.08f, 0.02f, 0.82f, 0.6f, 0.42f, 0.42f, 0.5f };
+    static const float kSpring[13] = { 0.5f, 0.46f, 0.55f, 0.48f, 0.5f, 0.78f, 0.36f, 0.12f, 0.85f, 0.7f, 0.6f, 0.62f, 0.7f };
+    static const float kSummer[13] = { 0.58f, 0.6f, 0.72f, 0.64f, 0.66f, 0.95f, 0.58f, 0.3f, 0.88f, 0.8f, 0.8f, 0.8f, 0.88f };
+    static const float kAutumn[13] = { 0.54f, 0.5f, 0.58f, 0.5f, 0.52f, 0.8f, 0.38f, 0.14f, 0.85f, 0.72f, 0.62f, 0.64f, 0.72f };
+    static const float kWinter[13] = { 0.44f, 0.34f, 0.38f, 0.3f, 0.34f, 0.58f, 0.22f, 0.02f, 0.82f, 0.6f, 0.42f, 0.42f, 0.5f };
     for (uint32_t b = 0; b < kMaxBaselineBiomes; ++b)
     {
         p.baselineSpring[b] = b < 13 ? kSpring[b] : 0.5f;

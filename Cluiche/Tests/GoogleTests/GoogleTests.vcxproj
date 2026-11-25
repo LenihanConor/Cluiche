@@ -1424,6 +1424,7 @@
     <ClCompile Include="Draoi\TestWeatherPreset.cpp" />
     <ClCompile Include="Draoi\TestWeatherPresetApply.cpp" />
     <ClCompile Include="Draoi\TestWeatherRegression.cpp" />
+    <ClCompile Include="Draoi\TestWeatherLapse.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

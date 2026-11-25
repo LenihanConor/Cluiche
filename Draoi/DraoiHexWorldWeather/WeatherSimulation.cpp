@@ -79,9 +79,9 @@ namespace
     };
 }
 
-float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCoolingFactor)
+float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCoolingFactor, float elevation, float lapseRate)
 {
-    const float t = baseline * (1.0f - latitudeCoolingFactor * latitude);
+    const float t = baseline * (1.0f - latitudeCoolingFactor * latitude) - lapseRate * elevation;
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 }
 
@@ -97,7 +97,8 @@ void WeatherSimulation::SeedFields(Season season, const WeatherTerrain& terrain,
     for (uint32_t i = 0; i < n; ++i)
     {
         const float base = (baseline != nullptr) ? baseline->temperature[i] : resolver.For(terrain.biome[i]);
-        out.temperature[i] = SeasonalTargetTemperature(base, terrain.latitude[i], params.latitudeCoolingFactor);
+        out.temperature[i] = SeasonalTargetTemperature(base, terrain.latitude[i], params.latitudeCoolingFactor,
+                                                         terrain.elevation[i], params.lapseRate);
         out.moisture[i]    = (terrain.waterSource[i] != WaterSource::None) ? params.initialMoistureWater : params.initialMoistureLand;
         out.pressure[i]    = 0.5f;
     }

@@ -74,19 +74,19 @@ namespace
 
 TEST(WeatherInitialise, TargetTemperatureLatitudeZeroGivesBaseline)
 {
-    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.6f, 0.0f, 0.3f), 0.6f);
+    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.6f, 0.0f, 0.3f, 0.0f, 0.0f), 0.6f);
 }
 
 TEST(WeatherInitialise, TargetTemperatureLatitudeOneCoolsByTheFactor)
 {
-    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.6f, 1.0f, 0.3f), 0.6f * 0.7f);
-    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.5f, 1.0f, 0.5f), 0.25f);
+    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.6f, 1.0f, 0.3f, 0.0f, 0.0f), 0.6f * 0.7f);
+    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(0.5f, 1.0f, 0.5f, 0.0f, 0.0f), 0.25f);
 }
 
 TEST(WeatherInitialise, TargetTemperatureClampsToUnitRange)
 {
-    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(1.5f, 0.0f, 0.3f), 1.0f);
-    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(-0.2f, 0.0f, 0.3f), 0.0f);
+    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(1.5f, 0.0f, 0.3f, 0.0f, 0.0f), 1.0f);
+    EXPECT_FLOAT_EQ(SeasonalTargetTemperature(-0.2f, 0.0f, 0.3f, 0.0f, 0.0f), 0.0f);
 }
 
 // ---- Rejection paths (Task 3) -----------------------------------------------------------------------------------

@@ -24,10 +24,13 @@ namespace
     constexpr float kPiF = 3.14159265358979323846f;
     constexpr float kBaselineBiome2Spring = 0.55f;   // MakeTestParams, biome 2
 
+    // These pass tests predate the lapse rate and pin pure latitude/baseline targets, so the rig turns altitude cooling off.
+    WeatherParameters NoLapseParams() { WeatherParameters p = WT::MakeTestParams(); p.lapseRate = 0.0f; return p; }
+
     // One simulation captured for spring, with the working set exposed for poking and a PassContext over it.
     struct Rig
     {
-        WeatherParameters params = WT::MakeTestParams();
+        WeatherParameters params = NoLapseParams();
         WeatherSimulation sim;
         HydrologyInputs   hydro;
         InfluenceSnapshot influences;
@@ -130,7 +133,7 @@ TEST(WeatherPassSolar, PoleTargetIsTheSeasonalTargetHelperValue)
     rig.Working().temperature[c] = 0.0f;
     rig.Working().cloudCover[c] = 0.0f;
     RunSolarPass(rig.ctx, rig.serial);
-    const float target = SeasonalTargetTemperature(rig.sim.Captured().seasonBaseline[c], 1.0f, rig.params.latitudeCoolingFactor);
+    const float target = SeasonalTargetTemperature(rig.sim.Captured().seasonBaseline[c], 1.0f, rig.params.latitudeCoolingFactor, 0.0f, 0.0f);   // rig has lapseRate 0
     EXPECT_FLOAT_EQ(rig.Working().temperature[c], 0.0f + (target - 0.0f) * rig.params.landHeatCapacity * 1.0f);
     // Latitude 1.0 cools the baseline by exactly latitudeCoolingFactor.
     EXPECT_NEAR(target, kBaselineBiome2Spring * (1.0f - rig.params.latitudeCoolingFactor), 1e-6f);

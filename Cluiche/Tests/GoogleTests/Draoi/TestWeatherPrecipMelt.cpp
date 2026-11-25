@@ -266,7 +266,9 @@ TEST(WeatherWater, WaterToGroundIsRainPlusMeltOnAHandCase)
     RunPrecipitationPass(rig.ctx, rig.serial);
     RunSnowMeltPass(rig.ctx, rig.serial);
     const float rain = (0.8f - 0.6f) * 0.5f;                       // 0.1
-    const float melt = 0.5f * ((0.5f - 0.35f) * 0.3f);            // 0.0225
+    float meltRate = (0.5f - rig.params.meltThreshold) * rig.params.meltRate;   // follows the sidecar defaults
+    if (meltRate > 1.0f) meltRate = 1.0f;
+    const float melt = 0.5f * meltRate;
     EXPECT_NEAR(rig.Working().waterToGround[kCell], rain + melt, 1e-6f);
 }
 

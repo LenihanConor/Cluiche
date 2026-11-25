@@ -472,7 +472,7 @@ TEST(WeatherPresetShipped, ForcingsMatchTheGddTable)
     ASSERT_EQ(1u, shadow.forcings.Size());
     EXPECT_EQ(ForcingKind::WindOverride, shadow.forcings[0u].kind);
     EXPECT_NEAR(0.0f, shadow.forcings[0u].angleRadians, 1e-5f);   // 0 degrees: east, from the west-coast ocean (Tuning log 2026-11-24)
-    EXPECT_FLOAT_EQ(0.7f, shadow.forcings[0u].speed);
+    EXPECT_FLOAT_EQ(0.5f, shadow.forcings[0u].speed);   // rain_shadow retune 2026-11-24 (lapse 0.15): speed 0.7 -> 0.5
     EXPECT_EQ(0u, shadow.forcings[0u].weeks);
 
     WeatherPreset drought;

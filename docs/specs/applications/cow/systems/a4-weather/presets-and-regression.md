@@ -180,6 +180,7 @@ New: the `WeatherPreset*` and `Testing/WeatherTestTerrains*` pairs, five preset 
 - **D-6.4.** Defaults changed to meet a ratio: `snow.melt_threshold` 0.15, `snow.melt_rate` 3.0, snow/melt constraint removed (Tuning log).
 - **D-6.5.** The spring-melt scenario is redefined: low snow melts by week 10, alpine persists through Spring and clears by week 20.
 - **D-6.6.** The winter-snow per-cell bar is 0.05, not 0.1 (leeward rain shadow), with a windward-over-leeward assertion.
+- **D-6.7.** Lapse-rate retune: Alpine baselines, `snow.melt_rate` 4.5, `rain_shadow` preset moisture 0.7 and speed 0.5 (Tuning log item 5).
 
 ## Test Plan
 
@@ -222,6 +223,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 2. Not kept: `MakeCoastRange` at 66x42 for snow and melt; Alpine Spring baseline 0.22 to 0.4; Alpine only on the crest (e >= 0.85). None changed the result; all reverted.
 3. **Snow melt rebalanced (user decision 2026-11-24, deviation D-6.4):** `snow.melt_threshold` 0.35 to 0.15 (range 0.3-0.45 to 0.1-0.45), `snow.melt_rate` 0.3 to 3.0 (range 0.2-0.5 to 0.2-5.0), and the constraint `precipitation.snow_threshold <= snow.melt_threshold` removed (snow and melt can overlap between 0.15 and 0.3). A `melt_rate` sweep at threshold 0.30 plateaued at 0.30 low snow and 0.63 alpine, so the threshold had to move. Forced by the redefined spring-melt test (D-6.5: snow below elevation 0.6 under 10% of its Winter amount by Spring week 10, alpine 70%+ retained at week 13 and under 15% by week 20). Measured 0.048 / 0.84 / 0.088. Pipeline goldens (`weather_pipeline`, `weather_layers`) re-recorded.
 4. **Winter-snow bar (user decision 2026-11-24, deviation D-6.6):** `winter_snow` accumulation measured 0.615 against > 0.70 with the 0.1 per-cell bar: the leeward flank (half the elevation > 0.6 cells) is in a rain shadow and holds 0.07-0.08 snow. The per-cell bar is now `snowPack > 0.05`, and the test also asserts windward mean snow exceeds leeward. Measured 90 of 96 cells (0.9375), windward 0.451, leeward 0.232.
+5. **Lapse-rate retune (user decision 2026-11-24, deviation D-6.7):** with `solar.lapse_rate` 0.15 added (ca-pipeline amendment), the D-6.4 melt constants no longer held (low@10 0.119, alpine@20 0.748; rain shadow 1.63). Re-tuned in order: Alpine biome baseline raised to remove the double count (spring 0.22 to 0.36, summer 0.40 to 0.58, autumn 0.24 to 0.38, winter 0.08 to 0.22); `snow.melt_rate` 3.0 to 4.5 (`melt_threshold` stays 0.15; returning toward 0.35/0.3 fails low@10 by a wide margin); `rain_shadow` preset moisture fill 0.8 to 0.7 and wind speed 0.7 to 0.5 (at 0.8 moisture the ratio plateaued near 1.85; at 0.7 and speed 0.5 it is 2.62). Final: coastal 5.19, rain shadow 2.62, snow fraction 0.958 (windward 0.454 > leeward 0.257), spring melt low@10 0.079, alpine@13 0.81, alpine@20 0.054 (no margin under 15%). Both goldens re-recorded.
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 

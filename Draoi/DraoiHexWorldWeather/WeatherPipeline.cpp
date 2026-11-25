@@ -130,7 +130,8 @@ void RunSolarPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor
             f.cloudCover[c] *= (1.0f - p.cloudDecay);
 
             const float baseline = Clamp01(in.seasonBaseline[c] + in.climate.tempOffset[c]);
-            const float target = SeasonalTargetTemperature(baseline, context.terrain->latitude[c], p.latitudeCoolingFactor);
+            const float target = SeasonalTargetTemperature(baseline, context.terrain->latitude[c], p.latitudeCoolingFactor,
+                                                         context.terrain->elevation[c], p.lapseRate);
             const float solarInput = 1.0f - f.cloudCover[c] * p.cloudAlbedo;
             const float heatCapacity = (context.terrain->waterSource[c] != WaterSource::None) ? p.waterHeatCapacity : p.landHeatCapacity;
             const float delta = (target - f.temperature[c]) * heatCapacity * solarInput;

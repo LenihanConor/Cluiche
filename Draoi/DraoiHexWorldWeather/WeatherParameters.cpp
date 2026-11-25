@@ -21,6 +21,7 @@ void BindWeatherParameters(Dia::Attribute::ParamBinding<WeatherParameters>& b, u
     b.Bind(StringCRC("solar.water_heat_capacity"), &P::waterHeatCapacity);
     b.Bind(StringCRC("solar.land_heat_capacity"), &P::landHeatCapacity);
     b.Bind(StringCRC("solar.cloud_decay"), &P::cloudDecay);
+    b.Bind(StringCRC("solar.lapse_rate"), &P::lapseRate);
     b.Bind(StringCRC("pressure.pressure_sensitivity"), &P::pressureSensitivity);
     b.Bind(StringCRC("wind.prevailing_strength"), &P::prevailingStrength);
     b.Bind(StringCRC("wind.pressure_strength"), &P::pressureStrength);

@@ -18,9 +18,9 @@ class BiomeRegistry;
 
 namespace Weather {
 
-// clamp(baseline * (1 - latitudeCoolingFactor * latitude), 0, 1). Shared by seeding and Feature 2's solar pass, so
+// clamp(baseline * (1 - latitudeCoolingFactor * latitude) - lapseRate * elevation, 0, 1). Shared by seeding and Feature 2's solar pass, so
 // week-0 temperature and the converged solar target cannot disagree.
-float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCoolingFactor);
+float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCoolingFactor, float elevation, float lapseRate);
 
 class WeatherSimulation
 {

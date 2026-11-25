@@ -77,7 +77,7 @@ namespace
     const Row kRows[] = {
         { "solar.latitude_cooling_factor", 0.0, 0.5, 0.3 }, { "solar.cloud_albedo", 0.2, 0.6, 0.4 },
         { "solar.water_heat_capacity", 0.1, 0.5, 0.3 },     { "solar.land_heat_capacity", 0.6, 1.0, 0.8 },
-        { "solar.cloud_decay", 0.0, 1.0, 0.5 },
+        { "solar.cloud_decay", 0.0, 1.0, 0.5 }, { "solar.lapse_rate", 0.0, 0.4, 0.15 },
         { "pressure.pressure_sensitivity", 0.3, 0.9, 0.6 },
         { "wind.prevailing_strength", 0.4, 0.8, 0.6 },      { "wind.pressure_strength", 0.2, 0.6, 0.4 },
         { "evaporation.ocean_evap_rate", 0.2, 0.5, 0.3 },   { "evaporation.ground_evap_rate", 0.02, 0.1, 0.05 },
@@ -86,7 +86,7 @@ namespace
         { "orographic.precip_rate", 0.4, 0.8, 0.6 },
         { "precipitation.rain_threshold", 0.5, 0.8, 0.6 },  { "precipitation.snow_threshold", 0.2, 0.4, 0.3 },
         { "precipitation.precip_rate", 0.3, 0.7, 0.5 },
-        { "snow.melt_threshold", 0.1, 0.45, 0.15 },         { "snow.melt_rate", 0.2, 5.0, 3.0 },
+        { "snow.melt_threshold", 0.1, 0.45, 0.15 },         { "snow.melt_rate", 0.2, 5.0, 4.5 },
         { "snow.melt_cooling", 0.05, 0.2, 0.1 },
         { "init.initial_moisture_water", 0.0, 1.0, 0.8 },   { "init.initial_moisture_land", 0.0, 1.0, 0.3 },
         // boundary.edge_inflow is a bool, checked separately
@@ -99,7 +99,7 @@ namespace
         { "influence.cap_water", 0.0, 2.0, 1.0 },           { "influence.max_radius", 0, 64, 32 },
         { "influence.max_set_cells", 64, 65536, 8192 },     { "influence.ground_water_factor", 0.0, 1.0, 0.05 },
     };
-    constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);   // 36 numeric rows + 1 bool = 37 scalar rows
+    constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);   // 37 numeric rows + 1 bool = 38 scalar rows
 
     // key -> member, written out independently of the production binding so a typo in either is caught.
     struct Member { const char* key; float WeatherParameters::* f; int32_t WeatherParameters::* i; };
@@ -109,6 +109,7 @@ namespace
         { "solar.water_heat_capacity", &WeatherParameters::waterHeatCapacity, nullptr },
         { "solar.land_heat_capacity", &WeatherParameters::landHeatCapacity, nullptr },
         { "solar.cloud_decay", &WeatherParameters::cloudDecay, nullptr },
+        { "solar.lapse_rate", &WeatherParameters::lapseRate, nullptr },
         { "pressure.pressure_sensitivity", &WeatherParameters::pressureSensitivity, nullptr },
         { "wind.prevailing_strength", &WeatherParameters::prevailingStrength, nullptr },
         { "wind.pressure_strength", &WeatherParameters::pressureStrength, nullptr },
@@ -477,6 +478,25 @@ TEST(WeatherSidecar, SnapshotAtTheDefaultsMatchesTheGddLiterals)
         else                EXPECT_EQ(p.*(m.i), static_cast<int32_t>(r->def)) << m.key;
     }
     EXPECT_TRUE(p.edgeInflow);
+}
+
+// Elevation lapse-rate amendment AC (d): the shipped sidecar lists solar.lapse_rate (default 0.15, range [0, 0.4]) and the
+// loaded WeatherParameters carries it.
+TEST(WeatherLapseSidecar, ListsLapseRateAndSnapshotCarriesIt)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    const Row* r = FindRow("solar.lapse_rate");
+    ASSERT_NE(r, nullptr);
+    EXPECT_DOUBLE_EQ(r->mn, 0.0);
+    EXPECT_DOUBLE_EQ(r->mx, 0.4);
+    EXPECT_DOUBLE_EQ(r->def, 0.15);
+    ParamBinding<WeatherParameters> b;
+    BindingReport report;
+    ASSERT_TRUE(Resolve(b, l.file, report));
+    WeatherParameters p;
+    b.Snapshot(l.file.Values(), p);
+    EXPECT_FLOAT_EQ(p.lapseRate, 0.15f);
 }
 
 TEST(WeatherSidecar, SnapshotFillsEveryMemberFromItsOwnKey)

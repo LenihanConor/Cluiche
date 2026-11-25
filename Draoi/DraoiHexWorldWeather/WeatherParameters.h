@@ -20,7 +20,7 @@ constexpr uint32_t kMaxBaselineBiomes = 254;
 struct WeatherParameters
 {
     // solar
-    float latitudeCoolingFactor = 0.0f, cloudAlbedo = 0.0f, waterHeatCapacity = 0.0f, landHeatCapacity = 0.0f, cloudDecay = 0.0f;
+    float latitudeCoolingFactor = 0.0f, cloudAlbedo = 0.0f, waterHeatCapacity = 0.0f, landHeatCapacity = 0.0f, cloudDecay = 0.0f, lapseRate = 0.0f;
     // pressure
     float pressureSensitivity = 0.0f;
     // wind

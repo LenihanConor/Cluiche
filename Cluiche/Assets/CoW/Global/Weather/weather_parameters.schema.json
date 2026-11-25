@@ -54,6 +54,16 @@
       "default": 0.5
     },
     {
+      "key": "solar.lapse_rate",
+      "kind": "parameter",
+      "label": "solar.lapse_rate",
+      "description": "Target temperature lost at elevation 1.0 (0.15 = 15% of the temperature range at the highest peak). 0 disables altitude cooling. Raise if mountains feel too warm; lower if the crests freeze too hard.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "default": 0.15
+    },
+    {
       "key": "pressure.pressure_sensitivity",
       "kind": "parameter",
       "label": "pressure.pressure_sensitivity",
@@ -201,7 +211,7 @@
       "type": "float",
       "min": 0.2,
       "max": 5.0,
-      "default": 3.0
+      "default": 4.5
     },
     {
       "key": "snow.melt_cooling",
@@ -388,7 +398,7 @@
         "Biome.TemperateForest": 0.48,
         "Biome.Wetland": 0.5,
         "Biome.Desert": 0.78,
-        "Biome.Alpine": 0.22,
+        "Biome.Alpine": 0.36,
         "Biome.Tundra": 0.12,
         "Biome.Rainforest": 0.85,
         "Biome.Volcanic": 0.7,
@@ -414,7 +424,7 @@
         "Biome.TemperateForest": 0.64,
         "Biome.Wetland": 0.66,
         "Biome.Desert": 0.95,
-        "Biome.Alpine": 0.4,
+        "Biome.Alpine": 0.58,
         "Biome.Tundra": 0.3,
         "Biome.Rainforest": 0.88,
         "Biome.Volcanic": 0.8,
@@ -440,7 +450,7 @@
         "Biome.TemperateForest": 0.5,
         "Biome.Wetland": 0.52,
         "Biome.Desert": 0.8,
-        "Biome.Alpine": 0.24,
+        "Biome.Alpine": 0.38,
         "Biome.Tundra": 0.14,
         "Biome.Rainforest": 0.85,
         "Biome.Volcanic": 0.72,
@@ -466,7 +476,7 @@
         "Biome.TemperateForest": 0.3,
         "Biome.Wetland": 0.34,
         "Biome.Desert": 0.58,
-        "Biome.Alpine": 0.08,
+        "Biome.Alpine": 0.22,
         "Biome.Tundra": 0.02,
         "Biome.Rainforest": 0.82,
         "Biome.Volcanic": 0.6,
