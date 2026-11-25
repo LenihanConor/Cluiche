@@ -99,6 +99,7 @@ namespace CoW::WorldStep {
 | `WorldGenerationFailed` | Failing, not ready, own job cancelled, last world not kept |
 | Visit generation | Incremented in `DoStart`; stale job results are gated by revision and visit generation |
 | `DoStop` | Unregister the stage, cancel and join the job, destroy both sims, clear the queue, release the hold, then `OnStopExtra` |
+| Queue clearing (amended 2026-11-25, shared-base audit) | A new world (`WorldGenerationComplete` at a new revision; a re-announce of the restored revision is ignored as before), `WorldGenerationFailed` and `Restore` (step 1) **clear the whole queue**. Nothing queued before a world change or a load applies after it. A non-empty clear logs one Info with the dropped count; it is not a refusal, so no Degraded |
 
 **Where each A4/A5 difference goes:**
 
@@ -126,7 +127,7 @@ The data half (header, arrays, Validate, palette) is in Draoi. This half adds th
 - **`params_hash`** is `ParameterFile::Hash()` (covers per-biome maps), passed into the Draoi header.
 - **Versioning.** No in-record `version`. The version is `ISaveable::GetVersion()` (`kFormatVersion` per system); upgrades go through `SaveRegistry::RegisterMigration`. Export files (`cow.<sys>_state`) keep the F-3 file envelope (`format` + `version`).
 - **Restore sequence** (shared; system hooks in brackets):
-  1. Cancel the job and drop pending (ignore a stale spin-up completion).
+  1. Cancel the job, drop pending (ignore a stale spin-up completion) and clear the queue.
   2. `ready:false` or no world: stop.
   3. Dimension or extra-count mismatch: Warning, discard, spin up.
   4. [`InitialiseSim`], then [`RestoreCommitted(record)`]; if Init fails, discard.
