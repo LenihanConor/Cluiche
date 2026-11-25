@@ -51,6 +51,11 @@ struct ClimateCycleSet
     Dia::Core::Containers::DynamicArrayC<ClimateCycleDef, kMaxClimateCycles> cycles;     // at most 16
 };
 
+// Wave and phase maths (pure). Phase u in [0,1): integer position first, one divide.
+double PhaseAt(const ClimateCycleDef& def, uint64_t day);
+double WaveAtPhase(const ClimateCycleDef& def, double u);   // SINE cos(2*pi*u); KEYFRAME piecewise linear
+double WaveAt(const ClimateCycleDef& def, uint64_t day);
+
 } // namespace Weather
 } // namespace HexWorld
 } // namespace Draoi
