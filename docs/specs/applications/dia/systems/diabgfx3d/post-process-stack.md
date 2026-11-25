@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/alive.js` (`PostFX`, `POST_FS`)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: bgfx depth range, `wobbleHz`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** Revises the DiaBgfx3D module rule "post-processing: out of scope (RB-001)" (see below).
+`Approved` (2026-11-24, user, after spec review: bgfx depth range, `wobbleHz`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (effect includes, passes listed in Feature F): re-sign-off pending.** Revises the DiaBgfx3D module rule "post-processing: out of scope (RB-001)" (see below).
 
 ## Summary
 
@@ -122,3 +122,7 @@ namespace Dia::Bgfx3D {
 | 5 | Vignette, `IPostPass`, ordering | AC 9, 12 | Not Started | sonnet | |
 | 6 | Module doc revision, metrics, cost note | AC 13, 14 | Not Started | haiku | |
 | 7 | Depth convention from caps, `CompositeParams` sidecar and clamping | AC 15, 16 | Not Started | sonnet | do with task 1 |
+| 8 | Amendment 2026-11-24: ship each effect as a shader **include** (`post/tiltshift.sh`, `haze.sh`, `sky.sh`, `silhouette.sh`, `vignette.sh`) in the DiaToonShading style. The default composite shader is built from the includes; a game can write its own pass from any subset. `IPostPass` stays | AC 1-9 unchanged (default composite), plus an include-only test pass equals the composite for the same params | Not Started | sonnet | do with task 1 |
+| 9 | Amendment 2026-11-24: passes are listed in the pipeline file (Feature F), which names the composite (or custom passes) and their order; `AddPass` remains for code-side passes | AC 12 | Not Started | sonnet | after F task 3 |
+
+**Amendment 2026-11-24:** grain and grade includes from DiaToonShading may be called from a pass in the pipeline. The default composite does not include them.

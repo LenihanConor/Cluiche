@@ -31,6 +31,13 @@
 7. **Bake state query.** `BakeState { Idle, Baking(done, total), Ready }`, set by the caller's progress callback and readable by its status command.
 8. **Observability.** Logs on world set, rebake applied and rejected inputs; profile scopes; metrics (below). No health reporter here: the module that owns the map registers one.
 
+### Amendment 2026-11-24: DiaBgfx3D pipeline and API renames (follow-on from the DiaBgfx3D review; re-sign-off pending)
+
+- **Goal 4 (draw order):** the order is now owned by the DiaBgfx3D Render Pipeline (Feature F) file. `HexWorldMap` submits into named layers: skirt and terrain → `opaque`, props → `cutout`, particles → `particles`, translucent sprites → `translucent`, post → `post`. F's default order equals the order above, so AC 4 is checked against the default pipeline. `layers.*` toggles stay here and skip submission; they do not reorder.
+- **Goal 5c:** `SpriteStyle` no longer carries sway. The style snapshots `SpriteStyle` **and** `SwayParams` (DiaBgfx3D B task 10). Particle kinds are slots in a kind table (C task 8): rain, snow and smoke are three kind ids with shapes Streak, Flake and Puff.
+- **Design:** `MapRenderers::particles` is `Dia::Bgfx3D::AmbientParticles*` (renamed from `ParticleSystem`).
+- **Goal 6 (picking):** `ScreenToWorld` builds on DiaBgfx3D E's `Camera3D::ScreenToRay` + `RayHitHeightfield`; `WorldToCell` stays here.
+
 ## Non-Goals
 
 - Modules, streams, snapshots, commands, presets, capture commands, camera, input, selection, markers (CoW Strategic Map Feature 4).
@@ -40,7 +47,7 @@
 
 ```cpp
 namespace Draoi::HexWorldRender3D {
-    struct MapRenderers { Dia::Bgfx3D::SpriteInstanceRenderer* sprites; Dia::Bgfx3D::ParticleSystem* particles;
+    struct MapRenderers { Dia::Bgfx3D::SpriteInstanceRenderer* sprites; Dia::Bgfx3D::AmbientParticles* particles;
                           Dia::Bgfx3D::PostProcessStack* post; };
     enum class BakeStage : uint8_t { Idle, Baking, Ready };
     struct BakeState { BakeStage stage; uint32_t done, total; };

@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`PROP_VS`, `PROP_FS`), `js/props.js` (atlas build, palette masks), `js/app.js` (`setPropAttribs`, instance buffers)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).**
+`Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (tasks 10-14: `SwayParams` split, shared `InstanceBuffer`, pipeline layers, ground-aligned flag, direct-colour flag): re-sign-off pending.**
 
 ## Summary
 
@@ -109,6 +109,8 @@ namespace Dia::Bgfx3D {
 14. **Palette table.** An instance with `usePaletteTable` takes its three colours from table entry `primary`; changing the table recolours it on the next draw with no instance upload (counter); an index outside the table draws the ink colour and logs once; instances without the flag are unaffected.
 15. **Atlas is linear.** A mask atlas sampled at mip 0 and at a minified mip decodes red, green and blue regions to the same slot shares (no gamma shift beyond 2/255).
 16. **Tweakable style.** Every `SpriteStyle` field has a sidecar range and default; out-of-range values are clamped with one warning; changing `swayPhaseScale` or `swayFalloffPower` changes the sway on the next frame with no rebuild.
+17. **Ground-aligned (amendment 2026-11-24).** A `groundAligned` instance over a flat plane covers a circle of diameter `scale` in world space (pixel check from a top-down camera); on a gentle slope it is not hidden by the terrain at the default bias; it never sways (task 13).
+18. **Direct colour (amendment 2026-11-24).** A `directColour` instance of a test sprite renders its texel colours unchanged (within 2/255) with tint white, and multiplied by `primary` otherwise; black texels stay black (no ink substitution); a masked and a direct-colour instance of different cells in one atlas draw correctly in the same draw call (draw counter unchanged) (task 14).
 
 ## Binding Decisions
 
@@ -125,6 +127,7 @@ namespace Dia::Bgfx3D {
 1. **Atlas source.** The shipped atlas is built from SVG and rasterised by a DiaCLI step (the asset forge, `.texture.png` today has no mip or atlas handling). Does the atlas builder live here or in CoW's asset pipeline? Proposed: the `SpriteAtlas` loader is generic and lives here; the *builder* (SVG → atlas PNG) is a DiaCLI handler specced separately.
 2. **Per-instance depth bias.** On a rolling heightfield, a sprite's lower texels can sink into the terrain. The prototype lifted nothing and looked fine at the tested tilts. If low tilts show clipping, add a small view-space depth bias.
 3. **Sorting for translucent layers** may be needed if overlapping clouds look wrong.
+4. **Direct-colour art and gamma (amendment 2026-11-24).** The atlas is uploaded without sRGB decode, so direct-colour texels are used as display colour, the same convention as the palette and ink colours. That is consistent as long as the backbuffer is not an sRGB target. Mip averaging of painted art is then slightly darker at edges than a linear average; accept for v1, or give painted art its own sRGB atlas if it shows.
 
 ## Tasks
 
@@ -139,3 +142,10 @@ namespace Dia::Bgfx3D {
 | 7 | Metrics, profile, docs | AC 13 | Not Started | haiku | |
 | 8 | Palette table (`usePaletteTable`, `SetPaletteTable`) | AC 14, 15 | Not Started | sonnet | |
 | 9 | `SpriteStyle` sidecar and clamping | AC 16 | Not Started | haiku | |
+| 10 | Amendment 2026-11-24: split sway out of `SpriteStyle` into an optional `SwayParams` (`swayFreq`, `swayBaseAmp`, `swayGustAmp`, `swayPhaseScale`, `swayFalloffPower`, `uprightBlend` stays in `SpriteStyle`); a sprite set with no `SwayParams` has no sway cost. Own sidecar | AC 10, 16 re-run | Not Started | sonnet | non-vegetation sprites (units, decals) need no sway |
+| 11 | Amendment 2026-11-24: extract the instance-buffer code (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) into a shared `InstanceBuffer` helper used by this feature, Particles (C) and Instanced Meshes (G) | AC 2, 3, 11 unchanged | Not Started | sonnet | do with task 1 |
+| 12 | Amendment 2026-11-24: draw into the named layers (cutout, translucent, decal) from the pipeline file (Feature F) | AC 8, 9 | Not Started | sonnet | after F task 2 |
+| 13 | Amendment 2026-11-24: `flags` bit3 `groundAligned`: the quad lies flat on the world XY plane at the foot position (centred, not foot-at-bottom), rotated by `phaseSeed × 2π`, with a small view-space depth bias (a `SpriteStyle` field with a sidecar range), drawn in the `decal` layer. For blob shadows under a sprite dragon, selection rings and flat markers. AC: a ground-aligned instance over a flat plane covers a circle of diameter `scale` in world space (pixel check from a top-down camera); on a gentle slope it is not hidden by the terrain at the default bias; it never sways | new AC 17 | Not Started | sonnet | the dragon is a 2D sprite (user 2026-11-24); upright billboards cannot be shadows |
+| 14 | Amendment 2026-11-24: `flags` bit4 `directColour`: the texel RGB is the final colour (no palette decode, no ink from black); `primary` is an RGBA8 tint multiplier (0xFFFFFFFF = none) and `secondary`/`accent` are ignored; `usePaletteTable` is ignored when set. Mixed in the same atlas and the same draw as masked sprites. For painted art: the dragon, tokens, icons | new AC 18 | Not Started | sonnet | same shader, one branch on the flag |
+
+**Amendment 2026-11-24, use guidance:** `SpriteRenderer` (DiaBgfx) is the 2D path (UI, 2D games, one texture per sprite). `SpriteInstanceRenderer` is for many world-space billboards in a 3D scene.

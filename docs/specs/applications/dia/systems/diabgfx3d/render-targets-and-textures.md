@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/alive.js` (`PostFX.ensure`), `lookdev/js/glutil.js` (`glTexture`), per-frame `texSubImage2D` of the weather and event textures in `app.js`
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: blocking test readback, headless AC). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user)** (DiaBgfx and DiaBgfx3D API additions).
+`Approved` (2026-11-24, user, after spec review: blocking test readback, headless AC). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user)** (DiaBgfx and DiaBgfx3D API additions). **Amended 2026-11-24 (tasks 9, 10; routing via Feature F): re-sign-off pending.**
 
 ## Summary
 
@@ -121,3 +121,7 @@ bool Update(unsigned x, unsigned y, unsigned w, unsigned h, const void* data, si
 | 6 | Readback (async ticket and blocking test variant) and capture integration | AC 8, 12, 13 | Not Started | sonnet | |
 | 7 | Capability failure paths, logs, metrics | AC 9, 11 | Not Started | haiku | |
 | 8 | Module docs (`dia.bgfx.architecture.module.md`, `dia.bgfx3d...`) | `dia check deps` | Not Started | haiku | |
+| 9 | Migrate duplicates: `ShadowRenderer` depth target onto `RenderTarget`; `CellFieldRenderer` R32F grids and `UIOverlayRenderer` texture updates onto `CreateDynamic`/`Update` (amendment 2026-11-24) | existing shadow, CellField and UI golden tests unchanged | Not Started | sonnet | no second way to make a texture or framebuffer; if a migration is not clean, record why in the plan |
+| 10 | Spike addition: MSAA decision (resolve before sampling, or render the scene target without MSAA). Answers Open Q2 here and D's Open Q3 (amendment 2026-11-24) | recorded in plan notes | Not Started | sonnet | do inside task 1 |
+
+**Amendment 2026-11-24:** scene views are routed by the pipeline file (Feature F) rather than hardcoded view ids; `SetSceneTarget` stays as the low-level call F uses.

@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (`buildWorldGPU`, `GROUND_VS`, sea skirt)
 
 ## Status
-`Draft` (2026-11-23). The geometry half of the former DiaTerrainMap3D Heightfield Terrain feature (Approved 2026-11-22). The content is carried over unchanged from that approval, with terrain vocabulary removed; placement re-confirmed 2026-11-23 (user). **AD-001 signed off 2026-11-23 (user):** `HeightfieldMesh`, `heightfield.sh`.
+`Approved` (2026-11-25, user sign-off, including the 2026-11-24 picking and shadows amendment). The geometry half of the former DiaTerrainMap3D Heightfield Terrain feature (Approved 2026-11-22). The content is carried over unchanged from that approval, with terrain vocabulary removed; placement re-confirmed 2026-11-23 (user). **AD-001 signed off 2026-11-23 (user):** `HeightfieldMesh`, `heightfield.sh`.
 
 ## Summary
 
@@ -79,6 +79,13 @@ namespace Dia::Bgfx3D {
 | PD-004 | No STL in public APIs | Fixed chunk table, raw arrays |
 | AD-001 | Engine changes need sign-off | Feature E signed off 2026-11-23 |
 
+## Amendment 2026-11-24: picking base and shadows
+
+- **Picking base (Dia).** `Camera3D::ScreenToRay(px, py, viewport) -> Ray {origin, dir}` (Camera3D has none today) and `bool RayHitHeightfield(const Ray&, const float* heights, ..., float heightScale, Vec3& hit)` (marching plus bisection against `HeightAt`). Hex cell lookup from the hit point is a Draoi function in DraoiHexWorld, not here. AC: a ray from a known screen point hits the expected world point within 1e-3 on a flat field and within one grid step on a ramp; a ray that misses returns false.
+- **World to screen (Dia).** `bool Camera3D::WorldToScreen(const Vec3& world, viewport, float& px, float& py)`, the inverse of `ScreenToRay`, returning false for points behind the camera or outside the clip volume. For UI labels, tooltips and token badges anchored to map points (UI draws on the backbuffer after post). AC: `WorldToScreen(hit of ScreenToRay(p))` returns `p` within 0.5 px for a grid of screen points under tilt; a point behind the camera returns false.
+- **Shadows.** The dragon is a 2D sprite for now, so the heightfield does not receive shadow-map shadows. The default and consumer materials need no `MeshPassLighting` shadow sampling. Revisit if the dragon becomes a mesh. A blob shadow is a `groundAligned` sprite instance (Feature B task 13) in the `decal` layer, not part of E.
+- Draws into the pipeline's `opaque` layer (Feature F). Tasks in the table below.
+
 ## Open Design Questions
 
 1. **LOD.** At strategic zoom, far chunks of a large map are sub-pixel. A simple LOD (every other vertex, with the border handled) fits the same chunk table later. Measure first.
@@ -94,3 +101,5 @@ namespace Dia::Bgfx3D {
 | 4 | Frustum culling | AC 6 | Not Started | sonnet | |
 | 5 | `HeightAt` | AC 7 | Not Started | sonnet | |
 | 6 | Observability | AC 9 | Not Started | haiku | |
+| 7 | `Camera3D::ScreenToRay` and `Camera3D::WorldToScreen` (amendment 2026-11-24) | ray and round-trip ACs in the amendment | Not Started | sonnet | Draoi `HexWorldMap::ScreenToWorld` builds on this; `WorldToScreen` is for UI anchoring |
+| 8 | `RayHitHeightfield` over `HeightAt` (amendment 2026-11-24) | ray AC in the amendment, ramp and miss | Not Started | sonnet | after task 5 |

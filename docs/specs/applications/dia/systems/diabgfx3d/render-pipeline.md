@@ -1,0 +1,108 @@
+# Feature Spec: DiaBgfx3D Render Pipeline (Feature F)
+
+## Parent System
+@docs/specs/applications/dia/systems/diabgfx3d/diabgfx3d.md (Amendment 2026-11-24)
+
+**Gameplay Domains:** rendering
+**Depends on:** Render Targets (A). Consumed by Instanced Sprites (B), Particles (C), Post-Process Stack (D), Heightfield Mesh (E), Instanced Meshes (G).
+**Research:** docs/research/tile_renderin_art_pipeline/summary.md
+
+## Status
+`Draft` (2026-11-24). Written from the user's review decisions: layer order and pass order are data, and every DiaBgfx3D feature uses it. Needs the approval gate and AD-001 sign-off before build.
+
+## Summary
+
+One small data file says **what draws in which order**. It replaces view ids and draw order hardcoded in each renderer, so a game can reorder layers or swap a post pass without touching engine code.
+
+It is a linear ordered list, **not a render graph**: no dependency solving, no resource aliasing, no automatic barriers.
+
+## Problem
+
+- `Canvas3D` fixes view ids (0 clear, 1 shadow, 2 mesh, 3 debug, 4–7 UI, 8 CellField). Features A–E and G each need a place in that order, and today each would invent its own.
+- Translucent sprites, particles and mesh water all need a defined relative order (Feature B and C both said "unsorted translucent").
+- A game that wants different post effects, or none, has no data-driven way to say so.
+
+## Goals
+
+1. **Layers.** An ordered list of named layers. Defaults: `shadow`, `opaque`, `decal`, `cutout`, `particles`, `translucent`, `post`, `debug3d`, `ui`. Features submit into a layer by name. The default order matches DraoiHexWorldRender3D Map Assembly (props, then particles, then translucent sprites over them, then post). `decal` holds ground-aligned sprites (blob shadows, selection rings) after the terrain and before upright props.
+2. **Passes.** An ordered list of full-screen passes in the `post` layer, each naming a shader program, its inputs (`scene.colour`, `scene.depth`, `prev`) and an optional parameter set.
+3. **One file, loaded and live-reloadable**, with a built-in default so a game with no file renders as today.
+4. **Tweakable.** Pass parameters bind to `AttributeSet` through `ParamBinding`, like the other style structs.
+5. **Existing behaviour unchanged.** With no pipeline file and no scene target, view ids and output are identical to now.
+
+## Non-Goals
+
+- Render-graph features: dependency analysis, transient resource aliasing, async compute.
+- Per-object sorting inside a layer (v1 draws in submission order; see ODQ 1).
+- Runtime shader compilation. Shaders are cooked; the file refers to cooked programs.
+- A cook-time shader fuser (fusing a pass's include list into one fragment shader). Possible v2.
+
+## Design
+
+```jsonc
+// <game>.renderpipeline.json
+{
+  "layers": ["shadow", "opaque", "decal", "cutout", "particles", "translucent", "post", "debug3d", "ui"],
+  "sceneTarget": { "hdr": false, "sampleDepth": true },
+  "passes": [
+    { "id": "composite", "program": "post/composite", "inputs": ["scene.colour", "scene.depth"], "params": "composite" }
+  ]
+}
+```
+
+```cpp
+namespace Dia::Bgfx3D {
+    class RenderPipeline {
+    public:
+        bool LoadFromFile(const char* assetPath);   // false + log on a bad file; keeps the previous pipeline
+        void SetDefault();
+        uint8_t ViewIdForLayer(Dia::Core::StringCRC layer) const;   // renderers call this once per frame
+        void Draw(Canvas3D&, const Camera3D&, float timeSeconds);   // runs the post passes after the scene layers
+        bool SetPassEnabled(Dia::Core::StringCRC passId, bool enabled);
+    };
+}
+```
+
+- **Built on existing Dia capability, nothing new for loading or reload:** the file is read with DiaCore Json; pass parameters are a `ParameterFile` with a DiaValueSchema sidecar, bound through `ParamBinding` (DiaAttribute); live reload uses `FileWatcher` (DiaCore), as the world-sim kit and Map Visual Data already do.
+- Every renderer already takes its view id in its constructor (`MeshRenderer`, `ShadowRenderer`, `DebugGeometry3DRenderer`); only `Canvas3D` hardcodes the ids. The pipeline replaces those constants. Layers map to bgfx view ids through `setViewOrder`, so reordering needs no renderer change.
+- **Who decides what.** The pipeline owns *order*. A consumer owns *whether* it submits (DraoiHexWorldRender3D's `layers.*` toggles stay and simply skip submission).
+- The scene target comes from Feature A; layers before `post` render into it, `post` reads it, `debug3d` and `ui` draw on the backbuffer.
+- Unknown layer names in a renderer's request log once and fall back to `opaque`; unknown pass programs fail the load.
+
+## Acceptance Criteria
+
+1. **Default unchanged.** With no file, view ids, order and output match the current `Canvas3D` (existing golden tests pass).
+1a. **Default order.** The default layer order equals the DraoiHexWorldRender3D Map Assembly order (AC 4 there passes against the default pipeline).
+2. **Reorder.** Swapping `particles` and `translucent` in the file changes draw order with no code change (captured test).
+3. **Bad file.** Invalid JSON, an unknown program or a duplicate layer name fails the load, logs the reason and keeps the previous pipeline.
+4. **Pass control.** A pass can be disabled and re-enabled at runtime; disabled with no other passes gives the scene colour unchanged.
+5. **Params bind.** A pass parameter changed through its `AttributeSet` takes effect next frame with no reload.
+6. **Reload.** Editing the file at run time swaps the pipeline on the next frame with no leak (resource counters equal).
+7. **Lookup cost.** `ViewIdForLayer` is O(1) after load (checked by call count, no hashing per draw).
+8. **Observability.** Log channel `BGFX`; profile scope per pass; metric `bgfx.pipeline_passes`.
+
+## Binding Decisions
+
+| ID | Decision | How this feature complies |
+|---|---|---|
+| RB-001 | bgfx abstraction | Views and framebuffers through bgfx |
+| RB-006 | No backend types in DiaGraphics public surface | Pipeline lives in DiaBgfx3D |
+| AD-001 | Engine API changes need sign-off | Pending |
+| PD-004 | No STL in public APIs | StringCRC ids, raw arrays |
+
+## Open Design Questions
+
+1. **Sorting inside translucent.** v1 is submission order. If overlapping clouds look wrong, a per-layer sort key (camera distance) is the extension point.
+2. **File placement.** Does the file belong in the `.diaapp` manifest or stand alone? Proposed: stand alone, referenced from the manifest.
+3. **Pass inputs beyond colour/depth.** Named extra inputs (a mask texture from Feature A) are straightforward; confirm whether v1 needs them or only the scene targets.
+4. **Build order.** F gates B, C, D, E and G. To avoid that, task 2's layer map can land first as a stub (the default list in code) so those features build against named layers while the file loader is finished.
+
+## Tasks
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 1 | Pipeline file schema, loader, default pipeline | AC 1, 3 | Not Started | sonnet | |
+| 2 | Layer → view id mapping; migrate `Canvas3D` renderers onto it | AC 1, 1a, 2, 7 | Not Started | sonnet | land the in-code default first (ODQ 4) so B/C/D/E can build against named layers |
+| 3 | Pass list, scene-target wiring, enable/disable | AC 4 | Not Started | sonnet | needs Feature A |
+| 4 | Param binding (`ParameterFile` + `ParamBinding`) and live reload (`FileWatcher`) | AC 5, 6 | Not Started | sonnet | reuse, no new loader |
+| 5 | Metrics, profile, module docs | AC 8 | Not Started | haiku | |

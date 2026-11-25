@@ -11,6 +11,8 @@
 ## Status
 `Approved` (2026-11-24, user, after spec review: every number is a live-tweakable style field, neutral flat density default, instances store class id with season palette looked up in the shader, per-class `wet` flag). Drafted 2026-11-20 from the approved prototype. **Moved 2026-11-23 (layer split):** was DiaTerrainMap3D Feature 3; namespace now `Draoi::HexWorldRender3D`. The condition-to-density curve and the dead-variant threshold become `HexWorldStyle` parameters with the prototype values as defaults, so CoW's ecology bands are data (TMAP-012). Particle snow and rain now read the Weather channel's snow fraction.
 
+**Amendment 2026-11-24 (follow-on from the DiaBgfx3D review; re-sign-off pending):** sway parameters move from `SpriteStyle` to DiaBgfx3D `SwayParams` (B task 10); rigid props simply use no sway. Rain, snow and smoke are three kind ids in `AmbientParticles`' kind table (C task 8). Sprites and particles submit into the `cutout`, `particles` and `translucent` pipeline layers (DiaBgfx3D F); Map Assembly owns which, F owns the order.
+
 ## Summary
 
 Everything that stands on or flies above the terrain: props scattered by class and condition, dynamic sprite layers (clouds, fauna), and particle emitters driven by per-cell density. DiaBgfx3D already draws instanced sprites and particles; this feature is the *map-specific use* of them:

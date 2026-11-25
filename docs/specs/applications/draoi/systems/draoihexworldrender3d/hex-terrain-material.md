@@ -89,7 +89,7 @@ It also defines `HexWorldStyle` (the parameter file that holds every number, emb
 | Outline | `outlineOn`, `outlineColour`, `outlineWidthPx`, `hoverColour`, `selectColour`, `selectWidthPx` |
 | Debug | `dataView` |
 
-Other `HexWorldStyle` groups belong to the other features and sit in the same `AttributeSet`: **Props and Particles** (Feature 3: scatter, sway, density gains; DiaBgfx3D `SpriteStyle` and `ParticleKindParams`) and **Layers and Post** (Feature 4: `layers.*` toggles, DiaBgfx3D `CompositeParams` including `wobbleHz`). DiaBgfx3D's param structs are plain; `HexWorldMap` snapshots them from the style with `ParamBinding` each frame.
+Other `HexWorldStyle` groups belong to the other features and sit in the same `AttributeSet`: **Props and Particles** (Feature 3: scatter, sway, density gains; DiaBgfx3D `SpriteStyle`, `SwayParams` and `ParticleKindParams`; `SwayParams` split out 2026-11-24) and **Layers and Post** (Feature 4: `layers.*` toggles, DiaBgfx3D `CompositeParams` including `wobbleHz`). DiaBgfx3D's param structs are plain; `HexWorldMap` snapshots them from the style with `ParamBinding` each frame.
 
 The groups list the fields the prototype needs; the sidecar is the authoritative list, and any further look number found while building goes in as a field (goal 5), never as a shader literal.
 
