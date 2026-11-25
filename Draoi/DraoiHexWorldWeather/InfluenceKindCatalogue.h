@@ -20,8 +20,6 @@ namespace Draoi {
 namespace HexWorld {
 namespace Weather {
 
-enum class InfluenceMode : uint8_t { Impulse, Sustained };
-
 // Per-kind columns only; global caps (max_strength, max_lifetime_weeks) stay in the parameters sidecar.
 struct InfluenceKindRow
 {

@@ -15,6 +15,10 @@ struct WeatherParameters;
 
 enum class InfluenceFalloff : uint8_t { None, Linear, Smooth };
 
+enum class InfluenceMode : uint8_t { Impulse, Sustained };
+
+class InfluenceKindCatalogue;
+
 enum class InfluenceRejectReason : uint8_t
 {
     None, NotReady, BadKind, BadStrength, BadLifetime, EmptyRegion, CellOutOfRange, RadiusTooLarge,
@@ -38,6 +42,14 @@ struct InfluenceRegion
     uint32_t                      centre = 0;
     uint16_t                      radius = 0;
     Dia::Core::Containers::DynamicArray<uint32_t> cells;
+
+    InfluenceRegion() = default;
+    // Deep copy: DynamicArray assignment truncates to the destination capacity, so copy by hand.
+    InfluenceRegion(const InfluenceRegion& o) { CopyFrom(o); }
+    InfluenceRegion& operator=(const InfluenceRegion& o) { if (this != &o) { CopyFrom(o); } return *this; }
+
+private:
+    void CopyFrom(const InfluenceRegion& o);
 };
 
 struct InfluenceDesc
@@ -68,6 +80,53 @@ struct InfluenceInfo
     uint32_t       landedDay = kNotLanded;
 };
 
+// POD entry of a latched snapshot: the kind row's numbers are copied at Add time, so a later catalogue reload
+// cannot change an in-flight step. Cells live in the snapshot-owned pool at [cellsBegin, cellsBegin + cellsCount).
+struct InfluenceSnapshotEntry
+{
+    InfluenceId          id = 0;
+    Dia::Core::StringCRC kind;
+    InfluenceMode        mode = InfluenceMode::Impulse;
+    float                pressure = 0.0f;
+    float                temperature = 0.0f;
+    float                moisture = 0.0f;
+    float                water = 0.0f;
+    bool                 isCircle = true;
+    uint32_t             centre = 0;
+    uint16_t             radius = 0;
+    uint32_t             cellsBegin = 0;
+    uint32_t             cellsCount = 0;
+    float                strength = 0.0f;
+    InfluenceFalloff     falloff = InfluenceFalloff::Smooth;
+    bool                 firesImpulse = false;   // impulse kind and weeksApplied == 0 at latch time
+};
+
+// Value-type copy of the book as of one Latch. Entries are in ascending id order.
+class InfluenceSnapshot
+{
+public:
+    InfluenceSnapshot() {}
+    InfluenceSnapshot(const InfluenceSnapshot& o) { CopyFrom(o); }
+    InfluenceSnapshot& operator=(const InfluenceSnapshot& o) { if (this != &o) { CopyFrom(o); } return *this; }
+
+    bool                          IsEmpty() const { return mEntries.Size() == 0; }
+    uint32_t                      Count() const { return mEntries.Size(); }
+    const InfluenceSnapshotEntry& Entry(uint32_t i) const { return mEntries[i]; }
+    const uint32_t*               Cells(const InfluenceSnapshotEntry& e) const { return e.cellsCount == 0 ? nullptr : &mCells[e.cellsBegin]; }
+    uint32_t                      CellCount() const { return mCells.Size(); }
+
+    // Empties the snapshot, growing storage only if it is too small (no allocation otherwise).
+    void Reset(uint32_t entryCapacity, uint32_t cellCapacity);
+    void AddEntry(const InfluenceSnapshotEntry& e) { mEntries.Add(e); }
+    void AddCell(uint32_t c) { mCells.Add(c); }
+
+private:
+    void CopyFrom(const InfluenceSnapshot& o);
+
+    Dia::Core::Containers::DynamicArray<InfluenceSnapshotEntry> mEntries;
+    Dia::Core::Containers::DynamicArray<uint32_t>               mCells;
+};
+
 const char* InfluenceRejectReasonName(InfluenceRejectReason reason);
 
 // Caps from the sidecar (GDD section 14), copied out of WeatherParameters once per step.
@@ -84,6 +143,67 @@ struct InfluenceRules
     uint32_t maxSetCells = 0;
     float    groundWaterFactor = 0.0f;
     float    pressureAnomalyMax = 0.0f;
+};
+
+// The influence book: every live influence, in ascending id order. Holds no pointer to rules or catalogue; both are
+// passed on each Add so a parameter reload changes the next call only. Fixed storage allocated at construction.
+class InfluenceBook
+{
+public:
+    static constexpr uint32_t kMaxEntries = 256;
+    static constexpr uint32_t kMaxPooledCells = 65536;
+
+    InfluenceBook();
+    InfluenceBook(const InfluenceBook&) = delete;
+    InfluenceBook& operator=(const InfluenceBook&) = delete;
+
+    // Validates everything first; a rejected call changes nothing (not the id counter, not the revision).
+    InfluenceResult Add(const InfluenceDesc& desc, uint32_t addedDay, const InfluenceRules& rules,
+                        const InfluenceKindCatalogue& catalogue, uint32_t cellCount, bool ready);
+    bool     Remove(InfluenceId id);
+    uint32_t RemoveBySource(Dia::Core::StringCRC system);
+
+    // Marks every live entry in flight and returns a copy; LatchInto reuses the storage of `out`.
+    InfluenceSnapshot Latch();
+    void              LatchInto(InfluenceSnapshot& out);
+    // Each in-flight entry lands one more week; entries that reach their lifetime are deleted.
+    void              Age(uint32_t commitDay);
+    void              Clear();
+
+    // Replaces the contents of `out` with one InfluenceInfo per live entry (ascending id).
+    void     List(Dia::Core::Containers::DynamicArray<InfluenceInfo>& out) const;
+    uint32_t Count() const { return mEntries.Size(); }
+    uint32_t Revision() const { return mRevision; }
+
+private:
+    struct Entry
+    {
+        InfluenceId          id = 0;
+        Dia::Core::StringCRC kind;
+        InfluenceSource      source;
+        InfluenceMode        mode = InfluenceMode::Impulse;
+        float                pressure = 0.0f, temperature = 0.0f, moisture = 0.0f, water = 0.0f;
+        bool                 isCircle = true;
+        uint32_t             centre = 0;
+        uint16_t             radius = 0;
+        uint32_t             cellsBegin = 0;
+        uint32_t             cellsCount = 0;
+        float                strength = 0.0f;
+        uint16_t             lifetimeWeeks = 0;
+        InfluenceFalloff     falloff = InfluenceFalloff::Smooth;
+        uint32_t             addedDay = 0;
+        uint32_t             weeksApplied = 0;
+        uint32_t             landedDay = kNotLanded;
+        bool                 inFlight = false;
+    };
+
+    void RemoveAtIndex(uint32_t index);
+
+    Dia::Core::Containers::DynamicArray<Entry>    mEntries;
+    Dia::Core::Containers::DynamicArray<uint32_t> mPool;
+    uint32_t                                      mPoolUsed = 0;
+    InfluenceId                                   mNextId = 1;
+    uint32_t                                      mRevision = 0;
 };
 
 InfluenceRules RulesFrom(const WeatherParameters& params);

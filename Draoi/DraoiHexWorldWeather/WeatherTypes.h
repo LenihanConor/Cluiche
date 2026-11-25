@@ -4,6 +4,7 @@
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DraoiHexWorld/CellVocabulary.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
 
 #include <cstdint>
 
@@ -62,12 +63,6 @@ struct WeatherTerrain
 struct SeasonalBaselineInput
 {
     Dia::Core::Containers::DynamicArray<float> temperature;
-};
-
-// Feature 7 influence snapshot: queried state before and after Step, to populate a cache for preview and commit.
-struct InfluenceSnapshot
-{
-    bool IsEmpty() const { return true; }
 };
 
 // Feature 8 climate offset arrays per zone: temperature, evaporation, and wind adjustments.
