@@ -632,6 +632,13 @@ Draoi::HexWorld::Weather::InfluenceResult WeatherStage::AddInfluence(const Draoi
     return result;
 }
 
+Draoi::HexWorld::Weather::InfluenceRules WeatherStage::GetInfluenceRules() const
+{
+    Draoi::HexWorld::Weather::WeatherParameters params;
+    hooks.SnapshotParameters(params);
+    return Draoi::HexWorld::Weather::RulesFrom(params);
+}
+
 bool WeatherStage::ValidateInfluenceBlock(const Json::Value& record, Draoi::HexWorld::Weather::InfluenceCodecError& err) const
 {
     if (!record.isObject() || !record.isMember("influences")) { return true; }

@@ -1,4 +1,4 @@
-// A4 weather-debug Feature 5, task 15a: the seven sim-hosted cow.weather.* names (AC 12) and the handlers behind them
+// A4 weather-debug Feature 5, task 15a (eight names since weather-influence Task 20): the sim-hosted cow.weather.* names (AC 12) and the handlers behind them
 // (AC 13, 14, 15, 19, load_preset). Registration runs over a capturing host (it validates the help through the real
 // CopyHelp and keeps the handlers); the handlers run over the real stage (hand-built 8x6 world, manual spin-up).
 #include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
@@ -92,9 +92,9 @@ private:
     }
 };
 
-const char* const kExpectedNames[7] = {
+const char* const kExpectedNames[8] = {
     "cow.weather.force", "cow.weather.wind", "cow.weather.params", "cow.weather.state",
-    "cow.weather.load_preset", "cow.weather.find", "cow.weather.info" };
+    "cow.weather.load_preset", "cow.weather.find", "cow.weather.info", "cow.weather.influence" };
 
 fs::path RepoAssetRoot()
 {
@@ -210,13 +210,13 @@ protected:
 
 // ---- AC 12: registration ----------------------------------------------------------------------------------------------
 
-TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheSevenNamesEachWithHelp)
+TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheEightNamesEachWithHelp)
 {
     ASSERT_TRUE(cmds->Register(host));
     EXPECT_TRUE(cmds->IsRegistered());
     EXPECT_STREQ("", cmds->FailedEntry());
     EXPECT_EQ(0u, host.helpRejected);
-    ASSERT_EQ(7u, host.live.size());
+    ASSERT_EQ(8u, host.live.size());
     std::set<std::string> got;
     for (const auto& e : host.live)
     {
@@ -228,9 +228,9 @@ TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheSevenNamesEachWithHelp)
         EXPECT_LE(e.help.paramCount, 16u) << e.name;
         EXPECT_GT(e.help.paramCount, 0u) << e.name;
     }
-    EXPECT_EQ(std::set<std::string>(kExpectedNames, kExpectedNames + 7), got);
+    EXPECT_EQ(std::set<std::string>(kExpectedNames, kExpectedNames + 8), got);
     EXPECT_FALSE(host.Has("cow.weather.reload"));      // retired
-    EXPECT_FALSE(host.Has("cow.weather.influence"));   // Feature 7 registers it
+    EXPECT_TRUE(host.Has("cow.weather.influence"));    // Feature 7 (weather-influence Task 20)
     for (const auto& e : host.live)
     {
         const bool query = e.name == "cow.weather.find" || e.name == "cow.weather.info";
@@ -241,7 +241,7 @@ TEST_F(WeatherCommandHandlersTest, RegistersExactlyTheSevenNamesEachWithHelp)
 
 TEST_F(WeatherCommandHandlersTest, ForcedFailureOfAnyNthRegistrationLeavesNothingAndNamesTheEntry)
 {
-    for (uint32_t n = 1; n <= 7; ++n)
+    for (uint32_t n = 1; n <= 8; ++n)
     {
         CapturingHost failing;
         failing.failOnNth = n;
@@ -262,7 +262,7 @@ TEST_F(WeatherCommandHandlersTest, UnregisterRemovesEveryNameAndIsIdempotent)
     EXPECT_FALSE(cmds->IsRegistered());
     cmds->Unregister();
     ASSERT_TRUE(cmds->Register(host));   // again, no duplicates
-    EXPECT_EQ(7u, host.live.size());
+    EXPECT_EQ(8u, host.live.size());
 }
 
 TEST_F(WeatherCommandHandlersTest, ParamsActionsAndCycleAreReachableUnderTheOneName)
@@ -290,14 +290,16 @@ TEST_F(WeatherCommandHandlersTest, EveryRegisteredHandlerAnswersAnObject)
 
 // ---- AC 13: force and wind queue and take effect at the next Capture ---------------------------------------------------
 
-TEST_F(WeatherCommandHandlersTest, ForceStormQueuesTwoForcingsAndTakesEffectAtTheNextCapture)
+// AC 13 storm half (weather-influence Task 22a): storm is an influence, not two holds. This fixture loads no influence kinds,
+// so the book refuses it with BadKind; the success path is in TestWeatherInfluenceCommands.cpp. Either way no hold is queued.
+TEST_F(WeatherCommandHandlersTest, ForceStormNoLongerQueuesAnyHold)
 {
     const Json::Value r = cmds->Force(Args(R"({"action":"storm","cell":10,"intensity":0.8,"weeks":4})"));
-    ExpectQueued(r, 2);
-    EXPECT_EQ(0u, Forcings());   // not before Capture
-    Step(0);
+    EXPECT_FALSE(r["success"].asBool()) << DumpJson(r);
+    EXPECT_NE(std::string::npos, r["error"].asString().find("BadKind")) << DumpJson(r);
     EXPECT_EQ(0u, stage.QueueCount());
-    EXPECT_EQ(2u, Forcings());   // pressure hold low + moisture hold high (interim, Feature 7 moves it)
+    Step(0);
+    EXPECT_EQ(0u, Forcings());
 }
 
 TEST_F(WeatherCommandHandlersTest, ForceHighPressureAndRainQueueTheirForcings)
@@ -452,7 +454,7 @@ TEST_F(WeatherCommandHandlersTest, AFullQueueIsAnErrorReplyForEveryMutationAndNo
     cmds->SetSelectorResolver([](const char*, Dia::Core::Containers::DynamicArray<uint32_t>& cells) { cells.Add(1); return true; });
     for (uint32_t i = 0; i < 128; ++i) { ASSERT_TRUE(stage.QueueClearWindOverrides()) << i; }
     const char* const full[] = {
-        R"({"action":"rain","cell":1,"amount":0.5})", R"({"action":"storm","cell":1,"intensity":0.5,"weeks":2})" };
+        R"({"action":"rain","cell":1,"amount":0.5})", R"({"action":"high_pressure","cell":1,"intensity":0.5,"weeks":2})" };
     for (const char* a : full)
     {
         const Json::Value r = cmds->Force(Args(a));
@@ -467,10 +469,10 @@ TEST_F(WeatherCommandHandlersTest, AFullQueueIsAnErrorReplyForEveryMutationAndNo
     EXPECT_EQ(128u, stage.QueueCount());
 }
 
-TEST_F(WeatherCommandHandlersTest, AStormNeedingTwoSlotsWithOneFreeQueuesNeitherForcing)
+TEST_F(WeatherCommandHandlersTest, AHighPressureNeedingTwoSlotsWithOneFreeQueuesNeitherForcing)
 {
     for (uint32_t i = 0; i < 127; ++i) { ASSERT_TRUE(stage.QueueClearWindOverrides()) << i; }
-    const Json::Value r = cmds->Force(Args(R"({"action":"storm","cell":1,"intensity":0.5,"weeks":2})"));
+    const Json::Value r = cmds->Force(Args(R"({"action":"high_pressure","cell":1,"intensity":0.5,"weeks":2})"));
     EXPECT_FALSE(r["success"].asBool()) << DumpJson(r);
     EXPECT_EQ(127u, stage.QueueCount());   // all-or-nothing: not even the first forcing was queued
 }
@@ -750,18 +752,18 @@ struct ModuleCommandsRig
 };
 }
 
-TEST(WeatherCommandHandlersModule, RegistersSevenNamesAfterTheFirstWorldAndUnregistersInDoStop)
+TEST(WeatherCommandHandlersModule, RegistersEightNamesAfterTheFirstWorldAndUnregistersInDoStop)
 {
     ModuleCommandsRig rig;
     ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
     EXPECT_EQ(0u, rig.host.live.size());   // before the first world
     EXPECT_FALSE(rig.module.CommandsRegistered());
     rig.Announce(5);
-    EXPECT_EQ(7u, rig.host.live.size());
+    EXPECT_EQ(8u, rig.host.live.size());
     EXPECT_TRUE(rig.module.CommandsRegistered());
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
-    rig.Announce(6);   // a second world: still exactly seven
-    EXPECT_EQ(7u, rig.host.live.size());
+    rig.Announce(6);   // a second world: still exactly eight
+    EXPECT_EQ(8u, rig.host.live.size());
     rig.module.CallStop();
     EXPECT_EQ(0u, rig.host.live.size());
     EXPECT_FALSE(rig.module.CommandsRegistered());
@@ -776,14 +778,14 @@ TEST(WeatherCommandHandlersModule, ReEntryRegistersAgainWithoutDuplicates)
     EXPECT_EQ(0u, rig.host.live.size());
     ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
     rig.Announce(6);
-    EXPECT_EQ(7u, rig.host.live.size());
+    EXPECT_EQ(8u, rig.host.live.size());
     rig.module.CallStop();
     EXPECT_EQ(0u, rig.host.live.size());
 }
 
 TEST(WeatherCommandHandlersModule, ARefusalAtAnyNthRegistrationLeavesNothingAndReportsDegradedNamingTheEntry)
 {
-    for (uint32_t n = 1; n <= 7; ++n)
+    for (uint32_t n = 1; n <= 8; ++n)
     {
         ModuleCommandsRig rig;
         rig.host.failOnNth = n;
@@ -809,7 +811,7 @@ TEST(WeatherCommandHandlersModule, AFailedRegistrationIsRetriedWithTheNextWorldA
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kDegraded, rig.module.GetStage().GetHealth().status);
     rig.host.failOnNth = 0;
     rig.Announce(6);
-    EXPECT_EQ(7u, rig.host.live.size());
+    EXPECT_EQ(8u, rig.host.live.size());
     EXPECT_EQ(Dia::Observation::Health::HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
     rig.module.CallStop();
 }

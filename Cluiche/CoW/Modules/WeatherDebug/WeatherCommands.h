@@ -1,14 +1,15 @@
-// A4 weather debug (Feature 5, task 15a): the seven sim-hosted `cow.weather.*` names, registered all-or-nothing through the
+// A4 weather debug (Feature 5, task 15a; `influence` added by Feature 7 task 20): the eight sim-hosted `cow.weather.*` names, registered all-or-nothing through the
 // kit's SimCommandSet, and the handlers behind them. Everything here runs on SimPU.
 // Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Commands", "Queries", AC 12-15, 19)
 //
-// Names: force, wind, params, state, load_preset (commands); find, info (queries). `cow.weather.influence` belongs to
-// Feature 7 and `cow.weather.reload` is retired; neither is registered. Arguments are JSON objects; verbs are selected by
+// Names: force, wind, params, state, load_preset, influence (commands); find, info (queries). `cow.weather.reload` is
+// retired and not registered. `force` action `storm` is a thin AddInfluence call (source "debug.force"; no hold is queued). Arguments are JSON objects; verbs are selected by
 // `action` (force, wind, state, params), `what` (find, info) or `name` (load_preset). Every mutation is queued on the
 // stage and applies at the next Capture. A bad input returns {"success":false,"error":"<field>: <why>","field":"<field>"}
 // and queues nothing.
 #pragma once
 
+#include <Modules/Weather/WeatherInfluenceCommands.h>
 #include <Shared/Debug/ParamCommandHelper.h>
 #include <Shared/Debug/SimCommandSet.h>
 #include <Shared/Weather/Debug/IPrecipitationHistory.h>
@@ -54,14 +55,14 @@ private:
 class WeatherCommands
 {
 public:
-    static const uint32_t kCommandCount = 7;
+    static const uint32_t kCommandCount = 8;
 
     explicit WeatherCommands(Weather::WeatherStage& stage);
     WeatherCommands(const WeatherCommands&) = delete;
     WeatherCommands& operator=(const WeatherCommands&) = delete;
     ~WeatherCommands();
 
-    // Registers the seven names on `host` all-or-nothing (SimCommandSet). false: nothing is left registered and
+    // Registers the eight names on `host` all-or-nothing (SimCommandSet). false: nothing is left registered and
     // FailedEntry() names the entry the host refused. The host must outlive the registration (Unregister before it dies).
     bool Register(Debug::ISimCommandHost& host);
     void Unregister();
@@ -103,6 +104,7 @@ public:
     Json::Value LoadPreset(const Json::Value& args);
     Json::Value Find(const Json::Value& args);
     Json::Value Info(const Json::Value& args);
+    Json::Value Influence(const Json::Value& args) { return mInfluence.Handle(args); }
 
 private:
     // Forwards to the real host and counts attempts, so a failure can be pinned to the entry that was refused.
@@ -132,6 +134,7 @@ private:
     Json::Value QueryReply(const char* verb, Json::Value reply) const;
 
     Weather::WeatherStage& mStage;
+    WeatherInfluenceCommands mInfluence{mStage};
     World::Name mNames[kCommandCount];
     const char* mFailedEntry = "";
     bool mRegistered = false;

@@ -1454,6 +1454,7 @@
     <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherQueries.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherQueries.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCommands.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\Weather\WeatherInfluenceCommands.cpp" />
     <ClCompile Include="CoW\Weather\TestWeatherCommandHandlers.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherHistoryEvents.cpp" />
     <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherMetrics.cpp" />

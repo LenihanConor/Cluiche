@@ -127,8 +127,12 @@ bool ParseForce(const Json::Value& args, const WeatherCommandContext& ctx, Weath
         if (!GetUInt(args, "cell", out.cell, err)) { return false; }
         if (out.cell >= ctx.cellCount) { err.Set("cell", "out of range"); return false; }
         if (!GetFloatRange(args, "intensity", out.intensity, 0.0f, 1.0f, err)) { return false; }
-        uint32_t w;
-        if (!GetUIntRange(args, "weeks", w, 1, 13, err)) { return false; }
+        // weeks is optional for a storm: default 4 (the influence lifetime)
+        uint32_t w = 4;
+        if (args.isMember("weeks"))
+        {
+            if (!GetUIntRange(args, "weeks", w, 1, 13, err)) { return false; }
+        }
         out.weeks = static_cast<uint16_t>(w);
         // radius is optional, default 3
         uint32_t r = 3;

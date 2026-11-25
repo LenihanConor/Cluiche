@@ -385,7 +385,10 @@ TEST_F(WeatherDebugEdgesCommandsTest, ACellEqualToTheCellCountIsRefusedForEveryC
 
     EXPECT_TRUE(cmds->Force(Args(R"({"action":"rain","cell":47,"amount":0.5})"))["success"].asBool());
     EXPECT_TRUE(cmds->Force(Args(R"({"action":"high_pressure","cell":47,"intensity":0.5,"weeks":3})"))["success"].asBool());
-    EXPECT_TRUE(cmds->Force(Args(R"({"action":"storm","cell":47,"intensity":0.5,"weeks":3})"))["success"].asBool());
+    // Storm is an influence now (weather-influence Task 22a). This fixture loads no kinds, so the book refuses it with BadKind:
+    // the last cell passed the cell check, the refusal is about the kind and not the cell.
+    const Json::Value storm = cmds->Force(Args(R"({"action":"storm","cell":47,"intensity":0.5,"weeks":3})"));
+    EXPECT_NE(std::string::npos, storm["error"].asString().find("BadKind")) << DumpJson(storm);
     EXPECT_TRUE(cmds->Wind(Args(R"({"action":"set","cell":47,"degrees":10,"speed":0.5})"))["success"].asBool());
     Step(0);
     EXPECT_TRUE(cmds->Find(Args(R"({"what":"rain_shadow","cell":47})"))["success"].asBool());

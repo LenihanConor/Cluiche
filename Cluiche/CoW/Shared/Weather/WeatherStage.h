@@ -269,6 +269,13 @@ public:
     // A loaded save replaces the live book: clears it before the restore runs (a discarded restore leaves it empty).
     void ClearInfluencesForLoad() { hooks.ClearBook("save load"); }
     const Draoi::HexWorld::Weather::InfluenceBook& GetInfluenceBook() const { return hooks.book; }
+    // For the influence command: the kind rows (validate a kind, default falloff) and the current generic caps (max_strength).
+    const Draoi::HexWorld::Weather::InfluenceKindCatalogue& GetInfluenceCatalogue() const { return hooks.catalogue; }
+    Draoi::HexWorld::Weather::InfluenceRules GetInfluenceRules() const;
+    // Removes every influence of `system` (returns how many). Same book call the C++ API would make.
+    uint32_t RemoveInfluencesBySource(Dia::Core::StringCRC system) { return hooks.book.RemoveBySource(system); }
+    // Removes every influence (returns how many); one Info when the book was not empty.
+    uint32_t ClearInfluences() { const uint32_t n = hooks.book.Count(); hooks.ClearBook("clear command"); return n; }
 
     const WeatherParameterStore& Parameters() const { return hooks.store; }
     uint64_t ParametersHash() const { return hooks.store.Hash(); }

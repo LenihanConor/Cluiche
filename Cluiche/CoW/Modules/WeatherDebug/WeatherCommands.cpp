@@ -26,7 +26,7 @@ constexpr const char* kCategory = "weather";
 constexpr const char* kOwner = "WeatherModule";
 constexpr const char* kCycleStubText = "climate cycles are not built yet (Feature 8)";
 
-const char* const kVerbs[WeatherCommands::kCommandCount] = { "force", "wind", "params", "state", "load_preset", "find", "info" };
+const char* const kVerbs[WeatherCommands::kCommandCount] = { "force", "wind", "params", "state", "load_preset", "find", "info", "influence" };
 
 }  // namespace
 
@@ -155,7 +155,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         { "action", "enum", true, "storm | high_pressure | rain", nullptr, false, 0.0f, 0.0f, "storm|high_pressure|rain" },
         { "cell", "int", true, "Target cell index" },
         { "intensity", "float", false, "storm, high_pressure: strength 0..1", nullptr, true, 0.0f, 1.0f },
-        { "weeks", "int", false, "storm: 1..13, high_pressure: 1..52" },
+        { "weeks", "int", false, "storm: 1..13, default 4; high_pressure: 1..52" },
         { "radius", "int", false, "storm: radius in cells, default 3" },
         { "amount", "float", false, "rain: amount 0..1", nullptr, true, 0.0f, 1.0f } };
     static const ValueParam kWindParams[] = {
@@ -183,6 +183,18 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
     static const ValueParam kInfoParams[] = {
         { "what", "enum", true, "profile | memory", nullptr, false, 0.0f, 0.0f, "profile|memory" } };
 
+    static const ValueParam kInfluenceParams[] = {
+        { "action", "enum", true, "add | remove | list | clear", nullptr, false, 0.0f, 0.0f, "add|remove|list|clear" },
+        { "kind", "string", false, "add: catalogue kind id (list shows them)" },
+        { "source", "string", false, "add: source name, default debug; clear: only this source" },
+        { "strength", "float", false, "add: influence strength" },
+        { "weeks", "int", false, "add: lifetime in weeks" },
+        { "falloff", "enum", false, "add: none | linear | smooth, default the kind's", nullptr, false, 0.0f, 0.0f, "none|linear|smooth" },
+        { "cells", "string", false, "add: list of cell indices (or centre + radius)" },
+        { "centre", "int", false, "add: circle centre cell" },
+        { "radius", "int", false, "add: circle radius in cells" },
+        { "id", "int", false, "remove: influence id" } };
+
     SimCommandEntry entries[kCommandCount];
     uint32_t n = 0;
     auto add = [&](uint32_t nameIndex, EntryKind kind, const char* description, const ValueParam* params, unsigned count,
@@ -197,7 +209,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         e.help.paramCount = count;
         e.handler = std::move(fn);
     };
-    add(0, EntryKind::kCommand, "Force storm, high pressure or rain on a cell for some weeks. Queued, applies at the next Capture",
+    add(0, EntryKind::kCommand, "Force a storm (an influence, next weekly step), high pressure or rain (queued, next Capture) on a cell",
         kForceParams, sizeof(kForceParams) / sizeof(kForceParams[0]), [this](const Json::Value& a) { return Force(a); });
     add(1, EntryKind::kCommand, "Override the wind on a cell or a selector's cells, or clear every override. Queued, applies at the next Capture",
         kWindParams, sizeof(kWindParams) / sizeof(kWindParams[0]), [this](const Json::Value& a) { return Wind(a); });
@@ -211,6 +223,9 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kFindParams, sizeof(kFindParams) / sizeof(kFindParams[0]), [this](const Json::Value& a) { return Find(a); });
     add(6, EntryKind::kQuery, "Weather step profile (per-pass timings) or memory and queue use",
         kInfoParams, sizeof(kInfoParams) / sizeof(kInfoParams[0]), [this](const Json::Value& a) { return Info(a); });
+
+    add(7, EntryKind::kCommand, "Weather influences: add (kind, strength, weeks, cells or centre+radius), remove, list, clear. Takes effect at the next weekly step",
+        kInfluenceParams, sizeof(kInfluenceParams) / sizeof(kInfluenceParams[0]), [this](const Json::Value& a) { return Influence(a); });
 
     mHost.Bind(&host);
     mRegistered = mSet.RegisterAll(mHost, entries, n, kOwner);
@@ -365,8 +380,12 @@ Json::Value WeatherCommands::Force(const Json::Value& args)
     Weather::WeatherCommand cmd;
     Json::Value reply;
     if (!Parse(Weather::WeatherVerb::Force, "force", "action", args, cmd, reply)) { return reply; }
-    // Interim: a storm is a pressure hold low plus a moisture hold high (WeatherCommand's builder). Feature 7 moves
-    // storm, and later high_pressure, onto AddInfluence.
+    // A storm is a book influence (source "debug.force"), not a pair of holds: one AddInfluence call, nothing queued.
+    // high_pressure and rain keep the queued hooks.
+    if (cmd.kind == Weather::WeatherCommandKind::ForceStorm)
+    {
+        return mInfluence.AddStorm(cmd.cell, cmd.intensity, cmd.weeks, cmd.radius);
+    }
     return Mutate("force", cmd);
 }
 
