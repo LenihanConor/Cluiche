@@ -321,7 +321,7 @@ bool ParseFind(const Json::Value& args, const WeatherCommandContext& ctx, Weathe
     }
 }
 
-bool ParseInfo(const Json::Value& args, const WeatherCommandContext& /*ctx*/, WeatherCommand& out, CommandError& err)
+bool ParseInfo(const Json::Value& args, const WeatherCommandContext& ctx, WeatherCommand& out, CommandError& err)
 {
     Dia::Core::Containers::String64 what;
     if (!GetString(args, "what", what, err)) { return false; }
@@ -336,9 +336,22 @@ bool ParseInfo(const Json::Value& args, const WeatherCommandContext& /*ctx*/, We
         out.kind = WeatherCommandKind::InfoMemory;
         return true;
     }
+    else if (strcmp(what.AsCStr(), "cycles") == 0)
+    {
+        out.kind = WeatherCommandKind::InfoCycles;
+        out.hasInfoDay = args.isMember("day");
+        if (out.hasInfoDay && !GetUInt(args, "day", out.infoDay, err)) { return false; }
+        out.hasInfoCell = args.isMember("cell");
+        if (out.hasInfoCell)
+        {
+            if (!GetUInt(args, "cell", out.infoCell, err)) { return false; }
+            if (out.infoCell >= ctx.cellCount) { err.Set("cell", "out of range"); return false; }
+        }
+        return true;
+    }
     else
     {
-        err.Set("what", "unknown query (expected profile or memory)");
+        err.Set("what", "unknown query (expected profile, memory or cycles)");
         return false;
     }
 }
@@ -377,6 +390,7 @@ bool ParseParamsCycle(const Json::Value& args, const WeatherCommandContext& ctx,
             err.Set("pin", "not numeric");
             return false;
         }
+        if (args["pin"].asDouble() < 0.0) { err.Set("pin", "must not be negative"); return false; }
         out.cycleDays = args["pin"].asInt();
         out.cyclePin = true;
         ++count;
@@ -401,6 +415,7 @@ bool ParseParamsCycle(const Json::Value& args, const WeatherCommandContext& ctx,
             err.Set("start", "not numeric");
             return false;
         }
+        if (args["start"].asDouble() < 0.0) { err.Set("start", "must not be negative"); return false; }
         out.cycleDays = args["start"].asInt();
         out.cycleStart = true;
         ++count;

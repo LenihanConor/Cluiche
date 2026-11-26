@@ -387,6 +387,17 @@ public:
     uint64_t ClimateCyclesHash() const { return Draoi::HexWorld::Weather::HashClimateCycles(hooks.climateSet); }
     // The runtime object (read-only; tests and the debug report). Cycle count 0 until bound at a Capture.
     const Draoi::HexWorld::Weather::ClimateCycles& GetClimate() const { return hooks.climate; }
+    // The day of the latest Capture (the day the committed climate offsets were latched for); 0 before any. `info what:cycles` default.
+    uint32_t LastCaptureDay() const { return hooks.lastCaptureDay; }
+    // True when the loaded cycle file has a cycle with this id (the check QueueCycleChange makes, for a command's error wording).
+    bool HasClimateCycle(Dia::Core::StringCRC id) const
+    {
+        for (uint32_t i = 0; i < hooks.climateSet.cycles.Size(); ++i)
+        {
+            if (hooks.climateSet.cycles[i].id == id) { return true; }
+        }
+        return false;
+    }
 
     // ---- influences (weather-influence Feature 7). SimPU only ----
     // NotReady (nothing added) before a spun-up world or when the stage is Failing. Rules come from the current parameters

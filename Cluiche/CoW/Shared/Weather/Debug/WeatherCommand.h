@@ -31,7 +31,8 @@ enum class WeatherCommandKind : uint8_t
     FindDroughts,        // find what droughts
     FindRainShadow,      // find what rain_shadow
     InfoProfile,         // info what profile
-    InfoMemory           // info what memory
+    InfoMemory,          // info what memory
+    InfoCycles           // info what cycles (Feature 8): optional day, optional cell
 };
 
 // A fully parsed command (kind + all fields). cell/selector/weeks/radius/etc. are only relevant for some kinds.
@@ -65,8 +66,14 @@ struct WeatherCommand
     Dia::Core::Containers::String256 fileName;         // state export/import
     Dia::Core::Containers::String64  presetName;      // load_preset
 
+    // Info cycles
+    bool     hasInfoDay = false;      // `day` given (scrub); false = the stage's current day
+    uint32_t infoDay = 0;
+    bool     hasInfoCell = false;     // `cell` given
+    uint32_t infoCell = 0;
+
     // Find
-    uint32_t findWeeks = 0;           // find droughts weeks
+    uint32_t findWeeks = 0;          // find droughts weeks
     uint32_t findCell = 0;            // find rain_shadow cell
 };
 

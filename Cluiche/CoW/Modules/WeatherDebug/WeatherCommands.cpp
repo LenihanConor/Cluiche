@@ -24,7 +24,6 @@ namespace {
 constexpr const char* kChannel = Weather::kLogChannel;
 constexpr const char* kCategory = "weather";
 constexpr const char* kOwner = "WeatherModule";
-constexpr const char* kCycleStubText = "climate cycles are not built yet (Feature 8)";
 
 const char* const kVerbs[WeatherCommands::kCommandCount] = { "force", "wind", "params", "state", "load_preset", "find", "info", "influence", "records" };
 
@@ -125,21 +124,47 @@ bool WeatherCommands::EnsureParams()
         return true;
     });
     if (mSidecarRead && mSidecarWrite) { mParams->SetSidecarIO(mSidecarRead, mSidecarWrite); }
-    mParams->SetSystemActionHandler([](const std::string& action, const Json::Value&) {
-        Json::Value r(Json::objectValue);
-        r["success"] = false;
-        if (action == "cycle")
-        {
-            r["error"] = std::string("action: ") + kCycleStubText;
-        }
-        else
-        {
-            r["error"] = "action: unknown action '" + action + "' (get, list, set, reload, save_defaults, cycle)";
-        }
-        r["field"] = "action";
-        return r;
-    });
+    mParams->SetSystemActionHandler([this](const std::string& action, const Json::Value& args) { return SystemAction(action, args); });
     return true;
+}
+
+Json::Value WeatherCommands::SystemAction(const std::string& action, const Json::Value& args)
+{
+    if (action == "cycle") { return CycleAction(args); }
+    Json::Value r(Json::objectValue);
+    r["success"] = false;
+    r["error"] = "action: unknown action '" + action + "' (get, list, set, reload, save_defaults, cycle)";
+    r["field"] = "action";
+    return r;
+}
+
+// params action:cycle: one runtime change to a climate cycle, queued on the stage and applied at the next Capture.
+Json::Value WeatherCommands::CycleAction(const Json::Value& args)
+{
+    DIA_TRACE_ZONE("WeatherCommands::CycleAction", Dia::Observation::Trace::Category::kNone);
+    Weather::WeatherCommand cmd;
+    Json::Value reply;
+    if (!Parse(Weather::WeatherVerb::ParamsCycle, "params", "id", args, cmd, reply)) { return reply; }
+
+    Weather::CycleChange change;
+    change.id = Dia::Core::StringCRC(cmd.cycleId.AsCStr());
+    if (cmd.cycleUnpin)      { change.kind = Weather::CycleChange::Kind::Unpin; }
+    else if (cmd.cyclePin)   { change.kind = Weather::CycleChange::Kind::Pin;   change.value = static_cast<uint32_t>(cmd.cycleDays); }
+    else if (cmd.cycleStart) { change.kind = Weather::CycleChange::Kind::Start; change.value = static_cast<uint32_t>(cmd.cycleDays); }
+    else                     { change.kind = cmd.cycleEnabled ? Weather::CycleChange::Kind::Enable : Weather::CycleChange::Kind::Disable; }
+
+    if (!mStage.HasClimateCycle(change.id))
+    {
+        const std::string message = std::string("unknown cycle id '") + cmd.cycleId.AsCStr() + "'";
+        return Reject("params", "id", message.c_str());
+    }
+    if (!mStage.QueueCycleChange(change))
+    {
+        return Refuse("params", "mutation queue is full, nothing queued; try again after the next step");
+    }
+    Json::Value r = Queued(1);
+    r["id"] = cmd.cycleId.AsCStr();
+    return r;
 }
 
 bool WeatherCommands::Register(Debug::ISimCommandHost& host)
@@ -170,7 +195,12 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         { "key", "string", false, "Parameter key (get, set)" },
         { "prefix", "string", false, "Only parameters whose key starts with this (list)" },
         { "value", "string", false, "New value (set): a number or bool" },
-        { "id", "string", false, "cycle: the climate cycle id (not built yet)" } };
+        { "target", "enum", false, "reload: params (default) | cycles (re-read the climate cycle file)", nullptr, false, 0.0f, 0.0f, "params|cycles" },
+        { "id", "string", false, "cycle: the climate cycle id" },
+        { "enabled", "bool", false, "cycle: enable (true) or disable (false) the cycle" },
+        { "pin", "int", false, "cycle: pin the cycle at this phase day" },
+        { "unpin", "bool", false, "cycle: true releases the pin" },
+        { "start", "int", false, "cycle: set the cycle's start phase day" } };
     static const ValueParam kStateParams[] = {
         { "action", "enum", true, "export | import", nullptr, false, 0.0f, 0.0f, "export|import" },
         { "file", "string", true, "State file name without directory or extension" } };
@@ -181,7 +211,9 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         { "weeks", "int", false, "droughts: weeks of history to scan" },
         { "cell", "int", false, "rain_shadow: the cell to explain" } };
     static const ValueParam kInfoParams[] = {
-        { "what", "enum", true, "profile | memory", nullptr, false, 0.0f, 0.0f, "profile|memory" } };
+        { "what", "enum", true, "profile | memory | cycles", nullptr, false, 0.0f, 0.0f, "profile|memory|cycles" },
+        { "day", "int", false, "cycles: scrub to this day (default the latest captured day)" },
+        { "cell", "int", false, "cycles: a cell for its weighted contributions and coldness" } };
 
     static const ValueParam kInfluenceParams[] = {
         { "action", "enum", true, "add | remove | list | clear", nullptr, false, 0.0f, 0.0f, "add|remove|list|clear" },
@@ -213,7 +245,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kForceParams, sizeof(kForceParams) / sizeof(kForceParams[0]), [this](const Json::Value& a) { return Force(a); });
     add(1, EntryKind::kCommand, "Override the wind on a cell or a selector's cells, or clear every override. Queued, applies at the next Capture",
         kWindParams, sizeof(kWindParams) / sizeof(kWindParams[0]), [this](const Json::Value& a) { return Wind(a); });
-    add(2, EntryKind::kCommand, "Weather parameters: get, list, set, reload, save_defaults, plus cycle (climate cycles, not built yet)",
+    add(2, EntryKind::kCommand, "Weather parameters: get, list, set, reload (target params or cycles), save_defaults, and cycle (enable, pin, unpin or start a climate cycle)",
         kParamsParams, sizeof(kParamsParams) / sizeof(kParamsParams[0]), [this](const Json::Value& a) { return Params(a); });
     add(3, EntryKind::kCommand, "Export the committed weather state to a file, or import one (validated, then queued for the next Capture)",
         kStateParams, sizeof(kStateParams) / sizeof(kStateParams[0]), [this](const Json::Value& a) { return State(a); });
@@ -221,7 +253,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kPresetParams, sizeof(kPresetParams) / sizeof(kPresetParams[0]), [this](const Json::Value& a) { return LoadPreset(a); });
     add(5, EntryKind::kQuery, "Find storms, droughts or the rain shadow of a cell in the committed weather",
         kFindParams, sizeof(kFindParams) / sizeof(kFindParams[0]), [this](const Json::Value& a) { return Find(a); });
-    add(6, EntryKind::kQuery, "Weather step profile (per-pass timings) or memory and queue use",
+    add(6, EntryKind::kQuery, "Weather step profile (per-pass timings), memory and queue use, or cycles (climate cycle phase, wave and contributions)",
         kInfoParams, sizeof(kInfoParams) / sizeof(kInfoParams[0]), [this](const Json::Value& a) { return Info(a); });
 
     add(7, EntryKind::kCommand, "Weather influences: add (kind, strength, weeks, cells or centre+radius), remove, list, clear. Takes effect at the next weekly step",
@@ -411,7 +443,31 @@ Json::Value WeatherCommands::Params(const Json::Value& args)
 {
     DIA_TRACE_ZONE("WeatherCommands::Params", Dia::Observation::Trace::Category::kNone);
     EnsureParams();
-    Json::Value r = mParams->Handle(args);
+    // `reload` takes an optional target: params (the default, the kit helper's reload) or cycles (the climate cycle file).
+    Json::Value forwarded = args;
+    if (args.isObject() && args["action"].isString() && args["action"].asString() == "reload" && args.isMember("target"))
+    {
+        if (!args["target"].isString()) { return Reject("params", "target", "not a string"); }
+        const std::string target = args["target"].asString();
+        if (target == "cycles")
+        {
+            if (!mStage.QueueReloadClimateCycles())
+            {
+                return Refuse("params", "mutation queue is full, nothing queued; try again after the next step");
+            }
+            Json::Value q = Queued(1);
+            q["target"] = "cycles";
+            DIA_LOG_INFO(kChannel, "WTH: climate cycles reload queued");
+            return q;
+        }
+        if (target != "params")
+        {
+            const std::string message = "unknown target '" + target + "' (expected params or cycles)";
+            return Reject("params", "target", message.c_str());
+        }
+        forwarded.removeMember("target");
+    }
+    Json::Value r = mParams->Handle(forwarded);
     if (!r.isObject()) { return Refuse("params", "internal error: non-object result"); }
     if (!r["success"].asBool())
     {
@@ -524,9 +580,51 @@ Json::Value WeatherCommands::Info(const Json::Value& args)
     {
         return QueryReply("info", Weather::InfoMemoryReply(Weather::GatherMemoryInfo(mStage, mLayersRegistered ? mLayersRegistered() : false)));
     }
+    if (cmd.kind == Weather::WeatherCommandKind::InfoCycles) { return InfoCycles(cmd); }
     const Draoi::HexWorld::Weather::WeatherSimulation* sim = mStage.CommittedSim();
     if (sim == nullptr) { return Refuse("info", "no committed weather yet"); }
     return QueryReply("info", Weather::InfoProfileReply(sim->GetLastProfile()));
+}
+
+// info what:cycles: BuildCycleReport over the stage's climate. No cycles loaded is an empty `cycles` array, not an error.
+Json::Value WeatherCommands::InfoCycles(const Weather::WeatherCommand& cmd) const
+{
+    const uint32_t day = cmd.hasInfoDay ? cmd.infoDay : mStage.LastCaptureDay();
+    const int64_t cell = cmd.hasInfoCell ? static_cast<int64_t>(cmd.infoCell) : -1;
+    const Draoi::HexWorld::Weather::CycleReport report = Draoi::HexWorld::Weather::BuildCycleReport(mStage.GetClimate(), day, cell);
+
+    Json::Value r(Json::objectValue);
+    r["success"] = true;
+    r["day"] = day;
+    Json::Value rows(Json::arrayValue);
+    for (uint32_t i = 0; i < report.rows.Size(); ++i)
+    {
+        const Draoi::HexWorld::Weather::CycleReportRow& row = report.rows[i];
+        Json::Value j(Json::objectValue);
+        j["id"] = row.idText;
+        j["enabled"] = row.enabled;
+        j["pinned"] = row.pinned;
+        j["periodDays"] = row.periodDays;
+        j["u"] = row.u;
+        j["wave"] = row.wave;
+        j["temperature"] = row.temperature;
+        j["evaporation"] = row.evaporation;
+        j["windLatitudeShift"] = row.windLatitudeShift;
+        rows.append(j);
+    }
+    r["cycles"] = rows;
+    Json::Value totals(Json::objectValue);
+    totals["temperature"] = report.totalTemperature;
+    totals["evaporation"] = report.totalEvaporation;
+    totals["windLatitudeShift"] = report.totalWindLatitudeShift;
+    r["totals"] = totals;
+    r["hasCell"] = report.hasCell;
+    if (report.hasCell)
+    {
+        r["cell"] = cmd.infoCell;
+        r["coldness"] = report.coldness;
+    }
+    return r;
 }
 
 }  // namespace WeatherDebug

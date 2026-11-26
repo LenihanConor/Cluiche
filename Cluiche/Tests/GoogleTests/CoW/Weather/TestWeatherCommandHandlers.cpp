@@ -277,8 +277,8 @@ TEST_F(WeatherCommandHandlersTest, ParamsActionsAndCycleAreReachableUnderTheOneN
     EXPECT_NE(std::string::npos, save["error"].asString().find("sidecar")) << DumpJson(save);
     const Json::Value cycle = host.Call("cow.weather.params", Args(R"({"action":"cycle","id":"x","enabled":true})"));
     EXPECT_FALSE(cycle["success"].asBool());
-    EXPECT_NE(std::string::npos, cycle["error"].asString().find("Feature 8")) << DumpJson(cycle);
-    EXPECT_EQ("action", cycle["field"].asString());
+    EXPECT_NE(std::string::npos, cycle["error"].asString().find("unknown cycle id 'x'")) << DumpJson(cycle);   // no cycles loaded here
+    EXPECT_EQ("id", cycle["field"].asString());
     EXPECT_EQ(2u, stage.QueueCount());   // the set and the reload
 }
 

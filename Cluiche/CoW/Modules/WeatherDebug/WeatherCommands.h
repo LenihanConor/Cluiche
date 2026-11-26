@@ -133,6 +133,9 @@ private:
     bool Parse(Weather::WeatherVerb verb, const char* verbName, const char* fallbackField, const Json::Value& args,
                Weather::WeatherCommand& cmd, Json::Value& reply) const;
     Json::Value Mutate(const char* verb, const Weather::WeatherCommand& cmd);
+    Json::Value SystemAction(const std::string& action, const Json::Value& args);   // the helper's hook: `cycle`
+    Json::Value CycleAction(const Json::Value& args);                               // params action:cycle (climate cycles, Feature 8)
+    Json::Value InfoCycles(const Weather::WeatherCommand& cmd) const;               // info what:cycles
     Json::Value QueryReply(const char* verb, Json::Value reply) const;
 
     Weather::WeatherStage& mStage;

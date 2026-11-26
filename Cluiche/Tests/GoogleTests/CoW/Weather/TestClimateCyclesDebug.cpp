@@ -8,6 +8,8 @@
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <Shared/Weather/WeatherStage.h>
+#include <Modules/WeatherDebug/WeatherCommands.h>
+#include <DiaDebugServer/SimHelpInfo.h>
 
 #include "WeatherParamTestKit.h"
 
@@ -594,4 +596,321 @@ TEST(ClimateCyclesObs, AChangeForACycleAReloadRemovedLogsOneWarningAtApplyAndNoI
     EXPECT_EQ(1u, rig.Log().Count(LogLevel::kWarning, "not applied: no such active cycle"));
     EXPECT_EQ(1u, rig.stage.GetClimate().GetCycleCount());
     EXPECT_TRUE(rig.State(0).enabled);
+}
+
+// ---- command level: params action:cycle, reload target:cycles, info what:cycles (row 24a, AC 13a, F8 AC 37 and 38) ------------
+
+namespace
+{
+    using CoW::WeatherDebug::WeatherCommands;
+
+    Json::Value Args(const char* json) { return ParseJson(json); }
+
+    // A QRig with the weather command layer over its stage (the same handlers the registered names call).
+    struct CmdRig : QRig
+    {
+        CmdRig() : cmds(stage) {}
+        WeatherCommands cmds;
+    };
+
+    // Records what is registered and keeps the handlers, so the registered names can be called and their help read.
+    class RecordingHost : public CoW::Debug::ISimCommandHost
+    {
+    public:
+        struct Entry
+        {
+            std::string name;
+            std::string description;
+            std::vector<std::string> params;
+            Handler handler;
+        };
+        bool RegisterQuery(const StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override { return Add(name, help, handler); }
+        bool RegisterCommand(const StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override { return Add(name, help, handler); }
+        bool Unregister(const StringCRC& name, CoW::Debug::EntryKind) override
+        {
+            for (size_t i = 0; i < live.size(); ++i) { if (live[i].name == name.AsChar()) { live.erase(live.begin() + static_cast<long>(i)); return true; } }
+            return false;
+        }
+        const Entry* Find(const char* name) const { for (const Entry& e : live) { if (e.name == name) { return &e; } } return nullptr; }
+        std::vector<Entry> live;
+
+    private:
+        bool Add(const StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler)
+        {
+            Entry e;
+            e.name = name.AsChar();
+            e.description = help.description != nullptr ? help.description : "";
+            for (unsigned i = 0; i < help.paramCount; ++i) { e.params.push_back(help.params[i].name); }
+            e.handler = handler;
+            live.push_back(e);
+            return true;
+        }
+    };
+
+    bool HasParam(const RecordingHost::Entry& e, const char* name)
+    {
+        for (const std::string& p : e.params) { if (p == name) { return true; } }
+        return false;
+    }
+}
+
+TEST(ClimateCyclesCmdParams, EnableAndDisableQueueAndApplyAtTheNextCapture)
+{
+    CmdRig rig;
+    rig.Step(0);
+    const Json::Value r = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","enabled":false})"));
+    ASSERT_TRUE(r["success"].asBool()) << WeatherParamKit::DumpJson(r);
+    EXPECT_TRUE(r["queued"].asBool());
+    EXPECT_NE(std::string::npos, r["message"].asString().find("next Capture"));
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    EXPECT_TRUE(rig.State(0).enabled) << "queued, not applied at the call";
+    rig.Step(100);
+    EXPECT_FALSE(rig.State(0).enabled);
+    ExpectSame(Twin([](ClimateCycles& c) { c.SetEnabled(StringCRC("oscillation_4y"), false); }, 100), rig.Committed(), "disabled");
+
+    ASSERT_TRUE(rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","enabled":true})"))["success"].asBool());
+    rig.Step(107);
+    EXPECT_TRUE(rig.State(0).enabled);
+    ExpectSame(Twin(nullptr, 107), rig.Committed(), "re-enabled");
+}
+
+TEST(ClimateCyclesCmdParams, PinAndUnpinApplyAtTheNextCapture)
+{
+    CmdRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","pin":364})"))["success"].asBool());
+    EXPECT_FALSE(rig.State(0).pinned);
+    rig.Step(7);
+    EXPECT_TRUE(rig.State(0).pinned);
+    EXPECT_EQ(364u, rig.State(0).pinnedPhaseDays);
+    ExpectSame(Twin([](ClimateCycles& c) { c.Pin(StringCRC("oscillation_4y"), 364); }, 7), rig.Committed(), "pinned");
+
+    ASSERT_TRUE(rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","unpin":true})"))["success"].asBool());
+    rig.Step(14);
+    EXPECT_FALSE(rig.State(0).pinned);
+    ExpectSame(Twin(nullptr, 14), rig.Committed(), "unpinned");
+}
+
+TEST(ClimateCyclesCmdParams, StartSetsThePhaseDaysAtTheNextCapture)
+{
+    CmdRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","start":100})"))["success"].asBool());
+    EXPECT_EQ(0u, rig.State(0).phaseDays);
+    rig.Step(7);
+    EXPECT_EQ(100u, rig.State(0).phaseDays);
+    ExpectSame(Twin([](ClimateCycles& c) { ClimatePhaseState s = c.GetPhaseState(0); s.phaseDays = 100; c.RestorePhaseState(s); }, 7),
+               rig.Committed(), "start 100");
+}
+
+TEST(ClimateCyclesCmdParams, AnUnknownIdIsAnErrorNamingTheIdAndQueuesNothing)
+{
+    CmdRig rig;
+    rig.Step(0);
+    const Json::Value r = rig.cmds.Params(Args(R"({"action":"cycle","id":"no_such_cycle","enabled":false})"));
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_EQ("id", r["field"].asString());
+    EXPECT_NE(std::string::npos, r["error"].asString().find("no_such_cycle")) << WeatherParamKit::DumpJson(r);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(ClimateCyclesCmdParams, BadArgumentsNameTheFieldAndQueueNothing)
+{
+    CmdRig rig;
+    rig.Step(0);
+    const Json::Value none = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y"})"));
+    EXPECT_FALSE(none["success"].asBool());
+    const Json::Value two = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","enabled":true,"pin":5})"));
+    EXPECT_FALSE(two["success"].asBool());
+    const Json::Value neg = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","pin":-5})"));
+    EXPECT_FALSE(neg["success"].asBool());
+    EXPECT_EQ("pin", neg["field"].asString());
+    const Json::Value noId = rig.cmds.Params(Args(R"({"action":"cycle","enabled":true})"));
+    EXPECT_FALSE(noId["success"].asBool());
+    EXPECT_EQ("id", noId["field"].asString());
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(ClimateCyclesCmdParams, TheReplyCarriesEffectiveDayAndVisibleDayFromTheDayProvider)
+{
+    CmdRig rig;
+    rig.Step(0);
+    rig.cmds.SetDayProvider([]() { CoW::Debug::ParamDayInfo d; d.effectiveDay = 42; d.deferLag = 3; return d; });
+    const Json::Value r = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","enabled":false})"));
+    ASSERT_TRUE(r["success"].asBool());
+    EXPECT_EQ(42u, r["effectiveDay"].asUInt());
+    EXPECT_EQ(45u, r["visibleDay"].asUInt());
+
+    rig.cmds.SetDayProvider([]() { CoW::Debug::ParamDayInfo d; d.effectiveDay = 42; d.deferLag = 0; return d; });
+    const Json::Value flat = rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","enabled":true})"));
+    EXPECT_EQ(42u, flat["effectiveDay"].asUInt());
+    EXPECT_FALSE(flat.isMember("visibleDay")) << "no defer lag: visibleDay is omitted, like the set reply";
+}
+
+TEST(ClimateCyclesCmdReload, TargetCyclesQueuesAClimateReloadThatLatchesAtTheNextCapture)
+{
+    CmdRig rig;
+    rig.Step(0);
+    ASSERT_EQ(2u, rig.stage.ClimateCycleCount());
+    rig.data.text = DataWithoutIceAge();
+    const Json::Value r = rig.cmds.Params(Args(R"({"action":"reload","target":"cycles"})"));
+    ASSERT_TRUE(r["success"].asBool()) << WeatherParamKit::DumpJson(r);
+    EXPECT_TRUE(r["queued"].asBool());
+    EXPECT_NE(std::string::npos, r["message"].asString().find("next Capture"));
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    EXPECT_EQ(2u, rig.stage.ClimateCycleCount()) << "applied at Capture, not at the call";
+    rig.Step(7);
+    EXPECT_EQ(1u, rig.stage.ClimateCycleCount());
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(ClimateCyclesCmdReload, TargetParamsIsTheSameAsNoTargetAndNeverTouchesTheCycles)
+{
+    CmdRig rig;
+    rig.Step(0);
+    rig.data.text = DataWithoutIceAge();
+    const Json::Value plain = rig.cmds.Params(Args(R"({"action":"reload"})"));
+    const Json::Value named = rig.cmds.Params(Args(R"({"action":"reload","target":"params"})"));
+    EXPECT_EQ(WeatherParamKit::DumpJson(plain), WeatherParamKit::DumpJson(named));
+    EXPECT_FALSE(plain.isMember("target"));
+    EXPECT_EQ(2u, rig.stage.ClimateCycleCount());
+}
+
+TEST(ClimateCyclesCmdReload, AnInvalidTargetIsAnErrorNamingItAndQueuesNothing)
+{
+    CmdRig rig;
+    rig.Step(0);
+    const Json::Value bad = rig.cmds.Params(Args(R"({"action":"reload","target":"bogus"})"));
+    EXPECT_FALSE(bad["success"].asBool());
+    EXPECT_EQ("target", bad["field"].asString());
+    EXPECT_NE(std::string::npos, bad["error"].asString().find("bogus")) << WeatherParamKit::DumpJson(bad);
+    const Json::Value notString = rig.cmds.Params(Args(R"({"action":"reload","target":5})"));
+    EXPECT_FALSE(notString["success"].asBool());
+    EXPECT_EQ("target", notString["field"].asString());
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(ClimateCyclesCmdInfo, DefaultDayIsTheLatestCaptureAndEqualsPhaseAtAndWaveAt)
+{
+    CmdRig rig;
+    rig.Step(100);
+    const Json::Value r = rig.cmds.Info(Args(R"({"what":"cycles"})"));
+    ASSERT_TRUE(r["success"].asBool()) << WeatherParamKit::DumpJson(r);
+    EXPECT_EQ(100u, r["day"].asUInt());
+    const Json::Value& rows = r["cycles"];
+    ASSERT_EQ(2u, rows.size());
+    const ClimateCycles& c = rig.stage.GetClimate();
+    for (uint32_t i = 0; i < 2; ++i)
+    {
+        EXPECT_EQ(std::string(c.GetIdText(i)), rows[i]["id"].asString());
+        EXPECT_EQ(c.PhaseAt(i, 100), rows[i]["u"].asDouble());
+        EXPECT_EQ(c.WaveAt(i, 100), rows[i]["wave"].asDouble());
+        EXPECT_EQ(c.GetPeriodDays(i), rows[i]["periodDays"].asUInt());
+        EXPECT_TRUE(rows[i]["enabled"].asBool());
+        EXPECT_FALSE(rows[i]["pinned"].asBool());
+    }
+    EXPECT_FALSE(r["hasCell"].asBool());
+    EXPECT_FALSE(r.isMember("coldness"));
+    const CycleReport direct = BuildCycleReport(c, 100, -1);
+    EXPECT_EQ(direct.totalTemperature, r["totals"]["temperature"].asFloat());
+    EXPECT_EQ(direct.rows[0u].temperature, rows[0u]["temperature"].asFloat());
+}
+
+TEST(ClimateCyclesCmdInfo, ADayScrubsToThatDayWhateverTheCurrentDay)
+{
+    CmdRig rig;
+    rig.Step(100);
+    const ClimateCycles& c = rig.stage.GetClimate();
+    const uint32_t days[] = { 0, 5000, 90000 };
+    for (uint32_t day : days)
+    {
+        char json[64];
+        std::snprintf(json, sizeof(json), "{\"what\":\"cycles\",\"day\":%u}", day);
+        const Json::Value r = rig.cmds.Info(Args(json));
+        ASSERT_TRUE(r["success"].asBool()) << day;
+        EXPECT_EQ(day, r["day"].asUInt());
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            EXPECT_EQ(c.PhaseAt(i, day), r["cycles"][i]["u"].asDouble()) << day;
+            EXPECT_EQ(c.WaveAt(i, day), r["cycles"][i]["wave"].asDouble()) << day;
+        }
+    }
+    EXPECT_EQ(0u, rig.stage.QueueCount()) << "a query queues nothing";
+}
+
+TEST(ClimateCyclesCmdInfo, ACellAddsItsWeightedContributionsAndColdness)
+{
+    CmdRig rig;
+    rig.Step(100);
+    const ClimateCycles& c = rig.stage.GetClimate();
+    const Json::Value r = rig.cmds.Info(Args(R"({"what":"cycles","day":900,"cell":5})"));
+    ASSERT_TRUE(r["success"].asBool()) << WeatherParamKit::DumpJson(r);
+    EXPECT_TRUE(r["hasCell"].asBool());
+    EXPECT_EQ(5u, r["cell"].asUInt());
+    EXPECT_EQ(c.Coldness(5, 900), r["coldness"].asFloat());
+    const CycleReport direct = BuildCycleReport(c, 900, 5);
+    EXPECT_EQ(direct.totalTemperature, r["totals"]["temperature"].asFloat());
+    EXPECT_EQ(direct.rows[1u].temperature, r["cycles"][1u]["temperature"].asFloat());
+    const Json::Value global = rig.cmds.Info(Args(R"({"what":"cycles","day":900})"));
+    EXPECT_NE(global["cycles"][1u]["temperature"].asFloat(), r["cycles"][1u]["temperature"].asFloat());
+}
+
+TEST(ClimateCyclesCmdInfo, ReflectsAPinAfterTheCaptureThatAppliedIt)
+{
+    CmdRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.cmds.Params(Args(R"({"action":"cycle","id":"oscillation_4y","pin":364})"))["success"].asBool());
+    EXPECT_FALSE(rig.cmds.Info(Args(R"({"what":"cycles"})"))["cycles"][0u]["pinned"].asBool());
+    rig.Step(7);
+    const Json::Value r = rig.cmds.Info(Args(R"({"what":"cycles","day":50000})"));
+    EXPECT_TRUE(r["cycles"][0u]["pinned"].asBool());
+    EXPECT_EQ(rig.stage.GetClimate().PhaseAt(0, 50000), r["cycles"][0u]["u"].asDouble());
+}
+
+TEST(ClimateCyclesCmdInfo, BadArgumentsNameTheField)
+{
+    CmdRig rig;
+    rig.Step(0);
+    const Json::Value badCell = rig.cmds.Info(Args(R"({"what":"cycles","cell":100000})"));
+    EXPECT_FALSE(badCell["success"].asBool());
+    EXPECT_EQ("cell", badCell["field"].asString());
+    const Json::Value badDay = rig.cmds.Info(Args(R"({"what":"cycles","day":"soon"})"));
+    EXPECT_FALSE(badDay["success"].asBool());
+    EXPECT_EQ("day", badDay["field"].asString());
+}
+
+TEST(ClimateCyclesCmdInfo, NoCyclesLoadedIsAnEmptyListNotAnError)
+{
+    WeatherStage bare;   // never loaded a cycle file
+    WeatherCommands cmds(bare);
+    const Json::Value r = cmds.Info(Args(R"({"what":"cycles"})"));
+    ASSERT_TRUE(r["success"].asBool()) << WeatherParamKit::DumpJson(r);
+    ASSERT_TRUE(r.isMember("cycles"));
+    EXPECT_TRUE(r["cycles"].isArray());
+    EXPECT_EQ(0u, r["cycles"].size());
+    EXPECT_FALSE(r["hasCell"].asBool());
+}
+
+TEST(ClimateCyclesCmdRegistration, NamesAreUnchangedAndTheHelpMentionsTheNewActions)
+{
+    CmdRig rig;
+    RecordingHost host;
+    ASSERT_TRUE(rig.cmds.Register(host));
+    EXPECT_EQ(9u, host.live.size()) << "no new names";
+    for (const auto& e : host.live) { EXPECT_FALSE(e.description.empty()) << e.name; }
+
+    const RecordingHost::Entry* params = host.Find("cow.weather.params");
+    const RecordingHost::Entry* info = host.Find("cow.weather.info");
+    ASSERT_NE(nullptr, params);
+    ASSERT_NE(nullptr, info);
+    EXPECT_NE(std::string::npos, params->description.find("cycle"));
+    EXPECT_NE(std::string::npos, params->description.find("cycles"));
+    EXPECT_NE(std::string::npos, info->description.find("cycles"));
+    for (const char* p : { "target", "id", "enabled", "pin", "unpin", "start" }) { EXPECT_TRUE(HasParam(*params, p)) << p; }
+    for (const char* p : { "what", "day", "cell" }) { EXPECT_TRUE(HasParam(*info, p)) << p; }
+
+    rig.Step(0);   // the registered names reach the real handlers
+    EXPECT_TRUE(params->handler(Args(R"({"action":"cycle","id":"ice_age_40y","enabled":false})"))["success"].asBool());
+    EXPECT_EQ(2u, info->handler(Args(R"({"what":"cycles"})"))["cycles"].size());
+    rig.cmds.Unregister();
 }
