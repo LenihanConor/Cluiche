@@ -418,6 +418,164 @@ TEST_F(WeatherCommandParseTest, ParamsCycleUnknownIdReturnsFalse)
     EXPECT_STREQ("id", err.field.AsCStr());
 }
 
+// Feature 8 parser edges: ParamsCycle pin / unpin / start and info what:cycles.
+TEST_F(WeatherCommandParseTest, ParamsCyclePinAndStartCarryTheirDaysAndZeroIsValid)
+{
+    const auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+
+    Json::Value args = Obj();
+    args["id"] = "solar.cloud_base";
+    args["pin"] = 728;
+    ASSERT_TRUE(ParseWeatherCommand(WeatherVerb::ParamsCycle, args, ctx, cmd, err));
+    EXPECT_TRUE(cmd.cyclePin);
+    EXPECT_FALSE(cmd.cycleStart);
+    EXPECT_EQ(728, cmd.cycleDays);
+
+    WeatherCommand start;
+    Json::Value sargs = Obj();
+    sargs["id"] = "solar.cloud_base";
+    sargs["start"] = 0;
+    ASSERT_TRUE(ParseWeatherCommand(WeatherVerb::ParamsCycle, sargs, ctx, start, err));
+    EXPECT_TRUE(start.cycleStart);
+    EXPECT_FALSE(start.cyclePin);
+    EXPECT_EQ(0, start.cycleDays);
+}
+
+TEST_F(WeatherCommandParseTest, ParamsCycleUnpinTrueIsAnActionAndUnpinFalseIsNoAction)
+{
+    const auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+
+    Json::Value args = Obj();
+    args["id"] = "solar.cloud_base";
+    args["unpin"] = true;
+    ASSERT_TRUE(ParseWeatherCommand(WeatherVerb::ParamsCycle, args, ctx, cmd, err));
+    EXPECT_TRUE(cmd.cycleUnpin);
+
+    Json::Value none = Obj();
+    none["id"] = "solar.cloud_base";
+    none["unpin"] = false;
+    WeatherCommand other;
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, none, ctx, other, err));
+    EXPECT_STREQ("id", err.field.AsCStr());
+}
+
+TEST_F(WeatherCommandParseTest, ParamsCycleNegativePinAndStartAreRejectedNamingTheField)
+{
+    const auto ctx = MakeContext();
+    for (const char* key : { "pin", "start" })
+    {
+        WeatherCommand cmd;
+        CommandError err;
+        Json::Value args = Obj();
+        args["id"] = "solar.cloud_base";
+        args[key] = -1;
+        EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, args, ctx, cmd, err)) << key;
+        EXPECT_STREQ(key, err.field.AsCStr());
+    }
+}
+
+TEST_F(WeatherCommandParseTest, ParamsCycleNonNumericPinAndNonBooleanEnabledAreRejected)
+{
+    const auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+    Json::Value pin = Obj();
+    pin["id"] = "solar.cloud_base";
+    pin["pin"] = "soon";
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, pin, ctx, cmd, err));
+    EXPECT_STREQ("pin", err.field.AsCStr());
+
+    Json::Value enabled = Obj();
+    enabled["id"] = "solar.cloud_base";
+    enabled["enabled"] = 1;
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, enabled, ctx, cmd, err));
+    EXPECT_STREQ("enabled", err.field.AsCStr());
+}
+
+TEST_F(WeatherCommandParseTest, ParamsCycleWithTwoActionsOrNoneIsRejected)
+{
+    const auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+    Json::Value two = Obj();
+    two["id"] = "solar.cloud_base";
+    two["enabled"] = true;
+    two["pin"] = 3;
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, two, ctx, cmd, err));
+    EXPECT_FALSE(err.message.IsEmpty());
+
+    Json::Value none = Obj();
+    none["id"] = "solar.cloud_base";
+    EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::ParamsCycle, none, ctx, cmd, err));
+    EXPECT_FALSE(err.message.IsEmpty());
+}
+
+TEST_F(WeatherCommandParseTest, InfoCyclesWithNoArgumentsMeansTheCurrentDayAndNoCell)
+{
+    const auto ctx = MakeContext();
+    WeatherCommand cmd;
+    CommandError err;
+    Json::Value args = Obj();
+    args["what"] = "cycles";
+    ASSERT_TRUE(ParseWeatherCommand(WeatherVerb::Info, args, ctx, cmd, err));
+    EXPECT_EQ(WeatherCommandKind::InfoCycles, cmd.kind);
+    EXPECT_FALSE(cmd.hasInfoDay);
+    EXPECT_FALSE(cmd.hasInfoCell);
+}
+
+TEST_F(WeatherCommandParseTest, InfoCyclesDayAndCellAreCarriedAndTheLastCellIsAccepted)
+{
+    const auto ctx = MakeContext(100);
+    WeatherCommand cmd;
+    CommandError err;
+    Json::Value args = Obj();
+    args["what"] = "cycles";
+    args["day"] = 1456;
+    args["cell"] = 99;
+    ASSERT_TRUE(ParseWeatherCommand(WeatherVerb::Info, args, ctx, cmd, err));
+    EXPECT_TRUE(cmd.hasInfoDay);
+    EXPECT_EQ(1456u, cmd.infoDay);
+    EXPECT_TRUE(cmd.hasInfoCell);
+    EXPECT_EQ(99u, cmd.infoCell);
+}
+
+TEST_F(WeatherCommandParseTest, InfoCyclesCellAtOrPastTheGridIsRejectedNamingTheCell)
+{
+    const auto ctx = MakeContext(100);
+    for (uint32_t cell : { 100u, 5000u })
+    {
+        WeatherCommand cmd;
+        CommandError err;
+        Json::Value args = Obj();
+        args["what"] = "cycles";
+        args["cell"] = cell;
+        EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::Info, args, ctx, cmd, err)) << cell;
+        EXPECT_STREQ("cell", err.field.AsCStr());
+    }
+}
+
+TEST_F(WeatherCommandParseTest, InfoCyclesNegativeOrNonNumericDayAndCellAreRejected)
+{
+    const auto ctx = MakeContext(100);
+    struct Case { const char* key; Json::Value value; };
+    const Case cases[] = { { "day", Json::Value(-1) }, { "day", Json::Value("monday") },
+                           { "cell", Json::Value(-3) }, { "cell", Json::Value("a") } };
+    for (const Case& c : cases)
+    {
+        WeatherCommand cmd;
+        CommandError err;
+        Json::Value args = Obj();
+        args["what"] = "cycles";
+        args[c.key] = c.value;
+        EXPECT_FALSE(ParseWeatherCommand(WeatherVerb::Info, args, ctx, cmd, err)) << c.key;
+        EXPECT_STREQ(c.key, err.field.AsCStr());
+    }
+}
+
 TEST_F(WeatherCommandParseTest, FindDroughtsValidReturnsTrue)
 {
     auto ctx = MakeContext();

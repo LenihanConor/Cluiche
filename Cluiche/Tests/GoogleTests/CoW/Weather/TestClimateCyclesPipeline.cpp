@@ -6,11 +6,15 @@
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/Testing/ClimateTestCycles.h>
+#include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 #include <DraoiHexWorldWeather/WindDirection.h>
 
 #include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace
 {
@@ -328,4 +332,105 @@ TEST(ClimateCyclesPipeline, Ac24ColumnParityTieRuleUnchangedUnderShift)
     rig.StepWeek(0);
     for (uint32_t c = 0; c < 12; ++c)
         EXPECT_EQ(rig.sim.Tables().dirIndex[c], (c % 4) % 2 == 0 ? 3 : 2) << "cell " << c;
+}
+
+// ---- AC 25: range independence (exhaustive pass, plan row 23) ----
+
+namespace
+{
+    // One simulation driven by one executor; lane 0 (a single range) is the reference every other lane must equal.
+    struct Lane
+    {
+        Lane(const char* n, Dia::ParallelExecutor::IParallelExecutor& e) : name(n), exec(&e) {}
+        std::string                                 name;
+        Dia::ParallelExecutor::IParallelExecutor*   exec;
+        WeatherSimulation                           sim;
+    };
+
+    // The name of the first of the ten field arrays that differs bitwise, or "" when all are identical.
+    std::string FirstDifferingArray(const WeatherFields& a, const WeatherFields& b)
+    {
+        if (!WT::SameFloats(a.moisture, b.moisture)) return "moisture";
+        if (!WT::SameFloats(a.temperature, b.temperature)) return "temperature";
+        if (!WT::SameFloats(a.pressure, b.pressure)) return "pressure";
+        if (!WT::SameFloats(a.windDirection, b.windDirection)) return "windDirection";
+        if (!WT::SameFloats(a.windSpeed, b.windSpeed)) return "windSpeed";
+        if (!WT::SameFloats(a.precipitation, b.precipitation)) return "precipitation";
+        if (!WT::SameFloats(a.cloudCover, b.cloudCover)) return "cloudCover";
+        if (!WT::SameFloats(a.waterToGround, b.waterToGround)) return "waterToGround";
+        if (!WT::SameFloats(a.snowPack, b.snowPack)) return "snowPack";
+        if (!WT::SameFloats(a.pressureAnomaly, b.pressureAnomaly)) return "pressureAnomaly";
+        return std::string();
+    }
+
+    // 104 weeks of Step with the climate set on every lane; fields compared to lane 0 after every week.
+    void RunRangeIndependence(const ClimateCycleSet& set)
+    {
+        WT::HexTerrainOptions o;
+        o.latitudeRamp = true;
+        o.waterColumns = 2;
+        const WeatherTerrain terrain = WT::MakeHexTerrain(12, 8, o);   // 96 cells: every range count below fits
+        const WeatherParameters params = WT::MakeTestParams();
+        const HydrologyInputs hydro;
+        const InfluenceSnapshot influences;
+        ClimateCycles cycles;
+        ASSERT_TRUE(cycles.Initialise(set, terrain, ClimateStartSpec(), 1));
+
+        WT::FixedRangeExecutor f1(1), f3(3), f7(7), f17(17);
+        WT::ReverseRangeExecutor r0(0), r3(3), r7(7), r17(17);
+        std::vector<std::unique_ptr<Lane>> lanes;
+        lanes.emplace_back(new Lane("1 range", f1));
+        lanes.emplace_back(new Lane("3 ranges", f3));
+        lanes.emplace_back(new Lane("7 ranges", f7));
+        lanes.emplace_back(new Lane("17 ranges", f17));
+        lanes.emplace_back(new Lane("reverse default", r0));
+        lanes.emplace_back(new Lane("reverse 3", r3));
+        lanes.emplace_back(new Lane("reverse 7", r7));
+        lanes.emplace_back(new Lane("reverse 17", r17));
+        WeatherSimulation noClimate;
+        ASSERT_TRUE(noClimate.Initialise(terrain, params, WT::TestRegistry()));
+        Dia::ParallelExecutor::SerialExecutor serial;
+        for (auto& l : lanes)
+        {
+            ASSERT_TRUE(l->sim.Initialise(terrain, params, WT::TestRegistry()));
+            l->sim.SetClimate(&cycles);
+        }
+
+        for (uint32_t week = 0; week < 104; ++week)
+        {
+            const Season season = static_cast<Season>((week / 13) % 4);
+            for (auto& l : lanes)
+            {
+                l->sim.Step(params, season, week % 52, WT::TestRegistry(), nullptr, hydro, influences, *l->exec, uint64_t(week) * 7u);
+            }
+            noClimate.Step(params, season, week % 52, WT::TestRegistry(), nullptr, hydro, influences, serial, 0);
+            for (size_t i = 1; i < lanes.size(); ++i)
+            {
+                const std::string diff = FirstDifferingArray(lanes[0]->sim.Fields(), lanes[i]->sim.Fields());
+                ASSERT_TRUE(diff.empty()) << "ordering bug: '" << lanes[i]->name << "' differs from '1 range' in " << diff
+                                          << " after week " << (week + 1);
+                ASSERT_TRUE(WT::SameFloats(lanes[0]->sim.GetCommittedClimateTemperatureOffset(),
+                                           lanes[i]->sim.GetCommittedClimateTemperatureOffset()))
+                    << lanes[i]->name << " climate offset, week " << (week + 1);
+            }
+        }
+        // Guard against a vacuous test: the cycles changed the output.
+        EXPECT_FALSE(WT::SameFields(lanes[0]->sim.Fields(), noClimate.Fields()));
+    }
+}
+
+TEST(ClimateCyclesPipeline, Ac25FieldsAreBitIdenticalAt1_3_7_And17RangesAndInReverseOver104WeeksWithBothDefaultCyclesOn)
+{
+    RunRangeIndependence(DefaultCycles());
+}
+
+// The defaults barely move in 104 weeks (periods of 4 and 40 years); a short-period set with every pattern and every
+// field exercises the climate offsets in all three passes.
+TEST(ClimateCyclesPipeline, Ac25FieldsAreBitIdenticalAcrossRangeCountsWithFastCyclesOfEveryPatternOver104Weeks)
+{
+    ClimateCycleSet set = DefaultCycles();
+    set.cycles.Add(WT::MakeSineCycle("fast", 91, 0.1f, 0.5f, 0.1f));
+    set.cycles.Add(WT::MakeLatitudeCycle("lat", 140, 0.08f, 0.3f, 1.0f));
+    set.cycles.Add(WT::MakeCoastInlandCycle("coast", 77, 0.06f, 0.2f, 1.0f));
+    RunRangeIndependence(set);
 }

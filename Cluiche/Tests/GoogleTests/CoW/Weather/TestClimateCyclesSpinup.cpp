@@ -453,6 +453,74 @@ TEST(ClimateCyclesStageRegression, NoClimateAndAMissingFileAreBitIdenticalToTheU
     }
 }
 
+// ---- AC 27 (WeatherRunner does not exist yet: the twin is a plain WeatherSimulation Step loop) -------------------------
+
+namespace
+{
+// A direct Initialise + Step loop with the shipped cycles bound and `day` as the evaluation day, the stage's calendar.
+struct ClimateTwin
+{
+    explicit ClimateTwin(const ClimateStartSpec& start = ClimateStartSpec()) : ref(WT::MakeTestParams(), kSpinUp)
+    {
+        ClimateCycleError err;
+        EXPECT_TRUE(LoadClimateCycles(ParseJson(ClimateData()), ParseJson(ClimateSidecar()), "climate_cycles.json", set, err));
+        EXPECT_TRUE(cycles.Initialise(set, ref.terrain, start, kSeed, nullptr));
+        ref.sim.SetClimate(&cycles);
+    }
+    void Live(uint64_t day)
+    {
+        ref.sim.Step(ref.params, static_cast<Season>((day / (7u * 13u)) % 4u), static_cast<uint32_t>((day / 7u) % 52u),
+                     WT::TestRegistry(), nullptr, ref.noHydro, ref.noInfl, ref.exec, day);
+    }
+    WeatherParamKit::RefSim ref;
+    ClimateCycleSet         set;
+    ClimateCycles           cycles;
+};
+}  // namespace
+
+TEST(ClimateCyclesStageSync, Ac27StageThroughTheManualExecutorMatchesAPlainStepLoopBitForBitOver104WeeksWithCyclesOn)
+{
+    Rig rig;
+    rig.SpinUp();
+    ClimateTwin twin;
+    WeatherParamKit::RefSim noClimate(WT::MakeTestParams(), kSpinUp);
+
+    for (uint64_t week = 0; week < 104; ++week)
+    {
+        const uint64_t day = week * 7;
+        rig.Step(day);
+        twin.Live(day);
+        noClimate.Live(day);
+        const CoW::Weather::WeatherSnapshot snap = rig.stage.GetSnapshot();
+        ASSERT_NE(nullptr, snap.fields) << "week " << week;
+        ASSERT_TRUE(WT::SameFields(twin.ref.sim.Fields(), *snap.fields)) << "stage differs from the Step twin at day " << day;
+        ASSERT_TRUE(WT::SameFloats(twin.ref.sim.GetCommittedClimateTemperatureOffset(), rig.stage.CommittedSim()->GetCommittedClimateTemperatureOffset()))
+            << "latched climate offset differs at day " << day;
+    }
+    // Not vacuous: the cycles changed the weather relative to a run with none.
+    EXPECT_FALSE(WT::SameFields(noClimate.sim.Fields(), *rig.stage.GetSnapshot().fields));
+}
+
+TEST(ClimateCyclesStageSync, Ac27SeededStartMatchesTheSeededTwinOver104Weeks)
+{
+    Rig rig;
+    ClimateConfig config;
+    ClimateCycleError err;
+    ASSERT_TRUE(ParseClimateConfig(ParseJson("{\"file\":\"c.json\",\"start\":\"seeded\"}"), config, err));
+    rig.stage.SetClimateConfig(config);
+    rig.SpinUp();
+    ClimateTwin twin(SeededSpec());
+    for (uint64_t week = 0; week < 104; ++week)
+    {
+        const uint64_t day = week * 7;
+        rig.Step(day);
+        twin.Live(day);
+        const CoW::Weather::WeatherSnapshot snap = rig.stage.GetSnapshot();
+        ASSERT_NE(nullptr, snap.fields) << "week " << week;
+        ASSERT_TRUE(WT::SameFields(twin.ref.sim.Fields(), *snap.fields)) << "stage differs from the seeded Step twin at day " << day;
+    }
+}
+
 // ---- module: config block, injected sources ---------------------------------------------------------------------------
 
 namespace

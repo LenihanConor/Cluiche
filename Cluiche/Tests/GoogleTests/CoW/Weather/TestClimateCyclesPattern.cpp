@@ -6,6 +6,7 @@
 #include <DraoiHexWorldWeather/Testing/ClimateTestCycles.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -216,4 +217,56 @@ TEST(ClimateCyclesPattern, Ac12CoastInlandWeightScalesTheOffsetPerCell)
     EXPECT_NEAR(o.tempOffset[0], 0.2f, 1e-6);    // coast
     EXPECT_NEAR(o.tempOffset[3], 0.15f, 1e-6);   // midpoint weight 0.75
     EXPECT_NEAR(o.tempOffset[8], 0.1f, 1e-6);    // inland
+}
+
+// ---- Edge cases (exhaustive pass, plan row 23) ----
+
+// A REGIONS cycle with an empty id list lists no region that could be absent, so Initialise succeeds; every weight is 0, the
+// cycle is still enabled (so the offsets are `active`), and its contribution is neutral (0 / x1 / 0).
+TEST(ClimateCyclesPattern, RegionsCycleWithAnEmptyIdListInitialisesWithZeroWeightsAndContributesNothingButIsActive)
+{
+    const WeatherTerrain t = Terrain();
+    DynamicArray<uint16_t> regions; RegionsByColumn(regions, 12, 4);
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeRegionsCycle("none", 100, 0.2f, 1.0f, {})), t, ClimateStartSpec(), 1, &regions));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    for (uint32_t i = 0; i < 12; ++i) { EXPECT_EQ(w[i], 0.0f) << "cell " << i; }
+
+    ClimateOffsets o;
+    o.Resize(c.GetCellCount());
+    c.Evaluate(0, o);
+    EXPECT_TRUE(o.active);
+    for (uint32_t i = 0; i < 12; ++i)
+    {
+        EXPECT_EQ(o.tempOffset[i], 0.0f);
+        EXPECT_EQ(o.evapMultiplier[i], 1.0f);
+        EXPECT_EQ(o.windShift[i], 0.0f);
+    }
+}
+
+TEST(ClimateCyclesPattern, SixteenRegionsCyclesWithEmptyIdListsAreAcceptedAndNeutral)
+{
+    const WeatherTerrain t = Terrain();
+    DynamicArray<uint16_t> regions; RegionsByColumn(regions, 12, 4);
+    ClimateCycleSet s;
+    for (uint32_t i = 0; i < kMaxClimateCycles; ++i)
+    {
+        char name[8];
+        std::snprintf(name, sizeof(name), "r%u", i);
+        s.cycles.Add(WT::MakeRegionsCycle(name, 50, 0.3f, 1.0f, {}));
+    }
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(s, t, ClimateStartSpec(), 1, &regions));
+    EXPECT_EQ(c.GetCycleCount(), kMaxClimateCycles);
+    ClimateOffsets o;
+    o.Resize(c.GetCellCount());
+    c.Evaluate(0, o);
+    EXPECT_TRUE(o.active);
+    for (uint32_t i = 0; i < 12; ++i)
+    {
+        EXPECT_EQ(o.tempOffset[i], 0.0f);
+        EXPECT_EQ(o.evapMultiplier[i], 1.0f);
+        EXPECT_EQ(o.windShift[i], 0.0f);
+    }
 }

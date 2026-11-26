@@ -4,6 +4,9 @@
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/ClimateCycles.h>
 
+#include <cmath>
+#include <cstdint>
+
 namespace
 {
     using namespace Draoi::HexWorld::Weather;
@@ -177,4 +180,118 @@ TEST(ClimateCyclesWave, ClearingPinnedRestoresDayDriven)
     d.hasPinned = false;
     EXPECT_EQ(WaveAt(d, 0), 1.0);
     EXPECT_EQ(WaveAt(d, 500), -1.0);
+}
+
+// ---- Edge cases (exhaustive pass, plan row 23) ----
+
+TEST(ClimateCyclesWave, ShortestAndLongestPeriodsGiveTheRightWaveAndPhase)
+{
+    const ClimateCycleDef week = SineDef(7);
+    EXPECT_EQ(PhaseAt(week, 0), 0.0);
+    EXPECT_EQ(WaveAt(week, 0), 1.0);
+    EXPECT_EQ(PhaseAt(week, 3), 3.0 / 7.0);
+    EXPECT_NEAR(WaveAt(week, 3), std::cos(2.0 * 3.14159265358979323846 * (3.0 / 7.0)), 1e-12);
+    EXPECT_EQ(PhaseAt(week, 7), 0.0);
+    EXPECT_EQ(PhaseAt(week, 6), 6.0 / 7.0);
+
+    const ClimateCycleDef longest = SineDef(36400);
+    EXPECT_EQ(PhaseAt(longest, 0), 0.0);
+    EXPECT_EQ(WaveAt(longest, 0), 1.0);
+    EXPECT_EQ(PhaseAt(longest, 18200), 0.5);
+    EXPECT_EQ(WaveAt(longest, 18200), -1.0);
+    EXPECT_NEAR(WaveAt(longest, 9100), 0.0, 1e-12);
+    EXPECT_EQ(PhaseAt(longest, 36399), 36399.0 / 36400.0);
+    EXPECT_EQ(PhaseAt(longest, 36400), 0.0);
+}
+
+TEST(ClimateCyclesWave, PeriodicityIsBitExactAtThePeriodBounds)
+{
+    for (uint32_t period : { 7u, 36400u })
+    {
+        const ClimateCycleDef d = SineDef(period, period / 3);
+        for (uint64_t i = 0; i < 500; ++i)
+        {
+            const uint64_t day = i * 1009 + 5;
+            EXPECT_EQ(WaveAt(d, day), WaveAt(d, day + period)) << "period " << period << " day " << day;
+            EXPECT_EQ(PhaseAt(d, day), PhaseAt(d, day + 3ull * period)) << "period " << period << " day " << day;
+        }
+    }
+}
+
+TEST(ClimateCyclesWave, PhaseDaysOfPeriodMinusOneIsOneDayBeforeTheWarmPointAndWrapsOnDayOne)
+{
+    for (uint32_t period : { 7u, 1456u })
+    {
+        const ClimateCycleDef d = SineDef(period, period - 1);
+        EXPECT_EQ(PhaseAt(d, 0), static_cast<double>(period - 1) / static_cast<double>(period)) << period;
+        EXPECT_EQ(PhaseAt(d, 1), 0.0) << period;
+        EXPECT_EQ(WaveAt(d, 1), 1.0) << period;
+        EXPECT_EQ(PhaseAt(d, 2), 1.0 / static_cast<double>(period)) << period;
+    }
+}
+
+TEST(ClimateCyclesWave, PinnedPhaseAtOrPastThePeriodIsReducedModuloThePeriodWithoutAnError)
+{
+    ClimateCycleDef d = SineDef(1000);
+    d.hasPinned = true;
+    d.pinnedPhaseDays = 1000;            // exactly one period: u 0
+    EXPECT_EQ(PhaseAt(d, 123), 0.0);
+    EXPECT_EQ(WaveAt(d, 123), 1.0);
+    d.pinnedPhaseDays = 1250;            // 250
+    EXPECT_EQ(PhaseAt(d, 123), 0.25);
+    d.pinnedPhaseDays = 999;             // one below: no reduction
+    EXPECT_EQ(PhaseAt(d, 123), 0.999);
+}
+
+TEST(ClimateCyclesWave, PinnedPhaseAtUint32MaxIsReducedInSixtyFourBitArithmeticAndAddsPhaseDaysWithoutWrapping)
+{
+    ClimateCycleDef d = SineDef(7);
+    d.hasPinned = true;
+    d.pinnedPhaseDays = 0xFFFFFFFFu;     // 4294967295 mod 7 == 3
+    EXPECT_EQ(PhaseAt(d, 0), 3.0 / 7.0);
+    d.phaseDays = 6;                     // 4294967301 mod 7 == 2 (the 32-bit sum would have wrapped to 5 mod 7)
+    EXPECT_EQ(PhaseAt(d, 0), 2.0 / 7.0);
+}
+
+TEST(ClimateCyclesWave, DaysNearTwoPow32AndTwoPow63AreExactModuloThePeriod)
+{
+    const ClimateCycleDef d = SineDef(7);
+    EXPECT_EQ(PhaseAt(d, 0xFFFFFFFFull), 3.0 / 7.0);               // 2^32 - 1 mod 7 == 3
+    EXPECT_EQ(PhaseAt(d, 0x100000000ull), 4.0 / 7.0);              // 2^32 mod 7 == 4: no 32-bit truncation
+    EXPECT_EQ(PhaseAt(d, 0x8000000000000000ull), 1.0 / 7.0);       // 2^63 mod 7 == 1
+    ClimateCycleDef shifted = SineDef(7, 6);
+    EXPECT_EQ(PhaseAt(shifted, 0x8000000000000000ull), 0.0);       // (2^63 + 6) mod 7 == 0, still below 2^64
+}
+
+// PhaseAt adds `day + phaseDays` in uint64: the sum wraps modulo 2^64 BEFORE the period reduction. Documented behaviour,
+// unreachable in play (2^64 days), recorded here so a change is deliberate.
+TEST(ClimateCyclesWave, DayPlusPhaseDaysAtUint64MaxWrapsModuloTwoPow64BeforeTheReduction)
+{
+    const ClimateCycleDef plain = SineDef(7);
+    EXPECT_EQ(PhaseAt(plain, UINT64_MAX), 1.0 / 7.0);              // (2^64 - 1) mod 7 == 1
+
+    const ClimateCycleDef shifted = SineDef(7, 2);
+    EXPECT_EQ(PhaseAt(shifted, UINT64_MAX), 1.0 / 7.0)             // sum wraps to 1; 1 mod 7 == 1
+        << "the wrapped sum is reduced";
+    EXPECT_NE(PhaseAt(shifted, UINT64_MAX), 3.0 / 7.0)             // the unwrapped (2^64 + 1) mod 7 would be 3
+        << "the sum is not computed in wider arithmetic";
+    EXPECT_EQ(PhaseAt(shifted, UINT64_MAX - 1), 0.0);              // sum is exactly 2^64, which wraps to 0
+}
+
+TEST(ClimateCyclesWave, KeyframesOneFloatUlpApartInterpolateWithoutNaNOrJump)
+{
+    const float u1 = 0.5f;
+    const float u2 = std::nextafter(u1, 1.0f);
+    ASSERT_GT(u2, u1);
+    const ClimateCycleDef d = KeyDef(1000, { { 0.0f, 0.5f }, { u1, 1.0f }, { u2, -1.0f }, { 1.0f, 0.5f } });
+
+    EXPECT_EQ(WaveAtPhase(d, static_cast<double>(u1)), 1.0);                       // exactly on the first of the pair
+    EXPECT_EQ(WaveAtPhase(d, static_cast<double>(u2)), -1.0);                      // exactly on the second
+    const double mid = 0.5 * (static_cast<double>(u1) + static_cast<double>(u2));
+    EXPECT_EQ(WaveAtPhase(d, mid), 0.0);                                           // the segment is straight: midpoint average
+    const double below = std::nextafter(static_cast<double>(u1), 0.0);
+    const double v = WaveAtPhase(d, below);
+    EXPECT_TRUE(std::isfinite(v));
+    EXPECT_GT(v, 0.99);                                                            // still on the rising segment
+    EXPECT_LE(v, 1.0);
 }

@@ -353,3 +353,141 @@ TEST(ClimateCyclesColdness, Ac30IsDeterministicAndOutOfRangeCellIsZero)
     EXPECT_EQ(c.Coldness(c.GetCellCount(), 4321), 0.0f);
     EXPECT_EQ(c.Coldness(0xFFFFFFFFu, 0), 0.0f);
 }
+
+// ---- Edge cases (exhaustive pass, plan row 23) ----
+
+// AC 13 second sentence: the order of the cycles changes the sum by float rounding at most.
+TEST(ClimateCyclesEval, Ac13ReversingTheFileOrderChangesTheSumByRoundingAtMost)
+{
+    ClimateCycleSet fwd;
+    fwd.cycles.Add(WT::MakeSineCycle("a", 40, 0.07f, 0.3f, 0.04f));
+    fwd.cycles.Add(WT::MakeLatitudeCycle("b", 17, 0.2f, 0.3f, 0.9f));
+    fwd.cycles.Add(WT::MakeSineCycle("c", 23, 0.05f, -0.11f, 0.03f));
+    ClimateCycleSet rev;
+    rev.cycles.Add(fwd.cycles[2u]);
+    rev.cycles.Add(fwd.cycles[1u]);
+    rev.cycles.Add(fwd.cycles[0u]);
+    const ClimateCycles cf = Make(fwd);
+    const ClimateCycles cr = Make(rev);
+    for (uint64_t day = 0; day < 80; day += 3)
+    {
+        const ClimateOffsets a = Eval(cf, day);
+        const ClimateOffsets b = Eval(cr, day);
+        for (uint32_t i = 0; i < a.tempOffset.Size(); ++i)
+        {
+            EXPECT_NEAR(a.tempOffset[i], b.tempOffset[i], 1e-6) << "day " << day << " cell " << i;
+            EXPECT_NEAR(a.evapMultiplier[i], b.evapMultiplier[i], 1e-6) << "day " << day << " cell " << i;
+            EXPECT_NEAR(a.windShift[i], b.windShift[i], 1e-6) << "day " << day << " cell " << i;
+        }
+    }
+}
+
+// AC 18: on a warm start (default file, phase_days 0) day 0 is the warm point of both default cycles.
+TEST(ClimateCyclesEval, Ac18WarmStartMakesDayZeroTheWarmPointOfBothDefaultCycles)
+{
+    const ClimateCycles c = Make(DefaultCycles());
+    ASSERT_EQ(c.GetCycleCount(), 2u);
+    EXPECT_EQ(c.GetPhaseState(0).phaseDays, 0u);
+    EXPECT_EQ(c.GetPhaseState(1).phaseDays, 0u);
+    EXPECT_EQ(c.WaveAt(0, 0), 1.0);   // oscillation_4y, cosine
+    EXPECT_EQ(c.WaveAt(1, 0), 0.0);   // ice_age_40y, keyframe curve starts at 0
+
+    const ClimateOffsets o = Eval(c, 0);
+    ASSERT_TRUE(o.active);
+    const float* w0 = c.CellWeights(0);
+    for (uint32_t cell = 0; cell < o.tempOffset.Size(); ++cell)
+    {
+        const double weight = w0 == nullptr ? 1.0 : static_cast<double>(w0[cell]);
+        const float expected = static_cast<float>(static_cast<double>(c.GetAmplitude(0).temperature) * weight);
+        EXPECT_EQ(o.tempOffset[cell], expected) << "cell " << cell;   // the ice-age term is amp * w * 0
+    }
+}
+
+// A one-cell world: every pattern initialises, the lone (water) cell takes the coast weight, nothing indexes past it.
+TEST(ClimateCyclesEval, OneCellWorldInitialisesEveryPatternAndEvaluatesAndColdnessStayInRange)
+{
+    WT::HexTerrainOptions o;
+    o.latitude = 0.5f;
+    const WeatherTerrain t = WT::MakeHexTerrain(1, 1, o);
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("g", 100, 0.1f, 0.2f, 0.05f));
+    s.cycles.Add(WT::MakeLatitudeCycle("lat", 100, 0.1f, 0.2f, 1.0f));
+    s.cycles.Add(WT::MakeCoastInlandCycle("coast", 100, 0.1f, 0.4f, 1.0f));
+    DynamicArray<uint16_t> regions;
+    regions.Reserve(1);
+    regions.Add(5);
+    s.cycles.Add(WT::MakeRegionsCycle("reg", 100, 0.1f, 0.8f, { 5 }));
+
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(s, t, ClimateStartSpec(), 1, &regions));
+    EXPECT_EQ(c.GetCellCount(), 1u);
+    EXPECT_EQ(c.CellWeights(0), nullptr);
+    EXPECT_FLOAT_EQ(c.CellWeights(1)[0], 0.6f);    // 0.2 + (1 - 0.2) * 0.5
+    EXPECT_FLOAT_EQ(c.CellWeights(2)[0], 0.4f);    // the only cell is the water source: distance 0, the coast weight
+    EXPECT_FLOAT_EQ(c.CellWeights(3)[0], 0.8f);
+
+    const ClimateOffsets off = Eval(c, 0);
+    ASSERT_TRUE(off.active);
+    ASSERT_EQ(off.tempOffset.Size(), 1u);
+    EXPECT_NEAR(off.tempOffset[0], 0.1f * (1.0f + 0.6f + 0.4f + 0.8f), 1e-6);   // day 0: every wave is 1
+    for (uint64_t day = 0; day < 120; day += 11)
+    {
+        const float cold = c.Coldness(0, day);
+        EXPECT_GE(cold, 0.0f);
+        EXPECT_LE(cold, 1.0f);
+        EXPECT_EQ(c.Coldness(1, day), 0.0f);
+    }
+}
+
+// Disabling every cycle and enabling them again between steps loses nothing: offsets match the never-disabled twin
+// bit for bit (pins and start phases survive the round trip).
+TEST(ClimateCyclesEval, EveryCycleDisabledThenReEnabledGivesOffsetsBitIdenticalToTheNeverDisabledTwin)
+{
+    ClimateCycleSet s = DefaultCycles();
+    s.cycles.Add(WT::MakeLatitudeCycle("lat", 97, 0.08f, 0.3f, 1.0f));
+    s.cycles.Add(WT::MakeCoastInlandCycle("coast", 61, 0.05f, 0.2f, 1.0f));
+    ClimateStartSpec seeded;
+    seeded.mode = ClimateStartMode::Seeded;
+
+    ClimateCycles twin, cycled;
+    ASSERT_TRUE(twin.Initialise(s, Terrain(), seeded, 9));
+    ASSERT_TRUE(cycled.Initialise(s, Terrain(), seeded, 9));
+    ASSERT_TRUE(twin.Pin(StringCRC("lat"), 20));
+    ASSERT_TRUE(cycled.Pin(StringCRC("lat"), 20));
+
+    for (uint64_t day = 0; day < 4000; day += 313)
+    {
+        EXPECT_TRUE(SameOffsets(Eval(twin, day), Eval(cycled, day))) << "before, day " << day;
+    }
+    cycled.DisableAll();
+    EXPECT_FALSE(Eval(cycled, 0).active);
+    for (uint32_t i = 0; i < cycled.GetCycleCount(); ++i)
+    {
+        ASSERT_TRUE(cycled.SetEnabled(cycled.GetPhaseState(i).id, true));
+    }
+    for (uint64_t day = 0; day < 4000; day += 313)
+    {
+        EXPECT_TRUE(SameOffsets(Eval(twin, day), Eval(cycled, day))) << "after, day " << day;
+    }
+    for (uint32_t i = 0; i < twin.GetCycleCount(); ++i)
+    {
+        const ClimatePhaseState a = twin.GetPhaseState(i), b = cycled.GetPhaseState(i);
+        EXPECT_EQ(a.enabled, b.enabled);
+        EXPECT_EQ(a.phaseDays, b.phaseDays);
+        EXPECT_EQ(a.pinned, b.pinned);
+        EXPECT_EQ(a.pinnedPhaseDays, b.pinnedPhaseDays);
+    }
+}
+
+// Day values past 2^32 and 2^63 reach Evaluate unchanged (uint64 all the way): the offsets equal those at the same
+// phase position expressed as a small day.
+TEST(ClimateCyclesEval, EvaluateAtDaysNearTwoPow32AndTwoPow63MatchesTheEquivalentSmallDay)
+{
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("a", 7, 0.1f, 0.2f, 0.05f));
+    const ClimateCycles c = Make(s);
+    // 2^32 mod 7 == 4, 2^63 mod 7 == 1.
+    EXPECT_TRUE(SameOffsets(Eval(c, 0x100000000ull), Eval(c, 4)));
+    EXPECT_TRUE(SameOffsets(Eval(c, 0x8000000000000000ull), Eval(c, 1)));
+    EXPECT_FALSE(SameOffsets(Eval(c, 0x100000000ull), Eval(c, 0)));   // not vacuous
+}

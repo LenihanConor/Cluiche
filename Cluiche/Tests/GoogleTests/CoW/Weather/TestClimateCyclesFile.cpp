@@ -635,3 +635,22 @@ TEST(ClimateCyclesFile, RejectsEachKeyframeRuleViolation)
           [](Json::Value& d) { KeyPts(d)[1][1] = "one"; } },
     });
 }
+
+// ---- Edge cases (exhaustive pass, plan row 23) ----
+
+// A file whose two cycles share an id is a load error, so a reload of it keeps the old set (it is not merged or deduplicated).
+TEST(ClimateCyclesFile, ReloadOfAFileWithEqualIdsIsRejectedAndKeepsThePreviousSetAndHash)
+{
+    ClimateCycleSet active = FullSet();
+    const uint64_t hashBefore = HashClimateCycles(active);
+
+    Json::Value dup = Shipped();
+    dup["climate_cycles"][1]["id"] = dup["climate_cycles"][0]["id"];
+    ClimateCycleError err;
+    EXPECT_FALSE(ReloadClimateCycles(dup, Sidecar(), "dup_cycles.json", active, err));
+    EXPECT_STREQ(err.path.AsCStr(), "climate_cycles[1].id");
+    EXPECT_NE(std::string(err.Message().AsCStr()).find("dup_cycles.json"), std::string::npos);
+    EXPECT_EQ(HashClimateCycles(active), hashBefore);
+    EXPECT_TRUE(SameSet(active, FullSet()));
+    EXPECT_EQ(active.cycles.Size(), 1u);
+}

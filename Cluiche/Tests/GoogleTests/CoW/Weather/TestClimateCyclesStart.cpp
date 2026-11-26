@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
+#include <DraoiHexWorldWeather/Testing/ClimateTestCycles.h>
 
 #include <sstream>
 #include <string>
@@ -228,5 +229,37 @@ TEST(ClimateCyclesStart, ConfigInvalidCasesNameTheKey)
         EXPECT_FALSE(Parse(c.json, out, err)) << c.json;
         EXPECT_NE(std::string(err.path.AsCStr()).find(c.key), std::string::npos) << c.json << " path=" << err.path.AsCStr();
         EXPECT_FALSE(out.present) << c.json;
+    }
+}
+
+// ---- Edge cases (exhaustive pass, plan row 23): the shortest legal period, 7 days ----
+
+TEST(ClimateCyclesStart, SeededStartOnASevenDayPeriodIsBelowThePeriodDeterministicAndVariesAcrossSeeds)
+{
+    bool seen[7] = { false, false, false, false, false, false, false };
+    uint32_t distinct = 0;
+    for (uint64_t seed = 0; seed < 64; ++seed)
+    {
+        ClimateCycleSet a, b;
+        a.cycles.Add(Draoi::HexWorld::Weather::Testing::MakeSineCycle("week", 7, 0.1f));
+        b.cycles.Add(a.cycles[0u]);
+        ApplyClimateStart(a, Seeded(), seed);
+        ApplyClimateStart(b, Seeded(), seed);
+        ASSERT_LT(PhaseOf(a, 0), 7u) << "seed " << seed;
+        EXPECT_EQ(PhaseOf(a, 0), PhaseOf(b, 0)) << "seed " << seed;
+        if (!seen[PhaseOf(a, 0)]) { seen[PhaseOf(a, 0)] = true; ++distinct; }
+    }
+    EXPECT_GE(distinct, 4u) << "64 seeds should reach most of the 7 phase days";
+}
+
+TEST(ClimateCyclesStart, FractionZeroAndOneOnASevenDayPeriodBothGivePhaseZero)
+{
+    for (float f : { 0.0f, 1.0f })
+    {
+        ClimateCycleSet set;
+        set.cycles.Add(Draoi::HexWorld::Weather::Testing::MakeSineCycle("week", 7, 0.1f));
+        set.cycles[0u].phaseDays = 5;
+        EXPECT_EQ(ApplyClimateStart(set, Fractions("week", f), 1), 0u);
+        EXPECT_EQ(PhaseOf(set, 0), 0u) << "fraction " << f;
     }
 }
