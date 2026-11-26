@@ -1,5 +1,7 @@
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 
+#include <DiaObservation/Log/DiaLog.h>
+
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -469,6 +471,197 @@ bool ParseClimateConfig(const Json::Value& block, ClimateConfig& out, ClimateCyc
         else { return fail("climate.start", "start must be \"warm\", \"seeded\" or an object of fractions"); }
     }
     out = built;
+    return true;
+}
+
+namespace
+{
+    struct Hasher
+    {
+        uint64_t h = 14695981039346656037ull;
+        void Bytes(const void* p, size_t n)
+        {
+            const uint8_t* b = static_cast<const uint8_t*>(p);
+            for (size_t i = 0; i < n; ++i) { h = Fnv1a64Step(h, b[i]); }
+        }
+        void U8(uint8_t v) { h = Fnv1a64Step(h, v); }
+        void U32(uint32_t v) { for (int i = 0; i < 4; ++i) { h = Fnv1a64Step(h, static_cast<uint8_t>((v >> (8 * i)) & 0xFFu)); } }
+        void F32(float f) { uint32_t bits = 0; std::memcpy(&bits, &f, sizeof(bits)); U32(bits); }
+    };
+
+    // Guards: a new member changes these sizes, which fails the build until HashClimateCycles covers it.
+    static_assert(sizeof(CycleKeyframe) == 8, "CycleKeyframe changed: update HashClimateCycles and its test");
+    static_assert(sizeof(CycleAmplitude) == 12, "CycleAmplitude changed: update HashClimateCycles and its test");
+}
+
+uint64_t HashClimateCycles(const ClimateCycleSet& set)
+{
+    Hasher x;
+    x.U32(set.cycles.Size());
+    for (unsigned i = 0; i < set.cycles.Size(); ++i)
+    {
+        const ClimateCycleDef& c = set.cycles[i];
+        size_t len = 0;
+        while (len < sizeof(c.idText) && c.idText[len] != '\0') { ++len; }
+        x.U32(static_cast<uint32_t>(len));
+        x.Bytes(c.idText, len);
+        x.U32(c.id.Value());
+        x.U8(c.enabled ? 1 : 0);
+        x.U32(c.periodDays);
+        x.U32(c.phaseDays);
+        x.U8(c.hasPinned ? 1 : 0);
+        x.U32(c.pinnedPhaseDays);
+        x.U8(static_cast<uint8_t>(c.shape));
+        x.U32(c.keyframes.Size());
+        for (unsigned k = 0; k < c.keyframes.Size(); ++k) { x.F32(c.keyframes[k].u); x.F32(c.keyframes[k].value); }
+        x.F32(c.amplitude.temperature);
+        x.F32(c.amplitude.evaporation);
+        x.F32(c.amplitude.windLatitudeShift);
+        x.U8(static_cast<uint8_t>(c.pattern.type));
+        x.F32(c.pattern.a);
+        x.F32(c.pattern.b);
+        x.U32(c.pattern.regionIds.Size());
+        for (unsigned r = 0; r < c.pattern.regionIds.Size(); ++r) { x.U32(c.pattern.regionIds[r]); }
+    }
+    return x.h;
+}
+
+bool ReloadClimateCycles(const Json::Value& data, const Json::Value& sidecar, const char* fileName,
+                         ClimateCycleSet& active, ClimateCycleError& err)
+{
+    ClimateCycleSet staged;
+    if (!LoadClimateCycles(data, sidecar, fileName, staged, err))
+    {
+        DIA_LOG_WARNING("Weather", "ClimateCycles reload rejected, previous cycles stay active: %s", err.Message().AsCStr());
+        return false;
+    }
+    active = staged;
+    return true;
+}
+
+namespace
+{
+    bool CodecFail(ClimateCodecError& err, const std::string& key, const char* reason)
+    {
+        err.key.SetText(key.c_str());
+        err.reason.SetText(reason);
+        return false;
+    }
+
+    std::string CycleKey(uint32_t i, const char* sub)
+    {
+        std::string k = "cycles[" + std::to_string(i) + "]";
+        if (sub[0] != '\0') { k += "."; k += sub; }
+        return k;
+    }
+}
+
+Dia::Core::Containers::String256 ClimateCodecError::Message() const
+{
+    Dia::Core::Containers::String256 m;
+    m.FormatArgs("climate: key '%s': %s", key.AsCStr(), reason.AsCStr());
+    return m;
+}
+
+void EncodeClimateState(const ClimateCycles& cycles, const ClimateCycleSet& defs, uint64_t cyclesHash, Json::Value& out)
+{
+    out = Json::Value(Json::objectValue);
+    out["cycles_hash"] = Json::Value(static_cast<Json::UInt64>(cyclesHash));
+    Json::Value list(Json::arrayValue);
+    for (uint32_t i = 0; i < cycles.GetCycleCount(); ++i)
+    {
+        const ClimatePhaseState s = cycles.GetPhaseState(i);
+        const char* text = "";
+        for (unsigned d = 0; d < defs.cycles.Size(); ++d)
+        {
+            if (defs.cycles[d].id == s.id) { text = defs.cycles[d].idText; break; }
+        }
+        Json::Value j(Json::objectValue);
+        j["id"] = Json::Value(text);
+        j["enabled"] = Json::Value(s.enabled);
+        j["phase_days"] = Json::Value(static_cast<Json::UInt>(s.phaseDays));
+        if (s.pinned) { j["pinned_phase_days"] = Json::Value(static_cast<Json::UInt>(s.pinnedPhaseDays)); }
+        list.append(j);
+    }
+    out["cycles"] = list;
+}
+
+bool ValidateClimateState(const Json::Value& json, ClimateCodecError& err)
+{
+    if (json.isNull()) { return true; }
+    if (!json.isObject()) { return CodecFail(err, "climate", "must be an object"); }
+    if (!json["cycles_hash"].isUInt64()) { return CodecFail(err, "cycles_hash", "must be a non-negative integer"); }
+    if (!json["cycles"].isArray()) { return CodecFail(err, "cycles", "must be an array"); }
+    const Json::Value& list = json["cycles"];
+    if (list.size() > kMaxClimateCycles) { return CodecFail(err, "cycles", "more than 16 cycles"); }
+
+    for (Json::ArrayIndex i = 0; i < list.size(); ++i)
+    {
+        const Json::Value& j = list[i];
+        if (!j.isObject()) { return CodecFail(err, CycleKey(i, ""), "must be an object"); }
+        if (!j["id"].isString()) { return CodecFail(err, CycleKey(i, "id"), "must be a string"); }
+        const std::string id = j["id"].asString();
+        if (id.empty() || id.size() > kMaxCycleIdLength) { return CodecFail(err, CycleKey(i, "id"), "id must be 1 to 31 characters"); }
+        for (Json::ArrayIndex p = 0; p < i; ++p)
+        {
+            if (list[p]["id"].isString() && list[p]["id"].asString() == id) { return CodecFail(err, CycleKey(i, "id"), "duplicate id"); }
+        }
+        if (!j["enabled"].isBool()) { return CodecFail(err, CycleKey(i, "enabled"), "must be a boolean"); }
+        if (!j["phase_days"].isUInt()) { return CodecFail(err, CycleKey(i, "phase_days"), "must be a non-negative integer"); }
+        if (j.isMember("pinned_phase_days") && !j["pinned_phase_days"].isUInt())
+        {
+            return CodecFail(err, CycleKey(i, "pinned_phase_days"), "must be a non-negative integer");
+        }
+    }
+    return true;
+}
+
+bool DecodeClimateState(const Json::Value& json, uint64_t currentHash, const ClimateCycleSet& defs,
+                        ClimateCycles& cycles, ClimateRestoreReport& report, ClimateCodecError& err)
+{
+    if (!ValidateClimateState(json, err))
+    {
+        DIA_LOG_WARNING("Weather", "Climate save rejected: %s", err.Message().AsCStr());
+        return false;
+    }
+    report = ClimateRestoreReport();
+    if (json.isNull()) { cycles.DisableAll(); return true; }   // no active cycles, no warning
+
+    report.hashMismatch = json["cycles_hash"].asUInt64() != currentHash;
+    const Json::Value& list = json["cycles"];
+    for (Json::ArrayIndex i = 0; i < list.size(); ++i)
+    {
+        const Json::Value& j = list[i];
+        const std::string id = j["id"].asString();
+        const Dia::Core::StringCRC crc(id.c_str());
+
+        const ClimateCycleDef* def = nullptr;
+        for (unsigned d = 0; d < defs.cycles.Size(); ++d)
+        {
+            if (defs.cycles[d].id == crc) { def = &defs.cycles[d]; break; }
+        }
+        bool inCycles = false;
+        for (uint32_t c = 0; c < cycles.GetCycleCount(); ++c)
+        {
+            if (cycles.GetPhaseState(c).id == crc) { inCycles = true; break; }
+        }
+        if (def == nullptr || !inCycles) { ++report.droppedIds; continue; }
+
+        ClimatePhaseState s;
+        s.id = crc;
+        s.enabled = j["enabled"].asBool();
+        s.phaseDays = j["phase_days"].asUInt();
+        s.pinned = j.isMember("pinned_phase_days");
+        s.pinnedPhaseDays = s.pinned ? j["pinned_phase_days"].asUInt() : 0u;
+        if (def->periodDays > 0)
+        {
+            bool reduced = false;
+            if (s.phaseDays >= def->periodDays) { s.phaseDays %= def->periodDays; reduced = true; }
+            if (s.pinned && s.pinnedPhaseDays >= def->periodDays) { s.pinnedPhaseDays %= def->periodDays; reduced = true; }
+            if (reduced) { ++report.reducedPhases; }
+        }
+        cycles.RestorePhaseState(s);
+    }
     return true;
 }
 

@@ -9,6 +9,7 @@
 
 #include <DraoiHexWorldWeather/ClimateCycles.h>
 
+#include <DiaCore/Strings/String64.h>
 #include <DiaCore/Strings/String256.h>
 #include <DiaCore/Json/external/json/json.h>
 
@@ -74,6 +75,48 @@ struct ClimateConfig
 // Absent or null block: out is default (present false), returns true. Unknown key, wrong type or a fraction outside
 // [0, 1]: returns false, out is default and err.path names the key (e.g. climate.start.ice_age_40y).
 bool ParseClimateConfig(const Json::Value& block, ClimateConfig& out, ClimateCycleError& err);
+
+// ---- Definition hash and atomic reload (spec AC 4, AC 6) ----
+
+// FNV-1a 64 over every definition field of every cycle, in a fixed order, byte by byte (no struct memory, so padding
+// never matters): count, then per cycle id text, id crc, enabled, periodDays, phaseDays, hasPinned, pinnedPhaseDays,
+// shape, keyframes (count, then u and value bit patterns), the three amplitudes, pattern type, a, b, regionIds (count,
+// then values). A new field must be added here and to the per-field table in TestClimateCyclesFile.cpp.
+uint64_t HashClimateCycles(const ClimateCycleSet& set);
+
+// The pure part of the records-reload hook: loads into a temporary and swaps into `active` only on success. On failure
+// `active` is untouched (the previous set stays active) and err names the path. (There is no ApplyCycleOverrides.)
+bool ReloadClimateCycles(const Json::Value& data, const Json::Value& sidecar, const char* fileName,
+                         ClimateCycleSet& active, ClimateCycleError& err);
+
+// ---- Save codec (spec AC 34 codec half, AC 35) ----
+// JSON: {"cycles_hash": <uint64>, "cycles": [{"id", "enabled", "phase_days", "pinned_phase_days" (only when pinned)}]}.
+// No version key. An absent (null) block restores as "no active cycles": every cycle disabled, no warning.
+
+struct ClimateCodecError
+{
+    Dia::Core::Containers::String64  key;      // e.g. cycles[2].phase_days
+    Dia::Core::Containers::String256 reason;
+    Dia::Core::Containers::String256 Message() const;
+};
+
+struct ClimateRestoreReport
+{
+    uint32_t droppedIds = 0;       // saved ids with no cycle in the current file
+    uint32_t reducedPhases = 0;    // cycles whose saved phase was at or past the period (reduced modulo it, one warning each)
+    bool     hashMismatch = false; // cycles_hash differs from the current file (caller warns); saved phases still kept
+};
+
+// `defs` supplies the id text of each cycle (ClimateCycles keeps only the id crc); the caller owns it. `cyclesHash` is
+// HashClimateCycles of the loaded file's set.
+void EncodeClimateState(const ClimateCycles& cycles, const ClimateCycleSet& defs, uint64_t cyclesHash, Json::Value& out);
+
+// Consistency check only. Mutates nothing. Null is valid (absent block).
+bool ValidateClimateState(const Json::Value& json, ClimateCodecError& err);
+
+// Validates first (on false nothing is touched), then restores by id. `defs` supplies each cycle's current period.
+bool DecodeClimateState(const Json::Value& json, uint64_t currentHash, const ClimateCycleSet& defs,
+                        ClimateCycles& cycles, ClimateRestoreReport& report, ClimateCodecError& err);
 
 } // namespace Weather
 } // namespace HexWorld

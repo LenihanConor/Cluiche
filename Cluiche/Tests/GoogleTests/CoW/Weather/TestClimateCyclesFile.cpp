@@ -434,6 +434,165 @@ TEST(ClimateCyclesFile, ErrorOnLaterRecordLeavesEarlierRecordsOut)
 
 // ---- AC 3: keyframe rules -----------------------------------------------------------------------------------------
 
+// ---- HashClimateCycles (AC 6) and reload atomicity (AC 4) ----
+
+namespace
+{
+    // A cycle with every definition field set to a non-default value, so each mutation below really changes it.
+    ClimateCycleSet FullSet()
+    {
+        ClimateCycleDef d;
+        d.id = Dia::Core::StringCRC("full");
+        std::strcpy(d.idText, "full");
+        d.enabled = true;
+        d.periodDays = 400;
+        d.phaseDays = 12;
+        d.hasPinned = true;
+        d.pinnedPhaseDays = 7;
+        d.shape = CycleShape::Keyframe;
+        d.keyframes.Add(CycleKeyframe{ 0.0f, 0.0f });
+        d.keyframes.Add(CycleKeyframe{ 0.5f, 1.0f });
+        d.keyframes.Add(CycleKeyframe{ 1.0f, 0.0f });
+        d.amplitude.temperature = 0.1f;
+        d.amplitude.evaporation = 0.2f;
+        d.amplitude.windLatitudeShift = 0.3f;
+        d.pattern.type = CyclePatternType::Regions;
+        d.pattern.a = 0.7f;
+        d.pattern.b = 0.4f;
+        d.pattern.regionIds.Add(3);
+        d.pattern.regionIds.Add(9);
+        ClimateCycleSet s;
+        s.cycles.Add(d);
+        return s;
+    }
+
+    struct HashField { const char* name; std::function<void(ClimateCycleDef&)> mutate; };
+
+    // One entry per ClimateCycleDef member, in hash order. A new member must be hashed and added here: the sizeof
+    // guards below fail first when a member is added.
+    const std::vector<HashField>& HashFields()
+    {
+        static const std::vector<HashField> f = {
+            { "idText",            [](ClimateCycleDef& d) { std::strcpy(d.idText, "fulL"); } },
+            { "id",                [](ClimateCycleDef& d) { d.id = Dia::Core::StringCRC("other"); } },
+            { "enabled",           [](ClimateCycleDef& d) { d.enabled = !d.enabled; } },
+            { "periodDays",        [](ClimateCycleDef& d) { d.periodDays += 1; } },
+            { "phaseDays",         [](ClimateCycleDef& d) { d.phaseDays += 1; } },
+            { "hasPinned",         [](ClimateCycleDef& d) { d.hasPinned = !d.hasPinned; } },
+            { "pinnedPhaseDays",   [](ClimateCycleDef& d) { d.pinnedPhaseDays += 1; } },
+            { "shape",             [](ClimateCycleDef& d) { d.shape = CycleShape::Sine; } },
+            { "keyframes count",   [](ClimateCycleDef& d) { d.keyframes.Add(CycleKeyframe{ 1.0f, 0.0f }); } },
+            { "keyframe u",        [](ClimateCycleDef& d) { d.keyframes[1].u = 0.6f; } },
+            { "keyframe value",    [](ClimateCycleDef& d) { d.keyframes[1].value = 0.9f; } },
+            { "amplitude.temperature",       [](ClimateCycleDef& d) { d.amplitude.temperature += 0.01f; } },
+            { "amplitude.evaporation",       [](ClimateCycleDef& d) { d.amplitude.evaporation += 0.01f; } },
+            { "amplitude.windLatitudeShift", [](ClimateCycleDef& d) { d.amplitude.windLatitudeShift += 0.01f; } },
+            { "pattern.type",      [](ClimateCycleDef& d) { d.pattern.type = CyclePatternType::Latitude; } },
+            { "pattern.a",         [](ClimateCycleDef& d) { d.pattern.a += 0.01f; } },
+            { "pattern.b",         [](ClimateCycleDef& d) { d.pattern.b += 0.01f; } },
+            { "pattern.regionIds count", [](ClimateCycleDef& d) { d.pattern.regionIds.Add(11); } },
+            { "pattern.regionIds value", [](ClimateCycleDef& d) { d.pattern.regionIds[1] = 10; } },
+        };
+        return f;
+    }
+
+    // Pair with the table above: a new member changes one of these sizes and fails the build until it is hashed.
+    static_assert(sizeof(CycleKeyframe) == 8, "CycleKeyframe changed: hash and test");
+    static_assert(sizeof(CycleAmplitude) == 12, "CycleAmplitude changed: hash and test");
+
+    bool SameSet(const ClimateCycleSet& a, const ClimateCycleSet& b)
+    {
+        if (a.cycles.Size() != b.cycles.Size()) { return false; }
+        for (unsigned i = 0; i < a.cycles.Size(); ++i)
+        {
+            const ClimateCycleDef& x = a.cycles[i];
+            const ClimateCycleDef& y = b.cycles[i];
+            if (std::strcmp(x.idText, y.idText) != 0 || !(x.id == y.id) || x.enabled != y.enabled || x.periodDays != y.periodDays ||
+                x.phaseDays != y.phaseDays || x.hasPinned != y.hasPinned || x.pinnedPhaseDays != y.pinnedPhaseDays ||
+                x.shape != y.shape || x.keyframes.Size() != y.keyframes.Size() ||
+                std::memcmp(&x.amplitude, &y.amplitude, sizeof(CycleAmplitude)) != 0 || x.pattern.type != y.pattern.type ||
+                x.pattern.a != y.pattern.a || x.pattern.b != y.pattern.b || x.pattern.regionIds.Size() != y.pattern.regionIds.Size())
+            { return false; }
+            for (unsigned k = 0; k < x.keyframes.Size(); ++k)
+            {
+                if (x.keyframes[k].u != y.keyframes[k].u || x.keyframes[k].value != y.keyframes[k].value) { return false; }
+            }
+            for (unsigned r = 0; r < x.pattern.regionIds.Size(); ++r)
+            {
+                if (x.pattern.regionIds[r] != y.pattern.regionIds[r]) { return false; }
+            }
+        }
+        return true;
+    }
+}
+
+TEST(ClimateCyclesFile, HashIsStableForEqualSets)
+{
+    EXPECT_EQ(HashClimateCycles(FullSet()), HashClimateCycles(FullSet()));
+    EXPECT_EQ(HashClimateCycles(DefaultCycles()), HashClimateCycles(DefaultCycles()));
+    EXPECT_NE(HashClimateCycles(DefaultCycles()), HashClimateCycles(ClimateCycleSet()));
+}
+
+TEST(ClimateCyclesFile, HashChangesWithEveryDefinitionField)
+{
+    const uint64_t base = HashClimateCycles(FullSet());
+    for (const HashField& f : HashFields())
+    {
+        ClimateCycleSet s = FullSet();
+        f.mutate(s.cycles[0]);
+        EXPECT_NE(HashClimateCycles(s), base) << "field not hashed: " << f.name;
+    }
+}
+
+TEST(ClimateCyclesFile, HashChangesWithCycleCountAndOrder)
+{
+    ClimateCycleSet two = DefaultCycles();
+    ClimateCycleSet swapped;
+    swapped.cycles.Add(two.cycles[1]);
+    swapped.cycles.Add(two.cycles[0]);
+    ClimateCycleSet one;
+    one.cycles.Add(two.cycles[0]);
+    EXPECT_NE(HashClimateCycles(two), HashClimateCycles(swapped));
+    EXPECT_NE(HashClimateCycles(two), HashClimateCycles(one));
+}
+
+TEST(ClimateCyclesFile, ReloadGoodFileReplacesActiveSet)
+{
+    ClimateCycleSet active = FullSet();
+    ClimateCycleError err;
+    ASSERT_TRUE(ReloadClimateCycles(Shipped(), Sidecar(), "shipped.json", active, err));
+    EXPECT_TRUE(SameSet(active, DefaultCycles()));
+    EXPECT_EQ(HashClimateCycles(active), HashClimateCycles(DefaultCycles()));
+}
+
+TEST(ClimateCyclesFile, ReloadBadFileKeepsPreviousSetUntouched)
+{
+    ClimateCycleSet active = DefaultCycles();
+    const ClimateCycleSet before = DefaultCycles();
+    const uint64_t hashBefore = HashClimateCycles(active);
+
+    Json::Value bad = Shipped();
+    bad["climate_cycles"][1]["shape"]["points"][1][1] = 5.0;   // value outside the sidecar range
+    ClimateCycleError err;
+    EXPECT_FALSE(ReloadClimateCycles(bad, Sidecar(), "bad_cycles.json", active, err));
+
+    EXPECT_EQ(HashClimateCycles(active), hashBefore);
+    EXPECT_TRUE(SameSet(active, before));
+    EXPECT_STREQ(err.path.AsCStr(), "climate_cycles[1].shape.points[1].value");
+    EXPECT_NE(std::string(err.Message().AsCStr()).find("bad_cycles.json"), std::string::npos);
+}
+
+TEST(ClimateCyclesFile, ReloadBadEnvelopeKeepsPreviousSetUntouched)
+{
+    ClimateCycleSet active = FullSet();
+    const uint64_t hashBefore = HashClimateCycles(active);
+    ClimateCycleError err;
+    EXPECT_FALSE(ReloadClimateCycles(Json::Value(Json::arrayValue), Sidecar(), "x.json", active, err));
+    EXPECT_EQ(HashClimateCycles(active), hashBefore);
+    EXPECT_TRUE(SameSet(active, FullSet()));
+    EXPECT_STREQ(err.path.AsCStr(), "format");
+}
+
 TEST(ClimateCyclesFile, RejectsEachKeyframeRuleViolation)
 {
     RunFaults({
