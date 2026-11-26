@@ -27,7 +27,11 @@ enum class EntryKind : uint8_t
     kClearWindOverrides,
     kReloadKinds,         // re-read the influence kinds file (strict; handled by the stage even while Failing)
     kReloadClimate,       // re-read the climate cycles file (strict; handled by the stage even while Failing)
+    kCycleChange,         // key (cycle id text) + cycleKind + cycleValue; applied to the runtime ClimateCycles at Capture
 };
+
+// What a kCycleChange entry does to one cycle (climate-cycles AC 38). Start sets the cycle's phase_days (reduced modulo its period).
+enum class CycleChangeKind : uint8_t { Enable, Disable, Pin, Unpin, Start };
 
 constexpr uint32_t kEntryKeyCapacity = 64;
 constexpr uint32_t kNoSlot = 0xFFFFFFFFu;
@@ -41,6 +45,8 @@ struct WeatherEntry
     Draoi::HexWorld::BiomeIndex biome = Draoi::HexWorld::kNoBiome;   // kBiomeChange
     uint32_t  slot = kNoSlot;                // side-store handle (kParamOverrides, kRegionForcing, kPreset, kStateReplace)
     Draoi::HexWorld::Weather::WeatherForcing forcing;   // kForcing, kRegionForcing
+    CycleChangeKind cycleKind = CycleChangeKind::Enable;   // kCycleChange (the cycle id text rides in `key`)
+    uint32_t  cycleValue = 0;                // kCycleChange: Pin / Start phase days, already reduced modulo the period
 };
 
 } // namespace Weather

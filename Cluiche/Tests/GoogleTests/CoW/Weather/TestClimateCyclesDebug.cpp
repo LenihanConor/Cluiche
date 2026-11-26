@@ -5,13 +5,30 @@
 #include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 
+#include <DiaObservation/Metric/Gauge.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <Shared/Weather/WeatherStage.h>
+
+#include "WeatherParamTestKit.h"
+
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <sstream>
+#include <vector>
 
 namespace
 {
     using namespace Draoi::HexWorld::Weather;
     namespace WT = Draoi::HexWorld::Weather::Testing;
+    using CoW::Weather::CycleChange;
+    using CoW::Weather::CycleChangeKind;
+    using CoW::Weather::WeatherStage;
     using Dia::Core::StringCRC;
+    using Dia::Observation::Log::LogLevel;
+    using WeatherParamKit::CountingSource;
+    using WeatherParamKit::ParseJson;
 
     WeatherTerrain Terrain()
     {
@@ -182,4 +199,399 @@ TEST(ClimateCyclesDebug, Ac37TotalsAreUnclamped)
     ASSERT_TRUE(c.Initialise(s, Terrain(), ClimateStartSpec(), 1));
     const CycleReport r = BuildCycleReport(c, 0, -1);
     EXPECT_GT(r.totalTemperature, 0.3f);
+}
+
+// ---- stage level: cycle queue entries (Feature 8 row 20, AC 38) and observability (row 22, AC 40) -----------------------
+// The fakes (CountingSource, FakeWorldSource, FakeHold, WthLog) are the WeatherParamKit ones the ClimateCyclesStage* tests use; the
+// thin rig below only wires them to a stage the same way TestClimateCyclesSpinup.cpp does (its Rig is file-local).
+
+namespace
+{
+    constexpr uint32_t kSpinUp = 3;
+
+    std::string ReadShipped(const char* rel)
+    {
+        std::error_code ec;
+        std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
+        while (!dir.empty())
+        {
+            const std::filesystem::path candidate = dir / rel;
+            if (std::filesystem::is_regular_file(candidate, ec))
+            {
+                std::ifstream in(candidate, std::ios::binary);
+                std::stringstream ss;
+                ss << in.rdbuf();
+                return ss.str();
+            }
+            const std::filesystem::path parent = dir.parent_path();
+            if (parent == dir) { break; }
+            dir = parent;
+        }
+        ADD_FAILURE() << "not found: " << rel;
+        return std::string();
+    }
+    const std::string& ClimateData()
+    {
+        static const std::string text = ReadShipped("Cluiche/Assets/CoW/Global/Weather/climate_cycles.json");
+        return text;
+    }
+    const std::string& ClimateSidecar()
+    {
+        static const std::string text = ReadShipped("Cluiche/Assets/CoW/Global/Weather/climate_cycles.schema.json");
+        return text;
+    }
+    std::string DataWithoutIceAge()
+    {
+        Json::Value d = ParseJson(ClimateData());
+        Json::Value kept(Json::arrayValue);
+        kept.append(d["climate_cycles"][0]);
+        d["climate_cycles"] = kept;
+        return WeatherParamKit::DumpJson(d);
+    }
+    std::string BadData()
+    {
+        Json::Value d = ParseJson(ClimateData());
+        d["climate_cycles"][0]["period_days"] = 3;   // below the sidecar minimum of 7
+        return WeatherParamKit::DumpJson(d);
+    }
+
+    CycleChange Chg(CycleChange::Kind kind, const char* id, uint32_t value = 0)
+    {
+        CycleChange c;
+        c.kind = kind;
+        c.id = StringCRC(id);
+        c.value = value;
+        return c;
+    }
+
+    struct QRig
+    {
+        QRig()
+            : data(ClimateData()), sidecar(ClimateSidecar())
+        {
+            auto& l = Dia::Observation::Log::Logger::Instance();
+            l.RegisterThreadBuffer();
+            l.RegisterSink(&log);
+            stage.SetWorldSource(&world);
+            stage.SetRegistry(&WT::TestRegistry());
+            stage.SetParameters(WT::MakeTestParams());
+            stage.SetSpinupWeeks(kSpinUp);
+            stage.SetGenerationHold(&hold);
+            stage.SetLaunchMode(WeatherStage::LaunchMode::kManual);
+            status = stage.LoadClimateCycles(data, sidecar, "climate_cycles.json");
+            stage.Start();
+            stage.OnWorldComplete(1);
+            while (stage.RunNextJob()) {}
+            stage.Update();
+        }
+        ~QRig()
+        {
+            stage.Stop();
+            auto& l = Dia::Observation::Log::Logger::Instance();
+            l.FlushSync();
+            l.UnregisterSink(&log);
+            l.UnregisterThreadBuffer();
+        }
+        void Step(uint64_t day)
+        {
+            stage.Capture(static_cast<Dia::DeferredStep::StepKey>(day));
+            stage.Run(exec);
+            stage.Commit();
+        }
+        const WeatherParamKit::WthLog& Log()
+        {
+            Dia::Observation::Log::Logger::Instance().FlushSync();
+            return log;
+        }
+        std::vector<float> Committed() const
+        {
+            std::vector<float> v;
+            const WeatherSimulation* sim = stage.CommittedSim();
+            if (sim == nullptr) { return v; }
+            const auto& off = sim->GetCommittedClimateTemperatureOffset();
+            for (uint32_t i = 0; i < off.Size(); ++i) { v.push_back(off[i]); }
+            return v;
+        }
+        ClimatePhaseState State(uint32_t i) const { return stage.GetClimate().GetPhaseState(i); }
+
+        CountingSource data;
+        CountingSource sidecar;
+        WeatherParamKit::FakeWorldSource world;
+        WeatherParamKit::FakeHold hold;
+        WeatherParamKit::WthLog log;
+        WeatherStage stage;
+        Dia::ParallelExecutor::SerialExecutor exec;
+        ClimateCycleLoadStatus status = ClimateCycleLoadStatus::Missing;
+    };
+
+    // A direct ClimateCycles over the same file, terrain and warm start; `mutate` plays the change; the latched temperature
+    // offsets at `day`.
+    std::vector<float> Twin(const std::function<void(ClimateCycles&)>& mutate, uint64_t day)
+    {
+        ClimateCycleSet set;
+        ClimateCycleError err;
+        EXPECT_TRUE(LoadClimateCycles(ParseJson(ClimateData()), ParseJson(ClimateSidecar()), "climate_cycles.json", set, err));
+        WeatherTerrain terrain;
+        CoW::WorldStep::WorldView view;
+        WeatherParamKit::FakeWorldSource().GetWorld(view, terrain);
+        ClimateCycles cycles;
+        EXPECT_TRUE(cycles.Initialise(set, terrain, ClimateStartSpec(), 0, nullptr));
+        if (mutate) { mutate(cycles); }
+        ClimateOffsets out;
+        out.Resize(cycles.GetCellCount());
+        cycles.Evaluate(day, out);
+        std::vector<float> v;
+        for (uint32_t i = 0; i < out.tempOffset.Size(); ++i) { v.push_back(out.tempOffset[i]); }
+        return v;
+    }
+
+    void ExpectSame(const std::vector<float>& expected, const std::vector<float>& actual, const char* what)
+    {
+        ASSERT_EQ(expected.size(), actual.size()) << what;
+        for (size_t i = 0; i < expected.size(); ++i) { EXPECT_EQ(expected[i], actual[i]) << what << " cell " << i; }
+    }
+}
+
+TEST(ClimateCyclesQueue, EnableAndDisableApplyAtTheNextCaptureAndChangeTheLatchedOffsets)
+{
+    QRig rig;
+    ASSERT_EQ(ClimateCycleLoadStatus::Loaded, rig.status);
+    rig.Step(0);
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "oscillation_4y")));
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    EXPECT_TRUE(rig.State(0).enabled) << "applied at Capture, not at the call";
+    rig.Step(100);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+    EXPECT_FALSE(rig.State(0).enabled);
+    ExpectSame(Twin([](ClimateCycles& c) { c.SetEnabled(StringCRC("oscillation_4y"), false); }, 100), rig.Committed(), "disabled");
+    EXPECT_NE(Twin(nullptr, 100), rig.Committed());
+
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Enable, "oscillation_4y")));
+    rig.Step(107);
+    EXPECT_TRUE(rig.State(0).enabled);
+    ExpectSame(Twin(nullptr, 107), rig.Committed(), "re-enabled");
+}
+
+TEST(ClimateCyclesQueue, PinAndUnpinApplyAtTheNextCaptureAndChangeTheLatchedOffsets)
+{
+    QRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Pin, "oscillation_4y", 364)));
+    rig.Step(7);
+    EXPECT_TRUE(rig.State(0).pinned);
+    EXPECT_EQ(364u, rig.State(0).pinnedPhaseDays);
+    ExpectSame(Twin([](ClimateCycles& c) { c.Pin(StringCRC("oscillation_4y"), 364); }, 7), rig.Committed(), "pinned");
+    rig.Step(700);   // a pinned cycle does not move with the day
+    ExpectSame(Twin([](ClimateCycles& c) { c.Pin(StringCRC("oscillation_4y"), 364); }, 700), rig.Committed(), "pinned, later day");
+
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Unpin, "oscillation_4y")));
+    rig.Step(707);
+    EXPECT_FALSE(rig.State(0).pinned);
+    ExpectSame(Twin(nullptr, 707), rig.Committed(), "unpinned");
+}
+
+TEST(ClimateCyclesQueue, StartSetsThePhaseDaysReducedModuloThePeriod)
+{
+    QRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Start, "oscillation_4y", 100)));
+    rig.Step(7);
+    EXPECT_EQ(100u, rig.State(0).phaseDays);
+    const auto start100 = [](ClimateCycles& c) {
+        ClimatePhaseState s = c.GetPhaseState(0);
+        s.phaseDays = 100;
+        c.RestorePhaseState(s);
+    };
+    ExpectSame(Twin(start100, 7), rig.Committed(), "start 100");
+    EXPECT_NE(Twin(nullptr, 7), rig.Committed());
+
+    // 1456 is the period of oscillation_4y: 1456 + 100 reduces to 100, with one Warning at the call.
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Start, "oscillation_4y", 1456 + 100)));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kWarning, "reduced"));
+    rig.Step(14);
+    EXPECT_EQ(100u, rig.State(0).phaseDays);
+    ExpectSame(Twin(start100, 14), rig.Committed(), "start reduced");
+}
+
+TEST(ClimateCyclesQueue, AChangeQueuedWhileAStepIsInFlightAppliesAtTheNextCaptureNeverMidRun)
+{
+    QRig rig;
+    rig.Step(0);
+    rig.stage.Capture(static_cast<Dia::DeferredStep::StepKey>(7));
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "oscillation_4y")));
+    rig.stage.Run(rig.exec);
+    EXPECT_TRUE(rig.State(0).enabled) << "Run does not drain the queue";
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    rig.stage.Commit();
+    EXPECT_TRUE(rig.State(0).enabled);
+    ExpectSame(Twin(nullptr, 7), rig.Committed(), "the running step latched the old cycle state");
+    rig.Step(14);   // the next Capture applies it
+    EXPECT_FALSE(rig.State(0).enabled);
+    ExpectSame(Twin([](ClimateCycles& c) { c.SetEnabled(StringCRC("oscillation_4y"), false); }, 14), rig.Committed(), "next step");
+}
+
+TEST(ClimateCyclesQueue, AnUnknownIdOrNoLoadedCyclesReturnsFalseAndQueuesNothing)
+{
+    {
+        QRig rig;
+        rig.Step(0);
+        EXPECT_FALSE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "no_such_cycle")));
+        EXPECT_FALSE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Start, "no_such_cycle", 5)));
+        EXPECT_EQ(0u, rig.stage.QueueCount());
+        EXPECT_GE(rig.Log().Count(LogLevel::kWarning, "no_such_cycle"), 2u);
+    }
+    {
+        QRig rig;
+        rig.data.fail = true;   // the file is missing: no cycles
+        ASSERT_EQ(ClimateCycleLoadStatus::Missing, rig.stage.LoadClimateCycles(rig.data, rig.sidecar, "climate_cycles.json"));
+        EXPECT_FALSE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Enable, "oscillation_4y")));
+        EXPECT_EQ(0u, rig.stage.QueueCount());
+    }
+}
+
+TEST(ClimateCyclesQueue, AFullQueueRefusesACycleChangeLikeTheOtherKinds)
+{
+    QRig rig;
+    rig.Step(0);
+    for (uint32_t i = 0; i < 128; ++i) { ASSERT_TRUE(rig.stage.QueueClearWindOverrides()) << i; }
+    EXPECT_FALSE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "oscillation_4y")));
+    EXPECT_EQ(128u, rig.stage.QueueCount());
+}
+
+TEST(ClimateCyclesQueue, AFailedReloadKeepsTheRuntimeChangesAndAGoodReloadResetsThemToTheStartSpec)
+{
+    QRig rig;
+    rig.Step(0);
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "oscillation_4y")));
+    rig.Step(7);
+    ASSERT_FALSE(rig.State(0).enabled);
+
+    rig.data.text = BadData();
+    ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+    rig.Step(14);
+    EXPECT_FALSE(rig.State(0).enabled) << "a failed reload keeps the previous set and its runtime state";
+    EXPECT_EQ(2u, rig.stage.ClimateCycleCount());
+
+    rig.data.text = ClimateData();   // a good reload re-initialises the cycles from the start spec (row 12a)
+    ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+    rig.Step(21);
+    EXPECT_TRUE(rig.State(0).enabled);
+    ExpectSame(Twin(nullptr, 21), rig.Committed(), "after the good reload");
+}
+
+// ---- observability (row 22, AC 40) --------------------------------------------------------------------------------------
+
+namespace
+{
+    Dia::Observation::Metric::Gauge* CycleGauge(const char* id)
+    {
+        char name[96];
+        std::snprintf(name, sizeof(name), "cow.weather.cycle.%s.wave", id);
+        return Dia::Observation::Metric::MetricRegistry::Instance().FindGauge(StringCRC(name));
+    }
+}
+
+TEST(ClimateCyclesObs, OneWaveGaugePerCycleIsRegisteredWithInfoAfterTheLoad)
+{
+    QRig rig;
+    ASSERT_EQ(ClimateCycleLoadStatus::Loaded, rig.status);
+    ASSERT_NE(nullptr, CycleGauge("oscillation_4y"));
+    ASSERT_NE(nullptr, CycleGauge("ice_age_40y"));
+    auto& registry = Dia::Observation::Metric::MetricRegistry::Instance();
+    const Dia::Observation::Metric::MetricInfo* info = registry.GetInfo(StringCRC("cow.weather.cycle.oscillation_4y.wave"));
+    ASSERT_NE(nullptr, info);
+    EXPECT_NE('\0', info->label[0]);
+    EXPECT_NE('\0', info->unit[0]);
+}
+
+TEST(ClimateCyclesObs, TheGaugeIsWrittenOncePerCaptureWithTheWaveAtTheCaptureDay)
+{
+    QRig rig;
+    ClimateCycleSet set;
+    ClimateCycleError err;
+    ASSERT_TRUE(LoadClimateCycles(ParseJson(ClimateData()), ParseJson(ClimateSidecar()), "climate_cycles.json", set, err));
+    rig.Step(100);
+    ASSERT_NE(nullptr, CycleGauge("oscillation_4y"));
+    ASSERT_NE(nullptr, CycleGauge("ice_age_40y"));
+    EXPECT_EQ(WaveAt(set.cycles[0u], 100), CycleGauge("oscillation_4y")->Value());
+    EXPECT_EQ(WaveAt(set.cycles[1u], 100), CycleGauge("ice_age_40y")->Value());
+    EXPECT_EQ(rig.stage.GetClimate().WaveAt(0, 100), CycleGauge("oscillation_4y")->Value());
+    const double first = CycleGauge("oscillation_4y")->Value();
+    rig.Step(500);
+    EXPECT_EQ(WaveAt(set.cycles[0u], 500), CycleGauge("oscillation_4y")->Value());
+    EXPECT_NE(first, CycleGauge("oscillation_4y")->Value());
+}
+
+TEST(ClimateCyclesObs, AReloadThatRemovesACycleUnregistersItsGauge)
+{
+    QRig rig;
+    rig.Step(0);
+    ASSERT_NE(nullptr, CycleGauge("ice_age_40y"));
+    rig.data.text = DataWithoutIceAge();
+    ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+    EXPECT_NE(nullptr, CycleGauge("ice_age_40y")) << "applied at Capture, not at the call";
+    rig.Step(7);
+    EXPECT_EQ(1u, rig.stage.ClimateCycleCount());
+    EXPECT_EQ(nullptr, CycleGauge("ice_age_40y")) << "a removed cycle leaves no stale gauge";
+    ASSERT_NE(nullptr, CycleGauge("oscillation_4y"));
+    EXPECT_EQ(rig.stage.GetClimate().WaveAt(0, 7), CycleGauge("oscillation_4y")->Value());
+}
+
+TEST(ClimateCyclesObs, AFailedReloadKeepsTheGaugesAndABadFirstLoadRegistersNone)
+{
+    {
+        QRig rig;
+        rig.Step(0);
+        rig.data.text = BadData();
+        ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+        rig.Step(7);
+        EXPECT_NE(nullptr, CycleGauge("oscillation_4y"));
+        EXPECT_NE(nullptr, CycleGauge("ice_age_40y"));
+    }
+    EXPECT_EQ(nullptr, CycleGauge("oscillation_4y")) << "the stage unregisters its gauges when it is destroyed";
+    {
+        QRig rig;
+        rig.data.text = BadData();
+        EXPECT_EQ(ClimateCycleLoadStatus::Invalid, rig.stage.LoadClimateCycles(rig.data, rig.sidecar, "climate_cycles.json"));
+        EXPECT_EQ(nullptr, CycleGauge("oscillation_4y"));
+        EXPECT_EQ(nullptr, CycleGauge("ice_age_40y"));
+    }
+}
+
+TEST(ClimateCyclesObs, LoadReloadAndEachRuntimeChangeLogOneInfo)
+{
+    QRig rig;
+    rig.Step(0);
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "climate cycles loaded"));
+    ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+    rig.Step(7);
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "climate cycles reloaded"));
+
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "oscillation_4y")));
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Enable, "oscillation_4y")));
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Pin, "oscillation_4y", 10)));
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Unpin, "oscillation_4y")));
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Start, "oscillation_4y", 20)));
+    EXPECT_EQ(0u, rig.Log().Count(LogLevel::kInfo, "climate cycle 'oscillation_4y'")) << "nothing logs until the Capture applies it";
+    rig.Step(14);
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "' disabled"));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "' enabled"));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "' pinned"));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "' unpinned"));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kInfo, "' start set"));
+    EXPECT_EQ(5u, rig.Log().Count(LogLevel::kInfo, "climate cycle 'oscillation_4y'"));
+}
+
+TEST(ClimateCyclesObs, AChangeForACycleAReloadRemovedLogsOneWarningAtApplyAndNoInfo)
+{
+    QRig rig;
+    rig.Step(0);
+    rig.data.text = DataWithoutIceAge();
+    ASSERT_TRUE(rig.stage.QueueReloadClimateCycles());
+    ASSERT_TRUE(rig.stage.QueueCycleChange(Chg(CycleChange::Kind::Disable, "ice_age_40y")));   // valid when queued
+    rig.Step(7);   // the reload applies first and takes the cycle away
+    EXPECT_EQ(0u, rig.Log().Count(LogLevel::kInfo, "' disabled"));
+    EXPECT_EQ(1u, rig.Log().Count(LogLevel::kWarning, "not applied: no such active cycle"));
+    EXPECT_EQ(1u, rig.stage.GetClimate().GetCycleCount());
+    EXPECT_TRUE(rig.State(0).enabled);
 }

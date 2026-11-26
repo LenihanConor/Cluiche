@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaDeferredStep/IStepLauncher.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
@@ -38,6 +39,16 @@ typedef WorldStep::WorldStepStageBase<Draoi::HexWorld::Weather::WeatherSimulatio
 constexpr const char* kLogChannel = "WTH";
 constexpr uint32_t kDefaultSpinupWeeks = 52;
 constexpr uint32_t kMaxRegionCells = 65536;   // bound on one region forcing's cell list
+
+// A runtime change to one climate cycle, queued through WeatherStage::QueueCycleChange and applied at the next Capture.
+// Start sets the cycle's phase_days to `value` (reduced modulo its period); Pin pins it at `value` phase days (reduced the same way).
+struct CycleChange
+{
+    typedef CycleChangeKind Kind;
+    Kind kind = Kind::Enable;
+    Dia::Core::StringCRC id;
+    uint32_t value = 0;
+};
 
 // Where the stage reads the world from. The module adapts WorldGenerationModule; tests hand-build terrain.
 // SimPU only. Fills `view` (width, height, present; revision is pre-set by the caller) and `terrain`; false = no world.
@@ -217,6 +228,16 @@ public:
     // Binds `working` to the climate: Initialise (start spec, world seed) once per (sim, world revision, epoch), then
     // SetClimate. No cycles loaded = SetClimate(nullptr). Called at the top of CaptureSim, so before the week's Capture.
     void BindClimate(Draoi::HexWorld::Weather::WeatherSimulation& working);
+    // A drained kCycleChange: binds first (so a change queued before the first Capture still lands on an initialised set), maps to the
+    // ClimateCycles mutators, one Info on success, one Warning when the cycle is gone (a reload removed it since the call).
+    void ApplyCycleChange(Draoi::HexWorld::Weather::WeatherSimulation& working, const WeatherEntry& entry);
+    // One gauge per cycle, cow.weather.cycle.<id>.wave, rebuilt whenever the loaded set changes (RegisterCycleGauges) and written once
+    // per Capture on SimPU (WriteCycleGauges). A removed cycle's gauge is unregistered, so none goes stale.
+    void RegisterCycleGauges();
+    void UnregisterCycleGauges();
+    void WriteCycleGauges(uint32_t day);
+    std::vector<Dia::Core::StringCRC> cycleGaugeNames;
+    std::vector<Dia::Observation::Metric::Gauge*> cycleGauges;
 
     IBiomeSeasonalBaseline* baselineProvider = nullptr;
     IHydrologyInputsProvider* hydrologyProvider = nullptr;
@@ -290,6 +311,7 @@ public:
         hooks.Invalidate();   // a running spin-up job sees it between weeks, so the base joins promptly
         WaitForPoolJobs();
         DrainLauncherTokens();
+        hooks.UnregisterCycleGauges();
     }
 
     // Polls the spin-up slot (base) and then releases the launcher tokens of finished capped spin-ups. SimPU only.
@@ -352,6 +374,10 @@ public:
     // The cow.weather.records command is single-target (the kinds file), so no command is registered for this; the weather-debug
     // plan adds the `reload target:cycles` params action over this queue entry.
     bool QueueReloadClimateCycles();
+    // Queues one runtime change to a cycle (enable, disable, pin, unpin, start), applied at the next Capture, never mid-Run. False
+    // (one Warning, nothing queued) for an unknown cycle id, no loaded cycles or a full queue. A Pin/Start value at or past the cycle's
+    // period is reduced modulo the period with one Warning. A good reload resets the runtime changes to the start spec.
+    bool QueueCycleChange(const CycleChange& change);
     // The module's parsed `climate` config block (start spec and file). Set before the first world; read at Capture.
     void SetClimateConfig(const Draoi::HexWorld::Weather::ClimateConfig& config) { hooks.climateConfig = config; ++hooks.climateEpoch; }
     const Draoi::HexWorld::Weather::ClimateConfig& GetClimateConfig() const { return hooks.climateConfig; }

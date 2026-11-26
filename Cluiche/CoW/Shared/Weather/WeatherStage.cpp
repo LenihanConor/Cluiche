@@ -8,6 +8,7 @@
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaDeferredStep/IDeferredStep.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
@@ -225,7 +226,85 @@ void WeatherHooks::CaptureSim(WeatherSimulation& working, WeatherLatch& latch)
     working.Capture(latch.params, latch.season, latch.weekOfYear, *registry, baseline, latch.hydro, latch.influences);
     // The week's climate offsets are latched here, on SimPU, with the rest of the capture, at the day of this Capture
     // (lastCaptureDay, set by LatchInputs). Run reads only the latched arrays, never `climate`. No climate = a no-op.
-    working.LatchClimate(lastCaptureDay);
+    {
+        DIA_TRACE_ZONE("WeatherStage::LatchClimate", Dia::Observation::Trace::Category::kNone);
+        working.LatchClimate(lastCaptureDay);
+    }
+    WriteCycleGauges(lastCaptureDay);
+}
+
+void WeatherHooks::UnregisterCycleGauges()
+{
+    auto& metrics = Dia::Observation::Metric::MetricRegistry::Instance();
+    for (const Dia::Core::StringCRC& name : cycleGaugeNames) { metrics.Unregister(name); }
+    cycleGaugeNames.clear();
+    cycleGauges.clear();
+}
+
+void WeatherHooks::RegisterCycleGauges()
+{
+    static const Dia::Observation::Metric::MetricInfo kWaveInfo{ "Climate cycle wave", "Wave of one climate cycle at the last Capture, -1 to 1", "ratio" };
+    UnregisterCycleGauges();   // a removed cycle leaves no stale gauge
+    auto& metrics = Dia::Observation::Metric::MetricRegistry::Instance();
+    for (uint32_t i = 0; i < climateSet.cycles.Size(); ++i)
+    {
+        char name[96];
+        std::snprintf(name, sizeof(name), "cow.weather.cycle.%s.wave", climateSet.cycles[i].idText);
+        const Dia::Core::StringCRC crc(name);
+        Dia::Observation::Metric::Gauge* gauge = metrics.RegisterGauge(crc, kWaveInfo);
+        if (gauge == nullptr)
+        {
+            DIA_LOG_WARNING(kLogChannel, "WTH: wave gauge for climate cycle '%s' could not be registered", climateSet.cycles[i].idText);
+            continue;
+        }
+        cycleGaugeNames.push_back(crc);
+        cycleGauges.push_back(gauge);
+    }
+}
+
+// SimPU, at Capture right after the latch. Index i of the gauges is index i of the loaded set, which is index i of the runtime object
+// once it is bound; an unbound or failed-to-initialise runtime (different cycle count) writes nothing.
+void WeatherHooks::WriteCycleGauges(uint32_t day)
+{
+    if (cycleGauges.empty() || climate.GetCycleCount() != climateSet.cycles.Size()) { return; }
+    for (uint32_t i = 0; i < cycleGauges.size() && i < climate.GetCycleCount(); ++i)
+    {
+        cycleGauges[i]->Set(climate.WaveAt(i, day));
+    }
+}
+
+void WeatherHooks::ApplyCycleChange(WeatherSimulation& working, const WeatherEntry& entry)
+{
+    BindClimate(working);
+    const Dia::Core::StringCRC id(entry.key);
+    bool ok = false;
+    const char* what = "changed";
+    switch (entry.cycleKind)
+    {
+    case CycleChangeKind::Enable:  ok = climate.SetEnabled(id, true);  what = "enabled"; break;
+    case CycleChangeKind::Disable: ok = climate.SetEnabled(id, false); what = "disabled"; break;
+    case CycleChangeKind::Pin:     ok = climate.Pin(id, entry.cycleValue); what = "pinned"; break;
+    case CycleChangeKind::Unpin:   ok = climate.Unpin(id); what = "unpinned"; break;
+    case CycleChangeKind::Start:
+        what = "start set";
+        for (uint32_t i = 0; i < climate.GetCycleCount(); ++i)
+        {
+            if (Dia::Core::StringCRC(climate.GetIdText(i)) != id) { continue; }
+            Draoi::HexWorld::Weather::ClimatePhaseState state = climate.GetPhaseState(i);
+            const uint32_t period = climate.GetPeriodDays(i);
+            state.phaseDays = period > 0 ? entry.cycleValue % period : entry.cycleValue;
+            climate.RestorePhaseState(state);
+            ok = true;
+            break;
+        }
+        break;
+    }
+    if (!ok)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: queued cycle change for '%s' not applied: no such active cycle", entry.key);
+        return;
+    }
+    DIA_LOG_INFO(kLogChannel, "WTH: climate cycle '%s' %s (value %u)", entry.key, what, static_cast<unsigned>(entry.cycleValue));
 }
 
 void WeatherHooks::BindClimate(WeatherSimulation& working)
@@ -325,6 +404,9 @@ void WeatherHooks::ApplyEntry(WeatherSimulation& working, WeatherLatch&, const W
         break;
     case EntryKind::kClearWindOverrides:
         working.ClearWindOverrides();
+        break;
+    case EntryKind::kCycleChange:
+        ApplyCycleChange(working, entry);
         break;
     default:
         break;
@@ -932,6 +1014,7 @@ Draoi::HexWorld::Weather::ClimateCycleLoadStatus WeatherStage::LoadClimateCycles
         {
             mClimateError.clear();
             DIA_LOG_INFO(kLogChannel, "WTH: climate cycles file '%s' not found (%s); no climate cycles", mClimateFile.c_str(), readError.c_str());
+            hooks.RegisterCycleGauges();   // the set is empty: unregisters any earlier gauges
             return ClimateCycleLoadStatus::Missing;
         }
         cerr.file = Dia::Core::Containers::String256(mClimateFile.c_str());
@@ -942,9 +1025,11 @@ Draoi::HexWorld::Weather::ClimateCycleLoadStatus WeatherStage::LoadClimateCycles
         mClimateError.clear();
         DIA_LOG_INFO(kLogChannel, "WTH: climate cycles loaded (%u cycles from '%s')", static_cast<unsigned>(hooks.climateSet.cycles.Size()),
                      mClimateFile.c_str());
+        hooks.RegisterCycleGauges();
         return ClimateCycleLoadStatus::Loaded;
     }
     hooks.climateSet.cycles.RemoveAll();
+    hooks.RegisterCycleGauges();
     mClimateError = cerr.Message().AsCStr();
     FailStage(cerr.path.AsCStr()[0] != '\0' ? cerr.path.AsCStr() : "file", static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
     DIA_LOG_ERROR(kLogChannel, "WTH: climate cycles fault: %s (file '%s', path '%s'); stage is Failing, no active cycles",
@@ -956,6 +1041,38 @@ bool WeatherStage::QueueReloadClimateCycles()
 {
     WeatherEntry entry;
     entry.kind = EntryKind::kReloadClimate;
+    return Push(entry, false);
+}
+
+bool WeatherStage::QueueCycleChange(const CycleChange& change)
+{
+    const Draoi::HexWorld::Weather::ClimateCycleSet& set = hooks.climateSet;
+    const char* idText = change.id.AsChar();
+    const Draoi::HexWorld::Weather::ClimateCycleDef* def = nullptr;
+    for (uint32_t i = 0; i < set.cycles.Size(); ++i)
+    {
+        if (set.cycles[i].id == change.id) { def = &set.cycles[i]; break; }
+    }
+    if (def == nullptr || std::strlen(idText) >= kEntryKeyCapacity)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: cycle change refused: unknown cycle id '%s' (%u cycles loaded)", idText,
+                        static_cast<unsigned>(set.cycles.Size()));
+        return false;
+    }
+    uint32_t value = change.value;
+    const bool usesValue = change.kind == CycleChangeKind::Pin || change.kind == CycleChangeKind::Start;
+    if (usesValue && def->periodDays > 0 && value >= def->periodDays)
+    {
+        const uint32_t reduced = value % def->periodDays;
+        DIA_LOG_WARNING(kLogChannel, "WTH: cycle change for '%s': value %u reduced to %u (period %u days)", idText,
+                        static_cast<unsigned>(value), static_cast<unsigned>(reduced), static_cast<unsigned>(def->periodDays));
+        value = reduced;
+    }
+    WeatherEntry entry;
+    entry.kind = EntryKind::kCycleChange;
+    std::snprintf(entry.key, sizeof(entry.key), "%s", idText);
+    entry.cycleKind = change.kind;
+    entry.cycleValue = value;
     return Push(entry, false);
 }
 
@@ -990,6 +1107,7 @@ void WeatherStage::ReloadClimate()
         mClimateError.clear();
         RecoverStage(static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
         ++hooks.climateEpoch;   // the weights and start phases are rebuilt at this Capture, before the week latches
+        hooks.RegisterCycleGauges();   // a cycle the new file removed loses its gauge; an added one gains one
         DIA_LOG_INFO(kLogChannel, "WTH: climate cycles reloaded (%u cycles)", static_cast<unsigned>(hooks.climateSet.cycles.Size()));
         return;
     }
