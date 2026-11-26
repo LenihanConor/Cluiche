@@ -36,6 +36,15 @@ inline ClimateCycleDef MakeLatitudeCycle(const char* name, uint32_t period, floa
     return d;
 }
 
+inline ClimateCycleDef MakeCoastInlandCycle(const char* name, uint32_t period, float ampTemperature, float coast, float inland)
+{
+    ClimateCycleDef d = MakeSineCycle(name, period, ampTemperature);
+    d.pattern.type = CyclePatternType::CoastInland;
+    d.pattern.a = coast;
+    d.pattern.b = inland;
+    return d;
+}
+
 inline ClimateCycleDef MakeRegionsCycle(const char* name, uint32_t period, float ampTemperature, float weight,
                                         std::initializer_list<uint16_t> regionIds)
 {

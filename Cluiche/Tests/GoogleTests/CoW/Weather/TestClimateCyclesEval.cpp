@@ -255,3 +255,101 @@ TEST(ClimateCyclesEval, WaveAtAndPhaseAtMatchTheFreeFunctionsOnTheRuntimeState)
     d.pinnedPhaseDays = 3;
     EXPECT_EQ(c.WaveAt(0, 500), WaveAt(d, 500));
 }
+
+// ---- Coldness (AC 30): (Tmax - T) / (Tmax - Tmin) over the enabled cycles' temperature terms ----
+
+TEST(ClimateCyclesColdness, Ac30DefaultWarmStartIsZeroAtDayZeroForEveryCell)
+{
+    // oscillation_4y is at wave +1 with positive amplitude: it contributes its maximum (Tmax term == T term).
+    // ice_age_40y is at wave 0 with negative amplitude -0.12: its maximum contribution is amp * w * 0 = 0 == T term.
+    // So T == Tmax in every cell and coldness is 0.
+    const ClimateCycles c = Make(DefaultCycles());
+    ASSERT_GT(c.GetCellCount(), 0u);
+    for (uint32_t cell = 0; cell < c.GetCellCount(); ++cell) { EXPECT_NEAR(c.Coldness(cell, 0), 0.0f, 1e-6) << "cell " << cell; }
+}
+
+TEST(ClimateCyclesColdness, Ac30EveryCyclePinnedAtItsColdestWaveIsOne)
+{
+    // oscillation_4y pinned at u = 0.5 (wave -1, positive amp = minimum); ice_age_40y pinned at its peak u = 0.6
+    // (wave 1, negative amp = minimum, up to float rounding of the 0.6 keyframe).
+    ClimateCycles c = Make(DefaultCycles());
+    ASSERT_TRUE(c.Pin(StringCRC("oscillation_4y"), 728));
+    ASSERT_TRUE(c.Pin(StringCRC("ice_age_40y"), 8736));
+    for (uint32_t cell = 0; cell < c.GetCellCount(); ++cell) { EXPECT_NEAR(c.Coldness(cell, 0), 1.0f, 1e-5) << "cell " << cell; }
+}
+
+TEST(ClimateCyclesColdness, Ac30AlwaysInUnitRangeOverDaysAndCells)
+{
+    ClimateCycleSet s = DefaultCycles();
+    s.cycles.Add(WT::MakeLatitudeCycle("lat", 97, 0.08f, 0.3f, 1.0f));
+    s.cycles.Add(WT::MakeSineCycle("neg", 31, -0.05f));
+    const ClimateCycles c = Make(s);
+    for (uint64_t day = 0; day < 30000; day += 173)
+    {
+        for (uint32_t cell = 0; cell < c.GetCellCount(); ++cell)
+        {
+            const float v = c.Coldness(cell, day);
+            EXPECT_GE(v, 0.0f) << "day " << day << " cell " << cell;
+            EXPECT_LE(v, 1.0f) << "day " << day << " cell " << cell;
+        }
+    }
+}
+
+TEST(ClimateCyclesColdness, Ac30SingleZeroAmplitudeCycleIsZero)
+{
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("flat", 100, 0.0f));   // Tmax == Tmin == 0
+    const ClimateCycles c = Make(s);
+    for (uint64_t day = 0; day < 100; day += 7) { EXPECT_EQ(c.Coldness(0, day), 0.0f); }
+}
+
+TEST(ClimateCyclesColdness, Ac30AllCyclesDisabledIsZero)
+{
+    ClimateCycles c = Make(DefaultCycles());
+    c.DisableAll();
+    for (uint32_t cell = 0; cell < c.GetCellCount(); ++cell) { EXPECT_EQ(c.Coldness(cell, 12345), 0.0f); }
+}
+
+TEST(ClimateCyclesColdness, Ac30DisabledCycleIsLeftOutOfTheRange)
+{
+    // Only the SINE "a" (amp 0.2, weight 1) is enabled: Tmax = 0.2, Tmin = -0.2. Day 25 of 100 is wave 0: coldness 0.5.
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("a", 100, 0.2f));
+    s.cycles.Add(WT::MakeSineCycle("b", 100, 5.0f));
+    ClimateCycles c = Make(s);
+    ASSERT_TRUE(c.SetEnabled(StringCRC("b"), false));
+    EXPECT_NEAR(c.Coldness(0, 25), 0.5f, 1e-6);
+}
+
+TEST(ClimateCyclesColdness, Ac30NegativeKeyframeAndPositiveSineTogether)
+{
+    // sine amp +0.1 (contributes -0.1..+0.1); keyframe values 0.2..1.0 with amp -0.2 (contributes -0.2..-0.04).
+    // Tmin = -0.3, Tmax = 0.06. Sine pinned at u = 0 (+0.1), keyframe pinned at u = 0.5 (value 1 -> -0.2): T = -0.1.
+    // coldness = (0.06 + 0.1) / 0.36.
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("s", 100, 0.1f));
+    ClimateCycleDef k = WT::MakeSineCycle("k", 100, -0.2f);
+    k.shape = CycleShape::Keyframe;
+    const CycleKeyframe pts[] = { { 0.0f, 0.2f }, { 0.5f, 1.0f }, { 1.0f, 0.2f } };
+    for (const CycleKeyframe& p : pts) { k.keyframes.Add(p); }
+    s.cycles.Add(k);
+    ClimateCycles c = Make(s);
+    ASSERT_TRUE(c.Pin(StringCRC("s"), 0));
+    ASSERT_TRUE(c.Pin(StringCRC("k"), 50));
+    EXPECT_NEAR(c.Coldness(0, 0), 0.16f / 0.36f, 1e-5);
+
+    // Keyframe at u = 0 (value 0.2 -> -0.04) with the sine at +0.1: T = 0.06 = Tmax, coldness 0.
+    ASSERT_TRUE(c.Pin(StringCRC("k"), 0));
+    EXPECT_NEAR(c.Coldness(0, 0), 0.0f, 1e-6);
+}
+
+TEST(ClimateCyclesColdness, Ac30IsDeterministicAndOutOfRangeCellIsZero)
+{
+    const ClimateCycles c = Make(DefaultCycles());
+    for (uint32_t cell = 0; cell < c.GetCellCount(); ++cell)
+    {
+        EXPECT_EQ(c.Coldness(cell, 4321), c.Coldness(cell, 4321));
+    }
+    EXPECT_EQ(c.Coldness(c.GetCellCount(), 4321), 0.0f);
+    EXPECT_EQ(c.Coldness(0xFFFFFFFFu, 0), 0.0f);
+}

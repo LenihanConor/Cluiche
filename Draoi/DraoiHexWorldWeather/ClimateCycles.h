@@ -79,7 +79,8 @@ public:
     // Copies the set, applies the start spec, and computes per-cell pattern weights once. False (and nothing changes,
     // a warning is logged naming the offending id) when the terrain is inconsistent, a REGIONS cycle has no regionOfCell
     // (or one of the wrong size), or lists a region id absent from regionOfCell.
-    // COAST_INLAND weights are not implemented yet (weight 1 everywhere).
+    // COAST_INLAND weight = coast + (inland - coast) * clamp(d / 6, 0, 1), d = step distance to the nearest water
+    // source (unreached cells get inland).
     bool Initialise(const ClimateCycleSet& set, const WeatherTerrain& terrain, const ClimateStartSpec& start,
                     uint64_t worldSeed, const Dia::Core::Containers::DynamicArray<uint16_t>* regionOfCell = nullptr);
 
@@ -92,6 +93,10 @@ public:
     // `out` is sized by the caller (ClimateOffsets::Resize(GetCellCount())). Allocates nothing. With no enabled cycle,
     // out.active is false and the arrays are not written.
     void Evaluate(uint64_t day, ClimateOffsets& out) const;
+
+    // 0 (warmest) .. 1 (coldest) for hydrology spin-up: (Tmax - T) / (Tmax - Tmin) over the enabled cycles' temperature
+    // terms (pins honoured, Evaluate clamps not applied). 0 when Tmax == Tmin or the cell is out of range.
+    float Coldness(uint32_t cell, uint64_t day) const;
 
     // Mutators: false (a warning logged, warning counter bumped) on an unknown id.
     bool SetEnabled(Dia::Core::StringCRC id, bool enabled);

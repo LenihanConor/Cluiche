@@ -3,8 +3,13 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DiaPathfinding/GridSearch.h>
+#include <DiaPathfinding/HexNeighbours.h>
+
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 namespace Draoi {
 namespace HexWorld {
@@ -133,6 +138,26 @@ bool ClimateCycles::Initialise(const ClimateCycleSet& set, const WeatherTerrain&
     mWeights.Reserve(stored * n);
     mWeightOffset.RemoveAll();
 
+    // Step distance to the nearest water-source cell, computed once when any cycle is COAST_INLAND (shape as
+    // ResolveInlandDirectionFromWater). Unreached cells keep kUnreached and take the inland weight.
+    std::vector<uint32_t> waterSteps;
+    for (uint32_t i = 0; i < mSet.cycles.Size(); ++i)
+    {
+        if (mSet.cycles[i].pattern.type != CyclePatternType::CoastInland) { continue; }
+        const Dia::Geometry2D::HexTopology topology(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
+        std::vector<Dia::Pathfinding::StepSeed> seeds;
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            if (terrain.waterSource[c] != WaterSource::None) { seeds.push_back({ c, 0u, 0u }); }
+        }
+        waterSteps.assign(static_cast<size_t>(n) + 1, Dia::Pathfinding::kUnreached);
+        const Dia::Pathfinding::HexNeighbours graph(topology);
+        Dia::Pathfinding::GridSearchScratch scratch;
+        Dia::Pathfinding::MultiSourceSteps(graph, seeds.data(), static_cast<uint32_t>(seeds.size()),
+                                           [](uint32_t) { return true; }, n, waterSteps.data(), nullptr, scratch);
+        break;
+    }
+
     for (uint32_t i = 0; i < mSet.cycles.Size(); ++i)
     {
         const CyclePattern& p = mSet.cycles[i].pattern;
@@ -144,8 +169,16 @@ bool ClimateCycles::Initialise(const ClimateCycleSet& set, const WeatherTerrain&
         mWeightOffset.Add(mWeights.Size());
         for (uint32_t c = 0; c < n; ++c)
         {
-            float w = 1.0f;   // TODO task 8: CoastInland weights (1 everywhere until then)
-            if (p.type == CyclePatternType::Latitude)
+            float w = 1.0f;
+            if (p.type == CyclePatternType::CoastInland)
+            {
+                const uint32_t steps = waterSteps[c];
+                const float t = (steps == Dia::Pathfinding::kUnreached)
+                    ? 1.0f
+                    : static_cast<float>(ClampD(static_cast<double>(steps) / 6.0, 0.0, 1.0));
+                w = p.a + (p.b - p.a) * t;
+            }
+            else if (p.type == CyclePatternType::Latitude)
             {
                 w = p.a + (p.b - p.a) * terrain.latitude[c];
             }
@@ -216,6 +249,39 @@ void ClimateCycles::Evaluate(uint64_t day, ClimateOffsets& out) const
         out.evapMultiplier[c] = static_cast<float>(ClampD(1.0 + se, 0.25, 2.0));
         out.windShift[c]      = static_cast<float>(ClampD(sw, -0.25, 0.25));
     }
+}
+
+float ClimateCycles::Coldness(uint32_t cell, uint64_t day) const
+{
+    if (cell >= mCellCount) { return 0.0f; }
+
+    double t = 0.0, tMin = 0.0, tMax = 0.0;
+    for (uint32_t i = 0; i < mSet.cycles.Size(); ++i)
+    {
+        const ClimateCycleDef& d = mSet.cycles[i];
+        if (!d.enabled) { continue; }
+        const double w = (mWeightOffset[i] == kNoWeights) ? 1.0 : static_cast<double>(mWeights[mWeightOffset[i] + cell]);
+        const double amp = static_cast<double>(d.amplitude.temperature);
+
+        double lo = -1.0, hi = 1.0;
+        if (d.shape == CycleShape::Keyframe)
+        {
+            lo = 0.0; hi = 0.0;
+            for (uint32_t k = 0; k < d.keyframes.Size(); ++k)
+            {
+                const double v = static_cast<double>(d.keyframes[k].value);
+                if (k == 0 || v < lo) { lo = v; }
+                if (k == 0 || v > hi) { hi = v; }
+            }
+        }
+        t += amp * w * ::Draoi::HexWorld::Weather::WaveAt(d, day);
+        const double c1 = amp * w * lo;
+        const double c2 = amp * w * hi;
+        tMin += (c1 < c2) ? c1 : c2;
+        tMax += (c1 < c2) ? c2 : c1;
+    }
+    if (!(tMax > tMin)) { return 0.0f; }
+    return static_cast<float>(ClampD((tMax - t) / (tMax - tMin), 0.0, 1.0));
 }
 
 bool ClimateCycles::SetEnabled(Dia::Core::StringCRC id, bool enabled)

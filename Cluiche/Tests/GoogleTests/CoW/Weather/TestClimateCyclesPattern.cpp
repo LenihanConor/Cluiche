@@ -136,3 +136,84 @@ TEST(ClimateCyclesPattern, Ac12FailedInitialiseChangesNothingAndKeepsPreviousSta
     ASSERT_EQ(before.tempOffset.Size(), after.tempOffset.Size());
     EXPECT_EQ(0, std::memcmp(&before.tempOffset[0u], &after.tempOffset[0u], before.tempOffset.Size() * sizeof(float)));
 }
+
+// ---- COAST_INLAND (AC 12 coast bullet): weight = coast + (inland - coast) * clamp(d / 6, 0, 1) ----
+
+namespace
+{
+    // 10 x 1 row: only column 0 is water, so the step distance of column c is c (hex neighbours E/W on a single row).
+    WeatherTerrain CoastRow()
+    {
+        WT::HexTerrainOptions o;
+        o.waterColumns = 1;
+        return WT::MakeHexTerrain(10, 1, o);
+    }
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandWaterCellGetsCoastWeight)
+{
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 1.0f, 0.4f)), CoastRow(), ClimateStartSpec(), 1));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    EXPECT_FLOAT_EQ(w[0], 1.0f);   // d = 0
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandWeightIsLinearInStepDistance)
+{
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 1.0f, 0.4f)), CoastRow(), ClimateStartSpec(), 1));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    for (uint32_t col = 0; col < 6; ++col)
+    {
+        EXPECT_NEAR(w[col], 1.0f + (0.4f - 1.0f) * (static_cast<float>(col) / 6.0f), 1e-6) << "col " << col;
+    }
+    EXPECT_NEAR(w[3], 0.7f, 1e-6);   // d = 3: midpoint of 1.0 and 0.4
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandWeightIsInlandFromSixStepsOut)
+{
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 1.0f, 0.4f)), CoastRow(), ClimateStartSpec(), 1));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    for (uint32_t col = 6; col < 10; ++col) { EXPECT_FLOAT_EQ(w[col], 0.4f) << "col " << col; }   // d = 6..9
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandUsesNearestOfSeveralWaterCells)
+{
+    WeatherTerrain t = CoastRow();
+    t.waterSource[9] = Draoi::HexWorld::WaterSource::Ocean;   // water at both ends: d(col) = min(col, 9 - col)
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 0.0f, 1.0f)), t, ClimateStartSpec(), 1));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    EXPECT_FLOAT_EQ(w[9], 0.0f);
+    EXPECT_NEAR(w[8], 1.0f / 6.0f, 1e-6);    // d = 1
+    EXPECT_NEAR(w[6], 3.0f / 6.0f, 1e-6);    // d = 3
+    EXPECT_NEAR(w[4], 4.0f / 6.0f, 1e-6);    // d = 4 (from column 0)
+    EXPECT_NEAR(w[5], 4.0f / 6.0f, 1e-6);    // d = 4 (from column 9)
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandCellsOnAMapWithNoWaterGetInland)
+{
+    WT::HexTerrainOptions o;
+    o.waterColumns = 0;
+    const WeatherTerrain t = WT::MakeHexTerrain(4, 3, o);
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 1.0f, 0.4f)), t, ClimateStartSpec(), 1));
+    const float* w = c.CellWeights(0);
+    ASSERT_NE(w, nullptr);
+    for (uint32_t i = 0; i < 12; ++i) { EXPECT_FLOAT_EQ(w[i], 0.4f) << "cell " << i; }
+}
+
+TEST(ClimateCyclesPattern, Ac12CoastInlandWeightScalesTheOffsetPerCell)
+{
+    ClimateCycles c;
+    ASSERT_TRUE(c.Initialise(SetOf(WT::MakeCoastInlandCycle("ci", 100, 0.2f, 1.0f, 0.5f)), CoastRow(), ClimateStartSpec(), 1));
+    const ClimateOffsets o = EvalDay0(c);
+    EXPECT_NEAR(o.tempOffset[0], 0.2f, 1e-6);    // coast
+    EXPECT_NEAR(o.tempOffset[3], 0.15f, 1e-6);   // midpoint weight 0.75
+    EXPECT_NEAR(o.tempOffset[8], 0.1f, 1e-6);    // inland
+}
