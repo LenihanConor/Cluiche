@@ -194,6 +194,7 @@ private:
     std::string mClimateDataPath, mClimateSidecarPath;
     Weather::IWeatherSidecarSource* mClimateData = nullptr;      // borrowed (injected)
     Weather::IWeatherSidecarSource* mClimateSidecar = nullptr;   // borrowed (injected)
+    std::unique_ptr<Weather::IWeatherSidecarSource> mKindsOwnedData, mKindsOwnedSidecar;   // production kinds sources; the stage keeps pointers for reloads
     std::unique_ptr<Weather::IWeatherSidecarSource> mClimateOwnedData, mClimateOwnedSidecar;   // production sources; the stage keeps pointers for reloads
     Draoi::HexWorld::Weather::ClimateConfig mClimateConfig;
     std::vector<Json::Value> mPacks;          // injected

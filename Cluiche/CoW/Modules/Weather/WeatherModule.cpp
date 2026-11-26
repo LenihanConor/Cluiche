@@ -751,15 +751,16 @@ void WeatherModule::RefreshDebugStats()
 // A fault fails the stage (Failing, no fallback); the module itself still starts.
 void WeatherModule::TryLoadInfluenceKinds()
 {
-    RefSidecarSource dataRef("json.influence_kinds");
-    RefSidecarSource sidecarRef("json.influence_kinds_schema");
     Weather::IWeatherSidecarSource* data = mKindsData;
     Weather::IWeatherSidecarSource* sidecar = mKindsSidecar;
     if (data == nullptr || sidecar == nullptr)
     {
         if (mUseTestHosts) { return; }
-        data = &dataRef;
-        sidecar = &sidecarRef;
+        // The stage keeps these pointers for later reloads, so they must outlive this call: module-owned, not stack locals.
+        mKindsOwnedData = std::make_unique<RefSidecarSource>("json.influence_kinds");
+        mKindsOwnedSidecar = std::make_unique<RefSidecarSource>("json.influence_kinds_schema");
+        data = mKindsOwnedData.get();
+        sidecar = mKindsOwnedSidecar.get();
     }
     mStage.LoadInfluenceKinds(*data, *sidecar, "influence_kinds.json");
 }
