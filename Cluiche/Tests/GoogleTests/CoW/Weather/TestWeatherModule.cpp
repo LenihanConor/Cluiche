@@ -331,15 +331,16 @@ TEST(WeatherModuleConfig, MalformedOrWrongTypedKeysAreConfigErrors)
     }
 }
 
-TEST(WeatherModuleConfig, ClimateBlockIsAcceptedAndIgnoredWithOneInfoLog)
+TEST(WeatherModuleConfig, ClimateBlockIsParsedIntoTheClimateConfig)
 {
-    LogCapture logs;
+    // Climate cycles are built (F8): the block is parsed, no longer ignored. The deeper cases live in TestClimateCyclesSpinup.cpp.
     WeatherProbe module(StringCRC("WeatherModule"));
     module.CallConfigure("{\"climate\":{\"file\":\"x.json\",\"start\":\"warm\"},\"spinup_weeks\":10}");
     EXPECT_TRUE(module.ConfigOk());
-    EXPECT_TRUE(module.ClimateConfigIgnored());
+    EXPECT_TRUE(module.GetClimateConfig().present);
+    EXPECT_STREQ("x.json", module.GetClimateConfig().file.AsCStr());
+    EXPECT_TRUE(module.GetClimateConfig().hasStart);
     EXPECT_EQ(10u, module.ConfiguredSpinupWeeks());
-    EXPECT_EQ(1u, logs.Count(LogLevel::kInfo, "climate"));
 }
 
 TEST(WeatherModuleConfig, ConfiguredSpinupWeeksDrivesTheSpinUpLength)

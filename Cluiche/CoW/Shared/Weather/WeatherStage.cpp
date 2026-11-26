@@ -198,6 +198,7 @@ void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& lat
 void WeatherHooks::CaptureSim(WeatherSimulation& working, WeatherLatch& latch)
 {
     DIA_TRACE_ZONE("WeatherStage::Capture", Dia::Observation::Trace::Category::kNone);
+    BindClimate(working);   // before the week's Capture: SetClimate is legal only with no step in flight
     const Draoi::HexWorld::Weather::SeasonalBaselineInput* baseline = nullptr;
     if (baselineProvider != nullptr)
     {
@@ -222,6 +223,44 @@ void WeatherHooks::CaptureSim(WeatherSimulation& working, WeatherLatch& latch)
         if (reportDegraded) { reportDegraded(kCauseFallbackBaseline); }
     }
     working.Capture(latch.params, latch.season, latch.weekOfYear, *registry, baseline, latch.hydro, latch.influences);
+    // The week's climate offsets are latched here, on SimPU, with the rest of the capture, at the day of this Capture
+    // (lastCaptureDay, set by LatchInputs). Run reads only the latched arrays, never `climate`. No climate = a no-op.
+    working.LatchClimate(lastCaptureDay);
+}
+
+void WeatherHooks::BindClimate(WeatherSimulation& working)
+{
+    const uint32_t revision = worldView != nullptr ? worldView->revision : 0;
+    if (mClimateBound && mClimateBoundSim == &working && mClimateBoundRevision == revision && mClimateBoundEpoch == climateEpoch)
+    {
+        return;
+    }
+    mClimateBound = true;
+    mClimateBoundSim = &working;
+    mClimateBoundRevision = revision;
+    mClimateBoundEpoch = climateEpoch;
+    if (climateSet.cycles.Size() == 0)
+    {
+        working.SetClimate(nullptr);
+        return;
+    }
+    // AC 21: the preset/bundle spec, then the module config spec, else the default (warm).
+    const Draoi::HexWorld::Weather::ClimateStartSpec* chosen =
+        Draoi::HexWorld::Weather::ChooseStartSpec(presetClimateStart, climateConfig.hasStart ? &climateConfig.start : nullptr);
+    const Draoi::HexWorld::Weather::ClimateStartSpec warm;
+    const uint64_t seed = worldView != nullptr ? worldView->seed : 0;
+    // The world view carries no per-cell regions yet, so a REGIONS cycle cannot initialise (F8 limitation, see the report).
+    if (!climate.Initialise(climateSet, working.Terrain(), chosen != nullptr ? *chosen : warm, seed, nullptr))
+    {
+        working.SetClimate(nullptr);
+        DIA_LOG_WARNING(kLogChannel, "WTH: climate cycles not initialised for world %u: %s; no cycles are active",
+                        static_cast<unsigned>(revision), climate.GetLastError());
+        if (failClimate) { failClimate("init"); }
+        return;
+    }
+    working.SetClimate(&climate);
+    DIA_LOG_INFO(kLogChannel, "WTH: climate cycles initialised for world %u (%u cycles, seed %llu)", static_cast<unsigned>(revision),
+                 static_cast<unsigned>(climate.GetCycleCount()), static_cast<unsigned long long>(seed));
 }
 
 // Runs inside the base's Capture on SimPU, before LatchInputs: a queued set is visible to this step's snapshot.
@@ -527,6 +566,7 @@ bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& r
     if (worldView != nullptr) { bookRevision = worldView->revision; }
     if (record["step_day"].isIntegral()) { lastCaptureDay = static_cast<uint32_t>(record["step_day"].asUInt64()); }
     ++commitCount;
+    ++climateEpoch;   // a restored sim is a new sim: BindClimate runs again at its first Capture
     return true;
 }
 
@@ -570,6 +610,10 @@ WeatherStage::WeatherStage()
     hooks.reportDegraded = [this](const char* cause) { ReportDegradedCause(cause); };
     hooks.clearDegraded = [this]() { ClearDegradedCause(); };
     hooks.reloadKinds = [this]() { mRecords.ApplyReload(); };
+    hooks.reloadClimate = [this]() { ReloadClimate(); };
+    hooks.failClimate = [this](const char* reason) {
+        FailStage(reason, static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
+    };
     mRecords.SetListFn([this]() {
         std::vector<std::string> ids;
         for (uint32_t i = 0; i < hooks.catalogue.Count(); ++i) { ids.push_back(hooks.catalogue.At(i).idText.AsCStr()); }
@@ -849,6 +893,112 @@ Debug::RecordReloadResult WeatherStage::ReloadInfluenceKinds()
     return result;
 }
 
+// Reads both climate files and parses them. false + `error` for an unreadable sidecar or text that is not JSON; a data file
+// that cannot be read at all sets `dataMissing` (the file is optional: no cycles, not an error) and returns false.
+bool WeatherStage::ReadClimateSources(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, Json::Value& dataJson,
+                                      Json::Value& sidecarJson, bool& dataMissing, std::string& error)
+{
+    auto parse = [](const std::string& text, Json::Value& out) {
+        Json::CharReaderBuilder builder;
+        std::string errs;
+        std::istringstream in(text);
+        return Json::parseFromStream(builder, in, &out, &errs);
+    };
+    dataMissing = false;
+    std::string dataText, sidecarText;
+    if (!data.Read(dataText, error)) { dataMissing = true; return false; }
+    if (!sidecar.Read(sidecarText, error)) { error = "sidecar: " + error; return false; }
+    if (!parse(dataText, dataJson)) { error = "not valid JSON"; return false; }
+    if (!parse(sidecarText, sidecarJson)) { error = "sidecar is not valid JSON"; return false; }
+    return true;
+}
+
+Draoi::HexWorld::Weather::ClimateCycleLoadStatus WeatherStage::LoadClimateCycles(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar,
+                                                                                const char* fileName)
+{
+    using namespace Draoi::HexWorld::Weather;
+    mClimateData = &data;
+    mClimateSidecar = &sidecar;
+    mClimateFile = fileName != nullptr ? fileName : "climate_cycles";
+    hooks.climateSet.cycles.RemoveAll();   // strict: a fault leaves no active cycles
+    ++hooks.climateEpoch;
+    Json::Value dataJson, sidecarJson;
+    bool missing = false;
+    std::string readError;
+    ClimateCycleError cerr;
+    if (!ReadClimateSources(data, sidecar, dataJson, sidecarJson, missing, readError))
+    {
+        if (missing)
+        {
+            mClimateError.clear();
+            DIA_LOG_INFO(kLogChannel, "WTH: climate cycles file '%s' not found (%s); no climate cycles", mClimateFile.c_str(), readError.c_str());
+            return ClimateCycleLoadStatus::Missing;
+        }
+        cerr.file = Dia::Core::Containers::String256(mClimateFile.c_str());
+        cerr.reason = Dia::Core::Containers::String256(readError.c_str());
+    }
+    else if (Draoi::HexWorld::Weather::LoadClimateCycles(dataJson, sidecarJson, mClimateFile.c_str(), hooks.climateSet, cerr))
+    {
+        mClimateError.clear();
+        DIA_LOG_INFO(kLogChannel, "WTH: climate cycles loaded (%u cycles from '%s')", static_cast<unsigned>(hooks.climateSet.cycles.Size()),
+                     mClimateFile.c_str());
+        return ClimateCycleLoadStatus::Loaded;
+    }
+    hooks.climateSet.cycles.RemoveAll();
+    mClimateError = cerr.Message().AsCStr();
+    FailStage(cerr.path.AsCStr()[0] != '\0' ? cerr.path.AsCStr() : "file", static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
+    DIA_LOG_ERROR(kLogChannel, "WTH: climate cycles fault: %s (file '%s', path '%s'); stage is Failing, no active cycles",
+                  cerr.reason.AsCStr(), cerr.file.AsCStr(), cerr.path.AsCStr());
+    return ClimateCycleLoadStatus::Invalid;
+}
+
+bool WeatherStage::QueueReloadClimateCycles()
+{
+    WeatherEntry entry;
+    entry.kind = EntryKind::kReloadClimate;
+    return Push(entry, false);
+}
+
+// Applied inside Capture on SimPU (ApplyEntryAlways), before the step latches. Strict (R1): the live set changes only when the
+// file loads whole; any fault keeps the previous set, fails the stage and a later good reload recovers it.
+void WeatherStage::ReloadClimate()
+{
+    using namespace Draoi::HexWorld::Weather;
+    ClimateCycleError cerr;
+    cerr.file = Dia::Core::Containers::String256(mClimateFile.c_str());
+    bool ok = false;
+    if (mClimateData == nullptr || mClimateSidecar == nullptr)
+    {
+        cerr.reason = Dia::Core::Containers::String256("the climate cycles were never loaded, so there is no file to reload");
+    }
+    else
+    {
+        Json::Value dataJson, sidecarJson;
+        bool missing = false;
+        std::string readError;
+        if (!ReadClimateSources(*mClimateData, *mClimateSidecar, dataJson, sidecarJson, missing, readError))
+        {
+            cerr.reason = Dia::Core::Containers::String256(readError.c_str());
+        }
+        else
+        {
+            ok = ReloadClimateCycles(dataJson, sidecarJson, mClimateFile.c_str(), hooks.climateSet, cerr);
+        }
+    }
+    if (ok)
+    {
+        mClimateError.clear();
+        RecoverStage(static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
+        ++hooks.climateEpoch;   // the weights and start phases are rebuilt at this Capture, before the week latches
+        DIA_LOG_INFO(kLogChannel, "WTH: climate cycles reloaded (%u cycles)", static_cast<unsigned>(hooks.climateSet.cycles.Size()));
+        return;
+    }
+    mClimateError = cerr.Message().AsCStr();
+    FailStage(cerr.path.AsCStr()[0] != '\0' ? cerr.path.AsCStr() : "file", static_cast<uint32_t>(::CoW::Weather::CauseCode::kClimateCyclesFault));
+    DIA_LOG_ERROR(kLogChannel, "WTH: climate cycles reload failed: %s (file '%s', path '%s'); previous %u cycles kept, stage is Failing",
+                  cerr.reason.AsCStr(), cerr.file.AsCStr(), cerr.path.AsCStr(), static_cast<unsigned>(hooks.climateSet.cycles.Size()));
+}
+
 bool WeatherStage::RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id)
 {
     Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> live;
@@ -1103,6 +1253,7 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
 
 void WeatherStage::OnWorldFailed()
 {
+    ++hooks.climateEpoch;   // the sims are about to be dropped; a later sim at a reused address must re-bind
     hooks.Invalidate();
     OnWorldGenerationFailed();
 }

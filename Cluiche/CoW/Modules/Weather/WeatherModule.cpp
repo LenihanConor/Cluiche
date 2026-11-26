@@ -47,6 +47,7 @@ public:
         view.present = true;
         view.width = terrain.width;
         view.height = terrain.height;
+        view.seed = world->provenance.seed;   // the seeded climate start reads it
         return true;
     }
     void Hold() override { mWorldGen.HoldGeneration(); }
@@ -144,7 +145,8 @@ void WeatherModule::OnConfigure(const char* configJson)
     mConfigErrorKey.clear();
     mConfigErrorReason.clear();
     mConfigPacks.clear();
-    mClimateIgnored = false;
+    mClimateConfig = Draoi::HexWorld::Weather::ClimateConfig();
+    mStage.SetClimateConfig(mClimateConfig);
     mSidecarGiven = false;
     mDevReloadGiven = false;
     mSidecarRef = "json.weather_parameters_schema";
@@ -224,8 +226,18 @@ void WeatherModule::OnConfigure(const char* configJson)
     }
     if (root.isMember("climate"))
     {
-        mClimateIgnored = true;
-        DIA_LOG_INFO(Weather::kLogChannel, "WTH: WeatherModule 'climate' config accepted and ignored (climate cycles are not built)");
+        // {"file": "...", "start": "warm" | "seeded" | {"<id>": <fraction>}}: an invalid block fails the config naming the key.
+        Draoi::HexWorld::Weather::ClimateConfig parsed;
+        Draoi::HexWorld::Weather::ClimateCycleError cerr;
+        if (!Draoi::HexWorld::Weather::ParseClimateConfig(root["climate"], parsed, cerr))
+        {
+            const std::string key = cerr.path.AsCStr()[0] != '\0' ? cerr.path.AsCStr() : "climate";
+            const std::string reason = cerr.reason.AsCStr();
+            fail(key.c_str(), reason.c_str());
+            return;
+        }
+        mClimateConfig = parsed;
+        mStage.SetClimateConfig(mClimateConfig);
     }
     mStage.SetSpinupWeeks(mSpinupWeeks);
 }
@@ -335,6 +347,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
     if (!mUseTestHosts && mWorldGen != nullptr && mWorldGen->AreBiomesLoaded())
         mStage.SetRegistry(&mWorldGen->GetBiomeRegistry());
     TryLoadInfluenceKinds();
+    TryLoadClimateCycles();
     TryLoadParameters();
     if (!worldStep->RegisterStage(StageId(), mStage))
     {
@@ -430,7 +443,18 @@ void WeatherModule::StartSidecarWatch()
                 kindsPaths[i] = ResolveRef(aliases[i]);
         }
     }
-    if (!mOwnedSource && kindsPaths[0].empty() && kindsPaths[1].empty()) { return; }
+    // The climate cycle files: same rules (explicit paths, else the aliases outside test-hosts runs when the config has the block).
+    std::string climatePaths[2] = { mClimateDataPath, mClimateSidecarPath };
+    if (!mUseTestHosts && mClimateConfig.present)
+    {
+        const std::string dataRef = mClimateConfig.file.AsCStr()[0] != '\0' ? std::string(mClimateConfig.file.AsCStr()) : std::string("json.climate_cycles");
+        const std::string refs[2] = { dataRef, "json.climate_cycles_schema" };
+        for (int i = 0; i < 2; ++i)
+        {
+            if (climatePaths[i].empty()) { climatePaths[i] = ResolveRef(refs[i]); }
+        }
+    }
+    if (!mOwnedSource && kindsPaths[0].empty() && kindsPaths[1].empty() && climatePaths[0].empty() && climatePaths[1].empty()) { return; }
     mWatcher.Start();
     if (mOwnedSource)
     {
@@ -446,6 +470,14 @@ void WeatherModule::StartSidecarWatch()
         mWatcher.Watch(kindsPath.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
             DIA_LOG_INFO(Weather::kLogChannel, "WTH: influence kinds file '%s' changed, reload queued", changed);
             mStage.QueueReloadInfluenceKinds();
+        });
+    }
+    for (const std::string& climatePath : climatePaths)
+    {
+        if (climatePath.empty()) { continue; }
+        mWatcher.Watch(climatePath.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
+            DIA_LOG_INFO(Weather::kLogChannel, "WTH: climate cycles file '%s' changed, reload queued", changed);
+            mStage.QueueReloadClimateCycles();
         });
     }
 }
@@ -732,6 +764,27 @@ void WeatherModule::TryLoadInfluenceKinds()
     mStage.LoadInfluenceKinds(*data, *sidecar, "influence_kinds.json");
 }
 
+// Loads the climate cycle file once per start: the injected sources, else (outside test-hosts runs, and only when the config has
+// a `climate` block) the config file (or the alias json.climate_cycles) and json.climate_cycles_schema. A bad file fails the
+// stage (Failing, no cycles); a missing one means no cycles. The module itself still starts.
+void WeatherModule::TryLoadClimateCycles()
+{
+    Weather::IWeatherSidecarSource* data = mClimateData;
+    Weather::IWeatherSidecarSource* sidecar = mClimateSidecar;
+    std::string fileName = "climate_cycles.json";
+    if (data == nullptr || sidecar == nullptr)
+    {
+        if (mUseTestHosts || !mClimateConfig.present) { return; }
+        const std::string ref = mClimateConfig.file.AsCStr()[0] != '\0' ? std::string(mClimateConfig.file.AsCStr()) : std::string("json.climate_cycles");
+        mClimateOwnedData = std::make_unique<RefSidecarSource>(ref);
+        mClimateOwnedSidecar = std::make_unique<RefSidecarSource>("json.climate_cycles_schema");
+        data = mClimateOwnedData.get();
+        sidecar = mClimateOwnedSidecar.get();
+        fileName = ref;
+    }
+    mStage.LoadClimateCycles(*data, *sidecar, fileName.c_str());
+}
+
 // Loads the sidecar once per start. Without a configured source the stage keeps the parameters it was handed (tests).
 // A fault fails the stage (Failing naming the dotted key, never ready); the module itself still starts.
 void WeatherModule::TryLoadParameters()
@@ -786,6 +839,8 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     mStage.SetPublishSeam(nullptr);
     mStage.SetCommitObserver(nullptr);
     mStage.Stop();   // joins any capped spin-up before the launcher adapter goes
+    mClimateOwnedData.reset();     // the stage is stopped: nothing reloads through these any more
+    mClimateOwnedSidecar.reset();
     mStage.SetLauncherSource(nullptr);
     mLauncherAdapter.reset();
     mStage.SetWorldSource(nullptr);

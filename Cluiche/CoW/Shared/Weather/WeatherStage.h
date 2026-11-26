@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaDeferredStep/IStepLauncher.h>
+#include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherInfluenceCodec.h>
@@ -93,9 +94,17 @@ public:
     // kReloadKinds: runs the stage's strict kinds reload at Capture, even when the stage is Failing or has no sim.
     bool ApplyEntryAlways(const WeatherEntry& entry) override
     {
-        if (entry.kind != EntryKind::kReloadKinds) { return false; }
-        if (reloadKinds) { reloadKinds(); }
-        return true;
+        if (entry.kind == EntryKind::kReloadKinds)
+        {
+            if (reloadKinds) { reloadKinds(); }
+            return true;
+        }
+        if (entry.kind == EntryKind::kReloadClimate)
+        {
+            if (reloadClimate) { reloadClimate(); }
+            return true;
+        }
+        return false;
     }
     void RunStep(Draoi::HexWorld::Weather::WeatherSimulation& working, const WeatherLatch& latch,
                  Dia::ParallelExecutor::IParallelExecutor& executor) override;
@@ -193,6 +202,21 @@ public:
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;
     std::function<void()> reloadKinds;   // the stage's influence kinds reload (ApplyReload through the records helper)
+    std::function<void()> reloadClimate; // the stage's climate cycles reload (strict; runs at Capture)
+
+    // Feature 8 (climate cycles). SimPU only; nothing here is read inside Run (offsets are latched at Capture, see CaptureSim).
+    //   climateSet: the loaded cycle file (empty = no cycles). climate: the runtime object the working sim points at, so it
+    //   must never move (the hooks live inside the stage, which is not moved). It is (re)initialised only at Capture, by
+    //   BindClimate, never from the spin-up job thread and never during Run.
+    Draoi::HexWorld::Weather::ClimateCycleSet climateSet;
+    Draoi::HexWorld::Weather::ClimateCycles climate;
+    Draoi::HexWorld::Weather::ClimateConfig climateConfig;                              // the module config's `climate` block
+    const Draoi::HexWorld::Weather::ClimateStartSpec* presetClimateStart = nullptr;     // F8 row 10a: a preset/bundle start spec goes here
+    uint32_t climateEpoch = 0;   // bumped whenever the set changes or a sim is replaced; a change makes BindClimate run again
+    std::function<void(const char*)> failClimate;   // health Failing, cause climate_cycles_fault (reason text); set by the stage
+    // Binds `working` to the climate: Initialise (start spec, world seed) once per (sim, world revision, epoch), then
+    // SetClimate. No cycles loaded = SetClimate(nullptr). Called at the top of CaptureSim, so before the week's Capture.
+    void BindClimate(Draoi::HexWorld::Weather::WeatherSimulation& working);
 
     IBiomeSeasonalBaseline* baselineProvider = nullptr;
     IHydrologyInputsProvider* hydrologyProvider = nullptr;
@@ -223,6 +247,11 @@ private:
     std::shared_ptr<const SpinUpInput> Find(uint32_t revision) const;
 
     void BuildBaseline(const Draoi::HexWorld::Weather::WeatherSimulation& sim, WeatherLatch& latch);
+
+    const Draoi::HexWorld::Weather::WeatherSimulation* mClimateBoundSim = nullptr;   // identity only, never dereferenced
+    uint32_t mClimateBoundRevision = 0;
+    uint32_t mClimateBoundEpoch = 0;
+    bool mClimateBound = false;
 
     std::vector<bool> mClampLogged;        // [biome * 4 + season], sized by registry Count()
     bool mFallbackLogged = false;
@@ -309,6 +338,29 @@ public:
     Debug::RecordsCommandHelper& InfluenceKindRecords() { return mRecords; }
     // The last kinds fault in words (file, record, field, reason); empty when the last load or reload was good.
     const std::string& LastInfluenceKindsError() const { return mKindsError; }
+
+    // ---- climate cycles (climate-cycles Feature 8). SimPU only ----
+    // Loads the cycle file and its sidecar (strict, R1). Loaded: the cycles are active from the next Capture. Missing (the data
+    // source cannot be read: the file is optional): no cycles, one Info, health untouched. Invalid (bad data file or sidecar):
+    // no cycles, health Failing (cause climate_cycles_fault, reason = the offending path), one Error naming file, path and
+    // reason. `fileName` names the file in the error. Before the first world is announced.
+    Draoi::HexWorld::Weather::ClimateCycleLoadStatus LoadClimateCycles(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar,
+                                                                       const char* fileName);
+    // Queues a strict reload of the cycle file for the next Capture (never mid-Run). A bad file keeps the previous set, puts the
+    // stage in Failing (cause climate_cycles_fault) and a later good reload recovers it. The sources given to LoadClimateCycles
+    // must outlive the stage. A good reload re-initialises the cycles (start spec, weights) at that Capture.
+    // The cow.weather.records command is single-target (the kinds file), so no command is registered for this; the weather-debug
+    // plan adds the `reload target:cycles` params action over this queue entry.
+    bool QueueReloadClimateCycles();
+    // The module's parsed `climate` config block (start spec and file). Set before the first world; read at Capture.
+    void SetClimateConfig(const Draoi::HexWorld::Weather::ClimateConfig& config) { hooks.climateConfig = config; ++hooks.climateEpoch; }
+    const Draoi::HexWorld::Weather::ClimateConfig& GetClimateConfig() const { return hooks.climateConfig; }
+    // The last cycle-file fault in words (file, path, reason); empty when the last load or reload was good.
+    const std::string& LastClimateCyclesError() const { return mClimateError; }
+    uint32_t ClimateCycleCount() const { return hooks.climateSet.cycles.Size(); }   // cycles in the loaded file
+    uint64_t ClimateCyclesHash() const { return Draoi::HexWorld::Weather::HashClimateCycles(hooks.climateSet); }
+    // The runtime object (read-only; tests and the debug report). Cycle count 0 until bound at a Capture.
+    const Draoi::HexWorld::Weather::ClimateCycles& GetClimate() const { return hooks.climate; }
 
     // ---- influences (weather-influence Feature 7). SimPU only ----
     // NotReady (nothing added) before a spun-up world or when the stage is Failing. Rules come from the current parameters
@@ -403,6 +455,13 @@ private:
     std::string mKindsFile;
     std::string mKindsError;
     std::string mKindsReason;   // "record.field": the Failing health reason
+    bool ReadClimateSources(IWeatherSidecarSource& data, IWeatherSidecarSource& sidecar, Json::Value& dataJson,
+                            Json::Value& sidecarJson, bool& dataMissing, std::string& error);
+    void ReloadClimate();   // applied at Capture (kReloadClimate)
+    IWeatherSidecarSource* mClimateData = nullptr;
+    IWeatherSidecarSource* mClimateSidecar = nullptr;
+    std::string mClimateFile;
+    std::string mClimateError;
     bool Push(const WeatherEntry& entry, bool usedSlot);   // Enqueue; hands the side-store slot back when refused
 
     void WaitForPoolJobs();

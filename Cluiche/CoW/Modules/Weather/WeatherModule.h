@@ -98,7 +98,8 @@ public:
     const std::string& ConfigErrorKey() const { return mConfigErrorKey; }
     const std::string& ConfigErrorReason() const { return mConfigErrorReason; }
     uint32_t ConfiguredSpinupWeeks() const { return mSpinupWeeks; }
-    bool ClimateConfigIgnored() const { return mClimateIgnored; }
+    // The parsed `climate` block (present false when the config has none).
+    const Draoi::HexWorld::Weather::ClimateConfig& GetClimateConfig() const { return mClimateConfig; }
     // Dev-build sidecar watch (queues a Reload when the file changes). 0 when not watching.
     size_t SidecarWatchCount() const { return mWatcher.GetWatchCount(); }
 
@@ -110,6 +111,14 @@ public:
     // Filesystem paths of the kinds data file and its sidecar for the dev-build watch (empty = the catalogue alias outside
     // test-hosts runs, else not watched). Set before Start; the watch follows the same dev_reload rules as the params sidecar.
     void SetInfluenceKindPaths(const std::string& data, const std::string& sidecar) { mKindsDataPath = data; mKindsSidecarPath = sidecar; }
+
+    // Climate cycles: the cycle file and its sidecar are read through these sources (borrowed; null = production default: the
+    // config `climate.file` (else the alias json.climate_cycles) and json.climate_cycles_schema, loaded only when the config has a
+    // `climate` block; test-hosts runs load nothing unless both are injected). A bad file puts the stage in Failing (no fallback);
+    // a missing one means no cycles.
+    void SetClimateCycleSources(Weather::IWeatherSidecarSource* data, Weather::IWeatherSidecarSource* sidecar) { mClimateData = data; mClimateSidecar = sidecar; }
+    // Filesystem paths of the cycle file and its sidecar for the dev-build watch (same rules as SetInfluenceKindPaths).
+    void SetClimateCyclePaths(const std::string& data, const std::string& sidecar) { mClimateDataPath = data; mClimateSidecarPath = sidecar; }
 
     // Influence API (SimPU). Thin over the stage; see WeatherStage for the contracts.
     Draoi::HexWorld::Weather::InfluenceResult AddInfluence(const Draoi::HexWorld::Weather::InfluenceDesc& desc) { return mStage.AddInfluence(desc); }
@@ -163,6 +172,7 @@ private:
     void UnregisterSaveParticipant();
     void TryConfigureSaveSchema();   // once per start, as soon as a schema source is available
     void TryLoadInfluenceKinds();   // once per start, before the stage registers
+    void TryLoadClimateCycles();    // once per start, before the stage registers
     void TryLoadParameters();   // once per start, as soon as the stage has a biome registry
     void RebuildCellFields();   // WorldCellFields slot 'weather': cleared, then filled (a world was announced)
     void TryRegisterLayers();   // after a world was announced, as soon as the layer registry and the shared grid exist
@@ -181,6 +191,11 @@ private:
     std::string mKindsDataPath, mKindsSidecarPath;
     Weather::IWeatherSidecarSource* mKindsData = nullptr;      // borrowed (injected)
     Weather::IWeatherSidecarSource* mKindsSidecar = nullptr;   // borrowed (injected)
+    std::string mClimateDataPath, mClimateSidecarPath;
+    Weather::IWeatherSidecarSource* mClimateData = nullptr;      // borrowed (injected)
+    Weather::IWeatherSidecarSource* mClimateSidecar = nullptr;   // borrowed (injected)
+    std::unique_ptr<Weather::IWeatherSidecarSource> mClimateOwnedData, mClimateOwnedSidecar;   // production sources; the stage keeps pointers for reloads
+    Draoi::HexWorld::Weather::ClimateConfig mClimateConfig;
     std::vector<Json::Value> mPacks;          // injected
     std::vector<Json::Value> mActivePacks;    // injected + config packs, built per start
 
@@ -192,7 +207,6 @@ private:
     bool mSpinupConfigured = false;
     std::string mSidecarRef = "json.weather_parameters_schema";
     std::vector<Json::Value> mConfigPacks;   // objects (inline) or strings (alias/path)
-    bool mClimateIgnored = false;
     bool mSidecarGiven = false;
     bool mParamsAttempted = false;
     bool mDevReload = false;       // watch the sidecar file and queue a Reload on change (dev builds / config dev_reload)

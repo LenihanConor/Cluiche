@@ -34,6 +34,7 @@ struct WorldView
     bool present = false;
     uint32_t width = 0;     // cell dimensions, compared with a restored record (step 3)
     uint32_t height = 0;
+    uint64_t seed = 0;      // the world's generation seed (set by the source; 0 = unknown). Weather climate cycles' seeded start reads it
 };
 
 // What Restore did with a record.

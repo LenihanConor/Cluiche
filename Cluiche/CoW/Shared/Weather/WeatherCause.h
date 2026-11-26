@@ -13,6 +13,7 @@ enum class CauseCode : uint32_t
     kParameterFault,     // the parameter sidecar failed to load or bind
     kInitialiseFailed,   // WeatherSimulation::Initialise refused the terrain
     kInfluenceKindsFault, // the influence kinds file or its sidecar failed strict loading
+    kClimateCyclesFault,  // the climate cycles file failed strict loading, or its cycles could not be initialised for the world
     kCount
 };
 
@@ -25,6 +26,7 @@ inline const char* CauseText(CauseCode code)
     case CauseCode::kParameterFault:   return "parameter_fault";
     case CauseCode::kInitialiseFailed: return "initialise_failed";
     case CauseCode::kInfluenceKindsFault: return "influence_kinds_fault";
+    case CauseCode::kClimateCyclesFault:  return "climate_cycles_fault";
     default:                           return "unknown";
     }
 }

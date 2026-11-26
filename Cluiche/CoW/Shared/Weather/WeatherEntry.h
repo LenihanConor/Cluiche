@@ -26,6 +26,7 @@ enum class EntryKind : uint8_t
     kStateReplace,        // slot -> side store (decoded weather-state record)
     kClearWindOverrides,
     kReloadKinds,         // re-read the influence kinds file (strict; handled by the stage even while Failing)
+    kReloadClimate,       // re-read the climate cycles file (strict; handled by the stage even while Failing)
 };
 
 constexpr uint32_t kEntryKeyCapacity = 64;
