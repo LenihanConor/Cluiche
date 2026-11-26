@@ -188,6 +188,8 @@ void WeatherSimulation::BuildGridTables()
     SizeTo(mCaptured.climate.tempOffset, n, 0.0f);
     SizeTo(mCaptured.climate.evapMultiplier, n, 1.0f);
     SizeTo(mCaptured.climate.windShift, n, 0.0f);
+    mCaptured.climate.active = false;
+    SizeTo(mCommittedClimateTemp, n, 0.0f);
 
     SizeTo(mPendingOrographic, n, 1.0f);
     mPendingBand = WesterlyBand();
@@ -220,6 +222,7 @@ bool WeatherSimulation::Reseed(Season season, const WeatherParameters& params, c
     mCommittedWeek = 0;
     mTotals = WeatherGridTotals();
     mCommittedTotals = WeatherGridTotals();
+    for (uint32_t c = 0; c < mCommittedClimateTemp.Size(); ++c) mCommittedClimateTemp[c] = 0.0f;
     return true;
 }
 
@@ -305,7 +308,9 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
         }
     }
 
-    // Climate offsets reset to their neutral defaults; Feature 8's LatchClimate overwrites them.
+    // Climate offsets reset to their neutral defaults and inactive; LatchClimate (after Capture) overwrites them, so a
+    // week with no enabled cycle never inherits the previous week's offsets.
+    mCaptured.climate.active = false;
     for (uint32_t c = 0; c < n; ++c)
     {
         mCaptured.climate.tempOffset[c] = 0.0f;
@@ -314,9 +319,19 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
     }
 }
 
-void WeatherSimulation::LatchClimate(uint64_t)
+void WeatherSimulation::SetClimate(const ClimateCycles* climate)
 {
-    // Feature 8.
+    mClimate = climate;
+    if (climate != nullptr && mInitialised && climate->GetCellCount() != mTables.cellCount)
+        DIA_LOG_WARNING("Weather", "WeatherSimulation: SetClimate climate has %u cells for a %u-cell grid, it will be ignored",
+                        climate->GetCellCount(), mTables.cellCount);
+}
+
+void WeatherSimulation::LatchClimate(uint64_t evalDay)
+{
+    if (!mInitialised || mClimate == nullptr || mClimate->GetCellCount() != mTables.cellCount) return;
+    // Writes nothing (active false) when no cycle is enabled, so the neutral values Capture reset stay.
+    mClimate->Evaluate(evalDay, mCaptured.climate);
 }
 
 void WeatherSimulation::Run(Dia::ParallelExecutor::IParallelExecutor& executor)
@@ -359,6 +374,7 @@ void WeatherSimulation::Commit()
     mCommittedIndex = 1 - mCommittedIndex;
     ++mCommittedWeek;
     mCommittedTotals = mTotals;
+    CopyInto(mCommittedClimateTemp, mCaptured.climate.tempOffset);   // same size, no allocation
 
     // Decrement and compact in record order. WindOverride with weeksRemaining 0 lasts until cleared.
     uint32_t keep = 0;
@@ -378,9 +394,10 @@ void WeatherSimulation::Commit()
 void WeatherSimulation::Step(const WeatherParameters& params, Season season, uint32_t weekOfYear,
                              const BiomeRegistry& registry, const SeasonalBaselineInput* baseline,
                              const HydrologyInputs& hydro, const InfluenceSnapshot& influences,
-                             Dia::ParallelExecutor::IParallelExecutor& executor)
+                             Dia::ParallelExecutor::IParallelExecutor& executor, uint64_t climateEvalDay)
 {
     Capture(params, season, weekOfYear, registry, baseline, hydro, influences);
+    LatchClimate(climateEvalDay);
     Run(executor);
     Commit();
 }

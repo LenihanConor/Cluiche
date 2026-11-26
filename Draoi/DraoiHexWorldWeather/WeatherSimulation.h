@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaParallelExecutor/IParallelExecutor.h>
+#include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/WeatherForcing.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 #include <DraoiHexWorldWeather/WeatherPipeline.h>
@@ -65,14 +66,27 @@ public:
     // glacierEligible 0. Does nothing before a successful Initialise.
     void Capture(const WeatherParameters& params, Season season, uint32_t weekOfYear, const BiomeRegistry& registry,
                  const SeasonalBaselineInput* baseline, const HydrologyInputs& hydro, const InfluenceSnapshot& influences);
-    void LatchClimate(uint64_t evalDay);   // Feature 8; no cycles = nothing latched
+    // Feature 8. Call after Capture and before Run. Evaluates the set climate (SetClimate) at `evalDay` into the latched
+    // climate offsets. No climate, a cell-count mismatch, or no enabled cycle = nothing is written and the neutral
+    // values Capture reset stay. Run reads only the latched arrays, never the ClimateCycles object. No allocation.
+    void LatchClimate(uint64_t evalDay);
     // Reads only latched state; writes only the working set, handoff, totals and profile. Never allocates.
     void Run(Dia::ParallelExecutor::IParallelExecutor& executor);
-    // Swaps working and committed, ++week, decrements forcing timers and drops the expired ones.
+    // Swaps working and committed, ++week, decrements forcing timers and drops the expired ones. Also copies the latched
+    // climate temperature offset into the committed copy (GetCommittedClimateTemperatureOffset).
     void Commit();
+    // Capture, LatchClimate(climateEvalDay), Run, Commit.
     void Step(const WeatherParameters& params, Season season, uint32_t weekOfYear, const BiomeRegistry& registry,
               const SeasonalBaselineInput* baseline, const HydrologyInputs& hydro, const InfluenceSnapshot& influences,
-              Dia::ParallelExecutor::IParallelExecutor& executor);
+              Dia::ParallelExecutor::IParallelExecutor& executor, uint64_t climateEvalDay = 0);
+
+    // The climate cycles LatchClimate evaluates; null (the default) = no cycles. Non-owning: the object must outlive
+    // its use here. A cell count different from the simulation's is ignored (one warning per call). Call only when no
+    // step is in flight.
+    void SetClimate(const ClimateCycles* climate);
+    // The temperature offset latched for the last committed week (all zero with no cycle or before any step). Sized
+    // once at Initialise.
+    const Dia::Core::Containers::DynamicArray<float>& GetCommittedClimateTemperatureOffset() const { return mCommittedClimateTemp; }
 
     // False when kMaxForcings are active, the cell (or cell-set handle) is out of range, or a non-wind kind has
     // weeksRemaining 0. WindOverride with weeksRemaining 0 lasts until cleared.
@@ -140,6 +154,8 @@ private:
     CapturedInputs mCaptured;
     Dia::Core::Containers::DynamicArray<WeatherForcing> mForcings;   // live list, capacity kMaxForcings
     CellSetStore   mCellSets;
+    const ClimateCycles* mClimate = nullptr;   // non-owning
+    Dia::Core::Containers::DynamicArray<float> mCommittedClimateTemp;
     WesterlyBand   mPendingBand;
     Dia::Core::Containers::DynamicArray<float> mPendingOrographic;
     WeatherGridTotals  mTotals;            // working, written by Run
