@@ -110,6 +110,11 @@ public:
     // Per-cell weights of a cycle; nullptr for a GLOBAL cycle (weight 1, nothing stored) or an out-of-range index.
     const float* CellWeights(uint32_t cycleIndex) const;
 
+    // Read-only def accessors for the debug report; out-of-range index gives 0 / "" / zero amplitude.
+    uint32_t       GetPeriodDays(uint32_t cycleIndex) const;
+    const char*    GetIdText(uint32_t cycleIndex) const;
+    CycleAmplitude GetAmplitude(uint32_t cycleIndex) const;
+
     uint32_t    GetWarningCount() const { return mWarningCount; }
     const char* GetLastError() const    { return mLastError; }
 
@@ -125,6 +130,36 @@ private:
     uint32_t mWarningCount = 0;
     char     mLastError[160] = { 0 };
 };
+
+// ---- Debug report (cow.weather.info what:cycles), pure ----
+
+// Per-cycle contributions are amplitude * weight(cell) * wave (weight 1 when no cell is chosen); 0 when disabled.
+struct CycleReportRow
+{
+    Dia::Core::StringCRC id;
+    char                 idText[32] = { 0 };
+    bool                 enabled = false;
+    bool                 pinned = false;
+    uint32_t             periodDays = 0;
+    double               u = 0.0;
+    double               wave = 0.0;
+    float                temperature = 0.0f;
+    float                evaporation = 0.0f;
+    float                windLatitudeShift = 0.0f;
+};
+
+struct CycleReport
+{
+    Dia::Core::Containers::DynamicArrayC<CycleReportRow, kMaxClimateCycles> rows;
+    float totalTemperature = 0.0f;        // sums over enabled cycles, unclamped
+    float totalEvaporation = 0.0f;
+    float totalWindLatitudeShift = 0.0f;
+    float coldness = 0.0f;                // ClimateCycles::Coldness(cell, day); 0 with no cell
+    bool  hasCell = false;
+};
+
+// cell -1 (or out of range) = no cell: global contributions, coldness 0, hasCell false. Never mutates `cycles`.
+CycleReport BuildCycleReport(const ClimateCycles& cycles, uint64_t day, int64_t cell);
 
 } // namespace Weather
 } // namespace HexWorld

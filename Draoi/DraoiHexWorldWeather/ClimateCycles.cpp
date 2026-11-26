@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace Draoi {
@@ -343,6 +344,63 @@ const float* ClimateCycles::CellWeights(uint32_t cycleIndex) const
 {
     if (cycleIndex >= mWeightOffset.Size() || mWeightOffset[cycleIndex] == kNoWeights) { return nullptr; }
     return &mWeights[mWeightOffset[cycleIndex]];
+}
+
+uint32_t ClimateCycles::GetPeriodDays(uint32_t cycleIndex) const
+{
+    return cycleIndex < mSet.cycles.Size() ? mSet.cycles[cycleIndex].periodDays : 0u;
+}
+
+const char* ClimateCycles::GetIdText(uint32_t cycleIndex) const
+{
+    return cycleIndex < mSet.cycles.Size() ? mSet.cycles[cycleIndex].idText : "";
+}
+
+CycleAmplitude ClimateCycles::GetAmplitude(uint32_t cycleIndex) const
+{
+    return cycleIndex < mSet.cycles.Size() ? mSet.cycles[cycleIndex].amplitude : CycleAmplitude();
+}
+
+CycleReport BuildCycleReport(const ClimateCycles& cycles, uint64_t day, int64_t cell)
+{
+    CycleReport report;
+    const bool hasCell = cell >= 0 && cell < static_cast<int64_t>(cycles.GetCellCount());
+    report.hasCell = hasCell;
+
+    double st = 0.0, se = 0.0, sw = 0.0;
+    for (uint32_t i = 0; i < cycles.GetCycleCount(); ++i)
+    {
+        const ClimatePhaseState state = cycles.GetPhaseState(i);
+        CycleReportRow row;
+        row.id = state.id;
+        std::strncpy(row.idText, cycles.GetIdText(i), sizeof(row.idText) - 1);
+        row.idText[sizeof(row.idText) - 1] = '\0';
+        row.enabled = state.enabled;
+        row.pinned = state.pinned;
+        row.periodDays = cycles.GetPeriodDays(i);
+        row.u = cycles.PhaseAt(i, day);
+        row.wave = cycles.WaveAt(i, day);
+
+        if (row.enabled)
+        {
+            const float* weights = cycles.CellWeights(i);
+            const double w = (hasCell && weights != nullptr) ? static_cast<double>(weights[cell]) : 1.0;
+            const CycleAmplitude a = cycles.GetAmplitude(i);
+            const double t = static_cast<double>(a.temperature) * w * row.wave;
+            const double e = static_cast<double>(a.evaporation) * w * row.wave;
+            const double s = static_cast<double>(a.windLatitudeShift) * w * row.wave;
+            row.temperature = static_cast<float>(t);
+            row.evaporation = static_cast<float>(e);
+            row.windLatitudeShift = static_cast<float>(s);
+            st += t; se += e; sw += s;
+        }
+        report.rows.Add(row);
+    }
+    report.totalTemperature = static_cast<float>(st);
+    report.totalEvaporation = static_cast<float>(se);
+    report.totalWindLatitudeShift = static_cast<float>(sw);
+    report.coldness = hasCell ? cycles.Coldness(static_cast<uint32_t>(cell), day) : 0.0f;
+    return report;
 }
 
 }  // namespace Weather
