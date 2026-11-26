@@ -85,6 +85,18 @@ float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCo
     return t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
 }
 
+void ResolveSeasonBaseline(Season season, const WeatherTerrain& terrain, const WeatherParameters& params,
+                           const BiomeRegistry& registry, const SeasonalBaselineInput* baseline,
+                           Dia::Core::Containers::DynamicArray<float>& out)
+{
+    const uint32_t n = terrain.biome.Size();
+    const bool useInput = (baseline != nullptr && baseline->temperature.Size() == n);
+    const BaselineResolver resolver(season, params, registry);
+    out.RemoveAll();
+    out.Reserve(n);
+    for (uint32_t i = 0; i < n; ++i) out.Add(useInput ? baseline->temperature[i] : resolver.For(terrain.biome[i]));
+}
+
 void WeatherSimulation::SeedFields(Season season, const WeatherTerrain& terrain, const WeatherParameters& params,
                                    const BiomeRegistry& registry, const SeasonalBaselineInput* baseline, WeatherFields& out)
 {

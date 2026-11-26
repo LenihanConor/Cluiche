@@ -96,6 +96,7 @@
     <ClInclude Include="ClimateCycles.h" />
     <ClInclude Include="ClimateCycleFile.h" />
     <ClInclude Include="Testing\ClimateTestCycles.h" />
+    <ClInclude Include="WeatherRunner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldWeather.cpp" />
@@ -114,6 +115,7 @@
     <ClCompile Include="WeatherInfluenceCodec.cpp" />
     <ClCompile Include="ClimateCycles.cpp" />
     <ClCompile Include="ClimateCycleFile.cpp" />
+    <ClCompile Include="WeatherRunner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md" />

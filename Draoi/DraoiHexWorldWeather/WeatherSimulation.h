@@ -23,6 +23,12 @@ namespace Weather {
 // week-0 temperature and the converged solar target cannot disagree.
 float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCoolingFactor, float elevation, float lapseRate);
 
+// The per-cell baseline temperature Initialise / Capture resolve for `season`: `baseline` when given with one entry per
+// cell, else the season's table row by biome (registry fallback for unknown biomes, 0.5 for kNoBiome). `out` is replaced.
+void ResolveSeasonBaseline(Season season, const WeatherTerrain& terrain, const WeatherParameters& params,
+                           const BiomeRegistry& registry, const SeasonalBaselineInput* baseline,
+                           Dia::Core::Containers::DynamicArray<float>& out);
+
 class WeatherSimulation
 {
 public:

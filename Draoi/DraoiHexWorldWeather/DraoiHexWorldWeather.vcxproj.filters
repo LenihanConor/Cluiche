@@ -151,6 +151,7 @@
     <ClInclude Include="Testing\ClimateTestCycles.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="WeatherRunner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -221,6 +222,7 @@
     </ClCompile>
     <ClCompile Include="ClimateCycles.cpp" />
     <ClCompile Include="ClimateCycleFile.cpp" />
+    <ClCompile Include="WeatherRunner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md">

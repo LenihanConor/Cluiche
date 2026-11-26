@@ -1483,6 +1483,7 @@
     <ClCompile Include="CoW\Weather\TestClimateCyclesSpinup.cpp" />
     <ClCompile Include="CoW\Weather\TestClimateCyclesSave.cpp" />
     <ClCompile Include="CoW\Weather\TestClimateCyclesDebug.cpp" />
+    <ClCompile Include="CoW\Weather\TestWeatherRunner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">
