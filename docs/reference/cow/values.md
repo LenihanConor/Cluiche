@@ -25,6 +25,29 @@
 | `biomes[].zones` | Zones | enum[] |  |  |  | List of StratumIndex ids where the biome is valid; empty means no zone admits it. |  |
 | `forbidden` | Forbidden pairs | ref[2][] |  |  |  | List of unordered forbidden neighbour pairs; each element is a 2-element array of biome ids. |  |
 
+### `cow.climate_cycles`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `climate_cycles[].amplitude.evaporation` | Evaporation amplitude | float |  | -0.9 .. 0.9 | 0 | Signed change to the ocean-evaporation multiplier at wave = 1. |  |
+| `climate_cycles[].amplitude.temperature` | Temperature amplitude | float |  | -0.3 .. 0.3 | 0 | Signed offset added to the seasonal baseline at wave = 1. |  |
+| `climate_cycles[].amplitude.wind_latitude_shift` | Wind latitude shift amplitude | float |  | -0.25 .. 0.25 | 0 | Signed shift of the prevailing-wind band edges in normalised latitude, positive = poleward. |  |
+| `climate_cycles[].enabled` | Enabled | bool |  |  | true | The file's default; presets and commands override it at runtime. |  |
+| `climate_cycles[].id` | Cycle id | string |  |  |  | Unique cycle name (1-31 chars of a-z, 0-9, _); the stable key for saves, presets and commands. |  |
+| `climate_cycles[].keyframes[].u` | Keyframe position | float |  | 0 .. 1 | 0 | Position u of one keyframe record in the cycle (KEYFRAME shape only); strictly increasing, first 0, last 1 (checked in code). |  |
+| `climate_cycles[].keyframes[].value` | Keyframe value | float |  | -1 .. 1 | 0 | Wave value of one keyframe record (KEYFRAME shape only), in [-1, 1]. |  |
+| `climate_cycles[].pattern.coast` | Coast weight | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
+| `climate_cycles[].pattern.ids[]` | Region id | int |  | 0 .. 65535 | 0 | An S-1 region id (REGIONS pattern). |  |
+| `climate_cycles[].pattern.inland` | Inland weight | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
+| `climate_cycles[].pattern.type` | Pattern type | enum |  |  | GLOBAL | Spatial weighting of the cycle; omitted = GLOBAL. |  |
+| `climate_cycles[].pattern.weight` | Region weight | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
+| `climate_cycles[].pattern.weight_at_equator` | Weight at equator | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
+| `climate_cycles[].pattern.weight_at_pole` | Weight at pole | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
+| `climate_cycles[].period_days` | Period (days) | int |  | 7 .. 36400 |  | Cycle length in integer days. Author whole game years of 364 days (4 years = 1456). |  |
+| `climate_cycles[].phase_days` | Phase (days) | int |  | 0 .. 36399 | 0 | Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). |  |
+| `climate_cycles[].pinned_phase_days` | Pinned phase (days) | int |  | 0 .. 36400000 |  | Optional. Freezes the cycle at one point (presets); replaces the day in the position formula. |  |
+| `climate_cycles[].shape` | Shape | enum |  |  |  | SINE, or KEYFRAME (which needs the record-level keyframes array of {u, value} records); the keyframe rules are checked in code. |  |
+
 ### `cow.guarantees`
 
 | Key | Label | Type | Unit | Range | Default | Description | Affects |
@@ -189,6 +212,22 @@
 | `wind_east` | Wind east | float |  | -1 .. 1 |  | Eastward wind component, wind speed times the cosine of the wind direction. Negative blows west. |  |
 | `wind_north` | Wind north | float |  | -1 .. 1 |  | Northward wind component, wind speed times the sine of the wind direction. Negative blows south. |  |
 | `wind_speed` | Wind speed | float |  | 0 .. 1 |  | Normalised wind speed, 0 calm to 1 gale. |  |
+
+### `cow.weather_influence_kinds`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `kinds[].default_falloff` | Default falloff | enum |  |  | smooth | Falloff used when an influence of this kind does not choose one. |  |
+| `kinds[].id` | Kind id | string |  |  |  | Unique influence kind identifier (StringCRC of this text), referenced by an influence's kind. |  |
+| `kinds[].mode` | Mode | enum |  |  |  | How the kind acts: impulse seeds a one-off pressure anomaly; sustained applies its deltas every week while alive. |  |
+| `kinds[].moisture` | Moisture delta | float |  | -0.5 .. 0.5 | 0 | Signed moisture delta per weight 1. Raise the magnitude if wetting or drying is too weak. |  |
+| `kinds[].name` | Name | string |  |  |  | Display name. |  |
+| `kinds[].parameters[].key` | Parameter key | string |  |  |  | Optional parameter effect: the weather parameter (a weather_parameters sidecar key) the kind modifies while an influence of it is live. Checked at load against that sidecar. |  |
+| `kinds[].parameters[].op` | Parameter operation | enum |  |  | add | How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind. |  |
+| `kinds[].parameters[].value` | Parameter value | float |  | -1000000 .. 1000000 | 0 | The modifier's operand. The loader also checks it against the parameter's own legality. |  |
+| `kinds[].pressure` | Pressure seed | float |  | -0.5 .. 0.5 | 0 | Signed pressure seed per weight 1 (negative = low pressure). Raise the magnitude if the kind's effect is too weak. |  |
+| `kinds[].temperature` | Temperature delta | float |  | -0.5 .. 0.5 | 0 | Signed temperature delta per weight 1. Raise the magnitude if warming or cooling is too weak. |  |
+| `kinds[].water` | Water weight | float |  | -2 .. 2 | 0 | Signed water-weight per weight 1, handed to hydrology (A5). Positive adds water, negative removes it. |  |
 
 ### `cow.weather_params`
 

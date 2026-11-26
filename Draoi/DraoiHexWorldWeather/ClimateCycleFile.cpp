@@ -94,22 +94,22 @@ namespace
         const std::string sp = rp + ".shape";
         if (!rec.isMember("shape")) { return c.Fail(sp, "shape is required"); }
         const Json::Value& js = rec["shape"];
-        if (js.isString())
-        {
-            if (js.asString() == "SINE") { def.shape = CycleShape::Sine; return true; }
-            if (js.asString() == "KEYFRAME") { return c.Fail(sp, "KEYFRAME needs the object form {type, points}"); }
-            return c.Fail(sp, "unknown shape (expected SINE or a KEYFRAME object)");
-        }
-        if (!js.isObject()) { return c.Fail(sp, "shape must be \"SINE\" or an object"); }
+        if (!js.isString()) { return c.Fail(sp, "shape must be a string (SINE or KEYFRAME)"); }
 
-        static const char* const kShapeKeys[] = { "type", "points" };
-        if (!c.NoUnknownKeys(js, sp, kShapeKeys, 2)) { return false; }
-        if (!js["type"].isString() || js["type"].asString() != "KEYFRAME") { return c.Fail(sp + ".type", "unknown shape type (expected KEYFRAME)"); }
+        const std::string kp = rp + ".keyframes";
+        if (js.asString() == "SINE")
+        {
+            def.shape = CycleShape::Sine;
+            if (rec.isMember("keyframes")) { return c.Fail(kp, "a SINE shape takes no keyframes"); }
+            return true;
+        }
+        if (js.asString() != "KEYFRAME") { return c.Fail(sp, "unknown shape (expected SINE or KEYFRAME)"); }
         def.shape = CycleShape::Keyframe;
 
-        const std::string pp = sp + ".points";
-        if (!js["points"].isArray()) { return c.Fail(pp, "points must be an array of [u, value] pairs"); }
-        const Json::Value& pts = js["points"];
+        if (!rec.isMember("keyframes")) { return c.Fail(kp, "a KEYFRAME shape needs a keyframes array"); }
+        const std::string pp = kp;
+        if (!rec["keyframes"].isArray()) { return c.Fail(pp, "keyframes must be an array of {u, value} records"); }
+        const Json::Value& pts = rec["keyframes"];
         if (pts.size() < kMinCycleKeyframes || pts.size() > kMaxCycleKeyframes) { return c.Fail(pp, "keyframe count must be 2 to 64"); }
 
         double prevU = 0.0;
@@ -117,12 +117,15 @@ namespace
         {
             const std::string ip = pp + "[" + std::to_string(i) + "]";
             const Json::Value& pt = pts[i];
-            if (!pt.isArray() || pt.size() != 2) { return c.Fail(ip, "a keyframe point must be a [u, value] pair"); }
+            if (!pt.isObject()) { return c.Fail(ip, "a keyframe must be an object {u, value}"); }
+            static const char* const kPointKeys[] = { "u", "value" };
+            if (!c.NoUnknownKeys(pt, ip, kPointKeys, 2)) { return c.Fail(ip, "a keyframe has only the keys u and value"); }
 
-            if (!pt[0].isNumeric() || !std::isfinite(pt[0].asDouble())) { return c.Fail(ip + ".u", "u must be a finite number"); }
-            double u = pt[0].asDouble();
+            if (!pt.isMember("u") || !pt["u"].isNumeric() || !std::isfinite(pt["u"].asDouble())) { return c.Fail(ip + ".u", "u must be a finite number"); }
+            double u = pt["u"].asDouble();
             double value = 0.0;
-            if (!c.Number(pt[1], ip + ".value", "shape.points[].value", value, false)) { return false; }
+            if (!pt.isMember("value")) { return c.Fail(ip + ".value", "value is required"); }
+            if (!c.Number(pt["value"], ip + ".value", "keyframes[].value", value, false)) { return false; }
 
             if (i == 0 && u != 0.0) { return c.Fail(ip + ".u", "first u must be 0"); }
             if (i > 0 && !(u > prevU)) { return c.Fail(ip + ".u", "u must be strictly increasing"); }
@@ -205,8 +208,8 @@ namespace
         const std::string rp = "climate_cycles[" + std::to_string(index) + "]";
         if (!rec.isObject()) { return c.Fail(rp, "record must be an object"); }
 
-        static const char* const kKeys[] = { "id", "enabled", "period_days", "phase_days", "shape", "amplitude", "pattern", "pinned_phase_days" };
-        if (!c.NoUnknownKeys(rec, rp, kKeys, 8)) { return false; }
+        static const char* const kKeys[] = { "id", "enabled", "period_days", "phase_days", "shape", "amplitude", "pattern", "pinned_phase_days", "keyframes" };
+        if (!c.NoUnknownKeys(rec, rp, kKeys, 9)) { return false; }
 
         if (!rec["id"].isString()) { return c.Fail(rp + ".id", "id is required (a string)"); }
         const std::string id = rec["id"].asString();

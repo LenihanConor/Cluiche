@@ -63,7 +63,8 @@ The CoW year is **364 days** (52 weeks; `kDaysPerYear` in `GameSpeedController.h
     {
       "id": "ice_age_40y", "enabled": true,
       "period_days": 14560, "phase_days": 0,
-      "shape": { "type": "KEYFRAME", "points": [[0.0, 0.0], [0.6, 1.0], [1.0, 0.0]] },
+      "shape": "KEYFRAME",
+      "keyframes": [{ "u": 0.0, "value": 0.0 }, { "u": 0.6, "value": 1.0 }, { "u": 1.0, "value": 0.0 }],
       "amplitude": { "temperature": -0.12, "evaporation": -0.2, "wind_latitude_shift": -0.05 },
       "pattern": { "type": "LATITUDE", "weight_at_equator": 0.6, "weight_at_pole": 1.0 }
     }
@@ -73,14 +74,16 @@ The CoW year is **364 days** (52 weeks; `kDaysPerYear` in `GameSpeedController.h
 
 These are the GDD §10b default values exactly (aligned to locked GDD 2026-11-17).
 
+Format amended 2026-11-26: keyframes are a record-level array of `{u, value}` records; `shape` is always a string (dia validate schema cannot express a union).
+
 | Field | Meaning | Range (all provisional unless noted) |
 |---|---|---|
 | `id` | Unique name, a stable key for saves, presets and commands | 1–31 chars, `[a-z0-9_]`; unique |
 | `enabled` | The file's default; presets and commands can override at runtime | bool |
 | `period_days` | Integer days. Author whole game years × 364 (4 years = 1,456; 40 years = 14,560) | 7 ≤ `period_days` ≤ 36,400 |
 | `phase_days` | Offset added to the day; default 0 = start at the warm point. Saved per world (see Start phase) | integer in [0, `period_days`) |
-| `shape` | `"SINE"`, or `{"type": "KEYFRAME", "points": [[u, value], ...]}` | enum |
-| keyframe `points` | `[u, value]` pairs. Linear between points, wrapping at phase 1. `u` strictly increasing, first `u` = 0, last `u` = 1, first value = last value (the curve must close) | 2–64 points; values in [-1, 1] |
+| `shape` | `"SINE"` or `"KEYFRAME"` (always a string) | enum |
+| `keyframes` | Required for `KEYFRAME`, rejected for `SINE`. A record-level array of `{"u", "value"}` records. Linear between points, wrapping at phase 1. `u` strictly increasing, first `u` = 0, last `u` = 1, first value = last value (the curve must close) | 2–64 points; values in [-1, 1] |
 | `amplitude.temperature` | Signed offset added to the seasonal baseline at wave = 1 | [-0.3, 0.3] |
 | `amplitude.evaporation` | Signed change to the ocean-evaporation multiplier at wave = 1 | [-0.9, 0.9] |
 | `amplitude.wind_latitude_shift` | Signed shift of §5.1's prevailing-wind band edges, in normalised latitude units, positive = poleward | [-0.25, 0.25] |

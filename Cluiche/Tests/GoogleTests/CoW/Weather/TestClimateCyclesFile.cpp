@@ -61,9 +61,9 @@ namespace
         Json::Value arr(Json::arrayValue);
         for (const auto& p : pts)
         {
-            Json::Value pt(Json::arrayValue);
-            pt.append(p.first);
-            pt.append(p.second);
+            Json::Value pt(Json::objectValue);
+            pt["u"] = p.first;
+            pt["value"] = p.second;
             arr.append(pt);
         }
         return arr;
@@ -100,7 +100,7 @@ namespace
     };
 
     Json::Value& Cycle(Json::Value& root, int i) { return root["climate_cycles"][i]; }
-    Json::Value& KeyPts(Json::Value& root) { return Cycle(root, 1)["shape"]["points"]; }
+    Json::Value& KeyPts(Json::Value& root) { return Cycle(root, 1)["keyframes"]; }
 
     void RunFaults(const std::vector<Fault>& faults)
     {
@@ -282,14 +282,13 @@ TEST(ClimateCyclesFile, SixteenCyclesAndSixtyFourKeyframesAreAccepted)
     Json::Value pts(Json::arrayValue);
     for (int i = 0; i < 64; ++i)
     {
-        Json::Value pt(Json::arrayValue);
-        pt.append(i == 63 ? 1.0 : i / 63.0);
-        pt.append((i == 0 || i == 63) ? 0.0 : 0.5);
+        Json::Value pt(Json::objectValue);
+        pt["u"] = i == 63 ? 1.0 : i / 63.0;
+        pt["value"] = (i == 0 || i == 63) ? 0.0 : 0.5;
         pts.append(pt);
     }
-    list[0]["shape"] = Json::Value(Json::objectValue);
-    list[0]["shape"]["type"] = "KEYFRAME";
-    list[0]["shape"]["points"] = pts;
+    list[0]["shape"] = "KEYFRAME";
+    list[0]["keyframes"] = pts;
     d["climate_cycles"] = list;
     Loaded l = Load(d);
     ASSERT_TRUE(l.ok) << l.err.Message().AsCStr();
@@ -358,7 +357,7 @@ TEST(ClimateCyclesFile, RejectsEnvelopeAndUnknownKeys)
         { "moisture amplitude",      "climate_cycles[0].amplitude.moisture", [](Json::Value& d) { Cycle(d, 0)["amplitude"]["moisture"] = 0.1; } },
         { "unknown pattern key",     "climate_cycles[0].pattern.bogus", [](Json::Value& d) { Cycle(d, 0)["pattern"]["bogus"] = 1; } },
         { "pattern key of another type", "climate_cycles[0].pattern.weight_at_pole", [](Json::Value& d) { Cycle(d, 0)["pattern"]["weight_at_pole"] = 1.0; } },
-        { "unknown shape key",       "climate_cycles[1].shape.bogus",  [](Json::Value& d) { Cycle(d, 1)["shape"]["bogus"] = 1; } },
+        { "unknown record key",      "climate_cycles[1].bogus",        [](Json::Value& d) { Cycle(d, 1)["bogus"] = 1; } },
         { "record not object",       "climate_cycles[0]",              [](Json::Value& d) { Cycle(d, 0) = 7; } },
     });
 }
@@ -375,8 +374,8 @@ TEST(ClimateCyclesFile, RejectsBadIdsAndUnknownTypes)
         { "32 char id",              "climate_cycles[0].id",           [](Json::Value& d) { Cycle(d, 0)["id"] = std::string(32, 'a'); } },
         { "numeric id",              "climate_cycles[0].id",           [](Json::Value& d) { Cycle(d, 0)["id"] = 5; } },
         { "unknown shape",           "climate_cycles[0].shape",        [](Json::Value& d) { Cycle(d, 0)["shape"] = "TRIANGLE"; } },
-        { "KEYFRAME as bare string", "climate_cycles[0].shape",        [](Json::Value& d) { Cycle(d, 0)["shape"] = "KEYFRAME"; } },
-        { "unknown shape object type", "climate_cycles[1].shape.type", [](Json::Value& d) { Cycle(d, 1)["shape"]["type"] = "SAW"; } },
+        { "KEYFRAME without keyframes", "climate_cycles[0].keyframes", [](Json::Value& d) { Cycle(d, 0)["shape"] = "KEYFRAME"; } },
+        { "shape not a string",      "climate_cycles[1].shape",        [](Json::Value& d) { Cycle(d, 1)["shape"] = 3; } },
         { "missing shape",           "climate_cycles[0].shape",        [](Json::Value& d) { Cycle(d, 0).removeMember("shape"); } },
         { "unknown pattern type",    "climate_cycles[0].pattern.type", [](Json::Value& d) { Cycle(d, 0)["pattern"]["type"] = "RADIAL"; } },
     });
@@ -572,13 +571,13 @@ TEST(ClimateCyclesFile, ReloadBadFileKeepsPreviousSetUntouched)
     const uint64_t hashBefore = HashClimateCycles(active);
 
     Json::Value bad = Shipped();
-    bad["climate_cycles"][1]["shape"]["points"][1][1] = 5.0;   // value outside the sidecar range
+    bad["climate_cycles"][1]["keyframes"][1]["value"] = 5.0;   // value outside the sidecar range
     ClimateCycleError err;
     EXPECT_FALSE(ReloadClimateCycles(bad, Sidecar(), "bad_cycles.json", active, err));
 
     EXPECT_EQ(HashClimateCycles(active), hashBefore);
     EXPECT_TRUE(SameSet(active, before));
-    EXPECT_STREQ(err.path.AsCStr(), "climate_cycles[1].shape.points[1].value");
+    EXPECT_STREQ(err.path.AsCStr(), "climate_cycles[1].keyframes[1].value");
     EXPECT_NE(std::string(err.Message().AsCStr()).find("bad_cycles.json"), std::string::npos);
 }
 
@@ -596,43 +595,51 @@ TEST(ClimateCyclesFile, ReloadBadEnvelopeKeepsPreviousSetUntouched)
 TEST(ClimateCyclesFile, RejectsEachKeyframeRuleViolation)
 {
     RunFaults({
-        { "u equal (not strictly increasing)", "climate_cycles[1].shape.points[2].u",
+        { "u equal (not strictly increasing)", "climate_cycles[1].keyframes[2].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.0}, {0.6, 0.5}, {1.0, 0.0}}); } },
-        { "u decreasing", "climate_cycles[1].shape.points[2].u",
+        { "u decreasing", "climate_cycles[1].keyframes[2].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.0}, {0.4, 0.5}, {1.0, 0.0}}); } },
-        { "first u not 0", "climate_cycles[1].shape.points[0].u",
+        { "first u not 0", "climate_cycles[1].keyframes[0].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.1, 0.0}, {0.6, 1.0}, {1.0, 0.0}}); } },
-        { "last u not 1", "climate_cycles[1].shape.points[2].u",
+        { "last u not 1", "climate_cycles[1].keyframes[2].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.0}, {0.9, 0.0}}); } },
-        { "u beyond 1", "climate_cycles[1].shape.points[3].u",
+        { "u beyond 1", "climate_cycles[1].keyframes[3].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.0}, {1.0, 0.0}, {1.2, 0.0}}); } },
-        { "first value != last value", "climate_cycles[1].shape.points[2].value",
+        { "first value != last value", "climate_cycles[1].keyframes[2].value",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.0}, {1.0, 0.5}}); } },
-        { "one point", "climate_cycles[1].shape.points",
+        { "one point", "climate_cycles[1].keyframes",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}}); } },
-        { "no points", "climate_cycles[1].shape.points",
+        { "no points", "climate_cycles[1].keyframes",
           [](Json::Value& d) { KeyPts(d) = Json::Value(Json::arrayValue); } },
-        { "65 points", "climate_cycles[1].shape.points",
+        { "65 points", "climate_cycles[1].keyframes",
           [](Json::Value& d) {
               Json::Value arr(Json::arrayValue);
-              for (int i = 0; i < 65; ++i) { Json::Value pt(Json::arrayValue); pt.append(i / 64.0); pt.append(0.0); arr.append(pt); }
+              for (int i = 0; i < 65; ++i) { Json::Value pt(Json::objectValue); pt["u"] = i / 64.0; pt["value"] = 0.0; arr.append(pt); }
               KeyPts(d) = arr; } },
-        { "value above 1", "climate_cycles[1].shape.points[1].value",
+        { "value above 1", "climate_cycles[1].keyframes[1].value",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, 1.5}, {1.0, 0.0}}); } },
-        { "value below -1", "climate_cycles[1].shape.points[1].value",
+        { "value below -1", "climate_cycles[1].keyframes[1].value",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, -1.5}, {1.0, 0.0}}); } },
-        { "NaN value", "climate_cycles[1].shape.points[1].value",
+        { "NaN value", "climate_cycles[1].keyframes[1].value",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {0.6, Nan()}, {1.0, 0.0}}); } },
-        { "Inf u", "climate_cycles[1].shape.points[1].u",
+        { "Inf u", "climate_cycles[1].keyframes[1].u",
           [](Json::Value& d) { KeyPts(d) = Points({{0.0, 0.0}, {Inf(), 1.0}, {1.0, 0.0}}); } },
-        { "points missing", "climate_cycles[1].shape.points",
-          [](Json::Value& d) { Cycle(d, 1)["shape"].removeMember("points"); } },
-        { "point not a pair", "climate_cycles[1].shape.points[1]",
+        { "keyframes missing", "climate_cycles[1].keyframes",
+          [](Json::Value& d) { Cycle(d, 1).removeMember("keyframes"); } },
+        { "keyframe not an object", "climate_cycles[1].keyframes[1]",
           [](Json::Value& d) { KeyPts(d)[1] = Json::Value(Json::arrayValue); } },
-        { "point with three numbers", "climate_cycles[1].shape.points[1]",
-          [](Json::Value& d) { KeyPts(d)[1].append(0.0); } },
-        { "point component not a number", "climate_cycles[1].shape.points[1].value",
-          [](Json::Value& d) { KeyPts(d)[1][1] = "one"; } },
+        { "keyframe as an old [u, value] pair", "climate_cycles[1].keyframes[1]",
+          [](Json::Value& d) { Json::Value pr(Json::arrayValue); pr.append(0.6); pr.append(1.0); KeyPts(d)[1] = pr; } },
+        { "keyframe with an unknown key", "climate_cycles[1].keyframes[1]",
+          [](Json::Value& d) { KeyPts(d)[1]["extra"] = 0.0; } },
+        { "keyframe missing u", "climate_cycles[1].keyframes[1].u",
+          [](Json::Value& d) { KeyPts(d)[1].removeMember("u"); } },
+        { "keyframe missing value", "climate_cycles[1].keyframes[1].value",
+          [](Json::Value& d) { KeyPts(d)[1].removeMember("value"); } },
+        { "keyframe u not a number", "climate_cycles[1].keyframes[1].u",
+          [](Json::Value& d) { KeyPts(d)[1]["u"] = "half"; } },
+        { "keyframe value not a number", "climate_cycles[1].keyframes[1].value",
+          [](Json::Value& d) { KeyPts(d)[1]["value"] = "one"; } },
     });
 }
 
@@ -653,4 +660,74 @@ TEST(ClimateCyclesFile, ReloadOfAFileWithEqualIdsIsRejectedAndKeepsThePreviousSe
     EXPECT_EQ(HashClimateCycles(active), hashBefore);
     EXPECT_TRUE(SameSet(active, FullSet()));
     EXPECT_EQ(active.cycles.Size(), 1u);
+}
+
+// ---- Format amended 2026-11-26: shape is always a string, keyframes are a record-level array ----
+
+namespace
+{
+    // The ice-age record in the new form, built explicitly so these tests do not depend on the shipped file's form.
+    Json::Value NewFormDoc()
+    {
+        Json::Value d = Shipped();
+        Json::Value& ice = Cycle(d, 1);
+        ice["shape"] = "KEYFRAME";
+        ice["keyframes"] = Points({{0.0, 0.0}, {0.6, 1.0}, {1.0, 0.0}});
+        return d;
+    }
+}
+
+TEST(ClimateCyclesFileFormat, NewFormLoadsAndEqualsGddLiterals)
+{
+    Loaded l = Load(NewFormDoc());
+    ASSERT_TRUE(l.ok) << l.err.Message().AsCStr();
+    ASSERT_EQ(l.set.cycles.Size(), 2u);
+    EXPECT_EQ(l.set.cycles[1].shape, CycleShape::Keyframe);
+    ASSERT_EQ(l.set.cycles[1].keyframes.Size(), 3u);
+    EXPECT_FLOAT_EQ(l.set.cycles[1].keyframes[1].u, 0.6f);
+    EXPECT_FLOAT_EQ(l.set.cycles[1].keyframes[1].value, 1.0f);
+    EXPECT_TRUE(SameSet(l.set, DefaultCycles()));
+}
+
+TEST(ClimateCyclesFileFormat, OldObjectFormIsRejectedAsATypeErrorOnShape)
+{
+    Json::Value d = NewFormDoc();
+    Json::Value obj(Json::objectValue);
+    obj["type"] = "KEYFRAME";
+    obj["points"] = Points({{0.0, 0.0}, {0.6, 1.0}, {1.0, 0.0}});
+    Cycle(d, 1)["shape"] = obj;
+    Cycle(d, 1).removeMember("keyframes");
+    ExpectFail(d, "climate_cycles[1].shape");
+}
+
+TEST(ClimateCyclesFileFormat, SineRecordWithKeyframesIsRejected)
+{
+    Json::Value d = NewFormDoc();
+    Cycle(d, 0)["keyframes"] = Points({{0.0, 0.0}, {1.0, 0.0}});
+    ExpectFail(d, "climate_cycles[0].keyframes");
+}
+
+TEST(ClimateCyclesFileFormat, KeyframeRecordWithoutKeyframesIsRejected)
+{
+    Json::Value d = NewFormDoc();
+    Cycle(d, 1).removeMember("keyframes");
+    ExpectFail(d, "climate_cycles[1].keyframes");
+}
+
+TEST(ClimateCyclesFileFormat, KeyframeRuleFailuresReportKeyframesPaths)
+{
+    RunFaults({
+        { "value above 1", "climate_cycles[1].keyframes[1].value",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"] = Points({{0.0, 0.0}, {0.6, 1.5}, {1.0, 0.0}}); } },
+        { "u decreasing", "climate_cycles[1].keyframes[2].u",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"] = Points({{0.0, 0.0}, {0.6, 1.0}, {0.4, 0.5}, {1.0, 0.0}}); } },
+        { "one point", "climate_cycles[1].keyframes",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"] = Points({{0.0, 0.0}}); } },
+        { "keyframe not an object", "climate_cycles[1].keyframes[1]",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"][1] = Json::Value(Json::arrayValue); } },
+        { "keyframe unknown key", "climate_cycles[1].keyframes[2]",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"][2]["bogus"] = 1; } },
+        { "keyframe missing u", "climate_cycles[1].keyframes[0].u",
+          [](Json::Value& d) { d = NewFormDoc(); Cycle(d, 1)["keyframes"][0].removeMember("u"); } },
+    });
 }

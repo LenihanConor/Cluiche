@@ -44,7 +44,7 @@
       "key": "climate_cycles[].shape",
       "kind": "parameter",
       "label": "Shape",
-      "description": "SINE, or an object {type: KEYFRAME, points: [[u, value], ...]}; the keyframe rules are checked in code.",
+      "description": "SINE, or KEYFRAME (which needs the record-level keyframes array of {u, value} records); the keyframe rules are checked in code.",
       "type": "enum",
       "required": true,
       "values": [
@@ -56,15 +56,25 @@
         {
           "id": "KEYFRAME",
           "label": "KEYFRAME",
-          "description": "Linear between [u, value] points, closed at u = 1."
+          "description": "Linear between the {u, value} records of the keyframes array, closed at u = 1."
         }
       ]
     },
     {
-      "key": "climate_cycles[].shape.points[].value",
+      "key": "climate_cycles[].keyframes[].u",
+      "kind": "parameter",
+      "label": "Keyframe position",
+      "description": "Position u of one keyframe record in the cycle (KEYFRAME shape only); strictly increasing, first 0, last 1 (checked in code).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].keyframes[].value",
       "kind": "parameter",
       "label": "Keyframe value",
-      "description": "Wave value of one keyframe point, in [-1, 1].",
+      "description": "Wave value of one keyframe record (KEYFRAME shape only), in [-1, 1].",
       "type": "float",
       "min": -1.0,
       "max": 1.0,

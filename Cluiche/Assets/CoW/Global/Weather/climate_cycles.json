@@ -16,7 +16,8 @@
       "enabled": true,
       "period_days": 14560,
       "phase_days": 0,
-      "shape": { "type": "KEYFRAME", "points": [[0.0, 0.0], [0.6, 1.0], [1.0, 0.0]] },
+      "shape": "KEYFRAME",
+      "keyframes": [{ "u": 0.0, "value": 0.0 }, { "u": 0.6, "value": 1.0 }, { "u": 1.0, "value": 0.0 }],
       "amplitude": { "temperature": -0.12, "evaporation": -0.2, "wind_latitude_shift": -0.05 },
       "pattern": { "type": "LATITUDE", "weight_at_equator": 0.6, "weight_at_pole": 1.0 }
     }
