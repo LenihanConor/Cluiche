@@ -69,6 +69,10 @@ struct SeasonalBaselineInput
 struct ClimateOffsets
 {
     Dia::Core::Containers::DynamicArray<float> tempOffset, evapMultiplier, windShift;
+    bool active = false;   // set by ClimateCycles::Evaluate: true when at least one cycle contributed
+
+    // Fully replaces each array with n entries: tempOffset 0, evapMultiplier 1, windShift 0.
+    void Resize(uint32_t n);
 };
 
 } // namespace Weather

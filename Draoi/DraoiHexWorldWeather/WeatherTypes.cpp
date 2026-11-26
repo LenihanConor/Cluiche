@@ -35,6 +35,20 @@ void HydrologyInputs::Resize(uint32_t n)
     Zero(glacierEligible, n);
 }
 
+void ClimateOffsets::Resize(uint32_t n)
+{
+    tempOffset.RemoveAll();    tempOffset.Reserve(n);
+    evapMultiplier.RemoveAll(); evapMultiplier.Reserve(n);
+    windShift.RemoveAll();     windShift.Reserve(n);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        tempOffset.Add(0.0f);
+        evapMultiplier.Add(1.0f);
+        windShift.Add(0.0f);
+    }
+    active = false;
+}
+
 bool WeatherTerrain::IsConsistent() const
 {
     const uint64_t n = static_cast<uint64_t>(width) * height;

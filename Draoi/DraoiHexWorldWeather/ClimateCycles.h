@@ -3,7 +3,9 @@
 // Spec: docs/specs/applications/cow/systems/a4-weather/climate-cycles.md (Public API)
 
 #include <DiaCore/CRC/StringCRC.h>
+#include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
+#include <DraoiHexWorldWeather/WeatherTypes.h>
 
 #include <cstdint>
 
@@ -55,6 +57,69 @@ struct ClimateCycleSet
 double PhaseAt(const ClimateCycleDef& def, uint64_t day);
 double WaveAtPhase(const ClimateCycleDef& def, double u);   // SINE cos(2*pi*u); KEYFRAME piecewise linear
 double WaveAt(const ClimateCycleDef& def, uint64_t day);
+
+// ---- Runtime (Feature 8): pattern weights, Evaluate, mutators ----
+
+struct ClimateStartSpec;   // ClimateCycleFile.h
+
+// The mutable per-cycle state: what a save records and RestorePhaseState puts back.
+struct ClimatePhaseState
+{
+    Dia::Core::StringCRC id;
+    bool                 enabled = true;
+    uint32_t             phaseDays = 0;
+    bool                 pinned = false;
+    uint32_t             pinnedPhaseDays = 0;
+};
+
+// Per-cell offsets: tempOffset in [-0.3, 0.3], evapMultiplier in [0.25, 2.0], windShift in [-0.25, 0.25].
+class ClimateCycles
+{
+public:
+    // Copies the set, applies the start spec, and computes per-cell pattern weights once. False (and nothing changes,
+    // a warning is logged naming the offending id) when the terrain is inconsistent, a REGIONS cycle has no regionOfCell
+    // (or one of the wrong size), or lists a region id absent from regionOfCell.
+    // COAST_INLAND weights are not implemented yet (weight 1 everywhere).
+    bool Initialise(const ClimateCycleSet& set, const WeatherTerrain& terrain, const ClimateStartSpec& start,
+                    uint64_t worldSeed, const Dia::Core::Containers::DynamicArray<uint16_t>* regionOfCell = nullptr);
+
+    uint32_t GetCycleCount() const { return mSet.cycles.Size(); }
+    uint32_t GetCellCount() const  { return mCellCount; }
+
+    double WaveAt(uint32_t cycleIndex, uint64_t day) const;
+    double PhaseAt(uint32_t cycleIndex, uint64_t day) const;
+
+    // `out` is sized by the caller (ClimateOffsets::Resize(GetCellCount())). Allocates nothing. With no enabled cycle,
+    // out.active is false and the arrays are not written.
+    void Evaluate(uint64_t day, ClimateOffsets& out) const;
+
+    // Mutators: false (a warning logged, warning counter bumped) on an unknown id.
+    bool SetEnabled(Dia::Core::StringCRC id, bool enabled);
+    bool Pin(Dia::Core::StringCRC id, uint32_t pinnedPhaseDays);
+    bool Unpin(Dia::Core::StringCRC id);
+    void DisableAll();
+
+    ClimatePhaseState GetPhaseState(uint32_t cycleIndex) const;   // by value (state lives in the cycle defs)
+    void RestorePhaseState(const ClimatePhaseState& state);   // unknown id: ignored (warning counter bumped)
+
+    // Per-cell weights of a cycle; nullptr for a GLOBAL cycle (weight 1, nothing stored) or an out-of-range index.
+    const float* CellWeights(uint32_t cycleIndex) const;
+
+    uint32_t    GetWarningCount() const { return mWarningCount; }
+    const char* GetLastError() const    { return mLastError; }
+
+private:
+    int  IndexOf(Dia::Core::StringCRC id) const;
+    void Warn(const char* what, Dia::Core::StringCRC id);
+
+    ClimateCycleSet mSet;
+    uint32_t        mCellCount = 0;
+    // Per cycle: offset of its weights in mWeights, or kNoWeights for GLOBAL.
+    Dia::Core::Containers::DynamicArrayC<uint32_t, kMaxClimateCycles> mWeightOffset;
+    Dia::Core::Containers::DynamicArray<float> mWeights;
+    uint32_t mWarningCount = 0;
+    char     mLastError[160] = { 0 };
+};
 
 } // namespace Weather
 } // namespace HexWorld
