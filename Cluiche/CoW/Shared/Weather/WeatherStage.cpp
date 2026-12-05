@@ -348,8 +348,15 @@ void WeatherHooks::BindClimate(WeatherSimulation& working)
         Draoi::HexWorld::Weather::ChooseStartSpec(presetClimateStart, climateConfig.hasStart ? &climateConfig.start : nullptr);
     const Draoi::HexWorld::Weather::ClimateStartSpec warm;
     const uint64_t seed = worldView != nullptr ? worldView->seed : 0;
-    // The world view carries no per-cell regions yet, so a REGIONS cycle cannot initialise (F8 limitation, see the report).
-    if (!climate.Initialise(climateSet, working.Terrain(), chosen != nullptr ? *chosen : warm, seed, nullptr))
+    // The world view's region map (empty = none known, so a REGIONS cycle fails init). Initialise does not keep the pointer.
+    Dia::Core::Containers::DynamicArray<uint16_t> regionOfCell;
+    const bool haveRegions = worldView != nullptr && !worldView->regionOfCell.empty();
+    if (haveRegions)
+    {
+        regionOfCell.Reserve(static_cast<unsigned int>(worldView->regionOfCell.size()));
+        for (const uint16_t r : worldView->regionOfCell) { regionOfCell.Add(r); }
+    }
+    if (!climate.Initialise(climateSet, working.Terrain(), chosen != nullptr ? *chosen : warm, seed, haveRegions ? &regionOfCell : nullptr))
     {
         working.SetClimate(nullptr);
         DIA_LOG_WARNING(kLogChannel, "WTH: climate cycles not initialised for world %u: %s; no cycles are active",

@@ -7,6 +7,7 @@
 #include <chrono>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -35,6 +36,7 @@ struct WorldView
     uint32_t width = 0;     // cell dimensions, compared with a restored record (step 3)
     uint32_t height = 0;
     uint64_t seed = 0;      // the world's generation seed (set by the source; 0 = unknown). Weather climate cycles' seeded start reads it
+    std::vector<uint16_t> regionOfCell;   // per-cell region id (0 = none), width*height entries; empty = no regions known. Climate REGIONS cycles read it
 };
 
 // What Restore did with a record.

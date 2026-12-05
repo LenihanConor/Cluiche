@@ -425,6 +425,129 @@ TEST(ClimateCyclesStageFault, ARegionsCycleWithNoRegionsFailsTheStageAtInitButTh
     ExpectSame(ExpectedTemp(ClimateStartSpec(), kSeed, 7), CommittedTemp(rig.stage), "after recovery");
 }
 
+// ---- F8 row 24b: the world view carries the region map ----------------------------------------------------------------
+
+namespace
+{
+// Cell c is in region (c % 4) + 1 (ids 1..4) over the shared 48-cell world.
+class RegionWorld : public SeededWorld
+{
+public:
+    bool GetWorld(CoW::WorldStep::WorldView& view, WeatherTerrain& terrain) override
+    {
+        const bool ok = SeededWorld::GetWorld(view, terrain);
+        if (ok)
+        {
+            view.regionOfCell.clear();
+            for (uint32_t c = 0; c < terrain.width * terrain.height; ++c) { view.regionOfCell.push_back(static_cast<uint16_t>(c % 4 + 1)); }
+        }
+        return ok;
+    }
+};
+
+struct RegionRig
+{
+    explicit RegionRig(const std::string& dataText) : data(dataText), sidecar(ClimateSidecar())
+    {
+        auto& l = Dia::Observation::Log::Logger::Instance();
+        l.RegisterThreadBuffer();
+        l.RegisterSink(&log);
+        stage.SetWorldSource(&world);
+        stage.SetRegistry(&WT::TestRegistry());
+        stage.SetParameters(WT::MakeTestParams());
+        stage.SetSpinupWeeks(kSpinUp);
+        stage.SetGenerationHold(&hold);
+        stage.SetLaunchMode(WeatherStage::LaunchMode::kManual);
+        status = stage.LoadClimateCycles(data, sidecar, "climate_cycles.json");
+        stage.Start();
+    }
+    ~RegionRig()
+    {
+        stage.Stop();
+        auto& l = Dia::Observation::Log::Logger::Instance();
+        l.FlushSync();
+        l.UnregisterSink(&log);
+        l.UnregisterThreadBuffer();
+    }
+    void SpinUp()
+    {
+        stage.OnWorldComplete(1);
+        while (stage.RunNextJob()) {}
+        stage.Update();
+    }
+    void Step(uint64_t day)
+    {
+        stage.Capture(static_cast<Dia::DeferredStep::StepKey>(day));
+        stage.Run(exec);
+        stage.Commit();
+    }
+    CountingSource data;
+    CountingSource sidecar;
+    RegionWorld world;
+    WeatherParamKit::FakeHold hold;
+    WeatherParamKit::WthLog log;
+    WeatherStage stage;
+    Dia::ParallelExecutor::SerialExecutor exec;
+    ClimateCycleLoadStatus status = ClimateCycleLoadStatus::Missing;
+};
+
+std::string RegionsDataWithIds(const std::vector<int>& ids)
+{
+    return Mutated([&](Json::Value& d) {
+        Json::Value pat(Json::objectValue);
+        pat["type"] = "REGIONS";
+        pat["weight"] = 0.75;
+        pat["ids"] = Json::Value(Json::arrayValue);
+        for (int id : ids) { pat["ids"].append(id); }
+        d["climate_cycles"][0]["pattern"] = pat;
+    });
+}
+}  // namespace
+
+TEST(ClimateCyclesStageRegions, ARegionsCycleOnAWorldWithRegionsInitialisesAndWeightsCellsByRegion)
+{
+    RegionRig rig(RegionsDataWithIds({ 3 }));
+    ASSERT_EQ(ClimateCycleLoadStatus::Loaded, rig.status) << rig.stage.LastClimateCyclesError();
+    rig.SpinUp();
+    ASSERT_TRUE(rig.stage.IsReadyForRevision(1));
+    rig.Step(0);
+    EXPECT_FALSE(rig.stage.GetHealth().status == HealthStatus::kFailing);
+    ASSERT_EQ(2u, rig.stage.GetClimate().GetCycleCount());
+    const float* w = rig.stage.GetClimate().CellWeights(0);
+    ASSERT_NE(nullptr, w);
+    for (uint32_t c = 0; c < 48; ++c)
+    {
+        const float expected = (c % 4 + 1 == 3) ? 0.75f : 0.0f;
+        EXPECT_EQ(expected, w[c]) << "cell " << c;
+    }
+}
+
+TEST(ClimateCyclesStageRegions, ARegionsCycleNamingAnAbsentRegionFailsTheStageNamingTheId)
+{
+    RegionRig rig(RegionsDataWithIds({ 9 }));
+    ASSERT_EQ(ClimateCycleLoadStatus::Loaded, rig.status) << rig.stage.LastClimateCyclesError();
+    rig.SpinUp();
+    rig.Step(0);
+    EXPECT_TRUE(rig.stage.GetHealth().status == HealthStatus::kFailing);
+    EXPECT_EQ(0u, rig.stage.GetClimate().GetCycleCount());
+    Dia::Observation::Log::Logger::Instance().FlushSync();
+    EXPECT_GE(rig.log.Count(LogLevel::kWarning, "region id 9"), 1u);
+}
+
+TEST(ClimateCyclesStageRegions, AWorldWithRegionsAndNoRegionsCycleLatchesLikeAWorldWithout)
+{
+    RegionRig withRegions(ClimateData());
+    Rig without;
+    withRegions.SpinUp();
+    without.SpinUp();
+    for (uint64_t day : { 0u, 7u, 728u })
+    {
+        withRegions.Step(day);
+        without.Step(day);
+        ExpectSame(CommittedTemp(without.stage), CommittedTemp(withRegions.stage), "regions present, no REGIONS cycle");
+    }
+}
+
 // ---- no-cycle regression --------------------------------------------------------------------------------------------
 
 TEST(ClimateCyclesStageRegression, NoClimateAndAMissingFileAreBitIdenticalToTheUnwiredReferenceRun)

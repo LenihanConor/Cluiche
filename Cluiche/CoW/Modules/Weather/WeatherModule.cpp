@@ -48,6 +48,11 @@ public:
         view.width = terrain.width;
         view.height = terrain.height;
         view.seed = world->provenance.seed;   // the seeded climate start reads it
+        view.regionOfCell.clear();             // REGIONS climate cycles read the S-1 region map
+        const Draoi::HexWorld::Cell* cells = world->Cells();
+        const int count = world->CellCount();
+        view.regionOfCell.reserve(count > 0 ? static_cast<size_t>(count) : 0);
+        for (int i = 0; i < count; ++i) { view.regionOfCell.push_back(cells[i].region); }
         return true;
     }
     void Hold() override { mWorldGen.HoldGeneration(); }
