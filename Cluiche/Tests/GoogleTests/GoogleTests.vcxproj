@@ -1488,6 +1488,7 @@
     <ClCompile Include="Draoi\TestSmoothedWeather.cpp" />
     <ClCompile Include="Draoi\TestInfluencePreview.cpp" />
     <ClCompile Include="Draoi\TestInfluenceBookPreviewSource.cpp" />
+    <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

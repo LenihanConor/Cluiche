@@ -68,6 +68,21 @@ public:
     void Reset(uint32_t cellCount);
     void SetLog(IPreviewLog* log) { mLog = log; }
 
+    // The kind catalogue Update reads (borrowed; null = an empty catalogue, so every kind is unknown). Set before Update.
+    void SetCatalogue(const InfluenceKindCatalogue* catalogue) { mCatalogue = catalogue; }
+
+    // The pending fade-in length in days: the latched influence.preview_fade_days snapshot value (default 1, sidecar range
+    // 0.25 to 3). The divisor is clamped above 0 (a value at or below 0, or NaN, becomes kMinFadeInDays).
+    static constexpr float kDefaultFadeInDays = 1.0f;
+    static constexpr float kMinFadeInDays = 0.001f;
+    void  SetFadeInDays(float days) { mFadeInDays = days > kMinFadeInDays ? days : kMinFadeInDays; }
+    float GetFadeInDays() const { return mFadeInDays; }
+
+    // Per frame: Rebuild at the fractional day day + dayFraction (dayFraction clamped to [0, 1]) with the catalogue and
+    // fade length set above. No work, and the source is not read past GetCount, with no active preview. Doing it twice
+    // in a frame does the work per call.
+    void Update(const IInfluencePreviewSource& source, uint64_t day, float dayFraction, float t);
+
     // The work an Update does, with no cadence: syncs the tracked influences with `source` (the sparse weight list is
     // read only for an id not seen before), clears the cells previously touched (never a full-grid fill), recomputes
     // the deltas for the touched cells and rebuilds the sorted, de-duplicated touched-cell list. With nothing live and
@@ -111,6 +126,8 @@ private:
     uint32_t              mLastWork = 0;
     bool                  mRestart = false;
     IPreviewLog*          mLog = nullptr;
+    const InfluenceKindCatalogue* mCatalogue = nullptr;
+    float                 mFadeInDays = kDefaultFadeInDays;
 };
 
 } // namespace Weather

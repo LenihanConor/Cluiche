@@ -3675,5 +3675,8 @@
     <ClCompile Include="Draoi\TestInfluenceBookPreviewSource.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

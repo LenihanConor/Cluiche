@@ -144,6 +144,14 @@ void InfluencePreview::Rebuild(const IInfluencePreviewSource& source, const Infl
     mLastWork = work;
 }
 
+void InfluencePreview::Update(const IInfluencePreviewSource& source, uint64_t day, float dayFraction, float t)
+{
+    static const InfluenceKindCatalogue kNoKinds;
+    const float frac = dayFraction > 0.0f ? (dayFraction < 1.0f ? dayFraction : 1.0f) : 0.0f;   // NaN gives 0
+    Rebuild(source, mCatalogue != nullptr ? *mCatalogue : kNoKinds, static_cast<double>(day) + static_cast<double>(frac), t,
+            mFadeInDays);
+}
+
 SmoothedSample InfluencePreview::SampleWithPreview(const SmoothedWeather& smoothed, uint32_t cell, float t) const
 {
     SmoothedSample s = smoothed.Sample(cell, t);
