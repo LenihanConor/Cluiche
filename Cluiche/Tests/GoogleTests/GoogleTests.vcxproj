@@ -173,6 +173,10 @@
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.h" />
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.h" />
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.h" />
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryLabel.h" />
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryDriverCore.h" />
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryWorldId.h" />
+    <ClInclude Include="..\..\CoW\Modules\History\HistoryDriverModule.h" />
   </ItemGroup>
   <!-- Source Files -->
   <ItemGroup>
@@ -1489,6 +1493,17 @@
     <ClCompile Include="Draoi\TestInfluencePreview.cpp" />
     <ClCompile Include="Draoi\TestInfluenceBookPreviewSource.cpp" />
     <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryLabel.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryDriverCore.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryWorldId.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryLabel.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryDriverCore.cpp" />
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryWorldId.cpp" />
+    <ClCompile Include="..\..\CoW\Modules\History\HistoryDriverModule.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryDriverModule.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryDriverIntegration.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryDriverEdges.cpp" />
+    <ClCompile Include="CoW\History\TestHistoryDriverHealth.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">

@@ -75,6 +75,10 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherMetrics.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherDebugDomain.cpp" />
     <ClCompile Include="Modules\Weather\WeatherInfluenceCommands.cpp" />
+    <ClCompile Include="Shared\History\HistoryLabel.cpp" />
+    <ClCompile Include="Shared\History\HistoryDriverCore.cpp" />
+    <ClCompile Include="Shared\History\HistoryWorldId.cpp" />
+    <ClCompile Include="Modules\History\HistoryDriverModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -156,6 +160,10 @@
     <ClInclude Include="Modules\WeatherDebug\WeatherMetrics.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherDebugDomain.h" />
     <ClInclude Include="Modules\Weather\WeatherInfluenceCommands.h" />
+    <ClInclude Include="Shared\History\HistoryLabel.h" />
+    <ClInclude Include="Shared\History\HistoryDriverCore.h" />
+    <ClInclude Include="Shared\History\HistoryWorldId.h" />
+    <ClInclude Include="Modules\History\HistoryDriverModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
