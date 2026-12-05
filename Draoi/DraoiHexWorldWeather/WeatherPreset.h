@@ -1,5 +1,5 @@
 // A4 weather presets: the data model of a scenario preset file and its strict loader.
-// Spec: docs/specs/applications/cow/systems/a4-weather/presets-and-regression.md ("Preset file")
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/presets-and-regression.md ("Preset file")
 //
 // A preset is a scenario (forced state), not a parameter pack. Loading is pure: it touches no WeatherSimulation.
 // Selectors are the kit's ConditionExpr blocks (DraoiHexWorld/CellSelector.h); this file adds no clause grammar.

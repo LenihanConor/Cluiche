@@ -1,7 +1,7 @@
 #pragma once
 // A4 Smoothing (Feature 9): the blend of the previous and committed weekly states, computed on demand per read.
 // Pure logic: no module, no allocation, no lock, no logging. Const views of two WeatherFields, owns no field data.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (Public API, Field rules)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (Public API, Field rules)
 
 #include <DraoiHexWorldWeather/WeatherTypes.h>
 

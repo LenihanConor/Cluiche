@@ -1,5 +1,5 @@
 // A4 Weather Feature 6: applying a loaded WeatherPreset to a WeatherSimulation.
-// Spec: docs/specs/applications/cow/systems/a4-weather/presets-and-regression.md ("ApplyPreset")
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/presets-and-regression.md ("ApplyPreset")
 //
 // Validate first, mutate after: any failure returns before the simulation (or the parameter file) changes.
 #pragma once

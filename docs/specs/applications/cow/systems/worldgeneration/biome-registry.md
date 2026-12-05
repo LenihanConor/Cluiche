@@ -225,7 +225,7 @@ World Generation's parameter sidecar (from Parameter Files; today's `terrain_rul
 | `TerrainTableNavigationProfile.h/.cpp` | Read the bound terrain profile |
 | World Generation parameter sidecar (from Parameter Files) | Climate rules removed; terrain maps added |
 | `Cluiche/Assets/CoW/Global/WorldGen/terrain_navigation.json` | Deleted |
-| `Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/worldgen.schema.json` | `biomeIndex` uses `valuesFrom` |
+| `Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json` | `biomeIndex` uses `valuesFrom` |
 | `WorldGenerationModule.h/.cpp` | Owns and loads the registry; `GetBiomeRegistry()`; health |
 | `Dia/DiaValueSchema/ValueInfo.h`, `ValueSchemaLoader.cpp`, `ValueSchemaModule.cpp` | `valuesFrom`; `keyEnum` on map entries (plan-gap resolution) |
 | `Dia/DiaCLI/dia_cli/commands/validate/{schema_rules,data_rules}.py` + tests; `Dia/DiaValueSchema/Testing/Conformance/` | `valuesFrom`, `data.incomplete-map` |

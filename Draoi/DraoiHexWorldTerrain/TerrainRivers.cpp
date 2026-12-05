@@ -1,5 +1,5 @@
 // S-1 Terrain Generator: Stages 6 (Rivers) and 7 (Lakes). See TerrainRivers.h.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma fp_contract(off)
 
 #include <DraoiHexWorldTerrain/TerrainRivers.h>

@@ -1,5 +1,5 @@
 // HistoryDriverModule: the seams of the thin adapter over HistoryDriverCore (mode detection, config, recorder sink,
-// world id) plus a headless module lifecycle through the test-hosts seam. Spec: s35-worldsim/stage-and-run-mode.md ACs 8-11.
+// world id) plus a headless module lifecycle through the test-hosts seam. Spec: fullworldtestbed/stage-and-run-mode.md ACs 8-11.
 #include <gtest/gtest.h>
 
 #include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h

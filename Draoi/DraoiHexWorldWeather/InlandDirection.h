@@ -1,5 +1,5 @@
 // A4 Weather Feature 6: the preset "inland" / "seaward" direction clause.
-// Spec: docs/specs/applications/cow/systems/a4-weather/presets-and-regression.md (gap amendment 1)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/presets-and-regression.md (gap amendment 1)
 #pragma once
 
 #include <stdint.h>

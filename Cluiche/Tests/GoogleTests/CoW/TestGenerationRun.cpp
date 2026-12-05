@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/retry-mechanism.md (AC1, AC2, AC4, AC5, AC6, AC7, SD-S1-008)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md (AC1, AC2, AC4, AC5, AC6, AC7, SD-S1-008)
 // GenerationRun: the retry loop as a steppable object, driven with test placers and test guarantees.
 #include <gtest/gtest.h>
 #include <Shared/CoWStepSeedNames.h>

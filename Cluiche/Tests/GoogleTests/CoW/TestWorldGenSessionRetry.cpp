@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/retry-mechanism.md (AC7, Telemetry, SD-S1-008)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md (AC7, Telemetry, SD-S1-008)
 // WorldGenSession and the retry loop: Regenerate retries, live preview never does, the report and its queries.
 #include <gtest/gtest.h>
 #include <Shared/CoWNodeKinds.h>

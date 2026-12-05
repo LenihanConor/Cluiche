@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC2-AC5, AC8, Import Implementation)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC2-AC5, AC8, Import Implementation)
 //       regions-and-sites.md (AC11 JSON parts), worldgenerationpipeline.md (Test 3)
 // WorldJson import: validation, all-or-nothing, byte-identical round trips, hand edits, unknown kinds.
 #include <gtest/gtest.h>

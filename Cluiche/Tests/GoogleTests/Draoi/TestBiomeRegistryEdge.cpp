@@ -1,5 +1,5 @@
 // S-1 Biome Registry: Task 32 edge cases (fallback not row 0, no tags, zones [], 254 rows end to end).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-registry.md (ACs 2, 3, 4, 6)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-registry.md (ACs 2, 3, 4, 6)
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

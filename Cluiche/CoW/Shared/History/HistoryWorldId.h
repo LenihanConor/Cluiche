@@ -1,4 +1,4 @@
-// Pure world-identity string for history runs. Spec: s35-worldsim/stage-and-run-mode.md (HistoryDriverModule)
+// Pure world-identity string for history runs. Spec: fullworldtestbed/stage-and-run-mode.md (HistoryDriverModule)
 #pragma once
 
 #include <cstddef>

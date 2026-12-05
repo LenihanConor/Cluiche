@@ -7,7 +7,7 @@
 // Storage (one std::vector per layer, sized width*height by the generator) and lookup follow
 // automatically; the producing stage's RunStage case writes it through the generator's
 // TerrainLayers friend access (FloatLayer(index) / UIntLayer(index)).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/BiomeClassify.h>

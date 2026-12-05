@@ -222,7 +222,7 @@ Numbers are those of the original kit spec, kept stable. ACs 5, 11, 12, 13, 16, 
 | `Cluiche/Assets/CoW/Global/<System>/<sys>_state.schema.json` | **New** per system, state-field ranges |
 | `Cluiche/CoW/Modules/WorldGen/WorldGenerationModule.h/.cpp` | `SimCommandSet`, params command, cell-field contribution |
 | `Draoi/DraoiHexWorldTerrain/WorldLayerSource.h/.cpp` | Ids renamed; schema prefix injected (see Placement of the rename) |
-| `Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/worldgen.schema.json` | Keys renamed |
+| `Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json` | Keys renamed |
 | `Cluiche/Tests/GoogleTests/CoW/Golden/worldgen_layers.golden.json` | Keys renamed, hashes unchanged |
 | `Cluiche/Tests/GoogleTests/CoW/*` (layer, schema, golden tests) plus new kit tests | Updated / new |
 | `docs/specs/applications/cow/worldsim-conventions.md` | **New** |

@@ -1,6 +1,6 @@
 // HistoryDriverModule edge cases (gap audit for ACs 8 to 11): no recorder, resets, mode detection, listener refusal, config,
 // paused and gapped ticks, stop/start re-entry, world id changes.
-// Spec: s35-worldsim/stage-and-run-mode.md (HistoryDriverModule).
+// Spec: fullworldtestbed/stage-and-run-mode.md (HistoryDriverModule).
 #include <gtest/gtest.h>
 
 #include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h

@@ -1,7 +1,7 @@
 // The weather parameter sidecar at run time: ParameterFile (strict load, packs, strict Set, Reload) + the
 // ParamBinding<WeatherParameters> that snapshots it once per step. No compiled defaults and no fallback: a fault leaves
 // the store unloaded and the caller fails the stage.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-module.md (Parameters; queue ACs 18-23)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-module.md (Parameters; queue ACs 18-23)
 #pragma once
 
 #include <DiaAttribute/IMapKeySource.h>

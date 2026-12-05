@@ -57,7 +57,7 @@ Consumers were counted from `#include` of the module header outside its own pack
 | `MessageBusModule` (DiaMessageBus, services) | Baseline host + CluicheTest subclass | 3 | **Baseline.** Fold into the existing `MessageBusHostModule`. Clears the arch violation. |
 | `DiaSimTimeModule` (DiaSimTime, gameplay) | manifests: `cow_main`, `arena_test_stage`; includes: CluicheTest, CoW | 4 | **Baseline** (shared) |
 | `DiaMainTime`, `DiaRenderTime` (DiaSimTime) | no manifest, no app code; named in the SimTime spec and in `ProcessingUnit` comments as the planned render-time pusher | 1 each | **Baseline**, with SimTime (kept: planned framework pieces, not dead) |
-| `CellLayersModule` (DiaCellLayers, visual) | manifests: `cell_layers_viewer_test_stage`, `s1world_generation_testbed_stage` (CluicheTest and CoW) | 3 | **Baseline** (shared) |
+| `CellLayersModule` (DiaCellLayers, visual) | manifests: `cell_layers_viewer_test_stage`, `world_gen_testbed` (CluicheTest and CoW) | 3 | **Baseline** (shared) |
 | `DeferredStepModule` (DiaDeferredStep, application) | manifests: `cow_main`, `deferred_step_test_stage` (CoW and CluicheTest) | 3 | **Baseline** (shared). Sequence with the `DiaParallelExecutor` backlog row. |
 | `AIBudgetModule` (DiaAIBudget, gameplay) | Baseline | 2 | **Baseline** |
 | `ValueSchemaModule` (DiaValueSchema, assets) | **live:** manifests `cluiche_main`, `cow_main`; self-registers in Dia | 7 | **Baseline** |

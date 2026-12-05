@@ -27,7 +27,7 @@
 //
 // Site::variant = 0, Site::flags = 0, Site::region = Cell::region.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Nodes 3)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Nodes 3)
 #pragma once
 
 #include <DraoiHexWorld/Sites.h>

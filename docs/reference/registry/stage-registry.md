@@ -45,5 +45,6 @@
 |-------|-------|------|-------------|--------|
 | FrontEnd | showcase | showcase | Front end and title screen stub | — |
 | F2CoreRuntime | test | test | F-2 core runtime checks | [f2-core-runtime](docs\specs\applications\cow\systems\f2-core-runtime\f2-core-runtime.md) |
-| S1WorldGenerationTestbedStage | tool | tool, worldgen | Live terrain, biome and region editor with sliders | [worldgenerationpipeline](docs\specs\applications\cow\systems\worldgeneration\worldgenerationpipeline.md) |
+| WorldGenTestbed | tool | tool, worldgen | Live terrain, biome and region editor with sliders | [worldgenerationpipeline](docs\specs\applications\cow\systems\worldgeneration\worldgenerationpipeline.md) |
+| WeatherTestbed | tool | tool, weather | A4 weather real wire-up demo, headless-proven; engine HUD only until the S-2.5 testbed hosts the debug view | [draoihexworldweather](docs\specs\applications\cow\systems\draoihexworldweather\draoihexworldweather.md) |
 

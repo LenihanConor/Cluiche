@@ -1,5 +1,5 @@
 // A4 weather wind helpers: hex direction snap, direction unit vectors, prevailing direction by latitude.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md ("Wind snap and the prevailing-direction tie")
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md ("Wind snap and the prevailing-direction tie")
 #include <DraoiHexWorldWeather/WindDirection.h>
 
 #include <math.h>

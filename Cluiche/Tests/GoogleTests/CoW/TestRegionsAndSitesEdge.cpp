@@ -1,7 +1,7 @@
 // S-1 Regions, Nodes and Site Hook: exhaustive-pass edge cases (plan task 12).
 // Generated worlds at the slider extremes (land fraction 0.20, no passes/ridges, one landmass, many islands, tiny
 // grids), the regions layer paging edges, and the AC7 border-coherence measurement (tuning-gated, SLOW_).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (AC2, AC4, AC7, AC13)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (AC2, AC4, AC7, AC13)
 #include <gtest/gtest.h>
 #include <Shared/CoWStepSeedNames.h>
 #include <Shared/CoWNodeKinds.h>

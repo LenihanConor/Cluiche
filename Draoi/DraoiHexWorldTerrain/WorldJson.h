@@ -6,7 +6,7 @@
 // reads back to the exact same float). Import is all-or-nothing: it parses and validates into a scratch world and
 // touches the caller's world only on success; errors name the JSON path of the first problem.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/SiteRegistry.h>

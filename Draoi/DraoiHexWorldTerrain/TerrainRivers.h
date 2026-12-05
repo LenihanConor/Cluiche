@@ -11,7 +11,7 @@
 // its surface is the basin's epsilon-free spill height, its outflow is the flow path from the spill
 // cell to the sea. lakeMask holds the lake id (1.. in rank order), 0 = no lake.
 // Both are free functions over arrays so tests can use hand-built grids.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainDrainage.h>

@@ -10,7 +10,7 @@ import time
 
 from client import AutomationError
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _SLOT_BYTES = 32 * 1024
 
 

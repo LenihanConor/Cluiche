@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md (Command set: terrain slice)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set: terrain slice)
 // WorldGenSession preset.load/save, presets, layers and cell queries.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

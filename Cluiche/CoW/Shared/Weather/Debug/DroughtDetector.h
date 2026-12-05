@@ -1,5 +1,5 @@
 // A4 weather debug: drought detection over DiaCellHistory (pure, SimPU).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Droughts", gap-pass amendment 4).
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Droughts", gap-pass amendment 4).
 #pragma once
 
 #include "IPrecipitationHistory.h"

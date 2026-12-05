@@ -1,6 +1,6 @@
 // A4 weather debug (Feature 5, task 15a; `influence` added by Feature 7 task 20): the eight sim-hosted `cow.weather.*` names, registered all-or-nothing through the
 // kit's SimCommandSet, and the handlers behind them. Everything here runs on SimPU.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Commands", "Queries", AC 12-15, 19)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Commands", "Queries", AC 12-15, 19)
 //
 // Names: force, wind, params, state, load_preset, influence (commands); find, info (queries). `cow.weather.reload` is
 // retired and not registered. `force` action `storm` is a thin AddInfluence call (source "debug.force"; no hold is queued). Arguments are JSON objects; verbs are selected by

@@ -1,6 +1,6 @@
 // The weather world-step stage: WorldStepStageBase instantiated over the Draoi weather simulation. Task 2 fills in world
 // ingest and spin-up (InitialiseSim); Tasks 3-4 fill in the per-step hooks.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-module.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-module.md
 #pragma once
 
 #include <DiaDeferredStep/IStepLauncher.h>

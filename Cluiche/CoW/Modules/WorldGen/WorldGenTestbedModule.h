@@ -27,16 +27,16 @@ namespace Dia { namespace ValueSchema { class ValueSchemaService; } }
 
 namespace CoW {
 
-// Placeholder game logic for the S1WorldGenerationTestbedStage stage (SimPU).
+// Placeholder game logic for the WorldGenTestbed stage (SimPU).
 // Waits for the stage's assets, logs once it is running, then idles.
 // Escape returns to the Boot menu.
-class S1WorldGenerationTestbedStageModule : public Dia::ApplicationFlow::SimModule
+class WorldGenTestbedModule : public Dia::ApplicationFlow::SimModule
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
     static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
-    static constexpr const char* kDescription = "S1WorldGenerationTestbedStage stage logic (placeholder: logs and idles)";
-    explicit S1WorldGenerationTestbedStageModule(const Dia::Core::StringCRC& instanceId);
+    static constexpr const char* kDescription = "WorldGenTestbed stage logic (placeholder: logs and idles)";
+    explicit WorldGenTestbedModule(const Dia::Core::StringCRC& instanceId);
 
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;

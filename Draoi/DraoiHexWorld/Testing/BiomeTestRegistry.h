@@ -1,5 +1,5 @@
 // Test utilities for the biome registry. Ships with the library (no gtest dependency): failures print and abort.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-registry.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-registry.md
 // The shipped data files are supplied by the host application via SetTestAssetPaths (repo-relative paths).
 #pragma once
 

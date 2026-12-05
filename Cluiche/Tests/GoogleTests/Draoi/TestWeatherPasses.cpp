@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 4: passes 1 Solar, 2 Pressure, 3 Wind.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 7, 8, 9, 9a, 10, 10a)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 7, 8, 9, 9a, 10, 10a)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

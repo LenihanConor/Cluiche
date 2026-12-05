@@ -8,7 +8,7 @@
 // kVentRadius hex steps of a vent (island vent and chain vents share the `volcanic` layer), and marks the vent
 // itself terrain Volcano. So "within kVentRadius of a vent" == Volcanic flag OR terrain Volcano; no extra input.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-classification.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-classification.md
 #pragma once
 
 #include <DiaCore/CRC/StringCRC.h>

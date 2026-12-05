@@ -1,5 +1,5 @@
 // A4 Weather Influence Task 9: pass 0 evaluation and the delta hooks in the pipeline (ACs 12, 14b, 15, 16/17, 18, 19, 20, 24, 38).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

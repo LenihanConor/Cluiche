@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (AC1, AC2, AC3, AC4, AC10)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (AC1, AC2, AC3, AC4, AC10)
 // The three built-in guarantees over SiteSet kinds, run on hand-authored worlds, and DefaultValidationSet.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

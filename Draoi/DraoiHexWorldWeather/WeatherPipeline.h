@@ -1,6 +1,6 @@
 // A4 weather pipeline: latched inputs, grid tables and the pass sequence.
 // Later tasks fill RunPipeline with the passes; every pass reads only PassContext.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 #pragma once
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

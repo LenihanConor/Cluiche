@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (Public Interfaces, Goal 4a)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (Public Interfaces, Goal 4a)
 // Evidence containers and result types of the Reachability Validator.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/ValidationTypes.h>

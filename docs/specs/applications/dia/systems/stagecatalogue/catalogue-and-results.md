@@ -110,7 +110,7 @@ This feature does **not** change the menu. That is Feature 4, which is gated on 
     `TestStatusBridgeModule` and `StageStatusModule` stay unchanged until Feature 4.
 19. **CoW:** `F2TestRunnerModule` sends one `StageResultEvent` when its run completes: ok/PASS when every check passed, otherwise fail/FAIL.
 20. **Tags:**
-    - Every CoW stage is tagged: `FrontEnd` → `showcase`; `F2CoreRuntime` → `test`; `S1WorldGenerationTestbedStage` → `tool, worldgen`.
+    - Every CoW stage is tagged: `FrontEnd` → `showcase`; `F2CoreRuntime` → `test`; `WorldGenTestbed` → `tool, worldgen`.
     - Every CluicheTest stage is tagged `test` plus one domain tag.
     - Each stage gets a description.
 

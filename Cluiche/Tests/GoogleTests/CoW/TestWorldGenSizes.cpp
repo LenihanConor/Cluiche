@@ -1,6 +1,6 @@
 // S-1 World Generation system task 21: the pipeline at all three map sizes (Small 66x42, Standard 80x52, Large 104x64).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/worldgenerationpipeline.md (Map Sizes),
-//       f1-debug-host-integration.md (Goal 10 size picker).
+// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgenerationpipeline.md (Map Sizes),
+//       cowtestbedhost-integration.md (Goal 10 size picker).
 // Per size: determinism (live preview == Regenerate terrain, Regenerate twice identical), dimensions and cell ranges,
 // pipeline acceptance (shape, biomes, 10..16 contiguous regions, layout validation), export/import round trip,
 // Small -> Standard -> Large -> Small switching, and the 12 KB compact debug-domain state.

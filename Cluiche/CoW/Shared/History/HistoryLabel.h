@@ -1,4 +1,4 @@
-// Pure label/band arithmetic for history samples. Spec: s35-worldsim/stage-and-run-mode.md (HistoryDriverModule).
+// Pure label/band arithmetic for history samples. Spec: fullworldtestbed/stage-and-run-mode.md (HistoryDriverModule).
 #pragma once
 
 #include <Shared/CoWCalendar.h>

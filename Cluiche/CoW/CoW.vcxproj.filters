@@ -115,7 +115,7 @@
     <ClCompile Include="Modules\WorldGen\WorldGenerationModule.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
-    <ClCompile Include="Modules\WorldGen\S1WorldGenerationTestbedStageModule.cpp">
+    <ClCompile Include="Modules\WorldGen\WorldGenTestbedModule.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
     <ClCompile Include="Modules\WorldGen\WorldGenDebugDomain.cpp">
@@ -288,7 +288,7 @@
     <ClInclude Include="Modules\WorldGen\WorldGenerationModule.h">
       <Filter>Modules\WorldGen</Filter>
     </ClInclude>
-    <ClInclude Include="Modules\WorldGen\S1WorldGenerationTestbedStageModule.h">
+    <ClInclude Include="Modules\WorldGen\WorldGenTestbedModule.h">
       <Filter>Modules\WorldGen</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WorldGen\WorldGenDebugDomain.h">

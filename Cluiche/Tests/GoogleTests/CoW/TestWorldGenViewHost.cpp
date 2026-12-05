@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/worldgen-view.plan.md (task 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (task 7)
 // WorldGenViewHost over fakes: in-process CellLayerRegistry + CellFieldRegistry, FakeMirrorRegistrar, FakeDebugDraw, port lambdas.
 #include <gtest/gtest.h>
 
@@ -703,7 +703,7 @@ std::filesystem::path FindFromRepoRoot(const char* relative)
 
 TEST(WorldGenViewHost, LegendComesFromTheRegisteredSchemaOfTheActiveBase)
 {
-    const auto schemaPath = FindFromRepoRoot("Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/worldgen.schema.json");
+    const auto schemaPath = FindFromRepoRoot("Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json");
     ASSERT_FALSE(schemaPath.empty());
     const std::string text = ReadFile(schemaPath);
     const Dia::ValueSchema::LoadResult loaded = Dia::ValueSchema::ValueSchemaLoader::LoadFromText(text.c_str(), "worldgen.schema.json");

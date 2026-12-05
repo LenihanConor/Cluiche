@@ -1,6 +1,6 @@
 // A4 weather test helper: executors for unit tests (Feature 2 passes).
 // Ships with the library (no gtest dependency).
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 #pragma once
 
 #include <DiaParallelExecutor/IParallelExecutor.h>

@@ -1,6 +1,6 @@
 // A4 weather runner: owns a WeatherSimulation, runs the frozen-climate spin-up and exposes the start values A5 seeds from.
 // Plain library class: no module, no scheduler, state in / state out. The caller picks the thread and the executor.
-// Spec: docs/specs/applications/cow/systems/a4-weather/climate-cycles.md (Frozen phase, WeatherRunner additions, AC 28 to 31b)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/climate-cycles.md (Frozen phase, WeatherRunner additions, AC 28 to 31b)
 #pragma once
 
 #include <DiaParallelExecutor/IParallelExecutor.h>

@@ -20,7 +20,7 @@
 // Site::flags   = bits 0-1 barrier (low two bits), bits 2-3 source (CorridorSource), bits 4-5 width - 1,
 //                 bits 6-8 barrier >> 2 (zero for barriers 1..3, so three-stratum flags are unchanged).
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Nodes, Corridors)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Nodes, Corridors)
 #pragma once
 
 #include <DraoiHexWorld/StratumTable.h>

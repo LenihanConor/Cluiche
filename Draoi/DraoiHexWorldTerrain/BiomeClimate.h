@@ -6,7 +6,7 @@
 //   upwind dirs 2,3; easterly blows west, uses dirs 0,5) blended by latitude band, then
 //   moisture = clamp(kProximityMix*proximity + (1-kProximityMix)*air + kRainBonus*rainOut + moistureOffset, 0, 1).
 // Free functions over raw arrays so tests can use hand-built grids. Null output pointers are skipped.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-classification.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-classification.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

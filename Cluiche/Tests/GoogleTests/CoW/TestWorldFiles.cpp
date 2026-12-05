@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC7, default file paths)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC7, default file paths)
 // WorldFiles: name validation, atomic writes, out/deployed lookup, size caps, round trip through a real file.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldFiles.h>

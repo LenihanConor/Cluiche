@@ -5,7 +5,7 @@
 // AttemptRecord is trivially copyable (fixed buffers); GenerationReport holds the full ValidationResult evidence and
 // stays on the SimPU (the bus carries only WorldGenerationRetry / WorldGenerationComplete PODs).
 // Elapsed times are wall-clock and excluded from SameApartFromTiming; everything else is deterministic.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/retry-mechanism.md (Generation Report)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md (Generation Report)
 #pragma once
 
 #include "PlaceResult.h"

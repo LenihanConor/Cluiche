@@ -1,6 +1,6 @@
 #pragma once
 // A4 weather-save: the ISaveable for the committed weather record (id cow.weather, version 1).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-save.md. Thin: the record codec is
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-save.md. Thin: the record codec is
 // Shared/Weather/WeatherSaveFields, the restore sequence is WorldStepStageBase::Restore. Registration with
 // SaveLoadModule belongs to the owning module (plan Task 12).
 #include <DiaSaveGame/ISaveable.h>

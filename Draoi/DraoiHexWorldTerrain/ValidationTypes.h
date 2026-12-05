@@ -1,5 +1,5 @@
 // S-1 Reachability Validator: result, evidence and injection interfaces.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md
 //
 // Cells are indices (row-major, y * width + x), the same as Site::cell, not coordinates. Ids are stored as the
 // StringCRC value (uint32_t) because StringCRC is not trivially copyable (Site precedent); the typed edge is

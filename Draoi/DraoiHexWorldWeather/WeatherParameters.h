@@ -1,7 +1,7 @@
 // A4 weather tuning parameters as a plain struct, filled once per step by ParamBinding::Snapshot.
 // The sidecar (weather_parameters.schema.json, CoW data) is the only place a parameter's kind, range, default and
 // description live; this struct carries no defaults and there is no compiled fallback.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-data.md (Feature 1, world-sim review amendment 1)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-data.md (Feature 1, world-sim review amendment 1)
 #pragma once
 
 #include <DiaAttribute/ParamBinding.h>

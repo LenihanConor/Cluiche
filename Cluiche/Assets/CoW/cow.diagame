@@ -30,7 +30,7 @@
             "type": "stage"
         },
         {
-            "path": "Stages/S1WorldGenerationTestbedStage/s1world_generation_testbed_stage.diastage",
+            "path": "Stages/WorldGenTestbed/world_gen_testbed.diastage",
             "type": "stage"
         },
         {

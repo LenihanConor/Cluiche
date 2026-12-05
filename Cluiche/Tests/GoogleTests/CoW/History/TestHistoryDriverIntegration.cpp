@@ -1,6 +1,6 @@
 // HistoryDriverModule integration: the real module and a real CellHistoryRecorder over a scripted 20 simulated years
 // (20 * 364 days of SimulationTick on a real bus), in clock mode and in world-step mode, at several speeds.
-// Spec: s35-worldsim/stage-and-run-mode.md AC 8 (exactly one sample per world step, none missed or duplicated).
+// Spec: fullworldtestbed/stage-and-run-mode.md AC 8 (exactly one sample per world step, none missed or duplicated).
 #include <gtest/gtest.h>
 
 #include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h

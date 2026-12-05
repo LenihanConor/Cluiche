@@ -2,7 +2,7 @@
 // DiaCellLayers viewer (selection, colour mode, overlays, legend). The viewer is the single owner of
 // selection and colour mode; the debug domain only forwards through this interface.
 // SimPU only: every call must come from the thread that owns the viewer.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/worldgen-view.plan.md (tasks 7, 8)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (tasks 7, 8)
 #pragma once
 
 #include <DiaCore/Json/external/json/json.h>

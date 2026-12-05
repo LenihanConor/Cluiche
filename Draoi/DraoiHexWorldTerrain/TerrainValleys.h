@@ -14,7 +14,7 @@
 // Lake cells take their surface height. Every operation is monotone in the carve, so elevation never
 // rises as ValleyDepth rises.
 // Free functions over arrays so tests can use hand-built grids.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

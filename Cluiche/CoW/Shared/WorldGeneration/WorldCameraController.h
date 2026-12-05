@@ -2,7 +2,7 @@
 // No Camera2DModule dependency; the stage module copies State to the active Camera2D each frame.
 // Zoom convention matches Dia::Camera2D: >1 = zoomed in, screen px per world unit.
 // Screen space: x right, y down, origin top-left; the camera centre maps to the viewport centre.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md (Feature 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 #pragma once
 
 #include <DiaMaths/Vector/Vector2D.h>

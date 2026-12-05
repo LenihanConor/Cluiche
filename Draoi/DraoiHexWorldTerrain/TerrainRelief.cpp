@@ -1,5 +1,5 @@
 // S-1 Terrain Generator: Stage 3 (Barrier) and Stage 4 (Elevation). See TerrainRelief.h.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma fp_contract(off)
 
 #include <DraoiHexWorldTerrain/TerrainRelief.h>

@@ -1,6 +1,6 @@
 // A4 weather debug (Feature 5, task 18): the logic behind `cow.weather.state` export / import as plain functions. The
 // command registration that wraps them is task 15. SimPU only (they read the committed sim and queue on the stage).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("cow.weather.state", AC 16)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("cow.weather.state", AC 16)
 #pragma once
 
 #include <Shared/Weather/WeatherStage.h>

@@ -24,7 +24,7 @@
                     "instance_id": "DomainStateBridgeModule",
                     "type_id": "DomainStateBridgeModule",
                     "stages": [
-                        "S1WorldGenerationTestbedStage"
+                        "WorldGenTestbed"
                     ],
                     "dependencies": [],
                     "channels": [
@@ -53,7 +53,7 @@
                     "instance_id": "WorldGenerationModule",
                     "type_id": "WorldGenerationModule",
                     "stages": [
-                        "S1WorldGenerationTestbedStage",
+                        "WorldGenTestbed",
                         "WeatherTestbed"
                     ],
                     "dependencies": [
@@ -72,7 +72,7 @@
                     "instance_id": "CellLayersModule",
                     "type_id": "CellLayersModule",
                     "stages": [
-                        "S1WorldGenerationTestbedStage",
+                        "WorldGenTestbed",
                         "WeatherTestbed"
                     ],
                     "dependencies": [],
@@ -85,7 +85,7 @@
                     "instance_id": "DomainStateRelayModule",
                     "type_id": "DomainStateRelayModule",
                     "stages": [
-                        "S1WorldGenerationTestbedStage"
+                        "WorldGenTestbed"
                     ],
                     "dependencies": [],
                     "channels": [
@@ -104,10 +104,10 @@
                     ]
                 },
                 {
-                    "instance_id": "S1WorldGenerationTestbedStageModule",
-                    "type_id": "S1WorldGenerationTestbedStageModule",
+                    "instance_id": "WorldGenTestbedModule",
+                    "type_id": "WorldGenTestbedModule",
                     "stages": [
-                        "S1WorldGenerationTestbedStage"
+                        "WorldGenTestbed"
                     ],
                     "dependencies": [
                         "InputStreamModule",

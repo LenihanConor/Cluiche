@@ -13,7 +13,7 @@ import time
 
 from client import AutomationError
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _REPEATS = 20
 _DEBUG_OVERHEAD_P95_LIMIT_MS = 100.0   # the whole slider-to-visible target, spent on non-generation work only
 

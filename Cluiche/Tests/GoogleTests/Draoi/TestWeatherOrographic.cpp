@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 6: pass 7 Orographic and the shared RouteCondensate helper.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 14, 15, 20; EC-05, EC-09)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 14, 15, 20; EC-05, EC-09)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

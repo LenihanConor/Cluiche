@@ -1,6 +1,6 @@
 // A4 Smoothing (Feature 9) row 7c: InfluencePreview::Update(source, day, dayFraction, t) per frame, SetFadeInDays from the
 // latched influence.preview_fade_days value, and the counting hook (ACs 22 and 24).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/InfluencePreview.h>

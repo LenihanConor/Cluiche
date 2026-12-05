@@ -3,6 +3,6 @@
     "port": 9002,
     "config": "Debug",
     "scenarios": [
-        "scenarios/cow/s1worldgen/test_s1_latency.py"
+        "scenarios/cow/worldgentestbed/test_worldgen_latency.py"
     ]
 }

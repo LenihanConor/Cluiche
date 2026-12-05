@@ -1,6 +1,6 @@
 // A4 weather-debug Task 11: fills the WorldCellFields slot 'weather' (typed readers over a cell index, committed state
 // only). Names are Weather::FieldName; the same fields serve Feature 6's preset selectors and condition expressions.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md (Feature 5, WorldCellFields)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md (Feature 5, WorldCellFields)
 #pragma once
 
 #include <DraoiHexWorld/WorldCellFields.h>

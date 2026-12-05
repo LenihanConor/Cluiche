@@ -17,7 +17,7 @@
 //   RegionNodeCount                     a region with built-in nodes outside 6..15 (skipped when node-limited)
 //   TotalNodeCount                      built-in nodes outside 80..150 (skipped when node-limited)
 //   FragmentOverCap                     RegionTable::fragmentCells > kMaxFragmentShare * land cells (count = fragment cells)
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Layout guarantee)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Layout guarantee)
 #pragma once
 
 #include <DraoiHexWorld/Sites.h>

@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC1, AC8 export side, Export Implementation)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC1, AC8 export side, Export Implementation)
 // WorldJson export: deterministic readable text, kind-name resolution, refusals.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

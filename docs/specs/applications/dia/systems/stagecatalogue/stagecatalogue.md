@@ -70,8 +70,8 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 
 ```json
 {
-  "name": "S1WorldGenerationTestbedStage",
-  "manifest": "Stages/S1WorldGenerationTestbedStage/misc/ApplicationFlow/s1world_generation_testbed_stage.diaapp",
+  "name": "WorldGenTestbed",
+  "manifest": "Stages/WorldGenTestbed/misc/ApplicationFlow/world_gen_testbed.diaapp",
   "tags": ["tool", "worldgen"],
   "description": "Live terrain, biome and region editor",
   "presets": [
@@ -260,7 +260,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 - **E2E:**
   1. `dia run e2e` on a CluicheTest stage writes `stage_results.json`.
   2. Launching CluicheTest afterwards shows that badge in the menu snapshot (`stages.results`).
-  3. `dia run cow --stage S1WorldGenerationTestbedStage --preset <p>` reaches the stage with the preset applied (checked through a worldgen query).
+  3. `dia run cow --stage WorldGenTestbed --preset <p>` reaches the stage with the preset applied (checked through a worldgen query).
 - **Manual proof:**
   1. `dia run cow` shows Showcase, Tools, Tests and Other groups.
   2. A multi-kind stage appears in both of its groups.

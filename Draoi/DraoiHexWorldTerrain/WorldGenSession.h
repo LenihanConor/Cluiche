@@ -3,7 +3,7 @@
 // Actions (Set, SetSize, Regenerate) only mutate pending state and mark the session dirty; Tick runs at
 // most one generation, so several actions between ticks coalesce into a single regeneration.
 // No Application, bus, DiaAPI or Dia module state: the module/command layer wraps this class.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md (Command set: terrain slice)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set: terrain slice)
 #pragma once
 
 #include <DraoiHexWorldTerrain/GenerationGuard.h>

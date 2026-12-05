@@ -57,7 +57,7 @@ The generated stage registry gains a "proves" column. The runtime ignores the fi
 10. `dia docs stage-registry` (Feature 1) gains a "Proves" column with links.
 11. **Adoption:**
     - The World Generation, WeatherTestbed, EcologyTestbed and FullWorldTestbed system specs, and the CoW world-layer system specs they prove (World Generation worldgen, DraoiHexWorldWeather, DraoiHexWorldEcology, DraoiHexWorldEcologySuccession), get `**Testbed:** required`.
-    - `S1WorldGenerationTestbedStage` gets `proves` for World Generation.
+    - `WorldGenTestbed` gets `proves` for World Generation.
     - `F2CoreRuntime` gets `proves` for the F-2 spec.
     - The first check run lists the expected unproven specs, which have no stage yet. That output is the baseline and is recorded in the plan.
 

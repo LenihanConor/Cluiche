@@ -1,6 +1,6 @@
 // A4 weather influence test helpers: descriptor builders, rules and an in-memory fixture catalogue.
 // Ships with the library (no gtest dependency).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md
 #pragma once
 
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>

@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (AC13), f1-debug-host-integration.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (AC13), cowtestbedhost-integration.md
 // WorldGenSession regions and sites: computed on Regenerate only, cleared by live preview, regions/sites queries,
 // extended cell / params / status queries.
 #include <gtest/gtest.h>

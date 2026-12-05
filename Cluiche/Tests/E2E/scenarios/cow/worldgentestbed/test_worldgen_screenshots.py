@@ -13,7 +13,7 @@ import pytest
 
 from client import AutomationError
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _SEED = 12345
 _PRESETS = ("default", "continental", "archipelago", "highlands")
 _OVERLAY_PRESET = "continental"

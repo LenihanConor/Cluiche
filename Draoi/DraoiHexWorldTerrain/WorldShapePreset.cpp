@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md (Presets, AC19)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md (Presets, AC19)
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 
 #include <algorithm>

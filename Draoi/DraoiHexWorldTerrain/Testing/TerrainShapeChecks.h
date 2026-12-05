@@ -2,7 +2,7 @@
 // Header-only, no gtest dependency: every check returns failure texts so callers decide how to report.
 // Covers AC2 (terrain contract), AC3 (ocean border), AC4 (land fraction, end to end through the Cells),
 // AC9 (single connected ridge), AC10 (river reach and downhill), AC11 (lake outflow) and AC13 (depth zones).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>

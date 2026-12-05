@@ -1,7 +1,7 @@
 #pragma once
 // A4 Smoothing (Feature 9): the influence preview. A visual-only read-out delta for influences that are pending or have
 // just landed, added to a SmoothedWeather sample. Pure logic: it never feeds the CA and never writes sim state.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (Influence preview, ACs 24-31)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (Influence preview, ACs 24-31)
 
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/SmoothedWeather.h>

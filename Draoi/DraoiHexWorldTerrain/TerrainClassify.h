@@ -24,7 +24,7 @@
 //   (HexTopology::CellCenter(c, 1).y) and maxCentreY is stage 0's map-space divisor (a degenerate grid whose
 //   maxCentreY is ~0 uses 1). latitude = min(1, |latDeg| / 90); 0 = equator, 1 = pole (unsigned).
 // Free functions over arrays so tests can use hand-built grids.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

@@ -80,8 +80,8 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
 ### First adopter
 
 14. World Generation `WorldGenerationModule` overrides `OnStageLaunch`. It applies `preset`, `seed` and `size` from the override on top of its manifest config, using the same fields as its existing config.
-    - `s1world_generation_testbed_stage.diastage` declares at least two presets.
-    - After `dia run cow --stage S1WorldGenerationTestbedStage --preset <p>`, the `cow.worldgen` state query reports that preset's seed and size.
+    - `world_gen_testbed.diastage` declares at least two presets.
+    - After `dia run cow --stage WorldGenTestbed --preset <p>`, the `cow.worldgen` state query reports that preset's seed and size.
 
 ### Observation
 
@@ -140,7 +140,7 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
   - `--stage/--preset` validation errors before launch, with the valid-name list.
   - `--preset` without `--stage` is an error.
 - **E2E:**
-  1. `dia run cow --stage S1WorldGenerationTestbedStage --preset <p>` reaches the stage.
+  1. `dia run cow --stage WorldGenTestbed --preset <p>` reaches the stage.
   2. A `cow.worldgen` query shows the preset's seed and size.
   3. `dia query stages.launch` from Boot does the same.
 - **Manual:** clicking a preset sub-row in the CoW menu opens World Generation with that world.

@@ -1,7 +1,7 @@
 #pragma once
 // HistoryDriverModule (CoW-Shared): drives a CellHistoryRecorder sample per simulated week (clock mode) or per applied
 // world step (world-step mode). A thin SimModule adapter over the pure HistoryDriverCore.
-// Spec: docs/specs/applications/cow/systems/s35-worldsim/stage-and-run-mode.md (HistoryDriverModule, ACs 8-11).
+// Spec: docs/specs/applications/cow/systems/fullworldtestbed/stage-and-run-mode.md (HistoryDriverModule, ACs 8-11).
 //
 // Mode (auto-detected in DoStart, mutually exclusive, no config key): WorldStepModule resolvable -> world-step mode (this
 // module registers as an IStepChainListener and ignores SimulationTick entirely); otherwise clock mode.

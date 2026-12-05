@@ -1,6 +1,6 @@
 // WorldShapePreset - load, save and list world-shape presets (versioned JSON assets).
 // Pure logic (std::filesystem + jsoncpp, no Dia module state).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md (Presets, AC19)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md (Presets, AC19)
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

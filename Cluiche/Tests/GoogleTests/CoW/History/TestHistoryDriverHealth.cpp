@@ -1,5 +1,5 @@
 // HistoryDriverModule health reporter: Degraded while samples drop for lack of a recorder (after the startup grace),
-// Degraded for the session when the world-step listener was refused. Plan: s35-worldsim/history-driver.plan.md row 8.
+// Degraded for the session when the world-step listener was refused. Plan: fullworldtestbed/history-driver.plan.md row 8.
 #include <gtest/gtest.h>
 
 #include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h

@@ -9,7 +9,7 @@
 // touches the island vent. Stage 4 treats any non-zero value as a vent.
 //
 // Map space for the noise is the same as stages 0-1 (centres / maximum centre Y, 1 tall).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

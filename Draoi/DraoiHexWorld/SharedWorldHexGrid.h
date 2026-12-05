@@ -5,7 +5,7 @@
 // Who rebuilds: whoever choreographs layer (un)registration around a size change claims the grid with SetDriven(true)
 // (S-1's WorldGenViewHost does: it unregisters, flushes, re-emplaces, re-registers). While nobody has claimed it the
 // owner (WorldGenerationModule) keeps it in step with the session dimensions itself via EnsureDims.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/consumer-amendments.md (Amendment 3)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/consumer-amendments.md (Amendment 3)
 #pragma once
 
 #include <DraoiHexWorld/WorldHexGrid.h>

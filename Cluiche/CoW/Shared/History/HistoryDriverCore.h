@@ -1,5 +1,5 @@
 // Pure sampling policy for the history driver: no module, bus or recorder includes.
-// Spec: s35-worldsim/stage-and-run-mode.md (HistoryDriverModule)
+// Spec: fullworldtestbed/stage-and-run-mode.md (HistoryDriverModule)
 #pragma once
 
 #include <Shared/CoWCalendar.h>

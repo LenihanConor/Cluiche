@@ -11,7 +11,7 @@
 // The registry borrows the grid desc by address. The grid lives in an optional and is re-emplaced in place on a size change,
 // so the desc address is stable, the registry's selection entry is reused (it has a fixed number of slots) and layers are
 // unregistered, flushed through one empty-state viewer update (the uploader releases its CellField layers) and re-registered.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/worldgen-view.plan.md (task 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (task 7)
 #pragma once
 
 #ifdef DIA_DEBUG

@@ -10,7 +10,7 @@
 // Not thread-safe: every cow.worldgen.* command is sim-hosted, so cancel and Tick share the SimPU thread.
 // The message strings are deterministic (the timeout text names the budget, not the measured time).
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/timeout-failure-handling.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/timeout-failure-handling.md
 #pragma once
 
 #include "GenerationRun.h"

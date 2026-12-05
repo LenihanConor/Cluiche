@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC2, AC4, SD-S1-009),
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC2, AC4, SD-S1-009),
 //       biome-classification.md (AC14), regions-and-sites.md (AC11 session side, AC14), worldgenerationpipeline.md (Test 3)
 // WorldGenSession export/import: files, the locked-import contract, regeneration from provenance.
 #include <gtest/gtest.h>

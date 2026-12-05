@@ -9,7 +9,7 @@ import time
 
 from client import AutomationError
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _ACTION = "WorldGen.setScale"
 _TARGET_P95_MS = 100.0
 _FAIL_P95_MS = 2 * _TARGET_P95_MS

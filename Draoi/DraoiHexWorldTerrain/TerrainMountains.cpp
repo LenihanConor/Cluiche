@@ -1,5 +1,5 @@
 // S-1 Terrain Generator: Stage 2 (Mountains). See TerrainMountains.h.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma fp_contract(off)
 
 #include <DraoiHexWorldTerrain/TerrainMountains.h>

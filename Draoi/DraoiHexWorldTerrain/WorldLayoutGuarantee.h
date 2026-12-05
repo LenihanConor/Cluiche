@@ -5,7 +5,7 @@
 // Terrain cause (SD-S1-008): when the world is terrain-limited (limits.regionLimitedBy != None), RegionCountRange and
 // AbsorbedOverCap diagnostics end with " (terrain cause: terrain-limited world)"; the caller reads that to end
 // generation without a retry. The limits come from RegionsAndSites::PlaceReport, so a guarantee is built per attempt.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (Amendment 2026-10-18)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (Amendment 2026-10-18)
 #pragma once
 
 #include "LayoutCheck.h"

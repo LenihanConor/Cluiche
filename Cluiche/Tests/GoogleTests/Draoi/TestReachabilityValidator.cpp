@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (AC4 structure, AC7, AC8, AC9)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (AC4 structure, AC7, AC8, AC9)
 // ReachabilityValidator::Validate with test-double guarantees and profiles.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/ReachabilityValidator.h>

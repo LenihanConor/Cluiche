@@ -1,5 +1,5 @@
 // S-1 Biome Classification: Stage 14 (Biomes). See BiomeClassify.h.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-classification.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-classification.md
 #pragma fp_contract(off)
 
 #include <DraoiHexWorldTerrain/BiomeClassify.h>

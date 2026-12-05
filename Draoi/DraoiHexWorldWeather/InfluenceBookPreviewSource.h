@@ -3,7 +3,7 @@
 // the grid dimensions; it changes nothing in the book. Lists each live influence's catalogue kind id, InfluenceId,
 // addedDay (as requestDay), landedDay (kNotLanded until the Commit that first includes it; not saved) and sparse per-cell
 // weight (InfluenceWeight, built once per id).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md AC 51a
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md AC 51a
 
 #include <DraoiHexWorldWeather/InfluencePreview.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>

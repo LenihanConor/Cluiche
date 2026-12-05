@@ -3,6 +3,6 @@
     "port": 9002,
     "config": "Debug",
     "scenarios": [
-        "scenarios/cow/s1worldgen/test_perf_pause.py"
+        "scenarios/cow/worldgentestbed/test_perf_pause.py"
     ]
 }

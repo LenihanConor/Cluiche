@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 8: whole-pipeline integration tests.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 23, 31)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 23, 31)
 #include <gtest/gtest.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>

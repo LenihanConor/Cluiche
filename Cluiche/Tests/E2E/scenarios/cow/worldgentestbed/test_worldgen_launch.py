@@ -7,7 +7,7 @@ import time
 
 from client import AutomationError
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _GENERATION_TIMEOUT_S = 60.0
 
 

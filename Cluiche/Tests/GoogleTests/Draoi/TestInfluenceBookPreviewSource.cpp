@@ -1,6 +1,6 @@
 // A4 Smoothing (Feature 9) row 7b: the book-side influence preview source (weather-influence.md AC 51a) and the
 // header probe that keeps Rebuild from copying the weight list on every call.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (Influence preview)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (Influence preview)
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/InfluenceBookPreviewSource.h>
