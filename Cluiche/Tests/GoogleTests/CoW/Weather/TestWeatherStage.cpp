@@ -4,6 +4,8 @@
 #include <cstring>
 #include <type_traits>
 
+#include <DiaCellLayers/Testing/LogCapture.h>
+#include <DraoiHexWorldWeather/Testing/ClimateTestCycles.h>
 #include <Shared/Weather/WeatherCause.h>
 #include <Shared/Weather/WeatherEntry.h>
 #include <Shared/Weather/WeatherLatch.h>
@@ -71,4 +73,39 @@ TEST(WeatherStage, CauseTextFnAdaptsToBaseSignature)
 {
     EXPECT_STREQ("no_water_source",
                  CoW::Weather::CauseTextRaw(static_cast<uint32_t>(CoW::Weather::CauseCode::kNoWaterSource)));
+}
+
+// ---- Row 24c: climate clamp hits log one Warning on the rising edge ----
+
+TEST(WeatherStageClimateClamp, RisingEdgeLogsOnceNamingFieldAndCycles)
+{
+    using Draoi::HexWorld::Weather::ClimateOffsets;
+    namespace WT = Draoi::HexWorld::Weather::Testing;
+    typedef Dia::Observation::Log::LogLevel Level;
+    Dia::CellLayers::Testing::LogCapture log("WTH");
+
+    CoW::Weather::WeatherHooks hooks;
+    hooks.climateSet.cycles.Add(WT::MakeSineCycle("alpha", 4, 0.3f));
+    hooks.climateSet.cycles.Add(WT::MakeSineCycle("beta", 4, 0.3f));
+
+    ClimateOffsets clear;
+    ClimateOffsets hot;
+    hot.tempClamped = true;
+
+    hooks.NoteClimateClamps(clear);
+    EXPECT_EQ(0u, log.Count(Level::kWarning));
+
+    hooks.NoteClimateClamps(hot);   // rising edge
+    EXPECT_EQ(1u, log.Count(Level::kWarning, "temperature"));
+    EXPECT_EQ(1u, log.Count(Level::kWarning, "alpha"));
+    EXPECT_EQ(1u, log.Count(Level::kWarning, "beta"));
+
+    hooks.NoteClimateClamps(hot);   // persists: silent
+    EXPECT_EQ(1u, log.Count(Level::kWarning));
+
+    hooks.NoteClimateClamps(clear); // clears
+    EXPECT_EQ(1u, log.Count(Level::kWarning));
+
+    hooks.NoteClimateClamps(hot);   // rising edge again
+    EXPECT_EQ(2u, log.Count(Level::kWarning));
 }

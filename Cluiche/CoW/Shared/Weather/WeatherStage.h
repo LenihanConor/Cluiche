@@ -228,6 +228,9 @@ public:
     // Binds `working` to the climate: Initialise (start spec, world seed) once per (sim, world revision, epoch), then
     // SetClimate. No cycles loaded = SetClimate(nullptr). Called at the top of CaptureSim, so before the week's Capture.
     void BindClimate(Draoi::HexWorld::Weather::WeatherSimulation& working);
+    // Row 24c: after each LatchClimate. Logs one Warning per field on the rising edge of its clamp flag (naming the field and
+    // the enabled cycle ids); silent while the clamp persists, re-armed when the field clears.
+    void NoteClimateClamps(const Draoi::HexWorld::Weather::ClimateOffsets& offsets);
     // A drained kCycleChange: binds first (so a change queued before the first Capture still lands on an initialised set), maps to the
     // ClimateCycles mutators, one Info on success, one Warning when the cycle is gone (a reload removed it since the call).
     void ApplyCycleChange(Draoi::HexWorld::Weather::WeatherSimulation& working, const WeatherEntry& entry);
@@ -273,6 +276,7 @@ private:
     uint32_t mClimateBoundRevision = 0;
     uint32_t mClimateBoundEpoch = 0;
     bool mClimateBound = false;
+    bool mClimateClamped[3] = { false, false, false };   // temperature, evaporation, wind shift
 
     std::vector<bool> mClampLogged;        // [biome * 4 + season], sized by registry Count()
     bool mFallbackLogged = false;

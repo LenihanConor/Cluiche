@@ -491,3 +491,57 @@ TEST(ClimateCyclesEval, EvaluateAtDaysNearTwoPow32AndTwoPow63MatchesTheEquivalen
     EXPECT_TRUE(SameOffsets(Eval(c, 0x8000000000000000ull), Eval(c, 1)));
     EXPECT_FALSE(SameOffsets(Eval(c, 0x100000000ull), Eval(c, 0)));   // not vacuous
 }
+
+// ---- Row 24c: clamp-hit flags on ClimateOffsets ----
+
+TEST(ClimateCyclesEval, ClampHitFlagsSetForEveryClampedField)
+{
+    ClimateCycleSet s;
+    for (uint32_t i = 0; i < kMaxClimateCycles; ++i)
+    {
+        char name[8];
+        std::snprintf(name, sizeof(name), "c%u", i);
+        s.cycles.Add(WT::MakeSineCycle(name, 4, 0.3f, 1.0f, 0.25f));
+    }
+    const ClimateCycles c = Make(s);
+    const ClimateOffsets o = Eval(c, 0);
+    EXPECT_TRUE(o.tempClamped);
+    EXPECT_TRUE(o.evapClamped);
+    EXPECT_TRUE(o.windClamped);
+}
+
+TEST(ClimateCyclesEval, ClampHitFlagsStayClearForAnUnclampedSet)
+{
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("a", 4, 0.1f, 0.2f, 0.05f));
+    s.cycles.Add(WT::MakeSineCycle("b", 8, 0.05f, -0.1f, 0.02f));
+    const ClimateCycles c = Make(s);
+    const ClimateOffsets o = Eval(c, 0);
+    EXPECT_FALSE(o.tempClamped);
+    EXPECT_FALSE(o.evapClamped);
+    EXPECT_FALSE(o.windClamped);
+}
+
+TEST(ClimateCyclesEval, ValueExactlyAtTheClampBoundaryIsNotAHit)
+{
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("a", 4, 0.0f, 1.0f, 0.25f));   // evap 1 + 1 = 2.0, wind 0.25: both exact boundaries
+    const ClimateCycles c = Make(s);
+    const ClimateOffsets o = Eval(c, 0);
+    EXPECT_FALSE(o.evapClamped);
+    EXPECT_FALSE(o.windClamped);
+}
+
+TEST(ClimateCyclesEval, ClampHitFlagsResetOnEachEvaluate)
+{
+    ClimateCycleSet s;
+    s.cycles.Add(WT::MakeSineCycle("a", 4, 0.3f, 0.0f, 0.0f));
+    s.cycles.Add(WT::MakeSineCycle("b", 4, 0.3f, 0.0f, 0.0f));
+    const ClimateCycles c = Make(s);
+    ClimateOffsets o;
+    o.Resize(c.GetCellCount());
+    c.Evaluate(0, o);    // 0.6 clamps
+    EXPECT_TRUE(o.tempClamped);
+    c.Evaluate(1, o);    // cos(pi/2) ~ 0: no clamp
+    EXPECT_FALSE(o.tempClamped);
+}

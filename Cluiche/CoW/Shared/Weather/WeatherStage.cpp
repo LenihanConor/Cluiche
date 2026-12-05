@@ -250,7 +250,35 @@ void WeatherHooks::CaptureSim(WeatherSimulation& working, WeatherLatch& latch)
         DIA_TRACE_ZONE("WeatherStage::LatchClimate", Dia::Observation::Trace::Category::kNone);
         working.LatchClimate(lastCaptureDay);
     }
+    NoteClimateClamps(working.Captured().climate);
     WriteCycleGauges(lastCaptureDay);
+}
+
+namespace { constexpr size_t kMaxClimateCyclesText = 16 * 32 + 8; }
+
+void WeatherHooks::NoteClimateClamps(const Draoi::HexWorld::Weather::ClimateOffsets& offsets)
+{
+    const bool now[3] = { offsets.tempClamped, offsets.evapClamped, offsets.windClamped };
+    static const char* const kNames[3] = { "temperature", "evaporation", "wind shift" };
+    for (uint32_t f = 0; f < 3; ++f)
+    {
+        const bool rising = now[f] && !mClimateClamped[f];
+        mClimateClamped[f] = now[f];
+        if (!rising) { continue; }
+        char ids[kMaxClimateCyclesText] = { 0 };
+        size_t used = 0;
+        const bool live = climate.GetCycleCount() == climateSet.cycles.Size();
+        for (uint32_t i = 0; i < climateSet.cycles.Size(); ++i)
+        {
+            const bool enabled = live ? climate.GetPhaseState(i).enabled : climateSet.cycles[i].enabled;
+            if (!enabled) { continue; }
+            const int n = std::snprintf(ids + used, sizeof(ids) - used, used == 0 ? "%s" : ", %s", climateSet.cycles[i].idText);
+            if (n < 0 || static_cast<size_t>(n) >= sizeof(ids) - used) { break; }
+            used += static_cast<size_t>(n);
+        }
+        DIA_LOG_WARNING(kLogChannel, "WTH: climate cycle offsets clamped in %s (summed amplitude exceeds the bound); enabled cycles: %s",
+                        kNames[f], ids);
+    }
 }
 
 void WeatherHooks::UnregisterCycleGauges()

@@ -70,6 +70,9 @@ struct ClimateOffsets
 {
     Dia::Core::Containers::DynamicArray<float> tempOffset, evapMultiplier, windShift;
     bool active = false;   // set by ClimateCycles::Evaluate: true when at least one cycle contributed
+    // Set by Evaluate when ANY cell was clamped in that field (a value exactly at the bound is not a hit); reset by each
+    // Evaluate that writes. The caller logs (Draoi stays free of module wiring).
+    bool tempClamped = false, evapClamped = false, windClamped = false;
 
     // Fully replaces each array with n entries: tempOffset 0, evapMultiplier 1, windShift 0.
     void Resize(uint32_t n);

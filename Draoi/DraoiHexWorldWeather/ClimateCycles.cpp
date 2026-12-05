@@ -235,6 +235,7 @@ void ClimateCycles::Evaluate(uint64_t day, ClimateOffsets& out) const
         return;
     }
     out.active = true;
+    out.tempClamped = out.evapClamped = out.windClamped = false;
 
     for (uint32_t c = 0; c < mCellCount; ++c)
     {
@@ -246,8 +247,12 @@ void ClimateCycles::Evaluate(uint64_t day, ClimateOffsets& out) const
             se += ampE[k] * w * wave[k];
             sw += ampW[k] * w * wave[k];
         }
+        const double ev = 1.0 + se;
+        if (st < -0.3 || st > 0.3) { out.tempClamped = true; }
+        if (ev < 0.25 || ev > 2.0) { out.evapClamped = true; }
+        if (sw < -0.25 || sw > 0.25) { out.windClamped = true; }
         out.tempOffset[c]     = static_cast<float>(ClampD(st, -0.3, 0.3));
-        out.evapMultiplier[c] = static_cast<float>(ClampD(1.0 + se, 0.25, 2.0));
+        out.evapMultiplier[c] = static_cast<float>(ClampD(ev, 0.25, 2.0));
         out.windShift[c]      = static_cast<float>(ClampD(sw, -0.25, 0.25));
     }
 }

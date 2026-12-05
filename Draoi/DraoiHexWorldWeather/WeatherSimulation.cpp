@@ -201,6 +201,7 @@ void WeatherSimulation::BuildGridTables()
     SizeTo(mCaptured.climate.evapMultiplier, n, 1.0f);
     SizeTo(mCaptured.climate.windShift, n, 0.0f);
     mCaptured.climate.active = false;
+    mCaptured.climate.tempClamped = mCaptured.climate.evapClamped = mCaptured.climate.windClamped = false;
     SizeTo(mCommittedClimateTemp, n, 0.0f);
 
     SizeTo(mPendingOrographic, n, 1.0f);
