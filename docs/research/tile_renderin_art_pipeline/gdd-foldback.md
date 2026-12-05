@@ -4,7 +4,7 @@
 **Research:** `docs/research/tile_renderin_art_pipeline/summary.md` (browser prototype, user-approved 2026-11-20)
 **Specs written from it (all in the Cluiche repo):**
 - `docs/specs/applications/cow/systems/strategicmap/strategicmap.md` (5 features)
-- `docs/specs/applications/cow/systems/v1-tilerendering/v1-tilerendering.md` (4 features)
+- `docs/specs/applications/cow/systems/strategicmaptestbed/strategicmaptestbed.md` (4 features)
 - `docs/specs/applications/dia/systems/diaterrainmap3d/`, `diacellfieldbake/`, `diabgfx3d/` (engine)
 
 **How to use this file:** each section below names the GDD document it changes and gives the replacement text. Nothing here has been edited in the GDD. The Visual Bible look rules (style, palette, ink, hatching, season tokens, three layers) are **unchanged**; this changes the *mechanism* and a handful of V-1 scope lines.

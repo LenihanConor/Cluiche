@@ -4,7 +4,7 @@
 **Builds on:** @docs/specs/applications/dia/systems/diavalueschema/format-loader-and-service.md, @docs/specs/applications/dia/systems/diavalueschema/ramps.md, @docs/specs/applications/dia/systems/diabgfx/cell-field-renderer.md (Step 1)
 **Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html
 **Mockup v2 (proposed 2026-12-04, PD-015 live-only cards):** [mockups/cell-layer-viewer-v2.html](../diacelllayers/mockups/cell-layer-viewer-v2.html) keeps the viewer live-only (layers, overlays, hover, selection, stats, live compare); history scrub and snapshots move to the Inspector. Awaiting user sign-off; the built viewer is unchanged until then.  
-**Amended 2026-12-04 (audit):** this viewer is the `viewer` section of the F-1 host (one picker, legend, overlays registered by systems); the section registry itself is the planned Dia feature "Debug section registry and tool descriptors" (to be specced). Pin A / compare is cut.  
+**Amended 2026-12-04 (audit):** this viewer is the `viewer` section of the CoWTestbedHost host (one picker, legend, overlays registered by systems); the section registry itself is the planned Dia feature "Debug section registry and tool descriptors" (to be specced). Pin A / compare is cut.  
 
 **Gameplay Domains:** debug, spatial
 
@@ -16,7 +16,7 @@ This feature delivers the new module `Dia/DiaCellLayers/`, the `CellLayerRegistr
 
 ## Problem
 
-S-1, A4, A1 and A3 each planned their own tile drawing, colour modes and single-cell view. A shared registry and one viewer means each system only registers what it has, and every testbed shows the same picker, colours and legend. CoW's world-sim stack needs this before any of its layered views can be built.
+World Generation, DraoiHexWorldWeather, DraoiHexWorldEcology and DraoiHexWorldEcologySuccession each planned their own tile drawing, colour modes and single-cell view. A shared registry and one viewer means each system only registers what it has, and every testbed shows the same picker, colours and legend. CoW's world-sim stack needs this before any of its layered views can be built.
 
 ## Goals
 
@@ -162,7 +162,7 @@ An unknown id returns an error and changes nothing.
 - **Panel contract golden:** the viewer card JSON; the page tests feed the same file.
 - **Test utilities** live in `DiaCellLayers/Testing/`: a fake CellField registry, a stub provider with a settable version, and fixture schema entries.
 - **Perf:** base switch at Large costs one read plus one upload (counters), per frame cost with no change is near zero.
-- **Visual gate:** the S-1 or S-3 testbed against the mockup.
+- **Visual gate:** the World Generation or EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
@@ -194,7 +194,7 @@ No conflicts.
 
 ## Open Design Questions
 
-1. **`ui.elevation_layer`.** The Relief hillshade needs an elevation layer, and the schema key that names it is new here. Confirm the key with S-1's layered-debug-rendering amendment, which defines what Relief reads.
+1. **`ui.elevation_layer`.** The Relief hillshade needs an elevation layer, and the schema key that names it is new here. Confirm the key with World Generation's layered-debug-rendering amendment, which defines what Relief reads.
 2. **Cursor and camera access.** `CellPicker` needs the mouse position and the camera in the domain's update. Check how existing debug domains get them (panel input or the game's input and camera services) when this is planned, and follow that path.
 3. **History and delta display (resolved 2026-10-20, DiaCellHistory Feature 2).** The viewer owns an optional `IViewValueSource` (`GetValues(layer, out, n)`, `IsLive()`, `ViewEpoch()`). `LayerUploader` asks the installed source first; while it reports live, or when no source is installed, it uses the layer's own `read`. While not live, `GetValues` returning false means "no data in this view", never a fallback to live values. At most one source can be installed (a second is rejected with an Error). The viewer's cached reads are keyed by the layer's `version()` and `ViewEpoch()`. The registry service also exposes `IsLive()` for systems that must refuse edits while a past sample is shown. DiaCellHistory implements the source. The interface has one more optional method, `GetPresentation(layer, ViewPresentation&)` (default: returns false), through which a source supplies a ramp id, value range and unit prefix; the viewer then uses them instead of the schema's colouring and the legend shows the prefix (added 2026-10-20 for DiaCellHistory Compare's zero-centred delta ramp and "Δ" unit).
 

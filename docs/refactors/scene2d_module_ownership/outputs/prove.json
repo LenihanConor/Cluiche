@@ -4,7 +4,7 @@
   "data": {
     "claims": [
       {
-        "claim": "A1: Scene2DTestStage passes all 5 checkpoints",
+        "claim": "DraoiHexWorldEcology: Scene2DTestStage passes all 5 checkpoints",
         "assessment": "partial",
         "evidence_for": [
           "All 5 checkpoint lambdas present and read from correct ModuleRefs",
@@ -24,7 +24,7 @@
         "missing_evidence": ["Live run output from dia run googletest"]
       },
       {
-        "claim": "A3: Only one Entity::Domain instance in SimPU (EntityModule)",
+        "claim": "DraoiHexWorldEcologySuccession: Only one Entity::Domain instance in SimPU (EntityModule)",
         "assessment": "supported",
         "evidence_for": [
           "Entity::Domain member only in EntityModule.h — grep returns 1 file",
@@ -33,7 +33,7 @@
         "missing_evidence": []
       },
       {
-        "claim": "A4: Only one CameraRegistry2D instance in SimPU (Camera2DModule)",
+        "claim": "DraoiHexWorldWeather: Only one CameraRegistry2D instance in SimPU (Camera2DModule)",
         "assessment": "supported",
         "evidence_for": [
           "CameraRegistry2D member only in Camera2DModule.h/cpp — grep returns exactly those 2 files",
@@ -42,7 +42,7 @@
         "missing_evidence": []
       },
       {
-        "claim": "A5: Only one LightRegistry2D instance in SimPU (Light2DModule)",
+        "claim": "DraoiHexWorldHydrology: Only one LightRegistry2D instance in SimPU (Light2DModule)",
         "assessment": "supported",
         "evidence_for": [
           "LightRegistry2D member only in Light2DModule.h/cpp — grep returns exactly those 2 files",

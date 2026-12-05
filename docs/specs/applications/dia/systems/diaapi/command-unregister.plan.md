@@ -11,7 +11,7 @@ Prerequisite for panel-console and panel-palette. Do not start until the spec is
 - One subagent per task with all context inlined (dispatch skill). Two-stage check after DONE: spec compliance, then code quality.
 - Commit after each task with the plan row updated in the same commit (`dia docs plan`).
 - Fresh quoted `dia run googletest` output for every code task (verify skill). New behaviour is TDD: quote RED before GREEN.
-- Edits to Dia need explicit sign-off per change (AD-001 in the f1-harness spec). Tasks marked **sign-off** wait for it.
+- Edits to Dia need explicit sign-off per change (AD-001 in the cowtestbedhost spec). Tasks marked **sign-off** wait for it.
 
 ## Tasks
 

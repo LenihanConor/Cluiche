@@ -5,7 +5,7 @@
 
 **Gameplay Domains:** rendering
 
-**Needs log:** CoW `dia-needs.md` #14. First consumer: S-1 World Generation Feature 7 (@docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md).
+**Needs log:** CoW `dia-needs.md` #14. First consumer: World Generation Feature 7 (@docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md).
 
 ## Status
 `Done` (2026-10-20), Step 1. Built and verified on dx11; Step 2 (smooth shading, stacking and opacity, state blend, partial updates) not started. AC15 (performance) was skipped by the user and is unmeasured; Vulkan and dx12 have not been run. See the AC Verification Matrix in [cell-field-renderer.plan.md](cell-field-renderer.plan.md).
@@ -18,8 +18,8 @@ It replaces drawing a map as thousands of immediate-mode debug primitives (a 66 
 
 The work is split into two steps so the first can ship on its own:
 
-- **Step 1: Core** (blocks S-1 Feature 7): geometry and cache, value texture, palette and ramp colour mapping, inset, Relief hillshade, the `IDebugDraw` / `FrameData` hook, the cross-thread hand-off.
-- **Step 2: Extras** (built after S-1's view works): smooth shading as a per-layer option, layer stacking with opacity, blending between two value states, partial cell updates.
+- **Step 1: Core** (blocks World Generation Feature 7): geometry and cache, value texture, palette and ramp colour mapping, inset, Relief hillshade, the `IDebugDraw` / `FrameData` hook, the cross-thread hand-off.
+- **Step 2: Extras** (built after World Generation's view works): smooth shading as a per-layer option, layer stacking with opacity, blending between two value states, partial cell updates.
 
 The Step 2 API fields exist from Step 1 (defaulted and ignored), so callers written against Step 1 don't change.
 
@@ -28,7 +28,7 @@ The Step 2 API fields exist from Step 1 (defaulted and ignored), so callers writ
 ## Problem
 
 - `IDebugDraw` has no filled-polygon primitive, and the debug primitive buffer is a fixed per-frame array that is copied several times on its way to the renderer (see Findings). Drawing a 2,772-cell map as primitives needs ~19,500 of them every frame, rebuilt on the CPU even though the map changes rarely.
-- Several upcoming views are "a colour per cell, redrawn every frame, updated rarely": S-1's terrain and biome view, other simulation overlays, fog of war. Each would pay the same cost and re-implement the same colour-mapping code.
+- Several upcoming views are "a colour per cell, redrawn every frame, updated rarely": World Generation's terrain and biome view, other simulation overlays, fog of war. Each would pay the same cost and re-implement the same colour-mapping code.
 - Live editing (sliders re-shaping a map every frame) needs value updates measured in kilobytes, not rebuilt geometry.
 - Relief (light shading from an elevation field) must update live as inputs change, with no CPU work per change.
 
@@ -265,9 +265,9 @@ public:
 
 | Consumer | Needs | Step |
 |----------|-------|------|
-| S-1 World Generation, Feature 7 | Tiles, colour modes, inset, Relief | Step 1 |
-| A4 Weather | Float overlays, stacking, opacity, blend, partial updates, smooth shading | Step 2 |
-| S-2.5, S-3 | The same as A4 | Step 2 |
+| World Generation, Feature 7 | Tiles, colour modes, inset, Relief | Step 1 |
+| DraoiHexWorldWeather | Float overlays, stacking, opacity, blend, partial updates, smooth shading | Step 2 |
+| WeatherTestbed, EcologyTestbed | The same as DraoiHexWorldWeather | Step 2 |
 | Fog of war, other grid heat maps | Category and float layers | Step 1 / Step 2 |
 | `DiaScalarField` heatmap overlay (today one rect per cell) | Could render through CellField | Step 1 |
 
@@ -277,7 +277,7 @@ public:
 
 Two steps, each its own plan. Step 1 can be marked Done without Step 2.
 
-### Step 1: Core (blocks S-1 Feature 7)
+### Step 1: Core (blocks World Generation Feature 7)
 
 | Task | Files |
 |------|-------|
@@ -285,7 +285,7 @@ Two steps, each its own plan. Step 1 can be marked Done without Step 2.
 | 1b. Renderer: shader pair, geometry cache, value/palette/ramp textures, hillshade, inset and backdrop, view 8 and shared camera helper, `Canvas` wiring | `Dia/DiaBgfx/Shaders/{vs_cellfield.sc,fs_cellfield.sc}` (+ `varying.def.sc`), `Dia/DiaBgfx/Renderers/CellFieldRenderer.*`, `Dia/DiaBgfx/Resources/CellFieldGeometryCache.*`, `Canvas.cpp/.h`, `DebugRenderer.cpp` (camera helper), `DiaBgfx.vcxproj` |
 | 1c. Sharing and checks: kernel publishes the registry service; golden-image and counter tests; module docs | `Cluiche/CluicheGameBaseline/Modules/KernelModule.*`, `Cluiche/Tests/GoogleTests/DiaGraphics/*`, `Dia/DiaBgfx/dia.bgfx.architecture.module.md` |
 
-### Step 2: Extras (after S-1's view works; before the first overlay consumer needs them)
+### Step 2: Extras (after World Generation's view works; before the first overlay consumer needs them)
 
 | Task | Files |
 |------|-------|
@@ -336,5 +336,5 @@ Only those that constrain this design; `render-backend.md` is a stub, so the RB 
 |---|----------|--------|------------|
 | 1 | Fragment-fetch with 18 expanded vertices per hex (10.6 MB at 128 × 128) versus vertex-texture fetch with 7 shared vertices per hex (about 4 MB, needs `BGFX_CAPS_FORMAT_TEXTURE_VERTEX` for `R32F`)? | Memory and build time; not behaviour | Start with fragment fetch (needs no caps beyond sampling). Revisit if the caps check shows vertex fetch on every target GPU and memory matters. All acceptance criteria apply to either |
 | 2 | Where does the `HexTopology → CellGridDesc` adapter live, given DiaGraphics/DiaBgfx may not be allowed to depend on DiaPathfinding? | Module layering (`dia check deps`) | Callers build the `CellGridDesc` from their topology (centres + neighbours are data), with a small adapter helper beside the topology if layering allows. Verify at plan time |
-| 3 | Is derivative-based hillshade good enough, or do per-vertex normals from the neighbour data look better? | Visual quality at high zoom | Ship derivative-based; judge on the golden image and in S-1's view. The upgrade changes the shader only |
+| 3 | Is derivative-based hillshade good enough, or do per-vertex normals from the neighbour data look better? | Visual quality at high zoom | Ship derivative-based; judge on the golden image and in World Generation's view. The upgrade changes the shader only |
 | 4 | Own view (id 8, `setViewOrder`) or draw into the debug view (5) with `ViewMode::Sequential`? | Risk to existing captures | Own view, to leave view 5's sort mode untouched. If `Canvas3D`'s view ordering conflicts, fall back to Sequential on view 5 after re-checking existing render captures |

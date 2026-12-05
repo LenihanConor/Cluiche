@@ -8,11 +8,11 @@
 
 ## Summary
 
-The cell selection model and its tools. A `CellSelection` is a set of cells on the active grid. It can be built by clicking, shift-click toggling, dragging a box, alt-dragging a lasso, picking a region or biome (or ctrl-clicking a cell), or by an explicit cell list from another tool such as T-1. Every tool is a DiaAPI command, so the panel, the console and the editor use the same path. The selection is drawn as an outline over the map, and other systems can read it.
+The cell selection model and its tools. A `CellSelection` is a set of cells on the active grid. It can be built by clicking, shift-click toggling, dragging a box, alt-dragging a lasso, picking a region or biome (or ctrl-clicking a cell), or by an explicit cell list from another tool such as HexWorldInspector. Every tool is a DiaAPI command, so the panel, the console and the editor use the same path. The selection is drawn as an outline over the map, and other systems can read it.
 
 ## Problem
 
-Debugging a world sim means looking at groups of cells: a region, a coastline, the cells a cause touched. A single-cell inspector (what S-1, A4 and A1 each planned) cannot answer "what is going on over here?". The selection model has to exist before the query language, the inspector with its stats, and the Inspector plugin can use it.
+Debugging a world sim means looking at groups of cells: a region, a coastline, the cells a cause touched. A single-cell inspector (what World Generation, DraoiHexWorldWeather and DraoiHexWorldEcology each planned) cannot answer "what is going on over here?". The selection model has to exist before the query language, the inspector with its stats, and the Inspector plugin can use it.
 
 ## Goals
 
@@ -64,7 +64,7 @@ ICellSelectionView   read-only access for other systems
 | `cells.select.cells <q,r …>` | Replace with exactly the listed cells; out-of-bounds ignored; at most 2,048 per call, extras ignored; returns the accepted cells |
 | `cells.select.clear` | Empty the selection |
 
-- Results are JSON: `{ ok, count }`; `cells.select.cells` also returns `{ requested, accepted: [[q, r], …] }`, so callers (T-1's "Show cells") can report "Selected N of M".
+- Results are JSON: `{ ok, count }`; `cells.select.cells` also returns `{ requested, accepted: [[q, r], …] }`, so callers (HexWorldInspector's "Show cells") can report "Selected N of M".
 - Bad arguments (unknown layer or value, fewer than 3 polygon vertices, non-numeric coordinates, a non-category layer for `category`) return an error and leave the selection unchanged. The error text goes to `CEL` at Info.
 - `box` is in cell coordinates; the corner cells may be given in any order.
 
@@ -106,7 +106,7 @@ public:
 };
 ```
 
-Reached through the registry's service (per active grid). A1's paint, for example, reads the selection to apply a value to it. Overlay `draw` callbacks receive the same view as their selection argument (Feature 1's `CellSelection*` parameter).
+Reached through the registry's service (per active grid). DraoiHexWorldEcology's paint, for example, reads the selection to apply a value to it. Overlay `draw` callbacks receive the same view as their selection argument (Feature 1's `CellSelection*` parameter).
 
 ### Panel card additions
 
@@ -153,7 +153,7 @@ The card shows the selection count, the tool strip, the selection-group dropdown
 - **Panel contract golden** and page tests for the card additions.
 - **Test utilities** in `DiaCellLayers/Testing/`: grid fixtures, a counting stub provider, a selection assertion helper.
 - **Perf:** all-cells selection, category select at Large, outline rebuild.
-- **Visual gate:** S-1 or S-3 testbed against the mockup.
+- **Visual gate:** World Generation or EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
@@ -177,13 +177,13 @@ No conflicts.
 | `HexTopology` (DiaPathfinding) | Neighbours and cell centres | Done |
 | DiaValueSchema Feature 1 | `ui.select_group`, enum values | Approved |
 | DiaUIUltralight Game Input Bridge | Keyboard gestures | Spec only; keyboard gestures inert until built |
-| T-1 Navigation | Calls `cells.select.cells` | Approved |
+| HexWorldInspector Navigation | Calls `cells.select.cells` | Approved |
 
 ## Open Design Questions
 
 1. **Box shape on screen.** `box` selects an offset rectangle in cell coordinates, which has a zig-zag edge on a flat-top hex map and may not match the rectangle the user dragged. If it looks wrong on real maps, make the mouse drag select by screen rectangle (cells whose centres are inside) and send the result as a cell list, keeping `box` for scripts.
 2. **Lasso sampling.** Sampling the cells under a freehand path is easy to get too coarse or too heavy. Decide the sampling step (for example one vertex per cell crossed) when it is built, and test with fast mouse movement.
-3. **Selection across rebuilds.** S-1 regenerates worlds, which clears the selection by design. If testbeds want to keep a selection across a regeneration of the same size, add a "keep if same grid size" option later rather than guessing now.
+3. **Selection across rebuilds.** World Generation regenerates worlds, which clears the selection by design. If testbeds want to keep a selection across a regeneration of the same size, add a "keep if same grid size" option later rather than guessing now.
 
 ## Status
 

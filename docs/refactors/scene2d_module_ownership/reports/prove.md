@@ -4,7 +4,7 @@
 
 ## Claims
 
-### Claim A1: dia run cluichetest — Scene2DTestStage passes all 5 checkpoints
+### Claim DraoiHexWorldEcology: dia run cluichetest — Scene2DTestStage passes all 5 checkpoints
 **Assessment:** partial
 **Evidence for:**
 - `Scene2DTestStageModule` compiles against correct modules; all 5 checkpoint lambdas present
@@ -32,7 +32,7 @@
 
 ---
 
-### Claim A3: Only one Entity::Domain instance exists at runtime in SimPU
+### Claim DraoiHexWorldEcologySuccession: Only one Entity::Domain instance exists at runtime in SimPU
 **Assessment:** supported
 **Evidence for:**
 - `Entity::Domain` declared as member only in `EntityModule.h` (grep returns 1 file in CluicheGameBaseline)
@@ -43,7 +43,7 @@
 
 ---
 
-### Claim A4: Only one CameraRegistry2D instance exists at runtime in SimPU
+### Claim DraoiHexWorldWeather: Only one CameraRegistry2D instance exists at runtime in SimPU
 **Assessment:** supported
 **Evidence for:**
 - `CameraRegistry2D` declared as member only in `Camera2DModule.h` and `Camera2DModule.cpp` (grep returns exactly those 2 files in CluicheGameBaseline)
@@ -53,7 +53,7 @@
 
 ---
 
-### Claim A5: Only one LightRegistry2D instance exists at runtime in SimPU
+### Claim DraoiHexWorldHydrology: Only one LightRegistry2D instance exists at runtime in SimPU
 **Assessment:** supported
 **Evidence for:**
 - `LightRegistry2D` declared as member only in `Light2DModule.h` and `Light2DModule.cpp` (grep returns exactly those 2 files in CluicheGameBaseline)

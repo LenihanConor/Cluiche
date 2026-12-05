@@ -30,7 +30,7 @@ Added to `CoW.vcxproj(.filters)` and `GoogleTests.vcxproj(.filters)` with `dia d
 - `CallLog` is a `DynamicArrayC<CallRecord, N>` of `(StringCRC stageId, CallPhase phase, StepKey key)`.
 - `StageId { StringCRC crc; String32 name; }` and `StageIdList = DynamicArrayC<StageId, kMaxStages>` (Gap-pass amendment 1); the name is kept for logs and errors; a collision is detected on `crc`.
 - `ConfigError { String32 key; String64 reason; }` (amendment 1).
-- No STL in any public signature. `Json::Value` is the one external type, as in A4's parameter loaders.
+- No STL in any public signature. `Json::Value` is the one external type, as in DraoiHexWorldWeather's parameter loaders.
 
 ### Config (`LoadStepChainConfig`)
 - All-or-nothing: parse into a local `StepChainConfig`, validate everything, and only on success assign to `out`.

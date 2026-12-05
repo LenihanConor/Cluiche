@@ -16,7 +16,7 @@ Tooltips and editors are only as good as the schema behind them. Without a valid
 ## Goals
 
 1. **Fail early.** Every FAIL rule in the system spec is checked from files alone, with no build and no running app.
-2. **Pair files by format.** A data file is checked against the schema whose `for` equals the file's `format` (F-3 envelope).
+2. **Pair files by format.** A data file is checked against the schema whose `for` equals the file's `format` (DraoiHexWorldAssetBundle envelope).
 3. **Helpful messages.** Each finding names file, key and reason; a broken reference or unknown key gets one "did you mean" when something is close.
 4. **Same rules as the runtime loader.** The format rules the validator applies are tested against the same fixtures as Feature 1's C++ loader.
 5. **Fast enough for precommit.** Changed files only, in under a second for typical changes.
@@ -24,7 +24,7 @@ Tooltips and editors are only as good as the schema behind them. Without a valid
 
 ## Non-Goals
 
-- Loading or evaluating the game's data (F-3 and each system do that).
+- Loading or evaluating the game's data (DraoiHexWorldAssetBundle and each system do that).
 - Checking that a description is *good*; only that it exists and is not empty.
 - Auto-fixing findings.
 - SARIF output (no consumer yet).
@@ -61,7 +61,7 @@ dia validate schema [PATHS...] [--target T] [--json] [--code-side PATH]
   WARN metric cow.ecology.herbivores_total has no MetricInfo
   OK   Global/Weather/weather_parameters.json (24 keys)
   ```
-  `--json` prints `[{ severity, rule, file, key, message, suggestion?, path?, record? }]`. `path` is the location inside a data file with record indexes (for example `species[2].growth_rate`) and `record` is the id of the record when the file is a table, otherwise null; the T-2 editor uses them for click-to-jump (added 2026-10-20, T-2 Feature 4).
+  `--json` prints `[{ severity, rule, file, key, message, suggestion?, path?, record? }]`. `path` is the location inside a data file with record indexes (for example `species[2].growth_rate`) and `record` is the id of the record when the file is a table, otherwise null; the HexWorldEditor editor uses them for click-to-jump (added 2026-10-20, HexWorldEditor Feature 4).
 
 ### Discovery and pairing
 
@@ -71,7 +71,7 @@ dia validate schema [PATHS...] [--target T] [--json] [--code-side PATH]
 4. A data file whose `format` matches no schema is a **WARN** ("format `X` has no schema"), not a FAIL: a game opts in by shipping a schema for a format.
 5. A data file inside a schema'd folder with **no** `format` is a FAIL ("no `format`; cannot find its schema"). Other JSON in unrelated folders is ignored.
 
-A file is a **pack** when it sits in a `Packs/` folder; otherwise it is a **defaults file**. Defaults files are checked for `default` matches and for completeness; packs are partial overrides (F-3) and are not.
+A file is a **pack** when it sits in a `Packs/` folder; otherwise it is a **defaults file**. Defaults files are checked for `default` matches and for completeness; packs are partial overrides (DraoiHexWorldAssetBundle) and are not.
 
 ### Rules
 
@@ -87,7 +87,7 @@ A file is a **pack** when it sits in a `Packs/` folder; otherwise it is a **defa
 - an unknown `ui.ramp` (checked against the Feature 5 ramp names; until Feature 5 exists, the five names in the system spec);
 - a `ref`/`ref[]` that matches no id in the referenced format's record array, with a suggestion;
 - a duplicate value in a column marked `unique`;
-- a `map` whose key matches no id in its `keyRef` format (with a closest-match suggestion) or whose value is outside its range or type (added 2026-10-20, T-2 Feature 2);
+- a `map` whose key matches no id in its `keyRef` format (with a closest-match suggestion) or whose value is outside its range or type (added 2026-10-20, HexWorldEditor Feature 2);
 - a record missing a column marked `required` (record arrays only).
 
 **Record paths:** an entry key like `species[].growth_rate` describes a column; the validator walks arrays of objects and applies the entry to every record.
@@ -142,8 +142,8 @@ This is a CLI tool: it prints a one-line summary (files checked, FAIL, WARN) and
 
 - **pytest:** one fixture per FAIL rule and the OK path; pure rule functions tested without files; suggestion thresholds (close, not close, empty); discovery and pairing; pack vs defaults; code-side coverage with and without an export; exit codes and `--json` shape.
 - **Shared conformance fixtures:** a folder of good and bad schema files with an `expected.json` verdict per file, kept under `Dia/DiaValueSchema/Testing/Conformance/`. Feature 1's GoogleTests and this feature's pytest both load every file there and compare to `expected.json`. A new format rule must add a fixture.
-- **Shared data fixtures (amended 2026-10-20, T-2 Feature 2):** `Dia/DiaValueSchema/Testing/Conformance/data/` also holds good and bad **data files** with their expected findings (type, range, enum, ref, map, unique, required and the suggestion text). pytest runs them against `dia validate schema`, and T-2's TypeScript live checks run the same set, so the editor and the CLI cannot disagree. A new data rule must add a fixture.
-- **Real data proof (when CoW content exists):** `dia validate schema` passes on every F-3 defaults file and pack in the repo.
+- **Shared data fixtures (amended 2026-10-20, HexWorldEditor Feature 2):** `Dia/DiaValueSchema/Testing/Conformance/data/` also holds good and bad **data files** with their expected findings (type, range, enum, ref, map, unique, required and the suggestion text). pytest runs them against `dia validate schema`, and HexWorldEditor's TypeScript live checks run the same set, so the editor and the CLI cannot disagree. A new data rule must add a fixture.
+- **Real data proof (when CoW content exists):** `dia validate schema` passes on every DraoiHexWorldAssetBundle defaults file and pack in the repo.
 
 ## Binding Decisions
 
@@ -162,16 +162,16 @@ No conflicts.
 | Dependency | Use | Status |
 |---|---|---|
 | Feature 1 | Format rules and shared conformance fixtures | Approved |
-| F-3 Feature 1 envelope (`format`, `version`) | Pairing | Specced (CoW); the validator works on any file that has an envelope |
+| DraoiHexWorldAssetBundle Feature 1 envelope (`format`, `version`) | Pairing | Specced (CoW); the validator works on any file that has an envelope |
 | Feature 6 export | Code-side coverage | Draft, TBD |
 | Feature 5 ramp names | `ui.ramp` check | Draft, TBD (fixed list until then) |
 | DiaCLI `dia validate`, `dia docs precommit` | Hosting | Done |
 
 ## Open Design Questions
 
-1. **Hidden bookkeeping keys.** The rule that every leaf key needs an entry (including `id`, `parent` and similar) is strict but adds many `ui.hidden` entries. If it proves noisy, allow a schema-level `ignore` list. Decide after F-3's first real packs.
+1. **Hidden bookkeeping keys.** The rule that every leaf key needs an entry (including `id`, `parent` and similar) is strict but adds many `ui.hidden` entries. If it proves noisy, allow a schema-level `ignore` list. Decide after DraoiHexWorldAssetBundle's first real packs.
 2. **Stale exports (resolved 2026-10-20, Feature 6).** The export header records `git_commit` and `dirty`; the validator prints one WARN when they differ from HEAD and still uses the export. The code-side coverage lists come from the export's `undescribed` section.
-3. **Pack detection by folder.** Treating a `Packs/` folder as the sign of a pack is a convention from the F-3 layout. If F-3 changes where packs live, the rule has to follow; check against F-3 Feature 1.
+3. **Pack detection by folder.** Treating a `Packs/` folder as the sign of a pack is a convention from the DraoiHexWorldAssetBundle layout. If DraoiHexWorldAssetBundle changes where packs live, the rule has to follow; check against DraoiHexWorldAssetBundle Feature 1.
 
 ## Status
 

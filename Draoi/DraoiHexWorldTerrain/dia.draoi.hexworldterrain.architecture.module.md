@@ -33,7 +33,7 @@ public_api:
     - Draoi::HexWorld::
   entry_points: []
 responsibilities:
-  - S-1 style hex world generator (terrain, biome classification, regions, sites, validation, session, JSON and files)
+  - World Generation style hex world generator (terrain, biome classification, regions, sites, validation, session, JSON and files)
 non_responsibilities:
   - Game content such as guarantees.json, biomes.json and strata.json (stays in the application)
   - Modules, wiring and execution ordering (application)

@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<!--
+  v3 for PD-015 (2026-12-04). Based on world-sim-inspector-v2.html (approved 2026-11-16); v2 is unchanged.
+  PD-015: the Inspector is a live debugger over DiaDebugServer. It may trigger the game's shared commands
+  (destructive ones confirm) and never writes content files.
+  What changed vs v2:
+   1. New workspace "Map": live 2D hex view (same canvas as the CluicheEditor, CellGridCanvas) fed by the
+      DiaCellLayers mirror (cells.layer.list, cells.layer.values in 1,000-cell chunks, cells.view.state).
+      Layer picker, Live/History toggle, time scrubber over history (snapshot and drought markers, per-cell
+      window vs region level), click a cell -> cell detail panel (Select in game / Track layer are commands).
+   2. New workspace "Commands": search the game's command list (list_commands), tag filter
+      (observe / control / destructive), argument form, Run; destructive -> confirm dialog.
+      Remote command log shows commands from this Inspector AND the in-game debug menu (one shared log).
+   3. Snapshots: Take and Restore are real shared commands; Restore is destructive and opens the confirm dialog.
+   4. Removed: all "read-only / never tunes" wording, the WeatherTestbed "live run in progress" state, the Baseline panel with
+      copy-able cow.weathertestbed.run / cow.weathertestbed.baseline commands (WeatherTestbed runs and baselines are GoogleTests now).
+      The Checks workspace stays a report viewer (cow.weathertestbed.report is a query).
+   5. SCENARIO bar (top of the content area) + URL hash reach every state, including disconnected, the confirm
+      dialogs and a failed command. Hash keys: ws, st, lens, conn=on|off, dlg=restore|restore_old|reset,
+      toast=fail|dbg|ok.   Example: #ws=commands&st=failed&conn=on   #ws=map&st=live&conn=off&dlg=restore
+  v3.1 (2026-12-04), live-only lens (user 2026-12-04, refines PD-015): the Inspector absorbs what left the in-game cards.
+   6. History and graphs for hydrology (new workspace "Hydrology": discharge, flood extent, lake level over the brush range,
+      flood events). Weather and ecology history/graphs were already here (Trends, Space, Map) and now also stand in for the
+      views removed from the WeatherTestbed and FullWorldTestbed cards. Compare and export-history stay in Compare / Trends.
+   7. New workspace "Scenarios": pick a scenario (authored in CluicheEditor, chosen at launch via scenario=<id>), read its setup
+      commands and watch text, "Run scenario setup" sends the setup commands one by one as shared control commands (a destructive
+      one, such as cow.world.reset, opens the confirm dialog). Checks are shown read-only: they are SLOW_ GoogleTests, not run here.
+      Launch-only choices are not here: world/bundle, module set and Scripted/Coupled are fixed at launch.
+   8. "Swap pack" (same workspace): cow.world.pack.load weather|ecology <id> / cow.world.pack.clear. Live only, never written
+      to a bundle; keeping a pack means saving it in the editor.
+   9. SCENARIO bar gains: setup run (idle / running / done / failed), pack result (none / swapped / unknown id), and the dialog
+      "Run setup (includes world reset)". Hash keys added: scnrun=idle|running|done|failed, pack=swapped|bad, dlg=scn.
+      Workspace states: #ws=scenario&st=pick|selected|reset|wrongstage|packs  #ws=hydro&st=series|floods|noA5
+  v3.1 audit 2026-12-04 (user-approved; contract: docs/research/tool_tiers_hexworld_worldsim/audit.md, sections "Inspector tier" and "Sessions").
+   What changed, structure and content only (look unchanged):
+   a. Exactly two sources: Live (a connected game) and Session (a saved session folder under out/CoW/sessions/<date>_<stage>/). The v2 "file" and
+      "editor run" sources are gone. Source bar: Live | Session, recent-session picker, Open folder, Save session (Live only, shared command session.save),
+      B source for Compare (any two sources). Recent sessions also list in the rail with a produced-by tag: Save session / Editor run / SLOW_ test
+      (a failing SLOW_ test opens its own session). Shell strip under the source bar = launch info + history status.
+   b. Session open: Commands and navigation (Select in game, event jumps, Live map mode) are disabled with a reason; every over-time view works.
+   c. Workspaces are now the audit's build items 2-8: Trends (tabs: Series + events | Strip chart | Breakdown & distribution; hydrology layers are just
+      layers), Seasons (typical year, anomaly toggle, calendar), Map (one canvas: live + history scrub, delta compare, playback, period maps, species and
+      region scope filters), Compare (tabs: run compare | correlation scatter | lag scan), Why (empty state "needs DraoiHexWorldEcology cause events" + sample state,
+      recorded upstream chain row), Commands (tabs: command list + shared log | Snapshots | Scenario setup | Pack swap).
+   d. Removed as workspaces: Overview / world health, Checks, Hydrology, Scenarios, Swap pack (now inside Commands), Species (now a scope filter),
+      ranked candidate-cause chains (Why shows recorded links only).
+   Hash keys now: ws, st, lens, src=live|session, conn=on|off (live), sess=<index> (session), dlg=restore|restore_old|reset|scn,
+      toast=fail|dbg|ok|saved|folder, scnrun, pack.   Examples: #ws=trends&st=raw&src=session&sess=1   #ws=commands&st=browse&src=session
+      #ws=trends&st=raw&src=live&conn=on&toast=saved   #ws=compare&st=lvs   #ws=why&st=empty   #ws=commands&st=destructive&dlg=restore   #ws=commands&st=failed
+  Everything else is carried over from v2 unchanged. Static data only; no external dependencies.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HexWorldInspector v3.1 (audit 2026-12-04) — CoW World Sim (mockup)</title>
+<style>
+  :root {
+    --bg: #1a1a1a; --bg2: #212121; --bg3: #2a2a2a; --bg4: #333; --bg5: #3c3c3c;
+    --border: #3a3a3a; --text: #d4d4d4; --text-dim: #808080; --text-header: #9cdcfe;
+    --accent: #569cd6; --green: #4ec9b0; --green-bg: #102820;
+    --yellow: #dcdcaa; --amber: #e0b341; --amber-bg: #3a3012; --warn: #ce9178; --warn-bg: #3d2b1e;
+    --red: #f48771; --red-bg: #3d1e1e; --purple: #c586c0; --purple-bg: #2e1f2e;
+    --wx: #4fa3e0; --eco: #6cc070; --suc: #c586c0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 12px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: Consolas, monospace; }
+  .dim { color: var(--text-dim); }
+
+  .titlebar { height: 34px; background: #0f0f0f; display: flex; align-items: center; padding: 0 14px; gap: 12px; border-bottom: 1px solid #111; flex-shrink: 0; }
+  .titlebar b { font-size: 13px; color: var(--text-header); font-weight: 600; }
+  .conn { margin-left: auto; padding: 2px 10px; border-radius: 10px; font-size: 11px; font-family: Consolas, monospace; background: #103820; color: var(--green); border: 1px solid #1e5030; }
+  .conn.off { background: var(--bg4); color: var(--text-dim); border-color: var(--border); }
+
+  .topbar { background: var(--bg3); border-bottom: 1px solid var(--border); padding: 6px 12px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+  .topbar label { color: var(--text-dim); font-size: 11px; }
+  select, input[type=text] { background: var(--bg5); border: 1px solid var(--border); color: var(--text); padding: 3px 7px; border-radius: 3px; font-size: 11px; font-family: inherit; }
+  .pill { padding: 3px 10px; border-radius: 10px; font-size: 11px; background: var(--bg5); border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+  .pill.on { background: #0d2a3f; border-color: var(--accent); color: var(--accent); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+  .seg span { padding: 3px 10px; font-size: 11px; cursor: pointer; background: var(--bg5); border-right: 1px solid var(--border); }
+  .seg span:last-child { border-right: none; }
+  .seg span.on { background: #0d2a3f; color: var(--accent); }
+  .seg span.wx.on { background: #0f2638; color: var(--wx); }
+  .seg span.eco.on { background: #12291a; color: var(--eco); }
+  .brush { flex: 1; min-width: 260px; height: 26px; background: var(--bg5); border: 1px solid var(--border); border-radius: 3px; position: relative; }
+  .brush .sel { position: absolute; top: 0; bottom: 0; background: rgba(86,156,214,.22); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); }
+  .brush .lbl { position: absolute; right: 4px; top: 4px; font-size: 10px; color: var(--text); font-family: Consolas, monospace; background: rgba(30,30,30,.85); padding: 1px 5px; border-radius: 2px; z-index: 1; }
+  .brush svg { position: absolute; inset: 0; }
+  .chip { display: inline-flex; gap: 5px; align-items: center; padding: 2px 9px; border-radius: 10px; font-size: 10px; background: var(--bg5); border: 1px solid var(--border); white-space: nowrap; }
+  .chip b { color: var(--text-header); font-weight: 600; }
+
+  .app { flex: 1; display: grid; grid-template-columns: 158px 1fr; min-height: 0; }
+  .rail { background: #171717; border-right: 1px solid var(--border); padding: 8px 0; display: flex; flex-direction: column; gap: 2px; }
+  .rail .it { padding: 9px 14px; cursor: pointer; border-left: 3px solid transparent; color: var(--text-dim); }
+  .rail .it .t { font-size: 12px; color: var(--text); }
+  .rail .it .s { font-size: 10px; margin-top: 2px; }
+  .rail .it.on { background: var(--bg3); border-left-color: var(--accent); }
+  .rail .it.on .t { color: var(--text-header); }
+  .rail .foot { margin-top: auto; padding: 10px 14px; font-size: 10px; color: var(--text-dim); line-height: 1.5; }
+
+  .main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .mockbar { background: #14202b; border-bottom: 1px solid #1d3347; padding: 5px 12px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; flex-shrink: 0; }
+  .mockbar .t { font-size: 10px; color: var(--accent); letter-spacing: .5px; margin-right: 4px; }
+  .mockbar button { background: var(--bg4); border: 1px solid var(--border); color: var(--text); font-size: 10px; padding: 2px 8px; border-radius: 3px; cursor: pointer; }
+  .mockbar button.on { background: #0d2a3f; border-color: var(--accent); color: var(--accent); }
+  .content { flex: 1; overflow: auto; padding: 10px; display: grid; gap: 10px; align-content: start; }
+
+  .panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 4px; display: flex; flex-direction: column; min-width: 0; }
+  .ph { padding: 6px 10px; background: var(--bg3); border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-dim); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .ph .r { margin-left: auto; display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .pb { padding: 10px; }
+  .feat { font-size: 9px; background: #0d2a3f; color: var(--accent); border-radius: 8px; padding: 1px 6px; text-transform: none; letter-spacing: 0; }
+  .note { font-size: 10px; color: var(--text-dim); }
+  .banner { padding: 6px 10px; border-radius: 3px; font-size: 11px; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #5a3b27; }
+  .banner.info { background: #0d2a3f; color: var(--accent); border: 1px solid #1d3f5c; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; letter-spacing: .4px; color: var(--text-dim); background: var(--bg3); font-weight: 600; }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--border); }
+  tr.click:hover { background: var(--bg4); cursor: pointer; }
+  .num { font-family: Consolas, monospace; text-align: right; }
+
+  .band { display: inline-block; font-size: 9px; padding: 1px 7px; border-radius: 8px; text-transform: uppercase; letter-spacing: .4px; }
+  .b-good { background: var(--green-bg); color: var(--green); }
+  .b-watch { background: var(--amber-bg); color: var(--amber); }
+  .b-bad { background: var(--red-bg); color: var(--red); }
+  .b-na { background: var(--bg5); color: var(--text-dim); }
+  .b-inv { background: var(--purple-bg); color: var(--purple); }
+
+  /* Overview cards */
+  .groups { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+  .card { background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; padding: 8px; }
+  .card.prov { border-style: dashed; }
+  .card .top { display: flex; align-items: center; gap: 6px; }
+  .card .nm { font-size: 11px; color: var(--text); font-weight: 600; }
+  .card .val { font-size: 18px; font-family: Consolas, monospace; margin: 4px 0 2px; }
+  .card .val small { font-size: 10px; color: var(--text-dim); }
+  .card .src { font-size: 9px; color: var(--text-dim); margin-top: 3px; }
+  .card .cmp { font-size: 10px; font-family: Consolas, monospace; margin-top: 2px; }
+  .card.na .val { color: var(--text-dim); font-size: 12px; }
+  .grp-title { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* Charts */
+  svg text { font-family: 'Segoe UI', sans-serif; }
+  .axis { fill: var(--text-dim); font-size: 9px; }
+  .ctrl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .ctrl label { color: var(--text-dim); font-size: 11px; }
+  .legend { display: flex; gap: 12px; font-size: 10px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 4px; }
+
+  /* Space */
+  .space-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; }
+  .badge { font-size: 9px; padding: 1px 7px; border-radius: 8px; background: var(--amber-bg); color: var(--amber); text-transform: uppercase; letter-spacing: .4px; }
+  .badge.cell { background: var(--green-bg); color: var(--green); }
+  .pmaps { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 8px; }
+  .pmap { background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; padding: 5px; }
+  .pmap .l { font-size: 10px; display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .pmap canvas { width: 100%; display: block; }
+  .playbar { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--border); }
+  .btn { background: var(--bg5); border: 1px solid var(--border); color: var(--text); font-size: 11px; padding: 3px 10px; border-radius: 3px; cursor: pointer; }
+  .btn.primary { background: #0d2a3f; border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .mapwrap { position: relative; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .overlay span { background: rgba(0,0,0,.65); padding: 5px 12px; border-radius: 3px; font-size: 11px; color: var(--yellow); }
+
+  /* Causes */
+  .causes-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px; }
+  .progress { height: 6px; background: var(--bg5); border-radius: 3px; overflow: hidden; width: 160px; }
+  .progress i { display: block; height: 100%; background: var(--accent); }
+  .cand { font-size: 9px; color: var(--amber); }
+  .rec { font-size: 9px; color: var(--green); }
+  .chain-part { color: var(--text-header); cursor: pointer; }
+  .chain-part:hover { text-decoration: underline; }
+
+  /* Checks */
+  .checks-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 10px; }
+  .verdict { display: flex; align-items: center; gap: 14px; padding: 10px 12px; }
+  .verdict .v { font-size: 20px; font-weight: 600; }
+  .vbar { width: 150px; height: 10px; background: var(--bg5); border-radius: 5px; position: relative; display: inline-block; vertical-align: middle; }
+  .vbar .rg { position: absolute; top: 0; bottom: 0; background: rgba(78,201,176,.25); border-left: 1px solid var(--green); border-right: 1px solid var(--green); }
+  .vbar .mk { position: absolute; top: -3px; width: 3px; height: 16px; border-radius: 1px; }
+  .test-row td { background: var(--bg3); font-weight: 600; color: var(--text-header); }
+  .link { color: var(--accent); cursor: pointer; font-size: 10px; }
+  .link.off { color: var(--text-dim); cursor: not-allowed; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11px; }
+  .kv .k { color: var(--text-dim); }
+  .copy { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .copy code { flex: 1; background: var(--bg); border: 1px solid var(--border); padding: 3px 6px; border-radius: 3px; font-size: 10px; color: var(--text-dim); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  .compare-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--bg5); border-radius: 3px; }
+
+  /* v3 additions */
+  .tag { font-size: 9px; padding: 1px 7px; border-radius: 8px; text-transform: uppercase; letter-spacing: .4px; }
+  .tag.observe { background: #0d2a3f; color: var(--accent); } .tag.control { background: var(--amber-bg); color: var(--amber); } .tag.destructive { background: var(--red-bg); color: var(--red); }
+  .origin { font-size: 10px; padding: 1px 7px; border-radius: 8px; white-space: nowrap; }
+  .origin.insp { background: #0d2a3f; color: var(--accent); } .origin.dbg { background: var(--purple-bg); color: var(--purple); }
+  .btn.danger { background: var(--red-bg); border-color: #7a3030; color: var(--red); }
+  .cmd-grid { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 10px; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .dlg { width: 520px; background: var(--bg2); border: 1px solid #7a3030; border-radius: 5px; box-shadow: 0 8px 30px #000; }
+  .dlg .dh { padding: 10px 14px; background: var(--bg3); border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .dlg .db { padding: 12px 14px; font-size: 12px; line-height: 1.5; } .dlg .df { padding: 10px 14px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); }
+  .toast { position: fixed; right: 16px; bottom: 16px; max-width: 420px; padding: 10px 14px; border-radius: 4px; font-size: 11px; z-index: 60; display: none; border: 1px solid; }
+  .toast.err { background: var(--red-bg); color: var(--red); border-color: #5a2a2a; } .toast.info { background: var(--purple-bg); color: var(--purple); border-color: #4a3350; } .toast.ok { background: var(--green-bg); color: var(--green); border-color: #1e5030; }
+  .toast .x { cursor: pointer; margin-left: 8px; opacity: .7; }
+  .scrub { background: var(--bg3); border: 1px solid var(--border); border-radius: 3px; }
+  input[type=range] { accent-color: #569cd6; }
+  .mockbar.scen { background: #1f1a2e; border-bottom-color: #382f55; } .mockbar.scen .t { color: var(--purple); }
+  .mockbar.scen button.on { background: #2e1f2e; border-color: var(--purple); color: var(--purple); }
+  /* v3.1 audit additions (sources, tabs, session list) */
+  .conn.sess { background: #0d2a3f; color: var(--accent); border-color: #1d3f5c; }
+  .seg span.dis { opacity: .4; cursor: not-allowed; }
+  .rail .sh { padding: 10px 14px 3px; font-size: 9px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-dim); border-top: 1px solid var(--border); margin-top: 8px; }
+  .rail .sess { padding: 5px 14px; cursor: pointer; border-left: 3px solid transparent; font-size: 10px; color: var(--text-dim); }
+  .rail .sess:hover { background: var(--bg3); }
+  .rail .sess.on { background: var(--bg3); border-left-color: var(--accent); color: var(--text); }
+  .rail .sess .n { font-family: Consolas, monospace; word-break: break-all; font-size: 10px; color: var(--text); }
+  .rail .sess .by { display: inline-block; margin-top: 2px; font-size: 9px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--border); }
+  .rail .sess .by.save { color: var(--accent); border-color: #1d3f5c; } .rail .sess .by.run { color: var(--green); border-color: #1e5030; } .rail .sess .by.test { color: var(--amber); border-color: #5a4a1a; } .rail .sess .by.fail { color: var(--red); border-color: #5a2a2a; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); }
+  .tabs span { padding: 6px 14px; cursor: pointer; color: var(--text-dim); font-size: 11px; border-bottom: 2px solid transparent; }
+  .tabs span.on { color: var(--text-header); border-bottom-color: var(--accent); background: var(--bg3); }
+  .hstrip { background: #181818; border-bottom: 1px solid var(--border); padding: 4px 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
+  .hstrip .note { letter-spacing: .5px; }
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <b>HexWorldInspector</b>
+  <span class="dim">CoW · world sim · mockup v3.1 (audit 2026-12-04): two sources, six workspaces</span>
+  <span class="conn" id="conn">● Connected</span>
+</div>
+
+<div class="topbar">
+  <label>Source A</label>
+  <div class="seg" id="srcSeg"><span data-src="live">● Live</span><span data-src="session">Session</span></div>
+  <select id="srcSess" style="max-width:200px"></select>
+  <button class="btn" data-act="openfolder" title="Open a session folder from disk">Open folder…</button>
+  <button class="btn primary" id="saveBtn" data-act="savesess">Save session</button>
+  <label>B</label>
+  <select id="srcB" style="max-width:130px"></select>
+  <span class="chip" id="baselineChip">baseline <b>this source</b> · years 2-40</span>
+  <div class="brush" id="brush"><svg id="brushSvg" width="100%" height="24" preserveAspectRatio="none"></svg><div class="sel" style="left:22%;width:18%"></div><div class="lbl">Y10 W1 – Y17 W52 · 416 samples</div></div>
+  <label>Lens</label>
+  <div class="seg" id="lens"><span data-l="all" class="on">All</span><span data-l="wx" class="wx">Weather</span><span data-l="eco" class="eco">Ecology</span></div>
+  <span class="pill" id="syncPill">⇄ In sync</span>
+</div>
+<div class="hstrip" id="hstrip"></div>
+
+<div class="app">
+  <div class="rail" id="rail">
+    <div class="it" data-ws="trends"><div class="t">Trends</div><div class="s">Series, events, strip, breakdown</div></div>
+    <div class="it" data-ws="seasons"><div class="t">Seasons</div><div class="s">Typical year, anomaly</div></div>
+    <div class="it" data-ws="map"><div class="t">Map</div><div class="s">Live, history, delta, periods</div></div>
+    <div class="it" data-ws="compare"><div class="t">Compare</div><div class="s">Runs, correlation, lag scan</div></div>
+    <div class="it" data-ws="why"><div class="t">Why</div><div class="s">Recorded causes</div></div>
+    <div class="it" data-ws="commands"><div class="t">Commands</div><div class="s">List, snapshots, scenarios, packs</div></div>
+    <div class="sh">Recent sessions</div>
+    <div id="sessList"></div>
+    <div class="foot">Two sources: Live (a connected game) or Session (a saved folder). Brush ticks along the bottom = event density.<br><br>Mockup only: static data; the blue bar switches states, the purple SCENARIO bar switches source, dialog and toast.</div>
+  </div>
+  <div class="main">
+    <div class="mockbar scen" id="scen"><span class="t">SCENARIO</span><span class="note">source</span><button data-act="srcsc" data-v="live_on">Live connected</button><button data-act="srcsc" data-v="live_off">Live disconnected</button><button data-act="srcsc" data-v="session">Session open</button>
+      <span class="note" style="margin-left:8px">dialog</span><button data-act="scen" data-k="dlg" data-v="">None</button><button data-act="scen" data-k="dlg" data-v="restore">Confirm restore</button><button data-act="scen" data-k="dlg" data-v="restore_old">Restore (earlier session)</button><button data-act="scen" data-k="dlg" data-v="reset">Confirm world reset</button><button data-act="scen" data-k="dlg" data-v="scn">Run setup (includes reset)</button>
+      <span class="note" style="margin-left:8px">toast</span><button data-act="scen" data-k="toast" data-v="">None</button><button data-act="scen" data-k="toast" data-v="fail">Command failed</button><button data-act="scen" data-k="toast" data-v="dbg">Debug-menu change</button><button data-act="scen" data-k="toast" data-v="ok">OK</button><button data-act="scen" data-k="toast" data-v="saved">Save session done</button>
+      <span class="note" style="margin-left:8px">setup run</span><button data-act="scen" data-k="scnrun" data-v="idle">Idle</button><button data-act="scen" data-k="scnrun" data-v="running">Running</button><button data-act="scen" data-k="scnrun" data-v="done">Done</button><button data-act="scen" data-k="scnrun" data-v="failed">Step failed</button>
+      <span class="note" style="margin-left:8px">pack</span><button data-act="scen" data-k="pack" data-v="">None</button><button data-act="scen" data-k="pack" data-v="swapped">Swapped</button><button data-act="scen" data-k="pack" data-v="bad">Unknown pack id</button>
+      <span class="note" style="margin-left:8px">go to</span><button data-act="goto" data-ws="compare" data-st="lvs">Compare live vs session</button><button data-act="goto" data-ws="compare" data-st="runs">Compare session vs session</button><button data-act="goto" data-ws="why" data-st="empty">Why empty state</button><button data-act="goto" data-ws="commands" data-st="failed">Command failed</button></div>
+    <div class="mockbar" id="mockbar"></div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div id="modal"></div><div id="toast" class="toast"></div>
+<script>
+window.onerror = function(m, src, line){ document.title = "ERR " + m + " @" + line; };
+// ---------- data ----------
+function rng(seed){ var s = seed >>> 0; return function(){ s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+var R = rng(42);
+var YEARS = 40, WPY = 52, N = YEARS * WPY;
+function noise(r, a){ return (r() - 0.5) * 2 * a; }
+var precip = [], temp = [], snow = [], prod = [], herb = [], pred = [], gw = [];
+(function(){
+  var r = rng(7);
+  for (var i = 0; i < N; i++) {
+    var y = Math.floor(i / WPY) + 1, w = i % WPY + 1;
+    var season = Math.cos(2 * Math.PI * (w - 48) / WPY); // wettest in winter (WeatherTestbed t4.winter_wetter)
+    var drought = (y == 12 && w >= 12 && w <= 38) ? -0.22 : (y == 27 && w >= 18 && w <= 34 ? -0.15 : 0);
+    var p = Math.max(0, 0.42 + 0.18 * season + drought + noise(r, 0.08));
+    precip.push(p);
+    temp.push(0.5 - 0.28 * Math.cos(2 * Math.PI * (w - 3) / WPY) + noise(r, 0.03) + i * 0.00001);
+    var s = (i > 0 ? snow[i - 1] : 0); s = Math.max(0, s + (temp[i] < 0.32 ? 0.05 * p : -0.06)); snow.push(Math.min(1, s));
+    gw.push(0.4 + 0.3 * (i > 6 ? snow[i - 6] : 0) * 0.8 + 0.2 * p + noise(r, 0.02));
+  }
+  for (var j = 0; j < N; j++) {
+    var lagP = 0; for (var k = 2; k <= 8; k++) lagP += precip[Math.max(0, j - k)]; lagP /= 7;
+    prod.push(Math.max(0, 0.3 + 0.55 * lagP + 0.7 * Math.max(0, temp[j] - 0.3) + noise(r, 0.03)));
+    herb.push(Math.max(0, 0.2 + 0.6 * (j > 20 ? prod[j - 20] : prod[j]) * 0.9 + 0.05 * Math.sin(2 * Math.PI * j / (WPY * 7)) + noise(r, 0.02)));
+  }
+  for (var m = 0; m < N; m++) pred.push(Math.max(0, 0.05 + 0.5 * (m > 52 ? herb[m - 52] : herb[m]) * 0.5 + noise(r, 0.01)));
+})();
+var BR_FROM = 9 * WPY, BR_TO = 17 * WPY; // brush Y10..Y17
+
+function typical(series, skipFirst) {
+  var out = [];
+  for (var w = 0; w < WPY; w++) {
+    var v = [];
+    for (var y = skipFirst ? 1 : 0; y < YEARS; y++) v.push(series[y * WPY + w]);
+    v.sort(function(a, b){ return a - b; });
+    var q = function(p){ var x = p * (v.length - 1), lo = Math.floor(x), hi = Math.ceil(x); return v[lo] + (v[hi] - v[lo]) * (x - lo); };
+    var mean = v.reduce(function(a, b){ return a + b; }, 0) / v.length;
+    out.push({ mean: mean, p10: q(0.1), p90: q(0.9), min: v[0], max: v[v.length - 1] });
+  }
+  return out;
+}
+var TYP = { precip: typical(precip, true), temp: typical(temp, true), prod: typical(prod, true), snow: typical(snow, true) };
+
+// ---------- svg helpers ----------
+function path(vals, x0, y0, w, h, vmin, vmax, step) {
+  step = step || 1; var d = '', n = vals.length;
+  for (var i = 0; i < n; i += step) {
+    var x = x0 + (i / (n - 1)) * w, y = y0 + h - ((vals[i] - vmin) / (vmax - vmin)) * h;
+    d += (d ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1);
+  }
+  return d;
+}
+function spark(vals, w, h, colour, pts) {
+  var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals); if (mx - mn < 1e-6) { mx = mn + 1; }
+  var s = '<svg width="' + w + '" height="' + h + '"><path d="' + path(vals, 2, 2, w - 4, h - 4, mn, mx) + '" stroke="' + colour + '" fill="none" stroke-width="1.3"/>';
+  if (pts) pts.forEach(function(p){ var x = 2 + p.i / (vals.length - 1) * (w - 4), y = 2 + (h - 4) - (vals[p.i] - mn) / (mx - mn) * (h - 4); s += '<circle cx="' + x + '" cy="' + y + '" r="2.4" fill="' + p.c + '"><title>' + (p.t || '') + '</title></circle>'; });
+  return s + '</svg>';
+}
+function slice(a, f, t){ return a.slice(f, t); }
+function down(a, n){ var o = [], st = a.length / n; for (var i = 0; i < n; i++) o.push(a[Math.floor(i * st)]); return o; }
+var BANDC = { good: 'var(--green)', watch: 'var(--amber)', bad: 'var(--red)' };
+
+// ---------- hex canvas ----------
+function hexMap(canvas, W, H, valueFn, colourFn, opts) {
+  opts = opts || {};
+  var s = opts.size || 6, hw = s * 1.5, hh = s * Math.sqrt(3);
+  canvas.width = Math.ceil(W * hw + s * 0.6); canvas.height = Math.ceil(H * hh + hh / 2 + 2);
+  var c = canvas.getContext('2d'); c.clearRect(0, 0, canvas.width, canvas.height);
+  for (var q = 0; q < W; q++) for (var r = 0; r < H; r++) {
+    var cx = s + q * hw, cy = hh / 2 + r * hh + (q % 2 ? hh / 2 : 0);
+    var v = valueFn(q, r), col = colourFn(v, q, r);
+    c.beginPath();
+    for (var k = 0; k < 6; k++) { var a = Math.PI / 3 * k; var x = cx + s * Math.cos(a), y = cy + s * Math.sin(a); k ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.closePath(); c.fillStyle = col; c.fill();
+  }
+  if (opts.after) opts.after(c, function(q, r){ return [s + q * hw, hh / 2 + r * hh + (q % 2 ? hh / 2 : 0)]; });
+}
+function ramp(t, a, b) { t = Math.max(0, Math.min(1, t)); return 'rgb(' + [0,1,2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * t); }).join(',') + ')'; }
+function seqGreen(t){ return ramp(t, [40,40,30], [60,170,90]); }
+function seqBlue(t){ return ramp(t, [35,38,48], [70,150,230]); }
+function diverge(v, ext){ var t = Math.max(-1, Math.min(1, v / ext)); return t < 0 ? ramp(-t, [46,46,46], [59,111,212]) : ramp(t, [46,46,46], [224,138,60]); }
+var MW = 40, MH = 26;
+function isWater(q, r){ return (q < 4 && r > 14) || (q > 34 && r < 6) || ((q - 20) * (q - 20) + (r - 22) * (r - 22) < 10); }
+function regionOf(q, r){ return Math.min(5, Math.floor(q / 8)) + (r > 13 ? 6 : 0); }
+function field(q, r, t) { // precipitation-like field with a drifting dry front
+  if (isWater(q, r)) return NaN;
+  var front = 6 + (t % 300) / 300 * 28;
+  return 0.6 - 0.35 * Math.exp(-Math.pow((q - front) / 5, 2)) * (r > 6 ? 1 : 0.5) + 0.06 * Math.sin(q * 0.7 + r * 0.4);
+}
+
+// ---------- layer catalogue (grouped picker, every real layer) ----------
+var LAYERS = [
+  ['Weather', [['weather.precipitation',''],['weather.temperature',''],['weather.snow_pack',''],['weather.moisture',''],['weather.pressure',''],['weather.cloud_cover',''],['weather.ground_water',''],['weather.wind_east','component'],['weather.wind_north','component']]],
+  ['Weather · derived', [['weather.wind_speed','derived: hypot(east, north)'],['weather.wind_direction','derived: atan2(north, east)']]],
+  ['Ecology · totals', [['ecology.producers_total',''],['ecology.state',''],['ecology.health','']]],
+  ['Ecology · groups', [['ecology.group.herbivore',''],['ecology.group.predator',''],['ecology.group.scavenger','']]],
+  ['Ecology · species (9 of 15 recorded)', [['ecology.species.deer',''],['ecology.species.elk',''],['ecology.species.rabbit',''],['ecology.species.bison',''],['ecology.species.wolf',''],['ecology.species.cougar',''],['ecology.species.bear',''],['ecology.species.fox',''],['ecology.species.eagle',''],['ecology.species.moose','not recorded'],['ecology.species.boar','not recorded'],['ecology.species.lynx','not recorded'],['ecology.species.beaver','not recorded'],['ecology.species.otter','not recorded'],['ecology.species.heron','not recorded']]],
+  ['Hydrology (example ids)', [['hydrology.flow',''],['hydrology.flood_depth',''],['hydrology.lake_level',''],['hydrology.river_class','grouping layer']]],
+  ['Terrain', [['world.elevation',''],['world.latitude_band','grouping layer'],['world.region','grouping layer']]]
+];
+function layerSelect(sel, extra) {
+  var h = '<select' + (extra || '') + '>';
+  LAYERS.forEach(function(g){ h += '<optgroup label="' + g[0] + '">' + g[1].map(function(l){ var off = l[1] == 'not recorded'; return '<option' + (l[0] == sel ? ' selected' : '') + (off ? ' disabled' : '') + '>' + l[0] + (l[1] ? '  (' + l[1] + ')' : '') + '</option>'; }).join('') + '</optgroup>'; });
+  return h + '</select>';
+}
+var SPECIES = [['deer','#6cc070'],['elk','#9ad6a0'],['rabbit','#b9d86a'],['bison','#d6c26a'],['wolf','#c586c0'],['cougar','#e08a3c'],['bear','#b07050'],['fox','#d68a8a'],['eagle','#6fb6e0']];
+
+// ---------- state ----------
+var ST = { ws: 'trends', st: {}, lens: 'all', frame: 0 };
+var STATES = {
+  trends: [['raw','Series + events'],['layers','Hydrology layers in the list'],['species','Species + groups'],['wind','Wind (derived)'],['strip','Strip chart: latitude bands'],['strip_regions','Strip chart: regions'],['breakdown','Breakdown: composition + regions'],['dist','Distribution']],
+  seasons: [['typical','Typical year'],['anomaly','Anomaly'],['few','Fewer than 5 years'],['calendar','Calendar heatmap'],['baseline','Baseline: another session']],
+  map: [['live','Live'],['history','History scrub (cell level)'],['region','History scrub (region level)'],['cell','Cell detail'],['loading','Loading chunks'],['stale','Disconnected, last frame'],['delta','Delta compare'],['scoped','Scope: species + region'],['playing','Playback'],['periods','Maps per decade']],
+  compare: [['runs','Run compare: session vs session'],['lvs','Run compare: live vs session'],['corr','Correlation scatter'],['lag','Lag scan running'],['lagdone','Lag scan done + drill']],
+  why: [['empty','Empty: needs DraoiHexWorldEcology cause events'],['sample','Sample state']],
+  commands: [['browse','Command list'],['search','Search "snap"'],['destructive','Destructive selected'],['failed','Command failed'],['log','Shared log'],['snapshots','Snapshots take / restore'],['scenario','Scenario setup'],['scn_reset','Scenario with destructive step'],['scn_wrong','Scenario for another stage'],['packs','Pack swap']]
+};
+function cur(){ return ST.st[ST.ws] || STATES[ST.ws][0][0]; }
+var LIVE_STAGE = 'HydrologyTestbed (Coupled)';
+var SESS = [
+  { id: '2026-12-04_S26_coupled_coast_range_standard', by: 'Save session', kind: 'save', stage: LIVE_STAGE, preset: 'standard', bundle: 'coast_range_standard #a41f9c', scn: 'hydrology_testbed_t2_rivers_shrink', mode: 'Run', build: 'Debug 2026-12-04', samples: 697, tracked: 4, events: 38, cmds: 6, perf: true },
+  { id: '2026-12-03_S35_worldsim_archipelago_lush', by: 'Editor run', kind: 'run', stage: 'FullWorldTestbed', preset: 'standard', bundle: 'archipelago_lush #7e20b4', scn: 'none', mode: 'Editor run, 40 years', build: 'Release 2026-12-03', samples: 2080, tracked: 9, events: 212, cmds: 0, perf: false },
+  { id: '2026-12-03_S25_t4_winter_wetter', by: 'SLOW_ test', kind: 'test', fail: true, stage: 'WeatherTestbed', preset: 'standard', bundle: 'coast_range_standard #a41f9c', scn: 't4.winter_wetter', mode: 'SLOW_ test, failed', build: 'Debug 2026-12-03', samples: 1040, tracked: 6, events: 71, cmds: 0, perf: false },
+  { id: '2026-12-01_S35_worldsim_longrun_42', by: 'Editor run', kind: 'run', stage: 'FullWorldTestbed', preset: 'standard', bundle: 'archipelago_lush #7e20b4', scn: 'none', mode: 'Editor run, 40 years', build: 'Release 2026-12-01', samples: 2080, tracked: 9, events: 198, cmds: 0, perf: false }
+];
+function noGame(){ return ST.src == 'session' || ST.conn == 'off'; }
+function disReason(){ return ST.src == 'session' ? 'Session open: no game is attached, so commands and navigation are disabled' : 'Disconnected from the game'; }
+
+// ---------- workspaces ----------
+function trendsExtra(s) {
+  var W = 960, H = 250, h = '';
+  if (s == 'species') {
+    h += '<div class="panel"><div class="ph">Species + functional groups <span class="r">' + layerSelect('ecology.species.deer', ' style="width:230px"') + '<div class="seg"><span>Raw</span><span class="on">Index to Y10 = 1</span></div></span></div><div class="pb">';
+    h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '">';
+    for (var g = 0; g <= 4; g++) h += '<line x1="40" x2="' + (W - 10) + '" y1="' + (10 + g * 50) + '" y2="' + (10 + g * 50) + '" stroke="#2c2c2c"/>';
+    SPECIES.forEach(function(sp, k){
+      var r = rng(100 + k), v = [], x = 1;
+      for (var i = 0; i < 160; i++) { x += noise(r, 0.05) + (k > 3 ? -0.002 * (i > 70 ? 1 : 0) : 0.001) - (i > 66 && i < 76 ? 0.05 * (k < 4 ? 1.4 : 0.6) : 0); v.push(Math.max(0.05, x)); }
+      h += '<path d="' + path(v, 40, 10, W - 50, 200, 0, 2.2) + '" stroke="' + sp[1] + '" fill="none" stroke-width="1.5"/>';
+    });
+    h += '<rect x="' + (40 + (66 / 160) * (W - 50)) + '" y="10" width="' + (10 / 160 * (W - 50)) + '" height="200" fill="rgba(244,135,113,.08)"/><text x="' + (40 + (66 / 160) * (W - 50) + 3) + '" y="22" fill="var(--red)" font-size="10">▲ drought R3</text>';
+    for (var y = 10; y <= 17; y++) h += '<text class="axis" x="' + (40 + ((y - 10) / 8) * (W - 50)) + '" y="232">Y' + y + '</text>';
+    h += '</svg><div class="legend">' + SPECIES.map(function(sp){ return '<span><i style="background:' + sp[1] + '"></i>' + sp[0] + '</span>'; }).join('') + '</div>';
+    h += '<div class="banner warn" style="margin-top:8px">9 of 15 species recorded. Not recorded (greyed in the picker): moose, boar, lynx, beaver, otter, heron. EcologyTestbed records all species aggregates; a stage that does not will show this.</div></div></div>';
+    h += '<div class="panel"><div class="ph">Functional groups · world mean</div><table><tr><th>Group</th><th class="num">Y10 mean</th><th class="num">Y17 mean</th><th class="num">Δ</th><th>Recorded species in group</th></tr>' +
+      [['herbivore', 0.61, 0.52, 'deer, elk, rabbit, bison (moose, boar not recorded)'], ['predator', 0.18, 0.14, 'wolf, cougar, bear, fox (lynx not recorded)'], ['scavenger', 0.09, 0.09, 'eagle (heron not recorded)']].map(function(r){ return '<tr class="click"><td class="mono">ecology.group.' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + '</td><td class="num" style="color:' + (r[2] < r[1] ? 'var(--red)' : 'var(--text-dim)') + '">' + (r[2] - r[1]).toFixed(2) + '</td><td class="dim">' + r[3] + '</td></tr>'; }).join('') + '</table></div>';
+    return h;
+  }
+  if (s == 'wind') {
+    var sp = [], dr = [], r = rng(9);
+    for (var i = 0; i < 416; i++) { var w = i % 52; var e = 0.25 + 0.2 * Math.cos(2 * Math.PI * w / 52) + noise(r, 0.05), n = 0.1 + 0.25 * Math.sin(2 * Math.PI * (w - 8) / 52) + noise(r, 0.05); sp.push(Math.hypot(e, n)); dr.push((Math.atan2(n, e) * 180 / Math.PI + 360) % 360); }
+    h += '<div class="panel"><div class="ph">Wind · derived from weather.wind_east + weather.wind_north <span class="r">' + layerSelect('weather.wind_speed', ' style="width:250px"') + '<span class="chip">group: world</span></span></div><div class="pb">';
+    h += '<svg viewBox="0 0 ' + W + ' 300" width="100%" height="300"><text class="axis" x="4" y="14">resultant speed 0–1</text><line x1="40" x2="' + (W - 10) + '" y1="110" y2="110" stroke="#2c2c2c"/>';
+    h += '<path d="' + path(sp, 40, 10, W - 50, 110, 0, 0.8) + '" stroke="var(--wx)" fill="none" stroke-width="1.6"/>';
+    h += '<text class="axis" x="4" y="150">direction 0–360° (wraps)</text>';
+    [0, 90, 180, 270, 360].forEach(function(d){ var y = 280 - d / 360 * 120; h += '<line x1="40" x2="' + (W - 10) + '" y1="' + y + '" y2="' + y + '" stroke="#262626"/><text class="axis" x="14" y="' + (y + 3) + '">' + d + '°</text>'; });
+    var segs = '', prev = null;
+    dr.forEach(function(d, i){ var x = 40 + i / 415 * (W - 50), y = 280 - d / 360 * 120; segs += (prev === null || Math.abs(d - prev) > 180 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1); prev = d; });
+    h += '<path d="' + segs + '" stroke="var(--yellow)" fill="none" stroke-width="1.4"/>';
+    for (var y2 = 10; y2 <= 17; y2++) h += '<text class="axis" x="' + (40 + ((y2 - 10) / 8) * (W - 50)) + '" y="296">Y' + y2 + '</text>';
+    h += '</svg><div class="legend"><span><i style="background:var(--wx)"></i>resultant speed = hypot(mean east, mean north)</span><span><i style="background:var(--yellow)"></i>resultant direction = atan2(mean north, mean east), wrap-aware</span></div>';
+    h += '<div class="banner info" style="margin-top:8px">Group and world values come from mean components, so speed is the <b>resultant</b> (lower than the mean speed when directions disagree). Per-cell maps are exact. Min and max of a derived metric are n/a from aggregates. Correlations use the components, not the angle.</div></div></div>';
+    return h;
+  }
+  if (s == 'composition') {
+    var K = [['grassland', '#b9d86a'], ['scrub', '#d6a96a'], ['forest', '#4a9a5a'], ['desert', '#e0c070'], ['wetland', '#4fa3a0']], n = 160, ser = [];
+    for (var k = 0; k < K.length; k++) ser.push([]);
+    for (var i = 0; i < n; i++) {
+      var yr = i / n * YEARS, scrubUp = (yr > 12 ? Math.min(0.14, (yr - 12) * 0.05) : 0) + (yr > 27 ? Math.min(0.1, (yr - 27) * 0.04) : 0);
+      var g = 0.36 - scrubUp * 0.9, sc = 0.14 + scrubUp, fo = 0.28 - scrubUp * 0.2, de = 0.14 + scrubUp * 0.15, we = 0.08;
+      var tot = g + sc + fo + de + we; [g, sc, fo, de, we].forEach(function(v, k){ ser[k].push(v / tot); });
+    }
+    h += '<div class="panel"><div class="ph">Composition over time <span class="r"><div class="seg"><span class="on">Biome mix</span><span>Ecology state</span><span>Species share</span></div><div class="seg"><span class="on">Share</span><span>Absolute</span></div><select><option>group: world</option><option>R3 Lowlands</option><option>band_3 52–44°N</option></select></span></div><div class="pb">';
+    h += '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '">';
+    var cum = new Array(n).fill(0);
+    for (var k2 = 0; k2 < K.length; k2++) {
+      var top = '', bot = '';
+      for (var i2 = 0; i2 < n; i2++) { var x = 40 + i2 / (n - 1) * (W - 50), y1 = 10 + 200 * (1 - (cum[i2] + ser[k2][i2])), y0 = 10 + 200 * (1 - cum[i2]); top += (i2 ? 'L' : 'M') + x.toFixed(1) + ',' + y1.toFixed(1); bot = 'L' + x.toFixed(1) + ',' + y0.toFixed(1) + bot; }
+      h += '<path d="' + top + bot + 'Z" fill="' + K[k2][1] + '" opacity=".78"/>';
+      for (var i3 = 0; i3 < n; i3++) cum[i3] += ser[k2][i3];
+    }
+    [0, 25, 50, 75, 100].forEach(function(p){ h += '<text class="axis" x="8" y="' + (213 - p * 2) + '">' + p + '%</text>'; });
+    for (var y3 = 0; y3 <= 40; y3 += 5) h += '<text class="axis" x="' + (40 + y3 / 40 * (W - 50)) + '" y="232">Y' + y3 + '</text>';
+    [[12.4, '▲ drought R3'], [27.5, '▲ drought']].forEach(function(e){ var ex = 40 + e[0] / 40 * (W - 50); h += '<line x1="' + ex + '" x2="' + ex + '" y1="10" y2="210" stroke="#f48771" stroke-dasharray="3 3"/><text x="' + (ex + 3) + '" y="22" fill="#fff" font-size="10">' + e[1] + '</text>'; });
+    h += '</svg><div class="legend">' + K.map(function(c){ return '<span><i style="background:' + c[1] + ';height:8px"></i>' + c[0] + '</span>'; }).join('') + '</div>';
+    h += '<div class="note" style="margin-top:6px">Whole run from category aggregates (last sample per window when binned: end-of-window state). Grassland shrinks into scrub after each drought. Hover shows exact shares; click moves the brush. Species share is over the 9 recorded species only.</div></div></div>';
+    return h;
+  }
+  if (s == 'calendar') {
+    var CW = 16, CH = 7, ox = 54, T = TYP.precip;
+    h += '<div class="panel"><div class="ph">Calendar heatmap <span class="r">' + layerSelect('weather.precipitation', ' style="width:220px"') + '<div class="seg"><span>Raw</span><span class="on">Anomaly vs typical</span></div><span class="chip">baseline <b>this run</b> · years 2-40</span></span></div><div class="pb">';
+    h += '<svg viewBox="0 0 ' + (ox + 52 * CW + 130) + ' ' + (40 * CH + 36) + '" width="100%">';
+    for (var yy = 0; yy < YEARS; yy++) for (var ww = 0; ww < WPY; ww++) {
+      var v = precip[yy * WPY + ww] - T[ww].mean, col = yy == 0 ? '#2a2a2a' : diverge(v, 0.22);
+      h += '<rect x="' + (ox + ww * CW) + '" y="' + (18 + yy * CH) + '" width="' + (CW - 0.6) + '" height="' + (CH - 0.6) + '" fill="' + col + '"/>';
+    }
+    for (var y4 = 0; y4 < YEARS; y4 += 5) h += '<text class="axis" x="14" y="' + (18 + y4 * CH + 6) + '">Y' + (y4 + 1) + '</text>';
+    [1, 14, 27, 40].forEach(function(w){ h += '<text class="axis" x="' + (ox + (w - 1) * CW) + '" y="12">W' + w + '</text>'; });
+    h += '<text x="' + (ox + 52 * CW + 8) + '" y="' + (18 + 11 * CH + 6) + '" fill="#f48771" font-size="10">← Y12 drought (R3)</text><text x="' + (ox + 52 * CW + 8) + '" y="' + (18 + 26 * CH + 6) + '" fill="#f48771" font-size="10">← Y27 dry summer</text>';
+    h += '<text x="' + (ox + 52 * CW + 8) + '" y="' + (18 + 0 * CH + 6) + '" fill="#808080" font-size="10">← Y1 spin-up (greyed)</text></svg>';
+    h += '<div class="legend"><span><i style="background:#3b6fd4;height:8px"></i>below typical (drier)</span><span><i style="background:#2e2e2e;height:8px"></i>typical</span><span><i style="background:#e08a3c;height:8px"></i>above typical (wetter)</span></div>';
+    h += '<div class="note" style="margin-top:6px">One row per year, one column per week of year. Click a cell: moves the brush to that week and navigates the game. Partial years greyed, missing weeks hatched.</div></div></div>';
+    return h;
+  }
+  return null;
+}
+function trends(sOverride) {
+  var s = sOverride || cur(); var ex = trendsExtra(s); if (ex !== null) return ex;
+  var W = 960, H = 250, h = '';
+  var mode = (s == 'typical' || s == 'few' || s == 'baseline') ? 'typical' : (s == 'anomaly' ? 'anomaly' : 'raw');
+  var wx = ST.lens != 'eco', eco = ST.lens != 'wx';
+  h += '<div class="panel"><div class="ph">Time series <span class="r">' +
+       '<select><option>' + (ST.lens == 'eco' ? 'Ecology view (built-in)' : 'Weather view (built-in)') + '</option><option>Ecology view (built-in)</option><option>My view: drought study</option></select>' +
+       '<button class="btn">Export CSV</button></span></div>' +
+       '<div class="ctrl">' + (ST.ws == 'seasons' ? '<div class="seg"><span data-act="seasmode" data-m="typical" class="' + (mode == 'typical' ? 'on' : '') + '">Typical year</span><span data-act="seasmode" data-m="anomaly" class="' + (mode == 'anomaly' ? 'on' : '') + '">Anomaly</span></div>' : '<div class="seg"><span class="on">Raw series</span></div><span class="note">typical year and anomaly live in Seasons</span>') +
+       (mode == 'typical' ? '<label>Spread</label><div class="seg"><span class="' + (s == 'few' ? '' : 'on') + '">p10–p90</span><span class="' + (s == 'few' ? 'on' : '') + '">min–max</span></div><label>Overlay</label><select><option>Y12 (brush end)</option><option>Y27</option></select>' : '') +
+       '<span class="chip">' + (s == 'few' ? 'years <b>2-4</b> (3 full) · year 1 skipped (spin-up)' : s == 'baseline' ? 'baseline <b>session ' + SESS[3].id + '</b> · years 2-40' : 'years <b>2-40</b> · year 1 skipped (spin-up) · 0 partial') + '</span>' +
+       '<label style="margin-left:auto">Metrics</label><span class="chip" style="border-color:var(--wx)">weather.precipitation · mean · world</span>' + (eco ? '<span class="chip" style="border-color:var(--eco)">ecology.producers_total · mean · world</span>' : '') + layerSelect('', ' style="width:150px" title="add metric"') + '</div>';
+  h += '<div class="pb"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '">';
+  for (var g = 0; g <= 4; g++) h += '<line x1="40" x2="' + (W - 10) + '" y1="' + (10 + g * 50) + '" y2="' + (10 + g * 50) + '" stroke="#2c2c2c"/>';
+  if (mode == 'typical') {
+    var T = TYP.precip, up = '', lo = '';
+    var key = s == 'few' ? ['min', 'max'] : ['p10', 'p90'];
+    T.forEach(function(t, i){ var x = 40 + i / 51 * (W - 50); up += (i ? 'L' : 'M') + x + ',' + (210 - t[key[1]] * 300); });
+    for (var i = 51; i >= 0; i--) { var x = 40 + i / 51 * (W - 50); lo += 'L' + x + ',' + (210 - T[i][key[0]] * 300); }
+    h += '<path d="' + up + lo + 'Z" fill="rgba(79,163,224,.18)"/>';
+    h += '<path d="' + path(T.map(function(t){ return t.mean; }), 40, 10, W - 50, 200, -0.0, 0.667) + '" stroke="var(--wx)" stroke-width="2" fill="none"/>';
+    h += '<path d="' + path(slice(precip, 11 * WPY, 12 * WPY), 40, 10, W - 50, 200, 0, 0.667) + '" stroke="var(--yellow)" stroke-width="1.4" fill="none" stroke-dasharray="4 2"/>';
+    if (eco) h += '<path d="' + path(TYP.prod.map(function(t){ return t.mean; }), 40, 10, W - 50, 200, 0.3, 1.1) + '" stroke="var(--eco)" stroke-width="2" fill="none" opacity=".85"/>';
+    ['Spring', 'Summer', 'Autumn', 'Winter'].forEach(function(n, k){ h += '<text class="axis" x="' + (40 + (k * 13 + 6) / 51 * (W - 50)) + '" y="244">' + n + '</text>'; });
+    for (var w = 1; w <= 52; w += 13) h += '<text class="axis" x="' + (40 + (w - 1) / 51 * (W - 50)) + '" y="232">W' + w + '</text>';
+    h += '<text x="' + (W - 330) + '" y="26" fill="var(--yellow)" font-size="10">Y12 overlay: the drought sits below p10 from W14 to W36</text>';  } else {
+    var A = slice(precip, BR_FROM, BR_TO), P = slice(prod, BR_FROM, BR_TO);
+    if (mode == 'anomaly') {
+      A = A.map(function(v, i){ return v - TYP.precip[(BR_FROM + i) % WPY].mean; });
+      P = P.map(function(v, i){ return v - TYP.prod[(BR_FROM + i) % WPY].mean; });
+      h += '<line x1="40" x2="' + (W - 10) + '" y1="110" y2="110" stroke="#555" stroke-dasharray="3 3"/>';
+      h += '<path d="' + path(A, 40, 10, W - 50, 200, -0.35, 0.35) + '" stroke="var(--wx)" fill="none" stroke-width="1.3"/>';
+      if (eco) h += '<path d="' + path(P, 40, 10, W - 50, 200, -0.35, 0.35) + '" stroke="var(--eco)" fill="none" stroke-width="1.5"/>';
+      h += '<text class="axis" x="4" y="14">Δ +0.35</text><text class="axis" x="4" y="214">Δ −0.35</text>';
+    } else {
+      h += '<path d="' + path(A, 40, 10, W - 50, 200, 0, 0.8) + '" stroke="var(--wx)" fill="none" stroke-width="1.2"/>';
+      if (eco) h += '<path d="' + path(P, 40, 10, W - 50, 200, 0.2, 1.2) + '" stroke="var(--eco)" fill="none" stroke-width="1.5"/>';
+    }
+    var dx = 40 + ((11 * WPY + 12 - BR_FROM) / (BR_TO - BR_FROM)) * (W - 50), dx2 = 40 + ((11 * WPY + 38 - BR_FROM) / (BR_TO - BR_FROM)) * (W - 50);
+    h += '<rect x="' + dx + '" y="10" width="' + (dx2 - dx) + '" height="200" fill="rgba(244,135,113,.08)"/><text x="' + (dx + 3) + '" y="22" fill="var(--red)" font-size="10">▲ weather.drought R3 · R2</text>';
+    for (var y = 10; y <= 17; y++) h += '<text class="axis" x="' + (40 + ((y - 1) * WPY - BR_FROM) / (BR_TO - BR_FROM) * (W - 50)) + '" y="232">Y' + y + '</text>';
+    [[12, 30, '●', 'var(--purple)'], [13, 8, '●', 'var(--purple)'], [15, 3, '✕', 'var(--warn)']].forEach(function(e){ var ex = 40 + (((e[0] - 1) * WPY + e[1]) - BR_FROM) / (BR_TO - BR_FROM) * (W - 50); h += '<text x="' + ex + '" y="206" fill="' + e[3] + '" font-size="11">' + e[2] + '</text>'; });
+  }
+  h += '</svg><div class="legend"><span><i style="background:var(--wx)"></i>' + (mode == 'anomaly' ? 'Δ precipitation vs typical (this run) · 0–1' : 'weather.precipitation · mean · world · 0–1') + '</span>' + (eco ? '<span><i style="background:var(--eco)"></i>' + (mode == 'anomaly' ? 'Δ producers vs typical' : 'ecology.producers_total') + '</span>' : '') +
+       (mode == 'typical' ? '<span><i style="background:rgba(79,163,224,.5);height:8px"></i>' + (s == 'few' ? 'min–max' : 'p10–p90') + ' across years</span><span><i style="background:var(--yellow)"></i>overlay year</span><span class="dim">wetter winters, drier summers (WeatherTestbed t4.winter_wetter)</span>' : '<span style="color:var(--red)">▲ drought</span><span style="color:var(--purple)">● transition</span><span style="color:var(--warn)">✕ crash</span>') + '</div>';
+  if (s == 'few') h += '<div class="banner warn" style="margin-top:8px">Fewer than 5 years: showing min–max instead of p10–p90.</div>';
+  if (s == 'baseline') h += '<div class="banner info" style="margin-top:8px">Baseline is another session. Groups matched by id: 27 of 27. Per-cell anomaly maps need that session\'s cell history: available.</div>';
+  h += '</div></div>';
+  if (ST.ws != 'seasons') h += '<div class="panel"><div class="ph">Event timeline <span class="r note">click to navigate in the game (live only)</span></div><table>' +
+       [['Y15 W3', '✕', 'var(--warn)', 'Herbivore crash, R3 Lowlands'], ['Y13 W8', '●', 'var(--purple)', 'Grassland→Scrub ×14, R3 (source DROUGHT)'], ['Y12 W30', '●', 'var(--purple)', 'Grassland→Scrub ×6, R2'], ['Y12 W12', '▲', 'var(--red)', 'Drought R3 Lowlands, 8 dry weeks'], ['Y11 W40', '◆', 'var(--wx)', 'Storm #118, size 14, min pressure 0.21']].map(function(e){ return '<tr class="click"><td class="mono dim" style="width:80px">' + e[0] + '</td><td style="color:' + e[2] + ';width:20px">' + e[1] + '</td><td>' + e[3] + '</td><td class="link' + (noGame() ? ' off' : '') + '" style="width:30px" title="' + (noGame() ? disReason() : 'Select in game') + '">↗</td></tr>'; }).join('') + '</table></div>';
+  return h;
+}
+
+// ---------- v3 (PD-015): connection, commands, live map, confirm dialog ----------
+ST.src = 'live'; ST.sess = 1; ST.srcB = ''; ST.saved = false; ST.mapDelta = false; ST.scopeSp = ''; ST.scopeReg = -1; ST.deltaB = 583;
+ST.scn = 'hydrology_testbed_t2_rivers_shrink'; ST.scnrun = 'idle'; ST.pack = ''; ST.conn = 'on'; ST.dlg = ''; ST.toast = ''; ST.mapT = 697; ST.mapLive = true; ST.mapLayer = 'weather.precipitation'; ST.cell = null; ST.sel = 'cow.sim.speed'; ST.q = ''; ST.tagf = 'all'; ST.extra = []; ST.argv = {};
+var HEAD = 697, WIN0 = 572; // live head Y14 W22; per-cell window starts Y12 W1
+
+// ---------- v3.1: hydrology history, scenarios, swap pack ----------
+var disch = [], flood = [], lake = [];
+(function(){ var r = rng(11), l = 0.5;
+  for (var i = 0; i < N; i++) { var melt = i > 8 ? Math.max(0, snow[i - 8] - snow[i - 7]) * 5 : 0, p = i > 2 ? precip[i - 2] : 0.4;
+    var q = Math.max(0, 0.15 + 0.7 * p * p + melt + noise(r, 0.02)); disch.push(q);
+    flood.push(q > 0.43 ? Math.min(1, (q - 0.43) * 8) : 0);
+    l = Math.max(0, Math.min(1, l * 0.97 + 0.03 * q + noise(r, 0.003))); lake.push(l); } })();
+function hydroEvents(){ var out = [], on = false, st = 0, pk = 0; for (var i = 0; i < N; i++) { if (flood[i] > 0 && !on) { on = true; st = i; pk = 0; } if (on) { pk = Math.max(pk, flood[i]); if (flood[i] == 0) { on = false; if (i - st >= 2) out.push([st, i - 1, pk]); } } } return out; }
+
+var SCN = {
+  hydrology_testbed_t2_rivers_shrink: { n: 'hydrology_testbed_t2_rivers_shrink', stage: 'HydrologyTestbed (Coupled)', bundle: 'coast_range_standard', d: 'Rivers should narrow after a dry spell.', watch: 'Watch the discharge graph shrink after the dry weeks, then the lake level fall about six weeks later.', setup: [['cow.world.pack.load', '{"kind":"weather","id":"coast_dry"}', 'control'], ['cow.hydrology.set_param', '{"key":"base_flow","value":0.6}', 'control'], ['cow.sim.speed', '{"scale":4}', 'control']], checks: ['river width falls at least 20% within 12 weeks', 'no cell floods during the dry spell'] },
+  hydrology_testbed_flood_surge: { n: 'hydrology_testbed_flood_surge', stage: 'HydrologyTestbed (Coupled)', bundle: 'archipelago_lush', d: 'Snow melt surge floods the lowland.', watch: 'Watch flood extent peak with the melt.', setup: [['cow.world.pack.load', '{"kind":"weather","id":"harsh_winters"}', 'control'], ['cow.sim.speed', '{"scale":8}', 'control']], checks: ['flood peak follows the melt by 1 to 3 weeks'] },
+  s3_famine_reset: { n: 's3_famine_reset', stage: LIVE_STAGE, bundle: 'coast_range_standard', reset: true, d: 'Restart the ecology from a bad year.', watch: 'Watch herbivores fall below the recovery threshold.', setup: [['cow.world.reset', '{"seed":7}', 'destructive'], ['cow.world.pack.load', '{"kind":"ecology","id":"sparse"}', 'control'], ['cow.weather.set_param', '{"key":"storm_rate","value":0.3}', 'control'], ['cow.sim.resume', '{}', 'control']], checks: ['herbivores recover within 3 years'] }
+  ,full_world_testbed_drought_year: { n: 'full_world_testbed_drought_year', stage: 'FullWorldTestbed', bundle: 'archipelago_lush', d: 'A hard drought year on the ecology testbed.', watch: 'Watch the herbivore groups fall after the dry weeks.', setup: [['cow.world.pack.load', '{"kind":"weather","id":"harsh_winters"}', 'control'], ['cow.sim.speed', '{"scale":8}', 'control']], checks: ['herbivores drop below the recovery threshold within 2 years'] }
+};
+function scenario() {
+  var s = cur(), h = '', sc = SCN[ST.scn] || SCN.hydrology_testbed_t2_rivers_shrink, off = noGame();
+  var wrong = (s == 'scn_wrong');
+  h += '<div class="banner info">Scenario setup is a Commands sub-panel. Scenarios are authored in CluicheEditor (World Authoring) and chosen at launch with <span class="mono">scenario=&lt;id&gt;</span>. Here you can <b>run a scenario&#39;s setup commands</b> on the running game. The bundle, the module set and Scripted/Coupled are fixed at launch and cannot be changed from here.</div>';
+  h += '<div class="cmd-grid"><div class="panel"><div class="ph">Scenarios for this game <span class="r note"><span class="mono">cow.scenario.list</span></span></div><table><tr><th>Scenario</th><th>Targets</th><th>Setup</th><th></th></tr>' +
+    Object.keys(SCN).map(function(k){ var c = SCN[k]; return '<tr class="click" data-act="scnpick" data-id="' + k + '" style="' + (k == ST.scn && s != 'pick' ? 'background:var(--bg4)' : '') + '"><td class="mono" style="color:var(--text-header)">' + k + '</td><td class="dim">' + c.stage + '</td><td>' + c.setup.length + ' commands' + (c.reset ? ' ' + tagHtml('destructive') : '') + '</td><td>' + (k == ST.scn && s != 'pick' ? '' : '<span class="note">pick</span>') + '</td></tr>'; }).join('') + '</table>' +
+    '<div class="pb note">Launched with scenario <span class="mono">hydrology_testbed_t2_rivers_shrink</span>. Running a setup does not change what was launched; it only sends commands.</div></div>';
+  h += '<div style="display:grid;gap:10px;align-content:start">';
+  h += '<div class="panel"><div class="ph">' + sc.n + '<span class="r note"><span class="mono">cow.scenario.get</span></span></div><div class="pb"><div class="dim" style="margin-bottom:6px">' + sc.d + '</div>' +
+    '<div class="kv"><span class="k">Targets</span><span>' + sc.stage + '</span><span class="k">Bundle</span><span class="mono">' + sc.bundle + '</span><span class="k">Watch</span><span>' + sc.watch + '</span></div></div></div>';
+  if (wrong) h += '<div class="banner warn">This scenario targets <b>' + sc.stage + '</b>; the connected stage is ' + LIVE_STAGE + '. Its commands target the other stage\'s modules and would be rejected, so Run is disabled. Launch the right stage (editor: Open in testbed, or the Stage Catalogue preset).</div>';
+  var run = ST.scnrun || 'idle';
+  h += '<div class="panel"><div class="ph">Setup commands <span class="r note">sent in order as shared commands · logged as origin Inspector</span></div><table><tr><th>#</th><th>Command</th><th>Args</th><th>Tag</th><th>Status</th></tr>' +
+    sc.setup.map(function(c, i){ var st = run == 'done' ? ['ok', 'b-good'] : run == 'running' ? (i == 0 ? ['ok', 'b-good'] : i == 1 ? ['running', 'b-na'] : ['queued', 'b-na']) : run == 'failed' ? (i == 0 ? ['ok', 'b-good'] : i == 1 ? ['failed', 'b-bad'] : ['skipped', 'b-na']) : ['not run', 'b-na'];
+      return '<tr><td>' + (i + 1) + '</td><td class="mono" style="color:var(--text-header)">' + c[0] + '</td><td class="mono dim">' + c[1] + '</td><td>' + tagHtml(c[2]) + '</td><td><span class="band ' + st[1] + '">' + st[0] + '</span></td></tr>'; }).join('') + '</table>';
+  if (run == 'failed') h += '<div class="pb"><div class="banner warn" style="background:var(--red-bg);color:var(--red);border-color:#5a2a2a">Step 2 failed: <span class="mono">unknown parameter "base_flow"</span>. Steps 1 stays applied; later steps were skipped. The game state is not rolled back.</div></div>';
+  h += '<div class="pb" style="display:flex;gap:8px;align-items:center"><button class="btn ' + (sc.reset ? 'danger' : 'primary') + '" data-act="scnrun"' + (off || wrong || run == 'running' ? ' disabled' : '') + '>' + (sc.reset ? 'Run scenario setup…' : 'Run scenario setup') + '</button><span class="note">' + (run == 'running' ? 'Running step 2 of ' + sc.setup.length + '…' : run == 'done' ? 'Setup finished; the scenario is live. Follow it in Trends and Map.' : sc.reset ? 'Includes a destructive step: asks for confirmation.' : 'Control commands only; applies at once.') + '</span></div></div>';
+  h += '<div class="panel"><div class="ph">Checks <span class="r note">read-only · SLOW_ tests</span></div><div class="pb"><ul style="margin-left:16px">' + sc.checks.map(function(c){ return '<li>' + c + '</li>'; }).join('') + '</ul><div class="note" style="margin-top:6px">Evaluated by SLOW_ GoogleTests over baked inputs, not here and not in game. A failing test leaves a session you can open from the session list. Edit the checks in CluicheEditor.</div></div></div>';
+  h += '</div></div>';
+  return h;
+}
+function packsPanel() {
+  var s = cur(), off = noGame(), sw = ST.pack == 'swapped', bad = ST.pack == 'bad';
+  var h = '<div class="panel"><div class="ph">Swap pack <span class="r note"><span class="mono">cow.world.pack.load</span> · <span class="mono">cow.world.pack.clear</span> · live only</span></div><div class="pb">';
+  h += '<div class="kv" style="margin-bottom:8px"><span class="k">Weather pack</span><span class="mono">' + (sw ? 'dry_interior <span class="chip" style="border-color:var(--amber)">live override, not saved</span>' : 'harsh_winters <span class="dim">(launch bundle archipelago_lush)</span>') + '</span><span class="k">Ecology pack</span><span class="mono">lush <span class="dim">(launch bundle)</span></span></div>';
+  h += '<div class="ctrl"><div class="seg"><span class="on">Weather</span><span>Ecology</span></div><select id="packId"><option>dry_interior</option><option>harsh_winters</option><option>coast_dry</option>' + (bad ? '<option selected>no_such_pack</option>' : '') + '</select>' +
+       '<button class="btn primary" data-act="packswap"' + (off ? ' disabled title="' + disReason() + '"' : '') + '>Swap pack</button><button class="btn" data-act="packclear"' + (off || !sw ? ' disabled' : '') + '>Clear override</button></div>';
+  h += '<div class="copy" style="margin-top:8px"><code>cow.world.pack.load {"kind":"weather","id":"' + (bad ? 'no_such_pack' : 'dry_interior') + '"}</code></div>';
+  if (bad) h += '<div class="banner warn" style="margin-top:8px;background:var(--red-bg);color:var(--red);border-color:#5a2a2a"><b class="mono">cow.world.pack.load</b> failed: no pack "no_such_pack" in this bundle&#39;s pack list. State unchanged.</div>';
+  if (sw) h += '<div class="banner info" style="margin-top:8px">Swapped at Y14 W22. The change is ephemeral: it is not written to the bundle. To keep it, build the bundle in CluicheEditor (World Authoring). The in-game debug menu shows the same pack.</div>';
+  return h + '<div class="note" style="margin-top:8px">Choosing a different bundle, or a different Scripted/Coupled variant, is a relaunch, not a swap.</div></div></div>';
+}
+
+function ylab(i){ return 'Y' + (Math.floor(i / WPY) + 1) + ' W' + (i % WPY + 1); }
+var CMDS = [
+  { n: 'cells.layer.list', tag: 'observe', d: 'List recorded layers and their groups.', a: [] },
+  { n: 'cells.layer.values', tag: 'observe', d: 'Current values for one layer, sent in 1,000-cell chunks.', a: [['layer', 'string', 'weather.precipitation'], ['chunk', 'int', '0']] },
+  { n: 'cells.history.cells', tag: 'observe', d: 'Per-cell samples for a time range (tracked layers only).', a: [['layer', 'string', 'weather.precipitation'], ['from', 'int', '572'], ['to', 'int', '697']] },
+  { n: 'cow.session.get', tag: 'observe', d: 'Stage, mode, world seed and size of the running session.', a: [] },
+  { n: 'cow.weathertestbed.report', tag: 'observe', d: 'Latest WeatherTestbed report summary (query only).', a: [] },
+  { n: 'cells.view.select', tag: 'control', d: 'Select a cell or region in the game view (same as a click in game).', a: [['q', 'int', '14'], ['r', 'int', '9']] },
+  { n: 'cells.history.track', tag: 'control', d: 'Start recording per-cell history for a layer.', a: [['layer', 'string', 'weather.precipitation']] },
+  { n: 'cells.history.untrack', tag: 'control', d: 'Stop recording a layer the Inspector tracked.', a: [['layer', 'string', 'weather.precipitation']] },
+  { n: 'session.save', tag: 'control', d: 'Write the live history, events and command log as a session folder under out/CoW/sessions/ (a content-free output).', a: [['name', 'string', 'coast_range_standard']] },
+  { n: 'cells.snapshot.take', tag: 'control', d: 'Write a named snapshot under out/ (not a content file).', a: [['name', 'string', 'before-test']] },
+  { n: 'cow.sim.pause', tag: 'control', d: 'Pause the world step.', a: [] },
+  { n: 'cow.sim.resume', tag: 'control', d: 'Resume the world step.', a: [] },
+  { n: 'cow.sim.speed', tag: 'control', d: 'Set the sim speed scale. Ephemeral; not saved to any file.', a: [['scale', 'float', '2.0']] },
+  { n: 'cow.weather.set_param', tag: 'control', d: 'Change one live weather parameter (ephemeral, same as the debug menu slider).', a: [['key', 'string', 'storm_rate'], ['value', 'float', '0.9']] },
+  { n: 'cow.world.pack.load', tag: 'control', d: 'Swap the live weather or ecology pack. Live only; not written to any bundle.', a: [['kind', 'string', 'weather'], ['id', 'string', 'harsh_winters']] },
+  { n: 'cow.world.pack.clear', tag: 'control', d: 'Drop the live pack override and return to the launch bundle pack.', a: [['kind', 'string', 'weather']] },
+  { n: 'cow.hydrology.set_param', tag: 'control', d: 'Change one live hydrology parameter (ephemeral).', a: [['key', 'string', 'base_flow'], ['value', 'float', '0.6']] },
+  { n: 'cow.scenario.list', tag: 'observe', d: 'Scenario files the game knows for the launched bundle.', a: [] },
+  { n: 'cow.scenario.get', tag: 'observe', d: 'Setup commands, watch text and checks of one scenario.', a: [['id', 'string', 'hydrology_testbed_t2_rivers_shrink']] },
+  { n: 'cells.snapshot.delete', tag: 'destructive', d: 'Delete a snapshot file.', a: [['name', 'string', 'mid-run']] },
+  { n: 'cells.snapshot.restore', tag: 'destructive', d: 'Rewind the live game to a snapshot. Current state after it is lost.', a: [['name', 'string', 'pre-drought']] },
+  { n: 'cow.world.reset', tag: 'destructive', d: 'Discard the running world and regenerate it from a seed.', a: [['seed', 'int', '42']] }
+];
+function cmdByName(n){ for (var i = 0; i < CMDS.length; i++) if (CMDS[i].n == n) return CMDS[i]; return null; }
+var BASELOG = [
+  ['12:04:11', 'debug menu', 'cow.weather.set_param', '{"key":"storm_rate","value":0.9}', 'control', 'ok', '3 ms', ''],
+  ['12:04:30', 'Inspector', 'cells.history.track', '{"layer":"weather.precipitation"}', 'control', 'ok', '5 ms', ''],
+  ['12:05:02', 'Inspector', 'cow.sim.speed', '{"scale":2}', 'control', 'ok', '2 ms', ''],
+  ['12:05:40', 'debug menu', 'cow.sim.pause', '{}', 'control', 'ok', '1 ms', ''],
+  ['12:05:44', 'debug menu', 'cow.sim.resume', '{}', 'control', 'ok', '1 ms', ''],
+  ['12:06:13', 'Inspector', 'cells.snapshot.take', '{"name":"pre-drought"}', 'control', 'ok', '212 ms', 'wrote out/CoW/snapshots/pre-drought']
+];
+function logRows(){
+  var rows = ST.extra.slice().reverse().concat(BASELOG.slice().reverse());
+  if (cur() == 'failed' && ST.ws == 'commands') rows.unshift(['12:09:30', 'Inspector', 'cow.world.reset', '{"seed":7}', 'destructive', 'failed', '2000 ms', 'timeout: SimPU did not answer within 2 s']);
+  return rows;
+}
+function tagHtml(t){ return '<span class="tag ' + t + '">' + t + '</span>'; }
+function originHtml(o){ return '<span class="origin ' + (o == 'debug menu' ? 'dbg' : 'insp') + '">' + (o == 'debug menu' ? '◧ in-game debug menu' : '◨ Inspector') + '</span>'; }
+function logTable(){
+  var h = '<table><tr><th>Time</th><th>Origin</th><th>Command</th><th>Args</th><th>Tag</th><th>Result</th><th>Note</th></tr>';
+  logRows().forEach(function(r){
+    h += '<tr><td class="mono dim">' + r[0] + '</td><td>' + originHtml(r[1]) + '</td><td class="mono" style="color:var(--text-header)">' + r[2] + '</td><td class="mono dim">' + r[3] + '</td><td>' + tagHtml(r[4]) + '</td><td><span class="band ' + (r[5] == 'ok' ? 'b-good' : r[5] == 'failed' ? 'b-bad' : 'b-na') + '">' + r[5] + '</span> <span class="dim">' + r[6] + '</span></td><td class="dim">' + r[7] + '</td></tr>';
+  });
+  return h + '</table>';
+}
+function offlineBanner(){
+  if (ST.src == 'session') { var S = SESS[ST.sess]; return '<div class="banner info">Session open: <b class="mono">' + S.id + '</b> · produced by ' + S.by + '. No game is attached, so Commands and navigation are disabled. Every over-time view works. <button class="btn" data-act="srcsc" data-v="live_on">Switch to Live</button></div>'; }
+  return ST.conn == 'off' ? '<div class="banner warn">Disconnected from the game (DiaDebugServer). Showing the last frame (Y14 W22). Commands and navigation are disabled until it reconnects. <button class="btn" data-act="reconnect">Reconnect</button></div>' : '';
+}
+function runDisabled(c){ return noGame(); }
+function commandsWs(){
+  var s = cur(), h = tabsHtml([['Commands', ['browse', 'search', 'destructive', 'failed', 'log']], ['Snapshots', ['snapshots']], ['Scenario setup', ['scenario', 'scn_reset', 'scn_wrong']], ['Pack swap', ['packs']]]);
+  if (ST.src == 'session') h += '<div class="banner warn"><b>Commands are disabled.</b> ' + disReason() + '. The list, the argument forms and the recorded command log stay readable; nothing can be sent.</div>';
+  if (s == 'snapshots') return h + snapshotsPanel();
+  if (s == 'packs') return h + packsPanel();
+  if (s == 'scenario' || s == 'scn_reset' || s == 'scn_wrong') return h + scenario();
+  return h + commands();
+}
+function commands(){
+  var s = cur(), h = '';
+  var list = filteredCmds();
+  var c = cmdByName(ST.sel) || CMDS[0];
+  h += '<div class="cmd-grid"><div class="panel"><div class="ph">Game commands<span class="r note">from <span class="mono">list_commands</span> · ' + CMDS.length + ' listed</span></div>' +
+       '<div class="ctrl"><input type="text" id="cmdSearch" placeholder="search commands…" value="' + ST.q + '" style="flex:1"><div class="seg" id="tagf">' + ['all', 'observe', 'control', 'destructive'].map(function(t){ return '<span data-tf="' + t + '" class="' + (ST.tagf == t ? 'on' : '') + '">' + t + '</span>'; }).join('') + '</div></div>' +
+       '<div id="cmdList">' + cmdListHtml(list) + '</div>' +
+       '<div class="pb note">Tags are the proposed command tag policy (Dia feature, to be specced); names and tags here are placeholders. The list is whatever the game reports.</div></div>';
+  h += '<div style="display:grid;gap:10px;align-content:start"><div class="panel"><div class="ph">Run command<span class="r">' + tagHtml(c.tag) + '</span></div><div class="pb">' +
+       '<div class="mono" style="color:var(--text-header);font-size:13px">' + c.n + '</div><div class="dim" style="margin:3px 0 8px">' + c.d + '</div>';
+  if (c.a.length) { h += '<div class="kv" style="align-items:center">'; c.a.forEach(function(a){ h += '<span class="k">' + a[0] + ' <span class="dim">' + a[1] + '</span></span><input type="text" data-arg="' + a[0] + '" value="' + a[2] + '">'; }); h += '</div>'; } else h += '<div class="note">No arguments.</div>';
+  h += '<div class="copy" style="margin-top:10px"><code id="cmdJson">' + cmdJson(c) + '</code></div>';
+  h += '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button class="btn ' + (c.tag == 'destructive' ? 'danger' : 'primary') + '" data-act="run" data-cmd="' + c.n + '"' + (runDisabled() ? ' disabled title="' + disReason() + '"' : '') + '>' + (c.tag == 'destructive' ? 'Run…' : 'Run') + '</button>' +
+       (runDisabled() ? '<span class="note" style="color:var(--amber)">' + disReason() + '.</span>' : c.tag == 'destructive' ? '<span class="note" style="color:var(--red)">Destructive: asks for confirmation first.</span>' : c.tag == 'control' ? '<span class="note">Applies at once; the in-game debug menu shows the same change.</span>' : '<span class="note">Read only query.</span>') + '</div></div></div>';
+  if (s == 'failed') h += '<div class="panel"><div class="ph" style="color:var(--red)">Last result · failed</div><div class="pb"><div class="banner warn" style="background:var(--red-bg);color:var(--red);border-color:#5a2a2a"><b class="mono">cow.world.reset {"seed":7}</b><br>timeout: the sim thread did not answer within 2 s. The game state is unchanged. <button class="btn" data-act="run" data-cmd="cow.world.reset"' + (runDisabled() ? ' disabled title="' + disReason() + '"' : '') + '>Retry…</button></div></div></div>';
+  h += '</div></div>';
+  h += '<div class="panel"><div class="ph">' + (ST.src == 'session' ? 'Recorded command log' : 'Shared command log') + '<span class="r note">' + (ST.src == 'session' ? 'saved with the session: every command from this Inspector and the in-game debug menu' : 'every command from either side: this Inspector and the in-game debug menu') + '</span></div>' + logTable() + '<div class="pb note">A change made in the in-game debug menu appears here and moves the map; a command run here appears in the game\'s debug menu log. Same commands, one log, and it is saved into every session.</div></div>';
+  return h;
+}
+function snapshotsPanel(){
+  var off = noGame(), t = off ? ' disabled title="' + disReason() + '"' : '';
+  return '<div class="panel"><div class="ph">Snapshots<span class="r note">Take = control command (cells.snapshot.take) · Restore = destructive command (confirms)</span></div><div class="pb" style="display:flex;gap:6px"><input type="text" placeholder="name (A-Z a-z 0-9 _ -)" style="flex:1"><button class="btn primary" data-act="run" data-cmd="cells.snapshot.take"' + t + '>Take</button></div><table>' +
+    [['pre-drought', 'Y12 W12', 'ready'], ['post-drought', 'Y13 W3', 'ready'], ['mid-run', 'Y14 W8', 'pending']].map(function(r){ return '<tr><td class="mono" style="color:var(--text-header)">◆ ' + r[0] + '</td><td class="dim">' + r[1] + '</td><td><span class="band ' + (r[2] == 'ready' ? 'b-good' : 'b-watch') + '">' + r[2] + '</span></td><td>' + (r[2] == 'ready' ? '<button class="btn danger" data-act="run" data-cmd="cells.snapshot.restore"' + t + '>Restore…</button>' : '<button class="btn" disabled title="Snapshot operation in progress">Restore…</button>') + ' <button class="btn" data-act="snapdelta" title="Open the Map in delta mode against this snapshot">Compare on map</button></td></tr>'; }).join('') +
+    '</table><div class="pb note">History memory: cells 41/64 MB · aggregates 14/64 MB · events 15/16 MB (94%, red). Tracked: 4 layers, window 520 samples. Snapshot markers also show on the Map scrub bar. ' + (ST.src == 'session' ? 'This session lists the snapshots it was saved with; restoring needs a live game.' : '') + '</div></div>';
+}
+function filteredCmds(){ var q = ST.q.toLowerCase(); return CMDS.filter(function(c){ return (ST.tagf == 'all' || c.tag == ST.tagf) && (!q || c.n.indexOf(q) >= 0 || c.d.toLowerCase().indexOf(q) >= 0); }); }
+function cmdJson(c){ return c.n + ' {' + c.a.map(function(a){ return '"' + a[0] + '":' + (a[1] == 'string' ? '"' + a[2] + '"' : a[2]); }).join(',') + '}'; }
+function applyState(){
+  var s = cur();
+  if (ST.ws == 'map') {
+    ST.mapDelta = (s == 'delta'); if (s != 'scoped' && !ST.keepScope) { ST.scopeSp = ''; ST.scopeReg = -1; }
+    if (s == 'live') { ST.mapLive = true; ST.mapT = HEAD; } if (s == 'history') { ST.mapLive = false; ST.mapT = 640; } if (s == 'region') { ST.mapLive = false; ST.mapT = 420; } if (s == 'cell') ST.cell = [14, 9];
+    if (s == 'stale') { ST.src = 'live'; ST.conn = 'off'; }
+    if (s == 'delta') { ST.mapLive = ST.src != 'session'; ST.mapT = HEAD; }
+    if (s == 'scoped') { ST.scopeSp = 'wolf'; ST.scopeReg = 2; ST.mapLive = true; ST.mapT = HEAD; }
+    if (s == 'playing') { ST.mapLive = false; ST.mapT = 600; }
+    if (ST.src == 'session') ST.mapLive = false;
+  }
+  if (ST.ws == 'compare' && !ST.pinSrc) { if (s == 'lvs') { ST.src = 'live'; ST.srcB = '0'; } if (s == 'runs') { ST.src = 'session'; ST.sess = 1; ST.srcB = '3'; } }
+  if (ST.ws == 'commands') {
+    ST.q = ''; ST.tagf = 'all'; if (s == 'search') ST.q = 'snap'; if (s == 'destructive') ST.sel = 'cells.snapshot.restore'; if (s == 'failed') { ST.sel = 'cow.world.reset'; ST.toast = 'fail'; } if (s == 'browse') ST.sel = 'cow.sim.speed';
+    if (s == 'scn_reset') ST.scn = 's3_famine_reset'; if (s == 'scenario') ST.scn = 'hydrology_testbed_t2_rivers_shrink'; if (s == 'scn_wrong') ST.scn = 'full_world_testbed_drought_year'; ST.packBad = (ST.pack == 'bad');
+  }
+}
+function cmdListHtml(list){
+  if (!list.length) return '<div class="pb dim">No command matches.</div>';
+  var h = '<table>';
+  list.forEach(function(c){ h += '<tr class="click" data-act="pick" data-cmd="' + c.n + '" style="' + (c.n == ST.sel ? 'background:var(--bg4)' : '') + '"><td class="mono">' + c.n + '</td><td>' + tagHtml(c.tag) + '</td><td class="dim">' + c.d + '</td></tr>'; });
+  return h + '</table>';
+}
+
+
+function mapCols(){ var l = mapLayerEff(); return l.indexOf('ecology') == 0 ? [[38, 40, 34], [60, 190, 100]] : l.indexOf('world') == 0 ? [[36, 36, 36], [200, 190, 160]] : [[35, 38, 48], [70, 150, 230]]; }
+function mapValue(q, r, t, regionLevel){
+  if (isWater(q, r)) return NaN;
+  var salt = 0; var ml = mapLayerEff(); for (var i = 0; i < ml.length; i++) salt = (salt * 31 + ml.charCodeAt(i)) % 97;
+  if (regionLevel) { var g = regionOf(q, r); return field(4 + (g % 6) * 6, g > 5 ? 18 : 8, t) + salt * 0.0005; }
+  return field(q, r, t) + 0.12 * Math.sin((q + salt) * 0.3) * Math.cos(r * 0.25);
+}
+function mapLayerEff(){ return ST.scopeSp ? 'ecology.species.' + ST.scopeSp : ST.mapLayer; }
+var SNAPS = [['pre-drought', 583], ['post-drought', 626], ['mid-run', 683], ['Y10 W1', 468]];
+var REGNAMES = ['R1 Coast', 'R2 Highlands', 'R3 Lowlands', 'R4 Desert Edge', 'R5 Delta', 'R6 North', 'R7 Fells', 'R8 Marsh'];
+function tOf(i){ return Math.round(i / HEAD * 300); }
+function map(){
+  var s = cur(), sess = ST.src == 'session', live = ST.mapLive && !sess, t = ST.mapT, off = noGame(), dl = ST.mapDelta;
+  var h = '<div class="space-grid" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)">';
+  h += '<div class="panel"><div class="ph">Map<span class="r">' + layerSelect(mapLayerEff(), ' id="mapLayer" style="width:230px"') +
+       '<div class="seg" id="mapMode"><span data-mm="live" class="' + (live && !dl ? 'on' : '') + (sess ? ' dis' : '') + '"' + (sess ? ' title="Session open: there is no live game"' : '') + '>● Live</span><span data-mm="hist" class="' + (!live && !dl ? 'on' : '') + '">History</span><span data-mm="delta" class="' + (dl ? 'on' : '') + '">Δ Delta</span></div></span></div>';
+  h += '<div class="ctrl"><label>Scope</label><label>species</label><select id="scopeSp"><option value="">all species</option>' + SPECIES.map(function(sp){ return '<option value="' + sp[0] + '"' + (ST.scopeSp == sp[0] ? ' selected' : '') + '>' + sp[0] + '</option>'; }).join('') + '</select><label>region</label><select id="scopeReg"><option value="-1">all regions</option>' + REGNAMES.map(function(n, i){ return '<option value="' + i + '"' + (ST.scopeReg == i ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>' +
+       ((ST.scopeSp || ST.scopeReg >= 0) ? '<span class="chip" style="border-color:var(--purple)">scope <b>' + (ST.scopeSp || 'all species') + ' · ' + (ST.scopeReg >= 0 ? REGNAMES[ST.scopeReg] : 'all regions') + '</b></span><button class="btn" data-act="clearscope">Clear</button>' : '') +
+       '<span class="note">filters, not a workspace: they apply to the canvas, cell detail and period maps</span></div>';
+  if (dl) h += '<div class="ctrl"><label>Delta</label><span class="chip">A <b>' + (live ? 'LIVE ' + ylab(HEAD) : ylab(t)) + '</b></span><span>−</span><label>B</label><select id="deltaB">' + SNAPS.map(function(x){ return '<option value="' + x[1] + '"' + (ST.deltaB == x[1] ? ' selected' : '') + '>' + (x[0].charAt(0) == 'Y' ? x[0] : 'snapshot ' + x[0]) + ' · ' + ylab(x[1]) + '</option>'; }).join('') + '</select><span class="chip">scale ±0.34 auto</span><span class="note">orange = higher in A, blue = lower in A</span></div>';
+  h += '<div class="pb mapwrap"><canvas id="mapCv" style="width:100%;max-width:780px;display:block;margin:0 auto;cursor:crosshair' + (ST.conn == 'off' && !sess || s == 'stale' ? ';filter:grayscale(.8) brightness(.7)' : '') + '"></canvas>' +
+       (ST.conn == 'off' && !sess ? '<div class="overlay"><span>disconnected · last frame Y14 W22 (stale)</span></div>' : '') + (s == 'loading' ? '<div class="overlay"><span>loading cells.layer.values · chunk 7 of 26</span></div>' : '') + '</div>';
+  h += '<div class="pb" style="padding-top:0"><div class="scrub" id="scrub">' + scrubSvg() + '</div>' +
+       '<div class="playbar" style="padding:6px 0 0;border:none"><button class="btn primary" data-act="play"' + (live || (ST.conn == 'off' && !sess) ? ' disabled' : '') + '>' + (s == 'playing' ? '❚❚' : '▶') + '</button><button class="btn" data-act="step" data-d="-1"' + (live || (ST.conn == 'off' && !sess) ? ' disabled' : '') + '>◀ step</button><button class="btn" data-act="step" data-d="1"' + (live || (ST.conn == 'off' && !sess) ? ' disabled' : '') + '>step ▶</button>' +
+       '<select><option>8 / s</option><option>1 / s</option><option>52 / s</option></select>' +
+       '<input type="range" id="mapT" min="0" max="' + HEAD + '" value="' + t + '" style="flex:1"' + (live || (ST.conn == 'off' && !sess) ? ' disabled' : '') + '>' +
+       '<span class="mono" id="mapLbl">' + (live ? 'LIVE ' + ylab(HEAD) : ylab(t)) + '</span>' +
+       (live || sess ? '' : '<button class="btn primary" data-act="golive">Back to live</button>') + '</div>' +
+       '<div class="note" style="margin-top:4px" id="mapNote">' + mapNote(live, t, s) + '</div></div></div>';
+  h += '<div style="display:grid;gap:10px;align-content:start">' + cellDetail(s) + '<div class="panel"><div class="ph">' + (sess ? 'Recorded commands' : 'Last commands') + '<span class="r note">both origins</span></div><div class="pb">' + logRows().slice(0, 4).map(function(r){ return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">' + originHtml(r[1]) + '<span class="mono" style="color:var(--text-header)">' + r[2] + '</span><span class="band ' + (r[5] == 'ok' ? 'b-good' : 'b-bad') + '" style="margin-left:auto">' + r[5] + '</span></div>'; }).join('') + '<span class="link" data-act="gocmd">Open Commands</span></div></div></div></div>';
+  var per = s == 'periods' ? 'decade' : 'year';
+  h += '<div class="panel"><div class="ph">Maps per period<span class="r"><div class="seg"><span>Season</span><span class="' + (per == 'year' ? 'on' : '') + '">Year</span><span class="' + (per == 'decade' ? 'on' : '') + '">Decade</span></div><div class="seg"><span class="on">End of period</span><span title="' + (per == 'decade' ? 'Mean needs per-cell data for the whole period: disabled outside the window' : '') + '" style="' + (per == 'decade' ? 'opacity:.4' : '') + '">Period mean</span></div></span></div><div class="pb"><div class="pmaps" id="pmaps"></div>' +
+       '<div class="note" style="margin-top:6px">' + (per == 'decade' ? 'Per-cell window holds Y31–Y40 only; earlier decades are drawn at region level (each region filled with its aggregate).' : '6 years in the brush (Y10–Y15). Per-cell window starts at Y12; Y10–Y11 are region level.') + ' The scope filters above apply.</div></div></div>';
+  return h;
+}
+function mapNote(live, t, s){
+  var sess = ST.src == 'session';
+  var chunks = s == 'loading' ? 'chunk 7 of 26 (6,000 of 25,600 cells)' : '26 chunks of 1,000 cells · 25,600 cells · all received';
+  var lvl = (!live && t < WIN0) ? '<span class="badge">region level</span> before Y12 W1: the per-cell window starts there.' : '<span class="badge cell">per-cell</span>';
+  return (sess ? 'Read from the session\'s cell history (no game attached): the layer and time you pick here stay in this window.' : 'Fed by the DiaCellLayers mirror: <span class="mono">cells.layer.values</span> ' + chunks + '; view follows <span class="mono">cells.view.state</span>. The layer and time you pick here also move the in-game viewer.') + ' ' + lvl + ' Same canvas as the CluicheEditor hex view (CellGridCanvas).';
+}
+function scrubSvg(){
+  var W = 900, x = function(i){ return i / HEAD * W; }, h = '<svg viewBox="0 0 ' + W + ' 34" width="100%" height="34" preserveAspectRatio="none">';
+  h += '<rect x="0" y="12" width="' + x(WIN0) + '" height="12" fill="#2a2a2a"/><rect x="' + x(WIN0) + '" y="12" width="' + (W - x(WIN0)) + '" height="12" fill="#203244"/>';
+  h += '<rect x="' + x(583) + '" y="12" width="' + (x(611) - x(583)) + '" height="12" fill="rgba(244,135,113,.35)"><title>drought R3</title></rect>';
+  [[583, 'pre-drought'], [626, 'post-drought'], [683, 'mid-run']].forEach(function(m){ h += '<path d="M' + x(m[0]) + ',2 l4,6 l-4,6 l-4,-6 z" fill="#dcdcaa"><title>snapshot ' + m[1] + ' ' + ylab(m[0]) + '</title></path>'; });
+  h += '<text x="4" y="32" fill="#808080" font-size="9">region level</text><text x="' + (x(WIN0) + 4) + '" y="32" fill="#4fa3e0" font-size="9">per-cell window</text>';
+  var cx = x(ST.mapLive ? HEAD : ST.mapT); h += '<rect x="' + (cx - 1.5) + '" y="8" width="3" height="20" fill="#569cd6"/></svg>';
+  return h;
+}
+function cellDetail(s){
+  if (!ST.cell && s == 'cell') ST.cell = [14, 9];
+  if (!ST.cell) return '<div class="panel"><div class="ph">Cell detail</div><div class="pb dim">Click a cell to see its values at the shown time.</div></div>';
+  var q = ST.cell[0], r = ST.cell[1], t = ST.mapLive ? HEAD : ST.mapT, lv = !ST.mapLive && t < WIN0, dis = noGame() ? ' disabled title="' + disReason() + '"' : '';
+  var rows = ['weather.precipitation', 'weather.temperature', 'weather.snow_pack', 'ecology.producers_total', 'ecology.health', 'world.elevation'];
+  var rr = rng(q * 31 + r), tr = []; var x = 0.5; for (var i = 0; i < 40; i++) { x += noise(rr, 0.07); tr.push(x); }
+  var h = '<div class="panel"><div class="ph">Cell detail<span class="r"><span class="chip">(' + q + ', ' + r + ')</span><span class="chip">R' + (regionOf(q, r) + 1) + '</span></span></div><div class="pb">' +
+          '<div class="note" style="margin-bottom:6px">at ' + (ST.mapLive ? 'LIVE ' + ylab(HEAD) : ylab(t)) + (lv ? ' · region level (no per-cell value)' : '') + '</div><div class="kv">';
+  rows.forEach(function(l, k){ var v = lv ? NaN : 0.2 + 0.6 * Math.abs(Math.sin((q + 3 * k) * 0.31) * Math.cos((r + k) * 0.27)); h += '<span class="k mono">' + l + '</span><span class="mono">' + (isNaN(v) ? '<span class="dim">n/a</span>' : v.toFixed(3)) + '</span>'; });
+  h += '</div><div style="margin-top:8px">' + spark(tr, 260, 34, 'var(--accent)') + '</div><div class="note">' + mapLayerEff() + ' trail over the brush</div>' +
+       '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="run" data-cmd="cells.view.select"' + dis + '>Select in game</button><button class="btn" data-act="run" data-cmd="cells.history.track"' + dis + '>Track layer</button><button class="btn" data-act="gotrends">Trail in Trends</button></div>' +
+       '<div class="note" style="margin-top:6px">Select and Track are shared commands (control): ' + (ST.src == 'session' ? 'disabled while a session is open.' : 'they appear in the command log.') + '</div></div></div>';
+  return h;
+}
+function drawMap(){
+  var cv = document.getElementById('mapCv'); if (!cv) return;
+  var s = cur(), sess = ST.src == 'session', live = ST.mapLive && !sess, t = live ? 299 : tOf(ST.mapT), reg = !live && ST.mapT < WIN0, cols = mapCols(), size = 8, tB = tOf(ST.deltaB), dl = ST.mapDelta;
+  var limit = s == 'loading' ? Math.floor(MW * 0.27) : MW;
+  hexMap(cv, MW, MH, function(q, r){
+      if (q >= limit) return -999;
+      if (isWater(q, r)) return NaN;
+      if (ST.scopeReg >= 0 && regionOf(q, r) != ST.scopeReg) return -998;
+      var v = mapValue(q, r, t, reg); return dl ? v - mapValue(q, r, tB, reg) : v; },
+    function(v){ return v == -999 ? '#161616' : v == -998 ? '#242424' : isNaN(v) ? '#1b2a3a' : dl ? diverge(v, 0.34) : ramp(v, cols[0], cols[1]); },
+    { size: size, after: function(c, pos){
+      if (ST.cell) { var cp = pos(ST.cell[0], ST.cell[1]); c.strokeStyle = '#ffe9a8'; c.lineWidth = 2.5; c.beginPath(); for (var k = 0; k < 6; k++) { var a = Math.PI / 3 * k, x = cp[0] + size * Math.cos(a), y = cp[1] + size * Math.sin(a); k ? c.lineTo(x, y) : c.moveTo(x, y); } c.closePath(); c.stroke(); }
+    } });
+  cv._geom = { s: size, hw: size * 1.5, hh: size * Math.sqrt(3) };
+  var pm = document.getElementById('pmaps');
+  if (pm) {
+    var per = s == 'periods' ? 'decade' : 'year', labels = per == 'decade' ? ['Y1–10', 'Y11–20', 'Y21–30', 'Y31–40'] : ['Y10', 'Y11', 'Y12', 'Y13', 'Y14', 'Y15'];
+    pm.innerHTML = labels.map(function(l, k){ var region = per == 'decade' ? k < 3 : k < 2; return '<div class="pmap"><div class="l"><span>' + l + ' · end</span><span class="badge' + (region ? '' : ' cell') + '">' + (region ? 'region' : 'cell') + '</span></div><canvas id="pm' + k + '"></canvas></div>'; }).join('');
+    labels.forEach(function(l, k){
+      var region = per == 'decade' ? k < 3 : k < 2, tt = 40 + k * 45;
+      hexMap(document.getElementById('pm' + k), MW, MH, function(q, r){
+        if (isWater(q, r)) return NaN;
+        if (ST.scopeReg >= 0 && regionOf(q, r) != ST.scopeReg) return -998;
+        if (region) { var g = regionOf(q, r); return field(4 + (g % 6) * 6, g > 5 ? 18 : 8, tt); }
+        return field(q, r, tt);
+      }, function(v){ return v == -998 ? '#242424' : isNaN(v) ? '#1b2a3a' : ramp(v, cols[0], cols[1]); }, { size: 2.6 });
+    });
+  }
+}
+function pickCell(cv, e){
+  var g = cv._geom; if (!g) return null; var b = cv.getBoundingClientRect(), k = cv.width / b.width, px = (e.clientX - b.left) * k, py = (e.clientY - b.top) * k, best = null, bd = 1e9;
+  for (var q = 0; q < MW; q++) for (var r = 0; r < MH; r++) { var cx = g.s + q * g.hw, cy = g.hh / 2 + r * g.hh + (q % 2 ? g.hh / 2 : 0), d = (cx - px) * (cx - px) + (cy - py) * (cy - py); if (d < bd) { bd = d; best = [q, r]; } }
+  return bd < g.s * g.s * 1.2 && !isWater(best[0], best[1]) ? best : null;
+}
+
+
+// dialog, toast, connection chrome
+var DLG = {
+  restore: { cmd: 'cells.snapshot.restore', args: '{"name":"pre-drought"}', title: 'Restore snapshot "pre-drought"?', body: 'The live game rewinds to Y12 W12. Everything after that (Y12 W12 to Y14 W22) is lost unless you take a snapshot first. The in-game viewer and every connected tool see the rewind.', warn: '' },
+  restore_old: { cmd: 'cells.snapshot.restore', args: '{"name":"a-run-last-week"}', title: 'Restore snapshot from an earlier session?', body: 'This snapshot belongs to a session that is not the running one. History is cut at the restore point and the earlier run\'s curves no longer line up.', warn: 'Earlier session: world seed matches (42 Standard), revision 6 vs current 7.' },
+  scn: { cmd: 'cow.world.reset', args: '{"seed":7}', title: 'Run setup for "s3_famine_reset"?', body: 'Setup step 1 is cow.world.reset: the running world is discarded and regenerated, then 3 more control commands run in order. Everything that follows is sent as shared commands and logged.', warn: 'Contains a destructive command. Take a snapshot first if you want to come back.', btn: 'Run setup' },
+  reset: { cmd: 'cow.world.reset', args: '{"seed":7}', title: 'Reset the world with seed 7?', body: 'The running world is discarded and regenerated. History, snapshots tied to this run, and the in-game selection are cleared.', warn: '' }
+};
+function hstripHtml(){
+  var sess = ST.src == 'session', S = SESS[ST.sess], off = ST.conn == 'off' && !sess;
+  var c = function(k, v){ return '<span class="chip">' + k + ' <b>' + v + '</b></span>'; };
+  if (sess) return '<span class="note">SESSION</span>' + c('stage', S.stage) + c('preset', S.preset) + c('bundle', S.bundle) + c('scenario', S.scn) + c('mode', S.mode) + c('build', S.build) +
+    '<span class="note" style="margin-left:8px">HISTORY</span>' + c('samples', S.samples) + c('tracked layers', S.tracked) + c('events', S.events) + c('command log', S.cmds + ' rows') + c('perf profile', S.perf ? 'yes' : 'none') + '<span class="chip" style="border-color:var(--accent)">produced by <b>' + S.by + '</b></span>';
+  return '<span class="note">' + (off ? 'LAST FRAME' : 'LIVE') + '</span>' + c('stage', LIVE_STAGE) + c('preset', 'standard') + c('bundle', 'coast_range_standard #a41f9c') + c('scenario', 'hydrology_testbed_t2_rivers_shrink') + c('mode', 'Run') +
+    '<span class="note" style="margin-left:8px">HISTORY</span>' + c('head', ylab(HEAD) + (off ? ' (stale)' : ' (growing)')) + c('per-cell window', 'Y12 W1 →') + c('cells', '41/64 MB') + c('aggregates', '14/64 MB') + c('events', '15/16 MB') + c('tracked layers', 4);
+}
+function chrome(){
+  var cn = document.getElementById('conn'), sp = document.getElementById('syncPill');
+  var sess = ST.src == 'session', S = SESS[ST.sess], off = ST.conn == 'off' && !sess;
+  if (sess) { cn.className = 'conn sess'; cn.textContent = '◆ Session open · ' + S.id + ' · read-only'; sp.textContent = '⇄ No game'; sp.title = 'A session has no game to stay in sync with'; }
+  else if (off) { cn.className = 'conn off'; cn.textContent = '○ Disconnected · reconnecting… · last frame Y14 W22'; sp.textContent = '⇄ Unknown'; sp.title = 'Not connected: sync unknown'; }
+  else { cn.className = 'conn'; cn.textContent = '● Connected · CoW · ' + LIVE_STAGE + ' · Run · world seed 42 Standard · DiaDebugServer'; sp.textContent = '⇄ In sync'; sp.title = "In sync with the game's view"; }
+  document.querySelectorAll('#srcSeg span').forEach(function(e){ e.classList.toggle('on', e.getAttribute('data-src') == ST.src); });
+  var ss = document.getElementById('srcSess');
+  ss.innerHTML = (sess ? '' : '<option value="">Recent sessions…</option>') + SESS.map(function(x, i){ return '<option value="' + i + '"' + (sess && i == ST.sess ? ' selected' : '') + '>' + x.id + ' · ' + x.by + '</option>'; }).join('');
+  var sb = document.getElementById('saveBtn'); sb.style.display = sess ? 'none' : ''; sb.disabled = off; sb.textContent = ST.saved ? 'Session saved ✓' : 'Save session'; sb.title = off ? 'Disconnected from the game' : 'session.save: writes out/CoW/sessions/<date>_<stage>/ from the live history';
+  var sb2 = document.getElementById('srcB');
+  sb2.innerHTML = '<option value="">None</option>' + (sess ? '<option value="live">Live (connected game)</option>' : '') + SESS.map(function(x, i){ return (sess && i == ST.sess) ? '' : '<option value="' + i + '"' + (String(ST.srcB) == String(i) ? ' selected' : '') + '>Session ' + x.id + '</option>'; }).join('');
+  document.getElementById('hstrip').innerHTML = hstripHtml();
+  document.getElementById('sessList').innerHTML = SESS.map(function(x, i){ return '<div class="sess' + (sess && i == ST.sess ? ' on' : '') + '" data-act="opensess" data-i="' + i + '"><div class="n">' + x.id + '</div><span class="by ' + (x.fail ? 'fail' : x.kind) + '">' + x.by + (x.fail ? ' · failed' : '') + '</span>' + (x.fail ? ' <span class="dim">open the failing run</span>' : '') + '</div>'; }).join('');
+  var m = document.getElementById('modal'), d = DLG[ST.dlg];
+  if (!d) { m.style.display = 'none'; m.innerHTML = ''; }
+  else {
+    m.style.display = 'flex';
+    m.innerHTML = '<div class="dlg"><div class="dh">' + tagHtml('destructive') + ' <b>' + d.title + '</b></div><div class="db"><p>' + d.body + '</p>' + (d.warn ? '<div class="banner warn" style="margin:8px 0">' + d.warn + '</div>' : '') +
+      '<div class="copy"><code>' + d.cmd + ' ' + d.args + '</code></div>' + (ST.dlg != 'reset' ? '<label class="note" style="display:block;margin-top:8px"><input type="checkbox" checked> take a snapshot of the current state first (cells.snapshot.take)</label>' : '') +
+      '<div class="note" style="margin-top:6px">Sent to the game as a shared command. It is logged with origin Inspector.</div></div><div class="df"><button class="btn" data-act="cancel">Cancel</button><button class="btn danger" data-act="confirm"' + (noGame() ? ' disabled title="' + disReason() + '"' : '') + '>' + (d.btn || (ST.dlg == 'reset' ? 'Reset world' : 'Restore')) + '</button></div></div>';
+  }
+  var tt = document.getElementById('toast');
+  var T = { fail: ['err', 'cow.world.reset failed: timeout, the sim thread did not answer within 2 s. State unchanged.'], dbg: ['info', 'In-game debug menu ran cow.weather.set_param {"key":"storm_rate","value":0.9}. The map and log updated.'], ok: ['ok', 'Command sent and acknowledged. See the log.'], saved: ['ok', 'Session saved (session.save): out/CoW/sessions/' + SESS[0].id + '. It is now first in the session list, produced by Save session.'], folder: ['info', 'A folder picker opens here. A valid session folder holds launch info, cell history, events and the command log.'] }[ST.toast];
+  if (!T) { tt.style.display = 'none'; } else { tt.style.display = 'block'; tt.className = 'toast ' + T[0]; tt.innerHTML = T[1] + ' <span class="x" data-act="dismiss">✕</span>'; }
+  document.querySelectorAll('#scen button').forEach(function(b){
+    var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
+    if (b.getAttribute('data-act') == 'srcsc') b.classList.toggle('on', (v == 'session' && sess) || (v == 'live_on' && !sess && ST.conn == 'on') || (v == 'live_off' && !sess && ST.conn == 'off'));
+    else if (k) b.classList.toggle('on', ST[k] == v);
+  });
+}
+function sendCmd(name, origin){
+  var c = cmdByName(name); if (!c) return;
+  var args = '{' + c.a.map(function(a){ return '"' + a[0] + '":' + (a[1] == 'string' ? '"' + a[2] + '"' : a[2]); }).join(',') + '}';
+  ST.extra.push(['12:' + (10 + ST.extra.length) + ':05', origin || 'Inspector', c.n, args, c.tag, 'ok', '4 ms', '']);
+  ST.toast = 'ok';
+}
+function doSave(){
+  ST.saved = true; ST.toast = 'saved';
+  ST.extra.push(['12:13:02', 'Inspector', 'session.save', '{"name":"coast_range_standard"}', 'control', 'ok', '380 ms', 'wrote out/CoW/sessions/' + SESS[0].id]);
+}
+function runSetup(reset){
+  var sc = SCN[ST.scn]; ST.scnrun = 'done';
+  sc.setup.forEach(function(c, i){ ST.extra.push(['12:12:' + (10 + i), 'Inspector', c[0], c[1], c[2], 'ok', '3 ms', 'scenario ' + sc.n]); });
+  ST.toast = 'ok';
+}
+function onAct(el){
+  var a = el.getAttribute('data-act'), cmd = el.getAttribute('data-cmd');
+  if (a == 'pick') { ST.sel = cmd; ST.selSet = true; render(); return; }
+  if (a == 'run') {
+    if (noGame()) return;
+    var c = cmdByName(cmd);
+    if (c && c.tag == 'destructive') { ST.dlg = cmd == 'cells.snapshot.restore' ? 'restore' : cmd == 'cow.world.reset' ? 'reset' : 'restore'; chrome(); return; }
+    sendCmd(cmd); render(); return;
+  }
+  if (a == 'confirm') { var d = DLG[ST.dlg], was = ST.dlg; ST.dlg = ''; if (was == 'scn') { runSetup(true); } else if (d) sendCmd(d.cmd); render(); return; }
+  if (a == 'cancel') { ST.dlg = ''; chrome(); return; }
+  if (a == 'dismiss') { ST.toast = ''; chrome(); return; }
+  if (a == 'reconnect') { ST.conn = 'on'; render(); return; }
+  if (a == 'golive') { if (ST.src == 'session') return; ST.mapLive = true; ST.mapDelta = false; ST.mapT = HEAD; ST.st.map = 'live'; render(); return; }
+  if (a == 'step') { ST.mapT = Math.max(0, Math.min(HEAD, ST.mapT + parseInt(el.getAttribute('data-d'), 10))); render(); return; }
+  if (a == 'play') { ST.st.map = cur() == 'playing' ? 'history' : 'playing'; if (cur() == 'playing' && ST.mapT >= HEAD) ST.mapT = WIN0; ST.mapLive = false; render(); return; }
+  if (a == 'scnpick') { ST.scn = el.getAttribute('data-id'); ST.st.commands = SCN[ST.scn].reset ? 'scn_reset' : 'scenario'; ST.scnrun = 'idle'; render(); return; }
+  if (a == 'scnrun') { if (noGame()) return; if (SCN[ST.scn].reset) { ST.dlg = 'scn'; chrome(); return; } runSetup(false); render(); return; }
+  if (a == 'packswap') { if (noGame()) return; ST.pack = (cur() == 'packs' && ST.packBad) ? 'bad' : 'swapped'; if (ST.pack == 'swapped') ST.extra.push(['12:11:20', 'Inspector', 'cow.world.pack.load', '{"kind":"weather","id":"dry_interior"}', 'control', 'ok', '9 ms', 'live override, not saved']); render(); return; }
+  if (a == 'packclear') { if (noGame()) return; ST.pack = ''; ST.extra.push(['12:11:50', 'Inspector', 'cow.world.pack.clear', '{"kind":"weather"}', 'control', 'ok', '3 ms', '']); render(); return; }
+  if (a == 'gocmd') { ST.ws = 'commands'; render(); return; }
+  if (a == 'gomap') { ST.ws = 'map'; ST.st.map = 'cell'; applyState(); render(); return; }
+  if (a == 'gotrends') { ST.ws = 'trends'; ST.st.trends = 'raw'; render(); return; }
+  if (a == 'snapdelta') { ST.ws = 'map'; ST.st.map = 'delta'; applyState(); render(); return; }
+  if (a == 'tab') { ST.st[ST.ws] = el.getAttribute('data-st'); applyState(); render(); return; }
+  if (a == 'seasmode') { ST.st.seasons = el.getAttribute('data-m'); render(); return; }
+  if (a == 'clearscope') { ST.scopeSp = ''; ST.scopeReg = -1; ST.keepScope = false; if (cur() == 'scoped') ST.st.map = 'live'; render(); return; }
+  if (a == 'srcsc') { var v = el.getAttribute('data-v'); if (v == 'session') ST.src = 'session'; else { ST.src = 'live'; ST.conn = v == 'live_off' ? 'off' : 'on'; } if (ST.src == 'session') ST.mapLive = false; if (ST.src == 'live' && cur() == 'stale') ST.st.map = 'live'; applyState(); render(); return; }
+  if (a == 'goto') { ST.ws = el.getAttribute('data-ws'); ST.st[ST.ws] = el.getAttribute('data-st'); applyState(); render(); return; }
+  if (a == 'savesess') { if (noGame()) return; doSave(); render(); return; }
+  if (a == 'openfolder') { ST.toast = 'folder'; chrome(); return; }
+  if (a == 'opensess') { ST.src = 'session'; ST.sess = parseInt(el.getAttribute('data-i'), 10); ST.mapLive = false; applyState(); render(); return; }
+  if (a == 'scen') { var k = el.getAttribute('data-k'), v2 = el.getAttribute('data-v'); ST[k] = v2; if (k == 'toast' && v2 == 'dbg') ST.extra.push(['12:10:44', 'debug menu', 'cow.weather.set_param', '{"key":"storm_rate","value":0.9}', 'control', 'ok', '3 ms', '']); if (k == 'toast' && v2 == 'saved') { if (ST.src == 'session') { ST.src = 'live'; } if (!ST.saved) doSave(); } render(); return; }
+}
+
+// ---------- shell ----------
+var RENDER = { trends: trendsWs, seasons: seasonsWs, map: map, compare: compare, why: why, commands: commandsWs };
+var AFTER = { trends: afterTrends, map: drawMap, compare: drawCompare };
+var timer = null;
+function render() {
+  document.querySelectorAll('.rail .it').forEach(function(e){ e.classList.toggle('on', e.getAttribute('data-ws') == ST.ws); });
+  document.getElementById('mockbar').innerHTML = '<span class="t">MOCKUP STATE</span>' + STATES[ST.ws].map(function(x){ return '<button data-st="' + x[0] + '" class="' + (cur() == x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+  document.getElementById('content').innerHTML = offlineBanner() + RENDER[ST.ws]();
+  if (AFTER[ST.ws]) AFTER[ST.ws]();
+  if (timer) { clearInterval(timer); timer = null; }
+  if (ST.ws == 'map' && cur() == 'playing') { timer = setInterval(function(){ ST.mapT = ST.mapT + 3 > HEAD ? WIN0 : ST.mapT + 3; var l = document.getElementById('mapLbl'); if (l) l.textContent = ylab(ST.mapT); var sc = document.getElementById('scrub'); if (sc) sc.innerHTML = scrubSvg(); drawMap(); }, 125); }
+  location.hash = 'ws=' + ST.ws + '&st=' + cur() + '&lens=' + ST.lens + '&src=' + ST.src + (ST.src == 'session' ? '&sess=' + ST.sess : '&conn=' + ST.conn) + (ST.dlg ? '&dlg=' + ST.dlg : '') + (ST.toast ? '&toast=' + ST.toast : '') + (ST.scnrun && ST.scnrun != 'idle' ? '&scnrun=' + ST.scnrun : '') + (ST.pack ? '&pack=' + ST.pack : '');
+  chrome();
+}
+function drawBrush() {
+  var svg = document.getElementById('brushSvg'), w = 600;
+  svg.setAttribute('viewBox', '0 0 ' + w + ' 24');
+  var h = '<path d="' + path(down(precip, 300), 0, 2, w, 13, 0, 0.9) + '" stroke="#4a6a85" fill="none" stroke-width="1"/>';
+  var r = rng(5), cols = ['#4fa3e0', '#f48771', '#c586c0', '#ce9178'], bins = 120, bw = w / bins;
+  for (var i = 0; i < bins; i++) {
+    var yr = i / bins * 40, base = [r() < 0.25 ? 1 : 0, 0, r() < 0.12 ? 1 : 0, 0];
+    if (Math.abs(yr - 12.5) < 0.6) { base[1] = 2; base[2] = 3; base[3] = 1; }
+    if (Math.abs(yr - 13.3) < 0.4) { base[2] = 5; }
+    if (Math.abs(yr - 15) < 0.4) { base[3] = 3; }
+    if (Math.abs(yr - 27.5) < 0.6) { base[1] = 1; base[2] = 2; }
+    var y = 24;
+    for (var k = 0; k < 4; k++) { var hh = Math.min(8, base[k] * 1.6); if (hh > 0) { y -= hh; h += '<rect x="' + (i * bw).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + (bw - 0.4).toFixed(1) + '" height="' + hh.toFixed(1) + '" fill="' + cols[k] + '"><title>event density</title></rect>'; } }
+  }
+  svg.innerHTML = h;
+}
+// ---------- v3.1 audit workspaces ----------
+function tabsHtml(groups){
+  var s = cur();
+  return '<div class="tabs">' + groups.map(function(g){ return '<span data-act="tab" data-st="' + g[1][0] + '" class="' + (g[1].indexOf(s) >= 0 ? 'on' : '') + '">' + g[0] + '</span>'; }).join('') + '</div>';
+}
+function trendsWs(){
+  var s = cur(), h = tabsHtml([['Series + events', ['raw', 'layers', 'species', 'wind']], ['Strip chart', ['strip', 'strip_regions']], ['Breakdown & distribution', ['breakdown', 'dist']]]);
+  if (s == 'raw') return h + trends('raw');
+  if (s == 'species' || s == 'wind') return h + trendsExtra(s);
+  if (s == 'layers') return h + hydroSeries();
+  if (s == 'strip' || s == 'strip_regions') return h + stripPanel(s);
+  if (s == 'breakdown') return h + trendsExtra('composition') + regionTable();
+  return h + distPanel();
+}
+function seasonsWs(){ var s = cur(); return s == 'calendar' ? trendsExtra('calendar') : trends(s); }
+function hydroSeries(){
+  var h = '<div class="panel"><div class="ph">Time series · hydrology layers<span class="r">' + layerSelect('hydrology.flow', ' style="width:200px" title="add layer"') + '<button class="btn">Export CSV</button></span></div>' +
+    '<div class="ctrl"><span class="chip" style="border-color:var(--accent)">hydrology.flow · mean · world</span><span class="chip" style="border-color:var(--red)">hydrology.flood_depth · share flooded</span><span class="chip" style="border-color:var(--eco)">hydrology.lake_level · mean</span><span class="note">hydrology layers sit in the same layer list as weather and ecology; there is no separate workspace</span></div></div>';
+  [['hy_q', 'hydrology.flow · river discharge, world mean'], ['hy_f', 'hydrology.flood_depth · share of floodplain flooded'], ['hy_l', 'hydrology.lake_level · mean of all lakes']].forEach(function(g){
+    h += '<div class="panel"><div class="ph">' + g[1] + '</div><div class="pb"><svg id="' + g[0] + '" viewBox="0 0 960 120" width="100%" height="120"></svg></div></div>';
+  });
+  var ev = hydroEvents().slice(0, 8);
+  h += '<div class="panel"><div class="ph">Flood events<span class="r note">within the brush range highlighted</span></div><table><tr><th>Start</th><th>End</th><th>Weeks</th><th>Peak extent</th><th></th></tr>' +
+    ev.map(function(e){ var inb = e[0] >= BR_FROM && e[1] <= BR_TO; return '<tr style="' + (inb ? 'background:var(--bg4)' : '') + '"><td class="mono">' + ylab(e[0]) + '</td><td class="mono">' + ylab(e[1]) + '</td><td>' + (e[1] - e[0] + 1) + '</td><td>' + (e[2] * 100).toFixed(0) + '% of floodplain</td><td><button class="btn" data-act="gomap">Show on map</button></td></tr>'; }).join('') + '</table></div>';
+  return h;
+}
+function drawHydro(){
+  [['hy_q', disch, '#4fa3e0'], ['hy_f', flood, '#f48771'], ['hy_l', lake, '#6cc070']].forEach(function(g){
+    var el = document.getElementById(g[0]); if (!el) return; var mx = Math.max.apply(null, g[1]), mn = Math.min.apply(null, g[1]); if (mx - mn < 1e-6) mx = mn + 1;
+    var x0 = 40 + BR_FROM / N * 910, x1 = 40 + BR_TO / N * 910;
+    el.innerHTML = '<rect x="' + x0 + '" y="4" width="' + (x1 - x0) + '" height="108" fill="#2a3a4a" opacity=".5"/><line x1="40" x2="950" y1="112" y2="112" stroke="#2c2c2c"/><path d="' + path(g[1], 40, 6, 910, 104, mn, mx, 2) + '" stroke="' + g[2] + '" fill="none" stroke-width="1.2"/><text x="4" y="14" fill="#808080" font-size="9">' + mx.toFixed(2) + '</text><text x="4" y="110" fill="#808080" font-size="9">' + mn.toFixed(2) + '</text><text x="' + (x0 + 4) + '" y="16" fill="#9cdcfe" font-size="9">brush</text>';
+  });
+}
+function stripPanel(s){
+  var regs = s == 'strip_regions';
+  var rows = regs ? ['R1 Coast', 'R2 Highlands', 'R3 Lowlands', 'R5 Delta', 'R4 Desert Edge', 'R6 North', 'R7 Fells', 'R8 Marsh'] : ['band_0 76–68°N', 'band_1 68–60°N', 'band_2 60–52°N', 'band_3 52–44°N', 'band_4 44–36°N', 'band_5 36–28°N', 'band_6 28–20°N', 'band_7 20–12°N'];
+  return '<div class="panel"><div class="ph">Strip chart · time × ' + (regs ? 'regions' : 'latitude bands') + '<span class="r">' + layerSelect('weather.snow_pack', ' style="width:200px"') + '<div class="seg"><span class="' + (regs ? '' : 'on') + '">Latitude bands</span><span class="' + (regs ? 'on' : '') + '">Regions</span></div><select><option>mean</option><option>min</option><option>max</option></select></span></div>' +
+    '<div class="pb" style="display:flex;gap:6px"><div style="display:flex;flex-direction:column;justify-content:space-around;font-size:10px;color:var(--text-dim);width:96px">' + rows.map(function(r){ return '<div>' + r + '</div>'; }).join('') + '</div><canvas id="strip" style="flex:1;height:200px;width:100%"></canvas></div>' +
+    '<div class="pb note" style="padding-top:0">Whole run (Y1–Y40) from aggregates; brush shaded. 2,080 samples binned to the pixel width (≈3.4 samples per pixel). ' + (regs ? 'Regions ordered by mean latitude.' : 'Snow line creeps south in the Y20s, then recovers: the diagonal edge.') + ' ▲ markers are drought events on their rows. Click a column to move the brush.</div></div>';
+}
+function drawStrip(){
+  var s = cur(), st = document.getElementById('strip'); if (!st) return;
+  var w = st.clientWidth || 600, hgt = 200; st.width = w; st.height = hgt; var c = st.getContext('2d'), cols = w, rows = 8;
+  for (var x = 0; x < cols; x++) for (var r = 0; r < rows; r++) {
+    var i = Math.floor(x / cols * N), wk = i % WPY, yr = i / WPY, v;
+    if (s == 'strip_regions') { v = precip[i] * (0.7 + r * 0.05) + (r == 2 && yr > 11 && yr < 12.8 ? -0.2 : 0); c.fillStyle = seqBlue(v * 1.4); }
+    else { var line = 2.5 + (yr > 18 && yr < 28 ? (yr - 18) * 0.3 : (yr >= 28 ? Math.max(0, 3 - (yr - 28) * 0.3) : 0)); var winter = 0.35 + 0.65 * Math.max(0, Math.cos(2 * Math.PI * (wk - 3) / WPY)); v = winter * (r + 0.5 < line ? 1 : Math.max(0, 1 - (r + 0.5 - line) * 1.4)); c.fillStyle = ramp(v, [30, 32, 40], [225, 235, 250]); }
+    c.fillRect(x, r * hgt / rows, 1, hgt / rows - 1);
+  }
+  var b0 = BR_FROM / N * w, b1 = BR_TO / N * w; c.strokeStyle = '#569cd6'; c.lineWidth = 2; c.strokeRect(b0, 0, b1 - b0, hgt); c.fillStyle = 'rgba(86,156,214,.08)'; c.fillRect(b0, 0, b1 - b0, hgt);
+  c.fillStyle = '#f48771'; c.font = '10px Segoe UI'; [[11.3, 2], [11.5, 3], [26.4, 4]].forEach(function(e){ c.fillText('▲', e[0] / YEARS * w, (e[1] + 0.7) * hgt / rows); });
+}
+function regionTable(){
+  var h = '<div class="panel"><div class="ph">Breakdown by region<span class="r note">grouping: region · mean over the brush · click a row to select the region in game (live only)</span></div><table><tr><th>Region</th><th class="num">Producers</th><th class="num">Precipitation</th><th class="num">Dry weeks</th><th>Near-extinct groups</th><th class="num">Biome diversity</th></tr>';
+  [['R3 Lowlands', 0.42, 0.37, '34.2%', 'cougar, wolf', 1.21], ['R5 Delta', 0.58, 0.44, '22.0%', 'cougar', 1.55], ['R2 Highlands', 0.49, 0.46, '15.1%', '—', 1.80], ['R1 Coast', 0.71, 0.52, '8.4%', '—', 1.92], ['R4 Desert Edge', 0.12, 0.12, '41.0%', '—', 0.88]].forEach(function(x){
+    h += '<tr class="click"><td>' + x[0] + '</td><td class="num">' + x[1].toFixed(2) + '</td><td class="num">' + x[2].toFixed(2) + '</td><td class="num">' + x[3] + '</td><td>' + x[4] + '</td><td class="num">' + x[5] + '</td></tr>';
+  });
+  return h + '</table><div class="pb note">Groups are the breakdown dimension: region, latitude band, biome or species group. Distribution of the same layer is in the next tab.</div></div>';
+}
+function distPanel(){
+  var bins = [], nb = 24, vals = [], i;
+  for (i = 0; i < nb; i++) bins.push(0);
+  for (var q = 0; q < MW; q++) for (var r = 0; r < MH; r++) { if (isWater(q, r)) continue; var v = Math.max(0, Math.min(0.999, field(q, r, 250) + 0.12 * Math.sin(q * 0.3) * Math.cos(r * 0.25))); vals.push(v); bins[Math.floor(v * nb)]++; }
+  vals.sort(function(a, b){ return a - b; });
+  var qn = function(p){ return vals[Math.floor(p * (vals.length - 1))].toFixed(2); }, mx = Math.max.apply(null, bins);
+  var h = '<div class="panel"><div class="ph">Distribution · one layer at one time<span class="r">' + layerSelect('weather.precipitation', ' style="width:220px"') + '<div class="seg"><span class="on">Histogram</span><span>By region</span></div><span class="chip">at LIVE Y14 W22 · per-cell</span></span></div><div class="pb"><svg viewBox="0 0 960 200" width="100%" height="200">';
+  for (i = 0; i < nb; i++) { var bh = bins[i] / mx * 160, bx = 40 + i * (900 / nb); h += '<rect x="' + bx + '" y="' + (170 - bh) + '" width="' + (900 / nb - 3) + '" height="' + bh + '" fill="var(--wx)" opacity=".75"><title>' + bins[i] + ' cells</title></rect><text class="axis" x="' + bx + '" y="186">' + (i / nb).toFixed(2) + '</text>'; }
+  h += '<line x1="40" x2="940" y1="170" y2="170" stroke="#2c2c2c"/></svg><div class="legend"><span class="chip">p10 <b>' + qn(0.1) + '</b></span><span class="chip">median <b>' + qn(0.5) + '</b></span><span class="chip">p90 <b>' + qn(0.9) + '</b></span><span class="chip">cells <b>' + vals.length + '</b> (water excluded)</span></div><div class="note" style="margin-top:6px">Outside the per-cell window the distribution is over region values (one bar per region). The map scope filters (species, region) also apply here.</div></div></div>';
+  return h;
+}
+function afterTrends(){ var s = cur(); if (s == 'layers') drawHydro(); if (s == 'strip' || s == 'strip_regions') drawStrip(); }
+
+// ---- Why ----
+function why(){
+  var s = cur(), h = '';
+  h += '<div class="panel"><div class="ph">Why panel<span class="r"><select' + (s == 'empty' ? ' disabled' : '') + '><option>R3 Lowlands</option></select><select' + (s == 'empty' ? ' disabled' : '') + '><option>ecology.producers_total</option></select><span class="chip">Y12 W12 – Y12 W40</span></span></div>';
+  if (s == 'empty') {
+    h += '<div class="pb"><div class="banner info" style="margin-bottom:10px"><b>Needs DraoiHexWorldEcology cause events.</b> The Why panel reads recorded <span class="mono">cow.ecology.cause</span> events. This source has none: the DraoiHexWorldEcology cause events are not built yet (or this session was written before they existed).</div>' +
+      '<div class="dim" style="line-height:1.6">Nothing is guessed here. A correlation is not shown as a cause; to look for candidate leads use <span class="link" data-act="goto" data-ws="compare" data-st="lag">Compare · Lag scan</span>. Once DraoiHexWorldEcology records causes, this panel lists them with their share of the change, and the recorded upstream chain appears under it.</div>' +
+      '<div style="margin-top:10px"><button class="btn" data-act="goto" data-ws="why" data-st="sample">Show the sample state</button></div></div>';
+    return h + '</div>';
+  }
+  h += '<div class="pb"><div class="banner warn" style="margin-bottom:8px">SAMPLE DATA: made-up cause events to show the layout. Real data needs DraoiHexWorldEcology cause events.</div>';
+  [['rainfall (weather)', 72, 'var(--wx)', '−0.31'], ['grazing', 34, 'var(--warn)', '−0.14'], ['regrowth', 18, 'var(--eco)', '+0.07'], ['fire', 8, 'var(--red)', '−0.03']].forEach(function(x){ h += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="width:130px" class="dim">' + x[0] + '</span><div style="flex:1;height:16px;background:var(--bg4);border-radius:3px"><div style="width:' + x[1] + '%;height:100%;background:' + x[2] + ';opacity:.75;border-radius:3px"></div></div><span class="mono" style="width:50px">' + x[3] + '</span></div>'; });
+  h += '<div class="link">→ Show cells (top 8 per cause, 27 cells)</div><div class="note" style="margin-top:6px">From DraoiHexWorldEcology cow.ecology.cause events.</div></div></div>';
+  h += '<div class="panel"><div class="ph">Recorded upstream chain<span class="r"><span class="rec">━ recorded</span></span></div><table><tr><th>Chain</th><th>Source</th></tr>' +
+    '<tr class="click"><td><span class="chain-part">Drought R3 Y12 W12</span> <span class="rec">━</span> <span class="chain-part">producers −0.34 R3 (+6 w)</span> <span class="rec">━</span> <span class="chain-part">Grassland→Scrub ×14 (+41 w)</span></td><td class="dim">DraoiHexWorldEcology cause names the weather input; DraoiHexWorldEcologySuccession transition names its source</td></tr></table>' +
+    '<div class="pb note">Only links the sim recorded are shown. No ranked candidate chains, no correlation-guessed links.</div></div>';
+  return h;
+}
+
+// ---- Compare ----
+function compare(){
+  var s = cur(), h = tabsHtml([['Run compare', ['runs', 'lvs']], ['Correlation', ['corr']], ['Lag scan', ['lag', 'lagdone']]]);
+  if (s == 'runs' || s == 'lvs') return h + runCompare(s);
+  if (s == 'corr') return h + corrPanel();
+  return h + lagPanel(s);
+}
+function srcChip(live, i){
+  if (live) return '<span class="chip" style="border-color:var(--green)">● Live · ' + LIVE_STAGE + ' · head ' + ylab(HEAD) + ' (still growing)</span>';
+  var S = SESS[i]; return '<span class="chip" style="border-color:var(--accent)">◆ Session · <b>' + S.id + '</b> · ' + S.by + '</span>';
+}
+function runCompare(s){
+  var lvs = s == 'lvs', W = 520, a = down(slice(prod, BR_FROM, BR_TO), 200), b = a.map(function(v){ return v * 0.78; }), an = lvs ? 150 : 200;
+  var h = '<div class="panel"><div class="ph">Run compare · A vs B<span class="r note">any two sources: live vs session, session vs session</span></div><div class="pb" style="display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center"><span class="k dim">A</span><span>' + (lvs ? srcChip(true) : srcChip(false, 1)) + '</span><span class="k dim">B</span><span>' + srcChip(false, lvs ? 0 : 3) + '</span></div>';
+  h += '<div class="pb note" style="padding-top:0">' + (lvs ? 'Aligned by week label. The live side stops at its head and grows as the game runs; the session side is fixed. A control or data change in the live game moves the curve on the next sample.' : 'Aligned by week label. Different worlds fall back to world-level only, with a warning.') + '</div></div>';
+  h += '<div class="compare-grid"><div class="panel"><div class="ph">producers · world mean · brush range</div><div class="pb"><svg viewBox="0 0 ' + W + ' 280" width="100%" height="280"><path d="' + path(a.slice(0, an), 30, 20, 480 * (an - 1) / 199, 220, 0.2, 1.2) + '" stroke="var(--eco)" fill="none" stroke-width="1.6"/><path d="' + path(b, 30, 20, 480, 220, 0.2, 1.2) + '" stroke="var(--warn)" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>' +
+    (lvs ? '<line x1="' + (30 + 480 * 149 / 199) + '" x2="' + (30 + 480 * 149 / 199) + '" y1="20" y2="240" stroke="var(--green)" stroke-dasharray="2 3"/><text x="' + (30 + 480 * 149 / 199 - 60) + '" y="254" fill="var(--green)" font-size="10">live head Y14 W22</text>' : '') +
+    '<text x="40" y="16" fill="var(--eco)" font-size="10">A ' + (lvs ? 'live' : 'archipelago_lush') + '</text><text x="150" y="16" fill="var(--warn)" font-size="10">B ' + (lvs ? 'saved session' : 'longrun_42') + '</text></svg></div></div>';
+  h += '<div class="panel"><div class="ph">Breakdown A, B, Δ<span class="r note">grouping: region · mean over the brush</span></div><table><tr><th>Group</th><th class="num">Producers A</th><th class="num">B</th><th class="num">Δ</th><th class="num">Precip A</th><th class="num">B</th><th class="num">Δ</th></tr>' +
+    [['R3 Lowlands', 0.61, 0.42], ['R5 Delta', 0.70, 0.58], ['R2 Highlands', 0.55, 0.49], ['R1 Coast', 0.74, 0.71]].map(function(g){ return '<tr><td>' + g[0] + '</td><td class="num">' + g[1].toFixed(2) + '</td><td class="num">' + g[2].toFixed(2) + '</td><td class="num" style="color:var(--red)">' + (g[2] - g[1]).toFixed(2) + '</td><td class="num">0.44</td><td class="num">0.33</td><td class="num" style="color:var(--red)">−0.11</td></tr>'; }).join('') + '</table></div></div>';
+  return h;
+}
+function corrPanel(){
+  var W = 760, H = 300, r = rng(3), pts = '';
+  for (var i = 0; i < 260; i++) { var x = r(), y = 0.15 + 0.7 * x + noise(r, 0.12); pts += '<circle cx="' + (40 + x * (W - 60)) + '" cy="' + (H - 30 - y * (H - 50)) + '" r="2.2" fill="rgba(86,156,214,.45)"/>'; }
+  return '<div class="panel"><div class="ph">Correlation scatter<span class="r"><select><option>X weather.precipitation</option></select><select><option>Y ecology.producers_total</option></select><label class="note">lag</label><select><option>5 w</option><option>0</option></select><label class="note"><input type="checkbox" checked> anomaly</label></span></div><div class="pb"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '">' + pts +
+    '<line x1="40" y1="' + (H - 30 - 0.15 * (H - 50)) + '" x2="' + (W - 20) + '" y2="' + (H - 30 - 0.85 * (H - 50)) + '" stroke="var(--accent)" stroke-width="2"/><text x="50" y="22" fill="var(--text-header)" font-size="12">r = 0.71 · lag 5 w · n = 416 × 27 groups</text></svg><div class="note">A correlation is a lead to investigate, not a cause. Recorded causes are in Why.</div></div></div>';
+}
+function lagPanel(s){
+  var running = s == 'lag', h = '';
+  h += '<div class="panel"><div class="ph">Lead/lag scan · world · anomaly series<span class="r">' + (running ? '<span class="progress"><i style="width:46%"></i></span><span class="mono">1,852 / 4,032 pairs · 7 s</span><button class="btn">Cancel</button>' : '<span class="note">4,032 pairs · 64 layers · lags 0–104 w · 14.2 s · cached for this source + brush</span><button class="btn">Rescan</button>') + '<label class="note"><input type="checkbox" checked> anomalies</label><select><option>all layers</option><option>weather.*</option><option>ecology.*</option></select></span></div>';
+  h += '<table><tr><th>Leader</th><th>Follower</th><th class="num">Lag</th><th class="num">r</th><th class="num">n eff</th><th></th></tr>';
+  [['weather.precipitation', 'ecology.producers_total', '+5 w', '0.71', '310'], ['ecology.group.herbivore', 'ecology.group.predator', '+50 w', '0.58', '41'], ['weather.snow_pack', 'weather.ground_water', '+6 w', '0.64', '120'], ['weather.temperature', 'weather.snow_pack', '+1 w', '−0.62', '95'], ['ecology.producers_total', 'ecology.group.herbivore', '+19 w', '0.49', '88']].slice(0, running ? 3 : 5).forEach(function(r, i){
+    h += '<tr class="click"><td>' + r[0] + '</td><td>' + r[1] + '</td><td class="num">' + r[2] + '</td><td class="num">' + r[3] + '</td><td class="num">' + r[4] + '</td><td><span class="cand">candidate (correlation)</span>' + (i == 0 && s == 'lagdone' ? ' <span class="link">▾ per region</span>' : ' <span class="link">per region</span>') + '</td></tr>';
+  });
+  h += '</table>';
+  if (s == 'lagdone') {
+    h += '<div class="pb" style="display:flex;gap:14px;align-items:flex-start"><div><div class="note" style="margin-bottom:4px">weather.precipitation → ecology.producers_total · lag per region</div><canvas id="drillMap"></canvas></div><table style="width:auto"><tr><th>Region</th><th class="num">Lag</th><th class="num">r</th></tr>' +
+      [['R3 Lowlands', '+4 w', '0.82'], ['R5 Delta', '+3 w', '0.77'], ['R2 Highlands', '+8 w', '0.61'], ['R1 Coast', '+6 w', '0.44'], ['R4 Desert Edge', '+11 w', '0.38']].map(function(r){ return '<tr><td>' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + '</td></tr>'; }).join('') + '</table></div>';
+  }
+  return h + '<div class="pb note">Candidates only: lag and correlation, same region, no causal claim.</div></div>';
+}
+function drawCompare(){
+  var d = document.getElementById('drillMap');
+  if (d) hexMap(d, MW, MH, function(q, r){ return isWater(q, r) ? NaN : regionOf(q, r); }, function(v){ if (isNaN(v)) return '#1b2a3a'; var lag = [6, 8, 4, 11, 3, 7, 9, 5, 6, 10, 4, 8][v]; return ramp(lag / 12, [240, 200, 90], [60, 60, 140]); }, { size: 4 });
+}
+document.getElementById('rail').onclick = function(e){ var it = e.target.closest('.it'); if (!it) return; ST.ws = it.getAttribute('data-ws'); render(); };
+document.getElementById('mockbar').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; ST.st[ST.ws] = b.getAttribute('data-st'); ST.selSet = false; applyState(); render(); };
+document.getElementById('lens').onclick = function(e){ var sp = e.target.closest('span'); if (!sp) return; ST.lens = sp.getAttribute('data-l'); document.querySelectorAll('#lens span').forEach(function(x){ x.classList.toggle('on', x == sp); }); render(); };
+(function(){
+  var p = {}; location.hash.replace(/^#/, '').split('&').forEach(function(kv){ var a = kv.split('='); if (a[0]) p[a[0]] = a[1]; });
+  if (p.ws && RENDER[p.ws]) ST.ws = p.ws;
+  if (p.st) ST.st[ST.ws] = p.st;
+  if (p.src) ST.src = p.src; if (p.sess) ST.sess = parseInt(p.sess, 10);
+  if (p.conn) ST.conn = p.conn; if (p.dlg) ST.dlg = p.dlg; if (p.toast) ST.toast = p.toast; if (p.scnrun) ST.scnrun = p.scnrun; if (p.pack) ST.pack = p.pack;
+  ST.pinSrc = !!p.src; ST.keepScope = false;
+  applyState(); ST.pinSrc = false;
+  if (p.toast == 'saved' && ST.src == 'live') { var t = ST.toast; doSave(); ST.toast = t; }
+  if (p.conn && ST.src == 'live' && cur() != 'stale') ST.conn = p.conn;
+  if (p.lens) { ST.lens = p.lens; document.querySelectorAll('#lens span').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-l') == p.lens); }); }
+  drawBrush(); render();
+})();
+document.addEventListener('click', function(e){
+  var seg = e.target.closest('#srcSeg span'); if (seg) { var sv = seg.getAttribute('data-src'); if (sv == 'session') ST.src = 'session'; else { ST.src = 'live'; } if (ST.src == 'session') ST.mapLive = false; applyState(); render(); return; }
+  var el = e.target.closest('[data-act]'); if (el) { if (el.disabled) return; onAct(el); return; }
+  var cv = e.target.closest('#mapCv'); if (cv) { if (noGame()) return; var c = pickCell(cv, e); if (c) { ST.cell = c; ST.st.map = 'cell'; render(); } return; }
+  var mm = e.target.closest('#mapMode span'); if (mm) {
+    var m = mm.getAttribute('data-mm');
+    if (m == 'live') { if (ST.src == 'session' || ST.conn == 'off') return; ST.mapLive = true; ST.mapT = HEAD; ST.st.map = 'live'; }
+    else if (m == 'delta') { ST.st.map = 'delta'; applyState(); }
+    else { ST.mapLive = false; ST.mapT = 640; ST.st.map = 'history'; }
+    render(); return; }
+  var tf = e.target.closest('#tagf span'); if (tf) { ST.tagf = tf.getAttribute('data-tf'); render(); return; }
+});
+document.addEventListener('input', function(e){
+  var t = e.target;
+  if (t.id == 'mapT') { ST.mapT = parseInt(t.value, 10); ST.st.map = ST.mapDelta ? 'delta' : (ST.mapT < WIN0 ? 'region' : 'history'); document.getElementById('mapLbl').textContent = ylab(ST.mapT); document.getElementById('scrub').innerHTML = scrubSvg(); document.getElementById('mapNote').innerHTML = mapNote(false, ST.mapT, cur()); drawMap(); }
+  else if (t.id == 'cmdSearch') { ST.q = t.value; document.getElementById('cmdList').innerHTML = cmdListHtml(filteredCmds()); }
+  else if (t.getAttribute && t.getAttribute('data-arg')) { var c = cmdByName(ST.sel); c.a.forEach(function(a){ if (a[0] == t.getAttribute('data-arg')) a[2] = t.value; }); document.getElementById('cmdJson').textContent = cmdJson(c); }
+});
+document.addEventListener('change', function(e){
+  var t = e.target;
+  if (t.id == 'mapLayer') { ST.mapLayer = t.value.split('  (')[0]; ST.scopeSp = ''; render(); }
+  else if (t.id == 'scopeSp') { ST.scopeSp = t.value; ST.keepScope = true; ST.st.map = 'scoped'; render(); }
+  else if (t.id == 'scopeReg') { ST.scopeReg = parseInt(t.value, 10); ST.keepScope = true; ST.st.map = 'scoped'; render(); }
+  else if (t.id == 'deltaB') { ST.deltaB = parseInt(t.value, 10); drawMap(); }
+  else if (t.id == 'srcSess') { if (t.value === '') return; ST.src = 'session'; ST.sess = parseInt(t.value, 10); ST.mapLive = false; applyState(); render(); }
+  else if (t.id == 'srcB') { ST.srcB = t.value; render(); }
+});
+window.onerror = function(m, src, line){ document.title = 'ERR ' + m + ' @' + line; };
+</script>
+</body>
+</html>

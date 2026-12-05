@@ -7,7 +7,7 @@
     ],
     "description": "A4 weather real wire-up demo, headless-proven; engine HUD only until the S-2.5 testbed hosts the debug view",
     "proves": [
-        "docs/specs/applications/cow/systems/a4-weather/a4-weather.md"
+        "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md"
     ],
     "config": {
         "path_aliases": {

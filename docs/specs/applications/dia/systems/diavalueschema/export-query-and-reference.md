@@ -20,7 +20,7 @@ Gets the merged schema out of the running app and into files. It delivers:
 Three consumers need the schema outside the running game's debug server:
 
 1. `dia validate schema` must check code-side coverage without building or running anything.
-2. DiaCellHistory files and T-1's offline mode must carry their own labels, units and ramps.
+2. DiaCellHistory files and HexWorldInspector's offline mode must carry their own labels, units and ramps.
 3. People need a readable list of every value, unit, range and default to review, without opening JSON.
 
 Code-side descriptions only exist in the process memory of the running app, so they have to be dumped from it.
@@ -88,7 +88,7 @@ dia schema export --target <t> [--stage <name>] [--out PATH] [--sidecars-only]
 ```
 
 - Default: launch the target through `dia launch` (never the executable directly) with `--describe-schema`, wait for it to finish, and check the file exists and parses.
-- **`--stage <name>`** (added 2026-10-20, T-2 Feature 5): commands registered by a stage's modules exist only while that stage runs, so describe mode waits until the named stage has finished Init (the app enters it through the same automation path the E2E tests use) before it dumps, and the file is written as `valueschema.<name>.json` beside the base export. The scenario editor reads the export for the stage folder a scenario lives in and falls back to the base export.
+- **`--stage <name>`** (added 2026-10-20, HexWorldEditor Feature 5): commands registered by a stage's modules exist only while that stage runs, so describe mode waits until the named stage has finished Init (the app enters it through the same automation path the E2E tests use) before it dumps, and the file is written as `valueschema.<name>.json` beside the base export. The scenario editor reads the export for the stage folder a scenario lives in and falls back to the base export.
 - **`--sidecars-only`:** build the export in Python from the sidecars and ramps alone (reusing Feature 2's discovery). No launch, no build; `undescribed` is omitted and the header says `"code_side": false`. The CLI prints a one-line notice ("code-side coverage omitted: --sidecars-only") with the summary, and `dia validate schema` treats an export with `code_side: false` as having no code-side data: it prints its existing "code-side checks skipped" notice instead of passing silently (amended 2026-10-22).
 - **Locating an export without `--target`** (amended 2026-10-22; this is what `dia validate schema` already does): the only `valueschema.json` under `Cluiche/out/<App>/`. With none, the validator prints its skipped notice; with several, it prints the notice naming the candidates and asks for `--target`. `dia schema export` itself always requires `--target`.
 - Fills `header.git_commit` and `dirty` from git; writes to `Cluiche/out/<App>/valueschema.json` unless `--out` is given.
@@ -105,12 +105,12 @@ bool ValueSchemaService::ExportSubset(const StringCRC* keys, uint32 keyCount, Js
 
 - Writes `{ entries: [...], ramps: [...] }` for the given keys, plus every ramp their `ui.ramp` / `ui.delta_ramp` names, plus the entries those entries reference through `affects` / `related`.
 - Used by DiaCellHistory's `cells.history.export` to embed the schema for every recorded layer and event type. An unknown key is skipped with one Warning (`VSC`).
-- The embedded block uses the same field names as the export file, so T-1's file source and the live query parse one format.
+- The embedded block uses the same field names as the export file, so HexWorldInspector's file source and the live query parse one format.
 
 ### `valueschema.get` extensions
 
 Feature 3 defined `valueschema.get {prefix?}`. This feature adds:
-- `keys: [...]`: return exactly these full keys (used by clients that know what they need, such as T-1 loading a layer list).
+- `keys: [...]`: return exactly these full keys (used by clients that know what they need, such as HexWorldInspector loading a layer list).
 - an `origin` field on each entry.
 
 ### Reference page
@@ -153,7 +153,7 @@ dia docs value-reference --target <t> [--check]
 - **GoogleTests:** export content from a fixture registry (sidecar, metric, arg and component entries; each `origin`); `undescribed` for described and undescribed items; `ExportSubset` (keys, ramps, references, unknown key); `valueschema.get` filters and `origin`; describe-mode write on a minimal test app.
 - **pytest:** `dia schema export` with a stub launcher; `--sidecars-only`; header git fields (mocked git); staleness WARN in `dia validate schema`; reference page generation against a fixture export, the no-export case, `--check` and the precommit warning.
 - **Integration:** run describe mode on CluicheTest headless and confirm the export parses and lists known metrics.
-- **Round trip:** a DiaCellHistory export fixture with an embedded subset loads in T-1's file source model and renders labels without the app.
+- **Round trip:** a DiaCellHistory export fixture with an embedded subset loads in HexWorldInspector's file source model and renders labels without the app.
 
 ## Binding Decisions
 

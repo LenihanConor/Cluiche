@@ -23,4 +23,4 @@ Feature 4 of DiaCellLayers (built third, after Feature 2). **Prerequisite:** Fea
 
 1. `cells.select.all` is not in Feature 2; the empty-selection prompt stands. Add it to Feature 2 if wanted.
 2. Frozen-compare cost at 128 layers: spread over frames if it hitches.
-3. 64-row detail cap is a guess; revisit when A1's ledger provider exists.
+3. 64-row detail cap is a guess; revisit when DraoiHexWorldEcology's ledger provider exists.

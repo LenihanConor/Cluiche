@@ -7,7 +7,7 @@
 
 ## Summary
 
-A named colour-ramp and palette library that every surface shares, so a value looks the same in the in-game viewer, the editors and T-1's mini-map. It delivers a `dia.ramps` data file with the Dia ramps, a loader and lookup in `ValueSchemaService`, functions that resolve a schema entry to ramp or palette data and to legend data, and the same functions in TypeScript. DiaValueSchema returns **neutral colour data**; the consumer (the DiaCellLayers viewer) converts it to CellField's ramp type, so DiaValueSchema has no dependency on DiaGraphics.
+A named colour-ramp and palette library that every surface shares, so a value looks the same in the in-game viewer, the editors and HexWorldInspector's mini-map. It delivers a `dia.ramps` data file with the Dia ramps, a loader and lookup in `ValueSchemaService`, functions that resolve a schema entry to ramp or palette data and to legend data, and the same functions in TypeScript. DiaValueSchema returns **neutral colour data**; the consumer (the DiaCellLayers viewer) converts it to CellField's ramp type, so DiaValueSchema has no dependency on DiaGraphics.
 
 ## Problem
 

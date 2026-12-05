@@ -31,7 +31,7 @@ Spec 1 is written and **Approved**: [parameter-files.md](../../specs/application
 |---|---|---|
 | A1 | S-1 rules not loaded | ~~Wire now, clamp-and-warn.~~ **Superseded:** Parameter Files AC 18 loads `terrain_rules.schema.json`, so the quick fix was dropped. Original choice: The module loads `terrain_rules.json` and `terrain_navigation.json` through catalogue aliases and passes them into `WorldGenSession`. Strict comes with ParamSet. |
 | A2a | Biome registry file | **New `Global/World/biomes.json`, owned by S-1 (CoW-Shared).** Holds id, name, palette, tags, generated flag, valid zones, forbidden neighbours, pin and priority, climate envelope. Per-system tables stay in each system's files, keyed by registry id, with coverage checked by `dia validate schema`. Ecology owns seasonal temperature; A4's `baseline_table` becomes a fallback only. |
-| A2b | Biome identity | **Roles and tags; the enum becomes a runtime index.** Code asks for roles (`ocean`, `lake`, `volcanic_pin`…) and tags (`land`, `wet`, `cold`, `fuel`, `aquatic`…). A new biome is data only. **This supersedes the 2026-11-13 "one enum, not a StringCRC set" decision** (`a1-ecology.md:81`). It is still one list, but the list now lives in data. |
+| A2b | Biome identity | **Roles and tags; the enum becomes a runtime index.** Code asks for roles (`ocean`, `lake`, `volcanic_pin`…) and tags (`land`, `wet`, `cold`, `fuel`, `aquatic`…). A new biome is data only. **This supersedes the 2026-11-13 "one enum, not a StringCRC set" decision** (`draoihexworldecology.md:81`). It is still one list, but the list now lives in data. |
 | A3 | World-sim kit (CoW-Shared) | **All four pieces:** `WorldStepStageBase`, save codec helpers, `ParamCommandHelper`, `CellSelector`. |
 | A4 | Naming | **`cow.<sys>` everywhere.** System tokens are worldgen, weather, hydro, ecology, succession. S-1's bare layer ids are renamed, along with contract fixtures and goldens. See §0.1. |
 | A5a | Ecology and succession | **All four:** DiaCondition for succession and seasonal-spawn conditions; tags replace biome lists, fuel and named sums; per-pool nutrient rates and the ash target pool as data; an event catalogue, and `flow_graph.json` in reload. |
@@ -420,7 +420,7 @@ Ordered. **D** = decision for you; **S** = spec work; **C** = code.
 | 8 | Amend A1/A3: succession conditions use **DiaCondition** + accessor registry; tags for "any land", fuel and aggregates; per-pool nutrient rates; `flow_graph.json` in reload | S | M | A1 Features 7–9 |
 | 9 | Add hydrology to F-3 (pack kind, participant) and T-2 (form route) | S | S | A5 tuning workflow |
 | 10 | Weather influence catalogue + climate-cycle data (amend A4 Features 7/9) | S | S | Richer weather variety |
-| 11 | Fix spec drift: `cow.weather.reload` and `set_param` still named in `a4-weather.md:308` and `weather-data.md:26`; A5 owes `SetHydrologyProvider` (two-argument, `weather-module.md:80`) | S | XS | — |
+| 11 | Fix spec drift: `cow.weather.reload` and `set_param` still named in `draoihexworldweather.md:308` and `weather-data.md:26`; A5 owes `SetHydrologyProvider` (two-argument, `weather-module.md:80`) | S | XS | — |
 | 12 | Terrain profile table (soil multiplier, orographic factor): defer until S-2.6 tuning evidence | S | S | Hydrology realism |
 | 13 | Decide who owns value ranges: DiaValueSchema or DiaData `AssetTypeDescriptor` | D | — | 5 |
 | 14 | Approve or reject hex search helpers in DiaPathfinding (Option E) | D | — | 19 |
@@ -447,7 +447,7 @@ Ordered. **D** = decision for you; **S** = spec work; **C** = code.
 ## 9. Sources
 
 - Code: `Cluiche/CoW/Shared/WorldGeneration/` (`TerrainRules.h/.cpp`, `BiomeTypes.cpp`, `BiomeClimate.cpp`, `WorldGenSession.cpp:319`), `Cluiche/Assets/CoW/Global/WorldGen/`
-- Specs: `docs/specs/applications/cow/systems/{s1-worldgeneration,a4-weather,a5-hydrology,a1-ecology,a1-populationtokens,a3-biomesuccession,s3-ecology,f3-worldassets,t1-worldsiminspector,t2-worlddataeditor,s35-worldsim,worldstep}/`
+- Specs: `docs/specs/applications/cow/systems/{worldgeneration,draoihexworldweather,draoihexworldhydrology,draoihexworldecology,draoihexworldecologyherds,draoihexworldecologysuccession,ecologytestbed,draoihexworldassetbundle,hexworldinspector,hexworldeditor,fullworldtestbed,worldstep}/`
 - Dia (§5b audit): DiaValueSchema, DiaCondition, DiaRules, DiaUtilityAI, DiaAttribute, DiaEconomy, DiaStateMachine, DiaBlackboard, DiaAIBudget, DiaObjective, DiaOrder, DiaHTN, DiaBehaviourTree, DiaTriggerScript, DiaSensor, DiaScalarField (+Inspector/VisualDebugger), DiaCellLayers, DiaCellHistory, CellField, DiaGridVisibility, DiaFlowField, DiaPathfinding, DiaGeometry2D, DiaEntitySpatial, DiaSteering, DiaAsset, DiaAssetCatalogue, DiaAssetRuntime, DiaJson, DiaSerializer, DiaSaveGame, DiaFileIO, DiaMessageBus, DiaSchemaBrowser, DiaStreams, DiaDeferredStep, DiaSimTime, DiaThreading, DiaObservation, DiaAutomation, DiaDebugServer, DiaCLI `validate` and `codegen`; `docs/specs/applications/dia/systems/diadata/`
 
 ## 10. Spec-6 resolutions (2026-11-18, user)

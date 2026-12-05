@@ -321,6 +321,18 @@
       "to": "hydrology_testbed_"
     },
     {
+      "from": "out/CoW/s26/",
+      "to": "out/CoW/hydrology_testbed/"
+    },
+    {
+      "regex": "(?<![A-Za-z0-9_.])s26\\.(?![0-9])",
+      "to": "hydrologytestbed."
+    },
+    {
+      "from": "s26",
+      "to": "hydrologytestbed"
+    },
+    {
       "from": "S35WorldSimModule",
       "to": "FullWorldTestbedModule"
     },
@@ -351,6 +363,22 @@
     {
       "regex": "(?<![A-Za-z0-9])s35_(?=[a-z])",
       "to": "full_world_testbed_"
+    },
+    {
+      "from": "out/CoW/s35/",
+      "to": "out/CoW/full_world_testbed/"
+    },
+    {
+      "regex": "(?<![A-Za-z0-9_.])s35\\.(?![0-9])",
+      "to": "fullworldtestbed."
+    },
+    {
+      "from": "s35",
+      "to": "fullworldtestbed"
+    },
+    {
+      "from": "s25",
+      "to": "weathertestbed"
     },
     {
       "from": "S3EcologyModule",

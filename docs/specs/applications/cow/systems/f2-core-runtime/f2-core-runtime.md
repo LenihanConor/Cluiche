@@ -8,7 +8,7 @@
 
 ## Summary
 
-F-2 Core Runtime is a CoW testbed stage that proves the runtime foundation every other testbed stands on: deterministic RNG architecture (8 independent streams), GameSpeedController integration (speed control, pause, time bands), save/load round-trip, and band resolver behavior (DiaAttribute Feature 7). Unlike F-1, most of what F-2 touches is already designed elsewhere (GameSpeedController, E1 Save/Load); F-2's new design surface is the testbed itself and the RNG stream architecture (8 named streams: WLD, A1, B4, B6, C1, C2, B5, C4).
+F-2 Core Runtime is a CoW testbed stage that proves the runtime foundation every other testbed stands on: deterministic RNG architecture (8 independent streams), GameSpeedController integration (speed control, pause, time bands), save/load round-trip, and band resolver behavior (DiaAttribute Feature 7). Unlike CoWTestbedHost, most of what F-2 touches is already designed elsewhere (GameSpeedController, E1 Save/Load); F-2's new design surface is the testbed itself and the RNG stream architecture (8 named streams: WLD, DraoiHexWorldEcology, B4, B6, C1, C2, B5, C4).
 
 This is a **dev-facing validation harness**, not player-facing gameplay, accessible from the debug menu like every other testbed. It runs **one story**: *save, reload, replay*. A scripted session is saved mid-way, the reference future is recorded, the save is reloaded and the same remainder replayed, and the two futures must be bit-identical. The six GDD tests (Tests 1-6) are retained as named **checks** that report pass/fail inside that story. `F2TestRunnerModule` runs the script as an internal phase state machine; `DiaAutomation` can trigger `RunScenario` and read results from outside.
 
@@ -17,7 +17,7 @@ This is a **dev-facing validation harness**, not player-facing gameplay, accessi
 CoW's 12 testbeds build on top of four foundation systems that must work correctly before any gameplay can be validated:
 
 1. **RNG determinism** — CoW's 8 gameplay systems need independent, serializable random streams that never cross-contaminate. Dia's current `Random.h` is a single global Mersenne Twister per thread — no multi-stream support, no serialization.
-2. **GameSpeedController wiring** — CoW's game speed system (speed presets, pause, modal nesting, time bands) must work on a live stage before S-1 to S-7 can build on it.
+2. **GameSpeedController wiring** — CoW's game speed system (speed presets, pause, modal nesting, time bands) must work on a live stage before World Generation to S-7 can build on it.
 3. **Save/load round-trip** — CoW's E1 integration (autosave, serialize/restore contract, atomic write) must prove RNG state + world state round-trips exactly.
 4. **Band resolver timing** — DiaAttribute Feature 7 (band-based initialization) must run exactly once per dragon record (on load or hatch), never re-resolve on live reads.
 
@@ -32,7 +32,7 @@ Without F-2, every subsequent testbed would discover foundation bugs late (S-4 D
 
 ## Non-Goals
 
-1. **Gameplay content** — No ecology, dragons, clans, or world generation (those are S-1 onward); F-2 uses minimal stub data only
+1. **Gameplay content** — No ecology, dragons, clans, or world generation (those are World Generation onward); F-2 uses minimal stub data only
 2. **Dia unit tests** — GoogleTest validates individual Dia systems; F-2 proves CoW's integration of multiple systems working together
 3. **Debug "force re-resolve" tool** — Rejected as scope creep (GDD F-2 decision 4); if wanted later, belongs in DragonDesign tooling (Phase 12)
 4. **Replay UI** — F-2 proves determinism makes replay *possible*, but a replay viewer is out of scope
@@ -54,11 +54,11 @@ Until dragon and decree systems exist, the script uses sim-only stub actions (sp
 
 ### RNG Stream Architecture
 
-**Built:** Dia's `RandomStreamManager` (DiaMaths/Core/RandomStreamManager.h) + CoW's `RandomStreamModule` (commit d0bb72ed). Manager owns multiple named `RandomStream` instances, each thread-safe with per-stream mutex. CoW module creates 8 streams (WLD, A1, B4, B6, C1, C2, B5, C4) with distinct seeds on startup.
+**Built:** Dia's `RandomStreamManager` (DiaMaths/Core/RandomStreamManager.h) + CoW's `RandomStreamModule` (commit d0bb72ed). Manager owns multiple named `RandomStream` instances, each thread-safe with per-stream mutex. CoW module creates 8 streams (WLD, DraoiHexWorldEcology, B4, B6, C1, C2, B5, C4) with distinct seeds on startup.
 
 **8 streams required:**
-- **WLD** — World generation (S-1)
-- **A1** — Ecology system
+- **WLD** — World generation (World Generation)
+- **DraoiHexWorldEcology** — Ecology system
 - **B4** — Dragon movement/pathfinding
 - **B6** — Dragon lifecycle (hatch, aging, death)
 - **C1** — Lineage/hearth reproduction
@@ -82,7 +82,7 @@ F-2 exercises these systems as-is; no redesign or extension work in F-2's scope 
 
 | Phase | Ticks | What happens | Checks raised |
 |---|---|---|---|
-| 0 Isolation | - | Draw interleaved from the 8 streams (A1, C4, A1, WLD, ...); compare each stream against drawing from it alone | **C1** |
+| 0 Isolation | - | Draw interleaved from the 8 streams (DraoiHexWorldEcology, C4, DraoiHexWorldEcology, WLD, ...); compare each stream against drawing from it alone | **C1** |
 | 1 Session | 0-500 | Scripted run: every speed preset, player pause, two nested modals (closing one must not resume), manual single-step while paused; each tick draws from the streams. Dragon record loaded via the band resolver | **C4** (inline transition assertions), **C6** (load path) |
 | 2 Save | 500 | `cow.save quick`; capture fingerprint F500 | - |
 | 3 Reference future | 500-1000 | Continue the session; capture fingerprint F1000 and the next 100 draws from each stream (800 values) | - |
@@ -130,7 +130,7 @@ F-2 exercises these systems as-is; no redesign or extension work in F-2's scope 
 ### UI
 
 - **TestRunnerPanel** — Shows scenario phases, 6 check rows, status, Run Scenario and speed/pause/step buttons
-  - Built with CoW's debug UI toolkit (same as F-1 Harness)
+  - Built with CoW's debug UI toolkit (same as CoWTestbedHost)
   - Displays pass/fail status, last result summary, elapsed time per phase
 
 ## Dependencies
@@ -196,7 +196,7 @@ Plan: @docs/specs/applications/cow/systems/f2-core-runtime/f2-core-runtime.plan.
 **Design source of truth:** `C:\GitHub\DesignDocs\COW\Output Docs\GDD\10_PrototypeStrategy\F2_CoreRuntime.md`
 
 **Architecture Decisions from GDD:**
-- Decision 1: One dedicated RNG stream per system (8 streams: WLD, A1, B4, B6, C1, C2, B5, C4)
+- Decision 1: One dedicated RNG stream per system (8 streams: WLD, DraoiHexWorldEcology, B4, B6, C1, C2, B5, C4)
 - Decision 2: RandomManager Dia-need (multi-stream + enforcement)
 - Decision 3: Band resolver runs once per dragon (load or hatch)
 - Decision 4: No debug "force re-resolve" command (rejected, scope creep)

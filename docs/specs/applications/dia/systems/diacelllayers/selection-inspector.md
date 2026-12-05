@@ -8,7 +8,7 @@
 
 ## Summary
 
-Shows what the selected cells look like across every layer. For a selection it gives, per layer, the count, minimum, mean and maximum with units (float layers) or counts per value (category layers), a 16-bin histogram of the active base layer, and a pinned selection A to compare against the current selection B with a delta column. For a single cell it shows exact values for every layer plus a details section that systems fill in (for example A1's change ledger). The same aggregates are available as a command, `cells.inspect`, which Feature 5's `cells.select.stats` query reuses.
+Shows what the selected cells look like across every layer. For a selection it gives, per layer, the count, minimum, mean and maximum with units (float layers) or counts per value (category layers), a 16-bin histogram of the active base layer, and a pinned selection A to compare against the current selection B with a delta column. For a single cell it shows exact values for every layer plus a details section that systems fill in (for example DraoiHexWorldEcology's change ledger). The same aggregates are available as a command, `cells.inspect`, which Feature 5's `cells.select.stats` query reuses.
 
 ## Problem
 
@@ -29,7 +29,7 @@ Seeing a region on the map answers "where"; the next question is "what are its n
 - Median, percentiles, weighted means or any statistic beyond count, min, mean, max, NaN count, histogram and category counts.
 - Whole-grid statistics with no selection (see Empty selection).
 - Editing values or applying them to the selection (systems do that with the selection view).
-- Time series of a selection (DiaCellHistory and T-1).
+- Time series of a selection (DiaCellHistory and HexWorldInspector).
 - More than one pinned selection.
 
 ## Architecture
@@ -98,7 +98,7 @@ cellDetails.Register(gridId, "Ecology", [this](uint32 cellIndex, CellDetailBuild
 |---|---|
 | `cells.inspect [group \| layerId … \| all]` | Returns the stats JSON for the selection: shown layers by default, the named group or layers, or every layer with `all`; includes the histogram, the pinned A and delta when pinned, and the single-cell table and details for one cell |
 
-The card shows the layer groups as accordions with per-layer rows (label with tooltip, count, min, mean, max, unit, plus a small bar for position in the range), category rows as counts, the histogram, compare columns, and the details section. Its JSON is added to the panel contract golden. Result JSON uses the schema keys, so Feature 5 and T-1 can label it.
+The card shows the layer groups as accordions with per-layer rows (label with tooltip, count, min, mean, max, unit, plus a small bar for position in the range), category rows as counts, the histogram, compare columns, and the details section. Its JSON is added to the panel contract golden. Result JSON uses the schema keys, so Feature 5 and HexWorldInspector can label it.
 
 ### Logging and observation
 
@@ -138,7 +138,7 @@ The card shows the layer groups as accordions with per-layer rows (label with to
 - **Test utilities** in `DiaCellLayers/Testing/`: layer fixtures with known values, stats assertion helpers, a stub detail provider.
 - **Panel contract golden** and page tests for the card.
 - **Perf:** all-cells aggregate over 20 layers at Large in Release.
-- **Visual gate:** S-3 testbed against the mockup.
+- **Visual gate:** EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
@@ -159,14 +159,14 @@ No conflicts.
 |---|---|---|
 | Features 1 and 2 | Registry, viewer, selection, `LayerReader` | Approved |
 | DiaValueSchema Features 1 and 3 | Labels, units, enum values, tooltips | Approved |
-| A1 Ecology | Registers the ledger details provider (A1 Feature 9) | Approved, not built |
+| DraoiHexWorldEcology | Registers the ledger details provider (DraoiHexWorldEcology Feature 9) | Approved, not built |
 | Feature 5 | Reuses the aggregator for `cells.select.stats` | Draft (TBD) |
 
 ## Open Design Questions
 
 1. **No select-all command.** Feature 2 has no `cells.select.all`, and an empty selection shows only a prompt. A box over the whole grid works, but a one-key select-all would be handy for whole-grid numbers. Consider adding `cells.select.all` to Feature 2; this spec does not depend on it.
 2. **Frozen compare and the layer set.** Freezing computes every registered layer once, which at Large with 128 layers is a visible but one-off cost. If it hitches, spread the freeze over a few frames.
-3. **Details sections and the 64-row cap.** The cap is a guess. Revisit when A1's ledger provider exists and shows how many rows it needs.
+3. **Details sections and the 64-row cap.** The cap is a guess. Revisit when DraoiHexWorldEcology's ledger provider exists and shows how many rows it needs.
 
 ## Status
 

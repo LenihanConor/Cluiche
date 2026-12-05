@@ -5,7 +5,7 @@
 
 **Gameplay Domains:** debug, spatial
 
-**Origin:** 2026-10-19 world-sim product review. The outcome is "a hex map with multiple layers I can see in debug, one at a time", plus multi-cell inspection. Before this, S-1, A4 and A1 each specced their own tile drawing, colour modes and single-cell inspector.
+**Origin:** 2026-10-19 world-sim product review. The outcome is "a hex map with multiple layers I can see in debug, one at a time", plus multi-cell inspection. Before this, World Generation, DraoiHexWorldWeather and DraoiHexWorldEcology each specced their own tile drawing, colour modes and single-cell inspector.
 
 **Mockup:** [mockups/cell-layer-viewer.html](mockups/cell-layer-viewer.html)
 **Mockup v2 (proposed 2026-12-04, PD-015 live-only cards):** [mockups/cell-layer-viewer-v2.html](mockups/cell-layer-viewer-v2.html) keeps the viewer live-only (layers, overlays, hover, selection, stats, live compare); history scrub and snapshots move to the Inspector. Awaiting user sign-off; the built viewer is unchanged until then.  
@@ -33,15 +33,15 @@ It draws with CellField. Nothing in it is game-specific: CoW registers terrain, 
 - Selection model: `CellSelection` (a cell set), the tools, query parsing and evaluation, pinned selection A.
 - Aggregates: per-layer stats for a selection, a histogram for the active layer (DEFERRED, amended 2026-12-04, audit), category counts.
 - DiaAPI commands for every action, so the panel, the console and the editor can all drive it.
-- DiaDebugServer topics and queries, so the World Sim Inspector can mirror layers and selection.
+- DiaDebugServer topics and queries, so the HexWorldInspector can mirror layers and selection.
 
 ## Non-Responsibilities
 
 - **Rendering.** CellField draws; DiaCellLayers decides what to draw.
 - **The meaning, label, unit and ramp of a value.** These come from DiaValueSchema (`ui.ramp`, `label`, `unit`, `description`).
 - **History.** DiaCellHistory records layers and asks the viewer to show past or delta values.
-- **Real map art.** Debug-grade only; game visuals (V-1) are separate.
-- **Editing cell values.** Systems keep their own edit commands (A1 `set_field`, paint); the viewer passes the selection to them.
+- **Real map art.** Debug-grade only; game visuals (StrategicMapTestbed) are separate.
+- **Editing cell values.** Systems keep their own edit commands (DraoiHexWorldEcology `set_field`, paint); the viewer passes the selection to them.
 
 ## Design
 
@@ -75,10 +75,10 @@ layers.RegisterOverlay(o);
 - **Base:** exactly one layer (radio). The default is the grid's first layer whose schema has `ui.default_base: true`. CoW uses Relief.
 - **Overlays:** any number (checkbox): wind arrows, region edges, sites, grid lines, selection outline.
 - **Overlays from the source specs:**
-  - A4's "any number of overlays on at once" now applies to its vector and marker overlays only.
-  - A4's scalar fields are base layers.
-  - S-1's `ColourMode` enum and A1's overlay list become registered layers.
-- **Hotkeys** (amended 2026-10-20, GDD fold-back): layer hotkeys come from each layer's schema `ui.hotkey` (one key, unique per grid). The viewer owns them and uses them in every testbed. A clash logs a Warning (`CEL`), and the later layer gets no hotkey. Testbeds never define their own layer hotkeys. The picker also numbers base layers 1–9 within the current group. Because the picker is shared, every registered layer appears in every testbed that loads its system: S-3 Living mode shows Ground Water too.
+  - DraoiHexWorldWeather's "any number of overlays on at once" now applies to its vector and marker overlays only.
+  - DraoiHexWorldWeather's scalar fields are base layers.
+  - World Generation's `ColourMode` enum and DraoiHexWorldEcology's overlay list become registered layers.
+- **Hotkeys** (amended 2026-10-20, GDD fold-back): layer hotkeys come from each layer's schema `ui.hotkey` (one key, unique per grid). The viewer owns them and uses them in every testbed. A clash logs a Warning (`CEL`), and the later layer gets no hotkey. Testbeds never define their own layer hotkeys. The picker also numbers base layers 1–9 within the current group. Because the picker is shared, every registered layer appears in every testbed that loads its system: EcologyTestbed Living mode shows Ground Water too.
 - **Legend:** a ramp with schema `min`–`max`, the unit and the "seen in view" range, or a list of category swatches. It is built from DiaValueSchema, so every surface shows the same colours.
 - **Tooltip on hover:** cell `(q, r)`, the base value with its unit, and the schema description (shared `renderValueTooltip`).
 
@@ -92,7 +92,7 @@ layers.RegisterOverlay(o);
 | Lasso | alt-drag | `cells.select.poly <q,r…>` |
 | Region / biome | pick from list, or ctrl-click a cell | `cells.select.category <layerId> <value>` (any category layer) |
 | Query | type an expression | `cells.select.query "<expr>"` |
-| Cell list | programmatic (editor inspectors, e.g. T-1 "show cells") | `cells.select.cells <q,r…>` |
+| Cell list | programmatic (editor inspectors, e.g. HexWorldInspector "show cells") | `cells.select.cells <q,r…>` |
 | Clear | Esc | `cells.select.clear` |
 
 - **Query language** (small, no scripting):
@@ -101,17 +101,17 @@ layers.RegisterOverlay(o);
   - joined with `and`, `or`, `not` and parentheses
   - Layer names are the registered ids or their short schema keys.
   - Errors return a message and leave the selection unchanged.
-- **Cell list** (added 2026-10-20, T-1 Navigation): `cells.select.cells` replaces the selection with exactly the listed cells. Out-of-bounds cells are ignored. The game enforces a size limit (set in Feature 2) and the result returns the accepted set, so callers can show "Selected N of M". Feature 2 may also consider applying a navigation plan (history view, selection, base layer) in one frame; this is a request from T-1, not a requirement.
+- **Cell list** (added 2026-10-20, HexWorldInspector Navigation): `cells.select.cells` replaces the selection with exactly the listed cells. Out-of-bounds cells are ignored. The game enforces a size limit (set in Feature 2) and the result returns the accepted set, so callers can show "Selected N of M". Feature 2 may also consider applying a navigation plan (history view, selection, base layer) in one frame; this is a request from HexWorldInspector, not a requirement.
 - **Picking:** screen → camera inverse → `HexTopology::CellFromPoint`. An out-of-bounds result is ignored.
 - **Pin and compare (CUT, amended 2026-12-04, audit; the Inspector does compare):** `cells.select.pin` stores the current selection as **A**. While A is pinned, the inspector shows A's stats beside the current selection's, plus a delta column.
-- **Hand-off to systems:** providers can read the current selection, e.g. so A1's paint can apply a value to the whole selection.
+- **Hand-off to systems:** providers can read the current selection, e.g. so DraoiHexWorldEcology's paint can apply a value to the whole selection.
 
 ### Selection inspector
 
 - **For every registered layer on the grid:** count, min, mean and max with units (i).
 - **For category layers:** counts per value.
 - **For the active base layer (DEFERRED, amended 2026-12-04, audit):** a histogram with 16 bins over the schema range.
-- **Single-cell selection:** the same table with exact values, plus a "details" slot that providers fill (e.g. A1's ledger and S-1's biome scores) through an optional `describeCell` callback.
+- **Single-cell selection:** the same table with exact values, plus a "details" slot that providers fill (e.g. DraoiHexWorldEcology's ledger and World Generation's biome scores) through an optional `describeCell` callback.
 
 Aggregates are computed on the provider's PU, on demand (when the selection or version changes), and are capped at one recompute per frame.
 
@@ -142,7 +142,7 @@ Aggregates are computed on the provider's PU, on demand (when the selection or v
 | 2 | Selection | `CellSelection`, click/shift/box/lasso/category/cell-list, commands (picking is built in Feature 1) | Approved | [selection.md](selection.md) |
 | 3 | Query | Expression parser and evaluator, `cells.select.query`, `cells.query.check` (preview), error reporting | Approved | [query.md](query.md) |
 | 4 | Selection inspector | Per-layer stats, category counts, histogram (deferred), pin A and compare (cut 2026-12-04, audit), `describeCell` slot, `cells.inspect` | Approved | [selection-inspector.md](selection-inspector.md) |
-| 5 | Editor mirror | `cells.view.state` topic, `cells.layer.values` and `cells.select.stats` queries (plus `cells.layer.list` and `cells.select.get`, selection hash), for the World Sim Inspector and the World Data Editor | Approved | [editor-mirror.md](editor-mirror.md) |
+| 5 | Editor mirror | `cells.view.state` topic, `cells.layer.values` and `cells.select.stats` queries (plus `cells.layer.list` and `cells.select.get`, selection hash), for the HexWorldInspector and the HexWorldEditor | Approved | [editor-mirror.md](editor-mirror.md) |
 | 6 | Streams migration | Remove the viewer mutex: mirror queries and viewer commands become sim-hosted, `debug.domain_state` reads a `FrameStream` snapshot, pointer queue loses its mutex, chunk limits to 1,000 | Approved | [streams-migration.md](streams-migration.md) |
 
 - **Build order:** 1 → 2 → 4 → 3 → 5. Feature 1 needs CellField Step 1 and DiaValueSchema Features 1 and 5 (ramps).
@@ -150,11 +150,11 @@ Aggregates are computed on the provider's PU, on demand (when the selection or v
 
 ## Consumer amendments (applied when Approved)
 
-- **S-1 F7 (layered-debug-rendering):** the tile layer and `ColourMode` become registered layers. Region edges, sites, grid and selection become overlays. `selectCell` becomes `cells.select.cell`.
-- **A4:** the seven scalar overlays become base layers and wind becomes an overlay. The "any number on" rule applies to overlays only.
-- **A1 F9:** the ecology overlays become layers. The inspector's single-cell view uses `describeCell` (ledger), and paint can apply to the selection.
-- **A3:** registers `succession.*` layers and emits transition and recovery events (amended 2026-10-19, consistency pass).
-- **S-2.5, S-3:** they host the viewer card. The per-system tile drawers are removed from their specs.
+- **World Generation F7 (layered-debug-rendering):** the tile layer and `ColourMode` become registered layers. Region edges, sites, grid and selection become overlays. `selectCell` becomes `cells.select.cell`.
+- **DraoiHexWorldWeather:** the seven scalar overlays become base layers and wind becomes an overlay. The "any number on" rule applies to overlays only.
+- **DraoiHexWorldEcology F9:** the ecology overlays become layers. The inspector's single-cell view uses `describeCell` (ledger), and paint can apply to the selection.
+- **DraoiHexWorldEcologySuccession:** registers `succession.*` layers and emits transition and recovery events (amended 2026-10-19, consistency pass).
+- **WeatherTestbed, EcologyTestbed:** they host the viewer card. The per-system tile drawers are removed from their specs.
 
 ## Dependencies
 
@@ -188,13 +188,13 @@ Aggregates are computed on the provider's PU, on demand (when the selection or v
   - Aggregates on known data (min, mean, max, histogram bins, category counts).
   - Pin and compare deltas.
 - **Panel contract golden:** the viewer card JSON.
-- **Visual gate:** the S-3 testbed against the mockup.
+- **Visual gate:** the EcologyTestbed against the mockup.
 - **Perf:** at Large, switching the base layer costs at most one read plus one upload. A selection aggregate over all cells and 20 layers takes ≤ 2 ms in Release.
 
 ## Resolved Decisions
 
 1. **Several grids: follow the base layer** (2026-10-19). The picker shows the layers of the active base layer's grid. A grid selector appears only when more than one grid is registered.
-2. **No arithmetic in queries in v1** (2026-10-19). Comparisons joined with `and`, `or` and `not` cover S-3's scenario checks. Arithmetic is added only when a scenario needs it.
+2. **No arithmetic in queries in v1** (2026-10-19). Comparisons joined with `and`, `or` and `not` cover EcologyTestbed's scenario checks. Arithmetic is added only when a scenario needs it.
 
 ## Status
 

@@ -5,7 +5,7 @@
 <title>Perf Inspector - CluicheEditor mockup (DiaObservation profiling amendment)</title>
 <!--
   MOCKUP ONLY. Inspector tier (CluicheEditor connected to the running game over DiaDebugServer): the view costs the game nothing.
-  Synthetic data, modelled on the S-1 card investigation of 2026-11-09 (numbers are the measured ones).
+  Synthetic data, modelled on the World Generation card investigation of 2026-11-09 (numbers are the measured ones).
   Interactive:
     - click a frame on any lane to select it (breakdown + cross-thread chain update)
     - flip module switches (A/B): the timeline re-simulates without that module
@@ -87,7 +87,7 @@ svg text { fill:#a0a0a0; font:10px 'Segoe UI'; }
 <div id="tip"></div>
 
 <script>
-// ---------- model (numbers from the 2026-11-09 S-1 investigation, Debug|x64) ----------
+// ---------- model (numbers from the 2026-11-09 World Generation investigation, Debug|x64) ----------
 const BUDGET = 33.3, N = 300, DT = 1000/30;
 const COL = { ui:'#569cd6', panel:'#c586c0', logs:'#f48771', input:'#808080', bridge:'#d7ba7d', kernel:'#6a9955',
               gen:'#4ec9b0', pack:'#ce9178', relay:'#dcdcaa', host:'#9cdcfe', stage:'#b5cea8', render:'#4fc1ff', ui3:'#c8c8c8' };

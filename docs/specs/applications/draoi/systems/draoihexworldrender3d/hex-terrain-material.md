@@ -89,7 +89,7 @@ It also defines `HexWorldStyle` (the parameter file that holds every number, emb
 | Outline | `outlineOn`, `outlineColour`, `outlineWidthPx`, `hoverColour`, `selectColour`, `selectWidthPx` |
 | Debug | `dataView` |
 
-Other `HexWorldStyle` groups belong to the other features and sit in the same `AttributeSet`: **Props and Particles** (Feature 3: scatter, sway, density gains; DiaBgfx3D `SpriteStyle`, `SwayParams` and `ParticleKindParams`; `SwayParams` split out 2026-11-24) and **Layers and Post** (Feature 4: `layers.*` toggles, DiaBgfx3D `CompositeParams` including `wobbleHz`). DiaBgfx3D's param structs are plain; `HexWorldMap` snapshots them from the style with `ParamBinding` each frame.
+Other `HexWorldStyle` groups belong to the other features and sit in the same `AttributeSet`: **Props and Particles** (Feature 3: scatter, sway, density gains; DiaBgfx3D `SpriteStyle`, `SwayParams` and `ParticleKindParams`; `SwayParams` split out 2026-11-24) and **Layers and Post** (Feature 4: `layers.*` toggles, DiaBgfx3D `CompositeParams` including `wobbleHz`). DiaBgfx3D's param structs are plain; `HexWorldRenderer3D` snapshots them from the style with `ParamBinding` each frame.
 
 The groups list the fields the prototype needs; the sidecar is the authoritative list, and any further look number found while building goes in as a field (goal 5), never as a shader literal.
 
@@ -120,7 +120,7 @@ Draoi/DraoiHexWorldRender3D/Shaders/
 12. **Neutral defaults.** The defaults render a readable map with no CoW data loaded (user taste check on a capture).
 13. **Prototype parity, through CoW.** With CoW's style and visuals files loaded (CoW Map Visual Data), a side-by-side capture against the approved prototype is signed off by the user. The GDD-number checks live in that CoW feature.
 14. **Data views.** Each view outputs its raw value in a documented colour mapping.
-15. **Performance (Debug, ballpark).** Fragment cost at 1080p is recorded (including the custom-slot branch). If Large with everything on misses 30 fps (GDD V-1 Test 7), a perf task is queued (cheaper noise, early water exit, a cached static layer), not silently accepted.
+15. **Performance (Debug, ballpark).** Fragment cost at 1080p is recorded (including the custom-slot branch). If Large with everything on misses 30 fps (GDD StrategicMapTestbed Test 7), a perf task is queued (cheaper noise, early water exit, a cached static layer), not silently accepted.
 16. **Observability.** Shader load failures log file and error (channel `HWR3D`); profile scope `HexTerrain.Material`; the style file hash is logged on `SetStyle`.
 17. **Live tweak, whole style.** Setting any `HexWorldStyle` field on the backing `AttributeSet` changes the next frame's output with no rebuild, shader reload or `SetStyle` call. A sweep test sets each field of the per-stratum tables, the per-flow-state tables and the custom-slot bindings in turn, and only that stratum, state or slot changes in the capture (no cross-talk). A scan test checks that the `hexterrain/` shaders contain no look literals outside a short allowlist of structural constants.
 18. **Succession fade.** Fade 0 renders the class palette and 1 the target palette (within 1/255); fade 0.5 is the channel-wise mean of the two palettes; the result is monotonic in `fade` per slot; a cell with `fade` 0 is byte-identical to a world with no fade data.

@@ -9,13 +9,13 @@
 
 E1 is CoW's save/load orchestration shell. It provides the `SaveLoadModule`, which owns DiaSaveGame's `SaveManager` and `SaveRegistry`, defines CoW's save directory layout and slot naming, exposes DiaAPI commands (`cow.save <slot>`, `cow.load <slot>`, `cow.save.list`), and executes saves/loads at the sim-frame boundary. E1 owns *when* and *how* saves happen in CoW; DiaSaveGame owns the serialization mechanism.
 
-**E1 does not decide what is saved.** The module ships empty. Each gameplay feature (GameSpeedController, RandomStreamModule, future A1/B/C/D systems) implements `ISaveable` and registers itself with `SaveLoadModule` in its own `DoStart`. E1 therefore has no dependency on the systems it saves, and nothing in it changes when a new participant lands. (Amended: previously E1 took GameSpeedController and RandomStreamModule in its constructor and owned their adapters. We do not yet know what A1/S-1/B/C will need to persist, so E1 is scoped to the shell.)
+**E1 does not decide what is saved.** The module ships empty. Each gameplay feature (GameSpeedController, RandomStreamModule, future DraoiHexWorldEcology/B/C/D systems) implements `ISaveable` and registers itself with `SaveLoadModule` in its own `DoStart`. E1 therefore has no dependency on the systems it saves, and nothing in it changes when a new participant lands. (Amended: previously E1 took GameSpeedController and RandomStreamModule in its constructor and owned their adapters. We do not yet know what DraoiHexWorldEcology/World Generation/B/C will need to persist, so E1 is scoped to the shell.)
 
 ## Problem
 
 CoW is a centuries-long simulation where:
 - The player must be able to save their progress at any time and resume exactly where they left off (deterministic replay)
-- Multiple systems need to persist state: GameSpeedController (day counter), RandomStreamModule (RNG stream state), future A1 ecology state, B-layer dragon data, C-layer clan data, etc.
+- Multiple systems need to persist state: GameSpeedController (day counter), RandomStreamModule (RNG stream state), future DraoiHexWorldEcology state, B-layer dragon data, C-layer clan data, etc.
 - Each system knows what data it needs to save, but no system should know about the others' save formats or orchestrate the overall save/load flow
 - Saves must be robust: if a save fails mid-write, the previous save must remain valid; if a load fails, the game must not be left in a half-loaded state
 - F-2 Core Runtime testbed needs to prove save/load round-trip: save at day N, load, verify day counter is exactly N and the simulation continues deterministically
@@ -132,9 +132,9 @@ DiaCellHistory's snapshots (`docs/specs/applications/dia/systems/diacellhistory/
 - **Failures.** A failed snapshot load is handled as any load: E1 aborts, logs the error and leaves the game unchanged. DiaCellHistory then leaves its history untouched.
 - **Restore ordering.** A snapshot restore uses the same rule as any load: `RestoreState` runs in the same frame as the DiaSimTime clock restore (see GameSpeedController participant above).
 
-### Read-only state capture (amended 2026-10-20, S-3.5 Regression)
+### Read-only state capture (amended 2026-10-20, FullWorldTestbed Regression)
 
-`SaveLoadModule` exposes `CaptureState()`, which returns each registered participant's id and the `Json::Value` it would write, in registration order, **without writing a slot** and without touching the slot count or disk. S-3.5's regression runner hashes this output to compare whole-world state between runs (system Resolved Decision 2). It runs at the frame boundary like a save, so no system is mid-tick, and it is a read: calling it never changes the game.
+`SaveLoadModule` exposes `CaptureState()`, which returns each registered participant's id and the `Json::Value` it would write, in registration order, **without writing a slot** and without touching the slot count or disk. FullWorldTestbed's regression runner hashes this output to compare whole-world state between runs (system Resolved Decision 2). It runs at the frame boundary like a save, so no system is mid-tick, and it is a read: calling it never changes the game.
 
 ### Participants (owned by other features)
 
@@ -142,7 +142,7 @@ E1 ships no `ISaveable` implementations. The features that own the state add the
 
 - **GameSpeedController**: day counter, sub-day accumulator (`acc_us`) and `preModalSpeedTier` (participant version 2; v1 saves with the day only still load). Speed tier, pause source and modal depth reset on load (A2 EC-03); `RestoreState` always resumes paused.
 - **RandomStreamModule**: master seed + per-stream state.
-- **Future (A1, S-1 world, B/C layers)**: decided when those systems are specced. Save granularity, format and size for the A1 world are open (see Open Design Questions).
+- **Future (DraoiHexWorldEcology, World Generation world, B/C layers)**: decided when those systems are specced. Save granularity, format and size for the DraoiHexWorldEcology world are open (see Open Design Questions).
 
 ### Bus Messages (deferred)
 
@@ -233,7 +233,7 @@ private:
 | 5 | RandomStream Serialization | Master seed + per-stream state, version 1 | Moved to RandomStreamModule's plan |
 | 6 | Snapshot Store Adapter | `ISnapshotStore` over E1 (snapshot namespace, deferral behind user save/load) plus read-only `CaptureState()`. Spec: [snapshot-store-adapter.md](snapshot-store-adapter.md) | Done |
 
-> **Note:** Features 1-2 are E1's build scope and ship as one unit. Features 4-5 are owned by the systems that hold the state and register through E1; F-2 Test 5 depends on them. Future systems (A1, B-layer, etc.) add their own participants as they land.
+> **Note:** Features 1-2 are E1's build scope and ship as one unit. Features 4-5 are owned by the systems that hold the state and register through E1; F-2 Test 5 depends on them. Future systems (DraoiHexWorldEcology, B-layer, etc.) add their own participants as they land.
 
 ## Inherited Binding Decisions
 
@@ -249,8 +249,8 @@ private:
 
 ## Open Design Questions
 
-0. **Save contents, granularity and format for the A1 world** — "Always full saves" and JSON hold for the day counter and RNG, but a 200x200-cell A1 world may not fit. S-1 already has its own JSON export/import, so whether the world lives inside the save or in a separate file is undecided.
-   - **Recommendation:** Leave open. These are `SaveConfig` choices, so the shell does not change. Decide when A1 is specced; S-7 is the stress point.
+0. **Save contents, granularity and format for the DraoiHexWorldEcology world** — "Always full saves" and JSON hold for the day counter and RNG, but a 200x200-cell DraoiHexWorldEcology world may not fit. World Generation already has its own JSON export/import, so whether the world lives inside the save or in a separate file is undecided.
+   - **Recommendation:** Leave open. These are `SaveConfig` choices, so the shell does not change. Decide when DraoiHexWorldEcology is specced; S-7 is the stress point.
 
 1. **Async I/O timing** — DiaSaveGame supports async I/O (serialize to buffer on sim thread, flush off-thread). Should E1 use it in F-2, or defer until S-7?
    - **Recommendation:** Defer. F-2 saves are small (< 1KB for GameSpeedController + RNG); sync I/O adds no perceptible latency. S-7 Endurance testbed (large saves, frequent autosaves) is where async pays off.
@@ -266,7 +266,7 @@ private:
 
 5. **Error handling on partial load** — If GameSpeedController deserializes successfully but RandomStream fails, should E1 abort the entire load or leave the game in a hybrid state?
    - **Recommendation:** Abort. DiaSaveGame's LoadResult returns on first failure; E1 logs the error and leaves the game unchanged. Partial loads create undefined state.
-   - **Amended (built 2026-10-14):** atomic load is only partly met. `ISaveable::Deserialize` returns `void` and `SaveManager::Load` restores participants one at a time with no validate step, so a failure *inside* a participant cannot be rolled back. `SaveLoadModule` pre-validates before calling `Load` (slot exists, file parses, manifest readable and engine-compatible) and leaves the game untouched on any of those failures. Participants skip a stream or field they cannot read, and log an error. Spec Test 11 (participant fails mid-load) is **not covered**. Closing the gap needs a `Validate(LoadContext&)` step on `ISaveable` (a Dia change), to be made when a participant with real failure modes lands (A1).
+   - **Amended (built 2026-10-14):** atomic load is only partly met. `ISaveable::Deserialize` returns `void` and `SaveManager::Load` restores participants one at a time with no validate step, so a failure *inside* a participant cannot be rolled back. `SaveLoadModule` pre-validates before calling `Load` (slot exists, file parses, manifest readable and engine-compatible) and leaves the game untouched on any of those failures. Participants skip a stream or field they cannot read, and log an error. Spec Test 11 (participant fails mid-load) is **not covered**. Closing the gap needs a `Validate(LoadContext&)` step on `ISaveable` (a Dia change), to be made when a participant with real failure modes lands (DraoiHexWorldEcology).
 
 ## Dependencies
 
@@ -278,7 +278,7 @@ private:
 
 **Required by:**
 - **F-2 Core Runtime testbed** (Test 5: Save/Load Round-Trip)
-- **All future testbeds** (S-1 through G-1 all assume saves work)
+- **All future testbeds** (World Generation through G-1 all assume saves work)
 - **V-3 UI** (slot picker UI depends on EnumerateSlots)
 - **S-7 Endurance** (history paging and long-run saves depend on robust save/load)
 

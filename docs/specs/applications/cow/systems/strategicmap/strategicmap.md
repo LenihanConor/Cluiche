@@ -1,7 +1,7 @@
 # System Spec: Strategic Map
 
 **Parent:** @docs/specs/applications/cow/cow.md
-**Testbed:** V-1 Tile Rendering (@docs/specs/applications/cow/systems/v1-tilerendering/v1-tilerendering.md)
+**Testbed:** StrategicMapTestbed (@docs/specs/applications/cow/systems/strategicmaptestbed/strategicmaptestbed.md)
 **Design source:**
 - `Output Docs/GDD/03_VisualBible/` (Locked 2026-07-18): AestheticStyleCore, ColourPaletteAndLighting, ShapeLanguageAndAnimation.
 - `09_TechnicalArt/TileRenderingPipeline.md` (Locked 2026-11-17). This spec replaces its *mechanism*; GDD fold-back owed.
@@ -13,10 +13,10 @@
 
 **Amendment 2026-11-23 (layer split, user).** DiaTerrainMap3D no longer exists. Three layers now share the map:
 - **Dia** owns generic techniques: DiaToonShading, the DiaBgfx3D features, DiaCellFieldBake.
-- **Draoi** owns the hex-world vocabulary: DraoiHexWorldRender3D (a plain library, `HexWorldMap`) and DraoiHexWorldRelief.
+- **Draoi** owns the hex-world vocabulary: DraoiHexWorldRender3D (a plain library, `HexWorldRenderer3D`) and DraoiHexWorldRelief.
 - **CoW (this system)** owns the look and all wiring: every number (GDD palette, season tints and names, strata ink and hatch, ecology bands, relief weights), the sim-to-channel adapter, CoW-only effects through the 4 custom slots (for example magic snow), and the module, streams, bake jobs, camera, commands, presets and capture that used to sit in DiaTerrainMap3D Feature 4 (now Feature 4 here).
 
-Where the text below says "DiaTerrainMap3D", read "DraoiHexWorldRender3D (`HexWorldMap`)". `TMAP-*` decision ids are unchanged and now live in the Draoi spec.
+Where the text below says "DiaTerrainMap3D", read "DraoiHexWorldRender3D (`HexWorldRenderer3D`)". `TMAP-*` decision ids are unchanged and now live in the Draoi spec.
 
 **Gameplay Domains:** rendering, camera
 
@@ -37,12 +37,12 @@ Layer 3+ icons, dragons and overlays sit on top and belong to other systems.
   - the ecology bands;
   - the prop set and placement rules;
   - the binding from each CoW simulation system to a DraoiHexWorldRender3D standard channel or custom slot;
-  - the render-side module that owns the `HexWorldMap`, runs the bake jobs and the map camera;
+  - the render-side module that owns the `HexWorldRenderer3D`, runs the bake jobs and the map camera;
   - the strategic camera;
   - the `cow.map.*` commands;
   - the style parameter file.
 
-It ships its own understand-and-tweak tools (testbed philosophy; tooling ships with it, user 2026-11-20). Every control the V-1 look-dev panel needs is a `cow.map.*` DiaAPI command.
+It ships its own understand-and-tweak tools (testbed philosophy; tooling ships with it, user 2026-11-20). Every control the StrategicMapTestbed look-dev panel needs is a `cow.map.*` DiaAPI command.
 
 ## Prototype Reference
 
@@ -80,9 +80,9 @@ The approved prototype (`docs/research/tile_renderin_art_pipeline/lookdev/`, use
 ## Non-Goals
 
 - **Simulation.**
-  - Fire spread is A1/A3's (natural ignition, BurnedAshland succession).
-  - Herds are A1 Population Tokens.
-  - Weather is A4's and water is A5's.
+  - Fire spread is DraoiHexWorldEcology/DraoiHexWorldEcologySuccession's (natural ignition, BurnedAshland succession).
+  - Herds are DraoiHexWorldEcology DraoiHexWorldEcologyHerds.
+  - Weather is DraoiHexWorldWeather's and water is DraoiHexWorldHydrology's.
   - The Strategic Map renders their published state only.
 - **Fog of war, territory and D3 consequence overlays.** These are V-2.
 - **Dragons, nests and icons.** These are V-3/S-4 and Layer 3.
@@ -94,30 +94,30 @@ The approved prototype (`docs/research/tile_renderin_art_pipeline/lookdev/`, use
 
 | Map channel (DraoiHexWorldRender3D) | Source | Until the source exists |
 |---|---|---|
-| Elevation, relief class, coast, lakes (surface), rivers (mask, flow), depth zone, latitude, temperature | S-1 world (built) | — |
-| Material class (biome) and visuals | S-1 Biome Registry (`biomes.json`) + this system's visual table | — |
-| Condition (health 0..1) | A1 ecology health index | V-1 stand-in driver |
-| Succession fade | A3 transition events (cross-fade the class over N weeks) | V-1 stand-in |
+| Elevation, relief class, coast, lakes (surface), rivers (mask, flow), depth zone, latitude, temperature | World Generation world (built) | — |
+| Material class (biome) and visuals | World Generation Biome Registry (`biomes.json`) + this system's visual table | — |
+| Condition (health 0..1) | DraoiHexWorldEcology health index | StrategicMapTestbed stand-in driver |
+| Succession fade | DraoiHexWorldEcologySuccession transition events (cross-fade the class over N weeks) | StrategicMapTestbed stand-in |
 | Season weights | Year clock from GameSpeedController day (cross-fade over the last 30% of each season) | — (clock is built) |
-| Weather (cloud, precipitation, snow fraction, gust) | A4 smoothed state (two snapshots blended by day) | V-1 storm-front stand-in |
-| Snow pack | A4 snow | Year-clock driver |
-| Water state (lake level, river flow state, flood, ice) | A5 | Year-clock driver ("living year") |
-| Events (burn front, scar) | A1/A3 fire state | V-1 fire CA stand-in |
-| Fauna sprites | A1 Population Tokens (herds); ambient birds are visual-only here | V-1 herd stand-in |
+| Weather (cloud, precipitation, snow fraction, gust) | DraoiHexWorldWeather smoothed state (two snapshots blended by day) | StrategicMapTestbed storm-front stand-in |
+| Snow pack | DraoiHexWorldWeather snow | Year-clock driver |
+| Water state (lake level, river flow state, flood, ice) | DraoiHexWorldHydrology | Year-clock driver ("living year") |
+| Events (burn front, scar) | DraoiHexWorldEcology/DraoiHexWorldEcologySuccession fire state | StrategicMapTestbed fire CA stand-in |
+| Fauna sprites | DraoiHexWorldEcology DraoiHexWorldEcologyHerds (herds); ambient birds are visual-only here | StrategicMapTestbed herd stand-in |
 
-Every source implements `IMapChannelSource`, so the V-1 stand-ins and the live systems are interchangeable. The renderer can't tell them apart. Sim state crosses to the render side as FrameStream snapshots, never shared memory.
+Every source implements `IMapChannelSource`, so the StrategicMapTestbed stand-ins and the live systems are interchangeable. The renderer can't tell them apart. Sim state crosses to the render side as FrameStream snapshots, never shared memory.
 
 ## Features
 
 | # | Feature | Summary | Spec | Status |
 |---|---|---|---|---|
 | 1 | Map Visual Data | Biome visual table keyed by Biome Registry ids: palette P/S/A, season callouts, ground marks, relief weights, prop sets; depth-zone ink and hatch; GDD season grade tokens; ecology bands. Schema'd files under `Global/Map/` | [map-visual-data.md](map-visual-data.md) | Approved 2026-11-24 |
-| 2 | Channel Binding | `IMapChannelSource`, S-1 binding, year clock, slots for A1/A3/A4/A5 (stand-ins provided by V-1) | [channel-binding.md](channel-binding.md) | Approved 2026-11-24 |
+| 2 | Channel Binding | `IMapChannelSource`, World Generation binding, year clock, slots for DraoiHexWorldEcology/DraoiHexWorldEcologySuccession/DraoiHexWorldWeather/DraoiHexWorldHydrology (stand-ins provided by StrategicMapTestbed) | [channel-binding.md](channel-binding.md) | Approved 2026-11-24 |
 | 3 | Props and Fauna Set | CoW palette-masked SVG props (Claude-authored first; Gemini only if needed through the asset forge) and placement rules; herd and bird sprites; cloud sprites | [props-and-fauna-set.md](props-and-fauna-set.md) | Approved 2026-11-24 |
 | 4 | StrategicMapModule and Camera | Render-side module; strategic camera (Orbit + zoom-dependent pitch, bounds); `cow.map.*` commands; style parameter file load/save/reload | [module-and-camera.md](module-and-camera.md) | Approved 2026-11-24 |
 | 5 | Presentation Presets | Tilt-shift, haze, sky, silhouettes, form lines, contours, boil: tuned defaults and named presets (strategic, cinematic, debug-flat) | [presentation-presets.md](presentation-presets.md) | Approved 2026-11-24 |
 
-Build order: 1 → 2 → 4 (first map on S-1 data), then 3 and 5. Each feature can only start once the DraoiHexWorldRender3D feature it uses exists.
+Build order: 1 → 2 → 4 (first map on World Generation data), then 3 and 5. Each feature can only start once the DraoiHexWorldRender3D feature it uses exists.
 
 ## Decisions
 
@@ -127,7 +127,7 @@ Build order: 1 → 2 → 4 (first map on S-1 data), then 3 and 5. Each feature c
 | SM-007 | CoW owns the look and all wiring; Draoi ships neutral defaults; CoW-only states use the custom slots, never a Draoi change (user 2026-11-23, layer split) | Accepted | Yes |
 | SM-002 | Replace the GDD's artist-authored 180-tile atlas (TileRenderingPipeline §1–4) with field-driven rendering; the Visual Bible look rules stand unchanged | Accepted | Yes |
 | SM-003 | Weather is rendered per cell (TileRenderingPipeline §7.2, per-cell emitters), never from a global state | Accepted | Yes |
-| SM-004 | Fire and herds are rendered from A1/A3 state; the Strategic Map does not simulate them | Accepted | Yes |
+| SM-004 | Fire and herds are rendered from DraoiHexWorldEcology/DraoiHexWorldEcologySuccession state; the Strategic Map does not simulate them | Accepted | Yes |
 | SM-005 | Look-dev tooling ships with the system: every control is a `cow.map.*` DiaAPI command and tuned values persist in a style parameter file (user 2026-11-20) | Accepted | Yes |
 | SM-006 | Biome visuals key off Biome Registry ids and tags, never the deleted `Biome` enum | Accepted | Yes |
 

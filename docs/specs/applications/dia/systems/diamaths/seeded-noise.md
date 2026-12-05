@@ -5,13 +5,13 @@
 
 **Gameplay Domains:** spatial, simulation
 
-**Need:** [dia-needs.md](../../../cow/dia-needs.md) #15 (CoW S-1 Terrain Generator; weather later).
+**Need:** [dia-needs.md](../../../cow/dia-needs.md) #15 (CoW World Generation Terrain Generator; weather later).
 
 ## Problem Statement
 
-Dia has no noise function (only `SmootherStep` in `Interpolation.h`). Procedural terrain, textures and variation all need smooth, repeatable noise. CoW's S-1 Terrain Generator needs it first (continent shape, mountain ridges, ruggedness, coastline warping), and A4 Weather later needs time-evolving fields.
+Dia has no noise function (only `SmootherStep` in `Interpolation.h`). Procedural terrain, textures and variation all need smooth, repeatable noise. CoW's World Generation Terrain Generator needs it first (continent shape, mountain ridges, ruggedness, coastline warping), and DraoiHexWorldWeather later needs time-evolving fields.
 
-The result must be **bit-identical** across runs, builds and machines, because S-1 guarantees "same seed, same world" and F-2 enforces registered RNG streams. So the noise cannot call `std::sin`/`std::fmod` in its lattice path or draw from a hidden global generator.
+The result must be **bit-identical** across runs, builds and machines, because World Generation guarantees "same seed, same world" and F-2 enforces registered RNG streams. So the noise cannot call `std::sin`/`std::fmod` in its lattice path or draw from a hidden global generator.
 
 ## Goals
 
@@ -136,7 +136,7 @@ Octave `i` has amplitude `a_i = gain^i` and frequency `frequency * lacunarity^i`
 
 Ridged and Warp follow the same flag.
 
-## Usage (S-1 Terrain Generator, for context)
+## Usage (World Generation Terrain Generator, for context)
 
 ```cpp
 const uint32_t seed = stream.NextUInt();                  // drawn once from the WLD RandomStream

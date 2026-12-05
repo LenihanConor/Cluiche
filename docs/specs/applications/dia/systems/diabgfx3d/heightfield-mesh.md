@@ -101,5 +101,5 @@ namespace Dia::Bgfx3D {
 | 4 | Frustum culling | AC 6 | Not Started | sonnet | |
 | 5 | `HeightAt` | AC 7 | Not Started | sonnet | |
 | 6 | Observability | AC 9 | Not Started | haiku | |
-| 7 | `Camera3D::ScreenToRay` and `Camera3D::WorldToScreen` (amendment 2026-11-24) | ray and round-trip ACs in the amendment | Not Started | sonnet | Draoi `HexWorldMap::ScreenToWorld` builds on this; `WorldToScreen` is for UI anchoring |
+| 7 | `Camera3D::ScreenToRay` and `Camera3D::WorldToScreen` (amendment 2026-11-24) | ray and round-trip ACs in the amendment | Not Started | sonnet | Draoi `HexWorldRenderer3D::ScreenToWorld` builds on this; `WorldToScreen` is for UI anchoring |
 | 8 | `RayHitHeightfield` over `HeightAt` (amendment 2026-11-24) | ray AC in the amendment, ramp and miss | Not Started | sonnet | after task 5 |

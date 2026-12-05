@@ -16,9 +16,9 @@ Feature 1 bakes any texel rectangle correctly. Feature 3 decides **how a real ga
 
 1. **Parallel bake of the whole world at load.** Split into tiles, run them on `IParallelExecutor`, write into one world-sized `BakedFields`. A serial executor is the oracle. A progress callback drives the load overlay ("Baking 40 of 90 tiles").
 2. **Resolution policy.** A default texels-per-unit per map size, derived from a memory budget, so Large fits.
-3. **Incremental rebake, double-buffered.** When a few cells change class (A3 succession) or an edit lands, rebake only the tiles they touch into a pending set, then swap them in at a frame boundary. The old data keeps drawing until the swap.
+3. **Incremental rebake, double-buffered.** When a few cells change class (DraoiHexWorldEcologySuccession succession) or an edit lands, rebake only the tiles they touch into a pending set, then swap them in at a frame boundary. The old data keeps drawing until the swap.
 4. **Tile post-pass hook.** A consumer registers post-passes that run on each tile after the bake, inside the same parallel and incremental paths (DraoiHexWorldRelief uses it for relief and rivers).
-5. **Measured.** Timing and memory metrics, and goldens on S-1 Small, Standard and Large.
+5. **Measured.** Timing and memory metrics, and goldens on World Generation Small, Standard and Large.
 
 ## Problem
 
@@ -34,7 +34,7 @@ Feature 1 bakes any texel rectangle correctly. Feature 3 decides **how a real ga
 3. **Incremental rebake** of only the tiles touched by changed cells, byte-identical to a full rebake.
 4. **Double buffering.** The live world is never modified while a rebake runs. A `Commit` swaps the new tiles in and reports the changed texel rectangle for upload.
 5. **A resolution policy** that returns texels per unit for a grid and a budget.
-6. **Goldens and metrics** on synthetic hex grids of Small, Standard and Large size (a builder in `DiaCellFieldBake/Testing/`; no CoW dependency). Goldens on the real S-1 presets live with the CoW consumer.
+6. **Goldens and metrics** on synthetic hex grids of Small, Standard and Large size (a builder in `DiaCellFieldBake/Testing/`; no CoW dependency). Goldens on the real World Generation presets live with the CoW consumer.
 7. **Post-pass hook** with influence radius, extra bytes per texel, and Begin/Commit/Discard callbacks so a post-pass's own arrays are double-buffered with the bake.
 8. **Rebake everything.** `RebakeAll` for a change that touches no cell but invalidates every tile (a `BakeParams` field such as warp amplitude, or a post-pass parameter). It is double-buffered like `RebakeBegin`. Bake and post-pass parameters are therefore live-tweakable attributes: the consumer binds them, coalesces edits while a slider drags, and uses a coarser `texelsPerUnit` for the preview (ODQ 2).
 
@@ -140,7 +140,7 @@ Influence of one cell on a texel is limited to: the texel's neighbourhood is the
 9. **Incremental does less.** Changing one cell rebakes at most the tiles overlapping its `AffectedRect`, asserted by a counter, and far fewer than all tiles on Large.
 10. **Double buffering.** Between `RebakeBegin` and `Commit`, `Fields()` is byte-identical to before. `Commit` returns the changed rectangle, and a texel outside it is unchanged. `DiscardPending` leaves the live world untouched. A second `RebakeBegin` before `Commit` merges.
 11. **Metrics.** `cfb.tiles_baked`, `cfb.resident_bytes`, `cfb.tile_bake_ms` (last), `cfb.rebake_ms`, `cfb.pending_tiles`; a log line per `BakeWorld` and per `RebakeBegin`.
-12. **Goldens.** Synthetic Small, Standard and Large sized hex grids × seeds 1–3, whole-world hash under the policy resolution, stored in a golden file with an update switch like `CellLayerGolden`. Goldens on the real S-1 presets (continental, highlands, archipelago, default) belong to the CoW consumer (Strategic Map), not this Dia module.
+12. **Goldens.** Synthetic Small, Standard and Large sized hex grids × seeds 1–3, whole-world hash under the policy resolution, stored in a golden file with an update switch like `CellLayerGolden`. Goldens on the real World Generation presets (continental, highlands, archipelago, default) belong to the CoW consumer (Strategic Map), not this Dia module.
 13. **Post-pass hook.** A test post-pass (writes a per-texel hash of its warped point into its own array and adds a constant to one scalar) gives byte-identical results serial versus parallel, in any tile order, and after incremental rebake versus full bake. Its `InfluenceRadius()` grows `AffectedRect`. Its array is unchanged between `RebakeBegin` and `Commit`, and `Discard` leaves it untouched. No registered pass leaves the output byte-identical to Feature 1 alone.
 14. **Timing (Debug, ballpark).** Whole-world bake time at each size, single worker and with the capped executor, is logged and recorded in the plan notes. No threshold gate (quick-and-dirty perf rule); a problem is queued as a perf task, not silently accepted.
 15. **Rebake all.** After changing `warpAmplitude` (and separately a test post-pass parameter), `RebakeAll` + `Commit` leaves `Fields()` byte-identical to a fresh `Bake` with the new parameters. Between `RebakeAll` and `Commit`, `Fields()` is unchanged; `DiscardPending` drops it; a `RebakeBegin` issued while it is pending merges into the same pending set.
@@ -173,6 +173,6 @@ Influence of one cell on a texel is limited to: the texel's neighbourhood is the
 | 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | AC 5, 8, 9 | Not Started | sonnet | |
 | 6 | `Commit`, `DiscardPending`, changed rect | AC 10 | Not Started | sonnet | |
 | 7 | Metrics and logs | AC 11 | Not Started | haiku | |
-| 8 | Synthetic-grid builder in `Testing/`, goldens (Small, Standard, Large sized) and timing notes | AC 12, 14 | Not Started | sonnet | real S-1 preset goldens go to the CoW consumer |
+| 8 | Synthetic-grid builder in `Testing/`, goldens (Small, Standard, Large sized) and timing notes | AC 12, 14 | Not Started | sonnet | real World Generation preset goldens go to the CoW consumer |
 | 9 | `ITilePostPass` hook through `BakeWorld`, `BakedWorld`, `AffectedRect` and the resolution policy | AC 13 | Not Started | sonnet | added 2026-11-23 (layer split) |
 | 10 | `BakedWorld::RebakeAll` | AC 15 | Not Started | sonnet | added 2026-11-24 (review); after tasks 5, 6 |

@@ -5,7 +5,7 @@
 
 **Gameplay Domains:** rendering
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md (browser prototype: `docs/research/tile_renderin_art_pipeline/lookdev/`)
-**First consumer:** CoW Strategic Map (@docs/specs/applications/cow/systems/strategicmap/strategicmap.md), proved by the V-1 testbed. **Credible second:** any hex strategy game that wants an illustrated world map without writing shaders.
+**First consumer:** CoW Strategic Map (@docs/specs/applications/cow/systems/strategicmap/strategicmap.md), proved by the StrategicMapTestbed. **Credible second:** any hex strategy game that wants an illustrated world map without writing shaders.
 
 **Layer split (2026-11-23, user).** This system was the Dia system DiaTerrainMap3D (Approved 2026-11-20). It is now split by layer:
 - **Dia, generic techniques:** DiaToonShading (@docs/specs/applications/dia/systems/diatoonshading/diatoonshading.md) for ink, hatch, toon light and colour treatments; DiaBgfx3D Feature E (@docs/specs/applications/dia/systems/diabgfx3d/heightfield-mesh.md) for the chunked heightfield; DiaCellFieldBake for cell-to-field baking; DiaBgfx3D A–D for targets, sprites, particles and post.
@@ -21,7 +21,7 @@ DraoiHexWorldRender3D draws a hex world as an illustrated, tilted 3D map from da
 
 No per-cell or per-state art is needed. A game with no artist still gets a beautiful, readable map, and every simulation channel shows through it (research 2026-11-20).
 
-It is a **plain library** (Draoi PD-012): no module, no streams, no commands, no PU affinity. The game's render-side module owns a `HexWorldMap` and calls it.
+It is a **plain library** (Draoi PD-012): no module, no streams, no commands, no PU affinity. The game's render-side module owns a `HexWorldRenderer3D` and calls it.
 
 **Dependency chain:**
 `DraoiHexWorldRender3D → DraoiHexWorld (grid, BiomeIndex, StratumIndex), DraoiHexWorldRelief (relief, river field), DiaCellFieldBake (fields, owner, margin, OwnerAt), DiaToonShading (techniques), DiaBgfx3D (A render targets and dynamic textures, B instanced sprites, C particles, D post stack, E heightfield mesh), DiaBgfx (BgfxTextureHandle, ShaderProgram), DiaCamera3D, DiaAttribute + DiaValueSchema, DiaObservation, DiaCore`
@@ -60,7 +60,7 @@ A game may also add to a standard channel (CoW can add magic snow into Snow if i
 - **Surface (Feature 1):** upload baked fields, relief and river field, per-cell class data, standard channels and custom slots to GPU textures; host the DiaBgfx3D heightfield mesh and skirt.
 - **Material (Feature 2):** compose DiaToonShading techniques into the hex terrain material: coast, lake shore and class-border ink weighted by stratum; hatching by stratum coverage; toon light and slope rock; snow; ocean, lake and ice; rivers by flow state; cloud shadow and wet ground; burn and scar; condition grade; season cross-fade; ground marks per class; custom slots; data views. Ships a neutral default style.
 - **Props and emitters (Feature 3):** deterministic class-rule scatter scaled by condition, dynamic sprite layers, channel-to-particle density, fixed-frequency sway.
-- **Assembly (Feature 4):** `HexWorldMap`, the library facade: owns the pieces, versioned channel uploads, draw order, data-view switch, picking helpers, bake-state query, logs, profile scopes and metrics.
+- **Assembly (Feature 4):** `HexWorldRenderer3D`, the library facade: owns the pieces, versioned channel uploads, draw order, data-view switch, picking helpers, bake-state query, logs, profile scopes and metrics.
 
 ## Non-Responsibilities
 
@@ -77,10 +77,10 @@ A game may also add to a standard channel (CoW can add magic snow into Snow if i
 
 ```
 Game render-side module (CoW StrategicMapModule)
-  ├─ world change ─▶ DiaCellFieldBake + DraoiHexWorldRelief ─▶ HexWorldMap::SetWorld
-  ├─ channel snapshot ─▶ HexWorldMap::UpdateChannel / UpdateCustomSlots (versioned)
-  ├─ style + visual table (parameter files) ─▶ HexWorldMap::SetStyle / SetVisuals
-  └─ per frame ─▶ HexWorldMap::Draw(camera, time)
+  ├─ world change ─▶ DiaCellFieldBake + DraoiHexWorldRelief ─▶ HexWorldRenderer3D::SetWorld
+  ├─ channel snapshot ─▶ HexWorldRenderer3D::UpdateChannel / UpdateCustomSlots (versioned)
+  ├─ style + visual table (parameter files) ─▶ HexWorldRenderer3D::SetStyle / SetVisuals
+  └─ per frame ─▶ HexWorldRenderer3D::Draw(camera, time)
                     ├─ DiaBgfx3D E heightfield + skirt, hex terrain material (DiaToonShading)
                     ├─ props / dynamic sprites ─▶ DiaBgfx3D B
                     ├─ precipitation / smoke ─▶ DiaBgfx3D C
@@ -92,7 +92,7 @@ Game render-side module (CoW StrategicMapModule)
 ```cpp
 namespace Draoi::HexWorldRender3D {
     enum class Channel : uint8_t { Condition, Weather, Snow, Water, Events };
-    class HexWorldMap {
+    class HexWorldRenderer3D {
     public:
         bool SetWorld(const Dia::CellFieldBake::BakedWorld&, const HexWorldRelief::ReliefFields&, const HexWorldVisuals&);
         void UpdateChannel(Channel, const float* valuesPerCell, uint32_t version);
@@ -112,7 +112,7 @@ namespace Draoi::HexWorldRender3D {
 | 1 | Hex Terrain Surface | Field, class, coast, relief and river textures from the bake; per-cell class data; standard channel and custom slot textures; hosts DiaBgfx3D E | [hex-terrain-surface.md](hex-terrain-surface.md) | Approved 2026-11-23 |
 | 2 | Hex Terrain Material | Composition of DiaToonShading techniques with hex vocabulary; custom slots; data views; Draoi shader root; neutral default style | [hex-terrain-material.md](hex-terrain-material.md) | Approved 2026-11-24 |
 | 3 | Map Props and Emitters | Deterministic class-rule scatter scaled by condition, dynamic sprite layers, per-cell density into particles, fixed-frequency sway (no prop boil) | [map-props-and-emitters.md](map-props-and-emitters.md) | Approved 2026-11-24 |
-| 4 | Map Assembly | `HexWorldMap` facade, versioned uploads, draw order, data-view switch, `ScreenToWorld`/`WorldToCell`, bake-state query, observability | [map-assembly.md](map-assembly.md) | Approved 2026-11-24 |
+| 4 | Map Assembly | `HexWorldRenderer3D` facade, versioned uploads, draw order, data-view switch, `ScreenToWorld`/`WorldToCell`, bake-state query, observability | [map-assembly.md](map-assembly.md) | Approved 2026-11-24 |
 
 Build order: DiaCellFieldBake 1 → DraoiHexWorldRelief → DiaBgfx3D A, E → DiaToonShading 1–4 → 1 → 2 → 4 (first visible map, hosted by CoW Strategic Map Feature 4). Then 3, once DiaBgfx3D B and C exist.
 
@@ -130,7 +130,7 @@ Build order: DiaCellFieldBake 1 → DraoiHexWorldRelief → DiaBgfx3D A, E → D
 | TMAP-008 | Superseded by TMAP-009 (was: 3-way split with the map as a Dia system) | Superseded | — |
 | TMAP-009 | Layer split: generic techniques → Dia (DiaToonShading, DiaBgfx3D E), hex-world vocabulary and material composition → this Draoi package, the look and all wiring → CoW (user 2026-11-23) | Accepted | Yes |
 | TMAP-010 | Hybrid channels: fixed standard channels that mirror Draoi sim outputs, plus 4 custom overlay slots bound to DiaToonShading techniques in the game's style file; no runtime shader generation (user 2026-11-23) | Accepted | Yes |
-| TMAP-011 | Plain library: no module, streams, commands or PU affinity; the game's render-side module owns a `HexWorldMap` (Draoi PD-012) | Accepted | Yes |
+| TMAP-011 | Plain library: no module, streams, commands or PU affinity; the game's render-side module owns a `HexWorldRenderer3D` (Draoi PD-012) | Accepted | Yes |
 | TMAP-012 | Draoi ships neutral defaults only; every GDD number lives in game data (user 2026-11-23) | Accepted | Yes |
 | TMAP-013 | `HexWorldStyle` and the scalar fields of `HexWorldVisuals` are live-tweakable attributes (`AttributeSet`, TOON-006); the library is touched on the render thread only, and the game's module marshals edits from other PUs over a stream (user 2026-11-24) | Accepted | Yes |
 
@@ -150,7 +150,7 @@ Build order: DiaCellFieldBake 1 → DraoiHexWorldRelief → DiaBgfx3D A, E → D
 
 - **GoogleTests:** channel upload round-trips and versioning; scatter determinism, condition scaling and no props on water; custom slot binding; `ScreenToWorld`/`WorldToCell` round-trip.
 - **Visual:** one headless capture per feature at a fixed world, camera and style, judged by the user (taste check, not a pixel gate). Captures are driven through the CoW module's capture command.
-- **Performance (Debug, ballpark):** frame time at Large with everything on. The target is 30 fps (GDD V-1 Test 7).
+- **Performance (Debug, ballpark):** frame time at Large with everything on. The target is 30 fps (GDD StrategicMapTestbed Test 7).
 
 ## Open Design Questions
 

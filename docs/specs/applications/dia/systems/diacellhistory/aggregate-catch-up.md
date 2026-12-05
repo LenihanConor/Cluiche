@@ -13,7 +13,7 @@ This feature makes the query always make progress and gives clients a cheap firs
 
 - a **layer cursor**: when one whole sample does not fit, the reply holds a slice of layers, and `next` carries `{ from, layerOffset }` (the same pattern `cells.history.cells` uses with `cellOffset`);
 - a **`groups` filter**: the client names the groups it wants (for example only `world`);
-- a **`stride`**: one output sample per window of N recorded samples, re-aggregated, so T-1 can draw a whole-run overview in a few round trips and fill detail afterwards.
+- a **`stride`**: one output sample per window of N recorded samples, re-aggregated, so HexWorldInspector can draw a whole-run overview in a few round trips and fill detail afterwards.
 
 The topic and the `dia.cell_history` file are unchanged.
 
@@ -80,7 +80,7 @@ Reply: the Feature 5 shape (`{ structure, from, count, samples, groupSizes, rows
 ## Test Strategy
 
 - **GoogleTests (TDD):** request validation; groups filter; layer slicing boundaries (a slice ends exactly at a layer boundary, a sample that fits whole, a single layer that alone is too big); reassembly equals single-shot; stride against a reference implementation, including partial last window and category layers; structure change mid-catch-up; backward compatibility for old request shapes; reply budget at the limit (`SetMaxReplyBytes` seam).
-- **Conformance fixtures:** add strided and sliced replies to `Dia/DiaCellHistory/Testing/Conformance/` so T-1's Vitest decoders use the same cases.
+- **Conformance fixtures:** add strided and sliced replies to `Dia/DiaCellHistory/Testing/Conformance/` so HexWorldInspector's Vitest decoders use the same cases.
 - **Perf:** query count and build time for the 2,000-sample 20 x 27 catch-up and the strided overview.
 - **Mutation check:** only on the stride arithmetic (min, max, weighted mean, window alignment).
 
@@ -104,13 +104,13 @@ No conflicts.
 |---|---|---|
 | Feature 5 (Export) | The query, encodings, `HistoryQueries`, conformance fixtures | Done |
 | Feature 1 (Recorder) | Aggregate store read API | Done |
-| T-1 Feature 1 and the live source | The consumer | Approved |
+| HexWorldInspector Feature 1 and the live source | The consumer | Approved |
 
 ## Design Decisions (resolved at spec time)
 
 1. **Structure changes restart the catch-up.** The cursor is an index (`layerOffset`), and a cursor whose `structure` hash differs from the recorder's current one returns "structure changed: restart the catch-up". A layer-id cursor was rejected: the client has to refetch `meta` after a structure change anyway.
-2. **Category layers under stride report the last sample's counts** (end-of-window state). Summed counts were rejected (different units from a single sample). Transitions inside a window are hidden in the overview; a client zooms in with `stride = 1`. Document this in the schema reference so T-1 labels the overview as end-of-window state.
-3. **Round-trip target: a world-only overview in 3 queries or fewer** (to be confirmed by measurement in the plan, which sets AC 12's number). T-1's live source always sends `groups: ["world"]` first (with a `stride` giving about 100 to 200 windows) and loads other groups and `stride = 1` detail lazily per visible layer. No server-side default for `groups`: the request's meaning does not change. The full-detail catch-up is not covered by the target.
+2. **Category layers under stride report the last sample's counts** (end-of-window state). Summed counts were rejected (different units from a single sample). Transitions inside a window are hidden in the overview; a client zooms in with `stride = 1`. Document this in the schema reference so HexWorldInspector labels the overview as end-of-window state.
+3. **Round-trip target: a world-only overview in 3 queries or fewer** (to be confirmed by measurement in the plan, which sets AC 12's number). HexWorldInspector's live source always sends `groups: ["world"]` first (with a `stride` giving about 100 to 200 windows) and loads other groups and `stride = 1` detail lazily per visible layer. No server-side default for `groups`: the request's meaning does not change. The full-detail catch-up is not covered by the target.
 
 ## Open Design Questions
 

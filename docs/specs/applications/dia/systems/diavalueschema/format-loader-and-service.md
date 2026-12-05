@@ -10,7 +10,7 @@ The foundation of DiaValueSchema. It defines the `dia.value_schema` sidecar file
 
 ## Problem
 
-Nothing describes values today: panel controls carry only `{key, label, min, max, step, value}`, metrics have only a name, and entity fields have ranges but no explanations. Every later feature, and DiaCellLayers, DiaCellHistory, T-1 and T-2, needs one registry to ask "what is this value?". This feature builds that registry and the file format that fills it, with no UI and no CLI.
+Nothing describes values today: panel controls carry only `{key, label, min, max, step, value}`, metrics have only a name, and entity fields have ranges but no explanations. Every later feature, and DiaCellLayers, DiaCellHistory, HexWorldInspector and HexWorldEditor, needs one registry to ask "what is this value?". This feature builds that registry and the file format that fills it, with no UI and no CLI.
 
 ## Goals
 
@@ -53,9 +53,9 @@ No STL in public APIs (PD-004); `ValueInfo` lists use DiaCore containers.
 | `kind: event` | event type, e.g. `cow.drought`, `cow.ecology.cause` | Describes a DiaCellHistory event type |
 | `payload` | `[{ "name", "type", "description", "unit"? }]` | Fields an event carries (for example `group`, `layer`, `cause`, `delta`, `cells`) |
 | `vocabulary` | `[{ "id", "label", "description", "unit"? }]` | Named values a payload field draws from (for example cause ids) |
-| `ui.colour`, `ui.glyph` | colour string, short glyph name | How the event is drawn (T-1 markers) |
+| `ui.colour`, `ui.glyph` | colour string, short glyph name | How the event is drawn (HexWorldInspector markers) |
 | Enum value `colour` | `values: [{id, label, description, colour?}]` | Optional palette colour per enum value |
-| `type: "map"` | `keyRef: "<format>/<record path>"`, `valueType: float \| int \| bool \| string \| enum`, plus the usual `min`, `max`, `unit` for the values | An object whose keys must be ids from another format's records and whose values have one type and range (for example a species' biome `affinity`). Added 2026-10-20 for T-2 Feature 2 |
+| `type: "map"` | `keyRef: "<format>/<record path>"`, `valueType: float \| int \| bool \| string \| enum`, plus the usual `min`, `max`, `unit` for the values | An object whose keys must be ids from another format's records and whose values have one type and range (for example a species' biome `affinity`). Added 2026-10-20 for HexWorldEditor Feature 2 |
 
 - **Enum colours.** A value without a `colour` is assigned from the `categorical.12` ramp by value order, so a category layer always has a palette. (The ramp library itself is Feature 5; until then the loader uses a built-in 12-colour list.)
 - **`ui` and `history` blocks are open.** The loader keeps any keys they contain (stored as JSON values), so other specs can add keys (`hotkey`, `group`, `delta_ramp`, `track`, `history.group`, `history.aggregate`) without a loader change. Unknown keys are logged once as a Warning on channel `VSC`, naming the file and key.
@@ -158,8 +158,8 @@ No conflicts.
 
 ## Open Design Questions
 
-1. **Runtime reload.** A1 has `cow.ecology.reload_data` and T-2 has "Reload in game", which re-read data files. Schemas are published as an immutable snapshot, so a reload would swap the whole snapshot. Decide in Feature 3 or when T-2 needs it whether v1 needs a `Reload()` (re-run the load, publish a new snapshot, consumers re-read), or whether restarting the app after a schema edit is acceptable.
-2. **Memory and start-up cost.** Hundreds of entries with descriptions are small, but F-3's many formats could reach thousands. Measure load time and memory when CoW's schemas exist, and add an on-demand per-format load if the start-up cost is visible.
+1. **Runtime reload.** DraoiHexWorldEcology has `cow.ecology.reload_data` and HexWorldEditor has "Reload in game", which re-read data files. Schemas are published as an immutable snapshot, so a reload would swap the whole snapshot. Decide in Feature 3 or when HexWorldEditor needs it whether v1 needs a `Reload()` (re-run the load, publish a new snapshot, consumers re-read), or whether restarting the app after a schema edit is acceptable.
+2. **Memory and start-up cost.** Hundreds of entries with descriptions are small, but DraoiHexWorldAssetBundle's many formats could reach thousands. Measure load time and memory when CoW's schemas exist, and add an on-demand per-format load if the start-up cost is visible.
 3. **Hash-collision policy.** Rejecting the second key is safe but surprising. If a real collision ever happens, a longer key hash may be needed; unlikely for CRC32 at this scale, but the Error tells us immediately.
 
 ## Status

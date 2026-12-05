@@ -22,4 +22,4 @@ Decisions (user, 2026-10-14): RandomStream persists as seed + draw count, replay
 | Metrics | `cow.saveload.saves/save_failures/loads/load_failures`. Suggest: save/load duration and slot size gauges, RNG draw-count gauges (S-7 Endurance will care) |
 | Health | None. Suggest a `SaveLoadHealthReporter`: Degraded after a failed save/load, Failing if the save directory cannot be created |
 
-Open items: live smoke of `cow_main.diaapp` (no headless launch for CoW); `ISaveable::Validate` for true atomic load (before A1); 64 KB `SaveManager` buffer.
+Open items: live smoke of `cow_main.diaapp` (no headless launch for CoW); `ISaveable::Validate` for true atomic load (before DraoiHexWorldEcology); 64 KB `SaveManager` buffer.

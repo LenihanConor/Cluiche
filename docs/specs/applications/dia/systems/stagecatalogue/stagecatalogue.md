@@ -38,7 +38,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 - **Drawing the menu.** `BootMenuModule` stays in CluicheGameBaseline and becomes a view over the catalogue snapshot (layer rule: the wiring and the UI stay in the application layer).
 - **Deciding what a stage's result is.** Stages (or a game's test runner) report results; the catalogue only stores and shows them.
 - **Test playlists, run history, readiness checks, recent and favourite stages.** These are deferred (backlog row). The results file is designed so history can be added later without changing the format.
-- **Scenario files.** CoW-Shared `.scenario.json` (S-2.5 Feature 4) are game content. A CoW preset may name a scenario through ordinary module config, but the catalogue does not know about them.
+- **Scenario files.** CoW-Shared `.scenario.json` (WeatherTestbed Feature 4) are game content. A CoW preset may name a scenario through ordinary module config, but the catalogue does not know about them.
 - **Arbitrary key-value metadata.** Rejected 2026-11-18. Each new field must name a consumer.
 - **Changing stage transitions or flow.** Boot's `transitions` stays the source of which stages exist and in what order.
 
@@ -83,7 +83,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
       }
     }
   ],
-  "proves": ["docs/specs/applications/cow/systems/s1-worldgeneration/s1-worldgeneration.md"],
+  "proves": ["docs/specs/applications/cow/systems/worldgeneration/worldgeneration.md"],
   "config": { "path_aliases": { "stage_root": "." } }
 }
 ```
@@ -97,7 +97,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 ### Kind vocabulary
 
 - `showcase`: something to show a person (a demo scene, front end, a playable slice).
-- `tool`: an interactive testbed for understanding or tuning a system (S-1, S-2.5, S-3...).
+- `tool`: an interactive testbed for understanding or tuning a system (World Generation, WeatherTestbed, EcologyTestbed...).
 - `test`: has a pass/fail result (E2E stages and runner-driven stages).
 - A stage may carry several kinds. The menu lists it **under every kind it has** (user decision 2026-11-18).
 - The vocabulary is a constant in DiaGame (`StageKinds`) and is mirrored in the Python validator from one exported list, so the two cannot drift.
@@ -182,7 +182,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 | # | Feature | Notes | Status | Spec |
 |---|---|---|---|---|
 | 1 | Catalogue, tags and results | `.diastage` `tags`/`description` + serializer + validator; `StageKinds` + `stage_kinds.json`; pure `StageCatalogue` + loader (C++ and Python, shared fixtures); `StageCatalogueModule` (MainPU): results store, `stage_results.json` (merge-before-write), `StageResult` EventStream in, snapshot FrameStream out, `stages.list/get/results`; CluicheTest `TestResultReporterModule` (SimPU) + CoW F2 runner send results; tag all stages; `dia stages`; `dia docs stage-registry`. Menu unchanged. AD-001 sign-off | Approved | [catalogue-and-results.md](catalogue-and-results.md) |
-| 2 | Launch presets | `presets` (stage-scoped module instances only); `ManifestComposerV2` reads them; `Module::OnStageLaunch` + `TransitionTo(stage, preset)` + `SetInitialLaunch` (AD-001 sign-off); nav request and automation hold carry a preset; `stages.launch` over a MainPU → SimPU stream; menu preset sub-rows; `dia run/launch --stage --preset`; S-1 `WorldGenerationModule` adopts first | Approved | [launch-presets.md](launch-presets.md) |
+| 2 | Launch presets | `presets` (stage-scoped module instances only); `ManifestComposerV2` reads them; `Module::OnStageLaunch` + `TransitionTo(stage, preset)` + `SetInitialLaunch` (AD-001 sign-off); nav request and automation hold carry a preset; `stages.launch` over a MainPU → SimPU stream; menu preset sub-rows; `dia run/launch --stage --preset`; World Generation `WorldGenerationModule` adopts first | Approved | [launch-presets.md](launch-presets.md) |
 | 3 | `proves` traceability | `proves` (spec paths) + validation; `**Testbed:** required` opt-in; `dia check stage-proves` (broken links exit 1, `--strict` for unproven) + report; registry column; precommit hook; CoW adoption baseline | Approved | [proves-traceability.md](proves-traceability.md) |
 | 4 | Boot menu view | **Mockup gate first.** `BootMenuModule` rebuilt on the snapshot: kind groups, multi-group rows, chips (AND), search, descriptions, badges on `test` only, Tests collapsed with rollup, fallback flat list; `StageStatusModule` + `TestStatusBridgeModule` retired (split out of Feature 1, user decision 2026-11-18) | Approved | [boot-menu-view.md](boot-menu-view.md) |
 

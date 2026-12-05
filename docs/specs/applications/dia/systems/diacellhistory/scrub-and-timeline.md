@@ -86,7 +86,7 @@ Results are JSON: `{ ok, mode, sample, label }`. An out-of-range sample, an unkn
 - **Hover, query, inspector, `cells.layer.values`:** all read through `LayerReader`, so they show the viewed sample's values. Hover shows a "sample N" badge.
 - **Selection** is unchanged by scrubbing.
 - **Banner:** the viewer card shows "Viewing sample N (label) — not live" with a Back to live button whenever the view is not live.
-- **Editing by systems:** edit commands that change the live simulation (for example A1's paint) should refuse while the view is not live. The registry service exposes `IsLive()` for this; the check lives in the system, not in Dia.
+- **Editing by systems:** edit commands that change the live simulation (for example DraoiHexWorldEcology's paint) should refuse while the view is not live. The registry service exposes `IsLive()` for this; the check lives in the system, not in Dia.
 
 ### Timeline card
 
@@ -145,8 +145,8 @@ DiaCellLayers Feature 5's topic carries `history`: `null` when no source is inst
 - **Test utilities** in `DiaCellHistory/Testing/`: a recorder pre-filled with fixture samples, a fake view value source, a timeline assertion helper.
 - **Panel contract golden** and page tests for the timeline card.
 - **Perf:** view change at Large (one read, one upload); timeline rebuild with 2,080 samples.
-- **CoW proof (S-3, from the system spec):** scrub to year 5 and see the recorded map.
-- **Visual gate:** S-3 testbed against the mockup.
+- **CoW proof (EcologyTestbed, from the system spec):** scrub to year 5 and see the recorded map.
+- **Visual gate:** EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
@@ -171,11 +171,11 @@ No conflicts.
 | DiaCellLayers Features 1 and 2 | Viewer, `LayerReader`, the hook (amended here) | Approved, not built |
 | DiaCellLayers Feature 5 | `history` field in `cells.view.state` | Approved, not built |
 | DiaValueSchema Feature 1 | Event colours | Approved |
-| A1 Ecology | Should refuse paint while not live | Approved, not built (consumer rule) |
+| DraoiHexWorldEcology | Should refuse paint while not live | Approved, not built (consumer rule) |
 
 ## Open Design Questions
 
-1. **Edits while scrubbed.** Dia can only expose `IsLive()`; each system's edit command must check it. A1's Feature 9 (paint, `set_field`) and S-1's panel should refuse while the view is not live. Add the rule to those specs when they are planned.
+1. **Edits while scrubbed.** Dia can only expose `IsLive()`; each system's edit command must check it. DraoiHexWorldEcology's Feature 9 (paint, `set_field`) and World Generation's panel should refuse while the view is not live. Add the rule to those specs when they are planned.
 2. **Bucket size on long runs.** With 2,080+ samples the slider and event density are bucketed to the card's pixel width. Choose the bucket rule (fixed count of 256 versus pixel-based) when the card is built and check events don't hide at coarse zoom.
 3. **Viewing a sample while a tracked layer set changes.** Tracking a layer at sample 100 while viewing sample 40 gives that layer no data at 40. The banner explains it; check it reads clearly in a real session.
 

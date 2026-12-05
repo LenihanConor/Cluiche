@@ -3,7 +3,7 @@
 <!-- boot-menu v2 (2026-12-04): live-only lens (user 2026-12-04), refines PD-015. v1 (boot-menu.html) stays as the approved reference.
   Added: content choice now lives at launch. Preset sub-rows may carry a content id and a scenario id (chips), taken from the stage's
   .diastage presets, not from a file picker; a preset detail panel shows the exact .diastage data and the launch request.
-  Added stage: S26RiversFloodsTestbedStage with four presets. Scripted/Coupled is a preset value: both modes run the same modules and differ only in World Step order, so PD-010 allows a preset.
+  Added stage: HydrologyTestbedRiversFloodsTestbedStage with four presets. Scripted/Coupled is a preset value: both modes run the same modules and differ only in World Step order, so PD-010 allows a preset.
   Unchanged: grouping, chips, search, results badges, fallback, keyboard. --><meta charset="UTF-8"><title>Stage Catalogue - Boot Menu Mockup v2 (launch presets carry content and scenario)</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -44,7 +44,7 @@ pre{background:#1f1f30;border:1px solid #4a4a6a;padding:6px;font-size:11px;white
  <h3>Mockup controls (not part of the menu)</h3>
  <div>Game: <button onclick="setGame('cow')">CoW</button><button onclick="setGame('ct')">CluicheTest</button></div>
  <h3>Launch preset detail</h3>
- <div id="pd" class="note">Click a preset sub-row (for example under S26 Rivers &amp; Floods) to see the .diastage data it came from.</div>
+ <div id="pd" class="note">Click a preset sub-row (for example under HydrologyTestbed Rivers &amp; Floods) to see the .diastage data it came from.</div>
  <h3>States</h3>
  <label><input type="checkbox" id="fb" onchange="render()"> Fallback (no snapshot within 2 s)</label>
  <label><input type="checkbox" id="exp" onchange="resetCollapse()"> Open Q1: <code>expanded_groups</code> includes Tests</label>
@@ -64,11 +64,11 @@ const DATA={
   {n:'FrontEnd',t:['showcase'],d:'Front end and title screen stub'},
   {n:'S1WorldGenerationTestbedStage',t:['tool','worldgen'],d:'Terrain, biome and region debug panel: live sliders, regenerate and per-layer views (authoring is in CluicheEditor)',
    p:[{n:'alpine42',d:'Alpine-heavy Small world, seed 42'},{n:'archipelago7',d:'Archipelago, Standard, seed 7'}]},
-  {n:'S26RiversFloodsTestbedStage',t:['tool','hydrology'],d:'S26 Rivers & Floods: live river, flood and lake cards over the running world. Mode (Scripted or Coupled) is a preset value; both run the same modules',
+  {n:'HydrologyTestbedRiversFloodsTestbedStage',t:['tool','hydrology'],d:'HydrologyTestbed HydrologyTestbed: live river, flood and lake cards over the running world. Mode (Scripted or Coupled) is a preset value; both run the same modules',
    p:[{n:'scripted_coast_range_standard',d:'Scripted mode, standard coast range, no scenario',content:'coast_range_standard'},
-      {n:'coupled_coast_range_standard',d:'Coupled mode (A4 drives water), standard coast range',content:'coast_range_standard'},
-      {n:'scripted_t2_shrink',d:'Scripted mode, rivers shrink scenario on the standard coast range',content:'coast_range_standard',scen:'s26_t2_rivers_shrink'},
-      {n:'coupled_t8_weather',d:'Coupled mode, weather drives water scenario on the small coast range',content:'coast_range_small',scen:'s26_t8_weather_drives_water'}]},
+      {n:'coupled_coast_range_standard',d:'Coupled mode (DraoiHexWorldWeather drives water), standard coast range',content:'coast_range_standard'},
+      {n:'scripted_t2_shrink',d:'Scripted mode, rivers shrink scenario on the standard coast range',content:'coast_range_standard',scen:'hydrology_testbed_t2_rivers_shrink'},
+      {n:'coupled_t8_weather',d:'Coupled mode, weather drives water scenario on the small coast range',content:'coast_range_small',scen:'hydrology_testbed_t8_weather_drives_water'}]},
   {n:'F2CoreRuntime',t:['test'],d:'F-2 core runtime checks',r:['ok','PASS']},
   {n:'LegacyScratchStage',t:[],d:'Untagged stage: lands in Other'}]},
  ct:{title:'CluicheTest - Boot Menu',stages:[

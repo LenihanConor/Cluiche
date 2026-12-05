@@ -5,7 +5,7 @@
 
 **Gameplay Domains:** debug, tools
 
-**Origin:** 2026-10-19 world-sim product review. The user asked for "more explanation (tool tips, etc.) on each value", in the testbeds, the inspector and the editor. **First consumer:** CoW (F-3 World Assets files, A1/A4 fields and metrics). **Mockup:** @docs/specs/applications/cow/systems/f3-worldassets/mockups/field-schema-tooltips.html
+**Origin:** 2026-10-19 world-sim product review. The user asked for "more explanation (tool tips, etc.) on each value", in the testbeds, the inspector and the editor. **First consumer:** CoW (DraoiHexWorldAssetBundle files, DraoiHexWorldEcology/DraoiHexWorldWeather fields and metrics). **Mockup:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/mockups/field-schema-tooltips.html
 
 ## Purpose
 
@@ -38,9 +38,9 @@ Nothing like this exists today:
 ## Non-Responsibilities
 
 - **The meaning of values.** Each system writes its own schema entries; CoW writes CoW's.
-- **Loading the data files themselves.** F-3 and each system load the values; DiaValueSchema only describes them.
+- **Loading the data files themselves.** DraoiHexWorldAssetBundle and each system load the values; DiaValueSchema only describes them.
 - **Localisation.** v1 is English text. A later `locale` key is possible, but nothing is designed for it now.
-- **Editor UI.** The CoW World Data Editor and World Sim Inspector consume the schema; they are specced separately.
+- **Editor UI.** The CoW HexWorldEditor and HexWorldInspector consume the schema; they are specced separately.
 
 ## Design
 
@@ -94,7 +94,7 @@ At runtime all five end up in one `ValueSchemaRegistry`, so consumers never care
       "description": "Plant cover in the cell, from bare (0) to full canopy (1).",
       "hint": "Below 0.2 herbivores start to starve; above 0.8 forest can establish.",
       "unit": "fraction", "type": "float", "min": 0, "max": 1,
-      "source": "A1 step 6 (producers)",
+      "source": "DraoiHexWorldEcology step 6 (producers)",
       "ui": { "ramp": "sequential.green", "layer": "ecology.producers_total" }, "history": { "track": true }
     }
   ]
@@ -106,7 +106,7 @@ At runtime all five end up in one `ValueSchemaRegistry`, so consumers never care
 | Key | Required | Notes |
 |---|---|---|
 | `key` | yes | A dotted path into the data file, or a field name. Unique within `for`. The full key is `<for>/<key>` (StringCRC). |
-| `kind` | yes | `parameter`, `field`, `metric`, `arg`, `command` (one per DiaAPI command, with its description and owner; added 2026-10-20 for the T-2 scenario editor), `event`, or `component_field` (Feature 7) |
+| `kind` | yes | `parameter`, `field`, `metric`, `arg`, `command` (one per DiaAPI command, with its description and owner; added 2026-10-20 for the HexWorldEditor scenario editor), `event`, or `component_field` (Feature 7) |
 | `label` | yes | Short UI name |
 | `description` | yes | 1–2 plain sentences |
 | `type` | yes | `float`, `int`, `bool`, `enum` or `string`. An `enum` also needs `values: [{id, label, description}]` |
@@ -118,7 +118,7 @@ At runtime all five end up in one `ValueSchemaRegistry`, so consumers never care
 | `source` | no | Provenance text, e.g. which system step writes the value |
 | `ui` | no | `group`, `step`, `decimals`, `ramp`, `layer`, `hidden` |
 
-**Tables and references** (amended 2026-10-19, T-2 World Data Editor):
+**Tables and references** (amended 2026-10-19, HexWorldEditor):
 
 | Addition | Form | Meaning |
 |---|---|---|
@@ -129,7 +129,7 @@ At runtime all five end up in one `ValueSchemaRegistry`, so consumers never care
 
 `dia validate schema` checks references, uniqueness and required columns. A failed reference gets a closest-match suggestion ("did you mean TemperateForest?").
 
-`for` names the data file's `format` id (F-3 envelope), so a defaults file and every pack of that format share one schema.
+`for` names the data file's `format` id (DraoiHexWorldAssetBundle envelope), so a defaults file and every pack of that format share one schema.
 
 ### Code-side descriptions
 
@@ -163,7 +163,7 @@ A survey found that no tool shows per-value descriptions today. Field labels are
    - Feature 7 adds `label`, `description`, `unit`, `min`, `max` and `default` to those field entries, taken from `FieldAttributeRegistry` and the existing defaults.
    - The Blueprint Editor's `SchemaReader` and the Entity Inspector read them from there. There is no second export path for component fields.
 3. **One shared tooltip UI.** Field rows exist three times today: `DiaEntityTemplateEditor/UI/src/components/FieldRow.tsx`, the Scene Editor's `propRow()` and CluicheTest's `PropertyGrid.tsx`. None of them has a tooltip.
-   - `@dia/editor-ui` (`Dia/DiaEditorUI`) gains `ValueLabel` (label, unit, (i) icon) and `ValueTooltip` (description, range, default, affects, related, source, hint), and the editor rows adopt them. T-2 also adds a generic `CellGridCanvas` (flat-top hex or square grid with ramp or palette, hover, selection and brush), shared with T-1 (amended 2026-10-19).
+   - `@dia/editor-ui` (`Dia/DiaEditorUI`) gains `ValueLabel` (label, unit, (i) icon) and `ValueTooltip` (description, range, default, affects, related, source, hint), and the editor rows adopt them. HexWorldEditor also adds a generic `CellGridCanvas` (flat-top hex or square grid with ramp or palette, hover, selection and brush), shared with HexWorldInspector (amended 2026-10-19).
    - The in-game debug panel gets one matching `renderValueTooltip()` in its shared panel script, so it isn't copied per panel.
 
 ### Runtime
@@ -172,14 +172,14 @@ A survey found that no tool shows per-value descriptions today. Field labels are
   - Its `ValueSchemaService` (a `ServiceStream`, following the existing service pattern; no singleton) answers `Find(fullKey)` → `const ValueInfo*`.
   - It also answers `ForFormat(formatId)` → a list of entries.
 - `MetricRegistry` and `CommandRegistry` store their code-side infos; `ValueSchemaModule` collects them once at the end of Init and in describe mode (a pull, amended 2026-10-20 with Feature 4, so DiaObservation and DiaAPI do not depend on DiaValueSchema).
-- **Out-of-range values at runtime.** Loaders that use the schema clamp the value and log one Warning naming the key and range (channel `VSC`). The same rule applies to F-3 pack overrides.
+- **Out-of-range values at runtime.** Loaders that use the schema clamp the value and log one Warning naming the key and range (channel `VSC`). The same rule applies to DraoiHexWorldAssetBundle pack overrides.
 
 ### Debug-panel tooltips
 
 - A control in `IDebugDomain::GetJSONState` may add `"schemaKey": "cow.ecology_params/grazing.rate"`. Inspector rows may do the same.
 - When a `schemaKey` resolves, the panel takes `label`, `min`, `max` and `step` from the schema unless the control overrides them.
 - On hover or via an (i) icon, the panel shows `description`, `unit`, range, `default`, `affects`, `related` and `source`.
-- The slider track shows a mark at the default. If a pack overrides the value, the row shows a "pack: <id>" marker (F-3).
+- The slider track shows a mark at the default. If a pack overrides the value, the row shows a "pack: <id>" marker (DraoiHexWorldAssetBundle).
 - The panel receives the schema once, with a query, not in every state frame.
 - The panel contract golden test (`TestPanelContract`) is extended.
 
@@ -235,7 +235,7 @@ $ dia validate schema
 
 - **Build order:** 1 → 2 → 3, then 4 and 7 (code-side descriptions), 5 (with or after CellField Step 1) and 6.
 - **Feature 7 consumers:** the Entity Inspector, Blueprint Editor and Scene Editor show the same tooltips as the debug panels, read from the extended `registeredtypes.diaschema` and rendered with the shared `ValueTooltip`. Each component field resolves to the full key `<ComponentType>/<field>`, and its range comes from the existing `RangeAttribute`, so it is never stated twice.
-- **CoW content** is CoW's own work: schema files for every F-3 defaults file, the A1/A4 fields schemas, plus `MetricInfo` and `ValueParam` on CoW registrations. It goes into F-3 Feature 1's scope and each system's Feature 1.
+- **CoW content** is CoW's own work: schema files for every DraoiHexWorldAssetBundle defaults file, the DraoiHexWorldEcology/DraoiHexWorldWeather fields schemas, plus `MetricInfo` and `ValueParam` on CoW registrations. It goes into DraoiHexWorldAssetBundle Feature 1's scope and each system's Feature 1.
 
 ## Dependencies
 
@@ -286,7 +286,7 @@ $ dia validate schema
   - `MetricInfo` and `ValueParam` reach the service.
 - **DiaCLI pytest:** one fixture per fail rule in Validation, and the OK path.
 - **Panel contract golden:** a control with `schemaKey` serialises with tooltip data.
-- **CoW proof** (when CoW content exists): `dia validate schema` passes on every F-3 defaults file and pack. The S-3 slider tooltip shows the schema description; this is the visual gate against the mockup.
+- **CoW proof** (when CoW content exists): `dia validate schema` passes on every DraoiHexWorldAssetBundle defaults file and pack. The EcologyTestbed slider tooltip shows the schema description; this is the visual gate against the mockup.
 
 ## Resolved Decisions
 

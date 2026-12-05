@@ -17,7 +17,7 @@ DiaDeferredStep works in four parts. Inputs are captured on SimPU at kick key N,
 
 The **key** is a monotonic `uint64_t` supplied by the caller, so Dia knows nothing about game calendars. For example, CoW passes its game-day index.
 
-**First consumer:** the CoW world sim chain, A4 Weather → A1 Ecology → A3 Biome Succession. Its coincident calendar-band frames (week + season + year + …) are budgeted at ≤26 ms of SimPU's 33 ms (30 Hz) frame, and the Century frame has no budget at all. Those systems are amended to use DiaDeferredStep after this system is built.
+**First consumer:** the CoW world sim chain, DraoiHexWorldWeather → DraoiHexWorldEcology → DraoiHexWorldEcologySuccession. Its coincident calendar-band frames (week + season + year + …) are budgeted at ≤26 ms of SimPU's 33 ms (30 Hz) frame, and the Century frame has no budget at all. Those systems are amended to use DiaDeferredStep after this system is built.
 
 **Dependency chain:**
 `DiaDeferredStep → DiaThreading (JobSystem, TrySubmit), DiaApplicationFlow (SimModule), DiaSimTime (SimTimeContext), DiaSaveGame (ISaveable), DiaObservation (logs, metrics, health, trace), DiaCore (StringCRC, DynamicArrayC)`
@@ -28,7 +28,7 @@ The **key** is a monotonic `uint64_t` supplied by the caller, so Dia knows nothi
 - Own the step lifecycle per channel: Idle → Captured → Running → Complete → Applied. At most one step is in flight per channel.
 - Apply deterministically: `Tick(currentKey)` applies every due step whose `applyKey <= currentKey`, in kick order, on SimPU. A result is never applied before its key, even if it finished early.
 - **Late policy (DFS-003):** if a step isn't complete when its apply key arrives, SimPU waits for it that frame. The stall is reported through a log, metrics and health.
-- Provide `IParallelExecutor` in Dia, moved from the A4 spec. Provide a JobSystem-backed implementation that enforces a **worker cap** (DFS-004): all deferred-step jobs combined occupy at most M workers, and further ranges queue inside DiaDeferredStep. When `TrySubmit` fails, a range runs inline. A `SerialExecutor` is provided for tests and as the fallback.
+- Provide `IParallelExecutor` in Dia, moved from the DraoiHexWorldWeather spec. Provide a JobSystem-backed implementation that enforces a **worker cap** (DFS-004): all deferred-step jobs combined occupy at most M workers, and further ranges queue inside DiaDeferredStep. When `TrySubmit` fails, a range runs inline. A `SerialExecutor` is provided for tests and as the fallback.
 - **Save rule (DFS-005):** when a save begins, wait for every in-flight step to finish (drain), then serialize each completed but not-yet-applied result together with its apply key. On load, restore those pending results and apply them at their keys.
 - Handle shutdown: drain or abandon in-flight steps cleanly, with no `Submit`-after-`Shutdown`.
 - Provide `DeferredStepModule`, a SimModule on SimPU. It owns the scheduler, reads the worker cap from `.diaapp` config, and calls `Tick` each sim step after DiaSimTime.
@@ -47,7 +47,7 @@ The **key** is a monotonic `uint64_t` supplied by the caller, so Dia knows nothi
 - **What a step computes.** Weather, ecology and succession logic stay in CoW.
 - **Calendar or band logic.** The caller decides when to kick a step and chooses k, in its own key units.
 - **Thread management and scheduling policy in the JobSystem.** The JobSystem stays a plain first-in-first-out queue. The worker cap lives in this system's executor, not in DiaThreading.
-- **Ordering between channels.** A chain whose stages depend on each other (A4 → A1 → A3) runs as **one** channel, and the consumer orders the stages inside `Run`.
+- **Ordering between channels.** A chain whose stages depend on each other (DraoiHexWorldWeather → DraoiHexWorldEcology → DraoiHexWorldEcologySuccession) runs as **one** channel, and the consumer orders the stages inside `Run`.
 - **Cross-PU work.** Everything except `Run` happens on SimPU. `Run` touches only its working copy, so no streams are needed.
 - **Debug UI.** A `DiaDeferredStepVisualDebugger` debug domain may follow later; the metrics and health signals are enough for v1.
 
@@ -62,7 +62,7 @@ Kick ─► Capture() ─► Run(executor) on working copy ─► Tick: Apply()
 ```
 
 - `Capture` copies every input the step needs into the working copy. After `Capture` returns, `Run` must not read any SimPU-owned state. This rule is what makes the design thread-safe without locks (DFS-002).
-- `Run` must be a pure function of the captured inputs, and its result must be identical at any range count (serial or parallel). A4 already requires this.
+- `Run` must be a pure function of the captured inputs, and its result must be identical at any range count (serial or parallel). DraoiHexWorldWeather already requires this.
 - `Apply` swaps or commits the working copy into the committed state that gameplay, DiaCellHistory and debug tools read. Readers only ever see committed state.
 - A `Kick` on a channel that already has a step in flight is rejected (it returns false and logs). Consumers choose k so that steps don't overlap. For CoW, k is at most the weekly cadence.
 
@@ -124,8 +124,8 @@ needed. Feature 5 Part B's final wiring task is the only work blocked on another
 (perf-inspector Task 8, `JobTimingTable`); everything else is buildable today.
 
 **Consumer follow-ups (CoW, not in this system):**
-- Amend A4, A1 and A3 to run as one `world` channel.
-- Turn S-3.5's spike check into a SimPU-frame gate.
+- Amend DraoiHexWorldWeather, DraoiHexWorldEcology and DraoiHexWorldEcologySuccession to run as one `world` channel.
+- Turn FullWorldTestbed's spike check into a SimPU-frame gate.
 - Implement `IStepKeySource` on CoW's game clock and register it with `DeferredStepModule`.
 - Retire `JobSystemPlaceholderConsumerModule` — `DeferredStepModule` becomes the real
   `JobSystemService` consumer.
@@ -140,11 +140,11 @@ Responsibilities and Design sections above read as originally approved except wh
 
 | # | Amendment |
 |---|---|
-| A1 | **`IStepLauncher` is the single seam.** The scheduler holds only a launcher, which owns the executor and calls `Run`; the scheduler never sees `IParallelExecutor`, so Feature 1 has no DiaThreading dependency. `Launch` cannot fail — a launcher that cannot go async runs `Run` synchronously and returns a completed token |
+| DraoiHexWorldEcology | **`IStepLauncher` is the single seam.** The scheduler holds only a launcher, which owns the executor and calls `Run`; the scheduler never sees `IParallelExecutor`, so Feature 1 has no DiaThreading dependency. `Launch` cannot fail — a launcher that cannot go async runs `Run` synchronously and returns a completed token |
 | A2 | **`IParallelExecutor` + `SerialExecutor` move from Feature 2 to Feature 1**, because `IDeferredStep::Run` needs the interface to compile and the manual launcher needs an executor to pass in. Feature 2 keeps the capped, JobSystem-backed implementation |
-| A3 | **The worker cap is strict and includes coordinators.** DFS-004 is read literally: all deferred-step jobs together hold at most M workers. Deadlock at M = 1 is avoided by the coordinator running ranges itself instead of idling inside `ParallelFor` |
-| A4 | **Feature 4 is split into 4 and 5.** `JobTimingTable` is perf-inspector Task 8 and still `Planned`, so job attribution and step summaries became Feature 5. Feature 4 ships the module and four pillars and is buildable today. DiaDeferredStep measures its own cap-wait and worker-wait figures, so Feature 5 depends on `JobTimingTable` only as a destination |
-| A5 | **The module reads its key from an injected `IStepKeySource`**, and registers only global metrics — per-channel detail lives in Feature 5's step summaries, so there is one source of truth for it. Health is Degraded-only, never Failing, so a stall cannot fail an E2E run |
+| DraoiHexWorldEcologySuccession | **The worker cap is strict and includes coordinators.** DFS-004 is read literally: all deferred-step jobs together hold at most M workers. Deadlock at M = 1 is avoided by the coordinator running ranges itself instead of idling inside `ParallelFor` |
+| DraoiHexWorldWeather | **Feature 4 is split into 4 and 5.** `JobTimingTable` is perf-inspector Task 8 and still `Planned`, so job attribution and step summaries became Feature 5. Feature 4 ships the module and four pillars and is buildable today. DiaDeferredStep measures its own cap-wait and worker-wait figures, so Feature 5 depends on `JobTimingTable` only as a destination |
+| DraoiHexWorldHydrology | **The module reads its key from an injected `IStepKeySource`**, and registers only global metrics — per-channel detail lives in Feature 5's step summaries, so there is one source of truth for it. Health is Degraded-only, never Failing, so a stall cannot fail an E2E run |
 
 Also recorded: the module doc is `dia.diadeferredstep.architecture.module.md`, following the
 `dia.dia<module>.` convention DiaCellHistory uses rather than the `dia.deferredstep.` name written
@@ -171,7 +171,7 @@ above; and the CluicheTest integration stage ships inside Feature 4.
 | DFS-003 | A late step stalls SimPU at its apply key and is reported. The apply key never slips (user decision 2026-11-10) | Accepted | Yes |
 | DFS-004 | Contention with gameplay jobs is controlled by a worker cap in DiaDeferredStep's executor; the JobSystem stays first-in-first-out with no priorities (user decision 2026-11-10) | Accepted | Yes |
 | DFS-005 | Saves drain in-flight steps, then store pending results with their apply keys. Steps are not re-run on load (user decision 2026-11-10) | Accepted | Yes |
-| DFS-006 | Chosen over a dedicated follower PU ("WorldPU"). A follower PU would need new PU roles, PUs that are stepped by another PU, a shared world clock, cross-PU rewiring of A4/A1/A3 and mirrored debug tooling, and its extra thread would oversubscribe the job pool (user decision 2026-11-10) | Accepted | Yes |
+| DFS-006 | Chosen over a dedicated follower PU ("WorldPU"). A follower PU would need new PU roles, PUs that are stepped by another PU, a shared world clock, cross-PU rewiring of DraoiHexWorldWeather/DraoiHexWorldEcology/DraoiHexWorldEcologySuccession and mirrored debug tooling, and its extra thread would oversubscribe the job pool (user decision 2026-11-10) | Accepted | Yes |
 
 ## Inherited Binding Decisions
 
@@ -180,7 +180,7 @@ above; and the CluicheTest integration stage ships inside Feature 4.
 | PD-001 | StringCRC for IDs | Channel ids and metric names are `StringCRC` |
 | PD-002 / AD-004 | ProcessingUnit/Phase/Module | The scheduler is owned by `DeferredStepModule` on SimPU. Workers run only `Run`, so no cross-PU state is shared |
 | PD-004 / AD-002 | No STL in public APIs | Channel tables use `DynamicArrayC`. `RangeFn` follows the existing `JobFn` (`std::function`) precedent in DiaThreading |
-| AD-001 | Module docs; sign-off for engine API changes | New module doc. Moving `IParallelExecutor` from A4 into Dia: sign-off given 2026-11-12 |
+| AD-001 | Module docs; sign-off for engine API changes | New module doc. Moving `IParallelExecutor` from DraoiHexWorldWeather into Dia: sign-off given 2026-11-12 |
 | AD-003 | `Dia::<Module>::` namespace | `Dia::DeferredStep::` |
 | SD-PERF-7 (perf-inspector) | Telemetry cost budgets and wire rules | Step summaries are one record per step instance, written on SimPU at apply; no per-range records leave SimPU except through the tier 3 raw ring |
 | ST-011 (DiaSimTime) | Fixed-timestep accumulator on the Sim PU | `Tick` runs once per drained sim step, so several applies can happen in one real frame during catch-up |
@@ -208,8 +208,8 @@ above; and the CluicheTest integration stage ships inside Feature 4.
 
 ## Open Design Questions
 
-1. **Is a pending result cheap enough to serialize?** DFS-005 stores completed results, so every consumer's working copy must be serializable. For A4 that is the weather grid (~100 KB at Large, as JSON text), well inside `SaveContext::kBufferSize` (100 MB). If any consumer's result is large or awkward to serialize, the alternative is to apply immediately at drain time. That is simpler, but it changes the outcome versus the uninterrupted run. — *The pre-save hook half of this question is resolved (2026-11-13): `SaveManager::OnSaveStarted` already fires synchronously before any `Serialize`, so Feature 3 drains there and needs no DiaSaveGame change.*
-2. **One `world` channel or several?** A1's bands (season, year, decade, century) run at different cadences from A4's weekly step. Putting the whole chain in one channel kicked weekly keeps ordering simple, but the rare Century step makes that one week's `Run` very long. Separate channels per band would need ordering between channels, which is out of scope today.
+1. **Is a pending result cheap enough to serialize?** DFS-005 stores completed results, so every consumer's working copy must be serializable. For DraoiHexWorldWeather that is the weather grid (~100 KB at Large, as JSON text), well inside `SaveContext::kBufferSize` (100 MB). If any consumer's result is large or awkward to serialize, the alternative is to apply immediately at drain time. That is simpler, but it changes the outcome versus the uninterrupted run. — *The pre-save hook half of this question is resolved (2026-11-13): `SaveManager::OnSaveStarted` already fires synchronously before any `Serialize`, so Feature 3 drains there and needs no DiaSaveGame change.*
+2. **One `world` channel or several?** DraoiHexWorldEcology's bands (season, year, decade, century) run at different cadences from DraoiHexWorldWeather's weekly step. Putting the whole chain in one channel kicked weekly keeps ordering simple, but the rare Century step makes that one week's `Run` very long. Separate channels per band would need ordering between channels, which is out of scope today.
 3. **Choosing k.** A larger k gives more slack but more latency between the world changing and gameplay seeing it. At Fastest, a week is 7 frames (~233 ms); at Slow it is minutes. The choice is CoW's, but it may need to vary with the speed preset (a GameSpeedController amendment).
 
 ## Status

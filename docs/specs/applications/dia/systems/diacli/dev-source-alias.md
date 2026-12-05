@@ -8,14 +8,14 @@
 | Application | @docs/specs/applications/dia/dia.md | - |
 | System | @docs/specs/applications/dia/systems/diacli/diacli.md | **dev-source-alias** |
 
-**Origin:** CoW F-3 World Assets (@docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md) needs testbeds to write authored content into the source tree. Logged as Dia need #16 in `docs/specs/applications/cow/dia-needs.md`.  
+**Origin:** CoW DraoiHexWorldAssetBundle (@docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md) needs testbeds to write authored content into the source tree. Logged as Dia need #16 in `docs/specs/applications/cow/dia-needs.md`.  
 **Status:** `Done`
 
 ---
 
 ## Problem Statement
 
-Testbed `save_as` commands write authored assets to the source tree (`Cluiche/Assets/<App>/Global/`) so they become source-controlled game content. At line 173 of `f3-worldassets.md`, F-3 expects a `source` path alias pointing at the app's source assets root. No mechanism exists today to inject dev-only aliases that are absent in packaged builds.
+Testbed `save_as` commands write authored assets to the source tree (`Cluiche/Assets/<App>/Global/`) so they become source-controlled game content. At line 173 of `draoihexworldassetbundle.md`, DraoiHexWorldAssetBundle expects a `source` path alias pointing at the app's source assets root. No mechanism exists today to inject dev-only aliases that are absent in packaged builds.
 
 Path aliases are registered from `.diagame`/`.diastage` `path_aliases` config at lines 47-73 of `Dia/DiaCLI/dia_cli/templates/app/Main.cpp.j2` (`RegisterPathAliases`). Every alias in the manifest is baked into deployed builds. CoW needs `source` present only when launched by DiaCLI, not in shipped packages.
 
@@ -121,15 +121,15 @@ No `dia validate manifest` changes. Dev aliases are invisible to the manifest va
 | Source | Constraint |
 |--------|------------|
 | PD-009 | Authored files are source assets in `Assets/`, not generated output in `out/`. `source` points at the assets root. |
-| AD-001 CoW sign-off | This change (Dia-tier, signed off 2026-10-19) enables CoW F-3 `save_as` commands. |
-| F-3 Resolved Decision 1 | The `source` alias is dev-only and absent in packaged builds. |
+| AD-001 CoW sign-off | This change (Dia-tier, signed off 2026-10-19) enables CoW DraoiHexWorldAssetBundle `save_as` commands. |
+| DraoiHexWorldAssetBundle Resolved Decision 1 | The `source` alias is dev-only and absent in packaged builds. |
 
 ## Resolved Decisions (approved 2026-10-20)
 
 1. **Command-line arguments, not environment variables.** They are visible in process listings and easy to test. Packaged builds are never launched through DiaCLI.
 2. **`source` is reserved.** No manifest may declare it; validate rejects it, and the runtime ignores it with an Error. For other dev aliases the manifest wins. This replaces the draft's "manifest wins for everything", which would have let a manifest put `source` into a packaged build.
 3. **Absolute paths only in v1.** Relative dev aliases wait for a real need.
-4. **`--source <path>` override** (added 2026-10-20, S-3.5 Feature 3). `dia launch` and `dia run` accept `--source <absolute path>`, which replaces the computed `source` value (still passed as `--dev-alias source=<path>`; the path must exist and be absolute). It exists so a regression run can author into a scratch copy of the assets instead of the repository. It sets only `source`; it cannot add other aliases, and a manifest declaring `source` is still rejected. Needs a fresh AD-001 sign-off (the base feature's sign-off covered the computed alias only).
+4. **`--source <path>` override** (added 2026-10-20, FullWorldTestbed Feature 3). `dia launch` and `dia run` accept `--source <absolute path>`, which replaces the computed `source` value (still passed as `--dev-alias source=<path>`; the path must exist and be absolute). It exists so a regression run can author into a scratch copy of the assets instead of the repository. It sets only `source`; it cannot add other aliases, and a manifest declaring `source` is still rejected. Needs a fresh AD-001 sign-off (the base feature's sign-off covered the computed alias only).
 
 ---
 

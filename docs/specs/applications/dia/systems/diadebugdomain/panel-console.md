@@ -1,7 +1,7 @@
 # Feature Spec: Panel Console
 
 **Parent:** @docs/specs/applications/dia/systems/diadebugdomain/diadebugdomain.md
-**Mockup:** @docs/specs/applications/cow/systems/f1-harness/mockups/debug-console.html (visual reference for the output area; task 1 updates it to show the strip-in-panel layout)
+**Mockup:** @docs/specs/applications/cow/systems/cowtestbedhost/mockups/debug-console.html (visual reference for the output area; task 1 updates it to show the strip-in-panel layout)
 **Status:** Done
 **Plan:** @docs/specs/applications/dia/systems/diadebugdomain/panel-console.plan.md
 **Depends on:** @docs/specs/applications/dia/systems/diaapi/command-unregister.md (thread-safe registry, uncapped list)
@@ -154,7 +154,7 @@ Logs: parse failures and non-zero exit codes at Info level on the `Debug` channe
 
 | ID | Decision | How this feature complies |
 |---|---|---|
-| AD-001 (f1-harness) | Baseline, Dia and CluicheTest edits need explicit human sign-off per change | The plan marks the tasks that touch `CluicheGameBaseline` and CluicheTest assets; each waits for sign-off |
+| AD-001 (cowtestbedhost) | Baseline, Dia and CluicheTest edits need explicit human sign-off per change | The plan marks the tasks that touch `CluicheGameBaseline` and CluicheTest assets; each waits for sign-off |
 | (Dia rule) | No new singletons without sign-off | History, ring and completer are owned by `DebugPanelPageModule`; nothing is global |
 | SD-F1-001 | Debug-only | New baseline code stays inside `#ifdef DIA_DEBUG`; Dia console classes are plain logic and compile in all configs |
 

@@ -17,7 +17,7 @@ DiaObservation provides the implementation (`JobObserver`, beside `JobSystemMetr
 
 ## Problem
 
-- DiaDeferredStep (weather, ecology) and in-frame parallel ranges (A4) move cost onto workers. The Perf Inspector shows only PU lanes, so that cost and its contention with gameplay jobs can't be seen.
+- DiaDeferredStep (weather, ecology) and in-frame parallel ranges (DraoiHexWorldWeather) move cost onto workers. The Perf Inspector shows only PU lanes, so that cost and its contention with gameplay jobs can't be seen.
 - The DiaDeferredStep spec puts `DIA_PROFILE_SCOPE` on `Run`. Without worker registration those scopes are dropped by the profiler's unregistered-thread rule.
 - Even with registration, a scope on a worker has no enclosing module scope, so its subject would be zero ("unattributed").
 

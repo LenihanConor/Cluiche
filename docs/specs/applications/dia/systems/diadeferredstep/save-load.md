@@ -268,11 +268,11 @@ TDD — new public API and new behaviour.
 ## Open Design Questions
 
 1. **How large can a pending result get before JSON text hurts?** `SaveContext::kBufferSize` is
-   100 MB and A4's weather grid is ~100 KB at Large, so there is plenty of headroom — but the result
-   is written as JSON text, and A4 already rejected a binary blob (project memory, 2026-10-15). If a
+   100 MB and DraoiHexWorldWeather's weather grid is ~100 KB at Large, so there is plenty of headroom — but the result
+   is written as JSON text, and DraoiHexWorldWeather already rejected a binary blob (project memory, 2026-10-15). If a
    consumer's working copy turns out to be megabytes, the options are a binary side-file (as
    DiaCellHistory snapshots do) or applying at drain time and accepting the divergence. Revisit when
-   A1 Ecology's working copy is sized.
+   DraoiHexWorldEcology's working copy is sized.
 2. **Should the participant own a migration?** Today a stored `step_version` the consumer does not
    recognise is the consumer's problem inside `DeserializePending`. Routing it through
    `SaveRegistry::RegisterMigration` instead would give consumers the standard migration path, but

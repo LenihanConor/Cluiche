@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diamessagebus/diamessagebus.md
 **Status:** Done
-**Origin:** CoW F-1 Harness Test 6 ("Recorded Traffic Survives the Run"); `docs/specs/applications/cow/dia-needs.md` #1.
+**Origin:** CoW CoWTestbedHost Test 6 ("Recorded Traffic Survives the Run"); `docs/specs/applications/cow/dia-needs.md` #1.
 
 ## Problem Statement
 
@@ -15,7 +15,7 @@ Bus traffic can only be inspected in memory while the process runs. The last-tic
 | AC-1 | With a recorder set, every dispatched message (Primary and Reaction pass) produces exactly one record, in dispatch order | GoogleTest: post mixed Primary/Reaction traffic, read file back, compare order and count |
 | AC-2 | Each record carries tick, type id, router id, pass and the raw payload bytes | GoogleTest: round-trip a known payload, assert every field |
 | AC-3 | The file begins with a header (magic + format version); a reader rejects an unknown version | GoogleTest: corrupt the version, assert the reader reports failure |
-| AC-4 | A file written during a run is complete and readable after the recorder is closed and the process has ended | GoogleTest: close recorder, reopen file from a fresh reader; plus CoW F-1 Test 6 |
+| AC-4 | A file written during a run is complete and readable after the recorder is closed and the process has ended | GoogleTest: close recorder, reopen file from a fresh reader; plus CoW CoWTestbedHost Test 6 |
 | AC-5 | With no recorder set the bus behaves identically: no allocation, no file I/O | GoogleTest: existing bus tests pass unchanged; code review of the null-check path |
 | AC-6 | With `DIA_DEBUG` off (Release) the hook and the recorder compile out entirely | Release build of GoogleTests + code review of `#ifdef` coverage |
 | AC-7 | A message with no subscribers is still recorded | GoogleTest: post a type with zero subscribers, assert one record |

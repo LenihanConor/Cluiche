@@ -31,7 +31,7 @@ Prototype references (`docs/research/tile_renderin_art_pipeline/lookdev/js/`):
 **Amendment 2026-11-24 (user review, pending AD-001 sign-off on F and G):**
 - **One pipeline (F).** Layer order and pass order live in a data file, not in each feature's code. A, B, C, D and G draw into named layers.
 - **Dragon is a 2D sprite** (for now): its shadow is a ground-aligned sprite (B task 13) in the `decal` layer, not shadow-map casting or receiving. E needs no shadow-receive requirement. Revisit if the dragon becomes a mesh.
-- **Picking** has a Dia base (`Camera3D::ScreenToRay`, `RayHitHeightfield`, E tasks 7-8). The hex piece (`HexWorldMap::ScreenToWorld`/`WorldToCell`) is already in DraoiHexWorldRender3D Map Assembly and builds on them.
+- **Picking** has a Dia base (`Camera3D::ScreenToRay`, `RayHitHeightfield`, E tasks 7-8). The hex piece (`HexWorldRenderer3D::ScreenToWorld`/`WorldToCell`) is already in DraoiHexWorldRender3D Map Assembly and builds on them.
 - **A–D amended**, re-sign-off pending: A (migrate duplicates, MSAA in the spike), B (`SwayParams`, shared `InstanceBuffer`, ground-aligned and direct-colour flags), C (kind table, `AmbientParticles`), D (effect includes, passes in F). E gains picking and `WorldToScreen` tasks. Token readability (constant screen size, a post-free token layer) is decided at the Strategic Map markers mockup (Module and Camera ODQ 6), not here. G has no consumer today: keep Draft, off the build order until a mesh prop exists.
 - **Build order:** A → F (in-code layer stub first) → B, E → C, D. G later.
 - **Haze stays post-only.** Sprites and particles draw into the scene target before post, so depth-based haze already covers them.

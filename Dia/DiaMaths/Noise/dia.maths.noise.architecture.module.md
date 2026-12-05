@@ -126,7 +126,7 @@ Result is **bit-identical** across:
 - 6-octave Worley: < 4 ms
 - Ridged/Warp composites: < 2 ms
 
-## Usage Example (S-1 Terrain Generator)
+## Usage Example (World Generation Terrain Generator)
 
 ```cpp
 const uint32_t seed = stream.NextUInt();  // drawn once from the WLD RandomStream

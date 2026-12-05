@@ -4,7 +4,7 @@
 **Status:** `Done` (2026-11-23; was Approved 2026-11-21; split approved by the user, recommended answers to the open questions accepted). **Revised 2026-11-23** after the core, terrain and GameSpeed extractions landed: real paths, resolved ODQs, and the `terrain.*` field contribution moved into this half (see "Revision 2026-11-23").
 **Sibling:** @docs/specs/applications/cow/systems/worldstep/worldsim-kit.md (the CoW half: stage base, restore sequence, commands, names, wiring)
 **Plan:** @docs/specs/features/draoi/worldsim-kit-draoi.plan.md
-**Research:** @docs/research/worldsim_data_driven/summary.md (§0: A3, A4, A8)
+**Research:** @docs/research/worldsim_data_driven/summary.md (§0: DraoiHexWorldEcologySuccession, DraoiHexWorldWeather, A8)
 **Depends on:**
 - **Done:** DraoiHexWorld core extracted (2026-11-21: grid and world types, `CellVocabulary.h`, `BiomeRegistry` with open pin-rule ids, `StratumTable`), Strata (@docs/specs/features/draoi/generic-strata.md), generic special sites (@docs/specs/features/draoi/guarantee-set-injection.md), DraoiHexWorldTerrain extracted (2026-11-22, @docs/specs/features/draoi/extract-hexworld-terrain.md), DraoiGameSpeed (2026-11-23). Prerequisites @docs/specs/features/draoi/hexworld-core-prerequisites.md are Done. Nothing blocks this half's tasks.
 - DiaPathfinding hex search helpers (`MultiSourceSteps`, `HexNeighbours`, `TreeGraph`), DiaCondition, and the one DiaCondition change below.
@@ -21,7 +21,7 @@ Plus the one Dia change both pieces need: `ConditionExpr::Validate(const ICondit
 
 ## What stays out (CoW half)
 
-`WorldStepStageBase`, `MutationQueue`, `SpinUpSlot`, the 7-step restore, event-order fallback, pending blob, `cow.<sys>` participant ids, `SimCommandSet`, `ParamCommandHelper`, `cow.<sys>.records`, `WorldSimNames`, `worldsim-conventions.md`, the S-1 migration and rename, and all DiaMessageBus wiring. See the CoW half. Draoi code never reads a sidecar file, never touches the bus, and never names SimPU, a processing unit or `StepChain`.
+`WorldStepStageBase`, `MutationQueue`, `SpinUpSlot`, the 7-step restore, event-order fallback, pending blob, `cow.<sys>` participant ids, `SimCommandSet`, `ParamCommandHelper`, `cow.<sys>.records`, `WorldSimNames`, `worldsim-conventions.md`, the World Generation migration and rename, and all DiaMessageBus wiring. See the CoW half. Draoi code never reads a sidecar file, never touches the bus, and never names SimPU, a processing unit or `StepChain`.
 
 ## Design
 
@@ -32,7 +32,7 @@ Namespace `Draoi::HexWorld`, package `DraoiHexWorld` at `Draoi/DraoiHexWorld/`, 
 A per-world registry of per-cell fields, keyed `slot.field` (`StringCRC` pairs, the DiaCondition leaf shape).
 
 - **Reads:** each field is a typed reader over a cell index, reading committed state only. Handles are `(slot, field)` CRC pairs resolved at use, not raw pointers (resolved ODQ 2, 2026-11-18).
-- **Condition context:** implements `Dia::Condition::IConditionContext` with a **cell cursor** (`SetCell(i)`) and overrides `Has(slot, field)`. A1 succession uses the same context.
+- **Condition context:** implements `Dia::Condition::IConditionContext` with a **cell cursor** (`SetCell(i)`) and overrides `Has(slot, field)`. DraoiHexWorldEcology succession uses the same context.
 - **Field sources (as built 2026-11-23):** readers are plain function pointers, so `RegisterBiomeFields(registry, BiomeFieldSource&)` and `RegisterTerrainFields(registry, TerrainFieldSource&)` take a caller-owned, non-copyable source object (biome: registry + `WorldStructure`; terrain: `WorldGenSession`) that must outlive the registration until `Clear` and must not move. Protected site kinds come from the guarantee data (`"protected": true` on a site kind, user-approved 2026-11-23) through `TerrainFieldSource`. A bool field supplies both readers, and `GetFloat`/`GetBool` fall back to each other when one is missing, so `"value": 1` and `"value": true` agree.
 - **Registration and rebuild:** `Register(slot, field, reader)`, `Clear()`. Each package contributes its own fields through a plain function that takes the registry (core, `RegisterBiomeFields(registry, const BiomeRegistry&)`: `biome.index`, `biome.tag.<tag>`; terrain package, `RegisterTerrainFields(registry, <generator world>)` in `DraoiHexWorldTerrain`: `terrain.*`, `terrain.is_protected`, `terrain.region`; Weather/Hydrology/Ecology: `weather.*`, `hydro.*`, `ecology.*`). **Who calls `Clear` and rebuilds, and when, is the application's** (CoW does it on `WorldGenerationComplete`); the library has no event knowledge.
 - **Threading contract** (thread-neutral): reads touch committed state only. The registry takes an optional "reads are forbidden now" flag pointer; when set and read, it asserts in Debug. It never names `Run` or SimPU.
@@ -45,7 +45,7 @@ A per-world registry of per-cell fields, keyed `slot.field` (`StringCRC` pairs, 
 
 ### 3. `CellSelectorSet` (`CellSelector.h/.cpp`)
 
-Loads one JSON block shared by presets, scenarios and T-2:
+Loads one JSON block shared by presets, scenarios and HexWorldEditor:
 
 ```json
 "derived": {
@@ -64,7 +64,7 @@ Loads one JSON block shared by presets, scenarios and T-2:
 - **Derived fields**, computed once at resolve time in dependency order with the DiaPathfinding helpers, under `slot: "derived"`: `distance {from}` (multi-source hex-step distance, unreachable = +infinity) and `upstream {of, maxSteps}` (1 within `maxSteps` along `terrain.flow_direction` toward a matching cell, else 0).
 - **Validation at load** (fails, naming the item): unknown slot or field (through `Validate(IConditionContext&)`); unknown selector referenced by a derived field; a cycle between derived fields and selectors; `maxSteps` < 1; a selector or derived-field count over its cap.
 - **Resolve:** each selector gives a sorted cell-index list, deterministic (same world, byte-identical lists). "Empty where used" is the consumer's check.
-- **Coverage of today's A4/A5 clauses** (proved by fixtures): `elevation`/`latitude {min,max}` as `and` of `>=`/`<=`; `waterSource` as `==` on `terrain.water_source` (enum ordinal); `river` / protected as `==` on `terrain.is_river` / `terrain.is_protected`; `basin lake|dry|any` on `hydro.basin_kind`; `distanceToWater`/`distanceToRiver` as derived `distance` plus comparisons; `upstreamOfCrossing` as derived `upstream == 1`.
+- **Coverage of today's DraoiHexWorldWeather/DraoiHexWorldHydrology clauses** (proved by fixtures): `elevation`/`latitude {min,max}` as `and` of `>=`/`<=`; `waterSource` as `==` on `terrain.water_source` (enum ordinal); `river` / protected as `==` on `terrain.is_river` / `terrain.is_protected`; `basin lake|dry|any` on `hydro.basin_kind`; `distanceToWater`/`distanceToRiver` as derived `distance` plus comparisons; `upstreamOfCrossing` as derived `upstream == 1`.
 
 ### 4. Save codec, data half (`HexWorldSaveCodec.h/.cpp`)
 
@@ -84,7 +84,7 @@ Numbers are those of the original kit spec, kept stable so other documents' refe
 10a. **Field contributions (new 2026-11-23).** `RegisterBiomeFields` (core) and `RegisterTerrainFields` (`DraoiHexWorldTerrain`) register `biome.index`, one `biome.tag.<tag>` per registry tag, `terrain.*`, `terrain.is_protected` (data-declared protected site kinds plus the `Pass`/`RiverCrossesBarrier` bits) and `terrain.region`; on a generated Small seed-1 world each field returns the committed layer value (verified by cell data, not pixels). Neither function names a bus, an event or a CoW identifier.
 11. **Dia overload.** `ConditionExpr::Validate(const IConditionContext&)` exists with tests; the existing `Validate(ConditionRegistry&)` behaves as before.
 12. **Selectors.** `CellSelectorSet` loads `derived` and `selectors`, and fails naming the item for unknown slot or field, unknown selector reference, a cycle, `maxSteps` < 1, a count over cap. It resolves to sorted cell lists, byte-identical for the same world. `distance` and `upstream` match hand-computed answers on a hand-built hex world.
-13. **Clause coverage.** A fixture expresses each of today's A4 and A5 clauses; each resolves to the set the clause's spec text defines. `any` equals `lake` union `dry`.
+13. **Clause coverage.** A fixture expresses each of today's DraoiHexWorldWeather and DraoiHexWorldHydrology clauses; each resolves to the set the clause's spec text defines. `any` equals `lake` union `dry`.
 16. **`IConditionContext::Has`.** Defaulted virtual; `Validate(const IConditionContext&)` rejects unknown pairs through it, naming them; a context that does not override it behaves as before; `WorldCellFields` overrides it.
 20. **Angular fields.** Declared `[0, 2π]` inclusive; Validate accepts `2π`, a value above is rejected naming the field.
 21. **Palette (data half).** `biome_palette` is written once per record; a record written under registry A loads under registry B (row appended or reordered) to the same biome ids; unknown ids load as fallback with one warning per id; the hash is stored; a mismatch with a clean remap is exactly one Info.
@@ -109,7 +109,7 @@ Numbers are those of the original kit spec, kept stable so other documents' refe
 | PD-013 | Sims and libraries are scheduler-agnostic | Thread-neutral contracts; no SimPU, PU or step-chain names |
 | PD-004 | No STL in public APIs | Pointer and count lists, `DynamicArrayC`, fixed-size strings |
 | AD-001 | Ask before Dia edits | `Validate(const IConditionContext&)` and `Has` signed off 2026-11-18 |
-| Draoi admission test | Two consumers or a credible second | CoW today; A4/A5/A1 sims and any other hex-world game |
+| Draoi admission test | Two consumers or a credible second | CoW today; DraoiHexWorldWeather/DraoiHexWorldHydrology/DraoiHexWorldEcology sims and any other hex-world game |
 
 ## Test Plan
 
@@ -118,7 +118,7 @@ TDD per `.claude/skills/tdd.md`: (1) `Has` and the `Validate` overload; (2) `Wor
 ## Open Design Questions
 
 1. **Palette and range inputs. (Resolved, recommended answer.)** The codec takes ranges and the registry as arguments. If a caller must also pass a hash for `params_hash`, is that a plain `uint64_t` in the header struct, or should Draoi own a hash type? **Recommended:** plain `uint64_t`; CoW computes it from `ParameterFile::Hash()`.
-2. **Where terrain-owned fields register. (Resolved 2026-11-23: the terrain package exists, so the contribution function lives in `DraoiHexWorldTerrain`, which depends on core.)** `terrain.*` readers need the generator's world type. **Recommended:** the contribution function lives in the terrain package (after its extraction); until then it stays in CoW and the CoW half's S-1 task wires it. Confirm the terrain package depends on core only for the registry type.
+2. **Where terrain-owned fields register. (Resolved 2026-11-23: the terrain package exists, so the contribution function lives in `DraoiHexWorldTerrain`, which depends on core.)** `terrain.*` readers need the generator's world type. **Recommended:** the contribution function lives in the terrain package (after its extraction); until then it stays in CoW and the CoW half's World Generation task wires it. Confirm the terrain package depends on core only for the registry type.
 3. **Package path and scaffolding. (Resolved 2026-11-23: `Draoi/DraoiHexWorld/`, flat.)**
 
 ## Revision 2026-11-23

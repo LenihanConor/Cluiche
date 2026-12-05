@@ -31,7 +31,7 @@ It runs on the CPU with no GPU code, so the drawn map and CPU queries agree. It 
 ## Non-Responsibilities
 
 - Smoothing, classes, margin, owner, scheduling (DiaCellFieldBake).
-- River routing and flow (S-1 / DraoiHexWorldTerrain, A5 Hydrology). Flow state is a render channel.
+- River routing and flow (World Generation / DraoiHexWorldTerrain, DraoiHexWorldHydrology). Flow state is a render channel.
 - Drawing (DraoiHexWorldRender3D).
 
 ## Features

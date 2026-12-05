@@ -45,5 +45,5 @@
 |-------|-------|------|-------------|--------|
 | FrontEnd | showcase | showcase | Front end and title screen stub | — |
 | F2CoreRuntime | test | test | F-2 core runtime checks | [f2-core-runtime](docs\specs\applications\cow\systems\f2-core-runtime\f2-core-runtime.md) |
-| S1WorldGenerationTestbedStage | tool | tool, worldgen | Live terrain, biome and region editor with sliders | [worldgenerationpipeline](docs\specs\applications\cow\systems\s1-worldgeneration\worldgenerationpipeline.md) |
+| S1WorldGenerationTestbedStage | tool | tool, worldgen | Live terrain, biome and region editor with sliders | [worldgenerationpipeline](docs\specs\applications\cow\systems\worldgeneration\worldgenerationpipeline.md) |
 

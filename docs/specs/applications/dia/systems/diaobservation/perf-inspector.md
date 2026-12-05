@@ -1,7 +1,7 @@
 # Feature Spec: Perf Inspector
 
 **Parent:** @docs/specs/applications/dia/systems/diaobservation/diaobservation.md
-**Amends / depends on:** @profiling-frame-instrumentation.md (Amendment 2026-11-09, A1-A4); @perf-live-control.md (switches, markers, latency)
+**Amends / depends on:** @profiling-frame-instrumentation.md (Amendment 2026-11-09, DraoiHexWorldEcology-DraoiHexWorldWeather); @perf-live-control.md (switches, markers, latency)
 **Mockup:** @docs/mockups/perf-inspector-mockup.html (approved 2026-11-09); Workers view: @docs/mockups/perf-inspector-workers-mockup.html (approved 2026-11-12)
 **Depends on (Revision 2026-11-12):** @docs/specs/applications/dia/systems/diathreading/job-observation.md (job context and timing records); @profiling-frame-instrumentation.md Amendment 2026-11-12 (worker scopes, `dia perf convert`)
 **Status:** `Done` — 2026-11-17 (Approved 2026-11-09). Built per [perf-inspector.plan.md](perf-inspector.plan.md); visual sign-off given by the user 2026-11-17. **Accepted follow-ups at close (not built or not verified):** AC6 telemetry cost NOT measured (ballpark-only decision, no Release benchmarking); AC3, AC5 live and AC12 E2E not run; deferred-step summaries are now filled by DiaDeferredStep (3 step slots per chunk, carried not dropped; `stepsDropped` counts ring wrap; assembler keeps 64 per unit); channel names show as hex unless Main knows the CRC (open follow-up); the `observation.perf.jobs` kill switch has no config seam (`SetPerJobRecording` only); pool counters `capUse`, `peakQueueDepth`, `timeAtCapMs` read 0 (no sampler); `marker_drops`, `suppressed_trips`, `suppressed_logs` unavailable; manual Perfetto load of an export not done; live chain needs tracing enabled in the observation config. Original status notes follow: **Revised 2026-11-10** after the plan audit: long coarse ring adopted (Open Question 1), `perf.timing` carries latency and self-cost, AC5's live chain deferred with trace-linked streams, `perf.window` size fallback. **Revision 2026-11-12 (Approved 2026-11-12):** Workers view (jobs and deferred steps), three wire tiers, telemetry cost budgets SD-PERF-7 (tightens AC6), no perf Editor for now.
@@ -12,7 +12,7 @@ A CluicheEditor plugin (Inspector tier: the editor connected to the running game
 
 ## Problem
 
-Diagnosing the S-1 panel over-budget problem took a subagent about 20 minutes of hand-written timers and A/B rebuilds. The data (per-module timing, trips) is added by the profiling amendment but still lands in files; there is nothing live, visual or comparable. An in-game card is the wrong tool: the S-1 card itself cost 30 ms per frame.
+Diagnosing the World Generation panel over-budget problem took a subagent about 20 minutes of hand-written timers and A/B rebuilds. The data (per-module timing, trips) is added by the profiling amendment but still lands in files; there is nothing live, visual or comparable. An in-game card is the wrong tool: the World Generation card itself cost 30 ms per frame.
 
 ## Goals
 
@@ -30,7 +30,7 @@ Diagnosing the S-1 panel over-budget problem took a subagent about 20 minutes of
 
 ## Non-Goals
 
-- In-game rendering of any of this (an in-game card costs frame time; see the S-1 incident).
+- In-game rendering of any of this (an in-game card costs frame time; see the World Generation incident).
 - GPU timing, memory or allocation tracking (profiling spec v2 hook; later).
 - Cross-run baseline diffing and budgets in CI (separate feature).
 - Editing profile categories at runtime beyond on/off.
@@ -56,12 +56,12 @@ Diagnosing the S-1 panel over-budget problem took a subagent about 20 minutes of
 
 | ID | Criterion | Verification |
 |----|-----------|--------------|
-| AC1 | Connected to a running CoW S-1 stage, the lanes show all three units with the budget line at the unit's target | UI test on a recorded fixture + E2E smoke |
+| AC1 | Connected to a running CoW World Generation stage, the lanes show all three units with the budget line at the unit's target | UI test on a recorded fixture + E2E smoke |
 | AC2 | Module bars on a lane sum to the unit's tick ms within 1 ms (remainder shown as "unattributed") | Unit test on the lane model |
 | AC3 | A trip record written by the engine appears in the trips list within 1 s and clicking it selects its first frame | E2E (force a trip with a sleeping test module) |
 | AC4 | Selected-frame detail lists modules and sections in schedule order with ms; when profiling is off it says sections are unavailable | UI test |
-| AC5 | The cross-thread chain shows the S-1 card path (GetJSONState, pack, parse, push) with stream bytes and data age, and its total as a share of one budget | UI test on fixture. **The live E2E half is deferred 2026-11-10** with trace-linked streams; until then the panel shows "chain unavailable" against a live game |
-| AC6 | **Revised 2026-11-12 (SD-PERF-7).** Telemetry cost per frame, average / worst single frame: detached (no client) Sim and Main < 0.02 / < 0.05 ms; attached and viewing a 60 s window live, Sim < 0.05 / < 0.1 ms, Main < 0.1 / < 0.25 ms. Measured on the CoW S-1 stage and on a synthetic 10,000 jobs/s flood | Perf test (attached vs detached vs telemetry off) |
+| AC5 | The cross-thread chain shows the World Generation card path (GetJSONState, pack, parse, push) with stream bytes and data age, and its total as a share of one budget | UI test on fixture. **The live E2E half is deferred 2026-11-10** with trace-linked streams; until then the panel shows "chain unavailable" against a live game |
+| AC6 | **Revised 2026-11-12 (SD-PERF-7).** Telemetry cost per frame, average / worst single frame: detached (no client) Sim and Main < 0.02 / < 0.05 ms; attached and viewing a 60 s window live, Sim < 0.05 / < 0.1 ms, Main < 0.1 / < 0.25 ms. Measured on the CoW World Generation stage and on a synthetic 10,000 jobs/s flood | Perf test (attached vs detached vs telemetry off) |
 | AC7 | `perf.window` for 60 s at 30 Hz with 3 units and 13 modules is under 120 KB | Test |
 | AC8 | Exported Chrome-trace JSON loads in Perfetto and shows per-unit tracks and module slices | Manual check recorded in notes + schema test |
 | AC9 | Disconnecting the editor leaves the game's behaviour unchanged and removes any A/B pauses (see @perf-live-control.md) | E2E |

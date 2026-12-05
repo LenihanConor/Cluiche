@@ -13,7 +13,7 @@ Scene2DModule is now a pure loader — cameras, lights, and entities live in ded
 2. **Planned:** 4 phases — rename CameraModule→Camera2DModule, create Light2DModule, rewire Scene2DModule to use ModuleRefs, update consumers. Target: single ownership per registry/domain.
 3. **Executed:** All 4 phases applied across 18 files. Scene2DModule stripped to LayerTable + SceneLoader2D + 3 ModuleRefs. Camera2DModule and Light2DModule created. Scene2DTestStageModule updated with 4 ModuleRefs.
 4. **Reviewed:** 2 high (schema stale, camera count check weakened), 3 medium (doc/spec stale names), 1 low (optional manifest deps). All 6 findings fixed before prove.
-5. **Proved:** A3–A8 fully supported by static analysis. A1–A2 partially supported (code structure correct; live run output pending).
+5. **Proved:** DraoiHexWorldEcologySuccession–A8 fully supported by static analysis. DraoiHexWorldEcology–A2 partially supported (code structure correct; live run output pending).
 
 ## Specs Updated
 
@@ -28,5 +28,5 @@ Scene2DModule is now a pure loader — cameras, lights, and entities live in ded
 
 ## Remaining Work
 
-- **A1/A2 live verification:** Run `dia run cluichetest` and `dia run googletest` to confirm Scene2DTestStage passes all 5 checkpoints and no GoogleTests regress
+- **DraoiHexWorldEcology/A2 live verification:** Run `dia run cluichetest` and `dia run googletest` to confirm Scene2DTestStage passes all 5 checkpoints and no GoogleTests regress
 - **Low finding (optional):** Add `EntityModule`, `Camera2DModule`, `Light2DModule` as explicit deps on `Scene2DTestStageModule` in `scene2d_test_stage.diaapp` for clarity

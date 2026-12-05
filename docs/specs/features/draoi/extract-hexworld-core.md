@@ -9,7 +9,7 @@
 ## Summary
 Move the content-free world foundation out of CoW into a new Draoi project `DraoiHexWorld` (core). It is mechanical and behaviour-preserving: every golden stays byte-identical, and nothing is rewritten beyond include paths and (if decided) namespace.
 
-**Admission test (honest verdict):** the first consumer is CoW. The second is only *credible*, not real: Weather, Hydrology and Ecology (A4/A5/A1) are specced as separate Draoi packages that depend on this core, but they are CoW-authored. No second game exists. The package passes only on the "credible second consumer" leg, and the argument is structural (the sim packages need a home for cell vocabulary that does not depend on the generator). See Open Design Question 1.
+**Admission test (honest verdict):** the first consumer is CoW. The second is only *credible*, not real: Weather, Hydrology and Ecology (DraoiHexWorldWeather/DraoiHexWorldHydrology/DraoiHexWorldEcology) are specced as separate Draoi packages that depend on this core, but they are CoW-authored. No second game exists. The package passes only on the "credible second consumer" leg, and the argument is structural (the sim packages need a home for cell vocabulary that does not depend on the generator). See Open Design Question 1.
 
 ## Goals
 - `DraoiHexWorld` builds as a static library with no include of CoW, no `Modules/`, and no generator header.

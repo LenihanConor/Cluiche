@@ -11,7 +11,7 @@ A small query language that selects cells by their layer values, for example `ve
 
 ## Problem
 
-Clicking, boxing and picking regions cannot express "all the dry, overgrazed grassland cells" or the checks S-3's scenarios make ("cells below 0.2 vegetation in the Coast region"). A tiny comparison language, shared by the panel, the console and scenario files, covers those without a scripting engine.
+Clicking, boxing and picking regions cannot express "all the dry, overgrazed grassland cells" or the checks EcologyTestbed's scenarios make ("cells below 0.2 vegetation in the Coast region"). A tiny comparison language, shared by the panel, the console and scenario files, covers those without a scripting engine.
 
 ## Goals
 
@@ -122,7 +122,7 @@ A text box with Run, an inline error display that highlights the offending span 
 - **Test utilities** in `DiaCellLayers/Testing/`: grid and layer fixtures, an expression-to-expected-set helper.
 - **Panel contract golden** and page tests for the card.
 - **Perf:** Large-grid evaluation timing.
-- **Visual gate:** S-3 testbed against the mockup.
+- **Visual gate:** EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
@@ -144,7 +144,7 @@ No conflicts.
 | Features 1 and 2 | Registry, grid, selection, `LayerReader` | Approved |
 | DiaValueSchema Feature 1 | Enum values, short keys | Approved |
 | DiaCellHistory value source | Scrub-consistent values | Draft (TBD); live values until then |
-| S-3 scenarios | Use `cells.select.query` strings | Approved, not built |
+| EcologyTestbed scenarios | Use `cells.select.query` strings | Approved, not built |
 
 ## Open Design Questions
 

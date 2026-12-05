@@ -88,7 +88,7 @@ namespace Draoi::HexWorldRender3D {
 3. **World upload and rectangle update.** After `Create`, a read-back of each texture equals the baked arrays. `UpdateRect` with a changed rectangle changes exactly that rectangle (a texel outside it is untouched), the coast-fraction and river textures are included, and a rectangle outside the world is rejected with a warning. A `Create` at a different resolution replaces the textures and the old ones are released.
 4. **Channel update.** `UpdateChannel` for each standard channel and `UpdateCustomSlots`, followed by a draw of a test material that outputs the channel, shows the uploaded values; updating twice in a frame keeps the last; the texture is not recreated per update.
 5. **HeightAt.** After `UpdateRect`, `HeightAt` reflects the committed data.
-6. **Default material.** With DiaBgfx3D E's flat-lit material, a captured frame of a small S-1 world shows terrain relief with no holes or cracks (user taste check).
+6. **Default material.** With DiaBgfx3D E's flat-lit material, a captured frame of a small World Generation world shows terrain relief with no holes or cracks (user taste check).
 7. **Performance (Debug, ballpark).** Upload bytes and ms on Large are logged to the plan notes.
 8. **Observability.** Log channel `HWR3D`; profile scope `HexTerrain.Upload`; metrics `hwr3d.upload_bytes`, `hwr3d.upload_ms`, `hwr3d.channel_uploads`.
 9. **Owner texture.** With the outline off no owner texture exists (resource counter). `SetCellOutline(true)` creates it and a read-back equals the baked owner array; `UpdateRect` after a `Commit` refreshes exactly the changed rectangle; `SetCellOutline(false)` releases it.

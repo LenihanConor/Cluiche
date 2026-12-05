@@ -32,11 +32,11 @@ Three Approved features to implement in build order A → B → C.
 
 | # | Task | Status | Model | Notes |
 |---|------|--------|-------|-------|
-| A1 | Parse `imports` array in `JsonApplicationManifestSerializer::Load()` | Not Started | haiku | Add loop over `root["imports"]` array, populate `outManifest.imports` |
+| DraoiHexWorldEcology | Parse `imports` array in `JsonApplicationManifestSerializer::Load()` | Not Started | haiku | Add loop over `root["imports"]` array, populate `outManifest.imports` |
 | A2 | Write `imports` array in `JsonApplicationManifestSerializer::Save()` | Not Started | haiku | Serialize non-empty imports array back to JSON |
-| A3 | Add `sourceManifestPath` (const char*) to `ProcessingUnitEntry`, `PhaseEntry`, `ModuleEntry` | Not Started | haiku | ApplicationManifest.h only; default nullptr |
-| A4 | Implement `ManifestComposer::LoadManifestFromFile()` stub | Not Started | sonnet | Replace TODO stub with real load via `JsonApplicationManifestSerializer`; tag all entries with `sourceManifestPath` after load |
-| A5 | Wire `ApplicationManifestLoader::LoadFromFile()` through `ManifestComposer` | Not Started | sonnet | After parsing root JSON, call `ManifestComposer::ComposeSingleManifest()`; add relative-path resolution for import entries |
+| DraoiHexWorldEcologySuccession | Add `sourceManifestPath` (const char*) to `ProcessingUnitEntry`, `PhaseEntry`, `ModuleEntry` | Not Started | haiku | ApplicationManifest.h only; default nullptr |
+| DraoiHexWorldWeather | Implement `ManifestComposer::LoadManifestFromFile()` stub | Not Started | sonnet | Replace TODO stub with real load via `JsonApplicationManifestSerializer`; tag all entries with `sourceManifestPath` after load |
+| DraoiHexWorldHydrology | Wire `ApplicationManifestLoader::LoadFromFile()` through `ManifestComposer` | Not Started | sonnet | After parsing root JSON, call `ManifestComposer::ComposeSingleManifest()`; add relative-path resolution for import entries |
 | A6 | Add `root` flag to `ProcessingUnitEntry`; parse from JSON (`"root": true`) | Not Started | haiku | Needed by Phase B; parse in `ParseProcessingUnit()`; serialize in Save |
 | A7 | Update `cluiche_main.diaapp` to import sim and render; add `"root": true` to MainPU | Not Started | haiku | Manifests at `Cluiche/CluicheTest/Data/Manifests/` |
 | A8 | Write tests: `TestManifestImports.cpp` (13 ACs from spec) | Not Started | sonnet | New test file; use temp fixture .diaapp files written per-test |
@@ -44,7 +44,7 @@ Three Approved features to implement in build order A → B → C.
 | B1 | Add tree API to `ApplicationProcessingUnit.h` | Not Started | sonnet | `AddChildProcessingUnit`, `RemoveChildProcessingUnit`, `GetParent`, `FindChildProcessingUnit`, `GetChildren`, `IsRoot`, `FindProcessingUnitInTree`; add `mParent`, `mOwnedChildPUs`, `mChildThreads` members |
 | B2 | Implement tree methods in `ApplicationProcessingUnit.cpp` | Not Started | sonnet | All 7 new methods; unique-ID check walks full subtree |
 | B3 | Auto thread lifecycle in `DoStart()` / `DoStop()` | Not Started | sonnet | DoStart: spawn threads for dedicated children after PostPhaseStart; DoStop: join children bottom-up before PrePhaseStop |
-| B4 | Add `LoadApplicationTree()` to `ApplicationLoader` | Not Started | sonnet | Calls LoadFromFile (import-aware after A5), validates exactly one root PU, builds PU tree via `AddChildProcessingUnit`; returns root |
+| B4 | Add `LoadApplicationTree()` to `ApplicationLoader` | Not Started | sonnet | Calls LoadFromFile (import-aware after DraoiHexWorldHydrology), validates exactly one root PU, builds PU tree via `AddChildProcessingUnit`; returns root |
 | B5 | Migrate CluicheTest to use `LoadApplicationTree()` | Not Started | sonnet | Remove manual SimPU/RenderPU creation from `MainProcessingUnit::PostPhaseStart/PrePhaseStop`; use tree; keep old code commented as reference |
 | B6 | Write tests: `TestPUTree.cpp` (10 unit ACs) + `TestPUTreeIntegration.cpp` (6 integration ACs) | Not Started | sonnet | Per spec; use lightweight fake PU types |
 | B7 | Build + run Phase B tests; fix failures | Not Started | sonnet | `dia run googletest --filter="PUTree*"` |
@@ -65,15 +65,15 @@ Three Approved features to implement in build order A → B → C.
 
 ## Sub-task detail: Phase A
 
-### A4 — ManifestComposer::LoadManifestFromFile
+### DraoiHexWorldWeather — ManifestComposer::LoadManifestFromFile
 Replace stub with:
 1. Call `JsonApplicationManifestSerializer::LoadFromFile(filePath, outManifest)`
 2. After successful load, iterate all `processingUnits[i].phases[j]`, `modules[j]` and set `.sourceManifestPath = filePath` on each
 3. Set `.sourceManifestPath` on each ProcessingUnitEntry too
 
-Relative-path resolution lives in A5 (the caller passes resolved absolute path to this function).
+Relative-path resolution lives in DraoiHexWorldHydrology (the caller passes resolved absolute path to this function).
 
-### A5 — Wire import resolution into LoadFromFile
+### DraoiHexWorldHydrology — Wire import resolution into LoadFromFile
 1. Parse root manifest JSON directly first (existing logic)
 2. Resolve each `imports[i]` entry relative to the manifest's directory (use `DiaCore::FilePath` or `strrchr`-based approach — check what's available)
 3. Call `ManifestComposer::ResolveImportsRecursive()` for each import
@@ -124,4 +124,4 @@ Dia::Core::Containers::DynamicArrayC<std::thread, 4> mChildThreads;
 - Plan created. Pre-implementation audit: ManifestComposer fully written, only LoadManifestFromFile stub + JSON serializer missing imports parsing + struct missing sourceManifestPath / root flag.
 - Level→Stage rename already done in a previous commit — Phase C scope is smaller than spec implied.
 - Phase A is the lightest (3–5 files, mostly mechanical). Phase B is medium (new API on ProcessingUnit, thread management, CluicheTest migration). Phase C is heaviest (new schema branch, stage merge logic, introspector).
-- Model guide: haiku for A1/A2/A3/A6/A7/C5/C6/D1/D2/D3 (mechanical edits); sonnet for everything else.
+- Model guide: haiku for DraoiHexWorldEcology/A2/DraoiHexWorldEcologySuccession/A6/A7/C5/C6/D1/D2/D3 (mechanical edits); sonnet for everything else.

@@ -12,13 +12,13 @@ Gets a recorded run out of the game, live and offline, in one format (CH-004). I
 - two DiaDebugServer **topics**, `cells.history.aggregates` and `cells.history.events`;
 - catch-up **queries** `cells.history.meta`, `cells.history.aggregates`, `cells.history.events` and `cells.history.cells`;
 - the **`dia.cell_history` file** and the command `cells.history.export <path>`;
-- a single C++ function, `HistoryExporter::WriteFile`, that the command and the headless runners (S-2.5, S-3, S-3.5) both call.
+- a single C++ function, `HistoryExporter::WriteFile`, that the command and the headless runners (WeatherTestbed, EcologyTestbed, FullWorldTestbed) both call.
 
-The World Sim Inspector reads exactly this: live through the topics and queries, offline from the file, through one `Source` model.
+The HexWorldInspector reads exactly this: live through the topics and queries, offline from the file, through one `Source` model.
 
 ## Problem
 
-The recorder holds the run in the game's memory. The editors that analyse it (T-1) run elsewhere, and headless runners finish before anyone looks. They need the same data in the same shape whether it comes live over the debug server or from a report file, with enough embedded description (labels, units, ramps, event meanings) that a file explains itself.
+The recorder holds the run in the game's memory. The editors that analyse it (HexWorldInspector) run elsewhere, and headless runners finish before anyone looks. They need the same data in the same shape whether it comes live over the debug server or from a report file, with enough embedded description (labels, units, ramps, event meanings) that a file explains itself.
 
 ## Goals
 
@@ -36,7 +36,7 @@ The recorder holds the run in the game's memory. The editors that analyse it (T-
 - Importing a file back into the game or resuming from it.
 - Gzip or other file compression.
 - Reading files in the game (editors and tests read them).
-- The editor-side `Source` model (T-1 Feature 1).
+- The editor-side `Source` model (HexWorldInspector Feature 1).
 
 ## Architecture
 
@@ -90,7 +90,7 @@ HistoryQueries       meta, aggregates, events, cells
 - `snapshots` is `[]` until Feature 3 adds entries `{name, sample, label}`.
 - `cells` is present only with `--cells` and only for tracked layers; `gaps` marks evicted ranges.
 - `schema` is the `ValueSchemaService::ExportSubset` result for every recorded layer's `schemaKey`, every grouping layer, and every event type present. An event `type` is looked up by `key` among `kind: event` schema entries (see Dependencies); an unresolved type logs one Warning.
-- `header.world` comes from a world-id provider the game installs on the recorder (`SetWorldIdProvider`); CoW installs the loaded world id (F-3). With no provider it is an empty string, and T-1 treats such a file as navigation-disabled.
+- `header.world` comes from a world-id provider the game installs on the recorder (`SetWorldIdProvider`); CoW installs the loaded world id (DraoiHexWorldAssetBundle). With no provider it is an empty string, and HexWorldInspector treats such a file as navigation-disabled.
 
 ### Live topics
 
@@ -110,7 +110,7 @@ HistoryQueries       meta, aggregates, events, cells
 | `cells.history.events` | `{ from?, to?, types? }` | Events in the range, at most 2,000 per reply with `next` |
 | `cells.history.cells` | `{ layer, cells?, from, to }` | Quantised per-cell series for a tracked layer: `{ layer, kind, min, max, width, height, from, to, cells, data }`, chunked by sample range so each reply is under 1 MB; `cells` is an optional list of indices (default all) |
 
-- An untracked layer, a range outside the retained window, or a bad argument returns an error object naming the reason (T-1 shows "track this layer").
+- An untracked layer, a range outside the retained window, or a bad argument returns an error object naming the reason (HexWorldInspector shows "track this layer").
 - Replies are built on the recorder's PU like other queries (Feature 5 of DiaCellLayers has the same rule); a reply takes at most one frame.
 - Together, `meta` plus a full `aggregates` catch-up plus `events` plus the topics give a client the same data as the file.
 
@@ -128,7 +128,7 @@ cells.history.export <path> [--cells] [--overwrite]
 
 ### Headless runners
 
-S-2.5, S-3 and S-3.5 call `HistoryExporter::WriteFile` at the end of a run and place the file next to their report, so T-1 opens runner output exactly as it opens a live export. The runners decide the path; the format is this feature's.
+WeatherTestbed, EcologyTestbed and FullWorldTestbed call `HistoryExporter::WriteFile` at the end of a run and place the file next to their report, so HexWorldInspector opens runner output exactly as it opens a live export. The runners decide the path; the format is this feature's.
 
 ### Logging and observation
 
@@ -155,7 +155,7 @@ S-2.5, S-3 and S-3.5 call `HistoryExporter::WriteFile` at the end of a run and p
 11. Queries return an error object for an untracked layer, a range outside the retained window, or bad arguments, and change nothing.
 12. A client following meta, a full aggregates catch-up, events and the topics reconstructs the same data as the exported file for the same run.
 13. Event `type` resolves to its schema entry by `key`; an event type with no entry logs one Warning and is exported without a schema entry.
-14. The headless runners write the file through `HistoryExporter::WriteFile`, and T-1's file source opens runner output and live exports through the same model.
+14. The headless runners write the file through `HistoryExporter::WriteFile`, and HexWorldInspector's file source opens runner output and live exports through the same model.
 15. A Large 40-year run exports (without cells) in under 2 seconds in Release.
 
 ## Test Strategy
@@ -168,10 +168,10 @@ S-2.5, S-3 and S-3.5 call `HistoryExporter::WriteFile` at the end of a run and p
   - Queries: ranges, chunk boundaries and reassembly, error cases, size cap.
   - Embedded schema: entries for layers, groups and event types, unresolved event type warning.
   - World id provider present and absent.
-- **Vitest (T-1's file and live source tests, shared fixtures):** decode the exported file and query replies; a client rebuilt from meta plus catch-up plus topics equals the file-based model. The same fixture files used by the C++ tests live in `Dia/DiaCellHistory/Testing/Conformance/`.
+- **Vitest (HexWorldInspector's file and live source tests, shared fixtures):** decode the exported file and query replies; a client rebuilt from meta plus catch-up plus topics equals the file-based model. The same fixture files used by the C++ tests live in `Dia/DiaCellHistory/Testing/Conformance/`.
 - **Test utilities** in `DiaCellHistory/Testing/`: fixture recorder builder, fake clock, topic recorder, a decoder used by the tests.
 - **Perf:** Large 40-year export time and size; topic build for a 20-layer, 27-group sample.
-- **CoW proof (S-3, from the system spec):** the inspector shows identical aggregates live and from the export.
+- **CoW proof (EcologyTestbed, from the system spec):** the inspector shows identical aggregates live and from the export.
 
 ## Binding Decisions
 
@@ -197,14 +197,14 @@ No conflicts.
 | DiaValueSchema Feature 1 | **Event lookup by `key`** (`FindEvent`), amended with this spec | Approved; amended 2026-10-20 |
 | DiaCellLayers Feature 5 | Base64 encoding conventions and the same-PU query rule | Approved, not built |
 | DiaDebugServer topics and queries | Transport | Done |
-| T-1 Features 1 and 6 | The consumer; reads `world` for gating | Approved |
+| HexWorldInspector Features 1 and 6 | The consumer; reads `world` for gating | Approved |
 
 ## Open Design Questions
 
 1. **Export hitch.** Writing on SimPU blocks the simulation, up to a couple of seconds for a Large run with `--cells`. That suits an explicit command and an end-of-run runner. If an in-game "export" button causes visible stalls, move the write to a worker over a copied snapshot.
-2. **Aggregate catch-up size.** A reply carries as many samples as fit under 1 MB, so catching up on 2,000 samples of a 64-layer run takes tens of queries. If T-1's connect time is noticeable, add a streaming mode or a coarser summary for the first screen. **Resolved by Feature 6 ([aggregate-catch-up.md](aggregate-catch-up.md)):** groups filter, stride re-aggregation and layer-sliced replies with a `layerOffset` cursor.
+2. **Aggregate catch-up size.** A reply carries as many samples as fit under 1 MB, so catching up on 2,000 samples of a 64-layer run takes tens of queries. If HexWorldInspector's connect time is noticeable, add a streaming mode or a coarser summary for the first screen. **Resolved by Feature 6 ([aggregate-catch-up.md](aggregate-catch-up.md)):** groups filter, stride re-aggregation and layer-sliced replies with a `layerOffset` cursor.
 3. **Event type resolution.** Event types are resolved by `key` across all `for` formats, so two games or two systems must not reuse an event key. Feature 1 of DiaValueSchema now rejects duplicate event keys; revisit if namespacing is wanted.
 
 ## Status
 
-`Done` (2026-11-04). Plan: [export.plan.md](export.plan.md). AC 15 (Release export time) is unverified: the Release gate was skipped by the user. Replies are capped at 15,000 bytes (the sim-hosted limit is 16,384), not 1 MB, so a catch-up needs a layer cursor for big runs: tracked as a Dia backlog item and a requirement of the proposed T-1 Feature 7. Aggregates catch-up extended by Feature 6 (aggregate-catch-up.md).
+`Done` (2026-11-04). Plan: [export.plan.md](export.plan.md). AC 15 (Release export time) is unverified: the Release gate was skipped by the user. Replies are capped at 15,000 bytes (the sim-hosted limit is 16,384), not 1 MB, so a catch-up needs a layer cursor for big runs: tracked as a Dia backlog item and a requirement of the proposed HexWorldInspector Feature 7. Aggregates catch-up extended by Feature 6 (aggregate-catch-up.md).

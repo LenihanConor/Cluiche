@@ -1,7 +1,7 @@
 # Feature Spec: Panel Palette
 
 **Parent:** @docs/specs/applications/dia/systems/diadebugdomain/diadebugdomain.md
-**Mockup:** @docs/specs/applications/cow/systems/f1-harness/mockups/debug-palette.html (task 1 updates it: Ctrl+P hint, Commands and Domains tabs only)
+**Mockup:** @docs/specs/applications/cow/systems/cowtestbedhost/mockups/debug-palette.html (task 1 updates it: Ctrl+P hint, Commands and Domains tabs only)
 **Status:** Done
 **Plan:** @docs/specs/applications/dia/systems/diadebugdomain/panel-palette.plan.md
 **Depends on:** @docs/specs/applications/dia/systems/diadebugdomain/panel-console.md (`FuzzyMatcher`, console strip, thread-safe command list)
@@ -122,7 +122,7 @@ Selecting needs no C++ round trip because the result JSON already carries the te
 
 | ID | Decision | How this feature complies |
 |---|---|---|
-| AD-001 (f1-harness) | Baseline, Dia and CluicheTest edits need explicit human sign-off per change | Plan marks baseline and asset tasks as sign-off gated |
+| AD-001 (cowtestbedhost) | Baseline, Dia and CluicheTest edits need explicit human sign-off per change | Plan marks baseline and asset tasks as sign-off gated |
 | (Dia rule) | No new singletons | Index is owned by `DebugPanelPageModule` |
 | SD-F1-001 | Debug-only | Baseline wiring inside `#ifdef DIA_DEBUG` |
 
