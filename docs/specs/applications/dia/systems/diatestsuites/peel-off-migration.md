@@ -2,17 +2,18 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 2)
 **Status:** `Approved` (2026-12-05)
-**Depends on:** Feature 1 (suite table, `--layer`). Step 5 also needs Feature 3 (Dia-owned fixtures).
+**Depends on:** Feature 1 (suite table, `--layer`). Step 4 (the rename to `DiaTests`) also needs Feature 3 (Dia-owned fixtures).
 
 ## Summary
 
 Create the `GoogleTestsMain` static lib, then move tests out of `GoogleTests.vcxproj` one layer at a time:
 
-1. `DiaCoreTests`
-2. `DraoiTests`
-3. `CoWTests`
-4. `CluicheTests`
-5. The remainder is renamed `DiaTests` and moved to `Dia/Tests/DiaTests/`.
+1. `DraoiTests`
+2. `CoWTests`
+3. `CluicheTests` (CluicheTest plus the CluicheGameBaseline module tests)
+4. The remainder is renamed `DiaTests` and moved to `Dia/Tests/DiaTests/`.
+
+Which file goes where is fixed in [placement.md](placement.md).
 
 Each step is one commit. After each commit the tree builds, `dia run googletest` runs every test, and the total test count is unchanged.
 
@@ -27,11 +28,10 @@ Each step is one commit. After each commit the tree builds, `dia run googletest`
 | Project | Folder | Takes |
 |---|---|---|
 | `GoogleTestsMain` (static lib) | `Dia/Tests/GoogleTestsMain/` | `Main.cpp`, `pch.h/.cpp` (gtest only, unchanged), `Fixtures/FakeCanvas.h`, `Fixtures/FakeInputSource.h`, the `DIA_*_DEATH` macros, `TestPaths.h` |
-| `DiaCoreTests` | `Dia/Tests/DiaCoreTests/` | The test folders whose code links only DiaCore-tier libs: Core, Maths, Geometry2D, Geometry3D and what they hold (containers, streams). Task 2 fixes the final list from the includes |
-| `DraoiTests` | `Draoi/Tests/DraoiTests/` | `Draoi/` |
-| `CoWTests` | `Cluiche/CoW/Tests/` | `CoW/`, plus the 46 CoW sources compiled in today (`CoW/Modules`, `CoW/Shared`) |
-| `CluicheTests` | `Cluiche/Tests/CluicheTests/` | `CluicheTest/`, `CluicheGameBaseline/`, `Integration/`, the app-facing parts of `Editor/` and `PipelineEditor/` that compile CluicheEditor sources, and the 13 CluicheTest, CluicheEditor and CluicheGameBaseline sources compiled in today |
-| `DiaTests` | `Dia/Tests/DiaTests/` | Everything else (Dia systems, VisualDebuggers, Inspectors, Editor, DebugServer, ApplicationFlow, Python, UI) |
+| `DraoiTests` | `Draoi/Tests/DraoiTests/` | `Draoi/` (59 files, including 13 moved down from `CoW/`) |
+| `CoWTests` | `Cluiche/CoW/Tests/` | `CoW/` (148 files), plus the 46 CoW sources compiled in today (`CoW/Modules`, `CoW/Shared`) |
+| `CluicheTests` | `Cluiche/Tests/CluicheTests/` | `CluicheTest/` and the CluicheGameBaseline module tests (55 files, 28 of them from Dia-named folders), plus the 13 CluicheTest, CluicheEditor and CluicheGameBaseline sources compiled in today |
+| `DiaTests` | `Dia/Tests/DiaTests/` | Everything else (916 files): Core, Maths, Dia systems, VisualDebuggers, Inspectors, Editor, PipelineEditor, DebugServer, ApplicationFlow, Python, UI, Integration, plus 18 files moved down from app-named folders |
 
 - Each exe keeps the per-module subfolders exactly as they are today. Files move with `git mv` so history follows.
 - Exes link `GoogleTestsMain` and only the project references their tests need.
@@ -55,15 +55,15 @@ namespace Dia::Testing
 
 ### Cross-folder helpers
 
-These helpers are shared across folders and move to their module's `Testing/` folder (standing rule), included as `<Module/Testing/X.h>`:
+These helpers are shared across folders or exes and move to their module's `Testing/` folder (standing rule), included as `<Module/Testing/X.h>`:
 
-- `ValueSchemaTestSupport.h`
-- `RampTestSupport.h`
-- `HexTopologyToCellGridDesc.h`
-- `WorldStepTestRig.h`
-- `WorldStepSaveRig.h`
+- `ValueSchemaTestSupport.h` and `RampTestSupport.h` to `Dia/DiaValueSchema/Testing/`
+- `HistoryTestRig.h` to `Dia/DiaCellHistory/Testing/`
+- `WeatherTestWorld.h` to `Draoi/DraoiHexWorldWeather/Testing/`
+- `HexTopologyToCellGridDesc.h` to its module's `Testing/`
+- `WorldStepTestRig.h`, `WorldStepSaveRig.h` and `WeatherParamTestKit.h` need CoW code, so they go to CoW's own `Testing/` folder (`Cluiche/CoW/Testing/`) and the Weather and WorldStep tests that use them stay in `CoWTests`
 
-`WorldStep*` is CoW code, so those two go to CoW's own `Testing/` folder. No helper may end up in a test exe that a lower layer's exe would then include.
+No helper may end up in a test exe that a lower layer's exe would then include.
 
 ### Each peel step (one commit)
 
@@ -73,7 +73,7 @@ These helpers are shared across folders and move to their module's `Testing/` fo
 4. Run `dia check sln-sync`, filing the project under Tests.
 5. Prove it, per AC 2 below.
 
-The last step renames `GoogleTests` to `DiaTests`, moves it to `Dia/Tests/DiaTests/` and updates its suite entry. Before that move, every Dia test reading app assets must be on Dia-owned fixtures (Feature 3).
+The last step renames `GoogleTests` to `DiaTests`, moves it to `Dia/Tests/DiaTests/` and updates its suite entry. Before that move, every Dia test reading app assets must be on Dia-owned fixtures (Feature 3), and the 28 Dia-named files that need Baseline or CluicheTest modules have already moved to `CluicheTests`.
 
 ## Acceptance Criteria
 
@@ -89,20 +89,19 @@ The last step renames `GoogleTests` to `DiaTests`, moves it to `Dia/Tests/DiaTes
 7. A test-only edit in one exe rebuilds only that exe. Prove it on one file per exe with the MSBuild summary.
 8. A Draoi test-file edit followed by `dia run googletest --layer dia` compiles nothing.
 9. After the last step, `GoogleTests.vcxproj` no longer exists and no `suites` entry points to it.
-10. Release builds of all five exes succeed. Run once at the end via the Release full suite.
+10. Release builds of all four exes succeed. Run once at the end via the Release full suite.
 
 ## Tasks
 
 | # | Task | Description |
 |---|------|-------------|
-| 0 | Baseline | Land the in-flight work touching `GoogleTests.vcxproj`. Record the test list and build timings (AC 1) |
+| 0 | Baseline and placement | Land the in-flight work touching `GoogleTests.vcxproj`. Record the test list and build timings (AC 1). Re-run the include classification on the tree as it is that day and diff it against placement.md; place any new files by the same rules |
 | 1 | GoogleTestsMain | Create the lib with `TestPaths.h` and move `Main.cpp`, the pch and the fixtures. `GoogleTests` links it. Assign the stray compiled-in sources. Full run, count unchanged |
-| 2 | Peel DiaCoreTests | Per the step recipe |
-| 3 | Peel DraoiTests | Includes the `HexTopologyToCellGridDesc.h` and `RampTestSupport.h` helper moves and the Draoi golden paths |
-| 4 | Peel CoWTests | 46 compiled-in CoW sources, `WorldStep*` rigs, CoW golden and fixture paths |
-| 5 | Peel CluicheTests | CluicheTest, CluicheEditor and Baseline sources. Split `Editor/` and `PipelineEditor/` by whether they compile app sources |
-| 6 | Rename to DiaTests | Needs Feature 3 Done. Rename, move to `Dia/Tests/DiaTests/` and update the suite entry |
-| 7 | Close-out | AC 7, 8 and 10. Measure the timings again against task 0 and record them in the plan |
+| 2 | Peel DraoiTests | Includes the 13 files from `CoW/`, `TestWorldGenSchema` and its fixture path, `WeatherTestWorld.h` and `HexTopologyToCellGridDesc.h` helper lifts, and the Draoi golden paths. `TestFieldContributions.cpp` goes the other way, to `CoWTests` |
+| 3 | Peel CoWTests | 46 compiled-in CoW sources, `WorldStep*` rigs and `WeatherParamTestKit.h` to `Cluiche/CoW/Testing/`, CoW golden and fixture paths |
+| 4 | Peel CluicheTests | CluicheTest, the 40 CluicheGameBaseline module tests (18 own folder plus 22 from Dia-named folders, split by file), the 6 CluicheTest-module tests, the `HistoryTestRig.h`, `ValueSchemaTestSupport.h` and `RampTestSupport.h` lifts, and the CluicheTest, CluicheEditor and Baseline compiled-in sources |
+| 5 | Rename to DiaTests | Needs Feature 3 Done. Move the 18 Dia-only files from app-named folders in first, then rename, move to `Dia/Tests/DiaTests/` and update the suite entry |
+| 6 | Close-out | AC 7, 8 and 10. Measure the timings again against task 0 and record them in the plan |
 
 ## Binding Decisions
 
@@ -116,4 +115,9 @@ The last step renames `GoogleTests` to `DiaTests`, moves it to `Dia/Tests/DiaTes
 
 ## Open Design Questions
 
-1. **Split of `Editor/` and `PipelineEditor/`.** Some of these tests may test Dia editor code through CluicheEditor sources. Task 5 decides file by file. If a test needs an app source only for a fixture, prefer a Dia-side stub so it stays in `DiaTests`.
+1. **A moved-down file that won't link.** A file placed lower by its includes may still need an app source that was compiled into the old exe (for example the 3 CluicheEditor sources, which no test includes directly). It stays one layer up and is noted in the plan. If a test needs an app source only for a fixture, prefer a Dia-side stub so it stays in `DiaTests`.
+
+## Resolved (2026-12-05)
+
+- `Editor/` and `PipelineEditor/` include only Dia headers, so they go to `DiaTests` (verified at build, see Open Design Question 1).
+- `DiaCoreTests` is not built. Core, Maths and DiaMaths stay in `DiaTests`.

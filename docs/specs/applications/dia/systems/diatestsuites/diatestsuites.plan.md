@@ -8,7 +8,7 @@ System-level tracker. Each row is a feature spec with its own plan; the detailed
 ## Build order
 
 ```
-F1 multi-suite runner ──► F2 tasks 0-5 (baseline, main lib, peel Core/Draoi/CoW/Cluiche) ──► F3 Dia-owned fixtures ──► F2 tasks 6-7 (rename → DiaTests, close-out)
+F1 multi-suite runner ──► F2 tasks 0-4 (baseline, main lib, peel Draoi/CoW/Cluiche) ──► F3 Dia-owned fixtures ──► F2 tasks 5-6 (rename → DiaTests, close-out)
                      └──► F4 boundary rules (tasks 1-4 any time after F1; task 5 proof after F2+F3)
                      └──► F5 filter routing (after F2 task 2, once there are two exes)
 F6 workflow text: last

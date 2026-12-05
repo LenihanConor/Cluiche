@@ -13,8 +13,8 @@ All work is in the DiaCLI (`Dia/DiaCLI/dia_cli/`), `pipeline.toml` and `Cluiche/
 - The target config gains `suites: list[TestSuite]`, kept in TOML declaration order. A target with `suites` must not also set top-level `project`, `exe` or `deploy`; that is a `PipelineConfigError`.
 - A target without `suites` behaves exactly as today. Code that needs a uniform view calls `target_cfg.effective_suites()`, which returns an implicit single suite built from `project`, `exe` and `deploy`. It never mutates the target config.
 - Pure helpers, with no I/O and unit-tested directly:
-  - `LAYERS = ("core", "dia", "draoi", "cow", "cluiche")`.
-  - `expand_layers(values) -> set[str]` splits commas, so repeated flags and comma lists both work. It maps `dia` to `{core, dia}` and raises `PipelineConfigError` listing `LAYERS` on an unknown value.
+  - `LAYERS = ("dia", "draoi", "cow", "cluiche")`. (`core` was dropped 2026-12-05 when DiaCoreTests was folded into DiaTests.)
+  - `expand_layers(values) -> set[str]` splits commas, so repeated flags and comma lists both work. It returns the requested set (no implied layers) and raises `PipelineConfigError` listing `LAYERS` on an unknown value.
   - `select_suites(suites, layers: set | None) -> list[TestSuite]`. `None` selects all.
   - `suite_for_path(suites, repo_rel_path) -> TestSuite | None`. Longest `owns` prefix wins, with forward-slash normalised, case-insensitive comparison.
 - "Is a test target" is `bool(target_cfg.suites)`. Delete every `target == "googletest"` comparison that this replaces.
@@ -35,7 +35,7 @@ All work is in the DiaCLI (`Dia/DiaCLI/dia_cli/`), `pipeline.toml` and `Cluiche/
 - Missing exe under `--no-build`: the error names the exe path and the hint `dia run googletest --layer <first layer of that suite>`.
 
 ### Command wiring (Task 4): `cli/run.py`, `cli/launch.py`, `cli/test.py`
-- One shared option decorator, `layer_option` in `cli/_common.py` (or wherever the shared options already live): `@click.option("--layer", "layers", multiple=True, metavar="LAYER", help="googletest: core|dia|draoi|cow|cluiche (comma list or repeat)")`. It's applied to `run`, `launch` and `test googletest`.
+- One shared option decorator, `layer_option` in `cli/_common.py` (or wherever the shared options already live): `@click.option("--layer", "layers", multiple=True, metavar="LAYER", help="googletest: dia|draoi|cow|cluiche (comma list or repeat)")`. It's applied to `run`, `launch` and `test googletest`.
 - Validation happens once, in the command body, via `expand_layers`. `--layer` on a target with no suites prints `--layer only applies to googletest` and exits 2.
 
 ### Check commands (Task 5): `cli/check.py`
@@ -61,6 +61,7 @@ All work is in the DiaCLI (`Dia/DiaCLI/dia_cli/`), `pipeline.toml` and `Cluiche/
 | 6 | Path consumers: test-scaffold, diagnose, E2E plugin, vcxproj-add name check | pytest: scaffold routes a Dia, Draoi and CoW header via `owns` (AC 8); process names from suites (AC 10) | Not Started | sonnet | Parallel with 5; depends on 1 |
 | 7 | Gap audit and edge tests: walk every spec AC and add missing tests. Edges: suite exe missing under `--no-build`, XML missing after crash, `--layer dia,dia` dedupe, `--layer` with `--all`, Release `full_suite_config` still chosen, other targets unchanged (AC 11) | pytest | Not Started | sonnet | Depends on 2-6 |
 | 8 | Proof: `dia test cli` green. Real `dia run googletest --shards 4` passes with the count equal to Task 0. `dia run googletest --layer dia --filter=<one small suite> --shards 2` runs. `dia launch googletest --shards 2` runs. Per-suite and merged `last_run.xml` exist. `dia docs precommit` clean | — | Not Started | haiku | Report pass/fail and counts only |
+| 9 | Layer fold (decision 2026-12-05): remove `core` from `LAYERS`, `expand_layers` (`dia` no longer implies `core`) and the Task 1 tests on branch `diatestsuites-f1`; the Task 1 row's "all five layers" now reads four (`dia`, `draoi`, `cow`, `cluiche`) and the single `GoogleTests` suite lists those | pytest: `--layer core` rejected, `--layer dia` selects only suites listing `dia` | Not Started | haiku | Small edit to code already on the branch; do it when work resumes, before Task 3 |
 
 ## Notes
 

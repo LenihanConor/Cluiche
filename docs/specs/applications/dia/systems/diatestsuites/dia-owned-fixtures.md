@@ -6,7 +6,7 @@
 
 ## Summary
 
-Remove every place a Dia-layer test reads application content, so `DiaCoreTests` and `DiaTests` build and pass with the application folders absent. Dia tests get their own manifest and stage fixtures. The shared debug-panel contracts move into Dia, the producer side. Repo-wide scans stop reaching into app folders.
+Remove every place a Dia-layer test reads application content, so `DiaTests` builds and passes with the application folders absent. Dia tests get their own manifest and stage fixtures. The shared debug-panel contracts move into Dia, the producer side. Repo-wide scans stop reaching into app folders.
 
 ## Problem
 
@@ -23,7 +23,7 @@ These Dia tests depend on application content today:
 
 - **Manifests and stages.**
   - Dia tests that need them use minimal Dia-owned copies under `Dia/Tests/Fixtures/ApplicationFlow/`, holding only the fields the tests check. Neutral names are fine; `DummyStage` stays.
-  - The `DiaCoreTests` and `DiaTests` suite deploy lists copy only from `Dia/` (plus `External/` runtime DLLs).
+  - The `DiaTests` suite deploy list copies only from `Dia/` (plus `External/` runtime DLLs).
   - CluicheTest-specific assertions, such as testing the real `cluichetest.diagame`, move to `CluicheTests`.
 - **Contracts.**
   - `Cluiche/Tests/Contracts/` moves to `Dia/Tests/Contracts/` with `git mv`.
@@ -38,7 +38,7 @@ These Dia tests depend on application content today:
 ## Acceptance Criteria
 
 1. No Dia-layer test source has a string literal containing `Cluiche/CoW`, `Cluiche/CluicheTest`, `Cluiche/CluicheEditor`, `Cluiche/CluicheGameBaseline`, `Cluiche/Assets` or `Cluiche/Tests`. That covers both slash styles and excludes comments. `Cluiche/out` and `Cluiche/bin` are allowed.
-2. The `DiaCoreTests` and `DiaTests` deploy lists have no `src` under the application folders.
+2. The `DiaTests` deploy list has no `src` under the application folders.
 3. Contracts live in `Dia/Tests/Contracts/`. The C++ contract tests and the TypeScript tests (`dia run` for the CluicheTest UI Vitest suite and DiaSceneEditor's) pass against the new path, and nothing still points at `Cluiche/Tests/Contracts`.
 4. Every assertion moved off CluicheTest data keeps an equivalent in either `DiaTests` (Dia fixture) or `CluicheTests` (real app data). The plan lists each moved test.
 5. Shipped app schemas are still linted, in `CluicheTests`.
