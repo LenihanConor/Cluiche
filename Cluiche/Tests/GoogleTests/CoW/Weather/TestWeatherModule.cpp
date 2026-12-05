@@ -16,6 +16,8 @@
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaMessageBus/Bus.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
+#include <DiaParallelExecutor/SerialExecutor.h>
 #include <Modules/WorldGen/WorldGenerationMessages.h>
 #include "WeatherTestWorld.h"
 #include "WeatherParamTestKit.h"
@@ -684,4 +686,162 @@ TEST(WeatherModule, InfluencePreviewSourceIsStableAndEmptyBeforeAnyWorld)
     const Draoi::HexWorld::Weather::IInfluencePreviewSource& second = module.GetInfluencePreviewSource();
     EXPECT_EQ(&first, &second);
     EXPECT_EQ(first.GetCount(), 0u);
+}
+
+// ---- Feature 9 row 13: the module owns SmoothedWeather and InfluencePreview, bound at commit --------------------------
+
+namespace
+{
+class KindText : public CoW::Weather::IWeatherSidecarSource
+{
+public:
+    explicit KindText(const char* t) : text(t) {}
+    bool Read(std::string& out, std::string&) override { out = text; return true; }
+    const char* text;
+};
+
+const char* kSmoothKinds =
+    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2}]}";
+const char* kSmoothKindsSidecar =
+    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+    "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].water\",\"min\":-1.0,\"max\":1.0,\"default\":0.0}]}";
+
+struct SmoothRig : ModuleRig
+{
+    void LoadKinds()
+    {
+        KindText data(kSmoothKinds), side(kSmoothKindsSidecar);
+        EXPECT_TRUE(module.GetStage().LoadInfluenceKinds(data, side, "influence_kinds.json"));
+    }
+    void Step(uint32_t week)
+    {
+        module.GetStage().Capture(static_cast<Dia::DeferredStep::StepKey>(week * 7));
+        module.GetStage().Run(exec);
+        module.GetStage().Commit();
+    }
+    std::vector<float> CommittedTemperature()
+    {
+        std::vector<float> v;
+        const auto snap = module.GetStage().GetSnapshot();
+        for (uint32_t i = 0; i < snap.cellCount; ++i) { v.push_back(snap.fields->temperature[i]); }
+        return v;
+    }
+    std::vector<float> SmoothedTemperature(float t)
+    {
+        std::vector<float> v;
+        const uint32_t count = module.GetSmoothed().IsBound() ? 30u : 0u;
+        for (uint32_t i = 0; i < count; ++i) { v.push_back(module.GetSmoothed().Sample(i, t).temperature); }
+        return v;
+    }
+    Dia::ParallelExecutor::SerialExecutor exec;
+};
+}
+
+TEST(WeatherModuleSmoothing, IsUnboundBeforeTheFirstWorldAndAfterStop)
+{
+    SmoothRig rig;
+    EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.module.CallUpdate();
+    EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
+    rig.Announce(5);
+    rig.module.CallUpdate();
+    EXPECT_TRUE(rig.module.GetSmoothed().IsBound());
+    rig.module.CallStop();
+    EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
+}
+
+TEST(WeatherModuleSmoothing, CommitBindsPreviousAndCommittedWithTheCommitDay)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.module.CallUpdate();
+    const std::vector<float> spun = rig.CommittedTemperature();
+    rig.Step(1);   // commit 1: previous is the spun-up state, committed the first step
+    const std::vector<float> first = rig.CommittedTemperature();
+    EXPECT_EQ(7u, rig.module.GetSmoothed().GetCommitDay());
+    EXPECT_EQ(spun, rig.SmoothedTemperature(0.0f));
+    EXPECT_EQ(first, rig.SmoothedTemperature(1.0f));
+    rig.Step(2);   // commit 2: previous is commit 1's state
+    EXPECT_EQ(14u, rig.module.GetSmoothed().GetCommitDay());
+    EXPECT_EQ(first, rig.SmoothedTemperature(0.0f));
+    EXPECT_EQ(rig.CommittedTemperature(), rig.SmoothedTemperature(1.0f));
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, BothViewsStayUnchangedUntilTheNextCommit)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(1);
+    rig.Step(2);
+    const std::vector<float> before0 = rig.SmoothedTemperature(0.0f);
+    const std::vector<float> before1 = rig.SmoothedTemperature(1.0f);
+    // The next step captures and runs (the working copy changes) but does not commit.
+    rig.module.GetStage().Capture(static_cast<Dia::DeferredStep::StepKey>(21));
+    rig.module.GetStage().Run(rig.exec);
+    rig.module.CallUpdate();
+    EXPECT_EQ(before0, rig.SmoothedTemperature(0.0f));
+    EXPECT_EQ(before1, rig.SmoothedTemperature(1.0f));
+    rig.module.GetStage().Commit();
+    EXPECT_EQ(before1, rig.SmoothedTemperature(0.0f));   // the rotation moved committed to previous
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, FadeLengthComesFromTheLatchedParameters)
+{
+    SmoothRig rig;
+    Draoi::HexWorld::Weather::WeatherParameters p = Draoi::HexWorld::Weather::Testing::MakeTestParams();
+    p.influencePreviewFadeDays = 2.5f;
+    rig.module.GetStage().SetParameters(p);
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(1);
+    EXPECT_FLOAT_EQ(2.5f, rig.module.GetPreview().GetFadeInDays());
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, PreviewIsClearedOnASaveLoad)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.LoadKinds();
+    rig.Announce(5);
+    rig.Step(1);
+    ASSERT_TRUE(rig.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4)).Ok());
+    rig.module.UpdatePreview(7, 0.5f);
+    ASSERT_EQ(1u, rig.module.GetPreview().GetActiveCount());
+    rig.module.GetStage().ClearInfluencesForLoad();   // what the save participant's Deserialize calls first
+    rig.module.CallUpdate();
+    EXPECT_EQ(0u, rig.module.GetPreview().GetActiveCount());
+    EXPECT_TRUE(rig.module.GetSmoothed().IsBound());
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, PreviewAndBindingAreClearedOnAWorldChange)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.LoadKinds();
+    rig.Announce(5);
+    rig.Step(1);
+    ASSERT_TRUE(rig.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4)).Ok());
+    rig.module.UpdatePreview(7, 0.5f);
+    ASSERT_EQ(1u, rig.module.GetPreview().GetActiveCount());
+    rig.Announce(6);   // a new world: the old binding and previews are dropped at once
+    EXPECT_EQ(0u, rig.module.GetPreview().GetActiveCount());
+    EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
+    rig.module.CallUpdate();   // the new world's sim exists: bound again
+    EXPECT_TRUE(rig.module.GetSmoothed().IsBound());
+    CoW::WorldGenerationFailed failed;
+    ASSERT_TRUE(rig.bus.Broadcast(failed));
+    rig.bus.Update();
+    EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
+    rig.module.CallStop();
 }

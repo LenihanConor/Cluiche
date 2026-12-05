@@ -128,6 +128,7 @@ public:
     // Bumped (SimPU) whenever the committed fields change: a commit, a restore, an applied preset. The cell layers use it
     // as their version (task 11); a fresh sim is detected by its address, not here.
     uint64_t commitCount = 0;
+    uint32_t loadCount = 0;   // bumped (SimPU) by each save load (ClearInfluencesForLoad)
     // Bumped (SimPU) each time a queued StateReplace is applied; the storm-id tracker resets when it changes.
     uint32_t stateReplaceCount = 0;
     // True while RunStep is executing (written on the step worker). Read only by WorldCellFields' Debug assert, which
@@ -432,7 +433,11 @@ public:
     // Written into the weather record by the participant (the whole book, kind ids as text). false: nothing written.
     bool EncodeInfluenceBlock(Json::Value& out) const;
     // A loaded save replaces the live book: clears it before the restore runs (a discarded restore leaves it empty).
-    void ClearInfluencesForLoad() { hooks.ClearBook("save load"); }
+    void ClearInfluencesForLoad() { ++hooks.loadCount; hooks.ClearBook("save load"); }
+    // Bumped (SimPU) on every save load; the module drops its influence previews when it changes (smoothing AC 29).
+    uint32_t LoadCount() const { return hooks.loadCount; }
+    // The latched-parameter snapshot (the loaded sidecar, else the handed-in struct). SimPU.
+    void SnapshotParameters(Draoi::HexWorld::Weather::WeatherParameters& out) const { hooks.SnapshotParameters(out); }
     // Climate block (weather-save 16a, climate-cycles AC 34-35). Validate: consistency only, mutates nothing; an absent block is valid.
     bool ValidateClimateBlock(const Json::Value& record, Draoi::HexWorld::Weather::ClimateCodecError& err) const;
     // The committed cycle state (phases, enabled, pins), as it stands after the latest Capture. false: nothing written (no cycles

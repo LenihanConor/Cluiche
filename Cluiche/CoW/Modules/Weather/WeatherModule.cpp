@@ -148,6 +148,51 @@ const Draoi::HexWorld::Weather::IInfluencePreviewSource& WeatherModule::GetInflu
     return mPreviewSource;
 }
 
+void WeatherModule::BindSmoothing(const Draoi::HexWorld::Weather::WeatherSimulation& sim)
+{
+    Draoi::HexWorld::Weather::WeatherParameters params;
+    mStage.SnapshotParameters(params);   // the latched values: the sim's snow threshold and the preview fade length
+    mSmoothed.BindFields(sim.GetPreviousSnapshot(), sim.Fields(), params.snowThreshold, sim.GetCommittedDay());
+    if (mPreview.GetCellCount() != sim.Fields().CellCount()) { mPreview.Reset(sim.Fields().CellCount()); }
+    mPreview.SetCatalogue(&mStage.GetInfluenceCatalogue());
+    mPreview.SetFadeInDays(params.influencePreviewFadeDays);
+    mBoundSim = &sim;
+    mBoundCommit = mStage.CommitCount();
+    mBoundLoad = mStage.LoadCount();
+    mBoundRevision = mStage.GetWorld().revision;
+}
+
+void WeatherModule::UnbindSmoothing()
+{
+    mSmoothed = Draoi::HexWorld::Weather::SmoothedWeather();
+    mPreview.Clear();
+    mBoundSim = nullptr;
+    mBoundCommit = 0;
+    mBoundLoad = mStage.LoadCount();
+    mBoundRevision = 0;
+}
+
+void WeatherModule::SyncSmoothing()
+{
+    const Draoi::HexWorld::Weather::WeatherSimulation* sim = mStage.CommittedSim();
+    if (sim == nullptr)
+    {
+        if (mBoundSim != nullptr) { UnbindSmoothing(); }
+        return;
+    }
+    const uint32_t load = mStage.LoadCount();
+    const uint32_t revision = mStage.GetWorld().revision;
+    if (sim == mBoundSim && mStage.CommitCount() == mBoundCommit && load == mBoundLoad && revision == mBoundRevision) { return; }
+    if (load != mBoundLoad || (mBoundSim != nullptr && revision != mBoundRevision)) { mPreview.Clear(); }   // a load or a new world
+    BindSmoothing(*sim);
+}
+
+void WeatherModule::UpdatePreview(uint64_t day, float dayFraction)
+{
+    if (!mSmoothed.IsBound()) { return; }
+    mPreview.Update(GetInfluencePreviewSource(), day, dayFraction, mSmoothed.WeekFraction(day, dayFraction));
+}
+
 Dia::Core::StringCRC WeatherModule::StageId() const
 {
     return Dia::Core::StringCRC(World::StageId(World::kWeather).c_str());
@@ -403,6 +448,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         }
     }
     mStage.SetCommitObserver([this](const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t week) {
+        BindSmoothing(sim);   // the smoothing views follow the commit rotation (Feature 9)
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
         mMetrics.RecordInfluences(
@@ -552,6 +598,7 @@ void WeatherModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     TryConfigureSaveSchema();
     mWatcher.Update();
     mStage.Update();
+    SyncSmoothing();
     TryRegisterLayers();
     TryRegisterCommands();
 #ifdef DIA_DEBUG
@@ -568,6 +615,7 @@ void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
     RebuildCellFields();
     RefreshRegionIds();
     mHistoryEvents.ResetWorld();
+    UnbindSmoothing();   // the new world's sim binds when it exists
     mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so register (and report Degraded) after it
     mLayersPending = true;
     mCommandsPending = true;
@@ -813,6 +861,7 @@ void WeatherModule::TryLoadParameters()
 
 void WeatherModule::OnWorldFailed()
 {
+    UnbindSmoothing();
     mStage.OnWorldFailed();
 }
 
@@ -853,6 +902,7 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     Unsubscribe();
     mStage.SetPublishSeam(nullptr);
     mStage.SetCommitObserver(nullptr);
+    UnbindSmoothing();
     mStage.Stop();   // joins any capped spin-up before the launcher adapter goes
     mClimateOwnedData.reset();     // the stage is stopped: nothing reloads through these any more
     mClimateOwnedSidecar.reset();

@@ -33,6 +33,8 @@
 #include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DraoiHexWorldWeather/InfluenceBookPreviewSource.h>
+#include <DraoiHexWorldWeather/InfluencePreview.h>
+#include <DraoiHexWorldWeather/SmoothedWeather.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
 
@@ -131,6 +133,16 @@ public:
     // stage's book; the grid follows the current world. The reference is stable for the module's lifetime. SimPU only.
     const Draoi::HexWorld::Weather::IInfluencePreviewSource& GetInfluencePreviewSource();
 
+    // Smoothing (Feature 9). The module owns a SmoothedWeather and an InfluencePreview, both SimPU only (another PU must
+    // reach them through a stream, never by reading these). The smoothed view is bound to (previous, committed, commitDay)
+    // in the stage's commit hook and re-bound after a load, a preset or a state replace; it is unbound (IsBound() false)
+    // before the first world, after a failed or changed world and after DoStop. Both snapshot views stay valid and
+    // unchanged until the next commit. The preview is cleared on a save load and on a world change.
+    const Draoi::HexWorld::Weather::SmoothedWeather& GetSmoothed() const { return mSmoothed; }
+    const Draoi::HexWorld::Weather::InfluencePreview& GetPreview() const { return mPreview; }
+    // Per frame (SimPU): t = WeekFraction(day, dayFraction), then InfluencePreview::Update over the book. No-op while unbound.
+    void UpdatePreview(uint64_t day, float dayFraction);
+
     // Queue API (SimPU, any time). Thin over the stage; see WeatherStage for the contracts.
     bool QueueParameterSet(const char* dottedKey, float value, Weather::ParamError& err) { return mStage.QueueParameterSet(dottedKey, value, err); }
     bool QueueParameterOverrides(const Json::Value& pack, Weather::ParamError& err) { return mStage.QueueParameterOverrides(pack, err); }
@@ -182,6 +194,9 @@ private:
     void RebuildCellFields();   // WorldCellFields slot 'weather': cleared, then filled (a world was announced)
     void TryRegisterLayers();   // after a world was announced, as soon as the layer registry and the shared grid exist
     void TryRegisterCommands(); // after a world was announced, as soon as a SimQueryHost exists (all-or-nothing)
+    void BindSmoothing(const Draoi::HexWorld::Weather::WeatherSimulation& sim);   // commit hook and re-bind
+    void SyncSmoothing();       // DoUpdate: re-binds after a load, preset, state replace or new sim; unbinds with no sim
+    void UnbindSmoothing();     // world change, failure, stop: unbound and previews cleared
     void RefreshRegionIds();    // per-cell region ids of the current world, for `find droughts`
 
     std::unique_ptr<WorldGenAdapter> mAdapter;
@@ -221,6 +236,12 @@ private:
 
     Weather::WeatherStage mStage;
     Draoi::HexWorld::Weather::InfluenceBookPreviewSource mPreviewSource;   // after mStage: borrows its book
+    Draoi::HexWorld::Weather::SmoothedWeather mSmoothed;   // after mStage: views of its sim buffers
+    Draoi::HexWorld::Weather::InfluencePreview mPreview;
+    const Draoi::HexWorld::Weather::WeatherSimulation* mBoundSim = nullptr;   // identity only
+    uint64_t mBoundCommit = 0;
+    uint32_t mBoundLoad = 0;
+    uint32_t mBoundRevision = 0;
     std::unique_ptr<Weather::WeatherSaveParticipant> mSaveParticipant;   // after mStage: destroyed first
     // Task 11 (after mStage: the source borrows it). The layers unregister in DoStop and in the destructor.
     WeatherDebug::StageLayerSource mLayerSource{mStage};
