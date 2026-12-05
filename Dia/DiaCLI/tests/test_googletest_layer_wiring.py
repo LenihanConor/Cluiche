@@ -246,3 +246,28 @@ def test_runner_run_without_pipeline_toml_falls_back_to_the_single_exe(tmp_path,
     googletest_runner.run(repo_root=tmp_path, config="Debug", filter_pattern=None, verbose=False, docker=False)
     c = spy[0]
     assert (c["suites"], c["implicit"]) == (["GoogleTests"], True)
+
+
+# --- Task 7 edges ---------------------------------------------------------------
+
+def test_parse_layers_dedupes_repeated_layers():
+    from dia_cli.cli.launch import parse_layers
+    assert parse_layers(("dia,dia", "dia")) == {"dia"}
+
+
+def test_run_all_with_layer_uses_release_full_suite_config(make_repo, spy, monkeypatch):
+    from dia_cli.cli import run as run_mod
+    from dia_cli.commands.pipeline import pipeline_runner
+    make_repo(TOML)
+    seen = {}
+
+    def fake_pipeline(config, target, stages, build_config, force, output, repo_root):
+        seen["build"] = build_config
+        return 0
+
+    monkeypatch.setattr(pipeline_runner, "run_pipeline", fake_pipeline)
+    r = CliRunner().invoke(run_mod.cli, ["googletest", "--all", "--layer", "dia"])
+    assert r.exit_code == 0, r.output
+    assert seen["build"] == "Release" and spy[0]["config"] == "Release"
+    assert spy[0]["run_all"] is True and spy[0]["suites"] == ["DiaTests"]
+
