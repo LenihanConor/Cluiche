@@ -116,7 +116,7 @@ class TargetConfig:
         if self.suites:
             return self.suites
         return [TestSuite(
-            name=self.app_name or "",
+            name=Path(self.exe).stem if self.exe else (self.app_name or ""),
             project=self.project,
             exe=self.exe,
             layers=list(LAYERS),
@@ -216,8 +216,8 @@ def load_pipeline_config(repo_root: Path) -> PipelineConfig:
         targets[name] = TargetConfig(
             project=suites[0].project if suites else traw["project"],
             app_name=traw.get("app_name", name),
-            exe=traw.get("exe", ""),
-            launchable="exe" in traw or "app_name" in traw,
+            exe=traw.get("exe", suites[0].exe if suites else ""),
+            launchable="exe" in traw or "app_name" in traw or bool(suites),
             stages=stages,
             deploy=DeployConfig(files=dep_files, ui_builds=dep_ui_builds),
             build_deps=build_deps,

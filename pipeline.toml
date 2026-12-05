@@ -18,8 +18,6 @@ output_dir = "Dia/DiaDebugProtocol/proto/generated"
 language = "cpp"
 
 [targets.googletest]
-project = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
-exe = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
 stages = ["compile-code", "deploy"]
 full_suite_config = "Release"
 
@@ -27,7 +25,17 @@ full_suite_config = "Release"
 protobuf      = true
 bgfx_shaders  = false
 
-[targets.googletest.deploy]
+# One suite per test exe (DiaTestSuites). `dia run googletest --layer <layer>` selects by `layers`;
+# `owns` routes a source path to the suite whose tests cover it. The tests split into per-layer
+# suites one at a time (see docs/specs/applications/dia/systems/diatestsuites/).
+[targets.googletest.suites.GoogleTests]
+project   = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
+exe       = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
+layers    = ["dia", "draoi", "cow", "cluiche"]
+tests_dir = "Cluiche/Tests/GoogleTests"
+owns      = ["Dia", "Draoi", "Cluiche"]
+
+[targets.googletest.suites.GoogleTests.deploy]
 files = [
   { src = "External/Python311/python311.dll", dest = "$(OutDir)" },
   { src = "Cluiche/Assets/CluicheTest/Global/misc/ApplicationFlow/*.diaapp", dest = "$(OutDir)Data/Manifests/misc/ApplicationFlow/" },

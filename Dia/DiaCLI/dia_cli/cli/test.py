@@ -3,6 +3,7 @@ import sys
 import click
 
 from dia_cli.utils.repo_root import find_repo_root
+from dia_cli.cli.launch import layer_option, parse_layers
 
 
 @click.group()
@@ -71,12 +72,14 @@ def game_ui(ctx, filter_pattern, watch, docker):
               help="Include SLOW_* suites (default excludes them).")
 @click.option("--shards", default=0, metavar="N", type=int,
               help="Run in N parallel shards (0=disabled, omit for cpu_count-1).")
+@layer_option
 @click.pass_context
-def googletest(ctx, filter_pattern, config, verbose, docker, run_all, shards):
-    """Run the GoogleTests C++ test suite."""
-    from dia_cli.commands.test.googletest_runner import run
-    exit_code = run(repo_root=None, config=config, filter_pattern=filter_pattern,
-                    verbose=verbose, docker=docker, run_all=run_all, shards=shards)
+def googletest(ctx, filter_pattern, config, verbose, docker, run_all, shards, layers):
+    """Run the GoogleTests C++ test suites (one exe per layer)."""
+    from dia_cli.commands.test import googletest_runner
+    exit_code = googletest_runner.run(repo_root=None, config=config, filter_pattern=filter_pattern,
+                                      verbose=verbose, docker=docker, run_all=run_all, shards=shards,
+                                      layers=parse_layers(layers))
     ctx.exit(exit_code)
 
 

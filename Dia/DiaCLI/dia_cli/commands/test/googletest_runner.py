@@ -49,6 +49,23 @@ def _warn_untagged_slow_suites(xml_path: Path) -> None:
             print(f"  {name} ({elapsed}s)  →  rename to SLOW_{name}")
 
 
+def _config_suites(root: Path, layers):
+    """(suites, implicit) for the googletest target: the pipeline.toml suite table when there is
+    one, else the single historical GoogleTests.exe (a checkout/tmp dir with no pipeline.toml)."""
+    from dia_cli.commands.pipeline.pipeline_config import (
+        LAYERS, PipelineConfigError, TestSuite, load_pipeline_config)
+    try:
+        cfg = load_pipeline_config(root)
+    except PipelineConfigError:
+        cfg = None
+    t = cfg.targets.get("googletest") if cfg else None
+    if t is not None and t.suites:
+        return cfg.select_layers("googletest", layers).targets["googletest"].suites, False
+    if layers is not None:
+        raise PipelineConfigError("--layer only applies to targets with test suites; 'googletest' has no suites")
+    return [TestSuite(name="GoogleTests", project="", exe=_BINARY_SUBPATH, layers=list(LAYERS))], True
+
+
 def run(
     repo_root: Optional[Path],
     config: str,
@@ -57,6 +74,7 @@ def run(
     docker: bool,
     run_all: bool = False,
     shards: int = 0,
+    layers=None,
 ) -> int:
     root = repo_root if repo_root is not None else _REPO_ROOT
 
@@ -65,60 +83,15 @@ def run(
                            filter_pattern=filter_pattern, verbose=verbose,
                            shards=shards)
 
-    binary = find_binary(root, config)
-    if binary is None:
-        binary_rel = _BINARY_SUBPATH.format(config=config)
-        print(
-            f"ERROR: GoogleTests.exe not found at {binary_rel}\n"
-            f"Run: dia pipeline --stage compile-code --target googletest --config {config}"
-        )
-        return 2
-
-    out_dir = binary.parent
-    if not (out_dir / _PYTHON_DLL).exists():
-        print(
-            f"ERROR: Runtime dependencies not staged in {out_dir}\n"
-            f"Run: dia pipeline --stage deploy --target googletest --config {config}"
-        )
-        return 2
-
-    if shards > 1:
-        from dia_cli.commands.test.shard_runner import run_shards
-        return run_shards(
-            binary=binary,
-            out_dir=out_dir,
-            repo_root=root,
-            num_shards=shards,
-            filter_pattern=filter_pattern,
-            run_all=run_all,
-            verbose=verbose,
-            config=config,
-        )
-
-    out_xml = _gtest_xml_output_path(root)
-    out_xml.parent.mkdir(parents=True, exist_ok=True)
-
-    cmd = [str(binary)]
-    if filter_pattern:
-        cmd.append(f"--gtest_filter={filter_pattern}")
-    elif not run_all:
-        cmd.append(DEFAULT_GTEST_FILTER_ARG)
-    if verbose:
-        cmd.append("--gtest_print_time=1")
-    cmd.append(f"--gtest_output=xml:{out_xml}")
-
+    from dia_cli.commands.pipeline.pipeline_config import PipelineConfigError
     try:
-        from dia_cli.utils.asan_runtime import with_asan_runtime_on_path
-        result = subprocess.run(cmd, cwd=str(out_dir), timeout=300,
-                                env=with_asan_runtime_on_path(None, config))
-        _warn_untagged_slow_suites(out_xml)
-        return result.returncode
-    except subprocess.TimeoutExpired:
-        print("ERROR: GoogleTests timed out after 300s — use --filter to isolate the hanging suite")
-        return 1
-    except FileNotFoundError as e:
-        print(f"ERROR: command not found: {e}")
-        return 1
+        suites, implicit = _config_suites(root, layers)
+    except PipelineConfigError as e:
+        print(f"ERROR: {e}")
+        return 2
+    return run_suites(repo_root=root, suites=suites, config=config, filter_pattern=filter_pattern,
+                      verbose=verbose, run_all=run_all, shards=shards, timeout_s=300,
+                      implicit=implicit, check_runtime=True)
 
 
 def _run_docker(repo_root: Path, config: str, filter_pattern: Optional[str], verbose: bool,
@@ -208,18 +181,20 @@ def _crash_exit(code: int) -> bool:
 
 
 def _run_one_suite(repo_root, suite, config, filter_pattern, verbose, run_all, shards,
-                   timeout_s, launcher, implicit) -> SuiteResult:
+                   timeout_s, launcher, implicit, check_runtime) -> SuiteResult:
     res = SuiteResult(name=suite.name)
-    exe_path = repo_root / suite.exe.format(config=config)
-    layer_hint = suite.layers[0] if suite.layers else "<layer>"
+    exe_rel = suite.exe.format(config=config)
+    exe_path = repo_root / exe_rel
     if not exe_path.exists():
-        res.error = (f"{suite.exe.format(config=config)} not found. "
-                     f"Build it with: dia run googletest --layer {layer_hint} --config {config}")
+        build = (f"dia pipeline --stage compile-code --target googletest --config {config}" if implicit
+                 else f"dia run googletest --layer {suite.layers[0] if suite.layers else '<layer>'} --config {config}"
+                      f"  (or: dia pipeline --stage compile-code --target googletest --config {config})")
+        res.error = f"{Path(exe_rel).name} not found at {exe_rel}\nBuild it: {build}"
         res.exit_code = 2
         return res
     out_dir = exe_path.parent
-    if not (out_dir / _PYTHON_DLL).exists():
-        res.error = (f"runtime dependencies not staged in {out_dir}. "
+    if check_runtime and not (out_dir / _PYTHON_DLL).exists():
+        res.error = (f"Runtime dependencies not staged in {out_dir}\n"
                      f"Run: dia pipeline --stage deploy --target googletest --config {config}")
         res.exit_code = 2
         return res
@@ -233,7 +208,8 @@ def _run_one_suite(repo_root, suite, config, filter_pattern, verbose, run_all, s
         code, shard_results = run_shards_detailed(
             binary=exe_path, out_dir=out_dir, repo_root=repo_root, num_shards=shards,
             filter_pattern=filter_pattern, run_all=run_all, verbose=verbose, config=config,
-            cmd_prefix=prefix, out_base=suite_out, timeout_s=timeout_s)
+            cmd_prefix=prefix, out_base=suite_out,
+            timeout_s=timeout_s if timeout_s is not None else SHARD_TIMEOUT_S)
         res.result_xml = suite_out / "merged.xml"
         res.timed_out = any(r.timed_out for r in shard_results)
         res.crashed = any((not r.timed_out) and (_crash_exit(r.exit_code) or not r.xml_ok)
@@ -241,7 +217,8 @@ def _run_one_suite(repo_root, suite, config, filter_pattern, verbose, run_all, s
         res.exit_code = code
     else:
         res.result_xml = suite_out / "last_run.xml"
-        res.result_xml.unlink(missing_ok=True)  # a stale XML must not mask a crash
+        if not implicit:
+            res.result_xml.unlink(missing_ok=True)  # a stale XML must not mask a crash
         cmd = list(prefix) if prefix else [str(exe_path)]
         if filter_pattern:
             cmd.append(f"--gtest_filter={filter_pattern}")
@@ -270,6 +247,8 @@ def _run_one_suite(repo_root, suite, config, filter_pattern, verbose, run_all, s
     if root is not None:
         res.tests_run = _tests_run(root)
         res.failures = _failed_tests(root)
+        if shards <= 1:
+            _warn_untagged_slow_suites(res.result_xml)
     if (res.crashed or res.timed_out or res.failures) and res.exit_code == 0:
         res.exit_code = 1
     return res
@@ -327,9 +306,10 @@ def run_suites(
     verbose: bool = False,
     run_all: bool = False,
     shards: int = 0,
-    timeout_s: float = 300,
+    timeout_s: Optional[float] = 300,
     launcher: Optional[Callable[[Path], list]] = None,
     implicit: bool = False,
+    check_runtime: bool = True,
 ) -> int:
     """Build-free runner loop: run each suite's exe in order and report one combined result.
 
@@ -337,9 +317,14 @@ def run_suites(
     out/GoogleTests/ and the process exit code is returned unchanged."""
     root = repo_root if repo_root is not None else _REPO_ROOT
     results = [_run_one_suite(root, s, config, filter_pattern, verbose, run_all, shards,
-                              timeout_s, launcher, implicit) for s in suites]
+                              timeout_s, launcher, implicit, check_runtime) for s in suites]
     if implicit:
-        return results[0].exit_code
+        r = results[0]
+        if r.error:
+            print(f"ERROR: {r.error}")
+        elif r.timed_out and shards <= 1:
+            print(f"ERROR: {r.name} timed out after {timeout_s:g}s — use --filter to isolate the hanging suite")
+        return r.exit_code
 
     merge_results(results, _results_base(root) / "last_run.xml")
     print()

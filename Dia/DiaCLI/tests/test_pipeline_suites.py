@@ -90,7 +90,7 @@ def test_legacy_target_has_no_suites_but_one_effective_suite(tmp_path):
     assert t.suites == []
     eff = t.effective_suites()
     assert len(eff) == 1
-    assert eff[0].name == "googletest"
+    assert eff[0].name == "GoogleTests"  # named after the exe, like a declared suite
     assert eff[0].project == "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
     assert [f.src for f in eff[0].deploy] == ["a.dll"]
     assert t.suites == []  # effective_suites never mutates the target
