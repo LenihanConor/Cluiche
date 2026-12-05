@@ -2,18 +2,19 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.md (Feature 1)
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is split across two layers. The **Draoi library** `DraoiHexWorldAssetBundle` (`Draoi/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`) holds `IWorldAssetParticipant`, a participant registry, `BundleResolver`, `CheckBundle` and the read-only `BundleDescription`; it is a plain library with no module and no asset paths, and it does not name CoW's participants. The **CoW module** `HexWorldAssetBundleModule` (`Cluiche/CoW/Modules/HexWorldAssetBundle/`, namespace `CoW::HexWorldAssetBundle`) holds the wiring: which participants are registered, `BundleLoader` and its load timing on the SimPU, `PackManager`, `SessionHint`, `InitialBundlePicker`, `default_world` from `cow.diagame`, the commands (names unchanged) and the new `cow.world.bundle.describe`. Envelope and merge calls (Feature 1) go to Dia. Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
-**Amended 2026-12-04 (tool tiers, PD-015):** the load commands are what testbeds call; no authoring caller in game. Shared test worlds are terrain-only bundles loaded through this feature. Live-only cards (amended 2026-12-04, PD-015 live-only cards): callers are launch handling and the Inspector (`cow.world.bundle.load`); the in-game card does not call them. Audit (amended 2026-12-04, audit): the DraoiHexWorldAssetBundle card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
+**Amended 2026-12-04 (tool tiers, PD-015):** the load commands are what testbeds call; no authoring caller in game. Shared test worlds are terrain-only bundles loaded through this feature. Live-only cards (amended 2026-12-04, PD-015 live-only cards): callers are launch handling and the Inspector (`cow.world.bundle.load`); the in-game card does not call them. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
 
 **Gameplay Domains:**
  debug
 
 ## Summary
 
-The module that turns an DraoiHexWorldAssetBundle file into a running world. `HexWorldAssetBundleModule` (SimPU, CoW-Shared) reads a **world bundle** (`.cowworld`), prepares and validates every file it names, applies the weather and ecology parameters to the systems that own them, starts the terrain, waits until the systems report ready, applies the start state, and announces the result. It also loads single packs and start states live, picks the initial bundle for a stage (session hint, stage config, or the game default), and exposes `cow.world.status`.
+The module that turns a world bundle file into a running world. `HexWorldAssetBundleModule` (SimPU, CoW application) uses the `DraoiHexWorldAssetBundle` library to read a **world bundle** (`.cowworld`), prepares and validates every file it names, applies the weather and ecology parameters to the systems that own them, starts the terrain, waits until the systems report ready, applies the start state, and announces the result. It also loads single packs and start states live, picks the initial bundle for a stage (session hint, stage config, or the game default), and exposes `cow.world.status`.
 
-Systems never read asset paths themselves: each implements `IWorldAssetParticipant`, and DraoiHexWorldAssetBundle hands them resolved values.
+Systems never read asset paths themselves: each provides an `IWorldAssetParticipant` adapter that the CoW module registers with the library, and the library hands each one its resolved part.
 
 ## Problem
 
@@ -40,19 +41,26 @@ A tuned world is only useful if New Game, a testbed and a relaunch all load the 
 
 ## Architecture
 
-`Cluiche/CoW/Shared/WorldAssets/` (AD-002, CoW-Shared), namespace `CoW::HexWorldAssetBundle`, on SimPU. It uses Feature 1's `CheckEnvelope`, `ParsePack`, `Resolve` and `EvaluateStale`.
+Two homes (amended 2026-12-05, placement): the library in `Draoi/DraoiHexWorldAssetBundle/` (namespace `Draoi::HexWorld::AssetBundle`) and the module in `Cluiche/CoW/Modules/HexWorldAssetBundle/` (namespace `CoW::HexWorldAssetBundle`, on SimPU). Both use Feature 1's `CheckEnvelope`, `ParsePack`, `Resolve` and `EvaluateStale`, which are Dia (home per parent ODQ 4).
 
 ```
-HexWorldAssetBundleModule
-  ├─ BundleResolver       .cowworld → WorldBundleSpec (paths resolved through Feature 4's `AssetLocator`: `source` first in a dev launch, else the `world` alias)
+DraoiHexWorldAssetBundle (Draoi library, no module, no asset paths)
+  ├─ BundleResolver       .cowworld → WorldBundleSpec (file text is passed in; the library never opens a path)
+  ├─ participant registry key → IWorldAssetParticipant; resolves a bundle and hands each participant its part
+  └─ BundleDescription    plain read-only struct: per-part status, stale flag + reason, override rows (key, default, override, clamped / dropped / stale)
+
+HexWorldAssetBundleModule (CoW, wiring only)
+  ├─ AssetLocator         supplies file text to the library (Feature 4: `source` first in a dev launch, else the `world` alias)
   ├─ BundleLoader         the multi-frame load state machine, with rollback
   ├─ PackManager          single pack load/clear, list, stale info
   ├─ SessionHint          read-and-delete / write of out/CoW/session/next_bundle.json
   ├─ InitialBundlePicker  session hint > stage config > game default
-  └─ participants (ModuleRef, no singletons): terrain, weather, ecology, ecology_start
+  └─ participants (ModuleRef, no singletons), registered with the library by the module config: terrain, weather, ecology, ecology_start, hydro
 ```
 
 ### `IWorldAssetParticipant`
+
+Declared in the Draoi library; implemented by adapters in the CoW modules. The kinds listed below are CoW's registration, not a list inside the library.
 
 ```cpp
 class IWorldAssetParticipant {
@@ -71,9 +79,11 @@ public:
 - **Weather and ecology** `Apply` set the resolved parameters; the next band uses them. `IsReady(r)` is true once the system has initialised for world revision `r` (DraoiHexWorldWeather after spin-up, DraoiHexWorldEcology after `Initialise`).
 - **Terrain** `Apply` takes the bundle's terrain object, either `{ "baked": path }` or `{ "preset": id, "seed": n, "size": "Small|Standard|Large" }`, and starts an import or a generation. Completion is `WorldGenerationComplete`; a failure is `WorldGenerationFailed`. `Capture` describes the current terrain (baked id, preset and seed, or "edited").
 - **Ecology start state** `Apply` takes the sparse cell overlay and applies it after DraoiHexWorldEcology has initialised; it refuses before that.
-- Participants register by being named in the module's config; a bundle part with no participant is skipped (see Missing participants).
+- Participants register by being named in the CoW module's config (the module registers each with the library under its key); a bundle part with no participant is skipped (see Missing participants).
 
 ### Module config (`.diaapp`)
+
+CoW module config; the participant list is CoW's, not the library's.
 
 ```json
 { "participants": [ { "kind": "terrain", "module": "WorldGenerationModule" },
@@ -89,7 +99,7 @@ public:
 
 | Step | What happens | Failure |
 |---|---|---|
-| **1. Prepare** | (implemented as `CheckBundle` in `Core/`, shared with the HexWorldEditor editor; amended 2026-10-20) Read the bundle, `CheckEnvelope`; read each referenced file through the `world` alias; check envelopes; `ParsePack` and `Resolve` the weather and ecology packs against their participant's defaults; confirm the terrain file or preset exists; check the start state's terrain hash against the baked world | Error: nothing changed, the previous world stays. A missing file, a too-new version, a wrong format, or a start state on non-baked terrain fails the load |
+| **1. Prepare** | (implemented as `CheckBundle` in the Draoi library, shared with the HexWorldEditor editor; amended 2026-10-20, re-homed 2026-12-05) Read the bundle, `CheckEnvelope`; read each referenced file through the `world` alias; check envelopes; `ParsePack` and `Resolve` the weather and ecology packs against their participant's defaults; confirm the terrain file or preset exists; check the start state's terrain hash against the baked world | Error: nothing changed, the previous world stays. A missing file, a too-new version, a wrong format, or a start state on non-baked terrain fails the load |
 | **2. Snapshot** | `Capture()` the current weather and ecology parameters for rollback | none |
 | **3. Apply parameters** | `Apply(resolved)` to the weather and ecology participants | A participant that refuses: restore the snapshot, Error, previous world stays |
 | **4. Terrain** | `terrain.Apply(spec)`; wait for `WorldGenerationComplete` (or `Failed`), with a watchdog | `Failed` or timeout: restore the snapshot, Error, previous world stays (World Generation keeps the previous world until a new one is accepted) |
@@ -113,6 +123,7 @@ A bundle part whose participant is not present is skipped with one Warning ("no 
 
 | Command | Does |
 |---|---|
+| `cow.world.bundle.describe [page]` | New (2026-12-05, placement). Read-only: the loaded bundle's `BundleDescription` (per-part status, stale flag and reason, override rows). Paginated to stay under the ~15 KB sim-hosted reply cap. The struct is awaiting user confirmation (parent ODQ 5) |
 | `cow.world.status` | Loaded bundle id (or `custom`, or `none`), terrain source, weather pack, ecology pack and start state with stale flags, load state (`idle`, a step name, `partial`, `failed`), the last error, participants present, and an `actions` block giving `{enabled, reason}` for each load and save action, using the same reason strings the commands return when refused (added 2026-10-20, Feature 5) |
 | `cow.world.bundle.list` | Bundles in `Global/Worlds/` with display names |
 | `cow.world.terrain.list` / `terrain.load <id>` | Baked worlds with origin and size; load one with the current parameters applied (the terrain and ready steps of the loader). A start state whose terrain hash differs is cleared with a Warning (added 2026-10-20, Feature 5) |
@@ -132,11 +143,11 @@ At the first update after the participants exist, `InitialBundlePicker` chooses,
 2. the stage's `.diastage` config `world_bundle`, where the value `"@default"` means `cow.diagame` `config.default_world`;
 3. nothing: the stage loads its own world as World Generation does (SD-S1-010).
 
-`HexWorldAssetBundleModule` also writes the hint for launch-outs: `cow.world.session.hint <bundleId>` (and the same call from code) writes `next_bundle.json` with the current stage as `from_stage`.
+`HexWorldAssetBundleModule` (CoW) also writes the hint for launch-outs: `cow.world.session.hint <bundleId>` (and the same call from code) writes `next_bundle.json` with the current stage as `from_stage`.
 
 ### Events and logging
 
-- **Events** (small POD): `WorldBundleLoaded{ bundleId }`, `WorldBundleFailed{ bundleId, step, message[96] }`. `WorldAssetSaved` belongs to Feature 3.
+- **Events** (small POD, published by the CoW module): `WorldBundleLoaded{ bundleId }`, `WorldBundleFailed{ bundleId, step, message[96] }`. `WorldAssetSaved` belongs to Feature 3.
 - **Channel `WAS`.** Info: each step, the bundle loaded. Warning: entries of every `MergeReport` (dropped, clamped, stale), skipped participants, refused start state. Error: any failure above.
 - **Traces / Profiling:** `DIA_TRACE_ZONE` per step; `DIA_PROFILE_SCOPE` on Prepare.
 - **Metrics:** bundle loads, failures, partials, load milliseconds per step, packs applied.
@@ -163,7 +174,7 @@ At the first update after the participants exist, `InitialBundlePicker` chooses,
 
 ## Test Strategy
 
-- **GoogleTests (TDD)** with fakes in `CoW/Shared/WorldAssets/Testing/`:
+- **GoogleTests (TDD)** with fakes in `Draoi/DraoiHexWorldAssetBundle/Testing/` (participant, registry and resolver tests) and `Cluiche/CoW/Modules/HexWorldAssetBundle/Testing/` (load state machine and commands):
   - `FakeParticipant` (records calls, can refuse `Apply`, can delay readiness), `FakeTerrain` (completes or fails after N frames), a fake message bus and clock, and an in-memory file source for the `world` alias.
   - Each state-machine path: success; Prepare failures of each kind; refusal in step 3; terrain failure and timeout; ready timeout; start-state refusal and failure; second load during a load; missing participants.
   - Rollback restores exactly the captured values.
@@ -176,7 +187,7 @@ At the first update after the participants exist, `InitialBundlePicker` chooses,
 
 | Source | Decision | How this feature complies |
 |---|---|---|
-| AD-002 | Four-tier placement | CoW-Shared |
+| PD-011 to PD-014, `draoi.md` | Layer rule: Draoi libraries have no modules or wiring; wiring and ordering stay in the application | Library in Draoi; module, participant list and load order in CoW (amended 2026-12-05) |
 | AD-005 / PD-015 | One stage per testbed; testbeds load content, authoring is in the editor (amended 2026-12-04, PD-015) | No new stage; commands only. The load commands are what testbeds call; `*.save_as`, `bake`, `set_default` are editor-called |
 | PD-009 | Generated output under `Cluiche/out/<App>/` | Session hint under `out/CoW/session/` |
 | PD-010 | `.diagame` is the root | `default_world` read from `cow.diagame` |
@@ -192,7 +203,7 @@ No conflicts. Two parent statements are amended by this spec and updated in the 
 
 | Dependency | Use | Status |
 |---|---|---|
-| Feature 1 | Envelope, packs, merge | Approved |
+| Feature 1 (Dia, home per parent ODQ 4) | Envelope, packs, merge | Approved; needs AD-001 sign-off |
 | Feature 4 | The `world` alias and deploy so paths resolve in every build | Approved |
 | DiaMessageBus, DiaAPI `CommandRegistry`, `PathStore` | Events, commands, aliases | Done |
 | World Generation / DraoiHexWorldWeather / DraoiHexWorldEcology participants | Implemented in Feature 6 | World Generation built (seams in Feature 6); DraoiHexWorldWeather, DraoiHexWorldEcology specced, not built |
@@ -215,4 +226,4 @@ _None remaining._ Resolved: the load-order amendment (parameters before terrain,
 
 `Approved` (2026-10-20). Plan not yet created. Needs Feature 1; the `world` alias comes from Feature 4.
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).

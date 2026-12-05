@@ -4,14 +4,16 @@
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3), @docs/specs/applications/cow/systems/draoihexworldassetbundle/deploy-and-aliases.md (Feature 4)
 **Mockup:** see `world` section in CoWTestbedHost multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html) (card retired; the Mockup gate is met by the v2 host mockup)
 
-**Amended 2026-12-04 (tool tiers, PD-015):** the card is re-scoped to status plus load-bundle for testbeds. Save as, Bake, Clear, the save dialog and previews move to CluicheEditor HexWorldEditor; no content is authored in game. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the Load control is removed as well; the card is status only. Loading is at launch (`world_bundle` in a Stage Catalogue launch preset or `.diastage`) or an Inspector-triggered `cow.world.bundle.load`. The "Load" wording in the goals, rows and acceptance criteria below reads as removed; the card shows what is loaded and nothing more. Audit (amended 2026-12-04, audit): the DraoiHexWorldAssetBundle card is retired; its content is the expandable detail of the `world` section (bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode), registered once by the CoWTestbedHost host with WorldAssets as owner. Feature 5 is re-scoped as "World section detail"; the status data model is unchanged. See CoWTestbedHost multi-panel-layout-v2.html.
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module code (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`): the panel model, debug domain and card are CoW debug wiring, and the library holds no UI. The panel reads the module's status and, later, `cow.world.bundle.describe`. Only placement changes.
+
+**Amended 2026-12-04 (tool tiers, PD-015):** the card is re-scoped to status plus load-bundle for testbeds. Save as, Bake, Clear, the save dialog and previews move to CluicheEditor HexWorldEditor; no content is authored in game. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the Load control is removed as well; the card is status only. Loading is at launch (`world_bundle` in a Stage Catalogue launch preset or `.diastage`) or an Inspector-triggered `cow.world.bundle.load`. The "Load" wording in the goals, rows and acceptance criteria below reads as removed; the card shows what is loaded and nothing more. Audit (amended 2026-12-04, audit): the world-assets status card is retired; its content is the expandable detail of the `world` section (bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode), registered once by the CoWTestbedHost host with `HexWorldAssetBundleModule` as owner. Feature 5 is re-scoped as "World section detail"; the status data model is unchanged. See CoWTestbedHost multi-panel-layout-v2.html.
 **Mockup (PD-015):** `world-assets-card.html` was deleted 2026-12-04 (audit); see `world` section in CoWTestbedHost multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html).  
 
 **Gameplay Domains:** debug
 
 ## Summary
 
-The in-game "DraoiHexWorldAssetBundle" card, now the expandable detail of the shared `world` section (re-scoped 2026-12-04, audit; PD-015 before that): what world is loaded, which pack and start state it uses, which parts are stale, and a control to load a bundle (including the shared test worlds). It has no save, bake or clear controls: those are in CluicheEditor HexWorldEditor. It follows the pattern CoW's F-2 test-runner panel already uses: a pure **`HexWorldAssetBundlePanelModel`** turns module state into everything the card shows, a panel-only **`HexWorldAssetBundleDebugDomain`** (an `IDebugDomain`) carries that state out and the card's requests in, and the card itself is the `world_assets` custom card in CoW's `debug-panel.html`.
+The in-game world-assets card, now the expandable detail of the shared `world` section (re-scoped 2026-12-04, audit; PD-015 before that): what world is loaded, which pack and start state it uses, which parts are stale, and a control to load a bundle (including the shared test worlds). It has no save, bake or clear controls: those are in CluicheEditor HexWorldEditor. It follows the pattern CoW's F-2 test-runner panel already uses: a pure **`HexWorldAssetBundlePanelModel`** turns module state into everything the card shows, a panel-only **`HexWorldAssetBundleDebugDomain`** (an `IDebugDomain`) carries that state out and the card's requests in, and the card itself is the `world_assets` custom card in CoW's `debug-panel.html`.
 
 Every button runs a `cow.world.*` DiaAPI command; the card never calls module code. The read-only commands (`save.preview`, `terrain.list`, `status.actions`) stay as shared commands, now consumed by the editor; the card uses `status`, `bundle.list` and `bundle.load`.
 
@@ -44,7 +46,7 @@ HexWorldAssetBundleDebugDomain  IDebugDomain, panel-only: GetJSONState = CardVie
 world_assets card       debug-panel.html (CoW copy): renders CardView, posts intents
 ```
 
-Files: `Cluiche/CoW/Shared/WorldAssets/HexWorldAssetBundlePanelModel.*` and `HexWorldAssetBundleDebugDomain.*` (registered by `HexWorldAssetBundleModule` under `DIA_DEBUG`); the card is added to `Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html` as `domain.custom === 'world_assets'`, like `f2_test_runner`. Placement: CoW-Shared (AD-002).
+Files: `Cluiche/CoW/Modules/HexWorldAssetBundle/HexWorldAssetBundlePanelModel.*` and `HexWorldAssetBundleDebugDomain.*` (registered by `HexWorldAssetBundleModule` under `DIA_DEBUG`); the card is added to `Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html` as `domain.custom === 'world_assets'`, like `f2_test_runner`. Placement: CoW application (amended 2026-12-05; was CoW-Shared, AD-002).
 
 ### Panel model
 
@@ -59,7 +61,7 @@ No UI, bus or module types appear in the model, so it is unit-tested without a r
 
 ### Commands added for the card
 
-Both are read-only. They are part of the DraoiHexWorldAssetBundle command surface (Features 2 and 3 are amended to list them), so the console and HexWorldEditor can use them too.
+Both are read-only. They are part of the `HexWorldAssetBundleModule` command surface (Features 2 and 3 are amended to list them), so the console and HexWorldEditor can use them too.
 
 | Command | Returns |
 |---|---|
@@ -138,7 +140,7 @@ CoW's `debug-panel.html` is a copy of CluicheTest's. The existing panel page tes
 | UI/business separation | A typed model first; the UI depends only on it | `HexWorldAssetBundlePanelModel` is pure; the card renders its output |
 | Mockup-first rule | A visual mockup before any editor feature is built | The existing mockup is extended and approved first (Mockup gate) |
 | AD-005 | One stage per testbed; modes in a panel | The card is a status/load panel in existing stages, never a new stage (authoring reading superseded by PD-015) |
-| AD-002 | Four-tier placement | CoW-Shared model and domain; the card in CoW's page copy |
+| PD-011 to PD-014 | Wiring and UI stay in the application | CoW model and domain; the card in CoW's page copy (amended 2026-12-05, was AD-002 CoW-Shared) |
 | CoWTestbedHost pattern (F-2 panel) | Panel model + panel-only domain + custom card | Same shape as `F2PanelModel` / `F2TestRunnerDebugDomain` |
 | No singletons | Use module references | The domain holds the module by reference |
 
@@ -156,7 +158,7 @@ No conflicts.
 
 ## Open Design Questions
 
-_None remaining._ (amended 2026-12-04, PD-015: terrain's Clear question is moot, the card has no Clear). Resolved here: terrain gets Load but no Clear; the read-only commands the card needs are added to the DraoiHexWorldAssetBundle surface instead of reading module internals; the status is refreshed twice a second and on events rather than every frame.
+_None remaining._ (amended 2026-12-04, PD-015: terrain's Clear question is moot, the card has no Clear). Resolved here: terrain gets Load but no Clear; the read-only commands the card needs are added to the `HexWorldAssetBundleModule` command surface instead of reading module internals; the status is refreshed twice a second and on events rather than every frame.
 
 ## Status
 

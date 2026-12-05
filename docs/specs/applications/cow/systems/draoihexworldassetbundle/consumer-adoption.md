@@ -2,9 +2,10 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2, the `IWorldAssetParticipant` interface), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3)
+**Amended 2026-12-05 (naming pass + placement, user):** the participant contract (`IWorldAssetParticipant`), the participant registry and the shared contract test move to the Draoi library `DraoiHexWorldAssetBundle` (`Draoi/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`). The adapters stay with their owning CoW modules, and registering them is the CoW `HexWorldAssetBundleModule`'s job; the library does not name them. `WorldContentHash(Json)` moves to the Draoi library, which resolves Open item 2 (World Generation links the Draoi library, a build dependency Draoi packages already allow; confirm with the World Generation owner). Only placement changes.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
-**Amended 2026-12-04 (tool tiers, PD-015):** testbeds load bundles (shared test worlds) and do not author; the EcologyTestbed authoring loop moves to CluicheEditor HexWorldEditor. Audit (amended 2026-12-04, audit): the DraoiHexWorldAssetBundle card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
+**Amended 2026-12-04 (tool tiers, PD-015):** testbeds load bundles (shared test worlds) and do not author; the EcologyTestbed authoring loop moves to CluicheEditor HexWorldEditor. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
 
 **Gameplay Domains:**
  debug, simulation
@@ -17,7 +18,7 @@ The consumer specs are amended in place with this feature (listed under Amendmen
 
 ## Problem
 
-DraoiHexWorldAssetBundle's loader, saver and card are only useful if the systems behind them behave the same way. Today the three participants are described three ways: DraoiHexWorldWeather and DraoiHexWorldEcology declare `Defaults()` by value, a void `Apply` and no readiness; DraoiHexWorldEcology puts two asset kinds on one class, which a single `Kind()` cannot express; World Generation declares no participant at all and has no hash for the start states that key to its worlds; and DraoiHexWorldEcology's "edited cells" is undefined, so a start state saved after loading another one could lose the first one's cells. These need one agreed answer before any module is built.
+The bundle loader, saver and status card are only useful if the systems behind them behave the same way. Today the three participants are described three ways: DraoiHexWorldWeather and DraoiHexWorldEcology declare `Defaults()` by value, a void `Apply` and no readiness; DraoiHexWorldEcology puts two asset kinds on one class, which a single `Kind()` cannot express; World Generation declares no participant at all and has no hash for the start states that key to its worlds; and DraoiHexWorldEcology's "edited cells" is undefined, so a start state saved after loading another one could lose the first one's cells. These need one agreed answer before any module is built.
 
 ## Goals
 
@@ -40,7 +41,7 @@ DraoiHexWorldAssetBundle's loader, saver and card are only useful if the systems
 
 ### The participant contract
 
-`Cluiche/CoW/Shared/WorldAssets/IWorldAssetParticipant.h` (CoW-Shared). It is the Feature 2 interface, restated here as the single definition:
+`Draoi/DraoiHexWorldAssetBundle/IWorldAssetParticipant.h` (Draoi, namespace `Draoi::HexWorld::AssetBundle`; amended 2026-12-05, was CoW-Shared). It is the Feature 2 interface, restated here as the single definition. `EnvelopeSpec` comes from Dia (parent ODQ 4):
 
 ```cpp
 struct ApplyReport { std::string message; /* set when Apply returns false */ };
@@ -48,7 +49,7 @@ struct ApplyReport { std::string message; /* set when Apply returns false */ };
 class IWorldAssetParticipant {
 public:
     virtual ~IWorldAssetParticipant() = default;
-    virtual Dia::Core::StringCRC Kind() const = 0;                 // terrain | weather | ecology | ecology_start
+    virtual Dia::Core::StringCRC Kind() const = 0;                 // the registration key; CoW registers terrain | weather | ecology | ecology_start | hydro
     virtual bool                 HasDefaults() const = 0;          // true for weather and ecology
     virtual EnvelopeSpec         DefaultsSpec() const = 0;         // format id + current version of the defaults file
     virtual const Json::Value&   Defaults() const = 0;             // the loaded defaults file content
@@ -59,7 +60,7 @@ public:
 ```
 
 **Rules for every participant:**
-1. **One class per kind.** A module owns one small adapter object per kind it provides (`WeatherPackParticipant`, `EcologyPackParticipant`, `EcologyStartStateParticipant`, `TerrainParticipant`) and exposes them to DraoiHexWorldAssetBundle by reference. A module does not inherit the interface itself, so a module with two kinds (DraoiHexWorldEcology) needs no workaround.
+1. **One class per kind.** A module owns one small adapter object per kind it provides (`WeatherPackParticipant`, `EcologyPackParticipant`, `EcologyStartStateParticipant`, `TerrainParticipant`) and exposes them by reference to the CoW `HexWorldAssetBundleModule`, which registers them with the library. A module does not inherit the interface itself, so a module with two kinds (DraoiHexWorldEcology) needs no workaround.
 2. **Read at initialise.** `Apply` replaces the system's live parameters; the system's `Initialise` (run when `WorldGenerationComplete` arrives) uses those live parameters, never the file again. Hot reload of a defaults file refreshes `Defaults()` and re-applies the currently loaded pack on top.
 3. **`Apply` is atomic.** It validates the whole resolved value, then swaps it in. On any problem it returns false with a message and changes nothing.
 4. **Effective at the next band.** A live `Apply` after initialisation takes effect at the system's next band or week, the same as its own tuning commands.
@@ -71,11 +72,11 @@ public:
 
 - `HasDefaults()` is false (`DefaultsSpec` and `Defaults` are unused).
 - **`Apply(spec)`** takes the bundle's terrain object:
-  - `{ "baked": path }`: read the file through DraoiHexWorldAssetBundle's locator, `ImportWorld`, accept it. Opening it **locks** the world (SD-S1-009). A parse or validation failure returns false.
+  - `{ "baked": path }`: read the file through the CoW module's `AssetLocator`, `ImportWorld`, accept it. Opening it **locks** the world (SD-S1-009). A parse or validation failure returns false.
   - `{ "preset": id, "seed", "size" }`: load the preset's `WorldShapeParams`, set the dimensions from `size`, and request a regeneration with that seed.
 - **Import publishes `WorldGenerationComplete`.** An imported world now publishes the same message as a generated one (seed taken from the file's provenance, `retryAttempts` 0), so DraoiHexWorldEcology, DraoiHexWorldWeather and the others initialise from it. (World Generation's text already increments the world revision on import; the message was not stated.)
 - **`Capture()`** returns the current terrain source: `{ "source": "baked", "id", "hash" }` for a baked or locked-imported world; `{ "source": "preset", "preset", "seed", "size" }` for a generated world whose parameters still equal the preset's; `{ "source": "edited" }` once sliders or placements have changed from either. Bundles save only the first two forms (Feature 3).
-- **Content hash.** World Generation exposes `GetWorldContentHash()`: a 64-bit FNV-1a hash of the canonical JSON text of the world's `.wld.json` document (sorted keys, no whitespace), written as 16 lower-case hex digits. The function is `WorldContentHash(Json)` in `CoW/Shared/WorldAssets/Core/`, shared by World Generation, DraoiHexWorldAssetBundle and the HexWorldEditor editor so all compute one value (amended 2026-10-20, HexWorldEditor Feature 3). It is what start states record (`world.hash`) and what bundle loading compares. It depends only on the world, not on the file's formatting or location.
+- **Content hash.** World Generation exposes `GetWorldContentHash()`: a 64-bit FNV-1a hash of the canonical JSON text of the world's `.wld.json` document (sorted keys, no whitespace), written as 16 lower-case hex digits. The function is `WorldContentHash(Json)` in the Draoi library `DraoiHexWorldAssetBundle`, shared by World Generation, the CoW module and the HexWorldEditor editor so all compute one value (amended 2026-10-20, HexWorldEditor Feature 3). It is what start states record (`world.hash`) and what bundle loading compares. It depends only on the world, not on the file's formatting or location.
 - **Bake.** `ITerrainBaker::Bake(absolutePath)` calls `ExportWorld` for Feature 3; after a bake the world counts as baked with that id.
 - **`IsReady(rev)`:** `GetWorldRevision() >= rev`.
 - **Validate.** `cow.worldgen.validate <file>` reports its result to DraoiHexWorldAssetBundle (`HexWorldAssetBundleModule::SetWorldValidated(relPath, ok)`, by module reference), which updates the record's `validated` flag (Feature 3).
@@ -103,11 +104,11 @@ public:
 
 (amended 2026-12-04, PD-015) Testbeds load bundles, usually a shared test world from `Global/Worlds/`; they do not author content. Anything below that says a testbed saves, bakes or paints content now runs in CluicheEditor HexWorldEditor.
 
-WeatherTestbed and EcologyTestbed are specced to read the session hint and `world_bundle` (amended 2026-10-19); neither reads them in code yet, and World Generation's hand-off rejects `world_bundle` until Feature 2 exists. What remains: WeatherTestbed's stage loads a terrain-only bundle without error when no ecology participant exists (Feature 2's missing-participant rule), its scenario files carry the envelope, and EcologyTestbed loads bundles and shows DraoiHexWorldAssetBundle's status + load card (Feature 5). The authoring loop is in CluicheEditor HexWorldEditor (amended 2026-12-04, PD-015). FullWorldTestbed consumes everything above and is amended only where it names commands.
+WeatherTestbed and EcologyTestbed are specced to read the session hint and `world_bundle` (amended 2026-10-19); neither reads them in code yet, and World Generation's hand-off rejects `world_bundle` until Feature 2 exists. What remains: WeatherTestbed's stage loads a terrain-only bundle without error when no ecology participant exists (Feature 2's missing-participant rule), its scenario files carry the envelope, and EcologyTestbed loads bundles and shows the world-assets status card (Feature 5, now the `world` section detail). The authoring loop is in CluicheEditor HexWorldEditor (amended 2026-12-04, PD-015). FullWorldTestbed consumes everything above and is amended only where it names commands.
 
 ### The shared contract test
 
-`Cluiche/CoW/Shared/WorldAssets/Testing/ParticipantContractTests.h` is a GoogleTest fixture parameterised by a factory that builds a participant with a small fixture world. Every adapter passes the same cases:
+`Draoi/DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h` is a GoogleTest fixture parameterised by a factory that builds a participant with a small fixture world. Every adapter passes the same cases:
 - `Apply(Defaults())` changes nothing observable.
 - `Apply(x)` then `Capture()` equals `x`.
 - A bad value makes `Apply` return false with a message and leaves `Capture()` unchanged.
@@ -118,7 +119,7 @@ WeatherTestbed and EcologyTestbed are specced to read the session hint and `worl
 
 ## Acceptance Criteria
 
-1. `IWorldAssetParticipant` exists once, in CoW-Shared, with the members above; DraoiHexWorldWeather's and DraoiHexWorldEcology's earlier declarations are replaced and no module inherits the interface directly.
+1. `IWorldAssetParticipant` exists once, in the Draoi library `DraoiHexWorldAssetBundle`, with the members above; DraoiHexWorldWeather's and DraoiHexWorldEcology's earlier declarations are replaced and no module inherits the interface directly.
 2. Each of World Generation, DraoiHexWorldWeather and DraoiHexWorldEcology provides its adapter objects, and DraoiHexWorldEcology provides two with distinct kinds.
 3. Each participant passes the shared contract test with its own factory.
 4. A pack applied before terrain is the one DraoiHexWorldWeather and DraoiHexWorldEcology initialise with; neither re-reads its defaults file at initialise.
@@ -162,7 +163,7 @@ Code facts for the build: the no-arg validate is registered with `nullptr, 0` pa
 **Open items for this feature's plan** (carried from World Generation amendment 6, AC 26):
 
 1. **`GetWorldContentHash()`** is specified above as FNV-1a 64 over canonical export text. The only hashes in code today are the per-layer debug `LayerHash` and test-only helpers; neither is a document hash and neither is stable across formatting. It must be built, not assumed.
-2. **Where `WorldContentHash(Json)` lives.** This spec places it in `CoWWorldAssetsCore`, which would make World Generation link an DraoiHexWorldAssetBundle library, a build dependency World Generation's spec never agreed to. Decide at the start of this feature: World Generation links `CoWWorldAssetsCore`, or World Generation owns its own copy and the two are pinned equal by a test.
+2. **Where `WorldContentHash(Json)` lives.** This spec placed it in `CoWWorldAssetsCore` (dropped 2026-12-05), which would have made World Generation link a CoW asset library, a build dependency World Generation's spec never agreed to. Amended 2026-12-05: it lives in the Draoi library `DraoiHexWorldAssetBundle`. Decide at the start of this feature: World Generation links that library, or World Generation owns its own copy and the two are pinned equal by a test.
 
 ## Test Strategy
 
@@ -174,7 +175,7 @@ Code facts for the build: the no-arg validate is registered with `nullptr, 0` pa
 
 | Source | Decision | How this feature complies |
 |---|---|---|
-| AD-002 | Four-tier placement | The interface and tests are CoW-Shared; each adapter sits with its module |
+| PD-011 to PD-014, `draoi.md` | Draoi libraries are plain; wiring stays in the application | The interface, registry and contract test are in the Draoi library; each adapter sits with its CoW module; the CoW module registers them (amended 2026-12-05, was AD-002 CoW-Shared) |
 | No singletons without sign-off | Use module references | DraoiHexWorldAssetBundle gets adapters by reference; World Generation reaches DraoiHexWorldAssetBundle by module reference for validate |
 | Game logic on SimPU | Participants on SimPU | Rule 7 |
 | Parent version table / Feature 1 | Load and warn; packs are parameter files only | DraoiHexWorldEcology's species and biome tuning stays out of packs |
@@ -220,4 +221,4 @@ _None remaining._
 
 `Approved` (2026-10-20). Plan not yet created. Each adoption is a task in its consumer's plan.
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).

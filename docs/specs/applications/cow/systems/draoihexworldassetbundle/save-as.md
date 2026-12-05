@@ -2,9 +2,10 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.md (Feature 1), @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/dia/systems/diacli/dev-source-alias.md (dia-needs #16)
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`), because it writes CoW paths, the CoW catalogue and `cow.diagame`. `Diff` and `BuildPack` it calls are Dia (Feature 1, home per parent ODQ 4). Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
-**Amended 2026-12-04 (tool tiers, PD-015):** the `save_as`, `bake` and `set_default` commands stay unchanged as a service; their caller is CluicheEditor HexWorldEditor (dev launch, source alias). Testbeds and the in-game card never call them. Audit (amended 2026-12-04, audit): the DraoiHexWorldAssetBundle card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
+**Amended 2026-12-04 (tool tiers, PD-015):** the `save_as`, `bake` and `set_default` commands stay unchanged as a service; their caller is CluicheEditor HexWorldEditor (dev launch, source alias). Testbeds and the in-game card never call them. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
 
 **Gameplay Domains:** debug
 
@@ -47,7 +48,7 @@ Tuning, painting and baking is lost when the tool closes (amended 2026-12-04, PD
 
 ## Architecture
 
-`Cluiche/CoW/Shared/WorldAssets/` (CoW-Shared), additions to the Feature 2 module.
+`Cluiche/CoW/Modules/HexWorldAssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
 
 ```
 SourceWriter       resolve the target path under `source`, write a file atomically, refuse overwrite
@@ -86,7 +87,7 @@ Asset text comes from Feature 1's `BuildPack` for packs; baked worlds come from 
 
 ### The catalogue
 
-`assets.catalogue.json` (`Cluiche/Assets/CoW/`) is `{ "assets": [ … ] }`. It is written by Python with `indent=4`, sorted keys, ASCII escapes and LF line endings plus a final newline; re-serialising the current file with those options reproduces it byte for byte. `CatalogueWriter` produces exactly that format, so rewriting an unchanged catalogue changes nothing in git. The reader, the writer and the upsert rules are a pure class, `CatalogueFile`, in `WorldAssets/Core/` (the `CoWWorldAssetsCore` library), which the module calls and which HexWorldEditor's `FileService` links too (amended 2026-10-20, HexWorldEditor Feature 1). The kind table (`WorldAssetKinds`, Feature 4) lives in `Core/` for the same reason.
+`assets.catalogue.json` (`Cluiche/Assets/CoW/`) is `{ "assets": [ … ] }`. It is written by Python with `indent=4`, sorted keys, ASCII escapes and LF line endings plus a final newline; re-serialising the current file with those options reproduces it byte for byte. `CatalogueWriter` produces exactly that format, so rewriting an unchanged catalogue changes nothing in git. The reader, the writer and the upsert rules are a pure class, `CatalogueFile`, in the CoW module's pure sub-folder (built as a small CoW static library that the module and HexWorldEditor's `FileService` both link; amended 2026-10-20, HexWorldEditor Feature 1, re-homed 2026-12-05 from `CoWWorldAssetsCore`; see parent ODQ 6). The kind table (`WorldAssetKinds`, Feature 4) lives beside it for the same reason.
 
 **Record written by the game:**
 
@@ -106,7 +107,7 @@ Asset text comes from Feature 1's `BuildPack` for packs; baked worlds come from 
 ### `pack.save_as`
 
 1. The participant for `<kind>` supplies `Capture()` (current values) and `Defaults()` and `DefaultsSpec()`.
-2. `Diff(defaults, current)` (Feature 1) gives the overrides; `BuildPack` writes them with `base` set to the defaults' **current** format version, which clears the stale flag of a re-saved stale pack.
+2. `Diff(defaults, current)` (Feature 1, Dia) gives the overrides; `BuildPack` writes them with `base` set to the defaults' **current** format version, which clears the stale flag of a re-saved stale pack.
 3. A pack with no overrides is saved with an Info message ("pack equals the defaults"); it is a valid named empty pack.
 4. After a successful save the loaded pack for that kind becomes the saved id, and the part is no longer unsaved.
 
@@ -180,7 +181,7 @@ A baked world's catalogue record may carry `"validated": true | false`; absent m
   - Bundle unsaved-change detection for each part and for edited start-state cells.
   - `DiagameEditor` on copies of the real `cow.diagame` (key present, key absent, CRLF preserved, only one member differs after parsing) and on malformed inputs.
 - **pytest (integration):** copy the CoW assets to a scratch folder, run two saves with a `dia pipeline` run between them, assert the game records survive and `dia validate manifest` still passes.
-- **Test utilities** in `CoW/Shared/WorldAssets/Testing/`: temp-source builder, catalogue fixtures, golden-file helper.
+- **Test utilities** in `Cluiche/CoW/Modules/HexWorldAssetBundle/Testing/`: temp-source builder, catalogue fixtures, golden-file helper.
 - No Vitest or E2E: the card is Feature 5.
 
 ## Binding Decisions
@@ -188,7 +189,7 @@ A baked world's catalogue record may carry `"validated": true | false`; absent m
 | Source | Decision | How this feature complies |
 |---|---|---|
 | AD-001 | Ask before Dia edits | Needs dia-needs #16 (`source` alias), already signed off; this feature edits only CoW files |
-| AD-002 | Four-tier placement | CoW-Shared; writes only under `Assets/CoW/` |
+| PD-011 to PD-014 | Wiring and paths stay in the application | CoW module; writes only under `Assets/CoW/` (amended 2026-12-05, was AD-002 CoW-Shared) |
 | PD-009 | Authored files are source assets in `Assets/` | All writes go to `<source>/Global/…` |
 | PD-010 | `.diagame` is the root | `default_world` is set in `cow.diagame` |
 | Parent Resolved Decision 3 | The game adds or updates only its own records, tagged `world` with `author: game` | Catalogue upsert rules |
@@ -233,4 +234,4 @@ _None remaining._
 
 `Approved` (2026-10-20). Plan not yet created. Needs Features 1 and 2 and dia-needs #16 (Done 2026-10-20).
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).

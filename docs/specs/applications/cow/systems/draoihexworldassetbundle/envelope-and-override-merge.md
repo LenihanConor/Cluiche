@@ -1,6 +1,7 @@
 # Feature Spec: DraoiHexWorldAssetBundle Envelope and Override Merge
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is the **Dia** layer of the split (see the parent's Placement): generic envelope, merge and staleness code with no hex-world vocabulary. Its home is not decided (extend `Dia/DiaAttribute/` next to `ParameterFile.h`, or a new Dia package: parent Open Design Question 4) and needs AD-001 Dia sign-off before it is built. Only placement changes; scope, ACs and decisions are unchanged.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug
@@ -26,7 +27,7 @@ Every world-sim system names its own files today, some versioned and some not, a
 3. **Round trip.** `Resolve(defaults, Diff(defaults, current))` gives back `current` (within the stated tolerance).
 4. **Load and warn.** Unknown keys, wrong types and out-of-range values are dropped or clamped with one Warning each; a stale pack still loads.
 5. **Stable files.** The same overrides always serialise to the same text.
-6. **No CoW types.** The envelope and merge are generic so they can move to Dia later (DraoiHexWorldAssetBundle placement note).
+6. **No CoW or hex-world types.** The envelope and merge are generic Dia code; format ids and field names reach them only as arguments (amended 2026-12-05: was "so they can move to Dia later"; they are now placed in Dia, home per parent ODQ 4).
 
 ## Non-Goals
 
@@ -38,7 +39,7 @@ Every world-sim system names its own files today, some versioned and some not, a
 
 ## Architecture
 
-`Cluiche/CoW/Shared/WorldAssets/Core/` (AD-002, CoW-Shared), namespace `CoW::HexWorldAssetBundle`, files `AssetEnvelope.*`, `OverrideMerge.*`, `PackFile.*`. The `Core/` folder has no module, bus or runtime dependencies and is built as a static library, `CoWWorldAssetsCore`, that both the CoW runtime and the HexWorldEditor editor (`CoWEditor`) link (amended 2026-10-20, HexWorldEditor Feature 1). Only the format ids passed in by callers are CoW content. `ScenarioValidator.*` also lives in `Core/` (it must be linkable by runtime and editor) but is **owned and built by WeatherTestbed Feature 4**, not DraoiHexWorldAssetBundle (decided 2026-11-16); DraoiHexWorldAssetBundle Feature 1 adds no scenario code.
+**Dia** (amended 2026-12-05, placement): files `AssetEnvelope.*`, `OverrideMerge.*`, `PackFile.*` in a Dia package whose name is not decided (probably `Dia/DiaAttribute/`; parent Open Design Question 4), in that package's namespace (the `Dia::Attribute` namespace if DiaAttribute is chosen). No module, bus or runtime dependencies. Both the CoW runtime and the HexWorldEditor editor (`CoWEditor`) link the Dia package (amended 2026-10-20, HexWorldEditor Feature 1, which named a CoW static library `CoWWorldAssetsCore`; that library is dropped). Only the format ids passed in by callers are CoW content. Before building, compare with `ParameterFile` / `ParamBinding`, which already own envelope, pack apply and `SchemaHash()` staleness for parameter files (see the world-sim review amendment below): the Dia piece should cover only what they do not. `ScenarioValidator.*` is **owned and built by WeatherTestbed Feature 4**, not DraoiHexWorldAssetBundle (decided 2026-11-16), and is CoW code; DraoiHexWorldAssetBundle Feature 1 adds no scenario code.
 
 ### `AssetEnvelope`
 
@@ -75,7 +76,7 @@ void           WriteEnvelope(Json::Value& root, Dia::Core::StringCRC format, int
 
 ```cpp
 struct PackSpec { EnvelopeSpec pack; Dia::Core::StringCRC baseFormat; };
-struct PackDoc  { int32_t baseVersion; std::string displayName; OverrideSet overrides; };   // std::string allowed: CoW code, not a Dia public API
+struct PackDoc  { int32_t baseVersion; std::string displayName; OverrideSet overrides; };   // std::string: revisit for a Dia public API (Dia containers) when the home is decided
 
 PackParseResult ParsePack(const Json::Value& root, const PackSpec&, PackDoc& out);   // envelope check + base.format must equal baseFormat
 Json::Value     BuildPack(const PackSpec&, int32_t baseVersion, const char* displayName, const OverrideSet&);
@@ -151,7 +152,7 @@ Pure functions do not log. They return the report; the module (Feature 2) logs o
 
 - **GoogleTests (TDD, test-first per the project rule):** one group per acceptance criterion, run at Small fixture sizes: envelope cases from literal JSON strings; merge and diff over small nested fixtures; a randomised round-trip test (fixed seed) over generated defaults trees and perturbed copies, asserting the round-trip property and sorted, stable output.
 - **Fakes:** a fake `IValueRanges` backed by a table; a fake logger for `LogMergeReport`.
-- **Test utilities** live with the module in `CoW/Shared/WorldAssets/Testing/`: JSON fixture helpers and a tolerance-equal comparer for `Json::Value`.
+- **Test utilities** live with the Dia package, in its `Testing/` folder: JSON fixture helpers and a tolerance-equal comparer for `Json::Value`.
 - **Golden file:** one checked-in pack file produced by `BuildPack`, compared byte for byte, so formatting changes are deliberate.
 - No Vitest, E2E or perf tests: this feature has no UI and its cost is negligible.
 
@@ -159,7 +160,8 @@ Pure functions do not log. They return the report; the module (Feature 2) logs o
 
 | Source | Decision | How this feature complies |
 |---|---|---|
-| AD-002 | Four-tier placement | CoW-Shared, generic parts free of CoW types |
+| PD-011 to PD-014, `draoi.md` (layer rule) | Generic engine capability with no game vocabulary belongs in Dia | Placed in Dia, free of CoW and hex-world types (amended 2026-12-05) |
+| AD-001 | Ask before Dia edits | New Dia code needs sign-off before it is built (parent ODQ 4) |
 | PD-001 | StringCRC ids | Format ids are `StringCRC` |
 | VS-004 (DiaValueSchema) | Out-of-range pack overrides clamp with a Warning | `IValueRanges` clamp path; the adapter over the schema is Feature 2 |
 | DraoiHexWorldAssetBundle version table | Load and warn rules | Implemented as written |
@@ -214,6 +216,6 @@ These settle open points raised while amending. Each item supersedes contradicti
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Can start now: pure logic, no dependencies.
+`Approved` (2026-10-20). Plan not yet created. Pure logic, but now a Dia edit: needs the parent's Open Design Question 4 answered and AD-001 sign-off before it starts.
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).

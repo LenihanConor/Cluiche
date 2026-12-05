@@ -2,6 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3), @docs/specs/applications/dia/systems/diacli/preserve-subfolder-deploy.md (dia-needs #17), @docs/specs/applications/dia/systems/diacli/dev-source-alias.md (dia-needs #16)
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`): aliases, `AssetLocator`, the asset-kind table and the deploy contract are CoW content and paths, so none of it enters the Draoi library (which takes file text from the caller). Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug
@@ -41,7 +42,7 @@ DraoiHexWorldAssetBundle writes assets to the source tree and the game loads the
 
 ## Architecture
 
-`Cluiche/CoW/Shared/WorldAssets/` (CoW-Shared), additions to the Feature 2 module.
+`Cluiche/CoW/Modules/HexWorldAssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
 
 ```
 WorldAssetKinds    the table: kind, folder under Global/, extension, format id, owner
@@ -152,7 +153,7 @@ The catalogue gains record types that are format ids (`cow.weather_pack`, …). 
 | Source | Decision | How this feature complies |
 |---|---|---|
 | AD-001 | Ask before Dia edits | The Dia changes (#16, #17) are signed off and built from their own specs; this feature edits only CoW files |
-| AD-002 | Four-tier placement | CoW-Shared |
+| PD-011 to PD-014 | Wiring and paths stay in the application | CoW module (amended 2026-12-05, was AD-002 CoW-Shared) |
 | PD-009 | Authored files are source assets; generated output is under `out/` | Assets live under `Assets/CoW/Global/` and deploy |
 | PD-010 | `.diagame` is the root | The `world` alias is declared in `cow.diagame` |
 | #16 | `source` is reserved and dev-only | `cow.diagame` never declares it; the locator treats it as optional |
@@ -194,4 +195,4 @@ _None remaining._
 
 `Approved` (2026-10-20). Plan not yet created. The Dia side is dia-needs #16 and #17 (both Done 2026-10-20).
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
