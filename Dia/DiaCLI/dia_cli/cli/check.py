@@ -13,6 +13,7 @@ from typing import Dict, List, Set, Tuple
 import click
 
 from dia_cli.utils.library_roots import iter_module_docs, strip_root
+from dia_cli.cli.launch import layer_option, parse_layers
 from dia_cli.utils.repo_root import find_repo_root
 
 
@@ -330,42 +331,22 @@ def _cppcheck_xml_to_sarif(xml_text: str) -> dict:
     }
 
 
-def _run_sanitizer(config: str, ctx, filter_pattern: str | None = None) -> None:
-    normalized = _CONFIG_ALIASES.get(config, config)
-    if normalized not in _SANITIZER_OUTPUT_NAMES:
-        click.echo(
-            f"ERROR: unknown sanitizer config '{config}'. Use Asan or Ubsan.",
-            err=True,
-        )
-        ctx.exit(2); return
+def _gtest_tests_roots(repo_root: Path) -> List[Path]:
+    """Every googletest suite's tests folder (the single historical folder without a suite table)."""
+    from dia_cli.commands.test.googletest_runner import _config_suites
+    suites, _ = _config_suites(repo_root, None)
+    rels = [s.tests_dir for s in suites if s.tests_dir] or ["Cluiche/Tests/GoogleTests"]
+    return [repo_root / r for r in dict.fromkeys(rels)]
 
-    repo_root = find_repo_root(__file__)
 
-    click.echo(f"[dia check] Building googletest with config {normalized} ...")
-    build_result = subprocess.run(
-        ["dia", "run", "googletest", f"--config={normalized}", "--build-only"],
-        cwd=str(repo_root),
-    )
-    if build_result.returncode != 0:
-        click.echo(
-            f"[dia check] Build failed (exit {build_result.returncode})", err=True
-        )
-        ctx.exit(build_result.returncode); return
+def _sanitize_one(suite_name: str, multi: bool, exe_path: Path, normalized: str,
+                  filter_pattern: str | None) -> tuple:
+    """Run one suite exe under the sanitizer. Returns (exit_code, skipped, report_text).
 
-    exe_path = (
-        repo_root
-        / "Cluiche"
-        / "bin"
-        / "GoogleTests"
-        / normalized
-        / "x64"
-        / "GoogleTests.exe"
-    )
-    if not exe_path.exists():
-        click.echo(f"ERROR: {exe_path} not found after build.", err=True)
-        ctx.exit(1); return
-
-    click.echo(f"[dia check] Running {exe_path.name} under {normalized} ...")
+    exit_code 0 means this suite is clean (or skipped). Messages keep the single-suite wording;
+    with several suites they are prefixed with the suite name."""
+    tag = f"{suite_name}: " if multi else ""
+    click.echo(f"[dia check] {tag}Running {exe_path.name} under {normalized} ...")
     exe_cmd = [str(exe_path)]
     if filter_pattern:
         click.echo(f"[dia check] Filter: {filter_pattern}")
@@ -382,16 +363,7 @@ def _run_sanitizer(config: str, ctx, filter_pattern: str | None = None) -> None:
     stderr = run_result.stderr or ""
     code = run_result.returncode
     code_text = _describe_exit_code(code)
-
-    out_dir = repo_root / "Cluiche" / "out" / "check"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_file = out_dir / _SANITIZER_OUTPUT_NAMES[normalized]
-    out_file.write_text(
-        f"# exit code: {code_text}\n# ---- stdout ----\n{stdout}\n# ---- stderr ----\n{stderr}",
-        encoding="utf-8",
-    )
-    click.echo(f"[dia check] Output written to {out_file}")
-
+    report = f"# exit code: {code_text}\n# ---- stdout ----\n{stdout}\n# ---- stderr ----\n{stderr}"
     combined = stdout + chr(10) + stderr
 
     findings = [
@@ -404,29 +376,97 @@ def _run_sanitizer(config: str, ctx, filter_pattern: str | None = None) -> None:
     failed_lines = [l.strip() for l in combined.splitlines() if l.startswith("[  FAILED  ]")]
     tests_ran = int(passed[-1]) if passed else 0
     if passed:
-        click.echo(f"[dia check] gtest: [  PASSED  ] {tests_ran} tests")
+        click.echo(f"[dia check] {tag}gtest: [  PASSED  ] {tests_ran} tests")
     if failed_lines:
-        click.echo(f"[dia check] gtest: {failed_lines[-1]}")
+        click.echo(f"[dia check] {tag}gtest: {failed_lines[-1]}")
 
     if count:
-        click.echo(f"[dia check] {count} sanitizer finding(s) detected.")
+        click.echo(f"[dia check] {tag}{count} sanitizer finding(s) detected.")
         distinct = list(dict.fromkeys(findings))[:5]
         for line in distinct:
             click.echo(f"  {line}")
-        ctx.exit(code if 0 < code < 256 else 1); return
+        return (code if 0 < code < 256 else 1), False, report
 
     if code != 0:
         click.echo(
-            f"[dia check] Test run FAILED (exit {code_text}) - this is NOT a clean pass",
+            f"[dia check] {tag}Test run FAILED (exit {code_text}) - this is NOT a clean pass",
             err=True,
         )
-        ctx.exit(code if 0 < code < 256 else 1); return
+        return (code if 0 < code < 256 else 1), False, report
+
+    if multi and filter_pattern and re.search(r"\[==========\] 0 tests", combined):
+        click.echo(f"[dia check] {suite_name}: skipped (no matching tests)")
+        return 0, True, report
 
     if tests_ran < 1:
         click.echo(
-            "[dia check] No gtest summary with passed tests found - this is NOT a clean pass",
+            f"[dia check] {tag}No gtest summary with passed tests found - this is NOT a clean pass",
             err=True,
         )
+        return 1, False, report
+    return 0, False, report
+
+
+def _run_sanitizer(config: str, ctx, filter_pattern: str | None = None, layers=None) -> None:
+    normalized = _CONFIG_ALIASES.get(config, config)
+    if normalized not in _SANITIZER_OUTPUT_NAMES:
+        click.echo(
+            f"ERROR: unknown sanitizer config '{config}'. Use Asan or Ubsan.",
+            err=True,
+        )
+        ctx.exit(2); return
+
+    repo_root = find_repo_root(__file__)
+
+    from dia_cli.commands.pipeline.pipeline_config import PipelineConfigError
+    from dia_cli.commands.test.googletest_runner import _config_suites
+    try:
+        suites, _implicit = _config_suites(repo_root, layers)
+    except PipelineConfigError as e:
+        click.echo(f"ERROR: {e}", err=True)
+        ctx.exit(2); return
+
+    build_cmd = ["dia", "run", "googletest", f"--config={normalized}", "--build-only"]
+    if layers:
+        build_cmd += ["--layer", ",".join(sorted(layers))]
+    click.echo(f"[dia check] Building googletest with config {normalized} ...")
+    build_result = subprocess.run(build_cmd, cwd=str(repo_root))
+    if build_result.returncode != 0:
+        click.echo(
+            f"[dia check] Build failed (exit {build_result.returncode})", err=True
+        )
+        ctx.exit(build_result.returncode); return
+
+    multi = len(suites) > 1
+    out_dir = repo_root / "Cluiche" / "out" / "check"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / _SANITIZER_OUTPUT_NAMES[normalized]
+
+    first_failure = 0
+    skipped = 0
+    sections = []
+    for suite in suites:
+        exe_path = repo_root / suite.exe.format(config=normalized)
+        if not exe_path.exists():
+            click.echo(f"ERROR: {suite.name}: {exe_path} not found after build.", err=True)
+            first_failure = first_failure or 1
+            continue
+        code, was_skipped, report = _sanitize_one(suite.name, multi, exe_path, normalized, filter_pattern)
+        skipped += 1 if was_skipped else 0
+        first_failure = first_failure or code
+        sections.append(f"=== {suite.name} ===\n{report}" if multi else report)
+        if multi:
+            (out_dir / out_file.name.replace(".txt", f".{suite.name}.txt")).write_text(report, encoding="utf-8")
+
+    if sections:
+        out_file.write_text("\n".join(sections), encoding="utf-8")
+        click.echo(f"[dia check] Output written to {out_file}")
+
+    if first_failure:
+        ctx.exit(first_failure); return
+
+    if multi and skipped == len(suites):
+        click.echo("[dia check] Filter matched no tests in any selected suite - this is NOT a clean pass", err=True)
         ctx.exit(1); return
 
     click.echo("[dia check] No sanitizer findings detected.")
@@ -477,10 +517,11 @@ def cppcheck(ctx, accept_baseline: bool) -> None:
 @click.option("--filter", "filter_pattern", default=None, metavar="PATTERN",
               help="Run only tests matching PATTERN (passed to --gtest_filter). "
                    "ASan aborts at the first error, so use this to isolate suites.")
+@layer_option
 @click.pass_context
-def sanitizer(ctx, config: str, filter_pattern: str | None) -> None:
-    """Build and run googletest under ASan or UBSan sanitizer."""
-    _run_sanitizer(config, ctx, filter_pattern)
+def sanitizer(ctx, config: str, filter_pattern: str | None, layers) -> None:
+    """Build and run googletest (every suite, or the --layer ones) under ASan or UBSan."""
+    _run_sanitizer(config, ctx, filter_pattern, parse_layers(layers))
 
 
 # Root grouping docs whose dependent_modules must list every direct child module.
@@ -826,6 +867,15 @@ _DEFAULT_SOURCE_DIRS = ["Dia", "Draoi", "Cluiche"]
 
 
 def _source_dirs_for(app: str) -> List[str]:
+    if app == "googletests":
+        # Test sources live in each suite's own tests folder (Dia/, Draoi/ and the apps), so read
+        # them from the suite table; fall back to the historical folder without one.
+        try:
+            roots = [str(p.relative_to(find_repo_root(__file__))).replace("\\", "/")
+                     for p in _gtest_tests_roots(find_repo_root(__file__))]
+        except Exception:
+            roots = []
+        return list(dict.fromkeys(roots + _APP_SOURCE_DIRS["googletests"]))
     return _APP_SOURCE_DIRS.get(app, _DEFAULT_SOURCE_DIRS)
 _SKIP_DIRS = {"out", "bin", "obj", "External", "node_modules"}
 _CPP_BLOCK_RE = re.compile(r'```cpp\s*.*?```', re.DOTALL)
@@ -1334,10 +1384,12 @@ def _check_debugger_module(
     mod_dir: Path,
     parent_dir: Path | None,
     is_adaptor: bool,
-    tests_root: Path,
+    tests_root: "Path | List[Path]",
     repo_root: Path,
 ) -> dict:
-    """Run all contract checks for one visual debugger module. Returns a result dict."""
+    """Run all contract checks for one visual debugger module. Returns a result dict.
+
+    `tests_root` is one tests folder or the list of every googletest suite's tests folder."""
     headers = _read_source_files(mod_dir, (".h",))
     sources = _read_source_files(mod_dir, (".cpp",))
     all_files = headers + sources
@@ -1408,7 +1460,8 @@ def _check_debugger_module(
     # ------------------------------------------------------------------
     # AC 13: Test directory exists with at least one Test*.cpp
     # ------------------------------------------------------------------
-    tests_dir = tests_root / name
+    roots = list(tests_root) if isinstance(tests_root, (list, tuple)) else [tests_root]
+    tests_dir = next((r / name for r in roots if (r / name).exists()), roots[0] / name)
     ac13_ok = False
     if tests_dir.exists():
         test_files = list(tests_dir.glob("Test*.cpp"))
@@ -1471,7 +1524,7 @@ def debugger_contract(ctx, verbose: bool) -> None:
     """
     repo_root = find_repo_root(__file__)
     dia_dir = repo_root / "Dia"
-    tests_root = repo_root / "Cluiche" / "Tests" / "GoogleTests"
+    tests_root = _gtest_tests_roots(repo_root)
 
     # ------------------------------------------------------------------
     # Module discovery
