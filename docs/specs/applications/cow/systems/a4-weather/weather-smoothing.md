@@ -1,7 +1,8 @@
 # Feature Spec: A4 Smoothing
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 9)
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `INFLUENCE_PREVIEW_FADE_DAYS` as a parameter, the Feature 7 preview source, three-buffer notes with the ten-array `WeatherFields`.
+**Status:** Done
+**Approval history:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `INFLUENCE_PREVIEW_FADE_DAYS` as a parameter, the Feature 7 preview source, three-buffer notes with the ten-array `WeatherFields`.
 **Design source:** GDD `A4_TechnicalSpec.md` §20, `A4_WeatherSystem.md` decision 9, `A4_TuningParameters.md` §10a (`INFLUENCE_PREVIEW_FADE_DAYS`). A4 was **re-locked 2026-11-17 (CHANGE-047)**. User decisions of 2026-11-17 win where the locked GDD differs (see "GDD differences").
 **Depends on:** A4 Feature 3 (`Commit`, `WeatherSnapshot`, committed buffers); A4 Feature 7 (Weather Influence API: its active and pending influence list, by name only). Touches V-1 (reader).
 
