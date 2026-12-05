@@ -6,14 +6,16 @@
 **Built on:** @docs/specs/applications/dia/systems/diacellhistory/diacellhistory.md, @docs/specs/applications/dia/systems/diacelllayers/diacelllayers.md, @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md
 
 **Amended 2026-12-04 (tool tiers, PD-015):** The Inspector may trigger the game's shared commands (destructive ones confirm) but never writes content files; tuning and running sims moved to CluicheEditor and in-game debug. Live-only cards (amended 2026-12-04, PD-015 live-only cards): HexWorldInspector now owns the history, scrub, graph, compare and export-history views formerly in the WeatherTestbed and HydrologyTestbed cards; it can trigger a scenario's setup commands on a running game, and may swap a pack live with `cow.world.pack.load` or load a bundle with `cow.world.bundle.load` (destructive, so confirmed).
+**Amended 2026-12-05 (world view scope, user-approved):** HexWorldInspector is one plugin with tabs (Trends, Seasons, Breakdown, Map, Compare, Why, Commands, plus the new World tab) and is the one inspector for the whole running hex world, read-only. Scope now includes terrain and the loaded world bundle, not only weather, ecology and hydrology over time. There is no separate terrain inspector or bundle inspector. Items 1, 4, 5 and 8 are amended and item 9 "World view" is new (see Features). Groundwork: [hexworld-inspector-world-view.prep.md](hexworld-inspector-world-view.prep.md). Item 9 needs a feature spec (not written; `/spec-feature` after a user interview).  
 **Restructured 2026-12-04 (audit, user-approved):** the 15 feature rows are now 8 build items; see Features. Two sources (Live, Session), sessions, deferrals and cuts are listed there. @docs/research/tool_tiers_hexworld_worldsim/audit.md is the contract.  
 **Mockup (PD-015):** [mockups/world-sim-inspector-v3.html](mockups/world-sim-inspector-v3.html) adds the live hex Map workspace and the Commands workspace (tag filter, argument form, destructive confirm, remote-command log shared with the in-game debug menu), and makes snapshot Restore a confirmed command. v2 stays as the earlier record. Awaiting user sign-off. The Map and Commands workspaces have no feature spec yet.  
+**Mockup owed (amended 2026-12-05):** v3 must become v3.1 before sign-off. It gains: the World tab, the header world chip, a terrain layer group in the Map picker (static, no scrub), terrain stats in Breakdown, a read-only Session variant of the World tab, and error states (partial load, failed load, stale part, no bundle, skipped participant). The HTML is not edited yet.  
 
 **Gameplay Domains:** debug
 
 ## Summary
 
-HexWorldInspector is a CluicheEditor plugin for understanding how CoW's world simulation behaves over time. It reads DiaCellHistory, either live from a running CoW game over DiaDebugServer or offline from `dia.cell_history` report files. It shows:
+HexWorldInspector is a CluicheEditor plugin for understanding the running hex world, read-only: how its weather, ecology and hydrology behave over time (amended 2026-12-05), plus its terrain and the loaded world bundle. It is one plugin with tabs, the one inspector for the whole hex world. It reads DiaCellHistory, either live from a running CoW game over DiaDebugServer or offline from `dia.cell_history` report files. It shows:
 - time series with event markers
 - breakdowns by region and biome
 - distributions across cells
@@ -22,7 +24,9 @@ HexWorldInspector is a CluicheEditor plugin for understanding how CoW's world si
 - run-vs-run compare, e.g. pack lush vs arid
 - (amended 2026-11-16) a typical-year and anomaly view, WeatherTestbed weather check results, space-over-time views, a world health dashboard and cross-system cause chains
 
-It covers the **whole world sim, weather as much as ecology** (amended 2026-11-16). WeatherTestbed has no in-game graphs, so HexWorldInspector is the only place to see weather over time.
+- (amended 2026-12-05) terrain as static map layers (elevation, terrain class, biome, region) and terrain stats, and a World view of the loaded bundle: its parts, stale badges, active pack overrides and load log
+
+It covers the **whole world sim, weather as much as ecology** (amended 2026-11-16), and since 2026-12-05 the terrain and bundle the sim runs on. WeatherTestbed has no in-game graphs, so HexWorldInspector is the only place to see weather over time.
 
 It mostly reads, and (amended 2026-12-04, PD-015) it may also trigger the game's shared commands. Clicking an event or "show cells" sends navigation commands back to the game so the in-game viewer jumps to the same time, selection and layer.
 
@@ -44,13 +48,14 @@ Commands carry a tag (observe / control / destructive) and the Inspector confirm
 6. **Every number is explained.** Labels, units and tooltips come from DiaValueSchema through the shared `ValueLabel` and `ValueTooltip`.
 7. **Weather is first-class** (amended 2026-11-16). Seasonal cycles, moving storms and droughts, and the WeatherTestbed checks have views built for them, not only the generic charts.
 8. **Judge the world, not just inspect it** (amended 2026-11-16). Health measures say whether the world is alive; cause chains link weather to ecology to succession.
+9. **See the whole running world, read-only** (amended 2026-12-05). Terrain (elevation, terrain class, biome, region) and the loaded world bundle (id, load state, parts, stale reasons, pack overrides) are viewable in the same plugin. Nothing here writes content; Reload, Load other and Clear pack are shortcuts to the existing confirmed `cow.world.*` commands.
 
 ## Non-Goals
 
-- **Writing content files** (amended 2026-12-04, PD-015). Authoring and saving happen only in CluicheEditor (HexWorldEditor and World Tooling). The Inspector may trigger shared game commands such as tuning a live parameter, but nothing it does persists to the source tree.
+- **Writing content files** (amended 2026-12-04, PD-015). Authoring and saving happen only in CluicheEditor (HexWorldEditor, one plugin with Data, Map and Run tabs). The Inspector may trigger shared game commands such as tuning a live parameter, but nothing it does persists to the source tree.
 - **Recording.** DiaCellHistory records; HexWorldInspector only reads.
 - **In-game graphs.** The systems' own panel graphs stay in-game.
-- **Running the simulation itself** (amended 2026-12-04, PD-015). HexWorldInspector does not host a sim. It opens the `dia.cell_history` output of GoogleTest and editor runs (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), and may trigger a live game's own run commands as shared commands.
+- **Running the simulation itself** (amended 2026-12-04, PD-015). HexWorldInspector does not host a sim. It opens the `dia.cell_history` output of GoogleTest and editor runs (the shared runner is DraoiHexWorldSimRunner, a Draoi library with CoW wiring; baked test worlds are the HexWorldTestWorlds task; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), and may trigger a live game's own run commands as shared commands.
 
 ## Architecture
 
@@ -135,14 +140,15 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 
 | Item | Build item | Absorbs (requirement sources) | Status |
 |---|---|---|---|
-| 1 | Shell and sources: **Live** or **Session**, capability flags per source, `session.save`, history status strip | F1 [plugin-shell-and-sources.md](plugin-shell-and-sources.md), F7 status strip | Approved (rescoped) |
+| 1 | Shell and sources: **Live** or **Session**, capability flags per source, `session.save`, history status strip. **Amended 2026-12-05:** header "world" chip (bundle id, size, hash, load state; opens the World tab); a Session shows the bundle block read-only from the saved launch info; the world id and hash are the "same world" key for compare and navigation gating | F1 [plugin-shell-and-sources.md](plugin-shell-and-sources.md), F7 status strip | Approved (rescoped) |
 | 2 | Trends: series, events, CSV, saved views, strip chart | F2 [time-series-and-events.md](time-series-and-events.md), F10 strip chart | Approved (rescoped) |
 | 3 | Seasons: typical year and anomaly toggle (weather default view) | F8 [seasons.md](seasons.md) | Approved (rescoped) |
-| 4 | Breakdown and distribution (a tab of Trends) | F3 minus mini-map [breakdown-distribution-minimap.md](breakdown-distribution-minimap.md) | Approved (rescoped) |
-| 5 | Map workspace: one canvas, live and history scrub, delta compare, playback, period maps, species and region scope filters | F14 (no spec yet), F3 mini-map, F10 playback and period maps [space-over-time.md](space-over-time.md), F7 delta compare [snapshots-and-compare.md](snapshots-and-compare.md), F13 species as a filter [species-view.md](species-view.md) | Approved (rescoped); F14 part Draft, to be specced |
+| 4 | Breakdown and distribution (a tab of Trends). **Amended 2026-12-05:** terrain stats as a snapshot, not a series (terrain class and biome cell counts, elevation distribution, per-region area, via `cells.select.stats` / `cells.layer.values`) | F3 minus mini-map [breakdown-distribution-minimap.md](breakdown-distribution-minimap.md) | Approved (rescoped) |
+| 5 | Map workspace: one canvas, live and history scrub, delta compare, playback, period maps, species and region scope filters. **Amended 2026-12-05:** terrain base layers in the picker (elevation, terrain class, biome, region) from `cells.layer.list`; static, no history scrub; terrain rows in the cell panel via `CellDetailRegistry`; region and biome double as scope filters. The terrain additions depend on the Map feature spec, which does not exist yet | F14 (no spec yet), F3 mini-map, F10 playback and period maps [space-over-time.md](space-over-time.md), F7 delta compare [snapshots-and-compare.md](snapshots-and-compare.md), F13 species as a filter [species-view.md](species-view.md) | Approved (rescoped); F14 part Draft, to be specced |
 | 6 | Compare: run compare, correlation scatter, lag scan tab | F5 [correlation-and-run-compare.md](correlation-and-run-compare.md), F12 lag scan [cross-system-causes.md](cross-system-causes.md) | Approved (rescoped) |
 | 7 | Why panel, with the recorded upstream chain as a row; gated on DraoiHexWorldEcology cause events | F4 [why-panel.md](why-panel.md), F12 recorded links | Approved (rescoped) |
-| 8 | Commands: list, args, tags, confirm, log; navigation as a small intent-to-command model; snapshot take and restore; scenario setup; pack swap; gated on the Dia command tag policy (to be specced) | F15 (no spec yet), F6 [navigation.md](navigation.md), F7 take and restore | Approved (rescoped); F15 part Draft, to be specced |
+| 8 | Commands: list, args, tags, confirm, log; navigation as a small intent-to-command model; snapshot take and restore; scenario setup; pack swap. **Amended 2026-12-05:** Reload bundle / Load other / Clear pack shortcuts to the existing `cow.world.*` commands (same confirm, same log, no new rules); gated on the Dia command tag policy (to be specced) | F15 (no spec yet), F6 [navigation.md](navigation.md), F7 take and restore | Approved (rescoped); F15 part Draft, to be specced |
+| 9 | **World view** (new 2026-12-05): a workspace tab, read-only. Bundle id and display name, load state and last error, partial or failed banner, parts table (terrain source, weather pack, ecology pack, hydrology pack when built, start state) with stale badges and reasons, participants present or skipped, world hash and size, active pack override diff (key, default, override, clamped / dropped / stale), load log. Reads `cow.world.status` plus a new read-only query `cow.world.bundle.describe` on HexWorldAssetBundleModule (CoW module over the DraoiHexWorldAssetBundle library). The Draoi `BundleDescription` struct the query returns is proposed, awaiting user confirmation. Build after item 5 | [hexworld-inspector-world-view.prep.md](hexworld-inspector-world-view.prep.md) | **Needs feature spec** (`/spec-feature` after a user interview) |
 
 **Deferred (amended 2026-12-04, audit):**
 - F11 world health [world-health.md](world-health.md): later, only near-extinction and settle time.
@@ -158,7 +164,7 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 
 **Sessions (amended 2026-12-04, audit).** The Inspector has two sources: **Live** and **Session**. A session is a folder under `Cluiche/out/CoW/sessions/<date>_<stage>/` (PD-009) holding launch info (stage, preset, bundle id and hash, scenario, mode, build), cell history (DiaCellHistory export), events, the command log, and an optional perf profile (`profile.jsonl`, `trips.jsonl`). Producers: **Save session** on a live game (`session.save`), the Editor Run action and later Sim Lab (HexWorldEditor), and `SLOW_` tests (one session per run, so a failing test opens in the Inspector). Opening a session disables Commands and navigation; every over-time view works. The generic session format is a Dia capability: "Session recording" (Dia, to be specced; escalation sign-off for Dia placement of tool infrastructure given 2026-12-04).
 
-- **Build order (amended 2026-12-04, audit):** items 1 to 8 in order. Item 1 can start against a hand-written fixture. Item 7 waits for DraoiHexWorldEcology cause events; item 8 waits for the Dia command tag policy.
+- **Build order (amended 2026-12-04, audit; item 9 added 2026-12-05, after item 5):** items 1 to 8 in order, then 9. Item 1 can start against a hand-written fixture. Item 7 waits for DraoiHexWorldEcology cause events; item 8 waits for the Dia command tag policy.
 - *Superseded (audit):* the older order "1 → 2 → 6 → 3 → 8 → 9 → 4 → 5 → 7 → 10 → 11 → 12 → 13" used the old feature numbers.
 - An HTML mockup already exists. The visual gate for each view is checked against v3.
 
@@ -300,15 +306,19 @@ Each measure is defined in a data file with DiaValueSchema descriptions, so tool
 
 ## Open Design Questions (amended 2026-12-04, PD-015)
 
-1. **DraoiHexWorldEcology. Confirmation until tags exist.** The command tag policy is chosen work, not deferred. Until it is built, how does the Inspector judge a command destructive (a hard-coded name list, or confirm every non-navigation command)? Settled when the policy spec lands.
-2. **A2. Shared hex map view.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 8; HexWorldInspector's own HexMiniMap (Feature 4) is reconciled there)
-3. **DraoiHexWorldEcologySuccession. 3D view. Closed (amended 2026-12-04, PD-015):** launch-and-attach through DiaViewLaunch (Approved, not built; chosen work) is the 3D view; embedded 3D is not chosen (choose.md).
-4. **DraoiHexWorldWeather. Session format ownership (amended 2026-12-04, audit).** "Session recording" is a Dia capability, to be specced. Does the session folder reuse the `dia.cell_history` export as-is, or wrap it in a manifest with a version? Settled when the Dia spec lands.
-5. **DraoiHexWorldHydrology. Opening a session while connected (amended 2026-12-04, audit).** Can a Session source be open beside a Live source (for compare), or does opening one close the other? Compare across sources says yes; the gating rules for Commands need a decision.
+1. **A1. Confirmation until tags exist.** The command tag policy is chosen work, not deferred. Until it is built, how does the Inspector judge a command destructive (a hard-coded name list, or confirm every non-navigation command)? Settled when the policy spec lands.
+2. **A2. Shared hex map view (amended 2026-12-05).** Settled as **HexWorldMapView**, the shared editor map component used by the HexWorldInspector Map tab and the HexWorldEditor Map tab. HexWorldInspector's own HexMiniMap (Feature 4) is reconciled into it.
+3. **A3. 3D view. Closed (amended 2026-12-04, PD-015):** launch-and-attach through DiaViewLaunch (Approved, not built; chosen work) is the 3D view; embedded 3D is not chosen (choose.md).
+4. **A4. Session format ownership (amended 2026-12-04, audit).** "Session recording" is a Dia capability, to be specced. Does the session folder reuse the `dia.cell_history` export as-is, or wrap it in a manifest with a version? Settled when the Dia spec lands.
+5. **A5. Opening a session while connected (amended 2026-12-04, audit).** Can a Session source be open beside a Live source (for compare), or does opening one close the other? Compare across sources says yes; the gating rules for Commands need a decision.
+
+6. **Generic DiaCellHistory inspector (amended 2026-12-05, not decided).** Trends, distributions and compare over DiaCellHistory have no CoW vocabulary. Should a generic DiaCellHistory inspector live in Dia, with CoW extending it? The CoW-specific parts would be the ecology ledger "why" causes and the region and biome groupings. If yes, this plugin shrinks to those extensions. Needs a user decision (and Dia placement sign-off under the escalation rule).
+7. **Order: Map feature spec first, or World view first (amended 2026-12-05).** The terrain additions to item 5 depend on a Map feature spec that does not exist. Write the Map spec (F14) first and then World view, or fold terrain into the Map spec and make World view only the bundle part? The prep brief recommends Map first.
+8. **Unresolved facts for the World view (amended 2026-12-05).** (a) Does `cow.world.status` return the world hash and the bundle file hash? If not, add them (CoW code). (b) Do `WorldBundleLoaded` / `WorldBundleFailed` reach DiaDebugServer as topics, or is a CoW forwarder to `DebugServerTopicSink` needed? (c) What is the `cells.layer.values` page size on Large worlds, and is Large required in v1? Also: HexWorldAssetBundleModule keeps no `MergeReport` after load today, so `cow.world.bundle.describe` needs it retained.
 
 ## Status
 
-`Approved` (2026-10-19; amended 2026-11-16 for Features 7 to 12; **Amended 2026-11-17 (DraoiHexWorldHydrology):** ground water references in Features 8, 12 (and the world-health coupling) now point to DraoiHexWorldHydrology `hydro.*` layers; water measures for world health and tracks for space-over-time are candidates, TBD, not designed). All 13 feature specs `Approved` (8 to 13 on 2026-11-16); Feature 7 has a plan. The world-sim mockup v2 (approved, re-approved 2026-11-16 after wind, species and change-over-time additions) passes the visual gate for Features 8 to 13; none has a plan yet. Plans written 2026-11-16 for Features 1, 2, 3, 4, 6 and 7 (5 and 8 to 12 are planned when scheduled); nothing is built.
+`Approved` (2026-10-19; **amended 2026-12-05:** terrain and bundle read-only scope, item 9 World view needs a feature spec, mockup v3.1 owed; amended 2026-11-16 for Features 7 to 12; **Amended 2026-11-17 (DraoiHexWorldHydrology):** ground water references in Features 8, 12 (and the world-health coupling) now point to DraoiHexWorldHydrology `hydro.*` layers; water measures for world health and tracks for space-over-time are candidates, TBD, not designed). All 13 feature specs `Approved` (8 to 13 on 2026-11-16); Feature 7 has a plan. The world-sim mockup v2 (approved, re-approved 2026-11-16 after wind, species and change-over-time additions) passes the visual gate for Features 8 to 13; none has a plan yet. Plans written 2026-11-16 for Features 1, 2, 3, 4, 6 and 7 (5 and 8 to 12 are planned when scheduled); nothing is built.
 
 ## Backlog notes (moved 2026-11-22)
 
