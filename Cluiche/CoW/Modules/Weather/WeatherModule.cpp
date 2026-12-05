@@ -129,6 +129,7 @@ WeatherModule::WeatherModule(const Dia::Core::StringCRC& instanceId)
 {
     mSaveParticipant = std::make_unique<Weather::WeatherSaveParticipant>(mStage);
     mPreviewSource.Bind(&mStage.GetInfluenceBook(), 0, 0);
+    mPreview.SetLog(&mPreviewLog);
     mCommands.SetRecordSpecSource([this]() { return mSaveParticipant->Spec(); });
     mCommands.SetLayersRegisteredSource([this]() { return mLayers.IsRegistered(); });
 #ifdef DIA_DEBUG
@@ -160,6 +161,7 @@ void WeatherModule::BindSmoothing(const Draoi::HexWorld::Weather::WeatherSimulat
     mBoundCommit = mStage.CommitCount();
     mBoundLoad = mStage.LoadCount();
     mBoundRevision = mStage.GetWorld().revision;
+    mLateWarned = false;
 }
 
 void WeatherModule::UnbindSmoothing()
@@ -170,6 +172,8 @@ void WeatherModule::UnbindSmoothing()
     mBoundCommit = 0;
     mBoundLoad = mStage.LoadCount();
     mBoundRevision = 0;
+    mLastT = 0.0f;
+    mLateWarned = false;
 }
 
 void WeatherModule::SyncSmoothing()
@@ -187,10 +191,34 @@ void WeatherModule::SyncSmoothing()
     BindSmoothing(*sim);
 }
 
+void WeatherModule::PreviewLog::Warning(const char* message) { DIA_LOG_WARNING(Weather::kLogChannel, "WTH: %s", message); }
+void WeatherModule::PreviewLog::Info(const char* message) { DIA_LOG_INFO(Weather::kLogChannel, "WTH: %s", message); }
+
 void WeatherModule::UpdatePreview(uint64_t day, float dayFraction)
 {
     if (!mSmoothed.IsBound()) { return; }
-    mPreview.Update(GetInfluencePreviewSource(), day, dayFraction, mSmoothed.WeekFraction(day, dayFraction));
+    const float t = mSmoothed.WeekFraction(day, dayFraction);
+    mLastT = t;
+    // A late commit: the day is more than a day past the end of the blend week, so t was clamped to 1. Once per commit.
+    const double frac = dayFraction < 0.0f ? 0.0 : (dayFraction > 1.0f ? 1.0 : static_cast<double>(dayFraction));
+    const double overrun = (static_cast<double>(day) - static_cast<double>(mSmoothed.GetCommitDay()) + frac) - Draoi::HexWorld::Weather::kSmoothWeekDays;
+    if (overrun > 1.0 && !mLateWarned)
+    {
+        mLateWarned = true;
+        DIA_LOG_WARNING(Weather::kLogChannel, "WTH: smoothing t clamped by %.1f days (late commit, commit day %u, day %u)",
+                        overrun, static_cast<unsigned>(mSmoothed.GetCommitDay()), static_cast<unsigned>(day));
+    }
+    mPreview.Update(GetInfluencePreviewSource(), day, dayFraction, t);
+}
+
+WeatherModule::SmoothingStats WeatherModule::GetSmoothingStats() const
+{
+    SmoothingStats stats;
+    if (!mSmoothed.IsBound()) { return stats; }
+    stats.commitDay = mSmoothed.GetCommitDay();
+    stats.t = mLastT;
+    stats.previewCount = mPreview.GetActiveCount();
+    return stats;
 }
 
 Dia::Core::StringCRC WeatherModule::StageId() const
@@ -451,6 +479,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         BindSmoothing(sim);   // the smoothing views follow the commit rotation (Feature 9)
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
+        mMetrics.RecordPreview(mPreview.GetActiveCount());   // once per applied step
         mMetrics.RecordInfluences(
             mStage.InfluenceCount(), mStage.InfluencesRejectedCount(),
             static_cast<double>(sim.GetLastProfile().wallMicros[Draoi::HexWorld::Weather::kProfileIndex(Draoi::HexWorld::Weather::PassId::Influence)]) / 1000.0);

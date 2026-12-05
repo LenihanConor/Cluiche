@@ -32,6 +32,14 @@ WeatherMetrics::WeatherMetrics()
     static const MetricInfo kPassMsInfo{ "Weather influence pass ms", "Wall time of pass 0 (influences) in the last applied step; 0 when skipped", "ms" };
     mInfluencePassMs = metrics.RegisterGauge(
         Dia::Core::StringCRC(World::MetricName(World::kWeather, "influence_pass_ms").c_str()), kPassMsInfo);
+    static const MetricInfo kPreviewInfo{ "Weather influence previews active", "Influence previews tracked by the smoothing preview after the last applied step", "count" };
+    mPreviewActive = metrics.RegisterGauge(
+        Dia::Core::StringCRC(World::MetricName(World::kWeather, "preview_active").c_str()), kPreviewInfo);
+}
+
+void WeatherMetrics::RecordPreview(uint32_t active)
+{
+    if (mPreviewActive != nullptr) { mPreviewActive->Set(static_cast<double>(active)); }
 }
 
 void WeatherMetrics::RecordInfluences(uint32_t active, uint32_t rejectedTotal, double passMs)

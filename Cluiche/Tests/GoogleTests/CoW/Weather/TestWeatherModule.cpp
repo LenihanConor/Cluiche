@@ -18,6 +18,8 @@
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
+#include <DiaObservation/Metric/Gauge.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
 #include <Modules/WorldGen/WorldGenerationMessages.h>
 #include "WeatherTestWorld.h"
 #include "WeatherParamTestKit.h"
@@ -844,4 +846,96 @@ TEST(WeatherModuleSmoothing, PreviewAndBindingAreClearedOnAWorldChange)
     rig.bus.Update();
     EXPECT_FALSE(rig.module.GetSmoothed().IsBound());
     rig.module.CallStop();
+}
+
+// ---- Feature 9 row 16: preview gauge, late-commit warning, preview-dropped Info and the stats accessor -----------------
+
+namespace
+{
+double PreviewGauge()
+{
+    Dia::Observation::Metric::Gauge* g = Dia::Observation::Metric::MetricRegistry::Instance().FindGauge(StringCRC("cow.weather.preview_active"));
+    return g != nullptr ? g->Value() : -1.0;
+}
+}
+
+TEST(WeatherModuleSmoothing, PreviewActiveGaugeIsWrittenOncePerAppliedStep)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.LoadKinds();
+    rig.Announce(5);
+    rig.Step(1);
+    EXPECT_EQ(0.0, PreviewGauge());
+    const auto added = rig.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4));
+    ASSERT_TRUE(added.Ok());
+    rig.module.UpdatePreview(7, 0.5f);
+    EXPECT_EQ(0.0, PreviewGauge());   // frames do not write it; only an applied step does
+    rig.Step(2);
+    EXPECT_EQ(1.0, PreviewGauge());
+    ASSERT_TRUE(rig.module.RemoveInfluence(added.id));
+    rig.module.UpdatePreview(14, 0.0f);
+    rig.Step(3);
+    EXPECT_EQ(0.0, PreviewGauge());
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, LateCommitWarnsOncePerCommitWhenTIsClampedByMoreThanADay)
+{
+    LogCapture capture;
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(1);   // commit day 7
+    rig.module.UpdatePreview(14, 0.0f);   // t = 1 exactly: not late
+    rig.module.UpdatePreview(15, 0.0f);   // exactly a day over: not more than a day
+    EXPECT_EQ(0u, capture.Count(LogLevel::kWarning, "smoothing t clamped"));
+    rig.module.UpdatePreview(16, 0.5f);
+    rig.module.UpdatePreview(17, 0.0f);
+    EXPECT_EQ(1u, capture.Count(LogLevel::kWarning, "smoothing t clamped"));
+    rig.Step(2);   // a new commit re-arms it
+    rig.module.UpdatePreview(30, 0.0f);
+    EXPECT_EQ(2u, capture.Count(LogLevel::kWarning, "smoothing t clamped"));
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, PendingInfluenceDroppedBeforeLandingLogsOneInfoOnWth)
+{
+    LogCapture capture;
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.LoadKinds();
+    rig.Announce(5);
+    rig.Step(1);
+    const auto added = rig.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4));
+    ASSERT_TRUE(added.Ok());
+    rig.module.UpdatePreview(8, 0.0f);
+    ASSERT_EQ(1u, rig.module.GetPreview().GetActiveCount());
+    EXPECT_EQ(0u, capture.Count(LogLevel::kInfo, "preview dropped"));
+    ASSERT_TRUE(rig.module.RemoveInfluence(added.id));   // gone while still pending
+    rig.module.UpdatePreview(9, 0.0f);
+    rig.module.UpdatePreview(10, 0.0f);
+    EXPECT_EQ(1u, capture.Count(LogLevel::kInfo, "preview dropped"));
+    EXPECT_EQ(0u, rig.module.GetPreview().GetActiveCount());
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleSmoothing, SmoothingStatsReportCommitDayTAndPreviewCount)
+{
+    SmoothRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.LoadKinds();
+    EXPECT_EQ(0u, rig.module.GetSmoothingStats().previewCount);
+    rig.Announce(5);
+    rig.Step(1);
+    ASSERT_TRUE(rig.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4)).Ok());
+    rig.module.UpdatePreview(10, 0.5f);   // 3.5 days after commit day 7
+    const auto stats = rig.module.GetSmoothingStats();
+    EXPECT_EQ(7u, stats.commitDay);
+    EXPECT_FLOAT_EQ(0.5f, stats.t);
+    EXPECT_EQ(1u, stats.previewCount);
+    rig.module.CallStop();
+    const auto stopped = rig.module.GetSmoothingStats();
+    EXPECT_EQ(0u, stopped.commitDay);
+    EXPECT_EQ(0u, stopped.previewCount);
 }

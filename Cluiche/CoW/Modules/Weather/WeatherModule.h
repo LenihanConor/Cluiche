@@ -142,6 +142,10 @@ public:
     const Draoi::HexWorld::Weather::InfluencePreview& GetPreview() const { return mPreview; }
     // Per frame (SimPU): t = WeekFraction(day, dayFraction), then InfluencePreview::Update over the book. No-op while unbound.
     void UpdatePreview(uint64_t day, float dayFraction);
+    // What the weather debug card shows for smoothing: the bound commit day, the blend position used by the last
+    // UpdatePreview, and the previews tracked. Zeros while unbound. SimPU; no per-read telemetry (SD-PERF-7).
+    struct SmoothingStats { uint64_t commitDay = 0; float t = 0.0f; uint32_t previewCount = 0; };
+    SmoothingStats GetSmoothingStats() const;
 
     // Queue API (SimPU, any time). Thin over the stage; see WeatherStage for the contracts.
     bool QueueParameterSet(const char* dottedKey, float value, Weather::ParamError& err) { return mStage.QueueParameterSet(dottedKey, value, err); }
@@ -237,7 +241,17 @@ private:
     Weather::WeatherStage mStage;
     Draoi::HexWorld::Weather::InfluenceBookPreviewSource mPreviewSource;   // after mStage: borrows its book
     Draoi::HexWorld::Weather::SmoothedWeather mSmoothed;   // after mStage: views of its sim buffers
+    // The real WTH channel behind InfluencePreview's log seam.
+    class PreviewLog : public Draoi::HexWorld::Weather::IPreviewLog
+    {
+    public:
+        void Warning(const char* message) override;
+        void Info(const char* message) override;
+    };
+    PreviewLog mPreviewLog;
     Draoi::HexWorld::Weather::InfluencePreview mPreview;
+    float mLastT = 0.0f;
+    bool mLateWarned = false;   // one Warning per bound commit when t had to be clamped by more than a day
     const Draoi::HexWorld::Weather::WeatherSimulation* mBoundSim = nullptr;   // identity only
     uint64_t mBoundCommit = 0;
     uint32_t mBoundLoad = 0;
