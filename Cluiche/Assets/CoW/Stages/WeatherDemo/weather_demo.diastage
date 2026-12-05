@@ -5,7 +5,7 @@
         "tool",
         "weather"
     ],
-    "description": "A4 weather on the real world-step wire-up: generated world, warm-start climate, weekly weather ticks",
+    "description": "A4 weather real wire-up demo, headless-proven; engine HUD only until the S-2.5 testbed hosts the debug view",
     "proves": [
         "docs/specs/applications/cow/systems/a4-weather/a4-weather.md"
     ],

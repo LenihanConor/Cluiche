@@ -16,7 +16,7 @@
       "key": "climate_cycles[].enabled",
       "kind": "parameter",
       "label": "Enabled",
-      "description": "The file's default; presets and commands override it at runtime.",
+      "description": "The file's default; presets and commands override it at runtime. A preset climate block can enable, disable and pin cycles but has no start key; the start comes from module config climate.start or the default warm start.",
       "type": "bool",
       "default": true
     },
@@ -34,7 +34,7 @@
       "key": "climate_cycles[].phase_days",
       "kind": "parameter",
       "label": "Phase (days)",
-      "description": "Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code).",
+      "description": "Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). Spin-up evaluates cycles frozen at day 0 (no calendar start when the world is announced), so this start phase is what spin-up sees.",
       "type": "int",
       "min": 0,
       "max": 36399,

@@ -216,6 +216,10 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 4. **Biomes (item 13).** Preset content that names a biome uses registry ids; an unknown id resolves to the fallback biome with a warning.
 5. **Goldens.** Re-record only if the selector rewrite changes a selected set; otherwise the 50 hashes hold.
 
+## As built (2026-12-04)
+
+A preset `climate` block can enable, disable and pin cycles but has no start key; the start spec comes from the module config `climate.start` or the default warm start.
+
 ## Status
 
 **Status:** `Done` (2026-11-24; Approved 2026-11-16). Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). Plan: [presets-and-regression.plan.md](presets-and-regression.plan.md) (done 2026-11-24; AC 7a/7b deferred to Features 7/8). **Tuning log (2026-11-24):**

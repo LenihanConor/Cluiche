@@ -245,7 +245,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kForceParams, sizeof(kForceParams) / sizeof(kForceParams[0]), [this](const Json::Value& a) { return Force(a); });
     add(1, EntryKind::kCommand, "Override the wind on a cell or a selector's cells, or clear every override. Queued, applies at the next Capture",
         kWindParams, sizeof(kWindParams) / sizeof(kWindParams[0]), [this](const Json::Value& a) { return Wind(a); });
-    add(2, EntryKind::kCommand, "Weather parameters: get, list, set, reload (target params or cycles), save_defaults, and cycle (enable, pin, unpin or start a climate cycle)",
+    add(2, EntryKind::kCommand, "Weather parameters: get, list, set, reload (target params or cycles), save_defaults, and cycle (enable, pin, unpin or start a climate cycle; a preset cannot set the start, the config climate.start or the warm default does)",
         kParamsParams, sizeof(kParamsParams) / sizeof(kParamsParams[0]), [this](const Json::Value& a) { return Params(a); });
     add(3, EntryKind::kCommand, "Export the committed weather state to a file, or import one (validated, then queued for the next Capture)",
         kStateParams, sizeof(kStateParams) / sizeof(kStateParams[0]), [this](const Json::Value& a) { return State(a); });
@@ -253,7 +253,7 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kPresetParams, sizeof(kPresetParams) / sizeof(kPresetParams[0]), [this](const Json::Value& a) { return LoadPreset(a); });
     add(5, EntryKind::kQuery, "Find storms, droughts or the rain shadow of a cell in the committed weather",
         kFindParams, sizeof(kFindParams) / sizeof(kFindParams[0]), [this](const Json::Value& a) { return Find(a); });
-    add(6, EntryKind::kQuery, "Weather step profile (per-pass timings), memory and queue use, or cycles (climate cycle phase, wave and contributions)",
+    add(6, EntryKind::kQuery, "Step profile, memory and queue use, or climate cycles (spin-up sees them frozen at day 0). Blackboard weather.season/climate_phase/drought/drought_regions are committed-week values, never smoothed; drought refreshes every 4th week",
         kInfoParams, sizeof(kInfoParams) / sizeof(kInfoParams[0]), [this](const Json::Value& a) { return Info(a); });
 
     add(7, EntryKind::kCommand, "Weather influences: add (kind, strength, weeks, cells or centre+radius), remove, list, clear. Takes effect at the next weekly step",

@@ -466,6 +466,10 @@ Each item supersedes contradicting text above.
 - **Bad cycle catalogue fails loudly (R1).** This supersedes "Degraded" (Design health bullet, AC 40). New AC 41.
 - **Catalogue files.** Cycles are loaded and reloaded through `cow.weather.records {action: list|reload}`. The influence-kind catalogue is a separate record file (see weather-influence.md).
 
+## As built (2026-12-04)
+
+Spin-up evaluates the cycles frozen at day 0 today (the stage has no calendar start when the world is announced), and a preset `climate` block has no start key (the start comes from the module config `climate.start` or the default warm start).
+
 ## Status
 
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). The GDD is locked. User decisions encoded: data-driven layered cycles in a versioned file; temperature, ocean evaporation and prevailing-wind latitude shift as the three fields; `SINE` (cosine, peaks at `u = 0`) or `KEYFRAME` shape; optional latitude, coast/inland or region pattern; deterministic pure function of the day; summed per field with clamps; per-world `phase_days` with a warm default of 0; presets can switch off or pin (`pinned_phase_days`); **frozen-phase 52-week spin-up with A5 seeding its slow stores from a coldness value**; applied as forcings at `Capture`/`Run`; debug via existing commands, a layer and a scrub hook; `enabled`, `phase_days` and `pinned_phase_days` saved. Approval waits on Features 2 and 3 being built and on A5 agreeing the coldness hand-off.

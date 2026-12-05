@@ -32,7 +32,7 @@
 | `climate_cycles[].amplitude.evaporation` | Evaporation amplitude | float |  | -0.9 .. 0.9 | 0 | Signed change to the ocean-evaporation multiplier at wave = 1. |  |
 | `climate_cycles[].amplitude.temperature` | Temperature amplitude | float |  | -0.3 .. 0.3 | 0 | Signed offset added to the seasonal baseline at wave = 1. |  |
 | `climate_cycles[].amplitude.wind_latitude_shift` | Wind latitude shift amplitude | float |  | -0.25 .. 0.25 | 0 | Signed shift of the prevailing-wind band edges in normalised latitude, positive = poleward. |  |
-| `climate_cycles[].enabled` | Enabled | bool |  |  | true | The file's default; presets and commands override it at runtime. |  |
+| `climate_cycles[].enabled` | Enabled | bool |  |  | true | The file's default; presets and commands override it at runtime. A preset climate block can enable, disable and pin cycles but has no start key; the start comes from module config climate.start or the default warm start. |  |
 | `climate_cycles[].id` | Cycle id | string |  |  |  | Unique cycle name (1-31 chars of a-z, 0-9, _); the stable key for saves, presets and commands. |  |
 | `climate_cycles[].keyframes[].u` | Keyframe position | float |  | 0 .. 1 | 0 | Position u of one keyframe record in the cycle (KEYFRAME shape only); strictly increasing, first 0, last 1 (checked in code). |  |
 | `climate_cycles[].keyframes[].value` | Keyframe value | float |  | -1 .. 1 | 0 | Wave value of one keyframe record (KEYFRAME shape only), in [-1, 1]. |  |
@@ -44,7 +44,7 @@
 | `climate_cycles[].pattern.weight_at_equator` | Weight at equator | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
 | `climate_cycles[].pattern.weight_at_pole` | Weight at pole | float |  | 0 .. 4 | 1 | Pattern weight (provisional range). |  |
 | `climate_cycles[].period_days` | Period (days) | int |  | 7 .. 36400 |  | Cycle length in integer days. Author whole game years of 364 days (4 years = 1456). |  |
-| `climate_cycles[].phase_days` | Phase (days) | int |  | 0 .. 36399 | 0 | Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). |  |
+| `climate_cycles[].phase_days` | Phase (days) | int |  | 0 .. 36399 | 0 | Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). Spin-up evaluates cycles frozen at day 0 (no calendar start when the world is announced), so this start phase is what spin-up sees. |  |
 | `climate_cycles[].pinned_phase_days` | Pinned phase (days) | int |  | 0 .. 36400000 |  | Optional. Freezes the cycle at one point (presets); replaces the day in the position formula. |  |
 | `climate_cycles[].shape` | Shape | enum |  |  |  | SINE, or KEYFRAME (which needs the record-level keyframes array of {u, value} records); the keyframe rules are checked in code. |  |
 
@@ -226,6 +226,10 @@
 | `kinds[].parameters[].op` | Parameter operation | enum |  |  | add | How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind. |  |
 | `kinds[].parameters[].value` | Parameter value | float |  | -1000000 .. 1000000 | 0 | The modifier's operand. The loader also checks it against the parameter's own legality. |  |
 | `kinds[].pressure` | Pressure seed | float |  | -0.5 .. 0.5 | 0 | Signed pressure seed per weight 1 (negative = low pressure). Raise the magnitude if the kind's effect is too weak. |  |
+| `kinds[].preview.cloud_add` | Preview cloud add | float |  | -1 .. 1 | 0 | Visual-only influence preview: cloud cover added at full preview strength and weight 1. Never feeds the simulation. |  |
+| `kinds[].preview.cloud_scale` | Preview cloud scale | float |  | 0 .. 4 | 0 | Visual-only influence preview: cloud cover is scaled towards this factor at full strength and weight 1. 0 means not used. |  |
+| `kinds[].preview.precip_add` | Preview precipitation add | float |  | -1 .. 1 | 0 | Visual-only influence preview: precipitation intensity added at full preview strength and weight 1. |  |
+| `kinds[].preview.temp_add` | Preview temperature add | float |  | -1 .. 1 | 0 | Visual-only influence preview: temperature tint added at full preview strength and weight 1. |  |
 | `kinds[].temperature` | Temperature delta | float |  | -0.5 .. 0.5 | 0 | Signed temperature delta per weight 1. Raise the magnitude if warming or cooling is too weak. |  |
 | `kinds[].water` | Water weight | float |  | -2 .. 2 | 0 | Signed water-weight per weight 1, handed to hydrology (A5). Positive adds water, negative removes it. |  |
 
