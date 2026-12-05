@@ -21,17 +21,35 @@ _APP_OUT_NAMES = {
 }
 
 
-def _latest_session_log(out_root: Path, app: str) -> Path | None:
-    app_out = _APP_OUT_NAMES.get(app.lower(), app)
-    sessions_dir = out_root / app_out / "sessions"
-    if not sessions_dir.exists():
-        return None
-    dirs = sorted(sessions_dir.iterdir(), key=lambda p: p.name, reverse=True)
-    for d in dirs:
-        log = d / "log.jsonl"
-        if log.exists():
-            return log
-    return None
+def googletest_out_names(repo_root: Path) -> list[str]:
+    """Output-folder / process names of the googletest suites (exe stems), from pipeline.toml."""
+    from dia_cli.commands.pipeline.pipeline_config import PipelineConfigError, load_pipeline_config
+    try:
+        target = load_pipeline_config(repo_root).targets.get("googletest")
+    except PipelineConfigError:
+        target = None
+    if not target:
+        return ["GoogleTests"]
+    return [Path(s.exe).stem for s in target.effective_suites()]
+
+
+def _out_names(app: str, repo_root: Path | None) -> list[str]:
+    if app.lower() == "googletest" and repo_root is not None:
+        return googletest_out_names(repo_root)
+    return [_APP_OUT_NAMES.get(app.lower(), app)]
+
+
+def _latest_session_log(out_root: Path, app: str, repo_root: Path | None = None) -> Path | None:
+    logs: list[Path] = []
+    for app_out in _out_names(app, repo_root):
+        sessions_dir = out_root / app_out / "sessions"
+        if not sessions_dir.exists():
+            continue
+        for d in sessions_dir.iterdir():
+            log = d / "log.jsonl"
+            if log.exists():
+                logs.append(log)
+    return max(logs, key=lambda p: p.parent.name, default=None)
 
 
 def _latest_e2e_report(out_root: Path) -> Path | None:
@@ -142,7 +160,7 @@ def cli(app: str, no_log: bool, no_e2e: bool, no_dumps: bool) -> None:
     # Session log
     # ------------------------------------------------------------------
     if not no_log:
-        log_path = _latest_session_log(out_root, app)
+        log_path = _latest_session_log(out_root, app, repo_root)
         if log_path is None:
             click.echo(f"[session log] No session logs found for '{app}'")
         else:
@@ -217,8 +235,8 @@ def cli(app: str, no_log: bool, no_e2e: bool, no_dumps: bool) -> None:
     if not no_dumps:
         if any_output:
             click.echo("")
-        app_out = _APP_OUT_NAMES.get(app.lower(), app)
-        dumps = _crash_dumps(app_out)
+        dumps = sorted((d for n in _out_names(app, repo_root) for d in _crash_dumps(n)),
+                       key=lambda p: p.stat().st_mtime, reverse=True)
         if not dumps:
             click.secho("[crash dumps] None found", fg="green")
         else:

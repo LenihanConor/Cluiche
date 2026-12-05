@@ -7,6 +7,7 @@ from typing import List
 
 import click
 
+from dia_cli.commands.pipeline.pipeline_config import PipelineConfigError, load_pipeline_config, suite_for_path
 from dia_cli.utils.library_roots import LIBRARY_ROOTS, root_of
 from dia_cli.utils.repo_root import find_repo_root
 
@@ -15,6 +16,16 @@ _INCLUDE_RE = re.compile(r'#include\s+[<"]([^>"]+)[>"]')
 _NAMESPACE_RE = re.compile(r'namespace\s+([\w:]+)')
 _CLASS_RE = re.compile(r'(?:class|struct)\s+(\w+)')
 _METHOD_RE = re.compile(r'^\s+(?:virtual\s+)?(?:static\s+)?[\w:*&<>]+\s+(\w+)\s*\(', re.MULTILINE)
+
+
+def _suite_for(repo_root: Path, rel_path: str):
+    """The declared test suite that owns a header, or None (legacy single suite)."""
+    try:
+        cfg = load_pipeline_config(repo_root)
+    except PipelineConfigError:
+        return None
+    target = cfg.targets.get("googletest")
+    return suite_for_path(target.suites, rel_path) if target and target.suites else None
 
 
 def _extract_public_methods(text: str, class_name: str) -> List[str]:
@@ -156,8 +167,10 @@ def test_scaffold(header_path: str, class_name: str, output: str, dry_run: bool)
     if output:
         out_path = Path(output)
     else:
-        test_dir = repo_root / "Cluiche" / "Tests" / "GoogleTests"
-        if root == "Draoi":
+        suite = _suite_for(repo_root, rel_to_repo)
+        legacy_dir = repo_root / "Cluiche" / "Tests" / "GoogleTests"
+        test_dir = repo_root / suite.tests_dir if suite and suite.tests_dir else legacy_dir
+        if root == "Draoi" and test_dir == legacy_dir:
             subdir = test_dir / "Draoi"  # Draoi tests live flat under GoogleTests/Draoi/
         else:
             module_name = path.parent.name
@@ -171,4 +184,7 @@ def test_scaffold(header_path: str, class_name: str, output: str, dry_run: bool)
     out_path.write_text(content, encoding="utf-8")
     click.echo(f"[dia docs] Created {out_path.relative_to(repo_root)}")
     click.echo(f"  {len(methods)} method stubs generated for {target_class}")
+    if suite:
+        rel_test = out_path.relative_to(repo_root / Path(suite.project).parent).as_posix()
+        click.echo(f"  Add to the suite: `dia docs vcxproj-add {Path(suite.project).stem} \"{rel_test}\"`")
     click.echo(f"  Next: fill in test assertions, then run `dia run googletest --filter=\"{target_class}*\"`")

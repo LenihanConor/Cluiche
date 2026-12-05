@@ -3,7 +3,7 @@ import click
 from pathlib import Path
 
 from dia_cli.utils.repo_root import find_repo_root
-from dia_cli.cli.launch import PERF_OPTION_HELP, perf_args
+from dia_cli.cli.launch import PERF_OPTION_HELP, layer_option, parse_layers, perf_args
 
 
 _CONFIG_ALIASES = {"Asan": "Debug-Asan", "Ubsan": "Debug-Ubsan"}
@@ -38,6 +38,7 @@ def _resolve_full_suite_config(repo_root: Path, target: str) -> str:
               help="For googletest: include SLOW_* suites (default excludes them).")
 @click.option("--shards", default=0, metavar="N", type=int,
               help="For googletest: run in N parallel shards (0=disabled, omit for cpu_count-1).")
+@layer_option
 @click.option("--source", "source", default=None, metavar="PATH",
               help="Absolute path passed as --dev-alias source=PATH (default: Cluiche/Assets/<app>).")
 @click.option("--perf", "perf", is_flag=False, flag_value="", default=None, metavar="[SECONDS]",
@@ -47,7 +48,7 @@ def _resolve_full_suite_config(repo_root: Path, target: str) -> str:
 @click.option("--preset", "preset", default=None, metavar="NAME",
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
-def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, force, run_all, shards, source, perf, stage, preset):
+def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, force, run_all, shards, layers, source, perf, stage, preset):
     """Run the full pipeline then launch a target.
 
     TARGET is any target in pipeline.toml (see `dia launch --help`).
@@ -62,6 +63,7 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
             config = "Debug"
     config = _CONFIG_ALIASES.get(config, config)
     repo_root = find_repo_root(__file__)
+    layer_set = parse_layers(layers)
 
     if stage or preset:
         from dia_cli.cli.launch import check_launch_selection
@@ -76,7 +78,7 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
             return
 
     if not no_build:
-        exit_code = _run_pipeline(ctx, repo_root, target, config, force)
+        exit_code = _run_pipeline(ctx, repo_root, target, config, force, layer_set)
         if exit_code != 0:
             ctx.exit(exit_code)
             return
@@ -97,11 +99,12 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
         extra_args=perf_args(perf),
         stage=stage,
         preset=preset,
+        layers=layer_set,
     )
     ctx.exit(exit_code)
 
 
-def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool) -> int:
+def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, layers=None) -> int:
     from dia_cli.commands.pipeline.pipeline_config import load_pipeline_config, PipelineConfigError
     from dia_cli.commands.pipeline.pipeline_runner import run_pipeline
 
@@ -114,6 +117,12 @@ def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool) -
     if target not in pipeline_config.targets:
         known = ", ".join(sorted(pipeline_config.targets))
         click.echo(f"ERROR: unknown target '{target}' (known: {known})", err=True)
+        return 2
+
+    try:
+        pipeline_config = pipeline_config.select_layers(target, layers)
+    except PipelineConfigError as e:
+        click.echo(f"ERROR: {e}", err=True)
         return 2
 
     # Reuse the root `dia` command's own OutputContext (honours a --log-json

@@ -71,6 +71,23 @@ class BuildDepsConfig:
     bgfx_shaders: bool = False
 
 
+LAYERS = ("dia", "draoi", "cow", "cluiche")
+
+
+@dataclass
+class TestSuite:
+    """One GoogleTest exe of a test target (DiaTestSuites)."""
+    __test__ = False  # not a pytest class
+
+    name: str
+    project: str
+    exe: str
+    layers: list[str] = field(default_factory=list)
+    tests_dir: str = ""
+    owns: list[str] = field(default_factory=list)
+    deploy: list[DeployFile] = field(default_factory=list)
+
+
 @dataclass
 class TargetConfig:
     project: str
@@ -82,6 +99,29 @@ class TargetConfig:
     build_deps: BuildDepsConfig = field(default_factory=BuildDepsConfig)
     full_suite_config: str = "Debug"
     hidden: bool = False
+    suites: list[TestSuite] = field(default_factory=list)
+
+    def suite_for_out_dir(self, repo_root, build_config: str, out_dir) -> "TestSuite | None":
+        """The suite whose exe directory is `out_dir` (MSBuild $(TargetDir) of its project)."""
+        import os
+        want = os.path.normcase(os.path.normpath(str(out_dir)))
+        for suite in self.suites:
+            exe_dir = (Path(repo_root) / suite.exe.format(config=build_config)).parent
+            if os.path.normcase(os.path.normpath(str(exe_dir))) == want:
+                return suite
+        return None
+
+    def effective_suites(self) -> list[TestSuite]:
+        """The declared suites, or one implicit suite built from the target's own keys."""
+        if self.suites:
+            return self.suites
+        return [TestSuite(
+            name=Path(self.exe).stem if self.exe else (self.app_name or ""),
+            project=self.project,
+            exe=self.exe,
+            layers=list(LAYERS),
+            deploy=list(self.deploy.files),
+        )]
 
 
 @dataclass
@@ -90,6 +130,25 @@ class PipelineConfig:
     proto: ProtoConfig
     targets: dict[str, TargetConfig]
     bgfx_shaders: BgfxShadersConfig = field(default_factory=BgfxShadersConfig)
+
+    def select_layers(self, target: str, layers: "set[str] | None") -> "PipelineConfig":
+        """A copy of this config whose `target` keeps only the suites covering `layers`.
+
+        None keeps everything (returns self). Stages then loop over `effective_suites()`."""
+        if layers is None:
+            return self
+        t = self.targets[target]
+        if not t.suites:
+            raise PipelineConfigError(
+                f"--layer only applies to targets with test suites; '{target}' has no suites")
+        picked = select_suites(t.suites, layers)
+        if not picked:
+            raise PipelineConfigError(
+                f"no suite of target '{target}' covers layer(s): {', '.join(sorted(layers))} "
+                f"(suites: {', '.join(s.name + ' [' + '/'.join(s.layers) + ']' for s in t.suites)})")
+        import dataclasses
+        return dataclasses.replace(
+            self, targets={**self.targets, target: dataclasses.replace(t, suites=picked)})
 
 
 def load_pipeline_config(repo_root: Path) -> PipelineConfig:
@@ -148,19 +207,99 @@ def load_pipeline_config(repo_root: Path) -> PipelineConfig:
             cef_wrapper=bd_raw.get("cef_wrapper", False),
             bgfx_shaders=bd_raw.get("bgfx_shaders", False),
         )
+        suites = _parse_suites(name, traw)
+        if suites and "project" in traw:
+            raise PipelineConfigError(
+                f"pipeline.toml: target '{name}' sets both 'project' and 'suites'; "
+                f"a target with suites takes each project from its suite"
+            )
         targets[name] = TargetConfig(
-            project=traw["project"],
+            project=suites[0].project if suites else traw["project"],
             app_name=traw.get("app_name", name),
-            exe=traw.get("exe", ""),
-            launchable="exe" in traw or "app_name" in traw,
+            exe=traw.get("exe", suites[0].exe if suites else ""),
+            launchable="exe" in traw or "app_name" in traw or bool(suites),
             stages=stages,
             deploy=DeployConfig(files=dep_files, ui_builds=dep_ui_builds),
             build_deps=build_deps,
             full_suite_config=traw.get("full_suite_config", "Debug"),
             hidden=traw.get("hidden", False),
+            suites=suites,
         )
 
     return PipelineConfig(global_cfg=global_cfg, proto=proto, targets=targets, bgfx_shaders=bgfx_shaders_cfg)
+
+
+def _parse_suites(target_name: str, traw: dict) -> list[TestSuite]:
+    suites: list[TestSuite] = []
+    for sname, sraw in traw.get("suites", {}).items():
+        for key in ("project", "exe", "layers"):
+            if key not in sraw:
+                raise PipelineConfigError(
+                    f"pipeline.toml: suite '{sname}' of target '{target_name}' is missing '{key}'"
+                )
+        bad = [l for l in sraw["layers"] if l not in LAYERS]
+        if bad:
+            raise PipelineConfigError(
+                f"pipeline.toml: suite '{sname}' has unknown layer(s): {', '.join(bad)} "
+                f"(valid: {', '.join(LAYERS)})"
+            )
+        dep = sraw.get("deploy", {})
+        suites.append(TestSuite(
+            name=sname,
+            project=sraw["project"],
+            exe=sraw["exe"],
+            layers=list(sraw["layers"]),
+            tests_dir=sraw.get("tests_dir", ""),
+            owns=list(sraw.get("owns", [])),
+            deploy=[DeployFile(src=f["src"], dest=f["dest"]) for f in dep.get("files", [])],
+        ))
+    return suites
+
+
+def expand_layers(values) -> "set[str] | None":
+    """Turn repeated/comma `--layer` values into a layer set.
+
+    Returns None when no value is given (meaning: select every suite)."""
+    requested: set[str] = set()
+    unknown: list[str] = []
+    for value in values or ():
+        for part in str(value).split(","):
+            layer = part.strip().lower()
+            if not layer:
+                continue
+            if layer not in LAYERS:
+                unknown.append(layer)
+                continue
+            requested.add(layer)
+    if unknown:
+        raise PipelineConfigError(
+            f"unknown layer(s): {', '.join(unknown)}. Valid layers: {', '.join(LAYERS)}"
+        )
+    return requested or None
+
+
+def select_suites(suites: list[TestSuite], layers: "set[str] | None") -> list[TestSuite]:
+    """Suites that list any requested layer, in declaration order. None selects all."""
+    if layers is None:
+        return list(suites)
+    return [s for s in suites if layers.intersection(s.layers)]
+
+
+def _norm(path: str) -> str:
+    return path.replace("\\", "/").strip("/").lower()
+
+
+def suite_for_path(suites: list[TestSuite], repo_rel_path: str) -> "TestSuite | None":
+    """The suite whose `owns` has the longest folder-prefix match for a repo-relative path."""
+    target = _norm(repo_rel_path)
+    best: "TestSuite | None" = None
+    best_len = -1
+    for suite in suites:
+        for root in suite.owns:
+            r = _norm(root)
+            if (target == r or target.startswith(r + "/")) and len(r) > best_len:
+                best, best_len = suite, len(r)
+    return best
 
 
 def resolve_target_exe(target: TargetConfig) -> str | None:

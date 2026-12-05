@@ -37,6 +37,24 @@ def perf_args(perf: str | None) -> list[str]:
     return [f"--perf={int(perf)}"]
 
 
+LAYER_OPTION_HELP = ("For googletest: only these test layers (dia, draoi, cow, cluiche); "
+                     "comma list or repeat the flag. Default: every layer.")
+
+
+def layer_option(fn):
+    """Shared `--layer` option for commands that build or run the googletest suites."""
+    return click.option("--layer", "layers", multiple=True, metavar="LAYER", help=LAYER_OPTION_HELP)(fn)
+
+
+def parse_layers(values) -> "set[str] | None":
+    """`--layer` values -> layer set (None = all). A bad value is a usage error (exit 2)."""
+    from dia_cli.commands.pipeline.pipeline_config import expand_layers
+    try:
+        return expand_layers(values)
+    except PipelineConfigError as e:
+        raise click.UsageError(str(e))
+
+
 PERF_OPTION_HELP = ("Forward --perf to the game (profiling + perf-summary.json). "
                     "Use --perf=SECONDS to also exit the app after that many seconds.")
 
@@ -71,6 +89,7 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
               help="For googletest: include SLOW_* suites (default excludes them).")
 @click.option("--shards", default=0, metavar="N", type=int,
               help="For googletest: run in N parallel shards (0=disabled, omit for cpu_count-1).")
+@layer_option
 @click.option("--automation", "automation", is_flag=True, default=False,
               help="For cluichetest: enable timed auto-exit after each stage resolves (used by E2E runner).")
 @click.option("--source", "source", default=None, metavar="PATH",
@@ -82,13 +101,14 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
 @click.option("--preset", "preset", default=None, metavar="NAME",
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
-def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, automation, source, perf, stage, preset):
+def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, source, perf, stage, preset):
     """Launch an already-built target executable.
 
     TARGET is any launchable target in pipeline.toml (one with `exe` or `app_name`).
 
     This does NOT build — use 'dia run <target>' to pipeline + launch.
     """
+    layer_set = parse_layers(layers)
     exit_code = launch_target(
         target=target,
         config=config,
@@ -101,6 +121,7 @@ def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, automatio
         extra_args=perf_args(perf),
         stage=stage,
         preset=preset,
+        layers=layer_set,
     )
     ctx.exit(exit_code)
 
@@ -136,7 +157,8 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                   verbose: bool = False, run_all: bool = False, shards: int = 0,
                   automation: bool = False, source_override: str | None = None,
                   extra_args: list[str] | None = None, timeout: float | None = None,
-                  stage: str | None = None, preset: str | None = None) -> int:
+                  stage: str | None = None, preset: str | None = None,
+                  layers: "set[str] | None" = None) -> int:
     config = _CONFIG_ALIASES.get(config, config)
     repo_root = find_repo_root(__file__)
 
@@ -166,6 +188,24 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                        err=True)
             return 2
 
+    target_cfg = pipeline_config.targets[target]
+    if target_cfg.suites or target == "googletest":
+        # Test target: run the selected suite exes (the legacy single-exe form is one implicit suite).
+        try:
+            target_cfg = pipeline_config.select_layers(target, layers).targets[target]
+        except PipelineConfigError as e:
+            click.echo(f"ERROR: {e}", err=True)
+            return 2
+        from dia_cli.commands.test.googletest_runner import run_suites
+        return run_suites(
+            repo_root, target_cfg.effective_suites(), config,
+            filter_pattern=filter_pattern, verbose=verbose, run_all=run_all, shards=shards,
+            timeout_s=timeout, implicit=not target_cfg.suites, check_runtime=False,
+        )
+    if layers is not None:
+        click.echo(f"ERROR: --layer only applies to targets with test suites; '{target}' has none", err=True)
+        return 2
+
     exe_rel = exe_template.format(config=config)
     exe_path = repo_root / exe_rel
     if not exe_path.exists():
@@ -175,18 +215,6 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
             err=True,
         )
         return 2
-
-    if target == "googletest" and shards > 1:
-        from dia_cli.commands.test.googletest_runner import run as gtest_run
-        return gtest_run(
-            repo_root=repo_root,
-            config=config,
-            filter_pattern=filter_pattern,
-            verbose=verbose,
-            docker=False,
-            run_all=run_all,
-            shards=shards,
-        )
 
     cmd = [str(exe_path)]
     if source_override is not None:
@@ -202,22 +230,6 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
         cmd += ["--stage", stage]
         if preset:
             cmd += ["--preset", preset]
-    if target == "googletest":
-        from dia_cli.commands.test.slow_suites import DEFAULT_GTEST_FILTER_ARG
-        from dia_cli.commands.test.googletest_runner import (
-            _gtest_xml_output_path,
-            _warn_untagged_slow_suites,
-        )
-        if filter_pattern:
-            cmd.append(f"--gtest_filter={filter_pattern}")
-        elif not run_all:
-            cmd.append(DEFAULT_GTEST_FILTER_ARG)
-        if verbose:
-            cmd.append("--gtest_print_time=1")
-        out_xml = _gtest_xml_output_path(repo_root)
-        out_xml.parent.mkdir(parents=True, exist_ok=True)
-        cmd.append(f"--gtest_output=xml:{out_xml}")
-
     out_dir = exe_path.parent
     try:
         from dia_cli.utils.asan_runtime import with_asan_runtime_on_path
@@ -234,8 +246,6 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                 click.echo(f"[dia] {target}: TIMED OUT after {timeout:g}s (process tree terminated)", err=True)
                 return TIMEOUT_EXIT_CODE
             result = subprocess.CompletedProcess(cmd, code)
-        if target == "googletest":
-            _warn_untagged_slow_suites(out_xml)
         if result.returncode == 0:
             click.echo(f"[dia] {target}: PASSED (exit 0)")
         else:

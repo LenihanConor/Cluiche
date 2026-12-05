@@ -193,23 +193,31 @@ def _derive_diastage_deploy_rules(deploy_files: list[DeployFile], repo_root: Pat
 def run(config: PipelineConfig, target: str, build_config: str, force: bool, repo_root: Path, output=None, system: str = "pipeline") -> int:
     """Called by the pipeline runner (uses path_resolver for $(OutDir))."""
     stage = "deploy"
-    deploy = config.targets[target].deploy
+    target_cfg = config.targets[target]
+    deploy = target_cfg.deploy
     platform = config.global_cfg.default_platform
-    app_name = _app_name_for_target(config, target)
 
     if deploy.ui_builds:
         rc = _run_ui_builds(deploy.ui_builds, repo_root, output=output, system=system, stage=stage)
         if rc != 0:
             return rc
 
-    # Auto-derive .diastage deploy rules from .diagame imports
-    all_files = list(deploy.files) + _derive_diastage_deploy_rules(deploy.files, repo_root)
+    # One deploy per suite (its own $(OutDir) and rule list). A target without a suites table
+    # has one implicit suite built from the target's own project and deploy files.
+    for suite in target_cfg.effective_suites():
+        app_name = Path(suite.project).stem
+        # Auto-derive .diastage deploy rules from .diagame imports
+        all_files = list(suite.deploy) + _derive_diastage_deploy_rules(suite.deploy, repo_root)
 
-    if not force and _is_staged(all_files, build_config, platform, None, repo_root, app_name):
-        logger.info("deploy: already staged (use --force to re-copy)")
-        return 0
+        if not force and _is_staged(all_files, build_config, platform, None, repo_root, app_name):
+            logger.info(f"deploy: {suite.name or app_name} already staged (use --force to re-copy)")
+            continue
 
-    return _copy_files(all_files, build_config, platform, None, force, repo_root, app_name, output=output, system=system, stage=stage)
+        rc = _copy_files(all_files, build_config, platform, None, force, repo_root, app_name,
+                         output=output, system=system, stage=stage)
+        if rc != 0:
+            return rc
+    return 0
 
 
 def run_deploy(
@@ -222,16 +230,30 @@ def run_deploy(
 ) -> int:
     """Called by `dia pipeline deploy <target>` — out_dir supplied by MSBuild $(TargetDir)."""
     stage = "deploy"
-    deploy = config.targets[target].deploy
+    target_cfg = config.targets[target]
+    deploy = target_cfg.deploy
     platform = config.global_cfg.default_platform
+
+    # A target with suites deploys the suite whose exe directory is the out_dir MSBuild passed.
+    files = deploy.files
+    if target_cfg.suites:
+        suite = target_cfg.suite_for_out_dir(repo_root, build_config, out_dir)
+        if suite is None:
+            known = ", ".join(f"{s.name} ({Path(s.exe.format(config=build_config)).parent})"
+                              for s in target_cfg.suites)
+            msg = f"deploy: no suite of '{target}' builds into {out_dir}. Suites: {known}"
+            logger.error(msg)
+            print(f"ERROR: {msg}", flush=True)
+            return 2
+        files = suite.deploy
 
     if deploy.ui_builds:
         rc = _run_ui_builds(deploy.ui_builds, repo_root)
         if rc != 0:
             return rc
 
-    if not force and _is_staged(deploy.files, build_config, platform, out_dir, repo_root):
+    if not force and _is_staged(files, build_config, platform, out_dir, repo_root):
         logger.info("deploy: already staged (use --force to re-copy)")
         return 0
 
-    return _copy_files(deploy.files, build_config, platform, out_dir, force, repo_root)
+    return _copy_files(files, build_config, platform, out_dir, force, repo_root)
