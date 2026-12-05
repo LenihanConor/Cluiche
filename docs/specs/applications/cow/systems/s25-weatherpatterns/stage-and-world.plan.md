@@ -4,6 +4,8 @@ Rebuilt 2026-11-18 against the world-sim review amendment and the foundation spe
 
 **Spec:** @docs/specs/applications/cow/systems/s25-weatherpatterns/stage-and-world.md
 **Status:** Not Started
+
+> **Re-plan note (2026-12-04, user decision):** A4 built a `WeatherDemo` stage (`Cluiche/Assets/CoW/Stages/WeatherDemo/`, commit 1cb7deacd) on the real wire-up: WorldGeneration, GameSpeed, WorldStep (`order ["weather"]`) and WeatherModule with the `climate` block. It runs headless-proven (E2E `cow/weatherdemo`) but hosts no debug UI: `WeatherDebugDomain` is not attached through `DomainStateRelayModule`, no `CellLayerRegistry` consumes channel is declared, and it starts Paused with no speed UI. **This feature extends WeatherDemo instead of creating its own stage**, and the redesign must give it the debug view (the F5 hand-offs in `weather-debug.plan.md` row 26). Re-plan the stage rows against that before starting; the stage-name and manifest rows change from "create" to "extend".
 **System plan:** @docs/specs/applications/cow/systems/s25-weatherpatterns/s25-weatherpatterns.plan.md (row 1)
 
 **Start conditions.** Needs these plans Done (named capabilities, not task numbers):
