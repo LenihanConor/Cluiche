@@ -3666,5 +3666,11 @@
     <ClCompile Include="CoW\Weather\TestWeatherClimateSave.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestSmoothedWeather.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestInfluencePreview.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

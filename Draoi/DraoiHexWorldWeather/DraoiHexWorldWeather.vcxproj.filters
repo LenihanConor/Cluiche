@@ -152,6 +152,11 @@
       <Filter>Testing</Filter>
     </ClInclude>
     <ClInclude Include="WeatherRunner.h" />
+    <ClInclude Include="SmoothedWeather.h" />
+    <ClInclude Include="InfluencePreview.h" />
+    <ClInclude Include="Testing\SmoothingTestStates.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -223,6 +228,8 @@
     <ClCompile Include="ClimateCycles.cpp" />
     <ClCompile Include="ClimateCycleFile.cpp" />
     <ClCompile Include="WeatherRunner.cpp" />
+    <ClCompile Include="SmoothedWeather.cpp" />
+    <ClCompile Include="InfluencePreview.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md">
