@@ -25,19 +25,19 @@ No Dia files are added or edited.
 
 ## Implementation Patterns
 
-### Files (all under `Cluiche/CoW/Shared/Weather/S25/`; namespace `CoW::S25`)
+### Files (all under `Cluiche/CoW/Shared/Weather/WeatherTestbed/`; namespace `CoW::WeatherTestbed`)
 ```
 CheckTypes.h            CheckKind, CheckState, CheckResult, CheckRequirements, CheckInputs, ICheck
 WeatherTrace.h          IWeatherTrace, IRegionMap, WorldInfo
-S25Helpers.h/.cpp       SeasonOfWeek, ComputeDistance usage, aggregates, storm tracker, dry spells
-S25WeatherChecks.h/.cpp the registered checks (split per test into S25Checks_T1..T9.cpp if the file grows)
+WeatherTestbedHelpers.h/.cpp       SeasonOfWeek, ComputeDistance usage, aggregates, storm tracker, dry spells
+WeatherTestbedWeatherChecks.h/.cpp the registered checks (split per test into WeatherTestbedChecks_T1..T9.cpp if the file grows)
 BaselineStore.h/.cpp
 Testing/ScriptedTrace.h trace builder for tests (ships next to the code per the test-utilities rule)
-Cluiche/Tests/GoogleTests/CoW/S25/TestS25{Helpers,Checks,Baseline}.cpp
-Cluiche/Assets/CoW/Stages/S25WeatherPatterns/baseline.json   (empty, envelope cow.s25_baseline v1)
+Cluiche/Tests/GoogleTests/CoW/WeatherTestbed/TestS25{Helpers,Checks,Baseline}.cpp
+Cluiche/Assets/CoW/Stages/WeatherTestbed/baseline.json   (empty, envelope cow.weathertestbed_baseline v1)
 ```
-Register every file with `dia docs vcxproj-add CoW "<path>" --filter S25` as the file is created.
-Test helpers live in `S25/Testing/`, not in GoogleTests (feedback_testing_utilities).
+Register every file with `dia docs vcxproj-add CoW "<path>" --filter WeatherTestbed` as the file is created.
+Test helpers live in `WeatherTestbed/Testing/`, not in GoogleTests (feedback_testing_utilities).
 
 ### Conventions
 - Pure functions, no statics beyond `constexpr` thresholds, no singletons, no module access.
@@ -77,7 +77,7 @@ default to a documented neutral value; `Has` is false only for layers/weeks remo
 builder is itself tested (task 1) before any check uses it, because every later test depends on it.
 
 ### Table-driven check tests (task 2)
-`TestS25Checks.cpp` is driven by a table `{ id, passTrace builder, failTrace builder, expectedFailState }`.
+`TestWeatherTestbedChecks.cpp` is driven by a table `{ id, passTrace builder, failTrace builder, expectedFailState }`.
 A **meta test** iterates the registry (or the local test registry) and fails for any registered id that
 has no table row, or a row missing either trace. So adding a check without both a passing and a failing
 scripted trace fails the build. Write the meta test (RED: zero rows) before the first check, and give
@@ -103,10 +103,10 @@ each check task a table row. AC 5, 6, 7 and 15 are asserted once over the whole 
 
 ### Checks (tasks 7-16)
 One task per GDD test, in test order. Each task adds: the check implementations, their registered ids
-(matching the spec table exactly, `s25.tN.<name>` ids as in the spec table with the `s25.` prefix),
+(matching the spec table exactly, `weather_testbed.tN.<name>` ids as in the spec table with the `weather_testbed.` prefix),
 pass and fail scripted traces, and the table rows. Thresholds (band distances, `minShadowCrests`, 0.5 ratio,
 0.01, 0.05, 6 weeks, 10 weeks, 60 degrees, 4 of 6 neighbours, 0.5%, r 0.9) are named `constexpr`s in
-one `S25CheckThresholds` struct so tests and the baseline can name them, never inline literals.
+one `WeatherTestbedCheckThresholds` struct so tests and the baseline can name them, never inline literals.
 - Test 2: crest-cell finder shared by all three checks (crest definition per amendment 3: a land cell with elevation >= 0.6 whose elevation
   is >= both its prevailing-upwind and downwind neighbour's and strictly greater than at least one of them, a local maximum along the wind line);
   `shadow_repeatable` compares sorted crest lists of the primary and `comparison` traces (`needsComparison`).
@@ -129,13 +129,13 @@ Serialization sorts keys and prints doubles at 17 significant digits for byte-st
 serialized strings, not parsed values, for the "byte-identical" claims.
 
 ### Registry (task 21)
-`S25WeatherChecks::RegisterAll(CheckRegistry&)` registers each id exactly once with kind, requirements
-and reopen section. The check objects are **function-local statics owned by `S25WeatherChecks`**; the registry stores non-owning
+`WeatherTestbedWeatherChecks::RegisterAll(CheckRegistry&)` registers each id exactly once with kind, requirements
+and reopen section. The check objects are **function-local statics owned by `WeatherTestbedWeatherChecks`**; the registry stores non-owning
 pointers valid for the process lifetime (amendment 6); a test compares the registered id list with the spec table's list (kept as one
 `constexpr` array in `CheckTypes.h` plus a doc-comment pointing at the spec section).
 
 ### Verification cadence
-- Per task: `dia run googletest --filter="S25Helpers*:S25Checks*:S25Baseline*" --shards 2`; narrow to
+- Per task: `dia run googletest --filter="WeatherTestbedHelpers*:WeatherTestbedChecks*:WeatherTestbedBaseline*" --shards 2`; narrow to
   one suite while iterating.
 - Feature-wide filter in task 24 only; full suite runs once, in the Weather-stack close-out (worldstep.plan.md row 6). No mutation checks. Sanitizer: on request only (user, 2026-11-17). Long tests are tagged `SLOW_` (2026-11-17, speed-ups).
 
@@ -143,9 +143,9 @@ pointers valid for the process lifetime (amendment 6); a test compares the regis
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 0 | Create `S25/` folder and empty headers/sources for the files above, test files, `Testing/` folder; `dia docs vcxproj-add` each; confirm A4 Feature 1 `WeatherFields`/`WeatherTerrain` and A4 Feature 5/6 `DroughtDetector`, `StormDetector`, `ComputeWaterDistance` headers exist and note their paths | Project compiles with the new empty files | Not Started | haiku | Mechanical, TDD-exempt. If any A4 header is missing, stop and mark blocked in the system plan |
+| 0 | Create `WeatherTestbed/` folder and empty headers/sources for the files above, test files, `Testing/` folder; `dia docs vcxproj-add` each; confirm A4 Feature 1 `WeatherFields`/`WeatherTerrain` and A4 Feature 5/6 `DroughtDetector`, `StormDetector`, `ComputeWaterDistance` headers exist and note their paths | Project compiles with the new empty files | Not Started | haiku | Mechanical, TDD-exempt. If any A4 header is missing, stop and mark blocked in the system plan |
 | 1 | RED -> GREEN: `CheckTypes.h` (incl. `CheckInputs`, `CheckRequirements.needsComparison`, double `measured`/`threshold`), `WeatherTrace.h` (incl. `WorldInfo` fields per amendment 2), `Testing/ScriptedTrace.h` and tests for the builder itself (set/ramp/range, named cell sets, `Has` false only for removed layers/weeks, `Truncate`, `Perturb` by one ULP) | Builder returns exactly the scripted values and nothing else; foundation for AC 5-7, 14 | Not Started | sonnet | **ScriptedTrace first**: every later task depends on it. Keep the header stable once Done (Features 3-4 build on `IWeatherTrace`) |
-| 2 | RED -> GREEN: the table-driven harness `TestS25Checks.cpp` and its **meta test** (every registered id has a pass trace and a fail trace); `EvaluateWithGuards(const ICheck&, const CheckInputs&)` for requirements/Pending (including `needsComparison` with a null `comparison` giving `Pending`) and empty-band InvalidWorld with a stub check | AC 5 (harness), AC 6, AC 7, AC 15 (over the whole table) | Not Started | sonnet | Table rows carry an optional comparison-trace builder for two-trace checks. RED: the meta test fails with a deliberately row-less stub check. This is the mechanism that makes "add a check without a pass+fail trace" fail |
+| 2 | RED -> GREEN: the table-driven harness `TestWeatherTestbedChecks.cpp` and its **meta test** (every registered id has a pass trace and a fail trace); `EvaluateWithGuards(const ICheck&, const CheckInputs&)` for requirements/Pending (including `needsComparison` with a null `comparison` giving `Pending`) and empty-band InvalidWorld with a stub check | AC 5 (harness), AC 6, AC 7, AC 15 (over the whole table) | Not Started | sonnet | Table rows carry an optional comparison-trace builder for two-trace checks. RED: the meta test fails with a deliberately row-less stub check. This is the mechanism that makes "add a check without a pass+fail trace" fail |
 | 3 | RED -> GREEN: `SeasonOfWeek` and the GameSpeedController agreement test (days 0-363) | AC 1 | Not Started | sonnet | The agreement test includes the real calendar header only through its public season API |
 | 4 | RED -> GREEN: `ComputeDistance` with `OceanOnly`/`AnyWater`/`MapEdge`; `ComputeWaterDistance` becomes a call into it and A4 Feature 6's tests still pass | AC 2; run `WeatherDistance*` or A4's existing distance filter too | Not Started | sonnet | **Cross-plan: edits A4 Feature 6 file** (additive, no behaviour change). Odd and even columns, sentinel for unreachable, lakes/rivers not ocean sources |
 | 5 | RED -> GREEN: aggregates (global, per-region, snow coverage) | AC 3 | Not Started | sonnet | Bitwise-equal to a reference loop; strictly `> 0.1` boundary cases at 0.1 and next-float above |
@@ -163,11 +163,11 @@ pointers valid for the process lifetime (amendment 6); a test compares the regis
 | 17 | RED -> GREEN: `BaselineStore::Load` and `BaselineError` (atomic, unknown key / non-finite / wrong `format` or `version` rejected) | AC 16 | Not Started | sonnet | Inline JSON; no asset yet. Failed Load must leave the store unchanged |
 | 18 | RED -> GREEN: `Lookup` and `Compare` (GDD default with no entry; +-10% relative, +-0.01 under 0.1) | AC 17 | Not Started | sonnet | First-run rule (amendment 5): a Default check with no baseline entry is judged against the GDD default and is `Pass` if met; `Pass` does not require a recorded baseline, and `Compare` exposes the "unrecorded" fact so Feature 3 can list `baseline.unrecorded[]`. Boundary cases exactly at 10% and 0.01; NaN measured is `Pending`/`MagnitudeMiss` per spec text, document choice |
 | 19 | RED -> GREEN: `Record` (no-force adds only absent, byte-identical existing; force replaces the world's entries; record-then-compare passes) | AC 18 | Not Started | sonnet | Compare serialized bytes for the "byte-identical" claims |
-| 20 | RED -> GREEN: `Serialize` (stable key order, 17-digit doubles, round-trip with `Load`) and the empty shipped `baseline.json` (`cow.s25_baseline` v1); `dia docs vcxproj-add` for any asset entry | AC 19 | Not Started | sonnet | Shipped file parsed by a test so a malformed asset fails CI |
-| 21 | RED -> GREEN: `S25WeatherChecks::RegisterAll` and the id-list-vs-spec test; wire registry harness (task 2) to the real list; each id registered once with kind, requirements and reopen section | AC 20 | Not Started | sonnet | Check objects are function-local statics owned by `S25WeatherChecks`; registry stores non-owning pointers valid for the process lifetime (amendment 6); test that a registered pointer is stable across two `RegisterAll` calls into different registries. If Feature 4's `CheckRegistry` does not exist yet, use the local minimal registry and record the follow-up in the Feature 4 plan; do not block |
-| 22 | Exhaustive test pass: gap audit of every AC (1-20) and every check id against the table; edge pass (0-week trace, 1-week trace, single-cell bands, all-NaN layer, NaN in one cell, regions absent, maximum distance sentinel cases, week index at the boundaries 13/14/26/27/39/40/52/53/65) | Gap list in notes; every id has both traces | Not Started | sonnet | No mutation checks. Scoped filter `S25Helpers*:S25Checks*:S25Baseline*` |
+| 20 | RED -> GREEN: `Serialize` (stable key order, 17-digit doubles, round-trip with `Load`) and the empty shipped `baseline.json` (`cow.weathertestbed_baseline` v1); `dia docs vcxproj-add` for any asset entry | AC 19 | Not Started | sonnet | Shipped file parsed by a test so a malformed asset fails CI |
+| 21 | RED -> GREEN: `WeatherTestbedWeatherChecks::RegisterAll` and the id-list-vs-spec test; wire registry harness (task 2) to the real list; each id registered once with kind, requirements and reopen section | AC 20 | Not Started | sonnet | Check objects are function-local statics owned by `WeatherTestbedWeatherChecks`; registry stores non-owning pointers valid for the process lifetime (amendment 6); test that a registered pointer is stable across two `RegisterAll` calls into different registries. If Feature 4's `CheckRegistry` does not exist yet, use the local minimal registry and record the follow-up in the Feature 4 plan; do not block |
+| 22 | Exhaustive test pass: gap audit of every AC (1-20) and every check id against the table; edge pass (0-week trace, 1-week trace, single-cell bands, all-NaN layer, NaN in one cell, regions absent, maximum distance sentinel cases, week index at the boundaries 13/14/26/27/39/40/52/53/65) | Gap list in notes; every id has both traces | Not Started | sonnet | No mutation checks. Scoped filter `WeatherTestbedHelpers*:WeatherTestbedChecks*:WeatherTestbedBaseline*` |
 | 23 | Observation Opportunity Scan over all touched files | Suggestions in notes (expected: nothing, code is pure) | Not Started | sonnet | Suggestions do not block Done |
-| 24 | Feature verification run: `dia run googletest --filter="S25Helpers*:S25Checks*:S25Baseline*:WeatherDistance*" --shards 2` (any `SLOW_` test once), `dia check deps`, `dia check cppcheck`, `dia check sln-sync` | All green, failures named | Not Started | sonnet | Full suite moved to the Weather-stack close-out (2026-11-17, speed-ups); report pass/fail and failing test names only. Also confirm A4's distance tests still pass after task 4 |
+| 24 | Feature verification run: `dia run googletest --filter="WeatherTestbedHelpers*:WeatherTestbedChecks*:WeatherTestbedBaseline*:WeatherDistance*" --shards 2` (any `SLOW_` test once), `dia check deps`, `dia check cppcheck`, `dia check sln-sync` | All green, failures named | Not Started | sonnet | Full suite moved to the Weather-stack close-out (2026-11-17, speed-ups); report pass/fail and failing test names only. Also confirm A4's distance tests still pass after task 4 |
 | 25 | Close-out: `dia docs plan docs/specs/applications/cow/systems/s25-weatherpatterns/weather-checks.plan.md <#> --status Done` per row; `dia docs spec-done docs/specs/applications/cow/systems/s25-weatherpatterns/weather-checks.md`; update system plan row 2 | Spec status Done | Not Started | haiku | **Do not run until all prior rows are Done.** The system spec's edits (`CheckResult`, Checks section) are applied per the spec's "Spec edits on approval" line by whoever owns that doc |
 
 ## Open items

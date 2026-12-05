@@ -2,8 +2,12 @@
 
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Origin:** 2026-10-19 world-sim product review. The user asked for "an inspector to capture more graphs, charts and data insights into behaviours".  
-**Mockup:** [mockups/world-sim-inspector.html](mockups/world-sim-inspector.html)  
+**Mockup:** [mockups/world-sim-inspector-v3.html](mockups/world-sim-inspector-v3.html) (amended 2026-12-04, audit: v3 is current; v1 and v2 are earlier records)  
 **Built on:** @docs/specs/applications/dia/systems/diacellhistory/diacellhistory.md, @docs/specs/applications/dia/systems/diacelllayers/diacelllayers.md, @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md
+
+**Amended 2026-12-04 (tool tiers, PD-015):** The Inspector may trigger the game's shared commands (destructive ones confirm) but never writes content files; tuning and running sims moved to CluicheEditor and in-game debug. Live-only cards (amended 2026-12-04, PD-015 live-only cards): T-1 now owns the history, scrub, graph, compare and export-history views formerly in the S-2.5 and S-2.6 cards; it can trigger a scenario's setup commands on a running game, and may swap a pack live with `cow.world.pack.load` or load a bundle with `cow.world.bundle.load` (destructive, so confirmed).
+**Restructured 2026-12-04 (audit, user-approved):** the 15 feature rows are now 8 build items; see Features. Two sources (Live, Session), sessions, deferrals and cuts are listed there. @docs/research/tool_tiers_hexworld_worldsim/audit.md is the contract.  
+**Mockup (PD-015):** [mockups/world-sim-inspector-v3.html](mockups/world-sim-inspector-v3.html) adds the live hex Map workspace and the Commands workspace (tag filter, argument form, destructive confirm, remote-command log shared with the in-game debug menu), and makes snapshot Restore a confirmed command. v2 stays as the earlier record. Awaiting user sign-off. The Map and Commands workspaces have no feature spec yet.  
 
 **Gameplay Domains:** debug
 
@@ -20,13 +24,15 @@ T-1 is a CluicheEditor plugin for understanding how CoW's world simulation behav
 
 It covers the **whole world sim, weather as much as ecology** (amended 2026-11-16). S-2.5 has no in-game graphs, so T-1 is the only place to see weather over time.
 
-It mostly reads. Clicking an event or "show cells" sends navigation commands back to the game so the in-game viewer jumps to the same time, selection and layer.
+It mostly reads, and (amended 2026-12-04, PD-015) it may also trigger the game's shared commands. Clicking an event or "show cells" sends navigation commands back to the game so the in-game viewer jumps to the same time, selection and layer.
 
 It is **CoW's first game-scoped editor plugin**: it exists in CluicheEditor only while `cow.diagame` is loaded. Generic Dia editors stay available in every game.
 
 ### Tool tier
 
-This is the **Inspector** tier (feedback rule: Editor = offline files, Inspector = live game through DiaDebugServer, Visual Debugger = in-game overlay). It also opens report files. Those are generated output, not authored assets, so it stays an inspector and never edits data.
+This is the **Inspector** tier (amended 2026-12-04, PD-015: three tiers, no in-game editor). CluicheEditor authors content offline and is the only tool that writes content to the source tree. The Inspector is the live debugger through DiaDebugServer: it shows state over time and may trigger the game's shared commands (DiaAPI or sim-hosted, as listed by `list_commands`). In-game debug is visualisation plus a debug menu with ephemeral changes. Every debug-menu action is a shared command, so the Inspector can trigger the same action and both show the result. The Inspector also opens report files. Those are generated output, not authored assets, and it never edits content files.
+
+Commands carry a tag (observe / control / destructive) and the Inspector confirms destructive ones and logs remote commands. That is the command tag policy (Dia feature, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/choose.md). Until it lands, the Inspector may send any shared command and asks for confirmation on destructive ones.
 
 ## Goals
 
@@ -41,10 +47,10 @@ This is the **Inspector** tier (feedback rule: Editor = offline files, Inspector
 
 ## Non-Goals
 
-- **Tuning or editing.** That happens in testbeds (F-3 Save-as) and T-2 World Data Editor.
+- **Writing content files** (amended 2026-12-04, PD-015). Authoring and saving happen only in CluicheEditor (T-2 World Data Editor and World Tooling). The Inspector may trigger shared game commands such as tuning a live parameter, but nothing it does persists to the source tree.
 - **Recording.** DiaCellHistory records; T-1 only reads.
 - **In-game graphs.** The systems' own panel graphs stay in-game.
-- **Running the simulation.** Headless runs are the S-2.5, S-3 and S-3.5 Regression runners; T-1 opens their `dia.cell_history` output (amended 2026-10-19, consistency pass).
+- **Running the simulation itself** (amended 2026-12-04, PD-015). T-1 does not host a sim. It opens the `dia.cell_history` output of GoogleTest and editor runs (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), and may trigger a live game's own run commands as shared commands.
 
 ## Architecture
 
@@ -115,7 +121,7 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 | "Back to live" | `cells.history.live` |
 
 - Navigation is enabled only when Source A is Live, or when the file's `world` id matches the live game's loaded world.
-- Nothing else is sent: no tuning and no simulation control. The one addition is recording config: `cells.history.track` / `untrack` for the "Track this layer" button (Feature 3; amended 2026-10-20). It changes what DiaCellHistory records, not the simulation.
+- (Amended 2026-12-04, PD-015) Beyond the table, the Inspector may send any shared command the game lists through `list_commands`; destructive ones ask for confirmation. The table above is the navigation set, not an allow-list. Recording config (`cells.history.track` / `untrack`, Feature 3, amended 2026-10-20) is one such shared command.
 
 ### Logging and observation
 
@@ -125,25 +131,36 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 
 ## Features
 
-| # | Feature | Notes | Status | Spec |
-|---|---|---|---|---|
-| 1 | Plugin shell and sources | `CoWEditor` library, plugin, game-scoped registration, live subscribe, file open (C++ reads), source model, shared brush, schema tooltips | Approved | [plugin-shell-and-sources.md](plugin-shell-and-sources.md) |
-| 2 | Time series and events | uPlot chart, metric picker, unit axes, event markers, event timeline, saved views, CSV export | Approved | [time-series-and-events.md](time-series-and-events.md) |
-| 3 | Breakdown, distribution and mini-map | Group table with sparklines, histogram by group, hex mini-map | Approved | [breakdown-distribution-minimap.md](breakdown-distribution-minimap.md) |
-| 4 | Why panel | Cause aggregation from `cow.ecology.cause` events, "show cells" | Approved | [why-panel.md](why-panel.md) |
-| 5 | Correlation and run compare | Scatter with r and lag, Source B, alignment, overlay and Δ | Approved | [correlation-and-run-compare.md](correlation-and-run-compare.md) |
-| 6 | Navigation | Commands back to the game, live/world-match gating, "back to live" | Approved | [navigation.md](navigation.md) |
-| 7 | Snapshots, cell compare and history status | Snapshot panel (list, take, delete, restore), delta compare on the mini-map, history status strip with Track/Untrack | Approved | [snapshots-and-compare.md](snapshots-and-compare.md) |
-| 8 | Seasons: typical year and anomaly | Mean by week of year with the spread across years; anomaly mode on series and mini-map (value minus the typical value for that week); baseline is this run or a reference file; weather default view | Approved | [seasons.md](seasons.md) |
-| 9 | S-2.5 checks panel | Opens `cow.s25_report` v1 files and `baseline.json`: verdict, per-check state, measured value against its ±10% band, trend across archived reports, check → run history link, performance/edge-case/live-smoke/baseline blocks, read-only live progress | Approved | [s25-checks-panel.md](s25-checks-panel.md) |
-| 10 | Space over time | Strip chart (time × latitude band or region), one map per period, map playback, storm and drought tracks; region-level fallback outside the per-cell window | Approved | [space-over-time.md](space-over-time.md) |
-| 11 | World health dashboard | Derived measures: biome diversity, biome turnover, near-extinction warnings, boom-bust period, settle time, drift; weather health; fixed coupling pairs; bands cite the GDD or are provisional; rolling sparklines, region table, A vs B | Approved | [world-health.md](world-health.md) |
-| 12 | Cross-system causes | Cause chains weather → ecology → succession built from events, A1 causes and per-region lag scans; automatic lead/lag scan (preset pairs moved to Feature 11's coupling measures); recorded links (A1 causes, A3 source) vs candidate links; swimlanes + ranked chains | Approved | [cross-system-causes.md](cross-system-causes.md) |
-| 13 | Species view | A page for one animal: population with typical year, density map, region table, why panel, related layers, health; gap panels for food web and age structure (A1 follow-ups) | Approved | [species-view.md](species-view.md) |
+(Amended 2026-12-04, audit: 15 feature rows restructured into 8 build items, in build order. The old feature specs stay as the requirement sources; each carries a "Where this lives now" line. Source: @docs/research/tool_tiers_hexworld_worldsim/audit.md.)
 
-- **Build order:** 1 → 2 → 6 → 3 → 8 → 9 → 4 → 5 → 7 → 10 → 11 → 12 → 13 (amended 2026-11-16: 8 and 9 move ahead because S-2.5 has no other viewer).
-- Feature 1 can start against a hand-written `dia.cell_history` fixture before any simulation is built.
-- An HTML mockup already exists. The visual gate for each view is checked against it.
+| Item | Build item | Absorbs (requirement sources) | Status |
+|---|---|---|---|
+| 1 | Shell and sources: **Live** or **Session**, capability flags per source, `session.save`, history status strip | F1 [plugin-shell-and-sources.md](plugin-shell-and-sources.md), F7 status strip | Approved (rescoped) |
+| 2 | Trends: series, events, CSV, saved views, strip chart | F2 [time-series-and-events.md](time-series-and-events.md), F10 strip chart | Approved (rescoped) |
+| 3 | Seasons: typical year and anomaly toggle (weather default view) | F8 [seasons.md](seasons.md) | Approved (rescoped) |
+| 4 | Breakdown and distribution (a tab of Trends) | F3 minus mini-map [breakdown-distribution-minimap.md](breakdown-distribution-minimap.md) | Approved (rescoped) |
+| 5 | Map workspace: one canvas, live and history scrub, delta compare, playback, period maps, species and region scope filters | F14 (no spec yet), F3 mini-map, F10 playback and period maps [space-over-time.md](space-over-time.md), F7 delta compare [snapshots-and-compare.md](snapshots-and-compare.md), F13 species as a filter [species-view.md](species-view.md) | Approved (rescoped); F14 part Draft, to be specced |
+| 6 | Compare: run compare, correlation scatter, lag scan tab | F5 [correlation-and-run-compare.md](correlation-and-run-compare.md), F12 lag scan [cross-system-causes.md](cross-system-causes.md) | Approved (rescoped) |
+| 7 | Why panel, with the recorded upstream chain as a row; gated on A1 cause events | F4 [why-panel.md](why-panel.md), F12 recorded links | Approved (rescoped) |
+| 8 | Commands: list, args, tags, confirm, log; navigation as a small intent-to-command model; snapshot take and restore; scenario setup; pack swap; gated on the Dia command tag policy (to be specced) | F15 (no spec yet), F6 [navigation.md](navigation.md), F7 take and restore | Approved (rescoped); F15 part Draft, to be specced |
+
+**Deferred (amended 2026-12-04, audit):**
+- F11 world health [world-health.md](world-health.md): later, only near-extinction and settle time.
+- F9 S-2.5 checks panel [s25-checks-panel.md](s25-checks-panel.md): keep only "open the failing check's session".
+- F10 storm and drought tracks: until A4 events exist.
+- F13 food-web and age-structure gap panels.
+
+**Cut (amended 2026-12-04, audit):**
+- F12 ranked candidate-cause chains (correlation must not read as cause).
+- The v3 Hydrology workspace (a saved view of Trends and Map once A5 layers exist).
+- A separate Overview workspace.
+- A perf view: DiaPerfInspector covers G6.
+
+**Sessions (amended 2026-12-04, audit).** The Inspector has two sources: **Live** and **Session**. A session is a folder under `Cluiche/out/CoW/sessions/<date>_<stage>/` (PD-009) holding launch info (stage, preset, bundle id and hash, scenario, mode, build), cell history (DiaCellHistory export), events, the command log, and an optional perf profile (`profile.jsonl`, `trips.jsonl`). Producers: **Save session** on a live game (`session.save`), the Editor Run action and later Sim Lab (T-2), and `SLOW_` tests (one session per run, so a failing test opens in the Inspector). Opening a session disables Commands and navigation; every over-time view works. The generic session format is a Dia capability: "Session recording" (Dia, to be specced; escalation sign-off for Dia placement of tool infrastructure given 2026-12-04).
+
+- **Build order (amended 2026-12-04, audit):** items 1 to 8 in order. Item 1 can start against a hand-written fixture. Item 7 waits for A1 cause events; item 8 waits for the Dia command tag policy.
+- *Superseded (audit):* the older order "1 → 2 → 6 → 3 → 8 → 9 → 4 → 5 → 7 → 10 → 11 → 12 → 13" used the old feature numbers.
+- An HTML mockup already exists. The visual gate for each view is checked against v3.
 
 ## Dependencies
 
@@ -157,7 +174,7 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 | A1 cause events (`cow.ecology.cause`) | Why panel | Amend A1 (see below) |
 | uPlot (npm) | Time series | New dependency |
 | A4 Feature 5 (`weather.*` layers, `weather.storm` / `weather.drought` events) | Features 8, 10, 12 | Approved, not built |
-| S-2.5 Feature 3 (`cow.s25_report` v1) and Feature 5 (history files per check) | Feature 9 | Approved, not built |
+| S-2.5 Feature 3 (`cow.weathertestbed_report` v1) and Feature 5 (history files per check) | Feature 9 | Approved, not built |
 | A3 transition events | Features 11, 12 | Approved, not built |
 | A5 Hydrology `hydro.*` layers and events (optional; amended 2026-11-17) | Features 8, 10, 12; candidate water measures | Draft, not built |
 
@@ -176,6 +193,7 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` |
 | Game-Scoped Plugins | Game-scoped plugins are fully unavailable out of scope | T-1 is never created unless CoW is loaded |
 | CH-004 | Live and file data share one format | One `Source` model serves both |
+| PD-015 (amended 2026-12-04) | Three tool tiers, no in-game editor | The Inspector shows state over time and may trigger shared commands; it never writes content files. Replaces the old "Inspector reads, never tunes" rule |
 
 ## Test Strategy
 
@@ -231,7 +249,7 @@ The UI is kept separate from the analysis code (feedback rule): views call only 
 - A weather default view (precipitation, temperature, snow pack, water to ground (amended 2026-11-17, A5 Hydrology): was ground water; A5 owns ground water as `hydro.ground`) beside the ecology one. A water view from A5 layers is a candidate, TBD.
 - *Resolved 2026-11-16 (seasons.md):* the baseline is the run's own typical year or a reference history file. A4's table isn't in history files and `baseline.json` holds check magnitudes, so neither is used.
 
-**Feature 9, S-2.5 checks panel.** A new file source kind for `out/CoW/s25/report_<world>_<seed>.json` and `report_summary.json` (envelope `cow.s25_report` v1, S-2.5 Feature 3) plus `baseline.json`.
+**Feature 9, S-2.5 checks panel.** A new file source kind for `out/CoW/weather_testbed/report_<world>_<seed>.json` and `report_summary.json` (envelope `cow.weathertestbed_report` v1, S-2.5 Feature 3) plus `baseline.json`.
 - Shows the verdict with its precedence reason, prechecks, each check's state and measured value against its band, and the performance block (report-only).
 - Opening several reports shows each check's trend across them.
 - A check links to its `dia.cell_history` file (S-2.5 Feature 5 writes one per check run), so a failing check opens straight into its curve.
@@ -279,6 +297,14 @@ Each measure is defined in a data file with DiaValueSchema descriptions, so tool
 **Mockup:** retitled World Sim (2026-11-16). **New mockup drawn 2026-11-16, approved by the user 2026-11-16 (visual gate passed for Features 8 to 12 and the shared shell): [mockups/world-sim-inspector-v2.html](mockups/world-sim-inspector-v2.html)** (six workspaces: Overview, Trends, Space, Causes, Compare, Checks; lens toggle; per-workspace state bar; Feature 7's full state set stays in the v1 tab). Original request (user, 2026-11-16): the current one is an ecology-era single screen with the Feature 7 tab bolted on, so it cannot hold Features 8 to 12. Draw a new world-sim mockup (layout and navigation for weather and ecology, plus every new view) once Features 8 to 12 are specced, and get it approved before any of their UI is built. Until then each feature spec says what its views must show.
 
 **Ripple:** S-2.5 `time-series-graphs.md` named "T-1 Feature 7" as the graph viewer. It now points at Features 2, 8 and 9 (pointer-only edit, 2026-11-16).
+
+## Open Design Questions (amended 2026-12-04, PD-015)
+
+1. **A1. Confirmation until tags exist.** The command tag policy is chosen work, not deferred. Until it is built, how does the Inspector judge a command destructive (a hard-coded name list, or confirm every non-navigation command)? Settled when the policy spec lands.
+2. **A2. Shared hex map view.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 8; T-1's own HexMiniMap (Feature 4) is reconciled there)
+3. **A3. 3D view. Closed (amended 2026-12-04, PD-015):** launch-and-attach through DiaViewLaunch (Approved, not built; chosen work) is the 3D view; embedded 3D is not chosen (choose.md).
+4. **A4. Session format ownership (amended 2026-12-04, audit).** "Session recording" is a Dia capability, to be specced. Does the session folder reuse the `dia.cell_history` export as-is, or wrap it in a manifest with a version? Settled when the Dia spec lands.
+5. **A5. Opening a session while connected (amended 2026-12-04, audit).** Can a Session source be open beside a Live source (for compare), or does opening one close the other? Compare across sources says yes; the gating rules for Commands need a decision.
 
 ## Status
 

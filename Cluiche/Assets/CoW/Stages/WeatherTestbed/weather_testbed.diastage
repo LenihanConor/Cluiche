@@ -1,6 +1,6 @@
 {
-    "name": "WeatherDemo",
-    "manifest": "Stages/WeatherDemo/misc/ApplicationFlow/weather_demo.diaapp",
+    "name": "WeatherTestbed",
+    "manifest": "Stages/WeatherTestbed/misc/ApplicationFlow/weather_testbed.diaapp",
     "tags": [
         "tool",
         "weather"

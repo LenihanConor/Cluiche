@@ -4,11 +4,13 @@
 **Status:** Approved (2026-11-16)
 **Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` §4 (AD-06 to AD-09), §5 (Tests 1–9), §6 (pass/fail)
 **Depends on:** A4 Feature 1 (`WeatherFields`, `WeatherTerrain`); A4 Feature 5's pure `DroughtDetector` and `StormDetector` and A4 Feature 6's `ComputeWaterDistance` (this feature adds one additive overload, below); GameSpeedController's calendar (an agreement test only). Terrain-dependent prechecks are Feature 1's.
-**Consumed by:** Feature 3 (the headless runner supplies a recorded trace, the report and `cow.s25.baseline.record`), Feature 4 (check lines, `CheckRegistry`, scenarios name checks), Feature 5.
+**Consumed by:** Feature 3 (the headless runner supplies a recorded trace, the report and `cow.weathertestbed.baseline.record`), Feature 4 (check lines, `CheckRegistry`, scenarios name checks), Feature 5.
+
+**Amended 2026-12-04 (tool tiers, PD-015):** The nine checks stay as pure predicates but are evaluated by a `SLOW_` GoogleTest over the shared runner, not shown as live check lines; `InvalidWorld` no longer means "re-pick the seed".
 
 ## Summary
 
-The nine GDD tests as **pure, named checks** over a trace of A4's committed state, plus the helpers they share and the baseline store. A check takes a trace, the terrain and the world, and returns a typed result; it never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 4). Everything is TDD-able on hand-built hex terrain and **scripted traces** with known answers.
+The nine GDD tests as **pure, named checks** over a trace of A4's committed state, plus the helpers they share and the baseline store. A check takes a trace, the terrain and the world, and returns a typed result; it never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 4). Everything is TDD-able on hand-built hex terrain and **scripted traces** with known answers. (amended 2026-12-04, PD-015): "the same predicates run headless for the verdict and live for understanding" now reads: they are evaluated by a `SLOW_` GoogleTest over the shared runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no live check lines in the card.
 
 ## Goals
 
@@ -30,12 +32,12 @@ The nine GDD tests as **pure, named checks** over a trace of A4's committed stat
 ### Result model
 
 ```cpp
-namespace CoW::S25 {
+namespace CoW::WeatherTestbed {
     enum class CheckKind  : uint8_t { Hard, Default };
     enum class CheckState : uint8_t { Pass, Fail, MagnitudeMiss, Pending, InvalidWorld };
 
     struct CheckResult {
-        StringCRC  id;                 // "s25.t1.moisture_monotonic"
+        StringCRC  id;                 // "weather_testbed.t1.moisture_monotonic"
         uint8_t    test;               // 1..9
         CheckKind  kind;
         CheckState state;
@@ -47,7 +49,7 @@ namespace CoW::S25 {
 }
 ```
 
-This replaces the system spec's `bool passed`. `InvalidWorld` is returned when a band a check depends on is empty (not an A4 fail; "re-pick the seed"). `Pending` carries a reason in `detail` (`needs weeks 1..52, have 9`).
+This replaces the system spec's `bool passed`. `InvalidWorld` is returned when a band a check depends on is empty (not an A4 fail; "re-pick the seed"). `Pending` carries a reason in `detail` (`needs weeks 1..52, have 9`). (amended 2026-12-04, PD-015): `InvalidWorld` now means the bundle is missing a band the check needs (a bake or content problem), not "re-pick the seed".
 
 ### The trace
 
@@ -63,7 +65,7 @@ public:
 };
 ```
 
-Two implementers: `RecordedTrace` (Feature 3: the runner copies the committed fields of every week; 52 weeks of 9 fields at Large is about 12.5 MB, a 4-year run about 50 MB, headless only) and `HistoryTrace` (Feature 4's live view over DiaCellHistory's tracked layers, `Has` false for untracked layers or evicted weeks). `ScriptedTrace` ships in `S25/Testing/` for tests: a builder where a test states per-week values for named cell sets.
+Two implementers: `RecordedTrace` (Feature 3: the runner copies the committed fields of every week; 52 weeks of 9 fields at Large is about 12.5 MB, a 4-year run about 50 MB, headless only) and `HistoryTrace` (Feature 4's live view over DiaCellHistory's tracked layers, `Has` false for untracked layers or evicted weeks). `ScriptedTrace` ships in `WeatherTestbed/Testing/` for tests: a builder where a test states per-week values for named cell sets.
 
 Every check declares `CheckRequirements { layers; minWeeks; firstWeek; }`. `Evaluate(const IWeatherTrace&, const WorldInfo&)` returns `Pending` when the trace does not satisfy them.
 
@@ -119,7 +121,7 @@ Bands use Small-map thresholds (data in the checks file, defaults below). Weeks 
 
 ### Baseline store
 
-`baseline.json` (envelope `cow.s25_baseline`, version 1, committed to the repo): `{ world: { checkId: { value, thresholdsOnly? } } }`, one entry per Default check per curated world at Small.
+`baseline.json` (envelope `cow.weathertestbed_baseline`, version 1, committed to the repo): `{ world: { checkId: { value, thresholdsOnly? } } }`, one entry per Default check per curated world at Small. (amended 2026-12-04, PD-015): "per curated world" reads "per baked bundle"; ownership may move to World Tooling (system spec Open Design Question C).
 
 ```cpp
 class BaselineStore {
@@ -137,11 +139,11 @@ class BaselineStore {
 
 ### Check registry hook
 
-`S25WeatherChecks::RegisterAll(CheckRegistry&)` registers every id above with its requirements and evaluate function, as the system spec's interface already sketches. The registry type is Feature 4's; this feature defines the `ICheck` shape it consumes (`Id`, `Kind`, `Requirements`, `Evaluate`).
+`WeatherTestbedWeatherChecks::RegisterAll(CheckRegistry&)` registers every id above with its requirements and evaluate function, as the system spec's interface already sketches. The registry type is Feature 4's; this feature defines the `ICheck` shape it consumes (`Id`, `Kind`, `Requirements`, `Evaluate`).
 
 ## Public API
 
-New in `Cluiche/CoW/Shared/Weather/S25/`: `CheckTypes.h` (results), `WeatherTrace.h` (`IWeatherTrace`, `RegionMap`), `S25Helpers.h/.cpp` (season, distance, aggregates, storm tracker, dry spells), `S25WeatherChecks.h/.cpp` (the registered checks), `BaselineStore.h/.cpp`, `Testing/ScriptedTrace.h`. Edited: A4 Feature 6's `ComputeWaterDistance` (additive `ComputeDistance` overload).
+New in `Cluiche/CoW/Shared/Weather/WeatherTestbed/`: `CheckTypes.h` (results), `WeatherTrace.h` (`IWeatherTrace`, `RegionMap`), `WeatherTestbedHelpers.h/.cpp` (season, distance, aggregates, storm tracker, dry spells), `WeatherTestbedWeatherChecks.h/.cpp` (the registered checks), `BaselineStore.h/.cpp`, `Testing/ScriptedTrace.h`. Edited: A4 Feature 6's `ComputeWaterDistance` (additive `ComputeDistance` overload).
 
 ## Acceptance Criteria
 
@@ -175,13 +177,13 @@ New in `Cluiche/CoW/Shared/Weather/S25/`: `CheckTypes.h` (results), `WeatherTrac
 
 ## Files Touched
 
-New: the `S25/` files above; tests `Tests/GoogleTests/CoW/S25/{TestS25Helpers,TestS25Checks,TestS25Baseline}.cpp` (the checks file is table-driven over the registry, so adding a check without both a pass and a fail trace fails the test); `Assets/CoW/Stages/S25WeatherPatterns/baseline.json` (empty, `cow.s25_baseline` v1). Edited: A4 Feature 6 (additive overload), vcxproj via `dia docs vcxproj-add`. **Spec edits on approval:** the system spec's `CheckResult` (state, reopen section) and Checks section (pointers to this spec, `find_storms`/`find_droughts` become the A4 names, Test 3 timing, Test 7 thresholds). No Dia files are added or edited.
+New: the `WeatherTestbed/` files above; tests `Tests/GoogleTests/CoW/WeatherTestbed/{TestWeatherTestbedHelpers,TestWeatherTestbedChecks,TestWeatherTestbedBaseline}.cpp` (the checks file is table-driven over the registry, so adding a check without both a pass and a fail trace fails the test); `Assets/CoW/Stages/WeatherTestbed/baseline.json` (empty, `cow.weathertestbed_baseline` v1). Edited: A4 Feature 6 (additive overload), vcxproj via `dia docs vcxproj-add`. **Spec edits on approval:** the system spec's `CheckResult` (state, reopen section) and Checks section (pointers to this spec, `find_storms`/`find_droughts` become the A4 names, Test 3 timing, Test 7 thresholds). No Dia files are added or edited.
 
 ## Binding Decisions
 
 | ID | Decision | How this feature complies |
 |----|----------|---------------------------|
-| AD-002 | Four-tier dependency model | Feature-local (`S25` prefix); nothing shared except through Feature 4's registry |
+| AD-002 | Four-tier dependency model | Feature-local (`WeatherTestbed` prefix); nothing shared except through Feature 4's registry |
 | PD-004 | No STL in public APIs | Results, trace, store use Dia containers and fixed strings |
 | AD-001 | Ask permission before Dia edits | None |
 | GDD AD-06 / AD-07 | Directions hard, numbers default; checks numeric | Hard vs Default kinds, baseline store, checks pure and scripted |
@@ -196,7 +198,7 @@ Pure GoogleTests only, no engine, no A4 run: scripted traces over hand-built hex
 1. **Will the hard direction checks survive A4's real output?** Several definitions are first guesses at "the expected direction" (Test 2's crest set, Test 8's upwind-edge band, Test 3's convergence ±60° and 4-of-6, the 0.01 and 0.05 numbers). The scripted tests only prove the checks do what this spec says, not that A4 meets them. Feature 3's first real run on the curated worlds is the experiment, and a hard fail there is a finding about the definition **or** A4; the report must show the measured values so you can tell which.
 2. **Test 5 needs a 65-week run.** The GDD says "weeks 1–13 of the year after the snow builds", so the run is 52 + 13 weeks, not 52. That makes the 52-week performance gate a different run from Test 5's. Feature 3 should run Test 5's 65 weeks as a separate plan entry rather than stretching the 52-week one.
 3. **One Large world at all?** All checks are defined on Small bands. The Large headless run in the system spec is performance only; if you want checks at Large the band thresholds (≥ 8 from ocean) need scaling rules, which are not defined here.
-4. **Per-test check ids are many (about 34).** Each is its own baseline entry, report line and check line. If that is too noisy live, Feature 4 can group them under the nine tests in the panel without changing the ids.
+4. **Per-test check ids are many (about 34).** Each is its own baseline entry, report line and check line. If that is too noisy live, Feature 4 can group them under the nine tests in the panel without changing the ids. (amended 2026-12-04, PD-015): there are no check lines to group; the noise concern moves to the GoogleTest output.
 
 ## Gap-pass amendments (2026-11-16)
 
@@ -207,9 +209,13 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 3. **Test 2 crest definition.** A **crest cell** is a land cell with elevation >= 0.6 whose elevation is >= both its prevailing-upwind and its downwind neighbour's and strictly greater than at least one of them (a local maximum along the wind line). The earlier wording ("lower than the prevailing-upwind neighbour's") is superseded.
 4. **`minWeeks`.** `t4.melt_crossing` uses weeks 1..13 (the first Spring after spin-up, minWeeks 13). `t5.*` use minWeeks 65 and firstWeek 40. Test 4's other checks use 52.
 5. **First run and `Pass`.** A Default check with no baseline entry is judged against the GDD default and is `Pass` if met. `Pass` does **not** require a recorded baseline; the report lists unrecorded Default checks as informational (`baseline.unrecorded[]`).
-6. **`RegisterAll(CheckRegistry&)`.** The check objects are function-local statics owned by `S25WeatherChecks`; the registry stores non-owning pointers valid for the process lifetime.
+6. **`RegisterAll(CheckRegistry&)`.** The check objects are function-local statics owned by `WeatherTestbedWeatherChecks`; the registry stores non-owning pointers valid for the process lifetime.
 7. **`measured` and `threshold` are `double`** (the system spec's `float` is superseded).
 
 ## Status
 
 **Status:** `Approved` (2026-11-16). **Aligned to locked GDD 2026-11-17 (CHANGE-048):** baselines need re-recording under the new A4 (A4 evaporation reads A5 `open_water` / `surface_wetness`, which are absent or 0 in S-2.5; `SOIL_WETNESS_WEIGHT` 0.25; new influences and climate cycles). The GDD S-2.5 Test 5 now measures the **mountain** `waterToGround` melt pulse, matching the GDD (resolved 2026-11-17). **Amended 2026-11-17 (A5 Hydrology):** Test 5's measure is mountain `waterToGround`, not `groundWater` (A4 amendment); the flood-travel half of the GDD test moves to S-2.6. Plan: [weather-checks.plan.md](weather-checks.plan.md) (written 2026-11-16, not started).
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+The checks themselves are unchanged and stay pure. What changes is where they run: a `SLOW_` GoogleTest evaluates them over a trace from the shared runner, and nothing in the stage shows them. "Consumed by" Feature 4 (check lines) and `cow.weathertestbed.baseline.record` (stage command) are superseded; Feature 3's GoogleTest is the consumer. Terrain prechecks are bake-time (World Tooling), not Feature 1's.

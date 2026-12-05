@@ -16,7 +16,7 @@ The presets are **scenarios** (forced state), not weather packs (decided 2026-11
 
 ## Goals
 
-1. Five preset files (`coastal_storm`, `rain_shadow`, `winter_snow`, `spring_melt`, `drought`) in a **region-predicate recipe** format that is world-independent: the same file runs on the hand-built test terrains and on S-2.5's `s25_coast_range`.
+1. Five preset files (`coastal_storm`, `rain_shadow`, `winter_snow`, `spring_melt`, `drought`) in a **region-predicate recipe** format that is world-independent: the same file runs on the hand-built test terrains and on S-2.5's `weather_testbed_coast_range`.
 2. `ApplyPreset(WeatherSimulation&, const WeatherPreset&)` is deterministic, atomic, and reaches the same state regardless of what the simulation held before.
 3. The four GDD regression scenarios pass with the GDD's ratios on the default parameters.
 4. A shared, deterministic test-terrain builder (`MakeCoastRange`) that every later A4 and S-2.5 test can reuse.
@@ -190,7 +190,7 @@ TDD per the project rule: loader, selectors and distance first (no simulation), 
 
 1. **Will the GDD ratios hold on a 40 × 24 hand-built terrain?** The ratios were written against generated 200 × 200 worlds. A small terrain with a one-cell coast and a single ridge may give a narrow inland band, so coastal-over-inland can fail from geometry rather than from the model. If so, enlarge the fixture before touching tuning levers; the fixture is cheap and the levers change defaults for every world.
 2. **Is `cloud_decay` = 0.5 enough of a lever?** It is Feature 2's open question and this feature is where it is answered. If rain shadow fails by a wide margin, the cause is more likely the orographic pass than cloud decay, which would be a mechanic flag to the GDD owner and not a tuning change.
-3. **How is "toward land" / "away from the coast" expressed in a world-independent preset?** An angle in degrees is terrain-specific. `coastal_storm` and `drought` need a direction derived from the terrain (for example, the gradient of `distanceToWater`). The cleanest option is a `direction` of `"towardLand"` / `"awayFromWater"`, resolved once per cell set to the mean gradient direction snapped to a wind angle. Absolute angles stay available for `rain_shadow`. Decide when writing the plan; the fixture's geometry (ocean on the west) means a fixed 0° would work for tests but break on `s25_coast_range`.
+3. **How is "toward land" / "away from the coast" expressed in a world-independent preset?** An angle in degrees is terrain-specific. `coastal_storm` and `drought` need a direction derived from the terrain (for example, the gradient of `distanceToWater`). The cleanest option is a `direction` of `"towardLand"` / `"awayFromWater"`, resolved once per cell set to the mean gradient direction snapped to a wind angle. Absolute angles stay available for `rain_shadow`. Decide when writing the plan; the fixture's geometry (ocean on the west) means a fixed 0° would work for tests but break on `weather_testbed_coast_range`.
 
 ## Gap-pass amendments (2026-11-16)
 

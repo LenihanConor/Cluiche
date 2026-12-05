@@ -8,17 +8,20 @@
 
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** The live check-line panel is removed from the card; scenarios and the walkthrough keep setup, watch text and overlay switching, and their checks are evaluated by the `SLOW_` GoogleTest. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the guided scenario section leaves the card. The editor (T-2) authors scenario files; a scenario is chosen at launch with a launch preset parameter `scenario=<id>`, and the Inspector can trigger a scenario's setup commands on a running game. The format, validator and checks stay. Audit (amended 2026-12-04, audit): card text here that draws world, clock, health, layer picker or cell inspector reads as the shared sections (`world`, `clock`, `health`, `viewer`); the A4 card keeps only live pokes and readouts. See F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** the guided scenario section lives in [mockups/s25-card.html](mockups/s25-card.html) v3, re-cut to live-only (pending): the section moves out of the card.  
+
 ## Summary
 
-The shared guided-scenario system, built first for S-2.5 and reused by S-3: the `cow.scenario` file format and loader, the shared `ScenarioValidator`, a `CheckRegistry`, a scenario runner that loads a world, runs setup commands and shows the watch text, a **live check-line panel**, the **walkthrough** (steps that switch overlays, show text and pin a check), the three `cow.scenario.*` commands, and S-2.5's fourteen scenario files (nine tests plus five presets) with their vocabulary.
+The shared guided-scenario system, built first for S-2.5 and reused by S-3: the `cow.scenario` file format and loader, the shared `ScenarioValidator`, a `CheckRegistry`, a scenario runner that loads a world, runs setup commands and shows the watch text, a **live check-line panel**, the **walkthrough** (steps that switch overlays, show text and pin a check), the three `cow.scenario.*` commands, and S-2.5's fourteen scenario files (nine tests plus five presets) with their vocabulary. (amended 2026-12-04, PD-015): "a **live check-line panel**" and "pin a check" are removed; the check lines are no longer shown. A walkthrough step shows overlays and text only.
 
-Scenarios are for **understanding**. The headless runner's plan (Feature 3) remains the verdict.
+Scenarios are for **understanding**. The headless runner's plan (Feature 3) remains the verdict. (amended 2026-12-04, PD-015): the verdict is the `SLOW_` GoogleTest over the shared runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md).
 
 ## Goals
 
 1. A scenario does nothing the panel cannot: its setup is a list of command lines, and the command path is the same one the card uses.
 2. One validator decides what is valid, whether the testbed's loader or the T-2 editor calls it, and with the same rules and the same line numbers.
-3. A live check line shows the same result as the headless run for the same weeks (decided 2026-11-16: the live trace is the module's own full-precision ring, not DiaCellHistory).
+3. A live check line shows the same result as the headless run for the same weeks (decided 2026-11-16: the live trace is the module's own full-precision ring, not DiaCellHistory). (amended 2026-12-04, PD-015): superseded; the same result is produced by the GoogleTest from a recorded trace.
 4. A check that cannot be evaluated live says exactly why.
 5. Loading a folder of scenarios never fails as a whole because one file is bad.
 6. S-3 reuses everything here with no S-2.5 knowledge.
@@ -40,7 +43,7 @@ CoW-Shared (AD-002), two libraries:
 - `Cluiche/CoW/Shared/Scenarios/`: `Scenario.h`, `ScenarioLoader.*`, `CommandLine.*`, `CheckRegistry.*`, `ScenarioRunner.*`, `LiveTraceRing.*`, `CheckLineModel.*` (pure, no modules).
 - `Cluiche/CoW/Shared/WorldAssets/Core/ScenarioValidator.*` in `CoWWorldAssetsCore` (the T-2 contract's location). F-3 Feature 1 creates that library's project; if it is not built yet when this feature starts, this feature creates the project and F-3 adds to it (a first-task check).
 - `Cluiche/CoW/Modules/ScenarioModule.*`: the SimModule, **stage-scoped**, hosting the runner, the panel and the three commands. S-2.5 and S-3 each declare their own instance.
-- S-2.5 data: `Assets/CoW/Stages/S25WeatherPatterns/scenarios/` (`*.scenario.json`, `vocabulary.json`).
+- S-2.5 data: `Assets/CoW/Stages/WeatherTestbed/scenarios/` (`*.scenario.json`, `vocabulary.json`).
 
 ### File format
 
@@ -48,13 +51,13 @@ As the system spec and T-2: envelope `{"format":"cow.scenario","version":1}`, ex
 
 ```json
 { "format": "cow.scenario", "version": 1,
-  "id": "s25_rain_shadow", "world": "s25_coast_range",
+  "id": "weather_testbed_rain_shadow", "world": "weather_testbed_coast_range",
   "setup":   [ "cow.weather.load_preset name=rain_shadow" ],
   "watch":   "The range blocks the prevailing wind. Rain falls on the windward slope; the leeward side stays dry.",
-  "checks":  [ "s25.t2.shadow_present", "s25.t2.windward_gt_leeward" ],
+  "checks":  [ "weather_testbed.t2.shadow_present", "weather_testbed.t2.windward_gt_leeward" ],
   "walkthrough": [
       { "overlays": ["wind"],          "text": "Find the prevailing wind and the range across it." },
-      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "s25.t2.windward_gt_leeward" },
+      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "weather_testbed.t2.windward_gt_leeward" },
       { "overlays": ["water_to_ground"], "text": "The shadow persists in the weekly water reaching the ground." } ] }
 ```
 
@@ -85,7 +88,7 @@ public:
 };
 ```
 
-`S25WeatherChecks::RegisterAll` (Feature 2) fills it; S-3 registers its own. A scenario's `checks` are looked up here; the loader rejects an id that is not registered.
+`WeatherTestbedWeatherChecks::RegisterAll` (Feature 2) fills it; S-3 registers its own. A scenario's `checks` are looked up here; the loader rejects an id that is not registered.
 
 ### Loader
 
@@ -95,7 +98,7 @@ public:
 
 `LiveTraceRing` is an `IWeatherTrace` the module fills on each `WeatherUpdated` by copying the committed nine fields from `WeatherSnapshot::GetFields()` as **full float32**. Capacity 65 weeks (the longest single-run check, Test 5), oldest dropped first; at Small about 7 MB and at Large about 16 MB. Not saved. Cleared on world load, `cow.scenario.run`, and parameter changes that restart weather. Because it holds the same values the headless runner's `RecordedTrace` holds, a live result equals the headless result for the same weeks (acceptance criterion 9).
 
-Checks run through Feature 2's `Evaluate`, so a check whose `CheckRequirements` are unmet shows **Pending** with the reason (`needs weeks 1..52, have 9`). A check that needs two runs (`t2.shadow_repeatable`, `t8.*`, `t9.determinism`) is flagged `headlessOnly` in its requirements and shows "headless only: run `cow.s25.run`" rather than a perpetual Pending.
+Checks run through Feature 2's `Evaluate`, so a check whose `CheckRequirements` are unmet shows **Pending** with the reason (`needs weeks 1..52, have 9`). A check that needs two runs (`t2.shadow_repeatable`, `t8.*`, `t9.determinism`) is flagged `headlessOnly` in its requirements and shows "headless only: run `cow.weathertestbed.run`" rather than a perpetual Pending.
 
 ### Scenario runner
 
@@ -108,7 +111,7 @@ A small state machine on SimPU: `Idle → LoadingWorld → SettingUp → Ready �
 
 **Command path.** Setup lines are executed through the same sim-hosted dispatch the debug server uses, so a scenario cannot do something the console cannot. The first plan task confirms a local in-process call exists on `SimQueryHost` (it exposes `Has(name)`; no local `Execute` was found on 2026-11-16). **If none exists, a small additive `Execute(name, args)` is needed on `SimQueryHost` (a Dia change, AD-001: ask before building).** For the headless runner the same lines can be turned into A4's typed `WeatherCommand` and applied through the direct sink; a line for any non-`cow.weather.*` command in a headless context is reported unsupported.
 
-### Check-line panel (CoW-Shared)
+### Check-line panel (CoW-Shared) (amended 2026-12-04, PD-015): REMOVED. `CheckLineModel` is not built for the card; a scenario's `checks` list stays as the set the GoogleTest evaluates.
 
 `CheckLineModel` (pure) holds, per scenario check: id, label (from the vocabulary), kind, state (Pass / Fail / MagnitudeMiss / Pending / InvalidWorld / HeadlessOnly), measured, threshold, detail. The panel card (`DIA_DEBUG`, via the shared debug card, **mockup first, plan Task 1**, extending `s25-card.html`) shows the scenario id and watch text, the lines, and the walkthrough controls. It posts commands only and reads a published model, not module state across threads. Live lines are labelled **understanding, not verdict**.
 
@@ -128,20 +131,20 @@ A forced failure registering any of the three leaves no names behind. (The budge
 
 ### S-2.5's fourteen scenarios and the vocabulary
 
-All use `s25_coast_range` unless noted. Checks are Feature 2's ids with the `s25.` prefix (`s25.t1.moisture_monotonic`, …). Setup lines use the A4 consolidated commands.
+All use `weather_testbed_coast_range` unless noted. Checks are Feature 2's ids with the `weather_testbed.` prefix (`weather_testbed.t1.moisture_monotonic`, …). Setup lines use the A4 consolidated commands.
 
 | Scenario id | Source | Setup | Checks |
 |---|---|---|---|
-| `s25_t1_coastal_rain` | Test 1 | none | `t1.*` (5) |
-| `s25_t2_rain_shadow` | Test 2 | `cow.weather.load_preset name=rain_shadow` | `t2.shadow_present`, `t2.windward_gt_leeward`, `t2.shadow_repeatable` (headless only) |
-| `s25_t3_storm_movement` | Test 3 | `cow.weather.force action=storm cell=<chosen> intensity=1 weeks=3` | `t3.*` (5) |
-| `s25_t4_seasons` | Test 4 | none | `t4.*` (5) |
-| `s25_t5_spring_flood` | Test 5 | none (natural 65 weeks) | `t5.*` (4) (amended 2026-11-17, A5 Hydrology): the lowland measure is `waterToGround`; the downstream flood itself moves to S-2.6 Rivers & Floods. The id keeps its GDD number) |
-| `s25_t6_droughts` (`s25_dry_interior`) | Test 6 | `cow.weather.load_preset name=drought` | `t6.*` (3) |
-| `s25_t7_variability` (`s25_dry_interior`) | Test 7 | none | `t7.*` (2) |
-| `s25_t8_boundary` | Test 8 | `cow.weather.params action=set key=boundary.edge_inflow value=0` | `t8.*` (3; headless only) |
-| `s25_t9_determinism` | Test 9 | none | `t9.determinism` (headless only) |
-| `s25_p_coastal_storm`, `s25_p_rain_shadow`, `s25_p_winter_snow`, `s25_p_spring_melt`, `s25_p_drought` | the five presets | `cow.weather.load_preset name=<preset>` | the checks of the matching test (`t1.*`, `t2.*`, `t4.winter_wetter`+`t5.snow_builds_winter`, `t5.snow_falls_spring`+`t5.flood_follows_melt`, `t6.*`) |
+| `weather_testbed_t1_coastal_rain` | Test 1 | none | `t1.*` (5) |
+| `weather_testbed_t2_rain_shadow` | Test 2 | `cow.weather.load_preset name=rain_shadow` | `t2.shadow_present`, `t2.windward_gt_leeward`, `t2.shadow_repeatable` (headless only) |
+| `weather_testbed_t3_storm_movement` | Test 3 | `cow.weather.force action=storm cell=<chosen> intensity=1 weeks=3` | `t3.*` (5) |
+| `weather_testbed_t4_seasons` | Test 4 | none | `t4.*` (5) |
+| `weather_testbed_t5_spring_flood` | Test 5 | none (natural 65 weeks) | `t5.*` (4) (amended 2026-11-17, A5 Hydrology): the lowland measure is `waterToGround`; the downstream flood itself moves to S-2.6 Rivers & Floods. The id keeps its GDD number) |
+| `weather_testbed_t6_droughts` (`weather_testbed_dry_interior`) | Test 6 | `cow.weather.load_preset name=drought` | `t6.*` (3) |
+| `weather_testbed_t7_variability` (`weather_testbed_dry_interior`) | Test 7 | none | `t7.*` (2) |
+| `weather_testbed_t8_boundary` | Test 8 | `cow.weather.params action=set key=boundary.edge_inflow value=0` | `t8.*` (3; headless only) |
+| `weather_testbed_t9_determinism` | Test 9 | none | `t9.determinism` (headless only) |
+| `weather_testbed_p_coastal_storm`, `weather_testbed_p_rain_shadow`, `weather_testbed_p_winter_snow`, `weather_testbed_p_spring_melt`, `weather_testbed_p_drought` | the five presets | `cow.weather.load_preset name=<preset>` | the checks of the matching test (`t1.*`, `t2.*`, `t4.winter_wetter`+`t5.snow_builds_winter`, `t5.snow_falls_spring`+`t5.flood_follows_melt`, `t6.*`) |
 
 `<chosen>` is the storm cell chosen by the runner's rule (Feature 3), resolved at scenario run time into the command line and shown in the panel. Each scenario has a `watch` text (one to three sentences) and a walkthrough of two to four steps. `vocabulary.json` (`cow.scenario_vocabulary` v1) lists the fourteen ids' checks, the overlays and layers a walkthrough may use, and the `modes` array empty. A GoogleTest fails when a registered check or overlay is missing from the vocabulary, or the vocabulary names one that is not registered.
 
@@ -187,11 +190,11 @@ As Placement; `ICheck` and `CheckRegistry` shape defined with Feature 2; `IScena
 
 ### Agreement and smoke
 19. For each scenario with a matching plan run, its setup lines parse to the same typed commands as the plan's.
-20. A DiaAutomation scenario enters the stage, runs `s25_t2_rain_shadow`, steps 13 weeks, and reads the live check lines: `t2.shadow_present` and `t2.windward_gt_leeward` are `Pass` or `Fail` (never Pending) and `t2.shadow_repeatable` is `HeadlessOnly`.
+20. A DiaAutomation scenario enters the stage, runs `weather_testbed_t2_rain_shadow`, steps 13 weeks, and reads the live check lines: `t2.shadow_present` and `t2.windward_gt_leeward` are `Pass` or `Fail` (never Pending) and `t2.shadow_repeatable` is `HeadlessOnly`. (amended 2026-12-04, PD-015): REMOVED. The live-equals-headless agreement is covered by the GoogleTest evaluating the same scenario setup.
 
 ## Files Touched
 
-New: the placement files; the 14 scenario files and `vocabulary.json`; tests `Tests/GoogleTests/CoW/Scenarios/{TestCommandLine,TestScenarioValidator,TestScenarioLoader,TestLiveTraceRing,TestScenarioRunner,TestScenarioVocabulary}.cpp`; the panel mockup update. Edited: `CoW.vcxproj(.filters)`, `GoogleTests.vcxproj(.filters)`, the `CoWWorldAssetsCore` project (created here if F-3 Feature 1 is not built), `S25WeatherModule` (hosts the instance). **Spec edits on approval:** the system spec's Scenarios section (the 3 command names, ring-based live checks, `HeadlessOnly`, the preset scenarios' checks); T-2 `scenario-editor.md` (note the catalogue's `requiredWhen` limit); F3's note that scenarios and plan runs are tested for agreement. **Possible Dia change, ask first (AD-001):** an additive `SimQueryHost::Execute(name, args)` if no local dispatch exists.
+New: the placement files; the 14 scenario files and `vocabulary.json`; tests `Tests/GoogleTests/CoW/Scenarios/{TestCommandLine,TestScenarioValidator,TestScenarioLoader,TestLiveTraceRing,TestScenarioRunner,TestScenarioVocabulary}.cpp`; the panel mockup update. Edited: `CoW.vcxproj(.filters)`, `GoogleTests.vcxproj(.filters)`, the `CoWWorldAssetsCore` project (created here if F-3 Feature 1 is not built), `WeatherTestbedModule` (hosts the instance). **Spec edits on approval:** the system spec's Scenarios section (the 3 command names, ring-based live checks, `HeadlessOnly`, the preset scenarios' checks); T-2 `scenario-editor.md` (note the catalogue's `requiredWhen` limit); F3's note that scenarios and plan runs are tested for agreement. **Possible Dia change, ask first (AD-001):** an additive `SimQueryHost::Execute(name, args)` if no local dispatch exists.
 
 ## Binding Decisions
 
@@ -224,9 +227,9 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 2. **Mockup path** is `s25-weatherpatterns/mockups/s25-card.html` (Feature 1's amendment 1); this feature's Task 1 depends on Feature 1's Task 1 having created it.
 3. **Overlay restore (criterion 14).** Leaving a scenario restores the **stage defaults** recorded in the stage config (base layer `weather.precipitation`, wind overlay off), not an earlier state, because no overlay-query command exists. If DiaCellLayers has one, plan Task 0 uses it and this item is dropped.
 4. **Line numbers.** `LoadScenarioFolder` builds a `JsonLineMap` (token offset to line) while parsing and passes it to the validator as an optional `ILineMap`; with none, findings carry the JSON path only.
-5. **`IWorldIds`.** The production implementation (`StageWorldIds`) lists the stage's `s25_worlds.json` ids, S-1's preset names and the `.wld.json` files S-1 can load. S-3 supplies its own.
+5. **`IWorldIds`.** The production implementation (`StageWorldIds`) lists the stage's `weather_testbed_worlds.json` ids, S-1's preset names and the `.wld.json` files S-1 can load. S-3 supplies its own.
 6. **`RegisterAll` and check lifetime** follow Feature 2's amendment 6.
-7. **Live value of headless-only scenarios.** `s25_t8_boundary` and `s25_t9_determinism` are mostly `HeadlessOnly` live; their `watch` text says so and names `cow.s25.run`. They exist for the walkthrough text, the setup lines and agreement with the plan runs.
+7. **Live value of headless-only scenarios.** `weather_testbed_t8_boundary` and `weather_testbed_t9_determinism` are mostly `HeadlessOnly` live; their `watch` text says so and names `cow.weathertestbed.run`. They exist for the walkthrough text, the setup lines and agreement with the plan runs.
 
 ## World-sim review amendment (2026-11-18)
 
@@ -241,3 +244,16 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 **Status:** `Approved` (2026-11-16). **Amended 2026-11-17 (A5 Hydrology):** the example walkthrough's last step uses a `water_to_ground` overlay instead of `ground_water` (A4 has no ground water now; the overlay id is set by the A4 amendment, TBD); Test 5's scenario note above. Plan: [scenarios-and-walkthrough.plan.md](scenarios-and-walkthrough.plan.md) (written 2026-11-16, not started). **Plan Task 1 is the panel mockup.**
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes contradicting text above.
+
+1. **Kept:** the `cow.scenario` format, loader, `ScenarioValidator`, `CheckRegistry`, the scenario runner (load bundle, run setup commands, show watch text), the walkthrough overlay and text steps, and the three `cow.scenario.*` commands. Scenario `world` fields name a baked bundle id.
+2. **Dropped from the card:** live check lines, the pinned check per step, `Pending`/`HeadlessOnly` display, and the 65-week live ring unless a watch readout needs it (system spec Open Design Question A). `HeadlessOnly` as a state loses meaning.
+3. **Scenario checks** remain the data the GoogleTest evaluates, so the test and the scenario cannot drift.
+4. S-3 consumes the same format; its use of check lines needs the same review (outside this spec).
+
+### Open Design Questions (amendment)
+
+A. The watch text sometimes says "read the check line" or names `cow.weathertestbed.run`. Rewrite these to point at the overlays and the GoogleTest; list the affected scenarios when the 14 scenario files are next touched.

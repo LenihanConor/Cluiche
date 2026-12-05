@@ -1,6 +1,9 @@
 # Feature Spec: T-1 Navigation
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 8, Commands, as a small intent-to-command model. Navigation is one set of tagged shared commands, not its own workspace. Gated on the Dia command tag policy (to be specced).  
+**Amended 2026-12-04 (tool tiers, PD-015):** The Inspector may send shared commands (destructive ones confirm), so the closed allow-list is replaced by a rule.  
+**Mockup (PD-015):** port into [mockups/world-sim-inspector-v3.html](mockups/world-sim-inspector-v3.html) (Commands workspace and command log). Awaiting user sign-off.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/time-series-and-events.md (Feature 2)
 
 **Gameplay Domains:** debug
@@ -20,11 +23,11 @@ Seeing a spike in a chart is only half the job; the user then needs the game to 
 3. **Safe by gating.** Navigation is enabled only when Source A is Live, or a file whose `world` id matches the live game's loaded world.
 4. **Visible failures.** A rejected or failed command gives a toast with the reason, a log line, and leaves state unchanged.
 5. **Sync status.** The toolbar shows whether the game's view matches the last navigation, with a Re-sync action.
-6. **Only navigation, plus recording config.** Nothing else is ever sent from T-1 except `cells.history.track` / `cells.history.untrack` (amended 2026-10-20, Feature 3): they change what DiaCellHistory records, never the simulation. See the allow-list below.
+6. **Navigation first; any shared command allowed** (amended 2026-12-04, PD-015). The navigation table is this feature's own set, plus `cells.history.track` / `untrack` (Feature 3). Beyond that the bridge may send any shared command the game lists through `list_commands`; destructive ones ask for confirmation under the command tag policy (Dia feature, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/choose.md).
 
 ## Non-Goals
 
-- Tuning, editing, or sim control commands (T-2, testbeds).
+- Authoring or writing content files (T-2 in CluicheEditor) (amended 2026-12-04, PD-015: shared tuning and sim-control commands are no longer excluded; the tag policy governs them).
 - Navigation views of the hex mini-map and the why panel's contribution list (Features 3 and 4 build those views; they only call this feature's model).
 - Navigating Source B in compare mode (Source A only).
 - Undo of a navigation.
@@ -102,14 +105,14 @@ Channel `[EDITOR] T1`. Logged: each plan with its steps, step failures, gate tra
 8. If a step fails, later steps are not sent, a toast names the failing step and reason, a log line is written, and T-1 state is unchanged.
 9. The sync pill shows In sync after a successful navigation, Out of sync after the game view is changed by hand, and Unknown before any navigation.
 10. Re-sync resends the last plan; back to live clears the last target.
-11. Nothing other than the commands in the table, plus `cells.history.track` and `cells.history.untrack`, can be sent through the bridge call (unlisted command names are rejected by the C++ handler). Track/untrack are gated like navigation, and T-1 untracks only layers it tracked itself.
+11. (Amended 2026-12-04, PD-015) The bridge sends only commands the game lists through `list_commands`; unknown names are rejected by the C++ handler. Commands the command tag policy marks destructive show a confirmation first. Track/untrack are gated like navigation, and T-1 untracks only layers it tracked itself.
 12. Views contain no command strings; all commands come from `navigation.ts`.
 
 ## Test Strategy
 
 - **Vitest (model/):** each intent's plan from fixture events (full, missing fields); `canNavigate` for every reason; `syncState` for match, mismatch, unknown.
 - **React Testing Library:** `NavigationGate` enabled/disabled and tooltip; toast on failure; sync pill transitions; Re-sync button.
-- **GoogleTests (C++):** the bridge handler sends steps in order, stops at the first failure, returns per-step results, and rejects commands outside the allow-list; gating when the world id does not match.
+- **GoogleTests (C++):** the bridge handler sends steps in order, stops at the first failure, returns per-step results, and rejects commands the game does not list (amended 2026-12-04, PD-015); gating when the world id does not match.
 - **E2E:** stub game with fixture history; clicking an event sends the expected command sequence; loading a different world's file disables the controls; a stub that rejects a step shows the toast.
 
 ## Binding Decisions
@@ -118,7 +121,7 @@ Channel `[EDITOR] T1`. Logged: each plan with its steps, step failures, gate tra
 |---|---|---|
 | CoW AD-002 | Four-tier placement | All code in `Cluiche/CoW/Editor/WorldSimInspector/` |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` |
-| Tool tiers (Inspector) | Inspector reads a live game; it does not tune it | Allow-list of navigation commands plus recording config (`track`/`untrack`), which affects observation, not simulation (AC 11; amended 2026-10-20) |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | Navigation set plus any listed shared command; destructive ones confirm (AC 11). Replaces the old "reads, does not tune" row |
 | UI/business separation | Typed model first; UI depends only on it | `navigation.ts` owns commands; views never build them |
 | Editor actions via DiaAPI | Actions are DiaAPI commands | Every step is a `cells.*` command from DiaCellLayers / DiaCellHistory; `cells.select.cells` is a new one requested of DiaCellLayers (Dependencies) |
 
@@ -145,7 +148,7 @@ No conflicts.
 1. **Batch apply.** Whether DiaCellLayers can apply a navigation plan in one frame so the game never renders a half-navigated state. Request only; not a blocker.
 2. **Cap value.** The accepted-cell limit is DiaCellLayers' to set; T-1 needs only to show "Selected N of M". Check the number once Feature 2 is specced.
 
-## Allow-list amendment (2026-11-16)
+## Allow-list amendment (2026-11-16; superseded in part 2026-12-04, PD-015)
 
 The bridge allow-list (AC 11) is one shared list, and the features that use it are:
 
@@ -153,9 +156,9 @@ The bridge allow-list (AC 11) is one shared list, and the features that use it a
 |---|---|---|
 | The navigation table above, plus `cells.history.track` / `untrack` | commands | this feature |
 | `cells.snapshot.list`, `cells.snapshot.take`, `cells.snapshot.delete`, `cells.snapshot.restore`, `cells.history.snapshot`, `cells.history.status` | commands and queries | Feature 7 (`snapshots-and-compare.md`) |
-| `cow.s25.report` | query only | Feature 9 (`s25-checks-panel.md`) |
+| `cow.weathertestbed.report` | query only | Feature 9 (`s25-checks-panel.md`) |
 
-AC 11 now reads: nothing outside this table can be sent through the bridge, and unlisted names are rejected by the C++ handler. Take, delete, restore, track and untrack are gated like navigation (live and world match). `cow.s25.run`, `cow.s25.baseline` and `cow.s25.livesmoke` are explicitly **not** on the list (the Inspector tier rules out sim control).
+AC 11 (amended 2026-12-04, PD-015) now reads: any command the game lists through `list_commands` may be sent; destructive ones confirm. The table above shows which features use the bridge, not a closed list. Take, delete, restore, track and untrack are gated like navigation (live and world match). `cow.weathertestbed.run`, `cow.weathertestbed.baseline` and `cow.weathertestbed.livesmoke` are no longer barred by the tier rule; those in-stage S-2.5 run commands are being replaced by GoogleTests anyway, so the Inspector does not build UI for them.
 
 ## Status
 

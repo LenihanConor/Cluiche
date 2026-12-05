@@ -54,7 +54,7 @@
                     "type_id": "WorldGenerationModule",
                     "stages": [
                         "S1WorldGenerationTestbedStage",
-                        "WeatherDemo"
+                        "WeatherTestbed"
                     ],
                     "dependencies": [
                         "MessageBusHostModule",
@@ -73,7 +73,7 @@
                     "type_id": "CellLayersModule",
                     "stages": [
                         "S1WorldGenerationTestbedStage",
-                        "WeatherDemo"
+                        "WeatherTestbed"
                     ],
                     "dependencies": [],
                     "channels": [

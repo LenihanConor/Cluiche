@@ -9,6 +9,9 @@
 
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Testbeds load baked terrain-only world bundles and run them; the verdict is a `SLOW_` GoogleTest over a shared runner, not an in-stage job or live check lines; cards keep visualisation and debug controls only (see "Tool-tier amendment" at the end). Live-only cards (amended 2026-12-04, PD-015 live-only cards): the weather card is A4's and shows the running game only; the world, scenario and pack are chosen at launch. Audit (amended 2026-12-04, audit): S-2.5 hosts the A4 card plus the shared sections; its own world block, time block, health row, layer picker and cell inspector are removed in favour of `world`, `clock`, `health`, `viewer`, and the A4 card is slimmed (parameters, live pokes, wind overlay; baseline table and history hint row cut). Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html.
+**Mockup (audit 2026-12-04):** [mockups/s25-card.html](mockups/s25-card.html) is v5: the A4 Weather card holds only parameters and live pokes; shared sections are drawn by the host ([multi-panel-layout-v2.html](../f1-harness/mockups/multi-panel-layout-v2.html)). **Signed off by the user 2026-12-05.**  
+
 ## Summary
 
 S-2.5 is the testbed for CoW's **weather layer**. It loads an S-1 world and runs A4 alone on it: no ecology, no succession, no dragons. It proves that A4's patterns emerge (coastal rain, rain shadows, moving storms, seasons, spring floods, droughts, year-to-year variation) before A1 depends on them. S-3's Living mode isn't trusted until S-2.5 passes.
@@ -22,13 +25,13 @@ Terrain          S-1          live terrain editor
 
 A4's debug domain, seven scalar base layers plus the wind overlay (amended 2026-10-19, consistency pass; was "nine overlays"; product review), cell inspector, `cow.weather.*` commands, presets and 13-week history all belong to A4 (A4 Features 5 and 6). S-2.5 adds the stage, the curated worlds, the nine numeric checks, the headless runner and report, the guided walkthrough and the time-series graphs.
 
-**Checks are the verdict; overlays explain** (GDD AD-07). Each of the GDD's nine tests is a numeric predicate over A4's committed state. The same predicate runs in two places: in a **headless runner** that drives A4's pure simulation directly and produces the pass/fail report through DiaAutomation, and as a **live check line** in the stage while you watch the overlays.
+**Checks are the verdict; overlays explain** (GDD AD-07). Each of the GDD's nine tests is a numeric predicate over A4's committed state. The same predicate runs in two places: in a **headless runner** that drives A4's pure simulation directly and produces the pass/fail report through DiaAutomation, and as a **live check line** in the stage while you watch the overlays. (amended 2026-12-04, PD-015): the predicates still decide, but they are evaluated by a `SLOW_` GoogleTest over the shared world-sim runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)), not by an in-stage runner job and not as live check lines in the card. DiaAutomation is no longer the verdict path.
 
 ## Goals
 
 1. **Prove A4 in isolation.** The GDD's Tests 1–9 run as numeric checks and produce a pass/fail report. A hard fail names the A4 TechSpec section to reopen.
 2. **Understand weather.** Every weather field can be seen on the map, inspected per cell, stepped back through 13 weeks and graphed over the year, on a known world.
-3. **Fast, repeatable verdicts.** The headless runner finishes a full test plan in seconds and needs no rendering, so it runs in automation and on every A4 change.
+3. **Fast, repeatable verdicts.** The headless runner finishes a full test plan in seconds and needs no rendering, so it runs in automation and on every A4 change. (amended 2026-12-04, PD-015): by the `SLOW_` GoogleTest, not in-stage.
 4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD doesn't state are recorded on the first run and frozen as a baseline (GDD AD-06). A magnitude miss goes to the user, not straight to an A4 reopen.
 5. **Shared guided scenarios.** The walkthrough format is shared with S-3, so both testbeds teach their layer the same way.
 
@@ -47,39 +50,39 @@ A4's debug domain, seven scalar base layers plus the wind overlay (amended 2026-
 
 ### Placement
 
-**Feature-local** (AD-002): the stage, the checks, the runner and the graphs live with the testbed, in `Cluiche/CoW/Modules/` (with `S25` prefixes) and `Cluiche/Assets/CoW/Stages/S25WeatherPatterns/`. The **scenario format, loader and check-line panel are CoW-Shared** (`Cluiche/CoW/Shared/Scenarios/`), because S-3 uses them too. S-2.5 builds them first (Feature 4).
+**Feature-local** (AD-002): the stage, the checks, the runner and the graphs live with the testbed, in `Cluiche/CoW/Modules/` (with `WeatherTestbed` prefixes) and `Cluiche/Assets/CoW/Stages/WeatherTestbed/`. The **scenario format, loader and check-line panel are CoW-Shared** (`Cluiche/CoW/Shared/Scenarios/`), because S-3 uses them too. S-2.5 builds them first (Feature 4).
 
 ```
-SimPU (S25WeatherPatterns stage)
+SimPU (WeatherTestbed stage)
   ├─ WorldGenerationModule     loads the stage's world (SD-S1-010: preset + seed)
   ├─ GameSpeedControllerModule, RandomStreamModule
   ├─ WorldStepModule           order ["weather"], synchronous by default, live Sync/Deferred switch (Feature 1, 2026-11-16)
   ├─ WeatherModule             A4 stage, tracked-layer history block, table baseline (no A1), WeatherDebugDomain
-  └─ S25WeatherModule          world picker, live check lines, run controls, graphs, S25 panel card
-                               └─ S25HeadlessRunner (worker job; its own WeatherSimulation)
+  └─ WeatherTestbedModule          world picker (amended 2026-12-04, PD-015 live-only cards: removed; the world is a launch preset), live check lines, run controls, graphs, WeatherTestbed panel card (amended 2026-12-04, PD-015): no live check lines or run controls; the card is visualisation and debug controls.
+                               └─ WeatherTestbedHeadlessRunner (worker job; its own WeatherSimulation)
 ```
 
 No `EcologyModule`, `SuccessionModule` or `SaveLoadModule` in this stage. A4 falls back to `TableBiomeSeasonalBaseline` and reports Degraded health for the baseline. That's expected here, and the panel says so.
 
 ### Worlds
 
-The stage ships **curated S-1 worlds as preset + seed** (SD-S1-010). They're picked by hand once S-1 runs, and each test names the world it uses:
+The stage ships **curated S-1 worlds as preset + seed** (SD-S1-010). They're picked by hand once S-1 runs, and each test names the world it uses: (amended 2026-12-04, PD-015): superseded. The stage loads the shared baked terrain-only `.cowworld` bundles `coast_range` and `dry_interior` (renamed from `weather_testbed_coast_range` / `weather_testbed_dry_interior`) from `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded.
 
 | World | Must contain | Used by |
 |-------|--------------|---------|
-| `s25_coast_range` | an ocean coast, coastal lowlands, a mountain range crossing the prevailing wind, lowlands downstream of the range | Tests 1, 2, 3, 4, 5, 8, 9 |
-| `s25_dry_interior` | an inland region whose farthest cells are ≥ 8 cells from any water source | Tests 6, 7 |
+| `weather_testbed_coast_range` | an ocean coast, coastal lowlands, a mountain range crossing the prevailing wind, lowlands downstream of the range | Tests 1, 2, 3, 4, 5, 8, 9 |
+| `weather_testbed_dry_interior` | an inland region whose farthest cells are ≥ 8 cells from any water source | Tests 6, 7 |
 
-**World-shape prechecks.** Each world has a precheck that confirms it still has its features: for example, a cell band at distance ≥ 8 from water, or a windward/leeward cell pair across a ridge above a set elevation. A precheck runs before the tests that use the world. If it fails, the report says **invalid world** (re-pick the seed, since S-1 has changed), not an A4 fail.
+**World-shape prechecks.** Each world has a precheck that confirms it still has its features: for example, a cell band at distance ≥ 8 from water, or a windward/leeward cell pair across a ridge above a set elevation. A precheck runs before the tests that use the world. If it fails, the report says **invalid world** (re-pick the seed, since S-1 has changed), not an A4 fail. (amended 2026-12-04, PD-015): superseded. The shape prechecks run once, at bake time; there is no per-load precheck and no "invalid world, re-pick the seed". A re-bake is explicit and reviewed.
 
-The panel's world picker also lists other S-1 presets and `.wld.json` files, for looking around. Checks run on any world, but only the curated worlds give a verdict.
+The panel's world picker also lists other S-1 presets and `.wld.json` files, for looking around. Checks run on any world, but only the curated worlds give a verdict. (amended 2026-12-04, PD-015): the picker lists bundles; "only the curated worlds give a verdict" is gone (a stage run never gives a verdict). (amended 2026-12-04, PD-015 live-only cards): the picker leaves the card too; the bundle is chosen at launch (Stage Catalogue launch preset or `.diastage` `world_bundle`), or from the editor by "Open in testbed with this bundle".
 
 ### Checks
 
-A check is a named C++ predicate over A4's committed state and the world. Checks are pure (no module access) and live in `S25WeatherChecks`:
+A check is a named C++ predicate over A4's committed state and the world. Checks are pure (no module access) and live in `WeatherTestbedWeatherChecks`:
 
 ```cpp
-namespace CoW::S25 {
+namespace CoW::WeatherTestbed {
     enum class CheckKind : uint8_t { Hard, Default };   // GDD AD-06
 
     struct CheckResult {
@@ -118,22 +121,22 @@ namespace CoW::S25 {
 
 "Smoothly" (Test 4) means the 52-week temperature curve has no more than two direction changes, after a 3-week moving mean.
 
-**Baseline.** `Stages/S25WeatherPatterns/baseline.json` holds the frozen default magnitudes, one value per check per world. `cow.s25.baseline.record` writes it from the latest report and refuses to overwrite an existing value without `force`. Once a value is frozen, later runs compare against it (within ±10% relative) rather than the GDD default. **Re-record needed (aligned to locked GDD 2026-11-17, CHANGE-048):** A4's evaporation now reads A5's `open_water` and `surface_wetness`. With A5 absent, as in S-2.5, `open_water` falls back to the static `water_source` flag and `surface_wetness` is 0, so the old A4 magnitudes no longer match. A5 also lowers `SOIL_WETNESS_WEIGHT` to 0.25 so A4's land evaporation stays near its S-2.5 tuning, and A4 gained influences and climate cycles. Any baseline recorded before this change is stale. Re-record with `cow.s25.baseline.record force` under the new A4. With all climate cycles off, Tests 1-9 match the re-recorded baselines. A miss is reported as a **magnitude miss**, not a fail. The baseline is committed to the repo, so a change in it shows up in review.
+**Baseline.** `Stages/WeatherTestbed/baseline.json` holds the frozen default magnitudes, one value per check per world. `cow.weathertestbed.baseline.record` writes it from the latest report and refuses to overwrite an existing value without `force`. Once a value is frozen, later runs compare against it (within ±10% relative) rather than the GDD default. **Re-record needed (aligned to locked GDD 2026-11-17, CHANGE-048):** A4's evaporation now reads A5's `open_water` and `surface_wetness`. With A5 absent, as in S-2.5, `open_water` falls back to the static `water_source` flag and `surface_wetness` is 0, so the old A4 magnitudes no longer match. A5 also lowers `SOIL_WETNESS_WEIGHT` to 0.25 so A4's land evaporation stays near its S-2.5 tuning, and A4 gained influences and climate cycles. Any baseline recorded before this change is stale. Re-record with `cow.weathertestbed.baseline.record force` under the new A4. With all climate cycles off, Tests 1-9 match the re-recorded baselines. A miss is reported as a **magnitude miss**, not a fail. The baseline is committed to the repo, so a change in it shows up in review.
 
 ### Headless runner
 
-`S25HeadlessRunner` drives A4's pure `WeatherSimulation` directly, on a worker job, without `SimulationTick`, rendering or the bus. It uses the same initialise → spin-up → step-by-season sequence as `WeatherModule`, through a pure `WeatherRunner` that A4 exposes (see Amendments). So the runner can't drift from the live module. A short live-vs-runner comparison is an integration test.
+`WeatherTestbedHeadlessRunner` drives A4's pure `WeatherSimulation` directly, on a worker job, without `SimulationTick`, rendering or the bus. It uses the same initialise → spin-up → step-by-season sequence as `WeatherModule`, through a pure `WeatherRunner` that A4 exposes (see Amendments). So the runner can't drift from the live module. A short live-vs-runner comparison is an integration test. (amended 2026-12-04, PD-015): the worker job, progress and cancel move out of the stage; the pure runner pieces the GoogleTest needs are kept in the shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)).
 
 - **Test plan (superseded by `headless-runner.md`'s ten-run table, 2026-11-16).** Originally: one run per test setup: a 52-week run per world, a 4-year run for Test 7, two determinism runs (Test 9, with different executor range counts, which is stronger than two identical runs), and an `edge_inflow` on/off pair (Test 8). Scenario setup (presets, forcings, wind overrides) is applied through **A4's command executor bound to the runner's own simulation** (see Amendments), so a scenario means the same thing live and headless.
-- **Performance (amended 2026-11-16, Feature 3).** Report only, never a verdict input (deviation D-3.1). Headless: a 52-week run, spin-up included, at Small is compared with 5 s; step CPU with A4's gate (Small 4.2, Standard 6.3, Large 10 ms). The two exclusive performance runs (P1 Small, P2 Large) run last. The live smoke at Fastest is informational (`cow.s25.livesmoke`). Details and the full run table: `headless-runner.md`.
-- **Report.** `out/CoW/s25/report_<world>_<seed>.json` (PD-009) has one `CheckResult` per check, the world precheck results, the performance numbers, and the edge-case coverage table. A hard fail carries the A4 TechSpec section named in the GDD test.
-- **Edge cases.** `Stages/S25WeatherPatterns/edge_cases.json` maps each of A4's 20 edge cases (`A4_EdgeCaseMatrix.md`) either to the scenario that exercises it or to `untested` with a reason. The report lists both, so nothing is silently skipped.
-- **Automation.** DiaAutomation triggers `cow.s25.run` and reads the result, following F-2's pattern: the module runs the plan, and DiaAutomation is the trigger and readout.
+- **Performance (amended 2026-11-16, Feature 3).** Report only, never a verdict input (deviation D-3.1). Headless: a 52-week run, spin-up included, at Small is compared with 5 s; step CPU with A4's gate (Small 4.2, Standard 6.3, Large 10 ms). The two exclusive performance runs (P1 Small, P2 Large) run last. The live smoke at Fastest is informational (`cow.weathertestbed.livesmoke`). Details and the full run table: `headless-runner.md`.
+- **Report.** `out/CoW/weather_testbed/report_<world>_<seed>.json` (PD-009) has one `CheckResult` per check, the world precheck results, the performance numbers, and the edge-case coverage table. A hard fail carries the A4 TechSpec section named in the GDD test.
+- **Edge cases.** `Stages/WeatherTestbed/edge_cases.json` maps each of A4's 20 edge cases (`A4_EdgeCaseMatrix.md`) either to the scenario that exercises it or to `untested` with a reason. The report lists both, so nothing is silently skipped.
+- **Automation.** DiaAutomation triggers `cow.weathertestbed.run` and reads the result, following F-2's pattern: the module runs the plan, and DiaAutomation is the trigger and readout. (amended 2026-12-04, PD-015): superseded. `cow.weathertestbed.run` and the DiaAutomation verdict readout are removed; the `SLOW_` GoogleTest is the verdict path.
 - It shows progress in the panel and can be cancelled.
 
 ### Live check lines
 
-In the stage, `S25WeatherModule` evaluates the active scenario's checks after each committed week (on `WeatherUpdated`, from A4's snapshot) and shows them as pass/fail lines in the panel. Live checks that need a whole year (Tests 4, 5, 7) show "pending" until enough weeks have run. Live lines help you understand a result. The report is the verdict.
+In the stage, `WeatherTestbedModule` evaluates the active scenario's checks after each committed week (on `WeatherUpdated`, from A4's snapshot) and shows them as pass/fail lines in the panel. Live checks that need a whole year (Tests 4, 5, 7) show "pending" until enough weeks have run. Live lines help you understand a result. The report is the verdict. (amended 2026-12-04, PD-015): superseded. The card no longer shows pass/fail check lines; the same predicates are evaluated by the GoogleTest. The 65-week ring stays only if the card still needs it for a watch readout (Open Design Question A).
 
 ### Scenarios and walkthrough (CoW-Shared)
 
@@ -141,18 +144,18 @@ The scenario format S-3 designed becomes CoW-Shared, with one addition: walkthro
 
 ```json
 { "format": "cow.scenario", "version": 1,
-  "id": "s25_rain_shadow", "world": "s25_coast_range",
+  "id": "weather_testbed_rain_shadow", "world": "weather_testbed_coast_range",
   "setup":   ["cow.weather.load_preset name=rain_shadow"],
   "watch":   "The range blocks the prevailing wind. Rain falls on the windward slope; the leeward side stays dry.",
-  "checks":  ["s25.t2.shadow_present", "s25.t2.windward_gt_leeward"],
+  "checks":  ["weather_testbed.t2.shadow_present", "weather_testbed.t2.windward_gt_leeward"],
   "walkthrough": [
       { "overlays": ["wind"],          "text": "Find the prevailing wind and the range across it." },
-      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "s25.t2.windward_gt_leeward" },
+      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "weather_testbed.t2.windward_gt_leeward" },
       { "overlays": ["water_to_ground"], "text": "The shadow persists in the weekly water reaching the ground." } ] }
 ```
 
 - **Setup** is a list of DiaAPI commands, so a scenario does nothing the panel can't (feedback: editor actions are DiaAPI commands).
-- **Checks** are names registered by the hosting testbed (S-2.5 registers its `s25.*` checks; S-3 registers its own). **Validation and vocabulary (amended 2026-10-20, T-2 Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the T-2 scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. **Ownership (decided 2026-11-16): S-2.5 Feature 4 builds `ScenarioValidator`** (its loader is the first consumer); the rule table is the contract in T-2 `scenario-editor.md`. S-3 and T-2 Feature 5 consume it; neither builds it.
+- **Checks** are names registered by the hosting testbed (S-2.5 registers its `weather_testbed.*` checks; S-3 registers its own). **Validation and vocabulary (amended 2026-10-20, T-2 Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the T-2 scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. **Ownership (decided 2026-11-16): S-2.5 Feature 4 builds `ScenarioValidator`** (its loader is the first consumer); the rule table is the contract in T-2 `scenario-editor.md`. S-3 and T-2 Feature 5 consume it; neither builds it.
 - **Walkthrough** steps switch overlays on (A4's overlay toggles, through commands), show the text, and pin one check line next to the overlay. `cow.scenario.walk next|prev` steps through them.
 - The loader validates on load: unknown commands, unknown checks and unknown overlays are rejected with the file and line.
 
@@ -160,7 +163,7 @@ S-2.5 ships nine scenarios (one per test) plus the five presets as guided setups
 
 ### Time-series graphs
 
-**Amended 2026-11-16 (Feature 5, `time-series-graphs.md`):** there is **no in-game graph panel** and no S-2.5 aggregate ring. The series are DiaCellHistory aggregates (every weather layer, `world` plus S-1 region groups, whole run), exported from the S25 card or by each headless run as `dia.cell_history`, and drawn in the Inspector (T-1 Feature 7, proposed). Resolved Decision 7 (graph panel starts feature-local) is moot.
+**Amended 2026-11-16 (Feature 5, `time-series-graphs.md`):** there is **no in-game graph panel** and no S-2.5 aggregate ring. The series are DiaCellHistory aggregates (every weather layer, `world` plus S-1 region groups, whole run), exported from the WeatherTestbed card or by each headless run as `dia.cell_history`, and drawn in the Inspector (T-1 Feature 7, proposed). Resolved Decision 7 (graph panel starts feature-local) is moot.
 
 ### Click-to-inspect, step-back, boundary toggle
 
@@ -173,31 +176,31 @@ All three are A4's tools wired to the stage:
 
 ### Stage
 
-`Cluiche/Assets/CoW/Stages/S25WeatherPatterns/s25_weather_patterns.diastage`, launched from F-1's debug menu. It holds the default world (`s25_coast_range` as preset + seed, or may accept a `world_bundle` with terrain only; amended 2026-10-19, F-3 World Assets), the scenario list and the A4 module config (parameters file, `spinup_weeks`, tracked-layer `history` block; `history_weeks` was removed from A4, 2026-11-13). Feature 1 details: `stage-and-world.md`.
+`Cluiche/Assets/CoW/Stages/WeatherTestbed/weather_testbed.diastage`, launched from F-1's debug menu. It holds the default world (`weather_testbed_coast_range` as preset + seed, or may accept a `world_bundle` with terrain only; amended 2026-10-19, F-3 World Assets), the scenario list and the A4 module config (parameters file, `spinup_weeks`, tracked-layer `history` block; `history_weeks` was removed from A4, 2026-11-13). Feature 1 details: `stage-and-world.md`.
 
 ### Module
 
 ```cpp
-namespace CoW::S25 {
-    class S25WeatherChecks {                         // pure; one function per named check
+namespace CoW::WeatherTestbed {
+    class WeatherTestbedWeatherChecks {                         // pure; one function per named check
     public:
         static void RegisterAll(CoW::Scenarios::CheckRegistry& registry);
     };
 
-    struct S25RunParams  { Dia::Core::StringCRC world; uint32_t seed; bool recordBaseline; };
-    struct S25RunReport  { DynamicArrayC<CheckResult> checks; /* prechecks, perf, edge-case coverage */ };
+    struct WeatherTestbedRunParams  { Dia::Core::StringCRC world; uint32_t seed; bool recordBaseline; };
+    struct WeatherTestbedRunReport  { DynamicArrayC<CheckResult> checks; /* prechecks, perf, edge-case coverage */ };
 
-    class S25HeadlessRunner {
+    class WeatherTestbedHeadlessRunner {
     public:
-        S25RunHandle Start(const S25RunParams& params);   // worker job; progress + cancel
+        WeatherTestbedRunHandle Start(const WeatherTestbedRunParams& params);   // worker job; progress + cancel
     };
 
-    class S25WeatherModule : public Dia::ApplicationFlow::SimModule {
+    class WeatherTestbedModule : public Dia::ApplicationFlow::SimModule {
     public:
         void LoadWorld(Dia::Core::StringCRC world);
         void RunScenario(Dia::Core::StringCRC id);
         const DynamicArrayC<CheckResult>& GetLiveChecks() const;
-        S25RunHandle StartRun(const S25RunParams& params);
+        WeatherTestbedRunHandle StartRun(const WeatherTestbedRunParams& params);
     };
 }
 
@@ -210,15 +213,15 @@ namespace CoW::Scenarios {                           // CoW-Shared, also used by
 
 ### Commands (DiaAPI)
 
-`cow.s25.world.load`, `cow.worldgen.set_size <Small|Standard|Large>` (amended 2026-10-19, consistency pass; S-1 owns world size), `cow.s25.run` (headless plan; `world=`, `seed=`, `size=`), `cow.s25.run.cancel`, `cow.s25.report`, `cow.s25.baseline.record [force]`, `cow.s25.livesmoke`. CoW-Shared: `cow.scenario.list`, `cow.scenario.run`, `cow.scenario.walk next|prev`. The S25 panel card calls the same commands. All weather tools are A4's `cow.weather.*`.
+`cow.weathertestbed.world.load`, `cow.worldgen.set_size <Small|Standard|Large>` (amended 2026-10-19, consistency pass; S-1 owns world size), `cow.weathertestbed.run` (headless plan; `world=`, `seed=`, `size=`), `cow.weathertestbed.run.cancel`, `cow.weathertestbed.report`, `cow.weathertestbed.baseline.record [force]`, `cow.weathertestbed.livesmoke`. CoW-Shared: `cow.scenario.list`, `cow.scenario.run`, `cow.scenario.walk next|prev`. The WeatherTestbed panel card calls the same commands. All weather tools are A4's `cow.weather.*`. (amended 2026-12-04, PD-015): `cow.weathertestbed.run`, `cow.weathertestbed.run.cancel`, `cow.weathertestbed.report` and `cow.weathertestbed.baseline.record` are removed from the stage; `cow.weathertestbed.world.load` takes a bundle id. `cow.weathertestbed.livesmoke` stays only if it is a shared command a debug menu can trigger.
 
 ## Features
 
 | # | Feature | Description | Spec | Status |
 |---|---------|-------------|------|--------|
-| 1 | Stage & World | `.diastage`, F-1 menu entry, `S25WeatherModule`, world load and picker (SD-S1-010), size picker via `cow.worldgen.set_size` (Small/Standard/Large; amended 2026-10-19, product review; amended 2026-10-19, consistency pass), the two curated worlds + prechecks, A4 hosting (history 13, table baseline), time controls, step-back button, click-to-inspect wiring, boundary switch, S25 panel card. HTML mockup of the S25 card + A4 tools first | @docs/specs/applications/cow/systems/s25-weatherpatterns/stage-and-world.md | Approved |
+| 1 | Stage & World | `.diastage`, F-1 menu entry, `WeatherTestbedModule`, world load and picker (SD-S1-010), size picker via `cow.worldgen.set_size` (Small/Standard/Large; amended 2026-10-19, product review; amended 2026-10-19, consistency pass), the two curated worlds + prechecks, A4 hosting (history 13, table baseline), time controls, step-back button, click-to-inspect wiring, boundary switch, WeatherTestbed panel card. HTML mockup of the WeatherTestbed card + A4 tools first | @docs/specs/applications/cow/systems/s25-weatherpatterns/stage-and-world.md | Approved | (amended 2026-12-04, PD-015): curated worlds, prechecks and scout dropped; the row is bundle loading, picker, time controls and the card.
 | 2 | Weather Checks | Pure helpers (season table, distance fields, storm tracker, dry spells, aggregates), the nine tests as named `Hard`/`Default` checks, baseline file record/compare. TDD over hand-built hex terrain with known answers | @docs/specs/applications/cow/systems/s25-weatherpatterns/weather-checks.md | Approved |
-| 3 | Headless Runner & Report | `S25HeadlessRunner` on A4's `WeatherRunner` + command executor, the test plan, worker job with progress and cancel, report JSON, edge-case coverage table, headless and live-smoke performance, DiaAutomation trigger and readout, live-vs-runner integration test | @docs/specs/applications/cow/systems/s25-weatherpatterns/headless-runner.md | Approved |
+| 3 | Headless Runner & Report | `WeatherTestbedHeadlessRunner` on A4's `WeatherRunner` + command executor, the test plan, worker job with progress and cancel, report JSON, edge-case coverage table, headless and live-smoke performance, DiaAutomation trigger and readout, live-vs-runner integration test | @docs/specs/applications/cow/systems/s25-weatherpatterns/headless-runner.md | Approved | (amended 2026-12-04, PD-015): reduced to the pure runner pieces plus the `SLOW_` GoogleTest; worker job, cancel, DiaAutomation trigger and the stage commands dropped.
 | 4 | Scenarios & Walkthrough (CoW-Shared) | Scenario format + loader + validator, `CheckRegistry`, check-line panel, walkthrough steps and `cow.scenario.*`; the nine S-2.5 scenarios and the five preset setups. S-3 Feature 3 consumes it | @docs/specs/applications/cow/systems/s25-weatherpatterns/scenarios-and-walkthrough.md | Approved |
 | 5 | Time-Series Graphs | Weekly aggregate ring (global + per region, 4 years), panel line graphs with season bands, step-back trim | @docs/specs/applications/cow/systems/s25-weatherpatterns/time-series-graphs.md | Approved |
 
@@ -228,9 +231,9 @@ namespace CoW::Scenarios {                           // CoW-Shared, also used by
 
 | ID | Decision | How it applies |
 |----|----------|----------------|
-| PD-002 | ProcessingUnit/Phase/Module architecture | `S25WeatherModule` is a SimModule on SimPU, and game logic stays on SimPU. It reaches A4 and S-1 through `ModuleRef`. The runner owns its own `WeatherSimulation`, not the module's |
+| PD-002 | ProcessingUnit/Phase/Module architecture | `WeatherTestbedModule` is a SimModule on SimPU, and game logic stays on SimPU. It reaches A4 and S-1 through `ModuleRef`. The runner owns its own `WeatherSimulation`, not the module's |
 | PD-004 | No STL containers in public APIs | Check results, reports and aggregates use `DynamicArrayC` |
-| PD-009 | Non-binary output under `Cluiche/out/<AppName>/` | Reports go to `out/CoW/s25/` |
+| PD-009 | Non-binary output under `Cluiche/out/<AppName>/` | Reports go to `out/CoW/weather_testbed/` |
 | AD-002 | Four-tier dependency model | Stage, checks, runner and graphs are feature-local. The scenario format is CoW-Shared, since S-3 is a second consumer |
 | AD-003 | GDD owns design intent | Deviations from the GDD doc are listed below for the GDD session |
 | AD-005 | One stage per testbed | One stage. Worlds and scenarios are chosen from its panel |
@@ -240,7 +243,7 @@ namespace CoW::Scenarios {                           // CoW-Shared, also used by
 **A4 Weather** (CoW-owned, no AD-001 sign-off needed):
 1. **Pure `WeatherRunner`** in `CoW/Shared/Weather/`: initialise from a `WeatherTerrain`, spin up, then step N weeks with the season from the week. `WeatherModule` uses it, so the S-2.5 runner can't drift from the module.
 2. **The command executor binds to a `WeatherSimulation&`,** not to `WeatherModule`. The module binds it to its own simulation, and the runner binds a second instance to its own. This follows the typed command model rule (UI and scripts call the same model).
-3. **Preset worlds:** A4 Feature 6's "fixed preset world" is S-2.5's `s25_coast_range` (preset + seed). A4's regression GoogleTests stay on hand-built terrain.
+3. **Preset worlds:** A4 Feature 6's "fixed preset world" is S-2.5's `weather_testbed_coast_range` (preset + seed). A4's regression GoogleTests stay on hand-built terrain.
 4. Update the Testbed host section: S-2.5 is specced, the walkthrough is numeric-backed (not visual), and the deviation-7 `year_quality` note is closed by CHANGE-038/042.
 
 **S-3 Ecology:** Feature 3 uses the CoW-Shared scenario format from S-2.5 Feature 4 rather than defining its own.
@@ -251,7 +254,7 @@ For the GDD session (`cow-29`) to fold back into `S2.5_WeatherPatterns.md`:
 
 1. **The 52-week ≤ 5 s budget is measured headless at Small (amended 2026-10-19, product review).** GameSpeedController caps Fastest at one day per sim frame (30 days/s), so a live 52-week run takes at least 12.1 s. The live run at Fastest becomes a smoke test: about 12.1 s at Small, with no weekly tick above 4.2 ms.
 2. **Checks run headless for the verdict** and live as check lines, using the same predicates. This makes AD-07 concrete.
-3. **Test worlds are curated S-1 preset + seed worlds with shape prechecks.** A precheck failure means "invalid world", not an A4 fail. May also accept a `world_bundle` with terrain only (amended 2026-10-19, F-3 World Assets).
+3. **Test worlds are curated S-1 preset + seed worlds with shape prechecks.** A precheck failure means "invalid world", not an A4 fail. May also accept a `world_bundle` with terrain only (amended 2026-10-19, F-3 World Assets). (amended 2026-12-04, PD-015): superseded by shared baked terrain-only bundles with prechecks run once at bake time.
 4. **Command names follow the A4 spec (amended 2026-10-19, product review):** `cow.weather.reload` (the GDD says `reload_parameters`), plus A4's `load_preset`, `step_back` and `profile`.
 5. **"Smooth curve" (Test 4) is defined:** at most two direction changes in the 52-week temperature curve after a 3-week moving mean.
 6. **Test 9 uses two different executor range counts** for its two runs, which also proves A4's parallel bit-identity on a real world.
@@ -276,10 +279,10 @@ For the GDD session (`cow-29`) to fold back into `S2.5_WeatherPatterns.md`:
 
 ## Resolved Design Decisions
 
-1. **Checks run headless for the verdict and live for understanding** (2026-10-18).
+1. **Checks run headless for the verdict and live for understanding** (2026-10-18). (amended 2026-12-04, PD-015): now verdict in a `SLOW_` GoogleTest; live understanding is the overlays and history, not check lines. The "Rejected: GoogleTests only" line is reversed by PD-015.
    - Rejected: live stage only. Every check costs real frames, and a year is at least 12.1 s.
    - Rejected: GoogleTests only. That drifts from the GDD's DiaAutomation rule (AD-07).
-2. **Test worlds are curated S-1 preset + seed** (2026-10-18).
+2. **Test worlds are curated S-1 preset + seed** (2026-10-18). (amended 2026-12-04, PD-015): superseded (see deviation 3).
    - Rejected: exported `.wld.json` files. They go stale against S-1's format.
    - Rejected: any world with adaptive checks. Harder to write, and "no range found" is ambiguous.
 3. **Test 7 stays hard, and a fail goes to the user** (2026-10-18). A4 has no RNG, so after spin-up its year may settle into a repeating cycle and Test 7 would fail. If it does, that's an A4 finding for the user and the GDD session (add a forcing, accept periodic weather, or drop the test). S-2.5 doesn't invent variability.
@@ -289,7 +292,7 @@ For the GDD session (`cow-29`) to fold back into `S2.5_WeatherPatterns.md`:
    - Rejected: a live budget raised to about 13 s. That mostly measures the speed cap, not A4.
    - Rejected: a faster stage-only speed tier. It breaks GameSpeedController's one-day-per-frame rule.
 
-6. **Baseline tolerance is ±10% relative** (2026-10-18). A4 is deterministic, so a frozen value reproduces exactly until A4's code or parameters change, and then every value moves a little. Frozen values compare within ±10%. After an intended A4 change, re-record deliberately with `cow.s25.baseline.record force`.
+6. **Baseline tolerance is ±10% relative** (2026-10-18). A4 is deterministic, so a frozen value reproduces exactly until A4's code or parameters change, and then every value moves a little. Frozen values compare within ±10%. After an intended A4 change, re-record deliberately with `cow.weathertestbed.baseline.record force`.
 7. **The graph panel starts feature-local** (2026-10-18). A1 Feature 9 has its own rolling graph panel, recording per band and per cell, while S-2.5 records weekly per region. Whether to promote one CoW-Shared time-series widget is decided when A1 Feature 9 is specced.
 
 ## Open Design Questions
@@ -300,7 +303,7 @@ None at system level. Feature-level questions go in each feature spec.
 
 Found by the plan-writing pass; each item below **supersedes** any contradicting text above. Numbering is stable.
 
-1. Command names are Feature 3's (`cow.s25.run` with an `action`, `cow.s25.baseline`); the dotted forms `cow.s25.run.cancel` and `cow.s25.baseline.record` are superseded.
+1. Command names are Feature 3's (`cow.weathertestbed.run` with an `action`, `cow.weathertestbed.baseline`); the dotted forms `cow.weathertestbed.run.cancel` and `cow.weathertestbed.baseline.record` are superseded. (amended 2026-12-04, PD-015): all of `cow.weathertestbed.run/report/baseline` are removed.
 2. `CheckResult.measured` and `threshold` are `double`, and the result has a `state` and `reopenSection` (Feature 2).
 3. Mockups live in `s25-weatherpatterns/mockups/`.
 4. The check-engine inputs, `WorldInfo` and the headless-only flag are defined in Feature 2's amendments.
@@ -325,8 +328,27 @@ Applies A4's system amendment ([a4-weather](../a4-weather/a4-weather.md), World-
 
 Moved verbatim from the BACKLOG.md row "**#9** S-2.5 Weather Patterns" so the backlog row holds only what is open. Links below are relative to `docs/`.
 
-**Deliverable cell:** **Re-planned 2026-11-18 (world-sim review):** the headless-runner, stage-and-world and scenarios plans are rebuilt (`cow.weather.params`, Failing health, the sidecar path, `CellSelectorSet`). **Spec Approved 2026-10-18; no plan or code yet:** [s25-weatherpatterns.md](specs/applications/cow/systems/s25-weatherpatterns/s25-weatherpatterns.md). The weather layer's tool: A4 alone on two curated S-1 worlds (`s25_coast_range`, `s25_dry_interior`, preset + seed with shape prechecks). The GDD's 9 tests are numeric Hard/Default checks, run headless for the verdict (report JSON via DiaAutomation) and live as check lines; default magnitudes freeze into `baseline.json` (±10%). Hosts A4's overlays, inspector, `cow.weather.*`, presets, 13-week step-back and the `edge_inflow` toggle. 5 features: (1) Stage & World, (2) Weather Checks, (3) Headless Runner & Report, (4) Scenarios & Walkthrough (CoW-Shared, S-3 reuses it), (5) Time-Series Graphs. Perf: weekly tick ≤ 16 ms on Small; 52 weeks ≤ 5 s headless (live Fastest is ≥ 12.1 s by the speed cap, so it's a smoke test). **Feature 2 can start once A4 Feature 1 exists.** **Updated 2026-10-20 (world-sim review):** three sizes via `cow.worldgen.set_size` (Small default, one Large headless run); hosts the shared DiaCellLayers picker + timeline (hotkeys from the layer schema, Snow = K); step-back and aggregate rings move to DiaCellHistory (A4 Feature 5 removes the interim `WeatherHistory`); scenarios become `.scenario.json` with the `cow.scenario` envelope; `S25` log channel; honours the S-3.5 launch-out session hint. Amended A4 (pure `WeatherRunner`, command executor bound to a simulation, preset world) and S-3 Feature 3. 7 GDD deviations folded back and re-locked 2026-10-18 (CHANGE-043)
+**Deliverable cell:** **Re-planned 2026-11-18 (world-sim review):** the headless-runner, stage-and-world and scenarios plans are rebuilt (`cow.weather.params`, Failing health, the sidecar path, `CellSelectorSet`). **Spec Approved 2026-10-18; no plan or code yet:** [s25-weatherpatterns.md](specs/applications/cow/systems/s25-weatherpatterns/s25-weatherpatterns.md). The weather layer's tool: A4 alone on two curated S-1 worlds (`weather_testbed_coast_range`, `weather_testbed_dry_interior`, preset + seed with shape prechecks). The GDD's 9 tests are numeric Hard/Default checks, run headless for the verdict (report JSON via DiaAutomation) and live as check lines; default magnitudes freeze into `baseline.json` (±10%). Hosts A4's overlays, inspector, `cow.weather.*`, presets, 13-week step-back and the `edge_inflow` toggle. 5 features: (1) Stage & World, (2) Weather Checks, (3) Headless Runner & Report, (4) Scenarios & Walkthrough (CoW-Shared, S-3 reuses it), (5) Time-Series Graphs. Perf: weekly tick ≤ 16 ms on Small; 52 weeks ≤ 5 s headless (live Fastest is ≥ 12.1 s by the speed cap, so it's a smoke test). **Feature 2 can start once A4 Feature 1 exists.** **Updated 2026-10-20 (world-sim review):** three sizes via `cow.worldgen.set_size` (Small default, one Large headless run); hosts the shared DiaCellLayers picker + timeline (hotkeys from the layer schema, Snow = K); step-back and aggregate rings move to DiaCellHistory (A4 Feature 5 removes the interim `WeatherHistory`); scenarios become `.scenario.json` with the `cow.scenario` envelope; `WeatherTestbed` log channel; honours the S-3.5 launch-out session hint. Amended A4 (pure `WeatherRunner`, command executor bound to a simulation, preset world) and S-3 Feature 3. 7 GDD deviations folded back and re-locked 2026-10-18 (CHANGE-043)
 
 **Spec / plan cell:** `S2.5_WeatherPatterns.md` Locked 2026-10-18
 
 **Depends On cell:** A4 Features 1–3, 5, 6 + amendments; S-1 Features 1 + 8 (9 soft); CellField (#14); F-1, GameSpeedController, DiaAutomation (Done) **World source (2026-11-12):** gets its world through the S-1 hand-off (SD-S1-010): set `preset` (+ `seed`, `size`) or `world_file` in the stage's `WorldGenerationModule` config, then use `IsReady(1)` or `WorldGenerationComplete`; `world_bundle` waits for F-3.
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes any contradicting text above. Research: `docs/research/tool_tiers_hexworld_worldsim/summary.md`.
+
+1. **No verdict in the stage.** The stage is a testbed with debug tools: it loads content and runs it. It does not author or judge it.
+2. **Verdicts are `SLOW_` GoogleTests** over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The nine checks stay as pure predicates (Feature 2); the test evaluates them, writes reports under `out/` (PD-009) and fails or warns by the verdict rule.
+3. **Worlds are baked bundles.** `coast_range` and `dry_interior`, terrain only, under `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded. Shape prechecks run once at bake time. The world scout and `weather_testbed_worlds.json` curated table are dropped.
+4. **The card keeps** layers, timeline and history, the inspector, A4 param sliders and the Sync/Deferred switch. Check lines, run controls and report buttons go. **Export history** may stay as a debug convenience writing to `out/` (generated output, not content); graphs over time belong in the Inspector (T-1).
+5. **Live-only cards (amended 2026-12-04, PD-015 live-only cards).** The weather debug card is A4's (`WeatherDebugDomain`) and works in any stage that runs A4, including the game. S-2.5 is a stage plus launch presets (world bundle, `scenario=<id>`) plus that card. The card shows the loaded world read-only (bundle id, size, hash), layers and overlays, click-a-cell values, live A4 sliders (ephemeral, with reset), live pokes (force storm, set wind, load weather preset, sim speed and time, year-step) and readouts. Moved out: the world and bundle picker (launch), history, scrub, graphs, compare and Export history (Inspector, T-1), the guided scenario section (launch `scenario=<id>`; the Inspector can trigger a scenario's setup commands), weather pack choice (Editor composes packs into bundles; the Inspector may swap one live with `cow.world.pack.load`), and saving tuned values (Editor, T-2). Item 4's "timeline and history" and "Export history" are superseded by this item.
+5a. **Shared sections (amended 2026-12-04, audit).** S-2.5 hosts the A4 card plus the shared `world`, `clock`, `health`, `viewer` sections; the card's own world, time and layer/inspector blocks are removed. See F-1 multi-panel-layout-v2.html.
+6. **Mockup.** `mockups/s25-card.html` must be redone to match before Feature 1 is approved for build. The HTML is not edited here. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the F-1 host v2), signed off by the user 2026-12-05.**
+
+### Open Design Questions (amendment)
+
+A. ~~**Does the card still need the live trace ring?**~~ **Resolved 2026-12-04: dropped.** Its only reader was the live check lines; the GoogleTests record their own trace from the runner, and history comes from DiaCellHistory.
+B. **Bundle size.** Resolved 2026-12-04: all three sizes as separate bundles, verdicts at Small. See Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+C. **Baseline file ownership.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 4)
+D. **Existing plans.** The `.plan.md` rows for the dropped work (scout, prechecks, `cow.weathertestbed.run`, check lines) need re-planning; not touched here.

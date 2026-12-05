@@ -7,17 +7,20 @@
 
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** The stage loads baked terrain-only bundles (`coast_range`, `dry_interior`) with prechecks run once at bake time; the scout, `weather_testbed_worlds.json` curated table, per-load prechecks and verdict-eligible flag are dropped; the card mockup must be redone before approval is relied on. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the stage is a stage plus launch presets (`world_bundle`, `scenario=<id>`) plus A4's own weather card; the WeatherTestbed card's world picker, scenario section, history and Export history leave it. Audit (amended 2026-12-04, audit): S-2.5 hosts the A4 card plus the shared sections; its own world block, time block, health row, layer picker and cell inspector are removed in favour of `world`, `clock`, `health`, `viewer`, and the A4 card is slimmed (parameters, live pokes, wind overlay; baseline table and history hint row cut). Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the F-1 host v2), awaiting user sign-off.**
+**Mockup (PD-015):** [mockups/s25-card.html](mockups/s25-card.html) v3 replaces the precheck and exploration states described below. re-cut to live-only (pending). Awaiting user sign-off.  
+
 ## Summary
 
-The S-2.5 stage: a `.diastage` and `.diaapp` that run A4 **alone** on a hand-chosen S-1 world, a minimal `S25WeatherModule` and its panel card, the two curated worlds with prechecks, a world and size picker, time controls including a single-week step, the A4 tools wired in (layer picker, timeline, step-back, click-to-inspect, boundary switch), and the F-1 menu entry. It contains no checks, no headless runner, no scenarios and no graphs: those are Features 2 to 5, which plug into the module this feature creates.
+The S-2.5 stage: a `.diastage` and `.diaapp` that run A4 **alone** on a hand-chosen S-1 world, a minimal `WeatherTestbedModule` and its panel card, the two curated worlds with prechecks, a world and size picker, time controls including a single-week step, the A4 tools wired in (layer picker, timeline, step-back, click-to-inspect, boundary switch), and the F-1 menu entry. It contains no checks, no headless runner, no scenarios and no graphs: those are Features 2 to 5, which plug into the module this feature creates.
 
 ## Goals
 
-1. Launch from F-1's debug menu into a stage that loads `s25_coast_range` at Small and shows A4's weather within seconds, with no ecology, succession or save module.
-2. The two curated worlds are named data (preset + seed + size), each with a **precheck** that says "invalid world" when S-1 has changed enough that the world lost the features its tests need.
+1. Launch from F-1's debug menu into a stage that loads `weather_testbed_coast_range` at Small and shows A4's weather within seconds, with no ecology, succession or save module.
+2. The two curated worlds are named data (preset + seed + size), each with a **precheck** that says "invalid world" when S-1 has changed enough that the world lost the features its tests need. (amended 2026-12-04, PD-015): now two baked bundles; shape prechecks run once at bake time, not on load.
 3. The stage runs the world step **synchronously** by default and can be switched to the **deferred** path live (decided 2026-11-16), so S-2.5 exercises both, with identical state per applied week.
 4. A single "step one week" control makes one week observable at a time.
-5. Every action on the S25 card is a registered command; the card posts the same commands.
+5. Every action on the WeatherTestbed card is a registered command; the card posts the same commands.
 6. The stage honours F-3's session hint so S-3.5's "Open in S-2.5" continues with the same world.
 
 ## Non-Goals
@@ -36,12 +39,12 @@ The S-2.5 stage: a `.diastage` and `.diaapp` that run A4 **alone** on a hand-cho
 Created with `/new-cow-stage`:
 
 ```
-Cluiche/Assets/CoW/Stages/S25WeatherPatterns/
-    s25_weather_patterns.diastage
-    misc/ApplicationFlow/s25_weather_patterns.diaapp
-    s25_worlds.json                      envelope "cow.s25_worlds", version 1 (curated world table)
-Cluiche/CoW/Modules/S25WeatherModule.h/.cpp        (S25 prefix, feature-local, AD-002)
-Cluiche/CoW/Shared/Weather/S25/S25WorldPrechecks.h/.cpp   (pure)
+Cluiche/Assets/CoW/Stages/WeatherTestbed/
+    weather_testbed.diastage
+    misc/ApplicationFlow/weather_testbed.diaapp
+    weather_testbed_worlds.json                      envelope "cow.weathertestbed_worlds", version 1 (curated world table)
+Cluiche/CoW/Modules/WeatherTestbedModule.h/.cpp        (WeatherTestbed prefix, feature-local, AD-002)
+Cluiche/CoW/Shared/Weather/WeatherTestbed/WeatherTestbedWorldPrechecks.h/.cpp   (pure)
 ```
 
 Registered in F-1's debug menu. `dia validate manifest` accepts the stage and module list.
@@ -50,12 +53,12 @@ Registered in F-1's debug menu. `dia validate manifest` accepts the stage and mo
 
 ```
 MessageBusHostModule, SimQueryHostModule, GameSpeedControllerModule, RandomStreamModule,
-WorldGenerationModule            (config: preset + seed + size from s25_worlds.json default)
+WorldGenerationModule            (config: preset + seed + size from weather_testbed_worlds.json default)
 CellLayersModule, CellHistoryModule, HistoryDriverModule (soft; absent until S-3.5 F1)
 DeferredStepModule
 WorldStepModule                  (config: order ["weather"], apply_after_steps 7, deferred false)
 WeatherModule                    (config: parameters file, spinup_weeks 52, history block, wind_overlay)
-S25WeatherModule
+WeatherTestbedModule
 ```
 
 `DeferredStepModule` is present even though the stage starts synchronous, because the live switch needs it. No `EcologyModule`, `SuccessionModule` or `SaveLoadModule`. A4 therefore uses its table baseline and reports **Degraded**; that is expected here, the card says "table baseline (no ecology), expected", and a Degraded health never fails a smoke run.
@@ -64,21 +67,21 @@ S25WeatherModule
 
 ### Worlds
 
-`s25_worlds.json`:
+`weather_testbed_worlds.json`:
 
 ```json
-{ "format": "cow.s25_worlds", "version": 1,
-  "default": "s25_coast_range",
+{ "format": "cow.weathertestbed_worlds", "version": 1,
+  "default": "weather_testbed_coast_range",
   "worlds": [
-    { "id": "s25_coast_range",  "preset": "<S-1 preset>", "seed": 0, "size": "Small",
+    { "id": "weather_testbed_coast_range",  "preset": "<S-1 preset>", "seed": 0, "size": "Small",
       "prechecks": ["ocean_present","coast_band","ridge_crosses_wind","lowlands_downstream"] },
-    { "id": "s25_dry_interior", "preset": "<S-1 preset>", "seed": 0, "size": "Small",
+    { "id": "weather_testbed_dry_interior", "preset": "<S-1 preset>", "seed": 0, "size": "Small",
       "prechecks": ["interior_far_from_water"] } ] }
 ```
 
-The preset names and seeds are filled in by the **world scout** task: a small pure tool (`S25WorldScout`, a test-time utility run through GoogleTests with `--filter=*Scout*` or a `dia` command, not shipped) that generates candidate seeds per S-1 preset, runs the prechecks and prints the passing ones with their margins. The user picks one per world from that list (a taste check) and the choice is recorded in this file. Picks are per **Small**; only Small has a verdict (system spec). Loading a curated world at another size via the size picker marks it **"exploration: no verdict"** on the card.
+The preset names and seeds are filled in by the **world scout** task: a small pure tool (`WeatherTestbedWorldScout`, a test-time utility run through GoogleTests with `--filter=*Scout*` or a `dia` command, not shipped) that generates candidate seeds per S-1 preset, runs the prechecks and prints the passing ones with their margins. The user picks one per world from that list (a taste check) and the choice is recorded in this file. Picks are per **Small**; only Small has a verdict (system spec). Loading a curated world at another size via the size picker marks it **"exploration: no verdict"** on the card. (amended 2026-12-04, PD-015): superseded. No scout, no preset + seed + size table; the worlds are shared bundles under `Cluiche/Assets/CoW/Global/Worlds/` with the terrain hash recorded.
 
-**Prechecks** (`S25WorldPrechecks`, pure, over a `WeatherTerrain`; thresholds are data in `s25_worlds.json`):
+**Prechecks** (`WeatherTestbedWorldPrechecks`, pure, over a `WeatherTerrain`; thresholds are data in `weather_testbed_worlds.json`): (amended 2026-12-04, PD-015): the predicates and their thresholds remain, but they run once at bake time as part of the shared bake (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), not here. Per-load "Prechecks run on `WorldGenerationComplete`" is removed.
 
 | Id | Passes when |
 |---|---|
@@ -90,23 +93,23 @@ The preset names and seeds are filled in by the **world scout** task: a small pu
 
 Distance comes from A4 Feature 6's `ComputeWaterDistance`. Each precheck returns pass/fail plus its **measured value and margin**, so a world that barely passes is visible. Prechecks run on `WorldGenerationComplete` and are cached with the world revision.
 
-### `S25WeatherModule`
+### `WeatherTestbedModule`
 
 A SimModule that owns the stage-level state and nothing else yet:
 
 ```cpp
-class S25WeatherModule : public Dia::ApplicationFlow::SimModule {
+class WeatherTestbedModule : public Dia::ApplicationFlow::SimModule {
 public:
-    bool LoadWorld(Dia::Core::StringCRC world);          // curated id; resolves to S-1 preset/seed/size and requests generation
+    bool LoadWorld(Dia::Core::StringCRC world);          // curated id; resolves to S-1 preset/seed/size and requests generation // (amended 2026-12-04, PD-015): a bundle id; loads the baked terrain, no generation
     const WorldStatus& GetWorldStatus() const;           // id, preset, seed, size, revision, prechecks, verdict-eligible flag
-    S25StepMode GetStepMode() const;                     // Sync | Deferred
+    WeatherTestbedStepMode GetStepMode() const;                     // Sync | Deferred
     // Features 2-5 attach their pieces here (checks, runner, scenarios, graphs).
 };
 ```
 
-- **World load** = set S-1's generation inputs (preset, seed, size) through S-1's commands and wait for `IsReady(revision)` / `WorldGenerationComplete`, per the S-1 hand-off (SD-S1-010). The module never touches `GetCurrentWorld()` beyond reading terrain for the prechecks.
-- **Size picker** calls `cow.worldgen.set_size <Small|Standard|Large>`; A4 re-spins itself (A4 Feature 3), the prechecks re-run, and the verdict-eligible flag is `size == Small && curated`.
-- **World picker** lists the curated worlds, other S-1 presets, and `.wld.json` files S-1 can load; a non-curated pick is "exploration: no verdict" and runs no prechecks. `world_bundle` (terrain only) joins when F-3 is built.
+- **World load** = set S-1's generation inputs (preset, seed, size) through S-1's commands and wait for `IsReady(revision)` / `WorldGenerationComplete`, per the S-1 hand-off (SD-S1-010). The module never touches `GetCurrentWorld()` beyond reading terrain for the prechecks. (amended 2026-12-04, PD-015): superseded. World load = load the bundle by id and wait for A4 to re-spin; no S-1 generation and no precheck.
+- **Size picker** calls `cow.worldgen.set_size <Small|Standard|Large>`; A4 re-spins itself (A4 Feature 3), the prechecks re-run, and the verdict-eligible flag is `size == Small && curated`. (amended 2026-12-04, PD-015): the size picker and "verdict-eligible" flag are dropped; size is the bundle's (Open Design Question 4). (amended 2026-12-04, PD-015 live-only cards): the card shows the size read-only.
+- **World picker** lists the curated worlds, other S-1 presets, and `.wld.json` files S-1 can load; a non-curated pick is "exploration: no verdict" and runs no prechecks. `world_bundle` (terrain only) joins when F-3 is built. (amended 2026-12-04, PD-015): the picker lists the shared bundles; "exploration: no verdict" labels go (nothing in the stage gives a verdict). (amended 2026-12-04, PD-015 live-only cards): the picker is removed from the card. The bundle is chosen at launch (Stage Catalogue launch preset or `.diastage` `world_bundle`), or from the editor via "Open in testbed with this bundle". The card shows bundle id, size and hash read-only.
 - **Launch-out hint.** At `DoStart`, if F-3's session hint reader exists (soft) and a hint is present, load that bundle's terrain instead of the configured default; absent hint or an unreadable one logs a Warning and falls back to the default. Until F-3 exists this is a seam with a fake reader in tests.
 
 ### Step mode and time controls
@@ -120,34 +123,34 @@ public:
 
 | Tool | Wiring |
 |---|---|
-| Layer picker and timeline | DiaCellLayers' shared picker and DiaCellHistory timeline hosted on the S25 card; hotkeys come from the layer schema (Snow = K) |
+| Layer picker and timeline | DiaCellLayers' shared picker and DiaCellHistory timeline hosted on the WeatherTestbed card; hotkeys come from the layer schema (Snow = K) |
 | Overlay toggles | A4's wind overlay switch through the panel (no new command) |
 | Step-back | The button calls `cells.history.view` and `cells.snapshot.restore` (DiaCellHistory). Disabled with the reason "history driver not built" until `HistoryDriverModule` exists, and with "no history yet" before the first sample |
 | Click-to-inspect | A click on the CellField view selects the cell (DiaCellLayers selection); A4's detail rows plus biome and elevation appear |
 | Boundary switch | `cow.weather.params {"action":"set","key":"boundary.edge_inflow","value":<0|1>}`, effective next week |
 
-### The S25 panel card
+### The WeatherTestbed panel card
 
-An `IDebugDomain` card (`DIA_DEBUG`), accent from `DebugGroupAccents`, description ≤ 80 characters, showing: world id, preset, seed, size, revision; verdict-eligible or "exploration"; each precheck with value and margin (red when failed, "invalid world: re-pick the seed"); step mode and the Sync/Deferred switch; day, week, season, speed; the Step-one-week control; A4's baseline note; history status; the last session hint source. It **posts commands only** and gets SimPU values through a published stats struct, not a cross-thread read.
+An `IDebugDomain` card (`DIA_DEBUG`), accent from `DebugGroupAccents`, description ≤ 80 characters, showing: world id, preset, seed, size, revision; verdict-eligible or "exploration"; each precheck with value and margin (red when failed, "invalid world: re-pick the seed"); step mode and the Sync/Deferred switch; day, week, season, speed; the Step-one-week control; A4's baseline note; history status; the last session hint source. It **posts commands only** and gets SimPU values through a published stats struct, not a cross-thread read. (amended 2026-12-04, PD-015): drop verdict-eligible/exploration, per-precheck value and margin, and "invalid world: re-pick the seed"; show bundle id, terrain hash and revision instead. (amended 2026-12-04, PD-015 live-only cards): the card is A4's `WeatherDebugDomain` and works in any stage that runs A4; the WeatherTestbed-specific history status, step-back button and Export history move to the Inspector (T-1), and the Layer picker's timeline and step-back rows go with them. Layers, overlays, click-a-cell, live sliders with reset, Sync/Deferred, time controls and readouts stay.
 
-**HTML mockup first (project rule):** `mockups/s25-card.html` shows the S25 card with every control above, the A4 layer picker, timeline and overlay toggles around the CellField view, and one failing-precheck state, one exploration-world state, and one history-unavailable state. It is **plan Task 1**, signed off by the user before any card code. The card's layout is whatever the mockup fixes.
+**HTML mockup first (project rule):** `mockups/s25-card.html` shows the WeatherTestbed card with every control above, the A4 layer picker, timeline and overlay toggles around the CellField view, and one failing-precheck state, one exploration-world state, and one history-unavailable state. It is **plan Task 1**, signed off by the user before any card code. The card's layout is whatever the mockup fixes. (amended 2026-12-04, PD-015): `mockups/s25-card.html` shows the failing-precheck and exploration-world states and must be redone to match before this spec's approval is relied on; the HTML is not edited here.
 
 ### Commands (2 names, registered all-or-nothing)
 
-Sim-hosted through `SimQueryHostModule` with mandatory help, category `s25`:
+Sim-hosted through `SimQueryHostModule` with mandatory help, category `weathertestbed`:
 
-- `cow.s25.world` (command): `{"action":"load","world":"<id>"}` and `{"action":"size","size":"Small|Standard|Large"}` (a thin alias for `cow.worldgen.set_size` so the card has one entry point). Unknown world or size returns an error listing valid names.
-- `cow.s25.status` (query): world, prechecks with values, verdict-eligible flag, step mode, day/week/season, history availability, hint source.
+- `cow.weathertestbed.world` (command): `{"action":"load","world":"<id>"}` and `{"action":"size","size":"Small|Standard|Large"}` (a thin alias for `cow.worldgen.set_size` so the card has one entry point). Unknown world or size returns an error listing valid names.
+- `cow.weathertestbed.status` (query): world, prechecks with values, verdict-eligible flag, step mode, day/week/season, history availability, hint source. (amended 2026-12-04, PD-015): drop prechecks and the verdict-eligible flag; report bundle id and terrain hash.
 
-Features 3 and 4 add their own names (`cow.s25.run` and friends, `cow.scenario.*`); the budget is the per-PU sim-hosted cap, **192 in code today** (`SimQueryHost::kMaxHandlers`). The 64 quoted in earlier A4 and World Step text is stale (checked 2026-11-16).
+Features 3 and 4 add their own names (`cow.weathertestbed.run` and friends, `cow.scenario.*`); the budget is the per-PU sim-hosted cap, **192 in code today** (`SimQueryHost::kMaxHandlers`). The 64 quoted in earlier A4 and World Step text is stale (checked 2026-11-16).
 
 ### Instrumentation
 
-Logs on channel `S25`: Info on stage start, world load request and completion with revision and duration, precheck results, mode switch, hint used; Warning on a failed precheck, an unreadable hint, a refused mode switch; Error on a failed command registration. `DIA_TRACE_ZONE` around world load and prechecks. Health (`IHealthReporter`): Degraded on a failed precheck (the stage still runs); none otherwise. Metric: `s25.world_ready_ms` (time from load request to ready) with `MetricInfo`.
+Logs on channel `WeatherTestbed`: Info on stage start, world load request and completion with revision and duration, precheck results, mode switch, hint used; Warning on a failed precheck, an unreadable hint, a refused mode switch; Error on a failed command registration. `DIA_TRACE_ZONE` around world load and prechecks. Health (`IHealthReporter`): Degraded on a failed precheck (the stage still runs); none otherwise. Metric: `weather_testbed.world_ready_ms` (time from load request to ready) with `MetricInfo`.
 
 ## Public API
 
-New: the files above; `S25WorldStatus`, `S25StepMode`; `s25_worlds.json`; `mockups/s25-card.html`; tests under `Tests/GoogleTests/CoW/S25/`. Edited: F-1's menu data, `CoW.vcxproj(.filters)` and the CoW project filters via `dia docs vcxproj-add`. **World Step Feature 2** gains `SetDeferred` and the `cow.worldstep.step` `action` argument (CoW-Shared, no Dia change).
+New: the files above; `WeatherTestbedWorldStatus`, `WeatherTestbedStepMode`; `weather_testbed_worlds.json`; `mockups/s25-card.html`; tests under `Tests/GoogleTests/CoW/WeatherTestbed/`. Edited: F-1's menu data, `CoW.vcxproj(.filters)` and the CoW project filters via `dia docs vcxproj-add`. **World Step Feature 2** gains `SetDeferred` and the `cow.worldstep.step` `action` argument (CoW-Shared, no Dia change).
 
 ## Acceptance Criteria
 
@@ -158,13 +161,13 @@ New: the files above; `S25WorldStatus`, `S25StepMode`; `s25_worlds.json`; `mocku
 
 ### Worlds and prechecks
 4. The default world loads and A4 is `IsReady` for its revision with no manual step.
-5. Each precheck passes on a hand-built terrain that has the feature and fails (naming itself) on one that lacks it; each returns its measured value and margin.
+5. Each precheck passes on a hand-built terrain that has the feature and fails (naming itself) on one that lacks it; each returns its measured value and margin. (amended 2026-12-04, PD-015): now a bake-time test in World Tooling.
 6. `ridge_crosses_wind` fails when the ridge exists but lies parallel to the prevailing wind (the cross-wind condition is the point).
-7. A world whose precheck fails shows "invalid world" with the failing id, sets Degraded, and still runs.
-8. The world scout finds at least one passing seed per curated world for **each** of the two worlds, and the chosen preset/seed pass all their prechecks on a fresh generation (a regression test against S-1 changes).
-9. `cow.s25.world load` of each curated id regenerates, re-spins A4, re-runs prechecks and updates the card; an unknown id returns an error listing the valid ids and changes nothing.
-10. Changing size to Standard or Large marks the world "exploration: no verdict", re-runs prechecks, and changing back to Small restores the verdict-eligible flag.
-11. A non-curated world pick runs no prechecks and is marked "exploration".
+7. A world whose precheck fails shows "invalid world" with the failing id, sets Degraded, and still runs. (amended 2026-12-04, PD-015): removed (no per-load prechecks).
+8. The world scout finds at least one passing seed per curated world for **each** of the two worlds, and the chosen preset/seed pass all their prechecks on a fresh generation (a regression test against S-1 changes). (amended 2026-12-04, PD-015): removed (no scout); replaced by: the baked bundles' recorded terrain hash matches the file, and the bake-time prechecks pass on them (World Tooling).
+9. `cow.weathertestbed.world load` of each curated id regenerates, re-spins A4, re-runs prechecks and updates the card; an unknown id returns an error listing the valid ids and changes nothing. (amended 2026-12-04, PD-015): reads "of each bundle id loads the baked terrain, re-spins A4 and updates the card"; no regeneration or prechecks.
+10. Changing size to Standard or Large marks the world "exploration: no verdict", re-runs prechecks, and changing back to Small restores the verdict-eligible flag. (amended 2026-12-04, PD-015): removed (no verdict-eligible flag).
+11. A non-curated world pick runs no prechecks and is marked "exploration". (amended 2026-12-04, PD-015): removed.
 
 ### Step mode and time
 12. The stage starts in Sync; weather applies in the due tick and `GetSnapshot().GetWeek()` advances once per game week.
@@ -199,8 +202,8 @@ As Public API. Also edited on approval: the S-2.5 system spec (stale items: A4 `
 
 | ID | Decision | How this feature complies |
 |----|----------|---------------------------|
-| AD-002 | Four-tier dependency model | Stage, module and prechecks are feature-local (S25 prefix); nothing here is shared except through Feature 4 later |
-| AD-005 | One stage per testbed | One stage, `S25WeatherPatterns` |
+| AD-002 | Four-tier dependency model | Stage, module and prechecks are feature-local (WeatherTestbed prefix); nothing here is shared except through Feature 4 later |
+| AD-005 | One stage per testbed | One stage, `WeatherTestbed` |
 | AD-001 | Ask permission before Dia edits | None; all used Dia APIs are built |
 | SD-S1-010 | World source hand-off | The module sets S-1's preset/seed/size and waits on `IsReady`/`WorldGenerationComplete`; never generates itself |
 | PU boundaries are streams | No cross-PU mutex reads | The card reads a published stats struct |
@@ -214,7 +217,7 @@ Pure parts first (prechecks, world table loader, status model), then the module 
 ## Open Design Questions
 
 1. **`HistoryDriverModule` is a hard prerequisite for step-back, the timeline and Feature 5's graphs but belongs to S-3.5 Feature 1.** This feature is built so everything else works without it, and step-back shows a disabled control. If that is too much of the experience to be missing for long, the driver (a small part of S-3.5 Feature 1, CoW-Shared) should be built **before** S-2.5 rather than with S-3.5. Decide when scheduling.
-2. **Is Small-only the right verdict size for the curated worlds?** At Standard and Large the same preset + seed generates different geography, so the two curated picks are not valid there. The system spec accepts this (one Large headless run for performance only). If you want verdicts at all three sizes, the scout must pick six worlds and the report grows; that is a feature, not a tweak.
+2. **Is Small-only the right verdict size for the curated worlds?** At Standard and Large the same preset + seed generates different geography, so the two curated picks are not valid there. The system spec accepts this (one Large headless run for performance only). If you want verdicts at all three sizes, the scout must pick six worlds and the report grows; that is a feature, not a tweak. (amended 2026-12-04, PD-015): moot for verdicts (the stage gives none); see the bundle size question in the system spec amendment.
 3. **Does the live Sync ↔ Deferred switch earn its complexity?** It adds a CoW-Shared amendment (`SetDeferred`) and its idle-only rule. The alternative, a launch-time choice, would need a second stage entry or a config override. The switch was chosen because the deferred smoke is the main reason to watch weather in S-2.5; revisit if `SetDeferred` proves awkward in World Step.
 
 ## Gap-pass amendments (2026-11-16)
@@ -222,10 +225,10 @@ Pure parts first (prechecks, world table loader, status model), then the module 
 Found by the plan-writing pass; each item below **supersedes** any contradicting text above. Numbering is stable.
 
 1. **Mockup path.** `s25-weatherpatterns/mockups/s25-card.html` (a `mockups` folder inside the system's spec folder, as S-3.5 does), not `docs/mockups/`.
-2. **World scout.** Seeds 1..200 per S-1 preset (the preset list is S-1's), a 60 s budget per world, candidates ranked by their smallest precheck margin, the top 5 printed with every precheck value. The `<S-1 preset>` placeholders in `s25_worlds.json` are filled by the user's pick.
+2. **World scout.** Seeds 1..200 per S-1 preset (the preset list is S-1's), a 60 s budget per world, candidates ranked by their smallest precheck margin, the top 5 printed with every precheck value. The `<S-1 preset>` placeholders in `weather_testbed_worlds.json` are filled by the user's pick. (amended 2026-12-04, PD-015): superseded, no scout.
 3. **Criterion 19 (13-week retention)** needs `CellHistoryModule` **and** `HistoryDriverModule` (the driver does the sampling); it is gated with the step-back tasks.
-4. **Criterion 26 (CPU report)** goes to the log and `cow.s25.status` (see Feature 3's amendment 4).
-5. **Command registration** uses Feature 3's `S25CommandRegistrar` (Feature 3 amendment 2).
+4. **Criterion 26 (CPU report)** goes to the log and `cow.weathertestbed.status` (see Feature 3's amendment 4).
+5. **Command registration** uses Feature 3's `WeatherTestbedCommandRegistrar` (Feature 3 amendment 2).
 
 ## World-sim review amendment (2026-11-18)
 
@@ -240,3 +243,17 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 **Status:** `Approved` (2026-11-16). **Amended 2026-11-17 (A5 Hydrology):** the tracked history layer `weather.ground_water` becomes `weather.water_to_ground` (name TBD, A4 amendment). Plan: [stage-and-world.plan.md](stage-and-world.plan.md) (written 2026-11-16, not started). **Plan Task 1 is the HTML mockup.**
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes contradicting text above (system spec amendment has the reasoning).
+
+1. The stage loads a baked terrain-only bundle by id and runs A4 on it. It does not generate worlds, run prechecks or judge anything.
+2. Goals 1 and 2 read: launch into `coast_range`; the two worlds are shared baked bundles with a recorded terrain hash. Plan tasks for the scout, `weather_testbed_worlds.json` and `WeatherTestbedWorldPrechecks` wiring are dropped; the predicates move to bake time.
+3. Card controls kept: layers, timeline, step-back, inspector, A4 param sliders, Sync/Deferred switch, time controls. Debug-menu actions are shared commands; `OnCommand` only for view-local toggles.
+4. **The card mockup `mockups/s25-card.html` must be redone** (no precheck or exploration states) before approval; the HTML is not edited here.
+5. (amended 2026-12-04, PD-015 live-only cards) Item 3's "timeline, step-back" are superseded: history and scrub live in the Inspector. The world is a launch preset; `cow.weathertestbed.world` load is not a card control.
+
+### Open Design Questions (amendment)
+
+A. Size control. Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)

@@ -5,31 +5,33 @@
 **Consumers:** @docs/specs/applications/cow/systems/s1-worldgeneration/worldgenerationpipeline.md, @docs/specs/applications/cow/systems/a4-weather/a4-weather.md, @docs/specs/applications/cow/systems/a1-ecology/a1-ecology.md, @docs/specs/applications/cow/systems/a3-biomesuccession/a3-biomesuccession.md, the S-1, S-2.5, S-3 and S-3.5 World Sim testbeds
 **Amended 2026-11-18 (A1 ecology expansion):** new defaults asset `flow_graph.json` (`cow.flow_graph`); start-state cell keys use A1 node ids (`producer.grass`, `nutrient.soil`, `species.<id>.adult`); A1 saves and start states also carry the seasonal reservoirs (save only, not start states).
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
+**Amended 2026-12-04 (tool tiers, PD-015):** content is authored offline in CluicheEditor (T-2), the only tool that writes content to the source tree; testbeds load bundles and run them, they do not author. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the in-game card is status only; loading happens at launch (Stage Catalogue launch preset or `.diastage` `world_bundle`) or through an Inspector-triggered `cow.world.bundle.load`. Research: @docs/research/tool_tiers_hexworld_worldsim/summary.md Audit (amended 2026-12-04, audit): the F-3 card is retired; its content is the expandable detail of the `world` section (bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode), registered once by the F-1 host with WorldAssets as owner. Feature 5 is re-scoped as "World section detail"; the status data model is unchanged. See F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** the F-3 card is retired (audit 2026-12-04); see `world` section in F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html).  
 
 **Gameplay Domains:** debug
 
 ## Summary
 
-F-3 is the single contract for every file the world-sim stack reads or writes, plus the commands that author those files from inside a testbed.
+F-3 is the single contract for every file the world-sim stack reads or writes, plus the commands that author those files. The editor calls those commands; testbeds only load (amended 2026-12-04, PD-015).
 
 Before F-3, each system named its own files. Some had a path and some didn't, only some were versioned, and nothing let you save a tuned world as a file the game loads. F-3 fixes four things:
 
 1. **One layout.** Every world-sim asset has a fixed home under `Cluiche/Assets/CoW/Global/<System>/`. Testbed-only files stay in `Stages/<Stage>/`.
 2. **One envelope.** Every file starts with `"format"` and `"version"`, and one load-and-warn rule handles version mismatches.
 3. **One loader.** `WorldAssetsModule` resolves a **world bundle** (`.cowworld`): terrain, weather pack, ecology pack and start state. It applies each part to the system that owns it. Systems never read asset paths themselves.
-4. **Save as.** Testbeds author content with DiaAPI `save_as` commands. In dev launches these write straight into the source tree and the catalogue.
+4. **Save as.** CluicheEditor (T-2 World Data Editor) authors content with DiaAPI `save_as` commands. In dev launches with the source alias these write straight into the source tree and the catalogue. Testbeds never call them (amended 2026-12-04, PD-015).
 
 The game picks its default world by naming a bundle in `cow.diagame`.
 
 ## Goals
 
 1. **Every asset has a home.** Each world-sim asset type has one extension, one source path, one version key and one owner (the Asset Table).
-2. **Author in the testbed.** You can do all of this in a testbed and save the result as a source asset:
+2. **Author in the editor** (amended 2026-12-04, PD-015). You can do all of this in CluicheEditor (T-2) and save the result as a source asset. Testbeds load the results; they do not author:
    - shape terrain and bake it
    - tune weather or ecology and save the changes as a pack
    - paint ecology cells and save them as a start state
    - put the pieces together into a world bundle
-3. **The game loads what you authored.** New Game loads `cow.diagame`'s `default_world` bundle. A testbed's `.diastage` can name a bundle too.
+3. **The game loads what you authored.** New Game loads `cow.diagame`'s `default_world` bundle. A testbed's `.diastage` can name a bundle too (usually a shared test world, see the Asset Table).
 4. **Whole-world reproducibility.** Loading the same bundle gives the same starting world: the same terrain, resolved parameters and start state. Save/load and determinism tests cover this.
 5. **Tuning survives change.** Packs hold only overrides, so adding a parameter to a defaults file never breaks an existing pack.
 6. **Visible staleness.** A pack or start state built against an older defaults file or world still loads. It logs a Warning and shows a "stale" badge, and saving it again upgrades it.
@@ -39,9 +41,9 @@ The game picks its default world by naming a bundle in `cow.diagame`.
 - **Defining the parameters.** Each system owns the meaning and defaults of its own parameters. F-3 owns the files, the envelope, override merging, loading and saving.
 - **Savegames.** `.sav` stays E1's (`out/saves/cow/`). A savegame is a running game; a bundle is a starting world.
 - **Generated reports.** Runner reports, long-run output and exports for inspection stay in `Cluiche/out/CoW/` (PD-009).
-- **An offline editor.** Authoring happens in testbeds. A CluicheEditor plugin can reuse the same DiaAPI commands later (tool tiers: this is the Editor tier hosted in-game, by user decision 2026-10-19).
+- **An in-game editor** (amended 2026-12-04, PD-015; replaces the 2026-10-19 "Editor tier hosted in-game" decision). There are no authoring controls in game. CluicheEditor is the only tool that writes content to the source tree. CluicheInspector may trigger shared commands but never writes content files. Testbeds load bundles and do not save_as, bake, paint, compose bundles or set the default.
 - **Shipping-build authoring.** `save_as` to source works only in dev launches with the source alias. Without the alias, the commands report that saving is unavailable.
-- **Asset hot-swap mid-simulation.** Loading a bundle resets the world. Live parameter edits stay per-system (`set_param`, sliders).
+- **Asset hot-swap mid-simulation.** Loading a bundle resets the world. Live parameter edits stay per-system (`set_param`, sliders); they are ephemeral and are never saved from game.
 
 ## Architecture
 
@@ -71,12 +73,13 @@ Paths are relative to `Cluiche/Assets/CoW/`. Every file has `"format": "<format 
 | Ecology pack | `.ecology.json` | `Global/Ecology/Packs/<id>.ecology.json` | `cow.ecology_pack` | A1 | `cow.world.pack.save_as ecology` |
 | Ecology start state | `.ecostate.json` | `Global/Ecology/StartStates/<id>.ecostate.json` | `cow.ecology_start` | A1 | `cow.world.startstate.save_as` |
 | Succession rules (defaults) | `.json` | `Global/Succession/succession_rules.json` | `cow.succession_rules` | A3 | hand |
-| World bundle | `.cowworld` | `Global/Worlds/<id>.cowworld` | `cow.world_bundle` | F-3 | `cow.world.bundle.save_as` |
+| World bundle | `.cowworld` | `Global/Worlds/<id>.cowworld` | `cow.world_bundle` | F-3 | `cow.world.bundle.save_as` (called by the editor) |
+| Shared test worlds (added 2026-12-04, PD-015) | `.cowworld` | `Global/Worlds/<neutral_name>.cowworld` (e.g. `coast_range`, `dry_interior`) | `cow.world_bundle` | F-3 | editor bake. Terrain-only bundles over baked terrain, terrain hash recorded; prechecks run once at bake time; a re-bake is an explicit, reviewed action. Replace "curated preset + seed" test worlds and per-load prechecks. Testbeds and `SLOW_` verdict tests load them. No weather/ecology part means defaults |
 | Scenario (CoW-Shared format, S-2.5 Feature 4) | `.scenario.json` | `Stages/<Stage>/scenarios/<id>.scenario.json` | `cow.scenario` | S-2.5 | hand |
 | Scenario vocabulary (checks, overlays, modes a testbed registers) | `.json` | `Stages/<Stage>/scenarios/vocabulary.json` | `cow.scenario_vocabulary` | testbed | hand, kept in step with the code by a testbed test (amended 2026-10-20, T-2 Feature 5) |
-| Testbed baselines and edge cases | `.json` | `Stages/<Stage>/…` (e.g. `S25WeatherPatterns/baseline.json`) | per testbed | testbed | testbed commands |
+| Testbed baselines and edge cases | `.json` | `Stages/<Stage>/…` (e.g. `WeatherTestbed/baseline.json`) | per testbed | testbed | testbed commands |
 
-Generated output (not assets): `out/CoW/s25/report_*.json`, `out/CoW/s3/longrun_*.json`, `out/CoW/worlds/` exports, `out/saves/cow/*.sav`.
+Generated output (not assets): `out/CoW/weather_testbed/report_*.json`, `out/CoW/s3/longrun_*.json`, `out/CoW/worlds/` exports, `out/saves/cow/*.sav`.
 
 ### File shapes
 
@@ -206,7 +209,9 @@ DiaAPI commands. Every authoring action is a command, and the panel calls the sa
 - Warning: stale, dropped keys, dropped cells.
 - Error: unsupported version, missing file, `save_as` with no `source` alias.
 
-**Panel:** a "World Assets" card in the F-1 debug host (mockup: [mockups/world-assets-card.html](mockups/world-assets-card.html); schema-driven tooltips: [mockups/field-schema-tooltips.html](mockups/field-schema-tooltips.html)). It shows the loaded bundle and its parts with stale badges, has list/load/save-as controls, and shows whether `source` is present. It needs an HTML mockup before it is built, and it calls only DiaAPI commands.
+**Panel** (amended 2026-12-04, PD-015): a "World Assets" status and load card in the F-1 debug host for testbeds (mockup: see `world` section in F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html)). It shows the loaded bundle and its parts with stale badges and has a load-bundle control. It has no save, bake or clear controls. (amended 2026-12-04, PD-015 live-only cards): the load-bundle control is removed too; the card is status only. It calls only DiaAPI commands. The authoring UI (save-as dialogs, previews, set default) lives in CluicheEditor T-2 and calls the same commands.
+
+**Callers** (amended 2026-12-04, PD-015): every authoring command (`save_as`, `bake`, `set_default`, `pack.clear`, `startstate.clear`) is a shared command. Only CluicheEditor calls them. CluicheInspector never writes content files, so it may trigger load and status commands but not these; testbed debug menus call only the load and status commands. Dev launches keep the `source` alias because the editor's sim run and tests need it.
 
 ## Features
 
@@ -216,7 +221,7 @@ DiaAPI commands. Every authoring action is a command, and the panel calls the sa
 | 2 | WorldAssetsModule and bundle load | `IWorldAssetParticipant`, `BundleResolver`, prepare-then-apply load with rollback, `default_world` from `cow.diagame`, `.diastage` `world_bundle` (`@default`), session hint, live pack and start-state commands, events | Approved | [world-assets-module-and-bundle-load.md](world-assets-module-and-bundle-load.md) |
 | 3 | Save as | `SourceWriter`, catalogue upsert, `pack.save_as`, `terrain.bake`, `startstate.save_as`, `bundle.save_as`, `bundle.set_default` (minimal text edit of `cow.diagame`); exact catalogue formatting; `validated` flag on world records; needs dia-needs #16 | Approved | [save-as.md](save-as.md) |
 | 4 | Deploy and aliases | `world` deploy category mirroring subfolders (dia-needs #17), `world`/`source` aliases, move existing files to the Asset Table paths, catalogue types Any future catalogue `prune` must skip `author: game` records (DiaCLI preserve-subfolder-deploy, Resolved 2); `AssetLocator` (source first in dev, else `world`), the single asset-kind table, catalogue/source consistency test, runtime tolerance of format-id record types | Approved | [deploy-and-aliases.md](deploy-and-aliases.md) |
-| 5 | World Assets panel card | Panel model + panel-only `IDebugDomain` + `world_assets` card in CoW's `debug-panel.html` (F-2 panel pattern); HTML mockup extended and re-approved first; status, list/load/save dialog with preview, stale and unsaved badges, disabled-with-reason; adds `save.preview`, `terrain.list` / `terrain.load` and `status.actions` | Approved | [world-assets-panel-card.md](world-assets-panel-card.md) |
+| 5 | World section detail (was World Assets panel card; card retired 2026-12-04, audit, content is the expandable detail of the `world` section) (re-scoped 2026-12-04, PD-015: status + load-bundle card for testbeds; save/bake/clear controls and the save dialog move to T-2 (amended 2026-12-04, PD-015 live-only cards): the Load control and dropdown are removed, status only) | Panel model + panel-only `IDebugDomain` + `world_assets` card in CoW's `debug-panel.html` (F-2 panel pattern); HTML mockup extended and re-approved first; status, list/load/save dialog with preview, stale and unsaved badges, disabled-with-reason; adds `save.preview`, `terrain.list` / `terrain.load` and `status.actions` | Approved | [world-assets-panel-card.md](world-assets-panel-card.md) |
 | 6 | Consumer adoption | S-1, A4 and A1 implement `IWorldAssetParticipant`; the system and testbed specs are amended (see Consumer amendments) | Approved | [consumer-adoption.md](consumer-adoption.md) |
 
 Build order: 1 → 2 → 4 → 3 → 5. Feature 6 runs per consumer as each system's module comes into existence. Feature 1 can start now.
@@ -238,7 +243,7 @@ Build order: 1 → 2 → 4 → 3 → 5. Feature 6 runs per consumer as each syst
   - Files move to `Global/Ecology/`.
 - **A3:** `succession_rules.json` moves to `Global/Succession/` and gains the envelope.
 - **S-2.5:** stays preset + seed only, per its own decision; it may also accept a bundle with terrain only. Its scenario files get the envelope.
-- **S-3:** the authoring loop (pack, start state, bundle) is exposed in the S3 panel through F-3's card. A mode switch still resets unsaved edits.
+- **S-3** (amended 2026-12-04, PD-015): the authoring loop (pack, start state, bundle) is no longer in the S3 panel. It moves to CluicheEditor T-2. S-3 loads a shared test world or a bundle and runs it; its panel shows the status and load card only. (amended 2026-12-04, PD-015 live-only cards): status only; the world is chosen at launch.
 
 ## Dependencies
 
@@ -260,7 +265,7 @@ Build order: 1 → 2 → 4 → 3 → 5. Feature 6 runs per consumer as each syst
 |---|---|---|
 | AD-001 | Ask before Dia edits | The two DiaCLI changes (#16, #17) were signed off and built (2026-10-20) from their own specs, not from F-3 |
 | AD-002 | Four-tier placement | F-3 is CoW-Shared. Generic parts are kept free of CoW types so they can be extracted later |
-| AD-005 | One stage per testbed, modes in panel | Authoring is a panel card inside existing stages, never a new stage |
+| PD-015 | Three tool tiers, no in-game editor; testbeds load content, they do not author it (replaces AD-005's "authoring is a panel card" reading) | Authoring is editor-driven. The in-game card is status + load only (amended 2026-12-04, PD-015 live-only cards): now status only. The `save_as` commands stay as a service the editor calls |
 | PD-009 | Generated output goes under `Cluiche/out/<App>/` | Authored files are source assets in `Assets/`. Reports and exports stay in `out/` |
 | PD-010 | `.diagame` is the root | `default_world` lives in `cow.diagame` config |
 | PD-001 | StringCRC ids | Asset ids and participant kinds are StringCRC |
@@ -278,10 +283,11 @@ Build order: 1 → 2 → 4 → 3 → 5. Feature 6 runs per consumer as each syst
   - A missing file keeps the previous world.
   - `save_as` writes the envelope and refuses to overwrite without `overwrite`.
   - Catalogue upsert is idempotent.
+- **Shared test worlds** (added 2026-12-04, PD-015): each baked world in `Global/Worlds/` loads, its terrain hash matches the recorded one, and its prechecks passed at bake time.
 - **Reproducibility:** loading the same bundle twice gives identical resolved parameters and identical A1 state hashes after `Initialise` plus the start state. Run at Small and Large.
 - **Integration (with S-3):**
-  1. Tune → `pack.save_as` → `bundle.save_as`.
-  2. Relaunch → `bundle.load`.
+  1. Editor-driven (amended 2026-12-04, PD-015): in CluicheEditor T-2, tune → `pack.save_as` → `bundle.save_as` (an editor-hosted test, or a GoogleTest calling the commands with a temp `source` alias).
+  2. Relaunch a testbed → `bundle.load`.
   3. Check the values match.
   4. Check `git status` shows the new source files.
 
@@ -294,7 +300,9 @@ Build order: 1 → 2 → 4 → 3 → 5. Feature 6 runs per consumer as each syst
 
 ## Open Design Questions
 
-1. **A4's 5 named presets** (coastal_storm, rain_shadow, winter_snow, spring_melt, drought). Are they parameter sets (weather packs → `Global/Weather/Packs/`) or forced weather states (scenarios → `Stages/S25WeatherPatterns/scenarios/`)? The names suggest scenarios. **A4 Feature 6 decides** from what each preset actually changes; F-3 supports either.
+1. **A4's 5 named presets** (coastal_storm, rain_shadow, winter_snow, spring_melt, drought). Are they parameter sets (weather packs → `Global/Weather/Packs/`) or forced weather states (scenarios → `Stages/WeatherTestbed/scenarios/`)? The names suggest scenarios. **A4 Feature 6 decides** from what each preset actually changes; F-3 supports either.
+2. **Shared test worlds: who bakes and how many.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (items 1 and 2). F-3 only fixes the location and the rule that prechecks run at bake time.
+3. **Editor-driven integration test** (added 2026-12-04, PD-015). Does the Tune → save_as → bundle.save_as test run as a GoogleTest over the commands with a temp `source` alias, or as an editor E2E? Decide when T-2 Feature 4 is planned.
 
 ## World-sim review amendment (2026-11-18)
 
@@ -333,4 +341,4 @@ These settle open points raised while amending. Each item supersedes contradicti
 ## Status
 `Approved` (2026-10-19). All 6 feature specs `Approved` (2026-10-20); no plan yet. Feature 1 can start now (pure logic).
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-04 (PD-015 tool tiers).

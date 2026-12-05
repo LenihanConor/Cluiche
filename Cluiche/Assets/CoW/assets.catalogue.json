@@ -416,15 +416,15 @@
         },
         {
             "content_hash": 0,
-            "id": "stage.weather_demo",
+            "id": "stage.weather_testbed",
             "references": [
                 {
-                    "target": "manifest.weather_demo",
+                    "target": "manifest.weather_testbed",
                     "type": "contains"
                 }
             ],
             "scope": "global",
-            "source_path": "Stages/WeatherDemo/weather_demo.diastage",
+            "source_path": "Stages/WeatherTestbed/weather_testbed.diastage",
             "stage_name": "",
             "status": "active",
             "tags": [
@@ -434,11 +434,11 @@
         },
         {
             "content_hash": 0,
-            "id": "manifest.weather_demo",
+            "id": "manifest.weather_testbed",
             "references": [],
             "scope": "stage",
-            "source_path": "Stages/WeatherDemo/misc/ApplicationFlow/weather_demo.diaapp",
-            "stage_name": "WeatherDemo",
+            "source_path": "Stages/WeatherTestbed/misc/ApplicationFlow/weather_testbed.diaapp",
+            "stage_name": "WeatherTestbed",
             "status": "active",
             "tags": [
                 "misc/ApplicationFlow"

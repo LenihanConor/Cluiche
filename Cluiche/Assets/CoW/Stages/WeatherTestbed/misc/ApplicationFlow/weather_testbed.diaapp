@@ -11,7 +11,7 @@
                     "instance_id": "WorldStepModule",
                     "type_id": "WorldStepModule",
                     "stages": [
-                        "WeatherDemo"
+                        "WeatherTestbed"
                     ],
                     "dependencies": [
                         "MessageBusHostModule",
@@ -30,7 +30,7 @@
                     "instance_id": "WeatherModule",
                     "type_id": "WeatherModule",
                     "stages": [
-                        "WeatherDemo"
+                        "WeatherTestbed"
                     ],
                     "dependencies": [
                         "MessageBusHostModule",

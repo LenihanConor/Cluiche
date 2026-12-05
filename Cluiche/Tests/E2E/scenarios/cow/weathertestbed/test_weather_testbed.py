@@ -1,4 +1,4 @@
-"""CoW WeatherDemo smoke: the real A4 wire-up boots, the world generates, the weather spins up and the week counter advances.
+"""CoW WeatherTestbed smoke: the real A4 wire-up boots, the world generates, the weather spins up and the week counter advances.
 
 Verifies by data (cow.worldstep.status, cow.weather.info), not pixels. The stage starts paused, so the scenario sets the
 Fastest tier through the GameSpeed debug domain and watches the real tick drive weekly weather steps.
@@ -8,7 +8,7 @@ import time
 
 from client import AutomationError
 
-_STAGE = "WeatherDemo"
+_STAGE = "WeatherTestbed"
 _TIMEOUT_S = 90.0
 
 
@@ -26,7 +26,7 @@ def _poll(c, fn, ok, what):
     raise AssertionError(f"{what} not reached within {_TIMEOUT_S}s (last={str(last)[:400]})")
 
 
-def test_weather_demo_boots_spins_up_and_advances(dia_client):
+def test_weather_testbed_boots_spins_up_and_advances(dia_client):
     c = dia_client
     c.navigate_to(_STAGE, timeout_s=30.0)
 

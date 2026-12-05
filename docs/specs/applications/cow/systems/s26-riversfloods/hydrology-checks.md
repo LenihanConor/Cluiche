@@ -4,11 +4,13 @@
 **Status:** Approved (2026-11-24)
 **Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.6_RiversFloods.md` AD-04, AD-05, AD-09, §5 (Tests 1–10), §6
 **Depends on:** A5 Feature 1 (`HydrologySimulation` state, `HydrologyTerrain`, `HydroCell` fields, basin table, `Passability`) and Feature 6's hand-built grids (`HydrologyTestGrids.h`). S-2.5 Feature 4's `CheckRegistry` / `ICheck` shape (S-2.6 consumes the shape only; `RegisterAll` needs the registry type). S-1 `ReachabilityValidator` findings type (Test 6, as data).
-**Consumed by:** Feature 1 (prechecks, live check lines), Feature 3 (the runner records series and evaluates the checks), Feature 4 (scenarios name checks), Feature 5 (series ids).
+**Consumed by:** Feature 1 (prechecks, live check lines), Feature 3 (the runner records series and evaluates the checks), Feature 4 (scenarios name checks), Feature 5 (series ids). (amended 2026-12-04, PD-015): Feature 1 no longer consumes prechecks or check lines; the bake step and the GoogleTest do.
+
+**Amended 2026-12-04 (tool tiers, PD-015):** Checks stay pure and are evaluated by `SLOW_S26Verdict`, not shown live; the pure precheck predicates run once at bake time instead of on world load.
 
 ## Summary
 
-The ten GDD tests as **pure, named checks** over a compact **per-week series** of A5's committed state, plus the helpers they share and the baseline store. A check takes a series, the world and the preset's schedule, and returns a typed result. It never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 1). Everything is TDD-able on hand-built hydrology grids and **scripted series** with known answers.
+The ten GDD tests as **pure, named checks** over a compact **per-week series** of A5's committed state, plus the helpers they share and the baseline store. A check takes a series, the world and the preset's schedule, and returns a typed result. It never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 1). Everything is TDD-able on hand-built hydrology grids and **scripted series** with known answers. (amended 2026-12-04, PD-015): evaluated by the `SLOW_S26Verdict` GoogleTest over the shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); no live check lines.
 
 ## Goals
 
@@ -47,7 +49,7 @@ namespace CoW::S26 {
 }
 ```
 
-`CheckKind` and `CheckState` match S-2.5's shape (`CoW::S25`), with one more state: `CoupledOnly` (the check exists but needs A4, so Scripted never evaluates it). `InvalidWorld` is returned when the world lacks what the check's precheck needs (not an A5 fail). `Pending` carries a reason in `detail` (`needs weeks 1..572, have 60`). **The check types are S-2.6's own** (`CoW::S26`); S-2.5's are not shared (AD-002: no second consumer of the *definition* yet; the **registry** shape is the shared part).
+`CheckKind` and `CheckState` match S-2.5's shape (`CoW::WeatherTestbed`), with one more state: `CoupledOnly` (the check exists but needs A4, so Scripted never evaluates it). `InvalidWorld` is returned when the world lacks what the check's precheck needs (not an A5 fail). `Pending` carries a reason in `detail` (`needs weeks 1..572, have 60`). **The check types are S-2.6's own** (`CoW::S26`); S-2.5's are not shared (AD-002: no second consumer of the *definition* yet; the **registry** shape is the shared part).
 
 ### The series (what checks read)
 
@@ -85,7 +87,7 @@ Every check declares `CheckRequirements { minWeeks; scope /* Scripted | Coupled 
 - **Flood lag.** `FindPeakWeek(series, field, from, to)` (first maximum in range) and `FloodLag(series)` giving `Wh`, `Wm` and `k = Wm − Wh`; attenuation ratio `mouthPeak / headPeak`.
 - **Counter tracker.** `CounterModel` replays A5's counter rules (rise by one per qualifying week, reset on the documented condition, frozen weeks neither count nor reset `low_flow_weeks`, CH-A5-02) over the series, so Test 9 compares A5's reported counters with an independent replay.
 - **Balance accumulator.** Weekly relative error `|error| / max(in, out, 1)` and cumulative drift over throughput, accumulated in `double` in week order.
-- **Precheck predicates** (`S26Prechecks`, pure over `HydrologyTerrain` + S-1 world data; thresholds are data): `long_river` (path ≥ 20 cells from elevation ≥ 0.6 to sea or basin), `river_crossing` (an `isCrossing` river cell with an upstream path ≥ 6), `dry_and_lake_basin` (one non-lake and one lake basin, both ≥ `MIN_BASIN_CELLS`), `cold_high_cells` (≥ 20 cells A5 can mark `glacierEligible` under the preset's cold phase), `corridors_and_sites` (S-1's three guarantees hold unflooded). Each returns pass/fail plus its **measured value and margin**, so a world that barely passes is visible.
+- **Precheck predicates** (`S26Prechecks`, pure over `HydrologyTerrain` + S-1 world data; thresholds are data): `long_river` (path ≥ 20 cells from elevation ≥ 0.6 to sea or basin), `river_crossing` (an `isCrossing` river cell with an upstream path ≥ 6), `dry_and_lake_basin` (one non-lake and one lake basin, both ≥ `MIN_BASIN_CELLS`), `cold_high_cells` (≥ 20 cells A5 can mark `glacierEligible` under the preset's cold phase), `corridors_and_sites` (S-1's three guarantees hold unflooded). Each returns pass/fail plus its **measured value and margin**, so a world that barely passes is visible. (amended 2026-12-04, PD-015): the predicates stay but are called once at bake time by the shared bake step, not by Feature 1 on world load.
 - **Aggregates** in `double`, ascending cell order, so results are bit-reproducible.
 
 ### The ten tests as checks
@@ -204,8 +206,12 @@ Pure GoogleTests only, no engine and no real A5 run beyond hand-built grids: scr
 1. **Will the hard checks survive A5's real output?** Several definitions are first guesses at "the expected direction" (the 13-week windows in Test 2, "most" as more than half, the `recovery_clear_weeks` tail in Test 1). The scripted tests only prove the checks do what this spec says. Feature 3's first real run on the curated worlds is the experiment, and a hard fail there is a finding about the definition **or** A5; the report must show the measured values so you can tell which.
 2. **A per-week summary series versus full fields.** It is what makes 5,200-week checks affordable, but a check can only see what `S26WeekSummary` carries. If a failing check needs a cell-level look, you re-run live with the layers on. Adding a field means a summary change plus tests, not a rewrite.
 3. **Test 3 reads A3's Lake threshold through a seam.** A3 is not built, so until it is the seam returns the first-run default 104. If A3 changes the number, the check follows it silently; the report prints the value used.
-4. **Check count is about 60 ids.** Each is a baseline entry candidate, report line and check line. Feature 1 can group them under the ten tests in the panel without changing ids.
+4. **Check count is about 60 ids.** Each is a baseline entry candidate, report line and check line. Feature 1 can group them under the ten tests in the panel without changing ids. (amended 2026-12-04, PD-015): no check lines to group; the noise concern moves to the GoogleTest output.
 
 ## Status
 
 **Status:** `Approved` (2026-11-24). No plan.
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Checks are unchanged and pure. `InvalidWorld` now means a bundle lacks a feature a check needs (a bake or content problem), not "re-pick the seed". Baseline ownership may move to World Tooling (see the system spec amendment).

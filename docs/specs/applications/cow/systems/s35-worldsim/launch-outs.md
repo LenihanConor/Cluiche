@@ -1,8 +1,13 @@
 # Feature Spec: S-3.5 Launch-outs
 
+**Retired 2026-12-04 (audit, user-approved):** the in-game launch-out buttons are cut. Relaunching another testbed with the current world is a launch: a boot-menu preset or the Data Editor's "Open in testbed" (T-2 Feature 4). The session-hint mechanism may survive as launch plumbing; decide when Feature 4 of T-2 is specced. The text below is kept as history.
+
+**Amended 2026-12-04 (tool tiers, PD-015):** with Author and Regression mode gone, the buttons live in Run mode only; the unsaved-bundle reason now points to T-2 ("save it as a bundle in CluicheEditor") instead of Author step 6, and the Regression guard row is dropped. Audit (amended 2026-12-04, audit): the stage has no card, so the Open in S-2.5 / S-3 buttons are cut as card controls; the relaunch moves to the boot menu and launch presets, and `LAUNCHED WITH` is shown in the `world` section.
+**Mockup (PD-015):** no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html). Launch-outs are boot-menu / launch-preset actions (amended 2026-12-04, audit: relaunch buttons cut from the stage).  
+
 **Parent:** @docs/specs/applications/cow/systems/s35-worldsim/s35-worldsim.md
 **Builds on:** @docs/specs/applications/cow/systems/s35-worldsim/stage-and-run-mode.md (Feature 1), @docs/specs/applications/cow/systems/f3-worldassets/world-assets-module-and-bundle-load.md (session hint)
-**Mockup:** @docs/specs/applications/cow/systems/s35-worldsim/mockups/s35-world-sim.html
+**Mockup:** no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html)
 
 **Gameplay Domains:** debug
 
@@ -49,7 +54,7 @@ Target stage start: F-3's initial-bundle picker reads and deletes the hint (alre
 Configured in the stage's `.diastage`, not hard-coded:
 
 ```json
-"s35": { "launchOuts": { "S-2.5": "S25WeatherPatterns", "S-3": "S3Ecology" } }
+"s35": { "launchOuts": { "S-2.5": "WeatherTestbed", "S-3": "S3Ecology" } }
 ```
 
 Each value is the stage transition id listed in `cow_main.diaapp`'s Boot transitions (AD-004). A target absent from the manifest (a testbed not yet built) disables its button with "S-2.5 is not available in this build".
@@ -67,7 +72,7 @@ Each value is the stage transition id listed in `cow_main.diaapp`'s Boot transit
 | The mode is Regression | disabled: "a regression run owns the world" |
 | The target is not in the manifest | disabled as above |
 
-The unsaved-parts text is F-3's own `reason` string, so the button, the command and the rail in Author mode say the same thing.
+The unsaved-parts text is F-3's own `reason` string, so the button, the command and the rail in Author mode say the same thing. (amended 2026-12-04, PD-015): there is no Author mode or rail in game; read this as the editor's T-2 workflow.
 
 ### The sequence
 
@@ -106,7 +111,7 @@ The S35 card shows the two buttons in the Run and Author areas. A disabled butto
 
 ## Acceptance Criteria
 
-1. With a loaded, fully saved bundle, **Open in S-2.5** and **Open in S-3** are enabled and the card shows both in Run and Author modes.
+1. With a loaded, fully saved bundle, **Open in S-2.5** and **Open in S-3** are enabled and the card shows both in Run mode. (amended 2026-12-04, PD-015): Author mode moved to T-2.
 2. With `custom` status or any unsaved part, with no bundle, during a load or after a failed or partial load, in Regression mode, or for a target not in the manifest, the button is disabled with the reasons in the table; the unsaved-parts text equals F-3's refusal text.
 3. `cow.s35.launch_out` runs the guard, writes the hint with the bundle id and `from_stage`, then queues the transition to the configured target, in that order.
 4. If the transition cannot be queued, the hint written for this launch-out is deleted and the error is returned; nothing else changes.

@@ -8,9 +8,12 @@
 
 **Gameplay Domains:** debug
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Testbeds load baked terrain-only bundles; the verdict is the `SLOW_S26Verdict` GoogleTest over a shared runner, not an in-stage job, DiaAutomation or live check lines (see "Tool-tier amendment" at the end). Live-only cards (amended 2026-12-04, PD-015 live-only cards): the hydrology card is A5's and works in any stage that runs A5; the bundle, scenario and mode are chosen at launch; history, graphs and export are the Inspector's. Audit (amended 2026-12-04, audit): S-2.6 hosts the A5 card plus the shared sections; its own world, time, health, layer picker and cell inspector blocks are removed in favour of `world`, `clock`, `health`, `viewer`. The A5 card keeps water input presets, forced wet/dry year, parameters, readouts (water by store, balance error as a plain number, A3 counters) and flow/basin/flood overlays; the climate-cycle pin (`cow.s26.cycle`) is DEFERRED (slow re-spin; editor runs); history hint row cut. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html.
+**Mockup (audit 2026-12-04):** [mockups/s26-card.html](mockups/s26-card.html) is v5: the A5 Hydrology card holds only water input, parameters and readouts; shared sections are drawn by the host ([multi-panel-layout-v2.html](../f1-harness/mockups/multi-panel-layout-v2.html)). Awaiting user sign-off.  
+
 ## Summary
 
-S-2.6 is the testbed for CoW's **water layer**. It runs A5 Hydrology on S-2.5's two curated S-1 worlds, with no ecology, no succession and no dragons. It proves the six A5 success criteria before A1 and A3 read A5 water: floods travel, rivers shrink in drought but do not vanish, lakes breathe, the ice age shows then retreats, water balances, and nothing is cut off.
+S-2.6 is the testbed for CoW's **water layer**. It runs A5 Hydrology on S-2.5's two curated S-1 worlds, with no ecology, no succession and no dragons. It proves the six A5 success criteria before A1 and A3 read A5 water: floods travel, rivers shrink in drought but do not vanish, lakes breathe, the ice age shows then retreats, water balances, and nothing is cut off. (amended 2026-12-04, PD-015): the "two curated S-1 worlds" are the shared baked bundles `coast_range` and `dry_interior` (S-2.5 renamed them).
 
 ```
 Dragons / game   S-4+         later
@@ -22,7 +25,7 @@ Terrain          S-1          live terrain editor
 
 A5's debug domain, the eleven layers, cell inspector, `cow.hydro.*` commands, the four presets, the `ScriptedWaterInput` driver and the R-* regression tests belong to A5 (Features 5 and 6). S-2.6 adds the stage, the curated-world prechecks, ten verdict tests as numeric checks, the headless runner and report, the guided walkthrough, the baseline file and the history export.
 
-**Checks are the verdict; overlays explain** (same rule as S-2.5). Each GDD test is a numeric predicate over A5's committed state. The same predicate runs in a **headless runner** (the verdict, reported through DiaAutomation) and as a **live check line** in the stage.
+**Checks are the verdict; overlays explain** (same rule as S-2.5). Each GDD test is a numeric predicate over A5's committed state. The same predicate runs in a **headless runner** (the verdict, reported through DiaAutomation) and as a **live check line** in the stage. (amended 2026-12-04, PD-015): superseded. The predicates are evaluated by the `SLOW_S26Verdict` GoogleTest over the shared world-sim runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); there is no in-stage runner job, no DiaAutomation verdict and no live check line.
 
 **Two modes, one stage** (GDD AD-02, AD-05 of the roster):
 - **Scripted:** A5 alone on a preset's `ScriptedWaterInput`. No A4, no RNG. Deterministic and fast. Every hard verdict check runs here, so an A4 change cannot fail an A5 check.
@@ -32,7 +35,7 @@ A5's debug domain, the eleven layers, cell inspector, `cow.hydro.*` commands, th
 
 1. **Prove A5 in isolation.** Tests 1–10 run as numeric checks and produce a pass/fail report. A hard fail names the A5 TechSpec section to reopen.
 2. **Understand water.** Every hydrology layer can be seen on the map, inspected per cell, scrubbed back through A5's recorded history and graphed over years, on a known world.
-3. **Fast, repeatable verdicts.** The Scripted headless runner finishes the plan without rendering, so it runs in automation on every A5 change.
+3. **Fast, repeatable verdicts.** The Scripted headless runner finishes the plan without rendering, so it runs in automation on every A5 change. (amended 2026-12-04, PD-015): by the `SLOW_` GoogleTest.
 4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD does not state are recorded on the first run and frozen (±10%). A magnitude miss goes to the user, not straight to an A5 reopen (S-2.5 AD-06 lesson, CH-S26-03).
 5. **Shared guided scenarios.** Walkthroughs use the CoW-Shared scenario format S-2.5 Feature 4 builds.
 
@@ -45,7 +48,7 @@ A5's debug domain, the eleven layers, cell inspector, `cow.hydro.*` commands, th
 - **No new presets** (user decision 2026-11-17). The four A5 presets cover it.
 - **Small map only for verdicts** (SD-S1-006). Standard and Large step time is report-only.
 - **Equation correctness.** A5's GoogleTests own that on hand-built grids. S-2.6 checks behaviour on real S-1 worlds.
-- **Designing an `s26_*` world.** If both curated worlds fail a precheck, the test reports "no valid world" and the user decides.
+- **Designing an `s26_*` world.** If both curated worlds fail a precheck, the test reports "no valid world" and the user decides. (amended 2026-12-04, PD-015): if a bundle lacks a feature the tests need, that is found at bake time, not at run time.
 
 **Launch-out from S-3.5:** at stage start S-2.6 reads F-3's session hint (`out/CoW/session/next_bundle.json`) as S-2.5 does, so "Open in S-2.6" continues with the same world. Needs S-3.5 Feature 4 to list S-2.6 as a target; confirm at Feature 1.
 
@@ -62,15 +65,15 @@ SimPU (S26RiversFloods stage)
   ├─ WorldStepModule           Scripted: ["hydro"]   Coupled: ["weather", "hydro"]; synchronous by default, Sync/Deferred switch
   ├─ WeatherModule             Coupled mode only
   ├─ HydrologyModule           A5 stage, debug domain, history block (ScriptedWaterInput drives it in Scripted mode)
-  └─ S26RiversFloodsModule     world and mode picker, live check lines, run controls, forced years, climate scrubber, S26 card
-                               └─ S26HeadlessRunner (worker job; its own HydrologySimulation, Scripted only)
+  └─ S26RiversFloodsModule     world and mode picker (amended 2026-12-04, PD-015 live-only cards): both removed from the card; world, scenario and mode are launch preset values (mode only changes the World Step order, same modules); live check lines, run controls, forced years, climate scrubber, S26 card (amended 2026-12-04, PD-015): no live check lines or run controls; the card is visualisation and debug controls.
+                               └─ S26HeadlessRunner (worker job; its own HydrologySimulation, Scripted only) (amended 2026-12-04, PD-015): removed from the stage; pure pieces move to the shared runner.
 ```
 
 No `EcologyModule` or `SuccessionModule`. Switching mode reloads the world and clears history (GDD AD-02).
 
 ### Worlds and prechecks
 
-Reuses S-2.5's two curated S-1 preset + seed worlds (`s25_coast_range`, `s25_dry_interior`). Each test runs only on a world that passes its **precheck**. A failed precheck means "invalid world, re-pick the seed or change the test's world", not an A5 failure.
+Reuses S-2.5's two curated S-1 preset + seed worlds (`weather_testbed_coast_range`, `weather_testbed_dry_interior`). Each test runs only on a world that passes its **precheck**. A failed precheck means "invalid world, re-pick the seed or change the test's world", not an A5 failure. (amended 2026-12-04, PD-015): superseded. It loads S-2.5's shared baked terrain-only bundles (`coast_range`, `dry_interior`) from `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded. Prechecks (table below) run once at bake time; there is no per-load precheck and no "invalid world, re-pick the seed".
 
 | Precheck | Needed by | Check |
 |---|---|---|
@@ -80,7 +83,7 @@ Reuses S-2.5's two curated S-1 preset + seed worlds (`s25_coast_range`, `s25_dry
 | Cold high cells | Test 4 | at least 20 cells A5 can mark `glacierEligible` under the preset's cold phase |
 | Corridors and protected sites | Test 6 | S-1's three guarantees hold on the unflooded world |
 
-Default assignment: `s25_coast_range` for Tests 1, 2, 3, 4, 7, 8; `s25_dry_interior` for Tests 2 (drought), 3 (dry basin) and 6. Version 1 world files import lakes-only, so Test 3 needs a world with a basin table.
+Default assignment: `weather_testbed_coast_range` for Tests 1, 2, 3, 4, 7, 8; `weather_testbed_dry_interior` for Tests 2 (drought), 3 (dry basin) and 6. Version 1 world files import lakes-only, so Test 3 needs a world with a basin table.
 
 ### Checks
 
@@ -109,11 +112,11 @@ The exact check ids, the state machine (`Pass`, `Fail`, `MagnitudeMiss`, `Pendin
 
 `S26HeadlessRunner` drives A5's pure `HydrologySimulation` directly through A5's pure `HydrologyRunner` (the same initialise → spin-up → step sequence `HydrologyModule` uses, so the runner cannot drift), on a worker job with progress and cancel. Presets and forced years are applied through **A5's command executor bound to the runner's own simulation**, so a scenario means the same live and headless.
 
-- **Scripted only.** The verdict never depends on A4. Coupled checks (Test 8, the `SLOW_` coupled Test 6, the Coupled Test 4 variant) are live-stage or `SLOW_` GoogleTest runs, and the report lists them as `CoupledOnly`.
+- **Scripted only.** The verdict never depends on A4. Coupled checks (Test 8, the `SLOW_` coupled Test 6, the Coupled Test 4 variant) are live-stage or `SLOW_` GoogleTest runs, and the report lists them as `CoupledOnly`. (amended 2026-12-04, PD-015): Coupled checks remain `SLOW_` GoogleTest runs; "live-stage" runs no longer give checks, only visualisation.
 - **Performance is report-only** (DECISION-130, A5 §9): `cow.hydro.step_ms` per map size and the largest river-tree size go in the report and baseline file. The panel warns, but does not fail, when A5's step plus A4's step exceeds the World Step slack.
 - **Report:** `out/CoW/s26/report_<world>_<seed>.json` (PD-009): one `CheckResult` per check, prechecks, performance, edge-case coverage.
 - **Edge cases:** `Stages/S26RiversFloods/edge_cases.json` maps each A5 edge case (`A5_EdgeCaseMatrix.md`) to the scenario that exercises it or to `untested` with a reason, so nothing is silently skipped.
-- **Automation:** DiaAutomation triggers `cow.s26.run` and reads the result (F-2 pattern).
+- **Automation:** DiaAutomation triggers `cow.s26.run` and reads the result (F-2 pattern). (amended 2026-12-04, PD-015): REMOVED; the `SLOW_` GoogleTest is the verdict path.
 
 ### Panel and tools
 
@@ -125,7 +128,7 @@ All hosted tools are A5's or the stage's, and the S26 card calls the same DiaAPI
 - **Climate-cycle scrubber (Coupled):** pins A4's `ice_age_40y` and `oscillation_4y` to a phase `u` (or lets them run); re-runs from spin-up.
 - **Layers** (shared layer picker, flow arrows on top): the 8 `hydro.*` cell layers plus `hydro.river_state`, `hydro.basins`, `hydro.flow_dir`.
 - **Click-to-inspect:** every `HydroCell` field, basin, counters and this week's per-pass deltas (A5 debug).
-- **Readouts:** water totals by store, the balance-error gauge, `cow.hydro.step_ms` per size, largest river tree, A3-facing counters with "would trigger" lines, live check lines.
+- **Readouts:** water totals by store, the balance-error gauge, `cow.hydro.step_ms` per size, largest river tree, A3-facing counters with "would trigger" lines, live check lines (amended 2026-12-04, PD-015): check lines dropped).
 - **Step-back and events:** DiaCellHistory scrub (`cells.history.view`) and restore (`cells.snapshot.restore`) over A5's recorded history. S-2.6 requires only that a flood can be scrubbed from peak back to onset. Events (flood start/end, river runs dry, lake level record, freeze-up) are markers in the history export.
 - **Graphs:** as S-2.5 Feature 5, there is **no in-game graph panel**. Series (water totals by store, balance error, mouth and head flow of the longest river, selected basin levels, flooded cell count, glacier mass) are DiaCellHistory aggregates exported as `dia.cell_history` from the S26 card and by each headless run, and drawn in the T-1 Inspector.
 
@@ -137,7 +140,7 @@ Reuses the CoW-Shared `cow.scenario` format (`.scenario.json`, setup as DiaAPI c
 
 ### Stage
 
-`Cluiche/Assets/CoW/Stages/S26RiversFloods/s26_rivers_floods.diastage`, launched from F-1's debug menu (AD-005, one stage; modes and presets are panel state). Holds the default world (`s25_coast_range` as preset + seed, or a terrain `world_bundle`), the scenario list, the `HydrologyModule` config (parameter file, spin-up weeks, history block) and the World Step order per mode. Stage id for A5 is `hydro`.
+`Cluiche/Assets/CoW/Stages/S26RiversFloods/s26_rivers_floods.diastage`, launched from F-1's debug menu (AD-005, one stage; modes and presets are panel state). Holds the default world (`weather_testbed_coast_range` as preset + seed, or a terrain `world_bundle`), the scenario list, the `HydrologyModule` config (parameter file, spin-up weeks, history block) and the World Step order per mode. Stage id for A5 is `hydro`. (amended 2026-12-04, PD-015): the default world is a bundle id (`coast_range`), not preset + seed.
 
 ### Module
 
@@ -170,7 +173,7 @@ namespace CoW::S26 {
 
 ### Commands (DiaAPI)
 
-`cow.s26.world`, `cow.s26.mode`, `cow.s26.run` (`action`: start/cancel/status; `world=`, `seed=`, `size=`), `cow.s26.report`, `cow.s26.baseline` (`record [force]`), `cow.s26.forced_year` (`wet|dry`), `cow.s26.year_step`, `cow.s26.cycle` (Coupled; pin phase), `cow.s26.livesmoke`. Reused: `cow.worldgen.set_size`, `cow.scenario.*`, all `cow.hydro.*` (`state`, `basins`, `find`, `set_param`, `reload`, `preset`, `balance`, `set`) and `cow.weather.*` (Coupled). Final names are fixed in Feature 1 and Feature 3.
+`cow.s26.world`, `cow.s26.mode`, `cow.s26.run` (`action`: start/cancel/status; `world=`, `seed=`, `size=`), `cow.s26.report`, `cow.s26.baseline` (`record [force]`), `cow.s26.forced_year` (`wet|dry`), `cow.s26.year_step`, `cow.s26.cycle` (Coupled; pin phase), `cow.s26.livesmoke`. Reused: `cow.worldgen.set_size`, `cow.scenario.*`, all `cow.hydro.*` (`state`, `basins`, `find`, `set_param`, `reload`, `preset`, `balance`, `set`) and `cow.weather.*` (Coupled). Final names are fixed in Feature 1 and Feature 3. (amended 2026-12-04, PD-015): `cow.s26.run`, `cow.s26.report`, `cow.s26.baseline` and `cow.s26.livesmoke` are removed from the stage (livesmoke only if kept as a shared command); `cow.s26.world` takes a bundle id; `cow.worldgen.set_size` is no longer reused.
 
 ## Features
 
@@ -178,9 +181,9 @@ Mirrors S-2.5. Feature specs to be written (`/spec-feature`), all Draft.
 
 | # | Feature | Description | Spec | Status |
 |---|---------|-------------|------|--------|
-| 1 | Stage & World | `.diastage`, F-1 menu entry, `S26RiversFloodsModule`, mode switch, world load and size picker, the prechecks, A5 (and in Coupled mode A4) hosting, time controls and year-step, forced years, climate-cycle scrubber, layers, click-to-inspect, step-back, S26 card. **HTML mockup of the S26 card first** (extend S-2.5's) | [stage-and-world.md](stage-and-world.md) | Approved |
+| 1 | Stage & World | `.diastage`, F-1 menu entry, `S26RiversFloodsModule`, mode switch, world load and size picker, the prechecks, A5 (and in Coupled mode A4) hosting, time controls and year-step, forced years, climate-cycle scrubber, layers, click-to-inspect, step-back, S26 card. **HTML mockup of the S26 card first** (extend S-2.5's) | [stage-and-world.md](stage-and-world.md) | Approved | (amended 2026-12-04, PD-015): no prechecks or size picker in the stage.
 | 2 | Hydrology Checks | Pure helpers (river-tree and head/mouth lookup, flood-lag and attenuation, basin level series, counter tracking, balance accumulator), the ten tests as `Hard`/`Default` checks with `reopenSection`, baseline record/compare. TDD over hand-built hydrology grids with known answers | [hydrology-checks.md](hydrology-checks.md) | Approved |
-| 3 | Headless Runner & Report | `S26HeadlessRunner` on `HydrologyRunner` + the A5 command executor, test plan and run table, worker job with progress and cancel, report JSON, edge-case coverage table, performance reporting, DiaAutomation trigger, live-vs-runner integration test | [headless-runner.md](headless-runner.md) | Approved |
+| 3 | Headless Runner & Report | `S26HeadlessRunner` on `HydrologyRunner` + the A5 command executor, test plan and run table, worker job with progress and cancel, report JSON, edge-case coverage table, performance reporting, DiaAutomation trigger, live-vs-runner integration test | [headless-runner.md](headless-runner.md) | Approved | (amended 2026-12-04, PD-015): reduced to the pure runner pieces plus `SLOW_S26Verdict`; worker job, cancel, DiaAutomation and stage commands dropped.
 | 4 | Scenarios & Walkthrough | S-2.6 scenarios (one per test plus presets), vocabulary file and its GoogleTest, check and overlay registration over the CoW-Shared format | [scenarios-and-walkthrough.md](scenarios-and-walkthrough.md) | Approved |
 | 5 | History & Graphs | DiaCellHistory block for A5 layers and events, `dia.cell_history` export from the card and each run, flood scrub-from-peak-to-onset | [history-and-graphs.md](history-and-graphs.md) | Approved |
 
@@ -230,7 +233,7 @@ For the GDD session to fold back into `S2.6_RiversFloods.md` (never edit the GDD
 1. **Feature split mirrors S-2.5, five features** (2026-11-24). Rejected: folding graphs into Stage & World (S-2.5 F5 became an export only, but keeping the slot matches the sibling and keeps the history block separately testable); a sixth Coupled feature.
 2. **CoW feature-local placement** (2026-11-24). Rejected: pre-emptive CoW-Shared helpers, with no second consumer yet.
 3. **Scripted first, Coupled later** (2026-11-24). Scripted carries every hard verdict check, so S-2.6 is useful before A4 exists.
-4. **Verdict runs Scripted** (GDD AD-03), so an A4 change cannot fail an A5 check.
+4. **Verdict runs Scripted** (GDD AD-03), so an A4 change cannot fail an A5 check. (amended 2026-12-04, PD-015): still true, now inside the GoogleTest.
 5. **Baseline tolerance ±10% relative** (GDD §6, same as S-2.5).
 6. **No new presets** (GDD AD-08, user decision 2026-11-17).
 
@@ -248,5 +251,23 @@ For the GDD session to fold back into `S2.6_RiversFloods.md` (never edit the GDD
 - Checks read a compact **per-week series** (`S26WeekSummary`), not full fields; the live module and the runner build it with one function, so live equals headless (Feature 2).
 - A new check state `CoupledOnly` marks the Coupled checks in a Scripted context (Feature 2); a Scripted `Pass` report lists them under `coupledOnly[]` (Feature 3).
 - Forced years in Scripted mode use a feature-local `ScaledWaterInput` (rain only); Test 5 plays 5,200 weeks per preset with a base-weather tail (Features 1, 3).
-- Command names: Feature 1 owns `cow.s26.{world,mode,year_step,forced_year,cycle,status}`; Feature 3 owns `cow.s26.{run,report,baseline,livesmoke}`. `cow.s26.baseline` takes `{"action":"record","force":false}`.
+- Command names: Feature 1 owns `cow.s26.{world,mode,year_step,forced_year,cycle,status}`; Feature 3 owns `cow.s26.{run,report,baseline,livesmoke}` (amended 2026-12-04, PD-015): run, report and baseline removed; livesmoke open). `cow.s26.baseline` takes `{"action":"record","force":false}`.
 - Graphs: `hydro.totals` and a new `s26.series` event per week plus layer aggregates, exported as `dia.cell_history` (Feature 5).
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes contradicting text above. Research: `docs/research/tool_tiers_hexworld_worldsim/summary.md`.
+
+1. **No verdict in the stage.** It loads a baked bundle and runs it; it neither authors nor judges.
+2. **Verdict = `SLOW_S26Verdict`** (already the Feature 3 direction) over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Scripted mode carries the hard checks; Coupled checks stay `SLOW_` runs.
+3. **Scripted mode is the "world without a system" pattern:** hydrology alone with scripted input and no weather module, by `.diaapp` wiring plus scripted inputs. It stays in the stage as a debug mode.
+4. **Cards keep** layers, timeline and history, inspector, param sliders, the Scripted/Coupled switch, presets, forced years, year-step. Check lines, run controls and report buttons go. Export history may stay as a debug convenience writing to `out/` (not content); graphs belong in the Inspector (T-1).
+5. (amended 2026-12-04, PD-015 live-only cards) **Live-only card.** The card shows the loaded world read-only (bundle id, size, hash), layers and overlays, click-a-cell values, live A5 sliders (ephemeral, with reset), live pokes (presets, forced wet/dry year, year-step, climate-cycle scrub in Coupled, speed and time controls) and readouts (balance gauge, `step_ms`, health). Moved out: the world and bundle picker (launch preset or `.diastage` `world_bundle`; from the editor "Open in testbed with this bundle"), the Scripted/Coupled switch (Scripted and Coupled chosen at launch as a preset value (both modes run the same modules and differ only in World Step order, so PD-010 allows a preset; the Inspector or a scenario setup line can switch it with `cow.s26.mode`, which reloads the world).), history, scrub, graphs, compare and Export history (Inspector, T-1), the guided scenario section (launch `scenario=<id>`; the Inspector can trigger a scenario's setup commands), and saving tuned values (Editor, T-2). Item 4's "timeline and history", "Scripted/Coupled switch" and "Export history" are superseded.
+5a. **Shared sections (amended 2026-12-04, audit).** S-2.6 hosts the A5 card plus the shared `world`, `clock`, `health`, `viewer` sections; the climate-cycle pin is deferred. See F-1 multi-panel-layout-v2.html.
+6. **Mockup.** `mockups/s26-card.html` must be redone to match before Feature 1 is approved for build; the HTML is not edited here. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the F-1 host v2), awaiting user sign-off.**
+
+### Open Design Questions (amendment)
+
+A. **Bundle size.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+B. **Bake-time precheck ownership.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 3)
+C. **Plans.** Any plan rows for the scout-less precheck wiring, `cow.s26.run`, check lines and DiaAutomation need re-planning.

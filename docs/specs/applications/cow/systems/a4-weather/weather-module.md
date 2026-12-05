@@ -36,7 +36,7 @@
 
 ```json
 { "instance_id": "WeatherModule", "type_id": "WeatherModule",
-  "stages": ["S25WeatherPatternsStage"],
+  "stages": ["WeatherTestbedStage"],
   "dependencies": ["MessageBusHostModule", "WorldStepModule", "WorldGenerationModule", "SimQueryHostModule"],
   "soft_dependencies": ["SaveLoadModule", "CellLayersModule", "CellHistoryModule"],
   "config": { "parameters": "Global/Weather/weather_parameters.json", "spinup_weeks": 52,

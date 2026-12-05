@@ -6,13 +6,15 @@
 **Depends on:** S-2.6 Feature 1 (stage, worlds, prechecks, module) and Feature 2 (checks, series, baseline store); A5 Feature 2 (`HydrologySimulation`, `WaterInput`), Feature 3 (`HydrologyRunner`, `BuildHydrologyTerrain`), Feature 5 (the typed `HydrologyCommand` and its **direct sink**) and Feature 6 (presets, `ScriptedWaterInput`, `Testing/ReachCycleScript`, goldens); S-1 blocking `GenerateWorld` with a cancel flag and `ReachabilityValidator` (built); DiaAutomation; `JobSystemService` `TrySubmit` (built).
 **Consumed by:** S-3 (trusts Living mode's A5 reads only after this passes), S-3.5, the `SLOW_` suite.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** The in-stage worker job, `cow.s26.*` run commands and DiaAutomation verdict (AC 23) are removed; the pure runner pieces and `SLOW_S26Verdict` are kept, and the runner loads baked bundles instead of generating curated worlds.
+
 ## Summary
 
-The water testbed's verdict machine. `S26HeadlessRunner` generates the curated worlds itself, drives A5's **pure** `HydrologySimulation` through `HydrologyRunner` and the A5 direct command sink on a worker job, records a per-week series for each run, runs Feature 2's checks over it, measures performance, and writes a report. **Scripted only** (the verdict never depends on A4). It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.s26.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest, so a plain test run gives a water verdict on every A5 change.
+The water testbed's verdict machine. `S26HeadlessRunner` generates the curated worlds itself, drives A5's **pure** `HydrologySimulation` through `HydrologyRunner` and the A5 direct command sink on a worker job, records a per-week series for each run, runs Feature 2's checks over it, measures performance, and writes a report. **Scripted only** (the verdict never depends on A4). It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.s26.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest, so a plain test run gives a water verdict on every A5 change. (amended 2026-12-04, PD-015): the machine is now `SLOW_S26Verdict` over a shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)). The stage route and DiaAutomation route are removed; world generation is replaced by loading the baked bundle.
 
 ## Goals
 
-1. One call produces a complete Scripted verdict for both curated worlds: every check, the prechecks, performance numbers and the edge-case coverage table, in one JSON report.
+1. One call produces a complete Scripted verdict for both curated worlds: every check, the prechecks, performance numbers and the edge-case coverage table, in one JSON report. (amended 2026-12-04, PD-015): one GoogleTest run over both baked bundles; world prechecks drop out (bake-time).
 2. The runner shares **no state** with the live stage: it generates its own worlds and owns its own simulations.
 3. A run is cancellable at any week and reports progress by phase.
 4. The verdict follows one stated rule from the check states; performance never changes it.
@@ -34,21 +36,21 @@ The water testbed's verdict machine. `S26HeadlessRunner` generates the curated w
 
 | Run | World | Script | Weeks | Executor | Feeds |
 |---|---|---|---|---|---|
-| H1 melt | `s25_coast_range` | `melt_pulse` | preset length (+ spin-up) | capped | T1, T9 (counters), T10 reference |
-| H2 dry-year | `s25_coast_range` | normal year, then `forced dry` (rain 0.2×), then a rain-returns year | 3 × 52 | capped | T2 (dry year) |
-| H3 dry-interior | `s25_dry_interior` | same as H2 | 3 × 52 | capped | T2 (drought world), T3 prechecked |
+| H1 melt | `weather_testbed_coast_range` | `melt_pulse` | preset length (+ spin-up) | capped | T1, T9 (counters), T10 reference |
+| H2 dry-year | `weather_testbed_coast_range` | normal year, then `forced dry` (rain 0.2×), then a rain-returns year | 3 × 52 | capped | T2 (dry year) |
+| H3 dry-interior | `weather_testbed_dry_interior` | same as H2 | 3 × 52 | capped | T2 (drought world), T3 prechecked |
 | H4 wet-dry | worlds passing `dry_and_lake_basin` | `wet_then_dry` | preset length (~572) | capped | T2 (dry decade), T3, T9 |
-| H5 ice | `s25_coast_range` | `ice_age` | preset length (~1,300+) | capped | T4, T9 |
-| H6 cold-winter | `s25_coast_range` | a scripted frozen run (cold winter, low-flow river) | 104 | capped | T2 frozen-weeks neutrality |
-| H7 ford | `s25_coast_range` | `flash_flood_fords` | 22 | capped | T7, T10 reference |
+| H5 ice | `weather_testbed_coast_range` | `ice_age` | preset length (~1,300+) | capped | T4, T9 |
+| H6 cold-winter | `weather_testbed_coast_range` | a scripted frozen run (cold winter, low-flow river) | 104 | capped | T2 frozen-weeks neutrality |
+| H7 ford | `weather_testbed_coast_range` | `flash_flood_fords` | 22 | capped | T7, T10 reference |
 | H8 balance ×4 | each curated world | every preset, then base weather to **5,200 weeks** | 5,200 each | capped | T5 |
 | H9 reach | each curated world | `ReachCycleScript` (A5 Feature 6) with the validator yearly | 5,200 | capped | T6 |
-| D1–D10 determinism | `s25_coast_range` | `melt_pulse` and `flash_flood_fords` at ranges 1, 2, 7, 16 and serial | 104 or full length | each | T10 `ranges_identical` |
+| D1–D10 determinism | `weather_testbed_coast_range` | `melt_pulse` and `flash_flood_fords` at ranges 1, 2, 7, 16 and serial | 104 or full length | each | T10 `ranges_identical` |
 | G golden | Small hand-built preset × seeds 1–3 | A5 Feature 6's golden set | 52 | serial | T10 `goldens_match` |
-| P1–P3 perf | `s25_coast_range` Small, Standard, Large | `melt_pulse`, trace recording off | spin-up + 52, exclusive | capped | performance only |
+| P1–P3 perf | `weather_testbed_coast_range` Small, Standard, Large | `melt_pulse`, trace recording off | spin-up + 52, exclusive | capped | performance only |
 
 - **After a preset ends**, H8 continues on a **base-weather tail** (`TailedWaterInput`, feature-local, repeats the preset's base-week values) to 5,200 weeks, since A5's presets run 22 to about 1,300 weeks and R-Balance wants 100 years.
-- **H4 and H3 world choice.** A run list names a world only if its precheck passes (Feature 1's table). A world whose precheck fails turns its dependent checks into `InvalidWorld` without running the run. A test with both worlds invalid reports "no valid world" (system spec).
+- **H4 and H3 world choice.** A run list names a world only if its precheck passes (Feature 1's table). A world whose precheck fails turns its dependent checks into `InvalidWorld` without running the run. A test with both worlds invalid reports "no valid world" (system spec). (amended 2026-12-04, PD-015): the run list names a bundle; a precheck cannot fail at run time (bake-time), so the `InvalidWorld`-from-precheck path and "no valid world" go. `InvalidWorld` remains only for an empty band.
 - The **ice-age run's frozen-weeks check** (H6) is separate from H5 because CH-A5-02 needs a controlled cold winter with a low-flow river, not the full ice age.
 - Each world is generated once per `(world, seed, size)` and shared by its runs. Runs execute **sequentially**; H8 and H9 are the long ones. Performance runs execute last and **exclusively**.
 - **Run time.** H8 (4 presets × 5,200 weeks × 2 worlds) and H9 (5,200 × 2) are about 52,000 weekly steps. Their combined time is unmeasured; A5 Feature 6 Open Question 3 decides which of these are default and which `SLOW_` (Open Design Question 1).
@@ -74,7 +76,7 @@ class S26HeadlessRunner { public: S26RunHandle Start(const S26RunParams&); };
 
 Phases: `Generating`, `Prechecks`, `Running(<id>)`, `Evaluating`, `Performance`, `WritingReport`, `Done | Cancelled`.
 
-- **Worker job** through `JobSystemService` `TrySubmit(fn, tag)` with an `s26` tag; a **synchronous launcher seam** runs the same code inline for GoogleTests. The job never touches the live `HydrologyModule`, the bus or `GetCurrentWorld()`.
+- **Worker job** through `JobSystemService` `TrySubmit(fn, tag)` with an `s26` tag; a **synchronous launcher seam** runs the same code inline for GoogleTests. The job never touches the live `HydrologyModule`, the bus or `GetCurrentWorld()`. (amended 2026-12-04, PD-015): superseded. The synchronous launcher is the only launcher; no job, progress or cancel in the stage.
 - **World.** S-1's blocking `GenerateWorld(seed, params)` on the worker; `BuildHydrologyTerrain` builds the terrain. Generation failure or timeout is `InvalidWorld` with the S-1 reason, never an A5 fail.
 - **Simulation.** `HydrologyRunner(sim)` with the same initialise, spin-up and step sequence `HydrologyModule` uses, so the runner cannot drift. The ranges per run come from the plan; the reverse-order test executor from A5 Feature 2 and DiaDeferredStep's `Testing/` equivalents are reused.
 - **Series.** After every week the runner calls Feature 2's `SummariseWeek` (the same function the live module calls).
@@ -89,7 +91,7 @@ Phases: `Generating`, `Prechecks`, `Running(<id>)`, `Evaluating`, `Performance`,
 | `Pass` | every Hard check is `Pass` (`CoupledOnly` is neither pass nor fail and is listed separately) and none is `InvalidWorld` or `Pending` |
 | `HardFail` | any Hard check is `Fail`; each lists its `reopenSection` |
 | `MagnitudeMisses` | no Hard fail, but a Default check is `MagnitudeMiss`: **goes to the user** (adjust the threshold or retune A5 in the order: preset data values, A5's default parameter file, then stop and flag; GDD §6), not an automatic fail |
-| `InvalidWorld` | a precheck failed for a needed world, or both worlds invalid for a test |
+| `InvalidWorld` | a precheck failed for a needed world, or both worlds invalid for a test | (amended 2026-12-04, PD-015): now only an empty band or missing bundle feature found at run time.
 | `Incomplete` | a check was `Pending` |
 | `Cancelled` | the run was cancelled |
 
@@ -124,16 +126,16 @@ edgeCases[{id, status, runs|reason}], environment {build, cores, workerCap, gitR
 
 | Name | Kind | Arguments |
 |---|---|---|
-| `cow.s26.run` | command | `{"action":"start","world":"<id>\|both","seed":0,"size":"Small","record_baseline":false}` or `{"action":"cancel"}` |
+| `cow.s26.run` | command | `{"action":"start","world":"<id>\|both","seed":0,"size":"Small","record_baseline":false}` or `{"action":"cancel"}` | (amended 2026-12-04, PD-015): REMOVED with `cow.s26.report`, `cow.s26.baseline` and (unless kept as a shared command) `cow.s26.livesmoke`.
 | `cow.s26.report` | query | `{"what":"status"\|"latest","world":"<id>"}`: progress while running, else the summary and report path |
 | `cow.s26.baseline` | command | `{"action":"record","force":false}`: freeze absent (or with `force` all) default magnitudes of the latest report; refused while a run is active |
 | `cow.s26.livesmoke` | command | `{"action":"start"\|"cancel"}` |
 
-A single `S26CommandRegistrar` owned by `S26RiversFloodsModule` collects every `cow.s26.*` name (Feature 1's six and these four) and rolls all back if any registration fails. DiaAutomation follows F-2's pattern: trigger `cow.s26.run`, poll `cow.s26.report`, read the report file.
+A single `S26CommandRegistrar` owned by `S26RiversFloodsModule` collects every `cow.s26.*` name (Feature 1's six and these four) and rolls all back if any registration fails. DiaAutomation follows F-2's pattern: trigger `cow.s26.run`, poll `cow.s26.report`, read the report file. (amended 2026-12-04, PD-015): superseded; the four run commands are removed and DiaAutomation no longer triggers or polls them.
 
 ### The `SLOW_` GoogleTest
 
-`SLOW_S26Verdict.CuratedWorldsSmall` runs the Scripted plan (synchronous launcher, no stage, **no performance runs**) on both curated worlds. It **fails** on `HardFail` (naming checks and `reopenSection`), `InvalidWorld` (naming the failing precheck: "re-pick the seed") and `Incomplete`; it **prints** `MagnitudeMisses` as warnings; it writes reports under `out/`. `SLOW_S26Verdict.Coupled*` tests are **blocked** on A4 and listed by the report as `CoupledOnly`.
+`SLOW_S26Verdict.CuratedWorldsSmall` runs the Scripted plan (synchronous launcher, no stage, **no performance runs**) on both curated worlds. It **fails** on `HardFail` (naming checks and `reopenSection`), `InvalidWorld` (naming the failing precheck: "re-pick the seed") and `Incomplete`; it **prints** `MagnitudeMisses` as warnings; it writes reports under `out/`. `SLOW_S26Verdict.Coupled*` tests are **blocked** on A4 and listed by the report as `CoupledOnly`. (amended 2026-12-04, PD-015): this is the keeper and the verdict path; "curated worlds" reads "baked bundles".
 
 ## Public API
 
@@ -148,7 +150,7 @@ New in `Cluiche/CoW/Modules/` (S26 prefix): `S26HeadlessRunner.h/.cpp`, `S26Test
 4. Cancel during `Generating`, `Running` and `Evaluating` each stop within one week or one generation step, yield `Cancelled` and write no baseline.
 5. `GetProgress` is readable from another thread without a data race (sanitizer clean) and reaches `Done` or `Cancelled`.
 6. A failed generation or timeout is `InvalidWorld` with the S-1 reason, not an A5 fail.
-7. A failed precheck makes dependent checks `InvalidWorld` and does not run their runs; a test with both worlds invalid reports "no valid world".
+7. A failed precheck makes dependent checks `InvalidWorld` and does not run their runs; a test with both worlds invalid reports "no valid world". (amended 2026-12-04, PD-015): REMOVED (bake-time).
 8. A preset run followed by the base-weather tail reaches exactly 5,200 weeks, and the tail repeats the preset's base values.
 9. Setup lines for presets and forced years are applied through A5's direct sink bound to the run's simulation, and equal the live module's queued sink for the same lines (a sink-equivalence test).
 
@@ -172,7 +174,7 @@ New in `Cluiche/CoW/Modules/` (S26 prefix): `S26HeadlessRunner.h/.cpp`, `S26Test
 ### Commands and automation
 21. The four names register with non-empty help; a forced failure of any leaves **no** names behind (including Feature 1's six).
 22. Invalid arguments (unknown world, size, action; a start while a run is active) return an error naming the field and start nothing; `cancel` with no run is a no-op error.
-23. A DiaAutomation scenario enters the stage, starts the run, polls `cow.s26.report` to completion, and reads `Pass` or the expected verdict from the report file.
+23. A DiaAutomation scenario enters the stage, starts the run, polls `cow.s26.report` to completion, and reads `Pass` or the expected verdict from the report file. (amended 2026-12-04, PD-015): REMOVED. The `SLOW_S26Verdict` GoogleTest (AC 25) replaces the stage-driven verdict.
 24. `cow.s26.livesmoke` records 52 weeks of step times into `livesmoke.json` and validates against `cow.s26_livesmoke` v1; a Debug build labels the numbers `NotMeasured`.
 
 ### GoogleTest hook
@@ -214,3 +216,15 @@ Layered so most of it needs no real A5 run: scripted check sets for the verdict 
 ## Status
 
 **Status:** `Approved` (2026-11-24). No plan.
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes contradicting text above.
+
+1. **Kept** (move to the shared runner, World Tooling): `HydrologyRunner` driving, the run table, the per-week series, check evaluation, the verdict rule and `coupledOnly[]`, the report JSON under `out/` (PD-009), the edge-case table, the synchronous launcher, the performance block, `SLOW_S26Verdict`.
+2. **Dropped:** worker-job launch, progress and cancel (including the Cancel ACs), `cow.s26.run/report/baseline`, the DiaAutomation scenario (AC 23), the in-stage `Generating` and `Prechecks` phases and the precheck-driven `InvalidWorld` rows (AC 7).
+3. Baseline recording becomes an explicit, reviewed flag on the test.
+
+### Open Design Questions (amendment)
+
+A. Live smoke: the same question as S-2.5 headless-runner.md Open Design Question A, decided there (amended 2026-12-04, PD-015).

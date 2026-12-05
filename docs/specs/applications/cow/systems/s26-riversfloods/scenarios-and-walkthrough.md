@@ -6,9 +6,12 @@
 **Depends on:** S-2.5 Feature 4 built; S-2.6 Features 1 (stage, module, live series), 2 (checks, `RegisterAll`) and 3 (the run table the scenarios are tested against); A5 Feature 5 (`cow.hydro.*` commands, layers and overlay) and Feature 6 (presets). Coupled scenarios need A4 Features 1–3 and 8.
 **Consumed by:** nobody downstream; S-3 has its own scenarios on the same shared format.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** The live check-line panel is removed from the card; scenarios and the walkthrough keep setup, watch text and overlay switching, and their checks are evaluated by `SLOW_S26Verdict`. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the guided scenario section leaves the card. The editor (T-2) authors scenario files; a scenario is chosen at launch with `scenario=<id>`, and the Inspector can trigger a scenario's setup commands on a running game. A scenario that needs Coupled mode sets it with its `cow.s26.mode` setup line, as before. The format, validator and checks stay. Audit (amended 2026-12-04, audit): card text here that draws world, clock, health, layer picker or cell inspector reads as the shared sections (`world`, `clock`, `health`, `viewer`); the A5 card keeps only live pokes and readouts; the climate-cycle pin is deferred. See F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** the guided scenario section lives in [mockups/s26-card.html](mockups/s26-card.html) v3, re-cut to live-only (pending): the section moves out of the card.  
+
 ## Summary
 
-S-2.6's guided scenarios: **one scenario per test (ten) plus the four A5 presets as guided setups**, the `s26.*` check and overlay registration over the CoW-Shared format, a `vocabulary.json` with its GoogleTest, and the walkthrough text. Scenarios are for **understanding**; Feature 3's plan remains the verdict.
+S-2.6's guided scenarios: **one scenario per test (ten) plus the four A5 presets as guided setups**, the `s26.*` check and overlay registration over the CoW-Shared format, a `vocabulary.json` with its GoogleTest, and the walkthrough text. Scenarios are for **understanding**; Feature 3's plan remains the verdict. (amended 2026-12-04, PD-015): "live check-line" use is removed; scenarios are setup + watch text + overlays, and their `checks` are the set the GoogleTest evaluates. `world` fields name a baked bundle id.
 
 ## Goals
 
@@ -32,7 +35,7 @@ Feature-local data and registration (AD-002): `Assets/CoW/Stages/S26RiversFloods
 
 ### Live checks over the series
 
-The shared runner evaluates a scenario's checks after each applied week. S-2.5 fed `IWeatherTrace` from a 65-week field ring; **S-2.6's checks read Feature 2's per-week series** (`S26Series`, built by the module's `SummariseWeek` after every week and never dropped within a run), so the live lines and Feature 3's headless lines read the same numbers. Requirements decide the state: unmet weeks → `Pending` with `needs weeks 0..572, have 60`; a Coupled check in Scripted mode → `CoupledOnly`; a check needing a comparison run (`t10.ranges_identical`, `t10.goldens_match`) → shown as "headless only: run `cow.s26.run`" (the shared `needsComparison` flag). The scenario `Ready → Running` flow, pause-on-run, `SetupFailed`, and overlay restore follow S-2.5 Feature 4 unchanged (overlay restore uses the stage defaults: base layer `hydro.river_flow`, flow arrows on).
+The shared runner evaluates a scenario's checks after each applied week. S-2.5 fed `IWeatherTrace` from a 65-week field ring; **S-2.6's checks read Feature 2's per-week series** (`S26Series`, built by the module's `SummariseWeek` after every week and never dropped within a run), so the live lines and Feature 3's headless lines read the same numbers. Requirements decide the state: unmet weeks → `Pending` with `needs weeks 0..572, have 60`; a Coupled check in Scripted mode → `CoupledOnly`; a check needing a comparison run (`t10.ranges_identical`, `t10.goldens_match`) → shown as "headless only: run `cow.s26.run`" (the shared `needsComparison` flag). The scenario `Ready → Running` flow, pause-on-run, `SetupFailed`, and overlay restore follow S-2.5 Feature 4 unchanged (overlay restore uses the stage defaults: base layer `hydro.river_flow`, flow arrows on). (amended 2026-12-04, PD-015): the live evaluation is removed (no check lines); `S26Series` stays for the card's readouts and history. The checks are evaluated by the GoogleTest over the same series shape.
 
 ### Scenario format
 
@@ -40,7 +43,7 @@ As S-2.5: envelope `{"format":"cow.scenario","version":1}`, `id` equals the file
 
 ```json
 { "format": "cow.scenario", "version": 1,
-  "id": "s26_t1_floods_travel", "world": "s25_coast_range",
+  "id": "s26_t1_floods_travel", "world": "weather_testbed_coast_range",
   "setup":   [ "cow.s26.mode mode=scripted", "cow.hydro.preset name=melt_pulse" ],
   "watch":   "A heavy mountain snowpack melts over a few weeks. The flood leaves the head early and reaches the mouth later, smaller and wider.",
   "checks":  [ "s26.t1.flood_not_early", "s26.t1.attenuation", "s26.t1.flood_appears_and_clears", "s26.t1.sea_balance" ],
@@ -51,18 +54,18 @@ As S-2.5: envelope `{"format":"cow.scenario","version":1}`, `id` equals the file
 
 ### The scenarios
 
-All use `s25_coast_range` unless noted; default magnitudes are shown as the **informational** lines they already are (not repeated here).
+All use `weather_testbed_coast_range` unless noted; default magnitudes are shown as the **informational** lines they already are (not repeated here).
 
 | Scenario id | Test | Setup | Checks (prefix `s26.`) |
 |---|---|---|---|
 | `s26_t1_floods_travel` | 1 | `cow.hydro.preset name=melt_pulse` | `t1.flood_not_early`, `t1.attenuation`, `t1.flood_appears_and_clears`, `t1.sea_balance`, `t1.lag_weeks` |
 | `s26_t2_rivers_shrink` | 2 | Scripted: a normal year then `cow.s26.forced_year kind=dry` (rain 0.2×) then a rain year | `t2.dry_year_falls`, `t2.recovers_with_rain`, `t2.flow_survives`, `t2.surviving_fraction` |
-| `s26_t2_dry_decade` (`s25_dry_interior`) | 2 | `cow.hydro.preset name=wet_then_dry` | `t2.low_flow_counter_climbs` |
+| `s26_t2_dry_decade` (`weather_testbed_dry_interior`) | 2 | `cow.hydro.preset name=wet_then_dry` | `t2.low_flow_counter_climbs` |
 | `s26_t2_frozen_weeks` | 2 | the cold-winter setup (the plan's H6) | `t2.frozen_weeks_neutral` |
 | `s26_t3_lakes_breathe` | 3 | `cow.hydro.preset name=wet_then_dry` | `t3.*` (5 hard, 2 default) |
 | `s26_t4_ice_age` | 4 | `cow.hydro.preset name=ice_age` | `t4.*` (7 hard, 3 default) |
 | `s26_t5_water_balances` | 5 | `cow.hydro.preset name=<each>` (four variants as walkthrough steps) | `t5.weekly_balance`, `t5.cumulative_balance` |
-| `s26_t6_nothing_cut_off` (`s25_dry_interior`) | 6 | the `ReachCycleScript` setup (headless is the verdict; live runs the same script) | `t6.no_protected_deep`, `t6.validator_unchanged`, `t6.lakes_only_safe` |
+| `s26_t6_nothing_cut_off` (`weather_testbed_dry_interior`) | 6 | the `ReachCycleScript` setup (headless is the verdict; live runs the same script) | `t6.no_protected_deep`, `t6.validator_unchanged`, `t6.lakes_only_safe` |
 | `s26_t7_flash_flood` | 7 | `cow.hydro.preset name=flash_flood_fords` | `t7.*` (4) |
 | `s26_t8_weather_drives_water` | 8 (Coupled) | `cow.s26.mode mode=coupled`, `cow.s26.cycle cycle=oscillation_4y action=run`, `cow.weather.load_preset name=spring_melt` | `t8.*` (3, `CoupledOnly` in Scripted) |
 | `s26_t9_a3_counters` | 9 | `cow.hydro.preset name=wet_then_dry` (the counters' sources) | `t9.*` (5) |
@@ -107,7 +110,7 @@ New: `S26ScenarioRegistration.h/.cpp`; the 14 scenario files and `vocabulary.jso
 13. Leaving a scenario restores the stage default overlays.
 
 ### Smoke
-14. A DiaAutomation scenario enters the stage, runs `s26_t7_flash_flood`, steps through the 22 weeks, and reads the live lines: `t7.flood_occurs`, `t7.crossing_never_deep`, `t7.crossing_reached` and `t7.floods_clear` are `Pass` or `Fail` (never `Pending`) at week 22.
+14. A DiaAutomation scenario enters the stage, runs `s26_t7_flash_flood`, steps through the 22 weeks, and reads the live lines: `t7.flood_occurs`, `t7.crossing_never_deep`, `t7.crossing_reached` and `t7.floods_clear` are `Pass` or `Fail` (never `Pending`) at week 22. (amended 2026-12-04, PD-015): REMOVED (no live lines to read).
 
 ## Files Touched
 
@@ -129,10 +132,22 @@ Pure parts first: load and validate all fourteen files, vocabulary sync, setup-a
 
 ## Open Design Questions
 
-1. **Scenarios whose verdict is headless** (`s26_t6_nothing_cut_off`, `s26_t10_determinism`) show mostly "headless only" lines live, because R-Reach is 5,200 weeks and determinism needs comparison runs. They exist for the setup, the watch text and the agreement test. If that is too hollow, drop them and keep only the headless entries; say so.
+1. **Scenarios whose verdict is headless** (`s26_t6_nothing_cut_off`, `s26_t10_determinism`) show mostly "headless only" lines live, because R-Reach is 5,200 weeks and determinism needs comparison runs. They exist for the setup, the watch text and the agreement test. If that is too hollow, drop them and keep only the headless entries; say so. (amended 2026-12-04, PD-015): moot, nothing is shown live as "headless only".
 2. **Coupled scenarios ship before A4 can run them.** They validate and show `CoupledOnly`. If you would rather not ship files you cannot use, delay `s26_t8_weather_drives_water` until A4 is built.
 3. **Fourteen scenarios is a content task.** The wording is what a person reads, so authoring is its own plan task with your review (S-2.5 Feature 4's note).
 
 ## Status
 
 **Status:** `Approved` (2026-11-24). No plan. Blocked on S-2.5 Feature 4 being built.
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Each item supersedes contradicting text above. Same change as S-2.5's `scenarios-and-walkthrough.md` amendment.
+
+1. **Kept:** the 14 scenario files, `vocabulary.json`, the `s26.*` overlay registration, setup commands and watch text, walkthrough overlay/text steps, the `cow.scenario.*` commands.
+2. **Dropped from the card:** live check lines, pinned checks, `Pending`/`HeadlessOnly`/`CoupledOnly` display. Watch text that says "read the check line" or names `cow.s26.run` needs rewriting to point at the overlays and the GoogleTest.
+3. The scenario/test agreement tests stay: the GoogleTest evaluates the same scenario setup, so test and scenario cannot drift.
+
+### Open Design Questions (amendment)
+
+A. List the scenarios whose watch text names a check line or `cow.s26.run`; rewrite them when the scenario files are next touched.

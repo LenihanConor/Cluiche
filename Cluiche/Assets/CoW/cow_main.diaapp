@@ -7,7 +7,7 @@
                 "FrontEnd",
                 "F2CoreRuntime",
                 "S1WorldGenerationTestbedStage",
-                "WeatherDemo"
+                "WeatherTestbed"
             ],
             "auto_advance": false
         },
@@ -33,7 +33,7 @@
             "auto_advance": false
         },
         {
-            "name": "WeatherDemo",
+            "name": "WeatherTestbed",
             "transitions": [
                 "Boot"
             ],

@@ -5,9 +5,11 @@
 **Depends on:** S-2.5 Feature 1 (stage, card, tracked-layer config); Feature 3 (the runner and report); A4 Feature 5 (the seven layers and their schema entries); DiaCellHistory (aggregates, `cells.history.aggregates`, `cells.history.export`; built); S-3.5 Feature 1's `HistoryDriverModule` (the sampler; **soft**, see Open Design Question 1); S-1's region layer flagged as a grouping layer.
 **Consumed by:** T-1 Features 2 (time series), 8 (seasons: typical year and anomaly) and 9 (S-2.5 checks panel), which draw the curves (pointer corrected 2026-11-16: Feature 7 became snapshots); anyone reading `dia.cell_history` files.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Graphs stay in the Inspector (T-1); the card's Export history stays only as a debug convenience writing to `out/`, and headless history export moves to the shared runner and GoogleTest. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the card's Export history button is removed too; export history and graphs are the Inspector's (T-1), which posts `cells.history.export` itself. Audit (amended 2026-12-04, audit): card text here that draws world, clock, health, layer picker or cell inspector reads as the shared sections (`world`, `clock`, `health`, `viewer`); the A4 card keeps only live pokes and readouts. See F-1 multi-panel-layout-v2.html.
+
 ## Summary
 
-S-2.5's weekly time series, with **no in-game graph panel** (decided 2026-11-16, matching DiaCellHistory's and A1's decision: the in-game history panel was never built and graphs live in the CluicheEditor Inspector, T-1). This feature makes the series *exist, be correct and be reachable*: DiaCellHistory aggregates for every weather layer, grouped by world and by S-1 region, over the whole run; a one-click history export from the S25 card; and a history export written by every headless run, so the curves behind Tests 4, 5 and 7 can be opened in T-1 and compared between runs.
+S-2.5's weekly time series, with **no in-game graph panel** (decided 2026-11-16, matching DiaCellHistory's and A1's decision: the in-game history panel was never built and graphs live in the CluicheEditor Inspector, T-1). This feature makes the series *exist, be correct and be reachable*: DiaCellHistory aggregates for every weather layer, grouped by world and by S-1 region, over the whole run; a one-click history export from the WeatherTestbed card; and a history export written by every headless run, so the curves behind Tests 4, 5 and 7 can be opened in T-1 and compared between runs.
 
 It replaces the system spec's S-2.5-private 4 × 52-week aggregate ring, which is **not built**.
 
@@ -15,7 +17,7 @@ It replaces the system spec's S-2.5-private 4 × 52-week aggregate ring, which i
 
 1. For a live S-2.5 session, `cells.history.aggregates` returns one sample per applied week for all seven weather layers, in the `world` group and in each S-1 region group, for the whole run.
 2. The aggregate values equal the committed fields' min, mean and max for that week.
-3. The S25 card exports the current history to `out/CoW/s25/` in one action, through the existing `cells.history.export`.
+3. The WeatherTestbed card exports the current history to `out/CoW/weather_testbed/` in one action, through the existing `cells.history.export`.
 4. Each headless run that feeds a check writes a `dia.cell_history` file, so a failing check's curve can be inspected and two runs (A vs B, edge on vs off) compared in T-1.
 5. S-2.5 holds no aggregate store of its own.
 
@@ -39,11 +41,11 @@ It replaces the system spec's S-2.5-private 4 × 52-week aggregate ring, which i
 
 ### Export (card button and command)
 
-The S25 card gains **Export history**, which posts `cells.history.export path=out/CoW/s25/live_<world>_<seed>.history.json` (an existing DiaCellHistory command; this feature adds no command name). It is disabled with the reason "no history driver" or "no history yet". The file is the standard `dia.cell_history` (layers' schema embedded, groups, aggregates, events, tracked), so T-1 reads it with no S-2.5 knowledge.
+The WeatherTestbed card gains **Export history**, which posts `cells.history.export path=out/CoW/weather_testbed/live_<world>_<seed>.history.json` (an existing DiaCellHistory command; this feature adds no command name). It is disabled with the reason "no history driver" or "no history yet". The file is the standard `dia.cell_history` (layers' schema embedded, groups, aggregates, events, tracked), so T-1 reads it with no S-2.5 knowledge. (amended 2026-12-04, PD-015): kept only as a debug convenience writing generated output to `out/` (PD-009), never content. It is a shared command the card posts. (amended 2026-12-04, PD-015 live-only cards): the card no longer has the button; the Inspector posts the command (acceptance criteria 3 and 5 read as Inspector behaviour).
 
 ### Headless history export
 
-For runs R1, R2, R3, R4, R5a, R6 and R7 (Feature 3's table), when `export_history` is set (default **on** in the `SLOW_` test's output directory and for `cow.s25.run`), the runner writes `out/CoW/s25/history_<run>_<world>.json`.
+For runs R1, R2, R3, R4, R5a, R6 and R7 (Feature 3's table), when `export_history` is set (default **on** in the `SLOW_` test's output directory and for `cow.weathertestbed.run`), the runner writes `out/CoW/weather_testbed/history_<run>_<world>.json`. (amended 2026-12-04, PD-015): the export happens in the shared runner / `SLOW_` GoogleTest output directory; the `cow.weathertestbed.run` default is gone with the command.
 
 - A `TraceHistoryWriter` feeds a **standalone** `CellHistoryRecorder` (no module, no bus) one sample per trace week from the `RecordedTrace`, with the same layer registrations, schema entries and groups as live, then calls its export. The first plan task confirms the recorder can be constructed and sampled outside a module and registry; **if it cannot, this part is dropped** and the headless side reduces to the report (the live export is unaffected), recorded as a deviation rather than building recorder changes (AD-001).
 - The week label uses the same calendar as live (`Y<year> W<week>`), so a headless file and a live file line up in T-1.
@@ -51,7 +53,7 @@ For runs R1, R2, R3, R4, R5a, R6 and R7 (Feature 3's table), when `export_histor
 
 ### What is deleted from the system spec
 
-The system spec's "`S25WeatherModule` records weekly aggregates ... into a bounded ring of 4 × 52 weeks" and its S-2.5-local graph panel are removed. The Feature 1 card shows no graph. The live checks' 65-week ring (Feature 4) is for check evaluation only and is not exposed as a series.
+The system spec's "`WeatherTestbedModule` records weekly aggregates ... into a bounded ring of 4 × 52 weeks" and its S-2.5-local graph panel are removed. The Feature 1 card shows no graph. The live checks' 65-week ring (Feature 4) is for check evaluation only and is not exposed as a series.
 
 ### Instrumentation
 
@@ -59,7 +61,7 @@ Info log on export (path, weeks, groups, bytes); Warning when the region layer i
 
 ## Public API
 
-New: `TraceHistoryWriter.h/.cpp` in `Cluiche/CoW/Modules/` (S25 prefix), the card button wiring in `S25WeatherModule`. No new command names. Edited: Feature 3's runner (`export_history` option and file paths), the system spec (deleted ring).
+New: `TraceHistoryWriter.h/.cpp` in `Cluiche/CoW/Modules/` (WeatherTestbed prefix), the card button wiring in `WeatherTestbedModule`. No new command names. Edited: Feature 3's runner (`export_history` option and file paths), the system spec (deleted ring).
 
 ## Acceptance Criteria
 
@@ -85,7 +87,7 @@ New: `TraceHistoryWriter.h/.cpp` in `Cluiche/CoW/Modules/` (S25 prefix), the car
 
 ## Files Touched
 
-New: `TraceHistoryWriter.*`; tests `Tests/GoogleTests/CoW/S25/{TestTraceHistoryWriter,TestS25HistoryAggregates}.cpp`. Edited: `S25WeatherModule` (button), the runner (`export_history`), vcxproj via `dia docs vcxproj-add`. **Spec edits on approval:** the system spec's Time-series graphs section (replaced by a pointer to this spec) and its Feature 5 row; the backlog row noting the in-game graph is not built and T-1 is the viewer. No Dia files are added or edited.
+New: `TraceHistoryWriter.*`; tests `Tests/GoogleTests/CoW/WeatherTestbed/{TestTraceHistoryWriter,TestWeatherTestbedHistoryAggregates}.cpp`. Edited: `WeatherTestbedModule` (button), the runner (`export_history`), vcxproj via `dia docs vcxproj-add`. **Spec edits on approval:** the system spec's Time-series graphs section (replaced by a pointer to this spec) and its Feature 5 row; the backlog row noting the in-game graph is not built and T-1 is the viewer. No Dia files are added or edited.
 
 ## Binding Decisions
 
@@ -94,7 +96,7 @@ New: `TraceHistoryWriter.*`; tests `Tests/GoogleTests/CoW/S25/{TestTraceHistoryW
 | CH-001 | Aggregates and events always recorded; per-cell opt-in | Curves come from the aggregate tier; no extra tracking |
 | CH-004 | Live and file use one format | Live export and headless export are both `dia.cell_history` |
 | AD-001 | Ask permission before Dia edits | None; the standalone-recorder use is checked first and dropped if it needs a change |
-| AD-002 | Four-tier dependency model | Feature-local S25 code; nothing shared |
+| AD-002 | Four-tier dependency model | Feature-local WeatherTestbed code; nothing shared |
 | Tool tiers | Editor/Inspector/Visual Debugger are separate | Graphs live in the Inspector (T-1), not in the in-game debugger |
 | PD-004 | No STL in public APIs | Writer uses Dia containers; jsoncpp only in DiaCellHistory's exporter |
 
@@ -122,3 +124,7 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 ## Status
 
 **Status:** `Approved` (2026-11-16). **Amended 2026-11-17 (A5 Hydrology):** the `weather.ground_water` layer becomes `weather.water_to_ground` (name TBD, set by the A4 amendment); water-on-land series live in S-2.6. Plan: [time-series-graphs.plan.md](time-series-graphs.plan.md) (written 2026-11-16, not started).
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Curves belong in the Inspector (T-1), which already was the rule here. Only the wording tied to the removed stage verdict changes: "for `cow.weathertestbed.run`" and "the runner" read the shared runner and `SLOW_` GoogleTest (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); "curated world" reads baked bundle.

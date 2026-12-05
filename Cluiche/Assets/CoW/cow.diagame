@@ -34,7 +34,7 @@
             "type": "stage"
         },
         {
-            "path": "Stages/WeatherDemo/weather_demo.diastage",
+            "path": "Stages/WeatherTestbed/weather_testbed.diastage",
             "type": "stage"
         }
     ],

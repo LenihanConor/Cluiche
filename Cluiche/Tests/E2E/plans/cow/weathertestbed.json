@@ -3,6 +3,6 @@
     "port": 9002,
     "config": "Debug",
     "scenarios": [
-        "scenarios/cow/weatherdemo/test_weather_demo.py"
+        "scenarios/cow/weathertestbed/test_weather_testbed.py"
     ]
 }

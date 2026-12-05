@@ -319,7 +319,7 @@ The tuning constants live in `Assets/CoW/Global/Weather/weather_parameters.json`
 {
     "instance_id": "WeatherModule",
     "type_id": "WeatherModule",
-    "stages": ["S25WeatherPatternsStage"],
+    "stages": ["WeatherTestbedStage"],
     "dependencies": ["MessageBusHostModule", "WorldStepModule", "WorldGenerationModule", "SimQueryHostModule"],
     "soft_dependencies": ["SaveLoadModule", "CellLayersModule", "CellHistoryModule"],
     "config": {
@@ -433,7 +433,7 @@ Forcings and overrides are deterministic inputs applied at a fixed point in the 
 A4 provides the reusable pieces that a testbed needs. It does not own the stage.
 
 - **Presets.** The five AuthoringDebug §5 presets are `coastal_storm`, `rain_shadow`, `winter_snow`, `spring_melt` and `drought`: whether each is a weather pack (parameter overrides) or a scenario (forced state) is decided in A4 Feature 6 (see F-3 Open Design Question 1).
-  - Each preset is a data file: a starting committed state, forcings, and a season, over a fixed preset world. That world is S-2.5's `s25_coast_range` (an S-1 preset + seed).
+  - Each preset is a data file: a starting committed state, forcings, and a season, over a fixed preset world. That world is S-2.5's `weather_testbed_coast_range` (an S-1 preset + seed).
   - `cow.weather.load_preset <name>` applies one at the next capture boundary. A preset also clears the influence book and disables every climate cycle before applying its optional `climate` block (Feature 6; amended 2026-11-17, row 6d).
 - **Regression scenarios.** The four AuthoringDebug §6.1–6.4 scenarios are GoogleTests over hand-built hex terrains. Each terrain has a coast, an inland region and a mountain range. The tests use the GDD's success ratios:
   - coastal precipitation > 1.5× inland
@@ -445,7 +445,7 @@ A4 provides the reusable pieces that a testbed needs. It does not own the stage.
 
 A4 in isolation is proven in **S-2.5 Weather Patterns**, a separate testbed, which registers `WeatherModule` as the only world-step stage. S-2.5 owns the stage, the preset and overlay panels, click-to-inspect, and the GDD's nine tests as numeric checks run headless for the verdict and live as check lines.
 
-S-2.5 uses A4's debug domain, presets and commands as they are. Its spec asked for three A4 changes, applied here on 2026-10-18: the pure `WeatherRunner` driver, the command executor binding to a `WeatherSimulation&`, and `s25_coast_range` as the preset world. **S-2.5 needs amending in turn (2026-11-13):** its weekly tick budget (`s25-weatherpatterns.md`, "the slowest `Step()`") is written as an in-frame figure and must become CPU-ms plus slack, and its step-back controls now come from DiaCellHistory.
+S-2.5 uses A4's debug domain, presets and commands as they are. Its spec asked for three A4 changes, applied here on 2026-10-18: the pure `WeatherRunner` driver, the command executor binding to a `WeatherSimulation&`, and `weather_testbed_coast_range` as the preset world. **S-2.5 needs amending in turn (2026-11-13):** its weekly tick budget (`s25-weatherpatterns.md`, "the slowest `Step()`") is written as an in-frame figure and must become CPU-ms plus slack, and its step-back controls now come from DiaCellHistory.
 
 ## Public Interfaces
 

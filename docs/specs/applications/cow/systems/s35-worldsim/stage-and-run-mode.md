@@ -1,7 +1,12 @@
 # Feature Spec: S-3.5 Stage and Run Mode
 
+**Amended 2026-12-04 (tool tiers, PD-015):** the mode machine shrinks to Run only; Author moves to T-2 and Regression becomes `SLOW_` GoogleTests, so the Author and Regression states, the Regression confirmation rule and `cow.s35.mode` switching are dropped (to be applied when this feature is planned). Live-only cards (amended 2026-12-04, PD-015 live-only cards): the World Assets card is status only; the initial bundle is chosen at launch (session hint, `world_bundle`, game default). See the system spec's Open Design Question 3 on the Timeline card. Audit (amended 2026-12-04, audit): no S35 card; the shared Layers, Selection and World Assets cards read as the `viewer` and `world` sections, time as `clock`; the stage hosts the A1/A4/A5 cards. See F-1 multi-panel-layout-v2.html.
+
+**Built slice (2026-12-05):** the CoW-Shared `HistoryDriverModule` (AC 8 to 11) is built ahead of the rest of this feature because the WeatherTestbed needs it: see [history-driver.plan.md](history-driver.plan.md). Two spec details changed in the build: the world-step callback is `IStepChainListener::OnStepChainApplied` with `stepKey` as the step day, and a sample maps to the **coarsest configured recorder band that is no coarser than the sample** (a `Week`-only recorder records every boundary week as `Week`). `CellHistoryModule` moved from CluicheTest to `CluicheGameBaseline`. The stage, mode machine, S35 card and session label are not built; this feature stays Approved.
+**Mockup (PD-015):** the S-3.5 mockup `s35-world-sim.html` was deleted 2026-12-04 (audit); the stage has no card of its own.  
+
 **Parent:** @docs/specs/applications/cow/systems/s35-worldsim/s35-worldsim.md
-**Mockup:** @docs/specs/applications/cow/systems/s35-worldsim/mockups/s35-world-sim.html
+**Mockup:** no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html)
 **Builds on:** @docs/specs/applications/cow/systems/f3-worldassets/world-assets-module-and-bundle-load.md, @docs/specs/applications/dia/systems/diacelllayers/registry-and-viewer.md, @docs/specs/applications/dia/systems/diacellhistory/recorder-and-tiers.md, @docs/specs/applications/cow/systems/gamespeedcontroller/gamespeedcontroller.md
 
 **Gameplay Domains:** debug
@@ -207,7 +212,7 @@ No conflicts.
 2. **Sampling happens at the next frame boundary** (2026-10-20), ordered before the clock like E1's saves, so a sample never sees a half-handled tick.
 3. **Mode switches only confirm for Regression** (2026-10-20), the one mode that replaces the world; Author and Run share the loaded world.
 4. **The session label is a small generic query** (2026-10-20), so T-1 can say which testbed and mode it is connected to without knowing S-3.5.
-5. **An empty world is a valid start** (2026-10-20): a fresh checkout has no `default_world`, and Author mode is how it gets one.
+5. **An empty world is a valid start** (2026-10-20): a fresh checkout has no `default_world`, and Author mode is how it gets one. (amended 2026-12-04, PD-015): Author mode moved to T-2, so the editor sets `default_world`; the stage still starts empty without one.
 
 ## Open Design Questions
 
