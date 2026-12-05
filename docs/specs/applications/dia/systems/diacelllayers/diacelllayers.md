@@ -8,6 +8,8 @@
 **Origin:** 2026-10-19 world-sim product review. The outcome is "a hex map with multiple layers I can see in debug, one at a time", plus multi-cell inspection. Before this, S-1, A4 and A1 each specced their own tile drawing, colour modes and single-cell inspector.
 
 **Mockup:** [mockups/cell-layer-viewer.html](mockups/cell-layer-viewer.html)
+**Mockup v2 (proposed 2026-12-04, PD-015 live-only cards):** [mockups/cell-layer-viewer-v2.html](mockups/cell-layer-viewer-v2.html) keeps the viewer live-only (layers, overlays, hover, selection, stats, live compare); history scrub and snapshots move to the Inspector. Awaiting user sign-off; the built viewer is unchanged until then.  
+**Amended 2026-12-04 (audit):** the viewer is the shared `viewer` in-game section (one layer picker, legend, overlays registered by systems, selection with cell-detail rows each system contributes, stats, category counts), registered through the planned Dia feature "Debug section registry and tool descriptors" (to be specced). Pin A / compare is CUT (the Inspector does compare); the histogram is DEFERRED.  
 **Sibling:** @docs/specs/applications/dia/systems/diacellhistory/diacellhistory.md (recording, scrubbing, snapshots and compare draw through this viewer)
 
 ## Purpose
@@ -17,7 +19,7 @@ DiaCellLayers is the one place any game shows per-cell data on a grid map. Syste
 - any number of line or marker overlays
 - a legend and tooltips (from DiaValueSchema)
 - multi-cell selection (click, shift-click, box, lasso, region, biome, query)
-- a selection inspector with stats for every layer and A-vs-B compare
+- a selection inspector with stats for every layer (A-vs-B compare CUT, amended 2026-12-04, audit)
 
 It draws with CellField. Nothing in it is game-specific: CoW registers terrain, weather and ecology layers, and another game would register its own.
 
@@ -29,7 +31,7 @@ It draws with CellField. Nothing in it is game-specific: CoW registers terrain, 
   - draws the legend
   - uploads to CellField only when the base layer or its values change
 - Selection model: `CellSelection` (a cell set), the tools, query parsing and evaluation, pinned selection A.
-- Aggregates: per-layer stats for a selection, a histogram for the active layer, category counts.
+- Aggregates: per-layer stats for a selection, a histogram for the active layer (DEFERRED, amended 2026-12-04, audit), category counts.
 - DiaAPI commands for every action, so the panel, the console and the editor can all drive it.
 - DiaDebugServer topics and queries, so the World Sim Inspector can mirror layers and selection.
 
@@ -101,14 +103,14 @@ layers.RegisterOverlay(o);
   - Errors return a message and leave the selection unchanged.
 - **Cell list** (added 2026-10-20, T-1 Navigation): `cells.select.cells` replaces the selection with exactly the listed cells. Out-of-bounds cells are ignored. The game enforces a size limit (set in Feature 2) and the result returns the accepted set, so callers can show "Selected N of M". Feature 2 may also consider applying a navigation plan (history view, selection, base layer) in one frame; this is a request from T-1, not a requirement.
 - **Picking:** screen → camera inverse → `HexTopology::CellFromPoint`. An out-of-bounds result is ignored.
-- **Pin and compare:** `cells.select.pin` stores the current selection as **A**. While A is pinned, the inspector shows A's stats beside the current selection's, plus a delta column.
+- **Pin and compare (CUT, amended 2026-12-04, audit; the Inspector does compare):** `cells.select.pin` stores the current selection as **A**. While A is pinned, the inspector shows A's stats beside the current selection's, plus a delta column.
 - **Hand-off to systems:** providers can read the current selection, e.g. so A1's paint can apply a value to the whole selection.
 
 ### Selection inspector
 
 - **For every registered layer on the grid:** count, min, mean and max with units (i).
 - **For category layers:** counts per value.
-- **For the active base layer:** a histogram with 16 bins over the schema range.
+- **For the active base layer (DEFERRED, amended 2026-12-04, audit):** a histogram with 16 bins over the schema range.
 - **Single-cell selection:** the same table with exact values, plus a "details" slot that providers fill (e.g. A1's ledger and S-1's biome scores) through an optional `describeCell` callback.
 
 Aggregates are computed on the provider's PU, on demand (when the selection or version changes), and are capped at one recompute per frame.
@@ -139,7 +141,7 @@ Aggregates are computed on the provider's PU, on demand (when the selection or v
 | 1 | Registry and viewer | `CellLayerRegistry` (service), `CellLayerViewerDomain`, base and overlay picker, legend, hover tooltip, CellField upload on version change; shared read-only `CellPicker` for hover (reused by Feature 2); hotkeys | Approved | [registry-and-viewer.md](registry-and-viewer.md) |
 | 2 | Selection | `CellSelection`, click/shift/box/lasso/category/cell-list, commands (picking is built in Feature 1) | Approved | [selection.md](selection.md) |
 | 3 | Query | Expression parser and evaluator, `cells.select.query`, `cells.query.check` (preview), error reporting | Approved | [query.md](query.md) |
-| 4 | Selection inspector | Per-layer stats, category counts, histogram, pin A and compare (live or frozen), `describeCell` slot, `cells.inspect` | Approved | [selection-inspector.md](selection-inspector.md) |
+| 4 | Selection inspector | Per-layer stats, category counts, histogram (deferred), pin A and compare (cut 2026-12-04, audit), `describeCell` slot, `cells.inspect` | Approved | [selection-inspector.md](selection-inspector.md) |
 | 5 | Editor mirror | `cells.view.state` topic, `cells.layer.values` and `cells.select.stats` queries (plus `cells.layer.list` and `cells.select.get`, selection hash), for the World Sim Inspector and the World Data Editor | Approved | [editor-mirror.md](editor-mirror.md) |
 | 6 | Streams migration | Remove the viewer mutex: mirror queries and viewer commands become sim-hosted, `debug.domain_state` reads a `FrameStream` snapshot, pointer queue loses its mutex, chunk limits to 1,000 | Approved | [streams-migration.md](streams-migration.md) |
 

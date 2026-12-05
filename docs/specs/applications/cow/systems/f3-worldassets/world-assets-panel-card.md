@@ -1,16 +1,19 @@
-# Feature Spec: F-3 World Assets Panel Card
+# Feature Spec: F-3 World Assets Panel Card (World section detail, amended 2026-12-04, audit)
 
 **Parent:** @docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md
 **Builds on:** @docs/specs/applications/cow/systems/f3-worldassets/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/cow/systems/f3-worldassets/save-as.md (Feature 3), @docs/specs/applications/cow/systems/f3-worldassets/deploy-and-aliases.md (Feature 4)
-**Mockup:** @docs/specs/applications/cow/systems/f3-worldassets/mockups/world-assets-card.html (to be extended, see Mockup gate)
+**Mockup:** see `world` section in F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html) (card retired; the Mockup gate is met by the v2 host mockup)
+
+**Amended 2026-12-04 (tool tiers, PD-015):** the card is re-scoped to status plus load-bundle for testbeds. Save as, Bake, Clear, the save dialog and previews move to CluicheEditor T-2 World Data Editor; no content is authored in game. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the Load control is removed as well; the card is status only. Loading is at launch (`world_bundle` in a Stage Catalogue launch preset or `.diastage`) or an Inspector-triggered `cow.world.bundle.load`. The "Load" wording in the goals, rows and acceptance criteria below reads as removed; the card shows what is loaded and nothing more. Audit (amended 2026-12-04, audit): the F-3 card is retired; its content is the expandable detail of the `world` section (bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode), registered once by the F-1 host with WorldAssets as owner. Feature 5 is re-scoped as "World section detail"; the status data model is unchanged. See F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** `world-assets-card.html` was deleted 2026-12-04 (audit); see `world` section in F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html).  
 
 **Gameplay Domains:** debug
 
 ## Summary
 
-The in-game "World Assets" card: what world is loaded, which pack and start state it uses, what has unsaved changes, and the buttons to load, save and clear each part. It follows the pattern CoW's F-2 test-runner panel already uses: a pure **`WorldAssetsPanelModel`** turns module state into everything the card shows, a panel-only **`WorldAssetsDebugDomain`** (an `IDebugDomain`) carries that state out and the card's requests in, and the card itself is the `world_assets` custom card in CoW's `debug-panel.html`.
+The in-game "World Assets" card, now the expandable detail of the shared `world` section (re-scoped 2026-12-04, audit; PD-015 before that): what world is loaded, which pack and start state it uses, which parts are stale, and a control to load a bundle (including the shared test worlds). It has no save, bake or clear controls: those are in CluicheEditor T-2. It follows the pattern CoW's F-2 test-runner panel already uses: a pure **`WorldAssetsPanelModel`** turns module state into everything the card shows, a panel-only **`WorldAssetsDebugDomain`** (an `IDebugDomain`) carries that state out and the card's requests in, and the card itself is the `world_assets` custom card in CoW's `debug-panel.html`.
 
-Every button runs a `cow.world.*` DiaAPI command; the card never calls module code. Two small read-only commands are added so the card can show previews and reasons.
+Every button runs a `cow.world.*` DiaAPI command; the card never calls module code. The read-only commands (`save.preview`, `terrain.list`, `status.actions`) stay as shared commands, now consumed by the editor; the card uses `status`, `bundle.list` and `bundle.load`.
 
 ## Problem
 
@@ -19,9 +22,9 @@ The commands in Features 2 and 3 are enough to author a world from the console, 
 ## Goals
 
 1. **See the world.** The loaded bundle (or `custom`), each part, stale and unsaved markers, and whether `source` is present.
-2. **Act in one click.** Load a bundle, pack, terrain or start state from a list; save a pack, bake terrain, save a start state or bundle through a dialog with a preview; clear a part.
+2. **Load in one click** (amended 2026-12-04, PD-015). Load a bundle from a list (amended 2026-12-04, PD-015 live-only cards): removed, status only. Loading a pack, terrain or start state separately is a view-level convenience for live testing only. Saving, baking, clearing and the save dialog with preview are not in game; they move to T-2.
 3. **Know why not.** A disabled action shows the reason, such as "Bake terrain first (start states need baked terrain)".
-4. **Preview before writing.** The save dialog shows the overrides, the target path and the exact command before anything is written.
+4. **Preview before writing** (moved 2026-12-04, PD-015). The save dialog and preview are built in T-2 on the same `save.preview` command, not in this card.
 5. **Same commands as everything else.** The card, the console and T-2 call the same DiaAPI commands; UI and business logic stay separate.
 6. **Honest load state.** A running load shows its step; a partial or failed load shows the error.
 
@@ -30,7 +33,7 @@ The commands in Features 2 and 3 are enough to author a world from the console, 
 - The loading, saving and asset logic (Features 2 to 4).
 - Editing parameter values (each system's own sliders).
 - A file browser, or deleting or renaming assets.
-- Editor-side UI (T-2 is the offline editor).
+- Editor-side UI (T-2 is the offline editor and now hosts all authoring UI: save dialogs, previews, bake, set default).
 - Shipping builds: the card is `DIA_DEBUG` only.
 
 ## Architecture
@@ -72,7 +75,7 @@ And `cow.world.status` (Feature 2) gains an `actions` block: for each of `terrai
 - **`OnCommand`:** `open_list {kind}`, `close_list`, `open_dialog {kind}`, `set_field {name, value}`, `close_dialog`, `confirm`, plus the direct actions `load {kind, id}`, `clear {kind}`. List and dialog commands change only UI state (and run the read-only list and preview commands); `confirm`, `load` and `clear` run the matching `cow.world.*` command and show its result line in the footer.
 - Manual actions are refused while a bundle load is running (the card shows why).
 
-### Card behaviour (from the mockup)
+### Card behaviour (from the mockup; amended 2026-12-04, PD-015: drop the `Bake as…`, `Save as…`, `Clear` buttons and the save dialog from the mockup, keep header, part rows, Load dropdown, badges, load strip, footer)
 
 - **Header:** bundle display name (`custom` after a live pack or terrain change, `none` before any load), a source pill: green "source: Cluiche/Assets/CoW" when saving is possible, grey "read-only: no source alias" in a packaged or direct launch.
 - **Part rows:** Terrain (`Load ▾`, `Bake as…`), Weather Pack, Ecology Pack and Start State (`Load ▾`, `Save as…`, `Clear`). The terrain row has no Clear: a world always has terrain.
@@ -103,11 +106,11 @@ CoW's `debug-panel.html` is a copy of CluicheTest's. The existing panel page tes
 2. Every intent maps to exactly one `cow.world.*` command line, and the dialog's command preview equals the line `confirm` runs.
 3. `cow.world.save.preview` returns the path, existence, ownership, the overrides diff (packs), the edited cell count (start state), or the parts and unsaved parts (bundle), writes nothing, and reports the same block reason the save command would.
 4. `cow.world.status.actions` gives `{enabled, reason}` for each action, and each reason string is the one the command returns when refused (one source).
-5. `cow.world.terrain.list` and `terrain.load <id>` list the baked worlds with origin and size and load one with the current parameters applied; a start state with a different terrain hash is cleared with a Warning.
+5. (Commands stay shared; consumed by the editor and the Load dropdown) `cow.world.terrain.list` and `terrain.load <id>` list the baked worlds with origin and size and load one with the current parameters applied; a start state with a different terrain hash is cleared with a Warning.
 6. The domain's state is the card view; its list and dialog commands change only UI state and run only read-only commands; `confirm`, `load` and `clear` run the matching command; all are refused with a visible reason while a load runs.
-7. The card renders: bundle name or `custom` / `none`, the source pill in both states, the part rows with chips and `stale` / `unsaved` / `edited` badges, the Load dropdown with origin and stale badges, the disabled-with-reason state, the load strip and the partial/failed banner, the save dialog with diff preview, target path and command preview, and the footer line.
-8. The terrain row has Load and Bake but no Clear; the other parts have Load, Save as and Clear.
-9. In a packaged or direct launch (no `source` alias) all save actions are disabled with the "saving needs a dev launch" reason and loading still works.
+7. (amended 2026-12-04, PD-015: the save dialog and its diff, path and command preview are dropped from the card and built in T-2) The card renders: bundle name or `custom` / `none`, the source pill in both states, the part rows with chips and `stale` / `unsaved` / `edited` badges, the Load dropdown with origin and stale badges, the disabled-with-reason state, the load strip and the partial/failed banner, the save dialog with diff preview, target path and command preview, and the footer line.
+8. (amended 2026-12-04, PD-015) Every part row has Load only (amended 2026-12-04, PD-015 live-only cards): rows have no controls at all. No row has Save as, Bake or Clear. No save dialog exists in game.
+9. (amended 2026-12-04, PD-015) The card has no save actions, so the source pill is informational. Loading works with or without the `source` alias.
 10. The status snapshot is refreshed at most twice a second and on the four events listed; the unsaved counts match `Diff` against the loaded pack or defaults.
 11. The state JSON matches a checked-in golden file and the page tests render the same file (the existing panel contract pattern).
 12. The extended mockup is approved before card code starts, and the finished card matches it.
@@ -124,16 +127,17 @@ CoW's `debug-panel.html` is a copy of CluicheTest's. The existing panel page tes
 - **Contract golden:** `Cluiche/Tests/Contracts/` entry for the `world_assets` state (the same pattern as the debug panel contracts), produced by the real builders.
 - **Vitest (page tests):** load CoW's `debug-panel.html`, feed the golden and fixture states, assert the card DOM (rows, badges, dropdown, dialog, disabled reasons, banner); run the existing panel page tests against both copies of the page.
 - **Visual gate:** the extended mockup, compared before the feature is marked Done.
-- **Manual (until CoW has a headless launch):** in S-3 tune a value, Save as…, Load it back, Save bundle as…, relaunch and load the bundle.
+- **Manual** (amended 2026-12-04, PD-015): in a testbed, load a shared test world from the card and confirm the status (amended 2026-12-04, PD-015 live-only cards): launch the testbed with a `world_bundle` preset and confirm the status. The tune / save-as / relaunch loop is tested from the editor (T-2).
 
 ## Binding Decisions
 
 | Source | Decision | How this feature complies |
 |---|---|---|
+| PD-015 | No in-game editor; testbeds load content, they do not author it; every debug-menu action is a shared command | The card is status + load only and runs only `cow.world.*` commands |
 | Parent / editor-actions rule | Every authoring action is a command and the panel calls the same commands | The card runs only `cow.world.*` commands; previews and lists are commands too |
 | UI/business separation | A typed model first; the UI depends only on it | `WorldAssetsPanelModel` is pure; the card renders its output |
 | Mockup-first rule | A visual mockup before any editor feature is built | The existing mockup is extended and approved first (Mockup gate) |
-| AD-005 | One stage per testbed; modes in a panel | The card is a panel in existing stages, never a new stage |
+| AD-005 | One stage per testbed; modes in a panel | The card is a status/load panel in existing stages, never a new stage (authoring reading superseded by PD-015) |
 | AD-002 | Four-tier placement | CoW-Shared model and domain; the card in CoW's page copy |
 | F-1 pattern (F-2 panel) | Panel model + panel-only domain + custom card | Same shape as `F2PanelModel` / `F2TestRunnerDebugDomain` |
 | No singletons | Use module references | The domain holds the module by reference |
@@ -152,7 +156,7 @@ No conflicts.
 
 ## Open Design Questions
 
-_None remaining._ Resolved here: terrain gets Load but no Clear; the read-only commands the card needs are added to the F-3 surface instead of reading module internals; the status is refreshed twice a second and on events rather than every frame.
+_None remaining._ (amended 2026-12-04, PD-015: terrain's Clear question is moot, the card has no Clear). Resolved here: terrain gets Load but no Clear; the read-only commands the card needs are added to the F-3 surface instead of reading module internals; the status is refreshed twice a second and on events rather than every frame.
 
 ## Status
 

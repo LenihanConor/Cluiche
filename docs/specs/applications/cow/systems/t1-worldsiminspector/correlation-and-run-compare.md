@@ -1,6 +1,7 @@
 # Feature Spec: T-1 Correlation and Run Compare
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 6, Compare (run compare, correlation scatter, lag scan tab). Compare works across any two sources: live vs session, session vs session.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/time-series-and-events.md (Feature 2), @docs/specs/applications/cow/systems/t1-worldsiminspector/breakdown-distribution-minimap.md (Feature 3)
 
 **Gameplay Domains:** debug
@@ -103,7 +104,7 @@ Channel `[EDITOR] T1`. Logged: Source B opened or closed, alignment mode and ove
 - **React Testing Library:** correlation readout and undefined states, legend toggle recompute, Source B slot (two live refused), alignment note, banner, Source A badges.
 - **E2E:** two fixture files with the same labels overlay; a fixture from a different world disables Δ.
 - **Perf:** a 2,080-sample × 30-group correlation (62,400 points) computes in under 100 ms and draws within a frame budget; alignment of two 2,080-sample runs under 20 ms.
-- **Visual gate:** compare against `mockups/world-sim-inspector.html` before Done.
+- **Visual gate:** compare against `mockups/world-sim-inspector-v3.html` (amended 2026-12-04, audit: v3 is current) before Done.
 
 ## Binding Decisions
 

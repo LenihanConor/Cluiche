@@ -1,6 +1,8 @@
 # Feature Spec: T-1 World Health Dashboard
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md (Feature 11, amendment 2026-11-16)
+**Where this lives now (amended 2026-12-04, audit):** Deferred. Later, only near-extinction and settle time may return. Reason (audit): it restates verdicts as judged bands, which belong in `SLOW_` tests.  
+**Amended 2026-12-04 (tool tiers, PD-015):** The old "Inspector reads, never tunes" binding row is replaced by PD-015; this view itself is unchanged and still read-only.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/correlation-and-run-compare.md (Feature 5, Pearson with lag and Source B), @docs/specs/applications/cow/systems/t1-worldsiminspector/seasons.md (Feature 8, calendar), @docs/specs/applications/cow/systems/t1-worldsiminspector/space-over-time.md (Feature 10, latitude bands)
 **Design intent:** GDD `10_PrototypeStrategy/S3_LivingEcology.md` (success criteria 2 and 5), `08_SystemsDeepDive/A1_Ecology/A1_EcologySystem.md` §4 (ecology states), `A1_PrototypeTestbed.md` (prey-predator lag, extinction behaviour), `A4_Weather/A4_WeatherSystem.md`
 
@@ -135,7 +137,7 @@ Channel `[EDITOR] T1`. Logged: measures file load (count, rejected entries), una
 | CoW AD-002 | Four-tier placement | All code and the measures file in `Cluiche/CoW/Editor/WorldSimInspector/` |
 | CoW AD-003 | GDD owns design intent | Bands cite GDD sections or are marked provisional. Number changes go through the GDD session first |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` |
-| Tool tiers (Inspector) | Inspector reads, never tunes | Reads only. Thresholds are Inspector config, not simulation parameters |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | The view itself reads only. Thresholds are Inspector config, not simulation parameters |
 | UI/business separation | Typed model first | `model/health/`. Views render results only |
 | T-1 Goal 6 (every number explained) | Labels, units and tooltips from schema | Measure descriptions use the same `ValueLabel` / `ValueTooltip` shape, read from the measures file |
 

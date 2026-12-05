@@ -4,6 +4,7 @@
 **Design source:** `Output Docs/GDD/10_PrototypeStrategy/F1_Harness.md` (DesignDocs repo; owns what must be proven, scenarios, metrics, failure conditions — see AD-003)
 **Status:** `Done`
 **Plan:** @docs/specs/applications/cow/systems/f1-harness/f1-harness.plan.md
+**Amended 2026-12-04 (audit, PD-015):** the host also owns the shared in-game sections (`world`, `clock`, `health`, `viewer`); see Design item 8. Sign-off target for the in-game layout: @docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html (being written).
 
 ## Summary
 
@@ -41,6 +42,7 @@ CoW needs 12 standalone testbeds launchable from one menu. Dia already has the p
 | Bus traffic file recorder (Debug-only) | @docs/specs/applications/dia/systems/diamessagebus/bus-traffic-recorder.md | Approved |
 | Command unregister (DiaAPI) | @docs/specs/applications/dia/systems/diaapi/command-unregister.md | Done (amended 2026-10-19, product review) |
 | Panel Console (extends the `~` panel command strip: output, parser, history, autocomplete, log view) | @docs/specs/applications/dia/systems/diadebugdomain/panel-console.md | Done (amended 2026-10-19, product review) |
+| Shared debug sections: host registers `world`, `clock`, `health`, `viewer` once; cards declare `uses` (amended 2026-12-04, audit) | Generic registry is the Dia feature "Debug section registry and tool descriptors" (to be specced, DiaDebugDomain area); CoW registers the four sections | To be specced |
 | Panel Palette (Ctrl+P search over commands and domains) | @docs/specs/applications/dia/systems/diadebugdomain/panel-palette.md | Done (amended 2026-10-19, product review) |
 | ~~Debug Data Panel Registry~~ · ~~Module Debug Registry~~ | Superseded 2026-10-13: existing `IDebugDomain` panel and `MessageBusDebugDomain` cover data panels; only command unregister is kept | Superseded |
 
@@ -62,6 +64,8 @@ Design:
 5. **CoW app.** `Cluiche/CoW/` gets `CoW.diaapp` with a `Boot` stage whose transitions list the testbed stages, plus a stub `FrontEnd` stage. `dia scaffold stage` gains an `--app` option so CoW stages are generated under `Cluiche/CoW/`.
 6. **Recorder.** New optional Debug-only recorder in DiaMessageBus writes per-message records (tick, type id, payload bytes) to a versioned file as messages dispatch (new Dia capability).
 7. **Debug infrastructure.** F-1 exposes three gaps in in-game debug tooling: (a) no text console for executing DiaAPI commands in-game, (b) no registry for data panels (tables/logs) as distinct from visual debug draw (shapes), (c) no discovery UI for available commands/panels/domains. These gaps drive three new Dia systems with mockups at `@docs/specs/applications/cow/systems/f1-harness/mockups/`. F-1 proves each with bus_traffic stand-ins: console executes `bus_traffic.*` commands, data panel shows live message table, palette lists and launches both.
+
+8. **Shared sections (amended 2026-12-04, audit).** The F-1 host registers four shared sections once; cards declare `uses` instead of redrawing them. Registering the same section id twice is rejected and logged. `world` (owner WorldAssets: bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode; the F-3 card is its expandable detail), `clock` (GameSpeedController / sim time: date, pause, speed, step week/season/year, Sync/Deferred debug option), `health` (host roll-up; each system adds a row: step_ms vs budget for the loaded size, S-1 stage timings), `viewer` (DiaCellLayers: one layer picker, legend, overlays registered by systems, selection with rows each system contributes, stats, category counts). The registry and the per-system tool descriptor (layers, overlays, params with sidecar ranges, tagged commands, metrics, cell-detail rows) are a generic Dia capability, a new feature spec "Debug section registry and tool descriptors" (to be specced; placement user-approved 2026-12-04). Systems describe their tools once; cards keep live pokes and readouts only. Contract: @docs/research/tool_tiers_hexworld_worldsim/audit.md (In-game tier); PD-015 in the platform spec.
 
 ## External Dependencies
 

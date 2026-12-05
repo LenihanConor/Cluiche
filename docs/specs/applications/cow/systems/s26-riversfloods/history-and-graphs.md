@@ -6,6 +6,8 @@
 **Depends on:** S-2.6 Feature 1 (stage, card, series, tracked-layer config) and Feature 3 (the runner and report); Feature 2's `S26WeekSummary`; A5 Feature 5 (the eight `hydro.*` layers, `kDefaultTrackedHydroLayers`, the five history event types, the weekly `hydro.totals` event); DiaCellHistory (aggregates, events, `cells.history.export`; built); S-3.5 Feature 1's `HistoryDriverModule` (the sampler; **soft**, see Open Design Question 1); S-1's region layer as a grouping layer.
 **Consumed by:** T-1 Features 2 (time series) and the checks panel (S-2.6 reports, same shape as S-2.5), anyone reading `dia.cell_history` files.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Graphs stay in the Inspector (T-1); Export history stays only as a debug convenience writing to `out/`, and headless history export moves to the shared runner and GoogleTest. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the card's Export history button is removed too; export history and graphs are the Inspector's (T-1). Audit (amended 2026-12-04, audit): card text here that draws world, clock, health, layer picker or cell inspector reads as the shared sections (`world`, `clock`, `health`, `viewer`); the A5 card keeps only live pokes and readouts; the climate-cycle pin is deferred. See F-1 multi-panel-layout-v2.html.
+
 ## Summary
 
 S-2.6's series, with **no in-game graph panel** (S-2.5 Feature 5, the GDD deviation). This feature makes the series *exist, be correct and be reachable*: DiaCellHistory aggregates for every `hydro.*` layer over the whole run; one **S-2.6 event** per week carrying the series the layers cannot (head and mouth flow, basin levels); the A5 `hydro.totals` event for stores and balance; flood and freeze events as markers; a one-click **Export history** on the S26 card; and a history export from each headless run so a failing curve can be opened in T-1 and two runs compared. A flood can be **scrubbed from peak back to onset**.
@@ -54,11 +56,11 @@ The step-back controls (Feature 1: `cells.history.view`, `cells.snapshot.restore
 
 ### Export (card button and command)
 
-The S26 card's **Export history** posts `cells.history.export path=out/CoW/s26/live_<world>_<seed>.history.json` (an existing command; this feature adds **no** command name). Disabled with "no history driver" or "no history yet". The file is the standard `dia.cell_history`, so T-1 reads it with no S-2.6 knowledge.
+The S26 card's **Export history** posts `cells.history.export path=out/CoW/s26/live_<world>_<seed>.history.json` (an existing command; this feature adds **no** command name). Disabled with "no history driver" or "no history yet". The file is the standard `dia.cell_history`, so T-1 reads it with no S-2.6 knowledge. (amended 2026-12-04, PD-015): kept only as a debug convenience writing generated output to `out/` (PD-009), never content; it is a shared command the card posts. (amended 2026-12-04, PD-015 live-only cards): the card no longer has the button; the Inspector posts the command (criteria 6 and 9 read as Inspector behaviour).
 
 ### Headless history export
 
-For runs H1, H2, H3, H4, H5, H7 (Feature 3's table), when `export_history` is set (default **on** for `cow.s26.run` and in the `SLOW_` test's output directory), the runner writes `out/CoW/s26/history_<run>_<world>.json`.
+For runs H1, H2, H3, H4, H5, H7 (Feature 3's table), when `export_history` is set (default **on** for `cow.s26.run` and in the `SLOW_` test's output directory), the runner writes `out/CoW/s26/history_<run>_<world>.json`. (amended 2026-12-04, PD-015): the export happens from the shared runner / `SLOW_` GoogleTest; the `cow.s26.run` default is gone with the command.
 
 - A `SeriesHistoryWriter` feeds a **standalone** `CellHistoryRecorder` (no module, no bus) one sample per run week from the run's `S26WeekSummary` list and the cell layers' weekly values the runner already holds, with the same schema entries and groups as live, and emits `hydro.totals`/`s26.series` events from the summaries. The first plan task confirms the recorder can be constructed and sampled outside a module and registry; **if it cannot, this part is dropped** and the headless side reduces to the report, recorded as a deviation (AD-001).
 - The week label follows the live calendar (`Y<year> W<week>`), so files line up in T-1.
@@ -130,3 +132,7 @@ Live aggregates and events over a real A5 module on hand-built terrain with a re
 ## Status
 
 **Status:** `Approved` (2026-11-24). No plan. Blocked on Feature 1 and A5 Feature 5.
+
+## Tool-tier amendment (2026-12-04, PD-015)
+
+Curves belong in the Inspector (T-1), already the rule here. Wording tied to the removed stage verdict changes: "for `cow.s26.run`" and "the runner" read the shared runner and `SLOW_S26Verdict` (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); "curated world" reads baked bundle.

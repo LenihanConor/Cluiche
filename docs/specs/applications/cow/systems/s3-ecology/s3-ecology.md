@@ -6,6 +6,8 @@
 **System under test:** @docs/specs/applications/cow/systems/a1-ecology/a1-ecology.md (A1 owns the tools; this testbed hosts them)
 **Amended 2026-11-18 (A1 ecology expansion):** three new guided scenarios (Nutrient flow, Seasonal visitors, Fish run) and a Herds scenario set once A1 Population Tokens is built; `ecology.nutrient.soil` joins the default tracked layers. Without A5 (Controlled mode) river transport runs at base rate and no run is blocked.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** S-3 is a debug testbed with no authoring or verdicts: tuning and cell edits are ephemeral, saving moves to CluicheEditor (T-2), and scenario and long-run checks become `SLOW_` GoogleTests over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Live-only cards (amended 2026-12-04, PD-015 live-only cards): S-3 is a stage plus launch presets (world bundle, scenario) plus the systems' own cards (A1's ecology card); the mode switch, size and world pickers and the scenario section leave the card. World, size and scenario are chosen at launch; history and graphs are the Inspector's. Audit (amended 2026-12-04, audit): the A1 Ecology card keeps climate pokes, readouts and parameters; mode, world, size and scenario pickers are launch; the change ledger moves to the Inspector; tuning write-back moves to the Editor; paint is deferred. World, clock, health, layer picker and cell inspector are the shared sections. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html.
+
 **Gameplay Domains:** debug
 
 ## Summary
@@ -20,11 +22,11 @@ Rivers & floods  S-2.6        A4 + A5 (A5 Hydrology; own spec, not written yet)
 Terrain          S-1          live terrain editor
 ```
 
-**Map sizes** (amended 2026-10-19, product review; amended 2026-10-19, consistency pass): Small 66×42 (2,772 cells, default), Standard 80×52 (4,160 cells), Large 104×64 (6,656 cells). S-3 provides a size picker (DiaAPI command: `cow.worldgen.set_size <Small|Standard|Large>`; S-1 owns world size) and keeps long-run default Small with Large opt-in.
+**Map sizes** (amended 2026-10-19, product review; amended 2026-10-19, consistency pass): Small 66×42 (2,772 cells, default), Standard 80×52 (4,160 cells), Large 104×64 (6,656 cells). S-3 provides a size picker (amended 2026-12-04, PD-015 live-only cards): size is the launch bundle's, not a card control (amended 2026-12-04, PD-015): a debug-menu control only if it loads a baked bundle of that size; see Questions for World Tooling) (DiaAPI command: `cow.worldgen.set_size <Small|Standard|Large>`; S-1 owns world size) and keeps long-run default Small with Large opt-in.
 
 S-3 loads an S-1 world and runs A1 on it in one of two modes, chosen from a panel inside the stage (AD-005):
 
-- **Controlled:** the weather is pinned to a climate you set, and A3 is optional. This mode is for understanding and tuning: inspect why values changed, edit cells, tune constants live and save them, isolate a cell. The GDD's S-2 tests run here as guided scenarios.
+- **Controlled:** the weather is pinned to a climate you set, and A3 is optional. This mode is for understanding and tuning: inspect why values changed, edit cells, tune constants live, isolate a cell (edits and tuning are ephemeral and never saved; amended 2026-12-04, PD-015). The GDD's S-2 tests run here as guided scenarios.
 - **Living:** A4 weather is live, A5 hydrology joins once it is built (amended 2026-11-17, A5 Hydrology): World Step `["weather", "hydro", "ecology"]`, a soft dependency like A4 and A3), and A3 joins when it exists. This mode is for emergence and long-run stability. The GDD's S-3 tests run here, as guided scenarios plus a headless long-run report.
 
 The inspector, change ledger, overlays, graphs, tuning, painting and `isolate_cell` all belong to A1 (A1 Feature 9). S-3 adds the stage, the modes, the pinned climate, the scenarios and the long-run runner.
@@ -32,14 +34,15 @@ The inspector, change ledger, overlays, graphs, tuning, painting and `isolate_ce
 ## Goals
 
 1. **Understand ecology.** Every ecology value can be seen on the map, inspected per cell, and explained by cause through A1's change ledger.
-2. **Tune ecology.** Constants and species data are changed live and saved back to their source JSON, against a known, repeatable climate.
+2. **Tune ecology.** Constants and species data are changed live against a known, repeatable climate. The changes are ephemeral; saving a tuned pack is a CluicheEditor (T-2) workflow, not a stage action (amended 2026-12-04, PD-015).
 3. **Control the inputs.** Choose the world (any S-1 world) and the weather source (pinned climate or live A4). Switch A3 on or off once it exists.
-4. **Prove the GDD tests.** The old S-2 tests run as guided scenarios with live pass/fail lines. S-3's measurable long-run checks produce a headless report.
+4. **Show the GDD tests.** The old S-2 tests run as guided scenarios that set up the situation and show the watch text, with no pass/fail lines in the panel. The verdicts, and S-3's measurable long-run checks, are `SLOW_` GoogleTests over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md) (amended 2026-12-04, PD-015).
 5. **Grow layer by layer.** Controlled mode ships first and needs neither A4 nor A3. Living mode works with A4 alone, and A3's parts switch on when A3 is built.
 
 ## Non-Goals
 
 - **Equation correctness.** A1's GoogleTests prove the equations (A1 Test Strategy). The scenarios here show the behaviour, not the maths.
+- **Authoring or judging content (amended 2026-12-04, PD-015).** The stage loads shared baked `.cowworld` test worlds and runs them. It saves no packs or worlds and shows no verdicts.
 - **Shaping terrain.** That's S-1's job. S-3 loads worlds and never edits terrain. Painting a biome is an ecology edit, done through A1.
 - **Proving weather.** That's S-2.5's job, and S-2.5 must pass before Living-mode results count.
 - **Dragons.** No step 9 input. S-4 adds dragons to this layer later.
@@ -63,7 +66,7 @@ SimPU (S3Ecology stage; amended 2026-10-19, DiaCellLayers/DiaCellHistory)
   ├─ (HydrologyModule)      A5, Living mode, once built; World Step order ["weather", "hydro", "ecology"] (amended 2026-11-17, A5 Hydrology; Controlled mode may optionally run it)
   ├─ (SuccessionModule)     A3, when it exists
   ├─ SuccessionDebugDomain  A3's debug tools (hosted by S-3; amended 2026-10-19, product review)
-  └─ S3EcologyModule        mode switch, climate input, scenarios, long-run runner, S3 panel card, size picker
+  └─ S3EcologyModule        mode switch, climate input, scenarios, long-run runner, S3 panel card, size picker (amended 2026-12-04, PD-015 live-only cards): mode, scenario and size are chosen at launch; the card keeps live climate pokes and readouts
                              hosts viewer and timeline cards; default tracked layers in .diastage:
                              ecology.producers_total, ecology.group.herbivore, weather.precipitation, ecology.nutrient.soil (added 2026-11-18)
                              (amended 2026-11-16, T-1: also every functional group and every species
@@ -111,8 +114,8 @@ The panel shows which layers are present: World (preset and seed, or file), Weat
 ```
 
 - **Setup** is a list of DiaAPI commands, so a scenario does nothing the panel can't (feedback: editor actions are DiaAPI commands).
-- **Checks** are named C++ predicates registered by `S3EcologyModule`. They are evaluated after each band from A1's view and change ledger, and shown as live pass/fail lines. **Validation and vocabulary (amended 2026-10-20, T-2 Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the T-2 scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. `ScenarioValidator` is built by S-2.5 Feature 4 (decided 2026-11-16); S-3 only calls it.
-- **Running a scenario** loads its world and mode, runs the setup, shows the watch text, and pins the check lines in the panel.
+- **Checks** are named C++ predicates over A1's view and change ledger. **(amended 2026-12-04, PD-015):** they stay as scenario test logic and run in the `SLOW_` GoogleTests over the shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); the panel shows no live pass/fail lines. **Validation and vocabulary (amended 2026-10-20, T-2 Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the T-2 scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. `ScenarioValidator` is built by S-2.5 Feature 4 (decided 2026-11-16); S-3 only calls it.
+- **Running a scenario** loads its world and mode, runs the setup and shows the watch text (amended 2026-12-04, PD-015: no check lines are pinned in the panel).
 
 | Scenario | GDD source | Mode | Checks (examples) |
 |----------|------------|------|-------------------|
@@ -139,7 +142,7 @@ The panel shows which layers are present: World (preset and seed, or file), Weat
 
 > **Amended 2026-10-19 (DiaCellLayers/DiaCellHistory):** The long-run runner writes the `dia.cell_history` export next to its report, so the inspector can read both live and offline data the same way. Snapshots are E1 files. **History driver (amended 2026-10-20, S-3.5 Feature 1):** history samples come from the CoW-Shared `HistoryDriverModule` (`Cluiche/CoW/Shared/History/`, specced in S-3.5 Feature 1), not from testbed-local code; this testbed adopts it when built.
 
-`cow.s3.longrun seed=<n> seasons=<n> species=<n>` runs headless on a worker job. It drives the pure simulations directly (A4 `WeatherSimulation`, A1 `EcologySimulation`, and A3's logic when present) in the same band order as the live modules, not through `SimulationTick`, so 10,000 seasons don't need 910,000 frames.
+`cow.s3.longrun seed=<n> seasons=<n> species=<n>` runs headless on a worker job. **(amended 2026-12-04, PD-015):** the verdict over this report is a `SLOW_` GoogleTest on the shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); **decided 2026-12-04 (user): the long-run becomes a `SLOW_` GoogleTest; the in-stage worker job and `cow.s3.longrun` are removed.** The text below describes the run the test performs. It drives the pure simulations directly (A4 `WeatherSimulation`, A1 `EcologySimulation`, and A3's logic when present) in the same band order as the live modules, not through `SimulationTick`, so 10,000 seasons don't need 910,000 frames.
 
 - **Budget: the whole report finishes in ≤ 5 minutes wall-clock** (decided 2026-10-18). The default run is Small, 10,000 seasons, about 15 species. Estimated at about 3 minutes per run: A4 about 1.5 min (130,000 weeks at about 0.7 ms) plus A1 about 1–1.5 min. The two determinism runs go on separate worker jobs in parallel. Large is opt-in (`map=Large`, about 6.5 minutes per run) and isn't held to the budget.
 - The report records the elapsed time. If the default run goes over 5 minutes, the report flags it and the default season count is cut to fit. The new count goes to the GDD fold-back. Optimising the code is the first fix; the season count is the last.
@@ -160,7 +163,7 @@ The runner and the live modules share the band-order code. If the runner and a l
 
 ### Worlds
 
-The stage names its default world in its `.diastage` (SD-S1-010). The panel's world picker lists S-1 presets and `.wld.json` files. Two small sandbox worlds ship with the stage as S-1 preset + seed: `sandbox_small_temperate` (grassland, forest, lake, river) and `sandbox_small_gradient` (a wet coast to a dry interior). They're for the guided scenarios. Hand-built test grids stay in A1's GoogleTests only.
+The stage names its default world in its `.diastage` (SD-S1-010). The panel's world picker lists S-1 presets and `.wld.json` files (amended 2026-12-04, PD-015 live-only cards): removed; the world is a launch preset (`world_bundle`, or the stage's default). Two small sandbox worlds ship with the stage as S-1 preset + seed: `sandbox_small_temperate` (grassland, forest, lake, river) and `sandbox_small_gradient` (a wet coast to a dry interior). They're for the guided scenarios. Hand-built test grids stay in A1's GoogleTests only.
 
 ## Public Interface
 
@@ -195,10 +198,10 @@ namespace CoW::S3 {
 
 | # | Feature | Description | Spec | Status |
 |---|---------|-------------|------|--------|
-| 1 | Stage & Modes | `.diastage`, F-1 menu entry, world load and picker (SD-S1-010: preset + seed, `.wld.json`, or `world_bundle`; amended 2026-10-19, F-3 World Assets), `S3EcologyModule`, Controlled/Living switch and reinitialise (authoring loop exposed via F-3's World Assets card; amended 2026-10-19, F-3 World Assets), layer-presence panel card, time controls (GameSpeedController), size picker via `cow.worldgen.set_size` (amended 2026-10-19, consistency pass), the two sandbox worlds. HTML mockup of the S3 card + A1 tool panel first (amended 2026-10-19, product review) | TBD | Draft |
+| 1 | Stage & Modes | `.diastage`, F-1 menu entry, world load and picker (SD-S1-010: preset + seed, `.wld.json`, or `world_bundle`; amended 2026-10-19, F-3 World Assets), `S3EcologyModule`, Controlled/Living switch and reinitialise (amended 2026-12-04, PD-015: the F-3 authoring loop is no longer exposed in the S3 card; the stage only loads bundles, and save_as workflows are T-2's), layer-presence panel card, time controls (GameSpeedController), size picker via `cow.worldgen.set_size` (amended 2026-10-19, consistency pass), the two sandbox worlds. HTML mockup of the S3 card + A1 tool panel first (amended 2026-10-19, product review) | TBD | Draft |
 | 2 | Pinned Climate | `S3ClimateInput`: biome baseline, global sliders, year scale (GOOD 1.3 / AVERAGE 1.0 / BAD 0.7 values defined here, referenced by A1), region overrides, snow threshold; `cow.s3.climate.*`. Pure logic, TDD (amended 2026-10-19, product review) | TBD | Draft |
-| 3 | Guided Scenarios | Uses the CoW-Shared scenario format, loader and check-line panel from S-2.5 Feature 4 (hard dependency; amended 2026-10-19, product review); setup as DiaAPI command lists, named check predicates over A1's view and ledger, live check lines; the 10 Controlled scenarios and 4 Living scenarios | TBD | Draft |
-| 4 | Long-Run Runner | Headless band driver over the pure simulations, worker job with progress and cancel, report JSON with the six checks, live-vs-runner integration test | TBD | Draft |
+| 3 | Guided Scenarios | Uses the CoW-Shared scenario format, loader (the check-line panel is dropped, (amended 2026-12-04, PD-015)) from S-2.5 Feature 4 (hard dependency; amended 2026-10-19, product review); setup as DiaAPI command lists, named check predicates over A1's view and ledger, check logic run by `SLOW_` GoogleTests, no live check lines (amended 2026-12-04, PD-015); the 10 Controlled scenarios and 4 Living scenarios | TBD | Draft |
+| 4 | Long-Run Runner | (amended 2026-12-04, PD-015, user) A `SLOW_` GoogleTest over the World Tooling shared runner: band order as the live modules, report JSON with the six checks and the `dia.cell_history` export, live-vs-runner integration test. No in-stage worker job | TBD | Draft |
 | 5 | Climatology Source | `S3ClimatologyInput`: headless A4 years, per-cell weekly means, cache by world + parameter hash, `cow.s3.climate.source`. Needs A4 Features 1–2 | TBD | Draft |
 
 **Build order:** 1 → 2 → 3 gives a working Controlled mode with no A4 or A3. Feature 4 follows A4 (Living). Feature 5 follows A4 Features 1–2. Living-mode scenarios light up with A4, and A3's checks with A3.
@@ -228,7 +231,7 @@ For the DesignDocs owner to fold back into `TestbedRoster.md`, `S2_SingleCellEco
 8. **S-3 Test 5.6's 200×200 target becomes A1's ≤ 16 ms at Large (6,656 cells).** The long-run report has a ≤ 5-minute budget at Small. If 10,000 seasons doesn't fit, the season count drops.
 9. **S-3's A3 stage names** (Barren→Pioneer→Established→Mature→Ancient) are replaced by A3's real transitions and recovery stages (A1 C8).
 10. **S-3's pressure overlay** shows A1's real pressure fields (prey, predator, dragon and carrion scent, water gradient) rather than "predator pressure and climate stress".
-11. **Map sizes** (amended 2026-10-19, product review): S-1 now builds and tests all three sizes (Small, Standard, Large). S-3 adds a size picker and keeps long-run default Small with Large opt-in.
+11. **Map sizes** (amended 2026-10-19, product review): S-1 now builds and tests all three sizes (Small, Standard, Large). S-3 adds a size picker and keeps long-run default Small with Large opt-in. (amended 2026-12-04, PD-015: the size picker picks a baked bundle per size, e.g. `coast_range_standard`; the long-run test runs Small by default with Large opt-in.)
 
 ## Dependencies
 
@@ -258,11 +261,14 @@ For the DesignDocs owner to fold back into `TestbedRoster.md`, `S2_SingleCellEco
 1. **Long-run budget: ≤ 5 minutes for the whole report** (2026-10-18). Default Small, 10,000 seasons, determinism runs in parallel; see Long-run runner.
    - Rejected: accepting a long run (more than 20 minutes) as a background job. Too slow to use while tuning.
    - Rejected: cutting the GDD's 10,000 seasons up front. The estimate fits; cut only if measured time says so.
-2. **A mode switch keeps tuning but resets edits and paint** (2026-10-18). A "carry the ecology over" option waits until it's needed in practice.
+2. **A mode switch keeps tuning but resets edits and paint** (2026-10-18). A "carry the ecology over" option waits until it's needed in practice. (amended 2026-12-04, PD-015 live-only cards): superseded; the mode is chosen at launch, so there is no in-session switch to carry over.
 
 ## Open Design Questions
 
-None at system level. Feature-level questions go in each feature spec.
+1. **Scenario check ownership.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 7)
+2. (amended 2026-12-04, PD-015 live-only cards) **Controlled vs Living at launch.** If the two modes change which modules run (Living adds A4 and optionally A3), PD-010 makes them two `.diaapp`/`.diastage` variants, not a launch preset. If Controlled only pins the climate input on the same module set, a launch preset parameter is enough. Which one is it?
+
+Feature-level questions go in each feature spec.
 
 ## Status
 

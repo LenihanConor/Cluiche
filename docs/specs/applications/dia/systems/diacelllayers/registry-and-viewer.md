@@ -3,6 +3,8 @@
 **Parent:** @docs/specs/applications/dia/systems/diacelllayers/diacelllayers.md
 **Builds on:** @docs/specs/applications/dia/systems/diavalueschema/format-loader-and-service.md, @docs/specs/applications/dia/systems/diavalueschema/ramps.md, @docs/specs/applications/dia/systems/diabgfx/cell-field-renderer.md (Step 1)
 **Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html
+**Mockup v2 (proposed 2026-12-04, PD-015 live-only cards):** [mockups/cell-layer-viewer-v2.html](../diacelllayers/mockups/cell-layer-viewer-v2.html) keeps the viewer live-only (layers, overlays, hover, selection, stats, live compare); history scrub and snapshots move to the Inspector. Awaiting user sign-off; the built viewer is unchanged until then.  
+**Amended 2026-12-04 (audit):** this viewer is the `viewer` section of the F-1 host (one picker, legend, overlays registered by systems); the section registry itself is the planned Dia feature "Debug section registry and tool descriptors" (to be specced). Pin A / compare is cut.  
 
 **Gameplay Domains:** debug, spatial
 

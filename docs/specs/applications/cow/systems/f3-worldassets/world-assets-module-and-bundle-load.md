@@ -4,7 +4,10 @@
 **Builds on:** @docs/specs/applications/cow/systems/f3-worldassets/envelope-and-override-merge.md (Feature 1)
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
-**Gameplay Domains:** debug
+**Amended 2026-12-04 (tool tiers, PD-015):** the load commands are what testbeds call; no authoring caller in game. Shared test worlds are terrain-only bundles loaded through this feature. Live-only cards (amended 2026-12-04, PD-015 live-only cards): callers are launch handling and the Inspector (`cow.world.bundle.load`); the in-game card does not call them. Audit (amended 2026-12-04, audit): the F-3 card is retired; any card reference here reads as the `world` section detail (F-1 multi-panel-layout-v2.html).
+
+**Gameplay Domains:**
+ debug
 
 ## Summary
 
@@ -30,7 +33,7 @@ A tuned world is only useful if New Game, a testbed and a relaunch all load the 
 
 - Writing files, `save_as`, bake and `set_default` (Feature 3).
 - Aliases, deploy and moving existing files to the Asset Table paths (Feature 4).
-- The panel card (Feature 5).
+- The panel card (Feature 5, status + load only; amended 2026-12-04, PD-015).
 - Implementing the participants inside S-1, A4 and A1 (Feature 6, per consumer).
 - Hot-swapping a bundle mid-simulation without a reset: loading a bundle resets the world.
 - Savegames (E1).
@@ -174,7 +177,7 @@ At the first update after the participants exist, `InitialBundlePicker` chooses,
 | Source | Decision | How this feature complies |
 |---|---|---|
 | AD-002 | Four-tier placement | CoW-Shared |
-| AD-005 | One stage per testbed, modes in the panel | No new stage; commands only |
+| AD-005 / PD-015 | One stage per testbed; testbeds load content, authoring is in the editor (amended 2026-12-04, PD-015) | No new stage; commands only. The load commands are what testbeds call; `*.save_as`, `bake`, `set_default` are editor-called |
 | PD-009 | Generated output under `Cluiche/out/<App>/` | Session hint under `out/CoW/session/` |
 | PD-010 | `.diagame` is the root | `default_world` read from `cow.diagame` |
 | PD-001 | StringCRC ids | Participant kinds and ids are `StringCRC` |

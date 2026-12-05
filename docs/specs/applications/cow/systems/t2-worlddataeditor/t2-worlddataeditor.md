@@ -5,13 +5,16 @@
 **Mockup:** [mockups/world-data-editor.html](mockups/world-data-editor.html)  
 **Built on:** @docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md, @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md, DiaAssetCatalogueEditor (`AssetTypeEditorRegistry`, `open_asset`)  
 **Sibling:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Amended 2026-12-04 (tool tiers, PD-015):** T-2 becomes the host for world authoring: terrain bake and presets, pack tuning with in-process run preview, start-state painting and bundle composition move here from S-1, S-3.5 and F-3. Live-only cards (amended 2026-12-04, PD-015 live-only cards): T-2 also authors scenario files and saves tuned values (testbed tuning is ephemeral), and launches a testbed with a chosen bundle and scenario ("Open in testbed with this bundle", launch-and-attach / DiaViewLaunch).  
+**Mockup (PD-015):** [mockups/world-authoring.html](mockups/world-authoring.html) covers Goals 8–11 and Features 7–10: the 7-step rail, the hex map, pack tuning with run preview and compare, start-state painting, bundle compose and set default. Its header lists open questions. (Amended 2026-12-04, audit: to be re-cut without the step rail, run strip charts and run compare.) Awaiting user sign-off.  
+**Restructured 2026-12-04 (audit, user-approved):** two plugins (CoW Data Editor, CoW World Authoring) plus a Run action; the step rail is cut. See Features.  
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools
 
 ## Summary
 
-T-2 is a CluicheEditor plugin for editing CoW's world-sim data files offline. It covers every F-3 asset type:
+T-2 is a CluicheEditor plugin for editing CoW's world-sim data files offline, and (amended 2026-12-04, PD-015) the host for world authoring, including running sims on that content in-process through the shared world-sim runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). It covers every F-3 asset type:
 - **data tables:** species, biomes, succession rules
 - **defaults files:** terrain rules, weather and ecology parameters
 - **packs:** shown as diffs against the defaults, with compare
@@ -27,7 +30,7 @@ Like T-1, it is game-scoped: it exists only while `cow.diagame` is loaded.
 
 ### Tool tier
 
-This is the **Editor** tier: offline files. Testbeds remain the place to tune by watching (F-3 Save-as). T-2 is for structured data entry, review and bulk edits. Both write the same files with the same envelope and catalogue records.
+This is the **Editor** tier (amended 2026-12-04, PD-015: three tiers, no in-game editor). CluicheEditor is the only tool that writes content to the source tree. T-2 is for structured data entry, review, bulk edits and world authoring, and it may run sims on the content it is editing through the shared runner (a CoW-Shared plain library). Watching a live game happens in the Inspector (T-1), and in-game debug only makes ephemeral changes. Testbeds no longer own tuning or Save-as.
 
 ## Goals
 
@@ -37,13 +40,17 @@ This is the **Editor** tier: offline files. Testbeds remain the place to tune by
 4. **Compose bundles.** A bundle is built from pickers (terrain, weather pack, ecology pack, start state), with "used by" links in both directions.
 5. **Edit cells.** Baked worlds and start states can be edited cell by cell or by brush on a hex canvas, with the same layers and ramps as the game.
 6. **One truth for validity.** The editor and `dia validate schema` never disagree.
-7. **Close the loop.** On save, a connected CoW game can reload the file. "Open in testbed" loads the bundle there.
+7. **Close the loop.** On save, a connected CoW game can reload the file. "Open in testbed" loads the bundle there through launch-and-attach (DiaViewLaunch) (amended 2026-12-04, PD-015 live-only cards): it launches the testbed with the bundle and, optionally, a scenario (`scenario=<id>`) as launch preset parameters.
+8. **Author terrain** (amended 2026-12-04, PD-015). Set the terrain recipe and seed, bake the world, and save terrain presets here. Moved from S-1's in-game panel.
+9. **Tune packs with a preview** (amended 2026-12-04, PD-015). Edit weather and ecology packs and run a preview in-process through the shared runner, with results drawn on the 2D hex map and in charts.
+10. **Paint start states** (amended 2026-12-04, PD-015). Place and paint ecology start states on a baked world. Moved from S-3.5 Author mode.
+11. **Compose bundles and set the default world** (amended 2026-12-04, PD-015). Moved from S-3.5 Author mode and F-3 Feature 5. T-2 designs its own save and bake dialogs and previews on the `save.preview` command; F-3 dropped its dialogs, so S-3.5 and T-2 do not reuse them (amended 2026-12-04, PD-015).
 
 ## Non-Goals
 
-- **Running the simulation or regenerating terrain.** Generation and shaping stay in S-1. T-2 edits a baked result.
+- **Hosting the live game simulation** (amended 2026-12-04, PD-015). T-2 may now regenerate terrain and run sims on its own content through the shared runner. It does not drive a live game; that is the Inspector (T-1). Generation rules and guarantees stay owned by S-1 code; T-2 hosts the authoring UI.
 - **Defining schemas.** Schema files are hand-written by developers. T-2 reads them; it doesn't author them.
-- **Runtime tuning.** That is the testbed sliders and F-3 packs.
+- **Runtime tuning of a live game** (amended 2026-12-04, PD-015). Ephemeral tweaks are in-game debug (shared commands the Inspector can also trigger). Persisted tuning is authored here as pack edits.
 - **Analysis.** That is T-1.
 
 ## Architecture
@@ -109,7 +116,7 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
 - **Bundle composer:** pickers for each part, each showing its stale and validity state.
   - Terrain can be baked or preset + seed + size.
   - "Used by" lists the bundles that reference a file.
-  - "Open in testbed" runs `cow.world.bundle.load <id>` in the connected game.
+  - "Open in testbed" runs `cow.world.bundle.load <id>` in the connected game (amended 2026-12-04, PD-015 live-only cards): "Open in testbed with this bundle" launches a testbed through launch-and-attach with `world_bundle=<id>` and optional `scenario=<id>`; `cow.world.bundle.load` stays for an already connected game.
 - **Scenario editor:** an ordered step list (setup, actions, checks) with the fields of each step type from the scenario schema (`cow.scenario`).
 - **Cell editor** (baked worlds, start states):
   - Shows `CellGridCanvas` with a layer picker. Layers come from the `.wld.json` fields, using their schema ramps and palettes.
@@ -143,18 +150,21 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
 
 ## Features
 
-| # | Feature | Notes | Status | Spec |
-|---|---|---|---|---|
-| 1 | Plugin shell, files and schema | `CoWEditor` plugin, `open_asset` routes (game-scoped), FileService, SchemaService, asset tree, Properties, undo/redo | Approved | [plugin-shell-files-and-schema.md](plugin-shell-files-and-schema.md) |
-| 2 | Table and form editors | Typed cells from schema, refs index, live checks and suggestions, referrer warnings | Approved | [table-and-form-editors.md](table-and-form-editors.md) |
-| 3 | Packs and bundles | Pack diff, upgrade, compare; bundle composer (with Set as default world); used-by; `PackOverrideIndex`; merge and bundle rules called from F-3's core | Approved | [packs-and-bundles.md](packs-and-bundles.md) |
-| 4 | Validation and game link | `dia validate schema --json`, validation panel, reload in game, open in testbed, validate in game | Approved | [validation-and-game-link.md](validation-and-game-link.md) |
-| 5 | Scenario editor | Step list from the `cow.scenario` schema; per-testbed vocabulary file; command completion from the per-stage schema export; shared C++ scenario validator | Approved | [scenario-editor.md](scenario-editor.md) |
-| 6 | Cell editor | `CellGridCanvas` (Dia `@dia/editor-ui`), layers, brush and selection tools, start-state overlay, hash and stale propagation | Approved | [cell-editor.md](cell-editor.md) |
+(Amended 2026-12-04, audit: T-2 is two plugins plus a Run action. Source: @docs/research/tool_tiers_hexworld_worldsim/audit.md. The 10 feature rows are regrouped below; the feature spec files stay as the requirement sources, each with a "Where this lives now" line.)
 
-- **Build order:** 1 → 2 → 4 → 3 → 6 → 5.
+| Part | Kind | Features | Notes |
+|---|---|---|---|
+| **CoW Data Editor** | Plugin | F1 [plugin-shell-files-and-schema.md](plugin-shell-files-and-schema.md) using the asset catalogue's `open_asset` route (no own tree); F2 [table-and-form-editors.md](table-and-form-editors.md); F3 [packs-and-bundles.md](packs-and-bundles.md) merged with F10 (bundle compose, set default) and the pack-tuning half of F8; F4 [validation-and-game-link.md](validation-and-game-link.md), the single owner of "Open in testbed"; F5 [scenario-editor.md](scenario-editor.md) | Mockup: `world-data-editor.html`. Approved (rescoped) |
+| **CoW World Authoring** | Plugin | F7 terrain recipe, bake and preset save (Draft, to be specced); F6 [cell-editor.md](cell-editor.md) merged with F9 (start-state painting), one shared map component | Mockup: `world-authoring.html`, to be re-cut without the step rail, run strip charts and run compare. Per-file lock reasons from `cow.world.status.actions` replace the step rail |
+| **Run action** | Not a plugin | F8 run half | "Run N weeks" in both plugins goes to the shared runner, writes a session folder, and opens it in the Inspector (T-1). Draft, to be specced |
+| **Sim Lab** | Later | none yet | Generic, any registered sim; after the shared runner exists |
+
+**Cut (amended 2026-12-04, audit):** the 7+1 step rail (an Author-mode leftover); run-preview charts, scrubber and run compare (the Inspector does these); scenarios as a rail step (the scenario editor is the feature).
+
+- **Build order (amended 2026-12-04, audit):** Data Editor 1 → 2 → 4 → 3 → 5, then World Authoring 6 (with 9) → 7, then the Run action once the shared runner exists.
 - Feature 2 needs the DiaValueSchema record-path and ref extension.
-- Feature 6 shares `CellGridCanvas` with T-1 Feature 3; whichever is built first creates it.
+- The map is one shared component family (in-game `viewer`, Inspector Map, Editor map) built on `CellGridCanvas`, a shared view library (World Tooling question 8, answered 2026-12-04).
+- Features 7 to 10 depend on World Tooling's shared runner (to be specced) and are unspecced, except where merged above.
 
 ## Dependencies
 
@@ -185,6 +195,7 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
 | AED-002, AED-005 | `.diaapp` editor section; React stack | `cow_editor.diaapp`; React 18 |
 | F-3 | Envelope, layout, load-and-warn, start states only on baked terrain | T-2 writes the same files the same way, and refuses start states without a baked world |
 | VS-004 | Strict validation | The editor uses the CLI validator; no second rule set |
+| PD-015 (amended 2026-12-04) | Three tool tiers, no in-game editor; CluicheEditor is the only tool that writes content | T-2 is the world authoring host; replaces the old "testbeds tune" tier text |
 | Feedback: editor actions via DiaAPI | Every action is a command | T-2 actions are registered editor actions (`EditorActionParam` / `ValueParam`), so they can be scripted |
 
 ## Test Strategy
@@ -212,7 +223,7 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
 
 ## Resolved Decisions
 
-1. **On-disk changes: watch and offer reload or keep mine** (2026-10-19). If a file open in T-2 changes on disk (for example a testbed `save_as`), T-2 shows "Changed on disk: Reload / Keep mine". There is no merging in v1.
+1. **On-disk changes: watch and offer reload or keep mine** (2026-10-19). If a file open in T-2 changes on disk (for example an editor sim run or a command-line `save_as` (amended 2026-12-04, PD-015): testbeds do not save), T-2 shows "Changed on disk: Reload / Keep mine". There is no merging in v1.
 2. **Unvalidated world edits: warn, block only the default world** (2026-10-19). An "unvalidated edit" baked world shows a warning everywhere. The composer refuses "set as `default_world`" for a bundle that uses it until `cow.worldgen.validate` passes.
 3. **Baked worlds and start states are fully editable** (user decision 2026-10-19), with the hash and stale propagation described in Save, validate and game link.
 
@@ -249,6 +260,14 @@ These settle open points raised while amending. Each item supersedes contradicti
 2. **Stale banner.** It compares the pack's `basedOn` with the sidecar's schema hash ("based on an older schema"), not a defaults version.
 3. **Bundles** have a `hydro` pack part in the composer.
 4. **Preset formats** are `cow.<sys>_preset`.
+
+## Open Design Questions (amended 2026-12-04, PD-015)
+
+1. **Where the shared hex map view is specced.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 8; Feature 6 already builds on `CellGridCanvas`)
+2. **Overlap of Features 3, 6 and 10. Resolved (amended 2026-12-04, audit):** F10 merges into F3; F9 merges into F6. The original question: Bundle composition and cell editing already exist as Features 3 and 6; Feature 10 and the start-state part of Feature 9 may fold into them rather than become new specs. Decide when they are specced.
+3. **Run-preview determinism and cost.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 5)
+4. **Run action ownership (amended 2026-12-04, audit).** The shared runner is World Tooling's (to be specced); the session folder format is Dia "Session recording" (to be specced). Where does the Run action's UI live so both plugins reuse it: a small shared library in `CoWEditor`, or a generic Dia editor component? Settled when World Tooling is specced.
+5. **Pack tuning without run preview (amended 2026-12-04, audit).** With charts and compare gone, how much live feedback does pack tuning in F3 give before a run (diff only, or a one-number sanity readout)? Decide when F3's pack-tuning half is specced.
 
 ## Status
 

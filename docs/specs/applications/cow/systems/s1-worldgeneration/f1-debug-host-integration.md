@@ -5,13 +5,16 @@
 
 **Gameplay Domains:** simulation
 
+**Amended 2026-12-04 (tool tiers, PD-015):** this panel is a testbed debug card with ephemeral changes; its save/Export/Import/preset-save controls are to be removed or re-pointed to load-only once CluicheEditor T-2 authoring exists. Audit (amended 2026-12-04, audit): the S-1 card (testbed only) keeps terrain sliders with live preview, seed + Regenerate and Validate (live feedback while shaping, not a verdict); stage timings go to the `health` section; colour-by and the cell inspector go to `viewer`; size and preset load go to launch. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** [s1-editor-mockup-v3.html](s1-editor-mockup-v3.html) (debug panel, no save/export/import; awaiting user sign-off). v2 stays the record of the built panel.  
+
 ## Summary
 
 F-1 Debug Host Integration exposes WLD's generation controls and live telemetry through F-1's in-game debug host UI, enabling CoW's testbed iteration workflow: designers adjust seed/parameters, click Regenerate, see results within seconds, export/import authored worlds, and monitor generation progress live. This feature wires `WorldGenerationModule` APIs to F-1's debug UI (seed input, terrain and climate sliders, placement param sliders, Regenerate/Export/Import/Cancel buttons, progress bar, retry telemetry display).
 
-*Amended 2026-10-15:* F-1's debug host for data panels is the DiaDebugPanel (`IDebugDomain`), so this panel is the card of Feature 7's `WorldGenDebugDomain`, built from its `GetJSONState` / `OnCommand`. Besides the controls it now explains the data: a **Cell Inspector** (every field of the selected cell) and a **Validation** section (each guarantee's result and evidence summary, plus the per-attempt retry history). Export/Import is this testbed's save/load of a world.
+*Amended 2026-10-15:* F-1's debug host for data panels is the DiaDebugPanel (`IDebugDomain`), so this panel is the card of Feature 7's `WorldGenDebugDomain`, built from its `GetJSONState` / `OnCommand`. Besides the controls it now explains the data: a **Cell Inspector** (every field of the selected cell) and a **Validation** section (each guarantee's result and evidence summary, plus the per-attempt retry history). Export/Import is this testbed's save/load of a world. *(Amended 2026-12-04, PD-015: superseded; world files are authored and baked in CluicheEditor T-2, and the testbed only loads them.)*
 
-GDD decision 3 chose in-game parameter tuning over a standalone editor — this feature implements that decision.
+GDD decision 3 chose in-game parameter tuning over a standalone editor — this feature implements that decision. *(Amended 2026-12-04, PD-015: in-game tuning stays, but as ephemeral debug tooling. Authoring, preset save, bake and world-file export/import belong to CluicheEditor T-2; the Export/Import controls below are a follow-up removal. GDD decision 3 is being folded back.)*
 
 ## Problem
 
@@ -363,7 +366,7 @@ Click Regenerate, immediately click Cancel (before generation completes). **Pass
 ### Amendments (2026-10-19, F-3 World Assets)
 
 - **Baked terrain output:** `cow.world.terrain.bake <id>` writes to `Assets/CoW/Global/WorldGen/Baked/<id>.wld.json` via the `source` alias (dia-needs #16), not `out/`.
-- **World bundle reference:** SD-S1-010 gains `"world_bundle": "<id>"` as a stage world option (feature 6 panel shows it when loading a stage's world config).
+- **World bundle reference:** SD-S1-010 gains `"world_bundle": "<id>"` as a stage world option (feature 6 panel shows it when loading a stage's world config). (amended 2026-12-04, PD-015 live-only cards): this launch option replaces the panel's "Bundle terrain" picker; the panel only shows the loaded bundle.
 
 ### AC6 — Progress Updates
 Click Regenerate with seed that triggers multiple retries (force via hand-edited impossible parameters). **Pass:** Progress bar and status text update live ("Validating attempt 2/10...", progress bar at 20%, elapsed time counting up). Proves live telemetry works.
@@ -445,7 +448,7 @@ All commands are `cow.worldgen.*` (SD-S1-002). They are registered as sim-hosted
 | ID | Decision | How it applies |
 |----|----------|----------------|
 | AD-002 | Classify cross-cutting needs | The panel is part of `WorldGenDebugDomain`, which is **CoW-Shared** with `WorldGenerationModule` (amended 2026-10-15; S-2.5/S-3 load S-1 worlds and reuse the inspector). Not Dia (too CoW-specific: uses WLD events and CoW world structure), not Baseline |
-| AD-003 | GDD owns design intent | GDD defines "in-game parameter tuning, not standalone editor" (decision 3), <5-second regeneration metric (§7), and fast iteration workflow (§4). This spec defines UI layout (panel sections, button actions, progress display) |
+| AD-003 | GDD owns design intent | GDD defines "in-game parameter tuning, not standalone editor" (decision 3), <5-second regeneration metric (§7), and fast iteration workflow (§4). This spec defines UI layout (panel sections, button actions, progress display). *(Amended 2026-12-04, PD-015: decision 3 now reads "in-game tuning plus an offline editor for authoring"; see the fold-back.)* |
 | AD-005 | One stage per testbed; modes chosen in-panel | S-1 is one stage; if S-1 later gains modes (e.g., "Single Cell" vs. "Living Ecology" per GDD testbed roster), they're chosen via a mode dropdown in this debug panel, not as separate stages |
 
 ### From System (WorldGenerationPipeline)
@@ -460,10 +463,12 @@ All commands are `cow.worldgen.*` (SD-S1-002). They are registered as sim-hosted
 |---|----------|--------|------------|
 | 1 | What are the exact parameter inputs (biome types, placement param names/ranges)? | Affects UI layout (slider count, labels, default values); does not block implementation (use placeholder sliders, update labels when Phase 2 finalizes) | GDD open question 1 and Feature 1 Open Q #1 defer this; start with placeholder sliders (e.g., "Biome 1", "Biome 2"), update to real names (Forest, Mountain, etc.) when Phase 2 data design completes |
 | 2 | Should progress updates be per-retry-attempt (coarse) or per-generation-phase (fine)? | Affects progress bar granularity (coarse: jumps 10% per attempt; fine: smooth 1% increments per generation phase); coarse is simpler, fine is smoother | Start with per-retry-attempt (reuses Feature 3's `WorldGenerationRetry` event if implemented); add finer updates if designers request smoother progress |
-| 3 | Should UI auto-export on successful generation (save last world automatically)? | Convenience vs. clutter (auto-export fills `out/CoW/worlds/` with many files); manual export gives designers control | Manual export only (matches GDD decision 3's "in-game iteration" — designers export when they want to freeze a result, not every generation) |
+| 3 | Should UI auto-export on successful generation (save last world automatically)? | Convenience vs. clutter (auto-export fills `out/CoW/worlds/` with many files); manual export gives designers control | *(Amended 2026-12-04, PD-015: the Export button itself is a follow-up removal once T-2 exists.)* Manual export only (matches GDD decision 3's "in-game iteration" — designers export when they want to freeze a result, not every generation) |
 | 4 | Should Cancel button be always-visible or only-during-generation? | Always-visible but disabled when idle is clearer (button grayed out); only-during-generation is cleaner but requires dynamic layout | Always-visible (enabled only during generation, disabled when idle); matches standard UI patterns |
 
 ## Status
+
+**Follow-up (2026-12-04, PD-015).** The built panel's `preset.save`, Export, Import, path inputs and locked-import flow are to be removed or re-pointed to load-only once T-2 authoring exists. The commands themselves stay shared (see the system spec, Open Design Question 6). Ephemeral controls (sliders, Regenerate, layers, colour modes, Cell Inspector, Validate) are unchanged.
 
 `Approved` — 2026-10-11. Plan for the terrain slice (module + commands): [worldgen-module.plan.md](worldgen-module.plan.md). Amended 2026-10-15: panel is the `WorldGenDebugDomain` card in DiaDebugPanel; adds View (colour mode, toggles), Cell Inspector, Validation section, Validate button and read-only Small map size (Goals 7–10, AC11–AC14); event structs match the notification shapes; failure keeps the previous world.
 

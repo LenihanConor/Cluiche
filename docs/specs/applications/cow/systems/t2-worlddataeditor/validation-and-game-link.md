@@ -1,6 +1,8 @@
 # Feature Spec: T-2 Validation and Game Link
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. It is the single owner of "Open in testbed".  
+**Amended 2026-12-04 (tool tiers, PD-015):** The game link may trigger shared commands and "Open in testbed" is launch-and-attach; in-process sim runs move to the T-2 world authoring features (7 to 10), not here. Live-only cards (amended 2026-12-04, PD-015 live-only cards): "Open in testbed with this bundle" launches a testbed (launch-and-attach / DiaViewLaunch) with the bundle and an optional scenario chosen from the Scenario editor, because the in-game card no longer loads worlds or scenarios.  
 **Builds on:** @docs/specs/applications/cow/systems/t2-worlddataeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/t2-worlddataeditor/table-and-form-editors.md (Feature 2), @docs/specs/applications/cow/systems/t2-worlddataeditor/packs-and-bundles.md (Feature 3), @docs/specs/applications/dia/systems/diavalueschema/validate-schema.md
 **Mockup:** @docs/specs/applications/cow/systems/t2-worlddataeditor/mockups/world-data-editor.html
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -34,7 +36,7 @@ Saving a file is only half the job. The author needs to know whether the saved r
 
 - Authoring the validator's rules (Feature 2 of DiaValueSchema) or the world guarantees (S-1).
 - Editing cells of a world (Feature 6), scenarios (Feature 5).
-- Running or regenerating the simulation.
+- Running or regenerating the simulation in this feature (amended 2026-12-04, PD-015: in-process runs belong to T-2 Features 7 and 8 through the shared runner; this feature only asks a connected game to reload, validate or load a bundle).
 - Merging files, or reloading assets other than the ones listed.
 - Version bumps: T-2 never changes a file's `version` (that belongs to a loader change); only Upgrade changes a pack's `base.version` (Feature 3).
 
@@ -99,7 +101,7 @@ Both show severity, rule, message and suggestion; filters for severity and text;
 | ecology start state | `cow.world.startstate.load <id>` | A live edit; refused by the game until it is ready |
 | `terrain_rules.json`, world-shape preset, scenario | none | Disabled with the reason ("no reload in S-1; regenerate there", "scenarios load with the testbed") |
 
-**Open in testbed** (bundle composer, Feature 3) sends `cow.world.bundle.load <id>`.
+**Open in testbed** (bundle composer, Feature 3) sends `cow.world.bundle.load <id>` (amended 2026-12-04, PD-015 live-only cards): when no game is connected it launches a testbed with `world_bundle=<id>` and optional `scenario=<id>` through launch-and-attach; when one is connected it still sends the command.
 
 **Validate in game** (baked worlds): after saving a baked world, an **In-game checks** button sends `cow.worldgen.validate <file>`. The reply `{ pass, violations: [ { cell: {q, r}, rule, message } ] }` fills the **In-game checks** tab. On a pass the game marks the world validated (its F-3 hook updates the catalogue record's `validated` flag) and T-2 refreshes the tree when it sees the file change; on a failure the flag stays `false`, and clicking a violation opens the world at that cell in Feature 6's cell editor when it exists. Until the game has validated a saved baked world, the tree and the composer show it as an **unvalidated edit** (Feature 3).
 
@@ -154,7 +156,7 @@ A bar above the document area shows: a connection pill (`not connected`, `connec
 | DiaEditor rule | Any plugin that needs a game connection derives from `LiveConnectionPluginBase` | The plugin does (Feature 1, corrected) |
 | Editor actions via DiaAPI | Every action is a command | Save, reload, validate and open-in-testbed are registered editor actions and send DiaAPI commands |
 | T-2 Resolved Decision 2 | Unvalidated world edits warn; only the default world is blocked | Validate in game clears the unvalidated state; the composer refuses the default (Feature 3) |
-| Tool tiers | Editor tier: offline files; the game link only asks the game to reload or check | No simulation control beyond load and validate commands |
+| PD-015 (amended 2026-12-04) | CluicheEditor is the only tool that writes content; shared commands may be triggered | The game link sends shared commands (reload, validate, load bundle); "Open in testbed" is launch-and-attach (DiaViewLaunch). No content is written by the game |
 | CoW AD-002 | Four-tier placement | Editor code in `Cluiche/CoW/Editor/`; commands stay in their owning CoW modules |
 | DiaCLI rule | Never run executables directly; use `dia` | The editor invokes only the `dia` CLI |
 

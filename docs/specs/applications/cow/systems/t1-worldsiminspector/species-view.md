@@ -1,6 +1,8 @@
 # Feature Spec: T-1 Species View
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md (Feature 13, amendment 2026-11-16)
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 5, Map workspace, as a species scope filter. The separate species page is not built. The food-web and age-structure gap panels are deferred.  
+**Amended 2026-12-04 (tool tiers, PD-015):** The old "Inspector reads, never tunes" binding row is replaced by PD-015; this view itself is unchanged and still read-only.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/time-series-and-events.md (Feature 2, series, `derived.ts` and event strip), @docs/specs/applications/cow/systems/t1-worldsiminspector/breakdown-distribution-minimap.md (Feature 3, mini-map and `groupCells`), @docs/specs/applications/cow/systems/t1-worldsiminspector/why-panel.md (Feature 4, cause parsing), @docs/specs/applications/cow/systems/t1-worldsiminspector/correlation-and-run-compare.md (Feature 5, lagged Pearson), @docs/specs/applications/cow/systems/t1-worldsiminspector/seasons.md (Feature 8, typical year)
 **Requests (follow-ups, not blockers):** A1 roster links in the history schema; A1 adult and juvenile layers; *(added 2026-11-18, A1 ecology expansion)* for seasonal species, show present/away and the off-map reservoir (`cow.ecology.seasonal`), and for tokenised species link to their herds
 
@@ -93,7 +95,7 @@ Channel `[EDITOR] T1`. Logged: species chosen, recorded status, unavailable pane
 |---|---|---|
 | CoW AD-002 | Four-tier placement | All code in `Cluiche/CoW/Editor/WorldSimInspector/` |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` |
-| Tool tiers (Inspector) | Inspector reads, never tunes | Reads only; no parameter editing |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | The view itself reads only; no parameter editing in this view |
 | UI/business separation | Typed model first | `model/species/`; views only render |
 | Component access rule | No service locators; data comes through recorded history | Species data and causes come from DiaCellHistory only, not from the roster file or game state |
 

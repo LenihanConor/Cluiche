@@ -3,6 +3,7 @@
 **Parent:** @docs/specs/applications/cow/cow.md
 **Design source:** the locked GDD `C:\GitHub\DesignDocs\COW\Output Docs\GDD\08_SystemsDeepDive\A5_Hydrology\` (locked 2026-11-17; DECISION-129..134, CHANGE-047/048, PARK-029, PARK-030). The GDD owns design intent and constants (AD-003). The interview answers are in `Cluiche/out/CoW/gdd-foldback-hydrology-weather-2026-11-17.md` (Part 2). Aligned to the locked GDD (aligned to locked GDD 2026-11-17); the differences that remain are listed under "GDD differences".
 **Status:** `Approved` (2026-11-17, user; GDD A5 locked). Plan: @docs/specs/applications/cow/systems/a5-hydrology/a5-hydrology.plan.md
+**Amended 2026-12-04 (tool tiers, PD-015 live-only cards):** the hydrology debug card is A5's and shows and tweaks the running game only, in any stage that runs A5, including the game. World, scenario and Scripted or Coupled mode are chosen at launch; history and graphs are the Inspector's; saving is the Editor's (T-2). Audit (amended 2026-12-04, audit): the A5 card keeps water input presets, forced wet/dry year, parameters (sidecar ranges), readouts (water by store, balance error as a plain number, A3 counters) and flow, basin and flood overlays registered with `viewer`; the climate-cycle pin is DEFERRED (slow re-spin; editor runs) and the history hint row is cut. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the F-1 host and cards declare `uses`; see F-1 multi-panel-layout-v2.html.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** simulation, debug
@@ -36,7 +37,7 @@ The GDD promises spring floods that "flow from high elevation to low" (A4 Techni
 4. **Reachability is never broken.** Floods are temporary. S-1's corridor and crossing cells always stay passable. Ice makes water easier to cross, never harder. A long-run test proves no region is permanently cut off.
 5. **Ice and glaciers.** Rivers and lakes freeze in cold weeks. Snow that survives whole years becomes glacier ice, which A3 can turn into cold biomes. When the climate warms, the ice retreats and its melt joins runoff.
 6. **Deterministic.** No RNG. The result is bit-identical at any range count and whether the step ran deferred or synchronously.
-7. **Observable and tunable.** Cell layers, history, sim-hosted commands with help, presets and regression scenarios, in the same shape as A4. It is tuned in its own testbed, **S-2.6 Rivers & Floods**.
+7. **Observable and tunable.** Cell layers, history, sim-hosted commands with help, presets and regression scenarios, in the same shape as A4. It is tuned in its own testbed, **S-2.6 Rivers & Floods** (amended 2026-12-04, PD-015): live tuning there is ephemeral debug; persisted tuning is authored in CluicheEditor T-2).
 
 ## Non-Goals
 
@@ -212,6 +213,8 @@ A5 publishes `Passability` per cell:
 - **V-1 shows** lake extent, floods, ice and river width by flow. Soil and ground water are debug-only (Constitution §7).
 
 ### Debug and observability (Feature 5)
+
+- **In-game card (amended 2026-12-04, audit):** live pokes and readouts only, per the header. World, clock, health and layer picker are the shared sections; the step_ms row goes to `health`. The `cow.s26.cycle` climate-cycle pin is deferred.
 
 - **DiaCellLayers base layers** `hydro.soil`, `hydro.ground`, `hydro.surface`, `hydro.river_flow`, `hydro.flooded`, `hydro.ice`, `hydro.glacier`, `hydro.passability`, against the shared grid desc. Basin level is shown as the inundation mask. (The GDD also lists `hydro.river_state`, `hydro.basins` and `hydro.flow_dir`; those are not shipped, see Feature 5.)
 - **DiaCellHistory:** per-week groups for the water totals and per-region soil means; events for flood start/end, river runs dry, lake level record, freeze-up.

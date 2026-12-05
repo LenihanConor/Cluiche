@@ -1,6 +1,8 @@
 # Feature Spec: T-1 Seasons (Typical Year and Anomaly)
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md (Feature 8, amendment 2026-11-16)
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 3, Seasons (typical year and anomaly toggle; the weather default view).  
+**Amended 2026-12-04 (tool tiers, PD-015):** The old "Inspector reads, never tunes" binding row is replaced by PD-015; this view itself is unchanged and still read-only.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/time-series-and-events.md (Feature 2), @docs/specs/applications/cow/systems/t1-worldsiminspector/breakdown-distribution-minimap.md (Feature 3)
 **Consumed by:** @docs/specs/applications/cow/systems/s25-weatherpatterns/time-series-graphs.md (S-2.5 has no in-game graphs; this is where its seasons are seen)
 
@@ -131,7 +133,7 @@ Channel `[EDITOR] T1`. Logged: baseline changes (source, years), samples ignored
 |---|---|---|
 | CoW AD-002 | Four-tier placement | All code in `Cluiche/CoW/Editor/WorldSimInspector/UI/` |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + uPlot (signed off 2026-11-05) |
-| Tool tiers (Inspector) | Inspector reads, never tunes | Reads only. The one query is `cells.history.cells`, already on the read path |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | The view itself reads only. The one query is `cells.history.cells`, already on the read path |
 | UI/business separation | Typed model first | `calendar.ts`, `seasons.ts`, `cellSeasons.ts`; other views get a transform, not season logic |
 | CH-004 | Live and file data share one format | One `Source` model; a baseline can be either |
 | CH-005 (DiaCellHistory) | Time labels come from the game, generic engine | The engine stays generic. T-1 is CoW-tier, so it may read CoW's `Y W` label, and only in `parseLabel` |

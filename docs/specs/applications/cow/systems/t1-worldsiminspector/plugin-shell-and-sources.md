@@ -1,6 +1,7 @@
 # Feature Spec: T-1 Plugin Shell and Sources
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 1, Shell and sources. Sources become Live or Session (a session folder), with capability flags per source and `session.save`. The shell also absorbs the history status strip from Feature 7. The file-source reading here becomes the Session source.  
 
 **Gameplay Domains:** debug
 

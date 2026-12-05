@@ -1,6 +1,7 @@
 # Feature Spec: T-2 Scenario Editor
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. Scenarios are edited here, not as a step of a rail.  
 **Builds on:** @docs/specs/applications/cow/systems/t2-worlddataeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/t2-worlddataeditor/table-and-form-editors.md (Feature 2, cell editors and checks), @docs/specs/applications/cow/systems/t2-worlddataeditor/validation-and-game-link.md (Feature 4, save flow)
 **Mockup:** @docs/specs/applications/cow/systems/t2-worlddataeditor/mockups/world-data-editor.html (to be extended, see Mockup gate)
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.

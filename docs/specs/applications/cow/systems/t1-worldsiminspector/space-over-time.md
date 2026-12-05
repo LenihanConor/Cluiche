@@ -1,6 +1,8 @@
 # Feature Spec: T-1 Space Over Time
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md (Feature 10, amendment 2026-11-16)
+**Where this lives now (amended 2026-12-04, audit):** Split. The strip chart merges into item 2, Trends. Playback and period maps merge into item 5, Map workspace. Storm and drought tracks are deferred until A4 events exist.  
+**Amended 2026-12-04 (tool tiers, PD-015):** The old "Inspector reads, never tunes" binding row is replaced by PD-015; this view itself is unchanged and still read-only.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/breakdown-distribution-minimap.md (Feature 3, mini-map and `groupCells`), @docs/specs/applications/cow/systems/t1-worldsiminspector/navigation.md (Feature 6), @docs/specs/applications/cow/systems/t1-worldsiminspector/seasons.md (Feature 8, anomaly transform)
 **Requests:** S-1 consumer amendment 7 (latitude band grouping layer), A4 Feature 5 amendment (storm track and drought end events)
 
@@ -137,7 +139,7 @@ Channel `[EDITOR] T1`. Logged: strip build (layer, rows, columns, ms), period ma
 |---|---|---|
 | CoW AD-002 | Four-tier placement | All T-1 code in `Cluiche/CoW/Editor/WorldSimInspector/`. The S-1 and A4 changes are in their own CoW modules |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` (`CellGridCanvas`) |
-| Tool tiers (Inspector) | Inspector reads, never tunes | Reads only. Clicks use Feature 6 navigation |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | The view itself reads only. Clicks use Feature 6 navigation |
 | UI/business separation | Typed model first | `strip.ts`, `periods.ts`, `regionFill.ts`, `tracks.ts`, `playback.ts` |
 | CH-005 (DiaCellHistory) | Groupings, labels and events come from the game | Latitude bands are an S-1 grouping layer and tracks are A4 events. The engine stays generic |
 | A4 Feature 5 event rules | Events are schema-described, payload under 1 KB | New event types get `kind: event` schema entries. Payloads are about 100 bytes |

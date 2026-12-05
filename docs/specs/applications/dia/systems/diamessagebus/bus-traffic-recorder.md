@@ -137,7 +137,7 @@ Type and router ids are `StringCRC` values. A reader needs no schema to skip rec
 
 Approved.
 
-**Plan:** [bus-traffic-recorder.plan.md](bus-traffic-recorder.plan.md) — In Progress (no tasks started)
+**Plan:** [bus-traffic-recorder.plan.md](bus-traffic-recorder.plan.md) — Done
 
 ## Amendment 2026-10-13: recorder status for tooling
 

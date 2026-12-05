@@ -118,7 +118,7 @@ Build order: 1 → 3. DraoiHexWorldRelief builds on both.
 
 ## Open Design Questions
 
-1. ~~Texel resolution per size.~~ Answered in Feature 3 (`ResolutionPolicy`; consumers may ask for a coarser bake, which also serves the in-game editor's low-res preview).
+1. ~~Texel resolution per size.~~ Answered in Feature 3 (`ResolutionPolicy`; consumers may ask for a coarser bake, which also serves the low-res preview of the in-game tuning testbed (amended 2026-12-04, PD-015): there is no in-game editor; the same bake may serve the editor's 3D launch-and-attach view)).
 2. **Does the 2D CellFieldRenderer adopt it?** Doing so would give S-1/S-2.5/S-3 debug views smooth borders, at the cost of reworking a built renderer.
 
 ## Status

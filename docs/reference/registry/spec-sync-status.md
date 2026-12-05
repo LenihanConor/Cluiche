@@ -43,7 +43,7 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | f2-core-runtime | Done | — | — | no Public Interfaces |
 | f3-worldassets | Unknown | — | — | no Public Interfaces |
 | gamespeedcontroller | Done | ✅ | GameSpeedController, GameSpeedControllerModule | — |
-| s25-weatherpatterns | Unknown | ⚠️ | Scenario | S25WeatherChecks, S25RunParams, S25RunReport, S25HeadlessRunner, S25WeatherModule, CheckRegistry |
+| s25-weatherpatterns | Unknown | ⚠️ | Scenario | WeatherTestbedWeatherChecks, WeatherTestbedRunParams, WeatherTestbedRunReport, WeatherTestbedHeadlessRunner, WeatherTestbedModule, CheckRegistry |
 | s3-ecology | Unknown | ❌ | — | EcologyMode, S3ClimateInput, S3ClimatologyInput, S3EcologyModule |
 | s35-worldsim | Unknown | — | — | no Public Interfaces |
 | strategicmap | Unknown | — | — | no Public Interfaces |

@@ -3,9 +3,12 @@
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Testbed:** required  
 **Design source:** `Output Docs/GDD/10_PrototypeStrategy/S3.5_WorldSim.md` (DesignDocs), **Locked 2026-10-20** after a Tier 2 Challenge Pass (CH-S35-01…05, §7). It joined the roster as DECISION-128 / CHANGE-045, a recorded exception to Rule 1. `.cowworld` bundles are specified in its §4.  
-**Origin:** 2026-10-19 world-sim product review. Outcomes C ("a testbed to demonstrate and test the work") and D ("a place to author content"). This is the one testbed that runs every world layer together on one world.  
-**Mockup:** [mockups/s35-world-sim.html](mockups/s35-world-sim.html)  
+**Origin:** 2026-10-19 world-sim product review. Outcomes C ("a testbed to demonstrate and test the work") and D ("a place to author content"). **Outcome D amended 2026-12-04 (PD-015):** authoring moves to CluicheEditor's T-2 World Data Editor; this stage loads and runs the content, it does not author it. This is the one testbed that runs every world layer together on one world.  
+**Mockup:** no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html)  
 **Systems under test:** S-1 World Generation, A4 Weather, A5 Hydrology (amended 2026-11-17), A1 Ecology, A3 Biome Succession, F-3 World Assets; Dia: DiaCellLayers, DiaCellHistory, DiaValueSchema
+
+**Amended 2026-12-04 (tool tiers, PD-015):** S-3.5 is a Run-only testbed that loads baked worlds; Author mode is re-homed to CluicheEditor's T-2 and Regression becomes `SLOW_` GoogleTests over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Live-only cards (amended 2026-12-04, PD-015 live-only cards): S-3.5 is a stage plus launch presets (world bundle, scenario) plus the systems' own cards; the World Assets card in the Run view is status only, and the bundle is chosen at launch (session hint, `world_bundle`, or the game default) or by an Inspector-triggered `cow.world.bundle.load`. Audit (amended 2026-12-04, audit): S-3.5 has NO card of its own. The stage hosts the A1, A4 and A5 cards plus the shared sections (`world`, `clock`, `health`, `viewer`); `LAUNCHED WITH`, scenario and watch text live in `world`, time in `clock`, health in `health`, the layer picker and cell inspector in `viewer`; relaunch buttons are cut (boot menu). See F-1 multi-panel-layout-v2.html.
+**Mockup (PD-015):** the S-3.5 mockup `s35-world-sim.html` was deleted 2026-12-04 (audit); S-3.5 has no card of its own.  
 
 **Gameplay Domains:** debug
 
@@ -22,9 +25,9 @@ Weather          S-2.5       A4
 Terrain          S-1         live terrain editor
 ```
 
-S-3.5 runs them **together on one world** in one stage (AD-005), with three modes chosen in its panel:
+S-3.5 runs them **together on one world** in one stage (AD-005). **(amended 2026-12-04, PD-015):** the stage has one mode, Run. Author and Regression are no longer modes of this stage (see below).
 
-- **Author:** the full authoring loop on one screen:
+- **Author (moved to T-2, amended 2026-12-04, PD-015):** the authoring loop below is no longer in this stage. CluicheEditor's T-2 World Data Editor owns it, using F-3's save_as commands as services. [author-mode.md](author-mode.md) is kept as the requirements source for that T-2 workflow. The seven steps were:
   1. shape terrain
   2. bake it
   3. choose or tune a weather pack
@@ -33,17 +36,17 @@ S-3.5 runs them **together on one world** in one stage (AD-005), with three mode
   6. save a bundle
   7. set it as the game's `default_world`
 
-  This is outcome D's answer to "can I use the testbed to create default terrain and tuning packs?".
-- **Run:** load a bundle and run every layer live, with the layer viewer, selection inspector, history timeline and snapshots. T-1 can connect for analysis.
-- **Regression:** headless whole-world checks across Small, Standard and Large. It writes a report and a `dia.cell_history` export.
+  Under PD-015 the answer to "can I create default terrain and tuning packs?" is CluicheEditor, not this testbed.
+- **Run:** load a bundle (amended 2026-12-04, PD-015 live-only cards): at launch, not from the card; and run every layer live, with the layer viewer, selection inspector, history timeline and snapshots. T-1 can connect for analysis.
+- **Regression (replaced, amended 2026-12-04, PD-015):** the whole-world checks R1 to R6 become `SLOW_` GoogleTests over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode is dropped.
 
-S-3.5 hosts only the **shared** cards (World Assets, Layers, Selection, Timeline) plus S-1's shaping sliders for Author mode. For deep work on one layer it **launches out** to S-2.5 or S-3 with the same bundle. It doesn't duplicate their tools.
+S-3.5 hosts only the **shared** cards (World Assets for loading, Layers, Selection, Timeline) (amended 2026-12-04, PD-015 live-only cards): World Assets is status only, not loading. S-1's shaping sliders are not hosted here (amended 2026-12-04, PD-015). For deep work on one layer it **launches out** to S-2.5 or S-3 with the same bundle. It doesn't duplicate their tools.
 
 ## Goals
 
-1. **Author a default world end to end** without leaving the stage, and see it load as the game's New Game world.
+1. ~~Author a default world end to end without leaving the stage.~~ **Moved to T-2 (amended 2026-12-04, PD-015).** This stage loads the authored bundle and shows it running.
 2. **Watch the whole world run.** All layers are live and switchable one at a time, any area can be selected and compared, and you can scrub back and restore snapshots.
-3. **Prove the world as a whole:**
+3. **Prove the world as a whole (amended 2026-12-04, PD-015: by `SLOW_` GoogleTests over the shared runner, not by an in-stage mode):**
    - reproducible across sizes and range counts
    - save/load and snapshot restore exact
    - authoring round trip exact
@@ -56,7 +59,8 @@ S-3.5 hosts only the **shared** cards (World Assets, Layers, Selection, Timeline
 - **Per-layer proofs.** S-1's guarantees, S-2.5's nine weather checks, S-3's ecology scenarios and A1/A4 equation tests stay in their own testbeds and tests. S-3.5 proves the combination.
 - **Dragons.** S-4 adds them later, on top of this world.
 - **Real art.** All layers are debug-grade (V-1 later).
-- **Player-facing modes.** Author, Run and Regression are developer-only (CH-S35-01, Constitution §7). Players only see New Game loading `default_world`. Shipping-build gating of the stage is a separate later item (amended 2026-10-20, S-3.5 GDD lock).
+- **Authoring and verdicts in the stage (amended 2026-12-04, PD-015).** The stage loads content and runs it. It does not author or judge it.
+- **Player-facing modes.** Run is developer-only (was: Author, Run and Regression; CH-S35-01, Constitution §7) Players only see New Game loading `default_world`. Shipping-build gating of the stage is a separate later item (amended 2026-10-20, S-3.5 GDD lock).
 - **Changing existing saves.** E1 saves are self-contained and hold the full resolved world state. A bundle is only the New Game starting point, so editing a bundle never changes an old save (CH-S35-02).
 - **New simulation code.** S-3.5 only wires up existing modules; if it needs new behaviour, that belongs to a system.
 
@@ -71,7 +75,7 @@ Feature-local (AD-002):
 
 ```
 SimPU (S35WorldSim stage)
-  ├─ WorldAssetsModule        F-3: bundle load/save, packs, start state, bake
+  ├─ WorldAssetsModule        F-3: bundle load (save/bake commands stay available as services for T-2; the stage does not drive them; amended 2026-12-04, PD-015)
   ├─ WorldGenerationModule    S-1 (Author: live shaping; Run: loads the bundle's terrain)
   ├─ GameSpeedControllerModule, RandomStreamModule, SaveLoadModule (E1)
   ├─ WeatherModule            A4
@@ -81,7 +85,7 @@ SimPU (S35WorldSim stage)
   ├─ ValueSchemaModule        DiaValueSchema
   ├─ CellLayerViewerDomain    DiaCellLayers (all layers registered by the modules above)
   ├─ CellHistory recorder     DiaCellHistory (snapshot store = E1 adapter)
-  └─ S35WorldSimModule        mode switch, Author step rail, launch-outs, Regression runner, S35 panel card
+  └─ S35WorldSimModule        launch-outs, S35 panel card (amended 2026-12-04, PD-015: no Author step rail, no Regression runner)
 ```
 
 ```json
@@ -94,9 +98,9 @@ SimPU (S35WorldSim stage)
 }
 ```
 
-### Modes
+### Modes (amended 2026-12-04, PD-015: Run only)
 
-**Author**
+**Author (moved to T-2; the table is kept as the requirements source, not as stage behaviour)**
 
 | Step | Card / command | Done when |
 |---|---|---|
@@ -108,7 +112,7 @@ SimPU (S35WorldSim stage)
 | 6 Save bundle | `cow.world.bundle.save_as <id>` | The bundle is written |
 | 7 Set default | `cow.world.bundle.set_default <id>` (writes `cow.diagame` `default_world`) | Refused if the terrain is an "unvalidated edit" (T-2 rule) |
 
-- Weather and ecology run in **preview** during Author so tuning shows effects: the clock runs at the chosen speed and history is recorded.
+- In T-2, weather and ecology run in **preview** so tuning shows effects: the clock runs at the chosen speed and history is recorded.
 - Changing terrain (step 1) resets them.
 - `cow.world.bundle.set_default` is a new F-3 command (amendment below).
 
@@ -117,7 +121,7 @@ SimPU (S35WorldSim stage)
 - Cards: Layers, Selection, Timeline (scrub, events, snapshots), World Assets.
 - T-1 shows "connected · S-3.5 · Run".
 
-**Regression** (headless with `dia run cow --stage s35_world_sim --automation regression`, or from the panel)
+**Regression (replaced 2026-12-04, PD-015: these checks become `SLOW_` GoogleTests over the shared runner; no in-stage mode, no panel lines)**
 
 | Check | Pass (first-run numeric defaults, tunable; CH-S35-03 (amended 2026-10-20, S-3.5 GDD lock)) |
 |---|---|
@@ -130,16 +134,16 @@ SimPU (S35WorldSim stage)
 
 - **Gating (CH-S35-05):** R1, R2 and R5 gate S-4 Dragon's Live mode. R3, R4 and R6 report but do not gate. S-4 Isolated mode is not gated.
 - The report goes to `out/CoW/s35/regression_<seed>.json`, plus `regression_<seed>.cell_history.json` for T-1.
-- Panel check lines show pass/fail per size.
+- No panel check lines (amended 2026-12-04, PD-015). The tests report pass or fail.
 
 ### Launch-outs
 
-"Open in S-2.5" and "Open in S-3" transition to that stage with the current bundle id. The hand-off is a CoW-Shared **session hint**: WorldAssetsModule writes `out/CoW/session/next_bundle.json`, and the target stage loads it once in place of its `.diastage` bundle (see Resolved Decisions).
+"Open in S-2.5" and "Open in S-3" transition to that stage with the current bundle id. The hand-off is a CoW-Shared **session hint**: WorldAssetsModule writes `out/CoW/session/next_bundle.json`, and the target stage loads it once in place of its `.diastage` bundle (see Resolved Decisions). (amended 2026-12-04, PD-015 live-only cards): the session hint is launch handling, so "Open in S-2.5" and "Open in S-3" are launches with the bundle as a launch preset, not card loads.
 
 ### Logging and observation
 
 - **Channel:** `S35`.
-- **Info:** mode change, author steps completed, regression start/finish, launch-outs.
+- **Info:** bundle loaded, world sim started and stopped (amended 2026-12-04, audit: author steps, regression and launch-outs are gone).
 - **Error:** failed checks with the first differing field.
 - **Metrics:** per-check duration, worst coinciding tick.
 - **Health:** a failed regression check is reported as Degraded.
@@ -149,11 +153,11 @@ SimPU (S35WorldSim stage)
 | # | Feature | Notes | Status | Spec |
 |---|---|---|---|---|
 | 1 | Stage and Run mode | Stage, modules, Boot transition, bundle load, shared cards, T-1 session label, mode machine and S35 card, CoW-Shared `HistoryDriverModule` | Approved | [stage-and-run-mode.md](stage-and-run-mode.md) |
-| 2 | Author mode | Step rail, preview clock, gating (bake before paint, validated before default) read from F-3's `status.actions`, `bundle.set_default`, summary | Approved | [author-mode.md](author-mode.md) |
-| 3 | Regression mode | R1–R6, headless automation (in-game runner plus an outer E2E driver for fresh processes and the CLI), report and one history export per size, panel check lines | Approved | [regression-mode.md](regression-mode.md) |
-| 4 | Launch-outs | Session hint, "Open in S-2.5/S-3", guard rules (saved bundle only), all-or-nothing hint and transition | Approved | [launch-outs.md](launch-outs.md) |
+| 2 | Author mode | **Moved to T-2 (amended 2026-12-04, PD-015); not built here.** Kept as requirements source for a T-2 workflow to be specced there | Approved | [author-mode.md](author-mode.md) |
+| 3 | Regression mode | **Replaced (amended 2026-12-04, PD-015):** R1–R6 become `SLOW_` GoogleTests over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no in-stage mode or panel lines | Approved | [regression-mode.md](regression-mode.md) |
+| 4 | ~~Launch-outs~~ **Retired 2026-12-04 (audit):** relaunching another testbed with this world is a launch (boot-menu preset or the Data Editor's "Open in testbed"), not an in-game button | Session hint, "Open in S-2.5/S-3", guard rules (saved bundle only), all-or-nothing hint and transition | Approved | [launch-outs.md](launch-outs.md) |
 
-- **Build order:** 1 → 3 → 2 → 4.
+- **Build order (amended 2026-12-04, PD-015):** 1 → 4. Features 2 and 3 are not built in this stage.
 - Feature 1 can start once S-1 Features 1 and 8, A4 Features 1–3, A1 Features 1–7, F-3 Features 1–2 and DiaCellLayers Feature 1 exist. A3 joins when built: its checks switch on and the combined hash gains A3 state.
 
 ## Amendments when Approved
@@ -183,26 +187,28 @@ SimPU (S35WorldSim stage)
 | AD-004 | Boot transitions | S-3.5 is listed in `cow_main.diaapp` Boot transitions |
 | AD-005 | One stage per testbed; modes in the panel | Author, Run and Regression are panel modes of one stage |
 | Size policy (2026-10-19) | Small, Standard, Large; Large is the perf gate | R1–R3 run at all sizes; R5 at Large |
-| F-3 Resolved Decision 2 | Start states only on baked terrain | Author step 5 is gated on step 2 |
+| F-3 Resolved Decision 2 | Start states only on baked terrain | Applies to the T-2 workflow (was Author step 5; amended 2026-12-04, PD-015) |
 
 ## Test Strategy
 
-- **The Regression mode is the test.** It runs in CI as `dia run cow --stage s35_world_sim --automation regression` at Small. Standard and Large run nightly with the `SLOW_` convention.
+- **The regression checks are `SLOW_` GoogleTests (amended 2026-12-04, PD-015)** over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode and its CI command are dropped.
 - **GoogleTests:**
   - The combined-hash builder is stable across runs and covers each system's state.
   - The session hint is read once, then deleted.
-  - Author gating rules.
-- **E2E:**
-  1. Author: shape → bake → save the packs and bundle → set it as default.
-  2. Relaunch the game and use the front-end's New Game.
-  3. The world matches the bundle's hash.
-  4. The visual gate is checked against the mockup.
+  - (Author gating rules moved to T-2; amended 2026-12-04, PD-015.)
+- **E2E (amended 2026-12-04, PD-015):** the authoring E2E (shape → bake → save → set default → New Game) moves to T-2. This stage's E2E loads a saved bundle and checks the hash and the launch-outs. The visual gate is checked against the mockup, minus the Author and Regression areas.
 
 ## Resolved Decisions
 
 1. **Launch-out hand-off by session hint file** (2026-10-19). Stage transitions don't carry arguments, so WorldAssetsModule writes `out/CoW/session/next_bundle.json`, and the next stage consumes it once. Rejected: adding stage-transition arguments to DiaApplicationFlow. That would be a Dia change for one use.
 2. **The combined state hash comes from E1 participant output** (2026-10-19). S-3.5 hashes the JSON each E1 save participant writes (S-1 world, weather, ecology, succession, RNG, game speed). It already covers all saved state and needs no new `StateHash()` per system. A mismatch reports the first participant and key that differs.
-3. **Regression uses fixed committed bundles** (2026-10-19; amended 2026-10-20, Feature 3): one per size, `Stages/S35WorldSim/regression/regression_small|standard|large.cowworld` (each a baked terrain plus packs), because a bundle holds one baked terrain. The gate doesn't move when the game's `default_world` changes. Updating one is a deliberate commit. The history export is likewise one file per size, `regression_<seed>_<size>.cell_history.json`.
+3. **Regression uses fixed committed bundles** (superseded 2026-12-04, PD-015 by shared baked terrain-only `.cowworld` test worlds in `Cluiche/Assets/CoW/Global/Worlds/`, with prechecks at bake time and explicit reviewed re-bake) (2026-10-19; amended 2026-10-20, Feature 3): one per size, `Stages/S35WorldSim/regression/regression_small|standard|large.cowworld` (each a baked terrain plus packs), because a bundle holds one baked terrain. The gate doesn't move when the game's `default_world` changes. Updating one is a deliberate commit. The history export is likewise one file per size, `regression_<seed>_<size>.cell_history.json`.
+
+## Open Design Questions
+
+1. **Packs and start states for test worlds.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 6)
+2. **Does the S35 stage keep the Layers, Selection and Timeline cards unchanged?** They are shared cards and Run mode needs them, so they stay. Confirm when Feature 1 is planned. (amended 2026-12-04, audit) Layers and Selection are now the shared `viewer` section; World Assets is the `world` section; the Timeline question is ODQ 3.
+3. (amended 2026-12-04, PD-015 live-only cards) **Timeline card vs the Inspector.** PD-015 live-only cards moves history, timeline scrub, graphs and compare to the Inspector (T-1). Run mode's Timeline card (DiaCellHistory timeline, snapshots) is a shared in-game card; ~~does it stay in the stage as a live scrub of the running game, or does it move to T-1?~~ **Resolved 2026-12-04 (audit, user-approved): it moves to T-1** (Map workspace history scrub and snapshots via Commands). The stage keeps only the shared `viewer` section.
 
 ## Status
 

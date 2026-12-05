@@ -3,6 +3,8 @@
 > **Strata (2026-11-21, not yet built):** `depth_zone` becomes `stratum` in the world JSON (@docs/specs/features/draoi/generic-strata.md, Approved, not yet built).
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW World Authoring** plugin. It absorbs Feature 9 (start-state painting) as one merged cell editor over the one shared map component. Per-file lock reasons from `cow.world.status.actions` replace the step rail.  
+**Amended 2026-12-04 (tool tiers, PD-015):** Start-state painting is also listed as new T-2 Feature 9 (Draft); this spec stays the cell editor and may absorb it. The editor map is a 2D hex view over `CellGridCanvas`; where the shared view is specced is open (see the system spec).  
 **Builds on:** @docs/specs/applications/cow/systems/t2-worlddataeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/t2-worlddataeditor/table-and-form-editors.md (Feature 2, cell editors and checks), @docs/specs/applications/cow/systems/t2-worlddataeditor/packs-and-bundles.md (Feature 3, used-by and bundle checks), @docs/specs/applications/cow/systems/t2-worlddataeditor/validation-and-game-link.md (Feature 4, save flow and validate in game), @docs/specs/applications/dia/systems/diaeditorui/cell-grid-canvas.md
 **Mockup:** none yet; a cell-editor mockup is required before this feature is built (see Mockup gate)
 
@@ -29,7 +31,7 @@ World shape comes from S-1's generator, but designers need to fix a placement, f
 
 ## Non-Goals
 
-- Generating or reshaping terrain (S-1) and re-checking world guarantees offline (the game does that; Feature 4's Validate in game).
+- Generating or reshaping terrain here (amended 2026-12-04, PD-015: terrain recipe, seed and bake are new T-2 Feature 7; this feature edits a baked result by hand) and re-checking world guarantees offline (the game does that; Feature 4's Validate in game).
 - Editing the derived fields `latitude`, `terrain_flags` and `downstream` (see Editable fields).
 - Editing the derived `regions[]` summaries (recomputed by S-1 on import).
 - Editing `sites` (nodes and sites belong to the S-1 panel and the dragon layer).

@@ -1,8 +1,11 @@
 # Feature Spec: S-3.5 Author Mode
 
+> **MOVED (amended 2026-12-04, PD-015):** this workflow is re-homed to CluicheEditor's T-2 World Data Editor (docs/specs/applications/cow/systems/t2-worlddataeditor/); a T-2 workflow is to be specced there (amended 2026-12-04, audit: T-2 is now the CoW World Authoring plugin plus a Run action; the seven-step rail is cut and per-file lock reasons from `cow.world.status.actions` replace it). Under the three-tier rule CluicheEditor is the only tool that writes content, and there is no in-game editor. This file is **not built in the S-3.5 stage**. It stays as the requirements source the T-2 spec draws from. Read "the stage", "the S35 card" and "in-game" below as historical. Every F-3 save_as command is used as a service by T-2.
+**Mockup (PD-015):** the S-3.5 mockup no longer shows Author mode. The replacement is T-2's [world-authoring.html](../t2-worlddataeditor/mockups/world-authoring.html) (awaiting user sign-off).  
+
 **Parent:** @docs/specs/applications/cow/systems/s35-worldsim/s35-worldsim.md
 **Builds on:** @docs/specs/applications/cow/systems/s35-worldsim/stage-and-run-mode.md (Feature 1), @docs/specs/applications/cow/systems/f3-worldassets/world-assets-panel-card.md, @docs/specs/applications/cow/systems/f3-worldassets/save-as.md
-**Mockup:** @docs/specs/applications/cow/systems/s35-worldsim/mockups/s35-world-sim.html (the "Authoring Pipeline" step rail)
+**Mockup:** no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html) (the old "Authoring Pipeline" step rail is gone)
 
 **Gameplay Domains:** debug
 
@@ -102,7 +105,7 @@ Everything else the rail does is a `cow.world.*`, `cow.worldgen.*`, speed or car
 2. Each step's availability and lock reason equal the matching action's `enabled` and `reason` in `cow.world.status.actions`, verbatim; the rail contains no gating rule of its own (checked by a table-driven test across all lock cases).
 3. Bake is locked until a world is accepted; the start-state step is locked until the terrain is baked, with F-3's reason; the bundle step is locked while any part has unsaved changes, naming the part; Set default is locked until the bundle is saved, and refused for an unvalidated-edit terrain with the Validate in game route.
 4. Steps 3 and 4 are done when a pack is loaded with no unsaved changes or **Use defaults** was chosen; step 5 when a saved start state is loaded or **Skip** was chosen; the choices are held in memory and cleared on a terrain change.
-5. Step controls that need a richer UI open the owning card; Save as… opens the World Assets save dialog for the right kind, with its diff preview and command line; the rail duplicates none of them.
+5. Step controls that need a richer UI open the owning card; Save as… opens the World Assets save dialog for the right kind, with its diff preview and command line (superseded (amended 2026-12-04, PD-015): F-3 dropped the dialog from the in-game card; T-2 designs its own); the rail duplicates none of them.
 6. The preview strip shows Play/Pause, speed presets, date and sample count, calls the speed commands, and the clock starts paused after a terrain or bundle load.
 7. Weather and ecology run live in Author mode and history is recorded.
 8. Reset preview re-initialises from the baked terrain and current parameters, starts a new history run, asks for confirmation when cell edits are unsaved, and is unavailable (pointing to Regenerate) before the bake.
@@ -133,7 +136,7 @@ Everything else the rail does is a `cow.world.*`, `cow.worldgen.*`, speed or car
 |---|---|---|
 | F-3 Resolved Decision 2 | Start states only on baked terrain | Step 5 is locked by F-3's own reason |
 | T-2 Resolved Decision 2 | Unvalidated world edits block only the default world | Step 7 is locked by F-3's `set_default` rule |
-| F-3 Feature 5 | The World Assets card owns the save dialog | The rail forwards to it |
+| F-3 Feature 5 | The World Assets card owns the save dialog | The rail forwards to it (amended 2026-12-04, PD-015): superseded, F-3 Feature 5 has no save dialog; T-2 builds its own) |
 | Editor actions via DiaAPI | Every action is a command | The rail runs commands only |
 | UI/business separation | A typed model first | `AuthorStepModel` is pure |
 | System spec | S-3.5 adds no new simulation code | The rail only orders and forwards |
@@ -159,7 +162,7 @@ No conflicts.
 1. **The rail has no rules of its own** (2026-10-20). Locks, reasons and done states derive from F-3's status and `actions`, so a refusal at the command and a lock on the rail are one fact.
 2. **Order is advice, not a wizard** (2026-10-20). Authors tune and bake in whatever order the work needs; the rail only shows what is possible and what is next.
 3. **A terrain change resets state, not parameters or files** (2026-10-20), because tuning is expensive to redo and files are only ever changed by an explicit save.
-4. **Save dialogs are reused, not duplicated** (2026-10-20): the rail forwards to the World Assets card, so the diff preview and command line are the same everywhere.
+4. **Save dialogs are reused, not duplicated** (2026-10-20): the rail forwards to the World Assets card, so the diff preview and command line are the same everywhere. (amended 2026-12-04, PD-015): superseded; the card has no save dialog, T-2 owns it.
 5. **The preview starts paused** (2026-10-20), as every load does (A2 EC-03), so the author controls when the world starts to change.
 
 ## Open Design Questions

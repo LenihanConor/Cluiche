@@ -166,7 +166,7 @@ Each stage carries **tags**, a **description**, named **launch presets** and the
 - A filter bar of tag chips (union of all tags, kinds first) plus a text search over name and description.
 - The pass/fail badge is shown only on `test` stages, on each of their rows.
 - E2E stages are launchable from the menu (user decision 2026-11-18).
-- **Mockup gate:** an approved HTML mockup of the grouped menu is required before the menu is rebuilt.
+- **Mockup gate:** an approved HTML mockup of the grouped menu is required before the menu is rebuilt. (2026-12-04, PD-015) [mockups/boot-menu-v2.html](mockups/boot-menu-v2.html) adds launch presets with content and scenario ids; awaiting user sign-off.
 
 ### Logging and observation
 

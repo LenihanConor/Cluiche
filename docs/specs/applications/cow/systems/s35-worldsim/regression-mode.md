@@ -1,8 +1,11 @@
 # Feature Spec: S-3.5 Regression Mode
 
+**Amended 2026-12-04 (tool tiers, PD-015):** this feature is replaced. R1 to R6 become `SLOW_` GoogleTests over the shared world-sim runner (CoW-Shared plain library) in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). There is no in-stage Regression mode, no panel check lines, no `cow.s35.regression.run`, and no stage-hosted in-game runner. The check definitions, report content, gating rule and numeric defaults below are kept as the requirements the World Tooling spec draws from. Test worlds are the shared baked terrain-only `.cowworld` bundles in `Cluiche/Assets/CoW/Global/Worlds/` (neutral names), with prechecks at bake time and an explicit reviewed re-bake, replacing the per-size committed regression bundles. R4 (authoring round trip) is likely to move with the T-2 save_as workflow; that is an open question for World Tooling.
+**Mockup (PD-015):** the S-3.5 mockup no longer shows Regression mode; verdicts are `SLOW_` GoogleTests with no UI.  
+
 **Parent:** @docs/specs/applications/cow/systems/s35-worldsim/s35-worldsim.md
 **Builds on:** @docs/specs/applications/cow/systems/s35-worldsim/stage-and-run-mode.md (Feature 1), @docs/specs/applications/cow/systems/f3-worldassets/save-as.md, @docs/specs/applications/dia/systems/diacellhistory/snapshots.md, @docs/specs/applications/dia/systems/diacellhistory/export.md
-**Mockup:** @docs/specs/applications/cow/systems/s35-worldsim/mockups/s35-world-sim.html
+**Mockup:** none (no card (audit 2026-12-04); see F-1 multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html))
 
 **Gameplay Domains:** debug
 
@@ -122,9 +125,9 @@ Release builds only (a Debug build reports `skipped`). During the Large run with
 
 - CI: `dia run cow --stage s35_world_sim --automation regression --sizes Small`.
 - Nightly: the same with all sizes, under the `SLOW_` convention.
-- From the panel (Small only): the Regression mode area starts the in-game checks (R1 to R3, in-game R6); R4 and the CLI part of R6 need the driver and show "run from the command line".
+- ~~From the panel~~ (dropped 2026-12-04, PD-015): the Regression mode area started the in-game checks (R1 to R3, in-game R6); R4 and the CLI part of R6 need the driver and show "run from the command line".
 - DiaAutomation triggers `cow.s35.regression.run` and reads the result, following F-2's pattern. A run shows progress in the S35 card and can be cancelled.
-- **Panel check lines:** pass, fail, skipped or info per check and size, with the first difference on a fail.
+- **Panel check lines (dropped 2026-12-04, PD-015):** the GoogleTest reports pass, fail, skipped or info per check and size; the card shows none.
 
 ### Logging and observation
 
@@ -149,8 +152,8 @@ Release builds only (a Debug build reports `skipped`). During the Large run with
 11. One `dia.cell_history` export per size is written and opens in T-1.
 12. The regression bundles are committed, one per size, and the run uses them rather than `default_world`.
 13. Small runs end to end under the CI command; the wall times of the first run are recorded in the report.
-14. The panel shows pass, fail, skipped or info lines per check and size, shows progress, and cancels a running regression.
-15. Switching to Regression with unsaved parts requires confirmation (Feature 1), and a regression run replaces the loaded world.
+14. ~~Panel lines, progress and cancel~~ (dropped 2026-12-04, PD-015: no in-stage Regression mode; the GoogleTest reports instead).
+15. ~~Mode-switch confirmation~~ (dropped 2026-12-04, PD-015: no Regression mode).
 
 ## Test Strategy
 

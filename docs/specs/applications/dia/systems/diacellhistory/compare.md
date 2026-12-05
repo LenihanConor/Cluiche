@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diacellhistory/diacellhistory.md
 **Builds on:** @docs/specs/applications/dia/systems/diacellhistory/scrub-and-timeline.md (Feature 2), @docs/specs/applications/dia/systems/diacellhistory/snapshots.md (Feature 3), @docs/specs/applications/dia/systems/diacelllayers/selection-inspector.md (DiaCellLayers Feature 4), @docs/specs/applications/dia/systems/diavalueschema/ramps.md (`ResolveDeltaRamp`)
-**Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html (delta view)
+**Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer-v2.html (delta view) (amended 2026-12-04, audit; was v1)
 
 **Gameplay Domains:** debug, tools
 

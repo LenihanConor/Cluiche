@@ -1,6 +1,7 @@
 # Feature Spec: T-2 Table and Form Editors
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin, unchanged.  
 **Builds on:** @docs/specs/applications/cow/systems/t2-worlddataeditor/plugin-shell-files-and-schema.md (Feature 1)
 **Mockup:** @docs/specs/applications/cow/systems/t2-worlddataeditor/mockups/world-data-editor.html
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.

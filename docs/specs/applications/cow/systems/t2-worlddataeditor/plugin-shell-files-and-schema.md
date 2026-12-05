@@ -1,6 +1,8 @@
 # Feature Spec: T-2 Plugin Shell, Files and Schema
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. The file list uses the asset catalogue's `open_asset` route; the feature's own asset tree is cut.  
+**Amended 2026-12-04 (tool tiers, PD-015):** T-2 is now the world authoring host; this feature's "no running" non-goal applies to Feature 1 only.  
 **Mockup:** @docs/specs/applications/cow/systems/t2-worlddataeditor/mockups/world-data-editor.html
 **Built on:** @docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md, @docs/specs/applications/dia/systems/diavalueschema/format-loader-and-service.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -31,7 +33,7 @@ Every later T-2 view needs the same things: a plugin that exists only for CoW, f
 - Table and form editors (Feature 2), packs and bundles (Feature 3), validation and the game link (Feature 4), scenarios (Feature 5), cell editing (Feature 6).
 - Authoring schemas (hand-written by developers).
 - Merging concurrent edits (v1 is reload or keep mine).
-- Running or regenerating the world.
+- Running or regenerating the world in this feature (amended 2026-12-04, PD-015: T-2 Features 7 and 8 do that through the shared runner).
 
 ## Architecture
 
@@ -74,7 +76,7 @@ Rooted at the loaded game's asset folder (`Cluiche/Assets/CoW/`, from the loaded
 | `Poll` | Once a second, compares the mtime and size of open documents and of the tree's folders; reports changed, added and removed files in one notification |
 | `CatalogueUpsert(record)` | Read-modify-write of `assets.catalogue.json` using the shared catalogue writer, in the repository's exact format; adds a record only when the path has none |
 
-- **Records T-2 creates** have no `author` (they are hand-authored), `tags: ["world"]`, `scope: "global"`, `type` equal to the format id, and a baked-world record carries `validated` (set by Feature 6). Because they have no `author`, a testbed's `save_as` will refuse to overwrite them (F-3's protection of hand-authored records), which is intended.
+- **Records T-2 creates** have no `author` (they are hand-authored), `tags: ["world"]`, `scope: "global"`, `type` equal to the format id, and a baked-world record carries `validated` (set by Feature 6). Because they have no `author`, the `save_as` commands (called only by T-2 after (amended 2026-12-04, PD-015)) will refuse to overwrite them (F-3's protection of hand-authored records), which is intended.
 - Writing never leaves `Assets/CoW/`; paths with `..` or a drive letter are rejected.
 
 ### SchemaService
@@ -169,7 +171,7 @@ The plugin reports whether any document is dirty to the host, so Game-Scoped Plu
 | VS-004 | One validator | Feature 1 adds no validation rules of its own |
 | Editor actions via DiaAPI | Every action is a command | The editor actions above |
 | UI/business separation | Typed model first; views depend only on it | `model/` and the store |
-| Tool tiers | Editor tier: offline files | Feature 1 uses no game connection; the plugin derives from `LiveConnectionPluginBase` only because the DiaEditor rule requires it of any plugin that will connect (Feature 4) |
+| PD-015 (amended 2026-12-04) | CluicheEditor is the only tool that writes content | Feature 1 uses no game connection; the plugin derives from `LiveConnectionPluginBase` only because the DiaEditor rule requires it of any plugin that will connect (Feature 4) |
 
 No conflicts.
 

@@ -160,7 +160,7 @@ Influence of one cell on a texel is limited to: the texel's neighbourhood is the
 ## Open Design Questions
 
 1. **Tile size.** 256 is a guess. Smaller tiles make incremental rebakes finer but add per-tile overhead. Measure during implementation and fix the default from the numbers.
-2. **Low-resolution preview for the in-game editor.** While a slider drags, the tool wants a fast coarse bake. That is `BakeWorld` with a smaller `texelsPerUnit`, so no new API here, but the consumer must be able to swap in a world at a different resolution (DraoiHexWorldRender3D Feature 1 recreates its textures; CoW Strategic Map Feature 4 decides when).
+2. **Low-resolution preview for the in-game tuning testbed** (amended 2026-12-04, PD-015): was "in-game editor"; there is none). While a slider drags, the tool wants a fast coarse bake. That is `BakeWorld` with a smaller `texelsPerUnit`, so no new API here, but the consumer must be able to swap in a world at a different resolution (DraoiHexWorldRender3D Feature 1 recreates its textures; CoW Strategic Map Feature 4 decides when).
 
 ## Tasks
 

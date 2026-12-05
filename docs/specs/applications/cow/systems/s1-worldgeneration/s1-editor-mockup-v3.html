@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>S-1 World Generation debug card - mockup v3.2 (card only, shared sections in the host)</title>
+
+<!--
+  v3.2 (2026-12-04, audit 2026-12-04, docs/research/tool_tiers_hexworld_worldsim/audit.md "In-game tier"): S-1 CARD CONTENTS ONLY. S-1 is a testbed-only card
+  (declares uses: world, clock, health, viewer). The shared sections are drawn once at the top of the debug panel by the host and are NOT in this file;
+  see docs/specs/applications/cow/systems/f1-harness/mockups/multi-panel-layout-v2.html.
+  v3.2 MOVED (where it went):
+   - Colour by, legend, drawers, site-kind toggles, cell inspector (+ its S-1 rows contributed to the selection inspector): viewer (DiaCellLayers, Dia).
+     S-1 registers its overlays (region edges, sites, guarantee evidence) with the viewer; the map on the right is a stand-in for the host viewer.
+   - Stage timings: health section (S-1 row, only when S-1 is loaded).
+   - Launched-with, map size, preset load: launch (boot menu / Open in testbed) and the world section. Save / export: CluicheEditor, World Data Editor.
+   - Mockup-notes gap table: dropped (stale; the panel is now spec'd through the host mockup).
+  v3.2 KEEPS: TERRAIN SHAPE sliders with live preview, seed + Random + Regenerate + Cancel (progress, last-outcome card), VALIDATE (live feedback while shaping
+   sliders; a G2 signal, not a verdict). Every control shows its shared command name under it. Slider and Regenerate changes remain ephemeral.
+  ---- earlier header (v3.1) follows ----
+  v3.1 (2026-12-04): live-only cards (user 2026-12-04): the card shows and tweaks the RUNNING game only and works in any stage running S-1.
+  REMOVED (and where it went):
+   - "Bundle terrain" picker + Load button, cow.worldgen.bundle.load, the "bundle terrain shown" strip and the #world=bundle state (greyed layers,
+     unavailable cell fields): the world is chosen at launch (boot menu preset / Open in testbed from the editor); the card shows a read-only
+     "Launched with: <bundle or preset>" line. Reading bundle terrain for inspection is CluicheInspector / the editor.
+  KEPT: sliders, Regenerate, layers, Validate, Cell Inspector, Preset load. Slider/Regenerate changes remain ephemeral.
+  ---- earlier header (v3) follows; its "ADDED (proposal): Load bundle terrain" is superseded ----
+  MOCKUP ONLY. v3 for PD-015 (docs/specs/platform/Cluiche.md): no in-game editor. Copy of the APPROVED v2 (s1-editor-mockup-v2.html, untouched)
+  with authoring controls removed. The file name keeps "editor" for continuity; the tool is now a testbed DEBUG PANEL with ephemeral changes.
+  STAYS: live sliders, Regenerate/Cancel, Random seed, map size, Preset LOAD, layers/colour modes/drawers/site kinds, Cell Inspector, Validate,
+  stage timings, outcome card. Every control shows its shared command name under it (grey "cmd" text).
+  REMOVED (moved to CluicheEditor T-2 World Data Editor): preset Save, the WORLD FILE section (Export, Import, world list, name/path inputs),
+  the locked-import flow (lock bar, locked pill, Unlock/Discard buttons, discard-confirm modal, import-error box, provenance card) and their scenarios.
+  ADDED (proposal): "Load bundle terrain" (baked shared bundles coast_range_* / dry_interior_*, each at Small, Standard and Large) for read-only inspection; it replaces the old locked-import
+  state with a light "bundle terrain shown" strip; any slider/Regenerate simply regenerates and replaces it (no confirm, nothing to lose, all ephemeral).
+  Built code impact (Cluiche/CoW/Modules/WorldGen/WorldGenDebugDomain.cpp, Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html):
+   - presetSave command + Save button + wgSaveNote text: remove from panel and domain (preset.load / presetLoad stays).
+   - export / import commands + WORLD FILE section + selectWorld + export name/overwrite inputs + file.lastImport/lastExport state: remove the panel controls; keep
+     the commands only if T-2/tests call them (system spec Open Design Question 6; recommended keep as shared commands, no panel binding).
+   - locked-import flow: discard command, "unlock" arg handling (WorldGenDebugDomain.cpp ~L96-101, ~L958-969), file.locked state, wgLocked + confirm dialog
+     (debug-panel.html "locked-import gate (SD-S1-009)"), lock bar, locked pill, mCard kind "import" import-result card.
+   - Add (if bundle loading is accepted): a load-bundle command (name, e.g. worldgen.loadBundleTerrain {bundle}) plus a select + Load button + info strip.
+  Every state is reachable from the SCENARIO bar at the top of the view area or the URL hash, e.g. #gen=running&val=fail&outcome=timeout&world=bundle (removed in v3.1).
+  Sample data only.
+-->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#0c0e10; font-family:'Consolas','Courier New',monospace; font-size:12px; color:#d4d4d4; height:100vh; overflow:hidden; user-select:none; }
+#viewport { position:fixed; left:520px; right:0; top:58px; bottom:0; display:flex; align-items:center; justify-content:center; }
+#panel { position:fixed; top:0; left:0; width:520px; height:100vh; background:#181818; border-right:1px solid #2a2a2a; display:flex; flex-direction:column; }
+.hdr { background:#1f1f1f; border-bottom:1px solid #2d2d2d; padding:7px 10px; display:flex; gap:8px; align-items:center; }
+.hdr .t { font-size:10px; color:#7a7a7a; letter-spacing:2px; font-weight:700; flex:1; }
+.pill { font-size:10px; padding:1px 6px; border-radius:8px; background:#243b2a; color:#7fd18b; }
+.pill.busy { background:#3b3524; color:#e0b84c; } .pill.fail { background:#3b2424; color:#e07070; } .pill.lock { background:#2a3550; color:#8fb0e8; }
+#scroll { flex:1; overflow-y:auto; }
+#scroll::-webkit-scrollbar { width:6px; } #scroll::-webkit-scrollbar-thumb { background:#333; }
+.sec { border-bottom:1px solid #2a2a2a; }
+.sec > .sh { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1c1c1c; color:#9a9a9a; font-size:10px; letter-spacing:1.5px; font-weight:700; cursor:pointer; }
+.sec > .sh .c { color:#555; width:10px; } .sec > .sh .r { margin-left:auto; color:#666; letter-spacing:0; font-weight:400; }
+.sec.closed > .sb { display:none; } .sec.closed > .sh .c::before { content:'\25B8'; } .sec:not(.closed) > .sh .c::before { content:'\25BE'; }
+.sb { padding:6px 10px 8px; }
+.row { display:flex; align-items:center; gap:6px; margin:3px 0; }
+.row label { width:128px; color:#aaa; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .v { width:46px; text-align:right; color:#9ec7e8; flex-shrink:0; }
+.row .st { width:14px; text-align:center; font-size:9px; color:#555; flex-shrink:0; }
+.track { position:relative; flex:1; height:14px; display:flex; align-items:center; }
+.track input[type=range] { width:100%; height:3px; accent-color:#5a9fd4; cursor:pointer; }
+.dtick { position:absolute; top:1px; width:1px; height:12px; background:#666; pointer-events:none; }
+.modified label { color:#e8c97a; }
+.sub { color:#666; font-size:10px; letter-spacing:1px; margin:7px 0 2px; }
+input[type=text], input[type=number], select { background:#101010; border:1px solid #333; color:#d4d4d4; font:inherit; padding:2px 5px; height:20px; }
+input[type=text] { flex:1; min-width:0; }
+button { background:#2a2a2a; border:1px solid #3a3a3a; color:#d4d4d4; font:inherit; padding:2px 9px; height:21px; cursor:pointer; }
+button:hover { background:#333; } button.pri { background:#2a4a66; border-color:#3d6a92; } button.dng { background:#5a2a2a; border-color:#8a4040; }
+button:disabled { opacity:.35; cursor:default; } button.on { background:#2a4a66; border-color:#3d6a92; }
+.seg { display:flex; } .seg button { border-right-width:0; } .seg button:last-child { border-right-width:1px; }
+.bar { background:#3b3524; border-bottom:1px solid #5a4d2a; color:#e0c87a; padding:6px 10px; display:none; align-items:center; gap:8px; }
+.bar.show { display:flex; } .bar span { flex:1; } .bar.info { background:#26324a; border-color:#3d5280; color:#9db8ea; }
+.tim { display:grid; grid-template-columns:96px 1fr 52px; gap:2px 6px; align-items:center; }
+.tim .n { color:#aaa; } .tim .b { height:7px; background:#222; } .tim .b i { display:block; height:100%; background:#5a9fd4; }
+.tim .b.skip i { background:#2f3a44; } .tim .ms { text-align:right; color:#9ec7e8; } .tim .ms.skip { color:#555; }
+.legend { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:#aaa; } .legend i { display:inline-block; width:9px; height:9px; margin-right:4px; }
+.tg { display:flex; flex-wrap:wrap; gap:2px 12px; } .tg label { color:#aaa; cursor:pointer; } .tg input { vertical-align:middle; margin-right:3px; }
+.kv { display:grid; grid-template-columns:96px 1fr; gap:1px 8px; } .kv .k { color:#777; } .kv .h { color:#e8c97a; margin-top:4px; letter-spacing:1px; font-size:10px; grid-column:1/3; }
+.kv .lay { color:#9ec7e8; }
+.stub { color:#666; font-style:italic; padding:4px 0; }
+.new { color:#e07a5f; font-size:9px; margin-left:4px; letter-spacing:0; font-weight:400; }
+canvas { image-rendering:pixelated; border:1px solid #222; }
+#scen { position:fixed; left:520px; right:0; top:0; height:58px; background:#13161a; border-bottom:1px solid #262b31; display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding:3px 10px; white-space:nowrap; }
+#scen .g { display:flex; align-items:center; gap:3px; } #scen .g b { color:#6b7a8a; font-size:9px; letter-spacing:1px; margin-right:3px; }
+#scen button { height:19px; padding:0 6px; font-size:11px; }
+/* new widgets */
+.card { background:#141414; border:1px solid #2a2a2a; padding:6px 8px; margin:4px 0; }
+.card .ttl { display:flex; align-items:center; gap:8px; } .card .ttl b { letter-spacing:1px; font-size:10px; color:#9a9a9a; }
+.badge { font-size:10px; padding:0 6px; border-radius:3px; background:#243b2a; color:#7fd18b; }
+.badge.warn { background:#3b3524; color:#e0b84c; } .badge.bad { background:#3b2424; color:#e07070; } .badge.mute { background:#262626; color:#888; } .badge.info { background:#26324a; color:#8fb0e8; }
+.prog { position:relative; height:10px; background:#222; margin:4px 0 2px; } .prog i { display:block; height:100%; background:#5a9fd4; }
+.prog.t i { background:#c9a43a; } .progl { display:flex; justify-content:space-between; color:#888; font-size:10px; }
+.cmd { color:#4f6a80; font-size:9px; letter-spacing:.5px; margin:-1px 0 2px 134px; } .cmd.in { margin:0 0 0 6px; display:inline; } .dim { color:#777; } .ok { color:#7fd18b; } .bad { color:#e07070; } .warnc { color:#e0b84c; }
+.g-row { border-top:1px solid #222; padding:3px 0; } .g-row:first-child { border-top:0; }
+.g-head { display:flex; align-items:center; gap:6px; cursor:pointer; } .g-head .car { color:#555; width:10px; }
+.g-head .id { flex:1; color:#d4d4d4; } .g-body { display:none; margin:3px 0 3px 16px; color:#aaa; } .g-row.open .g-body { display:block; } .g-row.open .car::before { content:'\25BE'; } .g-row:not(.open) .car::before { content:'\25B8'; }
+.diag { color:#c9a0a0; margin:1px 0; } .diag.terrain { color:#d9c07a; }
+.chips { display:flex; flex-wrap:wrap; gap:3px; margin:2px 0; } .chip { background:#222; border:1px solid #333; padding:0 5px; color:#9ec7e8; cursor:pointer; font-size:11px; } .chip:hover { background:#2d3a48; }
+.mgrid { display:grid; grid-template-columns:auto 1fr; gap:0 10px; } .mgrid span:nth-child(odd) { color:#777; }
+.kindrow { display:flex; align-items:center; gap:6px; margin:1px 0 1px 14px; color:#aaa; } .kindrow input { margin:0; } .kindrow .sw { width:14px; text-align:center; font-size:13px; line-height:1; } .kindrow .n { margin-left:auto; color:#666; }
+.wlist { border:1px solid #2a2a2a; background:#101010; max-height:86px; overflow-y:auto; margin:3px 0; } .wl { padding:2px 6px; display:flex; gap:8px; cursor:pointer; } .wl:hover { background:#1c242d; } .wl.sel { background:#233447; } .wl .m { margin-left:auto; color:#666; }
+.err { background:#2c1c1c; border:1px solid #5a3030; color:#e0a0a0; padding:5px 8px; margin:4px 0; } .err b { color:#f0b0b0; }
+.warnbox { background:#2c281a; border:1px solid #5a4d2a; color:#d9c07a; padding:4px 8px; margin:4px 0; }
+.hint { color:#e0b84c; font-size:10px; margin:2px 0; }
+.dis { opacity:.45; pointer-events:none; }
+.gap { margin:6px 0; color:#aaa; width:100%; } .gap td { padding:1px 8px 1px 0; vertical-align:top; } .gap .okc { color:#7fd18b; white-space:nowrap; } .gap .no { color:#e07a5f; white-space:nowrap; } .gap .q { color:#e0b84c; white-space:nowrap; }
+code { color:#9ec7e8; }
+</style>
+</head>
+<body>
+
+<div id="scen">
+  <div class="g"><b>GENERATION</b><button data-k="gen" data-v="idle">idle</button><button data-k="gen" data-v="running">running</button><button data-k="gen" data-v="busyhint">busy (slider drag)</button></div>
+  <div class="g"><b>LAST OUTCOME</b><button data-k="outcome" data-v="success">success</button><button data-k="outcome" data-v="unsat">unsatisfiable</button><button data-k="outcome" data-v="timeout">timeout</button><button data-k="outcome" data-v="cancel">cancelled</button><button data-k="outcome" data-v="error">error</button></div>
+  <div class="g"><b>VALIDATION</b><button data-k="val" data-v="pass">pass</button><button data-k="val" data-v="fail">fail</button><button data-k="val" data-v="none">none registered</button></div>
+</div>
+
+<div style="position:fixed;right:10px;bottom:8px;color:#6b7a8a;font-size:11px;z-index:2">stand-in for the host viewer (layer picker, legend, overlays live there)</div>
+<div id="viewport"><canvas id="map" width="900" height="560"></canvas></div>
+
+
+<div id="panel">
+  <div class="hdr"><span class="t">WORLD GENERATION &middot; DEBUG PANEL</span><span class="pill" id="pill">Complete</span></div>
+  <div class="bar" id="busybar"><span>Generating attempt 3 of 6&hellip; world-changing controls are disabled until it ends or you Cancel. </span><button class="dng" id="busyCancel">Cancel</button></div>
+
+  <div id="scroll">
+    <div class="card" style="margin:6px 10px"><div class="dim">Shared sections (world, clock, health, viewer) are drawn by the host above this card; see <code>f1-harness/mockups/multi-panel-layout-v2.html</code>. <span class="badge info">uses: world, clock, health, viewer</span></div></div>
+
+    <div class="sec" id="s-world"><div class="sh"><span class="c"></span>SEED &amp; REGENERATE<span class="r"></span></div><div class="sb">
+      <div class="row"><label>Seed</label><input type="text" id="seed" value="12345678"><button id="rnd">Random</button><button class="pri" id="regen">Regenerate</button><button class="dng" id="cancelBtn">Cancel</button></div>
+      <div class="cmd">cmd: setSeed {seed} &middot; regenerate &middot; cancel</div>
+      <div id="progBox" style="display:none">
+        <div class="prog" id="prog"><i style="width:36%"></i></div>
+        <div class="progl"><span id="progA">attempt 3 of 6</span><span id="progT">1.8 s of 5.0 s budget</span></div>
+        <div class="dim" style="font-size:10px">Attempt 1: layout check failed (RegionCountRange) &middot; attempt 2: failed (NodeSpacing)</div>
+      </div>
+      <div class="row"><label>Status</label><span id="status" style="color:#aaa">Complete &middot; revision 14 &middot; 38 ms</span></div>
+      <div class="card" id="outcomeCard"></div>
+    </div></div>
+
+    <div class="sec" id="s-val"><div class="sh"><span class="c"></span>VALIDATION<span class="r" id="valSum"></span></div><div class="sb">
+      <div class="row"><button id="valGo" class="pri">Validate</button><span class="dim" id="valWhen"></span></div>
+      <div class="cmd" style="margin-left:0">cmd: validate (GAP, see notes) &middot; expandGuarantee {id}</div>
+      <div id="valBody"></div>
+    </div></div>
+
+    <div class="sec" id="s-shape"><div class="sh"><span class="c"></span>TERRAIN SHAPE<span class="r">17 sliders &middot; live preview</span></div><div class="sb"><div class="cmd" style="margin:0 0 3px">cmd: set param {key, value} per slider (live, ephemeral)</div><div id="shape"></div></div></div>
+
+    <div class="sec" id="s-reg"><div class="sh"><span class="c"></span>REGISTERED WITH THE HOST<span class="r">no controls here</span></div><div class="sb">
+      <div class="kv"><span class="k">viewer overlays</span><span>region edges, sites (one row per registered kind), guarantee evidence (shown while a Validate row is expanded)</span>
+      <span class="k">viewer selection</span><span>S-1 contributes: terrain, biome, elevation, landmass, region, sites here, stage values</span>
+      <span class="k">health row</span><span>S-1: stage timings (SeedFields .. Climate), last outcome. Open the health section to see them.</span></div>
+    </div></div>
+
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const P = [
+ ['landFraction','Land fraction',0.20,0.65,0.01,0.42,1],['continents','Continents',1,3,1,1,1],['islands','Islands',0,6,1,4,1],
+ ['continentIslands','Continent islands',0,1,0.01,0.7,1],['peninsulas','Peninsulas',0,3,1,2,1],['coastline','Coastline',0,1,0.01,0.5,1],
+ ['mountainousness','Mountainousness',0,1,0.01,0.55,2],['spineToRing','Spine to ring',0,1,0.01,0.15,2],['orientationDeg','Orientation (deg)',0,360,1,30,2],
+ ['passes','Passes',0,4,1,2,3],['barrier','Barrier',0,1,0.01,0.6,3],['ruggedness','Ruggedness',0,1,0.01,0.4,4],
+ ['rivers','Rivers',0,1,0.01,0.5,6],['valleyDepth','Valley depth',0,1,0.01,0.4,6],['lakes','Lakes',0,12,1,4,7],
+ ['latitudeNorthDeg','Latitude north',-90,90,1,60,8],['latitudeSouthDeg','Latitude south',-90,90,1,20,8],
+ ['temperatureOffset','Temperature offset',-0.3,0.3,0.01,0,8],['moistureOffset','Moisture offset',-0.3,0.3,0.01,0,8],
+];
+const STAGES = ['SeedFields','Landmass','Mountains','Barrier','Elevation','Drainage','Rivers','Lakes','Climate'];
+const BASE_MS = [3,9,7,4,6,5,8,3,5];
+const vals = {}; P.forEach(p=>vals[p[0]]=p[5]);
+const DIMS = {Small:[66,42],Standard:[80,52],Large:[104,64]};
+let size='Small', selected=[23,17], mode='Terrain';
+const S = { gen:'idle', outcome:'success', val:'pass', world:'gen' };   // scenario state
+const MODES = {
+ Terrain:[['Plain','#8aa56a'],['Hills','#a58f5a'],['Mountain','#8a8a8a'],['Water','#2f5f8f'],['River','#4f95d0']],
+ Biome:[['Grassland','#a6c04a'],['Forest','#2f7d3a'],['Wetland','#4fb39a'],['Desert','#d9b45a'],['Alpine','#c4c9d1'],['Water','#1f4f8f']],
+ Regions:[['region 1..16','#e05a5a'],['mainland','#7ab870'],['islands','#5aa0c8'],['none (ocean)','#1a1e24']],
+ Elevation:[['low','#2f6f4f'],['mid','#b0a050'],['high','#f0ece0']],
+ Landmass:[['main','#c08050'],['other','#5080c0'],['water','#1d3a5a']],
+};
+const UNAVAIL_AFTER_IMPORT = ['Coast distance','Land potential','Drainage','Flow accumulation'];
+const KINDS = [
+ {id:'CoW.Node.Corridor',name:'Corridor Node',col:'#e8a33d',shape:'diamond',glyph:'◆',n:9,on:true},
+ {id:'CoW.Node.River',name:'River Node',col:'#3d9be8',shape:'triangle',glyph:'▲',n:5,on:true},
+ {id:'CoW.Node.Hunting',name:'Hunting Ground',col:'#b5483a',shape:'square',glyph:'■',n:47,on:true},
+ {id:'CoW.Node.Resource',name:'Resource Deposit',col:'#9b59d0',shape:'star',glyph:'★',n:56,on:true},
+ {id:'Dragon.Site.Hearth',name:'Hearth (example registered kind)',col:'#d98a2b',shape:'circle',glyph:'●',n:10,on:true,reg:true},
+];
+const DRAW = {tiles:1,grid:0,sel:1,edges:1,sites:1,evid:1};
+
+// ---- deterministic world ----
+function hash(x,y){ let h=(x*374761393+y*668265263+(vals.landFraction*100|0))^(x*y); h=(h^(h>>>13))*1274126177; return ((h^(h>>>16))>>>0)/4294967295; }
+function elev(x,y){ const [w,hh]=DIMS[size]; const dx=(x/w-0.5)*2, dy=(y/hh-0.5)*2; const blob=1-Math.sqrt(dx*dx*0.9+dy*dy*1.4)*(1.3-vals.landFraction); const n=(hash(x>>1,y>>1)-0.5)*(0.25+vals.ruggedness*0.35); return Math.max(0,Math.min(1,blob*0.8+n+0.15)); }
+function terrainAt(x,y){ const e=elev(x,y); if(e<0.28) return 'Water'; if(e>0.62) return 'Mountain'; if(e>0.48) return 'Hills'; if(hash(x*3,y*7)<vals.rivers*0.12&&e<0.42) return 'River'; return 'Plain'; }
+function biomeAt(x,y){ const t=terrainAt(x,y); if(t==='Water') return 'Water'; if(t==='Mountain') return 'Alpine'; const h=hash(x>>2,y>>2); return h<0.3?'Grassland':h<0.62?'Forest':h<0.78?'Wetland':'Desert'; }
+const BIOCOL={Grassland:'#a6c04a',Forest:'#2f7d3a',Wetland:'#4fb39a',Desert:'#d9b45a',Alpine:'#c4c9d1',Water:'#1f4f8f'};
+let seeds=[], regionOf=null, sites=[];
+function buildRegions(){
+  const [w,h]=DIMS[size]; seeds=[]; let tries=0;
+  while(seeds.length<14 && tries<4000){ tries++; const x=Math.floor(hash(tries,3)*w), y=Math.floor(hash(tries,9)*h); if(elev(x,y)<0.3) continue; if(seeds.every(s=>(s[0]-x)**2+(s[1]-y)**2>40)) seeds.push([x,y]); }
+  regionOf=new Int16Array(w*h);
+  for(let x=0;x<w;x++)for(let y=0;y<h;y++){ if(elev(x,y)<0.28){regionOf[y*w+x]=0;continue;} let b=0,bd=1e9; seeds.forEach((s,i)=>{ const d=(s[0]-x)**2+(s[1]-y)**2*1.3; if(d<bd){bd=d;b=i+1;} }); regionOf[y*w+x]=b; }
+  sites=[]; const per=[[0,9],[1,5],[2,47],[3,56],[4,10]];
+  per.forEach(([k,n])=>{ let c=0,t=0; while(c<n&&t<8000){ t++; const x=Math.floor(hash(t,20+k)*w), y=Math.floor(hash(t,40+k)*h); if(elev(x,y)<0.3) continue; if(sites.some(s=>s.x===x&&s.y===y)) continue; sites.push({k,x,y}); c++; } });
+}
+const VIOL=[[18,14],[19,14],[31,22]];   // sample violating cells for the failing scenario
+const PROOF=[[[10,20],[11,19],[12,19],[13,18],[14,18],[15,17],[16,17]],[[28,10],[28,11],[29,11],[30,12],[30,13]]];
+
+// ---- map ----
+function colour(x,y){
+  const e=elev(x,y), t=terrainAt(x,y);
+  if(mode==='Terrain') return {Water:'#2f5f8f',Plain:'#8aa56a',Hills:'#a58f5a',Mountain:'#8a8a8a',River:'#4f95d0'}[t];
+  if(mode==='Biome') return BIOCOL[biomeAt(x,y)];
+  if(mode==='Regions'){ const r=regionOf[y*DIMS[size][0]+x]; return r?`hsl(${(r*137.5)%360},55%,52%)`:'#1a1e24'; }
+  if(mode==='Elevation'){ const k=Math.round(e*255); return `rgb(${k},${Math.min(255,k+30)},${Math.round(k*0.7)})`; }
+  return e>0.28?'#c08050':'#1d3a5a';
+}
+function marker(g,cx,cy,shape,col,s){
+  g.fillStyle=col; g.strokeStyle='#000'; g.lineWidth=1; g.beginPath();
+  if(shape==='circle'){ g.arc(cx,cy,s,0,7); }
+  else if(shape==='square'){ g.rect(cx-s*.85,cy-s*.85,s*1.7,s*1.7); }
+  else if(shape==='diamond'){ g.moveTo(cx,cy-s*1.15); g.lineTo(cx+s*1.15,cy); g.lineTo(cx,cy+s*1.15); g.lineTo(cx-s*1.15,cy); g.closePath(); }
+  else if(shape==='triangle'){ g.moveTo(cx,cy-s); g.lineTo(cx+s*1.05,cy+s*.8); g.lineTo(cx-s*1.05,cy+s*.8); g.closePath(); }
+  else { for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?s*.5:s*1.2; g.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a)); } g.closePath(); }
+  g.fill(); g.stroke();
+}
+function drawMap(){
+  const c=$('map'), g=c.getContext('2d'); g.fillStyle='#0c0e10'; g.fillRect(0,0,c.width,c.height);
+  const [w,h]=DIMS[size], R=Math.min(c.width/(w*1.5+0.5), c.height/(h*Math.sqrt(3)+1)); const hh=R*Math.sqrt(3);
+  const pos=(x,y)=>[R+x*R*1.5, hh/2+y*hh+((x%2)?hh/2:0)];
+  if(DRAW.tiles) for(let x=0;x<w;x++)for(let y=0;y<h;y++){ const [cx,cy]=pos(x,y);
+    g.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i; g.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a)); } g.closePath();
+    g.fillStyle=colour(x,y); g.fill(); if(DRAW.grid){g.strokeStyle='rgba(0,0,0,.35)';g.stroke();} }
+  const NB_E=[[0,-1],[1,-1],[1,0],[0,1],[-1,0],[-1,-1]], NB_O=[[0,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]], EC=[[4,5],[5,0],[0,1],[1,2],[2,3],[3,4]];
+  if(DRAW.edges){ g.strokeStyle='#0a0a0a'; g.lineWidth=2.2; for(let x=0;x<w;x++)for(let y=0;y<h;y++){ const r=regionOf[y*w+x]; const nb=(x%2)?NB_O:NB_E; const [cx,cy]=pos(x,y);
+    nb.forEach((d,i)=>{ const nx=x+d[0], ny=y+d[1]; if(nx<0||ny<0||nx>=w||ny>=h) return; if(nx+ny*w<x+y*w) return; const r2=regionOf[ny*w+nx]; if(r2===r) return; const a=Math.PI/3*EC[i][0], b=Math.PI/3*EC[i][1];
+      g.beginPath(); g.moveTo(cx+R*Math.cos(a),cy+R*Math.sin(a)); g.lineTo(cx+R*Math.cos(b),cy+R*Math.sin(b)); g.stroke(); }); } g.lineWidth=1; }
+  if(DRAW.sites) sites.forEach(s=>{ const k=KINDS[s.k]; if(!k.on) return; const [cx,cy]=pos(s.x,s.y); marker(g,cx,cy,k.shape,k.col,R*0.42); });
+  if(DRAW.evid && S.val!=='none'){
+    const open=document.querySelector('.g-row.open'); const showAll=false;
+    g.lineWidth=2.5; g.strokeStyle='#4be0c0'; PROOF.forEach(p=>{ if(S.val==='fail'&&!open) return; g.beginPath(); p.forEach((q,i)=>{ const [cx,cy]=pos(q[0],q[1]); i?g.lineTo(cx,cy):g.moveTo(cx,cy); }); g.stroke(); });
+    if(S.val==='fail') VIOL.forEach(q=>{ const [cx,cy]=pos(q[0],q[1]); g.strokeStyle='#ff4a4a'; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R*0.95,0,7); g.stroke(); });
+    g.lineWidth=1; }
+  if(DRAW.sel && selected[0]!=null){ const [cx,cy]=pos(selected[0],selected[1]); g.beginPath(); for(let i=0;i<6;i++){ const a=Math.PI/3*i; g.lineTo(cx+R*Math.cos(a),cy+R*Math.sin(a)); } g.closePath(); g.lineWidth=2.5; g.strokeStyle='#fff'; g.stroke(); g.lineWidth=1; }
+  c._geom={R,hh,w,h};
+}
+$('map').addEventListener('click',e=>{ const c=$('map'), {R,hh,w,h}=c._geom, r=c.getBoundingClientRect(); const mx=(e.clientX-r.left)*c.width/r.width, my=(e.clientY-r.top)*c.height/r.height; let best=null,bd=1e9;
+  for(let x=0;x<w;x++)for(let y=0;y<h;y++){ const cx=R+x*R*1.5, cy=hh/2+y*hh+((x%2)?hh/2:0), d=(cx-mx)**2+(cy-my)**2; if(d<bd){bd=d;best=[x,y];} }
+  selectCell(best[0],best[1]); });
+function selectCell(x,y){ selected=[x,y]; drawMap(); }
+function cellPanel(){}   // cell inspector now lives in the host viewer section; selection still drives the map highlight
+
+// ---- panel: shape ----
+function buildShape(){
+  const el=$('shape'); el.innerHTML=''; let last=0;
+  P.forEach(p=>{
+    if(p[6]!==last){ last=p[6]; const s=document.createElement('div'); s.className='sub'; s.textContent='STAGE '+last+' · '+STAGES[last].toUpperCase(); el.appendChild(s); }
+    const r=document.createElement('div'); r.className='row'; r.id='r-'+p[0];
+    const tick=((p[5]-p[2])/(p[3]-p[2]))*100;
+    r.innerHTML=`<label title="${p[0]}">${p[1]}</label><div class="track"><input type="range" min="${p[2]}" max="${p[3]}" step="${p[4]}" value="${vals[p[0]]}"><div class="dtick" style="left:${tick}%"></div></div><span class="v"></span><span class="st">●</span>`;
+    const inp=r.querySelector('input'), v=r.querySelector('.v');
+    const fmt=x=>p[4]>=1?String(Math.round(x)):(+x).toFixed(2);
+    v.textContent=fmt(vals[p[0]]);
+    inp.addEventListener('input',()=>{
+      if(S.gen==='busyhint'||S.gen==='running'){ inp.value=vals[p[0]]; return; }
+      vals[p[0]]=+inp.value; v.textContent=fmt(+inp.value); regionOf=null; ensure(); drawMap(); });
+    el.appendChild(r);
+  });
+}
+function ensure(){ if(!regionOf) buildRegions(); }
+
+
+
+// ---- panel: outcome card / progress / status ----
+function setPill(){
+  const p=$('pill'); let cls='', txt='Complete';
+  if(S.gen==='running'||S.gen==='busyhint'){ cls='busy'; txt='Generating…'; }
+  p.className='pill '+cls; p.textContent=txt;
+}
+function outcomeCard(){
+  const o={
+   success:{b:'Success',c:'',t:'Generated on attempt 1 of 6 · 38 ms · revision 14',x:'Layout guarantee satisfied.',keep:false},
+   unsat:{b:'Unsatisfiable',c:'bad',t:'6 of 6 attempts failed · 2.1 s',x:'Last failure: WorldLayoutGuarantee (RegionCountRange, NodeSpacing).',keep:true},
+   timeout:{b:'Timeout',c:'warn',t:'Budget exceeded after attempt 4 · 5.0 s of 5.0 s',x:'Timed out before a world satisfied the guarantees.',keep:true},
+   cancel:{b:'Cancelled',c:'mute',t:'Cancelled during attempt 2 · 0.9 s',x:'You cancelled the Regenerate.',keep:true},
+   error:{b:'Error',c:'bad',t:'Failed at attempt 1',x:'Terrain generation error: ocean border check failed (seed 12345678). See the Errors log.',keep:true},
+  }[S.outcome];
+  const gens=S.gen==='running'||S.gen==='busyhint';
+  $('outcomeCard').innerHTML=`<div class="ttl"><b>LAST REGENERATE </b><span class="badge ${o.c}">${o.b}</span><span class="dim" style="margin-left:auto">${gens?'in progress':'report revision 9'}</span></div>
+   <div style="margin-top:3px">${o.t}</div><div class="dim">${o.x}</div>
+   ${o.keep?'<div class="hint">Previous world kept: revision 13, unchanged. <span class="dim">(view and params still show it)</span></div>':''}
+   <div class="row" style="margin:4px 0 0"><button id="repBtn">Show attempts (report)</button><span class="dim">${S.outcome==='success'?'1 attempt':'6 attempts · first 3 shown'}</span></div>
+   <div id="attBox" style="display:none;margin-top:3px" class="dim"></div>`;
+  $('repBtn').onclick=()=>{ const b=$('attBox'); b.style.display=b.style.display==='none'?'block':'none';
+    b.innerHTML=S.outcome==='success'?'#1 sub-seed 0x9E37… · ok':'#1 sub-seed 0x9E37… · failed: WorldLayoutGuarantee (RegionCountRange)<br>#2 sub-seed 0x3C6E… · failed: WorldLayoutGuarantee (NodeSpacing)<br>#3 sub-seed 0xA54F… · failed: WorldLayoutGuarantee (RegionCountRange)'; };
+}
+function applyGen(){
+  const gens=S.gen==='running'||S.gen==='busyhint';
+  $('progBox').style.display=gens?'block':'none'; $('busybar').classList.toggle('show',gens);
+  $('regen').disabled=gens; $('cancelBtn').disabled=!gens; $('rnd').disabled=gens;
+  ['s-shape'].forEach(id=>{ const e=$(id); if(e) e.classList.toggle('dis',gens); });
+  $('valGo').disabled=gens;
+  $('status').textContent=gens?'Generating… attempt 3 of 6 · busy':'Complete · revision 14 · 38 ms';
+  if(S.gen==='busyhint') $('shape').insertAdjacentHTML('afterbegin','');
+  setPill();
+}
+
+// ---- panel: validation ----
+function valPanel(){
+  const none=S.val==='none';
+  $('valSum').textContent= none?'no guarantees registered': S.val==='pass'?'1 of 1 satisfied':'0 of 1 satisfied';
+  $('valWhen').textContent= none?'':'ran on revision 14 · 2.1 ms';
+  let h='';
+  if(none){
+    h=`<div class="stub">No guarantees are registered. S-1 ships only <code>WorldLayoutGuarantee</code>, which is always present, so this state only appears if it is unregistered (tests). The dragon layer adds its own (Hearth↔Nexus, dynasty spacing, world-throne).</div>`;
+  } else {
+    const pass=S.val==='pass';
+    h=`<div class="card"><div class="ttl"><b>OVERALL</b><span class="badge ${pass?'':'bad'}">${pass?'PASSED':'FAILED'}</span><span class="dim" style="margin-left:auto">${pass?'all guarantees satisfied':'1 guarantee failed'}</span></div></div>
+     <div class="g-row ${pass?'':'open'}" id="g1"><div class="g-head"><span class="car"></span><span class="id">WorldLayoutGuarantee</span><span class="badge ${pass?'':'bad'}">${pass?'satisfied':'violated'}</span></div>
+      <div class="g-body">`;
+    if(pass){
+      h+=`<div class="dim">No violations.</div><div class="sub">MEASUREMENTS</div><div class="mgrid"><span>mainland regions</span><span>14 (10–16)</span><span>built-in nodes</span><span>117 (node-limited)</span><span>absorbed cells</span><span>0</span><span>fragment cells</span><span>0</span></div>`;
+    } else {
+      h+=`<div class="diag">RegionCountRange: mainland has 9 regions, expected 10–16.</div>
+       <div class="diag terrain">NodeSpacing: 3 node pairs closer than 3 (terrain cause: barrier corridor on narrow ridge).</div>
+       <div class="sub">VIOLATING CELLS (click to select)</div><div class="chips">${VIOL.map(q=>`<span class="chip" data-c="${q[0]},${q[1]}">(${q[0]}, ${q[1]})</span>`).join('')}</div>
+       <div class="sub">PROOF PATHS</div><div class="dim">0 (layout guarantees record no paths)</div>
+       <div class="sub">MEASUREMENTS</div><div class="mgrid"><span>mainland regions</span><span class="bad">9 (10–16)</span><span>node pairs too close</span><span class="bad">3</span></div>`;
+    }
+    h+=`</div></div>
+     <div class="g-row" id="g2"><div class="g-head"><span class="car"></span><span class="id">HearthNexusReachability <span class="badge info">registered kind example</span></span><span class="badge mute">not registered</span></div>
+      <div class="g-body"><div class="dim">Shown for layout only: appears when the dragon layer registers it. Evidence here would list unreachable Hearths, one proof path per reachable Hearth (profile name, length) and a pairDistance/minimumSpacing measurement set.</div>
+      <div class="chips"><span class="chip">proof path: Hearth (12,9) → Nexus (30,18) · 17 cells · profile terrain-table</span></div></div></div>`;
+  }
+  $('valBody').innerHTML=h;
+  document.querySelectorAll('.g-head').forEach(hd=>hd.onclick=()=>{ hd.parentElement.classList.toggle('open'); drawMap(); });
+  document.querySelectorAll('.chip[data-c]').forEach(c=>c.onclick=()=>{ const [x,y]=c.dataset.c.split(',').map(Number); selectCell(x,y); });
+}
+
+
+// ---- scenarios ----
+function setScen(k,v){
+  S[k]=v;
+  document.querySelectorAll('#scen button[data-k]').forEach(b=>b.classList.toggle('on',S[b.dataset.k]===b.dataset.v));
+  applyGen(); outcomeCard(); valPanel(); drawMap();
+}
+$('busyCancel').onclick=()=>setScen('gen','idle'); $('cancelBtn').onclick=()=>{ setScen('gen','idle'); setScen('outcome','cancel'); };
+$('regen').onclick=()=>{ setScen('gen','running'); };
+document.querySelectorAll('#scen button[data-k]').forEach(b=>b.onclick=()=>setScen(b.dataset.k,b.dataset.v));
+document.querySelectorAll('.sec > .sh').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('closed')));
+$('valGo').onclick=()=>{ $('valWhen').textContent='ran just now · 2.0 ms'; };
+$('rnd').onclick=()=>{ $('seed').value=Math.floor(Math.random()*1e8); };
+
+buildShape(); buildRegions();
+// URL hash: #gen=running&val=fail&outcome=timeout&mode=Regions&sel=18,14
+(function(){ const q=Object.fromEntries(location.hash.slice(1).split('&').filter(Boolean).map(s=>s.split('=')));
+  if(q.mode) mode=q.mode; if(q.sel){ selected=q.sel.split(',').map(Number); }
+  if(q.evid) DRAW.evid=1; if(q.sites==='0') DRAW.sites=0; if(q.edges==='0') DRAW.edges=0;
+  if(q.collapse) q.collapse.split(',').forEach(id=>$('s-'+id).classList.add('closed'));
+  if(q.scrollto) setTimeout(()=>$('s-'+q.scrollto).scrollIntoView(),50);
+  ['gen','outcome','val'].forEach(k=>{ if(q[k]) S[k]=q[k]; });
+  setScen('gen',S.gen); })();
+</script>
+</body>
+</html>

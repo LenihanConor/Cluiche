@@ -1,6 +1,7 @@
 # Feature Spec: T-1 Why Panel
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 7, Why panel. Gated on A1 cause events (`cow.ecology.cause`). It also shows the recorded upstream chain from Feature 12 as a row.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/navigation.md (Feature 6)
 **Needs:** A1 Ecology `cow.ecology.cause` events (amended by this spec), @docs/specs/applications/cow/systems/a1-ecology/a1-ecology.md
 
@@ -125,7 +126,7 @@ Channel `[EDITOR] T1`. Logged: cause sums truncated into Other, unattributed sha
 - **React Testing Library:** pickers, bars, tooltips from the schema, Show cells enabled/disabled, "Selected N of M".
 - **A1 (when built):** the cause event carries up to 8 cells, ordered by absolute delta, and their deltas do not exceed the event's delta.
 - **E2E:** stub game publishing cause events; Show cells sends `cells.select.cells` with the expected cells.
-- **Visual gate:** compare against `mockups/world-sim-inspector.html` before Done.
+- **Visual gate:** compare against `mockups/world-sim-inspector-v3.html` (amended 2026-12-04, audit: v3 is current) before Done.
 
 ## Binding Decisions
 

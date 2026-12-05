@@ -4,11 +4,14 @@
 **Builds on:** @docs/specs/applications/cow/systems/f3-worldassets/envelope-and-override-merge.md (Feature 1), @docs/specs/applications/cow/systems/f3-worldassets/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/dia/systems/diacli/dev-source-alias.md (dia-needs #16)
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
+**Amended 2026-12-04 (tool tiers, PD-015):** the `save_as`, `bake` and `set_default` commands stay unchanged as a service; their caller is CluicheEditor T-2 (dev launch, source alias). Testbeds and the in-game card never call them. Audit (amended 2026-12-04, audit): the F-3 card is retired; any card reference here reads as the `world` section detail (F-1 multi-panel-layout-v2.html).
+
 **Gameplay Domains:** debug
+
 
 ## Summary
 
-Lets a testbed author content and keep it. Five DiaAPI commands write the current state of the world as source assets, add them to the asset catalogue, and (for one command) point the game at a default world:
+Lets the editor author content and keep it (amended 2026-12-04, PD-015: the caller is CluicheEditor T-2, not a testbed). Five DiaAPI commands write the current state of the world as source assets, add them to the asset catalogue, and (for one command) point the game at a default world:
 
 | Command | Writes |
 |---|---|
@@ -18,11 +21,11 @@ Lets a testbed author content and keep it. Five DiaAPI commands write the curren
 | `cow.world.bundle.save_as <id> [displayName] [overwrite]` | A bundle naming the current terrain, packs and start state |
 | `cow.world.bundle.set_default <id>` | `default_world` in `cow.diagame` |
 
-Writes go to the `source` alias (dev launches only, dia-needs #16) and the catalogue records carry `"author": "game"` so the asset pipeline never removes them. The panel card (Feature 5) and T-2 call the same commands.
+Writes go to the `source` alias (dev launches only, dia-needs #16) and the catalogue records carry `"author": "game"` so the asset pipeline never removes them. Only CluicheEditor T-2 calls these commands; CluicheInspector never writes content files, so it does not trigger them. The in-game card (Feature 5) does not call them (amended 2026-12-04, PD-015).
 
 ## Problem
 
-Tuning, painting and baking in a testbed is lost when it closes unless it becomes files the game loads. Those files must be small and reviewable in git (only overrides, only edited cells), they must reference each other correctly, they must not overwrite hand-authored content, and the catalogue the build reads must stay valid and unchanged in everything the game did not touch.
+Tuning, painting and baking is lost when the tool closes (amended 2026-12-04, PD-015: this is editor work, not testbed work; testbed changes stay ephemeral) unless it becomes files the game loads. Those files must be small and reviewable in git (only overrides, only edited cells), they must reference each other correctly, they must not overwrite hand-authored content, and the catalogue the build reads must stay valid and unchanged in everything the game did not touch.
 
 ## Goals
 
@@ -38,7 +41,7 @@ Tuning, painting and baking in a testbed is lost when it closes unless it become
 - Loading, applying and listing assets (Feature 2).
 - `cow.ecology.tuning.save` and other writes to defaults files (A1's own command; it reuses the file-writing primitive only).
 - The `source` alias itself, the `world` alias and deploy (Feature 4, dia-needs #16 and #17).
-- The panel card (Feature 5) and consumer participants (Feature 6).
+- The panel card (Feature 5, status + load only after 2026-12-04, PD-015) and consumer participants (Feature 6).
 - Deleting or renaming assets, and catalogue pruning.
 - Shipping-build authoring.
 

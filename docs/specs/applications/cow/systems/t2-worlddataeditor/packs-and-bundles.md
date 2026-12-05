@@ -1,6 +1,8 @@
 # Feature Spec: T-2 Packs and Bundles
 
 **Parent:** @docs/specs/applications/cow/systems/t2-worlddataeditor/t2-worlddataeditor.md
+**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. It also absorbs Feature 10 (bundle compose and set default) and the pack-tuning half of Feature 8. The run half of Feature 8 is the shared Run action, which writes a session folder and opens it in the Inspector.  
+**Amended 2026-12-04 (tool tiers, PD-015):** Running a pack preview now belongs to new T-2 Feature 8; this feature still does not run the simulation.  
 **Builds on:** @docs/specs/applications/cow/systems/t2-worlddataeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/t2-worlddataeditor/table-and-form-editors.md (Feature 2), @docs/specs/applications/cow/systems/f3-worldassets/envelope-and-override-merge.md (F-3 Feature 1), @docs/specs/applications/cow/systems/f3-worldassets/save-as.md (F-3 Feature 3)
 **Mockup:** @docs/specs/applications/cow/systems/t2-worlddataeditor/mockups/world-data-editor.html
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -37,7 +39,7 @@ Tuning is saved as packs, and worlds as bundles, but reading a pack as a raw lis
 - Saving, reloading in the game and validation runs (Feature 4 wraps the save flow).
 - Editing species or biome overrides (packs cover the parameter files only).
 - Cell-level editing of worlds and start states (Feature 6); the composer only picks them.
-- Running the simulation or loading the bundle (Feature 4's "Open in testbed").
+- Running the simulation or loading the bundle (Feature 4's "Open in testbed" is launch-and-attach). Amended 2026-12-04, PD-015: pack run preview is T-2 Feature 8; bundle compose and set-default overlap with new Feature 10.
 - Merging concurrent edits.
 
 ## Architecture
@@ -182,7 +184,7 @@ No conflicts.
 2. **`CheckBundle` is shared by the game and the editor** (2026-10-20), so a bundle the composer calls valid is a bundle the loader accepts.
 3. **"Set as default world" is in the composer** (2026-10-20), as the system's Resolved Decision 2 expects, using F-3's `set_default` rules and text edit.
 4. **Compare accepts Defaults as a side** (2026-10-20), so "what does this pack change?" and "how do these two differ?" are one view.
-5. **Pack and bundle creation adds records without `author`** (2026-10-20), consistent with Feature 1: they are hand-authored, so a testbed will not overwrite them.
+5. **Pack and bundle creation adds records without `author`** (2026-10-20), consistent with Feature 1: they are hand-authored, so the `save_as` commands will not overwrite them (amended 2026-12-04, PD-015): testbeds no longer call them).
 
 ## Open Design Questions
 

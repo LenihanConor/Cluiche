@@ -252,8 +252,8 @@ New test file covering Feature 7 acceptance criteria:
 
 ## Status
 
-**Status:** `Approved`  
-**Plan:** [band-based-initialization.plan.md](band-based-initialization.plan.md)
+**Status:** `Done`  
+**Plan:** [band-based-initialization.plan.md](../../../../../archive/plans/band-based-initialization.plan.md) (archived)
 
 ## Notes
 

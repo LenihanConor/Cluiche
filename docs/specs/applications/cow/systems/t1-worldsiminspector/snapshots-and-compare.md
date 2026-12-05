@@ -1,6 +1,9 @@
 # Feature Spec: T-1 Snapshots, Cell Compare and History Status
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Split. Take and restore snapshots merge into item 8, Commands. The delta compare on the map merges into item 5, Map workspace. The history status strip merges into item 1, Shell and sources.  
+**Amended 2026-12-04 (tool tiers, PD-015):** Restore and Take are now plainly allowed as shared commands the Inspector triggers (destructive ones confirm); Open Design Question 1 is resolved by PD-015.  
+**Mockup (PD-015):** [mockups/world-sim-inspector-v3.html](mockups/world-sim-inspector-v3.html) shows Take (control) and Restore (destructive, confirm). Awaiting user sign-off.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/breakdown-distribution-minimap.md (Feature 3), @docs/specs/applications/cow/systems/t1-worldsiminspector/navigation.md (Feature 6)
 **Engine side (built):** @docs/specs/applications/dia/systems/diacellhistory/snapshots.md, @docs/specs/applications/dia/systems/diacellhistory/compare.md, @docs/specs/applications/dia/systems/diacellhistory/recorder-and-tiers.md
 
@@ -125,8 +128,8 @@ Channel `[EDITOR] T1`. Logged: take/restore/delete requested and result, rejecte
 |---|---|---|
 | CoW AD-002 | Four-tier placement | All code in `Cluiche/CoW/Editor/WorldSimInspector/` |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui`, `CellGridCanvas` |
-| Tool tiers (Inspector) | Inspector reads a live game and does not tune it | **CONFLICT, see Open Design Question 1.** Restore rewrites live game state through E1, which is not observation |
-| Navigation AC 11 | Only listed commands plus track/untrack can be sent | Needs an amendment to Feature 6's allow-list (listed above) |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | No conflict. Restore through E1 is a triggered shared command and counts as destructive, so it confirms. Take writes snapshot files under `out/`, not content files (resolves Open Design Question 1) |
+| Navigation AC 11 (amended 2026-12-04) | Bridge sends commands the game lists; destructive ones confirm | The six commands below are shared commands; Restore and Delete show the confirmation |
 | UI/business separation | Typed model first | `snapshots.ts`, `compare.ts`, `historyStatus.ts` |
 | Editor actions via DiaAPI | Actions are DiaAPI commands | Every action is a `cells.*` command; the panel calls the same ones as the console |
 | CH-002 (DiaCellHistory) | Restore is a store load, no re-simulation | Restore uses `cells.snapshot.restore` only |
@@ -138,16 +141,16 @@ Channel `[EDITOR] T1`. Logged: take/restore/delete requested and result, rejecte
 | DiaCellHistory Features 1, 3, 4, 5, 6 | Status, snapshots, compare queries, export, catch-up | Done (engine scope, 2026-11-04/05) |
 | CoW `ISnapshotStore` adapter over E1 (E1 Feature 6) | Game-state take and restore | **Approved 2026-11-05, not built.** Take and Restore return an error until it exists; list, compare of samples and the status strip work without it |
 | T-1 Features 1, 3, 6 | Source model, mini-map canvas, bridge and gating | Approved, not built |
-| `docs/mockups/world-sim-inspector.html` | Visual reference | **Extended 2026-11-16: new "Snapshots & Compare" tab with 17 switchable states. Approved by the user 2026-11-16 (visual gate passed)** |
+| `docs/specs/applications/cow/systems/t1-worldsiminspector/mockups/world-sim-inspector-v3.html` (amended 2026-12-04, audit: v3 is current; the v1 Snapshots tab is the earlier record) | Visual reference | **Extended 2026-11-16: new "Snapshots & Compare" tab with 17 switchable states. Approved by the user 2026-11-16 (visual gate passed)** |
 
 **Amendments when Approved:**
-- **Feature 6 (navigation):** extend the bridge allow-list with the six commands above.
+- **Feature 6 (navigation):** the six commands above are shared commands on the bridge path (amended 2026-12-04, PD-015: no closed allow-list); Restore and Delete confirm.
 - **Parent spec:** add Feature 7 to the features table; the "Proposed Amendment" section is resolved (mark it approved 2026-11-16 and point here).
-- **Mockup:** port the snapshot states from `docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html` into `world-sim-inspector.html`, add the compare view and the status strip, and get the user's approval **before any UI task** (editor mockup rule).
+- **Mockup:** port the snapshot states from `docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer-v2.html (amended 2026-12-04, audit; was v1)` into `world-sim-inspector-v3.html` (amended 2026-12-04, audit; was v1), add the compare view and the status strip, and get the user's approval **before any UI task** (editor mockup rule).
 
 ## Open Design Questions
 
-1. **Restore is not read-only.** The Inspector tier is "live game, observe and navigate". Restore rewrites game state through E1, and Take writes snapshot files. Proposed resolution: the tier rule's real line is "never edit simulation parameters"; snapshots are a recording and time-travel facility, the same class as `track`/`untrack`, and the engine already confines them to `ISnapshotStore`. Confirm, or restrict v1 to list and compare only with Take and Restore left to the console.
+1. **Restore is not read-only. Resolved 2026-12-04 (PD-015).** Restore rewrites game state through E1, which is allowed as a command the Inspector triggers. Restore and Delete are destructive and confirm under the command tag policy (Dia feature, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/choose.md). The earlier "never edit simulation parameters" reading is replaced by PD-015's "never writes content files". Take and Restore stay in v1.
 2. **Snapshot data volume for compare.** `cells.history.snapshot` returns one layer per call, chunked under the 15 KB reply cap. A Large float layer is 6,656 cells at 16 bits, about 13 KB, so roughly 1 to 2 chunks, but snapshot vs snapshot of several layers at once is unmeasured. Decide whether to cache fetched layers per snapshot name and invalidate on delete or overwrite.
 3. **Status polling vs topic.** `cells.history.status` is a query. If the history topics do not carry tier bytes, a 1 s poll is needed. Check whether a `status` topic exists before building; if not, request one from DiaCellHistory rather than polling forever.
 

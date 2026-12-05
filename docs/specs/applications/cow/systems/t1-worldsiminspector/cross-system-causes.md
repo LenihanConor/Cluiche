@@ -1,6 +1,8 @@
 # Feature Spec: T-1 Cross-System Causes
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md (Feature 12, amendment 2026-11-16)
+**Where this lives now (amended 2026-12-04, audit):** Split. The lag scan merges into item 6, Compare (a tab). Recorded links merge into item 7, Why panel. Ranked candidate-cause chains are cut (correlation must not be shown as cause).  
+**Amended 2026-12-04 (tool tiers, PD-015):** The old "Inspector reads, never tunes" binding row is replaced by PD-015; this view itself is unchanged and still read-only.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/why-panel.md (Feature 4, A1 cause events), @docs/specs/applications/cow/systems/t1-worldsiminspector/correlation-and-run-compare.md (Feature 5, lagged Pearson), @docs/specs/applications/cow/systems/t1-worldsiminspector/navigation.md (Feature 6), @docs/specs/applications/cow/systems/t1-worldsiminspector/seasons.md (Feature 8, anomaly series), @docs/specs/applications/cow/systems/t1-worldsiminspector/space-over-time.md (Feature 10, storm and drought tracks)
 **Requests:** A3 amendment (transition event carries its rule and source)
 
@@ -141,7 +143,7 @@ Channel `[EDITOR] T1`. Logged: nodes and links built (counts by kind), unmapped 
 | CoW AD-002 | Four-tier placement | All T-1 code in `Cluiche/CoW/Editor/WorldSimInspector/`. The A3 change is in A3's own CoW module |
 | CoW AD-003 | GDD owns design intent | No design targets set here. Lag windows and score thresholds are analysis settings, not game design |
 | AED-005 | React and DiaUICEF UI stack | React 18 + zustand + `@dia/editor-ui` |
-| Tool tiers (Inspector) | Inspector reads, never tunes or runs the sim | Reads only. No counterfactual runs (Non-Goals) |
+| PD-015 (amended 2026-12-04) | Inspector may trigger shared commands; never writes content files | The view itself reads only. No counterfactual runs (Non-Goals) |
 | UI/business separation | Typed model first | `model/causes/`. Views render nodes, links and chains only |
 | A1 cause event contract (amended 2026-10-20) | `cow.ecology.cause {group, layer, cause, delta, cells}` | Used as is. Origins are mapped editor-side |
 

@@ -1,6 +1,7 @@
 # Feature Spec: T-1 Time Series and Events
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 2, Trends (series, events, CSV, saved views), which also takes the Feature 10 strip chart.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1)
 
 **Gameplay Domains:** debug
@@ -117,7 +118,7 @@ Channel `[EDITOR] T1`. Logged: saved view saved/loaded/partially restored, CSV e
 - **React Testing Library:** metric picker limits, legend toggles, timeline filters, selection sync between marker and row, saved views menu.
 - **GoogleTests (C++):** `writeInspectorFile` writes only inside the two allowed folders and rejects paths that escape them.
 - **Perf:** scripted draw of the 2,080 × 20 × 30 fixture, asserting the 300 ms budget.
-- **Visual gate:** compare against `mockups/world-sim-inspector.html` before Done.
+- **Visual gate:** compare against `mockups/world-sim-inspector-v3.html` (amended 2026-12-04, audit: v3 is current) before Done.
 
 ## Binding Decisions
 

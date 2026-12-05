@@ -4,7 +4,10 @@
 **Builds on:** @docs/specs/applications/cow/systems/f3-worldassets/world-assets-module-and-bundle-load.md (Feature 2, the `IWorldAssetParticipant` interface), @docs/specs/applications/cow/systems/f3-worldassets/save-as.md (Feature 3)
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
-**Gameplay Domains:** debug, simulation
+**Amended 2026-12-04 (tool tiers, PD-015):** testbeds load bundles (shared test worlds) and do not author; the S-3 authoring loop moves to CluicheEditor T-2. Audit (amended 2026-12-04, audit): the F-3 card is retired; any card reference here reads as the `world` section detail (F-1 multi-panel-layout-v2.html).
+
+**Gameplay Domains:**
+ debug, simulation
 
 ## Summary
 
@@ -98,7 +101,9 @@ public:
 
 ### Testbeds
 
-S-2.5 and S-3 are specced to read the session hint and `world_bundle` (amended 2026-10-19); neither reads them in code yet, and S-1's hand-off rejects `world_bundle` until Feature 2 exists. What remains: S-2.5's stage loads a terrain-only bundle without error when no ecology participant exists (Feature 2's missing-participant rule), its scenario files carry the envelope, and S-3 exposes the authoring loop through F-3's card (Feature 5). S-3.5 consumes everything above and is amended only where it names commands.
+(amended 2026-12-04, PD-015) Testbeds load bundles, usually a shared test world from `Global/Worlds/`; they do not author content. Anything below that says a testbed saves, bakes or paints content now runs in CluicheEditor T-2.
+
+S-2.5 and S-3 are specced to read the session hint and `world_bundle` (amended 2026-10-19); neither reads them in code yet, and S-1's hand-off rejects `world_bundle` until Feature 2 exists. What remains: S-2.5's stage loads a terrain-only bundle without error when no ecology participant exists (Feature 2's missing-participant rule), its scenario files carry the envelope, and S-3 loads bundles and shows F-3's status + load card (Feature 5). The authoring loop is in CluicheEditor T-2 (amended 2026-12-04, PD-015). S-3.5 consumes everything above and is amended only where it names commands.
 
 ### The shared contract test
 

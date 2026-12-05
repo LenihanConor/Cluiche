@@ -1,6 +1,7 @@
 # Feature Spec: T-1 Breakdown, Distribution and Mini-Map
 
 **Parent:** @docs/specs/applications/cow/systems/t1-worldsiminspector/t1-worldsiminspector.md
+**Where this lives now (amended 2026-12-04, audit):** Merged into item 4, Breakdown and distribution (a tab of Trends). The mini-map part moves to item 5, Map workspace. The hot-spot map and cell trail follow the mini-map into item 5.  
 **Builds on:** @docs/specs/applications/cow/systems/t1-worldsiminspector/plugin-shell-and-sources.md (Feature 1), @docs/specs/applications/cow/systems/t1-worldsiminspector/navigation.md (Feature 6)
 
 **Gameplay Domains:** debug
@@ -129,7 +130,7 @@ Channel `[EDITOR] T1`. Logged: cell query chunk failures, a layer fallback range
 - **React Testing Library:** group-by picker, column limit message, sort, empty states, hover tooltips, click raises the right intent.
 - **`CellGridCanvas` (Dia, when built):** draws the expected pixels for a tiny hex and square fixture; hover and click report the right cell.
 - **Perf:** 6,656 cells (Large) maps and bins within a frame budget; breakdown of 30 groups × 6 layers over a 2,080-sample brush within 50 ms.
-- **Visual gate:** compare against `mockups/world-sim-inspector.html` before Done.
+- **Visual gate:** compare against `mockups/world-sim-inspector-v3.html` (amended 2026-12-04, audit: v3 is current) before Done.
 
 ## Binding Decisions
 
