@@ -1,5 +1,7 @@
 #include <DraoiHexWorldWeather/InfluencePreview.h>
 
+#include <DiaObservation/Profile/DiaProfile.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -9,6 +11,8 @@ namespace Weather {
 
 namespace
 {
+    constexpr Dia::Observation::Profile::ProfileCategory kWeatherCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
+
     float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
     float StrengthOf(uint32_t requestDay, uint32_t landedDay, float t, double fractionalDay, float fadeInDays)
@@ -64,6 +68,7 @@ void InfluencePreview::Clear()
 void InfluencePreview::Rebuild(const IInfluencePreviewSource& source, const InfluenceKindCatalogue& catalogue,
                                double fractionalDay, float t, float fadeInDays)
 {
+    DIA_PROFILE_SCOPE("Weather.InfluencePreview.Rebuild", kWeatherCategory);
     mLastWork = 0;
     const uint32_t cellCount = GetCellCount();
     const uint32_t count = source.GetCount();
