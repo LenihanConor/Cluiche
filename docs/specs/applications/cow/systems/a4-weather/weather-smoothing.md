@@ -240,16 +240,16 @@ namespace CoW::Weather {
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/Weather/SmoothedWeather.h/.cpp` | New: `SmoothedSample`, helpers, `SmoothedWeather` |
-| `Cluiche/CoW/Shared/Weather/InfluencePreview.h/.cpp` | New: `IInfluencePreviewSource`, `InfluencePreview` |
-| `Cluiche/CoW/Shared/Weather/WeatherSimulation.h/.cpp` | `previous` buffer, three-buffer rotation in `Commit`, `commitDay`, `GetPreviousSnapshot` (Features 2 and 3's file) |
+| `Draoi/DraoiHexWorldWeather/SmoothedWeather.h/.cpp` | New: `SmoothedSample`, helpers, `SmoothedWeather` |
+| `Draoi/DraoiHexWorldWeather/InfluencePreview.h/.cpp` | New: `IInfluencePreviewSource`, `InfluencePreview` |
+| `Draoi/DraoiHexWorldWeather/WeatherSimulation.h/.cpp` | `previous` buffer, three-buffer rotation in `Commit`, `commitDay`, `GetPreviousSnapshot` (Features 2 and 3's file) |
 | `Cluiche/CoW/Modules/WeatherModule.h/.cpp` | `GetSmoothed()`, bind at `Commit`, `Clear` previews on load and world change, one gauge |
 | `Cluiche/CoW/Modules/WeatherDebugDomain.cpp` | Panel rows (`commitDay`, `t`, preview count), raw/smoothed wind toggle |
-| `Cluiche/CoW/Shared/Weather/Testing/SmoothingTestStates.h` | New: hand-built state pairs and a fake influence source (test-utilities rule) |
-| `Tests/GoogleTests/CoW/Weather/TestSmoothedWeather.cpp`, `TestInfluencePreview.cpp` | New: ACs 1–31 |
-| `CoW.vcxproj` (+ filters), `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
+| `Draoi/DraoiHexWorldWeather/Testing/SmoothingTestStates.h` | New: hand-built state pairs and a fake influence source (test-utilities rule) |
+| `Cluiche/Tests/GoogleTests/Draoi/TestSmoothedWeather.cpp`, `TestInfluencePreview.cpp` | New: ACs 1–31 |
+| `DraoiHexWorldWeather.vcxproj` (+ filters), `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 
-No Dia files expected, so no AD-001 sign-off.
+No Dia files expected. The sim logic is in Draoi (plain library, no modules), so no AD-001 sign-off.
 
 ## Binding Decisions
 
@@ -317,7 +317,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d). The GDD is locked. User decisions encoded: the CA stays weekly; readers see a blend of the last two committed weekly states by day of the week; never extrapolates, never shows a state the CA did not produce, accepts a one-week lag; computed on demand per read by a pure `Sample` (and range variant), no per-frame or per-day grid pass, V-1 may blend from two textures; fields, wind direction and discrete precipitation type rules defined; a visual-only influence preview that fades in over about a day and hands over at N+k, never feeding back and never saved; smoothing never affects simulation determinism or saves; the gameplay read API is not built here. Approval waits on Features 3 and 7.
 
-Plan: [weather-smoothing.plan.md](weather-smoothing.plan.md) (written 2026-11-17, not started).
+Plan: [weather-smoothing.plan.md](weather-smoothing.plan.md) (written 2026-11-17, re-planned 2026-12-04, not started).
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 
