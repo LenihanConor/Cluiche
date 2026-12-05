@@ -77,6 +77,12 @@ struct SpinUpInput
     Draoi::HexWorld::Weather::WeatherParameters params;
     const Draoi::HexWorld::BiomeRegistry* registry = nullptr;
     uint32_t spinupWeeks = 0;
+    // The climate cycles for this world's spin-up (F8 AC 37-38): initialised on SimPU at announce from the loaded set, the
+    // world's seed and region map and the chosen start spec, then never touched again; the job reads it const. hasClimate false
+    // = no cycles loaded (or init failed: the live BindClimate reports that), spin-up runs with none.
+    Draoi::HexWorld::Weather::ClimateCycles climate;
+    bool hasClimate = false;
+    uint64_t climateFreezeDay = 0;   // the day the spin-up's cycle offsets are frozen at (the calendar start; 0 when unknown)
 };
 
 // A read-only view over the committed fields. cellCount 0 (fields null) before the stage has a sim for the target world.
@@ -270,6 +276,12 @@ public:
 
     // Test seam: called on the job thread after each spin-up week with the 0-based week index just completed.
     std::function<void(uint32_t)> onSpinUpWeek;
+    // Test seam: as onSpinUpWeek, with the spin-up sim (its committed climate offsets are that week's latched ones).
+    std::function<void(uint32_t, const Draoi::HexWorld::Weather::WeatherSimulation&)> onSpinUpWeekSim;
+    // Initialises `out` for a world (SimPU): the chosen start spec (preset, then config, else warm), the seed, the region map.
+    // False when nothing is loaded or Initialise refuses.
+    bool InitialiseClimateFor(Draoi::HexWorld::Weather::ClimateCycles& out, const Draoi::HexWorld::Weather::WeatherTerrain& terrain,
+                              uint64_t seed, const std::vector<uint16_t>& regionOfCell);
 
 private:
     bool InitialiseImpl(Draoi::HexWorld::Weather::WeatherSimulation& sim, const WorldStep::WorldView& world,
@@ -353,6 +365,10 @@ public:
     // Called once per applied step with the committed sim and its week (after the publish seam); null clears it.
     void SetCommitObserver(std::function<void(const Draoi::HexWorld::Weather::WeatherSimulation&, uint64_t)> fn) { hooks.onCommitted = std::move(fn); }
     void SetSpinUpWeekObserver(std::function<void(uint32_t)> observer) { hooks.onSpinUpWeek = std::move(observer); }
+    void SetSpinUpWeekSimObserver(std::function<void(uint32_t, const Draoi::HexWorld::Weather::WeatherSimulation&)> observer)
+    {
+        hooks.onSpinUpWeekSim = std::move(observer);
+    }
 
     // Loads the parameter sidecar (strict, against the registry's biome ids, active packs applied). Any fault puts the
     // stage in Failing naming the dotted key (cause parameter_fault), permanently: it never becomes ready, no fallback.

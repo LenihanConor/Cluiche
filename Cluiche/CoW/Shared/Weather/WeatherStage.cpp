@@ -118,19 +118,24 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
         WeatherHooks* hooks;
         uint32_t revision;
         bool cancelled;
-    } progress{this, world.revision, false};
+        const WeatherSimulation* sim;
+    } progress{this, world.revision, false, &sim};
     // Called with the weeks done: 0 before the first week, then after each week. A completed week i fires onSpinUpWeek(i).
     auto onProgress = [](void* context, uint32_t weeksDone) -> bool {
         Progress& p = *static_cast<Progress*>(context);
         if (weeksDone > 0 && p.hooks->onSpinUpWeek) { p.hooks->onSpinUpWeek(weeksDone - 1); }
+        if (weeksDone > 0 && p.hooks->onSpinUpWeekSim) { p.hooks->onSpinUpWeekSim(weeksDone - 1, *p.sim); }
         if (p.hooks->mLatestRevision.load(std::memory_order_acquire) != p.revision) { p.cancelled = true; return false; }
         return true;
     };
 
-    // Climate is bound lazily at the first Capture (after spin-up), so none is passed here; calendar offset 0.
+    // The climate is the input's own copy (initialised at announce, immutable here); frozen at the start day for all weeks
+    // (F8 AC 37-38). The live climate is bound later, at the first Capture (BindClimate). Calendar offset 0.
     WeatherRunner runner(*input->registry, sim);
-    if (!runner.Start(input->terrain, input->params, nullptr, input->spinupWeeks, executor, 0, nullptr, 0, onProgress,
-                      &progress))
+    const bool started = runner.Start(input->terrain, input->params, nullptr, input->spinupWeeks, executor, 0,
+                                      input->hasClimate ? &input->climate : nullptr, input->climateFreezeDay, onProgress, &progress);
+    sim.SetClimate(nullptr);   // the input may be dropped once the job ends: the sim must not keep a pointer into it
+    if (!started)
     {
         if (!progress.cancelled) { failCause(); }
         return false;
@@ -387,6 +392,25 @@ void WeatherHooks::ApplyClimateRestore()
     DIA_LOG_INFO(kLogChannel, "WTH: climate cycle state restored from the save (%u cycles)", static_cast<unsigned>(climate.GetCycleCount()));
 }
 
+bool WeatherHooks::InitialiseClimateFor(Draoi::HexWorld::Weather::ClimateCycles& out, const Draoi::HexWorld::Weather::WeatherTerrain& terrain,
+                                        uint64_t seed, const std::vector<uint16_t>& regionOfCell)
+{
+    if (climateSet.cycles.Size() == 0) { return false; }
+    // AC 21: the preset/bundle spec, then the module config spec, else the default (warm).
+    const Draoi::HexWorld::Weather::ClimateStartSpec* chosen =
+        Draoi::HexWorld::Weather::ChooseStartSpec(presetClimateStart, climateConfig.hasStart ? &climateConfig.start : nullptr);
+    const Draoi::HexWorld::Weather::ClimateStartSpec warm;
+    // The world's region map (empty = none known, so a REGIONS cycle fails init). Initialise does not keep the pointer.
+    Dia::Core::Containers::DynamicArray<uint16_t> regions;
+    const bool haveRegions = !regionOfCell.empty();
+    if (haveRegions)
+    {
+        regions.Reserve(static_cast<unsigned int>(regionOfCell.size()));
+        for (const uint16_t r : regionOfCell) { regions.Add(r); }
+    }
+    return out.Initialise(climateSet, terrain, chosen != nullptr ? *chosen : warm, seed, haveRegions ? &regions : nullptr);
+}
+
 void WeatherHooks::BindClimate(WeatherSimulation& working)
 {
     const uint32_t revision = worldView != nullptr ? worldView->revision : 0;
@@ -404,20 +428,9 @@ void WeatherHooks::BindClimate(WeatherSimulation& working)
         climateRestorePending = false;   // a saved block has no cycles to land on
         return;
     }
-    // AC 21: the preset/bundle spec, then the module config spec, else the default (warm).
-    const Draoi::HexWorld::Weather::ClimateStartSpec* chosen =
-        Draoi::HexWorld::Weather::ChooseStartSpec(presetClimateStart, climateConfig.hasStart ? &climateConfig.start : nullptr);
-    const Draoi::HexWorld::Weather::ClimateStartSpec warm;
     const uint64_t seed = worldView != nullptr ? worldView->seed : 0;
-    // The world view's region map (empty = none known, so a REGIONS cycle fails init). Initialise does not keep the pointer.
-    Dia::Core::Containers::DynamicArray<uint16_t> regionOfCell;
-    const bool haveRegions = worldView != nullptr && !worldView->regionOfCell.empty();
-    if (haveRegions)
-    {
-        regionOfCell.Reserve(static_cast<unsigned int>(worldView->regionOfCell.size()));
-        for (const uint16_t r : worldView->regionOfCell) { regionOfCell.Add(r); }
-    }
-    if (!climate.Initialise(climateSet, working.Terrain(), chosen != nullptr ? *chosen : warm, seed, haveRegions ? &regionOfCell : nullptr))
+    static const std::vector<uint16_t> kNoRegions;
+    if (!InitialiseClimateFor(climate, working.Terrain(), seed, worldView != nullptr ? worldView->regionOfCell : kNoRegions))
     {
         working.SetClimate(nullptr);
         DIA_LOG_WARNING(kLogChannel, "WTH: climate cycles not initialised for world %u: %s; no cycles are active",
@@ -1489,6 +1502,16 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     hooks.SnapshotParameters(input->params);
     input->registry = hooks.registry;
     input->spinupWeeks = hooks.spinupWeeks;
+    // The spin-up's own climate (AC 37-38): built here on SimPU from this world, so the worker reads it const. Frozen at day 0:
+    // the stage has no calendar start at announce time. A failed init leaves the spin-up climate-less; BindClimate reports it.
+    if (hooks.climateSet.cycles.Size() > 0)
+    {
+        input->hasClimate = hooks.InitialiseClimateFor(input->climate, input->terrain, view.seed, view.regionOfCell);
+        if (!input->hasClimate)
+        {
+            DIA_LOG_INFO(kLogChannel, "WTH: world %u spin-up runs without climate cycles (not initialised)", static_cast<unsigned>(revision));
+        }
+    }
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
 }

@@ -583,12 +583,18 @@ namespace
 // A direct Initialise + Step loop with the shipped cycles bound and `day` as the evaluation day, the stage's calendar.
 struct ClimateTwin
 {
-    explicit ClimateTwin(const ClimateStartSpec& start = ClimateStartSpec()) : ref(WT::MakeTestParams(), kSpinUp)
+    explicit ClimateTwin(const ClimateStartSpec& start = ClimateStartSpec()) : ref(WT::MakeTestParams(), 0)
     {
         ClimateCycleError err;
         EXPECT_TRUE(LoadClimateCycles(ParseJson(ClimateData()), ParseJson(ClimateSidecar()), "climate_cycles.json", set, err));
         EXPECT_TRUE(cycles.Initialise(set, ref.terrain, start, kSeed, nullptr));
         ref.sim.SetClimate(&cycles);
+        // The spin-up evaluates the cycles frozen at day 0 (AC 37-38), as the stage's spin-up copy does.
+        for (uint32_t i = 0; i < kSpinUp; ++i)
+        {
+            ref.sim.Step(ref.params, static_cast<Season>((i / 13u) % 4u), i % 52u, WT::TestRegistry(), nullptr, ref.noHydro, ref.noInfl,
+                         ref.exec, 0);
+        }
     }
     void Live(uint64_t day)
     {
@@ -798,4 +804,136 @@ TEST(ClimateCyclesStageConfig, AnUnknownKeyOrWrongTypeFailsTheConfigAndAnAbsentB
         EXPECT_TRUE(module.ConfigOk());
         EXPECT_FALSE(module.GetClimateConfig().present);
     }
+}
+
+// ---- AC 38 (F3 spec-up frozen phase): the spin-up evaluates the cycles once, at the freeze day ----------------------------
+
+namespace
+{
+constexpr uint32_t kFullSpinUp = 52;
+
+struct SpinOffsets
+{
+    std::vector<std::vector<float>> perWeek;
+    std::vector<std::vector<float>> evapPerWeek;
+};
+
+// Runs a full spin-up and records the sim's latched climate offsets after each spin-up week.
+template <typename TRig>
+SpinOffsets RecordSpinUp(TRig& rig)
+{
+    SpinOffsets rec;
+    rig.stage.SetSpinUpWeekSimObserver([&rec](uint32_t, const WeatherSimulation& sim) {
+        std::vector<float> v;
+        const auto& off = sim.GetCommittedClimateTemperatureOffset();
+        for (uint32_t i = 0; i < off.Size(); ++i) { v.push_back(off[i]); }
+        rec.perWeek.push_back(v);
+    });
+    rig.SpinUp();
+    return rec;
+}
+}  // namespace
+
+TEST(ClimateCyclesStageSpinUp, Ac38TheFiftyTwoSpinUpWeeksAllLatchTheOffsetsOfTheFreezeDay)
+{
+    Rig rig;
+    rig.stage.SetSpinupWeeks(kFullSpinUp);
+    const SpinOffsets rec = RecordSpinUp(rig);
+    ASSERT_EQ(kFullSpinUp, rec.perWeek.size());
+    const std::vector<float> expected = ExpectedTemp(ClimateStartSpec(), kSeed, 0);
+    EXPECT_FALSE(AllZero(expected));
+    for (uint32_t w = 0; w < kFullSpinUp; ++w) { ExpectSame(expected, rec.perWeek[w], "spin-up week offsets"); }
+    // Not vacuous: the cycles would have given other offsets at a later day.
+    EXPECT_NE(expected, ExpectedTemp(ClimateStartSpec(), kSeed, 7 * 26));
+}
+
+TEST(ClimateCyclesStageSpinUp, Ac38SpinUpLengthStaysTheSameWithCyclesOnOrOff)
+{
+    Rig on;
+    Rig off(ClimateData(), false);
+    on.stage.SetSpinupWeeks(kFullSpinUp);
+    off.stage.SetSpinupWeeks(kFullSpinUp);
+    uint32_t onWeeks = 0, offWeeks = 0;
+    on.stage.SetSpinUpWeekObserver([&](uint32_t) { ++onWeeks; });
+    off.stage.SetSpinUpWeekObserver([&](uint32_t) { ++offWeeks; });
+    on.SpinUp();
+    off.SpinUp();
+    EXPECT_EQ(kFullSpinUp, onWeeks);
+    EXPECT_EQ(kFullSpinUp, offWeeks);
+}
+
+TEST(ClimateCyclesStageSpinUp, Ac29TheFirstLiveWeekLatchesTheLastSpinUpWeeksOffsetsForWarmFractionAndSeededStarts)
+{
+    const char* const starts[] = { nullptr, "{\"file\":\"c.json\",\"start\":\"seeded\"}", "{\"file\":\"c.json\",\"start\":{\"ice_age_40y\":0.5,\"oscillation_4y\":0.25}}" };
+    for (const char* spec : starts)
+    {
+        Rig rig;
+        ClimateStartSpec chosen;
+        if (spec != nullptr)
+        {
+            ClimateConfig config;
+            ClimateCycleError err;
+            ASSERT_TRUE(ParseClimateConfig(ParseJson(spec), config, err)) << spec << ": " << err.Message().AsCStr();
+            rig.stage.SetClimateConfig(config);
+            chosen = config.start;
+        }
+        const SpinOffsets rec = RecordSpinUp(rig);
+        ASSERT_EQ(kSpinUp, rec.perWeek.size());
+        // The live (BindClimate) instance and the spin-up instance agree at the freeze day.
+        rig.Step(0);
+        ExpectSame(rec.perWeek.back(), CommittedTemp(rig.stage), "first live week vs last spin-up week");
+        ExpectSame(ExpectedTemp(chosen, kSeed, 0), rec.perWeek.back(), "spin-up copy vs a direct Evaluate(0)");
+    }
+}
+
+TEST(ClimateCyclesStageSpinUp, TheSpinUpOfACyclesStageMatchesTheFrozenTwinBitForBit)
+{
+    Rig rig;
+    rig.SpinUp();
+    ClimateTwin twin;
+    ASSERT_TRUE(WT::SameFields(twin.ref.sim.Fields(), *rig.stage.GetSnapshot().fields)) << "after spin-up, before any live week";
+}
+
+TEST(ClimateCyclesStageSpinUp, ARegionsCycleInitialisesInTheSpinUpCopyBecauseRegionsAreInTheWorldView)
+{
+    RegionRig rig(RegionsDataWithIds({ 3 }));
+    ASSERT_EQ(ClimateCycleLoadStatus::Loaded, rig.status) << rig.stage.LastClimateCyclesError();
+    std::vector<float> last;
+    rig.stage.SetSpinUpWeekSimObserver([&last](uint32_t, const WeatherSimulation& sim) {
+        last.clear();
+        const auto& off = sim.GetCommittedClimateTemperatureOffset();
+        for (uint32_t i = 0; i < off.Size(); ++i) { last.push_back(off[i]); }
+    });
+    rig.SpinUp();
+    ASSERT_EQ(48u, last.size());
+    EXPECT_FALSE(AllZero(last)) << "the REGIONS cycle was active in the spin-up";
+    bool differs = false;
+    for (uint32_t c = 1; c < 48; ++c) { if (last[c] != last[0]) { differs = true; } }
+    EXPECT_TRUE(differs) << "region weights differ per cell";
+    rig.Step(0);
+    ExpectSame(last, CommittedTemp(rig.stage), "live instance agrees with the spin-up copy");
+}
+
+TEST(ClimateCyclesStageSpinUp, AWorldChangeMidSpinUpLeavesNoStaleInstanceAndTheNewWorldUsesItsOwnSeed)
+{
+    Rig rig;
+    ClimateConfig config;
+    ClimateCycleError err;
+    ASSERT_TRUE(ParseClimateConfig(ParseJson("{\"file\":\"c.json\",\"start\":\"seeded\"}"), config, err));
+    rig.stage.SetClimateConfig(config);
+    std::vector<float> last;
+    rig.stage.SetSpinUpWeekSimObserver([&last](uint32_t, const WeatherSimulation& sim) {
+        last.clear();
+        const auto& off = sim.GetCommittedClimateTemperatureOffset();
+        for (uint32_t i = 0; i < off.Size(); ++i) { last.push_back(off[i]); }
+    });
+    rig.stage.OnWorldComplete(1);   // announced (job queued, not yet run)
+    rig.world.seed = 7;
+    rig.stage.OnWorldComplete(2);   // supersedes it before the first job starts
+    while (rig.stage.RunNextJob()) {}
+    rig.stage.Update();
+    ASSERT_TRUE(rig.stage.IsReadyForRevision(2));
+    ExpectSame(ExpectedTemp(SeededSpec(), 7, 0), last, "revision 2 spin-up uses its own seed, not the superseded one");
+    rig.Step(0);
+    ExpectSame(last, CommittedTemp(rig.stage), "live bind agrees");
 }
