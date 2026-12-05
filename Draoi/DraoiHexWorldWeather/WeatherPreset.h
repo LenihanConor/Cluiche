@@ -10,6 +10,7 @@
 #include <DiaCore/Strings/String256.h>
 #include <DiaCore/Strings/String64.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
+#include <DiaCore/CRC/StringCRC.h>
 #include <utility>
 #include <DraoiHexWorld/CellSelector.h>
 #include <DraoiHexWorldWeather/WeatherForcing.h>
@@ -69,6 +70,16 @@ struct PresetForcing
     uint16_t                        weeks = 0;
 };
 
+// One cycle entry of the preset `climate` block: `"<id>": { "enabled": true, "pinned_phase_days": 364 }` (climate-cycles AC 32/33).
+struct PresetCycle
+{
+    Dia::Core::StringCRC id;
+    char                 idText[32] = { 0 };   // 1-31 characters
+    bool                 enabled = true;
+    bool                 hasPinned = false;
+    uint32_t             pinnedPhaseDays = 0;
+};
+
 // First failure of a load. key: the offending path ("fills[1].value", "climate", "selectors.high"); reason: why.
 struct PresetError
 {
@@ -91,6 +102,8 @@ struct WeatherPreset
         CopyArray(fills, rhs.fills);
         CopyArray(forcings, rhs.forcings);
         parameters = std::move(rhs.parameters);
+        hasClimate = rhs.hasClimate;
+        CopyArray(cycles, rhs.cycles);
         return *this;
     }
     WeatherPreset(const WeatherPreset&) = delete;   // the selector set is move-only
@@ -102,6 +115,8 @@ struct WeatherPreset
     Dia::Core::Containers::DynamicArray<PresetFill>    fills;
     Dia::Core::Containers::DynamicArray<PresetForcing> forcings;
     Json::Value                                      parameters;  // optional sparse pack, opaque here (null when absent); for ApplyPack
+    bool                                             hasClimate = false;   // a `climate` block was present (it may list no cycles)
+    Dia::Core::Containers::DynamicArray<PresetCycle> cycles;               // the block's entries, in file order
 
 private:
     template <class T>

@@ -3,6 +3,7 @@
 #include <DiaAttribute/ParameterFile.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/InlandDirection.h>
 
 #include <cstdio>
@@ -48,7 +49,7 @@ Dia::Core::Containers::DynamicArray<float>& FieldArray(WeatherFields& f, Weather
 
 PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, const WeatherParameters& params,
                          const BiomeRegistry& registry, const CellSelectorSet& resolved,
-                         Dia::Attribute::ParameterFile* paramFile, InfluenceBook* /*book*/, ClimateCycles* /*climate*/,
+                         Dia::Attribute::ParameterFile* paramFile, InfluenceBook* /*book*/, ClimateCycles* climate,
                          const SeasonalBaselineInput* baseline, bool validateOnly)
 {
     // 1. Preconditions.
@@ -119,6 +120,20 @@ PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, co
     if (usedSelectors.size() > kMaxCellSets)
         return Fail("forcings", "a preset uses at most %s distinct forcing selectors (cell sets)", "16");
 
+    // The climate block: every listed id must name a cycle of the loaded set (AC 33). A null `climate` ignores the block.
+    if (climate != nullptr)
+    {
+        for (uint32_t i = 0; i < preset.cycles.Size(); ++i)
+        {
+            bool known = false;
+            for (uint32_t c = 0; c < climate->GetCycleCount() && !known; ++c)
+                known = climate->GetPhaseState(c).id == preset.cycles[i].id;
+            if (known) continue;
+            snprintf(key, sizeof(key), "climate.cycles.%s", preset.cycles[i].idText);
+            return Fail(key, "no climate cycle named '%s' is loaded", preset.cycles[i].idText);
+        }
+    }
+
     if (validateOnly)
     {
         PresetResult v;
@@ -176,6 +191,20 @@ PresetResult ApplyPreset(WeatherSimulation& sim, const WeatherPreset& preset, co
         if (f.kind == ForcingKind::WindOverride) { wf.value = windRadians[i]; wf.value2 = f.speed; }
         else { wf.value = f.value; }
         if (!sim.AddForcing(wf)) return Fail("forcings", "the simulation refused forcing %s", "(AddForcing)");
+    }
+
+    // Cycles last: every cycle off first (AC 32), then the block as written. A listed cycle with no pin is unpinned, so
+    // "as written" holds whatever pinned it before. Ids were validated above, so no mutator can fail.
+    if (climate != nullptr)
+    {
+        climate->DisableAll();
+        for (uint32_t i = 0; i < preset.cycles.Size(); ++i)
+        {
+            const PresetCycle& c = preset.cycles[i];
+            climate->SetEnabled(c.id, c.enabled);
+            if (c.hasPinned) climate->Pin(c.id, c.pinnedPhaseDays);
+            else climate->Unpin(c.id);
+        }
     }
 
     DIA_LOG_INFO("Weather", "ApplyPreset applied '%s' (%u fills, %u forcings)", preset.name.AsCStr(),

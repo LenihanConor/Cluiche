@@ -583,11 +583,20 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
                       preset.name.AsCStr(), se.item.AsCStr(), se.reason.AsCStr());
         return;
     }
+    // Cycles bind first (as for a queued cycle change), so the preset's reset and climate block land on an initialised set. With no
+    // cycles loaded there is nothing to reset; a block that lists cycles is then ignored with a warning.
+    BindClimate(working);
+    Draoi::HexWorld::Weather::ClimateCycles* presetCycles = climateSet.cycles.Size() > 0 ? &climate : nullptr;
+    if (presetCycles == nullptr && preset.cycles.Size() > 0)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: preset '%s' lists %u climate cycle(s) but no cycles are loaded; the block is ignored",
+                        preset.name.AsCStr(), static_cast<unsigned>(preset.cycles.Size()));
+    }
     Draoi::HexWorld::Weather::WeatherParameters snapshot;
     SnapshotParameters(snapshot);
     // Atomic: validate the scenario first (no mutation), so a preset the simulation would refuse never applies its pack.
     const Draoi::HexWorld::Weather::PresetResult check = Draoi::HexWorld::Weather::ApplyPreset(
-        working, preset, snapshot, *registry, preset.selectors, nullptr, nullptr, nullptr, nullptr, true);
+        working, preset, snapshot, *registry, preset.selectors, nullptr, nullptr, presetCycles, nullptr, true);
     if (!check.ok)
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied at %s: %s", preset.name.AsCStr(),
@@ -607,7 +616,8 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
         if (paramsChanged) { paramsChanged(true); }
         SnapshotParameters(snapshot);   // the pack's values drive the reseed
     }
-    const Draoi::HexWorld::Weather::PresetResult result = Draoi::HexWorld::Weather::ApplyPreset(working, preset, snapshot, *registry, preset.selectors);
+    const Draoi::HexWorld::Weather::PresetResult result = Draoi::HexWorld::Weather::ApplyPreset(
+        working, preset, snapshot, *registry, preset.selectors, nullptr, nullptr, presetCycles);
     if (!result.ok)
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied at %s: %s", preset.name.AsCStr(),

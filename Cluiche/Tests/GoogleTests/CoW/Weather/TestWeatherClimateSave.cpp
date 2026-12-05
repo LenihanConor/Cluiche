@@ -20,6 +20,7 @@
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Modules/Weather/WeatherSaveParticipant.h>
+#include <Shared/Weather/WeatherPreset.h>
 #include <Shared/Weather/WeatherSaveFields.h>
 #include <Shared/Weather/WeatherStage.h>
 
@@ -432,4 +433,98 @@ TEST(WeatherClimateSave, AMidStepSaveRestoresAndContinuesBitIdentically)
         done = target;
         EXPECT_TRUE(Take(a) == Take(b)) << "after " << target << " weeks";
     }
+}
+
+// ---- Preset climate block (presets row 10a, climate-cycles AC 21/32/33), through the real stage queue ----
+namespace
+{
+std::string PresetText(const std::string& climate)
+{
+    return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"clim\",\"season\":\"Winter\","
+                       "\"selectors\":{\"water\":{\"op\":\"!=\",\"slot\":\"terrain\",\"field\":\"water_source\",\"value\":0}},"
+                       "\"fills\":[{\"field\":\"moisture\",\"value\":0.9,\"where\":\"water\"}],\"forcings\":[]")
+           + (climate.empty() ? "" : ",\"climate\":" + climate) + "}";
+}
+
+void QueueClimatePreset(Rig& r, const std::string& climate)
+{
+    Json::Value json;
+    Json::Reader reader;
+    ASSERT_TRUE(reader.parse(PresetText(climate), json));
+    CoW::Weather::WeatherPreset preset;
+    Draoi::HexWorld::Weather::PresetError perr;
+    ASSERT_TRUE(Draoi::HexWorld::Weather::LoadWeatherPreset(json, preset, perr)) << perr.key.AsCStr() << ": " << perr.reason.AsCStr();
+    ASSERT_TRUE(r.stage.QueuePreset(std::move(preset)));
+}
+}
+
+// AC 32: a preset without the block leaves every cycle disabled, whatever ran before (here a pin and the enabled defaults).
+TEST(WeatherPresetClimate, PresetWithoutBlockDisablesEveryCycleAtTheNextCapture)
+{
+    Rig a(false);
+    a.Announce(5);
+    a.Step(1);
+    a.Pin("oscillation_4y", 300);
+    a.Step(2);
+    ASSERT_TRUE(a.PhaseOf("oscillation_4y").enabled);
+    ASSERT_TRUE(a.PhaseOf("oscillation_4y").pinned);
+    ASSERT_TRUE(a.PhaseOf("ice_age_40y").enabled);
+
+    QueueClimatePreset(a, "");
+    EXPECT_TRUE(a.PhaseOf("ice_age_40y").enabled) << "queued, not yet applied";
+    Log log("WTH");
+    a.Step(3);
+    EXPECT_EQ(1u, log.Count(Log::Level::kInfo, "preset 'clim' applied"));
+    EXPECT_FALSE(a.PhaseOf("oscillation_4y").enabled);
+    EXPECT_FALSE(a.PhaseOf("ice_age_40y").enabled);
+}
+
+// AC 33: the block disables one cycle and pins another; the pin beats the config start spec (seeded) and the phases stay the config's (AC 21).
+TEST(WeatherPresetClimate, BlockDisablesAndPinsAndTheSeededConfigPhasesSurvive)
+{
+    Rig a(true);
+    a.Announce(5);
+    a.Step(1);
+    const uint32_t seededPhase = a.PhaseOf("ice_age_40y").phaseDays;
+    ASSERT_NE(0u, seededPhase);
+    QueueClimatePreset(a, R"({"cycles":{"oscillation_4y":{"enabled":false},"ice_age_40y":{"pinned_phase_days":3640}}})");
+    a.Step(2);
+    EXPECT_FALSE(a.PhaseOf("oscillation_4y").enabled);
+    EXPECT_TRUE(a.PhaseOf("ice_age_40y").enabled);
+    EXPECT_TRUE(a.PhaseOf("ice_age_40y").pinned);
+    EXPECT_EQ(3640u, a.PhaseOf("ice_age_40y").pinnedPhaseDays);
+    EXPECT_EQ(seededPhase, a.PhaseOf("ice_age_40y").phaseDays);
+}
+
+// A preset queued before the first Capture still lands on a bound climate.
+TEST(WeatherPresetClimate, PresetQueuedBeforeTheFirstCaptureBindsThenApplies)
+{
+    Rig a(false);
+    a.Announce(5);
+    QueueClimatePreset(a, R"({"cycles":{"ice_age_40y":{"pinned_phase_days":10}}})");
+    a.Step(1);
+    EXPECT_FALSE(a.PhaseOf("oscillation_4y").enabled);
+    EXPECT_TRUE(a.PhaseOf("ice_age_40y").enabled);
+    EXPECT_EQ(10u, a.PhaseOf("ice_age_40y").pinnedPhaseDays);
+}
+
+// An unknown cycle id rejects the whole preset: one Error, nothing changes (fields, cycles, book).
+TEST(WeatherPresetClimate, UnknownCycleIdRejectsThePresetAndChangesNothing)
+{
+    Rig a(false);
+    a.Announce(5);
+    a.Step(1);
+    a.Pin("oscillation_4y", 300);
+    a.Step(2);
+    const std::vector<uint32_t> before = Take(a);
+    QueueClimatePreset(a, R"({"cycles":{"ice_age_40y":{"enabled":false},"not_a_cycle":{}}})");
+    Log log("WTH");
+    a.Capture(3);   // the preset applies at this Capture; stop before Run so the fields are the committed ones
+    EXPECT_EQ(1u, log.Count(Log::Level::kError, "not_a_cycle"));
+    EXPECT_EQ(0u, log.Count(Log::Level::kInfo, "preset 'clim' applied"));
+    EXPECT_TRUE(a.PhaseOf("ice_age_40y").enabled);
+    EXPECT_TRUE(a.PhaseOf("oscillation_4y").pinned);
+    EXPECT_TRUE(before == Take(a));
+    a.stage.Run(a.exec);
+    a.stage.Commit();
 }

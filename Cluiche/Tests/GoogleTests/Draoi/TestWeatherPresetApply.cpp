@@ -15,6 +15,8 @@
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestTerrains.h>
+#include <DraoiHexWorldWeather/ClimateCycleFile.h>
+#include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/WeatherPresetApply.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
@@ -850,4 +852,118 @@ TEST(WeatherPresetApply, ApplyAtLargeTimingReported)
     }
     std::printf("[ TIMING  ] ApplyPreset on %ux%u (%u cells), Debug: apply %.3f ms avg of %d, selector resolve %.3f ms avg (target < 5 ms Release, not gated)\n",
                 W, H, W * H, applyMs, kRuns, resolveMs);
+}
+
+// ---- Climate block (presets row 10a, climate-cycles AC 32/33) ----
+namespace
+{
+    std::string ClimatePresetText(const std::string& climate)
+    {
+        std::string text = PresetText("Spring", "", "");
+        text.pop_back();   // the closing brace
+        return text + (climate.empty() ? "" : ",\"climate\":" + climate) + "}";
+    }
+
+    struct ClimateFix : Fix
+    {
+        ClimateCycles cycles;
+        ClimateFix()
+        {
+            EXPECT_TRUE(cycles.Initialise(DefaultCycles(), coast.terrain, ClimateStartSpec(), 1));
+        }
+        ClimatePhaseState State(const char* id) const
+        {
+            for (uint32_t i = 0; i < cycles.GetCycleCount(); ++i)
+                if (cycles.GetPhaseState(i).id == Dia::Core::StringCRC(id)) return cycles.GetPhaseState(i);
+            ADD_FAILURE() << id;
+            return ClimatePhaseState();
+        }
+        PresetResult ApplyWith(const WeatherPreset& p, bool validateOnly = false)
+        {
+            return ApplyPreset(sim, p, params, WT::TestRegistry(), p.selectors, nullptr, nullptr, &cycles, nullptr, validateOnly);
+        }
+    };
+}
+
+// AC 32: a preset without the block leaves every cycle disabled, whatever ran before.
+TEST(WeatherPresetApplyClimate, PresetWithoutBlockDisablesEveryCycle)
+{
+    ClimateFix f;
+    ASSERT_TRUE(f.cycles.Pin(Dia::Core::StringCRC("oscillation_4y"), 100));
+    ASSERT_TRUE(f.State("oscillation_4y").enabled);
+    ASSERT_TRUE(f.State("ice_age_40y").enabled);
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(""), p));
+    ASSERT_TRUE(f.ApplyWith(p).ok);
+    EXPECT_FALSE(f.State("oscillation_4y").enabled);
+    EXPECT_FALSE(f.State("ice_age_40y").enabled);
+    ClimateOffsets offsets;
+    offsets.Resize(f.cycles.GetCellCount());
+    f.cycles.Evaluate(10, offsets);
+    EXPECT_FALSE(offsets.active);
+}
+
+// AC 33: the block enables and pins as written; the pinned wave is the same on every day.
+TEST(WeatherPresetApplyClimate, BlockEnablesAndPinsAsWritten)
+{
+    ClimateFix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(R"({"cycles":{"oscillation_4y":{"enabled":false},"ice_age_40y":{"pinned_phase_days":3640}}})"), p));
+    ASSERT_TRUE(f.ApplyWith(p).ok);
+    EXPECT_FALSE(f.State("oscillation_4y").enabled);
+    EXPECT_TRUE(f.State("ice_age_40y").enabled);
+    EXPECT_TRUE(f.State("ice_age_40y").pinned);
+    EXPECT_EQ(3640u, f.State("ice_age_40y").pinnedPhaseDays);
+    // ice_age_40y has period 14560: pin 3640 is u = 0.25 on every day.
+    EXPECT_DOUBLE_EQ(f.cycles.WaveAt(1, 0), f.cycles.WaveAt(1, 5000));
+}
+
+TEST(WeatherPresetApplyClimate, ListedCycleWithoutPinIsUnpinned)
+{
+    ClimateFix f;
+    ASSERT_TRUE(f.cycles.Pin(Dia::Core::StringCRC("ice_age_40y"), 3640));
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(R"({"cycles":{"ice_age_40y":{}}})"), p));
+    ASSERT_TRUE(f.ApplyWith(p).ok);
+    EXPECT_TRUE(f.State("ice_age_40y").enabled);
+    EXPECT_FALSE(f.State("ice_age_40y").pinned);
+    EXPECT_FALSE(f.State("oscillation_4y").enabled);
+}
+
+TEST(WeatherPresetApplyClimate, UnknownCycleIdFailsNamingItAndChangesNothing)
+{
+    ClimateFix f;
+    f.StepWeeks(3);
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(R"({"cycles":{"ice_age_40y":{"pinned_phase_days":10},"nope":{}}})"), p));
+    const Snap before = Take(f.sim);
+    for (bool validateOnly : { true, false })
+    {
+        const PresetResult r = f.ApplyWith(p, validateOnly);
+        EXPECT_FALSE(r.ok);
+        EXPECT_NE(std::string(r.error.key.AsCStr()).find("nope"), std::string::npos) << r.error.key.AsCStr();
+        EXPECT_TRUE(Same(before, Take(f.sim)));
+        EXPECT_TRUE(f.State("oscillation_4y").enabled);
+        EXPECT_TRUE(f.State("ice_age_40y").enabled);
+        EXPECT_FALSE(f.State("ice_age_40y").pinned);
+    }
+}
+
+TEST(WeatherPresetApplyClimate, ValidateOnlyDoesNotTouchTheCycles)
+{
+    ClimateFix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(""), p));
+    ASSERT_TRUE(f.ApplyWith(p, true).ok);
+    EXPECT_TRUE(f.State("oscillation_4y").enabled);
+    EXPECT_TRUE(f.State("ice_age_40y").enabled);
+}
+
+TEST(WeatherPresetApplyClimate, NullClimateBehavesAsBefore)
+{
+    ClimateFix f;
+    WeatherPreset p;
+    ASSERT_TRUE(f.Load(ClimatePresetText(R"({"cycles":{"nope":{}}})"), p));
+    EXPECT_TRUE(f.Apply(p).ok);
+    EXPECT_TRUE(f.State("oscillation_4y").enabled);
 }

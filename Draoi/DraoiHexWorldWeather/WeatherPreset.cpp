@@ -4,6 +4,7 @@
 #include <DraoiHexWorld/WorldCellFields.h>
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <string>
@@ -234,6 +235,48 @@ bool LoadForcings(const Json::Value& arr, const CellSelectorSet& set, WeatherPre
     return true;
 }
 
+// climate: { "cycles": { "<id>": { "enabled": bool, "pinned_phase_days": uint32 } } }. Ids are checked against the loaded
+// cycle file at apply time, not here.
+bool LoadClimateBlock(const Json::Value& block, WeatherPreset& local, PresetError& err)
+{
+    static const char* const kClimateKeys[] = { "cycles" };
+    static const char* const kCycleKeys[] = { "enabled", "pinned_phase_days" };
+    if (!block.isObject()) return Fail(err, "climate", "'climate' must be an object");
+    if (!CheckKeys(block, kClimateKeys, 1, "climate", err)) return false;
+    local.hasClimate = true;
+    if (!block.isMember("cycles")) return true;
+    const Json::Value& cycles = block["cycles"];
+    if (!cycles.isObject()) return Fail(err, "climate.cycles", "'climate.cycles' must be an object");
+    local.cycles.Reserve(static_cast<unsigned int>(cycles.size()));
+    for (const std::string& id : cycles.getMemberNames())
+    {
+        const std::string path = "climate.cycles." + id;
+        if (id.empty() || id.size() > 31) return Fail(err, path, "a cycle id must be 1-31 characters");
+        const Json::Value& entry = cycles[id];
+        if (!entry.isObject()) return Fail(err, path, "'" + path + "' must be an object");
+        if (!CheckKeys(entry, kCycleKeys, 2, path, err)) return false;
+        PresetCycle c;
+        std::snprintf(c.idText, sizeof(c.idText), "%s", id.c_str());
+        c.id = Dia::Core::StringCRC(c.idText);
+        if (entry.isMember("enabled"))
+        {
+            if (!entry["enabled"].isBool()) return Fail(err, path + ".enabled", "'enabled' must be a boolean");
+            c.enabled = entry["enabled"].asBool();
+        }
+        if (entry.isMember("pinned_phase_days"))
+        {
+            const Json::Value& v = entry["pinned_phase_days"];
+            if (!v.isIntegral() || v.asInt64() < 0 || v.asInt64() > 4294967295LL)
+                return Fail(err, path + ".pinned_phase_days", "'pinned_phase_days' must be an integer in [0, 4294967295]");
+            c.hasPinned = true;
+            c.pinnedPhaseDays = static_cast<uint32_t>(v.asInt64());
+        }
+        local.cycles.Add(c);
+    }
+    return true;
+}
+
+
 } // namespace
 
 const char* WeatherFieldName(WeatherField field)
@@ -273,12 +316,10 @@ void RegisterPresetFieldVocabulary(WorldCellFields& fields)
 
 bool LoadWeatherPreset(const Json::Value& doc, const WorldCellFields& baseFields, WeatherPreset& out, PresetError& err)
 {
-    static const char* const kTopKeys[] = { "format", "version", "name", "season", "derived", "selectors", "fills", "forcings", "parameters" };
+    static const char* const kTopKeys[] = { "format", "version", "name", "season", "derived", "selectors", "fills", "forcings", "parameters", "climate" };
 
     if (!doc.isObject()) return Fail(err, "$", "a weather preset must be a JSON object");
-    if (doc.isMember("climate"))
-        return Fail(err, "climate", "'climate' is not yet supported in weather presets");
-    if (!CheckKeys(doc, kTopKeys, 9, "", err)) return false;
+    if (!CheckKeys(doc, kTopKeys, 10, "", err)) return false;
 
     if (!doc["format"].isString() || doc["format"].asString() != kWeatherPresetFormat)
         return Fail(err, "format", std::string("'format' must be \"") + kWeatherPresetFormat + "\"");
@@ -326,6 +367,8 @@ bool LoadWeatherPreset(const Json::Value& doc, const WorldCellFields& baseFields
         if (!doc["parameters"].isObject()) return Fail(err, "parameters", "'parameters' must be an object");
         local.parameters = doc["parameters"];   // opaque sparse pack, applied later (ApplyPack)
     }
+
+    if (doc.isMember("climate") && !LoadClimateBlock(doc["climate"], local, err)) return false;
 
     out = std::move(local);
     return true;

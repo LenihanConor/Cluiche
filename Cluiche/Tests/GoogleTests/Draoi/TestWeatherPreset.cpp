@@ -339,7 +339,16 @@ namespace
         r.push_back({ "angle on a non-wind forcing", [](Json::Value& d) { d["forcings"][0u]["angleDegrees"] = 10; }, "forcings[0].angleDegrees", nullptr });
         r.push_back({ "non-wind forcing missing value", [](Json::Value& d) { d["forcings"][0u].removeMember("value"); }, "forcings[0].value", nullptr });
         r.push_back({ "non-wind forcing value out of range", [](Json::Value& d) { d["forcings"][0u]["value"] = 1.2; }, "forcings[0].value", nullptr });
-        r.push_back({ "climate block", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": {} })"); }, "climate", "not yet supported" });
+        r.push_back({ "climate not an object", [](Json::Value& d) { d["climate"] = 3; }, "climate", nullptr });
+        r.push_back({ "climate unknown key", [](Json::Value& d) { d["climate"] = Parse(R"({ "bogus": 1 })"); }, "climate.bogus", nullptr });
+        r.push_back({ "climate cycles not an object", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": [] })"); }, "climate.cycles", nullptr });
+        r.push_back({ "climate cycle entry not an object", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": 1 } })"); }, "climate.cycles.enso", nullptr });
+        r.push_back({ "climate cycle unknown key", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": { "bogus": 1 } } })"); }, "climate.cycles.enso.bogus", nullptr });
+        r.push_back({ "climate enabled not a bool", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": { "enabled": 1 } } })"); }, "climate.cycles.enso.enabled", nullptr });
+        r.push_back({ "climate pinned negative", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": { "pinned_phase_days": -1 } } })"); }, "climate.cycles.enso.pinned_phase_days", nullptr });
+        r.push_back({ "climate pinned fractional", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": { "pinned_phase_days": 2.5 } } })"); }, "climate.cycles.enso.pinned_phase_days", nullptr });
+        r.push_back({ "climate pinned too large", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "enso": { "pinned_phase_days": 5000000000 } } })"); }, "climate.cycles.enso.pinned_phase_days", nullptr });
+        r.push_back({ "climate cycle id too long", [](Json::Value& d) { d["climate"] = Parse(R"({ "cycles": { "abcdefghijklmnopqrstuvwxyz0123456": {} } })"); }, "climate.cycles.", nullptr });
         r.push_back({ "parameters not an object", [](Json::Value& d) { d["parameters"] = 3; }, "parameters", nullptr });
         r.push_back({ "unknown season", [](Json::Value& d) { d["season"] = "Monsoon"; }, "season", "Monsoon" });
         r.push_back({ "lower-case season", [](Json::Value& d) { d["season"] = "autumn"; }, "season", nullptr });
@@ -367,16 +376,50 @@ TEST(WeatherPresetLoad, RejectionTableNamesTheOffendingKeyAndLeavesOutputUntouch
     }
 }
 
-TEST(WeatherPresetLoad, ClimateKeyIsRejectedEvenWhenEverythingElseIsValidAndNothingElseIsReportedFirst)
+TEST(WeatherPresetLoad, ValidClimateBlockLoadsEntriesInFileOrder)
 {
     Json::Value doc = Parse(kBase);
-    doc["climate"] = Parse(R"({ "cycles": { "enso": { "enabled": true } } })");
-    doc["bogus"] = 1;   // would otherwise be the first error
+    doc["climate"] = Parse(R"({ "cycles": { "oscillation_4y": { "enabled": false }, "ice_age_40y": { "pinned_phase_days": 364 }, "x": {} } })");
+    WeatherPreset out;
+    PresetError err;
+    ASSERT_TRUE(LoadWeatherPreset(doc, out, err)) << err.key.AsCStr() << ": " << err.reason.AsCStr();
+    EXPECT_TRUE(out.hasClimate);
+    ASSERT_EQ(3u, out.cycles.Size());
+    EXPECT_STREQ("ice_age_40y", out.cycles[0].idText);   // jsoncpp members iterate in key order
+    EXPECT_TRUE(out.cycles[0].enabled);
+    EXPECT_TRUE(out.cycles[0].hasPinned);
+    EXPECT_EQ(364u, out.cycles[0].pinnedPhaseDays);
+    EXPECT_STREQ("oscillation_4y", out.cycles[1].idText);
+    EXPECT_FALSE(out.cycles[1].enabled);
+    EXPECT_FALSE(out.cycles[1].hasPinned);
+    EXPECT_EQ(Dia::Core::StringCRC("oscillation_4y"), out.cycles[1].id);
+    EXPECT_STREQ("x", out.cycles[2].idText);
+    EXPECT_TRUE(out.cycles[2].enabled);
+}
+
+TEST(WeatherPresetLoad, EmptyClimateBlockLoadsAndMarksTheBlockPresent)
+{
+    Json::Value doc = Parse(kBase);
+    doc["climate"] = Parse(R"({})");
+    WeatherPreset out;
+    PresetError err;
+    ASSERT_TRUE(LoadWeatherPreset(doc, out, err)) << err.reason.AsCStr();
+    EXPECT_TRUE(out.hasClimate);
+    EXPECT_EQ(0u, out.cycles.Size());
+    WeatherPreset none;
+    ASSERT_TRUE(LoadWeatherPreset(Parse(kBase), none, err));
+    EXPECT_FALSE(none.hasClimate);
+}
+
+TEST(WeatherPresetLoad, ClimateErrorIsReportedAtTheClimateKey)
+{
+    Json::Value doc = Parse(kBase);
+    doc["climate"] = Parse(R"({ "cycles": { "enso": { "enabled": "yes" } } })");
     WeatherPreset out = Sentinel();
     PresetError err;
     EXPECT_FALSE(LoadWeatherPreset(doc, out, err));
-    EXPECT_STREQ("climate", err.key.AsCStr());
-    EXPECT_NE(nullptr, std::strstr(err.reason.AsCStr(), "not yet supported"));
+    EXPECT_STREQ("climate.cycles.enso.enabled", err.key.AsCStr());
+    ExpectUntouched(out);
 }
 
 TEST(WeatherPresetLoad, NonObjectDocumentIsRejected)
