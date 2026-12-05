@@ -675,3 +675,13 @@ TEST(WeatherModuleDevReload, DisabledByDefaultInTestHostsAndConfigMustBeABool)
     EXPECT_FALSE(bad.ConfigOk());
     EXPECT_EQ("dev_reload", bad.ConfigErrorKey());
 }
+
+// Feature 9 row 7b: the module forwards the stage's influence book as a preview source (weather-influence AC 51a).
+TEST(WeatherModule, InfluencePreviewSourceIsStableAndEmptyBeforeAnyWorld)
+{
+    WeatherProbe module(StringCRC("WeatherModule"));
+    const Draoi::HexWorld::Weather::IInfluencePreviewSource& first = module.GetInfluencePreviewSource();
+    const Draoi::HexWorld::Weather::IInfluencePreviewSource& second = module.GetInfluencePreviewSource();
+    EXPECT_EQ(&first, &second);
+    EXPECT_EQ(first.GetCount(), 0u);
+}

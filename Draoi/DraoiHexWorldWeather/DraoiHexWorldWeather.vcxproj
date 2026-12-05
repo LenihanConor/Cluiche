@@ -100,6 +100,7 @@
     <ClInclude Include="SmoothedWeather.h" />
     <ClInclude Include="InfluencePreview.h" />
     <ClInclude Include="Testing\SmoothingTestStates.h" />
+    <ClInclude Include="InfluenceBookPreviewSource.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldWeather.cpp" />
@@ -121,6 +122,7 @@
     <ClCompile Include="WeatherRunner.cpp" />
     <ClCompile Include="SmoothedWeather.cpp" />
     <ClCompile Include="InfluencePreview.cpp" />
+    <ClCompile Include="InfluenceBookPreviewSource.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md" />

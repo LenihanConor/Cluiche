@@ -32,6 +32,7 @@
 #include <Modules/WeatherDebug/WeatherDebugDomain.h>
 #include <Shared/Weather/Debug/WindOverlayPlan.h>
 #include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldWeather/InfluenceBookPreviewSource.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
 
@@ -125,6 +126,10 @@ public:
     bool RemoveInfluence(Draoi::HexWorld::Weather::InfluenceId id) { return mStage.RemoveInfluence(id); }
     void ListInfluences(Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo>& out) const { mStage.ListInfluences(out); }
     uint32_t GetInfluenceRevision() const { return mStage.GetInfluenceRevision(); }
+    // The influence preview source (Feature 9, weather-influence AC 51a): each live influence's kind, id, requestDay
+    // (addedDay), landedDay (kNotLanded until its first Commit; not saved) and per-cell weight. A read-only view over the
+    // stage's book; the grid follows the current world. The reference is stable for the module's lifetime. SimPU only.
+    const Draoi::HexWorld::Weather::IInfluencePreviewSource& GetInfluencePreviewSource();
 
     // Queue API (SimPU, any time). Thin over the stage; see WeatherStage for the contracts.
     bool QueueParameterSet(const char* dottedKey, float value, Weather::ParamError& err) { return mStage.QueueParameterSet(dottedKey, value, err); }
@@ -215,6 +220,7 @@ private:
     Dia::Core::FileWatcher mWatcher;
 
     Weather::WeatherStage mStage;
+    Draoi::HexWorld::Weather::InfluenceBookPreviewSource mPreviewSource;   // after mStage: borrows its book
     std::unique_ptr<Weather::WeatherSaveParticipant> mSaveParticipant;   // after mStage: destroyed first
     // Task 11 (after mStage: the source borrows it). The layers unregister in DoStop and in the destructor.
     WeatherDebug::StageLayerSource mLayerSource{mStage};

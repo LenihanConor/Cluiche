@@ -42,6 +42,9 @@ public:
     virtual ~IInfluencePreviewSource() = default;
     virtual uint32_t GetCount() const = 0;
     virtual InfluencePreviewInfo Get(uint32_t index) const = 0;
+    // Everything in Get except the weight list (left empty). Rebuild calls this every time and Get only for an id it has
+    // not seen, so a source that overrides it avoids copying the weight list per call. The default forwards to Get.
+    virtual InfluencePreviewInfo GetHeader(uint32_t index) const { return Get(index); }
 };
 
 // Log seam (the real WTH channel is wired later).

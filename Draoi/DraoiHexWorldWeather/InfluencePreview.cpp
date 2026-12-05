@@ -74,11 +74,12 @@ void InfluencePreview::Rebuild(const IInfluencePreviewSource& source, const Infl
     for (Entry& e : mEntries) { e.seen = false; }
     for (uint32_t i = 0; i < count; ++i)
     {
-        const InfluencePreviewInfo info = source.Get(i);
+        const InfluencePreviewInfo info = source.GetHeader(i);
         Entry* found = nullptr;
         for (Entry& e : mEntries) { if (e.id == info.id) { found = &e; break; } }
         if (found == nullptr)
         {
+            const InfluencePreviewInfo full = source.Get(i);   // the weight list: read once, for a new id only
             mEntries.push_back(Entry());
             found = &mEntries.back();
             found->id = info.id;
@@ -93,10 +94,10 @@ void InfluencePreview::Rebuild(const IInfluencePreviewSource& source, const Infl
             {
                 mLog->Warning("InfluencePreview: unknown influence kind, no preview look");
             }
-            found->weights.reserve(info.weights.Size());
-            for (uint32_t w = 0; w < info.weights.Size(); ++w)
+            found->weights.reserve(full.weights.Size());
+            for (uint32_t w = 0; w < full.weights.Size(); ++w)
             {
-                const PreviewWeight& pw = info.weights[w];
+                const PreviewWeight& pw = full.weights[w];
                 if (pw.cell < cellCount && pw.weight > 0.0f) { found->weights.push_back(pw); }
             }
         }

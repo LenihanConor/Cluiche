@@ -128,6 +128,7 @@ WeatherModule::WeatherModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
 {
     mSaveParticipant = std::make_unique<Weather::WeatherSaveParticipant>(mStage);
+    mPreviewSource.Bind(&mStage.GetInfluenceBook(), 0, 0);
     mCommands.SetRecordSpecSource([this]() { return mSaveParticipant->Spec(); });
     mCommands.SetLayersRegisteredSource([this]() { return mLayers.IsRegistered(); });
 #ifdef DIA_DEBUG
@@ -138,6 +139,14 @@ WeatherModule::WeatherModule(const Dia::Core::StringCRC& instanceId)
 }
 
 WeatherModule::~WeatherModule() {}
+
+const Draoi::HexWorld::Weather::IInfluencePreviewSource& WeatherModule::GetInfluencePreviewSource()
+{
+    const WorldStep::WorldView& world = mStage.GetWorld();
+    if (world.present) { mPreviewSource.SetGrid(world.width, world.height); }
+    else { mPreviewSource.SetGrid(0, 0); }
+    return mPreviewSource;
+}
 
 Dia::Core::StringCRC WeatherModule::StageId() const
 {
