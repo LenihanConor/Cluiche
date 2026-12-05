@@ -7,6 +7,7 @@
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaCore/CRC/StringCRC.h>
+#include <DiaBlackboard/Blackboard.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaCore/Architecture/Observer.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -76,6 +77,12 @@ public:
     bool RegisterListener(Dia::DeferredStep::IStepChainListener& listener);
     void UnregisterListener(Dia::DeferredStep::IStepChainListener& listener);
     uint32_t ListenerCount() const { return mListenerCount; }
+
+    // ---- World blackboard (A4 amendment 5, blackboard-scopes). One board named "world", owned here for the module's
+    // lifetime. Writes are SimPU only (the world-sim stages call Register/Set/Unregister at their commit); readers on
+    // SimPU reach it through ModuleRef<WorldStepModule>. Off-SimPU readers need a FrameStream snapshot (not built). ----
+    Dia::Blackboard::Blackboard& GetWorldBoard() { return mWorldBoard; }
+    const Dia::Blackboard::Blackboard& GetWorldBoard() const { return mWorldBoard; }
 
     // ---- Tick intake. Called from the bus handler (SimPU). Records the key now; the cadence runs in DoUpdate,
     // after DeferredStepModule has ticked, so a step due on this day applies before the next kick is attempted. ----
@@ -185,6 +192,8 @@ private:
     void WarnUnknownStages();
     bool EverRegistered(Dia::Core::StringCRC id) const;
     void ResetRunState();
+
+    Dia::Blackboard::Blackboard mWorldBoard{ 32, Dia::Core::StringCRC("world") };
 
     // ---- configuration ----
     Dia::DeferredStep::StepChainConfig<> mConfig;

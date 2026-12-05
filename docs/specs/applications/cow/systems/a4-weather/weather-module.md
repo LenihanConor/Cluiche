@@ -263,6 +263,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 3. **Health and metrics (item 5).** Supersedes the Observability section: Degraded causes stay (fallback baseline, discarded step, queue full); the Unhealthy causes become Failing (no water source, generation failed, parameter sidecar fault). Metrics come from the base.
 4. **Messages (item 10).** Supersedes the Messages section: `WeatherUpdated` is declared in `cow_worldsim.diagamemessages` and generated.
 5. **`PublishCommit` (items 4, 18).** After `sim.Commit` it ages the influence book, publishes `WeatherUpdated`, and writes season, climate phase and drought flags to the world blackboard with `Blackboard::Set`.
+   *Built (2026-12-04):* `WorldStepModule::GetWorldBoard()` owns the board (name `world`); `WeatherModule`'s commit observer registers on first use and `Set`s committed-week values: `weather.season` (int, 0..3), `weather.climate_phase` (float, phase of the first enabled cycle at the step day, 0 with none), `weather.drought` (bool) and `weather.drought_regions` (int, as of the last drought evaluation). The keys are unregistered on a world change, a generation failure and `DoStop`; the next applied step re-registers them.
 6. **Save id (item 6).** Participant registers as `cow.weather`.
 
 ## Status

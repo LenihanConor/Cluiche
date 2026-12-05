@@ -4,6 +4,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <Modules/Weather/WeatherMessages.h>
+#include <Shared/CoWCalendar.h>
 #include <Shared/Weather/WeatherTerrainBuilder.h>
 #include <Shared/World/WorldSimNames.h>
 #include <DraoiHexWorldWeather/WeatherPipeline.h>
@@ -162,6 +163,50 @@ void WeatherModule::BindSmoothing(const Draoi::HexWorld::Weather::WeatherSimulat
     mBoundLoad = mStage.LoadCount();
     mBoundRevision = mStage.GetWorld().revision;
     mLateWarned = false;
+}
+
+void WeatherModule::WriteWorldSummaries(const Draoi::HexWorld::Weather::WeatherSimulation& sim)
+{
+    if (mWorldStep == nullptr)
+    {
+        if (!mNoBoardLogged)
+        {
+            mNoBoardLogged = true;
+            DIA_LOG_INFO(Weather::kLogChannel, "WTH: no world blackboard (no WorldStepModule), world summaries not written");
+        }
+        return;
+    }
+    Dia::Blackboard::Blackboard& board = mWorldStep->GetWorldBoard();
+    const uint64_t day = sim.GetCommittedDay();
+    const int32_t season = static_cast<int32_t>(SeasonOf(day) % kSeasonsPerYear);
+    float phase = 0.0f;
+    const Draoi::HexWorld::Weather::ClimateCycles& climate = mStage.GetClimate();
+    for (uint32_t i = 0; i < climate.GetCycleCount(); ++i)
+    {
+        if (climate.GetPhaseState(i).enabled) { phase = static_cast<float>(climate.PhaseAt(i, day)); break; }
+    }
+    const int32_t droughtRegions = static_cast<int32_t>(mHistoryEvents.ActiveDroughtRegions());
+
+    if (!board.Has(WeatherBoardKeys::kSeason)) { board.Register<int32_t>(WeatherBoardKeys::kSeason); }
+    if (!board.Has(WeatherBoardKeys::kClimatePhase)) { board.Register<float>(WeatherBoardKeys::kClimatePhase); }
+    if (!board.Has(WeatherBoardKeys::kDrought)) { board.Register<bool>(WeatherBoardKeys::kDrought); }
+    if (!board.Has(WeatherBoardKeys::kDroughtRegions)) { board.Register<int32_t>(WeatherBoardKeys::kDroughtRegions); }
+    board.Set<int32_t>(WeatherBoardKeys::kSeason, season);
+    board.Set<float>(WeatherBoardKeys::kClimatePhase, phase);
+    board.Set<bool>(WeatherBoardKeys::kDrought, droughtRegions > 0);
+    board.Set<int32_t>(WeatherBoardKeys::kDroughtRegions, droughtRegions);
+}
+
+void WeatherModule::ClearWorldSummaries()
+{
+    if (mWorldStep == nullptr) { return; }
+    Dia::Blackboard::Blackboard& board = mWorldStep->GetWorldBoard();
+    const Dia::Core::StringCRC keys[4] = { WeatherBoardKeys::kSeason, WeatherBoardKeys::kClimatePhase, WeatherBoardKeys::kDrought,
+                                           WeatherBoardKeys::kDroughtRegions };
+    for (const Dia::Core::StringCRC& key : keys)
+    {
+        if (board.Has(key)) { board.Unregister(key); }
+    }
 }
 
 void WeatherModule::UnbindSmoothing()
@@ -479,6 +524,7 @@ Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
         BindSmoothing(sim);   // the smoothing views follow the commit rotation (Feature 9)
         mHistoryEvents.OnCommit(WeatherDebug::WeatherCommitView::FromSim(sim, week, mStage.StateReplaceCount()));
         mMetrics.Record(sim.GetGridTotals(), mHistoryEvents.LastTracksDropped());
+        WriteWorldSummaries(sim);   // committed-week values (A4 amendment 5), after the drought evaluation
         mMetrics.RecordPreview(mPreview.GetActiveCount());   // once per applied step
         mMetrics.RecordInfluences(
             mStage.InfluenceCount(), mStage.InfluencesRejectedCount(),
@@ -645,6 +691,7 @@ void WeatherModule::OnWorldComplete(const WorldGenerationComplete& msg)
     RefreshRegionIds();
     mHistoryEvents.ResetWorld();
     UnbindSmoothing();   // the new world's sim binds when it exists
+    ClearWorldSummaries();   // the old world's summaries are stale; the first applied step of the new world rewrites them
     mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so register (and report Degraded) after it
     mLayersPending = true;
     mCommandsPending = true;
@@ -891,6 +938,7 @@ void WeatherModule::TryLoadParameters()
 void WeatherModule::OnWorldFailed()
 {
     UnbindSmoothing();
+    ClearWorldSummaries();
     mStage.OnWorldFailed();
 }
 
@@ -906,6 +954,8 @@ Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
     if (mRegistered && mWorldStep != nullptr)
         mWorldStep->UnregisterStage(StageId());
     mWatcher.Stop();
+    ClearWorldSummaries();   // before mWorldStep is dropped
+    mNoBoardLogged = false;
     UnregisterSaveParticipant();
 #ifdef DIA_DEBUG
     mOverlay.Unregister();

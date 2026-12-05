@@ -939,3 +939,168 @@ TEST(WeatherModuleSmoothing, SmoothingStatsReportCommitDayTAndPreviewCount)
     EXPECT_EQ(0u, stopped.commitDay);
     EXPECT_EQ(0u, stopped.previewCount);
 }
+
+// ---- A4 amendment 5: committed-week summaries on the world blackboard (WorldStepModule owns the board) -----------------
+
+namespace
+{
+using CoW::WeatherBoardKeys::kClimatePhase;
+using CoW::WeatherBoardKeys::kDrought;
+using CoW::WeatherBoardKeys::kDroughtRegions;
+using CoW::WeatherBoardKeys::kSeason;
+
+std::string ReadAssetText(const char* rel)
+{
+    std::error_code ec;
+    std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
+    while (!dir.empty())
+    {
+        const std::filesystem::path candidate = dir / rel;
+        if (std::filesystem::is_regular_file(candidate, ec))
+        {
+            std::ifstream in(candidate, std::ios::binary);
+            std::stringstream ss;
+            ss << in.rdbuf();
+            return ss.str();
+        }
+        const std::filesystem::path parent = dir.parent_path();
+        if (parent == dir) { break; }
+        dir = parent;
+    }
+    ADD_FAILURE() << "not found: " << rel;
+    return std::string();
+}
+
+// Counts changes per key: the "with a reader" half of the committed-values check.
+class CountingReader : public Dia::Blackboard::IBlackboardObserver
+{
+public:
+    StringCRC GetId() const override { return StringCRC("WeatherBoardReader"); }
+    void OnSlotRegistered(StringCRC) override { ++registered; }
+    void OnSlotUnregistered(StringCRC) override { ++unregistered; }
+    void OnSlotChanged(StringCRC) override { ++changed; }
+    uint32_t registered = 0, unregistered = 0, changed = 0;
+};
+
+struct BoardRig : SmoothRig
+{
+    BoardRig() : dataText(ReadAssetText("Cluiche/Assets/CoW/Global/Weather/climate_cycles.json")),
+                 sidecarText(ReadAssetText("Cluiche/Assets/CoW/Global/Weather/climate_cycles.schema.json")),
+                 climateData(dataText.c_str()), climateSidecar(sidecarText.c_str()) {}
+    void StartWithClimate()
+    {
+        ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, module.CallStart());
+        ASSERT_EQ(Draoi::HexWorld::Weather::ClimateCycleLoadStatus::Loaded,
+                  module.GetStage().LoadClimateCycles(climateData, climateSidecar, "climate_cycles.json"));
+    }
+    Dia::Blackboard::Blackboard& Board() { return harness.module.GetWorldBoard(); }
+    bool AnyKey() { return Board().Has(kSeason) || Board().Has(kClimatePhase) || Board().Has(kDrought) || Board().Has(kDroughtRegions); }
+    // Hand formula of the first cycle's phase: ((day + phaseDays) mod period) / period.
+    float ExpectedPhase(uint64_t day)
+    {
+        const uint32_t period = module.GetStage().GetClimate().GetPeriodDays(0);
+        const uint32_t offset = module.GetStage().GetClimate().GetPhaseState(0).phaseDays;
+        return static_cast<float>(static_cast<double>((day + offset) % period) / static_cast<double>(period));
+    }
+    std::string dataText;
+    std::string sidecarText;
+    KindText climateData;
+    KindText climateSidecar;
+};
+}
+
+TEST(WeatherModuleBoard, SeasonClimatePhaseAndDroughtFlagsAreWrittenAtEachAppliedStep)
+{
+    BoardRig rig;
+    rig.StartWithClimate();
+    rig.Announce(5);
+    EXPECT_FALSE(rig.AnyKey());   // spin-up publishes nothing
+    rig.Step(1);                  // day 7, season 0
+    ASSERT_TRUE(rig.Board().Has(kSeason));
+    EXPECT_EQ(0, rig.Board().Get<int32_t>(kSeason));
+    EXPECT_FLOAT_EQ(rig.ExpectedPhase(7), rig.Board().Get<float>(kClimatePhase));
+    EXPECT_FALSE(rig.Board().Get<bool>(kDrought));
+    EXPECT_EQ(0, rig.Board().Get<int32_t>(kDroughtRegions));
+    rig.Step(14);                 // day 98: 98 / 91 = season 1
+    EXPECT_EQ(1, rig.Board().Get<int32_t>(kSeason));
+    EXPECT_FLOAT_EQ(rig.ExpectedPhase(98), rig.Board().Get<float>(kClimatePhase));
+    EXPECT_NE(rig.ExpectedPhase(7), rig.ExpectedPhase(98));
+    rig.Step(27);                 // day 189: season 2
+    EXPECT_EQ(2, rig.Board().Get<int32_t>(kSeason));
+    rig.Step(40);                 // day 280: season 3
+    EXPECT_EQ(3, rig.Board().Get<int32_t>(kSeason));
+    rig.Step(53);                 // day 371: season 4 wraps to 0
+    EXPECT_EQ(0, rig.Board().Get<int32_t>(kSeason));
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleBoard, WithNoClimateCyclesThePhaseIsZero)
+{
+    BoardRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(14);
+    EXPECT_FLOAT_EQ(0.0f, rig.Board().Get<float>(kClimatePhase));
+    EXPECT_EQ(1, rig.Board().Get<int32_t>(kSeason));
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleBoard, ValuesAreTheCommittedWeeksNotTheSmoothedOnesWithAndWithoutAReader)
+{
+    BoardRig rig;
+    rig.StartWithClimate();
+    rig.Announce(5);
+    rig.Step(1);
+    CountingReader reader;
+    rig.Board().AddObserver(reader);
+    rig.Step(14);   // previous = week 1, committed = week 14: the smoothed view at t 0.5 is a different state
+    ASSERT_NE(rig.SmoothedTemperature(0.0f), rig.SmoothedTemperature(1.0f));
+    EXPECT_NE(rig.CommittedTemperature(), rig.SmoothedTemperature(0.5f));
+    rig.module.UpdatePreview(98 + 3, 0.5f);   // t = 0.5 inside the committed week
+    EXPECT_EQ(1, rig.Board().Get<int32_t>(kSeason));   // week 14's season, not a blend with week 1's
+    EXPECT_FLOAT_EQ(rig.ExpectedPhase(98), rig.Board().Get<float>(kClimatePhase));
+    EXPECT_EQ(4u, reader.changed);   // the reader saw exactly one Set per key for that one applied step
+    EXPECT_EQ(0u, reader.registered);   // the keys already existed from week 1
+    rig.Board().RemoveObserver(reader);
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleBoard, ADiscardedStepWritesNothing)
+{
+    BoardRig rig;
+    rig.StartWithClimate();
+    rig.Announce(5);
+    rig.module.GetStage().Capture(static_cast<Dia::DeferredStep::StepKey>(98));
+    rig.module.GetStage().Run(rig.exec);
+    rig.Announce(6);   // a new world arrives before the commit: the step is discarded
+    rig.module.GetStage().Commit();
+    EXPECT_FALSE(rig.AnyKey());
+    EXPECT_EQ(0u, rig.weatherUpdated);
+    rig.module.CallStop();
+}
+
+TEST(WeatherModuleBoard, AWorldChangeAFailureAndStopClearTheKeysAndTheNextStepRewritesThem)
+{
+    BoardRig rig;
+    rig.StartWithClimate();
+    rig.Announce(5);
+    rig.Step(14);
+    ASSERT_TRUE(rig.Board().Has(kSeason));
+    CountingReader reader;
+    rig.Board().AddObserver(reader);
+    rig.Announce(6);   // world change: the old world's summaries are stale
+    EXPECT_FALSE(rig.AnyKey());
+    EXPECT_EQ(4u, reader.unregistered);
+    rig.Step(27);      // the new world's first applied step rewrites them
+    EXPECT_EQ(2, rig.Board().Get<int32_t>(kSeason));
+    CoW::WorldGenerationFailed failed;
+    ASSERT_TRUE(rig.bus.Broadcast(failed));
+    rig.bus.Update();
+    EXPECT_FALSE(rig.AnyKey());
+    rig.Announce(7);
+    rig.Step(1);
+    ASSERT_TRUE(rig.Board().Has(kSeason));
+    rig.Board().RemoveObserver(reader);
+    rig.module.CallStop();
+    EXPECT_FALSE(rig.AnyKey());
+}

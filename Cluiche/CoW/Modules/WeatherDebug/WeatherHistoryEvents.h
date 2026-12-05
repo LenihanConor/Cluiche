@@ -117,6 +117,13 @@ public:
     // Tracks beyond maxTracksPerWeek in the last OnCommit (feeds cow.weather.storm_tracks_dropped).
     uint32_t LastTracksDropped() const { return mLastTracksDropped; }
     uint32_t AppliedWeeks() const { return mApplied; }
+    // Regions currently reported in drought (reported, not yet ended), as of the latest drought evaluation (every Nth applied week).
+    uint32_t ActiveDroughtRegions() const
+    {
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < kRegionSlots; ++i) { if (mReported[i] != 0) { ++n; } }
+        return n;
+    }
 
 private:
     void ResetState();

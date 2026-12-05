@@ -464,8 +464,11 @@ TEST_F(WeatherHistoryEventsDroughtTest, ARegionIsReportedAgainOnlyAfterANonDryWe
     Weeks(1.0f, 3);
     Weeks(0.0f, 3);
     ASSERT_EQ(2u, sink.Count("weather.drought"));
+    EXPECT_EQ(2u, events.ActiveDroughtRegions());   // regions 1 and 2 are in drought
     Week(1.0f);   // the drought ends
+    EXPECT_EQ(0u, events.ActiveDroughtRegions());
     Weeks(0.0f, 3);
+    EXPECT_EQ(2u, events.ActiveDroughtRegions());
     EXPECT_EQ(4u, sink.Count("weather.drought"));
     EXPECT_EQ(2u, sink.Count("weather.drought_end"));
 }

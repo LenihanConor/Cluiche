@@ -45,6 +45,17 @@
 
 namespace CoW {
 
+// Keys the weather module writes on the world blackboard (WorldStepModule::GetWorldBoard) at each applied step.
+// All are committed-week values, never smoothed ones. Registered at the first applied step, unregistered on a world
+// change, a failure and DoStop.
+namespace WeatherBoardKeys
+{
+    const Dia::Core::StringCRC kSeason("weather.season");                   // int32_t, Draoi Weather::Season of the step day (0..3)
+    const Dia::Core::StringCRC kClimatePhase("weather.climate_phase");      // float [0,1): phase of the first enabled climate cycle at the step day, 0 with none
+    const Dia::Core::StringCRC kDrought("weather.drought");                 // bool: any region in drought (as of the last evaluation, every Nth applied week)
+    const Dia::Core::StringCRC kDroughtRegions("weather.drought_regions");  // int32_t: regions currently in drought
+}
+
 class WeatherModule : public Dia::ApplicationFlow::SimModule
 {
 public:
@@ -202,6 +213,9 @@ private:
     void SyncSmoothing();       // DoUpdate: re-binds after a load, preset, state replace or new sim; unbinds with no sim
     void UnbindSmoothing();     // world change, failure, stop: unbound and previews cleared
     void RefreshRegionIds();    // per-cell region ids of the current world, for `find droughts`
+    // A4 amendment 5: committed-week summaries on the world board (WorldStepModule owns it). No board = skipped.
+    void WriteWorldSummaries(const Draoi::HexWorld::Weather::WeatherSimulation& sim);
+    void ClearWorldSummaries();   // unregisters the four keys; the next applied step re-registers them
 
     std::unique_ptr<WorldGenAdapter> mAdapter;
     std::unique_ptr<LauncherAdapter> mLauncherAdapter;
@@ -251,7 +265,8 @@ private:
     PreviewLog mPreviewLog;
     Draoi::HexWorld::Weather::InfluencePreview mPreview;
     float mLastT = 0.0f;
-    bool mLateWarned = false;   // one Warning per bound commit when t had to be clamped by more than a day
+    bool mNoBoardLogged = false;   // the one Info for "no world blackboard"
+    bool mLateWarned = false;  // one Warning per bound commit when t had to be clamped by more than a day
     const Draoi::HexWorld::Weather::WeatherSimulation* mBoundSim = nullptr;   // identity only
     uint64_t mBoundCommit = 0;
     uint32_t mBoundLoad = 0;
