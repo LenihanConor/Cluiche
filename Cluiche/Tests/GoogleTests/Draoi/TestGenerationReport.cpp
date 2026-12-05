@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/retry-mechanism.md (Generation Report, Public Interfaces)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md (Generation Report, Public Interfaces)
 // Report types of the retry mechanism: GenParams, GenerationOutcome, AttemptRecord, GenerationReport.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/GenerationReport.h>

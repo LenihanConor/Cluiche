@@ -1,5 +1,5 @@
 // Biome registry for mapping biome identifiers to properties.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/biome-registry.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/biome-registry.md
 #pragma once
 
 #include <DiaCore/CRC/StringCRC.h>

@@ -14,7 +14,7 @@ The existing radius constructor and axial behaviour are unchanged, so the existi
 
 *Amended 2026-10-14:* first Approved and built as pointy-top odd-r. Changed to flat-top odd-q at the owner's request (the layout was chosen without asking). Added cell geometry (`CellCenter` / `CellFromPoint`), `HexFlowAdapter` support and the GridVisibility guard.
 
-*Origin:* CoW's A4 Weather and S-1 World Generation need a rectangular hex world (Small 66×42 = 2,772 cells, Standard 80×52 = 4,160, Large 104×64 = 6,656). CoW needs it; the implementation is generic and belongs in Dia (layer boundary rule).
+*Origin:* CoW's DraoiHexWorldWeather and World Generation need a rectangular hex world (Small 66×42 = 2,772 cells, Standard 80×52 = 4,160, Large 104×64 = 6,656). CoW needs it; the implementation is generic and belongs in Dia (layer boundary rule).
 
 ## Problem
 
@@ -130,7 +130,7 @@ Both are admissible and consistent for unit edge cost. Callers with costs below 
 ## Dependencies
 
 - DiaCore (`DynamicArrayC`, asserts), DiaMaths (`Vector2D`). No new module dependencies.
-- The three CoW map sizes are the reference workloads. CoW's S-1 (`WorldStructure`), A4 (`WeatherSimulation`) and S-1's reachability adapter consume `HexTopology` and `HexPathGrid(width, height)` directly.
+- The three CoW map sizes are the reference workloads. CoW's World Generation (`WorldStructure`), DraoiHexWorldWeather (`WeatherSimulation`) and World Generation's reachability adapter consume `HexTopology` and `HexPathGrid(width, height)` directly.
 
 ## Acceptance Criteria
 

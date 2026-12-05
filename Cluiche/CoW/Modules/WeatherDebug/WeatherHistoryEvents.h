@@ -1,6 +1,6 @@
 // A4 weather debug (Feature 5, task 20): the four weather history events, emitted once per applied step from the stage's
 // commit. Everything here runs on SimPU; nothing is saved (storm ids and drought episodes restart after a load).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("History events", "T-1 consumer amendment",
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("History events", "T-1 consumer amendment",
 // AC 22, 23, 27-31).
 //
 // Event types (each has a `kind: "event"` entry in Global/Weather/weather_layers.schema.json):

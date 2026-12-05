@@ -13,7 +13,7 @@ It delivers the new module `Dia/DiaCellHistory/`, the recorder and its service, 
 
 ## Problem
 
-History is thin and different in every system: S-1 has none, A4 keeps a 13-week step-back, A1's ledger covers the last band, S-2.5's rings are never saved. The World Sim Inspector needs one recording of the whole run that is cheap enough to keep always on, deep enough to explain a crash, and bounded so a 40-year run does not eat memory.
+History is thin and different in every system: World Generation has none, DraoiHexWorldWeather keeps a 13-week step-back, DraoiHexWorldEcology's ledger covers the last band, WeatherTestbed's rings are never saved. The HexWorldInspector needs one recording of the whole run that is cheap enough to keep always on, deep enough to explain a crash, and bounded so a 40-year run does not eat memory.
 
 ## Goals
 

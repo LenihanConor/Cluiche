@@ -1,6 +1,6 @@
 #pragma once
 // A4 weather influence codec: serialization for influence state save/load.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md (Feature 5, "Save and load")
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md (Feature 5, "Save and load")
 //
 // JSON shape: {"next_id":N,"items":[{id, source, source_entity, kind, added_day, region, strength, lifetime_weeks,
 // weeks_applied, in_flight}]}. `kind` is the catalogue id string (not an ordinal); `source` is the system CRC.

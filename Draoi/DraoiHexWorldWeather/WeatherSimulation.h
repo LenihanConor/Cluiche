@@ -1,6 +1,6 @@
 // A4 weather simulation: owned state, Initialise and seeding, and the weekly Capture / Run / Commit lifecycle.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-data.md (Feature 1),
-//       docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (Feature 2)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-data.md (Feature 1),
+//       docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (Feature 2)
 #pragma once
 
 #include <DiaParallelExecutor/IParallelExecutor.h>

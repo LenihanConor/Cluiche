@@ -1,5 +1,5 @@
 // A4 weather debug: storm detection with persistent ids (pure, SimPU).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Commands" find storms, "History events",
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Commands" find storms, "History events",
 // "T-1 consumer amendment" storm ids and continuity).
 #pragma once
 

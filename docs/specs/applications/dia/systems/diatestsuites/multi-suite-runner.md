@@ -34,7 +34,7 @@ full_suite_config = "Release"
 [targets.googletest.suites.GoogleTests]          # the only suite until Feature 2 peels
 project   = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
 exe       = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
-layers    = ["core", "dia", "draoi", "cow", "cluiche"]   # shrinks as suites peel off
+layers    = ["dia", "draoi", "cow", "cluiche"]   # shrinks as suites peel off
 tests_dir = "Cluiche/Tests/GoogleTests"
 owns      = ["Dia", "Draoi", "Cluiche"]                  # source roots whose tests land here
 deploy    = [ ... today's list ... ]
@@ -47,8 +47,7 @@ deploy    = [ ... today's list ... ]
 
 ### Selection
 
-- `--layer` takes `core`, `dia`, `draoi`, `cow` or `cluiche`, as a comma list or a repeated flag.
-- `dia` expands to `{core, dia}`.
+- `--layer` takes `dia`, `draoi`, `cow` or `cluiche`, as a comma list or a repeated flag.
 - A suite is selected if any of its `layers` is requested.
 - No `--layer` selects all suites. Feature 5 later narrows this from `--filter`.
 - An unknown value fails with the list of valid values.
@@ -79,7 +78,7 @@ The argument goes on `dia run`, `dia launch`, `dia test googletest` and `dia che
 
 1. With the single `GoogleTests` suite, these give the same pass/fail and test count as before the change: `dia run googletest`, `--filter=X`, `--shards N`, `--all`, `--config Release`, `--no-build`, `--build-only`, `dia launch googletest` and `dia test googletest`.
 2. `dia run googletest --layer dia` is accepted. While the only suite lists `dia` among its `layers`, it runs that suite.
-3. `--layer bogus` fails, listing `core, dia, draoi, cow, cluiche`.
+3. `--layer bogus` fails, listing `dia, draoi, cow, cluiche`.
 4. With two suites declared (proved in pytest with a fixture `pipeline.toml` and fake exes), the CLI:
    - builds and runs both in order;
    - writes a per-suite `last_run.xml` plus the merged one;

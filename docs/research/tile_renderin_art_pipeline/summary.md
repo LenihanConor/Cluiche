@@ -153,7 +153,7 @@ Each piece is reusable by any game; CoW owns only the data, palettes and rules.
 - docs/specs/applications/dia/systems/diaterrainmap3d/diaterrainmap3d.md (3D map rendering)
 - docs/specs/applications/dia/systems/diabgfx3d/diabgfx3d.md (amendment: render targets, sprites, particles, post stack)
 - docs/specs/applications/cow/systems/strategicmap/strategicmap.md (CoW system)
-- docs/specs/applications/cow/systems/v1-tilerendering/v1-tilerendering.md (testbed)
+- docs/specs/applications/cow/systems/strategicmaptestbed/strategicmaptestbed.md (testbed)
 
 ## References
 

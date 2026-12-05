@@ -1,6 +1,6 @@
 // Exhaustive-test pass for the S-1 world generation module (Task 6): edge cases and hostile inputs for
 // WorldGenSession (Set, SetSize, Regenerate, Presets, Layers, Cell) and a few module-level scenarios.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md (Command set: terrain slice)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set: terrain slice)
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorldTerrain/WorldGenSession.h>

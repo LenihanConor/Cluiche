@@ -1,6 +1,6 @@
 #pragma once
 // A4 WeatherModule: the SimModule that hosts the weather stage and registers it with WorldStepModule.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-module.md. Scaffold (plan Task 1): lifecycle and
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-module.md. Scaffold (plan Task 1): lifecycle and
 // registration only; world ingest, parameters, subscriptions and health arrive in Tasks 2-5.
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DiaApplicationFlow/SimModule.h>

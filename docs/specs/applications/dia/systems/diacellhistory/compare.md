@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diacellhistory/diacellhistory.md
 **Builds on:** @docs/specs/applications/dia/systems/diacellhistory/scrub-and-timeline.md (Feature 2), @docs/specs/applications/dia/systems/diacellhistory/snapshots.md (Feature 3), @docs/specs/applications/dia/systems/diacelllayers/selection-inspector.md (DiaCellLayers Feature 4), @docs/specs/applications/dia/systems/diavalueschema/ramps.md (`ResolveDeltaRamp`)
-**Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html (delta view)
+**Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer-v2.html (delta view) (amended 2026-12-04, audit; was v1)
 
 **Gameplay Domains:** debug, tools
 
@@ -10,7 +10,7 @@
 
 Shows what changed between two moments. `cells.history.delta <layer> <A> <B>` puts the viewer in **delta mode**, where each cell shows B minus A, where A and B are each `now`, `sample:<i>` or `snapshot:<name>`. The delta uses a diverging ramp that is symmetric around zero. In delta mode **every float layer** returns deltas through the view value source, so hover, queries (`vegetation < -0.1`) and the selection inspector all work on the change, and the inspector adds a per-group table of changes in the mean.
 
-Comparing two runs is T-1's job over exported files (aggregates and events); in-game compare covers one run only (CH-003).
+Comparing two runs is HexWorldInspector's job over exported files (aggregates and events); in-game compare covers one run only (CH-003).
 
 ## Problem
 
@@ -27,7 +27,7 @@ A scrub shows one moment; the question is usually "what is different between the
 
 ## Non-Goals
 
-- Run-versus-run compare (T-1 over exported files).
+- Run-versus-run compare (HexWorldInspector over exported files).
 - Delta of category layers (see Category layers); no "changed" map in v1.
 - Three-way or multi-sample comparisons, animation between two states.
 - Exporting a delta layer.
@@ -146,14 +146,14 @@ A category layer has no delta in v1: in delta mode it returns no data, a base la
 - **Test utilities** in `DiaCellHistory/Testing/`: a recorder with fixture samples and a fake snapshot cell file builder.
 - **Panel contract golden** and page tests for the banner, legend and group table.
 - **Perf:** delta at Large (read, upload, group table).
-- **CoW proof (S-3, from the system spec):** take "pre-drought", force a drought, and the delta view shows the expected sign.
-- **Visual gate:** S-3 testbed against the mockup.
+- **CoW proof (EcologyTestbed, from the system spec):** take "pre-drought", force a drought, and the delta view shows the expected sign.
+- **Visual gate:** EcologyTestbed against the mockup.
 
 ## Binding Decisions
 
 | Source | Decision | How this feature complies |
 |---|---|---|
-| CH-003 | Compare covers snapshot vs snapshot, now vs past; run vs run happens in the inspector over exported files | In-game compare is one run; run-vs-run left to T-1 |
+| CH-003 | Compare covers snapshot vs snapshot, now vs past; run vs run happens in the inspector over exported files | In-game compare is one run; run-vs-run left to HexWorldInspector |
 | CH-002 | Going back is view-only | Delta changes only what is displayed |
 | CH-005 | Generic | No game types; ramps and units come from the schema |
 | Editor actions via DiaAPI | Every action is a command | `cells.history.delta` forms |
@@ -175,7 +175,7 @@ No conflicts.
 ## Resolved Decisions
 
 1. **Group membership has a side switch** (2026-10-20). Both choices compare one fixed set of cells per group, so both are valid: side B answers "of the cells that are Grassland now, how did they change?", side A answers "of the cells that were Grassland, what became of them?". The default is side B (it matches what the map shows), and `cells.history.delta groupside <A|B>` (also a toggle in the card) switches it. A static grouping such as region gives the same table either way. The card labels the table with the side in use.
-2. **Category delta is a named follow-up, not an open question** (2026-10-20). The design is already settled so the hook needs no rework: `ViewPresentation` gains an optional `paletteId`, and in delta mode the source returns 1 for a changed category cell and 0 for an unchanged one, with a two-entry palette ("unchanged", "changed") and the legend "changed / unchanged". It is left out of v1 because no testbed needs it yet (S-3's checks are float layers); it is recorded under Non-Goals and in the Deferred list below.
+2. **Category delta is a named follow-up, not an open question** (2026-10-20). The design is already settled so the hook needs no rework: `ViewPresentation` gains an optional `paletteId`, and in delta mode the source returns 1 for a changed category cell and 0 for an unchanged one, with a two-entry palette ("unchanged", "changed") and the legend "changed / unchanged". It is left out of v1 because no testbed needs it yet (EcologyTestbed's checks are float layers); it is recorded under Non-Goals and in the Deferred list below.
 3. **Auto scale holds steady** (2026-10-20). The auto scale grows immediately, so no value is ever clipped. It shrinks only when the largest absolute delta has been under 40% of the current scale for at least 2 seconds of wall-clock time. This stops a live `now` side from making the colours flicker, while a delta between two fixed sides, whose values never change, settles on its first read.
 
 **Deferred:** category "changed / unchanged" delta map (design in decision 2).
@@ -186,4 +186,4 @@ _None remaining._
 
 ## Status
 
-`Done` (2026-11-04, engine scope). Plan: [compare.plan.md](compare.plan.md). **Not built (deferred by the user, re-homed to T-1 Feature 7):** the in-game panel banner, legend and group table (ACs 16, 17 and the panel part of AC 14). Everything else, including the snapshot side, hover lines and the editor-facing data, is built and tested.
+`Done` (2026-11-04, engine scope). Plan: [compare.plan.md](compare.plan.md). **Not built (deferred by the user, re-homed to HexWorldInspector Feature 7):** the in-game panel banner, legend and group table (ACs 16, 17 and the panel part of AC 14). Everything else, including the snapshot side, hover lines and the editor-facing data, is built and tested.

@@ -58,5 +58,5 @@ This feature is the instrumentation. Scan its own new code for logs on trip-writ
 
 - Sections inside a module inherit the subject through the open stack, so no call-site edits are needed in other modules.
 - Build order dependency: Tasks 3-4 are independent of 1-2 and can run in parallel only if they touch no shared header. Both touch `ProcessingUnit.cpp` (2, 4, 7), so keep them serial.
-- **After this plan: smoke it on S-1** (`dia run cow --perf=30` on the S-1 stage, card open) before starting live control. If the trip records answer the S-1 question, re-decide how urgent the other two plans are.
+- **After this plan: smoke it on World Generation** (`dia run cow --perf=30` on the World Generation stage, card open) before starting live control. If the trip records answer the World Generation question, re-decide how urgent the other two plans are.
 - Baseline comparisons against a worktree are not possible (`feedback_dia_cli_worktrees`); take the `sizeof` and timings in Task 0 on the current tree.

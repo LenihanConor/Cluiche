@@ -8,7 +8,7 @@
 //      min-cell-index order (one draw each; tiny components draw nothing).
 // All ties: lowest cell index, then lowest region id.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Region partition)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Region partition)
 #pragma once
 
 #include <DraoiHexWorld/StratumTable.h>

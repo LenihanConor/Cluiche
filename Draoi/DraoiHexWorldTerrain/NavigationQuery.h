@@ -3,7 +3,7 @@
 // profile. Passability lives in the providers (kImpassableCost). The search is a deterministic Dijkstra over the grid:
 // heap key (cost, cellIndex), early exit when the first target is popped, no path-length cap (Dia FindPath's
 // PathResult holds at most 256 cells). Profiles are tried in injection order; the first success wins.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (Navigation)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (Navigation)
 #pragma once
 
 #include "ValidationTypes.h"

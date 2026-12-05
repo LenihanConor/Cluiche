@@ -5,7 +5,7 @@
 **Parent:** @docs/specs/applications/cow/systems/worldstep/worldstep.md (Feature 1)
 **Status:** `Done` (2026-11-20)
 **Depends on:** DiaDeferredStep Feature 1 Task 1 (`StepKey`, `IParallelExecutor` headers). `Dia::SaveGame::SaveContext` / `LoadContext` (built) are only forward-declared. No other Dia code.
-**Consumed by:** World Step Feature 2 (`WorldStepModule` wraps the chain), Feature 3 (save delegation uses `StageAt` and the stage-id tags). A4 Feature 3, A5 Feature 3 and A1 Feature 7 implement `IStepStage`. (amended 2026-11-17, A5 Hydrology)
+**Consumed by:** World Step Feature 2 (`WorldStepModule` wraps the chain), Feature 3 (save delegation uses `StageAt` and the stage-id tags). DraoiHexWorldWeather Feature 3, DraoiHexWorldHydrology Feature 3 and DraoiHexWorldEcology Feature 7 implement `IStepStage`. (amended 2026-11-17, DraoiHexWorldHydrology)
 
 ## Summary
 
@@ -24,7 +24,7 @@ The pure-logic core of the world-step coordinator. `IStepStage` is the contract 
 - Cadence, `k`, the week gate, kick gating on in-flight state (Feature 2).
 - Registering the channel with DiaDeferredStep, synchronous mode, commands, metrics, health, logs (Feature 2).
 - `SerializePending` delegation and the history signal (Feature 3). The chain exposes the enabled stages in order and nothing more for it.
-- Interpreting bands. A1 reads the key itself.
+- Interpreting bands. DraoiHexWorldEcology reads the key itself.
 - Any stage failure channel. A failing stage reports it through its own health and `IsReady()` (decided 2026-11-16).
 
 ## Design
@@ -65,13 +65,13 @@ bool LoadStepChainConfig(const Json::Value& root, StepChainConfig& out, ConfigEr
 
 The system spec's `historyBand` field is **removed** (2026-11-16): `history_band` and the band names stay `HistoryDriverModule`'s concern, as Resolved Decision 2 already says. The system spec's interface block is stale on this and is corrected in the same edit that approves this feature.
 
-`LoadStepChainConfig` is all-or-nothing (the Feature 1 rule used across A4): on any fault it returns false, leaves `out` equal to a default `StepChainConfig`, and sets `err` to the key and reason. Faults:
+`LoadStepChainConfig` is all-or-nothing (the Feature 1 rule used across DraoiHexWorldWeather): on any fault it returns false, leaves `out` equal to a default `StepChainConfig`, and sets `err` to the key and reason. Faults:
 
 - `order` missing, **empty** (decided 2026-11-16), not an array, longer than `kMaxStages`, or containing a non-string, an empty string, or a **duplicate** id.
 - Two distinct ids with the same `StringCRC` (a hash collision, caught at load).
 - `apply_after_steps` not an integer, `< 1`, or `> 365`.
 - `deferred` not a bool.
-- An unknown key at the top level (typos are invalid, as for A4's parameter file).
+- An unknown key at the top level (typos are invalid, as for DraoiHexWorldWeather's parameter file).
 
 Ids are matched case-sensitively and are not validated against a fixed vocabulary here: `"weather"`, `"hydro"` and `"ecology"` (the world-sim system tokens; amended 2026-11-18, World-Sim Kit, was `"hydrology"`) are conventions of the stages that register them, and a wrong id surfaces as a missing stage.
 
@@ -106,7 +106,7 @@ public:
 - **The enabled table is rebuilt on `Register`/`Unregister`/`Configure`, never on a step**, so `Capture`, `Run`, and `Commit` walk a fixed array in declared order and allocate nothing.
 - **Sequencing.** The chain is a three-state machine `Idle → Captured → Ran → Idle`. A call in the wrong state returns false and does nothing (no partial effect). `Capture` captures **every** enabled stage in order, then moves to `Captured`; the chain does not require `AllReady()` itself (the module gates the kick). It is a programming error to `Capture` when `AllReady()` is false and a debug assertion fires, but the release behaviour is a no-op returning false.
 - **`Run`** calls each enabled stage's `Run` in declared order on the calling thread, passing the same executor. It reads the enabled table and nothing else.
-- **`Commit`** calls each stage's `Commit` in declared order. A stage's `Commit` publishes its own message (A4 `WeatherUpdated`), so by the time stage *n+1* commits, stage *n*'s result is already committed and visible.
+- **`Commit`** calls each stage's `Commit` in declared order. A stage's `Commit` publishes its own message (DraoiHexWorldWeather `WeatherUpdated`), so by the time stage *n+1* commits, stage *n*'s result is already committed and visible.
 - **Unregistering mid-step (decided 2026-11-16).** If `UnregisterStage` is called while the phase is not `Idle`, the stage is placed on a **pending-removal list** that only SimPU reads and `Run` never reads. The step runs and commits that stage as normal, because the object is still alive. Removal takes effect when the phase returns to `Idle` (after `Commit` or `Abandon`). Calling it at `Idle` removes at once. Re-registering the same id while its removal is pending cancels the removal and replaces the stage pointer **only after** the step ends; the call returns false until then.
 - **`Abandon`** is the teardown path. It moves to `Idle` without calling `Commit` on anyone, then applies pending removals. It does not call any stage method. The system spec's DoStop text (abandon, no commit) is the rule.
 - **Stage failure.** None is modelled. A stage that finds itself broken logs, sets its own health, and returns false from `IsReady()`. The next `AllReady()` is false, so the module stops kicking. The step already running completes. (Rejected: a `Failed` return from `Commit`, or a `bool Run`, because by then earlier stages have committed and there is no rollback story.)
@@ -172,7 +172,7 @@ New: the files above; `Tests/GoogleTests/CoW/WorldStep/{TestStepChainConfig,Test
 |----|----------|---------------------------|
 | PD-004 | No STL in public APIs | `StageIdList`, `CallLog`, error types are fixed-capacity Dia containers |
 | AD-001 | Ask permission before Dia edits | None. Only `StepKey` and `IParallelExecutor` headers are consumed, both Approved in DiaDeferredStep |
-| AD-002 | Four-tier dependency model | CoW-Shared, consumed by A4, A1 and every world-sim testbed |
+| AD-002 | Four-tier dependency model | CoW-Shared, consumed by DraoiHexWorldWeather, DraoiHexWorldEcology and every world-sim testbed |
 | DFS-002 | `Run` reads only the captured working copy | The chain's `Run` reads only the enabled table, which is immutable during a step (removals are queued) |
 | Resolved Decision 4 (system) | Order is declarative; a missing configured stage is a hard error | `MissingStages` and `AllReady` encode it; the module turns it into health Failing |
 
@@ -182,7 +182,7 @@ GoogleTests only, no engine or SimPU needed. TDD in the order: config load, regi
 
 ## Open Design Questions
 
-1. **Is `kMaxStages = 8` the right bound?** Three stages exist since A5 Hydrology (amended 2026-11-17, A5 Hydrology) and A3 is explicitly not one. The bound only sizes fixed arrays, so it is cheap to raise, but a config with more is rejected, so a future layer (a tectonic stage) would need a spec touch. Chosen small to keep `StageIdList` on the stack.
+1. **Is `kMaxStages = 8` the right bound?** Three stages exist since DraoiHexWorldHydrology (amended 2026-11-17, DraoiHexWorldHydrology) and DraoiHexWorldEcologySuccession is explicitly not one. The bound only sizes fixed arrays, so it is cheap to raise, but a config with more is rejected, so a future layer (a tectonic stage) would need a spec touch. Chosen small to keep `StageIdList` on the stack.
 2. **Should the chain, not the module, own the `Idle`-only restriction on `Configure`?** It does here, because a mid-step reconfigure would change which stages `Commit` walks. The module may prefer to refuse reconfiguration earlier and louder (an Error log); decide in Feature 2 whether the chain's silent `false` is enough.
 3. **Does criterion 14's "no stage called" hold for a half-built chain?** `Capture` walks stages in order; if stage 2's `Capture` could fail, stage 1 would already have captured. Stages cannot fail `Capture` today (void), so it holds, but it is a reason to keep `Capture` infallible in the contract.
 
@@ -198,4 +198,4 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 ## Status
 
-**Status:** `Done` (2026-11-20). Approved 2026-11-16. Amended 2026-11-17 (A5 Hydrology): the stage id list gains `hydrology`; no change to the chain's logic or `kMaxStages`. Plan: [step-chain.plan.md](step-chain.plan.md) (written 2026-11-16, not started).
+**Status:** `Done` (2026-11-20). Approved 2026-11-16. Amended 2026-11-17 (DraoiHexWorldHydrology): the stage id list gains `hydrology`; no change to the chain's logic or `kMaxStages`. Plan: [step-chain.plan.md](step-chain.plan.md) (written 2026-11-16, not started).

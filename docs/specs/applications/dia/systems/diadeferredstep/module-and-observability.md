@@ -303,7 +303,7 @@ keys, CPU ms, cap wait and worker wait per step instance, and two sources would 
 3. **Degraded only, never Failing** (user decision 2026-11-13). A stall is a performance signal, not
    a correctness failure, and must not fail an E2E run for machine-speed reasons.
 4. **The integration stage ships with this feature** (user decision 2026-11-13), so the module is
-   proven in a real app before CoW's A4/A1/A3 amendment depends on it.
+   proven in a real app before CoW's DraoiHexWorldWeather/DraoiHexWorldEcology/DraoiHexWorldEcologySuccession amendment depends on it.
 
 ## Gap-pass amendments (2026-11-16)
 
@@ -311,5 +311,5 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 1. **`SetKeySource` timing (from World Step Feature 2).** `SetKeySource` may be called any time **before the first `DoUpdate`**; `DoUpdate` reads the source each step. "Before `DoStart`" is superseded. A key source registered after the first `DoUpdate` is still accepted but the module logs the one-time "no key source" Warning until it is.
 2. **Lazy attach of the save participant (from World Step Feature 3).** `DeferredStepModule` calls `DeferredStepSaveParticipant::Attach` on its **first `DoUpdate`**, not in `DoStart`, so the participant is registered after every other module's participants and deserializes last. If no `SaveLoadModule`/registry is injected, nothing is attached (unchanged).
-3. **AD-001: signed off by the user 2026-11-16** for both changes (lazy `SetKeySource` read and lazy save-participant attach); and, in the same sign-off, the additive `SimQueryHost::Execute` that S-2.5 Feature 4 may need.
+3. **AD-001: signed off by the user 2026-11-16** for both changes (lazy `SetKeySource` read and lazy save-participant attach); and, in the same sign-off, the additive `SimQueryHost::Execute` that WeatherTestbed Feature 4 may need.
 

@@ -1,6 +1,6 @@
 #pragma once
 // A4 weather influence kinds catalogue: data-driven kinds (storm, warmer, ...) with strict loading.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md (Feature 2, AC 54-56)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md (Feature 2, AC 54-56)
 //
 // The loader takes an already-parsed data file and its already-parsed sidecar (cow.weather_influence_kinds
 // value schema); reading files is the caller's job. Ranges come from the sidecar entries `kinds[].<column>`.

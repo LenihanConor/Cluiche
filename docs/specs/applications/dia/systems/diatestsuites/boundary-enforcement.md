@@ -12,7 +12,7 @@ Extend `dia check arch` with test-suite rules, so no test exe reaches above its 
 
 ### Layer of a suite
 
-- A suite's layer is its highest entry in `layers`, in the order `core < dia < draoi < cow, cluiche`. `cow` and `cluiche` are both application layers and may not see each other.
+- A suite's layer is its highest entry in `layers`, in the order `dia < draoi < cow, cluiche`. `cow` and `cluiche` are both application layers and may not see each other, but both may link `CluicheGameBaseline` (the shared gameplay infrastructure, whose module tests live in `CluicheTests`).
 - During the migration, `GoogleTests` spans every layer, so it gets no findings.
 
 ### Rules (per suite, read from `pipeline.toml` and the suite's vcxproj)
@@ -26,8 +26,7 @@ Extend `dia check arch` with test-suite rules, so no test exe reaches above its 
 | `test.deploy-src` | `deploy[].src` in the suite entry | Its own layer's roots or below, plus `External/` |
 | `test.path-literal` | String literals in Dia and Draoi suite sources naming app folders | None, except `Cluiche/out` and `Cluiche/bin` |
 
-- "Own layer's roots" means `Dia/` for core and dia, `Draoi/` for draoi, and `Cluiche/CoW/` or the Cluiche app folders for the app suites. Every suite may also use `Dia/Tests/` for the shared main and contracts.
-- `core` additionally may not reference non-DiaCore-tier Dia projects. The tier list comes from the existing module registry layer data.
+- "Own layer's roots" means `Dia/` for dia, `Draoi/` for draoi, and `Cluiche/CoW/` or the Cluiche app folders for the app suites. Every suite may also use `Dia/Tests/` for the shared main and contracts.
 - Findings use the existing `check arch` format and exit code. There's no baseline: the rules ship at zero findings. Each peel step in Feature 2 must leave them clean.
 
 ### Dia-only checkout proof (one-off, manual)

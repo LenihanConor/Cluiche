@@ -79,7 +79,7 @@ No binding constraints beyond PD-011..014: the set model, the table, the loader 
 | 3 | `RegionPartition`/`RegionRepair`/`RegionTable::limitedBy` to N strata, counts from data; `NodesCorridor` to N-1 barriers | RED-GREEN: 2- and 5-stratum region counts (AC 2); goldens (AC 1) | RNG draw order preserved |
 | 4 | Additional sets stored as cell layers; world JSON and viewer layer list include them; save and load | RED-GREEN: a second unordered set with a test assigner (AC 4) | In scope (data flexibility) |
 | 4b | `metric` choice (`coast_cost`, `elevation`, `latitude`, named cell field); stratum `attributes` via `DiaAttribute`; sidecar live-tweak wiring | RED-GREEN: AC 4a | Checks `DiaAttribute` schema fit first and extends it |
-| 5 | Remove leftover 3-zone constants, comments and docs; update the specs and plans that name zones (A1/A3/A4/A5, guarantees, S-1) | grep proof (AC 7); scoped suite | |
+| 5 | Remove leftover 3-zone constants, comments and docs; update the specs and plans that name zones (DraoiHexWorldEcology/DraoiHexWorldEcologySuccession/DraoiHexWorldWeather/DraoiHexWorldHydrology, guarantees, World Generation) | grep proof (AC 7); scoped suite | |
 | 6 | Gap audit, edge tests (collapsed thresholds, empty strata, tiny islands with N strata, assigner contract violations), full sharded suite once | Full suite | No mutation checks |
 
 ## Open Design Questions

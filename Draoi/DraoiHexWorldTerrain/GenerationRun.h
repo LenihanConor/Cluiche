@@ -15,7 +15,7 @@
 //
 // Run() / GenerateWorld() loop Step() for tests and headless use. The module runs it to completion in one frame today;
 // stepping one attempt per frame is Feature 5's state machine and needs no change here.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/retry-mechanism.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md
 #pragma once
 
 #include "GenerationReport.h"

@@ -5,7 +5,7 @@
 // Region ids (0..RegionTable::kMaxRegions = 64) need 65 values, one more than the palette: the "regions" layer writes
 // RegionPaletteSlot(id), which keeps 0 (ocean / regions not fresh) and cycles ids 1..64 over slots 1..63 (only id 64
 // shares a colour, with id 1). Regions are empty (all 0) until a Regenerate (regionsFresh), so the layer is then all slot 0.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md (Feature 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 #pragma once
 
 #include <DraoiHexWorld/BiomeRegistry.h>

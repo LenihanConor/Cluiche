@@ -1,7 +1,7 @@
 #pragma once
 // A4 weather influence commands: the `cow.weather.influence` handler (Feature 7, Task 20) and the thin storm helper behind
 // `cow.weather.force` action `storm` (Task 22a). Runs on SimPU.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md ("Debug and commands", AC 47-51)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md ("Debug and commands", AC 47-51)
 //
 // Parse once into a typed InfluenceCommand, then call the same stage methods the C++ API uses (WeatherModule's
 // AddInfluence/RemoveInfluence/ListInfluences are one-line forwarders to these): no logic is duplicated (AC 51).

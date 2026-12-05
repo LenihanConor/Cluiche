@@ -1,5 +1,5 @@
 // A4 weather forcings (scripted overrides), cell sets and grid totals.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md ("Forcings", "Grid totals", Public API)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md ("Forcings", "Grid totals", Public API)
 #pragma once
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

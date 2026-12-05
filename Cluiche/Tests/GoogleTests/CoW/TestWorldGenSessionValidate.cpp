@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md (Command set, AC12, AC13),
+// Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set, AC12, AC13),
 //       worldgen-panel-rest.plan.md (task 1)
 // WorldGenSession command/query gaps for the panel: validate, fuller report evidence, worlds listing, status
 // unavailableLayers, import line/column errors.

@@ -13,13 +13,13 @@ Gives DiaCellHistory snapshots a real game-state store in CoW. It delivers:
 
 - a CoW **`SnapshotStoreAdapter`** implementing `Dia::CellHistory::ISnapshotStore` over E1's `SaveLoadModule`: take and restore a named game state at the sim-frame boundary, in `out/saves/cow/snapshots/<name>.sav`, outside E1's slots;
 - the small **`SaveLoadModule` additions** it needs (a snapshot save/load path with a directory override, public pending-flag use, the snapshot metrics);
-- the read-only **`SaveLoadModule::CaptureState()`** that S-3.5 Regression hashes to compare whole-world state (the amendment already described in the E1 spec).
+- the read-only **`SaveLoadModule::CaptureState()`** that FullWorldTestbed Regression hashes to compare whole-world state (the amendment already described in the E1 spec).
 
 DiaCellHistory keeps the per-cell copies; CoW (this feature) keeps the game state. Neither touches the other's files.
 
 ## Problem
 
-DiaCellHistory's `cells.snapshot.take` and `cells.snapshot.restore` need a game-supplied store to save and load game state, and CoW has none: only a test fake exists, so snapshots cannot capture or restore real CoW state, and the T-1 snapshot controls and S-3.5's R3 snapshot-restore check have nothing real to run against.
+DiaCellHistory's `cells.snapshot.take` and `cells.snapshot.restore` need a game-supplied store to save and load game state, and CoW has none: only a test fake exists, so snapshots cannot capture or restore real CoW state, and the HexWorldInspector snapshot controls and FullWorldTestbed's R3 snapshot-restore check have nothing real to run against.
 
 ## Goals
 
@@ -34,7 +34,7 @@ DiaCellHistory's `cells.snapshot.take` and `cells.snapshot.restore` need a game-
 
 - Per-cell copies, naming rules and the cap of 16 (DiaCellHistory owns them; they count files from earlier sessions).
 - Enumerating game state files that have no cell file (the `ISnapshotStore` interface has no enumerate; see Dia follow-up 11 in the backlog).
-- A snapshot UI (T-1 Feature 7).
+- A snapshot UI (HexWorldInspector Feature 7).
 - Async I/O, compression, migration testing (same deferrals as E1).
 - Changing what participants save.
 
@@ -151,7 +151,7 @@ GoogleTests with a fake `ISaveable` and the real `SaveLoadModule` over a temp fo
 
 **Requires:** E1 `SaveLoadModule` (Done), DiaSaveGame (Done), DiaCellHistory Feature 3 (`ISnapshotStore`, `SnapshotManager`; Done), DiaSimTime clock restore (Done).
 
-**Required by:** T-1 Feature 7 (snapshot controls), S-3.5 Regression R3 (snapshot restore) and R-state hashing (`CaptureState()`).
+**Required by:** HexWorldInspector Feature 7 (snapshot controls), FullWorldTestbed Regression R3 (snapshot restore) and R-state hashing (`CaptureState()`).
 
 ## Status
 

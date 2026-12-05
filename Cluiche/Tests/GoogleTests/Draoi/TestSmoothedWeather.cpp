@@ -1,5 +1,5 @@
 // A4 Smoothing (Feature 9) row 2: WeekFraction, BlendAngle, BlendPrecipType, SmoothedWeather Sample and SampleRange.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (ACs 1, 4-20)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (ACs 1, 4-20)
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/SmoothedWeather.h>

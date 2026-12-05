@@ -1,6 +1,6 @@
 // A4 weather-debug Task 22: the Weather debug domain (IDebugDomain card for DiaDebugPanel). DIA_DEBUG builds only: in a
 // Release build this file is empty and the module neither owns nor registers a domain (spec AC 26).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Debug domain and card"; AC 24)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Debug domain and card"; AC 24)
 //
 // THREADING: the domain lives ON the SimPU, owned by WeatherModule, and is exposed to Main by
 // Cluiche::AppFlow::DomainStateRelayModule::Attach(domain) (wired by the host stage, as for WorldGenDebugDomain). It never

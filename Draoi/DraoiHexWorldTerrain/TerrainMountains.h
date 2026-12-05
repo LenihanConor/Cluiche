@@ -6,7 +6,7 @@
 // CellCenter(coord, kCellSize) with kCellSize = 1/sqrt(3) (CellCenter at size 1 has pitch sqrt(3)).
 //
 // Stage 2 is a pure function of (seed fields, sliders, rules, the main landmass mask).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

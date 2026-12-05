@@ -1,5 +1,5 @@
 // A4 weather debug: wind overlay sampling plan and config validation (pure, no drawing).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Wind overlay", "Sampling plan", AC 4-9).
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Wind overlay", "Sampling plan", AC 4-9).
 #pragma once
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

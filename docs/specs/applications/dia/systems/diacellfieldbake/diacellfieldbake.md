@@ -58,7 +58,7 @@ The approved browser prototype is the working reference for this system: `docs/r
 
 **Parallel bake.** The whole world is baked at load in tiles through `IParallelExecutor`, with the serial executor as the oracle and a progress callback for a load overlay.
 
-**Incremental rebake.** Rebuild only the tiles around changed cells (for example A3 succession changing a biome), into a pending set that is swapped in at a frame boundary, so the live world keeps drawing.
+**Incremental rebake.** Rebuild only the tiles around changed cells (for example DraoiHexWorldEcologySuccession succession changing a biome), into a pending set that is swapped in at a frame boundary, so the live world keeps drawing.
 
 **What is baked.** Only layers that are static between class or terrain changes. Per-tick data (weather, condition, events) is a renderer channel and is never baked.
 
@@ -80,7 +80,7 @@ The features own the signatures: [fields-and-classes.md](fields-and-classes.md) 
 |---|---|---|---|---|
 | 1 | Fields and Classes | Two-ring Gaussian bake, warp, smooth scalar fields, majority primary and secondary class, owner cell, margin field, `OwnerAt`/`SampleAt`, hashes; DiaCellLayers adapter | [fields-and-classes.md](fields-and-classes.md) | Approved 2026-11-20 |
 | 2 | ~~Relief and Rivers~~ | Moved 2026-11-23 to DraoiHexWorldRelief ([relief-and-rivers.md](../../../draoi/systems/draoihexworldrelief/relief-and-rivers.md)) | — | Moved |
-| 3 | Parallel, Tiled and Incremental Bake | Whole-world bake at load over `IParallelExecutor` (serial oracle) with a progress callback, per-size default resolution, double-buffered incremental rebake (`RebakeBegin`/`Commit`), `ITilePostPass` hook, metrics, goldens on S-1 Small/Standard/Large | [parallel-tiled-incremental.md](parallel-tiled-incremental.md) | Approved 2026-11-24 |
+| 3 | Parallel, Tiled and Incremental Bake | Whole-world bake at load over `IParallelExecutor` (serial oracle) with a progress callback, per-size default resolution, double-buffered incremental rebake (`RebakeBegin`/`Commit`), `ITilePostPass` hook, metrics, goldens on World Generation Small/Standard/Large | [parallel-tiled-incremental.md](parallel-tiled-incremental.md) | Approved 2026-11-24 |
 
 Build order: 1 → 3. DraoiHexWorldRelief builds on both.
 
@@ -113,13 +113,13 @@ Build order: 1 → 3. DraoiHexWorldRelief builds on both.
   - a test post-pass is tile independent and rebake safe.
 - Relief, lake and river tests moved to DraoiHexWorldRelief.
 - **Determinism:** the serial and parallel bakes give identical hashes, and the same hash on every run.
-- **Goldens:** synthetic Small, Standard and Large sized hex grids × seeds 1–3 (a builder in `DiaCellFieldBake/Testing/`; Dia tests do not depend on CoW), through the existing golden store pattern. Goldens on the real S-1 presets live with the CoW consumer (Strategic Map).
+- **Goldens:** synthetic Small, Standard and Large sized hex grids × seeds 1–3 (a builder in `DiaCellFieldBake/Testing/`; Dia tests do not depend on CoW), through the existing golden store pattern. Goldens on the real World Generation presets live with the CoW consumer (Strategic Map).
 - **Performance (Debug, ballpark):** bake time at each size. The prototype JS took 1.2 s at Small.
 
 ## Open Design Questions
 
-1. ~~Texel resolution per size.~~ Answered in Feature 3 (`ResolutionPolicy`; consumers may ask for a coarser bake, which also serves the in-game editor's low-res preview).
-2. **Does the 2D CellFieldRenderer adopt it?** Doing so would give S-1/S-2.5/S-3 debug views smooth borders, at the cost of reworking a built renderer.
+1. ~~Texel resolution per size.~~ Answered in Feature 3 (`ResolutionPolicy`; consumers may ask for a coarser bake, which also serves the low-res preview of the in-game tuning testbed (amended 2026-12-04, PD-015): there is no in-game editor; the same bake may serve the editor's 3D launch-and-attach view)).
+2. **Does the 2D CellFieldRenderer adopt it?** Doing so would give World Generation/WeatherTestbed/EcologyTestbed debug views smooth borders, at the cost of reworking a built renderer.
 
 ## Status
 

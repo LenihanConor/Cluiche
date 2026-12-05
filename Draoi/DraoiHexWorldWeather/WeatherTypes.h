@@ -1,5 +1,5 @@
 // A4 weather data types: season, per-cell fields, hand-off structs, terrain input.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-data.md (Feature 1, Draoi layer amendment)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-data.md (Feature 1, Draoi layer amendment)
 #pragma once
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

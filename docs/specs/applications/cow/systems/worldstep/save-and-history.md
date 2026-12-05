@@ -2,9 +2,9 @@
 
 **Parent:** @docs/specs/applications/cow/systems/worldstep/worldstep.md (Feature 3)
 **Status:** `Done` (2026-11-20)
-**Depends on:** World Step Features 1 and 2; DiaDeferredStep Feature 3 (`DeferredStepSaveParticipant`, `RestorePending`, drain on `OnSaveStarted`, discard on `OnLoadStarted`); A4 Feature 4, A5 Feature 4 and A1 Feature 8 for the stages' own `SerializePending` (A5 added 2026-11-17, A5 Hydrology).
+**Depends on:** World Step Features 1 and 2; DiaDeferredStep Feature 3 (`DeferredStepSaveParticipant`, `RestorePending`, drain on `OnSaveStarted`, discard on `OnLoadStarted`); DraoiHexWorldWeather Feature 4, DraoiHexWorldHydrology Feature 4 and DraoiHexWorldEcology Feature 8 for the stages' own `SerializePending` (DraoiHexWorldHydrology added 2026-11-17, DraoiHexWorldHydrology).
 **Dia amendment (AD-001, signed off 2026-11-16):** `IDeferredStep::ValidatePending(LoadContext&) const` (see Design, Validate).
-**Consumed by:** S-3.5 Feature 1 (`HistoryDriverModule` is the first listener), A4 Feature 4, A1 Feature 8.
+**Consumed by:** FullWorldTestbed Feature 1 (`HistoryDriverModule` is the first listener), DraoiHexWorldWeather Feature 4, DraoiHexWorldEcology Feature 8.
 
 ## Summary
 
@@ -24,8 +24,8 @@ Two small, load-bearing seams on the module from Feature 2:
 ## Non-Goals
 
 - The scheduler's drain, the `ISaveable`, the pending-result record (DiaDeferredStep Feature 3).
-- Stage serialization (A4 Feature 4 `SerializePending` of the working set; A5 Feature 4; A1 Feature 8). A5's `hydrology` blob follows the same stage-id tagging and the same absent-from-`order` and missing-blob rules (amended 2026-11-17, A5 Hydrology).
-- `HistoryDriverModule`'s sampling, label arithmetic and reset on bundle load (S-3.5 Feature 1).
+- Stage serialization (DraoiHexWorldWeather Feature 4 `SerializePending` of the working set; DraoiHexWorldHydrology Feature 4; DraoiHexWorldEcology Feature 8). DraoiHexWorldHydrology's `hydrology` blob follows the same stage-id tagging and the same absent-from-`order` and missing-blob rules (amended 2026-11-17, DraoiHexWorldHydrology).
+- `HistoryDriverModule`'s sampling, label arithmetic and reset on bundle load (FullWorldTestbed Feature 1).
 - Any change to E1 (`SaveLoadModule`).
 
 ## Design
@@ -66,14 +66,14 @@ A blob for a stage that is **not** in the current `order` is not a validation fa
 
 **Deserialize**, SimPU, after Validate succeeded:
 
-1. For each stage in declared order, if it has a blob call `stage.DeserializePending(ctx)` on that stage's sub-object. A blob for a stage not in `order` is skipped with exactly one Warning naming the id (a save from S-3.5 loads on S-2.5).
+1. For each stage in declared order, if it has a blob call `stage.DeserializePending(ctx)` on that stage's sub-object. A blob for a stage not in `order` is skipped with exactly one Warning naming the id (a save from FullWorldTestbed loads on WeatherTestbed).
 2. `mStepDay = step_day`; `mPendingDay = pending_day`.
 3. `chain.RestoreRan(step_day)`: a new, narrow chain method (Feature 1 amendment) that moves the chain from `Idle` to `Ran` with the given key without calling any stage, so the scheduler's `Apply()` → `chain.Commit()` is a legal sequence. It returns false (and the module logs an Error) if the chain is not `Idle` or not `AllReady()`.
 4. The participant then calls `scheduler.RestorePending(world, kickKey, applyKey)`. The step applies on the first `Tick` with `currentKey >= applyKey`.
 
 **Apply tolerance (amended 2026-11-16).** If `chain.RestoreRan` failed (a stage could not restore, or was not ready), the scheduler's restored channel still reaches its apply key and `Apply()` calls `chain.Commit()`, which returns false from `Idle`. `Apply` treats that as a no-op: Warning, no signal, no metric update.
 
-**Ordering requirement.** The pending result applies on top of committed stage state, so each stage's own committed-state participant (A4 `WeatherSaveParticipant`, A5's, A1's; A5 added 2026-11-17, A5 Hydrology) must deserialize **before** the DeferredStep participant. Participants deserialize in registration order, so `DeferredStepModule` attaches its participant after `SaveLoadModule` and after the stage modules. A test asserts it (a deliberately wrong order fails on a fake stage that checks its committed state exists).
+**Ordering requirement.** The pending result applies on top of committed stage state, so each stage's own committed-state participant (DraoiHexWorldWeather `WeatherSaveParticipant`, DraoiHexWorldHydrology's, DraoiHexWorldEcology's; DraoiHexWorldHydrology added 2026-11-17, DraoiHexWorldHydrology) must deserialize **before** the DeferredStep participant. Participants deserialize in registration order, so `DeferredStepModule` attaches its participant after `SaveLoadModule` and after the stage modules. A test asserts it (a deliberately wrong order fails on a fake stage that checks its committed state exists).
 
 If `Validate` passes but a stage's `DeserializePending` still reports failure (a corrupt body the module could not pre-check), the stage returns false through its own health and the module logs an Error and marks Failing. The load is not rolled back at that point (it cannot be, past Validate); the stage's `IsReady()` goes false so no further kicks occur.
 
@@ -81,7 +81,7 @@ If the Dia amendment is declined, the fallback is: no `ValidatePending`; the mis
 
 ### History signal
 
-A listener interface in CoW-Shared, so the module has no compile-time dependency on `HistoryDriverModule` (which S-3.5 Feature 1 builds later):
+A listener interface in CoW-Shared, so the module has no compile-time dependency on `HistoryDriverModule` (which FullWorldTestbed Feature 1 builds later):
 
 ```cpp
 namespace CoW::WorldStep {
@@ -107,7 +107,7 @@ void UnregisterListener(IStepChainListener& listener);
 - With no listener the signal is a no-op and nothing else changes.
 - `stageCount` lets a listener see a world step with a retired stage (fewer than configured).
 
-**Label rule for listeners (S-3.5 amendment).** The driver labels the sample by `stepDay` and keeps `applyKey` as the visible-at day. For the sample's band, the driver uses the band of `stepDay` (Year, Decade, Century on boundaries) and `history.band` filtering applies to that band. This replaces S-3.5's "uses the apply key, not the current tick" with "uses the step day".
+**Label rule for listeners (FullWorldTestbed amendment).** The driver labels the sample by `stepDay` and keeps `applyKey` as the visible-at day. For the sample's band, the driver uses the band of `stepDay` (Year, Decade, Century on boundaries) and `history.band` filtering applies to that band. This replaces FullWorldTestbed's "uses the apply key, not the current tick" with "uses the step day".
 
 ## Public API
 
@@ -143,12 +143,12 @@ New: `Dia/DiaDeferredStep/IStepChainListener.h`. Edited: `WorldStepModule` (`Ser
 17. A retried week's signal carries the **missed** `stepDay` and the later `applyKey`.
 18. Synchronous mode raises it inline with `applyKey == stepDay`.
 19. No listener: no-op, no allocation. Four listeners get it in registration order; a fifth `RegisterListener` returns false; a duplicate returns false.
-20a. `WorldStepModule::Apply` tolerates `chain.Commit()` returning false (a restored channel whose stage could not restore its pending result, A4 Feature 4): it logs once, raises **no** history signal, and the next kick is accepted (amended 2026-11-16).
+20a. `WorldStepModule::Apply` tolerates `chain.Commit()` returning false (a restored channel whose stage could not restore its pending result, DraoiHexWorldWeather Feature 4): it logs once, raises **no** history signal, and the next kick is accepted (amended 2026-11-16).
 20. A listener that calls back into the module trips the debug assertion (and in release the call is a no-op returning false).
 
 ## Files Touched
 
-New: `IStepChainListener.h`; `Tests/GoogleTests/CoW/WorldStep/{TestWorldStepSave,TestWorldStepHistorySignal}.cpp`. Edited: `WorldStepModule.h/.cpp`, `StepChain.h/.cpp`. **Edits to other specs on approval:** World Step Feature 1 (`RestoreRan`); World Step Feature 2 (close Open Q2; the signal is the listener interface); the system spec (public interface, History sampling section, the pending-record format, drop `HistoryDriverModule::OnStepChainApplied(key)` in favour of the listener); S-3.5 `stage-and-run-mode.md` (AC8 and the line at 119: label by `stepDay`, register as a listener); DiaDeferredStep `save-load.md` and `scheduler-core.md` (`ValidatePending`, once signed off). No Dia code is added here; the one Dia change is the amendment above.
+New: `IStepChainListener.h`; `Tests/GoogleTests/CoW/WorldStep/{TestWorldStepSave,TestWorldStepHistorySignal}.cpp`. Edited: `WorldStepModule.h/.cpp`, `StepChain.h/.cpp`. **Edits to other specs on approval:** World Step Feature 1 (`RestoreRan`); World Step Feature 2 (close Open Q2; the signal is the listener interface); the system spec (public interface, History sampling section, the pending-record format, drop `HistoryDriverModule::OnStepChainApplied(key)` in favour of the listener); FullWorldTestbed `stage-and-run-mode.md` (AC8 and the line at 119: label by `stepDay`, register as a listener); DiaDeferredStep `save-load.md` and `scheduler-core.md` (`ValidatePending`, once signed off). No Dia code is added here; the one Dia change is the amendment above.
 
 ## Binding Decisions
 
@@ -184,4 +184,4 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 ## Status
 
-**Status:** `Done` (2026-11-20; Approved 2026-11-16; the `ValidatePending` Dia amendment signed off, AD-001). Amended 2026-11-17 (A5 Hydrology): a third stage blob (`hydrology`); the rules are unchanged. Plan: [save-and-history.plan.md](save-and-history.plan.md) (written 2026-11-16, not started).
+**Status:** `Done` (2026-11-20; Approved 2026-11-16; the `ValidatePending` Dia amendment signed off, AD-001). Amended 2026-11-17 (DraoiHexWorldHydrology): a third stage blob (`hydrology`); the rules are unchanged. Plan: [save-and-history.plan.md](save-and-history.plan.md) (written 2026-11-16, not started).

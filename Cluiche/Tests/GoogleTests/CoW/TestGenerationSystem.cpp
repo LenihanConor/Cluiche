@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/worldgenerationpipeline.md (Tests 1a, 1b, 2a, 5a) and
+// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgenerationpipeline.md (Tests 1a, 1b, 2a, 5a) and
 // retry-mechanism.md (AC1, AC3). System-level checks of the retry loop through the real session and over many seeds.
 // The 100-seed sweeps are SLOW_ (run with --all); thresholds are tuning-gated: a miss is reported with numbers, not tuned.
 #include <gtest/gtest.h>

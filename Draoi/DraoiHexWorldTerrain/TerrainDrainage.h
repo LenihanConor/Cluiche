@@ -25,7 +25,7 @@
 // Flow accumulation: land cells in descending filledElevation (ties by ascending cell index) add
 // their total to their downstream land cell; ocean cells keep 0 (water arriving at the sea is the
 // sum of the accumulation of the land cells draining straight into it).
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

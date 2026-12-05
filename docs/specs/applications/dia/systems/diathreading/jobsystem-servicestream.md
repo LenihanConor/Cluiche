@@ -12,7 +12,7 @@ Enable SimPU modules to safely submit jobs to MainPU's `JobSystem` by publishing
 
 ## Problem
 
-Cross-PU `ModuleRef` isn't provided by design, and MainPU stops first during application shutdown. SimPU modules that need parallel execution (like A4's weekly weather update) cannot safely access `JobSystem` because the pool may shut down mid-frame, causing assertions in `Submit`.
+Cross-PU `ModuleRef` isn't provided by design, and MainPU stops first during application shutdown. SimPU modules that need parallel execution (like DraoiHexWorldWeather's weekly weather update) cannot safely access `JobSystem` because the pool may shut down mid-frame, causing assertions in `Submit`.
 
 ---
 
@@ -33,7 +33,7 @@ Cross-PU `ModuleRef` isn't provided by design, and MainPU stops first during app
 | AC3 | `JobSystem::TrySubmit(JobFn fn)` added — non-asserting, returns invalid `JobHandle` after `Shutdown()` | Unit test: call `TrySubmit` after `Shutdown()` → `IsValid()` returns false, no assert |
 | AC4 | `cow_main.diaapp` adds ServiceStream entry for "JobSystemService" | Inspect manifest — stream entry present with `kind: "ServiceStream"`, `payload_type: "JobSystem"`, `from: "MainPU"` |
 | AC5 | `registeredtypes.diaschema` includes `JobSystem` type | Inspect schema — `JobSystem` entry present |
-| AC6 | A4's parallel weather update can safely call `TrySubmit` from SimPU, falls back to serial if pool unavailable | Integration test: SimPU module calls `TrySubmit` via ServiceStreamReader, handles invalid handle gracefully |
+| AC6 | DraoiHexWorldWeather's parallel weather update can safely call `TrySubmit` from SimPU, falls back to serial if pool unavailable | Integration test: SimPU module calls `TrySubmit` via ServiceStreamReader, handles invalid handle gracefully |
 
 ---
 
@@ -79,7 +79,7 @@ Follows the established `KernelModule` pattern for publishing stable handles cro
 - Otherwise identical to `Submit` — enqueues job, increments counters, returns valid handle
 - **No assert** — caller is responsible for checking `IsValid()` on returned handle
 
-### Consumer Pattern (A4 Weather Example)
+### Consumer Pattern (DraoiHexWorldWeather Example)
 
 ```cpp
 ServiceStreamReader<Dia::Threading::JobSystem> mJobSystemReader{this, "JobSystemService"};

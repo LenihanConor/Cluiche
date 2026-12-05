@@ -20,7 +20,7 @@
 //
 // Site::variant = tree ordinal. Site::flags bit 0 = isMouth.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Nodes 2)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Nodes 2)
 #pragma once
 
 #include <DraoiHexWorld/Sites.h>

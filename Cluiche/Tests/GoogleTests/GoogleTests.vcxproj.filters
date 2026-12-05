@@ -343,6 +343,12 @@
     <Filter Include="Weather\TestWeatherInfluenceParameters">
       <UniqueIdentifier>{dca5ae0e-a050-4002-82a2-0f10a2dff973}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW\History">
+      <UniqueIdentifier>{2ea4cf16-b67f-4b77-8916-13a5eefe067f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="CoW\Shared\History">
+      <UniqueIdentifier>{40b3a4ac-e5c2-4e76-8b3f-bbf439c06e04}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -1924,6 +1930,18 @@
     <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.h">
       <Filter>CoW\Modules\WeatherDebug</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryLabel.h">
+      <Filter>CoW\Shared\History</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryDriverCore.h">
+      <Filter>CoW\Shared\History</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\CoW\Shared\History\HistoryWorldId.h">
+      <Filter>CoW\Shared\History</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\CoW\Modules\History\HistoryDriverModule.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Animation2D\ClipCompletionBusAdapterTests.cpp">
@@ -3384,7 +3402,7 @@
     <ClCompile Include="CoW/TestWorldGenReloadRules.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\CellHistoryModule.cpp">
+    <ClCompile Include="..\..\CluicheGameBaseline\Modules\CellHistoryModule.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerHealth.cpp">
@@ -3677,6 +3695,39 @@
     </ClCompile>
     <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp">
       <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryLabel.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryDriverCore.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryWorldId.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryLabel.cpp">
+      <Filter>CoW\Shared\History</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryDriverCore.cpp">
+      <Filter>CoW\Shared\History</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Shared\History\HistoryWorldId.cpp">
+      <Filter>CoW\Shared\History</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CoW\Modules\History\HistoryDriverModule.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryDriverModule.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryDriverIntegration.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryDriverEdges.cpp">
+      <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="CoW\History\TestHistoryDriverHealth.cpp">
+      <Filter>CoW\History</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 9: forcings, hooks A-D, capacity, expiry and region cell sets.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 34, 35, 36, 36a)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 34, 35, 36, 36a)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

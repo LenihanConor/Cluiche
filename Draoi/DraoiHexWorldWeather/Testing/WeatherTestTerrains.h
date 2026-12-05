@@ -1,5 +1,5 @@
 // A4 weather test terrains: deterministic hand-built worlds for preset and regression tests.
-// Ships with the library (no gtest dependency). Spec: docs/specs/applications/cow/systems/a4-weather/presets-and-regression.md
+// Ships with the library (no gtest dependency). Spec: docs/specs/applications/cow/systems/draoihexworldweather/presets-and-regression.md
 #pragma once
 
 #include <DraoiHexWorld/BiomeRegistry.h>

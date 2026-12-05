@@ -5,7 +5,7 @@
 <title>Perf Inspector - CluicheEditor mockup (DiaObservation profiling amendment)</title>
 <!--
   MOCKUP ONLY. Inspector tier (CluicheEditor connected to the running game over DiaDebugServer): the view costs the game nothing.
-  Synthetic data, modelled on the S-1 card investigation of 2026-11-09 (numbers are the measured ones).
+  Synthetic data, modelled on the World Generation card investigation of 2026-11-09 (numbers are the measured ones).
   Interactive:
     - click a frame on any lane to select it (breakdown + cross-thread chain update)
     - flip module switches (A/B): the timeline re-simulates without that module
@@ -55,7 +55,7 @@ svg text { fill:#a0a0a0; font:10px 'Segoe UI'; }
 <body>
 
 <div class="toolbar">
-  <span class="conn">&#9679; Connected</span><span>CoW</span><span class="dim">Debug|x64 &middot; S1WorldGenerationTestbedStage &middot; ws://localhost:9229</span>
+  <span class="conn">&#9679; Connected</span><span>CoW</span><span class="dim">Debug|x64 &middot; WorldGenTestbed &middot; ws://localhost:9229</span>
   <span class="sp"></span>
   <span class="dim">Window</span><select id="win"><option>10 s</option><option>30 s</option><option>60 s</option></select>
   <span class="dim">Trip when</span><select><option>unit &gt; 33.3 ms for 10 frames</option><option>unit &gt; 2&times; budget</option><option>module &gt; 40% of frame</option></select>
@@ -87,7 +87,7 @@ svg text { fill:#a0a0a0; font:10px 'Segoe UI'; }
 <div id="tip"></div>
 
 <script>
-// ---------- model (numbers from the 2026-11-09 S-1 investigation, Debug|x64) ----------
+// ---------- model (numbers from the 2026-11-09 World Generation investigation, Debug|x64) ----------
 const BUDGET = 33.3, N = 300, DT = 1000/30;
 const COL = { ui:'#569cd6', panel:'#c586c0', logs:'#f48771', input:'#808080', bridge:'#d7ba7d', kernel:'#6a9955',
               gen:'#4ec9b0', pack:'#ce9178', relay:'#dcdcaa', host:'#9cdcfe', stage:'#b5cea8', render:'#4fc1ff', ui3:'#c8c8c8' };
@@ -107,7 +107,7 @@ const M = [
  {id:'relay',  u:'Sim',   n:'DomainStateRelayModule',         ms:0.4, c:COL.relay, kids:[
      {id:'gjs',  n:'WorldGenDebugDomain.GetJSONState', ms:6.5, card:true}]},
  {id:'host',   u:'Sim',   n:'SimQueryHostModule',             ms:0.6, c:COL.host},
- {id:'stage',  u:'Sim',   n:'S1WorldGenerationTestbedStage',  ms:0.3, c:COL.stage},
+ {id:'stage',  u:'Sim',   n:'WorldGenTestbed',  ms:0.3, c:COL.stage},
  {id:'rend',   u:'Render',n:'CellField / UI composite',       ms:6.0, c:COL.render},
  {id:'ui3',    u:'Render',n:'Overlay 3D',                     ms:1.5, c:COL.ui3},
 ];

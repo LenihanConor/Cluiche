@@ -6,10 +6,10 @@
 **Gameplay Domains:** debug, tools
 
 **Origin:** 2026-10-19 world-sim product review. Outcome B: "debuggable … through history". Before this, history was thin and different in each system:
-- S-1 had none.
-- A4 had a 13-week step-back.
-- A1 had a ledger covering the last band only.
-- S-2.5 kept aggregate rings that were never saved.
+- World Generation had none.
+- DraoiHexWorldWeather had a 13-week step-back.
+- DraoiHexWorldEcology had a ledger covering the last band only.
+- WeatherTestbed kept aggregate rings that were never saved.
 
 **Mockup:** @docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html (timeline, snapshots, delta view)
 **Sibling:** @docs/specs/applications/dia/systems/diacelllayers/diacelllayers.md
@@ -20,7 +20,7 @@ DiaCellHistory records what happened on a cell grid over time. You can:
 - scrub back through it in the viewer
 - compare now with then, snapshot with snapshot, or run with run
 - restore a named snapshot to resume the simulation from there
-- stream it all to the World Sim Inspector
+- stream it all to the HexWorldInspector
 
 It records **DiaCellLayers** layers, so anything a system shows can also be recorded. It is generic; CoW supplies the time labels, the groupings (region, biome) and the snapshot store (E1).
 
@@ -40,8 +40,8 @@ It records **DiaCellLayers** layers, so anything a system shows can also be reco
 
 - **Deterministic re-simulation** to arbitrary ticks. Restore goes to a snapshot only.
 - **Saving the simulation state.** The game's `ISnapshotStore` does that (CoW: E1).
-- **Charts.** The World Sim Inspector draws them; in-game graphs stay the systems' own.
-- **Replaying input or bus traffic.** That is F-1 / dia-needs #1.
+- **Charts.** The HexWorldInspector draws them; in-game graphs stay the systems' own.
+- **Replaying input or bus traffic.** That is CoWTestbedHost / dia-needs #1.
 
 ## Design
 
@@ -78,7 +78,7 @@ history.Sample({ tick, "Y12 W30", SampleBand::Week });
   - `cells.snapshot.restore <name>` calls `ISnapshotStore::Restore(name)`. History is truncated after that point, with a Warning.
   - `cells.snapshot.list` and `delete` manage them.
 - **Delta view:** `cells.history.delta <layer> <A> <B>`, where A and B are each `now`, `sample:<i>` or `snapshot:<name>`. It shows B − A with the schema's diverging ramp (`ui.delta_ramp`, default `diverging.blue_red`), plus per-group deltas in the selection inspector.
-- **Run vs run:** two exported histories (report files) are compared in the World Sim Inspector, on aggregates and events. In-game compare covers one run only.
+- **Run vs run:** two exported histories (report files) are compared in the HexWorldInspector, on aggregates and events. In-game compare covers one run only.
 
 ### Export
 
@@ -88,22 +88,22 @@ history.Sample({ tick, "Y12 W30", SampleBand::Week });
 - **Queries:**
   - `cells.history.cells {layer, cells?, from, to}`: per-cell series, chunked under the 1 MB message cap
   - `cells.history.snapshot {name, layer}`
-- **File:** `cells.history.export <path>` writes `{format: "dia.cell_history", version: 1, world, schema, groups, aggregates, events, snapshots: [names], tracked}`. `schema` embeds the DiaValueSchema entries for every recorded layer and event type, so an offline file explains itself (amended 2026-10-19, T-1). `world` is the loaded world id, used for navigation gating. Per-cell data is optional (`--cells`).
-  - Headless runners (S-2.5, S-3 long-run) write the same file next to their reports, so the inspector reads live and offline data the same way.
+- **File:** `cells.history.export <path>` writes `{format: "dia.cell_history", version: 1, world, schema, groups, aggregates, events, snapshots: [names], tracked}`. `schema` embeds the DiaValueSchema entries for every recorded layer and event type, so an offline file explains itself (amended 2026-10-19, HexWorldInspector). `world` is the loaded world id, used for navigation gating. Per-cell data is optional (`--cells`).
+  - Headless runners (WeatherTestbed, EcologyTestbed long-run) write the same file next to their reports, so the inspector reads live and offline data the same way.
 
 ### CoW binding (consumer side)
 
 - **Snapshots:** `ISnapshotStore` is implemented by a small CoW adapter over E1 SaveLoad (`slot = "snapshot:<name>"`), which is tested bit-identical already.
 - **Sampling:** driven from GameSpeedController bands.
-- **Groupings:** S-1's region and biome layers.
+- **Groupings:** World Generation's region and biome layers.
 - **Event emitters:**
-  - A4: droughts, storms
-  - A3: transitions, recovery stages
-  - A1: ecology state changes, crashes
+  - DraoiHexWorldWeather: droughts, storms
+  - DraoiHexWorldEcologySuccession: transitions, recovery stages
+  - DraoiHexWorldEcology: ecology state changes, crashes
 - **What it replaces:**
-  - A4's `WeatherHistory` and step-back become a history view plus restore.
-  - S-2.5's aggregate rings become history aggregates.
-  - A1's ledger stays as the per-cell "why" for the last band (`describeCell`). A1 Open Q4 (Season deltas lost on Year ticks) is closed by recording the ledger's top causes as events per band.
+  - DraoiHexWorldWeather's `WeatherHistory` and step-back become a history view plus restore.
+  - WeatherTestbed's aggregate rings become history aggregates.
+  - DraoiHexWorldEcology's ledger stays as the per-cell "why" for the last band (`describeCell`). DraoiHexWorldEcology Open Q4 (Season deltas lost on Year ticks) is closed by recording the ledger's top causes as events per band.
 
 ### Logging and observation
 
@@ -122,7 +122,7 @@ history.Sample({ tick, "Y12 W30", SampleBand::Week });
 | 3 | Snapshots | `ISnapshotStore` (asynchronous, frame-boundary), take/restore/list/delete, quantised copies of every recorded layer in a `dia.cell_snapshot` file, history truncation or reset on restore, 16-snapshot cap | Approved | [snapshots.md](snapshots.md) |
 | 4 | Compare | Delta mode (now/sample/snapshot sides; every float layer shows B minus A through the view value source), zero-centred diverging scale, per-group change table in the inspector; no category delta in v1 | Approved | [compare.md](compare.md) |
 | 5 | Export | Topics, chunked queries, `dia.cell_history` file (base64 numeric arrays, embedded schema, world id), runner integration through one `HistoryExporter::WriteFile` | Approved | [export.md](export.md) |
-| 6 | Aggregate catch-up | `cells.history.aggregates` layer cursor, `groups` filter and `stride` (re-aggregated windows) so any request fits the 15 KB reply and T-1 can catch up live; topic and file unchanged | Done | [aggregate-catch-up.md](aggregate-catch-up.md) |
+| 6 | Aggregate catch-up | `cells.history.aggregates` layer cursor, `groups` filter and `stride` (re-aggregated windows) so any request fits the 15 KB reply and HexWorldInspector can catch up live; topic and file unchanged | Done | [aggregate-catch-up.md](aggregate-catch-up.md) |
 
 Build order: 1 → 2 → 4 → 3 → 5 → 6. Feature 1 needs DiaCellLayers Feature 1.
 
@@ -157,20 +157,20 @@ Build order: 1 → 2 → 4 → 3 → 5 → 6. Feature 1 needs DiaCellLayers Feat
   - Snapshot take and restore with a fake store, including history truncation.
   - Chunked query reassembly.
   - The export file round-trips.
-- **CoW proof (S-3):**
+- **CoW proof (EcologyTestbed):**
   1. Run 20 years at Small with 3 tracked layers.
   2. Scrub to year 5.
   3. Take "pre-drought" and force a drought.
   4. Delta view shows the expected sign.
-  5. Restore, and the A1 state hash matches the hash at the time of the take.
+  5. Restore, and the DraoiHexWorldEcology state hash matches the hash at the time of the take.
   6. The inspector shows identical aggregates live and from the export.
 - **Perf:** a sample at Large with 6 tracked and 20 aggregated layers takes ≤ 3 ms in Release.
 
 ## Resolved Decisions
 
 1. **Snapshots are files** (2026-10-19). The CoW store writes E1 save files (`out/saves/cow/snapshot_<name>.sav`), so a snapshot survives restarts and can be attached to a bug report. The per-cell copies of the recorded layers are written next to it (`snapshot_<name>.cells.json`).
-2. **Each testbed declares its default tracked layers** (2026-10-19) in its `.diastage` config (`"history": {"track": [...]}`). For S-3: `ecology.producers_total`, `ecology.group.herbivore`, `weather.precipitation` (ids from A1 and A4).
+2. **Each testbed declares its default tracked layers** (2026-10-19) in its `.diastage` config (`"history": {"track": [...]}`). For EcologyTestbed: `ecology.producers_total`, `ecology.group.herbivore`, `weather.precipitation` (ids from DraoiHexWorldEcology and DraoiHexWorldWeather).
 
 ## Status
 
-`Done` (2026-11-04, engine scope). Feature 1 (recorder and tiers) Done 2026-11-03; Feature 2 (scrub and timeline) Done 2026-11-04; Features 3 (snapshots), 4 (compare) and 5 (export) Done 2026-11-04 except their in-game panel parts, which the user deferred and re-homed to the CluicheEditor Inspector (proposed T-1 Feature 7). Release perf gates skipped by decision. Plan: [diacellhistory.plan.md](diacellhistory.plan.md); follow-ups in `docs/BACKLOG.md` Loose Ends.
+`Done` (2026-11-04, engine scope). Feature 1 (recorder and tiers) Done 2026-11-03; Feature 2 (scrub and timeline) Done 2026-11-04; Features 3 (snapshots), 4 (compare) and 5 (export) Done 2026-11-04 except their in-game panel parts, which the user deferred and re-homed to the CluicheEditor Inspector (proposed HexWorldInspector Feature 7). Release perf gates skipped by decision. Plan: [diacellhistory.plan.md](diacellhistory.plan.md); follow-ups in `docs/BACKLOG.md` Loose Ends.

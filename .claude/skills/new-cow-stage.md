@@ -10,7 +10,7 @@ agent_invocable: false
 
 Creates a new CoW testbed stage. The mechanical scaffold (module, stage manifests, main-manifest entry, `.diagame` import, catalogue, vcxproj) is `dia scaffold stage <Name> --app CoW`. This skill adds what CluicheTest's skill does not need: CoW stages are driven by the GDD, so it reads the testbed's design first.
 
-Spec: `docs/specs/applications/cow/systems/f1-harness/new-cow-stage-skill.md`. Mirrors `.claude/skills/new-cluichetest-stage.md`.
+Spec: `docs/specs/applications/cow/systems/cowtestbedhost/new-cow-stage-skill.md`. Mirrors `.claude/skills/new-cluichetest-stage.md`.
 
 ## Usage
 

@@ -12,11 +12,11 @@ Lets an editor outside the game see what the viewer shows. Over DiaDebugServer i
 - the topic **`cells.view.state`**, change-detected and rate-limited, which carries the active grid, base layer, overlays, a selection fingerprint and the history mode;
 - the queries **`cells.layer.list`**, **`cells.layer.values`**, **`cells.select.get`** and **`cells.select.stats`**.
 
-It is read-only; editors drive the viewer with the existing `cells.*` DiaAPI commands. The first consumers are T-1 (view state for its sync pill, stats for the selection) and T-2 (layer values for its cell editor).
+It is read-only; editors drive the viewer with the existing `cells.*` DiaAPI commands. The first consumers are HexWorldInspector (view state for its sync pill, stats for the selection) and HexWorldEditor (layer values for its cell editor).
 
 ## Problem
 
-The viewer lives in the game, but the editors that explain it (the World Sim Inspector, the World Data Editor) run in CluicheEditor. They need to know which layer and selection the game is showing, to fetch layer values and selection stats, and to tell when the game view no longer matches what they last sent, without every editor inventing its own protocol.
+The viewer lives in the game, but the editors that explain it (the HexWorldInspector, the HexWorldEditor) run in CluicheEditor. They need to know which layer and selection the game is showing, to fetch layer values and selection stats, and to tell when the game view no longer matches what they last sent, without every editor inventing its own protocol.
 
 ## Goals
 
@@ -32,7 +32,7 @@ The viewer lives in the game, but the editors that explain it (the World Sim Ins
 - Controlling the viewer (the `cells.layer.*`, `cells.overlay.*`, `cells.select.*` DiaAPI commands already do that).
 - History data (`cells.history.*` belongs to DiaCellHistory), though the topic reserves a field for the history mode.
 - Pushing layer values or stats on a topic.
-- Editor UI (T-1, T-2 and others consume this).
+- Editor UI (HexWorldInspector, HexWorldEditor and others consume this).
 - Authentication or access control beyond what DiaDebugServer already has.
 
 ## Architecture
@@ -80,7 +80,7 @@ mix(i) = z ^ (z >> 31)           // all arithmetic modulo 2^64
 ```
 
 - It is order-independent, and the empty selection has hash `0000000000000000`.
-- A client that knows the accepted set (T-1 after `cells.select.cells`) computes the same hash and compares it to the topic's. If they differ it can fetch the set with `cells.select.get`.
+- A client that knows the accepted set (HexWorldInspector after `cells.select.cells`) computes the same hash and compares it to the topic's. If they differ it can fetch the set with `cells.select.get`.
 - Shared test vectors (index lists and their hashes) live in `Dia/DiaCellLayers/Testing/Conformance/selection_hash.json` and are checked by both the GoogleTests and the Vitest tests.
 
 ### Publishing
@@ -136,7 +136,7 @@ mix(i) = z ^ (z >> 31)           // all arithmetic modulo 2^64
   - Each query: list, values (single chunk, multiple chunks, boundaries, versions, unknown layer), selection get (chunks, ordering), stats (default vs all, once per frame).
   - Read-only check: state before and after every query is identical.
 - **Vitest (`@dia/editor-ui`):** `selectionHash` against the shared vectors (BigInt implementation), `decodeLayerValues` against C++-produced fixtures, view-state type guards.
-- **Integration:** a stub game publishing the topic to a stub editor client; T-1's sync pill logic (Navigation spec) run against it.
+- **Integration:** a stub game publishing the topic to a stub editor client; HexWorldInspector's sync pill logic (Navigation spec) run against it.
 - **Test utilities** in `DiaCellLayers/Testing/`: fake clock, topic recorder, fixture viewer, the conformance fixtures.
 - **Perf:** the three Large-grid responses within budget.
 
@@ -163,12 +163,12 @@ No conflicts.
 | DiaDebugServer topics and queries | Transport | Done |
 | `@dia/editor-ui` (DiaEditorUI) | TypeScript helpers | Done (extended; sign-off needed) |
 | DiaCellHistory | Fills the `history` field | Draft (TBD) |
-| T-1 Features 1 and 6 | Consume the topic, stats and hash | Approved |
-| T-2 Feature 6 | Consumes `cells.layer.values` | Approved (system spec), features TBD |
+| HexWorldInspector Features 1 and 6 | Consume the topic, stats and hash | Approved |
+| HexWorldEditor Feature 6 | Consumes `cells.layer.values` | Approved (system spec), features TBD |
 
 ## Open Design Questions
 
-1. **Query latency across PUs.** Queries are answered on the viewer's PU, so a reply can take up to a frame. Follow the DiaDebugServer pattern other domains use; check the exact mechanism when planning, and confirm that a frame of latency is acceptable for T-1's sync pill.
+1. **Query latency across PUs.** Queries are answered on the viewer's PU, so a reply can take up to a frame. Follow the DiaDebugServer pattern other domains use; check the exact mechanism when planning, and confirm that a frame of latency is acceptable for HexWorldInspector's sync pill.
 2. **`history` field shape (resolved 2026-10-20, DiaCellHistory Feature 2).** `null` when no value source is installed, otherwise `{ "mode": "live" | "sample", "sample": <index or null>, "label": "<text or null>" }`, or in delta mode (DiaCellHistory Compare) `{ "mode": "delta", "a": "now" | "sample:<i>" | "snapshot:<name>", "b": "<same forms>", "scale": <number or null> }`.
 3. **Very large grids.** 1,000 cells per `cells.layer.values` chunk (amended from 196,608 by Streams Migration, to fit the 16 KB sim-hosted reply cap) means a Large grid (6,656 cells) takes 7 calls; revisit if a client needs fewer round trips.
 

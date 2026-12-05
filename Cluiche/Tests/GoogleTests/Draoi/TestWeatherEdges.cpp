@@ -1,6 +1,6 @@
 // A4 weather ca-pipeline Task 13: edge-case tests found by the AC gap audit (degenerate grids, forcing extremes,
 // lifecycle misuse that must stay safe, and long-run range checks).
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 #include <gtest/gtest.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>
@@ -259,7 +259,7 @@ TEST(WeatherEdges, ZeroWindEverywhereForAYearStaysInRangeWithNoTransport)
 }
 
 // ---- A4 weather-save Task 3: RestoreCommitted / RestoreCompleted ----------------------------------------------------
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-save.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-save.md
 namespace
 {
     using FloatArray = Dia::Core::Containers::DynamicArray<float>;

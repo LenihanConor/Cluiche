@@ -12,6 +12,7 @@ from .spec_scaffold_cmd import spec_scaffold
 from .test_scaffold_cmd import test_scaffold
 from .precommit_cmd import precommit
 from .value_reference import value_reference
+from .rename_cmd import rename
 
 
 @click.group("docs")
@@ -30,3 +31,4 @@ docs_group.add_command(spec_scaffold, "spec-scaffold")
 docs_group.add_command(test_scaffold, "test-scaffold")
 docs_group.add_command(precommit)
 docs_group.add_command(value_reference, "value-reference")
+docs_group.add_command(rename)

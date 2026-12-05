@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/timeout-failure-handling.md (AC1-AC8, Goal 5)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/timeout-failure-handling.md (AC1-AC8, Goal 5)
 // GenerationGuard (timeout and cancel checks) and the failure modes of a GenerationRun: Timeout, Unsatisfiable, Error,
 // Cancelled. Time is a fake clock advanced by the test doubles, so nothing sleeps.
 #include <gtest/gtest.h>

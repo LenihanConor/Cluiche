@@ -1,5 +1,5 @@
 // A4 weather step profile: per-pass timing of the last step.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md ("Profile")
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md ("Profile")
 #pragma once
 
 #include <cstdint>

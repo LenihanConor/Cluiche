@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md (Feature 7, AC7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7, AC7)
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldOverlayGeometry.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>

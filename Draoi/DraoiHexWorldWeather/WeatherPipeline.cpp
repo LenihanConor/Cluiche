@@ -1,5 +1,5 @@
 // A4 weather pipeline: cellular-automaton passes (solar, pressure, wind, evaporation, transport, etc).
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 // Run call tree rules: no heap allocation, no std containers, no RNG, no atomics in the simulation (the timing
 // accumulator is atomic but write-only and never read by a pass). Every ParallelFor lambda captures a
 // single reference so it stays inside std::function's small buffer.

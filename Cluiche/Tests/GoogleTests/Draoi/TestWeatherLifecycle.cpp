@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 3: grid tables and the Capture / Run / Commit / Step lifecycle (no passes yet).
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 1, 3, 4, 5 and the setup half of 6)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 1, 3, 4, 5 and the setup half of 6)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
@@ -510,7 +510,7 @@ TEST(WeatherLifecycle, FixtureParamsHoldGddDefaults)
 }
 
 // ---- A4 smoothing Task 12: three-buffer rotation, commitDay, GetPreviousSnapshot -------------------------------------
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (AC 2, 3, 4 buffer half)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (AC 2, 3, 4 buffer half)
 namespace
 {
     const float* DataOf(const WeatherFields& f) { return &f.temperature[0u]; }
@@ -616,7 +616,7 @@ TEST(WeatherLifecycle, FirstCommitAfterRestoreCommittedSetsPreviousEqualToCommit
 }
 
 // ---- A4 smoothing Feature 9 row 17: isolation from the simulation (AC 21, 31) -------------------------------------------
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (AC 21, 31)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (AC 21, 31)
 namespace
 {
     uint64_t HashFloats(uint64_t h, const FloatArray& a)

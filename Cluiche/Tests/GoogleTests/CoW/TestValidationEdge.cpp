@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (AC6 and edge cases)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (AC6 and edge cases)
 // Reachability Validator exhaustive pass: degenerate worlds, bad inputs, cost semantics, size and speed.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

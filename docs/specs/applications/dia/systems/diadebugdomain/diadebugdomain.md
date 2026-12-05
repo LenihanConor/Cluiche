@@ -5,6 +5,8 @@
 
 **Gameplay Domains:** tools, core
 
+**Amended 2026-12-04 (audit, PD-015):** planned new feature, "Debug section registry and tool descriptors" (to be specced; placement user-approved 2026-12-04): a generic registry of shared panel sections (registered once by the host, cards declare `uses`, duplicate registration rejected and logged) and a per-system tool descriptor (layers, overlays, params with sidecar ranges, tagged commands, metrics, cell-detail rows) that the in-game card, Inspector and Editor all render. Contract: @docs/research/tool_tiers_hexworld_worldsim/audit.md.
+
 ## Purpose
 
 DiaDebugDomain is the redesigned visual debugging infrastructure for the Dia engine. It extends the existing `DebugLayerManager` — which already supports per-drawer priority, stage tags, a `DebugServer` broadcast seam, and a picking seam — by adding a structured group hierarchy above the drawer layer, replacing the flat 64-entry drawer cap, replacing the ImGui console with an Ultralight HTML panel, and establishing a formal module contract. The redesign is built around four deliverables:
@@ -227,6 +229,7 @@ These 8 values are published as `DebugGroupAccents` static constants in `Dia/Dia
 | DiaXxxVisualDebugger Contract | Formal 16-AC checklist published in this spec. `dia check debugger-contract` validates module isolation (ACs 1–3), interface completeness (ACs 4–5), ImGui-free code (AC-8), JSON minimum structure (AC-10), command handler presence (ACs 11–12), and test file existence (ACs 13–14). Scale-awareness (AC-7) and palette compliance (AC-6) are verified by the mandatory test shapes (AC-15), not static analysis. | [debugger-contract.md](debugger-contract.md) | Draft |
 | Domain Migration | Migrate all 14 existing debuggers (Coord2D, Coord3D, AssetRuntime, RigidBody2D, SoftBody2D, Rig2D, IK2D, Animation2D, Mesh3D, Lighting3D, Scene2D, Geometry2D, Entity, UtilityAI) to implement `IDebugDomain`. RigidBody2D + Entity first as reference implementations. Each migration must: (a) preserve the drawer's current `stageTag` in `DebugLayerManager::Register`; (b) define the domain's extended `GetJSONState()` schema beyond the AC-10 minimum; (c) author the corresponding domain card HTML template section in `debug-panel.html`. | [domain-migration.md](domain-migration.md) | Draft |
 | Module Extraction | Extract `DiaEntitySpatialVisualDebugger` and `DiaScalarFieldVisualDebugger` from `Adaptors/` subdirectories into proper standalone module directories. Fixes module isolation violation. | [module-extraction.md](module-extraction.md) | Draft |
+| Debug section registry and tool descriptors (amended 2026-12-04, audit) | Shared sections plus per-system tool descriptors; CoW registers `world`, `clock`, `health`, `viewer`. | To be specced | Planned |
 | Console Retirement | Delete `DiaVisualDebuggerConsole` (ImGui). Remove `DrawImGui()` from `IVisualDebugger`. Occurs after all domains migrated and `DiaDebugPanel` verified. | [console-retirement.md](console-retirement.md) | Draft |
 
 ## Dependencies on Other Systems

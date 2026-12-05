@@ -328,7 +328,7 @@ Each registered thread maintains:
 ## Amendment 2026-11-09: module attribution, always-on unit timing, trip reports
 
 **Status of this amendment:** `Approved` — 2026-11-09 (with @perf-inspector.md and @perf-live-control.md). **Revised 2026-11-10** after the plan audit: subject is a 4-byte CRC value (A1), Sim timing per fixed step (A2), trip skips and no I/O on the PU thread (A3); AA10-AA12 added.
-**Why:** the S-1 panel perf investigation (docs/specs/applications/cow/systems/s1-worldgeneration/worldgen-panel.plan.md, "Perf fix") needed hand-written timers because (1) every module update uses the same scope name `module.update` with no module identity, (2) profiling and tracing default OFF, so a session had an empty `trace.jsonl` and no `profile.jsonl`, and (3) the only over-budget signal was a per-frame `pu.over_budget` log line (`ProcessingUnit.cpp`), which fed the panel's log push and kept the unit over budget (a feedback loop).
+**Why:** the World Generation panel perf investigation (docs/specs/applications/cow/systems/worldgeneration/worldgen-panel.plan.md, "Perf fix") needed hand-written timers because (1) every module update uses the same scope name `module.update` with no module identity, (2) profiling and tracing default OFF, so a session had an empty `trace.jsonl` and no `profile.jsonl`, and (3) the only over-budget signal was a per-frame `pu.over_budget` log line (`ProcessingUnit.cpp`), which fed the panel's log push and kept the unit over budget (a feedback loop).
 
 ### A1. Module-attributed scopes
 - `ScopeRecord` gains `uint32_t subject`: the CRC **value** of the module or PU instance id; zero when not set. `name` stays `module.update` / `pu.update`, so existing filters keep working. `profile.jsonl` gains a `"subject"` field holding the instance id as text (omitted when zero).
@@ -362,7 +362,7 @@ Each registered thread maintains:
 | AA4 | With profiling OFF, the per-module gauges still update | Unit test |
 | AA5 | `TripDetector`: 10 consecutive frames over budget produce exactly one trip; 1,000 frames over budget produce at most 1 trip per `minIntervalMs` and the next record states the suppressed count | Unit test with a fake clock |
 | AA6 | A trip record lists the top modules in descending mean ms and includes the last 60 frames | Unit test |
-| AA7 | A unit that is over budget for 1,000 frames writes no more than 1 `pu.trip` log line per 5 s and zero `pu.over_budget` lines | Integration test (the S-1 case: card open, Debug) |
+| AA7 | A unit that is over budget for 1,000 frames writes no more than 1 `pu.trip` log line per 5 s and zero `pu.over_budget` lines | Integration test (the World Generation case: card open, Debug) |
 | AA8 | `UnitTimingTable` costs under 0.5 us per module per frame in Release | Benchmark test (reported, not gating) |
 | AA9 | `--perf` writes `perf-summary.json` with every module of every unit, including modules that stopped before exit | Integration test |
 | AA10 | A Sim `Update()` that runs 3 fixed steps within the per-step budget raises no trip, adds 3 table entries and counts one `catchup_updates`; one with 0 steps adds no entry | Unit test |
@@ -423,7 +423,7 @@ Each registered thread maintains:
 | AB3 | With profiling on, each completed job writes one `profile_job` record; with profiling off, none | Unit test |
 | AB4 | `dia perf convert` on a recorded session produces JSON that passes a Chrome-trace schema check, with one track per thread, job flow arrows and trip instants | pytest on a fixture session |
 | AB5 | `dia perf convert` on a 200 MB `profile.jsonl` runs in bounded memory (streaming, under 500 MB peak) | pytest (reported) |
-| AB6 | Manual: the converted S-3 Ecology session loads in Perfetto and shows Sim, Main, Render and worker tracks with job arrows | Manual check recorded in notes |
+| AB6 | Manual: the converted EcologyTestbed session loads in Perfetto and shows Sim, Main, Render and worker tracks with job arrows | Manual check recorded in notes |
 
 ### Binding decisions (amendment 2026-11-12)
 | ID | Decision | How it applies |

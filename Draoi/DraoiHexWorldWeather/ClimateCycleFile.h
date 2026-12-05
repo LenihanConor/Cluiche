@@ -1,6 +1,6 @@
 #pragma once
 // A4 Climate Cycles: strict loader for climate_cycles.json (envelope cow.climate_cycles v1).
-// Spec: docs/specs/applications/cow/systems/a4-weather/climate-cycles.md ("The cycle file", AC 1-3, 5, 41)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/climate-cycles.md ("The cycle file", AC 1-3, 5, 41)
 //
 // Same shape as InfluenceKindCatalogue::Load: the caller supplies the parsed data and the parsed sidecar
 // (climate_cycles.schema.json, cow.climate_cycles value schema). Numeric ranges come from the sidecar entries

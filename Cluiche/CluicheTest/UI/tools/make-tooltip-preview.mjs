@@ -1,5 +1,5 @@
 // Builds a self-contained preview of the debug panel with the value tooltips, for the visual check against
-// docs/specs/applications/cow/systems/f3-worldassets/mockups/field-schema-tooltips.html (Feature 3, AC 15).
+// docs/specs/applications/cow/systems/draoihexworldassetbundle/mockups/field-schema-tooltips.html (Feature 3, AC 15).
 // Usage: node tools/make-tooltip-preview.mjs [outFile]
 // It copies the REAL panel page, installs a stub window.app BEFORE the page scripts, then feeds the panel contract
 // golden (domain_states_schema.json) and answers onValueSchemaGet like the C++ bridge would.

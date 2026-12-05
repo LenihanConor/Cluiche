@@ -8,16 +8,16 @@
 | Application | @docs/specs/applications/dia/dia.md | - |
 | System | @docs/specs/applications/dia/systems/diacli/diacli.md | **preserve-subfolder-deploy** |
 
-**Origin:** CoW F-3 World Assets (@docs/specs/applications/cow/systems/f3-worldassets/f3-worldassets.md) needs world-sim assets to deploy with their subfolders intact so bundle-relative paths resolve the same way in dev and deployed builds. Logged as Dia need #17 in `docs/specs/applications/cow/dia-needs.md`.  
+**Origin:** CoW DraoiHexWorldAssetBundle (@docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md) needs world-sim assets to deploy with their subfolders intact so bundle-relative paths resolve the same way in dev and deployed builds. Logged as Dia need #17 in `docs/specs/applications/cow/dia-needs.md`.  
 **Status:** `Done`
 
 ---
 
 ## Problem Statement
 
-The asset pipeline flattens deployed files to `global/<category>/` at line 50 of `layout.py`. CoW world-sim assets live under `Global/WorldGen/Baked/`, `Global/Weather/Packs/`, `Global/Ecology/Packs/`, etc. Flattening breaks bundle-relative paths like `"terrain": { "baked": "WorldGen/Baked/archipelago_s42.wld.json" }` (line 115 of `f3-worldassets.md`) because the deployed path becomes `global/misc/archipelago_s42.wld.json`, not `global/world/WorldGen/Baked/archipelago_s42.wld.json`.
+The asset pipeline flattens deployed files to `global/<category>/` at line 50 of `layout.py`. CoW world-sim assets live under `Global/WorldGen/Baked/`, `Global/Weather/Packs/`, `Global/Ecology/Packs/`, etc. Flattening breaks bundle-relative paths like `"terrain": { "baked": "WorldGen/Baked/archipelago_s42.wld.json" }` (line 115 of `draoihexworldassetbundle.md`) because the deployed path becomes `global/misc/archipelago_s42.wld.json`, not `global/world/WorldGen/Baked/archipelago_s42.wld.json`.
 
-F-3 expects records tagged `world` to preserve their source subfolder structure under `global/world/<path below Global>/`. A file at `Cluiche/Assets/CoW/Global/Ecology/Packs/lush.ecology.json` deploys to `$(OutDir)assets/global/world/Ecology/Packs/lush.ecology.json` so the `world` alias resolves `Ecology/Packs/lush.ecology.json` the same way in both dev and deployed builds.
+DraoiHexWorldAssetBundle expects records tagged `world` to preserve their source subfolder structure under `global/world/<path below Global>/`. A file at `Cluiche/Assets/CoW/Global/Ecology/Packs/lush.ecology.json` deploys to `$(OutDir)assets/global/world/Ecology/Packs/lush.ecology.json` so the `world` alias resolves `Ecology/Packs/lush.ecology.json` the same way in both dev and deployed builds.
 
 ---
 
@@ -25,11 +25,11 @@ F-3 expects records tagged `world` to preserve their source subfolder structure 
 
 `resolve_deploy_path` (line 30 of `layout.py`) checks if `"world"` is in the record's `tags`. If present, it computes the subfolder path below `Global/` from the `source_path` and deploys to `<deploy_root>/global/world/<subfolder>/<filename>` instead of applying category tag resolution.
 
-The `world` alias is registered from `.diagame` `path_aliases` as `"world": "./global/world"` (F-3 line 172). CoW's `cow.diagame` already has `path_aliases` for `root` and `ui_common`; this adds a third entry.
+The `world` alias is registered from `.diagame` `path_aliases` as `"world": "./global/world"` (DraoiHexWorldAssetBundle line 172). CoW's `cow.diagame` already has `path_aliases` for `root` and `ui_common`; this adds a third entry.
 
 ### Author protection rule
 
-F-3 Resolved Decision 3 (line 286): every world-sim asset written by the game carries `"author": "game"` in its catalogue record. The pipeline must not delete `author: game` records during `build-assets` or `deploy`. This protection belongs in the catalogue update logic (not in `layout.py`), wherever records are removed from the catalogue when source files are deleted.
+DraoiHexWorldAssetBundle Resolved Decision 3 (line 286): every world-sim asset written by the game carries `"author": "game"` in its catalogue record. The pipeline must not delete `author: game` records during `build-assets` or `deploy`. This protection belongs in the catalogue update logic (not in `layout.py`), wherever records are removed from the catalogue when source files are deleted.
 
 ---
 
@@ -98,9 +98,9 @@ def resolve_deploy_path(record: dict, context: "BuildContext") -> Path:
 
 ### Catalogue protection rule
 
-**Investigation needed:** Catalogue records are read/written by `BuildContext` from `assets.catalogue.json`. The pipeline does not have a deletion phase today; records for missing source files accumulate. If F-3's `author: game` protection needs implementation, identify where records are pruned (if anywhere) and add an `if record.get("author") == "game": continue` guard.
+**Investigation needed:** Catalogue records are read/written by `BuildContext` from `assets.catalogue.json`. The pipeline does not have a deletion phase today; records for missing source files accumulate. If DraoiHexWorldAssetBundle's `author: game` protection needs implementation, identify where records are pruned (if anywhere) and add an `if record.get("author") == "game": continue` guard.
 
-**Current finding:** The catalogue is append-only during pipeline runs. Records with missing source files are not removed. The `author: game` protection is therefore **automatic** — no code change needed. This should be verified in F-3's Feature 3 test (a pipeline run between two `save_as` calls must preserve game-authored records).
+**Current finding:** The catalogue is append-only during pipeline runs. Records with missing source files are not removed. The `author: game` protection is therefore **automatic** — no code change needed. This should be verified in DraoiHexWorldAssetBundle's Feature 3 test (a pipeline run between two `save_as` calls must preserve game-authored records).
 
 If a future cleanup command is added (e.g., `dia asset catalogue prune`), it must skip `author: game` records.
 
@@ -143,14 +143,14 @@ If a future cleanup command is added (e.g., `dia asset catalogue prune`), it mus
 | Source | Constraint |
 |--------|------------|
 | PD-009 | Authored files are source assets; generated output goes to `out/`. World-sim assets are authored, so they live under `Assets/` and deploy. |
-| AD-001 CoW sign-off | This change (Dia-tier, signed off 2026-10-19) enables CoW F-3 bundle-relative paths. |
-| F-3 Resolved Decision 1 | The `world` path alias resolves to `./global/world` at runtime. |
-| F-3 Resolved Decision 3 | Game-authored records carry `author: game`; pipeline does not delete them. |
+| AD-001 CoW sign-off | This change (Dia-tier, signed off 2026-10-19) enables CoW DraoiHexWorldAssetBundle bundle-relative paths. |
+| DraoiHexWorldAssetBundle Resolved Decision 1 | The `world` path alias resolves to `./global/world` at runtime. |
+| DraoiHexWorldAssetBundle Resolved Decision 3 | Game-authored records carry `author: game`; pipeline does not delete them. |
 
 ## Resolved Decisions (approved 2026-10-20)
 
 1. **Stage scope wins over the `world` tag.** CoW has no stage-scoped world assets yet.
-2. **A future `prune` command must skip `author: game` records.** This is recorded as a requirement for whatever spec adds pruning, and noted in F-3 Feature 4.
+2. **A future `prune` command must skip `author: game` records.** This is recorded as a requirement for whatever spec adds pruning, and noted in DraoiHexWorldAssetBundle Feature 4.
 3. **A misplaced `world` file gets a warning, not silent flattening.** A `world`-tagged record outside `Global/` still deploys to `global/world/<filename>`, but validate and build-assets warn, so the mistake is noticed (AC5).
 
 ---

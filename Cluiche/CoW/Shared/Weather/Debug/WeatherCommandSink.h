@@ -1,5 +1,5 @@
 // A4 weather debug command sinks: queued (stage queue, applies at Capture) and direct (simulation, applies immediately).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Sinks", AC 13, 17, 19)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Sinks", AC 13, 17, 19)
 #pragma once
 
 #include "WeatherCommand.h"

@@ -1,5 +1,5 @@
 // A4 WeatherRunner (Draoi::HexWorld::Weather): frozen-climate spin-up, start-week offset, cancel, and the two A5 start values.
-// Spec: docs/specs/applications/cow/systems/a4-weather/climate-cycles.md (Frozen phase; AC 28, 29, 31, 31a, 31b)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/climate-cycles.md (Frozen phase; AC 28, 29, 31, 31a, 31b)
 #include <gtest/gtest.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>

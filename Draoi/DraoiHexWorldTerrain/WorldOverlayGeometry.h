@@ -1,7 +1,7 @@
 // S-1 World Generation map view: pure overlay geometry (rivers, selection and neighbour outlines, region edges,
 // site markers).
 // No drawing here; the view host turns these into IDebugDraw calls.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md (Feature 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 #pragma once
 
 #include <DraoiHexWorldTerrain/GenerationReport.h>

@@ -3,7 +3,7 @@
 **Parent:** @docs/specs/applications/cow/systems/worldstep/worldstep.md (Feature 2)
 **Status:** `Done` (2026-11-20)
 **Depends on:** World Step Feature 1 (`StepChain`, `IStepStage`, `LoadStepChainConfig`); DiaDeferredStep Features 1, 2 and 4 (`DeferredStepScheduler`, `IStepKeySource`, `DeferredStepModule::GetScheduler()`, `SerialExecutor`); GameSpeedController's `SimulationTick` message (built); `SimQueryHostModule` with `SimHelpInfo` (built); DiaObservation pillars.
-**Consumed by:** A4 Feature 3, A5 Feature 3 and A1 Feature 7 (they call `RegisterStage`; A5 added 2026-11-17, A5 Hydrology), S-2.5, S-2.6, S-3 and S-3.5 stages (each declares an instance), Feature 3 (save delegation and history signal sit on this module).
+**Consumed by:** DraoiHexWorldWeather Feature 3, DraoiHexWorldHydrology Feature 3 and DraoiHexWorldEcology Feature 7 (they call `RegisterStage`; DraoiHexWorldHydrology added 2026-11-17, DraoiHexWorldHydrology), WeatherTestbed, HydrologyTestbed, EcologyTestbed and FullWorldTestbed stages (each declares an instance), Feature 3 (save delegation and history signal sit on this module).
 
 ## Summary
 
@@ -22,9 +22,9 @@ Save delegation and the history signal's wiring are Feature 3. This feature prov
 
 ## Non-Goals
 
-- Per-band `k`, two channels, or an incremental Century band (system Resolved Decision 1; revisit only with A1's measurement).
+- Per-band `k`, two channels, or an incremental Century band (system Resolved Decision 1; revisit only with DraoiHexWorldEcology's measurement).
 - `SerializePending`/`DeserializePending` delegation, stage-id tags and the history signal (Feature 3).
-- Stage logic (A4, A1).
+- Stage logic (DraoiHexWorldWeather, DraoiHexWorldEcology).
 - Worker cap, stall policy, scheduler internals (DiaDeferredStep).
 
 ## Design
@@ -35,7 +35,7 @@ Save delegation and the history signal's wiring are Feature 3. This feature prov
 
 ```
 manifest order (the stage .diaapp):   MessageBusHostModule … GameSpeedController
-                                      → DeferredStepModule → WorldStepModule → WeatherModule → HydrologyModule → EcologyModule (HydrologyModule added 2026-11-17, A5 Hydrology; a stage that omits a module just drops it)
+                                      → DeferredStepModule → WorldStepModule → WeatherModule → HydrologyModule → EcologyModule (HydrologyModule added 2026-11-17, DraoiHexWorldHydrology; a stage that omits a module just drops it)
 ```
 
 Reverse order on stop is what lets stage modules unregister while the scheduler is alive. `dependencies`: `DeferredStepModule`, `MessageBusHostModule`, `SimQueryHostModule`. `soft_dependencies`: `SaveLoadModule`, `HistoryDriverModule`. `dia validate manifest` must accept the type and reject a stage that lists `WorldStepModule` after the stages that register with it.
@@ -79,7 +79,7 @@ mStepDay = dayToRepresent;                       // the day this step stands for
 result = scheduler.Kick(kChannelId, /*kickKey*/ mLatestDay, /*applyKey*/ mLatestDay + k);
 ```
 
-`IDeferredStep::Capture()` (called by the scheduler inside `Kick`, on SimPU) calls `chain.Capture(mStepDay)`. A stage's `Capture(key)` therefore always receives the **day the step represents**, which equals the kick day normally and the missed day on a retry, so A1 resolves its due bands from the day it was meant for.
+`IDeferredStep::Capture()` (called by the scheduler inside `Kick`, on SimPU) calls `chain.Capture(mStepDay)`. A stage's `Capture(key)` therefore always receives the **day the step represents**, which equals the kick day normally and the missed day on a retry, so DraoiHexWorldEcology resolves its due bands from the day it was meant for.
 
 ### Retry of a missed week
 
@@ -89,7 +89,7 @@ result = scheduler.Kick(kChannelId, /*kickKey*/ mLatestDay, /*applyKey*/ mLatest
 - `apply_after_steps` is counted from the **actual kick**, so a retried step has a full `k` of slack.
 - The system spec's "skipped, not queued" rule is replaced by this one.
 
-### Live mode switch (amended 2026-11-16, S-2.5 Feature 1)
+### Live mode switch (amended 2026-11-16, WeatherTestbed Feature 1)
 
 `WorldStepModule::SetDeferred(bool)` switches between the two modes at runtime. It is **refused with a reason** while a step is in flight or a pending week exists, and otherwise takes effect before the next due week. Switching to deferred registers the `world` channel on demand (the module must already depend on `DeferredStepModule`); switching to synchronous unregisters it (idle, so nothing is drained or discarded). Committed state is unchanged by a switch. `cow.worldstep.step` takes `{"action":"kick"|"set_mode","mode":"sync"|"deferred"}`; `kick` is the existing forced kick.
 
@@ -185,7 +185,7 @@ New: `WorldStepModule.h/.cpp`; `Tests/GoogleTests/CoW/WorldStep/{TestWorldStepMo
 | DFS-002 | Caller-supplied keys, monotonic | The key is the game day from `SimulationTick`; retries use the current day as kickKey so it stays monotonic |
 | DFS-003 | A late step stalls at its apply key; the key never slips | The module never re-times an apply; retry only moves the **kick** later |
 | SD-PERF-7 | Telemetry cost budgets | Four gauges and counters, written once per applied step on SimPU; no per-cell telemetry |
-| Sim-hosted name cap (64/PU) | S-3.5's real budget risk | Exactly two names, with rollback |
+| Sim-hosted name cap (64/PU) | FullWorldTestbed's real budget risk | Exactly two names, with rollback |
 
 ## Test Plan
 
@@ -194,8 +194,8 @@ GoogleTests with a fake `SimulationTick` source, a real `DeferredStepScheduler` 
 ## Open Design Questions
 
 1. **Is the key one sim step stale?** It depends on when `SimulationTick` reaches this module relative to `DeferredStepModule::DoUpdate`. If stale, `Tick` applies a step one day late relative to the unaffected design and the oracle would still pass (both modes use the same stale key), which is exactly why this needs an explicit test rather than relying on the oracle. Fallback: read the day from GameSpeedController state by `ModuleRef`. Decide on the evidence of the first plan task.
-2. ~~**What day does the history signal carry for a retried step?**~~ **Resolved 2026-11-16 (Feature 3):** the signal carries both `applyKey` and `stepDay`, and the driver labels by `stepDay`. Original question: The signal carries the **apply key** (system spec). For a retried step the apply key is `retry day + k`, so the history label drifts by the delay and `HistoryDriverModule`'s label arithmetic (S-3.5 Feature 1) must treat the key as "the day this snapshot became visible", not "the game week represented". That is consistent with its stated purpose (match the readable state) but the S-3.5 spec says labels come from the key. Confirm in Feature 3 and S-3.5, or pass `mStepDay` as well.
-3. **Is Degraded the right health for a retired stage?** On stages that deliberately end a layer early (S-3 Controlled drops weather) a retired stage should be silent. The module cannot tell deliberate from accidental. Current rule: Degraded with an Info log. If that proves noisy in S-3.5, make retirement silent and keep Failing for missing only.
+2. ~~**What day does the history signal carry for a retried step?**~~ **Resolved 2026-11-16 (Feature 3):** the signal carries both `applyKey` and `stepDay`, and the driver labels by `stepDay`. Original question: The signal carries the **apply key** (system spec). For a retried step the apply key is `retry day + k`, so the history label drifts by the delay and `HistoryDriverModule`'s label arithmetic (FullWorldTestbed Feature 1) must treat the key as "the day this snapshot became visible", not "the game week represented". That is consistent with its stated purpose (match the readable state) but the FullWorldTestbed spec says labels come from the key. Confirm in Feature 3 and FullWorldTestbed, or pass `mStepDay` as well.
+3. **Is Degraded the right health for a retired stage?** On stages that deliberately end a layer early (EcologyTestbed Controlled drops weather) a retired stage should be silent. The module cannot tell deliberate from accidental. Current rule: Degraded with an Info log. If that proves noisy in FullWorldTestbed, make retirement silent and keep Failing for missing only.
 
 ## Gap-pass amendments (2026-11-16)
 
@@ -213,4 +213,4 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 ## Status
 
-**Status:** `Done` (2026-11-20). Approved 2026-11-16. Amended 2026-11-17 (A5 Hydrology): three stage ids in `order`; the k/slack estimate must be re-measured with A5 in (A5's step cost is report-only). The estimate text lives in the system spec's Cadence section. Plan: [module-and-cadence.plan.md](module-and-cadence.plan.md) (written 2026-11-16, not started).
+**Status:** `Done` (2026-11-20). Approved 2026-11-16. Amended 2026-11-17 (DraoiHexWorldHydrology): three stage ids in `order`; the k/slack estimate must be re-measured with DraoiHexWorldHydrology in (DraoiHexWorldHydrology's step cost is report-only). The estimate text lives in the system spec's Cadence section. Plan: [module-and-cadence.plan.md](module-and-cadence.plan.md) (written 2026-11-16, not started).

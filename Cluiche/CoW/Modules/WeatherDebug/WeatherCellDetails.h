@@ -1,7 +1,7 @@
 // A4 weather-debug Task 13: the per-cell detail provider for the Selection Inspector. Drives ExplainCell (pure) and turns
 // its CellExplanation into rows. Registered with CellLayerRegistry::Details(); gating ("exactly one cell selected") is the
 // caller's (ShouldRunProviders). SimPU (the registry owner's PU) only.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md (Feature 5, Per-cell detail rows)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md (Feature 5, Per-cell detail rows)
 #pragma once
 
 #include <DiaCellLayers/CellLayerRegistry.h>

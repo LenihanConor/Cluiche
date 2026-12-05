@@ -1,6 +1,6 @@
 // A4 weather-debug Task 11: registers the ten weather cell layers (eight scalar sim fields plus the two wind
 // components) with a CellLayerRegistry and owns their bindings. Registry owner PU only (SimPU).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md (Feature 5, Layers)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md (Feature 5, Layers)
 #pragma once
 
 #include <DiaCellLayers/CellLayerRegistry.h>

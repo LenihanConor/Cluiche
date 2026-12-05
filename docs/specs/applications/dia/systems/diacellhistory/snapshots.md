@@ -158,7 +158,7 @@ Game systems are restored by the store, in the order the game defines (CoW: E1, 
   - The snapshot query and the meta field.
 - **Test utilities** in `DiaCellHistory/Testing/`: a fake store with scripted success or failure and a recorded callback, a temp-folder helper, a recorder pre-filled with fixture samples.
 - **Perf:** capture of 64 layers at Large.
-- **CoW proof (S-3, from the system spec):** take "pre-drought", force a drought, restore, and the A1 state hash matches the hash at the time of the take.
+- **CoW proof (EcologyTestbed, from the system spec):** take "pre-drought", force a drought, restore, and the DraoiHexWorldEcology state hash matches the hash at the time of the take.
 
 ## Binding Decisions
 
@@ -198,4 +198,4 @@ _None remaining._
 
 ## Status
 
-`Done` (2026-11-04, engine scope). Plan: [snapshots.plan.md](snapshots.plan.md). **Not built (deferred by the user, re-homed to T-1 Feature 7):** the in-game panel snapshot list and controls. The CoW `ISnapshotStore` adapter over E1 is a separate consumer task.
+`Done` (2026-11-04, engine scope). Plan: [snapshots.plan.md](snapshots.plan.md). **Not built (deferred by the user, re-homed to HexWorldInspector Feature 7):** the in-game panel snapshot list and controls. The CoW `ISnapshotStore` adapter over E1 is a separate consumer task.

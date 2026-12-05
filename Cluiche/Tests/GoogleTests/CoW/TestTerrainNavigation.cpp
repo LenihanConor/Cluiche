@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (Placeholder Profile)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (Placeholder Profile)
 // TerrainNavigationTable and TerrainTableNavigationProfile: the S-1 default navigation profile.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainTableNavigationProfile.h>

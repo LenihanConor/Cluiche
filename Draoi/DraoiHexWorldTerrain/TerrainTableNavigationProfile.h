@@ -6,7 +6,7 @@
 //
 // The table is read once from the bound TerrainRules (sidecar maps terrain.passable and terrain.cost); there is no
 // separate navigation file. Cost is whatever the sidecar range allows.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (Placeholder Profile)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (Placeholder Profile)
 #pragma once
 
 #include "TerrainRules.h"

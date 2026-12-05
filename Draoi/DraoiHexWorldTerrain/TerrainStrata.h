@@ -26,7 +26,7 @@
 //     on the main landmass at coast distance >= its min_coast_depth, the middle one elsewhere (t1 = end cut 1, t2 = the
 //     last cut). The depth value comes from the stratum table, not from TerrainRules.
 // Free functions over arrays so tests can use hand-built grids.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

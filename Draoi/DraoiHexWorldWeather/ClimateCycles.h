@@ -1,6 +1,6 @@
 #pragma once
 // A4 Climate Cycles: data types of the cycle catalogue (climate_cycles.json).
-// Spec: docs/specs/applications/cow/systems/a4-weather/climate-cycles.md (Public API)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/climate-cycles.md (Public API)
 
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

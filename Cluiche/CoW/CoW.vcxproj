@@ -40,7 +40,7 @@
     <ClCompile Include="Modules\F2Harness\F2TestRunnerDebugDomain.cpp" />
     <ClCompile Include="Modules\Plumbing\SnapshotStoreAdapter.cpp" />
     <ClCompile Include="Modules\WorldGen\WorldGenerationModule.cpp" />
-    <ClCompile Include="Modules\WorldGen\S1WorldGenerationTestbedStageModule.cpp" />
+    <ClCompile Include="Modules\WorldGen\WorldGenTestbedModule.cpp" />
     <ClCompile Include="Modules\WorldGen\WorldGenDebugDomain.cpp" />
     <ClCompile Include="Shared\WorldGeneration\WorldCameraController.cpp" />
     <ClCompile Include="Modules\WorldGen\WorldGenViewHost.cpp" />
@@ -75,6 +75,10 @@
     <ClCompile Include="Modules\WeatherDebug\WeatherMetrics.cpp" />
     <ClCompile Include="Modules\WeatherDebug\WeatherDebugDomain.cpp" />
     <ClCompile Include="Modules\Weather\WeatherInfluenceCommands.cpp" />
+    <ClCompile Include="Shared\History\HistoryLabel.cpp" />
+    <ClCompile Include="Shared\History\HistoryDriverCore.cpp" />
+    <ClCompile Include="Shared\History\HistoryWorldId.cpp" />
+    <ClCompile Include="Modules\History\HistoryDriverModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -95,7 +99,7 @@
     <ClInclude Include="Modules\WorldGen\WorldGenerationMessages.h" />
     <ClInclude Include="Modules\Plumbing\SnapshotStoreAdapter.h" />
     <ClInclude Include="Modules\WorldGen\WorldGenerationModule.h" />
-    <ClInclude Include="Modules\WorldGen\S1WorldGenerationTestbedStageModule.h" />
+    <ClInclude Include="Modules\WorldGen\WorldGenTestbedModule.h" />
     <ClInclude Include="Modules\WorldGen\WorldGenDebugDomain.h" />
     <ClInclude Include="Shared\WorldGeneration\WorldCameraController.h" />
     <ClInclude Include="Modules\WorldGen\IWorldGenView.h" />
@@ -156,6 +160,10 @@
     <ClInclude Include="Modules\WeatherDebug\WeatherMetrics.h" />
     <ClInclude Include="Modules\WeatherDebug\WeatherDebugDomain.h" />
     <ClInclude Include="Modules\Weather\WeatherInfluenceCommands.h" />
+    <ClInclude Include="Shared\History\HistoryLabel.h" />
+    <ClInclude Include="Shared\History\HistoryDriverCore.h" />
+    <ClInclude Include="Shared\History\HistoryWorldId.h" />
+    <ClInclude Include="Modules\History\HistoryDriverModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

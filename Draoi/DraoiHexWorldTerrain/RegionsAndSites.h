@@ -14,7 +14,7 @@
 // the kind id), the failing placer is recorded in the report, later placers do not run and the failed placer's
 // partial sites are discarded.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/LayoutCheck.h>

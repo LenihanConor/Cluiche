@@ -149,7 +149,7 @@ def spec_scaffold(spec_type: str, name: str, app: str, parent_system: str,
     Examples:
         dia docs spec-scaffold feature camera3d-types --parent DiaCamera3D
         dia docs spec-scaffold system DiaCamera3D
-        dia docs spec-scaffold feature bus-recorder --app cow --parent f1-harness
+        dia docs spec-scaffold feature bus-recorder --app cow --parent cowtestbedhost
     """
     repo_root = find_repo_root(__file__)
 

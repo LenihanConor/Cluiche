@@ -3,7 +3,7 @@
 **Status:** Done
 **Application:** CluicheEditor
 **System:** CluicheEditor Plugin Browser
-**Origin:** 2026-10-19 world-sim product review. The CoW World Data Editor and World Sim Inspector are the first editor plugins that belong to one game.
+**Origin:** 2026-10-19 world-sim product review. The CoW HexWorldEditor and HexWorldInspector are the first editor plugins that belong to one game.
 
 ## Parent Specs
 
@@ -13,7 +13,7 @@
 
 ## Summary
 
-Some editor plugins belong to one game. CoW's World Data Editor and World Sim Inspector make no sense in a CluicheTest workspace. This feature lets a game's `.diagame` name its own editor manifest. The plugins in that manifest are **game-scoped**: they exist in the editor only while that `.diagame` is loaded.
+Some editor plugins belong to one game. CoW's HexWorldEditor and HexWorldInspector make no sense in a CluicheTest workspace. This feature lets a game's `.diagame` name its own editor manifest. The plugins in that manifest are **game-scoped**: they exist in the editor only while that `.diagame` is loaded.
 
 Generic Dia editors and inspectors (Scene Editor, Entity Inspector, Asset Catalogue Editor, Scalar Field Inspector and so on) are **not** game-scoped. They stay available in every game (user decision 2026-10-19).
 
@@ -56,8 +56,8 @@ Generic Dia editors and inspectors (Scene Editor, Entity Inspector, Asset Catalo
   "editor": {
     "enabled": true,
     "plugins": [
-      { "type": "CoWWorldDataEditor" },
-      { "type": "CoWWorldSimInspector" }
+      { "type": "HexWorldEditor" },
+      { "type": "HexWorldInspector" }
     ]
   }
 }
@@ -74,7 +74,7 @@ Every registry entry already has a `manifestId`; empty means built-in. This feat
 |---|---|---|
 | Built-in / Dia module (no manifest) | Home, Scene Editor, Scalar Field Inspector | Always |
 | `.cluicheproj` manifest | today's project manifests | As today. SCPB-002 still applies: the Plugin Browser hides it, nothing else changes |
-| `.diagame` manifest (**game-scoped**) | `CoWWorldSimInspector` | Only while that `.diagame` is loaded |
+| `.diagame` manifest (**game-scoped**) | `HexWorldInspector` | Only while that `.diagame` is loaded |
 
 - **One registration path.** A plugin type listed in any `.diagame` manifest is game-scoped. Its factory still self-registers (`REGISTER_EDITOR_PLUGIN`), and the registry marks it game-scoped when the manifest is read. No code macro names a game; the data decides.
 - **Both origins.** If a type appears in both a `.cluicheproj` manifest and a `.diagame` manifest, the `.diagame` wins: it is game-scoped.
@@ -86,7 +86,7 @@ Every registry entry already has a `manifestId`; empty means built-in. This feat
   1. Closes any open game-scoped plugin that is now out of scope (`OnUnload` is called and its layout slot is kept as empty).
   2. Logs `[EDITOR] INFO closing <type> (out of scope: <game>)`.
 - **Creating a plugin:** `PluginLoaderModule` refuses to create an out-of-scope game-scoped plugin from a layout, `.memory.json` or the palette. It logs one Info line and skips the entry.
-- **`open_asset`:** game-scoped plugins register their asset-type routes in `OnLoad` and remove them in `OnUnload`. So `open_asset lush.ecology.json` routes to the CoW World Data Editor only while CoW is loaded; otherwise it falls back to the OS default app.
+- **`open_asset`:** game-scoped plugins register their asset-type routes in `OnLoad` and remove them in `OnUnload`. So `open_asset lush.ecology.json` routes to the CoW HexWorldEditor only while CoW is loaded; otherwise it falls back to the OS default app.
 - **Plugin Browser:** the C++-side list (SCPB-001) leaves out out-of-scope game-scoped plugins entirely.
 - **Live connection:** when a game connects and reports its `diagame_path`, that path loads through the same `LoadDiagameProject` call, so connecting a running CoW makes CoW's plugins available.
 
@@ -104,7 +104,7 @@ Every registry entry already has a `manifestId`; empty means built-in. This feat
 
 | # | Criterion |
 |---|---|
-| AC1 | With `cow.diagame` loaded, `CoWWorldSimInspector` is listed in the Plugin Browser and can be opened |
+| AC1 | With `cow.diagame` loaded, `HexWorldInspector` is listed in the Plugin Browser and can be opened |
 | AC2 | With `cluichetest.diagame` loaded or no game loaded, CoW plugins are not listed, not openable from the palette, and a saved layout naming one opens without it (one Info log line) |
 | AC3 | Switching from CoW to CluicheTest closes open CoW plugins and logs each closure |
 | AC4 | `open_asset` on a CoW asset type routes to the CoW editor only while CoW is loaded |

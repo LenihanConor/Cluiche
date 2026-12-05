@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/timeout-failure-handling.md (Goal 5a, per-frame state machine),
+// Spec: docs/specs/applications/cow/systems/worldgeneration/timeout-failure-handling.md (Goal 5a, per-frame state machine),
 //       retry-mechanism.md (AC7)
 // WorldGenSession: a Regenerate steps one attempt per Tick, Cancel, timeout, error, and the previous world surviving
 // every failed generation.

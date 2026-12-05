@@ -131,7 +131,7 @@ CellField's only shipped caller is the DiaCellLayers viewer (@docs/specs/applica
 ### Q3: Derivative-based hillshade quality (spec Open Question 3)
 **Resolution:** Ship derivative-based (`dFdx`/`dFdy`) in Step 1; assess quality at AC14 and AC7.
 
-**Evidence:** Fragment shader can compute slope normal from `dFdx(elevation)` and `dFdy(elevation)` scaled by world-units-per-pixel, then `dot(normal, lightDir)` for shading. Known limitation: constant per 2×2 quad, may look faceted at high zoom. If AC14 golden or S-1's view shows unacceptable quality, upgrade to per-vertex normals (shader change only, no API impact). AC3 gate confirms the upgrade doesn't break Step 1 behaviour.
+**Evidence:** Fragment shader can compute slope normal from `dFdx(elevation)` and `dFdy(elevation)` scaled by world-units-per-pixel, then `dot(normal, lightDir)` for shading. Known limitation: constant per 2×2 quad, may look faceted at high zoom. If AC14 golden or World Generation's view shows unacceptable quality, upgrade to per-vertex normals (shader change only, no API impact). AC3 gate confirms the upgrade doesn't break Step 1 behaviour.
 
 ### Q4: R32F fragment fetch vs vertex fetch (spec Open Question 1)
 **Resolution:** Fragment-fetch (sample value texture in fragment shader) for Step 1.
@@ -197,7 +197,7 @@ Behaviours pinned that may deserve a decision: `hillshadeStrength` > 1 is accept
 
 ## Step 2 (Later)
 
-Step 2 tasks (after S-1's view works, before A4 needs them):
+Step 2 tasks (after World Generation's view works, before DraoiHexWorldWeather needs them):
 - **Smooth shading:** per-layer `shading` field (Flat/Smooth), shader uses four-cell weights for Smooth, category layers stay Flat.
 - **Layer stacking and opacity:** raise cap from 1 to 8 requests per frame, draw in array order with `opacity` alpha blending.
 - **State blend:** keep two value textures per layer (previous/current), swap on `Update`, shader interpolates values at `stateBlend` factor before colour lookup. Category layers ignore factor.

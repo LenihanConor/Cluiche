@@ -236,7 +236,7 @@ body {
 .dtick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: #f5a623; opacity: 0.6; pointer-events: none; }
 .pack-marker { flex-shrink: 0; font-size: 8px; padding: 0 4px; background: #2a2510; border: 1px solid #4a4520; color: #f5a623; }
 
-/* Value info icon + tooltip (DiaValueSchema F3; mockup f3-worldassets/mockups/field-schema-tooltips.html) */
+/* Value info icon + tooltip (DiaValueSchema F3; mockup draoihexworldassetbundle/mockups/field-schema-tooltips.html) */
 .info-icon {
   width: 12px; height: 12px; flex-shrink: 0;
   border: 1px solid #3a3a3a; border-radius: 50%;
@@ -649,7 +649,7 @@ body {
 .st-hdr .st-cell { color: #383838; font-weight: 700; }
 .st-row .st-cell { color: #5a5a5a; }
 
-/* ── S-1 World Generation card (mockup: docs/specs/applications/cow/systems/s1-worldgeneration/s1-editor-mockup.html) ── */
+/* ── S-1 World Generation card (mockup: docs/specs/applications/cow/systems/worldgeneration/worldgeneration-editor-mockup.html) ── */
 .wg { margin: 2px -2px 0 -2px; font-size: 11px; color: #d4d4d4; }
 .wg-sec { border-bottom: 1px solid #2a2a2a; }
 .wg-sec > .wg-sh { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: #1c1c1c; color: #9a9a9a; font-size: 10px; letter-spacing: 1.5px; font-weight: 700; cursor: pointer; }
@@ -1564,8 +1564,8 @@ function formatValue(v, decimals) {
 }
 
 // ── S-1 World Generation card (WorldGenDebugDomain) ───────────────────────
-// State JSON contract: docs/specs/applications/cow/systems/s1-worldgeneration/worldgen-panel.plan.md
-// ("State JSON contract"). Mockup: s1-editor-mockup.html. The card only sends commands (setScale, setSeed,
+// State JSON contract: docs/specs/applications/cow/systems/worldgeneration/worldgen-panel.plan.md
+// ("State JSON contract"). Mockup: worldgeneration-editor-mockup.html. The card only sends commands (setScale, setSeed,
 // regenerate, setSize, presetLoad, presetSave, selectCell, clearCell, setColourMode, toggle); the domain owns
 // all state. Hold rules: a dragged slider (ui.activeSlider), a focused/dirty/just-changed input is never
 // overwritten by the per-frame state push. VIEW: grouped layer picker (view.layers), legend (view.legend, every frame),

@@ -201,7 +201,7 @@ namespace Dia::CellFieldBake {
     - A null argument returns `NullArg`.
     - It performs the reads on the calling thread.
 13. **Topology seam.** A test `ITexelOwner` (a square grid) bakes without any hex code in the path. Only `HexFlatTopOddQOwner` is hex-specific.
-14. **Parity with the prototype.** On the S-1 continental seed 1 Small world, the C++ bake's primary-class and margin fields match the prototype's visually. The user signs off a side-by-side capture. The result then becomes the golden.
+14. **Parity with the prototype.** On the World Generation continental seed 1 Small world, the C++ bake's primary-class and margin fields match the prototype's visually. The user signs off a side-by-side capture. The result then becomes the golden.
 15. **Observability.** A log on channel `CFB`: an Info line per bake with size and milliseconds, an Error for every rejection. A `DIA_PROFILE_SCOPE` around `Bake` and `BakeRegion`. Metrics `cfb.bake_ms` (last bake) and `cfb.bake_bytes` (last output size).
 16. **WarpedPoint.** `WarpedPoint` returns exactly the point step 1 used, checked by re-deriving the owner and class of 1,000 random texels from it.
 
@@ -243,4 +243,4 @@ namespace Dia::CellFieldBake {
 | 10 | Hex-border test and square-grid seam test | AC 9, 13 | Not Started | sonnet | |
 | 11 | `GatherFromRegistry` adapter | AC 12 | Not Started | sonnet | needs DiaCellLayers dependency in the vcxproj |
 | 12 | Observability: log channel, scope, metric | AC 15 | Not Started | haiku | |
-| 13 | S-1 golden + prototype parity capture | AC 14 | Not Started | sonnet | user signs off the side-by-side |
+| 13 | World Generation golden + prototype parity capture | AC 14 | Not Started | sonnet | user signs off the side-by-side |

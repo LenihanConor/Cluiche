@@ -1,6 +1,6 @@
 #pragma once
 // A4 weather influence: per-cell influence state from passes, committed on step completion.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-influence.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DiaCore/CRC/StringCRC.h>

@@ -6,7 +6,7 @@
 // Writable worlds live in the out worlds directory (the host chooses the directory); an optional read-only
 // deployed directory is searched second on read.
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC7, Default file paths)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC7, Default file paths)
 #pragma once
 
 #include <DraoiHexWorldTerrain/WorldJson.h>

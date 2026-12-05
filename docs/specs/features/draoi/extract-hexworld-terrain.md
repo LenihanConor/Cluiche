@@ -1,4 +1,4 @@
-# Feature Spec: Extract DraoiHexWorldTerrain (S-1 generator)
+# Feature Spec: Extract DraoiHexWorldTerrain (World Generation generator)
 
 **Parent:** @docs/specs/applications/draoi/draoi.md (extraction order step (e), part 2)
 **Status:** `Done` (2026-11-22)
@@ -7,7 +7,7 @@
 **Depends on / ordering:** Strata -> core -> terrain -> GameSpeed. The Strata feature (@docs/specs/features/draoi/generic-strata.md, Approved 2026-11-21, not yet built) lands first (`TerrainDepthZones` becomes `TerrainStrata` with the `IStrataAssigner` seam, stays in this package); then @docs/specs/features/draoi/extract-hexworld-core.md must be Done; this spec is third; @docs/specs/features/draoi/extract-draoigamespeed.md is last.
 
 ## Summary
-Move the S-1 world generator (terrain, biome classification, regions, sites, session, JSON/files) into a Draoi package `DraoiHexWorldTerrain` that depends only on `DraoiHexWorld` core and Dia. CoW keeps content and view code. Behaviour-preserving; goldens byte-identical.
+Move the World Generation world generator (terrain, biome classification, regions, sites, session, JSON/files) into a Draoi package `DraoiHexWorldTerrain` that depends only on `DraoiHexWorld` core and Dia. CoW keeps content and view code. Behaviour-preserving; goldens byte-identical.
 
 **Admission test (decided 2026-11-21, see Binding Decisions):** one real consumer today (CoW, with its editor/viewer); the user is building a second game and the generator is already being made generic, so it is extracted now. Weather/Hydrology/Ecology do **not** depend on it (core only), so they do not count as consumers. Extract what exists; no speculative API.
 

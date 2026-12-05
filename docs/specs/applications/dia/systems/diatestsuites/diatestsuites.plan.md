@@ -8,7 +8,7 @@ System-level tracker. Each row is a feature spec with its own plan; the detailed
 ## Build order
 
 ```
-F1 multi-suite runner ──► F2 tasks 0-5 (baseline, main lib, peel Core/Draoi/CoW/Cluiche) ──► F3 Dia-owned fixtures ──► F2 tasks 6-7 (rename → DiaTests, close-out)
+F1 multi-suite runner ──► F2 tasks 0-4 (baseline, main lib, peel Draoi/CoW/Cluiche) ──► F3 Dia-owned fixtures ──► F2 tasks 5-6 (rename → DiaTests, close-out)
                      └──► F4 boundary rules (tasks 1-4 any time after F1; task 5 proof after F2+F3)
                      └──► F5 filter routing (after F2 task 2, once there are two exes)
 F6 workflow text: last
@@ -27,6 +27,15 @@ F6 workflow text: last
 - F1 is Python: pytest with fake exes and fixture `pipeline.toml` files proves the multi-suite behaviour. There is **one** real full `dia run googletest` at the end of F1, not per task.
 - F2's per-step proof is a `--gtest_list_tests` set comparison (seconds) plus one sharded full run per step. Release builds of all exes run once, at F2 close-out.
 - No sanitizer run in any plan (it runs only on request). F1 proves the sanitizer loop with pytest only.
+
+## Carried tasks for the Feature 2 plan
+
+Decisions already made that must become rows when the Feature 2 plan is written (placement is in [placement.md](placement.md)). Seeded here so they are not lost; none is started.
+
+| Carried task | Where | Why | Model |
+|---|---|---|---|
+| **Lift the DiaCellLayers pointer-queue test helpers into Dia.** Move `CellLayersPointerQueue.h` and `CellLayersHoverOverride.h` from `Cluiche/CluicheTest/Modules/TestStages/` to `Dia/DiaCellLayers/Testing/` (both include only Dia headers). Repoint `CellLayersViewerTestStageModule.h` and the CluicheTest tests that use them (`CellLayersHoverOverrideTests`, `CellLayersPointerQueueTests`) | Peel CluicheTests step (F2 task 4), before the Dia-named files are placed | Standing test-utilities rule: helpers ship in `<Module>/Testing/`. Frees `DiaCellLayers/TestCellLayersIntegrationWire.cpp` to stay in `DiaTests` (CluicheTests 55 → 54, DiaTests 916 → 917). Check whether the two CluicheTest-folder tests that cover these helpers then belong in `DiaTests` too | sonnet |
+| Decide the other two DiaCellLayers tests that use the queue | Same step | They stay in `CluicheTests` after the lift: `TestCellLayersIntegrationStreams` needs Baseline modules (`DebugServerHostModule`, `DomainStateBridgeModule`), and `TestCommandHelp` needs the CluicheTest-only `SimEchoTestModule`. Only lift `SimEchoTestModule` too if a second consumer appears | — |
 
 ## Features
 

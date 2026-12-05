@@ -15,11 +15,11 @@ This feature adds four generic, deterministic grid searches to DiaPathfinding, o
 
 A `HexNeighbours` adapter runs them on `HexTopology`. A caller-supplied neighbour source runs them on other graphs, such as a river flow tree.
 
-S-1 migrates all nine of its hand-written searches onto these helpers, with bit-identical goldens. The World-Sim Kit's derived `distance` and `upstream` fields, A1's `edge_distance` and A5's basin work use them from the start.
+World Generation migrates all nine of its hand-written searches onto these helpers, with bit-identical goldens. The World-Sim Kit's derived `distance` and `upstream` fields, DraoiHexWorldEcology's `edge_distance` and DraoiHexWorldHydrology's basin work use them from the start.
 
 ## Problem
 
-S-1 has nine hand-written searches over `HexTopology`:
+World Generation has nine hand-written searches over `HexTopology`:
 
 | Kind | Where |
 |---|---|
@@ -29,19 +29,19 @@ S-1 has nine hand-written searches over `HexTopology`:
 | Multi-source Dijkstra | `TerrainDepthZones.cpp:63` (double cost), `NavigationQuery.cpp:86` (float cost, early exit, `prev`), `RegionPartition.cpp:276` (seed-labelled, capped, two-phase floor) |
 | Priority flood | `TerrainDrainage.cpp:72` |
 
-A1, A5 and the World-Sim Kit each need more searches. DiaFlowField doesn't fit: it is single-goal and outputs directions only.
+DraoiHexWorldEcology, DraoiHexWorldHydrology and the World-Sim Kit each need more searches. DiaFlowField doesn't fit: it is single-goal and outputs directions only.
 
 ## Goals
 
 1. One tested implementation of each search, with a documented, deterministic order.
 2. Works on hex neighbours and on caller-defined graphs, with zero overhead (a concept, PD-001).
-3. Every S-1 search migrates with **bit-identical** results.
+3. Every World Generation search migrates with **bit-identical** results.
 
 ## Non-Goals
 
 - A* / `FindPath` changes. `PathfindingSystem`.
 - Flow fields (DiaFlowField).
-- Changing any S-1 algorithm's behaviour.
+- Changing any World Generation algorithm's behaviour.
 - Making the searches multi-threaded. Each helper runs on the calling thread.
 
 ## Design (`Dia/DiaPathfinding/GridSearch.h`, `GridSearchScratch.h`)
@@ -97,12 +97,12 @@ namespace Dia::Pathfinding {
 }
 ```
 
-- **Determinism.** Every helper documents its visit and tie order, and that order matches today's S-1 code: neighbour direction order 0..5, then `(cost, cell index)` or `(level, filled, cell)` heap orders. Results are bit-identical across runs and builds. `Cost` is a template parameter, so a `double` caller (depth zones) and a `float` caller (navigation, regions) keep their own arithmetic.
+- **Determinism.** Every helper documents its visit and tie order, and that order matches today's World Generation code: neighbour direction order 0..5, then `(cost, cell index)` or `(level, filled, cell)` heap orders. Results are bit-identical across runs and builds. `Cost` is a template parameter, so a `double` caller (depth zones) and a `float` caller (navigation, regions) keep their own arithmetic.
 - **Memory.** `GridSearchScratch` owns the queues, buckets and heaps as Dia containers, reused across calls, so there is no per-call allocation once warm. Outputs are caller-owned arrays.
 - **PD-004.** Pointers and counts in the API; no STL in public headers. The heap is a Dia-owned binary heap over a `DynamicArray`.
 - **Testing helpers** (PD-009). `DiaPathfinding/Testing/GridSearchTestGrids.h` provides small hand-built hex grids with known answers, and a `ChainGraph` / `TreeGraph` for non-hex neighbour sources.
 
-### S-1 migration
+### World Generation migration
 
 | Call site | Helper |
 |---|---|
@@ -133,12 +133,12 @@ namespace Dia::Pathfinding {
    - The settle hook works: `Skip` drops an entry; `Park` holds it; `ResumeParked` resumes it; and a fixture reproducing RegionPartition's cap and floor gives the expected labels.
 5. **`PriorityFlood`.** It fills depressions to their spill level (+ epsilon per step for `filled`, exact for `level`). Cells never reached keep their raw elevation, matching the current drainage behaviour on a hand-built basin grid.
 6. **No allocation once warm.** Reusing one `GridSearchScratch` for a second call of the same size allocates nothing (allocation-counting test).
-7. **S-1 migration.** All nine call sites in the table use the helpers, and their local search code is deleted. S-1 layer goldens (4 presets × seeds 1–3, Small, every layer) are **bit-identical**. Reachability, validation, region and S-1 tests pass unchanged. The `SLOW_` region test is no worse than before (its existing failure is tracked separately).
+7. **World Generation migration.** All nine call sites in the table use the helpers, and their local search code is deleted. World Generation layer goldens (4 presets × seeds 1–3, Small, every layer) are **bit-identical**. Reachability, validation, region and World Generation tests pass unchanged. The `SLOW_` region test is no worse than before (its existing failure is tracked separately).
 8. **Perf.** (amended 2026-11-19, user: measured, the 1 ms target did not fit a heap search in Debug) On a Large map (104×64) in Debug, as a ballpark check (quick-and-dirty perf rule, no Release benchmark): `MultiSourceSteps` runs in under 1 ms (measured 0.92 ms), and `MultiSourceDijkstra<float>` runs within 1.5× of the equivalent `std::priority_queue` Dijkstra (measured 3.6 ms vs 7.1 ms, 0.52×). The test logs both and fails only at regression guards.
 
 9. **`AdjacencyGraph` build and order.** (added 2026-11-18, plan-gap resolution) `Build(cellCount, edges, edgeCount)` produces CSR offsets plus neighbour indices; edges are sorted by `(from, to)`, so neighbour order is deterministic whatever the input order. Isolated cells and cells with no edges have empty ranges; duplicate edges are kept.
 10. **`AdjacencyGraph` conformance.** (added 2026-11-18, plan-gap resolution) A static assert shows `AdjacencyGraph` satisfies `CIndexGraph`, and `MultiSourceSteps` over one gives exact step counts on a hand-built tree and a forest.
-11. **`NodesRiver` migration.** (added 2026-11-18, plan-gap resolution) The `NodesRiver.cpp` longest-upstream-path site builds an `AdjacencyGraph` from the river tree and runs `MultiSourceSteps` over it; no CoW-local adapter remains, and S-1 goldens stay bit-identical.
+11. **`NodesRiver` migration.** (added 2026-11-18, plan-gap resolution) The `NodesRiver.cpp` longest-upstream-path site builds an `AdjacencyGraph` from the river tree and runs `MultiSourceSteps` over it; no CoW-local adapter remains, and World Generation goldens stay bit-identical.
 
 ## Files Touched
 
@@ -158,7 +158,7 @@ namespace Dia::Pathfinding {
 | ID | Decision | How this feature complies |
 |----|----------|---------------------------|
 | PD-001 (DiaPathfinding) | Graphs are a C++20 concept, not a virtual base | `CIndexGraph` is a concept, and the helpers are templates. It is index-based (not `CellCoord`) because these are whole-grid passes; `CPathGraph` is unchanged. |
-| PD-002 / PD-008 (DiaPathfinding) | Costs through `IPathCostProvider`; `kImpassableCost < 0` blocks | Step cost is any callable, so S-1 lambdas keep their exact arithmetic. A negative value blocks the edge. An `IPathCostProvider` adapter is provided for navigation. |
+| PD-002 / PD-008 (DiaPathfinding) | Costs through `IPathCostProvider`; `kImpassableCost < 0` blocks | Step cost is any callable, so World Generation lambdas keep their exact arithmetic. A negative value blocks the edge. An `IPathCostProvider` adapter is provided for navigation. |
 | PD-005 (DiaPathfinding) | Single-threaded on SimPU | The helpers are synchronous on the calling thread (SimPU or a deferred-step worker, each with its own scratch). |
 | PD-009 (DiaPathfinding) | Test utilities in `Testing/` | `GridSearchTestGrids.h`. |
 | PD-004 (Platform) | No STL in public APIs | Pointer and count arguments; Dia containers in the scratch. |
@@ -171,14 +171,14 @@ TDD per `.claude/skills/tdd.md`:
 2. Each helper on hand-built grids, including tie-order fixtures.
 3. The settle hook and the RegionPartition fixture.
 4. Scratch reuse with no allocation.
-5. Migrate S-1 call sites one at a time, each followed by a golden check.
+5. Migrate World Generation call sites one at a time, each followed by a golden check.
 6. Perf ballpark.
 
 Scoped runs use `--filter="*GridSearch*:*Pathfinding*:*WorldGen*:*Region*:*Reachability*:*Navigation*:*Biome*:*Terrain*"` with `--shards 2`. There is one full suite run at close-out.
 
 ## Open Design Questions
 
-1. **Hidden float order in S-1.** Some S-1 searches may depend on accumulation order in ways a shared helper changes subtly, for example DepthZones adds a source cost of 1.0 regardless of the cell's terms. **Recommended:** migrate one call site at a time with a golden check after each. If one can't be made bit-identical, stop and report rather than re-baseline.
+1. **Hidden float order in World Generation.** Some World Generation searches may depend on accumulation order in ways a shared helper changes subtly, for example DepthZones adds a source cost of 1.0 regardless of the cell's terms. **Recommended:** migrate one call site at a time with a golden check after each. If one can't be made bit-identical, stop and report rather than re-baseline.
 
 ## Plan-gap resolutions (2026-11-18, user)
 
@@ -189,9 +189,9 @@ Each item supersedes contradicting text above.
    - `Build(cellCount, edges (from, to) pointer + count)`, with deterministic neighbour order (edges sorted by `(from, to)`).
    - It satisfies `CIndexGraph`.
 2. **Consumers:**
-   - the S-1 `NodesRiver` river tree (replacing the plan's CoW-local adapter);
+   - the World Generation `NodesRiver` river tree (replacing the plan's CoW-local adapter);
    - the World-Sim Kit's derived `upstream` field;
-   - A5's downstream graph.
+   - DraoiHexWorldHydrology's downstream graph.
 3. `TreeGraph` in `Testing/` may stay as a thin test fixture over `AdjacencyGraph`; `ChainGraph` is unchanged.
 4. New ACs 9-11 (above).
 

@@ -9,7 +9,7 @@
 //
 // Volcanic layer seam: stage 1 owns only the island vent bit (the first group's centre cell).
 // Stage 3 (Barrier) later ORs its chain vents into the same layer and must not clear stage 1's bit.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/terrain-generator.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/terrain-generator.md
 #pragma once
 
 #include <DraoiHexWorldTerrain/TerrainRules.h>

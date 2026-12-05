@@ -1,6 +1,6 @@
 // A4 weather ca-pipeline Task 5: pass 4 Evaporation, 5a/5b moisture + anomaly transport, 5c anomaly decay,
 // 6a/6b heat transport.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 11, 12, 12a, 12b, 13, 20, 28)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 11, 12, 12a, 12b, 13, 20, 28)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

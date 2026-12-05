@@ -1,5 +1,5 @@
 // S-1 Regions, Nodes and Site Hook: region records and table.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md
 #pragma once
 
 #include <DraoiHexWorld/CellVocabulary.h>

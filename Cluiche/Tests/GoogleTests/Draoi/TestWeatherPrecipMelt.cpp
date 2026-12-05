@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 7: pass 8 Precipitation, pass 9 Snow melt + firn, Finish clamp and grid totals.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 16, 17, 18, 18a, 19, 32; EC-03, 06, 11, 13, 20)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 16, 17, 18, 18a, 19, 32; EC-03, 06, 11, 13, 20)
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>

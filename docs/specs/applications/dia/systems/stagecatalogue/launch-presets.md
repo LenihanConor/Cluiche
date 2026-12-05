@@ -1,11 +1,13 @@
 # Feature Spec: Launch Presets
+**Mockup v2 (proposed 2026-12-04, PD-015 live-only cards):** [mockups/boot-menu-v2.html](mockups/boot-menu-v2.html) shows launch presets carrying a content id and a scenario id (stage data, not a file picker). Awaiting user sign-off.  
 
 **Parent:** @docs/specs/applications/dia/systems/stagecatalogue/stagecatalogue.md (Feature 2)
 **Status:** Done (2026-11-19)
+**Amended 2026-12-04 (tool tiers, PD-015 live-only cards):** content (a content id and a scenario id) is chosen at launch, so see Open Design Question 4; nothing in the built feature changes.
 
 ## Summary
 
-A stage can declare named **presets** in its `.diastage`. Each preset is a set of config overrides for modules scoped to that stage, for example S-1 "alpine42" = `WorldGenerationModule {preset: alpine, seed: 42, size: Small}`.
+A stage can declare named **presets** in its `.diastage`. Each preset is a set of config overrides for modules scoped to that stage, for example World Generation "alpine42" = `WorldGenerationModule {preset: alpine, seed: 42, size: Small}`.
 
 There are three ways to launch a stage with a preset, all through one request:
 
@@ -77,9 +79,9 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
 
 ### First adopter
 
-14. S-1 `WorldGenerationModule` overrides `OnStageLaunch`. It applies `preset`, `seed` and `size` from the override on top of its manifest config, using the same fields as its existing config.
-    - `s1world_generation_testbed_stage.diastage` declares at least two presets.
-    - After `dia run cow --stage S1WorldGenerationTestbedStage --preset <p>`, the `cow.worldgen` state query reports that preset's seed and size.
+14. World Generation `WorldGenerationModule` overrides `OnStageLaunch`. It applies `preset`, `seed` and `size` from the override on top of its manifest config, using the same fields as its existing config.
+    - `world_gen_testbed.diastage` declares at least two presets.
+    - After `dia run cow --stage WorldGenTestbed --preset <p>`, the `cow.worldgen` state query reports that preset's seed and size.
 
 ### Observation
 
@@ -103,7 +105,7 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
   - `BootMenuLogic`/`BootMenuModule` (preset rows)
   - the exe entry argument parse (CoW and CluicheTest `main`)
 - **DiaCLI:** `cli/run.py`, `cli/launch.py`, `cli/cli_validate.py`, tests.
-- **CoW:** `WorldGenerationModule`, the S-1 `.diastage`, `cow_main.diaapp` (new stream).
+- **CoW:** `WorldGenerationModule`, the World Generation `.diastage`, `cow_main.diaapp` (new stream).
 
 ## Binding Decisions
 
@@ -138,10 +140,10 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
   - `--stage/--preset` validation errors before launch, with the valid-name list.
   - `--preset` without `--stage` is an error.
 - **E2E:**
-  1. `dia run cow --stage S1WorldGenerationTestbedStage --preset <p>` reaches the stage.
+  1. `dia run cow --stage WorldGenTestbed --preset <p>` reaches the stage.
   2. A `cow.worldgen` query shows the preset's seed and size.
   3. `dia query stages.launch` from Boot does the same.
-- **Manual:** clicking a preset sub-row in the CoW menu opens S-1 with that world.
+- **Manual:** clicking a preset sub-row in the CoW menu opens World Generation with that world.
 
 ## Open Design Questions
 
@@ -152,3 +154,4 @@ Modules get their config only once, at boot, so DiaApplicationFlow gains an opt-
    - Alternative: the application passes `merged = shallowMerge(configJson, override)` so modules just re-read their config.
    - Decide when building AC 6.
 3. **Presets for a stage that is already running.** Re-launching a preset of the current stage means going through Boot. Hot re-apply is out of scope; flag it if testbeds want it.
+4. **Launch-time content ids (amended 2026-12-04, PD-015 live-only cards).** Applications now choose content at launch: a content id (module config such as a world bundle) and a scenario id. A named preset can already carry a content id as a module config override, so fixed combinations ("bundle X with scenario Y") work today with no change. An arbitrary id chosen by a tool (the editor's "Open in testbed with this bundle", the Inspector) is not a named preset. Options: (a) author a preset per combination, which does not scale to editor-chosen ids; (b) add free launch parameters, `stages.launch {stage, preset?, params?}` and `--param key=value`, merged over the preset's overrides and passed to `OnStageLaunch`, validated against the stage's declared parameter names so a typo still fails before launch; (c) the tool writes a temporary `.diastage` variant. (b) is the likely fit, since the launch request already crosses MainPU to SimPU and `OnStageLaunch` already takes JSON. Needs a user decision before editor launch-and-attach (HexWorldEditor) relies on it. Dia wording stays generic ("content id"); the application maps it to `world_bundle` and `scenario`.

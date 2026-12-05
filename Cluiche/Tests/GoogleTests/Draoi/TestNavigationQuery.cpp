@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (AC5, AC8, Navigation)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (AC5, AC8, Navigation)
 // NavigationQuery: reachability under injected profiles, proof paths, any-profile semantics.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>

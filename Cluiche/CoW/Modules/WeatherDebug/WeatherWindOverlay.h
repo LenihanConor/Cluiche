@@ -1,6 +1,6 @@
 // A4 weather-debug Task 13: the wind overlay. Arrow geometry (pure, all configurations) and the draw callback that
 // feeds the WindOverlayPlan to IDebugDraw (DIA_DEBUG only: absent from Release builds at compile time).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md (Feature 5, Wind overlay)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md (Feature 5, Wind overlay)
 #pragma once
 
 #include <DiaCellLayers/CellLayerRegistry.h>

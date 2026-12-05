@@ -38,7 +38,7 @@ Presets are small override files applied over the defaults. They are the art dir
 
 ## Non-Goals
 
-- A UI for picking presets (V-1 panel; later settings screen).
+- A UI for picking presets (StrategicMapTestbed panel; later settings screen).
 - Per-player quality settings and auto-detection of hardware.
 - Presets for gameplay overlays.
 

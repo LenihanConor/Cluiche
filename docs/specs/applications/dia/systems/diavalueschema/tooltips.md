@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md
 **Builds on:** @docs/specs/applications/dia/systems/diavalueschema/format-loader-and-service.md (Feature 1)
-**Mockup:** @docs/specs/applications/cow/systems/f3-worldassets/mockups/field-schema-tooltips.html
+**Mockup:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/mockups/field-schema-tooltips.html
 
 **Gameplay Domains:** debug, tools
 
@@ -13,7 +13,7 @@ Makes the schema visible. A control or row that names a `schemaKey` gets its lab
 1. the `schemaKey` contract for `IDebugDomain::GetJSONState` controls and inspector rows, with a small C++ helper that checks keys;
 2. the `valueschema.get` DiaDebugServer query and a schema version, which the panel uses to fetch descriptions once;
 3. `renderValueTooltip()` in the debug panel's shared script (plain JS, Ultralight);
-4. `ValueLabel` and `ValueTooltip` in `@dia/editor-ui` (React), for T-1, T-2 and the editors.
+4. `ValueLabel` and `ValueTooltip` in `@dia/editor-ui` (React), for HexWorldInspector, HexWorldEditor and the editors.
 
 A shared golden tooltip fixture keeps the two renderers consistent. Replacing existing editor field rows (three of them) is not part of this feature; that is Feature 7.
 
@@ -52,7 +52,7 @@ A control in `GetJSONState` (and an inspector row) may add:
 ```
 
 - `schemaKey` is the full key from Feature 1. Without it nothing changes: existing controls and their golden files are untouched.
-- `packId` is optional. A provider sets it when F-3 reports that a pack overrides the value; the panel shows the badge.
+- `packId` is optional. A provider sets it when DraoiHexWorldAssetBundle reports that a pack overrides the value; the panel shows the badge.
 - Resolution on the page, once the schema is cached:
   - `label` = control `label` if given, else the schema `label`;
   - `min`, `max` = control values if given, else the schema's;
@@ -127,7 +127,7 @@ Enum entries list their values (label and description) after the description. Ho
 - **Vitest, panel page (`debugpanel` tests):** resolution rules (control overrides, schema fills), default tick, pack badge, cache and re-query on `schemaVersion`, Related focus, keyboard open and Esc, missing key.
 - **Vitest, `@dia/editor-ui`:** `ValueLabel` and `ValueTooltip` against the golden fixture, theme-only styles, missing optional sections.
 - **Visual gate:** compare against `field-schema-tooltips.html` before Done.
-- **CoW proof (when CoW content exists):** the S-3 slider tooltip shows the schema description; this is the Feature 3 gate in the system spec.
+- **CoW proof (when CoW content exists):** the EcologyTestbed slider tooltip shows the schema description; this is the Feature 3 gate in the system spec.
 
 ## Binding Decisions
 
@@ -151,7 +151,7 @@ No conflicts.
 | DiaDebugServer query registry | `valueschema.get` | Done (extended) |
 | DiaVisualDebugger panel, `IDebugDomain` | Contract and shared script | Done (extended) |
 | `@dia/editor-ui` (DiaEditorUI) | `ValueLabel`, `ValueTooltip` | Done (extended) |
-| F-3 | Sets `packId` on overridden controls | Specced (CoW); this feature only defines the field |
+| DraoiHexWorldAssetBundle | Sets `packId` on overridden controls | Specced (CoW); this feature only defines the field |
 
 ## Open Design Questions
 

@@ -1,5 +1,5 @@
 // CoW::WorldGenDebugDomain: panel state contract + command routing through WorldGenSession.
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/f1-debug-host-integration.md (UI Layout, Goals 7-10)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (UI Layout, Goals 7-10)
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)

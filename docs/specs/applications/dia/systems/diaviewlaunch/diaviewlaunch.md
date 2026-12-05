@@ -5,6 +5,8 @@
 
 **Gameplay Domains:** debug, tools
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Launch-and-attach is the platform's 3D view of authored content; tier wording now follows PD-015, and VL-008's v1 scope is unchanged.
+
 **Research:** @docs/research/editor_deep_link_launch/summary.md (claims audited against the code 2026-11-10; corrections are folded in below)
 
 **Related:** @docs/specs/applications/dia/systems/diaeditor/editor-deep-link.md (the existing `OnNavigate(StringCRC)` catalogue deep link; this system adds a typed view-state hook next to it and does not change it)
@@ -33,7 +35,7 @@ Today the same thing takes seven manual steps in CluicheEditor (open the editor,
 
 - **Steering an already-open CluicheEditor** (`editor.*` DiaAPI commands over a control socket). Deferred until someone needs scripted control of the full editor.
 - **`cluiche://` links, saved view presets and the in-game "Inspect in Editor" button.** These are thin front ends that produce a `ViewRequest`, and they follow once a view launches reliably.
-- **Editor-tier (offline file) plugins.** v1 targets Inspector-tier plugins, which attach to a live game (tool-tier rule: Editor = offline files, Inspector = live game over DiaDebugServer). Offline editors stay in CluicheEditor.
+- **Editor-tier (offline content) plugins** (amended 2026-12-04, PD-015). v1 targets Inspector-tier plugins, which attach to a live game over DiaDebugServer (PD-015: the Inspector may trigger the game's shared commands but never writes content files). Offline authoring stays in CluicheEditor, the only tool that writes content. Launch-and-attach is the platform's 3D view of authored content, so a future editor action "open in testbed with this content" is a consumer of `ViewRequest`. It is a future consumer, not v1; an embedded 3D viewport in the editor is parked.
 - **Remote connections.** The DebugServer binds 127.0.0.1 and only accepts localhost origins (fixed 2026-11-10). Nothing here reopens that.
 - **New plugin UIs.** The host shows each plugin's existing UI unchanged.
 
@@ -175,7 +177,7 @@ Request/response between plugin UIs and their C++ halves is broken today for mos
 | VL-005 | Hosts load plugins unchanged; no plugin is ported to run headless | Accepted | Yes |
 | VL-006 | The headless host is a new Dia application project, `DiaPluginHost`; DiaEditor stays a pure library (user decision 2026-11-10) | Accepted | Yes |
 | VL-007 | View-state parameters are described with DiaValueSchema `ValueParam`s, not a new schema format | Accepted | Yes |
-| VL-008 | v1 covers Inspector-tier plugins only | Accepted | Yes |
+| VL-008 | v1 covers Inspector-tier plugins only (amended 2026-12-04, PD-015: scope unchanged; Editor-tier launching, e.g. "open in testbed with this content", is a future consumer) | Accepted | Yes |
 | VL-009 | `dia view` attaches by default; `--launch` starts the game and waits for its discovery record (60 s); launch failures exit 7 (user decision 2026-11-10) | Accepted | Yes |
 | VL-010 | The headless host opens Edge `--app` with an isolated profile and judges its lifetime by the shell page's WebSocket; a browser tab is the fallback (user decision 2026-11-10) | Accepted | Yes |
 | VL-011 | `CommandRequest`/`CommandResponse` gain an optional, echoed `request_id` in Feature 3; old clients are unaffected (user decision 2026-11-10) | Accepted | Yes |

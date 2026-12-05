@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/json-export-import.md (AC6 speed, AC7 default path, limits)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC6 speed, AC7 default path, limits)
 // Exhaustive pass for Feature 4: speed, sweeps over the shipped presets, size guards and boundary worlds.
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>

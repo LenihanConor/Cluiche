@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/layered-debug-rendering.md (Feature 7)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 // The shipped worldgen.schema.json must describe every WorldLayerSource layer.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldLayerSource.h>
@@ -62,7 +62,7 @@ const Loaded& Get()
     static bool done = false;
     if (done) return l;
     done = true;
-    const auto schemaPath = FindFromRepoRoot("Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/worldgen.schema.json");
+    const auto schemaPath = FindFromRepoRoot("Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json");
     const auto rampPath = FindFromRepoRoot("Dia/DiaValueSchema/Data/ramps.json");
     if (schemaPath.empty() || rampPath.empty()) return l;
     l.text = ReadFile(schemaPath);
@@ -238,7 +238,7 @@ namespace
 std::vector<Dia::ValueSchema::EnumValue> ResolvedBiomeLegend(const char* dirName, const std::string& biomesJsonPath)
 {
     Dia::ValueSchema::Testing::SchemaTempDirectory dir(dirName);
-    dir.Write("worldgen.schema.json", ReadFile(FindFromRepoRoot("Cluiche/Assets/CoW/Stages/S1WorldGenerationTestbedStage/worldgen.schema.json")));
+    dir.Write("worldgen.schema.json", ReadFile(FindFromRepoRoot("Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json")));
     dir.Write("World/biomes.schema.json", ReadFile(FindFromRepoRoot("Cluiche/Assets/CoW/Global/World/biomes.schema.json")));
     dir.Write("World/biomes.json", ReadFile(biomesJsonPath));
     Dia::ValueSchema::SchemaDirectoryLoader loader;

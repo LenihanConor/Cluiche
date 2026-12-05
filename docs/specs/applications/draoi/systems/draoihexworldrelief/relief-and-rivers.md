@@ -22,7 +22,7 @@ It also defines how **lake surface height and ocean depth** compose into the ele
 
 ## Problem
 
-- S-1 elevation is smooth and low. Without added relief, Mountain and Peak cells look like gentle hills at 3D tilt.
+- World Generation elevation is smooth and low. Without added relief, Mountain and Peak cells look like gentle hills at 3D tilt.
 - Hex-aligned river polylines look like zig-zags. They need a deterministic hand-drawn wiggle and a width driven by flow accumulation.
 - Lakes drawn from raw cell elevation sag at their edges, and ocean cells at height 0 sit flush with the coast. The caller needs a defined convention for both.
 
@@ -39,9 +39,9 @@ It also defines how **lake surface height and ocean depth** compose into the ele
 ## Non-Goals
 
 - **Water simulation or flow state.** Width by flow state (Dry/Low/Normal/Flood/Frozen) is a render-time multiplier in DraoiHexWorldRender3D (Hex Terrain Material). The field stores the base width from flow accumulation.
-- **River routing.** The terrain generator (DraoiHexWorldTerrain, S-1) produces the network (`flowDirection`, `riverMask`, `flowAccumulation`) and passes it in as plain arrays, so this package takes no dependency on it. This feature draws what it is given.
+- **River routing.** The terrain generator (DraoiHexWorldTerrain, World Generation) produces the network (`flowDirection`, `riverMask`, `flowAccumulation`) and passes it in as plain arrays, so this package takes no dependency on it. This feature draws what it is given.
 - **Lake extent changes over time.** The per-frame water channel does that. The field stores the static shore.
-- **Erosion, rivers carving the terrain.** S-1's `valleyCarve` is already in elevation.
+- **Erosion, rivers carving the terrain.** World Generation's `valleyCarve` is already in elevation.
 
 ## Design
 
@@ -68,7 +68,7 @@ struct ElevationSpec {
 void ComposeElevation(const ElevationSpec&, uint32_t cellCount, float* out);
 ```
 
-Sea cells: `out = seaBase + seaScale × depth`. Every other cell, including lake cells, passes `elevation` through, because S-1 already stores lake surface height there.
+Sea cells: `out = seaBase + seaScale × depth`. Every other cell, including lake cells, passes `elevation` through, because World Generation already stores lake surface height there.
 
 ### Rivers
 
@@ -158,4 +158,4 @@ namespace Draoi::HexWorldRelief {
 | 5 | River rasterisation per tile, packing, `RiverDecode`, rebake double-buffer | AC 9, 10, 12, 16 | Not Started | sonnet | |
 | 6 | Hash and observability additions | AC 10, 13 | Not Started | haiku | |
 | 7 | `ReliefParams`/`RiverParams` sidecars and live-tweak binding | AC 14 | Not Started | sonnet | needs DiaCellFieldBake `RebakeAll` |
-| 8 | Hand-built world golden (mountains, lake, river) in Draoi tests; prototype parity capture with the S-1 presets runs in CoW (Strategic Map) | user sign-off | Not Started | sonnet | no CoW preset in Draoi tests |
+| 8 | Hand-built world golden (mountains, lake, river) in Draoi tests; prototype parity capture with the World Generation presets runs in CoW (Strategic Map) | user sign-off | Not Started | sonnet | no CoW preset in Draoi tests |

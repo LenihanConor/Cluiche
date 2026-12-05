@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CoW World Authoring plugin (mockup v2)</title>
+<!--
+  PURPOSE
+    Visual acceptance mockup for the CoW World Authoring editor plugin, hosted in CluicheEditor (editor chrome, NOT an in-game panel).
+    Sample data only; everything is drawn with JS. Standalone, no external dependencies.
+    Reach every state with the SCENARIO bar or the URL hash.
+    Hashes: empty, unsaved, baked, painting, locked, running, done, confirm.
+
+  v2 (audit 2026-12-04): re-cut as the "CoW World Authoring" plugin. Contract: docs/research/tool_tiers_hexworld_worldsim/audit.md
+    ("Editor tier", "Sessions"). Replaces the v-live-only mockup (7+1 step rail, run-preview strip, scenarios, compose, testbed dialog).
+    KEPT:    shared hex map component (same family as the in-game viewer and the Inspector Map), terrain recipe + seed + size,
+             Regenerate, Bake dialog, Save preset dialog, cell editor + start-state painting (select / brush / erase, overlay),
+             unsaved-changes confirm on terrain change.
+    CHANGED: the 8-step rail becomes a FILE LIST (terrain recipe, baked world, start state). Each file has its own status badge
+             (saved / unsaved / stale / locked) and a lock reason from cow.world.status.actions.
+    ADDED:   a Run action: "Run N weeks" + progress + cancel; on finish "Session written: out/CoW/sessions/<name>" and an
+             "Open in Inspector" button. Nothing else about the result is shown here.
+    REMOVED, and where it went:
+      - 7+1 step rail ........................ replaced by per-file status badges (this file).
+      - run-preview charts, scrubber, runs list, A-vs-B compare ... Inspector (Session source: Trends, Map workspace, Compare).
+      - scenarios step (scenario editor) ..... CoW Data Editor (HexWorldEditor F5).
+      - bundle compose + set default ......... CoW Data Editor (HexWorldEditor F4 / F10).
+      - "Open in testbed" dialog ............. CoW Data Editor (single owner). Here only a small button that says "(Data Editor)".
+      - params pane (weather/ecology pack overrides) ... dropped: it would duplicate the Data Editor pack-diff view, which is the
+        single place pack values are edited and diffed.
+
+  OPEN QUESTIONS HIT WHILE DRAWING
+    1. Run length limit (mockup assumes 520 weeks) and where the run reads packs from (saved files only; unsaved edits refuse the run).
+    2. Lock reasons are hard-coded samples of cow.world.status.actions output.
+    3. Start-state painting on a stale world: mockup locks painting until the world is re-baked.
+
+  PD-015: docs/specs/platform/Cluiche.md (three tool tiers, no in-game editor).
+  Look follows world-data-editor.html (Catppuccin-style dark editor palette).
+  Map is modelled on Dia/DiaEditorUI/src/CellGridCanvas.tsx (hex topology, Float32 values, ramps, selection / footprint, zoom + pan).
+-->
+<style>
+  :root {
+    --bg:#1e1e2e; --surface:#282840; --surface2:#313150; --border:#44446a; --text:#cdd6f4; --dim:#7f849c;
+    --accent:#89b4fa; --green:#a6e3a1; --yellow:#f9e2af; --red:#f38ba8; --orange:#fab387; --grey:#585b70;
+    --teal:#94e2d5; --mauve:#cba6f7;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',Consolas,monospace;font-size:13px;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  button{font-family:inherit;font-size:12px;background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 10px;border-radius:4px;cursor:pointer}
+  button:hover{background:var(--border)}
+  button.primary{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+  button.run{background:var(--teal);color:var(--bg);border-color:var(--teal);font-weight:600}
+  button.danger{background:#4a2030;border-color:var(--red);color:var(--red)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  select,input[type=text],input[type=number]{background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:3px;padding:3px 6px;font-family:inherit;font-size:12px}
+  .scen{background:#12121c;border-bottom:1px solid var(--border);padding:4px 10px;display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:11px}
+  .scen b{color:var(--dim);margin-right:6px;text-transform:uppercase;letter-spacing:.5px}
+  .scen button{padding:2px 8px;font-size:11px}.scen button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .top{background:var(--surface);padding:6px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+  .top .title{font-weight:600;color:var(--accent);font-size:14px}
+  .tabs{display:flex;gap:2px;margin-left:10px}.tabs span{padding:4px 12px;color:var(--dim);font-size:12px;border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--accent);border-color:var(--accent)}
+  .layout{flex:1;display:grid;grid-template-columns:268px 1fr 320px;grid-template-rows:1fr 120px;gap:1px;background:var(--border);min-height:0}
+  .panel{background:var(--surface);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .ph{padding:6px 10px;background:var(--surface2);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--dim);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+  .pb{flex:1;overflow:auto;min-height:0}
+  #files{grid-row:1/3}
+  .file{padding:8px 10px;border-bottom:1px solid rgba(68,68,106,.4);cursor:pointer;border-left:3px solid transparent}
+  .file:hover{background:rgba(137,180,250,.06)}.file.sel{background:rgba(137,180,250,.14);border-left-color:var(--accent)}
+  .file .nm{font-weight:600;font-size:12px;display:flex;align-items:center;gap:6px}
+  .file .path{font-size:11px;color:var(--dim);margin-top:2px;font-family:Consolas,monospace}
+  .file .lock{font-size:10px;color:var(--orange);margin-top:3px}
+  .tag{display:inline-block;font-size:9px;padding:1px 5px;border-radius:3px;font-weight:700;vertical-align:middle}
+  .tag.stale{background:var(--orange);color:var(--bg)}.tag.unsaved{background:var(--yellow);color:var(--bg)}.tag.saved{background:var(--green);color:var(--bg)}
+  .tag.locked{background:var(--grey);color:var(--text)}
+  .advice{padding:8px 10px;font-size:11px;color:var(--dim);border-top:1px solid var(--border)}
+  #mapPanel{position:relative}
+  .mapbar{display:flex;gap:8px;align-items:center;padding:5px 10px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .mode{font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;letter-spacing:.4px}
+  .mode.auth{background:rgba(137,180,250,.2);color:var(--accent);border:1px solid var(--accent)}
+  .mode.none{background:#2a2a3a;color:var(--dim);border:1px solid var(--border)}
+  .brush{display:flex;gap:3px}.brush button.on{background:var(--accent);color:var(--bg)}
+  #mapWrap{flex:1;position:relative;background:#14141f;min-height:0;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--dim);text-align:center;padding:30px}
+  .hover{position:absolute;left:8px;bottom:8px;background:rgba(18,18,28,.85);border:1px solid var(--border);padding:4px 8px;font-size:11px;border-radius:4px;pointer-events:none}
+  .ramp{position:absolute;right:8px;bottom:8px;background:rgba(18,18,28,.85);border:1px solid var(--border);padding:4px 8px;font-size:10px;border-radius:4px;width:150px}
+  .ramp i{display:block;height:8px;border-radius:2px;margin:3px 0}
+  .banner{position:absolute;left:8px;top:8px;right:8px;padding:6px 10px;border-radius:4px;font-size:12px;display:flex;gap:8px;align-items:center}
+  .banner.warn{background:rgba(250,179,135,.15);border:1px solid var(--orange);color:var(--orange)}
+  .banner.err{background:rgba(243,139,168,.15);border:1px solid var(--red);color:var(--red)}
+  .banner.info{background:rgba(148,226,213,.12);border:1px solid var(--teal);color:var(--teal)}
+  .banner span{flex:1}
+  .sec{padding:8px 10px;border-bottom:1px solid var(--border)}
+  .sec h4{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+  .row{display:flex;align-items:center;gap:8px;margin:5px 0}.row label{width:96px;color:var(--dim);font-size:12px;flex:none}.row input,.row select{flex:1;min-width:0}
+  .row .u{color:var(--dim);font-size:11px;flex:none}
+  .note{font-size:11px;color:var(--dim);margin-top:6px;line-height:1.4}
+  .check{display:flex;gap:6px;align-items:center;margin:3px 0;font-size:12px}
+  .ok{color:var(--green)}.bad{color:var(--red)}.wr{color:var(--orange)}
+  #runPanel{grid-column:2/4}
+  .runbody{display:flex;gap:18px;align-items:center;padding:10px 14px;height:100%;min-height:0;overflow:auto}
+  .runbody .grp{display:flex;flex-direction:column;gap:6px}
+  .prog{height:10px;width:280px;background:var(--bg);border:1px solid var(--border);border-radius:5px;overflow:hidden}
+  .prog div{height:100%;background:var(--teal)}
+  .session{border:1px solid var(--teal);background:rgba(148,226,213,.1);border-radius:4px;padding:8px 12px;display:flex;gap:12px;align-items:center}
+  .session code{color:var(--teal)}
+  .modalbg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+  .modalbg.on{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:6px;width:440px;max-width:90vw;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+  .modal h3{padding:10px 14px;font-size:14px;border-bottom:1px solid var(--border)}.modal .mb{padding:12px 14px}.modal .mf{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<div class="scen"><b>Scenario</b><span id="scenBtns"></span></div>
+<div class="top">
+  <span class="title">CluicheEditor</span>
+  <div class="tabs"><span>Asset Catalogue</span><span>CoW Data Editor</span><span class="on">CoW World Authoring</span><span>Scene</span></div>
+  <span id="projName" style="color:var(--dim)"></span>
+</div>
+<div class="layout">
+  <div class="panel" id="files">
+    <div class="ph">World files <span style="margin-left:auto;font-weight:400;text-transform:none">status per file</span></div>
+    <div class="pb" id="fileList"></div>
+    <div class="advice">Each file shows its own status. Lock reasons come from <code>cow.world.status.actions</code>. Bundles, packs and scenarios are edited in the CoW Data Editor.</div>
+  </div>
+
+  <div class="panel" id="mapPanel">
+    <div class="mapbar">
+      <span class="mode none" id="modeBadge"></span>
+      <label style="color:var(--dim)">Layer</label>
+      <select id="layerSel"></select>
+      <span id="brushBar" class="brush" style="display:none"></span>
+      <span style="margin-left:auto;color:var(--dim);font-size:11px" id="mapInfo"></span>
+      <button id="fitBtn">Fit</button>
+      <button id="testbedBtn" disabled title="Launching a testbed is owned by the CoW Data Editor">Open in testbed&hellip; <span style="color:var(--dim)">(Data Editor)</span></button>
+    </div>
+    <div id="mapWrap">
+      <canvas id="cv"></canvas>
+      <div class="empty" id="emptyMsg"></div>
+      <div id="banners"></div>
+      <div class="hover" id="hoverInfo" style="display:none"></div>
+      <div class="ramp" id="rampBox"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="props">
+    <div class="ph" id="propHead">Properties</div>
+    <div class="pb" id="propBody"></div>
+  </div>
+
+  <div class="panel" id="runPanel">
+    <div class="ph"><span>Run</span><span class="mode auth" style="background:rgba(148,226,213,.2);color:var(--teal);border-color:var(--teal)">writes a session folder</span>
+      <span style="margin-left:auto;font-weight:400;text-transform:none">results are viewed in the Inspector</span></div>
+    <div class="runbody" id="runBody"></div>
+  </div>
+</div>
+
+<div class="modalbg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+'use strict';
+// ---------- sample data ----------
+var W = 44, H = 30;
+var BIOMES = [
+  {n:'Ocean',c:'#1f4e79'},{n:'Coast',c:'#d8c690'},{n:'Grassland',c:'#8fbf5a'},{n:'Forest',c:'#2f7d3a'},
+  {n:'Wetland',c:'#4f9a8c'},{n:'Hills',c:'#a08a5c'},{n:'Alpine',c:'#c9ccd6'},{n:'Desert',c:'#e0b46a'}
+];
+function hash(x,y,s){var h=(x*374761393+y*668265263+s*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295}
+function vnoise(x,y,s){var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  var u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  var a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s){return vnoise(x,y,s)*.55+vnoise(x*2,y*2,s+1)*.3+vnoise(x*4,y*4,s+2)*.15}
+var world = null;
+function clamp(v){return v<0?0:v>1?1:v}
+function genWorld(seed, seaLevel, ruggedness){
+  var n=W*H, hgt=new Float32Array(n), tmp=new Float32Array(n), rain=new Float32Array(n), bio=new Float32Array(n);
+  for(var r=0;r<H;r++)for(var q=0;q<W;q++){
+    var i=r*W+q, nx=q/W, ny=r/H;
+    var edge=Math.min(nx,1-nx,ny,1-ny)*2.6; edge=Math.min(1,edge);
+    var h=fbm(q*.09*ruggedness,r*.09*ruggedness,seed)*.9*edge+edge*.12;
+    hgt[i]=h;
+    tmp[i]=clamp(1-ny*.8-Math.max(0,h-seaLevel)*.6+(fbm(q*.05,r*.05,seed+9)-.5)*.3);
+    rain[i]=clamp(fbm(q*.07,r*.07,seed+5)*1.2-Math.max(0,h-.6)*.3);
+  }
+  for(var j=0;j<n;j++){
+    var hh=hgt[j],b;
+    if(hh<seaLevel)b=0;else if(hh<seaLevel+.04)b=1;else if(hh>.78)b=6;else if(hh>.66)b=5;
+    else if(rain[j]<.3&&tmp[j]>.5)b=7;else if(rain[j]>.62&&hh<seaLevel+.12)b=4;else if(rain[j]>.45)b=3;else b=2;
+    bio[j]=b;
+  }
+  return {seed:seed,hgt:hgt,tmp:tmp,rain:rain,bio:bio,sea:seaLevel};
+}
+function lerpC(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
+function ramp(stops,t){t=clamp(t);for(var k=1;k<stops.length;k++){if(t<=stops[k][0]){var a=stops[k-1],b=stops[k];return lerpC(a[1],b[1],(t-a[0])/(b[0]-a[0]||1))}}return stops[stops.length-1][1]}
+var RAMPS={
+  height:[[0,[31,78,121]],[.35,[60,130,160]],[.4,[216,198,144]],[.55,[110,170,80]],[.75,[160,138,92]],[1,[240,240,245]]],
+  temperature:[[0,[60,90,200]],[.5,[240,230,160]],[1,[220,70,50]]],
+  moisture:[[0,[190,150,90]],[.5,[110,170,160]],[1,[30,70,170]]]
+};
+var LAYERS=[['biome','Biome (baked)'],['height','Height'],['temperature','Temperature'],['moisture','Rainfall'],['startstate','Start-state overlay']];
+
+// ---------- state ----------
+var S = {};
+var scenarios = {
+  empty:    {title:'Empty'},
+  unsaved:  {title:'Terrain unsaved'},
+  baked:    {title:'Baked'},
+  painting: {title:'Painting'},
+  locked:   {title:'File locked (reason)'},
+  running:  {title:'Run in progress'},
+  done:     {title:'Run done (session written)'},
+  confirm:  {title:'Unsaved-changes confirm'}
+};
+function baseState(){return {
+  scen:'empty', sel:'terrain', terrain:'none', /* none|preview|baked */ recipeDirty:false, worldStale:false,
+  recipe:'Island chain', seed:4242, size:'Small 44x30', sea:.38, rugged:1.0,
+  startPainted:0, startDirty:false, startLocked:false, lockReason:'',
+  weeks:260, running:false, prog:0, done:false, sessionName:'',
+  layer:'biome', tool:'select', brush:'Grass herd', brushSize:2, paintCells:{}, hoverCell:-1, selCell:-1,
+  view:{z:1,px:0,py:0}
+};}
+var timer=null;
+function setScenario(name){
+  stopTimer(); closeModal();
+  S=baseState(); S.scen=name; location.hash=name;
+  var mk=function(){world=genWorld(S.seed,S.sea,S.rugged)};
+  if(name==='empty'){world=null}
+  if(name==='unsaved'){mk();S.terrain='preview';S.recipeDirty=true}
+  if(name==='baked'){mk();S.terrain='baked';S.sel='world'}
+  if(name==='painting'){mk();S.terrain='baked';S.sel='start';S.tool='brush';S.layer='startstate';S.startPainted=1;S.startDirty=true;seedPaint()}
+  if(name==='locked'){mk();S.terrain='baked';S.sel='start';S.startPainted=1;seedPaint();S.layer='startstate';S.startLocked=true;
+    S.lockReason='Locked: the attached game has island_a loaded (cow.world.status.actions: start_state.edit refused while a world is live)'}
+  if(name==='running'){mk();S.terrain='baked';S.sel='world';S.running=true;S.prog=.42;startTimer()}
+  if(name==='done'){mk();S.terrain='baked';S.sel='world';S.done=true;S.sessionName='2026-12-04_world-authoring_island_a'}
+  if(name==='confirm'){mk();S.terrain='baked';S.sel='terrain';S.startPainted=1;S.startDirty=true;seedPaint();S.sea=.44;S.recipeDirty=true;
+    setTimeout(function(){openModal('confirm')},50)}
+  renderAll();
+}
+function seedPaint(){S.paintCells={};var cx=14,cy=12;for(var r=0;r<H;r++)for(var q=0;q<W;q++){var d=Math.hypot(q-cx,(r-cy)*.9);if(world&&world.bio[r*W+q]>1&&d<5.5)S.paintCells[r*W+q]=d<2.6?1:2;}}
+function startTimer(){stopTimer();timer=setInterval(function(){if(!S.running)return;S.prog+=.015;if(S.prog>=1){S.prog=1;finishRun()}renderRun()},120)}
+function stopTimer(){if(timer){clearInterval(timer);timer=null}}
+function finishRun(){S.running=false;stopTimer();S.done=true;S.sessionName='2026-12-04_world-authoring_island_a';renderAll()}
+
+// ---------- file model ----------
+function fileInfo(id){ // {badge, text, lock}
+  var t=S.terrain,baked=t==='baked';
+  if(id==='terrain'){
+    if(t==='none')return{badge:'saved',text:'recipes/island_chain.terrain.json',note:'no preview yet'};
+    return{badge:S.recipeDirty?'unsaved':'saved',text:'recipes/island_chain.terrain.json'};
+  }
+  if(id==='world'){
+    if(t==='none')return{badge:'locked',text:'worlds/island_a.wld.json',lock:'Locked: nothing to bake (bake needs a terrain preview)'};
+    if(t==='preview')return{badge:'locked',text:'worlds/island_a.wld.json',lock:'Locked: bake the previewed terrain first'};
+    if(S.recipeDirty)return{badge:'stale',text:'worlds/island_a.wld.json',lock:'Stale: recipe changed since the last bake'};
+    return{badge:'saved',text:'worlds/island_a.wld.json'};
+  }
+  if(id==='start'){
+    if(!baked)return{badge:'locked',text:'states/island_a.start.json',lock:'Locked: needs a baked world to paint on'};
+    if(S.startLocked)return{badge:'locked',text:'states/island_a.start.json',lock:S.lockReason};
+    if(S.worldStale||S.recipeDirty)return{badge:'stale',text:'states/island_a.start.json',lock:'Stale: world changed since the start state was painted'};
+    return{badge:S.startDirty?'unsaved':'saved',text:'states/island_a.start.json'};
+  }
+}
+var FILES=[['terrain','Terrain recipe'],['world','Baked world'],['start','Start state']];
+function runLock(){ // reason Run is unavailable, or ''
+  if(S.terrain!=='baked')return'Locked: bake a world first (cow.world.status.actions: run needs a saved world)';
+  if(S.recipeDirty)return'Locked: world is stale, re-bake before running';
+  if(S.startDirty)return'Locked: unsaved start state. A run reads saved files only';
+  return'';
+}
+
+// ---------- rendering ----------
+function $(id){return document.getElementById(id)}
+function renderAll(){renderScen();renderTop();renderFiles();renderMapBar();renderProps();renderRun();renderMap();}
+function renderScen(){
+  var h='';Object.keys(scenarios).forEach(function(k){h+='<button class="'+(S.scen===k?'on':'')+'" data-scen="'+k+'">'+scenarios[k].title+'</button>'});
+  $('scenBtns').innerHTML=h;
+}
+function renderTop(){
+  var dirty=S.recipeDirty||S.startDirty;
+  $('projName').textContent='cow / island_a'+(dirty?'  ● unsaved changes':'');
+}
+function renderFiles(){
+  var h='';
+  FILES.forEach(function(f){var inf=fileInfo(f[0]);
+    h+='<div class="file'+(S.sel===f[0]?' sel':'')+'" data-file="'+f[0]+'"><div class="nm">'+f[1]+'<span class="tag '+inf.badge+'">'+inf.badge.toUpperCase()+'</span></div><div class="path">'+inf.text+'</div>'+
+       (inf.note?'<div class="path">'+inf.note+'</div>':'')+(inf.lock?'<div class="lock">'+inf.lock+'</div>':'')+'</div>';});
+  $('fileList').innerHTML=h;
+}
+function renderMapBar(){
+  var h='';
+  LAYERS.forEach(function(l){if(l[0]==='startstate'&&S.terrain!=='baked')return;h+='<option value="'+l[0]+'"'+(S.layer===l[0]?' selected':'')+'>'+l[1]+'</option>'});
+  $('layerSel').innerHTML=h;$('layerSel').value=S.layer;
+  var bb=$('brushBar');
+  if(S.sel==='start'&&S.terrain==='baked'){
+    bb.style.display='flex';
+    var hh='',dis=S.startLocked?' disabled':'';
+    ['select','brush','erase'].forEach(function(t){hh+='<button data-tool="'+t+'"'+dis+' class="'+(S.tool===t?'on':'')+'">'+t[0].toUpperCase()+t.slice(1)+'</button>'});
+    hh+='<select id="brushSel"'+dis+'>'+['Grass herd','Predator den','Nest site','Seed patch'].map(function(b){return'<option'+(S.brush===b?' selected':'')+'>'+b+'</option>'}).join('')+'</select>';
+    hh+='<span style="color:var(--dim);font-size:11px">size</span><input type="number" id="brushSize"'+dis+' min="1" max="6" value="'+S.brushSize+'" style="width:44px">';
+    bb.innerHTML=hh;
+  } else bb.style.display='none';
+  var mb=$('modeBadge');
+  if(S.terrain==='none'){mb.className='mode none';mb.textContent='NO WORLD'}
+  else if(S.terrain==='preview'){mb.className='mode auth';mb.textContent='AUTHORING: terrain preview, not baked'}
+  else {mb.className='mode auth';mb.textContent='AUTHORING: edits write files on save'}
+  $('mapInfo').textContent=S.terrain==='none'?'':W+' x '+H+' hex · zoom '+S.view.z.toFixed(1)+'x';
+}
+function propsHead(t){$('propHead').textContent=t}
+function row(l,inner,u){return'<div class="row"><label>'+l+'</label>'+inner+(u?'<span class="u">'+u+'</span>':'')+'</div>'}
+function checks(){
+  return '<div class="check ok">&#10003; Schema: all fields in range</div><div class="check ok">&#10003; All land cells reachable from a coast</div><div class="check ok">&#10003; Biome coverage: 8 of 8 present</div>';
+}
+function renderProps(){
+  var h='',p=$('propBody'),inf=fileInfo(S.sel);
+  if(S.sel==='terrain'){
+    propsHead('Terrain recipe');
+    h+='<div class="sec"><h4>Recipe</h4>'+row('Preset','<select data-f="recipe">'+['Island chain','Continent','Archipelago','Highland valley'].map(function(x){return'<option'+(S.recipe===x?' selected':'')+'>'+x+'</option>'}).join('')+'</select>')+
+       row('Seed','<input type="number" data-f="seed" value="'+S.seed+'"><button data-act="reseed">Roll</button>')+
+       row('Size','<select data-f="size"><option selected>Small 44x30</option><option disabled>Medium (locked: World Generation Small only)</option></select>')+'</div>';
+    h+='<div class="sec"><h4>Rules (bound parameter file)</h4>'+row('Sea level','<input type="range" min="0.2" max="0.6" step="0.01" data-f="sea" value="'+S.sea+'">',S.sea.toFixed(2))+row('Ruggedness','<input type="range" min="0.5" max="2" step="0.05" data-f="rugged" value="'+S.rugged+'">',S.rugged.toFixed(2))+
+       '<div class="note">Ranges, units and tooltips come from the terrain-rules sidecar. Moving a slider marks the preview stale; press Regenerate.</div></div>';
+    h+='<div class="sec"><button class="primary" data-act="regen">Regenerate preview</button> <button data-act="savepreset">Save preset&hellip;</button>'+
+       '<div class="note">Regenerate runs the World Generation generator in-process. Nothing is written until Bake or Save preset.</div></div>';
+  } else if(S.sel==='world'){
+    propsHead('Baked world');
+    if(S.terrain==='none'||S.terrain==='preview'){h+='<div class="sec note">'+inf.lock+'.</div>'}
+    else{
+      h+='<div class="sec"><h4>Target file</h4>'+row('Path','<input type="text" value="worlds/island_a.wld.json">')+row('Source','<span>'+S.recipe+' · seed '+S.seed+' · '+S.size+'</span>')+'</div>';
+      h+='<div class="sec"><h4>Validation</h4>'+checks()+'</div>';
+      if(inf.badge==='stale')h+='<div class="sec"><div class="banner warn" style="position:static"><span>'+inf.lock+'.</span></div></div>';
+    }
+    h+='<div class="sec"><button class="primary" data-act="bake"'+(S.terrain==='none'?' disabled':'')+'>'+(S.terrain==='baked'&&!S.recipeDirty?'Re-bake&hellip;':'Bake to .wld.json&hellip;')+'</button>'+
+       '<div class="note">Writes a file. Bake runs the same validator as <code>dia validate schema</code>. Pack values (weather, ecology) are viewed and diffed in the CoW Data Editor.</div></div>';
+  } else {
+    propsHead('Start state and cell editor');
+    if(S.terrain!=='baked'){h+='<div class="sec note">'+inf.lock+'.</div>'}
+    else{
+      if(inf.lock&&inf.badge==='locked')h+='<div class="sec"><div class="banner err" style="position:static"><span>'+inf.lock+'</span></div></div>';
+      h+='<div class="sec"><h4>Start-state file</h4>'+row('Path','<input type="text" value="states/island_a.start.json"'+(S.startLocked?' disabled':'')+'>')+row('Painted','<span>'+(S.startPainted?'42 cells, 3 entry kinds':'none')+'</span>')+'</div>';
+      h+='<div class="sec"><h4>Brush</h4>'+row('Entry','<span>'+S.brush+'</span>')+row('Size','<span>'+S.brushSize+' cells</span>')+
+         '<div class="note">Use the toolbar above the map: Brush paints along the stroke, Erase removes, Select picks a cell for the cell editor below. The overlay layer shows start-state entries on the baked biomes.</div></div>';
+      var c=S.selCell;
+      h+='<div class="sec"><h4>Cell editor</h4>';
+      if(c<0)h+='<div class="note">Select a cell on the map.</div>';
+      else{var q=c%W,r=(c/W)|0;h+=row('Cell','<span>('+q+','+r+') '+BIOMES[world.bio[c]].n+'</span>')+row('Height','<input type="number" step="0.01" value="'+world.hgt[c].toFixed(2)+'"'+(S.startLocked?' disabled':'')+'>')+row('Start entry','<select'+(S.startLocked?' disabled':'')+'><option>'+(S.paintCells[c]?(S.paintCells[c]===1?'Predator den':'Grass herd'):'none')+'</option><option>Grass herd</option><option>Predator den</option><option>Nest site</option><option>Seed patch</option></select>')}
+      h+='</div>';
+      h+='<div class="sec"><button class="primary" data-act="savestart"'+(S.startLocked||!S.startDirty?' disabled':'')+'>Save start state</button> <button data-act="clearstart"'+(S.startLocked?' disabled':'')+'>Clear</button></div>';
+    }
+  }
+  p.innerHTML=h;
+}
+// ---------- run action ----------
+function renderRun(){
+  var b=$('runBody'),h='',lock=runLock();
+  h+='<div class="grp"><div style="display:flex;gap:8px;align-items:center"><button class="run" data-act="run"'+((lock||S.running)?' disabled':'')+'>Run <span id="nWeeks">'+S.weeks+'</span> weeks</button>'+
+     '<label style="color:var(--dim);font-size:11px">weeks</label><input type="number" data-f="weeks" value="'+S.weeks+'" min="4" max="520" style="width:64px"'+(S.running?' disabled':'')+'><span class="note" style="margin:0">max 520</span></div>'+
+     (lock?'<div class="lock wr" style="font-size:11px">'+lock+'</div>':'<div class="note" style="margin:0">Runs the shared world-sim runner on the saved files and writes a session folder.</div>')+'</div>';
+  if(S.running){var wk=Math.round(S.prog*S.weeks);
+    h+='<div class="grp"><div class="prog"><div style="width:'+(S.prog*100).toFixed(0)+'%"></div></div><div style="font-size:11px">week '+wk+' / '+S.weeks+'</div></div><button class="danger" data-act="cancel">Cancel</button>';}
+  if(S.done&&!S.running){
+    h+='<div class="session"><div>Session written: <code>out/CoW/sessions/'+S.sessionName+'</code></div><button class="primary" data-act="inspector">Open in Inspector</button></div>';}
+  b.innerHTML=h;
+}
+// ---------- map ----------
+var cv=$('cv'),ctx=cv.getContext('2d'),geom={s:10,ox:0,oy:0};
+function resizeCv(){var w=$('mapWrap').clientWidth,h=$('mapWrap').clientHeight,d=window.devicePixelRatio||1;cv.width=w*d;cv.height=h*d;ctx.setTransform(d,0,0,d,0,0);renderMap()}
+function layout(){var w=$('mapWrap').clientWidth,h=$('mapWrap').clientHeight;
+  var s=Math.min((w-24)/(W*Math.sqrt(3)+Math.sqrt(3)/2),(h-24)/(H*1.5+.5))*S.view.z;
+  geom.s=s;geom.ox=(w-(W*Math.sqrt(3)*s))/2+S.view.px+Math.sqrt(3)*s/4;geom.oy=(h-(H*1.5*s))/2+S.view.py+s;}
+function cellCenter(q,r){return[geom.ox+Math.sqrt(3)*geom.s*(q+(r&1?.5:0)+.5),geom.oy+1.5*geom.s*r]}
+function hexPath(cx,cy,s){ctx.beginPath();for(var k=0;k<6;k++){var a=Math.PI/180*(60*k-30);var x=cx+s*Math.cos(a),y=cy+s*Math.sin(a);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath()}
+function rgb(c){return'rgb('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+')'}
+var PAINT_COL={1:'#f38ba8',2:'#f9e2af'};
+function cellColor(i){
+  var L=S.layer;
+  if(L==='biome'||L==='startstate')return BIOMES[world.bio[i]].c;
+  if(L==='height')return rgb(ramp(RAMPS.height,world.hgt[i]));
+  if(L==='temperature')return rgb(ramp(RAMPS.temperature,world.tmp[i]));
+  return rgb(ramp(RAMPS.moisture,world.rain[i]));
+}
+function renderMap(){
+  var wrap=$('mapWrap'),w=wrap.clientWidth,h=wrap.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  var em=$('emptyMsg');
+  if(S.terrain==='none'||!world){
+    em.style.display='flex';em.innerHTML='<div style="font-size:15px;color:var(--text)">No world yet</div><div>Pick a recipe and seed in the terrain recipe file, then <b>Regenerate preview</b>.<br>The map shows the 2D hex cell layers. 3D lives in the testbed.</div><button class="primary" data-act="regen">Regenerate preview</button>';
+    $('rampBox').style.display='none';$('banners').innerHTML='';return;
+  }
+  em.style.display='none';layout();
+  var showStart=S.layer==='startstate';
+  for(var r=0;r<H;r++)for(var q=0;q<W;q++){
+    var i=r*W+q,c=cellCenter(q,r);
+    hexPath(c[0],c[1],geom.s*.98);ctx.fillStyle=cellColor(i);ctx.fill();
+    if(showStart&&S.paintCells[i]){hexPath(c[0],c[1],geom.s*.98);ctx.fillStyle=PAINT_COL[S.paintCells[i]];ctx.globalAlpha=.75;ctx.fill();ctx.globalAlpha=1;
+      hexPath(c[0],c[1],geom.s*.98);ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke()}
+  }
+  var painter=S.sel==='start'&&S.tool!=='select'&&!S.startLocked;
+  if(S.hoverCell>=0&&painter){
+    var hq=S.hoverCell%W,hr=(S.hoverCell/W)|0;
+    for(var rr=0;rr<H;rr++)for(var qq=0;qq<W;qq++){var d=Math.hypot(qq-hq,(rr-hr)*.9);if(d<=S.brushSize*.9){var cc=cellCenter(qq,rr);hexPath(cc[0],cc[1],geom.s*.98);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fill()}}
+  } else if(S.hoverCell>=0){var cc2=cellCenter(S.hoverCell%W,(S.hoverCell/W)|0);hexPath(cc2[0],cc2[1],geom.s*.98);ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke()}
+  if(S.selCell>=0){var cs=cellCenter(S.selCell%W,(S.selCell/W)|0);hexPath(cs[0],cs[1],geom.s*.98);ctx.strokeStyle='#89b4fa';ctx.lineWidth=2;ctx.stroke()}
+  var bn='';
+  if(S.terrain==='preview')bn+='<div class="banner warn"><span><b>Unsaved terrain preview.</b> '+S.recipe+', seed '+S.seed+'. Not written anywhere until you bake.</span><button class="primary" data-act="gobake">Bake&hellip;</button></div>';
+  if(S.running)bn+='<div class="banner info"><span>Run in progress: week '+Math.round(S.prog*S.weeks)+' / '+S.weeks+'. Results appear in the Inspector when the session is written.</span><button class="danger" data-act="cancel">Cancel</button></div>';
+  if(S.startLocked)bn+='<div class="banner err"><span><b>start state is locked.</b> '+S.lockReason+'</span></div>';
+  $('banners').innerHTML=bn;
+  var rb=$('rampBox'),L=S.layer;rb.style.display='block';
+  var grad=function(name){var st=RAMPS[name],g=[];for(var k=0;k<=10;k++)g.push(rgb(ramp(st,k/10)));return'linear-gradient(90deg,'+g.join(',')+')'};
+  if(L==='biome'||L==='startstate'){var hh='';BIOMES.forEach(function(b){hh+='<div style="display:flex;gap:4px;align-items:center"><span style="width:10px;height:10px;border-radius:2px;background:'+b.c+'"></span>'+b.n+'</div>'});
+    if(L==='startstate')hh+='<div style="display:flex;gap:4px;align-items:center"><span style="width:10px;height:10px;border-radius:2px;background:#f38ba8"></span>Core entry</div><div style="display:flex;gap:4px;align-items:center"><span style="width:10px;height:10px;border-radius:2px;background:#f9e2af"></span>Spread entry</div>';
+    rb.innerHTML=hh;rb.style.width='120px'}
+  else {rb.style.width='150px';var nm=L==='moisture'?'moisture':L;
+    rb.innerHTML='<div>'+(L==='moisture'?'rainfall':L)+'</div><i style="background:'+grad(nm)+'"></i><div style="display:flex;justify-content:space-between"><span>0</span><span>1</span></div>'}
+}
+// ---------- modals ----------
+function openModal(kind){
+  var m=$('modal'),h='';
+  if(kind==='confirm')h='<h3>Terrain change: unsaved edits</h3><div class="mb">Regenerating terrain will <b>mark the baked world and the start state stale</b>. Files on disk are kept until you bake and save again.<br><br><span class="wr">Unsaved edits: start state (42 cells painted).</span><div class="note">Save the start state first, or continue and re-paint after the new bake.</div></div><div class="mf"><button data-modal="cancel">Cancel</button><button data-modal="savefirst">Save start state first</button><button class="primary" data-modal="continue">Regenerate</button></div>';
+  if(kind==='bake')h='<h3>Bake terrain</h3><div class="mb">'+row('File','<input type="text" value="worlds/island_a.wld.json">')+'<div class="note">Writes '+W+'x'+H+' cells, '+S.recipe+', seed '+S.seed+'. Overwrites if it exists (git diff shows the change).</div></div><div class="mf"><button data-modal="cancel">Cancel</button><button class="primary" data-modal="dobake">Bake and validate</button></div>';
+  if(kind==='preset')h='<h3>Save terrain preset</h3><div class="mb">'+row('Name','<input type="text" value="island_chain_wet">')+row('Folder','<select><option>presets/terrain/</option></select>')+'<div class="note">Saves recipe + rule values (not the seed or cells). Authoring action.</div></div><div class="mf"><button data-modal="cancel">Cancel</button><button class="primary" data-modal="ok">Save preset</button></div>';
+  m.innerHTML=h;$('modalBg').classList.add('on');
+}
+function closeModal(){$('modalBg').classList.remove('on')}
+function modalAct(a){
+  closeModal();
+  if(a==='continue'){world=genWorld(S.seed,S.sea,S.rugged);S.terrain='preview';S.recipeDirty=true;S.done=false;S.startDirty=false;S.paintCells={};S.startPainted=0;renderAll()}
+  if(a==='savefirst'){S.startDirty=false;renderAll();openModal('confirm')}
+  if(a==='dobake'){S.terrain='baked';S.recipeDirty=false;S.sel='world';renderAll()}
+}
+// ---------- events ----------
+document.addEventListener('click',function(e){
+  var t=e.target;
+  var sc=t.closest&&t.closest('[data-scen]');if(sc){setScenario(sc.getAttribute('data-scen'));return}
+  var fl=t.closest&&t.closest('[data-file]');if(fl){S.sel=fl.getAttribute('data-file');if(S.sel==='start'&&S.terrain==='baked')S.layer='startstate';renderAll();return}
+  var md=t.getAttribute&&t.getAttribute('data-modal');if(md){if(md==='cancel')closeModal();else modalAct(md);return}
+  var tl=t.getAttribute&&t.getAttribute('data-tool');if(tl){S.tool=tl;renderMapBar();return}
+  var a=t.getAttribute&&t.getAttribute('data-act');if(!a)return;
+  act(a,t);
+});
+function act(a,t){
+  if(a==='regen'){
+    if(S.terrain==='baked'&&S.startDirty){openModal('confirm');return}
+    world=genWorld(S.seed,S.sea,S.rugged);S.recipeDirty=true;S.terrain=S.terrain==='baked'?'baked':'preview';if(S.terrain==='baked'){world=world}S.sel='terrain';S.layer='biome';renderAll();return}
+  if(a==='reseed'){S.seed=Math.floor(Math.random()*9000)+1000;renderAll();return}
+  if(a==='savepreset'){openModal('preset');return}
+  if(a==='gobake'){S.sel='world';renderAll();return}
+  if(a==='bake'){openModal('bake');return}
+  if(a==='run'){if(runLock())return;S.running=true;S.done=false;S.prog=0;startTimer();renderAll();return}
+  if(a==='cancel'){S.running=false;stopTimer();renderAll();return}
+  if(a==='inspector'){return}
+  if(a==='savestart'){S.startDirty=false;renderAll();return}
+  if(a==='clearstart'){S.paintCells={};S.startPainted=0;S.startDirty=true;renderAll();return}
+}
+$('fitBtn').onclick=function(){S.view={z:1,px:0,py:0};renderMapBar();renderMap()};
+$('layerSel').onchange=function(){S.layer=this.value;renderMapBar();renderMap()};
+document.addEventListener('change',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-f');
+  if(t.id==='brushSel'){S.brush=t.value;renderProps();return}
+  if(t.id==='brushSize'){S.brushSize=+t.value||1;renderProps();return}
+  if(!f)return;
+  if(f==='seed'||f==='sea'||f==='rugged'||f==='weeks')S[f]=+t.value;else S[f]=t.value;
+  if(f==='weeks'){var nw=$('nWeeks');if(nw)nw.textContent=S.weeks;return}
+  if(S.terrain!=='none'&&(f==='sea'||f==='rugged'||f==='seed'||f==='recipe')){S.recipeDirty=true;renderAll()}
+});
+document.addEventListener('input',function(e){
+  var t=e.target,f=t.getAttribute&&t.getAttribute('data-f');
+  if(f==='sea'||f==='rugged'){S[f]=+t.value;var u=t.parentNode.querySelector('.u');if(u)u.textContent=(+t.value).toFixed(2)}
+});
+cv.addEventListener('mousemove',function(e){
+  if(!world||S.terrain==='none')return;
+  var rc=cv.getBoundingClientRect(),x=e.clientX-rc.left,y=e.clientY-rc.top,best=-1,bd=1e9;
+  var r0=Math.round((y-geom.oy)/(1.5*geom.s));
+  for(var r=Math.max(0,r0-1);r<=Math.min(H-1,r0+1);r++){var q0=Math.round((x-geom.ox)/(Math.sqrt(3)*geom.s)-(r&1?.5:0)-.5);
+    for(var q=Math.max(0,q0-1);q<=Math.min(W-1,q0+1);q++){var c=cellCenter(q,r),d=Math.hypot(c[0]-x,c[1]-y);if(d<bd){bd=d;best=r*W+q}}}
+  if(bd>geom.s*1.05)best=-1;
+  S.hoverCell=best;var hi=$('hoverInfo');
+  if(best>=0){hi.style.display='block';var q2=best%W,r2=(best/W)|0;
+    hi.textContent='('+q2+','+r2+') '+BIOMES[world.bio[best]].n+' · h '+world.hgt[best].toFixed(2)+' · rain '+world.rain[best].toFixed(2)}
+  else hi.style.display='none';
+  if(painting&&best>=0)paintAt(best);
+  renderMap();
+});
+var painting=false,panning=null;
+function canPaint(){return S.sel==='start'&&S.terrain==='baked'&&!S.startLocked&&S.tool!=='select'}
+cv.addEventListener('mousedown',function(e){
+  if(e.button===0&&canPaint()&&S.hoverCell>=0){painting=true;paintAt(S.hoverCell)}
+  else if(e.button===0&&S.hoverCell>=0){S.selCell=S.hoverCell;renderProps();renderMap()}
+  if(e.button===1||e.button===2){panning={x:e.clientX,y:e.clientY};e.preventDefault()}});
+window.addEventListener('mouseup',function(){if(painting){painting=false;renderAll()}panning=null});
+window.addEventListener('mousemove',function(e){if(panning){S.view.px+=e.clientX-panning.x;S.view.py+=e.clientY-panning.y;panning={x:e.clientX,y:e.clientY};renderMap()}});
+cv.addEventListener('contextmenu',function(e){e.preventDefault()});
+cv.addEventListener('wheel',function(e){e.preventDefault();S.view.z=Math.max(.5,Math.min(6,S.view.z*(e.deltaY<0?1.1:.9)));renderMapBar();renderMap()},{passive:false});
+cv.addEventListener('mouseleave',function(){S.hoverCell=-1;$('hoverInfo').style.display='none';renderMap()});
+function paintAt(i){
+  var hq=i%W,hr=(i/W)|0;
+  for(var r=0;r<H;r++)for(var q=0;q<W;q++){var d=Math.hypot(q-hq,(r-hr)*.9);if(d<=S.brushSize*.9){var j=r*W+q;if(world.bio[j]===0)continue;
+    if(S.tool==='erase')delete S.paintCells[j];else S.paintCells[j]=S.brush==='Predator den'||S.brush==='Nest site'?1:2}}
+  S.startPainted=1;S.startDirty=true;renderMap();
+}
+window.addEventListener('resize',resizeCv);
+window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(scenarios[h]&&h!==S.scen)setScenario(h)});
+// ---------- init ----------
+(function(){var h=location.hash.slice(1);S=baseState();setScenario(scenarios[h]?h:'empty');resizeCv()})();
+</script>
+</body>
+</html>

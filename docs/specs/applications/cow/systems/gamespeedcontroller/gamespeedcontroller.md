@@ -9,7 +9,7 @@
 
 GameSpeedController lets the player run CoW's game clock faster or slower, EU4/Civ style: Pause plus four named speed presets whose values come from config. It does not own the clock — DiaSimTime does. It drives DiaSimTime's world time scale and pause, turns the passage of game time into discrete **day** ticks (`SimulationTick{day, band}`), and enforces the pause rules (player pause, nesting-safe modal auto-pause, single-step).
 
-Every CoW gameplay system advances on `SimulationTick`. Systems that work at a coarser cadence (A4 weekly, A1 seasonal) gate on the tick's band. GameSpeedController decides *when* a day passes, never *what happens* in it.
+Every CoW gameplay system advances on `SimulationTick`. Systems that work at a coarser cadence (DraoiHexWorldWeather weekly, DraoiHexWorldEcology seasonal) gate on the tick's band. GameSpeedController decides *when* a day passes, never *what happens* in it.
 
 ## Goals
 
@@ -62,7 +62,7 @@ Config validation asserts that the Fastest preset advances less than one day per
 
 ### Calendar
 
-Fixed constants, not tunable. The week and season sizes match A4 Weather (52 weeks/year) and A1 (13 weeks/season):
+Fixed constants, not tunable. The week and season sizes match DraoiHexWorldWeather (52 weeks/year) and DraoiHexWorldEcology (13 weeks/season):
 
 | Unit | Size | Days |
 |---|---|---|
@@ -84,7 +84,7 @@ uint64_t SeasonOf(uint64_t day);   // day / 91
 uint64_t YearOf(uint64_t day);     // day / 364
 ```
 
-Subscribers gate with ordered comparison. For example, A1 runs its seasonal pipeline when `band >= TimeBand::Season`, and A4 updates weather when `band >= TimeBand::Week`. Day 0 never produces a tick. The first tick is day 1 (GDD EC-05).
+Subscribers gate with ordered comparison. For example, DraoiHexWorldEcology runs its seasonal pipeline when `band >= TimeBand::Season`, and DraoiHexWorldWeather updates weather when `band >= TimeBand::Week`. Day 0 never produces a tick. The first tick is day 1 (GDD EC-05).
 
 ### Speed presets (config)
 
@@ -168,7 +168,7 @@ RestoreState(saved):         dayCounter = saved.dayCounter; preModalSpeedTier = 
 | Subscribes | `SpeedChangeRequested` | `SpeedTier tier;` (GDD's `PauseRequested` = `SpeedChangeRequested{Paused}`) |
 | Subscribes | `ManualAdvanceRequested` | — |
 | Subscribes | `ModalOpened` / `ModalClosed` | — |
-| Subscribes | `WorldGenerationComplete` | (published by S-1 WLD) |
+| Subscribes | `WorldGenerationComplete` | (published by World Generation WLD) |
 
 ### C++
 
@@ -235,7 +235,7 @@ Read access is for UI, debug and E1 only. **Gameplay must not poll the day count
 These are for the DesignDocs owner to fold back into A2:
 
 1. **Speed is a time scale, not a tick interval.** GDD §3 fires a tick every `SEASON_MS[tier]`. Here the sim runs at a fixed rate and the scale controls how fast game time flows.
-2. **The day is the base tick, not the season.** `SimulationTick` fires daily with payload `{day, band}`, not `{season, time_band}`. Day and Week are new bands. The calendar is 7 days/week, 13 weeks/season, 4 seasons/year, which matches A4 and A1. `SEASON_MS_*` tuning becomes `wall_seconds_per_day`.
+2. **The day is the base tick, not the season.** `SimulationTick` fires daily with payload `{day, band}`, not `{season, time_band}`. Day and Week are new bands. The calendar is 7 days/week, 13 weeks/season, 4 seasons/year, which matches DraoiHexWorldWeather and DraoiHexWorldEcology. `SEASON_MS_*` tuning becomes `wall_seconds_per_day`.
 3. **Four speeds, not three.** Adds **Slow**.
 4. **Speed request while a modal is open** (not covered by GDD). It updates the speed restored when the modal closes, but does not resume while the modal is open.
 5. **Determinism rule.** Gameplay changes only on `SimulationTick`, never from per-frame `gameDt`.
@@ -253,7 +253,7 @@ These are for the DesignDocs owner to fold back into A2:
 ## Dependencies
 
 **Requires:** DiaCore's `SimTimeDomain` (the world clock the SimPU owns; DiaSimTime's design, Done), DiaMessageBus (built), DiaApplicationFlow (module `config` block), DiaCore (Json, StringCRC, logging). `DiaSimTimeModule` (scheduler, budget, LOD) is **not** required: add it to the manifest only for systems that schedule deadlines.  
-**Required by:** E1 (state struct), F-2 Test 4, A1, A4 and all B/C/D-layer systems (`SimulationTick`), UI-I (speed controls).
+**Required by:** E1 (state struct), F-2 Test 4, DraoiHexWorldEcology, DraoiHexWorldWeather and all B/C/D-layer systems (`SimulationTick`), UI-I (speed controls).
 
 ## Test Strategy
 

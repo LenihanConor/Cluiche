@@ -3,7 +3,7 @@
 // cow.weather.preview_active (gauge, smoothing) is the influence previews being drawn.
 // cow.weather.influences_active (gauge) and cow.weather.influences_rejected (counter) and cow.weather.influence_pass_ms (gauge) come from weather-influence.
 // cow.weather.step_ms and cow.weather.discarded_steps belong to the stage base and are not registered here.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Instrumentation", AC 25, 29).
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Instrumentation", AC 25, 29).
 #pragma once
 
 #include <cstdint>

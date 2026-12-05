@@ -1,6 +1,6 @@
 // A4 weather test helper: fixtures for per-pass unit tests (Feature 2 passes).
 // Ships with the library (no gtest dependency). Never loads the CoW sidecar: parameters are set by hand.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 #pragma once
 
 #include <DraoiHexWorld/BiomeRegistry.h>

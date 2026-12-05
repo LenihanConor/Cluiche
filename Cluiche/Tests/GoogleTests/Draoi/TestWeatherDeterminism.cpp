@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 10: purity, no-allocation and the determinism matrix.
-// Spec: docs/specs/applications/cow/systems/a4-weather/ca-pipeline.md (ACs 2, 6, 29, 30, 31, 32)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md (ACs 2, 6, 29, 30, 31, 32)
 #include <gtest/gtest.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>

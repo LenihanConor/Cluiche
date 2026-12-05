@@ -1,5 +1,5 @@
 // A4 weather debug typed command model, parser, and forcing builders (Feature 5).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Commands", "Queries", "Parsing", AC 14-15)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Commands", "Queries", "Parsing", AC 14-15)
 #pragma once
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>

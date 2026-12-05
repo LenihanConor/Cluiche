@@ -1,6 +1,6 @@
 // Copies the S-1 world into the weather simulation's terrain input (elevation, latitude, water source, biome per cell).
 // Plain function over plain data: no module, no retained pointer.
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-module.md (world ingest)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-module.md (world ingest)
 #pragma once
 
 #include <DraoiHexWorld/WorldStructure.h>

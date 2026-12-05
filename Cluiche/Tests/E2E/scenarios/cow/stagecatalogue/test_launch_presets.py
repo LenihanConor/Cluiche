@@ -13,7 +13,7 @@ import pytest
 
 from client import AutomationError, DiaClient
 
-_STAGE = "S1WorldGenerationTestbedStage"
+_STAGE = "WorldGenTestbed"
 _PORT = 9002
 
 

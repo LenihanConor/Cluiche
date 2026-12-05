@@ -78,7 +78,7 @@ subsystems:
       Frame-by-frame per-unit/module timing (UnitTimingTable), trip detection (TripDetector),
       trip serialization (TripRecord/TripReporter), perf summary (PerfSummary),
       exit timer (PerfExitTimer). Outputs: trips.jsonl, perf-summary.json. Config: observation.perf block;
-      CLI: --perf[=seconds]. Amendment A5 (2026-11-16) completes core APIs.
+      CLI: --perf[=seconds]. Amendment DraoiHexWorldHydrology (2026-11-16) completes core APIs.
   session:
     status: placeholder
     path: Dia/DiaObservation/Session/
@@ -105,7 +105,7 @@ responsibilities:
     - Dia::Observation::Log::Logger singleton — async drain, ring-buffer per-thread producers
     - Log/ subsystem — moved verbatim from DiaLogger; namespace hard-switched to Dia::Observation::Log
     - DIA_LOG_TRACE/DEBUG/INFO/WARNING/ERROR macros — preserved verbatim
-    - Profile/ subsystem — frame-by-frame per-unit/module timing, trip detection, perf summary (A4 features)
+    - Profile/ subsystem — frame-by-frame per-unit/module timing, trip detection, perf summary (DraoiHexWorldWeather features)
     - ScopeRecord.subject field (uint32_t) — CRC of owning subject (module/ProcessingUnit); added for profile instrumentation
     - Profiler::RegisterSubjectName — late binding of subject CRCs to human names; optional (hex fallback when unknown)
     - TripDetector — configurable over-budget trip detection with rate limiting

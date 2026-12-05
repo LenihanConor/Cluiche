@@ -1,5 +1,5 @@
 // A4 weather debug: the logic behind the `cow.weather.find` and `cow.weather.info` queries (Feature 5, task 15b).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-debug.md ("Commands": find, info; AC 18, AC 21).
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-debug.md ("Commands": find, info; AC 18, AC 21).
 // Pure reads: every function takes its inputs by const reference and returns a reply object; an object with an
 // "error" string is a failure (the same convention as the other command handlers). The command registration (15a)
 // calls these from SimPU handlers.

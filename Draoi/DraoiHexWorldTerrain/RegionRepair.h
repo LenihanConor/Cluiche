@@ -27,7 +27,7 @@
 // 16 and sets RegionBuild::neighbourOverflow (lists may then be asymmetric; RegionTable::AreAdjacent still
 // answers symmetrically).
 //
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/regions-and-sites.md (Region partition 5-6)
+// Spec: docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md (Region partition 5-6)
 #pragma once
 
 #include <DraoiHexWorldTerrain/RegionPartition.h>

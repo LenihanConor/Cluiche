@@ -1,4 +1,4 @@
-// Spec: docs/specs/applications/cow/systems/s1-worldgeneration/reachability-validator.md (WorldLayoutGuarantee amendment),
+// Spec: docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md (WorldLayoutGuarantee amendment),
 // regions-and-sites.md (Layout guarantee). WorldLayoutGuarantee wraps CheckLayout as an IWorldGuarantee; SiteRegistry
 // stores IWorldGuarantee.
 #include <gtest/gtest.h>

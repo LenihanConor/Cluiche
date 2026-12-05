@@ -1,5 +1,5 @@
 // A4 Smoothing (Feature 9) row 7a: influence preview core (strength, catalogue-driven looks, sparse storage, expiry, Clear).
-// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (ACs 25-30)
+// Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-smoothing.md (ACs 25-30)
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/InfluencePreview.h>
