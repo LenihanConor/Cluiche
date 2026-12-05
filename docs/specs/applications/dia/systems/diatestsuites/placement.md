@@ -65,7 +65,7 @@ Already in the system spec's list: `HexTopologyToCellGridDesc.h` (to its module'
 
 1. `Draoi/TestFieldContributions.cpp` is the only Draoi test that reaches a CoW header. It moves to `CoWTests` unless the dependency turns out to be removable (a Draoi feature tested through CoW code is a smell).
 2. `Core/Threading/TestJobSystem.cpp` needs a Dia header, so it is the one Core test that is not core tier. Moot after the fold, kept for the record.
-3. The three `DiaCellLayers` tests that use `CellLayersPointerQueue.h` could stay in `DiaTests` if the helper moves to `Dia/DiaCellLayers/Testing/`. Decide in Feature 2 when that peel step is reached. Default: they move to `CluicheTests` with the helper where it is.
+3. Three `DiaCellLayers` tests use `CellLayersPointerQueue.h`, but only `TestCellLayersIntegrationWire.cpp` depends on it alone: `TestCellLayersIntegrationStreams.cpp` also needs Baseline modules and `TestCommandHelp.cpp` also needs the CluicheTest-only `SimEchoTestModule`. Lifting the helper (with `CellLayersHoverOverride.h`) to `Dia/DiaCellLayers/Testing/` is a carried task in the system plan and keeps that one file in `DiaTests`. The other two stay in `CluicheTests`.
 4. `CoW/TestWorldGenSchema.cpp` reads `Cluiche/Tests/GoogleTests/CoW/Fixtures/biomes_extra.json`. It moves to `DraoiTests`, so the fixture moves with it and the path goes through `Dia::Testing::RepoPath`.
 5. The 31 files moving down (13 to `DraoiTests`, 18 to `DiaTests`) are placed from includes only. Any that fails to link without a compiled-in app source stays up one layer (rule 4).
 

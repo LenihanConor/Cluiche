@@ -28,6 +28,15 @@ F6 workflow text: last
 - F2's per-step proof is a `--gtest_list_tests` set comparison (seconds) plus one sharded full run per step. Release builds of all exes run once, at F2 close-out.
 - No sanitizer run in any plan (it runs only on request). F1 proves the sanitizer loop with pytest only.
 
+## Carried tasks for the Feature 2 plan
+
+Decisions already made that must become rows when the Feature 2 plan is written (placement is in [placement.md](placement.md)). Seeded here so they are not lost; none is started.
+
+| Carried task | Where | Why | Model |
+|---|---|---|---|
+| **Lift the DiaCellLayers pointer-queue test helpers into Dia.** Move `CellLayersPointerQueue.h` and `CellLayersHoverOverride.h` from `Cluiche/CluicheTest/Modules/TestStages/` to `Dia/DiaCellLayers/Testing/` (both include only Dia headers). Repoint `CellLayersViewerTestStageModule.h` and the CluicheTest tests that use them (`CellLayersHoverOverrideTests`, `CellLayersPointerQueueTests`) | Peel CluicheTests step (F2 task 4), before the Dia-named files are placed | Standing test-utilities rule: helpers ship in `<Module>/Testing/`. Frees `DiaCellLayers/TestCellLayersIntegrationWire.cpp` to stay in `DiaTests` (CluicheTests 55 → 54, DiaTests 916 → 917). Check whether the two CluicheTest-folder tests that cover these helpers then belong in `DiaTests` too | sonnet |
+| Decide the other two DiaCellLayers tests that use the queue | Same step | They stay in `CluicheTests` after the lift: `TestCellLayersIntegrationStreams` needs Baseline modules (`DebugServerHostModule`, `DomainStateBridgeModule`), and `TestCommandHelp` needs the CluicheTest-only `SimEchoTestModule`. Only lift `SimEchoTestModule` too if a second consumer appears | — |
+
 ## Features
 
 | # | Feature | Plan | Status | Model | Notes |
