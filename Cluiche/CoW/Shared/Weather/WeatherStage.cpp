@@ -678,7 +678,7 @@ void WeatherHooks::RunStep(WeatherSimulation& working, const WeatherLatch&, Dia:
 void WeatherHooks::CommitSim(WeatherSimulation& sim, uint32_t stepDay)
 {
     DIA_TRACE_ZONE("WeatherStage::Commit", Dia::Observation::Trace::Category::kNone);
-    sim.Commit();
+    sim.Commit(stepDay);
     sim.SetCommittedWeek(WeekOf(stepDay));
     ++commitCount;
     Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> expired;

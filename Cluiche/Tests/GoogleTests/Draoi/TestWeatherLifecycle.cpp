@@ -160,12 +160,12 @@ TEST(WeatherLifecycle, CommitSwapsWorkingIntoCommittedAndIncrementsWeek)
     rig.MutableWorking().temperature[5] = 0.123f;
     const float* workingData = &rig.sim.GetWorkingFields().temperature[0u];
     const float* committedData = &rig.sim.Fields().temperature[0u];
-    rig.sim.Commit();
+    rig.sim.Commit(0);
     EXPECT_FLOAT_EQ(rig.sim.Fields().temperature[5], 0.123f);
     EXPECT_EQ(rig.sim.GetCommittedWeek(), 1u);
-    // A swap, not a copy: the buffers exchanged roles.
+    // A swap, not a copy: working became committed and the old committed became previous (three-buffer rotation).
     EXPECT_EQ(&rig.sim.Fields().temperature[0u], workingData);
-    EXPECT_EQ(&rig.sim.GetWorkingFields().temperature[0u], committedData);
+    EXPECT_EQ(&rig.sim.GetPreviousSnapshot().temperature[0u], committedData);
 }
 
 TEST(WeatherLifecycle, SetCommittedWeekOverwritesCounter)
@@ -184,11 +184,11 @@ TEST(WeatherLifecycle, CaptureTwiceIsIdempotentOnCommitted)
     a.Capture(Season::Summer, 14);
     a.Capture(Season::Summer, 14);
     a.sim.Run(a.serial);   // Run relaxes the working set in place, so it is once per Capture
-    a.sim.Commit();
+    a.sim.Commit(0);
 
     b.Capture(Season::Summer, 14);
     b.sim.Run(b.serial);
-    b.sim.Commit();
+    b.sim.Commit(0);
 
     EXPECT_TRUE(WT::SameFields(a.sim.Fields(), b.sim.Fields()));
     EXPECT_EQ(a.sim.GetCommittedWeek(), b.sim.GetCommittedWeek());
@@ -205,7 +205,7 @@ TEST(WeatherLifecycle, StepEqualsCaptureRunCommitBitForBit)
         a.Step(Season::Autumn, w);
         b.Capture(Season::Autumn, w);
         b.sim.Run(b.serial);
-        b.sim.Commit();
+        b.sim.Commit(0);
         EXPECT_TRUE(WT::SameFields(a.sim.Fields(), b.sim.Fields())) << "week " << w;
         EXPECT_TRUE(WT::SameFields(a.sim.GetWorkingFields(), b.sim.GetWorkingFields())) << "week " << w;
         EXPECT_EQ(a.sim.GetCommittedWeek(), b.sim.GetCommittedWeek());
@@ -221,7 +221,7 @@ TEST(WeatherLifecycle, RunWorksWithAnyExecutor)
     rig.Capture();
     rig.sim.Run(three);
     rig.sim.Run(reverse);
-    rig.sim.Commit();
+    rig.sim.Commit(0);
     EXPECT_EQ(rig.sim.GetCommittedWeek(), 1u);
 }
 
@@ -242,13 +242,16 @@ TEST(WeatherLifecycle, RunAndCommitDoNotReallocateBuffers)
     Rig rig(WT::MakeHexTerrain(6, 4));
     const float* a = &rig.sim.Fields().temperature[0u];
     const float* b = &rig.sim.GetWorkingFields().temperature[0u];
+    const float* p = &rig.sim.GetPreviousSnapshot().temperature[0u];
     const uint32_t* nb = &rig.sim.Neighbours()[0u];
     const float* scratch = &rig.sim.Tables().moistureOut[0u];
     const uint32_t cap = rig.sim.Neighbours().Capacity();
     for (int i = 0; i < 5; ++i) rig.Step(Season::Winter, uint32_t(i));
     const float* c = &rig.sim.Fields().temperature[0u];
     const float* d = &rig.sim.GetWorkingFields().temperature[0u];
-    EXPECT_TRUE((c == a && d == b) || (c == b && d == a));
+    const float* e = &rig.sim.GetPreviousSnapshot().temperature[0u];
+    auto inSet = [&](const float* x) { return x == a || x == b || x == p; };
+    EXPECT_TRUE(inSet(c) && inSet(d) && inSet(e) && c != d && d != e && c != e);   // the same three buffers, rotated
     EXPECT_EQ(&rig.sim.Neighbours()[0u], nb);
     EXPECT_EQ(&rig.sim.Tables().moistureOut[0u], scratch);
     EXPECT_EQ(rig.sim.Neighbours().Capacity(), cap);
@@ -501,4 +504,110 @@ TEST(WeatherLifecycle, FixtureParamsHoldGddDefaults)
     EXPECT_TRUE(p.edgeInflow);
     EXPECT_EQ(p.influenceMaxRadius, 32);
     EXPECT_FLOAT_EQ(p.baselineSummer[5], 0.95f);
+}
+
+// ---- A4 smoothing Task 12: three-buffer rotation, commitDay, GetPreviousSnapshot -------------------------------------
+// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (AC 2, 3, 4 buffer half)
+namespace
+{
+    const float* DataOf(const WeatherFields& f) { return &f.temperature[0u]; }
+
+    void CaptureAndRun(Rig& rig, Season s, uint32_t week)
+    {
+        rig.Capture(s, week);
+        rig.sim.Run(rig.serial);
+    }
+}
+
+TEST(WeatherLifecycle, PreviousEqualsCommittedAtInitialise)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields()));
+    EXPECT_NE(DataOf(rig.sim.GetPreviousSnapshot()), DataOf(rig.sim.Fields()));   // a copy, not an alias
+}
+
+TEST(WeatherLifecycle, PreviousEqualsCommittedAfterFirstCommit)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    CaptureAndRun(rig, Season::Summer, 14);
+    rig.sim.Commit(98);
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields()));
+    EXPECT_EQ(rig.sim.GetCommittedDay(), 98u);
+}
+
+TEST(WeatherLifecycle, TwoCommitsLeavePreviousAsFirstStateAndCommittedAsSecondByOwnershipSwap)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    CaptureAndRun(rig, Season::Summer, 14);
+    rig.sim.Commit(98);
+    const WeatherFields first = rig.sim.Fields();   // value copy of the first committed state
+    const float* firstCommittedData = DataOf(rig.sim.Fields());
+    const float* firstPreviousData  = DataOf(rig.sim.GetPreviousSnapshot());
+
+    CaptureAndRun(rig, Season::Autumn, 27);
+    const WeatherFields second = rig.sim.GetWorkingFields();   // value copy of what is about to be committed
+    const float* workingData = DataOf(rig.sim.GetWorkingFields());
+    rig.sim.Commit(105);
+
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), first));
+    EXPECT_TRUE(WT::SameFields(rig.sim.Fields(), second));
+    EXPECT_FALSE(WT::SameFields(first, second));   // the two states differ, so the equalities above mean something
+    EXPECT_EQ(rig.sim.GetCommittedDay(), 105u);
+    // Ownership swap: no field copy happened.
+    EXPECT_EQ(DataOf(rig.sim.Fields()), workingData);
+    EXPECT_EQ(DataOf(rig.sim.GetPreviousSnapshot()), firstCommittedData);
+    EXPECT_EQ(DataOf(rig.sim.GetWorkingFields()), firstPreviousData);
+}
+
+TEST(WeatherLifecycle, PreviousAndCommittedViewsStayUnchangedUntilNextCommit)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    CaptureAndRun(rig, Season::Summer, 14);
+    rig.sim.Commit(98);
+    CaptureAndRun(rig, Season::Autumn, 27);
+    rig.sim.Commit(105);
+    const WeatherFields previous  = rig.sim.GetPreviousSnapshot();
+    const WeatherFields committed = rig.sim.Fields();
+
+    CaptureAndRun(rig, Season::Winter, 40);   // a step in flight: Capture and Run write only the working set
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), previous));
+    EXPECT_TRUE(WT::SameFields(rig.sim.Fields(), committed));
+    EXPECT_EQ(rig.sim.GetCommittedDay(), 105u);
+}
+
+TEST(WeatherLifecycle, PreviousEqualsCommittedAfterRestoreCommitted)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    CaptureAndRun(rig, Season::Summer, 14);
+    rig.sim.Commit(98);
+    CaptureAndRun(rig, Season::Autumn, 27);
+    rig.sim.Commit(105);   // previous now differs from committed
+
+    const uint32_t n = 30;
+    WeatherFields in;
+    in.Resize(n);
+    for (uint32_t c = 0; c < n; ++c) { in.temperature[c] = 0.3f + 0.01f * float(c); in.cloudCover[c] = 0.5f; }
+    Dia::Core::Containers::DynamicArray<BiomeIndex> biomes;
+    biomes.Reserve(n);
+    for (uint32_t c = 0; c < n; ++c) biomes.Add(rig.sim.Terrain().biome[c]);
+    ASSERT_TRUE(rig.sim.RestoreCommitted(5, in, biomes));
+    EXPECT_TRUE(WT::SameFields(rig.sim.Fields(), in));
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields()));
+}
+
+TEST(WeatherLifecycle, FirstCommitAfterRestoreCommittedSetsPreviousEqualToCommittedAgain)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    CaptureAndRun(rig, Season::Summer, 14);
+    rig.sim.Commit(98);
+    CaptureAndRun(rig, Season::Autumn, 27);
+    rig.sim.Commit(105);
+    const WeatherFields saved = rig.sim.Fields();
+    Dia::Core::Containers::DynamicArray<BiomeIndex> biomes;
+    biomes.Reserve(30);
+    for (uint32_t c = 0; c < 30; ++c) biomes.Add(rig.sim.Terrain().biome[c]);
+    ASSERT_TRUE(rig.sim.RestoreCommitted(2, saved, biomes));
+    CaptureAndRun(rig, Season::Winter, 40);
+    rig.sim.Commit(112);
+    EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields()));
 }

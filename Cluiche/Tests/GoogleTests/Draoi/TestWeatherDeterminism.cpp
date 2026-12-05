@@ -210,7 +210,7 @@ namespace
             dirty.Poison();
             dirty.influences = InfluenceSnapshot();
             simB.Run(serial);
-            simB.Commit();
+            simB.Commit(0);
         }
 
         Outcome a, b;
@@ -279,6 +279,7 @@ namespace
         std::vector<Block> out;
         NoteFields(out, sim.Fields());
         NoteFields(out, sim.GetWorkingFields());
+        NoteFields(out, sim.GetPreviousSnapshot());   // Commit rotates three buffers
         Note(out, sim.GetHandoff().glacierInput); Note(out, sim.GetHandoff().influenceWater);
         const GridTables& t = sim.Tables();
         Note(out, t.neighbours); Note(out, t.moistureOut); Note(out, t.heatOut); Note(out, t.anomalyOut);
@@ -308,7 +309,7 @@ namespace
         ASSERT_FALSE(before.empty());
         sim.Run(serial);
         EXPECT_TRUE(Blocks(sim) == before) << "an array was reallocated by Run";
-        sim.Commit();
+        sim.Commit(0);
         EXPECT_TRUE(Blocks(sim) == before) << "an array was reallocated by Commit";
 
         for (uint32_t week = 1; week < 52; ++week)

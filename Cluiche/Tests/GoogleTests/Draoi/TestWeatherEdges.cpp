@@ -163,7 +163,7 @@ TEST(WeatherEdges, RunTwiceOnOneCaptureIsSafeAndCommittedUntouched)
     rig.sim.Run(rig.serial);   // compounds on the working set by design
     EXPECT_TRUE(WT::SameFields(rig.sim.Fields(), before));
     EXPECT_TRUE(AllInRange(rig.sim.GetWorkingFields()));
-    rig.sim.Commit();
+    rig.sim.Commit(0);
     EXPECT_EQ(rig.sim.GetCommittedWeek(), 1u);
     EXPECT_TRUE(AllInRange(rig.sim.Fields()));
 }
@@ -171,7 +171,7 @@ TEST(WeatherEdges, RunTwiceOnOneCaptureIsSafeAndCommittedUntouched)
 TEST(WeatherEdges, CommitWithoutCaptureIsSafeAndIncrementsTheWeek)
 {
     Rig rig(WT::MakeHexTerrain(6, 5));
-    rig.sim.Commit();   // flips to the never-captured working set (zero-filled at Initialise)
+    rig.sim.Commit(0);   // flips to the never-captured working set (zero-filled at Initialise)
     EXPECT_EQ(rig.sim.GetCommittedWeek(), 1u);
     EXPECT_TRUE(AllInRange(rig.sim.Fields()));
     rig.Step();         // the simulation recovers on the next full step
@@ -185,11 +185,11 @@ TEST(WeatherEdges, CaptureTwiceWithoutCommitEqualsCaptureOnce)
     Rig once(terrain), twice(terrain);
     once.Capture(Season::Autumn, 30);
     once.sim.Run(once.serial);
-    once.sim.Commit();
+    once.sim.Commit(0);
     twice.Capture(Season::Autumn, 30);
     twice.Capture(Season::Autumn, 30);
     twice.sim.Run(twice.serial);
-    twice.sim.Commit();
+    twice.sim.Commit(0);
     EXPECT_TRUE(WT::SameFields(once.sim.Fields(), twice.sim.Fields()));
     EXPECT_EQ(twice.sim.GetCommittedWeek(), 1u);
 }
@@ -357,7 +357,7 @@ TEST(WeatherRestore, RestoreCompletedThenCommitPublishesRestoredSet)
     WeatherFields in; FillDistinct(in, 48, 0.4f);
     ASSERT_TRUE(rig.sim.RestoreCompleted(in));
     EXPECT_TRUE(WT::SameFields(rig.sim.GetWorkingFields(), in));
-    rig.sim.Commit();
+    rig.sim.Commit(0);
     EXPECT_TRUE(WT::SameFields(rig.sim.Fields(), in));
     EXPECT_EQ(rig.sim.GetCommittedWeek(), week + 1);
 }

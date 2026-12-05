@@ -414,7 +414,7 @@ TEST(WeatherPresetApplyValidation, UncommittedCaptureReturnsErrorWithoutMutating
     EXPECT_TRUE(Same(before, Take(f.sim)));
 
     f.sim.Run(f.serial);
-    f.sim.Commit();
+    f.sim.Commit(0);
     EXPECT_FALSE(f.sim.StepInFlight());
     EXPECT_TRUE(f.Apply(p).ok);
 }

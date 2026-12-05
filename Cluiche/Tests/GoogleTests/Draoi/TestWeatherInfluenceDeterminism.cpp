@@ -518,7 +518,7 @@ namespace
         void Finish(uint32_t w, Dia::ParallelExecutor::IParallelExecutor& ex)
         {
             sim.Run(ex);
-            sim.Commit();
+            sim.Commit(0);
             book.Age(w * 7 + 7);
         }
     };

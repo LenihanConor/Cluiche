@@ -56,6 +56,12 @@ public:
     bool                  StepInFlight() const { return mStepInFlight; }
     // The committed fields (what the rest of the game reads). Unchanged between Capture and Commit.
     const WeatherFields&  Fields() const { return mBuffers[mCommittedIndex]; }
+    // The committed fields of the commit before the last one (what smoothing blends from). Same field set as Fields().
+    // Equals Fields() at Initialise, after the first Commit since Initialise / Reseed / RestoreCommitted, and after
+    // RestoreCommitted. Unchanged until the next Commit.
+    const WeatherFields&  GetPreviousSnapshot() const { return mBuffers[mPreviousIndex]; }
+    // The commitDay passed to the last Commit (0 before any). Not saved.
+    uint64_t              GetCommittedDay() const { return mCommittedDay; }
     // Write access to the committed fields, for preset fills only. Call only when no step is in flight.
     WeatherFields&        CommittedFieldsForWrite() { return mBuffers[mCommittedIndex]; }
     const WeatherTerrain& Terrain() const { return mTerrain; }
@@ -78,10 +84,12 @@ public:
     void LatchClimate(uint64_t evalDay);
     // Reads only latched state; writes only the working set, handoff, totals and profile. Never allocates.
     void Run(Dia::ParallelExecutor::IParallelExecutor& executor);
-    // Swaps working and committed, ++week, decrements forcing timers and drops the expired ones. Also copies the latched
+    // Rotates previous <- committed <- working <- old previous by index (no field copy; the first Commit since
+    // Initialise / Reseed / RestoreCommitted then copies the new committed into previous so the two are equal), records
+    // `commitDay`, ++week, decrements forcing timers and drops the expired ones. Also copies the latched
     // climate temperature offset into the committed copy (GetCommittedClimateTemperatureOffset).
-    void Commit();
-    // Capture, LatchClimate(climateEvalDay), Run, Commit.
+    void Commit(uint64_t commitDay);
+    // Capture, LatchClimate(climateEvalDay), Run, Commit(climateEvalDay).
     void Step(const WeatherParameters& params, Season season, uint32_t weekOfYear, const BiomeRegistry& registry,
               const SeasonalBaselineInput* baseline, const HydrologyInputs& hydro, const InfluenceSnapshot& influences,
               Dia::ParallelExecutor::IParallelExecutor& executor, uint64_t climateEvalDay = 0);
@@ -128,7 +136,7 @@ public:
 
     const WeatherHandoff&     GetHandoff() const { return mHandoff; }
     // Valid from Capture to Commit; the buffers are allocated once at Initialise.
-    const WeatherFields&      GetWorkingFields() const { return mBuffers[1 - mCommittedIndex]; }
+    const WeatherFields&      GetWorkingFields() const { return mBuffers[mWorkingIndex]; }
     // Totals of the last committed step (latched by Commit); the working totals are valid from Run to Commit.
     const WeatherGridTotals&  GetGridTotals() const { return mCommittedTotals; }
     const WeatherGridTotals&  GetWorkingTotals() const { return mTotals; }
@@ -149,8 +157,12 @@ private:
     void BuildGridTables();
 
     WeatherTerrain mTerrain;
-    WeatherFields  mBuffers[2];          // committed = mBuffers[mCommittedIndex], working = the other; Commit flips the index
+    WeatherFields  mBuffers[3];          // three roles by index; Commit rotates the indices, never the data
     uint32_t       mCommittedIndex = 0;
+    uint32_t       mWorkingIndex = 1;
+    uint32_t       mPreviousIndex = 2;
+    bool           mPreviousPending = true;   // true until the first Commit after Initialise / Reseed / RestoreCommitted
+    uint64_t       mCommittedDay = 0;
     WeatherHandoff mHandoff;
     uint64_t       mCommittedWeek = 0;
     bool           mInitialised = false;

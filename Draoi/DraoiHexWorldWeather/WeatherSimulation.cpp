@@ -151,8 +151,14 @@ bool WeatherSimulation::Initialise(const WeatherTerrain& terrain, const WeatherP
     mTerrain.width  = terrain.width;
     mTerrain.height = terrain.height;
     mCommittedIndex = 0;
+    mWorkingIndex = 1;
+    mPreviousIndex = 2;
+    mCommittedDay = 0;
     SeedFields(Season::Spring, mTerrain, params, registry, baseline, mBuffers[mCommittedIndex]);
-    mBuffers[1 - mCommittedIndex].Resize(n);   // working set sized identically; Commit flips, never reallocates
+    mBuffers[mWorkingIndex].Resize(n);   // working and previous sized identically; Commit rotates, never reallocates
+    mBuffers[mPreviousIndex].Resize(n);
+    CopyFields(mBuffers[mPreviousIndex], mBuffers[mCommittedIndex]);
+    mPreviousPending = true;
     mInitialised = true;
     mStepInFlight = false;
     BuildGridTables();
@@ -230,7 +236,9 @@ bool WeatherSimulation::Reseed(Season season, const WeatherParameters& params, c
     }
 
     SeedFields(season, mTerrain, params, registry, baseline, mBuffers[mCommittedIndex]);
-    mBuffers[1 - mCommittedIndex].Resize(n);
+    mBuffers[mWorkingIndex].Resize(n);
+    CopyFields(mBuffers[mPreviousIndex], mBuffers[mCommittedIndex]);
+    mPreviousPending = true;
     mHandoff.Resize(n);
     mCommittedWeek = 0;
     mTotals = WeatherGridTotals();
@@ -268,7 +276,7 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
     const uint32_t n = mTables.cellCount;
 
     mStepInFlight = true;
-    CopyFields(mBuffers[1 - mCommittedIndex], mBuffers[mCommittedIndex]);
+    CopyFields(mBuffers[mWorkingIndex], mBuffers[mCommittedIndex]);
 
     mCaptured.params = params;
     mCaptured.season = season;
@@ -358,7 +366,7 @@ void WeatherSimulation::Run(Dia::ParallelExecutor::IParallelExecutor& executor)
     context.terrain = &mTerrain;
     context.tables = &mTables;
     context.inputs = &mCaptured;
-    context.fields = &mBuffers[1 - mCommittedIndex];
+    context.fields = &mBuffers[mWorkingIndex];
     context.handoff = &mHandoff;
     context.totals = &mTotals;
     mProfile = WeatherStepProfile();   // the profile covers the last Run only
@@ -376,7 +384,7 @@ void WeatherSimulation::Run(Dia::ParallelExecutor::IParallelExecutor& executor)
     mProfile.lastRangeCount = executor.GetLastRangeCount();
 }
 
-void WeatherSimulation::Commit()
+void WeatherSimulation::Commit(uint64_t commitDay)
 {
     if (!mInitialised)
     {
@@ -384,7 +392,17 @@ void WeatherSimulation::Commit()
         return;
     }
     mStepInFlight = false;
-    mCommittedIndex = 1 - mCommittedIndex;
+    // previous <- committed <- working <- old previous: ownership moves, no field is copied.
+    const uint32_t oldPrevious = mPreviousIndex;
+    mPreviousIndex  = mCommittedIndex;
+    mCommittedIndex = mWorkingIndex;
+    mWorkingIndex   = oldPrevious;
+    if (mPreviousPending)
+    {
+        CopyFields(mBuffers[mPreviousIndex], mBuffers[mCommittedIndex]);   // first commit: previous equals committed
+        mPreviousPending = false;
+    }
+    mCommittedDay = commitDay;
     ++mCommittedWeek;
     mCommittedTotals = mTotals;
     CopyInto(mCommittedClimateTemp, mCaptured.climate.tempOffset);   // same size, no allocation
@@ -412,7 +430,7 @@ void WeatherSimulation::Step(const WeatherParameters& params, Season season, uin
     Capture(params, season, weekOfYear, registry, baseline, hydro, influences);
     LatchClimate(climateEvalDay);
     Run(executor);
-    Commit();
+    Commit(climateEvalDay);
 }
 
 CellSetHandle WeatherSimulation::RegisterCellSet(const Dia::Core::Containers::DynamicArray<uint32_t>& sortedCells)
@@ -526,6 +544,8 @@ bool WeatherSimulation::RestoreCommitted(uint64_t week, const WeatherFields& fie
         return false;
     }
     CopyFields(mBuffers[mCommittedIndex], fields);
+    CopyFields(mBuffers[mPreviousIndex], fields);
+    mPreviousPending = true;
     for (uint32_t c = 0; c < n; ++c) mTerrain.biome[c] = biomes[c];
     mCommittedWeek = week;
     return true;
@@ -539,7 +559,7 @@ bool WeatherSimulation::RestoreCompleted(const WeatherFields& fields)
                         mInitialised ? 1 : 0, mTables.cellCount);
         return false;
     }
-    CopyFields(mBuffers[1 - mCommittedIndex], fields);
+    CopyFields(mBuffers[mWorkingIndex], fields);
     mStepInFlight = true;
     return true;
 }
