@@ -116,7 +116,7 @@ While the effect is pending, the preview grows to full strength in about one gam
 
 Results are clamped to each field's range. Several influences on one cell add, then clamp.
 
-**Storage.** `InfluencePreview` keeps, per influence, a sparse list of `(cell, weight)` built once when the influence appears (from Feature 7's weight function). Each game day, at most once, it recomputes the small per-cell delta only for the cells the previews touch (`touchedCells`), into three arrays sized N that are otherwise zero. With no active preview there is no work at all. A read adds `delta[cell]` to a `Sample`: `SampleWithPreview`.
+**Storage.** `InfluencePreview` keeps, per influence, a sparse list of `(cell, weight)` built once when the influence appears (from Feature 7's weight function). Each frame (decided 2026-12-04: `Update` takes `dayFraction` so the pending fade is smooth), it recomputes the small per-cell delta only for the cells the previews touch (`touchedCells`), into three arrays sized N that are otherwise zero. With no active preview there is no work at all. A read adds `delta[cell]` to a `Sample`: `SampleWithPreview`.
 
 **Isolation.** `InfluencePreview` takes only const references (`SmoothedWeather`, the source list). It has no pointer to `WeatherSimulation`, its state is not part of any save participant, and removing it changes no simulation output (AC 22, 23). After a load, pending influences (which Feature 7 saves) restart their preview at full strength with no fade-in, because the request time is not meaningful to the player any more.
 
@@ -177,7 +177,7 @@ namespace CoW::Weather {
 
     class InfluencePreview {
     public:
-        void Update(const IInfluencePreviewSource& source, uint64_t day, float t);   // at most once per game day; no-op with no previews
+        void Update(const IInfluencePreviewSource& source, uint64_t day, float dayFraction, float t);   // per frame; no-op with no previews (decided 2026-12-04, user)
         SmoothedSample SampleWithPreview(const SmoothedWeather& smoothed, uint32_t cell, float t) const;
         uint32_t GetActiveCount() const;
         void Clear();                                                              // load, world change
@@ -219,7 +219,7 @@ namespace CoW::Weather {
 ### Isolation and cost
 20. `Sample` and `SampleRange` are const, allocate nothing and take no lock (checked by an allocation-counting test and by the signature). `SampleRange` equals a loop of `Sample`.
 21. Committed fields after 104 weeks are bit-identical with a reader sampling every day and with no reader at all, and identical to a build with `previous` never read.
-22. No full-grid work without a reader: a test with a counting hook shows `Update` does nothing, and nothing runs per day, when there is no active preview and no read.
+22. No full-grid work without a reader: a test with a counting hook shows `Update` does nothing, and nothing runs per frame, when there is no active preview and no read.
 23. Nothing in the preview or the smoothing is serialised: a `WeatherSaveParticipant` round trip is byte-identical with previews active and without.
 
 ### Influence preview
