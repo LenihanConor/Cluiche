@@ -1,7 +1,8 @@
 # Feature Spec: A4 Climate Cycles
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 8)
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): GDD field names, cosine SINE, the 3-point ice-age keyframe curve, `phase_days` / `pinned_phase_days`, frozen-phase spin-up and the eighth layer.
+**Status:** Done
+**Approval history:** Approved 2026-11-17 (user, after the locked-GDD alignment). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): GDD field names, cosine SINE, the 3-point ice-age keyframe curve, `phase_days` / `pinned_phase_days`, frozen-phase spin-up and the eighth layer.
 **Design source:** GDD `A4_TechnicalSpec.md` §19, `A4_TuningParameters.md` §10b, `A4_WeatherSystem.md` decision 8. A4 was **re-locked 2026-11-17 (CHANGE-047)**. User decisions of 2026-11-17 win where the locked GDD differs (see "GDD differences").
 **Depends on:** A4 Feature 1 (`WeatherParameters`, `ParamError`, file envelope conventions, `WeatherTerrain`); A4 Feature 2 (forcing points: solar heating, §6.1 evaporation, §5.1 prevailing wind); A4 Feature 3 (`Capture`, spin-up job, `WeatherRunner`); A4 Feature 4 (save); A4 Feature 6 (preset files). Touched by A5 (reads the start coldness).
 
