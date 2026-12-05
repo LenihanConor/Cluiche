@@ -16,13 +16,13 @@ The existing `Random::` API uses one `std::mt19937` per thread (thread-local). T
 3. **Save/load determinism** — can't serialize/restore individual streams (deferred for this feature, but requires the infrastructure)
 4. **Multi-system testability** — can't isolate RNG for one gameplay system during testing
 
-**CoW F-2 Core Runtime** needs 8 independent streams (WLD, DraoiHexWorldEcology, B4, B6, C1, C2, B5, C4) for deterministic simulation across world, AI, breeding, and economy systems. This feature provides the library-level infrastructure; CoW will build `RandomStreamModule` on top of it.
+**CoW F-2 Core Runtime** needs 8 independent streams (WLD, A1, B4, B6, C1, C2, B5, C4) for deterministic simulation across world, AI, breeding, and economy systems. This feature provides the library-level infrastructure; CoW will build `RandomStreamModule` on top of it.
 
 ## Goals
 
 - Provide `RandomStream` class that wraps `std::mt19937` with the same API surface as `Random::` namespace functions
 - Provide `RandomStreamManager` instance-based registry for creating, retrieving, and destroying named streams
-- Support multiple independent streams on the same thread (e.g., WLD and DraoiHexWorldEcology streams both callable from sim thread)
+- Support multiple independent streams on the same thread (e.g., WLD and A1 streams both callable from sim thread)
 - Support multiple manager instances across threads (e.g., one manager for render thread, one for sim thread)
 - Maintain determinism: same seed → same sequence
 - Preserve backward compatibility: existing `Random::` API unchanged
@@ -137,7 +137,7 @@ private:
 void RandomStreamModule::OnInit() {
     // Create 8 independent streams with distinct seeds
     mManager.CreateStream("WLD", 12345);
-    mManager.CreateStream("DraoiHexWorldEcology", 67890);
+    mManager.CreateStream("A1", 67890);
     mManager.CreateStream("B4", 11111);
     mManager.CreateStream("B6", 22222);
     mManager.CreateStream("C1", 33333);

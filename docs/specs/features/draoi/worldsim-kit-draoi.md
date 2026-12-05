@@ -4,7 +4,7 @@
 **Status:** `Done` (2026-11-23; was Approved 2026-11-21; split approved by the user, recommended answers to the open questions accepted). **Revised 2026-11-23** after the core, terrain and GameSpeed extractions landed: real paths, resolved ODQs, and the `terrain.*` field contribution moved into this half (see "Revision 2026-11-23").
 **Sibling:** @docs/specs/applications/cow/systems/worldstep/worldsim-kit.md (the CoW half: stage base, restore sequence, commands, names, wiring)
 **Plan:** @docs/specs/features/draoi/worldsim-kit-draoi.plan.md
-**Research:** @docs/research/worldsim_data_driven/summary.md (§0: DraoiHexWorldEcologySuccession, DraoiHexWorldWeather, A8)
+**Research:** @docs/research/worldsim_data_driven/summary.md (§0: A3, A4, A8)
 **Depends on:**
 - **Done:** DraoiHexWorld core extracted (2026-11-21: grid and world types, `CellVocabulary.h`, `BiomeRegistry` with open pin-rule ids, `StratumTable`), Strata (@docs/specs/features/draoi/generic-strata.md), generic special sites (@docs/specs/features/draoi/guarantee-set-injection.md), DraoiHexWorldTerrain extracted (2026-11-22, @docs/specs/features/draoi/extract-hexworld-terrain.md), DraoiGameSpeed (2026-11-23). Prerequisites @docs/specs/features/draoi/hexworld-core-prerequisites.md are Done. Nothing blocks this half's tasks.
 - DiaPathfinding hex search helpers (`MultiSourceSteps`, `HexNeighbours`, `TreeGraph`), DiaCondition, and the one DiaCondition change below.

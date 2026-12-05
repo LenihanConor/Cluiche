@@ -263,7 +263,7 @@ struct WorldGenerationComplete {
     uint32_t retryAttempts;  // 0 if first attempt succeeded
     uint32_t worldRevision;  // matches GetWorldRevision() at publish time
 };
-// Subscribers: A2/GameSpeedController (resets to season 0, paused), DraoiHexWorldEcology/Ecology (initializes grid state), 
+// Subscribers: A2/GameSpeedController (resets to season 0, paused), DraoiHexWorldEcology (initializes grid state), 
 //              DraoiHexWorldWeather/Weather (re-reads terrain, re-runs spin-up), C4/Dynasty (schedules rival arrival waves)
 
 // Published on timeout/failure

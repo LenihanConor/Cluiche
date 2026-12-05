@@ -149,11 +149,11 @@ The true MVS is phases 1-3 together. Phase 4 is a follow-on that updates consume
 
 | # | Criterion | Verification |
 |---|-----------|-------------|
-| DraoiHexWorldEcology | `dia run cluichetest` — Scene2DTestStage passes all 5 checkpoints | Run and check output |
+| A1 | `dia run cluichetest` — Scene2DTestStage passes all 5 checkpoints | Run and check output |
 | A2 | `dia run googletest` — all existing tests pass | Run |
-| DraoiHexWorldEcologySuccession | Only one `Entity::Domain` instance exists at runtime in SimPU | Code inspection: only EntityModule owns one |
-| DraoiHexWorldWeather | Only one `CameraRegistry2D` instance exists at runtime in SimPU | Code inspection: only Camera2DModule owns one |
-| DraoiHexWorldHydrology | Only one `LightRegistry2D` instance exists at runtime in SimPU | Code inspection: only Light2DModule owns one |
+| A3 | Only one `Entity::Domain` instance exists at runtime in SimPU | Code inspection: only EntityModule owns one |
+| A4 | Only one `CameraRegistry2D` instance exists at runtime in SimPU | Code inspection: only Camera2DModule owns one |
+| A5 | Only one `LightRegistry2D` instance exists at runtime in SimPU | Code inspection: only Light2DModule owns one |
 | A6 | Scene-loaded cameras visible to PickingModule/VisualDebuggerModule via Camera2DModule | Camera2DModule's registry is the one scene loads into; same ModuleRef chain |
 | A7 | Scene2DModule has no `#include <DiaEntity/Domain.h>`, `<DiaCamera2D/Registry/CameraRegistry2D.h>`, or `<DiaLighting2D/Registry/LightRegistry2D.h>` | Grep |
 | A8 | CameraModule name does not appear anywhere in code or manifests | Grep |

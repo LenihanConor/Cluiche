@@ -140,11 +140,11 @@ Responsibilities and Design sections above read as originally approved except wh
 
 | # | Amendment |
 |---|---|
-| DraoiHexWorldEcology | **`IStepLauncher` is the single seam.** The scheduler holds only a launcher, which owns the executor and calls `Run`; the scheduler never sees `IParallelExecutor`, so Feature 1 has no DiaThreading dependency. `Launch` cannot fail — a launcher that cannot go async runs `Run` synchronously and returns a completed token |
+| A1 | **`IStepLauncher` is the single seam.** The scheduler holds only a launcher, which owns the executor and calls `Run`; the scheduler never sees `IParallelExecutor`, so Feature 1 has no DiaThreading dependency. `Launch` cannot fail — a launcher that cannot go async runs `Run` synchronously and returns a completed token |
 | A2 | **`IParallelExecutor` + `SerialExecutor` move from Feature 2 to Feature 1**, because `IDeferredStep::Run` needs the interface to compile and the manual launcher needs an executor to pass in. Feature 2 keeps the capped, JobSystem-backed implementation |
-| DraoiHexWorldEcologySuccession | **The worker cap is strict and includes coordinators.** DFS-004 is read literally: all deferred-step jobs together hold at most M workers. Deadlock at M = 1 is avoided by the coordinator running ranges itself instead of idling inside `ParallelFor` |
-| DraoiHexWorldWeather | **Feature 4 is split into 4 and 5.** `JobTimingTable` is perf-inspector Task 8 and still `Planned`, so job attribution and step summaries became Feature 5. Feature 4 ships the module and four pillars and is buildable today. DiaDeferredStep measures its own cap-wait and worker-wait figures, so Feature 5 depends on `JobTimingTable` only as a destination |
-| DraoiHexWorldHydrology | **The module reads its key from an injected `IStepKeySource`**, and registers only global metrics — per-channel detail lives in Feature 5's step summaries, so there is one source of truth for it. Health is Degraded-only, never Failing, so a stall cannot fail an E2E run |
+| A3 | **The worker cap is strict and includes coordinators.** DFS-004 is read literally: all deferred-step jobs together hold at most M workers. Deadlock at M = 1 is avoided by the coordinator running ranges itself instead of idling inside `ParallelFor` |
+| A4 | **Feature 4 is split into 4 and 5.** `JobTimingTable` is perf-inspector Task 8 and still `Planned`, so job attribution and step summaries became Feature 5. Feature 4 ships the module and four pillars and is buildable today. DiaDeferredStep measures its own cap-wait and worker-wait figures, so Feature 5 depends on `JobTimingTable` only as a destination |
+| A5 | **The module reads its key from an injected `IStepKeySource`**, and registers only global metrics — per-channel detail lives in Feature 5's step summaries, so there is one source of truth for it. Health is Degraded-only, never Failing, so a stall cannot fail an E2E run |
 
 Also recorded: the module doc is `dia.diadeferredstep.architecture.module.md`, following the
 `dia.dia<module>.` convention DiaCellHistory uses rather than the `dia.deferredstep.` name written

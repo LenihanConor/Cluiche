@@ -4,7 +4,7 @@
 **Status:** `Done` (2026-11-23; was Approved 2026-11-21, split approved by the user, recommended answers to the open questions accepted). The original kit spec was `Approved` 2026-11-18 and its Draoi layer amendment 2026-11-20; this document is the reduced CoW-owned half after the split.
 **Draoi half:** @docs/specs/features/draoi/worldsim-kit-draoi.md (`WorldCellFields`, `CellSelectorSet`, codec data half, the DiaCondition overload)
 **Plan:** @docs/specs/applications/cow/systems/worldstep/worldsim-kit.plan.md
-**Research:** @docs/research/worldsim_data_driven/summary.md (§0: DraoiHexWorldEcologySuccession, DraoiHexWorldWeather, A7, A8; §0.1 naming)
+**Research:** @docs/research/worldsim_data_driven/summary.md (§0: A3, A4, A7, A8; §0.1 naming)
 **Depends on:**
 - @docs/specs/applications/dia/systems/diadeferredstep/step-chain.md (Done): Dia `StepChain`, `IStepStage`, `StepChainConfig`, `IStepChainListener`. CoW's own chain types no longer exist; `WorldStepModule` stays in CoW and uses the Dia types.
 - @docs/specs/applications/dia/systems/diaattribute/parameter-files.md (`ParameterFile`, `Hash`, the in-place default writer)
