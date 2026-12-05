@@ -217,9 +217,6 @@
     <ClCompile Include="Modules\TestResultReporterModule.cpp">
       <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
-    <ClCompile Include="Modules\EngineModules\CellHistoryModule.cpp">
-      <Filter>Modules\EngineModules</Filter>
-    </ClCompile>
     <ClCompile Include="Modules\EngineModules\EntitySpawnerHealth.cpp">
       <Filter>Modules\EngineModules</Filter>
     </ClCompile>
@@ -428,9 +425,6 @@
     </ClInclude>
     <ClInclude Include="Modules\TestResultReporterModule.h">
       <Filter>ApplicationFlow\Modules</Filter>
-    </ClInclude>
-    <ClInclude Include="Modules\EngineModules\CellHistoryModule.h">
-      <Filter>Modules\EngineModules</Filter>
     </ClInclude>
     <ClInclude Include="Modules\EngineModules\EntitySpawnerHealth.h">
       <Filter>Modules\EngineModules</Filter>

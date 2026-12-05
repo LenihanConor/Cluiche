@@ -1,4 +1,4 @@
-#include <Modules/EngineModules/CellHistoryModule.h>
+#include <Modules/CellHistoryModule.h>
 
 #include <DiaApplicationFlow/Application.h>
 #include <DiaCellLayers/MirrorQueries.h>

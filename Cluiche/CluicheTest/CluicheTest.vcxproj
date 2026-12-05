@@ -82,7 +82,6 @@
     <ClCompile Include="Modules\TestStages\DeferredStepClockModule.cpp" />
     <ClCompile Include="Modules\TestResultChangeTracker.cpp" />
     <ClCompile Include="Modules\TestResultReporterModule.cpp" />
-    <ClCompile Include="Modules\EngineModules\CellHistoryModule.cpp" />
     <ClCompile Include="Modules\EngineModules\EntitySpawnerHealth.cpp" />
     <ClCompile Include="Modules\EngineModules\EntitySpawnerModule.cpp" />
     <ClCompile Include="Modules\EngineModules\TriggerScriptModule.cpp" />
@@ -154,7 +153,6 @@
     <ClInclude Include="Modules\TestStages\DeferredStepClockModule.h" />
     <ClInclude Include="Modules\TestResultChangeTracker.h" />
     <ClInclude Include="Modules\TestResultReporterModule.h" />
-    <ClInclude Include="Modules\EngineModules\CellHistoryModule.h" />
     <ClInclude Include="Modules\EngineModules\EntitySpawnerHealth.h" />
     <ClInclude Include="Modules\EngineModules\EntitySpawnerModule.h" />
     <ClInclude Include="Modules\EngineModules\TriggerScriptModule.h" />

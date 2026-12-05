@@ -1,0 +1,44 @@
+# Plan: HistoryDriverModule (S-3.5 Feature 1 slice)
+
+Written 2026-12-05. This is the slice of S-3.5 Feature 1 that the WeatherTestbed (S-2.5) needs first: the CoW-Shared `HistoryDriverModule` and the `CellHistoryModule` move it depends on. The S35 stage, panel card, mode machine and session label stay in the S-3.5 Feature 1 plan, written at `/implement` for that feature.
+
+**Spec:** @docs/specs/applications/cow/systems/s35-worldsim/stage-and-run-mode.md (section "`HistoryDriverModule` (CoW-Shared)"; ACs 8 to 11)
+**Status:** Not Started
+**Needed by:** @docs/specs/applications/cow/systems/s25-weatherpatterns/stage-and-world.plan.md rows 13 and 25 (step-back and timeline, real driver).
+
+**Dependencies (all built).**
+- `WorldStepModule::RegisterListener(Dia::DeferredStep::IStepChainListener&)` in `Cluiche/CoW/Modules/WorldStep/WorldStepModule.h` (World Step Feature 3). Present: world-step mode. Absent: clock mode.
+- `Dia::CellHistory::CellHistoryRecorder` in `Dia/DiaCellHistory/CellHistoryRecorder.h`: `Sample(const SampleInfo&)`, `ResetHistory(runIdSeed)`, `SetWorldIdProvider`.
+- `CoW::TimeBand` and the calendar in `Cluiche/CoW/Shared/CoWCalendar.h` (`kDaysPerYear` 364, `kDaysPerWeek` 7).
+- `GameSpeedControllerModule` publishes `SimulationTick`.
+
+**Placement (no Dia change, AD-001 N/A).** `CellLayersModule` already lives in `Cluiche/CluicheGameBaseline/Modules/` and is used by both CoW and CluicheTest. `CellHistoryModule` lives only in `Cluiche/CluicheTest/Modules/EngineModules/`, so a CoW stage cannot use it. Task 1 moves it next to `CellLayersModule`. Both are application-layer modules; nothing is added to a Dia or Draoi project. `HistoryDriverModule` is CoW-Shared: `Cluiche/CoW/Shared/History/` (pure core) and `Cluiche/CoW/Modules/History/` (module).
+
+**Decisions inlined (do not re-open).**
+- Trigger mode is auto-detected at init: `WorldStepModule` resolvable through `ModuleRef` (soft) means world-step mode, otherwise clock mode. Mutually exclusive; no config key. In world-step mode `SimulationTick` is ignored entirely.
+- Clock mode: a tick whose band is Week or coarser records a pending request; the sample runs at the start of the next simulation frame, so the module is listed before `GameSpeedControllerModule` in the `.diaapp`.
+- World-step mode: sample immediately in `OnWorldStepApplied({applyKey, stepDay, stageCount})`, labelled and banded by `stepDay`, never by `applyKey` or the current tick.
+- Label `Y<day/364+1> W<(day%364)/7+1>`; band index matches `CoW::TimeBand`.
+- Bundle load or world reset clears the pending request and calls `ResetHistory` (new run).
+- World id from the terrain participant's `Capture()`: `baked:<id>@<8 hash digits>`, `preset:<preset>:<seed>:<size>` for an unedited preset, `edited:<n>` otherwise.
+- Config: `history.band` (default `Week`); budgets stay DiaCellHistory's defaults.
+- No singletons: the recorder arrives through `ServiceStreamReader<CellHistoryRecorder>` (see `CellHistoryModule.h`). The driver runs on SimPU.
+
+**Verification cadence.** Narrow `dia run googletest --filter="HistoryDriver*" --shards 2` while iterating. One scoped run at the end. No full suite, no sanitizer, no mutation checks, Debug only.
+
+## Tasks
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 0 | Read-only check of the seams: `IStepChainListener` method and payload names, `CellHistoryRecorder::SampleInfo` fields and `ResetHistory`, `SimulationTick` message and its band field, the terrain participant `Capture()` shape for the world id, `CellHistoryModule` stream and manifest requirements | Findings in notes: present or absent, with file | Not Started | haiku | Read-only. An absent seam blocks its task and names the owning plan; no private substitute |
+| 1 | Move `CellHistoryModule` (`.h`, `.cpp`) from `Cluiche/CluicheTest/Modules/EngineModules/` to `Cluiche/CluicheGameBaseline/Modules/` beside `CellLayersModule`; fix includes in CluicheTest (`CellLayersViewerTestStageModule`) and `Tests/GoogleTests/DiaCellHistory/TestCellHistoryModule.cpp`; vcxproj and filters for both projects (`dia docs vcxproj-add`); module registration in the game baseline the way `CellLayersModule` is registered | Existing `TestCellHistoryModule` and `CellLayersViewer` tests pass unchanged; `dia check deps` | Done | sonnet | Mechanical move, existing coverage, TDD-exempt. `dia run googletest --filter="CellHistoryModule*" --shards 2`. Check `registeredtypes.diaschema` for the CluicheTest and CoW registrations; CellHistoryModule moved to CluicheGameBaseline/Modules; vcxproj and includes fixed; CellHistoryModule* 8/8 pass, deps and manifests OK, CluicheTest and CoW compile |
+| 2 | RED then GREEN: pure `HistoryLabel` (`Cluiche/CoW/Shared/History/HistoryLabel.h/.cpp`): day to `"Y12 W30"`, day 0 is `Y1 W1`, day 364 is `Y2 W1`; day to `TimeBand` for Year, Decade and Century boundaries | AC 9: label arithmetic and band index at year, week, decade and century boundaries | Not Started | haiku | Pure functions on `CoWCalendar.h`; no module dependencies |
+| 3 | RED then GREEN: pure `HistoryDriverCore` with an `IHistorySampleSink` seam (`Sample(tick,label,band)`, `Reset()`): clock mode records a pending request for Week-or-coarser ticks and flushes at the next frame; world-step mode samples on `OnStepApplied(stepDay)` and ignores ticks; reset clears pending and calls the sink reset | AC 8 (both modes, step day not apply key, retried week, one sample per step), AC 10 (reset clears pending) | Not Started | sonnet | All logic lives here so the module stays thin. Cover: finer-than-configured bands filtered by `history.band`, two ticks in one frame, a tick then reset before flush, a late apply key labelled by its step day |
+| 4 | RED then GREEN: pure `HistoryWorldId` builds `baked:`, `preset:` and `edited:` ids from a plain `{kind, id, hash, preset, seed, size, editCount}` struct; the module task adapts it to `Capture()` | AC 11: each source, and the id changes when the source changes | Not Started | haiku | Pure. The adapter over the real terrain participant is in task 5 |
+| 5 | RED then GREEN: `HistoryDriverModule` (`SimModule`, SimPU affinity): `ModuleRef` soft-resolve of `WorldStepModule` and `RegisterListener(*this)` for mode detection, `SimulationTick` subscription, `ServiceStreamReader<CellHistoryRecorder>` resolved lazily, installs the world-id provider via `SetWorldIdProvider`, `history.band` config, reset on bundle load. `dia docs vcxproj-add` each file; module doc `.md` via `dia scaffold module` if the layout requires it; `DIA_LOG_*` on mode selection, reset, and a skipped sample when the recorder is absent; `DIA_TRACE_ZONE` around the sample | AC 8 (mode auto-detect with and without a fake `WorldStepModule`), AC 10, AC 11 (adapter over a fake participant) | Not Started | sonnet | Wiring over the core; fakes for recorder stream, world step and participant. Init-order safety: the driver only resolves the coordinator, the coordinator only calls the callback. Recorder missing: log once and skip, never crash |
+| 6 | Integration: real `CellHistoryRecorder` plus the driver over a 20-simulated-year scripted run in clock mode and in world-step mode at several speeds; assert exactly one sample per week or per applied step, none missed or duplicated, labels in order | AC 8 (20 years, several speeds) | Not Started | sonnet | Scripted ticks, no real clock. Tag `SLOW_` only if it exceeds a few seconds in Debug |
+| 7 | Exhaustive gap audit and edge tests: every AC (8 to 11) mapped to a test; edges: no recorder yet, reset during an in-flight world step, mode detected when `WorldStepModule` starts after the driver, config `history.band` invalid, ticks arriving while paused | Gap list in notes; every AC mapped | Not Started | sonnet | No mutation checks. Each gap ends fixed, promoted to a backlog row, or dropped |
+| 8 | Observation Opportunity Scan over the touched files, then scoped verification: `dia run googletest --filter="HistoryDriver*:CellHistoryModule*" --shards 2`, `dia check deps`, `dia docs precommit` | Pass or fail, failing names only | Not Started | haiku | High findings are implemented in a separate `chore(History): observation instrumentation` commit. Report pass/fail and failing names only |
+| 9 | Close-out: `dia docs plan` rows to Done; `dia docs registry` if a module doc was added; update the WeatherTestbed plan rows 13 and 25 notes ("real driver now available"); add a Status line to the S-3.5 `stage-and-run-mode.md` noting the driver slice is built | Plan and spec notes updated | Not Started | haiku | **Do not run until all rows above are Done.** Leave S-3.5 Feature 1 itself `Approved`; only the driver slice is built |
+
+**AC coverage:** 8 (3, 5, 6, 7), 9 (2), 10 (3, 5, 7), 11 (4, 5). ACs 1 to 7 and 12 to 14 belong to the rest of S-3.5 Feature 1.

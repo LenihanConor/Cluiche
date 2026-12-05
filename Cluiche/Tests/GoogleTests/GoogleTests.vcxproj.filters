@@ -3384,7 +3384,7 @@
     <ClCompile Include="CoW/TestWorldGenReloadRules.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\CellHistoryModule.cpp">
+    <ClCompile Include="..\..\CluicheGameBaseline\Modules\CellHistoryModule.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerHealth.cpp">

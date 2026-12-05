@@ -1389,7 +1389,7 @@
     <ClCompile Include="CoW/WorldSimKit/TestWorldGenLogChannel.cpp" />
     <ClCompile Include="CoW\WorldSimKit\TestWorldSimNamesRegistrations.cpp" />
     <ClCompile Include="CoW/TestWorldGenReloadRules.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\CellHistoryModule.cpp" />
+    <ClCompile Include="..\..\CluicheGameBaseline\Modules\CellHistoryModule.cpp" />
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerHealth.cpp" />
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerModule.cpp" />
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\TriggerScriptModule.cpp" />

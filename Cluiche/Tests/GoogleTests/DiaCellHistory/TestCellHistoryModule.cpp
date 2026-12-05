@@ -1,5 +1,5 @@
 #include "HistoryTestRig.h"
-#include <Modules/EngineModules/CellHistoryModule.h>
+#include <Modules/CellHistoryModule.h>
 #include <Modules/CellLayersModule.h>
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
 #include <DiaCellLayers/Testing/LogCapture.h>
