@@ -1,10 +1,10 @@
 # Feature Spec: HexWorldEditor Validation and Game Link
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. It is the single owner of "Open in testbed".  
+**Where this lives now (amended 2026-12-04, audit):** Lives in the **Data tab** of the one HexWorldEditor plugin (restructured 2026-12-05); the Map and Run tabs reuse its game link and save flow. It is the single owner of "Open in testbed".  
 **Amended 2026-12-04 (tool tiers, PD-015):** The game link may trigger shared commands and "Open in testbed" is launch-and-attach; in-process sim runs move to the HexWorldEditor world authoring features (7 to 10), not here. Live-only cards (amended 2026-12-04, PD-015 live-only cards): "Open in testbed with this bundle" launches a testbed (launch-and-attach / DiaViewLaunch) with the bundle and an optional scenario chosen from the Scenario editor, because the in-game card no longer loads worlds or scenarios.  
 **Builds on:** @docs/specs/applications/cow/systems/hexworldeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/hexworldeditor/table-and-form-editors.md (Feature 2), @docs/specs/applications/cow/systems/hexworldeditor/packs-and-bundles.md (Feature 3), @docs/specs/applications/dia/systems/diavalueschema/validate-schema.md
-**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html
+**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (Data tab). Owed 2026-12-05: merged Data / Map / Run shell mockup, signed off before build.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools
@@ -87,7 +87,7 @@ Both show severity, rule, message and suggestion; filters for severity and text;
 
 - **Identity.** The link is enabled only when the connected game reports a `diagame_path` equal to the loaded `cow.diagame`; for another game the bar says "connected to a different game" and every action is disabled.
 - **Sending.** Commands go through `GameConnectionManager::SendCommandWithResponse` with a JSON object of named arguments and a 10-second timeout (60 seconds for validate). The result `{ ok, message, ... }` is shown in the **link log** under the bar; a refusal or timeout shows its text and changes nothing in the editor.
-- **Game side.** The commands HexWorldEditor sends must be registered as **JSON commands** (`RegisterCommandJson`) with `ValueParam` lists, so the debug server returns structured results rather than only "success" or "failed". Console use still works: positional arguments map onto the same list. This is recorded as a requirement on the CoW commands (DraoiHexWorldAssetBundle amended).
+- **Game side.** The commands HexWorldEditor sends must be registered as **JSON commands** (`RegisterCommandJson`) with `ValueParam` lists, so the debug server returns structured results rather than only "success" or "failed". Console use still works: positional arguments map onto the same list. This is recorded as a requirement on the CoW commands (HexWorldAssetBundleModule amended).
 
 **Reload in game** by document kind:
 
@@ -103,7 +103,7 @@ Both show severity, rule, message and suggestion; filters for severity and text;
 
 **Open in testbed** (bundle composer, Feature 3) sends `cow.world.bundle.load <id>` (amended 2026-12-04, PD-015 live-only cards): when no game is connected it launches a testbed with `world_bundle=<id>` and optional `scenario=<id>` through launch-and-attach; when one is connected it still sends the command.
 
-**Validate in game** (baked worlds): after saving a baked world, an **In-game checks** button sends `cow.worldgen.validate <file>`. The reply `{ pass, violations: [ { cell: {q, r}, rule, message } ] }` fills the **In-game checks** tab. On a pass the game marks the world validated (its DraoiHexWorldAssetBundle hook updates the catalogue record's `validated` flag) and HexWorldEditor refreshes the tree when it sees the file change; on a failure the flag stays `false`, and clicking a violation opens the world at that cell in Feature 6's cell editor when it exists. Until the game has validated a saved baked world, the tree and the composer show it as an **unvalidated edit** (Feature 3).
+**Validate in game** (baked worlds): after saving a baked world, an **In-game checks** button sends `cow.worldgen.validate <file>`. The reply `{ pass, violations: [ { cell: {q, r}, rule, message } ] }` fills the **In-game checks** tab. On a pass the game marks the world validated (HexWorldAssetBundleModule's hook updates the catalogue record's `validated` flag) and HexWorldEditor refreshes the tree when it sees the file change; on a failure the flag stays `false`, and clicking a violation opens the world at that cell in Feature 6's cell editor when it exists. Until the game has validated a saved baked world, the tree and the composer show it as an **unvalidated edit** (Feature 3).
 
 ### Game link bar
 
@@ -169,9 +169,9 @@ No conflicts.
 | Features 1 to 3 | Shell, editors, packs and bundles | Approved |
 | `dia validate schema --json` (DiaValueSchema Feature 2) | The validator; amended with `path` and `record` | Approved, not built |
 | `LiveConnectionPluginBase`, `GameConnectionManager` | Connection and commands | Done |
-| DraoiHexWorldAssetBundle commands (`pack.load`, `bundle.load`, `terrain.load`, `startstate.load`) | Reload targets; amended: registered as JSON commands | Approved, not built |
+| HexWorldAssetBundleModule commands (`pack.load`, `bundle.load`, `terrain.load`, `startstate.load`) | Reload targets; amended: registered as JSON commands | Approved, not built |
 | `cow.weather.reload` (DraoiHexWorldWeather), `cow.ecology.reload_data` (DraoiHexWorldEcology), `cow.worldgen.validate` (World Generation) | Reload and validate targets | Specced, not built |
-| DraoiHexWorldAssetBundle `SetWorldValidated` hook | Marks a world validated after a pass | Approved (consumer adoption) |
+| HexWorldAssetBundleModule `SetWorldValidated` hook | Marks a world validated after a pass | Approved (consumer adoption) |
 | Feature 6 | Jump to a violating cell | Draft |
 
 ## Resolved Decisions

@@ -1,10 +1,10 @@
 # Feature Spec: HexWorldEditor Packs and Bundles
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. It also absorbs Feature 10 (bundle compose and set default) and the pack-tuning half of Feature 8. The run half of Feature 8 is the shared Run action, which writes a session folder and opens it in the Inspector.  
+**Where this lives now (amended 2026-12-04, audit):** Lives in the **Data tab** of the one HexWorldEditor plugin (restructured 2026-12-05). It also absorbs Feature 10 (bundle compose and set default) and the pack-tuning half of Feature 8. The run half of Feature 8 is the Run tab, which writes a session folder and opens it in the Inspector.  
 **Amended 2026-12-04 (tool tiers, PD-015):** Running a pack preview now belongs to new HexWorldEditor Feature 8; this feature still does not run the simulation.  
 **Builds on:** @docs/specs/applications/cow/systems/hexworldeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/hexworldeditor/table-and-form-editors.md (Feature 2), @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.md (DraoiHexWorldAssetBundle Feature 1), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (DraoiHexWorldAssetBundle Feature 3)
-**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html
+**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (Data tab). Owed 2026-12-05: merged Data / Map / Run shell mockup, signed off before build.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools

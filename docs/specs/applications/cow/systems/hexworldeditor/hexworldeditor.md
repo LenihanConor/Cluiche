@@ -2,19 +2,20 @@
 
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Origin:** 2026-10-19 world-sim product review. The user raised three needs: species, biome and rule tables will outgrow hand-editing; non-programmers will author content; many bundles and packs need browsing and comparing. They also asked for explanations on every value.  
-**Mockup:** [mockups/world-data-editor.html](mockups/world-data-editor.html)  
-**Built on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md, @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md, DiaAssetCatalogueEditor (`AssetTypeEditorRegistry`, `open_asset`)  
+**Mockup:** [mockups/world-data-editor.html](mockups/world-data-editor.html), the Data tab. **Owed (2026-12-05):** one merged shell mockup with Data / Map / Run tabs, built from this file and `world-authoring.html`; it needs user sign-off before any editor feature is built.  
+**Built on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md (library DraoiHexWorldAssetBundle; CoW module HexWorldAssetBundleModule), @docs/specs/applications/dia/systems/diavalueschema/diavalueschema.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md, DiaAssetCatalogueEditor (`AssetTypeEditorRegistry`, `open_asset`)  
 **Sibling:** @docs/specs/applications/cow/systems/hexworldinspector/hexworldinspector.md
 **Amended 2026-12-04 (tool tiers, PD-015):** HexWorldEditor becomes the host for world authoring: terrain bake and presets, pack tuning with in-process run preview, start-state painting and bundle composition move here from World Generation, FullWorldTestbed and DraoiHexWorldAssetBundle. Live-only cards (amended 2026-12-04, PD-015 live-only cards): HexWorldEditor also authors scenario files and saves tuned values (testbed tuning is ephemeral), and launches a testbed with a chosen bundle and scenario ("Open in testbed with this bundle", launch-and-attach / DiaViewLaunch).  
-**Mockup (PD-015):** [mockups/world-authoring.html](mockups/world-authoring.html) covers Goals 8–11 and Features 7–10: the 7-step rail, the hex map, pack tuning with run preview and compare, start-state painting, bundle compose and set default. Its header lists open questions. (Amended 2026-12-04, audit: to be re-cut without the step rail, run strip charts and run compare.) Awaiting user sign-off.  
-**Restructured 2026-12-04 (audit, user-approved):** two plugins (CoW Data Editor, CoW World Authoring) plus a Run action; the step rail is cut. See Features.  
+**Mockup (PD-015):** [mockups/world-authoring.html](mockups/world-authoring.html) covers Goals 8–11 and Features 7–10: the 7-step rail, the hex map, pack tuning with run preview and compare, start-state painting, bundle compose and set default. Its header lists open questions. (Amended 2026-12-04, audit: to be re-cut without the step rail, run strip charts and run compare.) Awaiting user sign-off. (Amended 2026-12-05: this file is merged into the one Data / Map / Run shell mockup, which is owed and is the file to sign off.)  
+**Restructured 2026-12-04 (audit, user-approved):** two plugins (CoW Data Editor, CoW World Authoring) plus a Run action; the step rail is cut. Superseded by the 2026-12-05 restructure below; the step-rail cut stands.  
+**Restructured 2026-12-05 (user):** one plugin with Data, Map and Run tabs; replaces the 2026-12-04 two-plugin split. Shipping stays incremental: the Data tab can ship before the Map tab. "World Tooling" is split: the shared runner is DraoiHexWorldSimRunner, baked test worlds are HexWorldTestWorlds, the map component is HexWorldMapView.  
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools
 
 ## Summary
 
-HexWorldEditor is a CluicheEditor plugin for editing CoW's world-sim data files offline, and (amended 2026-12-04, PD-015) the host for world authoring, including running sims on that content in-process through the shared world-sim runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). It covers every DraoiHexWorldAssetBundle asset type:
+HexWorldEditor is a CluicheEditor plugin for editing CoW's world-sim data files offline, and (amended 2026-12-04, PD-015) the host for world authoring, including running sims on that content in-process through the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). It is **one plugin with three tabs** (restructured 2026-12-05): **Data** (tables, forms, packs, bundles, scenarios, validation, Open in testbed), **Map** (terrain recipe, seed and bake, presets, cell and brush painting, start-state placement, drawn with the shared HexWorldMapView) and **Run** (run sims on the content being edited and write a session). It covers every DraoiHexWorldAssetBundle asset type:
 - **data tables:** species, biomes, succession rules
 - **defaults files:** terrain rules, weather and ecology parameters
 - **packs:** shown as diffs against the defaults, with compare
@@ -26,11 +27,11 @@ Every form, column and cell is generated from DiaValueSchema, so labels, units, 
 - **Validation** runs the same validator as `dia validate schema`.
 - **Saving while CoW is connected** offers to reload the file in the running game.
 
-Like HexWorldInspector, it is game-scoped: it exists only while `cow.diagame` is loaded.
+Like HexWorldInspector (also one plugin with tabs), it is game-scoped: it exists only while `cow.diagame` is loaded.
 
 ### Tool tier
 
-This is the **Editor** tier (amended 2026-12-04, PD-015: three tiers, no in-game editor). CluicheEditor is the only tool that writes content to the source tree. HexWorldEditor is for structured data entry, review, bulk edits and world authoring, and it may run sims on the content it is editing through the shared runner (a CoW-Shared plain library). Watching a live game happens in the Inspector (HexWorldInspector), and in-game debug only makes ephemeral changes. Testbeds no longer own tuning or Save-as.
+This is the **Editor** tier (amended 2026-12-04, PD-015: three tiers, no in-game editor). CluicheEditor is the only tool that writes content to the source tree. HexWorldEditor is for structured data entry, review, bulk edits and world authoring, and it may run sims on the content it is editing through the shared runner (DraoiHexWorldSimRunner, a Draoi plain library; CoW keeps which sims run and in what order). Watching a live game happens in the Inspector (HexWorldInspector), and in-game debug only makes ephemeral changes. Testbeds no longer own tuning or Save-as.
 
 ## Goals
 
@@ -41,14 +42,14 @@ This is the **Editor** tier (amended 2026-12-04, PD-015: three tiers, no in-game
 5. **Edit cells.** Baked worlds and start states can be edited cell by cell or by brush on a hex canvas, with the same layers and ramps as the game.
 6. **One truth for validity.** The editor and `dia validate schema` never disagree.
 7. **Close the loop.** On save, a connected CoW game can reload the file. "Open in testbed" loads the bundle there through launch-and-attach (DiaViewLaunch) (amended 2026-12-04, PD-015 live-only cards): it launches the testbed with the bundle and, optionally, a scenario (`scenario=<id>`) as launch preset parameters.
-8. **Author terrain** (amended 2026-12-04, PD-015). Set the terrain recipe and seed, bake the world, and save terrain presets here. Moved from World Generation's in-game panel.
-9. **Tune packs with a preview** (amended 2026-12-04, PD-015). Edit weather and ecology packs and run a preview in-process through the shared runner, with results drawn on the 2D hex map and in charts.
-10. **Paint start states** (amended 2026-12-04, PD-015). Place and paint ecology start states on a baked world. Moved from FullWorldTestbed Author mode.
+8. **Author terrain** (amended 2026-12-04, PD-015). Set the terrain recipe and seed, bake the world, and save terrain presets here (Map tab). Moved from World Generation's in-game panel.
+9. **Tune packs with a preview** (amended 2026-12-04, PD-015). Edit weather and ecology packs (Data tab) and run a preview in-process through the shared runner (Run tab), with results drawn on the 2D hex map and in charts.
+10. **Paint start states** (amended 2026-12-04, PD-015). Place and paint ecology start states on a baked world (Map tab). Moved from FullWorldTestbed Author mode.
 11. **Compose bundles and set the default world** (amended 2026-12-04, PD-015). Moved from FullWorldTestbed Author mode and DraoiHexWorldAssetBundle Feature 5. HexWorldEditor designs its own save and bake dialogs and previews on the `save.preview` command; DraoiHexWorldAssetBundle dropped its dialogs, so FullWorldTestbed and HexWorldEditor do not reuse them (amended 2026-12-04, PD-015).
 
 ## Non-Goals
 
-- **Hosting the live game simulation** (amended 2026-12-04, PD-015). HexWorldEditor may now regenerate terrain and run sims on its own content through the shared runner. It does not drive a live game; that is the Inspector (HexWorldInspector). Generation rules and guarantees stay owned by World Generation code; HexWorldEditor hosts the authoring UI.
+- **Hosting the live game simulation** (amended 2026-12-04, PD-015). HexWorldEditor may now regenerate terrain and run sims on its own content through the shared runner (DraoiHexWorldSimRunner). It does not drive a live game; that is the Inspector (HexWorldInspector). Generation rules and guarantees stay owned by World Generation code; HexWorldEditor hosts the authoring UI.
 - **Defining schemas.** Schema files are hand-written by developers. HexWorldEditor reads them; it doesn't author them.
 - **Runtime tuning of a live game** (amended 2026-12-04, PD-015). Ephemeral tweaks are in-game debug (shared commands the Inspector can also trigger). Persisted tuning is authored here as pack edits.
 - **Analysis.** That is HexWorldInspector.
@@ -71,6 +72,7 @@ HexWorldEditorPlugin : IEditorPlugin            (C++)
   │          cow.ecology_start, cow.world, cow.worldshape, cow.species, cow.biomes, cow.succession_rules,
   │          cow.weather_params, cow.ecology_params, cow.terrain_rules, cow.scenario
   │   (unregistered in OnUnload → out of scope ⇒ OS default app, per Game-Scoped Plugins)
+  ├─ Tabs             Data · Map · Run (one plugin, one shell; tabs share FileService, SchemaService, CommandHistory and the dirty report)
   ├─ FileService      read/write source files (DraoiHexWorldAssetBundle envelope), catalogue upsert via DiaAssetCatalogue
   ├─ SchemaService    loads *.schema.json (DiaValueSchema loader, same code as runtime)
   ├─ ValidateService  runs `dia validate schema --json --file <f>` and parses the result
@@ -79,8 +81,10 @@ HexWorldEditorPlugin : IEditorPlugin            (C++)
 
 UI (React 18 + zustand + @dia/editor-ui, Vite)     Cluiche/CoW/Editor/HexWorldEditor/UI/
   model/   pure TS: documents, schema-driven field model, diff, refs index, cell edits (unit-tested)
+  shell/   TabShell (Data · Map · Run) · shared document store
   views/   AssetTree · TableEditor · FormEditor · PackDiff · PackCompare · BundleComposer
-           ScenarioEditor · CellEditor (CellGridCanvas) · Properties · ValidationPanel
+           ScenarioEditor · CellEditor (HexWorldMapView on CellGridCanvas) · RunPanel · Properties · ValidationPanel
+           (Data tab: AssetTree to ValidationPanel except CellEditor; Map tab: CellEditor and the terrain/bake controls; Run tab: RunPanel)
 ```
 
 The UI is kept separate from the editing logic (feedback rule): views call `model/` and the bridge only through the store.
@@ -150,21 +154,24 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
 
 ## Features
 
-(Amended 2026-12-04, audit: HexWorldEditor is two plugins plus a Run action. Source: @docs/research/tool_tiers_hexworld_worldsim/audit.md. The 10 feature rows are regrouped below; the feature spec files stay as the requirement sources, each with a "Where this lives now" line.)
+(Amended 2026-12-05, user: HexWorldEditor is **one plugin** (`HexWorldEditorPlugin`) with Data, Map and Run tabs, replacing the 2026-12-04 two-plugin split (CoW Data Editor, CoW World Authoring) plus a Run action. Source for the earlier regrouping: @docs/research/tool_tiers_hexworld_worldsim/audit.md. The feature spec files stay as the requirement sources, each with a "Where this lives now" line. The build items stay separate inside this one spec, so the Data tab can ship before the Map tab.)
 
-| Part | Kind | Features | Notes |
-|---|---|---|---|
-| **CoW Data Editor** | Plugin | F1 [plugin-shell-files-and-schema.md](plugin-shell-files-and-schema.md) using the asset catalogue's `open_asset` route (no own tree); F2 [table-and-form-editors.md](table-and-form-editors.md); F3 [packs-and-bundles.md](packs-and-bundles.md) merged with F10 (bundle compose, set default) and the pack-tuning half of F8; F4 [validation-and-game-link.md](validation-and-game-link.md), the single owner of "Open in testbed"; F5 [scenario-editor.md](scenario-editor.md) | Mockup: `world-data-editor.html`. Approved (rescoped) |
-| **CoW World Authoring** | Plugin | F7 terrain recipe, bake and preset save (Draft, to be specced); F6 [cell-editor.md](cell-editor.md) merged with F9 (start-state painting), one shared map component | Mockup: `world-authoring.html`, to be re-cut without the step rail, run strip charts and run compare. Per-file lock reasons from `cow.world.status.actions` replace the step rail |
-| **Run action** | Not a plugin | F8 run half | "Run N weeks" in both plugins goes to the shared runner, writes a session folder, and opens it in the Inspector (HexWorldInspector). Draft, to be specced |
-| **Sim Lab** | Later | none yet | Generic, any registered sim; after the shared runner exists |
+| Tab | Features | Notes |
+|---|---|---|
+| **Data** (was the CoW Data Editor plugin) | F1 [plugin-shell-files-and-schema.md](plugin-shell-files-and-schema.md), which now owns the one plugin shell and the tab host, and uses the asset catalogue's `open_asset` route (no own tree); F2 [table-and-form-editors.md](table-and-form-editors.md); F3 [packs-and-bundles.md](packs-and-bundles.md) merged with F10 (bundle compose, set default) and the pack-tuning half of F8; F4 [validation-and-game-link.md](validation-and-game-link.md), the single owner of "Open in testbed"; F5 [scenario-editor.md](scenario-editor.md) | Mockup: Data tab of the merged shell (from `world-data-editor.html`). Approved (rescoped) |
+| **Map** (was the CoW World Authoring plugin) | F7 terrain recipe, bake and preset save (Draft, to be specced); F6 [cell-editor.md](cell-editor.md) merged with F9 (start-state painting), drawn with HexWorldMapView | Mockup: Map tab of the merged shell (from `world-authoring.html`, to be re-cut without the step rail, run strip charts and run compare). Per-file lock reasons from `cow.world.status.actions` replace the step rail |
+| **Run** (was the Run action) | F8 run half | "Run N weeks" runs the sims on the content being edited through DraoiHexWorldSimRunner, writes a session folder, and opens it in the Inspector (HexWorldInspector). The Data and Map tabs have a button that switches to the Run tab. Draft, to be specced |
+| **Sim Lab** (later) | none yet | Generic, any registered sim; after the shared runner exists |
+
+**Mockup owed (2026-12-05):** `world-data-editor.html` and `world-authoring.html` are merged into one shell with Data / Map / Run tabs. The HTML is not edited by this amendment. The merged mockup must be signed off before implementation.
 
 **Cut (amended 2026-12-04, audit):** the 7+1 step rail (an Author-mode leftover); run-preview charts, scrubber and run compare (the Inspector does these); scenarios as a rail step (the scenario editor is the feature).
 
-- **Build order (amended 2026-12-04, audit):** Data Editor 1 → 2 → 4 → 3 → 5, then World Authoring 6 (with 9) → 7, then the Run action once the shared runner exists.
+- **Build order (amended 2026-12-05):** plugin shell and Data tab 1 → 2 → 4 → 3 → 5, then Map tab 6 (with 9) → 7, then the Run tab once DraoiHexWorldSimRunner exists. The Data tab can ship before the Map tab; the Map and Run tabs are absent (or disabled with a reason) until their features are built.
 - Feature 2 needs the DiaValueSchema record-path and ref extension.
-- The map is one shared component family (in-game `viewer`, Inspector Map, Editor map) built on `CellGridCanvas`, a shared view library (World Tooling question 8, answered 2026-12-04).
-- Features 7 to 10 depend on World Tooling's shared runner (to be specced) and are unspecced, except where merged above.
+- The map is one shared component family (in-game `viewer`, Inspector Map tab, Editor Map tab) called **HexWorldMapView**, built on `CellGridCanvas` (the old "World Tooling" question 8, answered 2026-12-04; World Tooling was split 2026-12-05).
+- **Baked test worlds** are HexWorldTestWorlds, a task row; the Map tab bakes and saves through the same code.
+- Features 7 to 10 depend on DraoiHexWorldSimRunner (to be specced) and are unspecced, except where merged above.
 
 ## Dependencies
 
@@ -214,6 +221,7 @@ Tables need two generic additions to DiaValueSchema. They belong in Dia because 
   - Catalogue upsert is idempotent.
   - The validate result parses.
   - `open_asset` routes are registered on load and removed on unload.
+  - Tab routing: `open_asset` on a data file opens the Data tab; on a baked world or start state it opens the Map tab.
 - **E2E:**
   1. Open `species.json` from the Asset Catalogue.
   2. Enter "Forest" and see the inline error with its suggestion.
@@ -263,14 +271,16 @@ These settle open points raised while amending. Each item supersedes contradicti
 
 ## Open Design Questions (amended 2026-12-04, PD-015)
 
-1. **Where the shared hex map view is specced.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 8; Feature 6 already builds on `CellGridCanvas`)
+1. **Where the shared hex map view is specced.** The component is now named HexWorldMapView (2026-12-05); it is still to be specced, with the question tracked in @docs/research/tool_tiers_hexworld_worldsim/summary.md (item 8). Feature 6 already builds on `CellGridCanvas`.
 2. **Overlap of Features 3, 6 and 10. Resolved (amended 2026-12-04, audit):** F10 merges into F3; F9 merges into F6. The original question: Bundle composition and cell editing already exist as Features 3 and 6; Feature 10 and the start-state part of Feature 9 may fold into them rather than become new specs. Decide when they are specced.
-3. **Run-preview determinism and cost.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 5)
-4. **Run action ownership (amended 2026-12-04, audit).** The shared runner is World Tooling's (to be specced); the session folder format is Dia "Session recording" (to be specced). Where does the Run action's UI live so both plugins reuse it: a small shared library in `CoWEditor`, or a generic Dia editor component? Settled when World Tooling is specced.
+3. **Run-preview determinism and cost.** Now a question for DraoiHexWorldSimRunner, tracked in @docs/research/tool_tiers_hexworld_worldsim/summary.md (item 5).
+4. **Run action ownership (amended 2026-12-04, audit).** The shared runner is DraoiHexWorldSimRunner (to be specced); the session folder format is Dia "Session recording" (to be specced). **Resolved by the 2026-12-05 restructure:** the Run tab is part of the one plugin, so its UI lives in `HexWorldEditor/UI/views/` and no cross-plugin sharing is needed.
 5. **Pack tuning without run preview (amended 2026-12-04, audit).** With charts and compare gone, how much live feedback does pack tuning in F3 give before a run (diff only, or a one-number sanity readout)? Decide when F3's pack-tuning half is specced.
+6. **Tab order and which tab `open_asset` opens (2026-12-05).** The tabs are ordered Data, Map, Run. `open_asset` on a data file (tables, defaults, packs, bundles, scenarios) opens the Data tab; on a baked world or start state it opens the Map tab; the plugin remembers the last tab for a bare open. Recommendation: this order and routing, with the Map and Run tabs hidden until built.
+7. **One dirty report across tabs (2026-12-05).** The Data and Map tabs edit through one shared `CommandHistory` and document store, so a baked-world edit made in the Map tab shows its dirty dot, stale and unvalidated badges in the Data tab's tree. Recommendation: one store, per-document history as today; only the active tab's undo keys are live.
 
 ## Status
 
 `Approved` (2026-10-19). All 6 feature specs `Approved` (2026-10-20); no plan yet. Build needs AD-001 sign-off (`@dia/editor-ui` canvas, DiaValueSchema extension, `.vcxproj` reference).
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions). Restructured 2026-12-05 (user): one plugin with Data, Map and Run tabs; a merged shell mockup is owed and unsigned.

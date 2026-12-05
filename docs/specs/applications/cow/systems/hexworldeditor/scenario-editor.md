@@ -1,9 +1,9 @@
 # Feature Spec: HexWorldEditor Scenario Editor
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. Scenarios are edited here, not as a step of a rail.  
+**Where this lives now (amended 2026-12-04, audit):** Lives in the **Data tab** of the one HexWorldEditor plugin (restructured 2026-12-05). Scenarios are edited here, not as a step of a rail.  
 **Builds on:** @docs/specs/applications/cow/systems/hexworldeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/hexworldeditor/table-and-form-editors.md (Feature 2, cell editors and checks), @docs/specs/applications/cow/systems/hexworldeditor/validation-and-game-link.md (Feature 4, save flow)
-**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (to be extended, see Mockup gate)
+**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (Data tab; to be extended, see Mockup gate; merged Data / Map / Run shell mockup owed 2026-12-05)
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools

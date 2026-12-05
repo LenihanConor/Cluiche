@@ -1,9 +1,9 @@
 # Feature Spec: HexWorldEditor Plugin Shell, Files and Schema
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin. The file list uses the asset catalogue's `open_asset` route; the feature's own asset tree is cut.  
+**Where this lives now (amended 2026-12-04, audit):** Owns the one `HexWorldEditorPlugin` and its tab host (Data, Map, Run; restructured 2026-12-05, replacing the two-plugin split) and the Data tab's shell. The file list uses the asset catalogue's `open_asset` route; the feature's own asset tree is cut.  
 **Amended 2026-12-04 (tool tiers, PD-015):** HexWorldEditor is now the world authoring host; this feature's "no running" non-goal applies to Feature 1 only.  
-**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html
+**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (the Data tab). **Owed (2026-12-05):** the merged Data / Map / Run shell mockup, signed off before this feature is built.
 **Built on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md, @docs/specs/applications/dia/systems/diavalueschema/format-loader-and-service.md, @docs/specs/applications/cluicheeditor/systems/pluginbrowser/game-scoped-plugins.md
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
@@ -11,7 +11,7 @@
 
 ## Summary
 
-The foundation of HexWorldEditor. It delivers the `HexWorldEditorPlugin` (derived from `LiveConnectionPluginBase`, so it can reach a running game in Feature 4) that exists only while `cow.diagame` is loaded; the `open_asset` routes for every DraoiHexWorldAssetBundle format id; a C++ **FileService** (list, read, atomic write, change detection, catalogue upsert) and **SchemaService** (loads `*.schema.json` and the ramps for the UI); and the React shell: asset tree, document tabs, Properties panel, a generic read-only JSON view, and undo/redo built on one small set of edit operations that every later editor view will use.
+The foundation of HexWorldEditor. It delivers the `HexWorldEditorPlugin` (derived from `LiveConnectionPluginBase`, so it can reach a running game in Feature 4) that exists only while `cow.diagame` is loaded; the `open_asset` routes for every DraoiHexWorldAssetBundle format id; the **tab host** (Data, Map, Run; Map and Run show only once their features exist, and `open_asset` opens the Data tab for data files and the Map tab for baked worlds and start states); a C++ **FileService** (list, read, atomic write, change detection, catalogue upsert) and **SchemaService** (loads `*.schema.json` and the ramps for the UI); and the React shell: asset tree, document tabs, Properties panel, a generic read-only JSON view, and undo/redo built on one small set of edit operations that every later editor view will use.
 
 No table, form, pack, bundle, scenario or cell editing yet: Features 2, 3, 5 and 6 add those views, and Feature 4 adds validation and the game link.
 
@@ -76,7 +76,7 @@ Rooted at the loaded game's asset folder (`Cluiche/Assets/CoW/`, from the loaded
 | `Poll` | Once a second, compares the mtime and size of open documents and of the tree's folders; reports changed, added and removed files in one notification |
 | `CatalogueUpsert(record)` | Read-modify-write of `assets.catalogue.json` using the shared catalogue writer, in the repository's exact format; adds a record only when the path has none |
 
-- **Records HexWorldEditor creates** have no `author` (they are hand-authored), `tags: ["world"]`, `scope: "global"`, `type` equal to the format id, and a baked-world record carries `validated` (set by Feature 6). Because they have no `author`, the `save_as` commands (called only by HexWorldEditor after (amended 2026-12-04, PD-015)) will refuse to overwrite them (DraoiHexWorldAssetBundle's protection of hand-authored records), which is intended.
+- **Records HexWorldEditor creates** have no `author` (they are hand-authored), `tags: ["world"]`, `scope: "global"`, `type` equal to the format id, and a baked-world record carries `validated` (set by Feature 6). Because they have no `author`, the `save_as` commands (called only by HexWorldEditor after (amended 2026-12-04, PD-015)) will refuse to overwrite them (HexWorldAssetBundleModule's protection of hand-authored records), which is intended.
 - Writing never leaves `Assets/CoW/`; paths with `..` or a drive letter are rejected.
 
 ### SchemaService
@@ -108,7 +108,8 @@ type Op =
 ### UI shell
 
 - **Asset tree** (left): groups WorldGen, Weather, Ecology, Succession, Worlds, Scenarios; items show a type icon, the display name or file name, a dirty dot, and badges. This feature supplies the tree, the dirty dot and a "changed on disk" badge; the `stale`, `invalid` and `unvalidated` badges are filled by Features 3, 4 and 6. Filter by text, type and status.
-- **Document tabs** (centre): any number of open documents, with a dirty dot and a close button. Closing a dirty tab asks Save / Discard / Cancel.
+- **Tab host** (top, restructured 2026-12-05): **Data**, **Map**, **Run**. The asset tree, Properties, validation and the raw JSON view are shared by all tabs; Features 2 to 5 fill the Data tab, Feature 6 and later the Map tab, and the Run tab comes with DraoiHexWorldSimRunner.
+- **Document tabs** (centre, inside the active top-level tab): any number of open documents, with a dirty dot and a close button. Closing a dirty tab asks Save / Discard / Cancel.
 - **Raw JSON view:** a read-only, formatted JSON view with path breadcrumbs. It is the fallback for any document until its dedicated editor exists, and for files that fail to parse (shown with the parse error).
 - **Properties** (right): file path, format id and version, catalogue record fields, the stale/validated state when known, and the schema entry for the selected path (rendered with `ValueTooltip`).
 - **Changed on disk:** if an open, unmodified document changes, it reloads and a toast says so; if it is dirty, a banner offers **Reload** or **Keep mine** (the system's Resolved Decision 1). A removed file stays open and is marked deleted.
@@ -190,7 +191,7 @@ No conflicts.
 
 1. **Undo lives in the TypeScript model** (2026-10-20). One operation set with inverses serves every view; the host sees only dirty state and the title.
 2. **Derives from `LiveConnectionPluginBase`** (2026-10-20, corrected from an earlier "plain `IEditorPlugin`"). DiaEditor requires every plugin that needs a game connection to derive from it, with no ad-hoc connection code. HexWorldEditor is offline-first, so the connection stays optional and nothing in this feature depends on it; Feature 4 uses the base class for the game link.
-3. **One plugin, many documents** (2026-10-20). Tabs inside one plugin match the mockup and keep one tree, one schema service and one dirty report.
+3. **One plugin, many documents** (2026-10-20; widened 2026-12-05). Document tabs inside one plugin match the mockup and keep one tree, one schema service and one dirty report. The 2026-12-05 restructure keeps that across the Data, Map and Run tabs: still one plugin, not two.
 4. **Polling, not OS watchers** (2026-10-20). A one-second mtime and size check is simple, portable and enough for a handful of open files and one tree scan.
 5. **Pure DraoiHexWorldAssetBundle code is shared, not duplicated** (2026-10-20), so the editor and the game write the same bytes.
 

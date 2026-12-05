@@ -3,10 +3,10 @@
 > **Strata (2026-11-21, not yet built):** `depth_zone` becomes `stratum` in the world JSON (@docs/specs/features/draoi/generic-strata.md, Approved, not yet built).
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW World Authoring** plugin. It absorbs Feature 9 (start-state painting) as one merged cell editor over the one shared map component. Per-file lock reasons from `cow.world.status.actions` replace the step rail.  
+**Where this lives now (amended 2026-12-04, audit):** Lives in the **Map tab** of the one HexWorldEditor plugin (restructured 2026-12-05), drawn with HexWorldMapView. It absorbs Feature 9 (start-state painting) as one merged cell editor over the one shared map component. Per-file lock reasons from `cow.world.status.actions` replace the step rail.  
 **Amended 2026-12-04 (tool tiers, PD-015):** Start-state painting is also listed as new HexWorldEditor Feature 9 (Draft); this spec stays the cell editor and may absorb it. The editor map is a 2D hex view over `CellGridCanvas`; where the shared view is specced is open (see the system spec).  
 **Builds on:** @docs/specs/applications/cow/systems/hexworldeditor/plugin-shell-files-and-schema.md (Feature 1), @docs/specs/applications/cow/systems/hexworldeditor/table-and-form-editors.md (Feature 2, cell editors and checks), @docs/specs/applications/cow/systems/hexworldeditor/packs-and-bundles.md (Feature 3, used-by and bundle checks), @docs/specs/applications/cow/systems/hexworldeditor/validation-and-game-link.md (Feature 4, save flow and validate in game), @docs/specs/applications/dia/systems/diaeditorui/cell-grid-canvas.md
-**Mockup:** none yet; a cell-editor mockup is required before this feature is built (see Mockup gate)
+**Mockup:** none yet; a cell-editor mockup is required before this feature is built (see Mockup gate). Owed 2026-12-05: it is the Map tab of the merged Data / Map / Run shell mockup (from `world-authoring.html`)
 
 **Gameplay Domains:** debug, tools
 
@@ -178,7 +178,7 @@ The HexWorldEditor mockup has no cell editor. Before this feature is built a moc
 | HexWorldEditor Resolved Decision 3 | Baked worlds and start states are fully editable (user decision 2026-10-19) | Every authored per-cell field is editable; only derived fields are read-only |
 | HexWorldEditor Resolved Decision 2 | Unvalidated world edits warn; only the default world is blocked | The `validated: false` flag and the composer's refusal (Feature 3) |
 | DraoiHexWorldAssetBundle | Start states only on baked terrain; hash mismatch refuses a start state at load | Dependants are shown as broken and re-keyed deliberately |
-| DraoiHexWorldAssetBundle save rules | The game adds or updates only its own records | HexWorldEditor sets `validated` on any record, which is the flag's purpose, and adds nothing else |
+| HexWorldAssetBundleModule save rules | The game adds or updates only its own records | HexWorldEditor sets `validated` on any record, which is the flag's purpose, and adds nothing else |
 | SD-S1-009 | Imports open locked; provenance records the generator | Provenance is left untouched |
 | Mockup-first rule | A visual mockup before any editor feature is built | Mockup gate above |
 | UI/business separation | A typed model first | `model/` holds all editing logic |

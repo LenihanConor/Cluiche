@@ -1,9 +1,9 @@
 # Feature Spec: HexWorldEditor Table and Form Editors
 
 **Parent:** @docs/specs/applications/cow/systems/hexworldeditor/hexworldeditor.md
-**Where this lives now (amended 2026-12-04, audit):** Part of the **CoW Data Editor** plugin, unchanged.  
+**Where this lives now (amended 2026-12-04, audit):** Lives in the **Data tab** of the one HexWorldEditor plugin (restructured 2026-12-05; content unchanged).  
 **Builds on:** @docs/specs/applications/cow/systems/hexworldeditor/plugin-shell-files-and-schema.md (Feature 1)
-**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html
+**Mockup:** @docs/specs/applications/cow/systems/hexworldeditor/mockups/world-data-editor.html (Data tab). Owed 2026-12-05: merged Data / Map / Run shell mockup, signed off before build.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug, tools
