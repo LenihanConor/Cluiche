@@ -15,7 +15,7 @@
 
 The shared guided-scenario system, built first for WeatherTestbed and reused by EcologyTestbed: the `cow.scenario` file format and loader, the shared `ScenarioValidator`, a `CheckRegistry`, a scenario runner that loads a world, runs setup commands and shows the watch text, a **live check-line panel**, the **walkthrough** (steps that switch overlays, show text and pin a check), the three `cow.scenario.*` commands, and WeatherTestbed's fourteen scenario files (nine tests plus five presets) with their vocabulary. (amended 2026-12-04, PD-015): "a **live check-line panel**" and "pin a check" are removed; the check lines are no longer shown. A walkthrough step shows overlays and text only.
 
-Scenarios are for **understanding**. The headless runner's plan (Feature 3) remains the verdict. (amended 2026-12-04, PD-015): the verdict is the `SLOW_` GoogleTest over the shared runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md).
+Scenarios are for **understanding**. The headless runner's plan (Feature 3) remains the verdict. (amended 2026-12-04, PD-015): the verdict is the `SLOW_` GoogleTest over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md).
 
 ## Goals
 

@@ -81,7 +81,7 @@ WeatherTestbedModule
 
 The preset names and seeds are filled in by the **world scout** task: a small pure tool (`WeatherTestbedWorldScout`, a test-time utility run through GoogleTests with `--filter=*Scout*` or a `dia` command, not shipped) that generates candidate seeds per World Generation preset, runs the prechecks and prints the passing ones with their margins. The user picks one per world from that list (a taste check) and the choice is recorded in this file. Picks are per **Small**; only Small has a verdict (system spec). Loading a curated world at another size via the size picker marks it **"exploration: no verdict"** on the card. (amended 2026-12-04, PD-015): superseded. No scout, no preset + seed + size table; the worlds are shared bundles under `Cluiche/Assets/CoW/Global/Worlds/` with the terrain hash recorded.
 
-**Prechecks** (`WeatherTestbedWorldPrechecks`, pure, over a `WeatherTerrain`; thresholds are data in `weather_testbed_worlds.json`): (amended 2026-12-04, PD-015): the predicates and their thresholds remain, but they run once at bake time as part of the shared bake (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), not here. Per-load "Prechecks run on `WorldGenerationComplete`" is removed.
+**Prechecks** (`WeatherTestbedWorldPrechecks`, pure, over a `WeatherTerrain`; thresholds are data in `weather_testbed_worlds.json`): (amended 2026-12-04, PD-015): the predicates and their thresholds remain, but they run once at bake time as part of the shared bake (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), not here. Per-load "Prechecks run on `WorldGenerationComplete`" is removed.
 
 | Id | Passes when |
 |---|---|
@@ -161,10 +161,10 @@ New: the files above; `WeatherTestbedWorldStatus`, `WeatherTestbedStepMode`; `we
 
 ### Worlds and prechecks
 4. The default world loads and DraoiHexWorldWeather is `IsReady` for its revision with no manual step.
-5. Each precheck passes on a hand-built terrain that has the feature and fails (naming itself) on one that lacks it; each returns its measured value and margin. (amended 2026-12-04, PD-015): now a bake-time test in World Tooling.
+5. Each precheck passes on a hand-built terrain that has the feature and fails (naming itself) on one that lacks it; each returns its measured value and margin. (amended 2026-12-04, PD-015): now a bake-time test in HexWorldTestWorlds.
 6. `ridge_crosses_wind` fails when the ridge exists but lies parallel to the prevailing wind (the cross-wind condition is the point).
 7. A world whose precheck fails shows "invalid world" with the failing id, sets Degraded, and still runs. (amended 2026-12-04, PD-015): removed (no per-load prechecks).
-8. The world scout finds at least one passing seed per curated world for **each** of the two worlds, and the chosen preset/seed pass all their prechecks on a fresh generation (a regression test against World Generation changes). (amended 2026-12-04, PD-015): removed (no scout); replaced by: the baked bundles' recorded terrain hash matches the file, and the bake-time prechecks pass on them (World Tooling).
+8. The world scout finds at least one passing seed per curated world for **each** of the two worlds, and the chosen preset/seed pass all their prechecks on a fresh generation (a regression test against World Generation changes). (amended 2026-12-04, PD-015): removed (no scout); replaced by: the baked bundles' recorded terrain hash matches the file, and the bake-time prechecks pass on them (HexWorldTestWorlds).
 9. `cow.weathertestbed.world load` of each curated id regenerates, re-spins DraoiHexWorldWeather, re-runs prechecks and updates the card; an unknown id returns an error listing the valid ids and changes nothing. (amended 2026-12-04, PD-015): reads "of each bundle id loads the baked terrain, re-spins DraoiHexWorldWeather and updates the card"; no regeneration or prechecks.
 10. Changing size to Standard or Large marks the world "exploration: no verdict", re-runs prechecks, and changing back to Small restores the verdict-eligible flag. (amended 2026-12-04, PD-015): removed (no verdict-eligible flag).
 11. A non-curated world pick runs no prechecks and is marked "exploration". (amended 2026-12-04, PD-015): removed.
@@ -256,4 +256,4 @@ Each item supersedes contradicting text above (system spec amendment has the rea
 
 ### Open Design Questions (amendment)
 
-A. Size control. Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+A. Size control. Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)

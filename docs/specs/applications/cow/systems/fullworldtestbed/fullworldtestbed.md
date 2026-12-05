@@ -7,7 +7,7 @@
 **Mockup:** no card (audit 2026-12-04); see CoWTestbedHost multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html)  
 **Systems under test:** World Generation, DraoiHexWorldWeather, DraoiHexWorldHydrology (amended 2026-11-17), DraoiHexWorldEcology, DraoiHexWorldEcologySuccession, DraoiHexWorldAssetBundle; Dia: DiaCellLayers, DiaCellHistory, DiaValueSchema
 
-**Amended 2026-12-04 (tool tiers, PD-015):** FullWorldTestbed is a Run-only testbed that loads baked worlds; Author mode is re-homed to CluicheEditor's HexWorldEditor and Regression becomes `SLOW_` GoogleTests over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Live-only cards (amended 2026-12-04, PD-015 live-only cards): FullWorldTestbed is a stage plus launch presets (world bundle, scenario) plus the systems' own cards; the DraoiHexWorldAssetBundle card in the Run view is status only, and the bundle is chosen at launch (session hint, `world_bundle`, or the game default) or by an Inspector-triggered `cow.world.bundle.load`. Audit (amended 2026-12-04, audit): FullWorldTestbed has NO card of its own. The stage hosts the DraoiHexWorldEcology, DraoiHexWorldWeather and DraoiHexWorldHydrology cards plus the shared sections (`world`, `clock`, `health`, `viewer`); `LAUNCHED WITH`, scenario and watch text live in `world`, time in `clock`, health in `health`, the layer picker and cell inspector in `viewer`; relaunch buttons are cut (boot menu). See CoWTestbedHost multi-panel-layout-v2.html.
+**Amended 2026-12-04 (tool tiers, PD-015):** FullWorldTestbed is a Run-only testbed that loads baked worlds; Author mode is re-homed to CluicheEditor's HexWorldEditor and Regression becomes `SLOW_` GoogleTests over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Live-only cards (amended 2026-12-04, PD-015 live-only cards): FullWorldTestbed is a stage plus launch presets (world bundle, scenario) plus the systems' own cards; the DraoiHexWorldAssetBundle card in the Run view is status only, and the bundle is chosen at launch (session hint, `world_bundle`, or the game default) or by an Inspector-triggered `cow.world.bundle.load`. Audit (amended 2026-12-04, audit): FullWorldTestbed has NO card of its own. The stage hosts the DraoiHexWorldEcology, DraoiHexWorldWeather and DraoiHexWorldHydrology cards plus the shared sections (`world`, `clock`, `health`, `viewer`); `LAUNCHED WITH`, scenario and watch text live in `world`, time in `clock`, health in `health`, the layer picker and cell inspector in `viewer`; relaunch buttons are cut (boot menu). See CoWTestbedHost multi-panel-layout-v2.html.
 **Mockup (PD-015):** the FullWorldTestbed mockup `fullworldtestbed.html` was deleted 2026-12-04 (audit); FullWorldTestbed has no card of its own.  
 
 **Gameplay Domains:** debug
@@ -38,7 +38,7 @@ FullWorldTestbed runs them **together on one world** in one stage (AD-005). **(a
 
   Under PD-015 the answer to "can I create default terrain and tuning packs?" is CluicheEditor, not this testbed.
 - **Run:** load a bundle (amended 2026-12-04, PD-015 live-only cards): at launch, not from the card; and run every layer live, with the layer viewer, selection inspector, history timeline and snapshots. HexWorldInspector can connect for analysis.
-- **Regression (replaced, amended 2026-12-04, PD-015):** the whole-world checks R1 to R6 become `SLOW_` GoogleTests over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode is dropped.
+- **Regression (replaced, amended 2026-12-04, PD-015):** the whole-world checks R1 to R6 become `SLOW_` GoogleTests over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode is dropped.
 
 FullWorldTestbed hosts only the **shared** cards (DraoiHexWorldAssetBundle for loading, Layers, Selection, Timeline) (amended 2026-12-04, PD-015 live-only cards): DraoiHexWorldAssetBundle is status only, not loading. World Generation's shaping sliders are not hosted here (amended 2026-12-04, PD-015). For deep work on one layer it **launches out** to WeatherTestbed or EcologyTestbed with the same bundle. It doesn't duplicate their tools.
 
@@ -154,7 +154,7 @@ SimPU (FullWorldTestbed stage)
 |---|---|---|---|---|
 | 1 | Stage and Run mode | Stage, modules, Boot transition, bundle load, shared cards, HexWorldInspector session label, mode machine and FullWorldTestbed card, CoW-Shared `HistoryDriverModule` | Approved | [stage-and-run-mode.md](stage-and-run-mode.md) |
 | 2 | Author mode | **Moved to HexWorldEditor (amended 2026-12-04, PD-015); not built here.** Kept as requirements source for a HexWorldEditor workflow to be specced there | Approved | [author-mode.md](author-mode.md) |
-| 3 | Regression mode | **Replaced (amended 2026-12-04, PD-015):** R1–R6 become `SLOW_` GoogleTests over the shared runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no in-stage mode or panel lines | Approved | [regression-mode.md](regression-mode.md) |
+| 3 | Regression mode | **Replaced (amended 2026-12-04, PD-015):** R1–R6 become `SLOW_` GoogleTests over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no in-stage mode or panel lines | Approved | [regression-mode.md](regression-mode.md) |
 | 4 | ~~Launch-outs~~ **Retired 2026-12-04 (audit):** relaunching another testbed with this world is a launch (boot-menu preset or the Data Editor's "Open in testbed"), not an in-game button | Session hint, "Open in WeatherTestbed/EcologyTestbed", guard rules (saved bundle only), all-or-nothing hint and transition | Approved | [launch-outs.md](launch-outs.md) |
 
 - **Build order (amended 2026-12-04, PD-015):** 1 → 4. Features 2 and 3 are not built in this stage.
@@ -191,7 +191,7 @@ SimPU (FullWorldTestbed stage)
 
 ## Test Strategy
 
-- **The regression checks are `SLOW_` GoogleTests (amended 2026-12-04, PD-015)** over the shared world-sim runner in World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode and its CI command are dropped.
+- **The regression checks are `SLOW_` GoogleTests (amended 2026-12-04, PD-015)** over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The in-stage Regression mode and its CI command are dropped.
 - **GoogleTests:**
   - The combined-hash builder is stable across runs and covers each system's state.
   - The session hint is read once, then deleted.
@@ -206,7 +206,7 @@ SimPU (FullWorldTestbed stage)
 
 ## Open Design Questions
 
-1. **Packs and start states for test worlds.** Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 6)
+1. **Packs and start states for test worlds.** Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 6)
 2. **Does the FullWorldTestbed stage keep the Layers, Selection and Timeline cards unchanged?** They are shared cards and Run mode needs them, so they stay. Confirm when Feature 1 is planned. (amended 2026-12-04, audit) Layers and Selection are now the shared `viewer` section; DraoiHexWorldAssetBundle is the `world` section; the Timeline question is ODQ 3.
 3. (amended 2026-12-04, PD-015 live-only cards) **Timeline card vs the Inspector.** PD-015 live-only cards moves history, timeline scrub, graphs and compare to the Inspector (HexWorldInspector). Run mode's Timeline card (DiaCellHistory timeline, snapshots) is a shared in-game card; ~~does it stay in the stage as a live scrub of the running game, or does it move to HexWorldInspector?~~ **Resolved 2026-12-04 (audit, user-approved): it moves to HexWorldInspector** (Map workspace history scrub and snapshots via Commands). The stage keeps only the shared `viewer` section.
 

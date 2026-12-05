@@ -10,7 +10,7 @@
 
 ## Summary
 
-The nine GDD tests as **pure, named checks** over a trace of DraoiHexWorldWeather's committed state, plus the helpers they share and the baseline store. A check takes a trace, the terrain and the world, and returns a typed result; it never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 4). Everything is TDD-able on hand-built hex terrain and **scripted traces** with known answers. (amended 2026-12-04, PD-015): "the same predicates run headless for the verdict and live for understanding" now reads: they are evaluated by a `SLOW_` GoogleTest over the shared runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no live check lines in the card.
+The nine GDD tests as **pure, named checks** over a trace of DraoiHexWorldWeather's committed state, plus the helpers they share and the baseline store. A check takes a trace, the terrain and the world, and returns a typed result; it never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 4). Everything is TDD-able on hand-built hex terrain and **scripted traces** with known answers. (amended 2026-12-04, PD-015): "the same predicates run headless for the verdict and live for understanding" now reads: they are evaluated by a `SLOW_` GoogleTest over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no live check lines in the card.
 
 ## Goals
 
@@ -121,7 +121,7 @@ Bands use Small-map thresholds (data in the checks file, defaults below). Weeks 
 
 ### Baseline store
 
-`baseline.json` (envelope `cow.weathertestbed_baseline`, version 1, committed to the repo): `{ world: { checkId: { value, thresholdsOnly? } } }`, one entry per Default check per curated world at Small. (amended 2026-12-04, PD-015): "per curated world" reads "per baked bundle"; ownership may move to World Tooling (system spec Open Design Question C).
+`baseline.json` (envelope `cow.weathertestbed_baseline`, version 1, committed to the repo): `{ world: { checkId: { value, thresholdsOnly? } } }`, one entry per Default check per curated world at Small. (amended 2026-12-04, PD-015): "per curated world" reads "per baked bundle"; ownership may move to DraoiHexWorldSimRunner (system spec Open Design Question C).
 
 ```cpp
 class BaselineStore {
@@ -218,4 +218,4 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 ## Tool-tier amendment (2026-12-04, PD-015)
 
-The checks themselves are unchanged and stay pure. What changes is where they run: a `SLOW_` GoogleTest evaluates them over a trace from the shared runner, and nothing in the stage shows them. "Consumed by" Feature 4 (check lines) and `cow.weathertestbed.baseline.record` (stage command) are superseded; Feature 3's GoogleTest is the consumer. Terrain prechecks are bake-time (World Tooling), not Feature 1's.
+The checks themselves are unchanged and stay pure. What changes is where they run: a `SLOW_` GoogleTest evaluates them over a trace from the shared runner, and nothing in the stage shows them. "Consumed by" Feature 4 (check lines) and `cow.weathertestbed.baseline.record` (stage command) are superseded; Feature 3's GoogleTest is the consumer. Terrain prechecks are bake-time (HexWorldTestWorlds), not Feature 1's.

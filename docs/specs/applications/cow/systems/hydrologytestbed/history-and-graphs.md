@@ -135,4 +135,4 @@ Live aggregates and events over a real DraoiHexWorldHydrology module on hand-bui
 
 ## Tool-tier amendment (2026-12-04, PD-015)
 
-Curves belong in the Inspector (HexWorldInspector), already the rule here. Wording tied to the removed stage verdict changes: "for `cow.hydrologytestbed.run`" and "the runner" read the shared runner and `SLOW_HydrologyTestbedVerdict` (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); "curated world" reads baked bundle.
+Curves belong in the Inspector (HexWorldInspector), already the rule here. Wording tied to the removed stage verdict changes: "for `cow.hydrologytestbed.run`" and "the runner" read the shared runner and `SLOW_HydrologyTestbedVerdict` (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); "curated world" reads baked bundle.

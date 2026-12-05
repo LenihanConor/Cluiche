@@ -127,4 +127,4 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 
 ## Tool-tier amendment (2026-12-04, PD-015)
 
-Curves belong in the Inspector (HexWorldInspector), which already was the rule here. Only the wording tied to the removed stage verdict changes: "for `cow.weathertestbed.run`" and "the runner" read the shared runner and `SLOW_` GoogleTest (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); "curated world" reads baked bundle.
+Curves belong in the Inspector (HexWorldInspector), which already was the rule here. Only the wording tied to the removed stage verdict changes: "for `cow.weathertestbed.run`" and "the runner" read the shared runner and `SLOW_` GoogleTest (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); "curated world" reads baked bundle.

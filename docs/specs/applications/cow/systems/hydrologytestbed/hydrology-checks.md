@@ -10,7 +10,7 @@
 
 ## Summary
 
-The ten GDD tests as **pure, named checks** over a compact **per-week series** of DraoiHexWorldHydrology's committed state, plus the helpers they share and the baseline store. A check takes a series, the world and the preset's schedule, and returns a typed result. It never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 1). Everything is TDD-able on hand-built hydrology grids and **scripted series** with known answers. (amended 2026-12-04, PD-015): evaluated by the `SLOW_HydrologyTestbedVerdict` GoogleTest over the shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)); no live check lines.
+The ten GDD tests as **pure, named checks** over a compact **per-week series** of DraoiHexWorldHydrology's committed state, plus the helpers they share and the baseline store. A check takes a series, the world and the preset's schedule, and returns a typed result. It never touches a module, a bus or a clock. The same predicates run headless for the verdict (Feature 3) and live for understanding (Feature 1). Everything is TDD-able on hand-built hydrology grids and **scripted series** with known answers. (amended 2026-12-04, PD-015): evaluated by the `SLOW_HydrologyTestbedVerdict` GoogleTest over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); no live check lines.
 
 ## Goals
 
@@ -214,4 +214,4 @@ Pure GoogleTests only, no engine and no real DraoiHexWorldHydrology run beyond h
 
 ## Tool-tier amendment (2026-12-04, PD-015)
 
-Checks are unchanged and pure. `InvalidWorld` now means a bundle lacks a feature a check needs (a bake or content problem), not "re-pick the seed". Baseline ownership may move to World Tooling (see the system spec amendment).
+Checks are unchanged and pure. `InvalidWorld` now means a bundle lacks a feature a check needs (a bake or content problem), not "re-pick the seed". Baseline ownership may move to DraoiHexWorldSimRunner (see the system spec amendment).

@@ -16,7 +16,7 @@ The HydrologyTestbed stage: a `.diastage` and `.diaapp` that run DraoiHexWorldHy
 ## Goals
 
 1. Launch from CoWTestbedHost's debug menu into a stage that loads `weather_testbed_coast_range` at Small in Scripted mode and shows DraoiHexWorldHydrology's water within seconds, with no ecology, succession or save module.
-2. Each curated world carries the **prechecks** the tests need and says "invalid world" with the failing id and margin when World Generation has changed enough that a test no longer applies. (amended 2026-12-04, PD-015): prechecks run once at bake time (shared bake, World Tooling), not on load.
+2. Each curated world carries the **prechecks** the tests need and says "invalid world" with the failing id and margin when World Generation has changed enough that a test no longer applies. (amended 2026-12-04, PD-015): prechecks run once at bake time (shared bake, HexWorldTestWorlds), not on load.
 3. Scripted and Coupled are panel state; switching reloads the world and clears history (GDD AD-02). (amended 2026-12-04, PD-015 live-only cards): mode is not panel state. Scripted and Coupled chosen at launch as a preset value (both modes run the same modules and differ only in World Step order, so PD-010 allows a preset; the Inspector or a scenario setup line can switch it with `cow.hydrologytestbed.mode`, which reloads the world). Goal 3 now reads: mode and bundle are launch preset values; `cow.hydrologytestbed.mode` can still switch it (reloads the world).
 4. One-week and **one-year** step controls make a flood or a drought observable.
 5. Every action on the HydrologyTestbed card is a registered command; the card posts the same commands.
@@ -243,4 +243,4 @@ Each item supersedes contradicting text above (system spec amendment has the rea
 
 ### Open Design Questions (amendment)
 
-A. Size control and performance readouts. Moved to Questions for World Tooling in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+A. Size control and performance readouts. Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)

@@ -10,7 +10,7 @@
 
 ## Summary
 
-The water testbed's verdict machine. `HydrologyTestbedHeadlessRunner` generates the curated worlds itself, drives DraoiHexWorldHydrology's **pure** `HydrologySimulation` through `HydrologyRunner` and the DraoiHexWorldHydrology direct command sink on a worker job, records a per-week series for each run, runs Feature 2's checks over it, measures performance, and writes a report. **Scripted only** (the verdict never depends on DraoiHexWorldWeather). It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.hydrologytestbed.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest, so a plain test run gives a water verdict on every DraoiHexWorldHydrology change. (amended 2026-12-04, PD-015): the machine is now `SLOW_HydrologyTestbedVerdict` over a shared runner (World Tooling (to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md)). The stage route and DiaAutomation route are removed; world generation is replaced by loading the baked bundle.
+The water testbed's verdict machine. `HydrologyTestbedHeadlessRunner` generates the curated worlds itself, drives DraoiHexWorldHydrology's **pure** `HydrologySimulation` through `HydrologyRunner` and the DraoiHexWorldHydrology direct command sink on a worker job, records a per-week series for each run, runs Feature 2's checks over it, measures performance, and writes a report. **Scripted only** (the verdict never depends on DraoiHexWorldWeather). It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.hydrologytestbed.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest, so a plain test run gives a water verdict on every DraoiHexWorldHydrology change. (amended 2026-12-04, PD-015): the machine is now `SLOW_HydrologyTestbedVerdict` over a shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The stage route and DiaAutomation route are removed; world generation is replaced by loading the baked bundle.
 
 ## Goals
 
@@ -221,7 +221,7 @@ Layered so most of it needs no real DraoiHexWorldHydrology run: scripted check s
 
 Each item supersedes contradicting text above.
 
-1. **Kept** (move to the shared runner, World Tooling): `HydrologyRunner` driving, the run table, the per-week series, check evaluation, the verdict rule and `coupledOnly[]`, the report JSON under `out/` (PD-009), the edge-case table, the synchronous launcher, the performance block, `SLOW_HydrologyTestbedVerdict`.
+1. **Kept** (move to the shared runner, DraoiHexWorldSimRunner): `HydrologyRunner` driving, the run table, the per-week series, check evaluation, the verdict rule and `coupledOnly[]`, the report JSON under `out/` (PD-009), the edge-case table, the synchronous launcher, the performance block, `SLOW_HydrologyTestbedVerdict`.
 2. **Dropped:** worker-job launch, progress and cancel (including the Cancel ACs), `cow.hydrologytestbed.run/report/baseline`, the DiaAutomation scenario (AC 23), the in-stage `Generating` and `Prechecks` phases and the precheck-driven `InvalidWorld` rows (AC 7).
 3. Baseline recording becomes an explicit, reviewed flag on the test.
 

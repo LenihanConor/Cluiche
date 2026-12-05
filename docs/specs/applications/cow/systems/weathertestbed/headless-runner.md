@@ -12,7 +12,7 @@
 
 ## Summary
 
-The weather testbed's verdict machine. `WeatherTestbedHeadlessRunner` generates the curated worlds itself, drives DraoiHexWorldWeather's **pure** `WeatherSimulation` through `WeatherRunner` and DraoiHexWorldWeather's direct command sink on a worker job, records every committed week into a trace, runs Feature 2's checks over it, measures performance, and writes a report. It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.weathertestbed.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest so a plain test run gives a weather verdict on every DraoiHexWorldWeather change. (amended 2026-12-04, PD-015): the machine is now the `SLOW_WeatherTestbedVerdict` GoogleTest over a shared runner (World Tooling, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). "Runs three ways: from the stage" loses the stage route and the DiaAutomation route; world generation is replaced by loading the baked bundle.
+The weather testbed's verdict machine. `WeatherTestbedHeadlessRunner` generates the curated worlds itself, drives DraoiHexWorldWeather's **pure** `WeatherSimulation` through `WeatherRunner` and DraoiHexWorldWeather's direct command sink on a worker job, records every committed week into a trace, runs Feature 2's checks over it, measures performance, and writes a report. It needs no stage, no rendering and no bus, so it runs three ways: from the stage (`cow.weathertestbed.run`, with progress and cancel), from DiaAutomation, and from a `SLOW_` GoogleTest so a plain test run gives a weather verdict on every DraoiHexWorldWeather change. (amended 2026-12-04, PD-015): the machine is now the `SLOW_WeatherTestbedVerdict` GoogleTest over a shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). "Runs three ways: from the stage" loses the stage route and the DiaAutomation route; world generation is replaced by loading the baked bundle.
 
 ## Goals
 
@@ -258,7 +258,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 Each item supersedes contradicting text above.
 
-1. **Kept** (move to the shared runner, World Tooling): `WeatherRunner` driving, the run table, trace recording, check evaluation, the verdict rule, report JSON under `out/` (PD-009), the edge-case table, the synchronous launcher, the performance block and `SLOW_WeatherTestbedVerdict`.
+1. **Kept** (move to the shared runner, DraoiHexWorldSimRunner): `WeatherRunner` driving, the run table, trace recording, check evaluation, the verdict rule, report JSON under `out/` (PD-009), the edge-case table, the synchronous launcher, the performance block and `SLOW_WeatherTestbedVerdict`.
 2. **Dropped:** worker-job launch, progress, cancel, `cow.weathertestbed.run`, `cow.weathertestbed.report`, `cow.weathertestbed.baseline`, the DiaAutomation scenario (AC 22), the stage trigger, in-stage `Generating` and `Prechecks` phases, and the `InvalidWorld`-on-precheck-failure rows (ACs 4 and 7).
 3. The runner shares no state with a stage because it has none; the GoogleTest owns the run. Baseline recording becomes an explicit flag on the test, reviewed like a re-bake.
 
