@@ -1,7 +1,8 @@
 # Feature Spec: A4 CA Pipeline
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 2)
-**Status:** Approved (2026-11-16); region-forcing amendment re-approved 2026-11-16 with Feature 6. Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9): ground-water drain removed, `waterToGround` and `glacierInput` outputs, A5 inputs latched at `Capture`. Pass numbers are unchanged; pass 10 is retired.
+**Status:** Done
+**Approval history:** Approved (2026-11-16); region-forcing amendment re-approved 2026-11-16 with Feature 6. Amended 2026-11-17 (user decisions: A5 hand-off, Features 7–9): ground-water drain removed, `waterToGround` and `glacierInput` outputs, A5 inputs latched at `Capture`. Pass numbers are unchanged; pass 10 is retired.
 **Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d):** new pass 0 (Influence), `pressureAnomaly` in pass 2 with transport in 5a/5b and decay in new pass 5c, cycle offsets in passes 1, 3 and 4, firn hand-off in pass 9, `Capture` takes `weekOfYear` and an `InfluenceSnapshot`, `kPassCount` 14.
 **Design source:** `DesignDocs/COW/Output Docs/GDD/08_SystemsDeepDive/A4_Weather/A4_TechnicalSpec.md` §2–§12 incl. §4.1 and §11.3 (locked 2026-11-17, CHANGE-047), `A4_EdgeCaseMatrix.md`
 **Depends on:** A4 Feature 1 (`WeatherFields`, `WeatherTerrain`, `WeatherParameters`, `IBiomeSeasonalBaseline`, `Initialise`); DiaDeferredStep Feature 1 Task 1 (`IParallelExecutor`, `SerialExecutor` headers)

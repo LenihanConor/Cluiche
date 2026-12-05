@@ -1,7 +1,8 @@
 # Feature Spec: A4 Weather Save/Load
 
 **Parent:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.md (Feature 4)
-**Status:** Approved (2026-11-16). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `pressure_anomaly` array, `influences` and `climate` blocks, `step_day` and the `valid` flag in the pending record, `{"valid":false}` blob for a discarded step.
+**Status:** Done
+**Approval history:** Approved (2026-11-16). Amended 2026-11-17 (aligned to locked GDD, CHANGE-047; row 6d): `pressure_anomaly` array, `influences` and `climate` blocks, `step_day` and the `valid` flag in the pending record, `{"valid":false}` blob for a discarded step.
 **Depends on:** A4 Features 1, 2, 3 (`WeatherFields`, `WeatherSimulation`, `WeatherModule`, the stage); World Step Feature 3 (the coordinator delegates `SerializePending`/`DeserializePending` to this stage and calls `ValidatePending`); DiaDeferredStep Feature 3; E1 `SaveLoadModule::RegisterParticipant` and `CaptureState()` (built).
 **Consumed by:** S-3.5 R2/R3 (save/load determinism, snapshot restore), every stage that saves with weather running.
 

@@ -1,7 +1,7 @@
 # Plan: A4 Weather Save/Load (A4 Weather Feature 4)
 
 **Spec:** @docs/specs/applications/cow/systems/a4-weather/weather-save.md
-**Status:** In Progress (row 16a, ACs 22-23, unblocked 2026-11-29)
+**Status:** Done (row 16a, ACs 22-23, unblocked 2026-11-29)
 **System plan:** @docs/specs/applications/cow/systems/a4-weather/a4-weather.plan.md (row 4)
 
 Re-planned 2026-11-24 against the Draoi layer amendment and the code as it stands. The 23-row plan of 2026-11-18 (which assumed a kit codec that did not yet exist, a `WeatherSaveFields` file and an `influences`/`climate` build) is replaced. The spec is unchanged; where it and the built kit disagree, the Decisions section says which wins and the Open items list what the user must confirm.
