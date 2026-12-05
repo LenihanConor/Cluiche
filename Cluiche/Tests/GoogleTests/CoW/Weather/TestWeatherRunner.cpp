@@ -115,6 +115,24 @@ TEST(WeatherRunnerBasics, NoClimateSpinUpIsBitIdenticalToDirectStepLoop)
     EXPECT_EQ(direct.GetCommittedWeek(), 104u);
 }
 
+TEST(WeatherRunnerBasics, ExternalSimRunnerMatchesOwnedSimRunner)
+{
+    const WeatherTerrain terrain = MakeTerrain();
+    const WeatherParameters params = WT::MakeTestParams();
+    Dia::ParallelExecutor::SerialExecutor serial;
+
+    WeatherRunner owned(WT::TestRegistry());
+    ASSERT_TRUE(owned.Start(terrain, params, nullptr, 52, serial));
+
+    WeatherSimulation external;
+    WeatherRunner onExternal(WT::TestRegistry(), external);
+    ASSERT_TRUE(onExternal.Start(terrain, params, nullptr, 52, serial));
+
+    EXPECT_EQ(&onExternal.Sim(), &external);
+    EXPECT_EQ(external.GetCommittedWeek(), 52u);
+    EXPECT_TRUE(WT::SameFields(external.Fields(), owned.Sim().Fields()));
+}
+
 TEST(WeatherRunnerBasics, ClimateSpinUpIsBitIdenticalToDirectLoopWithFrozenDay)
 {
     const WeatherTerrain terrain = MakeTerrain();

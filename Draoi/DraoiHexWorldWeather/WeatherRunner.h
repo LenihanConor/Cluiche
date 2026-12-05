@@ -21,7 +21,14 @@ public:
     typedef bool (*SpinUpProgressFn)(void* context, uint32_t weeksDone);
 
     // `registry` is not owned and must outlive the runner.
-    explicit WeatherRunner(const BiomeRegistry& registry) : mRegistry(&registry) {}
+    explicit WeatherRunner(const BiomeRegistry& registry) : mRegistry(&registry), mSim(&mOwnedSim) {}
+
+    // Runs against a caller-owned simulation instead of an owned one; `external` must outlive the runner. Sim() returns it.
+    WeatherRunner(const BiomeRegistry& registry, WeatherSimulation& external) : mRegistry(&registry), mSim(&external) {}
+
+    // The runner holds a pointer to its own simulation, so copying or moving it would dangle.
+    WeatherRunner(const WeatherRunner&) = delete;
+    WeatherRunner& operator=(const WeatherRunner&) = delete;
 
     // Initialises the owned simulation, binds `climate` (null = no cycles; not owned, must outlive the runner), computes
     // StartColdness / StartSnowSurvivesSummer from the initial state, then runs exactly `spinupWeeks` weeks (no cap here;
@@ -46,8 +53,8 @@ public:
                   const SeasonalBaselineInput* baseline = nullptr);
 
     bool                IsReady() const { return mReady; }
-    WeatherSimulation&       Sim()       { return mSim; }
-    const WeatherSimulation& Sim() const { return mSim; }
+    WeatherSimulation&       Sim()       { return *mSim; }
+    const WeatherSimulation& Sim() const { return *mSim; }
 
     // A5's phase-scaled slow-store seed, evaluated at climateFreezeDay before the first spin-up week. Both are
     // deterministic and do not change during spin-up. Out-of-range cell (or not ready) = 0.
@@ -69,7 +76,8 @@ private:
     void Fail();
 
     const BiomeRegistry*  mRegistry;
-    WeatherSimulation     mSim;
+    WeatherSimulation     mOwnedSim;   // unused when constructed on an external simulation
+    WeatherSimulation*    mSim;
     const ClimateCycles*  mClimate = nullptr;
     uint32_t              mStartWeekOffset = 0;
     uint64_t              mFreezeDay = 0;

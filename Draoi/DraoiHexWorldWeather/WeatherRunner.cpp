@@ -30,7 +30,7 @@ void WeatherRunner::Fail()
 // cycle temperature offset at the freeze day against the melt threshold (the pass-1 formula, Clamp01(baseline + offset)).
 void WeatherRunner::ComputeStartValues(const WeatherParameters& params, const SeasonalBaselineInput* baseline)
 {
-    const WeatherTerrain& terrain = mSim.Terrain();
+    const WeatherTerrain& terrain = mSim->Terrain();
     const uint32_t n = terrain.width * terrain.height;
     mStartColdness.RemoveAll();
     mStartMask.RemoveAll();
@@ -63,7 +63,7 @@ bool WeatherRunner::Start(const WeatherTerrain& terrain, const WeatherParameters
                           void* progressContext)
 {
     Fail();
-    if (!mSim.Initialise(terrain, params, *mRegistry, baseline))
+    if (!mSim->Initialise(terrain, params, *mRegistry, baseline))
     {
         DIA_LOG_WARNING("Weather", "WeatherRunner: Start rejected, the simulation could not be initialised");
         return false;
@@ -71,7 +71,7 @@ bool WeatherRunner::Start(const WeatherTerrain& terrain, const WeatherParameters
     mClimate = climate;
     mStartWeekOffset = startWeekOffset;
     mFreezeDay = climateFreezeDay;
-    mSim.SetClimate(climate);
+    mSim->SetClimate(climate);
     ComputeStartValues(params, baseline);
 
     const HydrologyInputs noHydro;
@@ -85,7 +85,7 @@ bool WeatherRunner::Start(const WeatherTerrain& terrain, const WeatherParameters
     for (uint32_t week = 0; week < spinupWeeks; ++week)
     {
         const uint64_t calendarWeek = static_cast<uint64_t>(startWeekOffset) + week;
-        mSim.Step(params, SeasonOfWeek(calendarWeek), WeekOfYear(calendarWeek), *mRegistry, baseline, noHydro, noInfluences,
+        mSim->Step(params, SeasonOfWeek(calendarWeek), WeekOfYear(calendarWeek), *mRegistry, baseline, noHydro, noInfluences,
                   executor, climateFreezeDay);
         if (spinupProgress != nullptr && !spinupProgress(progressContext, week + 1))
         {
@@ -108,8 +108,8 @@ bool WeatherRunner::StepWeek(uint64_t evalDay, const WeatherParameters& params, 
         DIA_LOG_WARNING("Weather", "WeatherRunner: StepWeek ignored, the runner is not started");
         return false;
     }
-    const uint64_t calendarWeek = static_cast<uint64_t>(mStartWeekOffset) + mSim.GetCommittedWeek();
-    mSim.Step(params, SeasonOfWeek(calendarWeek), WeekOfYear(calendarWeek), *mRegistry, baseline, hydro, influences, executor,
+    const uint64_t calendarWeek = static_cast<uint64_t>(mStartWeekOffset) + mSim->GetCommittedWeek();
+    mSim->Step(params, SeasonOfWeek(calendarWeek), WeekOfYear(calendarWeek), *mRegistry, baseline, hydro, influences, executor,
               evalDay);
     return true;
 }

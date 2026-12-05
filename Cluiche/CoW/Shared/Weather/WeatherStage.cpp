@@ -5,6 +5,7 @@
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DraoiHexWorldWeather/WeatherPresetApply.h>
+#include <DraoiHexWorldWeather/WeatherRunner.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaDeferredStep/IDeferredStep.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -88,8 +89,11 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
     }
     if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { return false; }
 
-    if (!sim.Initialise(input->terrain, input->params, *input->registry, nullptr))
-    {
+    using Draoi::HexWorld::Weather::WeatherRunner;
+    Dia::ParallelExecutor::SerialExecutor serialExecutor;
+    Dia::ParallelExecutor::IParallelExecutor& executor = tSpinUpExecutor != nullptr ? *tSpinUpExecutor : serialExecutor;
+    // The cause of a false return from the runner: a superseded world is not a failure; otherwise the terrain decides.
+    const auto failCause = [&]() {
         bool anyWater = false;
         for (uint32_t i = 0; i < input->terrain.waterSource.Size(); ++i)
         {
@@ -97,23 +101,39 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
         }
         cause = static_cast<uint32_t>(anyWater || !input->terrain.IsConsistent() ? CauseCode::kInitialiseFailed
                                                                                   : CauseCode::kNoWaterSource);
-        return false;
+    };
+
+    if (!spinUp)
+    {
+        if (!sim.Initialise(input->terrain, input->params, *input->registry, nullptr)) { failCause(); return false; }
+        return true;   // restore: the saved record replaces the sim state
     }
 
-    if (!spinUp) { return true; }   // restore: the saved record replaces the sim state
     DIA_LOG_INFO(kLogChannel, "WTH: spin-up start for world %u, %u weeks", static_cast<unsigned>(world.revision),
                  static_cast<unsigned>(input->spinupWeeks));
     const auto spinUpStart = std::chrono::steady_clock::now();
-    Dia::ParallelExecutor::SerialExecutor serialExecutor;
-    Dia::ParallelExecutor::IParallelExecutor& executor = tSpinUpExecutor != nullptr ? *tSpinUpExecutor : serialExecutor;
-    const Draoi::HexWorld::Weather::HydrologyInputs noHydro;
-    const Draoi::HexWorld::Weather::InfluenceSnapshot noInfluences;
-    for (uint32_t week = 0; week < input->spinupWeeks; ++week)
+
+    struct Progress
     {
-        if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { return false; }   // cancelled
-        sim.Step(input->params, static_cast<Season>((week / kWeeksPerSeason) % kSeasonsPerYear),
-                 static_cast<uint32_t>(week % kWeeksPerYear), *input->registry, nullptr, noHydro, noInfluences, executor);
-        if (onSpinUpWeek) { onSpinUpWeek(week); }
+        WeatherHooks* hooks;
+        uint32_t revision;
+        bool cancelled;
+    } progress{this, world.revision, false};
+    // Called with the weeks done: 0 before the first week, then after each week. A completed week i fires onSpinUpWeek(i).
+    auto onProgress = [](void* context, uint32_t weeksDone) -> bool {
+        Progress& p = *static_cast<Progress*>(context);
+        if (weeksDone > 0 && p.hooks->onSpinUpWeek) { p.hooks->onSpinUpWeek(weeksDone - 1); }
+        if (p.hooks->mLatestRevision.load(std::memory_order_acquire) != p.revision) { p.cancelled = true; return false; }
+        return true;
+    };
+
+    // Climate is bound lazily at the first Capture (after spin-up), so none is passed here; calendar offset 0.
+    WeatherRunner runner(*input->registry, sim);
+    if (!runner.Start(input->terrain, input->params, nullptr, input->spinupWeeks, executor, 0, nullptr, 0, onProgress,
+                      &progress))
+    {
+        if (!progress.cancelled) { failCause(); }
+        return false;
     }
     if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { return false; }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - spinUpStart).count();
