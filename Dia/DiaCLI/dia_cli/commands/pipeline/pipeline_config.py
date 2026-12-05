@@ -71,7 +71,7 @@ class BuildDepsConfig:
     bgfx_shaders: bool = False
 
 
-LAYERS = ("core", "dia", "draoi", "cow", "cluiche")
+LAYERS = ("dia", "draoi", "cow", "cluiche")
 
 
 @dataclass
@@ -101,6 +101,16 @@ class TargetConfig:
     hidden: bool = False
     suites: list[TestSuite] = field(default_factory=list)
 
+    def suite_for_out_dir(self, repo_root, build_config: str, out_dir) -> "TestSuite | None":
+        """The suite whose exe directory is `out_dir` (MSBuild $(TargetDir) of its project)."""
+        import os
+        want = os.path.normcase(os.path.normpath(str(out_dir)))
+        for suite in self.suites:
+            exe_dir = (Path(repo_root) / suite.exe.format(config=build_config)).parent
+            if os.path.normcase(os.path.normpath(str(exe_dir))) == want:
+                return suite
+        return None
+
     def effective_suites(self) -> list[TestSuite]:
         """The declared suites, or one implicit suite built from the target's own keys."""
         if self.suites:
@@ -120,6 +130,25 @@ class PipelineConfig:
     proto: ProtoConfig
     targets: dict[str, TargetConfig]
     bgfx_shaders: BgfxShadersConfig = field(default_factory=BgfxShadersConfig)
+
+    def select_layers(self, target: str, layers: "set[str] | None") -> "PipelineConfig":
+        """A copy of this config whose `target` keeps only the suites covering `layers`.
+
+        None keeps everything (returns self). Stages then loop over `effective_suites()`."""
+        if layers is None:
+            return self
+        t = self.targets[target]
+        if not t.suites:
+            raise PipelineConfigError(
+                f"--layer only applies to targets with test suites; '{target}' has no suites")
+        picked = select_suites(t.suites, layers)
+        if not picked:
+            raise PipelineConfigError(
+                f"no suite of target '{target}' covers layer(s): {', '.join(sorted(layers))} "
+                f"(suites: {', '.join(s.name + ' [' + '/'.join(s.layers) + ']' for s in t.suites)})")
+        import dataclasses
+        return dataclasses.replace(
+            self, targets={**self.targets, target: dataclasses.replace(t, suites=picked)})
 
 
 def load_pipeline_config(repo_root: Path) -> PipelineConfig:
@@ -228,7 +257,7 @@ def _parse_suites(target_name: str, traw: dict) -> list[TestSuite]:
 
 
 def expand_layers(values) -> "set[str] | None":
-    """Turn repeated/comma `--layer` values into a layer set. `dia` implies `core`.
+    """Turn repeated/comma `--layer` values into a layer set.
 
     Returns None when no value is given (meaning: select every suite)."""
     requested: set[str] = set()
@@ -242,8 +271,6 @@ def expand_layers(values) -> "set[str] | None":
                 unknown.append(layer)
                 continue
             requested.add(layer)
-            if layer == "dia":
-                requested.add("core")
     if unknown:
         raise PipelineConfigError(
             f"unknown layer(s): {', '.join(unknown)}. Valid layers: {', '.join(LAYERS)}"

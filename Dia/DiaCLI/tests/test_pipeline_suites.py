@@ -29,7 +29,7 @@ SUITES_TOML = """
     [targets.googletest.suites.DiaTests]
     project = "Dia/Tests/DiaTests/DiaTests.vcxproj"
     exe = "Cluiche/bin/DiaTests/{config}/x64/DiaTests.exe"
-    layers = ["core", "dia"]
+    layers = ["dia"]
     tests_dir = "Dia/Tests/DiaTests"
     owns = ["Dia"]
 
@@ -71,7 +71,7 @@ def test_suites_parse_in_declaration_order(tmp_path):
     dia = t.suites[0]
     assert dia.project == "Dia/Tests/DiaTests/DiaTests.vcxproj"
     assert dia.exe.endswith("DiaTests.exe") and "{config}" in dia.exe
-    assert dia.layers == ["core", "dia"]
+    assert dia.layers == ["dia"]
     assert dia.tests_dir == "Dia/Tests/DiaTests"
     assert dia.owns == ["Dia"]
     assert [f.src for f in dia.deploy] == ["External/Python311/python311.dll"]
@@ -124,7 +124,7 @@ def test_suite_with_unknown_layer_is_an_error(tmp_path):
 # --- expand_layers ---------------------------------------------------------
 
 def test_layers_constant_order():
-    assert LAYERS == ("core", "dia", "draoi", "cow", "cluiche")
+    assert LAYERS == ("dia", "draoi", "cow", "cluiche")
 
 
 def test_expand_single_and_comma_and_repeat():
@@ -133,16 +133,17 @@ def test_expand_single_and_comma_and_repeat():
     assert expand_layers(["draoi", "cow"]) == {"draoi", "cow"}
 
 
-def test_expand_dia_includes_core():
-    assert expand_layers(["dia"]) == {"core", "dia"}
+def test_expand_dia_is_just_dia():
+    assert expand_layers(["dia"]) == {"dia"}
 
 
-def test_expand_core_alone_is_just_core():
-    assert expand_layers(["core"]) == {"core"}
+def test_expand_core_is_no_longer_a_layer():
+    with pytest.raises(PipelineConfigError, match="core"):
+        expand_layers(["core"])
 
 
 def test_expand_dedupes_and_ignores_blanks_and_case():
-    assert expand_layers(["dia,dia", " Draoi ", ""]) == {"core", "dia", "draoi"}
+    assert expand_layers(["dia,dia", " Draoi ", ""]) == {"dia", "draoi"}
 
 
 def test_expand_empty_means_no_selection():
@@ -175,9 +176,9 @@ def test_select_by_layer_keeps_declaration_order(tmp_path):
     assert [x.name for x in select_suites(s, {"cow", "draoi"})] == ["DraoiTests", "CoWTests"]
 
 
-def test_select_core_picks_suite_that_lists_core(tmp_path):
+def test_select_dia_picks_only_the_dia_suite(tmp_path):
     s = _suites(tmp_path)
-    assert [x.name for x in select_suites(s, {"core"})] == ["DiaTests"]
+    assert [x.name for x in select_suites(s, {"dia"})] == ["DiaTests"]
 
 
 def test_select_layer_no_suite_has_gives_empty(tmp_path):
