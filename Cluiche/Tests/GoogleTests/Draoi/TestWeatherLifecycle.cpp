@@ -3,9 +3,12 @@
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
+#include <string.h>
+#include <vector>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
+#include <DraoiHexWorldWeather/Testing/SmoothingTestStates.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
@@ -610,4 +613,110 @@ TEST(WeatherLifecycle, FirstCommitAfterRestoreCommittedSetsPreviousEqualToCommit
     CaptureAndRun(rig, Season::Winter, 40);
     rig.sim.Commit(112);
     EXPECT_TRUE(WT::SameFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields()));
+}
+
+// ---- A4 smoothing Feature 9 row 17: isolation from the simulation (AC 21, 31) -------------------------------------------
+// Spec: docs/specs/applications/cow/systems/a4-weather/weather-smoothing.md (AC 21, 31)
+namespace
+{
+    uint64_t HashFloats(uint64_t h, const FloatArray& a)
+    {
+        for (uint32_t i = 0; i < a.Size(); ++i)
+        {
+            uint32_t bits;
+            memcpy(&bits, &a[i], sizeof(bits));
+            h = (h ^ bits) * 1099511628211ull;
+        }
+        return h;
+    }
+
+    uint64_t HashFields(const WeatherFields& f)
+    {
+        uint64_t h = 1469598103934665603ull;
+        h = HashFloats(h, f.moisture);      h = HashFloats(h, f.temperature);   h = HashFloats(h, f.pressure);
+        h = HashFloats(h, f.windDirection); h = HashFloats(h, f.windSpeed);     h = HashFloats(h, f.precipitation);
+        h = HashFloats(h, f.cloudCover);    h = HashFloats(h, f.waterToGround); h = HashFloats(h, f.snowPack);
+        h = HashFloats(h, f.pressureAnomaly);
+        return h;
+    }
+
+    enum class ReaderMode { None, SamplesEveryDayWithPreview, ReadsOnlyCommitted };
+
+    struct WeeklyRun
+    {
+        std::vector<uint64_t> digests;   // the committed fields after each week
+        uint64_t reads = 0;              // samples taken by the reader
+        double checksum = 0.0;           // so the reads cannot be optimised away
+    };
+
+    WeeklyRun RunWeeks(ReaderMode mode, uint32_t weeks)
+    {
+        Rig rig(WT::MakeHexTerrain(8, 6));
+        const uint32_t n = rig.sim.Fields().CellCount();
+        WeeklyRun run;
+        SmoothedWeather smoothed;
+        InfluencePreview preview;
+        InfluenceKindCatalogue catalogue;
+        WT::FakeInfluenceSource source;
+        preview.Reset(n);
+        for (uint32_t week = 0; week < weeks; ++week)
+        {
+            rig.Step(static_cast<Season>((week / 13u) % 4u), week % 52);
+            run.digests.push_back(HashFields(rig.sim.Fields()));
+            if (mode == ReaderMode::SamplesEveryDayWithPreview)
+            {
+                smoothed.BindFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields(), 0.3f, rig.sim.GetCommittedDay());
+                if (week % 10 == 0)      { source.Add("storm", week + 1, week * 7, kNotLanded, { {0, 1.0f}, {5, 0.5f}, {n - 1, 0.25f} }); }
+                else if (week % 10 == 5) { source.Remove(week - 4); }
+                for (uint32_t d = 0; d < 7; ++d)
+                {
+                    const float t = static_cast<float>(d) / 7.0f;
+                    preview.Rebuild(source, catalogue, static_cast<double>(week * 7 + d), t, 1.0f);
+                    for (uint32_t c = 0; c < n; ++c)
+                    {
+                        const SmoothedSample s = preview.SampleWithPreview(smoothed, c, t);
+                        run.checksum += s.temperature + s.cloudCover + s.precipitationIntensity + s.windDirection;
+                        ++run.reads;
+                    }
+                }
+            }
+            else if (mode == ReaderMode::ReadsOnlyCommitted)
+            {
+                const WeatherFields& committed = rig.sim.Fields();
+                for (uint32_t c = 0; c < n; ++c) { run.checksum += committed.temperature[c] + committed.cloudCover[c]; ++run.reads; }
+            }
+        }
+        return run;
+    }
+}
+
+TEST(WeatherSmoothingIsolation, CommittedFieldsAfter104WeeksAreBitIdenticalWithAReaderWithNoneAndWithPreviousNeverRead)
+{
+    const uint32_t weeks = 104;
+    const WeeklyRun none = RunWeeks(ReaderMode::None, weeks);
+    const WeeklyRun sampling = RunWeeks(ReaderMode::SamplesEveryDayWithPreview, weeks);
+    const WeeklyRun committedOnly = RunWeeks(ReaderMode::ReadsOnlyCommitted, weeks);
+    ASSERT_EQ(weeks, none.digests.size());
+    EXPECT_EQ(0u, none.reads);
+    EXPECT_EQ(static_cast<uint64_t>(weeks) * 7u * 48u, sampling.reads);   // the reader really sampled every cell every day
+    EXPECT_EQ(static_cast<uint64_t>(weeks) * 48u, committedOnly.reads);
+    EXPECT_TRUE(none.digests == sampling.digests);
+    EXPECT_TRUE(none.digests == committedOnly.digests);
+    EXPECT_NE(none.digests.front(), none.digests.back());   // the world did evolve, so equal digests mean something
+}
+
+TEST(WeatherSmoothingIsolation, ReadingEverySampleLeavesThePreviousAndCommittedBuffersUntouched)
+{
+    Rig rig(WT::MakeHexTerrain(6, 5));
+    rig.Step(Season::Summer, 14);
+    rig.Step(Season::Autumn, 27);
+    const uint64_t previousBefore = HashFields(rig.sim.GetPreviousSnapshot());
+    const uint64_t committedBefore = HashFields(rig.sim.Fields());
+    ASSERT_NE(previousBefore, committedBefore);
+    SmoothedWeather smoothed;
+    smoothed.BindFields(rig.sim.GetPreviousSnapshot(), rig.sim.Fields(), 0.3f, rig.sim.GetCommittedDay());
+    std::vector<SmoothedSample> out(30);
+    for (int i = 0; i <= 10; ++i) { smoothed.SampleRange(0, 30, static_cast<float>(i) / 10.0f, out.data()); }
+    EXPECT_EQ(previousBefore, HashFields(rig.sim.GetPreviousSnapshot()));
+    EXPECT_EQ(committedBefore, HashFields(rig.sim.Fields()));
 }

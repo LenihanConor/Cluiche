@@ -5,6 +5,7 @@
 #include <DraoiHexWorldWeather/SmoothedWeather.h>
 #include <DraoiHexWorldWeather/Testing/SmoothingTestStates.h>
 
+#include <limits>
 #include <math.h>
 #include <random>
 #include <string.h>
@@ -563,4 +564,82 @@ TEST(SmoothedWeatherRange, CountZeroWritesNothingAndTheLastCellIsReadable)
     EXPECT_EQ(0, memcmp(before, buffer, sizeof(buffer)));
     pair.sw.SampleRange(n - 1, 1, 0.5f, buffer);
     EXPECT_TRUE(SameSample(pair.sw.Sample(n - 1, 0.5f), buffer[0]));
+}
+
+// ---- Feature 9 row 17: exhaustive pass, edge cases -----------------------------------------------------------------
+
+TEST(SmoothedWeatherEdges, HalfTIsTheExactMidpointOfEveryScalar)
+{
+    Pair pair(PrevCell(), CurrCell());
+    const SmoothedSample s = pair.sw.Sample(0, 0.5f);
+    EXPECT_EQ(0.5f, s.temperature);              // (0.25 + 0.75) / 2
+    EXPECT_EQ(0.75f, s.cloudCover);              // (0.5 + 1.0) / 2
+    EXPECT_EQ(0.5f, s.precipitationIntensity);   // (0.25 + 0.75) / 2
+    EXPECT_EQ(0.75f, s.windSpeed);               // (0.5 + 1.0) / 2
+    EXPECT_EQ(0.25f, s.snowPack);                // (0.5 + 0.0) / 2
+    EXPECT_EQ(0.5f, s.waterToGround);            // (0.0 + 1.0) / 2
+    EXPECT_EQ(1.5f, s.windDirection);            // 1.0 to 2.0, short arc
+}
+
+TEST(SmoothedWeatherEdges, TOutOfRangeIsClampedForInfinityAndNegativeZeroToo)
+{
+    Pair pair(PrevCell(), CurrCell());
+    const float inf = std::numeric_limits<float>::infinity();
+    EXPECT_TRUE(SameSample(pair.sw.Sample(0, 1.0f), pair.sw.Sample(0, inf)));
+    EXPECT_TRUE(SameSample(pair.sw.Sample(0, 0.0f), pair.sw.Sample(0, -inf)));
+    EXPECT_TRUE(SameSample(pair.sw.Sample(0, 0.0f), pair.sw.Sample(0, -0.0f)));
+    EXPECT_TRUE(SameSample(pair.sw.Sample(0, 1.0f), pair.sw.Sample(0, 1.0000001f)));
+}
+
+TEST(SmoothedWeatherEdges, OneCellWorldRangeOfOneAndTheOnlyCellIsTheLastCell)
+{
+    Pair pair(PrevCell(), CurrCell(), 1);
+    SmoothedSample out[1];
+    pair.sw.SampleRange(0, 1, 0.25f, out);
+    EXPECT_TRUE(SameSample(pair.sw.Sample(0, 0.25f), out[0]));
+    EXPECT_EQ(0.375f, out[0].temperature);   // 0.25 + 0.25 * 0.5
+}
+
+TEST(SmoothedWeatherEdges, EveryCellCalmOnBothEndsUsesTheCommittedDirectionAndLerpsSpeed)
+{
+    const uint32_t n = 6;
+    WeatherFields p = WT::MakeSmoothFields(n), c = WT::MakeSmoothFields(n);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        WT::SmoothCell a, b;
+        a.windSpeed = 0.0f;   a.windDirection = 1.0f;
+        b.windSpeed = 0.015f; b.windDirection = 0.5f * static_cast<float>(i);   // below kCalmSpeed 0.02
+        WT::SetSmoothCell(p, i, a); WT::SetSmoothCell(c, i, b);
+    }
+    SmoothedWeather sw;
+    sw.BindFields(p, c, kSnowThreshold, 0);
+    SmoothedSample out[n];
+    sw.SampleRange(0, n, 0.5f, out);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        EXPECT_EQ(0.5f * static_cast<float>(i), out[i].windDirection) << "cell " << i;
+        EXPECT_FLOAT_EQ(0.0075f, out[i].windSpeed) << "cell " << i;
+    }
+}
+
+TEST(SmoothedWeatherEdges, ReversalAtExactlyPiOnBothEndsGoesCounterClockwiseAtSampleLevel)
+{
+    WT::SmoothCell north, south;
+    north.windDirection = 0.0f; south.windDirection = kPiF;
+    Pair forward(north, south), back(south, north);
+    EXPECT_NEAR(0.5f * kPiF, forward.sw.Sample(0, 0.5f).windDirection, 1e-6f);   // 0 to pi: through pi/2
+    EXPECT_NEAR(1.5f * kPiF, back.sw.Sample(0, 0.5f).windDirection, 1e-5f);      // pi to 0: on through 3pi/2
+    EXPECT_EQ(kPiF, forward.sw.Sample(0, 1.0f).windDirection);
+    EXPECT_EQ(kPiF, back.sw.Sample(0, 0.0f).windDirection);
+}
+
+TEST(SmoothedWeatherEdges, EpsilonEndIsNoneAtTZeroThenTheOtherEndsTypeTakesOver)
+{
+    WT::SmoothCell faint, heavy;
+    faint.precipitation = kPrecipEpsilon; faint.temperature = 0.1f;   // would be snow, but counts as none
+    heavy.precipitation = 0.5f;           heavy.temperature = 0.6f;   // rain
+    Pair pair(faint, heavy);
+    EXPECT_EQ(PrecipitationType::None, pair.sw.Sample(0, 0.0f).precipitationType);
+    EXPECT_EQ(PrecipitationType::Rain, pair.sw.Sample(0, 0.25f).precipitationType);   // smoothed 0.125 and only one end on
+    EXPECT_EQ(PrecipitationType::Rain, pair.sw.Sample(0, 1.0f).precipitationType);
 }

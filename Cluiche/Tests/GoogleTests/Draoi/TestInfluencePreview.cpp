@@ -5,7 +5,11 @@
 #include <DraoiHexWorldWeather/InfluencePreview.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/SmoothingTestStates.h>
+#include <DraoiHexWorldWeather/WeatherSimulation.h>
 
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <string.h>
 #include <string>
 #include <type_traits>
@@ -428,4 +432,115 @@ TEST(InfluencePreviewIsolation, ReadTakesOnlyConstViews)
     using ReadFn = SmoothedSample (InfluencePreview::*)(const SmoothedWeather&, uint32_t, float) const;
     static_assert(std::is_same<decltype(&InfluencePreview::SampleWithPreview), ReadFn>::value, "read path must be const");
     EXPECT_TRUE((std::is_same<decltype(&InfluencePreview::SampleWithPreview), ReadFn>::value));
+}
+
+// ---- Feature 9 row 17: exhaustive pass, edge cases -----------------------------------------------------------------
+
+TEST(InfluencePreviewEdges, SixtyFourLivePreviewsOnOneCellAddUpAndLeaveOneTouchedCell)
+{
+    Rig r;
+    const float w = 1.0f / 64.0f;   // dyadic, so the sum is exact
+    for (InfluenceId id = 1; id <= 64; ++id) { r.source.Add("storm", id, 10, kNotLanded, { {3, w} }); }
+    r.Rebuild();
+    EXPECT_EQ(64u, r.preview.GetActiveCount());
+    EXPECT_EQ(1u, r.preview.GetTouchedCount());
+    EXPECT_EQ(1u, r.preview.GetLastUpdateWorkCount());
+    EXPECT_FLOAT_EQ(0.7f, r.Read(3).cloudCover);               // 0.2 + 64 * (0.5 / 64)
+    EXPECT_NEAR(0.3f, r.Read(3).precipitationIntensity, 1e-5f); // 64 * (0.3 / 64)
+    EXPECT_TRUE(SameSample(r.Read(2), r.smoothed.Sample(2, 0.0f)));
+    r.source.RemoveAll();
+    r.Rebuild();
+    EXPECT_EQ(0u, r.preview.GetActiveCount());
+    EXPECT_EQ(1u, r.preview.GetLastUpdateWorkCount());
+    EXPECT_TRUE(SameSample(r.Read(3), r.smoothed.Sample(3, 0.0f)));
+}
+
+TEST(InfluencePreviewEdges, AnInfluenceAddedAndRemovedWithinOneDayLeavesNoTrace)
+{
+    Rig r;
+    // Added and removed between two rebuilds: the preview never sees it.
+    r.source.Add("storm", 1, 10, kNotLanded, { {3, 1.0f} });
+    r.source.Remove(1);
+    r.Rebuild();
+    EXPECT_EQ(0u, r.preview.GetActiveCount());
+    EXPECT_EQ(0u, r.preview.GetLastUpdateWorkCount());
+    EXPECT_EQ(0, r.log.infos);
+    // Seen for one rebuild, then removed: its one cell is restored bit for bit and the expiry logs once.
+    r.source.Add("storm", 2, 10, kNotLanded, { {3, 1.0f} });
+    r.Rebuild(10.5);
+    EXPECT_FLOAT_EQ(0.2f + 0.5f * 0.5f, r.Read(3).cloudCover);   // strength 0.5 half a day in
+    r.source.Remove(2);
+    r.Rebuild(10.75);
+    EXPECT_EQ(0u, r.preview.GetActiveCount());
+    EXPECT_EQ(1u, r.preview.GetLastUpdateWorkCount());
+    EXPECT_TRUE(SameSample(r.Read(3), r.smoothed.Sample(3, 0.0f)));
+    EXPECT_EQ(1, r.log.infos);
+}
+
+TEST(InfluencePreviewEdges, UpdateWithADayEarlierThanTheLastScalesTheFadeDownWithoutDamage)
+{
+    Rig r;
+    r.preview.SetCatalogue(&r.catalogue);
+    r.source.Add("storm", 1, 10, kNotLanded, { {3, 1.0f} });
+    r.preview.Update(r.source, 12, 0.5f, 0.0f);
+    EXPECT_FLOAT_EQ(0.7f, r.Read(3).cloudCover);    // past the one-day fade: full
+    r.preview.Update(r.source, 10, 0.5f, 0.0f);     // time went backwards
+    EXPECT_FLOAT_EQ(0.45f, r.Read(3).cloudCover);   // strength 0.5
+    r.preview.Update(r.source, 9, 0.0f, 0.0f);      // before the request: strength 0, never negative
+    EXPECT_FLOAT_EQ(0.2f, r.Read(3).cloudCover);
+    EXPECT_FLOAT_EQ(0.0f, r.Read(3).precipitationIntensity);
+    r.preview.Update(r.source, 12, 0.0f, 0.0f);     // and forward again recovers
+    EXPECT_FLOAT_EQ(0.7f, r.Read(3).cloudCover);
+    EXPECT_EQ(1u, r.preview.GetActiveCount());
+}
+
+TEST(InfluencePreviewEdges, WeightOfExactlyOneIsFullAndAOneCellWorldWorks)
+{
+    WeatherFields f = WT::MakeSmoothFields(1, Rig::Cell(0.25f, 0.5f));
+    SmoothedWeather smoothed;
+    smoothed.BindFields(f, f, kSnowThreshold, 0);
+    InfluenceKindCatalogue catalogue;
+    ASSERT_TRUE(BuildPreviewCatalogue(catalogue));
+    WT::FakeInfluenceSource source;
+    source.Add("storm", 1, 10, kNotLanded, { {0, 1.0f}, {1, 1.0f} });   // cell 1 is outside the one-cell grid
+    InfluencePreview preview;
+    preview.Reset(1);
+    preview.Rebuild(source, catalogue, 15.0, 0.0f, 1.0f);
+    EXPECT_EQ(1u, preview.GetTouchedCount());
+    EXPECT_EQ(0.75f, preview.SampleWithPreview(smoothed, 0, 0.0f).cloudCover);   // 0.25 + 0.5
+    EXPECT_FLOAT_EQ(0.3f, preview.SampleWithPreview(smoothed, 0, 0.0f).precipitationIntensity);
+}
+
+TEST(InfluencePreviewIsolation, UpdateAndRebuildTakeOnlyConstReferencesAndTheHeaderDoesNotIncludeTheSimulation)
+{
+    static_assert(std::is_same<decltype(&InfluencePreview::Update),
+                               void (InfluencePreview::*)(const IInfluencePreviewSource&, uint64_t, float, float)>::value,
+                  "Update reads the source through a const reference");
+    static_assert(std::is_same<decltype(&InfluencePreview::Rebuild),
+                               void (InfluencePreview::*)(const IInfluencePreviewSource&, const InfluenceKindCatalogue&, double,
+                                                          float, float)>::value,
+                  "Rebuild reads the source and catalogue through const references");
+    static_assert(!std::is_convertible<InfluencePreview*, WeatherSimulation*>::value, "no relation to the simulation");
+    // The header text itself: no include of the simulation anywhere.
+    std::error_code ec;
+    std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
+    std::string text;
+    while (!dir.empty())
+    {
+        const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorldWeather/InfluencePreview.h";
+        if (std::filesystem::is_regular_file(candidate, ec))
+        {
+            std::ifstream in(candidate, std::ios::binary);
+            std::stringstream ss;
+            ss << in.rdbuf();
+            text = ss.str();
+            break;
+        }
+        const std::filesystem::path parent = dir.parent_path();
+        if (parent == dir) { break; }
+        dir = parent;
+    }
+    ASSERT_FALSE(text.empty()) << "InfluencePreview.h not found";
+    EXPECT_NE(std::string::npos, text.find("#include <DraoiHexWorldWeather/SmoothedWeather.h>"));   // the read-side includes are seen
+    EXPECT_EQ(std::string::npos, text.find("WeatherSimulation"));
 }

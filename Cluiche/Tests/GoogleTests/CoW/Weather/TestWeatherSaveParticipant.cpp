@@ -18,6 +18,7 @@
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Modules/Weather/WeatherMessages.h>
 #include <Modules/Weather/WeatherSaveParticipant.h>
@@ -1231,4 +1232,56 @@ TEST(WeatherSaveEdge, SaveWhileANewRevisionSpinsUpStillWritesALoadableRecord)
         a.module.GetStage().RunNextJob();
         a.module.GetStage().Update();
     }
+}
+
+// ---- A4 smoothing Feature 9 row 17: nothing smoothed or previewed is saved (AC 23) ----------------------------------
+
+namespace
+{
+class SmoothKindText : public CoW::Weather::IWeatherSidecarSource
+{
+public:
+    explicit SmoothKindText(const char* t) : text(t) {}
+    bool Read(std::string& out, std::string&) override { out = text; return true; }
+    const char* text;
+};
+
+// The participant's record as real JSON text, byte for byte.
+std::string RecordText(SaveWorld& w)
+{
+    Dia::SaveGame::SaveContext ctx;
+    w.module.GetSaveParticipant().Serialize(ctx);
+    return Draoi::HexWorld::Serialize(ctx.Root());
+}
+}
+
+TEST(WeatherSaveSmoothing, RecordIsByteIdenticalWithPreviewsActiveAndWithNone)
+{
+    SaveWorld w(WsTest::UniqueSlot());
+    SmoothKindText data("{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+                        "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2}]}");
+    SmoothKindText sidecar("{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+                           "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+                           "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+                           "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+                           "{\"key\":\"kinds[].water\",\"min\":-1.0,\"max\":1.0,\"default\":0.0}]}");
+    ASSERT_TRUE(w.module.GetStage().LoadInfluenceKinds(data, sidecar, "influence_kinds.json"));
+    w.Announce(5);
+    w.StepWeeks(1, 3);
+    ASSERT_TRUE(w.module.GetSmoothed().IsBound());
+
+    // No influence: reading the smoothed state every frame changes nothing in the record.
+    const std::string none = RecordText(w);
+    for (int frame = 0; frame < 20; ++frame) { w.module.UpdatePreview(21 + frame / 4, 0.25f * static_cast<float>(frame % 4)); }
+    EXPECT_EQ(0u, w.module.GetPreview().GetActiveCount());
+    EXPECT_EQ(none, RecordText(w));
+
+    // A pending influence with a live preview: the record carries the influence (Feature 7) and no preview state.
+    const auto added = w.module.AddInfluence(Draoi::HexWorld::Weather::Testing::MakeCircleDesc("storm", 10, 2, 0.5f, 4));
+    ASSERT_TRUE(added.Ok());
+    const std::string withInfluenceNoPreview = RecordText(w);
+    EXPECT_NE(none, withInfluenceNoPreview);   // the influence is saved, so the equality below is not vacuous
+    for (int frame = 0; frame < 20; ++frame) { w.module.UpdatePreview(21 + frame / 4, 0.25f * static_cast<float>(frame % 4)); }
+    ASSERT_EQ(1u, w.module.GetPreview().GetActiveCount());
+    EXPECT_EQ(withInfluenceNoPreview, RecordText(w));
 }
