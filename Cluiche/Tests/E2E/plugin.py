@@ -313,7 +313,7 @@ def _find_log_path(config, plan: dict):
         return None
 
     app = plan.get("app", "")
-    sessions_dir = Path(repo_root) / "Cluiche" / "out" / _app_out_name(app) / "sessions"
+    sessions_dir = Path(repo_root) / "Cluiche" / "out" / _app_out_name(app, repo_root) / "sessions"
     if not sessions_dir.exists():
         return None
 
@@ -325,7 +325,21 @@ def _find_log_path(config, plan: dict):
     return log_path if log_path.exists() else None
 
 
-def _app_out_name(app: str) -> str:
+def _googletest_out_name(repo_root) -> str:
+    """Exe stem of the first googletest suite in pipeline.toml (or GoogleTests if undeclared)."""
+    try:
+        import tomllib
+        raw = tomllib.loads((Path(repo_root) / "pipeline.toml").read_text(encoding="utf-8"))
+        target = raw["targets"]["googletest"]
+        exe = target["exe"] if "exe" in target else next(iter(target["suites"].values()))["exe"]
+        return Path(exe).stem
+    except (OSError, KeyError, StopIteration, ValueError):
+        return "GoogleTests"
+
+
+def _app_out_name(app: str, repo_root=None) -> str:
+    if app.lower() == "googletest" and repo_root is not None:
+        return _googletest_out_name(repo_root)
     mapping = {
         "cluichetest": "CluicheTest",
         "cluicheeditor": "CluicheEditor",
