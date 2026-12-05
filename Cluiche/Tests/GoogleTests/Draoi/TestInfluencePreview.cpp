@@ -427,5 +427,5 @@ TEST(InfluencePreviewIsolation, ReadTakesOnlyConstViews)
 {
     using ReadFn = SmoothedSample (InfluencePreview::*)(const SmoothedWeather&, uint32_t, float) const;
     static_assert(std::is_same<decltype(&InfluencePreview::SampleWithPreview), ReadFn>::value, "read path must be const");
-    SUCCEED();
+    EXPECT_TRUE((std::is_same<decltype(&InfluencePreview::SampleWithPreview), ReadFn>::value));
 }
