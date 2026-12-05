@@ -41,18 +41,33 @@ def test_weather_demo_boots_spins_up_and_advances(dia_client):
     assert info0["cell_count"] > 0 and info0["committed_bytes"] > 0, info0
     assert info0["baseline_provider"] == "table", info0   # no A1 present: Degraded health is expected
 
-    # Real tick: the game-speed controller publishes SimulationTick; WorldStepModule steps the weather every 7th day.
-    r = c.send_command("debug.panel_command", {"domain": "GameSpeed", "cmd": "setScale", "args": {"key": "speed", "value": 4}})
-    print("set speed fastest:", r)
-    samples = []
-    t0 = time.time()
-    while time.time() - t0 < 16.0:
-        s = c.send_command("cow.worldstep.status")
-        i = c.send_command("cow.weather.info", {"what": "memory"})
-        samples.append((round(time.time() - t0, 1), s["latestDay"], s["applies"], i["week"], c.get_metric("cow.gamespeed.tier")))
-        time.sleep(3.0)
-    print("samples (t, latestDay, applies, week, tier):", samples)
-    assert samples[-1][2] >= 2 and samples[-1][3] >= 2, samples   # >= 2 weekly steps applied, week counter advanced
+    try:
+        # Real tick: the game-speed controller publishes SimulationTick; WorldStepModule steps the weather every 7th day.
+        # Poll against a baseline taken before the speed change (the week counter wraps at 52, so absolute values mislead)
+        # and wait for the data to arrive instead of sleeping a fixed window.
+        base_status = c.send_command("cow.worldstep.status")
+        base_week = c.send_command("cow.weather.info", {"what": "memory"})["week"]
+        base_applies = base_status["applies"]
+        r = c.send_command("debug.panel_command", {"domain": "GameSpeed", "cmd": "setScale", "args": {"key": "speed", "value": 4}})
+        print("set speed fastest:", r)
 
-    c.abort_stage()
-    c.navigate_to("Boot", timeout_s=30.0)
+        samples = []
+        t0 = time.time()
+
+        def _advanced():
+            s = c.send_command("cow.worldstep.status")
+            i = c.send_command("cow.weather.info", {"what": "memory"})
+            samples.append((round(time.time() - t0, 1), s["latestDay"], s["applies"], i["week"], c.get_metric("cow.gamespeed.tier")))
+            return s["applies"] - base_applies, i["week"]
+
+        try:
+            applied, week = _poll(c, _advanced, lambda v: isinstance(v, tuple) and v[0] >= 2, "two weekly steps applied after speed change")
+        except AssertionError as e:
+            health = c.send_command("cow.worldstep.status")
+            raise AssertionError(f"{e}; baseline applies={base_applies} week={base_week}; samples={samples[-6:]}; status={json.dumps(health)[:400]}") from None
+        print("samples (t, latestDay, applies, week, tier):", samples[-6:])
+        assert samples[-1][4] >= 1, samples[-1]                         # the tier change took effect (stage starts at tier 0)
+        assert (week - base_week) % 52 >= 1, (base_week, week)          # the committed week moved (modulo the year wrap)
+    finally:
+        c.abort_stage()
+        c.navigate_to("Boot", timeout_s=30.0)
