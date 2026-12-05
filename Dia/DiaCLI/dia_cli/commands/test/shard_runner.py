@@ -130,7 +130,8 @@ _print_lock = threading.Lock()
 def _run_shard(binary: Path, out_dir: Path, shard_index: int, total_shards: int,
                xml_path: Path, filter_pattern: Optional[str], run_all: bool, verbose: bool,
                config: str, log_path: Optional[Path] = None,
-               cmd_prefix: Optional[list] = None) -> ShardResult:
+               cmd_prefix: Optional[list] = None,
+               timeout_s: float = SHARD_TIMEOUT_S) -> ShardResult:
     """cmd_prefix replaces the binary in the command (test seam for a fake gtest binary)."""
     cmd = list(cmd_prefix) if cmd_prefix else [str(binary)]
     cmd.append(f"--gtest_output=xml:{xml_path}")
@@ -165,7 +166,7 @@ def _run_shard(binary: Path, out_dir: Path, shard_index: int, total_shards: int,
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
         try:
-            result.exit_code = proc.wait(timeout=SHARD_TIMEOUT_S)
+            result.exit_code = proc.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
@@ -182,6 +183,45 @@ def _run_shard(binary: Path, out_dir: Path, shard_index: int, total_shards: int,
     return result
 
 
+def run_shards_detailed(
+    binary: Path,
+    out_dir: Path,
+    repo_root: Path,
+    num_shards: int,
+    filter_pattern: Optional[str],
+    run_all: bool,
+    verbose: bool,
+    config: str = "Debug",
+    cmd_prefix: Optional[list] = None,
+    out_base: Optional[Path] = None,
+    timeout_s: float = SHARD_TIMEOUT_S,
+) -> tuple:
+    """Run shards and return (exit_code, [ShardResult]). `out_base` defaults to out/GoogleTests."""
+    if out_base is None:
+        out_base = repo_root / "Cluiche" / "out" / "GoogleTests"
+    out_base.mkdir(parents=True, exist_ok=True)
+
+    shard_xml_paths = [out_base / f"shard_{i}.xml" for i in range(num_shards)]
+    for p in shard_xml_paths:
+        p.unlink(missing_ok=True)  # a stale XML must not mask a crashed shard
+
+    with ThreadPoolExecutor(max_workers=num_shards) as pool:
+        futures = [
+            pool.submit(_run_shard, binary, out_dir, i, num_shards, shard_xml_paths[i],
+                        filter_pattern, run_all, verbose, config,
+                        out_base / f"shard_{i}.log", cmd_prefix, timeout_s)
+            for i in range(num_shards)
+        ]
+        results = [f.result() for f in futures]
+
+    merge_xml(shard_xml_paths, out_base / "merged.xml")
+
+    print()
+    for line in summarize_all(results):
+        print(line)
+    return (1 if any(r.failed for r in results) else 0), results
+
+
 def run_shards(
     binary: Path,
     out_dir: Path,
@@ -193,25 +233,6 @@ def run_shards(
     config: str = "Debug",
     cmd_prefix: Optional[list] = None,
 ) -> int:
-    out_base = repo_root / "Cluiche" / "out" / "GoogleTests"
-    out_base.mkdir(parents=True, exist_ok=True)
-
-    shard_xml_paths = [out_base / f"shard_{i}.xml" for i in range(num_shards)]
-    for p in shard_xml_paths:
-        p.unlink(missing_ok=True)  # a stale XML must not mask a crashed shard
-
-    with ThreadPoolExecutor(max_workers=num_shards) as pool:
-        futures = [
-            pool.submit(_run_shard, binary, out_dir, i, num_shards, shard_xml_paths[i],
-                        filter_pattern, run_all, verbose, config,
-                        out_base / f"shard_{i}.log", cmd_prefix)
-            for i in range(num_shards)
-        ]
-        results = [f.result() for f in futures]
-
-    merge_xml(shard_xml_paths, out_base / "merged.xml")
-
-    print()
-    for line in summarize_all(results):
-        print(line)
-    return 1 if any(r.failed for r in results) else 0
+    code, _ = run_shards_detailed(binary, out_dir, repo_root, num_shards, filter_pattern,
+                                  run_all, verbose, config, cmd_prefix)
+    return code
