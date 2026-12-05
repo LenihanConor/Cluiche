@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>S-2.6 Rivers & Floods - S26 debug panel mockup (stage-and-world plan task 1)</title>
+<!--
+  MOCKUP ONLY. Visual gate for stage-and-world plan task 1. No S26Card / S26CardModel code is written until the user signs this off.
+  Same look and widgets as the S-1 world generation panel (s1-editor-mockup-v2.html, approved) and S-2.5 panel (s25-card.html): left panel in the
+  CoW debug-panel.html, collapsible sections, one card per area, the game view on the right. The A5 tools (layer picker, history timeline, basin
+  overlay, cell inspector) are SECTIONS OF THIS PANEL, not separate windows. Every control posts one command (AC 23); values come from a published
+  stats struct (AC 24). Description line <= 80 chars.
+  Every state is reachable from the SCENARIO bar above the view (or the URL hash).
+  Sample data only. [NEW] marks widgets or behaviour not in the S-1/S-2.5 panels.
+-->
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background:#0c0e10; font-family:'Consolas','Courier New',monospace; font-size:12px; color:#d4d4d4; height:100vh; overflow:hidden; user-select:none; }
+#viewport { position:fixed; left:520px; right:0; top:58px; bottom:0; display:flex; align-items:center; justify-content:center; }
+#panel { position:fixed; top:0; left:0; width:520px; height:100vh; background:#181818; border-right:1px solid #2a2a2a; display:flex; flex-direction:column; }
+.hdr { background:#1f1f1f; border-bottom:1px solid #2d2d2d; padding:7px 10px; display:flex; gap:8px; align-items:center; }
+.hdr .t { font-size:10px; color:#7a7a7a; letter-spacing:2px; font-weight:700; flex:1; }
+.pill { font-size:10px; padding:1px 6px; border-radius:8px; background:#243b2a; color:#7fd18b; }
+.pill.busy { background:#3b3524; color:#e0b84c; } .pill.fail { background:#3b2424; color:#e07070; } .pill.lock { background:#2a3550; color:#8fb0e8; }
+#scroll { flex:1; overflow-y:auto; }
+#scroll::-webkit-scrollbar { width:6px; } #scroll::-webkit-scrollbar-thumb { background:#333; }
+.sec { border-bottom:1px solid #2a2a2a; }
+.sec > .sh { display:flex; align-items:center; gap:6px; padding:5px 10px; background:#1c1c1c; color:#9a9a9a; font-size:10px; letter-spacing:1.5px; font-weight:700; cursor:pointer; }
+.sec > .sh .c { color:#555; width:10px; } .sec > .sh .r { margin-left:auto; color:#666; letter-spacing:0; font-weight:400; }
+.sec.closed > .sb { display:none; } .sec.closed > .sh .c::before { content:'\25B8'; } .sec:not(.closed) > .sh .c::before { content:'\25BE'; }
+.sb { padding:6px 10px 8px; }
+.row { display:flex; align-items:center; gap:6px; margin:3px 0; }
+.row label { width:128px; color:#aaa; flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row .v { width:46px; text-align:right; color:#9ec7e8; flex-shrink:0; }
+.row .st { width:14px; text-align:center; font-size:9px; color:#555; flex-shrink:0; }
+.track { position:relative; flex:1; height:14px; display:flex; align-items:center; }
+.track input[type=range] { width:100%; height:3px; accent-color:#5a9fd4; cursor:pointer; }
+.dtick { position:absolute; top:1px; width:1px; height:12px; background:#666; pointer-events:none; }
+.modified label { color:#e8c97a; }
+.sub { color:#666; font-size:10px; letter-spacing:1px; margin:7px 0 2px; }
+input[type=text], input[type=number], select { background:#101010; border:1px solid #333; color:#d4d4d4; font:inherit; padding:2px 5px; height:20px; }
+input[type=text] { flex:1; min-width:0; }
+button { background:#2a2a2a; border:1px solid #3a3a3a; color:#d4d4d4; font:inherit; padding:2px 9px; height:21px; cursor:pointer; }
+button:hover { background:#333; } button.pri { background:#2a4a66; border-color:#3d6a92; } button.dng { background:#5a2a2a; border-color:#8a4040; }
+button:disabled { opacity:.35; cursor:default; } button.on { background:#2a4a66; border-color:#3d6a92; }
+.seg { display:flex; } .seg button { border-right-width:0; } .seg button:last-child { border-right-width:1px; }
+.bar { background:#3b3524; border-bottom:1px solid #5a4d2a; color:#e0c87a; padding:6px 10px; display:none; align-items:center; gap:8px; }
+.bar.show { display:flex; } .bar span { flex:1; } .bar.info { background:#26324a; border-color:#3d5280; color:#9db8ea; }
+.tim { display:grid; grid-template-columns:96px 1fr 52px; gap:2px 6px; align-items:center; }
+.tim .n { color:#aaa; } .tim .b { height:7px; background:#222; } .tim .b i { display:block; height:100%; background:#5a9fd4; }
+.tim .b.skip i { background:#2f3a44; } .tim .ms { text-align:right; color:#9ec7e8; } .tim .ms.skip { color:#555; }
+.legend { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0; color:#aaa; } .legend i { display:inline-block; width:9px; height:9px; margin-right:4px; }
+.tg { display:flex; flex-wrap:wrap; gap:2px 12px; } .tg label { color:#aaa; cursor:pointer; } .tg input { vertical-align:middle; margin-right:3px; }
+.kv { display:grid; grid-template-columns:96px 1fr; gap:1px 8px; } .kv .k { color:#777; } .kv .h { color:#e8c97a; margin-top:4px; letter-spacing:1px; font-size:10px; grid-column:1/3; }
+.kv .lay { color:#9ec7e8; }
+.stub { color:#666; font-style:italic; padding:4px 0; }
+.new { color:#e07a5f; font-size:9px; margin-left:4px; letter-spacing:0; font-weight:400; }
+canvas { image-rendering:pixelated; border:1px solid #222; }
+#scen { position:fixed; left:520px; right:0; top:0; height:58px; background:#13161a; border-bottom:1px solid #262b31; display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding:3px 10px; white-space:nowrap; }
+#scen .g { display:flex; align-items:center; gap:3px; } #scen .g b { color:#6b7a8a; font-size:9px; letter-spacing:1px; margin-right:3px; }
+#scen button { height:19px; padding:0 6px; font-size:11px; }
+/* new widgets */
+.card { background:#141414; border:1px solid #2a2a2a; padding:6px 8px; margin:4px 0; }
+.card .ttl { display:flex; align-items:center; gap:8px; } .card .ttl b { letter-spacing:1px; font-size:10px; color:#9a9a9a; }
+.badge { font-size:10px; padding:0 6px; border-radius:3px; background:#243b2a; color:#7fd18b; }
+.badge.warn { background:#3b3524; color:#e0b84c; } .badge.bad { background:#3b2424; color:#e07070; } .badge.mute { background:#262626; color:#888; } .badge.info { background:#26324a; color:#8fb0e8; }
+.prog { position:relative; height:10px; background:#222; margin:4px 0 2px; } .prog i { display:block; height:100%; background:#5a9fd4; }
+.prog.t i { background:#c9a43a; } .progl { display:flex; justify-content:space-between; color:#888; font-size:10px; }
+.dim { color:#777; } .ok { color:#7fd18b; } .bad { color:#e07070; } .warnc { color:#e0b84c; }
+.g-row { border-top:1px solid #222; padding:3px 0; } .g-row:first-child { border-top:0; }
+.g-head { display:flex; align-items:center; gap:6px; cursor:pointer; } .g-head .car { color:#555; width:10px; }
+.g-head .id { flex:1; color:#d4d4d4; } .g-body { display:none; margin:3px 0 3px 16px; color:#aaa; } .g-row.open .g-body { display:block; } .g-row.open .car::before { content:'\25BE'; } .g-row:not(.open) .car::before { content:'\25B8'; }
+.diag { color:#c9a0a0; margin:1px 0; } .diag.terrain { color:#d9c07a; }
+.chips { display:flex; flex-wrap:wrap; gap:3px; margin:2px 0; } .chip { background:#222; border:1px solid #333; padding:0 5px; color:#9ec7e8; cursor:pointer; font-size:11px; } .chip:hover { background:#2d3a48; }
+.mgrid { display:grid; grid-template-columns:auto 1fr; gap:0 10px; } .mgrid span:nth-child(odd) { color:#777; }
+.kindrow { display:flex; align-items:center; gap:6px; margin:1px 0 1px 14px; color:#aaa; } .kindrow input { margin:0; } .kindrow .sw { width:14px; text-align:center; font-size:13px; line-height:1; } .kindrow .n { margin-left:auto; color:#666; }
+.wlist { border:1px solid #2a2a2a; background:#101010; max-height:86px; overflow-y:auto; margin:3px 0; } .wl { padding:2px 6px; display:flex; gap:8px; cursor:pointer; } .wl:hover { background:#1c242d; } .wl.sel { background:#233447; } .wl .m { margin-left:auto; color:#666; }
+.err { background:#2c1c1c; border:1px solid #5a3030; color:#e0a0a0; padding:5px 8px; margin:4px 0; } .err b { color:#f0b0b0; }
+.warnbox { background:#2c281a; border:1px solid #5a4d2a; color:#d9c07a; padding:4px 8px; margin:4px 0; }
+.hint { color:#e0b84c; font-size:10px; margin:2px 0; }
+.dis { opacity:.45; pointer-events:none; }
+#modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:9; } #modal.show { display:flex; }
+#modal .box { width:430px; background:#1e1e1e; border:1px solid #444; padding:14px 16px; box-shadow:0 8px 30px rgba(0,0,0,.6); } #modal h4 { font-size:12px; letter-spacing:1px; margin-bottom:6px; color:#e8c97a; }
+#modal p { color:#bbb; margin:4px 0; line-height:1.4; } #modal .bt { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+.gap { margin:6px 0; color:#aaa; width:100%; } .gap td { padding:1px 8px 1px 0; vertical-align:top; } .gap .okc { color:#7fd18b; white-space:nowrap; } .gap .no { color:#e07a5f; white-space:nowrap; } .gap .q { color:#e0b84c; white-space:nowrap; }
+code { color:#9ec7e8; }
+.seg2 { display:flex; flex-wrap:wrap; gap:0; } .seg2 button { border-right-width:0; } .seg2 button:last-child { border-right-width:1px; }
+.pre { display:grid; grid-template-columns:14px 1fr auto; gap:0 8px; padding:2px 0; } .pre .ic { text-align:center; font-weight:700; }
+.pre.pass .ic { color:#7fd18b; } .pre.fail .ic { color:#e07070; } .pre.fail .nm { color:#e07070; } .pre .mv { color:#9ec7e8; text-align:right; } .pre.fail .mv { color:#e07070; }
+.pre .mg { grid-column:2 / 4; color:#666; font-size:10px; }
+.tl { position:relative; height:22px; background:#101010; border:1px solid #2a2a2a; cursor:pointer; margin:4px 0; }
+.tl .wk { position:absolute; top:0; bottom:0; border-right:1px solid #181818; background:#263f56; } .tl .wk.cur { background:#3d6a92; } .tl .wk.old { background:#1b2430; }
+.tl .hd { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; } .tl.off { cursor:default; background:repeating-linear-gradient(45deg,#141414,#141414 6px,#101010 6px,#101010 12px); }
+.banner { position:fixed; left:calc(520px + 50%); transform:translateX(-50%); top:70px; padding:4px 14px; font-weight:700; letter-spacing:1px; border:1px solid; display:none; margin-left:-260px; z-index:3; }
+.banner.bad { background:#3b2424; color:#e07070; border-color:#7a3a3a; } .banner.warn { background:#3b3524; color:#e0b84c; border-color:#6a5a2a; }
+.vlab { position:fixed; right:10px; bottom:8px; color:#6b7a8a; font-size:11px; text-align:right; line-height:1.5; }
+</style>
+</head>
+<body>
+
+<div id="scen">
+  <div class="g"><b>WORLD</b><button data-k="world" data-v="coast">coast_range (curated)</button><button data-k="world" data-v="dry">dry_interior (curated)</button></div>
+  <div class="g"><b>MODE</b><button data-k="mode" data-v="scripted">Scripted</button><button data-k="mode" data-v="coupled">Coupled</button></div>
+  <div class="g"><b>PRECHECK</b><button data-k="pre" data-v="pass">pass</button><button data-k="pre" data-v="fail">fail</button></div>
+  <div class="g"><b>HISTORY</b><button data-k="hist" data-v="yes">driver present</button><button data-k="hist" data-v="no">unavailable</button></div>
+  <div class="g"><b>HYDRO HEALTH</b><button data-k="health" data-v="degraded">Degraded (expected)</button><button data-k="health" data-v="failing">Failing</button></div>
+  <div class="g"><b>HINT</b><button data-k="hint" data-v="none">none</button><button data-k="hint" data-v="s33">from S-3.5</button><button data-k="hint" data-v="bad">unreadable</button></div>
+</div>
+
+<div id="viewport"><canvas id="map" width="900" height="560"></canvas></div>
+<div class="banner" id="banner"></div>
+<div class="vlab" id="vlab"></div>
+
+<div id="panel">
+  <div class="hdr"><span class="t">S-2.6 RIVERS &amp; FLOODS</span><span class="pill" id="pill">Ready</span></div>
+  <div class="bar" id="bar1"></div>
+
+  <div id="scroll">
+
+    <div class="sec" id="s-world"><div class="sh"><span class="c"></span>WORLD<span class="r" id="worldSum"></span></div><div class="sb">
+      <div class="dim" style="margin-bottom:4px" id="desc"></div>
+      <div class="row"><label>World</label><select id="world" style="flex:1"></select><button id="load" class="pri">Load</button></div>
+      <div class="row"><label>Map size</label>
+        <div class="seg2" id="sizeSeg"><button data-s="Small">Small 66&times;42</button><button data-s="Standard">Standard 80&times;52</button><button data-s="Large">Large 104&times;64</button></div></div>
+      <div class="row"><label>Preset / seed</label><span id="pseed" style="color:#aaa"></span></div>
+      <div class="row"><label>Revision</label><span id="rev" style="color:#aaa"></span></div>
+      <div class="row"><label>Mode</label><span id="modeBadge"></span></div>
+      <div class="hint" id="modeHint"></div>
+      <div class="dim" style="font-size:10px">commands: cow.s26.world {load | size | mode}, cow.worldgen.set_size</div>
+    </div></div>
+
+    <div class="sec" id="s-mode"><div class="sh"><span class="c"></span>MODE<span class="r" id="modeSum"></span></div><div class="sb">
+      <div class="row"><label>Test mode</label>
+        <div class="seg" id="modeSeg"><button data-m="scripted" class="on">Scripted</button><button data-m="coupled">Coupled</button></div></div>
+      <div class="kv" id="modeInfo"></div>
+      <div class="hint" id="modeDetailHint"></div>
+      <div class="dim" style="font-size:10px">Scripted: A5 alone with ScriptedWaterInput (no A4, no RNG). Coupled: A4 + A5 live (Test 8). cow.s26.mode <span class="new">[NEW]</span></div>
+    </div></div>
+
+    <div class="sec" id="s-pre"><div class="sh"><span class="c"></span>PRECHECKS<span class="r" id="preSum"></span></div><div class="sb">
+      <div id="pres"></div>
+      <div class="err" id="preErr" style="display:none"></div>
+      <div class="dim" style="font-size:10px">Measured value and margin so a world that barely passes is visible. Run on WorldGenerationComplete, cached by revision. cow.s26.status</div>
+    </div></div>
+
+    <div class="sec" id="s-time"><div class="sh"><span class="c"></span>TIME<span class="r" id="timeSum"></span></div><div class="sb">
+      <div class="kv"><span class="k">Day / week</span><span id="tDay"></span><span class="k">Season</span><span id="tSeason"></span></div>
+      <div class="row"><label>Speed</label>
+        <div class="seg" id="speedSeg"><button data-s="0" class="on">Pause</button><button data-s="1">1x</button><button data-s="2">2x</button><button data-s="4">4x</button><button data-s="8">8x</button></div></div>
+      <div class="row"><label>Step mode</label>
+        <div class="seg" id="stepmodeSeg"><button data-m="sync" class="on">Sync</button><button data-m="def">Deferred</button></div></div>
+      <div class="row"><label></label><button id="step" class="pri"></button></div>
+      <div class="hint" id="stepHint"></div>
+      <div class="warnbox" id="refusal" style="display:none"></div>
+      <div class="dim" style="font-size:10px">GameSpeedController supplies speed and pause (its commands). cow.worldstep.step; cow.worldstep.step {action: set_deferred}</div>
+    </div></div>
+
+    <div class="sec" id="s-view"><div class="sh"><span class="c"></span>VIEW<span class="r" id="viewSum"></span></div><div class="sb">
+      <div class="row"><label>Layer</label><select id="layer" style="flex:1"></select></div>
+      <div class="legend" id="legend"></div>
+      <div class="tg" id="lyrKeys"></div>
+      <div class="sub">OVERLAYS</div>
+      <div class="tg"><label><input type="checkbox" id="rivers" checked>River overlay</label><label><input type="checkbox" id="basins">Basin boundaries</label><label><input type="checkbox" id="floods">Flood flags</label></div>
+      <div class="dim" style="font-size:10px;margin-top:3px">Shared DiaCellLayers picker; hotkeys come from the layer schema. River/basin/flood overlays are A5's own.</div>
+    </div></div>
+
+    <div class="sec" id="s-hist"><div class="sh"><span class="c"></span>HISTORY<span class="r" id="histSum"></span></div><div class="sb">
+      <div id="histBody"></div>
+    </div></div>
+
+    <div class="sec" id="s-cell"><div class="sh"><span class="c"></span>CELL INSPECTOR<span class="r" id="cellHead">no selection</span></div><div class="sb">
+      <div class="row"><label>Cell x, y</label><input type="number" id="cx" value="19" style="width:56px"><input type="number" id="cy" value="12" style="width:56px"><button id="cgo">Select</button><button id="cclr">Clear</button></div>
+      <div class="kv" id="cell"></div>
+      <div class="dim" style="font-size:10px;margin-top:3px">Click the map to select. A5's detail rows (Feature 5) plus biome and elevation.</div>
+    </div></div>
+
+    <div class="sec" id="s-health"><div class="sh"><span class="c"></span>HYDRO HEALTH &amp; BASELINE<span class="r" id="hSum"></span></div><div class="sb">
+      <div id="hBody"></div>
+      <div class="kv"><span class="k">Baseline</span><span>table baseline (no ecology), expected</span>
+        <span class="k">Session hint</span><span id="hintTxt"></span></div>
+    </div></div>
+
+    <div class="sec" id="s-verdict"><div class="sh"><span class="c"></span>VERDICT<span class="r" id="vSum"></span></div><div class="sb">
+      <div class="row"><button id="runV" class="pri" style="flex:1">Run headless verdict for this world</button></div>
+      <div class="hint" id="vHint"></div>
+      <div class="dim" style="font-size:10px">cow.s26.run: the ten checks on A5's pure sim (no rendering), result as a report. Live check lines and graphs arrive with features 2 and 5.</div>
+    </div></div>
+
+    <div class="sec" id="s-gap"><div class="sh"><span class="c"></span>MOCKUP NOTES: gaps, assumptions, questions</div><div class="sb">
+      <div class="sub">WIDGETS vs debug-panel.html (CoW copy) and S-2.5</div>
+      <table class="gap">
+        <tr><td class="okc">OK</td><td>Card, collapsible section, button, select, segmented, checkbox, kv grid, legend swatches, warn/err boxes, precheck row, history timeline (all reused from S-1 and S-2.5).</td></tr>
+        <tr><td class="no">NEW</td><td>Mode selector (Scripted vs Coupled). CoW-local, S26 only.</td></tr>
+        <tr><td class="no">NEW</td><td>Basin boundaries overlay toggle. A5-specific; river overlay and flood flags similar to wind overlay in S-2.5.</td></tr>
+        <tr><td class="q">Q</td><td>Should the ten check results show as a live check line in this panel (feature 2 supplies them)? Not drawn here; the VERDICT section only launches the headless run.</td></tr>
+        <tr><td class="q">Q</td><td>Confirm the layer picker uses a select (as in S-2.5) or needs a button strip for A5's 11 hydrology layers.</td></tr>
+      </table>
+    </div></div>
+
+  </div>
+</div>
+
+<script>
+const LAYERS=[{id:'soil',n:'Soil Moisture',k:'S'},{id:'ground',n:'Ground Water',k:'G'},{id:'surface',n:'Surface Water',k:'U'},{id:'flow',n:'River Flow',k:'F'},{id:'flooded',n:'Flood Flag',k:'L'},{id:'ice',n:'Ice',k:'I'},{id:'glacier',n:'Glacier Mass',k:'M'},{id:'passability',n:'Passability',k:'P'}];
+const WORLDS={
+  coast:{id:'s25_coast_range', label:'s25_coast_range (curated)', preset:'archipelago', seed:41707, curated:true},
+  dry:  {id:'s25_dry_interior',label:'s25_dry_interior (curated)',preset:'continental', seed:90211, curated:true}
+};
+const S={world:'coast',mode:'scripted',pre:'pass',hist:'yes',health:'degraded',hint:'none',size:'Small',layer:'flow',week:23,stepmode:'sync',speed:0,pos:0,retained:13,sel:{x:19,y:12}};
+const $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.hash.slice(1)); q.forEach((v,k)=>{ if(k in S) S[k]=v; });
+
+const W=44,H=28;
+function noise(x,y){const s=Math.sin(x*12.9898+y*78.233)*43758.5453;return s-Math.floor(s);}
+function ocean(x,y){return S.world==='dry'? x<3 : x<7+1.5*Math.sin(y*.6);}
+function elev(x,y){let e=.15+.55*Math.exp(-Math.pow((x-22)/5.5,2))*(.75+.3*Math.sin(y*.5))+.1*noise(x,y); if(S.world==='dry') e=.3+.35*Math.exp(-Math.pow((x-30)/5,2))+.08*noise(x,y); const c=S.world==='dry'?0:Math.max(0,(8-x)/8); return Math.max(0,e-c*.45);}
+function isRiver(x,y){return !ocean(x,y) && elev(x,y)>.15 && x<30 && Math.abs(y-H/2)<8+3*Math.sin(x*.3);}
+function fld(id,x,y){const e=elev(x,y),lat=y/H,se=(Math.sin((S.week-6)/52*2*Math.PI)+1)/2,ww=x<22,r=isRiver(x,y);
+  switch(id){case 'soil':return ocean(x,y)?0:Math.min(1,.3+.4*Math.exp(-Math.abs(x-17)/9)+.15*noise(x,y+S.week));case 'ground':return ocean(x,y)?0:Math.min(1,.2+.3*Math.exp(-Math.abs(x-20)/7)+.1*noise(x,y));
+  case 'surface':return ocean(x,y)?1:(r?.6:.05)+.05*noise(x,y);case 'flow':return r?Math.min(1,.4+.3*Math.exp(-Math.abs(x-15)/6)+.1*noise(x,y)):0;case 'flooded':return !ocean(x,y)&&ww&&y>H/2+2&&x>10&&x<18?.7:0;
+  case 'ice':return ocean(x,y)?0:Math.max(0,Math.min(1,(e-.5)*4*(1-se*.9)));case 'glacier':return ocean(x,y)?0:Math.max(0,Math.min(1,(e-.65)*5*(1-se*.7)));case 'passability':return ocean(x,y)?.1:Math.max(0,Math.min(1,.8-(r?.2:0)-.3*fld('flooded',x,y)));}}
+const RAMP={soil:[[70,50,30],[120,100,70],[200,180,140]],ground:[[40,80,120],[80,140,180],[120,200,240]],surface:[[30,50,90],[60,120,180],[90,180,240]],flow:[[40,60,80],[80,160,220],[120,220,255]],flooded:[[40,40,40],[200,80,80],[255,120,120]],ice:[[100,120,140],[180,200,220],[240,250,255]],glacier:[[140,150,160],[210,220,230],[250,252,255]],passability:[[60,40,40],[160,140,120],[230,230,230]]};
+function ramp(id,v){v=Math.max(0,Math.min(1,v));const r=RAMP[id],t=v*(r.length-1),i=Math.min(r.length-2,Math.floor(t)),f=t-i;return r[i].map((c,k)=>Math.round(c+(r[i+1][k]-c)*f));}
+const cv=$('map'),cx=cv.getContext('2d');
+const baseCv=document.createElement('canvas'); let GEO=null, T0=performance.now();
+function shade(x,y){ return (elev(x-1,y)-elev(x+1,y))*1.6 + (elev(x,y-1)-elev(x,y+1))*0.8; }
+function drawMap(){
+  const vp=$('viewport'); cv.width=vp.clientWidth-20; cv.height=vp.clientHeight-20; baseCv.width=cv.width; baseCv.height=cv.height;
+  const b=baseCv.getContext('2d'), r=Math.min(cv.width/(W*1.75+1),cv.height/(H*1.52+1)), dx=r*1.74, dy=r*1.5, ox=(cv.width-W*dx)/2+r, oy=(cv.height-H*dy)/2+r;
+  b.clearRect(0,0,cv.width,cv.height);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const px=ox+x*dx+(y%2?dx/2:0), py=oy+y*dy, oc=ocean(x,y); let c;
+    if(oc && S.layer!=='surface'){ const d=Math.min(1,(7-x)/7+.1); c=[18+14*(1-d),44+22*(1-d),70+30*(1-d)]; }
+    else { c=ramp(S.layer,fld(S.layer,x,y)); const sh=oc?0:shade(x,y); c=c.map(v=>Math.max(0,Math.min(255,v*(1+sh)))); }
+    b.beginPath(); for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;b.lineTo(px+(r+.4)*Math.cos(a),py+(r+.4)*Math.sin(a));} b.closePath(); b.fillStyle='rgb('+c.map(Math.round)+')'; b.fill();
+    if(!oc && (ocean(x-1,y))){ b.strokeStyle='rgba(180,210,230,.55)'; b.lineWidth=1.4; b.stroke(); }
+  }
+  GEO={ox,oy,dx,dy,r}; cv._g=GEO;
+}
+function frame(t){
+  if(!GEO){requestAnimationFrame(frame);return;}
+  const g=GEO, w=cv.width, h=cv.height, dt=Math.min(50,t-T0)/1000; T0=t;
+  cx.clearRect(0,0,w,h); cx.drawImage(baseCv,0,0);
+  const riverOn=$('rivers').checked, basinOn=$('basins').checked, floodOn=$('floods').checked, moving=S.speed>0;
+  const mapL=g.ox-g.r, mapT=g.oy-g.r, mapW=W*g.dx+g.r, mapH=H*g.dy+g.r;
+  if(riverOn){ cx.strokeStyle='rgba(120,180,240,.55)'; cx.lineWidth=1.5;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(isRiver(x,y)){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy; cx.beginPath(); for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;cx.lineTo(px+g.r*.6*Math.cos(a),py+g.r*.6*Math.sin(a));} cx.closePath(); cx.stroke();} } }
+  if(basinOn){ cx.strokeStyle='rgba(200,160,100,.4)'; cx.lineWidth=1.2;
+    for(let bx=12;bx<36;bx+=12)for(let by=8;by<24;by+=8){cx.beginPath();for(let k=0;k<40;k++){const a=k/40*Math.PI*2,px=g.ox+(bx+6*Math.cos(a))*g.dx,py=g.oy+(by+4*Math.sin(a))*g.dy;cx[k?'lineTo':'moveTo'](px,py);} cx.closePath();cx.stroke();} }
+  if(floodOn){ cx.fillStyle='rgba(220,80,80,.35)';
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){ if(fld('flooded',x,y)>.3){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy; cx.beginPath(); for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;cx.lineTo(px+g.r*Math.cos(a),py+g.r*Math.sin(a));} cx.closePath(); cx.fill();} } }
+  if(S.sel){ const s=S.sel, px=g.ox+s.x*g.dx+(s.y%2?g.dx/2:0), py=g.oy+s.y*g.dy; cx.beginPath(); for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;cx.lineTo(px+g.r*Math.cos(a),py+g.r*Math.sin(a));} cx.closePath(); cx.lineWidth=2.2; cx.strokeStyle='#fff'; cx.stroke(); }
+  const season=seasonOf(S.week), live=S.pos===0;
+  hudChip(10,10,[['WEEK',S.week-S.pos],['DAY',(S.week-S.pos)*7],[season.toUpperCase(),'']], live?'LIVE':'HISTORY -'+S.pos+' wk', live?'#2a5a34':'#5a4a1c', live?'#7fd18b':'#e0b84c');
+  hudText(10,40,(S.speed?S.speed+'x':'paused')+' · '+(S.stepmode==='sync'?'sync step':'deferred +k')+' · '+WORLDS[S.world].id+' · '+S.size+' · '+S.mode.toUpperCase(),'#8a98a6');
+  const cxr=w-44, cyr=48, ang=((S.week%52)/52)*Math.PI*2-Math.PI/2; cx.strokeStyle='rgba(255,255,255,.25)'; cx.lineWidth=2; cx.beginPath(); cx.arc(cxr,cyr,26,0,7); cx.stroke();
+  ['#7fd18b','#e0b84c','#e07a5f','#8fb0e8'].forEach((c,i)=>{cx.strokeStyle=c; cx.beginPath(); cx.arc(cxr,cyr,26,-Math.PI/2+i*Math.PI/2+.06,-Math.PI/2+(i+1)*Math.PI/2-.06); cx.stroke();});
+  cx.fillStyle='#fff'; cx.beginPath(); cx.arc(cxr+26*Math.cos(ang),cyr+26*Math.sin(ang),4.5,0,7); cx.fill(); hudText(cxr-12,cyr+4,'wk '+(S.week%52),'#cfd6dd');
+  const L=LAYERS.find(l=>l.id===S.layer), lw=170, lx=12, ly=h-34; const gr=cx.createLinearGradient(lx,0,lx+lw,0); for(let i=0;i<=4;i++) gr.addColorStop(i/4,'rgb('+ramp(S.layer,i/4)+')');
+  cx.fillStyle='rgba(12,14,16,.78)'; cx.fillRect(lx-6,ly-18,lw+12,48); cx.fillStyle=gr; cx.fillRect(lx,ly,lw,9); hudText(lx,ly-5,L.n.toUpperCase()+'  ['+L.k+']','#9ec7e8'); hudText(lx,ly+22,'0','#7a8794'); hudText(lx+lw-8,ly+22,'1','#7a8794');
+  if(S.sel){ const s=S.sel, px=g.ox+s.x*g.dx+(s.y%2?g.dx/2:0)+g.r*1.2, py=g.oy+s.y*g.dy-g.r*1.2, v=fld(S.layer,s.x,s.y).toFixed(2); const txt='('+s.x+','+s.y+')  '+L.n+' '+v; cx.font='11px Consolas,monospace'; const tw=cx.measureText(txt).width+12;
+    cx.fillStyle='rgba(12,14,16,.88)'; cx.fillRect(px,py-12,tw,18); cx.strokeStyle='#3d6a92'; cx.lineWidth=1; cx.strokeRect(px,py-12,tw,18); cx.fillStyle='#d4d4d4'; cx.fillText(txt,px+6,py+1); }
+  requestAnimationFrame(frame);
+}
+function hudText(x,y,t,c){ cx.font='10px Consolas,monospace'; cx.fillStyle=c; cx.fillText(t,x,y); }
+function hudChip(x,y,items,tag,tagBg,tagFg){ cx.font='bold 12px Consolas,monospace'; let txt=items.map(i=>i[0]+(i[1]!==''?' '+i[1]:'')).join('  ·  '); const tw=cx.measureText(txt).width+16, th=24;
+  cx.fillStyle='rgba(12,14,16,.82)'; cx.fillRect(x,y,tw+66,th); cx.fillStyle='#e6edf3'; cx.fillText(txt,x+8,y+16); cx.fillStyle=tagBg; cx.fillRect(x+tw,y+3,60,th-6); cx.fillStyle=tagFg; cx.font='bold 10px Consolas,monospace'; cx.fillText(tag,x+tw+6,y+16); }
+requestAnimationFrame(frame);
+
+cv.addEventListener('click',e=>{const g=cv._g,rc=cv.getBoundingClientRect(),mx=(e.clientX-rc.left)*cv.width/rc.width,my=(e.clientY-rc.top)*cv.height/rc.height;let b=null,bd=1e9;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=g.ox+x*g.dx+(y%2?g.dx/2:0),py=g.oy+y*g.dy,d=(px-mx)**2+(py-my)**2;if(d<bd){bd=d;b={x,y};}} S.sel=b; render();});
+
+const SEAS=['Spring','Summer','Autumn','Winter'], seasonOf=w=>SEAS[Math.floor(((w%52)+52)%52/13)];
+function prechecks(){
+  const w=WORLDS[S.world]; if(!w.curated||S.size!=='Small') return [];
+  if(S.world==='dry'){const f=S.pre==='fail';return [{id:'cold_high_cells',pass:!f,val:f?'14 cells':'27 cells',need:'min 20',m:f?'-6':'+7'}];}
+  const f=S.pre==='fail';
+  return [{id:'long_river',pass:true,val:'31 cells',need:'min 20',m:'+11'},{id:'river_with_crossing',pass:!f,val:f?'no crossing':'9 cells upstream',need:'min 6 cells upstream',m:f?'-':''+3'},
+    {id:'dry_basin_and_lake_basin',pass:true,val:'1 non-lake, 2 lake',need:'1 each, min 8 cells',m:'+ok'},{id:'corridors_protected',pass:true,val:'S-1 guarantees hold',need:'no Deep protected',m:'+ok'}];
+}
+function sec(id,closed){ $('s-'+id).classList.toggle('closed',!!closed); }
+function render(){
+  const w=WORLDS[S.world], eligible=w.curated&&S.size==='Small', pre=prechecks(), failed=pre.filter(p=>!p.pass), hf=S.health==='failing', hasHist=S.hist==='yes'&&!hf;
+  drawMap();
+  $('pill').className='pill'+(hf?' fail':(failed.length?' busy':'')); $('pill').textContent=hf?'Failing':(failed.length?'Degraded':'Ready');
+  const bar=$('bar1'); bar.className='bar'; bar.innerHTML='';
+  if(S.hint==='s33'){bar.className='bar info show'; bar.innerHTML='<span><b>Opened from S-3.5.</b> Loaded the world from the session hint (world_bundle terrain).</span>';}
+  if(S.hint==='bad'){bar.className='bar show'; bar.innerHTML='<span><b>Session hint unreadable.</b> Warning logged; using the default world (s25_coast_range).</span>';}
+  $('desc').textContent='A5 hydrology on a curated S-1 world; checks are the verdict.';
+  $('worldSum').textContent=w.id+' · '+S.size+' · '+S.mode;
+  const ws=$('world'); ws.innerHTML=''; Object.entries(WORLDS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v.label;if(k===S.world)o.selected=true;ws.appendChild(o);});
+  $('load').onclick=()=>{S.world=ws.value;S.pre='pass';render();};
+  document.querySelectorAll('#sizeSeg button').forEach(b=>{b.className=b.dataset.s===S.size?'on':''; b.onclick=()=>{S.size=b.dataset.s;render();};});
+  $('pseed').textContent=w.preset+' · seed '+w.seed; $('rev').textContent='r'+(w.curated?3:7)+' · generated in 41 ms';
+  $('modeBadge').innerHTML=eligible?'<span class="badge">verdict-eligible</span>':'<span class="badge warn">exploration: no verdict</span>';
+  $('modeHint').textContent=eligible?'':(w.curated?'Size is not Small. Set Small to restore the verdict.':'Not a curated world: no prechecks run and no verdict is produced.');
+  document.querySelectorAll('#modeSeg button').forEach(b=>{b.className=b.dataset.m===S.mode?'on':''; b.onclick=()=>{S.mode=b.dataset.m;render();};});
+  $('modeSum').textContent=S.mode==='scripted'?'Scripted (A5 only)':'Coupled (A4 + A5)';
+  const mi=$('modeInfo'); mi.innerHTML='<span class="k">Water source</span><span>'+(S.mode==='scripted'?'ScriptedWaterInput':'A4 live weather')+'</span><span class="k">Step order</span><span>'+(S.mode==='scripted'?'["hydro"]':'["weather", "hydro"]')+'</span><span class="k">Determinism</span><span>'+(S.mode==='scripted'?'Yes (no RNG)':'Deferred only')+'</span>';
+  $('modeDetailHint').textContent=S.mode==='scripted'?'A5 alone with preset input, deterministic. Tests 1-7, 9-10 run here.':'A4 and A5 live. Test 8 and climate scrubber run here. Reloads world on mode switch.';
+  const pe=$('pres'); pe.innerHTML=''; pre.forEach(p=>{const d=document.createElement('div');d.className='pre '+(p.pass?'pass':'fail');d.innerHTML='<span class="ic">'+(p.pass?'&#10003;':'&#10007;')+'</span><span class="nm">'+p.id+'</span><span class="mv">'+p.val+'</span><span class="mg">need '+p.need+' · margin '+p.m+'</span>';pe.appendChild(d);});
+  if(!pre.length) pe.innerHTML='<div class="stub">'+(w.curated?'Prechecks apply at Small size only.':'No prechecks for an exploration world.')+'</div>';
+  $('preSum').innerHTML=!pre.length?'<span class="dim">n/a</span>':(failed.length?'<span class="bad">'+failed.length+' failed</span>':'<span class="ok">all pass</span>');
+  const pr=$('preErr'); pr.style.display=failed.length?'block':'none'; if(failed.length) pr.innerHTML='<b>Invalid world: '+failed[0].id+'.</b> Re-pick the seed (cow.s26.world load). The world still runs; health is Degraded and the verdict is withheld.';
+  $('timeSum').textContent='week '+S.week+' · '+seasonOf(S.week); $('tDay').textContent='day '+(S.week*7)+' / week '+S.week; $('tSeason').textContent=seasonOf(S.week);
+  document.querySelectorAll('#speedSeg button').forEach(b=>{b.className=(+b.dataset.s===S.speed)?'on':''; b.onclick=()=>{S.speed=+b.dataset.s;render();};});
+  document.querySelectorAll('#stepmodeSeg button').forEach(b=>{b.className=b.dataset.m===S.stepmode?'on':''; b.onclick=()=>{S.stepmode=b.dataset.m; const r=$('refusal'); r.style.display=S.stepmode==='def'?'block':'none'; r.innerHTML='Switched to Deferred. <span class="dim">A refused switch shows its reason here, e.g. "step in flight, try after the next apply".</span>'; render();};});
+  const st=$('step'); st.textContent=S.stepmode==='sync'?'Step one week':'Advance 7 days'; st.disabled=hf; st.onclick=()=>{S.week++;S.retained=Math.min(13,S.retained+1);S.pos=0;render();};
+  $('stepHint').textContent=hf?'Disabled: the hydro stage is not ready (see Hydro health).':S.stepmode==='sync'?'Synchronous: one inline weekly step, then the stage pauses.':'Deferred: the apply lands at +k days, so the hydro shown trails the day.';
+  const ls=$('layer'); ls.innerHTML=''; LAYERS.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.n+'  ['+l.k+']';if(l.id===S.layer)o.selected=true;ls.appendChild(o);}); ls.onchange=()=>{S.layer=ls.value;render();};
+  const L=LAYERS.find(l=>l.id===S.layer); $('viewSum').textContent=L.n+(S.pos?' · week '+(S.week-S.pos)+' (history)':' · live');
+  $('legend').innerHTML='<span><i style="background:rgb('+ramp(S.layer,0)+')"></i>0</span><span><i style="background:rgb('+ramp(S.layer,.5)+')"></i>0.5</span><span><i style="background:rgb('+ramp(S.layer,1)+')"></i>1</span>';
+  $('lyrKeys').innerHTML=LAYERS.map(l=>'<label style="color:'+(l.id===S.layer?'#9ec7e8':'#777')+'">'+l.k+' '+l.n+'</label>').join('');
+  const hb=$('histBody'), n=13; let h='';
+  h+='<div class="kv"><span class="k">Driver</span><span>'+(hasHist?'<span class="badge">present</span>':'<span class="badge warn">unavailable</span> history driver not built')+'</span><span class="k">Retained</span><span>'+(hasHist?S.retained+' of 13 weeks · 11 tracked layers · 22 MB budget':'0')+'</span></div>';
+  h+='<div class="tl'+(hasHist?'':' off')+'" id="tl">';
+  for(let i=0;i<n;i++){const old=!hasHist||i<n-S.retained;h+='<div class="wk'+(old?' old':(i===n-1-S.pos?' cur':''))+'" style="left:'+(i/n*100)+'%;width:'+(100/n)+'%"></div>';}
+  if(hasHist) h+='<div class="hd" style="left:'+((n-1-S.pos+.5)/n*100)+'%"></div>'; h+='</div>';
+  h+='<div class="row"><button id="bk" '+((!hasHist||S.pos>=S.retained-1)?'disabled':'')+'>&#9664; Step back</button><button id="fw" '+((!hasHist||S.pos<=0)?'disabled':'')+'>Forward &#9654;</button><button id="lv" '+((!hasHist||S.pos===0)?'disabled':'')+'>Back to live</button></div>';
+  h+='<div class="hint">'+(hf?'Disabled: stage not ready.':(!hasHist?'Step back and the timeline are disabled: history driver not built (S-3.5 Feature 1).':(S.pos? 'Viewing week '+(S.week-S.pos)+', '+S.pos+' week(s) back. Stepping is paused.':'')))+'</div>';
+  h+='<div class="dim" style="font-size:10px">cells.history.view, cells.snapshot.restore (DiaCellHistory)</div>'; hb.innerHTML=h;
+  $('histSum').innerHTML=hasHist?'<span class="ok">driver present</span>':'<span class="warnc">unavailable</span>';
+  const tl=$('tl'); if(tl&&hasHist) tl.onclick=e=>{const r=tl.getBoundingClientRect(),i=Math.floor((e.clientX-r.left)/r.width*n);S.pos=Math.max(0,Math.min(S.retained-1,n-1-i));render();};
+  if($('bk')){$('bk').onclick=()=>{S.pos++;render();};$('fw').onclick=()=>{S.pos--;render();};$('lv').onclick=()=>{S.pos=0;render();};}
+  const s=S.sel; if(s){const f=id=>fld(id,s.x,s.y).toFixed(2); $('cellHead').textContent='('+s.x+', '+s.y+')'; $('cx').value=s.x;$('cy').value=s.y;
+    $('cell').innerHTML='<span class="h">A5</span><span class="k">Soil Moisture</span><span class="lay">'+f('soil')+'</span><span class="k">Ground Water</span><span class="lay">'+f('ground')+'</span><span class="k">Surface Water</span><span class="lay">'+f('surface')+'</span><span class="k">River Flow</span><span class="lay">'+f('flow')+'</span><span class="k">Flood Flag</span><span class="lay">'+f('flooded')+'</span><span class="k">Ice</span><span class="lay">'+f('ice')+'</span><span class="k">Glacier Mass</span><span class="lay">'+f('glacier')+'</span><span class="k">Passability</span><span class="lay">'+f('passability')+'</span><span class="h">TERRAIN</span><span class="k">Elevation</span><span>'+elev(s.x,s.y).toFixed(2)+'</span><span class="k">Biome</span><span>'+(ocean(s.x,s.y)?'ocean':'temperate forest')+'</span>';}
+  else {$('cellHead').textContent='no selection';$('cell').innerHTML='<span class="stub">click a cell</span>';}
+  $('cgo').onclick=()=>{S.sel={x:+$('cx').value,y:+$('cy').value};render();}; $('cclr').onclick=()=>{S.sel=null;render();};
+  const hbd=$('hBody'); $('hSum').innerHTML=hf?'<span class="bad">Failing</span>':'<span class="warnc">Degraded</span>';
+  hbd.innerHTML=hf?'<div class="err"><b>Failing</b> · cause <code>sidecar_fault</code><br>hydro_parameters.json: routing.min_flow: value -1 outside [0, 100]. Stage not ready; stepping and the verdict are disabled. Fix the file, then cow.hydro.params reload.</div>'
+    :'<div class="card"><div class="ttl"><span class="badge warn">Degraded</span><span>table baseline (no ecology)</span></div><div class="dim" style="margin-top:3px">Expected in this stage: no ecology module, so A5 uses its registry-keyed baseline table. Not a fault.'+(failed.length?' The failed precheck also reports here.':'')+'</div></div>';
+  $('hintTxt').innerHTML=S.hint==='none'?'<span class="badge mute">default</span> config world':S.hint==='s33'?'<span class="badge info">S-3.5</span> world_bundle':'<span class="badge warn">unreadable</span> default used';
+  const vd=!eligible||failed.length>0||hf; $('runV').disabled=vd; $('vSum').innerHTML=vd?'<span class="dim">not available</span>':'<span class="ok">ready</span>';
+  $('vHint').textContent=vd?(hf?'Disabled: hydro is Failing.':!eligible?'Disabled: exploration world, no verdict.':'Disabled: a precheck failed.'):'';
+  const b=$('banner'); if(hf){b.style.display='block';b.className='banner bad';b.textContent='HYDRO FAILING: STAGE NOT READY';} else if(failed.length){b.style.display='block';b.className='banner bad';b.textContent='INVALID WORLD: '+failed[0].id;}
+  else if(!eligible){b.style.display='block';b.className='banner warn';b.textContent='EXPLORATION: NO VERDICT';} else b.style.display='none';
+  $('vlab').innerHTML='week '+S.week+' · '+seasonOf(S.week)+'<br>'+w.id+' · '+S.size+' · '+S.mode.toUpperCase();
+  document.querySelectorAll('#scen button').forEach(x=>{x.className=(S[x.dataset.k]===x.dataset.v)?'on':'';});
+}
+document.querySelectorAll('#scen button').forEach(x=>x.onclick=()=>{S[x.dataset.k]=x.dataset.v; if(x.dataset.k==='world'){S.size='Small';S.pre='pass';} if(x.dataset.k==='mode')S.stepmode='sync'; render();});
+document.querySelectorAll('.sec > .sh').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('closed'));
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const l=LAYERS.find(l=>l.k===e.key.toUpperCase());if(l){S.layer=l.id;render();}});
+$('rivers').onchange=render; $('basins').onchange=render; $('floods').onchange=render; window.onresize=render;
+render();
+</script>
+</body>
+</html>

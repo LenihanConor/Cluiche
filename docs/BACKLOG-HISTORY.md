@@ -235,6 +235,9 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | 3 | World-Sim Kit (Draoi + CoW halves) | 2026-11-24 | Both halves Done 2026-11-23: Draoi half (17 rows) and CoW half (plan rows 0-39, spec Done). |
 | CoW | **#3** World-Sim Kit, Draoi + CoW halves (ready; world-sim foundation 4) | 2026-11-24 | Both halves Done 2026-11-23. |
 | Dia | DiaCLI follow-ups from the a4 weather-debug run | 2026-11-25 | Done 2026-11-25: dia docs plan splits cells on unescaped pipes outside backticks and refuses rows with extra bare pipes (20 existing plan rows have bare pipes, need backticks); dia docs precommit hard-fails DISABLED_, bare SUCCEED(), GTEST_SKIP, 'Test removed' on added lines in Tests/ files. Tests: test_plan_pipe_cells.py, test_precommit_test_hygiene.py. |
+| Draoi | **Draoi extraction** (all steps Done as of 2026-11-24; only the deferred layer rename remains; move to BACKLOG-HISTORY.md at next cleanup) | 2026-11-29 | All extraction steps Done 2026-11-24. Deferred Application-layer rename to Cluiche is recorded in draoi.md, not scheduled. |
+| Dia | DiaCLI follow-ups from the a4 weather-debug run | 2026-11-29 | Done: plan cell pipe parsing and precommit test-hygiene checks shipped. |
+| F-1 | Harness | 2026-11-29 | GDD design locked 2026-10-09 (DECISION-120); all pieces designed. |
 
 ---
 
