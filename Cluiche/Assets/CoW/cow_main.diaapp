@@ -6,7 +6,8 @@
             "transitions": [
                 "FrontEnd",
                 "F2CoreRuntime",
-                "S1WorldGenerationTestbedStage"
+                "S1WorldGenerationTestbedStage",
+                "WeatherDemo"
             ],
             "auto_advance": false
         },
@@ -26,6 +27,13 @@
         },
         {
             "name": "S1WorldGenerationTestbedStage",
+            "transitions": [
+                "Boot"
+            ],
+            "auto_advance": false
+        },
+        {
+            "name": "WeatherDemo",
             "transitions": [
                 "Boot"
             ],

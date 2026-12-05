@@ -32,6 +32,10 @@
         {
             "path": "Stages/S1WorldGenerationTestbedStage/s1world_generation_testbed_stage.diastage",
             "type": "stage"
+        },
+        {
+            "path": "Stages/WeatherDemo/weather_demo.diastage",
+            "type": "stage"
         }
     ],
     "editor": {

@@ -1,0 +1,17 @@
+{
+    "name": "WeatherDemo",
+    "manifest": "Stages/WeatherDemo/misc/ApplicationFlow/weather_demo.diaapp",
+    "tags": [
+        "tool",
+        "weather"
+    ],
+    "description": "A4 weather on the real world-step wire-up: generated world, warm-start climate, weekly weather ticks",
+    "proves": [
+        "docs/specs/applications/cow/systems/a4-weather/a4-weather.md"
+    ],
+    "config": {
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}
