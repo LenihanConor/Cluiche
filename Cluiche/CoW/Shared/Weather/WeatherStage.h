@@ -223,6 +223,11 @@ public:
     Draoi::HexWorld::Weather::ClimateCycles climate;
     Draoi::HexWorld::Weather::ClimateConfig climateConfig;                              // the module config's `climate` block
     const Draoi::HexWorld::Weather::ClimateStartSpec* presetClimateStart = nullptr;     // F8 row 10a: a preset/bundle start spec goes here
+    // Save/load (weather-save row 16a). RestoreCommitted stashes the saved `climate` block (null = an absent block); BindClimate applies
+    // it right after Initialise, because a restored sim bumps climateEpoch and Initialise would otherwise overwrite the saved phases.
+    Json::Value climateRestore;
+    bool climateRestorePending = false;
+    void ApplyClimateRestore();   // BindClimate: after SetClimate; decodes the stash, logs the report, clears it
     uint32_t climateEpoch = 0;   // bumped whenever the set changes or a sim is replaced; a change makes BindClimate run again
     std::function<void(const char*)> failClimate;   // health Failing, cause climate_cycles_fault (reason text); set by the stage
     // Binds `working` to the climate: Initialise (start spec, world seed) once per (sim, world revision, epoch), then
@@ -428,6 +433,11 @@ public:
     bool EncodeInfluenceBlock(Json::Value& out) const;
     // A loaded save replaces the live book: clears it before the restore runs (a discarded restore leaves it empty).
     void ClearInfluencesForLoad() { hooks.ClearBook("save load"); }
+    // Climate block (weather-save 16a, climate-cycles AC 34-35). Validate: consistency only, mutates nothing; an absent block is valid.
+    bool ValidateClimateBlock(const Json::Value& record, Draoi::HexWorld::Weather::ClimateCodecError& err) const;
+    // The committed cycle state (phases, enabled, pins), as it stands after the latest Capture. false: nothing written (no cycles
+    // loaded or not bound yet), so no block is saved.
+    bool EncodeClimateBlock(Json::Value& out) const;
     const Draoi::HexWorld::Weather::InfluenceBook& GetInfluenceBook() const { return hooks.book; }
     // For the influence command: the kind rows (validate a kind, default falloff) and the current generic caps (max_strength).
     const Draoi::HexWorld::Weather::InfluenceKindCatalogue& GetInfluenceCatalogue() const { return hooks.catalogue; }

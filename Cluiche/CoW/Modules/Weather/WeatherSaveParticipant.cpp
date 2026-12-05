@@ -27,6 +27,9 @@ void WeatherSaveParticipant::Serialize(Dia::SaveGame::SaveContext& ctx) const
         Json::Value influences(Json::objectValue);
         if (mStage.EncodeInfluenceBlock(influences)) { record["influences"] = influences; }
         else { DIA_LOG_ERROR(kLogChannel, "WTH: weather save omitted the influence book, a kind has no id text"); }
+        // The cycle phases ride in the committed record too, as they stand after the latest Capture.
+        Json::Value climate(Json::objectValue);
+        if (mStage.EncodeClimateBlock(climate)) { record["climate"] = climate; }
     }
     Json::Value& root = ctx.CurrentNode();   // the SaveManager opened this participant's object
     const Json::Value::Members names = record.getMemberNames();
@@ -62,6 +65,12 @@ bool WeatherSaveParticipant::Validate(Dia::SaveGame::LoadContext& ctx) const
     if (!mStage.ValidateInfluenceBlock(root, ierr))
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: saved weather rejected at 'influences.%s': %s", ierr.key.AsCStr(), ierr.reason.AsCStr());
+        return false;
+    }
+    Draoi::HexWorld::Weather::ClimateCodecError cerr;
+    if (!mStage.ValidateClimateBlock(root, cerr))
+    {
+        DIA_LOG_ERROR(kLogChannel, "WTH: saved weather rejected at 'climate.%s': %s", cerr.key.AsCStr(), cerr.reason.AsCStr());
         return false;
     }
     mStage.NoteCommittedRecord(root);

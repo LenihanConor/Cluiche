@@ -1098,7 +1098,7 @@ TEST(WeatherSaveLoadOrder, LoadBeforeAnyWorldIsAnnounced_RecordStashed_NextCompl
 }
 
 // ---- Task 16: a record with no influences/climate, and one that carries them, through the real participant ----
-TEST(WeatherSaveParticipant, RecordWithoutInfluencesOrClimateLoadsCleanAndOneThatCarriesThemLoadsWithOneInfo)
+TEST(WeatherSaveParticipant, RecordWithoutInfluencesOrClimateLoadsCleanAndOneThatCarriesAClimateBlockLoadsWithNoCyclesToLandOn)
 {
     SaveWorld a(WsTest::UniqueSlot());
     a.Announce(5);
@@ -1121,18 +1121,19 @@ TEST(WeatherSaveParticipant, RecordWithoutInfluencesOrClimateLoadsCleanAndOneTha
         EXPECT_EQ(0u, log.Errors());
         EXPECT_EQ(saved, Take(b.module.GetStage()));
     }
-    {   // climate block present: ignored, one Info, same state (the influences block is consumed, see TestWeatherInfluenceSaveModule)
+    {   // climate block present, no cycle file loaded: validated, nothing to restore onto, silent (see TestWeatherClimateSave)
         Json::Value carrying = plain;
-        carrying["climate"] = Json::Value(Json::objectValue);
+        carrying["climate"]["cycles_hash"] = Json::Value(0u);
+        carrying["climate"]["cycles"] = Json::Value(Json::arrayValue);
         SaveWorld b(WsTest::UniqueSlot());
         b.Announce(5);
         RestoreLog log("WTH");
         Dia::SaveGame::LoadContext validateCtx(carrying);
         ASSERT_TRUE(b.module.GetSaveParticipant().Validate(validateCtx));
-        EXPECT_EQ(1u, log.Count(RestoreLog::Level::kInfo, "climate"));   // one per decode: Validate's
+        EXPECT_EQ(0u, log.Count(RestoreLog::Level::kInfo, "climate"));
         Dia::SaveGame::LoadContext ctx(carrying);
         b.module.GetSaveParticipant().Deserialize(ctx);
-        EXPECT_EQ(2u, log.Count(RestoreLog::Level::kInfo, "climate"));   // plus Restore's own decode
+        EXPECT_EQ(0u, log.Count(RestoreLog::Level::kInfo, "climate"));
         EXPECT_EQ(0u, log.Warnings());
         EXPECT_EQ(saved, Take(b.module.GetStage()));
     }

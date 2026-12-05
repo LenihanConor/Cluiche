@@ -857,7 +857,7 @@ TEST_F(WeatherSaveRecordTest, AnAppendedBiomeFromTheExtraFixtureRegistrySavesAnd
     EXPECT_EQ(plain.ResolveOrFallback(Dia::Core::StringCRC("Biome.Savanna")), rec2.biomes[5]);
 }
 
-TEST_F(WeatherSaveRecordTest, IncomingInfluencesAndClimateBlocksAreIgnoredWithOneInfo)
+TEST_F(WeatherSaveRecordTest, IncomingInfluencesAndClimateBlocksAreLeftToTheParticipantAndLogNothing)
 {
     const BiomeRegistry& reg = WT::TestRegistry();
     WeatherSimulation sim;
@@ -871,7 +871,7 @@ TEST_F(WeatherSaveRecordTest, IncomingInfluencesAndClimateBlocksAreIgnoredWithOn
         EXPECT_EQ(0u, log.Total());   // a clean record logs nothing on the weather channel
     }
     // The influences block is consumed by the save participant (weather-influence 17b), not by DecodeRecord: it is
-    // neither decoded nor logged here. Only the climate block is still ignored with one Info.
+    // neither decoded nor logged here; the climate block (weather-save 16a) is the stage's too, so the record decode ignores it silently.
     parsed["influences"] = Json::Value(Json::objectValue);
     parsed["climate"] = Json::Value(Json::objectValue);
     LogCapture log("WTH");
@@ -879,8 +879,8 @@ TEST_F(WeatherSaveRecordTest, IncomingInfluencesAndClimateBlocksAreIgnoredWithOn
     SaveError err;
     ASSERT_TRUE(Decode(parsed, reg, rec, err));
     EXPECT_EQ(0u, log.Infos("influences"));
-    EXPECT_EQ(1u, log.Infos("climate"));
-    EXPECT_EQ(1u, log.Total());
+    EXPECT_EQ(0u, log.Infos("climate"));
+    EXPECT_EQ(0u, log.Total());
     EXPECT_TRUE(WT::SameFields(sim.Fields(), rec.fields));
 }
 

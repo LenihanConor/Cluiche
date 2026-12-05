@@ -355,6 +355,38 @@ void WeatherHooks::ApplyCycleChange(WeatherSimulation& working, const WeatherEnt
     DIA_LOG_INFO(kLogChannel, "WTH: climate cycle '%s' %s (value %u)", entry.key, what, static_cast<unsigned>(entry.cycleValue));
 }
 
+void WeatherHooks::ApplyClimateRestore()
+{
+    if (!climateRestorePending) { return; }
+    climateRestorePending = false;
+    Draoi::HexWorld::Weather::ClimateRestoreReport report;
+    Draoi::HexWorld::Weather::ClimateCodecError err;
+    const uint64_t hash = Draoi::HexWorld::Weather::HashClimateCycles(climateSet);
+    if (!Draoi::HexWorld::Weather::DecodeClimateState(climateRestore, hash, climateSet, climate, report, err))
+    {
+        // Validated at load, so this is a defensive path: the cycles keep their start-spec phases.
+        DIA_LOG_ERROR(kLogChannel, "WTH: saved climate state rejected at '%s': %s; cycles keep their start phases", err.key.AsCStr(),
+                      err.reason.AsCStr());
+        return;
+    }
+    if (report.hashMismatch)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: saved climate state was made with a different climate cycles file (cycles_hash mismatch); "
+                                     "the saved phases are kept for cycles that still exist");
+    }
+    if (report.droppedIds > 0)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: saved climate state dropped %u cycle id(s) that are not in the current climate cycles file",
+                        static_cast<unsigned>(report.droppedIds));
+    }
+    if (report.reducedPhases > 0)
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: saved climate state had %u cycle phase(s) at or past the period; reduced modulo the period",
+                        static_cast<unsigned>(report.reducedPhases));
+    }
+    DIA_LOG_INFO(kLogChannel, "WTH: climate cycle state restored from the save (%u cycles)", static_cast<unsigned>(climate.GetCycleCount()));
+}
+
 void WeatherHooks::BindClimate(WeatherSimulation& working)
 {
     const uint32_t revision = worldView != nullptr ? worldView->revision : 0;
@@ -369,6 +401,7 @@ void WeatherHooks::BindClimate(WeatherSimulation& working)
     if (climateSet.cycles.Size() == 0)
     {
         working.SetClimate(nullptr);
+        climateRestorePending = false;   // a saved block has no cycles to land on
         return;
     }
     // AC 21: the preset/bundle spec, then the module config spec, else the default (warm).
@@ -390,9 +423,11 @@ void WeatherHooks::BindClimate(WeatherSimulation& working)
         DIA_LOG_WARNING(kLogChannel, "WTH: climate cycles not initialised for world %u: %s; no cycles are active",
                         static_cast<unsigned>(revision), climate.GetLastError());
         if (failClimate) { failClimate("init"); }
+        climateRestorePending = false;
         return;
     }
     working.SetClimate(&climate);
+    ApplyClimateRestore();
     DIA_LOG_INFO(kLogChannel, "WTH: climate cycles initialised for world %u (%u cycles, seed %llu)", static_cast<unsigned>(revision),
                  static_cast<unsigned>(climate.GetCycleCount()), static_cast<unsigned long long>(seed));
 }
@@ -703,6 +738,8 @@ bool WeatherHooks::RestoreCommitted(WeatherSimulation& sim, const Json::Value& r
     if (worldView != nullptr) { bookRevision = worldView->revision; }
     if (record["step_day"].isIntegral()) { lastCaptureDay = static_cast<uint32_t>(record["step_day"].asUInt64()); }
     ++commitCount;
+    climateRestore = record.isMember("climate") ? record["climate"] : Json::Value();   // absent = no active cycles
+    climateRestorePending = true;
     ++climateEpoch;   // a restored sim is a new sim: BindClimate runs again at its first Capture
     return true;
 }
@@ -1241,6 +1278,28 @@ bool WeatherStage::ValidateInfluenceBlock(const Json::Value& record, Draoi::HexW
     const uint32_t cellCount = record["cell_count"].isUInt() ? record["cell_count"].asUInt() : 0;
     return Draoi::HexWorld::Weather::ValidateInfluences(record["influences"], cellCount,
                                                         Draoi::HexWorld::Weather::RulesFrom(params), hooks.catalogue, err);
+}
+
+bool WeatherStage::ValidateClimateBlock(const Json::Value& record, Draoi::HexWorld::Weather::ClimateCodecError& err) const
+{
+    if (!record.isObject() || !record.isMember("climate")) { return true; }
+    return Draoi::HexWorld::Weather::ValidateClimateState(record["climate"], err);
+}
+
+bool WeatherStage::EncodeClimateBlock(Json::Value& out) const
+{
+    if (hooks.climateRestorePending)
+    {
+        // Loaded but not yet bound (no Capture since): the saved block is still the truth.
+        if (hooks.climateRestore.isNull()) { return false; }
+        out = hooks.climateRestore;
+        return true;
+    }
+    const uint32_t n = hooks.climateSet.cycles.Size();
+    if (n == 0 || hooks.climate.GetCycleCount() != n) { return false; }
+    Draoi::HexWorld::Weather::EncodeClimateState(hooks.climate, hooks.climateSet,
+                                                 Draoi::HexWorld::Weather::HashClimateCycles(hooks.climateSet), out);
+    return true;
 }
 
 bool WeatherStage::EncodeInfluenceBlock(Json::Value& out) const

@@ -158,12 +158,8 @@ bool DecodeRecord(const Json::Value& root, const WorldStep::RecordSpec& spec,
     rec.biomes.Reserve(cellCount);
     for (uint32_t i = 0; i < cellCount; ++i) { rec.biomes.Add(cells[i]); }
 
-    // The `influences` block is not decoded here: the save participant validates and restores it against the stage's
-    // rules and kind catalogue. Only the climate block is still ignored.
-    if (root.isMember("climate"))
-    {
-        DIA_LOG_INFO(kLogChannel, "WTH: weather save has a climate block; ignored (not built)");
-    }
+    // The `influences` and `climate` blocks are not decoded here: the save participant validates them and the stage restores
+    // them against its own rules, kind catalogue and cycle file.
 
     out.ready      = rec.ready;
     out.week       = rec.week;
