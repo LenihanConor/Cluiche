@@ -204,7 +204,7 @@ def _run_one_suite(repo_root, suite, config, filter_pattern, verbose, run_all, s
     prefix = launcher(exe_path) if launcher else None
 
     if shards > 1:
-        from dia_cli.commands.test.shard_runner import run_shards_detailed
+        from dia_cli.commands.test.shard_runner import SHARD_TIMEOUT_S, run_shards_detailed
         code, shard_results = run_shards_detailed(
             binary=exe_path, out_dir=out_dir, repo_root=repo_root, num_shards=shards,
             filter_pattern=filter_pattern, run_all=run_all, verbose=verbose, config=config,

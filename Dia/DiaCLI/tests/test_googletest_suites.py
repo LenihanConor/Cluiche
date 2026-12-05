@@ -214,3 +214,10 @@ def test_implicit_single_suite_keeps_legacy_paths_and_zero_match_exit(tmp_path, 
     assert rc == 0  # today a zero-match filter on the single exe is not a failure
     assert _out(tmp_path, "last_run.xml").exists()
     assert not _out(tmp_path, "GoogleTests").exists()
+
+
+def test_sharded_run_with_no_explicit_timeout_uses_the_default(env):
+    """`dia run googletest --shards N` passes timeout_s=None; must fall back to the shard default."""
+    root, _, go = env
+    assert go({"DiaTests": ["pass", 2], "DraoiTests": ["pass", 2], "CoWTests": ["pass", 2]},
+              shards=2, timeout_s=None) == 0
