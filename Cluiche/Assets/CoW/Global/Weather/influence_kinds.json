@@ -2,10 +2,10 @@
   "format": "cow.weather_influence_kinds",
   "version": 1,
   "kinds": [
-    {"id": "storm",  "name": "Storm",  "mode": "impulse", "pressure": -0.3, "moisture": 0.2, "default_falloff": "smooth"},
-    {"id": "warmer", "name": "Warmer", "mode": "sustained", "temperature": 0.1, "default_falloff": "smooth"},
-    {"id": "cooler", "name": "Cooler", "mode": "sustained", "temperature": -0.1, "default_falloff": "smooth"},
-    {"id": "wetter", "name": "Wetter", "mode": "sustained", "moisture": 0.15, "water": 1.0, "default_falloff": "smooth"},
-    {"id": "drier",  "name": "Drier",  "mode": "sustained", "moisture": -0.15, "water": -1.0, "default_falloff": "smooth"}
+    {"id": "storm",  "name": "Storm",  "mode": "impulse", "pressure": -0.3, "moisture": 0.2, "preview.cloud_add": 0.5, "preview.precip_add": 0.3, "default_falloff": "smooth"},
+    {"id": "warmer", "name": "Warmer", "mode": "sustained", "temperature": 0.1, "preview.temp_add": 0.05, "default_falloff": "smooth"},
+    {"id": "cooler", "name": "Cooler", "mode": "sustained", "temperature": -0.1, "preview.temp_add": -0.05, "default_falloff": "smooth"},
+    {"id": "wetter", "name": "Wetter", "mode": "sustained", "moisture": 0.15, "water": 1.0, "preview.cloud_add": 0.25, "preview.precip_add": 0.1, "default_falloff": "smooth"},
+    {"id": "drier",  "name": "Drier",  "mode": "sustained", "moisture": -0.15, "water": -1.0, "preview.cloud_scale": 0.5, "default_falloff": "smooth"}
   ]
 }

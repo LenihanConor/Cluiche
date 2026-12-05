@@ -14,18 +14,23 @@ namespace
     {
         const char* key;
         float InfluenceKindRow::* member;
+        bool optional;   // a sidecar without this column's entry is accepted; a row that sets it is then rejected
     };
 
     const Column kNumericColumns[] = {
-        { "pressure",    &InfluenceKindRow::pressure },
-        { "temperature", &InfluenceKindRow::temperature },
-        { "moisture",    &InfluenceKindRow::moisture },
-        { "water",       &InfluenceKindRow::water },
+        { "pressure",    &InfluenceKindRow::pressure, false },
+        { "temperature", &InfluenceKindRow::temperature, false },
+        { "moisture",    &InfluenceKindRow::moisture, false },
+        { "water",       &InfluenceKindRow::water, false },
+        { "preview.cloud_add",   &InfluenceKindRow::previewCloudAdd, true },
+        { "preview.precip_add",  &InfluenceKindRow::previewPrecipAdd, true },
+        { "preview.cloud_scale", &InfluenceKindRow::previewCloudScale, true },
+        { "preview.temp_add",    &InfluenceKindRow::previewTempAdd, true },
     };
 
     constexpr uint32_t kNumericCount = sizeof(kNumericColumns) / sizeof(kNumericColumns[0]);
 
-    struct Range { float min = 0.0f; float max = 0.0f; float def = 0.0f; };
+    struct Range { float min = 0.0f; float max = 0.0f; float def = 0.0f; bool present = true; };
 
     const Json::Value* FindEntry(const Json::Value& sidecar, const char* column)
     {
@@ -83,6 +88,7 @@ bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& si
     for (uint32_t i = 0; i < kNumericCount; ++i)
     {
         const Json::Value* e = FindEntry(sidecar, kNumericColumns[i].key);
+        if (e == nullptr && kNumericColumns[i].optional) { ranges[i].present = false; continue; }
         if (e == nullptr || !(*e)["min"].isNumeric() || !(*e)["max"].isNumeric())
         {
             return Fail(err, fileName, "", kNumericColumns[i].key, "sidecar has no range for this column");
@@ -163,6 +169,7 @@ bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& si
             float value = ranges[i].def;
             if (jr.isMember(key))
             {
+                if (!ranges[i].present) { return Fail(err, fileName, row.idText.AsCStr(), key, "sidecar has no range for this column"); }
                 if (!jr[key].isNumeric()) { return Fail(err, fileName, row.idText.AsCStr(), key, "value is not a number"); }
                 value = static_cast<float>(jr[key].asDouble());
                 if (!std::isfinite(value) || value < ranges[i].min || value > ranges[i].max)

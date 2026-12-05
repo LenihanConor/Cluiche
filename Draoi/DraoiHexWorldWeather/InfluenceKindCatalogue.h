@@ -52,6 +52,11 @@ struct InfluenceKindRow
     float                temperature = 0.0f;
     float                moisture = 0.0f;
     float                water = 0.0f;         // signed water-weight handed to A5
+    // Visual-only influence preview look (A4 F9); read by InfluencePreview, never by the simulation.
+    float                previewCloudAdd = 0.0f;
+    float                previewPrecipAdd = 0.0f;
+    float                previewCloudScale = 0.0f;   // 0 = not used; else cloud is scaled by 1 - (1 - scale) * s * w
+    float                previewTempAdd = 0.0f;
     InfluenceFalloff     defaultFalloff = InfluenceFalloff::Smooth;
     static const uint32_t kMaxParameters = 8;
     uint32_t             parameterCount = 0;

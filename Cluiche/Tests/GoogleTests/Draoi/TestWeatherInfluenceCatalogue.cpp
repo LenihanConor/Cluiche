@@ -415,3 +415,50 @@ TEST(WeatherInfluenceCatalogue, TwoKindsWithTheSameIdFailTheLoadWhenFarApart)
     EXPECT_EQ(r.cat.Count(), 0u);
     EXPECT_STREQ(r.err.record.AsCStr(), "a");
 }
+
+// ---- A4 F9 row 6: preview columns --------------------------------------------------------------------------------
+TEST(WeatherInfluenceCatalogue, ShippedKindsCarryTheProvisionalPreviewValues)
+{
+    InfluenceKindCatalogue cat;
+    InfluenceKindError err;
+    ASSERT_TRUE(cat.Load(ShippedData(), Sidecar(), kDataRel, err)) << err.Message().AsCStr();
+
+    struct Expect { const char* id; float cloudAdd, precipAdd, cloudScale, tempAdd; };
+    const Expect expected[] = {
+        { "storm",  0.5f,  0.3f, 0.0f, 0.0f },
+        { "warmer", 0.0f,  0.0f, 0.0f, 0.05f },
+        { "cooler", 0.0f,  0.0f, 0.0f, -0.05f },
+        { "wetter", 0.25f, 0.1f, 0.0f, 0.0f },
+        { "drier",  0.0f,  0.0f, 0.5f, 0.0f },
+    };
+    for (const Expect& e : expected)
+    {
+        const InfluenceKindRow* row = cat.Find(Dia::Core::StringCRC(e.id));
+        ASSERT_NE(row, nullptr) << e.id;
+        EXPECT_FLOAT_EQ(row->previewCloudAdd, e.cloudAdd) << e.id;
+        EXPECT_FLOAT_EQ(row->previewPrecipAdd, e.precipAdd) << e.id;
+        EXPECT_FLOAT_EQ(row->previewCloudScale, e.cloudScale) << e.id;
+        EXPECT_FLOAT_EQ(row->previewTempAdd, e.tempAdd) << e.id;
+    }
+}
+
+TEST(WeatherInfluenceCatalogue, RowWithoutPreviewColumnsDefaultsThemToZero)
+{
+    Result r = LoadData(OneRow("{\"id\":\"calm\",\"name\":\"Calm\",\"mode\":\"sustained\"}"));
+    ASSERT_TRUE(r.ok) << r.err.Message().AsCStr();
+    const InfluenceKindRow* row = r.cat.Find(Dia::Core::StringCRC("calm"));
+    ASSERT_NE(row, nullptr);
+    EXPECT_FLOAT_EQ(row->previewCloudAdd, 0.0f);
+    EXPECT_FLOAT_EQ(row->previewPrecipAdd, 0.0f);
+    EXPECT_FLOAT_EQ(row->previewCloudScale, 0.0f);
+    EXPECT_FLOAT_EQ(row->previewTempAdd, 0.0f);
+}
+
+TEST(WeatherInfluenceCatalogue, PreviewColumnsOutsideTheSidecarRangeFailNamingTheKey)
+{
+    ExpectFail(OneRow("{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"impulse\",\"preview.cloud_scale\":5}"), "gale", "preview.cloud_scale");
+    ExpectFail(OneRow("{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"impulse\",\"preview.cloud_scale\":-0.1}"), "gale", "preview.cloud_scale");
+    ExpectFail(OneRow("{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"impulse\",\"preview.cloud_add\":1.5}"), "gale", "preview.cloud_add");
+    ExpectFail(OneRow("{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"impulse\",\"preview.precip_add\":-1.5}"), "gale", "preview.precip_add");
+    ExpectFail(OneRow("{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"impulse\",\"preview.temp_add\":2}"), "gale", "preview.temp_add");
+}
