@@ -196,10 +196,10 @@ namespace CoW::Weather {
 4. At the first commit and after a load, `previous` equals `committed`, so every `Sample` equals the committed value for any `t`.
 
 ### Scalar fields
-5. `Sample(c, 0)` equals the previous state and `Sample(c, 1)` equals the committed state, for all seven smoothed fields.
+5. `Sample(c, 0)` equals the previous state and `Sample(c, 1)` equals the committed state, for all seven smoothed fields (wind direction excepted where an end is calm: AC 12 takes precedence, a calm end has no direction of its own; clarified 2026-12-04).
 6. At `t = 0.25` each scalar field is exactly `lerp` of the two ends.
 7. No smoothed value ever leaves the field's range, over randomised pairs of in-range states.
-8. At `t = 0` right after a commit, a sample equals what the previous tick showed at `t = 1` (no jump at the commit).
+8. At `t = 0` right after a commit, a sample equals what the previous tick showed at `t = 1` (no jump at the commit; for non-calm winds, see AC 5 and AC 12).
 9. No extrapolation: a field that is rising for three commits never exceeds the larger end at any `t`.
 
 ### Wind
