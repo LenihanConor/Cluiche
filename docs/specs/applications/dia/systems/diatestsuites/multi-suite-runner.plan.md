@@ -1,7 +1,7 @@
 # Plan: Multi-Suite Runner and `--layer` (DiaTestSuites Feature 1)
 
 **Spec:** @docs/specs/applications/dia/systems/diatestsuites/multi-suite-runner.md
-**Status:** In Progress
+**Status:** Done
 **System plan:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.plan.md (row 1)
 
 All work is in the DiaCLI (`Dia/DiaCLI/dia_cli/`), `pipeline.toml` and `Cluiche/Tests/E2E/plugin.py`. There is no C++ and no vcxproj, so this can run while other work touches `GoogleTests.vcxproj`. Tests are pytest under `Dia/DiaCLI/tests/`, run with `dia test cli`.

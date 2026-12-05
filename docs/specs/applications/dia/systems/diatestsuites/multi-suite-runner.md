@@ -1,7 +1,7 @@
 # Feature Spec: Multi-Suite Runner and `--layer`
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 1)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Plan:** @docs/specs/applications/dia/systems/diatestsuites/multi-suite-runner.plan.md
 **Depends on:** nothing. This lands first, while there is still one exe.
 
