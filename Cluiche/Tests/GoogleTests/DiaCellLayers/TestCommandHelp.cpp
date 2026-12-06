@@ -7,7 +7,7 @@
 #include <DiaCellLayers/Testing/LayerUploaderTestSupport.h>
 #include <DiaDebugServer/SimHelpInfo.h>
 #include <Modules/SimEchoTestModule.h>
-#include <Modules/TestStages/CellLayersPointerQueue.h>
+#include <DiaCellLayers/Testing/CellLayersPointerQueue.h>
 
 #include <algorithm>
 #include <cstring>

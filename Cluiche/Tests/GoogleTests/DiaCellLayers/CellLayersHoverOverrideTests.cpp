@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include <Modules/TestStages/CellLayersHoverOverride.h>
+#include <DiaCellLayers/Testing/CellLayersHoverOverride.h>
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
 
 using namespace CluicheTest;
@@ -107,7 +107,7 @@ TEST(CellLayersHoverOverrideTest, DrawForwardsDrawCallsAndDroppedCount)
 }
 
 // ---- pointer_frames carries the hover override (no extra sim-hosted name) ----
-#include <Modules/TestStages/CellLayersPointerQueue.h>
+#include <DiaCellLayers/Testing/CellLayersPointerQueue.h>
 
 TEST(CellLayersPointerInjectionTest, FramesOnlyBehavesAsBefore)
 {

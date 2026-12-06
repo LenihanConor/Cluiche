@@ -81,6 +81,12 @@
     <ClInclude Include="Testing\CellLayerGolden.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\CellLayersPointerQueue.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\CellLayersHoverOverride.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellLayersTypes.cpp" />

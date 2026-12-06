@@ -1,7 +1,7 @@
 #pragma once
 #include <DiaCellLayers/SelectionInput.h>
 #include <DiaCore/Json/external/json/json.h>
-#include "Modules/TestStages/CellLayersHoverOverride.h"
+#include "DiaCellLayers/Testing/CellLayersHoverOverride.h"
 #ifdef DIA_DEBUG
 #include <DiaCellLayers/MirrorQueries.h>
 #endif

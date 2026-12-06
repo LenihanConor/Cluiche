@@ -2232,7 +2232,7 @@
     <ClCompile Include="CluicheTest\CellLayersPointerFrameTests.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
-    <ClCompile Include="CluicheTest\CellLayersPointerQueueTests.cpp">
+    <ClCompile Include="DiaCellLayers\CellLayersPointerQueueTests.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
     <ClCompile Include="DiaCellLayers\TestSelectionStats.cpp">
@@ -2445,7 +2445,7 @@
     <ClCompile Include="DebugServer\TestQueryRegistryOwnerThread.cpp">
       <Filter>DebugServer</Filter>
     </ClCompile>
-    <ClCompile Include="CluicheTest\CellLayersHoverOverrideTests.cpp">
+    <ClCompile Include="DiaCellLayers\CellLayersHoverOverrideTests.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
     <ClCompile Include="DiaCellHistory\TestHistoryConfig.cpp">

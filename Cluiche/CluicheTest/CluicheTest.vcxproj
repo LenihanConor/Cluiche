@@ -146,9 +146,7 @@
     <ClInclude Include="Modules\TestStages\Drawers\GridVisibilityDrawer.h" />
     <ClInclude Include="Modules\TestStages\JobSystemServiceTestStageModule.h" />
     <ClInclude Include="Modules\TestStages\CellLayersPointerFrame.h" />
-    <ClInclude Include="Modules\TestStages\CellLayersPointerQueue.h" />
     <ClInclude Include="Modules\SimEchoTestModule.h" />
-    <ClInclude Include="Modules\TestStages\CellLayersHoverOverride.h" />
     <ClInclude Include="Modules\TestStages\CellLayersSnapshotStore.h" />
     <ClInclude Include="Modules\TestStages\DeferredStepClockModule.h" />
     <ClInclude Include="Modules\TestResultChangeTracker.h" />

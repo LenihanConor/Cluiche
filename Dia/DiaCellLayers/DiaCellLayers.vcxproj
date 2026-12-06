@@ -118,6 +118,8 @@
     <ClInclude Include="ViewerStateSnapshot.h" />
     <ClInclude Include="IViewHistorySource.h" />
     <ClInclude Include="Testing\CellLayerGolden.h" />
+    <ClInclude Include="Testing\CellLayersPointerQueue.h" />
+    <ClInclude Include="Testing\CellLayersHoverOverride.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellLayersTypes.cpp" />

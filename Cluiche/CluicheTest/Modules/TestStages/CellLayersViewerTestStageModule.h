@@ -45,8 +45,8 @@
 #include "Modules/TestStages/CellLayersSnapshotStore.h"
 #include <DiaCellHistory/HistoryValueSource.h>
 #include <DiaCellHistory/ViewHistorySourceAdapter.h>
-#include "Modules/TestStages/CellLayersPointerQueue.h"
-#include "Modules/TestStages/CellLayersHoverOverride.h"
+#include "DiaCellLayers/Testing/CellLayersPointerQueue.h"
+#include "DiaCellLayers/Testing/CellLayersHoverOverride.h"
 #include <DiaCore/DebugDraw/IVisualDebugger.h>
 #include <DiaCore/DebugDraw/IDebugDraw.h>
 #endif

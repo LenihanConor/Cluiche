@@ -17,7 +17,7 @@
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
 #include <DiaCellLayers/Testing/LayerUploaderTestSupport.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
-#include <Modules/TestStages/CellLayersPointerQueue.h>
+#include <DiaCellLayers/Testing/CellLayersPointerQueue.h>
 #include <Types/SimRegistrationMessage.h>
 
 #include <cstring>

@@ -28,7 +28,7 @@
 #include <Modules/DomainStateBridgeModule.h>
 #include <Modules/DomainStateRelayModule.h>
 #include <Modules/SimQueryHostModule.h>
-#include <Modules/TestStages/CellLayersPointerQueue.h>
+#include <DiaCellLayers/Testing/CellLayersPointerQueue.h>
 #include <Types/SimRegistrationMessage.h>
 
 #include <algorithm>

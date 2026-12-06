@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include <Modules/TestStages/CellLayersPointerQueue.h>
+#include <DiaCellLayers/Testing/CellLayersPointerQueue.h>
 
 using namespace CluicheTest;
 
