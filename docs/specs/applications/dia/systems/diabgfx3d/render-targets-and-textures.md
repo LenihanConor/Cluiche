@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/alive.js` (`PostFX.ensure`), `lookdev/js/glutil.js` (`glTexture`), per-frame `texSubImage2D` of the weather and event textures in `app.js`
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: blocking test readback, headless AC). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user)** (DiaBgfx and DiaBgfx3D API additions). **Amended 2026-11-24 (tasks 9, 10; routing via Feature F): re-sign-off pending.** Plan: @docs/specs/applications/dia/systems/diabgfx3d/render-targets-and-textures.plan.md
+`Done` (2026-12-05; plan archived at docs/archive/plans/). Approved 2026-11-24 (user, after spec review: blocking test readback, headless AC). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user)** (DiaBgfx and DiaBgfx3D API additions). **Amended 2026-11-24 (tasks 9, 10; routing via Feature F): re-sign-off pending.** Plan: @docs/archive/plans/render-targets-and-textures.plan.md
 
 ## Summary
 

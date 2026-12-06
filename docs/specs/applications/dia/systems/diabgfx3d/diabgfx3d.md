@@ -20,7 +20,7 @@ Prototype references (`docs/research/tile_renderin_art_pipeline/lookdev/js/`):
 
 | # | Feature | Summary | Spec | Status |
 |---|---|---|---|---|
-| A | Render Targets and Dynamic Textures | Offscreen colour + depth targets, readback for headless capture; `BgfxTextureHandle::Update` for per-frame CPU-side texture refresh (RGBA8, RGBA16F) | [render-targets-and-textures.md](render-targets-and-textures.md) | Approved 2026-11-24 |
+| A | Render Targets and Dynamic Textures | Offscreen colour + depth targets, readback for headless capture; `BgfxTextureHandle::Update` for per-frame CPU-side texture refresh (RGBA8, RGBA16F) | [render-targets-and-textures.md](render-targets-and-textures.md) | Done 2026-12-05 |
 | B | Instanced Sprites | Camera-facing sprite instancing from an atlas: per-instance position, scale, atlas index and palette (palette-masked R/G/B + ink channels), static and per-frame instance buffers, cutout depth and a translucent layer | [instanced-sprites.md](instanced-sprites.md) | Approved 2026-11-24 |
 | C | Particles | CPU-simulated world-space particles with a budget: line streaks, point flakes, soft puffs; emitters fed by a density callback or per-cell texture; viewport culling | [particles.md](particles.md) | Approved 2026-11-24 |
 | D | Post-Process Stack | Ordered full-screen passes over colour + depth: tilt-shift focus band, distance haze, sky fill above the horizon, depth silhouettes (second difference of 1/z, flat-surface safe), vignette | [post-process-stack.md](post-process-stack.md) | Approved 2026-11-24 |

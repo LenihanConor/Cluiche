@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/render-targets-and-textures.md
-**Status:** In Progress
+**Status:** Done
 
 Tests run in the Dia layer: `dia run googletest --layer dia --filter="..."` (or a CluicheTest stage if the spike says the test process cannot create a device). Full suite once, at Phase 4.
 
