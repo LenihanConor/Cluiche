@@ -349,6 +349,9 @@
     <Filter Include="CoW\Shared\History">
       <UniqueIdentifier>{40b3a4ac-e5c2-4e76-8b3f-bbf439c06e04}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{115e0286-8f44-4b2d-9cbc-56996e0d06e6}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -3728,6 +3731,9 @@
     </ClCompile>
     <ClCompile Include="CoW\History\TestHistoryDriverHealth.cpp">
       <Filter>CoW\History</Filter>
+    </ClCompile>
+    <ClCompile Include="Testing\TestTestPaths.cpp">
+      <Filter>Testing</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>
