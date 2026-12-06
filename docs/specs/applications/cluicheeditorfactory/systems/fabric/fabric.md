@@ -55,7 +55,7 @@ It is a **separate desktop app**, built like `dia_console` but separate from it 
 
 ## Non-Responsibilities
 
-- Execution or policy decisions. Fabric only requests actions; FactoryRuntime and FactoryPolicy decide.
+- Execution or policy decisions. Fabric only requests actions; FactoryRuntime (including its governance half) decides.
 - Being inside CluicheEditor or `dia_console` (FAC-014, C7).
 - Cinematic replay, the engineering atlas, historical analytics, pipeline authoring. All deferred beyond V1.
 - Showing raw model reasoning. Decisions are summaries; raw messages are optional diagnostics, subject to retention policy.

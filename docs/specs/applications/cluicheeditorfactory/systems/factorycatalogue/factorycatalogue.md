@@ -57,12 +57,14 @@ It makes the factory adaptive without being unpredictable: the AI plans the work
   - 3–5 new plug-in pattern docs (for example an inspector over EditorAPI, list/detail, editor with undo and persistence, connection-loss handling), together with the exemplar plug-ins they cite.
   - Staleness detection reuses `dia check spec-sync` and checks the commits that touched each entry's cited sources.
   - When documentation and code disagree, the conflict is surfaced, not resolved silently.
+- **Conditional AI evaluator** (moved here from the former EditorVerification system): a judgement activity defined in the catalogue, used for novel interactions, material visual change or insufficient inherited evidence. It returns findings with severity, evidence, user impact and proposed disposition, and may answer "unknown". It never produces an unexplained score, and it is advisory only: it never gates on its own (EVR-002).
+- **Inherited evidence**: the planner may reuse an earlier result only for the exact component versions and conditions it covered. A new composition is always verified fresh.
 - **Controlled improvement**: recurring failures, recurring expensive AI work and repeated discoveries become proposals. Verifiable facts are applied automatically after validation. Changes to standards, prompts, overlays or catalogue behaviour need approval, and are versioned and reversible. Improvement work never consumes a plug-in's effort limits unless authorised.
 
 ## Non-Responsibilities
 
-- Running activities or enforcing limits (FactoryRuntime, FactoryPolicy).
-- The scenario library and journey format (EditorVerification).
+- Running activities or enforcing limits (FactoryRuntime, including its governance half).
+- The scenario library, journey format and evidence bundle (EditorAutomation). The planner selects from that library; it does not own it.
 - Per-user Claude memory. That is never factory knowledge (FAC-015).
 - Rewriting the existing skills. They are referenced, and edited only through normal approved changes.
 
@@ -77,6 +79,7 @@ Deferred by the user (2026-12-05). Expected breakdown:
 | 3 | Context assembly | Declared inputs, examples, failure evidence, provenance records | — | Not specced |
 | 4 | Curated knowledge and validation | Frontmatter fields, pattern docs, staleness checks, conflict surfacing | — | Not specced |
 | 5 | Controlled improvement | Proposals, automatic fact updates, approval for standards | — | Not specced |
+| 6 | Conditional AI evaluator | Rubric, findings format, unknown option, inheritance rules (moved from the former EditorVerification, 2026-12-05) | — | Not specced |
 
 ## Decisions
 
@@ -98,10 +101,10 @@ Deferred by the user (2026-12-05). Expected breakdown:
 
 ## Open Design Questions
 
-1. **Overlay drift.** Skills change for interactive reasons. How do we detect that a skill edit broke its headless overlay: a catalogue test per activity run in the fast qualification tier, or a hash change that forces review?
+1. **Overlay drift.** Skills change for interactive reasons. How do we detect that a skill edit broke its headless overlay: a catalogue test per activity run in the fast readiness tier, or a hash change that forces review?
 2. **Who writes the pattern docs?** Writing them by hand gives quality, and having the factory draft them gives speed. Drafting them as the first "deliver and learn" output of qualification would test the improvement loop early.
 3. **Planner calibration.** The first plans will over- or under-select activities. Should the first N real requests require plan approval regardless of risk, to build evidence for the skip rules?
 
 ## Status
 
-`Approved` (2026-12-05, user).
+`Approved` (2026-12-05, user). Amended 2026-12-05 (user) to absorb the conditional AI evaluator from the former EditorVerification system.
