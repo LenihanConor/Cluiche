@@ -295,15 +295,6 @@
     <ClCompile Include="TestWorldGenDomainStateRelay.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestNavigationQuery.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestReachabilityValidator.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestSiteRules.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="TestWorldLayerSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -339,9 +330,6 @@
     </ClCompile>
     <ClCompile Include="TestBiomeEdgeCases.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestRegionsAndSitesTypes.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="TestSiteRegistry.cpp">
       <Filter>CoW</Filter>
@@ -442,9 +430,6 @@
     <ClCompile Include="TestTerrainProfile.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryEdge.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
     <ClCompile Include="..\Modules\WorldStep\WorldStepModule.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -468,9 +453,6 @@
     </ClCompile>
     <ClCompile Include="WorldStep\TestWorldStepLoadReset.cpp">
       <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestStratumTable.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="TestGuaranteeSpec.cpp">
       <Filter>CoW</Filter>
@@ -540,9 +522,6 @@
     </ClCompile>
     <ClCompile Include="TestWorldGenReloadRules.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestTerrainTestHost.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="TestRegionsAndSitesTypesCoW.cpp">
       <Filter>CoW</Filter>
@@ -689,9 +668,6 @@
     </ClCompile>
     <ClCompile Include="Weather\TestWeatherDebugEdges.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp">
-      <Filter>Weather\TestWeatherInfluenceBook</Filter>
     </ClCompile>
     <ClCompile Include="Weather\TestWeatherInfluenceTiming.cpp">
       <Filter>Weather\TestWeatherInfluenceTiming</Filter>

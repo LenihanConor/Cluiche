@@ -230,9 +230,6 @@
     <ClCompile Include="TestWorldGenDebugDomain.cpp" />
     <ClCompile Include="..\Modules\WorldGen\WorldGenDebugDomain.cpp" />
     <ClCompile Include="TestWorldGenDomainStateRelay.cpp" />
-    <ClCompile Include="Draoi\TestNavigationQuery.cpp" />
-    <ClCompile Include="Draoi\TestReachabilityValidator.cpp" />
-    <ClCompile Include="Draoi\TestSiteRules.cpp" />
     <ClCompile Include="TestWorldLayerSource.cpp" />
     <ClCompile Include="TestWorldGenSchema.cpp" />
     <ClCompile Include="TestWorldOverlayGeometry.cpp" />
@@ -245,7 +242,6 @@
     <ClCompile Include="TestBiomeGenerator.cpp" />
     <ClCompile Include="TestBiomeAcceptance.cpp" />
     <ClCompile Include="TestBiomeEdgeCases.cpp" />
-    <ClCompile Include="Draoi\TestRegionsAndSitesTypes.cpp" />
     <ClCompile Include="TestSiteRegistry.cpp" />
     <ClCompile Include="TestRegionPartition.cpp" />
     <ClCompile Include="TestRegionRepair.cpp" />
@@ -279,7 +275,6 @@
     <ClCompile Include="TestTerrainRulesSidecar.cpp" />
     <ClCompile Include="TestBiomeDataOnly.cpp" />
     <ClCompile Include="TestTerrainProfile.cpp" />
-    <ClCompile Include="Draoi\TestBiomeRegistryEdge.cpp" />
     <ClCompile Include="..\Modules\WorldStep\WorldStepModule.cpp" />
     <ClCompile Include="WorldStep\TestWorldStepModule.cpp" />
     <ClCompile Include="WorldStep\TestWorldStepCadence.cpp" />
@@ -288,7 +283,6 @@
     <ClCompile Include="WorldStep\TestWorldStepHistorySignal.cpp" />
     <ClCompile Include="WorldStep\TestWorldStepSaveEdge.cpp" />
     <ClCompile Include="WorldStep\TestWorldStepLoadReset.cpp" />
-    <ClCompile Include="Draoi\TestStratumTable.cpp" />
     <ClCompile Include="TestGuaranteeSpec.cpp" />
     <ClCompile Include="TestStrataAssigner.cpp" />
     <ClCompile Include="TestStrataExtraSets.cpp" />
@@ -312,7 +306,6 @@
     <ClCompile Include="WorldSimKit\TestWorldGenLogChannel.cpp" />
     <ClCompile Include="WorldSimKit\TestWorldSimNamesRegistrations.cpp" />
     <ClCompile Include="TestWorldGenReloadRules.cpp" />
-    <ClCompile Include="Draoi\TestTerrainTestHost.cpp" />
     <ClCompile Include="TestRegionsAndSitesTypesCoW.cpp" />
     <ClCompile Include="Weather\TestWeatherStage.cpp" />
     <ClCompile Include="Weather\TestWeatherModule.cpp" />
@@ -363,7 +356,6 @@
     <ClCompile Include="..\Modules\WeatherDebug\WeatherDebugDomain.cpp" />
     <ClCompile Include="Weather\TestWeatherDebugDomain.cpp" />
     <ClCompile Include="Weather\TestWeatherDebugEdges.cpp" />
-    <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceTiming.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceCommands.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceSaveModule.cpp" />

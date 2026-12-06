@@ -108,5 +108,13 @@
     <ClCompile Include="Weather\TestWeatherSidecar.cpp">
       <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
     </ClCompile>
+    <ClCompile Include="TestBiomeRegistryEdge.cpp" />
+    <ClCompile Include="TestNavigationQuery.cpp" />
+    <ClCompile Include="TestReachabilityValidator.cpp" />
+    <ClCompile Include="TestRegionsAndSitesTypes.cpp" />
+    <ClCompile Include="TestSiteRules.cpp" />
+    <ClCompile Include="TestStratumTable.cpp" />
+    <ClCompile Include="TestTerrainTestHost.cpp" />
+    <ClCompile Include="TestWeatherInfluenceBook.cpp" />
   </ItemGroup>
 </Project>

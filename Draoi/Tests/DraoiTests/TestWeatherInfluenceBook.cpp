@@ -28,7 +28,7 @@ namespace
 
     std::string ReadShippedSidecar()
     {
-        const char* rel = "Cluiche/Assets/CoW/Global/Weather/weather_parameters.schema.json";
+        const char* rel = "Draoi/DraoiHexWorldWeather/Testing/Data/weather_parameters.schema.json";
         std::error_code ec;
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())

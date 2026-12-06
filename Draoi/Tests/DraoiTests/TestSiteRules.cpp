@@ -1,5 +1,5 @@
-// Spec: docs/specs/features/draoi/guarantee-set-injection.md (AC 1: generic rules, no CoW vocabulary)
-// The three generic rules (reach_any, min_spacing, variant_cover) over non-CoW kinds and nouns, on hand-built worlds.
+// Spec: docs/specs/features/draoi/guarantee-set-injection.md (AC 1: generic rules, no game vocabulary)
+// The three generic rules (reach_any, min_spacing, variant_cover) over neutral kinds and nouns, on hand-built worlds.
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorld/Testing/StratumTestIndices.h>

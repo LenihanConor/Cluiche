@@ -75,13 +75,13 @@ TEST(StratumTable, ShippedFileLoadsThreeStrataInOrder)
     EXPECT_STREQ(z.Depth()->assignerType, kBuiltinAssignerType);
     EXPECT_STREQ(z.Depth()->metric, "coast_cost");
     EXPECT_STREQ(z.Name(0), "None");
-    EXPECT_STREQ(z.Name(1), "FirstShores");
-    EXPECT_STREQ(z.Name(2), "WildReaches");
-    EXPECT_STREQ(z.Name(3), "AncientInteriors");
+    EXPECT_STREQ(z.Name(1), "Shore");
+    EXPECT_STREQ(z.Name(2), "Reach");
+    EXPECT_STREQ(z.Name(3), "Interior");
     EXPECT_EQ(z.Name(4), nullptr);
     EXPECT_EQ(z.IndexOf("None"), 0);
-    EXPECT_EQ(z.IndexOf("FirstShores"), 1);
-    EXPECT_EQ(z.IndexOf("AncientInteriors"), 3);
+    EXPECT_EQ(z.IndexOf("Shore"), 1);
+    EXPECT_EQ(z.IndexOf("Interior"), 3);
     EXPECT_EQ(z.IndexOf("Nowhere"), -1);
     EXPECT_EQ(z.IndexOf(nullptr), -1);
     EXPECT_EQ(z.Last(), 3);
@@ -234,7 +234,7 @@ TEST(StratumTable, RegistryResolvesStratumNamesAgainstTable)
     BiomeRegistry reg;
     RegistryError err;
     // The same biomes against a table lacking one of the named strata is refused.
-    const std::vector<std::string> names = { "FirstShores", "WildReaches", "Other" };
+    const std::vector<std::string> names = { "Shore", "Reach", "Other" };
     StratumTable missing;
     StratumError zerr;
     ASSERT_TRUE(LoadWith(missing, Strata(names), names, kShares, zerr));
@@ -247,14 +247,14 @@ TEST(StratumTable, RegistryResolvesStratumNamesAgainstTable)
 
 TEST(StratumTable, RenamedStrataGiveIdenticalLayoutAndHash)
 {
-    const std::vector<std::string> names = { "Shore", "Wilds", "Core" };
+    const std::vector<std::string> names = { "Coast", "Wilds", "Core" };
     StratumTable renamed;
     StratumError zerr;
     ASSERT_TRUE(LoadWith(renamed, Strata(names), names, kShares, zerr)) << zerr.reason;
     std::string biomes = Detail::ReadFileText(ShippedBiomesPath());
-    biomes = Replace(biomes, "\"FirstShores\"", "\"Shore\"");
-    biomes = Replace(biomes, "\"WildReaches\"", "\"Wilds\"");
-    biomes = Replace(biomes, "\"AncientInteriors\"", "\"Core\"");
+    biomes = Replace(biomes, "\"Shore\"", "\"Coast\"");
+    biomes = Replace(biomes, "\"Reach\"", "\"Wilds\"");
+    biomes = Replace(biomes, "\"Interior\"", "\"Core\"");
     BiomeRegistry reg;
     RegistryError err;
     ASSERT_TRUE(reg.LoadFromText(biomes.c_str(), renamed, err)) << err.reason.AsCStr();
@@ -345,7 +345,7 @@ std::string BiomesForStrata(const std::vector<std::string>& names)
     {
         out.append(last, text.cbegin() + it->position());
         const std::string body = (*it)[1].str();
-        const bool noneOnly = body.find("None") != std::string::npos && body.find("FirstShores") == std::string::npos;
+        const bool noneOnly = body.find("None") != std::string::npos && body.find("Shore") == std::string::npos;
         out += noneOnly ? it->str() : "\"zones\": [" + all + "]";
         last = text.cbegin() + it->position() + it->length();
     }

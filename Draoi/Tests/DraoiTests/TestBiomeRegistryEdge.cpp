@@ -149,7 +149,7 @@ namespace
             {
                 const float t0 = static_cast<float>(i - 2) / 251.0f;
                 const float m0 = static_cast<float>(((i - 2) * 7) % 252) / 251.0f;
-                s += "\"tags\":[\"land\"],\"generated\":true,\"zones\":[\"FirstShores\",\"WildReaches\",\"AncientInteriors\"],"
+                s += "\"tags\":[\"land\"],\"generated\":true,\"zones\":[\"Shore\",\"Reach\",\"Interior\"],"
                      "\"climate\":{\"t0\":" + std::to_string(t0) + ",\"m0\":" + std::to_string(m0) + ",\"wt\":0.1,\"wm\":0.1}";
                 if (i == 2) { s += ",\"roles\":[\"fallback\"]"; }
             }

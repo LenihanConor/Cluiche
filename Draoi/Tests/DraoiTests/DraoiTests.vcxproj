@@ -199,6 +199,14 @@
     <ClCompile Include="TestWeatherRegression.cpp" />
     <ClCompile Include="TestWeatherTransport.cpp" />
     <ClCompile Include="Weather\TestWeatherSidecar.cpp" />
+    <ClCompile Include="TestBiomeRegistryEdge.cpp" />
+    <ClCompile Include="TestNavigationQuery.cpp" />
+    <ClCompile Include="TestReachabilityValidator.cpp" />
+    <ClCompile Include="TestRegionsAndSitesTypes.cpp" />
+    <ClCompile Include="TestSiteRules.cpp" />
+    <ClCompile Include="TestStratumTable.cpp" />
+    <ClCompile Include="TestTerrainTestHost.cpp" />
+    <ClCompile Include="TestWeatherInfluenceBook.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
