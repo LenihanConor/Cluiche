@@ -1,7 +1,7 @@
 # Feature Spec: Filter Auto-Routing
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 5)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Depends on:** Feature 1. Only useful once Feature 2 has peeled at least one exe.
 
 ## Summary

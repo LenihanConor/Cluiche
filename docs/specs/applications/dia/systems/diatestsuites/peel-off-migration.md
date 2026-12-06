@@ -1,7 +1,7 @@
 # Feature Spec: Shared Main and Peel-Off Migration
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 2)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Depends on:** Feature 1 (suite table, `--layer`). Step 4 (the rename to `DiaTests`) also needs Feature 3 (Dia-owned fixtures).
 
 ## Summary
@@ -84,7 +84,7 @@ The last step renames `GoogleTests` to `DiaTests`, moves it to `Dia/Tests/DiaTes
    - `dia run googletest --layer <new layer>` builds and runs only the new exe.
 3. No test is disabled, skipped or deleted by the migration. The `dia docs precommit` test-hygiene check stays clean on every step.
 4. `GoogleTestsMain` is the only place that defines `main`, the PCH and the shared fixtures. No exe has its own copy.
-5. No test source contains an absolute path. Every committed-data path goes through `Dia::Testing::RepoPath`.
+5. No test source contains an absolute path. Every committed-data path goes through `Dia::Testing::RepoPath`. *Amended at close-out:* the `__FILE__` upward walks inside the lib-owned `Dia/*/Testing/` helpers (`FindUpwards`, `ReadShippedRampsText`, `FindStageCatalogueFixtures`) stay. They are location-independent, and a Dia module's helper cannot depend on `GoogleTestsMain`. Test sources hold no absolute path (`test.path-literal` is clean).
 6. Cross-folder helpers live in `<Module>/Testing/`. No test includes `"../<OtherFolder>/..."`.
 7. A test-only edit in one exe rebuilds only that exe. Prove it on one file per exe with the MSBuild summary.
 8. A Draoi test-file edit followed by `dia run googletest --layer dia` compiles nothing.

@@ -1,9 +1,9 @@
 # System Spec: DiaTestSuites
 
 **Parent:** @docs/specs/applications/dia/dia.md
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done`
 **Research:** docs/research/googletest_split/summary.md
-**Plan:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.plan.md
+**Plan:** @docs/archive/plans/diatestsuites.plan.md
 
 ## Summary
 
@@ -40,12 +40,12 @@ All 1,123 test sources (~400k lines, 104 project references, 51 app sources comp
 
 | # | Feature | Spec | Status |
 |---|---------|------|--------|
-| 1 | **Multi-suite runner and `--layer`.** `googletest` becomes a suite table in `pipeline.toml` (project, exe, layers, tests_dir, owns, deploy). `--layer` on `run`, `launch`, `test googletest` and `check sanitizer`. Per-suite output, merged results, zero-match exes skipped. `test-scaffold`, `spec-sync`, `debugger-contract`, diagnose and E2E read the suite table. Lands with one suite | [multi-suite-runner.md](multi-suite-runner.md) | Approved |
-| 2 | **Shared main and peel-off migration.** `GoogleTestsMain` lib with `TestPaths.h`. Exes peel off one per commit: Draoi → CoW → Cluiche, then the remainder becomes `DiaTests`. Helpers go to `<Module>/Testing/`. Test count is checked against a baseline at every step | [peel-off-migration.md](peel-off-migration.md) | Approved |
-| 3 | **Dia-owned fixtures and contracts.** Dia tests stop reading CluicheTest data and use `Dia/Tests/Fixtures/`. Contracts move to `Dia/Tests/Contracts/`. App-folder scans are scoped. The Dia suites' deploy lists are Dia-only | [dia-owned-fixtures.md](dia-owned-fixtures.md) | Approved |
-| 4 | **Boundary enforcement.** Six `test.*` rules in `dia check arch` (project refs, sources, include dirs, includes, deploy sources, path literals). Plus the one-off Dia-only-checkout proof | [boundary-enforcement.md](boundary-enforcement.md) | Approved |
-| 5 | **Filter auto-routing.** A suite-to-exe index from `--gtest_list_tests`. `--filter` without `--layer` narrows only on known suites, otherwise builds everything | [filter-auto-routing.md](filter-auto-routing.md) | Approved |
-| 6 | **Workflow text migration.** CLAUDE.md, skills, commands, steering, reference docs, scaffold hints and cppcheck suppressions. `dia run googletest` stays valid everywhere | [workflow-text-migration.md](workflow-text-migration.md) | Approved |
+| 1 | **Multi-suite runner and `--layer`.** `googletest` becomes a suite table in `pipeline.toml` (project, exe, layers, tests_dir, owns, deploy). `--layer` on `run`, `launch`, `test googletest` and `check sanitizer`. Per-suite output, merged results, zero-match exes skipped. `test-scaffold`, `spec-sync`, `debugger-contract`, diagnose and E2E read the suite table. Lands with one suite | [multi-suite-runner.md](multi-suite-runner.md) | Done |
+| 2 | **Shared main and peel-off migration.** `GoogleTestsMain` lib with `TestPaths.h`. Exes peel off one per commit: Draoi → CoW → Cluiche, then the remainder becomes `DiaTests`. Helpers go to `<Module>/Testing/`. Test count is checked against a baseline at every step | [peel-off-migration.md](peel-off-migration.md) | Done |
+| 3 | **Dia-owned fixtures and contracts.** Dia tests stop reading CluicheTest data and use `Dia/Tests/Fixtures/`. Contracts move to `Dia/Tests/Contracts/`. App-folder scans are scoped. The Dia suites' deploy lists are Dia-only | [dia-owned-fixtures.md](dia-owned-fixtures.md) | Done |
+| 4 | **Boundary enforcement.** Six `test.*` rules in `dia check arch` (project refs, sources, include dirs, includes, deploy sources, path literals). Plus the one-off Dia-only-checkout proof | [boundary-enforcement.md](boundary-enforcement.md) | Done |
+| 5 | **Filter auto-routing.** A suite-to-exe index from `--gtest_list_tests`. `--filter` without `--layer` narrows only on known suites, otherwise builds everything | [filter-auto-routing.md](filter-auto-routing.md) | Done |
+| 6 | **Workflow text migration.** CLAUDE.md, skills, commands, steering, reference docs, scaffold hints and cppcheck suppressions. `dia run googletest` stays valid everywhere | [workflow-text-migration.md](workflow-text-migration.md) | Done |
 
 Build order: 1 → 2 (tasks 0-5) → 3 → 2 (tasks 6-7) → 4 → 5 → 6. Feature 1 lands first so each peeled exe is picked up by `dia run googletest` straight away. Feature 4's rules apply to each suite as it peels off. Feature 5 is the only optional one: `--layer` alone meets every goal.
 

@@ -1,7 +1,7 @@
 # Feature Spec: Dia-Owned Fixtures and Contracts
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 3)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Depends on:** Feature 1 (per-suite `deploy`) and Feature 2 task 1 (`Dia::Testing::RepoPath`). Must be Done before Feature 2 task 6.
 
 ## Summary

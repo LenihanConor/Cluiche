@@ -1,7 +1,7 @@
 # Plan: Shared Main and Peel-Off Migration (DiaTestSuites Feature 2)
 
 **Spec:** @docs/specs/applications/dia/systems/diatestsuites/peel-off-migration.md
-**Status:** In Progress
+**Status:** Done
 
 Serial: each peel touches `GoogleTests.vcxproj`, so no two rows run in parallel and no other work may touch that project meanwhile. One commit per row. Placement is fixed in [placement.md](placement.md).
 
@@ -26,4 +26,4 @@ Serial: each peel touches `GoogleTests.vcxproj`, so no two rows run in parallel 
 | 4a | Lift `CellLayersPointerQueue.h` and `CellLayersHoverOverride.h` to `Dia/DiaCellLayers/Testing/`; repoint `CellLayersViewerTestStageModule.h` and users (carried task) | build + filtered run | Done | sonnet | Lifted to Dia/DiaCellLayers/Testing/; CellLayersHoverOverrideTests, CellLayersPointerQueueTests and TestCellLayersIntegrationWire now place in DiaTests (CluicheTests 55 to 52). CellLayers* 97 tests pass |
 | 4 | Peel `CluicheTests`: 55 (54 after 4a) files, `HistoryTestRig.h`, `ValueSchemaTestSupport.h`, `RampTestSupport.h` lifts, compiled-in CluicheTest/Editor/Baseline sources | same | Done | sonnet | CluicheTests peeled (1064 tests); 19,366 unique, 0 missing, +6 DiaEntityIntegration tests that a duplicate IntegrationTests.obj name had silently dropped. Fixed latent ODR: component TUs without serializer headers emitted a no-op ReadValue that won at link (ComponentMacros.h now includes DiaCoreSerializers.h, SpatialComponent.cpp DiaMathsSerializers.h). Per-process fixture dirs; helper lifts to Dia/*/Testing |
 | 5 | Rename remainder to `DiaTests` at `Dia/Tests/DiaTests/`; move the 18 Dia-only files in; update suite entry; delete `GoogleTests.vcxproj` | same; AC 9 | Done | sonnet | Needs Feature 3 Done; Renamed to Dia/Tests/DiaTests; Draoi/CluicheGameBaseline refs, include dirs and app deploy trimmed; Dia+Draoi layers pass with Cluiche/CoW, CluicheTest, CluicheEditor, CluicheGameBaseline, Assets moved aside; Contracts moved to Dia/Tests/Contracts (F3 task 3) |
-| 6 | Close-out: AC 7 (per-exe rebuild), AC 8, AC 10 (Release of all four), re-measure timings, gap audit | MSBuild summaries; Release suite | Not Started | sonnet | |
+| 6 | Close-out: AC 7 (per-exe rebuild), AC 8, AC 10 (Release of all four), re-measure timings, gap audit | MSBuild summaries; Release suite | Done | sonnet | AC7: a Draoi filter built only DraoiTests (37s). AC8: touching a Draoi .cpp then --layer dia compiled nothing. AC10: Release builds of all four ok (950s cold); Release --all passes (Draoi 340, CoW 3359, Dia 14645, Cluiche 1066) after fixing two shard flakes (FileDiscoverer scratch parents, per-process SchemaTempDirectory). Counts: 19366 unique, 0 missing, +6 recovered DiaEntityIntegration. No-op msbuild check costs ~35s per suite. |

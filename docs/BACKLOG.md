@@ -73,6 +73,8 @@ Research and decisions: [worldsim_data_driven/summary.md](research/worldsim_data
 
 | Project | Item | Kind | Deliverable | Spec / plan | Depends On |
 |---|---|---|---|---|---|
+| Dia | **Tests: per-process scratch dirs** | Task | About 25 test files write fixed folders under the temp dir (and `Cluiche\out`); parallel shards collide intermittently. Make each per process via one shared helper in `GoogleTestsMain` | [placement.md](specs/applications/dia/systems/diatestsuites/placement.md) (close-out) | None |
+| Draoi | **Tests: recover Draoi tests that need CoW data** | Task | A `DraoiTests` host file recovers about 611 tests now in `CoWTests` (option B); Draoi-owned datasets (C/D) later | [draoi-cow-coupling.md](specs/applications/dia/systems/diatestsuites/draoi-cow-coupling.md) | None |
 
 ### CoW
 
@@ -112,7 +114,6 @@ Every feature below is Approved (DiaBgfx3D Feature E signed off 2026-11-25, with
 | Project | Item | Description | Spec | Status and open steps |
 |---|---|---|---|---|
 | CoW | **DraoiHexWorldWeather** | Weather simulation | [draoihexworldweather.md](specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md) | F1–F9 built 2026-12-04 (the `.diaapp` climate block now lives in the `WeatherTestbed` stage). Open follow-ups are plan rows: presets 10a, weather-save 16a, climate-cycles 24b to 24d, system 6e. The system close-out rides the weather-stack close-out (worldstep.plan.md row 6). |
-| Dia | **DiaTestSuites** (split GoogleTests into per-layer exes) | [diatestsuites.md](specs/applications/dia/systems/diatestsuites/diatestsuites.md) | System and 6 features Approved 2026-12-05. Feature 1 (multi-suite runner, `--layer`) Done. Feature 2 peel-off in progress ([peel-off-migration.plan.md](specs/applications/dia/systems/diatestsuites/peel-off-migration.plan.md)). Next: finish the peel-off, then Features 3 to 6. |
 
 ---
 

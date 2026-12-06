@@ -1,7 +1,7 @@
 # Feature Spec: Workflow Text Migration
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 6)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Depends on:** Features 1-5 Done (documents the final shape).
 
 ## Summary
@@ -28,7 +28,7 @@ Update the instructions, skills and reference docs so agents and humans use the 
 
 ## Acceptance Criteria
 
-1. `grep -r "Tests/GoogleTests\|Tests\\\\GoogleTests\|vcxproj-add GoogleTests"` over `CLAUDE.md`, `.claude/`, `docs/reference/` and the `dia_cli` templates returns nothing, except history and archive folders and specs that are already Done.
+1. `grep -r "Tests/GoogleTests\|Tests\\\\GoogleTests\|vcxproj-add GoogleTests"` (use `[^M]` after `GoogleTests` so `GoogleTestsMain` does not match) over `CLAUDE.md`, `.claude/`, `docs/reference/` and the `dia_cli` templates returns nothing, except history and archive folders and specs that are already Done.
 2. `writing-tests-guide.md` has the layer → suite → project → `tests_dir` table and the iteration guidance. `diacli.md` documents `--layer`, filter routing and the merged results file.
 3. CLAUDE.md's DiaCLI table mentions `--layer` in the `dia run` row and adds no new rows.
 4. `dia check cppcheck` still suppresses the same test findings (finding count unchanged against a run before the edit).

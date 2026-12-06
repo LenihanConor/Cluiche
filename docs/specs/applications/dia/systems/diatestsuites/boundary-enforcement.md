@@ -1,7 +1,7 @@
 # Feature Spec: Test-Suite Boundary Enforcement
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 4)
-**Status:** `Approved` (2026-12-05)
+**Status:** `Done` (2026-12-05)
 **Depends on:** Feature 1 (suite table). Its rules go live per suite as Feature 2 peels each one off. The final proof needs Features 2 and 3 Done.
 
 ## Summary

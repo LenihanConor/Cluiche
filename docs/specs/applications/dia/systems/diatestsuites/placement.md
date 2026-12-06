@@ -72,3 +72,18 @@ Already in the system spec's list: `HexTopologyToCellGridDesc.h` (to its module'
 ## Method
 
 A read-only script classified each of the 1,183 files by its `#include` lines (first path segment resolved against `Dia/`, `Draoi/` and each app folder), then closed over local helper includes until stable. The script lives in `temp/` and is not committed. Feature 2 task 0 re-runs the classification (include graph only, no build) on the tree as it is on the day, so new test files since 2026-12-05 are placed by the same rules.
+
+## Close-out amendment (2026-12-05)
+
+Placement by includes was the starting rule; the migration found four kinds of coupling it cannot see, and each moved a test up one layer:
+
+1. **CoW-injected hosts.** `CoWTestAssetPaths.cpp` and similar files inject app asset paths at runtime. The 37 Draoi tests that read them, plus 3 more found by `test.path-literal`, went to `CoWTests` (see [draoi-cow-coupling.md](draoi-cow-coupling.md) for the recovery options).
+2. **Short-path app includes.** CluicheEditor and Baseline headers included through short paths. 15 Baseline-header tests and 5 Editor tests/fixtures went to `CluicheTests`.
+3. **Compiled-in app or Dia sources.** `DiaEntity/Testing/TestDescribedComponent.cpp` is the shared fixture definition, compiled into each exe that uses it (distinct object name in `DiaTests`). `PluginBrowserEditorPlugin.cpp` is compiled into `CluicheTests`.
+4. **Shared working-directory fixtures.** Fixed scratch folders collide when shards run in parallel. `GameScopedPluginFixtures`, `TestGameScopeDiscovery`, the FileDiscoverer test and `SchemaTempDirectory` are now per process or create their parents.
+
+Final counts (Debug, 4 shards): `DiaTests` 14,455, `DraoiTests` 341, `CoWTests` 3,494, `CluicheTests` 1,064; 19,366 unique names against the 19,360 baseline, 0 missing. The extra 6 are `DiaEntityIntegration.*`, which a duplicate `IntegrationTests.obj` name had silently dropped before the split (both `IntegrationTests.cpp` files now get their own object folder).
+
+Helper lifts done: `CellLayersPointerQueue.h` and `CellLayersHoverOverride.h` to `Dia/DiaCellLayers/Testing/`, `HistoryTestRig.h` to `Dia/DiaCellHistory/Testing/`, `ValueSchemaTestSupport.h` and `RampTestSupport.h` to `Dia/DiaValueSchema/Testing/`. `WeatherTestWorld.h` stays with the CoW weather tests, which live in `CoWTests`.
+
+One linker finding worth keeping: a component `.cpp` that does not see its field types' `serialize` overloads compiles a silent no-op `JsonReadArchive::ReadValue`, and the linker can pick that copy over a good one in another object. `ComponentMacros.h` now includes `DiaCoreSerializers.h` and `SpatialComponent.cpp` includes `DiaMathsSerializers.h`.

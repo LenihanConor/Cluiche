@@ -238,6 +238,8 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Draoi | **Draoi extraction** (all steps Done as of 2026-11-24; only the deferred layer rename remains; move to BACKLOG-HISTORY.md at next cleanup) | 2026-11-29 | All extraction steps Done 2026-11-24. Deferred Application-layer rename to Cluiche is recorded in draoi.md, not scheduled. |
 | Dia | DiaCLI follow-ups from the a4 weather-debug run | 2026-11-29 | Done: plan cell pipe parsing and precommit test-hygiene checks shipped. |
 | F-1 | Harness | 2026-11-29 | GDD design locked 2026-10-09 (DECISION-120); all pieces designed. |
+| diatestsuites | [spec](specs/) | 2026-12-05 | Marked done by `dia docs spec-done` |
+| Dia | **DiaTestSuites** (split GoogleTests into per-layer exes) | 2026-12-05 | Done 2026-12-05: four per-layer exes (DiaTests, DraoiTests, CoWTests, CluicheTests), --layer and filter routing, test.* arch rules, 19,366 tests |
 
 ---
 

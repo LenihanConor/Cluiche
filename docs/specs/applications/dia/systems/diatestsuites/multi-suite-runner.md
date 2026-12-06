@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md (Feature 1)
 **Status:** `Done` (2026-12-05)
-**Plan:** @docs/specs/applications/dia/systems/diatestsuites/multi-suite-runner.plan.md
+**Plan:** @docs/archive/plans/multi-suite-runner.plan.md
 **Depends on:** nothing. This lands first, while there is still one exe.
 
 ## Summary

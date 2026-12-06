@@ -1,9 +1,7 @@
 # Plan: DiaTestSuites (system)
 
 **Spec:** @docs/specs/applications/dia/systems/diatestsuites/diatestsuites.md
-**Status:** In Progress
-
-System-level tracker. Each row is a feature spec with its own plan; the detailed tasks live there. A feature is Done only when its own plan's final task is Done. Feature plans are written when each feature starts. Feature 1's plan exists now.
+**Status:** Done-level tracker. Each row is a feature spec with its own plan; the detailed tasks live there. A feature is Done only when its own plan's final task is Done. Feature plans are written when each feature starts. Feature 1's plan exists now.
 
 ## Build order
 
@@ -41,10 +39,10 @@ Decisions already made that must become rows when the Feature 2 plan is written 
 
 | # | Feature | Plan | Status | Model | Notes |
 |---|---------|------|--------|-------|-------|
-| 1 | Multi-suite runner and `--layer` | [multi-suite-runner.plan.md](multi-suite-runner.plan.md) | Not Started | sonnet | Python only; starts now |
-| 2 | Shared main and peel-off migration | written at start | Not Started | sonnet | Gate: vcxproj-touching work landed. Tasks 6-7 wait for F3 |
-| 3 | Dia-owned fixtures and contracts | written at start | Not Started | sonnet | After F2 task 5 |
-| 4 | Boundary enforcement | written at start | Not Started | sonnet | Tasks 1-4 after F1; task 5 (Dia-only proof) after F2 + F3 |
-| 5 | Filter auto-routing | written at start | Not Started | sonnet | After F2 task 2 |
-| 6 | Workflow text migration | written at start | Not Started | haiku | Last; memories updated by the main session |
+| 1 | Multi-suite runner and `--layer` | [multi-suite-runner.plan.md](multi-suite-runner.plan.md) | Done | sonnet | Python only; starts now; Merged; see multi-suite-runner.plan.md |
+| 2 | Shared main and peel-off migration | [peel-off-migration.plan.md](peel-off-migration.plan.md) | Done | sonnet | Gate: vcxproj-touching work landed. Tasks 6-7 wait for F3; peel-off-migration.plan.md rows 0-6 Done: 19366 tests, 0 missing |
+| 3 | Dia-owned fixtures and contracts | - | Done | sonnet | After F2 task 5; Deploy trimmed to the python dll, contracts moved to Dia/Tests/Contracts, scans already in CluicheTests by placement; Dia+Draoi pass with app folders absent |
+| 4 | Boundary enforcement | - | Done | sonnet | Tasks 1-4 after F1; task 5 (Dia-only proof) after F2 + F3; Six test.* rules; 0 findings on the real tree; Dia-only proof run 2026-12-05 |
+| 5 | Filter auto-routing | - | Done | sonnet | After F2 task 2; suite-index.json + router; a Draoi filter builds only DraoiTests (verified) |
+| 6 | Workflow text migration | - | Done | haiku | Last; memories updated by the main session; Guide table, diacli.md, CLAUDE.md, skills, cppcheck patterns, memories |
 | 7 | System close-out | — | Not Started | sonnet | Gap audit and edge tests across F1-F6; one full suite plus one Release full suite; `dia docs spec-done --archive-plan` |
