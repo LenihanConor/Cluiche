@@ -5,14 +5,14 @@
 **System plan:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.plan.md (row 2)
 
 **Start conditions.** Needs DraoiHexWorldWeather Feature 1 built (`WeatherFields`, `WeatherTerrain`) plus DraoiHexWorldWeather Feature 5's
-pure `DroughtDetector` and `StormDetector` and DraoiHexWorldWeather Feature 6's `ComputeWaterDistance` (this feature adds
+`DroughtDetector` and `StormDetector` (in `CoW/Shared/Weather/Debug/`, `CoW::Weather`; there is no `ComputeWaterDistance`, spec amendment 8; this feature adds
 one additive overload to it). No stage, module, bus, clock or real DraoiHexWorldWeather run is needed: this feature is
 **pure code** tested only with hand-built hex terrain and scripted traces. It can run in parallel with
 Feature 1 (different files; the vcxproj is shared and `dia docs vcxproj-add` is idempotent) and is the
 earliest part of WeatherTestbed that can start (the system plan says "Feature 2 first").
 
 **Cross-plan dependencies.**
-- Task 4 edits DraoiHexWorldWeather Feature 6's `ComputeWaterDistance` file (additive overload; it becomes a call into
+- (Amended 2026-12-06, spec amendment 8: Task 4 no longer edits any DraoiHexWorldWeather file; `ComputeDistance` is new standalone code.) Old text: Task 4 edited `ComputeWaterDistance` (it becomes a call into
   the new function). Flag in the DraoiHexWorldWeather Feature 6 plan so the two do not edit it concurrently. CoW code
   only, no Dia edit (AD-001 N/A).
 - Task 1 introduces `IWeatherTrace` and `ScriptedTrace`; Feature 3 (`RecordedTrace`) and Feature 4
@@ -91,7 +91,7 @@ each check task a table row. AC 5, 6, 7 and 15 are asserted once over the whole 
   days 0-363, `week = day / 7 + 1`.
 - `ComputeDistance(const WeatherTerrain&, SourcePredicate)` BFS over `HexTopology` with predicates
   `OceanOnly`, `AnyWater`, `MapEdge`; unreachable = a named sentinel excluded from bands. Odd/even
-  column hex tests; lakes/rivers are not `OceanOnly` sources. `ComputeWaterDistance` forwards to it.
+  column hex tests; lakes/rivers are not `OceanOnly` sources. Standalone: nothing forwards to it (spec amendment 8).
 - Aggregates: `MeanGlobal`, `MeanOverCells`, `MeanPerRegion`, `SnowCoveragePercent` (strictly
   `snowPack > 0.1`, DraoiHexWorldWeather's `kSnowCoverThreshold`). Tested against a reference naive double loop with
   bitwise comparison (`memcmp` on the double).
@@ -143,11 +143,11 @@ pointers valid for the process lifetime (amendment 6); a test compares the regis
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 0 | Create `WeatherTestbed/` folder and empty headers/sources for the files above, test files, `Testing/` folder; `dia docs vcxproj-add` each; confirm DraoiHexWorldWeather Feature 1 `WeatherFields`/`WeatherTerrain` and DraoiHexWorldWeather Feature 5/6 `DroughtDetector`, `StormDetector`, `ComputeWaterDistance` headers exist and note their paths | Project compiles with the new empty files | Not Started | haiku | Mechanical, TDD-exempt. If any DraoiHexWorldWeather header is missing, stop and mark blocked in the system plan |
+| 0 | Create `WeatherTestbed/` folder and empty headers/sources for the files above, test files, `Testing/` folder; `dia docs vcxproj-add` each; confirm DraoiHexWorldWeather Feature 1 `WeatherFields`/`WeatherTerrain` and DraoiHexWorldWeather Feature 5/6 `DroughtDetector`, `StormDetector`, `ComputeWaterDistance` headers exist and note their paths | Project compiles with the new empty files | Done | haiku | Mechanical, TDD-exempt. If any DraoiHexWorldWeather header is missing, stop and mark blocked in the system plan; Scaffolded 9 src + 3 test files, vcxproj wired, compiles. DroughtDetector/StormDetector live in CoW/Shared/Weather/Debug (CoW::Weather). ComputeWaterDistance not found by that name: task 4 must locate the real water-distance function (see Draoi/DraoiHexWorldTerrain/BiomeClimate.*) |
 | 1 | RED -> GREEN: `CheckTypes.h` (incl. `CheckInputs`, `CheckRequirements.needsComparison`, double `measured`/`threshold`), `WeatherTrace.h` (incl. `WorldInfo` fields per amendment 2), `Testing/ScriptedTrace.h` and tests for the builder itself (set/ramp/range, named cell sets, `Has` false only for removed layers/weeks, `Truncate`, `Perturb` by one ULP) | Builder returns exactly the scripted values and nothing else; foundation for AC 5-7, 14 | Not Started | sonnet | **ScriptedTrace first**: every later task depends on it. Keep the header stable once Done (Features 3-4 build on `IWeatherTrace`) |
 | 2 | RED -> GREEN: the table-driven harness `TestWeatherTestbedChecks.cpp` and its **meta test** (every registered id has a pass trace and a fail trace); `EvaluateWithGuards(const ICheck&, const CheckInputs&)` for requirements/Pending (including `needsComparison` with a null `comparison` giving `Pending`) and empty-band InvalidWorld with a stub check | AC 5 (harness), AC 6, AC 7, AC 15 (over the whole table) | Not Started | sonnet | Table rows carry an optional comparison-trace builder for two-trace checks. RED: the meta test fails with a deliberately row-less stub check. This is the mechanism that makes "add a check without a pass+fail trace" fail |
 | 3 | RED -> GREEN: `SeasonOfWeek` and the GameSpeedController agreement test (days 0-363) | AC 1 | Not Started | sonnet | The agreement test includes the real calendar header only through its public season API |
-| 4 | RED -> GREEN: `ComputeDistance` with `OceanOnly`/`AnyWater`/`MapEdge`; `ComputeWaterDistance` becomes a call into it and DraoiHexWorldWeather Feature 6's tests still pass | AC 2; run `WeatherDistance*` or DraoiHexWorldWeather's existing distance filter too | Not Started | sonnet | **Cross-plan: edits DraoiHexWorldWeather Feature 6 file** (additive, no behaviour change). Odd and even columns, sentinel for unreachable, lakes/rivers not ocean sources |
+| 4 | RED -> GREEN: `ComputeDistance` with `OceanOnly`/`AnyWater`/`MapEdge` as new standalone code (no `ComputeWaterDistance` exists; no Draoi edit) | AC 2; run `WeatherDistance*` | Not Started | sonnet | Spec amendment 8: no cross-plan edit. Odd and even columns, sentinel for unreachable, lakes/rivers not ocean sources |
 | 5 | RED -> GREEN: aggregates (global, per-region, snow coverage) | AC 3 | Not Started | sonnet | Bitwise-equal to a reference loop; strictly `> 0.1` boundary cases at 0.1 and next-float above |
 | 6 | RED -> GREEN: storm tracker (centroid, link, 1-week gap kept, 3-week gap new track, tie to lowest index) and dry-spell helper over `DroughtDetector` | AC 4 | Not Started | sonnet | Uses DraoiHexWorldWeather's `StormDetector` (pressure < 0.3) and `DroughtDetector` (0.02) unchanged; consecutive-dry-week counter is the new code |
 | 7 | RED -> GREEN: Test 1 checks `t1.moisture_monotonic`, `t1.precip_weeks`, three default band means | AC 5 (T1), AC 6 (empty band), AC 8 (each failing order reported) | Not Started | sonnet | Bands: ocean = distance 0 from ocean, coast = land at 1-2, inland >= 8 |

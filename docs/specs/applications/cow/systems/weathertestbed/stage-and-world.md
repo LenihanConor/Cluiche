@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 1)
 **Status:** Approved (2026-11-16)
-**Depends on:** DraoiHexWorldWeather Features 1–6 built (the module, the debug surface, `ComputeWaterDistance` from Feature 6, `PrevailingDirection` from Feature 5's exports); World Step Features 1–3 and its `SetDeferred` amendment below; World Generation Features 1 and 8 (built); DiaCellLayers, DiaCellHistory, GameSpeedController, CoWTestbedHost (debug menu and debug host), DiaAutomation (all built). **Soft:** CoW-Shared `HistoryDriverModule` (FullWorldTestbed Feature 1; the history, timeline and step-back parts are gated on it) and DraoiHexWorldAssetBundle's session hint (Feature 2 of DraoiHexWorldAssetBundle; the launch-out part is gated on it).
+**Depends on:** DraoiHexWorldWeather Features 1–6 built (the module, the debug surface, distance via DiaPathfinding's `HexNeighbours` (no `ComputeWaterDistance` exists; weather-checks amendment 8), `PrevailingDirection` from Feature 5's exports); World Step Features 1–3 and its `SetDeferred` amendment below; World Generation Features 1 and 8 (built); DiaCellLayers, DiaCellHistory, GameSpeedController, CoWTestbedHost (debug menu and debug host), DiaAutomation (all built). **Soft:** CoW-Shared `HistoryDriverModule` (FullWorldTestbed Feature 1; the history, timeline and step-back parts are gated on it) and DraoiHexWorldAssetBundle's session hint (Feature 2 of DraoiHexWorldAssetBundle; the launch-out part is gated on it).
 **Consumed by:** WeatherTestbed Features 2–5 (the checks, runner, scenarios and graphs all attach to this stage), FullWorldTestbed's launch-outs.
 
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -91,7 +91,7 @@ The preset names and seeds are filled in by the **world scout** task: a small pu
 | `lowlands_downstream` | at least `minLowlandCells` (default 20) cells below elevation 0.4 within 8 steps downwind of the ridge |
 | `interior_far_from_water` | at least `minInteriorCells` (default 30) cells at distance ≥ 8 from any water cell |
 
-Distance comes from DraoiHexWorldWeather Feature 6's `ComputeWaterDistance`. Each precheck returns pass/fail plus its **measured value and margin**, so a world that barely passes is visible. Prechecks run on `WorldGenerationComplete` and are cached with the world revision.
+Distance comes from the weather-checks `ComputeDistance` helper (new standalone code over DiaPathfinding's `HexNeighbours`; weather-checks amendment 8). Each precheck returns pass/fail plus its **measured value and margin**, so a world that barely passes is visible. Prechecks run on `WorldGenerationComplete` and are cached with the world revision.
 
 ### `WeatherTestbedModule`
 
