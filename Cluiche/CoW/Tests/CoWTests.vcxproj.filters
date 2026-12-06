@@ -772,5 +772,8 @@
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
     <ClCompile Include="TestWeatherTestbedManifest.cpp" />
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

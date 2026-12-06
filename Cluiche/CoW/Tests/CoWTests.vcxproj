@@ -389,8 +389,10 @@
     <ClCompile Include="Draoi\TestCoWWeatherShipped.cpp" />
     <ClCompile Include="Weather\TestS25Helpers.cpp" />
     <ClCompile Include="Weather\TestS25Checks.cpp" />
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.cpp" />
     <ClCompile Include="Weather\TestS25Baseline.cpp" />
     <ClCompile Include="TestWeatherTestbedManifest.cpp" />
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
