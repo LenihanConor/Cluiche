@@ -1,5 +1,6 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC7, default file paths)
 // WorldFiles: name validation, atomic writes, out/deployed lookup, size caps, round trip through a real file.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldFiles.h>
 #include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
@@ -26,7 +27,7 @@ protected:
     void SetUp() override
     {
         static std::atomic<int> counter{ 0 };
-        mRoot = fs::temp_directory_path() / ("cow_worldfiles_test_" + std::to_string(counter.fetch_add(1)) + "_" +
+        mRoot = Dia::Testing::TempDir() / ("cow_worldfiles_test_" + std::to_string(counter.fetch_add(1)) + "_" +
                                               std::to_string(static_cast<unsigned long long>(::testing::UnitTest::GetInstance()->random_seed())) +
                                               std::to_string(reinterpret_cast<uintptr_t>(this) & 0xFFFF));
         std::error_code ec;

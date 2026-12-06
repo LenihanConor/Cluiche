@@ -1,6 +1,7 @@
 // cow.worldgen.* terrain-slice commands, hosted by CoW::WorldGenerationModule on the SimPU.
 // Real round trip: Main-side shim with a real DebugServer -> SimQueryRequest EventStream -> SimQueryHostModule (SimPU)
 // -> handler -> SimQueryReply EventStream -> shim. Harness adapted from TestCellLayersIntegrationStreams.cpp.
+#include <TestPaths.h>
 #include <Shared/CoWNodeKinds.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
@@ -651,7 +652,7 @@ TEST(WorldGenCommands, ParamsSaveDefaultsWritesTheSidecarFileWhenThePathIsTheSou
 	h.Pump(3);
 
 	std::error_code ec;
-	const std::filesystem::path tmp = std::filesystem::temp_directory_path(ec) / "cow_wg_params_sidecar_test.json";
+	const std::filesystem::path tmp = Dia::Testing::TempDir() / "cow_wg_params_sidecar_test.json";
 	const std::string original = gWg->GetRulesSidecarText();
 	{
 		std::ofstream out(tmp, std::ios::binary);
@@ -714,7 +715,7 @@ TEST(WorldGenCommands, ParamsSaveDefaultsAlsoWritesTheSourceAssetWhenItResolves)
 
 	// tmp/src mirrors the repo: Cluiche/Assets/CoW/<source layout> and Cluiche/bin/<deployed layout> (different layout).
 	std::error_code ec;
-	const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "cow_wg_params_src_tree_test";
+	const std::filesystem::path root = Dia::Testing::TempDir() / "cow_wg_params_src_tree_test";
 	std::filesystem::remove_all(root, ec);
 	const std::filesystem::path src = root / "src" / "Cluiche" / "Assets" / "CoW" / "Global" / "WorldGen" / "Rules" / "terrain_rules.schema.json";
 	const std::filesystem::path bin = root / "src" / "Cluiche" / "bin" / "CoW" / "Debug" / "x64" / "assets" / "global" / "misc" / "terrain_rules.schema.json";
@@ -745,7 +746,7 @@ TEST(WorldGenCommands, ParamsSaveDefaultsWritesOnlyTheLoadedFileWhenNoSourceTree
 	h.Pump(3);
 
 	std::error_code ec;
-	const std::filesystem::path root = std::filesystem::temp_directory_path(ec) / "cow_wg_params_no_src_tree_test";
+	const std::filesystem::path root = Dia::Testing::TempDir() / "cow_wg_params_no_src_tree_test";
 	std::filesystem::remove_all(root, ec);
 	const std::filesystem::path bin = root / "bin" / "assets" / "global" / "misc" / "terrain_rules.schema.json";
 	const std::filesystem::path stray = root / "elsewhere" / "terrain_rules.schema.json";   // not under Cluiche/Assets/CoW
@@ -892,7 +893,7 @@ TEST(WorldGenCommands, PresetLoadAndSaveRoundTrip)
 {
 	const std::string presets = FindShippedPresetDir();
 	ASSERT_FALSE(presets.empty());
-	const std::filesystem::path out = std::filesystem::temp_directory_path() / "WorldGenCommandsOut";
+	const std::filesystem::path out = Dia::Testing::TempDir() / "WorldGenCommandsOut";
 	std::error_code ec;
 	std::filesystem::remove_all(out, ec);
 	Harness h("{\"presets_dir\":\"" + presets + "\",\"out_presets_dir\":\"" + out.generic_string() + "\"}");
@@ -1246,7 +1247,7 @@ namespace
 		WorldsDir()
 		{
 			static int counter = 0;
-			path = std::filesystem::temp_directory_path() / ("cow_cmd_worlds_" + std::to_string(++counter) + "_" +
+			path = Dia::Testing::TempDir() / ("cow_cmd_worlds_" + std::to_string(++counter) + "_" +
 				std::to_string(reinterpret_cast<uintptr_t>(this) & 0xFFFFFF));
 			std::error_code ec;
 			std::filesystem::remove_all(path, ec);

@@ -1,5 +1,6 @@
 // A4 WeatherModule Task 1: AC 3 (stage id `weather` registered in DoStart, unregistered in DoStop) and the
 // WeatherUpdated message round trip. The module is driven headless through its test seam.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #include <atomic>
@@ -258,7 +259,7 @@ struct LogCapture
 
 std::filesystem::path WriteTemp(const char* name, const std::string& text)
 {
-    const std::filesystem::path path = std::filesystem::temp_directory_path() / name;
+    const std::filesystem::path path = Dia::Testing::TempDir() / name;
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << text;
     return path;

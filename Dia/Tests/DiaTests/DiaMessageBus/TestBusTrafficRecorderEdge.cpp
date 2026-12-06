@@ -7,6 +7,7 @@
 // Not covered: mid-run write failure (no portable, deterministic way to force an
 // fwrite failure without OS-specific quota/handle tricks).
 
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <vector>
 #include <string>
@@ -56,7 +57,7 @@ namespace Dia::MessageBus::Testing {
         using Rec = BusTrafficFileReader::Record;
 
         std::string EdgeTempPath(const char* name) {
-            return (std::filesystem::temp_directory_path() / name).string();
+            return (Dia::Testing::TempDir() / name).string();
         }
 
         struct EdgeTempFile {

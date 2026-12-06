@@ -46,4 +46,17 @@ namespace Dia::Testing
     {
         return RepoRoot() / std::filesystem::path(relative);
     }
+
+    const std::filesystem::path& TempDir()
+    {
+        static const std::filesystem::path sDir = []
+        {
+            std::error_code ec;
+            std::filesystem::path p = std::filesystem::temp_directory_path(ec) /
+                ("dia_tests_" + std::to_string(static_cast<unsigned long>(GetCurrentProcessId())));
+            std::filesystem::create_directories(p, ec);
+            return p;
+        }();
+        return sDir;
+    }
 }

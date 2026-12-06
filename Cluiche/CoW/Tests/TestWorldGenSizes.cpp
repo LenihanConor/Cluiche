@@ -5,6 +5,7 @@
 // pipeline acceptance (shape, biomes, 10..16 contiguous regions, layout validation), export/import round trip,
 // Small -> Standard -> Large -> Small switching, and the 12 KB compact debug-domain state.
 // Large is SLOW_ (run with --all). Acceptance misses are reported with numbers, not tuned.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DiaMaths/Core/RandomStream.h>   // before the module header: windows.h defines min/max macros
@@ -163,7 +164,7 @@ namespace
 
     WorldStructure RoundTrip(WorldGenSession& a, const std::string& name, bool& ok, std::string& seedAndSize)
     {
-        const fs::path dir = fs::temp_directory_path() / ("WorldGenSizesRoundTrip_" + name);   // unique per case: shards run concurrently
+        const fs::path dir = Dia::Testing::TempDir() / ("WorldGenSizesRoundTrip_" + name);   // unique per case: shards run concurrently
         std::error_code ec;
         fs::create_directories(dir, ec);
         TestSession out;

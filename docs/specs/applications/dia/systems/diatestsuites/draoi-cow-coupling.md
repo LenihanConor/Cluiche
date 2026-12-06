@@ -56,3 +56,8 @@ My view: Draoi's logic tests should not need a game's data, and shipped-data che
 3. **Leave C and D as a backlog row** ("Draoi-owned test datasets"), to be scheduled when Draoi gets its second consumer or a Draoi change needs to be tested without CoW's data. Not worth doing speculatively (the layer rule says no extraction without a credible second consumer).
 
 I have not tried B. The 611/145 split comes from scanning the sources, not from running them under `DraoiTests`.
+
+
+## Decision (2026-12-05)
+
+Option B was rejected: its host file would put `Cluiche/Assets/CoW` path literals in `DraoiTests` and break `--layer draoi` without CoW data. Option D is chosen, with the existing CoW-config tests kept in `CoWTests` to check CoW's shipped data and constants. Tracked as a backlog system row.

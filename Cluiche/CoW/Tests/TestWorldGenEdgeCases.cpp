@@ -1,6 +1,7 @@
 // Exhaustive-test pass for the S-1 world generation module (Task 6): edge cases and hostile inputs for
 // WorldGenSession (Set, SetSize, Regenerate, Presets, Layers, Cell) and a few module-level scenarios.
 // Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set: terrain slice)
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
@@ -87,7 +88,7 @@ public:
     TempDir()
     {
         static int counter = 0;
-        mPath = std::filesystem::temp_directory_path() / ("cow_wgedge_test_" + std::to_string(++counter) + "_" +
+        mPath = Dia::Testing::TempDir() / ("cow_wgedge_test_" + std::to_string(++counter) + "_" +
                 std::to_string(reinterpret_cast<uintptr_t>(this)));
         std::error_code ec;
         std::filesystem::remove_all(mPath, ec);

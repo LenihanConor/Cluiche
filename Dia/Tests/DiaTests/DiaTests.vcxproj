@@ -325,7 +325,9 @@
     <!-- DiaApplicationFlowEditor V2 Tests -->
     <ClCompile Include="DiaApplicationFlowEditor\IntegrationTestApplicationFlowEditorPlugin.cpp" />
     <ClCompile Include="DiaApplicationFlowEditor\TestManifestEditorState.cpp" />
-    <ClCompile Include="DiaApplicationFlowEditor\TestCommandHistory.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommandHistory.cpp">
+      <ObjectFileName>$(IntDir)DiaApplicationFlowEditor\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaApplicationFlowEditor\TestTypeDiscoveryService.cpp" />
     <ClCompile Include="DiaApplicationFlowEditor\TestManifestLoader.cpp" />
     <ClCompile Include="DiaApplicationFlowEditor\TestManifestSaver.cpp" />
@@ -344,7 +346,9 @@
     <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\GameConnectionEditorPlugin.cpp" />
     <ClCompile Include="Editor\TestEditorPluginRegistry.cpp" />
     <ClCompile Include="Editor\TestEditorPluginRegistryGameScope.cpp" />
-    <ClCompile Include="Editor\TestCommandHistory.cpp" />
+    <ClCompile Include="Editor\TestCommandHistory.cpp">
+      <ObjectFileName>$(IntDir)Editor\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Editor\TestEditorModel.cpp" />
     <ClCompile Include="Editor\TestEditorModelDiagame.cpp" />
     <ClCompile Include="Editor\TestGameConnectionManager.cpp" />
@@ -387,7 +391,9 @@
     <ClCompile Include="Geometry3D\TestSpatialGrid3DStress.cpp" />
     <ClCompile Include="Geometry3D\TestIntersectionTestsEdge.cpp" />
     <ClCompile Include="Geometry3D\TestSpatialGrid3D.cpp" />
-    <ClCompile Include="Geometry3D\TestIntersectionTests.cpp" />
+    <ClCompile Include="Geometry3D\TestIntersectionTests.cpp">
+      <ObjectFileName>$(IntDir)Geometry3D\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Geometry3D\TestAABB.cpp" />
     <ClCompile Include="Geometry3D\TestOOBB.cpp" />
     <ClCompile Include="Geometry3D\TestSphere.cpp" />
@@ -406,7 +412,9 @@
     <ClCompile Include="DiaLighting2D\TestLightRegistry.cpp" />
     <!-- DiaLighting3D -->
     <ClCompile Include="DiaLighting3D\TestLightRegistry3D.cpp" />
-    <ClCompile Include="DiaLighting3D\TestBehaviours3D.cpp" />
+    <ClCompile Include="DiaLighting3D\TestBehaviours3D.cpp">
+      <ObjectFileName>$(IntDir)DiaLighting3D\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaLighting3D\TestLightWidgetsDrawer.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </ClCompile>
@@ -417,7 +425,9 @@
     <ClCompile Include="DiaCamera3D\TestCamera3D.cpp" />
     <ClCompile Include="DiaCamera3D\TestCameraRegistry3D.cpp" />
     <ClCompile Include="DiaCamera3D\TestCameraBehaviourRegistry3D.cpp" />
-    <ClCompile Include="DiaCamera3D\TestBehaviours3D.cpp" />
+    <ClCompile Include="DiaCamera3D\TestBehaviours3D.cpp">
+      <ObjectFileName>$(IntDir)DiaCamera3D\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaCamera3D\TestCameraRegistryHealth3D.cpp" />
     <!-- DiaScene2D -->
     <ClCompile Include="DiaScene2D\TestScene2DFormat.cpp" />
@@ -428,7 +438,9 @@
     <ClCompile Include="Geometry2D\TestSpatialGridSerializer.cpp" />
     <ClCompile Include="Geometry2D\TestShapePrimitives.cpp" />
 
-    <ClCompile Include="Geometry2D\TestIntersectionTests.cpp" />
+    <ClCompile Include="Geometry2D\TestIntersectionTests.cpp">
+      <ObjectFileName>$(IntDir)Geometry2D\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Geometry2D\TestIntersectionInvariants.cpp" />
     <ClCompile Include="Geometry2D\TestGeometry2DTransform.cpp" />
     <ClCompile Include="Geometry2D\TestSpatialGrid.cpp" />
@@ -505,7 +517,9 @@
     <ClCompile Include="DiaEntity\DataFlowContractTests.cpp" />
     <!-- DiaEntitySpatial -->
     <ClCompile Include="DiaEntitySpatial\TestDiaEntitySpatial.cpp" />
-    <ClCompile Include="DiaEntitySpatial\TestEntitySpatialVisualDebugger.cpp" />
+    <ClCompile Include="DiaEntitySpatial\TestEntitySpatialVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaEntitySpatial\</ObjectFileName>
+    </ClCompile>
     <!-- DiaObservation -->
     <ClCompile Include="DiaObservation\Log\TestLogLevel.cpp" />
     <ClCompile Include="DiaObservation\Log\TestThreadLogBuffer.cpp" />
@@ -756,7 +770,9 @@
     <ClCompile Include="DiaScalarField\TestScalarFieldTestHelpers.cpp" />
     <ClCompile Include="DiaScalarField\TestScalarFieldObservation.cpp" />
     <ClCompile Include="DiaScalarField\TestScalarFieldEdgeCases.cpp" />
-    <ClCompile Include="DiaScalarField\TestScalarFieldVisualDebugger.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaScalarField\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaScalarField\TestDiaScalarFieldAdapter.cpp" />
     <!-- DiaSteering -->
     <ClCompile Include="DiaSteering\TestSteeringBehaviours.cpp" />
@@ -926,7 +942,9 @@
     <ClCompile Include="DiaAPI\TestCommandInfoParamsEdge.cpp" />
     <ClCompile Include="DiaAPI\TestEditorActionParamJsonEdge.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestPaletteArgsEdge.cpp" />
-    <ClCompile Include="DiaEntity\TestDescribedComponent.cpp" />
+    <ClCompile Include="DiaEntity\TestDescribedComponent.cpp">
+      <ObjectFileName>$(IntDir)DiaEntity\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaEntity\TestComponentDescribe.cpp" />
     <ClCompile Include="DiaValueSchema\TestComponentFieldCollector.cpp" />
     <ClCompile Include="DiaValueSchema\TestComponentFieldWiring.cpp" />

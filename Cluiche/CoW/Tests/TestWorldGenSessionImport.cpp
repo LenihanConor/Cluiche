@@ -1,6 +1,7 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC2, AC4, SD-S1-009),
 //       biome-classification.md (AC14), regions-and-sites.md (AC11 session side, AC14), worldgenerationpipeline.md (Test 3)
 // WorldGenSession export/import: files, the locked-import contract, regeneration from provenance.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
@@ -41,7 +42,7 @@ protected:
     void SetUp() override
     {
         static std::atomic<int> counter{ 0 };
-        mRoot = fs::temp_directory_path() / ("cow_sessionimport_test_" + std::to_string(counter.fetch_add(1)) + "_" +
+        mRoot = Dia::Testing::TempDir() / ("cow_sessionimport_test_" + std::to_string(counter.fetch_add(1)) + "_" +
                                               std::to_string(reinterpret_cast<uintptr_t>(this) & 0xFFFFFF));
         std::error_code ec;
         fs::remove_all(mRoot, ec);

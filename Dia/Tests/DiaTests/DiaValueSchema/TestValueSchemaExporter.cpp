@@ -1,3 +1,4 @@
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DiaValueSchema/ValueSchemaExporter.h>
 #include <DiaValueSchema/ValueSchemaQuery.h>
@@ -245,7 +246,7 @@ TEST(ValueSchemaExporter, EmptyRegistryGivesValidEmptyArrays)
 
 TEST(ValueSchemaExporter, WriteFileWritesAtomicallyAndRoundTrips)
 {
-	const std::filesystem::path dir = std::filesystem::temp_directory_path() / "vs_export_test";
+	const std::filesystem::path dir = Dia::Testing::TempDir() / "vs_export_test";
 	std::filesystem::create_directories(dir);
 	const std::string path = (dir / "export.json").string();
 	Json::Value v(Json::objectValue);

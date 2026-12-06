@@ -1,5 +1,6 @@
 // Integration tests for CoW::WorldGenerationModule inside a real Application:
 // MessageBusHostModule + RandomStreamModule + WorldGenerationModule on a 30 Hz SimPU.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
@@ -919,7 +920,7 @@ struct AliasedSidecar
     AliasedSidecar(const char* aliasName, bool writeFile, bool registerAlias)
         : alias(aliasName)
     {
-        path = (std::filesystem::temp_directory_path() / (std::string(aliasName) + ".json")).generic_string();
+        path = (Dia::Testing::TempDir() / (std::string(aliasName) + ".json")).generic_string();
         if (writeFile)
         {
             std::ofstream out(path, std::ios::binary);

@@ -1,4 +1,5 @@
 // CellLayerGolden: per-layer hash goldens with a readable diff report (Testing/ helper shipped with DiaCellLayers).
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DiaCellLayers/Testing/CellLayerGolden.h>
 
@@ -24,7 +25,7 @@ namespace
         TempDir()
         {
             static int counter = 0;
-            path = fs::temp_directory_path() / ("CellLayerGoldenTest_" + std::to_string(_getpid()) + "_" + std::to_string(++counter));
+            path = Dia::Testing::TempDir() / ("CellLayerGoldenTest_" + std::to_string(_getpid()) + "_" + std::to_string(++counter));
             fs::remove_all(path);
             fs::create_directories(path);
         }

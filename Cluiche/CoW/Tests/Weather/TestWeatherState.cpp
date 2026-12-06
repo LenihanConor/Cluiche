@@ -1,6 +1,7 @@
 // A4 weather-debug Feature 5, task 18: the StateReplace apply branch and the logic behind `cow.weather.state`
 // export / import (AC 16). Export writes a cow.weather_state file; import validates it fully and only then queues a
 // replacement that the next Capture applies (reseed, then restore the saved committed state).
+#include <TestPaths.h>
 #include "WeatherParamTestKit.h"
 
 #include <cstdio>
@@ -73,7 +74,7 @@ protected:
         ASSERT_TRUE(CoW::Weather::ResolveWeatherSaveFields(layers, fields, serr)) << serr.field.AsCStr();
         spec = CoW::Weather::WeatherSaveRecordSpec(fields);
         static int counter = 0;
-        dir = fs::temp_directory_path() / ("cow_weather_state_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
+        dir = Dia::Testing::TempDir() / ("cow_weather_state_test_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
         fs::remove_all(dir);
         SpinUp(1);
         ASSERT_TRUE(stage.IsReadyForRevision(1));

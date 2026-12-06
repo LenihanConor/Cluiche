@@ -1,6 +1,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Perf Inspector A4b (AA9): PerfSummaryAccumulator, serialiser, writer.
 ////////////////////////////////////////////////////////////////////////////////
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DiaObservation/Profile/PerfSummary.h>
 #include <DiaObservation/Profile/UnitTimingTable.h>
@@ -51,7 +52,7 @@ namespace {
 
     std::filesystem::path TempDir(const char* leaf)
     {
-        auto p = std::filesystem::temp_directory_path() / (std::string("perfsummary_") + leaf);
+        auto p = Dia::Testing::TempDir() / (std::string("perfsummary_") + leaf);
         std::filesystem::remove_all(p);
         std::filesystem::create_directories(p);
         return p;

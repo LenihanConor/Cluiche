@@ -1,3 +1,4 @@
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #include <Modules/StageCatalogueModule.h>
@@ -35,7 +36,7 @@ struct TempDir {
         static int counter = 0;
         std::ostringstream n;
         n << "StageCatModuleTest_" << DIA_TEST_PID << "_" << std::chrono::steady_clock::now().time_since_epoch().count() << "_" << counter++;
-        path = fs::temp_directory_path() / n.str();
+        path = Dia::Testing::TempDir() / n.str();
         fs::create_directories(path);
     }
     ~TempDir() { std::error_code ec; fs::remove_all(path, ec); }

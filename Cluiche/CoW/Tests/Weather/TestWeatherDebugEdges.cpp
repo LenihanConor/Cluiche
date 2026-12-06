@@ -1,6 +1,7 @@
 // A4 weather-debug Feature 5, task 24: gap audit and edge cases. Only what the AC coverage matrix showed as missing or
 // partial, plus the degenerate-input edges (empty and one-cell grids, hex-adjacency corners, window limits, off-by-one
 // cells, commands before the first world, a full queue that drains). Existing tests are not repeated.
+#include <TestPaths.h>
 #include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include <Modules/Weather/WeatherMessages.h>
 #include <Modules/WorldGen/WorldGenerationMessages.h>
@@ -568,7 +569,7 @@ protected:
         ASSERT_TRUE(CoW::Weather::ResolveWeatherSaveFields(layers, fields, serr)) << serr.field.AsCStr();
         spec = CoW::Weather::WeatherSaveRecordSpec(fields);
         static int counter = 0;
-        dir = fs::temp_directory_path() / ("cow_weather_edges_state_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
+        dir = Dia::Testing::TempDir() / ("cow_weather_edges_state_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
         fs::remove_all(dir);
         SpinUp(1);
         ASSERT_TRUE(stage.IsReadyForRevision(1));

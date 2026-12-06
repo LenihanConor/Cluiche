@@ -26,7 +26,7 @@ TEST(TestPaths, FindRepoRootFromWalksUpToPipelineToml)
 
 TEST(TestPaths, FindRepoRootFromReturnsEmptyWhenNoMarkerExists)
 {
-    const fs::path tmp = fs::temp_directory_path() / "dia_testpaths_no_marker";
+    const fs::path tmp = Dia::Testing::TempDir() / "dia_testpaths_no_marker";
     fs::create_directories(tmp);
     // temp may itself sit under a repo with a pipeline.toml only in pathological setups; skip then.
     if (fs::exists(tmp.parent_path() / "pipeline.toml"))

@@ -3,6 +3,7 @@
 // GoogleTest suite - ManifestComposerV2 reads launch presets from .diastage
 // (launch-presets spec AC 4).
 ////////////////////////////////////////////////////////////////////////////////
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <DiaApplicationFlow/Manifest/ManifestComposerV2.h>
@@ -37,7 +38,7 @@ protected:
 
     void SetUp() override
     {
-        mDir = std::filesystem::temp_directory_path() /
+        mDir = Dia::Testing::TempDir() /
                (std::string("ComposerPresets_") + ::testing::UnitTest::GetInstance()->current_test_info()->name());
         std::filesystem::remove_all(mDir);
         std::filesystem::create_directories(mDir);

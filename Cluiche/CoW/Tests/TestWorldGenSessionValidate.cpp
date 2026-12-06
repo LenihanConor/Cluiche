@@ -2,6 +2,7 @@
 //       worldgen-panel-rest.plan.md (task 1)
 // WorldGenSession command/query gaps for the panel: validate, fuller report evidence, worlds listing, status
 // unavailableLayers, import line/column errors.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
@@ -38,7 +39,7 @@ protected:
     void SetUp() override
     {
         static std::atomic<int> counter{ 0 };
-        mRoot = fs::temp_directory_path() / ("cow_sessionvalidate_test_" + std::to_string(counter.fetch_add(1)) + "_" +
+        mRoot = Dia::Testing::TempDir() / ("cow_sessionvalidate_test_" + std::to_string(counter.fetch_add(1)) + "_" +
                                               std::to_string(reinterpret_cast<uintptr_t>(this) & 0xFFFFFF));
         std::error_code ec;
         fs::remove_all(mRoot, ec);

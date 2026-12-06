@@ -1,5 +1,6 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/json-export-import.md (AC6 speed, AC7 default path, limits)
 // Exhaustive pass for Feature 4: speed, sweeps over the shipped presets, size guards and boundary worlds.
+#include <TestPaths.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
@@ -110,7 +111,7 @@ TEST(WorldJsonPerf, FileRoundTripOfASmallWorldIsFast)
 {
     TestSession s;
     Generate(s, "", 2);
-    const fs::path dir = fs::temp_directory_path() / "cow_json_perf_test";
+    const fs::path dir = Dia::Testing::TempDir() / "cow_json_perf_test";
     std::error_code ec;
     fs::remove_all(dir, ec);
     s.SetWorldDirectories("", dir.string());
@@ -367,7 +368,7 @@ TEST(SLOW_WorldJsonSweep, EveryShippedPresetTwentySeedsRoundTripsByteForByte)
 TEST(SLOW_WorldJsonSweep, ProvenanceRegeneratesTheExactWorldForEveryPreset)
 {
     ASSERT_FALSE(FindShippedPresetDir().empty());
-    const fs::path dir = fs::temp_directory_path() / "cow_json_sweep_provenance";
+    const fs::path dir = Dia::Testing::TempDir() / "cow_json_sweep_provenance";
     std::error_code ec;
     fs::remove_all(dir, ec);
     for (const char* preset : { "continental", "archipelago", "highlands" })

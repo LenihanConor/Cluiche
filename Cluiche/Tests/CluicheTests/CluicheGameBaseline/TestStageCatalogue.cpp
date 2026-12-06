@@ -1,3 +1,4 @@
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #include <Modules/StageCatalogueLoader.h>
@@ -91,7 +92,7 @@ TEST(StageCatalogueLoader, EntryPathsAndUnimportedStage) {
 }
 
 TEST(StageCatalogueLoader, ImportFoundByUniqueFileNameWhenPathDiffers) {
-    const fs::path tmp = fs::temp_directory_path() / "StageCatalogueFallbackTest";
+    const fs::path tmp = Dia::Testing::TempDir() / "StageCatalogueFallbackTest";
     std::error_code ec;
     fs::remove_all(tmp, ec);
     CopyDir(Fixtures() / "basic", tmp);
@@ -107,7 +108,7 @@ TEST(StageCatalogueLoader, ImportFoundByUniqueFileNameWhenPathDiffers) {
 }
 
 TEST(StageCatalogueLoader, MissingImportedStageIsMalformed) {
-    const fs::path tmp = fs::temp_directory_path() / "StageCatalogueMissingStageTest";
+    const fs::path tmp = Dia::Testing::TempDir() / "StageCatalogueMissingStageTest";
     std::error_code ec;
     fs::remove_all(tmp, ec);
     CopyDir(Fixtures() / "basic", tmp);

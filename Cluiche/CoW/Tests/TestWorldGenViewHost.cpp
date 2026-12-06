@@ -1,5 +1,6 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (task 7)
 // WorldGenViewHost over fakes: in-process CellLayerRegistry + CellFieldRegistry, FakeMirrorRegistrar, FakeDebugDraw, port lambdas.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
@@ -1567,7 +1568,7 @@ TEST(WorldGenViewHost, LongProofPathsNeverStarveTheViolationMarksAndTruncationIs
 TEST(WorldGenViewHost, ImportedWorldHasNoEvidenceAndSaysSo)
 {
     Rig r;
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cow_view_host_import";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "cow_view_host_import";
     SetWorldDir(r, dir);
     ASSERT_TRUE(r.host->Build());
     ASSERT_TRUE(r.session.ExportWorld(Obj("name", "w"))["success"].asBool());
@@ -1585,7 +1586,7 @@ TEST(WorldGenViewHost, ImportedWorldHasNoEvidenceAndSaysSo)
 TEST(WorldGenViewHost, DrawerToggleStateAndExpandedGuaranteeSurviveRegenerateSizeChangeAndImport)
 {
     Rig r;
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cow_view_host_persist";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "cow_view_host_persist";
     SetWorldDir(r, dir);
     ASSERT_TRUE(r.host->Build());
     const uint32_t hearthNexus = Dia::Core::StringCRC("CoW.Guarantee.HearthNexus").Value();

@@ -1,3 +1,4 @@
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DiaValueSchema/DescribeMode.h>
 #include <DiaValueSchema/ValueSchemaExporter.h>
@@ -33,7 +34,7 @@ namespace
 			ValueInfo side = MakeValueInfo("cow.params", "rate", ValueKind::Parameter, "Global\\X/x.schema.json");
 			ASSERT_EQ(RegisterResult::Ok, mRamps.mSchema.Register(side));
 			mRamps.Finish();
-			mPath = (std::filesystem::temp_directory_path() / "vs_describe_mode_test.json").string();
+			mPath = (Dia::Testing::TempDir() / "vs_describe_mode_test.json").string();
 			std::remove(mPath.c_str());
 			DescribeSession::Reset();
 		}

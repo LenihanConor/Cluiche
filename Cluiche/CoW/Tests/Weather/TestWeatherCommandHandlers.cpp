@@ -1,6 +1,7 @@
 // A4 weather-debug Feature 5, task 15a (nine names since weather-influence Task 20): the sim-hosted cow.weather.* names (AC 12) and the handlers behind them
 // (AC 13, 14, 15, 19, load_preset). Registration runs over a capturing host (it validates the help through the real
 // CopyHelp and keeps the handlers); the handlers run over the real stage (hand-built 8x6 world, manual spin-up).
+#include <TestPaths.h>
 #include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include <Modules/Weather/WeatherMessages.h>
 #include <Modules/WorldGen/WorldGenerationMessages.h>
@@ -493,7 +494,7 @@ protected:
         ASSERT_TRUE(CoW::Weather::ResolveWeatherSaveFields(layers, fields, serr)) << serr.field.AsCStr();
         spec = CoW::Weather::WeatherSaveRecordSpec(fields);
         static int counter = 0;
-        dir = fs::temp_directory_path() / ("cow_weather_cmd_state_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
+        dir = Dia::Testing::TempDir() / ("cow_weather_cmd_state_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + "_" + std::to_string(counter++));
         cmds->SetStateDirectory(dir.string());
         cmds->SetRecordSpecSource([this]() { return &spec; });
     }

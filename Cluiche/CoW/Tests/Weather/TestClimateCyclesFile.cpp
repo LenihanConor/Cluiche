@@ -1,4 +1,5 @@
 // A4 Climate Cycles, cycle file loading and validation (climate-cycles.md AC 1, 2, 3, 5).
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
@@ -330,7 +331,7 @@ TEST(ClimateCyclesFile, ShippedFilesLoadFromDisk)
 
 TEST(ClimateCyclesFile, MalformedJsonOnDiskIsInvalidWithNoCycles)
 {
-    const std::filesystem::path p = std::filesystem::temp_directory_path() / "climate_cycles_bad_test.json";
+    const std::filesystem::path p = Dia::Testing::TempDir() / "climate_cycles_bad_test.json";
     { std::ofstream out(p, std::ios::binary); out << "{ not json"; }
     ClimateCycleSet set = DefaultCycles();
     ClimateCycleError err;

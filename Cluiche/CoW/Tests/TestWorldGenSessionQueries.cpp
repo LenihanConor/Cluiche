@@ -1,5 +1,6 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (Command set: terrain slice)
 // WorldGenSession preset.load/save, presets, layers and cell queries.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
@@ -51,7 +52,7 @@ public:
     TempDir()
     {
         static int counter = 0;
-        mPath = std::filesystem::temp_directory_path() / ("cow_wgsq_test_" + std::to_string(++counter) + "_" +
+        mPath = Dia::Testing::TempDir() / ("cow_wgsq_test_" + std::to_string(++counter) + "_" +
                 std::to_string(reinterpret_cast<uintptr_t>(this)));
         std::error_code ec;
         std::filesystem::remove_all(mPath, ec);

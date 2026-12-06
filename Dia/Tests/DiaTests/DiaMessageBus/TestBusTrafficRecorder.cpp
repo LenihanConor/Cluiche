@@ -18,6 +18,7 @@
 // AC-11: Tick comes from the injected tick source; Open fails without one.
 // AC-12: bufferSizeBytes controls the write buffer; a tiny buffer still yields a complete ordered file.
 
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <vector>
 #include <string>
@@ -212,7 +213,7 @@ namespace Dia::MessageBus::Testing {
     // =========================================================================
     namespace {
         std::string TempPath(const char* name) {
-            return (std::filesystem::temp_directory_path() / name).string();
+            return (Dia::Testing::TempDir() / name).string();
         }
 
         struct TempFile {

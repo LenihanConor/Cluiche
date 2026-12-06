@@ -4,6 +4,7 @@
 // FileBusRecorderHealthReporter. Counters are process-global, so assertions use deltas.
 // Debug-only (DIA_DEBUG).
 
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
@@ -26,7 +27,7 @@ namespace Dia::MessageBus::Testing {
 
         struct ObsTempFile {
             explicit ObsTempFile(const char* name)
-                : path((std::filesystem::temp_directory_path() / name).string()) { std::remove(path.c_str()); }
+                : path((Dia::Testing::TempDir() / name).string()) { std::remove(path.c_str()); }
             ~ObsTempFile() { std::remove(path.c_str()); }
             std::string path;
         };

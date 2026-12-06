@@ -2,6 +2,7 @@
 //       retry-mechanism.md (AC7)
 // WorldGenSession: a Regenerate steps one attempt per Tick, Cancel, timeout, error, and the previous world surviving
 // every failed generation.
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
@@ -519,7 +520,7 @@ namespace
         TempDir()
         {
             static std::atomic<int> counter{ 0 };
-            path = fs::temp_directory_path() / ("cow_timeout_test_" + std::to_string(counter.fetch_add(1)) + "_" +
+            path = Dia::Testing::TempDir() / ("cow_timeout_test_" + std::to_string(counter.fetch_add(1)) + "_" +
                                                  std::to_string(reinterpret_cast<uintptr_t>(this) & 0xFFFFFF));
             std::error_code ec;
             fs::remove_all(path, ec);

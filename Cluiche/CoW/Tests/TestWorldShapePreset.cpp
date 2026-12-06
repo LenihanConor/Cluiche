@@ -1,4 +1,5 @@
 // S-1 Terrain Generator task 15: preset files and WorldShapePreset I/O (AC19).
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 
@@ -39,7 +40,7 @@ public:
     TempDir()
     {
         static int counter = 0;
-        mPath = std::filesystem::temp_directory_path() / ("cow_preset_test_" + std::to_string(++counter) + "_" +
+        mPath = Dia::Testing::TempDir() / ("cow_preset_test_" + std::to_string(++counter) + "_" +
                 std::to_string(reinterpret_cast<uintptr_t>(this)));
         std::error_code ec;
         std::filesystem::remove_all(mPath, ec);

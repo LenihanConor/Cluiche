@@ -73,8 +73,7 @@ Research and decisions: [worldsim_data_driven/summary.md](research/worldsim_data
 
 | Project | Item | Kind | Deliverable | Spec / plan | Depends On |
 |---|---|---|---|---|---|
-| Dia | **Tests: per-process scratch dirs** | Task | About 25 test files write fixed folders under the temp dir (and `Cluiche\out`); parallel shards collide intermittently. Make each per process via one shared helper in `GoogleTestsMain` | [placement.md](specs/applications/dia/systems/diatestsuites/placement.md) (close-out) | None |
-| Draoi | **Tests: recover Draoi tests that need CoW data** | Task | A `DraoiTests` host file recovers about 611 tests now in `CoWTests` (option B); Draoi-owned datasets (C/D) later | [draoi-cow-coupling.md](specs/applications/dia/systems/diatestsuites/draoi-cow-coupling.md) | None |
+| Draoi | **Tests: Draoi-owned datasets (DraoiTests independent of CoW)** | System | Neutral biome, strata, guarantee and rules datasets under `Draoi/*/Testing/Data/`; Draoi tests assert on them, so `--layer draoi` needs no CoW data. The existing CoW-config tests stay in `CoWTests` as checks of CoW's shipped data and constants. Needs `/spec-system`; weather goldens re-baselined | [draoi-cow-coupling.md](specs/applications/dia/systems/diatestsuites/draoi-cow-coupling.md) (option D) | None |
 
 ### CoW
 

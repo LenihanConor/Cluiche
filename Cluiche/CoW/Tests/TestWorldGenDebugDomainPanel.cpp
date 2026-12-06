@@ -1,6 +1,7 @@
 // CoW::WorldGenDebugDomain panel sections: validation, file, progress, per-cell absorbed flag and the
 // validate / export / import / cancel / selectWorld / discard commands (S-1 worldgen-panel-rest plan task 2).
 // Every command must change the session exactly as the matching cow.worldgen.* command does (SD-S1-002).
+#include <TestPaths.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
@@ -51,7 +52,7 @@ namespace
 
         explicit PanelFixture(const char* tag)
         {
-            dir = fs::temp_directory_path() / (std::string("cow_domain_panel_") + tag);
+            dir = Dia::Testing::TempDir() / (std::string("cow_domain_panel_") + tag);
             std::error_code ec;
             fs::remove_all(dir, ec);
             module.GetSession().SetWorldDirectories("", dir.string());

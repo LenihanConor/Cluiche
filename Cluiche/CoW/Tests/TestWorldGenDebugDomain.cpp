@@ -1,5 +1,6 @@
 // CoW::WorldGenDebugDomain: panel state contract + command routing through WorldGenSession.
 // Spec: docs/specs/applications/cow/systems/worldgeneration/cowtestbedhost-integration.md (UI Layout, Goals 7-10)
+#include <TestPaths.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
@@ -107,7 +108,7 @@ TEST(WorldGenDebugDomain, LockedAndSourceStatsFollowAnImport)
     EXPECT_FALSE(f.State()["stats"]["locked"].asBool());
     EXPECT_EQ(f.State()["stats"]["source"].asString(), "generated");
 
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cow_domain_locked_test";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "cow_domain_locked_test";
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     WorldGenSession& session = f.module.GetSession();
@@ -261,7 +262,7 @@ TEST(WorldGenDebugDomain, CommandsNotifyModule)
 TEST(WorldGenDebugDomain, PresetLoadAndSaveRoundTrip)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "WorldGenDebugDomainTest";
+    const fs::path dir = Dia::Testing::TempDir() / "WorldGenDebugDomainTest";
     std::error_code ec;
     fs::remove_all(dir, ec);
 
@@ -556,7 +557,7 @@ TEST(WorldGenDebugDomain, ControlListIsStableAcrossSizeChanges)
 TEST(WorldGenDebugDomain, CompactStateAtLargeWithCellAndLastSaveStaysUnderSlot)
 {
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "WorldGenDebugDomainSizeTest";
+    const fs::path dir = Dia::Testing::TempDir() / "WorldGenDebugDomainSizeTest";
     std::error_code ec;
     fs::remove_all(dir, ec);
 
@@ -894,7 +895,7 @@ TEST(WorldGenDebugDomain, StaticVersionBumpsWhenPresetListChanges)
 {
     Fixture f;
     f.Gen();
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "wgdd_static_version";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "wgdd_static_version";
     std::filesystem::remove_all(dir);
     f.module.GetSession().SetPresetDirectories("", dir.string());
     const Json::Value before = f.State();
@@ -1000,7 +1001,7 @@ TEST(WorldGenDebugDomain, FileWorldListIsCappedAndCarriesTheRealCount)
 {
     Fixture f;
     f.Gen();
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cow_domain_worlds_cap_test";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "cow_domain_worlds_cap_test";
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     std::filesystem::create_directories(dir, ec);
@@ -1021,7 +1022,7 @@ TEST(WorldGenDebugDomain, WorldDirectoryIsScannedOnceAcrossManyFullFramesAndAgai
 {
     Fixture f;
     f.Gen();
-    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "cow_domain_worlds_scan_test";
+    const std::filesystem::path dir = Dia::Testing::TempDir() / "cow_domain_worlds_scan_test";
     std::error_code ec;
     std::filesystem::remove_all(dir, ec);
     f.module.GetSession().SetWorldDirectories("", dir.string());
