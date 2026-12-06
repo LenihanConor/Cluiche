@@ -6,11 +6,14 @@
 #include <DiaUI/IUIRenderOverlay.h>
 #include <DiaMaths/Vector/Vector2D.h>
 
+#include <memory>
+
 namespace Dia
 {
     namespace Bgfx
     {
         class ShaderProgram;
+        class BgfxTextureHandle;
 
         // Implements IUIRenderOverlay using a bgfx 2D texture and a fullscreen quad.
         // Receives RGBA pixel data from UIDataBuffer and composites it as an overlay.
@@ -26,7 +29,7 @@ namespace Dia
         private:
             unsigned short       mViewId;
             ShaderProgram*       mUiProgram;     // not owned
-            unsigned short       mTextureHandle; // bgfx::TextureHandle::idx; kInvalidHandle until first Composite
+            std::unique_ptr<BgfxTextureHandle> mTexture; // null until first Composite / OnCanvasSizeChanged
             Dia::Maths::Vector2D mCanvasSize;
 
             UIOverlayRenderer(const UIOverlayRenderer&) = delete;
