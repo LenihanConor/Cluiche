@@ -2715,5 +2715,8 @@
     <ClCompile Include="DiaTests\DiaBgfx\TestBgfxObservation.cpp">
       <Filter>DiaTests</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestRenderTargetDepthOnly.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

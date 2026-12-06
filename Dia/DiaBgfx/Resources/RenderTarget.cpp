@@ -50,7 +50,7 @@ namespace Dia
             const uint32_t required = BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER | BGFX_CAPS_FORMAT_TEXTURE_2D;
             const bgfx::TextureFormat::Enum colourFmt =
                 desc.hdrColour ? bgfx::TextureFormat::RGBA16F : bgfx::TextureFormat::RGBA8;
-            if (!HasCaps(colourFmt, required))
+            if (!desc.depthOnly && !HasCaps(colourFmt, required))
             {
                 DIA_LOG_ERROR("BGFX", "RenderTarget::Create: device lacks %s render target support",
                               desc.hdrColour ? "RGBA16F" : "RGBA8");
@@ -63,15 +63,26 @@ namespace Dia
             }
 
             const uint64_t colourFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_UVW_CLAMP;
-            const uint64_t depthFlags = BGFX_TEXTURE_RT | BGFX_SAMPLER_UVW_CLAMP | BGFX_SAMPLER_POINT;
+            const uint64_t depthFlags = desc.depthDefaultSampler
+                ? static_cast<uint64_t>(BGFX_TEXTURE_RT)
+                : (BGFX_TEXTURE_RT | BGFX_SAMPLER_UVW_CLAMP | BGFX_SAMPLER_POINT);
 
-            bgfx::TextureHandle colour = bgfx::createTexture2D(desc.width, desc.height, false, 1, colourFmt, colourFlags);
+            bgfx::TextureHandle colour = BGFX_INVALID_HANDLE;
+            if (!desc.depthOnly)
+                colour = bgfx::createTexture2D(desc.width, desc.height, false, 1, colourFmt, colourFlags);
             bgfx::TextureHandle depth = bgfx::createTexture2D(desc.width, desc.height, false, 1,
                                                               bgfx::TextureFormat::D24S8, depthFlags);
             bgfx::TextureHandle attachments[2] = { colour, depth };
             bgfx::FrameBufferHandle fb = BGFX_INVALID_HANDLE;
-            if (bgfx::isValid(colour) && bgfx::isValid(depth))
+            if (desc.depthOnly)
+            {
+                if (bgfx::isValid(depth))
+                    fb = bgfx::createFrameBuffer(1, &depth, false);
+            }
+            else if (bgfx::isValid(colour) && bgfx::isValid(depth))
+            {
                 fb = bgfx::createFrameBuffer(2, attachments, false);
+            }
 
             if (!bgfx::isValid(fb))
             {
@@ -85,12 +96,12 @@ namespace Dia
             mDesc = desc;
             mWidth = desc.width;
             mHeight = desc.height;
-            mColourIdx = colour.idx;
+            mColourIdx = desc.depthOnly ? kInvalidIdx : colour.idx;
             mDepthIdx = depth.idx;
             mFramebufferIdx = fb.idx;
             DIA_LOG_INFO("BGFX", "RenderTarget created %ux%u%s",
                          static_cast<unsigned>(mWidth), static_cast<unsigned>(mHeight),
-                         desc.hdrColour ? " (RGBA16F)" : "");
+                         desc.depthOnly ? " (depth only)" : (desc.hdrColour ? " (RGBA16F)" : ""));
             return true;
         }
 
@@ -147,7 +158,8 @@ namespace Dia
         {
             if (mColourIdx == kInvalidIdx)
             {
-                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: target not created");
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: %s",
+                              mFramebufferIdx == kInvalidIdx ? "target not created" : "depth-only target has no colour texture");
                 return 0;
             }
             if (rgba == nullptr)
@@ -228,7 +240,7 @@ namespace Dia
         {
             if (mFramebufferIdx == kInvalidIdx)
                 return 0u;
-            const uint32_t colourBytesPerPixel = mDesc.hdrColour ? 8u : 4u;
+            const uint32_t colourBytesPerPixel = mDesc.depthOnly ? 0u : (mDesc.hdrColour ? 8u : 4u);
             const uint32_t depthBytesPerPixel = 4u;  // D24S8
             const uint64_t pixels = static_cast<uint64_t>(mWidth) * mHeight;
             return pixels * colourBytesPerPixel + pixels * depthBytesPerPixel;

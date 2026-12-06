@@ -18,6 +18,10 @@ namespace Dia
             uint16_t height = 0;
             bool     hdrColour = false;   // RGBA16F colour instead of RGBA8
             bool     sampleDepth = true;  // depth texture is sampleable
+            bool     depthOnly = false;   // no colour attachment (e.g. shadow map)
+            // Depth texture uses bgfx's default sampler state (wrap, linear) instead of
+            // clamp + point. Exists so the shadow map keeps its pre-migration sampling.
+            bool     depthDefaultSampler = false;
         };
 
         // Colour + depth render target. Indices are renderer-internal bgfx handle
