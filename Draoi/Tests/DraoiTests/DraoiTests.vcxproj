@@ -156,18 +156,15 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="TestGameSpeedController.cpp" />
-    <ClCompile Include="TestWorldShapePreset.cpp" />
     <ClCompile Include="TestWorldHexGrid.cpp" />
     <ClCompile Include="TestGenerationReport.cpp" />
     <ClCompile Include="TestValidationTypes.cpp" />
-    <ClCompile Include="TestBiomeLiterals.cpp" />
     <ClCompile Include="TestWorldCellFields.cpp" />
     <ClCompile Include="TestCellSelector.cpp" />
     <ClCompile Include="TestSelectorClauses.cpp" />
     <ClCompile Include="TestWeatherTypes.cpp" />
     <ClCompile Include="TestWindDirection.cpp" />
     <ClCompile Include="TestWeatherInfluenceEval.cpp" />
-    <ClCompile Include="TestWeatherInfluenceCatalogue.cpp" />
     <ClCompile Include="TestWeatherInfluenceSave.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceHandoff.cpp" />
     <ClCompile Include="Weather\TestClimateCyclesWave.cpp" />

@@ -5,7 +5,7 @@
 
 ## What was found
 
-`placement.md` placed 59 files in `DraoiTests` by their `#include` lines. Building the exe showed that **37 of them can't run without CoW**, even though none includes a CoW header. They are the 37 files now in `CoWTests` (task 2 note). They hold **756 tests** (about 4% of the suite, against 398 that stayed in `DraoiTests`).
+`placement.md` placed 59 files in `DraoiTests` by their `#include` lines. Building the exe showed that **37 of them can't run without CoW**, even though none includes a CoW header. They are the 37 files now in `CoWTests` (task 2 note). They hold **756 tests** (about 4% of the suite, against 341 that stayed in `DraoiTests`).
 
 The coupling is a runtime injection, not an include:
 
@@ -15,7 +15,7 @@ The coupling is a runtime injection, not an include:
 
 The helpers are already designed for this: they are "neutral" and the host application supplies the data. So Draoi's tests are, by design, tests of Draoi *with a host's data*. Today the only host is CoW.
 
-One more case outside the 37: `DraoiTests/TestBiomeLiterals.cpp` scans the **CoW source tree** for biome-id literals (`FindCoWRoot()`), so it is a CoW test that happens to sit in `DraoiTests`. It needed a `Tests` path exemption once `Cluiche/CoW/Tests` existed. It belongs in `CoWTests`; move it with the option B follow-up.
+Three more files outside the 37 name CoW folders directly, which the new `test.path-literal` arch rule caught: `TestBiomeLiterals` (scans the CoW source tree), `TestWeatherInfluenceCatalogue` (reads `Cluiche/Assets/CoW/Global/Weather/influence_kinds*.json`) and `TestWorldShapePreset` (reads the CoW world-gen presets). They were moved to `CoWTests` too (task 3 follow-up), leaving `DraoiTests` with 19 files and 341 tests. Option B would not bring these three back.
 
 ## Two kinds of coupling
 
@@ -44,7 +44,7 @@ My view: Draoi's logic tests should not need a game's data, and shipped-data che
 
 | | What | Effort | Result | Risk |
 |---|---|---|---|---|
-| **A. Leave in CoWTests** (current) | Nothing more | None | `DraoiTests` 22 files / 398 tests. 756 Draoi tests run under `--layer cow` | None. Honest about today's coupling |
+| **A. Leave in CoWTests** (current) | Nothing more | None | `DraoiTests` 19 files / 341 tests. 756 Draoi tests run under `--layer cow` | None. Honest about today's coupling |
 | **B. Host in DraoiTests, CoW data by path** | Add `DraoiTestAssetPaths.cpp` to `DraoiTests` (about 15 lines). It sets the biome and strata paths to the CoW assets. Move the 29 data-path files back. The 8 terrain files stay in `CoWTests` | Small: one file plus a re-peel of 29 files | `DraoiTests` about 51 files / about 1,009 tests, builds with no CoW code. Still reads CoW *data*, so a CoW data change can fail a Draoi test | Low. Must check each of the 29 passes in `DraoiTests` (the weather tests also read preset files) |
 | **C. B plus a Draoi-owned terrain config** | `DraoiTests` supplies its own terrain config using its own constants. Needs a guarantee spec and rules sidecar that don't come from CoW, so Draoi-owned copies of those data files | Medium: new data files, and goldens that hash CoW content (`weather_pipeline.golden.json`) must be re-baselined | All 37 files in `DraoiTests`. But the constants and data are copies, so they can drift from what CoW ships | Medium: duplicated content, golden re-baselines |
 | **D. Draoi-owned test datasets** | Small neutral biome, strata, guarantee and rules datasets under `Draoi/*/Testing/Data/`. Draoi tests assert on those. CoW's shipped data is checked by a few CoWTests data tests | Large: rewrite expectations in about 756 tests, re-baseline every weather golden | Draoi fully independent of any game. The right end state if Draoi gets a second consumer | High. The weather goldens encode CoW's content today |

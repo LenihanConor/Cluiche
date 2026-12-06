@@ -31,9 +31,6 @@
     <ClCompile Include="TestGameSpeedController.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
-    <ClCompile Include="TestWorldShapePreset.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="TestWorldHexGrid.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -41,9 +38,6 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="TestValidationTypes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="TestBiomeLiterals.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="TestWorldCellFields.cpp">
@@ -63,9 +57,6 @@
     </ClCompile>
     <ClCompile Include="TestWeatherInfluenceEval.cpp">
       <Filter>Weather\TestWeatherInfluenceEval</Filter>
-    </ClCompile>
-    <ClCompile Include="TestWeatherInfluenceCatalogue.cpp">
-      <Filter>Weather\TestWeatherInfluenceCatalogue</Filter>
     </ClCompile>
     <ClCompile Include="TestWeatherInfluenceSave.cpp">
       <Filter>Weather\TestWeatherInfluenceSave</Filter>

@@ -843,5 +843,11 @@
     <ClCompile Include="History\TestHistoryDriverHealth.cpp">
       <Filter>CoW\History</Filter>
     </ClCompile>
-  </ItemGroup>
+      <ClCompile Include="TestBiomeLiterals.cpp">
+      </ClCompile>
+    <ClCompile Include="TestWorldShapePreset.cpp">
+      </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp">
+      </ClCompile>
+</ItemGroup>
 </Project>

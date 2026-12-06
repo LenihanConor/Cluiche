@@ -414,7 +414,10 @@
     <ClCompile Include="History\TestHistoryDriverIntegration.cpp" />
     <ClCompile Include="History\TestHistoryDriverEdges.cpp" />
     <ClCompile Include="History\TestHistoryDriverHealth.cpp" />
-  </ItemGroup>
+      <ClCompile Include="TestBiomeLiterals.cpp" />
+    <ClCompile Include="TestWorldShapePreset.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp" />
+</ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
       <Project>{3C862FC8-4FAD-5924-810F-E491F772F210}</Project>
