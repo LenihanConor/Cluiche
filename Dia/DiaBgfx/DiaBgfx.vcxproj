@@ -39,6 +39,7 @@
     <ClInclude Include="Renderers\CellFieldObservation.h" />
     <ClInclude Include="Testing\BgfxTestDevice.h" />
     <ClInclude Include="Resources\RenderTarget.h" />
+    <ClInclude Include="Testing\BgfxTestShaders.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas.cpp" />

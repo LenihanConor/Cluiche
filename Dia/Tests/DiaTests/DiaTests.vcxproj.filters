@@ -2700,5 +2700,8 @@
     <ClCompile Include="DiaBgfx3D\TestSceneTargetRouting.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestRenderTargetDepth.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -58,6 +58,9 @@
     <ClInclude Include="Resources\RenderTarget.h">
       <Filter>Resources</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\BgfxTestShaders.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
     <ClCompile Include="Canvas.cpp">
       <Filter>Source</Filter>
     </ClCompile>
