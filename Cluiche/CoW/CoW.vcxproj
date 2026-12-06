@@ -79,6 +79,9 @@
     <ClCompile Include="Shared\History\HistoryDriverCore.cpp" />
     <ClCompile Include="Shared\History\HistoryWorldId.cpp" />
     <ClCompile Include="Modules\History\HistoryDriverModule.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\BaselineStore.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -164,6 +167,12 @@
     <ClInclude Include="Shared\History\HistoryDriverCore.h" />
     <ClInclude Include="Shared\History\HistoryWorldId.h" />
     <ClInclude Include="Modules\History\HistoryDriverModule.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\CheckTypes.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTrace.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\BaselineStore.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\ScriptedTrace.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

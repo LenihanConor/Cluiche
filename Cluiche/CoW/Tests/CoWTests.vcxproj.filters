@@ -70,6 +70,9 @@
     <Filter Include="Weather\TestWeatherInfluenceTiming">
       <UniqueIdentifier>{16f37eac-a832-4a5e-aaa6-5eb92a5428a9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="WeatherTestbed">
+      <UniqueIdentifier>{fe0095df-29fe-4ac9-8800-9f2eb8889725}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -758,6 +761,15 @@
     </ClCompile>
     <ClCompile Include="Draoi\TestCoWWeatherShipped.cpp">
       <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Helpers.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Checks.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Baseline.cpp">
+      <Filter>WeatherTestbed</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>
