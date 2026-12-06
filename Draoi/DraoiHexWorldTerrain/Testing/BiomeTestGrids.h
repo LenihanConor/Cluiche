@@ -63,7 +63,7 @@ inline ClimateGrid MakeRidgeGrid(int w, int h, int ridgeX, float ridgeHeight, fl
 }
 
 // Hand-built stage 14 grid. Defaults: every cell dry-ish grassland-perfect land (T 0.6, M 0.35), Lowland,
-// WildReaches, no flags, no water. Row-major, index = y * width + x.
+// Reach, no flags, no water. Row-major, index = y * width + x.
 struct BiomeGrid
 {
     GridDimensions        dims;

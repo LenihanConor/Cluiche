@@ -45,9 +45,9 @@ TEST(EvidenceList, AddIndexIterateAndCompare)
 TEST(GuaranteeResult, DiagnosticsFormatTruncateAndCap)
 {
     GuaranteeResult r;
-    r.AddDiagnostic("Hearth at (%d,%d) unreachable from any Nexus", 4, 7);
+    r.AddDiagnostic("SiteA at (%d,%d) unreachable from any SiteB", 4, 7);
     ASSERT_EQ(r.diagnostics.Size(), 1u);
-    EXPECT_STREQ(r.diagnostics[0].text, "Hearth at (4,7) unreachable from any Nexus");
+    EXPECT_STREQ(r.diagnostics[0].text, "SiteA at (4,7) unreachable from any SiteB");
 
     GuaranteeResult longMsg;
     const std::string big(500, 'x');

@@ -142,3 +142,48 @@ def test_tower_html_shows_suite_and_finding(tmp_path):
     assert any(o["kind"] == "test" and o["f"] == "DiaTests" for o in data["other"])
     html = render_tower_html(data)
     assert "DiaTests" in html and "CoW/Foo.h" in html and "test.include" in html
+
+
+# --- DraoiTestDatasets Feature 4: Draoi test code and data must not name CoW ---------------------------------
+
+def _draoi_file(repo: Path, rel: str, text: str) -> None:
+    p = repo / "Draoi" / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def _guard(repo: Path) -> list:
+    return [v for v in _rules(repo) if v.rule.startswith("test.path-literal") and "Draoi test" in v.rule]
+
+
+def test_guard_flags_cluiche_path_literal_in_testing_folder(tmp_path):
+    _draoi_file(tmp_path, "DraoiX/Testing/Helper.h", 'int a;\nauto p = "Cluiche/Assets/x.json";\n')
+    (v,) = _guard(tmp_path)
+    assert v.source_file == "Draoi/DraoiX/Testing/Helper.h" and v.lineno == 2
+    assert v.include_path == "Cluiche/" and "CoW" in v.rule
+
+
+def test_guard_flags_cow_include_identifier_and_shipped_names(tmp_path):
+    _draoi_file(tmp_path, "Tests/DraoiTests/A.cpp", "#include <Shared/CoWThing.h>\n")
+    _draoi_file(tmp_path, "Tests/DraoiTests/B.cpp", "#include <CoW/Thing.h>\n")
+    _draoi_file(tmp_path, "Tests/DraoiTests/C.cpp", "auto id = CoW::Node::Corridor;\n")
+    for i, name in enumerate(("Hearth", "Nexus", "Throne", "FirstShores", "WildReaches", "AncientInteriors")):
+        _draoi_file(tmp_path, f"DraoiX/Testing/N{i}.json", f'{{"name": "{name}"}}\n')
+    found = {Path(v.source_file).name for v in _guard(tmp_path)}
+    assert found == {"A.cpp", "B.cpp", "C.cpp"} | {f"N{i}.json" for i in range(6)}
+
+
+def test_guard_allows_format_ids_spec_paths_filters_and_production_code(tmp_path):
+    _draoi_file(tmp_path, "DraoiX/Testing/Data/biomes.json", '{"format": "cow.biomes", "x": "Biome.Forest"}\n')
+    _draoi_file(tmp_path, "DraoiX/Testing/H.h", "// Spec: docs/specs/applications/cow/systems/x.md\n")
+    _draoi_file(tmp_path, "Tests/DraoiTests/DraoiTests.vcxproj.filters", '<Filter Include="CoW"/>\n')
+    _draoi_file(tmp_path, "Tests/DraoiTests/DraoiTests.vcxproj", '<Cl Include="Cluiche/CoW/x.cpp"/>\n')
+    _draoi_file(tmp_path, "DraoiX/Production.cpp", 'const char* kLog = "CoW";\n')
+    _draoi_file(tmp_path, "DraoiX/Testing/out/Gen.txt", "CoW\n")
+    assert _guard(tmp_path) == []
+
+
+def test_guard_runs_without_pipeline_toml_and_names_file_line_in_output(tmp_path):
+    _draoi_file(tmp_path, "DraoiX/Testing/Helper.h", "// ok\n// CoW leak\n")
+    text = format_violations(*run_arch_check(tmp_path)[:2])
+    assert "Helper.h:2" in text and "test.path-literal" in text and "CoW" in text

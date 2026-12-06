@@ -101,7 +101,7 @@ namespace Detail
 inline std::string ShippedStrataPath() { return Detail::ResolveAsset(AssetPaths().strata); }
 inline std::string ShippedStratumSidecarPath() { return Detail::ResolveAsset(AssetPaths().strataSidecar); }
 
-// The shipped stratum table (FirstShores, WildReaches, AncientInteriors), loaded once per process. Aborts if it cannot be loaded.
+// The shipped stratum table (Shore, Reach, Interior), loaded once per process. Aborts if it cannot be loaded.
 inline const StratumTable& ShippedStratumTable()
 {
     static StratumTable strata;

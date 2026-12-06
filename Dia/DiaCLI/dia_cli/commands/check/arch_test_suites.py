@@ -86,7 +86,7 @@ def load_suites(repo_root: Path) -> list:
 
 
 def check_test_suites(repo_root: Path) -> list:
-    out: list = []
+    out: list = check_draoi_boundary(repo_root)
     for suite in load_suites(repo_root):
         layer = suite_layer(suite.layers)
         if layer:
@@ -168,4 +168,52 @@ def _check_source(repo_root: Path, name: str, layer: str, roots, tests_dir: str,
                 out.append(_finding(name, "test.path-literal",
                                     f"{layer} test names an application folder", rel, line,
                                     lit[1:-1].replace("\\\\", "/")))
+    return out
+
+
+# DraoiTestDatasets Feature 4: Draoi test helpers and DraoiTests must not name CoW or its shipped data.
+# Scope (ODQ 1): `Draoi/**/Testing/**` and `Draoi/Tests/**`, code and data. Allowed: lowercase `cow.` format
+# ids (hard-coded loader strings), `applications/cow` spec paths, .filters/.vcxproj/.md files.
+_BOUNDARY_SKIP_EXTS = {".filters", ".vcxproj", ".user", ".md", ".png", ".bin", ".obj", ".pdb", ".exe", ".dll"}
+_BOUNDARY_SKIP_DIRS = {"out", "bin", "x64", "Debug", "Release", ".vs"}
+_BOUNDARY_RULES = (
+    ("CoW header include", re.compile(r'^\s*#\s*include\s+[<"]([^>"]*(?:Shared/CoW|(?<![\w])CoW/)[^>"]*)[>"]')),
+    ("Cluiche/ path literal", re.compile(r"(?<![\w])Cluiche[/\\]")),
+    ("the identifier CoW", re.compile(r"CoW")),
+    ("a shipped CoW name", re.compile(r"(?<![A-Za-z])(?:Hearth|Nexus|Throne|FirstShores|WildReaches|AncientInteriors)")),
+)
+
+
+def _boundary_files(repo_root: Path):
+    draoi = repo_root / "Draoi"
+    if not draoi.is_dir():
+        return
+    for f in sorted(draoi.rglob("*")):
+        if not f.is_file() or f.suffix.lower() in _BOUNDARY_SKIP_EXTS:
+            continue
+        parts = f.relative_to(draoi).parts
+        if _BOUNDARY_SKIP_DIRS.intersection(parts[:-1]):
+            continue
+        if "Testing" in parts[:-1] or (len(parts) > 1 and parts[0] == "Tests"):
+            yield f
+
+
+def check_draoi_boundary(repo_root: Path) -> list:
+    """test.path-literal findings for CoW names inside Draoi Testing folders and DraoiTests."""
+    out: list = []
+    for f in _boundary_files(repo_root):
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        rel = f.relative_to(repo_root).as_posix()
+        for i, line in enumerate(text.splitlines(), 1):
+            for what, rx in _BOUNDARY_RULES:
+                m = rx.search(line)
+                if m:
+                    ref = (m.group(1) if m.groups() else m.group(0)).replace("\\", "/")
+                    out.append(_finding("DraoiTests", "test.path-literal",
+                                        f"Draoi test code/data names {what} (Draoi must not know CoW)",
+                                        rel, i, ref))
+                    break
     return out

@@ -285,6 +285,12 @@ def _check_stage_proves(repo_root: Path) -> Tuple[List[str], int]:
     return errors, len(res.unproven)
 
 
+def _check_draoi_boundary(repo_root: Path) -> List[str]:
+    """Violations of the Draoi test boundary rule (test.path-literal, same rule as `dia check arch`)."""
+    from dia_cli.commands.check.arch_test_suites import check_draoi_boundary
+    return [f"{v.source_file}:{v.lineno}: {v.rule} [{v.include_path}]" for v in check_draoi_boundary(repo_root)]
+
+
 @click.command("precommit")
 @click.option("--scope", default=None, help="Limit to files under this path.")
 @click.option("--staged", is_flag=True, default=False, help="Check only git-staged files.")
@@ -387,6 +393,16 @@ def precommit(scope: str, staged: bool) -> None:
     else:
         suffix = f" ({unproven} unproven spec(s), informational)" if unproven else ""
         click.echo(f"  OK    stage-proves{suffix}")
+
+    # Check 7: Draoi test boundary (dia check arch rule test.path-literal)
+    boundary = _check_draoi_boundary(repo_root)
+    if boundary:
+        click.echo("  FAIL  Draoi test boundary:")
+        for line in boundary:
+            click.echo(f"        {line}")
+        errors += len(boundary)
+    else:
+        click.echo("  OK    Draoi test boundary")
 
     # Summary
     click.echo("")

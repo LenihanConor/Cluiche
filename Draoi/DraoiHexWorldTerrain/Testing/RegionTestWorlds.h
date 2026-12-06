@@ -57,7 +57,7 @@ inline void SetOcean(WorldStructure& world, int x, int y)
 
 
 // ---- Corridor-node test worlds ---------------------------------------------------------------------
-// All-land world: rows < row1 FirstShores, rows < row2 WildReaches, the rest AncientInteriors (row2 <= 0 or
+// All-land world: rows < row1 Shore, rows < row2 Reach, the rest Interior (row2 <= 0 or
 // >= h means no third zone). Barrier 1 boundary = rows row1-1 and row1; barrier 2 = rows row2-1 and row2.
 inline WorldStructure MakeZonedBarrierWorld(int w, int h, int row1, int row2)
 {

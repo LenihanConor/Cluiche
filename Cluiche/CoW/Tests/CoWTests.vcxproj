@@ -385,6 +385,8 @@
     <ClCompile Include="TestWorldShapePreset.cpp" />
     <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp" />
     <ClCompile Include="Draoi\TestWeatherPresetCatalogue.cpp" />
+    <ClCompile Include="Draoi\TestCoWShippedData.cpp" />
+    <ClCompile Include="Draoi\TestCoWWeatherShipped.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

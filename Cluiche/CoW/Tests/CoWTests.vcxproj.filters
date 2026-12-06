@@ -753,5 +753,11 @@
     <ClCompile Include="Draoi\TestWeatherPresetCatalogue.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestCoWShippedData.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="Draoi\TestCoWWeatherShipped.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
