@@ -64,7 +64,9 @@ def build_tower_data(repo_root: Path, violations: list[ArchViolation]) -> dict:
     other += [{**row(v), "kind": v.kind, "rule": v.rule}
               for v in layer_violations if v not in drawable]
 
+    suites = _suites(repo_root, violations)
     return {
+        "suites": suites,
         "docs": {mid: module_map[mid].doc_path for mid in layers if module_map[mid].doc_path},
         "layers": {k: v for k, v in layers.items() if k in used or k in {x.from_module for x in drawable}},
         "edges": edge_list,
@@ -72,6 +74,14 @@ def build_tower_data(repo_root: Path, violations: list[ArchViolation]) -> dict:
         "violations": [row(v) for v in drawable],
         "other": other,
     }
+
+
+def _suites(repo_root: Path, violations: list[ArchViolation]) -> list[dict]:
+    """Each test suite with its layer and finding count; findings themselves are cards in "other"."""
+    from dia_cli.commands.check.arch_test_suites import load_suites, suite_layer
+    return [{"name": s.name, "layer": suite_layer(s.layers) or "spans layers",
+             "findings": sum(1 for v in violations if v.kind == "test" and v.from_module == s.name)}
+            for s in load_suites(repo_root)]
 
 
 def _wiring_tag(what: str) -> str:
