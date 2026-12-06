@@ -73,6 +73,7 @@ Feature specs for extraction order step (e) (order: Strata -> core -> terrain ->
 | System | Spec | Status |
 |---|---|---|
 | DraoiTestDatasets | @docs/specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md | Approved (2026-12-05) |
+| DraoiHexWorldSimRunner | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md | Approved (2026-12-06) |
 
 ## Status
 Extractions Done: core (2026-11-21), terrain (2026-11-22), GameSpeed (2026-11-23), plus the kit's Draoi half (2026-11-23) and the Draoi tooling (2026-11-23). **The extraction backlog row was closed 2026-11-23.** What remains lives elsewhere: the DraoiHexWorldWeather, DraoiHexWorldEcology, DraoiHexWorldEcologySuccession and DraoiHexWorldHydrology sims build in Draoi packages under their own backlog rows (each system spec's "Draoi layer amendment (2026-11-21)"), and the terrain test helper follow-up is a Task row in BACKLOG.md. The step-by-step log is in "Backlog status log" below.
