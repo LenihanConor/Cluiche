@@ -775,5 +775,11 @@
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestS25WeatherLayers.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedTrace.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

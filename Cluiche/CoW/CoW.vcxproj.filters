@@ -70,6 +70,9 @@
     <Filter Include="Modules\WeatherTestbed">
       <UniqueIdentifier>{744d0523-9783-4f08-a57c-50d73894d977}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Tests">
+      <UniqueIdentifier>{01381ff0-2b6b-42d4-846c-111bfa007819}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -249,6 +252,9 @@
     </ClCompile>
     <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedModule.cpp">
       <Filter>Modules\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedTrace.cpp">
+      <Filter>WeatherTestbed</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -501,12 +507,6 @@
     <ClInclude Include="Modules\History\HistoryDriverModule.h">
       <Filter>Modules</Filter>
     </ClInclude>
-    <ClInclude Include="Shared\Weather\WeatherTestbed\CheckTypes.h">
-      <Filter>WeatherTestbed</Filter>
-    </ClInclude>
-    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTrace.h">
-      <Filter>WeatherTestbed</Filter>
-    </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
@@ -516,11 +516,14 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\BaselineStore.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
-    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\ScriptedTrace.h">
-      <Filter>WeatherTestbed</Filter>
-    </ClInclude>
     <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedModule.h">
       <Filter>Modules\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherLayerIds.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedTrace.h">
+      <Filter>WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
