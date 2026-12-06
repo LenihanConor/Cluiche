@@ -1,7 +1,7 @@
 # Feature Spec: Move the Terrain-Config Tests
 
 **Parent:** @docs/specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md
-**Status:** `Approved` (2026-12-05, user)
+**Status:** `Done` (2026-12-05)
 **Feature #:** 3
 **Depends on:** Feature 1 (Feature 2 for shared weather data)
 

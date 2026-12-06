@@ -1,7 +1,7 @@
 # Feature Spec: CoW Shipped-Data Checks and Boundary Guard
 
 **Parent:** @docs/specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md
-**Status:** `Approved` (2026-12-05, user)
+**Status:** `Done` (2026-12-05)
 **Feature #:** 4
 **Depends on:** Features 2 and 3
 

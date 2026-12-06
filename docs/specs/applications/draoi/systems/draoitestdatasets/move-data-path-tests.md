@@ -1,7 +1,7 @@
 # Feature Spec: Move the Data-Path Tests
 
 **Parent:** @docs/specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md
-**Status:** `Approved` (2026-12-05, user)
+**Status:** `Done` (2026-12-05)
 **Feature #:** 2
 **Depends on:** Feature 1
 
