@@ -8,7 +8,7 @@ options goes in; an ordered list of tooltip sections with exact text comes out.
   - the React `ValueLabel` / `ValueTooltip` in `@dia/editor-ui` (`Dia/DiaEditorUI`, Vitest).
 - **No producer.** The files are hand-authored, reviewed by diff. A renderer change that alters
   output must update `expected.json` and be re-verified against BOTH renderers.
-- **Self-check:** `node Cluiche/Tests/Contracts/valuetooltip/check_fixture.mjs` verifies the two
+- **Self-check:** `node Dia/Tests/Contracts/valuetooltip/check_fixture.mjs` verifies the two
   files agree (case ids, section names and order, section presence rules, and text) using a small
   reference implementation of the rules below.
 
@@ -66,5 +66,5 @@ Each case: `{ "id", "for", "entry", "options" }`.
 
 1. Add the case to `entries.json` (unique `id`).
 2. Add the matching entry under `cases` in `expected.json`, following the table above.
-3. Run `node Cluiche/Tests/Contracts/valuetooltip/check_fixture.mjs`.
+3. Run `node Dia/Tests/Contracts/valuetooltip/check_fixture.mjs`.
 4. Run both renderer test suites; both must pass.

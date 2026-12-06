@@ -315,7 +315,7 @@ def run_rename(root: Path, spec: dict, apply: bool, map_rel: Optional[str] = Non
 @click.command("rename")
 @click.argument("map_file", type=click.Path(exists=True, dir_okay=False))
 @click.option("--apply", "do_apply", is_flag=True, help="Move files and rewrite text (default: dry run).")
-@click.option("--report", "report_path", default="out/docs/rename-report.md", show_default=True,
+@click.option("--report", "report_path", default="Cluiche/out/docs/rename-report.md", show_default=True,
               help="Where to write the full report (repo-relative).")
 def rename(map_file: str, do_apply: bool, report_path: str) -> None:
     """Rename folders, files and names across docs from a JSON MAP_FILE (dry run unless --apply)."""

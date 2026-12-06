@@ -2,8 +2,8 @@
 // Uses the real @dia/editor-ui (no mock) so the DOM contract is exercised end to end.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import entriesJson from '../../../../../Cluiche/Tests/Contracts/valuetooltip/entries.json';
-import expectedJson from '../../../../../Cluiche/Tests/Contracts/valuetooltip/expected.json';
+import entriesJson from '../../../../../Dia/Tests/Contracts/valuetooltip/entries.json';
+import expectedJson from '../../../../../Dia/Tests/Contracts/valuetooltip/expected.json';
 import { FieldsTab } from './FieldsTab';
 import { SchemaCache } from '../schemaCache';
 import type { EntityEntry } from '../types';

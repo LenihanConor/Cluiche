@@ -1,5 +1,5 @@
 // DiaCellLayers Registry-and-Viewer, panel card (AC 16, 17): the golden state of the REAL CellLayerViewerDomain
-// (Cluiche/Tests/Contracts/debugpanel/domain_states_celllayers*.json) rendered by the real page.
+// (Dia/Tests/Contracts/debugpanel/domain_states_celllayers*.json) rendered by the real page.
 // Layout reference: docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html.
 // NOTE: runs in jsdom, not Ultralight's JavaScriptCore: proves page logic only.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { loadPanel, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const GOLDEN_DIR = path.resolve(here, "../../../../../Tests/Contracts/debugpanel");
+const GOLDEN_DIR = path.resolve(here, "../../../../../../Dia/Tests/Contracts/debugpanel");
 const golden = (name: string): string => fs.readFileSync(path.join(GOLDEN_DIR, name), "utf-8");
 const goldenJson = (name: string): any => JSON.parse(golden(name));
 

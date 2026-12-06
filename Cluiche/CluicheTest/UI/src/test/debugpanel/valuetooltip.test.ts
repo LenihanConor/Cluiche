@@ -1,5 +1,5 @@
 // DiaValueSchema Feature 3 (tooltips), panel side: renderValueTooltip against the shared golden
-// fixture (Cluiche/Tests/Contracts/valuetooltip), schemaKey resolution, default tick, pack marker,
+// fixture (Dia/Tests/Contracts/valuetooltip), schemaKey resolution, default tick, pack marker,
 // fetch/cache/re-query, keyboard and Related links.
 // NOTE: runs in jsdom, not Ultralight's JavaScriptCore: proves page logic only.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { loadPanel, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const CONTRACTS = path.resolve(here, "../../../../../Tests/Contracts");
+const CONTRACTS = path.resolve(here, "../../../../../../Dia/Tests/Contracts");
 const readJson = (rel: string): any => JSON.parse(fs.readFileSync(path.join(CONTRACTS, rel), "utf-8"));
 const schemaState = (): string => fs.readFileSync(path.join(CONTRACTS, "debugpanel/domain_states_schema.json"), "utf-8");
 

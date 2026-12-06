@@ -2,7 +2,7 @@
 // Styling: inline styles from `theme` only (DEUI-001/002); no CSS files, no class names.
 //
 // DOM CONTRACT (shared with the debug-panel renderer; checked against the golden fixture
-// Cluiche/Tests/Contracts/valuetooltip). Root has data-vt-tooltip. Each present section is a
+// Dia/Tests/Contracts/valuetooltip). Root has data-vt-tooltip. Each present section is a
 // direct child, in fixture order, carrying data-vt-section="<name>":
 //   title, description, hint, pack_badge : section node textContent is the text.
 //   enum_values : children [data-vt-enum-id] each with [data-vt-enum-label] and [data-vt-enum-desc].

@@ -1,6 +1,7 @@
 // TestBuildTrigger.cpp - Unit tests for PipelineBuildManager and PipelineTargetParser
 
 #include <gtest/gtest.h>
+#include <TestPaths.h>
 #include <DiaPipelineEditor/PipelineBuildManager.h>
 #include <DiaPipelineEditor/PipelineLogTailer.h>
 #include <DiaPipelineEditor/Internal/PipelineTargetParser.h>
@@ -183,7 +184,7 @@ TEST(PipelineTargetParser, NonExistentFileReturnsEmptyArray)
 TEST(PipelineTargetParser, ParsesRealPipelineToml)
 {
 	// Test against the actual repo pipeline.toml if it exists
-	Json::Value targets = Internal::ParsePipelineTargets("C:/GitHub/Cluiche/pipeline.toml");
+	Json::Value targets = Internal::ParsePipelineTargets(Dia::Testing::RepoPath("pipeline.toml").string().c_str());
 	if (targets.size() > 0)
 	{
 		// Should find at least googletest

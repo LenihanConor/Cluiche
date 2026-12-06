@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { loadScene } from './loadScene';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const CONTRACTS = path.resolve(here, '../../../../Cluiche/Tests/Contracts');
+const CONTRACTS = path.resolve(here, '../../../../Dia/Tests/Contracts');
 const readJson = (p: string): any => JSON.parse(fs.readFileSync(p, 'utf-8'));
 const fixtureEntries = readJson(path.join(CONTRACTS, 'valuetooltip/entries.json')).entries as any[];
 const fixtureExpected = readJson(path.join(CONTRACTS, 'valuetooltip/expected.json')).cases as Record<string, any>;

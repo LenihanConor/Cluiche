@@ -35,6 +35,8 @@ def build_tower_data(repo_root: Path, violations: list[ArchViolation]) -> dict:
         for src in sorted(files):
             if any(cd in src.parents for cd in child_dirs):
                 continue
+            if src.relative_to(repo_root).as_posix().startswith(("Dia/Tests/", "Draoi/Tests/")):
+                continue
             for dep_id, _lineno, raw in resolve_includes(src, repo_root, module_map, info):
                 if dep_id == module_id:
                     continue

@@ -9,7 +9,7 @@ import { loadPanel, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ASSETS = path.resolve(here, "../../../../../Assets");
-const GOLDEN_DIR = path.resolve(here, "../../../../../Tests/Contracts/debugpanel");
+const GOLDEN_DIR = path.resolve(here, "../../../../../../Dia/Tests/Contracts/debugpanel");
 const PAGES: [string, string][] = [
   ["CluicheTest", path.join(ASSETS, "CluicheTest/Global/Presentation/UI/debug-panel.html")],
   ["CoW", path.join(ASSETS, "CoW/Global/Presentation/UI/debug-panel.html")],

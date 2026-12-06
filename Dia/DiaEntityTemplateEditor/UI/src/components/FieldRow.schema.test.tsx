@@ -3,8 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { componentFieldToValueInfo } from '@dia/editor-ui';
-import entriesJson from '../../../../../Cluiche/Tests/Contracts/valuetooltip/entries.json';
-import expectedJson from '../../../../../Cluiche/Tests/Contracts/valuetooltip/expected.json';
+import entriesJson from '../../../../../Dia/Tests/Contracts/valuetooltip/entries.json';
+import expectedJson from '../../../../../Dia/Tests/Contracts/valuetooltip/expected.json';
 import { FieldRow } from './FieldRow';
 import type { FieldEntry } from '../types';
 

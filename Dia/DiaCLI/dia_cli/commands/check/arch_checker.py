@@ -28,6 +28,9 @@ _NON_APP_DIRS = {"assets", "bin", "out", "external"}
 _INCLUDE_RE = re.compile(r'#\s*include\s+[<"]([^>"]+)[>"]')
 
 
+# Test-suite trees under the layer roots (DiaTests, DraoiTests, GoogleTestsMain): not module source.
+_TEST_SUITE_ROOTS = ("Dia/Tests/", "Draoi/Tests/")
+
 def application_names(repo_root: Path) -> set[str]:
     """Top-level folders under Cluiche/ that hold application code (CoW, CluicheTest, ...)."""
     base = repo_root / "Cluiche"
@@ -163,6 +166,8 @@ def run_arch_check(
 
         for src in sorted(source_files):
             rel_src = src.relative_to(repo_root).as_posix()
+            if rel_src.startswith(_TEST_SUITE_ROOTS):
+                continue  # per-layer test suites are checked by the test.* rules, not as module code
             includes = resolve_includes(src, repo_root, module_map, module_info)
 
             if apps and root_of(module_info.path) in ("Dia", "Draoi"):

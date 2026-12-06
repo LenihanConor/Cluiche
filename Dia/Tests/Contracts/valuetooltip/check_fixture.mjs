@@ -1,5 +1,5 @@
 // Self-check for the value-tooltip golden fixture. Plain node, no deps.
-// Usage: node Cluiche/Tests/Contracts/valuetooltip/check_fixture.mjs
+// Usage: node Dia/Tests/Contracts/valuetooltip/check_fixture.mjs
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

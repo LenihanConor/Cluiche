@@ -1,5 +1,5 @@
 // Contract tests: the golden JSON files produced by the REAL C++ builders
-// (GoogleTest PanelContractTest, Cluiche/Tests/Contracts/debugpanel/) are fed into the real page.
+// (GoogleTest PanelContractTest, Dia/Tests/Contracts/debugpanel/) are fed into the real page.
 // If either side drifts (keys, ids vs display names, shapes) one of these fails.
 // NOTE: runs in jsdom, not Ultralight's JavaScriptCore: proves page logic only.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { loadPanel, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const GOLDEN_DIR = path.resolve(here, "../../../../../Tests/Contracts/debugpanel");
+const GOLDEN_DIR = path.resolve(here, "../../../../../../Dia/Tests/Contracts/debugpanel");
 
 function golden(name: string): string {
   const file = path.join(GOLDEN_DIR, name);

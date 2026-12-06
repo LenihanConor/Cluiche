@@ -1,5 +1,5 @@
 // DiaCellHistory Feature 2 (AC 3, 5, 6, 7, 8, 10, 11): the golden state of the REAL CellHistoryDomain
-// (Cluiche/Tests/Contracts/debugpanel/domain_states_cellhistory*.json) merged with the real CellLayerViewerDomain golden, rendered by BOTH pages
+// (Dia/Tests/Contracts/debugpanel/domain_states_cellhistory*.json) merged with the real CellLayerViewerDomain golden, rendered by BOTH pages
 // (CluicheTest and CoW). Layout reference: docs/specs/applications/dia/systems/diacelllayers/mockups/cell-layer-viewer.html.
 // NOTE: runs in jsdom, not Ultralight's JavaScriptCore: proves page logic only.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { loadPanel, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const GOLDEN_DIR = path.resolve(here, "../../../../../Tests/Contracts/debugpanel");
+const GOLDEN_DIR = path.resolve(here, "../../../../../../Dia/Tests/Contracts/debugpanel");
 const goldenJson = (name: string): any => JSON.parse(fs.readFileSync(path.join(GOLDEN_DIR, name), "utf-8"));
 const PAGES: Record<string, string> = {
   CluicheTest: path.resolve(here, "../../../../../Assets/CluicheTest/Global/Presentation/UI/debug-panel.html"),

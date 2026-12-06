@@ -335,7 +335,7 @@ def _gtest_tests_roots(repo_root: Path) -> List[Path]:
     """Every googletest suite's tests folder (the single historical folder without a suite table)."""
     from dia_cli.commands.test.googletest_runner import _config_suites
     suites, _ = _config_suites(repo_root, None)
-    rels = [s.tests_dir for s in suites if s.tests_dir] or ["Cluiche/Tests/GoogleTests"]
+    rels = [s.tests_dir for s in suites if s.tests_dir] or ["Dia/Tests/DiaTests"]
     return [repo_root / r for r in dict.fromkeys(rels)]
 
 

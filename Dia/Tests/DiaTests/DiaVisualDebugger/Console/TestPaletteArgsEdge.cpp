@@ -16,6 +16,7 @@
 //              (regenerate with DIA_UPDATE_GOLDEN=1 and --filter="*PaletteArgsEdge.MixedDocument*").
 // Feature spec: docs/specs/applications/dia/systems/diadebugdomain/panel-palette.md
 ////////////////////////////////////////////////////////////////////////////////
+#include <TestPaths.h>
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
@@ -90,17 +91,9 @@ namespace
 
 	std::filesystem::path FindGoldenDir()
 	{
-		namespace fs = std::filesystem;
+		const std::filesystem::path p = Dia::Testing::RepoPath("Dia/Tests/Contracts/debugpanel");
 		std::error_code ec;
-		fs::path dir = fs::absolute(fs::path(__FILE__), ec).parent_path();
-		for (int i = 0; i < 12 && !dir.empty(); ++i)
-		{
-			const fs::path candidate = dir / "Contracts" / "debugpanel";
-			if (fs::is_directory(candidate, ec)) return candidate;
-			if (dir == dir.parent_path()) break;
-			dir = dir.parent_path();
-		}
-		return fs::path();
+		return std::filesystem::is_directory(p, ec) ? p : std::filesystem::path();
 	}
 
 	bool ReadFile(const std::filesystem::path& p, std::string& out)
@@ -206,7 +199,7 @@ protected:
 	void CheckGolden(const char* fileName, const std::string& produced)
 	{
 		const std::filesystem::path dir = FindGoldenDir();
-		ASSERT_FALSE(dir.empty()) << "Golden folder Contracts/debugpanel not found above " << __FILE__;
+		ASSERT_FALSE(dir.empty()) << "Golden folder Dia/Tests/Contracts/debugpanel not found";
 		const char* update = std::getenv("DIA_UPDATE_GOLDEN");
 		const std::filesystem::path file = dir / fileName;
 		if (update != nullptr && std::strcmp(update, "1") == 0)

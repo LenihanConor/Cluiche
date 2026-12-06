@@ -9,7 +9,7 @@ import { loadPanel as loadPanelFile, type Panel } from "./loadPanel";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const COW_PAGE = path.resolve(here, "../../../../../Assets/CoW/Global/Presentation/UI/debug-panel.html");
-const GOLDEN_DIR = path.resolve(here, "../../../../../Tests/Contracts/debugpanel");
+const GOLDEN_DIR = path.resolve(here, "../../../../../../Dia/Tests/Contracts/debugpanel");
 const loadPanel = (): Panel => loadPanelFile(process.env.COW_PANEL_HTML_OVERRIDE || COW_PAGE);
 
 const NAME = "World Generation";

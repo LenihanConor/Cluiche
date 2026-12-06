@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import entriesJson from '../../../Cluiche/Tests/Contracts/valuetooltip/entries.json';
-import expectedJson from '../../../Cluiche/Tests/Contracts/valuetooltip/expected.json';
+import entriesJson from '../../../Dia/Tests/Contracts/valuetooltip/entries.json';
+import expectedJson from '../../../Dia/Tests/Contracts/valuetooltip/expected.json';
 import { ValueTooltip } from './ValueTooltip';
 import { theme } from './theme';
 import type { ValueInfoLike } from './valueInfo';
