@@ -50,8 +50,13 @@ namespace Dia
             void Update(CellFieldGpuTextureHandle handle, const float* values, uint32_t count) override;
             void Destroy(CellFieldGpuTextureHandle handle) override;
 
+            // Optional. Every successful Update of every texture (existing and future) increments *counter.
+            // Borrowed; must outlive the factory's textures. Render thread only.
+            void SetUpdateCounter(uint32_t* counter);
+
         private:
             std::unordered_map<CellFieldGpuTextureHandle, std::unique_ptr<BgfxTextureHandle>> mTextures;
+            uint32_t* mUpdateCounter = nullptr;
         };
 
         // Opaque GPU colour-map (palette / ramp) texture id.
@@ -77,8 +82,13 @@ namespace Dia
             void UpdateRgba8(CellFieldGpuColourMapHandle handle, const uint32_t* texels, uint32_t count) override;
             void Destroy(CellFieldGpuColourMapHandle handle) override;
 
+            // Optional. Every successful UpdateRgba8 (not the initial upload inside CreateRgba8) increments
+            // *counter. Borrowed; must outlive the factory's textures. Render thread only.
+            void SetUpdateCounter(uint32_t* counter);
+
         private:
             std::unordered_map<CellFieldGpuColourMapHandle, std::unique_ptr<BgfxTextureHandle>> mTextures;
+            uint32_t* mUpdateCounter = nullptr;
         };
 
         // Renderer-side counters (render thread; read via GetRendererStats).
@@ -123,6 +133,9 @@ namespace Dia
 
             void SetCamera(const Dia::Graphics::Camera2D& camera);
             void OnCanvasSizeChanged(const Dia::Maths::Vector2D& size);
+            // Optional dynamic-texture update counter (see BgfxTextureHandle::SetUpdateCounter). Forwarded to
+            // the renderer's own bgfx texture factories only; injected (test) factories are left alone.
+            void SetDynTexUpdateCounter(uint32_t* counter);
             // The view transform SetupView submits (shared Ortho2D helper). bgfx-free: callable without a GPU.
             void GetViewMatrix(float outMatrix[16], bool homogeneousDepth = false) const;
             unsigned short GetViewId() const { return mViewId; }

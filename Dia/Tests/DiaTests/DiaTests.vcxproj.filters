@@ -2727,5 +2727,8 @@
     <ClCompile Include="DiaBgfx\TestRenderTargetEdgeCases.cpp">
       <Filter>DiaBgfx</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestDynTexUpdateCounterWiring.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

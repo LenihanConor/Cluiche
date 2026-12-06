@@ -1173,6 +1173,7 @@
     <ClCompile Include="DiaBgfx\TestCellFieldRendererTextures.cpp" />
     <ClCompile Include="DiaBgfx3D\TestSceneTargetPresent.cpp" />
     <ClCompile Include="DiaBgfx\TestRenderTargetEdgeCases.cpp" />
+    <ClCompile Include="DiaBgfx\TestDynTexUpdateCounterWiring.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

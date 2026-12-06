@@ -51,6 +51,13 @@ namespace Dia
 
         UIOverlayRenderer::~UIOverlayRenderer() = default; // ~BgfxTextureHandle destroys the bgfx texture
 
+        void UIOverlayRenderer::SetDynTexUpdateCounter(uint32_t* counter)
+        {
+            mUpdateCounter = counter;
+            if (mTexture)
+                mTexture->SetUpdateCounter(counter);
+        }
+
         void UIOverlayRenderer::OnCanvasSizeChanged(const Dia::Maths::Vector2D& size)
         {
             mCanvasSize = size;
@@ -69,6 +76,7 @@ namespace Dia
                 DIA_LOG_ERROR("DiaBgfx", "UIOverlayRenderer: failed to create overlay texture (%ux%u)", w, h);
                 return;
             }
+            tex->SetUpdateCounter(mUpdateCounter);
             mTexture = std::move(tex);
         }
 
@@ -94,6 +102,7 @@ namespace Dia
                     DIA_LOG_ERROR("DiaBgfx", "UIOverlayRenderer: failed to lazy-create overlay texture");
                     return;
                 }
+                tex->SetUpdateCounter(mUpdateCounter);
                 mTexture = std::move(tex);
             }
 

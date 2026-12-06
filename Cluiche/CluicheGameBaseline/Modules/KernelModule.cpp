@@ -173,6 +173,13 @@ Dia::ApplicationFlow::StartResult KernelModule::DoStart()
         mMetricGpuMeshCount  = reg.RegisterGauge(Dia::Core::StringCRC("dia.render3d.gpu_mesh_count"));
         mBgfxCanvas->SetMetrics(mMetricMeshDrawCalls, mMetricGpuMeshCount);
 
+        // Render targets / dynamic textures (DiaBgfx3D Feature A). The Canvas publishes both each frame;
+        // the dyn-tex counter is fed by the UI overlay and CellField texture owners via the base Canvas.
+        mMetricRenderTargetBytes = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.rt_bytes"));
+        mMetricDynTexUpdates     = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.dyn_tex_updates_per_frame"));
+        mBgfxCanvas->SetRenderTargetBytesMetric(mMetricRenderTargetBytes);
+        mBgfxCanvas->SetDynTexUpdateMetric(mMetricDynTexUpdates);
+
         Dia::Observation::Health::HealthRegistry::Instance().Register(
             &mBgfxCanvas->GetHealthReporter());
 

@@ -83,6 +83,13 @@ namespace Dia
             // Render thread. False (and zeroed stats) when there is no CellField renderer.
             bool GetCellFieldRendererStats(CellFieldRendererStats& outStats) const;
 
+            // Optional dynamic-texture update counter (borrowed; must outlive the Canvas). Every successful
+            // per-frame texture Update in the UI overlay and CellField renderers increments it (render thread).
+            // May be set before or after the renderers exist: existing renderers get it now, later ones on creation.
+            // Canvas3D wires its own bgfx.dyn_tex_updates_per_frame counter here. Null counts nothing.
+            void SetDynTexUpdateCounter(uint32_t* counter);
+            uint32_t* GetDynTexUpdateCounterTarget() const { return mDynTexUpdateCounter; }
+
             unsigned short GetImGuiViewId() const { return kImGuiViewId; }
             bool IsInitialised() const { return mInitialised; }
 
@@ -129,6 +136,7 @@ namespace Dia
             CellFieldObservation mCellFieldObservation;
 
             FrameCaptureRingBuffer* mCaptureRingBuffer; // owned
+            uint32_t*               mDynTexUpdateCounter; // borrowed
 
             Canvas(const Canvas&) = delete;
             Canvas& operator=(const Canvas&) = delete;

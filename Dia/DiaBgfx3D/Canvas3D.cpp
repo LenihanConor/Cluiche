@@ -56,6 +56,9 @@ namespace Dia
             // first StartFrame() once bgfx is initialised. Creating them here
             // would call bgfx::createTexture2D before bgfx::init (maxTextureSize
             // reports 0 -> assert). MeshRenderer is created when a handler is set.
+
+            // Count the base canvas's dynamic-texture updates (UI overlay, CellField) into our per-frame counter.
+            SetDynTexUpdateCounter(&mDynTexUpdatesThisFrame);
         }
 
         Canvas3D::~Canvas3D()

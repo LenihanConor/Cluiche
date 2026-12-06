@@ -30,9 +30,17 @@ namespace Dia
             std::unique_ptr<BgfxTextureHandle> tex(new BgfxTextureHandle(Dia::Core::StringCRC("CellFieldValueTexture")));
             if (!tex->CreateDynamic(width, height, TextureFormat::R32F, flags))
                 return false;
+            tex->SetUpdateCounter(mUpdateCounter);
             outHandle = tex->GetBgfxHandleIdx();
             mTextures[outHandle] = std::move(tex);
             return true;
+        }
+
+        void BgfxCellFieldGpuTextureFactory::SetUpdateCounter(uint32_t* counter)
+        {
+            mUpdateCounter = counter;
+            for (auto& kv : mTextures)
+                kv.second->SetUpdateCounter(counter);
         }
 
         void BgfxCellFieldGpuTextureFactory::Update(CellFieldGpuTextureHandle handle, const float* values, uint32_t count)
@@ -82,10 +90,18 @@ namespace Dia
                 return false;
             std::vector<uint8_t> bytes(static_cast<size_t>(count) * 4u);
             ToRgba8Bytes(texels, count, bytes.data());
-            tex->Update(0, 0, width, 1, bytes.data(), bytes.size());   // initial contents
+            tex->Update(0, 0, width, 1, bytes.data(), bytes.size());   // initial contents (not counted: counter attached below)
+            tex->SetUpdateCounter(mUpdateCounter);
             outHandle = tex->GetBgfxHandleIdx();
             mTextures[outHandle] = std::move(tex);
             return true;
+        }
+
+        void BgfxCellFieldGpuColourMapFactory::SetUpdateCounter(uint32_t* counter)
+        {
+            mUpdateCounter = counter;
+            for (auto& kv : mTextures)
+                kv.second->SetUpdateCounter(counter);
         }
 
         void BgfxCellFieldGpuColourMapFactory::UpdateRgba8(CellFieldGpuColourMapHandle handle, const uint32_t* texels, uint32_t count)
@@ -204,6 +220,12 @@ namespace Dia
 
         void CellFieldRenderer::SetCamera(const Dia::Graphics::Camera2D& camera) { mCamera = camera; }
         void CellFieldRenderer::OnCanvasSizeChanged(const Dia::Maths::Vector2D& size) { mCanvasSize = size; }
+
+        void CellFieldRenderer::SetDynTexUpdateCounter(uint32_t* counter)
+        {
+            mOwnedTextureFactory.SetUpdateCounter(counter);
+            mOwnedColourMapFactory.SetUpdateCounter(counter);
+        }
 
         void CellFieldRenderer::ReleaseLayer(Layer& layer)
         {

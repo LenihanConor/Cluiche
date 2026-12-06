@@ -118,6 +118,7 @@ namespace Dia
             , mCellFieldRenderer(nullptr)
             , mCellFieldRegistry(nullptr)
             , mCaptureRingBuffer(nullptr)
+            , mDynTexUpdateCounter(nullptr)
         {}
 
         Canvas::~Canvas()
@@ -130,6 +131,15 @@ namespace Dia
         {
             DIA_ASSERT(!mInitialised, "Canvas::SetCellFieldRegistry must be called before the first StartFrame");
             mCellFieldRegistry = registry;
+        }
+
+        void Canvas::SetDynTexUpdateCounter(uint32_t* counter)
+        {
+            mDynTexUpdateCounter = counter;
+            if (mUIOverlayRenderer != nullptr)
+                mUIOverlayRenderer->SetDynTexUpdateCounter(counter);
+            if (mCellFieldRenderer != nullptr)
+                mCellFieldRenderer->SetDynTexUpdateCounter(counter);
         }
 
         void Canvas::SetCellFieldMetrics(const CellFieldMetrics& metrics)
@@ -250,6 +260,7 @@ namespace Dia
             mSpriteRenderer    = new SpriteRenderer(kEntityViewId, mSpriteProgram);
             mDebugRenderer     = new DebugRenderer(kDebugViewId, mDebugProgram);
             mUIOverlayRenderer = new UIOverlayRenderer(kUIViewId, mUIProgram);
+            mUIOverlayRenderer->SetDynTexUpdateCounter(mDynTexUpdateCounter);
 
             if (mCellFieldRegistry != nullptr)
             {
@@ -261,6 +272,7 @@ namespace Dia
                     DIA_LOG_WARNING("DiaBgfx", "Canvas::DeferredInit — failed to load cellfield shader; cell fields will not draw (run 'dia pipeline --target cluichetest')");
                 }
                 mCellFieldRenderer = new CellFieldRenderer(kCellFieldViewId, mCellFieldProgram, mCellFieldRegistry);
+                mCellFieldRenderer->SetDynTexUpdateCounter(mDynTexUpdateCounter);
             }
             else
             {

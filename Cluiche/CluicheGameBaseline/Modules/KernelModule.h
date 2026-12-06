@@ -102,6 +102,8 @@ private:
     Dia::Observation::Metric::Gauge*     mMetricActiveGamepads  = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricMeshDrawCalls   = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricGpuMeshCount    = nullptr;
+    Dia::Observation::Metric::Gauge*     mMetricRenderTargetBytes = nullptr;
+    Dia::Observation::Metric::Gauge*     mMetricDynTexUpdates   = nullptr;
 };
 
 } } // namespace Cluiche::AppFlow
