@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/SceneTargetPresent.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaObservation/Log/DiaLog.h>
 #include <bgfx/bgfx.h>
 
 namespace Dia
@@ -50,7 +51,15 @@ namespace Dia
                 .end();
 
             if (bgfx::getAvailTransientVertexBuffer(6, layout) < 6)
+            {
+                // Without the present the scene target never reaches the backbuffer: say so, once.
+                if (!mWarnedTransientFull)
+                {
+                    DIA_LOG_WARNING("BGFX", "SceneTargetPresent: transient vertex buffer unavailable, scene present skipped");
+                    mWarnedTransientFull = true;
+                }
                 return;
+            }
 
             bgfx::TransientVertexBuffer tvb;
             bgfx::allocTransientVertexBuffer(&tvb, 6, layout);

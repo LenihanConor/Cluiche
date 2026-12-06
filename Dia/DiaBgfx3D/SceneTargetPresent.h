@@ -89,6 +89,7 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mProgram = nullptr;
             uint16_t mSamplerIdx = UINT16_MAX; // bgfx uniform handle index
             bool mInitialised = false;
+            bool mWarnedTransientFull = false;  // log the dropped-present warning once
         };
     } // namespace Bgfx3D
 } // namespace Dia
