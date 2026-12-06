@@ -22,6 +22,7 @@ CluicheEditor manages `.cluicheproj` project files — the top-level project def
 | DiaEditorAPI | Three-tier layered registry exposing all scriptable editor actions as auto-generated Python (`dia_editor` module) and MCP tools for Ollama/AI agent workflows | [diaeditorapi.md](systems/diaeditorapi/diaeditorapi.md) |
 | DiaChatPlugin | Dockable AI assistant panel — connects to Ollama/Claude/Gemini via DiaPython, executes editor actions via DiaEditorAPI, grounds answers in curated engine knowledge files | [diachatplugin.md](systems/diachatplugin/diachatplugin.md) |
 | RenderTestPlugin | Offline dockable panel for inspecting render test pipeline output — three-up frame inspector, 4×4 region diff grid, expectations editor, AI triage via DiaChatPlugin, metrics, and render target browser | [rendertestplugin.md](systems/rendertestplugin/rendertestplugin.md) |
+| EditorAutomation | Makes the editor drivable from outside: DiaDebugServer command gateway (localhost, `--automation` only), DevTools port switch with readiness line, refreshed plug-in scaffold, raised plug-in cap. Prerequisite for CluicheEditorFactory (Approved 2026-12-05) | [editorautomation.md](systems/editorautomation/editorautomation.md) |
 
 ## Cross-Cutting Features
 

@@ -12,6 +12,7 @@
 | Draoi | Layer between Dia and the applications: reusable, content-free gameplay libraries (world generation, world sims, game speed). Organised as an application for spec purposes; libraries only, no executable. Nothing built yet | [draoi.md](../applications/draoi/draoi.md) | Draft |
 | CluicheTest | Demo game and engine testbed that showcases Dia engine capabilities | [cluichetest.md](../applications/cluichetest/cluichetest.md) | Active |
 | CluicheEditor | Plugin-based editor application for building and debugging Cluiche games, built on DiaEditor framework | [cluicheeditor.md](../applications/cluicheeditor/cluicheeditor.md) | Draft |
+| CluicheEditorFactory | Production system for new CluicheEditor plug-ins: a deterministic Python executor running budget-capped headless Claude activities, real-editor verification, and the separate Fabric observability app | [cluicheeditorfactory.md](../applications/cluicheeditorfactory/cluicheeditorfactory.md) | Approved |
 | GoogleTests | Unit testing suite for validating Dia engine modules with intelligent dirty test tracking | [googletests.md](../applications/googletests/googletests.md) | Active |
 | CoW | Crucible of Wings - game built on Dia and CluicheGameBaseline; develops on a dedicated `cow` branch with a permission guardrail requiring explicit approval for any edit to Dia, CluicheGameBaseline, CluicheTest, or CluicheEditor | [cow.md](../applications/cow/cow.md) | Draft |
 
