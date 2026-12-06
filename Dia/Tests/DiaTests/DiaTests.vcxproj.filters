@@ -2718,5 +2718,8 @@
     <ClCompile Include="DiaBgfx\TestRenderTargetDepthOnly.cpp">
       <Filter>DiaBgfx</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestCellFieldRendererTextures.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

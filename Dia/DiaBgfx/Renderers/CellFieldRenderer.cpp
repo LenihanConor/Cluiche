@@ -8,12 +8,15 @@
 #include <DiaObservation/Trace/DiaTrace.h>
 
 #include "DiaBgfx/Renderers/Ortho2D.h"
+#include "DiaBgfx/Resources/BgfxTextureHandle.h"
 #include "DiaBgfx/Resources/ShaderProgram.h"
 
 #include <bgfx/bgfx.h>
 #include <bx/math.h>
 
+#include <memory>
 #include <string.h>
+#include <vector>
 
 namespace Dia
 {
@@ -24,31 +27,30 @@ namespace Dia
         bool BgfxCellFieldGpuTextureFactory::Create(uint16_t width, uint16_t height, CellFieldGpuTextureHandle& outHandle)
         {
             const uint64_t flags = BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
-            const bgfx::TextureHandle t = bgfx::createTexture2D(width, height, false, 1, bgfx::TextureFormat::R32F, flags);
-            if (!bgfx::isValid(t))
+            std::unique_ptr<BgfxTextureHandle> tex(new BgfxTextureHandle(Dia::Core::StringCRC("CellFieldValueTexture")));
+            if (!tex->CreateDynamic(width, height, TextureFormat::R32F, flags))
                 return false;
-            outHandle = t.idx;
-            Dim d;
-            d.w = width;
-            d.h = height;
-            mDims[outHandle] = d;
+            outHandle = tex->GetBgfxHandleIdx();
+            mTextures[outHandle] = std::move(tex);
             return true;
         }
 
         void BgfxCellFieldGpuTextureFactory::Update(CellFieldGpuTextureHandle handle, const float* values, uint32_t count)
         {
-            auto it = mDims.find(handle);
-            if (it == mDims.end() || count != static_cast<uint32_t>(it->second.w) * it->second.h)
+            auto it = mTextures.find(handle);
+            if (it == mTextures.end())
                 return;
-            // bgfx::copy duplicates the data, so the caller's (transient) buffer may be reused immediately.
-            bgfx::updateTexture2D(bgfx::TextureHandle{ static_cast<uint16_t>(handle) }, 0, 0, 0, 0,
-                                  it->second.w, it->second.h, bgfx::copy(values, count * static_cast<uint32_t>(sizeof(float))));
+            const unsigned w = static_cast<unsigned>(it->second->GetSize().X());
+            const unsigned h = static_cast<unsigned>(it->second->GetSize().Y());
+            if (count != w * h)
+                return;
+            // Update copies the data (bgfx::copy), so the caller's (transient) buffer may be reused immediately.
+            it->second->Update(0, 0, w, h, values, static_cast<size_t>(count) * sizeof(float));
         }
 
         void BgfxCellFieldGpuTextureFactory::Destroy(CellFieldGpuTextureHandle handle)
         {
-            mDims.erase(handle);
-            bgfx::destroy(bgfx::TextureHandle{ static_cast<uint16_t>(handle) });
+            mTextures.erase(handle);   // ~BgfxTextureHandle destroys the bgfx texture
         }
 
         // ---- Real bgfx colour-map factory ---------------------------------------
@@ -72,33 +74,33 @@ namespace Dia
         {
             if (count != width)
                 return false;
-            const bgfx::Memory* mem = bgfx::alloc(count * 4u);
-            ToRgba8Bytes(texels, count, mem->data);
             uint64_t flags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
             if (!linearFilter)
                 flags |= BGFX_SAMPLER_POINT;
-            const bgfx::TextureHandle t = bgfx::createTexture2D(static_cast<uint16_t>(width), 1, false, 1, bgfx::TextureFormat::RGBA8, flags, mem);
-            if (!bgfx::isValid(t))
+            std::unique_ptr<BgfxTextureHandle> tex(new BgfxTextureHandle(Dia::Core::StringCRC("CellFieldColourMap")));
+            if (!tex->CreateDynamic(width, 1, TextureFormat::RGBA8, flags))
                 return false;
-            outHandle = t.idx;
-            mWidths[outHandle] = width;
+            std::vector<uint8_t> bytes(static_cast<size_t>(count) * 4u);
+            ToRgba8Bytes(texels, count, bytes.data());
+            tex->Update(0, 0, width, 1, bytes.data(), bytes.size());   // initial contents
+            outHandle = tex->GetBgfxHandleIdx();
+            mTextures[outHandle] = std::move(tex);
             return true;
         }
 
         void BgfxCellFieldGpuColourMapFactory::UpdateRgba8(CellFieldGpuColourMapHandle handle, const uint32_t* texels, uint32_t count)
         {
-            auto it = mWidths.find(handle);
-            if (it == mWidths.end() || it->second != count)
+            auto it = mTextures.find(handle);
+            if (it == mTextures.end() || static_cast<uint32_t>(it->second->GetSize().X()) != count)
                 return;
-            const bgfx::Memory* mem = bgfx::alloc(count * 4u);
-            ToRgba8Bytes(texels, count, mem->data);
-            bgfx::updateTexture2D(bgfx::TextureHandle{ static_cast<uint16_t>(handle) }, 0, 0, 0, 0, static_cast<uint16_t>(count), 1, mem);
+            std::vector<uint8_t> bytes(static_cast<size_t>(count) * 4u);
+            ToRgba8Bytes(texels, count, bytes.data());
+            it->second->Update(0, 0, count, 1, bytes.data(), bytes.size());
         }
 
         void BgfxCellFieldGpuColourMapFactory::Destroy(CellFieldGpuColourMapHandle handle)
         {
-            mWidths.erase(handle);
-            bgfx::destroy(bgfx::TextureHandle{ static_cast<uint16_t>(handle) });
+            mTextures.erase(handle);   // ~BgfxTextureHandle destroys the bgfx texture
         }
 
         // ---- Command sink ------------------------------------------------------

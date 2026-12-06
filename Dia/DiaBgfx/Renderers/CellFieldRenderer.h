@@ -5,6 +5,7 @@
 
 #include <DiaBgfx/Renderers/CellFieldDrawParams.h>
 #include <DiaBgfx/Renderers/CellFieldViewOrder.h>
+#include <DiaBgfx/Resources/BgfxTextureHandle.h>
 #include <DiaBgfx/Resources/CellFieldGeometryCache.h>
 #include <DiaGraphics/CellField/CellFieldRegistry.h>
 #include <DiaGraphics/CellField/HexFlatTopOddQBuilder.h>
@@ -12,6 +13,7 @@
 #include <DiaGraphics/Frame/CellFieldFrameData.h>
 #include <DiaMaths/Vector/Vector2D.h>
 
+#include <memory>
 #include <stdint.h>
 #include <unordered_map>
 #include <unordered_set>
@@ -40,7 +42,7 @@ namespace Dia
         };
 
         // Real bgfx implementation (render thread only). The handle is the bgfx texture idx.
-        // Remembers each texture's dimensions so Update can address the whole texture.
+        // Owns each texture as a BgfxTextureHandle (CreateDynamic/Update); the handle is its bgfx idx.
         class BgfxCellFieldGpuTextureFactory : public ICellFieldGpuTextureFactory
         {
         public:
@@ -49,8 +51,7 @@ namespace Dia
             void Destroy(CellFieldGpuTextureHandle handle) override;
 
         private:
-            struct Dim { uint16_t w = 0; uint16_t h = 0; };
-            std::unordered_map<CellFieldGpuTextureHandle, Dim> mDims;
+            std::unordered_map<CellFieldGpuTextureHandle, std::unique_ptr<BgfxTextureHandle>> mTextures;
         };
 
         // Opaque GPU colour-map (palette / ramp) texture id.
@@ -77,7 +78,7 @@ namespace Dia
             void Destroy(CellFieldGpuColourMapHandle handle) override;
 
         private:
-            std::unordered_map<CellFieldGpuColourMapHandle, uint32_t> mWidths;
+            std::unordered_map<CellFieldGpuColourMapHandle, std::unique_ptr<BgfxTextureHandle>> mTextures;
         };
 
         // Renderer-side counters (render thread; read via GetRendererStats).
