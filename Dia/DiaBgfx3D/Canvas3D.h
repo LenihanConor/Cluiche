@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaBgfx/Canvas.h>
+#include <DiaBgfx3D/SceneTargetPresent.h>
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
@@ -64,13 +65,21 @@ namespace Dia
             void SetSceneTarget(Dia::Bgfx::RenderTarget* target);
             Dia::Bgfx::RenderTarget* GetSceneTarget() const;
 
+            // When a usable scene target is set, StartFrame blits its colour onto the backbuffer
+            // (view 9, after the scene views and before entity/debug2D/UI/ImGui). Default true.
+            // A game running its own post chain calls SetPresentSceneTarget(false). With no scene
+            // target nothing is submitted and the view order is unchanged.
+            void SetPresentSceneTarget(bool enabled) { mPresentSceneTarget = enabled; }
+            bool GetPresentSceneTarget() const { return mPresentSceneTarget; }
+
         protected:
             void OnBgfxFrameSubmitted(uint32_t frameNumber) override;
 
         private:
             void Init3DPrograms();
+            void SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h);
 
-            // View IDs: 0=bg-clear  1=shadow  2=mesh  3=debug3D  (4–7 Canvas base: entity/debug2D/UI/ImGui)
+            // View IDs: 0=bg-clear  1=shadow  2=mesh  3=debug3D  (4–7 Canvas base: entity/debug2D/UI/ImGui)  9=scene present
             unsigned short    mMeshViewId;
             unsigned short    mShadowViewId;
             unsigned short    mDebug3DViewId;
@@ -84,6 +93,10 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mMeshProgram;     // owned
             Dia::Bgfx::ShaderProgram* mShadowProgram;  // owned
             Dia::Bgfx::ShaderProgram* mDebug3DProgram; // owned
+            Dia::Bgfx::ShaderProgram* mPresentProgram = nullptr; // owned (cooked sprite pair)
+            SceneTargetPresent        mPresent;
+            bool                      mPresentSceneTarget = true;
+            bool                      mPresentOrderApplied = false; // view order 4..9 currently includes present
             bool                      m3DInitialised;
             Dia::Bgfx::RenderTarget*  mSceneTarget = nullptr; // not owned
 

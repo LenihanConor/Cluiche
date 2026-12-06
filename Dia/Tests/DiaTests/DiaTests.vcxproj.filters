@@ -2721,5 +2721,8 @@
     <ClCompile Include="DiaBgfx\TestCellFieldRendererTextures.cpp">
       <Filter>DiaBgfx</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestSceneTargetPresent.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

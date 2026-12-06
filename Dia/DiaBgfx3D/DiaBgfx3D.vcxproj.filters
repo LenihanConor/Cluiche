@@ -18,6 +18,7 @@
       <Filter>Renderers</Filter>
     </ClInclude>
     <ClInclude Include="SceneTargetRouting.h" />
+    <ClInclude Include="SceneTargetPresent.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -36,6 +37,7 @@
       <Filter>Renderers</Filter>
     </ClCompile>
     <ClCompile Include="SceneTargetRouting.cpp" />
+    <ClCompile Include="SceneTargetPresent.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

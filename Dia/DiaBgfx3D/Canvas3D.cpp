@@ -10,6 +10,7 @@
 #include "DiaBgfx3D/Renderers/DebugGeometry3DRenderer.h"
 #include "DiaBgfx3D/MeshPassLighting.h"
 #include "DiaBgfx3D/SceneTargetRouting.h"
+#include "DiaBgfx3D/SceneTargetPresent.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -68,6 +69,7 @@ namespace Dia
             mMeshProgram             = nullptr;
             mShadowProgram           = nullptr;
             mDebug3DProgram          = nullptr;
+            mPresentProgram          = nullptr;
 
             delete mMeshGpuCache;
             delete mMaterialRegistry;
@@ -76,6 +78,7 @@ namespace Dia
         void Canvas3D::Shutdown()
         {
             // Destroy 3D bgfx resources BEFORE the base class calls bgfx::shutdown().
+            mPresent.Shutdown();
             delete mMeshRenderer;             mMeshRenderer             = nullptr;
             delete mShadowRenderer;           mShadowRenderer           = nullptr;
             delete mDebugGeometry3DRenderer;  mDebugGeometry3DRenderer  = nullptr;
@@ -83,6 +86,7 @@ namespace Dia
             delete mMeshProgram;    mMeshProgram    = nullptr;
             delete mShadowProgram;  mShadowProgram  = nullptr;
             delete mDebug3DProgram; mDebug3DProgram = nullptr;
+            delete mPresentProgram; mPresentProgram = nullptr;
 
             if (mMeshGpuCache)
                 mMeshGpuCache->DestroyAll();
@@ -120,6 +124,8 @@ namespace Dia
                     SceneTargetRouting::SyncSize(effectiveTarget, w, h);
                 SceneTargetRouting::Apply(effectiveTarget, true, kCellFieldViewId);
 
+                SubmitScenePresent(effectiveTarget, w, h);
+
                 bgfx::setViewRect(kBackgroundClearViewId, 0, 0, w, h);
                 bgfx::setViewClear(kBackgroundClearViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x303030FF, 1.0f, 0);
                 bgfx::touch(kBackgroundClearViewId);
@@ -134,6 +140,29 @@ namespace Dia
                 if (mMetricDynTexUpdates)
                     mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
                 mDynTexUpdatesThisFrame = 0;
+            }
+        }
+
+        // Present: blit the scene target colour onto the backbuffer on view 9. The view order is
+        // set over views 4..9 (see SceneTargetPresent.h) only while presenting, and restored once
+        // when presenting stops, so a frame with no scene target is identical to before.
+        void Canvas3D::SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h)
+        {
+            const bool present = effectiveTarget != nullptr && mPresentSceneTarget && mPresent.IsInitialised();
+            if (present)
+            {
+                const auto order = BuildScenePresentViewRemap(true, HasCellFieldRenderer());
+                bgfx::setViewOrder(kScenePresentOrderStart, static_cast<uint16_t>(kScenePresentOrderCount), order.data());
+                mPresentOrderApplied = true;
+
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPresent.Submit(kScenePresentViewId, effectiveTarget->ColourTextureIdx(), w, h);
+            }
+            else if (mPresentOrderApplied)
+            {
+                const auto order = BuildScenePresentViewRemap(false, HasCellFieldRenderer());
+                bgfx::setViewOrder(kScenePresentOrderStart, static_cast<uint16_t>(kScenePresentOrderCount), order.data());
+                mPresentOrderApplied = false;
             }
         }
 
@@ -225,6 +254,15 @@ namespace Dia
 
             m3DInitialised = true;
             mHealthReporter.SetOK();
+
+            // After SetOK so a failed present load leaves the reporter degraded.
+            // Scene-target present uses the cooked sprite pair (textured full-screen quad).
+            mPresentProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mPresentProgram->Load(root, backend, "sprite", "sprite") || !mPresent.Init(mPresentProgram))
+            {
+                DIA_LOG_WARNING("DiaBgfx3D", "Canvas3D::Init3DPrograms — failed to load scene present shader; scene target will not be presented");
+                mHealthReporter.SetDegraded(Dia::Core::StringCRC("present_shader_load_failed"));
+            }
             DIA_LOG_INFO("DiaBgfx3D", "Canvas3D::Init3DPrograms complete (backend=%s)", backend);
         }
 

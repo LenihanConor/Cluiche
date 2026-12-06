@@ -30,6 +30,7 @@ responsibilities:
   - Provide MeshRenderer (lit static meshes, up to 32 directional and 32 point lights), ShadowRenderer (shadow-map pass) and DebugGeometry3DRenderer
   - Provide MeshGpuCache — lazy vertex/index upload for registered meshes
   - Redirect scene views to offscreen render targets via SetSceneTarget (available as a building block for downstream post-processing)
+  - Present the scene target onto the backbuffer (SceneTargetPresent, view 9, between the scene views and the 2D views); Canvas3D::SetPresentSceneTarget(false) opts out for games with their own post chain
   - Forward frame submission events to scene targets for readback coordination
   - Publish observability metrics: render-target byte size (bgfx.rt_bytes) and dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame)
   - (Pending) SkinnedMeshRenderer — added when DiaSkinning3D ships (the skinned vertex shader exists)
@@ -47,6 +48,7 @@ public_api:
     - Dia/DiaBgfx3D/Resources/MaterialRegistry.h
     - Dia/DiaBgfx3D/Resources/MeshGpuCache.h
     - Dia/DiaBgfx3D/SceneTargetRouting.h
+    - Dia/DiaBgfx3D/SceneTargetPresent.h
   namespaces:
     - Dia::Bgfx3D
   entry_points:
@@ -56,6 +58,8 @@ public_api:
     - MeshGpuCache
     - GpuMesh
     - SceneTargetRouting
+    - SceneTargetPresent
+    - BuildScenePresentViewRemap
 
 dependencies:
   required:
