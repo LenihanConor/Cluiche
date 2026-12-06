@@ -36,6 +36,10 @@ namespace Dia
             // a resize was performed and succeeded; false when nothing to do or it failed
             // (failure is logged on channel BGFX).
             static bool SyncSize(Dia::Bgfx::RenderTarget* target, uint16_t width, uint16_t height);
+
+            // Returns nullptr if target is null or has an invalid framebuffer (Width() == 0),
+            // otherwise returns target. Used to decide whether to route to a target or backbuffer.
+            static Dia::Bgfx::RenderTarget* EffectiveSceneTarget(Dia::Bgfx::RenderTarget* target);
         };
     } // namespace Bgfx3D
 } // namespace Dia

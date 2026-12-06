@@ -194,6 +194,8 @@ namespace Dia
                                   static_cast<uint16_t>(x), static_cast<uint16_t>(y),
                                   static_cast<uint16_t>(w), static_cast<uint16_t>(h),
                                   bgfx::copy(data, static_cast<uint32_t>(needed)));
+            if (mUpdateCounter)
+                ++(*mUpdateCounter);
             return true;
         }
 

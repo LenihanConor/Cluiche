@@ -55,5 +55,12 @@ namespace Dia
             }
             return true;
         }
+
+        Dia::Bgfx::RenderTarget* SceneTargetRouting::EffectiveSceneTarget(Dia::Bgfx::RenderTarget* target)
+        {
+            if (!target || target->Width() == 0)
+                return nullptr;
+            return target;
+        }
     } // namespace Bgfx3D
 } // namespace Dia

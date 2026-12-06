@@ -40,6 +40,22 @@ namespace Dia
             void SetMetrics(Dia::Observation::Metric::Gauge* meshDrawCalls,
                             Dia::Observation::Metric::Gauge* gpuMeshCount);
 
+            // Observability (AC 11): gauge for bgfx.rt_bytes (scene render-target size in bytes).
+            // Canvas3D publishes mSceneTarget->ByteSize() each StartFrame.
+            void SetRenderTargetBytesMetric(Dia::Observation::Metric::Gauge* gauge)
+            {
+                mMetricRenderTargetBytes = gauge;
+            }
+
+            // Observability (AC 11): gauge for bgfx.dyn_tex_updates_per_frame.
+            // The returned counter is owned by Canvas3D and reset each StartFrame.
+            // Caller increments it via BgfxTextureHandle::SetUpdateCounter, then publishes to gauge.
+            uint32_t* GetDynTexUpdateCounter() { return &mDynTexUpdatesThisFrame; }
+            void SetDynTexUpdateMetric(Dia::Observation::Metric::Gauge* gauge)
+            {
+                mMetricDynTexUpdates = gauge;
+            }
+
             Dia::Observation::Health::HealthReporterBase& GetHealthReporter();
 
             // Redirects the scene views (bg-clear, mesh, debug3D, CellField) into the target.
@@ -73,6 +89,10 @@ namespace Dia
 
             Dia::Observation::Metric::Gauge* mMetricMeshDrawCalls = nullptr;
             Dia::Observation::Metric::Gauge* mMetricGpuMeshCount  = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricRenderTargetBytes = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricDynTexUpdates = nullptr;
+            uint32_t mDynTexUpdatesThisFrame = 0;
+            bool mWarnedUnusableSceneTarget = false;
 
             class Canvas3DHealthReporter : public Dia::Observation::Health::HealthReporterBase
             {

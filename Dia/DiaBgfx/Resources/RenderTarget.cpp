@@ -223,5 +223,15 @@ namespace Dia
             if (frameNumber > mLastFrame)
                 mLastFrame = frameNumber;
         }
+
+        uint64_t RenderTarget::ByteSize() const
+        {
+            if (mFramebufferIdx == kInvalidIdx)
+                return 0u;
+            const uint32_t colourBytesPerPixel = mDesc.hdrColour ? 8u : 4u;
+            const uint32_t depthBytesPerPixel = 4u;  // D24S8
+            const uint64_t pixels = static_cast<uint64_t>(mWidth) * mHeight;
+            return pixels * colourBytesPerPixel + pixels * depthBytesPerPixel;
+        }
     } // namespace Bgfx
 } // namespace Dia

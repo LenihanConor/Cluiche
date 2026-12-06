@@ -1168,6 +1168,7 @@
     <ClCompile Include="DiaBgfx\TestRenderTargetDepth.cpp" />
     <ClCompile Include="DiaBgfx\TestDynamicTexture.cpp" />
     <ClCompile Include="DiaBgfx\TestRenderTargetReadback.cpp" />
+    <ClCompile Include="DiaBgfx\TestBgfxObservation.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

@@ -44,6 +44,11 @@ namespace Dia
             uint16_t DepthTextureIdx() const { return mDepthIdx; }
             uint16_t FramebufferIdx() const { return mFramebufferIdx; }
 
+            // Total bytes for colour + depth textures: 0 when not created.
+            // RGBA8 colour: 4 bytes/pixel; RGBA16F: 8 bytes/pixel.
+            // D24S8 depth: 4 bytes/pixel.
+            uint64_t ByteSize() const;
+
             // ---- Readback (Goal 4) --------------------------------------------------------
             // Design: bgfx exposes the submitted frame number only as the return of bgfx::frame()
             // (no getter), and Dia has no global frame counter (no singletons). So the owner of

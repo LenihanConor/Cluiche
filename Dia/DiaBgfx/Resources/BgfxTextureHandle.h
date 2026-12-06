@@ -51,6 +51,10 @@ namespace Dia
             // area, out-of-bounds rectangle, null data or too few bytes. Render thread only.
             bool Update(unsigned x, unsigned y, unsigned w, unsigned h, const void* data, size_t bytes);
 
+            // Optional counter for observability: when set, each successful Update increments *counter.
+            // Lifetime: caller owns the counter; this class does not delete it.
+            void SetUpdateCounter(uint32_t* counter) { mUpdateCounter = counter; }
+
             void MarkFailed(const char* reason);
 
             // Renderer-internal accessor — DiaBgfx translation units only.
@@ -66,6 +70,7 @@ namespace Dia
             unsigned                   mDynHeight = 0;
             TextureFormat              mDynFormat = TextureFormat::RGBA8;
             bool                       mIsDynamic = false;
+            uint32_t*                  mUpdateCounter = nullptr;  // optional, owned by caller
 
             BgfxTextureHandle(const BgfxTextureHandle&) = delete;
             BgfxTextureHandle& operator=(const BgfxTextureHandle&) = delete;

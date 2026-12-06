@@ -103,12 +103,22 @@ namespace Dia
                 // bg-clear view: clears colour+depth so 3D content composites onto a clean slate.
                 const uint16_t w = static_cast<uint16_t>(GetCanvasSize().X() > 0 ? GetCanvasSize().X() : 1280);
                 const uint16_t h = static_cast<uint16_t>(GetCanvasSize().Y() > 0 ? GetCanvasSize().Y() : 720);
-                // Scene views follow the scene target (or the backbuffer when null). The target
+
+                // AC 9: If scene target was set but has no valid framebuffer (Width==0), log once
+                // and fallback to backbuffer (pass nullptr to Apply).
+                Dia::Bgfx::RenderTarget* effectiveTarget = SceneTargetRouting::EffectiveSceneTarget(mSceneTarget);
+                if (mSceneTarget && !effectiveTarget && !mWarnedUnusableSceneTarget)
+                {
+                    DIA_LOG_WARNING("BGFX", "Canvas3D: scene target has no valid framebuffer, rendering to backbuffer");
+                    mWarnedUnusableSceneTarget = true;
+                }
+
+                // Scene views follow the effective target (or the backbuffer when null). The target
                 // tracks the canvas size. CellField view 8 is owned by the base Canvas and is
                 // routed here with the rest of the scene views.
-                if (mSceneTarget)
-                    SceneTargetRouting::SyncSize(mSceneTarget, w, h);
-                SceneTargetRouting::Apply(mSceneTarget, true, kCellFieldViewId);
+                if (effectiveTarget)
+                    SceneTargetRouting::SyncSize(effectiveTarget, w, h);
+                SceneTargetRouting::Apply(effectiveTarget, true, kCellFieldViewId);
 
                 bgfx::setViewRect(kBackgroundClearViewId, 0, 0, w, h);
                 bgfx::setViewClear(kBackgroundClearViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x303030FF, 1.0f, 0);
@@ -117,12 +127,20 @@ namespace Dia
                 // Entity view (kEntityViewId, now view 4) must not clear again or it
                 // would wipe 3D geometry. Canvas base DeferredInit sets it once; reset it here.
                 bgfx::setViewClear(kEntityViewId, BGFX_CLEAR_NONE);
+
+                // AC 11: Publish metrics for render target bytes and dyn tex updates.
+                if (mMetricRenderTargetBytes)
+                    mMetricRenderTargetBytes->Set(static_cast<double>(effectiveTarget ? effectiveTarget->ByteSize() : 0u));
+                if (mMetricDynTexUpdates)
+                    mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
+                mDynTexUpdatesThisFrame = 0;
             }
         }
 
         void Canvas3D::SetSceneTarget(Dia::Bgfx::RenderTarget* target)
         {
             mSceneTarget = target;
+            mWarnedUnusableSceneTarget = false;
         }
 
         void Canvas3D::OnBgfxFrameSubmitted(uint32_t frameNumber)
