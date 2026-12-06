@@ -150,6 +150,15 @@ class PipelineConfig:
         return dataclasses.replace(
             self, targets={**self.targets, target: dataclasses.replace(t, suites=picked)})
 
+    def select_suites_by_name(self, target: str, names) -> "PipelineConfig":
+        """A copy of this config whose `target` keeps only the suites called `names` (filter routing)."""
+        import dataclasses
+        t = self.targets[target]
+        wanted = set(names)
+        return dataclasses.replace(
+            self, targets={**self.targets, target: dataclasses.replace(
+                t, suites=[s for s in t.suites if s.name in wanted])})
+
 
 def load_pipeline_config(repo_root: Path) -> PipelineConfig:
     path = repo_root / TOML_FILENAME

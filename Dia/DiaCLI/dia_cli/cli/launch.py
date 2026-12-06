@@ -158,7 +158,8 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                   automation: bool = False, source_override: str | None = None,
                   extra_args: list[str] | None = None, timeout: float | None = None,
                   stage: str | None = None, preset: str | None = None,
-                  layers: "set[str] | None" = None) -> int:
+                  layers: "set[str] | None" = None,
+                  suite_names: "list[str] | None" = None) -> int:
     config = _CONFIG_ALIASES.get(config, config)
     repo_root = find_repo_root(__file__)
 
@@ -196,12 +197,23 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
         except PipelineConfigError as e:
             click.echo(f"ERROR: {e}", err=True)
             return 2
+        suites = target_cfg.effective_suites()
+        refresh = False
+        if suite_names is not None:                     # already routed by the caller (dia run)
+            suites = [s for s in suites if s.name in suite_names]
+        elif filter_pattern and layers is None and target_cfg.suites:
+            from dia_cli.commands.test.suite_router import route_and_report
+            suites, refresh = route_and_report(repo_root, suites, config, filter_pattern, click.echo)
         from dia_cli.commands.test.googletest_runner import run_suites
-        return run_suites(
-            repo_root, target_cfg.effective_suites(), config,
+        exit_code = run_suites(
+            repo_root, suites, config,
             filter_pattern=filter_pattern, verbose=verbose, run_all=run_all, shards=shards,
             timeout_s=timeout, implicit=not target_cfg.suites, check_runtime=False,
         )
+        if refresh:
+            from dia_cli.commands.test import suite_index
+            suite_index.refresh_index(repo_root, suites, config)
+        return exit_code
     if layers is not None:
         click.echo(f"ERROR: --layer only applies to targets with test suites; '{target}' has none", err=True)
         return 2
