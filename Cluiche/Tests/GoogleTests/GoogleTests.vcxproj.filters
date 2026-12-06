@@ -2075,9 +2075,6 @@
     <ClCompile Include="DiaVisualDebugger\Console\TestPanelContract.cpp">
       <Filter>DiaVisualDebugger\Console</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestGameSpeedController.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
     <ClCompile Include="CoW\TestGameSpeedCoWCalendar.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -2772,9 +2769,6 @@
     <ClCompile Include="CoW\TestTerrainDeterminism.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestWorldShapePreset.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="CoW\TestTerrainPresetShapes.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -2816,9 +2810,6 @@
     </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestDomainRootDelta.cpp">
       <Filter>CluicheGameBaseline</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWorldHexGrid.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CoW\TestWorldLayerSource.cpp">
       <Filter>CoW</Filter>
@@ -3234,9 +3225,6 @@
     <ClCompile Include="DiaValueSchema\TestValueSchemaWriter.cpp">
       <Filter>DiaValueSchema</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestGenerationReport.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="Draoi\TestNavigationQuery.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -3249,9 +3237,6 @@
     <ClCompile Include="Draoi\TestTerrainTypes.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestValidationTypes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="Draoi\TestBiomeRegistry.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -3262,9 +3247,6 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CoW\TestBiomeDataOnly.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeLiterals.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CoW\TestTerrainProfile.cpp">
@@ -3338,15 +3320,6 @@
     </ClCompile>
     <ClCompile Include="CoW\TestGameSpeedCalendar.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWorldCellFields.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestCellSelector.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestSelectorClauses.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="Draoi\TestHexWorldSaveCodec.cpp">
       <Filter>Draoi</Filter>
@@ -3423,17 +3396,11 @@
     <ClCompile Include="CoW\TestRegionsAndSitesTypesCoW.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherTypes.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
     <ClCompile Include="Draoi\TestWeatherInitialise.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherSidecar.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWindDirection.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="Draoi\TestWeatherLifecycle.cpp">
       <Filter>Draoi</Filter>
@@ -3624,26 +3591,14 @@
     <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp">
       <Filter>Weather\TestWeatherInfluenceBook</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceEval.cpp">
-      <Filter>Weather\TestWeatherInfluenceEval</Filter>
-    </ClCompile>
     <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp">
       <Filter>Weather\TestWeatherInfluenceDeterminism</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp">
-      <Filter>Weather\TestWeatherInfluenceCatalogue</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceSave.cpp">
-      <Filter>Weather\TestWeatherInfluenceSave</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceTiming.cpp">
       <Filter>Weather\TestWeatherInfluenceTiming</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceCommands.cpp">
       <Filter>Weather\TestWeatherInfluenceCommands</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceHandoff.cpp">
-      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherInfluenceSaveModule.cpp">
       <Filter>Weather</Filter>
@@ -3657,16 +3612,10 @@
     <ClCompile Include="CoW\Weather\TestClimateCyclesFile.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesWave.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="CoW\Weather\TestClimateCyclesPattern.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestClimateCyclesEval.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesStart.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestClimateCyclesPipeline.cpp">
@@ -3686,15 +3635,6 @@
     </ClCompile>
     <ClCompile Include="CoW\Weather\TestWeatherClimateSave.cpp">
       <Filter>Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestSmoothedWeather.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestInfluencePreview.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestInfluenceBookPreviewSource.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp">
       <Filter>Draoi</Filter>

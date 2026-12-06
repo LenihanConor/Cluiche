@@ -994,6 +994,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DiaParallelExecutor", "..\D
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GoogleTestsMain", "..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj", "{3C862FC8-4FAD-5924-810F-E491F772F210}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DraoiTests", "..\Draoi\Tests\DraoiTests\DraoiTests.vcxproj", "{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -2370,6 +2372,18 @@ Global
 		{3C862FC8-4FAD-5924-810F-E491F772F210}.Release|x64.Build.0 = Release|x64
 		{3C862FC8-4FAD-5924-810F-E491F772F210}.RelWithDebInfo|x64.ActiveCfg = Release|x64
 		{3C862FC8-4FAD-5924-810F-E491F772F210}.RelWithDebInfo|x64.Build.0 = Release|x64
+			{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug|x64.ActiveCfg = Debug|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug|x64.Build.0 = Debug|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug-Asan|x64.ActiveCfg = Debug-Asan|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug-Asan|x64.Build.0 = Debug-Asan|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug-Ubsan|x64.ActiveCfg = Debug-Ubsan|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Debug-Ubsan|x64.Build.0 = Debug-Ubsan|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.MinSizeRel|x64.ActiveCfg = Release|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.MinSizeRel|x64.Build.0 = Release|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Release|x64.ActiveCfg = Release|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.Release|x64.Build.0 = Release|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.RelWithDebInfo|x64.ActiveCfg = Release|x64
+		{97ADB2BF-4C45-56AD-894E-242DFB0CCE01}.RelWithDebInfo|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -2531,6 +2545,7 @@ Global
 		{128D9ECE-FA18-59D5-A396-FE51946E313A} = {5BA317C0-1DA6-5E11-B5C1-0778AAB06772}
 		{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17} = {3F9A7C21-5D84-4B6E-A1C0-8E2B6D4F7A13}
 			{3C862FC8-4FAD-5924-810F-E491F772F210} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
+			{97ADB2BF-4C45-56AD-894E-242DFB0CCE01} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0D94A1AE-73B4-4642-918D-5014EC3EEA36}

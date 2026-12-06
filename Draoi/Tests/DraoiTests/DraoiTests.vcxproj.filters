@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="CoW">
+      <UniqueIdentifier>{5ef0f0fe-fb6f-45d7-b05f-7456788a4e11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Draoi">
+      <UniqueIdentifier>{7d2b1c40-3a5e-4f68-9b21-6c8e0a4d5f17}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather">
+      <UniqueIdentifier>{5d6bfc59-edec-4a77-b311-f9180c3ca366}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceCatalogue">
+      <UniqueIdentifier>{e0754c91-7deb-4d4d-884e-12c26a91995c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceEval">
+      <UniqueIdentifier>{bdf4a227-2bec-45b3-8e12-8acd880267c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceHandoff">
+      <UniqueIdentifier>{b1a08bdc-b761-40a7-b017-74f400898a41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceSave">
+      <UniqueIdentifier>{851d2d6d-002b-47c6-91b5-1aae3fa93abc}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
+    <ClCompile Include="TestGameSpeedController.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldShapePreset.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldHexGrid.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestGenerationReport.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestValidationTypes.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestBiomeLiterals.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldCellFields.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestCellSelector.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestSelectorClauses.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherTypes.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWindDirection.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherInfluenceEval.cpp">
+      <Filter>Weather\TestWeatherInfluenceEval</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherInfluenceCatalogue.cpp">
+      <Filter>Weather\TestWeatherInfluenceCatalogue</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherInfluenceSave.cpp">
+      <Filter>Weather\TestWeatherInfluenceSave</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherInfluenceHandoff.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestClimateCyclesWave.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestClimateCyclesStart.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestSmoothedWeather.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestInfluencePreview.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestInfluenceBookPreviewSource.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+  </ItemGroup>
+</Project>

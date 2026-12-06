@@ -28,12 +28,24 @@ bgfx_shaders  = false
 # One suite per test exe (DiaTestSuites). `dia run googletest --layer <layer>` selects by `layers`;
 # `owns` routes a source path to the suite whose tests cover it. The tests split into per-layer
 # suites one at a time (see docs/specs/applications/dia/systems/diatestsuites/).
+[targets.googletest.suites.DraoiTests]
+project   = "Draoi/Tests/DraoiTests/DraoiTests.vcxproj"
+exe       = "Cluiche/bin/DraoiTests/{config}/x64/DraoiTests.exe"
+layers    = ["draoi"]
+tests_dir = "Draoi/Tests/DraoiTests"
+owns      = ["Draoi"]
+
+[targets.googletest.suites.DraoiTests.deploy]
+files = [
+  { src = "External/Python311/python311.dll", dest = "$(OutDir)" }
+]
+
 [targets.googletest.suites.GoogleTests]
 project   = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
 exe       = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
-layers    = ["dia", "draoi", "cow", "cluiche"]
+layers    = ["dia", "cow", "cluiche"]
 tests_dir = "Cluiche/Tests/GoogleTests"
-owns      = ["Dia", "Draoi", "Cluiche"]
+owns      = ["Dia", "Cluiche"]
 
 [targets.googletest.suites.GoogleTests.deploy]
 files = [
