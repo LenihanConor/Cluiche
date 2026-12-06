@@ -48,6 +48,11 @@ namespace Dia
                 mMetricRenderTargetBytes = gauge;
             }
 
+            // Publishes the AC 11 gauges (scene target bytes, dyn texture updates this frame) and
+            // resets the per-frame update counter. StartFrame calls it with the effective target
+            // (nullptr when none); public so tests can drive it without a window.
+            void PublishFrameMetrics(const Dia::Bgfx::RenderTarget* effectiveTarget);
+
             // Observability (AC 11): gauge for bgfx.dyn_tex_updates_per_frame.
             // The returned counter is owned by Canvas3D and reset each StartFrame.
             // Caller increments it via BgfxTextureHandle::SetUpdateCounter, then publishes to gauge.

@@ -8,6 +8,7 @@
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/SceneTargetRouting.h>
 #include <DiaBgfx/Testing/BgfxTestDevice.h>
+#include <DiaBgfx/Testing/BgfxTestLogCapture.h>
 #include <DiaObservation/Metric/Gauge.h>
 
 using namespace Dia::Bgfx;
@@ -84,17 +85,19 @@ TEST_F(DiaBgfx_ObservabilityTest, RenderTargetByteSizeZeroAfterDestroy)
 
 TEST_F(DiaBgfx_ObservabilityTest, RenderTargetCreateLogsOnZeroSize)
 {
+    Dia::Bgfx::Testing::BgfxLogCapture log;
     RenderTarget rt;
     EXPECT_FALSE(rt.Create(MakeDesc(0, 0)));
-    // Existing log on channel BGFX should fire (not asserted, but verify ByteSize stays 0)
+    EXPECT_EQ(1u, log.Errors("invalid size 0x0"));
     EXPECT_EQ(0u, rt.ByteSize());
 }
 
 TEST_F(DiaBgfx_ObservabilityTest, RenderTargetCreateLogsOnOversizeAndByteSizeZero)
 {
+    Dia::Bgfx::Testing::BgfxLogCapture log;
     RenderTarget rt;
     EXPECT_FALSE(rt.Create(MakeDesc(5000, 5000)));
-    // Existing log on channel BGFX should fire
+    EXPECT_EQ(1u, log.Errors("invalid size 5000x5000"));
     EXPECT_EQ(0u, rt.ByteSize());
 }
 
@@ -198,4 +201,46 @@ TEST_F(DiaBgfx_ObservabilityTest, Canvas3DKeepsUncreatedSceneTargetButRoutesNoth
     canvas.SetSceneTarget(&uncreated);
     EXPECT_EQ(canvas.GetSceneTarget(), &uncreated);
     EXPECT_EQ(Dia::Bgfx3D::SceneTargetRouting::EffectiveSceneTarget(canvas.GetSceneTarget()), nullptr);
+}
+
+// ============================================================================
+// Canvas3D::PublishFrameMetrics (AC 11): the per-frame gauge publication StartFrame performs
+// ============================================================================
+
+TEST_F(DiaBgfx_ObservabilityTest, Canvas3DPublishesRenderTargetBytesAndDynTexUpdatesThenResetsTheCounter)
+{
+    Dia::Bgfx3D::Canvas3D canvas;
+    Gauge bytes, updates;
+    canvas.SetRenderTargetBytesMetric(&bytes);
+    canvas.SetDynTexUpdateMetric(&updates);
+
+    RenderTarget rt;
+    ASSERT_TRUE(rt.Create(MakeDesc(16, 8, false)));
+    BgfxTextureHandle tex(Dia::Core::StringCRC("metric_tex"));
+    ASSERT_TRUE(tex.CreateDynamic(4, 4, TextureFormat::RGBA8));
+    tex.SetUpdateCounter(canvas.GetDynTexUpdateCounter());
+    uint8_t px[4 * 4 * 4] = {};
+    ASSERT_TRUE(tex.Update(0, 0, 4, 4, px, sizeof(px)));
+    ASSERT_TRUE(tex.Update(0, 0, 1, 1, px, sizeof(px)));
+    ASSERT_TRUE(tex.Update(1, 1, 2, 2, px, sizeof(px)));
+    EXPECT_EQ(3u, *canvas.GetDynTexUpdateCounter());
+
+    canvas.PublishFrameMetrics(&rt);
+    EXPECT_EQ(static_cast<double>(16u * 8u * 4u + 16u * 8u * 4u), bytes.Value());
+    EXPECT_EQ(3.0, updates.Value());
+    EXPECT_EQ(0u, *canvas.GetDynTexUpdateCounter());
+
+    // Next frame: no updates, no scene target.
+    canvas.PublishFrameMetrics(nullptr);
+    EXPECT_EQ(0.0, bytes.Value());
+    EXPECT_EQ(0.0, updates.Value());
+    rt.Destroy();
+}
+
+TEST_F(DiaBgfx_ObservabilityTest, Canvas3DPublishFrameMetricsWithoutGaugesStillResetsTheCounter)
+{
+    Dia::Bgfx3D::Canvas3D canvas;
+    *canvas.GetDynTexUpdateCounter() = 7u;
+    canvas.PublishFrameMetrics(nullptr);
+    EXPECT_EQ(0u, *canvas.GetDynTexUpdateCounter());
 }

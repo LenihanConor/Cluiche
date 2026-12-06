@@ -15,10 +15,50 @@ namespace Dia
         {
             constexpr uint16_t kMaxSize = 4096;
 
-            bool HasCaps(bgfx::TextureFormat::Enum fmt, uint32_t required)
+            constexpr uint32_t kSampleableTargetCaps = BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER | BGFX_CAPS_FORMAT_TEXTURE_2D;
+        }
+
+        RenderTargetCapsResult CheckRenderTargetCaps(uint16_t width, uint16_t height, uint32_t maxTextureSize,
+                                                     bool hdrColour, bool depthOnly,
+                                                     uint32_t colourFormatCaps, uint32_t depthFormatCaps)
+        {
+            (void)hdrColour; // the caller passes the caps of the matching colour format
+            if (width > maxTextureSize || height > maxTextureSize)
+                return RenderTargetCapsResult::SizeExceedsDevice;
+            if (!depthOnly && (colourFormatCaps & kSampleableTargetCaps) != kSampleableTargetCaps)
+                return RenderTargetCapsResult::ColourFormatUnsupported;
+            if ((depthFormatCaps & kSampleableTargetCaps) != kSampleableTargetCaps)
+                return RenderTargetCapsResult::DepthSamplingUnsupported;
+            return RenderTargetCapsResult::Ok;
+        }
+
+        const char* DescribeRenderTargetCaps(RenderTargetCapsResult result, bool hdrColour)
+        {
+            switch (result)
             {
-                return (bgfx::getCaps()->formats[fmt] & required) == required;
+            case RenderTargetCapsResult::Ok:                       return "ok";
+            case RenderTargetCapsResult::SizeExceedsDevice:        return "size exceeds the device max texture size";
+            case RenderTargetCapsResult::ColourFormatUnsupported:  return hdrColour ? "device lacks RGBA16F render target support"
+                                                                                    : "device lacks RGBA8 render target support";
+            case RenderTargetCapsResult::DepthSamplingUnsupported: return "device cannot sample a D24S8 depth texture";
             }
+            return "unknown capability failure";
+        }
+
+        bool SupportsDynamicTextureFormat(uint32_t formatCaps)
+        {
+            return (formatCaps & BGFX_CAPS_FORMAT_TEXTURE_2D) != 0;
+        }
+
+        bool FitsDeviceTextureSize(unsigned width, unsigned height, uint32_t maxTextureSize)
+        {
+            return width > 0 && height > 0 && width <= maxTextureSize && height <= maxTextureSize;
+        }
+
+        bool SupportsTextureReadback(uint64_t supportedCaps)
+        {
+            const uint64_t required = BGFX_CAPS_TEXTURE_READ_BACK | BGFX_CAPS_TEXTURE_BLIT;
+            return (supportedCaps & required) == required;
         }
 
         RenderTarget::~RenderTarget()
@@ -39,26 +79,17 @@ namespace Dia
             }
 
             const bgfx::Caps* caps = bgfx::getCaps();
-            if (desc.width > caps->limits.maxTextureSize || desc.height > caps->limits.maxTextureSize)
-            {
-                DIA_LOG_ERROR("BGFX", "RenderTarget::Create: size %ux%u exceeds device max texture size %u",
-                              static_cast<unsigned>(desc.width), static_cast<unsigned>(desc.height),
-                              static_cast<unsigned>(caps->limits.maxTextureSize));
-                return false;
-            }
-
-            const uint32_t required = BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER | BGFX_CAPS_FORMAT_TEXTURE_2D;
             const bgfx::TextureFormat::Enum colourFmt =
                 desc.hdrColour ? bgfx::TextureFormat::RGBA16F : bgfx::TextureFormat::RGBA8;
-            if (!desc.depthOnly && !HasCaps(colourFmt, required))
+            const RenderTargetCapsResult capsResult =
+                CheckRenderTargetCaps(desc.width, desc.height, caps->limits.maxTextureSize, desc.hdrColour, desc.depthOnly,
+                                      caps->formats[colourFmt], caps->formats[bgfx::TextureFormat::D24S8]);
+            if (capsResult != RenderTargetCapsResult::Ok)
             {
-                DIA_LOG_ERROR("BGFX", "RenderTarget::Create: device lacks %s render target support",
-                              desc.hdrColour ? "RGBA16F" : "RGBA8");
-                return false;
-            }
-            if (!HasCaps(bgfx::TextureFormat::D24S8, required))
-            {
-                DIA_LOG_ERROR("BGFX", "RenderTarget::Create: device cannot sample a D24S8 depth texture");
+                DIA_LOG_ERROR("BGFX", "RenderTarget::Create: %ux%u: %s (device max texture size %u)",
+                              static_cast<unsigned>(desc.width), static_cast<unsigned>(desc.height),
+                              DescribeRenderTargetCaps(capsResult, desc.hdrColour),
+                              static_cast<unsigned>(caps->limits.maxTextureSize));
                 return false;
             }
 
@@ -116,6 +147,8 @@ namespace Dia
             if (mReadbackIdx != kInvalidIdx)
                 bgfx::destroy(bgfx::TextureHandle{ mReadbackIdx });
             mReadbackIdx = kInvalidIdx;
+            if (mInFlightTicket != 0 && !IsReadReady(mInFlightTicket))
+                mCancelledTicket = mInFlightTicket;
             mInFlightTicket = 0;
             mFramebufferIdx = kInvalidIdx;
             mColourIdx = kInvalidIdx;
@@ -180,8 +213,7 @@ namespace Dia
                 DIA_LOG_WARNING("BGFX", "RenderTarget::ReadColour: a read is already in flight (one per target)");
                 return 0;
             }
-            const uint64_t supported = bgfx::getCaps()->supported;
-            if ((supported & BGFX_CAPS_TEXTURE_READ_BACK) == 0 || (supported & BGFX_CAPS_TEXTURE_BLIT) == 0)
+            if (!SupportsTextureReadback(bgfx::getCaps()->supported))
             {
                 DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: device lacks texture read-back/blit support");
                 return 0;
@@ -206,12 +238,13 @@ namespace Dia
             const bgfx::TextureHandle src{ mColourIdx };
             bgfx::blit(kReadbackViewId, dst, 0, 0, src);
             mInFlightTicket = bgfx::readTexture(dst, rgba);
+            mCancelledTicket = 0; // a new read owns its ticket value, even if it equals a cancelled one
             return mInFlightTicket;
         }
 
         bool RenderTarget::IsReadReady(uint32_t ticket) const
         {
-            return ticket != 0 && mLastFrame >= ticket;
+            return ticket != 0 && ticket != mCancelledTicket && mLastFrame >= ticket;
         }
 
         bool RenderTarget::ReadColourBlocking(uint8_t* rgba, size_t bytes)

@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/SceneTargetRouting.h>
+#include <DiaBgfx3D/SceneTargetPresent.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx/Testing/BgfxTestDevice.h>
 #include <DiaBgfx/Testing/BgfxTestReadback.h>
@@ -191,11 +192,42 @@ TEST_F(DiaBgfx3D_SceneTargetRoutingTest, ShadowAndUiViewsNeverRouted)
     RenderTarget scene;
     ASSERT_TRUE(scene.Create(MakeDesc(kSize, kSize)));
 
+    // Two applies (target set, then null), both with the CellField view included: 4 + 4 calls.
     SceneTargetRouting::Apply(&scene, true, kCellFieldView, &RecordingSetter);
     SceneTargetRouting::Apply(nullptr, true, kCellFieldView, &RecordingSetter);
-    for (uint16_t v : { uint16_t(1), uint16_t(4), uint16_t(5), uint16_t(6), uint16_t(7) })
+    ASSERT_EQ(gCallCount, 8u); // non-vacuous: the setter really ran
+
+    // Every routed view is in the allowed set {0, 2, 3, 8}: so 1 (shadow), 4-7 (entity, debug2D,
+    // UI, ImGui) and 9 (present) can never be touched, whichever of those a regression added.
+    for (unsigned int i = 0; i < gCallCount; ++i)
+    {
+        const uint16_t v = gCalls[i].view;
+        EXPECT_TRUE(v == 0 || v == 2 || v == 3 || v == kCellFieldView) << "unexpected routed view " << v;
+    }
+    for (uint16_t v : { uint16_t(1), uint16_t(4), uint16_t(5), uint16_t(6), uint16_t(7), uint16_t(9) })
         EXPECT_FALSE(CalledView(v)) << "view " << v;
     scene.Destroy();
+}
+
+// AC 1: with no scene target, every scene view is pointed at the backbuffer (invalid handle) and
+// the present decision is "do not submit", so the frame is the same as before the feature.
+TEST_F(DiaBgfx3D_SceneTargetRoutingTest, NoSceneTargetRoutesEverythingToBackbufferAndNeverPresents)
+{
+    EXPECT_EQ(SceneTargetRouting::EffectiveSceneTarget(nullptr), nullptr);
+    Dia::Bgfx::RenderTarget uncreated;
+    EXPECT_EQ(SceneTargetRouting::EffectiveSceneTarget(&uncreated), nullptr);
+
+    SceneTargetRouting::Apply(SceneTargetRouting::EffectiveSceneTarget(nullptr), true, kCellFieldView, &RecordingSetter);
+    ASSERT_EQ(gCallCount, 4u);
+    for (unsigned int i = 0; i < gCallCount; ++i)
+        EXPECT_EQ(gCalls[i].fb, kInvalid) << "view " << gCalls[i].view << " must stay on the backbuffer";
+
+    // Present defaults on and the present shader being loaded must still not submit without a target.
+    const bool hasTarget = SceneTargetRouting::EffectiveSceneTarget(nullptr) != nullptr;
+    EXPECT_FALSE(Dia::Bgfx3D::ShouldPresentSceneTarget(hasTarget, true, true));
+    Dia::Bgfx3D::Canvas3D canvas;
+    EXPECT_EQ(canvas.GetSceneTarget(), nullptr);
+    EXPECT_TRUE(canvas.GetPresentSceneTarget()); // default on, yet nothing presents without a target
 }
 
 TEST_F(DiaBgfx3D_SceneTargetRoutingTest, SyncSizeResizesOnlyWhenDifferent)

@@ -2724,5 +2724,8 @@
     <ClCompile Include="DiaBgfx3D\TestSceneTargetPresent.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestRenderTargetEdgeCases.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

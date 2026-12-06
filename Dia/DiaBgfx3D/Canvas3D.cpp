@@ -134,13 +134,18 @@ namespace Dia
                 // would wipe 3D geometry. Canvas base DeferredInit sets it once; reset it here.
                 bgfx::setViewClear(kEntityViewId, BGFX_CLEAR_NONE);
 
-                // AC 11: Publish metrics for render target bytes and dyn tex updates.
-                if (mMetricRenderTargetBytes)
-                    mMetricRenderTargetBytes->Set(static_cast<double>(effectiveTarget ? effectiveTarget->ByteSize() : 0u));
-                if (mMetricDynTexUpdates)
-                    mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
-                mDynTexUpdatesThisFrame = 0;
+                PublishFrameMetrics(effectiveTarget);
             }
+        }
+
+        // AC 11: publish render target bytes and dyn tex updates, then reset the per-frame counter.
+        void Canvas3D::PublishFrameMetrics(const Dia::Bgfx::RenderTarget* effectiveTarget)
+        {
+            if (mMetricRenderTargetBytes)
+                mMetricRenderTargetBytes->Set(static_cast<double>(effectiveTarget ? effectiveTarget->ByteSize() : 0u));
+            if (mMetricDynTexUpdates)
+                mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
+            mDynTexUpdatesThisFrame = 0;
         }
 
         // Present: blit the scene target colour onto the backbuffer on view 9. The view order is
@@ -148,7 +153,7 @@ namespace Dia
         // when presenting stops, so a frame with no scene target is identical to before.
         void Canvas3D::SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h)
         {
-            const bool present = effectiveTarget != nullptr && mPresentSceneTarget && mPresent.IsInitialised();
+            const bool present = ShouldPresentSceneTarget(effectiveTarget != nullptr, mPresentSceneTarget, mPresent.IsInitialised());
             if (present)
             {
                 const auto order = BuildScenePresentViewRemap(true, HasCellFieldRenderer());

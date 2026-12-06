@@ -132,7 +132,14 @@ namespace Dia
             }
 
             const bgfx::TextureFormat::Enum bgfxFmt = ToBgfx(fmt);
-            if ((bgfx::getCaps()->formats[bgfxFmt] & BGFX_CAPS_FORMAT_TEXTURE_2D) == 0)
+            const bgfx::Caps* caps = bgfx::getCaps();
+            if (!FitsDeviceTextureSize(w, h, caps->limits.maxTextureSize))
+            {
+                DIA_LOG_ERROR("BGFX", "BgfxTextureHandle::CreateDynamic: size %ux%u exceeds device max texture size %u",
+                              w, h, static_cast<unsigned>(caps->limits.maxTextureSize));
+                return false;
+            }
+            if (!SupportsDynamicTextureFormat(caps->formats[bgfxFmt]))
             {
                 DIA_LOG_ERROR("BGFX", "BgfxTextureHandle::CreateDynamic: device does not support 2D texture format %s",
                               FormatName(fmt));

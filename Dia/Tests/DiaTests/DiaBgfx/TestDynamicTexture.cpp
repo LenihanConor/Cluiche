@@ -12,6 +12,7 @@
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaBgfx/Testing/BgfxTestDevice.h>
+#include <DiaBgfx/Testing/BgfxTestLogCapture.h>
 #include <DiaBgfx/Testing/BgfxTestReadback.h>
 #include <DiaBgfx/Testing/BgfxTestShaders.h>
 
@@ -317,4 +318,192 @@ TEST_F(DiaBgfx_DynamicTextureTest, SamplerFlagsSelectNearestOrLinear)
     EXPECT_EQ(255, n[2 * 4]);
     EXPECT_NEAR(64, l[1 * 4], 3);
     EXPECT_NE(n[1 * 4], l[1 * 4]);
+}
+
+// ============================================================================
+// Gap-audit edge tests (task 11): bounds on every format, edge rectangles, 1x1, size limits
+// ============================================================================
+
+TEST_F(DiaBgfx_DynamicTextureTest, BoundsFailuresOnEveryFormatWarnAndWriteNothing)
+{
+    if (!RequireShaders()) return;
+    struct Case { TextureFormat fmt; unsigned bpp; const char* name; };
+    const Case cases[] = {
+        { TextureFormat::RGBA8, 4, "RGBA8" },
+        { TextureFormat::RGBA16F, 8, "RGBA16F" },
+        { TextureFormat::R32F, 4, "R32F" },
+    };
+    const uint16_t half05 = FloatToHalf(0.5f), half025 = FloatToHalf(0.25f), half1 = FloatToHalf(1.0f);
+
+    for (const Case& c : cases)
+    {
+        SCOPED_TRACE(c.name);
+        BgfxTextureHandle tex(Dia::Core::StringCRC("bounds"));
+        ASSERT_TRUE(tex.CreateDynamic(kDim, kDim, c.fmt, BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP));
+
+        // Known base content (red 128, or 10 for RGBA8) and an "intruder" that reads back as red 255.
+        const size_t texels = static_cast<size_t>(kDim) * kDim;
+        std::vector<uint8_t> base(texels * c.bpp), intruder(texels * c.bpp);
+        int expectedRed = 0;
+        if (c.fmt == TextureFormat::RGBA8)
+        {
+            for (size_t i = 0; i < texels; ++i)
+            {
+                const uint8_t b[4] = { 10, 20, 30, 255 }, x[4] = { 255, 0, 0, 255 };
+                std::memcpy(&base[i * 4], b, 4);
+                std::memcpy(&intruder[i * 4], x, 4);
+            }
+            expectedRed = 10;
+        }
+        else if (c.fmt == TextureFormat::RGBA16F)
+        {
+            for (size_t i = 0; i < texels; ++i)
+            {
+                const uint16_t b[4] = { half05, half025, half05, half1 }, x[4] = { half1, 0, 0, half1 };
+                std::memcpy(&base[i * 8], b, 8);
+                std::memcpy(&intruder[i * 8], x, 8);
+            }
+            expectedRed = Quant(0.5f);
+        }
+        else
+        {
+            for (size_t i = 0; i < texels; ++i)
+            {
+                const float b = 0.5f, x = 1.0f;
+                std::memcpy(&base[i * 4], &b, 4);
+                std::memcpy(&intruder[i * 4], &x, 4);
+            }
+            expectedRed = Quant(0.5f);
+        }
+        ASSERT_TRUE(tex.Update(0, 0, kDim, kDim, base.data(), base.size()));
+
+        Dia::Bgfx::Testing::BgfxLogCapture log;
+        unsigned warnings = 0;
+        auto expectRejected = [&](unsigned x, unsigned y, unsigned w, unsigned h, const void* data, size_t bytes, const char* what)
+        {
+            EXPECT_FALSE(tex.Update(x, y, w, h, data, bytes)) << what;
+            ++warnings;
+            EXPECT_EQ(warnings, log.Warnings("BgfxTextureHandle::Update")) << what << ": one warning per rejected update";
+        };
+        expectRejected(6, 0, 4, 2, intruder.data(), intruder.size(), "x + w > width");
+        expectRejected(0, 7, 2, 2, intruder.data(), intruder.size(), "y + h > height");
+        expectRejected(kDim, 0, 1, 1, intruder.data(), intruder.size(), "x at width");
+        expectRejected(0, 0, 0xFFFFFFFFu, 1, intruder.data(), intruder.size(), "width overflow");
+        expectRejected(0, 0, 2, 2, nullptr, 2 * 2 * c.bpp, "null data");
+        expectRejected(0, 0, 2, 2, intruder.data(), 2 * 2 * c.bpp - 1, "one byte short");
+        expectRejected(0, 0, 0, 2, intruder.data(), intruder.size(), "zero width");
+        expectRejected(0, 0, 2, 0, intruder.data(), intruder.size(), "zero height");
+        if (c.bpp > 4)
+            expectRejected(0, 0, 2, 2, intruder.data(), 2 * 2 * 4, "RGBA8-sized buffer for a wider format");
+
+        std::vector<uint8_t> px;
+        ASSERT_TRUE(Sample(tex, kDim, kDim, px));
+        for (size_t i = 0; i < texels; ++i)
+            EXPECT_NEAR(expectedRed, px[i * 4 + 0], 1) << "pixel " << i << " was written by a rejected update";
+    }
+}
+
+TEST_F(DiaBgfx_DynamicTextureTest, LastRowLastColumnAndCornerRectanglesUpdateExactlyThoseTexels)
+{
+    if (!RequireShaders()) return;
+    BgfxTextureHandle tex(Dia::Core::StringCRC("edge1"));
+    ASSERT_TRUE(tex.CreateDynamic(kDim, kDim, TextureFormat::RGBA8, BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP));
+    const auto a = SolidRGBA8(kDim, kDim, 10, 20, 30, 255);
+    ASSERT_TRUE(tex.Update(0, 0, kDim, kDim, a.data(), a.size()));
+
+    const auto col = SolidRGBA8(1, kDim, 100, 0, 0, 255);   // last column, full height
+    const auto row = SolidRGBA8(kDim, 1, 0, 100, 0, 255);   // last row, full width
+    const auto corner = SolidRGBA8(1, 1, 0, 0, 100, 255);   // bottom-right texel
+    ASSERT_TRUE(tex.Update(kDim - 1, 0, 1, kDim, col.data(), col.size()));
+    ASSERT_TRUE(tex.Update(0, kDim - 1, kDim, 1, row.data(), row.size()));
+    ASSERT_TRUE(tex.Update(kDim - 1, kDim - 1, 1, 1, corner.data(), corner.size()));
+
+    std::vector<uint8_t> px;
+    ASSERT_TRUE(Sample(tex, kDim, kDim, px));
+    for (unsigned y = 0; y < kDim; ++y)
+    {
+        for (unsigned x = 0; x < kDim; ++x)
+        {
+            const bool lastCol = x == kDim - 1, lastRow = y == kDim - 1;
+            const uint8_t* e = (lastCol && lastRow) ? &corner[0] : lastCol ? &col[0] : lastRow ? &row[0] : &a[0];
+            const uint8_t* p = &px[(static_cast<size_t>(y) * kDim + x) * 4];
+            EXPECT_EQ(e[0], p[0]) << "R at " << x << "," << y;
+            EXPECT_EQ(e[1], p[1]) << "G at " << x << "," << y;
+            EXPECT_EQ(e[2], p[2]) << "B at " << x << "," << y;
+        }
+    }
+}
+
+TEST_F(DiaBgfx_DynamicTextureTest, R32FLastTexelOneByOneUpdateChangesOnlyThatTexel)
+{
+    if (!RequireShaders()) return;
+    BgfxTextureHandle tex(Dia::Core::StringCRC("edge2"));
+    ASSERT_TRUE(tex.CreateDynamic(kDim, kDim, TextureFormat::R32F, BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP));
+    const std::vector<float> zeros(static_cast<size_t>(kDim) * kDim, 0.0f);
+    ASSERT_TRUE(tex.Update(0, 0, kDim, kDim, zeros.data(), zeros.size() * sizeof(float)));
+    const float one = 1.0f;
+    ASSERT_TRUE(tex.Update(kDim - 1, kDim - 1, 1, 1, &one, sizeof(one)));
+
+    std::vector<uint8_t> px;
+    ASSERT_TRUE(Sample(tex, kDim, kDim, px));
+    for (unsigned y = 0; y < kDim; ++y)
+        for (unsigned x = 0; x < kDim; ++x)
+            EXPECT_EQ((x == kDim - 1 && y == kDim - 1) ? 255 : 0, px[(static_cast<size_t>(y) * kDim + x) * 4]) << x << "," << y;
+}
+
+TEST_F(DiaBgfx_DynamicTextureTest, OneByOneTextureAcceptsExactlyOneTexelUpdate)
+{
+    if (!RequireShaders()) return;
+    BgfxTextureHandle tex(Dia::Core::StringCRC("edge3"));
+    ASSERT_TRUE(tex.CreateDynamic(1, 1, TextureFormat::RGBA8, BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP));
+    EXPECT_EQ(1.0f, tex.GetSize().x);
+    EXPECT_EQ(1.0f, tex.GetSize().y);
+
+    const uint8_t texel[4] = { 9, 8, 7, 255 };
+    ASSERT_TRUE(tex.Update(0, 0, 1, 1, texel, sizeof(texel)));
+    EXPECT_FALSE(tex.Update(1, 0, 1, 1, texel, sizeof(texel)));
+    EXPECT_FALSE(tex.Update(0, 1, 1, 1, texel, sizeof(texel)));
+    const uint8_t two[8] = {};
+    EXPECT_FALSE(tex.Update(0, 0, 2, 1, two, sizeof(two)));
+
+    std::vector<uint8_t> px;
+    ASSERT_TRUE(Sample(tex, 1, 1, px));
+    EXPECT_EQ(9, px[0]);
+    EXPECT_EQ(8, px[1]);
+    EXPECT_EQ(7, px[2]);
+    EXPECT_EQ(255, px[3]);
+}
+
+TEST_F(DiaBgfx_DynamicTextureTest, CreateDynamicUnsupportedSizesFailWithAnErrorAndLeaveNoTexture)
+{
+    Dia::Bgfx::Testing::BgfxLogCapture log;
+    const unsigned deviceMax = bgfx::getCaps()->limits.maxTextureSize;
+    BgfxTextureHandle tex(Dia::Core::StringCRC("edge4"));
+
+    EXPECT_FALSE(tex.CreateDynamic(0x10000u, 1, TextureFormat::RGBA8));        // beyond uint16
+    EXPECT_FALSE(tex.CreateDynamic(1, 0x10000u, TextureFormat::R32F));
+    EXPECT_FALSE(tex.CreateDynamic(deviceMax + 1, 1, TextureFormat::RGBA8));   // beyond the device limit
+    EXPECT_FALSE(tex.CreateDynamic(1, deviceMax + 1, TextureFormat::RGBA16F));
+    EXPECT_EQ(4u, log.Errors("CreateDynamic"));
+
+    // None of the failed creates produced a texture.
+    const uint8_t texel[4] = {};
+    EXPECT_FALSE(tex.Update(0, 0, 1, 1, texel, sizeof(texel)));
+    EXPECT_EQ(0.0f, tex.GetSize().x);
+}
+
+TEST_F(DiaBgfx_DynamicTextureTest, FailedRecreateKeepsTheExistingTexture)
+{
+    if (!RequireShaders()) return;
+    BgfxTextureHandle tex(Dia::Core::StringCRC("edge5"));
+    ASSERT_TRUE(tex.CreateDynamic(kDim, kDim, TextureFormat::RGBA8, BGFX_SAMPLER_POINT | BGFX_SAMPLER_UVW_CLAMP));
+    const auto a = SolidRGBA8(kDim, kDim, 10, 20, 30, 255);
+    ASSERT_TRUE(tex.Update(0, 0, kDim, kDim, a.data(), a.size()));
+
+    EXPECT_FALSE(tex.CreateDynamic(0, 4, TextureFormat::RGBA16F));
+    EXPECT_EQ(static_cast<float>(kDim), tex.GetSize().x);
+    std::vector<uint8_t> px;
+    ASSERT_TRUE(Sample(tex, kDim, kDim, px));
+    EXPECT_EQ(10, px[0]);
+    EXPECT_TRUE(tex.Update(0, 0, 1, 1, a.data(), 4)); // still the 8x8 RGBA8 texture
 }

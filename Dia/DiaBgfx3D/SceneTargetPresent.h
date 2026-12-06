@@ -54,6 +54,13 @@ namespace Dia
                                 : std::array<uint16_t, kScenePresentOrderCount>{ 4, 5, 6, 7, 8, 9 };
         }
 
+        // Whether Canvas3D submits the present pass this frame. With no usable scene target nothing
+        // is ever submitted (AC 1: no change for games that do not set a target).
+        inline bool ShouldPresentSceneTarget(bool hasEffectiveTarget, bool presentEnabled, bool presentInitialised)
+        {
+            return hasEffectiveTarget && presentEnabled && presentInitialised;
+        }
+
         class SceneTargetPresent
         {
         public:

@@ -61,6 +61,9 @@
     <ClInclude Include="Testing\BgfxTestShaders.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\BgfxTestLogCapture.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
     <ClCompile Include="Canvas.cpp">
       <Filter>Source</Filter>
     </ClCompile>
