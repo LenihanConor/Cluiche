@@ -73,7 +73,7 @@ Research and decisions: [worldsim_data_driven/summary.md](research/worldsim_data
 
 | Project | Item | Kind | Deliverable | Spec / plan | Depends On |
 |---|---|---|---|---|---|
-| Draoi | **Tests: Draoi-owned datasets (DraoiTests independent of CoW)** | System | Neutral biome, strata, guarantee and rules datasets under `Draoi/*/Testing/Data/`; Draoi tests assert on them, so `--layer draoi` needs no CoW data. The existing CoW-config tests stay in `CoWTests` as checks of CoW's shipped data and constants. System spec Approved 2026-12-05 (same injection seam, per-package data, move 37 files back, weather goldens re-baselined). Next: /spec-feature x4 | [draoitestdatasets.md](specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md) (option D in [draoi-cow-coupling.md](specs/applications/dia/systems/diatestsuites/draoi-cow-coupling.md)) | None |
+| ~~Draoi~~ | ~~**Tests: Draoi-owned datasets (DraoiTests independent of CoW)**~~ | System | Neutral biome, strata, guarantee and rules datasets under `Draoi/*/Testing/Data/`; Draoi tests assert on them, so `--layer draoi` needs no CoW data. The existing CoW-config tests stay in `CoWTests` as checks of CoW's shipped data and constants. System spec Approved 2026-12-05 (same injection seam, per-package data, move 37 files back, weather goldens re-baselined). Next: /spec-feature x4 | [draoitestdatasets.md](specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md) (option D in [draoi-cow-coupling.md](specs/applications/dia/systems/diatestsuites/draoi-cow-coupling.md)) | None |
 
 ### CoW
 
