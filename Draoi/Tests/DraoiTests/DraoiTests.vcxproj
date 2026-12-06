@@ -208,6 +208,8 @@
     <ClCompile Include="TestTerrainTestHost.cpp" />
     <ClCompile Include="TestWeatherInfluenceBook.cpp" />
     <ClCompile Include="TestSimRunnerPackage.cpp" />
+    <ClCompile Include="TestSimRunnerKitTypes.cpp" />
+    <ClCompile Include="TestSimRunnerKitChecks.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

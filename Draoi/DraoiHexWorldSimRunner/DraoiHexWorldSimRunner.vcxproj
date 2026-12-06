@@ -75,9 +75,16 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="DraoiHexWorldSimRunner.h" />
+    <ClInclude Include="CheckTypes.h" />
+    <ClInclude Include="WorldSimTrace.h" />
+    <ClInclude Include="CheckGuards.h" />
+    <ClInclude Include="Testing/ScriptedTrace.h" />
+    <ClInclude Include="Testing/InMemoryWorldView.h" />
+    <ClInclude Include="Testing/CheckHarness.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
+    <ClCompile Include="CheckGuards.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md" />

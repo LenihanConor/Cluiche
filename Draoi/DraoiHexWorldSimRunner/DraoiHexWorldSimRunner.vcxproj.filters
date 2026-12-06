@@ -4,12 +4,28 @@
     <Filter Include="Docs">
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD02}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{d3ed208c-b41e-406e-a0cf-018ed2b62903}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DraoiHexWorldSimRunner.h" />
+    <ClInclude Include="CheckTypes.h" />
+    <ClInclude Include="WorldSimTrace.h" />
+    <ClInclude Include="CheckGuards.h" />
+    <ClInclude Include="Testing/ScriptedTrace.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/InMemoryWorldView.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/CheckHarness.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
+    <ClCompile Include="CheckGuards.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">
