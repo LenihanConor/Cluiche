@@ -1,5 +1,5 @@
 {
-  "format": "cow.biomes",
+  "format": "draoi.biomes",
   "version": 1,
   "biomes": [
     {"id": "Biome.Ocean", "name": "Ocean", "colour": "#1f4f8f", "description": "Open sea.", "tags": ["water", "aquatic"], "generated": true, "zones": ["None"], "pin": {"rule": "water_ocean", "priority": 5}, "roles": ["ocean"]},

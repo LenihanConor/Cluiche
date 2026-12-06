@@ -440,7 +440,7 @@ namespace
 {
 std::string PresetText(const std::string& climate)
 {
-    return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"clim\",\"season\":\"Winter\","
+    return std::string("{\"format\":\"draoi.weather_preset\",\"version\":1,\"name\":\"clim\",\"season\":\"Winter\","
                        "\"selectors\":{\"water\":{\"op\":\"!=\",\"slot\":\"terrain\",\"field\":\"water_source\",\"value\":0}},"
                        "\"fills\":[{\"field\":\"moisture\",\"value\":0.9,\"where\":\"water\"}],\"forcings\":[]")
            + (climate.empty() ? "" : ",\"climate\":" + climate) + "}";

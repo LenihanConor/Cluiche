@@ -331,7 +331,7 @@ namespace
 
     std::string BuildRegistryText(std::initializer_list<const char*> rows)
     {
-        std::string t = R"({"format":"cow.biomes","version":1,"biomes":[)";
+        std::string t = R"({"format":"draoi.biomes","version":1,"biomes":[)";
         bool first = true;
         for (const char* r : rows) { if (!first) t += ","; t += r; first = false; }
         t += R"(],"forbidden":[]})";

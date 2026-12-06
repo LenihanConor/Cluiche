@@ -22,7 +22,7 @@ namespace
     bool BuildCatalogue(InfluenceKindCatalogue& out)
     {
         const Json::Value sidecar = WT::ParseJsonText(
-            "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+            "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
             "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
             "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
             "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
@@ -32,7 +32,7 @@ namespace
             "{\"key\":\"kinds[].preview.cloud_scale\",\"min\":0.0,\"max\":4.0,\"default\":0.0},"
             "{\"key\":\"kinds[].preview.temp_add\",\"min\":-1.0,\"max\":1.0,\"default\":0.0}]}");
         const Json::Value data = WT::ParseJsonText(
-            "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+            "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
             "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"preview.cloud_add\":0.5,\"preview.precip_add\":0.3}]}");
         InfluenceKindError err;
         return out.Load(data, sidecar, "fixture", err);

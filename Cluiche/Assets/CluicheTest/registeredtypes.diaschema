@@ -103,7 +103,9 @@
       "debug_name": "SpawnEmitterComponent",
       "default_values": {
         "active": false,
-        "blueprintId": null,
+        "blueprintId": {
+          "value": ""
+        },
         "burstCount": 0,
         "cap": 0,
         "despawnRadius": 0,
@@ -113,7 +115,9 @@
       "description": "",
       "fields": [
         {
-          "default": null,
+          "default": {
+            "value": ""
+          },
           "kind": "string_id",
           "name": "blueprintId"
         },
@@ -175,13 +179,19 @@
       "debug_name": "SpatialComponent",
       "default_values": {
         "layerMask": 0,
-        "position": null,
+        "position": {
+          "x": 0,
+          "y": 0
+        },
         "radius": 1
       },
       "description": "",
       "fields": [
         {
-          "default": null,
+          "default": {
+            "x": 0,
+            "y": 0
+          },
           "kind": "nested",
           "name": "position"
         },
@@ -323,12 +333,16 @@
     {
       "debug_name": "AttributeSetComponent",
       "default_values": {
-        "schema_name": null
+        "schema_name": {
+          "value": ""
+        }
       },
       "description": "Wraps one AttributeSet \u00e2\u20ac\u201d resolved base+modifier attribute values for this entity.",
       "fields": [
         {
-          "default": null,
+          "default": {
+            "value": ""
+          },
           "kind": "string_id",
           "name": "schema_name"
         }
@@ -370,6 +384,16 @@
     },
     {
       "allowed_pus": "sim",
+      "description": "Canvas3D scene render target in a real window: redirect, present, UI on top, resizes, capture",
+      "type_id": "RenderTarget3DTestStageModule"
+    },
+    {
+      "allowed_pus": "render",
+      "description": "Drives the Canvas3D scene render target for RenderTarget3DTestStage.",
+      "type_id": "RenderTarget3DRenderModule"
+    },
+    {
+      "allowed_pus": "sim",
       "description": "Integration stage for DiaDeferredStep: synthetic step on one channel with apply-key, stall, metric and health checks from committed data",
       "type_id": "DeferredStepTestStageModule"
     },
@@ -382,16 +406,6 @@
       "allowed_pus": "sim",
       "description": "Renders CellField layers for real and captures frames for pixel verification.",
       "type_id": "CellFieldRenderTestStageModule"
-    {
-      "allowed_pus": "sim",
-      "description": "Canvas3D scene render target in a real window: redirect, present, UI on top, resizes, capture",
-      "type_id": "RenderTarget3DTestStageModule"
-    },
-    {
-      "allowed_pus": "render",
-      "description": "Drives the Canvas3D scene render target for RenderTarget3DTestStage.",
-      "type_id": "RenderTarget3DRenderModule"
-    },
     },
     {
       "allowed_pus": "sim",

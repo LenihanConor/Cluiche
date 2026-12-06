@@ -1,4 +1,4 @@
-// Test helper: an IMapKeySource that serves the biome ids of a BiomeRegistry for the keyRef "cow.biomes/biomes[].id".
+// Test helper: an IMapKeySource that serves the biome ids of a BiomeRegistry for the keyRef "draoi.biomes/biomes[].id".
 // Ships with the library (no gtest dependency). The registry must outlive the key source and any ParameterFile
 // loaded with it (ParameterFile keeps the pointer for Reload). Spec: weather-data.plan.md (Tasks 5-8).
 #pragma once
@@ -17,7 +17,7 @@ namespace Testing {
 class RegistryMapKeySource final : public Dia::Attribute::IMapKeySource
 {
 public:
-    static constexpr const char* kBiomeKeyRef = "cow.biomes/biomes[].id";
+    static constexpr const char* kBiomeKeyRef = "draoi.biomes/biomes[].id";
 
     explicit RegistryMapKeySource(const BiomeRegistry& registry)
     {

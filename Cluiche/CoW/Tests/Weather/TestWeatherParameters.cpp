@@ -97,7 +97,7 @@ TEST_F(WeatherParamsTest, SidecarKeyWithNoBindingNamesTheKey)
 TEST_F(WeatherParamsTest, PackWithAnOutOfRangeValueLoadsClamped)
 {
     std::vector<Json::Value> packs;
-    packs.push_back(ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9}"));
+    packs.push_back(ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9}"));
     EXPECT_TRUE(stage.LoadParameters(source, packs, err));   // lenient pack: clamped, not rejected (no constraints remain)
     EXPECT_TRUE(stage.Parameters().IsLoaded());
     EXPECT_FLOAT_EQ(0.4f, Snapshot().snowThreshold);
@@ -117,7 +117,7 @@ TEST_F(WeatherParamsTest, ValidSidecarLoadsAndSnapshotsTheDefaults)
 TEST_F(WeatherParamsTest, ActivePackIsAppliedAtLoad)
 {
     std::vector<Json::Value> packs;
-    packs.push_back(ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.55}"));
+    packs.push_back(ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.55}"));
     ASSERT_TRUE(stage.LoadParameters(source, packs, err)) << err.key << ": " << err.reason;
     EXPECT_FLOAT_EQ(0.55f, Snapshot().cloudAlbedo);
 }
@@ -220,7 +220,7 @@ TEST_F(WeatherParamsTest, PackWithAnOutOfRangeKeyAppliesClampedAlongsideTheGoodK
     ASSERT_TRUE(Load());
     SpinUp(1);
     ASSERT_TRUE(stage.QueueParameterOverrides(
-        ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9,\"solar.cloud_albedo\":0.5}"), err));
+        ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1,\"precipitation.snow_threshold\":0.9,\"solar.cloud_albedo\":0.5}"), err));
     EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);   // nothing before Capture
     Step(0);
     EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);
@@ -233,7 +233,7 @@ TEST_F(WeatherParamsTest, ValidPackAppliesAtCaptureAndIsVisibleToThatStep)
     SpinUp(1);
     RefSim ref(Snapshot());
     ASSERT_TRUE(stage.QueueParameterOverrides(
-        ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.5}"), err));
+        ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.5}"), err));
     EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
     Step(0);
     EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);

@@ -138,9 +138,9 @@ bool LoadGuaranteeSpec(const char* text, const char* sidecarText, const Draoi::H
         catch (const std::exception&) { ok = false; }
         if (!ok) { return Fail(err, "document", "not valid JSON"); }
     }
-    if (!root.isObject() || !root["format"].isString() || root["format"].asString() != "cow.guarantees")
+    if (!root.isObject() || !root["format"].isString() || root["format"].asString() != "draoi.guarantees")
     {
-        return Fail(err, "format", "format must be \"cow.guarantees\"");
+        return Fail(err, "format", "format must be \"draoi.guarantees\"");
     }
     if (!root["version"].isUInt() || root["version"].asUInt() != 1) { return Fail(err, "version", "unsupported version"); }
     {

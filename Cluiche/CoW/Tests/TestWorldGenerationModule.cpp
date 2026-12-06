@@ -849,7 +849,7 @@ TEST(WorldGenModuleGuarantees, ShippedSpecLoadsIsInstalledAndValidatesWithTheCoW
 
 TEST(WorldGenModuleGuarantees, TextSourceInstallsAnEmptyOneAsIs)
 {
-    g_guaranteesTextOverride = R"({ "format": "cow.guarantees", "version": 1, "site_kinds": [], "guarantees": [] })";
+    g_guaranteesTextOverride = R"({ "format": "draoi.guarantees", "version": 1, "site_kinds": [], "guarantees": [] })";
     Fixture f;
     const bool booted = f.Boot();
     g_guaranteesTextOverride.clear();
@@ -861,7 +861,7 @@ TEST(WorldGenModuleGuarantees, TextSourceInstallsAnEmptyOneAsIs)
 
 TEST(WorldGenModuleGuarantees, DataOnlyKindsAppearInTheSiteKindList)
 {
-    g_guaranteesTextOverride = R"({ "format": "cow.guarantees", "version": 1,
+    g_guaranteesTextOverride = R"({ "format": "draoi.guarantees", "version": 1,
         "site_kinds": [ { "id": "Test.Site.Data", "display_name": "Data kind", "colour": "#102030", "shape": "Star" } ],
         "guarantees": [] })";
     Fixture f;
@@ -878,7 +878,7 @@ TEST(WorldGenModuleGuarantees, DataOnlyKindsAppearInTheSiteKindList)
 
 TEST(WorldGenModuleGuarantees, BadSpecFailsHealthWithAGuaranteesFieldAndRefusesGeneration)
 {
-    g_guaranteesTextOverride = R"({ "format": "cow.guarantees", "version": 1, "site_kinds": [],
+    g_guaranteesTextOverride = R"({ "format": "draoi.guarantees", "version": 1, "site_kinds": [],
         "guarantees": [ { "id": "Bad.One", "label": "x", "type": "no_such_rule" } ] })";
     Fixture f;
     const bool booted = f.Boot();

@@ -45,7 +45,7 @@ const char* kKey = "solar.cloud_albedo";   // float 0.2..0.6, default 0.4
 
 std::string KindsWith(const std::string& parametersJson)
 {
-    return "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    return "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
            "{\"id\":\"haze\",\"name\":\"Haze\",\"mode\":\"sustained\",\"parameters\":" + parametersJson + "},"
            "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.1}]}";
 }

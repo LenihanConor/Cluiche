@@ -1318,7 +1318,7 @@ namespace
 // A non-CoW spec: one kind Test.Site.Flag, one min_spacing guarantee over it and a renamed marker overlay.
 GuaranteeSpec FlagSpec(bool withMarker)
 {
-    std::string text = R"({ "format": "cow.guarantees", "version": 1,
+    std::string text = R"({ "format": "draoi.guarantees", "version": 1,
       "site_kinds": [ { "id": "Test.Site.Flag", "display_name": "Flag", "colour": "#112233", "shape": "Ring" } ],
       "guarantees": [ { "id": "Test.Guarantee.Spacing", "label": "Flag spacing", "type": "min_spacing",
         "kind": "Test.Site.Flag", "minimum_param": "kDynastySpacingMinimum", "noun": "Flag", "noun_plural": "Flags",

@@ -1,5 +1,5 @@
 {
-    "format": "cow.weather_preset",
+    "format": "draoi.weather_preset",
     "version": 1,
     "name": "drought",
     "season": "Summer",

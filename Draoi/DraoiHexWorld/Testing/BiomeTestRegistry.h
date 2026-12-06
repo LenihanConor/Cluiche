@@ -155,7 +155,7 @@ inline std::string TestStrataText(const std::vector<std::string>& names, const s
         extra += ",{\"id\":\"" + set.id + "\",\"ordered\":" + (set.ordered ? "true" : "false") + ",\"assigner\":{\"type\":\"" +
                  set.assignerType + "\",\"metric\":\"coast_cost\"},\"strata\":[" + strata + "]}";
     }
-    return "{\"format\":\"cow.strata\",\"version\":1,\"sets\":[{\"id\":\"depth\",\"ordered\":true,"
+    return "{\"format\":\"draoi.strata\",\"version\":1,\"sets\":[{\"id\":\"depth\",\"ordered\":true,"
            "\"assigner\":{\"type\":\"coast_cost_bands\",\"metric\":\"coast_cost\"},\"strata\":[" + list + "]}" + extra + "]}";
 }
 
@@ -186,7 +186,7 @@ inline std::string TestStrataSidecar(const std::vector<std::string>& names, cons
                        "\"description\":\"test\",\"type\":\"float\",\"min\":0.0,\"max\":1.0,\"default\":" + buf + "}";
         }
     }
-    return "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.strata\",\"entries\":[" + entries + "]}";
+    return "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.strata\",\"entries\":[" + entries + "]}";
 }
 
 // Absolute path of the shipped biomes.json (for WorldGenerationModule::SetBiomesPath in module tests).

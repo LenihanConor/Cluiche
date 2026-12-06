@@ -1,5 +1,5 @@
 {
-  "format": "cow.guarantees",
+  "format": "draoi.guarantees",
   "version": 1,
   "site_kinds": [
     { "id": "CoW.Site.Hearth", "protected": true,       "display_name": "Hearth",       "colour": "#E8602C", "shape": "Triangle" },

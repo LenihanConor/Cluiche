@@ -110,9 +110,9 @@ bool InfluenceKindCatalogue::Load(const Json::Value& data, const Json::Value& si
         if ((*e)["max"].isNumeric()) { valueMax = static_cast<float>((*e)["max"].asDouble()); }
     }
 
-    if (!data.isObject() || !data["format"].isString() || data["format"].asString() != "cow.weather_influence_kinds")
+    if (!data.isObject() || !data["format"].isString() || data["format"].asString() != "draoi.weather_influence_kinds")
     {
-        return Fail(err, fileName, "", "format", "format must be 'cow.weather_influence_kinds'");
+        return Fail(err, fileName, "", "format", "format must be 'draoi.weather_influence_kinds'");
     }
     if (!data["version"].isInt() || data["version"].asInt() != 1)
     {

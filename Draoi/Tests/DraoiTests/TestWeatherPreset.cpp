@@ -37,7 +37,7 @@ namespace
 
     // Covers every clause: a derived field, selectors over terrain and derived, and all four forcing shapes.
     const char* kBase = R"({
-      "format": "cow.weather_preset",
+      "format": "draoi.weather_preset",
       "version": 1,
       "name": "unit_preset",
       "season": "Autumn",
@@ -323,7 +323,7 @@ namespace
         r.push_back({ "unknown fill field", [](Json::Value& d) { d["fills"][0u]["field"] = "humidity"; }, "fills[0].field", "humidity" });
         r.push_back({ "fill missing where", [](Json::Value& d) { d["fills"][0u].removeMember("where"); }, "fills[0].where", nullptr });
         r.push_back({ "unknown forcing kind", [](Json::Value& d) { d["forcings"][0u]["kind"] = "Hail"; }, "forcings[0].kind", "Hail" });
-        r.push_back({ "wrong format", [](Json::Value& d) { d["format"] = "cow.weather_params"; }, "format", nullptr });
+        r.push_back({ "wrong format", [](Json::Value& d) { d["format"] = "draoi.weather_params"; }, "format", nullptr });
         r.push_back({ "missing format", [](Json::Value& d) { d.removeMember("format"); }, "format", nullptr });
         r.push_back({ "wrong version", [](Json::Value& d) { d["version"] = 2; }, "version", nullptr });
         r.push_back({ "weeks missing on a non-wind forcing", [](Json::Value& d) { d["forcings"][0u].removeMember("weeks"); }, "forcings[0].weeks", nullptr });
@@ -813,7 +813,7 @@ namespace
 {
     std::string SelectorDoc(const std::string& selectors)
     {
-        return std::string(R"({"format":"cow.weather_preset","version":1,"name":"edge","season":"Summer",)") + selectors +
+        return std::string(R"({"format":"draoi.weather_preset","version":1,"name":"edge","season":"Summer",)") + selectors +
                R"(,"fills":[],"forcings":[]})";
     }
 }

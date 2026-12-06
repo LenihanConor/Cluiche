@@ -58,7 +58,7 @@ namespace
 
     Json::Value OneRow(const std::string& rowBody)
     {
-        return Parse("{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":[" + rowBody + "]}");
+        return Parse("{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":[" + rowBody + "]}");
     }
 
     const char* const kGoodRow = "{\"id\":\"gale\",\"name\":\"Gale\",\"mode\":\"sustained\",\"pressure\":-0.2,"
@@ -247,7 +247,7 @@ TEST(WeatherInfluenceCatalogue, SidecarDescribesEveryColumnWithRangeAndInRangeDe
 {
     const Json::Value& sc = Sidecar();
     EXPECT_EQ(sc["format"].asString(), "dia.value_schema");
-    EXPECT_EQ(sc["for"].asString(), "cow.weather_influence_kinds");
+    EXPECT_EQ(sc["for"].asString(), "draoi.weather_influence_kinds");
     const char* const numeric[] = { "pressure", "temperature", "moisture", "water" };
     const float lo[] = { -0.5f, -0.5f, -0.5f, -2.0f };
     const float hi[] = {  0.5f,  0.5f,  0.5f,  2.0f };

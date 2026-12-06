@@ -215,6 +215,7 @@ const char* kOddSidecar =
     "    { \"key\":\"wind.mode\", \"kind\":\"parameter\", \"label\":\"l\", \"description\":\"d\", \"type\":\"enum\",\n"
     "      \"values\":[{\"id\":\"Slow\",\"label\":\"Slow\"},{\"id\":\"Fast\",\"label\":\"Fast\"}], \"default\" : \"Slow\" },\n"
     "    { \"key\":\"yield\", \"kind\":\"parameter\", \"label\":\"l\", \"description\":\"d\", \"type\":\"map\",\n"
+    // keyRef string is the one DiaAttribute/Testing FixtureMapKeySource serves (a Dia-layer fixture id, not a Draoi format id).
     "      \"keyRef\":\"cow.biomes/biomes[].id\", \"valueType\":\"float\", \"min\":0, \"max\":1,\n"
     "      \"default\": { \"TemperateForest\": 1.0,   \"Desert\" : 0.5, \"Tundra\":0.25 } }\n"
     "  ]\n"

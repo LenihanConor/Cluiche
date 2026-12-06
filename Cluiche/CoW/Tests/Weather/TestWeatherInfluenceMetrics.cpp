@@ -72,10 +72,10 @@ public:
 };
 
 const char* kKindsData =
-    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
     "{\"id\":\"warmer\",\"name\":\"Warmer\",\"mode\":\"sustained\",\"temperature\":0.1}]}";
 const char* kKindsSidecar =
-    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
     "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
     "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
     "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"

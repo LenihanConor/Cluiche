@@ -14,7 +14,7 @@ using Dia::Attribute::ParamWarnings;
 using Draoi::HexWorld::Weather::WeatherParameters;
 
 namespace {
-constexpr const char* kBiomeKeyRef = "cow.biomes/biomes[].id";
+constexpr const char* kBiomeKeyRef = "draoi.biomes/biomes[].id";
 constexpr const char* kSidecarName = "weather_parameters";
 constexpr const char* kChannel = "WTH";
 

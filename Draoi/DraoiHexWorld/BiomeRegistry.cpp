@@ -326,9 +326,9 @@ bool BiomeRegistry::LoadFromText(const char* json, const StratumTable& zones, Re
         }
     }
 
-    if (!root.isObject() || !root["format"].isString() || root["format"].asString() != "cow.biomes")
+    if (!root.isObject() || !root["format"].isString() || root["format"].asString() != "draoi.biomes")
     {
-        return Fail(err, "format", "", 0, "format must be 'cow.biomes'");
+        return Fail(err, "format", "", 0, "format must be 'draoi.biomes'");
     }
     if (!root["version"].isInt() || root["version"].asInt() != 1)
     {

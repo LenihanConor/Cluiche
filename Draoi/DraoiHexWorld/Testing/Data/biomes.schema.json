@@ -1,7 +1,7 @@
 {
   "format": "dia.value_schema",
   "version": 1,
-  "for": "cow.biomes",
+  "for": "draoi.biomes",
   "entries": [
     {
       "key": "biomes[].id",
@@ -272,7 +272,7 @@
       "label": "Forbidden pairs",
       "description": "List of unordered forbidden neighbour pairs; each element is a 2-element array of biome ids.",
       "type": "ref[2][]",
-      "ref": "cow.biomes/biomes[].id"
+      "ref": "draoi.biomes/biomes[].id"
     }
   ]
 }

@@ -136,7 +136,7 @@ namespace
     // 254 rows: 0 ocean, 1 lake, 2 fallback; rows 2..253 carry distinct climate envelopes valid in every land zone.
     std::string Big254()
     {
-        std::string s = "{\"format\":\"cow.biomes\",\"version\":1,\"biomes\":[";
+        std::string s = "{\"format\":\"draoi.biomes\",\"version\":1,\"biomes\":[";
         for (int i = 0; i < 254; ++i)
         {
             if (i > 0) { s += ","; }

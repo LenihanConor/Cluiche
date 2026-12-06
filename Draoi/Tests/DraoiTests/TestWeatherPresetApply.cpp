@@ -217,7 +217,7 @@ namespace
     std::string PresetText(const std::string& season, const std::string& fills, const std::string& forcings,
                            const std::string& selectors = kSelectors)
     {
-        return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"t\",\"season\":\"") + season + "\"," +
+        return std::string("{\"format\":\"draoi.weather_preset\",\"version\":1,\"name\":\"t\",\"season\":\"") + season + "\"," +
                selectors + ",\"fills\":[" + fills + "],\"forcings\":[" + forcings + "]}";
     }
 

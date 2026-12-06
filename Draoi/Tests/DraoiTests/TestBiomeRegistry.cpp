@@ -18,7 +18,7 @@ namespace
 {
     // Row order: 0 Ocean, 1 Lake, 2 Grassland, 3 Scrub. The last row's last key is "plateau".
     const char* const kFixture = R"J({
-  "format":"cow.biomes","version":1,
+  "format":"draoi.biomes","version":1,
   "biomes":[
     {"id":"Biome.Ocean","name":"Ocean","colour":"#1f4f8f","description":"Open sea","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["ocean"],"pin":{"rule":"water_ocean","priority":100}},
@@ -316,7 +316,7 @@ namespace
     // the "succession" tag and the Interior zone. Forbidden: (last, 0) and (1, last-1).
     std::string BigFixture(uint32_t rows)
     {
-        std::string s = "{\"format\":\"cow.biomes\",\"version\":1,\"biomes\":[";
+        std::string s = "{\"format\":\"draoi.biomes\",\"version\":1,\"biomes\":[";
         for (uint32_t i = 0; i < rows; ++i)
         {
             if (i) { s += ","; }

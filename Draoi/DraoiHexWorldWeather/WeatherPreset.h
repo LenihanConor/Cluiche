@@ -25,7 +25,7 @@ class WorldCellFields;
 
 namespace Weather {
 
-constexpr const char* kWeatherPresetFormat = "cow.weather_preset";
+constexpr const char* kWeatherPresetFormat = "draoi.weather_preset";
 constexpr int32_t     kWeatherPresetVersion = 1;
 
 // The ten per-cell weather fields a fill can set (the WeatherFields members, in declaration order).
@@ -132,7 +132,7 @@ private:
 // water_source / is_river / is_protected / flow_direction) so a preset can be validated without a world.
 void RegisterPresetFieldVocabulary(WorldCellFields& fields);
 
-// Strict load (unknown key invalid at every level, all-or-nothing). Envelope {"format":"cow.weather_preset","version":1}.
+// Strict load (unknown key invalid at every level, all-or-nothing). Envelope {"format":"draoi.weather_preset","version":1}.
 // Selectors validate against `baseFields`. On failure `out` is untouched and `err` names the first offending key.
 bool LoadWeatherPreset(const Json::Value& doc, const WorldCellFields& baseFields, WeatherPreset& out, PresetError& err);
 

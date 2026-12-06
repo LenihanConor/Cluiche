@@ -173,7 +173,7 @@ TEST(CoWWeatherPresets, MalformedPresetCopiesFail)
     WeatherPreset p;
     // Wrong format id.
     std::string text = PresetText("coastal_storm");
-    size_t at = text.find("cow.weather_preset");
+    size_t at = text.find("draoi.weather_preset");
     ASSERT_NE(std::string::npos, at);
     text.replace(at, 18, "cow.other_preset");
     EXPECT_FALSE(LoadWeatherPreset(Parse(text), w.fields, p, err));

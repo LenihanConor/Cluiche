@@ -135,13 +135,13 @@ namespace
     InfluenceKindCatalogue CatalogueWithoutStorm()
     {
         const Json::Value sidecar = ParseJsonText(
-            "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+            "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
             "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
             "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
             "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
             "{\"key\":\"kinds[].water\",\"min\":-1.0,\"max\":1.0,\"default\":0.0}]}");
         const Json::Value data = ParseJsonText(
-            "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+            "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
             "{\"id\":\"wetter\",\"name\":\"Wetter\",\"mode\":\"sustained\",\"moisture\":0.15,\"water\":1.0}]}");
         InfluenceKindCatalogue c;
         InfluenceKindError err;

@@ -35,7 +35,7 @@ namespace
 {
     // Row order: 0 Ocean, 1 Lake, 2 Grassland, 3 Scrub (same shape as the BiomeRegistry fixture).
     const char* const kBiomeFixture = R"J({
-  "format":"cow.biomes","version":1,
+  "format":"draoi.biomes","version":1,
   "biomes":[
     {"id":"Biome.Ocean","name":"Ocean","colour":"#1f4f8f","description":"Open sea","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["ocean"],"pin":{"rule":"water_ocean","priority":100}},

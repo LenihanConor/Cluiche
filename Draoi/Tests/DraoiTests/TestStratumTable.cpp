@@ -45,7 +45,7 @@ std::string Replace(std::string text, const std::string& from, const std::string
 }
 
 // A document with a custom sets array body.
-std::string Doc(const std::string& setsBody) { return "{\"format\":\"cow.strata\",\"version\":1,\"sets\":" + setsBody + "}"; }
+std::string Doc(const std::string& setsBody) { return "{\"format\":\"draoi.strata\",\"version\":1,\"sets\":" + setsBody + "}"; }
 std::string DepthSet(const std::string& strataArray, const std::string& extra = "")
 {
     return "{\"id\":\"depth\"," + extra + "\"assigner\":{\"type\":\"coast_cost_bands\"},\"strata\":" + strataArray + "}";
@@ -136,9 +136,9 @@ TEST(StratumTable, RejectsBadDataNamingTheFaultAndLeavesNothingLoaded)
     const std::string three = List({ St("A"), St("B"), St("C", ",\"regions_min\":2,\"regions_max\":4") });
     const Case bad[] = {
         { "not json", "{ not json", "" },
-        { "wrong format", "{\"format\":\"cow.biomes\",\"version\":1,\"sets\":[]}", "format" },
+        { "wrong format", "{\"format\":\"draoi.biomes\",\"version\":1,\"sets\":[]}", "format" },
         { "old zones file", "{\"format\":\"cow.zones\",\"version\":1,\"zones\":[{\"name\":\"A\"}]}", "format" },
-        { "wrong version", "{\"format\":\"cow.strata\",\"version\":9,\"sets\":[]}", "version" },
+        { "wrong version", "{\"format\":\"draoi.strata\",\"version\":9,\"sets\":[]}", "version" },
         { "no sets", Doc("[]"), "set" },
         { "sets not an array", Doc("{}"), "sets" },
         { "duplicate set id", Doc(List({ DepthSet(three), DepthSet(three) })), "duplicate set" },

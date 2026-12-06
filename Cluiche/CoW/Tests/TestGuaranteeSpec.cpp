@@ -104,7 +104,7 @@ TEST(GuaranteeSpec, EmptyDocumentLoadsEmptySpec)
 {
     GuaranteeSpec out = ShippedGuaranteeSpec();
     GuaranteeSpecError err;
-    const std::string text = "{\"format\":\"cow.guarantees\",\"version\":1}";
+    const std::string text = "{\"format\":\"draoi.guarantees\",\"version\":1}";
     ASSERT_TRUE(LoadGuaranteeSpec(text.c_str(), Sidecar().c_str(), ShippedStratumTable(), out, err));
     EXPECT_TRUE(out.siteKinds.empty());
     EXPECT_TRUE(out.guarantees.empty());
@@ -183,8 +183,8 @@ TEST(GuaranteeSpec, BadParamsFail)
 TEST(GuaranteeSpec, MalformedDocumentFails)
 {
     ExpectFails("not json", "document");
-    ExpectFails("{\"format\":\"cow.strata\",\"version\":1}", "format");
-    ExpectFails("{\"format\":\"cow.guarantees\",\"version\":2}", "version");
+    ExpectFails("{\"format\":\"draoi.strata\",\"version\":1}", "format");
+    ExpectFails("{\"format\":\"draoi.guarantees\",\"version\":2}", "version");
 }
 
 TEST(GuaranteeSpec, NullTextsFail)
@@ -302,7 +302,7 @@ TEST(GuaranteeSpec, ProtectedFlagAbsentDefaultsFalse)
 {
     GuaranteeSpec out;
     GuaranteeSpecError err;
-    const std::string text = "{\"format\":\"cow.guarantees\",\"version\":1,\"site_kinds\":[{\"id\":\"K.A\",\"display_name\":\"A\",\"colour\":\"#112233\",\"shape\":\"Dot\"}]}";
+    const std::string text = "{\"format\":\"draoi.guarantees\",\"version\":1,\"site_kinds\":[{\"id\":\"K.A\",\"display_name\":\"A\",\"colour\":\"#112233\",\"shape\":\"Dot\"}]}";
     ASSERT_TRUE(LoadGuaranteeSpec(text.c_str(), Sidecar().c_str(), ShippedStratumTable(), out, err));
     ASSERT_EQ(out.siteKinds.size(), 1u);
     EXPECT_FALSE(out.siteKinds[0].isProtected);

@@ -60,7 +60,7 @@ std::string StrataDoc(const Opts& o)
         if (!o.attrs[i].empty()) { strata += ",\"attributes\":" + o.attrs[i]; }
         strata += "}";
     }
-    return "{\"format\":\"cow.strata\",\"version\":1,\"sets\":[{\"id\":\"depth\",\"ordered\":true,"
+    return "{\"format\":\"draoi.strata\",\"version\":1,\"sets\":[{\"id\":\"depth\",\"ordered\":true,"
            "\"assigner\":{\"type\":\"" + o.assigner + "\"" + (o.metric.empty() ? "" : ",\"metric\":\"" + o.metric + "\"") + "}," +
            (o.schema.empty() ? "" : "\"attribute_schema\":" + o.schema + ",") + "\"strata\":[" + strata + "]}]}";
 }
@@ -101,7 +101,7 @@ std::string Sidecar(const Opts& o, const std::vector<double>& shares = { 0.45, 0
     }
     if (o.coastRules) { entries += "," + Entry("depth.AncientInteriors.min_coast_depth", "float", "0", "16", "3"); }
     for (const std::string& e : o.sidecarAttrs) { entries += "," + e; }
-    return "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.strata\",\"entries\":[" + entries + "]}";
+    return "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.strata\",\"entries\":[" + entries + "]}";
 }
 
 // Attribute setup used by the attribute tests: schema + per-stratum values + the matching sidecar defaults.

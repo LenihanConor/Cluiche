@@ -3,7 +3,7 @@
 // Every fault fails LoadFromText, fills RegistryError and leaves a previously loaded registry unchanged.
 // Stable RegistryError.field strings:
 //   "document"       text is not valid JSON (row 0)
-//   "format"         format is not "cow.biomes" (row 0)
+//   "format"         format is not "draoi.biomes" (row 0)
 //   "version"        version is not 1 (row 0)
 //   "biomes"         biomes is not an array, or has more than 254 rows (row 0)
 //   "id"             missing/empty/too long, or duplicate id (row = the offending row)
@@ -32,7 +32,7 @@ namespace
 {
     // Rows: 0 Ocean (ocean), 1 Lake (lake), 2 Grassland (fallback, climate, dry), 3 Scrub (climate, wet).
     const char* const kBase = R"J({
-  "format":"cow.biomes","version":1,
+  "format":"draoi.biomes","version":1,
   "biomes":[
     {"id":"Biome.Ocean","name":"Ocean","colour":"#1f4f8f","description":"Open sea","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["ocean"],"pin":{"rule":"water_ocean","priority":100}},
@@ -76,7 +76,7 @@ namespace
     std::vector<Fault> Faults()
     {
         std::vector<Fault> f;
-        f.push_back({ "WrongFormat", Mutate("cow.biomes", "cow.other"), "format", 0, nullptr });
+        f.push_back({ "WrongFormat", Mutate("draoi.biomes", "cow.other"), "format", 0, nullptr });
         f.push_back({ "WrongVersion", Mutate("\"version\":1", "\"version\":2"), "version", 0, nullptr });
         f.push_back({ "UnknownTag", Mutate("\"water\",\"aquatic\"", "\"nonsense\""), "tags", 0, "Biome.Ocean" });
         f.push_back({ "UnknownZone", Mutate("\"Shore\"", "\"Nowhere\""), "zones", 2, "Biome.Grassland" });
@@ -121,7 +121,7 @@ namespace
     // 255 rows, each otherwise valid (roles on the first three).
     std::string TooManyRows()
     {
-        std::string s = "{\"format\":\"cow.biomes\",\"version\":1,\"biomes\":[";
+        std::string s = "{\"format\":\"draoi.biomes\",\"version\":1,\"biomes\":[";
         for (uint32_t i = 0; i < 255; ++i)
         {
             if (i) { s += ","; }

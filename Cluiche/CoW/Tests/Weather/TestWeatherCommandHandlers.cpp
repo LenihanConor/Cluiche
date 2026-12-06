@@ -587,7 +587,7 @@ TEST_F(WeatherCommandHandlersTest, UnknownPresetListsTheAvailableNamesAndQueuesN
 TEST_F(WeatherCommandHandlersTest, AnInvalidPresetDocumentIsRejectedNamingTheKeyAndQueuesNothing)
 {
     FakePresets presets;
-    presets.docs.push_back({ "broken", Args(R"({"format":"cow.weather_preset","version":1,"name":"broken","season":"Summer","bogus_key":1})") });
+    presets.docs.push_back({ "broken", Args(R"({"format":"draoi.weather_preset","version":1,"name":"broken","season":"Summer","bogus_key":1})") });
     cmds->SetPresetSource(&presets);
     const Json::Value r = cmds->LoadPreset(Args(R"({"name":"broken"})"));
     EXPECT_FALSE(r["success"].asBool()) << DumpJson(r);

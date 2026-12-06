@@ -179,7 +179,7 @@ namespace
     {
         char buf[32];
         snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(f.SchemaHash()));
-        return std::string("{\"format\":\"cow.weather_params\",\"version\":1,\"basedOn\":\"") + buf + "\"," + body + "}";
+        return std::string("{\"format\":\"draoi.weather_params\",\"version\":1,\"basedOn\":\"") + buf + "\"," + body + "}";
     }
 
     BiomeIndex B(const char* id) { return T::B(id); }
@@ -198,7 +198,7 @@ TEST(WeatherSidecar, EveryEntryHasADescriptionAndAKindMatchingItsRange)
 {
     const Json::Value doc = ParseText(SidecarText());
     ASSERT_TRUE(doc["entries"].isArray());
-    EXPECT_EQ(doc["for"].asString(), "cow.weather_params");
+    EXPECT_EQ(doc["for"].asString(), "draoi.weather_params");
     for (const Json::Value& e : doc["entries"])
     {
         const std::string key = e["key"].asString();

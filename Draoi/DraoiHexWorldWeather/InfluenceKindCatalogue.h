@@ -2,7 +2,7 @@
 // A4 weather influence kinds catalogue: data-driven kinds (storm, warmer, ...) with strict loading.
 // Spec: docs/specs/applications/cow/systems/draoihexworldweather/weather-influence.md (Feature 2, AC 54-56)
 //
-// The loader takes an already-parsed data file and its already-parsed sidecar (cow.weather_influence_kinds
+// The loader takes an already-parsed data file and its already-parsed sidecar (draoi.weather_influence_kinds
 // value schema); reading files is the caller's job. Ranges come from the sidecar entries `kinds[].<column>`.
 // There is no compiled fallback catalogue: any fault fails the whole file.
 

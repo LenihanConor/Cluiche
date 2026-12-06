@@ -394,7 +394,7 @@ TEST_F(EdgeTest, ExactlyOneHundredTwentyEightEntriesAreAcceptedAndEveryExtraKind
         EXPECT_FALSE(stage.QueueClearWindOverrides());
         EXPECT_FALSE(stage.QueueBiomeChange(1, static_cast<Draoi::HexWorld::BiomeIndex>(2)));
         EXPECT_FALSE(stage.QueueParameterSet("solar.cloud_albedo", 0.5f, err));
-        EXPECT_FALSE(stage.QueueParameterOverrides(ParseJson("{\"format\":\"cow.weather_params\",\"version\":1}"), err));
+        EXPECT_FALSE(stage.QueueParameterOverrides(ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1}"), err));
         EXPECT_EQ(128u, stage.QueueCount());
         EXPECT_EQ(warnsBefore + 5u, Log().Count(LogLevel::kWarning, "mutation queue full"));
         EXPECT_TRUE(Health(HealthStatus::kDegraded));

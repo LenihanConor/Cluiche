@@ -274,7 +274,7 @@ TEST(WorldGenSchema, BiomeIndexEntryHasNoLiteralValues)
     ASSERT_NE(e, nullptr);
     EXPECT_FALSE(e->isMember("values"));
     ASSERT_TRUE(e->isMember("valuesFrom"));
-    EXPECT_EQ((*e)["valuesFrom"]["format"].asString(), "cow.biomes");
+    EXPECT_EQ((*e)["valuesFrom"]["format"].asString(), "draoi.biomes");
 }
 
 TEST(WorldGenSchema, BiomeLegendListsRegistryNamesAndColoursInIndexOrder)

@@ -768,7 +768,7 @@
       "description": "Final biome per cell.",
       "type": "enum",
       "valuesFrom": {
-        "format": "cow.biomes",
+        "format": "draoi.biomes",
         "records": "biomes",
         "id": "id",
         "label": "name",

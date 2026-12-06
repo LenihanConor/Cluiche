@@ -58,13 +58,13 @@ TEST(CoWShippedBiomes, ShippedSchemaIsTheBiomesSidecar)
 {
     const std::string schema = T::Detail::ReadFileText(
         T::Detail::FindUpwards("Cluiche/Assets/CoW/Global/World/biomes.schema.json", false));
-    EXPECT_NE(schema.find("\"for\": \"cow.biomes\""), std::string::npos);
+    EXPECT_NE(schema.find("\"for\": \"draoi.biomes\""), std::string::npos);
 }
 
 TEST(CoWShippedBiomes, WrongFormatFails)
 {
     RegistryError err;
-    EXPECT_FALSE(LoadBiomes(Replace(BiomesText(), "\"cow.biomes\"", "\"cow.other\""), &err));
+    EXPECT_FALSE(LoadBiomes(Replace(BiomesText(), "\"draoi.biomes\"", "\"cow.other\""), &err));
     EXPECT_STREQ("format", err.field.AsCStr());
 }
 
@@ -96,7 +96,7 @@ TEST(CoWShippedStrata, ShippedStrataNamesAreTheCoWOnes)
 
 TEST(CoWShippedStrata, WrongFormatFails)
 {
-    EXPECT_FALSE(LoadStrata(Replace(StrataText(), "\"cow.strata\"", "\"cow.other\""), StrataSide()));
+    EXPECT_FALSE(LoadStrata(Replace(StrataText(), "\"draoi.strata\"", "\"cow.other\""), StrataSide()));
 }
 
 TEST(CoWShippedStrata, TruncatedStrataFails)

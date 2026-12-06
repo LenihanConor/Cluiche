@@ -237,7 +237,7 @@ const char* kPresetSelectors = R"("selectors": {
 
 std::string PresetDoc(const char* name, const char* fills, const char* forcings, const char* selectors = kPresetSelectors)
 {
-    return std::string("{\"format\":\"cow.weather_preset\",\"version\":1,\"name\":\"") + name + "\",\"season\":\"Winter\"," +
+    return std::string("{\"format\":\"draoi.weather_preset\",\"version\":1,\"name\":\"") + name + "\",\"season\":\"Winter\"," +
            selectors + ",\"fills\":[" + fills + "],\"forcings\":[" + forcings + "]}";
 }
 
@@ -257,7 +257,7 @@ const char* kEmptyFill = R"({"field":"moisture","value":0.9,"where":"none"})";
 Json::Value AlbedoPack(double v)
 {
     Json::Value pack(Json::objectValue);
-    pack["format"] = "cow.weather_params";
+    pack["format"] = "draoi.weather_params";
     pack["version"] = 1;
     pack["solar.cloud_albedo"] = v;
     return pack;

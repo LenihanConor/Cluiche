@@ -66,7 +66,7 @@ struct WeatherParameters
     float* BaselineRow(Season s) { return const_cast<float*>(static_cast<const WeatherParameters*>(this)->BaselineRow(s)); }
 };
 
-// Binds every sidecar parameter (cow.weather_params) to its WeatherParameters member: scalars by their dotted key and
+// Binds every sidecar parameter (draoi.weather_params) to its WeatherParameters member: scalars by their dotted key and
 // the four baseline season columns (`baseline.<season>`, one value per registry biome) with a run-time count. Call
 // once, then ParamBinding::Resolve against the loaded schema, then Snapshot once per step at Capture.
 // `biomeCount` must equal the number of map keys the sidecar was loaded with (BiomeRegistry::Count()).

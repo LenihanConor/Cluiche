@@ -594,7 +594,7 @@ Json::Value SpringMapPack(double grassland)
 {
     Json::Value doc = WeatherParamKit::ParseJson(WeatherParamKit::SidecarText());
     Json::Value pack(Json::objectValue);
-    pack["format"] = "cow.weather_params";
+    pack["format"] = "draoi.weather_params";
     pack["version"] = 1;
     for (const Json::Value& e : doc["entries"])
     {
@@ -610,7 +610,7 @@ Json::Value SpringMapPack(double grassland)
 
 Json::Value AlbedoPack(double v)
 {
-    return WeatherParamKit::ParseJson("{\"format\":\"cow.weather_params\",\"version\":1,\"solar.cloud_albedo\":" + std::to_string(v) + "}");
+    return WeatherParamKit::ParseJson("{\"format\":\"draoi.weather_params\",\"version\":1,\"solar.cloud_albedo\":" + std::to_string(v) + "}");
 }
 
 bool IsDegraded(SaveWorld& w)
@@ -1258,9 +1258,9 @@ std::string RecordText(SaveWorld& w)
 TEST(WeatherSaveSmoothing, RecordIsByteIdenticalWithPreviewsActiveAndWithNone)
 {
     SaveWorld w(WsTest::UniqueSlot());
-    SmoothKindText data("{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    SmoothKindText data("{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
                         "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2}]}");
-    SmoothKindText sidecar("{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+    SmoothKindText sidecar("{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
                            "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
                            "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
                            "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"

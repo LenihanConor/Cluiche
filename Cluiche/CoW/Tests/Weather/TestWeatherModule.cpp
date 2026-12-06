@@ -392,11 +392,11 @@ TEST(WeatherModuleConfig, InlinePackAndPackFileFromConfigAreApplied)
 {
     const std::filesystem::path sidecar = WriteTemp("cow_weather_cfg_sidecar2.json", WeatherParamKit::SidecarText());
     const std::filesystem::path pack = WriteTemp(
-        "cow_weather_cfg_pack.json", "{\"format\":\"cow.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.55}");
+        "cow_weather_cfg_pack.json", "{\"format\":\"draoi.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.55}");
     ModuleRig rig;
     // Later packs win: the inline 0.45 is overridden by the file's 0.55.
     rig.module.CallConfigure(("{\"sidecar\":\"" + JsonEscape(sidecar.string())
-                              + "\",\"packs\":[{\"format\":\"cow.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.45}, \""
+                              + "\",\"packs\":[{\"format\":\"draoi.weather_params\",\"version\":1,\"solar.cloud_albedo\":0.45}, \""
                               + JsonEscape(pack.string()) + "\"]}").c_str());
     ASSERT_TRUE(rig.module.ConfigOk());
     ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
@@ -704,10 +704,10 @@ public:
 };
 
 const char* kSmoothKinds =
-    "{\"format\":\"cow.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
     "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2}]}";
 const char* kSmoothKindsSidecar =
-    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"cow.weather_influence_kinds\",\"entries\":["
+    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
     "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
     "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
     "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
