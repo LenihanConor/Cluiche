@@ -8,6 +8,7 @@
 #include "DiaBgfx3D/Renderers/ShadowRenderer.h"
 #include "DiaBgfx3D/Renderers/DebugGeometry3DRenderer.h"
 #include "DiaBgfx3D/MeshPassLighting.h"
+#include "DiaBgfx3D/SceneTargetRouting.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -101,6 +102,13 @@ namespace Dia
                 // bg-clear view: clears colour+depth so 3D content composites onto a clean slate.
                 const uint16_t w = static_cast<uint16_t>(GetCanvasSize().X() > 0 ? GetCanvasSize().X() : 1280);
                 const uint16_t h = static_cast<uint16_t>(GetCanvasSize().Y() > 0 ? GetCanvasSize().Y() : 720);
+                // Scene views follow the scene target (or the backbuffer when null). The target
+                // tracks the canvas size. CellField view 8 is owned by the base Canvas and is
+                // routed here with the rest of the scene views.
+                if (mSceneTarget)
+                    SceneTargetRouting::SyncSize(mSceneTarget, w, h);
+                SceneTargetRouting::Apply(mSceneTarget, true, kCellFieldViewId);
+
                 bgfx::setViewRect(kBackgroundClearViewId, 0, 0, w, h);
                 bgfx::setViewClear(kBackgroundClearViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, 0x303030FF, 1.0f, 0);
                 bgfx::touch(kBackgroundClearViewId);
@@ -109,6 +117,16 @@ namespace Dia
                 // would wipe 3D geometry. Canvas base DeferredInit sets it once; reset it here.
                 bgfx::setViewClear(kEntityViewId, BGFX_CLEAR_NONE);
             }
+        }
+
+        void Canvas3D::SetSceneTarget(Dia::Bgfx::RenderTarget* target)
+        {
+            mSceneTarget = target;
+        }
+
+        Dia::Bgfx::RenderTarget* Canvas3D::GetSceneTarget() const
+        {
+            return mSceneTarget;
         }
 
         void Canvas3D::SetMetrics(Dia::Observation::Metric::Gauge* meshDrawCalls,

@@ -352,6 +352,9 @@
     <Filter Include="Testing">
       <UniqueIdentifier>{115e0286-8f44-4b2d-9cbc-56996e0d06e6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DiaBgfx3D">
+      <UniqueIdentifier>{e34bfa51-13ab-4154-bc7a-3d77817fa374}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -2693,6 +2696,9 @@
     </ClCompile>
     <ClCompile Include="DiaBgfx\TestRenderTarget.cpp">
       <Filter>DiaBgfx</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestSceneTargetRouting.cpp">
+      <Filter>DiaBgfx3D</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

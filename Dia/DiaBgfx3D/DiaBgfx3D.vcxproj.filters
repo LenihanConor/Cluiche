@@ -17,6 +17,7 @@
     <ClInclude Include="MeshPassLighting.h" />
       <Filter>Renderers</Filter>
     </ClInclude>
+    <ClInclude Include="SceneTargetRouting.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -34,6 +35,7 @@
     <ClCompile Include="Renderers\ShadowRenderer.cpp">
       <Filter>Renderers</Filter>
     </ClCompile>
+    <ClCompile Include="SceneTargetRouting.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

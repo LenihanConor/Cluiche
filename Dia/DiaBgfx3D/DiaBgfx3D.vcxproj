@@ -27,6 +27,7 @@
     <ClInclude Include="Renderers\MeshRenderer.h" />
     <ClInclude Include="Renderers\ShadowRenderer.h" />
     <ClInclude Include="MeshPassLighting.h" />
+    <ClInclude Include="SceneTargetRouting.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -35,6 +36,7 @@
     <ClCompile Include="Renderers\DebugGeometry3DRenderer.cpp" />
     <ClCompile Include="Renderers\MeshRenderer.cpp" />
     <ClCompile Include="Renderers\ShadowRenderer.cpp" />
+    <ClCompile Include="SceneTargetRouting.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

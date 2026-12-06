@@ -1164,6 +1164,7 @@
     <ClCompile Include="DiaCondition\TestConditionValidateContext.cpp" />
     <ClCompile Include="Testing\TestTestPaths.cpp" />
     <ClCompile Include="DiaBgfx\TestRenderTarget.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSceneTargetRouting.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

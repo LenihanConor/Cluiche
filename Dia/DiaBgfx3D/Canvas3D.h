@@ -8,7 +8,7 @@
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
 namespace Dia { namespace Mesh3D { class Mesh3DAssetHandler; } }
-namespace Dia { namespace Bgfx { class ShaderProgram; } }
+namespace Dia { namespace Bgfx { class ShaderProgram; class RenderTarget; } }
 namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
 
 namespace Dia
@@ -42,6 +42,12 @@ namespace Dia
 
             Dia::Observation::Health::HealthReporterBase& GetHealthReporter();
 
+            // Redirects the scene views (bg-clear, mesh, debug3D, CellField) into the target.
+            // nullptr (default) restores the backbuffer. Not owned; must outlive its use here.
+            // Views 1 (shadow) and 4-7 (entity, debug2D, UI, ImGui) are never redirected.
+            void SetSceneTarget(Dia::Bgfx::RenderTarget* target);
+            Dia::Bgfx::RenderTarget* GetSceneTarget() const;
+
         private:
             void Init3DPrograms();
 
@@ -60,6 +66,7 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mShadowProgram;  // owned
             Dia::Bgfx::ShaderProgram* mDebug3DProgram; // owned
             bool                      m3DInitialised;
+            Dia::Bgfx::RenderTarget*  mSceneTarget = nullptr; // not owned
 
             Dia::Observation::Metric::Gauge* mMetricMeshDrawCalls = nullptr;
             Dia::Observation::Metric::Gauge* mMetricGpuMeshCount  = nullptr;
