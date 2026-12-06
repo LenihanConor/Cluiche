@@ -382,6 +382,16 @@
       "allowed_pus": "sim",
       "description": "Renders CellField layers for real and captures frames for pixel verification.",
       "type_id": "CellFieldRenderTestStageModule"
+    {
+      "allowed_pus": "sim",
+      "description": "Canvas3D scene render target in a real window: redirect, present, UI on top, resizes, capture",
+      "type_id": "RenderTarget3DTestStageModule"
+    },
+    {
+      "allowed_pus": "render",
+      "description": "Drives the Canvas3D scene render target for RenderTarget3DTestStage.",
+      "type_id": "RenderTarget3DRenderModule"
+    },
     },
     {
       "allowed_pus": "sim",
@@ -737,6 +747,6 @@
   "processing_units": [],
   "version": {
     "major": 2,
-    "minor": 4
+    "minor": 5
   }
 }

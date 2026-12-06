@@ -1152,6 +1152,31 @@
             "tags": [
                 "misc/ApplicationFlow"
             ]
+        },
+        {
+            "id": "stage.render_target3d_test_stage",
+            "type": "stage",
+            "source_path": "Stages/RenderTarget3DTestStage/render_target3d_test_stage.diastage",
+            "scope": "global",
+            "tags": [
+                "misc"
+            ],
+            "references": [
+                {
+                    "type": "contains",
+                    "target": "manifest.render_target3d_test_stage"
+                }
+            ]
+        },
+        {
+            "id": "manifest.render_target3d_test_stage",
+            "type": "manifest",
+            "source_path": "Stages/RenderTarget3DTestStage/misc/ApplicationFlow/render_target3d_test_stage.diaapp",
+            "scope": "stage",
+            "stage_name": "RenderTarget3DTestStage",
+            "tags": [
+                "misc/ApplicationFlow"
+            ]
         }
     ],
     "rules_path": "assets.rules.json"

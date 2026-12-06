@@ -138,6 +138,10 @@
         {
             "path": "Stages/DeferredStepTestStage/deferred_step_test_stage.diastage",
             "type": "stage"
+        },
+        {
+            "path": "Stages/RenderTarget3DTestStage/render_target3d_test_stage.diastage",
+            "type": "stage"
         }
     ],
     "name": "CluicheTest",

@@ -29,6 +29,8 @@
     <ClCompile Include="Modules\TestStages\AssetRuntimeRendererModule.cpp" />
     <ClCompile Include="Modules\TestStages\AssetRuntimeHUDModule.cpp" />
     <ClCompile Include="Modules\TestStages\TestStageHUDModule.cpp" />
+    <ClCompile Include="Modules\TestStages\RenderTarget3DTestStageModule.cpp" />
+    <ClCompile Include="Modules\TestStages\RenderTarget3DRenderModule.cpp" />
     <ClCompile Include="Modules\TestStages\DeferredStepTestStageModule.cpp" />
     <ClCompile Include="Modules\TestStages\CellLayersViewerTestStageModule.cpp" />
     <ClCompile Include="Modules\TestStages\CellFieldRenderTestStageModule.cpp" />
@@ -95,6 +97,9 @@
     <ClInclude Include="Modules\TestStages\AssetRuntimeRendererModule.h" />
     <ClInclude Include="Modules\TestStages\AssetRuntimeHUDModule.h" />
     <ClInclude Include="Modules\TestStages\TestStageHUDModule.h" />
+    <ClInclude Include="Modules\TestStages\RenderTarget3DTestStageModule.h" />
+    <ClInclude Include="Modules\TestStages\RenderTarget3DRenderModule.h" />
+    <ClInclude Include="Modules\TestStages\RenderTarget3DResult.h" />
     <ClInclude Include="Modules\TestStages\DeferredStepTestStageModule.h" />
     <ClInclude Include="Modules\TestStages\CellLayersViewerTestStageModule.h" />
     <ClInclude Include="Modules\TestStages\CellFieldRenderTestStageModule.h" />

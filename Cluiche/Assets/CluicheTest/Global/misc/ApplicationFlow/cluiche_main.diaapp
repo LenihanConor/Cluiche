@@ -33,7 +33,8 @@
                 "JobSystemServiceTestStage",
                 "CellFieldRenderTestStage",
                 "CellLayersViewerTestStage",
-                "DeferredStepTestStage"
+                "DeferredStepTestStage",
+                "RenderTarget3DTestStage"
             ],
             "auto_advance": false
         },
@@ -236,6 +237,13 @@
         },
         {
             "name": "DeferredStepTestStage",
+            "transitions": [
+                "Boot"
+            ],
+            "auto_advance": false
+        },
+        {
+            "name": "RenderTarget3DTestStage",
             "transitions": [
                 "Boot"
             ],
@@ -469,6 +477,13 @@
             "to": "SimPU"
         },
         {
+            "id": "RenderTarget3DResult",
+            "kind": "FrameStream",
+            "payload_type": "RenderTarget3DResult",
+            "from": "RenderPU",
+            "to": "SimPU"
+        },
+        {
             "id": "BootMenuNavRequest",
             "kind": "EventStream",
             "payload_type": "RenderToSimNavRequest",
@@ -623,7 +638,8 @@
                         "MessageBusStressTestStage",
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
-                        "DeferredStepTestStage"
+                        "DeferredStepTestStage",
+                        "RenderTarget3DTestStage"
                     ],
                     "dependencies": [
                         "ObservationModule",
@@ -776,7 +792,8 @@
                         "MessageBusStressTestStage",
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
-                        "DeferredStepTestStage"
+                        "DeferredStepTestStage",
+                        "RenderTarget3DTestStage"
                     ],
                     "dependencies": [
                         "ObservationModule",
@@ -988,7 +1005,8 @@
                         "MessageBusStressTestStage",
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
-                        "DeferredStepTestStage"
+                        "DeferredStepTestStage",
+                        "RenderTarget3DTestStage"
                     ],
                     "dependencies": [
                         "Camera2DModule"
@@ -1199,7 +1217,8 @@
                         "MessageBusStressTestStage",
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
-                        "DeferredStepTestStage"
+                        "DeferredStepTestStage",
+                        "RenderTarget3DTestStage"
                     ],
                     "dependencies": [
                         "DebugUI"
@@ -1252,6 +1271,24 @@
                     ]
                 },
                 {
+                    "instance_id": "RenderTarget3DRenderModule",
+                    "type_id": "RenderTarget3DRenderModule",
+                    "stages": [
+                        "RenderTarget3DTestStage"
+                    ],
+                    "dependencies": [],
+                    "channels": [
+                        {
+                            "id": "RenderTarget3DResult",
+                            "role": "writes"
+                        },
+                        {
+                            "id": "KernelCanvas",
+                            "role": "consumes"
+                        }
+                    ]
+                },
+                {
                     "instance_id": "RenderModule",
                     "type_id": "RenderModule",
                     "stages": [
@@ -1261,7 +1298,8 @@
                         "DebugUI",
                         "TestStageHUDModule",
                         "AssetRuntimeVisualDebuggerModule",
-                        "AssetRuntimeHUDModule"
+                        "AssetRuntimeHUDModule",
+                        "RenderTarget3DRenderModule"
                     ],
                     "channels": [
                         {
