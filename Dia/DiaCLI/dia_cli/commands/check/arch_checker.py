@@ -21,7 +21,7 @@ class ArchViolation:
     source_file: str    # repo-relative path
     lineno: int
     include_path: str
-    kind: str           # "forbidden" | "boundary" | "layer" | "placement"
+    kind: str           # "forbidden" | "boundary" | "layer" | "placement" | "test"
 
 
 _NON_APP_DIRS = {"assets", "bin", "out", "external"}
@@ -222,6 +222,10 @@ def run_arch_check(
                             kind="layer",
                         ))
 
+    if not module_filter:
+        from .arch_test_suites import check_test_suites
+        violations.extend(check_test_suites(repo_root))
+
     exit_code = 1 if violations else 0
     return violations, warnings, exit_code
 
@@ -245,6 +249,12 @@ def format_violations(
             if v.kind == "placement":
                 lines.append(f"ARCH VIOLATION: {v.from_module} contains application wiring: {v.include_path}")
                 lines.append(f"  File: {v.source_file}:{v.lineno}")
+                lines.append(f"  Rule: {v.rule}")
+                lines.append("")
+                continue
+            if v.kind == "test":
+                lines.append(f"ARCH VIOLATION: test suite {v.from_module} breaks its layer boundary: {v.include_path}")
+                lines.append(f"  File: {v.source_file}:{v.lineno}" if v.lineno else f"  File: {v.source_file}")
                 lines.append(f"  Rule: {v.rule}")
                 lines.append("")
                 continue
