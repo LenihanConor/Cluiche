@@ -15,6 +15,6 @@
     ],
     "forcings": [
         { "kind": "PressureHold", "where": "far_water", "value": 0.8, "weeks": 8 },
-        { "kind": "WindOverride", "where": "far_water", "direction": "inland", "speed": 0.5, "weeks": 8 }
+        { "kind": "WindOverride", "where": "far_water", "angleDegrees": 270, "speed": 0.5, "weeks": 8 }
     ]
 }

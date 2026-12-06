@@ -148,20 +148,19 @@ namespace
     Season SeasonOf(uint32_t week) { return static_cast<Season>((week / 13u) % 4u); }
 }
 
-// Applied on the Draoi coast-range terrain: coastal_storm and drought resolve an inland wind direction from the water
-// neighbours of their selector, which cancels to none on an ocean-ringed generated world, so the shared test coast is used.
+// Every shipped preset applies on the generated seed-1 world (an ocean-ringed island, where a wind direction resolved
+// from selector geometry cancels out, so the shipped presets use fixed angles).
 TEST(CoWWeatherPresets, EveryShippedPresetParsesResolvesAndApplies)
 {
     ShippedWorld w;
     ASSERT_TRUE(w.Build());
-    const WT::CoastRange coast = WT::MakeCoastRange(66, 42, T::ShippedBiomeRegistry());
     for (const char* name : kPresets)
     {
         SCOPED_TRACE(name);
         WeatherSimulation sim;
-        ASSERT_TRUE(sim.Initialise(coast.terrain, w.params, T::ShippedBiomeRegistry(), nullptr));
+        ASSERT_TRUE(sim.Initialise(w.terrain, w.params, T::ShippedBiomeRegistry(), nullptr));
         WeatherPreset preset;
-        EXPECT_TRUE(w.LoadResolveApply(name, sim, preset, *coast.fields, coast.terrain));
+        EXPECT_TRUE(w.LoadResolveApply(name, sim, preset));
         EXPECT_STREQ(name, preset.name.AsCStr());
     }
 }
