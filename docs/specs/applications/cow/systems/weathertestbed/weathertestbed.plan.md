@@ -1,23 +1,28 @@
 # Plan: WeatherTestbed (system)
 
 **Spec:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md
-**Status:** Not Started
+**Status:** In Progress
 
 System-level tracker. Each row is a feature spec with its own plan; the detailed tasks live there. The three weather systems share one cross-system order: see `draoihexworldweather.plan.md` and `worldstep.plan.md`.
 
 ## Build order and parallelism
 
 ```
-F2 weather checks ─────────────┐   (pure; needs DraoiHexWorldWeather F1, and DraoiHexWorldWeather F5/F6 helpers for distance, storms, droughts)
-                               ├──► F3 headless runner ──► (first real verdict on the curated worlds)
-F1 stage & world ──────────────┤   (needs DraoiHexWorldWeather F1-F6, World Step F1-F3, F2)
-   (mockup first)              ├──► F4 scenarios & walkthrough
-                               └──► F5 time-series graphs
+State 2026-12-06: F2 rows 0-1 Done, 2-3 in progress; F1 task 2 Done, F1 being re-planned; F3 being audited; F4, F5 re-planned (this date).
+
+F2 weather checks (pure) ──────────┬──► F3 headless runner / SLOW_ GoogleTest ──► (verdict over baked bundles; needs DraoiHexWorldSimRunner, to be specced)
+                                   │
+F1 stage + baked-bundle load ──────┤      (needs DraoiHexWorldAssetBundle, CoWTestbedHost shared sections; unbuilt)
+                                   │
+F4 pure parts (command line, validator, loader, registry, runner vs fakes, headless sink)  <- startable NOW, parallel to F2
+F5 live aggregates, budget, export-command tests, TraceHistoryWriter vs ScriptedTrace     <- startable NOW (HistoryDriverModule exists)
+F4 live wiring / content validation, F5 runner export + RecordedTrace  <- after F1 re-plan, F3 and AssetBundle/SimRunner
 ```
 
+- **Order now possible (2026-12-06):** finish F2 (2-3 running, then 4-25); in parallel F4 rows 0, 1, 3-10 and F5 rows 0-6, 10, 11; then F4 rows 14-17, 19, 21, 22 and F5 15, 17. Blocked until their owners exist: F4 18/23/25, F5 7/12-14/16.
 - **F2 can start early** (pure code over scripted traces) once DraoiHexWorldWeather F1 exists; its distance, storm and drought parts wait for DraoiHexWorldWeather F5/F6's pure helpers.
-- **F1 starts with the HTML mockup** (plan Task 1, user sign-off; file `weathertestbed/mockups/weathertestbed-card.html`, amendment 3) and needs DraoiHexWorldWeather F1 to F6 and World Step F1 to F3 built. The world scout is a user taste gate.
-- **F3 follows F1 and F2** and DraoiHexWorldWeather F2/F3/F5/F6. Its last task is the proof: the first real run on the curated worlds. A Hard fail there is a finding about the definition **or** DraoiHexWorldWeather, not a bug to fix silently.
+- **F1 starts with the HTML mockup** (plan Task 1, user sign-off; file `weathertestbed/mockups/weathertestbed-card.html`, amendment 3) and needs DraoiHexWorldWeather F1 to F6 and World Step F1 to F3 built. (Amended 2026-12-04: no scout, curated worlds table or prechecks; the stage loads baked bundles, bake-time prechecks live in DraoiHexWorldSimRunner.)
+- **F3 follows F1 and F2** and DraoiHexWorldWeather F2/F3/F5/F6. (Amended 2026-12-04: verdicts are `SLOW_` GoogleTests over the shared DraoiHexWorldSimRunner; no `cow.weathertestbed.*` commands.) Its last task is the proof: the first real run on the baked bundles. A Hard fail there is a finding about the definition **or** DraoiHexWorldWeather, not a bug to fix silently.
 - **F4 and F5 follow F1.** F4 starts with a mockup extension and a spike on local command dispatch. F5 starts with a spike on a standalone `CellHistoryRecorder`.
 - **First full verdict: F2 + F3 on the curated worlds**, which needs no rendering.
 
@@ -25,16 +30,18 @@ F1 stage & world ──────────────┤   (needs DraoiHex
 
 | Needed | Gates | Owner |
 |---|---|---|
-| `HistoryDriverModule` (CoW-Shared) | F1 step-back and timeline, F4's live use of history, F5 recording and exports | FullWorldTestbed Feature 1 (build it early if WeatherTestbed's history side is wanted soon) |
-| DraoiHexWorldAssetBundle session hint reader | F1 launch-out | DraoiHexWorldAssetBundle Feature 2 (seam with a fake until then) |
+| `HistoryDriverModule` (CoW-Shared) | F5 recording (built: `Cluiche/CoW/Modules/History/`); step-back and timeline moved to HexWorldInspector | Done |
+| DraoiHexWorldAssetBundle (bundle load; project absent in repo 2026-12-06) | F1 world load, F4 `IWorldIds` and content validation | DraoiHexWorldAssetBundle |
+| DraoiHexWorldSimRunner (shared bake/verdict runner, to be specced) | F3, F5 headless export, F4 agreement test | Unspecced |
+| CoWTestbedHost shared sections `world`, `clock`, `health`, `viewer` (absent) | F1 card | CoWTestbedHost |
 | World Generation region layer flagged `history.group: true` | F5 region curves | World Generation schema one-liner (ask first) |
-| HexWorldInspector Feature 7 (Inspector graphs) | Seeing the curves on screen | Proposed, not specced |
+| HexWorldInspector (Features 2, 8, 9: graphs, step-back, history, Export history) | Seeing the curves on screen; the WeatherTestbed history features that left the card | Specced, not built |
 
 ## Sign-offs (AD-001)
 
 | Change | Where | Status |
 |---|---|---|
-| Additive `SimQueryHost::Execute(name, args)` if no local dispatch exists | DiaDebugServer | **Given 2026-11-16** (only if the F4 spike finds no local dispatch; the spike still runs first) |
+| Additive `SimQueryHost::Execute(name, args)` if no local dispatch exists | DiaDebugServer | **Given 2026-11-16** (only if the F4 spike finds no local dispatch; the spike still runs first; `SimQueryHost.h` still only has `Has`, 2026-12-06) |
 | `IDeferredStep::ValidatePending` | DiaDeferredStep (World Step F3) | Given 2026-11-16 |
 | None for F1, F2, F3, F5 | — | All used Dia APIs are built |
 
@@ -56,13 +63,20 @@ Row number = feature number. Recommended build order: **2, 1, 3, 4, 5** (see the
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | **Feature 1 — Stage & world.** @stage-and-world.plan.md | Its final task | Not Started | — | Task 1 is the mockup (user sign-off). World scout (seeds 1..200, 60 s, top 5 by smallest margin; user pick fills `weather_testbed_worlds.json`) is a user gate. Creates `WeatherTestbedCommandRegistrar`. History parts, including 13-week retention, wait for `HistoryDriverModule` |
-| 2 | **Feature 2 — Weather checks.** @weather-checks.plan.md | Its final task | Not Started | — | Pure logic; start early. `Evaluate(CheckInputs)` with `WorldInfo` and `needsComparison`; registry-driven test forces a pass and a fail trace per check |
-| 3 | **Feature 3 — Headless runner & report.** @headless-runner.plan.md | Its final task | Not Started | — | Final task is the first real verdict run. Includes `SLOW_WeatherTestbedVerdict` (Pass needs no recorded baseline; `baseline.unrecorded[]` is informational). Adds four names to `WeatherTestbedCommandRegistrar`; P2 runs no checks |
-| 4 | **Feature 4 — Scenarios & walkthrough.** @scenarios-and-walkthrough.plan.md | Its final task | Not Started | — | CoW-Shared (EcologyTestbed reuses it). Mockup first; local-dispatch spike gated on user sign-off if a Dia edit is needed. 14 scenarios are a content task with your review |
-| 5 | **Feature 5 — Time-series graphs.** @time-series-graphs.plan.md | Its final task | Not Started | — | No in-game graphs. Recorder-standalone spike first; drops the headless export if it needs a Dia change |
-| 6 | **System close-out (WeatherTestbed only).** Defers the full suite, `SLOW_WeatherTestbedVerdict`, Release build and cross-system checks to the Weather-stack close-out (worldstep.plan.md row 6). Run here: the DiaAutomation smokes for the stage, a scenario and the verdict run; `dia docs registry`; observation scan across all five pillars reported in notes. No sanitizer (on request only, user, 2026-11-17). (2026-11-17, speed-ups) | All of the above | Not Started | haiku | Run and report only. Then `dia docs spec-done` per feature and for the system. Record the first-run baseline decisions (which Default magnitudes were frozen, any `MagnitudeMisses` sent to the user) |
+| 1 | **Feature 1 — Stage & world.** @stage-and-world.plan.md | Its final task | In Progress | — | Task 1 is the mockup (user sign-off). World scout (seeds 1..200, 60 s, top 5 by smallest margin; user pick fills `weather_testbed_worlds.json`) is a user gate. Creates `WeatherTestbedCommandRegistrar`. History parts, including 13-week retention, wait for `HistoryDriverModule` **Re-plan 2026-12-06:** F1 task 2 Done (shell module, worlds envelope, manifest); being re-planned for baked bundles (no scout, worlds table or prechecks; live-only card). |
+| 2 | **Feature 2 — Weather checks.** @weather-checks.plan.md | Its final task | In Progress | — | Pure logic; start early. `Evaluate(CheckInputs)` with `WorldInfo` and `needsComparison`; registry-driven test forces a pass and a fail trace per check **Status 2026-12-06:** rows 0-1 Done, 2-3 in progress; `Testing/ScriptedTrace.h`, `EvaluateWithGuards`, `AllChecks()` built. |
+| 3 | **Feature 3 — Headless runner & report.** @headless-runner.plan.md | Its final task | Not Started | — | Final task is the first real verdict run. Includes `SLOW_WeatherTestbedVerdict` (Pass needs no recorded baseline; `baseline.unrecorded[]` is informational). Adds four names to `WeatherTestbedCommandRegistrar`; P2 runs no checks **Re-plan 2026-12-06:** under audit; verdict is now a `SLOW_` GoogleTest over DraoiHexWorldSimRunner (unspecced), `cow.weathertestbed.*` commands removed. |
+| 4 | **Feature 4 — Scenarios & walkthrough.** @scenarios-and-walkthrough.plan.md | Its final task | Not Started | — | CoW-Shared (EcologyTestbed reuses it). Mockup first; local-dispatch spike gated on user sign-off if a Dia edit is needed. 14 scenarios are a content task with your review **Re-plan 2026-12-06:** panel, ring, `CheckLineModel` and mockup rows Skipped; 18, 23, 25 Blocked; pure parts startable now. |
+| 5 | **Feature 5 — Time-series graphs.** @time-series-graphs.plan.md | Its final task | Not Started | — | No in-game graphs. Recorder-standalone spike first; drops the headless export if it needs a Dia change **Re-plan 2026-12-06:** card button rows 8-9 Skipped; 7, 12-14, 16 Blocked; live aggregate tests startable now. |
+| 6 | **System close-out (WeatherTestbed only).** Defers the full suite, `SLOW_WeatherTestbedVerdict`, Release build and cross-system checks to the Weather-stack close-out (worldstep.plan.md row 6). Run here: the DiaAutomation smokes for the stage, a scenario and the verdict run; `dia docs registry`; observation scan across all five pillars reported in notes. No sanitizer (on request only, user, 2026-11-17). (2026-11-17, speed-ups) | All of the above | Not Started | haiku | Run and report only. Then `dia docs spec-done` per feature and for the system. Record the first-run baseline decisions (which Default magnitudes were frozen, any `MagnitudeMisses` sent to the user) **Re-plan 2026-12-06:** the scenario and verdict-run smokes no longer exist (check lines and `cow.weathertestbed.run` removed); the stage smoke only. |
 | 7 | **GDD fold-back list.** Deviations introduced by these feature specs: performance report-only (D-3.1), DraoiHexWorldWeather CPU budgets in place of 16 ms (D-3.2), Test 5 on the natural 65 weeks (D-3.3), Test 7 thresholds (0.5%, r ≥ 0.9), Test 3 timed after release, Test 8's upwind-edge definition, the 34 named checks, synchronous-default with a live deferred switch, no in-game graphs. **Do not edit the GDD** (feedback_gdd_edits_via_gdd_session) | — | Not Started | haiku | Docs only. Send the text to the CoW/GDD session |
+
+## Re-plan 2026-12-06
+
+Audit of F2 (not-started rows), F4 and F5 against the 2026-12-04 tool-tier amendments (PD-015, live-only cards) and amendment 8 to weather-checks. F1 and F3 plans are re-planned elsewhere.
+- **Superseded system-plan text:** curated worlds / scout / prechecks / size picker (now baked bundles under `Cluiche/Assets/CoW/Global/Worlds/`, absent so far); `cow.weathertestbed.run/report/baseline` commands and the `WeatherTestbedCommandRegistrar` six-name rule (all removed; F3 command registration cross-feature rule is void); `cow.weathertestbed.status` fields (decision 16); live check-line panel and ring; Export history button; "DiaAutomation smokes for a scenario and the verdict run".
+- **Open-items updates:** F1 ODQ 2 resolved (three size bundles, verdicts at Small); F4 ODQ 1 still open (spike); F5 ODQ 1 now points at HexWorldInspector Features 2/8/9; decision 1 done (`HistoryDriverModule` built).
+- **Real paths:** checks `Cluiche/CoW/Shared/Weather/WeatherTestbed/`; module `Cluiche/CoW/Modules/WeatherTestbed/`; tests `Cluiche/CoW/Tests/` (new CoW `.cpp` also needs a `CoWTests.vcxproj` ClCompile); detectors `Cluiche/CoW/Shared/Weather/Debug/`.
 
 ## Open items carried from the specs
 
