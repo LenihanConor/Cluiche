@@ -15,7 +15,8 @@ summary: >
   bgfx-based rendering backend implementing ICanvas for sprites, debug primitives,
   UI overlay compositing, CellField layers, and ImGui debug overlays. Provides Canvas,
   SpriteRenderer, DebugRenderer, UIOverlayRenderer, CellFieldRenderer, BgfxTextureHandle,
-  ShaderProgram, and BgfxImGuiBackend (DIA_DEBUG only).
+  ShaderProgram, BgfxImGuiBackend (DIA_DEBUG only), offscreen render targets,
+  dynamic texture updates, and async colour readback.
 
 intent: >
   Provide a renderer-agnostic GPU abstraction built on bgfx, with a multi-backend (D3D11/D3D12/Vulkan) implementation.
@@ -28,6 +29,11 @@ responsibilities:
   - Load and manage cooked bgfx shader programs (ShaderProgram)
   - Consume FrameData sub-components directly (no visitor pattern per RB-005)
   - Manage CellField geometry caching (topology-specific static geometry by grid size)
+  - Provide offscreen render targets (colour + sampleable depth, RGBA8 or RGBA16F colour format; query byte size via ByteSize())
+  - Support dynamic (updatable) textures via BgfxTextureHandle::CreateDynamic/Update
+  - Provide async colour readback from render targets with frame-ticket synchronization
+  - Write render target colour buffers to PNG via FrameCaptureWriter::WriteRgba8Png
+  - Provide test helpers: headless render device (BgfxTestDevice), async readback testing utilities (BgfxTestReadback), and test shader library (BgfxTestShaders)
 
 non_responsibilities:
   - Window creation or input handling (owned by DiaSDL::Window)
@@ -47,7 +53,12 @@ public_api:
     - Dia/DiaBgfx/Renderers/CellFieldViewOrder.h
     - Dia/DiaBgfx/Resources/BgfxTextureHandle.h
     - Dia/DiaBgfx/Resources/ShaderProgram.h
+    - Dia/DiaBgfx/Resources/RenderTarget.h
     - Dia/DiaBgfx/Resources/CellFieldGeometryCache.h
+    - Dia/DiaBgfx/Capture/FrameCaptureWriter.h
+    - Dia/DiaBgfx/Testing/BgfxTestDevice.h
+    - Dia/DiaBgfx/Testing/BgfxTestReadback.h
+    - Dia/DiaBgfx/Testing/BgfxTestShaders.h
   namespaces:
     - Dia::Bgfx
   entry_points:
@@ -64,7 +75,13 @@ public_api:
     - CellFieldViewOrder
     - BgfxTextureHandle
     - ShaderProgram
-    - CellFieldGeometryCache
+    - RenderTarget
+    - RenderTargetDesc
+    - TextureFormat
+    - FrameCaptureWriter
+    - BgfxTestDevice
+    - BgfxTestReadback
+    - BgfxTestShaders
     - BgfxImGuiBackend  # DIA_DEBUG only
 
 dependencies:

@@ -29,19 +29,24 @@ responsibilities:
   - Provide Dia::Bgfx3D::MaterialRegistry — StringCRC to ShaderProgram + base colour mapping
   - Provide MeshRenderer (lit static meshes, up to 32 directional and 32 point lights), ShadowRenderer (shadow-map pass) and DebugGeometry3DRenderer
   - Provide MeshGpuCache — lazy vertex/index upload for registered meshes
+  - Redirect scene views to offscreen render targets via SetSceneTarget (available as a building block for downstream post-processing)
+  - Forward frame submission events to scene targets for readback coordination
+  - Publish observability metrics: render-target byte size (bgfx.rt_bytes) and dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame)
   - (Pending) SkinnedMeshRenderer — added when DiaSkinning3D ships (the skinned vertex shader exists)
 
 non_responsibilities:
   - 2D rendering — owned by DiaBgfx (inherited unchanged)
   - Window creation or input handling — owned by DiaSDL
   - Asset discovery or loading — owned by DiaAsset/DiaAssetRuntime
-  - PBR shading, IBL, post-processing — out of scope (RB-001)
+  - PBR shading, IBL — out of scope (RB-001)
+  - Post-processing stack (RB-001; render targets are available as a building block)
 
 public_api:
   headers:
     - Dia/DiaBgfx3D/Canvas3D.h
     - Dia/DiaBgfx3D/Resources/MaterialRegistry.h
     - Dia/DiaBgfx3D/Resources/MeshGpuCache.h
+    - Dia/DiaBgfx3D/SceneTargetRouting.h
   namespaces:
     - Dia::Bgfx3D
   entry_points:
@@ -50,6 +55,7 @@ public_api:
     - MaterialDescriptor
     - MeshGpuCache
     - GpuMesh
+    - SceneTargetRouting
 
 dependencies:
   required:
