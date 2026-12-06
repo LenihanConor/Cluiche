@@ -17,6 +17,7 @@ Tests run in the Dia layer: `dia run googletest --layer dia --filter="..."` (or 
 | 10 | (folded into task 1) | | Done | sonnet | MSAA: scene target renders without MSAA, no resolve |
 | 11 | Gap audit and edge tests across AC 1-13 (bounds, zero/oversize, repeated Destroy, Resize while target set, format round-trips) | Scoped Dia filter. No mutation checks, no sanitizer | Pending | sonnet | Explicit close-out task per standing practice |
 | 12 | Release link for bgfx tests: `DiaTests.vcxproj` Release gets `DiaBgfx.lib`, `DiaValueSchema.lib`, `bgfx.lib`, `bimgRelease.lib`, `bxRelease.lib`, the `External/bgfx/lib/Release/` lib dir; bgfx/bx/bimg include dirs added to Debug and Release (user request 2026-12-05) | Debug build + scoped run in task 2; Release build once at close-out (Phase 4) | Done (Debug) | haiku | Debug build+link verified via task 2 run; Release build still due at close-out. Edited by orchestrator; files already `ExcludedFromBuild` in Release stay excluded unless a bgfx test is meant to run there |
+| 13 | CluicheTest stage `RenderTarget3D` (via `dia scaffold stage`): real Canvas3D frame loop renders a mesh into a scene target, draws it to the backbuffer with UI on top, resizes the window, captures and compares to a golden | E2E run via `dia`; covers AC 3, 4, 8, 10 in a real window (user chose option 1, 2026-12-05) | Pending | sonnet | Runs after tasks 3-7. Reusable by Feature D and DiaToonShading. Needs a UI draw (views 4-7) on top of the scene |
 
 ## Notes
 
