@@ -14,6 +14,8 @@ import click
 
 from dia_cli.utils.repo_root import find_repo_root
 
+from dia_cli.utils.vcxproj_edit import edit_project_file, insert_items
+
 from .app_cmd import check_stage_type_clash
 from .app_templates import render_context, render_stage_files, render_template
 
@@ -279,50 +281,24 @@ def _update_catalogue(path: Path, n: dict) -> None:
     path.write_text(json.dumps(data, indent=4), encoding="utf-8")
 
 
-def _insert_after_line(text: str, search: str, insertion: str) -> str:
-    """Insert insertion after the first line containing search."""
-    lines = text.splitlines(keepends=True)
-    result = []
-    inserted = False
-    for line in lines:
-        result.append(line)
-        if not inserted and search in line:
-            # Preserve the newline style of the matched line
-            result.append(insertion + "\n")
-            inserted = True
-    if not inserted:
-        raise ValueError(f"Could not find anchor '{search}' in text")
-    return "".join(result)
-
-
 def _update_vcxproj(path: Path, module_name: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    cpp_anchor = r"TestStageHUDModule.cpp"
-    h_anchor = r"TestStageHUDModule.h"
-    cpp_line = f'    <ClCompile Include="Modules\\TestStages\\{module_name}.cpp" />'
-    h_line = f'    <ClInclude Include="Modules\\TestStages\\{module_name}.h" />'
-    text = _insert_after_line(text, cpp_anchor, cpp_line)
-    text = _insert_after_line(text, h_anchor, h_line)
-    path.write_text(text, encoding="utf-8")
+    edit_project_file(path, [
+        ("ClCompile", f'    <ClCompile Include="Modules\\TestStages\\{module_name}.cpp" />'),
+        ("ClInclude", f'    <ClInclude Include="Modules\\TestStages\\{module_name}.h" />'),
+    ])
 
 
 def _update_vcxproj_filters(path: Path, module_name: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    cpp_anchor = r"TestStageHUDModule.cpp"
-    h_anchor = r"TestStageHUDModule.h"
-    cpp_block = (
-        f'    <ClCompile Include="Modules\\TestStages\\{module_name}.cpp">\n'
-        f'      <Filter>ApplicationFlow\\Modules\\TestStages</Filter>\n'
-        f'    </ClCompile>'
-    )
-    h_block = (
-        f'    <ClInclude Include="Modules\\TestStages\\{module_name}.h">\n'
-        f'      <Filter>ApplicationFlow\\Modules\\TestStages</Filter>\n'
-        f'    </ClInclude>'
-    )
-    text = _insert_after_line(text, cpp_anchor, cpp_block)
-    text = _insert_after_line(text, h_anchor, h_block)
-    path.write_text(text, encoding="utf-8")
+    edit_project_file(path, [
+        ("ClCompile",
+         f'    <ClCompile Include="Modules\\TestStages\\{module_name}.cpp">\n'
+         f'      <Filter>ApplicationFlow\\Modules\\TestStages</Filter>\n'
+         f'    </ClCompile>'),
+        ("ClInclude",
+         f'    <ClInclude Include="Modules\\TestStages\\{module_name}.h">\n'
+         f'      <Filter>ApplicationFlow\\Modules\\TestStages</Filter>\n'
+         f'    </ClInclude>'),
+    ])
 
 
 # ---------------------------------------------------------------------------
@@ -343,35 +319,22 @@ def _write_text_nl(path: Path, text: str, nl: str) -> None:
     path.write_bytes(text.replace("\n", nl).encode("utf-8"))
 
 
-def _insert_after_last(text: str, pattern: str, insertion: str) -> str:
-    """Insert ``insertion`` (a line block) after the last line matching regex ``pattern``."""
-    lines = text.split("\n")
-    idx = None
-    for i, line in enumerate(lines):
-        if re.search(pattern, line):
-            idx = i
-    if idx is None:
-        raise click.ClickException(f"Could not find anchor /{pattern}/ in project file.")
-    lines[idx + 1:idx + 1] = insertion.split("\n")
-    return "\n".join(lines)
-
-
 def _app_vcxproj_text(text: str, module: str) -> str:
-    cpp = f'    <ClCompile Include="Modules\\{module}.cpp" />'
-    h = f'    <ClInclude Include="Modules\\{module}.h" />'
-    text = _insert_after_last(text, r'<ClCompile Include="[^"]+" />', cpp)
-    return _insert_after_last(text, r'<ClInclude Include="[^"]+" />', h)
+    return insert_items(text, [
+        ("ClCompile", f'    <ClCompile Include="Modules\\{module}.cpp" />'),
+        ("ClInclude", f'    <ClInclude Include="Modules\\{module}.h" />'),
+    ])
 
 
 def _app_filters_text(text: str, module: str) -> str:
-    cpp = (f'    <ClCompile Include="Modules\\{module}.cpp">\n'
-           f'      <Filter>Modules</Filter>\n'
-           f'    </ClCompile>')
-    h = (f'    <ClInclude Include="Modules\\{module}.h">\n'
-         f'      <Filter>Modules</Filter>\n'
-         f'    </ClInclude>')
-    text = _insert_after_last(text, r'</ClCompile>|<ClCompile Include="[^"]+" />', cpp)
-    return _insert_after_last(text, r'</ClInclude>|<ClInclude Include="[^"]+" />', h)
+    return insert_items(text, [
+        ("ClCompile", f'    <ClCompile Include="Modules\\{module}.cpp">\n'
+                      f'      <Filter>Modules</Filter>\n'
+                      f'    </ClCompile>'),
+        ("ClInclude", f'    <ClInclude Include="Modules\\{module}.h">\n'
+                      f'      <Filter>Modules</Filter>\n'
+                      f'    </ClInclude>'),
+    ])
 
 
 def _scaffold_app_stage(

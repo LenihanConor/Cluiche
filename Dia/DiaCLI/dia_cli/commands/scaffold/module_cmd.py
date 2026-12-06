@@ -6,6 +6,8 @@ from typing import Optional
 
 import click
 
+from dia_cli.utils.vcxproj_edit import edit_project_file
+
 from dia_cli.commands.check.arch_layer_rules import parse_layer
 from dia_cli.utils.repo_root import find_repo_root
 
@@ -132,43 +134,22 @@ TODO: describe this module.
 # File update helpers
 # ---------------------------------------------------------------------------
 
-def _insert_after_last(text: str, search: str, insertion: str) -> str:
-    """Insert insertion after the LAST line containing search."""
-    lines = text.splitlines(keepends=True)
-    last_idx = -1
-    for i, line in enumerate(lines):
-        if search in line:
-            last_idx = i
-    if last_idx == -1:
-        raise ValueError(f"Could not find anchor '{search}' in text")
-    lines.insert(last_idx + 1, insertion + "\n")
-    return "".join(lines)
-
-
 def _update_vcxproj(path: Path, name: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    cpp_line = f'    <ClCompile Include="{name}\\{name}.cpp" />'
-    h_line = f'    <ClInclude Include="{name}\\{name}.h" />'
-    text = _insert_after_last(text, "<ClCompile Include=", cpp_line)
-    text = _insert_after_last(text, "<ClInclude Include=", h_line)
-    path.write_text(text, encoding="utf-8")
+    edit_project_file(path, [
+        ("ClCompile", f'    <ClCompile Include="{name}\\{name}.cpp" />'),
+        ("ClInclude", f'    <ClInclude Include="{name}\\{name}.h" />'),
+    ])
 
 
 def _update_vcxproj_filters(path: Path, name: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    cpp_block = (
-        f'    <ClCompile Include="{name}\\{name}.cpp">\n'
-        f'      <Filter>{name}</Filter>\n'
-        f'    </ClCompile>'
-    )
-    h_block = (
-        f'    <ClInclude Include="{name}\\{name}.h">\n'
-        f'      <Filter>{name}</Filter>\n'
-        f'    </ClInclude>'
-    )
-    text = _insert_after_last(text, "<ClCompile Include=", cpp_block)
-    text = _insert_after_last(text, "<ClInclude Include=", h_block)
-    path.write_text(text, encoding="utf-8")
+    edit_project_file(path, [
+        ("ClCompile", f'    <ClCompile Include="{name}\\{name}.cpp">\n'
+                      f'      <Filter>{name}</Filter>\n'
+                      f'    </ClCompile>'),
+        ("ClInclude", f'    <ClInclude Include="{name}\\{name}.h">\n'
+                      f'      <Filter>{name}</Filter>\n'
+                      f'    </ClInclude>'),
+    ])
 
 
 # ---------------------------------------------------------------------------

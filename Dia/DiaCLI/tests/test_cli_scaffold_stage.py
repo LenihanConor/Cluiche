@@ -62,15 +62,18 @@ _CATALOGUE = {
 }
 
 _VCXPROJ_SNIPPET = """\
+<Project>
   <ItemGroup>
     <ClCompile Include="Modules\\TestStages\\TestStageHUDModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\\TestStages\\TestStageHUDModule.h" />
   </ItemGroup>
+</Project>
 """
 
 _FILTERS_SNIPPET = """\
+<Project>
   <ItemGroup>
     <ClCompile Include="Modules\\TestStages\\TestStageHUDModule.cpp">
       <Filter>ApplicationFlow\\Modules\\TestStages</Filter>
@@ -81,6 +84,7 @@ _FILTERS_SNIPPET = """\
       <Filter>ApplicationFlow\\Modules\\TestStages</Filter>
     </ClInclude>
   </ItemGroup>
+</Project>
 """
 
 
