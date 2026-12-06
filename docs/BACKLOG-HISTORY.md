@@ -240,7 +240,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | F-1 | Harness | 2026-11-29 | GDD design locked 2026-10-09 (DECISION-120); all pieces designed. |
 | diatestsuites | [spec](specs/) | 2026-12-05 | Marked done by `dia docs spec-done` |
 | Dia | **DiaTestSuites** (split GoogleTests into per-layer exes) | 2026-12-05 | Done 2026-12-05: four per-layer exes (DiaTests, DraoiTests, CoWTests, CluicheTests), --layer and filter routing, test.* arch rules, 19,366 tests |
-| Draoi | **Tests: Draoi-owned datasets (DraoiTests independent of CoW)** | 2026-12-05 | Moved by `dia docs backlog move` |
+| Draoi | **Tests: Draoi-owned datasets (DraoiTests independent of CoW)** | 2026-12-05 | Done: 4 features, 33 test files moved to DraoiTests, boundary guard in `dia check arch`, loader format ids renamed `cow.*` to `draoi.*`, coastal_storm/drought presets fixed |
 
 ---
 
