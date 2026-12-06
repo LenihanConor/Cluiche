@@ -767,6 +767,25 @@
                     "channels": []
                 },
                 {
+                    "instance_id": "HistoryDriverModule",
+                    "type_id": "HistoryDriverModule",
+                    "stages": [
+                        "WeatherTestbed"
+                    ],
+                    "dependencies": [
+                        "MessageBusHostModule"
+                    ],
+                    "config": {
+                        "band": "Week"
+                    },
+                    "channels": [
+                        {
+                            "id": "CellHistoryRecorderService",
+                            "role": "consumes"
+                        }
+                    ]
+                },
+                {
                     "instance_id": "GameSpeedControllerModule",
                     "type_id": "GameSpeedControllerModule",
                     "stages": [

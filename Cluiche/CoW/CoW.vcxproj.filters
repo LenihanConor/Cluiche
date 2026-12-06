@@ -67,6 +67,9 @@
     <Filter Include="WeatherTestbed">
       <UniqueIdentifier>{3ca013e6-ad24-4b46-9176-76746520ddce}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\WeatherTestbed">
+      <UniqueIdentifier>{744d0523-9783-4f08-a57c-50d73894d977}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -243,6 +246,9 @@
     </ClCompile>
     <ClCompile Include="Shared\Weather\WeatherTestbed\BaselineStore.cpp">
       <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedModule.cpp">
+      <Filter>Modules\WeatherTestbed</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -512,6 +518,9 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\ScriptedTrace.h">
       <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedModule.h">
+      <Filter>Modules\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

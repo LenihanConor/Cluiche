@@ -771,5 +771,6 @@
     <ClCompile Include="Weather\TestS25Baseline.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="TestWeatherTestbedManifest.cpp" />
 </ItemGroup>
 </Project>

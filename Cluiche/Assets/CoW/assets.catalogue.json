@@ -421,6 +421,10 @@
                 {
                     "target": "manifest.weather_testbed",
                     "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_worlds",
+                    "type": "contains"
                 }
             ],
             "scope": "global",
@@ -444,6 +448,19 @@
                 "misc/ApplicationFlow"
             ],
             "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_worlds",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/weather_testbed_worlds.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
         }
     ]
 }

@@ -82,6 +82,7 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedHelpers.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\BaselineStore.cpp" />
+    <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -173,6 +174,7 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\BaselineStore.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\ScriptedTrace.h" />
+    <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
