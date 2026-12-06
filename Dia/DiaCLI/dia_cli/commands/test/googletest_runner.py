@@ -89,9 +89,17 @@ def run(
     except PipelineConfigError as e:
         print(f"ERROR: {e}")
         return 2
-    return run_suites(repo_root=root, suites=suites, config=config, filter_pattern=filter_pattern,
-                      verbose=verbose, run_all=run_all, shards=shards, timeout_s=300,
-                      implicit=implicit, check_runtime=True)
+    refresh = False
+    if filter_pattern and layers is None and not implicit:
+        from dia_cli.commands.test.suite_router import route_and_report
+        suites, refresh = route_and_report(root, suites, config, filter_pattern)
+    exit_code = run_suites(repo_root=root, suites=suites, config=config, filter_pattern=filter_pattern,
+                           verbose=verbose, run_all=run_all, shards=shards, timeout_s=300,
+                           implicit=implicit, check_runtime=True)
+    if refresh:
+        from dia_cli.commands.test import suite_index
+        suite_index.refresh_index(root, suites, config)
+    return exit_code
 
 
 def _run_docker(repo_root: Path, config: str, filter_pattern: Optional[str], verbose: bool,

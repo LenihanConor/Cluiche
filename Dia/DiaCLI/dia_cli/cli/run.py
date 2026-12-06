@@ -77,8 +77,10 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
             ctx.exit(2)
             return
 
+    suite_names = None
     if not no_build:
-        exit_code = _run_pipeline(ctx, repo_root, target, config, force, layer_set)
+        suite_names = _route_filter(repo_root, target, config, filter_pattern, layer_set)
+        exit_code = _run_pipeline(ctx, repo_root, target, config, force, layer_set, suite_names)
         if exit_code != 0:
             ctx.exit(exit_code)
             return
@@ -100,11 +102,30 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
         stage=stage,
         preset=preset,
         layers=layer_set,
+        suite_names=suite_names,
     )
     ctx.exit(exit_code)
 
 
-def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, layers=None) -> int:
+def _route_filter(repo_root: Path, target: str, config: str, filter_pattern, layers) -> "list[str] | None":
+    """Suite names a `--filter` without `--layer` narrows the build and run to (DiaTestSuites F5), or
+    None when routing does not apply. Prints the routing line."""
+    if not filter_pattern or layers is not None:
+        return None
+    from dia_cli.commands.pipeline.pipeline_config import load_pipeline_config, PipelineConfigError
+    try:
+        t = load_pipeline_config(repo_root).targets.get(target)
+    except PipelineConfigError:
+        return None
+    if t is None or not t.suites:
+        return None
+    from dia_cli.commands.test.suite_router import route_and_report
+    selected, _ = route_and_report(repo_root, t.suites, config, filter_pattern, click.echo)
+    return [s.name for s in selected]
+
+
+def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, layers=None,
+                  suite_names=None) -> int:
     from dia_cli.commands.pipeline.pipeline_config import load_pipeline_config, PipelineConfigError
     from dia_cli.commands.pipeline.pipeline_runner import run_pipeline
 
@@ -125,6 +146,9 @@ def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, l
         click.echo(f"ERROR: {e}", err=True)
         return 2
 
+    if suite_names is not None:
+        pipeline_config = pipeline_config.select_suites_by_name(target, suite_names)
+
     # Reuse the root `dia` command's own OutputContext (honours a --log-json
     # override, e.g. DiaConsole's per-execution NDJSON path) instead of always
     # creating a disconnected one -- confirmed as a real bug: `dia run` always
@@ -140,7 +164,7 @@ def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, l
 
     stages = pipeline_config.targets[target].stages
 
-    return run_pipeline(
+    exit_code = run_pipeline(
         config=pipeline_config,
         target=target,
         stages=stages,
@@ -149,3 +173,8 @@ def _run_pipeline(ctx, repo_root: Path, target: str, config: str, force: bool, l
         output=output,
         repo_root=repo_root,
     )
+    built = pipeline_config.targets[target].suites
+    if exit_code == 0 and built:
+        from dia_cli.commands.test import suite_index
+        suite_index.refresh_index(repo_root, built, config)
+    return exit_code
