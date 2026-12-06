@@ -220,11 +220,11 @@ class TestPipelineIntegration:
         assert "pipeline" in result.stdout.lower()
 
     def test_compile_code_builds_googletest(self):
-        """Compile GoogleTests via the pipeline — validates protobuf build_dep, MSBuild resolution, and Directory.Build.targets."""
+        """Compile every googletest suite (DiaTests, DraoiTests, CoWTests, CluicheTests) via the pipeline — validates protobuf build_dep, MSBuild resolution, and Directory.Build.targets."""
         result = _run_dia(
             "pipeline", "--stage", "compile-code",
             "--target", "googletest", "--config", "Debug",
-            timeout=180,
+            timeout=900,
         )
         assert result.returncode == 0, \
             f"compile-code failed (exit {result.returncode}):\n{result.stdout[-2000:]}\n{result.stderr[-500:]}"

@@ -158,7 +158,7 @@ def add_to_filters(filters_path: Path, relative_path: str, is_header: bool, filt
 def vcxproj_add(project: str, file_path: str, filter_name: str, dry_run: bool) -> None:
     """Add a source file to a vcxproj and its .filters file.
 
-    PROJECT is the vcxproj name (e.g. DiaCore, GoogleTests, CluicheTest).
+    PROJECT is the vcxproj name (e.g. DiaCore, DiaTests, CluicheTest).
     FILE_PATH is the relative path from the vcxproj location (e.g. Containers\\Array.h).
 
     Auto-detects header vs source from extension. Idempotent — skips if already present.
@@ -168,7 +168,7 @@ def vcxproj_add(project: str, file_path: str, filter_name: str, dry_run: bool) -
     Examples:
         dia docs vcxproj-add DiaCore "NewModule\\NewModule.h" --filter NewModule
         dia docs vcxproj-add DiaCore "NewModule\\NewModule.cpp" --filter NewModule
-        dia docs vcxproj-add GoogleTests "DiaCore\\TestNewModule.cpp"
+        dia docs vcxproj-add DiaTests "DiaCore\\TestNewModule.cpp"
     """
     repo_root = find_repo_root(__file__)
     is_header = file_path.lower().endswith((".h", ".hpp", ".hxx"))

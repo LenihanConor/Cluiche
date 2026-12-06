@@ -23,14 +23,14 @@ include: conditional
 ## Testing
 
 - **Framework**: Google Test
-- **Location**: `Cluiche/Tests/UnitTests/` and `Cluiche/Tests/GoogleTests/`
+- **Location**: one suite per layer: `Dia/Tests/DiaTests/`, `Draoi/Tests/DraoiTests/`, `Cluiche/CoW/Tests/`, `Cluiche/Tests/CluicheTests/` (see docs/reference/testing/writing-tests-guide.md)
 - **Coverage requirement**: All public APIs should have unit tests; critical paths require integration tests
 - **Thread Safety**: Dedicated thread safety tests for multi-threaded components
 
 ### Test Organization
 
 - Unit tests per module in `Tests/UnitTests/`
-- Google Test suites in `Tests/GoogleTests/`
+- Google Test suites per layer (see the layer table in the writing-tests guide)
 - DiaInput has comprehensive Google Test coverage (see `docs/reference/testing/diainput-google-tests-summary.md`)
 
 ## Code Style

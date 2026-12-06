@@ -1,3 +1,4 @@
+#include <filesystem>
 #include <gtest/gtest.h>
 
 #include <DiaEditor/Command/CommandHistory.h>
@@ -682,7 +683,7 @@ protected:
         RegisterType(typeRegistry, "config", "Config", "*.config.json");
 
         _snprintf_s(tempRoot, sizeof(tempRoot), _TRUNCATE, "Cluiche\\out\\test_discover_%lu_%u", GetCurrentProcessId(), sScanDirCounter++); // pid + counter: GetTickCount collides across shards
-        CreateDirectoryA(tempRoot, NULL);
+        { std::error_code ec; std::filesystem::create_directories(tempRoot, ec); } // parent "Cluiche\out" may not exist in this shard's cwd
 
         char subDir[512];
         _snprintf_s(subDir, sizeof(subDir), _TRUNCATE, "%s\\textures", tempRoot);

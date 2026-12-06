@@ -104,7 +104,7 @@ msbuild Cluiche/Cluiche.sln /p:Configuration=<config> /p:Platform=x64 /nologo /v
 
 - Dia modules: `Dia/<ModuleName>/<ModuleName>.vcxproj`
 - CluicheTest: `Cluiche/CluicheTest/CluicheTest.vcxproj`
-- GoogleTests: `Cluiche/Tests/GoogleTests/GoogleTests.vcxproj`
+- Test suites: `Dia/Tests/DiaTests/DiaTests.vcxproj`, `Draoi/Tests/DraoiTests/DraoiTests.vcxproj`, `Cluiche/CoW/Tests/CoWTests.vcxproj`, `Cluiche/Tests/CluicheTests/CluicheTests.vcxproj` (prefer `dia run googletest [--layer <layer>]`)
 - CluicheEditor: `Cluiche/CluicheEditor/CluicheEditor.vcxproj`
 
 ### 4. Parse Build Output

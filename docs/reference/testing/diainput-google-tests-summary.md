@@ -18,7 +18,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 1. TestInputState.cpp - Input State Tracking Tests
 
-**Location:** `Tests/GoogleTests/Input/TestInputState.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestInputState.cpp`
 
 **Test Coverage:**
 - **Keyboard State Tests** (4 tests)
@@ -53,7 +53,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 2. TestActionMap.cpp - Action Mapping Tests
 
-**Location:** `Tests/GoogleTests/Input/TestActionMap.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestActionMap.cpp`
 
 **Test Coverage:**
 - **Basic Binding Tests** (5 tests)
@@ -94,7 +94,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 3. TestActionContext.cpp - Context Stack Tests
 
-**Location:** `Tests/GoogleTests/Input/TestActionContext.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestActionContext.cpp`
 
 **Test Coverage:**
 - **ActionContext Basic Tests** (3 tests)
@@ -141,7 +141,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 4. TestInputProfile.cpp - JSON Profile Tests
 
-**Location:** `Tests/GoogleTests/Input/TestInputProfile.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestInputProfile.cpp`
 
 **Test Coverage:**
 - **Basic Save/Load Tests** (2 tests)
@@ -181,7 +181,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 5. TestInputRecorder.cpp - Recording/Playback Tests
 
-**Location:** `Tests/GoogleTests/Input/TestInputRecorder.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestInputRecorder.cpp`
 
 **Test Coverage:**
 - **Basic Recording Tests** (3 tests)
@@ -225,7 +225,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 6. TestLegacyEventConverter.cpp - Event Conversion Tests
 
-**Location:** `Tests/GoogleTests/Input/TestLegacyEventConverter.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestLegacyEventConverter.cpp`
 
 **Test Coverage:**
 - **Keyboard Event Conversion Tests** (3 tests)
@@ -269,7 +269,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### 7. TestModernEvents.cpp - Modern Event Class Tests
 
-**Location:** `Tests/GoogleTests/Input/TestModernEvents.cpp`
+**Location:** `Dia/Tests/DiaTests/Input/TestModernEvents.cpp`
 
 **Test Coverage:**
 - **Keyboard Event Tests** (4 tests)
@@ -328,7 +328,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ### GoogleTests.vcxproj Updated
 
-**File:** `Cluiche/Tests/GoogleTests/GoogleTests.vcxproj`
+**File:** `Dia/Tests/DiaTests/DiaTests.vcxproj`
 
 **Changes:**
 1. Added 7 new test files to `<ClCompile>` section:
@@ -370,7 +370,7 @@ Added comprehensive Google Test coverage for the entire DiaInput module, includi
 
 ```bash
 # Build GoogleTests project
-msbuild Cluiche/Tests/GoogleTests/GoogleTests.vcxproj /p:Configuration=Debug /p:Platform=x64
+msbuild Dia/Tests/DiaTests/DiaTests.vcxproj /p:Configuration=Debug /p:Platform=x64
 ```
 
 ### Run Command

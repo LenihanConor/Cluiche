@@ -7,8 +7,8 @@ Single source of truth for test coverage across all Dia modules. Updated alongsi
 **Supersedes:** The per-module tables in [test-coverage-targets.md](test-coverage-targets.md) (April 2026, stale).
 
 **Test framework:** GoogleTest, compiled from source (`External/googletest/`)
-**Test project:** `Cluiche/Tests/GoogleTests/GoogleTests.vcxproj`
-**Run:** `Cluiche/Tests/GoogleTests/bin/exe/Debug/GoogleTests.exe`
+**Test project:** `Dia/Tests/DiaTests/DiaTests.vcxproj` (Dia layer; Draoi, CoW and Cluiche tests are in their own suites, see writing-tests-guide.md)
+**Run:** `dia run googletest [--layer <layer>]`
 
 ---
 
@@ -469,7 +469,7 @@ Gap markers: **ZERO** = no tests, **LOW** = under-tested relative to API surface
 
 ## DiaValueSchema (added 2026-10-21; Features 1, 2, 4, 5 C++)
 
-C++ GoogleTests in `Cluiche/Tests/GoogleTests/DiaValueSchema/` (725 tests under the `DiaValueSchema*` filter). Python tests for `dia validate schema` in `Dia/DiaCLI/tests/test_validate_schema_*.py` (1,639 pass, 4 skip: symlink privilege). Method per area: unit, boundary at exact capacity N and N+1, fixed-seed property and fuzz-lite (`std::mt19937(1234)`, 2,000 byte mutations per good fixture), determinism, golden, integration (real shipped `ramps.json` through the module). Shared fixtures: `Dia/DiaValueSchema/Testing/Conformance/` (schema, `data/`, `ramps/`), read by C++ and Python.
+C++ GoogleTests in `Dia/Tests/DiaTests/DiaValueSchema/` (725 tests under the `DiaValueSchema*` filter). Python tests for `dia validate schema` in `Dia/DiaCLI/tests/test_validate_schema_*.py` (1,639 pass, 4 skip: symlink privilege). Method per area: unit, boundary at exact capacity N and N+1, fixed-seed property and fuzz-lite (`std::mt19937(1234)`, 2,000 byte mutations per good fixture), determinism, golden, integration (real shipped `ramps.json` through the module). Shared fixtures: `Dia/DiaValueSchema/Testing/Conformance/` (schema, `data/`, `ramps/`), read by C++ and Python.
 
 | Component | Tests | Files | Notes |
 |-----------|-------|-------|-------|
@@ -617,7 +617,7 @@ Known gaps: no EXPECT_DEATH tests (the repo has none); TSan is not offered by `d
 
 ## DiaCellLayers
 
-Test helpers: `Dia/DiaCellLayers/Testing/` (CellLayerTestSupport, LayerUploaderTestSupport, CellPickerTestSupport, ViewValueSourceTestSupport, LogCapture, FakeDebugDraw). Files in `Cluiche/Tests/GoogleTests/DiaCellLayers/` plus panel contract tests in `DiaVisualDebugger/Console/TestPanelContract.cpp`.
+Test helpers: `Dia/DiaCellLayers/Testing/` (CellLayerTestSupport, LayerUploaderTestSupport, CellPickerTestSupport, ViewValueSourceTestSupport, LogCapture, FakeDebugDraw). Files in `Cluiche/Dia/Tests/DiaTests/DiaCellLayers/` plus panel contract tests in `DiaVisualDebugger/Console/TestPanelContract.cpp`.
 
 | Component | Tests | Files | Unit | Stress/Boundary | Invariant | Integration | Notes |
 |-----------|-------|-------|------|-----------------|-----------|-------------|-------|

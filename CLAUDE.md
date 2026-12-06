@@ -46,7 +46,7 @@ This is a Visual Studio C++ project using MSBuild.
 
 | Command | When to use |
 |---|---|
-| `dia run <target>` | Build + run in one step (tests, game, editor). Default choice. |
+| `dia run <target>` | Build + run in one step (tests, game, editor). Default choice. `googletest` has one exe per layer: iterate with `--layer dia\|draoi\|cow\|cluiche` (or a `--filter`, which routes to the owning suite); one full run at close-out. |
 | `dia launch <target>` | Run only — skip build (use when already built). |
 | `dia pipeline --target <target>` | Full pipeline: compile-code → build-assets → deploy. Required for editor targets that need UI built and copied. |
 | `dia scaffold module <Parent> <Name>` | Create a new Dia or Draoi module (header, cpp, module.md, vcxproj entries); a `Draoi*` parent selects the Draoi root. |
@@ -74,6 +74,7 @@ This is a Visual Studio C++ project using MSBuild.
 ```bash
 dia run googletest
 dia run googletest --filter="FixedDrawLayer*"
+dia run googletest --layer dia --shards 4
 dia run cluichetest
 dia scaffold stage RigidBody2D --modules Physics2DModule --budget 900
 dia check deps

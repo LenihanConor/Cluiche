@@ -3,6 +3,8 @@
 // Test helper: a scratch directory under the system temp dir for schema discovery tests.
 // Ships with DiaValueSchema (Testing/ convention). Created empty on construction, removed on destruction.
 
+#include <process.h>
+#include <string>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -15,7 +17,7 @@ namespace Dia::ValueSchema::Testing
 	public:
 		explicit SchemaTempDirectory(const char* name)
 		{
-			mRoot = std::filesystem::temp_directory_path() / "DiaValueSchemaTests" / name;
+			mRoot = std::filesystem::temp_directory_path() / ("DiaValueSchemaTests_" + std::to_string(static_cast<unsigned long>(_getpid()))) / name; // per process: sharded exes run in parallel
 			std::error_code ec;
 			std::filesystem::remove_all(mRoot, ec);
 			std::filesystem::create_directories(mRoot);

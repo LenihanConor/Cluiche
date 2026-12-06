@@ -168,10 +168,10 @@ def test_scaffold(header_path: str, class_name: str, output: str, dry_run: bool)
         out_path = Path(output)
     else:
         suite = _suite_for(repo_root, rel_to_repo)
-        legacy_dir = repo_root / "Cluiche" / "Tests" / "GoogleTests"
+        legacy_dir = repo_root / "Dia" / "Tests" / "DiaTests"
         test_dir = repo_root / suite.tests_dir if suite and suite.tests_dir else legacy_dir
         if root == "Draoi" and test_dir == legacy_dir:
-            subdir = test_dir / "Draoi"  # Draoi tests live flat under GoogleTests/Draoi/
+            subdir = test_dir / "Draoi"  # Draoi tests live flat under DiaTests/Draoi/ (legacy single-suite layout)
         else:
             module_name = path.parent.name
             if module_name == path.stem:
