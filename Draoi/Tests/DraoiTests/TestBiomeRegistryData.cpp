@@ -25,7 +25,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            const std::filesystem::path candidate = dir / "Cluiche/Assets/CoW" / relative;
+            const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorld/Testing/Data" / relative;
             if (std::filesystem::is_regular_file(candidate, ec)) { return candidate.string(); }
             const std::filesystem::path parent = dir.parent_path();
             if (parent == dir) { break; }
@@ -41,7 +41,7 @@ namespace
         if (!loaded)
         {
             loaded = true;
-            const std::string path = FindShippedFile("Global/World/biomes.json");
+            const std::string path = FindShippedFile("biomes.json");
             std::ifstream in(path, std::ios::binary);
             std::stringstream ss;
             ss << in.rdbuf();
@@ -62,7 +62,7 @@ namespace
         uint32_t    colour;
         bool        generated;
         const char* tags;     // comma separated
-        bool        zones[4]; // None, FirstShores, WildReaches, AncientInteriors
+        bool        zones[4]; // None, Shore, Reach, Interior
     };
 
     const Expect kExpect[kRows] = {

@@ -1,9 +1,8 @@
 // Spec: docs/specs/features/draoi/worldsim-kit-draoi.md (AC 10a), plan task D4b.
 // Field contributions: RegisterBiomeFields (core) and RegisterTerrainFields (DraoiHexWorldTerrain).
 // The biome tests use a hand-built world over the fixture registry. The terrain tests need a generated Small seed-1 world:
-// a Draoi-only world is not possible (generation needs the terrain_rules sidecar, step seed names and node kinds, which the
-// application owns), so they use the CoW test session helper from the same CoWTests project. The package under test
-// (and its headers) names no CoW identifier; only this test fixture does.
+// generation needs the terrain_rules sidecar, step seed names and node kinds, which the DraoiTests host injects
+// (DraoiTestAssetPaths.cpp), so they use the Draoi TestSession over the neutral datasets.
 #include <gtest/gtest.h>
 #include <cstdio>
 
@@ -19,8 +18,9 @@
 #include <DraoiHexWorld/WorldStructure.h>
 #include <DraoiHexWorldTerrain/TerrainFieldContribution.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
-#include <Shared/CoWNodeKinds.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <DraoiHexWorldTerrain/Testing/NeutralGuaranteeSpec.h>
+#include <DraoiHexWorldTerrain/Testing/TerrainTestHost.h>
+#include <DraoiHexWorldTerrain/Testing/TestNodeKinds.h>
 
 #include <cctype>
 #include <cstdint>
@@ -42,7 +42,7 @@ namespace
     {"id":"Biome.Lake","name":"Lake","colour":"#3a7fd0","description":"Inland water","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["lake"],"pin":{"rule":"water_lake","priority":200}},
     {"id":"Biome.Grassland","name":"Grassland","colour":"#9acd32","description":"Open plains","tags":["land","open","fuel"],
-     "generated":true,"zones":["FirstShores","WildReaches"],"roles":["fallback"],
+     "generated":true,"zones":["Shore","Reach"],"roles":["fallback"],
      "climate":{"t0":0.5,"m0":0.25,"wt":0.125,"wm":0.75},"pin":{"rule":"wetland","priority":150},"plateau":"dry"},
     {"id":"Biome.Scrub","name":"Scrub","colour":"#808000","description":"Succession scrub","tags":["land","succession"],
      "generated":false,"zones":[],
@@ -89,7 +89,7 @@ namespace
 
     struct Gen
     {
-        CoW::WorldGeneration::TestSession session;
+        Draoi::HexWorld::Testing::TestSession session;
         Dia::Maths::RandomStream          rng{ 1 };
 
         void Regenerate(uint32_t seed)
@@ -102,11 +102,11 @@ namespace
         }
     };
 
-    // Protected site kinds are the ones the shipped guarantee data flags ("protected": true), never named in C++.
+    // Protected site kinds are the ones the neutral guarantee data flags ("protected": true), never named in C++.
     std::vector<uint32_t> DataProtectedKinds()
     {
         std::vector<uint32_t> kinds;
-        for (const SiteKindDecl& k : CoW::WorldGeneration::Testing::ShippedGuaranteeSpec().siteKinds)
+        for (const SiteKindDecl& k : Draoi::HexWorld::Testing::NeutralGuaranteeSpec().siteKinds)
         {
             if (k.isProtected) { kinds.push_back(StringCRC(k.id.c_str()).Value()); }
         }
@@ -133,9 +133,9 @@ namespace
 
     void ConfigureSource(TerrainFieldSource& src)
     {
-        EXPECT_TRUE(src.AddProtectedKindsFrom(CoW::WorldGeneration::Testing::ShippedGuaranteeSpec()));
+        EXPECT_TRUE(src.AddProtectedKindsFrom(Draoi::HexWorld::Testing::NeutralGuaranteeSpec()));
         for (uint32_t k : DataProtectedKinds()) { EXPECT_TRUE(src.IsProtectedKind(k)); }
-        EXPECT_FALSE(src.IsProtectedKind(StringCRC("CoW.Site.DynastyStart").Value()));
+        EXPECT_FALSE(src.IsProtectedKind(Draoi::HexWorld::Testing::NeutralSiteKinds::C().Value()));
     }
 
     void ExpectTerrainMatchesWorld(const WorldCellFields& fields, const WorldGenSession& s)
@@ -169,7 +169,7 @@ namespace
         EXPECT_FALSE(fields.Has(Slot("terrain"), StringCRC("biome_index")));
         EXPECT_FALSE(fields.Has(Slot("terrain"), StringCRC("is_crossing")));
 
-        const uint32_t corridor = CoW::WorldGeneration::CoWNodeKindIds().corridor.Value();
+        const uint32_t corridor = Draoi::HexWorld::Testing::NeutralNodeKindIds().corridor.Value();
         const std::vector<bool> expectedProt = ExpectedProtected(w, DataProtectedKinds(), corridor);
         const int riverIdx = layers.FindLayer("riverMask");
         const int flowIdx  = layers.FindLayer("flowDirection");
@@ -325,12 +325,12 @@ TEST(FieldContributions, TerrainIsProtectedCoversEverySourceOnSeedOneWorld)
     RegisterTerrainFields(fields, source);
 
     const WorldStructure& w = g.session.World();
-    const std::vector<bool> expected = ExpectedProtected(w, DataProtectedKinds(), CoW::WorldGeneration::CoWNodeKindIds().corridor.Value());
+    const std::vector<bool> expected = ExpectedProtected(w, DataProtectedKinds(), Draoi::HexWorld::Testing::NeutralNodeKindIds().corridor.Value());
     int total = 0, byFlag = 0, bySite = 0;
     std::set<uint32_t> siteCells;
     std::set<uint32_t> kindSet;
     for (uint32_t k : DataProtectedKinds()) { kindSet.insert(k); }
-    kindSet.insert(CoW::WorldGeneration::CoWNodeKindIds().corridor.Value());
+    kindSet.insert(Draoi::HexWorld::Testing::NeutralNodeKindIds().corridor.Value());
     for (const Site& s : w.sites.All()) { if (kindSet.count(s.kindCrc) != 0) { siteCells.insert(s.cell); } }
     for (int i = 0; i < w.CellCount(); ++i)
     {
@@ -398,7 +398,7 @@ TEST(FieldContributions, TerrainConditionExpressionSelectsExpectedCells)
     const uint32_t n = static_cast<uint32_t>(w.CellCount());
     const TerrainLayers& layers = g.session.Generator().GetLayers();
     const float* elevation = layers.GetFloat(layers.FindLayer("elevation"));
-    const std::vector<bool> prot = ExpectedProtected(w, DataProtectedKinds(), CoW::WorldGeneration::CoWNodeKindIds().corridor.Value());
+    const std::vector<bool> prot = ExpectedProtected(w, DataProtectedKinds(), Draoi::HexWorld::Testing::NeutralNodeKindIds().corridor.Value());
 
     std::vector<uint32_t> expectRiver, expectRiverLow, expectProt;
     for (uint32_t c = 0; c < n; ++c)
@@ -422,7 +422,7 @@ TEST(FieldContributions, TerrainConditionExpressionSelectsExpectedCells)
 
 TEST(FieldContributions, TerrainFieldsReadZeroBeforeAnyWorldExists)
 {
-    CoW::WorldGeneration::TestSession session;
+    Draoi::HexWorld::Testing::TestSession session;
     TerrainFieldSource source(session);
     WorldCellFields fields;
     RegisterTerrainFields(fields, source);

@@ -39,7 +39,7 @@ namespace
     {"id":"Biome.Lake","name":"Lake","colour":"#3a7fd0","description":"Inland water","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["lake"],"pin":{"rule":"water_lake","priority":200}},
     {"id":"Biome.Grassland","name":"Grassland","colour":"#9acd32","description":"Open plains","tags":["land","open","fuel"],
-     "generated":true,"zones":["FirstShores","WildReaches"],"roles":["fallback"],
+     "generated":true,"zones":["Shore","Reach"],"roles":["fallback"],
      "climate":{"t0":0.5,"m0":0.25,"wt":0.125,"wm":0.75},"pin":{"rule":"wetland","priority":150},"plateau":"dry"},
     {"id":"Biome.Scrub","name":"Scrub","colour":"#808000","description":"Succession scrub","tags":["land","succession"],
      "generated":false,"zones":[],
@@ -79,7 +79,7 @@ namespace
         f.push_back({ "WrongFormat", Mutate("cow.biomes", "cow.other"), "format", 0, nullptr });
         f.push_back({ "WrongVersion", Mutate("\"version\":1", "\"version\":2"), "version", 0, nullptr });
         f.push_back({ "UnknownTag", Mutate("\"water\",\"aquatic\"", "\"nonsense\""), "tags", 0, "Biome.Ocean" });
-        f.push_back({ "UnknownZone", Mutate("\"FirstShores\"", "\"Nowhere\""), "zones", 2, "Biome.Grassland" });
+        f.push_back({ "UnknownZone", Mutate("\"Shore\"", "\"Nowhere\""), "zones", 2, "Biome.Grassland" });
         f.push_back({ "UnknownPinRule", Mutate("\"water_lake\"", "\"bogus_rule\""), "pin", 1, "Biome.Lake" });
         f.push_back({ "ForbiddenUnknownId", Mutate("[\"Biome.Scrub\",\"Biome.Lake\"]", "[\"Biome.Scrub\",\"Biome.Nope\"]"),
                       "forbidden", 1, "Biome.Nope" });
@@ -127,7 +127,7 @@ namespace
             if (i) { s += ","; }
             const char* role = i == 0 ? ",\"roles\":[\"ocean\"]" : i == 1 ? ",\"roles\":[\"lake\"]" : i == 2 ? ",\"roles\":[\"fallback\"]" : "";
             s += "{\"id\":\"Biome.N" + std::to_string(i) + "\",\"name\":\"N\",\"colour\":\"#000001\",\"description\":\"d\","
-                 "\"tags\":[\"land\"],\"generated\":true,\"zones\":[\"FirstShores\"]" + role + "}";
+                 "\"tags\":[\"land\"],\"generated\":true,\"zones\":[\"Shore\"]" + role + "}";
         }
         s += "]}";
         return s;

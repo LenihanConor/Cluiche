@@ -34,7 +34,7 @@ namespace
     using Draoi::HexWorld::Weather::Testing::RegistryMapKeySource;
     namespace T = Draoi::HexWorld::Testing;
 
-    const char* kSidecarPath = "Cluiche/Assets/CoW/Global/Weather/weather_parameters.schema.json";
+    const char* kSidecarPath = "Draoi/DraoiHexWorldWeather/Testing/Data/weather_parameters.schema.json";
 
     std::string ReadShippedSidecar()
     {

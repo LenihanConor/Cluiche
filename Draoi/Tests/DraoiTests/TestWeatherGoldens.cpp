@@ -1,6 +1,6 @@
 // A4 weather ca-pipeline Task 12: per-layer cell-data goldens for the 52-week pipeline (AC 38, Open Q3).
-// Goldens live in Cluiche/CoW/Tests/Draoi/Golden/weather_pipeline.golden.json (the CoW sidecar-driven
-// weather_layers.golden.json belongs to Feature 6). Draoi tests cannot read the CoW sidecar, so these use MakeTestParams().
+// Goldens live in Draoi/Tests/DraoiTests/Golden/weather_pipeline.golden.json, recorded on the Draoi neutral datasets.
+// These use MakeTestParams().
 //
 // NOTE (spec Open Q3): the goldens are DEBUG-recorded. No compiler fp flags are set (MSVC default /fp:precise, no
 // fast-math), so one hash set is expected to serve both configurations. If a Release run mismatches, per-configuration
@@ -35,7 +35,7 @@ namespace
         fs::path dir = fs::absolute(fs::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            if (fs::exists(dir / "Cluiche/Assets/CoW/Global/WorldGen/Presets", ec)) { return dir; }
+            if (fs::exists(dir / "Draoi/Tests/DraoiTests/Golden", ec)) { return dir; }
             if (dir == dir.parent_path()) { break; }
             dir = dir.parent_path();
         }
@@ -121,8 +121,8 @@ namespace
 
     Golden::GoldenStore MakeStore(const fs::path& root, bool update)
     {
-        return Golden::GoldenStore(root / "Cluiche/CoW/Tests/Draoi/Golden/weather_pipeline.golden.json",
-                                   root / "Cluiche/out/Draoi/golden-dumps", update);
+        return Golden::GoldenStore(root / "Draoi/Tests/DraoiTests/Golden/weather_pipeline.golden.json",
+                                   root / "out/Draoi/golden-dumps", update);
     }
 
     void CheckCase(const char* caseId, bool forced)

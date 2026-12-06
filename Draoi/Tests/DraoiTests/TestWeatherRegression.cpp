@@ -263,7 +263,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            if (std::filesystem::exists(dir / "Cluiche/Assets/CoW/Global/Weather/Presets", ec)) { return dir; }
+            if (std::filesystem::exists(dir / "Draoi/DraoiHexWorldWeather/Testing/Data/Presets", ec)) { return dir; }
             if (dir == dir.parent_path()) { break; }
             dir = dir.parent_path();
         }
@@ -273,7 +273,7 @@ namespace
     bool ReadPreset(const char* name, const WorldCellFields& fields, WeatherPreset& out)
     {
         const std::filesystem::path root = FindRepoRoot();
-        std::ifstream in(root / "Cluiche/Assets/CoW/Global/Weather/Presets" / (std::string(name) + ".weather_preset.json"), std::ios::binary);
+        std::ifstream in(root / "Draoi/DraoiHexWorldWeather/Testing/Data/Presets" / (std::string(name) + ".weather_preset.json"), std::ios::binary);
         if (!in.good()) { return false; }
         std::stringstream ss;
         ss << in.rdbuf();
@@ -506,8 +506,8 @@ TEST(WeatherPresetGolden, FivePresetsTenFieldsMatchGolden)
 {
     const std::filesystem::path root = FindRepoRoot();
     ASSERT_FALSE(root.empty());
-    const Golden::GoldenStore store(root / "Cluiche/CoW/Tests/Golden/weather_layers.golden.json",
-                                    root / "Cluiche/out/Draoi/golden-dumps", Golden::UpdateRequested());
+    const Golden::GoldenStore store(root / "Draoi/Tests/DraoiTests/Golden/weather_layers.golden.json",
+                                    root / "out/Draoi/golden-dumps", Golden::UpdateRequested());
     for (const char* name : kPresets)
     {
         SCOPED_TRACE(name);

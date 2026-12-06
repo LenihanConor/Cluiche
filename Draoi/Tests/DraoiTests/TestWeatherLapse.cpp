@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline: elevation lapse-rate amendment (2026-11-24). ACs (a), (b), (c), (e), (f); (d) lives in
-// CoW/Weather/TestWeatherSidecar.cpp. Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
+// Weather/TestWeatherSidecar.cpp. Spec: docs/specs/applications/cow/systems/draoihexworldweather/ca-pipeline.md
 #include <gtest/gtest.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>

@@ -319,7 +319,7 @@ namespace
         R"("generated":true,"zones":["None"],"roles":["lake"],"pin":{"rule":"water_lake","priority":200}})";
     const char* const kRowGrass =
         R"({"id":"Biome.Grassland","name":"Grassland","colour":"#9acd32","description":"Open plains","tags":["land","open","fuel"],)"
-        R"("generated":true,"zones":["FirstShores","WildReaches"],"roles":["fallback"],)"
+        R"("generated":true,"zones":["Shore","Reach"],"roles":["fallback"],)"
         R"("climate":{"t0":0.5,"m0":0.25,"wt":0.125,"wm":0.75},"pin":{"rule":"wetland","priority":150},"plateau":"dry"})";
     const char* const kRowScrub =
         R"({"id":"Biome.Scrub","name":"Scrub","colour":"#808000","description":"Succession scrub","tags":["land","succession"],)"

@@ -104,7 +104,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            const std::filesystem::path candidate = dir / "Cluiche/Assets/CoW" / relative;
+            const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorldWeather/Testing/Data" / relative;
             if (std::filesystem::is_regular_file(candidate, ec)) { return candidate.string(); }
             const std::filesystem::path parent = dir.parent_path();
             if (parent == dir) { break; }
@@ -442,34 +442,11 @@ TEST(WeatherPresetLoad, FailureAfterEarlierPartsParsedStillLeavesOutputUntouched
     ExpectUntouched(out);
 }
 
-// ---- shipped files --------------------------------------------------------------------------------------------
-
-TEST(WeatherPresetShipped, CatalogueListsAllFivePresets)
-{
-    Json::Value catalogue;
-    std::string path;
-    ASSERT_TRUE(ReadJsonFile("assets.catalogue.json", catalogue, path)) << path;
-    for (const char* name : kShipped)
-    {
-        const std::string id = std::string("json.weather_preset_") + name;
-        const std::string source = std::string("Global/Weather/Presets/") + name + ".weather_preset.json";
-        bool found = false;
-        for (const Json::Value& asset : catalogue["assets"])
-        {
-            if (asset["id"].asString() == id)
-            {
-                found = true;
-                EXPECT_EQ(source, asset["source_path"].asString());
-                EXPECT_EQ("json", asset["type"].asString());
-            }
-        }
-        EXPECT_TRUE(found) << id;
-    }
-}
+// ---- preset files (Draoi-owned copies under DraoiHexWorldWeather/Testing/Data/Presets) --------------------------------------------------------------------------------------------
 
 TEST(WeatherPresetShipped, AllFivePresetsLoadWithTheirFileNames)
 {
-    // TODO: loads by path; the asset catalogue / PathStore is exercised by the catalogue-listing test above, not at runtime.
+    // TODO: loads by path; the asset catalogue / PathStore is exercised by the catalogue-listing test elsewhere, not at runtime.
     const Season expectedSeason[] = { Season::Autumn, Season::Autumn, Season::Winter, Season::Spring, Season::Summer };
     uint32_t i = 0;
     for (const char* name : kShipped)
@@ -477,7 +454,7 @@ TEST(WeatherPresetShipped, AllFivePresetsLoadWithTheirFileNames)
         SCOPED_TRACE(name);
         Json::Value doc;
         std::string path;
-        ASSERT_TRUE(ReadJsonFile((std::string("Global/Weather/Presets/") + name + ".weather_preset.json").c_str(), doc, path)) << path;
+        ASSERT_TRUE(ReadJsonFile((std::string("Presets/") + name + ".weather_preset.json").c_str(), doc, path)) << path;
 
         WeatherPreset p;
         PresetError err;
@@ -496,7 +473,7 @@ TEST(WeatherPresetShipped, ForcingsMatchTheGddTable)
     {
         Json::Value doc;
         std::string path;
-        ASSERT_TRUE(ReadJsonFile((std::string("Global/Weather/Presets/") + name + ".weather_preset.json").c_str(), doc, path));
+        ASSERT_TRUE(ReadJsonFile((std::string("Presets/") + name + ".weather_preset.json").c_str(), doc, path));
         PresetError err;
         ASSERT_TRUE(LoadWeatherPreset(doc, p, err)) << err.reason.AsCStr();
     };
@@ -551,7 +528,7 @@ TEST(WeatherPresetShipped, SelectorsValidateAgainstWorldCellFieldsAndResolve)
         SCOPED_TRACE(name);
         Json::Value doc;
         std::string path;
-        ASSERT_TRUE(ReadJsonFile((std::string("Global/Weather/Presets/") + name + ".weather_preset.json").c_str(), doc, path));
+        ASSERT_TRUE(ReadJsonFile((std::string("Presets/") + name + ".weather_preset.json").c_str(), doc, path));
         WeatherPreset p;
         PresetError err;
         EXPECT_TRUE(LoadWeatherPreset(doc, fields, p, err)) << err.key.AsCStr() << ": " << err.reason.AsCStr();
@@ -559,7 +536,7 @@ TEST(WeatherPresetShipped, SelectorsValidateAgainstWorldCellFieldsAndResolve)
 
     Json::Value doc;
     std::string path;
-    ASSERT_TRUE(ReadJsonFile("Global/Weather/Presets/spring_melt.weather_preset.json", doc, path));
+    ASSERT_TRUE(ReadJsonFile("Presets/spring_melt.weather_preset.json", doc, path));
     WeatherPreset melt;
     PresetError err;
     ASSERT_TRUE(LoadWeatherPreset(doc, fields, melt, err));
@@ -585,7 +562,7 @@ namespace
     {
         Json::Value doc;
         std::string path;
-        ASSERT_TRUE(ReadJsonFile((std::string("Global/Weather/Presets/") + name + ".weather_preset.json").c_str(), doc, path)) << path;
+        ASSERT_TRUE(ReadJsonFile((std::string("Presets/") + name + ".weather_preset.json").c_str(), doc, path)) << path;
         PresetError err;
         ASSERT_TRUE(LoadWeatherPreset(doc, fields, out, err)) << name << " " << err.key.AsCStr() << ": " << err.reason.AsCStr();
         EXPECT_STREQ(name, out.name.AsCStr());

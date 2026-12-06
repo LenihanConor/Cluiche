@@ -233,7 +233,6 @@
     <ClCompile Include="Draoi\TestNavigationQuery.cpp" />
     <ClCompile Include="Draoi\TestReachabilityValidator.cpp" />
     <ClCompile Include="Draoi\TestSiteRules.cpp" />
-    <ClCompile Include="Draoi\TestTerrainTypes.cpp" />
     <ClCompile Include="TestWorldLayerSource.cpp" />
     <ClCompile Include="TestWorldGenSchema.cpp" />
     <ClCompile Include="TestWorldOverlayGeometry.cpp" />
@@ -278,9 +277,6 @@
     <ClCompile Include="F2\TestF2StageResult.cpp" />
     <ClCompile Include="TestWorldGenStageLaunch.cpp" />
     <ClCompile Include="TestTerrainRulesSidecar.cpp" />
-    <ClCompile Include="Draoi\TestBiomeRegistry.cpp" />
-    <ClCompile Include="Draoi\TestBiomeRegistryLoad.cpp" />
-    <ClCompile Include="Draoi\TestBiomeRegistryData.cpp" />
     <ClCompile Include="TestBiomeDataOnly.cpp" />
     <ClCompile Include="TestTerrainProfile.cpp" />
     <ClCompile Include="Draoi\TestBiomeRegistryEdge.cpp" />
@@ -299,8 +295,6 @@
     <ClCompile Include="TestStrataMetric.cpp" />
     <ClCompile Include="CoWTestAssetPaths.cpp" />
     <ClCompile Include="TestGameSpeedCalendar.cpp" />
-    <ClCompile Include="Draoi\TestHexWorldSaveCodec.cpp" />
-    <ClCompile Include="Draoi\TestFieldContributions.cpp" />
     <ClCompile Include="WorldSimKit\TestMutationQueue.cpp" />
     <ClCompile Include="WorldSimKit\TestSpinUpSlot.cpp" />
     <ClCompile Include="WorldSimKit\TestWorldStepStageBase.cpp" />
@@ -320,19 +314,6 @@
     <ClCompile Include="TestWorldGenReloadRules.cpp" />
     <ClCompile Include="Draoi\TestTerrainTestHost.cpp" />
     <ClCompile Include="TestRegionsAndSitesTypesCoW.cpp" />
-    <ClCompile Include="Draoi\TestWeatherInitialise.cpp" />
-    <ClCompile Include="Weather\TestWeatherSidecar.cpp" />
-    <ClCompile Include="Draoi\TestWeatherLifecycle.cpp" />
-    <ClCompile Include="Draoi\TestWeatherPasses.cpp" />
-    <ClCompile Include="Draoi\TestWeatherTransport.cpp" />
-    <ClCompile Include="Draoi\TestWeatherForcing.cpp" />
-    <ClCompile Include="Draoi\TestWeatherDeterminism.cpp" />
-    <ClCompile Include="Draoi\TestWeatherPerf.cpp" />
-    <ClCompile Include="Draoi\TestWeatherOrographic.cpp" />
-    <ClCompile Include="Draoi\TestWeatherPrecipMelt.cpp" />
-    <ClCompile Include="Draoi\TestWeatherIntegration.cpp" />
-    <ClCompile Include="Draoi\TestWeatherGoldens.cpp" />
-    <ClCompile Include="Draoi\TestWeatherEdges.cpp" />
     <ClCompile Include="Weather\TestWeatherStage.cpp" />
     <ClCompile Include="Weather\TestWeatherModule.cpp" />
     <ClCompile Include="Weather\TestHydrologyInputsProviderHeader.cpp" />
@@ -351,10 +332,6 @@
     <ClCompile Include="Weather\TestWeatherPendingSave.cpp" />
     <ClCompile Include="..\Shared\Weather\WeatherSaveFields.cpp" />
     <ClCompile Include="..\Modules\Weather\WeatherSaveParticipant.cpp" />
-    <ClCompile Include="Draoi\TestWeatherPreset.cpp" />
-    <ClCompile Include="Draoi\TestWeatherPresetApply.cpp" />
-    <ClCompile Include="Draoi\TestWeatherRegression.cpp" />
-    <ClCompile Include="Draoi\TestWeatherLapse.cpp" />
     <ClCompile Include="Weather\TestWeatherDetectors.cpp" />
     <ClCompile Include="..\Shared\Weather\Debug\WeatherCommand.cpp" />
     <ClCompile Include="..\Shared\Weather\Debug\WeatherCommandSink.cpp" />
@@ -387,7 +364,6 @@
     <ClCompile Include="Weather\TestWeatherDebugDomain.cpp" />
     <ClCompile Include="Weather\TestWeatherDebugEdges.cpp" />
     <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp" />
-    <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceTiming.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceCommands.cpp" />
     <ClCompile Include="Weather\TestWeatherInfluenceSaveModule.cpp" />
@@ -402,7 +378,6 @@
     <ClCompile Include="Weather\TestClimateCyclesDebug.cpp" />
     <ClCompile Include="Weather\TestWeatherRunner.cpp" />
     <ClCompile Include="Weather\TestWeatherClimateSave.cpp" />
-    <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp" />
     <ClCompile Include="History\TestHistoryLabel.cpp" />
     <ClCompile Include="History\TestHistoryDriverCore.cpp" />
     <ClCompile Include="History\TestHistoryWorldId.cpp" />
@@ -417,6 +392,7 @@
       <ClCompile Include="TestBiomeLiterals.cpp" />
     <ClCompile Include="TestWorldShapePreset.cpp" />
     <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp" />
+    <ClCompile Include="Draoi\TestWeatherPresetCatalogue.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

@@ -25,7 +25,7 @@ namespace
     {"id":"Biome.Lake","name":"Lake","colour":"#3a7fd0","description":"Inland water","tags":["water","aquatic"],
      "generated":true,"zones":["None"],"roles":["lake"],"pin":{"rule":"water_lake","priority":200}},
     {"id":"Biome.Grassland","name":"Grassland","colour":"#9acd32","description":"Open plains","tags":["land","open","fuel"],
-     "generated":true,"zones":["FirstShores","WildReaches"],"roles":["fallback"],
+     "generated":true,"zones":["Shore","Reach"],"roles":["fallback"],
      "climate":{"t0":0.5,"m0":0.25,"wt":0.125,"wm":0.75},"pin":{"rule":"wetland","priority":150},"plateau":"dry"},
     {"id":"Biome.Scrub","name":"Scrub","colour":"#808000","description":"Succession scrub","tags":["land","succession"],
      "generated":false,"zones":[],
@@ -152,7 +152,7 @@ TEST(BiomeRegistry, FailedSecondLoadLeavesContents)
     const uint64_t before = r.Hash();
     EXPECT_FALSE(r.LoadFromText("{ not json", ::Draoi::HexWorld::Testing::ShippedStratumTable(), err));
     EXPECT_FALSE(r.LoadFromText(Replace(kFixture, "\"water\",\"aquatic\"", "\"nonsense\"").c_str(), ::Draoi::HexWorld::Testing::ShippedStratumTable(), err));
-    EXPECT_FALSE(r.LoadFromText(Replace(kFixture, "\"FirstShores\"", "\"Nowhere\"").c_str(), ::Draoi::HexWorld::Testing::ShippedStratumTable(), err));
+    EXPECT_FALSE(r.LoadFromText(Replace(kFixture, "\"Shore\"", "\"Nowhere\"").c_str(), ::Draoi::HexWorld::Testing::ShippedStratumTable(), err));
     EXPECT_FALSE(r.LoadFromText(Replace(kFixture, "\"water_ocean\"", "\"bogus_rule\"").c_str(), ::Draoi::HexWorld::Testing::ShippedStratumTable(), err,
                                 [](StringCRC rule) { return rule == StringCRC("water_lake") || rule == StringCRC("wetland"); }));
     EXPECT_FALSE(r.LoadFromText(Replace(kFixture, "\"colour\":\"#808000\",", "").c_str(), ::Draoi::HexWorld::Testing::ShippedStratumTable(), err));
@@ -278,7 +278,7 @@ TEST(BiomeRegistry, HashChangesWithClassificationFields)
     const uint64_t base = HashOf(kFixture);
     const std::pair<const char*, const char*> edits[] = {
         { "\"land\",\"open\",\"fuel\"", "\"land\",\"open\"" },                       // tag
-        { "[\"FirstShores\",\"WildReaches\"]", "[\"FirstShores\"]" },                // zone
+        { "[\"Shore\",\"Reach\"]", "[\"Shore\"]" },                // zone
         { "\"generated\":false", "\"generated\":true" },                             // generated
         { "\"t0\":0.5,", "\"t0\":0.625," },                                          // climate float
         { "\"priority\":150", "\"priority\":151" },                                  // pin priority
@@ -312,8 +312,8 @@ TEST(BiomeRegistry, HashIgnoresCosmeticFields)
 
 namespace
 {
-    // Rows "Biome.N0".."Biome.N<rows-1>", each tagged land with zone FirstShores; the last row also has
-    // the "succession" tag and the AncientInteriors zone. Forbidden: (last, 0) and (1, last-1).
+    // Rows "Biome.N0".."Biome.N<rows-1>", each tagged land with zone Shore; the last row also has
+    // the "succession" tag and the Interior zone. Forbidden: (last, 0) and (1, last-1).
     std::string BigFixture(uint32_t rows)
     {
         std::string s = "{\"format\":\"cow.biomes\",\"version\":1,\"biomes\":[";
@@ -324,7 +324,7 @@ namespace
             const char* role = i == 0 ? ",\"roles\":[\"ocean\"]" : i == 1 ? ",\"roles\":[\"lake\"]" : i == 2 ? ",\"roles\":[\"fallback\"]" : "";
             s += "{\"id\":\"Biome.N" + std::to_string(i) + "\",\"name\":\"N\",\"colour\":\"#000001\",\"description\":\"d\","
                  "\"tags\":[\"land\"" + std::string(last ? ",\"succession\"" : "") + "],\"generated\":true,"
-                 "\"zones\":[\"FirstShores\"" + std::string(last ? ",\"AncientInteriors\"" : "") + "]" + role + "}";
+                 "\"zones\":[\"Shore\"" + std::string(last ? ",\"Interior\"" : "") + "]" + role + "}";
         }
         s += "],\"forbidden\":[[\"Biome.N" + std::to_string(rows - 1) + "\",\"Biome.N0\"],[\"Biome.N1\",\"Biome.N" +
              std::to_string(rows - 2) + "\"]]}";

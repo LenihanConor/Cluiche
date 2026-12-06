@@ -1,0 +1,21 @@
+{
+    "format": "cow.weather_preset",
+    "version": 1,
+    "name": "coastal_storm",
+    "season": "Autumn",
+    "derived": {
+        "dist_water": { "distance": { "from": "water" } }
+    },
+    "selectors": {
+        "water":      { "op": "!=", "slot": "terrain", "field": "water_source", "value": 0 },
+        "near_water": { "op": "<=", "slot": "derived", "field": "dist_water", "value": 3 }
+    },
+    "fills": [
+        { "field": "moisture", "value": 0.8, "where": "near_water" },
+        { "field": "pressure", "value": 0.2, "where": "near_water" }
+    ],
+    "forcings": [
+        { "kind": "PressureHold", "where": "near_water", "value": 0.2, "weeks": 6 },
+        { "kind": "WindOverride", "where": "near_water", "direction": "inland", "speed": 0.7, "weeks": 6 }
+    ]
+}

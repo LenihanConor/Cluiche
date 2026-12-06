@@ -304,9 +304,6 @@
     <ClCompile Include="Draoi\TestSiteRules.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestTerrainTypes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="TestWorldLayerSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -439,15 +436,6 @@
     <ClCompile Include="TestTerrainRulesSidecar.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistry.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryLoad.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryData.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="TestBiomeDataOnly.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -501,12 +489,6 @@
     </ClCompile>
     <ClCompile Include="TestGameSpeedCalendar.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestHexWorldSaveCodec.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestFieldContributions.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="WorldSimKit\TestMutationQueue.cpp">
       <Filter>CoW\WorldSimKit</Filter>
@@ -565,45 +547,6 @@
     <ClCompile Include="TestRegionsAndSitesTypesCoW.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInitialise.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Weather\TestWeatherSidecar.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherLifecycle.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPasses.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherTransport.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherForcing.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherDeterminism.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPerf.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherOrographic.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPrecipMelt.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherIntegration.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherGoldens.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherEdges.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
     <ClCompile Include="Weather\TestWeatherStage.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -655,18 +598,6 @@
     </ClCompile>
     <ClCompile Include="..\Modules\Weather\WeatherSaveParticipant.cpp">
       <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPreset.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPresetApply.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherRegression.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherLapse.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="Weather\TestWeatherDetectors.cpp">
       <Filter>CoW\Weather</Filter>
@@ -762,9 +693,6 @@
     <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp">
       <Filter>Weather\TestWeatherInfluenceBook</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp">
-      <Filter>Weather\TestWeatherInfluenceDeterminism</Filter>
-    </ClCompile>
     <ClCompile Include="Weather\TestWeatherInfluenceTiming.cpp">
       <Filter>Weather\TestWeatherInfluenceTiming</Filter>
     </ClCompile>
@@ -807,9 +735,6 @@
     <ClCompile Include="Weather\TestWeatherClimateSave.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
     <ClCompile Include="History\TestHistoryLabel.cpp">
       <Filter>CoW\History</Filter>
     </ClCompile>
@@ -849,5 +774,8 @@
       </ClCompile>
     <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp">
       </ClCompile>
+    <ClCompile Include="Draoi\TestWeatherPresetCatalogue.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

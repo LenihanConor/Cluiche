@@ -1,0 +1,19 @@
+{
+    "format": "cow.weather_preset",
+    "version": 1,
+    "name": "rain_shadow",
+    "season": "Autumn",
+    "derived": {
+        "dist_high": { "distance": { "from": "high" } }
+    },
+    "selectors": {
+        "high":     { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.6 },
+        "ridge_zone": { "op": "<=", "slot": "derived", "field": "dist_high", "value": 4 }
+    },
+    "fills": [
+        { "field": "moisture", "value": 0.7, "where": "all" }
+    ],
+    "forcings": [
+        { "kind": "WindOverride", "where": "ridge_zone", "angleDegrees": 0, "speed": 0.5, "weeks": 0 }
+    ]
+}
