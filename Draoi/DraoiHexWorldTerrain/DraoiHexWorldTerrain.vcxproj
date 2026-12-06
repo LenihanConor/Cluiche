@@ -115,6 +115,9 @@
     <ClInclude Include="WorldOverlayGeometry.h" />
     <ClInclude Include="WorldShapePreset.h" />
     <ClInclude Include="Testing\BiomeChecks.h" />
+    <ClInclude Include="Testing\NeutralGuaranteeSpec.h" />
+    <ClInclude Include="Testing\TestNodeKinds.h" />
+    <ClInclude Include="Testing\TestSeedNames.h" />
     <ClInclude Include="Testing\RegionChecks.h" />
     <ClInclude Include="Testing\RegionTestWorlds.h" />
     <ClInclude Include="Testing\SessionDrive.h" />

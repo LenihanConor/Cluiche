@@ -52,6 +52,15 @@
     <ClInclude Include="WorldLayoutGuarantee.h" />
     <ClInclude Include="WorldOverlayGeometry.h" />
     <ClInclude Include="WorldShapePreset.h" />
+    <ClInclude Include="Testing\NeutralGuaranteeSpec.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\TestNodeKinds.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\TestSeedNames.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
     <ClInclude Include="Testing\BiomeChecks.h">
       <Filter>Testing</Filter>
     </ClInclude>
