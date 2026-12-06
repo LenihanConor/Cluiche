@@ -79,5 +79,7 @@
     <ClCompile Include="TestInfluenceBookPreviewSource.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
+    <ClCompile Include="TestNeutralDatasets.cpp" />
+    <ClCompile Include="DraoiTestAssetPaths.cpp" />
   </ItemGroup>
 </Project>

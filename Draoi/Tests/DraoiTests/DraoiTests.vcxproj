@@ -172,6 +172,8 @@
     <ClCompile Include="TestSmoothedWeather.cpp" />
     <ClCompile Include="TestInfluencePreview.cpp" />
     <ClCompile Include="TestInfluenceBookPreviewSource.cpp" />
+    <ClCompile Include="TestNeutralDatasets.cpp" />
+    <ClCompile Include="DraoiTestAssetPaths.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
