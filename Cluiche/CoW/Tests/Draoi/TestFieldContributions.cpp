@@ -2,7 +2,7 @@
 // Field contributions: RegisterBiomeFields (core) and RegisterTerrainFields (DraoiHexWorldTerrain).
 // The biome tests use a hand-built world over the fixture registry. The terrain tests need a generated Small seed-1 world:
 // a Draoi-only world is not possible (generation needs the terrain_rules sidecar, step seed names and node kinds, which the
-// application owns), so they use the CoW test session helper from the same GoogleTests project. The package under test
+// application owns), so they use the CoW test session helper from the same CoWTests project. The package under test
 // (and its headers) names no CoW identifier; only this test fixture does.
 #include <gtest/gtest.h>
 #include <cstdio>

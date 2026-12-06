@@ -34,7 +34,7 @@ namespace
         const std::filesystem::path rel = file.lexically_relative(root);
         for (const auto& part : rel)
         {
-            if (part == "Assets" || part == "Testing") { return true; }
+            if (part == "Assets" || part == "Testing" || part == "Tests") { return true; }
         }
         return false;
     }

@@ -1,5 +1,5 @@
 // A4 weather ca-pipeline Task 12: per-layer cell-data goldens for the 52-week pipeline (AC 38, Open Q3).
-// Goldens live in Tests/GoogleTests/Draoi/Golden/weather_pipeline.golden.json (the CoW sidecar-driven
+// Goldens live in Cluiche/CoW/Tests/Draoi/Golden/weather_pipeline.golden.json (the CoW sidecar-driven
 // weather_layers.golden.json belongs to Feature 6). Draoi tests cannot read the CoW sidecar, so these use MakeTestParams().
 //
 // NOTE (spec Open Q3): the goldens are DEBUG-recorded. No compiler fp flags are set (MSVC default /fp:precise, no
@@ -121,7 +121,7 @@ namespace
 
     Golden::GoldenStore MakeStore(const fs::path& root, bool update)
     {
-        return Golden::GoldenStore(root / "Cluiche/Tests/GoogleTests/Draoi/Golden/weather_pipeline.golden.json",
+        return Golden::GoldenStore(root / "Cluiche/CoW/Tests/Draoi/Golden/weather_pipeline.golden.json",
                                    root / "Cluiche/out/Draoi/golden-dumps", update);
     }
 

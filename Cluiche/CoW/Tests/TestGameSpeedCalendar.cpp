@@ -135,8 +135,8 @@ TEST(GameSpeedCalendarData, InvalidCalendarRejected)
 // Drift guard: the "calendar" block shipped in cow_main.diaapp must equal CoWCalendar().
 TEST(GameSpeedCalendarData, ShippedDiaappCalendarMatchesCoWCalendar)
 {
-    // Located relative to this source file: <repo>/Cluiche/Tests/GoogleTests/CoW -> <repo>/Cluiche/Assets/CoW.
-    const std::string path = std::string(__FILE__) + "/../../../../Assets/CoW/cow_main.diaapp";
+    // Located relative to this source file: <repo>/Cluiche/CoW/Tests -> <repo>/Cluiche/Assets/CoW.
+    const std::string path = std::string(__FILE__) + "/../../../Assets/CoW/cow_main.diaapp";
     std::ifstream in(path, std::ios::binary);
     ASSERT_TRUE(in.is_open()) << path;
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

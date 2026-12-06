@@ -40,10 +40,22 @@ files = [
   { src = "External/Python311/python311.dll", dest = "$(OutDir)" }
 ]
 
+[targets.googletest.suites.CoWTests]
+project   = "Cluiche/CoW/Tests/CoWTests.vcxproj"
+exe       = "Cluiche/bin/CoWTests/{config}/x64/CoWTests.exe"
+layers    = ["cow"]
+tests_dir = "Cluiche/CoW/Tests"
+owns      = ["Cluiche/CoW"]
+
+[targets.googletest.suites.CoWTests.deploy]
+files = [
+  { src = "External/Python311/python311.dll", dest = "$(OutDir)" }
+]
+
 [targets.googletest.suites.GoogleTests]
 project   = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
 exe       = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
-layers    = ["dia", "cow", "cluiche"]
+layers    = ["dia", "cluiche"]
 tests_dir = "Cluiche/Tests/GoogleTests"
 owns      = ["Dia", "Cluiche"]
 

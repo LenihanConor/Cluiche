@@ -19,7 +19,7 @@ namespace
         paths.strata        = "Cluiche/Assets/CoW/Global/World/strata.json";
         paths.strataSidecar = "Cluiche/Assets/CoW/Global/World/strata.schema.json";
         paths.biomes        = "Cluiche/Assets/CoW/Global/World/biomes.json";
-        paths.biomesExtra   = "Cluiche/Tests/GoogleTests/CoW/Fixtures/biomes_extra.json";
+        paths.biomesExtra   = "Cluiche/CoW/Tests/Fixtures/biomes_extra.json";
         Draoi::HexWorld::Testing::SetTestAssetPaths(paths);
 
         Draoi::HexWorld::Testing::TerrainTestConfig terrain;

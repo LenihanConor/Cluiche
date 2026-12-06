@@ -288,7 +288,7 @@ TEST(WorldGenSchema, BiomeLegendFollowsAFourteenRowRegistry)
 {
     const Draoi::HexWorld::BiomeRegistry& reg = Draoi::HexWorld::Testing::ExtraBiomeRegistry();
     ASSERT_EQ(reg.Count(), 14u);
-    const std::string path = FindFromRepoRoot("Cluiche/Tests/GoogleTests/CoW/Fixtures/biomes_extra.json").string();
+    const std::string path = FindFromRepoRoot("Cluiche/CoW/Tests/Fixtures/biomes_extra.json").string();
     ExpectLegendMatches(ResolvedBiomeLegend("WgLegendExtra", path), reg);
 }
 

@@ -1870,81 +1870,6 @@
     <ClInclude Include="DiaPathfinding\GridSearchAllocCounter.h">
       <Filter>DiaPathfinding</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WorldStep\WorldStepModule.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="CoW\WorldStep\WorldStepTestRig.h">
-      <Filter>CoW\WorldStep</Filter>
-    </ClInclude>
-    <ClInclude Include="CoW\WorldStep\WorldStepSaveRig.h">
-      <Filter>CoW\WorldStep</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\Weather\WeatherModule.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\Weather\WeatherMessages.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherStage.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherTerrainBuilder.h">
-      <Filter>CoWWeather</Filter>
-    </ClInclude>
-    <ClInclude Include="CoW\Weather\WeatherTestWorld.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="CoW\Weather\WeatherParamTestKit.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherParameterStore.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherStateRecord.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherPreset.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherSideStore.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\Weather\WeatherSaveFields.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\Weather\WeatherSaveParticipant.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerRegistration.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellFields.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerSource.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.h">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\History\HistoryLabel.h">
-      <Filter>CoW\Shared\History</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\History\HistoryDriverCore.h">
-      <Filter>CoW\Shared\History</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Shared\History\HistoryWorldId.h">
-      <Filter>CoW\Shared\History</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\CoW\Modules\History\HistoryDriverModule.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Animation2D\ClipCompletionBusAdapterTests.cpp">
@@ -2075,75 +2000,6 @@
     <ClCompile Include="DiaVisualDebugger\Console\TestPanelContract.cpp">
       <Filter>DiaVisualDebugger\Console</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestGameSpeedCoWCalendar.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGameSpeedControllerModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\GameSpeed\GameSpeedControllerModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGameSpeedControllerObservability.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\GameSpeed\GameSpeedDebugDomain.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestSaveLoadModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGameSpeedSaveParticipant.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRandomStreamSaveParticipant.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestSaveLoadWiring.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestSaveLoadIntegration.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2TestRunnerModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2TestRunnerModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2Fingerprint.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2Fingerprint.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2StreamIndependence.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2StreamIndependence.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2Scenario.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2Scenario.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2DragonStub.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2DragonStub.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2PanelModel.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2PanelModel.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\F2Harness\F2TestRunnerDebugDomain.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="Geometry2D\TestHexTopology.cpp">
       <Filter>Geometry2D</Filter>
     </ClCompile>
@@ -2158,9 +2014,6 @@
     </ClCompile>
     <ClCompile Include="DiaGridVisibility\TestHexGridVisibility.cpp">
       <Filter>DiaGridVisibility</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenerationMessages.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="DiaMaths\TestNoiseValueGradient.cpp">
       <Filter>DiaMaths</Filter>
@@ -2730,77 +2583,8 @@
     <ClCompile Include="DiaCellHistory\TestUtf8.cpp">
       <Filter>DiaCellHistory</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestSnapshotStoreAdapter.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainRules.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainGenerator.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainLandmass.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainMountains.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainRelief.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainDrainage.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainRivers.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainStrata.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainValleys.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainClassify.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainOutput.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainDeterminism.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainPresetShapes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSession.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionQueries.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenerationModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WorldGen\WorldGenerationModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WorldGen\WorldGenDebugDomain.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenCommands.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenEdgeCases.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestDomainStateModules.cpp">
       <Filter>CluicheGameBaseline</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenDebugDomain.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenDomainStateRelay.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestVisualDebuggerPanelCommand.cpp">
       <Filter>CluicheGameBaseline</Filter>
@@ -2811,137 +2595,14 @@
     <ClCompile Include="CluicheGameBaseline\TestDomainRootDelta.cpp">
       <Filter>CluicheGameBaseline</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestWorldLayerSource.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSchema.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldOverlayGeometry.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldCameraController.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\WorldGeneration\WorldCameraController.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestInputStreamWheel.cpp">
       <Filter>CluicheGameBaseline</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenViewHost.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WorldGen\WorldGenViewHost.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="WebSocket\TestWebSocketOrigin.cpp">
       <Filter>WebSocket</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestBiomeClimate.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeClassify.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeGenerator.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeAcceptance.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeEdgeCases.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestRegionsAndSitesTypes.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestSiteRegistry.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRegionPartition.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRegionRepair.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestNodesCorridor.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestNodesRiverFill.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRegionsAndSites.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionRegions.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRegionsAndSitesEdge.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainNavigation.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestSiteGuarantees.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldLayoutGuarantee.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestValidationEdge.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGenerationRun.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionRetry.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGenerationSystem.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldJsonExport.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldJsonImport.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldFiles.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionImport.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldJsonExhaustive.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGenerationGuard.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionTimeout.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSessionValidate.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenDebugDomainPanel.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldOverlayEvidence.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenSizes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenPresetStats.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="DiaCellLayers\TestCellLayerGolden.cpp">
       <Filter>DiaCellLayers</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenLayerGoldens.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="DiaObservation\Job\TestJobInbox.cpp">
       <Filter>DiaObservation\Metric</Filter>
@@ -3162,9 +2823,6 @@
     <ClCompile Include="..\..\CluicheTest\Modules\TestResultChangeTracker.cpp">
       <Filter>CluicheTest</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\F2\TestF2StageResult.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="DebugServer\TestQueryRegistryHelp.cpp">
       <Filter>DebugServer</Filter>
     </ClCompile>
@@ -3176,9 +2834,6 @@
     </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestStageLaunch.cpp">
       <Filter>CluicheGameBaseline</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestWorldGenStageLaunch.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="DiaPathfinding\TestGridSearchConcept.cpp">
       <Filter>DiaPathfinding</Filter>
@@ -3216,74 +2871,14 @@
     <ClCompile Include="DiaAttribute/TestDiaAttributeModifierKinds.cpp">
       <Filter>DiaAttribute</Filter>
     </ClCompile>
-    <ClCompile Include="CoW/TestTerrainRulesSidecar.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="DiaAttribute\TestDiaAttributeSetIndexAccess.cpp">
       <Filter>DiaAttribute</Filter>
     </ClCompile>
     <ClCompile Include="DiaValueSchema\TestValueSchemaWriter.cpp">
       <Filter>DiaValueSchema</Filter>
     </ClCompile>
-    <ClCompile Include="Draoi\TestNavigationQuery.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestReachabilityValidator.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestSiteRules.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestTerrainTypes.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistry.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryLoad.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryData.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestBiomeDataOnly.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestTerrainProfile.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="DiaValueSchema\TestValueSchemaValuesFrom.cpp">
       <Filter>DiaValueSchema</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestBiomeRegistryEdge.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WorldStep\WorldStepModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepModule.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepCadence.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepLifecycle.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepSave.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepHistorySignal.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepSaveEdge.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldStep\TestWorldStepLoadReset.cpp">
-      <Filter>CoW\WorldStep</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestStratumTable.cpp">
-      <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="DiaDeferredStep\TestStepChain.cpp">
       <Filter>DiaDeferredStep</Filter>
@@ -3300,83 +2895,8 @@
     <ClCompile Include="DiaDeferredStep\TestStepChainCapacity.cpp">
       <Filter>DiaDeferredStep</Filter>
     </ClCompile>
-    <ClCompile Include="CoW\TestGuaranteeSpec.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="DiaCondition\TestConditionValidateContext.cpp">
       <Filter>DiaCondition</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestStrataAssigner.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestStrataExtraSets.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestStrataMetric.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\CoWTestAssetPaths.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestGameSpeedCalendar.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestHexWorldSaveCodec.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestFieldContributions.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestMutationQueue.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestSpinUpSlot.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldStepStageBase.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldSimSaveCodec.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestSimCommandSet.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestParamCommandHelper.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldSimNames.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\WorldStep\WorldSimSaveCodec.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Debug\SimCommandSet.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Debug\ParamCommandHelper.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestRecordsCommandHelper.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Debug\RecordsCommandHelper.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldCellFieldsWiring.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldGenCommandSet.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW/WorldSimKit/TestWorldGenLogChannel.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\WorldSimKit\TestWorldSimNamesRegistrations.cpp">
-      <Filter>CoW\WorldSimKit</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW/TestWorldGenReloadRules.cpp">
-      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="..\..\CluicheGameBaseline\Modules\CellHistoryModule.cpp">
       <Filter>CluicheTest</Filter>
@@ -3389,288 +2909,6 @@
     </ClCompile>
     <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\TriggerScriptModule.cpp">
       <Filter>CluicheTest</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestTerrainTestHost.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\TestRegionsAndSitesTypesCoW.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInitialise.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherSidecar.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherLifecycle.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPasses.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherTransport.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherForcing.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherDeterminism.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPerf.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherOrographic.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPrecipMelt.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherIntegration.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherGoldens.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherEdges.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherStage.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestHydrologyInputsProviderHeader.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\WeatherStage.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\Weather\WeatherModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherSpinUp.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\WeatherTerrainBuilder.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherSteps.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherParameters.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherQueue.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\WeatherParameterStore.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherEdgeCases.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherSaveFields.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherSaveParticipant.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherPendingSave.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\WeatherSaveFields.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\Weather\WeatherSaveParticipant.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPreset.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherPresetApply.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherRegression.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherLapse.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherDetectors.cpp">
-      <Filter>CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommand.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherCommandSink.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherStateCommands.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherState.cpp">
-      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherCommands.cpp">
-      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherCellDetails.cpp">
-      <Filter>Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\StormDetector.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\DroughtDetector.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\ExplainCell.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWindOverlayPlan.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WindOverlayPlan.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerRegistration.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellFields.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherLayerSource.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherLayers.cpp">
-      <Filter>CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherOverlay.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherWindOverlay.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCellDetails.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\Weather\Debug\WeatherQueries.cpp">
-      <Filter>CoW\Shared\Weather\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherQueries.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherCommands.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherCommandHandlers.cpp">
-      <Filter>CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherHistoryEvents.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherMetrics.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherHistoryEvents.cpp">
-      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherMetrics.cpp">
-      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\WeatherDebug\WeatherDebugDomain.cpp">
-      <Filter>CoW\Modules\WeatherDebug</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherDebugDomain.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherDebugEdges.cpp">
-      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceBook.cpp">
-      <Filter>Weather\TestWeatherInfluenceBook</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestWeatherInfluenceDeterminism.cpp">
-      <Filter>Weather\TestWeatherInfluenceDeterminism</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceTiming.cpp">
-      <Filter>Weather\TestWeatherInfluenceTiming</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceCommands.cpp">
-      <Filter>Weather\TestWeatherInfluenceCommands</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceSaveModule.cpp">
-      <Filter>Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceMetrics.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherInfluenceParameters.cpp">
-      <Filter>Weather\TestWeatherInfluenceParameters</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesFile.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesPattern.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesEval.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesPipeline.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesSpinup.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesSave.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestClimateCyclesDebug.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherRunner.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\Weather\TestWeatherClimateSave.cpp">
-      <Filter>Weather</Filter>
-    </ClCompile>
-    <ClCompile Include="Draoi\TestInfluencePreviewUpdate.cpp">
-      <Filter>Draoi</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryLabel.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryDriverCore.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryWorldId.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\History\HistoryLabel.cpp">
-      <Filter>CoW\Shared\History</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\History\HistoryDriverCore.cpp">
-      <Filter>CoW\Shared\History</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Shared\History\HistoryWorldId.cpp">
-      <Filter>CoW\Shared\History</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\CoW\Modules\History\HistoryDriverModule.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryDriverModule.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryDriverIntegration.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryDriverEdges.cpp">
-      <Filter>CoW\History</Filter>
-    </ClCompile>
-    <ClCompile Include="CoW\History\TestHistoryDriverHealth.cpp">
-      <Filter>CoW\History</Filter>
     </ClCompile>
     <ClCompile Include="Testing\TestTestPaths.cpp">
       <Filter>Testing</Filter>

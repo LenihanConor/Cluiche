@@ -204,7 +204,8 @@ def sln_add(project_name: str, folder: str, deps: Optional[str], root: str, dry_
     """Add a project to Cluiche.sln with configs and folder placement.
 
     PROJECT_NAME is the project to add (e.g. DiaPipelineEditor).
-    The .vcxproj must already exist at <root>/<name>/<name>.vcxproj (root defaults to Dia).
+    The .vcxproj must already exist at <root>/<name>/<name>.vcxproj, or <root>/<name>.vcxproj
+    (root defaults to Dia).
     """
     repo_root = find_repo_root(__file__)
     sln_path = repo_root / "Cluiche" / "Cluiche.sln"
@@ -214,6 +215,9 @@ def sln_add(project_name: str, folder: str, deps: Optional[str], root: str, dry_
 
     # Determine vcxproj path (relative to sln dir)
     vcxproj_path = repo_root / root / project_name / f"{project_name}.vcxproj"
+    flat_path = repo_root / root / f"{project_name}.vcxproj"  # project sits directly in <root> (e.g. Cluiche/CoW/Tests)
+    if not vcxproj_path.exists() and flat_path.exists():
+        vcxproj_path = flat_path
     if not vcxproj_path.exists() and not dry_run:
         raise click.ClickException(
             f"vcxproj not found: {vcxproj_path}\n"

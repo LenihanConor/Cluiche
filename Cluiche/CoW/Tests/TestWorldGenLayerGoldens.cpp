@@ -1,5 +1,5 @@
 // S-1 per-layer cell-data goldens (decision 2026-11-13): every WorldLayerSource layer of each shipped preset at Small,
-// seeds 1..3, hashed against Tests/GoogleTests/CoW/Golden/worldgen_layers.golden.json.
+// seeds 1..3, hashed against Cluiche/CoW/Tests/Golden/worldgen_layers.golden.json.
 // A failure prints which layers moved, how many cells and the first cell (cell-level when the local baseline dump in
 // out/CoW/golden-dumps/ matches the golden). Re-baseline after an intended change:
 //   $env:DIA_UPDATE_GOLDEN = "1"; dia run googletest --filter="WorldGenLayerGoldens*"; Remove-Item Env:DIA_UPDATE_GOLDEN
@@ -77,7 +77,7 @@ TEST(WorldGenLayerGoldens, EveryLayerOfEveryPresetMatchesTheGolden)
 {
     const fs::path root = FindRepoRoot();
     ASSERT_FALSE(root.empty()) << "repo root not found from " << __FILE__;
-    Golden::GoldenStore store(root / "Cluiche/Tests/GoogleTests/CoW/Golden/worldgen_layers.golden.json",
+    Golden::GoldenStore store(root / "Cluiche/CoW/Tests/Golden/worldgen_layers.golden.json",
                               root / "Cluiche/out/CoW/golden-dumps");
 
     const char* const presets[] = { "default", "continental", "archipelago", "highlands" };

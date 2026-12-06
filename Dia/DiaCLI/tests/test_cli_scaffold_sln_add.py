@@ -77,3 +77,12 @@ def test_second_add_is_idempotent(repo):
     result = runner.invoke(sln_cmd.sln_add, ["CoW", "--root", "Cluiche"])
     assert "already in solution" in result.output
     assert _sln(repo) == once
+
+
+def test_project_directly_under_root_is_found(repo):
+    d = repo / "Cluiche" / "CoW" / "Tests"
+    d.mkdir(parents=True)
+    (d / "CoWTests.vcxproj").write_text("<Project/>", encoding="utf-8")
+    result = CliRunner().invoke(sln_cmd.sln_add, ["CoWTests", "--root", "Cluiche/CoW/Tests"])
+    assert result.exit_code == 0, result.output
+    assert '"CoWTests", "CoW\Tests\CoWTests.vcxproj"' in _sln(repo)

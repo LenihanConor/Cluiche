@@ -506,7 +506,7 @@ TEST(WeatherPresetGolden, FivePresetsTenFieldsMatchGolden)
 {
     const std::filesystem::path root = FindRepoRoot();
     ASSERT_FALSE(root.empty());
-    const Golden::GoldenStore store(root / "Cluiche/Tests/GoogleTests/CoW/Golden/weather_layers.golden.json",
+    const Golden::GoldenStore store(root / "Cluiche/CoW/Tests/Golden/weather_layers.golden.json",
                                     root / "Cluiche/out/Draoi/golden-dumps", Golden::UpdateRequested());
     for (const char* name : kPresets)
     {
