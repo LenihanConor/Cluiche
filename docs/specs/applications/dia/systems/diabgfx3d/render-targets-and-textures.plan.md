@@ -6,7 +6,7 @@ Tests run in the Dia layer: `dia run googletest --layer dia --filter="..."` (or 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 1 | Spike: depth-as-texture on bgfx D3D11, RGBA16F caps, can the test process create a device and read a target back. **Includes task 10** (MSAA decision: resolve before sampling, or no MSAA on the scene target) | Open Q1, Q2 and AC 12 answered in the notes below | Done | sonnet | Findings in Notes. Gates the rest. Unblocks DiaToonShading Feature 1 task 4. Spike: no pre-linked code |
-| 2 | `RenderTarget` create/resize/destroy | RED-GREEN: AC 2, 10 | Pending | sonnet | |
+| 2 | `RenderTarget` create/resize/destroy | RED-GREEN: AC 2, 10 | Done | sonnet | 11 tests, RED then GREEN, re-run by orchestrator: 11/11 over 2 shards. Fixture `Dia/DiaBgfx/Testing/BgfxTestDevice.h` (per-test init/shutdown, skips only if no device). Colour RGBA8/RGBA16F, depth D24S8 |
 | 3 | `Canvas3D::SetSceneTarget` + view routing (views 0, 2, 3, optionally 8; never 4-7) | RED-GREEN: AC 1, 3, 4 | Pending | sonnet | Routing is by hard-coded view ids until Feature F exists |
 | 4 | Depth sampling test pass | RED-GREEN: AC 5 | Pending | sonnet | Fallback if spike says depth sampling fails: second colour attachment with linear depth |
 | 5 | `BgfxTextureHandle::CreateDynamic` / `Update` (RGBA8, RGBA16F, R32F) | RED-GREEN: AC 6, 7 | Pending | sonnet | |
@@ -16,7 +16,7 @@ Tests run in the Dia layer: `dia run googletest --layer dia --filter="..."` (or 
 | 9 | Migrate duplicates: `ShadowRenderer` depth target onto `RenderTarget`; `CellFieldRenderer` R32F grids and `UIOverlayRenderer` texture updates onto `CreateDynamic`/`Update` | Existing shadow, CellField and UI golden tests unchanged | Pending | sonnet | Amended 2026-11-24, re-sign-off pending: confirm with user before starting this task. If a migration is not clean, record why here |
 | 10 | (folded into task 1) | | Done | sonnet | MSAA: scene target renders without MSAA, no resolve |
 | 11 | Gap audit and edge tests across AC 1-13 (bounds, zero/oversize, repeated Destroy, Resize while target set, format round-trips) | Scoped Dia filter. No mutation checks, no sanitizer | Pending | sonnet | Explicit close-out task per standing practice |
-| 12 | Release link for bgfx tests: `DiaTests.vcxproj` Release gets `DiaBgfx.lib`, `DiaValueSchema.lib`, `bgfx.lib`, `bimgRelease.lib`, `bxRelease.lib`, the `External/bgfx/lib/Release/` lib dir; bgfx/bx/bimg include dirs added to Debug and Release (user request 2026-12-05) | Debug build + scoped run in task 2; Release build once at close-out (Phase 4) | Implemented, pending verification | haiku | Edited by orchestrator; files already `ExcludedFromBuild` in Release stay excluded unless a bgfx test is meant to run there |
+| 12 | Release link for bgfx tests: `DiaTests.vcxproj` Release gets `DiaBgfx.lib`, `DiaValueSchema.lib`, `bgfx.lib`, `bimgRelease.lib`, `bxRelease.lib`, the `External/bgfx/lib/Release/` lib dir; bgfx/bx/bimg include dirs added to Debug and Release (user request 2026-12-05) | Debug build + scoped run in task 2; Release build once at close-out (Phase 4) | Done (Debug) | haiku | Debug build+link verified via task 2 run; Release build still due at close-out. Edited by orchestrator; files already `ExcludedFromBuild` in Release stay excluded unless a bgfx test is meant to run there |
 
 ## Notes
 

@@ -37,6 +37,8 @@
     <ClInclude Include="Renderers\Ortho2D.h" />
     <ClInclude Include="Renderers\CellFieldViewOrder.h" />
     <ClInclude Include="Renderers\CellFieldObservation.h" />
+    <ClInclude Include="Testing\BgfxTestDevice.h" />
+    <ClInclude Include="Resources\RenderTarget.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas.cpp" />
@@ -71,6 +73,7 @@
     <ClCompile Include="Renderers\CellFieldDrawParams.cpp" />
     <ClCompile Include="Renderers\Ortho2D.cpp" />
     <ClCompile Include="Renderers\CellFieldObservation.cpp" />
+    <ClCompile Include="Resources\RenderTarget.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Shaders\varying.def.sc" />

@@ -2691,5 +2691,8 @@
     <ClCompile Include="Testing\TestTestPaths.cpp">
       <Filter>Testing</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestRenderTarget.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
