@@ -23,6 +23,8 @@ earliest part of WeatherTestbed that can start (the system plan says "Feature 2 
 
 No Dia files are added or edited.
 
+**Kit moved to Draoi (2026-12-06).** The generic kit built by rows 1-2 (result model, `ICheck`, trace interface, `EvaluateWithGuards`, `ScriptedTrace`, harness) now lives in `Draoi/DraoiHexWorldSimRunner/` (namespace `Draoi::HexWorld::SimRunner`; see its `check-kit.plan.md`, Done). Rows 7-16 write the nine checks in CoW against those types: derive from `WeatherCheck` (`WeatherTestbedTrace.h`), use `IWeatherTrace` and `WeatherLayer`/`IdOf()` (`WeatherLayerIds.h`), and build tests with the Draoi `Testing/ScriptedTrace.h` plus a CoW weather trace wrapper that adds terrain, parameters and setup (a small new row-0 helper for row 7). Rows 17-20 (baseline) wait for DraoiHexWorldSimRunner Feature 2, which moves `BaselineStore`. `WorldInfo` has no `size`; `WeatherSetupInfo` carries the storm fields.
+
 ## Implementation Patterns
 
 ### Files (all under `Cluiche/CoW/Shared/Weather/WeatherTestbed/`; namespace `CoW::WeatherTestbed`)

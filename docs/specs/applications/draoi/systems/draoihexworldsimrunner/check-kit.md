@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Check Kit (Feature 1)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 1)
-**Status:** `Approved` (2026-12-06)
+**Status:** `Done` (2026-12-06)
 **Gameplay Domains:** world generation, weather
 
 ## Summary
