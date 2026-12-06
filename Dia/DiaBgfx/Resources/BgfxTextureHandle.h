@@ -3,6 +3,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaGraphics/Assets/ITexture.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaMaths/Vector/Vector2D.h>
@@ -38,6 +39,18 @@ namespace Dia
                                          uint64_t bgfxFlags = 0,
                                          const char** outFailureReason = nullptr);
 
+            // Creates an updatable (non-RT, non-immutable) sampled 2D texture with no initial data.
+            // bgfxFlags: BGFX_SAMPLER_* / BGFX_TEXTURE_* flags. 0 uses the bgfx defaults:
+            // linear min/mag filtering and wrap (repeat) addressing. Pass BGFX_SAMPLER_POINT for
+            // nearest, BGFX_SAMPLER_UVW_CLAMP for clamp. Replaces (and destroys) any texture
+            // already owned. Returns false (logged on channel BGFX) on zero size or unsupported format.
+            bool CreateDynamic(unsigned w, unsigned h, TextureFormat fmt, uint64_t bgfxFlags = 0);
+
+            // Writes a sub-rectangle. data is tightly packed rows of w pixels; bytes must be
+            // >= w*h*bytesPerPixel. Returns false (logged, nothing written) for no texture, zero
+            // area, out-of-bounds rectangle, null data or too few bytes. Render thread only.
+            bool Update(unsigned x, unsigned y, unsigned w, unsigned h, const void* data, size_t bytes);
+
             void MarkFailed(const char* reason);
 
             // Renderer-internal accessor — DiaBgfx translation units only.
@@ -49,6 +62,10 @@ namespace Dia
             Dia::Maths::Vector2D       mSize;
             unsigned short             mBgfxHandleIdx;  // bgfx::kInvalidHandle until UploadFromMemory
             std::atomic<State>         mState;
+            unsigned                   mDynWidth = 0;
+            unsigned                   mDynHeight = 0;
+            TextureFormat              mDynFormat = TextureFormat::RGBA8;
+            bool                       mIsDynamic = false;
 
             BgfxTextureHandle(const BgfxTextureHandle&) = delete;
             BgfxTextureHandle& operator=(const BgfxTextureHandle&) = delete;

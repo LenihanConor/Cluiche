@@ -2703,5 +2703,8 @@
     <ClCompile Include="DiaBgfx\TestRenderTargetDepth.cpp">
       <Filter>DiaBgfx</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx\TestDynamicTexture.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
