@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorldTerrain/Testing/BiomeTestGrids.h>
 #include <DraoiHexWorldTerrain/Testing/NeutralGuaranteeSpec.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainTestHost.h>
 #include <DraoiHexWorldTerrain/Testing/TestNodeKinds.h>
@@ -65,6 +66,34 @@ TEST(NeutralDatasets, TestSessionConstructs)
     (void)rules;
     TestSession session;
     (void)session;
+}
+
+TEST(NeutralDatasets, SmallGenerationRuns)
+{
+    TestSession session;
+    (void)session;
+    const BiomeRegistry& reg   = ShippedBiomeRegistry();
+    const BiomeIndex     ocean = reg.Find(Dia::Core::StringCRC("Biome.Ocean"));
+    ASSERT_NE(ocean, kNoBiome);
+
+    BiomeGrid g(8, 8);
+    for (int y = 0; y < 8; ++y)
+    {
+        g.SetWater(g.Index(0, y), WaterSource::Ocean);
+    }
+    const BiomeResult r = RunBiomes(g, TestRules());
+    ASSERT_EQ(r.biome.size(), 64u);
+    for (int y = 0; y < 8; ++y)
+    {
+        EXPECT_EQ(r.At(g.Index(0, y)), ocean) << "ocean row " << y;
+        for (int x = 1; x < 8; ++x)
+        {
+            const BiomeIndex b = r.At(g.Index(x, y));
+            EXPECT_NE(b, kNoBiome) << x << "," << y;
+            EXPECT_NE(b, ocean) << x << "," << y;
+            EXPECT_LT(static_cast<uint32_t>(b), 99u) << x << "," << y;   // overwritten from the 99 sentinel
+        }
+    }
 }
 
 TEST(NeutralDatasets, NodeKindsAndSeedsAreNeutral)

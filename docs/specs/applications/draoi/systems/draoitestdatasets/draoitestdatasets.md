@@ -40,7 +40,7 @@ Build order 1 → 2 → 3 → 4 (2 and 3 can follow 1 in either order).
 
 | # | Feature | Summary | Spec | Status |
 |---|---------|---------|------|--------|
-| 1 | Neutral datasets and Draoi host | Author `Testing/Data/` per package (same `Biome.*` ids with Draoi values, 3 neutral strata and guarantees, own rules sidecar, `Draoi.Node.*` ids). Add `DraoiTestAssetPaths.cpp` to `DraoiTests`. | [neutral-datasets-and-host.md](neutral-datasets-and-host.md) | Approved 2026-12-05 |
+| 1 | Neutral datasets and Draoi host | Author `Testing/Data/` per package (same `Biome.*` ids with Draoi values, 3 neutral strata and guarantees, own rules sidecar, `Draoi.Node.*` ids). Add `DraoiTestAssetPaths.cpp` to `DraoiTests`. | [neutral-datasets-and-host.md](neutral-datasets-and-host.md) | Done 2026-12-05 |
 | 2 | Move the 29 data-path tests | Biome registry and weather tests move to `DraoiTests`; Draoi-owned weather preset and influence fixtures; goldens re-baselined. | [move-data-path-tests.md](move-data-path-tests.md) | Approved 2026-12-05 |
 | 3 | Move the 8 terrain-config tests | Terrain host, regions, sites, navigation, validation, stratum table, influence book move onto the neutral config. | [move-terrain-config-tests.md](move-terrain-config-tests.md) | Approved 2026-12-05 |
 | 4 | CoW shipped-data checks and boundary guard | `CoWTests` loader and schema checks, one CoW golden, and the `test.path-literal` arch rule extended to `Draoi/**` tests and helpers. | [cow-checks-and-boundary-guard.md](cow-checks-and-boundary-guard.md) | Approved 2026-12-05 |

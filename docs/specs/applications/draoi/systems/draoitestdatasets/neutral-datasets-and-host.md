@@ -1,7 +1,7 @@
 # Feature Spec: Neutral Datasets and Draoi Host
 
 **Parent:** @docs/specs/applications/draoi/systems/draoitestdatasets/draoitestdatasets.md
-**Status:** `Approved` (2026-12-05, user)
+**Status:** `Done` (2026-12-05)
 **Feature #:** 1
 
 ## Summary

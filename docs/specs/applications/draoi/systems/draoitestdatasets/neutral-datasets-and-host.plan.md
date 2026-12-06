@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/draoi/systems/draoitestdatasets/neutral-datasets-and-host.md
-**Status:** In Progress
+**Status:** Done
 
 ## Implementation Patterns
 
@@ -14,13 +14,14 @@
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Author `DraoiHexWorld/Testing/Data/`: `biomes.json`, `biomes.schema.json`, `biomes_extra.json`, `strata.json`, `strata.schema.json` (Draoi values, neutral strata names, same biome ids) | Loaded by task 4 smoke tests (AC 3, 4) | Pending | haiku | Independent of task 2: batched dispatch |
-| 2 | Author `DraoiHexWorldTerrain/Testing/Data/`: `guarantees.json`, `guarantees.schema.json`, `terrain_rules.schema.json` (neutral site and guarantee ids) | Loaded by task 4 smoke tests (AC 5, 6) | Pending | haiku | Independent of task 1 |
-| 3 | Add `TestNodeKinds.h`, `TestSeedNames.h`, `NeutralGuaranteeSpec.h` under `DraoiHexWorldTerrain/Testing/` | Compiled and used by task 4 | Pending | sonnet | Draoi placement, no sign-off needed |
-| 4 | Add `DraoiTestAssetPaths.cpp` + `TestNeutralDatasets.cpp` to `DraoiTests` (vcxproj and filters). Smoke tests for ACs 3 to 6 and 8 | RED-GREEN: write tests first, confirm they abort with no host, then add the host and confirm pass | Pending | sonnet | Solo verify: `dia run googletest --layer draoi --filter="TestNeutralDatasets*"` |
-| 5 | Verify AC 1 (grep for CoW names), AC 2 (no CoW reference in `DraoiTests`), AC 7 (run `--layer draoi` with `Cluiche/Assets/CoW` temporarily renamed, restore after); gap audit and edge tests | Quoted run output | Pending | sonnet | No mutation checks (standing rule) |
+| 1 | Author `DraoiHexWorld/Testing/Data/`: `biomes.json`, `biomes.schema.json`, `biomes_extra.json`, `strata.json`, `strata.schema.json` (Draoi values, neutral strata names, same biome ids) | Loaded by task 4 smoke tests (AC 3, 4) | Done | haiku | Independent of task 2: batched dispatch |
+| 2 | Author `DraoiHexWorldTerrain/Testing/Data/`: `guarantees.json`, `guarantees.schema.json`, `terrain_rules.schema.json` (neutral site and guarantee ids) | Loaded by task 4 smoke tests (AC 5, 6) | Done | haiku | Independent of task 1 |
+| 3 | Add `TestNodeKinds.h`, `TestSeedNames.h`, `NeutralGuaranteeSpec.h` under `DraoiHexWorldTerrain/Testing/` | Compiled and used by task 4 | Done | sonnet | Draoi placement, no sign-off needed |
+| 4 | Add `DraoiTestAssetPaths.cpp` + `TestNeutralDatasets.cpp` to `DraoiTests` (vcxproj and filters). Smoke tests for ACs 3 to 6 and 8 | RED-GREEN: write tests first, confirm they abort with no host, then add the host and confirm pass | Done | sonnet | Solo verify: `dia run googletest --layer draoi --filter="TestNeutralDatasets*"` |
+| 5 | Verify AC 1 (grep for CoW names), AC 2 (no CoW reference in `DraoiTests`), AC 7 (run `--layer draoi` with `Cluiche/Assets/CoW` temporarily renamed, restore after); gap audit and edge tests | Quoted run output | Done | sonnet | No mutation checks (standing rule) |
 
 ## Notes
 
 1. **Spec finding (task planning, 2026-12-05):** the Draoi loaders hard-code `format` strings `cow.biomes`, `cow.strata`, `cow.guarantees` and the helper `kBiomeKeyRef` is `cow.biomes/biomes[].id`. The neutral files must carry those strings, so AC 1's grep can only be case-sensitive `CoW` (capital) and Feature 4's guard must allow lowercase `cow.` format ids. Renaming them is a Draoi production change, out of scope here; flag as a follow-up (a generic `draoi.*` format id). Raised to the user, spec left unchanged.
 2. `--layer draoi` today does not reach these tests until the host exists; before task 4 the new smoke tests abort, which is the RED.
+3. **Close-out (2026-12-05).** Tasks 1-5 Done. `--layer draoi` is 350 tests (341 + 9 new), also green with `Cluiche/Assets/CoW` renamed away (AC 7). The unfiltered full suite is deferred to the DraoiTestDatasets system close-out (after Feature 4), per the standing verification cadence. Observation scan: test data and `Testing/` helpers only, no instrumentation applies. Gaps: (a) `DraoiTests.vcxproj.filters` has a Solution Explorer folder named "CoW" for older tests (cosmetic; Feature 4's guard must not flag `.filters` files or rename it); (b) the `cow.*` format ids, see note 1: promote to a backlog row if wanted (generic `draoi.*` loader ids); (c) edge tests: none added, loader failures abort and are covered by the two death tests.
