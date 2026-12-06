@@ -32,6 +32,7 @@ dependent_modules:
   - draoi.hexworld
   - draoi.hexworldterrain
   - draoi.hexworldweather
+  - draoi.hexworldsimrunner
 ---
 # Draoi
 

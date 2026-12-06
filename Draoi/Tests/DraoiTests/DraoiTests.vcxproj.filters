@@ -116,5 +116,6 @@
     <ClCompile Include="TestStratumTable.cpp" />
     <ClCompile Include="TestTerrainTestHost.cpp" />
     <ClCompile Include="TestWeatherInfluenceBook.cpp" />
+    <ClCompile Include="TestSimRunnerPackage.cpp" />
   </ItemGroup>
 </Project>

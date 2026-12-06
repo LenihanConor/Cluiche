@@ -87,7 +87,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 ## Draoi
 
 ### Draoi
-`DraoiGameSpeed` `DraoiHexWorld` `DraoiHexWorldTerrain` `DraoiHexWorldWeather`
+`DraoiGameSpeed` `DraoiHexWorld` `DraoiHexWorldSimRunner` `DraoiHexWorldTerrain` `DraoiHexWorldWeather`
 
 ---
 
@@ -110,9 +110,11 @@ Not a top-level `Dia/<Name>/<Name>.vcxproj` library module (executables, editors
 | CluicheEditor | _Executables |
 | CluicheGameBaseline | _Executables |
 | CluicheTest | _Executables |
+| CluicheTests | <none> |
 | CoW | _Executables |
 | CoWEditor | _Executables |
+| CoWTests | <none> |
+| DiaTests | _Executables |
 | DiaUICEF_TestSubprocess | 3.0-Visual |
 | DraoiTests | <none> |
-| GoogleTests | _Executables |
 | GoogleTestsMain | <none> |

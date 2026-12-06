@@ -342,6 +342,9 @@
     <ProjectReference Include="..\..\Draoi\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
       <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\..\Draoi\DraoiHexWorldSimRunner\DraoiHexWorldSimRunner.vcxproj">
+      <Project>{386DF2B2-BB77-4910-B198-284F92E21866}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiGameSpeed\DraoiGameSpeed.vcxproj">
       <Project>{9A3E5C74-BC69-4FA1-D402-7E9C3B5F1A06}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
