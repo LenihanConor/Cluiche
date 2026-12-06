@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>

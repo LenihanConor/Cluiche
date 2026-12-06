@@ -6,7 +6,7 @@
 #include <DiaValueSchema/ComponentFieldCollector.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
 #include <DiaValueSchema/Testing/FakeCodeSideSource.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>

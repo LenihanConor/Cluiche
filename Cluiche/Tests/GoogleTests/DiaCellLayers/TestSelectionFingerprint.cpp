@@ -3,7 +3,7 @@
 #include <DiaCellLayers/SelectionFingerprint.h>
 #include <DiaCellLayers/Testing/SelectionTestSupport.h>
 #include <DiaCore/Json/external/json/json.h>
-#include "../DiaValueSchema/ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 
 #include <algorithm>
 #include <random>

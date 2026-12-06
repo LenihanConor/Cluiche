@@ -1,5 +1,5 @@
-#include "HistoryTestRig.h"
-#include "../DiaValueSchema/RampTestSupport.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <DiaCellHistory/DeltaScale.h>
 #include <DiaCellHistory/DeltaValueSource.h>
 #include <DiaCellHistory/HistoryValueSource.h>

@@ -4,7 +4,7 @@
 // tracked) and rain (float, history.aggregate false: not recorded, so absent from snapshots), a real SnapshotManager over a FakeSnapshotStore so
 // snapshots are real cell files, and one cache over the store.
 
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <DiaCellHistory/SnapshotCellCache.h>
 #include <DiaCellHistory/SnapshotManager.h>
 #include <DiaCellHistory/Testing/FakeSnapshotStore.h>

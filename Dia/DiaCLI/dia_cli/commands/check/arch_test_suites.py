@@ -18,7 +18,7 @@ _ROOTS = {
     "draoi": ("Dia/", "Draoi/"),
     "cow": ("Dia/", "Draoi/", "Cluiche/CoW/", "Cluiche/CluicheGameBaseline/"),
     "cluiche": ("Dia/", "Draoi/", "Cluiche/CluicheTest/", "Cluiche/CluicheEditor/",
-                "Cluiche/CluicheGameBaseline/"),
+                "Cluiche/CluicheGameBaseline/", "Cluiche/Assets/CluicheTest/"),
 }
 # First include segment -> layers whose suites may include it (Dia packages are always fine).
 _INCLUDE_APPS = {"CoW": ("cow",), "CluicheTest": ("cluiche",), "CluicheEditor": ("cluiche",),

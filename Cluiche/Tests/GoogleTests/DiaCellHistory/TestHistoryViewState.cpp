@@ -1,4 +1,4 @@
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <cstring>
 #include <limits>
 #include <string>

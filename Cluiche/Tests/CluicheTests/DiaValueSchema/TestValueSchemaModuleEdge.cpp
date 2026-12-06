@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <Modules/ValueSchemaModule.h>
 #include <DiaValueSchema/ValueSchemaService.h>
 #include <DiaValueSchema/IValueSchemaContributor.h>

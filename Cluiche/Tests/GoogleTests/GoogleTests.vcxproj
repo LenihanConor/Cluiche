@@ -149,15 +149,17 @@
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
     <ClInclude Include="DiaGraphics\HexTopologyToCellGridDesc.h" />
-    <ClInclude Include="Editor\GameScopedPluginFixtures.h" />
-    <ClInclude Include="DiaDeferredStep\DeferredStepModuleHarness.h" />
     <ClInclude Include="DiaPathfinding\GridSearchAllocCounter.h" />
+    <ClInclude Include="DiaCellHistory\SnapshotSideRig.h" />
   </ItemGroup>
   <!-- Source Files -->
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\..\Dia\DiaEntity\Testing\TestDescribedComponent.cpp">
+      <ObjectFileName>$(IntDir)DiaEntityTesting_%(Filename).obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="Core\Architecture\TestSingleton.cpp" />
     <ClCompile Include="Core\Architecture\TestObserver.cpp" />
@@ -273,7 +275,6 @@
     <ClCompile Include="ApplicationFlow\TestServiceChannel.cpp" />
     <ClCompile Include="ApplicationFlow\TestEventStreamBatching.cpp" />
     <ClCompile Include="ApplicationFlow\TestPUAffinity.cpp" />
-    <ClCompile Include="Automation\TestAutomationService.cpp" />
     <ClCompile Include="Automation\TestMetricCommand.cpp" />
     <ClCompile Include="ApplicationFlow\TestApplicationE2E.cpp" />
     <ClCompile Include="UI\TestBoundMethod.cpp" />
@@ -349,9 +350,7 @@
     <ClCompile Include="Editor\TestGameConnectionManager.cpp" />
     <ClCompile Include="Editor\TestDockingLayout.cpp" />
     <ClCompile Include="Editor\TestDockingLayoutDuplication.cpp" />
-    <ClCompile Include="Editor\TestPluginLoaderDuplication.cpp" />
     <ClCompile Include="Editor\TestPluginLoaderHeadless.cpp" />
-    <ClCompile Include="Editor\TestEditorMemory.cpp" />
     <ClCompile Include="Editor\TestPluginLoaderMemory.cpp" />
     <ClCompile Include="Editor\TestWebUIBridge.cpp" />
     <ClCompile Include="Editor\TestFileDialogHandler.cpp" />
@@ -500,7 +499,9 @@
     <ClCompile Include="DiaEntity\HierarchyTests.cpp" />
     <ClCompile Include="DiaEntity\EditorInspectionTests.cpp" />
     <ClCompile Include="DiaEntity\StressTests.cpp" />
-    <ClCompile Include="DiaEntity\IntegrationTests.cpp" />
+    <ClCompile Include="DiaEntity\IntegrationTests.cpp">
+      <ObjectFileName>$(IntDir)DiaEntity\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="DiaEntity\DataFlowContractTests.cpp" />
     <!-- DiaEntitySpatial -->
     <ClCompile Include="DiaEntitySpatial\TestDiaEntitySpatial.cpp" />
@@ -625,19 +626,14 @@
     <ClCompile Include="Animation2D\PoseBlendStackTests.cpp" />
     <ClCompile Include="Animation2D\AnimationEvaluatorTests.cpp" />
     <ClCompile Include="Animation2D\TestUtilitiesTests.cpp" />
-    <ClCompile Include="Animation2D\IntegrationTests.cpp" />
+    <ClCompile Include="Animation2D\IntegrationTests.cpp">
+      <ObjectFileName>$(IntDir)Animation2D\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Animation2D\TestAnimation2DVisualDebuggerStack.cpp" />
     <ClCompile Include="Animation2D\TestDiaAnimation2DSerializers.cpp" />
     <!-- DiaSDL -->
     <ClCompile Include="DiaSDL\TestDiaSDL.cpp" />
     <!-- CluicheTest -->
-    <ClCompile Include="CluicheTest\TestResultsRegistryTests.cpp" />
-    <ClCompile Include="CluicheTest\TestStageHUDTests.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\TestStages\TestResultsRegistry.cpp" />
-    <ClCompile Include="CluicheTest\GuardOrderBusAdapterTests.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Messages\GuardOrderBusAdapter.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\TestStages\TestStageModuleBase.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\TestStages\BehaviourTreeTestStageModule.cpp" />
     <!-- DiaImGui -->
     <ClCompile Include="DiaVisualDebugger\TestCoord2DDrawers.cpp" />
     <ClCompile Include="ApplicationFlow\TestPUTiming.cpp" />
@@ -650,8 +646,6 @@
     <ClCompile Include="DiaAssetRuntimeInspector\TestDiaAssetRuntimeInspectorExhaustive.cpp" />
     <ClCompile Include="DiaSceneEditor\TestSceneEditorNewActions.cpp" />
     <ClCompile Include="DiaApplicationFlowEditor\TestAppFlowEditorRegistryActions.cpp" />
-    <ClCompile Include="..\..\..\Cluiche\CluicheEditor\Plugins\DiaChatPlugin\ChatPanelBridge.cpp" />
-    <ClCompile Include="DiaChatPlugin\TestChatPanelBridge.cpp" />
     <!-- DiaMesh3D -->
     <ClCompile Include="DiaMesh3D\TestMesh3DAsset.cpp" />
     <ClCompile Include="DiaMesh3D\TestMesh3DBinaryReader.cpp" />
@@ -687,7 +681,6 @@
     <ClCompile Include="DiaBlackboard\TestBlackboard.cpp" />
     <ClCompile Include="DiaAIBudget\TestAIBudgetScheduler.cpp" />
     <ClCompile Include="DiaAIBudget\TestAIBudgetSchedulerExtended.cpp" />
-    <ClCompile Include="DiaAIBudget\TestAIBudgetModule.cpp" />
     <ClCompile Include="DiaCondition\TestConditionRegistry.cpp" />
     <ClCompile Include="DiaCondition\TestConditionRegistryBoundary.cpp" />
     <ClCompile Include="DiaCondition\TestConditionExpr.cpp" />
@@ -707,15 +700,10 @@
     <ClCompile Include="DiaObjective\TestObjectiveSetStress.cpp" />
     <!-- DiaTriggerScript -->
     <ClCompile Include="DiaTriggerScript\TestTriggerActionRegistry.cpp" />
-    <ClCompile Include="DiaTriggerScript\TestTriggerScriptModule.cpp" />
     <ClCompile Include="DiaTriggerScript\TestTriggerScriptTestHelpers.cpp" />
     <!-- DiaEntitySpawner -->
-    <ClCompile Include="DiaEntitySpawner\TestEntitySpawner.cpp" />
-    <ClCompile Include="DiaEntitySpawner\SpawnDespawnBusBroadcastTests.cpp" />
     <!-- DiaMessageBus -->
-    <ClCompile Include="DiaMessageBus\TestDiaMessageBusCore.cpp" />
     <ClCompile Include="DiaMessageBus\EntityRouterRegistrationTest.cpp" />
-    <ClCompile Include="DiaMessageBus\TestDiaMessageBusLedgerHistory.cpp" />
     <ClCompile Include="DiaMessageBus\TestBusHealthReporter.cpp" />
     <!-- DiaUtilityAI -->
     <ClCompile Include="DiaUtilityAI\TestResponseCurve.cpp" />
@@ -746,9 +734,6 @@
     <ClCompile Include="DiaPathfinding\TestPathfinding.cpp" />
     <ClCompile Include="DiaPathfinding\TestPathfindingGolden.cpp" />
     <ClCompile Include="DiaPathfinding\TestPathfindingBoundary.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestBlackboardInspectorSource.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestAIInspectorModule.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestEconomyInspectorSources.cpp" />
     <ClCompile Include="DiaHTN\TestRuleActionBridge.cpp" />
     <ClCompile Include="DiaHTN\TestHTNIntegration.cpp" />
     <!-- DiaFlowField -->
@@ -777,7 +762,6 @@
     <ClCompile Include="DiaSteering\TestSteeringBehaviours.cpp" />
     <ClCompile Include="DiaSteering\TestSteeringPipeline.cpp" />
     <ClCompile Include="DiaSteering\TestSteeringSystem.cpp" />
-    <ClCompile Include="DiaSensor\TestDiaSensor.cpp" />
     <!-- DiaEconomy -->
     <ClCompile Include="DiaEconomy\TestDiaEconomy.cpp" />
     <ClCompile Include="DiaEconomy\EconomyBusAdapterTests.cpp" />
@@ -845,7 +829,6 @@
     <ClCompile Include="DiaAssetRuntime\TestListenerNotification.cpp" />
     <ClCompile Include="DiaAssetRuntime\TestAssetRuntimeBusAdapter.cpp" />
     <ClCompile Include="DiaBehaviourTree\BehaviourTreeBusAdapterTests.cpp" />
-    <ClCompile Include="DiaMessageBus\TestMessageBusDebugDomain.cpp" />
     <ClCompile Include="RigidBody2D\TestPhysicsBusAdapter.cpp" />
     <ClCompile Include="Input\TestInputBusAdapter.cpp" />
     <ClCompile Include="DiaMessageBus\TestFlushAdapterIntegration.cpp" />
@@ -853,18 +836,14 @@
     <ClCompile Include="ApplicationFlow\TestPUTypedModules.cpp" />
     <ClCompile Include="Core\SimTime\TestSimTimeDomain.cpp" />
     <ClCompile Include="ApplicationFlow\TestProcessingUnitAccumulator.cpp" />
-    <ClCompile Include="DiaSimTime\TestDiaRenderTime.cpp" />
     <ClCompile Include="Core\SimTime\TestSimTimeDomainRegistry.cpp" />
     <ClCompile Include="ApplicationFlow\TestProcessingUnitDomainRegistry.cpp" />
     <ClCompile Include="DiaSimTime\TestSimTimeScheduler.cpp" />
     <ClCompile Include="DiaSimTime\TestISimTimeBudgetedSystem.cpp" />
     <ClCompile Include="DiaSimTime\TestSimTimeRegistry.cpp" />
     <ClCompile Include="DiaSimTime\TestSimTimeBudget.cpp" />
-    <ClCompile Include="DiaSimTime\TestDiaSimTimeModule.cpp" />
     <ClCompile Include="DiaSimTime\TestSimTimeSaveState.cpp" />
     <ClCompile Include="DiaPathfinding\TestPathfindingSystemBudgetAdapter.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestBootMenuLogic.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestAppIdentity.cpp" />
     <ClCompile Include="DiaMaths\TestRandomStream.cpp" />
     <ClCompile Include="ApplicationFlow\TestManifestBootstrap.cpp" />
     <ClCompile Include="DiaAttribute\TestDiaAttributeBandInitialization.cpp" />
@@ -876,7 +855,6 @@
     <ClCompile Include="DiaVisualDebugger\Console\TestConsoleLogRing.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestFuzzyMatcher.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestCommandCompleter.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestDebugConsoleEvents.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestConsoleJson.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestPaletteIndex.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestPaletteJson.cpp" />
@@ -919,14 +897,11 @@
     <ClCompile Include="DiaValueSchema\TestValueSchemaClamp.cpp" />
     <ClCompile Include="DiaValueSchema\TestValueSchemaDiscovery.cpp" />
     <ClCompile Include="DiaValueSchema\TestValueSchemaService.cpp" />
-    <ClCompile Include="DiaValueSchema\TestValueSchemaModule.cpp" />
     <ClCompile Include="DiaValueSchema\TestValueSchemaStress.cpp" />
     <ClCompile Include="DiaValueSchema\TestCodeSideCollector.cpp" />
-    <ClCompile Include="DiaValueSchema\TestCodeSideModule.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampLoader.cpp" />
     <ClCompile Include="DiaValueSchema\TestShippedRamps.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampRegistry.cpp" />
-    <ClCompile Include="DiaValueSchema\TestRampModule.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampSample.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampResolver.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampLegend.cpp" />
@@ -942,9 +917,7 @@
     <ClCompile Include="DiaValueSchema\TestRampResolverEdge.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampLegendEdge.cpp" />
     <ClCompile Include="DiaValueSchema\TestCodeSideCollectorEdge.cpp" />
-    <ClCompile Include="DiaValueSchema\TestValueSchemaIntegration.cpp" />
     <ClCompile Include="DiaValueSchema\TestSchemaDirectoryLoaderEdge.cpp" />
-    <ClCompile Include="DiaValueSchema\TestValueSchemaModuleEdge.cpp" />
     <ClCompile Include="DiaValueSchema\TestRampSetLoaderEdge.cpp" />
     <ClCompile Include="DiaAPI\TestValueParam.cpp" />
     <ClCompile Include="DiaAPI\TestCommandInfoParams.cpp" />
@@ -958,7 +931,6 @@
     <ClCompile Include="DiaValueSchema\TestComponentFieldCollector.cpp" />
     <ClCompile Include="DiaValueSchema\TestComponentFieldWiring.cpp" />
     <ClCompile Include="DiaEntity\TestComponentSchemaJson.cpp" />
-    <ClCompile Include="DiaValueSchema\TestValueSchemaQuery.cpp" />
     <ClCompile Include="DiaVisualDebugger\TestSchemaControl.cpp" />
     <ClCompile Include="DiaVisualDebugger\TestServiceKeyResolver.cpp" />
     <ClCompile Include="DiaSceneEditor\TestPropertyInspectorController.cpp" />
@@ -971,7 +943,6 @@
     <ClCompile Include="DiaCellLayers\TestHotkeyTable.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayerLegend.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayerViewerDomain.cpp" />
-    <ClCompile Include="DiaCellLayers\TestCellLayersModule.cpp" />
     <ClCompile Include="DiaCellLayers\TestViewValueSource.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayersLogging.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellPickerEdge.cpp" />
@@ -979,7 +950,6 @@
     <ClCompile Include="DiaCellLayers\TestHotkeyLegendEdge.cpp" />
     <ClCompile Include="DiaCellLayers\TestLayerUploaderEdge.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayerViewerEdge.cpp" />
-    <ClCompile Include="DiaCellLayers\TestViewSourceModuleEdge.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayerJsonCommands.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateQuery.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellSelection.cpp" />
@@ -994,7 +964,6 @@
     <ClCompile Include="DiaCellLayers\TestSelectionInput.cpp" />
     <ClCompile Include="DiaCellLayers\TestSelectionPanelState.cpp" />
     <ClCompile Include="DiaCellLayers\TestSelectionPerf.cpp" />
-    <ClCompile Include="CluicheTest\CellLayersPointerFrameTests.cpp" />
     <ClCompile Include="DiaCellLayers\CellLayersPointerQueueTests.cpp" />
     <ClCompile Include="DiaCellLayers\TestSelectionStats.cpp" />
     <ClCompile Include="DiaCellLayers\TestInspectorState.cpp" />
@@ -1034,37 +1003,22 @@
     <ClCompile Include="DebugServer\TestSimPendingTable.cpp" />
     <ClCompile Include="DebugServer\TestSimHostedDispatch.cpp" />
     <ClCompile Include="DebugServer\TestSimQueryHost.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimRegistrationMessage.cpp" />
     <ClCompile Include="ApplicationFlow\TestStreamDeclaredCapacity.cpp" />
     <ClCompile Include="DebugServer\TestSimHostedObservation.cpp" />
     <ClCompile Include="DebugServer\TestSimHostedExhaustive.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimHostedExhaustiveModules.cpp" />
-    <ClCompile Include="Editor\TestGameScopedPluginsIntegration.cpp" />
-    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\PluginLoaderModule.cpp" />
-    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorModelModule.cpp" />
-    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorActionModule.cpp" />
     <ClCompile Include="DiaCellLayers\TestViewerSimHostedCommands.cpp" />
     <ClCompile Include="DiaCellLayers\TestViewerStateSnapshot.cpp" />
-    <ClCompile Include="Editor\TestGameScopeDiscovery.cpp" />
-    <ClCompile Include="DiaCellLayers\TestCellLayersIntegrationWire.cpp" />
-    <ClCompile Include="DiaCellLayers\TestCellLayersIntegrationStreams.cpp" />
     <ClCompile Include="ApplicationFlow\TestSecondaryPUTick.cpp" />
     <ClCompile Include="DiaCellLayers\TestQueryExhaustive.cpp" />
     <ClCompile Include="DiaCellLayers\TestInspectorExhaustive.cpp" />
     <ClCompile Include="DiaCellLayers\TestMirrorExhaustive.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateSnapshot.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateSnapshotPublisher.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimAnnounceTracker.cpp" />
-    <ClCompile Include="DebugServer\TestSimHostedResyncTable.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimQueryHostResync.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimAnnounceResyncIntegration.cpp" />
     <ClCompile Include="DebugServer\TestSimHelpInfo.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestSimRegistrationHelp.cpp" />
     <ClCompile Include="DebugServer\TestSimHostedCatalogue.cpp" />
     <ClCompile Include="DebugServer\TestSimHostedCommandList.cpp" />
     <ClCompile Include="DiaVisualDebugger\Console\TestPaletteSimHosted.cpp" />
     <ClCompile Include="DiaValueSchema\TestCodeSideSimHosted.cpp" />
-    <ClCompile Include="DiaCellLayers\TestCommandHelp.cpp" />
     <ClCompile Include="DebugServer\TestQueryRegistryOwnerThread.cpp" />
     <ClCompile Include="DiaCellLayers\CellLayersHoverOverrideTests.cpp" />
     <ClCompile Include="DiaCellHistory\TestHistoryConfig.cpp" />
@@ -1076,7 +1030,6 @@
     <ClCompile Include="DiaCellHistory\TestEventPayloadValidation.cpp" />
     <ClCompile Include="DiaCellHistory\TestCellHistoryTracking.cpp" />
     <ClCompile Include="DiaCellHistory\TestCellHistoryCommands.cpp" />
-    <ClCompile Include="DiaCellHistory\TestCellHistoryModule.cpp" />
     <ClCompile Include="DiaCellHistory\TestCellHistoryObservation.cpp" />
     <ClCompile Include="DiaCellHistory\TestHistoryViewState.cpp" />
     <ClCompile Include="DiaCellHistory\TestHistoryValueSource.cpp" />
@@ -1101,7 +1054,6 @@
     <ClCompile Include="DiaCellHistory\TestSnapshotManagerRestore.cpp" />
     <ClCompile Include="DiaCellHistory\TestSnapshotCommands.cpp" />
     <ClCompile Include="DiaCellHistory\TestSnapshotObservation.cpp" />
-    <ClCompile Include="CluicheTest\CellLayersSnapshotStoreTests.cpp" />
     <ClCompile Include="DiaCellHistory\TestSnapshotCellCache.cpp" />
     <ClCompile Include="DiaCellHistory\TestDeltaSnapshotSide.cpp" />
     <ClCompile Include="DiaCellHistory\TestHistoryExporter.cpp" />
@@ -1112,11 +1064,6 @@
     <ClCompile Include="DiaCellHistory\TestHistoryExportPerf.cpp" />
     <ClCompile Include="DiaCellHistory\TestHistoryClosingEdges.cpp" />
     <ClCompile Include="DiaCellHistory\TestUtf8.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestDomainStateModules.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestVisualDebuggerPanelCommand.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestLogPushBatcher.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestDomainRootDelta.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestInputStreamWheel.cpp" />
     <ClCompile Include="WebSocket\TestWebSocketOrigin.cpp" />
     <ClCompile Include="DiaCellLayers\TestCellLayerGolden.cpp" />
     <ClCompile Include="DiaObservation\Job\TestJobInbox.cpp" />
@@ -1132,7 +1079,6 @@
     <ClCompile Include="DiaObservation\Perf\TestPerfMarkers.cpp" />
     <ClCompile Include="ApplicationFlow\TestPerfAutoMarkers.cpp" />
     <ClCompile Include="ApplicationFlow\TestPerfPause.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfPauseCommands.cpp" />
     <ClCompile Include="DiaObservation\Perf\TestLatencyProbe.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestCoarseRing.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestCoarseChunk.cpp" />
@@ -1143,20 +1089,13 @@
     <ClCompile Include="ApplicationFlow\TestStreamEdgeStats.cpp" />
     <ClCompile Include="ApplicationFlow\TestStreamLinkEdgeCases.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestPerfWindowPacker.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfWindowCommands.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestPerfTimingStats.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfTimingPublisher.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestJobTimingTable.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestPerfWindowPackerJobs.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfJobsCommands.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfTimingJobs.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestPerfEdge.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfEdgeCommands.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestTripChunk.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfTripPublisher.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestChunkEpoch.cpp" />
     <ClCompile Include="DiaObservation\Trace\TestChainBuilder.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestPerfChainCommands.cpp" />
     <ClCompile Include="DiaDeferredStep\TestSerialExecutor.cpp" />
     <ClCompile Include="DiaDeferredStep\TestCapGate.cpp" />
     <ClCompile Include="DiaDeferredStep\TestCappedParallelExecutor.cpp" />
@@ -1171,31 +1110,20 @@
     <ClCompile Include="DiaDeferredStep\TestDeferredStepSave.cpp" />
     <ClCompile Include="DiaDeferredStep\TestDeferredStepRoundTrip.cpp" />
     <ClCompile Include="DiaDeferredStep\TestDeferredStepSaveEdge.cpp" />
-    <ClCompile Include="DiaDeferredStep\TestDeferredStepModule.cpp" />
-    <ClCompile Include="DiaDeferredStep\TestDeferredStepMetricsHealth.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestProcessingUnitProfile.cpp" />
     <ClCompile Include="DiaObservation\Trace\TestProcessingUnitTrace.cpp" />
     <ClCompile Include="DiaDeferredStep\TestJobAttribution.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepTimes.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepSummary.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepSummaryScheduler.cpp" />
-    <ClCompile Include="DiaDeferredStep\TestDeferredStepModuleSummary.cpp" />
-    <ClCompile Include="DiaDeferredStep\TestDeferredStepNameAnnounce.cpp" />
     <ClCompile Include="DiaObservation\Profile\TestChannelNameAnnounce.cpp" />
     <ClCompile Include="DiaBlackboard\TestBlackboardScopes.cpp" />
     <ClCompile Include="DiaBlackboard\TestBlackboardNotifications.cpp" />
     <ClCompile Include="DiaGame\TestJsonDiaStageSerializer.cpp" />
     <ClCompile Include="DiaGame\TestStageKinds.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestStageCatalogue.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestStageResultsFile.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestStageCatalogueModule.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestStageCatalogueQueries.cpp" />
-    <ClCompile Include="CluicheTest\TestResultChangeTrackerTests.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\TestResultChangeTracker.cpp" />
     <ClCompile Include="DebugServer\TestQueryRegistryHelp.cpp" />
     <ClCompile Include="ApplicationFlow\TestManifestComposerPresets.cpp" />
     <ClCompile Include="ApplicationFlow\TestStageLaunchPreset.cpp" />
-    <ClCompile Include="CluicheGameBaseline\TestStageLaunch.cpp" />
     <ClCompile Include="DiaPathfinding\TestGridSearchConcept.cpp" />
     <ClCompile Include="DiaPathfinding\TestGridSearchSteps.cpp" />
     <ClCompile Include="DiaPathfinding\TestGridSearchFlood.cpp" />
@@ -1210,17 +1138,12 @@
     <ClCompile Include="DiaAttribute/TestDiaAttributeModifierKinds.cpp" />
     <ClCompile Include="DiaAttribute\TestDiaAttributeSetIndexAccess.cpp" />
     <ClCompile Include="DiaValueSchema\TestValueSchemaWriter.cpp" />
-    <ClCompile Include="DiaValueSchema\TestValueSchemaValuesFrom.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepChain.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepChainEdge.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepChainConfig.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepFake.cpp" />
     <ClCompile Include="DiaDeferredStep\TestStepChainCapacity.cpp" />
     <ClCompile Include="DiaCondition\TestConditionValidateContext.cpp" />
-    <ClCompile Include="..\..\CluicheGameBaseline\Modules\CellHistoryModule.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerHealth.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\EntitySpawnerModule.cpp" />
-    <ClCompile Include="..\..\CluicheTest\Modules\EngineModules\TriggerScriptModule.cpp" />
     <ClCompile Include="Testing\TestTestPaths.cpp" />
   </ItemGroup>
   <ItemGroup>

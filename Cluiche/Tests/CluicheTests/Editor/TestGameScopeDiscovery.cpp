@@ -8,6 +8,7 @@
 #include <DiaEditor/Project/GamePath.h>
 #include <ApplicationFlow/Modules/EditorModelModule.h>
 
+#include <process.h>
 #include <filesystem>
 #include <fstream>
 
@@ -51,7 +52,8 @@ protected:
         return game.generic_string();
     }
 
-    static constexpr const char* kRoot = "game_scope_discovery_tmp";
+    // Per-process folder: sharded runs execute several exes of this fixture at once in the same working directory.
+    inline static const std::string kRoot = "game_scope_discovery_tmp_" + std::to_string(_getpid());
 };
 
 TEST_F(GameScopeDiscoveryTest, Scan_FindsNestedDiagames)
@@ -59,7 +61,7 @@ TEST_F(GameScopeDiscoveryTest, Scan_FindsNestedDiagames)
     WriteStubGameIn("a");
     WriteStubGameIn("b/c");
     std::vector<std::string> found;
-    GameScopeDiscovery::ScanForDiagames(kRoot, 3, found);
+    GameScopeDiscovery::ScanForDiagames(kRoot.c_str(), 3, found);
     EXPECT_EQ(found.size(), 2u);
 }
 
@@ -68,10 +70,10 @@ TEST_F(GameScopeDiscoveryTest, Scan_DepthLimitStopsRecursion)
     WriteStubGameIn("a");              // file at depth 1
     WriteStubGameIn("x/y/z");          // file at depth 3
     std::vector<std::string> shallow;
-    GameScopeDiscovery::ScanForDiagames(kRoot, 1, shallow);
+    GameScopeDiscovery::ScanForDiagames(kRoot.c_str(), 1, shallow);
     EXPECT_EQ(shallow.size(), 1u);
     std::vector<std::string> deep;
-    GameScopeDiscovery::ScanForDiagames(kRoot, 3, deep);
+    GameScopeDiscovery::ScanForDiagames(kRoot.c_str(), 3, deep);
     EXPECT_EQ(deep.size(), 2u);
 }
 

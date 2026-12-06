@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <DiaValueSchema/RampData.h>
 #include <DiaValueSchema/RampLoader.h>
-#include "ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <cmath>
 #include <cstring>
 #include <random>

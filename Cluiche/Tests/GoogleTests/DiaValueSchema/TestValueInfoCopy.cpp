@@ -3,7 +3,7 @@
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/CategoricalColours.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
-#include "ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <string>
 
 // ValueInfo / ValueList exhaustive tests: capacity constants, copy / assign semantics, deep copy.

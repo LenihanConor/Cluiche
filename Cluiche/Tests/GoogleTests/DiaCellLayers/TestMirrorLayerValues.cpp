@@ -9,7 +9,7 @@
 #include <DiaCellLayers/Testing/ViewValueSourceTestSupport.h>
 #include <DiaCore/Strings/Base64.h>
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
-#include "../DiaValueSchema/ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 
 #include <cstdlib>
 #include <cstring>

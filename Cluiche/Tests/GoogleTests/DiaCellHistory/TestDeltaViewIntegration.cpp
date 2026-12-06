@@ -1,4 +1,4 @@
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <DiaCellHistory/CellHistoryCommands.h>
 #include <DiaCellHistory/CellHistoryDomain.h>
 #include <DiaCellHistory/DeltaCardState.h>

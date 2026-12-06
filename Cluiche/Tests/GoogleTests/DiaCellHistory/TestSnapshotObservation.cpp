@@ -1,4 +1,4 @@
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <DiaCellHistory/SnapshotCommands.h>
 #include <DiaCellHistory/SnapshotManager.h>
 #include <DiaCellHistory/SnapshotObservation.h>

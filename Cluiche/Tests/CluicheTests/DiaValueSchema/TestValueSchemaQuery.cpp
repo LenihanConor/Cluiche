@@ -7,7 +7,7 @@
 #include <DiaValueSchema/Testing/SchemaFixtureBuilder.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
 #include <DiaValueSchema/Testing/FakeCodeSideSource.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <DiaDebugServer/QueryRegistry.h>
 #include <DiaApplicationFlow/Application.h>
 #include <DiaApplicationFlow/Module.h>

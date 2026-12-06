@@ -1,4 +1,4 @@
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <DiaCellHistory/HistoryViewCommands.h>
 #include <DiaCellHistory/HistoryViewState.h>
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>

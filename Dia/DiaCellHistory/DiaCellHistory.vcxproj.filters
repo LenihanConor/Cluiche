@@ -87,6 +87,9 @@
     <ClInclude Include="TopicObservation.h" />
     <ClInclude Include="HistoryTopics.h" />
     <ClInclude Include="Utf8.h" />
+    <ClInclude Include="Testing\HistoryTestRig.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DiaCellHistory.cpp" />

@@ -52,12 +52,37 @@ files = [
   { src = "External/Python311/python311.dll", dest = "$(OutDir)" }
 ]
 
+[targets.googletest.suites.CluicheTests]
+project   = "Cluiche/Tests/CluicheTests/CluicheTests.vcxproj"
+exe       = "Cluiche/bin/CluicheTests/{config}/x64/CluicheTests.exe"
+layers    = ["cluiche"]
+tests_dir = "Cluiche/Tests/CluicheTests"
+owns      = ["Cluiche"]
+
+[targets.googletest.suites.CluicheTests.deploy]
+files = [
+  { src = "External/Python311/python311.dll", dest = "$(OutDir)" },
+  { src = "Cluiche/Assets/CluicheTest/Global/misc/ApplicationFlow/*.diaapp", dest = "$(OutDir)Data/Manifests/misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CluicheTest/cluichetest.diagame", dest = "$(OutDir)Data/Manifests/" },
+  { src = "Cluiche/Assets/CluicheTest/cluichetest.diaobservation", dest = "$(OutDir)Data/Manifests/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/DummyStage/Misc/ApplicationFlow/*", dest = "$(OutDir)Data/stages/DummyStage/Misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/DummyStage/dummy_stage.diastage", dest = "$(OutDir)Data/stages/DummyStage/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/RigidBody2DTestStage/Misc/ApplicationFlow/*", dest = "$(OutDir)Data/stages/RigidBody2DTestStage/Misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/RigidBody2DTestStage/rigidbody2d_stage.diastage", dest = "$(OutDir)Data/stages/RigidBody2DTestStage/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/EntityTestStage/misc/ApplicationFlow/*", dest = "$(OutDir)Data/stages/EntityTestStage/misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/EntityTestStage/entity_test_stage.diastage", dest = "$(OutDir)Data/stages/EntityTestStage/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/Animation2DTestStage/misc/ApplicationFlow/*", dest = "$(OutDir)Data/stages/Animation2DTestStage/misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/Animation2DTestStage/animation2d_test_stage.diastage", dest = "$(OutDir)Data/stages/Animation2DTestStage/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/Animation2DTestStage/skeleton/*", dest = "$(OutDir)Data/stages/Animation2DTestStage/skeleton/" },
+  { src = "Cluiche/Assets/CluicheTest/Stages/Animation2DTestStage/clips/*", dest = "$(OutDir)Data/stages/Animation2DTestStage/clips/" }
+]
+
 [targets.googletest.suites.GoogleTests]
 project   = "Cluiche/Tests/GoogleTests/GoogleTests.vcxproj"
 exe       = "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"
-layers    = ["dia", "cluiche"]
+layers    = ["dia"]
 tests_dir = "Cluiche/Tests/GoogleTests"
-owns      = ["Dia", "Cluiche"]
+owns      = ["Dia"]
 
 [targets.googletest.suites.GoogleTests.deploy]
 files = [

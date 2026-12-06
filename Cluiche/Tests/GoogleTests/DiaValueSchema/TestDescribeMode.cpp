@@ -2,7 +2,7 @@
 #include <DiaValueSchema/DescribeMode.h>
 #include <DiaValueSchema/ValueSchemaExporter.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>

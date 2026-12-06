@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
-#include "ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <map>
 #include <random>
 #include <set>

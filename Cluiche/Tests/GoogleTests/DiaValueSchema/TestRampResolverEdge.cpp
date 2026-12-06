@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <DiaValueSchema/CategoricalColours.h>
 #include <DiaObservation/Metric/Counter.h>
 #include <atomic>

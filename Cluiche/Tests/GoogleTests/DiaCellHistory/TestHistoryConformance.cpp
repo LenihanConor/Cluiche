@@ -1,5 +1,5 @@
-#include "HistoryTestRig.h"
-#include "../DiaValueSchema/ValueSchemaTestSupport.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <DiaCellHistory/HistoryExporter.h>
 #include <DiaCellHistory/HistoryQueries.h>
 #include <DiaCellHistory/HistoryTopics.h>

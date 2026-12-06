@@ -998,6 +998,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DraoiTests", "..\Draoi\Test
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CoWTests", "CoW\Tests\CoWTests.vcxproj", "{655EB565-411F-56C2-84DB-1B979F0F151B}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "CluicheTests", "Tests\CluicheTests\CluicheTests.vcxproj", "{7B4A8698-3AED-541C-93B7-8ADF1BD05351}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -2398,6 +2400,18 @@ Global
 		{655EB565-411F-56C2-84DB-1B979F0F151B}.Release|x64.Build.0 = Release|x64
 		{655EB565-411F-56C2-84DB-1B979F0F151B}.RelWithDebInfo|x64.ActiveCfg = Release|x64
 		{655EB565-411F-56C2-84DB-1B979F0F151B}.RelWithDebInfo|x64.Build.0 = Release|x64
+			{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug|x64.ActiveCfg = Debug|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug|x64.Build.0 = Debug|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug-Asan|x64.ActiveCfg = Debug-Asan|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug-Asan|x64.Build.0 = Debug-Asan|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug-Ubsan|x64.ActiveCfg = Debug-Ubsan|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Debug-Ubsan|x64.Build.0 = Debug-Ubsan|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.MinSizeRel|x64.ActiveCfg = Release|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.MinSizeRel|x64.Build.0 = Release|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Release|x64.ActiveCfg = Release|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.Release|x64.Build.0 = Release|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.RelWithDebInfo|x64.ActiveCfg = Release|x64
+		{7B4A8698-3AED-541C-93B7-8ADF1BD05351}.RelWithDebInfo|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -2561,6 +2575,7 @@ Global
 			{3C862FC8-4FAD-5924-810F-E491F772F210} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
 			{97ADB2BF-4C45-56AD-894E-242DFB0CCE01} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
 			{655EB565-411F-56C2-84DB-1B979F0F151B} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
+			{7B4A8698-3AED-541C-93B7-8ADF1BD05351} = {2291F464-9B87-42F1-AA90-34FE22DD5F9B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {0D94A1AE-73B4-4642-918D-5014EC3EEA36}

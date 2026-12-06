@@ -50,6 +50,12 @@
     <ClInclude Include="DescribeSession.h" />
     <ClInclude Include="ValueSchemaWriter.h" />
     <ClInclude Include="ValuesFromResolver.h" />
+    <ClInclude Include="Testing\RampTestSupport.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ValueSchemaTestSupport.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ValueSchemaVersion.cpp" />

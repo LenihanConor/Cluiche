@@ -16,6 +16,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 
 #include <cstring>
+#include <process.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -153,7 +154,10 @@ namespace GameScopedFixtures
         std::string stubManifest; // stub_editor.diaapp (lists StubGamePlugin)
     };
 
-    inline FixtureFiles WriteFixtureFiles(const char* dirName = "game_scoped_plugin_fixtures")
+    // Default folder is per process: sharded runs execute several processes in the same working directory.
+    inline std::string DefaultFixtureDir() { return "game_scoped_plugin_fixtures_" + std::to_string(_getpid()); }
+
+    inline FixtureFiles WriteFixtureFiles(const std::string& dirName = DefaultFixtureDir())
     {
         FixtureFiles f;
         f.dir = dirName;

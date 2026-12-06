@@ -2,7 +2,7 @@
 #include <DiaValueSchema/ValueSchemaService.h>
 #include <DiaValueSchema/ValueSchemaQuery.h>
 #include <DiaValueSchema/Testing/ValueInfoBuilder.h>
-#include "RampTestSupport.h"
+#include <DiaValueSchema/Testing/RampTestSupport.h>
 #include <string>
 
 // Feature 6 task 2 (AC 8): ValueSchemaService::ExportSubset.

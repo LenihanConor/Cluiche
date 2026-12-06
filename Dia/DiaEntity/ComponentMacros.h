@@ -5,6 +5,7 @@
 #include <DiaCore/Metadata/DescribeMacro.h>
 #include <DiaCore/Reflect/ReflectMacros.h>
 #include <DiaCore/Reflect/JsonArchive.h>
+#include <DiaCore/Reflect/DiaCoreSerializers.h>  // StringCRC serialize must be visible in every component TU (else ReadValue<StringCRC> is a silent no-op COMDAT that can win at link)
 #include <DiaEntity/ComponentTypeDesc.h>
 #include <DiaEntity/ComponentRegistry.h>
 

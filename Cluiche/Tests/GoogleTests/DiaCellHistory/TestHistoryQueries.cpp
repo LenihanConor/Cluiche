@@ -1,4 +1,4 @@
-#include "HistoryTestRig.h"
+#include <DiaCellHistory/Testing/HistoryTestRig.h>
 #include <DiaCellHistory/HistoryEncoding.h>
 #include <DiaCellHistory/HistoryExporter.h>
 #include <DiaCellHistory/HistoryQueries.h>

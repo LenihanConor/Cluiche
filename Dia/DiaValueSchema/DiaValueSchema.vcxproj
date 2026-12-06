@@ -105,6 +105,8 @@
     <ClInclude Include="DescribeSession.h" />
     <ClInclude Include="ValueSchemaWriter.h" />
     <ClInclude Include="ValuesFromResolver.h" />
+    <ClInclude Include="Testing\RampTestSupport.h" />
+    <ClInclude Include="Testing\ValueSchemaTestSupport.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ValueSchemaVersion.cpp" />

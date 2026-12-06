@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/CategoricalColours.h>
-#include "ValueSchemaTestSupport.h"
+#include <DiaValueSchema/Testing/ValueSchemaTestSupport.h>
 #include <cstdio>
 #include <random>
 #include <string>
