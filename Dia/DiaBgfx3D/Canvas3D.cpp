@@ -2,6 +2,7 @@
 // Filename: Canvas3D.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/Canvas3D.h"
+#include <DiaBgfx/Resources/RenderTarget.h>
 #include "DiaBgfx3D/Resources/MaterialRegistry.h"
 #include "DiaBgfx3D/Resources/MeshGpuCache.h"
 #include "DiaBgfx3D/Renderers/MeshRenderer.h"
@@ -122,6 +123,12 @@ namespace Dia
         void Canvas3D::SetSceneTarget(Dia::Bgfx::RenderTarget* target)
         {
             mSceneTarget = target;
+        }
+
+        void Canvas3D::OnBgfxFrameSubmitted(uint32_t frameNumber)
+        {
+            if (mSceneTarget != nullptr)
+                mSceneTarget->OnFrameSubmitted(frameNumber);
         }
 
         Dia::Bgfx::RenderTarget* Canvas3D::GetSceneTarget() const

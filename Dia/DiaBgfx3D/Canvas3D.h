@@ -48,6 +48,9 @@ namespace Dia
             void SetSceneTarget(Dia::Bgfx::RenderTarget* target);
             Dia::Bgfx::RenderTarget* GetSceneTarget() const;
 
+        protected:
+            void OnBgfxFrameSubmitted(uint32_t frameNumber) override;
+
         private:
             void Init3DPrograms();
 

@@ -91,6 +91,10 @@ namespace Dia
             RendererType                 GetRendererType() const { return mRendererType; }
             const Dia::Maths::Vector2D&  GetCanvasSize()   const { return mSize; }
 
+            // Called with the return value of each bgfx::frame() issued by EndFrame. Default no-op;
+            // Canvas3D forwards it to its scene RenderTarget for async readback tickets.
+            virtual void OnBgfxFrameSubmitted(uint32_t /*frameNumber*/) {}
+
             // View IDs for 2D passes. Canvas3D (when present) owns 0–3 and places
             // all 3D rendering before these so ImGui at kImGuiViewId renders last.
             static constexpr unsigned short kEntityViewId = 4;

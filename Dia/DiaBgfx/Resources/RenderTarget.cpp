@@ -102,6 +102,10 @@ namespace Dia
                 bgfx::destroy(bgfx::TextureHandle{ mColourIdx });
             if (mDepthIdx != kInvalidIdx)
                 bgfx::destroy(bgfx::TextureHandle{ mDepthIdx });
+            if (mReadbackIdx != kInvalidIdx)
+                bgfx::destroy(bgfx::TextureHandle{ mReadbackIdx });
+            mReadbackIdx = kInvalidIdx;
+            mInFlightTicket = 0;
             mFramebufferIdx = kInvalidIdx;
             mColourIdx = kInvalidIdx;
             mDepthIdx = kInvalidIdx;
@@ -138,6 +142,86 @@ namespace Dia
             DIA_LOG_ERROR("BGFX", "RenderTarget::Resize: recreate failed, restoring old size");
             Create(oldDesc);
             return false;
+        }
+        uint32_t RenderTarget::ReadColour(uint8_t* rgba, size_t bytes)
+        {
+            if (mColourIdx == kInvalidIdx)
+            {
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: target not created");
+                return 0;
+            }
+            if (rgba == nullptr)
+            {
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: null buffer");
+                return 0;
+            }
+            const size_t bytesPerPixel = mDesc.hdrColour ? 8u : 4u;
+            const size_t required = static_cast<size_t>(mWidth) * mHeight * bytesPerPixel;
+            if (bytes < required)
+            {
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: buffer too small (%zu bytes, need %zu for %ux%u)",
+                              bytes, required, static_cast<unsigned>(mWidth), static_cast<unsigned>(mHeight));
+                return 0;
+            }
+            if (mInFlightTicket != 0 && !IsReadReady(mInFlightTicket))
+            {
+                DIA_LOG_WARNING("BGFX", "RenderTarget::ReadColour: a read is already in flight (one per target)");
+                return 0;
+            }
+            const uint64_t supported = bgfx::getCaps()->supported;
+            if ((supported & BGFX_CAPS_TEXTURE_READ_BACK) == 0 || (supported & BGFX_CAPS_TEXTURE_BLIT) == 0)
+            {
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: device lacks texture read-back/blit support");
+                return 0;
+            }
+
+            if (mReadbackIdx == kInvalidIdx)
+            {
+                const bgfx::TextureFormat::Enum fmt =
+                    mDesc.hdrColour ? bgfx::TextureFormat::RGBA16F : bgfx::TextureFormat::RGBA8;
+                bgfx::TextureHandle rb = bgfx::createTexture2D(mWidth, mHeight, false, 1, fmt,
+                                                               BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+                if (!bgfx::isValid(rb))
+                {
+                    DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColour: could not create readback texture %ux%u",
+                                  static_cast<unsigned>(mWidth), static_cast<unsigned>(mHeight));
+                    return 0;
+                }
+                mReadbackIdx = rb.idx;
+            }
+
+            const bgfx::TextureHandle dst{ mReadbackIdx };
+            const bgfx::TextureHandle src{ mColourIdx };
+            bgfx::blit(kReadbackViewId, dst, 0, 0, src);
+            mInFlightTicket = bgfx::readTexture(dst, rgba);
+            return mInFlightTicket;
+        }
+
+        bool RenderTarget::IsReadReady(uint32_t ticket) const
+        {
+            return ticket != 0 && mLastFrame >= ticket;
+        }
+
+        bool RenderTarget::ReadColourBlocking(uint8_t* rgba, size_t bytes)
+        {
+            const uint32_t ticket = ReadColour(rgba, bytes);
+            if (ticket == 0)
+                return false;
+            for (unsigned i = 0; i < kReadbackMaxFrames && !IsReadReady(ticket); ++i)
+                OnFrameSubmitted(bgfx::frame());
+            if (!IsReadReady(ticket))
+            {
+                DIA_LOG_ERROR("BGFX", "RenderTarget::ReadColourBlocking: read not ready after %u frames",
+                              kReadbackMaxFrames);
+                return false;
+            }
+            return true;
+        }
+
+        void RenderTarget::OnFrameSubmitted(uint32_t frameNumber)
+        {
+            if (frameNumber > mLastFrame)
+                mLastFrame = frameNumber;
         }
     } // namespace Bgfx
 } // namespace Dia

@@ -399,7 +399,7 @@ namespace Dia
             if (Dia::ImGui::GetManager().GetBackend() != nullptr)
                 Dia::ImGui::Render();
 #endif
-            bgfx::frame();
+            OnBgfxFrameSubmitted(bgfx::frame());
         }
 
         Dia::UI::IUIRenderOverlay* Canvas::GetUIRenderOverlay()
