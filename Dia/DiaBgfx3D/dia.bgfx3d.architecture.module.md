@@ -32,6 +32,7 @@ responsibilities:
   - Redirect scene views to offscreen render targets via SetSceneTarget (available as a building block for downstream post-processing)
   - Present the scene target onto the backbuffer (SceneTargetPresent, view 9, between the scene views and the 2D views); Canvas3D::SetPresentSceneTarget(false) opts out for games with their own post chain
   - Map named render layers (RenderPipeline, default shadow/opaque/decal/cutout/particles/translucent/post/debug3d/ui) to bgfx view ids and draw order; Canvas3D::GetRenderPipeline(); RenderPipeline::LoadFromFile/LoadFromString read a standalone <game>.renderpipeline.json (layers, sceneTarget, passes; all-or-nothing, bad file keeps the previous pipeline)
+  - Run the enabled post passes (PostPassRunner, ping-pong targets, views 14-21) over the scene target before the present; RenderPipeline::BuildPostPlan is the pure step plan, SetPassEnabled/IsPassEnabled toggle passes at runtime; cooked programs: post/composite (identity)
   - Forward frame submission events to scene targets for readback coordination
   - Publish observability metrics: render-target byte size (bgfx.rt_bytes) and dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame)
   - (Pending) SkinnedMeshRenderer — added when DiaSkinning3D ships (the skinned vertex shader exists)
@@ -51,6 +52,7 @@ public_api:
     - Dia/DiaBgfx3D/SceneTargetRouting.h
     - Dia/DiaBgfx3D/SceneTargetPresent.h
     - Dia/DiaBgfx3D/RenderPipeline.h
+    - Dia/DiaBgfx3D/PostPassRunner.h
   namespaces:
     - Dia::Bgfx3D
   entry_points:
@@ -62,6 +64,8 @@ public_api:
     - SceneTargetRouting
     - SceneTargetPresent
     - RenderPipeline
+    - PostPassRunner
+    - PostPlan
     - BuildScenePresentViewRemap
 
 dependencies:

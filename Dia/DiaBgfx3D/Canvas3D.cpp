@@ -75,6 +75,7 @@ namespace Dia
             mShadowProgram           = nullptr;
             mDebug3DProgram          = nullptr;
             mPresentProgram          = nullptr;
+            mPostCompositeProgram    = nullptr;
 
             delete mMeshGpuCache;
             delete mMaterialRegistry;
@@ -84,6 +85,7 @@ namespace Dia
         {
             // Destroy 3D bgfx resources BEFORE the base class calls bgfx::shutdown().
             mPresent.Shutdown();
+            mPostRunner.Shutdown();
             delete mMeshRenderer;             mMeshRenderer             = nullptr;
             delete mShadowRenderer;           mShadowRenderer           = nullptr;
             delete mDebugGeometry3DRenderer;  mDebugGeometry3DRenderer  = nullptr;
@@ -92,6 +94,7 @@ namespace Dia
             delete mShadowProgram;  mShadowProgram  = nullptr;
             delete mDebug3DProgram; mDebug3DProgram = nullptr;
             delete mPresentProgram; mPresentProgram = nullptr;
+            delete mPostCompositeProgram; mPostCompositeProgram = nullptr;
 
             if (mMeshGpuCache)
                 mMeshGpuCache->DestroyAll();
@@ -171,8 +174,20 @@ namespace Dia
 
             if (present)
             {
+                // Post passes run only when this canvas presents the scene target (a game with its
+                // own chain opts out via SetPresentSceneTarget(false)). With no enabled pass the plan
+                // is empty and the scene colour is presented unchanged; otherwise the last pass's
+                // ping-pong target is presented through the same blit.
+                uint16_t presentTexture = effectiveTarget->ColourTextureIdx();
+                const PostPlan plan = mRenderPipeline.BuildPostPlan(true, effectiveTarget->DepthTextureIdx() != UINT16_MAX);
+                if (plan.stepCount > 0)
+                {
+                    const uint16_t postOut = mPostRunner.Run(plan, *effectiveTarget, w, h, mRenderPipeline.GetSceneTargetConfig().hdr);
+                    if (postOut != UINT16_MAX)
+                        presentTexture = postOut;
+                }
                 bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
-                mPresent.Submit(kScenePresentViewId, effectiveTarget->ColourTextureIdx(), w, h);
+                mPresent.Submit(kScenePresentViewId, presentTexture, w, h);
             }
         }
 
@@ -272,6 +287,17 @@ namespace Dia
             {
                 DIA_LOG_WARNING("DiaBgfx3D", "Canvas3D::Init3DPrograms â€” failed to load scene present shader; scene target will not be presented");
                 mHealthReporter.SetDegraded(Dia::Core::StringCRC("present_shader_load_failed"));
+            }
+
+            // Post passes: cooked identity composite ("post/composite"). A failure only disables
+            // the passes (the scene colour is presented unchanged).
+            mPostCompositeProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mPostCompositeProgram->LoadFromPath(root, backend, "3d/vs_post_composite.bin", "3d/fs_post_composite.bin")
+                || !mPostRunner.Init()
+                || !mPostRunner.RegisterProgram(Dia::Core::StringCRC("post/composite"), mPostCompositeProgram))
+            {
+                DIA_LOG_WARNING("DiaBgfx3D", "Canvas3D::Init3DPrograms — failed to set up post passes; post passes will not run");
+                mHealthReporter.SetDegraded(Dia::Core::StringCRC("post_shader_load_failed"));
             }
             DIA_LOG_INFO("DiaBgfx3D", "Canvas3D::Init3DPrograms complete (backend=%s)", backend);
         }

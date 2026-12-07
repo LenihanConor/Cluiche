@@ -38,6 +38,7 @@ namespace Dia
                 { "ui",          6 },
             };
             mPassCount = 0;
+            for (bool& e : mPassEnabled) e = false;
             mSceneTarget = PipelineSceneTargetConfig();
             mLayerCount = sizeof(kDefaults) / sizeof(kDefaults[0]);
             for (size_t i = 0; i < mLayerCount; ++i)
@@ -235,11 +236,75 @@ namespace Dia
             }
             mPassCount = next.mPassCount;
             for (size_t i = 0; i < mPassCount; ++i)
+            {
                 mPasses[i] = next.mPasses[i];
+                mPassEnabled[i] = true;
+            }
             mSceneTarget = next.mSceneTarget;
             RebuildLookup();
             mWarnedUnknown = false;
             return true;
+        }
+
+        bool RenderPipeline::SetPassEnabled(Dia::Core::StringCRC passId, bool enabled)
+        {
+            for (size_t i = 0; i < mPassCount; ++i)
+            {
+                if (mPasses[i].id == passId)
+                {
+                    mPassEnabled[i] = enabled;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool RenderPipeline::IsPassEnabled(Dia::Core::StringCRC passId) const
+        {
+            for (size_t i = 0; i < mPassCount; ++i)
+                if (mPasses[i].id == passId)
+                    return mPassEnabled[i];
+            return false;
+        }
+
+        PostPlan RenderPipeline::BuildPostPlan(bool hasSceneTarget, bool sceneDepthSampleable) const
+        {
+            PostPlan plan;
+            if (!hasSceneTarget)
+                return plan;
+
+            const uint16_t postView = ViewIdForLayer(Dia::Core::StringCRC("post"));
+            PostSource prev = PostSource::SceneColour;
+            for (size_t i = 0; i < mPassCount; ++i)
+            {
+                if (!mPassEnabled[i])
+                    continue;
+                const size_t k = plan.stepCount;
+                PostStep& step = plan.steps[k];
+                step = PostStep();
+                step.passIndex = i;
+                step.program = mPasses[i].program;
+                step.viewId = (k == 0) ? postView : static_cast<uint16_t>(kPipelinePostExtraFirstViewId + k - 1);
+                step.target = (k % 2 == 0) ? PostSource::PingA : PostSource::PingB;
+                for (uint8_t n = 0; n < mPasses[i].inputCount; ++n)
+                {
+                    PostStepInput in;
+                    in.kind = mPasses[i].inputs[n];
+                    if (in.kind == PipelineInputKind::SceneDepth)
+                    {
+                        if (!sceneDepthSampleable)
+                            continue;
+                        in.source = PostSource::SceneDepth;
+                    }
+                    else
+                        in.source = (in.kind == PipelineInputKind::Prev) ? prev : PostSource::SceneColour;
+                    step.inputs[step.inputCount++] = in;
+                }
+                prev = step.target;
+                ++plan.stepCount;
+            }
+            plan.presentSource = prev;
+            return plan;
         }
 
         void RenderPipeline::RebuildLookup()
@@ -344,11 +409,17 @@ namespace Dia
             out.ids[pos++] = kPipelineBgClearViewId;
 
             const Dia::Core::StringCRC ui(kUi);
+            const Dia::Core::StringCRC post("post");
             for (size_t i = 0; i < mLayerCount && pos < kViewOrderCount; ++i)
             {
                 if (mLayerNames[i] == ui)
                     continue; // base Canvas views 4..9 follow below
                 out.ids[pos++] = mLayerViewIds[i];
+                if (mLayerNames[i] == post)
+                {
+                    for (size_t k = 0; k + 1 < kRenderPipelineMaxPasses && pos < kViewOrderCount; ++k)
+                        out.ids[pos++] = static_cast<uint16_t>(kPipelinePostExtraFirstViewId + k);
+                }
             }
 
             // Views 4..9 keep their existing order (entity, cellfield, debug2D, UI, ImGui, present).

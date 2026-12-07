@@ -7,6 +7,6 @@ Order: task 2 first (in-code default layer map, ODQ 4) so B/C/D/E/G can build ag
 |---|------|------|--------|-------|-------|
 | 2 | Layer → view id mapping (in-code default); migrate `Canvas3D` renderers onto it | RED-GREEN: AC 1, 1a, 2 (order swap via in-code list), 7 | Done | sonnet | 12 tests, 408 pass across 2 shards (Canvas3D+SceneTarget+CellField filters); lands first; default ids must stay 0/1/2/3/4-7/8/9 |
 | 1 | Pipeline file schema, loader, default pipeline | RED-GREEN: AC 1, 3 | Done | sonnet | 13 tests; 58 pass (2 shards); deps+arch clean. v1: all nine built-in layers required exactly once, custom names rejected (views 0..14) |
-| 3 | Pass list, scene-target wiring, enable/disable | RED-GREEN: AC 4 | Pending | sonnet | needs Feature A (Done) |
+| 3 | Pass list, scene-target wiring, enable/disable | RED-GREEN: AC 4 | Done | sonnet | 11 tests; 70 pass (2 shards); render_target3d E2E 5/5 (no-pass path). GPU one/two-pass submit + composite output NOT exercised at runtime (follow-up: one-pass E2E golden). Views 15-21 added for chained passes; no Draw() wrapper (circular dep) |
 | 4 | Param binding (`ParameterFile` + `ParamBinding`) and live reload (`FileWatcher`) | RED-GREEN: AC 5, 6 | Pending | sonnet | reuse, no new loader |
 | 5 | Metrics, profile, module docs | AC 8 | Pending | haiku | |

@@ -6,6 +6,7 @@
 #include <DiaBgfx/Canvas.h>
 #include <DiaBgfx3D/SceneTargetPresent.h>
 #include <DiaBgfx3D/RenderPipeline.h>
+#include <DiaBgfx3D/PostPassRunner.h>
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
@@ -105,6 +106,8 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mShadowProgram;  // owned
             Dia::Bgfx::ShaderProgram* mDebug3DProgram; // owned
             Dia::Bgfx::ShaderProgram* mPresentProgram = nullptr; // owned (cooked sprite pair)
+            Dia::Bgfx::ShaderProgram* mPostCompositeProgram = nullptr; // owned ("post/composite")
+            PostPassRunner            mPostRunner;
             SceneTargetPresent        mPresent;
             bool                      mPresentSceneTarget = true;
             bool                      m3DInitialised;

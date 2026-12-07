@@ -379,3 +379,156 @@ TEST(RenderPipelineFile, KnownProgramRegistrySeededWithComposite)
     EXPECT_TRUE(Dia::Bgfx3D::IsKnownPostProgram(StringCRC("post/composite")));
     EXPECT_FALSE(Dia::Bgfx3D::IsKnownPostProgram(StringCRC("post/nope")));
 }
+
+// ---- Post pass execution plan + enable/disable (Feature F task 3; no GPU needed) ----
+
+namespace
+{
+    const char* const kTwoPassJson = R"({
+      "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+      "passes": [
+        { "id": "first",  "program": "post/composite", "inputs": ["scene.colour", "scene.depth"] },
+        { "id": "second", "program": "post/composite", "inputs": ["prev"] }
+      ] })";
+}
+
+TEST(RenderPipelinePasses, PassesDefaultToEnabledAfterLoad)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    EXPECT_TRUE(p.IsPassEnabled(StringCRC("first")));
+    EXPECT_TRUE(p.IsPassEnabled(StringCRC("second")));
+}
+
+TEST(RenderPipelinePasses, UnknownIdReturnsFalseAndIsNotEnabled)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    EXPECT_FALSE(p.SetPassEnabled(StringCRC("nope"), false));
+    EXPECT_FALSE(p.IsPassEnabled(StringCRC("nope")));
+}
+
+TEST(RenderPipelinePasses, NoPipelineFileMeansEmptyPlan)
+{
+    RenderPipeline p;
+    const Dia::Bgfx3D::PostPlan plan = p.BuildPostPlan(true, true);
+    EXPECT_EQ(0u, plan.stepCount);
+    EXPECT_EQ(Dia::Bgfx3D::PostSource::SceneColour, plan.presentSource);
+}
+
+TEST(RenderPipelinePasses, NoSceneTargetMeansEmptyPlanEvenWithPasses)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    EXPECT_EQ(0u, p.BuildPostPlan(false, true).stepCount);
+}
+
+TEST(RenderPipelinePasses, AllDisabledPresentsSceneColourDirectly)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), false));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("second"), false));
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    EXPECT_EQ(0u, plan.stepCount);
+    EXPECT_EQ(PostSource::SceneColour, plan.presentSource);
+}
+
+TEST(RenderPipelinePasses, OneEnabledGivesOneStepReadingSceneAndPresentingItsTarget)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("second"), false));
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    ASSERT_EQ(1u, plan.stepCount);
+    EXPECT_EQ(0u, plan.steps[0].passIndex);
+    EXPECT_TRUE(plan.steps[0].program == StringCRC("post/composite"));
+    EXPECT_EQ(p.ViewIdForLayer(StringCRC("post")), plan.steps[0].viewId);
+    EXPECT_EQ(PostSource::PingA, plan.steps[0].target);
+    EXPECT_EQ(PostSource::PingA, plan.presentSource);
+    ASSERT_EQ(2u, plan.steps[0].inputCount);
+    EXPECT_EQ(PostSource::SceneColour, plan.steps[0].inputs[0].source);
+    EXPECT_EQ(PostSource::SceneDepth, plan.steps[0].inputs[1].source);
+}
+
+TEST(RenderPipelinePasses, DisableThenReenableRestoresStep)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), false));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("second"), false));
+    EXPECT_EQ(0u, p.BuildPostPlan(true, true).stepCount);
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), true));
+    EXPECT_EQ(1u, p.BuildPostPlan(true, true).stepCount);
+    EXPECT_TRUE(p.IsPassEnabled(StringCRC("first")));
+    EXPECT_FALSE(p.IsPassEnabled(StringCRC("second")));
+}
+
+TEST(RenderPipelinePasses, TwoEnabledPingPongAndPrevChains)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    ASSERT_EQ(2u, plan.stepCount);
+    EXPECT_EQ(PostSource::PingA, plan.steps[0].target);
+    EXPECT_EQ(PostSource::PingB, plan.steps[1].target);
+    ASSERT_EQ(1u, plan.steps[1].inputCount);
+    EXPECT_EQ(PostSource::PingA, plan.steps[1].inputs[0].source); // prev = step 0 output
+    EXPECT_EQ(PostSource::PingB, plan.presentSource);
+    EXPECT_LT(p.ViewIdForLayer(StringCRC("post")), plan.steps[1].viewId);
+}
+
+TEST(RenderPipelinePasses, PrevOnFirstEnabledPassReadsSceneColour)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), false));
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    ASSERT_EQ(1u, plan.stepCount);
+    EXPECT_EQ(1u, plan.steps[0].passIndex);
+    EXPECT_EQ(PostSource::SceneColour, plan.steps[0].inputs[0].source);
+}
+
+TEST(RenderPipelinePasses, DepthInputDroppedWhenDepthNotSampleable)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    const PostPlan plan = p.BuildPostPlan(true, false);
+    ASSERT_GE(plan.stepCount, 1u);
+    EXPECT_EQ(1u, plan.steps[0].inputCount);
+}
+
+TEST(RenderPipelinePasses, PassViewsAreInTheOrderBetweenPostAndDebug3dAndOrderStaysComplete)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    for (int pa = 0; pa < 2; ++pa)
+        for (int cf = 0; cf < 2; ++cf)
+        {
+            const ViewOrder o = p.BuildViewOrder(pa != 0, cf != 0);
+            EXPECT_TRUE(IsCompleteViewOrder(o));
+            uint16_t prev = 14;
+            for (size_t k = 1; k < kRenderPipelineMaxPasses; ++k)
+            {
+                const uint16_t v = kPipelinePostExtraFirstViewId + static_cast<uint16_t>(k - 1);
+                EXPECT_GT(PositionOf(o, v), PositionOf(o, prev)) << k;
+                EXPECT_LT(PositionOf(o, v), PositionOf(o, 3)) << k;
+                prev = v;
+            }
+        }
+}
+
+TEST(RenderPipelinePasses, ReloadResetsEnabledFlags)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), false));
+    ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
+    EXPECT_TRUE(p.IsPassEnabled(StringCRC("first")));
+}

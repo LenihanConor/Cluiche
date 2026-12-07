@@ -33,11 +33,16 @@ namespace Dia
         constexpr size_t kRenderPipelineMaxLayers = 16;
         constexpr size_t kRenderPipelineLookupSize = 32; // power of two, > 2x max layers
 
-        // Positions 0..14 -> view ids. Covers views 0..14 (see bgfx::setViewOrder).
+        // Positions 0..21 -> view ids. Covers views 0..21 (see bgfx::setViewOrder).
         constexpr uint16_t kViewOrderStart = 0;
-        constexpr size_t   kViewOrderCount = 15;
+        constexpr size_t   kViewOrderCount = 22;
 
-        // Pipeline file (post passes are parsed and stored here; execution is a later task).
+        // Post passes: pass k (k-th ENABLED pass) draws on a view of its own, because one bgfx view
+        // has one framebuffer. Step 0 uses the `post` layer's view (14); steps 1.. use 15..21, which
+        // BuildViewOrder places directly after the post layer's view.
+        constexpr uint16_t kPipelinePostExtraFirstViewId = 15;
+
+        // Pipeline file (post passes are parsed here; Canvas3D runs the enabled ones via BuildPostPlan).
         constexpr size_t kRenderPipelineMaxPasses = 8;
         constexpr size_t kRenderPipelineMaxPassInputs = 4;
 
@@ -66,6 +71,36 @@ namespace Dia
             bool sampleDepth = true;
         };
 
+        // Where a post step reads from / writes to. PingA and PingB are the two intermediate
+        // targets the executor owns (alternating, linear: no aliasing or dependency analysis).
+        enum class PostSource : uint8_t { SceneColour, SceneDepth, PingA, PingB };
+
+        struct PostStepInput
+        {
+            PipelineInputKind kind = PipelineInputKind::SceneColour;
+            PostSource        source = PostSource::SceneColour;
+        };
+
+        struct PostStep
+        {
+            size_t               passIndex = 0;      // index into PassAt()
+            Dia::Core::StringCRC program;
+            uint16_t             viewId = 0;
+            PostSource           target = PostSource::PingA;
+            PostStepInput        inputs[kRenderPipelineMaxPassInputs];
+            uint8_t              inputCount = 0;
+        };
+
+        // Pure description of what the post layer does this frame (no GPU needed to build it).
+        // stepCount == 0: nothing is submitted and presentSource is SceneColour (scene colour
+        // reaches the present unchanged). Otherwise presentSource is the last step's target.
+        struct PostPlan
+        {
+            PostStep   steps[kRenderPipelineMaxPasses];
+            size_t     stepCount = 0;
+            PostSource presentSource = PostSource::SceneColour;
+        };
+
         struct ViewOrder
         {
             uint16_t ids[kViewOrderCount];
@@ -92,6 +127,16 @@ namespace Dia
             size_t PassCount() const { return mPassCount; }
             const PipelinePass& PassAt(size_t index) const { return mPasses[index]; }
             const PipelineSceneTargetConfig& GetSceneTargetConfig() const { return mSceneTarget; }
+
+            // Runtime enable/disable of a parsed pass. False for an unknown id. All passes are
+            // enabled after SetDefault/LoadFromString.
+            bool SetPassEnabled(Dia::Core::StringCRC passId, bool enabled);
+            bool IsPassEnabled(Dia::Core::StringCRC passId) const; // false for an unknown id
+
+            // Ordered steps for the enabled passes. Empty when there is no scene target or no
+            // enabled pass. `prev` is the previous step's target (the scene colour for the first
+            // step); scene.depth inputs are dropped when the target has no sampleable depth.
+            PostPlan BuildPostPlan(bool hasSceneTarget, bool sceneDepthSampleable) const;
 
             // View id of a layer. Unknown names log once and fall back to `opaque`.
             // O(1): a precomputed open-addressing table, built in SetDefault / SwapLayers.
@@ -125,6 +170,7 @@ namespace Dia
             size_t   mLayerCount = 0;
 
             PipelinePass mPasses[kRenderPipelineMaxPasses];
+            bool         mPassEnabled[kRenderPipelineMaxPasses] = {};
             size_t       mPassCount = 0;
             PipelineSceneTargetConfig mSceneTarget;
 
