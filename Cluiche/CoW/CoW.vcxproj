@@ -104,6 +104,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\SessionHint.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\InitialBundlePicker.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\RealSessionFiles.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\BakedWorlds.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\WorldBundleCommands.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\RealBundleFileSource.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -226,6 +229,10 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\SessionHint.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\InitialBundlePicker.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\RealSessionFiles.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\BakedWorlds.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\WorldBundleCommands.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\RealBundleFileSource.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

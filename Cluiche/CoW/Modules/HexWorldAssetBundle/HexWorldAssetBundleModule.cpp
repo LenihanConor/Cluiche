@@ -2,11 +2,49 @@
 
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
+#include <DiaApplicationFlow/IApplicationControl.h>
 #include <DiaObservation/Log/DiaLog.h>
+
+#include <chrono>
 
 namespace CoW {
 
 const Dia::Core::StringCRC HexWorldAssetBundleModule::kTypeId("HexWorldAssetBundleModule");
+
+namespace {
+
+// Until the terrain participant exists nothing can finish a terrain step, so a terrain load fails fast.
+class NoTerrainSignal : public ITerrainLoadSignal
+{
+public:
+    Result Poll() override { return Result::Failed; }
+    uint32_t WorldRevision() const override { return 0; }
+};
+
+class NoTerrainInfo : public ITerrainInfo
+{
+public:
+    bool IsBaked() const override { return false; }
+    std::string ContentHash() const override { return std::string(); }
+    uint32_t WorldRevision() const override { return 0; }
+};
+
+double NowSeconds()
+{
+    return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+
+void LogLine(BundleLogLevel level, const std::string& text)
+{
+    switch (level)
+    {
+    case BundleLogLevel::Info:    DIA_LOG_INFO("WAS", "WAS: %s", text.c_str()); break;
+    case BundleLogLevel::Warning: DIA_LOG_WARNING("WAS", "WAS: %s", text.c_str()); break;
+    case BundleLogLevel::Error:   DIA_LOG_ERROR("WAS", "WAS: %s", text.c_str()); break;
+    }
+}
+
+} // namespace
 
 HexWorldAssetBundleModule::HexWorldAssetBundleModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
@@ -15,6 +53,7 @@ HexWorldAssetBundleModule::HexWorldAssetBundleModule(const Dia::Core::StringCRC&
 
 HexWorldAssetBundleModule::~HexWorldAssetBundleModule()
 {
+    mCommands.reset();   // unregisters before the managers it points at go
 }
 
 void HexWorldAssetBundleModule::OnConfigure(const char* configJson)
@@ -41,15 +80,76 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     {
         DIA_LOG_INFO("WAS", "WAS: no participant for kind '%s'", kind.c_str());
     }
+
+    mTerrainSignal.reset(new NoTerrainSignal());
+    mTerrainInfo.reset(new NoTerrainInfo());
+
+    BundleLoaderSeams ls;
+    ls.files = &mFiles;
+    ls.registry = &mWiring.Registry();
+    ls.kinds.terrain = Dia::Core::StringCRC("terrain");
+    ls.kinds.weather = Dia::Core::StringCRC("weather");
+    ls.kinds.ecology = Dia::Core::StringCRC("ecology");
+    ls.kinds.hydro = Dia::Core::StringCRC("hydro");
+    ls.kinds.startState = Dia::Core::StringCRC("ecology_start");
+    ls.bundleFolder = kBundleFolder;
+    ls.terrainTimeoutSeconds = mConfig.terrainTimeoutSeconds;
+    ls.readyTimeoutSeconds = mConfig.readyTimeoutSeconds;
+    ls.clock = &NowSeconds;
+    ls.log = &LogLine;
+    ls.terrain = mTerrainSignal.get();
+    mLoader.reset(new BundleLoader(ls));
+
+    PackManagerSeams ps;
+    ps.files = &mFiles;
+    ps.registry = &mWiring.Registry();
+    ps.kinds = ls.kinds;
+    ps.log = &LogLine;
+    mPacks.reset(new PackManager(ps));
+
+    StartStateSeams ss;
+    ss.files = &mFiles;
+    ss.registry = &mWiring.Registry();
+    ss.kinds = ls.kinds;
+    ss.terrain = mTerrainInfo.get();
+    ss.log = &LogLine;
+    mStartState.reset(new StartStateManager(ss));
+
+    mHint.reset(new SessionHint(mSessionFiles, &NowSeconds, [](bool warning, const std::string& m) {
+        LogLine(warning ? BundleLogLevel::Warning : BundleLogLevel::Info, m);
+    }));
+
+    WorldBundleCommandSeams cs;
+    cs.loader = mLoader.get();
+    cs.packs = mPacks.get();
+    cs.startState = mStartState.get();
+    cs.hint = mHint.get();
+    cs.files = &mFiles;
+    cs.registry = &mWiring.Registry();
+    cs.kinds = ls.kinds;
+    cs.stageName = [this]() -> std::string {
+        Dia::ApplicationFlow::IApplicationControl* app = GetApplication();
+        return app != nullptr ? std::string(app->GetCurrentStage().AsChar()) : std::string();
+    };
+    cs.log = &LogLine;
+    mCommands.reset(new WorldBundleCommands(cs));
+    if (!mCommands->Register())
+        DIA_LOG_WARNING("WAS", "WAS: cow.world commands could not be registered");
     return Dia::ApplicationFlow::StartResult::kReady;
 }
 
 void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
+    if (mLoader) mLoader->Update();
 }
 
 Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 {
+    mCommands.reset();
+    mHint.reset();
+    mStartState.reset();
+    mPacks.reset();
+    mLoader.reset();
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 

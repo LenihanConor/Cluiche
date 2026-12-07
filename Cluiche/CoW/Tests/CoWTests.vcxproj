@@ -189,6 +189,10 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BakedWorlds.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -459,6 +463,12 @@
     <ClCompile Include="HexWorldAssetBundle\TestStartStateLive.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BakedWorlds.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldPackCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

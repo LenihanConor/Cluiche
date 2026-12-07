@@ -1,4 +1,5 @@
 #include "BundleLoader.h"
+#include "BakedWorlds.h"
 
 using namespace Draoi::HexWorld::AssetBundle;
 
@@ -33,6 +34,32 @@ bool BundleLoader::RequestLoad(const std::string& bundleId, std::string& error)
         return false;
     }
     mPendingId = bundleId;
+    mTerrainOnly = false;
+    mState = BundleLoadState::Prepare;
+    return true;
+}
+
+bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::string& error)
+{
+    if (IsLoading())
+    {
+        error = "a bundle is loading";
+        return false;
+    }
+    BakedWorldInfo info;
+    Json::Value doc;
+    if (!mSeams.files || !ReadBakedWorld(*mSeams.files, mSeams.bakedFolder, bakedId, info, doc, error))
+    {
+        if (error.empty()) error = "no file source";
+        return false;
+    }
+    // Synthetic check result: a baked terrain and nothing else, so the ordinary plan hands it to the terrain participant.
+    mChecked = CheckBundleResult();
+    mChecked.ok = true;
+    mChecked.spec.terrain.baked = info.path;
+    mChecked.terrainJson = doc;
+    mPendingId = bakedId;
+    mTerrainOnly = true;
     mState = BundleLoadState::Prepare;
     return true;
 }
@@ -75,10 +102,19 @@ void BundleLoader::Fail(uint32_t step, const std::string& message, size_t restor
     if (mSeams.events) mSeams.events->OnFailed(IdValue(mPendingId), step, message);
 }
 
+void BundleLoader::RecordLoadedParts(bool startStateApplied)
+{
+    mLoadedParts.weather = mChecked.hasWeather ? mChecked.spec.weather : std::string();
+    mLoadedParts.ecology = mChecked.hasEcology ? mChecked.spec.ecology : std::string();
+    mLoadedParts.hydro = mChecked.hasHydro ? mChecked.spec.hydro : std::string();
+    mLoadedParts.startState = startStateApplied ? mChecked.spec.startState : std::string();
+}
+
 void BundleLoader::FailPartial(uint32_t step, const std::string& message)
 {
     mLastError = message;
-    mLoadedId = mPendingId;
+    mLoadedId = mTerrainOnly ? std::string() : mPendingId;
+    if (!mTerrainOnly) RecordLoadedParts(false);
     mState = BundleLoadState::Partial;
     mDegraded = true;
     ++mCounters.partials;
@@ -106,7 +142,8 @@ void BundleLoader::StepPrepare()
     mSkipped.clear();
     mAppliedParams = 0;
     mTerrainApplied = false;
-    mChecked = CheckBundle(*mSeams.files, mPendingId, *mSeams.registry, mSeams.kinds, mSeams.bundleFolder);
+    if (!mTerrainOnly)
+        mChecked = CheckBundle(*mSeams.files, mPendingId, *mSeams.registry, mSeams.kinds, mSeams.bundleFolder);
     for (const std::string& w : mChecked.warnings) Log(BundleLogLevel::Warning, w);
     if (!mChecked.ok)
     {
@@ -131,11 +168,13 @@ void BundleLoader::StepPrepare()
         return;
     }
     mSkipped = mPlan.skippedLabels;
+    mPendingTerrainSource = mChecked.spec.terrain.isPreset ? "preset:" + mChecked.spec.terrain.preset : mChecked.spec.terrain.baked;
     // CheckBundle already warned (and dropped the pack) when the participant was missing at check time.
     auto addDropped = [&](const std::string& path, bool has, const char* label)
     {
         if (!path.empty() && !has) mSkipped.push_back(label);
     };
+    if (mTerrainOnly) { mState = BundleLoadState::Snapshot; return; }
     addDropped(mChecked.spec.weather, mChecked.hasWeather, "weather");
     addDropped(mChecked.spec.ecology, mChecked.hasEcology, "ecology");
     addDropped(mChecked.spec.hydro, mChecked.hasHydro, "hydro");
@@ -193,6 +232,7 @@ void BundleLoader::StepTerrain()
     if (r == ITerrainLoadSignal::Result::Complete)
     {
         mRevision = mSeams.terrain->WorldRevision();
+        mTerrainSource = mPendingTerrainSource;
         mStepStart = mSeams.clock ? mSeams.clock() : 0.0;
         mState = BundleLoadState::Ready;
     }
@@ -212,6 +252,15 @@ void BundleLoader::StepReady()
     for (const HandOutEntry& e : mPlan.entries)
         if (IsParameter(e) && !e.participant->IsReady(mRevision))
             allReady = false;
+    if (mTerrainOnly)
+    {
+        // No parameter entries in the plan: the participants as they stand must catch up with the new terrain.
+        for (const Dia::Core::StringCRC& kind : { mSeams.kinds.weather, mSeams.kinds.ecology, mSeams.kinds.hydro })
+        {
+            IWorldAssetParticipant* p = mSeams.registry ? mSeams.registry->Find(kind) : nullptr;
+            if (p && !p->IsReady(mRevision)) allReady = false;
+        }
+    }
 
     if (allReady)
     {
@@ -225,6 +274,15 @@ void BundleLoader::StepReady()
 
 void BundleLoader::StepStartState()
 {
+    if (mTerrainOnly)
+    {
+        mLoadedId.clear();
+        mDegraded = false;
+        mLastError.clear();
+        mState = BundleLoadState::Done;
+        Log(BundleLogLevel::Info, "terrain loaded: " + mPendingId);
+        return;
+    }
     for (const HandOutEntry& e : mPlan.entries)
     {
         if (e.kind != mSeams.kinds.startState) continue;
@@ -237,6 +295,7 @@ void BundleLoader::StepStartState()
         ++mCounters.packsApplied;
     }
     mLoadedId = mPendingId;
+    RecordLoadedParts(mChecked.hasStartState && !mChecked.startStateDropped);
     mDegraded = false;
     mLastError.clear();
     mState = BundleLoadState::Done;

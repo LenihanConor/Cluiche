@@ -199,6 +199,18 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BakedWorlds.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -974,6 +986,24 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BakedWorlds.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestWorldPackCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>

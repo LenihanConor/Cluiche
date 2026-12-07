@@ -50,6 +50,7 @@ struct BundleLoaderSeams
     Draoi::HexWorld::AssetBundle::ParticipantRegistry* registry = nullptr;
     Draoi::HexWorld::AssetBundle::PartKinds kinds;
     std::string bundleFolder;
+    std::string bakedFolder = "WorldGen/Baked";   // terrain-only loads find baked worlds here
     int terrainTimeoutSeconds = 120;
     int readyTimeoutSeconds = 60;
     std::function<double()> clock;
@@ -68,6 +69,9 @@ public:
 
     // Refused ("a bundle is loading") while a load is in flight. A load while status is partial is allowed.
     bool RequestLoad(const std::string& bundleId, std::string& error);
+    // Synthetic terrain-only load of a baked world: the terrain and ready steps with the parameters as they are now
+    // (no pack, no start state). On success the loaded bundle id becomes empty. Same refusal as RequestLoad.
+    bool RequestTerrainOnlyLoad(const std::string& bakedId, std::string& error);
     void Update();
 
     BundleLoadState State() const { return mState; }
@@ -79,12 +83,19 @@ public:
     // "partial" while partial, otherwise the loaded bundle id (empty if none).
     std::string StatusText() const;
     const std::vector<std::string>& SkippedLabels() const { return mSkipped; }
+    // "baked:<path>" or "preset:<id>" of the terrain the last completed terrain step applied; empty before any.
+    const std::string& TerrainSource() const { return mTerrainSource; }
+    // Part paths of the last bundle that reached Done or Partial (a part that was skipped or not applied is empty).
+    struct LoadedParts { std::string weather, ecology, hydro, startState; };
+    const LoadedParts& Loaded() const { return mLoadedParts; }
+    bool TerrainOnly() const { return mTerrainOnly; }
     const BundleLoaderCounters& Counters() const { return mCounters; }
 
 private:
     using Json_t = Json::Value;
     struct Captured { Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* participant; Json_t value; };
 
+    void RecordLoadedParts(bool startStateApplied);
     void StepPrepare();
     void StepSnapshot();
     void StepApplyParameters();
@@ -115,6 +126,10 @@ private:
     bool mTerrainApplied = false;
     double mStepStart = 0.0;
     uint32_t mRevision = 0;
+    bool mTerrainOnly = false;
+    LoadedParts mLoadedParts;
+    std::string mPendingTerrainSource;
+    std::string mTerrainSource;
 };
 
 } // namespace CoW

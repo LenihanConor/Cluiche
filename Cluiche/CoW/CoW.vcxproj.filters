@@ -85,6 +85,9 @@
     <Filter Include="HexWorldAssetBundle">
       <UniqueIdentifier>{c06a2f40-8f42-477d-98f0-f4c031ce9b5a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW">
+      <UniqueIdentifier>{21c0a268-82f1-40aa-a822-1fe0fbd2695b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -327,6 +330,15 @@
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\RealSessionFiles.cpp">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\BakedWorlds.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\WorldBundleCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\RealBundleFileSource.cpp">
+      <Filter>CoW</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -689,6 +701,18 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\RealSessionFiles.h">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\BakedWorlds.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\WorldBundleCommands.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\RealBundleFileSource.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
+      <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
