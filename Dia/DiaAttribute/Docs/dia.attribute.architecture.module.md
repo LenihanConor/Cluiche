@@ -58,6 +58,11 @@ responsibilities:
     and cross-field constraints); applies override packs atomically; single value setting; reload from sidecar
     plus pack list; JSON export (full or diff pack format); deterministic FNV-1a-64 hash (schema-aware, excludes
     modifiers); non-copyable, non-movable lifetime (Load remembers non-owning IMapKeySource*, Reload reuses it)
+  - AssetEnvelope — generic envelope check and stable serialiser for non-parameter world-sim files
+    (bundles, start states, baked worlds); EnvelopeSpec defines schema (name, version, format);
+    EnvelopeStatus/EnvelopeResult encode validation outcomes; CheckEnvelope verifies envelope headers
+    and structure; EnvelopeLoads returns loaded envelope data; WriteEnvelope serialises with stable output;
+    SerialiseStable encodes payloads deterministically. Parameter files continue to use ParameterFile
   - ParamBinding<T> — template to bind C++ struct members to parameter file entries by name once per step;
     Resolve reports unbound parameters and entries with no binding; Snapshot copies resolved values (modifiers
     included) by index with zero allocations; template specializations for float, int32_t, bool; BindEnum and
@@ -104,6 +109,7 @@ public_api:
     - Dia/DiaAttribute/ParameterFile.h
     - Dia/DiaAttribute/ParamBinding.h
     - Dia/DiaAttribute/IMapKeySource.h
+    - Dia/DiaAttribute/AssetEnvelope.h
   namespaces:
     - Dia::Attribute
   entry_points:
@@ -114,6 +120,13 @@ public_api:
     - ParameterFile
     - ParamBinding<T>
     - IMapKeySource
+    - EnvelopeSpec
+    - EnvelopeStatus
+    - EnvelopeResult
+    - CheckEnvelope
+    - EnvelopeLoads
+    - WriteEnvelope
+    - SerialiseStable
 
 dependencies:
   required:
