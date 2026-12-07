@@ -107,7 +107,7 @@ namespace Dia
         {
             auto fail = [](const char* fmt, const char* a = "", const char* b = "")
             {
-                DIA_LOG_ERROR("DiaBgfx3D", fmt, a, b);
+                DIA_LOG_ERROR("BGFX", fmt, a, b);
                 return false;
             };
             if (json == nullptr)
