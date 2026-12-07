@@ -14,7 +14,7 @@ namespace Dia
             Stop();
             if (path == nullptr || path[0] == '\0')
             {
-                DIA_LOG_ERROR("DiaBgfx3D", "RenderPipelineReloader: no path to watch");
+                DIA_LOG_ERROR("BGFX", "RenderPipelineReloader: no path to watch");
                 return false;
             }
             mPipeline = &pipeline;
@@ -43,13 +43,13 @@ namespace Dia
                 return false;
             if (event == Dia::Core::FileWatchEvent::Deleted)
             {
-                DIA_LOG_WARNING("DiaBgfx3D", "RenderPipelineReloader: '%s' was deleted; keeping the current pipeline", mPath.c_str());
+                DIA_LOG_WARNING("BGFX", "RenderPipelineReloader: '%s' was deleted; keeping the current pipeline", mPath.c_str());
                 return false;
             }
             if (mPipeline->LoadFromFile(mPath.c_str()))
             {
                 ++mReloads;
-                DIA_LOG_INFO("DiaBgfx3D", "RenderPipelineReloader: reloaded '%s'", mPath.c_str());
+                DIA_LOG_INFO("BGFX", "RenderPipelineReloader: reloaded '%s'", mPath.c_str());
                 return true;
             }
             ++mFailedReloads;

@@ -73,6 +73,13 @@ namespace Dia
                 mMetricDynTexUpdates = gauge;
             }
 
+            // Observability (AC 8): gauge for bgfx.pipeline_passes (number of post passes run this frame).
+            // Canvas3D publishes the executed step count each StartFrame.
+            void SetPipelinePassesMetric(Dia::Observation::Metric::Gauge* gauge)
+            {
+                mMetricPipelinePasses = gauge;
+            }
+
             Dia::Observation::Health::HealthReporterBase& GetHealthReporter();
 
             // Redirects the scene views (bg-clear, mesh, debug3D, CellField) into the target.
@@ -123,7 +130,9 @@ namespace Dia
             Dia::Observation::Metric::Gauge* mMetricGpuMeshCount  = nullptr;
             Dia::Observation::Metric::Gauge* mMetricRenderTargetBytes = nullptr;
             Dia::Observation::Metric::Gauge* mMetricDynTexUpdates = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricPipelinePasses = nullptr;
             uint32_t mDynTexUpdatesThisFrame = 0;
+            uint32_t mPipelinePassesThisFrame = 0;
             bool mWarnedUnusableSceneTarget = false;
             bool mWarnedIncompleteViewOrder = false;
 

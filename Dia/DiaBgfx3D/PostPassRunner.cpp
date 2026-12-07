@@ -5,6 +5,8 @@
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Trace/DiaTrace.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
 
 namespace Dia
@@ -90,7 +92,7 @@ namespace Dia
                 if (!mWarned)
                 {
                     mWarned = true;
-                    DIA_LOG_ERROR("DiaBgfx3D", "PostPassRunner: %s; presenting the scene colour unchanged", what);
+                    DIA_LOG_ERROR("BGFX", "PostPassRunner: %s; presenting the scene colour unchanged", what);
                 }
                 return UINT16_MAX;
             };
@@ -134,6 +136,8 @@ namespace Dia
 
             for (size_t k = 0; k < plan.stepCount; ++k)
             {
+                DIA_PROFILE_SCOPE("bgfx.post_pass", Dia::Observation::Profile::Category::kDiaGraphics);
+
                 const PostStep& step = plan.steps[k];
                 Dia::Bgfx::ShaderProgram* prog = FindProgram(step.program);
 

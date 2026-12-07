@@ -180,6 +180,10 @@ Dia::ApplicationFlow::StartResult KernelModule::DoStart()
         mBgfxCanvas->SetRenderTargetBytesMetric(mMetricRenderTargetBytes);
         mBgfxCanvas->SetDynTexUpdateMetric(mMetricDynTexUpdates);
 
+        // Render pipeline observability (DiaBgfx3D Feature F AC 8): metric for post passes executed each frame.
+        mMetricPipelinePasses = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.pipeline_passes"));
+        mBgfxCanvas->SetPipelinePassesMetric(mMetricPipelinePasses);
+
         Dia::Observation::Health::HealthRegistry::Instance().Register(
             &mBgfxCanvas->GetHealthReporter());
 
@@ -266,6 +270,7 @@ Dia::ApplicationFlow::StopResult KernelModule::DoStop()
     mMetricActiveGamepads = nullptr;
     mMetricMeshDrawCalls  = nullptr;
     mMetricGpuMeshCount   = nullptr;
+    mMetricPipelinePasses = nullptr;
 
     DIA_LOG_INFO("Application", "KernelModule DoStop exit");
     return Dia::ApplicationFlow::StopResult::kDone;

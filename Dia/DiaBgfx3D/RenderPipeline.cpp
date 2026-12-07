@@ -85,13 +85,13 @@ namespace Dia
         {
             if (assetPath == nullptr || assetPath[0] == '\0')
             {
-                DIA_LOG_ERROR("DiaBgfx3D", "RenderPipeline: no pipeline file path given; keeping previous pipeline");
+                DIA_LOG_ERROR("BGFX", "RenderPipeline: no pipeline file path given; keeping previous pipeline");
                 return false;
             }
             FILE* f = fopen(assetPath, "rb");
             if (f == nullptr)
             {
-                DIA_LOG_ERROR("DiaBgfx3D", "RenderPipeline: cannot open '%s'; keeping previous pipeline", assetPath);
+                DIA_LOG_ERROR("BGFX", "RenderPipeline: cannot open '%s'; keeping previous pipeline", assetPath);
                 return false;
             }
             std::string text;
@@ -421,7 +421,7 @@ namespace Dia
             if (!mWarnedUnknown)
             {
                 mWarnedUnknown = true;
-                DIA_LOG_WARNING("DiaBgfx3D", "RenderPipeline: unknown layer '%s', falling back to opaque", layer.AsChar());
+                DIA_LOG_WARNING("BGFX", "RenderPipeline: unknown layer '%s', falling back to opaque", layer.AsChar());
             }
             const Dia::Core::StringCRC opaque(kOpaque);
             if (layer == opaque)

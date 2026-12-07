@@ -104,6 +104,7 @@ private:
     Dia::Observation::Metric::Gauge*     mMetricGpuMeshCount    = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricRenderTargetBytes = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricDynTexUpdates   = nullptr;
+    Dia::Observation::Metric::Gauge*     mMetricPipelinePasses  = nullptr;
 };
 
 } } // namespace Cluiche::AppFlow

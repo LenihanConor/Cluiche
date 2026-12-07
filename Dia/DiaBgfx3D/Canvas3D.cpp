@@ -146,14 +146,17 @@ namespace Dia
             }
         }
 
-        // AC 11: publish render target bytes and dyn tex updates, then reset the per-frame counter.
+        // AC 11, AC 8: publish render target bytes, dyn tex updates, and pipeline passes, then reset the per-frame counters.
         void Canvas3D::PublishFrameMetrics(const Dia::Bgfx::RenderTarget* effectiveTarget)
         {
             if (mMetricRenderTargetBytes)
                 mMetricRenderTargetBytes->Set(static_cast<double>(effectiveTarget ? effectiveTarget->ByteSize() : 0u));
             if (mMetricDynTexUpdates)
                 mMetricDynTexUpdates->Set(static_cast<double>(mDynTexUpdatesThisFrame));
+            if (mMetricPipelinePasses)
+                mMetricPipelinePasses->Set(static_cast<double>(mPipelinePassesThisFrame));
             mDynTexUpdatesThisFrame = 0;
+            mPipelinePassesThisFrame = 0;
         }
 
         // Present: blit the scene target colour onto the backbuffer on view 9. The full view order
@@ -180,6 +183,7 @@ namespace Dia
                 // ping-pong target is presented through the same blit.
                 uint16_t presentTexture = effectiveTarget->ColourTextureIdx();
                 const PostPlan plan = mRenderPipeline.BuildPostPlan(true, effectiveTarget->DepthTextureIdx() != UINT16_MAX);
+                mPipelinePassesThisFrame = static_cast<uint32_t>(plan.stepCount);
                 if (plan.stepCount > 0)
                 {
                     const uint16_t postOut = mPostRunner.Run(plan, *effectiveTarget, w, h, mRenderPipeline.GetSceneTargetConfig().hdr);
@@ -296,7 +300,7 @@ namespace Dia
                 || !mPostRunner.Init()
                 || !mPostRunner.RegisterProgram(Dia::Core::StringCRC("post/composite"), mPostCompositeProgram))
             {
-                DIA_LOG_WARNING("DiaBgfx3D", "Canvas3D::Init3DPrograms — failed to set up post passes; post passes will not run");
+                DIA_LOG_WARNING("BGFX", "Canvas3D::Init3DPrograms - failed to set up post passes; post passes will not run");
                 mHealthReporter.SetDegraded(Dia::Core::StringCRC("post_shader_load_failed"));
             }
             DIA_LOG_INFO("DiaBgfx3D", "Canvas3D::Init3DPrograms complete (backend=%s)", backend);
