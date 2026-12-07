@@ -1,0 +1,87 @@
+---
+schema: dia.module.v1
+module_id: cow.hexworldassetbundle
+name: HexWorldAssetBundleModule
+path: Cluiche/CoW/Modules/HexWorldAssetBundle
+parent_module_id: cow.root
+layer: cow
+status: active
+maturity: alpha
+version: "1.0"
+dependencies:
+  required:
+    - dia.core
+    - dia.application
+    - draoi.hexworldassetbundle
+  forbidden: []
+public_api:
+  headers:
+    - HexWorldAssetBundle/HexWorldAssetBundleModule.h
+    - HexWorldAssetBundle/HexWorldAssetBundleApi.h
+    - HexWorldAssetBundle/WorldAssetKinds.h
+    - HexWorldAssetBundle/AssetLocator.h
+    - HexWorldAssetBundle/LocatorBundleFileSource.h
+    - HexWorldAssetBundle/Testing/FakeAssetFileSystem.h
+  namespaces:
+    - CoW::HexWorldAssetBundle::
+  entry_points:
+    - HexWorldAssetBundleModule (DIA_MODULE with phases Init, Update, Shutdown)
+responsibilities:
+  - WorldAssetKinds: single source of truth for asset types (kind, folder, extension, format id, owner)
+  - AssetLocator: path resolution and containment validation; source-first fallback to world tree
+  - LocatorBundleFileSource: adapter bridging AssetLocator to Draoi BundleFileSource interface
+  - Module wiring: alias configuration, metrics registration, containment-rejection logging
+  - Runtime catalogue tolerance: format-id typed records (cow.weather_params, cow.world_bundle, etc.) load without error
+  - Consistency checking: catalogue records validated against kind table and deployed trees
+  - Testing doubles: FakeAssetFileSystem for seam-based unit tests
+non_responsibilities:
+  - Module classes, DIA_MODULE, processing-unit affinity (kept in HexWorldAssetBundleModule only)
+  - Catalogue edits; catalogue is read-only at runtime
+  - Game-specific asset naming or game logic
+---
+# HexWorldAssetBundleModule
+
+CoW module: application-layer bundle orchestrator and asset-file resolver. Bridges the Draoi HexWorldAssetBundle (spec, validation, participant registry) to the runtime. Specified in @docs/specs/applications/cow/systems/draoihexworldassetbundle/deploy-and-aliases.md.
+
+## AssetLocator
+
+Resolves asset file paths relative to `Global/` within two optional tree roots:
+- **Source root** (dev launches only, set via `--dev-alias source=<path>`): checked first, fallback to world
+- **World root** (deployed trees, alias `world` -> `./global/world`): fallback or only tree if no source
+
+Methods:
+- `Resolve(id: const Path&)` -> resolved absolute path or null
+- `Exists(id: const Path&)` -> bool (checked via Resolve)
+- `Read(id: const Path&)` -> file content or error
+- `List(extension: StringCRC)` -> records by id, source-preferred shadowing, origin tagged per record
+- `HasSource()` -> bool
+
+Rejects paths containing `..`, drive letters, leading separators, or empty paths without opening files. Separators normalised. Single Info log if both trees hold the same relative path with different byte sizes (source copy is used).
+
+## WorldAssetKinds
+
+Compile-time `constexpr` array: single registry of asset types. Each row:
+- **kind**: StringCRC identifier (e.g., `kWeatherParameters`)
+- **folder**: path under `Global/` (e.g., `Weather/Packs`)
+- **extension**: file suffix (e.g., `.weather.json`, `.schema.json`)
+- **format_id**: catalogue type field (e.g., `cow.weather_params`)
+- **owner**: enum Author (e.g., `Author::Game`, `Author::HandAuthoredTooling`)
+
+Lookup by format_id and by (folder, extension) pair. Extensions with longer suffixes (e.g., `.weather.json` vs `.json`) resolved by longest-suffix match.
+
+## LocatorBundleFileSource
+
+Implements Draoi `IBundleFileSource` interface. Wraps `AssetLocator` to load bundle spec files (`.cowworld` and sidecar `.json` files) during game init. All paths passed relative to `Global/`; locator enforces containment and source/world fallback transparently.
+
+## Deployment and Catalogue
+
+Records written by game systems carry tag `world`, scope `global`, and `author: game` to deploy to `global/world/<folder>/<file>`. **Future catalogue `prune` operations must skip records with `author: game`** to preserve hand-authored sidecars and system defaults in deployed builds.
+
+Records authored by tooling (e.g., `weather_parameters.schema.json`) carry `author: hand_authored_tooling` (or absent) and deploy to their category folder (e.g., `global/Weather/`).
+
+## Observability
+
+- **Channel**: `WAS`
+- **Info**: active alias set at module start; path-size-differ notices for source/world shadowing
+- **Warning**: path rejected by containment check
+- **Metrics**: reads by origin (source vs world), list operations, missing-asset misses
