@@ -33,6 +33,8 @@
     <ClInclude Include="PostPassRunner.h" />
     <ClInclude Include="RenderPipelineReloader.h" />
     <ClInclude Include="InstanceBuffer.h" />
+    <ClInclude Include="SpriteInstance.h" />
+    <ClInclude Include="SpriteInstanceRenderer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -47,6 +49,7 @@
     <ClCompile Include="PostPassRunner.cpp" />
     <ClCompile Include="RenderPipelineReloader.cpp" />
     <ClCompile Include="InstanceBuffer.cpp" />
+    <ClCompile Include="SpriteInstanceRenderer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

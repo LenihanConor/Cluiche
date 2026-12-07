@@ -2739,5 +2739,8 @@
     <ClCompile Include="DiaBgfx3D\TestInstanceBuffer.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestSpriteInstance.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
