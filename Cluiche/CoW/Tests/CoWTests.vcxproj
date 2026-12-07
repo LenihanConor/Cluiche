@@ -505,6 +505,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestSourceWriter.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueFile.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueUpsert.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueSafeWrite.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCoordinator.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

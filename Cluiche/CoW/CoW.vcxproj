@@ -118,6 +118,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\SourceWriter.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\SaveCommands.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\SaveCoordinator.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -257,6 +258,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\SourceWriter.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\SaveCommands.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\SaveCoordinator.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

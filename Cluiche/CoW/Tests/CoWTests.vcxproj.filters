@@ -76,6 +76,9 @@
     <Filter Include="HexWorldAssetBundle">
       <UniqueIdentifier>{a059cdcc-a8ea-4cec-9c14-ca586319f120}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules">
+      <UniqueIdentifier>{5c36ccfd-a548-43b8-be5f-97f8ecb9e355}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -1113,6 +1116,12 @@
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueUpsert.cpp">
       <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueSafeWrite.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCoordinator.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>
