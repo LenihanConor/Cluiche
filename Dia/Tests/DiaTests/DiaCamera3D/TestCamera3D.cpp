@@ -1,9 +1,12 @@
 #include <gtest/gtest.h>
+#include <cmath>
 
 #include <DiaCamera3D/Camera3D.h>
 #include <DiaCamera3D/ViewportTransform3D.h>
 #include <DiaMaths/Vector/Vector3D.h>
 #include <DiaMaths/Vector/Vector2D.h>
+#include <DiaMaths/Core/Angle.h>
+#include <DiaGraphics3D/Camera3D.h>
 
 using namespace Dia::Camera3D;
 
@@ -242,4 +245,99 @@ TEST(DiaCamera3D_ViewportTransform3D, OrthoCamera_ScreenToWorldRay_IsNormalised)
 
     const float mag = std::sqrt(dir.x*dir.x + dir.y*dir.y + dir.z*dir.z);
     EXPECT_NEAR(mag, 1.0f, 0.001f);
+}
+
+// ---------------------------------------------------------------------------
+// ViewportTransform3D from raw matrices (Graphics3D camera, heightfield axes)
+// ---------------------------------------------------------------------------
+
+namespace
+{
+    Dia::Graphics3D::Camera3D MakeTiltedCamera(bool ortho)
+    {
+        Dia::Graphics3D::Camera3D cam;
+        cam.SetView(Dia::Maths::Vector3D(50.0f, 110.0f, -60.0f), Dia::Maths::Vector3D(50.0f, 50.0f, 0.0f),
+                    Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+        if (ortho)
+            // Small extents on purpose: Matrix44::Inverse returns identity when |det| < 1e-4,
+            // which a large-extent ortho viewProj (e.g. 80x60 over 1000 depth) falls under.
+            cam.SetOrthographic(-4.0f, 4.0f, -3.0f, 3.0f, 60.0f, 100.0f);
+        else
+            cam.SetPerspective(Dia::Maths::Angle::FromDegrees(50.0f), 800.0f / 600.0f, 1.0f, 400.0f);
+        return cam;
+    }
+
+    // Intersect ray with plane z = 0.
+    bool HitPlane(const Dia::Maths::Vector3D& o, const Dia::Maths::Vector3D& d, Dia::Maths::Vector3D& out)
+    {
+        if (std::fabs(d.z) < 1e-6f) return false;
+        const float t = -o.z / d.z;
+        if (t < 0.0f) return false;
+        out = Dia::Maths::Vector3D(o.x + d.x * t, o.y + d.y * t, 0.0f);
+        return true;
+    }
+
+    void ExpectRoundTrip(bool ortho)
+    {
+        const Dia::Graphics3D::Camera3D cam = MakeTiltedCamera(ortho);
+        ViewportTransform3D vp(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+        for (float sy = 150.0f; sy <= 550.0f; sy += 100.0f)
+        {
+            for (float sx = 50.0f; sx <= 750.0f; sx += 100.0f)
+            {
+                Dia::Maths::Vector3D o, d, hit;
+                vp.ScreenToWorldRay(Dia::Maths::Vector2D(sx, sy), o, d);
+                ASSERT_TRUE(HitPlane(o, d, hit)) << sx << "," << sy;
+                Dia::Maths::Vector2D back;
+                ASSERT_TRUE(vp.WorldToScreen(hit, back));
+                EXPECT_NEAR(sx, back.x, 0.5f);
+                EXPECT_NEAR(sy, back.y, 0.5f);
+            }
+        }
+    }
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_ScreenCentreRayHitsLookAtTarget)
+{
+    const Dia::Graphics3D::Camera3D cam = MakeTiltedCamera(false);
+    ViewportTransform3D vp(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+    Dia::Maths::Vector3D o, d, hit;
+    vp.ScreenToWorldRay(Dia::Maths::Vector2D(400.0f, 300.0f), o, d);
+    ASSERT_TRUE(HitPlane(o, d, hit));
+    EXPECT_NEAR(50.0f, hit.x, 1e-3f);
+    EXPECT_NEAR(50.0f, hit.y, 1e-3f);
+    EXPECT_NEAR(0.0f, hit.z, 1e-3f);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_ScreenToWorldRay_OffCentreHitsExpectedPlanePoint)
+{
+    const Dia::Graphics3D::Camera3D cam = MakeTiltedCamera(false);
+    ViewportTransform3D vp(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+    // World point projected forward, then picked back through the ray.
+    const Dia::Maths::Vector3D world(62.0f, 47.0f, 0.0f);
+    Dia::Maths::Vector2D s;
+    ASSERT_TRUE(vp.WorldToScreen(world, s));
+    Dia::Maths::Vector3D o, d, hit;
+    vp.ScreenToWorldRay(s, o, d);
+    ASSERT_TRUE(HitPlane(o, d, hit));
+    EXPECT_NEAR(world.x, hit.x, 1e-3f);
+    EXPECT_NEAR(world.y, hit.y, 1e-3f);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_PerspectiveRoundTripUnderTilt)
+{
+    ExpectRoundTrip(false);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_OrthographicRoundTripUnderTilt)
+{
+    ExpectRoundTrip(true);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_PointBehindCamera_ReturnsFalse)
+{
+    const Dia::Graphics3D::Camera3D cam = MakeTiltedCamera(false);
+    ViewportTransform3D vp(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+    Dia::Maths::Vector2D s;
+    EXPECT_FALSE(vp.WorldToScreen(Dia::Maths::Vector3D(50.0f, 200.0f, -120.0f), s));
 }

@@ -41,6 +41,15 @@ namespace Dia::Camera3D
         }
     }
 
+    ViewportTransform3D::ViewportTransform3D(const Dia::Maths::Matrix44& view,
+                                             const Dia::Maths::Matrix44& projection,
+                                             Dia::Maths::Vector2D windowSize)
+        : mViewMatrix(view)
+        , mProjectionMatrix(projection)
+        , mWindowSize(windowSize)
+    {
+    }
+
     bool ViewportTransform3D::WorldToScreen(Dia::Maths::Vector3D world,
                                             Dia::Maths::Vector2D& outScreen) const
     {
