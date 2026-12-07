@@ -30,6 +30,8 @@ wrote to RenderTarget3D_probes.json:
   partial row, default flat-lit material, tilted camera):
     AC4/8 no clear-colour pixel at any probe point inside the field (no holes); chunk borders show no cracks (no clear
           pixel on or beside a border) and the colour step across a border is no larger than across a mid-chunk line
+    AC5   horizon camera 70 degrees from vertical, skirt on: no clear-colour pixel below the skirt's far edge; the same
+          view with the skirt off shows clear pixels there (negative control, so the check can fail)
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
 """
@@ -46,7 +48,7 @@ _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
          "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
          "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
-         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf")
+         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf", "RT3D_hf_horizon", "RT3D_hf_horizon_off")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -405,3 +407,26 @@ def test_heightfield_capture_is_not_the_clear_colour(dia_client, request):
     covered = sum(1 for y in range(0, img.height, 6) for x in range(0, img.width, 6)
                   if not _close(_px(img, (x, y)), clear, 8))
     assert covered > 300, covered
+
+
+def test_heightfield_horizon_skirt_never_shows_the_void(dia_client, request):
+    """Feature E AC5: tilted 70 degrees from vertical, nothing below the horizon region is the clear colour with the
+    skirt on; with the skirt off the same region does show it (negative control)."""
+    hf = _hf(_setup(dia_client, request))
+    assert hf["skirt_edge_y"] > hf["horizon_y"] >= 0, hf          # the skirt edge lies below the horizon line
+    assert hf["horizon_on_probes"] >= 200, hf
+    assert hf["horizon_on_clear"] == 0, hf
+    assert hf["horizon_off_probes"] == hf["horizon_on_probes"], hf
+    assert hf["horizon_off_clear"] > hf["horizon_off_probes"] // 10, hf   # the control actually sees the void
+
+
+def test_heightfield_horizon_captures_exist_and_differ(dia_client, request):
+    """Taste-check captures RT3D_hf_horizon.png (skirt on) and RT3D_hf_horizon_off.png exist and differ."""
+    p = _setup(dia_client, request)
+    on = _img(request, "RT3D_hf_horizon")
+    off = _img(request, "RT3D_hf_horizon_off")
+    sky = _px(on, (on.width // 2, 4))
+    differing = sum(1 for y in range(0, on.height, 6) for x in range(0, on.width, 6)
+                    if not _close(_px(on, (x, y)), _px(off, (x, y)), 8))
+    assert differing > 300, differing
+    assert _close(_px(off, (off.width // 2, 4)), sky, 8)           # sky is the clear colour in both

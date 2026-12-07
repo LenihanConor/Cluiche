@@ -73,7 +73,7 @@ void RenderTarget3DTestStageModule::OnUpdate(float /*deltaTime*/)
     {
         // Heightfield scene (Feature E): the render half draws the mesh into the opaque view; this half only
         // supplies the camera. No cube, no UI rectangle.
-        static_cast<Dia::Graphics3D::Mesh3DFrameData&>(mFrame).SetCamera(MakeHeightfieldSceneCamera(aspect));
+        static_cast<Dia::Graphics3D::Mesh3DFrameData&>(mFrame).SetCamera(look->heightfieldHorizon ? MakeHeightfieldHorizonCamera(aspect) : MakeHeightfieldSceneCamera(aspect));
         // SceneRenderModule only takes the 3D path (and so Canvas3D::ProcessFrame, which gives the opaque view this
         // camera) when the frame has at least one mesh draw. A zero-scale cube draws nothing.
         Dia::Graphics3D::Mesh3DDrawCommand none;

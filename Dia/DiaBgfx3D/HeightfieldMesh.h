@@ -181,12 +181,49 @@ namespace Dia
             float base[4];     // rgba
             float light[4];    // normalised direction toward the light xyz, ambient
             float shade[4];    // diffuse, 0, 0, 0
+            float flat[4];     // skirt mode: x = 1 -> the vertex shader skips the height texture and emits z = flat.y
+                               // (= -skirtHeight) with an up normal; 0 = sampled (terrain chunks)
         };
 
         // Packs one chunk's draw uniforms. The origin is gridX / gridY * step, extent from the table.
         HeightfieldUniformBlock BuildHeightfieldUniforms(const HeightfieldChunkTable& table, const HeightfieldChunk& chunk,
                                                          const HeightfieldHeightSource& source, float heightScale,
                                                          const HeightfieldMaterial& material);
+
+        // ---- Horizon skirt (CPU) ------------------------------------------------------------
+        //
+        // An optional flat frame around the heightfield rectangle so a tilted camera never sees the void
+        // beyond the field: the outer rectangle [-margin, extent + margin]^2 minus the field rectangle
+        // [0, extent], 4 quads = 8 triangles over 8 vertices. The inner edge lies exactly on the field
+        // edge (the field's last row/column is clamped to the extent), so there is no gap in plan view.
+        //
+        // The skirt is FLAT: it sits at ONE base height, HeightfieldMesh::SetSkirtHeight (world units,
+        // default 0, e.g. sea level), set per frame like the height scale. It is deliberately NOT displaced
+        // by the height texture's edge values (no clamp-to-edge extrusion): where the field edge is not at
+        // the base height the skirt and the terrain meet at the field edge with a vertical step, which a
+        // consumer hides with its own edge treatment or by keeping edge heights at the base height.
+        // It is drawn with the consumer's material (the default material when none) in the same opaque
+        // view, as ONE extra submit that does not count in the chunk count.
+
+        struct HeightfieldSkirtGeometry
+        {
+            float    positions[8][2];   // world xy: 0..3 outer corners, 4..7 field corners
+            uint16_t indices[24];
+            uint32_t vertexCount = 0;
+            uint32_t indexCount = 0;
+        };
+
+        // True when params.skirt is set and skirtMargin is positive and finite.
+        bool HeightfieldSkirtEnabled(const HeightfieldParams& params);
+
+        // Builds the frame (triangles wound like the chunk indices: the -Z face is front-facing). False
+        // with an empty `out` for margin <= 0, a non-finite margin or an invalid extent.
+        bool BuildHeightfieldSkirt(const HeightfieldExtent& extent, float margin, HeightfieldSkirtGeometry& out);
+
+        // Draw uniforms of the skirt: the vertices are world positions (chunk origin 0, extent clamp
+        // disabled), flat at z = -skirtHeight.
+        HeightfieldUniformBlock BuildHeightfieldSkirtUniforms(const HeightfieldChunkTable& table, const HeightfieldHeightSource& source,
+                                                              float heightScale, const HeightfieldMaterial& material, float skirtHeight);
 
         // ---- Draw argument handling (CPU) --------------------------------------------------
 
@@ -239,10 +276,18 @@ namespace Dia
             // a null array with count > 0 or any id >= ChunkCount() rejects the whole call (warning on
             // channel BGFX, RejectedDrawCount() incremented, nothing drawn). Also draws nothing, with one
             // warning, when the GPU is not ready, no built mesh / valid height source / view is set.
-            // drawSkirt is accepted but not drawn yet (skirt is a later task).
+            // The horizon skirt is submitted once more (not counted in the return value; LastSkirtDrawn())
+            // when drawSkirt is true and the build had params.skirt with a positive margin; with the same
+            // material program. count == 0 still draws the skirt (a fully culled field keeps its horizon).
             uint32_t Draw(const uint32_t* chunkIds, uint32_t count, const HeightfieldMaterial& material, bool drawSkirt);
             uint32_t RejectedDrawCount() const { return mRejectedDraws; }
             uint32_t LastChunksDrawn() const { return mLastChunksDrawn; }
+            bool     LastSkirtDrawn() const { return mLastSkirtDrawn; }
+
+            // World height of the flat skirt (sea level), default 0. Stores state only.
+            void  SetSkirtHeight(float worldHeight) { mSkirtHeight = worldHeight; }
+            float SkirtHeight() const { return mSkirtHeight; }
+            bool  HasSkirt() const { return mSkirtVertexHandle != 0xFFFF && mSkirtIndexHandle != 0xFFFF; }
 
             uint32_t ChunkCount() const { return mTable.chunkCount; }
             const HeightfieldChunkTable& Table() const { return mTable; }
@@ -258,7 +303,12 @@ namespace Dia
             uint32_t mShapeIndexCount[kHeightfieldShapeCount] = {};
 
             bool     mGpuReady = false;
-            uint16_t mUniform[5] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };            // params, chunk, base, light, shade (bgfx uniform idx)
+            uint16_t mUniform[6] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };    // params, chunk, base, light, shade, flat (bgfx uniform idx)
+            uint16_t mSkirtVertexHandle = 0xFFFF;
+            uint16_t mSkirtIndexHandle = 0xFFFF;
+            uint32_t mSkirtIndexCount = 0;
+            float    mSkirtHeight = 0.0f;
+            bool     mLastSkirtDrawn = false;
             uint16_t mSampler = 0xFFFF;
             Dia::Bgfx::ShaderProgram* mProgram = nullptr;   // owned built-in flat-lit program
             HeightfieldHeightSource mSource;

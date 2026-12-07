@@ -182,8 +182,43 @@ namespace Dia
                 return false;
             }
 
+            // Optional horizon skirt: 8 world-position vertices, 24 indices.
+            bgfx::VertexBufferHandle svb = BGFX_INVALID_HANDLE;
+            bgfx::IndexBufferHandle sib = BGFX_INVALID_HANDLE;
+            uint32_t skirtIndexCount = 0;
+            if (HeightfieldSkirtEnabled(params))
+            {
+                HeightfieldSkirtGeometry sg;
+                if (BuildHeightfieldSkirt(extent, params.skirtMargin, sg))
+                {
+                    const bgfx::Memory* svmem = bgfx::alloc(sg.vertexCount * 2 * sizeof(float));
+                    float* sv = reinterpret_cast<float*>(svmem->data);
+                    for (uint32_t k = 0; k < sg.vertexCount; ++k) { sv[k * 2] = sg.positions[k][0]; sv[k * 2 + 1] = sg.positions[k][1]; }
+                    const bgfx::Memory* simem = bgfx::alloc(sg.indexCount * sizeof(uint16_t));
+                    for (uint32_t k = 0; k < sg.indexCount; ++k) reinterpret_cast<uint16_t*>(simem->data)[k] = sg.indices[k];
+                    svb = bgfx::createVertexBuffer(svmem, layout);
+                    sib = bgfx::createIndexBuffer(simem);
+                    if (!bgfx::isValid(svb) || !bgfx::isValid(sib))
+                    {
+                        if (bgfx::isValid(svb)) bgfx::destroy(svb);
+                        if (bgfx::isValid(sib)) bgfx::destroy(sib);
+                        bgfx::destroy(vb);
+                        bgfx::destroy(ib);
+                        DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Build: skirt buffer creation failed; keeping the previous build");
+                        return false;
+                    }
+                    skirtIndexCount = sg.indexCount;
+                }
+            }
+
             ReleaseBuffers();
             mTable = table;
+            if (skirtIndexCount != 0)
+            {
+                mSkirtVertexHandle = svb.idx;
+                mSkirtIndexHandle = sib.idx;
+                mSkirtIndexCount = skirtIndexCount;
+            }
             mVertexHandle = vb.idx;
             mIndexHandle = ib.idx;
             for (uint32_t s = 0; s < kHeightfieldShapeCount; ++s)
@@ -210,8 +245,8 @@ namespace Dia
                 return false;
             }
             mProgram = program;
-            static const char* const kNames[5] = { "u_heightParams", "u_heightChunk", "u_heightBase", "u_heightLight", "u_heightShade" };
-            for (int i = 0; i < 5; ++i)
+            static const char* const kNames[6] = { "u_heightParams", "u_heightChunk", "u_heightBase", "u_heightLight", "u_heightShade", "u_heightFlat" };
+            for (int i = 0; i < 6; ++i)
                 mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
             mSampler = bgfx::createUniform("s_heightMap", bgfx::UniformType::Sampler).idx;
             mGpuReady = true;
@@ -239,11 +274,10 @@ namespace Dia
 
         uint32_t HeightfieldMesh::Draw(const uint32_t* chunkIds, uint32_t count, const HeightfieldMaterial& material, bool drawSkirt)
         {
-            (void)drawSkirt;   // the skirt is a later task
             mLastChunksDrawn = 0;
+            mLastSkirtDrawn = false;
             const HeightfieldDrawCheck check = CheckHeightfieldDraw(mTable, chunkIds, count);
-            if (check == HeightfieldDrawCheck::Empty) return 0;
-            if (check != HeightfieldDrawCheck::Ok)
+            if (check != HeightfieldDrawCheck::Ok && check != HeightfieldDrawCheck::Empty)
             {
                 ++mRejectedDraws;
                 DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Draw: rejected (%s, count %u, chunks %u); nothing drawn",
@@ -267,21 +301,36 @@ namespace Dia
 
             const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
             const uint32_t samplerFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;   // linear filtering (bgfx default)
-            for (uint32_t k = 0; k < count; ++k)
+            auto setUniforms = [this](const HeightfieldUniformBlock& u)
             {
-                const HeightfieldChunk& c = mTable.chunks[chunkIds[k]];
-                const HeightfieldUniformBlock u = BuildHeightfieldUniforms(mTable, c, mSource, mHeightScale, material);
                 bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.params);
                 bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.chunk);
                 bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.base);
                 bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.light);
                 bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.shade);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.flat);
+            };
+            for (uint32_t k = 0; k < count; ++k)
+            {
+                const HeightfieldChunk& c = mTable.chunks[chunkIds[k]];
+                setUniforms(BuildHeightfieldUniforms(mTable, c, mSource, mHeightScale, material));
                 bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ mSource.textureIdx }, samplerFlags);
                 bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mVertexHandle });
                 bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mIndexHandle }, mShapeIndexStart[c.shape], c.indexCount);
                 bgfx::setState(state);
                 bgfx::submit(mViewId, bgfx::ProgramHandle{ program->GetProgramHandle() });
                 ++mLastChunksDrawn;
+            }
+            if (drawSkirt && HasSkirt())
+            {
+                // Flat skirt: the same program, flat mode (heightfield.sh u_heightFlat), vertices are world xy.
+                setUniforms(BuildHeightfieldSkirtUniforms(mTable, mSource, mHeightScale, material, mSkirtHeight));
+                bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ mSource.textureIdx }, samplerFlags);
+                bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mSkirtVertexHandle });
+                bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mSkirtIndexHandle }, 0, mSkirtIndexCount);
+                bgfx::setState(state);
+                bgfx::submit(mViewId, bgfx::ProgramHandle{ program->GetProgramHandle() });
+                mLastSkirtDrawn = true;
             }
             return mLastChunksDrawn;
         }
@@ -300,6 +349,17 @@ namespace Dia
                 bgfx::destroy(h);
                 mIndexHandle = kInvalidHandle;
             }
+            if (mSkirtVertexHandle != kInvalidHandle)
+            {
+                bgfx::destroy(bgfx::VertexBufferHandle{ mSkirtVertexHandle });
+                mSkirtVertexHandle = kInvalidHandle;
+            }
+            if (mSkirtIndexHandle != kInvalidHandle)
+            {
+                bgfx::destroy(bgfx::IndexBufferHandle{ mSkirtIndexHandle });
+                mSkirtIndexHandle = kInvalidHandle;
+            }
+            mSkirtIndexCount = 0;
             mTable = HeightfieldChunkTable();
             for (uint32_t s = 0; s < kHeightfieldShapeCount; ++s) { mShapeIndexStart[s] = 0; mShapeIndexCount[s] = 0; }
         }
@@ -401,6 +461,57 @@ namespace Dia
             u.light[0] = lx; u.light[1] = ly; u.light[2] = lz;
             u.light[3] = material.ambient;
             u.shade[0] = material.diffuse;
+            return u;
+        }
+
+        bool HeightfieldSkirtEnabled(const HeightfieldParams& params)
+        {
+            return params.skirt && params.skirtMargin > 0.0f && std::isfinite(params.skirtMargin);
+        }
+
+        bool BuildHeightfieldSkirt(const HeightfieldExtent& extent, float margin, HeightfieldSkirtGeometry& out)
+        {
+            out = HeightfieldSkirtGeometry();
+            if (!(margin > 0.0f) || !std::isfinite(margin)) return false;
+            if (!(extent.extentX > 0.0f) || !(extent.extentY > 0.0f)) return false;
+            if (!std::isfinite(extent.extentX) || !std::isfinite(extent.extentY)) return false;
+
+            const float ex = extent.extentX, ey = extent.extentY;
+            const float pos[8][2] = {
+                { -margin, -margin }, { ex + margin, -margin }, { ex + margin, ey + margin }, { -margin, ey + margin },
+                { 0.0f, 0.0f }, { ex, 0.0f }, { ex, ey }, { 0.0f, ey } };
+            for (int v = 0; v < 8; ++v) { out.positions[v][0] = pos[v][0]; out.positions[v][1] = pos[v][1]; }
+            out.vertexCount = 8;
+
+            // One quad per side: outer a, outer b, inner b, inner a.
+            const uint16_t quads[4][4] = { { 0, 1, 5, 4 }, { 1, 2, 6, 5 }, { 2, 3, 7, 6 }, { 3, 0, 4, 7 } };
+            auto emit = [&out](uint16_t a, uint16_t b, uint16_t c)
+            {
+                const float cross = (out.positions[b][0] - out.positions[a][0]) * (out.positions[c][1] - out.positions[a][1])
+                                  - (out.positions[b][1] - out.positions[a][1]) * (out.positions[c][0] - out.positions[a][0]);
+                // Same convention as BuildHeightfieldIndices: the up (-Z) face has a negative cross z.
+                if (cross > 0.0f) { const uint16_t t = b; b = c; c = t; }
+                out.indices[out.indexCount++] = a; out.indices[out.indexCount++] = b; out.indices[out.indexCount++] = c;
+            };
+            for (int q = 0; q < 4; ++q)
+            {
+                emit(quads[q][0], quads[q][1], quads[q][2]);
+                emit(quads[q][0], quads[q][2], quads[q][3]);
+            }
+            return true;
+        }
+
+        HeightfieldUniformBlock BuildHeightfieldSkirtUniforms(const HeightfieldChunkTable& table, const HeightfieldHeightSource& source,
+                                                              float heightScale, const HeightfieldMaterial& material, float skirtHeight)
+        {
+            HeightfieldChunk none;   // gridX / gridY = 0
+            HeightfieldUniformBlock u = BuildHeightfieldUniforms(table, none, source, heightScale, material);
+            u.chunk[0] = 0.0f;
+            u.chunk[1] = 0.0f;
+            u.chunk[2] = 1.0e30f;   // the skirt vertices are world positions: never clamp them to the extent
+            u.chunk[3] = 1.0e30f;
+            u.flat[0] = 1.0f;
+            u.flat[1] = DisplacedHeight(1.0f, skirtHeight);
             return u;
         }
 

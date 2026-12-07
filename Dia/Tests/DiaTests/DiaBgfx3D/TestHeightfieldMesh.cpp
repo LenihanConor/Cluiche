@@ -10,6 +10,7 @@
 #include <DiaMaths/Vector/Vector4D.h>
 
 #include <cmath>
+#include <limits>
 #include <memory>
 
 using namespace Dia::Bgfx3D;
@@ -357,4 +358,164 @@ TEST(HeightfieldAxes, TopDownViewHasXRightYDown)
     float hx, hy, hz;
     ASSERT_TRUE(Project(cam, 50.0f, 50.0f, -10.0f, hx, hy, hz));
     EXPECT_LT(hz, cz);
+}
+
+// ---- Horizon skirt (Feature E task 3) ---------------------------------------------------
+
+namespace
+{
+    float SkirtTriCross(const HeightfieldSkirtGeometry& g, uint32_t t)
+    {
+        const float* a = g.positions[g.indices[t * 3 + 0]];
+        const float* b = g.positions[g.indices[t * 3 + 1]];
+        const float* c = g.positions[g.indices[t * 3 + 2]];
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    }
+
+    // Area of the intersection of triangle t with the axis-aligned rectangle [0,ex] x [0,ey], by sampling
+    // a fine grid of points inside the triangle's bounding box.
+    bool SkirtTriOverlapsField(const HeightfieldSkirtGeometry& g, uint32_t t, float ex, float ey)
+    {
+        const float* p[3] = { g.positions[g.indices[t * 3]], g.positions[g.indices[t * 3 + 1]], g.positions[g.indices[t * 3 + 2]] };
+        const int n = 40;
+        for (int j = 0; j <= n; ++j)
+            for (int i = 0; i + j <= n; ++i)
+            {
+                // Strictly interior barycentric samples.
+                const float u = (static_cast<float>(i) + 0.3f) / (n + 1.0f), v = (static_cast<float>(j) + 0.3f) / (n + 1.0f);
+                const float w = 1.0f - u - v;
+                if (w <= 0.0f) continue;
+                const float x = u * p[0][0] + v * p[1][0] + w * p[2][0];
+                const float y = u * p[0][1] + v * p[1][1] + w * p[2][1];
+                if (x > 1e-4f && x < ex - 1e-4f && y > 1e-4f && y < ey - 1e-4f) return true;
+            }
+        return false;
+    }
+}
+
+TEST(HeightfieldSkirt, EnabledOnlyWithSkirtFlagAndPositiveMargin)
+{
+    HeightfieldParams p;
+    EXPECT_TRUE(HeightfieldSkirtEnabled(p));
+    EXPECT_FLOAT_EQ(400.0f, p.skirtMargin);
+    p.skirt = false;
+    EXPECT_FALSE(HeightfieldSkirtEnabled(p));
+    p.skirt = true;
+    p.skirtMargin = 0.0f;
+    EXPECT_FALSE(HeightfieldSkirtEnabled(p));
+    p.skirtMargin = -5.0f;
+    EXPECT_FALSE(HeightfieldSkirtEnabled(p));
+    p.skirtMargin = std::numeric_limits<float>::infinity();
+    EXPECT_FALSE(HeightfieldSkirtEnabled(p));
+}
+
+TEST(HeightfieldSkirt, MarginZeroOrInvalidExtentYieldsNoGeometry)
+{
+    HeightfieldSkirtGeometry g;
+    EXPECT_FALSE(BuildHeightfieldSkirt(HeightfieldExtent{ 10.0f, 8.0f }, 0.0f, g));
+    EXPECT_EQ(0u, g.indexCount);
+    EXPECT_EQ(0u, g.vertexCount);
+    EXPECT_FALSE(BuildHeightfieldSkirt(HeightfieldExtent{ 10.0f, 8.0f }, -1.0f, g));
+    EXPECT_FALSE(BuildHeightfieldSkirt(HeightfieldExtent{ 0.0f, 8.0f }, 5.0f, g));
+    EXPECT_EQ(0u, g.indexCount);
+}
+
+TEST(HeightfieldSkirt, CoversTheMarginFrameExactly)
+{
+    const float ex = 157.0f, ey = 112.5f, m = 400.0f;
+    HeightfieldSkirtGeometry g;
+    ASSERT_TRUE(BuildHeightfieldSkirt(HeightfieldExtent{ ex, ey }, m, g));
+    ASSERT_EQ(24u, g.indexCount);
+    ASSERT_EQ(8u, g.vertexCount);
+    double area = 0.0;
+    for (uint32_t t = 0; t < g.indexCount / 3; ++t) area += std::fabs(SkirtTriCross(g, t)) * 0.5;
+    const double expected = (ex + 2.0 * m) * (ey + 2.0 * m) - static_cast<double>(ex) * ey;
+    EXPECT_NEAR(expected, area, expected * 1e-3);
+    // All vertices lie on the outer rectangle or the field rectangle.
+    for (uint32_t v = 0; v < g.vertexCount; ++v)
+    {
+        const float x = g.positions[v][0], y = g.positions[v][1];
+        const bool outer = (x == -m || x == ex + m) && (y == -m || y == ey + m);
+        const bool inner = (x == 0.0f || x == ex) && (y == 0.0f || y == ey);
+        EXPECT_TRUE(outer || inner) << v;
+    }
+}
+
+TEST(HeightfieldSkirt, NoTriangleOverlapsTheFieldInterior)
+{
+    const float ex = 24.0f, ey = 18.0f;
+    HeightfieldSkirtGeometry g;
+    ASSERT_TRUE(BuildHeightfieldSkirt(HeightfieldExtent{ ex, ey }, 30.0f, g));
+    for (uint32_t t = 0; t < g.indexCount / 3; ++t)
+        EXPECT_FALSE(SkirtTriOverlapsField(g, t, ex, ey)) << "triangle " << t;
+}
+
+TEST(HeightfieldSkirt, InnerEdgeLiesOnTheFieldEdgeWithoutGap)
+{
+    // Every edge of the field rectangle is an inner edge of exactly the triangles of one strip: check the four
+    // field corners are vertices, and the four field edges are each covered by triangle edges end to end.
+    const float ex = 24.0f, ey = 18.0f;
+    HeightfieldSkirtGeometry g;
+    ASSERT_TRUE(BuildHeightfieldSkirt(HeightfieldExtent{ ex, ey }, 30.0f, g));
+    const float corners[4][2] = { { 0, 0 }, { ex, 0 }, { ex, ey }, { 0, ey } };
+    for (const auto& c : corners)
+    {
+        bool found = false;
+        for (uint32_t v = 0; v < g.vertexCount; ++v)
+            if (g.positions[v][0] == c[0] && g.positions[v][1] == c[1]) found = true;
+        EXPECT_TRUE(found) << c[0] << "," << c[1];
+    }
+    // Each field-edge segment appears as an edge of some triangle (in either direction).
+    for (int e = 0; e < 4; ++e)
+    {
+        const float* a = corners[e];
+        const float* b = corners[(e + 1) % 4];
+        bool found = false;
+        for (uint32_t t = 0; t < g.indexCount / 3; ++t)
+            for (int k = 0; k < 3; ++k)
+            {
+                const float* p = g.positions[g.indices[t * 3 + k]];
+                const float* q = g.positions[g.indices[t * 3 + (k + 1) % 3]];
+                if ((p[0] == a[0] && p[1] == a[1] && q[0] == b[0] && q[1] == b[1]) ||
+                    (p[0] == b[0] && p[1] == b[1] && q[0] == a[0] && q[1] == a[1])) found = true;
+            }
+        EXPECT_TRUE(found) << "field edge " << e;
+    }
+}
+
+TEST(HeightfieldSkirt, EveryTriangleFacesUpLikeTheChunks)
+{
+    HeightfieldSkirtGeometry g;
+    ASSERT_TRUE(BuildHeightfieldSkirt(HeightfieldExtent{ 24.0f, 18.0f }, 30.0f, g));
+    // Same convention as HeightfieldIndices.EveryCellCoveredOnceAndFacesUp: crossZ < 0 is the -Z (up) face.
+    for (uint32_t t = 0; t < g.indexCount / 3; ++t)
+        EXPECT_LT(SkirtTriCross(g, t), 0.0f) << "triangle " << t;
+}
+
+TEST(HeightfieldSkirt, IndicesFitSixteenBitsAndReferenceValidVertices)
+{
+    HeightfieldSkirtGeometry g;
+    ASSERT_TRUE(BuildHeightfieldSkirt(HeightfieldExtent{ 24.0f, 18.0f }, 1.0e6f, g));
+    EXPECT_LE(g.vertexCount, 65536u);
+    for (uint32_t i = 0; i < g.indexCount; ++i) EXPECT_LT(g.indices[i], g.vertexCount);
+    EXPECT_EQ(0u, g.indexCount % 3u);
+}
+
+TEST(HeightfieldSkirt, UniformsAreFlatAtTheBaseHeightAndNeverClamp)
+{
+    std::unique_ptr<HeightfieldChunkTable> t = MakeTable(24.0f, 18.0f);
+    ASSERT_NE(nullptr, t.get());
+    HeightfieldHeightSource src;
+    src.textureIdx = 3; src.texW = 48; src.texH = 36; src.texelsPerUnit = 2.0f;
+    const HeightfieldUniformBlock u = BuildHeightfieldSkirtUniforms(*t, src, 2.0f, HeightfieldMaterial(), 5.0f);
+    EXPECT_FLOAT_EQ(1.0f, u.flat[0]);                   // flat mode on
+    EXPECT_FLOAT_EQ(-5.0f, u.flat[1]);                  // z = -skirtHeight (negative z is up)
+    EXPECT_FLOAT_EQ(0.0f, u.chunk[0]);                  // skirt vertices are world positions
+    EXPECT_FLOAT_EQ(0.0f, u.chunk[1]);
+    EXPECT_GT(u.chunk[2], 1.0e20f);                     // extent clamp never bites
+    EXPECT_GT(u.chunk[3], 1.0e20f);
+    EXPECT_FLOAT_EQ(2.0f, u.params[0]);
+    // Terrain chunk uniforms stay in sampled mode.
+    const HeightfieldUniformBlock c = BuildHeightfieldUniforms(*t, t->chunks[0], src, 2.0f, HeightfieldMaterial());
+    EXPECT_FLOAT_EQ(0.0f, c.flat[0]);
 }

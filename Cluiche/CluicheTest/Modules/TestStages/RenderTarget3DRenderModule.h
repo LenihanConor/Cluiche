@@ -65,6 +65,7 @@ private:
     bool   BeginHeightfield();
     void   DrawHeightfield();
     void   EvaluateHeightfield();
+    void   EvaluateHorizon(bool skirtOn);
     void   SetSprites(Dia::Bgfx3D::SpriteLayer layer, const Dia::Bgfx3D::SpriteInstance* inst, unsigned count);
     float  Ppu(float distance) const;
     Dia::Bgfx3D::SpriteInstance MakeSprite(float screenX, float footScreenY, float z, float sizePx, uint16_t cell,
@@ -116,8 +117,12 @@ private:
     uint32_t                            mHfTexW = 0, mHfTexH = 0;
     bool                                mHfReady = false;
     unsigned                            mHfStage = 0;           // 0 = settle, 1 = wait for the read
+    unsigned                            mHfScene = 0;           // 0 = default camera, 1 = horizon with skirt, 2 = horizon without skirt
+    int                                 mHfHorizonY = 0;        // screen row of the horizon line (horizon camera)
+    int                                 mHfSkirtEdgeY = 0;      // screen row of the skirt's far edge
     // Results (written to the probes file for the pytest).
     uint32_t mHfChunks = 0, mHfDrawn = 0, mHfInteriorPoints = 0, mHfInteriorClear = 0;
+    uint32_t mHfHorizonProbes[2] = {}, mHfHorizonClear[2] = {};   // [0] skirt on, [1] skirt off: probed pixels below the skirt edge / of them clear
     uint32_t mHfBorderPairs = 0, mHfBorderClear = 0, mHfBorderMaxDiff = 0, mHfInteriorPairs = 0, mHfInteriorMaxDiff = 0;
     RenderTarget3DResult            mResult;
 };

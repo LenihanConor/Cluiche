@@ -159,6 +159,7 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     // Every tick (not only on completion) so the stage sees altLook / phase changes.
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
     mResult.heightfieldScene = (mPhase == Phase::Heightfield);
+    mResult.heightfieldHorizon = (mPhase == Phase::Heightfield && mHfScene != 0);
     Publish();
     if (mPhase == Phase::Sprites)
         DrawSprites();
@@ -467,7 +468,9 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
             mReadBuf.assign(static_cast<size_t>(mStartW) * mStartH * 4u, 0);
             mTicket = mTarget->ReadColour(mReadBuf.data(), mReadBuf.size());
             if (mTicket == 0) { failCheck("heightfield: ReadColour returned 0"); FinishRun(); return; }
-            DIA_CAPTURE("RT3D_hf", "heightfield");
+            if (mHfScene == 0) { DIA_CAPTURE("RT3D_hf", "heightfield"); }
+            else if (mHfScene == 1) { DIA_CAPTURE("RT3D_hf_horizon", "heightfield horizon, skirt on"); }
+            else { DIA_CAPTURE("RT3D_hf_horizon_off", "heightfield horizon, skirt off"); }
             mHfStage = 1;
             mPhaseTicks = 0;
             return;
@@ -479,7 +482,17 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         }
         if (mPhaseTicks < kCaptureTicks)
             return;   // let the backbuffer capture finish
-        EvaluateHeightfield();
+        if (mHfScene == 0)
+            EvaluateHeightfield();
+        else
+            EvaluateHorizon(mHfScene == 1);
+        if (mHfScene < 2)
+        {
+            ++mHfScene;          // next sub-scene: horizon camera with the skirt, then without it
+            mHfStage = 0;
+            mPhaseTicks = 0;
+            return;
+        }
         FinishRun();
         return;
     }
@@ -1016,7 +1029,7 @@ void RenderTarget3DRenderModule::DrawHeightfield()
     mHf.SetView(HeightfieldViewForPipeline(mCanvas3D->GetRenderPipeline()));
     HeightfieldMaterial material;                 // the default flat-lit material, with a base colour that is not grey
     material.baseColour[0] = 0.9f; material.baseColour[1] = 0.55f; material.baseColour[2] = 0.2f;
-    mHfDrawn = mHf.Draw(ids, n, material, true);
+    mHfDrawn = mHf.Draw(ids, n, material, mHfScene == 1);   // scene 0 (no sky in view) keeps the clear-colour checks valid; scene 2 is the negative control
 }
 
 void RenderTarget3DRenderModule::EvaluateHeightfield()
@@ -1096,6 +1109,35 @@ void RenderTarget3DRenderModule::EvaluateHeightfield()
         mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff, mHfInteriorPairs, mHfInteriorMaxDiff);
 }
 
+// AC 5: with the horizon camera every pixel below the skirt's far edge (which lies below the horizon line) must be
+// terrain or skirt, never the clear colour; with the skirt off the same region must contain clear pixels, which
+// proves the check can fail.
+void RenderTarget3DRenderModule::EvaluateHorizon(bool skirtOn)
+{
+    using namespace Dia::Bgfx3D;
+    const float w = static_cast<float>(mStartW), h = static_cast<float>(mStartH);
+    const Dia::Graphics3D::Camera3D cam = MakeHeightfieldHorizonCamera(w / h);
+    const float cx = kHfExtentX * 0.5f;
+    float sx = 0.0f, sy = 0.0f;
+    ProjectToScreen(cam, cx, 1.0e5f, -kHfHorizonEyeHeight, w, h, sx, sy);   // a point at the eye's height, far away
+    mHfHorizonY = static_cast<int>(sy);
+    ProjectToScreen(cam, cx, kHfExtentY + HeightfieldParams().skirtMargin, 0.0f, w, h, sx, sy);   // skirt far edge
+    mHfSkirtEdgeY = static_cast<int>(sy + 0.5f);
+    const Rgba clear = Pixel(mReadBuf, mStartW / 2, 4);   // above the horizon: only the clear colour
+    const int idx = skirtOn ? 0 : 1;
+    uint32_t total = 0, clearCount = 0;
+    for (int y = mHfSkirtEdgeY + 3; y < static_cast<int>(mStartH) - 2; y += 4)
+        for (int x = static_cast<int>(mStartW) / 10; x < static_cast<int>(mStartW) * 9 / 10; x += 8)
+        {
+            ++total;
+            if (Near(Pixel(mReadBuf, x, y), clear, 8)) ++clearCount;
+        }
+    mHfHorizonProbes[idx] = total;
+    mHfHorizonClear[idx] = clearCount;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D heightfield horizon (skirt %s): horizonY=%d skirtEdgeY=%d probes=%u clear=%u skyRef(%u,%u,%u)",
+        skirtOn ? "on" : "off", mHfHorizonY, mHfSkirtEdgeY, total, clearCount, clear.r, clear.g, clear.b);
+}
+
 void RenderTarget3DRenderModule::AddProbe(const char* name, int x, int y)
 {
     SprProbe p = {};
@@ -1133,9 +1175,12 @@ void RenderTarget3DRenderModule::WriteProbes() const
         fprintf(f, "%s\n    \"%s\": [%d, %d, %u, %u, %u]", i ? "," : "", mProbes[i].name, mProbes[i].x, mProbes[i].y,
             mProbes[i].c.r, mProbes[i].c.g, mProbes[i].c.b);
     fprintf(f, "\n  },\n  \"heightfield\": {\"chunks\": %u, \"drawn\": %u, \"interior_points\": %u, \"interior_clear\": %u, "
-               "\"border_pairs\": %u, \"border_clear\": %u, \"border_max_diff\": %u, \"interior_pairs\": %u, \"interior_max_diff\": %u}\n}\n",
+               "\"border_pairs\": %u, \"border_clear\": %u, \"border_max_diff\": %u, \"interior_pairs\": %u, \"interior_max_diff\": %u, "
+               "\"horizon_y\": %d, \"skirt_edge_y\": %d, \"horizon_on_probes\": %u, \"horizon_on_clear\": %u, "
+               "\"horizon_off_probes\": %u, \"horizon_off_clear\": %u}\n}\n",
         mHfChunks, mHfDrawn, mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff,
-        mHfInteriorPairs, mHfInteriorMaxDiff);
+        mHfInteriorPairs, mHfInteriorMaxDiff, mHfHorizonY, mHfSkirtEdgeY, mHfHorizonProbes[0], mHfHorizonClear[0],
+        mHfHorizonProbes[1], mHfHorizonClear[1]);
     fclose(f);
 }
 

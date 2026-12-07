@@ -2,6 +2,7 @@
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Core/Angle.h>
 #include <DiaMaths/Vector/Vector3D.h>
+#include <cmath>
 #include <cstdint>
 
 namespace CluicheTest {
@@ -28,6 +29,9 @@ struct RenderTarget3DResult
     // camera (MakeHeightfieldSceneCamera) and no meshes, because the heightfield is drawn by the render
     // half into the opaque view, which Canvas3D gives the frame's camera.
     bool     heightfieldScene = false;
+    // Render -> sim request (only with heightfieldScene): use the horizon camera (MakeHeightfieldHorizonCamera,
+    // tilted 70 degrees from vertical towards the horizon) instead of the default heightfield camera.
+    bool     heightfieldHorizon = false;
 };
 
 // Heightfield scene (Feature E task 2), shared by the sim half (camera) and the render half (mesh,
@@ -46,6 +50,26 @@ inline Dia::Graphics3D::Camera3D MakeHeightfieldSceneCamera(float aspect)
     Dia::Graphics3D::Camera3D camera;
     camera.SetView(Dia::Maths::Vector3D(kHfExtentX * 0.5f, kHfExtentY * 0.5f + 14.0f, -22.0f),
                    Dia::Maths::Vector3D(kHfExtentX * 0.5f, kHfExtentY * 0.5f, 0.0f),
+                   Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
+    return camera;
+}
+
+// Horizon view (Feature E task 3, AC 5): the eye is north of the field and above it, looking towards +y with
+// the view direction 70 degrees from straight down (z positive is down), so the near part of the screen is the
+// field, the far part the skirt, and the horizon sits in the upper part: everything below the skirt's far edge
+// must be the field or the skirt. Vertical fov 60 (ProjectToScreen assumes it).
+constexpr float kHfHorizonEyeHeight = 12.0f;
+constexpr float kHfHorizonEyeY = -4.0f;
+constexpr float kHfHorizonTiltDeg = 70.0f;
+
+inline Dia::Graphics3D::Camera3D MakeHeightfieldHorizonCamera(float aspect)
+{
+    const float tilt = kHfHorizonTiltDeg * 3.14159265358979f / 180.0f;
+    const float ex = kHfExtentX * 0.5f, ey = kHfHorizonEyeY;
+    Dia::Graphics3D::Camera3D camera;
+    camera.SetView(Dia::Maths::Vector3D(ex, ey, -kHfHorizonEyeHeight),
+                   Dia::Maths::Vector3D(ex, ey + 10.0f * std::sin(tilt), -kHfHorizonEyeHeight + 10.0f * std::cos(tilt)),
                    Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
     camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
     return camera;
