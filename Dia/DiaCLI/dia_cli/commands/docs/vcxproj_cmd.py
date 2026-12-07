@@ -8,7 +8,7 @@ from pathlib import Path
 import click
 
 from dia_cli.utils.repo_root import find_repo_root
-from dia_cli.utils.vcxproj_edit import edit_project_file
+from dia_cli.utils.vcxproj_edit import edit_project_file, find_nested_items, project_files, repair_nested_items
 
 
 def _already_present(text: str, filename: str) -> bool:
@@ -164,3 +164,33 @@ def vcxproj_add(project: str, file_path: str, filter_name: str, dry_run: bool) -
             click.echo(f"  filters: entry added (filter: {filter_name or 'root'})")
     else:
         click.echo(f"[dia docs] {file_path} already present in {project} — no changes.")
+
+
+@click.command("vcxproj-repair")
+@click.option("--apply", "apply_", is_flag=True, default=False, help="Write the repairs (default: report only).")
+def vcxproj_repair(apply_: bool) -> None:
+    """Find (and with --apply, repair) items nested inside other items in every
+    tracked .vcxproj / .vcxproj.filters. Exits 1 when nested items remain."""
+    repo_root = find_repo_root(__file__)
+    remaining = 0
+    for path in project_files(repo_root):
+        text = path.read_bytes().decode("utf-8")
+        nested = find_nested_items(text)
+        if not nested:
+            continue
+        rel = path.relative_to(repo_root).as_posix()
+        if apply_:
+            fixed = repair_nested_items(text)
+            left = find_nested_items(fixed)
+            if left:
+                click.echo(f"  FAIL  {rel}: {len(left)} nested item(s) remain after repair")
+                remaining += len(left)
+                continue
+            path.write_bytes(fixed.encode("utf-8"))
+            click.echo(f"  FIXED {rel}: {len(nested)} nested item(s)")
+        else:
+            click.echo(f"  NESTED {rel}: {len(nested)} item(s), e.g. {nested[0]}")
+            remaining += len(nested)
+    if remaining:
+        raise SystemExit(1)
+    click.echo("[dia docs] No nested project items.")

@@ -98,3 +98,101 @@ def edit_project_file(path: Path, items: Sequence[tuple]) -> None:
     text = path.read_bytes().decode("utf-8")  # keeps a BOM as U+FEFF
     new_text = insert_items(text, items)
     path.write_bytes(new_text.encode("utf-8"))
+
+
+# --- nested-item detection and repair -------------------------------------
+# A past insertion bug (see module docstring) left items nested inside other
+# items: the new item landed between a multi-line item's first line and its
+# <Filter>. The damage is a pure insertion, so open/close tags still pair up by
+# a stack, and the repair is to hoist every nested item out to just after its
+# parent.
+
+_ITEM_OPEN = re.compile(r'^\s*<(\w+)\s+Include="[^"]*"[^>]*?(/?)>\s*$')
+_ITEM_CLOSE = re.compile(r"^\s*</(\w+)>\s*$")
+
+
+def find_nested_items(text: str) -> List[str]:
+    """``Include`` values of items that sit inside another item instead of
+    directly under an ``<ItemGroup>``. Raises ``click.ClickException`` when the
+    text is not well-formed XML."""
+    try:
+        root = ET.fromstring(text.lstrip("﻿").encode("utf-8"))
+    except ET.ParseError as exc:
+        raise click.ClickException(f"Not well-formed XML ({exc}).")
+    nested: List[str] = []
+    for group in root:
+        if _local(group.tag) != "ItemGroup":
+            continue
+        for item in group:
+            for child in item.iter():
+                if child is not item and child.get("Include") is not None:
+                    nested.append(child.get("Include"))
+    return nested
+
+
+class _Node:
+    def __init__(self, open_line: str, tag: str):
+        self.open_line = open_line
+        self.tag = tag
+        self.own: List[str] = []
+        self.close_line = ""
+        self.children: List["_Node"] = []
+
+
+def _emit(node: _Node, out: List[str]) -> None:
+    out.append(node.open_line)
+    if not isinstance(node, _Leaf):
+        out.extend(node.own)
+        out.append(node.close_line)
+    for child in node.children:
+        _emit(child, out)
+
+
+def repair_nested_items(text: str) -> str:
+    """Hoist items nested inside other items to follow their parent. Only the
+    line order changes; every other byte (BOM, newline style) is kept."""
+    out: List[str] = []
+    stack: List[_Node] = []
+    for line in text.splitlines(keepends=True):
+        m_open = _ITEM_OPEN.match(line)
+        m_close = _ITEM_CLOSE.match(line)
+        if m_open:
+            if m_open.group(2) == "/":  # self-closing: complete as it stands
+                _attach(_Leaf(line), stack, out)
+            else:
+                stack.append(_Node(line, m_open.group(1)))
+        elif m_close and stack and stack[-1].tag == m_close.group(1):
+            node = stack.pop()
+            node.close_line = line
+            _attach(node, stack, out)
+        elif stack:
+            stack[-1].own.append(line)
+        else:
+            out.append(line)
+    if stack:
+        raise click.ClickException("Unbalanced item tags; cannot repair.")
+    return "".join(out)
+
+
+class _Leaf(_Node):
+    def __init__(self, line: str):
+        super().__init__(line, "")
+
+
+def _attach(node: _Node, stack: List[_Node], out: List[str]) -> None:
+    if stack:
+        stack[-1].children.append(node)
+    elif isinstance(node, _Leaf):
+        out.append(node.open_line)
+    else:
+        _emit(node, out)
+
+
+def project_files(repo_root: Path) -> List[Path]:
+    """Every tracked .vcxproj / .vcxproj.filters under the repo."""
+    import subprocess
+    res = subprocess.run(
+        ["git", "ls-files", "*.vcxproj", "*.vcxproj.filters"],
+        cwd=repo_root, capture_output=True, text=True, check=True,
+    )
+    return [repo_root / p for p in res.stdout.split() if (repo_root / p).exists()]

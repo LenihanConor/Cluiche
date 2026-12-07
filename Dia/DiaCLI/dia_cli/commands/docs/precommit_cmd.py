@@ -155,6 +155,23 @@ def _check_vcxproj_sync(repo_root: Path, files: List[Path]) -> List[str]:
     return missing
 
 
+def _check_nested_project_items(files: List[Path]) -> List[str]:
+    """Changed .vcxproj / .vcxproj.filters files must have no item nested in another item."""
+    from dia_cli.utils.vcxproj_edit import find_nested_items
+    problems: List[str] = []
+    for f in files:
+        if not f.name.endswith((".vcxproj", ".vcxproj.filters")) or not f.exists():
+            continue
+        try:
+            nested = find_nested_items(f.read_bytes().decode("utf-8"))
+        except (click.ClickException, UnicodeDecodeError) as exc:
+            problems.append(f"{f.name}: {getattr(exc, 'message', exc)}")
+            continue
+        if nested:
+            problems.append(f"{f.name}: {len(nested)} nested item(s), e.g. {nested[0]} (run `dia docs vcxproj-repair --apply`)")
+    return problems
+
+
 def _check_manifests(repo_root: Path, files: List[Path]) -> List[str]:
     errors: List[str] = []
     manifest_files = [
@@ -353,6 +370,15 @@ def precommit(scope: str, staged: bool) -> None:
         errors += len(vcx_missing)
     else:
         click.echo("  OK    vcxproj sync")
+
+    nested_problems = _check_nested_project_items(files)
+    if nested_problems:
+        click.echo("  FAIL  vcxproj structure:")
+        for m in nested_problems:
+            click.echo(f"        {m}")
+        errors += len(nested_problems)
+    else:
+        click.echo("  OK    vcxproj structure")
 
     # Check 3: Manifest validity
     manifest_errors = _check_manifests(repo_root, files)

@@ -1453,18 +1453,36 @@
     </ClCompile>
     <ClCompile Include="pch.cpp" />
     <ClCompile Include="ApplicationFlow\TestPUTiming.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
     <ClCompile Include="ApplicationFlow\TestStreamTelemetry.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
     <ClCompile Include="Integration\TestLiveConnectionPluginBase.cpp">
+      <Filter>Integration</Filter>
+    </ClCompile>
     <ClCompile Include="Editor\TestEditorActionRegistry.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
     <ClCompile Include="Editor\TestEditorActionQueue.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
     <ClCompile Include="DiaEntityInspector\TestControllers.cpp">
+      <Filter>DiaEntityInspector</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAssetRuntimeInspector\TestDiaAssetRuntimeInspectorExhaustive.cpp">
+      <Filter>DiaAssetRuntimeInspector</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSceneEditor\TestSceneEditorNewActions.cpp">
+      <Filter>DiaSceneEditor</Filter>
+    </ClCompile>
     <ClCompile Include="DiaApplicationFlowEditor\TestAppFlowEditorRegistryActions.cpp">
+    <!-- DiaMesh3D -->
+      <Filter>DiaApplicationFlowEditor</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\Cluiche\CluicheEditor\Plugins\DiaChatPlugin\ChatPanelBridge.cpp">
       <Filter>DiaChatPlugin</Filter>
     </ClCompile>
-    <!-- DiaMesh3D -->
     <ClCompile Include="DiaMesh3D\TestMesh3DAsset.cpp">
       <Filter>DiaMesh3D</Filter>
     </ClCompile>
@@ -1484,12 +1502,26 @@
       <Filter>DiaMesh3D</Filter>
     </ClCompile>
     <ClCompile Include="DiaMesh3D\TestMesh3DAssetHandler.cpp">
+      <Filter>DiaMesh3D</Filter>
+    </ClCompile>
     <ClCompile Include="RigidBody2D\TestGravitySettle.cpp">
+      <Filter>RigidBody2D</Filter>
+    </ClCompile>
     <ClCompile Include="RigidBody2D\TestCircleVsPolyContact.cpp">
+      <Filter>RigidBody2D</Filter>
+    </ClCompile>
     <ClCompile Include="RigidBody2D\\TestRestingContact.cpp">
+      <Filter>RigidBody2D</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBgfx\TestShaderProgram.cpp">
+      <Filter>DiaBgfx</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBgfx3D\TestMeshRenderer.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBgfx3D\TestMeshPassLighting.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
     <ClCompile Include="DiaLighting3D\TestLightPathBehaviour3D.cpp">
       <Filter>DiaLighting3D</Filter>
     </ClCompile>
@@ -1497,13 +1529,17 @@
       <Filter>DiaLighting3D</Filter>
     </ClCompile>
     <ClCompile Include="DiaLighting3D\TestLightPathArcDrawer.cpp">
+    <!-- DiaRules -->
+    <!-- DiaUtilityAI -->
+    <!-- DiaHTN -->
+      <Filter>DiaLighting3D</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAIBudget\TestAIBudgetScheduler.cpp">
       <Filter>DiaAIBudget</Filter>
     </ClCompile>
     <ClCompile Include="DiaAIBudget\TestAIBudgetSchedulerExtended.cpp">
       <Filter>DiaAIBudget</Filter>
     </ClCompile>
-    <!-- DiaRules -->
     <ClCompile Include="DiaRules\TestRuleActionRegistry.cpp">
       <Filter>DiaRules</Filter>
     </ClCompile>
@@ -1516,7 +1552,6 @@
     <ClCompile Include="DiaRules\TestRulesTestHelpers.cpp">
       <Filter>DiaRules</Filter>
     </ClCompile>
-    <!-- DiaUtilityAI -->
     <ClCompile Include="DiaUtilityAI\TestResponseCurve.cpp">
       <Filter>DiaUtilityAI</Filter>
     </ClCompile>
@@ -1547,7 +1582,6 @@
     <ClCompile Include="DiaUtilityAI\TestUtilityIntegration.cpp">
       <Filter>DiaUtilityAI</Filter>
     </ClCompile>
-    <!-- DiaHTN -->
     <ClCompile Include="DiaHTN\TestOperatorRegistry.cpp">
       <Filter>DiaHTN</Filter>
     </ClCompile>
@@ -1567,18 +1601,24 @@
       <Filter>DiaHTN</Filter>
     </ClCompile>
     <ClCompile Include="DiaBlackboard\TestBlackboard.cpp">
+      <Filter>DiaBlackboard</Filter>
+    </ClCompile>
     <ClCompile Include="CluicheGameBaseline\TestBlackboardInspectorSource.cpp">
       <Filter>CluicheGameBaseline</Filter>
     </ClCompile>
     <ClCompile Include="DiaPathfinding\TestPathfindingGolden.cpp">
+      <Filter>DiaPathfinding</Filter>
+    </ClCompile>
     <ClCompile Include="DiaPathfinding\TestPathfindingBoundary.cpp">
+    <!-- DiaSteering -->
+      <Filter>DiaPathfinding</Filter>
+    </ClCompile>
     <ClCompile Include="DiaHTN\TestRuleActionBridge.cpp">
+      <Filter>DiaHTN</Filter>
+    </ClCompile>
     <ClCompile Include="DiaHTN\TestHTNIntegration.cpp">
       <Filter>DiaHTN</Filter>
     </ClCompile>
-      <Filter>DiaHTN</Filter>
-    </ClCompile>
-    <!-- DiaSteering -->
     <ClCompile Include="DiaSteering\TestSteeringBehaviours.cpp">
       <Filter>DiaSteering</Filter>
     </ClCompile>
@@ -1586,18 +1626,25 @@
       <Filter>DiaSteering</Filter>
     </ClCompile>
     <ClCompile Include="DiaSteering\TestSteeringSystem.cpp">
+      <Filter>DiaSteering</Filter>
+    </ClCompile>
     <ClCompile Include="DiaScalarField\TestScalarFieldVisualDebugger.cpp">
+    <!-- DiaEconomy -->
+    <!-- DiaAttribute -->
+    <!-- DiaEntitySpawner -->
+    <!-- DiaMessageBus -->
+    <!-- DiaObjective -->
+      <Filter>DiaScalarField</Filter>
+    </ClCompile>
     <ClCompile Include="DiaScalarField\TestDiaScalarFieldAdapter.cpp">
       <Filter>DiaScalarField</Filter>
     </ClCompile>
-    <!-- DiaEconomy -->
     <ClCompile Include="DiaEconomy\TestDiaEconomy.cpp">
       <Filter>DiaEconomy</Filter>
     </ClCompile>
     <ClCompile Include="DiaEconomy\EconomyBusAdapterTests.cpp">
       <Filter>DiaEconomy</Filter>
     </ClCompile>
-    <!-- DiaAttribute -->
     <ClCompile Include="DiaAttribute\TestDiaAttributeCore.cpp">
       <Filter>DiaAttribute</Filter>
     </ClCompile>
@@ -1613,15 +1660,12 @@
     <ClCompile Include="DiaAttribute\TestDiaAttributeSaveSerialization.cpp">
       <Filter>DiaAttribute</Filter>
     </ClCompile>
-    <!-- DiaEntitySpawner -->
-    <!-- DiaMessageBus -->
     <ClCompile Include="DiaMessageBus\EntityRouterRegistrationTest.cpp">
       <Filter>DiaMessageBus</Filter>
     </ClCompile>
     <ClCompile Include="DiaMessageBus\TestBusHealthReporter.cpp">
       <Filter>DiaMessageBus</Filter>
     </ClCompile>
-    <!-- DiaObjective -->
     <ClCompile Include="DiaObjective\TestObjectiveSet.cpp">
       <Filter>DiaObjective</Filter>
     </ClCompile>
@@ -1641,98 +1685,122 @@
       <Filter>DiaObjective</Filter>
     </ClCompile>
     <ClCompile Include="DiaObjective\TestObjectiveSetStress.cpp">
+      <Filter>DiaObjective</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveLoadContext.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveManifest.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveManager.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveGameMigration.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveManagerAsync.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveManagerEvents.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSlotManager.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSaveGame\TestSaveRegistry.cpp">
+      <Filter>DiaSaveGame</Filter>
+    </ClCompile>
     <ClCompile Include="DiaVisualDebugger\\TestDiaDebugDomainRegistry.cpp">
+      <Filter>DiaVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaRigidBody2DVisualDebugger\TestRigidBody2DDebugDomain.cpp">
+      <Filter>DiaRigidBody2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaSoftBody2DVisualDebugger\TestSoftBody2DDebugDomain.cpp">
+      <Filter>DiaSoftBody2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAnimation2DVisualDebugger\TestAnimation2DDebugDomain.cpp">
+      <Filter>DiaAnimation2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaRig2DVisualDebugger\TestRig2DDebugDomain.cpp">
+      <Filter>DiaRig2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaIK2DVisualDebugger\TestIK2DDebugDomain.cpp">
+      <Filter>DiaIK2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaUtilityAIVisualDebugger\TestUtilityAIDebugDomain.cpp">
+      <Filter>DiaRulesVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaStateMachineVisualDebugger\TestStateMachineVisualDebugger.cpp">
+      <Filter>DiaBlackboardVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBlackboardVisualDebugger\TestBlackboardVisualDebugger.cpp">
+      <Filter>DiaStateMachineVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAIBudgetVisualDebugger\TestAIBudgetVisualDebugger.cpp">
       <Filter>DiaAIBudgetVisualDebugger</Filter>
     </ClCompile>
     <ClCompile Include="DiaRulesVisualDebugger\TestRulesVisualDebugger.cpp">
+      <Filter>DiaUtilityAIVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAssetRuntimeVisualDebugger\TestAssetRuntimeDebugDomain.cpp">
+      <Filter>DiaAssetRuntimeVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaGeometry2DVisualDebugger\TestGeometry2DDebugDomain.cpp">
+      <Filter>DiaGeometry2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaScene2DVisualDebugger\TestScene2DDebugDomain.cpp">
+      <Filter>DiaScene2DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaMesh3DVisualDebugger\TestMesh3DDebugDomain.cpp">
+      <Filter>DiaMesh3DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaLighting3DVisualDebugger\TestLighting3DDebugDomain.cpp">
+      <Filter>DiaLighting3DVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaVisualDebugger\TestCoord2DDebugDomain.cpp">
+      <Filter>DiaVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaVisualDebugger\TestCoord3DDebugDomain.cpp">
       <Filter>DiaVisualDebugger</Filter>
     </ClCompile>
-      <Filter>DiaVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaLighting3DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaMesh3DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaScene2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaGeometry2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaAssetRuntimeVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaUtilityAIVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaStateMachineVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaBlackboardVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaRulesVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaIK2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaRig2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaAnimation2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaSoftBody2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaRigidBody2DVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaSaveGame</Filter>
-    </ClCompile>
-      <Filter>DiaObjective</Filter>
-    </ClCompile>
     <ClCompile Include="DiaMailboxVisualDebugger\TestMailboxVisualDebugger.cpp">
+      <Filter>DiaMailboxVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICallout\CalloutEmitTests.cpp">
+      <Filter>DiaAICallout</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICallout\CalloutQueryTests.cpp">
+      <Filter>DiaAICallout</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICallout\CalloutClaimReleaseTests.cpp">
+      <Filter>DiaAICallout</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICallout\CalloutTTLTests.cpp">
+      <Filter>DiaAICallout</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICallout\CalloutObserverBusAdapterTests.cpp">
+      <Filter>DiaAICallout</Filter>
+    </ClCompile>
     <ClCompile Include="DiaAICalloutVisualDebugger\TestCalloutRegistryDebugger.cpp">
+      <Filter>DiaAICalloutVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBehaviourTree\TestEventListener.cpp">
+      <Filter>DiaBehaviourTree</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBehaviourTree\TestBehaviourTreeSystem.cpp">
+      <Filter>DiaBehaviourTree</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBehaviourTree\TestTestHelpers.cpp">
+      <Filter>DiaBehaviourTree</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBehaviourTree\TestExhaustive.cpp">
+      <Filter>DiaBehaviourTree</Filter>
+    </ClCompile>
     <ClCompile Include="DiaBehaviourTreeVisualDebugger\TestBehaviourTreeVisualDebugger.cpp">
+      <Filter>DiaBehaviourTreeVisualDebugger</Filter>
+    </ClCompile>
     <ClCompile Include="DiaGridVisibility\TestGridVisibilitySystem.cpp">
       <Filter>DiaGridVisibility</Filter>
     </ClCompile>
@@ -1741,74 +1809,6 @@
     </ClCompile>
     <ClCompile Include="DiaGridVisibility\TestGridVisibilityExhaustive.cpp">
       <Filter>DiaGridVisibility</Filter>
-    </ClCompile>
-      <Filter>DiaBehaviourTreeVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaBehaviourTree</Filter>
-    </ClCompile>
-      <Filter>DiaBehaviourTree</Filter>
-    </ClCompile>
-      <Filter>DiaBehaviourTree</Filter>
-    </ClCompile>
-      <Filter>DiaBehaviourTree</Filter>
-    </ClCompile>
-      <Filter>DiaAICalloutVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaAICallout</Filter>
-    </ClCompile>
-      <Filter>DiaAICallout</Filter>
-    </ClCompile>
-      <Filter>DiaAICallout</Filter>
-    </ClCompile>
-      <Filter>DiaAICallout</Filter>
-    </ClCompile>
-      <Filter>DiaAICallout</Filter>
-    </ClCompile>
-      <Filter>DiaMailboxVisualDebugger</Filter>
-    </ClCompile>
-      <Filter>DiaScalarField</Filter>
-    </ClCompile>
-      <Filter>DiaSteering</Filter>
-    </ClCompile>
-      <Filter>DiaPathfinding</Filter>
-    </ClCompile>
-      <Filter>DiaPathfinding</Filter>
-    </ClCompile>
-      <Filter>DiaBlackboard</Filter>
-    </ClCompile>
-      <Filter>DiaLighting3D</Filter>
-    </ClCompile>
-      <Filter>DiaBgfx3D</Filter>
-    </ClCompile>
-      <Filter>DiaBgfx3D</Filter>
-    </ClCompile>
-      <Filter>DiaBgfx</Filter>
-    </ClCompile>
-      <Filter>RigidBody2D</Filter>
-    </ClCompile>
-      <Filter>RigidBody2D</Filter>
-    </ClCompile>
-      <Filter>RigidBody2D</Filter>
-    </ClCompile>
-      <Filter>DiaMesh3D</Filter>
-    </ClCompile>
-      <Filter>DiaApplicationFlowEditor</Filter>
-    </ClCompile>
-      <Filter>DiaSceneEditor</Filter>
-    </ClCompile>
-      <Filter>DiaAssetRuntimeInspector</Filter>
-    </ClCompile>
-      <Filter>DiaEntityInspector</Filter>
-    </ClCompile>
-      <Filter>Editor</Filter>
-    </ClCompile>
-      <Filter>Editor</Filter>
-    </ClCompile>
-      <Filter>Integration</Filter>
-    </ClCompile>
-      <Filter>ApplicationFlow</Filter>
-    </ClCompile>
-      <Filter>ApplicationFlow</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

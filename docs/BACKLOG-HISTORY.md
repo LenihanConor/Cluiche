@@ -241,6 +241,8 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | diatestsuites | [spec](specs/) | 2026-12-05 | Marked done by `dia docs spec-done` |
 | Dia | **DiaTestSuites** (split GoogleTests into per-layer exes) | 2026-12-05 | Done 2026-12-05: four per-layer exes (DiaTests, DraoiTests, CoWTests, CluicheTests), --layer and filter routing, test.* arch rules, 19,366 tests |
 | Draoi | **Tests: Draoi-owned datasets (DraoiTests independent of CoW)** | 2026-12-05 | Done: 4 features, 33 test files moved to DraoiTests, boundary guard in `dia check arch`, loader format ids renamed `cow.*` to `draoi.*`, coastal_storm/drought presets fixed |
+| Dia | **DiaCLI hygiene: repair nested `.vcxproj.filters` items** | 2026-12-07 | Done 2026-12-07: 189 nested items repaired in 11 filters files; dia docs vcxproj-repair + precommit structure check added |
+| Dia | **DiaCLI: fix stale `test_test_scaffold_draoi.py`** | 2026-12-07 | Done 2026-12-07: test now covers the DraoiTests suite layout plus the legacy fallback |
 
 ---
 

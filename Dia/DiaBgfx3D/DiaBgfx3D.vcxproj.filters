@@ -14,9 +14,9 @@
       <Filter>Renderers</Filter>
     </ClInclude>
     <ClInclude Include="Renderers\ShadowRenderer.h">
-    <ClInclude Include="MeshPassLighting.h" />
       <Filter>Renderers</Filter>
     </ClInclude>
+    <ClInclude Include="MeshPassLighting.h" />
     <ClInclude Include="SceneTargetRouting.h" />
     <ClInclude Include="SceneTargetPresent.h" />
     <ClInclude Include="RenderPipeline.h" />
