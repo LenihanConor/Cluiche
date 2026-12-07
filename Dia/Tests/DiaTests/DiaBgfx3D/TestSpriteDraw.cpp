@@ -57,6 +57,8 @@ TEST(SpriteDraw, UniformBlockMatchesShaderContract)
     EXPECT_FLOAT_EQ(0.0f, u.worldUp[0]);
     EXPECT_FLOAT_EQ(1.0f, u.worldUp[1]);
     EXPECT_FLOAT_EQ(0.0f, u.worldUp[2]);
+    EXPECT_FLOAT_EQ(s.groundDepthBias, u.worldUp[3]);
+    EXPECT_FLOAT_EQ(0.05f, SpriteStyle().groundDepthBias);
     EXPECT_FLOAT_EQ(7.0f, u.sway0[0]);
     EXPECT_FLOAT_EQ(2.0f, u.sway0[1]);
     EXPECT_FLOAT_EQ(0.1f, u.sway0[2]);

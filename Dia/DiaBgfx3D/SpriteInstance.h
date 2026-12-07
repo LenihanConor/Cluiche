@@ -17,7 +17,7 @@ namespace Dia
         constexpr uint16_t kSpriteFlagRigid          = 1u << 0; // no sway
         constexpr uint16_t kSpriteFlagFlipX          = 1u << 1;
         constexpr uint16_t kSpriteFlagUsePaletteTable = 1u << 2; // primary is a palette-table index
-        constexpr uint16_t kSpriteFlagGroundAligned  = 1u << 3; // later task
+        constexpr uint16_t kSpriteFlagGroundAligned  = 1u << 3; // flat on the xz ground plane, centred on the foot, never sways
         constexpr uint16_t kSpriteFlagDirectColour   = 1u << 4; // later task
 
         // Sway tuning, passed to SpriteInstanceRenderer::Draw only for sets that sway (vegetation).

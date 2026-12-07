@@ -20,6 +20,8 @@ wrote to RenderTarget3D_probes.json:
     AC5/6 mask regions render primary/secondary/accent/ink within 2/255; two palettes give the same silhouette
     AC9   translucent alpha 0.5 = mean with what is behind, writes no depth (a farther cutout drawn after is not hidden)
     AC10  rigid instance identical between two times, flexible one moves
+    AC17  groundAligned decals, top-down camera: circle cell of diameter `scale`, quarter-turned square (phaseSeed),
+          not hidden on a 4 degree slope at the default bias (scene H) while bias 0 hides the far side (scene I)
     (AC7 tilt/upright stays covered by the CPU reference only.)
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
@@ -36,7 +38,8 @@ _STAGE = "RenderTarget3DTestStage"
 _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
          "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
-         "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2")
+         "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
+         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -290,6 +293,39 @@ def test_sprite_rigid_still_flexible_moves(dia_client, request):
     n = p["sprite_numbers"]
     assert n["e_rigid_max_delta"] <= 2, n
     assert n["e_flex_diff_pixels"] > 500, n
+
+
+def test_sprite_ground_aligned_flat_circle_and_rotated_square(dia_client, request):
+    """AC17: a groundAligned decal over a flat plane covers a circle of diameter `scale` centred on the foot."""
+    p = _setup(dia_client, request)
+    n = p["sprite_numbers"]
+    exp = n["g_expected_px"]
+    assert exp > 80, n
+    clear = _sp(p, "g_clear")
+    assert abs(n["g_width_px"] - exp) <= 8 and abs(n["g_height_px"] - exp) <= 8, n      # circle diameter == scale
+    assert _close(_sp(p, "g_circle_centre"), _PAL1[0], 3), _sp(p, "g_circle_centre")
+    assert _close(_sp(p, "g_circle_corner"), clear, 3), _sp(p, "g_circle_corner")        # square corner is outside the circle
+    assert _close(_sp(p, "g_circle_outside"), clear, 3), _sp(p, "g_circle_outside")
+    # Quarter turn (phaseSeed 0.25): square of side `scale` centred on the foot, quadrants rotated.
+    assert abs(n["g_square_width_px"] - exp) <= 8 and abs(n["g_square_height_px"] - exp) <= 8, n
+    assert _close(_sp(p, "g_sq_ru"), _PAL1[2], 3), ("accent", _sp(p, "g_sq_ru"))
+    assert _close(_sp(p, "g_sq_lu"), _PAL1[0], 3), ("primary", _sp(p, "g_sq_lu"))
+    assert _close(_sp(p, "g_sq_ld"), _PAL1[1], 3), ("secondary", _sp(p, "g_sq_ld"))
+    assert _close(_sp(p, "g_sq_rd"), _INK, 3), ("ink", _sp(p, "g_sq_rd"))
+    assert _close(_sp(p, "g_sq_outside"), clear, 3), _sp(p, "g_sq_outside")
+
+
+def test_sprite_ground_aligned_not_hidden_on_gentle_slope(dia_client, request):
+    """AC17: on a 4 degree slope the decal shows on both sides of its centre at the default bias; with bias 0 it does not."""
+    p = _setup(dia_client, request)
+    decal, terrain = (0, 160, 255), _BEHIND
+    for k in ("h_up", "h_down", "h_centre"):
+        assert _close(_sp(p, k), decal, 3), (k, _sp(p, k))
+    assert _close(_sp(p, "h_terrain"), terrain, 3), _sp(p, "h_terrain")
+    # Negative control: without the bias the half of the decal that is behind the slope is hidden by it.
+    hidden = [k for k in ("i_up", "i_down") if _close(_sp(p, k), terrain, 3)]
+    assert hidden, (_sp(p, "i_up"), _sp(p, "i_down"))
+    assert _close(_sp(p, "i_terrain"), terrain, 3)
 
 
 def test_sprite_captures_match_target_readback(dia_client, request):

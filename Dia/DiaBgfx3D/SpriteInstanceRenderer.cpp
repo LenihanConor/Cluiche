@@ -35,6 +35,7 @@ namespace Dia
                 u.camUp[c]    = basis.up[c];
             }
             u.worldUp[1] = 1.0f;
+            u.worldUp[3] = s.groundDepthBias;
 
             u.sway0[0] = timeSeconds;
             u.sway1[3] = s.uprightBlend;

@@ -14,6 +14,7 @@
 #include <DiaObservation/Capture/DiaCapture.h>
 #include <DiaObservation/Log/DiaLog.h>
 
+#include <cmath>
 #include <cstdio>
 #include <algorithm>
 #include <cstdlib>
@@ -49,7 +50,50 @@ namespace {
     constexpr uint32_t kPalette2[3] = { Rgb(10, 255, 10), Rgb(255, 10, 255), Rgb(255, 255, 10) };
     constexpr uint32_t kKPrimary = Rgb(20, 60, 250), kTPrimary = Rgb(250, 40, 20);
     constexpr uint32_t kSolidPrimary = Rgb(255, 255, 255);
-    const char* const kSprTags[] = { "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2" };
+    const char* const kSprTags[] = { "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
+                                     "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i" };
+
+    // Ground-aligned scenes (G flat, H gentle slope with the default bias, I the same slope with bias 0).
+    constexpr uint16_t kCellCircle = 3;                      // solid circle of diameter = cell size (red mask)
+    constexpr float    kGroundCamHeight = 10.0f;             // top-down camera at (0, height, 0)
+    constexpr float    kGroundSlopeDeg = 4.0f;               // camera tilt off vertical = slope of the stand-in terrain
+    constexpr float    kGroundX = 6.0f;                      // decals sit left of the cube (world +x is screen left)
+    constexpr float    kGroundTerrainSide = 4.0f;            // stand-in terrain quad side, world units
+    constexpr float    kPi = 3.14159265f;
+
+    Dia::Graphics3D::Camera3D MakeGroundCamera(float tiltDeg, float aspect)
+    {
+        Dia::Graphics3D::Camera3D camera;
+        const float tz = -kGroundCamHeight * std::tan(tiltDeg * kPi / 180.0f);
+        camera.SetView(Dia::Maths::Vector3D(0.0f, kGroundCamHeight, 0.0f), Dia::Maths::Vector3D(0.0f, 0.0f, tz), Dia::Maths::Vector3D(0.0f, 0.0f, 1.0f));
+        camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
+        return camera;
+    }
+
+    // World point -> pixel (the view is right-handed: view-space forward is -z).
+    void ProjectToScreen(const Dia::Graphics3D::Camera3D& cam, float wx, float wy, float wz, float w, float h, float& sx, float& sy)
+    {
+        const auto& m = cam.view.m;
+        const float vx = m[0][0] * wx + m[0][1] * wy + m[0][2] * wz + m[0][3];
+        const float vy = m[1][0] * wx + m[1][1] * wy + m[1][2] * wz + m[1][3];
+        const float vz = m[2][0] * wx + m[2][1] * wy + m[2][2] * wz + m[2][3];
+        const float f = (h * 0.5f) / 0.57735027f;
+        sx = w * 0.5f + vx / -vz * f;
+        sy = h * 0.5f - vy / -vz * f;
+    }
+
+    Dia::Bgfx3D::SpriteInstance MakeGroundSprite(float x, float z, float scale, uint16_t cell, float phaseSeed, uint32_t primary,
+                                                 uint32_t secondary, uint32_t accent)
+    {
+        Dia::Bgfx3D::SpriteInstance i = {};
+        i.x = x; i.y = 0.0f; i.z = z;
+        i.scale = scale;
+        i.atlasIndex = cell;
+        i.flags = Dia::Bgfx3D::kSpriteFlagGroundAligned;
+        i.phaseSeed = phaseSeed;
+        i.primary = primary; i.secondary = secondary; i.accent = accent;
+        return i;
+    }
 
     std::string RunDirPath(const char* name)
     {
@@ -407,6 +451,12 @@ void RenderTarget3DRenderModule::FinishRun()
         mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("translucent"));
         mLayersSwapped = false;
     }
+    if (mDecalSwapped && mCanvas3D)
+    {
+        mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("decal"));
+        mDecalSwapped = false;
+    }
+    mSprTopDown = false;
     WriteProbes();
     mResult.finished = true;
     DIA_LOG_INFO("CluicheTest",
@@ -471,8 +521,9 @@ bool RenderTarget3DRenderModule::BeginSprites()
             if (left) put(16 + x, y, 255, 0, 0, 255); else put(16 + x, y, 0, 0, 0, 0);
             // cell 2: solid red mask
             put(32 + x, y, 255, 0, 0, 255);
-            // cell 3: transparent (spare)
-            put(48 + x, y, 0, 0, 0, 0);
+            // cell 3: solid circle of diameter 16 (red mask), transparent outside
+            const float cdx = static_cast<float>(x) + 0.5f - 8.0f, cdy = static_cast<float>(y) + 0.5f - 8.0f;
+            if (cdx * cdx + cdy * cdy <= 64.0f) put(48 + x, y, 255, 0, 0, 255); else put(48 + x, y, 0, 0, 0, 0);
         }
     }
     if (!mAtlas.CreateFromRgba8(px.data(), desc))
@@ -498,8 +549,15 @@ void RenderTarget3DRenderModule::DrawSprites()
     if (!mSpritesReady)
         return;
     Dia::Graphics3D::Camera3D camera;
-    camera.SetView(Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f), Dia::Maths::Vector3D(0.0f, 0.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f));
-    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), static_cast<float>(mStartW) / static_cast<float>(mStartH), 0.1f, 1000.0f);
+    if (mSprTopDown)
+    {
+        camera = MakeGroundCamera(mSprTiltDeg, static_cast<float>(mStartW) / static_cast<float>(mStartH));
+    }
+    else
+    {
+        camera.SetView(Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f), Dia::Maths::Vector3D(0.0f, 0.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f));
+        camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), static_cast<float>(mStartW) / static_cast<float>(mStartH), 0.1f, 1000.0f);
+    }
 
     const Dia::Bgfx3D::RenderPipeline& pipeline = mCanvas3D->GetRenderPipeline();
     const Dia::Bgfx3D::SpriteDrawViews views = Dia::Bgfx3D::MakeSpriteDrawViews(pipeline, mStartW, mStartH);
@@ -515,9 +573,57 @@ void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
     mSprSway = SwayParams();
     mSprTime = 0.0f;
     SetSprites(SpriteLayer::Translucent, nullptr, 0);
+    SetSprites(SpriteLayer::Decal, nullptr, 0);
+    if (mDecalSwapped)
+    {
+        mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("decal"));
+        mDecalSwapped = false;
+    }
+    mSprTopDown = (s == SprScene::G || s == SprScene::H || s == SprScene::I);
+    mSprTiltDeg = 0.0f;
 
     switch (s)
     {
+    case SprScene::G:
+    case SprScene::H:
+    case SprScene::I:
+    {
+        // Ground-aligned decals (AC 17), top-down camera. G: flat plane, a circle cell (diameter = scale) and a
+        // palette-quadrant square turned a quarter by phaseSeed. H/I: a gentle slope (camera tilted off vertical)
+        // whose terrain stand-in is a camera-facing cutout quad (uprightBlend 0) holding the decal centre; the cutout
+        // layer is drawn before the decal layer, as terrain in the opaque layer would be. H uses the default bias,
+        // I bias 0 (negative control: the far side of the decal must then be hidden).
+        mSprStyle.uprightBlend = 0.0f;
+        mSprTiltDeg = (s == SprScene::G) ? 0.0f : kGroundSlopeDeg;
+        const Dia::Graphics3D::Camera3D cam = MakeGroundCamera(mSprTiltDeg, static_cast<float>(mStartW) / static_cast<float>(mStartH));
+        if (s == SprScene::G)
+        {
+            SetSprites(SpriteLayer::Cutout, nullptr, 0);
+            const SpriteInstance set[] = {
+                MakeGroundSprite(kGroundX, 1.0f, 2.0f, kCellCircle, 0.0f, kPalette1[0], 0, 0),
+                MakeGroundSprite(kGroundX, -2.0f, 2.0f, kCellQuadrants, 0.25f, kPalette1[0], kPalette1[1], kPalette1[2]),
+            };
+            SetSprites(SpriteLayer::Decal, set, 2);
+        }
+        else
+        {
+            if (s == SprScene::I)
+                mSprStyle.groundDepthBias = 0.0f;
+            const SpriteCameraBasis b = CameraBasisFromView(cam.view);
+            const float half = kGroundTerrainSide * 0.5f;
+            SpriteInstance terrain = {};
+            terrain.x = kGroundX - b.up[0] * half; terrain.y = -b.up[1] * half; terrain.z = 0.5f - b.up[2] * half;
+            terrain.scale = kGroundTerrainSide;
+            terrain.atlasIndex = kCellSolid;
+            terrain.primary = kBehindPrimary;
+            const SpriteInstance decal = MakeGroundSprite(kGroundX, 0.5f, 1.0f, kCellCircle, 0.0f, kF3Primary, 0, 0);
+            SetSprites(SpriteLayer::Cutout, &terrain, 1);
+            SetSprites(SpriteLayer::Decal, &decal, 1);
+            mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("decal"));
+            mDecalSwapped = true;
+        }
+        break;
+    }
     case SprScene::A:
     {
         // F1/F2 share a footprint left of centre: F1 (front, half transparent) is drawn first, F2 (farther,
@@ -669,6 +775,66 @@ void RenderTarget3DRenderModule::EvaluateSpriteScene(SprScene s)
         }
         break;
     }
+    case SprScene::G:
+    {
+        const Dia::Graphics3D::Camera3D cam = MakeGroundCamera(0.0f, static_cast<float>(mStartW) / static_cast<float>(mStartH));
+        const float w = static_cast<float>(mStartW), h = static_cast<float>(mStartH);
+        float cxs, cys, sxs, sys;
+        ProjectToScreen(cam, kGroundX, 0.0f, 1.0f, w, h, cxs, cys);    // circle centre
+        ProjectToScreen(cam, kGroundX, 0.0f, -2.0f, w, h, sxs, sys);   // square centre
+        const float ppu = Ppu(kGroundCamHeight);
+        const int d = static_cast<int>(2.0f * ppu + 0.5f);              // scale 2 world units, in pixels
+        const int ccx = static_cast<int>(cxs + 0.5f), ccy = static_cast<int>(cys + 0.5f);
+        const int scx = static_cast<int>(sxs + 0.5f), scy = static_cast<int>(sys + 0.5f);
+        const Rgba clear = Pixel(mReadBuf, mStartW - kClearProbeDx, cy);
+        auto covered = [&](int x, int y) {
+            const Rgba p = Pixel(mReadBuf, x, y);
+            return std::abs(int(p.r) - int(clear.r)) + std::abs(int(p.g) - int(clear.g)) + std::abs(int(p.b) - int(clear.b)) > 60;
+        };
+        // Extent of the covered run through (x0,y0) along x (horizontal) or y.
+        auto extent = [&](int x0, int y0, bool horizontal) {
+            int lo = 0, hi = -1;
+            for (int k = -d * 3 / 4; k <= d * 3 / 4; ++k)   // stays clear of the neighbouring decal
+            {
+                if (!covered(horizontal ? x0 + k : x0, horizontal ? y0 : y0 + k)) continue;
+                if (hi < lo) lo = k;
+                hi = k;
+            }
+            return hi < lo ? 0u : static_cast<uint32_t>(hi - lo + 1);
+        };
+        mGExpectedPx = static_cast<uint32_t>(d);
+        mGWidthPx = extent(ccx, ccy, true);
+        mGHeightPx = extent(ccx, ccy, false);
+        mGSquareWidthPx = extent(scx, scy, true);
+        mGSquareHeightPx = extent(scx, scy, false);
+        AddProbe("g_clear", mStartW - kClearProbeDx, cy);
+        AddProbe("g_circle_centre", ccx, ccy);
+        AddProbe("g_circle_corner", ccx + d * 45 / 100, ccy - d * 45 / 100);     // inside the square, outside the circle
+        AddProbe("g_circle_outside", ccx + d / 2 + 12, ccy);
+        // Quarter-turned quadrant cell: right-up = accent, left-up = primary, left-down = secondary, right-down = ink.
+        AddProbe("g_sq_ru", scx + d / 4, scy - d / 4);
+        AddProbe("g_sq_lu", scx - d / 4, scy - d / 4);
+        AddProbe("g_sq_ld", scx - d / 4, scy + d / 4);
+        AddProbe("g_sq_rd", scx + d / 4, scy + d / 4);
+        AddProbe("g_sq_outside", scx + d / 2 + 12, scy);
+        break;
+    }
+    case SprScene::H:
+    case SprScene::I:
+    {
+        const char* t = (s == SprScene::H) ? "h" : "i";
+        const Dia::Graphics3D::Camera3D cam = MakeGroundCamera(kGroundSlopeDeg, static_cast<float>(mStartW) / static_cast<float>(mStartH));
+        float sxs, sys;
+        ProjectToScreen(cam, kGroundX, 0.0f, 0.5f, static_cast<float>(mStartW), static_cast<float>(mStartH), sxs, sys);
+        const int x0 = static_cast<int>(sxs + 0.5f), y0 = static_cast<int>(sys + 0.5f);
+        const int off = static_cast<int>(0.3f * Ppu(kGroundCamHeight));   // 0.3 world units along the tilt axis
+        char name[32];
+        std::snprintf(name, sizeof(name), "%s_up", t);      AddProbe(name, x0, y0 - off);
+        std::snprintf(name, sizeof(name), "%s_down", t);    AddProbe(name, x0, y0 + off);
+        std::snprintf(name, sizeof(name), "%s_centre", t);  AddProbe(name, x0, y0);
+        std::snprintf(name, sizeof(name), "%s_terrain", t); AddProbe(name, x0 + static_cast<int>(1.0f * Ppu(kGroundCamHeight)), y0);
+        break;
+    }
     case SprScene::E1:
         roi(cx - 350 - 90, cy + 150 - 132, 180, 136, mRoiE1R);
         roi(cx + 350 - 90, cy + 150 - 132, 180, 136, mRoiE1X);
@@ -732,8 +898,10 @@ void RenderTarget3DRenderModule::WriteProbes() const
         mResult.redirectOk ? "true" : "false", mResult.noPresentOk ? "true" : "false", mResult.resizeOk ? "true" : "false",
         mResult.bytesOk ? "true" : "false", mResult.afterOk ? "true" : "false", mResult.passOk ? "true" : "false", mResult.resizes);
     fprintf(f, ",\n  \"sprite_numbers\": {\"a_draw_calls\": %u, \"a_instances\": %u, \"c_draw_calls\": %u, \"c_instances\": %u, "
-               "\"b_silhouette_mismatch\": %u, \"e_rigid_max_delta\": %u, \"e_flex_diff_pixels\": %u},\n  \"sprite_probes\": {",
-        mADrawCalls, mAInstances, mCDrawCalls, mCInstances, mSilhouetteMismatch, mRigidMaxDelta, mFlexDiffPixels);
+               "\"b_silhouette_mismatch\": %u, \"e_rigid_max_delta\": %u, \"e_flex_diff_pixels\": %u, "
+               "\"g_width_px\": %u, \"g_height_px\": %u, \"g_square_width_px\": %u, \"g_square_height_px\": %u, \"g_expected_px\": %u},\n  \"sprite_probes\": {",
+        mADrawCalls, mAInstances, mCDrawCalls, mCInstances, mSilhouetteMismatch, mRigidMaxDelta, mFlexDiffPixels,
+        mGWidthPx, mGHeightPx, mGSquareWidthPx, mGSquareHeightPx, mGExpectedPx);
     for (size_t i = 0; i < mProbes.size(); ++i)
         fprintf(f, "%s\n    \"%s\": [%d, %d, %u, %u, %u]", i ? "," : "", mProbes[i].name, mProbes[i].x, mProbes[i].y,
             mProbes[i].c.r, mProbes[i].c.g, mProbes[i].c.b);

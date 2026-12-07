@@ -22,7 +22,7 @@ $output v_texcoord0, v_color0, v_paletteSecondary, v_paletteAccent
 // Uniforms (all vec4 unless noted; set per frame by the renderer, task 4):
 //   u_spriteCamRight = (camera right xyz, 0)
 //   u_spriteCamUp    = (camera up xyz, 0)
-//   u_spriteWorldUp  = (world up xyz, 0)
+//   u_spriteWorldUp  = (world up xyz, groundDepthBias)   bias: world units toward the camera, groundAligned only
 //   u_spriteSway0    = (time, swayFreq, swayBaseAmp, swayGustAmp)
 //   u_spriteSway1    = (swayPhaseScale, swayFalloffPower, swayMode, uprightBlend)
 //                      swayMode: 0 = Draw had no SwayParams (sway0.yzw/sway1.xy are 0, sway and gust skipped),
@@ -72,6 +72,7 @@ void main()
     uint flags      = packedIdxFlags >> 16u;
     bool rigid = (flags & 1u) != 0u;
     bool flipX = (flags & 2u) != 0u;
+    bool groundAligned = (flags & 8u) != 0u;
 
     vec3 foot   = i_data0.xyz;
     float scale = i_data0.w;
@@ -85,7 +86,7 @@ void main()
 
     float sway = 0.0;
     // u_spriteSway1.z = sway mode: 0 = no SwayParams (skip all sway maths and the gust sample), >0.5 = sway.
-    if (!rigid && u_spriteSway1.z > 0.5)
+    if (!rigid && !groundAligned && u_spriteSway1.z > 0.5)
     {
         float gust = 0.0;
         if (u_spriteSway1.z > 1.5)
@@ -98,6 +99,19 @@ void main()
     }
 
     vec3 worldPos = foot + right * ((qx + sway) * scale) + up * (qy * scale);
+    if (groundAligned)
+    {
+        // Flat on the xz ground plane, centred on the foot, rotated about world up by phaseSeed * 2pi, never
+        // swaying, then pulled toward the camera by u_spriteWorldUp.w world units (groundDepthBias) so it is not
+        // z-fought by terrain. back = cross(right, up) = -forward (view rows are right, up, -forward).
+        float ang = phaseSeed * 6.28318530718;
+        float ca = cos(ang);
+        float sa = sin(ang);
+        float lx = qx * scale;
+        float lz = (qy - 0.5) * scale;
+        vec3 back = cross(u_spriteCamRight.xyz, u_spriteCamUp.xyz);
+        worldPos = vec3(foot.x + lx * ca + lz * sa, foot.y, foot.z - lx * sa + lz * ca) + back * u_spriteWorldUp.w;
+    }
     gl_Position = mul(u_viewProj, vec4(worldPos, 1.0));
 
     float cols = u_spriteAtlas.x;

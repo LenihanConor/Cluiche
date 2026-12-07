@@ -80,6 +80,55 @@ TEST(SpriteMath, BillboardTiltedCameraFootFixedAndTopNearCameraUp)
     EXPECT_FLOAT_EQ(foot.x + 1.0f, right.x);
 }
 
+TEST(SpriteMath, GroundAlignedFlagIsBit3AndDistinct)
+{
+    EXPECT_EQ(8u, static_cast<unsigned>(kSpriteFlagGroundAligned));
+    EXPECT_EQ(0u, kSpriteFlagGroundAligned & (kSpriteFlagRigid | kSpriteFlagFlipX | kSpriteFlagUsePaletteTable | kSpriteFlagDirectColour));
+}
+
+TEST(SpriteMath, GroundAlignedCoversSquareOfSideScaleCentredOnFoot)
+{
+    const SpriteVec3 foot = V(3.0f, 2.0f, -4.0f), none = V(0.0f, 0.0f, 0.0f);
+    const float s = 2.0f;
+    float minX = 1e9f, maxX = -1e9f, minZ = 1e9f, maxZ = -1e9f;
+    for (int i = 0; i < 4; ++i)
+    {
+        const SpriteVec3 p = GroundAlignedCorner(foot, s, (i & 1) ? 0.5f : -0.5f, (i & 2) ? 1.0f : 0.0f, 0.0f, none, 0.0f);
+        EXPECT_FLOAT_EQ(foot.y, p.y);                    // flat on the ground plane
+        minX = std::fmin(minX, p.x); maxX = std::fmax(maxX, p.x);
+        minZ = std::fmin(minZ, p.z); maxZ = std::fmax(maxZ, p.z);
+    }
+    EXPECT_NEAR(s, maxX - minX, 1e-5f);
+    EXPECT_NEAR(s, maxZ - minZ, 1e-5f);
+    EXPECT_NEAR(foot.x, 0.5f * (minX + maxX), 1e-5f);    // centred, not foot-at-bottom
+    EXPECT_NEAR(foot.z, 0.5f * (minZ + maxZ), 1e-5f);
+}
+
+TEST(SpriteMath, GroundAlignedRotatesAboutUpByPhaseSeed)
+{
+    const SpriteVec3 foot = V(0.0f, 0.0f, 0.0f), none = V(0.0f, 0.0f, 0.0f);
+    const SpriteVec3 a = GroundAlignedCorner(foot, 2.0f, 0.5f, 0.5f, 0.0f, none, 0.0f);    // local (+1, 0)
+    EXPECT_NEAR(1.0f, a.x, 1e-5f); EXPECT_NEAR(0.0f, a.z, 1e-5f);
+    const SpriteVec3 q = GroundAlignedCorner(foot, 2.0f, 0.5f, 0.5f, 0.25f, none, 0.0f);   // quarter turn
+    EXPECT_NEAR(0.0f, q.x, 1e-5f); EXPECT_NEAR(-1.0f, q.z, 1e-5f);
+    const SpriteVec3 h = GroundAlignedCorner(foot, 2.0f, 0.5f, 0.5f, 0.5f, none, 0.0f);    // half turn
+    EXPECT_NEAR(-1.0f, h.x, 1e-5f); EXPECT_NEAR(0.0f, h.z, 1e-5f);
+    for (float seed : { 0.0f, 0.13f, 0.5f, 0.77f })                                         // rotation keeps the distance
+        EXPECT_NEAR(1.0f, Len(GroundAlignedCorner(foot, 2.0f, 0.5f, 0.5f, seed, none, 0.0f)), 1e-5f);
+}
+
+TEST(SpriteMath, GroundAlignedNeverSwaysAndPullsTowardCameraByBias)
+{
+    // The ground-aligned path takes no sway input at all: SwayParams and gust cannot move it.
+    const SpriteVec3 foot = V(1.0f, 0.0f, 1.0f), back = V(0.0f, 1.0f, 0.0f);
+    const SpriteVec3 a = GroundAlignedCorner(foot, 1.0f, 0.5f, 1.0f, 0.3f, back, 0.0f);
+    const SpriteVec3 b = GroundAlignedCorner(foot, 1.0f, 0.5f, 1.0f, 0.3f, back, 0.0f);
+    EXPECT_EQ(a.x, b.x); EXPECT_EQ(a.y, b.y); EXPECT_EQ(a.z, b.z);
+    const SpriteVec3 pulled = GroundAlignedCorner(foot, 1.0f, 0.5f, 1.0f, 0.3f, back, 0.05f);
+    EXPECT_NEAR(a.x, pulled.x, 1e-6f); EXPECT_NEAR(a.z, pulled.z, 1e-6f);
+    EXPECT_NEAR(0.05f, pulled.y - a.y, 1e-6f);
+}
+
 TEST(SpriteMath, SwayRigidDoesNotMove)
 {
     EXPECT_FLOAT_EQ(0.0f, SwayOffset(1.234f, 1.6f, 0.3f, 40.0f, 0.1f, 1.0f, 0.2f, 1.0f, 2.0f, true));

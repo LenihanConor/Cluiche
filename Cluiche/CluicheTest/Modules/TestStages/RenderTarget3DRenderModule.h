@@ -50,7 +50,7 @@ private:
 
     // Instanced Sprites (Feature B) GPU scenes, run after the pass phases. Each scene configures the sprite
     // sets and style, settles, reads the scene target back and records named probes for the pytest.
-    enum class SprScene : uint32_t { A, B1, B2, C, D, E1, E2, Count };
+    enum class SprScene : uint32_t { A, B1, B2, C, D, E1, E2, G, H, I, Count };
     struct SprProbe { char name[32]; int x; int y; Rgba c; };
 
     void   FinishRun();
@@ -93,6 +93,10 @@ private:
     Dia::Bgfx3D::SwayParams             mSprSway;
     bool                            mSpritesReady = false;
     bool                            mLayersSwapped = false;
+    bool                            mDecalSwapped = false;  // decal and cutout layers swapped (cutout "terrain" drawn first)
+    bool                            mSprTopDown = false;    // ground scenes G/H/I: top-down camera instead of the fixed one
+    float                           mSprTiltDeg = 0.0f;     // tilt of the top-down camera off vertical (a gentle slope)
+    uint32_t                        mGWidthPx = 0, mGHeightPx = 0, mGSquareWidthPx = 0, mGSquareHeightPx = 0, mGExpectedPx = 0;
     unsigned                        mSprIndex = 0;      // SprScene being run
     unsigned                        mSprStage = 0;      // 0 = configure + settle, 1 = wait for the read
     float                           mSprTime = 0.0f;

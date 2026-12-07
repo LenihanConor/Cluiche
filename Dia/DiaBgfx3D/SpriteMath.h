@@ -31,6 +31,13 @@ namespace Dia
         SpriteVec3 BillboardCorner(const SpriteVec3& foot, float scale, const SpriteBillboardAxes& axes,
                                    float quadX, float quadY, float swayX);
 
+        // groundAligned corner: the quad lies flat on the xz plane at foot.y, CENTRED on the foot, side `scale`,
+        // rotated about +y by phaseSeed*2pi (x' = lx*cos + lz*sin, z' = -lx*sin + lz*cos with lx = quadX*scale,
+        // lz = (quadY-0.5)*scale), then pulled `depthBias` world units along towardCamera (unit, = cross(right, up)).
+        // Never sways. quadX in [-0.5,0.5], quadY in [0,1].
+        SpriteVec3 GroundAlignedCorner(const SpriteVec3& foot, float scale, float quadX, float quadY, float phaseSeed,
+                                       const SpriteVec3& towardCamera, float depthBias);
+
         // sin(time*freq + phaseSeed*phaseScale) * (baseAmp + gust*gustAmp) * y^falloffPower; 0 when rigid.
         float SwayOffset(float time, float swayFreq, float phaseSeed, float swayPhaseScale,
                          float baseAmp, float gust, float gustAmp, float y, float falloffPower, bool rigid);

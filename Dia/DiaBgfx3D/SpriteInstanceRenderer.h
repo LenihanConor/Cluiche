@@ -40,6 +40,9 @@ namespace Dia
             float alpha = 1.0f;                       // multiplies texel alpha on the translucent layer
             float uprightBlend = 0.35f;
             float cutoff = 0.5f;                      // cutout layer: discard when texel alpha < cutoff
+            // groundAligned instances are pulled this many world units toward the camera (along the view
+            // axis) so terrain on a gentle slope does not hide them. Sent in u_spriteWorldUp.w.
+            float groundDepthBias = 0.05f;
         };
 
         // View id meaning "no such layer": Draw skips that layer (warns once) instead of drawing into a view.

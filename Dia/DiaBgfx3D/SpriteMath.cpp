@@ -46,6 +46,20 @@ namespace Dia
             return p;
         }
 
+        SpriteVec3 GroundAlignedCorner(const SpriteVec3& foot, float scale, float quadX, float quadY, float phaseSeed,
+                                       const SpriteVec3& towardCamera, float depthBias)
+        {
+            const float ang = phaseSeed * 6.28318530718f;
+            const float ca = std::cos(ang), sa = std::sin(ang);
+            const float lx = quadX * scale;
+            const float lz = (quadY - 0.5f) * scale;
+            SpriteVec3 p;
+            p.x = foot.x + lx * ca + lz * sa + towardCamera.x * depthBias;
+            p.y = foot.y + towardCamera.y * depthBias;
+            p.z = foot.z - lx * sa + lz * ca + towardCamera.z * depthBias;
+            return p;
+        }
+
         float SwayOffset(float time, float swayFreq, float phaseSeed, float swayPhaseScale,
                          float baseAmp, float gust, float gustAmp, float y, float falloffPower, bool rigid)
         {
