@@ -19,12 +19,14 @@
     <ClInclude Include="Testing/FakeBundleFileSource.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="BundleHandOut.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
     <ClCompile Include="WorldContentHash.cpp" />
     <ClCompile Include="BundleResolver.cpp" />
     <ClCompile Include="CheckBundle.cpp" />
+    <ClCompile Include="BundleHandOut.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldassetbundle.architecture.module.md">

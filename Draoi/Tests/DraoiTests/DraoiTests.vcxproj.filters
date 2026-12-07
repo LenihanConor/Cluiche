@@ -132,5 +132,6 @@
     <ClCompile Include="TestWorldContentHash.cpp" />
     <ClCompile Include="TestBundleResolver.cpp" />
     <ClCompile Include="TestCheckBundle.cpp" />
+    <ClCompile Include="TestBundleHandOut.cpp" />
   </ItemGroup>
 </Project>
