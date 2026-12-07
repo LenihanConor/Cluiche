@@ -56,6 +56,17 @@ namespace Dia
         // Fixed registry of cooked post programs ("post/composite" seeded; later features add more).
         bool IsKnownPostProgram(Dia::Core::StringCRC program);
 
+        // Max declared pass parameter sets ("paramSets" in the file).
+        constexpr size_t kRenderPipelineMaxParamSets = 8;
+
+        // Parameters of the post/composite program. Plain values: DiaBgfx3D has no DiaAttribute
+        // dependency, so the application binds its AttributeSet (ParamBinding) to this struct and
+        // pushes it with RenderPipeline::SetPassParams each frame. Defaults keep the output unchanged.
+        struct PostCompositeParams
+        {
+            float exposure = 1.0f; // multiplied into the colour
+        };
+
         struct PipelinePass
         {
             Dia::Core::StringCRC id;
@@ -89,6 +100,7 @@ namespace Dia
             PostSource           target = PostSource::PingA;
             PostStepInput        inputs[kRenderPipelineMaxPassInputs];
             uint8_t              inputCount = 0;
+            PostCompositeParams  params;             // snapshot of the pass's param set (defaults when none)
         };
 
         // Pure description of what the post layer does this frame (no GPU needed to build it).
@@ -133,6 +145,13 @@ namespace Dia
             bool SetPassEnabled(Dia::Core::StringCRC passId, bool enabled);
             bool IsPassEnabled(Dia::Core::StringCRC passId) const; // false for an unknown id
 
+            // Declared pass parameter sets ("paramSets"). A pass's `params` must name one (empty/omitted
+            // is allowed). Values start at the file's (or the defaults) and are replaced by SetPassParams.
+            size_t ParamSetCount() const { return mParamCount; }
+            // Pushes new values for a set; they appear in the next BuildPostPlan (no reload). False when
+            // the set is not declared.
+            bool SetPassParams(Dia::Core::StringCRC setName, const PostCompositeParams& values);
+
             // Ordered steps for the enabled passes. Empty when there is no scene target or no
             // enabled pass. `prev` is the previous step's target (the scene colour for the first
             // step); scene.depth inputs are dropped when the target has no sampleable depth.
@@ -173,6 +192,9 @@ namespace Dia
             bool         mPassEnabled[kRenderPipelineMaxPasses] = {};
             size_t       mPassCount = 0;
             PipelineSceneTargetConfig mSceneTarget;
+            Dia::Core::StringCRC mParamNames[kRenderPipelineMaxParamSets];
+            PostCompositeParams  mParamValues[kRenderPipelineMaxParamSets];
+            size_t               mParamCount = 0;
 
             // Open-addressing table: slot -> order index (0xFF = empty), keyed by crc value.
             uint8_t  mLookup[kRenderPipelineLookupSize];

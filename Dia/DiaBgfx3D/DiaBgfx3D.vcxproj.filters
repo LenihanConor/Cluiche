@@ -21,6 +21,7 @@
     <ClInclude Include="SceneTargetPresent.h" />
     <ClInclude Include="RenderPipeline.h" />
     <ClInclude Include="PostPassRunner.h" />
+    <ClInclude Include="RenderPipelineReloader.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -42,6 +43,7 @@
     <ClCompile Include="SceneTargetPresent.cpp" />
     <ClCompile Include="RenderPipeline.cpp" />
     <ClCompile Include="PostPassRunner.cpp" />
+    <ClCompile Include="RenderPipelineReloader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

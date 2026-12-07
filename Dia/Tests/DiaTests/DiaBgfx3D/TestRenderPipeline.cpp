@@ -2,9 +2,13 @@
 
 #include <gtest/gtest.h>
 #include <DiaBgfx3D/RenderPipeline.h>
+#include <DiaBgfx3D/RenderPipelineReloader.h>
 #include <DiaBgfx3D/SceneTargetPresent.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <string>
 
 using Dia::Bgfx3D::RenderPipeline;
 using Dia::Bgfx3D::ViewOrder;
@@ -201,7 +205,8 @@ namespace
         "sceneTarget": { "hdr": true, "sampleDepth": false },
         "passes": [
             { "id": "composite", "program": "post/composite", "inputs": ["scene.colour","scene.depth"], "params": "composite" }
-        ]
+        ],
+        "paramSets": { "composite": {} }
     })";
 
     bool SameOrder(const ViewOrder& a, const ViewOrder& b)
@@ -531,4 +536,142 @@ TEST(RenderPipelinePasses, ReloadResetsEnabledFlags)
     ASSERT_TRUE(p.SetPassEnabled(StringCRC("first"), false));
     ASSERT_TRUE(p.LoadFromString(kTwoPassJson));
     EXPECT_TRUE(p.IsPassEnabled(StringCRC("first")));
+}
+
+
+// ---- Task 4: pass parameters and live reload (no GPU) ----
+namespace
+{
+    const char* const kParamJson = R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "paramSets": { "grade": { "exposure": 2.5 } },
+        "passes": [
+            { "id": "a", "program": "post/composite", "inputs": ["prev"], "params": "grade" },
+            { "id": "b", "program": "post/composite", "inputs": ["prev"] }
+        ]
+    })";
+    const char* const kReorderedJson = R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","debug3d","post","ui"],
+        "paramSets": { "grade": {} },
+        "passes": [ { "id": "a", "program": "post/composite", "params": "grade" } ]
+    })";
+    const char* const kUnknownParamsJson = R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "passes": [ { "id": "a", "program": "post/composite", "params": "nope" } ]
+    })";
+
+    std::string TempPath(const char* name)
+    {
+        return (std::filesystem::temp_directory_path() / name).string();
+    }
+    void WriteText(const std::string& path, const char* text)
+    {
+        FILE* f = fopen(path.c_str(), "wb");
+        ASSERT_NE(nullptr, f);
+        fputs(text, f);
+        fclose(f);
+    }
+}
+
+TEST(RenderPipelineParams, FileValueIsSnapshottedIntoPlanAndUnnamedPassGetsDefault)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kParamJson));
+    EXPECT_EQ(1u, p.ParamSetCount());
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    ASSERT_EQ(2u, plan.stepCount);
+    EXPECT_FLOAT_EQ(2.5f, plan.steps[0].params.exposure);
+    EXPECT_FLOAT_EQ(1.0f, plan.steps[1].params.exposure);
+}
+
+TEST(RenderPipelineParams, SetPassParamsTakesEffectInNextPlanWithoutReload)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kParamJson));
+    PostCompositeParams v;
+    v.exposure = 0.25f;
+    ASSERT_TRUE(p.SetPassParams(StringCRC("grade"), v));
+    EXPECT_FLOAT_EQ(0.25f, p.BuildPostPlan(true, true).steps[0].params.exposure);
+    EXPECT_FALSE(p.SetPassParams(StringCRC("missing"), v));
+}
+
+TEST(RenderPipelineParams, UnknownParamsNameFailsLoadAndKeepsPrevious)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kParamJson));
+    EXPECT_FALSE(p.LoadFromString(kUnknownParamsJson));
+    EXPECT_EQ(2u, p.PassCount());
+    EXPECT_EQ(1u, p.ParamSetCount());
+}
+
+TEST(RenderPipelineParams, EmptyOrOmittedParamsIsAllowed)
+{
+    RenderPipeline p;
+    EXPECT_TRUE(p.LoadFromString(R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "passes":[{"id":"a","program":"post/composite","params":""}]})"));
+}
+
+TEST(RenderPipelineParams, BadExposureTypeFailsLoad)
+{
+    RenderPipeline p;
+    EXPECT_FALSE(p.LoadFromString(R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "paramSets":{"g":{"exposure":"bright"}}})"));
+}
+
+TEST(RenderPipelineReloader, GoodEditSwapsOrderBadEditKeepsPrevious)
+{
+    using namespace Dia::Bgfx3D;
+    const std::string path = TempPath("dia_test_reload_a.renderpipeline.json");
+    WriteText(path, kParamJson);
+    RenderPipeline p;
+    RenderPipelineReloader r;
+    ASSERT_TRUE(r.Watch(p, path.c_str()));
+    EXPECT_EQ(1u, r.WatchCount());
+    EXPECT_EQ(2u, p.PassCount());
+    const size_t sets = p.ParamSetCount();
+
+    WriteText(path, kReorderedJson);
+    EXPECT_TRUE(r.HandleChange(Dia::Core::FileWatchEvent::Modified));
+    EXPECT_EQ(1u, p.PassCount());
+    EXPECT_LT(PositionOf(p.BuildViewOrder(false, false), 3), PositionOf(p.BuildViewOrder(false, false), 14));
+    EXPECT_EQ(sets, p.ParamSetCount());
+
+    WriteText(path, "{ not json");
+    EXPECT_FALSE(r.HandleChange(Dia::Core::FileWatchEvent::Modified));
+    EXPECT_EQ(1u, p.PassCount());
+    EXPECT_LT(PositionOf(p.BuildViewOrder(false, false), 3), PositionOf(p.BuildViewOrder(false, false), 14));
+    EXPECT_EQ(1u, r.ReloadCount());
+    EXPECT_EQ(1u, r.FailedReloadCount());
+
+    WriteText(path, kUnknownParamsJson);
+    EXPECT_FALSE(r.HandleChange(Dia::Core::FileWatchEvent::Modified));
+    EXPECT_EQ(1u, p.ParamSetCount());
+    std::filesystem::remove(path);
+}
+
+TEST(RenderPipelineReloader, DeletedFileKeepsPipelineAndPollWithoutChangeDoesNothing)
+{
+    using namespace Dia::Bgfx3D;
+    const std::string path = TempPath("dia_test_reload_b.renderpipeline.json");
+    WriteText(path, kParamJson);
+    RenderPipeline p;
+    RenderPipelineReloader r;
+    ASSERT_TRUE(r.Watch(p, path.c_str()));
+    r.Poll();
+    EXPECT_EQ(0u, r.ReloadCount());
+    EXPECT_FALSE(r.HandleChange(Dia::Core::FileWatchEvent::Deleted));
+    EXPECT_EQ(2u, p.PassCount());
+    std::filesystem::remove(path);
+}
+
+TEST(RenderPipelineReloader, MissingFileAtWatchFailsAndKeepsDefault)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    RenderPipelineReloader r;
+    EXPECT_FALSE(r.Watch(p, TempPath("dia_test_does_not_exist.json").c_str()));
+    EXPECT_EQ(0u, p.PassCount());
+    EXPECT_EQ(9u, p.LayerCount());
 }

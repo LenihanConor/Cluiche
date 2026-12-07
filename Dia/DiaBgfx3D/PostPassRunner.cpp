@@ -31,6 +31,13 @@ namespace Dia
                 }
                 mSamplerIdx[i] = u.idx;
             }
+            const bgfx::UniformHandle pu = bgfx::createUniform("u_postParams", bgfx::UniformType::Vec4);
+            if (!bgfx::isValid(pu))
+            {
+                Shutdown();
+                return false;
+            }
+            mParamsUniformIdx = pu.idx;
             mInitialised = true;
             return true;
         }
@@ -66,6 +73,7 @@ namespace Dia
                 desc.sampleDepth = false;
                 if (!t.Create(desc))
                     return false;
+                ++mTargetCreates;
             }
             mPingHdr = hdr;
             return true;
@@ -165,6 +173,12 @@ namespace Dia
                     bgfx::setTexture(static_cast<uint8_t>(s), u, t, samplerFlags);
                 }
 
+                // Re-read every frame from the plan (AC 5): a changed parameter needs no reload.
+                const float paramsVec[4] = { step.params.exposure, 0.f, 0.f, 0.f };
+                bgfx::UniformHandle pu;
+                pu.idx = mParamsUniformIdx;
+                bgfx::setUniform(pu, paramsVec);
+
                 bgfx::setVertexBuffer(0, &tvb);
                 bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
                 bgfx::ProgramHandle program;
@@ -188,6 +202,13 @@ namespace Dia
                     bgfx::destroy(u);
                     idx = UINT16_MAX;
                 }
+            }
+            if (mParamsUniformIdx != UINT16_MAX)
+            {
+                bgfx::UniformHandle pu;
+                pu.idx = mParamsUniformIdx;
+                bgfx::destroy(pu);
+                mParamsUniformIdx = UINT16_MAX;
             }
             mProgramCount = 0;
             mInitialised = false;

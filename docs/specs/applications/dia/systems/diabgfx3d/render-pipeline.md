@@ -27,7 +27,7 @@ It is a linear ordered list, **not a render graph**: no dependency solving, no r
 1. **Layers.** An ordered list of named layers. Defaults: `shadow`, `opaque`, `decal`, `cutout`, `particles`, `translucent`, `post`, `debug3d`, `ui`. Features submit into a layer by name. The default order matches DraoiHexWorldRender3D Map Assembly (props, then particles, then translucent sprites over them, then post). `decal` holds ground-aligned sprites (blob shadows, selection rings) after the terrain and before upright props.
 2. **Passes.** An ordered list of full-screen passes in the `post` layer, each naming a shader program, its inputs (`scene.colour`, `scene.depth`, `prev`) and an optional parameter set.
 3. **One file, loaded and live-reloadable**, with a built-in default so a game with no file renders as today.
-4. **Tweakable.** Pass parameters bind to `AttributeSet` through `ParamBinding`, like the other style structs.
+4. **Tweakable.** Pass parameters are plain structs held by the pipeline and uploaded as uniforms every frame. The application binds them to an `AttributeSet` through `ParamBinding` and pushes them in (amended 2026-12-07, see Resolved Design Questions 5).
 5. **Existing behaviour unchanged.** With no pipeline file and no scene target, view ids and output are identical to now.
 
 ## Non-Goals
@@ -63,7 +63,7 @@ namespace Dia::Bgfx3D {
 }
 ```
 
-- **Built on existing Dia capability, nothing new for loading or reload:** the file is read with DiaCore Json; pass parameters are a `ParameterFile` with a DiaValueSchema sidecar, bound through `ParamBinding` (DiaAttribute); live reload uses `FileWatcher` (DiaCore), as the world-sim kit and Map Visual Data already do.
+- **Built on existing Dia capability, nothing new for loading or reload:** the file is read with DiaCore Json; pass parameters are plain structs (`PostCompositeParams` etc.) set through `SetPassParams`; the application owns the `ParameterFile`, DiaValueSchema sidecar and `ParamBinding` (DiaAttribute is gameplay-domain and DiaBgfx3D may not depend on it); live reload uses `FileWatcher` (DiaCore).
 - Every renderer already takes its view id in its constructor (`MeshRenderer`, `ShadowRenderer`, `DebugGeometry3DRenderer`); only `Canvas3D` hardcodes the ids. The pipeline replaces those constants. Layers map to bgfx view ids through `setViewOrder`, so reordering needs no renderer change.
 - **Who decides what.** The pipeline owns *order*. A consumer owns *whether* it submits (DraoiHexWorldRender3D's `layers.*` toggles stay and simply skip submission).
 - The scene target comes from Feature A; layers before `post` render into it, `post` reads it, `debug3d` and `ui` draw on the backbuffer.
@@ -96,6 +96,7 @@ namespace Dia::Bgfx3D {
 2. **File placement.** Standalone file, not in `.diaapp`. The manifest describes how the app runs (PUs, modules, stages, channels); the pipeline is art-direction content that live-reloads, has a sidecar, and is shared across many per-stage manifests. The stage or module creating `Canvas3D` names it by asset path; no reference means the built-in default.
 3. **Pass inputs.** v1 accepts only `scene.colour`, `scene.depth` and `prev`. Each pass declares a list of named inputs resolved by name; an unknown input fails the load. New input kinds (e.g. a mask texture from Feature A) are added later as new names in the resolver with no file-format change. No speculative inputs now.
 4. **Build order.** Task 2 (in-code default layer map) lands first so B, C, D, E and G build against named layers while the loader finishes.
+5. **Param binding layer (2026-12-07, user).** `ParamBinding`/`ParameterFile`/`AttributeSet` are DiaAttribute (`domain/gameplay/core`); DiaBgfx3D is `domain/visual/core` and `dia check arch` forbids the cross-domain dependency. Decision: DiaBgfx3D has no DiaAttribute dependency. Dia holds plain per-pass param structs, `RenderPipeline::SetPassParams(setName, params)`, and `PostPassRunner` uploads them each frame (AC 5 next frame, no reload). The application owns the file, sidecar and `ParamBinding` and pushes snapshots each frame. A pass's `params` name must resolve to a declared set or the load fails. If several games repeat the binding code, a bridge module above both layers is the follow-up.
 
 ## Tasks
 
@@ -104,5 +105,5 @@ namespace Dia::Bgfx3D {
 | 1 | Pipeline file schema, loader, default pipeline | AC 1, 3 | Not Started | sonnet | |
 | 2 | Layer → view id mapping; migrate `Canvas3D` renderers onto it | AC 1, 1a, 2, 7 | Not Started | sonnet | land the in-code default first (ODQ 4) so B/C/D/E can build against named layers |
 | 3 | Pass list, scene-target wiring, enable/disable | AC 4 | Not Started | sonnet | needs Feature A |
-| 4 | Param binding (`ParameterFile` + `ParamBinding`) and live reload (`FileWatcher`) | AC 5, 6 | Not Started | sonnet | reuse, no new loader |
+| 4 | Pass param structs + `SetPassParams` + per-frame uniform upload (application binds via `ParamBinding`); live reload (`FileWatcher`) | AC 5, 6 | Not Started | sonnet | amended 2026-12-07 (RDQ 5); no DiaAttribute dependency |
 | 5 | Metrics, profile, module docs | AC 8 | Not Started | haiku | |

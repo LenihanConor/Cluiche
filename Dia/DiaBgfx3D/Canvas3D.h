@@ -7,6 +7,7 @@
 #include <DiaBgfx3D/SceneTargetPresent.h>
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaBgfx3D/PostPassRunner.h>
+#include <DiaBgfx3D/RenderPipelineReloader.h>
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
@@ -37,6 +38,10 @@ namespace Dia
             // Layer name -> view id map (defaults: shadow 1, opaque 2, debug3d 3, ui 6, new layers 10-14).
             RenderPipeline&       GetRenderPipeline()       { return mRenderPipeline; }
             const RenderPipeline& GetRenderPipeline() const { return mRenderPipeline; }
+
+            // Loads a <game>.renderpipeline.json and live-reloads it when the file changes (polled in
+            // SubmitScenePresent). A bad edit keeps the previous pipeline. False when the first load fails.
+            bool WatchRenderPipelineFile(const char* path) { return mPipelineReloader.Watch(mRenderPipeline, path); }
 
             MaterialRegistry* GetMaterialRegistry();
             MeshGpuCache*     GetMeshGpuCache();
@@ -108,6 +113,7 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mPresentProgram = nullptr; // owned (cooked sprite pair)
             Dia::Bgfx::ShaderProgram* mPostCompositeProgram = nullptr; // owned ("post/composite")
             PostPassRunner            mPostRunner;
+            RenderPipelineReloader    mPipelineReloader;
             SceneTargetPresent        mPresent;
             bool                      mPresentSceneTarget = true;
             bool                      m3DInitialised;

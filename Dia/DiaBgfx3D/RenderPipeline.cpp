@@ -38,6 +38,7 @@ namespace Dia
                 { "ui",          6 },
             };
             mPassCount = 0;
+            mParamCount = 0;
             for (bool& e : mPassEnabled) e = false;
             mSceneTarget = PipelineSceneTargetConfig();
             mLayerCount = sizeof(kDefaults) / sizeof(kDefaults[0]);
@@ -178,6 +179,33 @@ namespace Dia
                 }
             }
 
+            next.mParamCount = 0;
+            if (root.isMember("paramSets"))
+            {
+                const Json::Value& sets = root["paramSets"];
+                if (!sets.isObject())
+                    return fail("RenderPipeline: 'paramSets' must be an object; keeping previous pipeline");
+                if (sets.size() > kRenderPipelineMaxParamSets)
+                    return fail("RenderPipeline: too many paramSets (max %s); keeping previous pipeline",
+                                std::to_string(kRenderPipelineMaxParamSets).c_str());
+                for (const std::string& name : sets.getMemberNames())
+                {
+                    const Json::Value& v = sets[name];
+                    if (!v.isObject())
+                        return fail("RenderPipeline: paramSet '%s' must be an object; keeping previous pipeline", name.c_str());
+                    PostCompositeParams values;
+                    if (v.isMember("exposure"))
+                    {
+                        if (!v["exposure"].isNumeric())
+                            return fail("RenderPipeline: paramSet '%s' exposure must be a number; keeping previous pipeline", name.c_str());
+                        values.exposure = v["exposure"].asFloat();
+                    }
+                    next.mParamNames[next.mParamCount] = Dia::Core::StringCRC(name.c_str());
+                    next.mParamValues[next.mParamCount] = values;
+                    ++next.mParamCount;
+                }
+            }
+
             next.mPassCount = 0;
             if (root.isMember("passes"))
             {
@@ -205,7 +233,17 @@ namespace Dia
                     {
                         if (!p["params"].isString())
                             return fail("RenderPipeline: pass 'params' must be a string; keeping previous pipeline");
-                        out.params = Dia::Core::StringCRC(p["params"].asString().c_str());
+                        const std::string paramsName = p["params"].asString();
+                        if (!paramsName.empty())
+                        {
+                            out.params = Dia::Core::StringCRC(paramsName.c_str());
+                            bool declared = false;
+                            for (size_t s = 0; s < next.mParamCount; ++s)
+                                declared = declared || next.mParamNames[s] == out.params;
+                            if (!declared)
+                                return fail("RenderPipeline: pass '%s' uses undeclared params set '%s' (declare it under 'paramSets'); keeping previous pipeline",
+                                            id.c_str(), paramsName.c_str());
+                        }
                     }
                     if (p.isMember("inputs"))
                     {
@@ -241,6 +279,12 @@ namespace Dia
                 mPassEnabled[i] = true;
             }
             mSceneTarget = next.mSceneTarget;
+            mParamCount = next.mParamCount;
+            for (size_t i = 0; i < mParamCount; ++i)
+            {
+                mParamNames[i] = next.mParamNames[i];
+                mParamValues[i] = next.mParamValues[i];
+            }
             RebuildLookup();
             mWarnedUnknown = false;
             return true;
@@ -267,6 +311,19 @@ namespace Dia
             return false;
         }
 
+        bool RenderPipeline::SetPassParams(Dia::Core::StringCRC setName, const PostCompositeParams& values)
+        {
+            for (size_t i = 0; i < mParamCount; ++i)
+            {
+                if (mParamNames[i] == setName)
+                {
+                    mParamValues[i] = values;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         PostPlan RenderPipeline::BuildPostPlan(bool hasSceneTarget, bool sceneDepthSampleable) const
         {
             PostPlan plan;
@@ -285,6 +342,9 @@ namespace Dia
                 step.passIndex = i;
                 step.program = mPasses[i].program;
                 step.viewId = (k == 0) ? postView : static_cast<uint16_t>(kPipelinePostExtraFirstViewId + k - 1);
+                for (size_t s = 0; s < mParamCount; ++s)
+                    if (mParamNames[s] == mPasses[i].params)
+                        step.params = mParamValues[s];
                 step.target = (k % 2 == 0) ? PostSource::PingA : PostSource::PingB;
                 for (uint8_t n = 0; n < mPasses[i].inputCount; ++n)
                 {

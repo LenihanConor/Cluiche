@@ -7,6 +7,7 @@
 //
 // Sampler stages bound for every step (a shader samples whichever it needs):
 //   0 s_sceneColour, 1 s_sceneDepth (only when the scene target has sampleable depth), 2 s_prev.
+// Uniform u_postParams (vec4): x = PostCompositeParams::exposure, uploaded for every step every frame.
 // "prev" is the previous step's output, or the scene colour for the first step.
 //
 // No bgfx types in this header (RB-006); no STL (PD-004).
@@ -47,6 +48,10 @@ namespace Dia
             uint16_t Run(const PostPlan& plan, const Dia::Bgfx::RenderTarget& sceneTarget,
                          uint16_t width, uint16_t height, bool hdr);
 
+            // Number of ping-pong target (re)creations since Init: only size/HDR changes add to it,
+            // never a pipeline reload or a parameter change.
+            size_t TargetCreateCount() const { return mTargetCreates; }
+
             // Destroys targets and uniforms. Call before bgfx::shutdown. Idempotent.
             void Shutdown();
 
@@ -57,6 +62,8 @@ namespace Dia
             Dia::Bgfx::RenderTarget mPing[2];
             bool     mPingHdr = false;
             uint16_t mSamplerIdx[3] = { UINT16_MAX, UINT16_MAX, UINT16_MAX };
+            uint16_t mParamsUniformIdx = UINT16_MAX; // vec4 u_postParams (x = exposure), set per step each frame
+            size_t   mTargetCreates = 0;
             Dia::Core::StringCRC mProgramNames[kPostPassMaxPrograms];
             Dia::Bgfx::ShaderProgram* mPrograms[kPostPassMaxPrograms] = {};
             size_t   mProgramCount = 0;
