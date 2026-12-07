@@ -4,6 +4,8 @@
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <Modules/MessageBusHostModule.h>
 #include <DiaCore/CRC/StringCRC.h>
+#include <Modules/HexWorldAssetBundle/AssetLocator.h>
+#include <Modules/HexWorldAssetBundle/AssetLocatorWiring.h>
 #include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
 #include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
 #include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
@@ -40,6 +42,8 @@ public:
     BundleLoader* Loader() { return mLoader.get(); }
     // In-process API for stage code on SimPU; null before the module has started.
     IHexWorldAssetBundleApi* Api() { return mApi.get(); }
+    // Null when the required `world` alias is missing (an Error was logged) or before start.
+    AssetLocator* Locator() { return mLocator.get(); }
 
 private:
     BundleModuleConfig mConfig;
@@ -53,6 +57,9 @@ private:
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
     std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;
+    RealAssetFileSystem mLocatorFs;
+    AssetLocatorCounters mLocatorCounters;
+    std::unique_ptr<AssetLocator> mLocator;
     std::unique_ptr<HexWorldAssetBundleMetrics> mMetrics;
     std::unique_ptr<BundleHealthReporter> mHealth;
     std::unique_ptr<HexWorldAssetBundleApi> mApi;

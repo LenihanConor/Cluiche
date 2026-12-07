@@ -199,6 +199,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleHealthReporter.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -491,6 +492,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestWorldAssetCatalogueConsistency.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueFormatIdTypes.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorModuleWiring.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

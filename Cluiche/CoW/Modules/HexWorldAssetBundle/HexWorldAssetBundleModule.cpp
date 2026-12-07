@@ -107,7 +107,14 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     }));
     ls.events = mEvents.get();
     mLoader.reset(new BundleLoader(ls));
+    const LocatorAliasSet aliases = ResolveLocatorAliases(&PathStoreAliasLookup, &RealDirExists);
+    if (aliases.worldPresent)
+    {
+        mLocator.reset(new AssetLocator(mLocatorFs, aliases.sourcePresent ? aliases.source : std::string(), aliases.world));
+        mLocator->SetCounters(&mLocatorCounters);
+    }
     mMetrics.reset(new HexWorldAssetBundleMetrics(mLoader->Counters()));
+    mMetrics->SetLocatorCounters(&mLocatorCounters);
     mHealth.reset(new BundleHealthReporter(*mLoader));
     Dia::Observation::Health::HealthRegistry::Instance().Register(mHealth.get());
     mApi.reset(new HexWorldAssetBundleApi(*mLoader, mWiring.Registry(), ls.kinds));
@@ -164,6 +171,7 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());
     mHealth.reset();
     mMetrics.reset();
+    mLocator.reset();
     mHint.reset();
     mStartState.reset();
     mPacks.reset();

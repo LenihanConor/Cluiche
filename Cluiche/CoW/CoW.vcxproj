@@ -113,6 +113,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleBusEventSink.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\AssetLocator.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -247,6 +248,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetKinds.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\AssetLocator.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

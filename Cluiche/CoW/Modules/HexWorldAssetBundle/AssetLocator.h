@@ -29,6 +29,15 @@ public:
     std::vector<std::string> List(const std::string& fullFolder) override;
 };
 
+// Plain counters the locator bumps when set (mirrored into metrics by HexWorldAssetBundleMetrics).
+struct AssetLocatorCounters
+{
+    std::uint32_t readsSource = 0;
+    std::uint32_t readsDeployed = 0;
+    std::uint32_t lists = 0;
+    std::uint32_t misses = 0;
+};
+
 enum class AssetOrigin { Source, Deployed };
 
 struct ResolvedPath
@@ -78,6 +87,9 @@ public:
     // WAS says the source copy is used (also passed to the info sink, if set).
     void List(const char* relFolder, const char* extension, AssetList& out) const;
 
+    // Optional; must outlive the locator. Read hit counts by origin, Read miss counts a miss, List counts a list.
+    void SetCounters(AssetLocatorCounters* counters) { mCounters = counters; }
+
     // Test hook: receives every Info line this locator emits (in addition to DIA_LOG_INFO).
     void SetInfoSink(std::function<void(const std::string&)> sink) { mInfoSink = std::move(sink); }
 
@@ -89,6 +101,7 @@ private:
     std::string mSourceRoot;
     std::string mWorldRoot;
     std::function<void(const std::string&)> mInfoSink;
+    AssetLocatorCounters* mCounters = nullptr;
 };
 
 } // namespace CoW

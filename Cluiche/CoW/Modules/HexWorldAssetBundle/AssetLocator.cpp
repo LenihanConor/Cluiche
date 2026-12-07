@@ -123,12 +123,20 @@ ResolvedPath AssetLocator::Resolve(const char* relPath) const
 bool AssetLocator::Read(const char* relPath, std::string& text) const
 {
     const ResolvedPath r = Resolve(relPath);
-    return r.found && mFs.Read(r.path, text);
+    const bool ok = r.found && mFs.Read(r.path, text);
+    if (mCounters)
+    {
+        if (!ok) ++mCounters->misses;
+        else if (r.origin == AssetOrigin::Source) ++mCounters->readsSource;
+        else ++mCounters->readsDeployed;
+    }
+    return ok;
 }
 
 void AssetLocator::List(const char* relFolder, const char* extension, AssetList& out) const
 {
     out.clear();
+    if (mCounters) ++mCounters->lists;
     std::string folder;
     if (!Contain(relFolder ? (std::string(relFolder) + "/x").c_str() : nullptr, folder)) return;
     folder.resize(folder.size() - 2);                                        // drop the "/x" probe

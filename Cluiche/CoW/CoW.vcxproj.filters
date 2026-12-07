@@ -358,6 +358,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -754,6 +757,9 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.h">
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
   </ItemGroup>

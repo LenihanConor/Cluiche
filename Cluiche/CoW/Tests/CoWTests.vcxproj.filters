@@ -229,6 +229,9 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h">
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1070,6 +1073,12 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueFormatIdTypes.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorModuleWiring.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>
