@@ -11,6 +11,7 @@
 #include "DiaBgfx3D/MeshPassLighting.h"
 #include "DiaBgfx3D/SceneTargetRouting.h"
 #include "DiaBgfx3D/SceneTargetPresent.h"
+#include "DiaBgfx3D/RenderPipeline.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -27,19 +28,15 @@ namespace Dia
 {
     namespace Bgfx3D
     {
-        // View ordering (low ID = renders first):
-        //   0=bg-clear  1=shadow  2=mesh  3=debug3D  4=entity  5=debug2D  6=UI  7=ImGui
-        // Canvas base class owns views 4–7; Canvas3D owns 0–3.
+        // View ids for shadow/opaque(mesh)/debug3d come from RenderPipeline (defaults 1/2/3).
+        // Canvas base class owns views 4-8; 9 = scene present; 10-14 = empty pipeline layer views.
         static constexpr unsigned short kBackgroundClearViewId = 0;
-        static constexpr unsigned short kShadowViewId          = 1;
-        static constexpr unsigned short kMeshViewId            = 2;
-        static constexpr unsigned short kDebug3DViewId         = 3;
 
         Canvas3D::Canvas3D()
             : Dia::Bgfx::Canvas()
-            , mMeshViewId(kMeshViewId)
-            , mShadowViewId(kShadowViewId)
-            , mDebug3DViewId(kDebug3DViewId)
+            , mMeshViewId(0)
+            , mShadowViewId(0)
+            , mDebug3DViewId(0)
             , mMaterialRegistry(new MaterialRegistry())
             , mMeshGpuCache(new MeshGpuCache())
             , mMeshRenderer(nullptr)
@@ -51,6 +48,11 @@ namespace Dia
             , mDebug3DProgram(nullptr)
             , m3DInitialised(false)
         {
+            mRenderPipeline.SetDefault();
+            mShadowViewId  = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("shadow"));
+            mMeshViewId    = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("opaque"));
+            mDebug3DViewId = mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("debug3d"));
+
             // GPU resources (ShadowRenderer's depth texture/framebuffer, shader
             // programs) are deferred to Init3DPrograms(), which runs from the
             // first StartFrame() once bgfx is initialised. Creating them here
@@ -151,26 +153,20 @@ namespace Dia
             mDynTexUpdatesThisFrame = 0;
         }
 
-        // Present: blit the scene target colour onto the backbuffer on view 9. The view order is
-        // set over views 4..9 (see SceneTargetPresent.h) only while presenting, and restored once
-        // when presenting stops, so a frame with no scene target is identical to before.
+        // Present: blit the scene target colour onto the backbuffer on view 9. The full view order
+        // (0..14: bg clear, pipeline layer views, base Canvas views 4..9) is applied every frame
+        // after the base Canvas wrote its own 4..8 order; it is cheap and survives bgfx::reset.
+        // With no scene target the resulting draw order equals the previous one (new views are empty).
         void Canvas3D::SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h)
         {
             const bool present = ShouldPresentSceneTarget(effectiveTarget != nullptr, mPresentSceneTarget, mPresent.IsInitialised());
+            const ViewOrder order = mRenderPipeline.BuildViewOrder(present, HasCellFieldRenderer());
+            bgfx::setViewOrder(kViewOrderStart, static_cast<uint16_t>(kViewOrderCount), order.ids);
+
             if (present)
             {
-                const auto order = BuildScenePresentViewRemap(true, HasCellFieldRenderer());
-                bgfx::setViewOrder(kScenePresentOrderStart, static_cast<uint16_t>(kScenePresentOrderCount), order.data());
-                mPresentOrderApplied = true;
-
                 bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
                 mPresent.Submit(kScenePresentViewId, effectiveTarget->ColourTextureIdx(), w, h);
-            }
-            else if (mPresentOrderApplied)
-            {
-                const auto order = BuildScenePresentViewRemap(false, HasCellFieldRenderer());
-                bgfx::setViewOrder(kScenePresentOrderStart, static_cast<uint16_t>(kScenePresentOrderCount), order.data());
-                mPresentOrderApplied = false;
             }
         }
 

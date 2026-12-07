@@ -1,0 +1,90 @@
+////////////////////////////////////////////////////////////////////////////////
+// Filename: RenderPipeline.h
+//
+// Ordered list of named render layers -> bgfx view ids + draw order.
+// Replaces the view ids that Canvas3D used to hardcode. Renderers already take their
+// view id in the constructor, so reordering layers needs no renderer change.
+//
+// Default layers (draw order): shadow, opaque, decal, cutout, particles, translucent,
+// post, debug3d, ui. View ids keep today's values: shadow=1, opaque=2, debug3d=3,
+// ui=6 (the Canvas UI view; the base Canvas owns views 4-7). Layers with no view today
+// (decal, cutout, particles, translucent, post) get new, empty views 10-14.
+//
+// The draw order (bgfx::setViewOrder) is a pure function (BuildViewOrder) so it can be
+// tested without a GPU. It composes the layer views with the existing scene-present /
+// CellField remap of views 4..9 (see SceneTargetPresent.h).
+//
+// No bgfx types here (RB-006); no STL (PD-004).
+////////////////////////////////////////////////////////////////////////////////
+#pragma once
+
+#include <DiaCore/CRC/StringCRC.h>
+#include <cstddef>
+#include <cstdint>
+
+namespace Dia
+{
+    namespace Bgfx3D
+    {
+        // Views 0 (bg clear), 4-9 are not layers; they are placed by BuildViewOrder.
+        constexpr uint16_t kPipelineBgClearViewId = 0;
+        constexpr uint16_t kPipelineFirstNewViewId = 10;
+
+        constexpr size_t kRenderPipelineMaxLayers = 16;
+        constexpr size_t kRenderPipelineLookupSize = 32; // power of two, > 2x max layers
+
+        // Positions 0..14 -> view ids. Covers views 0..14 (see bgfx::setViewOrder).
+        constexpr uint16_t kViewOrderStart = 0;
+        constexpr size_t   kViewOrderCount = 15;
+
+        struct ViewOrder
+        {
+            uint16_t ids[kViewOrderCount];
+        };
+
+        class RenderPipeline
+        {
+        public:
+            RenderPipeline() { SetDefault(); }
+
+            // Resets to the default layer list and view ids.
+            void SetDefault();
+
+            // View id of a layer. Unknown names log once and fall back to `opaque`.
+            // O(1): a precomputed open-addressing table, built in SetDefault / SwapLayers.
+            uint16_t ViewIdForLayer(Dia::Core::StringCRC layer) const;
+
+            // True when `layer` is a known layer name.
+            bool HasLayer(Dia::Core::StringCRC layer) const;
+
+            size_t LayerCount() const { return mLayerCount; }
+            Dia::Core::StringCRC LayerNameAt(size_t orderIndex) const { return mLayerNames[orderIndex]; }
+
+            // In-code reorder seam: swaps two layers' positions in the draw order (view ids stay
+            // with their layer). False when either name is unknown.
+            bool SwapLayers(Dia::Core::StringCRC a, Dia::Core::StringCRC b);
+
+            // Draw order for bgfx::setViewOrder(kViewOrderStart, kViewOrderCount, ids):
+            // bg clear, then each layer's view in list order (ui excluded: the base Canvas
+            // views 4..9 follow, ordered by BuildScenePresentViewRemap).
+            ViewOrder BuildViewOrder(bool presentActive, bool hasCellField) const;
+
+            // Lookup structure, exposed for the O(1) check (AC7): worst probe length of any
+            // layer, fixed at build time. Never grows after setup.
+            size_t LookupTableSize() const { return kRenderPipelineLookupSize; }
+            size_t MaxProbeLength() const { return mMaxProbe; }
+
+        private:
+            void RebuildLookup();
+
+            Dia::Core::StringCRC mLayerNames[kRenderPipelineMaxLayers];
+            uint16_t mLayerViewIds[kRenderPipelineMaxLayers]; // by order index
+            size_t   mLayerCount = 0;
+
+            // Open-addressing table: slot -> order index (0xFF = empty), keyed by crc value.
+            uint8_t  mLookup[kRenderPipelineLookupSize];
+            size_t   mMaxProbe = 0;
+            mutable bool mWarnedUnknown = false;
+        };
+    } // namespace Bgfx3D
+} // namespace Dia

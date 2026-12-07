@@ -5,6 +5,7 @@
 
 #include <DiaBgfx/Canvas.h>
 #include <DiaBgfx3D/SceneTargetPresent.h>
+#include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
@@ -31,6 +32,10 @@ namespace Dia
             void StartFrame(const Dia::Graphics::FrameData& frame) override;
             void Shutdown() override;
             void ProcessFrame(const Dia::Graphics3D::FrameData3D& frameData);
+
+            // Layer name -> view id map (defaults: shadow 1, opaque 2, debug3d 3, ui 6, new layers 10-14).
+            RenderPipeline&       GetRenderPipeline()       { return mRenderPipeline; }
+            const RenderPipeline& GetRenderPipeline() const { return mRenderPipeline; }
 
             MaterialRegistry* GetMaterialRegistry();
             MeshGpuCache*     GetMeshGpuCache();
@@ -85,6 +90,7 @@ namespace Dia
             void SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h);
 
             // View IDs: 0=bg-clear  1=shadow  2=mesh  3=debug3D  (4–7 Canvas base: entity/debug2D/UI/ImGui)  9=scene present
+            RenderPipeline    mRenderPipeline;
             unsigned short    mMeshViewId;
             unsigned short    mShadowViewId;
             unsigned short    mDebug3DViewId;
@@ -101,7 +107,6 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mPresentProgram = nullptr; // owned (cooked sprite pair)
             SceneTargetPresent        mPresent;
             bool                      mPresentSceneTarget = true;
-            bool                      mPresentOrderApplied = false; // view order 4..9 currently includes present
             bool                      m3DInitialised;
             Dia::Bgfx::RenderTarget*  mSceneTarget = nullptr; // not owned
 

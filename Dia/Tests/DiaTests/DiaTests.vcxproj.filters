@@ -2730,5 +2730,8 @@
     <ClCompile Include="DiaBgfx\TestDynTexUpdateCounterWiring.cpp">
       <Filter>DiaBgfx</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestRenderPipeline.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
