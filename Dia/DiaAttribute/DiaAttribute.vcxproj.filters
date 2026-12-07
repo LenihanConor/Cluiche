@@ -21,6 +21,10 @@
     <ClInclude Include="Testing\AttributeTestHelpers.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="AssetEnvelope.h" />
+    <ClInclude Include="Testing\EnvelopeTestHelpers.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AttributeSchema.cpp" />
@@ -29,6 +33,7 @@
     <ClCompile Include="AttributeObserverSubject.cpp" />
     <ClCompile Include="AttributeAccessorBridge.cpp" />
     <ClCompile Include="ParameterFile.cpp" />
+    <ClCompile Include="AssetEnvelope.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\dia.attribute.architecture.module.md">

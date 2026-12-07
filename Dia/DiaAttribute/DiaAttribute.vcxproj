@@ -84,6 +84,8 @@
     <ClInclude Include="ParamBinding.h" />
     <ClInclude Include="IMapKeySource.h" />
     <ClInclude Include="Testing\AttributeTestHelpers.h" />
+    <ClInclude Include="AssetEnvelope.h" />
+    <ClInclude Include="Testing\EnvelopeTestHelpers.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AttributeSchema.cpp" />
@@ -92,6 +94,7 @@
     <ClCompile Include="AttributeObserverSubject.cpp" />
     <ClCompile Include="AttributeAccessorBridge.cpp" />
     <ClCompile Include="ParameterFile.cpp" />
+    <ClCompile Include="AssetEnvelope.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\dia.attribute.architecture.module.md" />

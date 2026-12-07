@@ -1175,6 +1175,7 @@
     <ClCompile Include="DiaBgfx\TestRenderTargetEdgeCases.cpp" />
     <ClCompile Include="DiaBgfx\TestDynTexUpdateCounterWiring.cpp" />
     <ClCompile Include="DiaBgfx3D\TestRenderPipeline.cpp" />
+    <ClCompile Include="DiaAttribute/TestAssetEnvelope.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

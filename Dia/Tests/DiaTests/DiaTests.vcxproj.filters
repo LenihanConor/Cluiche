@@ -2733,5 +2733,8 @@
     <ClCompile Include="DiaBgfx3D\TestRenderPipeline.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaAttribute/TestAssetEnvelope.cpp">
+      <Filter>DiaAttribute</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
