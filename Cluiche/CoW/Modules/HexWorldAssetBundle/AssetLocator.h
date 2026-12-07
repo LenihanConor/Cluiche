@@ -28,6 +28,15 @@ public:
     std::vector<std::string> List(const std::string& fullFolder) override;
 };
 
+enum class AssetOrigin { Source, Deployed };
+
+struct ResolvedPath
+{
+    std::string path;                         // full path (root + "/Global/"-or-"/" + relative); empty when not found
+    AssetOrigin origin = AssetOrigin::Deployed;
+    bool found = false;
+};
+
 // Resolves world asset paths (relative to Global/) across an optional dev `source` root and the required
 // deployed `world` root. Every entry point first runs the containment check; a rejected path opens nothing.
 // Resolve / Read / List (deploy-and-aliases rows 4-5) are added below the containment section.
@@ -48,8 +57,11 @@ public:
     static bool NormaliseRelPath(const char* relPath, std::string& normalised);
     static bool IsContainedRelPath(const char* relPath);
 
-    // Minimal probe so containment is observable; rows 4-5 build Resolve/Read/List on the same gate.
-    bool Exists(const char* relPath);
+    // Dev launch (source present): <source>/Global/<rel> first, then <world>/<rel>. Without a source root only the
+    // world tree is touched. A path rejected by containment is not found and opens nothing.
+    ResolvedPath Resolve(const char* relPath) const;
+    bool Exists(const char* relPath) const { return Resolve(relPath).found; }
+    bool Read(const char* relPath, std::string& text) const;
 
 private:
     // Normalises; on rejection logs a Warning on channel WAS and returns false.

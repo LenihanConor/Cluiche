@@ -93,12 +93,36 @@ bool AssetLocator::Contain(const char* relPath, std::string& normalised) const
     return false;
 }
 
-bool AssetLocator::Exists(const char* relPath)
+ResolvedPath AssetLocator::Resolve(const char* relPath) const
 {
+    ResolvedPath out;
     std::string rel;
-    if (!Contain(relPath, rel)) return false;
-    if (HasSource() && mFs.Exists(mSourceRoot + "/Global/" + rel)) return true;
-    return mFs.Exists(mWorldRoot + "/" + rel);
+    if (!Contain(relPath, rel)) return out;
+    if (HasSource())
+    {
+        std::string full = mSourceRoot + "/Global/" + rel;
+        if (mFs.Exists(full))
+        {
+            out.path = std::move(full);
+            out.origin = AssetOrigin::Source;
+            out.found = true;
+            return out;
+        }
+    }
+    std::string full = mWorldRoot + "/" + rel;
+    if (mFs.Exists(full))
+    {
+        out.path = std::move(full);
+        out.origin = AssetOrigin::Deployed;
+        out.found = true;
+    }
+    return out;
+}
+
+bool AssetLocator::Read(const char* relPath, std::string& text) const
+{
+    const ResolvedPath r = Resolve(relPath);
+    return r.found && mFs.Read(r.path, text);
 }
 
 } // namespace CoW
