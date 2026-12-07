@@ -411,6 +411,98 @@ namespace Dia
             return top + (bottom - top) * ty;
         }
 
+        // ---- Picking ----------------------------------------------------------------------
+
+        namespace
+        {
+            // Slab test of one axis; narrows [tMin, tMax]. False when the ray misses the slab.
+            bool ClipSlab(float o, float d, float lo, float hi, float& tMin, float& tMax)
+            {
+                if (d == 0.0f) return o >= lo && o <= hi;
+                float t0 = (lo - o) / d;
+                float t1 = (hi - o) / d;
+                if (t0 > t1) { const float s = t0; t0 = t1; t1 = s; }
+                if (t0 > tMin) tMin = t0;
+                if (t1 < tMax) tMax = t1;
+                return tMin <= tMax;
+            }
+        }
+
+        bool RayHitHeightfield(const HeightfieldRay& ray, const float* heights, uint32_t texW, uint32_t texH,
+                               float texelsPerUnit, float heightScale, Dia::Maths::Vector3D& hit, float maxDistance)
+        {
+            if (heights == nullptr || texW == 0 || texH == 0) return false;
+            if (!std::isfinite(texelsPerUnit) || texelsPerUnit <= 0.0f) return false;
+            if (!std::isfinite(heightScale) || heightScale <= 0.0f) return false;
+            if (!std::isfinite(maxDistance) || maxDistance <= 0.0f) return false;
+            const float ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z;
+            if (!std::isfinite(ox) || !std::isfinite(oy) || !std::isfinite(oz)) return false;
+            if (!std::isfinite(ray.dir.x) || !std::isfinite(ray.dir.y) || !std::isfinite(ray.dir.z)) return false;
+            const float len = std::sqrt(ray.dir.x * ray.dir.x + ray.dir.y * ray.dir.y + ray.dir.z * ray.dir.z);
+            if (!(len > 0.0f) || !std::isfinite(len)) return false;
+            if (oz > 0.0f) return false;   // below the base plane: underground
+
+            const float dx = ray.dir.x / len, dy = ray.dir.y / len, dz = ray.dir.z / len;
+            const float extX = static_cast<float>(texW) / texelsPerUnit;
+            const float extY = static_cast<float>(texH) / texelsPerUnit;
+
+            float tMin = 0.0f;
+            float tMax = maxDistance;
+            if (!ClipSlab(ox, dx, 0.0f, extX, tMin, tMax)) return false;
+            if (!ClipSlab(oy, dy, 0.0f, extY, tMin, tMax)) return false;
+            if (!ClipSlab(oz, dz, -heightScale, 0.0f, tMin, tMax)) return false;
+
+            // HeightAt is 0 at/after the extent; sample just inside so the far edge counts as the field.
+            const float limX = extX - extX * 1e-6f;
+            const float limY = extY - extY * 1e-6f;
+            auto gap = [&](float t)
+            {
+                const float px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
+                const float sx = px < limX ? px : limX;
+                const float sy = py < limY ? py : limY;
+                return pz + heightScale * HeightAt(heights, texW, texH, texelsPerUnit, sx, sy);   // < 0 above surface
+            };
+
+            // An origin inside the field rect that is already on/below the surface picks nothing.
+            if (tMin == 0.0f && ox >= 0.0f && ox <= extX && oy >= 0.0f && oy <= extY && gap(0.0f) >= 0.0f) return false;
+
+            const float step = 1.0f / texelsPerUnit;
+            float t0 = tMin;
+            float g0 = gap(t0);
+            float tHit = -1.0f;
+            if (g0 >= 0.0f)
+            {
+                tHit = t0;   // entered through a side face already below the surface: the edge wall
+            }
+            else
+            {
+                float t1 = t0;
+                for (;;)
+                {
+                    t1 = t0 + step;
+                    if (t1 > tMax) t1 = tMax;
+                    const float g1 = gap(t1);
+                    if (g1 >= 0.0f)
+                    {
+                        float lo = t0, hi = t1;
+                        for (int i = 0; i < 24; ++i)
+                        {
+                            const float mid = 0.5f * (lo + hi);
+                            if (gap(mid) >= 0.0f) hi = mid; else lo = mid;
+                        }
+                        tHit = 0.5f * (lo + hi);
+                        break;
+                    }
+                    if (t1 >= tMax) break;
+                    t0 = t1;
+                }
+            }
+            if (tHit < 0.0f) return false;
+
+            hit = Dia::Maths::Vector3D(ox + dx * tHit, oy + dy * tHit, oz + dz * tHit);
+            return true;
+        }
+
         // ---- Displacement CPU reference ---------------------------------------------------
 
         // Keep in step with heightfield.sh (heightfieldDisplace / heightfieldNormal).

@@ -33,6 +33,7 @@
 #pragma once
 
 #include <DiaMaths/Matrix/Matrix44.h>
+#include <DiaMaths/Vector/Vector3D.h>
 
 #include <cstdint>
 
@@ -146,6 +147,29 @@ namespace Dia
         // returns 0 outside). out[3] is (0, 0, -1) for invalid input.
         void DisplacedNormal(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit,
                              float heightScale, float x, float y, float out[3]);
+
+        // ---- Picking (CPU) ------------------------------------------------------------------
+
+        // A world-space ray (heightfield axis convention). dir need not be normalised. Build it with
+        // Dia::Camera3D::ViewportTransform3D::ScreenToWorldRay (DiaBgfx3D does not depend on DiaCamera3D;
+        // DiaMaths has no ray type).
+        struct HeightfieldRay
+        {
+            Dia::Maths::Vector3D origin;
+            Dia::Maths::Vector3D dir;
+        };
+
+        // First intersection of a ray with the displaced surface z = -heightScale * HeightAt(x, y).
+        // The ray is clipped to the field box [0, texW/tpu] x [0, texH/tpu] x [-heightScale, 0] (heights are
+        // assumed normalised to <= 1, as CullChunks does), marched in steps of one texel, then the crossing
+        // is refined by bisection. `hit` is the surface point (x, y, -h). `maxDistance` is world units along
+        // the ray. False, with `hit` untouched, for a miss, a ray pointing away, null heights, zero sizes,
+        // a non-positive/non-finite scale, or a zero/non-finite direction. A ray whose origin is already on
+        // or below the surface (inside the field rect, or at z > 0) returns false; a ray that enters the
+        // field box through a side face already below the surface hits at the entry point (the field edge).
+        bool RayHitHeightfield(const HeightfieldRay& ray, const float* heights, uint32_t texW, uint32_t texH,
+                               float texelsPerUnit, float heightScale, Dia::Maths::Vector3D& hit,
+                               float maxDistance = 10000.0f);
 
         // ---- Material and uniforms -------------------------------------------------------
 
