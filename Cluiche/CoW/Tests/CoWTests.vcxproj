@@ -503,6 +503,7 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsIds.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSourceWriter.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueFile.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
