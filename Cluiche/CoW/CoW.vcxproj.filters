@@ -382,6 +382,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\TerrainSaver.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\StartStateSaver.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -805,6 +808,9 @@
       <Filter>CoW</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\TerrainSaver.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\StartStateSaver.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>

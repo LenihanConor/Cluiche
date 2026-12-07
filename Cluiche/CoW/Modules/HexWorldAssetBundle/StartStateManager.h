@@ -52,11 +52,17 @@ public:
 
     const std::string& CurrentStartState() const { return mCurrent; }
 
+    // After a successful start-state save: the saved id becomes the loaded one and `capture` (the cumulative
+    // edit set that was written) becomes the baseline unsaved detection compares against.
+    void MarkSaved(const std::string& id, const Json::Value& capture);
+    const Json::Value& AppliedCapture() const { return mApplied; }
+
 private:
     void Log(BundleLogLevel level, const std::string& text) const;
 
     StartStateSeams mSeams;
     std::string mCurrent;
+    Json::Value mApplied;
 };
 
 } // namespace CoW

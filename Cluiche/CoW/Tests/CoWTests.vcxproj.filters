@@ -1138,5 +1138,11 @@
     <ClCompile Include="HexWorldAssetBundle\TestTerrainBake.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\StartStateSaver.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateSaveAs.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

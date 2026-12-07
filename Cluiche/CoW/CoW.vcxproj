@@ -121,6 +121,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\SaveCoordinator.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\PackSaver.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\TerrainSaver.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\StartStateSaver.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -264,6 +265,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\PackSaver.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\TerrainBaker.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\TerrainSaver.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\StartStateSaver.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

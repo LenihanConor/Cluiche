@@ -59,6 +59,12 @@ bool StartStateManager::Load(const std::string& id, std::string& error)
     return true;
 }
 
+void StartStateManager::MarkSaved(const std::string& id, const Json::Value& capture)
+{
+    mCurrent = id;
+    mApplied = capture;
+}
+
 void StartStateManager::Clear()
 {
     if (!mCurrent.empty()) Log(BundleLogLevel::Info, "start state forgotten: " + mCurrent + " (cells unchanged)");

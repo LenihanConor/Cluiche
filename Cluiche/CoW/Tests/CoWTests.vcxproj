@@ -512,6 +512,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestPackSaveAs.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\TerrainSaver.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestTerrainBake.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\StartStateSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateSaveAs.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
