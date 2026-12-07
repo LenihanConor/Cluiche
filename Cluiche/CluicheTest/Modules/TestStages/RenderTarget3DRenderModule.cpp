@@ -13,6 +13,7 @@
 #include <DiaMaths/Vector/Vector2D.h>
 #include <DiaObservation/Capture/DiaCapture.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
 
 #include <cmath>
 #include <cstdio>
@@ -498,6 +499,13 @@ bool RenderTarget3DRenderModule::BeginSprites()
 {
     if (!mSprites.Init() || !mCanvas3D->InitSpriteRenderer(mSprites))
         return false;
+
+    // AC 13: bgfx.sprites_drawn / bgfx.sprite_draws, injected like the Canvas3D gauges.
+    {
+        auto& reg = Dia::Observation::Metric::MetricRegistry::Instance();
+        mSprites.SetMetrics(reg.RegisterGauge(Dia::Core::StringCRC("bgfx.sprites_drawn")),
+                            reg.RegisterGauge(Dia::Core::StringCRC("bgfx.sprite_draws")));
+    }
 
     // Procedural atlas, 5 cells of 16 px: quadrants (R,G / B,black), half opaque red + half
     // transparent, solid red mask, solid circle, and a painted direct-colour cell (4) of quadrants

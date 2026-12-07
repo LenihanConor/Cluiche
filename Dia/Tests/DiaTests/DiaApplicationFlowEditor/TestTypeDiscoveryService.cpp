@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <process.h>
 
 using namespace Dia::ApplicationFlow::Editor;
 using Dia::Core::StringCRC;
@@ -29,7 +30,15 @@ static void DeleteFile(const char* path)
     remove(path);
 }
 
-static const char* kTestJsonPath = "TestTypeDiscovery_types.json";
+// Per-process file name: sharded runs execute these tests in parallel processes in one working directory.
+static const char* TestJsonPath()
+{
+    static char sPath[64] = {};
+    if (sPath[0] == 0)
+        snprintf(sPath, sizeof(sPath), "TestTypeDiscovery_types_%d.json", static_cast<int>(_getpid()));
+    return sPath;
+}
+static const char* kTestJsonPath = TestJsonPath();
 
 static const char* kValidTwoModulesOnePU =
     "{"
