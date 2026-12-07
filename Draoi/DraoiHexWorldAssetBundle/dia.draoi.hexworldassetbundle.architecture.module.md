@@ -15,7 +15,8 @@ dependencies:
   forbidden: []
 public_api:
   headers:
-    - DraoiHexWorldAssetBundle/DraoiHexWorldAssetBundle.h
+    - DraoiHexWorldAssetBundle/IWorldAssetParticipant.h
+    - DraoiHexWorldAssetBundle/ParticipantRegistry.h
   namespaces:
     - Draoi::HexWorld::AssetBundle::
   entry_points: []

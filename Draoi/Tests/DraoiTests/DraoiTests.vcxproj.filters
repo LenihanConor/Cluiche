@@ -123,5 +123,11 @@
     <ClCompile Include="TestSimRunnerBaseline.cpp" />
     <ClCompile Include="TestSimRunnerEdgeCases.cpp" />
     <ClCompile Include="TestSimRunnerReport.cpp" />
+    <ClCompile Include="TestParticipantRegistry.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestFakeParticipant.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
