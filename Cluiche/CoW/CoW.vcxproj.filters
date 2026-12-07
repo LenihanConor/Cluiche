@@ -256,6 +256,15 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedTrace.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -523,6 +532,15 @@
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedTrace.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>

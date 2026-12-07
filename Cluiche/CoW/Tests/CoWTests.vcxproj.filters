@@ -781,5 +781,23 @@
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedTrace.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedDistance.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Distance.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Aggregates.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25Storms.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
