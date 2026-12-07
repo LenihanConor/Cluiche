@@ -35,6 +35,7 @@
     <ClInclude Include="InstanceBuffer.h" />
     <ClInclude Include="SpriteInstance.h" />
     <ClInclude Include="SpriteInstanceRenderer.h" />
+    <ClInclude Include="SpriteAtlas.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -50,6 +51,7 @@
     <ClCompile Include="RenderPipelineReloader.cpp" />
     <ClCompile Include="InstanceBuffer.cpp" />
     <ClCompile Include="SpriteInstanceRenderer.cpp" />
+    <ClCompile Include="SpriteAtlas.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
@@ -107,7 +109,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' Or '$(Configuration)|$(Platform)'=='Debug-Asan|x64' Or '$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;$(ProjectDir)../../External/bimg/3rdparty/stb/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>DEBUG;WIN32;_DEBUG;DIA_DEBUG;BX_CONFIG_DEBUG=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -134,7 +136,7 @@
       <WarningLevel>Level3</WarningLevel>
       <DisableSpecificWarnings>4275</DisableSpecificWarnings>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
-      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/bimg/include/;$(ProjectDir)../../External/bimg/3rdparty/stb/;./../;./;$(ProjectDir)../../DIA/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_MBCS;BX_CONFIG_DEBUG=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalOptions>/Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>

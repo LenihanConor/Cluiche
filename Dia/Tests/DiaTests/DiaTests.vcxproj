@@ -1178,6 +1178,7 @@
     <ClCompile Include="DiaAttribute/TestAssetEnvelope.cpp" />
     <ClCompile Include="DiaBgfx3D\TestInstanceBuffer.cpp" />
     <ClCompile Include="DiaBgfx3D\TestSpriteInstance.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteAtlas.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
