@@ -483,6 +483,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleHealth.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleApi.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderEdgeCases.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorContainment.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\AssetLocator.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
