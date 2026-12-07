@@ -116,7 +116,7 @@ void BundleLoader::Restore(size_t count)
         if (!SafeApply(*mSnapshot[i].participant, mSnapshot[i].value, report))
         {
             const std::string msg = report.mError.empty() ? std::string("restore failed") : report.mError;
-            Log(BundleLogLevel::Error, "restore step " + std::to_string(i) + ": " + msg);
+            Log(BundleLogLevel::Warning, "restore step " + std::to_string(i) + ": " + msg);
         }
     }
 }
