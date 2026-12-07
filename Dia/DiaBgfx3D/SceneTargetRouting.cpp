@@ -43,6 +43,22 @@ namespace Dia
             return calls;
         }
 
+        unsigned int SceneTargetRouting::ApplyViews(Dia::Bgfx::RenderTarget* target,
+                                                    const uint16_t* viewIds,
+                                                    unsigned int count,
+                                                    SetViewFrameBufferFn setter)
+        {
+            if (!setter)
+                setter = &DefaultSetter;
+            if (viewIds == nullptr)
+                return 0;
+
+            const uint16_t fb = target ? target->FramebufferIdx() : kInvalidFramebuffer;
+            for (unsigned int i = 0; i < count; ++i)
+                setter(viewIds[i], fb);
+            return count;
+        }
+
         bool SceneTargetRouting::SyncSize(Dia::Bgfx::RenderTarget* target, uint16_t width, uint16_t height)
         {
             if (!target || (target->Width() == width && target->Height() == height))

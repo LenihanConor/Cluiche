@@ -39,6 +39,8 @@ namespace Dia
         bool IsValidAtlasDesc(const SpriteAtlasDesc& desc);
         uint32_t AtlasWidthPx(const SpriteAtlasDesc& desc);   // cols * cellPx
         uint32_t AtlasHeightPx(const SpriteAtlasDesc& desc);  // rows * cellPx
+        // Bytes of the level-0 RGBA8 image of a valid desc (width * height * 4); 0 for an invalid desc.
+        size_t AtlasRgba8ByteSize(const SpriteAtlasDesc& desc);
         // Valid desc and decoded image size equal to cols*cellPx x rows*cellPx.
         bool AtlasSizeMatches(const SpriteAtlasDesc& desc, uint32_t imageW, uint32_t imageH);
 
@@ -76,6 +78,9 @@ namespace Dia
             // non-sRGB, linear/mip-linear, clamped texture. On any failure logs on channel
             // BGFX, returns false and leaves a previously loaded atlas untouched.
             bool LoadFromPng(const char* assetPath, const SpriteAtlasDesc& desc);
+            // Same upload path from an in-memory image (tightly packed RGBA8, row 0 = top, exactly
+            // AtlasRgba8ByteSize(desc) bytes), e.g. a procedural atlas. Same failure behaviour.
+            bool CreateFromRgba8(const uint8_t* pixels, const SpriteAtlasDesc& desc);
             void Shutdown();
 
             bool IsValid() const { return mTextureIdx != kInvalidIdx; }
@@ -87,6 +92,8 @@ namespace Dia
             static constexpr uint16_t kInvalidIdx = 0xFFFF;
 
         private:
+            bool Upload(const uint8_t* pixels, const SpriteAtlasDesc& desc, const char* what);
+
             uint16_t        mTextureIdx = kInvalidIdx;
             SpriteAtlasDesc mDesc;
             uint32_t        mMipLevels = 0;

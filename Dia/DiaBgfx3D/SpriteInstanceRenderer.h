@@ -1,19 +1,90 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: SpriteInstanceRenderer.h
 //
-// Instanced sprite renderer (Feature B). This revision: the static-set API only,
-// built on InstanceBuffer (one per layer). Atlas, shaders, drawing and the dynamic
-// path are later tasks.
+// Instanced sprite renderer (Feature B). Static sets on two layers (Cutout, Translucent), built
+// on InstanceBuffer, drawn with Draw(): one instanced draw per layer for the static set.
+// Dynamic sets, gust, palette table and the other flag paths are later tasks.
+//
+// The pure CPU parts (camera basis, uniform block, layer render state, atlas-index scan) are free
+// functions with no bgfx dependency and are unit tested. No bgfx types here (RB-006); no STL (PD-004).
+//
+// Depth: Cutout draws with depth test + write after the mesh pass; Translucent tests and does not
+// write, after cutout. The caller passes the bgfx view ids (from the pipeline's `cutout` and
+// `translucent` layers via Canvas3D::GetRenderPipeline().ViewIdForLayer), so this class does not
+// depend on Canvas3D. Canvas3D routes those layer views into the scene target.
+//
+// Unknown atlas index (>= cols*rows): Draw logs a warning once per layer and the vertex shader
+// emits the instance outside the clip volume, so it draws nothing.
 ////////////////////////////////////////////////////////////////////////////////
 #pragma once
 
 #include "DiaBgfx3D/InstanceBuffer.h"
+#include "DiaBgfx3D/SpriteAtlas.h"
 #include "DiaBgfx3D/SpriteInstance.h"
+
+namespace Dia { namespace Maths { class Matrix44; } }
+namespace Dia { namespace Graphics3D { struct Camera3D; } }
+namespace Dia { namespace Bgfx { class ShaderProgram; } }
 
 namespace Dia
 {
     namespace Bgfx3D
     {
+        // Every look number comes in here (no shader literals). inkColour is an RGBA8 word
+        // (r = bits 0-7 .. a = bits 24-31).
+        struct SpriteStyle
+        {
+            uint32_t inkColour = 0xFF20242A;
+            float alpha = 1.0f;                       // multiplies texel alpha on the translucent layer
+            float swayFreq = 1.6f, swayBaseAmp = 0.0f, swayGustAmp = 0.0f;
+            float swayPhaseScale = 40.0f, swayFalloffPower = 2.0f;
+            float uprightBlend = 0.35f;
+            float cutoff = 0.5f;                      // cutout layer: discard when texel alpha < cutoff
+        };
+
+        // Where and how big to draw. Views come from the pipeline layers; width/height are the
+        // viewport in pixels (0 keeps the view's current rect).
+        struct SpriteDrawViews
+        {
+            uint16_t cutoutView = 0;
+            uint16_t translucentView = 0;
+            uint16_t width = 0;
+            uint16_t height = 0;
+        };
+
+        // ---- Pure CPU part --------------------------------------------------------------
+
+        // Camera right and up in world space (rows 0 and 1 of the view matrix: DiaMaths views are
+        // column-vector, rows = right, up, -forward).
+        struct SpriteCameraBasis
+        {
+            float right[3] = { 1.0f, 0.0f, 0.0f };
+            float up[3]    = { 0.0f, 1.0f, 0.0f };
+        };
+        SpriteCameraBasis CameraBasisFromView(const Dia::Maths::Matrix44& view);
+
+        // The vec4 uniforms of the sprite shaders (layout documented in vs_sprite_instanced.sc).
+        struct SpriteUniformBlock
+        {
+            float camRight[4], camUp[4], worldUp[4], sway0[4], sway1[4], atlas[4], ink[4];
+        };
+        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& style, const SpriteAtlasDesc& atlas,
+                                               const SpriteCameraBasis& basis, float timeSeconds);
+
+        // Depth/blend behaviour of a layer (the renderer maps it to bgfx state bits).
+        struct SpriteLayerState
+        {
+            bool depthTest  = false;
+            bool depthWrite = false;
+            bool blend      = false;
+        };
+        SpriteLayerState LayerState(SpriteLayer layer);
+
+        // Largest atlasIndex in a set (0 for null or count 0).
+        uint32_t MaxAtlasIndex(const SpriteInstance* instances, uint32_t count);
+
+        // ---- Renderer -------------------------------------------------------------------
+
         class SpriteInstanceRenderer
         {
         public:
@@ -24,6 +95,13 @@ namespace Dia
 
             // Fixes the stride (sizeof(SpriteInstance)) on both layers. Does not touch bgfx.
             bool Init();
+
+            // Render thread, after bgfx::init: creates the uniforms, the unit quad and loads the cooked
+            // programs <root>/<backend>/3d/vs_sprite_instanced.bin + fs_sprite_cutout / fs_sprite_translucent.
+            // Logs on channel BGFX and returns false on failure (Draw then draws nothing).
+            bool InitGpu(const char* cookedShaderRoot, const char* backendSubdir);
+            bool IsGpuReady() const { return mGpuReady; }
+
             void Shutdown();
 
             // Replaces the layer's static set. count == 0 clears it (returns true). A null
@@ -33,11 +111,31 @@ namespace Dia
 
             uint32_t StaticCount(SpriteLayer layer) const;
 
+            // Submits at most one instanced draw per layer for the static set. Sets the view transform
+            // and rect of both views from the camera. No-op (counters 0) before InitGpu, without a valid
+            // atlas, or for an empty layer.
+            void Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
+                      const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds);
+
+            // Counters of the last Draw (published as metrics by a later task).
+            uint32_t LastDrawCalls() const { return mCounters.drawCalls; }
+            uint32_t LastInstancesDrawn() const { return mCounters.instancesDrawn; }
+
         private:
             InstanceBuffer&       Buffer(SpriteLayer layer)       { return mBuffers[static_cast<uint32_t>(layer)]; }
             const InstanceBuffer& Buffer(SpriteLayer layer) const { return mBuffers[static_cast<uint32_t>(layer)]; }
 
             InstanceBuffer mBuffers[2];
+            uint32_t       mMaxIndex[2] = { 0, 0 };   // largest atlasIndex of each static set
+            bool           mWarnedBadIndex[2] = { false, false };
+            DrawCounters   mCounters;
+
+            bool     mGpuReady = false;
+            uint16_t mQuadVb = 0xFFFF, mQuadIb = 0xFFFF;                  // bgfx handle idx
+            uint16_t mUniform[7];                                          // camRight, camUp, worldUp, sway0, sway1, atlas, ink
+            uint16_t mSampler = 0xFFFF;
+            Dia::Bgfx::ShaderProgram* mCutoutProgram = nullptr;            // owned
+            Dia::Bgfx::ShaderProgram* mTranslucentProgram = nullptr;       // owned
         };
     } // namespace Bgfx3D
 } // namespace Dia

@@ -6,6 +6,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaGraphics/Interface/ICanvas.h>
 #include "Modules/TestStages/RenderTarget3DResult.h"
+#include <DiaBgfx3D/SpriteAtlas.h>
+#include <DiaBgfx3D/SpriteInstanceRenderer.h>
 #include <cstdint>
 #include <vector>
 
@@ -41,10 +43,26 @@ private:
     enum class Phase : uint32_t
     {
         WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
-        PassBase, PassOn, PassHalf, PassOff, Done
+        PassBase, PassOn, PassHalf, PassOff, Sprites, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };
+
+    // Instanced Sprites (Feature B) GPU scenes, run after the pass phases. Each scene configures the sprite
+    // sets and style, settles, reads the scene target back and records named probes for the pytest.
+    enum class SprScene : uint32_t { A, B1, B2, C, D, E1, E2, Count };
+    struct SprProbe { char name[32]; int x; int y; Rgba c; };
+
+    void   FinishRun();
+    bool   BeginSprites();
+    void   ConfigureSpriteScene(SprScene s);
+    void   EvaluateSpriteScene(SprScene s);
+    void   DrawSprites();
+    void   AddProbe(const char* name, int x, int y);
+    void   SetSprites(Dia::Bgfx3D::SpriteLayer layer, const Dia::Bgfx3D::SpriteInstance* inst, unsigned count);
+    float  Ppu(float distance) const;
+    Dia::Bgfx3D::SpriteInstance MakeSprite(float screenX, float footScreenY, float z, float sizePx, uint16_t cell,
+                                           uint16_t flags, uint32_t primary, uint32_t secondary, uint32_t accent) const;
 
     Rgba   Pixel(const std::vector<uint8_t>& buf, int x, int y) const;
     bool   Near(const Rgba& a, const Rgba& b, int tol) const;
@@ -68,6 +86,19 @@ private:
     bool                            mPassCaptured = false;
     Rgba                            mMeshA, mClearA, mMeshB, mClearB, mMeshC, mClearC;
     uint64_t                        mBytesAtSize[2] = { 0, 0 };
+
+    Dia::Bgfx3D::SpriteInstanceRenderer mSprites;
+    Dia::Bgfx3D::SpriteAtlas            mAtlas;
+    Dia::Bgfx3D::SpriteStyle            mSprStyle;
+    bool                            mSpritesReady = false;
+    bool                            mLayersSwapped = false;
+    unsigned                        mSprIndex = 0;      // SprScene being run
+    unsigned                        mSprStage = 0;      // 0 = configure + settle, 1 = wait for the read
+    float                           mSprTime = 0.0f;
+    std::vector<SprProbe>           mProbes;
+    std::vector<uint8_t>            mRoiB1, mRoiE1R, mRoiE1X;  // ROI snapshots kept between scenes
+    uint32_t                        mADrawCalls = 0, mAInstances = 0, mCDrawCalls = 0, mCInstances = 0;
+    uint32_t                        mSilhouetteMismatch = 0xFFFFFFFFu, mRigidMaxDelta = 0xFFFFFFFFu, mFlexDiffPixels = 0;
     RenderTarget3DResult            mResult;
 };
 

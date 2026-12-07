@@ -27,6 +27,12 @@ namespace Dia
             return AtlasWidthPx(d) <= kMaxAtlasTextureSize && AtlasHeightPx(d) <= kMaxAtlasTextureSize;
         }
 
+        size_t AtlasRgba8ByteSize(const SpriteAtlasDesc& d)
+        {
+            if (!IsValidAtlasDesc(d)) return 0;
+            return static_cast<size_t>(AtlasWidthPx(d)) * AtlasHeightPx(d) * 4u;
+        }
+
         bool AtlasSizeMatches(const SpriteAtlasDesc& d, uint32_t imageW, uint32_t imageH)
         {
             return IsValidAtlasDesc(d) && imageW == AtlasWidthPx(d) && imageH == AtlasHeightPx(d);
@@ -179,13 +185,38 @@ namespace Dia
                 return false;
             }
 
+            const bool ok = Upload(pixels, desc, assetPath);
+            stbi_image_free(pixels);
+            return ok;
+        }
+
+        bool SpriteAtlas::CreateFromRgba8(const uint8_t* pixels, const SpriteAtlasDesc& desc)
+        {
+            if (pixels == nullptr)
+            {
+                DIA_LOG_ERROR("BGFX", "SpriteAtlas: CreateFromRgba8 got no pixels; keeping previous atlas");
+                return false;
+            }
+            if (!IsValidAtlasDesc(desc))
+            {
+                DIA_LOG_ERROR("BGFX", "SpriteAtlas: invalid desc %ux%u cells of %u px for in-memory atlas; keeping previous atlas",
+                              static_cast<unsigned>(desc.cols), static_cast<unsigned>(desc.rows), static_cast<unsigned>(desc.cellPx));
+                return false;
+            }
+            return Upload(pixels, desc, "<memory>");
+        }
+
+        // Shared upload: pixels is an already size-checked RGBA8 image of the desc's dimensions.
+        bool SpriteAtlas::Upload(const uint8_t* pixels, const SpriteAtlasDesc& desc, const char* what)
+        {
+            const uint32_t w = AtlasWidthPx(desc);
+            const uint32_t h = AtlasHeightPx(desc);
             const size_t chainBytes = MipChainByteSize(w, h);
             const bgfx::Memory* mem = bgfx::alloc(static_cast<uint32_t>(chainBytes));
             const bool ok = mem != nullptr && GenerateMipChainRgba8(pixels, w, h, mem->data, chainBytes);
-            stbi_image_free(pixels);
             if (!ok)
             {
-                DIA_LOG_ERROR("BGFX", "SpriteAtlas: mip generation failed for '%s'; keeping previous atlas", assetPath);
+                DIA_LOG_ERROR("BGFX", "SpriteAtlas: mip generation failed for '%s'; keeping previous atlas", what);
                 return false;
             }
 
@@ -195,7 +226,7 @@ namespace Dia
                                                             true, 1, bgfx::TextureFormat::RGBA8, flags, mem);
             if (!bgfx::isValid(tex))
             {
-                DIA_LOG_ERROR("BGFX", "SpriteAtlas: bgfx::createTexture2D failed for '%s'; keeping previous atlas", assetPath);
+                DIA_LOG_ERROR("BGFX", "SpriteAtlas: bgfx::createTexture2D failed for '%s'; keeping previous atlas", what);
                 return false;
             }
 

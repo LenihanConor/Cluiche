@@ -12,6 +12,7 @@
 #include "DiaBgfx3D/SceneTargetRouting.h"
 #include "DiaBgfx3D/SceneTargetPresent.h"
 #include "DiaBgfx3D/RenderPipeline.h"
+#include "DiaBgfx3D/SpriteInstanceRenderer.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -132,6 +133,18 @@ namespace Dia
                     SceneTargetRouting::SyncSize(effectiveTarget, w, h);
                 SceneTargetRouting::Apply(effectiveTarget, true, kCellFieldViewId);
 
+                // Pipeline layer views that draw into the scene (sprites, decals, particles). Post (14+)
+                // and ui are not scene views: the post runner and the base Canvas own those.
+                {
+                    const uint16_t layerViews[4] = {
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("decal")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("cutout")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("particles")),
+                        mRenderPipeline.ViewIdForLayer(Dia::Core::StringCRC("translucent")),
+                    };
+                    SceneTargetRouting::ApplyViews(effectiveTarget, layerViews, 4);
+                }
+
                 SubmitScenePresent(effectiveTarget, w, h);
 
                 bgfx::setViewRect(kBackgroundClearViewId, 0, 0, w, h);
@@ -224,17 +237,31 @@ namespace Dia
             return mHealthReporter;
         }
 
+        const char* Canvas3D::BackendDirName() const
+        {
+            switch (GetRendererType())
+            {
+                case Dia::Bgfx::RendererType::Direct3D11: return "dx11";
+                case Dia::Bgfx::RendererType::Direct3D12: return "dx12";
+                case Dia::Bgfx::RendererType::Vulkan:     return "vulkan";
+                default:                                  return "dx11";
+            }
+        }
+
+        bool Canvas3D::InitSpriteRenderer(SpriteInstanceRenderer& renderer)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitSpriteRenderer: canvas is not initialised");
+                return false;
+            }
+            return renderer.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
         void Canvas3D::Init3DPrograms()
         {
             const char* root    = GetShaderRoot();
-            const char* backend = nullptr;
-            switch (GetRendererType())
-            {
-                case Dia::Bgfx::RendererType::Direct3D11: backend = "dx11";   break;
-                case Dia::Bgfx::RendererType::Direct3D12: backend = "dx12";   break;
-                case Dia::Bgfx::RendererType::Vulkan:     backend = "vulkan"; break;
-                default:                                  backend = "dx11";   break;
-            }
+            const char* backend = BackendDirName();
 
             mMeshProgram = new Dia::Bgfx::ShaderProgram();
             if (!mMeshProgram->LoadFromPath(root, backend, "3d/vs_mesh.bin", "3d/fs_mesh.bin"))

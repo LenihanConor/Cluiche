@@ -14,6 +14,13 @@ wrote to RenderTarget3D_probes.json:
     pass_on    exposure 1.0 pass enabled == no-pass baseline (identity)
     pass_half  SetPassParams exposure 0.5 -> clearly darker than the baseline (exposure reaches the shader)
     pass_off   SetPassEnabled(false) -> equal to the baseline again
+  Feature B, Instanced Sprites on the GPU path (RT3D_spr_* captures, after the pass phases; procedural palette-mask
+  atlas, cutout + translucent layers drawn by SpriteInstanceRenderer::Draw into the scene target):
+    AC8   cutout vs mesh depth: hidden behind the cube, hides what is behind it, texels below cutoff show what is behind
+    AC5/6 mask regions render primary/secondary/accent/ink within 2/255; two palettes give the same silhouette
+    AC9   translucent alpha 0.5 = mean with what is behind, writes no depth (a farther cutout drawn after is not hidden)
+    AC10  rigid instance identical between two times, flexible one moves
+    (AC7 tilt/upright stays covered by the CPU reference only.)
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
 """
@@ -28,7 +35,8 @@ import cf_png  # noqa: E402
 _STAGE = "RenderTarget3DTestStage"
 _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
-         "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off")
+         "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
+         "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -152,9 +160,15 @@ def test_present_on_matches_golden(dia_client, request):
     assert worst <= 2, f"golden mismatch: max channel delta {worst} on {count} channels"
 
 
+_STATUS_BAR_ROWS = 40  # rows at the bottom holding the live status text
+
+
 def _full_delta(a, b):
     assert (a.width, a.height) == (b.width, b.height)
-    return cf_png.max_channel_delta(a.rows, b.rows)
+    # The bottom status bar carries a live frame counter ("N / 600") that changes between captures,
+    # so it is excluded; the scene, UI rectangle and background are still compared in full.
+    keep = a.height - _STATUS_BAR_ROWS
+    return cf_png.max_channel_delta(a.rows[:keep], b.rows[:keep])
 
 
 def _mean_rgb(img, crop):
@@ -191,3 +205,101 @@ def test_post_pass_disabled_returns_to_baseline(dia_client, request):
     _setup(dia_client, request)
     worst, count = _full_delta(_img(request, "RT3D_pass_off"), _img(request, "RT3D_pass_base"))
     assert worst <= 2, f"pass disabled but frame differs from baseline: max delta {worst} on {count} channels"
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Feature B, Instanced Sprites (palettes and layout mirror RenderTarget3DRenderModule.cpp)
+# ---------------------------------------------------------------------------------------------------------------
+_INK = (42, 36, 32)          # SpriteStyle default inkColour 0xFF20242A
+_F1 = (255, 210, 0)
+_F2_SECONDARY = (30, 200, 30)
+_F3 = (0, 160, 255)
+_BEHIND = (255, 128, 0)
+_PAL1 = ((255, 200, 0), (0, 200, 255), (200, 0, 255))
+_PAL2 = ((10, 255, 10), (255, 10, 255), (255, 255, 10))
+_K = (20, 60, 250)
+_T = (250, 40, 20)
+
+
+def _sp(probes, name):
+    sp = probes["sprite_probes"]
+    assert name in sp, f"sprite probe {name} missing (sprite scenes did not run?): {sorted(sp)}"
+    return tuple(sp[name][2:5])
+
+
+def _mean(a, b):
+    return tuple((int(p) + int(q)) / 2.0 for p, q in zip(a, b))
+
+
+def test_sprite_cutout_depth_and_discard(dia_client, request):
+    """AC8: cutout sprites are depth tested against the mesh and write depth; texels below cutoff write none."""
+    p = _setup(dia_client, request)
+    ref_clear, cube_hidden, cube_f3 = _sp(p, "a_ref_clear"), _sp(p, "a_ref_cube_hidden"), _sp(p, "a_ref_cube_f3")
+    assert not _close(cube_hidden, ref_clear, 12), "cube reference equals the clear colour: probe off the cube"
+    # In front of the cube: the sprite's opaque half hides the farther sprite's left half.
+    assert _close(_sp(p, "a_front_opaque"), _F1, 3), _sp(p, "a_front_opaque")
+    # Transparent half writes no depth: the farther sprite, drawn after, shows through (secondary and ink regions).
+    assert _close(_sp(p, "a_far_visible_upper"), _F2_SECONDARY, 3), _sp(p, "a_far_visible_upper")
+    assert _close(_sp(p, "a_far_visible_lower"), _INK, 3), _sp(p, "a_far_visible_lower")
+    # Over the cube edge: opaque half is the sprite, transparent texels show the cube / the clear colour.
+    assert _close(_sp(p, "a_f3_opaque"), _F3, 3), _sp(p, "a_f3_opaque")
+    assert _close(_sp(p, "a_f3_over_cube"), cube_f3, 12), (_sp(p, "a_f3_over_cube"), cube_f3)
+    assert _close(_sp(p, "a_f3_over_clear"), ref_clear, 3), (_sp(p, "a_f3_over_clear"), ref_clear)
+    # Behind the cube: hidden where the cube covers it, visible beside it.
+    assert _close(_sp(p, "a_behind_hidden"), cube_hidden, 12), (_sp(p, "a_behind_hidden"), cube_hidden)
+    assert _close(_sp(p, "a_behind_visible"), _BEHIND, 3), _sp(p, "a_behind_visible")
+
+
+def test_sprite_unknown_atlas_index_draws_nothing_and_one_draw_per_layer(dia_client, request):
+    p = _setup(dia_client, request)
+    assert _close(_sp(p, "a_unknown_index"), _sp(p, "a_ref_clear"), 3), _sp(p, "a_unknown_index")
+    n = p["sprite_numbers"]
+    assert n["a_draw_calls"] == 1 and n["a_instances"] == 5, n          # one cutout draw, translucent empty
+    assert n["c_draw_calls"] == 2 and n["c_instances"] == 2, n          # one draw per layer
+
+
+def test_sprite_palette_regions_and_equal_silhouette(dia_client, request):
+    """AC5/6: red/green/blue/black mask regions render primary/secondary/accent/ink; palette swap keeps coverage."""
+    p = _setup(dia_client, request)
+    for tag, pal in (("b1", _PAL1), ("b2", _PAL2)):
+        assert _close(_sp(p, f"{tag}_tl"), pal[0], 2), (tag, "primary", _sp(p, f"{tag}_tl"))
+        assert _close(_sp(p, f"{tag}_tr"), pal[1], 2), (tag, "secondary", _sp(p, f"{tag}_tr"))
+        assert _close(_sp(p, f"{tag}_bl"), pal[2], 2), (tag, "accent", _sp(p, f"{tag}_bl"))
+        assert _close(_sp(p, f"{tag}_br"), _INK, 2), (tag, "ink", _sp(p, f"{tag}_br"))
+    assert not _close(_sp(p, "b1_tl"), _sp(p, "b2_tl"), 20)  # the two palettes really differ
+    assert p["sprite_numbers"]["b_silhouette_mismatch"] <= 2, p["sprite_numbers"]
+
+
+def test_sprite_translucent_blends_and_writes_no_depth(dia_client, request):
+    """AC9: alpha 0.5 = mean with what is behind; a farther cutout drawn after is not hidden by the quad."""
+    p = _setup(dia_client, request)
+    clear = _sp(p, "c_clear")
+    for tag in ("c", "d"):
+        # Over the clear colour: the mean of translucent and clear.
+        assert all(abs(a - b) <= 4 for a, b in zip(_sp(p, f"{tag}_t_only"), _mean(_T, clear))), (tag, _sp(p, f"{tag}_t_only"), _mean(_T, clear))
+        assert _close(_sp(p, f"{tag}_k_only"), _K, 3), (tag, _sp(p, f"{tag}_k_only"))
+    # Normal order (translucent after cutout): blends with the cutout sprite behind it.
+    assert all(abs(a - b) <= 4 for a, b in zip(_sp(p, "c_overlap"), _mean(_T, _K))), (_sp(p, "c_overlap"), _mean(_T, _K))
+    # Swapped order (cutout drawn after the translucent): the farther cutout is NOT occluded by the quad's depth.
+    assert _close(_sp(p, "d_overlap"), _K, 3), _sp(p, "d_overlap")
+
+
+def test_sprite_rigid_still_flexible_moves(dia_client, request):
+    """AC10: between two times the rigid instance is pixel-identical and the flexible one changes."""
+    p = _setup(dia_client, request)
+    n = p["sprite_numbers"]
+    assert n["e_rigid_max_delta"] <= 2, n
+    assert n["e_flex_diff_pixels"] > 500, n
+
+
+def test_sprite_captures_match_target_readback(dia_client, request):
+    """The presented backbuffer shows the same sprite pixels the scene target holds."""
+    p = _setup(dia_client, request)
+    for tag, prefix in (("RT3D_spr_a", "a_"), ("RT3D_spr_b1", "b1_"), ("RT3D_spr_c", "c_"), ("RT3D_spr_d", "d_")):
+        img = _img(request, tag)
+        checked = 0
+        for name, v in p["sprite_probes"].items():
+            if name.startswith(prefix):
+                assert _close(_px(img, v[:2]), tuple(v[2:5]), 4), (tag, name, _px(img, v[:2]), v)
+                checked += 1
+        assert checked >= 4, (tag, checked)

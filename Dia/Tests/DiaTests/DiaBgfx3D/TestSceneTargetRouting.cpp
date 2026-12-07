@@ -161,6 +161,28 @@ TEST_F(DiaBgfx3D_SceneTargetRoutingTest, NullTargetCallsSetterWithInvalidHandle)
     EXPECT_TRUE(CalledWith(kCellFieldView, kInvalid));
 }
 
+TEST_F(DiaBgfx3D_SceneTargetRoutingTest, ApplyViewsRoutesEveryGivenViewToTheTarget)
+{
+    RenderTarget scene;
+    ASSERT_TRUE(scene.Create(MakeDesc(kSize, kSize)));
+    const uint16_t views[] = { 11, 13 };
+
+    EXPECT_EQ(2u, SceneTargetRouting::ApplyViews(&scene, views, 2, &RecordingSetter));
+    EXPECT_EQ(2u, gCallCount);
+    EXPECT_TRUE(CalledWith(11, scene.FramebufferIdx()));
+    EXPECT_TRUE(CalledWith(13, scene.FramebufferIdx()));
+
+    gCallCount = 0;
+    EXPECT_EQ(2u, SceneTargetRouting::ApplyViews(nullptr, views, 2, &RecordingSetter));
+    EXPECT_TRUE(CalledWith(11, kInvalid));
+    EXPECT_TRUE(CalledWith(13, kInvalid));
+
+    gCallCount = 0;
+    EXPECT_EQ(0u, SceneTargetRouting::ApplyViews(&scene, nullptr, 2, &RecordingSetter));
+    EXPECT_EQ(0u, gCallCount);
+    scene.Destroy();
+}
+
 TEST_F(DiaBgfx3D_SceneTargetRoutingTest, SetTargetCallsSetterWithTargetFramebuffer)
 {
     RenderTarget scene;

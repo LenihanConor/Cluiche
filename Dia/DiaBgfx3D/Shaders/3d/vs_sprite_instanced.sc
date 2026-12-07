@@ -78,6 +78,9 @@ void main()
 
     float cols = u_spriteAtlas.x;
     float rows = u_spriteAtlas.y;
+    // Unknown atlas index (>= cols*rows): park every vertex outside the clip volume so the instance
+    // draws nothing. The renderer logs the condition once on the CPU side (SpriteInstanceRenderer::Draw).
+    if (float(atlasIndex) >= cols * rows) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
     float cell = float(atlasIndex);
     float col  = cell - floor(cell / cols) * cols;
     float row  = floor(cell / cols);

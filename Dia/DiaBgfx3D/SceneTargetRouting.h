@@ -32,6 +32,14 @@ namespace Dia
                                       uint16_t cellFieldViewId,
                                       SetViewFrameBufferFn setter = nullptr);
 
+            // Routes extra scene views (the pipeline's decal/cutout/particles/translucent layer views)
+            // the same way as Apply: to the target's framebuffer, or the backbuffer when null. Returns
+            // the number of setter calls made (== count).
+            static unsigned int ApplyViews(Dia::Bgfx::RenderTarget* target,
+                                           const uint16_t* viewIds,
+                                           unsigned int count,
+                                           SetViewFrameBufferFn setter = nullptr);
+
             // Resizes the target when its size differs from (width, height). Returns true when
             // a resize was performed and succeeded; false when nothing to do or it failed
             // (failure is logged on channel BGFX).

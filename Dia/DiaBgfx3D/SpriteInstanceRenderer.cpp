@@ -1,9 +1,92 @@
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 
+#include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaGraphics3D/Camera3D.h>
+#include <DiaMaths/Matrix/Matrix44.h>
+#include <DiaObservation/Log/DiaLog.h>
+#include <bgfx/bgfx.h>
+
 namespace Dia
 {
     namespace Bgfx3D
     {
+        // ---- Pure CPU part --------------------------------------------------------------
+
+        SpriteCameraBasis CameraBasisFromView(const Dia::Maths::Matrix44& view)
+        {
+            SpriteCameraBasis b;
+            for (int c = 0; c < 3; ++c)
+            {
+                b.right[c] = view.m[0][c];
+                b.up[c]    = view.m[1][c];
+            }
+            return b;
+        }
+
+        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& s, const SpriteAtlasDesc& atlas,
+                                               const SpriteCameraBasis& basis, float timeSeconds)
+        {
+            SpriteUniformBlock u = {};
+            for (int c = 0; c < 3; ++c)
+            {
+                u.camRight[c] = basis.right[c];
+                u.camUp[c]    = basis.up[c];
+            }
+            u.worldUp[1] = 1.0f;
+
+            u.sway0[0] = timeSeconds;
+            u.sway0[1] = s.swayFreq;
+            u.sway0[2] = s.swayBaseAmp;
+            u.sway0[3] = s.swayGustAmp;
+
+            u.sway1[0] = s.swayPhaseScale;
+            u.sway1[1] = s.swayFalloffPower;
+            u.sway1[2] = 0.0f; // gust: 0 until the gust texture exists (task 6)
+            u.sway1[3] = s.uprightBlend;
+
+            u.atlas[0] = static_cast<float>(atlas.cols);
+            u.atlas[1] = static_cast<float>(atlas.rows);
+            u.atlas[2] = s.cutoff;
+            u.atlas[3] = s.alpha;
+
+            const float k = 1.0f / 255.0f;
+            u.ink[0] = static_cast<float>(s.inkColour & 0xFFu) * k;
+            u.ink[1] = static_cast<float>((s.inkColour >> 8) & 0xFFu) * k;
+            u.ink[2] = static_cast<float>((s.inkColour >> 16) & 0xFFu) * k;
+            u.ink[3] = static_cast<float>((s.inkColour >> 24) & 0xFFu) * k;
+            return u;
+        }
+
+        SpriteLayerState LayerState(SpriteLayer layer)
+        {
+            SpriteLayerState s;
+            s.depthTest = true;
+            if (layer == SpriteLayer::Cutout)
+            {
+                s.depthWrite = true;
+                s.blend = false;
+            }
+            else
+            {
+                s.depthWrite = false;
+                s.blend = true;
+            }
+            return s;
+        }
+
+        uint32_t MaxAtlasIndex(const SpriteInstance* instances, uint32_t count)
+        {
+            if (instances == nullptr) return 0;
+            uint32_t m = 0;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                if (instances[i].atlasIndex > m) m = instances[i].atlasIndex;
+            }
+            return m;
+        }
+
+        // ---- Renderer -------------------------------------------------------------------
+
         bool SpriteInstanceRenderer::Init()
         {
             bool ok = true;
@@ -11,7 +94,48 @@ namespace Dia
             {
                 ok = b.Init(static_cast<uint32_t>(sizeof(SpriteInstance))) && ok;
             }
+            for (uint16_t& u : mUniform) u = bgfx::kInvalidHandle;
             return ok;
+        }
+
+        bool SpriteInstanceRenderer::InitGpu(const char* cookedShaderRoot, const char* backendSubdir)
+        {
+            if (mGpuReady) return true;
+            if (cookedShaderRoot == nullptr || backendSubdir == nullptr)
+            {
+                DIA_LOG_ERROR("BGFX", "SpriteInstanceRenderer::InitGpu: null shader root or backend");
+                return false;
+            }
+
+            mCutoutProgram = new Dia::Bgfx::ShaderProgram();
+            mTranslucentProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mCutoutProgram->LoadFromPath(cookedShaderRoot, backendSubdir, "3d/vs_sprite_instanced.bin", "3d/fs_sprite_cutout.bin")
+                || !mTranslucentProgram->LoadFromPath(cookedShaderRoot, backendSubdir, "3d/vs_sprite_instanced.bin", "3d/fs_sprite_translucent.bin"))
+            {
+                DIA_LOG_ERROR("BGFX", "SpriteInstanceRenderer::InitGpu: failed to load the sprite programs from %s/%s", cookedShaderRoot, backendSubdir);
+                delete mCutoutProgram; mCutoutProgram = nullptr;
+                delete mTranslucentProgram; mTranslucentProgram = nullptr;
+                return false;
+            }
+
+            static const char* const kNames[7] = { "u_spriteCamRight", "u_spriteCamUp", "u_spriteWorldUp", "u_spriteSway0",
+                                                   "u_spriteSway1", "u_spriteAtlas", "u_spriteInk" };
+            for (int i = 0; i < 7; ++i)
+                mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
+            mSampler = bgfx::createUniform("s_spriteAtlas", bgfx::UniformType::Sampler).idx;
+
+            // Unit quad: x in [-0.5, 0.5], y in [0, 1] (foot at the bottom centre).
+            bgfx::VertexLayout layout;
+            layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float).end();
+            static const float kVerts[4 * 3] = { -0.5f, 0.0f, 0.0f,  0.5f, 0.0f, 0.0f,  0.5f, 1.0f, 0.0f,  -0.5f, 1.0f, 0.0f };
+            static const uint16_t kIdx[6] = { 0, 1, 2, 0, 2, 3 };
+            mQuadVb = bgfx::createVertexBuffer(bgfx::copy(kVerts, sizeof(kVerts)), layout).idx;
+            mQuadIb = bgfx::createIndexBuffer(bgfx::copy(kIdx, sizeof(kIdx))).idx;
+
+            mGpuReady = bgfx::isValid(bgfx::VertexBufferHandle{ mQuadVb }) && bgfx::isValid(bgfx::IndexBufferHandle{ mQuadIb });
+            if (!mGpuReady)
+                DIA_LOG_ERROR("BGFX", "SpriteInstanceRenderer::InitGpu: could not create the unit quad");
+            return mGpuReady;
         }
 
         void SpriteInstanceRenderer::Shutdown()
@@ -20,17 +144,101 @@ namespace Dia
             {
                 b.Shutdown();
             }
+            if (mGpuReady)
+            {
+                for (uint16_t& u : mUniform)
+                {
+                    if (u != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    u = bgfx::kInvalidHandle;
+                }
+                if (mSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mSampler });
+                mSampler = bgfx::kInvalidHandle;
+                bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
+                bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
+                mQuadVb = mQuadIb = bgfx::kInvalidHandle;
+                mGpuReady = false;
+            }
+            delete mCutoutProgram; mCutoutProgram = nullptr;
+            delete mTranslucentProgram; mTranslucentProgram = nullptr;
         }
 
         bool SpriteInstanceRenderer::SetStaticInstances(SpriteLayer layer, const SpriteInstance* instances, uint32_t count)
         {
             // Validation, warning log and GPU upload are InstanceBuffer's; a rejected call keeps the previous set.
-            return Buffer(layer).SetStatic(instances, count);
+            const bool ok = Buffer(layer).SetStatic(instances, count);
+            if (ok)
+            {
+                const uint32_t i = static_cast<uint32_t>(layer);
+                mMaxIndex[i] = MaxAtlasIndex(instances, count);
+                mWarnedBadIndex[i] = false;
+            }
+            return ok;
         }
 
         uint32_t SpriteInstanceRenderer::StaticCount(SpriteLayer layer) const
         {
             return Buffer(layer).StaticCount();
+        }
+
+        void SpriteInstanceRenderer::Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
+                                          const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds)
+        {
+            mCounters.Reset();
+            if (!mGpuReady || !atlas.IsValid())
+                return;
+
+            const SpriteUniformBlock u = BuildSpriteUniforms(style, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds);
+            float viewMtx[16], projMtx[16];
+            camera.view.GetColumnMajor(viewMtx);
+            camera.projection.GetColumnMajor(projMtx);
+
+            const uint32_t cellCount = static_cast<uint32_t>(atlas.Desc().cols) * atlas.Desc().rows;
+            const SpriteLayer layers[2] = { SpriteLayer::Cutout, SpriteLayer::Translucent };
+            for (SpriteLayer layer : layers)
+            {
+                const uint32_t li = static_cast<uint32_t>(layer);
+                InstanceBuffer& buf = Buffer(layer);
+                if (buf.StaticCount() == 0)
+                    continue;
+
+                if (mMaxIndex[li] >= cellCount && !mWarnedBadIndex[li])
+                {
+                    mWarnedBadIndex[li] = true;
+                    DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
+                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mMaxIndex[li], cellCount);
+                }
+
+                const uint16_t view = layer == SpriteLayer::Cutout ? views.cutoutView : views.translucentView;
+                bgfx::setViewTransform(view, viewMtx, projMtx);
+                if (views.width != 0 && views.height != 0)
+                    bgfx::setViewRect(view, 0, 0, views.width, views.height);
+
+                const SpriteLayerState ls = LayerState(layer);
+                uint64_t state = BGFX_STATE_WRITE_RGB;
+                if (ls.depthTest)  state |= BGFX_STATE_DEPTH_TEST_LESS;
+                if (ls.depthWrite) state |= BGFX_STATE_WRITE_Z | BGFX_STATE_WRITE_A;
+                if (ls.blend)      state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.camRight);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.camUp);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.worldUp);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.sway0);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.sway1);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.atlas);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[6] }, u.ink);
+                bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ atlas.TextureIdx() });
+                bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
+                bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mQuadIb });
+                bgfx::setState(state);
+                if (!buf.Bind(false))
+                    continue;
+
+                Dia::Bgfx::ShaderProgram* program = layer == SpriteLayer::Cutout ? mCutoutProgram : mTranslucentProgram;
+                bgfx::submit(view, bgfx::ProgramHandle{ program->GetProgramHandle() });
+
+                InstanceDrawPlan plan = BuildInstanceDrawPlan(buf.StaticCount(), 0);
+                mCounters.Add(plan);
+            }
         }
     } // namespace Bgfx3D
 } // namespace Dia

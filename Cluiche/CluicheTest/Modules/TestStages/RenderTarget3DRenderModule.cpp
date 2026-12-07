@@ -6,12 +6,16 @@
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/RenderPipeline.h>
+#include <DiaGraphics3D/Camera3D.h>
+#include <DiaMaths/Core/Angle.h>
+#include <DiaMaths/Vector/Vector3D.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaMaths/Vector/Vector2D.h>
 #include <DiaObservation/Capture/DiaCapture.h>
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <windows.h>
@@ -30,6 +34,22 @@ namespace {
     constexpr unsigned kResizeTicks = 4;
     constexpr unsigned kCaptureTicks = 8;   // frames to let a backbuffer capture finish before changing state
     constexpr unsigned kReadTimeout = 60;
+
+    // Sprite scene constants (Instanced Sprites E2E). Layout is in pixels relative to the canvas centre at 720p.
+    constexpr float    kTan30 = 0.57735027f;                 // tan(fovY / 2), fovY = 60 degrees
+    constexpr uint16_t kCellQuadrants = 0, kCellHalf = 1, kCellSolid = 2;   // procedural atlas cells
+    constexpr uint16_t kCellOutOfRange = 7;                  // atlas has 4 cells
+    constexpr uint32_t Rgb(uint32_t r, uint32_t g, uint32_t b) { return r | (g << 8) | (b << 16) | 0xFF000000u; }
+    // Palettes. The pytest holds the same values.
+    constexpr uint32_t kF1Primary = Rgb(255, 210, 0);
+    constexpr uint32_t kF2Primary = Rgb(220, 30, 30), kF2Secondary = Rgb(30, 200, 30), kF2Accent = Rgb(30, 30, 220);
+    constexpr uint32_t kF3Primary = Rgb(0, 160, 255);
+    constexpr uint32_t kBehindPrimary = Rgb(255, 128, 0);
+    constexpr uint32_t kPalette1[3] = { Rgb(255, 200, 0), Rgb(0, 200, 255), Rgb(200, 0, 255) };
+    constexpr uint32_t kPalette2[3] = { Rgb(10, 255, 10), Rgb(255, 10, 255), Rgb(255, 255, 10) };
+    constexpr uint32_t kKPrimary = Rgb(20, 60, 250), kTPrimary = Rgb(250, 40, 20);
+    constexpr uint32_t kSolidPrimary = Rgb(255, 255, 255);
+    const char* const kSprTags[] = { "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2" };
 
     std::string RunDirPath(const char* name)
     {
@@ -91,6 +111,8 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     // Every tick (not only on completion) so the stage sees altLook / phase changes.
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
     Publish();
+    if (mPhase == Phase::Sprites)
+        DrawSprites();
 
     auto failCheck = [this](const char* what)
     {
@@ -328,19 +350,371 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         if (mPhase == Phase::PassOn)   { mPhase = Phase::PassHalf; return; }
         if (mPhase == Phase::PassHalf) { mPhase = Phase::PassOff; return; }
 
-        WriteProbes();
-        mResult.finished = true;
-        DIA_LOG_INFO("CluicheTest",
-            "RenderTarget3D RESULT redirect=%d noPresent=%d resize=%d bytes=%d after=%d resizes=%u pass=%d failed=%d",
-            mResult.redirectOk, mResult.noPresentOk, mResult.resizeOk, mResult.bytesOk, mResult.afterOk,
-            mResult.resizes, mResult.passOk, mResult.failed);
-        mPhase = Phase::Done;
-        Publish();
+        // Instanced Sprites GPU scenes follow the post-pass phases.
+        if (!BeginSprites())
+        {
+            failCheck("sprites: GPU setup failed");
+            FinishRun();
+            return;
+        }
+        mPhase = Phase::Sprites;
+        mPhaseTicks = 0;
+        mSprIndex = 0;
+        mSprStage = 0;
+        return;
+    }
+    case Phase::Sprites:
+    {
+        const SprScene scene = static_cast<SprScene>(mSprIndex);
+        if (mSprStage == 0)
+        {
+            if (mPhaseTicks == 1)
+                ConfigureSpriteScene(scene);
+            if (mPhaseTicks < kSettleTicks + 1)
+                return;
+            mReadBuf.assign(static_cast<size_t>(mStartW) * mStartH * 4u, 0);
+            mTicket = mTarget->ReadColour(mReadBuf.data(), mReadBuf.size());
+            if (mTicket == 0) { failCheck("sprites: ReadColour returned 0"); FinishRun(); return; }
+            DIA_CAPTURE(kSprTags[mSprIndex], kSprTags[mSprIndex]);
+            mSprStage = 1;
+            mPhaseTicks = 0;
+            return;
+        }
+        if (!mTarget->IsReadReady(mTicket))
+        {
+            if (mPhaseTicks > kReadTimeout) { failCheck("sprites: read never became ready"); FinishRun(); }
+            return;
+        }
+        if (mPhaseTicks < kCaptureTicks)
+            return;   // let the backbuffer capture finish before the scene changes
+        EvaluateSpriteScene(scene);
+        ++mSprIndex;
+        mSprStage = 0;
+        mPhaseTicks = 0;
+        if (mSprIndex >= static_cast<unsigned>(SprScene::Count))
+            FinishRun();
         return;
     }
     case Phase::Done:
         return;
     }
+}
+
+void RenderTarget3DRenderModule::FinishRun()
+{
+    if (mLayersSwapped && mCanvas3D)
+    {
+        mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("translucent"));
+        mLayersSwapped = false;
+    }
+    WriteProbes();
+    mResult.finished = true;
+    DIA_LOG_INFO("CluicheTest",
+        "RenderTarget3D RESULT redirect=%d noPresent=%d resize=%d bytes=%d after=%d resizes=%u pass=%d failed=%d",
+        mResult.redirectOk, mResult.noPresentOk, mResult.resizeOk, mResult.bytesOk, mResult.afterOk,
+        mResult.resizes, mResult.passOk, mResult.failed);
+    mPhase = Phase::Done;
+    Publish();
+}
+
+float RenderTarget3DRenderModule::Ppu(float distance) const
+{
+    return (static_cast<float>(mStartH) * 0.5f) / (distance * kTan30);
+}
+
+// A sprite whose foot lands at screen pixel (screenX, footScreenY), sizePx tall, at world z. The fixed
+// camera sits at (0,0,-5) looking +z, so distance = z + 5 and screen x grows toward world -x.
+Dia::Bgfx3D::SpriteInstance RenderTarget3DRenderModule::MakeSprite(float screenX, float footScreenY, float z, float sizePx,
+    uint16_t cell, uint16_t flags, uint32_t primary, uint32_t secondary, uint32_t accent) const
+{
+    const float ppu = Ppu(z + 5.0f);
+    Dia::Bgfx3D::SpriteInstance i = {};
+    i.x = (static_cast<float>(mStartW) * 0.5f - screenX) / ppu;
+    i.y = (static_cast<float>(mStartH) * 0.5f - footScreenY) / ppu;
+    i.z = z;
+    i.scale = sizePx / ppu;
+    i.atlasIndex = cell;
+    i.flags = flags;
+    i.phaseSeed = 0.0f;
+    i.primary = primary;
+    i.secondary = secondary;
+    i.accent = accent;
+    return i;
+}
+
+bool RenderTarget3DRenderModule::BeginSprites()
+{
+    if (!mSprites.Init() || !mCanvas3D->InitSpriteRenderer(mSprites))
+        return false;
+
+    // Procedural palette-mask atlas, 4 cells of 16 px: quadrants (R,G / B,black), half opaque red + half
+    // transparent, solid red mask, spare (transparent).
+    Dia::Bgfx3D::SpriteAtlasDesc desc;
+    desc.cols = 4; desc.rows = 1; desc.cellPx = 16;
+    const uint32_t w = Dia::Bgfx3D::AtlasWidthPx(desc);
+    std::vector<uint8_t> px(Dia::Bgfx3D::AtlasRgba8ByteSize(desc), 0);
+    auto put = [&](uint32_t x, uint32_t y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+    {
+        uint8_t* p = &px[(static_cast<size_t>(y) * w + x) * 4u];
+        p[0] = r; p[1] = g; p[2] = b; p[3] = a;
+    };
+    for (uint32_t y = 0; y < 16; ++y)
+    {
+        for (uint32_t x = 0; x < 16; ++x)
+        {
+            const bool left = x < 8, top = y < 8;
+            // cell 0 (columns 0..15): top-left red, top-right green, bottom-left blue, bottom-right black
+            uint8_t r = 0, g = 0, b = 0;
+            if (top && left) r = 255; else if (top) g = 255; else if (left) b = 255;
+            put(x, y, r, g, b, 255);
+            // cell 1: left half opaque red mask, right half fully transparent
+            if (left) put(16 + x, y, 255, 0, 0, 255); else put(16 + x, y, 0, 0, 0, 0);
+            // cell 2: solid red mask
+            put(32 + x, y, 255, 0, 0, 255);
+            // cell 3: transparent (spare)
+            put(48 + x, y, 0, 0, 0, 0);
+        }
+    }
+    if (!mAtlas.CreateFromRgba8(px.data(), desc))
+        return false;
+
+    mCanvas3D->GetRenderPipeline().SetDefault();
+    mSpritesReady = true;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D: sprite renderer and procedural atlas ready");
+    return true;
+}
+
+void RenderTarget3DRenderModule::SetSprites(Dia::Bgfx3D::SpriteLayer layer, const Dia::Bgfx3D::SpriteInstance* inst, unsigned count)
+{
+    if (!mSprites.SetStaticInstances(layer, inst, count))
+    {
+        DIA_LOG_ERROR("CluicheTest", "RenderTarget3D FAIL: SetStaticInstances rejected %u instances", count);
+        mResult.failed = true;
+    }
+}
+
+void RenderTarget3DRenderModule::DrawSprites()
+{
+    if (!mSpritesReady)
+        return;
+    Dia::Graphics3D::Camera3D camera;
+    camera.SetView(Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f), Dia::Maths::Vector3D(0.0f, 0.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f));
+    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), static_cast<float>(mStartW) / static_cast<float>(mStartH), 0.1f, 1000.0f);
+
+    const Dia::Bgfx3D::RenderPipeline& pipeline = mCanvas3D->GetRenderPipeline();
+    Dia::Bgfx3D::SpriteDrawViews views;
+    views.cutoutView = pipeline.ViewIdForLayer(Dia::Core::StringCRC("cutout"));
+    views.translucentView = pipeline.ViewIdForLayer(Dia::Core::StringCRC("translucent"));
+    views.width = mStartW;
+    views.height = mStartH;
+    mSprites.Draw(views, camera, mAtlas, mSprStyle, mSprTime);
+}
+
+void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
+{
+    using namespace Dia::Bgfx3D;
+    const float cx = static_cast<float>(mStartW) * 0.5f, cy = static_cast<float>(mStartH) * 0.5f;
+    const float edge = Ppu(4.0f);   // half-size in pixels of the cube's front face (a 2 x 2 face at distance 4)
+    mSprStyle = SpriteStyle();
+    mSprTime = 0.0f;
+    SetSprites(SpriteLayer::Translucent, nullptr, 0);
+
+    switch (s)
+    {
+    case SprScene::A:
+    {
+        // F1/F2 share a footprint left of centre: F1 (front, half transparent) is drawn first, F2 (farther,
+        // quadrants) second. F3 (half transparent) straddles the cube's right edge. B sits behind the cube
+        // straddling the same edge. U has an atlas index outside the atlas.
+        const SpriteInstance set[] = {
+            MakeSprite(cx - 140, cy + 140, -3.0f, 156, kCellHalf, 0, kF1Primary, 0, 0),
+            MakeSprite(cx - 140, cy + 140, -2.5f, 156, kCellQuadrants, 0, kF2Primary, kF2Secondary, kF2Accent),
+            MakeSprite(cx + edge - 39, cy + 140, -3.0f, 156, kCellHalf, 0, kF3Primary, 0, 0),
+            MakeSprite(cx + edge, cy + 40, 3.0f, 117, kCellSolid, 0, kBehindPrimary, 0, 0),
+            MakeSprite(cx + 450, cy + 100, -3.0f, 100, kCellOutOfRange, 0, Rgb(255, 255, 255), 0, 0),
+        };
+        SetSprites(SpriteLayer::Cutout, set, 5);
+        break;
+    }
+    case SprScene::B1:
+    case SprScene::B2:
+    {
+        const uint32_t* pal = (s == SprScene::B1) ? kPalette1 : kPalette2;
+        const SpriteInstance set[] = {
+            MakeSprite(cx + 250, cy + 60, -3.0f, 128, kCellQuadrants, 0, pal[0], pal[1], pal[2]),
+            MakeSprite(cx - 250, cy + 60, -3.0f, 128, kCellHalf, 0, pal[0], pal[1], pal[2]),
+        };
+        SetSprites(SpriteLayer::Cutout, set, 2);
+        break;
+    }
+    case SprScene::C:
+    case SprScene::D:
+    {
+        mSprStyle.alpha = 0.5f;
+        const SpriteInstance k = MakeSprite(cx + 330, cy + 80, -2.0f, 128, kCellSolid, 0, kKPrimary, 0, 0);
+        const SpriteInstance t = MakeSprite(cx + 370, cy + 120, -3.0f, 128, kCellSolid, 0, kTPrimary, 0, 0);
+        SetSprites(SpriteLayer::Cutout, &k, 1);
+        SetSprites(SpriteLayer::Translucent, &t, 1);
+        if (s == SprScene::D)
+        {
+            // Draw the translucent view BEFORE the cutout view: the cutout sprite is farther, so only a
+            // translucent quad that wrote depth could hide it.
+            mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("translucent"));
+            mLayersSwapped = true;
+        }
+        break;
+    }
+    case SprScene::E1:
+    case SprScene::E2:
+    {
+        mSprStyle.swayBaseAmp = 0.5f;
+        mSprTime = (s == SprScene::E1) ? 0.0f : 0.5f;
+        const SpriteInstance set[] = {
+            MakeSprite(cx - 350, cy + 150, -3.0f, 128, kCellSolid, kSpriteFlagRigid, kSolidPrimary, 0, 0),
+            MakeSprite(cx + 350, cy + 150, -3.0f, 128, kCellSolid, 0, kSolidPrimary, 0, 0),
+        };
+        SetSprites(SpriteLayer::Cutout, set, 2);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void RenderTarget3DRenderModule::EvaluateSpriteScene(SprScene s)
+{
+    const int cx = mStartW / 2, cy = mStartH / 2;
+    const int edge = static_cast<int>(Ppu(4.0f));
+
+    // Copies a w x h pixel window (top-left x0,y0) of the read-back into out.
+    auto roi = [&](int x0, int y0, int w, int h, std::vector<uint8_t>& out)
+    {
+        out.assign(static_cast<size_t>(w) * h * 4u, 0);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+            {
+                const Rgba p = Pixel(mReadBuf, x0 + x, y0 + y);
+                uint8_t* o = &out[(static_cast<size_t>(y) * w + x) * 4u];
+                o[0] = p.r; o[1] = p.g; o[2] = p.b; o[3] = p.a;
+            }
+    };
+
+    switch (s)
+    {
+    case SprScene::A:
+        mADrawCalls = mSprites.LastDrawCalls();
+        mAInstances = mSprites.LastInstancesDrawn();
+        AddProbe("a_ref_clear", mStartW - kClearProbeDx, cy);
+        AddProbe("a_ref_cube_hidden", cx + edge - 30, cy - 100);
+        AddProbe("a_ref_cube_f3", cx + edge - 20, cy - 100);
+        AddProbe("a_front_opaque", cx - 179, cy + 62);       // F1 opaque half (hides F2's left half)
+        AddProbe("a_far_visible_upper", cx - 101, cy + 23);  // F2 secondary through F1's transparent half
+        AddProbe("a_far_visible_lower", cx - 101, cy + 101); // F2 ink through F1's transparent half
+        AddProbe("a_f3_opaque", cx + edge - 78, cy + 62);
+        AddProbe("a_f3_over_cube", cx + edge - 20, cy + 62);       // transparent texel shows the cube
+        AddProbe("a_f3_over_clear", cx + edge + 20, cy + 62);      // transparent texel shows the clear colour
+        AddProbe("a_behind_hidden", cx + edge - 30, cy - 40);
+        AddProbe("a_behind_visible", cx + edge + 30, cy - 40);
+        AddProbe("a_unknown_index", cx + 450, cy + 50);
+        break;
+    case SprScene::B1:
+    case SprScene::B2:
+    {
+        const char* t = (s == SprScene::B1) ? "b1" : "b2";
+        const char* const q[4] = { "_tl", "_tr", "_bl", "_br" };
+        const int qx[4] = { -32, 32, -32, 32 }, qy[4] = { -36, -36, 28, 28 };
+        for (int i = 0; i < 4; ++i)
+        {
+            char name[32];
+            std::snprintf(name, sizeof(name), "%s%s", t, q[i]);
+            AddProbe(name, cx + 250 + qx[i], cy + qy[i]);
+        }
+        std::vector<uint8_t> cur;
+        roi(cx - 250 - 64, cy - 68, 128, 128, cur);
+        if (s == SprScene::B1)
+            mRoiB1 = cur;
+        else
+        {
+            uint32_t mism = 0;
+            const Rgba clear = Pixel(mReadBuf, mStartW - kClearProbeDx, cy);
+            for (size_t i = 0; i + 3 < cur.size() && i + 3 < mRoiB1.size(); i += 4)
+            {
+                auto covered = [&](const uint8_t* p) {
+                    return std::abs(int(p[0]) - int(clear.r)) > 10 || std::abs(int(p[1]) - int(clear.g)) > 10 || std::abs(int(p[2]) - int(clear.b)) > 10;
+                };
+                if (covered(&cur[i]) != covered(&mRoiB1[i])) ++mism;
+            }
+            mSilhouetteMismatch = mism;
+        }
+        break;
+    }
+    case SprScene::C:
+    case SprScene::D:
+    {
+        const char* t = (s == SprScene::C) ? "c" : "d";
+        const char* const n[4] = { "_overlap", "_t_only", "_k_only", "_clear" };
+        const int px[4] = { cx + 350, cx + 350, cx + 286, mStartW - kClearProbeDx }, py[4] = { cy + 40, cy + 100, cy + 40, cy };
+        for (int i = 0; i < 4; ++i)
+        {
+            char name[32];
+            std::snprintf(name, sizeof(name), "%s%s", t, n[i]);
+            AddProbe(name, px[i], py[i]);
+        }
+        if (s == SprScene::C)
+        {
+            mCDrawCalls = mSprites.LastDrawCalls();
+            mCInstances = mSprites.LastInstancesDrawn();
+        }
+        else if (mLayersSwapped)
+        {
+            mCanvas3D->GetRenderPipeline().SwapLayers(Dia::Core::StringCRC("cutout"), Dia::Core::StringCRC("translucent"));
+            mLayersSwapped = false;
+        }
+        break;
+    }
+    case SprScene::E1:
+        roi(cx - 350 - 90, cy + 150 - 132, 180, 136, mRoiE1R);
+        roi(cx + 350 - 90, cy + 150 - 132, 180, 136, mRoiE1X);
+        break;
+    case SprScene::E2:
+    {
+        std::vector<uint8_t> r, x;
+        roi(cx - 350 - 90, cy + 150 - 132, 180, 136, r);
+        roi(cx + 350 - 90, cy + 150 - 132, 180, 136, x);
+        uint32_t rigidMax = 0, flexPixels = 0;
+        for (size_t i = 0; i + 3 < r.size() && i + 3 < mRoiE1R.size(); i += 4)
+        {
+            for (int c = 0; c < 3; ++c)
+            {
+                const uint32_t d = static_cast<uint32_t>(std::abs(int(r[i + c]) - int(mRoiE1R[i + c])));
+                if (d > rigidMax) rigidMax = d;
+            }
+            int worst = 0;
+            for (int c = 0; c < 3; ++c)
+            {
+                const int d = std::abs(int(x[i + c]) - int(mRoiE1X[i + c]));
+                if (d > worst) worst = d;
+            }
+            if (worst > 10) ++flexPixels;
+        }
+        mRigidMaxDelta = rigidMax;
+        mFlexDiffPixels = flexPixels;
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void RenderTarget3DRenderModule::AddProbe(const char* name, int x, int y)
+{
+    SprProbe p = {};
+    std::snprintf(p.name, sizeof(p.name), "%s", name);
+    p.x = x;
+    p.y = y;
+    p.c = Pixel(mReadBuf, x, y);
+    mProbes.push_back(p);
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D sprite probe %s (%d,%d) = (%u,%u,%u)", p.name, x, y, p.c.r, p.c.g, p.c.b);
 }
 
 void RenderTarget3DRenderModule::WriteProbes() const
@@ -357,17 +731,27 @@ void RenderTarget3DRenderModule::WriteProbes() const
         mStartW, mStartH, mStartW / 2 + kMeshProbeDx, mStartH / 2, mStartW - kClearProbeDx, mStartH / 2, mStartW / 2, mStartH / 2);
     fprintf(f, "  \"target_mesh\": %s, \"target_clear\": %s,\n", rgb(mMeshA).c_str(), rgb(mClearA).c_str());
     fprintf(f, "  \"target_mesh_present_off\": %s, \"target_mesh_after\": %s,\n", rgb(mMeshB).c_str(), rgb(mMeshC).c_str());
-    fprintf(f, "  \"redirect_ok\": %s, \"no_present_ok\": %s, \"resize_ok\": %s, \"bytes_ok\": %s, \"after_ok\": %s, \"pass_ok\": %s, \"resizes\": %u\n}\n",
+    fprintf(f, "  \"redirect_ok\": %s, \"no_present_ok\": %s, \"resize_ok\": %s, \"bytes_ok\": %s, \"after_ok\": %s, \"pass_ok\": %s, \"resizes\": %u",
         mResult.redirectOk ? "true" : "false", mResult.noPresentOk ? "true" : "false", mResult.resizeOk ? "true" : "false",
         mResult.bytesOk ? "true" : "false", mResult.afterOk ? "true" : "false", mResult.passOk ? "true" : "false", mResult.resizes);
+    fprintf(f, ",\n  \"sprite_numbers\": {\"a_draw_calls\": %u, \"a_instances\": %u, \"c_draw_calls\": %u, \"c_instances\": %u, "
+               "\"b_silhouette_mismatch\": %u, \"e_rigid_max_delta\": %u, \"e_flex_diff_pixels\": %u},\n  \"sprite_probes\": {",
+        mADrawCalls, mAInstances, mCDrawCalls, mCInstances, mSilhouetteMismatch, mRigidMaxDelta, mFlexDiffPixels);
+    for (size_t i = 0; i < mProbes.size(); ++i)
+        fprintf(f, "%s\n    \"%s\": [%d, %d, %u, %u, %u]", i ? "," : "", mProbes[i].name, mProbes[i].x, mProbes[i].y,
+            mProbes[i].c.r, mProbes[i].c.g, mProbes[i].c.b);
+    fprintf(f, "\n  }\n}\n");
     fclose(f);
 }
 
 void RenderTarget3DRenderModule::Teardown()
 {
+    mSpritesReady = false;
+    mSprites.Shutdown();
+    mAtlas.Shutdown();
     if (mCanvas3D)
     {
-        mCanvas3D->GetRenderPipeline().SetDefault();   // drop the post pass loaded by the pass phases
+        mCanvas3D->GetRenderPipeline().SetDefault();   // drop the post pass loaded by the pass phases; restores layer order
         mCanvas3D->SetSceneTarget(nullptr);
         mCanvas3D->SetPresentSceneTarget(true);
         // Leave the canvas at the size it had when the stage started.

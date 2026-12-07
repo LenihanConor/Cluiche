@@ -24,6 +24,7 @@ namespace Dia
         class MeshRenderer;
         class ShadowRenderer;
         class DebugGeometry3DRenderer;
+        class SpriteInstanceRenderer;
 
         class Canvas3D : public Dia::Bgfx::Canvas
         {
@@ -42,6 +43,10 @@ namespace Dia
             // Loads a <game>.renderpipeline.json and live-reloads it when the file changes (polled in
             // SubmitScenePresent). A bad edit keeps the previous pipeline. False when the first load fails.
             bool WatchRenderPipelineFile(const char* path) { return mPipelineReloader.Watch(mRenderPipeline, path); }
+
+            // Render thread, after the canvas is initialised: runs renderer.InitGpu with this canvas's
+            // cooked shader root and backend. False (and a log) on failure.
+            bool InitSpriteRenderer(SpriteInstanceRenderer& renderer);
 
             MaterialRegistry* GetMaterialRegistry();
             MeshGpuCache*     GetMeshGpuCache();
@@ -100,6 +105,7 @@ namespace Dia
 
         private:
             void Init3DPrograms();
+            const char* BackendDirName() const;
             void SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h);
 
             // View IDs: 0=bg-clear  1=shadow  2=mesh  3=debug3D  (4–7 Canvas base: entity/debug2D/UI/ImGui)  9=scene present
