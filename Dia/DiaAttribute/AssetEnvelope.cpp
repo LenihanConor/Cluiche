@@ -25,7 +25,12 @@ namespace Dia::Attribute
         if (!root.isObject() || !root.isMember("format") || !root["format"].isString())
             return Make(EnvelopeStatus::MissingFormat, 0, "envelope 'format' is missing or not a string");
 
-        const Dia::Core::StringCRC found(root["format"].asCString());
+        // An embedded NUL would be truncated by the C-string CRC and could alias a real format id.
+        const std::string formatText = root["format"].asString();
+        if (formatText.find('\0') != std::string::npos)
+            return Make(EnvelopeStatus::WrongFormat, 0, "envelope 'format' does not match the expected format");
+
+        const Dia::Core::StringCRC found(formatText.c_str());
         if (!(found == spec.format))
             return Make(EnvelopeStatus::WrongFormat, 0, "envelope 'format' does not match the expected format");
 
@@ -56,7 +61,7 @@ namespace Dia::Attribute
     {
         if (!root.isObject())
             root = Json::Value(Json::objectValue);
-        root["format"] = format;
+        root["format"] = format ? format : "";
         root["version"] = version;
     }
 
