@@ -232,6 +232,6 @@ _None remaining._
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Needs Features 1 and 2 and dia-needs #16 (Done 2026-10-20).
+`Done` (2026-12-07). Plan: save-as.plan.md. Approved 2026-10-20. AC 11 is proven against a fake baker only (the real `ITerrainBaker` is World Generation, Feature 6); AC 16's `dia pipeline --target cow` run is a manual smoke test. Needs Features 1 and 2 and dia-needs #16 (Done 2026-10-20).
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
