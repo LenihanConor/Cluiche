@@ -21,23 +21,23 @@ public_api:
     - HexWorldAssetBundle/WorldAssetKinds.h
     - HexWorldAssetBundle/AssetLocator.h
     - HexWorldAssetBundle/LocatorBundleFileSource.h
-    - HexWorldAssetBundle/Save/SourceWriter.h
-    - HexWorldAssetBundle/Save/FileFormats.h
-    - HexWorldAssetBundle/Save/SaveCoordinator.h
-    - HexWorldAssetBundle/Save/SaveCommands.h
-    - HexWorldAssetBundle/Testing/FakeAssetFileSystem.h
+    - HexWorldAssetBundle/SourceWriter.h
+    - HexWorldAssetBundle/SaveCoordinator.h
+    - HexWorldAssetBundle/SaveCommands.h
+    - HexWorldAssetBundle/Pure/CatalogueFile.h
+    - HexWorldAssetBundle/Pure/DiagameEditor.h
+    - HexWorldAssetBundle/Testing/AssetLocatorFakes.h
   namespaces:
     - CoW::HexWorldAssetBundle::
-    - CoW::HexWorldAssetBundle::Save::
   entry_points:
     - HexWorldAssetBundleModule (DIA_MODULE with phases Init, Update, Shutdown)
   commands:
-    - cow.world.pack.save_as (SaveAsCommand)
-    - terrain.bake (TerrainBakeCommand, requires ITerrainBaker impl)
-    - startstate.save_as (StartStateSaveCommand)
-    - bundle.save_as (BundleSaveCommand)
-    - bundle.set_default (SetDefaultWorldCommand)
-    - save.preview (SavePreviewCommand)
+    - cow.world.pack.save_as <weather|ecology|hydro> <id> [displayName] [overwrite]
+    - cow.world.terrain.bake <id> [overwrite] (needs an ITerrainBaker, set by World Generation)
+    - cow.world.startstate.save_as <id> [overwrite]
+    - cow.world.bundle.save_as <id> [displayName] [overwrite]
+    - cow.world.bundle.set_default <id>
+    - cow.world.save.preview <what> <id> (read-only)
 responsibilities:
   - WorldAssetKinds: single source of truth for asset types (kind, folder, extension, format id, owner)
   - AssetLocator: path resolution and containment validation; source-first fallback to world tree
@@ -98,58 +98,27 @@ Records authored by tooling (e.g., `weather_parameters.schema.json`) carry `auth
 
 ## Save-as Side
 
-### File Writers and Formats
+Writes need a dev launch (the `source` alias). Without it every save command fails with "saving needs a dev launch (`dia launch`): the `source` alias is missing" and writes nothing. Called from CluicheEditor's HexWorldEditor only.
 
-**SourceWriter**: atomic write to source tree; temp file + swap pattern for safety.
+### Writers and formats
 
-**FileFormats** (Pure, no I/O):
-- `Pure::CatalogueFile`: parses/formats catalogue.csv; preserves line ending and final newline from input (or defaults to CRLF+newline).
-- `Pure::DiagameEditor`: reads/writes `.diagame` JSON; called by pack-save and bundle-save commands.
+- **SourceWriter**: validates ids (`a-z 0-9 _`, 1 to 48 chars), builds `<source>/Global/<folder><id><ext>` from `WorldAssetKinds`, refuses an existing file without `overwrite` and any hand-authored catalogue record, creates folders, writes atomically through `Draoi/DraoiHexWorldSimRunner/AtomicWrite.h`.
+- **Pure/CatalogueFile**: reads and writes `assets.catalogue.json` in the repository format (Python `indent=4, sort_keys=True, ensure_ascii=True`). It remembers the input's line ending and whether it ended in a newline, so rewriting an unchanged catalogue is byte-identical on any checkout; a new document is LF with a final newline. Upsert adds absent records, updates `author: game` records in place and never changes a record with no `author`.
+- **Pure/DiagameEditor**: minimal text edit of `config.default_world` in `cow.diagame`, preserving every other byte and the line endings.
 
-### Save Coordinators
+### Save classes
 
-- **SaveCoordinator**: top-level orchestrator; routes pack-save, terrain-bake, startstate-save, bundle-save, set-default, preview commands to dedicated coordinators.
-- **PackSaver**: writes individual weather, schema, and parameter files; calls SourceWriter per file.
-- **TerrainSaver**: terrain bake output (height + biome + region cell fields); requires ITerrainBaker impl (injected by F6).
-- **StartStateSaver**: entity snapshot + initial state; source-write pattern.
-- **BundleSaver**: `.cowworld` and sidecar `.json` write; calls DiagameEditor and SourceWriter.
-- **DefaultWorldSetter**: updates `.diastage` world_id field; calls DiagameEditor.
-- **WorldValidatedFlag**: boolean state tracking validation; persisted in catalogue record.
-- **SavePreview**: audit-only; validates without writing; returns diff summary.
+- **SaveCoordinator** (`SafeSave`, `SafeSaveProduced`, `SafeCatalogueEdit`, `PreflightSave`): asset file first, then the catalogue (fresh read, size/mtime check, one retry, then "the catalogue changed while saving"); a catalogue failure removes a newly created asset file.
+- **PackSaver**: writes the participant's `Capture()` (envelope, `basedOn`, only values that differ from the sidecar defaults).
+- **TerrainSaver** (+ `ITerrainBaker`, `TerrainState`): bakes through the World Generation seam to `Global/WorldGen/Baked/<id>.wld.json`; the record carries `validated: true` and `terrain_hash`.
+- **StartStateSaver**, **BundleSaver** (refuses while any part has unsaved changes, naming it; an edited un-baked terrain is "bake first"), **DefaultWorldSetter** (refuses an unvalidated baked world), **WorldValidatedFlag** (`SetWorldValidated`), **SavePreview** (read-only; shares one refusal-text function per kind with the save).
 
-### Catalogue Record Format
+### Catalogue record
 
-Records created by save commands use:
-- **id**: `cow.<kind>_<asset_id>` (one dot separator)
-- **type**: format_id from WorldAssetKinds (e.g., `cow.weather_params`, `cow.world_bundle`)
-- **display_name**: human-readable label
-- **terrain_hash**: CRC32 of baked terrain cell data (baked-world records only)
-- **validated**: boolean flag; persisted across saves
+`id` is `cow.<kind>_<asset id>` (one dot: Dia's `AssetRegistry::IsValidAssetId` allows one); `type` is the full format id; `author: game`; `tags: ["world"]`; `source_path` under `Global/`; optional `display_name`; bundle records carry `contains` references; baked-world records carry `validated` and a string `terrain_hash`. A future catalogue `prune` must skip `author: game` records.
 
-### Commands
+### Events, hooks, observability
 
-1. **cow.world.pack.save_as**: writes weather params + schemas to source; validates against sidecar ranges.
-2. **terrain.bake**: invokes ITerrainBaker to generate cell fields; writes to source (F6 implements seam).
-3. **startstate.save_as**: captures entity state; writes entity JSON to source.
-4. **bundle.save_as**: writes `.cowworld` spec + sidecar; updates catalogue with terrain_hash and validated flag.
-5. **bundle.set_default**: updates `.diastage` world_id; rewrites DiagameEditor record.
-6. **save.preview**: diff-audit without writes; returns rejection reasons if validation fails.
-
-### Events and Hooks
-
-- **WorldAssetSaved**: emitted per-write with asset_id, kind, outcome (success/validation_failed/io_error).
-- **SetTerrainBaker(impl)**: inject F6 terrain-bake implementation.
-- **NotifyTerrainEdited()**: signal that terrain was modified; clears cached terrain_hash.
-- **SetWorldValidated(id, flag)**: mark world record as validated or invalid.
-
-### Observability
-
-**Metrics:**
-- `saves_per_kind`: count by asset kind
-- `save_refusals`: validation rejections or I/O failures
-- `catalogue_retries`: catalogue parse/write retries on conflict
-- `save_ms`: per-command duration
-
-**Info Logs:** save command dispatch, terrain hash computed, catalogue record written.
-
-**Warning Logs:** validation failure reason, catalogue conflict, I/O error retry, terrain baker not set.
+- Event `WorldAssetSaved{kind, id}` (via `ISaveEventSink`) once per successful save; `cow.world.status` shows the last saved id and enables the save actions when `source` exists.
+- Hooks for later features: `HexWorldAssetBundleModule::SetTerrainBaker`, `NotifyTerrainEdited`, `SetWorldValidated(relPath, ok)`.
+- Channel `WAS`: Info per save, Warning on overwrite and stale pack, Error on refusals and write failures. `DIA_PROFILE_SCOPE` on the asset write and catalogue edit. Metrics `cow.worldbundle.saves_<kind>`, `save_refusals`, `catalogue_retries`, `save_ms`.
