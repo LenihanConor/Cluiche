@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,7 +27,10 @@ namespace
 constexpr uint32_t kW = 7;
 constexpr uint32_t kH = 9;
 constexpr uint32_t kWeeks = 13;
-constexpr float kNorthWindLat = 0.30f;   // prevailing angle = pi/2 exactly: direction 1 (N), not a tie
+constexpr float kNorthWindLat = 0.30f;   // kept on the terrain to prove the checks ignore latitude
+constexpr float kNorth = 1.5707964f;     // direction 1: downwind = row - 1, upwind = row + 1
+constexpr float kSouth = 4.712389f;      // direction 4: downwind = row + 1, upwind = row - 1
+constexpr float kSouthWest = 3.6651914f; // direction 3 (210 deg)
 
 uint32_t Idx(uint32_t x, uint32_t y) { return y * kW + x; }
 
@@ -38,14 +42,27 @@ Draoi::HexWorld::Weather::WeatherTerrain NorthWindTerrain()
     return t;
 }
 
+// A scripted trace over `terrain` whose wind-direction layer is `angle` on every cell in every week.
+std::unique_ptr<WeatherScriptedTrace> WindTrace(Draoi::HexWorld::Weather::WeatherTerrain terrain, uint32_t weeks, float angle)
+{
+    const uint32_t n = static_cast<uint32_t>(terrain.elevation.Size());
+    auto trace = std::make_unique<WeatherScriptedTrace>(std::move(terrain), weeks);
+    std::vector<uint32_t> all;
+    for (uint32_t c = 0; c < n; ++c) all.push_back(c);
+    trace->Script().DefineCells("windAll", all);
+    trace->Script().SetRange(IdOf(WeatherLayer::WindDirection), "windAll", 1, weeks, angle);
+    return trace;
+}
+
 // One ridge per listed column at row 4; windward cells (rows 5..7) and leeward cells (rows 3..1) get per-column values.
 struct Ridge { uint32_t col; float windward; float leeward; };
 
-std::unique_ptr<WeatherScriptedTrace> MakeTrace(const std::vector<Ridge>& ridges, uint32_t weeks = kWeeks)
+std::unique_ptr<WeatherScriptedTrace> MakeTrace(const std::vector<Ridge>& ridges, uint32_t weeks = kWeeks,
+                                                float windAngle = kNorth)
 {
     Draoi::HexWorld::Weather::WeatherTerrain terrain = NorthWindTerrain();
     for (const Ridge& r : ridges) SetElevation(terrain, r.col, 4, 0.8f);
-    auto trace = std::make_unique<WeatherScriptedTrace>(std::move(terrain), weeks);
+    auto trace = WindTrace(std::move(terrain), weeks, windAngle);
     const SR::LayerId precip = IdOf(WeatherLayer::Precipitation);
     int n = 0;
     for (const Ridge& r : ridges)
@@ -60,10 +77,11 @@ std::unique_ptr<WeatherScriptedTrace> MakeTrace(const std::vector<Ridge>& ridges
     return trace;
 }
 
-std::vector<uint32_t> Crests(const Draoi::HexWorld::Weather::WeatherTerrain& t, float elev = 0.6f)
+std::vector<uint32_t> Crests(const Draoi::HexWorld::Weather::WeatherTerrain& t, float elev = 0.6f, float angle = kNorth)
 {
     Dia::Core::Containers::DynamicArray<uint32_t> out;
-    const bool ok = ChecksT2::FindCrestCells(t, Draoi::HexWorld::Weather::WesterlyBand(), elev, out);
+    const auto trace = WindTrace(t, kWeeks, angle);
+    const bool ok = ChecksT2::FindCrestCells(*trace, elev, out);
     EXPECT_TRUE(ok);
     std::vector<uint32_t> v;
     for (uint32_t i = 0; i < out.Size(); ++i) v.push_back(out[i]);
@@ -171,30 +189,52 @@ TEST(WeatherChecksT2, CrestOnTheMapEdgeIsNotACrest)
     EXPECT_TRUE(Crests(terrain).empty());
 }
 
-TEST(WeatherChecksT2, CrestUsesThePrevailingDirectionOfTheCellLatitude)
+TEST(WeatherChecksT2, CrestUsesTheWindDirectionLayerOfTheTrace)
 {
-    // Latitude 0.45 -> west wind: tie, even column snaps to SW (3): downwind SW, upwind NE (0).
+    // South-west wind (210 deg, direction 3): downwind SW, upwind NE (0).
     auto terrain = MakeFlatTerrain(kW, kH);
-    for (uint32_t i = 0; i < terrain.latitude.Size(); ++i) terrain.latitude[i] = 0.45f;
     const Dia::Geometry2D::HexTopology topo(kW, kH);
     const uint32_t c = Idx(2, 4);
     SetElevation(terrain, 2, 4, 0.8f);
     const uint32_t sw = topo.NeighbourAt(c, 3);
     terrain.elevation[sw] = 0.9f;   // downwind higher: not a crest under a SW wind
-    std::vector<uint32_t> west = Crests(terrain);
+    std::vector<uint32_t> west = Crests(terrain, 0.6f, kSouthWest);
     EXPECT_EQ(std::count(west.begin(), west.end(), c), 0);
 
-    // Same elevations under a north wind (lat 0.30): SW is not on the wind line, so c is a crest.
-    for (uint32_t i = 0; i < terrain.latitude.Size(); ++i) terrain.latitude[i] = kNorthWindLat;
-    std::vector<uint32_t> north = Crests(terrain);
+    // Same elevations under a north wind: SW is not on the wind line, so c is a crest.
+    std::vector<uint32_t> north = Crests(terrain, 0.6f, kNorth);
     EXPECT_EQ(std::count(north.begin(), north.end(), c), 1);
+}
+
+TEST(WeatherChecksT2, CrestWithANonFiniteWindAngleIsExcluded)
+{
+    auto terrain = NorthWindTerrain();
+    SetElevation(terrain, 2, 4, 0.8f);
+    SetElevation(terrain, 4, 4, 0.8f);
+    auto trace = WindTrace(terrain, kWeeks, kNorth);
+    trace->Script().DefineCells("nanCell", {Idx(2, 4)});
+    trace->Script().SetRange(IdOf(WeatherLayer::WindDirection), "nanCell", 1, kWeeks, std::numeric_limits<float>::quiet_NaN());
+    Dia::Core::Containers::DynamicArray<uint32_t> out;
+    ASSERT_TRUE(ChecksT2::FindCrestCells(*trace, 0.6f, out));
+    ASSERT_EQ(out.Size(), 1u);
+    EXPECT_EQ(out[0], Idx(4, 4));
+}
+
+TEST(WeatherChecksT2, CrestFinderFailsWithoutAWindLayerInTheFinalWeek)
+{
+    auto t = MakeTrace({{2, 0.4f, 0.1f}});
+    t->Script().RemoveWeek(IdOf(WeatherLayer::WindDirection), kWeeks);
+    Dia::Core::Containers::DynamicArray<uint32_t> out;
+    EXPECT_FALSE(ChecksT2::FindCrestCells(*t, 0.6f, out));
+    EXPECT_EQ(out.Size(), 0u);
 }
 
 TEST(WeatherChecksT2, CrestFinderRejectsAnInconsistentTerrain)
 {
     Draoi::HexWorld::Weather::WeatherTerrain empty;
     Dia::Core::Containers::DynamicArray<uint32_t> out;
-    EXPECT_FALSE(ChecksT2::FindCrestCells(empty, Draoi::HexWorld::Weather::WesterlyBand(), 0.6f, out));
+    WeatherScriptedTrace trace(std::move(empty), kWeeks);
+    EXPECT_FALSE(ChecksT2::FindCrestCells(trace, 0.6f, out));
     EXPECT_EQ(out.Size(), 0u);
 }
 
@@ -338,12 +378,75 @@ TEST(WeatherChecksT2, ShadowRepeatableBothEmptyShadowSetsAreRepeatable)
     EXPECT_EQ(Eval(kRepeat, *a, b.get()).state, SR::CheckState::Pass);
 }
 
+// --- wind layer drives the crest set and flanks ---------------------------------------------------------------------
+
+TEST(WeatherChecksT2, ShadowFollowsTheTraceWindLayer)
+{
+    // Rain only on the north (row < 4) side of three ridges. Under a north wind that is the leeward side (no shadow);
+    // flip the wind layer to south and the same data becomes windward-wet / leeward-dry: a shadow.
+    const std::vector<Ridge> northWet = {{1, 0.1f, 0.4f}, {3, 0.1f, 0.4f}, {5, 0.1f, 0.4f}};
+    auto northWind = MakeTrace(northWet, kWeeks, kNorth);
+    auto southWind = MakeTrace(northWet, kWeeks, kSouth);
+    EXPECT_EQ(Eval(kPresent, *northWind).state, SR::CheckState::Fail);
+    EXPECT_EQ(Eval(kPresent, *southWind).state, SR::CheckState::Pass);
+    EXPECT_EQ(Eval(kPresent, *southWind).measured, 3.0);
+    EXPECT_EQ(Eval(kGt, *northWind).state, SR::CheckState::Fail);
+    EXPECT_EQ(Eval(kGt, *southWind).state, SR::CheckState::Pass);
+}
+
+TEST(WeatherChecksT2, ShadowRepeatableUsesEachRunsOwnWindLayer)
+{
+    const std::vector<Ridge> northWet = {{1, 0.1f, 0.4f}, {3, 0.1f, 0.4f}, {5, 0.1f, 0.4f}};
+    auto a = MakeTrace(northWet, kWeeks, kSouth);   // shadow set = 3 crests
+    auto b = MakeTrace(northWet, kWeeks, kNorth);   // shadow set = empty
+    EXPECT_EQ(Eval(kRepeat, *a, b.get()).state, SR::CheckState::Fail);
+    auto c = MakeTrace(northWet, kWeeks, kSouth);
+    EXPECT_EQ(Eval(kRepeat, *a, c.get()).state, SR::CheckState::Pass);
+}
+
+TEST(WeatherChecksT2, NonFiniteWindAngleExcludesTheCrestFromTheChecks)
+{
+    auto t = MakeTrace(kThreeShadowed);
+    t->Script().DefineCells("nanCell", {Idx(1, 4)});
+    t->Script().SetRange(IdOf(WeatherLayer::WindDirection), "nanCell", 1, kWeeks, std::numeric_limits<float>::quiet_NaN());
+    const SR::CheckResult r = Eval(kPresent, *t);
+    EXPECT_EQ(r.state, SR::CheckState::Fail);
+    EXPECT_EQ(r.measured, 2.0);
+}
+
+TEST(WeatherChecksT2, MissingWindLayerIsPendingThroughTheGuards)
+{
+    auto t = MakeTrace(kThreeShadowed);
+    auto full = MakeTrace(kThreeShadowed);
+    t->Script().RemoveLayer(IdOf(WeatherLayer::WindDirection));
+    EXPECT_EQ(Eval(kPresent, *t).state, SR::CheckState::Pending);
+    EXPECT_EQ(Eval(kGt, *t).state, SR::CheckState::Pending);
+    EXPECT_EQ(Eval(kRepeat, *t, full.get()).state, SR::CheckState::Pending);
+    EXPECT_EQ(Eval(kRepeat, *full, t.get()).state, SR::CheckState::InvalidWorld);   // guards check the primary run only
+    EXPECT_EQ(EvalDirect(kPresent, *t).state, SR::CheckState::InvalidWorld);
+}
+
+TEST(WeatherChecksT2, ResultDoesNotDependOnLatitudeWhenTheWindLayerIsPresent)
+{
+    auto a = MakeTrace(kThreeShadowed);
+    auto b = MakeTrace(kThreeShadowed);
+    for (uint32_t i = 0; i < b->MutableTerrain().latitude.Size(); ++i) b->MutableTerrain().latitude[i] = 0.9f;
+    for (const SR::ICheck* c : ChecksT2::All())
+    {
+        const SR::CheckResult ra = Eval(*c, *a, a.get());
+        const SR::CheckResult rb = Eval(*c, *b, a.get());
+        EXPECT_EQ(ra.state, rb.state);
+        EXPECT_EQ(std::memcmp(&ra.measured, &rb.measured, sizeof(double)), 0);
+    }
+    EXPECT_EQ(Eval(kPresent, *b).state, SR::CheckState::Pass);
+}
+
 // --- shared: empty band, Pending, determinism, requirements --------------------------------------------------------
 
 TEST(WeatherChecksT2, NoCrestsIsInvalidWorldForAllThree)
 {
-    auto a = std::make_unique<WeatherScriptedTrace>(NorthWindTerrain(), kWeeks);
-    auto b = std::make_unique<WeatherScriptedTrace>(NorthWindTerrain(), kWeeks);
+    auto a = WindTrace(NorthWindTerrain(), kWeeks, kNorth);
+    auto b = WindTrace(NorthWindTerrain(), kWeeks, kNorth);
     const SR::CheckResult p = Eval(kPresent, *a);
     const SR::CheckResult g = Eval(kGt, *a);
     const SR::CheckResult q = Eval(kRepeat, *a, b.get());
@@ -416,8 +519,9 @@ TEST(WeatherChecksT2, IdsKindsAndRequirements)
         const SR::CheckRequirements req = all[i]->Requirements();
         EXPECT_EQ(req.minWeeks, 13u);
         EXPECT_EQ(req.firstWeek, 1u);
-        ASSERT_EQ(req.layers.Size(), 1u);
+        ASSERT_EQ(req.layers.Size(), 2u);
         EXPECT_EQ(req.layers[0], IdOf(WeatherLayer::Precipitation));
+        EXPECT_EQ(req.layers[1], IdOf(WeatherLayer::WindDirection));
         EXPECT_EQ(req.needsComparison, i == 2);
     }
 }

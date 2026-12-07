@@ -30,11 +30,10 @@ struct T2Thresholds
 
 // Crest cells, ascending. A crest is a land cell with elevation >= crestElevation whose elevation is >= both the prevailing
 // upwind and the downwind neighbour's and strictly greater than at least one of them. The wind line is the hex direction
-// the prevailing angle for the cell's latitude snaps to. A cell with a missing neighbour is not a crest. Returns false (and
-// an empty list) for an inconsistent terrain.
-bool FindCrestCells(const Draoi::HexWorld::Weather::WeatherTerrain& terrain,
-                    const Draoi::HexWorld::Weather::WesterlyBand& band, float crestElevation,
-                    Dia::Core::Containers::DynamicArray<uint32_t>& out);
+// the cell's weather.wind_direction angle in the trace's final week snaps to (as Test 8 does); a cell with a non-finite
+// angle or a missing neighbour is not a crest. Returns false (and an empty list) for an inconsistent terrain or a final
+// week with no wind-direction layer.
+bool FindCrestCells(const IWeatherTrace& trace, float crestElevation, Dia::Core::Containers::DynamicArray<uint32_t>& out);
 
 class ShadowPresent final : public WeatherCheck
 {

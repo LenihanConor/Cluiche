@@ -64,15 +64,15 @@ bool CollectCrests(const IWeatherTrace& trace, const T2Thresholds& t, std::vecto
     hasPrecip = false;
     const HW::Weather::WeatherTerrain& terrain = trace.Terrain();
     Dia::Core::Containers::DynamicArray<uint32_t> crests;
-    if (!FindCrestCells(terrain, HW::Weather::WesterlyBand(), t.crestElevation, crests)) return false;
+    if (!FindCrestCells(trace, t.crestElevation, crests)) return false;
+    const SR::LayerId windLayer = IdOf(WeatherLayer::WindDirection);
+    const uint32_t finalWeek = trace.WeekCount();
     const Dia::Geometry2D::HexTopology topo(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
     hasPrecip = true;
     for (uint32_t i = 0; i < crests.Size(); ++i)
     {
         const uint32_t c = crests[i];
-        const float lat = std::min(1.0f, std::max(0.0f, terrain.latitude[c]));
-        const uint32_t dir = HW::Weather::SnapWindDirection(HW::Weather::PrevailingDirection(lat, HW::Weather::WesterlyBand()),
-                                                            c % terrain.width);
+        const uint32_t dir = HW::Weather::SnapWindDirection(trace.Cell(windLayer, finalWeek, c), c % terrain.width);
         CrestMeans m;
         m.cell = c;
         uint32_t wWeeks = 0, lWeeks = 0;
@@ -112,6 +112,7 @@ SR::CheckRequirements Req(bool comparison)
 {
     SR::CheckRequirements req;
     req.layers.Add(IdOf(WeatherLayer::Precipitation));
+    req.layers.Add(IdOf(WeatherLayer::WindDirection));
     req.minWeeks = 13;
     req.firstWeek = 1;
     req.needsComparison = comparison;
@@ -125,7 +126,7 @@ bool Prepare(const SR::ICheck& check, const IWeatherTrace& trace, const T2Thresh
     bool hasPrecip = false;
     if (!CollectCrests(trace, t, crests, hasPrecip))
     {
-        invalid = Invalid(check, "inconsistent terrain: no crest band can be built");
+        invalid = Invalid(check, "cannot find crest cells: inconsistent terrain or no weather.wind_direction in the final week");
         return false;
     }
     if (crests.empty() && hasPrecip)
@@ -148,11 +149,14 @@ void ShadowList(const std::vector<CrestMeans>& crests, const T2Thresholds& t, st
 }
 }  // namespace
 
-bool FindCrestCells(const HW::Weather::WeatherTerrain& terrain, const HW::Weather::WesterlyBand& band, float crestElevation,
-                    Dia::Core::Containers::DynamicArray<uint32_t>& out)
+bool FindCrestCells(const IWeatherTrace& trace, float crestElevation, Dia::Core::Containers::DynamicArray<uint32_t>& out)
 {
     out.RemoveAll();
+    const HW::Weather::WeatherTerrain& terrain = trace.Terrain();
     if (!terrain.IsConsistent()) return false;
+    const uint32_t finalWeek = trace.WeekCount();
+    const SR::LayerId wind = IdOf(WeatherLayer::WindDirection);
+    if (finalWeek == 0 || !trace.Has(wind, finalWeek)) return false;
     const Dia::Geometry2D::HexTopology topo(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
     const uint32_t n = topo.CellCount();
     out.Reserve(n);
@@ -161,8 +165,9 @@ bool FindCrestCells(const HW::Weather::WeatherTerrain& terrain, const HW::Weathe
         if (terrain.waterSource[c] != HW::WaterSource::None) continue;
         const float e = terrain.elevation[c];
         if (!(e >= crestElevation)) continue;
-        const float lat = std::min(1.0f, std::max(0.0f, terrain.latitude[c]));
-        const uint32_t dir = HW::Weather::SnapWindDirection(HW::Weather::PrevailingDirection(lat, band), c % terrain.width);
+        const float angle = trace.Cell(wind, finalWeek, c);
+        if (!std::isfinite(angle)) continue;   // no direction at this cell (T8 skips it the same way)
+        const uint32_t dir = HW::Weather::SnapWindDirection(angle, c % terrain.width);
         const uint32_t down = topo.NeighbourAt(c, dir);
         const uint32_t up = topo.NeighbourAt(c, (dir + 3) % 6);
         if (down == kNoCell || up == kNoCell) continue;
