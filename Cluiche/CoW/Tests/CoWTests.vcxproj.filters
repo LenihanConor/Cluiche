@@ -1084,5 +1084,8 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorEdges.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

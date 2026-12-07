@@ -137,14 +137,19 @@ void AssetLocator::List(const char* relFolder, const char* extension, AssetList&
 {
     out.clear();
     if (mCounters) ++mCounters->lists;
+    if (relFolder == nullptr) return;
+    // An empty or "." folder (any spelling that normalises to nothing) names the Global root itself.
     std::string folder;
-    if (!Contain(relFolder ? (std::string(relFolder) + "/x").c_str() : nullptr, folder)) return;
-    folder.resize(folder.size() - 2);                                        // drop the "/x" probe
+    {
+        std::string probe;
+        if (!Contain((std::string(relFolder) + "/x").c_str() + (*relFolder == 0 ? 1 : 0), probe)) return;
+        folder = (probe == "x") ? std::string() : probe.substr(0, probe.size() - 2);   // drop the "/x" probe
+    }
     const std::string ext = extension ? extension : "";
 
     auto collect = [&](const std::string& root, AssetOrigin origin, std::map<std::string, AssetListEntry>& into)
     {
-        const std::string dir = root + "/" + folder;
+        const std::string dir = folder.empty() ? root : root + "/" + folder;
         for (const std::string& name : mFs.List(dir))
         {
             if (name.size() <= ext.size() || name.compare(name.size() - ext.size(), ext.size(), ext) != 0) continue;
@@ -168,7 +173,7 @@ void AssetLocator::List(const char* relFolder, const char* extension, AssetList&
             std::uint64_t a = 0, b = 0;
             if (mFs.Size(kv.second.path, a) && mFs.Size(d->second.path, b) && a != b)
             {
-                const std::string line = "WAS: '" + folder + "/" + kv.second.path.substr(kv.second.path.find_last_of('/') + 1) +
+                const std::string line = "WAS: '" + (folder.empty() ? std::string() : folder + "/") + kv.second.path.substr(kv.second.path.find_last_of('/') + 1) +
                     "' differs between source and deployed trees; using the source copy";
                 DIA_LOG_INFO("WAS", "%s", line.c_str());
                 if (mInfoSink) mInfoSink(line);
