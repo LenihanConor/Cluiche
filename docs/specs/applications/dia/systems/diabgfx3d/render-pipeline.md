@@ -8,7 +8,7 @@
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 
 ## Status
-`Draft` (2026-11-24). Written from the user's review decisions: layer order and pass order are data, and every DiaBgfx3D feature uses it. Needs the approval gate and AD-001 sign-off before build.
+`Approved` (2026-12-07). Written 2026-11-24 from the user's review decisions: layer order and pass order are data, and every DiaBgfx3D feature uses it. ODQs resolved and AD-001 signed off 2026-12-07 (see Binding Decisions and Resolved Design Questions).
 
 ## Summary
 
@@ -87,15 +87,15 @@ namespace Dia::Bgfx3D {
 |---|---|---|
 | RB-001 | bgfx abstraction | Views and framebuffers through bgfx |
 | RB-006 | No backend types in DiaGraphics public surface | Pipeline lives in DiaBgfx3D |
-| AD-001 | Engine API changes need sign-off | Pending |
+| AD-001 | Engine API changes need sign-off | Signed off 2026-12-07 (`RenderPipeline`, `Canvas3D` view ids moving to it) |
 | PD-004 | No STL in public APIs | StringCRC ids, raw arrays |
 
-## Open Design Questions
+## Resolved Design Questions (2026-12-07)
 
-1. **Sorting inside translucent.** v1 is submission order. If overlapping clouds look wrong, a per-layer sort key (camera distance) is the extension point.
-2. **File placement.** Does the file belong in the `.diaapp` manifest or stand alone? Proposed: stand alone, referenced from the manifest.
-3. **Pass inputs beyond colour/depth.** Named extra inputs (a mask texture from Feature A) are straightforward; confirm whether v1 needs them or only the scene targets.
-4. **Build order.** F gates B, C, D, E and G. To avoid that, task 2's layer map can land first as a stub (the default list in code) so those features build against named layers while the file loader is finished.
+1. **Sorting inside translucent.** v1 is submission order. A per-layer camera-distance sort key is the later extension point.
+2. **File placement.** Standalone file, not in `.diaapp`. The manifest describes how the app runs (PUs, modules, stages, channels); the pipeline is art-direction content that live-reloads, has a sidecar, and is shared across many per-stage manifests. The stage or module creating `Canvas3D` names it by asset path; no reference means the built-in default.
+3. **Pass inputs.** v1 accepts only `scene.colour`, `scene.depth` and `prev`. Each pass declares a list of named inputs resolved by name; an unknown input fails the load. New input kinds (e.g. a mask texture from Feature A) are added later as new names in the resolver with no file-format change. No speculative inputs now.
+4. **Build order.** Task 2 (in-code default layer map) lands first so B, C, D, E and G build against named layers while the loader finishes.
 
 ## Tasks
 
