@@ -16,6 +16,6 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 | 10 | `SwayParams` split from `SpriteStyle`; no sway cost without it | AC 10, 16 re-run | Done | sonnet | 73 pass (2 shards, scoped); SwayParams optional on Draw, null = no sway cost (mode uniform + shader branch); sidecar deferred to task 9 (none existed); dx11/dx12/vulkan cooked; E2E not yet re-run |
 | 12 | Draw into named pipeline layers (cutout, translucent, decal) from Feature F | AC 8, 9 | Done | sonnet | F Done; 7 new tests; 127 pass (2 shards, scoped); SpriteLayer::Decal (test, no write, blend; reuses translucent FS); MakeSpriteDrawViews from pipeline; decal routing already existed; CluicheTest edit not built yet |
 | 13 | `groundAligned` flag (decal layer, depth bias in style) | AC 17 | Done | sonnet | AC 17; 131 unit pass (2 shards); render_target3d E2E 16/16 dx11 (also first GPU run of tasks 6/8/10/12 shaders: no regressions); circle 201px vs 200; bias 0 negative control hides far side; slope terrain is a stand-in cutout quad |
-| 14 | `directColour` flag (tint, no palette/ink) | AC 18 | Pending | sonnet |  |
+| 14 | `directColour` flag (tint, no palette/ink) | AC 18 | Done | sonnet | AC 18; 137 unit pass (2 shards); render_target3d E2E 17/17 dx11; flag in v_paletteSecondary.a; stage budget 600->800 frames for scene J |
 | 9 | `SpriteStyle` sidecar and clamping | AC 16 | Pending | haiku |  |
 | 7 | Metrics, profile, docs | AC 13 | Pending | haiku |  |
