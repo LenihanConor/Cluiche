@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -37,4 +38,12 @@ namespace Dia::Attribute
 
     // True only when the document may be loaded (current or older version).
     bool EnvelopeLoads(EnvelopeStatus status);
+
+    // Set `format` and `version` on an object root (a null root becomes an object).
+    void WriteEnvelope(Json::Value& root, const char* format, int32_t version);
+
+    // Deterministic text: `format` first, `version` second, other object keys sorted ascending
+    // (recursively), arrays keep order, two-space indent, trailing newline, numbers rounded to
+    // 9 significant digits. jsoncpp sorts keys itself, so this writer is hand-rolled.
+    std::string SerialiseStable(const Json::Value& root);
 }

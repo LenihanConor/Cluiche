@@ -1,6 +1,10 @@
 #include <DiaAttribute/AssetEnvelope.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <limits>
+#include <vector>
 
 namespace Dia::Attribute
 {
@@ -46,5 +50,113 @@ namespace Dia::Attribute
     bool EnvelopeLoads(EnvelopeStatus status)
     {
         return status == EnvelopeStatus::Ok || status == EnvelopeStatus::Older;
+    }
+
+    void WriteEnvelope(Json::Value& root, const char* format, int32_t version)
+    {
+        if (!root.isObject())
+            root = Json::Value(Json::objectValue);
+        root["format"] = format;
+        root["version"] = version;
+    }
+
+    namespace
+    {
+        void AppendString(std::string& out, const std::string& s)
+        {
+            out += '"';
+            for (const unsigned char c : s)
+            {
+                switch (c)
+                {
+                case '"': out += "\\\""; break;
+                case '\\': out += "\\\\"; break;
+                case '\n': out += "\\n"; break;
+                case '\r': out += "\\r"; break;
+                case '\t': out += "\\t"; break;
+                case '\b': out += "\\b"; break;
+                case '\f': out += "\\f"; break;
+                default:
+                    if (c < 0x20)
+                    {
+                        char buf[8];
+                        std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                        out += buf;
+                    }
+                    else
+                        out += static_cast<char>(c);
+                }
+            }
+            out += '"';
+        }
+
+        void AppendReal(std::string& out, double d)
+        {
+            if (!std::isfinite(d)) { out += "null"; return; }
+            char buf[40];
+            std::snprintf(buf, sizeof(buf), "%.9g", d);
+            out += buf;
+        }
+
+        void Indent(std::string& out, int depth) { out.append(static_cast<size_t>(depth) * 2, ' '); }
+
+        void Emit(std::string& out, const Json::Value& v, int depth, bool topLevel)
+        {
+            switch (v.type())
+            {
+            case Json::nullValue:    out += "null"; break;
+            case Json::intValue:     out += std::to_string(v.asInt64()); break;
+            case Json::uintValue:    out += std::to_string(v.asUInt64()); break;
+            case Json::realValue:    AppendReal(out, v.asDouble()); break;
+            case Json::stringValue:  AppendString(out, v.asString()); break;
+            case Json::booleanValue: out += v.asBool() ? "true" : "false"; break;
+            case Json::arrayValue:
+            {
+                if (v.empty()) { out += "[]"; break; }
+                out += "[\n";
+                for (Json::ArrayIndex i = 0; i < v.size(); ++i)
+                {
+                    Indent(out, depth + 1);
+                    Emit(out, v[i], depth + 1, false);
+                    out += (i + 1 < v.size()) ? ",\n" : "\n";
+                }
+                Indent(out, depth);
+                out += "]";
+                break;
+            }
+            case Json::objectValue:
+            {
+                if (v.empty()) { out += "{}"; break; }
+                std::vector<std::string> keys = v.getMemberNames();
+                std::sort(keys.begin(), keys.end());
+                if (topLevel)
+                {
+                    // Envelope keys lead the document, in this order, when present.
+                    std::stable_partition(keys.begin(), keys.end(), [](const std::string& k) { return k == "version"; });
+                    std::stable_partition(keys.begin(), keys.end(), [](const std::string& k) { return k == "format"; });
+                }
+                out += "{\n";
+                for (size_t i = 0; i < keys.size(); ++i)
+                {
+                    Indent(out, depth + 1);
+                    AppendString(out, keys[i]);
+                    out += ": ";
+                    Emit(out, v[keys[i]], depth + 1, false);
+                    out += (i + 1 < keys.size()) ? ",\n" : "\n";
+                }
+                Indent(out, depth);
+                out += "}";
+                break;
+            }
+            }
+        }
+    }
+
+    std::string SerialiseStable(const Json::Value& root)
+    {
+        std::string out;
+        Emit(out, root, 0, true);
+        out += '\n';
+        return out;
     }
 }
