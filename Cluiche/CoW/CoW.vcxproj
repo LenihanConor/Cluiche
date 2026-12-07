@@ -99,6 +99,11 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleModuleConfig.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantWiring.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleLoader.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\PackManager.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\StartStateManager.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\SessionHint.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\InitialBundlePicker.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\RealSessionFiles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -215,6 +220,12 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleLoader.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFakes.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFixture.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\ManagerFakes.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\PackManager.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\StartStateManager.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\SessionHint.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\InitialBundlePicker.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\RealSessionFiles.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

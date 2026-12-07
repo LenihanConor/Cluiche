@@ -313,6 +313,21 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleLoader.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\PackManager.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\StartStateManager.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\SessionHint.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\InitialBundlePicker.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\RealSessionFiles.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -656,6 +671,24 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFixture.h">
       <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\ManagerFakes.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\PackManager.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\StartStateManager.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\SessionHint.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\InitialBundlePicker.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\RealSessionFiles.h">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

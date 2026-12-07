@@ -181,6 +181,24 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleLoader.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\PackManager.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\StartStateManager.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\SessionHint.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -929,6 +947,33 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleLoader.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\PackManager.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\StartStateManager.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SessionHint.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestPackManager.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateLive.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>

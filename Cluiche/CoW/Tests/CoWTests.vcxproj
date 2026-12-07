@@ -183,6 +183,12 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h" />
     <ClInclude Include="..\Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleLoader.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\PackManager.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\StartStateManager.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\SessionHint.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -444,6 +450,15 @@
     <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPartial.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderReproducible.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleLoader.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\PackManager.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\StartStateManager.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SessionHint.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestPackManager.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateLive.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
