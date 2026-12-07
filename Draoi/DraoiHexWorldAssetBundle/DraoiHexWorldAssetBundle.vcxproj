@@ -80,11 +80,14 @@
     <ClInclude Include="WorldContentHash.h" />
     <ClInclude Include="WorldBundleSpec.h" />
     <ClInclude Include="BundleResolver.h" />
+    <ClInclude Include="CheckBundle.h" />
+    <ClInclude Include="Testing/FakeBundleFileSource.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
     <ClCompile Include="WorldContentHash.cpp" />
     <ClCompile Include="BundleResolver.cpp" />
+    <ClCompile Include="CheckBundle.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldassetbundle.architecture.module.md" />

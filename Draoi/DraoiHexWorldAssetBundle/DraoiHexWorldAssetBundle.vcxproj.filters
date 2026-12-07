@@ -4,6 +4,9 @@
     <Filter Include="Docs">
       <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD02}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{1621b299-a359-42f3-a837-50c775152db8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="IWorldAssetParticipant.h" />
@@ -12,11 +15,16 @@
     <ClInclude Include="WorldContentHash.h" />
     <ClInclude Include="WorldBundleSpec.h" />
     <ClInclude Include="BundleResolver.h" />
+    <ClInclude Include="CheckBundle.h" />
+    <ClInclude Include="Testing/FakeBundleFileSource.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
     <ClCompile Include="WorldContentHash.cpp" />
     <ClCompile Include="BundleResolver.cpp" />
+    <ClCompile Include="CheckBundle.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldassetbundle.architecture.module.md">
