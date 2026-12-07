@@ -96,6 +96,8 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleModuleConfig.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantWiring.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -204,6 +206,11 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\IWeatherTestbedBundleLoader.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\FakeBundleLoader.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleModuleConfig.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\ParticipantWiring.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMessages.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h" />
+    <ClInclude Include="Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
@@ -370,6 +377,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
       <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Draoi\DraoiHexWorldAssetBundle\DraoiHexWorldAssetBundle.vcxproj">
+      <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012345}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiHexWorldSimRunner\DraoiHexWorldSimRunner.vcxproj">
       <Project>{386DF2B2-BB77-4910-B198-284F92E21866}</Project>

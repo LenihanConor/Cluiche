@@ -2,6 +2,8 @@
 #include <DiaApplicationFlow/SimModule.h>
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaCore/CRC/StringCRC.h>
+#include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
+#include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
 
 namespace CoW {
 
@@ -20,6 +22,14 @@ protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
+
+public:
+    const BundleModuleConfig& Config() const { return mConfig; }
+    ParticipantWiring& Wiring() { return mWiring; }
+
+private:
+    BundleModuleConfig mConfig;
+    ParticipantWiring mWiring;
 };
 
 } // namespace CoW

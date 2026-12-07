@@ -82,6 +82,9 @@
     <Filter Include="ModulesHexWorldAssetBundle">
       <UniqueIdentifier>{2e00fdfc-80f8-4476-86af-dba10a598012}</UniqueIdentifier>
     </Filter>
+    <Filter Include="HexWorldAssetBundle">
+      <UniqueIdentifier>{c06a2f40-8f42-477d-98f0-f4c031ce9b5a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -300,6 +303,12 @@
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp">
       <Filter>ModulesHexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleModuleConfig.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantWiring.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -620,6 +629,21 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.h">
       <Filter>ModulesHexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleModuleConfig.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\ParticipantWiring.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMessages.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

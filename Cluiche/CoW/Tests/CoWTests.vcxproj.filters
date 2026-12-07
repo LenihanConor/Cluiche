@@ -73,6 +73,9 @@
     <Filter Include="WeatherTestbed">
       <UniqueIdentifier>{fe0095df-29fe-4ac9-8800-9f2eb8889725}</UniqueIdentifier>
     </Filter>
+    <Filter Include="HexWorldAssetBundle">
+      <UniqueIdentifier>{a059cdcc-a8ea-4cec-9c14-ca586319f120}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -159,6 +162,21 @@
     </ClInclude>
     <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedModule.h">
       <Filter>Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleModuleConfig.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\ParticipantWiring.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMessages.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -879,6 +897,18 @@
     </ClCompile>
     <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedModule.cpp">
       <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleModuleConfig.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\ParticipantWiring.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleConfig.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleEvents.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>
