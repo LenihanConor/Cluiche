@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Runner Core (Feature 3)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 3)
-**Status:** `Draft` (2026-12-06)
+**Status:** `Approved` (2026-12-06)
 **Gameplay Domains:** world generation, weather
 **Depends on:** Feature 1 (check kit, Done): `CheckTypes.h`, `WorldSimTrace.h`, `CheckGuards.h`. Feature 2 (@docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md): `BaselineStore.h`, `AtomicWrite.h` (built); `EdgeCaseTable` and `RunReport` (rows 4-5 of its plan, **not yet built at drafting time**: Feature 3 tasks that fill the report start after them).
 **Consumed by:** Feature 4 (Weather adapter and `SLOW_` hook), HydrologyTestbed and EcologyTestbed adapters later, the editor's in-process run (PD-015, later).
@@ -80,6 +80,9 @@ Per run with `recordTrace` or exclusive flag: spin-up wall ms, stepping wall ms,
 ### Report fill
 Feature 2's `RunReport` is filled as designed there (verdict, world, runs, checks in registry order, baseline `{recorded, missed, unrecorded}`, edge cases copied from a validated `EdgeCaseTable` if the options supply one, performance, environment) and serialised by its builder; check entries carry the run ids that fed them.
 
+### Trace export (optional, decided 2026-12-06)
+`RunOptions` carries `traceExport { mode: Off | FailingRuns | AllRuns, dir }`, default `Off`. When on, the runner hands each qualifying run's trace to an optional `ITraceSink` supplied by the caller (`FailingRuns` = runs that feed at least one check that did not Pass), before the trace is released. The sink writes a `dia.cell_history` export under `dir` (PD-009: caller-supplied). This feature defines the option and the sink seam and tests them with a recording sink; the concrete `dia.cell_history` writer is a later task (or the Editor Run tab's). A null sink with the option on is an options error reported before any run starts.
+
 ## Acceptance Criteria
 
 ### Plan and runner
@@ -107,6 +110,7 @@ Feature 2's `RunReport` is filled as designed there (verdict, world, runs, check
 16. The report is written to `<outputDir>` through `AtomicWrite`; with a null `outputDir` nothing is written; an injected write failure leaves no partial file and `Run` returns the verdict with the write error noted in the outcome.
 17. Hard-fail report entries carry their `reopenSection`; each check entry lists the run ids that fed it.
 18. No file added by this feature includes anything from `Cluiche/` or from `DraoiHexWorldWeather`; `dia check deps` and `dia check arch` are clean; `dia run googletest --layer draoi --filter="SimRunner*" --shards 2` passes.
+19. With `traceExport = FailingRuns` a scripted plan with one failing check calls the sink exactly once, for the run feeding it, before that trace is released; `AllRuns` calls it for every recorded run; `Off` never calls it; a null sink with the option on fails option validation before any run executes.
 
 ## Binding Decisions
 
@@ -118,13 +122,17 @@ Feature 2's `RunReport` is filled as designed there (verdict, world, runs, check
 | PD-015 | Editor runs the same code in-process | Stage-free, stateless runner with caller-supplied paths. |
 | System decisions 1, 4, 5 | StringCRC layer ids; `BakedWorld` plain struct; no cancel or progress | Trace keys, world seam, `Cancelled` unused. |
 
+## Decisions (resolved 2026-12-06, user: all recommendations accepted)
+
+1. **Check registry.** A minimal `CheckRegistry` lives in this package (add, iterate, `NameOf(StringCRC)`); the game fills it. It supplies the name lookup `BaselineStore::Record` needs and the full check set plan validation needs.
+2. **`SimParams` / `SetupList`** are a tagged data bag (key to double or string, ordered commands), validated by the adapter's `Start`; a bad value becomes a run failure. The runner and plan are not templated, so a non-template editor host can use them.
+3. **Trace retention and export.** A run's trace is kept only while a later run or check still references it (the plan names the comparison edges), then released. No disk spill in version 1. Separately, an optional **trace export** (below) writes a run's trace to the output directory for later viewing; it is not a memory mechanism.
+4. **Performance budgets** are plan data (`PerfBudget` on the run). The kit labels results and never supplies a default budget; an absent budget gives `NotMeasured`.
+5. **A run that fails in `Start` or mid-run:** the error is recorded on that run's report entry, every check it feeds is `Pending` (verdict `Incomplete`), and the other runs continue. `InvalidWorld` stays reserved for world and content problems.
+
 ## Open Design Questions
 
-1. **Where do the checks come from: a registry type or a plain list?** WeatherTestbed has `RegisterAll`. Recommendation: a minimal `CheckRegistry` (add, iterate, `NameOf(StringCRC)`) in this package, because Feature 2 decision 1 needs a name lookup for `BaselineStore::Record` and the plan validation needs the full check set; the game fills it.
-2. **Opaque `SimParams`/`SetupList`: tagged bag or adapter-templated?** A template on the adapter keeps types honest but forces the plan and runner to be templates and blocks a non-template editor host. Recommendation: the tagged data bag (key to double/string, ordered commands), validated by the adapter's `Start`, which returns an error that becomes `InvalidWorld`-style run failure; keep the runner non-templated.
-3. **Trace retention.** Keeping every run's trace until all checks finish is simple, but comparison runs and the 208-week run hold large arrays. Recommendation: keep traces per run only while a later run or check still references them (comparison edges known from the plan), then release; no streaming or disk spill in v1.
-4. **Perf budgets: plan data or kit constants?** Recommendation: plan data (`PerfBudget` on the run), since budgets belong to the sim; the kit only labels and never defaults a budget (absent budget gives `NotMeasured`).
-5. **A run that fails inside `Start` or an adapter error mid-run.** Recommendation: record the error in the run's report entry, mark every check it feeds `Pending` (verdict `Incomplete`), continue with other runs; do not treat it as `InvalidWorld`, which stays reserved for world and content problems.
+None outstanding.
 
 ## Tasks
 
@@ -135,3 +143,4 @@ Feature 2's `RunReport` is filled as designed there (verdict, world, runs, check
 5. `CheckRegistry` and `SimRunner::Run` over the scripted adapter and stub source (AC 2-5, 7-10, 14-15). Sonnet.
 6. Report fill and atomic write using Feature 2's `RunReport` and `AtomicWrite` (AC 16-17); starts after Feature 2 rows 4-5. Sonnet.
 7. Exhaustive pass, observation scan (expect: nothing; the load-failure and adapter-error paths are surfaced in the report, no log), scoped verification (`dia check deps`, `dia check arch`, `dia docs precommit`).
+8. Trace export option and `ITraceSink` seam (AC 19), RED then GREEN, with a recording sink. The concrete `dia.cell_history` writer is not part of this feature. Sonnet.

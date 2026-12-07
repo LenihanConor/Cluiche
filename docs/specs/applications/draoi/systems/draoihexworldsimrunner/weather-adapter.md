@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Weather Adapter and SLOW_ Hook (Feature 4)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 4)
-**Status:** `Draft` (2026-12-06)
+**Status:** `Approved` (2026-12-06)
 **Gameplay Domains:** world generation, weather
 **Depends on:** Feature 1 (check kit, Done): `IWorldSimTrace`, `LayerId`, `ICheck`, `CheckResult`. Feature 2 (baseline, edge cases, report, Approved): `BaselineStore`, `RunReport`, `AtomicWrite`. Feature 3 (runner core, being drafted): this spec names only the system-spec interfaces `IWorldSimAdapter`, `RunPlan`, `IBakedWorldSource` and `BakedWorld`; their exact signatures are Feature 3's and this spec follows them. DraoiHexWorldWeather (built): `WeatherRunner` (start-week offset, built), `WeatherSimulation`, `WeatherStepProfile`, `WeatherPreset`/`ApplyPreset`.
 **Consumed by:** WeatherTestbed Feature 2 rows 17-20 and Feature 3 (thin CoW consumers: `WeatherTestbedWeatherChecks`, `WeatherTestbedTestPlan`, `SLOW_WeatherTestbedVerdict`).
@@ -105,13 +105,17 @@ A **stub `IBakedWorldSource`** in `Testing/` serves a hand-built terrain by id s
 | PD-011 / PD-012 / PD-013 | Plain library, no CoW include, no modules, scheduler-agnostic | The adapter is synchronous state-in state-out |
 | WeatherTestbed PD-015 amendment | `SLOW_` hook fails on HardFail/InvalidWorld/Incomplete, warns on MagnitudeMisses; baseline recording is an explicit flag | AC 11, 12 |
 
+## Decisions (resolved 2026-12-06, user: all recommendations accepted)
+
+1. **Setup path.** The adapter applies setup through `WeatherSimulation`'s own forcing and preset APIs (the same calls `DirectSink` makes). The command sink stays in CoW; a CoW test proves the adapter's storm setup and `DirectSink`'s produce identical state. Extracting the sink into DraoiHexWorldWeather (new Draoi header) is not done and would need its own sign-off.
+2. **Setup list** is typed `WeatherSetupStep` structs built by CoW from its plan table; no JSON in the adapter. A JSON-to-steps parser is added only when the editor needs one.
+3. **First `SLOW_` run uses a stub `IBakedWorldSource`** over a small hand-built terrain (a coast and a range), named `SLOW_WeatherTestbedVerdict.HandBuiltWorld`, renamed when the real bundle source replaces the stub (a one-line change in the CoW test).
+4. **Layer table.** Draoi owns the ten `weather.*` ids; CoW's `WeatherLayer` enum stays as a convenience, matched entry by entry by a CoW test, and is deleted only if it becomes unused.
+5. **No known-failures list in this feature.** The `SLOW_` helper is strict (fails on every `HardFail`). A downgrade list is a separate explicit option, added only after the first real run shows what fails.
+
 ## Open Design Questions
 
-1. **Where does the "direct command sink" live?** The headless-runner spec says setup goes through DraoiHexWorldWeather's direct sink so commands mean what they mean live. In the repo `IWeatherCommandSink`, `DirectSink` and `WeatherCommand` are in CoW (`Cluiche/CoW/Shared/Weather/Debug/WeatherCommandSink.h`), not in Draoi, and Draoi must not include CoW. Options: (a) the adapter applies setup through `WeatherSimulation`'s own forcing and preset APIs (what `DirectSink` itself calls) and a CoW test proves the adapter's storm setup and the `DirectSink`'s produce identical state (the existing AC 17 pattern); (b) extract `WeatherCommandSink` to `DraoiHexWorldWeather` (escalation rule: new header in a Draoi project, needs your sign-off, and the typed command model would move with it). **Recommendation: (a).** The sink maps commands to `WeatherSimulation` calls and the adapter needs only forcings, a preset and a parameter; an equivalence test in CoW keeps "means what it means live" without moving code now. Revisit (b) if the editor's in-process run (T-2) wants the same typed commands in Draoi.
-2. **Typed setup list vs opaque JSON.** Feature 3's `RunPlan` setup could carry JSON commands (reusable by the editor, matches the live console) or typed structs (validated, no parsing in Draoi). **Recommendation: typed `WeatherSetupStep` structs now**, with CoW building them from its plan table; add a JSON-to-steps parser only when the editor needs one. This keeps `jsoncpp` out of the adapter and gives compile-time checking of the plan table.
-3. **Stub or real bundles for the first `SLOW_` run.** DraoiHexWorldAssetBundle has specs only. **Recommendation: build the hook and prove it on the stub source over hand-built terrain (small deterministic terrain with a coast and range), and have WeatherTestbed F3 run `CuratedWorldsSmall` against the stub until the bundle source exists.** The swap is one line in the CoW test (stub source to bundle source) and needs no change here, because the seam is `IBakedWorldSource`. The test must be named so it does not claim "curated worlds" while it runs the stub (e.g. `SLOW_WeatherTestbedVerdict.HandBuiltWorld`, renamed on the swap).
-4. **Where the canonical layer table lives and who owns the enum.** Draoi owns the ten ids (above) and CoW's enum stays as a CoW-side convenience matched by test. Alternative: move the enum into Draoi and delete CoW's. **Recommendation: keep the CoW enum** (its uses are all check code that indexes arrays by enum), match by test, and delete it only if it becomes unused.
-5. **Known failures in the `SLOW_` hook.** WeatherTestbed F3 Open Question 1 (Test 7 may fail by design) asks for a known-failures list that downgrades a listed Hard fail. **Recommendation: not in this feature.** The helper stays strict (fails on every `HardFail`); a downgrade list is a separate, explicit option added when the first real run shows what fails, because it hides regressions of the very checks it lists.
+None outstanding.
 
 ## Tasks
 
