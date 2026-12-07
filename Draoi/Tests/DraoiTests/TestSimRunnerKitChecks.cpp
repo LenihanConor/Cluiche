@@ -5,6 +5,7 @@
 #include <DraoiHexWorldSimRunner/CheckTypes.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <DraoiHexWorldSimRunner/WorldSimTrace.h>
 
 #include <cstdint>
 #include <cstring>
@@ -76,6 +77,60 @@ TEST(SimRunnerKitChecks, HarnessAcceptsAStubWithBehavingRow)
     CheckRow row{"stub.good", [] { return Trace(2); }, [] { return Trace(2); }, nullptr, nullptr};
     const std::vector<std::string> problems = HarnessProblems({&good}, {row});
     ASSERT_EQ(problems.size(), 1u);
+    EXPECT_NE(problems[0].find("fail trace"), std::string::npos);
+}
+
+// A game-owned trace kind: wraps a ScriptedTrace but reports a different SimKind.
+class OtherKindTrace final : public IWorldSimTrace
+{
+public:
+    OtherKindTrace() : mInner(4, 2) {}
+    Dia::Core::StringCRC SimKind() const override { return Dia::Core::StringCRC("sim.other"); }
+    uint32_t     WeekCount() const override { return mInner.WeekCount(); }
+    bool         Has(LayerId l, uint32_t w) const override { return mInner.Has(l, w); }
+    float        Cell(LayerId l, uint32_t w, uint32_t c) const override { return mInner.Cell(l, w, c); }
+    const char*  LayerName(LayerId l) const override { return mInner.LayerName(l); }
+    const IWorldView& World() const override { return mInner.World(); }
+    const IRegionMap& Regions() const override { return mInner.Regions(); }
+private:
+    ScriptedTrace mInner;
+};
+
+// Requires the OtherKindTrace kind and the trace's own world view; otherwise InvalidWorld.
+class KindCheck : public ICheck
+{
+public:
+    Dia::Core::StringCRC Id() const override { return Dia::Core::StringCRC("stub.kind"); }
+    uint8_t              Test() const override { return 1; }
+    CheckKind            Kind() const override { return CheckKind::Default; }
+    CheckRequirements    Requirements() const override { return CheckRequirements{}; }
+    CheckResult Evaluate(const CheckInputs& in) const override
+    {
+        CheckResult r;
+        r.id = Id();
+        r.test = 1;
+        r.kind = CheckKind::Default;
+        r.detail.SetText("kind");
+        if (!(in.primary.SimKind() == Dia::Core::StringCRC("sim.other")) || in.world.view != &in.primary.World())
+        {
+            r.state = CheckState::InvalidWorld;
+            return r;
+        }
+        r.measured = 1.0;
+        r.state = (in.primary.WeekCount() >= 2) ? CheckState::Pass : CheckState::MagnitudeMiss;
+        return r;
+    }
+};
+
+TEST(SimRunnerKitChecks, HarnessAcceptsAGameOwnedTraceKindAndPassesItsOwnWorldView)
+{
+    KindCheck check;
+    CheckRow row{"stub.kind",
+                 [] { return std::make_unique<OtherKindTrace>(); },
+                 [] { return std::make_unique<OtherKindTrace>(); },   // also passes: expect exactly the "fail trace" problem
+                 nullptr, nullptr};
+    const std::vector<std::string> problems = HarnessProblems({&check}, {row});
+    ASSERT_EQ(problems.size(), 1u) << (problems.empty() ? "" : problems[0]);
     EXPECT_NE(problems[0].find("fail trace"), std::string::npos);
 }
 

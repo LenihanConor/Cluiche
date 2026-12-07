@@ -3,6 +3,7 @@
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <DraoiHexWorldSimRunner/WorldSimTrace.h>
 
 #include <cmath>
 #include <functional>
@@ -12,7 +13,7 @@
 
 namespace Draoi::HexWorld::SimRunner::Testing
 {
-    using TraceBuilder = std::function<std::unique_ptr<ScriptedTrace>()>;
+    using TraceBuilder = std::function<std::unique_ptr<IWorldSimTrace>()>;   // any trace kind; a lambda returning unique_ptr<Derived> converts
 
     // One row per registered check id. Comparison builders are set only for two-trace checks.
     struct CheckRow
@@ -28,7 +29,6 @@ namespace Draoi::HexWorld::SimRunner::Testing
     inline std::vector<std::string> HarnessProblems(const std::vector<const ICheck*>& checks, const std::vector<CheckRow>& rows)
     {
         std::vector<std::string> problems;
-        const WorldInfo world;
 
         for (const ICheck* check : checks)
         {
@@ -44,8 +44,10 @@ namespace Draoi::HexWorld::SimRunner::Testing
             const CheckKind kind = check->Kind();
 
             auto run = [&](const TraceBuilder& trace, const TraceBuilder& cmp) {
-                std::unique_ptr<ScriptedTrace> primary = trace();
-                std::unique_ptr<ScriptedTrace> second = cmp ? cmp() : nullptr;
+                std::unique_ptr<IWorldSimTrace> primary = trace();
+                std::unique_ptr<IWorldSimTrace> second = cmp ? cmp() : nullptr;
+                WorldInfo world;
+                world.view = &primary->World();   // the trace's own terrain view
                 const CheckInputs inputs{*primary, second.get(), world};
                 return EvaluateWithGuards(*check, inputs);
             };
