@@ -17,6 +17,8 @@ public_api:
   headers:
     - DraoiHexWorldAssetBundle/IWorldAssetParticipant.h
     - DraoiHexWorldAssetBundle/ParticipantRegistry.h
+    - DraoiHexWorldAssetBundle/WorldBundleSpec.h
+    - DraoiHexWorldAssetBundle/BundleResolver.h
   namespaces:
     - Draoi::HexWorld::AssetBundle::
   entry_points: []

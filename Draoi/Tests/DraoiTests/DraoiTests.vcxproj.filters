@@ -130,5 +130,6 @@
       <Filter>Draoi</Filter>
     </ClCompile>
     <ClCompile Include="TestWorldContentHash.cpp" />
+    <ClCompile Include="TestBundleResolver.cpp" />
   </ItemGroup>
 </Project>

@@ -217,6 +217,7 @@
     <ClCompile Include="TestParticipantRegistry.cpp" />
     <ClCompile Include="TestFakeParticipant.cpp" />
     <ClCompile Include="TestWorldContentHash.cpp" />
+    <ClCompile Include="TestBundleResolver.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

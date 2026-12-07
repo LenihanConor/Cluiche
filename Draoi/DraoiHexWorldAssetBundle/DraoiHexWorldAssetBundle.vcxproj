@@ -78,10 +78,13 @@
     <ClInclude Include="ParticipantRegistry.h" />
     <ClInclude Include="Testing\FakeParticipant.h" />
     <ClInclude Include="WorldContentHash.h" />
+    <ClInclude Include="WorldBundleSpec.h" />
+    <ClInclude Include="BundleResolver.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
     <ClCompile Include="WorldContentHash.cpp" />
+    <ClCompile Include="BundleResolver.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldassetbundle.architecture.module.md" />
