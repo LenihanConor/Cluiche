@@ -87,6 +87,19 @@ namespace Dia
         // Largest atlasIndex in a set (0 for null or count 0).
         uint32_t MaxAtlasIndex(const SpriteInstance* instances, uint32_t count);
 
+        // Palette table limit (entries of 3 RGBA8 words); the table texture is 3 x kMaxPaletteEntries.
+        constexpr uint32_t kMaxPaletteEntries = 256;
+
+        // Scan of the instances that use the palette table: how many, and the largest index.
+        struct PaletteIndexScan
+        {
+            uint32_t users = 0;
+            uint32_t maxIndex = 0;
+        };
+        PaletteIndexScan ScanPaletteIndex(const SpriteInstance* instances, uint32_t count);
+        // True when any palette-table instance has an index >= entryCount (or entryCount is 0).
+        bool PaletteScanInvalid(const PaletteIndexScan& scan, uint32_t entryCount);
+
         // ---- Renderer -------------------------------------------------------------------
 
         class SpriteInstanceRenderer
@@ -116,6 +129,20 @@ namespace Dia
             bool HasGustTexture() const { return mGustTexture != 0xFFFF; }
             unsigned short GustTextureIdx() const { return mGustTexture; }
             const float* GustWorldToUV() const { return mGustWorldToUV; }
+
+            // Palette table: entryCount entries of 3 RGBA8 words each (primary, secondary, accent), at most
+            // kMaxPaletteEntries. Instances with kSpriteFlagUsePaletteTable use `primary` as the entry index;
+            // changing the table recolours them on the next Draw with no instance upload (the table is a
+            // small point-sampled RGBA8 texture, 3 x N, read in the vertex shader). entryCount == 0 clears
+            // it. Null with entryCount > 0, or entryCount > kMaxPaletteEntries, returns false with a warning
+            // and keeps the previous table. Works before InitGpu (uploaded on the next Draw).
+            // An index >= entryCount (or no table) draws the ink colour; Draw warns once per table.
+            bool SetPaletteTable(const uint32_t* rgba3PerEntry, uint32_t entryCount);
+            uint32_t PaletteEntryCount() const { return mPaletteCount; }
+            // Number of table GPU uploads so far, and of instance-buffer uploads (static sets and dynamic
+            // submits that were accepted). A table change must move the first and not the second.
+            uint32_t PaletteUploadCount() const { return mPaletteUploads; }
+            uint32_t InstanceUploadCount() const { return mInstanceUploads; }
 
             // Replaces the layer's static set. count == 0 clears it (returns true). A null
             // pointer with count > 0, or count > kMaxInstances, returns false with a warning
@@ -157,9 +184,20 @@ namespace Dia
             bool           mWarnedBadDynIndex[2] = { false, false };
             DrawCounters   mCounters;
 
+            uint32_t mPaletteTable[kMaxPaletteEntries * 3] = {};
+            uint32_t mPaletteCount = 0;
+            bool     mPaletteDirty = false;
+            bool     mWarnedBadPalette = false;
+            uint32_t mPaletteUploads = 0;
+            uint32_t mInstanceUploads = 0;
+            PaletteIndexScan mPalScan[2];     // static sets
+            PaletteIndexScan mDynPalScan[2];  // this frame's dynamic sets
+            uint16_t mPaletteTexture = 0xFFFF;
+            uint16_t mPaletteSampler = 0xFFFF;
+
             bool     mGpuReady = false;
             uint16_t mQuadVb = 0xFFFF, mQuadIb = 0xFFFF;                  // bgfx handle idx
-            uint16_t mUniform[8];                                          // camRight, camUp, worldUp, sway0, sway1, atlas, ink, gust
+            uint16_t mUniform[9];                                          // camRight, camUp, worldUp, sway0, sway1, atlas, ink, gust, palette
             uint16_t mSampler = 0xFFFF;
             uint16_t mGustSampler = 0xFFFF;
             uint16_t mGustTexture = 0xFFFF;

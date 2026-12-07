@@ -39,6 +39,17 @@ namespace Dia
         SpriteRgba DecodePalette(const SpriteRgba& maskRgba, const SpriteRgba& primary, const SpriteRgba& secondary,
                                  const SpriteRgba& accent, const SpriteRgba& inkColour);
 
+        // Resolved palette slots of one instance. Without kSpriteFlagUsePaletteTable they are the
+        // instance's own primary/secondary/accent. With it, `primary` indexes the table (3 RGBA8 words per
+        // entry: primary, secondary, accent; secondary/accent of the instance are ignored). An index >=
+        // count (or a null table) resolves all three slots to the ink colour and sets wasInvalid.
+        struct SpritePaletteSlots
+        {
+            SpriteRgba primary, secondary, accent;
+            bool wasInvalid = false;
+        };
+        SpritePaletteSlots ResolvePaletteSlots(const SpriteInstance& inst, const uint32_t* table, uint32_t count, uint32_t inkRgba8);
+
         // Cutout keeps the fragment when alpha >= cutoff.
         bool CutoutPasses(float alpha, float cutoff);
 

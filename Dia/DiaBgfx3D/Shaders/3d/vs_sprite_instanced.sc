@@ -28,6 +28,7 @@ $output v_texcoord0, v_color0, v_paletteSecondary, v_paletteAccent
 //   u_spriteAtlas    = (cols, rows, cutoff, alpha)      cutoff/alpha are read by the fragment shader
 //   u_spriteInk      = (ink rgba, 0..1)                  fragment shader
 //   u_spriteGust     = (scaleX, scaleY, offsetX, offsetY): foot (world x, z) -> gust uv
+//   u_spritePalette  = (entryCount, 0, 0, 0)             palette table, see below
 //   s_spriteGust     = sampler stage 1, gust in the r channel; read here by vertex texture fetch
 // u_spriteSway1.z is the has-gust flag (1 when SpriteInstanceRenderer::SetGustTexture is set, else 0
 // and gust = 0, so sway uses swayBaseAmp only). Sway frequency is one fixed value, so a changing gust
@@ -37,6 +38,14 @@ $output v_texcoord0, v_color0, v_paletteSecondary, v_paletteAccent
 
 SAMPLER2D(s_spriteGust, 1);
 uniform vec4 u_spriteGust;
+
+// Palette table (task 8): u_spritePalette.x = entry count (0 = none); s_spritePalette = stage 2,
+// 3 x 256 RGBA8, point sampled (rows = entries, columns = primary/secondary/accent). The row count is the
+// texture height kMaxPaletteEntries in SpriteInstanceRenderer.h.
+SAMPLER2D(s_spritePalette, 2);
+uniform vec4 u_spritePalette;
+uniform vec4 u_spriteInk;
+#define kPaletteTextureRows 256
 
 uniform vec4 u_spriteCamRight;
 uniform vec4 u_spriteCamUp;
@@ -104,4 +113,26 @@ void main()
     v_color0 = unpackRgba8(i_data1.z);
     v_paletteSecondary = unpackRgba8(i_data1.w);
     v_paletteAccent = unpackRgba8(i_data2.x);
+
+    // usePaletteTable (flag bit2): primary is the table index; secondary/accent are ignored. The table
+    // is a 3 x N point-sampled texture (u = slot, v = entry). An index >= entryCount (or no table)
+    // resolves all three slots to the ink colour. Mirrors SpriteMath.cpp ResolvePaletteSlots.
+    if ((flags & 4u) != 0u)
+    {
+        uint palIndex = floatBitsToUint(i_data1.z);
+        float entries = u_spritePalette.x;
+        if (float(palIndex) >= entries)
+        {
+            v_color0 = u_spriteInk;
+            v_paletteSecondary = u_spriteInk;
+            v_paletteAccent = u_spriteInk;
+        }
+        else
+        {
+            float pv = (float(palIndex) + 0.5) / float(kPaletteTextureRows);
+            v_color0 = texture2DLod(s_spritePalette, vec2(0.5 / 3.0, pv), 0.0);
+            v_paletteSecondary = texture2DLod(s_spritePalette, vec2(1.5 / 3.0, pv), 0.0);
+            v_paletteAccent = texture2DLod(s_spritePalette, vec2(2.5 / 3.0, pv), 0.0);
+        }
+    }
 }

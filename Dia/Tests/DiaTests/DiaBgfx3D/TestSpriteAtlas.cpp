@@ -182,3 +182,16 @@ TEST(SpriteAtlas, DefaultAtlasIsInvalid)
     EXPECT_FALSE(a.IsValid());
     EXPECT_EQ(0u, a.MipLevels());
 }
+
+TEST(SpriteAtlas, MipAveragesMaskChannelsToSlotShares)
+{
+    // 2x2 mask: one pure-primary, one pure-secondary, two pure-accent texels -> shares 1/4, 1/4, 1/2.
+    const uint8_t src[16] = { 255, 0, 0, 255,  0, 255, 0, 255,  0, 0, 255, 255,  0, 0, 255, 255 };
+    std::vector<uint8_t> out(MipChainByteSize(2, 2));
+    ASSERT_TRUE(GenerateMipChainRgba8(src, 2, 2, out.data(), out.size()));
+    const uint8_t* l1 = out.data() + 16;
+    EXPECT_NEAR(64, l1[0], 1);
+    EXPECT_NEAR(64, l1[1], 1);
+    EXPECT_NEAR(128, l1[2], 1);
+    EXPECT_EQ(255, l1[3]);
+}

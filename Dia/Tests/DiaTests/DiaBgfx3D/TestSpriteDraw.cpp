@@ -244,3 +244,103 @@ TEST(SpriteInstanceGust, RigidInstancesDoNotMoveWhateverTheGust)
     for (float g = 0.0f; g <= 1.0f; g += 0.25f)
         EXPECT_FLOAT_EQ(0.0f, SwayOffset(3.3f, 1.6f, 0.2f, 40.0f, 0.05f, g, 0.2f, 1.0f, 2.0f, true));
 }
+
+// ---- Palette table (Feature B task 8, AC 14 / AC 15) ----------------------------------------
+
+namespace
+{
+    SpriteInstance PaletteInstance(uint32_t index, uint16_t flags = kSpriteFlagUsePaletteTable)
+    {
+        SpriteInstance i = {};
+        i.flags = flags;
+        i.primary = index;
+        i.secondary = 0xFF0000FFu; // must be ignored with the flag
+        i.accent = 0xFF00FF00u;
+        return i;
+    }
+}
+
+TEST(SpritePalette, TableLookupResolvesThreeSlots)
+{
+    const uint32_t table[6] = { 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u,   // entry 0: r, g, b
+                                0xFF102030u, 0xFF405060u, 0xFF708090u }; // entry 1
+    const SpritePaletteSlots s = ResolvePaletteSlots(PaletteInstance(1), table, 2, 0xFF000000u);
+    EXPECT_FALSE(s.wasInvalid);
+    EXPECT_NEAR(0x30 / 255.0f, s.primary.r, 1e-5f);
+    EXPECT_NEAR(0x20 / 255.0f, s.primary.g, 1e-5f);
+    EXPECT_NEAR(0x10 / 255.0f, s.primary.b, 1e-5f);
+    EXPECT_NEAR(0x60 / 255.0f, s.secondary.r, 1e-5f);
+    EXPECT_NEAR(0x90 / 255.0f, s.accent.r, 1e-5f);
+}
+
+TEST(SpritePalette, OutOfRangeAndNoTableResolveToInk)
+{
+    const uint32_t table[3] = { 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u };
+    const uint32_t ink = 0xFF8040C0u;
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        const SpritePaletteSlots s = pass == 0 ? ResolvePaletteSlots(PaletteInstance(1), table, 1, ink)
+                                               : ResolvePaletteSlots(PaletteInstance(0), nullptr, 0, ink);
+        EXPECT_TRUE(s.wasInvalid);
+        EXPECT_NEAR(0xC0 / 255.0f, s.primary.r, 1e-5f);
+        EXPECT_NEAR(0x40 / 255.0f, s.secondary.g, 1e-5f);
+        EXPECT_NEAR(0x80 / 255.0f, s.accent.b, 1e-5f);
+    }
+}
+
+TEST(SpritePalette, NonFlaggedInstanceUnaffectedByTable)
+{
+    const uint32_t table[3] = { 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    SpriteInstance i = PaletteInstance(0, 0);
+    i.primary = 0xFF0000FFu; // a colour, not an index
+    const SpritePaletteSlots s = ResolvePaletteSlots(i, table, 1, 0xFF000000u);
+    EXPECT_FALSE(s.wasInvalid);
+    EXPECT_NEAR(1.0f, s.primary.r, 1e-5f);
+    EXPECT_NEAR(0.0f, s.primary.g, 1e-5f);
+    EXPECT_NEAR(1.0f, s.secondary.r, 1e-5f); // instance's own secondary 0xFF0000FF
+    EXPECT_NEAR(1.0f, s.accent.g, 1e-5f);
+}
+
+TEST(SpritePalette, ScanFlagsOnlyPaletteUsersAndInvalidIndex)
+{
+    SpriteInstance a[3] = { PaletteInstance(2), PaletteInstance(9, 0), PaletteInstance(5) };
+    const PaletteIndexScan s = ScanPaletteIndex(a, 3);
+    EXPECT_EQ(2u, s.users);
+    EXPECT_EQ(5u, s.maxIndex);
+    EXPECT_TRUE(PaletteScanInvalid(s, 5));
+    EXPECT_FALSE(PaletteScanInvalid(s, 6));
+    EXPECT_TRUE(PaletteScanInvalid(s, 0));
+    EXPECT_FALSE(PaletteScanInvalid(ScanPaletteIndex(a + 1, 1), 0)); // non-flagged only
+    EXPECT_EQ(0u, ScanPaletteIndex(nullptr, 4).users);
+}
+
+TEST(SpritePalette, TableSwapUploadsNoInstances)
+{
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    // The accepted instance upload needs bgfx (covered by the E2E); here the counter must stay put
+    // across table changes, and the table is only uploaded by Draw (not before InitGpu).
+    const uint32_t uploads = r.InstanceUploadCount();
+
+    const uint32_t t1[6] = { 1, 2, 3, 4, 5, 6 };
+    const uint32_t t2[6] = { 7, 8, 9, 10, 11, 12 };
+    EXPECT_TRUE(r.SetPaletteTable(t1, 2));
+    EXPECT_EQ(2u, r.PaletteEntryCount());
+    EXPECT_TRUE(r.SetPaletteTable(t2, 2));
+    EXPECT_EQ(uploads, r.InstanceUploadCount());
+    EXPECT_EQ(0u, r.PaletteUploadCount());
+}
+
+TEST(SpritePalette, SizeLimitAndNullRejectedKeepingPreviousTable)
+{
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    uint32_t big[(kMaxPaletteEntries + 1) * 3] = {};
+    EXPECT_TRUE(r.SetPaletteTable(big, kMaxPaletteEntries));
+    EXPECT_EQ(kMaxPaletteEntries, r.PaletteEntryCount());
+    EXPECT_FALSE(r.SetPaletteTable(big, kMaxPaletteEntries + 1));
+    EXPECT_FALSE(r.SetPaletteTable(nullptr, 3));
+    EXPECT_EQ(kMaxPaletteEntries, r.PaletteEntryCount());
+    EXPECT_TRUE(r.SetPaletteTable(nullptr, 0));
+    EXPECT_EQ(0u, r.PaletteEntryCount());
+}

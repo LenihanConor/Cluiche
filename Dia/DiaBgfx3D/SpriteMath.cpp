@@ -68,6 +68,29 @@ namespace Dia
 
         bool CutoutPasses(float alpha, float cutoff) { return !(alpha < cutoff); }
 
+        SpritePaletteSlots ResolvePaletteSlots(const SpriteInstance& inst, const uint32_t* table, uint32_t count, uint32_t inkRgba8)
+        {
+            SpritePaletteSlots s;
+            if ((inst.flags & kSpriteFlagUsePaletteTable) == 0)
+            {
+                s.primary = UnpackRgba8(inst.primary);
+                s.secondary = UnpackRgba8(inst.secondary);
+                s.accent = UnpackRgba8(inst.accent);
+                return s;
+            }
+            if (table == nullptr || inst.primary >= count)
+            {
+                const SpriteRgba ink = UnpackRgba8(inkRgba8);
+                s.primary = s.secondary = s.accent = ink;
+                s.wasInvalid = true;
+                return s;
+            }
+            s.primary = UnpackRgba8(table[inst.primary * 3u + 0u]);
+            s.secondary = UnpackRgba8(table[inst.primary * 3u + 1u]);
+            s.accent = UnpackRgba8(table[inst.primary * 3u + 2u]);
+            return s;
+        }
+
         uint32_t PackAtlasIndexFlags(uint16_t atlasIndex, uint16_t flags)
         {
             return static_cast<uint32_t>(atlasIndex) | (static_cast<uint32_t>(flags) << 16);

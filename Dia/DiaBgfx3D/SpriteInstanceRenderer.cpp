@@ -90,7 +90,40 @@ namespace Dia
             return m;
         }
 
+        PaletteIndexScan ScanPaletteIndex(const SpriteInstance* instances, uint32_t count)
+        {
+            PaletteIndexScan s;
+            if (instances == nullptr) return s;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                if ((instances[i].flags & kSpriteFlagUsePaletteTable) == 0) continue;
+                ++s.users;
+                if (instances[i].primary > s.maxIndex) s.maxIndex = instances[i].primary;
+            }
+            return s;
+        }
+
+        bool PaletteScanInvalid(const PaletteIndexScan& scan, uint32_t entryCount)
+        {
+            return scan.users != 0 && scan.maxIndex >= entryCount;
+        }
+
         // ---- Renderer -------------------------------------------------------------------
+
+        bool SpriteInstanceRenderer::SetPaletteTable(const uint32_t* rgba3PerEntry, uint32_t entryCount)
+        {
+            if (entryCount > kMaxPaletteEntries || (entryCount != 0 && rgba3PerEntry == nullptr))
+            {
+                DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer::SetPaletteTable: rejected (%s, count %u, max %u); keeping the previous table",
+                    entryCount > kMaxPaletteEntries ? "over the cap" : "null data", entryCount, kMaxPaletteEntries);
+                return false;
+            }
+            for (uint32_t i = 0; i < entryCount * 3u; ++i) mPaletteTable[i] = rgba3PerEntry[i];
+            mPaletteCount = entryCount;
+            mPaletteDirty = true;
+            mWarnedBadPalette = false;
+            return true;
+        }
 
         bool SpriteInstanceRenderer::Init()
         {
@@ -127,6 +160,12 @@ namespace Dia
                                                    "u_spriteSway1", "u_spriteAtlas", "u_spriteInk", "u_spriteGust" };
             for (int i = 0; i < 8; ++i)
                 mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
+            mUniform[8] = bgfx::createUniform("u_spritePalette", bgfx::UniformType::Vec4).idx;
+            mPaletteSampler = bgfx::createUniform("s_spritePalette", bgfx::UniformType::Sampler).idx;
+            // 3 x kMaxPaletteEntries RGBA8, point sampled, clamped, linear (no sRGB); updated in place.
+            mPaletteTexture = bgfx::createTexture2D(3, static_cast<uint16_t>(kMaxPaletteEntries), false, 1, bgfx::TextureFormat::RGBA8,
+                BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP).idx;
+            mPaletteDirty = mPaletteCount != 0;
             mSampler = bgfx::createUniform("s_spriteAtlas", bgfx::UniformType::Sampler).idx;
             mGustSampler = bgfx::createUniform("s_spriteGust", bgfx::UniformType::Sampler).idx;
 
@@ -161,6 +200,10 @@ namespace Dia
                 mSampler = bgfx::kInvalidHandle;
                 if (mGustSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mGustSampler });
                 mGustSampler = bgfx::kInvalidHandle;
+                if (mPaletteSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mPaletteSampler });
+                mPaletteSampler = bgfx::kInvalidHandle;
+                if (mPaletteTexture != bgfx::kInvalidHandle) bgfx::destroy(bgfx::TextureHandle{ mPaletteTexture });
+                mPaletteTexture = bgfx::kInvalidHandle;
                 bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
                 bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
                 mQuadVb = mQuadIb = bgfx::kInvalidHandle;
@@ -190,7 +233,9 @@ namespace Dia
             {
                 const uint32_t i = static_cast<uint32_t>(layer);
                 mMaxIndex[i] = MaxAtlasIndex(instances, count);
+                mPalScan[i] = ScanPaletteIndex(instances, count);
                 mWarnedBadIndex[i] = false;
+                if (count != 0) ++mInstanceUploads;
             }
             return ok;
         }
@@ -220,6 +265,8 @@ namespace Dia
                 return false;
             }
             mDynMaxIndex[li] = MaxAtlasIndex(instances, count);
+            mDynPalScan[li] = ScanPaletteIndex(instances, count);
+            ++mInstanceUploads;
             return true;
         }
 
@@ -234,6 +281,7 @@ namespace Dia
             {
                 mBuffers[i].BeginFrame(); // drops this frame's transient set, re-arms its warning
                 mDynMaxIndex[i] = 0;
+                mDynPalScan[i] = PaletteIndexScan();
             }
         }
 
@@ -251,6 +299,16 @@ namespace Dia
                                                            HasGustTexture() ? mGustWorldToUV : nullptr);
             // Stage 1 always needs a valid texture; without a gust texture the atlas stands in (flag 0, never read).
             const uint16_t gustTex = HasGustTexture() ? mGustTexture : atlas.TextureIdx();
+            // Table: re-upload only when it changed (no instance upload involved).
+            if (mPaletteDirty && mPaletteTexture != bgfx::kInvalidHandle && mPaletteCount != 0)
+            {
+                bgfx::updateTexture2D(bgfx::TextureHandle{ mPaletteTexture }, 0, 0, 0, 0, 3, static_cast<uint16_t>(mPaletteCount),
+                                      bgfx::copy(mPaletteTable, mPaletteCount * 3u * static_cast<uint32_t>(sizeof(uint32_t))));
+                ++mPaletteUploads;
+            }
+            mPaletteDirty = false;
+            const uint16_t paletteTex = mPaletteCount != 0 && mPaletteTexture != bgfx::kInvalidHandle ? mPaletteTexture : atlas.TextureIdx();
+            const float paletteUniform[4] = { static_cast<float>(mPaletteCount), 0.0f, 0.0f, 0.0f };
             float viewMtx[16], projMtx[16];
             camera.view.GetColumnMajor(viewMtx);
             camera.projection.GetColumnMajor(projMtx);
@@ -275,6 +333,15 @@ namespace Dia
                     mWarnedBadDynIndex[li] = true;
                     DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s dynamic set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
                         layer == SpriteLayer::Cutout ? "cutout" : "translucent", mDynMaxIndex[li], cellCount);
+                }
+
+                if (!mWarnedBadPalette
+                    && ((buf.StaticCount() != 0 && PaletteScanInvalid(mPalScan[li], mPaletteCount))
+                        || (buf.DynamicCount() != 0 && PaletteScanInvalid(mDynPalScan[li], mPaletteCount))))
+                {
+                    mWarnedBadPalette = true;
+                    DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s set uses a palette index outside the table (%u entries); those instances draw in the ink colour",
+                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mPaletteCount);
                 }
 
                 const uint16_t view = layer == SpriteLayer::Cutout ? views.cutoutView : views.translucentView;
@@ -306,6 +373,8 @@ namespace Dia
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.atlas);
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[6] }, u.ink);
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[7] }, u.gust);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[8] }, paletteUniform);
+                    bgfx::setTexture(2, bgfx::UniformHandle{ mPaletteSampler }, bgfx::TextureHandle{ paletteTex });
                     bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ atlas.TextureIdx() });
                     bgfx::setTexture(1, bgfx::UniformHandle{ mGustSampler }, bgfx::TextureHandle{ gustTex });
                     bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
