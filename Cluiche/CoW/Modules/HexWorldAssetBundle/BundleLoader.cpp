@@ -110,8 +110,9 @@ void BundleLoader::Restore(size_t count)
 {
     for (size_t i = 0; i < count && i < mSnapshot.size(); ++i)
     {
+        if (mSnapshot[i].value.isNull()) continue;   // nothing was captured: nothing to restore
         ApplyReport report;
-        mSnapshot[i].participant->Apply(mSnapshot[i].value, report);
+        SafeApply(*mSnapshot[i].participant, mSnapshot[i].value, report);
     }
 }
 
@@ -221,7 +222,7 @@ void BundleLoader::StepSnapshot()
     mSnapshot.clear();
     for (const HandOutEntry& e : mPlan.entries)
         if (IsParameter(e))
-            mSnapshot.push_back({ e.participant, e.participant->Capture() });
+            mSnapshot.push_back({ e.participant, SafeCapture(*e.participant) });
     mState = BundleLoadState::ApplyParameters;
 }
 

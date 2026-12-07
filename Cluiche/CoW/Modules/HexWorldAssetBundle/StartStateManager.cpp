@@ -46,7 +46,7 @@ bool StartStateManager::Load(const std::string& id, std::string& error)
         return refuse("start state '" + id + "' does not match the loaded terrain");
 
     ApplyReport report;
-    const bool ok = participant->Apply(doc, report);
+    const bool ok = SafeApply(*participant, doc, report);
     for (const std::string& w : report.mWarnings) Log(BundleLogLevel::Warning, "start state " + id + ": " + w);
     if (!ok || !report.mError.empty())
     {

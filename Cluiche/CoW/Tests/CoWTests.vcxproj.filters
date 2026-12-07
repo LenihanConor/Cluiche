@@ -1039,5 +1039,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleApi.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderEdgeCases.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

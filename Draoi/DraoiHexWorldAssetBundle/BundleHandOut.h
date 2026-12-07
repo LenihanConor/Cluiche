@@ -38,5 +38,11 @@ namespace Draoi::HexWorld::AssetBundle
     BundleHandOutPlan BuildHandOutPlan(const CheckBundleResult& checked, const ParticipantRegistry& registry,
                                        const PartKinds& kinds);
 
+    // A participant that throws is a refusal, never a crash: the exception text (or a fixed text) lands in
+    // report.mError and false is returned. A false return with no message gets "apply failed".
+    bool SafeApply(IWorldAssetParticipant& participant, const Json::Value& part, ApplyReport& report);
+    // Capture that cannot throw: a throwing participant yields a null value (nothing to restore).
+    Json::Value SafeCapture(const IWorldAssetParticipant& participant);
+
     bool ApplyEntry(const HandOutEntry& entry, ApplyReport& report);
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include <Modules/HexWorldAssetBundle/BundleLoader.h>
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -20,6 +21,11 @@ public:
     void RefuseApply(const char* message) { mRefuse = true; mRefuseMessage = message; }
     void SetNotReadyCalls(uint32_t n) { mNotReady = n; }
     void SetCapture(const Json::Value& v) { mCapture = v; }
+    void RefuseApplyWithoutMessage() { mRefuseSilently = true; }
+    // Apply call number n (1-based) throws; 0 = never.
+    void ThrowOnApplyCall(uint32_t n) { mThrowOnApply = n; }
+    void ThrowOnCapture() { mThrowOnCapture = true; }
+    void AddWarningsOnApply(uint32_t n) { mWarnings = n; }
 
     Dia::Core::StringCRC Kind() const override { return mKind; }
     Dia::Core::StringCRC PackFormat() const override
@@ -30,6 +36,9 @@ public:
     {
         mLog.entries.push_back(mName + ":Apply");
         mApplied.push_back(part);
+        if (mThrowOnApply != 0 && mApplied.size() == mThrowOnApply) throw std::runtime_error("apply boom");
+        for (uint32_t i = 0; i < mWarnings; ++i) report.AddWarning(("warn " + std::to_string(i)).c_str());
+        if (mRefuseSilently) return false;
         if (mRefuse)
         {
             report.SetError(mRefuseMessage.c_str());
@@ -37,7 +46,12 @@ public:
         }
         return true;
     }
-    Json::Value Capture() const override { mLog.entries.push_back(mName + ":Capture"); return mCapture; }
+    Json::Value Capture() const override
+    {
+        mLog.entries.push_back(mName + ":Capture");
+        if (mThrowOnCapture) throw std::runtime_error("capture boom");
+        return mCapture;
+    }
     bool IsReady(uint32_t) const override
     {
         mLog.entries.push_back(mName + ":IsReady");
@@ -53,6 +67,10 @@ private:
     std::string mPackFormat;
     CallLog& mLog;
     bool mRefuse = false;
+    bool mRefuseSilently = false;
+    uint32_t mThrowOnApply = 0;
+    bool mThrowOnCapture = false;
+    uint32_t mWarnings = 0;
     std::string mRefuseMessage;
     mutable uint32_t mNotReady = 0;
     Json::Value mCapture;

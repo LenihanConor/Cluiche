@@ -1,6 +1,8 @@
 #include <DraoiHexWorldAssetBundle/BundleHandOut.h>
 #include <DraoiHexWorldAssetBundle/ParticipantRegistry.h>
 
+#include <exception>
+
 namespace Draoi::HexWorld::AssetBundle
 {
     namespace
@@ -79,8 +81,37 @@ namespace Draoi::HexWorld::AssetBundle
         return plan;
     }
 
+    bool SafeApply(IWorldAssetParticipant& participant, const Json::Value& part, ApplyReport& report)
+    {
+        try
+        {
+            return participant.Apply(part, report);
+        }
+        catch (const std::exception& e)
+        {
+            report.mError = std::string("participant threw: ") + e.what();
+        }
+        catch (...)
+        {
+            report.mError = "participant threw";
+        }
+        return false;
+    }
+
+    Json::Value SafeCapture(const IWorldAssetParticipant& participant)
+    {
+        try
+        {
+            return participant.Capture();
+        }
+        catch (...)
+        {
+            return Json::Value();
+        }
+    }
+
     bool ApplyEntry(const HandOutEntry& entry, ApplyReport& report)
     {
-        return entry.participant && entry.participant->Apply(entry.Get(), report);
+        return entry.participant && SafeApply(*entry.participant, entry.Get(), report);
     }
 }

@@ -95,7 +95,7 @@ namespace Draoi::HexWorld::AssetBundle
                 error = "terrain.preset must be a string";
                 return false;
             }
-            if (!t.isMember("seed") || !t["seed"].isUInt64())
+            if (!t.isMember("seed") || !t["seed"].isUInt64() || t["seed"].type() == Json::realValue)
             {
                 error = "terrain.seed must be a non-negative integer";
                 return false;

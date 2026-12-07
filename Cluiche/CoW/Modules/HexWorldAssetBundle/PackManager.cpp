@@ -106,7 +106,7 @@ bool PackManager::ApplyDoc(PackKind kind, const Json::Value& doc, const char* wh
         return false;
     }
     ApplyReport report;
-    const bool ok = participant->Apply(doc, report);
+    const bool ok = SafeApply(*participant, doc, report);
     for (const std::string& w : report.mWarnings)
         Log(BundleLogLevel::Warning, std::string(info.name) + " " + what + ": " + w);
     if (!ok || !report.mError.empty())

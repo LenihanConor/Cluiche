@@ -133,5 +133,6 @@
     <ClCompile Include="TestBundleResolver.cpp" />
     <ClCompile Include="TestCheckBundle.cpp" />
     <ClCompile Include="TestBundleHandOut.cpp" />
+    <ClCompile Include="TestBundleEdgeCases.cpp" />
   </ItemGroup>
 </Project>
