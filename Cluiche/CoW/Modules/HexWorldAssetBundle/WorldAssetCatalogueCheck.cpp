@@ -2,6 +2,7 @@
 #include "WorldAssetKinds.h"
 
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaObservation/Log/DiaLog.h>
 
 #include <cstring>
 #include <set>
@@ -43,6 +44,7 @@ std::vector<std::string> CheckWorldAssetCatalogue(const std::string& catalogueJs
     Json::Reader reader;
     if (!reader.parse(catalogueJson, doc) || !doc["assets"].isArray())
     {
+        DIA_LOG_WARNING("WAS", "WAS: catalogue not parseable or missing assets array");
         findings.push_back("catalogue: not parseable or has no assets array");
         return findings;
     }

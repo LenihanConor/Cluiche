@@ -51,7 +51,13 @@ bool PathStoreAliasLookup(const char* alias, std::string& path)
 bool RealDirExists(const std::string& path)
 {
     std::error_code ec;
-    return std::filesystem::is_directory(path, ec);
+    bool exists = std::filesystem::is_directory(path, ec);
+    if (ec)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: error checking if directory exists '%s': %s", path.c_str(), ec.message().c_str());
+        return false;
+    }
+    return exists;
 }
 
 } // namespace CoW

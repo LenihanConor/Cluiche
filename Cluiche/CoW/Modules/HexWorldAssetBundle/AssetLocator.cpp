@@ -19,9 +19,18 @@ bool RealAssetFileSystem::Exists(const std::string& fullPath)
 bool RealAssetFileSystem::Read(const std::string& fullPath, std::string& text)
 {
     std::ifstream in(fullPath, std::ios::binary);
-    if (!in) return false;
+    if (!in)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: cannot open file for reading '%s'", fullPath.c_str());
+        return false;
+    }
     std::ostringstream ss;
     ss << in.rdbuf();
+    if (in.bad())
+    {
+        DIA_LOG_WARNING("WAS", "WAS: error reading file '%s'", fullPath.c_str());
+        return false;
+    }
     text = ss.str();
     return true;
 }
@@ -30,7 +39,11 @@ bool RealAssetFileSystem::Size(const std::string& fullPath, std::uint64_t& bytes
 {
     std::error_code ec;
     const auto size = std::filesystem::file_size(fullPath, ec);
-    if (ec) return false;
+    if (ec)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: cannot query file size '%s': %s", fullPath.c_str(), ec.message().c_str());
+        return false;
+    }
     bytes = size;
     return true;
 }
@@ -42,6 +55,10 @@ std::vector<std::string> RealAssetFileSystem::List(const std::string& fullFolder
     for (std::filesystem::directory_iterator it(fullFolder, ec), end; !ec && it != end; it.increment(ec))
     {
         if (it->is_regular_file(ec)) out.push_back(it->path().filename().string());
+    }
+    if (ec)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: error listing directory '%s': %s", fullFolder.c_str(), ec.message().c_str());
     }
     std::sort(out.begin(), out.end());
     return out;
@@ -123,12 +140,24 @@ ResolvedPath AssetLocator::Resolve(const char* relPath) const
 bool AssetLocator::Read(const char* relPath, std::string& text) const
 {
     const ResolvedPath r = Resolve(relPath);
-    const bool ok = r.found && mFs.Read(r.path, text);
-    if (mCounters)
+    if (!r.found)
     {
-        if (!ok) ++mCounters->misses;
-        else if (r.origin == AssetOrigin::Source) ++mCounters->readsSource;
-        else ++mCounters->readsDeployed;
+        if (mCounters) ++mCounters->misses;
+        return false;
+    }
+    const bool ok = mFs.Read(r.path, text);
+    if (!ok)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: found '%s' but failed to read it", r.path.c_str());
+        if (mCounters) ++mCounters->misses;
+    }
+    else
+    {
+        if (mCounters)
+        {
+            if (r.origin == AssetOrigin::Source) ++mCounters->readsSource;
+            else ++mCounters->readsDeployed;
+        }
     }
     return ok;
 }
