@@ -36,7 +36,12 @@ std::vector<BakedWorldInfo> ListBakedWorlds(IBundleFileSource& files, const std:
                                             const std::function<void(bool, const std::string&)>& log)
 {
     std::vector<BakedWorldInfo> out;
-    for (const std::string& path : files.List(folder))
+    const std::vector<std::string> paths = files.List(folder);
+    if (paths.empty() && log)
+    {
+        log(false, "baked worlds folder '" + folder + "' is empty or unreadable");
+    }
+    for (const std::string& path : paths)
     {
         const std::string id = Stem(path);
         if (id.empty()) continue;
@@ -65,7 +70,8 @@ bool ReadBakedWorld(IBundleFileSource& files, const std::string& folder, const s
         error = "invalid baked world id '" + id + "'";
         return false;
     }
-    for (const std::string& path : files.List(folder))
+    const std::vector<std::string> paths = files.List(folder);
+    for (const std::string& path : paths)
     {
         if (Stem(path) != id) continue;
         if (!Parse(files, path, doc))

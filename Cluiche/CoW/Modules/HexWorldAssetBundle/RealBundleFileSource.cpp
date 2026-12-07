@@ -1,5 +1,7 @@
 #include "RealBundleFileSource.h"
 
+#include <DiaObservation/Log/DiaLog.h>
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -10,7 +12,11 @@ namespace CoW {
 bool RealBundleFileSource::Read(const std::string& path, std::string& text)
 {
     std::ifstream in((std::filesystem::path(mRoot) / path).string(), std::ios::binary);
-    if (!in) return false;
+    if (!in)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: cannot read bundle file '%s'", path.c_str());
+        return false;
+    }
     std::ostringstream ss;
     ss << in.rdbuf();
     text = ss.str();
@@ -25,6 +31,10 @@ std::vector<std::string> RealBundleFileSource::List(const std::string& folder)
     {
         if (!it->is_regular_file(ec)) continue;
         out.push_back(folder + "/" + it->path().filename().string());
+    }
+    if (ec)
+    {
+        DIA_LOG_WARNING("WAS", "WAS: error listing bundle folder '%s': %s", folder.c_str(), ec.message().c_str());
     }
     std::sort(out.begin(), out.end());
     return out;

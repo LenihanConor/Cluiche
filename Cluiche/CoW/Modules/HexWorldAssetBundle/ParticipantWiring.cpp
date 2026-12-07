@@ -1,5 +1,7 @@
 #include "Modules/HexWorldAssetBundle/ParticipantWiring.h"
 
+#include <DiaObservation/Log/DiaLog.h>
+
 namespace CoW {
 
 void ParticipantWiring::Register(const BundleModuleConfig& config, const Resolver& resolver)
@@ -15,7 +17,11 @@ void ParticipantWiring::Register(const BundleModuleConfig& config, const Resolve
             continue;
         }
         if (mRegistry.Register(participant)) { mPresent.push_back(entry.kind); }
-        else { mRefused.push_back(entry.kind); }
+        else
+        {
+            mRefused.push_back(entry.kind);
+            DIA_LOG_WARNING("WAS", "WAS: participant registration refused for kind '%s' (module '%s')", entry.kind.c_str(), entry.module.c_str());
+        }
     }
 }
 
