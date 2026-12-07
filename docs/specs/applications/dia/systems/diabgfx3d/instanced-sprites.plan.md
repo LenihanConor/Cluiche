@@ -18,4 +18,4 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 | 13 | `groundAligned` flag (decal layer, depth bias in style) | AC 17 | Done | sonnet | AC 17; 131 unit pass (2 shards); render_target3d E2E 16/16 dx11 (also first GPU run of tasks 6/8/10/12 shaders: no regressions); circle 201px vs 200; bias 0 negative control hides far side; slope terrain is a stand-in cutout quad |
 | 14 | `directColour` flag (tint, no palette/ink) | AC 18 | Done | sonnet | AC 18; 137 unit pass (2 shards); render_target3d E2E 17/17 dx11; flag in v_paletteSecondary.a; stage budget 600->800 frames for scene J |
 | 9 | `SpriteStyle` sidecar and clamping | AC 16 | Done | haiku | 11 new tests; 148 pass (2 shards, scoped); deps+arch clean; sidecars in Dia/DiaBgfx3D/Data, constants cross-checked by test; Draw clamps copies, warn once per excursion; model sonnet not haiku |
-| 7 | Metrics, profile, docs | AC 13 | Pending | haiku |  |
+| 7 | Metrics, profile, docs | AC 13 | Done | haiku | 151 unit pass (2 shards, scoped); gauges via SetMetrics injection (Canvas3D pattern); profile scope per layer; docs updated; app-side gauge registration not wired |
