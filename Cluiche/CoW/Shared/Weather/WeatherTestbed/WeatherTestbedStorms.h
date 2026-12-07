@@ -24,9 +24,11 @@ struct StormTrackPoint
     uint32_t cell = 0;
 };
 
-// Pressure-weighted centroid of one cluster, snapped to the nearest cell (ties to the lowest index). The weight of a
-// cell is its pressure; a cluster whose weights sum to zero uses equal weights. `cells` are the cluster's cells.
-uint32_t StormCentroidCell(const uint32_t* cells, uint32_t count, const float* pressure, uint32_t width, uint32_t height);
+// Depth-weighted centroid of one cluster, snapped to the nearest cell (ties to the lowest index). The weight of a
+// cell is its storm depth (stormPressure - pressure), so the deepest cells dominate; a cluster whose weights sum to
+// zero uses equal weights. `cells` are the cluster's cells.
+uint32_t StormCentroidCell(const uint32_t* cells, uint32_t count, const float* pressure, uint32_t width, uint32_t height,
+                           float stormPressure = kStormPressure);
 
 // Follows storm clusters across weeks. Feed AddWeek once per week in ascending order.
 class StormTracker

@@ -34,16 +34,19 @@ void CenterOf(uint32_t cell, uint32_t width, double& x, double& y)
 
 }  // namespace
 
-uint32_t StormCentroidCell(const uint32_t* cells, uint32_t count, const float* pressure, uint32_t width, uint32_t height)
+uint32_t StormCentroidCell(const uint32_t* cells, uint32_t count, const float* pressure, uint32_t width, uint32_t height,
+                           float stormPressure)
 {
     if (count == 0 || width == 0 || height == 0) { return kNoCell; }
+    // Weight = storm depth (threshold - pressure), so the deepest cells (the core) dominate the centre.
+    auto depth = [&](uint32_t cell) { return std::max(0.0, double(stormPressure) - double(pressure[cell])); };
     double sumW = 0.0;
-    for (uint32_t i = 0; i < count; ++i) { sumW += double(pressure[cells[i]]); }
+    for (uint32_t i = 0; i < count; ++i) { sumW += depth(cells[i]); }
     const bool equal = !(sumW > 0.0);
     double cx = 0.0, cy = 0.0, total = 0.0;
     for (uint32_t i = 0; i < count; ++i)
     {
-        const double w = equal ? 1.0 : double(pressure[cells[i]]);
+        const double w = equal ? 1.0 : depth(cells[i]);
         double x, y;
         CenterOf(cells[i], width, x, y);
         cx += w * x;
@@ -128,7 +131,7 @@ void StormTracker::AddWeek(uint32_t week, const float* pressure)
                 stack.push_back(nb);
             }
         }
-        centroid.push_back(StormCentroidCell(cells.data(), uint32_t(cells.size()), pressure, mWidth, mHeight));
+        centroid.push_back(StormCentroidCell(cells.data(), uint32_t(cells.size()), pressure, mWidth, mHeight, mStormPressure));
     }
 
     // Link by nearest centroid within kStormLinkSteps; one cluster per track, shortest links first

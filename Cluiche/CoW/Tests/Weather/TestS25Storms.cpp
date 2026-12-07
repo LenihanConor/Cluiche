@@ -76,13 +76,44 @@ TEST(WeatherStorms, CentroidTieGoesToLowestIndex)
     EXPECT_EQ(t.Point(0, 0).cell, Cell(3, 5));
 }
 
-TEST(WeatherStorms, CentroidIsPressureWeighted)
+TEST(WeatherStorms, CentroidIsDepthWeighted)
 {
+    // Depth = threshold - pressure, so the deep end (0.01) outweighs the shallow end (0.29).
+    // Depth weights 0.29, 0.29, 0.01: mean row = 4.53, snaps to row 5 (raw pressure weights would give row 6).
     std::vector<float> p = Calm();
     p[Cell(3, 4)] = 0.01f; p[Cell(3, 5)] = 0.01f; p[Cell(3, 6)] = 0.29f;
     const uint32_t cells[] = {Cell(3, 4), Cell(3, 5), Cell(3, 6)};
-    // Weighted mean row = 5.9, so the heavy end wins; an unweighted mean (row 5) would give Cell(3, 5).
-    EXPECT_EQ(StormCentroidCell(cells, 3, p.data(), kW, kH), Cell(3, 6));
+    EXPECT_EQ(StormCentroidCell(cells, 3, p.data(), kW, kH), Cell(3, 5));
+}
+
+TEST(WeatherStorms, DeepCoreDominatesAShallowRing)
+{
+    // One deep core (row 6) and three shallow cells above it. Depth weights put the centre on the core (row 5.82);
+    // raw pressure weights would give the core zero weight and land on row 4.
+    std::vector<float> p = Calm();
+    p[Cell(3, 3)] = 0.29f; p[Cell(3, 4)] = 0.29f; p[Cell(3, 5)] = 0.29f; p[Cell(3, 6)] = 0.0f;
+    const uint32_t cells[] = {Cell(3, 3), Cell(3, 4), Cell(3, 5), Cell(3, 6)};
+    EXPECT_EQ(StormCentroidCell(cells, 4, p.data(), kW, kH), Cell(3, 6));
+    StormTracker t(kW, kH);
+    Feed(t, 1, p);
+    ASSERT_EQ(t.TrackCount(), 1u);
+    EXPECT_EQ(t.Point(0, 0).cell, Cell(3, 6));
+}
+
+TEST(WeatherStorms, EqualDepthClusterIsAnUnweightedCentroid)
+{
+    // Rows 4, 5, 6 and 9 at the same depth: the plain mean row is 6.
+    std::vector<float> p = Storms({Cell(3, 4), Cell(3, 5), Cell(3, 6), Cell(3, 9)}, 0.12f);
+    const uint32_t cells[] = {Cell(3, 4), Cell(3, 5), Cell(3, 6), Cell(3, 9)};
+    EXPECT_EQ(StormCentroidCell(cells, 4, p.data(), kW, kH), Cell(3, 6));
+}
+
+TEST(WeatherStorms, ClusterAtTheThresholdUsesEqualWeights)
+{
+    // Every depth is zero (pressure == threshold): equal weights, mean row 6 rather than a division by zero.
+    std::vector<float> p = Storms({Cell(3, 4), Cell(3, 5), Cell(3, 6), Cell(3, 9)}, kStormPressure);
+    const uint32_t cells[] = {Cell(3, 4), Cell(3, 5), Cell(3, 6), Cell(3, 9)};
+    EXPECT_EQ(StormCentroidCell(cells, 4, p.data(), kW, kH), Cell(3, 6));
 }
 
 TEST(WeatherStorms, ZeroPressureClusterUsesEqualWeights)
