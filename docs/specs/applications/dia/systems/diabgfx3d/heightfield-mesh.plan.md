@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/heightfield-mesh.md
-**Status:** In Progress
+**Status:** Done
 
 Task order (dependency order): 1, 5, 2, 3, 4, 6, 7, 8. CPU-side logic (chunk table, `HeightAt`, culling maths, ray maths) is unit-tested; GPU paths are compile-only plus the `render_target3d` E2E stage.
 

@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (`buildWorldGPU`, `GROUND_VS`, sea skirt)
 
 ## Status
-`Approved` (2026-11-25, user sign-off, including the 2026-11-24 picking and shadows amendment). The geometry half of the former DiaTerrainMap3D Heightfield Terrain feature (Approved 2026-11-22). The content is carried over unchanged from that approval, with terrain vocabulary removed; placement re-confirmed 2026-11-23 (user). **AD-001 signed off 2026-11-23 (user):** `HeightfieldMesh`, `heightfield.sh`.
+`Done` (2026-12-07; plan: [heightfield-mesh.plan.md](heightfield-mesh.plan.md)). Was `Approved` (2026-11-25, user sign-off, including the 2026-11-24 picking and shadows amendment). The geometry half of the former DiaTerrainMap3D Heightfield Terrain feature (Approved 2026-11-22). The content is carried over unchanged from that approval, with terrain vocabulary removed; placement re-confirmed 2026-11-23 (user). **AD-001 signed off 2026-11-23 (user):** `HeightfieldMesh`, `heightfield.sh`.
 
 ## Summary
 
@@ -96,11 +96,11 @@ namespace Dia::Bgfx3D {
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Chunk table, shared buffers, axis test | AC 1, 2, 3 | Not Started | sonnet | AD-001 signed off 2026-11-23 |
-| 2 | `heightfield.sh` displacement + default flat-lit material | AC 4, 8 | Not Started | sonnet | |
-| 3 | Skirt | AC 5 | Not Started | sonnet | |
-| 4 | Frustum culling | AC 6 | Not Started | sonnet | |
-| 5 | `HeightAt` | AC 7 | Not Started | sonnet | |
-| 6 | Observability | AC 9 | Not Started | haiku | |
-| 7 | `Camera3D::ScreenToRay` and `Camera3D::WorldToScreen` (amendment 2026-11-24) | ray and round-trip ACs in the amendment | Not Started | sonnet | Draoi `HexWorldRenderer3D::ScreenToWorld` builds on this; `WorldToScreen` is for UI anchoring |
-| 8 | `RayHitHeightfield` over `HeightAt` (amendment 2026-11-24) | ray AC in the amendment, ramp and miss | Not Started | sonnet | after task 5 |
+| 1 | Chunk table, shared buffers, axis test | AC 1, 2, 3 | Done | sonnet | AD-001 signed off 2026-11-23 |
+| 2 | `heightfield.sh` displacement + default flat-lit material | AC 4, 8 | Done | sonnet | |
+| 3 | Skirt | AC 5 | Done | sonnet | |
+| 4 | Frustum culling | AC 6 | Done | sonnet | |
+| 5 | `HeightAt` | AC 7 | Done | sonnet | |
+| 6 | Observability | AC 9 | Done | haiku | |
+| 7 | `Camera3D::ScreenToRay` and `Camera3D::WorldToScreen` (amendment 2026-11-24) | ray and round-trip ACs in the amendment | Done | sonnet | Draoi `HexWorldRenderer3D::ScreenToWorld` builds on this; `WorldToScreen` is for UI anchoring |
+| 8 | `RayHitHeightfield` over `HeightAt` (amendment 2026-11-24) | ray AC in the amendment, ramp and miss | Done | sonnet | after task 5 |
