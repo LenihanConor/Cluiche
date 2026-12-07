@@ -190,6 +190,9 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\SessionHint.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldAssetKinds.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
     <ClInclude Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.h">
       <Filter>CoW</Filter>
     </ClInclude>
@@ -998,6 +1001,9 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetKinds.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp">

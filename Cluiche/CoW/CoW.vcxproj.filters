@@ -741,5 +741,8 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleBusEventSink.h">
       <Filter>Modules</Filter>
     </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetKinds.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

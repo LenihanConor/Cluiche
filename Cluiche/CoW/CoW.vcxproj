@@ -242,6 +242,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleHealthReporter.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetKinds.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

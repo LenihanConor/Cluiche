@@ -186,6 +186,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\PackManager.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\StartStateManager.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\SessionHint.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldAssetKinds.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\InitialBundlePicker.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\RealSessionFiles.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h" />
@@ -467,6 +468,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestPackManager.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestStartStateLive.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetKinds.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\BakedWorlds.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.cpp" />
