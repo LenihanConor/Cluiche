@@ -22,10 +22,12 @@
     <ClInclude Include="Testing/CheckHarness.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="AtomicWrite.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
     <ClCompile Include="CheckGuards.cpp" />
+    <ClCompile Include="AtomicWrite.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">

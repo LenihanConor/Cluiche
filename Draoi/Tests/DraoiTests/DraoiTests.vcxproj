@@ -210,6 +210,7 @@
     <ClCompile Include="TestSimRunnerPackage.cpp" />
     <ClCompile Include="TestSimRunnerKitTypes.cpp" />
     <ClCompile Include="TestSimRunnerKitChecks.cpp" />
+    <ClCompile Include="TestSimRunnerAtomicWrite.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
