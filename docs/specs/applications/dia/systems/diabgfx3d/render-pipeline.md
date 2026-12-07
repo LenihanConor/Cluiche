@@ -8,7 +8,7 @@
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 
 ## Status
-`Approved` (2026-12-07). Written 2026-11-24 from the user's review decisions: layer order and pass order are data, and every DiaBgfx3D feature uses it. ODQs resolved and AD-001 signed off 2026-12-07 (see Binding Decisions and Resolved Design Questions).
+`Done` (2026-12-07). Built and verified 2026-12-07; plan: render-pipeline.plan.md. Approved 2026-12-07. Written 2026-11-24 from the user's review decisions: layer order and pass order are data, and every DiaBgfx3D feature uses it. ODQs resolved and AD-001 signed off 2026-12-07 (see Binding Decisions and Resolved Design Questions).
 
 ## Summary
 

@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/render-pipeline.md
-**Status:** In Progress
+**Status:** Done
 
 Order: task 2 first (in-code default layer map, ODQ 4) so B/C/D/E/G can build against named layers; then 1, 3, 4, 5.
 
