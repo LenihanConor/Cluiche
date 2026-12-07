@@ -840,5 +840,8 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\SavePreview.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

@@ -200,6 +200,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -525,6 +526,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsMetrics.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

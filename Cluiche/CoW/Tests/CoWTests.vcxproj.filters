@@ -235,6 +235,9 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1175,6 +1178,9 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
 </ItemGroup>

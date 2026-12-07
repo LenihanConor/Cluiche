@@ -274,6 +274,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\SavePreview.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

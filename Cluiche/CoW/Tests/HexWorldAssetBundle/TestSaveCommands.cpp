@@ -9,6 +9,7 @@
 #include <Modules/HexWorldAssetBundle/SaveCommands.h>
 #include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
 #include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
+#include <Modules/HexWorldAssetBundle/Testing/SaveCommandRig.h>
 #include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
 #include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
 #include <TestPaths.h>
@@ -30,21 +31,6 @@ using namespace Draoi::HexWorld::AssetBundle;
 
 namespace
 {
-std::string ReadAll(const std::string& p)
-{
-    std::ifstream f(p, std::ios::binary);
-    std::stringstream ss;
-    ss << f.rdbuf();
-    return ss.str();
-}
-
-void WriteAll(const std::string& p, const std::string& text)
-{
-    fs::create_directories(fs::path(p).parent_path());
-    std::ofstream f(p, std::ios::binary);
-    f << text;
-}
-
 Json::Value Doc(const char* json)
 {
     Json::Value v;
@@ -55,150 +41,12 @@ Json::Value Doc(const char* json)
 
 bool Ok(const Json::Value& envelope) { return envelope["success"].asBool(); }
 
-// Bundle file source over the temp source tree (set_default lists bundles through it).
-class DiskSource : public IBundleFileSource
-{
-public:
-    explicit DiskSource(std::string root) : mRoot(std::move(root)) {}
-    bool Read(const std::string& path, std::string& text) override
-    {
-        const fs::path p = fs::path(mRoot) / path;
-        if (!fs::is_regular_file(p)) return false;
-        text = ReadAll(p.generic_string());
-        return true;
-    }
-    std::vector<std::string> List(const std::string& folder) override
-    {
-        std::vector<std::string> out;
-        std::error_code ec;
-        for (const auto& e : fs::directory_iterator(fs::path(mRoot) / folder, ec))
-            if (e.is_regular_file()) out.push_back(folder + "/" + e.path().filename().string());
-        std::sort(out.begin(), out.end());
-        return out;
-    }
-
-private:
-    std::string mRoot;
-};
-
-struct FakeBaker : ITerrainBaker
-{
-    bool accepted = true;
-    bool HasAcceptedWorld() const override { return accepted; }
-    int CellCount() const override { return 7; }
-    bool Bake(const std::string& path, std::string&) override
-    {
-        WriteAll(path, "{\"format\":\"cow.world\",\"version\":1,\"cells\":[1,2,3]}");
-        return true;
-    }
-};
-
-struct RecordingSaveEvents : ISaveEventSink
-{
-    std::vector<std::pair<std::string, std::string>> saved;
-    void OnSaved(const std::string& kind, const std::string& id) override { saved.emplace_back(kind, id); }
-};
-
 const char* kWeatherEdited = "{\"format\":\"pack.w\",\"version\":1,\"basedOn\":\"abc\",\"gale\":9}";
 const char* kWeatherPlain = "{\"format\":\"pack.w\",\"version\":1,\"basedOn\":\"abc\"}";
 const char* kEcologyEdited = "{\"format\":\"pack.e\",\"version\":1,\"basedOn\":\"abc\",\"wet\":2}";
 const char* kCells = "{\"cells\":[{\"q\":1,\"r\":1,\"set_field\":\"moisture\",\"value\":1}]}";
 const char* kNoCells = "{\"cells\":[]}";
 
-// Bundle loader fixture + managers + savers + the cow.world.* commands registered in the real DiaAPI registry.
-struct SaveRig
-{
-    BundleLoaderFixture f;
-    TempSourceBuilder tmp;
-    FakeSessionFiles sessionFiles;
-    TerrainState terrain;
-    FakeBaker baker;
-    DiskSource disk;
-    RecordingSaveEvents events;
-    std::unique_ptr<BundleLoader> loader;
-    std::unique_ptr<PackManager> packs;
-    std::unique_ptr<StartStateManager> startState;
-    std::unique_ptr<SessionHint> hint;
-    std::unique_ptr<PackSaver> packSaver;
-    std::unique_ptr<TerrainSaver> terrainSaver;
-    std::unique_ptr<StartStateSaver> startSaver;
-    std::unique_ptr<BundleSaver> bundleSaver;
-    std::unique_ptr<DefaultWorldSetter> setter;
-    std::unique_ptr<SavePreview> preview;
-    std::unique_ptr<WorldBundleCommands> commands;
-    std::unique_ptr<LoadBaselineSync> sync;
-    std::string source;
-
-    explicit SaveRig(const char* name, bool withSource = true, bool withSavers = true)
-        : tmp(name), disk(tmp.SourceRoot()), source(withSource ? tmp.SourceRoot() : std::string())
-    {
-        if (Dia::API::IsInitialized()) Dia::API::Shutdown();
-        Dia::API::Initialize();
-        WriteAll(tmp.Path("cow.diagame"), ReadAll(Dia::Testing::RepoPath("Cluiche/Assets/CoW/cow.diagame").generic_string()));
-
-        loader.reset(new BundleLoader(f.seams));
-        PackManagerSeams ps;
-        ps.files = &f.files; ps.registry = &f.registry; ps.kinds = f.seams.kinds; ps.log = f.seams.log;
-        packs.reset(new PackManager(ps));
-        StartStateSeams ss;
-        ss.files = &f.files; ss.registry = &f.registry; ss.kinds = f.seams.kinds; ss.terrain = &terrain; ss.log = f.seams.log;
-        startState.reset(new StartStateManager(ss));
-        hint.reset(new SessionHint(sessionFiles, f.clock.Fn()));
-        terrain.SetBaked("isle", "h1");
-
-        packSaver.reset(new PackSaver(*packs, ps, source));
-        terrainSaver.reset(new TerrainSaver(baker, terrain, source));
-        startSaver.reset(new StartStateSaver(*startState, ss, terrain, source));
-        bundleSaver.reset(new BundleSaver(*loader, *packs, *startState, ss, terrain, source));
-        setter.reset(new DefaultWorldSetter(disk, source));
-        preview.reset(new SavePreview(*packSaver, *terrainSaver, *startSaver, *bundleSaver, source));
-        sync.reset(new LoadBaselineSync(*loader, *packs, *startState, terrain, f.files, f.seams.log));
-
-        WorldBundleCommandSeams cs;
-        cs.loader = loader.get(); cs.packs = packs.get(); cs.startState = startState.get(); cs.hint = hint.get();
-        cs.files = &f.files; cs.registry = &f.registry; cs.kinds = f.seams.kinds;
-        cs.bundleFolder = "Worlds";
-        cs.stageName = []() { return std::string("WeatherTestbed"); };
-        cs.log = f.seams.log;
-        cs.sourceRoot = source;
-        if (withSavers)
-        {
-            cs.packSaver = packSaver.get(); cs.terrainSaver = terrainSaver.get(); cs.startStateSaver = startSaver.get();
-            cs.bundleSaver = bundleSaver.get(); cs.defaultSetter = setter.get(); cs.preview = preview.get();
-        }
-        cs.saveEvents = &events;
-        commands.reset(new WorldBundleCommands(cs));
-        commands->Register();
-    }
-
-    ~SaveRig()
-    {
-        commands.reset();
-        if (Dia::API::IsInitialized()) Dia::API::Shutdown();
-    }
-
-    Json::Value Run(const char* name, const Json::Value& params) { return Dia::API::ExecuteCommandJson(Dia::Core::StringCRC(name), params); }
-    Json::Value RunArgs(const char* name, std::initializer_list<const char*> args)
-    {
-        Json::Value p(Json::objectValue);
-        Json::Value a(Json::arrayValue);
-        for (const char* s : args) a.append(s);
-        p["args"] = a;
-        return Run(name, p);
-    }
-    Json::Value Status() { return Run("cow.world.status", Json::Value(Json::objectValue))["data"]; }
-
-    void LoadFixtureBundle(const char* id = "isle")
-    {
-        ASSERT_TRUE(Ok(RunArgs("cow.world.bundle.load", { id })));
-        sync->Update();   // sees the load in flight
-        RunToEnd(*loader, f);
-        sync->Update();   // sees it finish
-        ASSERT_EQ(loader->State(), BundleLoadState::Done) << loader->LastError();
-    }
-
-    std::string Global(const char* rel) const { return tmp.Path((std::string("Global/") + rel).c_str()); }
-};
 
 const char* kWeatherUnsaved = "weather has unsaved changes: `pack.save_as weather <id>` first, or `pack.clear weather`";
 }
