@@ -40,7 +40,8 @@ protected:
 private:
     enum class Phase : uint32_t
     {
-        WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC, Done
+        WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
+        PassBase, PassOn, PassHalf, PassOff, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };
@@ -64,6 +65,7 @@ private:
     uint64_t                        mStartBytes = 0;
     unsigned                        mResizeIdx = 0;
     bool                            mResizeApplied = false;
+    bool                            mPassCaptured = false;
     Rgba                            mMeshA, mClearA, mMeshB, mClearB, mMeshC, mClearC;
     uint64_t                        mBytesAtSize[2] = { 0, 0 };
     RenderTarget3DResult            mResult;

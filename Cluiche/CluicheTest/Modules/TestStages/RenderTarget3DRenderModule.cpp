@@ -5,6 +5,7 @@
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx3D/Canvas3D.h>
+#include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaMaths/Vector/Vector2D.h>
 #include <DiaObservation/Capture/DiaCapture.h>
@@ -27,6 +28,7 @@ namespace {
     constexpr unsigned kResizeCount = sizeof(kResizes) / sizeof(kResizes[0]);
     constexpr unsigned kSettleTicks = 20;   // frames of the stage's 3D output before a read / capture
     constexpr unsigned kResizeTicks = 4;
+    constexpr unsigned kCaptureTicks = 8;   // frames to let a backbuffer capture finish before changing state
     constexpr unsigned kReadTimeout = 60;
 
     std::string RunDirPath(const char* name)
@@ -266,12 +268,72 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         if (!mResult.afterOk) failCheck("after resizes: scene target differs from before");
         if (mResult.resizes != kResizeCount) failCheck("did not perform all resizes");
 
+        // Post-pass GPU path (Feature F): baseline, one enabled post/composite pass, exposure 0.5, pass off.
+        mResult.passOk = true;
+        mPassCaptured = false;
+        mPhase = Phase::PassBase;
+        mPhaseTicks = 0;
+        return;
+    }
+    case Phase::PassBase:
+    case Phase::PassOn:
+    case Phase::PassHalf:
+    case Phase::PassOff:
+    {
+        static const char* const kPassJson =
+            R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],)"
+            R"("passes":[{"id":"composite","program":"post/composite","inputs":["scene.colour","scene.depth"],"params":"composite"}],)"
+            R"("paramSets":{"composite":{}}})";
+        const Dia::Core::StringCRC passId("composite");
+        Dia::Bgfx3D::RenderPipeline& pipeline = mCanvas3D->GetRenderPipeline();
+        const char* tag = mPhase == Phase::PassBase ? "RT3D_pass_base"
+                        : mPhase == Phase::PassOn   ? "RT3D_pass_on"
+                        : mPhase == Phase::PassHalf ? "RT3D_pass_half" : "RT3D_pass_off";
+        if (mPhaseTicks == 1 && !mPassCaptured)
+        {
+            if (mPhase == Phase::PassOn)
+            {
+                // Load the pipeline with ONE enabled pass; exposure defaults to 1.0 (identity).
+                if (!pipeline.LoadFromString(kPassJson) || pipeline.PassCount() != 1 || !pipeline.IsPassEnabled(passId))
+                { mResult.passOk = false; failCheck("post pass: pipeline load / enable failed"); }
+            }
+            else if (mPhase == Phase::PassHalf)
+            {
+                Dia::Bgfx3D::PostCompositeParams p;
+                p.exposure = 0.5f;
+                if (!pipeline.SetPassParams(Dia::Core::StringCRC("composite"), p))
+                { mResult.passOk = false; failCheck("post pass: SetPassParams(composite) failed"); }
+            }
+            else if (mPhase == Phase::PassOff)
+            {
+                if (!pipeline.SetPassEnabled(passId, false) || pipeline.IsPassEnabled(passId))
+                { mResult.passOk = false; failCheck("post pass: SetPassEnabled(false) failed"); }
+            }
+        }
+        if (!mPassCaptured)
+        {
+            if (mPhaseTicks >= kSettleTicks + 1)
+            {
+                DIA_CAPTURE(tag, tag);
+                mPassCaptured = true;
+                mPhaseTicks = 0;
+            }
+            return;
+        }
+        if (mPhaseTicks < kCaptureTicks)
+            return;
+        mPassCaptured = false;
+        mPhaseTicks = 0;
+        if (mPhase == Phase::PassBase) { mPhase = Phase::PassOn; return; }
+        if (mPhase == Phase::PassOn)   { mPhase = Phase::PassHalf; return; }
+        if (mPhase == Phase::PassHalf) { mPhase = Phase::PassOff; return; }
+
         WriteProbes();
         mResult.finished = true;
         DIA_LOG_INFO("CluicheTest",
-            "RenderTarget3D RESULT redirect=%d noPresent=%d resize=%d bytes=%d after=%d resizes=%u failed=%d",
+            "RenderTarget3D RESULT redirect=%d noPresent=%d resize=%d bytes=%d after=%d resizes=%u pass=%d failed=%d",
             mResult.redirectOk, mResult.noPresentOk, mResult.resizeOk, mResult.bytesOk, mResult.afterOk,
-            mResult.resizes, mResult.failed);
+            mResult.resizes, mResult.passOk, mResult.failed);
         mPhase = Phase::Done;
         Publish();
         return;
@@ -295,9 +357,9 @@ void RenderTarget3DRenderModule::WriteProbes() const
         mStartW, mStartH, mStartW / 2 + kMeshProbeDx, mStartH / 2, mStartW - kClearProbeDx, mStartH / 2, mStartW / 2, mStartH / 2);
     fprintf(f, "  \"target_mesh\": %s, \"target_clear\": %s,\n", rgb(mMeshA).c_str(), rgb(mClearA).c_str());
     fprintf(f, "  \"target_mesh_present_off\": %s, \"target_mesh_after\": %s,\n", rgb(mMeshB).c_str(), rgb(mMeshC).c_str());
-    fprintf(f, "  \"redirect_ok\": %s, \"no_present_ok\": %s, \"resize_ok\": %s, \"bytes_ok\": %s, \"after_ok\": %s, \"resizes\": %u\n}\n",
+    fprintf(f, "  \"redirect_ok\": %s, \"no_present_ok\": %s, \"resize_ok\": %s, \"bytes_ok\": %s, \"after_ok\": %s, \"pass_ok\": %s, \"resizes\": %u\n}\n",
         mResult.redirectOk ? "true" : "false", mResult.noPresentOk ? "true" : "false", mResult.resizeOk ? "true" : "false",
-        mResult.bytesOk ? "true" : "false", mResult.afterOk ? "true" : "false", mResult.resizes);
+        mResult.bytesOk ? "true" : "false", mResult.afterOk ? "true" : "false", mResult.passOk ? "true" : "false", mResult.resizes);
     fclose(f);
 }
 
@@ -305,6 +367,7 @@ void RenderTarget3DRenderModule::Teardown()
 {
     if (mCanvas3D)
     {
+        mCanvas3D->GetRenderPipeline().SetDefault();   // drop the post pass loaded by the pass phases
         mCanvas3D->SetSceneTarget(nullptr);
         mCanvas3D->SetPresentSceneTarget(true);
         // Leave the canvas at the size it had when the stage started.

@@ -10,6 +10,10 @@ wrote to RenderTarget3D_probes.json:
   AC4   UI (view 5) is drawn onto the backbuffer on top of the presented scene, with and without present
   AC8   the final backbuffer is captured with the target in use (present on == target colours)
   AC10  render-side: ten resizes tracked, ByteSize stable (checked in the stage; result in the probes file)
+  Feature F, one post/composite pass on the GPU path (RT3D_pass_* captures, taken after the resize checks):
+    pass_on    exposure 1.0 pass enabled == no-pass baseline (identity)
+    pass_half  SetPassParams exposure 0.5 -> clearly darker than the baseline (exposure reaches the shader)
+    pass_off   SetPassEnabled(false) -> equal to the baseline again
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
 """
@@ -23,7 +27,8 @@ import cf_png  # noqa: E402
 
 _STAGE = "RenderTarget3DTestStage"
 _CHECKPOINT = "test.render_target3d.passed"
-_TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize")
+_TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
+         "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -145,3 +150,44 @@ def test_present_on_matches_golden(dia_client, request):
     assert (run.width, run.height) == (golden.width, golden.height)
     worst, count = cf_png.max_channel_delta(cf_png.crop_centre(run, *_CROP), cf_png.crop_centre(golden, *_CROP))
     assert worst <= 2, f"golden mismatch: max channel delta {worst} on {count} channels"
+
+
+def _full_delta(a, b):
+    assert (a.width, a.height) == (b.width, b.height)
+    return cf_png.max_channel_delta(a.rows, b.rows)
+
+
+def _mean_rgb(img, crop):
+    rows = cf_png.crop_centre(img, *crop)
+    total = n = 0
+    for r in rows:
+        for i in range(0, len(r), 4):
+            total += r[i] + r[i + 1] + r[i + 2]
+            n += 3
+    return total / n
+
+
+def test_post_pass_exposure_one_is_identity(dia_client, request):
+    """One enabled post/composite pass at exposure 1.0 renders the same frame as no pass."""
+    p = _setup(dia_client, request)
+    assert p["pass_ok"], p
+    worst, count = _full_delta(_img(request, "RT3D_pass_on"), _img(request, "RT3D_pass_base"))
+    assert worst <= 2, f"pass at exposure 1.0 is not identity: max channel delta {worst} on {count} channels"
+
+
+def test_post_pass_exposure_reaches_shader(dia_client, request):
+    """Exposure 0.5 via SetPassParams: the frame is much darker than the no-pass baseline."""
+    _setup(dia_client, request)
+    base = _mean_rgb(_img(request, "RT3D_pass_base"), _CROP)
+    half = _mean_rgb(_img(request, "RT3D_pass_half"), _CROP)
+    ratio = half / base
+    assert 0.35 <= ratio <= 0.65, f"mean RGB baseline {base:.1f}, exposure 0.5 {half:.1f}, ratio {ratio:.2f} (expected ~0.5)"
+    worst, _ = _full_delta(_img(request, "RT3D_pass_half"), _img(request, "RT3D_pass_base"))
+    assert worst > 20, f"exposure 0.5 frame barely differs from baseline (max delta {worst})"
+
+
+def test_post_pass_disabled_returns_to_baseline(dia_client, request):
+    """SetPassEnabled(false) after the pass ran: capture equals the no-pass baseline again."""
+    _setup(dia_client, request)
+    worst, count = _full_delta(_img(request, "RT3D_pass_off"), _img(request, "RT3D_pass_base"))
+    assert worst <= 2, f"pass disabled but frame differs from baseline: max delta {worst} on {count} channels"
