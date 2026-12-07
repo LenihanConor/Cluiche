@@ -25,10 +25,16 @@ public:
 
     SetDefaultResult SetDefault(const std::string& bundleId);
 
+    // Optional; must outlive the setter. Counts refusals.
+    void SetCounters(SaveAsCounters* counters) { mCounters = counters; }
+
 private:
+    SetDefaultResult SetDefaultImpl(const std::string& bundleId);
+
     Draoi::HexWorld::AssetBundle::IBundleFileSource& mFiles;
     std::string mSourceRoot;
     ICatalogueFileSystem* mFs;
+    SaveAsCounters* mCounters = nullptr;
 };
 
 } // namespace CoW

@@ -523,6 +523,7 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\SavePreview.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSavePreview.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsMetrics.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

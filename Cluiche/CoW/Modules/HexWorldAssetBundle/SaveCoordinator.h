@@ -1,6 +1,7 @@
 #pragma once
 #include "SourceWriter.h"
 #include "Pure/CatalogueFile.h"
+#include "BundleLoader.h"
 
 #include <cstdint>
 #include <functional>
@@ -46,6 +47,27 @@ struct SafeSaveResult
     bool overwritten = false;
 };
 
+// Plain counters the save path bumps when set (mirrored into metrics by HexWorldAssetBundleMetrics, same pattern as
+// AssetLocatorCounters). The pure savers carry no Dia metric dependency.
+struct SaveAsCounters
+{
+    std::uint32_t savesWeather = 0;
+    std::uint32_t savesEcology = 0;
+    std::uint32_t savesHydro = 0;
+    std::uint32_t savesBake = 0;
+    std::uint32_t savesStartState = 0;
+    std::uint32_t savesBundle = 0;
+    std::uint32_t refusals = 0;            // any refused save, bake, set_default or validated-flag edit
+    std::uint32_t catalogueRetries = 0;    // SafeSaveResult::retries, summed
+    double lastSaveMs = 0.0;               // wall ms of the most recent SafeSave
+};
+
+// Counts one refusal (no-op for null).
+void CountSaveRefusal(SaveAsCounters* counters);
+
+// Writes one line on log channel WAS at the given level (DIA_LOG_*). The module and the savers use this one mechanism.
+void LogWas(BundleLogLevel level, const std::string& text);
+
 // "<sourceRoot>/assets.catalogue.json" (the `source` alias root holds the catalogue beside Global/).
 std::string CataloguePathFor(const std::string& sourceRoot);
 
@@ -73,7 +95,7 @@ SaveCheck PreflightSave(const std::string& sourceRoot, const std::string& kind, 
 // A catalogue failure removes a newly created asset file; an overwritten one is left.
 SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                         const std::string& assetText, const CatalogueRecordSpec& record, bool overwrite,
-                        ICatalogueFileSystem& fs = RealCatalogueFileSystem());
+                        ICatalogueFileSystem& fs = RealCatalogueFileSystem(), SaveAsCounters* counters = nullptr);
 
 // Same ordering, retry and rollback as SafeSave, but the asset file is written by `produce` (for a
 // writer that owns its file, e.g. the terrain baker). SourceWriter::Prepare runs first, so the refusals
@@ -81,7 +103,8 @@ SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, 
 using AssetProducer = std::function<bool(const std::string& absolutePath, CatalogueRecordSpec& record, std::string& error)>;
 SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                                 CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
-                                ICatalogueFileSystem& fs = RealCatalogueFileSystem(), const std::string* assetText = nullptr);
+                                ICatalogueFileSystem& fs = RealCatalogueFileSystem(), const std::string* assetText = nullptr,
+                                SaveAsCounters* counters = nullptr);
 
 // Catalogue-only read-modify-write with the same freshness, stat check, one retry and atomic replace as SafeSave.
 // `edit` mutates the freshly read catalogue; returning false aborts with `error` and nothing is written. A missing
@@ -94,6 +117,6 @@ struct CatalogueEditResult
     int retries = 0;
 };
 CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const CatalogueEditFn& edit,
-                                      ICatalogueFileSystem& fs = RealCatalogueFileSystem());
+                                      ICatalogueFileSystem& fs = RealCatalogueFileSystem(), SaveAsCounters* counters = nullptr);
 
 } // namespace CoW

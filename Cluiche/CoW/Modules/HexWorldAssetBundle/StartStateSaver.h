@@ -22,6 +22,9 @@ public:
 
     SafeSaveResult Save(const std::string& id, bool overwrite);
 
+    // Optional; must outlive the saver. Saves by kind, refusals, catalogue retries, save ms.
+    void SetCounters(SaveAsCounters* counters) { mCounters = counters; }
+
 private:
     // The refusals before any file or catalogue is looked at; empty = fine. Fills `capture` (the participant's).
     std::string Gather(Json::Value& capture) const;
@@ -33,6 +36,7 @@ private:
     const TerrainState& mTerrain;
     std::string mSourceRoot;
     ICatalogueFileSystem* mFs;
+    SaveAsCounters* mCounters = nullptr;
 };
 
 } // namespace CoW

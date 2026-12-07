@@ -1,5 +1,8 @@
 #include "SaveCoordinator.h"
 
+#include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -76,7 +79,36 @@ bool LoadCatalogue(ICatalogueFileSystem& fsys, const std::string& path, Catalogu
     return true;
 }
 
+void CountSaveKind(SaveAsCounters& c, const std::string& kind)
+{
+    if (kind == "weather") ++c.savesWeather;
+    else if (kind == "ecology") ++c.savesEcology;
+    else if (kind == "hydro") ++c.savesHydro;
+    else if (kind == "bake") ++c.savesBake;
+    else if (kind == "startstate") ++c.savesStartState;
+    else if (kind == "bundle") ++c.savesBundle;
+}
+
+SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                                    CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
+                                    ICatalogueFileSystem& fsys, const std::string* assetText);
+
 } // namespace
+
+void CountSaveRefusal(SaveAsCounters* counters)
+{
+    if (counters) ++counters->refusals;
+}
+
+void LogWas(BundleLogLevel level, const std::string& text)
+{
+    switch (level)
+    {
+    case BundleLogLevel::Info:    DIA_LOG_INFO("WAS", "WAS: %s", text.c_str()); break;
+    case BundleLogLevel::Warning: DIA_LOG_WARNING("WAS", "WAS: %s", text.c_str()); break;
+    case BundleLogLevel::Error:   DIA_LOG_ERROR("WAS", "WAS: %s", text.c_str()); break;
+    }
+}
 
 ICatalogueFileSystem& RealCatalogueFileSystem()
 {
@@ -121,14 +153,31 @@ SaveCheck PreflightSave(const std::string& sourceRoot, const std::string& kind, 
 
 SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                         const std::string& assetText, const CatalogueRecordSpec& record, bool overwrite,
-                        ICatalogueFileSystem& fsys)
+                        ICatalogueFileSystem& fsys, SaveAsCounters* counters)
 {
-    return SafeSaveProduced(sourceRoot, kind, id, record, overwrite, AssetProducer(), fsys, &assetText);
+    return SafeSaveProduced(sourceRoot, kind, id, record, overwrite, AssetProducer(), fsys, &assetText, counters);
 }
 
 SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                                 CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
-                                ICatalogueFileSystem& fsys, const std::string* assetText)
+                                ICatalogueFileSystem& fsys, const std::string* assetText, SaveAsCounters* counters)
+{
+    const auto start = std::chrono::steady_clock::now();
+    SafeSaveResult out = SafeSaveProducedImpl(sourceRoot, kind, id, record, overwrite, produce, fsys, assetText);
+    if (counters)
+    {
+        counters->lastSaveMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        counters->catalogueRetries += static_cast<std::uint32_t>(out.retries);
+        if (out.ok) CountSaveKind(*counters, kind);
+        else ++counters->refusals;
+    }
+    return out;
+}
+
+namespace {
+SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                                    CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
+                                    ICatalogueFileSystem& fsys, const std::string* assetText)
 {
     SafeSaveResult out;
     SourceWriter writer(sourceRoot);
@@ -144,24 +193,27 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
         return out;
     }
     SaveResult w;
-    if (assetText) w = writer.Write(kind, id, *assetText, overwrite, pre.ownership);
-    else           w = writer.Prepare(kind, id, overwrite, pre.ownership);
-    out.path = w.path;
-    if (!w.ok)
     {
-        out.error = w.error;
-        return out;
-    }
-    out.createdNew = w.createdNew;
-    out.overwritten = w.overwritten;
-    if (!assetText)
-    {
-        std::string produceError;
-        if (!produce || !produce(out.path, record, produceError))
+        DIA_PROFILE_SCOPE("SaveCoordinator::AssetWrite", ::Dia::Observation::Profile::Category::kNone);
+        if (assetText) w = writer.Write(kind, id, *assetText, overwrite, pre.ownership);
+        else           w = writer.Prepare(kind, id, overwrite, pre.ownership);
+        out.path = w.path;
+        if (!w.ok)
         {
-            if (out.createdNew) fsys.Remove(out.path);
-            out.error = produceError.empty() ? "the asset file could not be written" : produceError;
+            out.error = w.error;
             return out;
+        }
+        out.createdNew = w.createdNew;
+        out.overwritten = w.overwritten;
+        if (!assetText)
+        {
+            std::string produceError;
+            if (!produce || !produce(out.path, record, produceError))
+            {
+                if (out.createdNew) fsys.Remove(out.path);
+                out.error = produceError.empty() ? "the asset file could not be written" : produceError;
+                return out;
+            }
         }
     }
 
@@ -173,6 +225,7 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
         return out;
     };
 
+    DIA_PROFILE_SCOPE("SaveCoordinator::CatalogueUpdate", ::Dia::Observation::Profile::Category::kNone);
     for (int attempt = 0; attempt < 2; ++attempt)
     {
         // Fresh read immediately before the catalogue write.
@@ -193,8 +246,12 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
     return failCatalogue(kCatalogueChangedMessage);
 }
 
-CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const CatalogueEditFn& edit, ICatalogueFileSystem& fsys)
+} // namespace
+
+namespace {
+CatalogueEditResult SafeCatalogueEditImpl(const std::string& sourceRoot, const CatalogueEditFn& edit, ICatalogueFileSystem& fsys)
 {
+    DIA_PROFILE_SCOPE("SaveCoordinator::CatalogueEdit", ::Dia::Observation::Profile::Category::kNone);
     CatalogueEditResult out;
     if (sourceRoot.empty())
     {
@@ -238,6 +295,19 @@ CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const Catal
         return out;
     }
     out.error = kCatalogueChangedMessage;
+    return out;
+}
+} // namespace
+
+CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const CatalogueEditFn& edit, ICatalogueFileSystem& fsys,
+                                      SaveAsCounters* counters)
+{
+    CatalogueEditResult out = SafeCatalogueEditImpl(sourceRoot, edit, fsys);
+    if (counters)
+    {
+        counters->catalogueRetries += static_cast<std::uint32_t>(out.retries);
+        if (!out.ok) ++counters->refusals;
+    }
     return out;
 }
 

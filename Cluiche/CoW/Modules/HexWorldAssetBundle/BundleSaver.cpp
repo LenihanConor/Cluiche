@@ -204,6 +204,7 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
     auto refuse = [&](const std::string& reason)
     {
         fail.error = reason;
+        CountSaveRefusal(mCounters);
         Log(BundleLogLevel::Error, "bundle save '" + id + "' refused: " + reason);
         return fail;
     };
@@ -221,7 +222,7 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
 
     const std::string text = Dia::Attribute::SerialiseStable(Draoi::HexWorld::AssetBundle::ToJson(spec));
     ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
-    SafeSaveResult result = SafeSave(mSourceRoot, "bundle", id, text, record, overwrite, fsys);
+    SafeSaveResult result = SafeSave(mSourceRoot, "bundle", id, text, record, overwrite, fsys, mCounters);
     if (!result.ok)
     {
         Log(BundleLogLevel::Error, "bundle save '" + id + "' refused: " + result.error);

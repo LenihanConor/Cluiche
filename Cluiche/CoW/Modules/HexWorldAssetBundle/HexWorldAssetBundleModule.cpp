@@ -110,6 +110,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     }
     mMetrics.reset(new HexWorldAssetBundleMetrics(mLoader->Counters()));
     mMetrics->SetLocatorCounters(&mLocatorCounters);
+    mMetrics->SetSaveAsCounters(&mSaveCounters);
     mHealth.reset(new BundleHealthReporter(*mLoader));
     Dia::Observation::Health::HealthRegistry::Instance().Register(mHealth.get());
     mApi.reset(new HexWorldAssetBundleApi(*mLoader, mWiring.Registry(), ls.kinds));
@@ -140,6 +141,11 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     mStartStateSaver.reset(new StartStateSaver(*mStartState, ss, mTerrainState, source));
     mBundleSaver.reset(new BundleSaver(*mLoader, *mPacks, *mStartState, ss, mTerrainState, source));
     mDefaultSetter.reset(new DefaultWorldSetter(mFiles, source));
+    mPackSaver->SetCounters(&mSaveCounters);
+    mTerrainSaver->SetCounters(&mSaveCounters);
+    mStartStateSaver->SetCounters(&mSaveCounters);
+    mBundleSaver->SetCounters(&mSaveCounters);
+    mDefaultSetter->SetCounters(&mSaveCounters);
     mPreview.reset(new SavePreview(*mPackSaver, *mTerrainSaver, *mStartStateSaver, *mBundleSaver, source));
     mLoadSync.reset(new LoadBaselineSync(*mLoader, *mPacks, *mStartState, mTerrainState, mFiles, &LogLine));
 
@@ -205,14 +211,12 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 bool HexWorldAssetBundleModule::SetWorldValidated(const std::string& relPath, bool ok, std::string* error)
 {
     const std::string source = (mLocator && mLocator->HasSource()) ? mLocator->SourceRoot() : std::string();
-    const WorldValidatedResult r = CoW::SetWorldValidated(source, relPath, ok);
+    const WorldValidatedResult r = CoW::SetWorldValidated(source, relPath, ok, RealCatalogueFileSystem(), &mSaveCounters);
     if (!r.ok)
     {
-        LogLine(BundleLogLevel::Error, "cannot set the validated flag of `" + relPath + "`: " + r.error);
         if (error) *error = r.error;
         return false;
     }
-    LogLine(BundleLogLevel::Info, "world `" + relPath + "` marked " + (ok ? "validated" : "not validated"));
     return true;
 }
 

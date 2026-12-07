@@ -57,6 +57,7 @@ SafeSaveResult StartStateSaver::Save(const std::string& id, bool overwrite)
     auto refuse = [&](const std::string& reason, BundleLogLevel level)
     {
         fail.error = reason;
+        CountSaveRefusal(mCounters);
         Log(level, "start state save '" + id + "' refused: " + reason);
         return fail;
     };
@@ -80,7 +81,7 @@ SafeSaveResult StartStateSaver::Save(const std::string& id, bool overwrite)
 
     const std::string text = Dia::Attribute::SerialiseStable(doc);
     ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
-    SafeSaveResult result = SafeSave(mSourceRoot, "startstate", id, text, record, overwrite, fsys);
+    SafeSaveResult result = SafeSave(mSourceRoot, "startstate", id, text, record, overwrite, fsys, mCounters);
     if (!result.ok)
     {
         Log(BundleLogLevel::Error, "start state save '" + id + "' refused: " + result.error);

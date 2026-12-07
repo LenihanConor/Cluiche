@@ -5,6 +5,7 @@
 #include <Modules/HexWorldAssetBundle/Pure/DiagameEditor.h>
 #include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
 
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DraoiHexWorldAssetBundle/BundleResolver.h>
 
 #include <utility>
@@ -29,6 +30,21 @@ DefaultWorldSetter::DefaultWorldSetter(Draoi::HexWorld::AssetBundle::IBundleFile
 }
 
 SetDefaultResult DefaultWorldSetter::SetDefault(const std::string& bundleId)
+{
+    SetDefaultResult r = SetDefaultImpl(bundleId);
+    if (r.ok)
+    {
+        LogWas(BundleLogLevel::Info, "default world set to '" + bundleId + "': " + r.path);
+    }
+    else
+    {
+        CountSaveRefusal(mCounters);
+        LogWas(BundleLogLevel::Error, "set default '" + bundleId + "' refused: " + r.error);
+    }
+    return r;
+}
+
+SetDefaultResult DefaultWorldSetter::SetDefaultImpl(const std::string& bundleId)
 {
     SetDefaultResult r;
     if (mSourceRoot.empty())
@@ -121,6 +137,7 @@ SetDefaultResult DefaultWorldSetter::SetDefault(const std::string& bundleId)
         r.error = error;
         return r;
     }
+    DIA_PROFILE_SCOPE("DefaultWorldSetter::WriteDiagame", ::Dia::Observation::Profile::Category::kNone);
     if (!fsys.Replace(diagamePath, edited, error))
     {
         r.error = error;

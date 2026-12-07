@@ -26,6 +26,9 @@ public:
 
     SafeSaveResult Save(const std::string& id, const std::string& displayName, bool overwrite);
 
+    // Optional; must outlive the saver. Saves by kind, refusals, catalogue retries, save ms.
+    void SetCounters(SaveAsCounters* counters) { mCounters = counters; }
+
 private:
     // Source alias, terrain and unsaved-part refusals, then fills `spec` and `record` (parts + contains). Empty = fine.
     std::string BuildSpec(const std::string& displayName, Draoi::HexWorld::AssetBundle::WorldBundleSpec& spec,
@@ -44,6 +47,7 @@ private:
     const TerrainState& mTerrain;
     std::string mSourceRoot;
     ICatalogueFileSystem* mFs;
+    SaveAsCounters* mCounters = nullptr;
 };
 
 } // namespace CoW

@@ -80,6 +80,7 @@ SafeSaveResult PackSaver::Save(PackKind kind, const std::string& id, const std::
     if (!mPacks.Capture(kind, capture, error))
     {
         fail.error = error;
+        CountSaveRefusal(mCounters);
         Log(BundleLogLevel::Error, std::string(info.name) + " pack save refused: " + error);
         return fail;
     }
@@ -96,7 +97,7 @@ SafeSaveResult PackSaver::Save(PackKind kind, const std::string& id, const std::
                     && mPacks.LoadedBasedOn(kind) != BasedOnOf(capture);
 
     ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
-    SafeSaveResult result = SafeSave(mSourceRoot, info.name, id, text, record, overwrite, fsys);
+    SafeSaveResult result = SafeSave(mSourceRoot, info.name, id, text, record, overwrite, fsys, mCounters);
     if (!result.ok)
     {
         Log(BundleLogLevel::Error, std::string(info.name) + " pack save '" + id + "' refused: " + result.error);

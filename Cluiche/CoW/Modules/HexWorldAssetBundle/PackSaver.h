@@ -21,6 +21,9 @@ public:
 
     SafeSaveResult Save(PackKind kind, const std::string& id, const std::string& displayName, bool overwrite);
 
+    // Optional; must outlive the saver. Saves by kind, refusals, catalogue retries, save ms.
+    void SetCounters(SaveAsCounters* counters) { mCounters = counters; }
+
 private:
     void Log(BundleLogLevel level, const std::string& text) const;
 
@@ -28,6 +31,7 @@ private:
     PackManagerSeams mSeams;
     std::string mSourceRoot;
     ICatalogueFileSystem* mFs;
+    SaveAsCounters* mCounters = nullptr;
 };
 
 } // namespace CoW

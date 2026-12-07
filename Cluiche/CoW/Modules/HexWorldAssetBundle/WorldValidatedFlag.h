@@ -17,6 +17,6 @@ struct WorldValidatedResult
 // Edits only the catalogue (safe read-modify-write); never touches the .wld.json or its content hash.
 // Refuses an empty source root, an unknown record and a hand-authored record (no `author`).
 WorldValidatedResult SetWorldValidated(const std::string& sourceRoot, const std::string& relPath, bool ok,
-                                       ICatalogueFileSystem& fs = RealCatalogueFileSystem());
+                                       ICatalogueFileSystem& fs = RealCatalogueFileSystem(), SaveAsCounters* counters = nullptr);
 
 } // namespace CoW

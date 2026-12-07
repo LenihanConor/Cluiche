@@ -83,6 +83,7 @@ private:
     std::unique_ptr<BundleLoader> mLoader;
     RealAssetFileSystem mLocatorFs;
     AssetLocatorCounters mLocatorCounters;
+    SaveAsCounters mSaveCounters;
     std::unique_ptr<AssetLocator> mLocator;
     std::unique_ptr<HexWorldAssetBundleMetrics> mMetrics;
     std::unique_ptr<BundleHealthReporter> mHealth;

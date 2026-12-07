@@ -39,7 +39,12 @@ SafeSaveResult TerrainSaver::Bake(const std::string& id, bool overwrite)
 {
     SafeSaveResult fail;
     fail.error = PreCheck();
-    if (!fail.error.empty()) return fail;
+    if (!fail.error.empty())
+    {
+        CountSaveRefusal(mCounters);
+        LogWas(BundleLogLevel::Error, "terrain bake '" + id + "' refused: " + fail.error);
+        return fail;
+    }
 
     const HexWorldAssetBundle::AssetKind* row = HexWorldAssetBundle::FindKindByName("baked world");
     CatalogueRecordSpec record;
@@ -68,8 +73,15 @@ SafeSaveResult TerrainSaver::Bake(const std::string& id, bool overwrite)
     };
 
     ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
-    SafeSaveResult result = SafeSaveProduced(mSourceRoot, "bake", id, record, overwrite, produce, fsys);
-    if (result.ok) mTerrain.SetBaked(id, hash);
+    SafeSaveResult result = SafeSaveProduced(mSourceRoot, "bake", id, record, overwrite, produce, fsys, nullptr, mCounters);
+    if (!result.ok)
+    {
+        LogWas(BundleLogLevel::Error, "terrain bake '" + id + "' refused: " + result.error);
+        return result;
+    }
+    if (result.overwritten) LogWas(BundleLogLevel::Warning, "baked world '" + id + "' overwritten: " + result.path);
+    LogWas(BundleLogLevel::Info, "baked world saved: " + result.path);
+    mTerrain.SetBaked(id, hash);
     return result;
 }
 

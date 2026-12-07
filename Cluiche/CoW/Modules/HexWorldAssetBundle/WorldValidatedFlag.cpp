@@ -17,7 +17,7 @@ namespace {
 }
 
 WorldValidatedResult SetWorldValidated(const std::string& sourceRoot, const std::string& relPath, bool ok,
-                                       ICatalogueFileSystem& fs)
+                                       ICatalogueFileSystem& fs, SaveAsCounters* counters)
 {
     WorldValidatedResult r;
     const std::string sourcePath = ToSourcePath(relPath);
@@ -46,10 +46,14 @@ WorldValidatedResult SetWorldValidated(const std::string& sourceRoot, const std:
         }
         error = "no catalogue record for the world `" + sourcePath + "`";
         return false;
-    }, fs);
+    }, fs, counters);
     r.ok = e.ok;
     r.error = e.error;
     r.retries = e.retries;
+    if (e.ok)
+        LogWas(BundleLogLevel::Info, "world `" + sourcePath + "` validated flag set to " + (ok ? "true" : "false"));
+    else
+        LogWas(BundleLogLevel::Error, "validated flag of `" + sourcePath + "` not changed: " + e.error);
     return r;
 }
 
