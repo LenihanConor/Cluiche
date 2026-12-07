@@ -3,8 +3,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/HeightfieldMesh.h"
 
-#include <bgfx/bgfx.h>
+#include "DiaBgfx3D/RenderPipeline.h"
+
+#include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <bgfx/bgfx.h>
 
 #include <cmath>
 
@@ -179,7 +182,7 @@ namespace Dia
                 return false;
             }
 
-            Shutdown();
+            ReleaseBuffers();
             mTable = table;
             mVertexHandle = vb.idx;
             mIndexHandle = ib.idx;
@@ -191,7 +194,99 @@ namespace Dia
             return true;
         }
 
+        bool HeightfieldMesh::InitGpu(const char* cookedShaderRoot, const char* backendSubdir)
+        {
+            if (mGpuReady) return true;
+            if (cookedShaderRoot == nullptr || backendSubdir == nullptr)
+            {
+                DIA_LOG_ERROR("BGFX", "HeightfieldMesh::InitGpu: null shader root or backend");
+                return false;
+            }
+            Dia::Bgfx::ShaderProgram* program = new Dia::Bgfx::ShaderProgram();
+            if (!program->LoadFromPath(cookedShaderRoot, backendSubdir, "3d/vs_heightfield.bin", "3d/fs_heightfield.bin"))
+            {
+                DIA_LOG_ERROR("BGFX", "HeightfieldMesh::InitGpu: failed to load the heightfield program from %s/%s", cookedShaderRoot, backendSubdir);
+                delete program;
+                return false;
+            }
+            mProgram = program;
+            static const char* const kNames[5] = { "u_heightParams", "u_heightChunk", "u_heightBase", "u_heightLight", "u_heightShade" };
+            for (int i = 0; i < 5; ++i)
+                mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
+            mSampler = bgfx::createUniform("s_heightMap", bgfx::UniformType::Sampler).idx;
+            mGpuReady = true;
+            mWarnedNotReady = false;
+            return true;
+        }
+
         void HeightfieldMesh::Shutdown()
+        {
+            ReleaseBuffers();
+            if (mGpuReady)
+            {
+                for (uint16_t& u : mUniform)
+                {
+                    if (u != kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    u = kInvalidHandle;
+                }
+                if (mSampler != kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mSampler });
+                mSampler = kInvalidHandle;
+                mGpuReady = false;
+            }
+            delete mProgram;
+            mProgram = nullptr;
+        }
+
+        uint32_t HeightfieldMesh::Draw(const uint32_t* chunkIds, uint32_t count, const HeightfieldMaterial& material, bool drawSkirt)
+        {
+            (void)drawSkirt;   // the skirt is a later task
+            mLastChunksDrawn = 0;
+            const HeightfieldDrawCheck check = CheckHeightfieldDraw(mTable, chunkIds, count);
+            if (check == HeightfieldDrawCheck::Empty) return 0;
+            if (check != HeightfieldDrawCheck::Ok)
+            {
+                ++mRejectedDraws;
+                DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Draw: rejected (%s, count %u, chunks %u); nothing drawn",
+                    check == HeightfieldDrawCheck::NullIds ? "null chunk ids" : "chunk id out of range", count, mTable.chunkCount);
+                return 0;
+            }
+
+            Dia::Bgfx::ShaderProgram* program = material.program != nullptr ? material.program : mProgram;
+            if (!mGpuReady || !HasGpuBuffers() || program == nullptr || !mSource.IsValid() || mViewId == kHeightfieldViewSkip)
+            {
+                if (!mWarnedNotReady)
+                {
+                    mWarnedNotReady = true;
+                    DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Draw: not drawn (gpu %d, buffers %d, program %d, height source %d, view %d)",
+                        mGpuReady ? 1 : 0, HasGpuBuffers() ? 1 : 0, program != nullptr ? 1 : 0, mSource.IsValid() ? 1 : 0,
+                        mViewId != kHeightfieldViewSkip ? 1 : 0);
+                }
+                return 0;
+            }
+            mWarnedNotReady = false;
+
+            const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
+            const uint32_t samplerFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;   // linear filtering (bgfx default)
+            for (uint32_t k = 0; k < count; ++k)
+            {
+                const HeightfieldChunk& c = mTable.chunks[chunkIds[k]];
+                const HeightfieldUniformBlock u = BuildHeightfieldUniforms(mTable, c, mSource, mHeightScale, material);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.params);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.chunk);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.base);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.light);
+                bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.shade);
+                bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ mSource.textureIdx }, samplerFlags);
+                bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mVertexHandle });
+                bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mIndexHandle }, mShapeIndexStart[c.shape], c.indexCount);
+                bgfx::setState(state);
+                bgfx::submit(mViewId, bgfx::ProgramHandle{ program->GetProgramHandle() });
+                ++mLastChunksDrawn;
+            }
+            return mLastChunksDrawn;
+        }
+
+        void HeightfieldMesh::ReleaseBuffers()
         {
             if (mVertexHandle != kInvalidHandle)
             {
@@ -247,6 +342,83 @@ namespace Dia
             const float top = h00 + (h10 - h00) * tx;
             const float bottom = h01 + (h11 - h01) * tx;
             return top + (bottom - top) * ty;
+        }
+
+        // ---- Displacement CPU reference ---------------------------------------------------
+
+        // Keep in step with heightfield.sh (heightfieldDisplace / heightfieldNormal).
+        float DisplacedHeight(float heightScale, float height)
+        {
+            return -heightScale * height;
+        }
+
+        HeightfieldPoint DisplacedPosition(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit,
+                                           float heightScale, float x, float y)
+        {
+            HeightfieldPoint p;
+            p.x = x;
+            p.y = y;
+            p.z = DisplacedHeight(heightScale, HeightAt(heights, texW, texH, texelsPerUnit, x, y));
+            return p;
+        }
+
+        void DisplacedNormal(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit,
+                             float heightScale, float x, float y, float out[3])
+        {
+            out[0] = 0.0f; out[1] = 0.0f; out[2] = -1.0f;
+            if (heights == nullptr || !(texelsPerUnit > 0.0f) || !std::isfinite(texelsPerUnit) || !std::isfinite(heightScale))
+                return;
+            const float d = 1.0f / texelsPerUnit;   // one texel
+            const float hx = (HeightAt(heights, texW, texH, texelsPerUnit, x + d, y) - HeightAt(heights, texW, texH, texelsPerUnit, x - d, y)) / (2.0f * d);
+            const float hy = (HeightAt(heights, texW, texH, texelsPerUnit, x, y + d) - HeightAt(heights, texW, texH, texelsPerUnit, x, y - d)) / (2.0f * d);
+            const float nx = -heightScale * hx;
+            const float ny = -heightScale * hy;
+            const float len = std::sqrt(nx * nx + ny * ny + 1.0f);
+            out[0] = nx / len;
+            out[1] = ny / len;
+            out[2] = -1.0f / len;
+        }
+
+        HeightfieldUniformBlock BuildHeightfieldUniforms(const HeightfieldChunkTable& table, const HeightfieldChunk& chunk,
+                                                         const HeightfieldHeightSource& source, float heightScale,
+                                                         const HeightfieldMaterial& material)
+        {
+            HeightfieldUniformBlock u = {};
+            u.params[0] = heightScale;
+            u.params[1] = source.texelsPerUnit;
+            u.params[2] = static_cast<float>(source.texW);
+            u.params[3] = static_cast<float>(source.texH);
+            u.chunk[0] = static_cast<float>(chunk.gridX) * table.step;
+            u.chunk[1] = static_cast<float>(chunk.gridY) * table.step;
+            u.chunk[2] = table.extentX;
+            u.chunk[3] = table.extentY;
+            for (int c = 0; c < 4; ++c) u.base[c] = material.baseColour[c];
+
+            float lx = material.lightDir[0], ly = material.lightDir[1], lz = material.lightDir[2];
+            const float len = std::sqrt(lx * lx + ly * ly + lz * lz);
+            if (!(len > 1e-6f) || !std::isfinite(len)) { lx = 0.0f; ly = 0.0f; lz = -1.0f; }
+            else { lx /= len; ly /= len; lz /= len; }
+            u.light[0] = lx; u.light[1] = ly; u.light[2] = lz;
+            u.light[3] = material.ambient;
+            u.shade[0] = material.diffuse;
+            return u;
+        }
+
+        HeightfieldDrawCheck CheckHeightfieldDraw(const HeightfieldChunkTable& table, const uint32_t* chunkIds, uint32_t count)
+        {
+            if (count == 0) return HeightfieldDrawCheck::Empty;
+            if (chunkIds == nullptr) return HeightfieldDrawCheck::NullIds;
+            for (uint32_t k = 0; k < count; ++k)
+            {
+                if (chunkIds[k] >= table.chunkCount) return HeightfieldDrawCheck::InvalidChunk;
+            }
+            return HeightfieldDrawCheck::Ok;
+        }
+
+        uint16_t HeightfieldViewForPipeline(const RenderPipeline& pipeline)
+        {
+            const Dia::Core::StringCRC opaque("opaque");
+            return pipeline.HasLayer(opaque) ? pipeline.ViewIdForLayer(opaque) : kHeightfieldViewSkip;
         }
     } // namespace Bgfx3D
 } // namespace Dia

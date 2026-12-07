@@ -45,6 +45,9 @@ def _compute_source_sha(
     h.update(sc_path.read_bytes())
     if varying_path and varying_path.exists():
         h.update(varying_path.read_bytes())
+    # Shader includes (.sh) next to the source are part of it: editing one must re-cook.
+    for inc in sorted(sc_path.parent.glob("*.sh")):
+        h.update(inc.read_bytes())
     # Include shaderc binary size+mtime as a cheap version proxy (avoids
     # reading the full binary into memory while still invalidating on rebuild).
     stat = shaderc_path.stat()

@@ -1,4 +1,7 @@
 #pragma once
+#include <DiaGraphics3D/Camera3D.h>
+#include <DiaMaths/Core/Angle.h>
+#include <DiaMaths/Vector/Vector3D.h>
 #include <cstdint>
 
 namespace CluicheTest {
@@ -21,6 +24,31 @@ struct RenderTarget3DResult
     // the present is off, so a leak of the current scene onto the backbuffer is distinguishable from the
     // stale pixels the backbuffer keeps when nothing clears or draws it.
     bool     altLook     = false;
+    // Render -> sim request: the heightfield scene (Feature E) is running. The sim sends the heightfield
+    // camera (MakeHeightfieldSceneCamera) and no meshes, because the heightfield is drawn by the render
+    // half into the opaque view, which Canvas3D gives the frame's camera.
+    bool     heightfieldScene = false;
 };
+
+// Heightfield scene (Feature E task 2), shared by the sim half (camera) and the render half (mesh,
+// height texture, probes). World is y-down, negative z up. The field is 24 x 18 world units at one vertex
+// per unit and 2 height texels per unit; with 9-vertex chunks that is 3 x 3 chunks, the bottom row partial.
+constexpr float    kHfExtentX = 24.0f;
+constexpr float    kHfExtentY = 18.0f;
+constexpr uint32_t kHfChunkVerts = 9;
+constexpr float    kHfVertsPerUnit = 1.0f;
+constexpr float    kHfTexelsPerUnit = 2.0f;
+constexpr float    kHfHeightScale = 1.0f;
+
+// Tilted view from the south looking at the field centre (up = -z).
+inline Dia::Graphics3D::Camera3D MakeHeightfieldSceneCamera(float aspect)
+{
+    Dia::Graphics3D::Camera3D camera;
+    camera.SetView(Dia::Maths::Vector3D(kHfExtentX * 0.5f, kHfExtentY * 0.5f + 14.0f, -22.0f),
+                   Dia::Maths::Vector3D(kHfExtentX * 0.5f, kHfExtentY * 0.5f, 0.0f),
+                   Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
+    return camera;
+}
 
 } // namespace CluicheTest

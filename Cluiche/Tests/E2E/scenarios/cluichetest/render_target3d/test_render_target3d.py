@@ -26,6 +26,10 @@ wrote to RenderTarget3D_probes.json:
           multiplied by the tint otherwise, black stays black; a masked instance of another cell in the same
           layer still decodes (scene J, two draws: one per layer)
     (AC7 tilt/upright stays covered by the CPU reference only.)
+  Feature E, Heightfield Mesh (RT3D_hf capture, after the sprite scenes; procedural R32F height texture, 3 x 3 chunks with a
+  partial row, default flat-lit material, tilted camera):
+    AC4/8 no clear-colour pixel at any probe point inside the field (no holes); chunk borders show no cracks (no clear
+          pixel on or beside a border) and the colour step across a border is no larger than across a mid-chunk line
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
 """
@@ -42,7 +46,7 @@ _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
          "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
          "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
-         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j")
+         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -367,3 +371,37 @@ def test_sprite_captures_match_target_readback(dia_client, request):
                 assert _close(_px(img, v[:2]), tuple(v[2:5]), 4), (tag, name, _px(img, v[:2]), v)
                 checked += 1
         assert checked >= 4, (tag, checked)
+
+
+def _hf(probes):
+    assert "heightfield" in probes, "heightfield numbers missing (heightfield scene did not run?)"
+    return probes["heightfield"]
+
+
+def test_heightfield_draws_every_chunk_without_holes(dia_client, request):
+    """Feature E AC4/AC8: all 9 chunks submitted, no clear-colour pixel inside the projected field."""
+    hf = _hf(_setup(dia_client, request))
+    assert hf["chunks"] == 9 and hf["drawn"] == 9, hf
+    assert hf["interior_points"] >= 40, hf
+    assert hf["interior_clear"] == 0, hf
+
+
+def test_heightfield_chunk_borders_have_no_cracks(dia_client, request):
+    """Feature E AC8: pixels either side of (and on) every chunk border are covered and continuous."""
+    hf = _hf(_setup(dia_client, request))
+    assert hf["border_pairs"] >= 200, hf
+    assert hf["border_clear"] == 0, hf
+    # A crack or a displacement mismatch shows as a step larger than the shading change over the same distance
+    # inside a chunk; the border may not be worse than the mid-chunk baseline by more than a small margin.
+    assert hf["border_max_diff"] <= hf["interior_max_diff"] + 8, hf
+    assert hf["border_max_diff"] <= 60, hf
+
+
+def test_heightfield_capture_is_not_the_clear_colour(dia_client, request):
+    """Taste-check capture RT3D_hf.png exists and shows more than the clear colour."""
+    p = _setup(dia_client, request)
+    img = _img(request, "RT3D_hf")
+    clear = _px(img, (img.width - 40, img.height // 2))
+    covered = sum(1 for y in range(0, img.height, 6) for x in range(0, img.width, 6)
+                  if not _close(_px(img, (x, y)), clear, 8))
+    assert covered > 300, covered

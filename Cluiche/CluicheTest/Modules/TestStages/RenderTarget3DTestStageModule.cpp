@@ -66,17 +66,37 @@ void RenderTarget3DTestStageModule::OnUpdate(float /*deltaTime*/)
 {
     mFrame.Clear();
 
+    const RenderTarget3DResult* look = mResultInput.FetchLatest();
+    const float aspect = static_cast<float>(Cluiche::AppFlow::KernelModule::GetWindowWidth()) / static_cast<float>(Cluiche::AppFlow::KernelModule::GetWindowHeight());
+
+    if (look && look->heightfieldScene)
+    {
+        // Heightfield scene (Feature E): the render half draws the mesh into the opaque view; this half only
+        // supplies the camera. No cube, no UI rectangle.
+        static_cast<Dia::Graphics3D::Mesh3DFrameData&>(mFrame).SetCamera(MakeHeightfieldSceneCamera(aspect));
+        // SceneRenderModule only takes the 3D path (and so Canvas3D::ProcessFrame, which gives the opaque view this
+        // camera) when the frame has at least one mesh draw. A zero-scale cube draws nothing.
+        Dia::Graphics3D::Mesh3DDrawCommand none;
+        none.meshId               = Dia::Core::StringCRC("unit_cube");
+        none.materialId           = Dia::Core::StringCRC("default_3d");
+        none.transform            = Dia::Maths::Matrix44::FromScale(0.0f);
+        none.skinningPaletteIndex = 0;
+        none.layer                = 0;
+        mFrame.RequestDrawMesh(none);
+        mRenderOutput.Write(mFrame, Dia::Core::TimeAbsolute::Zero());
+        return;
+    }
+
     // Fixed camera on the cube's front face; the front face is one flat-lit colour so probes inside it are stable.
     Dia::Graphics3D::Camera3D camera;
     camera.SetView(
         Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f),
         Dia::Maths::Vector3D(0.0f, 0.0f,  0.0f),
         Dia::Maths::Vector3D(0.0f, 1.0f,  0.0f));
-    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), static_cast<float>(Cluiche::AppFlow::KernelModule::GetWindowWidth()) / static_cast<float>(Cluiche::AppFlow::KernelModule::GetWindowHeight()), 0.1f, 1000.0f);
+    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
     static_cast<Dia::Graphics3D::Mesh3DFrameData&>(mFrame).SetCamera(camera);
 
     // altLook (set by the render half while the scene present is off): bright ambient, no directional light.
-    const RenderTarget3DResult* look = mResultInput.FetchLatest();
     const bool altLook = look && look->altLook;
 
     Dia::Graphics3D::AmbientLight ambient;

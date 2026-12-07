@@ -13,6 +13,7 @@
 #include "DiaBgfx3D/SceneTargetPresent.h"
 #include "DiaBgfx3D/RenderPipeline.h"
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
+#include "DiaBgfx3D/HeightfieldMesh.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -256,6 +257,16 @@ namespace Dia
                 return false;
             }
             return renderer.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
+        bool Canvas3D::InitHeightfieldMesh(HeightfieldMesh& mesh)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitHeightfieldMesh: canvas is not initialised");
+                return false;
+            }
+            return mesh.InitGpu(GetShaderRoot(), BackendDirName());
         }
 
         void Canvas3D::Init3DPrograms()

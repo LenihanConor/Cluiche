@@ -34,10 +34,14 @@
 
 #include <cstdint>
 
+namespace Dia { namespace Bgfx { class ShaderProgram; } }
+
 namespace Dia
 {
     namespace Bgfx3D
     {
+        class RenderPipeline;
+
         struct HeightfieldParams
         {
             uint32_t chunkVerts = 128;
@@ -112,8 +116,92 @@ namespace Dia
         // (i + 0.5) / texelsPerUnit world units; clamp-to-edge inside the half-texel border.
         // Returns 0 outside [0, texW / texelsPerUnit) x [0, texH / texelsPerUnit) and for
         // null/empty/non-positive-scale/non-finite input.
-        // MUST stay in step with the (future) heightfield.sh vertex sampling.
+        // MUST stay in step with the heightfield.sh vertex sampling (Shaders/3d/heightfield.sh).
         float HeightAt(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit, float x, float y);
+
+        // ---- Displacement CPU reference (mirrors heightfield.sh; unit tested) -----------
+
+        // Displaced z of a vertex: -heightScale * height (negative z is up, see the axis convention).
+        float DisplacedHeight(float heightScale, float height);
+
+        struct HeightfieldPoint
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            float z = 0.0f;
+        };
+
+        // The vertex shader's output position for the vertex at world (x, y):
+        // (x, y, DisplacedHeight(heightScale, HeightAt(...))).
+        HeightfieldPoint DisplacedPosition(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit,
+                                           float heightScale, float x, float y);
+
+        // Unit surface normal facing up (-Z) from central differences one texel either side of
+        // (x, y), as heightfield.sh computes it: normalize(-s * dh/dx, -s * dh/dy, -1). Matches the
+        // shader at least one texel inside the field border (the GPU clamps to the edge texel, HeightAt
+        // returns 0 outside). out[3] is (0, 0, -1) for invalid input.
+        void DisplacedNormal(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit,
+                             float heightScale, float x, float y, float out[3]);
+
+        // ---- Material and uniforms -------------------------------------------------------
+
+        // What Draw needs from a material. The spec's `Material` has no existing type to map to
+        // (MaterialDescriptor targets the mesh pass and its u_model/vertex layout), so this is the
+        // heightfield's own. program == nullptr uses the built-in flat-lit pair (vs/fs_heightfield),
+        // coloured by the fields below. A consumer program must include heightfield.sh in its vertex
+        // shader and use the same uniform names; the fields below are then ignored by Draw except as
+        // far as the consumer's shader reads the same uniforms.
+        struct HeightfieldMaterial
+        {
+            Dia::Bgfx::ShaderProgram* program = nullptr;     // not owned
+            float baseColour[4] = { 0.62f, 0.68f, 0.52f, 1.0f };
+            // Direction TOWARD the light (not normalised; a zero vector means straight up). -Z is up, so
+            // a negative z component lights the up face.
+            float lightDir[3] = { 0.4f, -0.3f, -0.85f };
+            float ambient = 0.35f;                           // flat-lit: ambient + diffuse * max(n . l, 0)
+            float diffuse = 0.65f;
+        };
+
+        // The height texture the vertex shader reads (consumer owned; R32F or any format whose
+        // .r is the height). texelsPerUnit and the size make the sampling match HeightAt exactly.
+        struct HeightfieldHeightSource
+        {
+            uint16_t textureIdx = 0xFFFF;   // bgfx::TextureHandle idx; 0xFFFF = none
+            uint32_t texW = 0;
+            uint32_t texH = 0;
+            float    texelsPerUnit = 0.0f;
+            bool IsValid() const { return textureIdx != 0xFFFF && texW != 0 && texH != 0 && texelsPerUnit > 0.0f; }
+        };
+
+        // The vec4 uniforms of the heightfield shaders (layout documented in heightfield.sh).
+        struct HeightfieldUniformBlock
+        {
+            float params[4];   // heightScale, texelsPerUnit, texW, texH
+            float chunk[4];    // chunk origin x, y, extent x, y
+            float base[4];     // rgba
+            float light[4];    // normalised direction toward the light xyz, ambient
+            float shade[4];    // diffuse, 0, 0, 0
+        };
+
+        // Packs one chunk's draw uniforms. The origin is gridX / gridY * step, extent from the table.
+        HeightfieldUniformBlock BuildHeightfieldUniforms(const HeightfieldChunkTable& table, const HeightfieldChunk& chunk,
+                                                         const HeightfieldHeightSource& source, float heightScale,
+                                                         const HeightfieldMaterial& material);
+
+        // ---- Draw argument handling (CPU) --------------------------------------------------
+
+        enum class HeightfieldDrawCheck : uint8_t
+        {
+            Ok,
+            Empty,          // count == 0: a no-op, not an error
+            NullIds,        // count > 0 with a null id array
+            InvalidChunk    // an id >= table.chunkCount
+        };
+        HeightfieldDrawCheck CheckHeightfieldDraw(const HeightfieldChunkTable& table, const uint32_t* chunkIds, uint32_t count);
+
+        constexpr uint16_t kHeightfieldViewSkip = 0xFFFF;
+        // The pipeline's `opaque` layer view, or kHeightfieldViewSkip when it has none.
+        uint16_t HeightfieldViewForPipeline(const RenderPipeline& pipeline);
 
         class HeightfieldMesh
         {
@@ -126,18 +214,59 @@ namespace Dia
             // Builds the chunk table and the shared GPU buffers (bgfx must be initialised).
             // False on invalid input or GPU failure; the previous build is then kept.
             bool Build(const HeightfieldExtent& extent, const HeightfieldParams& params);
+
+            // Render thread, after bgfx::init: loads the built-in flat-lit programs
+            // <root>/<backend>/3d/vs_heightfield.bin + fs_heightfield.bin and creates the uniforms.
+            // Logs on channel BGFX and returns false on failure (Draw then draws nothing).
+            // Canvas3D::InitHeightfieldMesh supplies the canvas's root and backend.
+            bool InitGpu(const char* cookedShaderRoot, const char* backendSubdir);
+            bool IsGpuReady() const { return mGpuReady; }
+
+            // Releases the buffers, the built-in programs and the uniforms.
             void Shutdown();
+
+            // The consumer's height texture and the per-frame height scale (world units per height
+            // unit; a camera can ease it with zoom). Stores state only.
+            void SetHeightSource(const HeightfieldHeightSource& source) { mSource = source; }
+            void SetHeightScale(float heightScale) { mHeightScale = heightScale; }
+            float HeightScale() const { return mHeightScale; }
+
+            // The bgfx view Draw submits into: HeightfieldViewForPipeline(canvas.GetRenderPipeline()),
+            // the opaque layer. The camera is the opaque view's (Canvas3D sets it from the frame's camera).
+            void SetView(uint16_t viewId) { mViewId = viewId; }
+
+            // One submit per chunk id. Returns the number of chunks submitted. count == 0 is a no-op;
+            // a null array with count > 0 or any id >= ChunkCount() rejects the whole call (warning on
+            // channel BGFX, RejectedDrawCount() incremented, nothing drawn). Also draws nothing, with one
+            // warning, when the GPU is not ready, no built mesh / valid height source / view is set.
+            // drawSkirt is accepted but not drawn yet (skirt is a later task).
+            uint32_t Draw(const uint32_t* chunkIds, uint32_t count, const HeightfieldMaterial& material, bool drawSkirt);
+            uint32_t RejectedDrawCount() const { return mRejectedDraws; }
+            uint32_t LastChunksDrawn() const { return mLastChunksDrawn; }
 
             uint32_t ChunkCount() const { return mTable.chunkCount; }
             const HeightfieldChunkTable& Table() const { return mTable; }
             bool HasGpuBuffers() const { return mVertexHandle != 0xFFFF && mIndexHandle != 0xFFFF; }
 
         private:
+            void ReleaseBuffers();
+
             HeightfieldChunkTable mTable;
             uint16_t mVertexHandle = 0xFFFF;  // bgfx::VertexBufferHandle idx
             uint16_t mIndexHandle = 0xFFFF;   // bgfx::IndexBufferHandle idx
             uint32_t mShapeIndexStart[kHeightfieldShapeCount] = {};
             uint32_t mShapeIndexCount[kHeightfieldShapeCount] = {};
+
+            bool     mGpuReady = false;
+            uint16_t mUniform[5] = { 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF };            // params, chunk, base, light, shade (bgfx uniform idx)
+            uint16_t mSampler = 0xFFFF;
+            Dia::Bgfx::ShaderProgram* mProgram = nullptr;   // owned built-in flat-lit program
+            HeightfieldHeightSource mSource;
+            float    mHeightScale = 1.0f;
+            uint16_t mViewId = kHeightfieldViewSkip;
+            uint32_t mRejectedDraws = 0;
+            uint32_t mLastChunksDrawn = 0;
+            bool     mWarnedNotReady = false;
         };
     } // namespace Bgfx3D
 } // namespace Dia

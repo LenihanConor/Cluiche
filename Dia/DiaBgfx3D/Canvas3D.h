@@ -25,6 +25,7 @@ namespace Dia
         class ShadowRenderer;
         class DebugGeometry3DRenderer;
         class SpriteInstanceRenderer;
+        class HeightfieldMesh;
 
         class Canvas3D : public Dia::Bgfx::Canvas
         {
@@ -47,6 +48,9 @@ namespace Dia
             // Render thread, after the canvas is initialised: runs renderer.InitGpu with this canvas's
             // cooked shader root and backend. False (and a log) on failure.
             bool InitSpriteRenderer(SpriteInstanceRenderer& renderer);
+
+            // Same for the heightfield's built-in flat-lit programs (vs/fs_heightfield).
+            bool InitHeightfieldMesh(HeightfieldMesh& mesh);
 
             MaterialRegistry* GetMaterialRegistry();
             MeshGpuCache*     GetMeshGpuCache();

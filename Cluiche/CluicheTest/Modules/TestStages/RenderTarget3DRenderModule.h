@@ -6,12 +6,13 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaGraphics/Interface/ICanvas.h>
 #include "Modules/TestStages/RenderTarget3DResult.h"
+#include <DiaBgfx3D/HeightfieldMesh.h>
 #include <DiaBgfx3D/SpriteAtlas.h>
 #include <DiaBgfx3D/SpriteInstanceRenderer.h>
 #include <cstdint>
 #include <vector>
 
-namespace Dia { namespace Bgfx { class RenderTarget; } }
+namespace Dia { namespace Bgfx { class RenderTarget; class BgfxTextureHandle; } }
 namespace Dia { namespace Bgfx3D { class Canvas3D; } }
 
 namespace CluicheTest {
@@ -43,7 +44,7 @@ private:
     enum class Phase : uint32_t
     {
         WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
-        PassBase, PassOn, PassHalf, PassOff, Sprites, Done
+        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };
@@ -59,6 +60,11 @@ private:
     void   EvaluateSpriteScene(SprScene s);
     void   DrawSprites();
     void   AddProbe(const char* name, int x, int y);
+
+    // Heightfield Mesh (Feature E task 2): a procedural height texture, 3 x 3 chunks, default flat-lit material.
+    bool   BeginHeightfield();
+    void   DrawHeightfield();
+    void   EvaluateHeightfield();
     void   SetSprites(Dia::Bgfx3D::SpriteLayer layer, const Dia::Bgfx3D::SpriteInstance* inst, unsigned count);
     float  Ppu(float distance) const;
     Dia::Bgfx3D::SpriteInstance MakeSprite(float screenX, float footScreenY, float z, float sizePx, uint16_t cell,
@@ -104,6 +110,15 @@ private:
     std::vector<uint8_t>            mRoiB1, mRoiE1R, mRoiE1X;  // ROI snapshots kept between scenes
     uint32_t                        mADrawCalls = 0, mAInstances = 0, mCDrawCalls = 0, mCInstances = 0, mJDrawCalls = 0, mJInstances = 0;
     uint32_t                        mSilhouetteMismatch = 0xFFFFFFFFu, mRigidMaxDelta = 0xFFFFFFFFu, mFlexDiffPixels = 0;
+    Dia::Bgfx3D::HeightfieldMesh        mHf;
+    Dia::Bgfx::BgfxTextureHandle*       mHfTexture = nullptr;   // owned
+    std::vector<float>                  mHfHeights;             // CPU copy of the height texture (HeightAt twin)
+    uint32_t                            mHfTexW = 0, mHfTexH = 0;
+    bool                                mHfReady = false;
+    unsigned                            mHfStage = 0;           // 0 = settle, 1 = wait for the read
+    // Results (written to the probes file for the pytest).
+    uint32_t mHfChunks = 0, mHfDrawn = 0, mHfInteriorPoints = 0, mHfInteriorClear = 0;
+    uint32_t mHfBorderPairs = 0, mHfBorderClear = 0, mHfBorderMaxDiff = 0, mHfInteriorPairs = 0, mHfInteriorMaxDiff = 0;
     RenderTarget3DResult            mResult;
 };
 

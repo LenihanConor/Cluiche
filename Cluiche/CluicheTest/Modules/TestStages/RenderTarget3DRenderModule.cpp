@@ -3,6 +3,7 @@
 #include "Modules/KernelModule.h"
 #include <DiaApplicationFlow/Application.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
+#include <DiaBgfx/Resources/BgfxTextureHandle.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/RenderPipeline.h>
@@ -117,7 +118,7 @@ RenderTarget3DRenderModule::RenderTarget3DRenderModule(const Dia::Core::StringCR
     : RenderModule(instanceId)
 {}
 
-RenderTarget3DRenderModule::~RenderTarget3DRenderModule() { delete mTarget; }
+RenderTarget3DRenderModule::~RenderTarget3DRenderModule() { delete mTarget; delete mHfTexture; }
 
 RenderTarget3DRenderModule::Rgba RenderTarget3DRenderModule::Pixel(const std::vector<uint8_t>& buf, int x, int y) const
 {
@@ -157,9 +158,12 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     ++mPhaseTicks;
     // Every tick (not only on completion) so the stage sees altLook / phase changes.
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
+    mResult.heightfieldScene = (mPhase == Phase::Heightfield);
     Publish();
     if (mPhase == Phase::Sprites)
         DrawSprites();
+    if (mPhase == Phase::Heightfield)
+        DrawHeightfield();
 
     auto failCheck = [this](const char* what)
     {
@@ -439,7 +443,44 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         mSprStage = 0;
         mPhaseTicks = 0;
         if (mSprIndex >= static_cast<unsigned>(SprScene::Count))
-            FinishRun();
+        {
+            // Heightfield Mesh scene follows the sprite scenes (the sprites are no longer drawn).
+            mSpritesReady = false;
+            if (!BeginHeightfield())
+            {
+                failCheck("heightfield: GPU setup failed");
+                FinishRun();
+                return;
+            }
+            mPhase = Phase::Heightfield;
+            mPhaseTicks = 0;
+            mHfStage = 0;
+        }
+        return;
+    }
+    case Phase::Heightfield:
+    {
+        if (mHfStage == 0)
+        {
+            if (mPhaseTicks < kSettleTicks + 1)
+                return;
+            mReadBuf.assign(static_cast<size_t>(mStartW) * mStartH * 4u, 0);
+            mTicket = mTarget->ReadColour(mReadBuf.data(), mReadBuf.size());
+            if (mTicket == 0) { failCheck("heightfield: ReadColour returned 0"); FinishRun(); return; }
+            DIA_CAPTURE("RT3D_hf", "heightfield");
+            mHfStage = 1;
+            mPhaseTicks = 0;
+            return;
+        }
+        if (!mTarget->IsReadReady(mTicket))
+        {
+            if (mPhaseTicks > kReadTimeout) { failCheck("heightfield: read never became ready"); FinishRun(); }
+            return;
+        }
+        if (mPhaseTicks < kCaptureTicks)
+            return;   // let the backbuffer capture finish
+        EvaluateHeightfield();
+        FinishRun();
         return;
     }
     case Phase::Done:
@@ -460,6 +501,7 @@ void RenderTarget3DRenderModule::FinishRun()
         mDecalSwapped = false;
     }
     mSprTopDown = false;
+    mResult.heightfieldScene = false;   // Publish() below must not leave the sim on the heightfield camera
     WriteProbes();
     mResult.finished = true;
     DIA_LOG_INFO("CluicheTest",
@@ -917,6 +959,143 @@ void RenderTarget3DRenderModule::EvaluateSpriteScene(SprScene s)
     }
 }
 
+bool RenderTarget3DRenderModule::BeginHeightfield()
+{
+    using namespace Dia::Bgfx3D;
+    if (!mCanvas3D->InitHeightfieldMesh(mHf))
+        return false;
+
+    HeightfieldParams params;
+    params.chunkVerts = kHfChunkVerts;
+    params.vertsPerUnit = kHfVertsPerUnit;
+    if (!mHf.Build(HeightfieldExtent{ kHfExtentX, kHfExtentY }, params))
+        return false;
+    mHfChunks = mHf.ChunkCount();
+
+    // Procedural heights (texels): an x ramp, a central bump and a ridge pattern that crosses every chunk border.
+    mHfTexW = static_cast<uint32_t>(kHfExtentX * kHfTexelsPerUnit);
+    mHfTexH = static_cast<uint32_t>(kHfExtentY * kHfTexelsPerUnit);
+    mHfHeights.assign(static_cast<size_t>(mHfTexW) * mHfTexH, 0.0f);
+    for (uint32_t j = 0; j < mHfTexH; ++j)
+    {
+        for (uint32_t i = 0; i < mHfTexW; ++i)
+        {
+            const float dx = static_cast<float>(i) - static_cast<float>(mHfTexW) * 0.5f;
+            const float dy = static_cast<float>(j) - static_cast<float>(mHfTexH) * 0.5f;
+            const float bump = 3.0f * std::exp(-(dx * dx + dy * dy) / (2.0f * 36.0f));
+            const float ridge = 0.5f * std::sin(0.35f * static_cast<float>(i)) * std::cos(0.35f * static_cast<float>(j));
+            mHfHeights[static_cast<size_t>(j) * mHfTexW + i] = 0.05f * static_cast<float>(i) + bump + ridge;
+        }
+    }
+    mHfTexture = new Dia::Bgfx::BgfxTextureHandle(Dia::Core::StringCRC("RT3D_heightfield"));
+    if (!mHfTexture->CreateDynamic(mHfTexW, mHfTexH, Dia::Bgfx::TextureFormat::R32F)
+        || !mHfTexture->Update(0, 0, mHfTexW, mHfTexH, mHfHeights.data(), mHfHeights.size() * sizeof(float)))
+        return false;
+
+    HeightfieldHeightSource src;
+    src.textureIdx = mHfTexture->GetBgfxHandleIdx();
+    src.texW = mHfTexW;
+    src.texH = mHfTexH;
+    src.texelsPerUnit = kHfTexelsPerUnit;
+    mHf.SetHeightSource(src);
+    mHf.SetHeightScale(kHfHeightScale);
+    mCanvas3D->GetRenderPipeline().SetDefault();
+    mHfReady = true;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D: heightfield ready (%u chunks, texture %ux%u)", mHfChunks, mHfTexW, mHfTexH);
+    return true;
+}
+
+void RenderTarget3DRenderModule::DrawHeightfield()
+{
+    using namespace Dia::Bgfx3D;
+    if (!mHfReady)
+        return;
+    uint32_t ids[kMaxHeightfieldChunks];
+    const uint32_t n = mHf.ChunkCount();
+    for (uint32_t k = 0; k < n; ++k) ids[k] = k;
+    mHf.SetView(HeightfieldViewForPipeline(mCanvas3D->GetRenderPipeline()));
+    HeightfieldMaterial material;                 // the default flat-lit material, with a base colour that is not grey
+    material.baseColour[0] = 0.9f; material.baseColour[1] = 0.55f; material.baseColour[2] = 0.2f;
+    mHfDrawn = mHf.Draw(ids, n, material, true);
+}
+
+void RenderTarget3DRenderModule::EvaluateHeightfield()
+{
+    using namespace Dia::Bgfx3D;
+    const float w = static_cast<float>(mStartW), h = static_cast<float>(mStartH);
+    const Dia::Graphics3D::Camera3D cam = MakeHeightfieldSceneCamera(w / h);
+    auto pixelAtCentre = [&](const Dia::Graphics3D::Camera3D&, float ww, float hh) { return Pixel(mReadBuf, static_cast<int>(ww * 0.5f), static_cast<int>(hh * 0.5f)); };
+    const Rgba clear = Pixel(mReadBuf, mStartW - kClearProbeDx, mStartH / 2);
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D heightfield: clear(%u,%u,%u) chunks=%u drawn=%u", clear.r, clear.g, clear.b, mHfChunks, mHfDrawn);
+    {
+        const Rgba mid = pixelAtCentre(cam, w, h);
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D heightfield: screen centre(%u,%u,%u) corner(%u,%u,%u)", mid.r, mid.g, mid.b,
+            Pixel(mReadBuf, 4, 4).r, Pixel(mReadBuf, 4, 4).g, Pixel(mReadBuf, 4, 4).b);
+    }
+
+    auto pixelAt = [&](float x, float y) {
+        const HeightfieldPoint p = DisplacedPosition(mHfHeights.data(), mHfTexW, mHfTexH, kHfTexelsPerUnit, kHfHeightScale, x, y);
+        float sx = 0.0f, sy = 0.0f;
+        ProjectToScreen(cam, p.x, p.y, p.z, w, h, sx, sy);
+        return Pixel(mReadBuf, static_cast<int>(sx + 0.5f), static_cast<int>(sy + 0.5f));
+    };
+    auto isClear = [&](const Rgba& p) { return Near(p, clear, 8); };
+    auto maxDelta = [](const Rgba& a, const Rgba& b) {
+        int d = std::abs(int(a.r) - int(b.r));
+        if (std::abs(int(a.g) - int(b.g)) > d) d = std::abs(int(a.g) - int(b.g));
+        if (std::abs(int(a.b) - int(b.b)) > d) d = std::abs(int(a.b) - int(b.b));
+        return static_cast<uint32_t>(d);
+    };
+
+    // Holes: a grid of points well inside the field must all be covered.
+    mHfInteriorPoints = mHfInteriorClear = 0;
+    for (float y = 1.5f; y < kHfExtentY - 0.5f; y += 3.0f)
+        for (float x = 1.5f; x < kHfExtentX - 0.5f; x += 3.0f)
+        {
+            ++mHfInteriorPoints;
+            if (isClear(pixelAt(x, y))) ++mHfInteriorClear;
+        }
+
+    // Cracks: pairs of points either side of each chunk border (vertical borders x = 8, 16; horizontal y = 8, 16),
+    // and the same pairs inside chunks (mid-chunk lines) as the baseline for shading change over the same distance.
+    constexpr float kEps = 0.12f, kStep = 0.25f;
+    mHfBorderPairs = mHfBorderClear = mHfBorderMaxDiff = 0;
+    mHfInteriorPairs = mHfInteriorMaxDiff = 0;
+    auto samplePair = [&](float x0, float y0, bool vertical, bool border) {
+        const float dx = vertical ? kEps : 0.0f, dy = vertical ? 0.0f : kEps;
+        const Rgba a = pixelAt(x0 - dx, y0 - dy), b = pixelAt(x0 + dx, y0 + dy), m = pixelAt(x0, y0);
+        const uint32_t d = maxDelta(a, b);
+        if (border)
+        {
+            ++mHfBorderPairs;
+            if (isClear(a) || isClear(b) || isClear(m)) ++mHfBorderClear;
+            if (d > mHfBorderMaxDiff) mHfBorderMaxDiff = d;
+        }
+        else
+        {
+            ++mHfInteriorPairs;
+            if (d > mHfInteriorMaxDiff) mHfInteriorMaxDiff = d;
+        }
+    };
+    const float vx[2][2] = { { 8.0f, 4.0f }, { 16.0f, 12.0f } };   // { border, mid-chunk } x positions
+    for (int k = 0; k < 2; ++k)
+        for (float y = 1.0f; y < kHfExtentY - 1.0f; y += kStep)
+        {
+            samplePair(vx[k][0], y, true, true);
+            samplePair(vx[k][1], y, true, false);
+        }
+    const float hy[2][2] = { { 8.0f, 4.0f }, { 16.0f, 12.0f } };
+    for (int k = 0; k < 2; ++k)
+        for (float x = 1.0f; x < kHfExtentX - 1.0f; x += kStep)
+        {
+            samplePair(x, hy[k][0], false, true);
+            samplePair(x, hy[k][1], false, false);
+        }
+    DIA_LOG_INFO("CluicheTest",
+        "RenderTarget3D heightfield: interior %u pts clear=%u; border %u pairs clear=%u maxDiff=%u; interior %u pairs maxDiff=%u",
+        mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff, mHfInteriorPairs, mHfInteriorMaxDiff);
+}
+
 void RenderTarget3DRenderModule::AddProbe(const char* name, int x, int y)
 {
     SprProbe p = {};
@@ -953,13 +1132,20 @@ void RenderTarget3DRenderModule::WriteProbes() const
     for (size_t i = 0; i < mProbes.size(); ++i)
         fprintf(f, "%s\n    \"%s\": [%d, %d, %u, %u, %u]", i ? "," : "", mProbes[i].name, mProbes[i].x, mProbes[i].y,
             mProbes[i].c.r, mProbes[i].c.g, mProbes[i].c.b);
-    fprintf(f, "\n  }\n}\n");
+    fprintf(f, "\n  },\n  \"heightfield\": {\"chunks\": %u, \"drawn\": %u, \"interior_points\": %u, \"interior_clear\": %u, "
+               "\"border_pairs\": %u, \"border_clear\": %u, \"border_max_diff\": %u, \"interior_pairs\": %u, \"interior_max_diff\": %u}\n}\n",
+        mHfChunks, mHfDrawn, mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff,
+        mHfInteriorPairs, mHfInteriorMaxDiff);
     fclose(f);
 }
 
 void RenderTarget3DRenderModule::Teardown()
 {
     mSpritesReady = false;
+    mHfReady = false;
+    mHf.Shutdown();
+    delete mHfTexture;
+    mHfTexture = nullptr;
     mSprites.Shutdown();
     mAtlas.Shutdown();
     if (mCanvas3D)
