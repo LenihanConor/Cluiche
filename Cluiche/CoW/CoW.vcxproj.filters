@@ -79,6 +79,9 @@
     <Filter Include="Shared\Weather\WeatherTestbed\Testing">
       <UniqueIdentifier>{24490c10-effa-431f-bc54-ea4b9641d362}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ModulesHexWorldAssetBundle">
+      <UniqueIdentifier>{2e00fdfc-80f8-4476-86af-dba10a598012}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -294,6 +297,9 @@
     </ClCompile>
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp">
       <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp">
+      <Filter>ModulesHexWorldAssetBundle</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -611,6 +617,9 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\FakeBundleLoader.h">
       <Filter>Shared\Weather\WeatherTestbed\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.h">
+      <Filter>ModulesHexWorldAssetBundle</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

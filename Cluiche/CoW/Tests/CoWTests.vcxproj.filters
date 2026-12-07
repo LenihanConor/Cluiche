@@ -151,6 +151,9 @@
     <ClInclude Include="..\Modules\History\HistoryDriverModule.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
     <ClInclude Include="Weather\WeatherCheckRows.h">
       <Filter>Weather</Filter>
     </ClInclude>
@@ -191,6 +194,12 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="TestSaveLoadIntegration.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleModule.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="F2\TestF2TestRunnerModule.cpp">
