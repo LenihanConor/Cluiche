@@ -1174,5 +1174,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsMetrics.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
