@@ -114,6 +114,10 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\Pure\CatalogueFile.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\SourceWriter.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\SaveCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -249,6 +253,10 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Pure\CatalogueFile.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\SourceWriter.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\SaveCommands.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

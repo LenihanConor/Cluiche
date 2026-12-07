@@ -361,6 +361,18 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\Pure\CatalogueFile.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\SourceWriter.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\SaveCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -760,6 +772,18 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Pure\CatalogueFile.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Pure\DiagameEditor.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\SourceWriter.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\SaveCommands.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>

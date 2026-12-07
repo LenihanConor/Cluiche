@@ -496,6 +496,11 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorLoaderIntegration.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorEdges.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsScaffold.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\Pure\CatalogueFile.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\Pure\DiagameEditor.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SourceWriter.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCommands.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

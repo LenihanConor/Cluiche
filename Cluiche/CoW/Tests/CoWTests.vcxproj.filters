@@ -1087,5 +1087,20 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorEdges.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsScaffold.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\Pure\CatalogueFile.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\Pure\DiagameEditor.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SourceWriter.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCommands.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
