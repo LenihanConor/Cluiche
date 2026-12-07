@@ -65,6 +65,16 @@ public:
     // "custom" while any kind has a pack loaded, otherwise empty.
     std::string StatusText() const;
 
+    // The participant's current Capture() (= ParameterFile::ToJson(Diff)). False with error when there is no participant
+    // or Capture throws.
+    bool Capture(PackKind kind, Json::Value& out, std::string& error) const;
+    // After a successful save: the saved id becomes the loaded pack and `capture` the applied baseline (not unsaved).
+    void MarkSaved(PackKind kind, const std::string& id, const Json::Value& capture);
+    // Capture() recorded right after the loaded pack (or defaults) was applied or saved; the baseline for unsaved detection.
+    const Json::Value& AppliedCapture(PackKind kind) const { return mApplied[static_cast<size_t>(kind)]; }
+    // `basedOn` of the loaded pack file (empty when none or absent); differs from the live basedOn when the pack is stale.
+    const std::string& LoadedBasedOn(PackKind kind) const { return mLoadedBasedOn[static_cast<size_t>(kind)]; }
+
 private:
     Dia::Core::StringCRC KindCrc(PackKind kind) const;
     Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* Participant(PackKind kind) const;
@@ -72,7 +82,11 @@ private:
     void Log(BundleLogLevel level, const std::string& text) const;
 
     PackManagerSeams mSeams;
+    void RecordApplied(PackKind kind, const std::string& loadedBasedOn);
+
     std::string mCurrent[kPackKindCount];
+    Json::Value mApplied[kPackKindCount];
+    std::string mLoadedBasedOn[kPackKindCount];
 };
 
 } // namespace CoW

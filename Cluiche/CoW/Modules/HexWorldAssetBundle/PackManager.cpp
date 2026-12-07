@@ -119,6 +119,42 @@ bool PackManager::ApplyDoc(PackKind kind, const Json::Value& doc, const char* wh
     return true;
 }
 
+bool PackManager::Capture(PackKind kind, Json::Value& out, std::string& error) const
+{
+    IWorldAssetParticipant* participant = Participant(kind);
+    if (!participant)
+    {
+        error = std::string("no participant for ") + kPackKindTable[static_cast<size_t>(kind)].name;
+        return false;
+    }
+    try
+    {
+        out = participant->Capture();
+    }
+    catch (const std::exception& e)
+    {
+        error = std::string(kPackKindTable[static_cast<size_t>(kind)].name) + " capture failed: " + e.what();
+        return false;
+    }
+    return true;
+}
+
+void PackManager::RecordApplied(PackKind kind, const std::string& loadedBasedOn)
+{
+    Json::Value capture;
+    std::string ignored;
+    if (!Capture(kind, capture, ignored)) capture = Json::Value();
+    mApplied[static_cast<size_t>(kind)] = capture;
+    mLoadedBasedOn[static_cast<size_t>(kind)] = loadedBasedOn;
+}
+
+void PackManager::MarkSaved(PackKind kind, const std::string& id, const Json::Value& capture)
+{
+    mCurrent[static_cast<size_t>(kind)] = id;
+    mApplied[static_cast<size_t>(kind)] = capture;
+    mLoadedBasedOn[static_cast<size_t>(kind)] = capture.isObject() && capture["basedOn"].isString() ? capture["basedOn"].asString() : std::string();
+}
+
 bool PackManager::Load(PackKind kind, const std::string& id, std::string& error)
 {
     const PackKindInfo& info = kPackKindTable[static_cast<size_t>(kind)];
@@ -161,6 +197,7 @@ bool PackManager::Load(PackKind kind, const std::string& id, std::string& error)
     }
     if (!ApplyDoc(kind, doc, "pack", error)) return false;
     mCurrent[static_cast<size_t>(kind)] = id;
+    RecordApplied(kind, doc["basedOn"].isString() ? doc["basedOn"].asString() : std::string());
     Log(BundleLogLevel::Info, std::string(info.name) + " pack loaded: " + id);
     return true;
 }
@@ -172,6 +209,7 @@ bool PackManager::Clear(PackKind kind, std::string& error)
     Dia::Attribute::WriteEnvelope(empty, PackKindRow(kind).formatId, mSeams.kinds.packVersion);
     if (!ApplyDoc(kind, empty, "defaults", error)) return false;
     mCurrent[static_cast<size_t>(kind)].clear();
+    RecordApplied(kind, std::string());
     Log(BundleLogLevel::Info, std::string(info.name) + " pack cleared: defaults applied");
     return true;
 }

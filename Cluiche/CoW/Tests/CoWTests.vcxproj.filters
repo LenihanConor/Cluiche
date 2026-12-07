@@ -1126,5 +1126,11 @@
     <ClCompile Include="HexWorldAssetBundle\TestDiagameEditor.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\PackSaver.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestPackSaveAs.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

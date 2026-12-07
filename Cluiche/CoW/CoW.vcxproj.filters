@@ -376,6 +376,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\SaveCoordinator.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\PackSaver.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -790,6 +793,9 @@
       <Filter>CoW</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\SaveCoordinator.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\PackSaver.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>
