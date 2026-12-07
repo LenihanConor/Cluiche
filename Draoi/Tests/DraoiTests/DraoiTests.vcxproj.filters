@@ -129,5 +129,6 @@
     <ClCompile Include="TestFakeParticipant.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
+    <ClCompile Include="TestWorldContentHash.cpp" />
   </ItemGroup>
 </Project>
