@@ -23,6 +23,7 @@
 #include "DiaBgfx3D/SpriteAtlas.h"
 #include "DiaBgfx3D/SpriteInstance.h"
 
+namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
 namespace Dia { namespace Maths { class Matrix44; } }
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
@@ -118,6 +119,10 @@ namespace Dia
         // True when any palette-table instance has an index >= entryCount (or entryCount is 0).
         bool PaletteScanInvalid(const PaletteIndexScan& scan, uint32_t entryCount);
 
+        // Writes a Draw's counters to the two sprite gauges (either may be null). Pure CPU, unit tested.
+        void PublishSpriteMetrics(Dia::Observation::Metric::Gauge* spritesDrawn, Dia::Observation::Metric::Gauge* spriteDraws,
+                                  const DrawCounters& counters);
+
         // ---- Renderer -------------------------------------------------------------------
 
         class SpriteInstanceRenderer
@@ -187,9 +192,19 @@ namespace Dia
                       const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds,
                       const SwayParams* sway = nullptr);
 
-            // Counters of the last Draw (published as metrics by a later task).
+            // Counters of the last Draw (also published as the gauges below).
             uint32_t LastDrawCalls() const { return mCounters.drawCalls; }
             uint32_t LastInstancesDrawn() const { return mCounters.instancesDrawn; }
+
+            // Observability (AC 13): gauges bgfx.sprites_drawn (instances drawn by the last Draw) and
+            // bgfx.sprite_draws (draw calls of the last Draw). The application registers them and passes
+            // them in (same pattern as Canvas3D::SetMetrics); null disables a gauge. Draw publishes after
+            // every call, including the no-GPU / invalid-atlas early-outs (then both are 0).
+            void SetMetrics(Dia::Observation::Metric::Gauge* spritesDrawn, Dia::Observation::Metric::Gauge* spriteDraws)
+            {
+                mMetricSpritesDrawn = spritesDrawn;
+                mMetricSpriteDraws = spriteDraws;
+            }
 
             // Draw clamps style and sway into their sidecar ranges (SpriteStyleLimits.h; NaN becomes the
             // default) and logs one warning per field set until the values are back in range. These count
@@ -202,6 +217,9 @@ namespace Dia
             const InstanceBuffer& Buffer(SpriteLayer layer) const { return mBuffers[static_cast<uint32_t>(layer)]; }
 
             void EndFrame();
+
+            Dia::Observation::Metric::Gauge* mMetricSpritesDrawn = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricSpriteDraws = nullptr;
 
             InstanceBuffer mBuffers[kSpriteLayerCount];
             uint32_t       mMaxIndex[kSpriteLayerCount] = {};   // largest atlasIndex of each static set

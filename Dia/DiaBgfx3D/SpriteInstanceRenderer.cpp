@@ -6,6 +6,8 @@
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Matrix/Matrix44.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/Gauge.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
 
 namespace Dia
@@ -311,8 +313,16 @@ namespace Dia
             return Buffer(layer).DynamicCount();
         }
 
+        void PublishSpriteMetrics(Dia::Observation::Metric::Gauge* spritesDrawn, Dia::Observation::Metric::Gauge* spriteDraws,
+                                  const DrawCounters& counters)
+        {
+            if (spritesDrawn != nullptr) spritesDrawn->Set(static_cast<double>(counters.instancesDrawn));
+            if (spriteDraws != nullptr)  spriteDraws->Set(static_cast<double>(counters.drawCalls));
+        }
+
         void SpriteInstanceRenderer::EndFrame()
         {
+            PublishSpriteMetrics(mMetricSpritesDrawn, mMetricSpriteDraws, mCounters);
             for (uint32_t i = 0; i < kSpriteLayerCount; ++i)
             {
                 mBuffers[i].BeginFrame(); // drops this frame's transient set, re-arms its warning
@@ -389,6 +399,11 @@ namespace Dia
                 InstanceBuffer& buf = Buffer(layer);
                 if (buf.StaticCount() == 0 && buf.DynamicCount() == 0)
                     continue;
+
+                // One zone per layer submit loop (AC 13): bgfx.sprites.cutout / .decal / .translucent.
+                const char* zoneName = layer == SpriteLayer::Cutout ? "bgfx.sprites.cutout"
+                                     : layer == SpriteLayer::Decal  ? "bgfx.sprites.decal" : "bgfx.sprites.translucent";
+                DIA_PROFILE_SCOPE_NAMED(layerZone, zoneName, Dia::Observation::Profile::Category::kDiaGraphics);
 
                 if (buf.StaticCount() != 0 && mMaxIndex[li] >= cellCount && !mWarnedBadIndex[li])
                 {

@@ -445,3 +445,45 @@ TEST(SpriteDraw, ViewForUnknownLayerIsSkip)
     EXPECT_EQ(kSpriteViewSkip, SpriteViewForLayer(p, Dia::Core::StringCRC("nonexistent")));
     EXPECT_NE(kSpriteViewSkip, SpriteViewForLayer(p, Dia::Core::StringCRC("decal")));
 }
+
+// ---- Observability (AC 13) ----
+
+#include <DiaObservation/Metric/Gauge.h>
+
+TEST(SpriteMetrics, PublishWritesInstancesAndDrawCalls)
+{
+    Dia::Observation::Metric::Gauge drawn, draws;
+    DrawCounters c;
+    c.drawCalls = 3;
+    c.instancesDrawn = 1234;
+    PublishSpriteMetrics(&drawn, &draws, c);
+    EXPECT_DOUBLE_EQ(1234.0, drawn.Value());
+    EXPECT_DOUBLE_EQ(3.0, draws.Value());
+}
+
+TEST(SpriteMetrics, PublishToleratesNullGauges)
+{
+    Dia::Observation::Metric::Gauge drawn;
+    DrawCounters c;
+    c.instancesDrawn = 7;
+    PublishSpriteMetrics(&drawn, nullptr, c);
+    EXPECT_DOUBLE_EQ(7.0, drawn.Value());
+    PublishSpriteMetrics(nullptr, nullptr, c); // must not crash
+}
+
+TEST(SpriteMetrics, DrawWithoutGpuPublishesZeros)
+{
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    Dia::Observation::Metric::Gauge drawn, draws;
+    drawn.Set(5.0);
+    draws.Set(9.0);
+    r.SetMetrics(&drawn, &draws);
+
+    Dia::Graphics3D::Camera3D camera;
+    SpriteAtlas atlas;
+    r.Draw(SpriteDrawViews(), camera, atlas, SpriteStyle(), 0.0f);
+    EXPECT_DOUBLE_EQ(0.0, drawn.Value());
+    EXPECT_DOUBLE_EQ(0.0, draws.Value());
+    EXPECT_EQ(0u, r.LastInstancesDrawn());
+}
