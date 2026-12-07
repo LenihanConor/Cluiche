@@ -5,9 +5,9 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 11 | Shared `InstanceBuffer` helper (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) | RED-GREEN: AC 2, 3, 11 (CPU-side limits/counters) | Done | sonnet | 14 tests; 62 pass (2 shards); deps+arch clean. FINDING: bgfx instance stride must be a multiple of 16, so 36 B SpriteInstance does not fit; GPU paths compile-only |
-| 1 | `SpriteInstance`, layouts, limits, static buffer (on `InstanceBuffer`) | RED-GREEN: AC 1, 2 | Pending | sonnet |  |
-| 2 | `SpriteAtlas` load + mip chain | RED-GREEN: AC 4, 12 | Pending | sonnet |  |
+| 11 | Shared `InstanceBuffer` helper (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) | RED-GREEN: AC 2, 3, 11 (CPU-side limits/counters) | Done | sonnet | 14 tests; 62 pass (2 shards); deps+arch clean. FINDING: bgfx instance stride must be a multiple of 16, so SpriteInstance padded to 48 B (spec RDQ 5); GPU paths compile-only |
+| 1 | `SpriteInstance`, layouts, limits, static buffer (on `InstanceBuffer`) | RED-GREEN: AC 1, 2 | Done | sonnet | 7 tests; 21 pass (2 shards); deps+arch clean; SpriteInstance 48 B; count 0 clears and returns true; GPU upload compile-only |
+| 2 | `SpriteAtlas` load + mip chain | RED-GREEN: AC 4, 12 | Done | sonnet | 14 tests; 21 pass (2 shards); deps+arch clean; stb_image reused (added bimg/3rdparty/stb include dir); UV origin top-left; LoadFromPng GPU path compile-only; first RED lost to build collisions (one real RED seen) |
 | 3 | Shaders: billboard, palette decode, sway; cook entries | RED-GREEN: AC 5, 6, 7, 10 | Pending | sonnet | GPU: E2E vs capture |
 | 4 | Renderer: cutout and translucent layers, depth state | RED-GREEN: AC 8, 9 | Pending | sonnet | GPU: E2E |
 | 5 | Dynamic instances (transient buffer) | AC 3, 11 | Pending | sonnet |  |
