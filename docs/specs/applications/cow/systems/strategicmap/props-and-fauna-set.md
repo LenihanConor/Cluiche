@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/props.js` (`PROP_SVG`, `PROP_PAL`, `BIOME_PROPS`, `propColours`), the prop sheet in `lookdev/index.html`
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: palette-table recolour, linear atlas). Drafted 2026-11-20 from the approved prototype. The `map_props` DiaCLI handler still needs its AD-001 sign-off before build.
+`Approved` (2026-11-24, user, after spec review: palette-table recolour, linear atlas). Drafted 2026-11-20 from the approved prototype. AD-001 sign-off for the `map_props` DiaCLI handler and the `resvg` check in `dia env` given 2026-12-07 (user).
 
 ## Summary
 
@@ -104,12 +104,12 @@ Sprites reference `atlas.json` names; prop sets are referenced from Feature 1's 
 | AESTHETIC (GDD) | No human structures, no text on the map | No such sprites; validator forbids text |
 | AD-002 | Four-tier | The sprite contract and loader are Dia (DiaBgfx3D); sprites and rules are CoW |
 | Feedback: use existing packages first | Extend the asset pipeline handlers | A new handler beside `mesh3d.py`/`texture.py`; no new package |
-| AD-001 | DiaCLI changes need sign-off | **The `map_props` handler is a DiaCLI change: sign-off required** |
+| AD-001 | DiaCLI changes need sign-off | The `map_props` handler is a DiaCLI change: **signed off 2026-12-07 (user)** |
 
 ## Open Design Questions
 
 1. **SVG authoring quality.** Claude-written SVG can be crude (the prototype's hills read as hay mounds). The set is judged at the contact sheet. If trees look weak, the asset forge's Gemini route for specific sprites is the planned upgrade, using the same mask contract.
-2. **Rasteriser choice.** resvg (a single Rust binary) is easy to install and deterministic. Inkscape's CLI is heavier. Confirm resvg with `dia env`.
+2. **Rasteriser choice.** resvg (a single Rust binary) is easy to install and deterministic. Inkscape's CLI is heavier. **Decided 2026-12-07 (user): resvg**, checked by `dia env verify`.
 3. **Atlas size and extension.** 4 × 4 cells of 128 px is 512 × 512 (small). Adding sprites is cheap; the grid grows by rows.
 
 ## Tasks

@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (input handlers, `camFor`, state, UI spec), `lookdev/README.md`
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: capture and boil clock, height-scale factor, bake and relief tuning, render-thread commands). Drafted 2026-11-20 from the approved prototype. ODQ 4 to 7 (snapshot size spike, selection routing, markers, the `CellFieldRegistry` CPU tap) are implementation-time questions, not blockers for the first map.
+`Approved` (2026-11-24, user, after spec review: capture and boil clock, height-scale factor, bake and relief tuning, render-thread commands). Drafted 2026-11-20 from the approved prototype. ODQ 4 to 7 (snapshot size spike, selection routing, markers, the `CellFieldRegistry` CPU tap) are implementation-time questions, not blockers for the first map. AD-001 sign-off for the `CellFieldRegistry` CPU tap given 2026-12-07 (user).
 
 ### Amendment 2026-11-23: layer split (user)
 
