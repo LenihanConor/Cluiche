@@ -1102,5 +1102,8 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\SaveCommands.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsIds.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
