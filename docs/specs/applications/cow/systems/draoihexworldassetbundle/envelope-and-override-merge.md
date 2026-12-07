@@ -216,6 +216,10 @@ These settle open points raised while amending. Each item supersedes contradicti
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Pure logic, but now a Dia edit: needs the parent's Open Design Question 4 answered and AD-001 sign-off before it starts.
+**Status:** Done
+
+**Plan:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.plan.md
+
+**Approval history:** `Approved` 2026-10-20. Built 2026-12-07 in `Dia/DiaAttribute/` (placement and AD-001 signed off by the user): `CheckEnvelope`, `EnvelopeLoads`, `WriteEnvelope`, `SerialiseStable`. Not built, by user decision 2026-12-07: `PackFile.*` and `ParsePack`/`BuildPack` (superseded by `ParameterFile::ApplyPack` and `ToJson(Diff)`), `EvaluateStale` and the pack-path helper (`ApplyPack` already checks `basedOn`; no C++ caller), and `OverrideMerge` (`Resolve`, `Diff`, `ValidateDefaults`, `LogMergeReport`; no non-parameter pack consumer in v1). ACs 3 to 13 are therefore superseded or dropped; ACs 1, 2 and 14 stand.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
