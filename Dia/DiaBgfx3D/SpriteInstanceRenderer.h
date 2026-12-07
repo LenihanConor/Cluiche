@@ -2,8 +2,8 @@
 // Filename: SpriteInstanceRenderer.h
 //
 // Instanced sprite renderer (Feature B). Static sets on two layers (Cutout, Translucent), built
-// on InstanceBuffer, drawn with Draw(): one instanced draw per layer for the static set.
-// Dynamic sets, gust, palette table and the other flag paths are later tasks.
+// on InstanceBuffer, drawn with Draw(): at most two instanced draws per layer (static + dynamic).
+// Gust, palette table and the other flag paths are later tasks.
 //
 // The pure CPU parts (camera basis, uniform block, layer render state, atlas-index scan) are free
 // functions with no bgfx dependency and are unit tested. No bgfx types here (RB-006); no STL (PD-004).
@@ -111,9 +111,19 @@ namespace Dia
 
             uint32_t StaticCount(SpriteLayer layer) const;
 
-            // Submits at most one instanced draw per layer for the static set. Sets the view transform
-            // and rect of both views from the camera. No-op (counters 0) before InitGpu, without a valid
-            // atlas, or for an empty layer.
+            // Dynamic (per-frame transient) set for this frame only. Call before Draw in the same
+            // frame; Draw consumes it and ends the frame, dropping it, so the caller re-submits every
+            // frame (a frame with no SubmitDynamic draws no dynamic set). Replaces an earlier submit
+            // this frame; count == 0 clears it. A null pointer with count > 0, count > kMaxInstances
+            // or an exhausted transient pool returns false with a warning (channel BGFX) and skips
+            // the dynamic draw for the layer; never asserts. Returns false before InitGpu.
+            bool SubmitDynamic(SpriteLayer layer, const SpriteInstance* instances, uint32_t count);
+            uint32_t DynamicCount(SpriteLayer layer) const;
+
+            // Submits at most two instanced draws per layer (the static set, then this frame's dynamic
+            // set), however large either is. Sets the view transform and rect of both views from the
+            // camera. No-op (counters 0) before InitGpu, without a valid atlas, or for an empty layer.
+            // Always ends the frame: the dynamic sets are dropped afterwards.
             void Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
                       const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds);
 
@@ -125,9 +135,13 @@ namespace Dia
             InstanceBuffer&       Buffer(SpriteLayer layer)       { return mBuffers[static_cast<uint32_t>(layer)]; }
             const InstanceBuffer& Buffer(SpriteLayer layer) const { return mBuffers[static_cast<uint32_t>(layer)]; }
 
+            void EndFrame();
+
             InstanceBuffer mBuffers[2];
             uint32_t       mMaxIndex[2] = { 0, 0 };   // largest atlasIndex of each static set
+            uint32_t       mDynMaxIndex[2] = { 0, 0 }; // largest atlasIndex of this frame's dynamic set
             bool           mWarnedBadIndex[2] = { false, false };
+            bool           mWarnedBadDynIndex[2] = { false, false };
             DrawCounters   mCounters;
 
             bool     mGpuReady = false;

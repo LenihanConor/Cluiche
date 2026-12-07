@@ -180,12 +180,52 @@ namespace Dia
             return Buffer(layer).StaticCount();
         }
 
+        bool SpriteInstanceRenderer::SubmitDynamic(SpriteLayer layer, const SpriteInstance* instances, uint32_t count)
+        {
+            const uint32_t li = static_cast<uint32_t>(layer);
+            const InstanceSubmitResult r = ValidateInstanceSubmit(instances, count, kMaxInstances);
+            if (r == InstanceSubmitResult::NullData || r == InstanceSubmitResult::TooMany)
+            {
+                DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer::SubmitDynamic: rejected %s set (%s, count %u); skipping the draw",
+                    layer == SpriteLayer::Cutout ? "cutout" : "translucent",
+                    r == InstanceSubmitResult::TooMany ? "over the cap" : "null data", count);
+                mDynMaxIndex[li] = 0;
+                return false;
+            }
+            if (!mGpuReady)
+                return false; // transient buffers need bgfx; nothing to keep
+            if (!Buffer(layer).AcquireDynamic(instances, count)) // warns on pool exhaustion
+            {
+                mDynMaxIndex[li] = 0;
+                return false;
+            }
+            mDynMaxIndex[li] = MaxAtlasIndex(instances, count);
+            return true;
+        }
+
+        uint32_t SpriteInstanceRenderer::DynamicCount(SpriteLayer layer) const
+        {
+            return Buffer(layer).DynamicCount();
+        }
+
+        void SpriteInstanceRenderer::EndFrame()
+        {
+            for (uint32_t i = 0; i < 2; ++i)
+            {
+                mBuffers[i].BeginFrame(); // drops this frame's transient set, re-arms its warning
+                mDynMaxIndex[i] = 0;
+            }
+        }
+
         void SpriteInstanceRenderer::Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
                                           const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds)
         {
             mCounters.Reset();
             if (!mGpuReady || !atlas.IsValid())
+            {
+                EndFrame();
                 return;
+            }
 
             const SpriteUniformBlock u = BuildSpriteUniforms(style, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds);
             float viewMtx[16], projMtx[16];
@@ -198,14 +238,20 @@ namespace Dia
             {
                 const uint32_t li = static_cast<uint32_t>(layer);
                 InstanceBuffer& buf = Buffer(layer);
-                if (buf.StaticCount() == 0)
+                if (buf.StaticCount() == 0 && buf.DynamicCount() == 0)
                     continue;
 
-                if (mMaxIndex[li] >= cellCount && !mWarnedBadIndex[li])
+                if (buf.StaticCount() != 0 && mMaxIndex[li] >= cellCount && !mWarnedBadIndex[li])
                 {
                     mWarnedBadIndex[li] = true;
                     DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
                         layer == SpriteLayer::Cutout ? "cutout" : "translucent", mMaxIndex[li], cellCount);
+                }
+                if (buf.DynamicCount() != 0 && mDynMaxIndex[li] >= cellCount && !mWarnedBadDynIndex[li])
+                {
+                    mWarnedBadDynIndex[li] = true;
+                    DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s dynamic set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
+                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mDynMaxIndex[li], cellCount);
                 }
 
                 const uint16_t view = layer == SpriteLayer::Cutout ? views.cutoutView : views.translucentView;
@@ -219,26 +265,37 @@ namespace Dia
                 if (ls.depthWrite) state |= BGFX_STATE_WRITE_Z | BGFX_STATE_WRITE_A;
                 if (ls.blend)      state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
 
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.camRight);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.camUp);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.worldUp);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.sway0);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.sway1);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.atlas);
-                bgfx::setUniform(bgfx::UniformHandle{ mUniform[6] }, u.ink);
-                bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ atlas.TextureIdx() });
-                bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
-                bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mQuadIb });
-                bgfx::setState(state);
-                if (!buf.Bind(false))
-                    continue;
-
                 Dia::Bgfx::ShaderProgram* program = layer == SpriteLayer::Cutout ? mCutoutProgram : mTranslucentProgram;
-                bgfx::submit(view, bgfx::ProgramHandle{ program->GetProgramHandle() });
 
-                InstanceDrawPlan plan = BuildInstanceDrawPlan(buf.StaticCount(), 0);
-                mCounters.Add(plan);
+                // At most two draws per layer: the static set, then this frame's dynamic set.
+                // bgfx clears the draw state on submit, so it is set again for each.
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    const bool dynamic = pass == 1;
+                    if ((dynamic ? buf.DynamicCount() : buf.StaticCount()) == 0)
+                        continue;
+
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.camRight);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.camUp);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.worldUp);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.sway0);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.sway1);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.atlas);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[6] }, u.ink);
+                    bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ atlas.TextureIdx() });
+                    bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
+                    bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mQuadIb });
+                    bgfx::setState(state);
+                    if (!buf.Bind(dynamic))
+                        continue;
+
+                    bgfx::submit(view, bgfx::ProgramHandle{ program->GetProgramHandle() });
+
+                    mCounters.Add(dynamic ? BuildInstanceDrawPlan(0, buf.DynamicCount())
+                                          : BuildInstanceDrawPlan(buf.StaticCount(), 0));
+                }
             }
+            EndFrame();
         }
     } // namespace Bgfx3D
 } // namespace Dia

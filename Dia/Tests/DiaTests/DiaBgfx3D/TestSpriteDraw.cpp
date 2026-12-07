@@ -106,6 +106,65 @@ TEST(SpriteDraw, AtlasRgba8ByteSizeIsFourBytesPerPixel)
     EXPECT_EQ(0u, AtlasRgba8ByteSize(bad));
 }
 
+TEST(SpriteDraw, DrawPlanIsAtMostTwoDrawsPerLayerForAnyNandM)
+{
+    // AC 3: N static + M dynamic -> one draw each, however large.
+    const uint32_t sizes[] = { 1u, 100u, kMaxInstances };
+    for (uint32_t n : sizes)
+    {
+        for (uint32_t m : sizes)
+        {
+            DrawCounters c;
+            c.Add(BuildInstanceDrawPlan(n, 0));
+            c.Add(BuildInstanceDrawPlan(0, m));
+            EXPECT_EQ(2u, c.drawCalls);
+            EXPECT_EQ(n + m, c.instancesDrawn);
+        }
+    }
+}
+
+TEST(SpriteDraw, SubmitDynamicRejectsNullAndOverCapWithoutThrowing)
+{
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    SpriteInstance one = {};
+    EXPECT_FALSE(r.SubmitDynamic(SpriteLayer::Cutout, nullptr, 3));
+    EXPECT_FALSE(r.SubmitDynamic(SpriteLayer::Translucent, &one, kMaxInstances + 1));
+    EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Cutout));
+    EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Translucent));
+}
+
+TEST(SpriteDraw, SubmitDynamicBeforeGpuInitKeepsNothing)
+{
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    SpriteInstance one = {};
+    EXPECT_FALSE(r.SubmitDynamic(SpriteLayer::Cutout, &one, 1));
+    EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Cutout));
+}
+
+TEST(SpriteDraw, ThousandFramesOfDynamicSubmitsLeakNothing)
+{
+    // AC 11 (CPU side): per-frame submit + Draw cycles keep no state; the GPU transient path is
+    // compile-only here.
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    SpriteInstance one = {};
+    Dia::Graphics3D::Camera3D cam;
+    SpriteAtlas atlas;
+    SpriteDrawViews views;
+    SpriteStyle style;
+    for (int frame = 0; frame < 1000; ++frame)
+    {
+        r.SubmitDynamic(SpriteLayer::Cutout, &one, 1);
+        r.SubmitDynamic(SpriteLayer::Translucent, nullptr, 5);
+        r.Draw(views, cam, atlas, style, 0.0f);
+        EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Cutout));
+        EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Translucent));
+        EXPECT_EQ(0u, r.LastDrawCalls());
+    }
+}
+
 TEST(SpriteDraw, DrawBeforeGpuInitDrawsNothing)
 {
     SpriteInstanceRenderer r;
