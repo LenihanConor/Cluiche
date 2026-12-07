@@ -51,7 +51,9 @@ namespace {
     constexpr uint32_t kKPrimary = Rgb(20, 60, 250), kTPrimary = Rgb(250, 40, 20);
     constexpr uint32_t kSolidPrimary = Rgb(255, 255, 255);
     const char* const kSprTags[] = { "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
-                                     "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i" };
+                                     "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j" };
+    constexpr uint16_t kCellPainted = 4;                     // direct-colour cell: quadrants of painted colours + black
+    constexpr uint32_t kJTint = Rgb(128, 255, 64);           // scene J tint; the pytest holds the same value
 
     // Ground-aligned scenes (G flat, H gentle slope with the default bias, I the same slope with bias 0).
     constexpr uint16_t kCellCircle = 3;                      // solid circle of diameter = cell size (red mask)
@@ -497,10 +499,11 @@ bool RenderTarget3DRenderModule::BeginSprites()
     if (!mSprites.Init() || !mCanvas3D->InitSpriteRenderer(mSprites))
         return false;
 
-    // Procedural palette-mask atlas, 4 cells of 16 px: quadrants (R,G / B,black), half opaque red + half
-    // transparent, solid red mask, spare (transparent).
+    // Procedural atlas, 5 cells of 16 px: quadrants (R,G / B,black), half opaque red + half
+    // transparent, solid red mask, solid circle, and a painted direct-colour cell (4) of quadrants
+    // (200,100,50 / 30,180,220 / 240,240,60 / black).
     Dia::Bgfx3D::SpriteAtlasDesc desc;
-    desc.cols = 4; desc.rows = 1; desc.cellPx = 16;
+    desc.cols = 5; desc.rows = 1; desc.cellPx = 16;
     const uint32_t w = Dia::Bgfx3D::AtlasWidthPx(desc);
     std::vector<uint8_t> px(Dia::Bgfx3D::AtlasRgba8ByteSize(desc), 0);
     auto put = [&](uint32_t x, uint32_t y, uint8_t r, uint8_t g, uint8_t b, uint8_t a)
@@ -524,6 +527,11 @@ bool RenderTarget3DRenderModule::BeginSprites()
             // cell 3: solid circle of diameter 16 (red mask), transparent outside
             const float cdx = static_cast<float>(x) + 0.5f - 8.0f, cdy = static_cast<float>(y) + 0.5f - 8.0f;
             if (cdx * cdx + cdy * cdy <= 64.0f) put(48 + x, y, 255, 0, 0, 255); else put(48 + x, y, 0, 0, 0, 0);
+            // cell 4: painted quadrants for directColour (top-left, top-right, bottom-left, bottom-right = black)
+            if (top && left) put(64 + x, y, 200, 100, 50, 255);
+            else if (top) put(64 + x, y, 30, 180, 220, 255);
+            else if (left) put(64 + x, y, 240, 240, 60, 255);
+            else put(64 + x, y, 0, 0, 0, 255);
         }
     }
     if (!mAtlas.CreateFromRgba8(px.data(), desc))
@@ -677,6 +685,22 @@ void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
             MakeSprite(cx + 350, cy + 150, -3.0f, 128, kCellSolid, 0, kSolidPrimary, 0, 0),
         };
         SetSprites(SpriteLayer::Cutout, set, 2);
+        break;
+    }
+    case SprScene::J:
+    {
+        // directColour (AC 18): cutout layer = painted cell with white tint (left), painted cell with a tint (centre),
+        // a masked palette instance of another cell (right); translucent layer = painted cell with white tint.
+        // Same atlas, one draw per layer.
+        const uint16_t d = kSpriteFlagDirectColour;
+        const SpriteInstance cut[] = {
+            MakeSprite(cx - 300, cy + 60, -3.0f, 128, kCellPainted, d, 0xFFFFFFFFu, 0, 0),
+            MakeSprite(cx,       cy + 60, -3.0f, 128, kCellPainted, d, kJTint, 0, 0),
+            MakeSprite(cx + 150, cy + 60, -3.0f, 128, kCellQuadrants, 0, kPalette1[0], kPalette1[1], kPalette1[2]),
+        };
+        const SpriteInstance trans = MakeSprite(cx - 150, cy + 60, -3.0f, 128, kCellPainted, d, 0xFFFFFFFFu, 0, 0);
+        SetSprites(SpriteLayer::Cutout, cut, 3);
+        SetSprites(SpriteLayer::Translucent, &trans, 1);
         break;
     }
     default:
@@ -835,6 +859,22 @@ void RenderTarget3DRenderModule::EvaluateSpriteScene(SprScene s)
         std::snprintf(name, sizeof(name), "%s_terrain", t); AddProbe(name, x0 + static_cast<int>(1.0f * Ppu(kGroundCamHeight)), y0);
         break;
     }
+    case SprScene::J:
+    {
+        mJDrawCalls = mSprites.LastDrawCalls();
+        mJInstances = mSprites.LastInstancesDrawn();
+        const char* const q[4] = { "_tl", "_tr", "_bl", "_br" };
+        const int qx[4] = { -32, 32, -32, 32 }, qy[4] = { -36, -36, 28, 28 };
+        const struct { const char* t; int x; } sets[4] = { { "j_white", -300 }, { "j_tint", 0 }, { "j_trans", -150 }, { "j_mask", 150 } };
+        for (const auto& st : sets)
+            for (int i = 0; i < 4; ++i)
+            {
+                char name[32];
+                std::snprintf(name, sizeof(name), "%s%s", st.t, q[i]);
+                AddProbe(name, cx + st.x + qx[i], cy + qy[i]);
+            }
+        break;
+    }
     case SprScene::E1:
         roi(cx - 350 - 90, cy + 150 - 132, 180, 136, mRoiE1R);
         roi(cx + 350 - 90, cy + 150 - 132, 180, 136, mRoiE1X);
@@ -899,9 +939,9 @@ void RenderTarget3DRenderModule::WriteProbes() const
         mResult.bytesOk ? "true" : "false", mResult.afterOk ? "true" : "false", mResult.passOk ? "true" : "false", mResult.resizes);
     fprintf(f, ",\n  \"sprite_numbers\": {\"a_draw_calls\": %u, \"a_instances\": %u, \"c_draw_calls\": %u, \"c_instances\": %u, "
                "\"b_silhouette_mismatch\": %u, \"e_rigid_max_delta\": %u, \"e_flex_diff_pixels\": %u, "
-               "\"g_width_px\": %u, \"g_height_px\": %u, \"g_square_width_px\": %u, \"g_square_height_px\": %u, \"g_expected_px\": %u},\n  \"sprite_probes\": {",
+               "\"g_width_px\": %u, \"g_height_px\": %u, \"g_square_width_px\": %u, \"g_square_height_px\": %u, \"g_expected_px\": %u, \"j_draw_calls\": %u, \"j_instances\": %u},\n  \"sprite_probes\": {",
         mADrawCalls, mAInstances, mCDrawCalls, mCInstances, mSilhouetteMismatch, mRigidMaxDelta, mFlexDiffPixels,
-        mGWidthPx, mGHeightPx, mGSquareWidthPx, mGSquareHeightPx, mGExpectedPx);
+        mGWidthPx, mGHeightPx, mGSquareWidthPx, mGSquareHeightPx, mGExpectedPx, mJDrawCalls, mJInstances);
     for (size_t i = 0; i < mProbes.size(); ++i)
         fprintf(f, "%s\n    \"%s\": [%d, %d, %u, %u, %u]", i ? "," : "", mProbes[i].name, mProbes[i].x, mProbes[i].y,
             mProbes[i].c.r, mProbes[i].c.g, mProbes[i].c.b);

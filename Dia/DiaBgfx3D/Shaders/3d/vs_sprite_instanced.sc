@@ -134,7 +134,8 @@ void main()
     // usePaletteTable (flag bit2): primary is the table index; secondary/accent are ignored. The table
     // is a 3 x N point-sampled texture (u = slot, v = entry). An index >= entryCount (or no table)
     // resolves all three slots to the ink colour. Mirrors SpriteMath.cpp ResolvePaletteSlots.
-    if ((flags & 4u) != 0u)
+    bool directColour = (flags & 16u) != 0u;
+    if ((flags & 4u) != 0u && !directColour)
     {
         uint palIndex = floatBitsToUint(i_data1.z);
         float entries = u_spritePalette.x;
@@ -152,4 +153,8 @@ void main()
             v_paletteAccent = texture2DLod(s_spritePalette, vec2(2.5 / 3.0, pv), 0.0);
         }
     }
+
+    // directColour (flag bit4, task 14): v_color0 is the RGBA8 tint; the fragment shader reads the flag from
+    // v_paletteSecondary.a (unused otherwise, since secondary.a never feeds the decode): 1 = direct, 0 = masked.
+    v_paletteSecondary.a = directColour ? 1.0 : 0.0;
 }

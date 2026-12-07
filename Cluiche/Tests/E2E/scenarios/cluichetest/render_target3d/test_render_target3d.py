@@ -22,6 +22,9 @@ wrote to RenderTarget3D_probes.json:
     AC10  rigid instance identical between two times, flexible one moves
     AC17  groundAligned decals, top-down camera: circle cell of diameter `scale`, quarter-turned square (phaseSeed),
           not hidden on a 4 degree slope at the default bias (scene H) while bias 0 hides the far side (scene I)
+    AC18  directColour: painted cell renders texel colours unchanged with white tint (cutout and translucent),
+          multiplied by the tint otherwise, black stays black; a masked instance of another cell in the same
+          layer still decodes (scene J, two draws: one per layer)
     (AC7 tilt/upright stays covered by the CPU reference only.)
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
@@ -39,7 +42,7 @@ _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
          "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
          "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
-         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i")
+         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -326,6 +329,31 @@ def test_sprite_ground_aligned_not_hidden_on_gentle_slope(dia_client, request):
     hidden = [k for k in ("i_up", "i_down") if _close(_sp(p, k), terrain, 3)]
     assert hidden, (_sp(p, "i_up"), _sp(p, "i_down"))
     assert _close(_sp(p, "i_terrain"), terrain, 3)
+
+
+_PAINTED = ((200, 100, 50), (30, 180, 220), (240, 240, 60), (0, 0, 0))   # tl, tr, bl, br of the painted cell
+_J_TINT = (128, 255, 64)
+
+
+def test_sprite_direct_colour_tint_black_and_mixed_with_masked(dia_client, request):
+    """AC18: directColour shows texel colours (white tint = unchanged, else multiplied, black stays black), mixed with masked."""
+    p = _setup(dia_client, request)
+    quads = ("_tl", "_tr", "_bl", "_br")
+    tinted = tuple(tuple(round(c * t / 255.0) for c, t in zip(px, _J_TINT)) for px in _PAINTED)
+    for prefix in ("j_white", "j_trans"):
+        for q, exp in zip(quads, _PAINTED):
+            assert _close(_sp(p, prefix + q), exp, 2), (prefix + q, _sp(p, prefix + q), exp)
+    for q, exp in zip(quads, tinted):
+        assert _close(_sp(p, "j_tint" + q), exp, 2), ("j_tint" + q, _sp(p, "j_tint" + q), exp)
+    # Black is not replaced by ink (the masked path would give _INK).
+    assert not _close(_sp(p, "j_white_br"), _INK, 2)
+    # The masked instance of another cell in the same layer still decodes its palette.
+    assert _close(_sp(p, "j_mask_tl"), _PAL1[0], 2), _sp(p, "j_mask_tl")
+    assert _close(_sp(p, "j_mask_tr"), _PAL1[1], 2), _sp(p, "j_mask_tr")
+    assert _close(_sp(p, "j_mask_bl"), _PAL1[2], 2), _sp(p, "j_mask_bl")
+    assert _close(_sp(p, "j_mask_br"), _INK, 2), _sp(p, "j_mask_br")
+    n = p["sprite_numbers"]
+    assert n["j_draw_calls"] == 2 and n["j_instances"] == 4, n    # one draw per layer, masked + direct share the cutout draw
 
 
 def test_sprite_captures_match_target_readback(dia_client, request):

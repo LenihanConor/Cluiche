@@ -48,6 +48,55 @@ TEST(SpriteMath, DecodePaletteSameMaskTwoPalettesDifferentColourSameAlpha)
     EXPECT_FLOAT_EQ(a.a, b.a);
 }
 
+TEST(SpriteMath, DirectColourFlagIsBit4AndDistinct)
+{
+    EXPECT_EQ(16u, static_cast<unsigned>(kSpriteFlagDirectColour));
+    EXPECT_EQ(0u, kSpriteFlagDirectColour & (kSpriteFlagRigid | kSpriteFlagFlipX | kSpriteFlagUsePaletteTable | kSpriteFlagGroundAligned));
+}
+
+TEST(SpriteMath, DirectColourWhiteTintLeavesTexelUnchanged)
+{
+    const SpriteRgba o = DecodeDirectColour(C(0.3f, 0.6f, 0.9f, 0.5f), UnpackRgba8(0xFFFFFFFFu));
+    ExpectRgb(o, C(0.3f, 0.6f, 0.9f));
+    EXPECT_NEAR(0.5f, o.a, 1e-6f);
+}
+
+TEST(SpriteMath, DirectColourTintMultipliesPerChannel)
+{
+    const SpriteRgba o = DecodeDirectColour(C(0.8f, 0.6f, 0.4f, 1.0f), C(0.5f, 1.0f, 0.25f, 0.5f));
+    ExpectRgb(o, C(0.4f, 0.6f, 0.1f));
+    EXPECT_NEAR(0.5f, o.a, 1e-6f);
+}
+
+TEST(SpriteMath, DirectColourBlackStaysBlackNoInk)
+{
+    ExpectRgb(DecodeDirectColour(C(0, 0, 0), UnpackRgba8(0xFFFFFFFFu)), C(0, 0, 0));
+    // The masked path would have substituted ink for the same texel.
+    EXPECT_GT(DecodePalette(C(0, 0, 0), kPrimary, kSecondary, kAccent, kInk).g, 0.0f);
+}
+
+TEST(SpriteMath, DirectColourIgnoresPaletteTableFlag)
+{
+    const uint32_t table[3] = { 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u };
+    SpriteInstance inst = {};
+    inst.flags = kSpriteFlagUsePaletteTable | kSpriteFlagDirectColour;
+    inst.primary = 0x80FF8040u; // would be an invalid table index; must be read as a tint, not an index
+    const SpritePaletteSlots s = ResolvePaletteSlots(inst, table, 1, 0xFF202020u);
+    EXPECT_FALSE(s.wasInvalid);
+    ExpectRgb(s.primary, UnpackRgba8(inst.primary));
+}
+
+TEST(SpriteMath, NonDirectInstancesStillUsePaletteTable)
+{
+    const uint32_t table[3] = { 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u };
+    SpriteInstance inst = {};
+    inst.flags = kSpriteFlagUsePaletteTable;
+    inst.primary = 0;
+    const SpritePaletteSlots s = ResolvePaletteSlots(inst, table, 1, 0xFF202020u);
+    ExpectRgb(s.primary, UnpackRgba8(table[0]));
+    ExpectRgb(s.accent, UnpackRgba8(table[2]));
+}
+
 TEST(SpriteMath, CutoutPassesAtOrAboveCutoff)
 {
     EXPECT_TRUE(CutoutPasses(0.5f, 0.5f));

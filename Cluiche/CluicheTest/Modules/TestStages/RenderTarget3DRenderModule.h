@@ -50,7 +50,7 @@ private:
 
     // Instanced Sprites (Feature B) GPU scenes, run after the pass phases. Each scene configures the sprite
     // sets and style, settles, reads the scene target back and records named probes for the pytest.
-    enum class SprScene : uint32_t { A, B1, B2, C, D, E1, E2, G, H, I, Count };
+    enum class SprScene : uint32_t { A, B1, B2, C, D, E1, E2, G, H, I, J, Count };
     struct SprProbe { char name[32]; int x; int y; Rgba c; };
 
     void   FinishRun();
@@ -102,7 +102,7 @@ private:
     float                           mSprTime = 0.0f;
     std::vector<SprProbe>           mProbes;
     std::vector<uint8_t>            mRoiB1, mRoiE1R, mRoiE1X;  // ROI snapshots kept between scenes
-    uint32_t                        mADrawCalls = 0, mAInstances = 0, mCDrawCalls = 0, mCInstances = 0;
+    uint32_t                        mADrawCalls = 0, mAInstances = 0, mCDrawCalls = 0, mCInstances = 0, mJDrawCalls = 0, mJInstances = 0;
     uint32_t                        mSilhouetteMismatch = 0xFFFFFFFFu, mRigidMaxDelta = 0xFFFFFFFFu, mFlexDiffPixels = 0;
     RenderTarget3DResult            mResult;
 };

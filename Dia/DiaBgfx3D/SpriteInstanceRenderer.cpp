@@ -131,6 +131,7 @@ namespace Dia
             for (uint32_t i = 0; i < count; ++i)
             {
                 if ((instances[i].flags & kSpriteFlagUsePaletteTable) == 0) continue;
+                if ((instances[i].flags & kSpriteFlagDirectColour) != 0) continue; // directColour ignores the table
                 ++s.users;
                 if (instances[i].primary > s.maxIndex) s.maxIndex = instances[i].primary;
             }

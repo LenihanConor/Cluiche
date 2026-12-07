@@ -87,12 +87,22 @@ namespace Dia
             return out;
         }
 
+        SpriteRgba DecodeDirectColour(const SpriteRgba& texel, const SpriteRgba& tint)
+        {
+            SpriteRgba out;
+            out.r = texel.r * tint.r;
+            out.g = texel.g * tint.g;
+            out.b = texel.b * tint.b;
+            out.a = texel.a * tint.a;
+            return out;
+        }
+
         bool CutoutPasses(float alpha, float cutoff) { return !(alpha < cutoff); }
 
         SpritePaletteSlots ResolvePaletteSlots(const SpriteInstance& inst, const uint32_t* table, uint32_t count, uint32_t inkRgba8)
         {
             SpritePaletteSlots s;
-            if ((inst.flags & kSpriteFlagUsePaletteTable) == 0)
+            if ((inst.flags & kSpriteFlagUsePaletteTable) == 0 || (inst.flags & kSpriteFlagDirectColour) != 0)
             {
                 s.primary = UnpackRgba8(inst.primary);
                 s.secondary = UnpackRgba8(inst.secondary);

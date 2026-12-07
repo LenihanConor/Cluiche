@@ -49,6 +49,9 @@ namespace Dia
         SpriteRgba DecodePalette(const SpriteRgba& maskRgba, const SpriteRgba& primary, const SpriteRgba& secondary,
                                  const SpriteRgba& accent, const SpriteRgba& inkColour);
 
+        // directColour: final rgb = texel.rgb * tint.rgb (no palette, no ink: black stays black), alpha = texel.a * tint.a.
+        SpriteRgba DecodeDirectColour(const SpriteRgba& texel, const SpriteRgba& tint);
+
         // Resolved palette slots of one instance. Without kSpriteFlagUsePaletteTable they are the
         // instance's own primary/secondary/accent. With it, `primary` indexes the table (3 RGBA8 words per
         // entry: primary, secondary, accent; secondary/accent of the instance are ignored). An index >=
