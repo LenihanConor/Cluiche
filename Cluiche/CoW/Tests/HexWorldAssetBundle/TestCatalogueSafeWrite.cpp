@@ -157,7 +157,7 @@ TEST(TestCatalogueSafeWrite, CatalogueFailureForNewFileRemovesAsset)
     EXPECT_EQ(fake.catalogue, kEmpty);
 }
 
-TEST(TestCatalogueSafeWrite, CatalogueFailureForOverwriteLeavesAssetAndSaysRecordNotUpdated)
+TEST(TestCatalogueSafeWrite, CatalogueFailureForOverwriteRestoresOldAssetAndSaysRecordNotUpdated)
 {
     CoW::Testing::TempSourceBuilder tmp("csw_failover");
     const std::string asset = tmp.Path("Global/Weather/Packs/lush.weather.json");
@@ -169,7 +169,7 @@ TEST(TestCatalogueSafeWrite, CatalogueFailureForOverwriteLeavesAssetAndSaysRecor
     EXPECT_TRUE(r.overwritten);
     EXPECT_NE(r.error.find("record was not updated"), std::string::npos);
     EXPECT_TRUE(fake.removed.empty());
-    EXPECT_EQ(ReadAll(asset), "new\n");
+    EXPECT_EQ(ReadAll(asset), "old\n");
 }
 
 TEST(TestCatalogueSafeWrite, HandAuthoredRecordRefusedNothingWritten)

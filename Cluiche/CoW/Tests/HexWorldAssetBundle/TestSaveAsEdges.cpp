@@ -33,7 +33,7 @@
 //       ChangedOnceRetriesAndSucceeds,ChangedTwiceFailsAndReplacesNothing}, TestSaveAsMetrics::CatalogueRetryIsCounted....
 //  9  Catalogue failure removes a new asset file, keeps an overwritten one and says so:
 //       TestCatalogueSafeWrite::{CatalogueFailureForNewFileRemovesAsset,
-//       CatalogueFailureForOverwriteLeavesAssetAndSaysRecordNotUpdated}, TestTerrainBake::CatalogueFailureRemovesNewFile...;
+//       CatalogueFailureForOverwriteRestoresOldAssetAndSaysRecordNotUpdated}, TestTerrainBake::CatalogueFailureRemovesNewFile...;
 //       TSE::DiskFullAtTheCatalogueWrite....
 // 10  pack.save_as overrides/base/stale/empty: TestPackSaveAs::{WritesCaptureWithOverridesAsStableText,
 //       StaleReSaveWritesCurrentBasedOnClearsStaleAndWarns,EmptyDiffSavesEnvelopeOnlyAndLogsInfo}.
@@ -620,7 +620,7 @@ TEST(TestSaveAsEdges, DiskFullAtTheCatalogueWriteRemovesANewAssetAndKeepsTheOldC
     const SafeSaveResult over = SafeSave(tmp.SourceRoot(), "weather", "lush", "new\n", WeatherSpec("lush"), true, fsys);
     EXPECT_FALSE(over.ok);
     EXPECT_NE(std::string::npos, over.error.find("record was not updated")) << over.error;
-    EXPECT_EQ("new\n", ReadAll(asset)) << "an overwritten asset is left, the Error says the record was not updated";
+    EXPECT_EQ("old\n", ReadAll(asset)) << "an overwritten asset keeps its old content, the Error says the record was not updated";
     EXPECT_EQ(withRecord, ReadAll(catPath));
     EXPECT_FALSE(fs::exists(catPath + ".tmp"));
 }

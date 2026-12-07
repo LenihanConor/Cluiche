@@ -199,8 +199,35 @@ SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::st
         return out;
     }
     SaveResult w;
+    // Original bytes of an existing asset file, kept so a failed save can put them back.
+    std::string oldBytes;
+    bool haveOld = false;
+    auto restoreOld = [&]() -> std::string {
+        if (!haveOld) return std::string();
+        Draoi::HexWorld::SimRunner::AtomicWriteError err;
+        if (Draoi::HexWorld::SimRunner::AtomicWrite(out.path.c_str(), oldBytes.data(), oldBytes.size(), err)) return std::string();
+        const std::string msg = std::string("the old asset file could not be restored: ") + err.message.AsCStr();
+        LogWas(BundleLogLevel::Error, msg + " (" + out.path + ")");
+        return msg;
+    };
     {
         DIA_PROFILE_SCOPE("SaveCoordinator::AssetWrite", ::Dia::Observation::Profile::Category::kNone);
+        // Back up before the writer runs: Write overwrites, and a producer writes in place.
+        {
+            std::error_code ec;
+            const std::string target = pre.path;
+            if (overwrite && !target.empty() && fs::is_regular_file(fs::path(target), ec))
+            {
+                std::ifstream f(target, std::ios::binary);
+                if (f)
+                {
+                    std::stringstream ss;
+                    ss << f.rdbuf();
+                    oldBytes = ss.str();
+                    haveOld = true;
+                }
+            }
+        }
         if (assetText) w = writer.Write(kind, id, *assetText, overwrite, pre.ownership);
         else           w = writer.Prepare(kind, id, overwrite, pre.ownership);
         out.path = w.path;
@@ -211,6 +238,7 @@ SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::st
         }
         out.createdNew = w.createdNew;
         out.overwritten = w.overwritten;
+        if (!out.overwritten) haveOld = false;
         if (!assetText)
         {
             std::string produceError;
@@ -218,6 +246,8 @@ SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::st
             {
                 if (out.createdNew) fsys.Remove(out.path);
                 out.error = produceError.empty() ? "the asset file could not be written" : produceError;
+                const std::string restoreError = restoreOld();
+                if (!restoreError.empty()) out.error += " (" + restoreError + ")";
                 return out;
             }
         }
@@ -228,6 +258,9 @@ SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::st
         out.ok = false;
         const bool exact = (why == kCatalogueChangedMessage);
         out.error = (out.createdNew || exact) ? why : why + " (the asset file was written but its catalogue record was not updated)";
+        const std::string restoreError = restoreOld();
+        if (!restoreError.empty()) out.error += " (" + restoreError + ")";
+        else if (haveOld && !exact) out.error = why + " (the old asset file was restored; its catalogue record was not updated)";
         return out;
     };
 

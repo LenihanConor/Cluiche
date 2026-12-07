@@ -39,11 +39,13 @@ struct FakeTerrainBaker : ITerrainBaker
 {
     bool accepted = true;
     bool fail = false;
+    bool damageThenFail = false;
     int calls = 0;
     bool HasAcceptedWorld() const override { return accepted; }
     bool Bake(const std::string& path, std::string& error) override
     {
         ++calls;
+        if (damageThenFail) { WriteAll(path, "HALF"); error = "bake failed midway"; return false; }
         if (fail) { error = "bake failed"; return false; }
         WriteAll(path, kWorldText);
         return true;
@@ -151,6 +153,32 @@ TEST(TestTerrainBake, CatalogueFailureRemovesNewFileAndLeavesTerrainUnbaked)
     EXPECT_FALSE(res.ok);
     EXPECT_NE(res.error.find("disk full"), std::string::npos);
     EXPECT_FALSE(fs::exists(r.World("isle")));
+    EXPECT_FALSE(r.terrain.IsBaked());
+}
+
+TEST(TestTerrainBake, CatalogueFailureOnOverwriteRestoresOldFile)
+{
+    Rig r("tb_rollback_over");
+    WriteAll(r.World("isle"), "OLD");
+    FailingCatalogueFs failing;
+    TerrainSaver saver = r.Saver(&failing);
+    const SafeSaveResult res = saver.Bake("isle", true);
+    EXPECT_FALSE(res.ok);
+    EXPECT_NE(res.error.find("record was not updated"), std::string::npos) << res.error;
+    EXPECT_EQ(ReadAll(r.World("isle")), "OLD");
+    EXPECT_FALSE(r.terrain.IsBaked());
+}
+
+TEST(TestTerrainBake, BakerFailureMidwayOnOverwriteRestoresOldFile)
+{
+    Rig r("tb_bakerfail_over");
+    WriteAll(r.World("isle"), "OLD");
+    r.baker.damageThenFail = true;
+    TerrainSaver saver = r.Saver();
+    const SafeSaveResult res = saver.Bake("isle", true);
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.error, "bake failed midway");
+    EXPECT_EQ(ReadAll(r.World("isle")), "OLD");
     EXPECT_FALSE(r.terrain.IsBaked());
 }
 
