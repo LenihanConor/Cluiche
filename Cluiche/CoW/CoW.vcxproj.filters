@@ -310,6 +310,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantWiring.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleLoader.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -644,6 +647,15 @@
     </ClInclude>
     <ClInclude Include="Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleLoader.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFakes.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFixture.h">
+      <Filter>Modules</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -178,6 +178,9 @@
     <ClInclude Include="..\Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h">
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleLoader.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -909,6 +912,24 @@
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleEvents.cpp">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderHappyPath.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPrepare.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderRollback.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPartial.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderReproducible.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleLoader.cpp">
+      <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>

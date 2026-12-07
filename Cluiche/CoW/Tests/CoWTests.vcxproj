@@ -182,6 +182,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMessages.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h" />
     <ClInclude Include="..\Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleLoader.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -437,6 +438,12 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\ParticipantWiring.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleConfig.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleEvents.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderHappyPath.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPrepare.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderRollback.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPartial.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderReproducible.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleLoader.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

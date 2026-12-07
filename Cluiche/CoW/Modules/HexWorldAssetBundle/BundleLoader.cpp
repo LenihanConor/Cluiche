@@ -1,0 +1,248 @@
+#include "BundleLoader.h"
+
+using namespace Draoi::HexWorld::AssetBundle;
+
+namespace CoW {
+
+namespace {
+    uint32_t IdValue(const std::string& id) { return Dia::Core::StringCRC(id.c_str()).Value(); }
+}
+
+BundleLoader::BundleLoader(const BundleLoaderSeams& seams) : mSeams(seams) {}
+
+bool BundleLoader::IsLoading() const
+{
+    return mState >= BundleLoadState::Prepare && mState <= BundleLoadState::StartState;
+}
+
+std::string BundleLoader::StatusText() const
+{
+    return Partial() ? std::string("partial") : mLoadedId;
+}
+
+void BundleLoader::Log(BundleLogLevel level, const std::string& text) const
+{
+    if (mSeams.log) mSeams.log(level, text);
+}
+
+bool BundleLoader::RequestLoad(const std::string& bundleId, std::string& error)
+{
+    if (IsLoading())
+    {
+        error = "a bundle is loading";
+        return false;
+    }
+    mPendingId = bundleId;
+    mState = BundleLoadState::Prepare;
+    return true;
+}
+
+bool BundleLoader::IsParameter(const HandOutEntry& e) const
+{
+    return e.kind == mSeams.kinds.weather || e.kind == mSeams.kinds.ecology || e.kind == mSeams.kinds.hydro;
+}
+
+bool BundleLoader::Apply(const HandOutEntry& e, std::string& error)
+{
+    ApplyReport report;
+    const bool ok = ApplyEntry(e, report);
+    for (const std::string& w : report.mWarnings)
+        Log(BundleLogLevel::Warning, e.label + ": " + w);
+    if (!ok || !report.mError.empty())
+    {
+        error = e.label + " refused: " + (report.mError.empty() ? std::string("apply failed") : report.mError);
+        return false;
+    }
+    return true;
+}
+
+void BundleLoader::Restore(size_t count)
+{
+    for (size_t i = 0; i < count && i < mSnapshot.size(); ++i)
+    {
+        ApplyReport report;
+        mSnapshot[i].participant->Apply(mSnapshot[i].value, report);
+    }
+}
+
+void BundleLoader::Fail(uint32_t step, const std::string& message, size_t restoreCount)
+{
+    Restore(restoreCount);
+    mLastError = message;
+    mState = BundleLoadState::Failed;
+    ++mCounters.failures;
+    Log(BundleLogLevel::Error, message);
+    if (mSeams.events) mSeams.events->OnFailed(IdValue(mPendingId), step, message);
+}
+
+void BundleLoader::FailPartial(uint32_t step, const std::string& message)
+{
+    mLastError = message;
+    mLoadedId = mPendingId;
+    mState = BundleLoadState::Partial;
+    mDegraded = true;
+    ++mCounters.partials;
+    Log(BundleLogLevel::Error, message);
+    if (mSeams.events) mSeams.events->OnFailed(IdValue(mPendingId), step, message);
+}
+
+void BundleLoader::Update()
+{
+    switch (mState)
+    {
+    case BundleLoadState::Prepare:         StepPrepare(); break;
+    case BundleLoadState::Snapshot:        StepSnapshot(); break;
+    case BundleLoadState::ApplyParameters: StepApplyParameters(); break;
+    case BundleLoadState::Terrain:         StepTerrain(); break;
+    case BundleLoadState::Ready:           StepReady(); break;
+    case BundleLoadState::StartState:      StepStartState(); break;
+    default: break;
+    }
+}
+
+void BundleLoader::StepPrepare()
+{
+    mSnapshot.clear();
+    mSkipped.clear();
+    mAppliedParams = 0;
+    mTerrainApplied = false;
+    mChecked = CheckBundle(*mSeams.files, mPendingId, *mSeams.registry, mSeams.kinds, mSeams.bundleFolder);
+    for (const std::string& w : mChecked.warnings) Log(BundleLogLevel::Warning, w);
+    if (!mChecked.ok)
+    {
+        std::string msg = mChecked.errors.empty() ? std::string("bundle check failed") : mChecked.errors[0];
+        mLastError = msg;
+        mState = BundleLoadState::Failed;
+        ++mCounters.failures;
+        Log(BundleLogLevel::Error, msg);
+        if (mSeams.events) mSeams.events->OnFailed(IdValue(mPendingId), 1, msg);
+        return;
+    }
+    mPlan = BuildHandOutPlan(mChecked, *mSeams.registry, mSeams.kinds);
+    for (const std::string& w : mPlan.skippedWarnings) Log(BundleLogLevel::Warning, w);
+    if (!mPlan.ok)
+    {
+        std::string msg = mPlan.errors.empty() ? std::string("hand-out plan failed") : mPlan.errors[0];
+        mLastError = msg;
+        mState = BundleLoadState::Failed;
+        ++mCounters.failures;
+        Log(BundleLogLevel::Error, msg);
+        if (mSeams.events) mSeams.events->OnFailed(IdValue(mPendingId), 1, msg);
+        return;
+    }
+    mSkipped = mPlan.skippedLabels;
+    // CheckBundle already warned (and dropped the pack) when the participant was missing at check time.
+    auto addDropped = [&](const std::string& path, bool has, const char* label)
+    {
+        if (!path.empty() && !has) mSkipped.push_back(label);
+    };
+    addDropped(mChecked.spec.weather, mChecked.hasWeather, "weather");
+    addDropped(mChecked.spec.ecology, mChecked.hasEcology, "ecology");
+    addDropped(mChecked.spec.hydro, mChecked.hasHydro, "hydro");
+    mState = BundleLoadState::Snapshot;
+}
+
+void BundleLoader::StepSnapshot()
+{
+    mSnapshot.clear();
+    for (const HandOutEntry& e : mPlan.entries)
+        if (IsParameter(e))
+            mSnapshot.push_back({ e.participant, e.participant->Capture() });
+    mState = BundleLoadState::ApplyParameters;
+}
+
+void BundleLoader::StepApplyParameters()
+{
+    size_t applied = 0;
+    for (const HandOutEntry& e : mPlan.entries)
+    {
+        if (!IsParameter(e)) continue;
+        std::string error;
+        if (!Apply(e, error))
+        {
+            Fail(3, error, applied);
+            return;
+        }
+        ++applied;
+        ++mCounters.packsApplied;
+    }
+    mAppliedParams = applied;
+    mState = BundleLoadState::Terrain;
+}
+
+void BundleLoader::StepTerrain()
+{
+    if (!mTerrainApplied)
+    {
+        for (const HandOutEntry& e : mPlan.entries)
+        {
+            if (e.kind != mSeams.kinds.terrain) continue;
+            std::string error;
+            if (!Apply(e, error))
+            {
+                Fail(4, error, mAppliedParams);
+                return;
+            }
+        }
+        mTerrainApplied = true;
+        mStepStart = mSeams.clock ? mSeams.clock() : 0.0;
+        return;
+    }
+
+    const ITerrainLoadSignal::Result r = mSeams.terrain->Poll();
+    if (r == ITerrainLoadSignal::Result::Complete)
+    {
+        mRevision = mSeams.terrain->WorldRevision();
+        mStepStart = mSeams.clock ? mSeams.clock() : 0.0;
+        mState = BundleLoadState::Ready;
+    }
+    else if (r == ITerrainLoadSignal::Result::Failed)
+    {
+        Fail(4, "terrain generation failed", mAppliedParams);
+    }
+    else if (mSeams.clock && mSeams.clock() - mStepStart > static_cast<double>(mSeams.terrainTimeoutSeconds))
+    {
+        Fail(4, "terrain generation timed out", mAppliedParams);
+    }
+}
+
+void BundleLoader::StepReady()
+{
+    bool allReady = true;
+    for (const HandOutEntry& e : mPlan.entries)
+        if (IsParameter(e) && !e.participant->IsReady(mRevision))
+            allReady = false;
+
+    if (allReady)
+    {
+        mState = BundleLoadState::StartState;
+    }
+    else if (mSeams.clock && mSeams.clock() - mStepStart > static_cast<double>(mSeams.readyTimeoutSeconds))
+    {
+        FailPartial(5, "participants not ready before timeout: start state skipped");
+    }
+}
+
+void BundleLoader::StepStartState()
+{
+    for (const HandOutEntry& e : mPlan.entries)
+    {
+        if (e.kind != mSeams.kinds.startState) continue;
+        std::string error;
+        if (!Apply(e, error))
+        {
+            FailPartial(6, error);
+            return;
+        }
+        ++mCounters.packsApplied;
+    }
+    mLoadedId = mPendingId;
+    mDegraded = false;
+    mLastError.clear();
+    mState = BundleLoadState::Done;
+    ++mCounters.loads;
+    Log(BundleLogLevel::Info, "bundle loaded: " + mLoadedId);
+    if (mSeams.events) mSeams.events->OnLoaded(IdValue(mLoadedId));
+}
+
+} // namespace CoW

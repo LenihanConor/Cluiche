@@ -98,6 +98,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleModuleConfig.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantWiring.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleLoader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -211,6 +212,9 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMessages.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\FakeParticipantProvider.h" />
     <ClInclude Include="Shared\HexWorldAssetBundle\IWorldAssetParticipantProvider.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleLoader.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFakes.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\Testing\BundleLoaderFixture.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
