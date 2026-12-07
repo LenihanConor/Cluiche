@@ -33,6 +33,7 @@ dependent_modules:
   - draoi.hexworldterrain
   - draoi.hexworldweather
   - draoi.hexworldsimrunner
+  - draoi.hexworldassetbundle
 ---
 # Draoi
 
