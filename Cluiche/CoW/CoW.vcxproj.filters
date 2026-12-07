@@ -88,6 +88,9 @@
     <Filter Include="CoW">
       <UniqueIdentifier>{21c0a268-82f1-40aa-a822-1fe0fbd2695b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\HexWorldAssetBundle">
+      <UniqueIdentifier>{a987459e-99fa-4e75-b082-32d248621e2c}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -386,6 +389,9 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleSaver.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
   </ItemGroup>
@@ -817,6 +823,9 @@
       <Filter>CoW</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleSaver.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>

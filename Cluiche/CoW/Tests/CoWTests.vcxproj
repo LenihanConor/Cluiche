@@ -516,6 +516,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestStartStateSaveAs.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleSaver.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestBundleSaveAs.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\DefaultWorldSetter.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleSetDefault.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
