@@ -24,12 +24,16 @@
     </ClInclude>
     <ClInclude Include="AtomicWrite.h" />
     <ClInclude Include="BaselineStore.h" />
+    <ClInclude Include="EdgeCaseTable.h" />
+    <ClInclude Include="RunReport.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
     <ClCompile Include="CheckGuards.cpp" />
     <ClCompile Include="AtomicWrite.cpp" />
     <ClCompile Include="BaselineStore.cpp" />
+    <ClCompile Include="EdgeCaseTable.cpp" />
+    <ClCompile Include="RunReport.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">
