@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`PROP_VS`, `PROP_FS`), `js/props.js` (atlas build, palette masks), `js/app.js` (`setPropAttribs`, instance buffers)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (tasks 10-14: `SwayParams` split, shared `InstanceBuffer`, pipeline layers, ground-aligned flag, direct-colour flag): re-sign-off pending.**
+`Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (tasks 10-14: `SwayParams` split, shared `InstanceBuffer`, pipeline layers, ground-aligned flag, direct-colour flag): AD-001 re-sign-off 2026-12-07 (user).**
 
 ## Summary
 
@@ -122,12 +122,12 @@ namespace Dia::Bgfx3D {
 | PD-004 | No STL in public APIs | Raw pointers and counts |
 | RB-001 | bgfx abstraction | Instanced draws via bgfx |
 
-## Open Design Questions
+## Resolved Design Questions (2026-12-07, user)
 
-1. **Atlas source.** The shipped atlas is built from SVG and rasterised by a DiaCLI step (the asset forge, `.texture.png` today has no mip or atlas handling). Does the atlas builder live here or in CoW's asset pipeline? Proposed: the `SpriteAtlas` loader is generic and lives here; the *builder* (SVG → atlas PNG) is a DiaCLI handler specced separately.
-2. **Per-instance depth bias.** On a rolling heightfield, a sprite's lower texels can sink into the terrain. The prototype lifted nothing and looked fine at the tested tilts. If low tilts show clipping, add a small view-space depth bias.
-3. **Sorting for translucent layers** may be needed if overlapping clouds look wrong.
-4. **Direct-colour art and gamma (amendment 2026-11-24).** The atlas is uploaded without sRGB decode, so direct-colour texels are used as display colour, the same convention as the palette and ink colours. That is consistent as long as the backbuffer is not an sRGB target. Mip averaging of painted art is then slightly darker at edges than a linear average; accept for v1, or give painted art its own sRGB atlas if it shows.
+1. **Atlas source.** The `SpriteAtlas` loader lives in DiaBgfx3D. The SVG to atlas builder is a DiaCLI handler specced separately. B's tests use a hand-made atlas.
+2. **Per-instance depth bias.** None for upright sprites in v1; add only if an E2E shows low-tilt clipping. Ground-aligned sprites have their own bias (task 13).
+3. **Translucent sorting.** Unsorted in v1. A per-layer sort key is a shared later extension with Feature F.
+4. **Direct-colour gamma.** Keep the non-sRGB atlas for v1; a separate sRGB atlas for painted art is a later option.
 
 ## Tasks
 

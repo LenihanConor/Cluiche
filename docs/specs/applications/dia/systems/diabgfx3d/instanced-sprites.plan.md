@@ -1,0 +1,21 @@
+**Spec:** @docs/specs/applications/dia/systems/diabgfx3d/instanced-sprites.md
+**Status:** In Progress
+
+Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 9, 7.
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 11 | Shared `InstanceBuffer` helper (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) | RED-GREEN: AC 2, 3, 11 (CPU-side limits/counters) | Pending | sonnet | first; C and G reuse it |
+| 1 | `SpriteInstance`, layouts, limits, static buffer (on `InstanceBuffer`) | RED-GREEN: AC 1, 2 | Pending | sonnet |  |
+| 2 | `SpriteAtlas` load + mip chain | RED-GREEN: AC 4, 12 | Pending | sonnet |  |
+| 3 | Shaders: billboard, palette decode, sway; cook entries | RED-GREEN: AC 5, 6, 7, 10 | Pending | sonnet | GPU: E2E vs capture |
+| 4 | Renderer: cutout and translucent layers, depth state | RED-GREEN: AC 8, 9 | Pending | sonnet | GPU: E2E |
+| 5 | Dynamic instances (transient buffer) | AC 3, 11 | Pending | sonnet |  |
+| 6 | Gust texture binding | AC 10 | Pending | sonnet |  |
+| 8 | Palette table (`usePaletteTable`, `SetPaletteTable`) | AC 14, 15 | Pending | sonnet |  |
+| 10 | `SwayParams` split from `SpriteStyle`; no sway cost without it | AC 10, 16 re-run | Pending | sonnet |  |
+| 12 | Draw into named pipeline layers (cutout, translucent, decal) from Feature F | AC 8, 9 | Pending | sonnet | F Done |
+| 13 | `groundAligned` flag (decal layer, depth bias in style) | AC 17 | Pending | sonnet |  |
+| 14 | `directColour` flag (tint, no palette/ink) | AC 18 | Pending | sonnet |  |
+| 9 | `SpriteStyle` sidecar and clamping | AC 16 | Pending | haiku |  |
+| 7 | Metrics, profile, docs | AC 13 | Pending | haiku |  |
