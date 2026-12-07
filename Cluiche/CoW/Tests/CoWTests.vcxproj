@@ -421,6 +421,7 @@
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp" />
     <ClCompile Include="Weather\TestS25ChecksT9.cpp" />
     <ClCompile Include="Weather\TestS25WeatherScriptedTrace.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksEdges.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

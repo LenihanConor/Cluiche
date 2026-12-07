@@ -2,6 +2,7 @@
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedAggregates.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedHelpers.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <algorithm>
 #include <cmath>
@@ -67,6 +68,16 @@ std::vector<double> WeeklyMeans(const IWeatherTrace& t, uint32_t weeks)
     return v;
 }
 
+// True (and the 1-based week) when a weekly mean is NaN or infinite.
+bool FirstNonFiniteWeek(const std::vector<double>& weekly, uint32_t& week)
+{
+    for (uint32_t i = 0; i < weekly.size(); ++i)
+    {
+        if (!std::isfinite(weekly[i])) { week = i + 1; return true; }
+    }
+    return false;
+}
+
 }  // namespace
 
 // ---- years_differ ------------------------------------------------------------------------------------------------
@@ -81,6 +92,13 @@ CheckResult T7YearsDiffer::EvaluateWeather(const IWeatherTrace& primary, const I
     if (const char* why = NotReadyReason(primary, weeks)) { return Message(base, CheckState::Pending, why); }
     if (primary.World().CellCount() == 0) { return Message(base, CheckState::InvalidWorld, "the world has no cells"); }
     const std::vector<double> weekly = WeeklyMeans(primary, weeks);
+    uint32_t badWeek = 0;
+    if (FirstNonFiniteWeek(weekly, badWeek))
+    {
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "global mean precipitation is not finite in week %u", badWeek);
+        return Message(base, CheckState::Fail, buf);   // reopenSection stays empty, as for every years_differ fail
+    }
     std::vector<double> annual(mT.years, 0.0);
     for (uint32_t y = 0; y < mT.years; ++y)
     {
@@ -128,6 +146,15 @@ CheckResult T7SeasonalShape::EvaluateWeather(const IWeatherTrace& primary, const
     if (const char* why = NotReadyReason(primary, weeks)) { return Message(base, CheckState::Pending, why); }
     if (primary.World().CellCount() == 0) { return Message(base, CheckState::InvalidWorld, "the world has no cells"); }
     const std::vector<double> weekly = WeeklyMeans(primary, weeks);
+    uint32_t badWeek = 0;
+    if (FirstNonFiniteWeek(weekly, badWeek))
+    {
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "global mean precipitation is not finite in week %u", badWeek);
+        CheckResult bad = Message(base, CheckState::Fail, buf);
+        bad.reopenSection.SetText(Reopen::kA4S3);
+        return bad;
+    }
 
     constexpr uint32_t kSeasons = 4;
     std::vector<double> season(size_t(mT.years) * kSeasons, 0.0);
@@ -190,7 +217,7 @@ CheckResult T7SeasonalShape::EvaluateWeather(const IWeatherTrace& primary, const
                   mT.years, worst, worstYear + 1u, mT.minSeasonCorrelation);
     base.state = pass ? CheckState::Pass : CheckState::Fail;
     base.detail.SetText(buf);
-    if (!pass) { base.reopenSection.SetText("A4 §3"); }
+    if (!pass) { base.reopenSection.SetText(Reopen::kA4S3); }
     return base;
 }
 

@@ -4,6 +4,7 @@
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT5.h>
 
@@ -27,7 +28,7 @@ constexpr uint32_t kW = 6;
 constexpr uint32_t kH = 6;
 constexpr uint32_t kN = kW * kH;
 constexpr uint32_t kWeeks = 65;
-const char* const kReopen = "A4 \xC2\xA7" "7";
+const char* const kReopen = CoW::WeatherTestbed::Reopen::kA4S7;
 
 Fn Const(double v) { return [v](uint32_t) { return v; }; }
 

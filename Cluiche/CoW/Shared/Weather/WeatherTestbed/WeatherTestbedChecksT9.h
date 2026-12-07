@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DraoiHexWorldSimRunner/CheckTypes.h>
 
@@ -13,7 +14,7 @@ namespace CoW {
 namespace WeatherTestbed {
 namespace ChecksT9 {
 
-constexpr const char* kReopen = "RNG/iteration order";
+constexpr const char* kReopen = Reopen::kIterationOrder;
 
 struct T9Thresholds
 {

@@ -4,6 +4,7 @@
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT4.h>
 
@@ -29,7 +30,7 @@ constexpr uint32_t kH = 6;
 constexpr uint32_t kN = kW * kH;
 constexpr double kPi = 3.14159265358979323846;
 constexpr float kMelt = 0.5f;
-const char* const kReopen = "A4 \xC2\xA7" "3";
+const char* const kReopen = CoW::WeatherTestbed::Reopen::kA4S3;
 
 // 0.5 + 0.2 cos(2 pi (w - peak) / 52): one peak at `peak`, one trough 26 weeks later.
 Fn Cosine(double peak)

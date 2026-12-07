@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DraoiHexWorldSimRunner/CheckTypes.h>
@@ -16,8 +17,7 @@ namespace CoW {
 namespace WeatherTestbed {
 namespace ChecksT2 {
 
-// "A4 §5" with the section sign as UTF-8 bytes (source files stay ASCII).
-constexpr const char* kReopen = "A4 \xC2\xA7" "5";
+constexpr const char* kReopen = Reopen::kA4S5;
 
 // Thresholds are data (spec table defaults).
 struct T2Thresholds

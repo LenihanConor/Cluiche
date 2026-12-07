@@ -4,6 +4,7 @@
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT6.h>
 
@@ -134,7 +135,7 @@ TEST(WeatherChecksT6, FailResultsCarryTheSpecReopenSectionAndThreshold)
     for (const ICheck* c : ChecksT6::All())
     {
         const CheckResult fail = Eval(*c, *FailFor(*c));
-        if (c->Kind() == CheckKind::Hard) { EXPECT_STREQ(fail.reopenSection.AsCStr(), "A4 §" "4–§" "6") << IdStr(*c); }
+        if (c->Kind() == CheckKind::Hard) { EXPECT_STREQ(fail.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S4ToS6) << IdStr(*c); }
         else
         {
             EXPECT_EQ(fail.threshold, 4.0);
@@ -187,7 +188,7 @@ TEST(WeatherChecksT6, InlandDrierEqualMeansFails)
     const T6InlandDrier c;
     const CheckResult r = Eval(c, *Coast(0.4f, 0.4f));
     EXPECT_EQ(r.state, CheckState::Fail) << r.detail.AsCStr();
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §4–§6");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S4ToS6);
 }
 
 TEST(WeatherChecksT6, InlandDrierMeasuresInlandMinusCoastalMean)

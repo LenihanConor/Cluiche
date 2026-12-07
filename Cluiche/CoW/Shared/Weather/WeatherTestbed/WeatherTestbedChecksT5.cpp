@@ -1,6 +1,7 @@
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT5.h>
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedAggregates.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 
@@ -34,7 +35,7 @@ CheckResult Finish(CheckResult r, CheckState state, const char* fmt, double a = 
     char buf[256];
     std::snprintf(buf, sizeof(buf), fmt, a, b, c, d, e);
     r.detail.SetText(buf);
-    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText("A4 \xC2\xA7" "7"); }
+    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText(Reopen::kA4S7); }
     return r;
 }
 

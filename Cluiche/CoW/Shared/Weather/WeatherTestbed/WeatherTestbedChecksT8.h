@@ -3,6 +3,7 @@
 #pragma once
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DraoiHexWorldSimRunner/CheckTypes.h>
@@ -14,7 +15,7 @@ namespace CoW {
 namespace WeatherTestbed {
 namespace ChecksT8 {
 
-constexpr const char* kReopen = "DraoiHexWorldWeather boundary";
+constexpr const char* kReopen = Reopen::kBoundary;
 
 // Thresholds are data (spec table defaults).
 struct T8Thresholds

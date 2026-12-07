@@ -123,7 +123,9 @@ bool FindUpwindEdgeCells(const IWeatherTrace& onRun, uint32_t edgeBand, Dia::Cor
     for (uint32_t c = 0; c < n; ++c)
     {
         if (dist[c] == kUnreachable || dist[c] > edgeBand) continue;
-        const uint32_t dir = HW::Weather::SnapWindDirection(onRun.Cell(wind, finalWeek, c), c % terrain.width);
+        const float angle = onRun.Cell(wind, finalWeek, c);
+        if (!std::isfinite(angle)) continue;   // SnapWindDirection casts the angle to an int: a NaN is no direction at all
+        const uint32_t dir = HW::Weather::SnapWindDirection(angle, c % terrain.width);
         if (topo.NeighbourAt(c, (dir + 3) % 6) == kNoCell) out.Add(c);
     }
     return true;

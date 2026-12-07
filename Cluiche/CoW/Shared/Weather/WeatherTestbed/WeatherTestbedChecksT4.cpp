@@ -2,6 +2,7 @@
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedAggregates.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedHelpers.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 
@@ -51,7 +52,7 @@ CheckResult Finish(CheckResult r, CheckState state, const char* fmt, double a = 
     char buf[256];
     std::snprintf(buf, sizeof(buf), fmt, a, b, c);
     r.detail.SetText(buf);
-    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText("A4 \xC2\xA7" "3"); }
+    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText(Reopen::kA4S3); }
     return r;
 }
 
@@ -168,6 +169,14 @@ CheckResult T4TempSmooth::EvaluateWeather(const IWeatherTrace& primary, const IW
     CheckResult early;
     if (!Ready(base, primary, mT.yearWeeks, early)) { return early; }
     const std::vector<double> s = SmoothedGlobal(primary, WeatherLayer::Temperature, mT);
+    // NaN steps compare false both ways and would count as zero direction changes: a non-finite curve is a sim fault, not smooth.
+    for (uint32_t i = 0; i < s.size(); ++i)
+    {
+        if (!std::isfinite(s[i]))
+        {
+            return Finish(base, CheckState::Fail, "smoothed temperature is not finite in week %.0f", double(i + 1));
+        }
+    }
     const uint32_t changes = CountDirectionChanges(s.data(), static_cast<uint32_t>(s.size()), mT.directionEpsilon);
     CheckResult r = base;
     r.measured = double(changes);

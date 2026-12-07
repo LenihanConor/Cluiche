@@ -859,5 +859,8 @@
     <ClCompile Include="Weather\TestS25WeatherScriptedTrace.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksEdges.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

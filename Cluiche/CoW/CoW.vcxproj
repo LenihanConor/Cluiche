@@ -200,6 +200,7 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherScriptedTrace.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedReopen.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

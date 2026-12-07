@@ -1,6 +1,7 @@
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT6.h>
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedDistance.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedStorms.h>
 
 #include <algorithm>
@@ -15,7 +16,7 @@ namespace {
 
 using namespace Draoi::HexWorld::SimRunner;
 
-constexpr const char* kReopen = "A4 §4–§6";
+constexpr const char* kReopen = Reopen::kA4S4ToS6;
 
 CheckResult BaseResult(const ICheck& c)
 {

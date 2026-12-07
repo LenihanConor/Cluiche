@@ -600,5 +600,8 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherScriptedTrace.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedReopen.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

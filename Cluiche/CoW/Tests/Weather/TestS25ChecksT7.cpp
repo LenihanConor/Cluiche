@@ -4,6 +4,7 @@
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT7.h>
 
@@ -206,7 +207,7 @@ TEST(WeatherChecksT7, SeasonalShapeInvertedYearIsNegativeAndFails)
 {
     const CheckResult r = Eval(T7SeasonalShape(), *Inverted());
     EXPECT_EQ(r.state, CheckState::Fail);
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §3");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S3);
     EXPECT_LT(r.measured, 0.0);
 }
 

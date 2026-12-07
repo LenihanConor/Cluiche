@@ -7,6 +7,7 @@
 
 #include "WeatherCheckRows.h"
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT3.h>
 
@@ -197,7 +198,7 @@ TEST(WeatherChecksT3, CentreMovesFailsWhenStationaryAfterReleaseEvenIfItMovedBef
     const T3CentreMoves c;
     const CheckResult r = Eval(c, *Build(s));
     EXPECT_EQ(r.state, CheckState::Fail) << r.detail.AsCStr();
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §2");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S2);
     EXPECT_GT(r.detail.Length(), 0u);
 }
 
@@ -238,7 +239,7 @@ TEST(WeatherChecksT3, WindConvergesFailsOnUnscriptedWind)
     const T3WindConverges c;
     const CheckResult r = Eval(c, *Build(BaseScn()));
     EXPECT_EQ(r.state, CheckState::Fail) << r.detail.AsCStr();
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §2");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S2);
 }
 
 TEST(WeatherChecksT3, WindConvergesBoundaryFourOfSixPassesThreeFails)
@@ -319,7 +320,7 @@ TEST(WeatherChecksT3, NotStationaryFailsWhenStayingWithinOneCellForTenWeeks)
     const T3NotStationary c;
     const CheckResult r = Eval(c, *Build(s));
     EXPECT_EQ(r.state, CheckState::Fail) << r.detail.AsCStr();
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §2");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S2);
 }
 
 TEST(WeatherChecksT3, NotStationaryBoundaryLeavingAtWeekTenPassesAtElevenFails)
@@ -371,7 +372,7 @@ TEST(WeatherChecksT3, EndsOrIntensifiesFailsWhenWeakeningButAlive)
     const T3EndsOrIntensifies c;
     const CheckResult r = Eval(c, *Build(s));
     EXPECT_EQ(r.state, CheckState::Fail) << r.detail.AsCStr();
-    EXPECT_STREQ(r.reopenSection.AsCStr(), "A4 §2");
+    EXPECT_STREQ(r.reopenSection.AsCStr(), CoW::WeatherTestbed::Reopen::kA4S2);
 }
 
 TEST(WeatherChecksT3, EndsOrIntensifiesBoundaryEqualPressureFails)

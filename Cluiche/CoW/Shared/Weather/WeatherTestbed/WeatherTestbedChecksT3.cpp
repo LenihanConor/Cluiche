@@ -1,6 +1,7 @@
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT3.h>
 
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedStorms.h>
+#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 
@@ -44,7 +45,7 @@ CheckResult Finish(CheckResult r, CheckState state, const char* detail, double a
 {
     r.state = state;
     Detail(r, detail, a, b, c);
-    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText("A4 §2"); }
+    if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText(Reopen::kA4S2); }
     return r;
 }
 
