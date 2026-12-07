@@ -31,6 +31,8 @@ def _plugin_urls():
     for path in (REPO / "Dia").rglob("*Plugin*.[hc]*"):
         if path.suffix not in (".h", ".cpp"):
             continue
+        if "Tests" in path.relative_to(REPO).parts:  # unit-test fixtures use made-up plugin names
+            continue
         for name, rel in URL_RE.findall(path.read_text(encoding="utf-8", errors="ignore")):
             found.setdefault(name, set()).add(rel)
     return found

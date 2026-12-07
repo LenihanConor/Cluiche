@@ -43,13 +43,18 @@ def _write_repo(tmp_path: Path, toml_text: str = _TOML) -> Path:
 # --- AC1: existing targets resolve exactly as the old hard-coded maps did ---
 
 @pytest.mark.parametrize("target,expected", [
-    ("googletest", "Cluiche/bin/GoogleTests/{config}/x64/GoogleTests.exe"),
     ("cluichetest", "Cluiche/bin/CluicheTest/{config}/x64/CluicheTest.exe"),
     ("cluicheeditor", "Cluiche/bin/CluicheEditor/{config}/x64/CluicheEditor.exe"),
 ])
 def test_existing_targets_resolve_unchanged(target, expected):
     cfg = load_pipeline_config(REPO_ROOT)
     assert resolve_target_exe(cfg.targets[target]) == expected
+
+
+def test_googletest_resolves_to_its_first_declared_suite():
+    """googletest has one exe per suite (DiaTestSuites); the target-level exe is the first suite's."""
+    target = load_pipeline_config(REPO_ROOT).targets["googletest"]
+    assert target.suites and resolve_target_exe(target) == target.suites[0].exe
 
 
 def test_existing_launchable_set_unchanged():

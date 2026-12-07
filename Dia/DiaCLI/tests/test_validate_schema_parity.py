@@ -24,7 +24,7 @@ CONF = ROOT / "Dia" / "DiaValueSchema" / "Testing" / "Conformance"
 DATA = CONF / "data"
 LOADER_CPP = ROOT / "Dia" / "DiaValueSchema" / "ValueSchemaLoader.cpp"
 REGISTRY_CPP = ROOT / "Dia" / "DiaValueSchema" / "ValueSchemaRegistry.cpp"
-CPP_TEST = ROOT / "Cluiche" / "Tests" / "GoogleTests" / "DiaValueSchema" / "TestValueSchemaConformance.cpp"
+CPP_TEST = ROOT / "Dia" / "Tests" / "DiaTests" / "DiaValueSchema" / "TestValueSchemaConformance.cpp"
 
 
 def folder_index() -> dict:
