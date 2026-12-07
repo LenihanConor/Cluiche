@@ -175,6 +175,7 @@
     <ClInclude Include="..\Shared\History\HistoryWorldId.h" />
     <ClInclude Include="..\Modules\History\HistoryDriverModule.h" />
     <ClInclude Include="Weather\WeatherCheckRows.h" />
+    <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -422,6 +423,8 @@
     <ClCompile Include="Weather\TestS25ChecksT9.cpp" />
     <ClCompile Include="Weather\TestS25WeatherScriptedTrace.cpp" />
     <ClCompile Include="Weather\TestS25ChecksEdges.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedBundle.cpp" />
+    <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedModule.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

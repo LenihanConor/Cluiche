@@ -199,6 +199,9 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherScriptedTrace.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedReopen.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedBundleStatus.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\IWeatherTestbedBundleLoader.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\FakeBundleLoader.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

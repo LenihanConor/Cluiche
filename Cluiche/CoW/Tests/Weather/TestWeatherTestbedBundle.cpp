@@ -1,0 +1,158 @@
+// WeatherTestbed Feature 1, plan row 31 (ACs 4 and 9, module half): the bundle-load state machine on WeatherTestbedModule,
+// driven through FakeBundleLoader and an injected weather-ready probe.
+// Spec: docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md (bundle load, status).
+#include <gtest/gtest.h>
+
+#include <Modules/WeatherTestbed/WeatherTestbedModule.h>
+#include <Shared/Weather/WeatherTestbed/Testing/FakeBundleLoader.h>
+#include <DiaCellLayers/Testing/LogCapture.h>
+
+using namespace CoW;
+using Dia::Core::StringCRC;
+
+namespace
+{
+    class ModuleProbe : public WeatherTestbedModule
+    {
+    public:
+        explicit ModuleProbe(const StringCRC& id) : WeatherTestbedModule(id) {}
+        void CallUpdate()
+        {
+            Dia::SimTime::SimTimeContext ctx{ Dia::Core::TimeAbsolute::Zero(), Dia::Core::TimeRelative::Zero(), 0, 1.0f, false };
+            DoUpdate(ctx);
+        }
+    };
+
+    WeatherTestbedBundleStatus Bundle(const char* id, uint32_t rev, uint64_t hash)
+    {
+        WeatherTestbedBundleStatus s;
+        s.bundleId = id; s.size = "Small"; s.terrainHash = hash; s.revision = rev;
+        return s;
+    }
+
+    struct Rig
+    {
+        Testing::FakeBundleLoader loader;
+        ModuleProbe module{ StringCRC("WeatherTestbedModuleTest") };
+        uint32_t weatherReadyRevision = 0;   // the weather is ready for revisions <= this
+        double nowMs = 0.0;
+
+        Rig()
+        {
+            loader.AddBundle(Bundle("coast_range", 3, 0xAAAA));
+            loader.AddBundle(Bundle("dry_interior", 5, 0xBBBB));
+            module.SetBundleLoader(&loader);
+            module.SetWeatherReadyProbe([this](uint32_t rev) { return rev <= weatherReadyRevision; });
+            module.SetClockMs([this]() { return nowMs; });
+        }
+    };
+}
+
+TEST(WeatherTestbedBundle, StartsIdleWithNoBundle)
+{
+    Rig r;
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kIdle);
+    EXPECT_TRUE(r.module.GetBundleStatus().bundleId.empty());
+}
+
+TEST(WeatherTestbedBundle, LoadMovesToRequestedAndAsksTheLoader)
+{
+    Rig r;
+    EXPECT_TRUE(r.module.LoadBundle("coast_range"));
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+    EXPECT_EQ(r.loader.lastRequested, "coast_range");
+}
+
+TEST(WeatherTestbedBundle, ReadyNeedsLoaderAndWeatherReady)
+{
+    Rig r;
+    r.loader.pollsToComplete = 1;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    r.module.CallUpdate();   // loader still pending
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+    r.module.CallUpdate();   // loaded, weather not ready for revision 3
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+    EXPECT_TRUE(r.module.GetBundleStatus().bundleId.empty());   // not committed until ready
+    r.weatherReadyRevision = 2;
+    r.module.CallUpdate();
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+    r.weatherReadyRevision = 3;
+    r.module.CallUpdate();
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kReady);
+    EXPECT_EQ(r.module.GetBundleStatus(), Bundle("coast_range", 3, 0xAAAA));
+}
+
+TEST(WeatherTestbedBundle, WorldReadyMsIsRequestToReady)
+{
+    Rig r;
+    r.nowMs = 1000.0;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    r.nowMs = 1250.0;
+    r.module.CallUpdate();   // loaded, weather not ready
+    EXPECT_LT(r.module.GetWorldReadyMs(), 0.0);   // unset until ready
+    r.weatherReadyRevision = 3;
+    r.nowMs = 1750.0;
+    r.module.CallUpdate();
+    EXPECT_DOUBLE_EQ(r.module.GetWorldReadyMs(), 750.0);
+}
+
+TEST(WeatherTestbedBundle, FailedLoadKeepsPreviousBundleAndLogs)
+{
+    Rig r;
+    r.weatherReadyRevision = 10;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    r.module.CallUpdate();
+    ASSERT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kReady);
+
+    Dia::CellLayers::Testing::LogCapture log("WeatherTestbed");
+    r.loader.failNext = true;
+    ASSERT_TRUE(r.module.LoadBundle("dry_interior"));
+    r.module.CallUpdate();
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kFailed);
+    EXPECT_EQ(r.module.GetBundleStatus(), Bundle("coast_range", 3, 0xAAAA));   // previous bundle kept
+    EXPECT_NE(r.module.GetLastBundleError().find("unreadable"), std::string::npos);
+    EXPECT_GE(log.Count(Dia::Observation::Log::LogLevel::kWarning, "dry_interior"), 1u);
+}
+
+TEST(WeatherTestbedBundle, RefusedRequestFailsAndKeepsPrevious)
+{
+    Rig r;
+    r.weatherReadyRevision = 10;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    r.module.CallUpdate();
+    EXPECT_FALSE(r.module.LoadBundle("nope"));
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kFailed);
+    EXPECT_EQ(r.module.GetBundleStatus().bundleId, "coast_range");
+    EXPECT_NE(r.module.GetLastBundleError().find("nope"), std::string::npos);
+}
+
+TEST(WeatherTestbedBundle, LoadWhileInFlightIsRefused)
+{
+    Rig r;
+    r.loader.pollsToComplete = 5;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    EXPECT_FALSE(r.module.LoadBundle("dry_interior"));
+    EXPECT_EQ(r.loader.requestCount, 1u);   // the second never reached the loader
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+    EXPECT_NE(r.module.GetLastBundleError().find("in flight"), std::string::npos);
+}
+
+TEST(WeatherTestbedBundle, CanLoadAgainAfterReadyOrFailed)
+{
+    Rig r;
+    r.weatherReadyRevision = 10;
+    ASSERT_TRUE(r.module.LoadBundle("coast_range"));
+    r.module.CallUpdate();
+    ASSERT_TRUE(r.module.LoadBundle("dry_interior"));
+    r.module.CallUpdate();
+    EXPECT_EQ(r.module.GetBundleStatus().bundleId, "dry_interior");
+    EXPECT_FALSE(r.module.LoadBundle("nope"));
+    EXPECT_TRUE(r.module.LoadBundle("coast_range"));   // Failed is not in flight
+}
+
+TEST(WeatherTestbedBundle, NoLoaderRefusesAndLogs)
+{
+    ModuleProbe m{ StringCRC("WeatherTestbedNoLoader") };
+    EXPECT_FALSE(m.LoadBundle("coast_range"));
+    EXPECT_EQ(m.GetBundleState(), WeatherTestbedBundleState::kFailed);
+}

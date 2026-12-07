@@ -154,6 +154,9 @@
     <ClInclude Include="Weather\WeatherCheckRows.h">
       <Filter>Weather</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedModule.h">
+      <Filter>Weather</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -861,6 +864,12 @@
     </ClCompile>
     <ClCompile Include="Weather\TestS25ChecksEdges.cpp">
       <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedBundle.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedModule.cpp">
+      <Filter>Weather</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>

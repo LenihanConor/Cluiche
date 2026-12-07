@@ -73,6 +73,12 @@
     <Filter Include="Tests">
       <UniqueIdentifier>{01381ff0-2b6b-42d4-846c-111bfa007819}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Shared\Weather\WeatherTestbed">
+      <UniqueIdentifier>{e7a00155-79e8-448a-8c70-723c156c34a5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\Weather\WeatherTestbed\Testing">
+      <UniqueIdentifier>{24490c10-effa-431f-bc54-ea4b9641d362}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -596,6 +602,15 @@
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedReopen.h">
       <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedBundleStatus.h">
+      <Filter>Shared\Weather\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\IWeatherTestbedBundleLoader.h">
+      <Filter>Shared\Weather\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\FakeBundleLoader.h">
+      <Filter>Shared\Weather\WeatherTestbed\Testing</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

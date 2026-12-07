@@ -66,6 +66,8 @@ public:
     explicit WeatherModule(const Dia::Core::StringCRC& instanceId);
     ~WeatherModule() override;
 
+    // True when the stage is ready for world `revision` (spun up and targeting it). SimPU only.
+    bool IsReady(uint32_t revision) const { return mStage.IsReadyForRevision(revision); }
     Weather::WeatherStage& GetStage() { return mStage; }
     const Weather::WeatherStage& GetStage() const { return mStage; }
     // The cow.weather save participant (owned here; registered with SaveLoadModule in DoStart when one resolves).
