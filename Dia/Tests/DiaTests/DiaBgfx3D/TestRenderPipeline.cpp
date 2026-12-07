@@ -161,3 +161,29 @@ TEST(RenderPipeline, LookupIsBoundedTable)
     p.SwapLayers(StringCRC("decal"), StringCRC("post"));
     EXPECT_LE(p.MaxProbeLength(), p.LayerCount());
 }
+
+TEST(RenderPipeline, DefaultViewOrderIsComplete)
+{
+    RenderPipeline p;
+    for (int present = 0; present < 2; ++present)
+        for (int cell = 0; cell < 2; ++cell)
+            EXPECT_TRUE(IsCompleteViewOrder(p.BuildViewOrder(present != 0, cell != 0)));
+}
+
+TEST(RenderPipeline, SwappedViewOrderStaysComplete)
+{
+    RenderPipeline p;
+    p.SwapLayers(StringCRC("particles"), StringCRC("translucent"));
+    EXPECT_TRUE(IsCompleteViewOrder(p.BuildViewOrder(true, true)));
+}
+
+TEST(RenderPipeline, IncompleteViewOrderIsRejected)
+{
+    RenderPipeline p;
+    ViewOrder missing = p.BuildViewOrder(false, false);
+    missing.ids[14] = missing.ids[0];      // duplicate, so one view is absent
+    EXPECT_FALSE(IsCompleteViewOrder(missing));
+    ViewOrder outOfRange = p.BuildViewOrder(false, false);
+    outOfRange.ids[3] = 15;                // a view outside 0..14
+    EXPECT_FALSE(IsCompleteViewOrder(outOfRange));
+}

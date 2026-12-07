@@ -123,6 +123,19 @@ namespace Dia
             return true;
         }
 
+        bool IsCompleteViewOrder(const ViewOrder& order)
+        {
+            bool seen[kViewOrderCount] = {};
+            for (size_t i = 0; i < kViewOrderCount; ++i)
+            {
+                const uint16_t id = order.ids[i];
+                if (id < kViewOrderStart || id >= kViewOrderStart + kViewOrderCount || seen[id - kViewOrderStart])
+                    return false;
+                seen[id - kViewOrderStart] = true;
+            }
+            return true;
+        }
+
         ViewOrder RenderPipeline::BuildViewOrder(bool presentActive, bool hasCellField) const
         {
             ViewOrder out{};

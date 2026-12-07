@@ -161,7 +161,13 @@ namespace Dia
         {
             const bool present = ShouldPresentSceneTarget(effectiveTarget != nullptr, mPresentSceneTarget, mPresent.IsInitialised());
             const ViewOrder order = mRenderPipeline.BuildViewOrder(present, HasCellFieldRenderer());
-            bgfx::setViewOrder(kViewOrderStart, static_cast<uint16_t>(kViewOrderCount), order.ids);
+            if (IsCompleteViewOrder(order))
+                bgfx::setViewOrder(kViewOrderStart, static_cast<uint16_t>(kViewOrderCount), order.ids);
+            else if (!mWarnedIncompleteViewOrder)
+            {
+                mWarnedIncompleteViewOrder = true;
+                DIA_LOG_ERROR("DiaBgfx3D", "Canvas3D: pipeline view order is not a permutation of views 0..%u; order NOT applied", static_cast<unsigned>(kViewOrderCount - 1));
+            }
 
             if (present)
             {

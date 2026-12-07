@@ -42,6 +42,11 @@ namespace Dia
             uint16_t ids[kViewOrderCount];
         };
 
+        // True when `order` is a permutation of views 0..kViewOrderCount-1 (what bgfx::setViewOrder
+        // needs). A view missing from the order would draw in an unexpected position, so Canvas3D
+        // logs an error and refuses to apply an incomplete order.
+        bool IsCompleteViewOrder(const ViewOrder& order);
+
         class RenderPipeline
         {
         public:

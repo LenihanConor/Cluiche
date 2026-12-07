@@ -116,6 +116,7 @@ namespace Dia
             Dia::Observation::Metric::Gauge* mMetricDynTexUpdates = nullptr;
             uint32_t mDynTexUpdatesThisFrame = 0;
             bool mWarnedUnusableSceneTarget = false;
+            bool mWarnedIncompleteViewOrder = false;
 
             class Canvas3DHealthReporter : public Dia::Observation::Health::HealthReporterBase
             {
