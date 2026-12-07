@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`PROP_VS`, `PROP_FS`), `js/props.js` (atlas build, palette masks), `js/app.js` (`setPropAttribs`, instance buffers)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (tasks 10-14: `SwayParams` split, shared `InstanceBuffer`, pipeline layers, ground-aligned flag, direct-colour flag): AD-001 re-sign-off 2026-12-07 (user).**
+`Done` (2026-12-07; plan: instanced-sprites.plan.md, all 14 rows Done). Was `Approved` (2026-11-24, user, after spec review: palette-table flag, tweakable style with sidecar, no-sRGB atlas). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (tasks 10-14: `SwayParams` split, shared `InstanceBuffer`, pipeline layers, ground-aligned flag, direct-colour flag): AD-001 re-sign-off 2026-12-07 (user).**
 
 ## Summary
 

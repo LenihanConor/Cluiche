@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/instanced-sprites.md
-**Status:** In Progress
+**Status:** Done
 
 Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 9, 7.
 
