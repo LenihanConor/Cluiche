@@ -18,15 +18,24 @@ public_api:
     - DraoiHexWorldAssetBundle/IWorldAssetParticipant.h
     - DraoiHexWorldAssetBundle/ParticipantRegistry.h
     - DraoiHexWorldAssetBundle/WorldBundleSpec.h
+    - DraoiHexWorldAssetBundle/WorldContentHash.h
     - DraoiHexWorldAssetBundle/BundleResolver.h
+    - DraoiHexWorldAssetBundle/CheckBundle.h
+    - DraoiHexWorldAssetBundle/BundleHandOut.h
+    - DraoiHexWorldAssetBundle/Testing/FakeParticipant.h
+    - DraoiHexWorldAssetBundle/Testing/FakeBundleFileSource.h
   namespaces:
     - Draoi::HexWorld::AssetBundle::
   entry_points: []
 responsibilities:
-  - IWorldAssetParticipant interface and participant registry
-  - BundleResolver and CheckBundle predicates
-  - BundleDescription data model
-  - WorldContentHash computation
+  - IWorldAssetParticipant interface (apply, capture, ready state)
+  - ParticipantRegistry (register and find participants by kind)
+  - WorldBundleSpec data model (terrain, weather, ecology, hydro spec)
+  - WorldContentHash FNV-1a hash of JSON spec
+  - BundleResolver (parse and validate .cowworld text)
+  - CheckBundle validation predicates (file existence, terrain type)
+  - BundleHandOutPlan (partition spec parts to participants)
+  - Testing doubles (FakeParticipant, FakeBundleFileSource)
 non_responsibilities:
   - Module classes, DIA_MODULE, processing-unit affinity
   - Asset file paths or I/O
