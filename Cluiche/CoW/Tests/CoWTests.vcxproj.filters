@@ -1168,5 +1168,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestSavePreview.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSaveCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

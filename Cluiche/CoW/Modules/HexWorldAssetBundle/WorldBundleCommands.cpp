@@ -28,6 +28,21 @@ namespace {
     const ValueParam kStartStateParam[] = { { "id", "string", true, "start state id" } };
     const ValueParam kBakedParam[] = { { "id", "string", true, "baked world id" } };
 
+    const ValueParam kOverwriteParam = { "overwrite", "bool", false, "replace an existing file written by the game (never a hand-authored record)" };
+    const ValueParam kDisplayNameParam = { "displayName", "string", false, "name shown in listings (catalogue record only)" };
+    const ValueParam kPackSaveParams[] = {
+        { "kind", "enum", true, "pack kind", nullptr, false, 0.0f, 0.0f, kKindEnum },
+        { "id", "string", true, "new pack id: 1-48 chars of a-z 0-9 _" }, kDisplayNameParam, kOverwriteParam };
+    const ValueParam kBakeSaveParams[] = { { "id", "string", true, "baked world id: 1-48 chars of a-z 0-9 _" }, kOverwriteParam };
+    const ValueParam kStartSaveParams[] = { { "id", "string", true, "start state id: 1-48 chars of a-z 0-9 _" }, kOverwriteParam };
+    const ValueParam kBundleSaveParams[] = { { "id", "string", true, "bundle id: 1-48 chars of a-z 0-9 _" }, kDisplayNameParam, kOverwriteParam };
+    const ValueParam kPreviewParams[] = {
+        { "what", "string", true, "pack weather|pack ecology|pack hydro|bake|startstate|bundle" },
+        { "id", "string", true, "id the save would write" }, kOverwriteParam };
+
+    constexpr const char* kSaveCommandNames[] = { "cow.world.pack.save_as", "cow.world.terrain.bake", "cow.world.startstate.save_as",
+        "cow.world.bundle.save_as", "cow.world.bundle.set_default", "cow.world.save.preview" };
+
     Json::Value Refuse(const std::string& reason)
     {
         Json::Value v(Json::objectValue);
@@ -114,6 +129,12 @@ bool WorldBundleCommands::Register()
         { "cow.world.startstate.clear", "Forget which start state the world has (cells stay)", nullptr, 0, &WorldBundleCommands::StartStateClear },
         { "cow.world.terrain.list", "Baked worlds with origin and size", nullptr, 0, &WorldBundleCommands::TerrainList },
         { "cow.world.terrain.load", "Load a baked world with the current parameters", kBakedParam, 1, &WorldBundleCommands::TerrainLoad },
+        { "cow.world.pack.save_as", "Save the live weather/ecology/hydro parameters as a new pack under the source tree (needs a dev launch)", kPackSaveParams, 4, &WorldBundleCommands::PackSaveAs },
+        { "cow.world.terrain.bake", "Bake the accepted world to Global/WorldGen/Baked (needs a dev launch)", kBakeSaveParams, 2, &WorldBundleCommands::TerrainBake },
+        { "cow.world.startstate.save_as", "Save the edited cells as a start state for the baked terrain (needs a dev launch)", kStartSaveParams, 2, &WorldBundleCommands::StartStateSaveAs },
+        { "cow.world.bundle.save_as", "Save the loaded parts as a world bundle (needs a dev launch)", kBundleSaveParams, 3, &WorldBundleCommands::BundleSaveAs },
+        { "cow.world.bundle.set_default", "Make a bundle the default world in cow.diagame (needs a dev launch)", kIdParam, 1, &WorldBundleCommands::BundleSetDefault },
+        { "cow.world.save.preview", "What a save would write and why it would be refused; writes nothing", kPreviewParams, 3, &WorldBundleCommands::SavePreviewCmd },
     };
     mRegistered = true;
     for (const Entry& e : entries)
@@ -145,6 +166,7 @@ void WorldBundleCommands::Unregister()
             "cow.world.pack.list", "cow.world.pack.load", "cow.world.pack.clear", "cow.world.startstate.load",
             "cow.world.startstate.clear", "cow.world.terrain.list", "cow.world.terrain.load" })
         Dia::API::UnregisterCommandJson(StringCRC(name));
+    for (const char* name : kSaveCommandNames) Dia::API::UnregisterCommandJson(StringCRC(name));
 }
 
 // ---- shared helpers -----------------------------------------------------------------------------------------------
@@ -246,9 +268,14 @@ Json::Value WorldBundleCommands::Status(const Json::Value&)
     Json::Value actions(Json::objectValue);
     for (const char* name : { "bundle.load", "pack.load", "pack.clear", "startstate.load", "startstate.clear", "terrain.load" })
         actions[name] = Action(loading.empty(), loading);
-    for (const char* name : { "bundle.save_as", "terrain.bake", "set_default" })
-        actions[name] = Action(false, kSavingNeedsDevLaunch);
+    const bool canSave = !mSeams.sourceRoot.empty();
+    for (const char* name : { "pack.save_as", "bundle.save_as", "startstate.save_as", "terrain.bake", "set_default" })
+        actions[name] = Action(canSave, kSavingNeedsDevLaunch);
     d["actions"] = actions;
+    Json::Value saved(Json::objectValue);
+    saved["kind"] = mSavedKind;
+    saved["id"] = mSavedId;
+    d["saved"] = saved;
     return d;
 }
 

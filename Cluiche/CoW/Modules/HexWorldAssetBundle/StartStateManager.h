@@ -58,6 +58,9 @@ public:
     // edit set that was written) becomes the baseline unsaved detection compares against.
     void MarkSaved(const std::string& id, const Json::Value& capture);
     const Json::Value& AppliedCapture() const { return mApplied; }
+    // After a bundle load applied (or skipped) its start state: forget any live-loaded id and record the participant's
+    // current Capture() as the baseline, so cells painted afterwards count as unsaved.
+    void ResetBaseline();
 
 private:
     void Log(BundleLogLevel level, const std::string& text) const;

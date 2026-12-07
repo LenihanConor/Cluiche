@@ -70,6 +70,9 @@ public:
     bool Capture(PackKind kind, Json::Value& out, std::string& error) const;
     // After a successful save: the saved id becomes the loaded pack and `capture` the applied baseline (not unsaved).
     void MarkSaved(PackKind kind, const std::string& id, const Json::Value& capture);
+    // After a bundle load applied this kind: forget any live-loaded pack id and record the participant's current
+    // Capture() as the baseline, so an edit made afterwards counts as unsaved.
+    void ResetBaseline(PackKind kind);
     // Capture() recorded right after the loaded pack (or defaults) was applied or saved; the baseline for unsaved detection.
     const Json::Value& AppliedCapture(PackKind kind) const { return mApplied[static_cast<size_t>(kind)]; }
     // `basedOn` of the loaded pack file (empty when none or absent); differs from the live basedOn when the pack is stale.

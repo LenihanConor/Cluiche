@@ -78,6 +78,13 @@ void StartStateManager::MarkSaved(const std::string& id, const Json::Value& capt
     mApplied = capture;
 }
 
+void StartStateManager::ResetBaseline()
+{
+    mCurrent.clear();
+    IWorldAssetParticipant* participant = mSeams.registry ? mSeams.registry->Find(mSeams.kinds.startState) : nullptr;
+    mApplied = participant ? CaptureOrNull(*participant) : Json::Value();
+}
+
 void StartStateManager::Clear()
 {
     if (!mCurrent.empty()) Log(BundleLogLevel::Info, "start state forgotten: " + mCurrent + " (cells unchanged)");

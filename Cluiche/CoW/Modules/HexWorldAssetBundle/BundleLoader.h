@@ -88,6 +88,8 @@ public:
     const std::vector<std::string>& SkippedLabels() const { return mSkipped; }
     // "baked:<path>" or "preset:<id>" of the terrain the last completed terrain step applied; empty before any.
     const std::string& TerrainSource() const { return mTerrainSource; }
+    // The terrain spec (baked path, or preset + seed + size) of the last completed terrain step.
+    const Draoi::HexWorld::AssetBundle::TerrainSource& LoadedTerrain() const { return mTerrainSpec; }
     // Part paths of the last bundle that reached Done or Partial (a part that was skipped or not applied is empty).
     struct LoadedParts { std::string weather, ecology, hydro, startState; };
     const LoadedParts& Loaded() const { return mLoadedParts; }
@@ -136,6 +138,8 @@ private:
     LoadedParts mLoadedParts;
     std::string mPendingTerrainSource;
     std::string mTerrainSource;
+    Draoi::HexWorld::AssetBundle::TerrainSource mPendingTerrainSpec;
+    Draoi::HexWorld::AssetBundle::TerrainSource mTerrainSpec;
 };
 
 } // namespace CoW

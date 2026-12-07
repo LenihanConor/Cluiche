@@ -15,6 +15,7 @@
 #include <Modules/HexWorldAssetBundle/BundleHealthReporter.h>
 #include <Modules/HexWorldAssetBundle/HexWorldAssetBundleApi.h>
 #include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMetrics.h>
+#include <Modules/HexWorldAssetBundle/SaveCommands.h>
 
 #include <memory>
 
@@ -48,6 +49,13 @@ public:
     // relPath is `WorldGen/Baked/<id>.wld.json` (a leading `Global/` is accepted). Needs the `source` alias;
     // returns false with the reason in `error` for a missing source, an unknown or hand-authored record.
     bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr);
+    // World Generation's bake seam (F6). Until one is set, terrain.bake fails with "no accepted world".
+    void SetTerrainBaker(ITerrainBaker* baker) { mBaker.target = baker; }
+    // The loaded terrain as the savers see it (baked:<id> / preset / edited).
+    const TerrainState& Terrain() const { return mTerrainState; }
+    // Call when the world is hand-edited and not baked: bundle.save_as then asks for terrain.bake first.
+    // No edit signal exists yet; the terrain editor calls this.
+    void NotifyTerrainEdited() { mTerrainState.MarkEdited(); }
 
 private:
     BundleModuleConfig mConfig;
@@ -57,7 +65,19 @@ private:
     LocatorBundleFileSource mFiles;
     RealSessionFiles mSessionFiles;
     std::unique_ptr<ITerrainLoadSignal> mTerrainSignal;
-    std::unique_ptr<ITerrainInfo> mTerrainInfo;
+    TerrainState mTerrainState;
+    struct ForwardingBaker : ITerrainBaker
+    {
+        ITerrainBaker* target = nullptr;
+        bool HasAcceptedWorld() const override { return target != nullptr && target->HasAcceptedWorld(); }
+        int CellCount() const override { return target != nullptr ? target->CellCount() : -1; }
+        bool Bake(const std::string& path, std::string& error) override
+        {
+            if (target == nullptr) { error = "World Generation is not available"; return false; }
+            return target->Bake(path, error);
+        }
+    };
+    ForwardingBaker mBaker;
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
     std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;
@@ -70,6 +90,13 @@ private:
     std::unique_ptr<PackManager> mPacks;
     std::unique_ptr<StartStateManager> mStartState;
     std::unique_ptr<SessionHint> mHint;
+    std::unique_ptr<PackSaver> mPackSaver;
+    std::unique_ptr<TerrainSaver> mTerrainSaver;
+    std::unique_ptr<StartStateSaver> mStartStateSaver;
+    std::unique_ptr<BundleSaver> mBundleSaver;
+    std::unique_ptr<DefaultWorldSetter> mDefaultSetter;
+    std::unique_ptr<SavePreview> mPreview;
+    std::unique_ptr<LoadBaselineSync> mLoadSync;
     std::unique_ptr<WorldBundleCommands> mCommands;
 };
 

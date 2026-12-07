@@ -203,6 +203,7 @@ void BundleLoader::StepPrepare()
         return;
     }
     mSkipped = mPlan.skippedLabels;
+    mPendingTerrainSpec = mChecked.spec.terrain;
     mPendingTerrainSource = mChecked.spec.terrain.isPreset ? "preset:" + mChecked.spec.terrain.preset : mChecked.spec.terrain.baked;
     // CheckBundle already warned (and dropped the pack) when the participant was missing at check time.
     auto addDropped = [&](const std::string& path, bool has, const char* label)
@@ -271,6 +272,7 @@ void BundleLoader::StepTerrain()
     {
         mRevision = mSeams.terrain->WorldRevision();
         mTerrainSource = mPendingTerrainSource;
+        mTerrainSpec = mPendingTerrainSpec;
         mStepStart = mSeams.clock ? mSeams.clock() : 0.0;
         mState = BundleLoadState::Ready;
     }

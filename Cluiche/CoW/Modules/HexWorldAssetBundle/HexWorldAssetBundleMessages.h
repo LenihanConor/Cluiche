@@ -22,6 +22,23 @@ struct WorldBundleFailed
     char message[96] = {};
 };
 
+// Published once per successful save, after the asset file and the catalogue record are both written.
+// kind: weather | ecology | hydro | bake | startstate | bundle. Text is truncated (NUL-terminated).
+struct WorldAssetSaved
+{
+    static inline const Dia::Core::StringCRC kTypeId{ "CoW.WorldAssetSaved" };
+    char kind[16] = {};
+    char id[56] = {};
+};
+
+inline WorldAssetSaved MakeSaved(const char* kind, const char* id)
+{
+    WorldAssetSaved m;
+    if (kind != nullptr) { std::strncpy(m.kind, kind, sizeof(m.kind) - 1); }
+    if (id != nullptr) { std::strncpy(m.id, id, sizeof(m.id) - 1); }
+    return m;
+}
+
 // Builds a failure message; the text is truncated to 95 characters plus NUL.
 inline WorldBundleFailed MakeFailed(uint32_t bundleId, uint32_t step, const char* text)
 {

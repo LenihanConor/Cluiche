@@ -25,14 +25,6 @@ public:
     uint32_t WorldRevision() const override { return 0; }
 };
 
-class NoTerrainInfo : public ITerrainInfo
-{
-public:
-    bool IsBaked() const override { return false; }
-    std::string ContentHash() const override { return std::string(); }
-    uint32_t WorldRevision() const override { return 0; }
-};
-
 double NowSeconds()
 {
     return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
@@ -86,7 +78,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     }
 
     mTerrainSignal.reset(new NoTerrainSignal());
-    mTerrainInfo.reset(new NoTerrainInfo());
+    mTerrainState = TerrainState();
 
     BundleLoaderSeams ls;
     ls.files = &mFiles;
@@ -133,7 +125,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     ss.files = &mFiles;
     ss.registry = &mWiring.Registry();
     ss.kinds = ls.kinds;
-    ss.terrain = mTerrainInfo.get();
+    ss.terrain = &mTerrainState;
     ss.log = &LogLine;
     mStartState.reset(new StartStateManager(ss));
 
@@ -141,7 +133,25 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
         LogLine(warning ? BundleLogLevel::Warning : BundleLogLevel::Info, m);
     }));
 
+    // The `source` alias root (empty when missing): every save is refused without it.
+    const std::string source = aliases.sourcePresent ? aliases.source : std::string();
+    mPackSaver.reset(new PackSaver(*mPacks, ps, source));
+    mTerrainSaver.reset(new TerrainSaver(mBaker, mTerrainState, source));
+    mStartStateSaver.reset(new StartStateSaver(*mStartState, ss, mTerrainState, source));
+    mBundleSaver.reset(new BundleSaver(*mLoader, *mPacks, *mStartState, ss, mTerrainState, source));
+    mDefaultSetter.reset(new DefaultWorldSetter(mFiles, source));
+    mPreview.reset(new SavePreview(*mPackSaver, *mTerrainSaver, *mStartStateSaver, *mBundleSaver, source));
+    mLoadSync.reset(new LoadBaselineSync(*mLoader, *mPacks, *mStartState, mTerrainState, mFiles, &LogLine));
+
     WorldBundleCommandSeams cs;
+    cs.sourceRoot = source;
+    cs.packSaver = mPackSaver.get();
+    cs.terrainSaver = mTerrainSaver.get();
+    cs.startStateSaver = mStartStateSaver.get();
+    cs.bundleSaver = mBundleSaver.get();
+    cs.defaultSetter = mDefaultSetter.get();
+    cs.preview = mPreview.get();
+    cs.saveEvents = mEvents.get();
     cs.loader = mLoader.get();
     cs.packs = mPacks.get();
     cs.startState = mStartState.get();
@@ -164,12 +174,20 @@ void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
 {
     DIA_TRACE_ZONE("HexWorldAssetBundleModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
     if (mLoader) mLoader->Update();
+    if (mLoadSync) mLoadSync->Update();
     if (mMetrics) mMetrics->Publish();
 }
 
 Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 {
     mCommands.reset();
+    mLoadSync.reset();
+    mPreview.reset();
+    mDefaultSetter.reset();
+    mBundleSaver.reset();
+    mStartStateSaver.reset();
+    mTerrainSaver.reset();
+    mPackSaver.reset();
     mApi.reset();
     if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());
     mHealth.reset();

@@ -1,7 +1,9 @@
 #pragma once
 #include <Modules/HexWorldAssetBundle/BakedWorlds.h>
 #include <Modules/HexWorldAssetBundle/BundleLoader.h>
+#include <Modules/HexWorldAssetBundle/DefaultWorldSetter.h>
 #include <Modules/HexWorldAssetBundle/PackManager.h>
+#include <Modules/HexWorldAssetBundle/SavePreview.h>
 #include <Modules/HexWorldAssetBundle/SessionHint.h>
 #include <Modules/HexWorldAssetBundle/StartStateManager.h>
 
@@ -18,8 +20,29 @@ inline std::string BundleFolder() { return HexWorldAssetBundle::RootRelativeFold
 inline constexpr const char* kSavingNeedsDevLaunch = "saving needs a dev launch";
 inline constexpr const char* kBundleIsLoading = "a bundle is loading";
 
+// Where a successful save is announced (the module maps it onto the WorldAssetSaved bus message).
+// kind: weather | ecology | hydro | bake | startstate | bundle.
+class ISaveEventSink
+{
+public:
+    virtual ~ISaveEventSink() = default;
+    virtual void OnSaved(const std::string& kind, const std::string& id) = 0;
+};
+
 struct WorldBundleCommandSeams
 {
+    // Save commands (cow.world.pack.save_as, terrain.bake, startstate.save_as, bundle.save_as, bundle.set_default,
+    // save.preview). Empty sourceRoot = the `source` alias is missing: every save command then fails with
+    // kMissingSourceMessage. A null saver = that command is unavailable (a clear error).
+    std::string sourceRoot;
+    PackSaver* packSaver = nullptr;
+    TerrainSaver* terrainSaver = nullptr;
+    StartStateSaver* startStateSaver = nullptr;
+    BundleSaver* bundleSaver = nullptr;
+    DefaultWorldSetter* defaultSetter = nullptr;
+    SavePreview* preview = nullptr;
+    ISaveEventSink* saveEvents = nullptr;
+
     BundleLoader* loader = nullptr;
     PackManager* packs = nullptr;
     StartStateManager* startState = nullptr;
@@ -64,6 +87,16 @@ private:
     Json::Value StartStateClear(const Json::Value& params);
     Json::Value TerrainList(const Json::Value& params);
     Json::Value TerrainLoad(const Json::Value& params);
+    // Save commands (SaveCommands.cpp).
+    Json::Value PackSaveAs(const Json::Value& params);
+    Json::Value TerrainBake(const Json::Value& params);
+    Json::Value StartStateSaveAs(const Json::Value& params);
+    Json::Value BundleSaveAs(const Json::Value& params);
+    Json::Value BundleSetDefault(const Json::Value& params);
+    Json::Value SavePreviewCmd(const Json::Value& params);
+    Json::Value Saved(const char* eventKind, const std::string& id, const SafeSaveResult& result);
+    // The `source` alias check every save command runs first; empty = fine.
+    std::string SaveGate(const void* saver, const char* what) const;
 
     bool ParseKind(const Json::Value& params, unsigned index, PackKind& kind, std::string& error) const;
     Json::Value Action(bool enabled, const std::string& reason) const;
@@ -79,6 +112,9 @@ private:
     uint32_t mLoadsAtCustom = 0;
     bool mPackTouched[kPackKindCount] = {};
     bool mStartTouched = false;
+    // The last successful save (shown in cow.world.status).
+    std::string mSavedKind;
+    std::string mSavedId;
 };
 
 } // namespace CoW

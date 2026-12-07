@@ -148,6 +148,12 @@ void PackManager::RecordApplied(PackKind kind, const std::string& loadedBasedOn)
     mLoadedBasedOn[static_cast<size_t>(kind)] = loadedBasedOn;
 }
 
+void PackManager::ResetBaseline(PackKind kind)
+{
+    mCurrent[static_cast<size_t>(kind)].clear();
+    RecordApplied(kind, std::string());
+}
+
 void PackManager::MarkSaved(PackKind kind, const std::string& id, const Json::Value& capture)
 {
     mCurrent[static_cast<size_t>(kind)] = id;

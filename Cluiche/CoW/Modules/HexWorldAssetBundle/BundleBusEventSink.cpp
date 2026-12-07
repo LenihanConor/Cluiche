@@ -13,6 +13,7 @@ Dia::MessageBus::Bus* BundleBusEventSink::Resolve()
         // Returns false when someone already registered the type; that is fine.
         bus->RegisterType<WorldBundleLoaded, 4>();
         bus->RegisterType<WorldBundleFailed, 4>();
+        bus->RegisterType<WorldAssetSaved, 4>();
         mRegisteredOn = bus;
     }
     return bus;
@@ -32,6 +33,13 @@ void BundleBusEventSink::OnFailed(uint32_t bundleId, uint32_t step, const std::s
     Dia::MessageBus::Bus* bus = Resolve();
     if (bus == nullptr) { return; }
     bus->Broadcast(MakeFailed(bundleId, step, message.c_str()));
+}
+
+void BundleBusEventSink::OnSaved(const std::string& kind, const std::string& id)
+{
+    Dia::MessageBus::Bus* bus = Resolve();
+    if (bus == nullptr) { return; }
+    bus->Broadcast(MakeSaved(kind.c_str(), id.c_str()));
 }
 
 } // namespace CoW
