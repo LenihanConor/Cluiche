@@ -30,6 +30,7 @@
     </ClInclude>
     <ClInclude Include="SpriteMath.h" />
     <ClInclude Include="SpriteStyleLimits.h" />
+    <ClInclude Include="HeightfieldMesh.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -59,6 +60,7 @@
     </ClCompile>
     <ClCompile Include="SpriteMath.cpp" />
     <ClCompile Include="SpriteStyleLimits.cpp" />
+    <ClCompile Include="HeightfieldMesh.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

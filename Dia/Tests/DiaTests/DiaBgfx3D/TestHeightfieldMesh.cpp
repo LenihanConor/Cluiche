@@ -1,0 +1,360 @@
+// TestHeightfieldMesh.cpp - pure CPU part of the chunked heightfield mesh (no GPU needed):
+// chunk limits (AC 1), coverage (AC 2), seamless borders (AC 3), index winding, params
+// validation and the axis convention (ODQ 2).
+
+#include <gtest/gtest.h>
+#include <DiaBgfx3D/HeightfieldMesh.h>
+#include <DiaGraphics3D/Camera3D.h>
+#include <DiaMaths/Core/Angle.h>
+#include <DiaMaths/Vector/Vector3D.h>
+#include <DiaMaths/Vector/Vector4D.h>
+
+#include <cmath>
+#include <memory>
+
+using namespace Dia::Bgfx3D;
+
+namespace
+{
+    // The table is ~45 KB; keep it off the stack.
+    std::unique_ptr<HeightfieldChunkTable> MakeTable(float ex, float ey, const HeightfieldParams& p = HeightfieldParams())
+    {
+        std::unique_ptr<HeightfieldChunkTable> t(new HeightfieldChunkTable());
+        HeightfieldExtent e = { ex, ey };
+        if (!BuildHeightfieldChunkTable(e, p, *t)) return nullptr;
+        return t;
+    }
+}
+
+TEST(HeightfieldChunks, DefaultParams)
+{
+    HeightfieldParams p;
+    EXPECT_EQ(128u, p.chunkVerts);
+    EXPECT_FLOAT_EQ(4.0f, p.vertsPerUnit);
+    EXPECT_FLOAT_EQ(400.0f, p.skirtMargin);
+    EXPECT_TRUE(p.skirt);
+}
+
+TEST(HeightfieldChunks, NoChunkExceeds16BitLimitsAt157x112)
+{
+    auto t = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, t);
+    // 629 x 449 vertices, 127 cells per chunk: 5 x 4 = 20 chunks.
+    EXPECT_EQ(5u, t->chunksX);
+    EXPECT_EQ(4u, t->chunksY);
+    EXPECT_EQ(20u, t->chunkCount);
+    for (uint32_t k = 0; k < t->chunkCount; ++k)
+    {
+        const HeightfieldChunk& c = t->chunks[k];
+        EXPECT_LE(c.VertexCount(), 65535u);
+        EXPECT_LE(c.nx * 1u, t->chunkVerts);
+        EXPECT_LE(c.ny * 1u, t->chunkVerts);
+        // Highest index referenced inside the shared full-grid vertex buffer fits uint16.
+        EXPECT_LE(t->chunkVerts * t->chunkVerts, 65536u);
+        EXPECT_EQ((c.nx - 1) * (c.ny - 1) * 6, c.indexCount);
+    }
+}
+
+TEST(HeightfieldChunks, MaxChunkVertsStillFits16Bit)
+{
+    HeightfieldParams p;
+    p.chunkVerts = kHeightfieldMaxChunkVerts;
+    auto t = MakeTable(300.0f, 200.0f, p);
+    ASSERT_NE(nullptr, t);
+    for (uint32_t k = 0; k < t->chunkCount; ++k) EXPECT_LE(t->chunks[k].VertexCount(), 65535u);
+}
+
+TEST(HeightfieldChunks, CoverageIsExactForOddSizes)
+{
+    const float sizes[][2] = { {157.0f, 112.0f}, {1.0f, 1.0f}, {0.3f, 0.3f}, {31.75f, 31.75f}, {32.0f, 7.1f},
+                               {31.9f, 31.9f}, {127.0f, 127.25f}, {33.33f, 99.99f}, {500.0f, 0.5f} };
+    for (const auto& s : sizes)
+    {
+        auto t = MakeTable(s[0], s[1]);
+        ASSERT_NE(nullptr, t) << s[0] << "x" << s[1];
+
+        // Every global vertex column/row is owned by the chunk grid: chunks tile cells without
+        // gaps or overlap (consecutive chunks start exactly chunkVerts-1 cells apart and the
+        // last one ends at the last vertex).
+        uint32_t cellsCoveredX = 0;
+        for (uint32_t cx = 0; cx < t->chunksX; ++cx)
+        {
+            const HeightfieldChunk& c = t->chunks[cx];
+            EXPECT_EQ(cellsCoveredX, c.gridX) << s[0] << "x" << s[1];
+            cellsCoveredX += c.nx - 1;
+        }
+        EXPECT_EQ(t->gridVertsX - 1, cellsCoveredX) << s[0] << "x" << s[1];
+        uint32_t cellsCoveredY = 0;
+        for (uint32_t cy = 0; cy < t->chunksY; ++cy)
+        {
+            const HeightfieldChunk& c = t->chunks[cy * t->chunksX];
+            EXPECT_EQ(cellsCoveredY, c.gridY) << s[0] << "x" << s[1];
+            cellsCoveredY += c.ny - 1;
+        }
+        EXPECT_EQ(t->gridVertsY - 1, cellsCoveredY) << s[0] << "x" << s[1];
+
+        // World rects: first starts at 0, last ends exactly on the extent, neighbours abut.
+        EXPECT_FLOAT_EQ(0.0f, t->chunks[0].minX);
+        EXPECT_FLOAT_EQ(0.0f, t->chunks[0].minY);
+        const HeightfieldChunk& last = t->chunks[t->chunkCount - 1];
+        EXPECT_FLOAT_EQ(s[0], last.maxX);
+        EXPECT_FLOAT_EQ(s[1], last.maxY);
+        for (uint32_t cy = 0; cy < t->chunksY; ++cy)
+            for (uint32_t cx = 0; cx + 1 < t->chunksX; ++cx)
+                EXPECT_FLOAT_EQ(t->chunks[cy * t->chunksX + cx].maxX, t->chunks[cy * t->chunksX + cx + 1].minX);
+        for (uint32_t cy = 0; cy + 1 < t->chunksY; ++cy)
+            for (uint32_t cx = 0; cx < t->chunksX; ++cx)
+                EXPECT_FLOAT_EQ(t->chunks[cy * t->chunksX + cx].maxY, t->chunks[(cy + 1) * t->chunksX + cx].minY);
+
+        // Grid has enough vertices to span the extent at the requested density.
+        EXPECT_GE((t->gridVertsX - 1) * t->step, s[0] - 1e-4f);
+        EXPECT_LT((t->gridVertsX - 2) * t->step, s[0]);
+    }
+}
+
+TEST(HeightfieldChunks, ExactMultipleHasNoPartialChunks)
+{
+    // 127 cells per chunk at 4 verts/unit = 31.75 units per chunk.
+    auto t = MakeTable(63.5f, 31.75f);
+    ASSERT_NE(nullptr, t);
+    EXPECT_EQ(2u, t->chunksX);
+    EXPECT_EQ(1u, t->chunksY);
+    for (uint32_t k = 0; k < t->chunkCount; ++k)
+    {
+        EXPECT_EQ(128u, t->chunks[k].nx);
+        EXPECT_EQ(128u, t->chunks[k].ny);
+        EXPECT_EQ(0u, t->chunks[k].shape);
+    }
+}
+
+TEST(HeightfieldChunks, PartialShapesAreFlagged)
+{
+    auto t = MakeTable(40.0f, 40.0f); // 160 cells -> 2 x 2 chunks, second is partial in each axis
+    ASSERT_NE(nullptr, t);
+    ASSERT_EQ(4u, t->chunkCount);
+    EXPECT_EQ(0u, t->chunks[0].shape);
+    EXPECT_EQ(1u, t->chunks[1].shape);
+    EXPECT_EQ(2u, t->chunks[2].shape);
+    EXPECT_EQ(3u, t->chunks[3].shape);
+    EXPECT_EQ(161u - 127u, t->chunks[1].nx);
+}
+
+TEST(HeightfieldChunks, BorderVerticesMatchBetweenNeighbours)
+{
+    const float sizes[][2] = { {157.0f, 112.0f}, {33.33f, 99.99f}, {64.0f, 64.0f} };
+    for (const auto& s : sizes)
+    {
+        auto t = MakeTable(s[0], s[1]);
+        ASSERT_NE(nullptr, t);
+        for (uint32_t cy = 0; cy < t->chunksY; ++cy)
+        {
+            for (uint32_t cx = 0; cx < t->chunksX; ++cx)
+            {
+                const HeightfieldChunk& a = t->chunks[cy * t->chunksX + cx];
+                if (cx + 1 < t->chunksX)
+                {
+                    const HeightfieldChunk& b = t->chunks[cy * t->chunksX + cx + 1];
+                    ASSERT_EQ(a.ny, b.ny);
+                    for (uint32_t j = 0; j < a.ny; ++j)
+                    {
+                        float ax, ay, bx, by;
+                        t->VertexPosition(a, a.nx - 1, j, ax, ay);
+                        t->VertexPosition(b, 0, j, bx, by);
+                        EXPECT_NEAR(ax, bx, 1e-5f);
+                        EXPECT_NEAR(ay, by, 1e-5f);
+                    }
+                }
+                if (cy + 1 < t->chunksY)
+                {
+                    const HeightfieldChunk& b = t->chunks[(cy + 1) * t->chunksX + cx];
+                    ASSERT_EQ(a.nx, b.nx);
+                    for (uint32_t i = 0; i < a.nx; ++i)
+                    {
+                        float ax, ay, bx, by;
+                        t->VertexPosition(a, i, a.ny - 1, ax, ay);
+                        t->VertexPosition(b, i, 0, bx, by);
+                        EXPECT_NEAR(ax, bx, 1e-5f);
+                        EXPECT_NEAR(ay, by, 1e-5f);
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST(HeightfieldChunks, LastVertexIsClampedToExtent)
+{
+    auto t = MakeTable(10.1f, 10.1f);
+    ASSERT_NE(nullptr, t);
+    float x, y;
+    const HeightfieldChunk& c = t->chunks[t->chunkCount - 1];
+    t->VertexPosition(c, c.nx - 1, c.ny - 1, x, y);
+    EXPECT_FLOAT_EQ(10.1f, x);
+    EXPECT_FLOAT_EQ(10.1f, y);
+}
+
+TEST(HeightfieldChunks, InvalidParamsAreRejected)
+{
+    HeightfieldChunkTable* t = new HeightfieldChunkTable();
+    std::unique_ptr<HeightfieldChunkTable> guard(t);
+    HeightfieldExtent ok = { 10.0f, 10.0f };
+    HeightfieldParams p;
+    EXPECT_TRUE(BuildHeightfieldChunkTable(ok, p, *t));
+
+    p = HeightfieldParams(); p.chunkVerts = 1;   EXPECT_FALSE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams(); p.chunkVerts = 0;   EXPECT_FALSE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams(); p.chunkVerts = 256; EXPECT_FALSE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams(); p.chunkVerts = 2; p.vertsPerUnit = 1.0f; EXPECT_TRUE(BuildHeightfieldChunkTable(ok, p, *t)); // 10x10 chunks
+    p = HeightfieldParams(); p.chunkVerts = 255; EXPECT_TRUE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams(); p.vertsPerUnit = 0.0f;  EXPECT_FALSE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams(); p.vertsPerUnit = -1.0f; EXPECT_FALSE(BuildHeightfieldChunkTable(ok, p, *t));
+    p = HeightfieldParams();
+    HeightfieldExtent bad = { 0.0f, 10.0f };  EXPECT_FALSE(BuildHeightfieldChunkTable(bad, p, *t));
+    bad = { 10.0f, -5.0f };                   EXPECT_FALSE(BuildHeightfieldChunkTable(bad, p, *t));
+    bad = { NAN, 10.0f };                     EXPECT_FALSE(BuildHeightfieldChunkTable(bad, p, *t));
+    EXPECT_FALSE(IsValidHeightfield(bad, p));
+}
+
+TEST(HeightfieldChunks, TooManyChunksIsRejected)
+{
+    HeightfieldParams p;
+    HeightfieldChunkTable* raw = new HeightfieldChunkTable();
+    std::unique_ptr<HeightfieldChunkTable> t(raw);
+    HeightfieldExtent huge = { 5000.0f, 5000.0f }; // > 1024 chunks at defaults
+    EXPECT_FALSE(BuildHeightfieldChunkTable(huge, p, *t));
+    EXPECT_EQ(0u, t->chunkCount);
+}
+
+TEST(HeightfieldChunks, RejectedBuildLeavesTableUntouched)
+{
+    auto t = MakeTable(10.0f, 10.0f);
+    ASSERT_NE(nullptr, t);
+    const uint32_t before = t->chunkCount;
+    HeightfieldParams p; p.chunkVerts = 1;
+    HeightfieldExtent e = { 10.0f, 10.0f };
+    EXPECT_FALSE(BuildHeightfieldChunkTable(e, p, *t));
+    EXPECT_EQ(before, t->chunkCount);
+}
+
+TEST(HeightfieldMeshBuild, InvalidParamsReturnFalseWithoutGpu)
+{
+    HeightfieldMesh mesh;
+    HeightfieldParams p; p.chunkVerts = 1;
+    HeightfieldExtent e = { 10.0f, 10.0f };
+    EXPECT_FALSE(mesh.Build(e, p));
+    EXPECT_EQ(0u, mesh.ChunkCount());
+    EXPECT_FALSE(mesh.HasGpuBuffers());
+    p = HeightfieldParams();
+    e = { -1.0f, 10.0f };
+    EXPECT_FALSE(mesh.Build(e, p));
+    EXPECT_EQ(0u, mesh.ChunkCount());
+}
+
+TEST(HeightfieldIndices, CountAndRange)
+{
+    uint16_t idx[6 * 3 * 2];
+    EXPECT_EQ(36u, HeightfieldIndexCount(4, 3));
+    EXPECT_EQ(36u, BuildHeightfieldIndices(4, 3, 8, idx, 36));
+    for (uint32_t k = 0; k < 36; ++k)
+    {
+        EXPECT_LT(idx[k] % 8u, 4u);   // stays inside the sub-grid columns
+        EXPECT_LT(idx[k] / 8u, 3u);   // and rows
+    }
+    EXPECT_EQ(0u, BuildHeightfieldIndices(4, 3, 8, idx, 35)); // capacity too small
+    EXPECT_EQ(0u, BuildHeightfieldIndices(1, 3, 8, idx, 36)); // degenerate grid
+    EXPECT_EQ(0u, BuildHeightfieldIndices(9, 3, 8, idx, 36)); // wider than stride
+    EXPECT_EQ(0u, HeightfieldIndexCount(1, 5));
+}
+
+TEST(HeightfieldIndices, EveryCellCoveredOnceAndFacesUp)
+{
+    // 3x3 verts -> 4 cells -> 8 triangles; check the -Z (up) face is front-facing:
+    // normal = (b-a) x (c-a) must have negative z for a CCW triangle seen from -Z.
+    uint16_t idx[24];
+    ASSERT_EQ(24u, BuildHeightfieldIndices(3, 3, 3, idx, 24));
+    float area = 0.0f;
+    for (uint32_t t = 0; t < 8; ++t)
+    {
+        const float ax = static_cast<float>(idx[t * 3 + 0] % 3), ay = static_cast<float>(idx[t * 3 + 0] / 3);
+        const float bx = static_cast<float>(idx[t * 3 + 1] % 3), by = static_cast<float>(idx[t * 3 + 1] / 3);
+        const float cx = static_cast<float>(idx[t * 3 + 2] % 3), cy = static_cast<float>(idx[t * 3 + 2] / 3);
+        const float crossZ = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        // Grid plane is z = 0 with +z toward the ground, so crossZ > 0 means the normal points
+        // along +z (down); CCW as seen from the up side (-z) is crossZ < 0 in this x/y frame
+        // only if the pair is wound the other way. Pin the actual sign: front face = up = -z.
+        EXPECT_LT(crossZ, 0.0f);
+        area += -crossZ * 0.5f;
+    }
+    EXPECT_FLOAT_EQ(4.0f, area);
+}
+
+// ---- Axis convention (ODQ 2) ---------------------------------------------------------
+// World is y-down with negative z up. A raised vertex is (x, y, -h).
+
+namespace
+{
+    bool Project(const Dia::Graphics3D::Camera3D& cam, float x, float y, float z, float& ndcX, float& ndcY, float& ndcZ)
+    {
+        Dia::Maths::Vector4D v(x, y, z, 1.0f);
+        const Dia::Maths::Vector4D view = cam.view.TransformVector4(v);
+        const Dia::Maths::Vector4D clip = cam.projection.TransformVector4(view);
+        if (clip.W() <= 0.0f) return false;
+        ndcX = clip.X() / clip.W();
+        ndcY = clip.Y() / clip.W();
+        ndcZ = clip.Z() / clip.W();
+        return true;
+    }
+}
+
+TEST(HeightfieldAxes, NegativeZIsUpAndYIsDownOnScreen)
+{
+    Dia::Graphics3D::Camera3D cam;
+    // Tilted view from the south (large y) and above (negative z), looking at the field centre.
+    cam.SetView(Dia::Maths::Vector3D(50.0f, 110.0f, -60.0f), Dia::Maths::Vector3D(50.0f, 50.0f, 0.0f),
+                Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    cam.SetPerspective(Dia::Maths::Angle::FromDegrees(50.0f), 1.0f, 0.1f, 1000.0f);
+
+    float cx, cy, cz;
+    ASSERT_TRUE(Project(cam, 50.0f, 50.0f, 0.0f, cx, cy, cz));
+    EXPECT_NEAR(0.0f, cx, 1e-4f);            // the target projects to the screen centre
+    EXPECT_NEAR(0.0f, cy, 1e-4f);
+
+    float hx, hy, hz;
+    ASSERT_TRUE(Project(cam, 50.0f, 50.0f, -10.0f, hx, hy, hz)); // height 10 = z of -10
+    EXPECT_GT(hy, cy);                       // raised point is higher on screen
+    EXPECT_NEAR(cx, hx, 1e-4f);
+
+    float lx, ly, lz;
+    ASSERT_TRUE(Project(cam, 50.0f, 50.0f, 10.0f, lx, ly, lz)); // +z is below the ground
+    EXPECT_LT(ly, cy);
+
+    float rx, ry, rz;
+    ASSERT_TRUE(Project(cam, 60.0f, 50.0f, 0.0f, rx, ry, rz)); // larger x is screen right
+    EXPECT_GT(rx, cx);
+
+    float nx, ny, nz;
+    ASSERT_TRUE(Project(cam, 50.0f, 60.0f, 0.0f, nx, ny, nz)); // larger y is nearer the viewer / lower
+    EXPECT_LT(ny, cy);
+    ASSERT_TRUE(Project(cam, 50.0f, 40.0f, 0.0f, nx, ny, nz)); // smaller y is farther / higher
+    EXPECT_GT(ny, cy);
+}
+
+TEST(HeightfieldAxes, TopDownViewHasXRightYDown)
+{
+    Dia::Graphics3D::Camera3D cam;
+    cam.SetView(Dia::Maths::Vector3D(50.0f, 50.0f, -100.0f), Dia::Maths::Vector3D(50.0f, 50.0f, 0.0f),
+                Dia::Maths::Vector3D(0.0f, -1.0f, 0.0f));
+    cam.SetPerspective(Dia::Maths::Angle::FromDegrees(50.0f), 1.0f, 0.1f, 1000.0f);
+
+    float cx, cy, cz, ax, ay, az;
+    ASSERT_TRUE(Project(cam, 50.0f, 50.0f, 0.0f, cx, cy, cz));
+    ASSERT_TRUE(Project(cam, 60.0f, 50.0f, 0.0f, ax, ay, az));
+    EXPECT_GT(ax, cx);                        // +x right
+    EXPECT_NEAR(cy, ay, 1e-4f);
+    ASSERT_TRUE(Project(cam, 50.0f, 60.0f, 0.0f, ax, ay, az));
+    EXPECT_LT(ay, cy);                        // +y down the screen
+    // Raising the point (z = -h) moves it toward the camera: smaller depth.
+    float hx, hy, hz;
+    ASSERT_TRUE(Project(cam, 50.0f, 50.0f, -10.0f, hx, hy, hz));
+    EXPECT_LT(hz, cz);
+}
