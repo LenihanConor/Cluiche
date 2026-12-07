@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace CoW {
 
@@ -47,6 +48,26 @@ struct SafeSaveResult
 
 // "<sourceRoot>/assets.catalogue.json" (the `source` alias root holds the catalogue beside Global/).
 std::string CataloguePathFor(const std::string& sourceRoot);
+
+// Result of the read-only pre-write checks of one save (also the shape of the save preview). `error` is the exact
+// refusal text the save returns (empty = the save is allowed); the other fields are filled as far as they are known.
+struct SaveCheck
+{
+    std::string error;
+    std::string path;
+    bool exists = false;
+    CatalogueOwnership ownership = CatalogueOwnership::NoRecord;
+    bool OwnedByGame() const { return ownership == CatalogueOwnership::GameOwned; }
+    int overrides = -1;                    // pack: differing values from Capture(); -1 = n/a
+    int cellCount = -1;                    // bake / startstate; -1 = n/a
+    std::vector<std::string> parts;        // bundle: parts it would include
+    std::vector<std::string> unsaved;      // bundle: parts with unsaved changes
+};
+
+// The catalogue and file refusals every save shares, with no side effects: nothing is written, no folder is
+// created, the catalogue is only read. SafeSaveProduced runs it first, so a save and its preview give identical text.
+SaveCheck PreflightSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                        const std::string& recordId, bool overwrite, ICatalogueFileSystem& fs = RealCatalogueFileSystem());
 
 // Asset file first, then the catalogue (fresh read, upsert, stat check, replace; one retry on change).
 // A catalogue failure removes a newly created asset file; an overwritten one is left.

@@ -20,9 +20,19 @@ public:
     BundleSaver(const BundleLoader& loader, PackManager& packs, StartStateManager& startState, const StartStateSeams& startSeams,
                 const TerrainState& terrain, std::string sourceRoot, ICatalogueFileSystem* fs = nullptr);
 
+    // Read-only: every refusal Save would give (same text), plus path / exists / ownership, the parts the bundle
+    // would include and the parts with unsaved changes.
+    SaveCheck Check(const std::string& id, const std::string& displayName, bool overwrite) const;
+
     SafeSaveResult Save(const std::string& id, const std::string& displayName, bool overwrite);
 
 private:
+    // Source alias, terrain and unsaved-part refusals, then fills `spec` and `record` (parts + contains). Empty = fine.
+    std::string BuildSpec(const std::string& displayName, Draoi::HexWorld::AssetBundle::WorldBundleSpec& spec,
+                          CatalogueRecordSpec& record) const;
+    bool PackLoadedAny(PackKind kind) const;
+    std::vector<std::string> UnsavedParts() const;
+
     void Log(BundleLogLevel level, const std::string& text) const;
     bool StartStateUnsaved() const;
     bool PackUnsaved(PackKind kind, bool loadedByBundle) const;

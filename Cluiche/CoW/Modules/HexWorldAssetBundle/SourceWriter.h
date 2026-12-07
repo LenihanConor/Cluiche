@@ -41,6 +41,11 @@ public:
 
     bool HasSource() const { return !mSourceRoot.empty(); }
 
+    // Every refusal of Write (source, id, kind, ownership, existing file) with no side effects: creates no folder
+    // and writes no file. ok = Prepare/Write would be allowed; path/createdNew/overwritten are set. Single source of
+    // the refusal text, shared with the read-only save preview.
+    SaveResult Check(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership) const;
+
     // Every pre-write check of Write (source, id, kind, ownership, existing file) plus folder creation.
     // ok = the caller may write `path`; createdNew/overwritten are set. Writes no file.
     SaveResult Prepare(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership);

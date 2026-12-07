@@ -1162,5 +1162,11 @@
     <ClCompile Include="HexWorldAssetBundle\TestWorldValidatedFlag.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SavePreview.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestSavePreview.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

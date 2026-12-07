@@ -15,6 +15,27 @@ namespace {
         return true;
     }
 
+    // Leaf values in a capture, not counting the envelope keys.
+    int CountLeaves(const Json::Value& v)
+    {
+        int n = 0;
+        if (v.isObject())
+            for (const std::string& key : v.getMemberNames()) n += CountLeaves(v[key]);
+        else if (v.isArray())
+            for (const Json::Value& e : v) n += CountLeaves(e);
+        else
+            n = 1;
+        return n;
+    }
+
+    int CountOverrides(const Json::Value& capture)
+    {
+        int n = 0;
+        for (const std::string& key : capture.getMemberNames())
+            if (key != "format" && key != "version" && key != "basedOn") n += CountLeaves(capture[key]);
+        return n;
+    }
+
     std::string BasedOnOf(const Json::Value& doc)
     {
         return doc.isObject() && doc["basedOn"].isString() ? doc["basedOn"].asString() : std::string();
@@ -29,6 +50,23 @@ PackSaver::PackSaver(PackManager& packs, const PackManagerSeams& seams, std::str
 void PackSaver::Log(BundleLogLevel level, const std::string& text) const
 {
     if (mSeams.log) mSeams.log(level, text);
+}
+
+SaveCheck PackSaver::Check(PackKind kind, const std::string& id, bool overwrite) const
+{
+    const PackKindInfo& info = kPackKindTable[static_cast<size_t>(kind)];
+    Json::Value capture;
+    std::string error;
+    if (!mPacks.Capture(kind, capture, error))
+    {
+        SaveCheck c;
+        c.error = error;
+        return c;
+    }
+    ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
+    SaveCheck c = PreflightSave(mSourceRoot, info.name, id, MakeRecordId(PackKindRow(kind).formatId, id), overwrite, fsys);
+    c.overrides = CountOverrides(capture);
+    return c;
 }
 
 SafeSaveResult PackSaver::Save(PackKind kind, const std::string& id, const std::string& displayName, bool overwrite)

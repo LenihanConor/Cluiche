@@ -43,7 +43,7 @@ SourceWriter::SourceWriter(std::string sourceRoot, const Draoi::HexWorld::SimRun
 {
 }
 
-SaveResult SourceWriter::Prepare(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership)
+SaveResult SourceWriter::Check(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership) const
 {
     namespace fs = std::filesystem;
     SaveResult r;
@@ -79,15 +79,26 @@ SaveResult SourceWriter::Prepare(const std::string& kind, const std::string& id,
         return r;
     }
 
-    fs::create_directories(fs::path(path).parent_path(), ec);
-    if (ec)
-    {
-        r.error = "cannot create folder for `" + path + "`: " + ec.message();
-        return r;
-    }
     r.ok = true;
     r.createdNew = !existed;
     r.overwritten = existed;
+    return r;
+}
+
+SaveResult SourceWriter::Prepare(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership)
+{
+    namespace fs = std::filesystem;
+    SaveResult r = Check(kind, id, overwrite, ownership);
+    if (!r.ok) return r;
+    const std::string path = r.path;
+    std::error_code ec;
+    fs::create_directories(fs::path(path).parent_path(), ec);
+    if (ec)
+    {
+        r.ok = false;
+        r.error = "cannot create folder for `" + path + "`: " + ec.message();
+        return r;
+    }
     return r;
 }
 

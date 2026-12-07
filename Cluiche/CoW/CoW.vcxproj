@@ -125,6 +125,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleSaver.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\SavePreview.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -272,6 +273,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleSaver.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\SavePreview.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

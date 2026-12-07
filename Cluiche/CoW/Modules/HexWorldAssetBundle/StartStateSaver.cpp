@@ -17,6 +17,40 @@ void StartStateSaver::Log(BundleLogLevel level, const std::string& text) const
     if (mSeams.log) mSeams.log(level, text);
 }
 
+std::string StartStateSaver::Gather(Json::Value& capture) const
+{
+    if (mSourceRoot.empty()) return kMissingSourceMessage;
+    if (!mTerrain.IsBaked()) return "bake the terrain first";
+
+    Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* participant =
+        mSeams.registry ? mSeams.registry->Find(mSeams.kinds.startState) : nullptr;
+    if (!participant) return "no start-state participant";
+
+    try
+    {
+        capture = participant->Capture();
+    }
+    catch (const std::exception& e)
+    {
+        return std::string("start state capture failed: ") + e.what();
+    }
+    const Json::Value& cells = capture["cells"];
+    if (!cells.isArray() || cells.empty()) return "no edited cells";
+    return std::string();
+}
+
+SaveCheck StartStateSaver::Check(const std::string& id, bool overwrite) const
+{
+    SaveCheck c;
+    Json::Value capture;
+    c.error = Gather(capture);
+    if (!c.error.empty()) return c;
+    ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
+    c = PreflightSave(mSourceRoot, "startstate", id, MakeRecordId(StartStateKind().formatId, id), overwrite, fsys);
+    c.cellCount = static_cast<int>(capture["cells"].size());
+    return c;
+}
+
 SafeSaveResult StartStateSaver::Save(const std::string& id, bool overwrite)
 {
     SafeSaveResult fail;
@@ -27,24 +61,10 @@ SafeSaveResult StartStateSaver::Save(const std::string& id, bool overwrite)
         return fail;
     };
 
-    if (mSourceRoot.empty()) return refuse(kMissingSourceMessage, BundleLogLevel::Error);
-    if (!mTerrain.IsBaked()) return refuse("bake the terrain first", BundleLogLevel::Error);
-
-    Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* participant =
-        mSeams.registry ? mSeams.registry->Find(mSeams.kinds.startState) : nullptr;
-    if (!participant) return refuse("no start-state participant", BundleLogLevel::Error);
-
     Json::Value capture;
-    try
-    {
-        capture = participant->Capture();
-    }
-    catch (const std::exception& e)
-    {
-        return refuse(std::string("start state capture failed: ") + e.what(), BundleLogLevel::Error);
-    }
+    const std::string why = Gather(capture);
+    if (!why.empty()) return refuse(why, BundleLogLevel::Error);
     const Json::Value& cells = capture["cells"];
-    if (!cells.isArray() || cells.empty()) return refuse("no edited cells", BundleLogLevel::Error);
 
     const HexWorldAssetBundle::AssetKind& row = StartStateKind();
     Json::Value doc(Json::objectValue);

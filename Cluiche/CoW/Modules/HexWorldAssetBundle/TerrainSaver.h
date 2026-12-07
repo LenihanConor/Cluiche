@@ -68,9 +68,15 @@ public:
     // sourceRoot empty = the `source` alias is missing. fs null = the real catalogue file system.
     TerrainSaver(ITerrainBaker& baker, TerrainState& terrain, std::string sourceRoot, ICatalogueFileSystem* fs = nullptr);
 
+    // Read-only: every refusal Bake would give (same text), plus path / exists / ownership / cell count.
+    SaveCheck Check(const std::string& id, bool overwrite) const;
+
     SafeSaveResult Bake(const std::string& id, bool overwrite);
 
 private:
+    // The refusals before any file or catalogue is looked at (source alias, accepted world); empty = fine.
+    std::string PreCheck() const;
+
     ITerrainBaker& mBaker;
     TerrainState& mTerrain;
     std::string mSourceRoot;

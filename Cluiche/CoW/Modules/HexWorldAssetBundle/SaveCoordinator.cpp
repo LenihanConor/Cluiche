@@ -91,6 +91,34 @@ std::string CataloguePathFor(const std::string& sourceRoot)
     return root + "/assets.catalogue.json";
 }
 
+SaveCheck PreflightSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                        const std::string& recordId, bool overwrite, ICatalogueFileSystem& fsys)
+{
+    SaveCheck out;
+    BuildSaveTargetPath(sourceRoot, kind, id, out.path);
+    std::error_code ec;
+    if (!out.path.empty()) out.exists = fs::exists(fs::path(out.path), ec);
+
+    // Fresh read, to decide ownership.
+    CatalogueFile file;
+    CatalogueStamp stamp;
+    std::string error;
+    if (!sourceRoot.empty() && !LoadCatalogue(fsys, CataloguePathFor(sourceRoot), file, stamp, error))
+    {
+        out.error = error;
+        return out;
+    }
+    out.ownership = file.Ownership(recordId);
+    if (out.ownership == CatalogueOwnership::HandAuthored)
+    {
+        out.error = "the catalogue record `" + recordId + "` is hand-authored and is never overwritten";
+        return out;
+    }
+    const SaveResult w = SourceWriter(sourceRoot).Check(kind, id, overwrite, out.ownership);
+    if (!w.ok) out.error = w.error;
+    return out;
+}
+
 SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                         const std::string& assetText, const CatalogueRecordSpec& record, bool overwrite,
                         ICatalogueFileSystem& fsys)
@@ -105,26 +133,19 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
     SafeSaveResult out;
     SourceWriter writer(sourceRoot);
     const std::string cataloguePath = CataloguePathFor(sourceRoot);
-
-    // Fresh read before the asset write, to decide ownership.
-    CatalogueFile file;
-    CatalogueStamp stamp;
     std::string error;
-    if (!sourceRoot.empty() && !LoadCatalogue(fsys, cataloguePath, file, stamp, error))
-    {
-        out.error = error;
-        return out;
-    }
+    CatalogueStamp stamp;
 
-    const CatalogueOwnership ownership = file.Ownership(record.id);
-    if (ownership == CatalogueOwnership::HandAuthored)
+    const SaveCheck pre = PreflightSave(sourceRoot, kind, id, record.id, overwrite, fsys);
+    if (pre.ownership != CatalogueOwnership::HandAuthored) out.path = pre.path;
+    if (!pre.error.empty())
     {
-        out.error = "the catalogue record `" + record.id + "` is hand-authored and is never overwritten";
+        out.error = pre.error;
         return out;
     }
     SaveResult w;
-    if (assetText) w = writer.Write(kind, id, *assetText, overwrite, ownership);
-    else           w = writer.Prepare(kind, id, overwrite, ownership);
+    if (assetText) w = writer.Write(kind, id, *assetText, overwrite, pre.ownership);
+    else           w = writer.Prepare(kind, id, overwrite, pre.ownership);
     out.path = w.path;
     if (!w.ok)
     {

@@ -86,26 +86,35 @@ bool BundleSaver::StartStateUnsaved() const
     return current["cells"] != baseline["cells"];
 }
 
-SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displayName, bool overwrite)
+bool BundleSaver::PackLoadedAny(PackKind kind) const
 {
-    SafeSaveResult fail;
-    auto refuse = [&](const std::string& reason)
+    const BundleLoader::LoadedParts& loaded = mLoader.Loaded();
+    const std::string* loadedPaths[kPackKindCount] = { &loaded.weather, &loaded.ecology, &loaded.hydro };
+    return !loadedPaths[static_cast<size_t>(kind)]->empty() || !mPacks.CurrentPack(kind).empty();
+}
+
+std::vector<std::string> BundleSaver::UnsavedParts() const
+{
+    std::vector<std::string> out;
+    for (size_t i = 0; i < kPackKindCount; ++i)
     {
-        fail.error = reason;
-        Log(BundleLogLevel::Error, "bundle save '" + id + "' refused: " + reason);
-        return fail;
-    };
+        const PackKind kind = static_cast<PackKind>(i);
+        if (PackUnsaved(kind, PackLoadedAny(kind))) out.push_back(kPackKindTable[i].name);
+    }
+    if (StartStateUnsaved()) out.push_back("startstate");
+    return out;
+}
 
-    if (mSourceRoot.empty()) return refuse(kMissingSourceMessage);
+std::string BundleSaver::BuildSpec(const std::string& displayName, WorldBundleSpec& spec, CatalogueRecordSpec& record) const
+{
+    if (mSourceRoot.empty()) return kMissingSourceMessage;
 
-    WorldBundleSpec spec;
-    spec.displayName = displayName.empty() ? id : displayName;
-    CatalogueRecordSpec record;
+    spec.displayName = displayName;
     const HexWorldAssetBundle::AssetKind& bakedRow = BakedWorldKind();
 
     // Terrain: edited and un-baked worlds cannot be referenced; baked and unedited preset worlds can.
     if (mTerrain.IsEdited() && !mTerrain.IsBaked())
-        return refuse("the world has unbaked edits: bake first (`terrain.bake <id>`)");
+        return "the world has unbaked edits: bake first (`terrain.bake <id>`)";
     if (mTerrain.IsBaked())
     {
         spec.terrain.isPreset = false;
@@ -121,7 +130,7 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
     }
     else
     {
-        return refuse("no terrain is loaded: load a bundle or bake a world first");
+        return "no terrain is loaded: load a bundle or bake a world first";
     }
 
     // Parts: a pack loaded or saved on its own wins; otherwise the path the last bundle load recorded.
@@ -133,8 +142,8 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
         const PackKind kind = static_cast<PackKind>(i);
         const std::string& current = mPacks.CurrentPack(kind);
         const HexWorldAssetBundle::AssetKind& row = PackKindRow(kind);
-        if (PackUnsaved(kind, !loadedPaths[i]->empty() || !current.empty()))
-            return refuse(UnsavedPackMessage(kPackKindTable[i].name));
+        if (PackUnsaved(kind, PackLoadedAny(kind)))
+            return UnsavedPackMessage(kPackKindTable[i].name);
         if (!current.empty())
         {
             *specPaths[i] = GlobalPath(row, current);
@@ -149,7 +158,7 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
     }
 
     const HexWorldAssetBundle::AssetKind& startRow = StartStateKind();
-    if (StartStateUnsaved()) return refuse("start state has unsaved changes: `startstate.save_as <id>` first, or `startstate.clear`");
+    if (StartStateUnsaved()) return "start state has unsaved changes: `startstate.save_as <id>` first, or `startstate.clear`";
     if (!mStartState.CurrentStartState().empty())
     {
         spec.startState = GlobalPath(startRow, mStartState.CurrentStartState());
@@ -161,6 +170,48 @@ SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displ
         const std::string stateId = IdFromPath(startRow, loaded.startState);
         if (!stateId.empty()) record.contains.push_back(MakeRecordId(startRow.formatId, stateId));
     }
+    return std::string();
+}
+
+SaveCheck BundleSaver::Check(const std::string& id, const std::string& displayName, bool overwrite) const
+{
+    SaveCheck c;
+    WorldBundleSpec spec;
+    CatalogueRecordSpec record;
+    const std::string why = BuildSpec(displayName.empty() ? id : displayName, spec, record);
+    if (why.empty())
+    {
+        const HexWorldAssetBundle::AssetKind& row = *HexWorldAssetBundle::FindKindByName("world bundle");
+        ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
+        c = PreflightSave(mSourceRoot, "bundle", id, MakeRecordId(row.formatId, id), overwrite, fsys);
+        c.parts.push_back("terrain");
+        if (!spec.weather.empty()) c.parts.push_back("weather");
+        if (!spec.ecology.empty()) c.parts.push_back("ecology");
+        if (!spec.hydro.empty()) c.parts.push_back("hydro");
+        if (!spec.startState.empty()) c.parts.push_back("startstate");
+    }
+    else
+    {
+        c.error = why;
+    }
+    if (!mSourceRoot.empty()) c.unsaved = UnsavedParts();
+    return c;
+}
+
+SafeSaveResult BundleSaver::Save(const std::string& id, const std::string& displayName, bool overwrite)
+{
+    SafeSaveResult fail;
+    auto refuse = [&](const std::string& reason)
+    {
+        fail.error = reason;
+        Log(BundleLogLevel::Error, "bundle save '" + id + "' refused: " + reason);
+        return fail;
+    };
+
+    WorldBundleSpec spec;
+    CatalogueRecordSpec record;
+    const std::string why = BuildSpec(displayName.empty() ? id : displayName, spec, record);
+    if (!why.empty()) return refuse(why);
 
     const HexWorldAssetBundle::AssetKind& row = *HexWorldAssetBundle::FindKindByName("world bundle");
     record.id = MakeRecordId(row.formatId, id);

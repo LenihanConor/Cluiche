@@ -16,6 +16,9 @@ public:
     // fs null = the real catalogue file system.
     PackSaver(PackManager& packs, const PackManagerSeams& seams, std::string sourceRoot, ICatalogueFileSystem* fs = nullptr);
 
+    // Read-only: every refusal Save would give (same text), plus path / exists / ownership and the override count.
+    SaveCheck Check(PackKind kind, const std::string& id, bool overwrite) const;
+
     SafeSaveResult Save(PackKind kind, const std::string& id, const std::string& displayName, bool overwrite);
 
 private:

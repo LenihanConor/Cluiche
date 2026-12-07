@@ -15,19 +15,31 @@ TerrainSaver::TerrainSaver(ITerrainBaker& baker, TerrainState& terrain, std::str
 {
 }
 
+std::string TerrainSaver::PreCheck() const
+{
+    if (mSourceRoot.empty()) return kMissingSourceMessage;
+    if (!mBaker.HasAcceptedWorld()) return "no world to bake: accept a world in World Generation first";
+    return std::string();
+}
+
+SaveCheck TerrainSaver::Check(const std::string& id, bool overwrite) const
+{
+    SaveCheck c;
+    c.error = PreCheck();
+    if (!c.error.empty()) return c;
+    const HexWorldAssetBundle::AssetKind* row = HexWorldAssetBundle::FindKindByName("baked world");
+    ICatalogueFileSystem& fsys = mFs ? *mFs : RealCatalogueFileSystem();
+    c = PreflightSave(mSourceRoot, "bake", id, MakeRecordId(row->formatId, id), overwrite, fsys);
+    const int cells = mBaker.CellCount();
+    if (cells >= 0) c.cellCount = cells;
+    return c;
+}
+
 SafeSaveResult TerrainSaver::Bake(const std::string& id, bool overwrite)
 {
     SafeSaveResult fail;
-    if (mSourceRoot.empty())
-    {
-        fail.error = kMissingSourceMessage;
-        return fail;
-    }
-    if (!mBaker.HasAcceptedWorld())
-    {
-        fail.error = "no world to bake: accept a world in World Generation first";
-        return fail;
-    }
+    fail.error = PreCheck();
+    if (!fail.error.empty()) return fail;
 
     const HexWorldAssetBundle::AssetKind* row = HexWorldAssetBundle::FindKindByName("baked world");
     CatalogueRecordSpec record;

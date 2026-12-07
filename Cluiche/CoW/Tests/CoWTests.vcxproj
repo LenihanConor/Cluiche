@@ -520,6 +520,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestBundleSetDefault.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldValidatedFlag.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldValidatedFlag.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\SavePreview.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSavePreview.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

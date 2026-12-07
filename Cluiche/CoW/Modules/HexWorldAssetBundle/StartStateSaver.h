@@ -17,9 +17,15 @@ public:
     StartStateSaver(StartStateManager& manager, const StartStateSeams& seams, const TerrainState& terrain,
                     std::string sourceRoot, ICatalogueFileSystem* fs = nullptr);
 
+    // Read-only: every refusal Save would give (same text), plus path / exists / ownership / cell count.
+    SaveCheck Check(const std::string& id, bool overwrite) const;
+
     SafeSaveResult Save(const std::string& id, bool overwrite);
 
 private:
+    // The refusals before any file or catalogue is looked at; empty = fine. Fills `capture` (the participant's).
+    std::string Gather(Json::Value& capture) const;
+
     void Log(BundleLogLevel level, const std::string& text) const;
 
     StartStateManager& mManager;
