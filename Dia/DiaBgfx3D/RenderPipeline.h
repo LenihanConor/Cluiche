@@ -37,6 +37,35 @@ namespace Dia
         constexpr uint16_t kViewOrderStart = 0;
         constexpr size_t   kViewOrderCount = 15;
 
+        // Pipeline file (post passes are parsed and stored here; execution is a later task).
+        constexpr size_t kRenderPipelineMaxPasses = 8;
+        constexpr size_t kRenderPipelineMaxPassInputs = 4;
+
+        // Named pass inputs. A resolver maps the file's input name to a kind, so new kinds are
+        // new names with no file-format change.
+        enum class PipelineInputKind : uint8_t { SceneColour, SceneDepth, Prev };
+
+        // Resolves a file input name ("scene.colour", "scene.depth", "prev"). False when unknown.
+        bool ResolvePipelineInput(const char* name, PipelineInputKind& out);
+
+        // Fixed registry of cooked post programs ("post/composite" seeded; later features add more).
+        bool IsKnownPostProgram(Dia::Core::StringCRC program);
+
+        struct PipelinePass
+        {
+            Dia::Core::StringCRC id;
+            Dia::Core::StringCRC program;
+            Dia::Core::StringCRC params; // param set name; stored only
+            PipelineInputKind    inputs[kRenderPipelineMaxPassInputs] = {};
+            uint8_t              inputCount = 0;
+        };
+
+        struct PipelineSceneTargetConfig
+        {
+            bool hdr = false;
+            bool sampleDepth = true;
+        };
+
         struct ViewOrder
         {
             uint16_t ids[kViewOrderCount];
@@ -54,6 +83,15 @@ namespace Dia
 
             // Resets to the default layer list and view ids.
             void SetDefault();
+
+            // Loads a <game>.renderpipeline.json. False + log on a missing/bad file; the previous
+            // pipeline is kept (parse and validate into a temporary, then commit).
+            bool LoadFromFile(const char* assetPath);
+            bool LoadFromString(const char* json);
+
+            size_t PassCount() const { return mPassCount; }
+            const PipelinePass& PassAt(size_t index) const { return mPasses[index]; }
+            const PipelineSceneTargetConfig& GetSceneTargetConfig() const { return mSceneTarget; }
 
             // View id of a layer. Unknown names log once and fall back to `opaque`.
             // O(1): a precomputed open-addressing table, built in SetDefault / SwapLayers.
@@ -85,6 +123,10 @@ namespace Dia
             Dia::Core::StringCRC mLayerNames[kRenderPipelineMaxLayers];
             uint16_t mLayerViewIds[kRenderPipelineMaxLayers]; // by order index
             size_t   mLayerCount = 0;
+
+            PipelinePass mPasses[kRenderPipelineMaxPasses];
+            size_t       mPassCount = 0;
+            PipelineSceneTargetConfig mSceneTarget;
 
             // Open-addressing table: slot -> order index (0xFF = empty), keyed by crc value.
             uint8_t  mLookup[kRenderPipelineLookupSize];

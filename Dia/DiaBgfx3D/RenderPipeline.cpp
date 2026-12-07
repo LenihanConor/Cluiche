@@ -4,7 +4,12 @@
 #include "DiaBgfx3D/RenderPipeline.h"
 #include "DiaBgfx3D/SceneTargetPresent.h"
 
+#include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Log/DiaLog.h>
+
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace Dia
 {
@@ -32,6 +37,8 @@ namespace Dia
                 { "debug3d",     3 },
                 { "ui",          6 },
             };
+            mPassCount = 0;
+            mSceneTarget = PipelineSceneTargetConfig();
             mLayerCount = sizeof(kDefaults) / sizeof(kDefaults[0]);
             for (size_t i = 0; i < mLayerCount; ++i)
             {
@@ -39,6 +46,200 @@ namespace Dia
                 mLayerViewIds[i] = kDefaults[i].view;
             }
             RebuildLookup();
+        }
+
+        bool ResolvePipelineInput(const char* name, PipelineInputKind& out)
+        {
+            struct Entry { const char* name; PipelineInputKind kind; };
+            static const Entry kInputs[] =
+            {
+                { "scene.colour", PipelineInputKind::SceneColour },
+                { "scene.depth",  PipelineInputKind::SceneDepth },
+                { "prev",         PipelineInputKind::Prev },
+            };
+            if (name == nullptr)
+                return false;
+            for (const Entry& e : kInputs)
+            {
+                if (strcmp(e.name, name) == 0)
+                {
+                    out = e.kind;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool IsKnownPostProgram(Dia::Core::StringCRC program)
+        {
+            static const char* const kPrograms[] = { "post/composite" };
+            for (const char* p : kPrograms)
+                if (Dia::Core::StringCRC(p) == program)
+                    return true;
+            return false;
+        }
+
+        bool RenderPipeline::LoadFromFile(const char* assetPath)
+        {
+            if (assetPath == nullptr || assetPath[0] == '\0')
+            {
+                DIA_LOG_ERROR("DiaBgfx3D", "RenderPipeline: no pipeline file path given; keeping previous pipeline");
+                return false;
+            }
+            FILE* f = fopen(assetPath, "rb");
+            if (f == nullptr)
+            {
+                DIA_LOG_ERROR("DiaBgfx3D", "RenderPipeline: cannot open '%s'; keeping previous pipeline", assetPath);
+                return false;
+            }
+            std::string text;
+            char buf[1024];
+            size_t n;
+            while ((n = fread(buf, 1, sizeof(buf), f)) > 0)
+                text.append(buf, n);
+            fclose(f);
+            return LoadFromString(text.c_str());
+        }
+
+        bool RenderPipeline::LoadFromString(const char* json)
+        {
+            auto fail = [](const char* fmt, const char* a = "", const char* b = "")
+            {
+                DIA_LOG_ERROR("DiaBgfx3D", fmt, a, b);
+                return false;
+            };
+            if (json == nullptr)
+                return fail("RenderPipeline: null pipeline text; keeping previous pipeline");
+
+            Json::Value root;
+            Json::Reader reader;
+            if (!reader.parse(json, root) || !root.isObject())
+                return fail("RenderPipeline: pipeline file is not a valid JSON object; keeping previous pipeline");
+
+            // Parse and validate into a temporary; commit only when everything is good.
+            RenderPipeline next;
+            if (!root.isMember("layers") || !root["layers"].isArray())
+                return fail("RenderPipeline: 'layers' must be an array of layer names; keeping previous pipeline");
+
+            const Json::Value& layers = root["layers"];
+            if (layers.size() > kRenderPipelineMaxLayers)
+                return fail("RenderPipeline: too many layers (max %s); keeping previous pipeline",
+                            std::to_string(kRenderPipelineMaxLayers).c_str());
+
+            // View ids stay with their layer name (the default map).
+            RenderPipeline defaults;
+            next.mLayerCount = 0;
+            for (Json::ArrayIndex i = 0; i < layers.size(); ++i)
+            {
+                if (!layers[i].isString())
+                    return fail("RenderPipeline: layer entries must be strings; keeping previous pipeline");
+                const std::string name = layers[i].asString();
+                const Dia::Core::StringCRC crc(name.c_str());
+                for (size_t j = 0; j < next.mLayerCount; ++j)
+                    if (next.mLayerNames[j] == crc)
+                        return fail("RenderPipeline: duplicate layer '%s'; keeping previous pipeline", name.c_str());
+                if (!defaults.HasLayer(crc))
+                    return fail("RenderPipeline: unknown layer '%s' (v1 supports only the built-in layer names "
+                                "shadow, opaque, decal, cutout, particles, translucent, post, debug3d, ui, because "
+                                "views are limited to 0..14); keeping previous pipeline", name.c_str());
+                next.mLayerNames[next.mLayerCount] = crc;
+                next.mLayerViewIds[next.mLayerCount] = defaults.ViewIdForLayer(crc);
+                ++next.mLayerCount;
+            }
+            next.RebuildLookup();
+            for (int present = 0; present < 2; ++present)
+            {
+                for (int cell = 0; cell < 2; ++cell)
+                {
+                    if (!IsCompleteViewOrder(next.BuildViewOrder(present != 0, cell != 0)))
+                        return fail("RenderPipeline: layer list leaves a view out of the draw order (every built-in "
+                                    "layer must appear exactly once); keeping previous pipeline");
+                }
+            }
+
+            next.mSceneTarget = PipelineSceneTargetConfig();
+            if (root.isMember("sceneTarget"))
+            {
+                const Json::Value& st = root["sceneTarget"];
+                if (!st.isObject())
+                    return fail("RenderPipeline: 'sceneTarget' must be an object; keeping previous pipeline");
+                if (st.isMember("hdr"))
+                {
+                    if (!st["hdr"].isBool())
+                        return fail("RenderPipeline: 'sceneTarget.hdr' must be a bool; keeping previous pipeline");
+                    next.mSceneTarget.hdr = st["hdr"].asBool();
+                }
+                if (st.isMember("sampleDepth"))
+                {
+                    if (!st["sampleDepth"].isBool())
+                        return fail("RenderPipeline: 'sceneTarget.sampleDepth' must be a bool; keeping previous pipeline");
+                    next.mSceneTarget.sampleDepth = st["sampleDepth"].asBool();
+                }
+            }
+
+            next.mPassCount = 0;
+            if (root.isMember("passes"))
+            {
+                const Json::Value& passes = root["passes"];
+                if (!passes.isArray())
+                    return fail("RenderPipeline: 'passes' must be an array; keeping previous pipeline");
+                if (passes.size() > kRenderPipelineMaxPasses)
+                    return fail("RenderPipeline: too many passes (max %s); keeping previous pipeline",
+                                std::to_string(kRenderPipelineMaxPasses).c_str());
+                for (Json::ArrayIndex i = 0; i < passes.size(); ++i)
+                {
+                    const Json::Value& p = passes[i];
+                    if (!p.isObject() || !p["id"].isString() || !p["program"].isString())
+                        return fail("RenderPipeline: each pass needs string 'id' and 'program'; keeping previous pipeline");
+                    PipelinePass& out = next.mPasses[next.mPassCount];
+                    out = PipelinePass();
+                    const std::string id = p["id"].asString();
+                    const std::string program = p["program"].asString();
+                    out.id = Dia::Core::StringCRC(id.c_str());
+                    out.program = Dia::Core::StringCRC(program.c_str());
+                    if (!IsKnownPostProgram(out.program))
+                        return fail("RenderPipeline: pass '%s' uses unknown program '%s'; keeping previous pipeline",
+                                    id.c_str(), program.c_str());
+                    if (p.isMember("params"))
+                    {
+                        if (!p["params"].isString())
+                            return fail("RenderPipeline: pass 'params' must be a string; keeping previous pipeline");
+                        out.params = Dia::Core::StringCRC(p["params"].asString().c_str());
+                    }
+                    if (p.isMember("inputs"))
+                    {
+                        const Json::Value& ins = p["inputs"];
+                        if (!ins.isArray() || ins.size() > kRenderPipelineMaxPassInputs)
+                            return fail("RenderPipeline: pass '%s' inputs must be an array of at most 4 names; keeping previous pipeline",
+                                        id.c_str());
+                        for (Json::ArrayIndex k = 0; k < ins.size(); ++k)
+                        {
+                            const std::string inName = ins[k].isString() ? ins[k].asString() : std::string();
+                            PipelineInputKind kind;
+                            if (!ResolvePipelineInput(inName.c_str(), kind))
+                                return fail("RenderPipeline: pass '%s' has unknown input '%s' (known: scene.colour, scene.depth, prev); keeping previous pipeline",
+                                            id.c_str(), inName.c_str());
+                            out.inputs[out.inputCount++] = kind;
+                        }
+                    }
+                    ++next.mPassCount;
+                }
+            }
+
+            // Commit.
+            mLayerCount = next.mLayerCount;
+            for (size_t i = 0; i < mLayerCount; ++i)
+            {
+                mLayerNames[i] = next.mLayerNames[i];
+                mLayerViewIds[i] = next.mLayerViewIds[i];
+            }
+            mPassCount = next.mPassCount;
+            for (size_t i = 0; i < mPassCount; ++i)
+                mPasses[i] = next.mPasses[i];
+            mSceneTarget = next.mSceneTarget;
+            RebuildLookup();
+            mWarnedUnknown = false;
+            return true;
         }
 
         void RenderPipeline::RebuildLookup()

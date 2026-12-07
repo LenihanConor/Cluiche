@@ -31,7 +31,7 @@ responsibilities:
   - Provide MeshGpuCache — lazy vertex/index upload for registered meshes
   - Redirect scene views to offscreen render targets via SetSceneTarget (available as a building block for downstream post-processing)
   - Present the scene target onto the backbuffer (SceneTargetPresent, view 9, between the scene views and the 2D views); Canvas3D::SetPresentSceneTarget(false) opts out for games with their own post chain
-  - Map named render layers (RenderPipeline, default shadow/opaque/decal/cutout/particles/translucent/post/debug3d/ui) to bgfx view ids and draw order; Canvas3D::GetRenderPipeline()
+  - Map named render layers (RenderPipeline, default shadow/opaque/decal/cutout/particles/translucent/post/debug3d/ui) to bgfx view ids and draw order; Canvas3D::GetRenderPipeline(); RenderPipeline::LoadFromFile/LoadFromString read a standalone <game>.renderpipeline.json (layers, sceneTarget, passes; all-or-nothing, bad file keeps the previous pipeline)
   - Forward frame submission events to scene targets for readback coordination
   - Publish observability metrics: render-target byte size (bgfx.rt_bytes) and dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame)
   - (Pending) SkinnedMeshRenderer — added when DiaSkinning3D ships (the skinned vertex shader exists)
@@ -73,6 +73,7 @@ dependencies:
     - dia.mesh3d
     - dia.observation
     - dia.core.containers.arrays
+    - dia.core.json
     - dia.graphics.misc
     - dia.graphics3d
     - dia.maths.matrix

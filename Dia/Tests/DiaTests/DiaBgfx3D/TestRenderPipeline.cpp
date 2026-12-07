@@ -187,3 +187,195 @@ TEST(RenderPipeline, IncompleteViewOrderIsRejected)
     outOfRange.ids[3] = 15;                // a view outside 0..14
     EXPECT_FALSE(IsCompleteViewOrder(outOfRange));
 }
+
+// ---------------------------------------------------------------------------
+// Pipeline file loader (LoadFromString; no files, no GPU)
+// ---------------------------------------------------------------------------
+namespace
+{
+    const char* const kDefaultOrderJson =
+        R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"]})";
+
+    const char* const kFullJson = R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "sceneTarget": { "hdr": true, "sampleDepth": false },
+        "passes": [
+            { "id": "composite", "program": "post/composite", "inputs": ["scene.colour","scene.depth"], "params": "composite" }
+        ]
+    })";
+
+    bool SameOrder(const ViewOrder& a, const ViewOrder& b)
+    {
+        for (size_t i = 0; i < kViewOrderCount; ++i)
+            if (a.ids[i] != b.ids[i]) return false;
+        return true;
+    }
+
+    // A pipeline in a distinctive non-default state, for "failed load keeps previous" checks.
+    void MakeDistinct(RenderPipeline& p)
+    {
+        ASSERT_TRUE(p.LoadFromString(R"({
+            "layers": ["shadow","opaque","decal","cutout","translucent","particles","post","debug3d","ui"],
+            "passes": [ { "id": "composite", "program": "post/composite", "inputs": ["prev"] } ]
+        })"));
+    }
+
+    void ExpectUnchangedFromDistinct(const RenderPipeline& p)
+    {
+        RenderPipeline ref;
+        MakeDistinct(ref);
+        ASSERT_EQ(ref.LayerCount(), p.LayerCount());
+        for (size_t i = 0; i < ref.LayerCount(); ++i)
+            EXPECT_EQ(ref.LayerNameAt(i), p.LayerNameAt(i));
+        EXPECT_TRUE(SameOrder(ref.BuildViewOrder(true, true), p.BuildViewOrder(true, true)));
+        ASSERT_EQ(1u, p.PassCount());
+        EXPECT_EQ(StringCRC("composite"), p.PassAt(0).id);
+        EXPECT_EQ(1u, p.PassAt(0).inputCount);
+    }
+}
+
+TEST(RenderPipelineFile, ValidFileExposesLayersAndPasses)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kFullJson));
+    EXPECT_EQ(9u, p.LayerCount());
+    EXPECT_EQ(StringCRC("shadow"), p.LayerNameAt(0));
+    EXPECT_EQ(StringCRC("ui"), p.LayerNameAt(8));
+    EXPECT_TRUE(p.GetSceneTargetConfig().hdr);
+    EXPECT_FALSE(p.GetSceneTargetConfig().sampleDepth);
+    ASSERT_EQ(1u, p.PassCount());
+    const auto& pass = p.PassAt(0);
+    EXPECT_EQ(StringCRC("composite"), pass.id);
+    EXPECT_EQ(StringCRC("post/composite"), pass.program);
+    EXPECT_EQ(StringCRC("composite"), pass.params);
+    ASSERT_EQ(2u, pass.inputCount);
+    EXPECT_EQ(Dia::Bgfx3D::PipelineInputKind::SceneColour, pass.inputs[0]);
+    EXPECT_EQ(Dia::Bgfx3D::PipelineInputKind::SceneDepth, pass.inputs[1]);
+}
+
+TEST(RenderPipelineFile, DefaultOrderFileEqualsSetDefault)
+{
+    RenderPipeline def;
+    RenderPipeline p;
+    p.SwapLayers(StringCRC("decal"), StringCRC("post"));
+    ASSERT_TRUE(p.LoadFromString(kDefaultOrderJson));
+    ASSERT_EQ(def.LayerCount(), p.LayerCount());
+    for (size_t i = 0; i < def.LayerCount(); ++i)
+    {
+        EXPECT_EQ(def.LayerNameAt(i), p.LayerNameAt(i));
+        EXPECT_EQ(def.ViewIdForLayer(def.LayerNameAt(i)), p.ViewIdForLayer(p.LayerNameAt(i)));
+    }
+    for (int present = 0; present < 2; ++present)
+        for (int cell = 0; cell < 2; ++cell)
+            EXPECT_TRUE(SameOrder(def.BuildViewOrder(present != 0, cell != 0), p.BuildViewOrder(present != 0, cell != 0)));
+    EXPECT_EQ(0u, p.PassCount());
+}
+
+TEST(RenderPipelineFile, MinimalFileWithOnlyLayers)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kDefaultOrderJson));
+    EXPECT_EQ(0u, p.PassCount());
+    EXPECT_FALSE(p.GetSceneTargetConfig().hdr);
+}
+
+TEST(RenderPipelineFile, ReorderedLayersChangeViewOrderWithNoCodeChange)
+{
+    RenderPipeline def;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(
+        R"({"layers":["shadow","opaque","decal","cutout","translucent","particles","post","debug3d","ui"]})"));
+    const ViewOrder d = def.BuildViewOrder(true, true);
+    const ViewOrder o = p.BuildViewOrder(true, true);
+    EXPECT_TRUE(IsCompleteViewOrder(o));
+    EXPECT_FALSE(SameOrder(d, o));
+    EXPECT_LT(PositionOf(o, 13), PositionOf(o, 12)); // translucent now before particles
+    EXPECT_LT(PositionOf(d, 12), PositionOf(d, 13));
+    EXPECT_EQ(12u, p.ViewIdForLayer(StringCRC("particles"))); // view ids stay with their layer
+}
+
+TEST(RenderPipelineFile, InvalidJsonFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString("{ not json"));
+    ExpectUnchangedFromDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(nullptr));
+    ExpectUnchangedFromDistinct(p);
+    EXPECT_FALSE(p.LoadFromString("[1,2]"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, UnknownProgramFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "passes": [ { "id": "x", "program": "post/doesnotexist", "inputs": ["scene.colour"] } ] })"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, UnknownInputFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(R"({
+        "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+        "passes": [ { "id": "x", "program": "post/composite", "inputs": ["scene.normals"] } ] })"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, DuplicateLayerFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(
+        R"({"layers":["shadow","opaque","opaque","cutout","particles","translucent","post","debug3d","ui"]})"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, TooManyLayersFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(
+        R"({"layers":["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q"]})"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, CustomLayerNameOrIncompleteSetFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromString(
+        R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui","mylayer"]})"));
+    ExpectUnchangedFromDistinct(p);
+    // A default layer left out would leave a view undrawn: incomplete order is rejected.
+    EXPECT_FALSE(p.LoadFromString(R"({"layers":["shadow","opaque","debug3d","ui"]})"));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, MissingFileFailsAndKeepsPrevious)
+{
+    RenderPipeline p;
+    MakeDistinct(p);
+    EXPECT_FALSE(p.LoadFromFile("this/file/does/not/exist.renderpipeline.json"));
+    EXPECT_FALSE(p.LoadFromFile(nullptr));
+    ExpectUnchangedFromDistinct(p);
+}
+
+TEST(RenderPipelineFile, SetDefaultClearsPasses)
+{
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kFullJson));
+    p.SetDefault();
+    EXPECT_EQ(0u, p.PassCount());
+    EXPECT_FALSE(p.GetSceneTargetConfig().hdr);
+}
+
+TEST(RenderPipelineFile, KnownProgramRegistrySeededWithComposite)
+{
+    EXPECT_TRUE(Dia::Bgfx3D::IsKnownPostProgram(StringCRC("post/composite")));
+    EXPECT_FALSE(Dia::Bgfx3D::IsKnownPostProgram(StringCRC("post/nope")));
+}
