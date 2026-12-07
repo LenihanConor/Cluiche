@@ -1,12 +1,18 @@
 #pragma once
 #include <DiaApplicationFlow/SimModule.h>
 #include <DiaApplicationFlow/PUAffinity.h>
+#include <DiaApplicationFlow/ModuleRefV2.h>
+#include <Modules/MessageBusHostModule.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
 #include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
 #include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
 #include <Modules/HexWorldAssetBundle/RealBundleFileSource.h>
 #include <Modules/HexWorldAssetBundle/RealSessionFiles.h>
+#include <Modules/HexWorldAssetBundle/BundleBusEventSink.h>
+#include <Modules/HexWorldAssetBundle/BundleHealthReporter.h>
+#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleApi.h>
+#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMetrics.h>
 
 #include <memory>
 
@@ -32,6 +38,8 @@ public:
     const BundleModuleConfig& Config() const { return mConfig; }
     ParticipantWiring& Wiring() { return mWiring; }
     BundleLoader* Loader() { return mLoader.get(); }
+    // In-process API for stage code on SimPU; null before the module has started.
+    IHexWorldAssetBundleApi* Api() { return mApi.get(); }
 
 private:
     BundleModuleConfig mConfig;
@@ -42,7 +50,12 @@ private:
     RealSessionFiles mSessionFiles;
     std::unique_ptr<ITerrainLoadSignal> mTerrainSignal;
     std::unique_ptr<ITerrainInfo> mTerrainInfo;
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
+    std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;
+    std::unique_ptr<HexWorldAssetBundleMetrics> mMetrics;
+    std::unique_ptr<BundleHealthReporter> mHealth;
+    std::unique_ptr<HexWorldAssetBundleApi> mApi;
     std::unique_ptr<PackManager> mPacks;
     std::unique_ptr<StartStateManager> mStartState;
     std::unique_ptr<SessionHint> mHint;

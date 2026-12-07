@@ -193,6 +193,11 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h" />
+    <ClInclude Include="..\Shared\HexWorldAssetBundle\IHexWorldAssetBundleApi.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleHealthReporter.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -469,6 +474,12 @@
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldPackCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleHealthReporter.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleHealth.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleApi.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

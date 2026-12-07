@@ -1,6 +1,9 @@
 #include "BundleLoader.h"
 #include "BakedWorlds.h"
 
+#include <DiaObservation/Profile/DiaProfile.h>
+#include <DiaObservation/Trace/DiaTrace.h>
+
 using namespace Draoi::HexWorld::AssetBundle;
 
 namespace CoW {
@@ -10,6 +13,24 @@ namespace {
 }
 
 BundleLoader::BundleLoader(const BundleLoaderSeams& seams) : mSeams(seams) {}
+
+const char* BundleLoader::StateName(BundleLoadState state)
+{
+    switch (state)
+    {
+    case BundleLoadState::Idle:            return "idle";
+    case BundleLoadState::Prepare:         return "prepare";
+    case BundleLoadState::Snapshot:        return "snapshot";
+    case BundleLoadState::ApplyParameters: return "apply_parameters";
+    case BundleLoadState::Terrain:         return "terrain";
+    case BundleLoadState::Ready:           return "ready";
+    case BundleLoadState::StartState:      return "start_state";
+    case BundleLoadState::Done:            return "done";
+    case BundleLoadState::Partial:         return "partial";
+    case BundleLoadState::Failed:          return "failed";
+    }
+    return "unknown";
+}
 
 bool BundleLoader::IsLoading() const
 {
@@ -34,6 +55,7 @@ bool BundleLoader::RequestLoad(const std::string& bundleId, std::string& error)
         return false;
     }
     mPendingId = bundleId;
+    mLoggedState = BundleLoadState::Idle;
     mTerrainOnly = false;
     mState = BundleLoadState::Prepare;
     return true;
@@ -59,6 +81,7 @@ bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::strin
     mChecked.spec.terrain.baked = info.path;
     mChecked.terrainJson = doc;
     mPendingId = bakedId;
+    mLoggedState = BundleLoadState::Idle;
     mTerrainOnly = true;
     mState = BundleLoadState::Prepare;
     return true;
@@ -124,7 +147,15 @@ void BundleLoader::FailPartial(uint32_t step, const std::string& message)
 
 void BundleLoader::Update()
 {
-    switch (mState)
+    const BundleLoadState state = mState;
+    if (!IsLoading()) return;
+    if (state != mLoggedState)
+    {
+        mLoggedState = state;
+        Log(BundleLogLevel::Info, std::string("step ") + StateName(state));
+    }
+    const double started = mSeams.clock ? mSeams.clock() : 0.0;
+    switch (state)
     {
     case BundleLoadState::Prepare:         StepPrepare(); break;
     case BundleLoadState::Snapshot:        StepSnapshot(); break;
@@ -134,10 +165,13 @@ void BundleLoader::Update()
     case BundleLoadState::StartState:      StepStartState(); break;
     default: break;
     }
+    if (mSeams.clock) mCounters.lastStepMs = (mSeams.clock() - started) * 1000.0;
 }
 
 void BundleLoader::StepPrepare()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepPrepare", Dia::Observation::Trace::Category::kNone);
+    DIA_PROFILE_SCOPE("BundleLoader::StepPrepare", ::Dia::Observation::Profile::Category::kNone);
     mSnapshot.clear();
     mSkipped.clear();
     mAppliedParams = 0;
@@ -183,6 +217,7 @@ void BundleLoader::StepPrepare()
 
 void BundleLoader::StepSnapshot()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepSnapshot", Dia::Observation::Trace::Category::kNone);
     mSnapshot.clear();
     for (const HandOutEntry& e : mPlan.entries)
         if (IsParameter(e))
@@ -192,6 +227,7 @@ void BundleLoader::StepSnapshot()
 
 void BundleLoader::StepApplyParameters()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepApplyParameters", Dia::Observation::Trace::Category::kNone);
     size_t applied = 0;
     for (const HandOutEntry& e : mPlan.entries)
     {
@@ -211,6 +247,7 @@ void BundleLoader::StepApplyParameters()
 
 void BundleLoader::StepTerrain()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepTerrain", Dia::Observation::Trace::Category::kNone);
     if (!mTerrainApplied)
     {
         for (const HandOutEntry& e : mPlan.entries)
@@ -248,6 +285,7 @@ void BundleLoader::StepTerrain()
 
 void BundleLoader::StepReady()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepReady", Dia::Observation::Trace::Category::kNone);
     bool allReady = true;
     for (const HandOutEntry& e : mPlan.entries)
         if (IsParameter(e) && !e.participant->IsReady(mRevision))
@@ -274,6 +312,7 @@ void BundleLoader::StepReady()
 
 void BundleLoader::StepStartState()
 {
+    DIA_TRACE_ZONE("BundleLoader::StepStartState", Dia::Observation::Trace::Category::kNone);
     if (mTerrainOnly)
     {
         mLoadedId.clear();

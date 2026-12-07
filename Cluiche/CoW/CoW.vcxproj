@@ -107,6 +107,10 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\BakedWorlds.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldBundleCommands.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\RealBundleFileSource.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleHealthReporter.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.cpp" />
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleBusEventSink.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -233,6 +237,11 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldBundleCommands.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\RealBundleFileSource.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h" />
+    <ClInclude Include="Shared\HexWorldAssetBundle\IHexWorldAssetBundleApi.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleHealthReporter.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h" />
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

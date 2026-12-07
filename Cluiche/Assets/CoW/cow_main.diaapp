@@ -846,6 +846,23 @@
                     ]
                 },
                 {
+                    "instance_id": "HexWorldAssetBundleModule",
+                    "type_id": "HexWorldAssetBundleModule",
+                    "stages": [
+                        "all"
+                    ],
+                    "dependencies": [
+                        "MessageBusHostModule"
+                    ],
+                    "config": {
+                        "participants": [
+                            { "kind": "terrain", "module": "WorldGenerationModule" },
+                            { "kind": "weather", "module": "WeatherModule" }
+                        ]
+                    },
+                    "channels": []
+                },
+                {
                     "instance_id": "LoadingScreenModule",
                     "type_id": "LoadingScreenModule",
                     "stages": [

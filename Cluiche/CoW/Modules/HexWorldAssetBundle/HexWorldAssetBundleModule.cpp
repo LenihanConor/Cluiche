@@ -4,6 +4,8 @@
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaApplicationFlow/IApplicationControl.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Health/HealthRegistry.h>
+#include <DiaObservation/Trace/DiaTrace.h>
 
 #include <chrono>
 
@@ -98,7 +100,17 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     ls.clock = &NowSeconds;
     ls.log = &LogLine;
     ls.terrain = mTerrainSignal.get();
+    // The bus is resolved per event: the host module may start after this one, and a stage without it still loads bundles.
+    mEvents.reset(new BundleBusEventSink([this]() -> Dia::MessageBus::Bus* {
+        Cluiche::AppFlow::MessageBusHostModule* host = mBusRef.Get();
+        return host != nullptr ? &host->GetBus() : nullptr;
+    }));
+    ls.events = mEvents.get();
     mLoader.reset(new BundleLoader(ls));
+    mMetrics.reset(new HexWorldAssetBundleMetrics(mLoader->Counters()));
+    mHealth.reset(new BundleHealthReporter(*mLoader));
+    Dia::Observation::Health::HealthRegistry::Instance().Register(mHealth.get());
+    mApi.reset(new HexWorldAssetBundleApi(*mLoader, mWiring.Registry(), ls.kinds));
 
     PackManagerSeams ps;
     ps.files = &mFiles;
@@ -140,16 +152,23 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
 
 void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
+    DIA_TRACE_ZONE("HexWorldAssetBundleModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
     if (mLoader) mLoader->Update();
+    if (mMetrics) mMetrics->Publish();
 }
 
 Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 {
     mCommands.reset();
+    mApi.reset();
+    if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());
+    mHealth.reset();
+    mMetrics.reset();
     mHint.reset();
     mStartState.reset();
     mPacks.reset();
     mLoader.reset();
+    mEvents.reset();
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 

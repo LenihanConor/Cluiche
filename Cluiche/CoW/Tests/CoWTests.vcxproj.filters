@@ -211,6 +211,21 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="..\Shared\HexWorldAssetBundle\IHexWorldAssetBundleApi.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleHealthReporter.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1004,6 +1019,24 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleHealthReporter.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleHealth.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleApi.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>

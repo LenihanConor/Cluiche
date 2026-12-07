@@ -42,6 +42,7 @@ struct BundleLoaderCounters
     uint32_t failures = 0;
     uint32_t partials = 0;
     uint32_t packsApplied = 0;
+    double lastStepMs = 0.0;   // wall ms of the most recent Update() that ran a step (needs the clock seam)
 };
 
 struct BundleLoaderSeams
@@ -90,6 +91,8 @@ public:
     const LoadedParts& Loaded() const { return mLoadedParts; }
     bool TerrainOnly() const { return mTerrainOnly; }
     const BundleLoaderCounters& Counters() const { return mCounters; }
+    uint32_t WorldRevision() const { return mRevision; }
+    static const char* StateName(BundleLoadState state);
 
 private:
     using Json_t = Json::Value;
@@ -125,6 +128,7 @@ private:
     size_t mAppliedParams = 0;
     bool mTerrainApplied = false;
     double mStepStart = 0.0;
+    BundleLoadState mLoggedState = BundleLoadState::Idle;
     uint32_t mRevision = 0;
     bool mTerrainOnly = false;
     LoadedParts mLoadedParts;

@@ -340,6 +340,18 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\RealBundleFileSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleHealthReporter.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\BundleBusEventSink.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -713,6 +725,21 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
       <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\HexWorldAssetBundle\IHexWorldAssetBundleApi.h">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleHealthReporter.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\BundleBusEventSink.h">
+      <Filter>Modules</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
