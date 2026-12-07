@@ -3,6 +3,8 @@
 #include <Modules/HexWorldAssetBundle/StartStateManager.h>
 #include <Modules/HexWorldAssetBundle/TerrainBaker.h>
 
+#include <DraoiHexWorldAssetBundle/WorldBundleSpec.h>
+
 #include <string>
 
 namespace CoW {
@@ -20,12 +22,39 @@ public:
         mBaked = true;
         mBakedId = id;
         mHash = hash;
+        mEdited = false;
+        mPreset = false;
         ++mRevision;
     }
     const std::string& BakedId() const { return mBakedId; }
 
+    // Unedited preset terrain (what bundle.save_as writes as {preset, seed, size}).
+    void SetPreset(const std::string& preset, uint64_t seed, Draoi::HexWorld::AssetBundle::WorldSize size)
+    {
+        mBaked = false;
+        mBakedId.clear();
+        mPreset = true;
+        mEdited = false;
+        mPresetId = preset;
+        mSeed = seed;
+        mSize = size;
+        ++mRevision;
+    }
+    // The world was hand-edited and is not baked: a bundle cannot reference it until terrain.bake.
+    void MarkEdited() { mEdited = true; }
+    bool IsEdited() const { return mEdited; }
+    bool IsPreset() const { return mPreset && !mEdited; }
+    const std::string& PresetId() const { return mPresetId; }
+    uint64_t Seed() const { return mSeed; }
+    Draoi::HexWorld::AssetBundle::WorldSize Size() const { return mSize; }
+
 private:
     bool mBaked = false;
+    bool mPreset = false;
+    bool mEdited = false;
+    std::string mPresetId;
+    uint64_t mSeed = 0;
+    Draoi::HexWorld::AssetBundle::WorldSize mSize = Draoi::HexWorld::AssetBundle::WorldSize::Small;
     std::string mBakedId;
     std::string mHash;
     uint32_t mRevision = 0;

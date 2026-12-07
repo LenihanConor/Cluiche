@@ -52,6 +52,8 @@ public:
 
     const std::string& CurrentStartState() const { return mCurrent; }
 
+    // Baseline for unsaved detection: the participant's Capture() recorded right after a successful Load, a save
+    // (MarkSaved) or a Clear. Null until one of those happened.
     // After a successful start-state save: the saved id becomes the loaded one and `capture` (the cumulative
     // edit set that was written) becomes the baseline unsaved detection compares against.
     void MarkSaved(const std::string& id, const Json::Value& capture);
@@ -59,6 +61,7 @@ public:
 
 private:
     void Log(BundleLogLevel level, const std::string& text) const;
+    static Json::Value CaptureOrNull(Draoi::HexWorld::AssetBundle::IWorldAssetParticipant& participant);
 
     StartStateSeams mSeams;
     std::string mCurrent;

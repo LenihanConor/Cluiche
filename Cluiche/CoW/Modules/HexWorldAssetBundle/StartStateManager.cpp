@@ -55,8 +55,21 @@ bool StartStateManager::Load(const std::string& id, std::string& error)
         return false;
     }
     mCurrent = id;
+    mApplied = CaptureOrNull(*participant);   // baseline for unsaved detection
     Log(BundleLogLevel::Info, "start state loaded: " + id);
     return true;
+}
+
+Json::Value StartStateManager::CaptureOrNull(Draoi::HexWorld::AssetBundle::IWorldAssetParticipant& participant)
+{
+    try
+    {
+        return participant.Capture();
+    }
+    catch (const std::exception&)
+    {
+        return Json::Value();
+    }
 }
 
 void StartStateManager::MarkSaved(const std::string& id, const Json::Value& capture)
@@ -69,6 +82,9 @@ void StartStateManager::Clear()
 {
     if (!mCurrent.empty()) Log(BundleLogLevel::Info, "start state forgotten: " + mCurrent + " (cells unchanged)");
     mCurrent.clear();
+    // The edits stay in the world but no longer count as unsaved work against a bundle.
+    IWorldAssetParticipant* participant = mSeams.registry ? mSeams.registry->Find(mSeams.kinds.startState) : nullptr;
+    mApplied = participant ? CaptureOrNull(*participant) : Json::Value();
 }
 
 } // namespace CoW
