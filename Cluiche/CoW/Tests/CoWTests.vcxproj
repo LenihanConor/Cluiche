@@ -490,6 +490,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorDeployedEquivalence.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldAssetCatalogueConsistency.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueFormatIdTypes.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
