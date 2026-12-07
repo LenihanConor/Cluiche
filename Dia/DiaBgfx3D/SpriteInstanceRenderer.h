@@ -66,10 +66,14 @@ namespace Dia
         // The vec4 uniforms of the sprite shaders (layout documented in vs_sprite_instanced.sc).
         struct SpriteUniformBlock
         {
-            float camRight[4], camUp[4], worldUp[4], sway0[4], sway1[4], atlas[4], ink[4];
+            float camRight[4], camUp[4], worldUp[4], sway0[4], sway1[4], atlas[4], ink[4], gust[4];
         };
+        // worldToUV = (scaleX, scaleY, offsetX, offsetY) of the optional gust texture; null means no
+        // gust texture (sway1.z = 0, gust = 0 in the shader). With it, sway1.z = 1 and gust = (x, z of the
+        // foot) * scale + offset sampled in the vertex shader.
         SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& style, const SpriteAtlasDesc& atlas,
-                                               const SpriteCameraBasis& basis, float timeSeconds);
+                                               const SpriteCameraBasis& basis, float timeSeconds,
+                                               const float* worldToUV = nullptr);
 
         // Depth/blend behaviour of a layer (the renderer maps it to bgfx state bits).
         struct SpriteLayerState
@@ -103,6 +107,15 @@ namespace Dia
             bool IsGpuReady() const { return mGpuReady; }
 
             void Shutdown();
+
+            // Optional gust texture (bgfx texture idx; r channel = gust 0..1) sampled in the vertex shader
+            // at the instance foot: uv = foot.xz * worldToUV.xy + worldToUV.zw. 0xFFFF (or a null
+            // worldToUV) clears it: gust is then 0 and sway uses swayBaseAmp only. Stores state only; the
+            // texture is owned by the caller and must outlive its use here.
+            void SetGustTexture(unsigned short textureIdx, const float worldToUV[4]);
+            bool HasGustTexture() const { return mGustTexture != 0xFFFF; }
+            unsigned short GustTextureIdx() const { return mGustTexture; }
+            const float* GustWorldToUV() const { return mGustWorldToUV; }
 
             // Replaces the layer's static set. count == 0 clears it (returns true). A null
             // pointer with count > 0, or count > kMaxInstances, returns false with a warning
@@ -146,8 +159,11 @@ namespace Dia
 
             bool     mGpuReady = false;
             uint16_t mQuadVb = 0xFFFF, mQuadIb = 0xFFFF;                  // bgfx handle idx
-            uint16_t mUniform[7];                                          // camRight, camUp, worldUp, sway0, sway1, atlas, ink
+            uint16_t mUniform[8];                                          // camRight, camUp, worldUp, sway0, sway1, atlas, ink, gust
             uint16_t mSampler = 0xFFFF;
+            uint16_t mGustSampler = 0xFFFF;
+            uint16_t mGustTexture = 0xFFFF;
+            float    mGustWorldToUV[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
             Dia::Bgfx::ShaderProgram* mCutoutProgram = nullptr;            // owned
             Dia::Bgfx::ShaderProgram* mTranslucentProgram = nullptr;       // owned
         };

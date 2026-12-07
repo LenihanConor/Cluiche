@@ -27,10 +27,16 @@ $output v_texcoord0, v_color0, v_paletteSecondary, v_paletteAccent
 //   u_spriteSway1    = (swayPhaseScale, swayFalloffPower, gust, uprightBlend)
 //   u_spriteAtlas    = (cols, rows, cutoff, alpha)      cutoff/alpha are read by the fragment shader
 //   u_spriteInk      = (ink rgba, 0..1)                  fragment shader
-// gust is 0 until the gust texture exists (task 6). Sway frequency is one fixed value, so a
-// changing gust only changes amplitude (TMAP-006).
+//   u_spriteGust     = (scaleX, scaleY, offsetX, offsetY): foot (world x, z) -> gust uv
+//   s_spriteGust     = sampler stage 1, gust in the r channel; read here by vertex texture fetch
+// u_spriteSway1.z is the has-gust flag (1 when SpriteInstanceRenderer::SetGustTexture is set, else 0
+// and gust = 0, so sway uses swayBaseAmp only). Sway frequency is one fixed value, so a changing gust
+// only changes amplitude (TMAP-006).
 
 #include <bgfx_shader.sh>
+
+SAMPLER2D(s_spriteGust, 1);
+uniform vec4 u_spriteGust;
 
 uniform vec4 u_spriteCamRight;
 uniform vec4 u_spriteCamUp;
@@ -69,7 +75,13 @@ void main()
     float sway = 0.0;
     if (!rigid)
     {
-        float amp = u_spriteSway0.z + u_spriteSway1.z * u_spriteSway0.w;
+        float gust = 0.0;
+        if (u_spriteSway1.z > 0.5)
+        {
+            vec2 gustUv = foot.xz * u_spriteGust.xy + u_spriteGust.zw;
+            gust = texture2DLod(s_spriteGust, gustUv, 0.0).r;
+        }
+        float amp = u_spriteSway0.z + gust * u_spriteSway0.w;
         sway = sin(u_spriteSway0.x * u_spriteSway0.y + phaseSeed * u_spriteSway1.x) * amp * pow(qy, u_spriteSway1.y);
     }
 

@@ -173,3 +173,74 @@ TEST(SpriteDraw, DrawBeforeGpuInitDrawsNothing)
     EXPECT_EQ(0u, r.LastInstancesDrawn());
     EXPECT_FALSE(r.IsGpuReady());
 }
+
+// ---- Gust texture binding (Feature B task 6, AC 10) ---------------------------------------
+
+#include <DiaBgfx3D/SpriteMath.h>
+#include <cmath>
+
+TEST(SpriteInstanceGust, SetAndClearStoreStateWithoutGpu)
+{
+    SpriteInstanceRenderer r;
+    EXPECT_FALSE(r.HasGustTexture());
+    const float w[4] = { 0.5f, 0.25f, 0.1f, 0.2f };
+    r.SetGustTexture(7, w);
+    EXPECT_TRUE(r.HasGustTexture());
+    EXPECT_EQ(7, r.GustTextureIdx());
+    EXPECT_FLOAT_EQ(0.5f, r.GustWorldToUV()[0]);
+    EXPECT_FLOAT_EQ(0.25f, r.GustWorldToUV()[1]);
+    EXPECT_FLOAT_EQ(0.1f, r.GustWorldToUV()[2]);
+    EXPECT_FLOAT_EQ(0.2f, r.GustWorldToUV()[3]);
+    r.SetGustTexture(0xFFFF, w);
+    EXPECT_FALSE(r.HasGustTexture());
+    EXPECT_FLOAT_EQ(0.0f, r.GustWorldToUV()[0]);
+    r.SetGustTexture(3, w);
+    r.SetGustTexture(3, nullptr);
+    EXPECT_FALSE(r.HasGustTexture());
+}
+
+TEST(SpriteInstanceGust, UniformBlockCarriesGustFlagAndTransform)
+{
+    SpriteStyle s; SpriteAtlasDesc d; d.cols = 1; d.rows = 1; d.cellPx = 8;
+    SpriteCameraBasis b;
+    const float w[4] = { 0.5f, 0.25f, 0.1f, 0.2f };
+    const SpriteUniformBlock none = BuildSpriteUniforms(s, d, b, 1.0f);
+    EXPECT_FLOAT_EQ(0.0f, none.sway1[2]);
+    const SpriteUniformBlock with = BuildSpriteUniforms(s, d, b, 1.0f, w);
+    EXPECT_FLOAT_EQ(1.0f, with.sway1[2]);
+    EXPECT_FLOAT_EQ(0.5f, with.gust[0]);
+    EXPECT_FLOAT_EQ(0.25f, with.gust[1]);
+    EXPECT_FLOAT_EQ(0.1f, with.gust[2]);
+    EXPECT_FLOAT_EQ(0.2f, with.gust[3]);
+}
+
+TEST(SpriteInstanceGust, GustChangesAmplitudeOnlyNoPhaseJump)
+{
+    const float freq = 1.6f, phaseSeed = 0.37f, phaseScale = 40.0f, base = 0.05f, gustAmp = 0.2f, y = 0.8f, pw = 2.0f;
+    for (float t = 0.0f; t < 5.0f; t += 0.173f)
+    {
+        const float s0 = SwayOffset(t, freq, phaseSeed, phaseScale, base, 0.0f, gustAmp, y, pw, false);
+        const float s1 = SwayOffset(t, freq, phaseSeed, phaseScale, base, 1.0f, gustAmp, y, pw, false);
+        const float arg = std::sin(t * freq + phaseSeed * phaseScale);
+        const float fall = std::pow(y, pw);
+        EXPECT_NEAR(arg * base * fall, s0, 1e-6f);
+        EXPECT_NEAR(arg * (base + gustAmp) * fall, s1, 1e-6f);
+        // Same sin argument: ratio equals the amplitude ratio wherever sin is non-negligible.
+        if (std::fabs(arg) > 0.05f)
+            EXPECT_NEAR((base + gustAmp) / base, s1 / s0, 1e-3f);
+    }
+    // Continuity as gust ramps between frames: no jump bigger than the amplitude change.
+    float prev = SwayOffset(2.0f, freq, phaseSeed, phaseScale, base, 0.0f, gustAmp, y, pw, false);
+    for (int i = 1; i <= 100; ++i)
+    {
+        const float cur = SwayOffset(2.0f, freq, phaseSeed, phaseScale, base, i / 100.0f, gustAmp, y, pw, false);
+        EXPECT_LE(std::fabs(cur - prev), gustAmp * std::pow(y, pw) / 100.0f + 1e-6f);
+        prev = cur;
+    }
+}
+
+TEST(SpriteInstanceGust, RigidInstancesDoNotMoveWhateverTheGust)
+{
+    for (float g = 0.0f; g <= 1.0f; g += 0.25f)
+        EXPECT_FLOAT_EQ(0.0f, SwayOffset(3.3f, 1.6f, 0.2f, 40.0f, 0.05f, g, 0.2f, 1.0f, 2.0f, true));
+}

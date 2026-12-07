@@ -24,7 +24,8 @@ namespace Dia
         }
 
         SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& s, const SpriteAtlasDesc& atlas,
-                                               const SpriteCameraBasis& basis, float timeSeconds)
+                                               const SpriteCameraBasis& basis, float timeSeconds,
+                                               const float* worldToUV)
         {
             SpriteUniformBlock u = {};
             for (int c = 0; c < 3; ++c)
@@ -41,8 +42,12 @@ namespace Dia
 
             u.sway1[0] = s.swayPhaseScale;
             u.sway1[1] = s.swayFalloffPower;
-            u.sway1[2] = 0.0f; // gust: 0 until the gust texture exists (task 6)
+            u.sway1[2] = worldToUV != nullptr ? 1.0f : 0.0f; // has-gust flag (gust texture bound)
             u.sway1[3] = s.uprightBlend;
+            if (worldToUV != nullptr)
+            {
+                for (int c = 0; c < 4; ++c) u.gust[c] = worldToUV[c];
+            }
 
             u.atlas[0] = static_cast<float>(atlas.cols);
             u.atlas[1] = static_cast<float>(atlas.rows);
@@ -118,11 +123,12 @@ namespace Dia
                 return false;
             }
 
-            static const char* const kNames[7] = { "u_spriteCamRight", "u_spriteCamUp", "u_spriteWorldUp", "u_spriteSway0",
-                                                   "u_spriteSway1", "u_spriteAtlas", "u_spriteInk" };
-            for (int i = 0; i < 7; ++i)
+            static const char* const kNames[8] = { "u_spriteCamRight", "u_spriteCamUp", "u_spriteWorldUp", "u_spriteSway0",
+                                                   "u_spriteSway1", "u_spriteAtlas", "u_spriteInk", "u_spriteGust" };
+            for (int i = 0; i < 8; ++i)
                 mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
             mSampler = bgfx::createUniform("s_spriteAtlas", bgfx::UniformType::Sampler).idx;
+            mGustSampler = bgfx::createUniform("s_spriteGust", bgfx::UniformType::Sampler).idx;
 
             // Unit quad: x in [-0.5, 0.5], y in [0, 1] (foot at the bottom centre).
             bgfx::VertexLayout layout;
@@ -153,6 +159,8 @@ namespace Dia
                 }
                 if (mSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mSampler });
                 mSampler = bgfx::kInvalidHandle;
+                if (mGustSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mGustSampler });
+                mGustSampler = bgfx::kInvalidHandle;
                 bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
                 bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
                 mQuadVb = mQuadIb = bgfx::kInvalidHandle;
@@ -160,6 +168,18 @@ namespace Dia
             }
             delete mCutoutProgram; mCutoutProgram = nullptr;
             delete mTranslucentProgram; mTranslucentProgram = nullptr;
+        }
+
+        void SpriteInstanceRenderer::SetGustTexture(unsigned short textureIdx, const float worldToUV[4])
+        {
+            if (textureIdx == 0xFFFF || worldToUV == nullptr)
+            {
+                mGustTexture = 0xFFFF;
+                for (float& f : mGustWorldToUV) f = 0.0f;
+                return;
+            }
+            mGustTexture = textureIdx;
+            for (int c = 0; c < 4; ++c) mGustWorldToUV[c] = worldToUV[c];
         }
 
         bool SpriteInstanceRenderer::SetStaticInstances(SpriteLayer layer, const SpriteInstance* instances, uint32_t count)
@@ -227,7 +247,10 @@ namespace Dia
                 return;
             }
 
-            const SpriteUniformBlock u = BuildSpriteUniforms(style, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds);
+            const SpriteUniformBlock u = BuildSpriteUniforms(style, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds,
+                                                           HasGustTexture() ? mGustWorldToUV : nullptr);
+            // Stage 1 always needs a valid texture; without a gust texture the atlas stands in (flag 0, never read).
+            const uint16_t gustTex = HasGustTexture() ? mGustTexture : atlas.TextureIdx();
             float viewMtx[16], projMtx[16];
             camera.view.GetColumnMajor(viewMtx);
             camera.projection.GetColumnMajor(projMtx);
@@ -282,7 +305,9 @@ namespace Dia
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.sway1);
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[5] }, u.atlas);
                     bgfx::setUniform(bgfx::UniformHandle{ mUniform[6] }, u.ink);
+                    bgfx::setUniform(bgfx::UniformHandle{ mUniform[7] }, u.gust);
                     bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ atlas.TextureIdx() });
+                    bgfx::setTexture(1, bgfx::UniformHandle{ mGustSampler }, bgfx::TextureHandle{ gustTex });
                     bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
                     bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mQuadIb });
                     bgfx::setState(state);
