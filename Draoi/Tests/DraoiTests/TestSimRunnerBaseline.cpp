@@ -632,6 +632,7 @@ TEST(SimRunnerBaseline, RecordRejectsInvalidWorldName)
     BaselineStore s;
     BaselineError err;
     EXPECT_FALSE(s.Record(StringCRC("w1"), "", RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    EXPECT_GT(err.message.Length(), 0u);
     EXPECT_FALSE(s.Record(StringCRC("w1"), nullptr, RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
     EXPECT_FALSE(s.Record(StringCRC("w1"), std::string(300, 'w').c_str(), RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
     EXPECT_EQ(s.EntryCount(), 0u);
@@ -643,6 +644,7 @@ TEST(SimRunnerBaseline, RecordWithNoNameLookupFailsAtomically)
     BaselineError err;
     NameLookup none;
     EXPECT_FALSE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", 1.0) }), none, false, err));
+    EXPECT_GT(err.message.Length(), 0u);
     EXPECT_EQ(s.EntryCount(), 0u);
 }
 
