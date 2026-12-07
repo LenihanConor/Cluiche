@@ -24,14 +24,16 @@ $output v_texcoord0, v_color0, v_paletteSecondary, v_paletteAccent
 //   u_spriteCamUp    = (camera up xyz, 0)
 //   u_spriteWorldUp  = (world up xyz, 0)
 //   u_spriteSway0    = (time, swayFreq, swayBaseAmp, swayGustAmp)
-//   u_spriteSway1    = (swayPhaseScale, swayFalloffPower, gust, uprightBlend)
+//   u_spriteSway1    = (swayPhaseScale, swayFalloffPower, swayMode, uprightBlend)
+//                      swayMode: 0 = Draw had no SwayParams (sway0.yzw/sway1.xy are 0, sway and gust skipped),
+//                      1 = sway, 2 = sway + gust texture bound
 //   u_spriteAtlas    = (cols, rows, cutoff, alpha)      cutoff/alpha are read by the fragment shader
 //   u_spriteInk      = (ink rgba, 0..1)                  fragment shader
 //   u_spriteGust     = (scaleX, scaleY, offsetX, offsetY): foot (world x, z) -> gust uv
 //   u_spritePalette  = (entryCount, 0, 0, 0)             palette table, see below
 //   s_spriteGust     = sampler stage 1, gust in the r channel; read here by vertex texture fetch
-// u_spriteSway1.z is the has-gust flag (1 when SpriteInstanceRenderer::SetGustTexture is set, else 0
-// and gust = 0, so sway uses swayBaseAmp only). Sway frequency is one fixed value, so a changing gust
+// swayMode 2 needs SpriteInstanceRenderer::SetGustTexture to be set and a SwayParams passed to Draw;
+// otherwise gust = 0 and sway uses swayBaseAmp only. Sway frequency is one fixed value, so a changing gust
 // only changes amplitude (TMAP-006).
 
 #include <bgfx_shader.sh>
@@ -82,10 +84,11 @@ void main()
     float qy = a_position.y;
 
     float sway = 0.0;
-    if (!rigid)
+    // u_spriteSway1.z = sway mode: 0 = no SwayParams (skip all sway maths and the gust sample), >0.5 = sway.
+    if (!rigid && u_spriteSway1.z > 0.5)
     {
         float gust = 0.0;
-        if (u_spriteSway1.z > 0.5)
+        if (u_spriteSway1.z > 1.5)
         {
             vec2 gustUv = foot.xz * u_spriteGust.xy + u_spriteGust.zw;
             gust = texture2DLod(s_spriteGust, gustUv, 0.0).r;

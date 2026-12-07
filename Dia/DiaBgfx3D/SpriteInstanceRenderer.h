@@ -36,8 +36,6 @@ namespace Dia
         {
             uint32_t inkColour = 0xFF20242A;
             float alpha = 1.0f;                       // multiplies texel alpha on the translucent layer
-            float swayFreq = 1.6f, swayBaseAmp = 0.0f, swayGustAmp = 0.0f;
-            float swayPhaseScale = 40.0f, swayFalloffPower = 2.0f;
             float uprightBlend = 0.35f;
             float cutoff = 0.5f;                      // cutout layer: discard when texel alpha < cutoff
         };
@@ -68,10 +66,11 @@ namespace Dia
         {
             float camRight[4], camUp[4], worldUp[4], sway0[4], sway1[4], atlas[4], ink[4], gust[4];
         };
-        // worldToUV = (scaleX, scaleY, offsetX, offsetY) of the optional gust texture; null means no
-        // gust texture (sway1.z = 0, gust = 0 in the shader). With it, sway1.z = 1 and gust = (x, z of the
-        // foot) * scale + offset sampled in the vertex shader.
-        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& style, const SpriteAtlasDesc& atlas,
+        // sway = null: no sway (sway1.z = 0, amplitudes 0; the shader skips the sway maths and the gust
+        // sample). worldToUV = (scaleX, scaleY, offsetX, offsetY) of the optional gust texture; used only
+        // with a sway; null means no gust texture (sway1.z = 1). With both, sway1.z = 2 and gust =
+        // (x, z of the foot) * scale + offset sampled in the vertex shader.
+        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& style, const SwayParams* sway, const SpriteAtlasDesc& atlas,
                                                const SpriteCameraBasis& basis, float timeSeconds,
                                                const float* worldToUV = nullptr);
 
@@ -164,8 +163,10 @@ namespace Dia
             // set), however large either is. Sets the view transform and rect of both views from the
             // camera. No-op (counters 0) before InitGpu, without a valid atlas, or for an empty layer.
             // Always ends the frame: the dynamic sets are dropped afterwards.
+            // sway: null (default) means no sway for this Draw, with no sway or gust cost in the shader.
             void Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
-                      const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds);
+                      const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds,
+                      const SwayParams* sway = nullptr);
 
             // Counters of the last Draw (published as metrics by a later task).
             uint32_t LastDrawCalls() const { return mCounters.drawCalls; }

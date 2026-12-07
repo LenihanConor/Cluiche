@@ -54,6 +54,13 @@ namespace Dia
             return std::sin(time * swayFreq + phaseSeed * swayPhaseScale) * amp * std::pow(y, falloffPower);
         }
 
+        float SwayOffset(float time, const SwayParams* sway, float phaseSeed, float gust, float y, bool rigid)
+        {
+            if (sway == nullptr) { return 0.0f; }
+            return SwayOffset(time, sway->swayFreq, phaseSeed, sway->swayPhaseScale, sway->swayBaseAmp, gust,
+                              sway->swayGustAmp, y, sway->swayFalloffPower, rigid);
+        }
+
         SpriteRgba DecodePalette(const SpriteRgba& m, const SpriteRgba& primary, const SpriteRgba& secondary,
                                  const SpriteRgba& accent, const SpriteRgba& inkColour)
         {

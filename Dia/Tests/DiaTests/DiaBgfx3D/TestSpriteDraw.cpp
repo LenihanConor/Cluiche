@@ -42,13 +42,15 @@ TEST(SpriteDraw, UniformBlockMatchesShaderContract)
     SpriteStyle s;
     s.inkColour = 0x80402010u; // a=0x80 b=0x40 g=0x20 r=0x10
     s.alpha = 0.5f;
-    s.swayFreq = 2.0f; s.swayBaseAmp = 0.1f; s.swayGustAmp = 0.3f;
-    s.swayPhaseScale = 10.0f; s.swayFalloffPower = 3.0f; s.uprightBlend = 0.25f; s.cutoff = 0.4f;
+    s.uprightBlend = 0.25f; s.cutoff = 0.4f;
+    SwayParams sw;
+    sw.swayFreq = 2.0f; sw.swayBaseAmp = 0.1f; sw.swayGustAmp = 0.3f;
+    sw.swayPhaseScale = 10.0f; sw.swayFalloffPower = 3.0f;
     SpriteAtlasDesc d; d.cols = 4; d.rows = 2; d.cellPx = 16;
     SpriteCameraBasis b;
     b.right[0] = 1.0f; b.up[1] = 1.0f;
 
-    const SpriteUniformBlock u = BuildSpriteUniforms(s, d, b, 7.0f);
+    const SpriteUniformBlock u = BuildSpriteUniforms(s, &sw, d, b, 7.0f);
     EXPECT_FLOAT_EQ(1.0f, u.camRight[0]);
     EXPECT_FLOAT_EQ(1.0f, u.camUp[1]);
     EXPECT_FLOAT_EQ(0.0f, u.worldUp[0]);
@@ -60,7 +62,7 @@ TEST(SpriteDraw, UniformBlockMatchesShaderContract)
     EXPECT_FLOAT_EQ(0.3f, u.sway0[3]);
     EXPECT_FLOAT_EQ(10.0f, u.sway1[0]);
     EXPECT_FLOAT_EQ(3.0f, u.sway1[1]);
-    EXPECT_FLOAT_EQ(0.0f, u.sway1[2]); // gust: 0 until the gust texture exists
+    EXPECT_FLOAT_EQ(1.0f, u.sway1[2]); // sway mode 1: sway on, no gust texture
     EXPECT_FLOAT_EQ(0.25f, u.sway1[3]);
     EXPECT_FLOAT_EQ(4.0f, u.atlas[0]);
     EXPECT_FLOAT_EQ(2.0f, u.atlas[1]);
@@ -201,17 +203,57 @@ TEST(SpriteInstanceGust, SetAndClearStoreStateWithoutGpu)
 
 TEST(SpriteInstanceGust, UniformBlockCarriesGustFlagAndTransform)
 {
-    SpriteStyle s; SpriteAtlasDesc d; d.cols = 1; d.rows = 1; d.cellPx = 8;
+    SpriteStyle s; SwayParams sw; SpriteAtlasDesc d; d.cols = 1; d.rows = 1; d.cellPx = 8;
     SpriteCameraBasis b;
     const float w[4] = { 0.5f, 0.25f, 0.1f, 0.2f };
-    const SpriteUniformBlock none = BuildSpriteUniforms(s, d, b, 1.0f);
-    EXPECT_FLOAT_EQ(0.0f, none.sway1[2]);
-    const SpriteUniformBlock with = BuildSpriteUniforms(s, d, b, 1.0f, w);
-    EXPECT_FLOAT_EQ(1.0f, with.sway1[2]);
+    const SpriteUniformBlock none = BuildSpriteUniforms(s, &sw, d, b, 1.0f);
+    EXPECT_FLOAT_EQ(1.0f, none.sway1[2]);
+    const SpriteUniformBlock with = BuildSpriteUniforms(s, &sw, d, b, 1.0f, w);
+    EXPECT_FLOAT_EQ(2.0f, with.sway1[2]);
     EXPECT_FLOAT_EQ(0.5f, with.gust[0]);
     EXPECT_FLOAT_EQ(0.25f, with.gust[1]);
     EXPECT_FLOAT_EQ(0.1f, with.gust[2]);
     EXPECT_FLOAT_EQ(0.2f, with.gust[3]);
+}
+
+TEST(SpriteInstanceGust, GustTransformIgnoredWithoutSwayParams)
+{
+    SpriteStyle s; SpriteAtlasDesc d; d.cols = 1; d.rows = 1; d.cellPx = 8;
+    SpriteCameraBasis b;
+    const float w[4] = { 0.5f, 0.25f, 0.1f, 0.2f };
+    const SpriteUniformBlock u = BuildSpriteUniforms(s, nullptr, d, b, 1.0f, w);
+    EXPECT_FLOAT_EQ(0.0f, u.sway1[2]);
+    for (int c = 0; c < 4; ++c) EXPECT_FLOAT_EQ(0.0f, u.gust[c]);
+}
+
+TEST(SpriteSway, ParamsDefaults)
+{
+    const SwayParams p;
+    EXPECT_FLOAT_EQ(1.6f, p.swayFreq);
+    EXPECT_FLOAT_EQ(0.0f, p.swayBaseAmp);
+    EXPECT_FLOAT_EQ(0.0f, p.swayGustAmp);
+    EXPECT_FLOAT_EQ(40.0f, p.swayPhaseScale);
+    EXPECT_FLOAT_EQ(2.0f, p.swayFalloffPower);
+}
+
+TEST(SpriteSway, NullSwayParamsGivesZeroAmplitudeAndFlagOff)
+{
+    SpriteStyle s; s.uprightBlend = 0.4f;
+    SpriteAtlasDesc d; d.cols = 1; d.rows = 1; d.cellPx = 8;
+    SpriteCameraBasis b;
+    const SpriteUniformBlock u = BuildSpriteUniforms(s, nullptr, d, b, 3.0f);
+    EXPECT_FLOAT_EQ(0.0f, u.sway0[2]);
+    EXPECT_FLOAT_EQ(0.0f, u.sway0[3]);
+    EXPECT_FLOAT_EQ(0.0f, u.sway1[2]);
+    EXPECT_FLOAT_EQ(0.4f, u.sway1[3]); // uprightBlend stays in the style
+}
+
+TEST(SpriteSway, NullSwayParamsGivesZeroOffset)
+{
+    EXPECT_FLOAT_EQ(0.0f, SwayOffset(1.7f, nullptr, 0.3f, 1.0f, 1.0f, false));
+    SwayParams p; p.swayBaseAmp = 0.2f;
+    EXPECT_NE(0.0f, SwayOffset(1.7f, &p, 0.3f, 0.0f, 1.0f, false));
+    EXPECT_FLOAT_EQ(0.0f, SwayOffset(1.7f, &p, 0.3f, 0.0f, 1.0f, true));
 }
 
 TEST(SpriteInstanceGust, GustChangesAmplitudeOnlyNoPhaseJump)

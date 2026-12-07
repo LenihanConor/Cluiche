@@ -35,6 +35,9 @@ namespace Dia
         float SwayOffset(float time, float swayFreq, float phaseSeed, float swayPhaseScale,
                          float baseAmp, float gust, float gustAmp, float y, float falloffPower, bool rigid);
 
+        // Same, from SwayParams; a null `sway` (a Draw with no SwayParams) returns 0.
+        float SwayOffset(float time, const SwayParams* sway, float phaseSeed, float gust, float y, bool rigid);
+
         // m = mask.rgb; ink = clamp(1-(r+g+b),0,1); colour = p*r + s*g + a*b; final = mix(colour, inkColour, ink); alpha = mask.a.
         SpriteRgba DecodePalette(const SpriteRgba& maskRgba, const SpriteRgba& primary, const SpriteRgba& secondary,
                                  const SpriteRgba& accent, const SpriteRgba& inkColour);

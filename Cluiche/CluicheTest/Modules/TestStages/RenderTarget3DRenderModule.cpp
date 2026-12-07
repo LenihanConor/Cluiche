@@ -507,7 +507,7 @@ void RenderTarget3DRenderModule::DrawSprites()
     views.translucentView = pipeline.ViewIdForLayer(Dia::Core::StringCRC("translucent"));
     views.width = mStartW;
     views.height = mStartH;
-    mSprites.Draw(views, camera, mAtlas, mSprStyle, mSprTime);
+    mSprites.Draw(views, camera, mAtlas, mSprStyle, mSprTime, &mSprSway);
 }
 
 void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
@@ -516,6 +516,7 @@ void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
     const float cx = static_cast<float>(mStartW) * 0.5f, cy = static_cast<float>(mStartH) * 0.5f;
     const float edge = Ppu(4.0f);   // half-size in pixels of the cube's front face (a 2 x 2 face at distance 4)
     mSprStyle = SpriteStyle();
+    mSprSway = SwayParams();
     mSprTime = 0.0f;
     SetSprites(SpriteLayer::Translucent, nullptr, 0);
 
@@ -567,7 +568,7 @@ void RenderTarget3DRenderModule::ConfigureSpriteScene(SprScene s)
     case SprScene::E1:
     case SprScene::E2:
     {
-        mSprStyle.swayBaseAmp = 0.5f;
+        mSprSway.swayBaseAmp = 0.5f;
         mSprTime = (s == SprScene::E1) ? 0.0f : 0.5f;
         const SpriteInstance set[] = {
             MakeSprite(cx - 350, cy + 150, -3.0f, 128, kCellSolid, kSpriteFlagRigid, kSolidPrimary, 0, 0),

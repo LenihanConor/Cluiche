@@ -90,6 +90,7 @@ private:
     Dia::Bgfx3D::SpriteInstanceRenderer mSprites;
     Dia::Bgfx3D::SpriteAtlas            mAtlas;
     Dia::Bgfx3D::SpriteStyle            mSprStyle;
+    Dia::Bgfx3D::SwayParams             mSprSway;
     bool                            mSpritesReady = false;
     bool                            mLayersSwapped = false;
     unsigned                        mSprIndex = 0;      // SprScene being run

@@ -23,7 +23,7 @@ namespace Dia
             return b;
         }
 
-        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& s, const SpriteAtlasDesc& atlas,
+        SpriteUniformBlock BuildSpriteUniforms(const SpriteStyle& s, const SwayParams* sway, const SpriteAtlasDesc& atlas,
                                                const SpriteCameraBasis& basis, float timeSeconds,
                                                const float* worldToUV)
         {
@@ -36,15 +36,18 @@ namespace Dia
             u.worldUp[1] = 1.0f;
 
             u.sway0[0] = timeSeconds;
-            u.sway0[1] = s.swayFreq;
-            u.sway0[2] = s.swayBaseAmp;
-            u.sway0[3] = s.swayGustAmp;
-
-            u.sway1[0] = s.swayPhaseScale;
-            u.sway1[1] = s.swayFalloffPower;
-            u.sway1[2] = worldToUV != nullptr ? 1.0f : 0.0f; // has-gust flag (gust texture bound)
             u.sway1[3] = s.uprightBlend;
-            if (worldToUV != nullptr)
+            if (sway != nullptr)
+            {
+                u.sway0[1] = sway->swayFreq;
+                u.sway0[2] = sway->swayBaseAmp;
+                u.sway0[3] = sway->swayGustAmp;
+                u.sway1[0] = sway->swayPhaseScale;
+                u.sway1[1] = sway->swayFalloffPower;
+            }
+            // Mode: 0 no sway, 1 sway, 2 sway + gust texture bound.
+            u.sway1[2] = sway == nullptr ? 0.0f : (worldToUV != nullptr ? 2.0f : 1.0f);
+            if (sway != nullptr && worldToUV != nullptr)
             {
                 for (int c = 0; c < 4; ++c) u.gust[c] = worldToUV[c];
             }
@@ -286,7 +289,8 @@ namespace Dia
         }
 
         void SpriteInstanceRenderer::Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
-                                          const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds)
+                                          const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds,
+                                          const SwayParams* sway)
         {
             mCounters.Reset();
             if (!mGpuReady || !atlas.IsValid())
@@ -295,10 +299,11 @@ namespace Dia
                 return;
             }
 
-            const SpriteUniformBlock u = BuildSpriteUniforms(style, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds,
-                                                           HasGustTexture() ? mGustWorldToUV : nullptr);
-            // Stage 1 always needs a valid texture; without a gust texture the atlas stands in (flag 0, never read).
-            const uint16_t gustTex = HasGustTexture() ? mGustTexture : atlas.TextureIdx();
+            const bool useGust = sway != nullptr && HasGustTexture();
+            const SpriteUniformBlock u = BuildSpriteUniforms(style, sway, atlas.Desc(), CameraBasisFromView(camera.view), timeSeconds,
+                                                           useGust ? mGustWorldToUV : nullptr);
+            // Stage 1 always needs a valid texture; without a gust texture the atlas stands in (never read).
+            const uint16_t gustTex = useGust ? mGustTexture : atlas.TextureIdx();
             // Table: re-upload only when it changed (no instance upload involved).
             if (mPaletteDirty && mPaletteTexture != bgfx::kInvalidHandle && mPaletteCount != 0)
             {

@@ -20,6 +20,14 @@ namespace Dia
         constexpr uint16_t kSpriteFlagGroundAligned  = 1u << 3; // later task
         constexpr uint16_t kSpriteFlagDirectColour   = 1u << 4; // later task
 
+        // Sway tuning, passed to SpriteInstanceRenderer::Draw only for sets that sway (vegetation).
+        // A set drawn with no SwayParams pays no sway cost (no sway maths, no gust sample).
+        struct SwayParams
+        {
+            float swayFreq = 1.6f, swayBaseAmp = 0.0f, swayGustAmp = 0.0f;
+            float swayPhaseScale = 40.0f, swayFalloffPower = 2.0f;
+        };
+
         struct SpriteInstance
         {
             float    x, y, z;                    // foot position, world
