@@ -153,3 +153,50 @@ TEST(WeatherTestbedManifest, WorldStepModuleConfigShape)
     ASSERT_TRUE(cfg["deferred"].isBool());
     EXPECT_FALSE(cfg["deferred"].asBool());
 }
+
+namespace
+{
+    bool LoadJson(const std::string& relPath, Json::Value& root)
+    {
+        std::ifstream in(std::string(__FILE__) + "/../../../Assets/CoW/" + relPath, std::ios::binary);
+        if (!in.is_open()) return false;
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        return Json::Reader().parse(text, root);
+    }
+    const char* kStageFile = "Stages/WeatherTestbed/weather_testbed.diastage";
+}
+
+// Plan row 34 (ACs 2 and 21): the stage carries world_bundle and two launch presets that override it.
+TEST(WeatherTestbedManifest, DiastageCarriesWorldBundleDefault)
+{
+    Json::Value root;
+    ASSERT_TRUE(LoadJson(kStageFile, root));
+    EXPECT_EQ(root["config"]["world_bundle"].asString(), "coast_range");
+}
+
+TEST(WeatherTestbedManifest, DiastageHasCoastRangeAndDryInteriorPresets)
+{
+    Json::Value root;
+    ASSERT_TRUE(LoadJson(kStageFile, root));
+    ASSERT_TRUE(root["presets"].isArray());
+    ASSERT_EQ(root["presets"].size(), 2u);
+    const char* names[] = { "coast-range", "dry-interior" };
+    const char* expected[] = { "coast_range", "dry_interior" };
+    for (Json::ArrayIndex i = 0; i < 2; ++i)
+    {
+        const Json::Value& p = root["presets"][i];
+        EXPECT_EQ(p["name"].asString(), names[i]);
+        EXPECT_FALSE(p["description"].asString().empty());
+        EXPECT_EQ(p["modules"]["WeatherTestbedModule"]["world_bundle"].asString(), expected[i]);
+        EXPECT_EQ(p["modules"].size(), 1u);
+    }
+}
+
+TEST(WeatherTestbedManifest, ModuleConfigDeclaresWorldBundle)
+{
+    const Manifests m = Load();
+    ASSERT_TRUE(m.ok) << m.err;
+    const int idx = IndexOf(m.weather, "WeatherTestbedModule");
+    ASSERT_GE(idx, 0);
+    EXPECT_EQ(m.weather[idx].config["world_bundle"].asString(), "coast_range");
+}

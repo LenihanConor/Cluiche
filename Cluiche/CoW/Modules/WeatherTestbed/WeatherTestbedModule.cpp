@@ -4,6 +4,7 @@
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaObservation/Log/DiaLog.h>
 
+#include <DiaCore/Json/external/json/json.h>
 #include <chrono>
 
 namespace CoW {
@@ -21,9 +22,38 @@ WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceI
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
 {
-    DIA_LOG_INFO(kLog, "WeatherTestbedModule: started (shell)");
+    if (mLoader != nullptr) { LoadBundle(mConfiguredBundle.c_str()); }
+    else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no bundle loader, '%s' not requested", mConfiguredBundle.c_str()); }
+    DIA_LOG_INFO(kLog, "WeatherTestbedModule: started (bundle '%s')", mConfiguredBundle.c_str());
     return Dia::ApplicationFlow::StartResult::kReady;
 }
+
+//-----------------------------------------------------------------------------
+void WeatherTestbedModule::ApplyWorldBundle(const char* json, const char* source)
+{
+    if (json == nullptr || json[0] == 0) { return; }
+    Json::Value root;
+    if (!Json::Reader().parse(json, root) || !root.isObject())
+    {
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: %s is not a JSON object, ignored", source);
+        return;
+    }
+    if (!root.isMember("world_bundle")) { return; }
+    const Json::Value& v = root["world_bundle"];
+    if (!v.isString() || v.asString().empty())
+    {
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: %s world_bundle must be a non-empty string, using '%s'", source,
+                        kDefaultBundleId);
+        mConfiguredBundle = kDefaultBundleId;
+        return;
+    }
+    // "@default" is the game default world (cow.diagame default_world); the asset bundle module that owns that lookup
+    // is not built yet, so it resolves to the shipped default id.
+    mConfiguredBundle = (v.asString() == "@default") ? std::string(kDefaultBundleId) : v.asString();
+}
+
+void WeatherTestbedModule::OnConfigure(const char* configJson) { ApplyWorldBundle(configJson, "config"); }
+void WeatherTestbedModule::OnStageLaunch(const char* overridesJson) { ApplyWorldBundle(overridesJson, "preset override"); }
 
 //-----------------------------------------------------------------------------
 double WeatherTestbedModule::NowMs() const

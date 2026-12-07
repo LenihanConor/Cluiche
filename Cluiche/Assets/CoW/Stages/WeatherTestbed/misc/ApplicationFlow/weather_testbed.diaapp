@@ -84,6 +84,7 @@
                     "stages": [
                         "WeatherTestbed"
                     ],
+                    "config": { "world_bundle": "coast_range" },
                     "dependencies": [
                         "WeatherModule"
                     ],

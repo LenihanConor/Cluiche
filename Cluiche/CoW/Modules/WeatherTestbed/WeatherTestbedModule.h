@@ -39,6 +39,15 @@ public:
     double GetWorldReadyMs() const { return mWorldReadyMs; }
     const std::string& GetLastBundleError() const { return mBundleError; }
 
+    // ---- Launch (plan row 34, ACs 2 and 21). ----
+    // `world_bundle` comes from the module config (stage default) and is overridden by a launch preset's module override.
+    // "@default" and anything unusable resolve to the game default (kDefaultBundleId). DoStart requests it through the
+    // loader seam; with no loader the request is skipped (logged).
+    static constexpr const char* kDefaultBundleId = "coast_range";
+    const std::string& GetConfiguredBundleId() const { return mConfiguredBundle; }
+    // The id of the last accepted load request (empty before the first).
+    const std::string& GetRequestedBundleId() const { return mRequestedId; }
+
     // Seams. The loader is borrowed; production wires the real adapter (plan row 32). With no probe the weather is
     // resolved through ModuleRef<WeatherModule>; a missing WeatherModule counts as not ready.
     void SetBundleLoader(IWeatherTestbedBundleLoader* loader) { mLoader = loader; }
@@ -46,6 +55,8 @@ public:
     void SetClockMs(std::function<double()> clock) { mClockMs = std::move(clock); }
 
 protected:
+    void OnConfigure(const char* configJson) override;
+    void OnStageLaunch(const char* overridesJson) override;
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
@@ -53,6 +64,7 @@ protected:
 private:
     bool WeatherReady(uint32_t revision);
     double NowMs() const;
+    void ApplyWorldBundle(const char* json, const char* source);
     void FailBundle(const char* bundleId, const std::string& why);
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
@@ -64,6 +76,7 @@ private:
     WeatherTestbedBundleStatus mBundleStatus;     // last Ready bundle
     WeatherTestbedBundleStatus mPendingBundle;    // loaded, waiting for the weather
     bool mPendingLoaded = false;
+    std::string mConfiguredBundle = kDefaultBundleId;
     std::string mRequestedId;
     double mRequestedAtMs = 0.0;
     double mWorldReadyMs = -1.0;

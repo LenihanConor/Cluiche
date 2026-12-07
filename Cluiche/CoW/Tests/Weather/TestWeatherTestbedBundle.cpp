@@ -6,6 +6,8 @@
 #include <Modules/WeatherTestbed/WeatherTestbedModule.h>
 #include <Shared/Weather/WeatherTestbed/Testing/FakeBundleLoader.h>
 #include <DiaCellLayers/Testing/LogCapture.h>
+#include <Modules/Weather/WeatherModule.h>   // before the debug domain: pulls WorldGenerationModule.h ahead of windows.h
+#include <Modules/WeatherDebug/WeatherDebugDomain.h>
 
 using namespace CoW;
 using Dia::Core::StringCRC;
@@ -155,4 +157,106 @@ TEST(WeatherTestbedBundle, NoLoaderRefusesAndLogs)
     ModuleProbe m{ StringCRC("WeatherTestbedNoLoader") };
     EXPECT_FALSE(m.LoadBundle("coast_range"));
     EXPECT_EQ(m.GetBundleState(), WeatherTestbedBundleState::kFailed);
+}
+
+// ---- Plan row 34 (ACs 2 and 21): launch handling for `world_bundle`. ----
+namespace
+{
+    class LaunchProbe : public WeatherTestbedModule
+    {
+    public:
+        explicit LaunchProbe(const StringCRC& id) : WeatherTestbedModule(id) {}
+        void Configure(const char* json) { OnConfigure(json); }
+        void StageLaunch(const char* json) { OnStageLaunch(json); }
+        void Start() { DoStart(); }
+    };
+
+    struct LaunchRig
+    {
+        Testing::FakeBundleLoader loader;
+        LaunchProbe module{ StringCRC("WeatherTestbedLaunchTest") };
+        LaunchRig()
+        {
+            loader.AddBundle(Bundle("coast_range", 3, 0xAAAA));
+            loader.AddBundle(Bundle("dry_interior", 5, 0xBBBB));
+            module.SetBundleLoader(&loader);
+        }
+    };
+}
+
+TEST(WeatherTestbedLaunch, NoConfigRequestsCoastRange)
+{
+    LaunchRig r;
+    r.module.Configure("");
+    r.module.Start();
+    EXPECT_EQ(r.module.GetRequestedBundleId(), "coast_range");
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kRequested);
+}
+
+TEST(WeatherTestbedLaunch, ConfigWorldBundleIsRequestedAtStart)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"dry_interior\"}");
+    EXPECT_EQ(r.module.GetConfiguredBundleId(), "dry_interior");
+    r.module.Start();
+    EXPECT_EQ(r.module.GetRequestedBundleId(), "dry_interior");
+}
+
+TEST(WeatherTestbedLaunch, AtDefaultResolvesToTheGameDefault)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"@default\"}");
+    EXPECT_EQ(r.module.GetConfiguredBundleId(), "coast_range");
+}
+
+TEST(WeatherTestbedLaunch, PresetOverrideWinsOverConfig)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"coast_range\"}");
+    r.module.StageLaunch("{\"world_bundle\":\"dry_interior\"}");
+    r.module.Start();
+    EXPECT_EQ(r.module.GetRequestedBundleId(), "dry_interior");
+}
+
+TEST(WeatherTestbedLaunch, EmptyOverrideKeepsConfig)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"dry_interior\"}");
+    r.module.StageLaunch("");
+    EXPECT_EQ(r.module.GetConfiguredBundleId(), "dry_interior");
+}
+
+TEST(WeatherTestbedLaunch, NonStringValueFallsBackToDefault)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":7}");
+    EXPECT_EQ(r.module.GetConfiguredBundleId(), "coast_range");
+}
+
+TEST(WeatherTestbedLaunch, UnknownBundleFailsVisibly)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"nope\"}");
+    r.module.Start();
+    EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kFailed);
+}
+
+TEST(WeatherTestbedLaunch, NoLoaderLeavesStartHarmless)
+{
+    LaunchProbe m{ StringCRC("WeatherTestbedLaunchNoLoader") };
+    m.Configure("{\"world_bundle\":\"dry_interior\"}");
+    m.Start();
+    EXPECT_EQ(m.GetBundleState(), WeatherTestbedBundleState::kIdle);
+}
+
+TEST(WeatherTestbedLaunch, CardStatsCarryTheLaunchBundleReadOnly)
+{
+    CoW::WeatherDebug::WeatherDebugStats stats;
+    EXPECT_TRUE(stats.worldBundle.empty());
+    stats.worldBundle = "dry_interior";
+    CoW::WeatherDebug::WeatherDebugDomain domain;
+    domain.SetStats(stats);
+    Json::Value out;
+    domain.GetJSONState(out);
+    EXPECT_EQ(out["stats"]["worldBundle"].asString(), "dry_interior");
 }

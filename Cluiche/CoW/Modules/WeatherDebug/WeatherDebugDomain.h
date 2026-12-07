@@ -51,6 +51,7 @@ struct WeatherDebugStats
     bool        overlayEnabled = true;
     bool        layersRegistered = false;
     bool        commandsRegistered = false;
+    std::string worldBundle;                    // launch bundle id, read-only on the card (empty: none requested)
     std::string degradedReason;                 // empty when healthy
 };
 

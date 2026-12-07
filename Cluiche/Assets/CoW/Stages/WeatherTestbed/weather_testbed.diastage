@@ -9,7 +9,20 @@
     "proves": [
         "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md"
     ],
+    "presets": [
+        {
+            "name": "coast-range",
+            "description": "Coast Range world bundle (the default)",
+            "modules": { "WeatherTestbedModule": { "world_bundle": "coast_range" } }
+        },
+        {
+            "name": "dry-interior",
+            "description": "Dry Interior world bundle",
+            "modules": { "WeatherTestbedModule": { "world_bundle": "dry_interior" } }
+        }
+    ],
     "config": {
+        "world_bundle": "coast_range",
         "path_aliases": {
             "stage_root": "."
         }

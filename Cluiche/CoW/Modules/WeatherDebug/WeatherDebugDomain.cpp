@@ -65,6 +65,7 @@ void WeatherDebugDomain::GetJSONState(Json::Value& out)
         stats["slackDays"] = Json::Value(Json::nullValue);
         stats["slackText"] = "n/a";
     }
+    stats["worldBundle"] = s.worldBundle;
     stats["overlayEnabled"] = s.overlayEnabled;
     stats["layersRegistered"] = s.layersRegistered;
     stats["commandsRegistered"] = s.commandsRegistered;
