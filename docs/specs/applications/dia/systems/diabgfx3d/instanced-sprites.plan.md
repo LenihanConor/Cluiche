@@ -14,7 +14,7 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 | 6 | Gust texture binding | AC 10 | Done | sonnet | 4 SpriteInstanceGust tests; 24/shard pass; dx11/dx12/vulkan cooked; gust sampled at foot (x,z) (world up is y); no GPU pixel check |
 | 8 | Palette table (`usePaletteTable`, `SetPaletteTable`) | AC 14, 15 | Done | sonnet | 7 new tests; 69 pass (2 shards, scoped); 3x256 linear table texture, max 256 entries; dx11/dx12/vulkan cooked; atlas already linear; GPU lookup cook-only (denormal-flush risk as task 3) |
 | 10 | `SwayParams` split from `SpriteStyle`; no sway cost without it | AC 10, 16 re-run | Done | sonnet | 73 pass (2 shards, scoped); SwayParams optional on Draw, null = no sway cost (mode uniform + shader branch); sidecar deferred to task 9 (none existed); dx11/dx12/vulkan cooked; E2E not yet re-run |
-| 12 | Draw into named pipeline layers (cutout, translucent, decal) from Feature F | AC 8, 9 | Pending | sonnet | F Done |
+| 12 | Draw into named pipeline layers (cutout, translucent, decal) from Feature F | AC 8, 9 | Done | sonnet | F Done; 7 new tests; 127 pass (2 shards, scoped); SpriteLayer::Decal (test, no write, blend; reuses translucent FS); MakeSpriteDrawViews from pipeline; decal routing already existed; CluicheTest edit not built yet |
 | 13 | `groundAligned` flag (decal layer, depth bias in style) | AC 17 | Pending | sonnet |  |
 | 14 | `directColour` flag (tint, no palette/ink) | AC 18 | Pending | sonnet |  |
 | 9 | `SpriteStyle` sidecar and clamping | AC 16 | Pending | haiku |  |
