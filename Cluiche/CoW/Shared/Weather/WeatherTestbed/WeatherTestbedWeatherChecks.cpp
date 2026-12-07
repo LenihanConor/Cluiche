@@ -28,6 +28,26 @@ const std::vector<const Draoi::HexWorld::SimRunner::ICheck*>& AllChecks()
     return sChecks;
 }
 
+bool NameOf(Dia::Core::StringCRC id, Dia::Core::Containers::String128& out)
+{
+    for (const Draoi::HexWorld::SimRunner::ICheck* check : AllChecks())
+    {
+        if (check->Id() == id)
+        {
+            out.SetText(check->Id().AsChar());
+            return true;
+        }
+    }
+    return false;
+}
+
+Draoi::HexWorld::SimRunner::NameLookup NameLookupForChecks()
+{
+    Draoi::HexWorld::SimRunner::NameLookup lookup;
+    lookup.nameOf = [](void*, Dia::Core::StringCRC id, Dia::Core::Containers::String128& out) { return NameOf(id, out); };
+    return lookup;
+}
+
 }  // namespace WeatherTestbedWeatherChecks
 }  // namespace WeatherTestbed
 }  // namespace CoW

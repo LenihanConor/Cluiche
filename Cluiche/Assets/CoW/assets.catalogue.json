@@ -425,6 +425,10 @@
                 {
                     "target": "json.weather_testbed_worlds",
                     "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_baseline",
+                    "type": "contains"
                 }
             ],
             "scope": "global",
@@ -455,6 +459,19 @@
             "references": [],
             "scope": "stage",
             "source_path": "Stages/WeatherTestbed/weather_testbed_worlds.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_baseline",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/baseline.json",
             "stage_name": "WeatherTestbed",
             "status": "active",
             "tags": [

@@ -247,9 +247,6 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
-    <ClCompile Include="Shared\Weather\WeatherTestbed\BaselineStore.cpp">
-      <Filter>WeatherTestbed</Filter>
-    </ClCompile>
     <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedModule.cpp">
       <Filter>Modules\WeatherTestbed</Filter>
     </ClCompile>
@@ -547,9 +544,6 @@
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedWeatherChecks.h">
-      <Filter>WeatherTestbed</Filter>
-    </ClInclude>
-    <ClInclude Include="Shared\Weather\WeatherTestbed\BaselineStore.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedModule.h">
