@@ -140,6 +140,12 @@ SaveCheck PreflightSave(const std::string& sourceRoot, const std::string& kind, 
         out.error = error;
         return out;
     }
+    const std::string invalid = file.Validate(recordId);
+    if (!invalid.empty())
+    {
+        out.error = invalid;
+        return out;
+    }
     out.ownership = file.Ownership(recordId);
     if (out.ownership == CatalogueOwnership::HandAuthored)
     {

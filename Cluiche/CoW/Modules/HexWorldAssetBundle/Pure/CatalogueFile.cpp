@@ -399,8 +399,32 @@ CatalogueOwnership CatalogueFile::Ownership(const std::string& id) const
     return CatalogueOwnership::NoRecord;
 }
 
+std::string CatalogueFile::Validate(const std::string& recordId) const
+{
+    if (mRoot.kind != CatalogueValue::Kind::Object) return "the catalogue root is not an object";
+    const auto assets = mRoot.members.find("assets");
+    if (assets == mRoot.members.end()) return std::string();
+    if (assets->second.kind != CatalogueValue::Kind::Array) return "the catalogue `assets` is not an array";
+    int count = 0;
+    for (const CatalogueValue& rec : assets->second.items)
+    {
+        if (rec.kind != CatalogueValue::Kind::Object) continue;
+        const auto idIt = rec.members.find("id");
+        if (idIt != rec.members.end() && idIt->second.text == recordId) ++count;
+    }
+    if (count > 1)
+        return "the catalogue has " + std::to_string(count) + " records with id `" + recordId + "`: remove the duplicates by hand";
+    return std::string();
+}
+
 bool CatalogueFile::Upsert(const CatalogueRecordSpec& spec, std::string* error)
 {
+    const std::string invalid = Validate(spec.id);
+    if (!invalid.empty())
+    {
+        if (error) *error = invalid;
+        return false;
+    }
     if (Ownership(spec.id) == CatalogueOwnership::HandAuthored)
     {
         if (error) *error = "catalogue record '" + spec.id + "' is hand-authored and is never changed";

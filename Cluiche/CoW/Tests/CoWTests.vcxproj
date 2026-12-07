@@ -527,6 +527,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsMetrics.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

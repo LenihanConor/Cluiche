@@ -56,8 +56,13 @@ public:
     // NoRecord / GameOwned (author "game") / HandAuthored (record without author: never changed).
     CatalogueOwnership Ownership(const std::string& id) const;
 
+    // Structural problems that make saving a record unsafe: the root is not an object, `assets` exists but is not
+    // an array, or more than one record carries `recordId`. Empty = fine. Upsert refuses with this text and the
+    // save preflight reports the same text, so a save and its preview agree.
+    std::string Validate(const std::string& recordId) const;
+
     // Adds a missing record (appended), replaces a game-owned one in place, refuses a hand-authored one
-    // (returns false, error names the record id). Idempotent.
+    // (returns false, error names the record id) and a catalogue that fails Validate. Idempotent.
     bool Upsert(const CatalogueRecordSpec& spec, std::string* error = nullptr);
 
     CatalogueValue& Root() { return mRoot; }
