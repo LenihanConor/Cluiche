@@ -488,6 +488,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorResolve.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorList.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorDeployedEquivalence.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetCatalogueConsistency.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

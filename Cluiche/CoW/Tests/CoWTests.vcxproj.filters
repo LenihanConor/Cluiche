@@ -1063,5 +1063,11 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorDeployedEquivalence.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetCatalogueConsistency.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
