@@ -95,6 +95,13 @@ SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, 
                         const std::string& assetText, const CatalogueRecordSpec& record, bool overwrite,
                         ICatalogueFileSystem& fsys)
 {
+    return SafeSaveProduced(sourceRoot, kind, id, record, overwrite, AssetProducer(), fsys, &assetText);
+}
+
+SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                                CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
+                                ICatalogueFileSystem& fsys, const std::string* assetText)
+{
     SafeSaveResult out;
     SourceWriter writer(sourceRoot);
     const std::string cataloguePath = CataloguePathFor(sourceRoot);
@@ -115,7 +122,9 @@ SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, 
         out.error = "the catalogue record `" + record.id + "` is hand-authored and is never overwritten";
         return out;
     }
-    const SaveResult w = writer.Write(kind, id, assetText, overwrite, ownership);
+    SaveResult w;
+    if (assetText) w = writer.Write(kind, id, *assetText, overwrite, ownership);
+    else           w = writer.Prepare(kind, id, overwrite, ownership);
     out.path = w.path;
     if (!w.ok)
     {
@@ -124,6 +133,16 @@ SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, 
     }
     out.createdNew = w.createdNew;
     out.overwritten = w.overwritten;
+    if (!assetText)
+    {
+        std::string produceError;
+        if (!produce || !produce(out.path, record, produceError))
+        {
+            if (out.createdNew) fsys.Remove(out.path);
+            out.error = produceError.empty() ? "the asset file could not be written" : produceError;
+            return out;
+        }
+    }
 
     auto failCatalogue = [&](const std::string& why) {
         if (out.createdNew) fsys.Remove(out.path);

@@ -41,6 +41,10 @@ public:
 
     bool HasSource() const { return !mSourceRoot.empty(); }
 
+    // Every pre-write check of Write (source, id, kind, ownership, existing file) plus folder creation.
+    // ok = the caller may write `path`; createdNew/overwritten are set. Writes no file.
+    SaveResult Prepare(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership);
+
     SaveResult Write(const std::string& kind, const std::string& id, const std::string& text, bool overwrite,
                      CatalogueOwnership ownership);
 

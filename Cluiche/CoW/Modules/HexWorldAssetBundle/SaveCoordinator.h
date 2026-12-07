@@ -3,6 +3,7 @@
 #include "Pure/CatalogueFile.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace CoW {
@@ -52,5 +53,13 @@ std::string CataloguePathFor(const std::string& sourceRoot);
 SafeSaveResult SafeSave(const std::string& sourceRoot, const std::string& kind, const std::string& id,
                         const std::string& assetText, const CatalogueRecordSpec& record, bool overwrite,
                         ICatalogueFileSystem& fs = RealCatalogueFileSystem());
+
+// Same ordering, retry and rollback as SafeSave, but the asset file is written by `produce` (for a
+// writer that owns its file, e.g. the terrain baker). SourceWriter::Prepare runs first, so the refusals
+// are identical. `produce` may fill record fields that depend on the written file (e.g. terrainHash).
+using AssetProducer = std::function<bool(const std::string& absolutePath, CatalogueRecordSpec& record, std::string& error)>;
+SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string& kind, const std::string& id,
+                                CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
+                                ICatalogueFileSystem& fs = RealCatalogueFileSystem(), const std::string* assetText = nullptr);
 
 } // namespace CoW

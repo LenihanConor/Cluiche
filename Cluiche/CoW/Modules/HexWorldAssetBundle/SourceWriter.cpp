@@ -43,8 +43,7 @@ SourceWriter::SourceWriter(std::string sourceRoot, const Draoi::HexWorld::SimRun
 {
 }
 
-SaveResult SourceWriter::Write(const std::string& kind, const std::string& id, const std::string& text, bool overwrite,
-                               CatalogueOwnership ownership)
+SaveResult SourceWriter::Prepare(const std::string& kind, const std::string& id, bool overwrite, CatalogueOwnership ownership)
 {
     namespace fs = std::filesystem;
     SaveResult r;
@@ -86,6 +85,19 @@ SaveResult SourceWriter::Write(const std::string& kind, const std::string& id, c
         r.error = "cannot create folder for `" + path + "`: " + ec.message();
         return r;
     }
+    r.ok = true;
+    r.createdNew = !existed;
+    r.overwritten = existed;
+    return r;
+}
+
+SaveResult SourceWriter::Write(const std::string& kind, const std::string& id, const std::string& text, bool overwrite,
+                               CatalogueOwnership ownership)
+{
+    SaveResult r = Prepare(kind, id, overwrite, ownership);
+    if (!r.ok) return r;
+    const std::string path = r.path;
+    r.ok = false;
 
     Draoi::HexWorld::SimRunner::AtomicWriteError err;
     if (!Draoi::HexWorld::SimRunner::AtomicWrite(path.c_str(), text.data(), text.size(), err, mHooks))
@@ -94,8 +106,6 @@ SaveResult SourceWriter::Write(const std::string& kind, const std::string& id, c
         return r;
     }
     r.ok = true;
-    r.createdNew = !existed;
-    r.overwritten = existed;
     return r;
 }
 

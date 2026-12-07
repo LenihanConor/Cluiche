@@ -510,6 +510,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestDiagameEditor.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\PackSaver.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestPackSaveAs.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\TerrainSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestTerrainBake.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
