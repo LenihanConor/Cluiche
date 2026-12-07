@@ -62,4 +62,17 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
                                 CatalogueRecordSpec record, bool overwrite, const AssetProducer& produce,
                                 ICatalogueFileSystem& fs = RealCatalogueFileSystem(), const std::string* assetText = nullptr);
 
+// Catalogue-only read-modify-write with the same freshness, stat check, one retry and atomic replace as SafeSave.
+// `edit` mutates the freshly read catalogue; returning false aborts with `error` and nothing is written. A missing
+// catalogue file fails ("cannot edit"), it is never created here. The edit runs again on a retry.
+using CatalogueEditFn = std::function<bool(CatalogueFile& catalogue, std::string& error)>;
+struct CatalogueEditResult
+{
+    bool ok = false;
+    std::string error;
+    int retries = 0;
+};
+CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const CatalogueEditFn& edit,
+                                      ICatalogueFileSystem& fs = RealCatalogueFileSystem());
+
 } // namespace CoW

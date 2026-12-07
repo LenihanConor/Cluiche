@@ -44,6 +44,10 @@ public:
     IHexWorldAssetBundleApi* Api() { return mApi.get(); }
     // Null when the required `world` alias is missing (an Error was logged) or before start.
     AssetLocator* Locator() { return mLocator.get(); }
+    // Sets the `validated` flag on a baked world's catalogue record (World Generation's cow.worldgen.validate).
+    // relPath is `WorldGen/Baked/<id>.wld.json` (a leading `Global/` is accepted). Needs the `source` alias;
+    // returns false with the reason in `error` for a missing source, an unknown or hand-authored record.
+    bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr);
 
 private:
     BundleModuleConfig mConfig;

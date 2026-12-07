@@ -7,6 +7,8 @@
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 
+#include <Modules/HexWorldAssetBundle/WorldValidatedFlag.h>
+
 #include <chrono>
 
 namespace CoW {
@@ -180,6 +182,20 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     mLoader.reset();
     mEvents.reset();
     return Dia::ApplicationFlow::StopResult::kDone;
+}
+
+bool HexWorldAssetBundleModule::SetWorldValidated(const std::string& relPath, bool ok, std::string* error)
+{
+    const std::string source = (mLocator && mLocator->HasSource()) ? mLocator->SourceRoot() : std::string();
+    const WorldValidatedResult r = CoW::SetWorldValidated(source, relPath, ok);
+    if (!r.ok)
+    {
+        LogLine(BundleLogLevel::Error, "cannot set the validated flag of `" + relPath + "`: " + r.error);
+        if (error) *error = r.error;
+        return false;
+    }
+    LogLine(BundleLogLevel::Info, "world `" + relPath + "` marked " + (ok ? "validated" : "not validated"));
+    return true;
 }
 
 } // namespace CoW

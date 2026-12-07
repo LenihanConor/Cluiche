@@ -394,6 +394,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -826,6 +829,9 @@
       <Filter>CoW</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\DefaultWorldSetter.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>

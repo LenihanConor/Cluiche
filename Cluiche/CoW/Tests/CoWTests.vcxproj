@@ -518,6 +518,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestBundleSaveAs.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\DefaultWorldSetter.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestBundleSetDefault.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldValidatedFlag.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldValidatedFlag.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

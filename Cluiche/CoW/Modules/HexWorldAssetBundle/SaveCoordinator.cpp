@@ -172,4 +172,52 @@ SafeSaveResult SafeSaveProduced(const std::string& sourceRoot, const std::string
     return failCatalogue(kCatalogueChangedMessage);
 }
 
+CatalogueEditResult SafeCatalogueEdit(const std::string& sourceRoot, const CatalogueEditFn& edit, ICatalogueFileSystem& fsys)
+{
+    CatalogueEditResult out;
+    if (sourceRoot.empty())
+    {
+        out.error = kMissingSourceMessage;
+        return out;
+    }
+    const std::string cataloguePath = CataloguePathFor(sourceRoot);
+    for (int attempt = 0; attempt < 2; ++attempt)
+    {
+        CatalogueFile current;
+        CatalogueStamp stamp;
+        std::string error;
+        if (!LoadCatalogue(fsys, cataloguePath, current, stamp, error))
+        {
+            out.error = error;
+            return out;
+        }
+        if (!stamp.exists)
+        {
+            out.error = "the catalogue `" + cataloguePath + "` does not exist";
+            return out;
+        }
+        if (!edit(current, error))
+        {
+            out.error = error;
+            return out;
+        }
+        const std::string text = current.Write();
+        if (!(fsys.Stat(cataloguePath) == stamp))
+        {
+            if (attempt == 0) { ++out.retries; continue; }
+            out.error = kCatalogueChangedMessage;
+            return out;
+        }
+        if (!fsys.Replace(cataloguePath, text, error))
+        {
+            out.error = error;
+            return out;
+        }
+        out.ok = true;
+        return out;
+    }
+    out.error = kCatalogueChangedMessage;
+    return out;
+}
+
 } // namespace CoW
