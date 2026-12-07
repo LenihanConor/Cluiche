@@ -219,7 +219,11 @@ SafeSaveResult SafeSaveProducedImpl(const std::string& sourceRoot, const std::st
             if (overwrite && !target.empty() && fs::is_regular_file(fs::path(target), ec))
             {
                 std::ifstream f(target, std::ios::binary);
-                if (f)
+                if (!f)
+                {
+                    LogWas(BundleLogLevel::Warning, "cannot backup old asset file `" + target + "` before overwrite");
+                }
+                else
                 {
                     std::stringstream ss;
                     ss << f.rdbuf();

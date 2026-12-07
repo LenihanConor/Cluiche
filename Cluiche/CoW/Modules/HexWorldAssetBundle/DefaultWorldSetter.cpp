@@ -96,7 +96,15 @@ SetDefaultResult DefaultWorldSetter::SetDefaultImpl(const std::string& bundleId)
             CatalogueStamp stamp;
             CatalogueFile catalogue;
             std::string error;
-            if (fsys.Read(CataloguePathFor(mSourceRoot), catText, stamp) && stamp.exists && catalogue.Parse(catText, &error))
+            if (!fsys.Read(CataloguePathFor(mSourceRoot), catText, stamp))
+            {
+                LogWas(BundleLogLevel::Warning, "set default: cannot read catalogue to check validated flag for `" + worldId + "`");
+            }
+            else if (stamp.exists && !catalogue.Parse(catText, &error))
+            {
+                LogWas(BundleLogLevel::Warning, "set default: catalogue parse failed for validated flag check: " + error);
+            }
+            else if (stamp.exists)
             {
                 const std::string recordId = MakeRecordId(bakedRow.formatId, worldId);
                 const auto assets = catalogue.Root().members.find("assets");

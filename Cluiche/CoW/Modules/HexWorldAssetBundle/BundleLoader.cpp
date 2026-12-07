@@ -73,6 +73,7 @@ bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::strin
     if (!mSeams.files || !ReadBakedWorld(*mSeams.files, mSeams.bakedFolder, bakedId, info, doc, error))
     {
         if (error.empty()) error = "no file source";
+        Log(BundleLogLevel::Error, "terrain-only load refused: " + error);
         return false;
     }
     // Synthetic check result: a baked terrain and nothing else, so the ordinary plan hands it to the terrain participant.
@@ -112,7 +113,11 @@ void BundleLoader::Restore(size_t count)
     {
         if (mSnapshot[i].value.isNull()) continue;   // nothing was captured: nothing to restore
         ApplyReport report;
-        SafeApply(*mSnapshot[i].participant, mSnapshot[i].value, report);
+        if (!SafeApply(*mSnapshot[i].participant, mSnapshot[i].value, report))
+        {
+            const std::string msg = report.mError.empty() ? std::string("restore failed") : report.mError;
+            Log(BundleLogLevel::Error, "restore step " + std::to_string(i) + ": " + msg);
+        }
     }
 }
 
