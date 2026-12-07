@@ -120,5 +120,6 @@
     <ClCompile Include="TestSimRunnerKitTypes.cpp" />
     <ClCompile Include="TestSimRunnerKitChecks.cpp" />
     <ClCompile Include="TestSimRunnerAtomicWrite.cpp" />
+    <ClCompile Include="TestSimRunnerBaseline.cpp" />
   </ItemGroup>
 </Project>

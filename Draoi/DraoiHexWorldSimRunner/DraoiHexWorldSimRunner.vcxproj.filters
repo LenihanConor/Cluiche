@@ -23,11 +23,13 @@
       <Filter>Testing</Filter>
     </ClInclude>
     <ClInclude Include="AtomicWrite.h" />
+    <ClInclude Include="BaselineStore.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
     <ClCompile Include="CheckGuards.cpp" />
     <ClCompile Include="AtomicWrite.cpp" />
+    <ClCompile Include="BaselineStore.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">
