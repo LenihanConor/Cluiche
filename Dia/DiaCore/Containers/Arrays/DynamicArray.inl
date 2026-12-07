@@ -52,8 +52,15 @@ namespace Dia
 			{
 				DIA_ASSERT(pData != NULL, "Invalid Data");
 				
-				mData = DIA_NEW_ARRAY(Capacity(), T);//mData = (T*)malloc(mCapacity * sizeof(T));//mData = DIA_NEW(Capacity(), T);
-				MemoryCopy(mData, pData, sizeof(T)*numberElements);
+				mData = DIA_NEW_ARRAY(Capacity(), T);
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					MemoryCopy(mData, pData, sizeof(T)*numberElements);
+				}
+				else
+				{
+					for (unsigned int i = 0; i < numberElements; i++) { CopyElement(mData[i], pData[i]); }
+				}
 			}
 
 			//-----------------------------------------------------------------------------
@@ -65,8 +72,15 @@ namespace Dia
 			{
 				DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
 
-				mData = DIA_NEW_ARRAY(Capacity(), T);//Data = (T*)malloc(mCapacity * sizeof(T));//mData = DIA_NEW(Capacity(), T);
-				MemoryCopy(mData, &data, sizeof(T)*numberElements);
+				mData = DIA_NEW_ARRAY(Capacity(), T);
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					MemoryCopy(mData, &data, sizeof(T)*numberElements);
+				}
+				else
+				{
+					for (unsigned int i = 0; i < numberElements; i++) { CopyElement(mData[i], (&data)[i]); }
+				}
 			}
 
 			//-----------------------------------------------------------------------------
@@ -84,9 +98,16 @@ namespace Dia
 				}
 
 				// An empty source has nothing to copy (and At(0) would assert on it).
-				if (rhs.Size() > 0)
+				if constexpr (std::is_trivially_copyable_v<T>)
 				{
-					MemoryCopy(mData, &rhs.At(0), sizeof(T)*rhs.Size());
+					if (rhs.Size() > 0)
+					{
+						MemoryCopy(mData, &rhs.At(0), sizeof(T)*rhs.Size());
+					}
+				}
+				else
+				{
+					for (unsigned int i = 0; i < rhs.mSize; i++) { CopyElement(mData[i], rhs.mData[i]); }
 				}
 			}
 
@@ -101,8 +122,15 @@ namespace Dia
 				DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array"); 
 				DIA_ASSERT(startIndex < Capacity(), "Start index must be greater then end index"); 
 
-				mData = DIA_NEW_ARRAY(Capacity(), T);//mData = (T*)malloc(mCapacity * sizeof(T));//mData = DIA_NEW(Capacity(), T);
-				MemoryCopy(mData, &rhs.At(startIndex), sizeof(T)*numberElements);
+				mData = DIA_NEW_ARRAY(Capacity(), T);
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					MemoryCopy(mData, &rhs.At(startIndex), sizeof(T)*numberElements);
+				}
+				else
+				{
+					for (unsigned int i = 0; i < numberElements; i++) { CopyElement(mData[i], rhs.At(startIndex + i)); }
+				}
 			}
 
 			//-----------------------------------------------------------------------------
@@ -159,9 +187,23 @@ namespace Dia
 			DynamicArray<T>& DynamicArray<T>::Assign ( ConstPointer pData, unsigned int numberElements )
 			{
 				DIA_ASSERT(pData != NULL, "Invalid Data");
-				DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
 
-				MemoryCopy(mData, pData, sizeof(T)*numberElements);
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
+
+					MemoryCopy(mData, pData, sizeof(T)*numberElements);
+				}
+				else
+				{
+					// pData may point into our own buffer: build the new buffer first.
+					const unsigned int newCapacity = numberElements > Capacity() ? numberElements : Capacity();
+					T* fresh = DIA_NEW_ARRAY(newCapacity, T);
+					for (unsigned int i = 0; i < numberElements; i++) { CopyElement(fresh[i], pData[i]); }
+					DIA_DELETE_ARRAY(mData);
+					mData = fresh;
+					mCapacity = newCapacity;
+				}
 				mSize = numberElements;
 
 				return *this;
@@ -171,9 +213,22 @@ namespace Dia
 			template <class T>
 			DynamicArray<T>& DynamicArray<T>::Assign ( ConstReference data, unsigned int numberElements )
 			{
-				DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
 
-				MemoryCopy(mData, &data, sizeof(T)*numberElements);
+					MemoryCopy(mData, &data, sizeof(T)*numberElements);
+				}
+				else
+				{
+					const T* src = &data;
+					const unsigned int newCapacity = numberElements > Capacity() ? numberElements : Capacity();
+					T* fresh = DIA_NEW_ARRAY(newCapacity, T);
+					for (unsigned int i = 0; i < numberElements; i++) { CopyElement(fresh[i], src[i]); }
+					DIA_DELETE_ARRAY(mData);
+					mData = fresh;
+					mCapacity = newCapacity;
+				}
 				mSize = numberElements;
 
 				return *this;
@@ -183,14 +238,21 @@ namespace Dia
 			template <class T>
 			DynamicArray<T>& DynamicArray<T>::Assign ( const DynamicArray<T>& rhs )
 			{
-				unsigned int x = rhs.Size();
-				if( Capacity() <= rhs.Size() )
+				if constexpr (std::is_trivially_copyable_v<T>)
 				{
-					x = Capacity();
-				}
+					unsigned int x = rhs.Size();
+					if( Capacity() <= rhs.Size() )
+					{
+						x = Capacity();
+					}
 
-				MemoryCopy(mData, &rhs.At(0), sizeof(T)*x);
-				mSize = x;
+					MemoryCopy(mData, &rhs.At(0), sizeof(T)*x);
+					mSize = x;
+				}
+				else
+				{
+					CopyFromNonTrivial(rhs, 0, rhs.mSize);
+				}
 
 				return *this;
 			}
@@ -199,12 +261,20 @@ namespace Dia
 			template <class T>
 			DynamicArray<T>& DynamicArray<T>::Assign ( const DynamicArray<T>& rhs, unsigned int startIndex, unsigned int numberElements )
 			{
-				DIA_ASSERT(numberElements >= 1, "You must want to get more then one element"); 
-				DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array"); 
-				DIA_ASSERT(startIndex < Capacity(), "Start index must be greater then end index"); 
+				DIA_ASSERT(numberElements >= 1, "You must want to get more then one element");
 
-				MemoryCopy(mData, &rhs.At(startIndex), sizeof(T)*numberElements);
-				mSize = numberElements;
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					DIA_ASSERT(numberElements <= Capacity(), "Will Outbound array");
+					DIA_ASSERT(startIndex < Capacity(), "Start index must be greater then end index");
+
+					MemoryCopy(mData, &rhs.At(startIndex), sizeof(T)*numberElements);
+					mSize = numberElements;
+				}
+				else
+				{
+					CopyFromNonTrivial(rhs, startIndex, numberElements);
+				}
 
 				return *this;
 			}
@@ -256,19 +326,99 @@ namespace Dia
 			}
 
 			//-----------------------------------------------------------------------------
+			// Copies one element. Trivially copyable T: plain assignment (unchanged). Other T: copy-construct a
+			// temporary then move-assign it, so elements whose own operator= is capacity-limited (nested
+			// DynamicArray) still receive a full deep copy.
+			template <class T>
+			void DynamicArray<T>::CopyElement(T& dst, const T& src)
+			{
+				if constexpr (std::is_trivially_copyable_v<T>)
+				{
+					dst = src;
+				}
+				else
+				{
+					dst = T(src);
+				}
+			}
+
+			//-----------------------------------------------------------------------------
+			template <class T>
+			DynamicArray<T>::DynamicArray(DynamicArray<T>&& rhs) noexcept
+				: mSize(rhs.mSize)
+				, mCapacity(rhs.mCapacity)
+				, mData(rhs.mData)
+			{
+				rhs.mSize = 0;
+				rhs.mCapacity = 0;
+				rhs.mData = NULL;
+			}
+
+			//-----------------------------------------------------------------------------
+			template <class T>
+			DynamicArray<T>& DynamicArray<T>::operator=(DynamicArray<T>&& rhs) noexcept
+			{
+				if (this != &rhs)
+				{
+					if (mData != NULL)
+					{
+						DIA_DELETE_ARRAY(mData);
+					}
+					mSize = rhs.mSize;
+					mCapacity = rhs.mCapacity;
+					mData = rhs.mData;
+					rhs.mSize = 0;
+					rhs.mCapacity = 0;
+					rhs.mData = NULL;
+				}
+
+				return *this;
+			}
+
+			//-----------------------------------------------------------------------------
+			// Non-trivially-copyable T only: deep copy rhs[start, start+count) element by element,
+			// growing capacity to fit. Builds into a fresh buffer so aliasing (self/own element) is safe.
+			template <class T>
+			void DynamicArray<T>::CopyFromNonTrivial(const DynamicArray<T>& rhs, unsigned int startIndex, unsigned int count)
+			{
+				if (this == &rhs && startIndex == 0 && count == mSize)
+				{
+					return;
+				}
+
+				const unsigned int newCapacity = count > mCapacity ? count : mCapacity;
+				T* fresh = DIA_NEW_ARRAY(newCapacity, T);
+				for (unsigned int i = 0; i < count; i++)
+				{
+					CopyElement(fresh[i], rhs.mData[startIndex + i]);
+				}
+				DIA_DELETE_ARRAY(mData);
+				mData = fresh;
+				mCapacity = newCapacity;
+				mSize = count;
+			}
+
+			//-----------------------------------------------------------------------------
 			template <class T>
 			DynamicArray<T>& DynamicArray<T>::operator=(const DynamicArray<T>& rhs)
 			{
-				unsigned int x = rhs.Size();
-				if( Capacity() <= rhs.Size() )
+				if constexpr (std::is_trivially_copyable_v<T>)
 				{
-					x = Capacity();
-				}
+					unsigned int x = rhs.Size();
+					if( Capacity() <= rhs.Size() )
+					{
+						x = Capacity();
+					}
 
-				mSize = x;
-				if (x > 0)
+					mSize = x;
+					if (x > 0)
+					{
+						MemoryCopy(mData, &rhs.Front(), sizeof(T)*x);
+					}
+				}
+				else
 				{
-					MemoryCopy(mData, &rhs.Front(), sizeof(T)*x);
+					CopyFromNonTrivial(rhs, 0, rhs.mSize);
 				}
 
 				return *this;
@@ -328,10 +478,22 @@ namespace Dia
 				}
 				else
 				{
-					T* temp = DIA_NEW_ARRAY(Capacity(), T); //(T*)malloc(mCapacity * sizeof(T));//DIA_NEW_ARRAY(Capacity(), T);
-					if (mSize > 0)
+					T* temp = DIA_NEW_ARRAY(Capacity(), T);
+					if constexpr (std::is_trivially_copyable_v<T>)
 					{
-						MemoryCopy(temp, mData, sizeof(T) * mSize);
+						if (mSize > 0)
+						{
+							MemoryCopy(temp, mData, sizeof(T) * mSize);
+						}
+					}
+					else
+					{
+						// Move element by element (copy if T has no move) so owning elements are never double-owned.
+						if (mSize > mCapacity) { mSize = mCapacity; }
+						for (unsigned int i = 0; i < mSize; i++)
+						{
+							temp[i] = static_cast<T&&>(mData[i]);
+						}
 					}
 					DIA_DELETE_ARRAY(mData);
 					mData = temp;
@@ -567,7 +729,7 @@ namespace Dia
 				void DynamicArray<T>::Add(ConstReference value)
 			{
 				DIA_ASSERT (!IsFull(), "Array is full");
-				mData[mSize] = value;
+				CopyElement(mData[mSize], value);
 				mSize++;
 			}
 
@@ -612,11 +774,18 @@ namespace Dia
 
 				while (i > index)
 				{
-					mData[i] = At(i-1);
+					if constexpr (std::is_trivially_copyable_v<T>)
+					{
+						mData[i] = At(i-1);
+					}
+					else
+					{
+						mData[i] = static_cast<T&&>(mData[i-1]);
+					}
 					i--;
 				}
 
-				mData[index] = value;	
+				CopyElement(mData[index], value);
 			}
 
 			//-----------------------------------------------------------------------------
@@ -637,7 +806,14 @@ namespace Dia
 				unsigned int i = index;
 				while (i < (mSize - 1))
 				{
-					At(i) = At(i + 1);
+					if constexpr (std::is_trivially_copyable_v<T>)
+					{
+						At(i) = At(i + 1);
+					}
+					else
+					{
+						At(i) = static_cast<T&&>(At(i + 1));
+					}
 					i++;
 				}
 
@@ -750,10 +926,16 @@ namespace Dia
 			template <typename T> inline
 			void DynamicArray<T>::Swap(DynamicArray<T>& other)
 			{
-				DynamicArray<T> t(other);
-				other.Reserve(this->Size());
-				other.Assign(*this);
-				Assign(t);
+				// O(1) exchange of the owned buffer, size and capacity; correct for any T.
+				T* data = mData;
+				const unsigned int size = mSize;
+				const unsigned int capacity = mCapacity;
+				mData = other.mData;
+				mSize = other.mSize;
+				mCapacity = other.mCapacity;
+				other.mData = data;
+				other.mSize = size;
+				other.mCapacity = capacity;
 			}
 
 			//-----------------------------------------------------------------------------
