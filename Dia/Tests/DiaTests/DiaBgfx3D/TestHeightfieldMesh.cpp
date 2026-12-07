@@ -519,3 +519,124 @@ TEST(HeightfieldSkirt, UniformsAreFlatAtTheBaseHeightAndNeverClamp)
     const HeightfieldUniformBlock c = BuildHeightfieldUniforms(*t, t->chunks[0], src, 2.0f, HeightfieldMaterial());
     EXPECT_FLOAT_EQ(0.0f, c.flat[0]);
 }
+
+// ---- Cull (Feature E task 4, AC 6) ----------------------------------------------------------
+
+namespace
+{
+    // Clip-space inside test (OpenGL volume, tiny tolerance).
+    bool InsideClip(const Dia::Graphics3D::Camera3D& cam, float x, float y, float z)
+    {
+        const Dia::Maths::Vector4D v(x, y, z, 1.0f);
+        const Dia::Maths::Vector4D c = cam.projection.TransformVector4(cam.view.TransformVector4(v));
+        const float w = c.w;
+        if (w <= 0.0f) return false;
+        const float e = 0.0f;
+        return c.x >= -w - e && c.x <= w + e && c.y >= -w - e && c.y <= w + e && c.z >= -w - e && c.z <= w + e;
+    }
+
+    uint32_t NextRand(uint32_t& s) { s = s * 1664525u + 1013904223u; return s >> 8; }
+    float Rand01(uint32_t& s) { return (NextRand(s) & 0xFFFF) / 65535.0f; }
+
+    bool Contains(const uint32_t* ids, uint32_t n, uint32_t id)
+    {
+        for (uint32_t i = 0; i < n; ++i) if (ids[i] == id) return true;
+        return false;
+    }
+}
+
+TEST(HeightfieldCull, CornerCameraLookingAlongFieldCullsFarSide)
+{
+    auto tp = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, tp);
+    const HeightfieldChunkTable& tbl = *tp;
+    ASSERT_EQ(20u, tbl.chunkCount);
+    // Low over the top-left corner, looking down the field to the +x side with a narrow fov.
+    Dia::Graphics3D::Camera3D cam;
+    cam.SetView(Dia::Maths::Vector3D(-5.0f, 5.0f, -3.0f), Dia::Maths::Vector3D(60.0f, 5.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    cam.SetPerspective(Dia::Maths::Angle::FromDegrees(30.0f), 1.0f, 0.1f, 500.0f);
+    uint32_t ids[kMaxHeightfieldChunks]; uint32_t n = 99;
+    CullChunks(tbl, cam.projection * cam.view, 4.0f, 1.0f, ids, n);
+    EXPECT_GT(n, 0u);
+    EXPECT_LT(n, tbl.chunkCount);
+    EXPECT_TRUE(Contains(ids, n, 0));                       // chunk at the camera
+    // Far side rows (chunksY - 1) are behind the narrow view: no chunk of the last row.
+    for (uint32_t cx = 0; cx < tbl.chunksX; ++cx)
+        EXPECT_FALSE(Contains(ids, n, (tbl.chunksY - 1) * tbl.chunksX + cx));
+}
+
+TEST(HeightfieldCull, CameraLookingAwayYieldsZero)
+{
+    auto tp = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, tp);
+    const HeightfieldChunkTable& tbl = *tp;
+    Dia::Graphics3D::Camera3D cam;
+    cam.SetView(Dia::Maths::Vector3D(-50.0f, 50.0f, -10.0f), Dia::Maths::Vector3D(-200.0f, 50.0f, -10.0f), Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    cam.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), 1.5f, 0.1f, 1000.0f);
+    uint32_t ids[kMaxHeightfieldChunks]; uint32_t n = 99;
+    CullChunks(tbl, cam.projection * cam.view, 4.0f, 1.0f, ids, n);
+    EXPECT_EQ(0u, n);
+}
+
+TEST(HeightfieldCull, CameraSeeingEverythingYieldsAllChunks)
+{
+    auto tp = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, tp);
+    const HeightfieldChunkTable& tbl = *tp;
+    Dia::Graphics3D::Camera3D cam;
+    cam.SetView(Dia::Maths::Vector3D(78.0f, 56.0f, -600.0f), Dia::Maths::Vector3D(78.0f, 56.0f, 0.0f), Dia::Maths::Vector3D(0.0f, -1.0f, 0.0f));
+    cam.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), 1.4f, 0.1f, 2000.0f);
+    uint32_t ids[kMaxHeightfieldChunks]; uint32_t n = 0;
+    CullChunks(tbl, cam.projection * cam.view, 4.0f, 1.0f, ids, n);
+    EXPECT_EQ(tbl.chunkCount, n);
+}
+
+TEST(HeightfieldCull, NullOutputAndEmptyMeshAreHandled)
+{
+    HeightfieldMesh mesh;   // nothing built
+    Dia::Graphics3D::Camera3D cam;
+    uint32_t ids[4]; uint32_t n = 7;
+    mesh.Cull(cam, 1.0f, ids, n);
+    EXPECT_EQ(0u, n);
+    auto tp = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, tp);
+    n = 7;
+    CullChunks(*tp, cam.projection * cam.view, 1.0f, 1.0f, nullptr, n);
+    EXPECT_EQ(0u, n);
+}
+
+TEST(HeightfieldCull, NeverDropsAChunkWithAVisibleVertexAtMaxHeight)
+{
+    auto tp = MakeTable(157.0f, 112.0f);
+    ASSERT_NE(nullptr, tp);
+    const HeightfieldChunkTable& t = *tp;
+    const HeightfieldChunkTable& tbl = t;
+    uint32_t seed = 12345u;
+    uint32_t ids[kMaxHeightfieldChunks];
+    uint32_t partialCases = 0;
+    for (int iter = 0; iter < 400; ++iter)
+    {
+        const float hs = 0.5f + Rand01(seed) * 40.0f;
+        const Dia::Maths::Vector3D eye(-100.0f + Rand01(seed) * 360.0f, -100.0f + Rand01(seed) * 310.0f, -(5.0f + Rand01(seed) * 200.0f));
+        const Dia::Maths::Vector3D tgt(Rand01(seed) * 157.0f, Rand01(seed) * 112.0f, -Rand01(seed) * hs);
+        Dia::Graphics3D::Camera3D cam;
+        cam.SetView(eye, tgt, Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+        cam.SetPerspective(Dia::Maths::Angle::FromDegrees(20.0f + Rand01(seed) * 70.0f), 0.8f + Rand01(seed), 0.5f, 100.0f + Rand01(seed) * 900.0f);
+        uint32_t n = 0;
+        CullChunks(t, cam.projection * cam.view, hs, 1.0f, ids, n);
+        if (n > 0 && n < tbl.chunkCount) ++partialCases;
+        for (uint32_t id = 0; id < t.chunkCount; ++id)
+        {
+            const HeightfieldChunk& c = t.chunks[id];
+            bool anyVisible = false;
+            for (uint32_t j = 0; j < c.ny && !anyVisible; ++j)
+                for (uint32_t i = 0; i < c.nx && !anyVisible; ++i)
+                {
+                    float x, y; t.VertexPosition(c, i, j, x, y);
+                    anyVisible = InsideClip(cam, x, y, -hs) || InsideClip(cam, x, y, 0.0f) || InsideClip(cam, x, y, -0.5f * hs);
+                }
+            if (anyVisible) EXPECT_TRUE(Contains(ids, n, id)) << "iter " << iter << " chunk " << id << " n=" << n << " hs=" << hs << " eye=" << eye.x << "," << eye.y << "," << eye.z << " rect=" << c.minX << "," << c.minY << "," << c.maxX << "," << c.maxY;
+        }
+    }
+    EXPECT_GT(partialCases, 20u);   // the oracle actually exercised real culling
+}

@@ -6,6 +6,7 @@
 #include "DiaBgfx3D/RenderPipeline.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaGraphics3D/Camera3D.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <bgfx/bgfx.h>
 
@@ -533,3 +534,58 @@ namespace Dia
         }
     } // namespace Bgfx3D
 } // namespace Dia
+
+namespace Dia
+{
+    namespace Bgfx3D
+    {
+        void CullChunks(const HeightfieldChunkTable& table, const Dia::Maths::Matrix44& viewProj, float heightScale,
+                        float maxNormalisedHeight, uint32_t* outIds, uint32_t& count)
+        {
+            count = 0;
+            if (outIds == nullptr || table.chunkCount == 0) return;
+
+            // Gribb-Hartmann: planes n.p + d >= 0 from the rows of viewProj (inside = 6 non-negative).
+            float planes[6][4];
+            const float (*m)[4] = viewProj.m;
+            for (int k = 0; k < 3; ++k)
+            {
+                for (int c = 0; c < 4; ++c)
+                {
+                    planes[2 * k][c]     = m[3][c] + m[k][c];
+                    planes[2 * k + 1][c] = m[3][c] - m[k][c];
+                }
+            }
+
+            float zUp = -heightScale * maxNormalisedHeight;   // negative z is up
+            float zMin = zUp < 0.0f ? zUp : 0.0f;
+            float zMax = zUp < 0.0f ? 0.0f : zUp;
+            const float eps = 1.0e-3f;
+
+            for (uint32_t id = 0; id < table.chunkCount; ++id)
+            {
+                const HeightfieldChunk& ch = table.chunks[id];
+                bool visible = true;
+                for (int p = 0; p < 6 && visible; ++p)
+                {
+                    const float* pl = planes[p];
+                    // Positive vertex: the box corner furthest along the plane normal.
+                    const float x = pl[0] >= 0.0f ? ch.maxX : ch.minX;
+                    const float y = pl[1] >= 0.0f ? ch.maxY : ch.minY;
+                    const float z = pl[2] >= 0.0f ? zMax : zMin;
+                    const float d = pl[0] * x + pl[1] * y + pl[2] * z + pl[3];
+                    const float mag = std::fabs(pl[0]) + std::fabs(pl[1]) + std::fabs(pl[2]) + std::fabs(pl[3]);
+                    if (d < -eps * (mag > 1.0f ? mag : 1.0f)) visible = false;
+                }
+                if (visible) outIds[count++] = id;
+            }
+        }
+
+        void HeightfieldMesh::Cull(const Dia::Graphics3D::Camera3D& camera, float heightScale, uint32_t* outChunkIds,
+                                   uint32_t& count, float maxNormalisedHeight) const
+        {
+            const Dia::Maths::Matrix44 vp = camera.projection * camera.view;
+            CullChunks(mTable, vp, heightScale, maxNormalisedHeight, outChunkIds, count);
+        }
+    }
+}

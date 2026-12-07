@@ -32,9 +32,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <DiaMaths/Matrix/Matrix44.h>
+
 #include <cstdint>
 
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
+namespace Dia { namespace Graphics3D { struct Camera3D; } }
 
 namespace Dia
 {
@@ -236,6 +239,18 @@ namespace Dia
         };
         HeightfieldDrawCheck CheckHeightfieldDraw(const HeightfieldChunkTable& table, const uint32_t* chunkIds, uint32_t count);
 
+        // ---- Frustum culling (CPU) ----------------------------------------------------------
+        //
+        // Writes the ids of the chunks whose AABB intersects the frustum of `viewProj` (projection * view,
+        // column-vector convention as Camera3D: clip = P * V * p; OpenGL-style clip volume, -w <= x,y,z <= w,
+        // which is the conservative superset of the bgfx [0, w] depth range) to `outIds` (room for
+        // table.chunkCount entries) and the number written to `count` (0 for a null array or empty table).
+        // Chunk AABB: the chunk's world xy rect, z from -heightScale * maxNormalisedHeight up to 0 (negative z
+        // is up; heights are assumed normalised to [0, 1] unless the caller passes a tighter max). The test
+        // is conservative: it may keep a chunk that is just outside, never drops a visible one.
+        void CullChunks(const HeightfieldChunkTable& table, const Dia::Maths::Matrix44& viewProj, float heightScale,
+                        float maxNormalisedHeight, uint32_t* outIds, uint32_t& count);
+
         constexpr uint16_t kHeightfieldViewSkip = 0xFFFF;
         // The pipeline's `opaque` layer view, or kHeightfieldViewSkip when it has none.
         uint16_t HeightfieldViewForPipeline(const RenderPipeline& pipeline);
@@ -288,6 +303,12 @@ namespace Dia
             void  SetSkirtHeight(float worldHeight) { mSkirtHeight = worldHeight; }
             float SkirtHeight() const { return mSkirtHeight; }
             bool  HasSkirt() const { return mSkirtVertexHandle != 0xFFFF && mSkirtIndexHandle != 0xFFFF; }
+
+            // Ids of the chunks whose AABB intersects the camera frustum (see CullChunks). outChunkIds must
+            // hold ChunkCount() entries. maxNormalisedHeight (default 1) is the tallest height in the texture;
+            // pass a tighter value to cull more.
+            void Cull(const Dia::Graphics3D::Camera3D& camera, float heightScale, uint32_t* outChunkIds, uint32_t& count,
+                      float maxNormalisedHeight = 1.0f) const;
 
             uint32_t ChunkCount() const { return mTable.chunkCount; }
             const HeightfieldChunkTable& Table() const { return mTable; }
