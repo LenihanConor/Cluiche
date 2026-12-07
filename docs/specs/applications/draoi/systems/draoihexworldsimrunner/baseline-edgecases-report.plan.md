@@ -1,0 +1,28 @@
+# Plan: DraoiHexWorldSimRunner Baseline, Edge Cases and Report (Feature 2)
+
+**Spec:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md
+**Status:** In Progress
+
+Adds four file pairs to `Draoi/DraoiHexWorldSimRunner/`. Rows run in order (shared vcxproj and `DraoiTests` wiring), one commit per row.
+
+## Implementation Patterns
+
+- Namespace `Draoi::HexWorld::SimRunner`; files `AtomicWrite.h/.cpp`, `BaselineStore.h/.cpp`, `EdgeCaseTable.h/.cpp`, `RunReport.h/.cpp` in the package root; follow `CheckTypes.h` / `CheckGuards.h` for style (ids `Dia::Core::StringCRC`, text `String*`, `DynamicArray` needs `Reserve(n)` before `Add`, empty with `RemoveAll()`).
+- Public API uses Dia containers and `String*` (PD-004); jsoncpp (`DiaCore/Json/`) only in `.cpp` and in the `Json::Value` entry points; STL only in `Testing/` and private implementation.
+- Add new files with `dia docs vcxproj-add DraoiHexWorldSimRunner <file> --filter ...` and the test files with `dia docs vcxproj-add DraoiTests`; tests in `Draoi/Tests/DraoiTests/`, suite prefix `SimRunner`, one test file per feature piece (`TestSimRunnerAtomicWrite.cpp`, `TestSimRunnerBaseline.cpp`, `TestSimRunnerEdgeCases.cpp`, `TestSimRunnerReport.cpp`).
+- Errors: small `struct XError { String256 message; }` out-parameters returning `bool`, as in the check kit; no exceptions, no logging.
+- Verify scoped: `dia run googletest --layer draoi --filter="SimRunner*" --shards 2`.
+
+## Tasks
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 0 | Plan check: confirm the jsoncpp include path used by Draoi packages (`DiaCore/Json/`), whether `DraoiHexWorldSimRunner.vcxproj` already references DiaCore json, and a failure-injection seam for `AtomicWrite` | Notes only | Not Started | haiku | Read-only |
+| 1 | `AtomicWrite(path, bytes, AtomicWriteError&)` with an injectable write hook for failure tests | AC 8 | Not Started | sonnet | Temp file beside target, flush, rename over; failure leaves original and no temp file |
+| 2 | `BaselineStore` Load / Lookup / Compare, RED then GREEN | AC 1, 2, 3 | Not Started | sonnet | Failed Load leaves store unchanged; boundaries exactly 10% and 0.01 inclusive; NaN is MagnitudeMiss; Hard not compared; Compare exposes `recorded` |
+| 3 | `BaselineStore` Record / Serialize, RED then GREEN | AC 4, 5 | Not Started | sonnet | `Record` takes a name lookup; unknown id fails naming it; compare serialized bytes for byte-identical claims; insertion-order independence |
+| 4 | `EdgeCaseTable` loader and validator, RED then GREEN | AC 6 | Not Started | sonnet | Envelope `draoi.simrunner_edge_cases` v1 |
+| 5 | `RunReport` model and `BuildReportJson`, RED then GREEN | AC 7 | Not Started | sonnet | Fixed key order; free-form optional `sim` block; `environment` excluded from the determinism comparison |
+| 6 | CoW side: delete the empty `WeatherTestbed/BaselineStore.h/.cpp` scaffold (and both vcxprojs), add thin consumer tests in CoW over the Draoi store with weather check results; satisfy F2 plan rows 17-20 | AC 10 | Not Started | sonnet | Check layer rule: Draoi may not include CoW; `dia docs plan` rows 17-20 of weather-checks.plan.md |
+| 7 | Exhaustive pass (gap audit of AC 1-10, edge tests), observation scan, scoped verification (`dia check deps`, `dia check arch`, `dia docs precommit`) | All pass | Not Started | sonnet | No mutation checks. Observation scan expected: nothing |
+| 8 | Close-out: plan Done, `dia docs spec-done` for this spec (system spec has more features: keep system spec status), system spec Features row 2 Done; then WeatherTestbed F2 row 25 close-out | Docs updated | Not Started | haiku | |
