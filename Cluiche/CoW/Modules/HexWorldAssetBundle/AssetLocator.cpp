@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 
 namespace CoW {
@@ -123,6 +124,53 @@ bool AssetLocator::Read(const char* relPath, std::string& text) const
 {
     const ResolvedPath r = Resolve(relPath);
     return r.found && mFs.Read(r.path, text);
+}
+
+void AssetLocator::List(const char* relFolder, const char* extension, AssetList& out) const
+{
+    out.clear();
+    std::string folder;
+    if (!Contain(relFolder ? (std::string(relFolder) + "/x").c_str() : nullptr, folder)) return;
+    folder.resize(folder.size() - 2);                                        // drop the "/x" probe
+    const std::string ext = extension ? extension : "";
+
+    auto collect = [&](const std::string& root, AssetOrigin origin, std::map<std::string, AssetListEntry>& into)
+    {
+        const std::string dir = root + "/" + folder;
+        for (const std::string& name : mFs.List(dir))
+        {
+            if (name.size() <= ext.size() || name.compare(name.size() - ext.size(), ext.size(), ext) != 0) continue;
+            AssetListEntry e;
+            e.id = name.substr(0, name.size() - ext.size());
+            e.origin = origin;
+            e.path = dir + "/" + name;
+            into[e.id] = std::move(e);
+        }
+    };
+
+    std::map<std::string, AssetListEntry> src, dep;
+    if (HasSource()) collect(mSourceRoot + "/Global", AssetOrigin::Source, src);
+    collect(mWorldRoot, AssetOrigin::Deployed, dep);
+
+    for (auto& kv : src)
+    {
+        auto d = dep.find(kv.first);
+        if (d != dep.end())
+        {
+            std::uint64_t a = 0, b = 0;
+            if (mFs.Size(kv.second.path, a) && mFs.Size(d->second.path, b) && a != b)
+            {
+                const std::string line = "WAS: '" + folder + "/" + kv.second.path.substr(kv.second.path.find_last_of('/') + 1) +
+                    "' differs between source and deployed trees; using the source copy";
+                DIA_LOG_INFO("WAS", "%s", line.c_str());
+                if (mInfoSink) mInfoSink(line);
+            }
+            dep.erase(d);
+        }
+    }
+    for (auto& kv : src) out.push_back(std::move(kv.second));
+    for (auto& kv : dep) out.push_back(std::move(kv.second));
+    std::sort(out.begin(), out.end(), [](const AssetListEntry& l, const AssetListEntry& r) { return l.id < r.id; });
 }
 
 } // namespace CoW

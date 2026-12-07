@@ -1057,5 +1057,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorResolve.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorList.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

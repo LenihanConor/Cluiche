@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,14 @@ struct ResolvedPath
     bool found = false;
 };
 
+struct AssetListEntry
+{
+    std::string id;                           // file name minus the listed extension
+    AssetOrigin origin = AssetOrigin::Deployed;
+    std::string path;                         // full path of the winning copy
+};
+using AssetList = std::vector<AssetListEntry>;
+
 // Resolves world asset paths (relative to Global/) across an optional dev `source` root and the required
 // deployed `world` root. Every entry point first runs the containment check; a rejected path opens nothing.
 // Resolve / Read / List (deploy-and-aliases rows 4-5) are added below the containment section.
@@ -63,6 +72,15 @@ public:
     bool Exists(const char* relPath) const { return Resolve(relPath).found; }
     bool Read(const char* relPath, std::string& text) const;
 
+    // Union of <source>/Global/<relFolder> and <world>/<relFolder> by id (file name minus extension; the file
+    // name must end with `extension` and leave a non-empty id). Source wins (origin Source); sorted by id.
+    // Replaces `out`. When both trees hold the same file with different byte sizes, one Info line on channel
+    // WAS says the source copy is used (also passed to the info sink, if set).
+    void List(const char* relFolder, const char* extension, AssetList& out) const;
+
+    // Test hook: receives every Info line this locator emits (in addition to DIA_LOG_INFO).
+    void SetInfoSink(std::function<void(const std::string&)> sink) { mInfoSink = std::move(sink); }
+
 private:
     // Normalises; on rejection logs a Warning on channel WAS and returns false.
     bool Contain(const char* relPath, std::string& normalised) const;
@@ -70,6 +88,7 @@ private:
     IAssetFileSystem& mFs;
     std::string mSourceRoot;
     std::string mWorldRoot;
+    std::function<void(const std::string&)> mInfoSink;
 };
 
 } // namespace CoW
