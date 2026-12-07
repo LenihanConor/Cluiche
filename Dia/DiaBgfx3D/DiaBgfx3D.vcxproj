@@ -37,6 +37,7 @@
     <ClInclude Include="SpriteInstanceRenderer.h" />
     <ClInclude Include="SpriteAtlas.h" />
     <ClInclude Include="SpriteMath.h" />
+    <ClInclude Include="SpriteStyleLimits.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -54,6 +55,7 @@
     <ClCompile Include="SpriteInstanceRenderer.cpp" />
     <ClCompile Include="SpriteAtlas.cpp" />
     <ClCompile Include="SpriteMath.cpp" />
+    <ClCompile Include="SpriteStyleLimits.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

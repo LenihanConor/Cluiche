@@ -1,0 +1,15 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.bgfx3d.sprite_style",
+  "entries": [
+    { "key": "inkColourR", "kind": "parameter", "label": "Ink red", "description": "Red channel of SpriteStyle::inkColour (RGBA8 word, bits 0-7): the colour mixed in where the mask is black.", "type": "int", "min": 0, "max": 255, "default": 42 },
+    { "key": "inkColourG", "kind": "parameter", "label": "Ink green", "description": "Green channel of SpriteStyle::inkColour (bits 8-15).", "type": "int", "min": 0, "max": 255, "default": 36 },
+    { "key": "inkColourB", "kind": "parameter", "label": "Ink blue", "description": "Blue channel of SpriteStyle::inkColour (bits 16-23).", "type": "int", "min": 0, "max": 255, "default": 32 },
+    { "key": "inkColourA", "kind": "parameter", "label": "Ink alpha", "description": "Alpha channel of SpriteStyle::inkColour (bits 24-31).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "alpha", "kind": "parameter", "label": "Alpha", "description": "Multiplies texel alpha on the translucent layer.", "type": "float", "min": 0.0, "max": 1.0, "default": 1.0 },
+    { "key": "uprightBlend", "kind": "parameter", "label": "Upright blend", "description": "Billboard up vector: 0 follows the camera up, 1 is world up.", "type": "float", "min": 0.0, "max": 1.0, "default": 0.35 },
+    { "key": "cutoff", "kind": "parameter", "label": "Cutout threshold", "description": "Cutout layer: a fragment is discarded when texel alpha is below this.", "type": "float", "min": 0.0, "max": 1.0, "default": 0.5 },
+    { "key": "groundDepthBias", "kind": "parameter", "label": "Ground depth bias", "description": "World units a groundAligned sprite is pulled toward the camera so gentle slopes do not hide it.", "type": "float", "min": 0.0, "max": 2.0, "default": 0.05 }
+  ]
+}

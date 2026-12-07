@@ -1181,6 +1181,7 @@
     <ClCompile Include="DiaBgfx3D\TestSpriteAtlas.cpp" />
     <ClCompile Include="DiaBgfx3D\TestSpriteMath.cpp" />
     <ClCompile Include="DiaBgfx3D\TestSpriteDraw.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteStyle.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

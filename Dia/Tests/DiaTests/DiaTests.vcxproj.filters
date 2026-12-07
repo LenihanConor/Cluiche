@@ -2751,5 +2751,8 @@
     <ClCompile Include="DiaBgfx3D\TestSpriteDraw.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestSpriteStyle.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

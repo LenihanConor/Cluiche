@@ -29,6 +29,7 @@
       <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="SpriteMath.h" />
+    <ClInclude Include="SpriteStyleLimits.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -57,6 +58,7 @@
       <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="SpriteMath.cpp" />
+    <ClCompile Include="SpriteStyleLimits.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

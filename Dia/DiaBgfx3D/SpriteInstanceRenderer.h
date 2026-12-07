@@ -191,6 +191,12 @@ namespace Dia
             uint32_t LastDrawCalls() const { return mCounters.drawCalls; }
             uint32_t LastInstancesDrawn() const { return mCounters.instancesDrawn; }
 
+            // Draw clamps style and sway into their sidecar ranges (SpriteStyleLimits.h; NaN becomes the
+            // default) and logs one warning per field set until the values are back in range. These count
+            // those warnings, so a stuck out-of-range value shows as 1, not one per frame.
+            uint32_t StyleClampWarnings() const { return mStyleClampWarnings; }
+            uint32_t SwayClampWarnings() const { return mSwayClampWarnings; }
+
         private:
             InstanceBuffer&       Buffer(SpriteLayer layer)       { return mBuffers[static_cast<uint32_t>(layer)]; }
             const InstanceBuffer& Buffer(SpriteLayer layer) const { return mBuffers[static_cast<uint32_t>(layer)]; }
@@ -203,6 +209,8 @@ namespace Dia
             bool           mWarnedBadIndex[kSpriteLayerCount] = {};
             bool           mWarnedNoView[kSpriteLayerCount] = {};
             bool           mWarnedBadDynIndex[kSpriteLayerCount] = {};
+            bool           mStyleOutOfRange = false, mSwayOutOfRange = false;   // latches: warn once per excursion
+            uint32_t       mStyleClampWarnings = 0, mSwayClampWarnings = 0;
             DrawCounters   mCounters;
 
             uint32_t mPaletteTable[kMaxPaletteEntries * 3] = {};

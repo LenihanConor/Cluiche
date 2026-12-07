@@ -1,6 +1,7 @@
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 
 #include "DiaBgfx3D/RenderPipeline.h"
+#include "DiaBgfx3D/SpriteStyleLimits.h"
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Matrix/Matrix44.h>
@@ -321,10 +322,40 @@ namespace Dia
         }
 
         void SpriteInstanceRenderer::Draw(const SpriteDrawViews& views, const Dia::Graphics3D::Camera3D& camera,
-                                          const SpriteAtlas& atlas, const SpriteStyle& style, float timeSeconds,
-                                          const SwayParams* sway)
+                                          const SpriteAtlas& atlas, const SpriteStyle& styleIn, float timeSeconds,
+                                          const SwayParams* swayIn)
         {
             mCounters.Reset();
+
+            // Sidecar ranges: clamp copies, warn once per excursion (the latch resets when back in range).
+            SpriteStyle style = styleIn;
+            const uint32_t styleClamped = ClampSpriteStyle(style);
+            if (styleClamped != 0 && !mStyleOutOfRange)
+            {
+                ++mStyleClampWarnings;
+                DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer::Draw: %u SpriteStyle field(s) outside the sidecar range; clamped", styleClamped);
+            }
+            mStyleOutOfRange = styleClamped != 0;
+
+            SwayParams swayClamped;
+            const SwayParams* sway = nullptr;
+            if (swayIn != nullptr)
+            {
+                swayClamped = *swayIn;
+                const uint32_t n = ClampSwayParams(swayClamped);
+                if (n != 0 && !mSwayOutOfRange)
+                {
+                    ++mSwayClampWarnings;
+                    DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer::Draw: %u SwayParams field(s) outside the sidecar range; clamped", n);
+                }
+                mSwayOutOfRange = n != 0;
+                sway = &swayClamped;
+            }
+            else
+            {
+                mSwayOutOfRange = false;
+            }
+
             if (!mGpuReady || !atlas.IsValid())
             {
                 EndFrame();
