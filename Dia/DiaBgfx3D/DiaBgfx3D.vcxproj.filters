@@ -28,6 +28,7 @@
     <ClInclude Include="SpriteAtlas.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <ClInclude Include="SpriteMath.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -55,6 +56,7 @@
     <ClCompile Include="SpriteAtlas.cpp">
       <Filter>Source</Filter>
     </ClCompile>
+    <ClCompile Include="SpriteMath.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

@@ -1,0 +1,58 @@
+////////////////////////////////////////////////////////////////////////////////
+// Filename: SpriteMath.h
+//
+// CPU reference of the Instanced Sprites shader maths (Shaders/3d/vs_sprite_instanced.sc,
+// fs_sprite_cutout.sc, fs_sprite_translucent.sc). Unit-tested twin: it verifies the maths and
+// the instance-record lane packing, NOT the shader text. Keep both in step.
+// No bgfx types (RB-006); no STL (PD-004).
+////////////////////////////////////////////////////////////////////////////////
+#pragma once
+
+#include <DiaBgfx3D/SpriteInstance.h>
+
+#include <cstdint>
+
+namespace Dia
+{
+    namespace Bgfx3D
+    {
+        struct SpriteVec3 { float x = 0.0f, y = 0.0f, z = 0.0f; };
+        struct SpriteRgba { float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f; };
+        // One bgfx instance-data lane (vec4 i_dataN): 16 bytes, stored as raw 32-bit words.
+        struct SpriteLane { uint32_t w[4]; };
+
+        struct SpriteBillboardAxes { SpriteVec3 right; SpriteVec3 up; };
+
+        // right = cameraRight; up = normalize(mix(cameraUp, worldUp, uprightBlend)).
+        SpriteBillboardAxes BillboardAxes(const SpriteVec3& cameraRight, const SpriteVec3& cameraUp,
+                                          const SpriteVec3& worldUp, float uprightBlend);
+
+        // foot + right*((qx + swayX)*scale) + up*(qy*scale); qx in [-0.5,0.5], qy in [0,1].
+        SpriteVec3 BillboardCorner(const SpriteVec3& foot, float scale, const SpriteBillboardAxes& axes,
+                                   float quadX, float quadY, float swayX);
+
+        // sin(time*freq + phaseSeed*phaseScale) * (baseAmp + gust*gustAmp) * y^falloffPower; 0 when rigid.
+        float SwayOffset(float time, float swayFreq, float phaseSeed, float swayPhaseScale,
+                         float baseAmp, float gust, float gustAmp, float y, float falloffPower, bool rigid);
+
+        // m = mask.rgb; ink = clamp(1-(r+g+b),0,1); colour = p*r + s*g + a*b; final = mix(colour, inkColour, ink); alpha = mask.a.
+        SpriteRgba DecodePalette(const SpriteRgba& maskRgba, const SpriteRgba& primary, const SpriteRgba& secondary,
+                                 const SpriteRgba& accent, const SpriteRgba& inkColour);
+
+        // Cutout keeps the fragment when alpha >= cutoff.
+        bool CutoutPasses(float alpha, float cutoff);
+
+        // Lane word 0 of i_data1 = atlasIndex (low 16) | flags (high 16).
+        uint32_t PackAtlasIndexFlags(uint16_t atlasIndex, uint16_t flags);
+        uint16_t UnpackAtlasIndex(uint32_t word);
+        uint16_t UnpackFlags(uint32_t word);
+        // RGBA8 word: r = bits 0-7, g = 8-15, b = 16-23, a = 24-31; result 0..1.
+        SpriteRgba UnpackRgba8(uint32_t word);
+
+        // Instance record -> three vec4 lanes exactly as the GPU receives them:
+        //  lane0 = (x, y, z, scale)  lane1 = (atlasIndex|flags<<16, phaseSeed, primary, secondary)
+        //  lane2 = (accent, reserved0, reserved1, reserved2)
+        void PackInstanceLanes(const SpriteInstance& inst, SpriteLane outLanes[3]);
+        void UnpackInstanceLanes(const SpriteLane lanes[3], SpriteInstance& outInst);
+    } // namespace Bgfx3D
+} // namespace Dia
