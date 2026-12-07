@@ -1,4 +1,6 @@
 #pragma once
+#include <DraoiHexWorldSimRunner/AtomicWrite.h>
+
 #include <string>
 
 namespace CoW {
@@ -11,8 +13,40 @@ bool IsValidSaveId(const std::string& id);
 // Returns false (outPath untouched) for an invalid id, unknown kind or empty root.
 bool BuildSaveTargetPath(const std::string& sourceRoot, const std::string& kind, const std::string& id, std::string& outPath);
 
+// What the catalogue says about the record for an id (supplied by the caller; CatalogueFile arrives later).
+enum class CatalogueOwnership
+{
+    NoRecord,      // no record for this id
+    GameOwned,     // record has author "game"
+    HandAuthored   // record exists with no author: never overwritten
+};
+
+struct SaveResult
+{
+    bool ok = false;
+    std::string error;
+    std::string path;        // target path (set once resolved)
+    bool createdNew = false; // file did not exist before
+    bool overwritten = false;
+};
+
+inline constexpr const char* kMissingSourceMessage = "saving needs a dev launch (`dia launch`): the `source` alias is missing";
+
+// Writes world asset files under <source>/Global/. Every refusal writes nothing.
 class SourceWriter
 {
+public:
+    // sourceRoot empty = `source` alias missing. hooks (test-only failure injection) must outlive the writer.
+    explicit SourceWriter(std::string sourceRoot, const Draoi::HexWorld::SimRunner::AtomicWriteHooks* hooks = nullptr);
+
+    bool HasSource() const { return !mSourceRoot.empty(); }
+
+    SaveResult Write(const std::string& kind, const std::string& id, const std::string& text, bool overwrite,
+                     CatalogueOwnership ownership);
+
+private:
+    std::string mSourceRoot;
+    const Draoi::HexWorld::SimRunner::AtomicWriteHooks* mHooks;
 };
 
 } // namespace CoW

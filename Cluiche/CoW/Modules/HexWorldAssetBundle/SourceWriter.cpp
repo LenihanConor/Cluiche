@@ -1,6 +1,10 @@
 #include "SourceWriter.h"
 #include "WorldAssetKinds.h"
 
+#include <filesystem>
+#include <utility>
+#include <system_error>
+
 namespace CoW {
 
 bool IsValidSaveId(const std::string& id)
@@ -32,6 +36,67 @@ bool BuildSaveTargetPath(const std::string& sourceRoot, const std::string& kind,
 
     outPath = root + "/" + Kinds::kGlobalPrefix + row->folder + id + row->match;
     return true;
+}
+
+SourceWriter::SourceWriter(std::string sourceRoot, const Draoi::HexWorld::SimRunner::AtomicWriteHooks* hooks)
+    : mSourceRoot(std::move(sourceRoot)), mHooks(hooks)
+{
+}
+
+SaveResult SourceWriter::Write(const std::string& kind, const std::string& id, const std::string& text, bool overwrite,
+                               CatalogueOwnership ownership)
+{
+    namespace fs = std::filesystem;
+    SaveResult r;
+    if (mSourceRoot.empty())
+    {
+        r.error = kMissingSourceMessage;
+        return r;
+    }
+    if (!IsValidSaveId(id))
+    {
+        r.error = "invalid id `" + id + "`: use 1 to 48 characters of a-z 0-9 _";
+        return r;
+    }
+    std::string path;
+    if (!BuildSaveTargetPath(mSourceRoot, kind, id, path))
+    {
+        r.error = "unknown save kind `" + kind + "`";
+        return r;
+    }
+    r.path = path;
+
+    if (ownership == CatalogueOwnership::HandAuthored)
+    {
+        r.error = "the catalogue record for `" + id + "` is hand-authored and is never overwritten";
+        return r;
+    }
+
+    std::error_code ec;
+    const bool existed = fs::exists(fs::path(path), ec);
+    if (existed && !overwrite)
+    {
+        r.error = "`" + path + "` already exists (pass overwrite to replace it)";
+        return r;
+    }
+
+    fs::create_directories(fs::path(path).parent_path(), ec);
+    if (ec)
+    {
+        r.error = "cannot create folder for `" + path + "`: " + ec.message();
+        return r;
+    }
+
+    Draoi::HexWorld::SimRunner::AtomicWriteError err;
+    if (!Draoi::HexWorld::SimRunner::AtomicWrite(path.c_str(), text.data(), text.size(), err, mHooks))
+    {
+        r.error = err.message.AsCStr();
+        return r;
+    }
+    r.ok = true;
+    r.createdNew = !existed;
+    r.overwritten = existed;
+    return r;
 }
 
 } // namespace CoW
