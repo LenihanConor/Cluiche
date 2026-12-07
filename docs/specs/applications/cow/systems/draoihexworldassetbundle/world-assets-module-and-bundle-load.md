@@ -224,6 +224,6 @@ _None remaining._ Resolved: the load-order amendment (parameters before terrain,
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Needs Feature 1; the `world` alias comes from Feature 4.
+`Done` (2026-12-07). Plan: @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.plan.md. `cow.world.bundle.describe` and `BundleDescription` deferred (parent ODQ 5, plan row 7 Skipped). Needs Feature 1; the `world` alias comes from Feature 4.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
