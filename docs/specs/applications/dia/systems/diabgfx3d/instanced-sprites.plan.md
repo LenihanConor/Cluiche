@@ -11,7 +11,7 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 | 3 | Shaders: billboard, palette decode, sway; cook entries | RED-GREEN: AC 5, 6, 7, 10 | Done | sonnet | 11 tests; 32 pass (2 shards); cooked dx11/dx12/vulkan; deps+arch clean. Shader text is cook-only (CPU reference SpriteMath tested); pixel check comes with task 4. Lane unpack uses floatBitsToUint; fallback if GPU fetch flushes denormals = uint16 vertex lane (renderer-side) |
 | 4 | Renderer: cutout and translucent layers, depth state | RED-GREEN: AC 8, 9 | Done | sonnet | 8 SpriteDraw tests; 113 unit pass (2 shards); render_target3d E2E 14/14 on dx11 (AC 5,6,8,9,10 pixel-checked; AC 7 CPU reference only; dx12/vulkan not run; warn-once log not asserted). floatBitsToUint lane unpack works on dx11. Decal/cutout/particles/translucent views now routed to scene target. Pass-identity E2E tests now exclude the bottom status-bar rows (live frame counter) |
 | 5 | Dynamic instances (transient buffer) | AC 3, 11 | Done | sonnet | 4 new SpriteDraw tests; 33 pass (2 shards, scoped); SubmitDynamic before Draw, Draw ends frame; <=2 draws/layer; GPU path compile-only |
-| 6 | Gust texture binding | AC 10 | Pending | sonnet |  |
+| 6 | Gust texture binding | AC 10 | Done | sonnet | 4 SpriteInstanceGust tests; 24/shard pass; dx11/dx12/vulkan cooked; gust sampled at foot (x,z) (world up is y); no GPU pixel check |
 | 8 | Palette table (`usePaletteTable`, `SetPaletteTable`) | AC 14, 15 | Pending | sonnet |  |
 | 10 | `SwayParams` split from `SpriteStyle`; no sway cost without it | AC 10, 16 re-run | Pending | sonnet |  |
 | 12 | Draw into named pipeline layers (cutout, translucent, decal) from Feature F | AC 8, 9 | Pending | sonnet | F Done |
