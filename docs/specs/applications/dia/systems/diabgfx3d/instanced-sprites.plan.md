@@ -5,7 +5,7 @@ Task order (dependency order, not spec numbering): 11, 1, 2, 3, 4, 5, 6, 8, 10, 
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 11 | Shared `InstanceBuffer` helper (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) | RED-GREEN: AC 2, 3, 11 (CPU-side limits/counters) | Pending | sonnet | first; C and G reuse it |
+| 11 | Shared `InstanceBuffer` helper (static vertex buffer, transient `allocInstanceDataBuffer`, limits, draw counters) | RED-GREEN: AC 2, 3, 11 (CPU-side limits/counters) | Done | sonnet | 14 tests; 62 pass (2 shards); deps+arch clean. FINDING: bgfx instance stride must be a multiple of 16, so 36 B SpriteInstance does not fit; GPU paths compile-only |
 | 1 | `SpriteInstance`, layouts, limits, static buffer (on `InstanceBuffer`) | RED-GREEN: AC 1, 2 | Pending | sonnet |  |
 | 2 | `SpriteAtlas` load + mip chain | RED-GREEN: AC 4, 12 | Pending | sonnet |  |
 | 3 | Shaders: billboard, palette decode, sway; cook entries | RED-GREEN: AC 5, 6, 7, 10 | Pending | sonnet | GPU: E2E vs capture |

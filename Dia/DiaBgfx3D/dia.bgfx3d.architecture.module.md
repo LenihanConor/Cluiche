@@ -35,6 +35,7 @@ responsibilities:
   - Run the enabled post passes (PostPassRunner, ping-pong targets, views 14-21) over the scene target before the present; RenderPipeline::BuildPostPlan is the pure step plan, SetPassEnabled/IsPassEnabled toggle passes at runtime; cooked programs: post/composite (scene colour x exposure; 1.0 = identity)
   - Pass parameters: the file declares `paramSets` and a pass's `params` must name one (undeclared fails the load). Plain structs (PostCompositeParams) carry the values; DiaBgfx3D has no DiaAttribute dependency, so the application binds its ParameterFile/AttributeSet through ParamBinding and pushes the struct with RenderPipeline::SetPassParams every frame (uploaded as uniform u_postParams, effective next frame, no reload)
   - Live reload: RenderPipelineReloader (DiaCore FileWatcher) re-runs the all-or-nothing LoadFromFile when the pipeline file changes; Canvas3D::WatchRenderPipelineFile starts it and SubmitScenePresent polls it; a bad edit keeps the previous pipeline and a reload recreates no GPU targets
+  - Shared instance-data helper (InstanceBuffer) for hardware instancing, used by Instanced Sprites, Particles and Instanced Meshes: a pure CPU part (ValidateInstanceSubmit, IsValidInstanceStride, BuildInstanceDrawPlan: at most 2 draws per group, DrawCounters) plus a thin bgfx part (one static vertex buffer kept on a rejected replace, per-frame transient buffer via allocInstanceDataBuffer that logs once per frame and skips instead of asserting); cap kMaxInstances = 65536; stride fixed per buffer and a multiple of 16 (bgfx rule)
   - Forward frame submission events to scene targets for readback coordination
   - Publish observability metrics: render-target byte size (bgfx.rt_bytes), dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame), and post passes per frame (bgfx.pipeline_passes)
   - Log channel: `BGFX`; profile scope per pass execution (bgfx.post_pass); observability codified in AC 8 (Feature F, Render Pipeline)
@@ -57,6 +58,7 @@ public_api:
     - Dia/DiaBgfx3D/RenderPipeline.h
     - Dia/DiaBgfx3D/PostPassRunner.h
     - Dia/DiaBgfx3D/RenderPipelineReloader.h
+    - Dia/DiaBgfx3D/InstanceBuffer.h
   namespaces:
     - Dia::Bgfx3D
   entry_points:
@@ -70,6 +72,9 @@ public_api:
     - RenderPipeline
     - PostPassRunner
     - RenderPipelineReloader
+    - InstanceBuffer
+    - InstanceDrawPlan
+    - DrawCounters
     - PostCompositeParams
     - PostPlan
     - BuildScenePresentViewRemap
