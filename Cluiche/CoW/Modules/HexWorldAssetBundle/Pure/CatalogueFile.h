@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "../SourceWriter.h"
+
 namespace CoW {
 
 // Minimal JSON document for the asset catalogue. Numbers keep their source text (integers stay exact).
@@ -24,6 +26,22 @@ struct CatalogueValue
     static CatalogueValue MakeObject();
 };
 
+// What a save wants recorded for one asset. Game records only; the shape is fixed by Upsert.
+struct CatalogueRecordSpec
+{
+    std::string id;                     // already formed, e.g. MakeRecordId("cow.weather_params", "lush")
+    std::string type;                   // format id
+    std::string sourcePath;             // "Global/<folder>/<file>"
+    std::string displayName;            // written only when non-empty
+    std::vector<std::string> contains;  // bundle: part record ids -> {target, type:"contains"} references
+    bool hasValidated = false;          // baked world: write "validated"
+    bool validated = false;
+    std::string terrainHash;            // baked world: written as a string when non-empty
+};
+
+// "cow.weather_params" + "lush" -> "cow.weather_params_lush" (formatId + "_" + assetId; one dot).
+std::string MakeRecordId(const std::string& formatId, const std::string& assetId);
+
 // Reader/writer reproducing Python json.dumps(indent=4, sort_keys=True, ensure_ascii=True), with the
 // remembered line ending and final-newline flag. A new document defaults to LF + final newline.
 class CatalogueFile
@@ -34,6 +52,13 @@ public:
     // Returns false (and fills error) on malformed input; the document is left unchanged.
     bool Parse(const std::string& text, std::string* error = nullptr);
     std::string Write() const;
+
+    // NoRecord / GameOwned (author "game") / HandAuthored (record without author: never changed).
+    CatalogueOwnership Ownership(const std::string& id) const;
+
+    // Adds a missing record (appended), replaces a game-owned one in place, refuses a hand-authored one
+    // (returns false, error names the record id). Idempotent.
+    bool Upsert(const CatalogueRecordSpec& spec, std::string* error = nullptr);
 
     CatalogueValue& Root() { return mRoot; }
     const CatalogueValue& Root() const { return mRoot; }

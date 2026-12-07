@@ -337,6 +337,92 @@ void WriteValue(std::string& out, const CatalogueValue& v, int indent, const std
 
 } // namespace
 
+std::string MakeRecordId(const std::string& formatId, const std::string& assetId)
+{
+    return formatId + "_" + assetId;
+}
+
+namespace {
+
+CatalogueValue Str(const std::string& s) { return CatalogueValue::MakeString(s); }
+
+CatalogueValue BuildRecord(const CatalogueRecordSpec& s)
+{
+    CatalogueValue r = CatalogueValue::MakeObject();
+    r.members["author"] = Str("game");
+    r.members["content_hash"] = CatalogueValue::MakeInt(0);
+    r.members["id"] = Str(s.id);
+    CatalogueValue refs = CatalogueValue::MakeArray();
+    for (const std::string& target : s.contains)
+    {
+        CatalogueValue ref = CatalogueValue::MakeObject();
+        ref.members["target"] = Str(target);
+        ref.members["type"] = Str("contains");
+        refs.items.push_back(std::move(ref));
+    }
+    r.members["references"] = std::move(refs);
+    r.members["scope"] = Str("global");
+    r.members["source_path"] = Str(s.sourcePath);
+    r.members["stage_name"] = Str("");
+    r.members["status"] = Str("active");
+    CatalogueValue tags = CatalogueValue::MakeArray();
+    tags.items.push_back(Str("world"));
+    r.members["tags"] = std::move(tags);
+    r.members["type"] = Str(s.type);
+    if (!s.displayName.empty()) r.members["display_name"] = Str(s.displayName);
+    if (s.hasValidated)
+    {
+        CatalogueValue b; b.kind = CatalogueValue::Kind::Bool; b.boolValue = s.validated;
+        r.members["validated"] = b;
+    }
+    if (!s.terrainHash.empty()) r.members["terrain_hash"] = Str(s.terrainHash);
+    return r;
+}
+
+} // namespace
+
+CatalogueOwnership CatalogueFile::Ownership(const std::string& id) const
+{
+    const auto assets = mRoot.members.find("assets");
+    if (assets == mRoot.members.end() || assets->second.kind != CatalogueValue::Kind::Array)
+        return CatalogueOwnership::NoRecord;
+    for (const CatalogueValue& rec : assets->second.items)
+    {
+        if (rec.kind != CatalogueValue::Kind::Object) continue;
+        const auto idIt = rec.members.find("id");
+        if (idIt == rec.members.end() || idIt->second.text != id) continue;
+        const auto author = rec.members.find("author");
+        if (author != rec.members.end() && author->second.kind == CatalogueValue::Kind::String && author->second.text == "game")
+            return CatalogueOwnership::GameOwned;
+        return CatalogueOwnership::HandAuthored;
+    }
+    return CatalogueOwnership::NoRecord;
+}
+
+bool CatalogueFile::Upsert(const CatalogueRecordSpec& spec, std::string* error)
+{
+    if (Ownership(spec.id) == CatalogueOwnership::HandAuthored)
+    {
+        if (error) *error = "catalogue record '" + spec.id + "' is hand-authored and is never changed";
+        return false;
+    }
+    CatalogueValue& assets = mRoot.members["assets"];
+    if (assets.kind != CatalogueValue::Kind::Array) assets = CatalogueValue::MakeArray();
+    CatalogueValue record = BuildRecord(spec);
+    for (CatalogueValue& rec : assets.items)
+    {
+        if (rec.kind != CatalogueValue::Kind::Object) continue;
+        const auto idIt = rec.members.find("id");
+        if (idIt != rec.members.end() && idIt->second.text == spec.id)
+        {
+            rec = std::move(record);
+            return true;
+        }
+    }
+    assets.items.push_back(std::move(record));
+    return true;
+}
+
 bool CatalogueFile::Parse(const std::string& text, std::string* error)
 {
     CatalogueValue root;
