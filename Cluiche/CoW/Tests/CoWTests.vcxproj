@@ -192,7 +192,6 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\ManagerFakes.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BakedWorlds.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.h" />
-    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h" />
     <ClInclude Include="..\Shared\HexWorldAssetBundle\IHexWorldAssetBundleApi.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.h" />
@@ -200,6 +199,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\HexWorldAssetBundleMetrics.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\BundleBusEventSink.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.h" />
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -473,7 +473,6 @@
     <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\BakedWorlds.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.cpp" />
-    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldPackCommands.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp" />
@@ -494,6 +493,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestCatalogueFormatIdTypes.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorModuleWiring.cpp" />
     <ClCompile Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorLoaderIntegration.cpp" />
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

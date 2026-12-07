@@ -12,8 +12,9 @@
 
 namespace CoW {
 
-inline constexpr const char* kBundleFolder = "Global/Worlds";
-inline constexpr const char* kBundleExtension = ".cowworld";
+// The "world bundle" row of the kind table.
+inline const HexWorldAssetBundle::AssetKind& BundleKind() { return *HexWorldAssetBundle::FindKindByName("world bundle"); }
+inline std::string BundleFolder() { return HexWorldAssetBundle::RootRelativeFolder(BundleKind()); }
 inline constexpr const char* kSavingNeedsDevLaunch = "saving needs a dev launch";
 inline constexpr const char* kBundleIsLoading = "a bundle is loading";
 
@@ -26,8 +27,8 @@ struct WorldBundleCommandSeams
     Draoi::HexWorld::AssetBundle::IBundleFileSource* files = nullptr;
     Draoi::HexWorld::AssetBundle::ParticipantRegistry* registry = nullptr;
     Draoi::HexWorld::AssetBundle::PartKinds kinds;
-    std::string bundleFolder = kBundleFolder;
-    std::string bakedFolder = kBakedWorldFolder;
+    std::string bundleFolder = BundleFolder();
+    std::string bakedFolder = BakedWorldFolder();
     std::function<std::string()> stageName;                 // current stage, for the session hint
     std::function<bool(const char* part)> isStale;          // optional: "weather" | "ecology" | "hydro" | "startState"
     BundleLogSink log;

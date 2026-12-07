@@ -1,15 +1,22 @@
 #pragma once
 #include <Modules/HexWorldAssetBundle/BundleLoader.h>
+#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
 
 #include <string>
 
 namespace CoW {
 
-// Where start states live and what their envelope says.
-// TODO(F4 row 12): replaced by the AssetLocator kind table
-inline constexpr const char* kStartStateFolder = "Global/Ecology/StartStates";
-inline constexpr const char* kStartStateExtension = ".ecostate.json";
-inline constexpr const char* kStartStateFormat = "cow.ecology_start";
+// Where start states live and what their envelope says: the "ecology start state" row of the kind table.
+inline const HexWorldAssetBundle::AssetKind& StartStateKind()
+{
+    return *HexWorldAssetBundle::FindKindByName("ecology start state");
+}
+// Root-relative path of a start state file ("Global/<folder>/<id><extension>").
+inline std::string StartStatePath(const std::string& id)
+{
+    const HexWorldAssetBundle::AssetKind& k = StartStateKind();
+    return HexWorldAssetBundle::RootRelativeFolder(k) + "/" + id + k.match;
+}
 
 // What the start-state manager needs to know about the currently loaded terrain.
 class ITerrainInfo

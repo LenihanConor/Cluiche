@@ -1,5 +1,6 @@
 #pragma once
 #include <Modules/HexWorldAssetBundle/BundleLoader.h>
+#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
 
 #include <string>
 #include <vector>
@@ -11,19 +12,22 @@ constexpr size_t kPackKindCount = 3;
 
 struct PackKindInfo
 {
-    const char* name;        // command argument and log text
-    const char* folder;      // file-source folder, no trailing slash
-    const char* extension;   // including the leading dot
-    const char* formatId;    // envelope format of the sparse pack (sidecar `for`)
+    const char* name;        // command argument, log text and the kind-table system name
 };
 
-// One named constants block for pack folders, extensions and format ids.
-// TODO(F4 row 12): replaced by the AssetLocator kind table
+// Pack kind names only: the folder, extension and envelope format id of each pack kind come from the single
+// kind table (WorldAssetKinds.h), looked up through PackKindRow.
 inline constexpr PackKindInfo kPackKindTable[kPackKindCount] = {
-    { "weather", "Global/Weather/Packs",   ".weather.json", "cow.weather_params" },
-    { "ecology", "Global/Ecology/Packs",   ".ecology.json", "cow.ecology_params" },
-    { "hydro",   "Global/Hydrology/Packs", ".hydro.json",   "cow.hydro_params"   },
+    { "weather" },
+    { "ecology" },
+    { "hydro"   },
 };
+
+// The kind-table row of a pack kind (folder under Global/, extension, format id). Never null for a valid kind.
+inline const HexWorldAssetBundle::AssetKind& PackKindRow(PackKind kind)
+{
+    return *HexWorldAssetBundle::FindPackKindBySystem(kPackKindTable[static_cast<size_t>(kind)].name);
+}
 
 struct PackListEntry
 {

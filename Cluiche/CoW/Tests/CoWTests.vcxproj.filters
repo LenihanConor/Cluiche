@@ -208,9 +208,6 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.h">
       <Filter>CoW</Filter>
     </ClInclude>
-    <ClInclude Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
       <Filter>CoW</Filter>
     </ClInclude>
@@ -230,6 +227,9 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
     <ClInclude Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.h">
       <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>
@@ -1018,9 +1018,6 @@
     <ClCompile Include="..\Modules\HexWorldAssetBundle\WorldBundleCommands.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="..\Modules\HexWorldAssetBundle\RealBundleFileSource.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -1079,6 +1076,12 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="..\Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorLoaderIntegration.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
 </ItemGroup>

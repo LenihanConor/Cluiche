@@ -305,7 +305,7 @@
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.cpp">
-      <Filter>ModulesHexWorldAssetBundle</Filter>
+      <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\BundleModuleConfig.cpp">
       <Filter>HexWorldAssetBundle</Filter>
@@ -337,9 +337,6 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldBundleCommands.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
-    <ClCompile Include="Modules\HexWorldAssetBundle\RealBundleFileSource.cpp">
-      <Filter>CoW</Filter>
-    </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleApi.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
@@ -360,6 +357,9 @@
     </ClCompile>
     <ClCompile Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.cpp">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.cpp">
+      <Filter>CoW</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -679,7 +679,7 @@
       <Filter>Shared\Weather\WeatherTestbed\Testing</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\HexWorldAssetBundleModule.h">
-      <Filter>ModulesHexWorldAssetBundle</Filter>
+      <Filter>CoW</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\BundleModuleConfig.h">
       <Filter>HexWorldAssetBundle</Filter>
@@ -729,9 +729,6 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\WorldBundleCommands.h">
       <Filter>CoW</Filter>
     </ClInclude>
-    <ClInclude Include="Modules\HexWorldAssetBundle\RealBundleFileSource.h">
-      <Filter>CoW</Filter>
-    </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\WorldCommandRig.h">
       <Filter>CoW</Filter>
     </ClInclude>
@@ -761,6 +758,9 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\AssetLocatorWiring.h">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\LocatorBundleFileSource.h">
+      <Filter>CoW</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

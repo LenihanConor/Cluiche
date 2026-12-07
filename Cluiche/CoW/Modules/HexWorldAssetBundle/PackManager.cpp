@@ -63,8 +63,9 @@ std::vector<PackListEntry> PackManager::List(PackKind kind)
     IWorldAssetParticipant* participant = Participant(kind);
     if (!participant || !mSeams.files) return out;
 
-    const std::string ext = info.extension;
-    for (const std::string& path : mSeams.files->List(info.folder))
+    const HexWorldAssetBundle::AssetKind& row = PackKindRow(kind);
+    const std::string ext = row.match;
+    for (const std::string& path : mSeams.files->List(HexWorldAssetBundle::RootRelativeFolder(row)))
     {
         if (!EndsWith(path, ext)) continue;
         const size_t slash = path.find_last_of("/\\");
@@ -134,7 +135,8 @@ bool PackManager::Load(PackKind kind, const std::string& id, std::string& error)
         Log(BundleLogLevel::Warning, error);
         return false;
     }
-    const std::string path = std::string(info.folder) + "/" + id + info.extension;
+    const HexWorldAssetBundle::AssetKind& row = PackKindRow(kind);
+    const std::string path = HexWorldAssetBundle::RootRelativeFolder(row) + "/" + id + row.match;
     std::string text;
     Json::Value doc;
     if (!mSeams.files || !mSeams.files->Read(path, text))
@@ -167,7 +169,7 @@ bool PackManager::Clear(PackKind kind, std::string& error)
 {
     const PackKindInfo& info = kPackKindTable[static_cast<size_t>(kind)];
     Json::Value empty(Json::objectValue);
-    Dia::Attribute::WriteEnvelope(empty, info.formatId, mSeams.kinds.packVersion);
+    Dia::Attribute::WriteEnvelope(empty, PackKindRow(kind).formatId, mSeams.kinds.packVersion);
     if (!ApplyDoc(kind, empty, "defaults", error)) return false;
     mCurrent[static_cast<size_t>(kind)].clear();
     Log(BundleLogLevel::Info, std::string(info.name) + " pack cleared: defaults applied");

@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstring>
+#include <string>
 
 // Single-source table of world asset kinds (deploy-and-aliases spec, "The asset-kind table").
 // Folders are relative to Global/. A row matches either a whole fixed file name
@@ -102,5 +103,42 @@ inline const AssetKind* FindKindByPath(const char* folder, const char* fileName)
     }
     return best;
 }
+
+// ---- helpers for callers that address files root-relative (the bundle file-source seam) ----
+
+// Root-relative prefix of every world asset path ("Global/<folder>/<file>").
+inline constexpr const char* kGlobalPrefix = "Global/";
+
+// Row by its table name ("world bundle", "baked world", "ecology start state", ...). nullptr on miss.
+inline const AssetKind* FindKindByName(const char* name)
+{
+    if (!name) return nullptr;
+    for (const AssetKind& k : kWorldAssetKinds)
+        if (std::strcmp(k.name, name) == 0) return &k;
+    return nullptr;
+}
+
+// Pack row for a system name ("weather", "ecology", "hydro"): the pack row whose name starts with the system and ends in " pack". nullptr on miss.
+inline const AssetKind* FindPackKindBySystem(const char* system)
+{
+    if (!system) return nullptr;
+    const size_t n = std::strlen(system);
+    for (const AssetKind& k : kWorldAssetKinds)
+        if (k.isPack && n > 0 && std::strncmp(k.name, system, n) == 0 && std::strcmp(k.name + std::strlen(k.name) - 5, " pack") == 0)
+            return &k;                       // "weather" -> "weather pack", "hydro" -> "hydrology pack"
+    return nullptr;
+}
+
+// Folder under Global/ without the trailing slash ("Weather/Packs").
+inline std::string FolderNoSlash(const AssetKind& k)
+{
+    std::string f = k.folder;
+    while (!f.empty() && (f.back() == '/' || f.back() == '\\')) f.pop_back();
+    return f;
+}
+
+// Root-relative folder, no trailing slash ("Global/Weather/Packs").
+inline std::string RootRelativeFolder(const AssetKind& k) { return std::string(kGlobalPrefix) + FolderNoSlash(k); }
+
 
 }  // namespace CoW::HexWorldAssetBundle

@@ -30,14 +30,14 @@ bool StartStateManager::Load(const std::string& id, std::string& error)
     if (id.empty() || id.find('/') != std::string::npos || id.find('\\') != std::string::npos || id.find("..") != std::string::npos)
         return refuse("invalid start state id '" + id + "'");
 
-    const std::string path = std::string(kStartStateFolder) + "/" + id + kStartStateExtension;
+    const std::string path = StartStatePath(id);
     std::string text;
     if (!mSeams.files || !mSeams.files->Read(path, text)) return refuse("cannot read start state '" + path + "'");
     Json::Value doc;
     Json::Reader reader;
     if (!reader.parse(text, doc) || !doc.isObject()) return refuse("start state '" + path + "' is not a JSON object");
 
-    const Dia::Attribute::EnvelopeSpec spec{ Dia::Core::StringCRC(kStartStateFormat), mSeams.kinds.packVersion };
+    const Dia::Attribute::EnvelopeSpec spec{ Dia::Core::StringCRC(StartStateKind().formatId), mSeams.kinds.packVersion };
     const Dia::Attribute::EnvelopeResult env = Dia::Attribute::CheckEnvelope(doc, spec);
     if (!Dia::Attribute::EnvelopeLoads(env.status)) return refuse("start state '" + path + "': " + env.message);
 

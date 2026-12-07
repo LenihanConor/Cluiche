@@ -2,14 +2,17 @@
 #include <DraoiHexWorldAssetBundle/CheckBundle.h>
 #include <DiaCore/Json/external/json/json.h>
 
+#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
+
 #include <functional>
 #include <string>
 #include <vector>
 
 namespace CoW {
 
-// Where baked worlds live. TODO(F4 row 12): replaced by the AssetLocator kind table.
-inline constexpr const char* kBakedWorldFolder = "WorldGen/Baked";
+// The "baked world" row of the kind table (folder under Global/; the bundle file source accepts Global-relative paths).
+inline const HexWorldAssetBundle::AssetKind& BakedWorldKind() { return *HexWorldAssetBundle::FindKindByName("baked world"); }
+inline std::string BakedWorldFolder() { return HexWorldAssetBundle::FolderNoSlash(BakedWorldKind()); }
 
 // One baked terrain file. The header is read from two optional top-level fields of the file: `origin` (string, e.g.
 // "generated" or "imported") and `size` (string name or a number). A missing or mistyped field reads as "unknown".

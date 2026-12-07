@@ -9,7 +9,7 @@
 #include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
 #include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
 #include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
-#include <Modules/HexWorldAssetBundle/RealBundleFileSource.h>
+#include <Modules/HexWorldAssetBundle/LocatorBundleFileSource.h>
 #include <Modules/HexWorldAssetBundle/RealSessionFiles.h>
 #include <Modules/HexWorldAssetBundle/BundleBusEventSink.h>
 #include <Modules/HexWorldAssetBundle/BundleHealthReporter.h>
@@ -50,7 +50,7 @@ private:
     ParticipantWiring mWiring;
 
     // Owned in DoStart, released in DoStop. Terrain seams stay null-object until the terrain participant (F6) lands.
-    RealBundleFileSource mFiles;
+    LocatorBundleFileSource mFiles;
     RealSessionFiles mSessionFiles;
     std::unique_ptr<ITerrainLoadSignal> mTerrainSignal;
     std::unique_ptr<ITerrainInfo> mTerrainInfo;

@@ -94,7 +94,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     ls.kinds.ecology = Dia::Core::StringCRC("ecology");
     ls.kinds.hydro = Dia::Core::StringCRC("hydro");
     ls.kinds.startState = Dia::Core::StringCRC("ecology_start");
-    ls.bundleFolder = kBundleFolder;
+    ls.bundleFolder = BundleFolder();
     ls.terrainTimeoutSeconds = mConfig.terrainTimeoutSeconds;
     ls.readyTimeoutSeconds = mConfig.readyTimeoutSeconds;
     ls.clock = &NowSeconds;
@@ -112,6 +112,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     {
         mLocator.reset(new AssetLocator(mLocatorFs, aliases.sourcePresent ? aliases.source : std::string(), aliases.world));
         mLocator->SetCounters(&mLocatorCounters);
+        mFiles.SetLocator(mLocator.get());
     }
     mMetrics.reset(new HexWorldAssetBundleMetrics(mLoader->Counters()));
     mMetrics->SetLocatorCounters(&mLocatorCounters);
@@ -171,6 +172,7 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());
     mHealth.reset();
     mMetrics.reset();
+    mFiles.SetLocator(nullptr);
     mLocator.reset();
     mHint.reset();
     mStartState.reset();

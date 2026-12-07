@@ -20,7 +20,7 @@ namespace {
     constexpr const char* kCategory = "cow.world";
     constexpr const char* kKindEnum = "weather|ecology|hydro";
 
-    const ValueParam kIdParam[] = { { "id", "string", true, "bundle id (file name without .cowworld)" } };
+    const ValueParam kIdParam[] = { { "id", "string", true, "bundle id (file name without extension)" } };
     const ValueParam kKindParam[] = { { "kind", "enum", true, "pack kind", nullptr, false, 0.0f, 0.0f, kKindEnum } };
     const ValueParam kKindIdParams[] = {
         { "kind", "enum", true, "pack kind", nullptr, false, 0.0f, 0.0f, kKindEnum },
@@ -260,7 +260,7 @@ Json::Value WorldBundleCommands::BundleList(const Json::Value&)
     std::vector<Row> rows;
     for (const std::string& path : mSeams.files->List(mSeams.bundleFolder))
     {
-        const std::string id = StripExtension(path, kBundleExtension);
+        const std::string id = StripExtension(path, BundleKind().match);
         if (id.empty()) continue;
         Row row{ id, id };
         std::string text;
@@ -429,7 +429,7 @@ Json::Value WorldBundleCommands::TerrainLoad(const Json::Value& params)
         std::string text;
         Json::Value stateDoc;
         Json::Reader reader;
-        if (mSeams.files->Read(std::string(kStartStateFolder) + "/" + current + kStartStateExtension, text)
+        if (mSeams.files->Read(StartStatePath(current), text)
             && reader.parse(text, stateDoc) && stateDoc["world"]["hash"].isString())
             recorded = stateDoc["world"]["hash"].asString();
         if (recorded != newHash)

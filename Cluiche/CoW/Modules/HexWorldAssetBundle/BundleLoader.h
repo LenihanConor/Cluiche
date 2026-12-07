@@ -5,6 +5,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 
+#include <Modules/HexWorldAssetBundle/BakedWorlds.h>
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -51,7 +53,7 @@ struct BundleLoaderSeams
     Draoi::HexWorld::AssetBundle::ParticipantRegistry* registry = nullptr;
     Draoi::HexWorld::AssetBundle::PartKinds kinds;
     std::string bundleFolder;
-    std::string bakedFolder = "WorldGen/Baked";   // terrain-only loads find baked worlds here
+    std::string bakedFolder = BakedWorldFolder();   // terrain-only loads find baked worlds here
     int terrainTimeoutSeconds = 120;
     int readyTimeoutSeconds = 60;
     std::function<double()> clock;
