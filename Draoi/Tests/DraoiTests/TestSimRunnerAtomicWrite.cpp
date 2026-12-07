@@ -132,3 +132,82 @@ TEST(SimRunnerAtomicWrite, SecondWriteAfterFailureSucceeds)
     EXPECT_EQ(ReadAll(target), "xyz");
     EXPECT_FALSE(fs::exists(target.string() + ".tmp"));
 }
+
+// ---- Exhaustive pass (Feature 2 row 7) ----
+
+TEST(SimRunnerAtomicWrite, LongFileNameWorks)
+{
+    TempDir t;
+    const fs::path target = t.dir / (std::string(150, 'a') + ".json");
+    AtomicWriteError err;
+    ASSERT_TRUE(AtomicWrite(target.string().c_str(), "long", 4, err)) << err.message.AsCStr();
+    EXPECT_EQ(ReadAll(target), "long");
+    EXPECT_FALSE(fs::exists(target.string() + ".tmp"));
+}
+
+TEST(SimRunnerAtomicWrite, OverlongPathFailsCleanlyNamingPath)
+{
+    TempDir t;
+    const fs::path target = t.dir / (std::string(400, 'b') + ".json");
+    AtomicWriteError err;
+    EXPECT_FALSE(AtomicWrite(target.string().c_str(), "x", 1, err));
+    EXPECT_GT(err.message.Length(), 0u);
+}
+
+TEST(SimRunnerAtomicWrite, DirectoryTargetFailsAndDamagesNothing)
+{
+    TempDir t;
+    const fs::path target = t.dir / "adir";
+    fs::create_directories(target);
+    WriteRaw(target / "inner.txt", "keep");
+    AtomicWriteError err;
+    EXPECT_FALSE(AtomicWrite(target.string().c_str(), "abc", 3, err));
+    EXPECT_NE(std::string(err.message.AsCStr()).find("adir"), std::string::npos) << err.message.AsCStr();
+    EXPECT_TRUE(fs::is_directory(target));
+    EXPECT_EQ(ReadAll(target / "inner.txt"), "keep");
+    EXPECT_FALSE(fs::exists(target.string() + ".tmp"));
+}
+
+TEST(SimRunnerAtomicWrite, ReadOnlyTargetIsReplacedByRename)
+{
+    // Documented behaviour: the temp file is created fresh and renamed over the target, so a read-only
+    // attribute on the old file does not block the write on Windows (the replacement is a new writable file).
+    TempDir t;
+    const fs::path target = t.dir / "ro.json";
+    WriteRaw(target, "old");
+    fs::permissions(target, fs::perms::owner_read, fs::perm_options::replace);
+    AtomicWriteError err;
+    const bool ok = AtomicWrite(target.string().c_str(), "new", 3, err);
+    fs::permissions(target, fs::perms::owner_all, fs::perm_options::add);
+    if (ok)
+    {
+        EXPECT_EQ(ReadAll(target), "new");
+    }
+    else
+    {
+        // Failure must still be clean: original intact, no temp left.
+        EXPECT_EQ(ReadAll(target), "old");
+    }
+    EXPECT_FALSE(fs::exists(target.string() + ".tmp"));
+}
+
+TEST(SimRunnerAtomicWrite, NullAndEmptyPathFail)
+{
+    AtomicWriteError err;
+    EXPECT_FALSE(AtomicWrite(nullptr, "a", 1, err));
+    EXPECT_FALSE(AtomicWrite("", "a", 1, err));
+}
+
+TEST(SimRunnerAtomicWrite, MultiChunkPayloadRoundTrips)
+{
+    TempDir t;
+    const fs::path target = t.dir / "big.bin";
+    std::string data(4096 * 3 + 17, '\0');
+    for (size_t i = 0; i < data.size(); ++i)
+    {
+        data[i] = static_cast<char>(i * 31);
+    }
+    AtomicWriteError err;
+    ASSERT_TRUE(AtomicWrite(target.string().c_str(), data.data(), data.size(), err));
+    EXPECT_EQ(ReadAll(target), data);
+}

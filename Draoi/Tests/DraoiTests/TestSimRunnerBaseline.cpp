@@ -2,6 +2,7 @@
 #include <DraoiHexWorldSimRunner/BaselineStore.h>
 
 #include <cmath>
+#include <cstring>
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -433,4 +434,251 @@ TEST(SimRunnerBaseline, SerializeEmptyStore)
     BaselineError err;
     EXPECT_TRUE(t.Load(v, err)) << err.message.AsCStr();
     EXPECT_EQ(t.EntryCount(), 0u);
+}
+
+// ---- Exhaustive pass (Feature 2 row 7) ----
+
+TEST(SimRunnerBaseline, LoadEmptyWorldsObjectGivesEmptyStore)
+{
+    BaselineStore s = LoadedWith(5.0);
+    BaselineError err;
+    ASSERT_TRUE(s.Load(Envelope(), err)) << err.message.AsCStr();
+    EXPECT_EQ(s.EntryCount(), 0u);
+}
+
+TEST(SimRunnerBaseline, WorldWithZeroEntriesLoadsAndIsDroppedOnSerialize)
+{
+    Json::Value v = Envelope();
+    v["worlds"]["w1"] = Json::Value(Json::objectValue);
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Load(v, err)) << err.message.AsCStr();
+    EXPECT_EQ(s.EntryCount(), 0u);
+    // Documented: an empty world carries no entries, so it is not reproduced by Serialize.
+    Json::Value out;
+    ASSERT_TRUE(s.Serialize(out));
+    EXPECT_FALSE(out["worlds"].isMember("w1"));
+}
+
+TEST(SimRunnerBaseline, CompareAtExactlyPointOneUsesRelativeRule)
+{
+    const BaselineStore s = LoadedWith(0.1);
+    EXPECT_EQ(Cmp(s, 0.11), CheckState::Pass);       // +10% relative, inclusive
+    EXPECT_EQ(Cmp(s, 0.09), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, 0.1101), CheckState::MagnitudeMiss);
+    EXPECT_EQ(Cmp(s, 0.0899), CheckState::MagnitudeMiss);
+}
+
+TEST(SimRunnerBaseline, CompareJustBelowPointOneUsesAbsoluteRule)
+{
+    const BaselineStore s = LoadedWith(0.0999);
+    EXPECT_EQ(Cmp(s, 0.1099), CheckState::Pass);     // +0.01 absolute (wider than 10% of 0.0999)
+    EXPECT_EQ(Cmp(s, 0.1100), CheckState::MagnitudeMiss);
+}
+
+TEST(SimRunnerBaseline, CompareZeroEntryUsesAbsoluteTolerance)
+{
+    const BaselineStore s = LoadedWith(0.0);
+    EXPECT_EQ(Cmp(s, 0.0), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, 0.01), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, -0.01), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, 0.0101), CheckState::MagnitudeMiss);
+    EXPECT_EQ(Cmp(s, -0.0101), CheckState::MagnitudeMiss);
+}
+
+TEST(SimRunnerBaseline, CompareNegativeSmallEntryUsesAbsoluteTolerance)
+{
+    const BaselineStore s = LoadedWith(-0.05);
+    EXPECT_EQ(Cmp(s, -0.06), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, -0.04), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, -0.0601), CheckState::MagnitudeMiss);
+    EXPECT_EQ(Cmp(s, 0.0), CheckState::MagnitudeMiss);
+}
+
+TEST(SimRunnerBaseline, CompareNegativeLargeEntryBoundaries)
+{
+    const BaselineStore s = LoadedWith(-50.0);
+    EXPECT_EQ(Cmp(s, -55.0), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, -45.0), CheckState::Pass);
+    EXPECT_EQ(Cmp(s, -55.01), CheckState::MagnitudeMiss);
+    EXPECT_EQ(Cmp(s, -44.99), CheckState::MagnitudeMiss);
+}
+
+TEST(SimRunnerBaseline, RecordWorldNameCasingIsADifferentWorld)
+{
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    ASSERT_TRUE(s.Record(StringCRC("W1"), "W1", RS({ Res("t1.alpha", 2.0) }), Names(), false, err));
+    EXPECT_EQ(s.EntryCount(), 2u);
+    double out = 0;
+    ASSERT_TRUE(s.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 1.0);
+    ASSERT_TRUE(s.Lookup(StringCRC("W1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 2.0);
+    Json::Value v;
+    ASSERT_TRUE(s.Serialize(v));
+    EXPECT_TRUE(v["worlds"].isMember("w1"));
+    EXPECT_TRUE(v["worlds"].isMember("W1"));
+}
+
+TEST(SimRunnerBaseline, RecordWithEmptyResultsAddsNothingAndSucceeds)
+{
+    BaselineStore s = LoadedWith(5.0);
+    const std::string before = Text(s);
+    BaselineError err;
+    EXPECT_TRUE(s.Record(StringCRC("w1"), "w1", RS({}), Names(), false, err));
+    EXPECT_EQ(Text(s), before);
+}
+
+TEST(SimRunnerBaseline, RecordForceWithEmptyResultsClearsThatWorld)
+{
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    ASSERT_TRUE(s.Record(StringCRC("w2"), "w2", RS({ Res("t1.alpha", 2.0) }), Names(), false, err));
+    ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({}), Names(), true, err));
+    double out;
+    EXPECT_FALSE(s.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_TRUE(s.Lookup(StringCRC("w2"), StringCRC("t1.alpha"), out));
+}
+
+TEST(SimRunnerBaseline, ExtremeDoublesRoundTripBitExactly)
+{
+    const double values[] = { 1.7976931348623157e308, -1.7976931348623157e308, 2.2250738585072014e-308,
+                              4.9406564584124654e-324, 1e-300, 123456789.12345678, 0.0 };
+    const char* ids[] = { "t1.alpha", "t1.beta", "t1.gamma", "t1.delta", "t1.eps" };
+    BaselineStore s;
+    BaselineError err;
+    // Seven values over five check ids: spread over two worlds.
+    for (int i = 0; i < 5; ++i)
+    {
+        ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({ Res(ids[i], values[i]) }), Names(), false, err));
+    }
+    for (int i = 5; i < 7; ++i)
+    {
+        ASSERT_TRUE(s.Record(StringCRC("w2"), "w2", RS({ Res(ids[i - 5], values[i]) }), Names(), false, err));
+    }
+    const std::string text = Text(s);
+    Json::CharReaderBuilder rb;
+    Json::Value parsed;
+    std::string errs;
+    std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+    ASSERT_TRUE(reader->parse(text.data(), text.data() + text.size(), &parsed, &errs)) << errs;
+    BaselineStore loaded;
+    ASSERT_TRUE(loaded.Load(parsed, err)) << err.message.AsCStr();
+    for (int i = 0; i < 5; ++i)
+    {
+        double out = 1.0;
+        ASSERT_TRUE(loaded.Lookup(StringCRC("w1"), StringCRC(ids[i]), out));
+        EXPECT_EQ(std::memcmp(&out, &values[i], sizeof out), 0) << "w1 " << ids[i] << " " << out;
+    }
+    for (int i = 5; i < 7; ++i)
+    {
+        double out = 1.0;
+        ASSERT_TRUE(loaded.Lookup(StringCRC("w2"), StringCRC(ids[i - 5]), out));
+        EXPECT_EQ(std::memcmp(&out, &values[i], sizeof out), 0) << "w2 " << ids[i - 5] << " " << out;
+    }
+    EXPECT_EQ(Text(loaded), text);
+}
+
+TEST(SimRunnerBaseline, LoadTwiceReplacesNeverMerges)
+{
+    // Documented: Load replaces the whole store; entries absent from the second document are gone.
+    BaselineStore s;
+    BaselineError err;
+    Json::Value a = Envelope();
+    a["worlds"]["w1"]["t1.alpha"]["value"] = 1.0;
+    a["worlds"]["w1"]["t1.beta"]["value"] = 2.0;
+    Json::Value b = Envelope();
+    b["worlds"]["w1"]["t1.alpha"]["value"] = 9.0;
+    ASSERT_TRUE(s.Load(a, err));
+    ASSERT_TRUE(s.Load(b, err));
+    EXPECT_EQ(s.EntryCount(), 1u);
+    double out = 0;
+    ASSERT_TRUE(s.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 9.0);
+    EXPECT_FALSE(s.Lookup(StringCRC("w1"), StringCRC("t1.beta"), out));
+}
+
+TEST(SimRunnerBaseline, LoadRejectsEmptyAndOverlongNames)
+{
+    BaselineStore s = LoadedWith(5.0);
+    const std::string before = Text(s);
+    BaselineError err;
+    Json::Value v = Envelope();
+    v["worlds"][""]["t1.alpha"]["value"] = 1.0;
+    EXPECT_FALSE(s.Load(v, err));
+    Json::Value w = Envelope();
+    w["worlds"]["w1"][std::string(200, 'x')]["value"] = 1.0;
+    EXPECT_FALSE(s.Load(w, err));
+    EXPECT_EQ(Text(s), before);
+}
+
+TEST(SimRunnerBaseline, LoadAcceptsIntegerValues)
+{
+    Json::Value v = Envelope();
+    v["worlds"]["w1"]["t1.alpha"]["value"] = 7;
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Load(v, err)) << err.message.AsCStr();
+    double out = 0;
+    ASSERT_TRUE(s.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 7.0);
+}
+
+TEST(SimRunnerBaseline, RecordRejectsInvalidWorldName)
+{
+    BaselineStore s;
+    BaselineError err;
+    EXPECT_FALSE(s.Record(StringCRC("w1"), "", RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    EXPECT_FALSE(s.Record(StringCRC("w1"), nullptr, RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    EXPECT_FALSE(s.Record(StringCRC("w1"), std::string(300, 'w').c_str(), RS({ Res("t1.alpha", 1.0) }), Names(), false, err));
+    EXPECT_EQ(s.EntryCount(), 0u);
+}
+
+TEST(SimRunnerBaseline, RecordWithNoNameLookupFailsAtomically)
+{
+    BaselineStore s;
+    BaselineError err;
+    NameLookup none;
+    EXPECT_FALSE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", 1.0) }), none, false, err));
+    EXPECT_EQ(s.EntryCount(), 0u);
+}
+
+TEST(SimRunnerBaseline, RecordDuplicateIdWithinResultsKeepsFirst)
+{
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", 1.0), Res("t1.alpha", 2.0) }), Names(), false, err));
+    EXPECT_EQ(s.EntryCount(), 1u);
+    double out = 0;
+    ASSERT_TRUE(s.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 1.0);
+}
+
+TEST(SimRunnerBaseline, NegativeZeroNormalisesToZeroAcrossRoundTrip)
+{
+    // Documented: jsoncpp reads "-0" back as integer 0, so the sign of a zero baseline is not preserved.
+    // Compare uses fabs and absolute tolerance for small entries, so behaviour is unchanged.
+    BaselineStore s;
+    BaselineError err;
+    ASSERT_TRUE(s.Record(StringCRC("w1"), "w1", RS({ Res("t1.alpha", -0.0) }), Names(), false, err));
+    Json::Value v;
+    ASSERT_TRUE(s.Serialize(v));
+    Json::StreamWriterBuilder b;
+    b["precisionType"] = "significant";
+    b["precision"] = 17;
+    const std::string text = Json::writeString(b, v);
+    Json::CharReaderBuilder rb;
+    Json::Value parsed;
+    std::string errs;
+    std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+    ASSERT_TRUE(reader->parse(text.data(), text.data() + text.size(), &parsed, &errs)) << errs;
+    BaselineStore loaded;
+    ASSERT_TRUE(loaded.Load(parsed, err));
+    double out = 1.0;
+    ASSERT_TRUE(loaded.Lookup(StringCRC("w1"), StringCRC("t1.alpha"), out));
+    EXPECT_EQ(out, 0.0);
+    EXPECT_EQ(Cmp(loaded, 0.005) , CheckState::Pass);
 }

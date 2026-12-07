@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -276,4 +277,178 @@ TEST(SimRunnerReport, WrittenThroughAtomicWriteReadsBackEqual)
     BuildReportJson(r, built);
     EXPECT_EQ(Text(parsed), Text(built));
     fs::remove_all(dir, ec);
+}
+
+// ---- Exhaustive pass (Feature 2 row 7) ----
+
+TEST(SimRunnerReport, ZeroChecksAndZeroRunsRenderEmptyArrays)
+{
+    RunReport r;
+    Fill(r);
+    r.checks.RemoveAll();
+    r.runs.RemoveAll();
+    Json::Value j;
+    BuildReportJson(r, j);
+    EXPECT_TRUE(j["checks"].isArray());
+    EXPECT_EQ(j["checks"].size(), 0u);
+    EXPECT_TRUE(j["runs"].isArray());
+    EXPECT_EQ(j["runs"].size(), 0u);
+}
+
+TEST(SimRunnerReport, NonFiniteNumbersRenderNullEverywhere)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    RunReport r;
+    Fill(r);
+    AddCheck(r, "t1.nan", CheckKind::Default, CheckState::MagnitudeMiss, nan);
+    AddCheck(r, "t1.inf", CheckKind::Default, CheckState::MagnitudeMiss, -inf);
+    r.checks[4].result.threshold = inf;
+    r.runs[0].elapsedMs = nan;
+    r.hasPerformance = true;
+    r.performance.maxStepMs = inf;
+    r.performance.meanStepMs = nan;
+    r.performance.p95StepMs = 1.5;
+    r.performance.wallMs = -inf;
+    Json::Value j;
+    BuildReportJson(r, j);
+    EXPECT_TRUE((*FindCheck(j, "t1.nan"))["measured"].isNull());
+    EXPECT_TRUE((*FindCheck(j, "t1.inf"))["measured"].isNull());
+    EXPECT_TRUE((*FindCheck(j, "t1.inf"))["threshold"].isNull());
+    EXPECT_TRUE(j["runs"][0u]["elapsedMs"].isNull());
+    EXPECT_TRUE(j["performance"]["maxStepMs"].isNull());
+    EXPECT_TRUE(j["performance"]["meanStepMs"].isNull());
+    EXPECT_TRUE(j["performance"]["wallMs"].isNull());
+    EXPECT_DOUBLE_EQ(j["performance"]["p95StepMs"].asDouble(), 1.5);
+    const std::string bytes = Bytes(r, true);
+    EXPECT_EQ(bytes.find("NaN"), std::string::npos);
+    EXPECT_EQ(bytes.find("Infinity"), std::string::npos);
+    EXPECT_EQ(bytes.find(": nan"), std::string::npos);
+    EXPECT_EQ(bytes.find(": inf"), std::string::npos);
+    EXPECT_EQ(bytes.find(": -inf"), std::string::npos);
+}
+
+TEST(SimRunnerReport, ReopenSectionOnlyOnHardFailEvenWhenStringSet)
+{
+    RunReport r;
+    AddCheck(r, "hard.pass", CheckKind::Hard, CheckState::Pass, 1.0, "section 9");
+    AddCheck(r, "hard.pending", CheckKind::Hard, CheckState::Pending, 1.0, "section 9");
+    AddCheck(r, "hard.invalid", CheckKind::Hard, CheckState::InvalidWorld, 1.0, "section 9");
+    AddCheck(r, "def.pass", CheckKind::Default, CheckState::Pass, 1.0, "section 9");
+    AddCheck(r, "def.fail", CheckKind::Default, CheckState::Fail, 1.0, "section 9");
+    AddCheck(r, "def.miss", CheckKind::Default, CheckState::MagnitudeMiss, 1.0, "section 9");
+    AddCheck(r, "hard.fail", CheckKind::Hard, CheckState::Fail, 1.0, "section 9");
+    Json::Value j;
+    BuildReportJson(r, j);
+    for (const char* n : { "hard.pass", "hard.pending", "hard.invalid", "def.pass", "def.fail", "def.miss" })
+    {
+        ASSERT_TRUE(FindCheck(j, n)) << n;
+        EXPECT_FALSE(FindCheck(j, n)->isMember("reopenSection")) << n;
+    }
+    ASSERT_TRUE(FindCheck(j, "hard.fail")->isMember("reopenSection"));
+    EXPECT_EQ((*FindCheck(j, "hard.fail"))["reopenSection"].asString(), "section 9");
+}
+
+TEST(SimRunnerReport, OverlongNamesTruncateWithoutBreakingJson)
+{
+    const std::string longText(500, 'n');
+    RunReport r;
+    Fill(r);
+    r.world.id.SetText(longText.c_str());
+    r.checks[0].name.SetText(longText.c_str());
+    r.checks[0].result.detail.SetText(longText.c_str());
+    Name(r.baseline.recorded, longText.c_str());
+    r.edgeCases.sim.SetText(longText.c_str());
+    const std::string bytes = Bytes(r, true);
+    Json::CharReaderBuilder rb;
+    Json::Value parsed;
+    std::string errs;
+    std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+    ASSERT_TRUE(reader->parse(bytes.data(), bytes.data() + bytes.size(), &parsed, &errs)) << errs;
+    EXPECT_LT(parsed["world"]["id"].asString().size(), 64u);
+    EXPECT_LT(parsed["checks"][0u]["name"].asString().size(), 64u);
+    EXPECT_LT(parsed["checks"][0u]["detail"].asString().size(), 256u);
+}
+
+TEST(SimRunnerReport, ManyEntriesBeyondInitialCapacity)
+{
+    RunReport r;
+    for (int i = 0; i < 40; ++i)
+    {
+        AddCheck(r, ("t1.c" + std::to_string(i)).c_str(), CheckKind::Default, CheckState::Pass, i);
+        Name(r.baseline.recorded, ("t1.c" + std::to_string(i)).c_str());
+    }
+    Json::Value j;
+    BuildReportJson(r, j);
+    ASSERT_EQ(j["checks"].size(), 40u);
+    EXPECT_EQ(j["checks"][39u]["name"].asString(), "t1.c39");
+    EXPECT_EQ(j["baseline"]["recorded"].size(), 40u);
+}
+
+TEST(SimRunnerReport, EnvironmentFlagOnlyChangesEnvironmentBlock)
+{
+    RunReport r;
+    Fill(r);
+    Json::Value with;
+    Json::Value without;
+    BuildReportJson(r, with, true);
+    BuildReportJson(r, without, false);
+    ASSERT_TRUE(with.isMember("environment"));
+    EXPECT_FALSE(without.isMember("environment"));
+    with.removeMember("environment");
+    EXPECT_EQ(Text(with), Text(without));
+}
+
+TEST(SimRunnerReport, SerializedTextReparsesToEqualValue)
+{
+    RunReport r;
+    Fill(r);
+    r.hasPerformance = true;
+    r.performance.maxStepMs = 0.1 + 0.2;
+    r.performance.label = PerformanceLabel::Over;
+    r.hasSimBlock = true;
+    r.simBlock = Json::Value(Json::objectValue);
+    r.simBlock["note"] = "free form";
+    r.simBlock["n"] = 3;
+    AddCheck(r, "t1.third", CheckKind::Default, CheckState::Pass, 1.0 / 3.0);
+    Json::Value built;
+    BuildReportJson(r, built);
+    const std::string bytes = Bytes(r, true);
+    Json::CharReaderBuilder rb;
+    Json::Value parsed;
+    std::string errs;
+    std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+    ASSERT_TRUE(reader->parse(bytes.data(), bytes.data() + bytes.size(), &parsed, &errs)) << errs;
+    // Compare as text: jsoncpp keeps int and uint as different types, so == on a re-parsed tree is too strict.
+    Json::StreamWriterBuilder wb;
+    wb["indentation"] = "  ";
+    wb["precisionType"] = "significant";
+    wb["precision"] = 17;
+    EXPECT_EQ(Json::writeString(wb, parsed) + "\n", bytes);
+    EXPECT_EQ(Json::writeString(wb, built) + "\n", bytes);
+    EXPECT_EQ(parsed["checks"][3u]["measured"].asDouble(), 1.0 / 3.0);
+    EXPECT_EQ(bytes.back(), '\n');
+}
+
+TEST(SimRunnerReport, SerializeEmptyReportReparses)
+{
+    RunReport r;
+    const std::string bytes = Bytes(r, false);
+    Json::CharReaderBuilder rb;
+    Json::Value parsed;
+    std::string errs;
+    std::unique_ptr<Json::CharReader> reader(rb.newCharReader());
+    ASSERT_TRUE(reader->parse(bytes.data(), bytes.data() + bytes.size(), &parsed, &errs)) << errs;
+    EXPECT_EQ(parsed["format"].asString(), "draoi.simrunner_report");
+}
+
+TEST(SimRunnerReport, LargeSeedKeepsAllSixtyFourBits)
+{
+    RunReport r;
+    r.world.seed = 0xFFFFFFFFFFFFFFFFull;
+    Json::Value j;
+    BuildReportJson(r, j);
+    EXPECT_EQ(j["world"]["seed"].asUInt64(), 0xFFFFFFFFFFFFFFFFull);
+    const std::string bytes = Bytes(r, false);
+    EXPECT_NE(bytes.find("18446744073709551615"), std::string::npos) << bytes;
 }
