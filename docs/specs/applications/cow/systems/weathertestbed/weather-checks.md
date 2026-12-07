@@ -1,7 +1,7 @@
 # Feature Spec: WeatherTestbed Weather Checks
 
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 2)
-**Status:** Approved (2026-11-16)
+**Status:** Done (2026-12-06)
 **Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` §4 (AD-06 to AD-09), §5 (Tests 1–9), §6 (pass/fail)
 **Depends on:** DraoiHexWorldWeather Feature 1 (`WeatherFields`, `WeatherTerrain`); the pure `DroughtDetector` and `StormDetector` (built in `Cluiche/CoW/Shared/Weather/Debug/`, namespace `CoW::Weather`; see gap-pass amendment 8) and DiaPathfinding's `HexNeighbours` for distance (amendment 8; there is no `ComputeWaterDistance`); GameSpeedController's calendar (an agreement test only). Terrain-dependent prechecks are Feature 1's.
 **Consumed by:** Feature 3 (the headless runner supplies a recorded trace, the report and `cow.weathertestbed.baseline.record`), Feature 4 (check lines, `CheckRegistry`, scenarios name checks), Feature 5.

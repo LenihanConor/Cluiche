@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Baseline, Edge Cases and Report (Feature 2)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 2)
-**Status:** `Approved` (2026-12-06)
+**Status:** `Done` (2026-12-06)
 **Gameplay Domains:** world generation, weather
 **Depends on:** Feature 1 (check kit, Done): `CheckResult`, `CheckState`, `CheckKind`, `ICheck`.
 **Consumed by:** Feature 3 (runner core fills the report and calls the store), WeatherTestbed F2 rows 17-20 (thin consumers), HydrologyTestbed and EcologyTestbed later.
