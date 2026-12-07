@@ -48,13 +48,14 @@ Today `SpriteRenderer` (DiaBgfx, 2D) submits one draw per sprite and `MeshRender
 
 ```cpp
 namespace Dia::Bgfx3D {
-    struct SpriteInstance {                 // 36 bytes, no padding
+    struct SpriteInstance {                 // 48 bytes (bgfx instance stride must be a multiple of 16)
         float    x, y, z;                    // foot position, world
         float    scale;                      // world units tall
         uint16_t atlasIndex;                 // cell in the atlas grid
         uint16_t flags;                      // bit0 rigid (no sway), bit1 flipX, bit2 usePaletteTable
         float    phaseSeed;                  // 0..1: sway phase, aux value
         uint32_t primary, secondary, accent; // RGBA8 palette slots; with bit2, `primary` is a palette-table index and the other two are ignored
+        uint32_t reserved[3];                // padding to 48, zero; spare for per-instance rotation or tint
     };
     // Palette table: N entries of 3 x RGBA8, set by the caller (for example class x season). Changing it recolours
     // every instance that uses it with no instance re-upload (DraoiHexWorldRender3D stores class ids, not colours).
@@ -93,7 +94,7 @@ namespace Dia::Bgfx3D {
 
 ## Acceptance Criteria
 
-1. **Layout.** `sizeof(SpriteInstance) == 36`, offsets as specified (static assert).
+1. **Layout.** `sizeof(SpriteInstance) == 48` (a multiple of 16, required by bgfx instance data), offsets as specified, the first 36 bytes unchanged (static assert).
 2. **Limits.** `SetStaticInstances` with `count > kMaxInstances` returns false, logs a warning and leaves the previous set; a null pointer with a nonzero count returns false.
 3. **Draw count.** Drawing N static instances and M dynamic instances in one layer submits at most 2 draws for that layer, however large N and M are (counter exposed for tests).
 4. **Atlas indexing.** `atlasIndex` maps to cell `(i % cols, i / cols)`. A test atlas of solid-colour cells renders the matching cell for several indices; an index ≥ cols × rows draws nothing and logs once.
@@ -128,6 +129,8 @@ namespace Dia::Bgfx3D {
 2. **Per-instance depth bias.** None for upright sprites in v1; add only if an E2E shows low-tilt clipping. Ground-aligned sprites have their own bias (task 13).
 3. **Translucent sorting.** Unsorted in v1. A per-layer sort key is a shared later extension with Feature F.
 4. **Direct-colour gamma.** Keep the non-sRGB atlas for v1; a separate sRGB atlas for painted art is a later option.
+
+5. **Instance size (2026-12-07, user).** bgfx requires an instance stride that is a multiple of 16 (`bgfx.h`, `allocInstanceDataBuffer`), so the 36-byte record does not work. `SpriteInstance` is padded to 48 bytes with `reserved[3]`; AC 1 and the struct comment are updated. Found by Feature B task 11 (`InstanceBuffer::Init` rejects other strides).
 
 ## Tasks
 
