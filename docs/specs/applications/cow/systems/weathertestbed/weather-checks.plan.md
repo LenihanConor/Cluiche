@@ -1,7 +1,7 @@
 # Plan: WeatherTestbed Weather Checks (WeatherTestbed Feature 2)
 
 **Spec:** @docs/specs/applications/cow/systems/weathertestbed/weather-checks.md
-**Status:** Not Started
+**Status:** Done
 **System plan:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.plan.md (row 2)
 
 **Start conditions.** Needs DraoiHexWorldWeather Feature 1 built (`WeatherFields`, `WeatherTerrain`) plus DraoiHexWorldWeather Feature 5's
