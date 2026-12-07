@@ -265,6 +265,33 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT4.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT5.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT6.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT7.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -541,6 +568,36 @@
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT4.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT5.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT6.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT7.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherScriptedTrace.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>

@@ -87,6 +87,15 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT4.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT5.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT6.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT7.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -181,6 +190,16 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT4.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT5.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT6.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT7.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherScriptedTrace.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

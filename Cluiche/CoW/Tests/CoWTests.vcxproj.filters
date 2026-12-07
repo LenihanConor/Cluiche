@@ -799,5 +799,62 @@
     <ClCompile Include="Weather\TestS25Storms.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT1.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT2.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT3.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT4.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT4.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT5.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT5.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT6.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT6.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT7.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT7.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT8.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT8.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT9.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25ChecksT9.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestS25WeatherScriptedTrace.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
