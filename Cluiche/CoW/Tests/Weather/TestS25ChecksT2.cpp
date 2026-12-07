@@ -6,6 +6,9 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
+
+#include "WeatherCheckRows.h"
 
 #include <algorithm>
 #include <cmath>
@@ -427,31 +430,24 @@ TEST(WeatherChecksT2, NonWeatherTraceIsInvalidWorld)
     EXPECT_EQ(kPresent.Evaluate(in).state, SR::CheckState::InvalidWorld);
 }
 
-// Weather traces cannot go through Draoi's CheckHarness (its builders return the Draoi ScriptedTrace, whose SimKind is not
-// the weather kind), so this is the same contract over WeatherScriptedTrace: a pass and a fail row per id, correct states.
+// Pass/fail rows for the shared harness (WeatherCheckRows.h).
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT2()
+{
+    using SR::Testing::CheckRow;
+    const std::vector<Ridge> inverted = {{1, 0.1f, 0.4f}, {3, 0.1f, 0.4f}};
+    auto three = [] { return MakeTrace(kThreeShadowed); };
+    auto two = [] { return MakeTrace(kTwoShadowed); };
+    auto invertedTrace = [inverted] { return MakeTrace(inverted); };
+    return {
+        CheckRow{"weather_testbed.t2.shadow_present", three, two, nullptr, nullptr},
+        CheckRow{"weather_testbed.t2.windward_gt_leeward", three, invertedTrace, nullptr, nullptr},
+        CheckRow{"weather_testbed.t2.shadow_repeatable", three, three, three, two},
+    };
+}
+
 TEST(WeatherChecksT2, EveryCheckHasAPassAndFailRowThatBehaves)
 {
-    struct Row { const char* id; std::vector<Ridge> pass, fail; bool cmp; std::vector<Ridge> cmpPass, cmpFail; };
-    const Row rows[] = {
-        {"weather_testbed.t2.shadow_present", kThreeShadowed, kTwoShadowed, false, {}, {}},
-        {"weather_testbed.t2.windward_gt_leeward", kThreeShadowed, {{1, 0.1f, 0.4f}, {3, 0.1f, 0.4f}}, false, {}, {}},
-        {"weather_testbed.t2.shadow_repeatable", kThreeShadowed, kThreeShadowed, true, kThreeShadowed, kTwoShadowed},
-    };
-    for (const SR::ICheck* c : ChecksT2::All())
-    {
-        const Row* row = nullptr;
-        for (const Row& r : rows) if (Dia::Core::StringCRC(r.id) == c->Id()) row = &r;
-        ASSERT_NE(row, nullptr) << c->Id().AsChar();
-        auto p = MakeTrace(row->pass);
-        auto pc = row->cmp ? MakeTrace(row->cmpPass) : nullptr;
-        const SR::CheckResult pass = Eval(*c, *p, pc.get());
-        EXPECT_EQ(pass.state, SR::CheckState::Pass) << c->Id().AsChar();
-        EXPECT_GT(pass.detail.Length(), 0u);
-        auto f = MakeTrace(row->fail);
-        auto fc = row->cmp ? MakeTrace(row->cmpFail) : nullptr;
-        const SR::CheckResult fail = Eval(*c, *f, fc.get());
-        EXPECT_EQ(fail.state, SR::CheckState::Fail) << c->Id().AsChar();
-        EXPECT_GT(fail.detail.Length(), 0u);
-        EXPECT_GT(fail.reopenSection.Length(), 0u);
-    }
+    const std::vector<std::string> problems = SR::Testing::HarnessProblems(ChecksT2::All(), RowsT2());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
 }

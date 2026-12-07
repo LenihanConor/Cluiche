@@ -15,7 +15,7 @@ using Draoi::HexWorld::WaterSource;
 
 namespace {
 
-constexpr const char* kReopen = "A4 sec 3-4";
+constexpr const char* kReopen = "A4 \xC2\xA7" "3\xE2\x80\x93\xC2\xA7" "4";   // the spec's "A4 sec 3-4" with section signs and an en dash as UTF-8 bytes
 
 struct Bands
 {

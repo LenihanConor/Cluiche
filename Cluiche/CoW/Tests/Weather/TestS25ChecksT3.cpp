@@ -3,6 +3,9 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
+
+#include "WeatherCheckRows.h"
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT3.h>
@@ -163,43 +166,12 @@ TEST(WeatherChecksT3, RequirementsLayers)
     EXPECT_EQ(moves.Requirements().layers[0u], IdOf(WeatherLayer::Pressure));
 }
 
-// Weather traces cannot go through Draoi's CheckHarness (its builders return the Draoi ScriptedTrace, whose SimKind is not
-// the weather kind), so this is the same contract over WeatherScriptedTrace: a pass and a fail row per id, correct states.
 TEST(WeatherChecksT3, EveryCheckHasAPassAndFailRowThatBehaves)
 {
-    auto frozen = [] {
-        Scn s = BaseScn();
-        for (uint32_t w = kRelease + 1; w <= s.weeks; ++w) { s.centre[w - 1] = Cell(2, 8); }
-        return Build(s);
-    };
-    auto weakening = [] {
-        Scn s = BaseScn();
-        for (uint32_t w = 1; w <= s.weeks; ++w) { s.pressure[w - 1] = 0.1f + 0.15f * float(w - 1) / float(s.weeks - 1); }
-        return Build(s);
-    };
-    struct Row { const char* id; std::unique_ptr<WeatherScriptedTrace> fail; };
-    Row rows[] = {
-        {"weather_testbed.t3.centre_moves", frozen()},
-        {"weather_testbed.t3.wind_converges", Build(BaseScn())},
-        {"weather_testbed.t3.not_stationary", frozen()},
-        {"weather_testbed.t3.ends_or_intensifies", weakening()},
-        {"weather_testbed.t3.travel_5_cells", frozen()},
-    };
     ASSERT_EQ(ChecksT3::All().size(), 5u);
-    for (const ICheck* c : ChecksT3::All())
-    {
-        const Row* row = nullptr;
-        for (const Row& r : rows) if (Dia::Core::StringCRC(r.id) == c->Id()) row = &r;
-        ASSERT_NE(row, nullptr) << IdStr(*c);
-        const CheckResult pass = Eval(*c, *PassTrace());
-        EXPECT_EQ(pass.state, CheckState::Pass) << IdStr(*c) << ": " << pass.detail.AsCStr();
-        EXPECT_GT(pass.detail.Length(), 0u) << IdStr(*c);
-        const CheckResult fail = Eval(*c, *row->fail);
-        EXPECT_EQ(fail.state, c->Kind() == CheckKind::Hard ? CheckState::Fail : CheckState::MagnitudeMiss) << IdStr(*c);
-        EXPECT_GT(fail.detail.Length(), 0u) << IdStr(*c);
-        if (c->Kind() == CheckKind::Hard) { EXPECT_GT(fail.reopenSection.Length(), 0u) << IdStr(*c); }
-        else { EXPECT_FALSE(std::isnan(fail.measured)) << IdStr(*c); }
-    }
+    const std::vector<std::string> problems = Draoi::HexWorld::SimRunner::Testing::HarnessProblems(ChecksT3::All(), RowsT3());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
 }
 
 // ---- centre_moves ------------------------------------------------------------------------------------------------
@@ -552,3 +524,28 @@ TEST(WeatherChecksT3, NonWeatherTraceIsInvalidWorld)
 }
 
 }  // namespace
+
+// Pass/fail rows for the shared harness (WeatherCheckRows.h).
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT3()
+{
+    using Draoi::HexWorld::SimRunner::Testing::CheckRow;
+    auto frozen = [] {
+        Scn s = BaseScn();
+        for (uint32_t w = kRelease + 1; w <= s.weeks; ++w) { s.centre[w - 1] = Cell(2, 8); }
+        return Build(s);
+    };
+    auto weakening = [] {
+        Scn s = BaseScn();
+        for (uint32_t w = 1; w <= s.weeks; ++w) { s.pressure[w - 1] = 0.1f + 0.15f * float(w - 1) / float(s.weeks - 1); }
+        return Build(s);
+    };
+    auto pass = [] { return PassTrace(); };
+    auto base = [] { return Build(BaseScn()); };
+    return {
+        CheckRow{"weather_testbed.t3.centre_moves", pass, frozen, nullptr, nullptr},
+        CheckRow{"weather_testbed.t3.wind_converges", pass, base, nullptr, nullptr},
+        CheckRow{"weather_testbed.t3.not_stationary", pass, frozen, nullptr, nullptr},
+        CheckRow{"weather_testbed.t3.ends_or_intensifies", pass, weakening, nullptr, nullptr},
+        CheckRow{"weather_testbed.t3.travel_5_cells", pass, frozen, nullptr, nullptr},
+    };
+}

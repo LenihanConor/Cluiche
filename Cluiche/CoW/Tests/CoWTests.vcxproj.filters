@@ -151,6 +151,9 @@
     <ClInclude Include="..\Modules\History\HistoryDriverModule.h">
       <Filter>CoW</Filter>
     </ClInclude>
+    <ClInclude Include="Weather\WeatherCheckRows.h">
+      <Filter>Weather</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />

@@ -2,9 +2,12 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT5.h>
+
+#include "WeatherCheckRows.h"
 
 #include <cmath>
 #include <cstring>
@@ -96,32 +99,11 @@ TEST(WeatherChecksT5, AllListsFourChecksWithKindsAndRequirements)
     EXPECT_EQ(all[3]->Requirements().layers[0u], IdOf(WeatherLayer::WaterToGround));
 }
 
-// Same contract as the Draoi CheckHarness row table, over WeatherScriptedTrace (the harness builds Draoi ScriptedTraces).
 TEST(WeatherChecksT5, EveryCheckHasAPassAndFailRowThatBehaves)
 {
-    struct Row { const char* id; std::unique_ptr<WeatherScriptedTrace> fail; };
-    Row rows[] = {
-        {"weather_testbed.t5.snow_builds_winter", Build(kWeeks, Const(0.3), Pulse(58))},
-        {"weather_testbed.t5.snow_falls_spring", Build(kWeeks, [](uint32_t w) { return w <= 52 ? MtnSnow(w) : 0.9; }, Pulse(58))},
-        {"weather_testbed.t5.flood_follows_melt", Build(kWeeks, MtnSnow, Pulse(45))},
-        {"weather_testbed.t5.gw_peak_week", Build(kWeeks, MtnSnow, Pulse(48))},
-    };
-    for (const ICheck* c : ChecksT5::All())
-    {
-        const Row* row = nullptr;
-        for (const Row& r : rows) if (Dia::Core::StringCRC(r.id) == c->Id()) row = &r;
-        ASSERT_NE(row, nullptr) << IdStr(*c);
-        const CheckResult pass = Eval(*c, *PassTrace());
-        EXPECT_EQ(pass.state, CheckState::Pass) << IdStr(*c) << ": " << pass.detail.AsCStr();
-        EXPECT_GT(pass.detail.Length(), 0u) << IdStr(*c);
-        EXPECT_EQ(pass.id, c->Id());
-        EXPECT_EQ(pass.test, 5);
-        const CheckResult fail = Eval(*c, *row->fail);
-        EXPECT_EQ(fail.state, c->Kind() == CheckKind::Hard ? CheckState::Fail : CheckState::MagnitudeMiss) << IdStr(*c) << ": " << fail.detail.AsCStr();
-        EXPECT_GT(fail.detail.Length(), 0u) << IdStr(*c);
-        if (c->Kind() == CheckKind::Hard) { EXPECT_STREQ(fail.reopenSection.AsCStr(), kReopen) << IdStr(*c); }
-        else { EXPECT_FALSE(std::isnan(fail.measured)) << IdStr(*c); }
-    }
+    const std::vector<std::string> problems = Draoi::HexWorld::SimRunner::Testing::HarnessProblems(ChecksT5::All(), RowsT5());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
 }
 
 TEST(WeatherChecksT5, PendingForAShortTraceThroughTheGuardsAndDirectly)
@@ -290,3 +272,16 @@ TEST(WeatherChecksT5, ThresholdsAreData)
 }
 
 }  // namespace
+
+// Pass/fail rows for the shared harness (WeatherCheckRows.h).
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT5()
+{
+    using Draoi::HexWorld::SimRunner::Testing::CheckRow;
+    auto pass = [] { return PassTrace(); };
+    return {
+        CheckRow{"weather_testbed.t5.snow_builds_winter", pass, [] { return Build(kWeeks, Const(0.3), Pulse(58)); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t5.snow_falls_spring", pass, [] { return Build(kWeeks, [](uint32_t w) { return w <= 52 ? MtnSnow(w) : 0.9; }, Pulse(58)); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t5.flood_follows_melt", pass, [] { return Build(kWeeks, MtnSnow, Pulse(45)); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t5.gw_peak_week", pass, [] { return Build(kWeeks, MtnSnow, Pulse(48)); }, nullptr, nullptr},
+    };
+}

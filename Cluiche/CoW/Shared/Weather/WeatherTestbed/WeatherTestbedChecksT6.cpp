@@ -27,11 +27,11 @@ CheckResult BaseResult(const ICheck& c)
     return r;
 }
 
-CheckResult Finish(CheckResult r, CheckState state, const char* fmt, double a = 0.0, double b = 0.0, double c = 0.0)
+CheckResult Finish(CheckResult r, CheckState state, const char* fmt, double a = 0.0, double b = 0.0, double c = 0.0, double d = 0.0)
 {
     r.state = state;
     char buf[256];
-    std::snprintf(buf, sizeof(buf), fmt, a, b, c);
+    std::snprintf(buf, sizeof(buf), fmt, a, b, c, d);
     r.detail.SetText(buf);
     if (state == CheckState::Fail && r.kind == CheckKind::Hard) { r.reopenSection.SetText(kReopen); }
     return r;
@@ -208,7 +208,7 @@ CheckResult T6DrySpell4w::EvaluateWeather(const IWeatherTrace& primary, const IW
                       double(mT.spellStartLast), double(best));
     }
     return Finish(base, CheckState::MagnitudeMiss, "the longest dry spell starting in weeks %.0f-%.0f is %.0f weeks, below %.0f",
-                  double(mT.spellStartFirst), double(mT.spellStartLast), double(best));
+                  double(mT.spellStartFirst), double(mT.spellStartLast), double(best), double(mT.dryWeeksMin));
 }
 
 namespace ChecksT6 {

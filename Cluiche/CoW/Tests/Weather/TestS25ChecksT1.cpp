@@ -6,7 +6,10 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
+
+#include "WeatherCheckRows.h"
 
 #include <cmath>
 #include <cstdint>
@@ -89,19 +92,6 @@ CheckResult RunDirect(const ICheck& c, const Draoi::HexWorld::SimRunner::IWorldS
 bool Has(const CheckResult& r, const char* text) { return std::string(r.detail.AsCStr()).find(text) != std::string::npos; }
 uint64_t Bits(double d) { uint64_t u; std::memcpy(&u, &d, sizeof u); return u; }
 
-// Weather harness (the Draoi CheckHarness hands checks a non-weather ScriptedTrace, so it cannot drive WeatherChecks).
-struct WRow { std::string id; std::function<std::unique_ptr<Trace>()> pass, fail; };
-std::vector<WRow> Rows()
-{
-    auto pass = [] { return StripTrace(StripTerrain(), Values()); };
-    return {
-        {"weather_testbed.t1.moisture_monotonic", pass, [] { Values v; v.coast = 0.95f; return StripTrace(StripTerrain(), v); }},
-        {"weather_testbed.t1.precip_weeks", pass, [] { Values v; v.coastWetWeeks = 5; return StripTrace(StripTerrain(), v); }},
-        {"weather_testbed.t1.ocean_moisture", pass, [] { Values v; v.ocean = 0.5f; return StripTrace(StripTerrain(), v); }},
-        {"weather_testbed.t1.coast_moisture", pass, [] { Values v; v.coast = 0.3f; return StripTrace(StripTerrain(), v); }},
-        {"weather_testbed.t1.inland_moisture", pass, [] { Values v; v.inland = 0.6f; return StripTrace(StripTerrain(), v); }},
-    };
-}
 }  // namespace
 
 // ---- moisture_monotonic -----------------------------------------------------------------------------------------
@@ -450,22 +440,23 @@ TEST(WeatherChecksT1, RequirementsMatchSpec)
     }
 }
 
+// Pass/fail rows for the shared harness (WeatherCheckRows.h).
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT1()
+{
+    using Draoi::HexWorld::SimRunner::Testing::CheckRow;
+    auto pass = [] { return StripTrace(StripTerrain(), Values()); };
+    return {
+        CheckRow{"weather_testbed.t1.moisture_monotonic", pass, [] { Values v; v.coast = 0.95f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t1.precip_weeks", pass, [] { Values v; v.coastWetWeeks = 5; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t1.ocean_moisture", pass, [] { Values v; v.ocean = 0.5f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t1.coast_moisture", pass, [] { Values v; v.coast = 0.3f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t1.inland_moisture", pass, [] { Values v; v.inland = 0.6f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+    };
+}
+
 TEST(WeatherChecksT1, EveryIdHasAPassAndFailRowThatBehaves)
 {
-    const std::vector<WRow> rows = Rows();
-    for (const ICheck* c : ChecksT1::All())
-    {
-        const WRow* row = nullptr;
-        for (const WRow& r : rows) if (Dia::Core::StringCRC(r.id.c_str()) == c->Id()) row = &r;
-        ASSERT_NE(row, nullptr) << c->Id().AsChar();
-        const CheckResult pass = RunCheck(*c, *row->pass());
-        EXPECT_EQ(pass.state, CheckState::Pass) << c->Id().AsChar() << ": " << pass.detail.AsCStr();
-        EXPECT_GT(pass.detail.Length(), 0u);
-        const CheckResult fail = RunCheck(*c, *row->fail());
-        EXPECT_EQ(fail.state, c->Kind() == CheckKind::Hard ? CheckState::Fail : CheckState::MagnitudeMiss) << c->Id().AsChar();
-        EXPECT_GT(fail.detail.Length(), 0u);
-        EXPECT_FALSE(std::isnan(fail.measured));
-        if (c->Kind() == CheckKind::Hard) EXPECT_GT(fail.reopenSection.Length(), 0u);
-    }
-    EXPECT_EQ(rows.size(), ChecksT1::All().size());
+    const std::vector<std::string> problems = Draoi::HexWorld::SimRunner::Testing::HarnessProblems(ChecksT1::All(), RowsT1());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
 }

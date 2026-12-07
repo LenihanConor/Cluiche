@@ -7,6 +7,9 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
+
+#include "WeatherCheckRows.h"
 
 #include <cmath>
 #include <cstring>
@@ -494,42 +497,41 @@ TEST(WeatherChecksT8, NonWeatherTraceIsInvalidWorld)
     EXPECT_EQ(kToggle.Evaluate(in).state, SR::CheckState::InvalidWorld);
 }
 
-// Weather traces cannot go through Draoi's CheckHarness (its builders return the Draoi ScriptedTrace), so this is the
-// same contract over WeatherScriptedTrace: a pass and a fail row per id, correct states, reopen set on a Hard fail.
-TEST(WeatherChecksT8, EveryCheckHasAPassAndFailRowThatBehaves)
+// Pass/fail rows for the shared harness (WeatherCheckRows.h). The primary is the "on" run, the comparison the "off" run.
+// CheckRow order: id, passTrace (on), failTrace (on), passComparison (off), failComparison (off).
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT8()
 {
-    struct Row { const char* id; Spec onPass, offPass, onFail, offFail; };
+    using SR::Testing::CheckRow;
     Spec interiorOff;
     interiorOff.interiorValue = 0.75f;
     Spec low;
     low.edgeValue = 0.25f;
-    const Row rows[] = {
-        {"weather_testbed.t8.toggle_effective", OnHigh(), Spec(), Spec(), Spec()},
-        {"weather_testbed.t8.edge_on_gt_off", OnHigh(), Spec(), low, Spec()},
-        {"weather_testbed.t8.interior_tolerance", OnHigh(), Spec(), interiorOff, Spec()},
+    auto make = [](Spec s) { return [s] { return MakeTrace(s); }; };
+    return {
+        CheckRow{"weather_testbed.t8.toggle_effective", make(OnHigh()), make(Spec()), make(Spec()), make(Spec())},
+        CheckRow{"weather_testbed.t8.edge_on_gt_off", make(OnHigh()), make(low), make(Spec()), make(Spec())},
+        CheckRow{"weather_testbed.t8.interior_tolerance", make(OnHigh()), make(interiorOff), make(Spec()), make(Spec())},
     };
+}
+
+TEST(WeatherChecksT8, EveryCheckHasAPassAndFailRowThatBehaves)
+{
+    const std::vector<std::string> problems = SR::Testing::HarnessProblems(ChecksT8::All(), RowsT8());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
+}
+
+TEST(WeatherChecksT8, HardFailCarriesTheSpecReopenSection)
+{
     for (const SR::ICheck* c : ChecksT8::All())
     {
-        const Row* row = nullptr;
-        for (const Row& r : rows) if (Dia::Core::StringCRC(r.id) == c->Id()) row = &r;
-        ASSERT_NE(row, nullptr) << c->Id().AsChar();
-        auto onP = MakeTrace(row->onPass);
-        auto offP = MakeTrace(row->offPass);
-        const SR::CheckResult pass = Eval(*c, *onP, offP.get());
-        EXPECT_EQ(pass.state, SR::CheckState::Pass) << c->Id().AsChar();
-        EXPECT_GT(pass.detail.Length(), 0u);
-        auto onF = MakeTrace(row->onFail);
-        auto offF = MakeTrace(row->offFail);
-        const SR::CheckResult fail = Eval(*c, *onF, offF.get());
-        if (c->Kind() == SR::CheckKind::Hard)
-        {
-            EXPECT_EQ(fail.state, SR::CheckState::Fail) << c->Id().AsChar();
-            EXPECT_STREQ(fail.reopenSection.AsCStr(), ChecksT8::kReopen);
-        }
-        else
-        {
-            EXPECT_EQ(fail.state, SR::CheckState::MagnitudeMiss) << c->Id().AsChar();
-        }
-        EXPECT_GT(fail.detail.Length(), 0u);
+        if (c->Kind() != SR::CheckKind::Hard) continue;
+        Spec low;
+        low.edgeValue = 0.25f;
+        auto on = MakeTrace(c->Id() == Dia::Core::StringCRC("weather_testbed.t8.toggle_effective") ? Spec() : low);
+        auto off = MakeTrace(Spec());
+        const SR::CheckResult fail = Eval(*c, *on, off.get());
+        EXPECT_EQ(fail.state, SR::CheckState::Fail) << c->Id().AsChar();
+        EXPECT_STREQ(fail.reopenSection.AsCStr(), ChecksT8::kReopen);
     }
 }

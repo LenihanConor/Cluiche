@@ -2,9 +2,12 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT6.h>
+
+#include "WeatherCheckRows.h"
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedStorms.h>
 
 #include <cmath>
@@ -113,20 +116,27 @@ TEST(WeatherChecksT6, AllListsThreeChecksWithKindsAndRequirements)
 
 TEST(WeatherChecksT6, EveryCheckHasAPassAndFailRowThatBehaves)
 {
+    const std::vector<std::string> problems = Draoi::HexWorld::SimRunner::Testing::HarnessProblems(ChecksT6::All(), RowsT6());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
+}
+
+TEST(WeatherChecksT6, DrySpellMissNamesTheThresholdInItsDetail)
+{
+    const ICheck* spell = ChecksT6::All()[2];
+    const CheckResult fail = Eval(*spell, *FailFor(*spell));
+    EXPECT_EQ(fail.state, CheckState::MagnitudeMiss);
+    EXPECT_NE(std::string(fail.detail.AsCStr()).find("below 4"), std::string::npos) << fail.detail.AsCStr();
+}
+
+TEST(WeatherChecksT6, FailResultsCarryTheSpecReopenSectionAndThreshold)
+{
     for (const ICheck* c : ChecksT6::All())
     {
-        const CheckResult pass = Eval(*c, *PassFor(*c));
-        EXPECT_EQ(pass.state, CheckState::Pass) << IdStr(*c) << ": " << pass.detail.AsCStr();
-        EXPECT_GT(pass.detail.Length(), 0u) << IdStr(*c);
-        EXPECT_EQ(pass.id, c->Id());
-        EXPECT_EQ(pass.test, 6);
         const CheckResult fail = Eval(*c, *FailFor(*c));
-        EXPECT_EQ(fail.state, c->Kind() == CheckKind::Hard ? CheckState::Fail : CheckState::MagnitudeMiss) << IdStr(*c);
-        EXPECT_GT(fail.detail.Length(), 0u) << IdStr(*c);
-        if (c->Kind() == CheckKind::Hard) { EXPECT_STREQ(fail.reopenSection.AsCStr(), "A4 §4–§6") << IdStr(*c); }
+        if (c->Kind() == CheckKind::Hard) { EXPECT_STREQ(fail.reopenSection.AsCStr(), "A4 §" "4–§" "6") << IdStr(*c); }
         else
         {
-            EXPECT_FALSE(std::isnan(fail.measured));
             EXPECT_EQ(fail.threshold, 4.0);
             EXPECT_STREQ(fail.reopenSection.AsCStr(), "");
         }
@@ -409,3 +419,13 @@ TEST(WeatherChecksT6, NonWeatherTraceIsInvalidWorld)
 }
 
 }  // namespace
+
+// Pass/fail rows for the shared harness (WeatherCheckRows.h): one per registered check, built by PassFor/FailFor.
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT6()
+{
+    using Draoi::HexWorld::SimRunner::Testing::CheckRow;
+    std::vector<CheckRow> rows;
+    for (const ICheck* c : ChecksT6::All())
+        rows.push_back(CheckRow{c->Id().AsChar(), [c] { return PassFor(*c); }, [c] { return FailFor(*c); }, nullptr, nullptr});
+    return rows;
+}

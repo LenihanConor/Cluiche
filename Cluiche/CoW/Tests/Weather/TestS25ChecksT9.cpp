@@ -5,6 +5,9 @@
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT9.h>
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
+#include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
+
+#include "WeatherCheckRows.h"
 
 #include <cstring>
 #include <memory>
@@ -246,18 +249,32 @@ TEST(WeatherChecksT9, NonWeatherTraceIsInvalidWorld)
     EXPECT_EQ(ChecksT9::Determinism().Evaluate(in).state, SR::CheckState::InvalidWorld);
 }
 
-// Weather traces cannot go through Draoi's CheckHarness, so this is the same contract over WeatherScriptedTrace.
+// Pass/fail rows for the shared harness (WeatherCheckRows.h): the comparison is run B, perturbed on the fail row.
+std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT9()
+{
+    using SR::Testing::CheckRow;
+    auto same = [] { return MakeTrace(); };
+    auto perturbed = [] {
+        auto b = MakeTrace();
+        b->Script().Perturb(IdOf(WeatherLayer::Moisture), 52, 0);
+        return b;
+    };
+    return {CheckRow{"weather_testbed.t9.determinism", same, same, same, perturbed}};
+}
+
 TEST(WeatherChecksT9, EveryCheckHasAPassAndFailRowThatBehaves)
 {
-    for (const SR::ICheck* c : ChecksT9::All())
-    {
-        auto a = MakeTrace();
-        auto b = MakeTrace();
-        const SR::CheckResult pass = SR::EvaluateWithGuards(*c, SR::CheckInputs{*a, b.get(), SR::WorldInfo()});
-        EXPECT_EQ(pass.state, SR::CheckState::Pass);
-        b->Script().Perturb(IdOf(WeatherLayer::Moisture), 52, 0);
-        const SR::CheckResult fail = SR::EvaluateWithGuards(*c, SR::CheckInputs{*a, b.get(), SR::WorldInfo()});
-        EXPECT_EQ(fail.state, SR::CheckState::Fail);
-        EXPECT_GT(fail.reopenSection.Length(), 0u);
-    }
+    const std::vector<std::string> problems = SR::Testing::HarnessProblems(ChecksT9::All(), RowsT9());
+    for (const std::string& p : problems) ADD_FAILURE() << p;
+    EXPECT_TRUE(problems.empty());
+}
+
+TEST(WeatherChecksT9, FailCarriesAReopenSection)
+{
+    auto a = MakeTrace();
+    auto b = MakeTrace();
+    b->Script().Perturb(IdOf(WeatherLayer::Moisture), 52, 0);
+    const SR::CheckResult fail = SR::EvaluateWithGuards(ChecksT9::Determinism(), SR::CheckInputs{*a, b.get(), SR::WorldInfo()});
+    EXPECT_EQ(fail.state, SR::CheckState::Fail);
+    EXPECT_GT(fail.reopenSection.Length(), 0u);
 }
