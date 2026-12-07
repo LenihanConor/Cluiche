@@ -193,6 +193,6 @@ _None remaining._
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. The Dia side is dia-needs #16 and #17 (both Done 2026-10-20).
+`Done` (2026-12-07). Plan: deploy-and-aliases.plan.md. Approved 2026-10-20. The Dia side is dia-needs #16 and #17 (both Done 2026-10-20).
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
