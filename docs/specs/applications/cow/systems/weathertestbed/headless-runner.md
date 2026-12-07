@@ -146,7 +146,7 @@ New in `Cluiche/CoW/Modules/` (WeatherTestbed prefix): `WeatherTestbedHeadlessRu
 ### Plan and runner
 1. The plan table has exactly the ten runs above; each run feeds the checks listed, and every check id from Feature 2 is fed by at least one run (a registry-versus-plan test).
 2. With the synchronous launcher a plan run on hand-built terrain with a stub world source completes and produces a report with every section present.
-3. The runner shares nothing with the live stage: a run started while the stage is stepping leaves the stage's committed fields bit-identical to a stage-only run.
+3. The runner holds no global or static state: two runs in one process are independent and give identical results for identical inputs (rewritten 2026-12-06; there is no live stage to share with, PD-015).
 4. Cancel during `Generating`, `Running` and `Evaluating` each stop within one week or one generation step, yield verdict `Cancelled`, and write no baseline. (amended 2026-12-04, PD-015): REMOVED with the worker job.
 5. `GetProgress` is readable from another thread without a data race (sanitizer clean) and reaches `Done` or `Cancelled`.
 6. A failed generation or a timeout is `InvalidWorld` with the World Generation reason, not an DraoiHexWorldWeather fail.
