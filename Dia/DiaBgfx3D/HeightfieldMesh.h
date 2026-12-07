@@ -107,6 +107,14 @@ namespace Dia
         // Winding: the -Z (up) face is front-facing (see axis convention).
         uint32_t BuildHeightfieldIndices(uint32_t nx, uint32_t ny, uint32_t stride, uint16_t* out, uint32_t capacity);
 
+        // CPU reference for the GPU displacement (picking, Hex lookup, tests). Bilinear sample of
+        // a row-major texW x texH height array (heights[j * texW + i]) with texel centres at
+        // (i + 0.5) / texelsPerUnit world units; clamp-to-edge inside the half-texel border.
+        // Returns 0 outside [0, texW / texelsPerUnit) x [0, texH / texelsPerUnit) and for
+        // null/empty/non-positive-scale/non-finite input.
+        // MUST stay in step with the (future) heightfield.sh vertex sampling.
+        float HeightAt(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit, float x, float y);
+
         class HeightfieldMesh
         {
         public:

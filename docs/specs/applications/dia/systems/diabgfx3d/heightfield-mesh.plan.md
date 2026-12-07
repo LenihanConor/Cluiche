@@ -6,7 +6,7 @@ Task order (dependency order): 1, 5, 2, 3, 4, 6, 7, 8. CPU-side logic (chunk tab
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 1 | `HeightfieldMesh::Build`: chunk table, shared buffers, axis test | RED-GREEN: AC 1, 2, 3 | Done | sonnet | AD-001 signed off 2026-11-23. Pin axis convention (ODQ 2) with one test; 16 tests (2 shards, scoped); deps+arch clean; CPU chunk table + thin GPU wrapper (GPU compile-only); axis y-down, negative z up, pinned by HeightfieldAxes tests |
-| 5 | `HeightAt` (bilinear, 0 outside) | RED-GREEN: AC 7 | Pending | sonnet | Done early: tasks 2 and 8 reuse it as the CPU reference |
+| 5 | `HeightAt` (bilinear, 0 outside) | RED-GREEN: AC 7 | Done | sonnet | Done early: tasks 2 and 8 reuse it as the CPU reference; 6 tests (2 shards, scoped); deps+arch clean; clamp-to-edge inside half-texel border, 0 outside/invalid |
 | 2 | `heightfield.sh` displacement + default flat-lit material | RED-GREEN: AC 4 (CPU reference), AC 8 (E2E capture) | Pending | sonnet | Shader text cook-only; follow SpriteInstance shader pattern |
 | 3 | Horizon skirt | AC 5 | Pending | sonnet | E2E pixel check at 70 deg tilt |
 | 4 | Per-chunk frustum culling (`Cull`) | RED-GREEN: AC 6 | Pending | sonnet | Bounds inflated by `heightScale` |

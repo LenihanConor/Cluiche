@@ -208,5 +208,45 @@ namespace Dia
             mTable = HeightfieldChunkTable();
             for (uint32_t s = 0; s < kHeightfieldShapeCount; ++s) { mShapeIndexStart[s] = 0; mShapeIndexCount[s] = 0; }
         }
+        // Keep in step with the heightfield.sh displacement sampling (bilinear, texel centres at
+        // (i + 0.5) / texelsPerUnit, clamp-to-edge sampler).
+        float HeightAt(const float* heights, uint32_t texW, uint32_t texH, float texelsPerUnit, float x, float y)
+        {
+            if (heights == nullptr || texW == 0 || texH == 0 || !std::isfinite(texelsPerUnit) || texelsPerUnit <= 0.0f ||
+                !std::isfinite(x) || !std::isfinite(y))
+            {
+                return 0.0f;
+            }
+            const float sx = x * texelsPerUnit;
+            const float sy = y * texelsPerUnit;
+            if (sx < 0.0f || sy < 0.0f || sx >= static_cast<float>(texW) || sy >= static_cast<float>(texH))
+            {
+                return 0.0f;
+            }
+
+            // Texel space: centres at integers.
+            const float u = sx - 0.5f;
+            const float v = sy - 0.5f;
+            const float fu = std::floor(u);
+            const float fv = std::floor(v);
+            const float tx = u - fu;
+            const float ty = v - fv;
+
+            const int32_t maxI = static_cast<int32_t>(texW) - 1;
+            const int32_t maxJ = static_cast<int32_t>(texH) - 1;
+            auto clampIdx = [](int32_t k, int32_t hi) { return k < 0 ? 0 : (k > hi ? hi : k); };
+            const int32_t i0 = clampIdx(static_cast<int32_t>(fu), maxI);
+            const int32_t i1 = clampIdx(static_cast<int32_t>(fu) + 1, maxI);
+            const int32_t j0 = clampIdx(static_cast<int32_t>(fv), maxJ);
+            const int32_t j1 = clampIdx(static_cast<int32_t>(fv) + 1, maxJ);
+
+            const float h00 = heights[static_cast<uint32_t>(j0) * texW + static_cast<uint32_t>(i0)];
+            const float h10 = heights[static_cast<uint32_t>(j0) * texW + static_cast<uint32_t>(i1)];
+            const float h01 = heights[static_cast<uint32_t>(j1) * texW + static_cast<uint32_t>(i0)];
+            const float h11 = heights[static_cast<uint32_t>(j1) * texW + static_cast<uint32_t>(i1)];
+            const float top = h00 + (h10 - h00) * tx;
+            const float bottom = h01 + (h11 - h01) * tx;
+            return top + (bottom - top) * ty;
+        }
     } // namespace Bgfx3D
 } // namespace Dia

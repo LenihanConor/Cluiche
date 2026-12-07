@@ -2757,5 +2757,8 @@
     <ClCompile Include="DiaBgfx3D\TestHeightfieldMesh.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestHeightAt.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
