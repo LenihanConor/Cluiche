@@ -8,6 +8,7 @@
 #include <DiaMaths/Core/Angle.h>
 #include <DiaMaths/Vector/Vector3D.h>
 #include <DiaMaths/Vector/Vector4D.h>
+#include <DiaObservation/Metric/Gauge.h>
 
 #include <cmath>
 #include <limits>
@@ -639,4 +640,35 @@ TEST(HeightfieldCull, NeverDropsAChunkWithAVisibleVertexAtMaxHeight)
         }
     }
     EXPECT_GT(partialCases, 20u);   // the oracle actually exercised real culling
+}
+
+// ---- Metrics publishing (AC 9) ----------------------------------------------------------
+
+TEST(HeightfieldMetrics, PublishHeightfieldMetricsNullGaugeIsHandled)
+{
+    // No crash when gauge is null.
+    PublishHeightfieldMetrics(nullptr, 42u);
+}
+
+TEST(HeightfieldMetrics, PublishHeightfieldMetricsRecordsChunkCount)
+{
+    Dia::Observation::Metric::Gauge g;
+    PublishHeightfieldMetrics(&g, 7u);
+    EXPECT_DOUBLE_EQ(7.0, g.Value());
+
+    PublishHeightfieldMetrics(&g, 0u);
+    EXPECT_DOUBLE_EQ(0.0, g.Value());
+
+    PublishHeightfieldMetrics(&g, 1024u);
+    EXPECT_DOUBLE_EQ(1024.0, g.Value());
+}
+
+TEST(HeightfieldMetrics, SetMetricsOnHeightfieldMeshAcceptsGaugePointer)
+{
+    HeightfieldMesh mesh;
+    Dia::Observation::Metric::Gauge g;
+    mesh.SetMetrics(&g);
+    // Test the setter accepts the pointer without crashing.
+    mesh.SetMetrics(nullptr);  // Clear it
+    mesh.SetMetrics(&g);       // Set it again
 }

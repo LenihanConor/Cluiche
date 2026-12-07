@@ -8,6 +8,8 @@
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <bgfx/bgfx.h>
 
 #include <cmath>
@@ -275,6 +277,7 @@ namespace Dia
 
         uint32_t HeightfieldMesh::Draw(const uint32_t* chunkIds, uint32_t count, const HeightfieldMaterial& material, bool drawSkirt)
         {
+            DIA_PROFILE_SCOPE("Heightfield.Draw", Dia::Observation::Profile::Category::kDiaGraphics);
             mLastChunksDrawn = 0;
             mLastSkirtDrawn = false;
             const HeightfieldDrawCheck check = CheckHeightfieldDraw(mTable, chunkIds, count);
@@ -283,6 +286,7 @@ namespace Dia
                 ++mRejectedDraws;
                 DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Draw: rejected (%s, count %u, chunks %u); nothing drawn",
                     check == HeightfieldDrawCheck::NullIds ? "null chunk ids" : "chunk id out of range", count, mTable.chunkCount);
+                PublishHeightfieldMetrics(mMetricChunksDrawn, 0);
                 return 0;
             }
 
@@ -296,6 +300,7 @@ namespace Dia
                         mGpuReady ? 1 : 0, HasGpuBuffers() ? 1 : 0, program != nullptr ? 1 : 0, mSource.IsValid() ? 1 : 0,
                         mViewId != kHeightfieldViewSkip ? 1 : 0);
                 }
+                PublishHeightfieldMetrics(mMetricChunksDrawn, 0);
                 return 0;
             }
             mWarnedNotReady = false;
@@ -333,6 +338,7 @@ namespace Dia
                 bgfx::submit(mViewId, bgfx::ProgramHandle{ program->GetProgramHandle() });
                 mLastSkirtDrawn = true;
             }
+            PublishHeightfieldMetrics(mMetricChunksDrawn, mLastChunksDrawn);
             return mLastChunksDrawn;
         }
 
@@ -516,6 +522,11 @@ namespace Dia
             return u;
         }
 
+        void PublishHeightfieldMetrics(Dia::Observation::Metric::Gauge* chunksDrawn, uint32_t chunkCount)
+        {
+            if (chunksDrawn != nullptr) chunksDrawn->Set(static_cast<double>(chunkCount));
+        }
+
         HeightfieldDrawCheck CheckHeightfieldDraw(const HeightfieldChunkTable& table, const uint32_t* chunkIds, uint32_t count)
         {
             if (count == 0) return HeightfieldDrawCheck::Empty;
@@ -584,6 +595,7 @@ namespace Dia
         void HeightfieldMesh::Cull(const Dia::Graphics3D::Camera3D& camera, float heightScale, uint32_t* outChunkIds,
                                    uint32_t& count, float maxNormalisedHeight) const
         {
+            DIA_PROFILE_SCOPE("Heightfield.Cull", Dia::Observation::Profile::Category::kDiaGraphics);
             const Dia::Maths::Matrix44 vp = camera.projection * camera.view;
             CullChunks(mTable, vp, heightScale, maxNormalisedHeight, outChunkIds, count);
         }

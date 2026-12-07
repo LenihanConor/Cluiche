@@ -38,6 +38,7 @@
 
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
+namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
 
 namespace Dia
 {
@@ -230,6 +231,9 @@ namespace Dia
 
         // ---- Draw argument handling (CPU) --------------------------------------------------
 
+        // Writes the Draw's chunk count to the gauge (either may be null). Pure CPU, unit tested.
+        void PublishHeightfieldMetrics(Dia::Observation::Metric::Gauge* chunksDrawn, uint32_t chunkCount);
+
         enum class HeightfieldDrawCheck : uint8_t
         {
             Ok,
@@ -314,6 +318,14 @@ namespace Dia
             const HeightfieldChunkTable& Table() const { return mTable; }
             bool HasGpuBuffers() const { return mVertexHandle != 0xFFFF && mIndexHandle != 0xFFFF; }
 
+            // Observability (AC 9): gauge bgfx3d.heightfield_chunks_drawn (chunks drawn by the last Draw).
+            // The application registers it and passes it in (same pattern as Canvas3D::SetMetrics); null disables.
+            // Draw publishes after every call, including early-outs (then 0).
+            void SetMetrics(Dia::Observation::Metric::Gauge* chunksDrawn)
+            {
+                mMetricChunksDrawn = chunksDrawn;
+            }
+
         private:
             void ReleaseBuffers();
 
@@ -338,6 +350,8 @@ namespace Dia
             uint32_t mRejectedDraws = 0;
             uint32_t mLastChunksDrawn = 0;
             bool     mWarnedNotReady = false;
+
+            Dia::Observation::Metric::Gauge* mMetricChunksDrawn = nullptr;
         };
     } // namespace Bgfx3D
 } // namespace Dia
