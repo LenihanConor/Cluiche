@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <DiaBgfx3D/SpriteInstanceRenderer.h>
 #include <DiaBgfx3D/SpriteAtlas.h>
+#include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Vector/Vector3D.h>
 
@@ -385,4 +386,60 @@ TEST(SpritePalette, SizeLimitAndNullRejectedKeepingPreviousTable)
     EXPECT_EQ(kMaxPaletteEntries, r.PaletteEntryCount());
     EXPECT_TRUE(r.SetPaletteTable(nullptr, 0));
     EXPECT_EQ(0u, r.PaletteEntryCount());
+}
+
+TEST(SpriteDraw, LayerStateDecalTestsDepthNoWriteBlends)
+{
+    const SpriteLayerState s = LayerState(SpriteLayer::Decal);
+    EXPECT_TRUE(s.depthTest);
+    EXPECT_FALSE(s.depthWrite);
+    EXPECT_TRUE(s.blend);
+}
+
+TEST(SpriteDraw, LayerEnumValuesKeepCutoutAndTranslucentAndAddDecal)
+{
+    EXPECT_EQ(0u, static_cast<uint32_t>(SpriteLayer::Cutout));
+    EXPECT_EQ(1u, static_cast<uint32_t>(SpriteLayer::Translucent));
+    EXPECT_EQ(2u, static_cast<uint32_t>(SpriteLayer::Decal));
+    EXPECT_EQ(3u, kSpriteLayerCount);
+    EXPECT_STREQ("decal", SpriteLayerName(SpriteLayer::Decal));
+}
+
+TEST(SpriteDraw, DecalViewDefaultsToSkip)
+{
+    SpriteDrawViews v;
+    EXPECT_EQ(kSpriteViewSkip, v.decalView);
+}
+
+TEST(SpriteDraw, RejectedDecalSetLeavesOtherLayersEmpty)
+{
+    // Accepted sets need bgfx (covered by the E2E); the rejection path is CPU only.
+    SpriteInstanceRenderer r;
+    ASSERT_TRUE(r.Init());
+    EXPECT_FALSE(r.SetStaticInstances(SpriteLayer::Decal, nullptr, 3));
+    EXPECT_TRUE(r.SetStaticInstances(SpriteLayer::Decal, nullptr, 0));
+    EXPECT_EQ(0u, r.StaticCount(SpriteLayer::Decal));
+    EXPECT_EQ(0u, r.StaticCount(SpriteLayer::Cutout));
+    EXPECT_EQ(0u, r.StaticCount(SpriteLayer::Translucent));
+    EXPECT_EQ(0u, r.DynamicCount(SpriteLayer::Decal));
+}
+
+TEST(SpriteDraw, MakeViewsResolvesAllThreeLayersFromDefaultPipeline)
+{
+    Dia::Bgfx3D::RenderPipeline p;
+    p.SetDefault();
+    const SpriteDrawViews v = MakeSpriteDrawViews(p, 640, 480);
+    EXPECT_EQ(p.ViewIdForLayer(Dia::Core::StringCRC("cutout")), v.cutoutView);
+    EXPECT_EQ(p.ViewIdForLayer(Dia::Core::StringCRC("translucent")), v.translucentView);
+    EXPECT_EQ(p.ViewIdForLayer(Dia::Core::StringCRC("decal")), v.decalView);
+    EXPECT_NE(v.decalView, v.cutoutView);
+    EXPECT_EQ(640u, v.width);
+    EXPECT_EQ(480u, v.height);
+}
+
+TEST(SpriteDraw, ViewForUnknownLayerIsSkip)
+{
+    Dia::Bgfx3D::RenderPipeline p;
+    EXPECT_EQ(kSpriteViewSkip, SpriteViewForLayer(p, Dia::Core::StringCRC("nonexistent")));
+    EXPECT_NE(kSpriteViewSkip, SpriteViewForLayer(p, Dia::Core::StringCRC("decal")));
 }

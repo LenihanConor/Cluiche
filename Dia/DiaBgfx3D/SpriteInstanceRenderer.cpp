@@ -1,5 +1,6 @@
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 
+#include "DiaBgfx3D/RenderPipeline.h"
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Matrix/Matrix44.h>
@@ -76,10 +77,39 @@ namespace Dia
             }
             else
             {
+                // Translucent and Decal: depth test, no depth write, alpha blend.
                 s.depthWrite = false;
                 s.blend = true;
             }
             return s;
+        }
+
+        const char* SpriteLayerName(SpriteLayer layer)
+        {
+            switch (layer)
+            {
+            case SpriteLayer::Cutout:      return "cutout";
+            case SpriteLayer::Translucent: return "translucent";
+            case SpriteLayer::Decal:       return "decal";
+            }
+            return "unknown";
+        }
+
+        uint16_t SpriteViewForLayer(const RenderPipeline& pipeline, Dia::Core::StringCRC layerName)
+        {
+            return pipeline.HasLayer(layerName) ? pipeline.ViewIdForLayer(layerName) : kSpriteViewSkip;
+        }
+
+        SpriteDrawViews MakeSpriteDrawViews(const RenderPipeline& pipeline, uint16_t width, uint16_t height)
+        {
+            using Dia::Core::StringCRC;
+            SpriteDrawViews v;
+            v.cutoutView      = SpriteViewForLayer(pipeline, StringCRC("cutout"));
+            v.translucentView = SpriteViewForLayer(pipeline, StringCRC("translucent"));
+            v.decalView       = SpriteViewForLayer(pipeline, StringCRC("decal"));
+            v.width = width;
+            v.height = height;
+            return v;
         }
 
         uint32_t MaxAtlasIndex(const SpriteInstance* instances, uint32_t count)
@@ -255,7 +285,7 @@ namespace Dia
             if (r == InstanceSubmitResult::NullData || r == InstanceSubmitResult::TooMany)
             {
                 DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer::SubmitDynamic: rejected %s set (%s, count %u); skipping the draw",
-                    layer == SpriteLayer::Cutout ? "cutout" : "translucent",
+                    SpriteLayerName(layer),
                     r == InstanceSubmitResult::TooMany ? "over the cap" : "null data", count);
                 mDynMaxIndex[li] = 0;
                 return false;
@@ -280,7 +310,7 @@ namespace Dia
 
         void SpriteInstanceRenderer::EndFrame()
         {
-            for (uint32_t i = 0; i < 2; ++i)
+            for (uint32_t i = 0; i < kSpriteLayerCount; ++i)
             {
                 mBuffers[i].BeginFrame(); // drops this frame's transient set, re-arms its warning
                 mDynMaxIndex[i] = 0;
@@ -319,7 +349,7 @@ namespace Dia
             camera.projection.GetColumnMajor(projMtx);
 
             const uint32_t cellCount = static_cast<uint32_t>(atlas.Desc().cols) * atlas.Desc().rows;
-            const SpriteLayer layers[2] = { SpriteLayer::Cutout, SpriteLayer::Translucent };
+            const SpriteLayer layers[kSpriteLayerCount] = { SpriteLayer::Cutout, SpriteLayer::Decal, SpriteLayer::Translucent };
             for (SpriteLayer layer : layers)
             {
                 const uint32_t li = static_cast<uint32_t>(layer);
@@ -331,13 +361,13 @@ namespace Dia
                 {
                     mWarnedBadIndex[li] = true;
                     DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
-                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mMaxIndex[li], cellCount);
+                        SpriteLayerName(layer), mMaxIndex[li], cellCount);
                 }
                 if (buf.DynamicCount() != 0 && mDynMaxIndex[li] >= cellCount && !mWarnedBadDynIndex[li])
                 {
                     mWarnedBadDynIndex[li] = true;
                     DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s dynamic set holds atlas index %u but the atlas has %u cells; those instances draw nothing",
-                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mDynMaxIndex[li], cellCount);
+                        SpriteLayerName(layer), mDynMaxIndex[li], cellCount);
                 }
 
                 if (!mWarnedBadPalette
@@ -346,10 +376,20 @@ namespace Dia
                 {
                     mWarnedBadPalette = true;
                     DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: %s set uses a palette index outside the table (%u entries); those instances draw in the ink colour",
-                        layer == SpriteLayer::Cutout ? "cutout" : "translucent", mPaletteCount);
+                        SpriteLayerName(layer), mPaletteCount);
                 }
 
-                const uint16_t view = layer == SpriteLayer::Cutout ? views.cutoutView : views.translucentView;
+                const uint16_t view = layer == SpriteLayer::Cutout ? views.cutoutView
+                                    : layer == SpriteLayer::Decal  ? views.decalView : views.translucentView;
+                if (view == kSpriteViewSkip)
+                {
+                    if (!mWarnedNoView[li])
+                    {
+                        mWarnedNoView[li] = true;
+                        DIA_LOG_WARNING("BGFX", "SpriteInstanceRenderer: no pipeline view for the %s layer; its sprites are not drawn", SpriteLayerName(layer));
+                    }
+                    continue;
+                }
                 bgfx::setViewTransform(view, viewMtx, projMtx);
                 if (views.width != 0 && views.height != 0)
                     bgfx::setViewRect(view, 0, 0, views.width, views.height);
@@ -360,7 +400,7 @@ namespace Dia
                 if (ls.depthWrite) state |= BGFX_STATE_WRITE_Z | BGFX_STATE_WRITE_A;
                 if (ls.blend)      state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
 
-                Dia::Bgfx::ShaderProgram* program = layer == SpriteLayer::Cutout ? mCutoutProgram : mTranslucentProgram;
+                Dia::Bgfx::ShaderProgram* program = layer == SpriteLayer::Cutout ? mCutoutProgram : mTranslucentProgram; // decal reuses the translucent program
 
                 // At most two draws per layer: the static set, then this frame's dynamic set.
                 // bgfx clears the draw state on submit, so it is set again for each.

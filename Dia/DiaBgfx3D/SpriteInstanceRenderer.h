@@ -1,7 +1,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: SpriteInstanceRenderer.h
 //
-// Instanced sprite renderer (Feature B). Static sets on two layers (Cutout, Translucent), built
+// Instanced sprite renderer (Feature B). Static sets on three layers (Cutout, Translucent, Decal), built
 // on InstanceBuffer, drawn with Draw(): at most two instanced draws per layer (static + dynamic).
 // Gust, palette table and the other flag paths are later tasks.
 //
@@ -18,6 +18,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <DiaCore/CRC/StringCRC.h>
 #include "DiaBgfx3D/InstanceBuffer.h"
 #include "DiaBgfx3D/SpriteAtlas.h"
 #include "DiaBgfx3D/SpriteInstance.h"
@@ -25,6 +26,7 @@
 namespace Dia { namespace Maths { class Matrix44; } }
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
+namespace Dia { namespace Bgfx3D { class RenderPipeline; } }
 
 namespace Dia
 {
@@ -40,15 +42,29 @@ namespace Dia
             float cutoff = 0.5f;                      // cutout layer: discard when texel alpha < cutoff
         };
 
+        // View id meaning "no such layer": Draw skips that layer (warns once) instead of drawing into a view.
+        constexpr uint16_t kSpriteViewSkip = 0xFFFF;
+
         // Where and how big to draw. Views come from the pipeline layers; width/height are the
         // viewport in pixels (0 keeps the view's current rect).
         struct SpriteDrawViews
         {
             uint16_t cutoutView = 0;
             uint16_t translucentView = 0;
+            uint16_t decalView = kSpriteViewSkip;     // skip: the decal layer is not drawn
             uint16_t width = 0;
             uint16_t height = 0;
         };
+
+        // Views from the pipeline's cutout / translucent / decal layers. A layer the pipeline does not
+        // have gets kSpriteViewSkip (so Draw skips it and warns once) rather than ViewIdForLayer's
+        // fall-back to opaque.
+        // One layer: its view id, or kSpriteViewSkip when the pipeline has no such layer.
+        uint16_t SpriteViewForLayer(const RenderPipeline& pipeline, Dia::Core::StringCRC layerName);
+        SpriteDrawViews MakeSpriteDrawViews(const RenderPipeline& pipeline, uint16_t width, uint16_t height);
+
+        // Layer name for logs ("cutout", "translucent", "decal").
+        const char* SpriteLayerName(SpriteLayer layer);
 
         // ---- Pure CPU part --------------------------------------------------------------
 
@@ -178,11 +194,12 @@ namespace Dia
 
             void EndFrame();
 
-            InstanceBuffer mBuffers[2];
-            uint32_t       mMaxIndex[2] = { 0, 0 };   // largest atlasIndex of each static set
-            uint32_t       mDynMaxIndex[2] = { 0, 0 }; // largest atlasIndex of this frame's dynamic set
-            bool           mWarnedBadIndex[2] = { false, false };
-            bool           mWarnedBadDynIndex[2] = { false, false };
+            InstanceBuffer mBuffers[kSpriteLayerCount];
+            uint32_t       mMaxIndex[kSpriteLayerCount] = {};   // largest atlasIndex of each static set
+            uint32_t       mDynMaxIndex[kSpriteLayerCount] = {}; // largest atlasIndex of this frame's dynamic set
+            bool           mWarnedBadIndex[kSpriteLayerCount] = {};
+            bool           mWarnedNoView[kSpriteLayerCount] = {};
+            bool           mWarnedBadDynIndex[kSpriteLayerCount] = {};
             DrawCounters   mCounters;
 
             uint32_t mPaletteTable[kMaxPaletteEntries * 3] = {};
@@ -191,8 +208,8 @@ namespace Dia
             bool     mWarnedBadPalette = false;
             uint32_t mPaletteUploads = 0;
             uint32_t mInstanceUploads = 0;
-            PaletteIndexScan mPalScan[2];     // static sets
-            PaletteIndexScan mDynPalScan[2];  // this frame's dynamic sets
+            PaletteIndexScan mPalScan[kSpriteLayerCount];     // static sets
+            PaletteIndexScan mDynPalScan[kSpriteLayerCount];  // this frame's dynamic sets
             uint16_t mPaletteTexture = 0xFFFF;
             uint16_t mPaletteSampler = 0xFFFF;
 

@@ -57,6 +57,8 @@ namespace Dia
         {
             Cutout,
             Translucent,
+            Decal,   // depth test, no depth write, blend; drawn on the pipeline `decal` layer (home of groundAligned sprites)
         };
+        constexpr uint32_t kSpriteLayerCount = 3;
     } // namespace Bgfx3D
 } // namespace Dia

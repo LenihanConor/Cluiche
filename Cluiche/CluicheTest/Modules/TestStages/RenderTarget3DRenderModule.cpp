@@ -502,11 +502,7 @@ void RenderTarget3DRenderModule::DrawSprites()
     camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), static_cast<float>(mStartW) / static_cast<float>(mStartH), 0.1f, 1000.0f);
 
     const Dia::Bgfx3D::RenderPipeline& pipeline = mCanvas3D->GetRenderPipeline();
-    Dia::Bgfx3D::SpriteDrawViews views;
-    views.cutoutView = pipeline.ViewIdForLayer(Dia::Core::StringCRC("cutout"));
-    views.translucentView = pipeline.ViewIdForLayer(Dia::Core::StringCRC("translucent"));
-    views.width = mStartW;
-    views.height = mStartH;
+    const Dia::Bgfx3D::SpriteDrawViews views = Dia::Bgfx3D::MakeSpriteDrawViews(pipeline, mStartW, mStartH);
     mSprites.Draw(views, camera, mAtlas, mSprStyle, mSprTime, &mSprSway);
 }
 
