@@ -64,7 +64,7 @@ Two DiaCLI changes are **Dia-tier** and need sign-off under AD-001 (see Dependen
 
 ### Asset Table
 
-Paths are relative to `Cluiche/Assets/CoW/`. Every file has `"format": "<format id>"` and `"version": <int>`.
+Paths are relative to `Cluiche/Assets/CoW/`. Every file has `"format": "<format id>"` and `"version": <int>`. A catalogue record's `type` is the full format id; its `id` is `cow.<kind>_<asset id>` (one dot: Dia's `IsValidAssetId` allows one, and the runtime picks a handler by the text before the first dot; amended 2026-12-07).
 
 | Asset | Extension | Source path | Format id | Owner (meaning) | Written by |
 |---|---|---|---|---|---|

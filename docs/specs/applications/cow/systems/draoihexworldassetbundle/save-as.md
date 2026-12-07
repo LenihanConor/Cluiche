@@ -97,7 +97,7 @@ Asset text comes from Feature 1's `BuildPack` for packs; baked worlds come from 
   "stage_name": "", "status": "active", "tags": [ "world" ], "type": "cow.ecology_pack" }
 ```
 
-- `id` is `<format id>.<asset id>`; `type` is the format id (parent rule); `tags` is `["world"]`, which deploys it under `global/world/…` (Feature 4); `content_hash` is 0 like the existing records.
+- `id` is `cow.<kind>_<asset id>` (one dot, because Dia's `AssetRegistry::IsValidAssetId` allows only one; amended 2026-12-07, e.g. `cow.weather_params_lush`); `type` is the full format id (parent rule); `tags` is `["world"]`, which deploys it under `global/world/…` (Feature 4); `content_hash` is 0 like the existing records.
 - A **bundle** record lists a `contains` reference to each part's record id; a **baked world** record also carries `"validated": true` (see Validated flag).
 - **Upsert:** an absent id is added; an existing record with `"author": "game"` is updated in place; an existing record without `author` is hand-authored and is **never** changed, even with `overwrite` (the command fails and names the record).
 - **Safe read-modify-write:** the file is read immediately before writing (never cached), the change applied, written to a temporary file and renamed. If the file's size and modified time changed between the read and the rename, the read-modify-write is repeated once; a second conflict fails with "the catalogue changed while saving" and nothing is replaced.

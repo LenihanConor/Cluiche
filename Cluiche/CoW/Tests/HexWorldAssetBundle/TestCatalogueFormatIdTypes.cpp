@@ -86,8 +86,8 @@ namespace
         return Dia::Testing::TempDir() / "CatalogueFormatIdTypes";
     }
 
-    // "cow.weather_params" -> runtime asset id "cow.weather_params.sample" (the deploy-contract shape).
-    std::string AssetId(const std::string& formatId) { return formatId + ".sample"; }
+    // "cow.weather_params" -> runtime asset id "cow.weather_params_sample" (the one-dot id convention).
+    std::string AssetId(const std::string& formatId) { return formatId + "_sample"; }
 
     // The catalogue's AssetRegistry::IsValidAssetId accepts exactly one '.', so the two-dot contract id is
     // rejected there; this single-dot id ("cow.weather_params_sample") keeps the record loadable so the test

@@ -49,7 +49,7 @@ TEST(TestWorldAssetCatalogueConsistency, PassingFixture_NoFindings)
 {
     FakeAssetFileSystem fs;
     fs.AddFile(kSrc + "/" + kPack, "{}");
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("cow.weather_params.a", "cow.weather_params", kPack) }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("cow.weather_params_a", "cow.weather_params", kPack) }), fs, kSrc);
     EXPECT_TRUE(f.empty());
 }
 
