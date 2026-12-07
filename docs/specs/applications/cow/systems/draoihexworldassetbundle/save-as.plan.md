@@ -59,3 +59,7 @@
 7. **Shared test worlds and "terrain hash recorded".** A `.cowworld` has no hash field, but the spec's shared-worlds row and WeatherTestbed's replacement AC 8 ("baked bundle's recorded terrain hash matches the file") need one recorded somewhere. Where: a field in the bundle's terrain object, the catalogue record, or a sibling file? Not built until you decide; the bake task needs the answer.
 8. **Which application manifest hosts `HexWorldAssetBundleModule` for the editor's dev launches** (row 17) is not specified.
 9. **Baked-world files live in `Global/WorldGen/Baked/`, not `Global/Worlds/`.** Your goal says "bakes `coast_range` and `dry_interior` ... under `Global/Worlds/`": only the terrain-only **bundles** (`<id>.cowworld`) go there. Confirm that is what you mean.
+
+## Answers (user, 2026-12-07)
+
+- **Q2:** plan default stands (CoW `Pure/` sub-folder, no static library yet). **Q3:** reuse `AtomicWrite.h` (adds the CoW -> DraoiHexWorldSimRunner project reference). **Q6:** `displayName` is stored on the catalogue record as a new `display_name` field (catalogue schema change approved; `pack.list` reads it). **Q7:** the recorded terrain hash lives on the baked-world catalogue record (beside `validated`); `.wld.json` and `.cowworld` are unchanged. Q1, Q4, Q5, Q8, Q9: plan defaults; Q8 is decided at row 17.
