@@ -15,6 +15,9 @@ namespace Draoi::HexWorld::SimRunner
     public:
         virtual ~IWorldView() = default;
         virtual uint32_t CellCount() const = 0;
+        // Sim-specific terrain handle for adapters and checks (no RTTI): returns the sim's own terrain object when this view
+        // was built for `simKind`, else null. Default: none. The caller casts the pointer to the type the sim kind documents.
+        virtual const void* SimData(Dia::Core::StringCRC simKind) const { (void)simKind; return nullptr; }
     };
 
     // Region of every cell. A trace without regions reports a single region.

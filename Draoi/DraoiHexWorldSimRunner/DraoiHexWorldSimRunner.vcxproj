@@ -96,6 +96,12 @@
     <ClInclude Include="VerdictRule.h" />
     <ClInclude Include="PerformanceBlock.h" />
     <ClInclude Include="SimRunner.h" />
+    <ClInclude Include="Adapters/Weather/WeatherLayerIds.h" />
+    <ClInclude Include="Adapters/Weather/WeatherSetup.h" />
+    <ClInclude Include="Adapters/Weather/WeatherWorldView.h" />
+    <ClInclude Include="Adapters/Weather/WeatherAdapter.h" />
+    <ClInclude Include="Testing/WeatherStubWorldSource.h" />
+    <ClInclude Include="Testing/SlowVerdictHelper.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -110,6 +116,9 @@
     <ClCompile Include="VerdictRule.cpp" />
     <ClCompile Include="PerformanceBlock.cpp" />
     <ClCompile Include="SimRunner.cpp" />
+    <ClCompile Include="Adapters/Weather/WeatherSetup.cpp" />
+    <ClCompile Include="Adapters/Weather/WeatherAdapter.cpp" />
+    <ClCompile Include="Testing/SlowVerdictHelper.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md" />
@@ -121,6 +130,18 @@
     </ProjectReference>
     <ProjectReference Include="..\DraoiHexWorld\DraoiHexWorld.vcxproj">
       <Project>{6B1C3E52-9A47-4D8F-B2E0-5C7A1F3D9E84}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
+      <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaObservation\DiaObservation.vcxproj">
+      <Project>{5E6F7A8B-C9D0-E1F2-3456-789ABCDE0123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaParallelExecutor\DiaParallelExecutor.vcxproj">
+      <Project>{128D9ECE-FA18-59D5-A396-FE51946E313A}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
   </ItemGroup>

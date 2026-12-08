@@ -7,6 +7,9 @@
     <Filter Include="Testing">
       <UniqueIdentifier>{d3ed208c-b41e-406e-a0cf-018ed2b62903}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Adapters">
+      <UniqueIdentifier>{7750b994-dcd3-4aae-beee-229a1a72d146}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DraoiHexWorldSimRunner.h" />
@@ -43,6 +46,24 @@
     <ClInclude Include="VerdictRule.h" />
     <ClInclude Include="PerformanceBlock.h" />
     <ClInclude Include="SimRunner.h" />
+    <ClInclude Include="Adapters/Weather/WeatherLayerIds.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherSetup.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherWorldView.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherAdapter.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/WeatherStubWorldSource.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/SlowVerdictHelper.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -57,6 +78,15 @@
     <ClCompile Include="VerdictRule.cpp" />
     <ClCompile Include="PerformanceBlock.cpp" />
     <ClCompile Include="SimRunner.cpp" />
+    <ClCompile Include="Adapters/Weather/WeatherSetup.cpp">
+      <Filter>Adapters</Filter>
+    </ClCompile>
+    <ClCompile Include="Adapters/Weather/WeatherAdapter.cpp">
+      <Filter>Adapters</Filter>
+    </ClCompile>
+    <ClCompile Include="Testing/SlowVerdictHelper.cpp">
+      <Filter>Testing</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">

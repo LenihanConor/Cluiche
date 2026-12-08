@@ -1291,5 +1291,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleWorldGenBaker.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestSimRunnerWeatherAdapterTables.cpp">
+      <Filter>Tests\GoogleTests\CoW\Weather</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

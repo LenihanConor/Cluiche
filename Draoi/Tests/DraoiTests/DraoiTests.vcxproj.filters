@@ -181,5 +181,8 @@
     <ClCompile Include="TestSimRunnerRunner.cpp" />
     <ClCompile Include="TestSimRunnerTraceExport.cpp" />
     <ClCompile Include="TestSimRunnerRunnerEdge.cpp" />
+    <ClCompile Include="TestSimRunnerWeatherSetup.cpp" />
+    <ClCompile Include="TestSimRunnerWeatherAdapter.cpp" />
+    <ClCompile Include="TestSimRunnerSlowVerdict.cpp" />
   </ItemGroup>
 </Project>
