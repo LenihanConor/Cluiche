@@ -75,6 +75,8 @@ public:
         : mCoast(Draoi::HexWorld::Weather::Testing::MakeCoastRange(kCoastWidth, kHeight)),
           mDry(Draoi::HexWorld::Weather::Testing::MakeCoastRange(kDryWidth, kHeight))
     {
+        SquashLatitudes(mCoast.terrain);
+        SquashLatitudes(mDry.terrain);
         mSource.AddWorld(kWorldCoastRange, mCoast.terrain);
         mSource.AddWorld(kWorldDryInterior, mDry.terrain);
     }
@@ -115,6 +117,13 @@ public:
     }
 
 private:
+    // The test terrain spans pole to pole, which puts the mountain band at a mean latitude too cold to melt in spring.
+    // Squash it to a temperate-to-warm band so the seasonal checks have a plausible world to run on.
+    static constexpr float kLatLow = 0.05f, kLatHigh = 0.45f;
+    static void SquashLatitudes(Draoi::HexWorld::Weather::WeatherTerrain& t)
+    {
+        for (unsigned int i = 0; i < t.latitude.Size(); ++i) t.latitude[i] = kLatLow + (kLatHigh - kLatLow) * t.latitude[i];
+    }
     static bool Fail(Draoi::HexWorld::SimRunner::AdapterError& err, const std::string& message)
     {
         err.message.SetText(message.c_str());
