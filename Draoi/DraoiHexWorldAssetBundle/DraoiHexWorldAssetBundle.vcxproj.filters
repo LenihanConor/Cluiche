@@ -20,6 +20,9 @@
       <Filter>Testing</Filter>
     </ClInclude>
     <ClInclude Include="BundleHandOut.h" />
+    <ClInclude Include="Testing\ParticipantContractTests.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />

@@ -221,6 +221,7 @@
     <ClCompile Include="TestCheckBundle.cpp" />
     <ClCompile Include="TestBundleHandOut.cpp" />
     <ClCompile Include="TestBundleEdgeCases.cpp" />
+    <ClCompile Include="TestParticipantContract.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

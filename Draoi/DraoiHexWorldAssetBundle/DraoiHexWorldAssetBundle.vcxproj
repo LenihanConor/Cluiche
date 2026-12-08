@@ -83,6 +83,7 @@
     <ClInclude Include="CheckBundle.h" />
     <ClInclude Include="Testing/FakeBundleFileSource.h" />
     <ClInclude Include="BundleHandOut.h" />
+    <ClInclude Include="Testing\ParticipantContractTests.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
