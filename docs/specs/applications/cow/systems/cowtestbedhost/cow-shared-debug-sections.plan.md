@@ -1,7 +1,7 @@
 # Implementation Plan: CoW Shared Debug Sections
 
 **Spec:** @docs/specs/applications/cow/systems/cowtestbedhost/cow-shared-debug-sections.md
-**Status:** In Progress
+**Status:** Done
 **Sign-off:** Dia snapshot extension (task 1) and AD-001 for CluicheGameBaseline and the CoW asset (tasks 2, 3, 8) granted by the user 2026-12-08 with spec approval.
 
 ## Rules for every task
@@ -144,7 +144,7 @@
 | 7 | **RED/GREEN:** `health` section + S-1 timing contributor | AC 8 | Done | sonnet | After 6; HealthSection + WorldGenTimingContributor; budget_ms null (no per-size budget source), size name empty |
 | 8 | **RED/GREEN:** `viewer` section, `SetViewerDomain`, WorldGen view host wiring | AC 9; user visual check | Done | sonnet | After 7. AD-001 signed off; 9 ViewerSection tests; WorldGen smoke clean; visual check pending; viewer not re-registered if registrar restarts while view host lives (not in current flow) |
 | 9 | Exhaustive test pass: AC map, edge tests; one full run of every layer; E2E boot smoke on one CluicheTest and one CoW stage | AC 13, 14 | Done | sonnet | No mutation checks; Full run 21522 tests pass (dia 15120, draoi 1450, cow 3871, cluiche 1081); +11 tests; both boot smokes clean; page-forwarding guards untestable w/o live page |
-| 10 | Observation scan (implement High), `dia docs spec-done`, unblock WeatherTestbed plan row 33, backlog row to history, gaps fix/promote/drop | none | Not Started | haiku | |
+| 10 | Observation scan (implement High), `dia docs spec-done`, unblock WeatherTestbed plan row 33, backlog row to history, gaps fix/promote/drop | none | Done | haiku | 2 High log findings implemented (RequestManualAdvance, WorldGenTimingContributor::Start); Lows: no profile scope on section JSON, silent OnCommand no-ops, no section metrics; gaps: degraded rows (health budget/size, world cells/launch) + kParam provider + CellLayers layer-ref stream need promotion to backlog |
 
 ## Order and parallelism
 
