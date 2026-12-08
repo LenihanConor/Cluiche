@@ -86,6 +86,8 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.cpp" />
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.cpp" />
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.cpp" />
@@ -233,6 +235,9 @@
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedDistance.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedAggregates.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.h" />
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherTestbedStubWorlds.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.h" />
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT3.h" />

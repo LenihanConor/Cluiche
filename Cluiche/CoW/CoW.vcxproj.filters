@@ -283,6 +283,12 @@
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
     <ClCompile Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
@@ -718,6 +724,15 @@
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStorms.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.h">
+      <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Weather\WeatherTestbed\Testing\WeatherTestbedStubWorlds.h">
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.h">

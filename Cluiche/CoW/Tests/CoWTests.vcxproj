@@ -435,6 +435,11 @@
     <ClCompile Include="Weather\TestS25Aggregates.cpp" />
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedStorms.cpp" />
     <ClCompile Include="Weather\TestS25Storms.cpp" />
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.cpp" />
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedStormCell.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedRunTable.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedVerdict.cpp" />
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp" />
     <ClCompile Include="Weather\TestS25ChecksT1.cpp" />
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT2.cpp" />

@@ -911,6 +911,21 @@
     <ClCompile Include="Weather\TestS25Storms.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedStormCell.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedRunTable.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedStormCell.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedRunTable.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedVerdict.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
     <ClCompile Include="..\Shared\Weather\WeatherTestbed\WeatherTestbedChecksT1.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
