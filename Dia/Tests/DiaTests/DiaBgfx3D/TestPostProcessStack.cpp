@@ -576,3 +576,195 @@ TEST_F(DiaBgfx3D_TiltShiftTest, BlurNeverSamplesOutsideTheViewportRect)
     dst.Destroy();
     scene.Destroy();
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Feature D task 3: haze and sky (AC 3, AC 4).
+// ---------------------------------------------------------------------------------------------------------
+namespace
+{
+    constexpr uint16_t kHzW = 16;
+    constexpr uint16_t kHzH = 32;
+    constexpr float kHzNear = 1.0f;
+    constexpr float kHzFar = 100.0f;
+
+    // Stored perspective depth (D3D range) for a view-space distance z; inverse of LinearizeDepth.
+    float DepthForDistance(float z)
+    {
+        return 1.0f - (kHzNear * kHzFar / z - kHzNear) / (kHzFar - kHzNear);
+    }
+}
+
+class DiaBgfx3D_HazeSkyTest : public DiaBgfx3D_PostProcessStackTest
+{
+protected:
+    void UsePerspective() { mCamera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), 0.5f, kHzNear, kHzFar); }
+
+    // Clears the colour and depth of a rect (the scene stand-in for geometry at a known depth).
+    void FillRectDepth(RenderTarget& rt, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint32_t rgba, float depth)
+    {
+        BindView(kFillViewA, rt);
+        bgfx::setViewRect(kFillViewA, x, y, w, h);
+        bgfx::setViewClear(kFillViewA, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, rgba, depth, 0);
+        bgfx::touch(kFillViewA);
+        bgfx::frame();
+    }
+
+    std::vector<uint8_t> Run(RenderTarget& scene, RenderTarget& dst, const ViewportRect& rect)
+    {
+        ClearToMagenta(dst);
+        BindView(kPostCompositeViewId, dst);
+        mStack.Draw(mCamera, scene, rect, 0.0f);
+        bgfx::frame();
+        return Read(dst);
+    }
+};
+
+TEST_F(DiaBgfx3D_HazeSkyTest, HazeBlendIsMonotonicZeroBeforeStartAndCappedAndSkipsSky)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    UsePerspective();
+    CompositeParams p;
+    p.haze.strength = 1.0f;
+    p.haze.startDistance = 10.0f;
+    p.haze.scaleDistance = 10.0f;
+    p.haze.colour = 0xFFFFFFFF;
+    mStack.SetComposite(p);
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kHzW, kHzH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kHzW, kHzH)));
+
+    // Column 0 is sky (depth 1); columns 1..7 are black geometry at increasing distance.
+    FillRectDepth(scene, 0, 0, kHzW, kHzH, 0x000000FF, 1.0f);
+    const float z[7] = { 2.0f, 10.0f, 12.0f, 15.0f, 20.0f, 40.0f, 80.0f };
+    for (int i = 0; i < 7; ++i)
+        FillRectDepth(scene, static_cast<uint16_t>((i + 1) * 2), 0, 2, kHzH, 0x000000FF, DepthForDistance(z[i]));
+
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+    EXPECT_LE(PixelAt(d, kHzW, 0, 8).r, 1) << "sky pixels must not be hazed";
+    int prev = 0;
+    int reds[7];
+    for (int i = 0; i < 7; ++i)
+    {
+        reds[i] = PixelAt(d, kHzW, static_cast<uint16_t>((i + 1) * 2), 8).r;
+        EXPECT_GE(reds[i], prev) << "distance " << z[i];
+        prev = reds[i];
+    }
+    EXPECT_LE(reds[0], 1);               // z 2 is before startDistance
+    EXPECT_LE(reds[1], 1);               // z 10 == startDistance
+    EXPECT_GT(reds[2], 20);              // z 12 has started to haze
+    EXPECT_GT(reds[4], reds[2] + 20);    // and keeps growing
+    EXPECT_LE(reds[6], 218);             // capped at maxBlend 0.85 (216.75)
+    EXPECT_GE(reds[6], 214);
+    EXPECT_LE(reds[5], 218);
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+TEST_F(DiaBgfx3D_HazeSkyTest, SkyChangesOnlySkyPixelsAndGradientIsMonotonicWithHeight)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    UsePerspective();
+    CompositeParams p;
+    p.sky.enabled = true;
+    p.sky.horizon = 0xFF000000; // black
+    p.sky.zenith = 0xFFFFFFFF;  // white
+    p.sky.cloudAmount = 0.0f;
+    mStack.SetComposite(p);
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kHzW, kHzH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kHzW, kHzH)));
+
+    FillRectDepth(scene, 0, 0, kHzW, kHzH, 0x2040C0FF, 1.0f);
+    FillRectDepth(scene, 0, 0, kHzW / 2, kHzH, 0x336699FF, DepthForDistance(5.0f)); // geometry on the left half
+    const std::vector<uint8_t> s = Read(scene);
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+
+    for (uint16_t y = 0; y < kHzH; ++y)
+        for (uint16_t x = 0; x < kHzW / 2; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, kHzW, x, y), PixelAt(d, kHzW, x, y), 1)) << "geometry " << x << "," << y;
+
+    int prev = 256;
+    for (uint16_t y = 0; y < kHzH; ++y) // top row first: zenith at the top, so red falls as y grows
+    {
+        const int r = PixelAt(d, kHzW, 12, y).r;
+        EXPECT_LE(r, prev) << "row " << y;
+        prev = r;
+    }
+    EXPECT_GT(PixelAt(d, kHzW, 12, 0).r, 200);
+    EXPECT_LT(PixelAt(d, kHzW, 12, kHzH - 1).r, 40);
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+TEST_F(DiaBgfx3D_HazeSkyTest, CloudsOnlyTouchSkyPixels)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    UsePerspective();
+    CompositeParams p;
+    p.sky.enabled = true;
+    p.sky.horizon = 0xFF402010;
+    p.sky.zenith = 0xFFC08040;
+    p.sky.cloud = 0xFFFFFFFF;
+    p.sky.cloudAmount = 0.5f;
+    mStack.SetComposite(p);
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kHzW, kHzH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kHzW, kHzH)));
+
+    FillRectDepth(scene, 0, 0, kHzW, kHzH, 0x2040C0FF, 1.0f);
+    FillRectDepth(scene, 0, 0, kHzW / 2, kHzH, 0x336699FF, DepthForDistance(5.0f));
+    const std::vector<uint8_t> s = Read(scene);
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+    for (uint16_t y = 0; y < kHzH; ++y)
+        for (uint16_t x = 0; x < kHzW / 2; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, kHzW, x, y), PixelAt(d, kHzW, x, y), 1)) << "geometry " << x << "," << y;
+    EXPECT_FALSE(Near(PixelAt(s, kHzW, 12, 8), PixelAt(d, kHzW, 12, 8), 8)) << "sky pixel was not painted";
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+TEST_F(DiaBgfx3D_HazeSkyTest, SkyIsSkippedForOrthographicCamerasAndWhenDisabled)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kHzW, kHzH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kHzW, kHzH)));
+    FillRectDepth(scene, 0, 0, kHzW, kHzH, 0x2040C0FF, 1.0f);
+    const std::vector<uint8_t> s = Read(scene);
+
+    CompositeParams p;
+    p.sky.enabled = true;
+    p.sky.horizon = 0xFF000000;
+    p.sky.zenith = 0xFFFFFFFF;
+    p.sky.cloudAmount = 0.0f;
+    mStack.SetComposite(p);
+
+    mCamera.SetOrthographic(-10, 10, -10, 10, kHzNear, kHzFar);
+    ASSERT_TRUE(Dia::Bgfx3D::CameraIsOrthographic(mCamera));
+    std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+    for (uint16_t y = 0; y < kHzH; ++y)
+        for (uint16_t x = 0; x < kHzW; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, kHzW, x, y), PixelAt(d, kHzW, x, y), 1)) << "ortho " << x << "," << y;
+
+    UsePerspective();
+    p.sky.enabled = false;
+    mStack.SetComposite(p);
+    d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+    for (uint16_t y = 0; y < kHzH; ++y)
+        for (uint16_t x = 0; x < kHzW; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, kHzW, x, y), PixelAt(d, kHzW, x, y), 1)) << "disabled " << x << "," << y;
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
