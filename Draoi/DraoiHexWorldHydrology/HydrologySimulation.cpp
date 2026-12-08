@@ -129,12 +129,19 @@ void HydrologySimulation::BuildWorkingBasins(const HydrologyTerrain& terrain, co
     working.Reserve(basinCount + 8);
     curves.clear();
     curves.resize(basinCount);
-    for (uint32_t b = 0; b < basinCount; ++b)   // all basins for now; the tiny-depression filter lands here
+    for (uint32_t b = 0; b < basinCount; ++b)
     {
-        const uint32_t w = working.Size();
-        working.Add(b);
-        curves[w].Build(terrain, terrain.basins[b], params.basinDepthScale);
         const BasinRecord& r = terrain.basins[b];
+        const uint32_t w = working.Size();
+        curves[w].Build(terrain, r, params.basinDepthScale);
+        // Tiny depressions (never lakes) are dropped: their cells stay plain land with World Generation's flow.
+        if (!r.isLake && (static_cast<int32_t>(r.cellCount) < params.basinMinCells ||
+                          curves[w].Capacity() < params.basinMinCapacity))
+        {
+            ++dropped;
+            continue;
+        }
+        working.Add(b);
         for (uint32_t k = 0; k < r.cellCount; ++k) basinOfCell[terrain.basinCells[r.firstCell + k]] = w;
     }
 }
@@ -210,6 +217,7 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mBasinOfCell = std::move(newBasinOfCell);
     mEffectiveSoilCapacity = std::move(newCapacity);
     mDroppedBasinCount = newDropped;
+    DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     BuildRoutingTables();
     mInitialised = true;
     return true;

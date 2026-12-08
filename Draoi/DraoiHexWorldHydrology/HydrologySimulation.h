@@ -33,7 +33,7 @@ public:
     const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const { return mEffectiveSoilCapacity; }
 
 private:
-    // Chooses the working basin set and builds mWorkingBasins, mCurves, mBasinOfCell (all basins for now).
+    // Chooses the working basin set and builds mWorkingBasins, mCurves, mBasinOfCell (tiny non-lake depressions are dropped).
     void BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
                             Dia::Core::Containers::DynamicArray<uint32_t>& working, std::vector<BasinCurve>& curves,
                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;

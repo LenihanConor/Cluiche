@@ -974,3 +974,119 @@ TEST(HydrologyInitialiseSeed, ReinitialiseReplacesEarlierWorld)
     EXPECT_EQ(r.sim.WorkingBasins().Size(), 2u);
     EXPECT_EQ(r.sim.Basins().volume.Size(), 2u);
 }
+
+// ---- Feature 1 task 8: tiny-depression filter (AC 16) ----
+
+namespace
+{
+struct FilterRig : SeedRig
+{
+    bool Kept(uint32_t original) const
+    {
+        for (uint32_t w = 0; w < sim.WorkingBasins().Size(); ++w)
+            if (sim.WorkingBasins()[w] == original) return true;
+        return false;
+    }
+};
+}
+
+TEST(HydrologyInitialiseFilter, DefaultsDropTwoTinyDepressionsKeepBigOneAndLake)
+{
+    FilterRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTinyDepressions());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_FALSE(r.Kept(0));
+    EXPECT_FALSE(r.Kept(1));
+    EXPECT_TRUE(r.Kept(2));
+    EXPECT_TRUE(r.Kept(3));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 2u);
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    EXPECT_EQ(r.sim.WorkingBasins()[0], 2u);   // original relative order
+    EXPECT_EQ(r.sim.WorkingBasins()[1], 3u);
+    EXPECT_EQ(r.sim.Basins().volume.Size(), 2u);
+    EXPECT_EQ(r.sim.Basins().iceFraction.Size(), 2u);
+    EXPECT_EQ(r.sim.Basins().level.Size(), 2u);
+}
+
+TEST(HydrologyInitialiseFilter, DroppedCellsActAsPlainLand)
+{
+    FilterRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTinyDepressions());
+    ASSERT_TRUE(r.Init(t));
+    ASSERT_TRUE(SameBytes(r.sim.Terrain().flowDirection, t.flowDirection));
+    for (uint32_t b = 0; b < 2; ++b)
+        for (uint32_t i = 0; i < t.basins[b].cellCount; ++i)
+        {
+            const uint32_t c = t.basinCells[t.basins[b].firstCell + i];
+            EXPECT_EQ(static_cast<Passability>(r.sim.Fields().passability[c]), Passability::Dry) << c;
+            EXPECT_FLOAT_EQ(r.sim.Fields().openWater[c], 0.0f) << c;
+            EXPECT_EQ(r.sim.Terrain().flowDirection[c], t.flowDirection[c]) << c;
+            EXPECT_GT(r.Soil(c), 0.0f) << c;
+            EXPECT_GT(r.Ground(c), 0.0f) << c;
+        }
+    // the surviving lake is still inundated
+    const uint32_t lakeCell = t.basinCells[t.basins[3].firstCell];
+    EXPECT_FLOAT_EQ(r.sim.Fields().openWater[lakeCell], 1.0f);
+}
+
+TEST(HydrologyInitialiseFilter, MinCellsTwoWithZeroCapacityKeepsAll)
+{
+    FilterRig r;
+    r.params.basinMinCells = 2;
+    r.params.basinMinCapacity = 0.0f;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTinyDepressions())));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 4u);
+    EXPECT_EQ(r.sim.Basins().volume.Size(), 4u);
+}
+
+TEST(HydrologyInitialiseFilter, MinCellsTwoStillDropsLowCapacity)
+{
+    FilterRig r;
+    r.params.basinMinCells = 2;   // capacity floor stays 1.0
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTinyDepressions())));
+    EXPECT_FALSE(r.Kept(0));
+    EXPECT_FALSE(r.Kept(1));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 2u);
+}
+
+TEST(HydrologyInitialiseFilter, LowerCapacityKeepsFiveCellButNotTwoCell)
+{
+    FilterRig r;
+    r.params.basinMinCapacity = 0.4f;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTinyDepressions())));
+    EXPECT_FALSE(r.Kept(0));   // 2 cells < min_cells 3
+    EXPECT_TRUE(r.Kept(1));    // 5 cells, capacity 0.5
+    EXPECT_TRUE(r.Kept(2));
+    EXPECT_TRUE(r.Kept(3));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 1u);
+}
+
+TEST(HydrologyInitialiseFilter, MinCellsOneZeroCapacityDropsNothing)
+{
+    FilterRig r;
+    r.params.basinMinCells = 1;
+    r.params.basinMinCapacity = 0.0f;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTinyDepressions())));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 4u);
+}
+
+TEST(HydrologyInitialiseFilter, HugeCapacityFloorKeepsOnlyLake)
+{
+    FilterRig r;
+    r.params.basinMinCapacity = 1000.0f;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTinyDepressions())));
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 1u);
+    EXPECT_EQ(r.sim.WorkingBasins()[0], 3u);
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 3u);
+}
+
+TEST(HydrologyInitialiseFilter, TwoLakesDryBasinRiverDropsNothingByDefault)
+{
+    FilterRig r;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTwoLakesDryBasinRiver())));
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 3u);
+    EXPECT_NEAR(r.sim.Basins().volume[0], 90.0f, 1e-3f);
+}
