@@ -8,6 +8,7 @@
 // `soilGwCapacity`. Whole-number keys (basin.min_cells, glacier.onset_years, glacier.check_week) are int32_t.
 #pragma once
 
+#include <DiaAttribute/ParamBinding.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 
 #include <cstdint>
@@ -60,6 +61,9 @@ struct HydrologyParameters
 };
 
 static_assert(std::is_standard_layout_v<HydrologyParameters>, "ParamBinding requires a standard-layout struct");
+
+// Binds every scalar (by sidecar key) and the three per-biome maps (first biomeCount elements) to HydrologyParameters.
+void BindHydrologyParameters(Dia::Attribute::ParamBinding<HydrologyParameters>& binding, uint32_t biomeCount);
 
 } // namespace Hydrology
 } // namespace HexWorld
