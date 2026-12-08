@@ -5,6 +5,7 @@
 **Mockup:** @docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html (visual gate for the in-game rendering; approved by the user 2026-12-08)
 **Status:** `Done`
 **Plan:** @docs/specs/applications/dia/systems/diadebugdomain/debug-section-registry.plan.md
+**Amended 2026-12-08:** task 6 placed the registry in the Main-only `DebugPanelPageModule`, which cannot serve SimPU-owned section data. The registry moves to `VisualDebuggerModule` (SimPU) and sections ride the domain state snapshot: @docs/specs/applications/cow/systems/cowtestbedhost/cow-shared-debug-sections.md (tasks 1 and 2).
 
 ## Summary
 

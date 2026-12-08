@@ -42,7 +42,7 @@ CoW needs 12 standalone testbeds launchable from one menu. Dia already has the p
 | Bus traffic file recorder (Debug-only) | @docs/specs/applications/dia/systems/diamessagebus/bus-traffic-recorder.md | Approved |
 | Command unregister (DiaAPI) | @docs/specs/applications/dia/systems/diaapi/command-unregister.md | Done (amended 2026-10-19, product review) |
 | Panel Console (extends the `~` panel command strip: output, parser, history, autocomplete, log view) | @docs/specs/applications/dia/systems/diadebugdomain/panel-console.md | Done (amended 2026-10-19, product review) |
-| Shared debug sections: host registers `world`, `clock`, `health`, `viewer` once; cards declare `uses` (amended 2026-12-04, audit) | Generic registry is the Dia feature "Debug section registry and tool descriptors" (to be specced, DiaDebugDomain area); CoW registers the four sections | To be specced |
+| Shared debug sections: host registers `world`, `clock`, `health`, `viewer` once; cards declare `uses` (amended 2026-12-04, audit) | Generic registry is the Dia feature "Debug section registry and tool descriptors" (Done 2026-12-08); CoW registers the four sections: @docs/specs/applications/cow/systems/cowtestbedhost/cow-shared-debug-sections.md | Approved |
 | Panel Palette (Ctrl+P search over commands and domains) | @docs/specs/applications/dia/systems/diadebugdomain/panel-palette.md | Done (amended 2026-10-19, product review) |
 | ~~Debug Data Panel Registry~~ · ~~Module Debug Registry~~ | Superseded 2026-10-13: existing `IDebugDomain` panel and `MessageBusDebugDomain` cover data panels; only command unregister is kept | Superseded |
 
