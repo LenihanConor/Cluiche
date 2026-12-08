@@ -123,7 +123,7 @@ A bundle part whose participant is not present is skipped with one Warning ("no 
 
 | Command | Does |
 |---|---|
-| `cow.world.bundle.describe [page]` | New (2026-12-05, placement). Read-only: the loaded bundle's `BundleDescription` (per-part status, stale flag and reason, override rows). Paginated to stay under the ~15 KB sim-hosted reply cap. The struct is awaiting user confirmation (parent ODQ 5) |
+| `cow.world.bundle.describe [page]` | New (2026-12-05, placement). Read-only: the loaded bundle's `BundleDescription` (per-part status, stale flag and reason, override rows). Paginated to stay under the ~15 KB sim-hosted reply cap. The struct was approved 2026-12-08 (parent ODQ 5) |
 | `cow.world.status` | Loaded bundle id (or `custom`, or `none`), terrain source, weather pack, ecology pack and start state with stale flags, load state (`idle`, a step name, `partial`, `failed`), the last error, participants present, and an `actions` block giving `{enabled, reason}` for each load and save action, using the same reason strings the commands return when refused (added 2026-10-20, Feature 5) |
 | `cow.world.bundle.list` | Bundles in `Global/Worlds/` with display names |
 | `cow.world.terrain.list` / `terrain.load <id>` | Baked worlds with origin and size; load one with the current parameters applied (the terrain and ready steps of the loader). A start state whose terrain hash differs is cleared with a Warning (added 2026-10-20, Feature 5) |
@@ -224,6 +224,6 @@ _None remaining._ Resolved: the load-order amendment (parameters before terrain,
 
 ## Status
 
-`Done` (2026-12-07). Plan: @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.plan.md. `cow.world.bundle.describe` and `BundleDescription` deferred (parent ODQ 5, plan row 7 Skipped). Needs Feature 1; the `world` alias comes from Feature 4.
+`In Progress` (reopened 2026-12-08; was Done 2026-12-07). Plan: @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.plan.md. Reopened 2026-12-08: `BundleDescription` and `cow.world.bundle.describe` approved (parent ODQ 5) and being built (plan rows 7 and 21); marked Done again when they land. Needs Feature 1; the `world` alias comes from Feature 4.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).

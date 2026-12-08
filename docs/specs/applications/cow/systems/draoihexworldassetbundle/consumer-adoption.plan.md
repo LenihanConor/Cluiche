@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/consumer-adoption.md
-**Status:** In Progress
+**Status:** Done
 
 ## Scope of this plan (user decision, 2026-12-07)
 

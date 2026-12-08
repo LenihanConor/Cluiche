@@ -226,6 +226,6 @@ _None remaining._
 
 ## Status
 
-`Approved` (2026-10-20). Plan: consumer-adoption.plan.md (terrain and weather halves Done 2026-12-07). Ecology and hydrology adoption (AC 9, 10, and their parts of AC 2-6, 11) are rows in those systems' plans.
+`Done` (2026-12-08) for the scoped participants. Approved 2026-10-20. Plan: consumer-adoption.plan.md (terrain and weather adoption Done 2026-12-07; all 20 rows Done). Ecology and hydrology adoption (AC 9, 10, and their parts of AC 2-6, 11) are rows in those systems' plans.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
