@@ -18,6 +18,7 @@
 #include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
 #include "Modules/WorldGen/WorldGenerationModule.h"
 #include "Modules/Weather/WeatherModule.h"
+#include "Modules/WeatherTestbed/WeatherTestbedModule.h"
 
 namespace CoW {
 
@@ -67,6 +68,7 @@ private:
     Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mWorldBundleRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};
+    Dia::ApplicationFlow::ModuleRef<WeatherTestbedModule> mTestbedRef{this};   // optional: feeds the world rows (Testbed row 33)
     // Optional (present in stages with a CellLayersModule): backs the kLayer tool refs.
     Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryStream{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
     DebugSections::CowDebugSectionSet mSet;

@@ -186,7 +186,7 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
                 return world ? world->CellCount() : -1;
             };
         }
-        Add(std::make_unique<WorldSection>(*owners.worldBundle, std::move(cells), owners.launch));
+        Add(std::make_unique<WorldSection>(*owners.worldBundle, std::move(cells), owners.launch, owners.worldAugment));
     }
     if (owners.worldStep)
     {

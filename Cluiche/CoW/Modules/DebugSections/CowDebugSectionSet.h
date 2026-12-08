@@ -51,6 +51,8 @@ public:
         WeatherModule* weather = nullptr;                 // optional: param source (the stage's bound ParameterFile)
         // Optional launch rows of the world section (preset / scenario / watch / mode); empty = rows stay empty.
         WorldLaunchProvider launch;
+        // Optional stage overlay on the world rows (WeatherTestbed bundle status + baseline note); empty = none.
+        WorldDataAugment worldAugment;
     };
 
     using SetResolverFn = std::function<void(const Dia::VisualDebugger::IToolRefResolver*)>;

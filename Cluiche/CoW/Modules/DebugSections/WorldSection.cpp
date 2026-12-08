@@ -6,9 +6,9 @@
 
 namespace CoW { namespace DebugSections {
 
-WorldDataProvider MakeWorldDataProvider(HexWorldAssetBundleModule& owner, std::function<int()> cellCount, WorldLaunchProvider launch)
+WorldDataProvider MakeWorldDataProvider(HexWorldAssetBundleModule& owner, std::function<int()> cellCount, WorldLaunchProvider launch, WorldDataAugment augment)
 {
-    return [&owner, cellCount = std::move(cellCount), launch = std::move(launch)]() {
+    return [&owner, cellCount = std::move(cellCount), launch = std::move(launch), augment = std::move(augment)]() {
         WorldData d;
         d.loadState = "idle";
         if (IHexWorldAssetBundleApi* api = owner.Api())
@@ -47,6 +47,7 @@ WorldDataProvider MakeWorldDataProvider(HexWorldAssetBundleModule& owner, std::f
             d.watch = info.watch;
             d.mode = info.mode;
         }
+        if (augment) { augment(d); }
         return d;
     };
 }
@@ -85,6 +86,7 @@ void WorldSection::GetJSONState(Json::Value& out)
     detail["partial"] = d.partial;
     detail["terrain_source"] = d.terrainSource;
     detail["world_revision"] = d.worldRevision;
+    detail["baseline_note"] = d.baselineNote;
     Json::Value skipped(Json::arrayValue);
     for (const std::string& s : d.skipped) { skipped.append(s); }
     detail["skipped"] = skipped;

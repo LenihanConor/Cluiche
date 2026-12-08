@@ -442,6 +442,9 @@
     <ClCompile Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp">
       <Filter>WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedCard.cpp">
+      <Filter>Modules\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -926,6 +929,9 @@
     </ClInclude>
     <ClInclude Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h">
       <Filter>WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedCard.h">
+      <Filter>Modules\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

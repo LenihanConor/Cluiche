@@ -40,9 +40,13 @@ struct WorldData
     std::string terrainSource;
     unsigned worldRevision = 0;
     std::vector<std::string> skipped;
+    // Stage-specific note shown with the world rows (WeatherTestbed: the table-baseline note). Empty = none.
+    std::string baselineNote;
 };
 
 using WorldDataProvider = std::function<WorldData()>;
+// A stage's overlay on the owner-derived rows (runs on the same PU as the section; no cross-thread reads).
+using WorldDataAugment = std::function<void(WorldData&)>;
 
 // The launch-time rows the owner module does not hold; the host supplies them (default: all empty).
 struct WorldLaunchInfo
@@ -57,7 +61,7 @@ using WorldLaunchProvider = std::function<WorldLaunchInfo()>;
 // Builds a provider reading the real owner (Api()->Describe() + Loader()). `cellCount` and `launch` are optional
 // (the owner exposes neither); absent = cells unknown / launch rows empty. The owner must outlive the provider.
 WorldDataProvider MakeWorldDataProvider(HexWorldAssetBundleModule& owner, std::function<int()> cellCount = nullptr,
-                                        WorldLaunchProvider launch = nullptr);
+                                        WorldLaunchProvider launch = nullptr, WorldDataAugment augment = nullptr);
 
 // Shared `world` section (cow-shared-debug-sections AC 7). Read-only: it has no commands (cow.world.* is the only way
 // to change the world). JSON: { bundle_id, size, cells, hash, parts:[{name,path,stale}], preset, scenario, watch,
@@ -70,8 +74,8 @@ public:
     explicit WorldSection(WorldDataProvider provider) : mProvider(std::move(provider)) {}
     // Real owner (tiny adapter over MakeWorldDataProvider).
     explicit WorldSection(HexWorldAssetBundleModule& owner, std::function<int()> cellCount = nullptr,
-                          WorldLaunchProvider launch = nullptr)
-        : mProvider(MakeWorldDataProvider(owner, std::move(cellCount), std::move(launch))) {}
+                          WorldLaunchProvider launch = nullptr, WorldDataAugment augment = nullptr)
+        : mProvider(MakeWorldDataProvider(owner, std::move(cellCount), std::move(launch), std::move(augment))) {}
 
     Dia::Core::StringCRC GetId() const override { return Dia::Core::StringCRC(kId); }
     const char* GetDisplayName() const override { return "World"; }

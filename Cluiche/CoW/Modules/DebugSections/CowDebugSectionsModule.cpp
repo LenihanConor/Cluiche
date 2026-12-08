@@ -1,6 +1,7 @@
 // Heavy owner headers first: RandomStream.h (via WorldGenerationModule.h) breaks if a windows min/max macro is already defined.
 #include "Modules/WorldGen/WorldGenerationModule.h"
 #include "Modules/DebugSections/CowDebugSectionsModule.h"
+#include "Modules/WeatherTestbed/WeatherTestbedCard.h"
 
 #ifdef DIA_DEBUG
 
@@ -40,6 +41,10 @@ DebugSections::CowDebugSectionSet::Owners CowDebugSectionsModule::BuildOwners()
         info.preset = mLaunchPreset;
         return info;
     };
+    if (WeatherTestbedModule* testbed = mTestbedRef.Get())
+    {
+        owners.worldAugment = WeatherTestbedCard::MakeWorldAugment(*testbed);
+    }
     return owners;
 }
 

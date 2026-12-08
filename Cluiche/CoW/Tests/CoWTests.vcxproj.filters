@@ -251,6 +251,9 @@
     <ClInclude Include="..\Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h">
       <Filter>Weather</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedCard.h">
+      <Filter>Weather</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1277,6 +1280,12 @@
       <Filter>Weather</Filter>
     </ClCompile>
     <ClCompile Include="..\Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedCard.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedCard.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
 </ItemGroup>
