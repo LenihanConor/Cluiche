@@ -10,9 +10,11 @@
 
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
+#include <DiaVisualDebugger/Domain/CardDescriptor.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -234,6 +236,169 @@ TEST(DebugSectionRegistry, Health_EmptyRegistry_OK)
 {
     DebugSectionRegistry reg;
     EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+}
+
+// ---- Card uses resolution (AC 3, 4, 5) ----
+
+namespace
+{
+    using Dia::VisualDebugger::CardDescriptor;
+
+    CardDescriptor MakeCard(const char* id, std::initializer_list<const char*> uses)
+    {
+        CardDescriptor c;
+        c.cardId = StringCRC(id);
+        for (const char* u : uses) { c.uses.push_back(StringCRC(u)); }
+        return c;
+    }
+}
+
+TEST(DebugSectionResolve, OrderedResolve_FollowsDeclaredOrder)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), b("b"), c("c");
+    reg.Register(a); reg.Register(b); reg.Register(c);
+    const auto r = reg.Resolve(MakeCard("card", {"c", "a", "b"}));
+    ASSERT_EQ(r.sections.size(), 3u);
+    EXPECT_EQ(r.sections[0], &c);
+    EXPECT_EQ(r.sections[1], &a);
+    EXPECT_EQ(r.sections[2], &b);
+    EXPECT_TRUE(r.missing.empty());
+}
+
+TEST(DebugSectionResolve, SharedSection_SamePointerInTwoCards)
+{
+    DebugSectionRegistry reg;
+    StubSection clock("clock");
+    reg.Register(clock);
+    const auto r1 = reg.Resolve(MakeCard("c1", {"clock"}));
+    const auto r2 = reg.Resolve(MakeCard("c2", {"clock"}));
+    ASSERT_EQ(r1.sections.size(), 1u);
+    ASSERT_EQ(r2.sections.size(), 1u);
+    EXPECT_EQ(r1.sections[0], r2.sections[0]);
+}
+
+TEST(DebugSectionResolve, Missing_ReportedAndCardStillResolves)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), c("c");
+    reg.Register(a); reg.Register(c);
+    const auto r = reg.Resolve(MakeCard("card", {"a", "gone", "c", "gone2"}));
+    ASSERT_EQ(r.sections.size(), 2u);
+    EXPECT_EQ(r.sections[0], &a);
+    EXPECT_EQ(r.sections[1], &c);
+    ASSERT_EQ(r.missing.size(), 2u);
+    EXPECT_EQ(r.missing[0], StringCRC("gone"));
+    EXPECT_EQ(r.missing[1], StringCRC("gone2"));
+    EXPECT_EQ(reg.Report().status, HealthStatus::kDegraded);
+    EXPECT_EQ(reg.Report().warnings, 2u);
+}
+
+TEST(DebugSectionResolve, UnregisterThenResolve_FlagsMissing)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    reg.Register(a);
+    const auto card = MakeCard("card", {"a"});
+    EXPECT_TRUE(reg.Resolve(card).missing.empty());
+    reg.Unregister(StringCRC("a"));
+    const auto r = reg.Resolve(card);
+    EXPECT_TRUE(r.sections.empty());
+    ASSERT_EQ(r.missing.size(), 1u);
+    EXPECT_EQ(r.missing[0], StringCRC("a"));
+}
+
+TEST(DebugSectionResolve, ReRegister_ClearsMissing)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    const auto card = MakeCard("card", {"a"});
+    EXPECT_EQ(reg.Resolve(card).missing.size(), 1u);
+    EXPECT_EQ(reg.Report().warnings, 1u);
+    reg.Register(a);
+    EXPECT_EQ(reg.Report().warnings, 0u);
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+    const auto r = reg.Resolve(card);
+    EXPECT_TRUE(r.missing.empty());
+    ASSERT_EQ(r.sections.size(), 1u);
+    EXPECT_EQ(r.sections[0], &a);
+}
+
+TEST(DebugSectionResolve, DisappearedSection_ReportedAgain)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    const auto card = MakeCard("card", {"a"});
+    reg.Resolve(card);                       // missing, reported
+    reg.Register(a);                         // clears
+    reg.Unregister(StringCRC("a"));          // clears (nothing reported)
+    EXPECT_EQ(reg.Report().warnings, 0u);
+    reg.Resolve(card);                       // reported again
+    EXPECT_EQ(reg.Report().warnings, 1u);
+}
+
+TEST(DebugSectionResolve, RepeatedIdInUses_ResolvedOnce)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    reg.Register(a);
+    const auto r = reg.Resolve(MakeCard("card", {"a", "x", "a", "x"}));
+    ASSERT_EQ(r.sections.size(), 1u);
+    ASSERT_EQ(r.missing.size(), 1u);
+    EXPECT_EQ(r.missing[0], StringCRC("x"));
+}
+
+TEST(DebugSectionResolve, EmptyUses_EmptyResult)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    reg.Register(a);
+    const auto r = reg.Resolve(MakeCard("card", {}));
+    EXPECT_TRUE(r.sections.empty());
+    EXPECT_TRUE(r.missing.empty());
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+}
+
+TEST(DebugSectionResolve, UnknownCardId_Irrelevant)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    reg.Register(a);
+    const auto r = reg.Resolve(MakeCard("never_registered_card", {"a"}));
+    ASSERT_EQ(r.sections.size(), 1u);
+    EXPECT_EQ(r.sections[0], &a);
+}
+
+TEST(DebugSectionResolve, RepeatedResolve_DoesNotGrowReportedSet)
+{
+    DebugSectionRegistry reg;
+    const auto card = MakeCard("card", {"m1", "m2"});
+    for (int i = 0; i < 50; ++i) { reg.Resolve(card); }
+    EXPECT_EQ(reg.Report().warnings, 2u);
+    // Same missing id from a different card is a distinct pair.
+    reg.Resolve(MakeCard("other", {"m1"}));
+    EXPECT_EQ(reg.Report().warnings, 3u);
+}
+
+TEST(DebugSectionResolve, Clear_ResetsReportedMissing)
+{
+    DebugSectionRegistry reg;
+    reg.Resolve(MakeCard("card", {"m1"}));
+    EXPECT_EQ(reg.Report().warnings, 1u);
+    reg.Clear();
+    EXPECT_EQ(reg.Report().warnings, 0u);
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+}
+
+TEST(DebugSectionResolve, Health_CombinesDuplicatesAndMissing)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), a2("a");
+    reg.Register(a);
+    reg.Register(a2);
+    reg.Resolve(MakeCard("card", {"m"}));
+    EXPECT_EQ(reg.Report().warnings, 2u);
+    EXPECT_EQ(reg.Report().status, HealthStatus::kDegraded);
 }
 
 #endif // DIA_DEBUG

@@ -13,7 +13,10 @@
 #include <DiaObservation/Health/IHealthReporter.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 
+#include <DiaVisualDebugger/Domain/CardDescriptor.h>
+
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Dia
@@ -46,6 +49,11 @@ namespace Dia
             template<typename Fn>
             void VisitAll(Fn&& fn) const;
 
+            // Resolve a card's `uses` list. Found sections in declared order, missing
+            // ids in declared order, repeated ids resolved once. Missing ids are
+            // logged once per (cardId, id) pair. Never fails.
+            ResolvedCard Resolve(const CardDescriptor& card) const;
+
             int GetCount() const;
 
             // Number of duplicate registrations rejected since construction / Clear.
@@ -61,6 +69,11 @@ namespace Dia
             std::vector<Dia::Core::StringCRC> mOrder;
             std::unordered_map<Dia::Core::StringCRC, ISection*> mById;
             int mRejectedDuplicates = 0;
+
+            // Reported (cardId, sectionId) missing pairs, packed card<<32 | id.
+            mutable std::unordered_set<unsigned long long> mReportedMissing;
+
+            void ClearReportedFor(Dia::Core::StringCRC id);
         };
 
         template<typename Fn>

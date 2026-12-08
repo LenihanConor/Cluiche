@@ -120,6 +120,7 @@
     <ClInclude Include="Console\DomainStateSnapshotPublisher.h" />
     <ClInclude Include="Domain\ISection.h" />
     <ClInclude Include="Domain\DebugSectionRegistry.h" />
+    <ClInclude Include="Domain\CardDescriptor.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp" />

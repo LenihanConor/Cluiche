@@ -182,6 +182,9 @@
     <ClInclude Include="Domain\DebugSectionRegistry.h">
       <Filter>Domain</Filter>
     </ClInclude>
+    <ClInclude Include="Domain\CardDescriptor.h">
+      <Filter>Domain</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp">
