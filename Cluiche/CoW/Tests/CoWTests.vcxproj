@@ -203,6 +203,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h" />
     <ClInclude Include="WorldGenAppFixture.h" />
     <ClInclude Include="..\Modules\Weather\WeatherPackParticipant.h" />
+    <ClInclude Include="..\Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -560,6 +561,8 @@
     <ClCompile Include="DebugSections\TestCowDebugSectionOwners.cpp" />
     <ClCompile Include="DebugSections\TestParamSources.cpp" />
     <ClCompile Include="..\Modules\DebugSections\ParamSourceRegistry.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedBundleAdapter.cpp" />
+    <ClCompile Include="..\Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

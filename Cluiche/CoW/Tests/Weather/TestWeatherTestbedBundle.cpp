@@ -241,12 +241,16 @@ TEST(WeatherTestbedLaunch, UnknownBundleFailsVisibly)
     EXPECT_EQ(r.module.GetBundleState(), WeatherTestbedBundleState::kFailed);
 }
 
+// With no loader set, Start wires the real adapter (row 32); with no HexWorldAssetBundleModule active the load is refused:
+// Failed with the reason, nothing loaded, Start still succeeds.
 TEST(WeatherTestbedLaunch, NoLoaderLeavesStartHarmless)
 {
     LaunchProbe m{ StringCRC("WeatherTestbedLaunchNoLoader") };
     m.Configure("{\"world_bundle\":\"dry_interior\"}");
     m.Start();
-    EXPECT_EQ(m.GetBundleState(), WeatherTestbedBundleState::kIdle);
+    EXPECT_EQ(m.GetBundleState(), WeatherTestbedBundleState::kFailed);
+    EXPECT_NE(m.GetLastBundleError().find("not available"), std::string::npos);
+    EXPECT_TRUE(m.GetBundleStatus().bundleId.empty());
 }
 
 TEST(WeatherTestbedLaunch, CardStatsCarryTheLaunchBundleReadOnly)

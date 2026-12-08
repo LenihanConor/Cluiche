@@ -44,6 +44,8 @@ public:
     BundleLoader* Loader() { return mLoader.get(); }
     // In-process API for stage code on SimPU; null before the module has started.
     IHexWorldAssetBundleApi* Api() { return mApi.get(); }
+    // The session-hint reader (next_bundle.json); null before the module has started.
+    SessionHint* Hint() { return mHint.get(); }
     // Null when the required `world` alias is missing (an Error was logged) or before start.
     AssetLocator* Locator() { return mLocator.get(); }
     // Sets the `validated` flag on a baked world's catalogue record (World Generation's cow.worldgen.validate).

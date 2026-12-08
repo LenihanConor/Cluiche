@@ -138,6 +138,7 @@
     <ClCompile Include="Modules\DebugSections\WorldGenTimingContributor.cpp" />
     <ClCompile Include="Modules\DebugSections\ViewerSection.cpp" />
     <ClCompile Include="Modules\DebugSections\ParamSourceRegistry.cpp" />
+    <ClCompile Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -300,6 +301,7 @@
     <ClInclude Include="Modules\DebugSections\WorldGenTimingContributor.h" />
     <ClInclude Include="Modules\DebugSections\ViewerSection.h" />
     <ClInclude Include="Modules\DebugSections\ParamSourceRegistry.h" />
+    <ClInclude Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

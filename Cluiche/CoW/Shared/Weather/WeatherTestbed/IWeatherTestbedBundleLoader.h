@@ -23,6 +23,12 @@ public:
 
     // Progress of the request in flight. On kLoaded `status` holds the bundle; on kFailed `error` holds the reason.
     virtual WeatherTestbedLoadPoll Poll(WeatherTestbedBundleStatus& status, std::string& error) = 0;
+
+    // True when the loader's own participants have caught up with `revision` (IsReady). Default: no extra gate.
+    virtual bool IsWorldReady(uint32_t revision) { (void)revision; return true; }
+
+    // The bundle to request first: a fresh session hint beats `configured`; default is `configured` unchanged.
+    virtual std::string ResolveInitialBundle(const std::string& configured) { return configured; }
 };
 
 } // namespace CoW

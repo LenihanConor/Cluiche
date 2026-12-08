@@ -22,7 +22,24 @@ WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceI
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
 {
-    if (mLoader != nullptr) { LoadBundle(mConfiguredBundle.c_str()); }
+    if (mLoader == nullptr)
+    {
+        // Real path: the adapter reaches the bundle module's API and session hint through the ModuleRef on each call.
+        mOwnedLoader.reset(new HexWorldBundleLoaderAdapter(
+            [this]() -> IHexWorldAssetBundleApi* { HexWorldAssetBundleModule* m = mBundleRef.Get(); return m != nullptr ? m->Api() : nullptr; },
+            [this]() -> SessionHint* { HexWorldAssetBundleModule* m = mBundleRef.Get(); return m != nullptr ? m->Hint() : nullptr; }));
+        mLoader = mOwnedLoader.get();
+    }
+    if (mLoader != nullptr)
+    {
+        const std::string initial = mLoader->ResolveInitialBundle(mConfiguredBundle);
+        if (initial != mConfiguredBundle)
+        {
+            DIA_LOG_INFO(kLog, "WeatherTestbedModule: session hint selects bundle '%s' over '%s'", initial.c_str(),
+                         mConfiguredBundle.c_str());
+        }
+        LoadBundle(initial.c_str());
+    }
     else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no bundle loader, '%s' not requested", mConfiguredBundle.c_str()); }
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: started (bundle '%s')", mConfiguredBundle.c_str());
     return Dia::ApplicationFlow::StartResult::kReady;
@@ -66,6 +83,7 @@ double WeatherTestbedModule::NowMs() const
 //-----------------------------------------------------------------------------
 bool WeatherTestbedModule::WeatherReady(uint32_t revision)
 {
+    if (mLoader != nullptr && !mLoader->IsWorldReady(revision)) { return false; }   // the bundle's own participants
     if (mWeatherReady) { return mWeatherReady(revision); }
     WeatherModule* weather = mWeatherRef.Get();
     return weather != nullptr && weather->IsReady(revision);
@@ -137,6 +155,8 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
 {
+    if (mOwnedLoader != nullptr && mLoader == mOwnedLoader.get()) { mLoader = nullptr; }
+    mOwnedLoader.reset();
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: stopped");
     return Dia::ApplicationFlow::StopResult::kDone;
 }

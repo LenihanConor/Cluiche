@@ -5,12 +5,15 @@
 #include <DiaApplicationFlow/SimModule.h>
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <Modules/Weather/WeatherModule.h>
+#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
+#include <Modules/WeatherTestbed/HexWorldBundleLoaderAdapter.h>
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <Shared/Weather/WeatherTestbed/IWeatherTestbedBundleLoader.h>
 #include <Shared/Weather/WeatherTestbed/WeatherTestbedBundleStatus.h>
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace CoW {
@@ -48,7 +51,8 @@ public:
     // The id of the last accepted load request (empty before the first).
     const std::string& GetRequestedBundleId() const { return mRequestedId; }
 
-    // Seams. The loader is borrowed; production wires the real adapter (plan row 32). With no probe the weather is
+    // Seams. The loader is borrowed. With none set, DoStart wires the real HexWorldBundleLoaderAdapter over the
+    // HexWorldAssetBundleModule (plan row 32); tests set a fake. With no probe the weather is
     // resolved through ModuleRef<WeatherModule>; a missing WeatherModule counts as not ready.
     void SetBundleLoader(IWeatherTestbedBundleLoader* loader) { mLoader = loader; }
     void SetWeatherReadyProbe(std::function<bool(uint32_t)> probe) { mWeatherReady = std::move(probe); }
@@ -71,6 +75,8 @@ private:
     std::function<bool(uint32_t)> mWeatherReady;
     std::function<double()> mClockMs;
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};
+    Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mBundleRef{this};
+    std::unique_ptr<HexWorldBundleLoaderAdapter> mOwnedLoader;   // the real adapter, created in DoStart when none was set
 
     WeatherTestbedBundleState mBundleState = WeatherTestbedBundleState::kIdle;
     WeatherTestbedBundleStatus mBundleStatus;     // last Ready bundle

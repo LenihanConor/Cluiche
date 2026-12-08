@@ -439,6 +439,9 @@
     <ClCompile Include="Modules\DebugSections\ParamSourceRegistry.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -920,6 +923,9 @@
     </ClInclude>
     <ClInclude Include="Modules\DebugSections\ParamSourceRegistry.h">
       <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h">
+      <Filter>WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
