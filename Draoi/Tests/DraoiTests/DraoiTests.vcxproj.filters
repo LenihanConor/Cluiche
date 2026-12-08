@@ -150,5 +150,8 @@
     <ClCompile Include="Hydrology\TestHydrologyFields.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyPhaseSeed.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

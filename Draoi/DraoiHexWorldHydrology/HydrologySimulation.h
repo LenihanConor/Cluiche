@@ -43,6 +43,12 @@ public:
     // into its own footprint has no cell edge: the basin node subsumes it). Ready ties break by ascending node index.
     const Dia::Core::Containers::DynamicArray<uint32_t>& TopologicalOrder() const { return mTopoOrder; }
 
+    // Phase-scaled seed for the slow stores; call once after Initialise, before spin-up. Per cell, N entries each.
+    // coldness: 0 (warm point) .. 1 (coldest), clamped; null = 0 everywhere. snowSurvivesSummer: non-zero = glacier
+    // seeded on that cell; null = none. Lake basins start at capacity * lerp(1, spinup.lake_seed_cold, mean coldness
+    // over the footprint); level, openWater and passability are re-derived. Safe no-op before a successful Initialise.
+    void ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer);
+
 private:
     // Builds the effective flow directions (see FlowDirection()).
     void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
@@ -65,6 +71,8 @@ private:
     Dia::Core::Containers::DynamicArray<uint8_t>  mFlowDirection;
     Dia::Core::Containers::DynamicArray<uint32_t> mDownstream;
     Dia::Core::Containers::DynamicArray<uint32_t> mTopoOrder;
+    HydrologyParameters mParams;       // copy taken at Initialise (ApplyPhaseSeed)
+    BiomeIndex          mOceanBiome = kNoBiome;
     uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
 };

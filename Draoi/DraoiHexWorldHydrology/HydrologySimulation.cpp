@@ -431,10 +431,48 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mDownstream = std::move(newDownstream);
     mTopoOrder = std::move(newOrder);
     mDroppedBasinCount = newDropped;
+    mParams = params;
+    mOceanBiome = ocean;
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     BuildRoutingTables();
     mInitialised = true;
     return true;
+}
+
+void HydrologySimulation::ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer)
+{
+    if (!mInitialised) return;
+    const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
+    auto cold = [coldness](uint32_t c) { return coldness ? std::clamp(coldness[c], 0.0f, 1.0f) : 0.0f; };
+
+    for (uint32_t w = 0; w < mWorkingBasins.Size(); ++w)
+    {
+        const BasinRecord& r = mTerrain.basins[mWorkingBasins[w]];
+        if (!r.isLake || r.cellCount == 0) continue;
+        // Footprint cells summed in ascending cell order (float determinism).
+        std::vector<uint32_t> cells;
+        cells.reserve(r.cellCount);
+        for (uint32_t k = 0; k < r.cellCount; ++k) cells.push_back(mTerrain.basinCells[r.firstCell + k]);
+        std::sort(cells.begin(), cells.end());
+        float sum = 0.0f;
+        for (uint32_t c : cells) sum += cold(c);
+        const float basinCold = sum / static_cast<float>(cells.size());
+        mBasins.volume[w] = mCurves[w].Capacity() * (1.0f + (mParams.spinupLakeSeedCold - 1.0f) * basinCold);
+    }
+
+    if (snowSurvivesSummer)
+    {
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            if (snowSurvivesSummer[c] == 0) continue;
+            mFields.glacier[c] = mParams.spinupGlacierSeedMax * cold(c);
+            mFields.snowYears[c] = static_cast<uint16_t>(std::clamp(mParams.glacierOnsetYears, 0, 65535));
+            mFields.glacierEligible[c] = 1;
+        }
+    }
+
+    RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
+                      mWorkingBasins.Size(), mFields, mBasins);
 }
 
 } // namespace Draoi::HexWorld::Hydrology

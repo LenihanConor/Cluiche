@@ -23,5 +23,9 @@ bool IsInundated(const HydrologyTerrain& terrain, const BasinState& basins, uint
 void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameters& params, const BiomeRegistry& biomes,
                        const BasinCurve* curves, const uint32_t* basinOfCell, uint32_t basinCount,
                        HydrologyFields& fields, BasinState& basins);
+// Same, with the registry's Ocean biome index already resolved (for callers that do not retain the registry).
+void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameters& params, BiomeIndex ocean,
+                       const BasinCurve* curves, const uint32_t* basinOfCell, uint32_t basinCount,
+                       HydrologyFields& fields, BasinState& basins);
 
 } // namespace Draoi::HexWorld::Hydrology

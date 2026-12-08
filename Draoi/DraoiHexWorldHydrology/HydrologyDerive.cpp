@@ -15,9 +15,15 @@ void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameter
                        const BasinCurve* curves, const uint32_t* basinOfCell, uint32_t basinCount,
                        HydrologyFields& fields, BasinState& basins)
 {
+    RederiveCommitted(terrain, params, biomes.Role(BiomeRole::Ocean), curves, basinOfCell, basinCount, fields, basins);
+}
+
+void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameters& params, BiomeIndex ocean,
+                       const BasinCurve* curves, const uint32_t* basinOfCell, uint32_t basinCount,
+                       HydrologyFields& fields, BasinState& basins)
+{
     for (uint32_t b = 0; b < basinCount; ++b) basins.level[b] = curves[b].LevelForVolume(basins.volume[b]);
 
-    const BiomeIndex ocean = biomes.Role(BiomeRole::Ocean);
     const uint32_t n = fields.CellCount();
     for (uint32_t c = 0; c < n; ++c)
     {
