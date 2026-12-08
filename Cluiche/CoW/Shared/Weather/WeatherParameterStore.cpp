@@ -207,7 +207,13 @@ bool WeatherParameterStore::Set(const char* dottedKey, const Json::Value& value,
 
 bool WeatherParameterStore::ApplyPack(const Json::Value& pack, ParamError& err)
 {
+    return ApplyPack(pack, nullptr, err);
+}
+
+bool WeatherParameterStore::ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err)
+{
     err.Clear();
+    if (warnings != nullptr) { warnings->clear(); }
     if (!mLoaded)
     {
         err.Set("pack", "parameters are not loaded");
@@ -221,6 +227,13 @@ bool WeatherParameterStore::ApplyPack(const Json::Value& pack, ParamError& err)
         return false;
     }
     LogWarnings(warn);
+    if (warnings != nullptr)
+    {
+        for (uint32_t i = 0; i < warn.items.Size(); ++i)
+        {
+            warnings->push_back(std::string(warn.items[i].key.AsCStr()) + ": " + warn.items[i].reason.AsCStr());
+        }
+    }
     ParamWarnings ignored;
     mProbe->ApplyPack(pack, ignored, perr);
     return true;

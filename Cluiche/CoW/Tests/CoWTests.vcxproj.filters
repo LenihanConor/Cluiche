@@ -79,6 +79,9 @@
     <Filter Include="Modules">
       <UniqueIdentifier>{5c36ccfd-a548-43b8-be5f-97f8ecb9e355}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\Weather">
+      <UniqueIdentifier>{f784e523-3b7f-4857-8219-9544616c63de}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -239,6 +242,9 @@
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
     <ClInclude Include="WorldGenAppFixture.h" />
+    <ClInclude Include="..\Modules\Weather\WeatherPackParticipant.h">
+      <Filter>Modules\Weather</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1201,5 +1207,11 @@
     <ClCompile Include="TestWorldGenValidateHook.cpp" />
     <ClCompile Include="TestTerrainParticipant.cpp" />
     <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
+    <ClCompile Include="Weather\TestWeatherPackParticipant.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\Weather\WeatherPackParticipant.cpp">
+      <Filter>Modules\Weather</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

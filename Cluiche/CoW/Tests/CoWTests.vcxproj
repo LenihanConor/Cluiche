@@ -202,6 +202,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\LocatorBundleFileSource.h" />
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h" />
     <ClInclude Include="WorldGenAppFixture.h" />
+    <ClInclude Include="..\Modules\Weather\WeatherPackParticipant.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -539,6 +540,8 @@
     <ClCompile Include="TestWorldGenValidateHook.cpp" />
     <ClCompile Include="TestTerrainParticipant.cpp" />
     <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
+    <ClCompile Include="Weather\TestWeatherPackParticipant.cpp" />
+    <ClCompile Include="..\Modules\Weather\WeatherPackParticipant.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

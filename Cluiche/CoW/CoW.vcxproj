@@ -128,6 +128,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\SavePreview.cpp" />
     <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp" />
     <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp" />
+    <ClCompile Include="Modules\Weather\WeatherPackParticipant.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -280,6 +281,7 @@
     <ClInclude Include="Modules\WorldGen\WorldGenTerrainBaker.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h" />
     <ClInclude Include="Modules\WorldGen\TerrainParticipant.h" />
+    <ClInclude Include="Modules\Weather\WeatherPackParticipant.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

@@ -406,6 +406,9 @@
     <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\Weather\WeatherPackParticipant.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -857,6 +860,9 @@
     </ClInclude>
     <ClInclude Include="Modules\WorldGen\TerrainParticipant.h">
       <Filter>Modules\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\Weather\WeatherPackParticipant.h">
+      <Filter>Modules</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

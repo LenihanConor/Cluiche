@@ -1378,6 +1378,24 @@ bool WeatherStage::QueueParameterOverrides(const Json::Value& pack, ParamError& 
     return true;
 }
 
+bool WeatherStage::ApplyParameterPackNow(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err)
+{
+    err.Clear();
+    if (warnings != nullptr) { warnings->clear(); }
+    if (!pack.isObject())
+    {
+        err.Set("pack", "a parameter pack must be a JSON object");
+        return false;
+    }
+    if (!hooks.store.ApplyPack(pack, warnings, err))
+    {
+        DIA_LOG_WARNING(kLogChannel, "WTH: parameter pack refused at '%s': %s", err.key, err.reason);
+        return false;
+    }
+    if (hooks.paramsChanged) { hooks.paramsChanged(true); }
+    return true;
+}
+
 bool WeatherStage::QueueReload()
 {
     WeatherEntry entry;

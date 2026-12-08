@@ -75,6 +75,8 @@ public:
     bool Set(const char* dottedKey, const Json::Value& value, ParamError& err);
     // Lenient pack, atomic (ParameterFile::ApplyPack).
     bool ApplyPack(const Json::Value& pack, ParamError& err);
+    // Same, and also hands the pack's warnings back (one "<key>: <reason>" string each; still logged). Cleared first.
+    bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
     // Re-reads the source and reloads with the active packs. A failure changes nothing (previous values stay).
     bool Reload(ParamError& err);
 

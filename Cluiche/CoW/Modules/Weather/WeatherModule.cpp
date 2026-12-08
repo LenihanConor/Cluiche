@@ -402,6 +402,11 @@ bool WeatherModule::BuildActivePacks()
     return true;
 }
 
+Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* WeatherModule::GetParticipant(Dia::Core::StringCRC kind)
+{
+    return kind == mPackParticipant.Kind() ? &mPackParticipant : nullptr;
+}
+
 Dia::ApplicationFlow::StartResult WeatherModule::DoStart()
 {
     using Dia::ApplicationFlow::StartResult;

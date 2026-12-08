@@ -18,6 +18,8 @@
 #include <Modules/WorldStep/WorldStepModule.h>
 #include <Shared/Weather/WeatherStage.h>
 #include <Modules/Weather/WeatherSaveParticipant.h>
+#include <Modules/Weather/WeatherPackParticipant.h>
+#include <Shared/HexWorldAssetBundle/IWorldAssetParticipantProvider.h>
 #include <Modules/Plumbing/SaveLoadModule.h>
 #include <Modules/SimQueryHostModule.h>
 #include <Modules/CellLayersModule.h>
@@ -56,7 +58,7 @@ namespace WeatherBoardKeys
     const Dia::Core::StringCRC kDroughtRegions("weather.drought_regions");  // int32_t: regions currently in drought
 }
 
-class WeatherModule : public Dia::ApplicationFlow::SimModule
+class WeatherModule : public Dia::ApplicationFlow::SimModule, public IWorldAssetParticipantProvider
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
@@ -72,6 +74,10 @@ public:
     const Weather::WeatherStage& GetStage() const { return mStage; }
     // The cow.weather save participant (owned here; registered with SaveLoadModule in DoStart when one resolves).
     Weather::WeatherSaveParticipant& GetSaveParticipant() { return *mSaveParticipant; }
+
+    // Asset-bundle participants (HexWorldAssetBundleModule finds this module by name): the "weather" kind is the
+    // WeatherPackParticipant owned here, returned by reference; any other kind is null.
+    Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* GetParticipant(Dia::Core::StringCRC kind) override;
 
     // Parameters: the sidecar is read through this source (borrowed; null = the stage keeps the parameters it was handed).
     // Task 5 supplies the production file source from config. Packs are applied after each load and reload.
@@ -274,6 +280,7 @@ private:
     uint32_t mBoundLoad = 0;
     uint32_t mBoundRevision = 0;
     std::unique_ptr<Weather::WeatherSaveParticipant> mSaveParticipant;   // after mStage: destroyed first
+    WeatherPackParticipant mPackParticipant{*this};   // asset-bundle "weather" kind; reaches the stage only when called
     // Task 11 (after mStage: the source borrows it). The layers unregister in DoStop and in the destructor.
     WeatherDebug::StageLayerSource mLayerSource{mStage};
     WeatherDebug::WeatherCellFields mCellFieldBinder{mLayerSource};

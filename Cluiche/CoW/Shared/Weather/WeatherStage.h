@@ -477,6 +477,10 @@ public:
     // false = refused: invalid (err names the key; nothing queued) or the 128-entry queue is full (one Warning, Degraded).
     bool QueueParameterSet(const char* dottedKey, float value, ParamError& err);
     bool QueueParameterOverrides(const Json::Value& pack, ParamError& err);   // lenient pack, atomic when drained
+    // Applies a pack to the live parameters now (SimPU, between Capture calls), lenient and atomic like the queued form, and
+    // hands the pack's warnings back. Takes effect at the next Capture (the step latches its parameters there) and at the
+    // next announced world's spin-up snapshot. Used by the asset-bundle participant, which needs Capture-after-Apply.
+    bool ApplyParameterPackNow(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
     bool QueueReload();
     bool QueueForcing(const Draoi::HexWorld::Weather::WeatherForcing& forcing);
     bool QueueRegionForcing(const Draoi::HexWorld::Weather::WeatherForcing& forcing,
