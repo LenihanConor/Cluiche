@@ -135,9 +135,9 @@
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | **RED/GREEN:** snapshot sections region, `PackDomainStates` packs sections first within budget, drop flag, `ReadSnapshotSections` | AC 2 | Not Started | sonnet | Dia change signed off 2026-12-08; parallel with 3 |
+| 1 | **RED/GREEN:** snapshot sections region, `PackDomainStates` packs sections first within budget, drop flag, `ReadSnapshotSections` | AC 2 | In Progress | sonnet | Dia change signed off 2026-12-08; parallel with 3 |
 | 2 | **RED/GREEN:** registry + `build` move to `VisualDebuggerModule`; section routing in `DrainPendingCommands`; Main forwards the sections region only | AC 1, 3, 4; CluicheTest boot smoke; user visual re-check | Not Started | sonnet | After 1. AD-001 signed off |
-| 3 | CoW `debug-panel.html` re-sync + viewer-source rendering in both copies | AC 12; headless harness | Not Started | sonnet | Parallel with 1. AD-001 signed off |
+| 3 | CoW `debug-panel.html` re-sync + viewer-source rendering in both copies | AC 12; headless harness | Done | sonnet | Parallel with 1. AD-001 signed off; Headless harness 11/11 both copies; visual check combined after task 4 |
 | 4 | **RED/GREEN:** `CowDebugSectionsModule` + `CowToolRefResolver`; `cow_main.diaapp` entry | AC 5, 10, 11; CoW boot smoke; user visual check of the CoW strip | Not Started | sonnet | After 2 and 3 |
 | 5 | **RED/GREEN:** `clock` section | AC 6 | Not Started | sonnet | After 4 |
 | 6 | **RED/GREEN:** `world` section | AC 7 | Not Started | sonnet | After 5; don't edit HexWorldAssetBundle WIP files |

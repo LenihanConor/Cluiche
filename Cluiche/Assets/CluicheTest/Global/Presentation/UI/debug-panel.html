@@ -2471,6 +2471,27 @@ function renderUsesChips(domains) {
     var html = domain ? usesChipsHtml(domain) : '';
     if (row.innerHTML !== html) row.innerHTML = html;
   }
+  // Viewer-source sections: hide the source domain's own card while a card uses the section, and keep the strip body live.
+  var hidden = {}, anySource = false;
+  for (var s = 0; s < sectionsState.sections.length; ++s) {
+    var sec = sectionsState.sections[s];
+    var src = sec ? sectionSourceId(sec) : '';
+    if (!src) continue;
+    anySource = true;
+    var used = false;
+    for (var u = 0; u < domains.length && !used; ++u)
+      if ((domains[u].uses || []).indexOf(sec.key) >= 0) used = true;
+    if (used) hidden[src] = true;
+  }
+  for (var c2 = 0; c2 < cards.length; ++c2) {
+    var cid = cards[c2].getAttribute('data-domain');
+    var dom = null;
+    for (var j = 0; j < domains.length; ++j) { if (domains[j].id === cid) { dom = domains[j]; break; } }
+    var hide = !!dom && (hidden[dom.id] === true || hidden[dom.cmdId] === true);
+    var want = hide ? 'none' : '';
+    if (cards[c2].style.display !== want) cards[c2].style.display = want;
+  }
+  if (anySource) renderSections();
 }
 
 function flattenStateRows(state, prefix, out) {
@@ -2492,8 +2513,36 @@ function sectionRowValue(v) {
   return formatStatValue(v);
 }
 
+// A section whose state is {"source": "<domainId>"} is a viewer-source section: its body is that domain's own state, read
+// from the domain map, and the domain's card is hidden while any card "uses" the section (see renderUsesChips).
+function sectionSourceId(sec) {
+  var st = sec && sec.state;
+  return (st && typeof st === 'object' && !Array.isArray(st) && typeof st.source === 'string' && st.source) ? st.source : '';
+}
+
+function findDomainState(id) {
+  if (!latest || typeof latest !== 'object') return null;
+  for (var name in latest) {
+    if (!Object.prototype.hasOwnProperty.call(latest, name)) continue;
+    var d = latest[name];
+    if (!d || typeof d !== 'object') continue;
+    if (name === id || d._displayName === id || d._id === id) return d;
+  }
+  return null;
+}
+
+function sectionBodyState(sec) {
+  var src = sectionSourceId(sec);
+  if (!src) return sec.state;
+  var d = findDomainState(src);
+  if (!d) return { source: src, status: 'source domain not found' };
+  var out = {};
+  for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k) && k.charAt(0) !== '_') out[k] = d[k];
+  return out;
+}
+
 function sectionSummary(sec) {
-  var st = sec.state;
+  var st = sectionBodyState(sec);
   if (st && typeof st === 'object' && !Array.isArray(st)) {
     for (var k in st) {
       if (!Object.prototype.hasOwnProperty.call(st, k) || k === 'commands') continue;
@@ -2512,14 +2561,15 @@ function sectionHtml(sec) {
              '<div class="sx-hdr" data-sx-toggle="' + attrEsc(key) + '"><span class="sx-arrow"></span>' +
              escapeHtml(String(sec.name || key).toUpperCase()) + '<span class="sx-sum">' + sectionSummary(sec) + '</span></div>' +
              '<div class="sx-body">';
-  var rows = flattenStateRows(sec.state, '', []);
+  var rows = flattenStateRows(sectionBodyState(sec), '', []);
   if (rows.length > 0) {
     html += '<div class="sx-kv">';
     for (var r = 0; r < rows.length; ++r)
       html += '<span class="sx-k">' + escapeHtml(rows[r][0]) + '</span><span class="sx-v">' + escapeHtml(sectionRowValue(rows[r][1])) + '</span>';
     html += '</div>';
   }
-  var cmds = (sec.state && Array.isArray(sec.state.commands)) ? sec.state.commands : [];
+  var bodyState = sectionBodyState(sec);
+  var cmds = (bodyState && Array.isArray(bodyState.commands)) ? bodyState.commands : [];
   for (var c = 0; c < cmds.length; ++c) {
     var cmd = cmds[c];
     var name = (cmd && typeof cmd === 'object') ? cmd.cmd : cmd;

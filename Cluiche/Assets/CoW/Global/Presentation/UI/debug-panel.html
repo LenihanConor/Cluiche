@@ -13,6 +13,7 @@
   No CDN / external assets: Ultralight runs fully offline.
 
   C++ -> JS   updateDomainState(data)      pushed once per frame
+  C++ -> JS   updateSections(data)         shared sections + tool descriptors, pushed when changed
   JS   -> C++ app.onCommand(domainId, cmd, argsJson)
 
   Phase 2 (built): search bar (domain filter), entity-lock field, command
@@ -83,6 +84,37 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #2d2d2d transparent;
 }
+
+/* ── Shared sections strip (debug-section-registry.md, mockup multi-panel-layout-v2) ── */
+#sections-strip { flex-shrink: 0; max-height: 38vh; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #2d2d2d transparent; border-bottom: 1px solid #2a2a2a; }
+#sections-strip:empty { display: none; }
+.sx-band { padding: 3px 10px; font-size: 9px; letter-spacing: 2px; color: #6b7a8a; background: #12161a; border-bottom: 1px solid #222; }
+.sx-band.cards { color: #a08a62; background: #16130f; border-top: 1px solid #222; }
+.sx { border-bottom: 1px solid #2a2a2a; }
+.sx-hdr { display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: #1a2028; color: #8fb0e8; font-size: 10px; letter-spacing: 1.5px; font-weight: 700; cursor: pointer; }
+.sx-arrow { color: #555; width: 10px; }
+.sx-arrow::before { content: '\25BE'; }
+.sx.closed .sx-arrow::before { content: '\25B8'; }
+.sx-sum { margin-left: auto; color: #666; letter-spacing: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.sx.closed .sx-body { display: none; }
+.sx-body { padding: 6px 10px 8px; }
+.sx-kv { display: grid; grid-template-columns: 120px 1fr; gap: 1px 8px; }
+.sx-k { color: #777; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sx-v { color: #9ec7e8; overflow: hidden; text-overflow: ellipsis; }
+.sx-sub { color: #666; font-size: 10px; letter-spacing: 1px; margin: 6px 0 2px; }
+.sx-list { color: #8a8a8a; font-size: 10px; }
+.sx-btn { background: #2a2a2a; border: 1px solid #3a3a3a; color: #d4d4d4; font: inherit; padding: 2px 9px; height: 21px; cursor: pointer; margin: 3px 4px 0 0; }
+.sx-btn:hover { background: #333; }
+.sx-tools .sx-hdr { background: #1c1c1c; color: #9a9a9a; }
+.sx-tool { margin: 3px 0 6px; }
+.sx-tool-name { color: #c8d6e3; }
+.sx-tool-counts { color: #6b7a8a; font-size: 10px; }
+.sx-tool-names { color: #55606c; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sx-warn { background: #2c281a; border: 1px solid #5a4d2a; color: #d9c07a; padding: 2px 6px; margin-top: 2px; font-size: 10px; }
+.uses-row { margin-bottom: 6px; font-size: 9px; color: #8a7a5a; }
+.uses-row:empty { display: none; }
+.uses-chip { display: inline-block; font-size: 10px; padding: 0 6px; margin: 0 4px 2px 0; border-radius: 3px; background: #1c2a3a; color: #6f9ad0; }
+.uses-chip.missing { background: #3b2424; color: #e07070; }
 
 /* ── Empty state ── */
 .empty-state {
@@ -764,6 +796,8 @@ body {
            onfocus="pushUIOnlyMode()" onblur="popInputMode()">
   </div>
 
+  <div id="sections-strip"></div>
+
   <div class="groups-list" id="groups-list">
     <div class="empty-state" id="empty-state">No domains registered</div>
   </div>
@@ -875,6 +909,7 @@ function domainsOf(data) {
       worldgen: wgIsDomain(d._displayName || name, d._id || ''),
       viewer:  isViewerState(d) ? d : null,
       history: isHistoryState(d) ? d : null,
+      uses:    Array.isArray(d.uses) ? d.uses : [],   // shared section keys this card relies on (see updateSections)
       raw:     d
     });
   }
@@ -1450,6 +1485,10 @@ function buildDomainCard(domain) {
   // Body
   var body = el('div', 'domain-body');
   if (domain.desc) body.appendChild(el('div', 'desc', domain.desc));
+  var usesRow = el('div', 'uses-row');
+  usesRow.setAttribute('data-role', 'uses');
+  usesRow.innerHTML = usesChipsHtml(domain);
+  body.appendChild(usesRow);
 
   if (domain.custom === 'f2_test_runner') {
     body.appendChild(buildF2Panel(domain));
@@ -3825,8 +3864,258 @@ function updateDomainState(data) {
   // A partial push only refreshes the domains it carried (unless the structure was rebuilt).
   refresh((partialOnly && !rebuilt) ? domainsOf(partialOnly) : domains);
   applyHistoryToViewer(domains);
+  renderUsesChips(domains);
 }
 window.updateDomainState = updateDomainState;
+
+// ── Shared sections (debug-section-registry.md, AC 9) ───────────────────
+// updateSections({sections:[{key,name,state,contributions}], descriptors:[...]}) arrives from DebugPanelPageModule
+// whenever the payload changes. Each registered section is drawn ONCE in the strip above the group accordions; a card
+// that lists a section key in its state's "uses" gets a chip instead of its own copy. A key with no registered section
+// renders as a "missing" chip. Section commands reuse app.onCommand(sectionKey, cmd, argsJson); state.commands
+// ([ "cmd" | {cmd, label, args} ]) is rendered as buttons.
+var sectionsState = { sections: [], descriptors: [] };
+var sectionsHtmlCache = null;
+ui.sectionOpen = {};     // section key -> bool (default open)
+ui.toolsOpen = false;
+
+function attrEsc(s) { return escapeHtml(s).replace(/"/g, '&quot;'); }
+
+function sectionByKey(key) {
+  for (var i = 0; i < sectionsState.sections.length; ++i)
+    if (sectionsState.sections[i] && sectionsState.sections[i].key === key) return sectionsState.sections[i];
+  return null;
+}
+
+function usesChipsHtml(domain) {
+  var uses = domain.uses || [];
+  if (uses.length === 0) return '';
+  var html = 'uses: ';
+  for (var i = 0; i < uses.length; ++i) {
+    var key = String(uses[i]);
+    var sec = sectionByKey(key);
+    if (sec) html += '<span class="uses-chip" data-uses="' + attrEsc(key) + '">' + escapeHtml(sec.name || key) + '</span>';
+    else     html += '<span class="uses-chip missing" data-uses="' + attrEsc(key) + '" title="no section registered">' + escapeHtml(key) + ' (missing)</span>';
+  }
+  return html;
+}
+
+function renderUsesChips(domains) {
+  var list = document.getElementById('groups-list');
+  if (!list) return;
+  var cards = list.querySelectorAll('.domain[data-domain]');
+  for (var c = 0; c < cards.length; ++c) {
+    var id = cards[c].getAttribute('data-domain');
+    var row = cards[c].querySelector('[data-role="uses"]');
+    if (!row) continue;
+    var domain = null;
+    for (var i = 0; i < domains.length; ++i) { if (domains[i].id === id) { domain = domains[i]; break; } }
+    var html = domain ? usesChipsHtml(domain) : '';
+    if (row.innerHTML !== html) row.innerHTML = html;
+  }
+  // Viewer-source sections: hide the source domain's own card while a card uses the section, and keep the strip body live.
+  var hidden = {}, anySource = false;
+  for (var s = 0; s < sectionsState.sections.length; ++s) {
+    var sec = sectionsState.sections[s];
+    var src = sec ? sectionSourceId(sec) : '';
+    if (!src) continue;
+    anySource = true;
+    var used = false;
+    for (var u = 0; u < domains.length && !used; ++u)
+      if ((domains[u].uses || []).indexOf(sec.key) >= 0) used = true;
+    if (used) hidden[src] = true;
+  }
+  for (var c2 = 0; c2 < cards.length; ++c2) {
+    var cid = cards[c2].getAttribute('data-domain');
+    var dom = null;
+    for (var j = 0; j < domains.length; ++j) { if (domains[j].id === cid) { dom = domains[j]; break; } }
+    var hide = !!dom && (hidden[dom.id] === true || hidden[dom.cmdId] === true);
+    var want = hide ? 'none' : '';
+    if (cards[c2].style.display !== want) cards[c2].style.display = want;
+  }
+  if (anySource) renderSections();
+}
+
+function flattenStateRows(state, prefix, out) {
+  if (state === null || state === undefined) return out;
+  if (typeof state !== 'object' || Array.isArray(state)) { out.push([prefix, state]); return out; }
+  for (var k in state) {
+    if (!Object.prototype.hasOwnProperty.call(state, k)) continue;
+    if (prefix === '' && k === 'commands') continue;
+    var v = state[k];
+    var name = prefix ? prefix + '.' + k : k;
+    if (v !== null && typeof v === 'object' && !Array.isArray(v)) flattenStateRows(v, name, out);
+    else out.push([name, v]);
+  }
+  return out;
+}
+
+function sectionRowValue(v) {
+  if (Array.isArray(v)) return v.map(function (x) { return (x !== null && typeof x === 'object') ? '' : formatStatValue(x); }).join(', ');
+  return formatStatValue(v);
+}
+
+// A section whose state is {"source": "<domainId>"} is a viewer-source section: its body is that domain's own state, read
+// from the domain map, and the domain's card is hidden while any card "uses" the section (see renderUsesChips).
+function sectionSourceId(sec) {
+  var st = sec && sec.state;
+  return (st && typeof st === 'object' && !Array.isArray(st) && typeof st.source === 'string' && st.source) ? st.source : '';
+}
+
+function findDomainState(id) {
+  if (!latest || typeof latest !== 'object') return null;
+  for (var name in latest) {
+    if (!Object.prototype.hasOwnProperty.call(latest, name)) continue;
+    var d = latest[name];
+    if (!d || typeof d !== 'object') continue;
+    if (name === id || d._displayName === id || d._id === id) return d;
+  }
+  return null;
+}
+
+function sectionBodyState(sec) {
+  var src = sectionSourceId(sec);
+  if (!src) return sec.state;
+  var d = findDomainState(src);
+  if (!d) return { source: src, status: 'source domain not found' };
+  var out = {};
+  for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k) && k.charAt(0) !== '_') out[k] = d[k];
+  return out;
+}
+
+function sectionSummary(sec) {
+  var st = sectionBodyState(sec);
+  if (st && typeof st === 'object' && !Array.isArray(st)) {
+    for (var k in st) {
+      if (!Object.prototype.hasOwnProperty.call(st, k) || k === 'commands') continue;
+      var v = st[k];
+      if (v === null || typeof v === 'object') continue;
+      return escapeHtml(k + ' ' + formatStatValue(v));
+    }
+  }
+  return '';
+}
+
+function sectionHtml(sec) {
+  var key = String(sec.key);
+  var open = ui.sectionOpen[key] !== false;
+  var html = '<div class="sx' + (open ? '' : ' closed') + '" data-sx="' + attrEsc(key) + '">' +
+             '<div class="sx-hdr" data-sx-toggle="' + attrEsc(key) + '"><span class="sx-arrow"></span>' +
+             escapeHtml(String(sec.name || key).toUpperCase()) + '<span class="sx-sum">' + sectionSummary(sec) + '</span></div>' +
+             '<div class="sx-body">';
+  var rows = flattenStateRows(sectionBodyState(sec), '', []);
+  if (rows.length > 0) {
+    html += '<div class="sx-kv">';
+    for (var r = 0; r < rows.length; ++r)
+      html += '<span class="sx-k">' + escapeHtml(rows[r][0]) + '</span><span class="sx-v">' + escapeHtml(sectionRowValue(rows[r][1])) + '</span>';
+    html += '</div>';
+  }
+  var bodyState = sectionBodyState(sec);
+  var cmds = (bodyState && Array.isArray(bodyState.commands)) ? bodyState.commands : [];
+  for (var c = 0; c < cmds.length; ++c) {
+    var cmd = cmds[c];
+    var name = (cmd && typeof cmd === 'object') ? cmd.cmd : cmd;
+    if (!name) continue;
+    var label = (cmd && typeof cmd === 'object' && cmd.label) ? cmd.label : name;
+    var args = (cmd && typeof cmd === 'object' && cmd.args) ? JSON.stringify(cmd.args) : '{}';
+    html += '<button class="sx-btn" data-sx-cmd="' + attrEsc(name) + '" data-sx-key="' + attrEsc(key) + '" data-sx-args="' + attrEsc(args) + '">' + escapeHtml(label) + '</button>';
+  }
+  var contribs = Array.isArray(sec.contributions) ? sec.contributions : [];
+  if (contribs.length > 0) {
+    html += '<div class="sx-sub">CONTRIBUTIONS</div><div class="sx-list">';
+    for (var i = 0; i < contribs.length; ++i)
+      html += '<div>' + escapeHtml(contribs[i].kind === 'overlay' ? 'overlay' : 'cell row') + ' &middot; ' + escapeHtml(contribs[i].label || contribs[i].id) + '</div>';
+    html += '</div>';
+  }
+  return html + '</div></div>';
+}
+
+function refListHtml(label, refs) {
+  if (!Array.isArray(refs) || refs.length === 0) return '';
+  return '<span class="sx-tool-counts">' + label + ' ' + refs.length + '</span> ';
+}
+
+function refNames(refs) {
+  return (Array.isArray(refs) ? refs : []).map(function (r) { return r && (r.label || r.id); }).join(', ');
+}
+
+function toolsHtml(descriptors) {
+  var html = '<div class="sx sx-tools' + (ui.toolsOpen ? '' : ' closed') + '"><div class="sx-hdr" data-sx-tools="1"><span class="sx-arrow"></span>TOOLS' +
+             '<span class="sx-sum">' + descriptors.length + (descriptors.length === 1 ? ' system' : ' systems') + '</span></div><div class="sx-body">';
+  for (var i = 0; i < descriptors.length; ++i) {
+    var d = descriptors[i] || {};
+    html += '<div class="sx-tool"><div><span class="sx-tool-name">' + escapeHtml(d.systemName || d.system) + '</span> ' +
+            '<span class="sx-tool-counts">layers ' + (d.layers || []).length + ' &middot; params ' + (d.params || []).length +
+            ' &middot; commands ' + (d.commands || []).length + ' &middot; metrics ' + (d.metrics || []).length +
+            ' &middot; overlays ' + (d.overlays || []).length + ' &middot; cell rows ' + (d.cellRows || []).length + '</span></div>';
+    var names = [['layers', d.layers], ['params', d.params], ['commands', d.commands], ['metrics', d.metrics], ['overlays', d.overlays], ['cell rows', d.cellRows]];
+    for (var n = 0; n < names.length; ++n) {
+      var list = refNames(names[n][1]);
+      if (list) html += '<div class="sx-tool-names" title="' + attrEsc(list) + '">' + escapeHtml(names[n][0]) + ': ' + escapeHtml(list) + '</div>';
+    }
+    var unresolved = Array.isArray(d.unresolved) ? d.unresolved : [];
+    if (unresolved.length > 0) {
+      html += '<div class="sx-warn">unresolved ' + unresolved.length + ': ' +
+              escapeHtml(unresolved.map(function (u) { return u.kind + ' ' + (u.label || u.id); }).join(', ')) + '</div>';
+    }
+    html += '</div>';
+  }
+  return html + '</div></div>';
+}
+
+function renderSections() {
+  var strip = document.getElementById('sections-strip');
+  if (!strip) return;
+  var html = '';
+  var secs = sectionsState.sections;
+  if (secs.length > 0) {
+    html += '<div class="sx-band">SHARED SECTIONS &middot; drawn once, cards reference them</div>';
+    for (var i = 0; i < secs.length; ++i) if (secs[i] && secs[i].key) html += sectionHtml(secs[i]);
+  }
+  if (sectionsState.descriptors.length > 0) html += toolsHtml(sectionsState.descriptors);
+  if (html) html += '<div class="sx-band cards">CARDS</div>';
+  if (html !== sectionsHtmlCache) {   // innerHTML is skipped when nothing changed so open sections and scroll position are kept
+    strip.innerHTML = html;
+    sectionsHtmlCache = html;
+  }
+}
+
+function updateSections(data) {
+  if (typeof data === 'string') {
+    try { data = JSON.parse(data); } catch (e) { return; }
+  }
+  if (!data || typeof data !== 'object') return;
+  sectionsState = {
+    sections:    Array.isArray(data.sections) ? data.sections : [],
+    descriptors: Array.isArray(data.descriptors) ? data.descriptors : []
+  };
+  renderSections();
+  renderUsesChips(domainsOf(latest));
+}
+window.updateSections = updateSections;
+
+(function () {
+  var strip = document.getElementById('sections-strip');
+  if (!strip) return;
+  strip.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== strip) {
+      if (t.getAttribute) {
+        var cmdName = t.getAttribute('data-sx-cmd');
+        if (cmdName) {
+          var args = {};
+          try { args = JSON.parse(t.getAttribute('data-sx-args') || '{}'); } catch (err) { args = {}; }
+          sendCommand(t.getAttribute('data-sx-key'), cmdName, args);
+          return;
+        }
+        var tk = t.getAttribute('data-sx-toggle');
+        if (tk) { ui.sectionOpen[tk] = (ui.sectionOpen[tk] === false); renderSections(); return; }
+        if (t.getAttribute('data-sx-tools')) { ui.toolsOpen = !ui.toolsOpen; renderSections(); return; }
+      }
+      t = t.parentNode;
+    }
+  });
+})();
 
 // ── Phase 2 state ────────────────────────────────────────────────────────
 var currentFilter  = '';
