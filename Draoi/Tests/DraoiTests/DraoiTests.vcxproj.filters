@@ -22,6 +22,9 @@
     <Filter Include="Weather\TestWeatherInfluenceSave">
       <UniqueIdentifier>{851d2d6d-002b-47c6-91b5-1aae3fa93abc}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hydrology">
+      <UniqueIdentifier>{9c682c86-6145-4029-ac77-fe80b700277a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -135,5 +138,17 @@
     <ClCompile Include="TestBundleHandOut.cpp" />
     <ClCompile Include="TestBundleEdgeCases.cpp" />
     <ClCompile Include="TestParticipantContract.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyTypes.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyParameters.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyInitialise.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyFields.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
