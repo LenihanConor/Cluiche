@@ -124,7 +124,10 @@ namespace Dia
         {
             Shutdown();
             if (compositeProgram == nullptr || !compositeProgram->IsValid())
+            {
+                DIA_LOG_ERROR("BGFX", "PostProcessStack::Init: composite program is missing or invalid (shaders cooked?)");
                 return false;
+            }
 
             for (int i = 0; i < 3; ++i)
             {
@@ -224,7 +227,16 @@ namespace Dia
             if (!mInitialised || scene.ColourTextureIdx() == UINT16_MAX || W == 0 || H == 0
                 || rect.w == 0 || rect.h == 0
                 || static_cast<uint32_t>(rect.x) + rect.w > W || static_cast<uint32_t>(rect.y) + rect.h > H)
+            {
+                if (mInitialised && !mWarnedBadInput)
+                {
+                    mWarnedBadInput = true;
+                    DIA_LOG_WARNING("BGFX", "PostProcessStack::Draw skipped: scene colour unusable or rect (%u,%u %ux%u) outside %ux%u target",
+                                    static_cast<unsigned>(rect.x), static_cast<unsigned>(rect.y), static_cast<unsigned>(rect.w), static_cast<unsigned>(rect.h),
+                                    static_cast<unsigned>(W), static_cast<unsigned>(H));
+                }
                 return;
+            }
 
             DIA_PROFILE_SCOPE("Post.Composite", Dia::Observation::Profile::Category::kDiaGraphics);
             const auto submitStart = std::chrono::steady_clock::now();

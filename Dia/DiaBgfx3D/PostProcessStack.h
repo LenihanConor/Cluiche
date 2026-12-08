@@ -195,6 +195,7 @@ namespace Dia
             bool EnsureIntermediate(uint16_t width, uint16_t height);
 
             Dia::Observation::Metric::Gauge* mMetricMs = nullptr;
+            bool mWarnedBadInput = false; // one warning for Draw skipped on bad input
             Dia::Bgfx::RenderTarget mIntermediate; // composite output while passes are registered (view 22)
             bool mWarnedIntermediate = false;
             Dia::Bgfx::ShaderProgram* mProgram = nullptr;
