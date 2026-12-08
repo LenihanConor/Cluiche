@@ -1,0 +1,167 @@
+////////////////////////////////////////////////////////////////////////////////
+// Filename: PostProcessStack.cpp
+////////////////////////////////////////////////////////////////////////////////
+#include "DiaBgfx3D/PostProcessStack.h"
+
+#include <DiaBgfx/Resources/RenderTarget.h>
+#include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+#include <bgfx/bgfx.h>
+
+namespace Dia
+{
+    namespace Bgfx3D
+    {
+        namespace
+        {
+            struct CompositeVertex { float x, y, z, u, v; uint32_t abgr; };
+            const char* const kSamplerNames[3] = { "s_sceneColour", "s_sceneDepth", "s_prev" };
+        }
+
+        bool PostProcessStack::Init(Dia::Bgfx::ShaderProgram* compositeProgram)
+        {
+            Shutdown();
+            if (compositeProgram == nullptr || !compositeProgram->IsValid())
+                return false;
+
+            for (int i = 0; i < 3; ++i)
+            {
+                const bgfx::UniformHandle u = bgfx::createUniform(kSamplerNames[i], bgfx::UniformType::Sampler);
+                if (!bgfx::isValid(u))
+                {
+                    Shutdown();
+                    return false;
+                }
+                mSamplerIdx[i] = u.idx;
+            }
+            const bgfx::UniformHandle pu = bgfx::createUniform("u_postParams", bgfx::UniformType::Vec4);
+            if (!bgfx::isValid(pu))
+            {
+                Shutdown();
+                return false;
+            }
+            mParamsUniformIdx = pu.idx;
+            mProgram = compositeProgram;
+            mInitialised = true;
+            return true;
+        }
+
+        bool PostProcessStack::AddPass(IPostPass* pass)
+        {
+            if (pass == nullptr || mPassCount >= kPostProcessMaxPasses)
+                return false;
+            mPasses[mPassCount++] = pass;
+            return true;
+        }
+
+        void PostProcessStack::Draw(const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
+                                    const ViewportRect& rect, float timeSeconds)
+        {
+            (void)camera;
+            (void)timeSeconds;
+            const uint16_t W = scene.Width();
+            const uint16_t H = scene.Height();
+            if (!mInitialised || scene.ColourTextureIdx() == UINT16_MAX || W == 0 || H == 0
+                || rect.w == 0 || rect.h == 0
+                || static_cast<uint32_t>(rect.x) + rect.w > W || static_cast<uint32_t>(rect.y) + rect.h > H)
+                return;
+
+            DIA_PROFILE_SCOPE("Post.Composite", Dia::Observation::Profile::Category::kDiaGraphics);
+
+            bgfx::VertexLayout layout;
+            layout.begin()
+                .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
+                .add(bgfx::Attrib::TexCoord0, 2, bgfx::AttribType::Float)
+                .add(bgfx::Attrib::Color0, 4, bgfx::AttribType::Uint8, true)
+                .end();
+            if (bgfx::getAvailTransientVertexBuffer(6, layout) < 6)
+            {
+                if (!mWarnedTransientFull)
+                {
+                    DIA_LOG_WARNING("BGFX", "PostProcessStack: transient vertex buffer unavailable, composite skipped");
+                    mWarnedTransientFull = true;
+                }
+                return;
+            }
+
+            bgfx::TransientVertexBuffer tvb;
+            bgfx::allocTransientVertexBuffer(&tvb, 6, layout);
+            CompositeVertex* v = reinterpret_cast<CompositeVertex*>(tvb.data);
+
+            // The rect maps to the same rect of the (same-size) target: NDC for position, the
+            // matching sub-rect of the scene for uv. v = 0 is the top row; NDC y = +1 is the top.
+            const float fw = static_cast<float>(W);
+            const float fh = static_cast<float>(H);
+            const float x0 = 2.0f * rect.x / fw - 1.0f;
+            const float x1 = 2.0f * (rect.x + rect.w) / fw - 1.0f;
+            const float y0 = 1.0f - 2.0f * (rect.y + rect.h) / fh; // bottom
+            const float y1 = 1.0f - 2.0f * rect.y / fh;            // top
+            const float u0 = static_cast<float>(rect.x) / fw;
+            const float u1 = static_cast<float>(rect.x + rect.w) / fw;
+            const float t0 = static_cast<float>(rect.y) / fh;      // top
+            const float t1 = static_cast<float>(rect.y + rect.h) / fh;
+            const uint32_t white = 0xFFFFFFFF;
+            v[0] = { x0, y0, 0.f, u0, t1, white };
+            v[1] = { x1, y0, 0.f, u1, t1, white };
+            v[2] = { x1, y1, 0.f, u1, t0, white };
+            v[3] = { x0, y0, 0.f, u0, t1, white };
+            v[4] = { x1, y1, 0.f, u1, t0, white };
+            v[5] = { x0, y1, 0.f, u0, t0, white };
+
+            const float identity[16] = { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 };
+            bgfx::setViewTransform(kPostCompositeViewId, identity, identity);
+            bgfx::setViewRect(kPostCompositeViewId, 0, 0, W, H);
+            bgfx::setViewClear(kPostCompositeViewId, BGFX_CLEAR_NONE);
+
+            const uint32_t samplerFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP
+                                        | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT | BGFX_SAMPLER_MIP_POINT;
+            // Stage 0 scene colour, 1 scene depth (if sampleable), 2 prev (= scene colour).
+            const uint16_t stageTex[3] = { scene.ColourTextureIdx(), scene.DepthTextureIdx(), scene.ColourTextureIdx() };
+            for (int s = 0; s < 3; ++s)
+            {
+                if (stageTex[s] == UINT16_MAX)
+                    continue;
+                bgfx::UniformHandle u;
+                u.idx = mSamplerIdx[s];
+                bgfx::TextureHandle t;
+                t.idx = stageTex[s];
+                bgfx::setTexture(static_cast<uint8_t>(s), u, t, samplerFlags);
+            }
+
+            const float paramsVec[4] = { 1.0f, 0.f, 0.f, 0.f }; // exposure 1: pass-through
+            bgfx::UniformHandle pu;
+            pu.idx = mParamsUniformIdx;
+            bgfx::setUniform(pu, paramsVec);
+
+            bgfx::setVertexBuffer(0, &tvb);
+            bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
+            bgfx::ProgramHandle program;
+            program.idx = mProgram->GetProgramHandle();
+            bgfx::submit(kPostCompositeViewId, program);
+        }
+
+        void PostProcessStack::Shutdown()
+        {
+            for (uint16_t& idx : mSamplerIdx)
+            {
+                if (idx != UINT16_MAX)
+                {
+                    bgfx::UniformHandle u;
+                    u.idx = idx;
+                    bgfx::destroy(u);
+                    idx = UINT16_MAX;
+                }
+            }
+            if (mParamsUniformIdx != UINT16_MAX)
+            {
+                bgfx::UniformHandle pu;
+                pu.idx = mParamsUniformIdx;
+                bgfx::destroy(pu);
+                mParamsUniformIdx = UINT16_MAX;
+            }
+            mProgram = nullptr;
+            mInitialised = false;
+        }
+    } // namespace Bgfx3D
+} // namespace Dia

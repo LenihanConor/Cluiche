@@ -2790,5 +2790,8 @@
     <ClCompile Include="DiaBgfx3D\TestAmbientParticlesMultiKind.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestPostProcessStack.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

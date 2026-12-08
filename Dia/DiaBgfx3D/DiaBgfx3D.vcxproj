@@ -41,6 +41,7 @@
     <ClInclude Include="HeightfieldMesh.h" />
     <ClInclude Include="AmbientParticles.h" />
     <ClInclude Include="ParticleParamLimits.h" />
+    <ClInclude Include="PostProcessStack.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -62,6 +63,7 @@
     <ClCompile Include="HeightfieldMesh.cpp" />
     <ClCompile Include="AmbientParticles.cpp" />
     <ClCompile Include="ParticleParamLimits.cpp" />
+    <ClCompile Include="PostProcessStack.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
