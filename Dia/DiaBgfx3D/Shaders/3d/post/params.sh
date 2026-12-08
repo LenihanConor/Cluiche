@@ -38,3 +38,14 @@ uniform vec4 u_postSil;
 uniform vec4 u_postSil2;
 uniform vec4 u_postSilInk;
 uniform vec4 u_postMisc;
+
+// View-space distance of a stored depth value; the GPU twin of LinearizeDepth in PostProcessStack.cpp.
+// depthParams = u_depthParams (near, far, ortho 0/1, homogeneousDepth 0/1). Used by haze.sh and silhouette.sh.
+float postLinearDepth(float d, vec4 depthParams)
+{
+    float n = depthParams.x;
+    float f = depthParams.y;
+    if (depthParams.z > 0.5)
+        return depthParams.w > 0.5 ? n + (d * 0.5 + 0.5) * (f - n) : n + d * (f - n);
+    return n * f / (n + (1.0 - d) * (f - n));
+}

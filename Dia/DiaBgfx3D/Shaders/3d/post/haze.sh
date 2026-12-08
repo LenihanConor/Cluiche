@@ -5,15 +5,7 @@
 // t = 1 - exp(-max(0, z - start) / scale); colour = mix(colour, hazeColour, clamp(t * strength, 0, maxBlend)).
 // Off (strength <= 0) returns the colour unchanged.
 
-// View-space distance of a stored depth value; the GPU twin of LinearizeDepth in PostProcessStack.cpp.
-float postLinearDepth(float d, vec4 depthParams)
-{
-    float n = depthParams.x;
-    float f = depthParams.y;
-    if (depthParams.z > 0.5)
-        return depthParams.w > 0.5 ? n + (d * 0.5 + 0.5) * (f - n) : n + d * (f - n);
-    return n * f / (n + (1.0 - d) * (f - n));
-}
+// postLinearDepth (stored depth to view-space distance) lives in params.sh so every include can use it.
 
 vec4 postHaze(vec4 c, float rawDepth, vec4 depthParams, vec4 haze, vec4 hazeColour, float skyThreshold)
 {

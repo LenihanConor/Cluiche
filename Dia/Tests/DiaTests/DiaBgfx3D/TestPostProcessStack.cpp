@@ -15,6 +15,7 @@
 #include <DiaBgfx/Testing/BgfxTestShaders.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <vector>
 
@@ -767,4 +768,281 @@ TEST_F(DiaBgfx3D_HazeSkyTest, SkyIsSkippedForOrthographicCamerasAndWhenDisabled)
     ReleaseView();
     dst.Destroy();
     scene.Destroy();
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Feature D task 4: silhouettes (1/z second difference) and wobble (AC 5, 6, 7, 8).
+// The scene depth is synthetic: rects cleared to known depths, one view per rect, all in one frame.
+// ---------------------------------------------------------------------------------------------------------
+namespace
+{
+    constexpr uint16_t kSilW = 16;
+    constexpr uint16_t kSilH = 24;
+    constexpr bgfx::ViewId kSilViewBase = 80;
+    constexpr uint32_t kSilBase = 0x808080FF; // grey scene colour everywhere; ink is black
+    constexpr int kSilBaseRed = 0x80;
+    constexpr float kSilTanHalfFov = 0.4663f; // tan(25 deg): vertical field of view of the synthetic camera
+
+    struct DepthRect { uint16_t x, y, w, h; float depth; };
+
+    // View-space z of the ground plane at row y. The plane is seen at `degrees` from horizontal; in view space
+    // 1/z = (sin(a) - cos(a) * y') / planeDist (+ curve * y'^2 for a gently curved heightfield), y' being the
+    // normalised image y (up positive). Real projection maths: 1/z is affine in screen space for any plane.
+    float PlaneZ(int row, float degrees, float planeDist, float curve)
+    {
+        const float a = degrees * 3.14159265f / 180.0f;
+        const float yn = ((kSilH * 0.5f) - (row + 0.5f)) / (kSilH * 0.5f) * kSilTanHalfFov;
+        const float invZ = (std::sin(a) - std::cos(a) * yn) / planeDist + curve * yn * yn;
+        return 1.0f / invZ;
+    }
+}
+
+class DiaBgfx3D_SilhouetteTest : public DiaBgfx3D_HazeSkyTest
+{
+protected:
+    void AddRect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, float z)
+    {
+        mRects.push_back({ x, y, w, h, z >= 1.0e8f ? 1.0f : DepthForDistance(z) });
+    }
+
+    void AddPlane(float degrees, float planeDist, float curve)
+    {
+        for (uint16_t y = 0; y < kSilH; ++y)
+            AddRect(0, y, kSilW, 1, PlaneZ(y, degrees, planeDist, curve));
+    }
+
+    // Draws every queued rect (later rects overwrite earlier ones) into the scene target, then clears the queue.
+    void SubmitScene(RenderTarget& scene)
+    {
+        mViews = 0;
+        for (const DepthRect& r : mRects)
+        {
+            const bgfx::ViewId view = static_cast<bgfx::ViewId>(kSilViewBase + mViews++);
+            BindView(view, scene);
+            bgfx::setViewRect(view, r.x, r.y, r.w, r.h);
+            bgfx::setViewClear(view, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH, kSilBase, r.depth, 0);
+            bgfx::touch(view);
+        }
+        bgfx::frame();
+        mRects.clear();
+    }
+
+    void ReleaseSceneViews()
+    {
+        for (uint32_t i = 0; i < mViews; ++i)
+            bgfx::setViewFrameBuffer(static_cast<bgfx::ViewId>(kSilViewBase + i), BGFX_INVALID_HANDLE);
+        mViews = 0;
+        ReleaseView();
+    }
+
+    static CompositeParams SilParams()
+    {
+        CompositeParams p;
+        p.silhouette.enabled = true;
+        p.silhouette.inkColour = 0xFF000000; // black
+        p.silhouette.wobblePx = 0.0f;
+        return p;
+    }
+
+    std::vector<uint8_t> RunAt(RenderTarget& scene, RenderTarget& dst, float time)
+    {
+        ClearToMagenta(dst);
+        BindView(kPostCompositeViewId, dst);
+        mStack.Draw(mCamera, scene, ViewportRect{ 0, 0, kSilW, kSilH }, time);
+        bgfx::frame();
+        return Read(dst);
+    }
+
+    static bool Inked(const std::vector<uint8_t>& d, uint16_t x, uint16_t y)
+    {
+        return !Near(PixelAt(d, kSilW, x, y), Rgba{ kSilBaseRed, kSilBaseRed, kSilBaseRed, 0xFF }, 1);
+    }
+
+    static int InkedCount(const std::vector<uint8_t>& d)
+    {
+        int n = 0;
+        for (uint16_t y = 0; y < kSilH; ++y)
+            for (uint16_t x = 0; x < kSilW; ++x)
+                n += Inked(d, x, y) ? 1 : 0;
+        return n;
+    }
+
+    static bool FullInk(const std::vector<uint8_t>& d, uint16_t x, uint16_t y) { return PixelAt(d, kSilW, x, y).r <= 6; }
+
+    // Mean over rows of the ink-weighted x centroid.
+    static float InkCentroidX(const std::vector<uint8_t>& d)
+    {
+        double sum = 0, mass = 0;
+        for (uint16_t y = 2; y < kSilH - 2; ++y)
+            for (uint16_t x = 0; x < kSilW; ++x)
+            {
+                const double ink = (kSilBaseRed - PixelAt(d, kSilW, x, y).r) / double(kSilBaseRed);
+                sum += ink * (x + 0.5);
+                mass += ink;
+            }
+        return mass > 0 ? static_cast<float>(sum / mass) : -1.0f;
+    }
+
+    struct Fixture
+    {
+        RenderTarget scene, dst;
+    };
+
+    bool Create(Fixture& f)
+    {
+        UsePerspective();
+        return mStack.Init(&mProgram) && f.scene.Create(MakeDesc(kSilW, kSilH)) && f.dst.Create(MakeDesc(kSilW, kSilH));
+    }
+
+    void Destroy(Fixture& f)
+    {
+        ReleaseSceneViews();
+        f.dst.Destroy();
+        f.scene.Destroy();
+    }
+
+    std::vector<DepthRect> mRects;
+    uint32_t mViews = 0;
+};
+
+// AC 5: flat planes at any angle (and a gently curved heightfield) give no ink at all; a naive depth difference
+// WOULD fire on the same geometry, so the test is meaningful.
+TEST_F(DiaBgfx3D_SilhouetteTest, FlatPlanesAtAnyAngleProduceNoInk)
+{
+    if (!RequireShaders()) return;
+    Fixture f;
+    ASSERT_TRUE(Create(f));
+    mStack.SetComposite(SilParams());
+
+    struct Case { float degrees; float curve; bool naiveMustFire; };
+    const Case cases[] = { { 30, 0, true }, { 55, 0, true }, { 80, 0, false }, { 85, 0, false }, { 70, 0.05f, false } };
+    for (const Case& c : cases)
+    {
+        float naive = 0.0f; // largest first difference of z between neighbouring rows, relative to z
+        for (int y = 0; y + 1 < kSilH; ++y)
+        {
+            const float z0 = PlaneZ(y, c.degrees, 2.0f, c.curve);
+            const float z1 = PlaneZ(y + 1, c.degrees, 2.0f, c.curve);
+            ASSERT_GT(z0, 0.0f);
+            naive = std::max(naive, std::abs(z1 - z0) / std::min(z0, z1));
+        }
+        if (c.naiveMustFire)
+            EXPECT_GT(naive, CompositeParams{}.silhouette.threshold) << "test geometry would not trip a naive detector at " << c.degrees;
+
+        AddPlane(c.degrees, 2.0f, c.curve);
+        SubmitScene(f.scene);
+        const std::vector<uint8_t> d = RunAt(f.scene, f.dst, 0.0f);
+        EXPECT_EQ(0, InkedCount(d)) << "false silhouette on a plane at " << c.degrees << " degrees (curve " << c.curve << ")";
+    }
+    Destroy(f);
+}
+
+// AC 6: a cube in front of a plane and a ridge in front of far terrain are outlined on the near object only.
+TEST_F(DiaBgfx3D_SilhouetteTest, NearObjectOutlineIsContinuousAndOnTheNearSideOnly)
+{
+    if (!RequireShaders()) return;
+    Fixture f;
+    ASSERT_TRUE(Create(f));
+    mStack.SetComposite(SilParams());
+
+    // Cube: x 5..10, y 8..15 at z 1.2 in front of a 55 degree plane.
+    AddPlane(55.0f, 2.0f, 0.0f);
+    AddRect(5, 8, 6, 8, 1.2f);
+    SubmitScene(f.scene);
+    std::vector<uint8_t> d = RunAt(f.scene, f.dst, 0.0f);
+    for (uint16_t y = 0; y < kSilH; ++y)
+        for (uint16_t x = 0; x < kSilW; ++x)
+        {
+            const bool inCube = x >= 5 && x <= 10 && y >= 8 && y <= 15;
+            const bool ring = inCube && (x == 5 || x == 10 || y == 8 || y == 15);
+            if (ring)
+                EXPECT_TRUE(FullInk(d, x, y)) << "cube outline gap at " << x << "," << y;
+            else
+                EXPECT_FALSE(Inked(d, x, y)) << "ink off the outline at " << x << "," << y;
+        }
+
+    // Ridge: rows 10..13, full width, z 3 in front of far terrain (30 degrees, plane distance 6).
+    AddPlane(30.0f, 6.0f, 0.0f);
+    AddRect(0, 10, kSilW, 4, 3.0f);
+    SubmitScene(f.scene);
+    d = RunAt(f.scene, f.dst, 0.0f);
+    for (uint16_t y = 0; y < kSilH; ++y)
+        for (uint16_t x = 0; x < kSilW; ++x)
+        {
+            if (y == 10 || y == 13)
+                EXPECT_TRUE(FullInk(d, x, y)) << "ridge outline gap at " << x << "," << y;
+            else
+                EXPECT_FALSE(Inked(d, x, y)) << "ink off the ridge outline at " << x << "," << y;
+        }
+    Destroy(f);
+}
+
+// AC 7: a hill in front of sky is outlined on the hill; the sky side is not inked.
+TEST_F(DiaBgfx3D_SilhouetteTest, HillInFrontOfSkyIsOutlinedAndTheSkyIsNot)
+{
+    if (!RequireShaders()) return;
+    Fixture f;
+    ASSERT_TRUE(Create(f));
+    mStack.SetComposite(SilParams());
+
+    AddRect(0, 0, kSilW, kSilH, 1.0e9f); // sky
+    AddRect(4, 8, 8, 12, 5.0f);          // hill x 4..11, y 8..19
+    SubmitScene(f.scene);
+    const std::vector<uint8_t> d = RunAt(f.scene, f.dst, 0.0f);
+    for (uint16_t y = 0; y < kSilH; ++y)
+        for (uint16_t x = 0; x < kSilW; ++x)
+        {
+            const bool inHill = x >= 4 && x <= 11 && y >= 8 && y <= 19;
+            const bool ring = inHill && (x == 4 || x == 11 || y == 8 || y == 19);
+            if (ring)
+                EXPECT_TRUE(FullInk(d, x, y)) << "hill outline gap at " << x << "," << y;
+            else
+                EXPECT_FALSE(Inked(d, x, y)) << "ink off the hill outline at " << x << "," << y;
+        }
+    Destroy(f);
+}
+
+// AC 8: wobble is bounded by wobblePx, off at wobblePx 0 or wobbleHz 0, stepped, and deterministic from time.
+TEST_F(DiaBgfx3D_SilhouetteTest, WobbleIsBoundedSteppedAndDeterministic)
+{
+    if (!RequireShaders()) return;
+    Fixture f;
+    ASSERT_TRUE(Create(f));
+
+    // Vertical edge at x = 8: far terrain on the left, a near wall on the right (ink on x = 8).
+    AddRect(0, 0, kSilW, kSilH, 10.0f);
+    AddRect(8, 0, 8, kSilH, 2.0f);
+    SubmitScene(f.scene);
+
+    CompositeParams p = SilParams();
+    p.silhouette.wobblePx = 0.0f;
+    p.silhouette.wobbleHz = 10.0f;
+    mStack.SetComposite(p);
+    const std::vector<uint8_t> still = RunAt(f.scene, f.dst, 0.0f);
+    const float base = InkCentroidX(still);
+    ASSERT_GT(base, 0.0f) << "no ink on the edge";
+    for (int k = 0; k < 6; ++k)
+        EXPECT_EQ(still, RunAt(f.scene, f.dst, 0.05f + 0.1f * k)) << "wobblePx 0 must not move the ink (frame " << k << ")";
+
+    p.silhouette.wobblePx = 2.0f;
+    p.silhouette.wobbleHz = 0.0f;
+    mStack.SetComposite(p);
+    for (int k = 0; k < 6; ++k)
+        EXPECT_EQ(still, RunAt(f.scene, f.dst, 0.05f + 0.1f * k)) << "wobbleHz 0 must not move the ink (frame " << k << ")";
+
+    p.silhouette.wobbleHz = 10.0f;
+    mStack.SetComposite(p);
+    float maxShift = 0.0f;
+    for (int k = 0; k < 12; ++k)
+    {
+        const std::vector<uint8_t> a = RunAt(f.scene, f.dst, 0.01f + 0.1f * k);
+        const std::vector<uint8_t> b = RunAt(f.scene, f.dst, 0.09f + 0.1f * k);
+        EXPECT_EQ(a, b) << "times within one 1/wobbleHz step must give identical output (frame " << k << ")";
+        EXPECT_EQ(a, RunAt(f.scene, f.dst, 0.01f + 0.1f * k)) << "same time, same result (frame " << k << ")";
+        const float shift = std::abs(InkCentroidX(a) - base);
+        EXPECT_LE(shift, p.silhouette.wobblePx + 0.5f) << "frame " << k;
+        maxShift = std::max(maxShift, shift);
+    }
+    EXPECT_GT(maxShift, 0.3f) << "wobble never moved the ink";
+    Destroy(f);
 }
