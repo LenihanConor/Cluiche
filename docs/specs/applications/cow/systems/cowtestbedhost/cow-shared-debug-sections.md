@@ -5,6 +5,7 @@
 **Contract:** @docs/research/tool_tiers_hexworld_worldsim/audit.md (shared sections table)
 **Mockup:** @docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html (approved by the user 2026-12-08)
 **Status:** `Approved`
+**Plan:** @docs/specs/applications/cow/systems/cowtestbedhost/cow-shared-debug-sections.plan.md
 
 ## Summary
 
