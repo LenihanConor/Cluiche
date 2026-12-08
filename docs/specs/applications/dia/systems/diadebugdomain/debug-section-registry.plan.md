@@ -29,7 +29,7 @@ Follow the existing neighbours in `Domain/`:
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | **RED/GREEN:** `ISection`, `DebugSectionRegistry` (Register/Unregister/Find/VisitAll/Clear, duplicate rejected + logged, stable order, `IHealthReporter`), stub section in `Testing/`; amend spec JSON sketch to `Json::Value` | AC 1, 2, 5 | Not Started | sonnet | New Dia headers in DiaVisualDebugger/Domain: placement signed off 2026-12-08 |
+| 1 | **RED/GREEN:** `ISection`, `DebugSectionRegistry` (Register/Unregister/Find/VisitAll/Clear, duplicate rejected + logged, stable order, `IHealthReporter`), stub section in `Testing/`; amend spec JSON sketch to `Json::Value` | AC 1, 2, 5 | Done | sonnet | New Dia headers in DiaVisualDebugger/Domain: placement signed off 2026-12-08; ISection + DebugSectionRegistry; RED (LNK2019) then GREEN 15/15; dia check deps clean; spec JSON sketch amended to Json::Value |
 | 2 | **RED/GREEN:** `CardDescriptor` (`uses` list) and `Resolve` returning ordered sections plus missing ids; log missing once per card + id | AC 3, 4, 5 | Not Started | sonnet | Unregister then resolve flags missing |
 | 3 | **RED/GREEN:** `ToolDescriptor` (layers, overlays, params, commands, metrics, cell rows, by reference) and `Contribute` / `RemoveContributions` merge in registration order | AC 6, 7, 10 | Not Started | sonnet | Check the descriptor does not make any `DiaXxx` depend on the debugger (`dia check deps`) |
 | 4 | **RED/GREEN:** deterministic JSON for sections and descriptors (`WriteJSON`, resolver, `unresolved` list) | AC 8 | Not Started | sonnet | Same input gives byte-identical text; no panel-specific fields |
