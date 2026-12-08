@@ -315,6 +315,18 @@ TEST(DebugSectionJson, EmptyDescriptor_AllArraysPresentAndEmpty)
     }
 }
 
+TEST(DebugSectionJson, SectionCarriesStringKey)
+{
+    DebugSectionRegistry reg;
+    StubSection a("alpha"), b("beta");
+    Build(reg, a, b);
+
+    Json::Value sections;
+    WriteSectionRegistryJSON(reg, sections);
+    EXPECT_EQ(sections["sections"][0]["key"].asString(), "alpha");
+    EXPECT_EQ(sections["sections"][1]["key"].asString(), "beta");
+}
+
 TEST(DebugSectionJson, NoUnexpectedKeys)
 {
     DebugSectionRegistry reg;
@@ -325,7 +337,7 @@ TEST(DebugSectionJson, NoUnexpectedKeys)
     Json::Value sections;
     WriteSectionRegistryJSON(reg, sections);
     EXPECT_EQ(Members(sections), (std::vector<std::string>{ "sections" }));
-    EXPECT_EQ(Members(sections["sections"][0]), (std::vector<std::string>{ "contributions", "id", "name", "state" }));
+    EXPECT_EQ(Members(sections["sections"][0]), (std::vector<std::string>{ "contributions", "id", "key", "name", "state" }));
     EXPECT_EQ(Members(sections["sections"][0]["contributions"][0]), (std::vector<std::string>{ "id", "kind", "label", "owner" }));
 
     Json::Value descs;

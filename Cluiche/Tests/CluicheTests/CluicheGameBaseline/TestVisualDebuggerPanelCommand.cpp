@@ -6,6 +6,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaVisualDebugger/Domain/ISection.h>
+#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaObservation/Perf/LatencyProbe.h>
 
 #include <string>
@@ -154,6 +156,77 @@ TEST_F(PanelCommandFixture, WithoutSimQueryHostNothingRegistersAndModuleStillWor
 {
 	EXPECT_FALSE(vd.PanelCommandRegistered());
 	EXPECT_TRUE(vd.HandlePanelCommand(Req("PanelCmdTest", "x"))["success"].asBool());
+}
+
+namespace
+{
+	class RecordingSection : public Dia::VisualDebugger::ISection
+	{
+	public:
+		explicit RecordingSection(const char* id) : mId(id) {}
+		StringCRC GetId() const override { return StringCRC(mId.c_str()); }
+		const char* GetDisplayName() const override { return "Rec"; }
+		void GetJSONState(Json::Value& out) override { out = Json::Value(Json::objectValue); }
+		void OnCommand(StringCRC cmd, const Json::Value& args) override
+		{
+			cmds.push_back(cmd);
+			argList.push_back(args);
+		}
+		std::string mId;
+		std::vector<StringCRC> cmds;
+		std::vector<Json::Value> argList;
+	};
+}
+
+TEST_F(PanelCommandFixture, BuildSectionIsRegisteredByConstructor)
+{
+	EXPECT_NE(nullptr, vd.GetSectionRegistry().Find(StringCRC("build")));
+}
+
+TEST_F(PanelCommandFixture, SectionCommandIsRoutedToSectionNotDomain)
+{
+	RecordingSection section("PanelCmdTest");   // same id as the domain: the section must win
+	vd.GetSectionRegistry().Register(section);
+
+	Json::Value a(Json::objectValue);
+	a["on"] = true;
+	ASSERT_TRUE(vd.HandlePanelCommand(Req("PanelCmdTest", "pause", &a))["success"].asBool());
+	vd.DrainPendingCommands();
+
+	ASSERT_EQ(section.cmds.size(), 1u);
+	EXPECT_EQ(section.cmds[0], StringCRC("pause"));
+	EXPECT_TRUE(section.argList[0]["on"].asBool());
+	EXPECT_TRUE(domain.cmds.empty());
+	vd.GetSectionRegistry().Unregister(StringCRC("PanelCmdTest"));
+}
+
+TEST_F(PanelCommandFixture, SectionOnlyIdIsAcceptedByHandlePanelCommand)
+{
+	RecordingSection section("world");
+	vd.GetSectionRegistry().Register(section);
+
+	EXPECT_TRUE(vd.HandlePanelCommand(Req("world", "go"))["success"].asBool());
+	vd.DrainPendingCommands();
+	EXPECT_EQ(section.cmds.size(), 1u);
+	vd.GetSectionRegistry().Unregister(StringCRC("world"));
+}
+
+TEST_F(PanelCommandFixture, UnknownSectionIdFallsThroughToDomain)
+{
+	RecordingSection section("world");
+	vd.GetSectionRegistry().Register(section);
+
+	ASSERT_TRUE(vd.HandlePanelCommand(Req("PanelCmdTest", "setScale"))["success"].asBool());
+	vd.DrainPendingCommands();
+	EXPECT_EQ(domain.cmds.size(), 1u);
+	EXPECT_TRUE(section.cmds.empty());
+	vd.GetSectionRegistry().Unregister(StringCRC("world"));
+}
+
+TEST_F(PanelCommandFixture, SetToolRefResolverAcceptsNullAndCustom)
+{
+	vd.SetToolRefResolver(nullptr);   // null selects the permissive default
+	EXPECT_NE(nullptr, vd.GetSectionRegistry().Find(StringCRC("build")));
 }
 
 #ifdef _DEBUG

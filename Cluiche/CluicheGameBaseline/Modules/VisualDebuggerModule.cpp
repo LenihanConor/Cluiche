@@ -10,6 +10,7 @@
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaObservation/Perf/LatencyProbe.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
@@ -27,7 +28,14 @@ const Dia::Core::StringCRC VisualDebuggerModule::kTypeId("VisualDebuggerModule")
 
 VisualDebuggerModule::VisualDebuggerModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
-{}
+{
+    mSections.Register(mBuildSection);
+}
+
+void VisualDebuggerModule::SetToolRefResolver(const Dia::VisualDebugger::IToolRefResolver* resolver)
+{
+    mToolRefResolver = resolver;
+}
 
 // Destructor defined here (not in header) so unique_ptr can destroy the
 // forward-declared Coord2DDebugDomain / Coord3DDebugDomain with their complete
@@ -38,7 +46,8 @@ Dia::ApplicationFlow::StartResult VisualDebuggerModule::DoStart()
 {
     mLayerManagerService.Register(mLayerManager);
     mSnapshotPublisher = std::make_unique<Dia::VisualDebugger::Console::DomainStateSnapshotPublisher>(
-        mDomainRegistry, mSnapshotSink);
+        mDomainRegistry, mSnapshotSink, nullptr, nullptr,
+        Dia::VisualDebugger::Console::kMaxSnapshotBytes, &mSections, &mResolverForward);
 #ifdef _DEBUG
     mSnapshotPublisher->SetSkipPredicate(&VisualDebuggerModule::IsDomainPaused, this);
 #endif
@@ -62,6 +71,12 @@ void VisualDebuggerModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 
     if (!mPanelCommandRegistered && !mPanelCommandAttempted)
         TryRegisterPanelCommand();
+
+    if (!mSectionsHealthRegistered)
+    {
+        Dia::Observation::Health::HealthRegistry::Instance().Register(&mSections);
+        mSectionsHealthRegistered = true;
+    }
 
     mCurrentTick = ctx.tick;
     DrainPanelCommandStream();
@@ -135,6 +150,11 @@ void VisualDebuggerModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 
 Dia::ApplicationFlow::StopResult VisualDebuggerModule::DoStop()
 {
+    if (mSectionsHealthRegistered)
+    {
+        Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mSections);
+        mSectionsHealthRegistered = false;
+    }
     if (mPanelCommandRegistered)
     {
         if (SimQueryHostModule* host = mSimQueryHost.Get())
@@ -266,8 +286,13 @@ Json::Value VisualDebuggerModule::HandlePanelCommand(const Json::Value& args)
 
     const std::string domainName = args["domain"].asString();
     const Dia::Core::StringCRC domainId(domainName.c_str());
-    if (mDomainRegistry.FindDomain(domainId) == nullptr)
+    const bool isSection = mSections.Find(domainId) != nullptr;
+    if (!isSection && mDomainRegistry.FindDomain(domainId) == nullptr)
+    {
+        DIA_LOG_WARNING("Debug", "VisualDebuggerModule: panel command '%s' targets unknown domain/section '%s'",
+                        args["cmd"].asString().c_str(), domainName.c_str());
         return PanelCommandError("unknown domain");
+    }
 
     std::string argsJson = "{}";
     if (args.isMember("args") && args["args"].isObject())
@@ -284,7 +309,7 @@ Json::Value VisualDebuggerModule::HandlePanelCommand(const Json::Value& args)
     uint32_t latId = 0;
 #ifdef _DEBUG
     // perf-live-control: tag the command with a latency probe id ("_lat" inside args; stripped again in DrainPendingCommands).
-    if (mLatencyMatcher && IsSnapshotArmed() && argsJson.size() + 24 < sizeof(PendingCommand::argsJson))
+    if (!isSection && mLatencyMatcher && IsSnapshotArmed() && argsJson.size() + 24 < sizeof(PendingCommand::argsJson))
     {
         const Dia::Core::StringCRC action = RememberLatencyAction(domainName + "." + cmdName);
         if (action.Value() != 0)
@@ -437,6 +462,10 @@ void VisualDebuggerModule::DrainPendingCommands()
     for (unsigned int i = 0; i < localQueue.Size(); ++i)
     {
         const PendingCommand& pending = localQueue[i];
+
+        // Shared debug sections live on this (Sim) PU: a registered section id is handled here before any domain.
+        if (RouteSectionCommand(mSections, pending.domainId, pending.cmd, pending.argsJson))
+            continue;
 
         // JS log bridge: debug-panel.html calls sendCommand('__log__','info',{msg:'...'})
         if (pending.domainId == kLogDomain && pending.cmd == kInfoCmd)

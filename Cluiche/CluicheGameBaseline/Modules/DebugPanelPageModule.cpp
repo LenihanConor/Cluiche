@@ -54,7 +54,6 @@ DebugPanelPageModule::DebugPanelPageModule(const Dia::Core::StringCRC& instanceI
     : MainModule(instanceId)
 {
     mPanel.SetQueryExecutor(&mQueryBridge);
-    mSections.Register(mBuildSection);
 }
 
 Dia::ApplicationFlow::StartResult DebugPanelPageModule::DoStart()
@@ -149,12 +148,8 @@ Dia::ApplicationFlow::StopResult DebugPanelPageModule::DoStop()
         Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mHealth);
         mHealthRegistered = false;
     }
-    if (mSectionsHealthRegistered)
-    {
-        Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mSections);
-        mSectionsHealthRegistered = false;
-    }
     mLastSectionsJson.clear();
+    mLatestSectionsJson.clear();
     mDomainRoot =Json::Value(Json::objectValue);
     mHaveDomainRoot = false;
     mHaveFrame = false;
@@ -186,10 +181,6 @@ void DebugPanelPageModule::OnConnectStreams(Dia::ApplicationFlow::Application& a
 void DebugPanelPageModule::OnCommand(const char* domainId, const char* cmd, const char* argsJson)
 {
     if (domainId == nullptr || cmd == nullptr)
-        return;
-
-    // Shared sections live on this (Main) PU: a registered section id is handled here and never reaches the domains.
-    if (RouteSectionCommand(mSections, domainId, cmd, argsJson))
         return;
 
     DebugPanelCommandEvent event{};
@@ -611,6 +602,11 @@ void DebugPanelPageModule::PollDomainSnapshot()
             DIA_LOG_WARNING("Debug", "DebugPanelPageModule: domain state snapshot (frame %llu, %u bytes) failed to parse; keeping the last good state",
                             static_cast<unsigned long long>(snapshot->simFrame), snapshot->jsonBytes);
         }
+        // Sections ride in the same snapshot (Sim-owned registry). A snapshot without them leaves the last text.
+        const char* sectionsData = nullptr;
+        uint32_t sectionsBytes = 0;
+        if (Console::ReadSnapshotSections(*snapshot, sectionsData, sectionsBytes))
+            mLatestSectionsJson.assign(sectionsData, sectionsBytes);
         mHaveFrame = true;
         mLastSimFrame = snapshot->simFrame;
         mFrameChangedAtMs = mWallMs;
@@ -655,11 +651,9 @@ void DebugPanelPageModule::PushDomainStatesToPanel()
 
 void DebugPanelPageModule::PushSectionsToPanel()
 {
-    if (!mSectionsHealthRegistered)
-    {
-        Dia::Observation::Health::HealthRegistry::Instance().Register(&mSections);
-        mSectionsHealthRegistered = true;
-    }
+    // No sections seen yet (or the snapshot carried none): leave the page as it is.
+    if (mLatestSectionsJson.empty())
+        return;
 
     UIModule* ui = mUI.Get();
     if (ui == nullptr || !mPanelVisible)
@@ -671,12 +665,11 @@ void DebugPanelPageModule::PushSectionsToPanel()
 
     DIA_TRACE_ZONE("DebugPanelPageModule.PushSectionsToPanel", Dia::Observation::Trace::Category::kDiaApplicationFlow);
     // A byte-identical payload is not pushed again: each CallJSFunction costs milliseconds in Ultralight.
-    std::string json = BuildSectionsPayload(mSections, mToolRefResolver);
-    if (json == mLastSectionsJson)
+    if (mLatestSectionsJson == mLastSectionsJson)
         return;
 
-    uiSystem->CallJSFunction("updateSections", json.c_str());
-    mLastSectionsJson.swap(json);
+    uiSystem->CallJSFunction("updateSections", mLatestSectionsJson.c_str());
+    mLastSectionsJson = mLatestSectionsJson;
 }
 
 } } // namespace Cluiche::AppFlow

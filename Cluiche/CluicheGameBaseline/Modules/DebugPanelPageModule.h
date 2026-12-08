@@ -17,9 +17,7 @@
 #include <DiaVisualDebugger/Console/DomainStateSnapshotPublisher.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 #include <DiaVisualDebugger/Domain/ServiceKeyResolver.h>
-#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaValueSchema/ValueSchemaService.h>
-#include "Modules/DebugSectionBridge.h"
 
 #include <set>
 #include <string>
@@ -76,10 +74,6 @@ public:
     void OnPaletteOpen() override;
     void OnPaletteSearch(const char* query, int mask) override;
     void OnValueSchemaGet(const char* prefix) override;
-
-    // Shared panel sections (debug-section-registry.md). Owned by this module; host modules on the Main PU find the
-    // module via ModuleRef and Register their ISection here (and Unregister before they are destroyed).
-    Dia::VisualDebugger::DebugSectionRegistry& GetSectionRegistry() { return mSections; }
 
     // Schema keys (DiaValueSchema Feature 3, Task 4b). The resolver below is PRIVATE to this Main-PU module and is
     // used only to stamp "schemaVersion" onto every domain state that has a "controls" array (see
@@ -176,13 +170,11 @@ private:
     Dia::VisualDebugger::Console::DomainStateHealth mHealth;
     bool        mHealthRegistered    = false;
 
-    // Shared sections: registry (also an IHealthReporter), the built-in "build" section, and the last payload pushed
-    // (a byte-identical payload is not pushed again; cleared when the page is reloaded).
-    Dia::VisualDebugger::DebugSectionRegistry mSections;
-    BuildSection                              mBuildSection;
-    PermissiveToolRefResolver                 mToolRefResolver;   // systems supply real resolvers later
+    // Shared sections now live on the Sim PU (VisualDebuggerModule) and arrive in DomainStateSnapshot. This module
+    // keeps the latest sections text from the snapshot and the last payload pushed (a byte-identical payload is not
+    // pushed again; cleared when the page is reloaded).
+    std::string                               mLatestSectionsJson;
     std::string                               mLastSectionsJson;
-    bool                                      mSectionsHealthRegistered = false;
 
     Dia::ApplicationFlow::EventStreamWriter<DebugPanelCommandEvent>
         mPanelCommands{this, "DebugPanelCommand"};

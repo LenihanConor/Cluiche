@@ -2,14 +2,11 @@
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
-#include <DiaVisualDebugger/Domain/ToolDescriptor.h>
 #include <Modules/DebugSectionBridge.h>
 
 #include <string>
 
 using Cluiche::AppFlow::BuildSection;
-using Cluiche::AppFlow::BuildSectionsPayload;
-using Cluiche::AppFlow::PermissiveToolRefResolver;
 using Cluiche::AppFlow::RouteSectionCommand;
 using Dia::Core::StringCRC;
 using Dia::VisualDebugger::DebugSectionRegistry;
@@ -37,81 +34,52 @@ namespace
 		Json::Value lastArgs;
 	};
 
-	Json::Value Parse(const std::string& text)
-	{
-		Json::Value v;
-		Json::Reader reader;
-		EXPECT_TRUE(reader.parse(text, v)) << text;
-		return v;
-	}
-}
-
-TEST(DebugSectionBridge, EmptyRegistryPayloadHasEmptyArrays)
-{
-	DebugSectionRegistry registry;
-	PermissiveToolRefResolver resolver;
-	const Json::Value v = Parse(BuildSectionsPayload(registry, resolver));
-	ASSERT_TRUE(v["sections"].isArray());
-	ASSERT_TRUE(v["descriptors"].isArray());
-	EXPECT_EQ(0u, v["sections"].size());
-	EXPECT_EQ(0u, v["descriptors"].size());
-}
-
-TEST(DebugSectionBridge, PayloadHoldsSectionsInRegistrationOrderWithKeys)
-{
-	DebugSectionRegistry registry;
-	StubSection b("beta", "Beta");
-	StubSection a("alpha", "Alpha");
-	registry.Register(b);
-	registry.Register(a);
-	PermissiveToolRefResolver resolver;
-
-	const Json::Value v = Parse(BuildSectionsPayload(registry, resolver));
-	ASSERT_EQ(2u, v["sections"].size());
-	EXPECT_EQ("beta", v["sections"][0]["key"].asString());
-	EXPECT_EQ("Beta", v["sections"][0]["name"].asString());
-	EXPECT_EQ(7, v["sections"][0]["state"]["n"].asInt());
-	EXPECT_EQ("alpha", v["sections"][1]["key"].asString());
-}
-
-TEST(DebugSectionBridge, PayloadHoldsDescriptors)
-{
-	DebugSectionRegistry registry;
-	Dia::VisualDebugger::ToolDescriptor d;
-	d.system = StringCRC("Weather");
-	registry.RegisterDescriptor(d);
-	PermissiveToolRefResolver resolver;
-
-	const Json::Value v = Parse(BuildSectionsPayload(registry, resolver));
-	ASSERT_EQ(1u, v["descriptors"].size());
-	EXPECT_EQ("Weather", v["descriptors"][0]["systemName"].asString());
-	EXPECT_TRUE(v["descriptors"][0]["unresolved"].isArray());
-}
-
-TEST(DebugSectionBridge, PayloadIsCompactAndDeterministic)
-{
-	DebugSectionRegistry registry;
-	BuildSection build;
-	registry.Register(build);
-	PermissiveToolRefResolver resolver;
-
-	const std::string first = BuildSectionsPayload(registry, resolver);
-	EXPECT_EQ(first, BuildSectionsPayload(registry, resolver));
-	EXPECT_EQ(std::string::npos, first.find('\n'));
 }
 
 TEST(DebugSectionBridge, BuiltInBuildSectionReportsConfig)
 {
-	DebugSectionRegistry registry;
 	BuildSection build;
-	registry.Register(build);
-	PermissiveToolRefResolver resolver;
+	Json::Value state;
+	build.GetJSONState(state);
+	EXPECT_TRUE(state.isMember("config"));
+	EXPECT_TRUE(state.isMember("app"));
+	EXPECT_EQ(StringCRC("build"), build.GetId());
+	EXPECT_STREQ("Build", build.GetDisplayName());
+}
 
-	const Json::Value v = Parse(BuildSectionsPayload(registry, resolver));
-	ASSERT_EQ(1u, v["sections"].size());
-	EXPECT_EQ("build", v["sections"][0]["key"].asString());
-	EXPECT_EQ("Build", v["sections"][0]["name"].asString());
-	EXPECT_TRUE(v["sections"][0]["state"].isMember("config"));
+TEST(DebugSectionBridge, CrcOverloadReachesRegisteredSectionWithCmdAndArgs)
+{
+	DebugSectionRegistry registry;
+	StubSection s("world", "World");
+	registry.Register(s);
+
+	EXPECT_TRUE(RouteSectionCommand(registry, StringCRC("world"), StringCRC("pause"), "{\"on\":true}"));
+	EXPECT_EQ(1, s.calls);
+	EXPECT_EQ(StringCRC("pause"), s.lastCmd);
+	EXPECT_TRUE(s.lastArgs["on"].asBool());
+}
+
+TEST(DebugSectionBridge, CrcOverloadReturnsFalseForUnknownId)
+{
+	DebugSectionRegistry registry;
+	StubSection s("world", "World");
+	registry.Register(s);
+
+	EXPECT_FALSE(RouteSectionCommand(registry, StringCRC("nope"), StringCRC("pause"), "{}"));
+	EXPECT_EQ(0, s.calls);
+}
+
+TEST(DebugSectionBridge, CrcOverloadSurvivesMalformedAndNullArgs)
+{
+	DebugSectionRegistry registry;
+	StubSection s("world", "World");
+	registry.Register(s);
+
+	EXPECT_TRUE(RouteSectionCommand(registry, StringCRC("world"), StringCRC("go"), "{not json"));
+	EXPECT_TRUE(s.lastArgs.isObject());
+	EXPECT_TRUE(RouteSectionCommand(registry, StringCRC("world"), StringCRC("go"), nullptr));
+	EXPECT_TRUE(RouteSectionCommand(registry, StringCRC("world"), StringCRC("go"), ""));
+	EXPECT_EQ(3, s.calls);
 }
 
 TEST(DebugSectionBridge, RouteReachesRegisteredSectionWithCmdAndArgs)

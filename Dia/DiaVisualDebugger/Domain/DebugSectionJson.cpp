@@ -111,6 +111,7 @@ namespace Dia
             r.VisitAll([&](ISection& section) {
                 Json::Value s(Json::objectValue);
                 s["id"] = Json::Value(static_cast<Json::UInt>(section.GetId().Value()));
+                s["key"] = section.GetId().AsChar();   // string id: what cards list in "uses" and the page passes back to app.onCommand
                 s["name"] = section.GetDisplayName();
 
                 Json::Value state(Json::nullValue);

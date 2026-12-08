@@ -7,32 +7,22 @@
 
 namespace Cluiche { namespace AppFlow {
 
-std::string BuildSectionsPayload(const Dia::VisualDebugger::DebugSectionRegistry& registry,
-                                 const Dia::VisualDebugger::IToolRefResolver& resolver)
+namespace
 {
-    Json::Value sectionsRoot;
-    Dia::VisualDebugger::WriteSectionRegistryJSON(registry, sectionsRoot);
-
-    // Add the string key to each section, in the same registration order the export used.
-    Json::Value& sections = sectionsRoot["sections"];
-    Json::ArrayIndex index = 0;
-    registry.VisitAll([&](Dia::VisualDebugger::ISection& section)
+    // Shared tail: parse args (bad args become {}) and invoke. 'idText'/'cmdText' are for the log line only.
+    void InvokeSection(Dia::VisualDebugger::ISection& section, Dia::Core::StringCRC cmd, const char* argsJson,
+                       const char* idText, const char* cmdText)
     {
-        if (index < sections.size())
-            sections[index]["key"] = section.GetId().AsChar();
-        ++index;
-    });
-
-    Json::Value descriptorsRoot;
-    Dia::VisualDebugger::WriteDescriptorsJSON(registry, resolver, descriptorsRoot);
-
-    Json::Value root(Json::objectValue);
-    root["sections"] = sections;
-    root["descriptors"] = descriptorsRoot["descriptors"];
-
-    Json::FastWriter writer;
-    writer.omitEndingLineFeed();
-    return writer.write(root);
+        Json::Value args;
+        Json::Reader reader;
+        if (argsJson == nullptr || !reader.parse(argsJson, args) || !args.isObject())
+        {
+            if (argsJson != nullptr && argsJson[0] != '\0')
+                DIA_LOG_WARNING("Debug", "DebugSectionBridge: section '%s' command '%s' has malformed args; passing {}", idText, cmdText);
+            args = Json::Value(Json::objectValue);
+        }
+        section.OnCommand(cmd, args);
+    }
 }
 
 bool RouteSectionCommand(Dia::VisualDebugger::DebugSectionRegistry& registry,
@@ -45,16 +35,18 @@ bool RouteSectionCommand(Dia::VisualDebugger::DebugSectionRegistry& registry,
     if (section == nullptr)
         return false;
 
-    Json::Value args;
-    Json::Reader reader;
-    if (argsJson == nullptr || !reader.parse(argsJson, args) || !args.isObject())
-    {
-        if (argsJson != nullptr && argsJson[0] != '\0')
-            DIA_LOG_WARNING("Debug", "DebugSectionBridge: section '%s' command '%s' has malformed args; passing {}", id, cmd);
-        args = Json::Value(Json::objectValue);
-    }
+    InvokeSection(*section, Dia::Core::StringCRC(cmd), argsJson, id, cmd);
+    return true;
+}
 
-    section->OnCommand(Dia::Core::StringCRC(cmd), args);
+bool RouteSectionCommand(Dia::VisualDebugger::DebugSectionRegistry& registry,
+                         Dia::Core::StringCRC id, Dia::Core::StringCRC cmd, const char* argsJson)
+{
+    Dia::VisualDebugger::ISection* section = registry.Find(id);
+    if (section == nullptr)
+        return false;
+
+    InvokeSection(*section, cmd, argsJson, id.AsChar(), cmd.AsChar());
     return true;
 }
 

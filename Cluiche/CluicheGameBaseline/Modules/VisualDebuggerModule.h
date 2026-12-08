@@ -27,6 +27,8 @@
 #include <DiaVisualDebugger/Console/DomainStateSnapshotPublisher.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
+#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
+#include "Modules/DebugSectionBridge.h"
 #ifdef _DEBUG
 #include <DiaApplicationFlow/PerfPause.h>
 #endif
@@ -63,6 +65,14 @@ public:
     void RegisterDomain(Dia::VisualDebugger::IDebugDomain& domain);
     void UnregisterDomain(Dia::VisualDebugger::IDebugDomain& domain);
     const Dia::VisualDebugger::DiaDebugDomainRegistry& GetDomainRegistry() const { return mDomainRegistry; }
+
+    // Shared debug sections (debug-section-registry.md): owned here on the Sim PU, packed into the DomainStateSnapshot,
+    // and routed ahead of domains in DrainPendingCommands. Sim thread only. The built-in "build" section is registered
+    // by the constructor.
+    Dia::VisualDebugger::DebugSectionRegistry& GetSectionRegistry() { return mSections; }
+    // Resolver used when packing tool descriptors; null restores the permissive default. Borrowed; applies at once
+    // (the publisher holds a forwarding resolver).
+    void SetToolRefResolver(const Dia::VisualDebugger::IToolRefResolver* resolver);
 
     // Called from Render PU (panel JS callback) — thread-safe
     // Returns false when the queue is full (command dropped).
@@ -135,6 +145,28 @@ private:
     Dia::ApplicationFlow::StreamWriter<Dia::Graphics::FrameData> mRenderOutput{this, "SimDebug"};
     Dia::ApplicationFlow::ServiceStreamWriter<Dia::Debug::DebugLayerManager> mLayerManagerService{this, "DebugLayerManager"};
     Dia::VisualDebugger::DiaDebugDomainRegistry mDomainRegistry;
+    Dia::VisualDebugger::DebugSectionRegistry mSections;
+    BuildSection mBuildSection;
+    PermissiveToolRefResolver mPermissiveResolver;
+    const Dia::VisualDebugger::IToolRefResolver* mToolRefResolver = nullptr;   // null = permissive default
+    bool mSectionsHealthRegistered = false;
+    // Resolver handed to the publisher: forwards to the active one so SetToolRefResolver needs no republish.
+    class ResolverForward : public Dia::VisualDebugger::IToolRefResolver
+    {
+    public:
+        explicit ResolverForward(VisualDebuggerModule& owner) : mOwner(owner) {}
+        bool IsResolved(Dia::VisualDebugger::ToolRefKind kind, Dia::Core::StringCRC id) const override
+        {
+            return mOwner.ActiveResolver().IsResolved(kind, id);
+        }
+    private:
+        VisualDebuggerModule& mOwner;
+    };
+    const Dia::VisualDebugger::IToolRefResolver& ActiveResolver() const
+    {
+        return mToolRefResolver ? *mToolRefResolver : static_cast<const Dia::VisualDebugger::IToolRefResolver&>(mPermissiveResolver);
+    }
+    ResolverForward mResolverForward{*this};
     Dia::ApplicationFlow::EventStreamReader<DebugPanelCommandEvent> mPanelCommands{this, "DebugPanelCommand"};
     Dia::ApplicationFlow::EventStreamReader<DebugConsoleLineEvent>   mConsoleLines{this, "DebugConsoleLine"};
     Dia::ApplicationFlow::EventStreamWriter<DebugConsoleResultEvent> mConsoleResults{this, "DebugConsoleResult"};
