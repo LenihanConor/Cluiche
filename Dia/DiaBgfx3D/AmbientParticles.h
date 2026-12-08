@@ -6,6 +6,10 @@
 #pragma once
 
 #include <cstdint>
+#include "DiaBgfx3D/InstanceBuffer.h"
+
+namespace Dia { namespace Graphics3D { struct Camera3D; } }
+namespace Dia { namespace Bgfx { class ShaderProgram; } }
 
 namespace Dia
 {
@@ -56,6 +60,63 @@ namespace Dia
         float ParticleSizeAt(const ParticleKindParams& params, float t);
         uint32_t ParticleColourAt(const ParticleKindParams& params, float t);
 
+        // ---- Draw (task 4) --------------------------------------------------------------
+        // Simulation space is x, y on the ground plane and z up; the renderer is y-up, so an instance
+        // holds the render position (x, z, y) of the sim particle.
+
+        // One per-frame instance (three vec4 lanes, a straight copy to i_data0..2 of vs_particle.sc).
+        struct ParticleInstance
+        {
+            float pos[3];        // render-space centre
+            float size;          // world units: quad edge (Flake/Puff), width across the streak (Streak)
+            uint32_t colour;     // RGBA8 word, r = bits 0-7 .. a = bits 24-31
+            float life01;        // age / lifeMax, clamped to [0,1]
+            float reserved[2];
+            float axis[3];       // Streak: unit velocity direction in render space; 0 otherwise
+            float length;        // Streak: world length along the axis (streakLength); 0 otherwise
+        };
+        static_assert(sizeof(ParticleInstance) == 48, "ParticleInstance must stay 48 bytes (bgfx stride, multiple of 16)");
+        constexpr uint32_t kParticleInstanceStride = 48;
+
+        // Every look number comes in here (no shader literals). inkColour is an RGBA8 word.
+        struct ParticleLook
+        {
+            uint32_t inkColour = 0xFF20242A;
+            float ringWidth = 0.25f;     // Flake: ink ring thickness as a fraction of the radius
+            float softEdge = 0.15f;      // anti-alias / falloff band at shape edges, fraction of the radius
+            float puffFalloff = 1.5f;    // Puff: alpha = (1 - r) ^ puffFalloff
+            float alpha = 1.0f;          // multiplies every particle's alpha
+        };
+
+        // Depth/blend behaviour of the particle draw (the renderer maps it to bgfx state bits).
+        struct ParticleDrawState
+        {
+            bool depthTest = false;
+            bool depthWrite = false;
+            bool blend = false;
+        };
+        // Translucent semantics: depth test, no depth write, alpha blend.
+        ParticleDrawState ParticleLayerState();
+
+        // The vec4 uniforms of vs_particle.sc / fs_particle.sc.
+        struct ParticleUniformBlock
+        {
+            float camRight[4], camUp[4], shape[4], look[4], ink[4];
+        };
+        ParticleUniformBlock BuildParticleUniforms(const ParticleLook& look, ParticleShape shape, const float camRight[3], const float camUp[3]);
+
+        // View id meaning "no particle layer": Draw skips (warns once).
+        constexpr uint16_t kParticleViewSkip = 0xFFFF;
+
+        // Where and how big to draw. The view comes from the pipeline's translucent (or particle)
+        // layer; width/height are the viewport in pixels (0 keeps the view's rect).
+        struct ParticleDrawViews
+        {
+            uint16_t view = 0;
+            uint16_t width = 0;
+            uint16_t height = 0;
+        };
+
         class AmbientParticles
         {
         public:
@@ -89,6 +150,38 @@ namespace Dia
             // Candidates dropped by the spawnPerStep cap (cumulative).
             uint64_t TruncatedCandidates(uint32_t kindId) const;
 
+            // ---- Draw (task 4) ----
+            // Writes the kind's live particles as instances (at most `capacity`, and never more than
+            // kMaxInstances); returns the count. 0 for an unconfigured / out-of-range kind or null out.
+            uint32_t BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity) const;
+
+            void SetLook(const ParticleLook& look) { mLook = look; }
+            const ParticleLook& Look() const { return mLook; }
+
+            // Render thread, after bgfx::init: creates the uniforms and unit quad and loads the cooked
+            // programs <root>/<backend>/3d/vs_particle.bin + fs_particle.bin. Logs on channel BGFX and
+            // returns false on failure (Draw then draws nothing).
+            bool InitGpu(const char* cookedShaderRoot, const char* backendSubdir);
+            bool IsGpuReady() const { return mGpuReady; }
+            void Shutdown();
+
+            // One instanced draw per configured kind with live particles, none for an empty kind. Sets
+            // the view transform and rect from the camera and ends the frame (drops the transient sets).
+            // timeSeconds is reserved (no time-driven look yet). No-op (counters 0) before InitGpu.
+            void Draw(const ParticleDrawViews& views, const Dia::Graphics3D::Camera3D& camera, float timeSeconds);
+
+            // Lower-level: one instanced draw of `count` caller-built instances using the shape's
+            // fragment path, in transient slot `slot` (< kMaxKinds). Draw uses it once per kind. Call
+            // EndFrame() after the frame's draws. Returns false (and draws nothing) before InitGpu, for
+            // count 0, a bad slot/view or a rejected transient allocation.
+            bool SubmitInstances(const ParticleDrawViews& views, const Dia::Graphics3D::Camera3D& camera, ParticleShape shape,
+                                 uint32_t slot, const ParticleInstance* instances, uint32_t count);
+            void EndFrame();
+
+            // Counters of the last Draw.
+            uint32_t LastDrawCalls() const { return mCounters.drawCalls; }
+            uint32_t LastInstancesDrawn() const { return mCounters.instancesDrawn; }
+
         private:
             struct Particle
             {
@@ -116,6 +209,16 @@ namespace Dia
             float NextUnitFloat();   // [0,1)
 
             Kind mKinds[kMaxKinds];
+            ParticleLook mLook;
+            InstanceBuffer mBuffers[kMaxKinds];
+            DrawCounters mCounters;
+            ParticleInstance* mScratch = nullptr;
+            uint32_t mScratchCapacity = 0;
+            bool mWarnedNoView = false;
+            bool mGpuReady = false;
+            uint16_t mQuadVb = 0xFFFF, mQuadIb = 0xFFFF;   // bgfx handle idx
+            uint16_t mUniform[5];                           // camRight, camUp, shape, look, ink
+            Dia::Bgfx::ShaderProgram* mProgram = nullptr;   // owned
             float mWind[2] = { 0.0f, 0.0f };
             const IGroundQuery* mGround = nullptr;
             float mSpawnRect[4] = { 0, 0, 0, 0 };

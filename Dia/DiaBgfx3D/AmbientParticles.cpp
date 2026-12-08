@@ -3,7 +3,11 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/AmbientParticles.h"
 
+#include "DiaBgfx3D/SpriteInstanceRenderer.h"
+#include <DiaBgfx/Resources/ShaderProgram.h>
+#include <DiaGraphics3D/Camera3D.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <bgfx/bgfx.h>
 
 #include <cmath>
 
@@ -21,11 +25,16 @@ namespace Dia
             return values[static_cast<uint32_t>(fy) * width + static_cast<uint32_t>(fx)];
         }
 
-        AmbientParticles::AmbientParticles() {}
+        AmbientParticles::AmbientParticles()
+        {
+            for (uint16_t& u : mUniform) u = bgfx::kInvalidHandle;
+        }
 
         AmbientParticles::~AmbientParticles()
         {
+            Shutdown();
             for (uint32_t i = 0; i < kMaxKinds; ++i) delete[] mKinds[i].pool;
+            delete[] mScratch;
         }
 
         void AmbientParticles::Configure(uint32_t kindId, const ParticleKindParams& params)
@@ -250,6 +259,210 @@ namespace Dia
         bool AmbientParticles::IsConfigured(uint32_t kindId) const
         {
             return kindId < kMaxKinds && mKinds[kindId].configured;
+        }
+
+        // ---- Draw (task 4) --------------------------------------------------------------
+
+        ParticleDrawState ParticleLayerState()
+        {
+            ParticleDrawState s;
+            s.depthTest = true;
+            s.depthWrite = false;
+            s.blend = true;
+            return s;
+        }
+
+        ParticleUniformBlock BuildParticleUniforms(const ParticleLook& look, ParticleShape shape, const float camRight[3], const float camUp[3])
+        {
+            ParticleUniformBlock u = {};
+            for (int c = 0; c < 3; ++c)
+            {
+                u.camRight[c] = camRight[c];
+                u.camUp[c] = camUp[c];
+            }
+            u.shape[0] = static_cast<float>(static_cast<uint32_t>(shape));
+            u.look[0] = look.ringWidth;
+            u.look[1] = look.softEdge;
+            u.look[2] = look.puffFalloff;
+            u.look[3] = look.alpha;
+            const float k = 1.0f / 255.0f;
+            u.ink[0] = static_cast<float>(look.inkColour & 0xFFu) * k;
+            u.ink[1] = static_cast<float>((look.inkColour >> 8) & 0xFFu) * k;
+            u.ink[2] = static_cast<float>((look.inkColour >> 16) & 0xFFu) * k;
+            u.ink[3] = static_cast<float>((look.inkColour >> 24) & 0xFFu) * k;
+            return u;
+        }
+
+        uint32_t AmbientParticles::BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity) const
+        {
+            if (kindId >= kMaxKinds || out == nullptr || !mKinds[kindId].configured) return 0;
+            const Kind& kind = mKinds[kindId];
+            const ParticleKindParams& prm = kind.params;
+            uint32_t n = kind.live < capacity ? kind.live : capacity;
+            if (n > kMaxInstances) n = kMaxInstances;
+
+            // Streak axis: the same velocity AdvanceStep applies, in render space (x, z, y). It is
+            // the same for every particle of the kind (no per-particle velocity is stored).
+            float axis[3] = { 0.0f, 0.0f, 0.0f };
+            if (prm.shape == ParticleShape::Streak)
+            {
+                const float rx = mWind[0] * prm.windScale;
+                const float ry = -prm.fallSpeed + prm.riseSpeed;   // sim z -> render y
+                const float rz = mWind[1] * prm.windScale;         // sim y -> render z
+                const float len = std::sqrt(rx * rx + ry * ry + rz * rz);
+                if (len > 1e-6f)
+                {
+                    axis[0] = rx / len; axis[1] = ry / len; axis[2] = rz / len;
+                }
+                else
+                {
+                    axis[1] = -1.0f;
+                }
+            }
+
+            for (uint32_t i = 0; i < n; ++i)
+            {
+                const Particle& p = kind.pool[i];
+                const float t = prm.lifeMax > 0.0f ? ClampUnit(p.age / prm.lifeMax) : 1.0f;
+                ParticleInstance& o = out[i];
+                o.pos[0] = p.pos[0]; o.pos[1] = p.pos[2]; o.pos[2] = p.pos[1];
+                o.size = ParticleSizeAt(prm, t);
+                o.colour = ParticleColourAt(prm, t);
+                o.life01 = t;
+                o.reserved[0] = o.reserved[1] = 0.0f;
+                o.axis[0] = axis[0]; o.axis[1] = axis[1]; o.axis[2] = axis[2];
+                o.length = prm.shape == ParticleShape::Streak ? prm.streakLength : 0.0f;
+            }
+            return n;
+        }
+
+        bool AmbientParticles::InitGpu(const char* cookedShaderRoot, const char* backendSubdir)
+        {
+            if (mGpuReady) return true;
+            if (cookedShaderRoot == nullptr || backendSubdir == nullptr)
+            {
+                DIA_LOG_ERROR("BGFX", "AmbientParticles::InitGpu: null shader root or backend");
+                return false;
+            }
+            mProgram = new Dia::Bgfx::ShaderProgram();
+            if (!mProgram->LoadFromPath(cookedShaderRoot, backendSubdir, "3d/vs_particle.bin", "3d/fs_particle.bin"))
+            {
+                DIA_LOG_ERROR("BGFX", "AmbientParticles::InitGpu: failed to load the particle program from %s/%s", cookedShaderRoot, backendSubdir);
+                delete mProgram; mProgram = nullptr;
+                return false;
+            }
+            for (InstanceBuffer& b : mBuffers) b.Init(kParticleInstanceStride);
+
+            static const char* const kNames[5] = { "u_particleCamRight", "u_particleCamUp", "u_particleShape", "u_particleLook", "u_particleInk" };
+            for (int i = 0; i < 5; ++i) mUniform[i] = bgfx::createUniform(kNames[i], bgfx::UniformType::Vec4).idx;
+
+            // Unit quad centred on the origin: x, y in [-0.5, 0.5].
+            bgfx::VertexLayout layout;
+            layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float).end();
+            static const float kVerts[4 * 3] = { -0.5f, -0.5f, 0.0f,  0.5f, -0.5f, 0.0f,  0.5f, 0.5f, 0.0f,  -0.5f, 0.5f, 0.0f };
+            static const uint16_t kIdx[6] = { 0, 1, 2, 0, 2, 3 };
+            mQuadVb = bgfx::createVertexBuffer(bgfx::copy(kVerts, sizeof(kVerts)), layout).idx;
+            mQuadIb = bgfx::createIndexBuffer(bgfx::copy(kIdx, sizeof(kIdx))).idx;
+
+            mGpuReady = bgfx::isValid(bgfx::VertexBufferHandle{ mQuadVb }) && bgfx::isValid(bgfx::IndexBufferHandle{ mQuadIb });
+            if (!mGpuReady)
+                DIA_LOG_ERROR("BGFX", "AmbientParticles::InitGpu: could not create the unit quad");
+            return mGpuReady;
+        }
+
+        void AmbientParticles::Shutdown()
+        {
+            for (InstanceBuffer& b : mBuffers) b.Shutdown();
+            if (mGpuReady)
+            {
+                for (uint16_t& u : mUniform)
+                {
+                    if (u != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    u = bgfx::kInvalidHandle;
+                }
+                bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
+                bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
+                mQuadVb = mQuadIb = bgfx::kInvalidHandle;
+                mGpuReady = false;
+            }
+            delete mProgram; mProgram = nullptr;
+        }
+
+        void AmbientParticles::EndFrame()
+        {
+            for (InstanceBuffer& b : mBuffers) b.BeginFrame();   // drops this frame's transient sets
+        }
+
+        bool AmbientParticles::SubmitInstances(const ParticleDrawViews& views, const Dia::Graphics3D::Camera3D& camera, ParticleShape shape,
+                                               uint32_t slot, const ParticleInstance* instances, uint32_t count)
+        {
+            if (!mGpuReady || count == 0 || slot >= kMaxKinds) return false;
+            if (views.view == kParticleViewSkip)
+            {
+                if (!mWarnedNoView)
+                {
+                    mWarnedNoView = true;
+                    DIA_LOG_WARNING("BGFX", "AmbientParticles: no pipeline view for the particle layer; particles are not drawn");
+                }
+                return false;
+            }
+            InstanceBuffer& buf = mBuffers[slot];
+            if (!buf.AcquireDynamic(instances, count)) return false;   // warns on pool exhaustion / bad count
+
+            float viewMtx[16], projMtx[16];
+            camera.view.GetColumnMajor(viewMtx);
+            camera.projection.GetColumnMajor(projMtx);
+            bgfx::setViewTransform(views.view, viewMtx, projMtx);
+            if (views.width != 0 && views.height != 0)
+                bgfx::setViewRect(views.view, 0, 0, views.width, views.height);
+
+            const SpriteCameraBasis basis = CameraBasisFromView(camera.view);
+            const ParticleUniformBlock u = BuildParticleUniforms(mLook, shape, basis.right, basis.up);
+
+            const ParticleDrawState ds = ParticleLayerState();
+            uint64_t state = BGFX_STATE_WRITE_RGB;
+            if (ds.depthTest)  state |= BGFX_STATE_DEPTH_TEST_LESS;
+            if (ds.depthWrite) state |= BGFX_STATE_WRITE_Z | BGFX_STATE_WRITE_A;
+            if (ds.blend)      state |= BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA, BGFX_STATE_BLEND_INV_SRC_ALPHA);
+
+            bgfx::setUniform(bgfx::UniformHandle{ mUniform[0] }, u.camRight);
+            bgfx::setUniform(bgfx::UniformHandle{ mUniform[1] }, u.camUp);
+            bgfx::setUniform(bgfx::UniformHandle{ mUniform[2] }, u.shape);
+            bgfx::setUniform(bgfx::UniformHandle{ mUniform[3] }, u.look);
+            bgfx::setUniform(bgfx::UniformHandle{ mUniform[4] }, u.ink);
+            bgfx::setVertexBuffer(0, bgfx::VertexBufferHandle{ mQuadVb });
+            bgfx::setIndexBuffer(bgfx::IndexBufferHandle{ mQuadIb });
+            bgfx::setState(state);
+            if (!buf.Bind(true)) return false;
+            bgfx::submit(views.view, bgfx::ProgramHandle{ mProgram->GetProgramHandle() });
+
+            mCounters.Add(BuildInstanceDrawPlan(0, buf.DynamicCount()));
+            return true;
+        }
+
+        void AmbientParticles::Draw(const ParticleDrawViews& views, const Dia::Graphics3D::Camera3D& camera, float timeSeconds)
+        {
+            (void)timeSeconds;
+            mCounters.Reset();
+            if (!mGpuReady)
+            {
+                return;
+            }
+            for (uint32_t k = 0; k < kMaxKinds; ++k)
+            {
+                const Kind& kind = mKinds[k];
+                if (!kind.configured || kind.live == 0) continue;   // zero draws for an empty kind
+                const uint32_t want = kind.live < kMaxInstances ? kind.live : kMaxInstances;
+                if (want > mScratchCapacity)
+                {
+                    delete[] mScratch;
+                    mScratch = new ParticleInstance[want];
+                    mScratchCapacity = want;
+                }
+                const uint32_t n = BuildInstances(k, mScratch, mScratchCapacity);
+                SubmitInstances(views, camera, kind.params.shape, k, mScratch, n);
+            }
+            EndFrame();
         }
     }
 }
