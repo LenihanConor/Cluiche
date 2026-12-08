@@ -14,7 +14,7 @@
 //   u_postHaze       = (strength, startDistance, scaleDistance, maxBlend)
 //   u_postHazeColour = RGBA 0..1
 //   u_postSky        = (enabled 0/1, cloudAmount, cloudScale, cloudDriftSpeed)
-//   u_postSky2       = (cloudEdgeInk, depthThreshold, 0, 0)
+//   u_postSky2       = (cloudEdgeInk, depthThreshold, cloudEdgeWidth, 0)
 //   u_postSkyHorizon / u_postSkyZenith / u_postSkyCloud = RGBA 0..1
 //   u_postSil        = (enabled 0/1, threshold, softness, wobblePx)
 //   u_postSil2       = (wobbleHz, 0, 0, 0)

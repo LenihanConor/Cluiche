@@ -45,7 +45,7 @@ namespace Dia
             Set4(out[1], p.haze.strength, p.haze.startDistance, p.haze.scaleDistance, p.haze.maxBlend);
             UnpackColour(p.haze.colour, out[2]);
             Set4(out[3], p.sky.enabled ? 1.0f : 0.0f, p.sky.cloudAmount, p.sky.cloudScale, p.sky.cloudDriftSpeed);
-            Set4(out[4], p.sky.cloudEdgeInk, p.sky.depthThreshold, 0.0f, 0.0f);
+            Set4(out[4], p.sky.cloudEdgeInk, p.sky.depthThreshold, p.sky.cloudEdgeWidth, 0.0f);
             UnpackColour(p.sky.horizon, out[5]);
             UnpackColour(p.sky.zenith, out[6]);
             UnpackColour(p.sky.cloud, out[7]);
@@ -61,7 +61,7 @@ namespace Dia
             {
                 &p.tilt.strength, &p.tilt.focusY, &p.tilt.bandHalfWidth, &p.tilt.maxBlurPx,
                 &p.haze.strength, &p.haze.startDistance, &p.haze.scaleDistance, &p.haze.maxBlend,
-                &p.sky.cloudAmount, &p.sky.cloudScale, &p.sky.cloudDriftSpeed, &p.sky.cloudEdgeInk, &p.sky.depthThreshold,
+                &p.sky.cloudAmount, &p.sky.cloudScale, &p.sky.cloudDriftSpeed, &p.sky.cloudEdgeInk, &p.sky.cloudEdgeWidth, &p.sky.depthThreshold,
                 &p.silhouette.threshold, &p.silhouette.softness, &p.silhouette.wobblePx, &p.silhouette.wobbleHz,
                 &p.vignette,
             };

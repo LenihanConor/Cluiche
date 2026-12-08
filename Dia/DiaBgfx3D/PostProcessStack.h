@@ -44,7 +44,7 @@ namespace Dia
         struct TiltShiftParams { float strength = 0; float focusY = 0.42f; float bandHalfWidth = 0.12f; float maxBlurPx = 7; };
         struct HazeParams      { float strength = 0; float startDistance = 0; float scaleDistance = 1; uint32_t colour = 0; float maxBlend = 0.85f; };
         struct SkyParams       { bool enabled = false; uint32_t horizon = 0, zenith = 0, cloud = 0; float cloudAmount = 0.5f;
-                                 float cloudScale = 3.0f, cloudDriftSpeed = 0.02f, cloudEdgeInk = 0.5f; float depthThreshold = 0.99999f; };
+                                 float cloudScale = 3.0f, cloudDriftSpeed = 0.02f, cloudEdgeInk = 0.5f; float cloudEdgeWidth = 0.03f; float depthThreshold = 0.99999f; };
         struct SilhouetteParams{ bool enabled = false; uint32_t inkColour = 0xFF20242A; float threshold = 0.025f; float softness = 0.035f;
                                  float wobblePx = 0.8f; float wobbleHz = 12.0f; };
         struct CompositeParams { TiltShiftParams tilt; HazeParams haze; SkyParams sky; SilhouetteParams silhouette; float vignette = 0; };
@@ -67,6 +67,7 @@ namespace Dia
             { "sky.cloudScale",       0.01f, 100.0f, 3.0f },
             { "sky.cloudDriftSpeed",  -10.0f, 10.0f, 0.02f },
             { "sky.cloudEdgeInk",     0.0f, 1.0f, 0.5f },
+            { "sky.cloudEdgeWidth",   0.001f, 0.25f, 0.03f },
             { "sky.depthThreshold",   0.5f, 1.0f, 0.99999f },
             { "silhouette.threshold", 0.0f, 1.0f, 0.025f },
             { "silhouette.softness",  0.0f, 1.0f, 0.035f },

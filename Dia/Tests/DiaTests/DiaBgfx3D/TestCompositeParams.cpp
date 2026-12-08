@@ -139,7 +139,7 @@ TEST(DiaBgfx3D_CompositeParamsSidecar, EveryFieldHasRangeAndDefaultMatchingConst
 {
     ParameterFile file;
     ASSERT_TRUE(LoadComposite(file));
-    // 18 floats + 2 bools + 5 colours x 4 channels
+    // 19 floats + 2 bools + 5 colours x 4 channels
     EXPECT_EQ(file.Schema().GetAttributeCount(), kCompositeRangeCount + 2u + 20u);
     for (uint32_t i = 0; i < kCompositeRangeCount; ++i)
     {
@@ -180,6 +180,7 @@ TEST(DiaBgfx3D_CompositeParamsSidecar, DefaultsEqualStructInitialisers)
     EXPECT_FLOAT_EQ(base("sky.cloudScale"), c.sky.cloudScale);
     EXPECT_FLOAT_EQ(base("sky.cloudDriftSpeed"), c.sky.cloudDriftSpeed);
     EXPECT_FLOAT_EQ(base("sky.cloudEdgeInk"), c.sky.cloudEdgeInk);
+    EXPECT_FLOAT_EQ(base("sky.cloudEdgeWidth"), c.sky.cloudEdgeWidth);
     EXPECT_FLOAT_EQ(base("sky.depthThreshold"), c.sky.depthThreshold);
     EXPECT_FLOAT_EQ(base("silhouette.enabled"), c.silhouette.enabled ? 1.0f : 0.0f);
     EXPECT_EQ(word("silhouette.inkColour"), c.silhouette.inkColour);
@@ -201,7 +202,7 @@ TEST(DiaBgfx3D_CompositeParamsClamp, EachOutOfRangeFieldClamps)
     CompositeParams c;
     c.tilt.strength = 5; c.tilt.focusY = -1; c.tilt.bandHalfWidth = 9; c.tilt.maxBlurPx = 999;
     c.haze.strength = 2; c.haze.startDistance = -3; c.haze.scaleDistance = 0; c.haze.maxBlend = 4;
-    c.sky.cloudAmount = 3; c.sky.cloudScale = 0; c.sky.cloudDriftSpeed = 50; c.sky.cloudEdgeInk = -1; c.sky.depthThreshold = 0.1f;
+    c.sky.cloudAmount = 3; c.sky.cloudScale = 0; c.sky.cloudDriftSpeed = 50; c.sky.cloudEdgeInk = -1; c.sky.cloudEdgeWidth = 9; c.sky.depthThreshold = 0.1f;
     c.silhouette.threshold = 2; c.silhouette.softness = -2; c.silhouette.wobblePx = 100; c.silhouette.wobbleHz = 1000;
     c.vignette = 7;
     EXPECT_EQ(kCompositeRangeCount, ClampCompositeParams(c));
@@ -211,10 +212,34 @@ TEST(DiaBgfx3D_CompositeParamsClamp, EachOutOfRangeFieldClamps)
     EXPECT_FLOAT_EQ(c.haze.scaleDistance, 0.001f);
     EXPECT_FLOAT_EQ(c.haze.maxBlend, 1.0f);
     EXPECT_FLOAT_EQ(c.sky.cloudScale, 0.01f);
+    EXPECT_FLOAT_EQ(c.sky.cloudEdgeWidth, 0.25f);
     EXPECT_FLOAT_EQ(c.sky.depthThreshold, 0.5f);
     EXPECT_FLOAT_EQ(c.silhouette.wobbleHz, 120.0f);
     EXPECT_FLOAT_EQ(c.vignette, 1.0f);
     EXPECT_EQ(0u, ClampCompositeParams(c)); // idempotent
+}
+
+TEST(DiaBgfx3D_CompositeParamsClamp, CloudEdgeWidthClampsToItsRangeWithOneWarning)
+{
+    CompositeParams c;
+    c.sky.cloudEdgeWidth = 0.0f;
+    EXPECT_EQ(1u, ClampCompositeParams(c));
+    EXPECT_FLOAT_EQ(c.sky.cloudEdgeWidth, 0.001f);
+    c.sky.cloudEdgeWidth = 3.0f;
+    EXPECT_EQ(1u, ClampCompositeParams(c));
+    EXPECT_FLOAT_EQ(c.sky.cloudEdgeWidth, 0.25f);
+    EXPECT_EQ(0u, ClampCompositeParams(c));
+}
+
+TEST(DiaBgfx3D_CompositeParamsSidecar, HasTheCloudEdgeWidthEntry)
+{
+    ParameterFile file;
+    ASSERT_TRUE(LoadComposite(file));
+    const Dia::Attribute::AttributeDefinition* def = file.Schema().FindAttribute(StringCRC("sky.cloudEdgeWidth"));
+    ASSERT_NE(def, nullptr);
+    EXPECT_FLOAT_EQ(def->minimum_value, 0.001f);
+    EXPECT_FLOAT_EQ(def->maximum_value, 0.25f);
+    EXPECT_FLOAT_EQ(def->default_value, 0.03f);
 }
 
 TEST(DiaBgfx3D_CompositeParamsClamp, NaNBecomesDefaultAndColoursAreNeverClamped)

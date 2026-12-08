@@ -1,6 +1,6 @@
 // sky.sh - procedural sky include (DiaBgfx3D Feature D). Requires params.sh.
 // depthParams = u_depthParams, sky = u_postSky (enabled, cloudAmount, cloudScale, cloudDriftSpeed),
-// sky2 = u_postSky2 (cloudEdgeInk, depthThreshold), horizon/zenith/cloud = colours, ink = edge ink colour
+// sky2 = u_postSky2 (cloudEdgeInk, depthThreshold, cloudEdgeWidth), horizon/zenith/cloud = colours, ink = edge ink colour
 // (u_postSilInk), rect = u_postRect, texel = (1/width, 1/height), time = seconds.
 // Only pixels with depth >= depthThreshold are painted: a horizon-to-zenith gradient by height inside the viewport
 // rect (horizon at the rect bottom, zenith at its top), fBm value-noise cloud bands drifting with time, and a thin
@@ -53,7 +53,7 @@ vec4 postSky(vec4 c, vec2 uv, float rawDepth, vec4 depthParams, vec4 sky, vec4 s
         float aspect = (rectW / texel.x) / (rectH / texel.y);
         vec2 p = vec2((uv.x - rect.x) / rectW * aspect + time * sky.w, height) * sky.z;
         float n = postSkyFbm(p);
-        float edge = 0.03; // structural: soft width of the band edge in noise units
+        float edge = max(sky2.z, 0.0001); // cloudEdgeWidth: soft width of the band edge and its ink line, noise units
         float threshold = 1.0 - clamp(sky.y, 0.0, 1.0);
         float band = smoothstep(threshold - edge, threshold + edge, n);
         col = mix(col, cloud.rgb, band * cloud.a);

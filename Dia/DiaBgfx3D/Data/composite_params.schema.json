@@ -32,6 +32,7 @@
     {"key": "sky.cloudScale", "kind": "parameter", "label": "Cloud scale", "description": "Cloud noise frequency.", "type": "float", "min": 0.01, "max": 100.0, "default": 3.0},
     {"key": "sky.cloudDriftSpeed", "kind": "parameter", "label": "Cloud drift speed", "description": "Cloud drift per second.", "type": "float", "min": -10.0, "max": 10.0, "default": 0.02},
     {"key": "sky.cloudEdgeInk", "kind": "parameter", "label": "Cloud edge ink", "description": "Ink outline weight on cloud edges.", "type": "float", "min": 0.0, "max": 1.0, "default": 0.5},
+    {"key": "sky.cloudEdgeWidth", "kind": "parameter", "label": "Cloud edge width", "description": "Width of the cloud band edge and its ink line, in noise units.", "type": "float", "min": 0.001, "max": 0.25, "default": 0.03},
     {"key": "sky.depthThreshold", "kind": "parameter", "label": "Sky depth threshold", "description": "Depth at or above this counts as sky.", "type": "float", "min": 0.5, "max": 1.0, "default": 0.99999},
     {"key": "silhouette.enabled", "kind": "parameter", "label": "Silhouettes enabled", "description": "1 draws depth-edge ink silhouettes.", "type": "int", "min": 0, "max": 1, "default": 0},
     {"key": "silhouette.inkColourR", "kind": "parameter", "label": "Silhouette ink red", "description": "Red channel of SilhouetteParams::inkColour (RGBA8 word, bits 0-7).", "type": "int", "min": 0, "max": 255, "default": 42},

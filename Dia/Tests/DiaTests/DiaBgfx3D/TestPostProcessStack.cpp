@@ -226,7 +226,7 @@ TEST(DiaBgfx3D_PostProcessStackPure, PackCompositeUniformsMatchesTheShaderLayout
     p.haze.strength = 0.7f; p.haze.startDistance = 5.0f; p.haze.scaleDistance = 20.0f; p.haze.maxBlend = 0.6f;
     p.haze.colour = 0x80402010; // R = bits 0-7
     p.sky.enabled = true; p.sky.cloudAmount = 0.4f; p.sky.cloudScale = 2.0f; p.sky.cloudDriftSpeed = -0.5f;
-    p.sky.cloudEdgeInk = 0.25f; p.sky.depthThreshold = 0.9f;
+    p.sky.cloudEdgeInk = 0.25f; p.sky.depthThreshold = 0.9f; p.sky.cloudEdgeWidth = 0.07f;
     p.sky.horizon = 0xFF0000FF; p.sky.zenith = 0xFF00FF00; p.sky.cloud = 0x00FF0000;
     p.silhouette.enabled = true; p.silhouette.threshold = 0.1f; p.silhouette.softness = 0.2f;
     p.silhouette.wobblePx = 1.5f; p.silhouette.wobbleHz = 6.0f; p.silhouette.inkColour = 0xFFFFFFFF;
@@ -237,7 +237,7 @@ TEST(DiaBgfx3D_PostProcessStackPure, PackCompositeUniformsMatchesTheShaderLayout
     EXPECT_FLOAT_EQ(0.7f, u[1][0]); EXPECT_FLOAT_EQ(20.0f, u[1][2]); EXPECT_FLOAT_EQ(0.6f, u[1][3]);
     EXPECT_FLOAT_EQ(0x10 / 255.0f, u[2][0]); EXPECT_FLOAT_EQ(0x80 / 255.0f, u[2][3]);
     EXPECT_FLOAT_EQ(1.0f, u[3][0]); EXPECT_FLOAT_EQ(-0.5f, u[3][3]);
-    EXPECT_FLOAT_EQ(0.25f, u[4][0]); EXPECT_FLOAT_EQ(0.9f, u[4][1]);
+    EXPECT_FLOAT_EQ(0.25f, u[4][0]); EXPECT_FLOAT_EQ(0.9f, u[4][1]); EXPECT_FLOAT_EQ(0.07f, u[4][2]);
     EXPECT_FLOAT_EQ(1.0f, u[5][0]); EXPECT_FLOAT_EQ(0.0f, u[5][1]);
     EXPECT_FLOAT_EQ(1.0f, u[6][1]); EXPECT_FLOAT_EQ(0.0f, u[6][0]);
     EXPECT_FLOAT_EQ(1.0f, u[7][2]); EXPECT_FLOAT_EQ(0.0f, u[7][3]);
@@ -734,6 +734,47 @@ TEST_F(DiaBgfx3D_HazeSkyTest, CloudsOnlyTouchSkyPixels)
     scene.Destroy();
 }
 
+// Gap A: the cloud band edge width is a live parameter (no shader literal): a wider edge inks more sky pixels.
+TEST_F(DiaBgfx3D_HazeSkyTest, CloudEdgeWidthChangesTheInkBandWidth)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    UsePerspective();
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kHzW, kHzH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kHzW, kHzH)));
+    FillRectDepth(scene, 0, 0, kHzW, kHzH, 0x2040C0FF, 1.0f);
+
+    // Sky and cloud are white, so only the ink line (black) darkens a pixel.
+    auto inkMass = [&](float width)
+    {
+        CompositeParams p;
+        p.sky.enabled = true;
+        p.sky.horizon = 0xFFFFFFFF; p.sky.zenith = 0xFFFFFFFF; p.sky.cloud = 0xFFFFFFFF;
+        p.sky.cloudAmount = 0.5f;
+        p.sky.cloudEdgeInk = 1.0f;
+        p.sky.cloudEdgeWidth = width;
+        p.silhouette.inkColour = 0xFF000000;
+        mStack.SetComposite(p);
+        const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kHzW, kHzH });
+        int mass = 0;
+        for (uint16_t y = 0; y < kHzH; ++y)
+            for (uint16_t x = 0; x < kHzW; ++x)
+                mass += 255 - PixelAt(d, kHzW, x, y).r;
+        return mass;
+    };
+    const int narrow = inkMass(0.001f);
+    const int normal = inkMass(0.03f);
+    const int wide = inkMass(0.25f);
+    EXPECT_LT(narrow, normal);
+    EXPECT_LT(normal, wide);
+    EXPECT_GT(wide, narrow * 4 + 200);
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
 TEST_F(DiaBgfx3D_HazeSkyTest, SkyIsSkippedForOrthographicCamerasAndWhenDisabled)
 {
     if (!RequireShaders()) return;
@@ -974,6 +1015,46 @@ TEST_F(DiaBgfx3D_SilhouetteTest, NearObjectOutlineIsContinuousAndOnTheNearSideOn
                 EXPECT_TRUE(FullInk(d, x, y)) << "ridge outline gap at " << x << "," << y;
             else
                 EXPECT_FALSE(Inked(d, x, y)) << "ink off the ridge outline at " << x << "," << y;
+        }
+    Destroy(f);
+}
+
+// Gap B: orthographic cameras store depth linear in z, so a tilted plane has linear depth in screen space and
+// must give no ink, while a near box is outlined on its own side only. z runs 1.2..19 over the rows, steep enough
+// that the perspective 1/z formula applied to this depth would ink the near rows.
+TEST_F(DiaBgfx3D_SilhouetteTest, OrthographicPlaneGivesNoInkAndNearBoxIsOutlinedOnTheNearSideOnly)
+{
+    if (!RequireShaders()) return;
+    Fixture f;
+    ASSERT_TRUE(Create(f));
+    mCamera.SetOrthographic(-10, 10, -10, 10, kHzNear, kHzFar);
+    ASSERT_TRUE(Dia::Bgfx3D::CameraIsOrthographic(mCamera));
+    mStack.SetComposite(SilParams());
+
+    auto addTiltedPlane = [&]()
+    {
+        for (uint16_t y = 0; y < kSilH; ++y)
+            mRects.push_back({ 0, y, kSilW, 1, 0.002f + 0.008f * y });
+    };
+
+    addTiltedPlane();
+    SubmitScene(f.scene);
+    std::vector<uint8_t> d = RunAt(f.scene, f.dst, 0.0f);
+    EXPECT_EQ(0, InkedCount(d)) << "false silhouette on an orthographic tilted plane";
+
+    addTiltedPlane();
+    mRects.push_back({ 5, 8, 6, 8, 0.0f }); // box x 5..10, y 8..15, nearer than the plane everywhere
+    SubmitScene(f.scene);
+    d = RunAt(f.scene, f.dst, 0.0f);
+    for (uint16_t y = 0; y < kSilH; ++y)
+        for (uint16_t x = 0; x < kSilW; ++x)
+        {
+            const bool inBox = x >= 5 && x <= 10 && y >= 8 && y <= 15;
+            const bool ring = inBox && (x == 5 || x == 10 || y == 8 || y == 15);
+            if (ring)
+                EXPECT_TRUE(FullInk(d, x, y)) << "ortho box outline gap at " << x << "," << y;
+            else
+                EXPECT_FALSE(Inked(d, x, y)) << "ortho ink off the outline at " << x << "," << y;
         }
     Destroy(f);
 }
