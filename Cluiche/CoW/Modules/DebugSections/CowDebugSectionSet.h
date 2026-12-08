@@ -1,0 +1,70 @@
+#pragma once
+
+#ifdef DIA_DEBUG
+
+#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
+#include <DiaVisualDebugger/Domain/ISection.h>
+#include "Modules/DebugSections/CowToolRefResolver.h"
+
+#include <functional>
+#include <memory>
+#include <vector>
+
+namespace CoW { namespace DebugSections {
+
+// The plain (module-free, unit-testable) core of CowDebugSectionsModule: owns the CoW ISection objects and the
+// tool-ref resolver, registers them in a DebugSectionRegistry on Start and removes them on Stop.
+//
+// ADDING A SECTION (tasks 5-8), touching only these places:
+//   1. New files DebugSections/<Name>Section.h/.cpp implementing Dia::VisualDebugger::ISection.
+//   2. Owners (below): add one pointer to the section's owner (null = owner absent in this stage).
+//   3. AddSections() in CowDebugSectionSet.cpp: add ONE line
+//          if (owners.myOwner) Add(std::make_unique<MySection>(*owners.myOwner));
+//      Absent owner = section never created or registered (spec AC 11).
+//   4. CowDebugSectionsModule.h/.cpp: add a ModuleRef<OwnerModule> member and one line in BuildOwners()
+//      (owners.myOwner = mMyOwnerRef.Get();).
+// Unregistering is generic (Stop walks everything Add registered); no per-section teardown lines.
+class CowDebugSectionSet
+{
+public:
+    // Owner modules resolved by the module via ModuleRef; null when the stage does not have the owner.
+    // Tasks 5-8 add one pointer each (forward-declare the owner type above).
+    struct Owners
+    {
+    };
+
+    using SetResolverFn = std::function<void(const Dia::VisualDebugger::IToolRefResolver*)>;
+
+    CowDebugSectionSet() = default;
+    ~CowDebugSectionSet() { Stop(); }
+    CowDebugSectionSet(const CowDebugSectionSet&) = delete;
+    CowDebugSectionSet& operator=(const CowDebugSectionSet&) = delete;
+
+    // Registers every section whose owner is present and installs the resolver through setResolver.
+    // The registry and the callback's target must outlive the set (or Stop must run first).
+    void Start(Dia::VisualDebugger::DebugSectionRegistry& registry, SetResolverFn setResolver, const Owners& owners);
+    // Unregisters every section this set registered, destroys them and restores a null resolver. Idempotent.
+    void Stop();
+
+    // Drops everything without touching the registry (the registry's owner is already gone). Idempotent.
+    void Detach();
+
+    bool IsStarted() const { return mRegistry != nullptr; }
+    CowToolRefResolver& Resolver() { return mResolver; }
+    size_t SectionCount() const { return mSections.size(); }
+
+private:
+    void AddSections(const Owners& owners);
+    // Takes ownership; registers with the registry. On a rejected (duplicate) registration the section is dropped
+    // and an error is logged by the registry.
+    bool Add(std::unique_ptr<Dia::VisualDebugger::ISection> section);
+
+    Dia::VisualDebugger::DebugSectionRegistry* mRegistry = nullptr;
+    SetResolverFn mSetResolver;
+    CowToolRefResolver mResolver;
+    std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;
+};
+
+} } // namespace CoW::DebugSections
+
+#endif // DIA_DEBUG

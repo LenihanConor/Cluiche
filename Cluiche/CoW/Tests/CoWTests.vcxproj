@@ -544,6 +544,9 @@
     <ClCompile Include="..\Modules\Weather\WeatherPackParticipant.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestBundleLoadRealTerrainWeather.cpp" />
     <ClCompile Include="Draoi\TestCoWHydrologyShipped.cpp" />
+    <ClCompile Include="DebugSections\TestCowDebugSections.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\CowToolRefResolver.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\CowDebugSectionSet.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

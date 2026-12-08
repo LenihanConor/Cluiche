@@ -82,6 +82,9 @@
     <Filter Include="Modules\Weather">
       <UniqueIdentifier>{f784e523-3b7f-4857-8219-9544616c63de}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DebugSections">
+      <UniqueIdentifier>{93962145-5797-4166-90e8-6617e5088cbb}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
@@ -1218,6 +1221,15 @@
     </ClCompile>
     <ClCompile Include="Draoi\TestCoWHydrologyShipped.cpp">
       <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="DebugSections\TestCowDebugSections.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\DebugSections\CowToolRefResolver.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\DebugSections\CowDebugSectionSet.cpp">
+      <Filter>DebugSections</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>

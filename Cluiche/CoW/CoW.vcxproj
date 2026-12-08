@@ -129,6 +129,9 @@
     <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp" />
     <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp" />
     <ClCompile Include="Modules\Weather\WeatherPackParticipant.cpp" />
+    <ClCompile Include="Modules\DebugSections\CowToolRefResolver.cpp" />
+    <ClCompile Include="Modules\DebugSections\CowDebugSectionSet.cpp" />
+    <ClCompile Include="Modules\DebugSections\CowDebugSectionsModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -282,6 +285,9 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h" />
     <ClInclude Include="Modules\WorldGen\TerrainParticipant.h" />
     <ClInclude Include="Modules\Weather\WeatherPackParticipant.h" />
+    <ClInclude Include="Modules\DebugSections\CowToolRefResolver.h" />
+    <ClInclude Include="Modules\DebugSections\CowDebugSectionSet.h" />
+    <ClInclude Include="Modules\DebugSections\CowDebugSectionsModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

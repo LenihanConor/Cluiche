@@ -91,6 +91,9 @@
     <Filter Include="Modules\HexWorldAssetBundle">
       <UniqueIdentifier>{a987459e-99fa-4e75-b082-32d248621e2c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DebugSections">
+      <UniqueIdentifier>{6324571b-ba5e-4b00-a71a-e9b15331fded}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -408,6 +411,15 @@
     </ClCompile>
     <ClCompile Include="Modules\Weather\WeatherPackParticipant.cpp">
       <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\CowToolRefResolver.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\CowDebugSectionSet.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\CowDebugSectionsModule.cpp">
+      <Filter>DebugSections</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -863,6 +875,15 @@
     </ClInclude>
     <ClInclude Include="Modules\Weather\WeatherPackParticipant.h">
       <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\CowToolRefResolver.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\CowDebugSectionSet.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\CowDebugSectionsModule.h">
+      <Filter>DebugSections</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

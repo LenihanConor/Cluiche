@@ -698,6 +698,17 @@
                     ]
                 },
                 {
+                    "instance_id": "CowDebugSectionsModule",
+                    "type_id": "CowDebugSectionsModule",
+                    "stages": [
+                        "all"
+                    ],
+                    "dependencies": [
+                        "VisualDebuggerModule"
+                    ],
+                    "channels": []
+                },
+                {
                     "instance_id": "MessageBusHostModule",
                     "type_id": "MessageBusHostModule",
                     "stages": [

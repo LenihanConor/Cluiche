@@ -1,0 +1,44 @@
+---
+schema: dia.module.v1
+module_id: cow.debugsections
+name: CowDebugSectionsModule
+path: Cluiche/CoW/Modules/DebugSections
+parent_module_id: cow.root
+layer: cow
+status: active
+maturity: alpha
+version: "1.0"
+dependencies:
+  required:
+    - dia.core
+    - dia.application
+    - dia.api
+    - dia.observation
+    - dia.celllayers
+    - dia.debug.visualdebugger
+  forbidden: []
+public_api:
+  headers:
+    - DebugSections/CowDebugSectionsModule.h
+    - DebugSections/CowDebugSectionSet.h
+    - DebugSections/CowToolRefResolver.h
+  namespaces:
+    - CoW::
+    - CoW::DebugSections::
+  entry_points:
+    - CowDebugSectionsModule (DIA_MODULE, SimPU)
+responsibilities:
+  - CowDebugSectionsModule: registers CoW's shared debug panel sections in VisualDebuggerModule's DebugSectionRegistry at DoStart and unregisters them at DoStop; a section is registered only when its owner module is present in the stage
+  - CowDebugSectionSet: plain, unit-testable owner of the ISection objects (Owners struct, one line per section in AddSections)
+  - CowToolRefResolver: IToolRefResolver for tool descriptors (kCommand via CommandRegistry, kMetric via MetricRegistry, kLayer via the CellLayerRegistry service stream, kParam via an optional provider); one warning per dead ref
+non_responsibilities:
+  - The section registry, snapshot packing and panel routing (VisualDebuggerModule, Dia)
+  - Section content owned by other systems: each owner is read through ModuleRef on the same PU
+---
+# CowDebugSectionsModule
+
+CoW module on the Sim PU. Spec: @docs/specs/applications/cow/systems/cowtestbedhost/cow-shared-debug-sections.md.
+
+Adding a section: implement `ISection`, add the owner pointer to `CowDebugSectionSet::Owners`, one `if (owners.x) Add(...)` line in `AddSections`, and the matching `ModuleRef` + one line in `CowDebugSectionsModule::BuildOwners`. Teardown is generic.
+
+Param refs: no Sim-reachable index of bound sidecars exists (each system keeps its own `ParameterFile`), so `kParam` is unresolved until a provider is set with `CowToolRefResolver::SetParamProvider`.
