@@ -675,3 +675,23 @@ TEST(RenderPipelineReloader, MissingFileAtWatchFailsAndKeepsDefault)
     EXPECT_EQ(0u, p.PassCount());
     EXPECT_EQ(9u, p.LayerCount());
 }
+
+// Feature D task 5: the post stack's intermediate composite view renders after every layer / post view and
+// before view 9 (whose passes sample it) and the UI views 4-7.
+TEST(RenderPipeline, PostStackIntermediateViewSitsAfterLayersAndBeforeTheTail)
+{
+    RenderPipeline p;
+    for (int pa = 0; pa < 2; ++pa)
+        for (int cf = 0; cf < 2; ++cf)
+        {
+            const ViewOrder o = p.BuildViewOrder(pa != 0, cf != 0);
+            const size_t inter = PositionOf(o, Dia::Bgfx3D::kPostStackIntermediateViewId);
+            ASSERT_LT(inter, kViewOrderCount);
+            for (uint16_t v = 0; v <= 3; ++v)
+                EXPECT_LT(PositionOf(o, v), inter) << "view " << v;
+            for (uint16_t v = 10; v <= 21; ++v)
+                EXPECT_LT(PositionOf(o, v), inter) << "view " << v;
+            for (uint16_t v = 4; v <= 9; ++v)
+                EXPECT_GT(PositionOf(o, v), inter) << "view " << v;
+        }
+}

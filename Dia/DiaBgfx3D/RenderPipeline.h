@@ -33,9 +33,10 @@ namespace Dia
         constexpr size_t kRenderPipelineMaxLayers = 16;
         constexpr size_t kRenderPipelineLookupSize = 32; // power of two, > 2x max layers
 
-        // Positions 0..21 -> view ids. Covers views 0..21 (see bgfx::setViewOrder).
+        // Positions 0..22 -> view ids. Covers views 0..22 (see bgfx::setViewOrder); view 22 is the post stack's
+        // intermediate composite view (kPostStackIntermediateViewId), placed just before the 4..9 tail.
         constexpr uint16_t kViewOrderStart = 0;
-        constexpr size_t   kViewOrderCount = 22;
+        constexpr size_t   kViewOrderCount = 23;
 
         // Post passes: pass k (k-th ENABLED pass) draws on a view of its own, because one bgfx view
         // has one framebuffer. Step 0 uses the `post` layer's view (14); steps 1.. use 15..21, which

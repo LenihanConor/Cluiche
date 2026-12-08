@@ -482,6 +482,10 @@ namespace Dia
                 }
             }
 
+            // The post stack's intermediate composite view: after every layer, before the 4..9 tail.
+            if (pos < kViewOrderCount)
+                out.ids[pos++] = kPostStackIntermediateViewId;
+
             // Views 4..9 keep their existing order (entity, cellfield, debug2D, UI, ImGui, present).
             const auto tail = BuildScenePresentViewRemap(presentActive, hasCellField);
             for (size_t i = 0; i < kScenePresentOrderCount && pos < kViewOrderCount; ++i)

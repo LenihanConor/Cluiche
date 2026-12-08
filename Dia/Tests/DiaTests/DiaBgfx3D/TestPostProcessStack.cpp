@@ -6,6 +6,7 @@
 
 #include <gtest/gtest.h>
 #include <DiaBgfx3D/PostProcessStack.h>
+#include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaBgfx3D/SceneTargetPresent.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
@@ -1045,4 +1046,190 @@ TEST_F(DiaBgfx3D_SilhouetteTest, WobbleIsBoundedSteppedAndDeterministic)
     }
     EXPECT_GT(maxShift, 0.3f) << "wobble never moved the ink";
     Destroy(f);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Feature D task 5: vignette (AC 9), IPostPass and ordering (AC 12).
+// ---------------------------------------------------------------------------------------------------------
+class DiaBgfx3D_VignetteTest : public DiaBgfx3D_PostProcessStackTest
+{
+protected:
+    std::vector<uint8_t> Run(RenderTarget& scene, RenderTarget& dst, const ViewportRect& rect, float vignette)
+    {
+        CompositeParams p;
+        p.vignette = vignette;
+        mStack.SetComposite(p);
+        ClearToMagenta(dst);
+        BindView(kPostCompositeViewId, dst);
+        mStack.Draw(mCamera, scene, rect, 0.0f);
+        bgfx::frame();
+        return Read(dst);
+    }
+};
+
+// AC 9: strength > 0 darkens the corners relative to the centre, monotonically along the diagonal; 0 changes nothing.
+TEST_F(DiaBgfx3D_VignetteTest, CornersAreDarkerThanCentreMonotonicallyAndZeroStrengthIsIdentity)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(16, 16)));
+    ASSERT_TRUE(dst.Create(MakeDesc(16, 16)));
+    FillSolid(scene, 0x808080FF);
+    const std::vector<uint8_t> s = Read(scene);
+
+    const std::vector<uint8_t> off = Run(scene, dst, ViewportRect{ 0, 0, 16, 16 }, 0.0f);
+    for (uint16_t y = 0; y < 16; ++y)
+        for (uint16_t x = 0; x < 16; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, 16, x, y), PixelAt(off, 16, x, y), 1)) << "off " << x << "," << y;
+
+    const std::vector<uint8_t> on = Run(scene, dst, ViewportRect{ 0, 0, 16, 16 }, 1.0f);
+    EXPECT_LT(PixelAt(on, 16, 0, 0).r, PixelAt(on, 16, 8, 8).r - 30);
+    EXPECT_LT(PixelAt(on, 16, 15, 15).r, PixelAt(on, 16, 8, 8).r - 30);
+    EXPECT_GE(PixelAt(on, 16, 8, 8).r, 124); // centre essentially unchanged
+    int prev = 256;
+    for (int i = 8; i >= 0; --i) // centre out to the top-left corner: never brighter
+    {
+        const int r = PixelAt(on, 16, static_cast<uint16_t>(i), static_cast<uint16_t>(i)).r;
+        EXPECT_LE(r, prev) << "diagonal " << i;
+        prev = r;
+    }
+    // Stronger vignette darkens the corner further.
+    const std::vector<uint8_t> half = Run(scene, dst, ViewportRect{ 0, 0, 16, 16 }, 0.5f);
+    EXPECT_GT(PixelAt(half, 16, 0, 0).r, PixelAt(on, 16, 0, 0).r);
+    EXPECT_LT(PixelAt(half, 16, 0, 0).r, PixelAt(half, 16, 8, 8).r);
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+// uv is relative to the viewport rect: the rect's own edge is dark, its centre is not.
+TEST_F(DiaBgfx3D_VignetteTest, VignetteIsRelativeToTheViewportRect)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(16, 16)));
+    ASSERT_TRUE(dst.Create(MakeDesc(16, 16)));
+    FillSolid(scene, 0x808080FF);
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 8, 0, 8, 16 }, 1.0f);
+    EXPECT_GE(PixelAt(d, 16, 12, 8).r, 124);                          // rect centre
+    EXPECT_LT(PixelAt(d, 16, 8, 8).r, PixelAt(d, 16, 12, 8).r - 15);  // rect left edge (screen centre!)
+    EXPECT_LT(PixelAt(d, 16, 8, 0).r, PixelAt(d, 16, 8, 8).r);        // rect corner darker still
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+namespace
+{
+    struct RecordingPass : Dia::Bgfx3D::IPostPass
+    {
+        int* sequence = nullptr;
+        int calls = 0;
+        int callOrder = -1;
+        Dia::Bgfx3D::PostInputs last;
+        void Draw(const Dia::Bgfx3D::PostInputs& in) override { ++calls; callOrder = (*sequence)++; last = in; }
+    };
+
+    void ApplyFullViewOrder()
+    {
+        Dia::Bgfx3D::RenderPipeline pipeline;
+        const Dia::Bgfx3D::ViewOrder o = pipeline.BuildViewOrder(true, false);
+        bgfx::setViewOrder(Dia::Bgfx3D::kViewOrderStart, static_cast<uint16_t>(Dia::Bgfx3D::kViewOrderCount), o.ids);
+    }
+
+    void RestoreIdentityViewOrder()
+    {
+        uint16_t ident[Dia::Bgfx3D::kViewOrderCount];
+        for (size_t i = 0; i < Dia::Bgfx3D::kViewOrderCount; ++i)
+            ident[i] = static_cast<uint16_t>(i);
+        bgfx::setViewOrder(Dia::Bgfx3D::kViewOrderStart, static_cast<uint16_t>(Dia::Bgfx3D::kViewOrderCount), ident);
+    }
+}
+
+TEST(DiaBgfx3D_PostProcessStackPure, RemovePassUnregistersAndKeepsOrder)
+{
+    struct NullPass : Dia::Bgfx3D::IPostPass { void Draw(const Dia::Bgfx3D::PostInputs&) override {} };
+    PostProcessStack stack;
+    NullPass a, b, c;
+    EXPECT_FALSE(stack.RemovePass(&a));
+    EXPECT_FALSE(stack.RemovePass(nullptr));
+    ASSERT_TRUE(stack.AddPass(&a));
+    ASSERT_TRUE(stack.AddPass(&b));
+    ASSERT_TRUE(stack.AddPass(&c));
+    EXPECT_TRUE(stack.RemovePass(&b));
+    EXPECT_EQ(2u, stack.PassCount());
+    EXPECT_FALSE(stack.RemovePass(&b));
+    EXPECT_TRUE(stack.RemovePass(&a));
+    EXPECT_TRUE(stack.RemovePass(&c));
+    EXPECT_EQ(0u, stack.PassCount());
+    EXPECT_TRUE(stack.AddPass(&a)); // slot is reusable
+}
+
+// AC 12: a pass sees the composite's output and the scene's depth, runs after the composite in registration
+// order, and is not called once removed. The final target still holds the composite.
+TEST_F(DiaBgfx3D_VignetteTest, PassReceivesCompositeOutputAndSceneDepthInOrderAndCanBeRemoved)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(16, 16)));
+    ASSERT_TRUE(dst.Create(MakeDesc(16, 16)));
+    FillPattern(scene);
+    const std::vector<uint8_t> sceneBytes = Read(scene);
+    const ViewportRect rect{ 0, 0, 16, 16 };
+
+    // Composite alone (no passes): the reference output.
+    const std::vector<uint8_t> reference = Run(scene, dst, rect, 0.6f);
+    EXPECT_FALSE(Near(PixelAt(reference, 16, 0, 0), PixelAt(sceneBytes, 16, 0, 0), 8)) << "vignette must change the output for the test to mean anything";
+
+    ApplyFullViewOrder();
+    int sequence = 0;
+    RecordingPass first, second;
+    first.sequence = second.sequence = &sequence;
+    ASSERT_TRUE(mStack.AddPass(&first));
+    ASSERT_TRUE(mStack.AddPass(&second));
+
+    const std::vector<uint8_t> withPasses = Run(scene, dst, rect, 0.6f);
+    EXPECT_EQ(1, first.calls);
+    EXPECT_EQ(1, second.calls);
+    EXPECT_EQ(0, first.callOrder);
+    EXPECT_EQ(1, second.callOrder);
+    EXPECT_EQ(scene.DepthTextureIdx(), first.last.depthTextureIdx);
+    EXPECT_NE(UINT16_MAX, first.last.depthTextureIdx);
+    EXPECT_EQ(first.last.colourTextureIdx, second.last.colourTextureIdx);
+    EXPECT_NE(UINT16_MAX, first.last.colourTextureIdx);
+    EXPECT_NE(scene.ColourTextureIdx(), first.last.colourTextureIdx) << "a pass must see the composite output, not the raw scene";
+    EXPECT_EQ(&mCamera, first.last.camera);
+    EXPECT_EQ(kPostCompositeViewId, first.last.viewId);
+    EXPECT_EQ(16, first.last.rect.w);
+
+    // The final target is unchanged by registering a pass, and the intermediate holds the same composite.
+    for (uint16_t y = 0; y < 16; ++y)
+        for (uint16_t x = 0; x < 16; ++x)
+            EXPECT_TRUE(Near(PixelAt(reference, 16, x, y), PixelAt(withPasses, 16, x, y), 1)) << "final " << x << "," << y;
+    std::vector<uint8_t> inter(16 * 16 * 4, 0);
+    ASSERT_TRUE(ReadRegionRGBA8(first.last.colourTextureIdx, 16, 16, inter.data()));
+    for (uint16_t y = 0; y < 16; ++y)
+        for (uint16_t x = 0; x < 16; ++x)
+            EXPECT_TRUE(Near(PixelAt(reference, 16, x, y), PixelAt(inter, 16, x, y), 1)) << "pass input " << x << "," << y;
+
+    // Removed passes are not called; the remaining one still is.
+    ASSERT_TRUE(mStack.RemovePass(&first));
+    Run(scene, dst, rect, 0.6f);
+    EXPECT_EQ(1, first.calls);
+    EXPECT_EQ(2, second.calls);
+    ASSERT_TRUE(mStack.RemovePass(&second));
+    const std::vector<uint8_t> afterRemoval = Run(scene, dst, rect, 0.6f);
+    EXPECT_EQ(2, second.calls);
+    for (uint16_t y = 0; y < 16; ++y)
+        for (uint16_t x = 0; x < 16; ++x)
+            EXPECT_TRUE(Near(PixelAt(reference, 16, x, y), PixelAt(afterRemoval, 16, x, y), 1)) << "after removal " << x << "," << y;
+
+    RestoreIdentityViewOrder();
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
 }

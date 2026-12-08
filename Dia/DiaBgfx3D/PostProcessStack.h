@@ -5,9 +5,8 @@
 // and depth, drawn to the framebuffer bound to the composite view within a viewport rect
 // (split-screen safe).
 //
-// Tasks 1 and 8 scope: the parameter structs (all effects off), the composite built from the effect
-// includes (Shaders/3d/post/*.sh) and the uniform upload. The effect bodies are tasks 2-5; until then
-// CompositeParams is uploaded but does not change the output (every effect off == identity).
+// The parameter structs (all effects off == identity), the composite built from the effect includes
+// (Shaders/3d/post/*.sh), the uniform upload, and the IPostPass chain that runs after the composite.
 //
 // View order: the composite draws on kPostCompositeViewId, which IS the scene-present view
 // (see SceneTargetPresent.h): after the scene views 0-3 and before the entity / debug2D /
@@ -22,12 +21,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 #pragma once
 
+#include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx3D/ParticleParamLimits.h>
 #include <DiaBgfx3D/SceneTargetPresent.h>
 #include <cstddef>
 #include <cstdint>
 
-namespace Dia { namespace Bgfx { class ShaderProgram; class RenderTarget; } }
+namespace Dia { namespace Bgfx { class ShaderProgram; } }
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 
 namespace Dia
@@ -122,12 +122,20 @@ namespace Dia
 
         // What an IPostPass reads. Texture indices are renderer-internal handle indices
         // (UINT16_MAX = none); `camera` is the camera the scene was drawn with.
+        //  colourTextureIdx : the composite's output (the stack's intermediate target), never the raw scene colour.
+        //  depthTextureIdx  : the scene's own depth texture (the same one the composite sampled).
+        //  viewId           : the view to submit to (kPostCompositeViewId; its framebuffer is the final target and
+        //                     already holds the composite's output, so a pass draws over it inside `rect`).
+        //  timeSeconds      : the time passed to Draw.
+        // Every pass receives the same inputs: passes do not chain (pass k does not see pass k-1's output).
         struct PostInputs
         {
             uint16_t colourTextureIdx = UINT16_MAX;
             uint16_t depthTextureIdx = UINT16_MAX;
             const Dia::Graphics3D::Camera3D* camera = nullptr;
             ViewportRect rect;
+            uint16_t viewId = kPostCompositeViewId;
+            float timeSeconds = 0.0f;
         };
 
         class IPostPass
@@ -157,9 +165,13 @@ namespace Dia
             void SetComposite(const CompositeParams& params) { mParams = params; ClampCompositeParams(mParams); }
             const CompositeParams& GetComposite() const { return mParams; }
 
-            // Appended after the composite, in order (not owned). STUB until task 5: the pass is
-            // stored but not yet invoked. False when the list is full or the pass is null.
+            // Appended after the composite, in order (not owned; must outlive its registration). While any pass
+            // is registered the composite is also drawn into a stack-owned intermediate target (view
+            // kPostStackIntermediateViewId) so passes can sample its output; with none registered Draw is the
+            // plain single composite. False when the list is full or the pass is null.
             bool AddPass(IPostPass* pass);
+            // Removes every registration of `pass`; it is never called again. False when it was not registered.
+            bool RemovePass(IPostPass* pass);
             size_t PassCount() const { return mPassCount; }
 
             // Draws the composite of `scene` into `rect` of the framebuffer bound to
@@ -173,6 +185,12 @@ namespace Dia
             void Shutdown();
 
         private:
+            void SubmitComposite(uint16_t viewId, const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
+                                 const ViewportRect& rect, float timeSeconds);
+            bool EnsureIntermediate(uint16_t width, uint16_t height);
+
+            Dia::Bgfx::RenderTarget mIntermediate; // composite output while passes are registered (view 22)
+            bool mWarnedIntermediate = false;
             Dia::Bgfx::ShaderProgram* mProgram = nullptr;
             uint16_t mSamplerIdx[3] = { UINT16_MAX, UINT16_MAX, UINT16_MAX };
             uint16_t mParamsUniformIdx = UINT16_MAX;

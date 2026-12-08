@@ -178,6 +178,42 @@ namespace Dia
             return true;
         }
 
+        bool PostProcessStack::RemovePass(IPostPass* pass)
+        {
+            if (pass == nullptr)
+                return false;
+            size_t out = 0;
+            for (size_t i = 0; i < mPassCount; ++i)
+                if (mPasses[i] != pass)
+                    mPasses[out++] = mPasses[i];
+            const bool removed = out != mPassCount;
+            for (size_t i = out; i < mPassCount; ++i)
+                mPasses[i] = nullptr;
+            mPassCount = out;
+            return removed;
+        }
+
+        bool PostProcessStack::EnsureIntermediate(uint16_t width, uint16_t height)
+        {
+            if (mIntermediate.ColourTextureIdx() != UINT16_MAX && mIntermediate.Width() == width && mIntermediate.Height() == height)
+                return true;
+            mIntermediate.Destroy();
+            Dia::Bgfx::RenderTargetDesc desc;
+            desc.width = width;
+            desc.height = height;
+            desc.sampleDepth = false;
+            if (!mIntermediate.Create(desc))
+            {
+                if (!mWarnedIntermediate)
+                {
+                    DIA_LOG_ERROR("BGFX", "PostProcessStack: intermediate target %ux%u could not be created; IPostPass chain skipped", static_cast<unsigned>(width), static_cast<unsigned>(height));
+                    mWarnedIntermediate = true;
+                }
+                return false;
+            }
+            return true;
+        }
+
         void PostProcessStack::Draw(const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
                                     const ViewportRect& rect, float timeSeconds)
         {
@@ -189,6 +225,42 @@ namespace Dia
                 return;
 
             DIA_PROFILE_SCOPE("Post.Composite", Dia::Observation::Profile::Category::kDiaGraphics);
+
+            // No passes: the composite goes straight to the final view. With passes it is drawn twice (same
+            // params and time, so identical output): into the owned intermediate (what passes sample) and into
+            // the final view (so the final target holds the composite and passes draw over it).
+            if (mPassCount > 0 && EnsureIntermediate(W, H))
+            {
+                bgfx::FrameBufferHandle fb;
+                fb.idx = mIntermediate.FramebufferIdx();
+                bgfx::setViewFrameBuffer(kPostStackIntermediateViewId, fb);
+                SubmitComposite(kPostStackIntermediateViewId, camera, scene, rect, timeSeconds);
+                SubmitComposite(kPostCompositeViewId, camera, scene, rect, timeSeconds);
+
+                PostInputs inputs;
+                inputs.colourTextureIdx = mIntermediate.ColourTextureIdx();
+                inputs.depthTextureIdx = scene.DepthTextureIdx();
+                inputs.camera = &camera;
+                inputs.rect = rect;
+                inputs.viewId = kPostCompositeViewId;
+                inputs.timeSeconds = timeSeconds;
+                // Copy: a pass may RemovePass itself or others from inside Draw.
+                IPostPass* passes[kPostProcessMaxPasses];
+                const size_t count = mPassCount;
+                for (size_t i = 0; i < count; ++i)
+                    passes[i] = mPasses[i];
+                for (size_t i = 0; i < count; ++i)
+                    passes[i]->Draw(inputs);
+                return;
+            }
+            SubmitComposite(kPostCompositeViewId, camera, scene, rect, timeSeconds);
+        }
+
+        void PostProcessStack::SubmitComposite(uint16_t viewId, const Dia::Graphics3D::Camera3D& camera,
+                                               const Dia::Bgfx::RenderTarget& scene, const ViewportRect& rect, float timeSeconds)
+        {
+            const uint16_t W = scene.Width();
+            const uint16_t H = scene.Height();
 
             bgfx::VertexLayout layout;
             layout.begin()
@@ -231,9 +303,9 @@ namespace Dia
             v[5] = { x0, y1, 0.f, u0, t0, white };
 
             const float identity[16] = { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 };
-            bgfx::setViewTransform(kPostCompositeViewId, identity, identity);
-            bgfx::setViewRect(kPostCompositeViewId, 0, 0, W, H);
-            bgfx::setViewClear(kPostCompositeViewId, BGFX_CLEAR_NONE);
+            bgfx::setViewTransform(viewId, identity, identity);
+            bgfx::setViewRect(viewId, 0, 0, W, H);
+            bgfx::setViewClear(viewId, BGFX_CLEAR_NONE);
 
             const uint32_t samplerFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP
                                         | BGFX_SAMPLER_MIN_POINT | BGFX_SAMPLER_MAG_POINT | BGFX_SAMPLER_MIP_POINT;
@@ -279,7 +351,7 @@ namespace Dia
             bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
             bgfx::ProgramHandle program;
             program.idx = mProgram->GetProgramHandle();
-            bgfx::submit(kPostCompositeViewId, program);
+            bgfx::submit(viewId, program);
         }
 
         void PostProcessStack::Shutdown()
@@ -325,6 +397,7 @@ namespace Dia
                     idx = UINT16_MAX;
                 }
             }
+            mIntermediate.Destroy();
             mProgram = nullptr;
             mInitialised = false;
         }

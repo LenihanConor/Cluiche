@@ -34,6 +34,12 @@ namespace Dia
         // 8 CellField (base Canvas), 9 scene present.
         constexpr uint16_t kScenePresentViewId = 9;
 
+        // Feature D: the post stack's composite-to-intermediate view (used only while an IPostPass is
+        // registered). One bgfx view has one framebuffer, so it cannot share view 9. BuildViewOrder places it
+        // after every layer / post view and directly before the 4..9 tail, so it renders before view 9 (whose
+        // passes sample its output) and before the UI views.
+        constexpr uint16_t kPostStackIntermediateViewId = 22;
+
         constexpr uint16_t kScenePresentOrderStart = 4;
         constexpr size_t   kScenePresentOrderCount = 6; // views 4..9
 
