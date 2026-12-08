@@ -1,0 +1,30 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.bgfx3d.particle_kind",
+  "entries": [
+    { "key": "maxLive", "kind": "parameter", "label": "Max live", "description": "Maximum number of live particles of this kind at once.", "type": "int", "min": 0, "max": 200000, "default": 4096 },
+    { "key": "spawnPerStep", "kind": "parameter", "label": "Spawn per step", "description": "Per-step hard cap on particle candidates (after spawn rate culling).", "type": "int", "min": 0, "max": 1000000, "default": 64 },
+    { "key": "spawnRate", "kind": "parameter", "label": "Spawn rate", "description": "Particles per world unit^2 per second at density 1.0.", "type": "float", "min": 0.0, "max": 1000000000.0, "default": 8.0 },
+    { "key": "spawnHeightMin", "kind": "parameter", "label": "Spawn height min", "description": "Minimum spawn height above ground (or world Z if spawnAbsolute is true).", "type": "float", "min": -100.0, "max": 100.0, "default": 2.0 },
+    { "key": "spawnHeightMax", "kind": "parameter", "label": "Spawn height max", "description": "Maximum spawn height above ground (or world Z if spawnAbsolute is true).", "type": "float", "min": -100.0, "max": 100.0, "default": 6.0 },
+    { "key": "spawnAbsolute", "kind": "parameter", "label": "Spawn absolute", "description": "If true, spawnHeight is world Z; if false, it is relative to ground height.", "type": "int", "min": 0, "max": 1, "default": 0 },
+    { "key": "wobbleAmount", "kind": "parameter", "label": "Wobble amount", "description": "Per-particle lateral wobble (sine wave) amplitude as a fraction of horizontal velocity per step.", "type": "float", "min": 0.0, "max": 10.0, "default": 0.15 },
+    { "key": "fallSpeed", "kind": "parameter", "label": "Fall speed", "description": "Downward velocity per step (can be negative for rising).", "type": "float", "min": -50.0, "max": 50.0, "default": 9.0 },
+    { "key": "riseSpeed", "kind": "parameter", "label": "Rise speed", "description": "Upward velocity per step (additive to fallSpeed).", "type": "float", "min": -50.0, "max": 50.0, "default": 0.0 },
+    { "key": "windScale", "kind": "parameter", "label": "Wind scale", "description": "Multiplier applied to wind velocity.", "type": "float", "min": -10.0, "max": 10.0, "default": 1.0 },
+    { "key": "sizeStart", "kind": "parameter", "label": "Size start", "description": "World unit size at age 0.", "type": "float", "min": 0.001, "max": 100.0, "default": 0.05 },
+    { "key": "sizeEnd", "kind": "parameter", "label": "Size end", "description": "World unit size at age = lifeMax.", "type": "float", "min": 0.001, "max": 100.0, "default": 0.05 },
+    { "key": "lifeMax", "kind": "parameter", "label": "Life max", "description": "Particle lifetime in seconds before removal.", "type": "float", "min": 0.01, "max": 1000.0, "default": 8.0 },
+    { "key": "colourStartR", "kind": "parameter", "label": "Colour start red", "description": "Red channel of colourStart (RGBA8 word, bits 0-7) at age 0.", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourStartG", "kind": "parameter", "label": "Colour start green", "description": "Green channel of colourStart (bits 8-15).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourStartB", "kind": "parameter", "label": "Colour start blue", "description": "Blue channel of colourStart (bits 16-23).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourStartA", "kind": "parameter", "label": "Colour start alpha", "description": "Alpha channel of colourStart (bits 24-31).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourEndR", "kind": "parameter", "label": "Colour end red", "description": "Red channel of colourEnd (RGBA8 word, bits 0-7) at age = lifeMax.", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourEndG", "kind": "parameter", "label": "Colour end green", "description": "Green channel of colourEnd (bits 8-15).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourEndB", "kind": "parameter", "label": "Colour end blue", "description": "Blue channel of colourEnd (bits 16-23).", "type": "int", "min": 0, "max": 255, "default": 255 },
+    { "key": "colourEndA", "kind": "parameter", "label": "Colour end alpha", "description": "Alpha channel of colourEnd (bits 24-31).", "type": "int", "min": 0, "max": 255, "default": 0 },
+    { "key": "streakLength", "kind": "parameter", "label": "Streak length", "description": "World unit length of Streak particles along their velocity axis.", "type": "float", "min": 0.0, "max": 100.0, "default": 0.45 },
+    { "key": "shape", "kind": "parameter", "label": "Shape", "description": "Particle shape: 0=Streak, 1=Flake, 2=Puff.", "type": "int", "min": 0, "max": 2, "default": 0 }
+  ]
+}

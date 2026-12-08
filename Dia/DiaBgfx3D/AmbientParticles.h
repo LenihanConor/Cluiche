@@ -184,7 +184,8 @@ namespace Dia
             uint32_t BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity,
                                     const ParticleFrustum* frustum = nullptr) const;
 
-            void SetLook(const ParticleLook& look) { mLook = look; }
+            // Sets the look (clamping any out-of-range values and logging one warning per clamp).
+            void SetLook(const ParticleLook& look);
             const ParticleLook& Look() const { return mLook; }
 
             // Render thread, after bgfx::init: creates the uniforms and unit quad and loads the cooked

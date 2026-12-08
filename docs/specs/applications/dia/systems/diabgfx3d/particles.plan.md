@@ -11,6 +11,6 @@ Amendment 2026-11-24 signed off by the user at /implement time (2026-12-07). Tas
 | 4 | Quad shaders and instance build (streak, flake, puff) on `InstanceBuffer` | AC 9, 11 | Done | sonnet | x; 16 tests (12 CPU + 4 GPU golden, ran on D3D11, not skipped); 54/54 pass; one vs/fs shader with shape uniform; sim z-up to render y-up swap in BuildInstances; streak axis shared per kind (no per-particle vel); timeSeconds unused |
 | 5 | Culling and draw counts | AC 9, 10 | Done | sonnet | x; 13 ParticleCull tests, 67/67 pass (2 shards); arch+deps clean; frustum plane extraction duplicated from HeightfieldMesh (no shared helper; commented); cullMargin in ParticleLook; BuildInstances takes optional frustum |
 | 6 | Metrics, profile, docs | AC 12 | Done | haiku | x; 5 AmbientParticlesObs tests, 72/72 pass (2 shards); arch+deps clean; PublishAmbientParticlesMetrics + SetMetrics; app registers gauges |
-| 7 | `ParticleKindParams` sidecar and clamping | AC 14 | Pending | haiku | |
+| 7 | `ParticleKindParams` sidecar and clamping | AC 14 | Done | haiku | x; 13 tests (report claimed 19; counted 13), 85/85 pass (2 shards, orchestrator re-run); arch+deps clean; sidecars particle_kind + particle_look; RED not independently observed; Configure shrinking maxLive truncates live to the new cap |
 | 8 | Multi-kind verification: several kinds sharing a shape, `kMaxKinds` bound, AC 1-14 re-run with kind ids | AC 1-14 | Pending | sonnet | |
 | 9 | Draw into the pipeline's particle layer (Feature F) | AC 9 | Pending | sonnet | |

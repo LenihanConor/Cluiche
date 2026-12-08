@@ -40,6 +40,7 @@
     <ClInclude Include="SpriteStyleLimits.h" />
     <ClInclude Include="HeightfieldMesh.h" />
     <ClInclude Include="AmbientParticles.h" />
+    <ClInclude Include="ParticleParamLimits.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp" />
@@ -60,6 +61,7 @@
     <ClCompile Include="SpriteStyleLimits.cpp" />
     <ClCompile Include="HeightfieldMesh.cpp" />
     <ClCompile Include="AmbientParticles.cpp" />
+    <ClCompile Include="ParticleParamLimits.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

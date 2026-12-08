@@ -3,6 +3,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/AmbientParticles.h"
 
+#include "DiaBgfx3D/ParticleParamLimits.h"
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
@@ -56,17 +57,23 @@ namespace Dia
                 return;
             }
             Kind& kind = mKinds[kindId];
-            kind.params = params;
-            kind.configured = true;
-            if (params.maxLive != kind.capacity)
+            ParticleKindParams clamped = params;
+            const uint32_t clampCount = ClampParticleKindParams(clamped);
+            if (clampCount > 0)
             {
-                Particle* fresh = params.maxLive > 0 ? new Particle[params.maxLive] : nullptr;
-                const uint32_t keep = kind.live < params.maxLive ? kind.live : params.maxLive;
+                DIA_LOG_WARNING("BGFX", "AmbientParticles::Configure: kindId %u had %u out-of-range fields clamped", kindId, clampCount);
+            }
+            kind.params = clamped;
+            kind.configured = true;
+            if (clamped.maxLive != kind.capacity)
+            {
+                Particle* fresh = clamped.maxLive > 0 ? new Particle[clamped.maxLive] : nullptr;
+                const uint32_t keep = kind.live < clamped.maxLive ? kind.live : clamped.maxLive;
                 for (uint32_t i = 0; i < keep; ++i) fresh[i] = kind.pool[i];
                 delete[] kind.pool;
                 kind.pool = fresh;
                 kind.live = keep;
-                kind.capacity = params.maxLive;
+                kind.capacity = clamped.maxLive;
             }
         }
 
@@ -82,6 +89,17 @@ namespace Dia
 
         void AmbientParticles::SetWind(float x, float y) { mWind[0] = x; mWind[1] = y; }
         void AmbientParticles::SetGround(const IGroundQuery* ground) { mGround = ground; }
+
+        void AmbientParticles::SetLook(const ParticleLook& look)
+        {
+            ParticleLook clamped = look;
+            const uint32_t clampCount = ClampParticleLook(clamped);
+            if (clampCount > 0)
+            {
+                DIA_LOG_WARNING("BGFX", "AmbientParticles::SetLook: %u out-of-range fields clamped", clampCount);
+            }
+            mLook = clamped;
+        }
 
         void AmbientParticles::SetSpawnRect(float x0, float y0, float x1, float y1)
         {
