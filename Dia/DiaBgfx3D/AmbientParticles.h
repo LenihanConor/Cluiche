@@ -51,6 +51,11 @@ namespace Dia
             float streakLength = 0.45f;
         };
 
+        // Pure look helpers shared with drawing. t = age / lifeMax, clamped to [0,1].
+        // Size lerps sizeStart->sizeEnd; colour lerps per ARGB channel (linear, rounded).
+        float ParticleSizeAt(const ParticleKindParams& params, float t);
+        uint32_t ParticleColourAt(const ParticleKindParams& params, float t);
+
         class AmbientParticles
         {
         public:

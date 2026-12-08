@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 #include <vector>
+#include <cmath>
 #include <DiaBgfx3D/AmbientParticles.h>
 
 using namespace Dia::Bgfx3D;
@@ -185,6 +186,9 @@ namespace
         k.spawnRate = rate;
         k.maxLive = maxLive;
         k.spawnPerStep = perStep;
+        k.fallSpeed = 0.0f;      // spawn tests observe spawn state; particles must neither fall nor expire
+        k.lifeMax = 1.0e9f;
+        k.wobbleAmount = 0.0f;
         return k;
     }
 
@@ -398,4 +402,286 @@ TEST(AmbientParticlesSpawn, GetLiveParticleRejectsBadIndex)
     float pos[3];
     EXPECT_FALSE(p.GetLiveParticle(0, 0, pos));
     EXPECT_FALSE(p.GetLiveParticle(AmbientParticles::kMaxKinds, 0, pos));
+}
+
+// ---- Task 3: advance, wind, ground, life -------------------------------------------------------
+namespace
+{
+    struct FlatGround : IGroundQuery
+    {
+        float h;
+        explicit FlatGround(float height) : h(height) {}
+        float HeightAt(float, float) const override { return h; }
+    };
+
+    ParticleKindParams AdvKind(float spawnLo, float spawnHi)
+    {
+        ParticleKindParams k;
+        k.spawnRate = 5.0f;
+        k.maxLive = 20000;
+        k.spawnPerStep = 1000;
+        k.spawnAbsolute = true;
+        k.spawnHeight[0] = spawnLo; k.spawnHeight[1] = spawnHi;
+        k.wobbleAmount = 0.0f;
+        k.fallSpeed = 9.0f;
+        k.lifeMax = 1.0e9f;
+        return k;
+    }
+}
+
+TEST(AmbientParticlesAdvanceGround, RainDiesAtRampGround)
+{
+    std::vector<float> v(100, 1.0f);
+    RampGround ramp;
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(8.0f, 9.0f);
+    k.shape = ParticleShape::Streak;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetGround(&ramp);
+    for (int i = 0; i < 240; ++i)
+    {
+        p.Update(kStep);
+        for (uint32_t j = 0; j < p.LiveCount(0); ++j)
+        {
+            float pos[3];
+            ASSERT_TRUE(p.GetLiveParticle(0, j, pos));
+            ASSERT_GT(pos[2], ramp.HeightAt(pos[0], pos[1]));
+        }
+    }
+    EXPECT_GT(p.LiveCount(0), 0u);
+}
+
+TEST(AmbientParticlesAdvanceGround, NoGroundUsesZero)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    p.Configure(0, AdvKind(1.0f, 2.0f));
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 120);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    for (uint32_t j = 0; j < p.LiveCount(0); ++j)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, j, pos));
+        ASSERT_GT(pos[2], 0.0f);
+    }
+}
+
+TEST(AmbientParticlesAdvanceGround, SpawnedBelowGroundDiesSameStep)
+{
+    std::vector<float> v(100, 1.0f);
+    FlatGround high(1000.0f);
+    AmbientParticles p;
+    p.Configure(0, AdvKind(1.0f, 2.0f));   // absolute heights 1-2, ground at 1000
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetGround(&high);
+    RunSteps(p, 30);
+    EXPECT_EQ(0u, p.LiveCount(0));
+}
+
+TEST(AmbientParticlesAdvanceWind, MovesByWindTimesScaleTimesTime)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(100.0f, 100.0f);
+    k.windScale = 2.0f;
+    k.spawnRate = 0.2f;   // sparse; index 0 is the oldest and stays first
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetWind(3.0f, -2.0f);
+    p.SetSeed(5);
+    RunSteps(p, 30);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    float a[3], b[3];
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, a));
+    RunSteps(p, 60);   // one second
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, b));
+    EXPECT_NEAR(6.0f, b[0] - a[0], 6.0f * 0.05f);
+    EXPECT_NEAR(-4.0f, b[1] - a[1], 4.0f * 0.05f);
+    EXPECT_NEAR(-9.0f, b[2] - a[2], 9.0f * 0.05f);
+}
+
+TEST(AmbientParticlesAdvanceWind, ZeroWindAndZeroScaleKeepXY)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(100.0f, 100.0f);
+    k.spawnRate = 0.2f;
+    k.windScale = 0.0f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetWind(50.0f, 50.0f);   // scale 0 => ignored
+    RunSteps(p, 30);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    float a[3], b[3];
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, a));
+    RunSteps(p, 60);
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, b));
+    EXPECT_EQ(a[0], b[0]);
+    EXPECT_EQ(a[1], b[1]);
+}
+
+TEST(AmbientParticlesAdvanceWobble, FlakeWobblesStreakDoesNot)
+{
+    std::vector<float> v(100, 1.0f);
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        AmbientParticles p;
+        ParticleKindParams k = AdvKind(100.0f, 100.0f);
+        k.spawnRate = 0.2f;
+        k.shape = pass == 0 ? ParticleShape::Flake : ParticleShape::Streak;
+        k.wobbleAmount = 0.5f;
+        p.Configure(0, k);
+        p.SetDensity(0, MakeField(v.data(), 10, 10));
+        RunSteps(p, 30);
+        ASSERT_GT(p.LiveCount(0), 0u);
+        float a[3], b[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, 0, a));
+        float maxDev = 0.0f;
+        for (int i = 0; i < 120; ++i)
+        {
+            p.Update(kStep);
+            ASSERT_TRUE(p.GetLiveParticle(0, 0, b));
+            const float dx = b[0] - a[0], dy = b[1] - a[1];
+            const float d = std::sqrt(dx * dx + dy * dy);
+            if (d > maxDev) maxDev = d;
+        }
+        if (pass == 0) { EXPECT_GT(maxDev, 0.05f); EXPECT_LT(maxDev, 1.5f); }
+        else           { EXPECT_EQ(0.0f, maxDev); }
+    }
+}
+
+TEST(AmbientParticlesAdvanceLife, ExpiresAtLifeMaxBeforeGround)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(1000.0f, 1000.0f);   // far above ground
+    k.lifeMax = 0.5f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 120);
+    const uint32_t live = p.LiveCount(0);
+    // steady state: ~lifeMax * 60 steps of spawns alive, never the full 2 s worth
+    EXPECT_GT(live, 0u);
+    EXPECT_LE(live, static_cast<uint32_t>(5.0f * 100.0f * 0.5f * 1.5f));
+}
+
+TEST(AmbientParticlesAdvanceLife, DrainsWithinLifeMaxAfterDensityZero)
+{
+    std::vector<float> v(100, 1.0f), zeros(100, 0.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(1000.0f, 1000.0f);
+    k.lifeMax = 2.0f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 60);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    p.SetDensity(0, MakeField(zeros.data(), 10, 10));
+    RunSteps(p, 125);   // > lifeMax * 60 + 1 step margin
+    EXPECT_EQ(0u, p.LiveCount(0));
+}
+
+TEST(AmbientParticlesAdvanceLife, PuffSizeAndAlphaMonotonic)
+{
+    ParticleKindParams k;
+    k.shape = ParticleShape::Puff;
+    k.sizeStart = 0.2f; k.sizeEnd = 1.0f;
+    k.colourStart = 0xC0FFFFFFu; k.colourEnd = 0x00808080u;
+    EXPECT_FLOAT_EQ(0.2f, ParticleSizeAt(k, 0.0f));
+    EXPECT_FLOAT_EQ(1.0f, ParticleSizeAt(k, 1.0f));
+    EXPECT_EQ(0xC0FFFFFFu, ParticleColourAt(k, 0.0f));
+    EXPECT_EQ(0x00808080u, ParticleColourAt(k, 1.0f));
+    float prevSize = ParticleSizeAt(k, 0.0f);
+    uint32_t prevAlpha = ParticleColourAt(k, 0.0f) >> 24;
+    for (int i = 1; i <= 100; ++i)
+    {
+        const float t = static_cast<float>(i) / 100.0f;
+        const float s = ParticleSizeAt(k, t);
+        const uint32_t a = ParticleColourAt(k, t) >> 24;
+        EXPECT_GE(s, prevSize);
+        EXPECT_LE(a, prevAlpha);
+        prevSize = s; prevAlpha = a;
+    }
+    EXPECT_EQ(ParticleSizeAt(k, 0.0f), ParticleSizeAt(k, -3.0f));   // clamped
+    EXPECT_EQ(ParticleSizeAt(k, 1.0f), ParticleSizeAt(k, 7.0f));
+    EXPECT_EQ(0x60BFBFBFu & 0xFF000000u, ParticleColourAt(k, 0.5f) & 0xFF000000u);
+}
+
+TEST(AmbientParticlesAdvanceRise, RisingPuffsGoUpAndExpire)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(1.0f, 1.0f);
+    k.shape = ParticleShape::Puff;
+    k.fallSpeed = 0.0f; k.riseSpeed = 2.0f;
+    k.lifeMax = 1.0f;
+    k.spawnRate = 0.2f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 20);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    float a[3], b[3];
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, a));
+    RunSteps(p, 10);
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, b));
+    EXPECT_GT(b[2], a[2]);
+    EXPECT_NEAR(2.0f * 10.0f / 60.0f, b[2] - a[2], 0.02f);
+    RunSteps(p, 200);
+    // nothing older than lifeMax survives: all z <= 1 + 2 * (lifeMax + 1 step)
+    for (uint32_t j = 0; j < p.LiveCount(0); ++j)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, j, pos));
+        ASSERT_LE(pos[2], 1.0f + 2.0f * (1.0f + 0.02f));
+    }
+}
+
+TEST(AmbientParticlesAdvanceDeterminism, DtSplitAndRunsIdenticalWithWobbleAndWind)
+{
+    std::vector<float> v(400, 0.7f);
+    RampGround ramp;
+    AmbientParticles a, b;
+    ParticleKindParams k = AdvKind(2.0f, 6.0f);
+    k.spawnAbsolute = false;
+    k.shape = ParticleShape::Flake;
+    k.wobbleAmount = 0.3f;
+    k.lifeMax = 3.0f;
+    k.spawnRate = 3.0f;
+    for (AmbientParticles* s : { &a, &b })
+    {
+        s->SetSeed(11);
+        s->Configure(0, k);
+        s->SetDensity(0, MakeField(v.data(), 20, 20));
+        s->SetGround(&ramp);
+        s->SetWind(1.5f, 0.5f);
+    }
+    for (int i = 0; i < 120; ++i) { a.Update(1.0f / 30.0f); b.Update(kStep); b.Update(kStep); }
+    ASSERT_EQ(a.LiveCount(0), b.LiveCount(0));
+    ASSERT_GT(a.LiveCount(0), 0u);
+    for (uint32_t i = 0; i < a.LiveCount(0); ++i)
+    {
+        float pa[3], pb[3];
+        ASSERT_TRUE(a.GetLiveParticle(0, i, pa));
+        ASSERT_TRUE(b.GetLiveParticle(0, i, pb));
+        ASSERT_EQ(pa[0], pb[0]); ASSERT_EQ(pa[1], pb[1]); ASSERT_EQ(pa[2], pb[2]);
+    }
+}
+
+TEST(AmbientParticlesAdvanceReconfigure, KeepsLiveParticles)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = AdvKind(1000.0f, 1000.0f);
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 30);
+    const uint32_t before = p.LiveCount(0);
+    ASSERT_GT(before, 0u);
+    k.windScale = 0.5f;   // same maxLive: pool kept
+    p.Configure(0, k);
+    EXPECT_EQ(before, p.LiveCount(0));
+    k.maxLive = 40000;    // grow: copied across
+    p.Configure(0, k);
+    EXPECT_EQ(before, p.LiveCount(0));
 }

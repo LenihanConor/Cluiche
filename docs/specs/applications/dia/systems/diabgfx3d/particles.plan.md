@@ -7,7 +7,7 @@ Amendment 2026-11-24 signed off by the user at /implement time (2026-12-07). Tas
 |---|------|------|--------|-------|-------|
 | 1 | `DensityField`, `ParticleKindParams` (with `shape`), kind table, pools, fixed step | RED-GREEN: AC 1, 7 | Done | sonnet | x; 14 tests pass (2 shards); deps+arch clean; RED not observed (impl written before tests); AC 1/7 only partly checkable until tasks 2-3 (pool bound, step count + RNG state); SpawnStep/AdvanceStep are empty hooks |
 | 2 | Spawning from density, area-based rate, spawn rect, absolute altitude | RED-GREEN: AC 2, 3, 3a, 4, 13 | Done | sonnet | x; 12 new tests, 26/26 pass (2 shards); arch+deps clean; AC4 drain-within-lifeMax half deferred to task 3; added GetLiveParticle + TruncatedCandidates accessors |
-| 3 | Advance, wind, ground, life | RED-GREEN: AC 5, 6, 8 | Pending | sonnet | |
+| 3 | Advance, wind, ground, life | RED-GREEN: AC 5, 6, 8 | Done | sonnet | x; 12 tests, 38/38 pass (2 shards); arch+deps clean; RED observed (7 fail); ParticleSizeAt/ColourAt helpers for task 4 |
 | 4 | Quad shaders and instance build (streak, flake, puff) on `InstanceBuffer` | AC 9, 11 | Pending | sonnet | |
 | 5 | Culling and draw counts | AC 9, 10 | Pending | sonnet | |
 | 6 | Metrics, profile, docs | AC 12 | Pending | haiku | |

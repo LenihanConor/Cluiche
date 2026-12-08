@@ -5,6 +5,8 @@
 
 #include <DiaObservation/Log/DiaLog.h>
 
+#include <cmath>
+
 namespace Dia
 {
     namespace Bgfx3D
@@ -156,10 +158,71 @@ namespace Dia
                 p.pos[0] = x; p.pos[1] = y; p.pos[2] = base + height;
                 p.vel[0] = p.vel[1] = p.vel[2] = 0.0f;
                 p.age = 0.0f;
-                p.phase = 0.0f;
+                p.phase = (x * 12.9898f + y * 78.233f);   // deterministic from spawn position; no RNG draw
             }
         }
-        void AmbientParticles::AdvanceStep(Kind&) {}
+
+        namespace
+        {
+            constexpr float kWobbleRate = 3.0f;   // radians per second
+
+            float ClampUnit(float t) { return !(t > 0.0f) ? 0.0f : (t > 1.0f ? 1.0f : t); }
+        }
+
+        float ParticleSizeAt(const ParticleKindParams& params, float t)
+        {
+            t = ClampUnit(t);
+            return params.sizeStart + (params.sizeEnd - params.sizeStart) * t;
+        }
+
+        uint32_t ParticleColourAt(const ParticleKindParams& params, float t)
+        {
+            t = ClampUnit(t);
+            uint32_t out = 0;
+            for (uint32_t shift = 0; shift < 32; shift += 8)
+            {
+                const float a = static_cast<float>((params.colourStart >> shift) & 0xFFu);
+                const float b = static_cast<float>((params.colourEnd >> shift) & 0xFFu);
+                float v = a + (b - a) * t + 0.5f;
+                if (v < 0.0f) v = 0.0f;
+                if (v > 255.0f) v = 255.0f;
+                out |= static_cast<uint32_t>(v) << shift;
+            }
+            return out;
+        }
+
+        void AmbientParticles::AdvanceStep(Kind& kind)
+        {
+            const ParticleKindParams& prm = kind.params;
+            const float dt = kStepSeconds;
+            const float vx = mWind[0] * prm.windScale;
+            const float vy = mWind[1] * prm.windScale;
+            const float vz = -prm.fallSpeed + prm.riseSpeed;
+            const bool wobble = prm.shape == ParticleShape::Flake && prm.wobbleAmount != 0.0f;
+
+            uint32_t out = 0;
+            for (uint32_t i = 0; i < kind.live; ++i)
+            {
+                Particle p = kind.pool[i];
+                float wx = 0.0f, wy = 0.0f;
+                if (wobble)
+                {
+                    // Velocity of a sinusoidal offset with displacement amplitude wobbleAmount.
+                    const float a = p.phase + p.age * kWobbleRate;
+                    wx = prm.wobbleAmount * kWobbleRate * std::cos(a);
+                    wy = prm.wobbleAmount * kWobbleRate * std::sin(a);
+                }
+                p.pos[0] += (vx + wx) * dt;
+                p.pos[1] += (vy + wy) * dt;
+                p.pos[2] += vz * dt;
+                p.age += dt;
+
+                const float ground = mGround != nullptr ? mGround->HeightAt(p.pos[0], p.pos[1]) : 0.0f;
+                if (p.pos[2] <= ground || p.age > prm.lifeMax) continue;   // dead: compact away
+                kind.pool[out++] = p;
+            }
+            kind.live = out;
+        }
 
         uint32_t AmbientParticles::LiveCount(uint32_t kindId) const
         {
