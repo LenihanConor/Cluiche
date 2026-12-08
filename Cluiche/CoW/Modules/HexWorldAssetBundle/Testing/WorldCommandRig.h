@@ -5,6 +5,10 @@
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 
+#include <map>
+#include <set>
+#include <string>
+
 namespace CoW::Testing {
 
 // Bundle loader fixture + managers + the cow.world.* commands registered into the real DiaAPI registry.
@@ -19,6 +23,9 @@ struct WorldCommandRig
     std::unique_ptr<StartStateManager> startState;
     std::unique_ptr<SessionHint> hint;
     std::unique_ptr<WorldBundleCommands> commands;
+    // Read at call time by the isStale / defaultValues seams (set them any time before Run).
+    std::set<std::string> stale;                       // part names reported stale
+    std::map<std::string, Json::Value> defaults;       // part name -> sidecar defaults; absent = unknown
 
     explicit WorldCommandRig(const std::string& skipKinds = "")
         : f(skipKinds)
@@ -44,6 +51,13 @@ struct WorldCommandRig
         cs.bundleFolder = "Worlds";
         cs.stageName = [this]() { return stage; };
         cs.log = f.seams.log;
+        cs.isStale = [this](const char* part) { return stale.count(part) != 0; };
+        cs.defaultValues = [this](const char* part, Json::Value& out) {
+            const auto it = defaults.find(part);
+            if (it == defaults.end()) return false;
+            out = it->second;
+            return true;
+        };
         commands.reset(new WorldBundleCommands(cs));
         commands->Register();
     }

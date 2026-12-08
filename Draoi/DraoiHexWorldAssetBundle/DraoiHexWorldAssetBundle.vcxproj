@@ -84,6 +84,7 @@
     <ClInclude Include="Testing/FakeBundleFileSource.h" />
     <ClInclude Include="BundleHandOut.h" />
     <ClInclude Include="Testing\ParticipantContractTests.h" />
+    <ClInclude Include="BundleDescription.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ParticipantRegistry.cpp" />
@@ -91,6 +92,7 @@
     <ClCompile Include="BundleResolver.cpp" />
     <ClCompile Include="CheckBundle.cpp" />
     <ClCompile Include="BundleHandOut.cpp" />
+    <ClCompile Include="BundleDescription.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldassetbundle.architecture.module.md" />

@@ -22,6 +22,7 @@ public_api:
     - DraoiHexWorldAssetBundle/BundleResolver.h
     - DraoiHexWorldAssetBundle/CheckBundle.h
     - DraoiHexWorldAssetBundle/BundleHandOut.h
+    - DraoiHexWorldAssetBundle/BundleDescription.h
     - DraoiHexWorldAssetBundle/Testing/FakeParticipant.h
     - DraoiHexWorldAssetBundle/Testing/FakeBundleFileSource.h
     - DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h
@@ -36,6 +37,7 @@ responsibilities:
   - BundleResolver (parse and validate .cowworld text)
   - CheckBundle validation predicates (file existence, terrain type)
   - BundleHandOutPlan (partition spec parts to participants)
+  - BundleDescription (read-only struct: per-part status, stale flag and reason, override rows of key, default, override, clamped/dropped/stale; filled from a prepared bundle plus caller data, never opens a path) and a fixed-row-count pagination helper sized under the ~15 KB sim-hosted reply cap
   - Testing doubles (FakeParticipant, FakeBundleFileSource)
   - ParticipantContractTests.h (shared GoogleTest contract fixture every participant adapter passes with its own factory; header-only)
 non_responsibilities:

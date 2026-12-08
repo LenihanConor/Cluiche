@@ -9,12 +9,12 @@ namespace {
     bool Ok(const Json::Value& r) { return r["success"].asBool(); }
 }
 
-TEST(WorldBundleCommands, RegistersEveryCommandAndNotDescribe)
+TEST(WorldBundleCommands, RegistersEveryCommand)
 {
     WorldCommandRig r;
     const char* names[] = { "cow.world.status", "cow.world.bundle.list", "cow.world.bundle.load", "cow.world.session.hint",
         "cow.world.pack.list", "cow.world.pack.load", "cow.world.pack.clear", "cow.world.startstate.load",
-        "cow.world.startstate.clear", "cow.world.terrain.list", "cow.world.terrain.load" };
+        "cow.world.startstate.clear", "cow.world.terrain.list", "cow.world.terrain.load", "cow.world.bundle.describe" };
     for (const char* n : names)
     {
         Dia::API::CommandInfoJson info;
@@ -24,7 +24,7 @@ TEST(WorldBundleCommands, RegistersEveryCommandAndNotDescribe)
         for (unsigned i = 0; i < all.Size(); ++i) if (all[i].name == Dia::Core::StringCRC(n)) found = true;
         EXPECT_TRUE(found) << n;
     }
-    EXPECT_FALSE(Ok(r.Run("cow.world.bundle.describe")));
+    EXPECT_TRUE(Ok(r.Run("cow.world.bundle.describe")));
     r.commands->Unregister();
     EXPECT_FALSE(r.commands->IsRegistered());
     EXPECT_FALSE(Ok(r.Run("cow.world.status")));

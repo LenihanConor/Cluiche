@@ -40,6 +40,7 @@ public_api:
     - cow.world.bundle.save_as <id> [displayName] [overwrite]
     - cow.world.bundle.set_default <id>
     - cow.world.save.preview <what> <id> (read-only)
+    - cow.world.bundle.describe [page] (read-only; BundleDescription pages of 16 override rows, 0-based; defaults come from the optional WorldBundleCommandSeams::defaultValues seam)
 responsibilities:
   - WorldAssetKinds: single source of truth for asset types (kind, folder, extension, format id, owner)
   - AssetLocator: path resolution and containment validation; source-first fallback to world tree

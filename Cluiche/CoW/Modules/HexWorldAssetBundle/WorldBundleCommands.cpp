@@ -25,6 +25,7 @@ namespace {
     const ValueParam kKindIdParams[] = {
         { "kind", "enum", true, "pack kind", nullptr, false, 0.0f, 0.0f, kKindEnum },
         { "id", "string", true, "pack id (file name without its extension)" } };
+    const ValueParam kPageParam[] = { { "page", "int", false, "0-based page of override rows (default 0)" } };
     const ValueParam kStartStateParam[] = { { "id", "string", true, "start state id" } };
     const ValueParam kBakedParam[] = { { "id", "string", true, "baked world id" } };
 
@@ -129,6 +130,7 @@ bool WorldBundleCommands::Register()
         { "cow.world.startstate.clear", "Forget which start state the world has (cells stay)", nullptr, 0, &WorldBundleCommands::StartStateClear },
         { "cow.world.terrain.list", "Baked worlds with origin and size", nullptr, 0, &WorldBundleCommands::TerrainList },
         { "cow.world.terrain.load", "Load a baked world with the current parameters", kBakedParam, 1, &WorldBundleCommands::TerrainLoad },
+        { "cow.world.bundle.describe", "Loaded bundle: part status, stale flag and reason, parameter overrides (paged, 0-based)", kPageParam, 1, &WorldBundleCommands::BundleDescribe },
         { "cow.world.pack.save_as", "Save the live weather/ecology/hydro parameters as a new pack under the source tree (needs a dev launch)", kPackSaveParams, 4, &WorldBundleCommands::PackSaveAs },
         { "cow.world.terrain.bake", "Bake the accepted world to Global/WorldGen/Baked (needs a dev launch)", kBakeSaveParams, 2, &WorldBundleCommands::TerrainBake },
         { "cow.world.startstate.save_as", "Save the edited cells as a start state for the baked terrain (needs a dev launch)", kStartSaveParams, 2, &WorldBundleCommands::StartStateSaveAs },
@@ -164,7 +166,7 @@ void WorldBundleCommands::Unregister()
     mRegistered = false;
     for (const char* name : { "cow.world.status", "cow.world.bundle.list", "cow.world.bundle.load", "cow.world.session.hint",
             "cow.world.pack.list", "cow.world.pack.load", "cow.world.pack.clear", "cow.world.startstate.load",
-            "cow.world.startstate.clear", "cow.world.terrain.list", "cow.world.terrain.load" })
+            "cow.world.startstate.clear", "cow.world.terrain.list", "cow.world.terrain.load", "cow.world.bundle.describe" })
         Dia::API::UnregisterCommandJson(StringCRC(name));
     for (const char* name : kSaveCommandNames) Dia::API::UnregisterCommandJson(StringCRC(name));
 }
@@ -471,6 +473,77 @@ Json::Value WorldBundleCommands::TerrainLoad(const Json::Value& params)
     d["id"] = id;
     d["startStateCleared"] = cleared;
     return d;
+}
+
+// ---- cow.world.bundle.describe ----------------------------------------------------------------------------------------
+
+Json::Value WorldBundleCommands::BundleDescribe(const Json::Value& params)
+{
+    // Page: a number by name, or text by name / args[0]. Absent = 0.
+    size_t page = 0;
+    if (params.isObject() && params["page"].isIntegral())
+    {
+        if (params["page"].asInt64() < 0) return Refuse("page must be a whole number, 0 or more");
+        page = static_cast<size_t>(params["page"].asUInt64());
+    }
+    else
+    {
+        const std::string text = Arg(params, "page", 0);
+        if (!text.empty())
+        {
+            if (text.size() > 9 || text.find_first_not_of("0123456789") != std::string::npos)
+                return Refuse("page must be a whole number, 0 or more");
+            page = static_cast<size_t>(std::stoul(text));
+        }
+    }
+    const std::string loading = LoadRefusal();
+    if (!loading.empty()) return Refuse(loading);
+
+    const BundleLoader& loader = *mSeams.loader;
+    DescriptionInput in;
+    in.bundleId = loader.LoadedBundleId();
+    in.terrainSource = loader.TerrainSource();
+    const struct { const char* name; const std::string& path; PackKind kind; bool isPack; } parts[] = {
+        { "weather", loader.Loaded().weather, PackKind::Weather, true },
+        { "ecology", loader.Loaded().ecology, PackKind::Ecology, true },
+        { "hydro", loader.Loaded().hydro, PackKind::Hydro, true },
+        { "startState", loader.Loaded().startState, PackKind::Weather, false } };
+    for (const auto& p : parts)
+    {
+        PartInput part;
+        part.name = p.name;
+        part.path = p.path;
+        part.applied = !p.path.empty();   // the loader only records parts it applied
+        part.stale = mSeams.isStale ? mSeams.isStale(p.name) : false;
+        if (p.isPack && !p.path.empty())
+        {
+            std::string text;
+            Json::Reader reader;
+            if (!mSeams.files->Read(p.path, text) || !reader.parse(text, part.pack) || !part.pack.isObject())
+            {
+                part.pack = Json::Value();
+                Log(BundleLogLevel::Warning, std::string("describe: cannot read pack '") + p.path + "' for " + p.name + ": clamped and dropped values unknown");
+            }
+            std::string error;
+            if (!mSeams.packs->Capture(p.kind, part.live, error))
+            {
+                part.live = Json::Value();
+                Log(BundleLogLevel::Warning, std::string("describe: no live values for ") + p.name + ": " + error);
+            }
+            if (mSeams.defaultValues && !mSeams.defaultValues(p.name, part.defaults)) part.defaults = Json::Value();
+        }
+        in.parts.push_back(part);
+    }
+
+    const BundleDescription description = BuildBundleDescription(in);
+    Json::Value out;
+    if (!DescriptionPageToJson(description, page, out))
+    {
+        const size_t count = DescriptionPageCount(description);
+        Log(BundleLogLevel::Warning, "describe: page " + std::to_string(page) + " is out of range");
+        return Refuse("page " + std::to_string(page) + " is out of range: " + std::to_string(count) + " page(s), 0-based");
+    }
+    return out;
 }
 
 } // namespace CoW

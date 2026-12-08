@@ -7,6 +7,7 @@
 #include <Modules/HexWorldAssetBundle/SessionHint.h>
 #include <Modules/HexWorldAssetBundle/StartStateManager.h>
 
+#include <DraoiHexWorldAssetBundle/BundleDescription.h>
 #include <DiaCore/Json/external/json/json.h>
 
 #include <functional>
@@ -54,14 +55,18 @@ struct WorldBundleCommandSeams
     std::string bakedFolder = BakedWorldFolder();
     std::function<std::string()> stageName;                 // current stage, for the session hint
     std::function<bool(const char* part)> isStale;          // optional: "weather" | "ecology" | "hydro" | "startState"
+    // Optional, for cow.world.bundle.describe: the sidecar defaults of a pack part ("weather" | "ecology" | "hydro") as a
+    // flat or nested object of key to default value (ParameterFile::ToJson(Full) of a fresh load). False = unknown, then
+    // override rows carry a null default and a pack key missing from the live values is not reported as dropped.
+    std::function<bool(const char* part, Json::Value& defaults)> defaultValues;
     BundleLogSink log;
 };
 
 // The `cow.world.*` DiaAPI JSON commands. Plain class: registers into the global DiaAPI command registry, holds only
 // references to the managers it drives. Arguments are read by name from the params object, or by position from an
 // `args` array (or a bare array), so console use maps onto the same list. Refusals return {"error": reason}, which the
-// registry wraps as {"success":false,"error":reason}. `cow.world.bundle.describe` is deliberately not registered
-// (plan row 7 is gated).
+// registry wraps as {"success":false,"error":reason}. `cow.world.bundle.describe [page]` is read-only and paginated
+// (BundleDescription from the Draoi library; 0-based pages of kDescribeRowsPerPage override rows).
 class WorldBundleCommands
 {
 public:
@@ -87,6 +92,7 @@ private:
     Json::Value StartStateClear(const Json::Value& params);
     Json::Value TerrainList(const Json::Value& params);
     Json::Value TerrainLoad(const Json::Value& params);
+    Json::Value BundleDescribe(const Json::Value& params);
     // Save commands (SaveCommands.cpp).
     Json::Value PackSaveAs(const Json::Value& params);
     Json::Value TerrainBake(const Json::Value& params);
