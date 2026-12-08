@@ -433,3 +433,146 @@ TEST_F(DiaBgfx3D_PostProcessStackTest, EntityViewDrawsOverTheCompositeAndComposi
     dst.Destroy();
     scene.Destroy();
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Feature D task 2: tilt-shift (AC 2).
+// ---------------------------------------------------------------------------------------------------------
+namespace
+{
+    constexpr uint16_t kTiltW = 16;
+    constexpr uint16_t kTiltH = 64;
+}
+
+class DiaBgfx3D_TiltShiftTest : public DiaBgfx3D_PostProcessStackTest
+{
+protected:
+    static CompositeParams TiltParams()
+    {
+        CompositeParams p;
+        p.tilt.strength = 1.0f;
+        p.tilt.focusY = 0.5f;
+        p.tilt.bandHalfWidth = 0.1f;
+        p.tilt.maxBlurPx = 7.0f;
+        return p;
+    }
+
+    // Black scene with a one-pixel-high white line across row `row` (row < 0: no line).
+    void FillLine(RenderTarget& rt, int row)
+    {
+        BindView(kFillViewA, rt);
+        BindView(kFillViewB, rt);
+        ClearRect(kFillViewA, 0, 0, rt.Width(), rt.Height(), 0x000000FF);
+        if (row >= 0)
+            ClearRect(kFillViewB, 0, static_cast<uint16_t>(row), rt.Width(), 1, 0xFFFFFFFF);
+        bgfx::frame();
+    }
+
+    std::vector<uint8_t> Run(RenderTarget& scene, RenderTarget& dst, const ViewportRect& rect)
+    {
+        ClearToMagenta(dst);
+        BindView(kPostCompositeViewId, dst);
+        mStack.Draw(mCamera, scene, rect, 0.0f);
+        bgfx::frame();
+        return Read(dst);
+    }
+
+    // Peak red of the output row that held the line, blurred over the full rect.
+    int PeakAfterBlur(RenderTarget& scene, RenderTarget& dst, int lineRow)
+    {
+        FillLine(scene, lineRow);
+        const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kTiltW, kTiltH });
+        return PixelAt(d, kTiltW, 8, static_cast<uint16_t>(lineRow)).r;
+    }
+};
+
+TEST_F(DiaBgfx3D_TiltShiftTest, BandPixelsAreUnchangedAndFarPixelsBlur)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    mStack.SetComposite(TiltParams());
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kTiltW, kTiltH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kTiltW, kTiltH)));
+
+    // Line inside the band (focusY 0.5, half-width 0.1 -> rows ~26..38): it and its neighbours stay exact.
+    FillLine(scene, 32);
+    const std::vector<uint8_t> s = Read(scene);
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kTiltW, kTiltH });
+    for (uint16_t y = 26; y <= 37; ++y)
+        for (uint16_t x = 0; x < kTiltW; ++x)
+            EXPECT_TRUE(Near(PixelAt(s, kTiltW, x, y), PixelAt(d, kTiltW, x, y), 1)) << x << "," << y;
+
+    // A line far from the band no longer reaches full intensity and spreads to its neighbours.
+    FillLine(scene, 6);
+    const std::vector<uint8_t> f = Run(scene, dst, ViewportRect{ 0, 0, kTiltW, kTiltH });
+    EXPECT_LT(PixelAt(f, kTiltW, 8, 6).r, 200);
+    EXPECT_GT(PixelAt(f, kTiltW, 8, 8).r, 0);
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+TEST_F(DiaBgfx3D_TiltShiftTest, LineFadesWithDistanceFromTheBandAndIsBoundedByMaxBlur)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    mStack.SetComposite(TiltParams());
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(kTiltW, kTiltH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(kTiltW, kTiltH)));
+
+    // Above the band, then mirrored below it: blur (and so fade) grows with distance.
+    const int above[4] = { 22, 16, 10, 4 };
+    const int below[4] = { 41, 47, 53, 59 };
+    int prevA = 256, prevB = 256;
+    for (int i = 0; i < 4; ++i)
+    {
+        const int a = PeakAfterBlur(scene, dst, above[i]);
+        const int b = PeakAfterBlur(scene, dst, below[i]);
+        EXPECT_LE(a, prevA) << "above row " << above[i];
+        EXPECT_LE(b, prevB) << "below row " << below[i];
+        prevA = a;
+        prevB = b;
+    }
+    EXPECT_LT(prevA, 120);
+    EXPECT_LT(prevB, 120);
+    EXPECT_GT(prevA, 0);
+
+    // Bounded by maxBlurPx: a line at row 0 (maximum blur) leaves rows beyond 7 px untouched.
+    FillLine(scene, 0);
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 0, 0, kTiltW, kTiltH });
+    for (uint16_t y = 9; y < 20; ++y)
+        EXPECT_LE(PixelAt(d, kTiltW, 8, y).r, 1) << "row " << y;
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}
+
+TEST_F(DiaBgfx3D_TiltShiftTest, BlurNeverSamplesOutsideTheViewportRect)
+{
+    if (!RequireShaders()) return;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    mStack.SetComposite(TiltParams());
+    constexpr uint16_t W = 32;
+    RenderTarget scene, dst;
+    ASSERT_TRUE(scene.Create(MakeDesc(W, kTiltH)));
+    ASSERT_TRUE(dst.Create(MakeDesc(W, kTiltH)));
+
+    // White everywhere except a black rect {16, 8, 16, 48}: any tap outside the rect would lift the black.
+    BindView(kFillViewA, scene);
+    BindView(kFillViewB, scene);
+    ClearRect(kFillViewA, 0, 0, W, kTiltH, 0xFFFFFFFF);
+    ClearRect(kFillViewB, 16, 8, 16, 48, 0x000000FF);
+    bgfx::frame();
+
+    const std::vector<uint8_t> d = Run(scene, dst, ViewportRect{ 16, 8, 16, 48 });
+    for (uint16_t y = 8; y < 56; ++y)
+        for (uint16_t x = 16; x < W; ++x)
+            EXPECT_LE(PixelAt(d, W, x, y).r, 1) << x << "," << y;
+
+    ReleaseView();
+    dst.Destroy();
+    scene.Destroy();
+}

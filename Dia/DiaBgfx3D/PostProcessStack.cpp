@@ -148,6 +148,13 @@ namespace Dia
                 return false;
             }
             mDepthUniformIdx = du.idx;
+            const bgfx::UniformHandle ru = bgfx::createUniform("u_postRect", bgfx::UniformType::Vec4);
+            if (!bgfx::isValid(ru))
+            {
+                Shutdown();
+                return false;
+            }
+            mRectUniformIdx = ru.idx;
             for (uint32_t i = 0; i < kCompositeUniformCount; ++i)
             {
                 const bgfx::UniformHandle cu = bgfx::createUniform(kCompositeUniformNames[i], bgfx::UniformType::Vec4);
@@ -254,6 +261,11 @@ namespace Dia
             du.idx = mDepthUniformIdx;
             bgfx::setUniform(du, depthVec);
 
+            const float rectVec[4] = { u0, t0, u1, t1 }; // viewport rect in scene uv: tilt-shift clamps its taps to it
+            bgfx::UniformHandle ru;
+            ru.idx = mRectUniformIdx;
+            bgfx::setUniform(ru, rectVec);
+
             float packed[kCompositeUniformCount][4];
             PackCompositeUniforms(mParams, timeSeconds, W, H, packed);
             for (uint32_t i = 0; i < kCompositeUniformCount; ++i)
@@ -295,6 +307,13 @@ namespace Dia
                 du.idx = mDepthUniformIdx;
                 bgfx::destroy(du);
                 mDepthUniformIdx = UINT16_MAX;
+            }
+            if (mRectUniformIdx != UINT16_MAX)
+            {
+                bgfx::UniformHandle ru;
+                ru.idx = mRectUniformIdx;
+                bgfx::destroy(ru);
+                mRectUniformIdx = UINT16_MAX;
             }
             for (uint16_t& idx : mCompositeUniformIdx)
             {

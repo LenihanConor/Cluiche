@@ -177,6 +177,7 @@ namespace Dia
             uint16_t mSamplerIdx[3] = { UINT16_MAX, UINT16_MAX, UINT16_MAX };
             uint16_t mParamsUniformIdx = UINT16_MAX;
             uint16_t mDepthUniformIdx = UINT16_MAX;
+            uint16_t mRectUniformIdx = UINT16_MAX;
             uint16_t mCompositeUniformIdx[kCompositeUniformCount] = { UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX,
                                                                    UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX };
             CompositeParams mParams;

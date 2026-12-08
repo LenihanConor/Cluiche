@@ -8,6 +8,8 @@
 // Uniforms (all vec4, set per draw by PostProcessStack::Draw from the clamped CompositeParams):
 //   u_depthParams    = (near, far, ortho 0/1, homogeneousDepth 0/1)
 //   u_postParams     = (exposure, 0, 0, 0)
+//   u_postRect       = viewport rect in scene uv (u0, v0, u1, v1); v0 is the top row. Set per draw, not in the
+//                      CompositeParams block. Effects that sample neighbours clamp to it.
 //   u_postTilt       = (strength, focusY, bandHalfWidth, maxBlurPx)
 //   u_postHaze       = (strength, startDistance, scaleDistance, maxBlend)
 //   u_postHazeColour = RGBA 0..1
@@ -23,6 +25,7 @@ SAMPLER2D(s_prev, 2);
 
 uniform vec4 u_depthParams;
 uniform vec4 u_postParams;
+uniform vec4 u_postRect;
 uniform vec4 u_postTilt;
 uniform vec4 u_postHaze;
 uniform vec4 u_postHazeColour;
