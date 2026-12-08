@@ -68,7 +68,7 @@ def _update_plan_header(plan_path: Path) -> None:
     # consume trailing whitespace, so any "... — <notes>" suffix on the same line
     # keeps its separating space instead of being glued to the new status word.
     text = re.sub(
-        r"(\*\*Status:\*\*\s*)(\w+(?:\s+\w+)*)",
+        r"(\*\*Status:\*\*[ \t]*)(\w+(?:[ \t]+\w+)*)",
         r"\1Done",
         text,
         count=1,

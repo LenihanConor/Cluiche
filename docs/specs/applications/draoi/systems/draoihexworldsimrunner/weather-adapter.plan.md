@@ -1,7 +1,9 @@
 # Plan: DraoiHexWorldSimRunner Weather Adapter and SLOW_ Hook (Feature 4)
 
 **Spec:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/weather-adapter.md
-**Status:** Done `Draoi/DraoiHexWorldSimRunner/`: `Adapters/Weather/WeatherLayerIds.h`, `WeatherSetup.h/.cpp`, `WeatherWorldView.h`, `WeatherAdapter.h/.cpp`, `Testing/WeatherStubWorldSource.h`, `Testing/SlowVerdictHelper.h/.cpp`. Rows run in order (shared vcxproj and `DraoiTests` wiring). Nothing is committed by this session; the user commits. WeatherTestbed Feature 3 (the `SLOW_WeatherTestbedVerdict` CoW test, check and plan wiring) is NOT built here.
+**Status:** Done
+
+Adds to `Draoi/DraoiHexWorldSimRunner/`: `Adapters/Weather/WeatherLayerIds.h`, `WeatherSetup.h/.cpp`, `WeatherWorldView.h`, `WeatherAdapter.h/.cpp`, `Testing/WeatherStubWorldSource.h`, `Testing/SlowVerdictHelper.h/.cpp`. Rows run in order (shared vcxproj and `DraoiTests` wiring). Nothing is committed by this session; the user commits. WeatherTestbed Feature 3 (the `SLOW_WeatherTestbedVerdict` CoW test, check and plan wiring) is NOT built here.
 
 ## Implementation Patterns
 
