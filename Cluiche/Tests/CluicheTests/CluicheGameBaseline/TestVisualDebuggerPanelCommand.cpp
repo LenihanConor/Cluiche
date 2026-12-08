@@ -8,8 +8,12 @@
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
+#include <DiaVisualDebugger/Console/DomainStateSnapshot.h>
+#include <DiaVisualDebugger/Console/DomainStateQuery.h>
+#include <DiaVisualDebugger/Domain/ToolDescriptor.h>
 #include <DiaObservation/Perf/LatencyProbe.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -227,6 +231,63 @@ TEST_F(PanelCommandFixture, SetToolRefResolverAcceptsNullAndCustom)
 {
 	vd.SetToolRefResolver(nullptr);   // null selects the permissive default
 	EXPECT_NE(nullptr, vd.GetSectionRegistry().Find(StringCRC("build")));
+}
+
+namespace
+{
+	class RejectIds : public Dia::VisualDebugger::IToolRefResolver
+	{
+	public:
+		explicit RejectIds(StringCRC dead) : mDead(dead) {}
+		bool IsResolved(Dia::VisualDebugger::ToolRefKind, StringCRC id) const override { return !(id == mDead); }
+	private:
+		StringCRC mDead;
+	};
+
+	// Packs exactly as the publisher does and returns the descriptor for "tooltest".
+	Json::Value PackedDescriptor(TestableVisualDebugger& vd)
+	{
+		auto snap = std::make_unique<Dia::VisualDebugger::Console::DomainStateSnapshot>();
+		Dia::VisualDebugger::Console::PackDomainStates(vd.GetDomainRegistry(), nullptr, 1, *snap,
+			Dia::VisualDebugger::Console::kMaxSnapshotBytes, nullptr, nullptr, &vd.GetSectionRegistry(), &vd.GetPublishedToolRefResolver());
+		const char* data = nullptr; uint32_t bytes = 0;
+		EXPECT_TRUE(Dia::VisualDebugger::Console::ReadSnapshotSections(*snap, data, bytes));
+		Json::Value block; Json::Reader reader;
+		EXPECT_TRUE(reader.parse(data, data + bytes, block));
+		for (const Json::Value& d : block["descriptors"])
+			if (d["systemName"].asString() == "tooltest") return d;
+		return Json::Value();
+	}
+}
+
+TEST_F(PanelCommandFixture, CustomToolRefResolverReachesPackedDescriptorUnresolved)
+{
+	RecordingSection section("tooltest");
+	vd.GetSectionRegistry().Register(section);
+	Dia::VisualDebugger::ToolDescriptor desc;
+	desc.system = StringCRC("tooltest");
+	desc.commands.push_back({ StringCRC("good.cmd"), "Good" });
+	desc.commands.push_back({ StringCRC("dead.cmd"), "Dead" });
+	ASSERT_TRUE(vd.GetSectionRegistry().RegisterDescriptor(desc));
+
+	// Default (permissive): nothing unresolved.
+	Json::Value d = PackedDescriptor(vd);
+	ASSERT_TRUE(d.isObject());
+	EXPECT_EQ(0u, d["unresolved"].size());
+
+	// Custom resolver takes effect at once (no republish) and lands in the packed descriptor.
+	RejectIds custom(StringCRC("dead.cmd"));
+	vd.SetToolRefResolver(&custom);
+	d = PackedDescriptor(vd);
+	ASSERT_EQ(1u, d["unresolved"].size());
+	EXPECT_EQ("Dead", d["unresolved"][0]["label"].asString());
+	EXPECT_EQ(1u, d["commands"].size());
+
+	// Null restores the permissive default.
+	vd.SetToolRefResolver(nullptr);
+	d = PackedDescriptor(vd);
+	EXPECT_EQ(0u, d["unresolved"].size());
+	vd.GetSectionRegistry().Unregister(StringCRC("tooltest"));
 }
 
 #ifdef _DEBUG

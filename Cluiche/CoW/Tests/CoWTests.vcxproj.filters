@@ -1261,5 +1261,8 @@
     <ClCompile Include="DebugSections\TestViewerSection.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="DebugSections\TestCowDebugSectionOwners.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

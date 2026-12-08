@@ -73,6 +73,8 @@ public:
     // Resolver used when packing tool descriptors; null restores the permissive default. Borrowed; applies at once
     // (the publisher holds a forwarding resolver).
     void SetToolRefResolver(const Dia::VisualDebugger::IToolRefResolver* resolver);
+    // The resolver the snapshot publisher packs descriptors with (forwards to the active one).
+    const Dia::VisualDebugger::IToolRefResolver& GetPublishedToolRefResolver() const { return mResolverForward; }
 
     // Called from Render PU (panel JS callback) — thread-safe
     // Returns false when the queue is full (command dropped).

@@ -14,6 +14,8 @@
 #include <DiaStreams/FrameStreamStore.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaVisualDebugger/Domain/ISection.h>
+#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaObservation/Metric/Counter.h>
 #include <DiaObservation/Metric/Gauge.h>
@@ -74,12 +76,34 @@ namespace
 			lastCount = s.domainCount;
 			lastFlags = s.flags;
 			lastJson.assign(s.json, s.jsonBytes);
+			lastSectionsBytes = s.sectionsBytes;
+			lastSections.assign(s.json + s.sectionsOffset, s.sectionsBytes);
 		}
 		uint32_t writes = 0;
 		uint64_t lastFrame = 0;
 		uint32_t lastCount = 0;
 		uint32_t lastFlags = 0;
 		std::string lastJson;
+		uint32_t lastSectionsBytes = 0;
+		std::string lastSections;
+	};
+
+	class PubFakeSection : public ISection
+	{
+	public:
+		explicit PubFakeSection(const char* id) : mId(id) {}
+		StringCRC GetId() const override { return mId; }
+		const char* GetDisplayName() const override { return "Pub Section"; }
+		void GetJSONState(Json::Value&) override {}
+		void OnCommand(StringCRC, const Json::Value&) override {}
+	private:
+		const char* mId;
+	};
+
+	class PubAllResolved : public IToolRefResolver
+	{
+	public:
+		bool IsResolved(ToolRefKind, StringCRC) const override { return true; }
 	};
 
 	uint64_t CounterValue(const char* name)
@@ -584,6 +608,67 @@ TEST_F(PublisherTest, SkipPredicateIsForwardedAndCanBeCleared)
 	gPausedCrc = StringCRC("pub.skip.a").Value();
 	pub.Update(3);
 	EXPECT_EQ(2u, sink.lastCount);
+}
+
+// Shared debug sections AC 13: sections ride the published snapshot; a dropped block counts as truncated.
+TEST_F(PublisherTest, SectionsPackedIntoPublishedSnapshot)
+{
+	ThreadDomain a("pub.sec.a", "SecA");
+	registry.Register(a);
+	DebugSectionRegistry sections;
+	PubFakeSection world("world");
+	sections.Register(world);
+	PubAllResolved resolver;
+	DomainStateSnapshotPublisher pub(registry, sink, nullptr, &FakeNow, kMaxSnapshotBytes, &sections, &resolver);
+	pub.Arm(5000);
+	pub.Update(1);
+	EXPECT_EQ(1u, sink.lastCount);
+	EXPECT_GT(sink.lastSectionsBytes, 0u);
+	EXPECT_NE(std::string::npos, sink.lastSections.find("\"world\""));
+	EXPECT_EQ(0u, sink.lastFlags);
+	EXPECT_EQ(0u, pub.TruncatedCount());
+}
+
+TEST_F(PublisherTest, SectionsNeedBothRegistryAndResolver)
+{
+	ThreadDomain a("pub.sec.a", "SecA");
+	registry.Register(a);
+	DebugSectionRegistry sections;
+	PubFakeSection world("world");
+	sections.Register(world);
+	PubAllResolved resolver;
+	DomainStateSnapshotPublisher noResolver(registry, sink, nullptr, &FakeNow, kMaxSnapshotBytes, &sections, nullptr);
+	noResolver.Arm(5000);
+	noResolver.Update(1);
+	EXPECT_EQ(0u, sink.lastSectionsBytes);
+	DomainStateSnapshotPublisher noSections(registry, sink, nullptr, &FakeNow, kMaxSnapshotBytes, nullptr, &resolver);
+	noSections.Arm(5000);
+	noSections.Update(1);
+	EXPECT_EQ(0u, sink.lastSectionsBytes);
+	EXPECT_EQ(0u, noResolver.TruncatedCount());
+}
+
+TEST_F(PublisherTest, DroppedSectionsBlockCountsTowardTruncatedAndSetsFlag)
+{
+	ThreadDomain a("pub.sec.a", "SecA");
+	registry.Register(a);
+	DebugSectionRegistry sections;
+	PubFakeSection world("world");
+	sections.Register(world);
+	ASSERT_TRUE(sections.Contribute(StringCRC("world"), SectionContribution{ StringCRC("o"), ContributionKind::kOverlay, StringCRC("ov"), std::string(3000, 'L') }));
+	PubAllResolved resolver;
+	DomainStateSnapshotPublisher pub(registry, sink, nullptr, &FakeNow, 1000, &sections, &resolver);
+	const uint64_t before = CounterValue("dia.debugvisualiser.domain_snapshot.truncated");
+	pub.Arm(60000);
+	pub.Update(1);
+	EXPECT_EQ(1u, pub.TruncatedCount());
+	EXPECT_EQ(1u, CounterValue("dia.debugvisualiser.domain_snapshot.truncated") - before);
+	EXPECT_EQ(1u, pub.WarningCount());
+	EXPECT_NE(0u, sink.lastFlags & kSnapshotFlagSectionsDropped);
+	EXPECT_NE(0u, sink.lastFlags & kSnapshotFlagTruncated);
+	EXPECT_EQ(0u, sink.lastSectionsBytes);
+	EXPECT_EQ(1u, sink.lastCount);	// the domain itself still published
+	EXPECT_EQ(1u, sink.writes);
 }
 
 #endif // DIA_DEBUG

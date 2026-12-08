@@ -557,6 +557,7 @@
     <ClCompile Include="DebugSections\TestWorldGenTimingContributor.cpp" />
     <ClCompile Include="..\Modules\DebugSections\ViewerSection.cpp" />
     <ClCompile Include="DebugSections\TestViewerSection.cpp" />
+    <ClCompile Include="DebugSections\TestCowDebugSectionOwners.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
