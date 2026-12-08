@@ -35,4 +35,20 @@ Out (user, 2026-12-08): the card (old rows 14a, 15, 18) and row 35; performance 
 
 ## Proof results
 
-Filled in at task 4.
+Run 2026-12-08, Debug, over the **hand-built stub worlds** (`coast_range` 40x24 and `dry_interior` 48x24, both the Draoi coast-and-ridge test terrain), shipped sidecar, shipped presets, no baseline recorded. Verdict **HardFail**. 31 checks: 23 Pass, 3 Hard Fail, 3 MagnitudeMiss warnings (after the fix below). These are findings; nothing was tuned.
+
+| Check | State | Detail | Reopen |
+|---|---|---|---|
+| t3.centre_moves | Fail | storm gone in the first week after release (0 weeks tracked) | A4 §2 |
+| t3.wind_converges | Fail | storm gone in every week after release (release week 3) | A4 §2 |
+| t4.melt_crossing | Fail | mountain temperature peaks at 0.1496, just under the 0.15 melt threshold | A4 §3 |
+| t5.snow_falls_spring | Fail | mountain snow 0.0880 at week 65 vs 0.0808 at week 52 | A4 §7 |
+| t5.flood_follows_melt | Fail | peak week 57, snow 0.0843 not below week 52's 0.0808 | A4 §7 |
+| t1.ocean_moisture, t1.coast_moisture, t3.travel_5_cells | MagnitudeMiss (warn) | ocean 0.72 vs 0.8, coast 0.38 vs 0.6, travel 0 vs 5 cells | |
+
+(Five hard fails listed; the first run before the fix showed T3 Pending, the T3 row above is after it.) Not a verdict on the real curated worlds: they need baked bundles (DraoiHexWorldAssetBundle) and the stub terrain is flat in latitude bands. Decision for the user: whether to treat the stub run as the baseline for tuning, or wait for the bundles.
+
+**Fixed on the way:** the weather adapter reports `stormReleaseWeek` in committed sim weeks (spin-up end + hold) but the trace holds published weeks only, so all five Test 3 checks were Pending. `WeatherTestbedTrace.cpp` now converts to a trace week (commit after b607255b2).
+
+**Report:** `out/CoW/weather_testbed/report_weather_testbed.json` (under the CoWTests working directory) and the archive copy.
+**Draoi edit with approval:** `kMaxRunFeeds` 12 to 24 (R1 feeds 18 checks).
