@@ -7,6 +7,8 @@
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <bgfx/bgfx.h>
 
 #include <cmath>
@@ -23,6 +25,15 @@ namespace Dia
             if (!(fx >= 0.0f) || !(fy >= 0.0f)) return 0.0f;     // also rejects NaN
             if (fx >= static_cast<float>(width) || fy >= static_cast<float>(height)) return 0.0f;
             return values[static_cast<uint32_t>(fy) * width + static_cast<uint32_t>(fx)];
+        }
+
+        void PublishAmbientParticlesMetrics(Dia::Observation::Metric::Gauge* live, Dia::Observation::Metric::Gauge* spawnedPerStep,
+                                           Dia::Observation::Metric::Gauge* spawnTruncated,
+                                           uint32_t liveCount, uint32_t lastStepSpawned, uint64_t truncatedTotal)
+        {
+            if (live != nullptr) live->Set(static_cast<double>(liveCount));
+            if (spawnedPerStep != nullptr) spawnedPerStep->Set(static_cast<double>(lastStepSpawned));
+            if (spawnTruncated != nullptr) spawnTruncated->Set(static_cast<double>(truncatedTotal));
         }
 
         AmbientParticles::AmbientParticles()
@@ -95,7 +106,15 @@ namespace Dia
 
         void AmbientParticles::Update(float dtSeconds)
         {
-            if (!(dtSeconds > 0.0f)) return;
+            DIA_PROFILE_SCOPE("AmbientParticles.Update", Dia::Observation::Profile::Category::kDiaGraphics);
+
+            mLastStepSpawned = 0;   // reset per Update (even if no steps run)
+            if (!(dtSeconds > 0.0f))
+            {
+                PublishAmbientParticlesMetrics(mMetricLive, mMetricSpawnedPerStep, mMetricSpawnTruncated,
+                                             0, 0, 0);
+                return;
+            }
             mAccumulator += dtSeconds;
             uint32_t steps = 0;
             while (mAccumulator >= kStepSeconds && steps < kMaxStepsPerUpdate)
@@ -109,20 +128,35 @@ namespace Dia
                 // Over the cap: drop the whole steps we could not run, keep the fraction.
                 mAccumulator -= kStepSeconds * static_cast<float>(static_cast<uint32_t>(mAccumulator / kStepSeconds));
             }
+
+            // Publish metrics at the end of Update
+            uint32_t totalLive = 0;
+            uint64_t totalTruncated = 0;
+            for (uint32_t i = 0; i < kMaxKinds; ++i)
+            {
+                totalLive += mKinds[i].live;
+                totalTruncated += mKinds[i].truncated;
+            }
+            PublishAmbientParticlesMetrics(mMetricLive, mMetricSpawnedPerStep, mMetricSpawnTruncated,
+                                         totalLive, mLastStepSpawned, totalTruncated);
         }
 
         void AmbientParticles::StepOnce()
         {
             ++mStepCount;
+            uint32_t spawnedThisStep = 0;
             for (uint32_t i = 0; i < kMaxKinds; ++i)
             {
                 if (!mKinds[i].configured) continue;
-                SpawnStep(mKinds[i]);
+                const uint32_t liveBefore = mKinds[i].live;
+                SpawnStep(mKinds[i], i);
+                spawnedThisStep += (mKinds[i].live - liveBefore);
                 AdvanceStep(mKinds[i]);
             }
+            mLastStepSpawned = spawnedThisStep;
         }
 
-        void AmbientParticles::SpawnStep(Kind& kind)
+        void AmbientParticles::SpawnStep(Kind& kind, uint32_t kindId)
         {
             const DensityField& d = kind.density;
             if (d.values == nullptr || d.width == 0 || d.height == 0 || d.cellW <= 0.0f || d.cellH <= 0.0f) return;
@@ -151,6 +185,13 @@ namespace Dia
             if (NextUnitFloat() < frac) ++count;
             if (count > prm.spawnPerStep)
             {
+                // Log truncation once per kind
+                if (!(mTruncationWarnedMask & (1u << kindId)))
+                {
+                    DIA_LOG_WARNING("BGFX", "AmbientParticles::SpawnStep: kind %u spawn truncated (expected %u, capped at %u)",
+                                   kindId, static_cast<uint32_t>(count), prm.spawnPerStep);
+                    mTruncationWarnedMask |= (1u << kindId);
+                }
                 kind.truncated += count - prm.spawnPerStep;
                 count = prm.spawnPerStep;
             }

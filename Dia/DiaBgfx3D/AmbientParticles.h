@@ -12,6 +12,8 @@
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
 
+namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
+
 namespace Dia
 {
     namespace Bgfx3D
@@ -115,6 +117,11 @@ namespace Dia
         // Translucent semantics: depth test, no depth write, alpha blend.
         ParticleDrawState ParticleLayerState();
 
+        // Writes particle metrics to gauges (each may be null). Pure CPU, unit tested.
+        void PublishAmbientParticlesMetrics(Dia::Observation::Metric::Gauge* live, Dia::Observation::Metric::Gauge* spawnedPerStep,
+                                           Dia::Observation::Metric::Gauge* spawnTruncated,
+                                           uint32_t liveCount, uint32_t lastStepSpawned, uint64_t truncatedTotal);
+
         // The vec4 uniforms of vs_particle.sc / fs_particle.sc.
         struct ParticleUniformBlock
         {
@@ -206,6 +213,19 @@ namespace Dia
             // Particles culled by the last Draw (all kinds), or by the last BuildInstances call.
             uint32_t LastCulledCount() const { return mLastCulled; }
 
+            // Observability (AC 12): gauges bgfx.particles_live (total live particles),
+            // bgfx.particles_spawned_per_step (particles spawned in last step), and
+            // bgfx.particles_spawn_truncated (cumulative candidates dropped by spawnPerStep cap).
+            // The application registers them and passes them in (same pattern as SpriteInstanceRenderer);
+            // null disables a gauge. Update publishes after every call.
+            void SetMetrics(Dia::Observation::Metric::Gauge* live, Dia::Observation::Metric::Gauge* spawnedPerStep,
+                           Dia::Observation::Metric::Gauge* spawnTruncated)
+            {
+                mMetricLive = live;
+                mMetricSpawnedPerStep = spawnedPerStep;
+                mMetricSpawnTruncated = spawnTruncated;
+            }
+
         private:
             struct Particle
             {
@@ -227,7 +247,7 @@ namespace Dia
             };
 
             void StepOnce();
-            void SpawnStep(Kind& kind);     // task 2
+            void SpawnStep(Kind& kind, uint32_t kindId);     // task 2
             void AdvanceStep(Kind& kind);   // task 3
             uint32_t NextRandom();
             float NextUnitFloat();   // [0,1)
@@ -251,6 +271,11 @@ namespace Dia
             uint32_t mRng = 1;
             float mAccumulator = 0.0f;
             uint64_t mStepCount = 0;
+            uint32_t mLastStepSpawned = 0;                  // particles spawned in last step
+            Dia::Observation::Metric::Gauge* mMetricLive = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricSpawnedPerStep = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricSpawnTruncated = nullptr;
+            uint8_t mTruncationWarnedMask = 0;             // per-kind one-time warn on spawn truncation
         };
     }
 }

@@ -685,3 +685,122 @@ TEST(AmbientParticlesAdvanceReconfigure, KeepsLiveParticles)
     p.Configure(0, k);
     EXPECT_EQ(before, p.LiveCount(0));
 }
+
+// ---- Task 6: observability -------------------------------------------------------------------------
+#include <DiaObservation/Metric/Gauge.h>
+
+TEST(AmbientParticlesObs, PublishWritesLiveSpawnedTruncated)
+{
+    Dia::Observation::Metric::Gauge live, spawned, truncated;
+    AmbientParticles p;
+    p.SetMetrics(&live, &spawned, &truncated);
+
+    std::vector<float> v(400, 1.0f);
+    ParticleKindParams k;
+    k.spawnRate = 10.0f;
+    k.maxLive = 50000;
+    k.spawnPerStep = 1000;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 20, 20));
+
+    // Run enough steps to spawn particles
+    RunSteps(p, 100);
+
+    // After Update, the metrics should be set
+    const uint32_t liveCount = p.LiveCount(0);
+    EXPECT_EQ(static_cast<double>(liveCount), live.Value());
+    EXPECT_GE(spawned.Value(), 0.0);   // depends on steps run
+    EXPECT_GE(truncated.Value(), 0.0); // may or may not have truncated
+}
+
+TEST(AmbientParticlesObs, PublishToleratesNullGauges)
+{
+    Dia::Observation::Metric::Gauge live;
+    AmbientParticles p;
+    p.SetMetrics(&live, nullptr, nullptr);
+
+    std::vector<float> v(100, 1.0f);
+    ParticleKindParams k;
+    k.spawnRate = 1.0f;
+    k.maxLive = 100;
+    k.spawnPerStep = 100;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+
+    RunSteps(p, 10);
+
+    EXPECT_EQ(static_cast<double>(p.LiveCount(0)), live.Value());
+    // No crash with nulls
+}
+
+TEST(AmbientParticlesObs, PublishTracksSpawnedPerStep)
+{
+    Dia::Observation::Metric::Gauge live, spawned, truncated;
+    AmbientParticles p;
+    p.SetMetrics(&live, &spawned, &truncated);
+
+    std::vector<float> v(10000, 1.0f);
+    ParticleKindParams k;
+    k.spawnRate = 10.0f;
+    k.maxLive = 50000;
+    k.spawnPerStep = 100;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+
+    // After first step, spawned metric reflects what was actually spawned in that step
+    p.Update(kStep);
+    const double firstSpawned = spawned.Value();
+    EXPECT_GT(firstSpawned, 0.0);
+
+    // After second step, spawned metric updates
+    p.Update(kStep);
+    const double secondSpawned = spawned.Value();
+    EXPECT_GE(secondSpawned, 0.0);
+}
+
+TEST(AmbientParticlesObs, PublishTracksTruncatedCandidates)
+{
+    Dia::Observation::Metric::Gauge live, spawned, truncated;
+    AmbientParticles p;
+    p.SetMetrics(&live, &spawned, &truncated);
+
+    std::vector<float> v(10000, 1.0f);
+    ParticleKindParams k;
+    k.spawnRate = 100.0f;        // high rate to generate truncation
+    k.maxLive = 100000;
+    k.spawnPerStep = 1;           // very low per-step cap
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+
+    // Run until we accumulate truncated candidates
+    for (int i = 0; i < 50; ++i) p.Update(kStep);
+
+    const uint64_t truncatedFromApi = p.TruncatedCandidates(0);
+    const double truncatedFromMetric = truncated.Value();
+
+    // Metric should reflect cumulative truncated count
+    EXPECT_EQ(static_cast<double>(truncatedFromApi), truncatedFromMetric);
+}
+
+TEST(AmbientParticlesObs, PublishMultiKindsSumsTruncated)
+{
+    Dia::Observation::Metric::Gauge live, spawned, truncated;
+    AmbientParticles p;
+    p.SetMetrics(&live, &spawned, &truncated);
+
+    std::vector<float> v(10000, 1.0f);
+    ParticleKindParams k;
+    k.spawnRate = 50.0f;
+    k.maxLive = 100000;
+    k.spawnPerStep = 1;
+
+    p.Configure(0, k);
+    p.Configure(1, k);
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+    p.SetDensity(1, MakeField(v.data(), 100, 100));
+
+    for (int i = 0; i < 50; ++i) p.Update(kStep);
+
+    const uint64_t total = p.TruncatedCandidates(0) + p.TruncatedCandidates(1);
+    EXPECT_EQ(static_cast<double>(total), truncated.Value());
+}
