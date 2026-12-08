@@ -3,7 +3,7 @@
 **Parent:** @docs/specs/applications/dia/systems/diadebugdomain/diadebugdomain.md
 **Research:** @docs/research/tool_tiers_hexworld_worldsim/summary.md (contract: @docs/research/tool_tiers_hexworld_worldsim/audit.md)
 **Mockup:** @docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html (visual gate for the in-game rendering; approved by the user 2026-12-08)
-**Status:** `Approved`
+**Status:** `Done`
 **Plan:** @docs/specs/applications/dia/systems/diadebugdomain/debug-section-registry.plan.md
 
 ## Summary

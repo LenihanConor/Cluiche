@@ -1,7 +1,7 @@
 # Implementation Plan: Debug Section Registry and Tool Descriptors
 
 **Spec:** @docs/specs/applications/dia/systems/diadebugdomain/debug-section-registry.md
-**Status:** In Progress
+**Status:** Done
 
 ## Rules for every task
 
@@ -36,7 +36,7 @@ Follow the existing neighbours in `Domain/`:
 | 5 | Mockup gate: confirm `mockups/multi-panel-layout-v2.html` is the approved visual and list what `debug-panel.html` must change (shared section strip, card `uses` chips) | visual acceptance by the user | Done | haiku | Mockup `multi-panel-layout-v2` approved by the user 2026-12-08; recorded in the spec. Remaining: list the debug-panel.html changes when task 6 starts |
 | 6 | `DiaDebugPanel` integration: panel module owns the registry, pushes `sections` JSON, `debug-panel.html` draws each section once and renders cards from descriptors, section commands route to `ISection::OnCommand` | AC 9; `dia run cluichetest` boots; user visual check | Done | sonnet | After 4 and 5. Touches `CluicheGameBaseline`/CluicheTest assets: needs AD-001 sign-off, ask the user before dispatch. JS cannot be run in Ultralight by the agent; AD-001 signed off 2026-12-08. DebugSectionBridge + panel module owns registry + updateSections + CluicheTest debug-panel.html strip/chips; RED 4/12 then GREEN 12/12, headless Chrome 17/17, boot smoke OK. User visual check in Ultralight passed 2026-12-08. CoW debug-panel.html copy needs re-sync |
 | 7 | Exhaustive test pass: gap audit against the 11 ACs, edge tests (empty registry, duplicate, unregister during visit, missing sections, contributor removed, 100+ sections), full Dia-layer run once | AC 11 | Done | sonnet | No mutation checks. Explicit task per standing rule; AC-to-test map done, 20 edge tests added (no bugs found); scoped dia 81/81; full dia layer 15110 ran 0 failed; cluiche bridge 12/12; deps+arch clean |
-| 8 | Observation opportunity scan, implement High findings; `dia docs spec-done`; update the backlog row and the CowTestbedHost / WeatherTestbed row 33 unblock notes | none | Not Started | haiku | Suggestions only for Low findings. Say fix / promote / drop for each remaining gap |
+| 8 | Observation opportunity scan, implement High findings; `dia docs spec-done`; update the backlog row and the CowTestbedHost / WeatherTestbed row 33 unblock notes | none | Done | haiku | Suggestions only for Low findings. Say fix / promote / drop for each remaining gap; Observation scan: no High findings (DIA_LOG_ERROR/WARNING on failure paths, IHealthReporter registered, DIA_TRACE_ZONE on PushSectionsToPanel). Low: payload is built every frame before the identical-check (no DIA_PROFILE_SCOPE/metric); permissive resolver in baseline. Gaps: CoW html re-sync + CoW registrations + real resolvers promoted to backlog row; Low items stay here. Spec Done, backlog row moved to history |
 
 ## Order and parallelism
 
