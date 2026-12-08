@@ -227,6 +227,7 @@
     <ClCompile Include="Hydrology\TestHydrologyInitialise.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyFields.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyPhaseSeed.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyBasinKind.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

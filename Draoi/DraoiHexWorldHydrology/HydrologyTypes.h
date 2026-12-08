@@ -14,6 +14,8 @@ namespace Hydrology {
 
 enum class Passability : uint8_t { Dry, Wet, Fordable, Deep, Frozen };
 enum class RiverState  : uint8_t { Dry, Low, Normal, Flood, Frozen };
+// What a cell is part of among the working basins: a lake footprint, a real dry basin footprint, or neither.
+enum class BasinKind   : uint8_t { None = 0, Lake = 1, Dry = 2 };
 
 // Structure-of-arrays hydrology state, one entry per cell.
 struct HydrologyFields

@@ -49,6 +49,10 @@ public:
     // over the footprint); level, openWater and passability are re-derived. Safe no-op before a successful Initialise.
     void ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer);
 
+    // Pure query over the working basin set: Lake / Dry for a footprint cell of a working lake / non-lake basin, None for
+    // every other cell (including a dropped tiny depression), an out-of-range cell, or before a successful Initialise.
+    BasinKind BasinKindOf(uint32_t cell) const;
+
 private:
     // Builds the effective flow directions (see FlowDirection()).
     void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,

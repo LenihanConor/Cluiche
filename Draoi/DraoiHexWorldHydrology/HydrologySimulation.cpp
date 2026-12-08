@@ -439,6 +439,14 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     return true;
 }
 
+BasinKind HydrologySimulation::BasinKindOf(uint32_t cell) const
+{
+    if (!mInitialised || cell >= mBasinOfCell.Size()) return BasinKind::None;
+    const uint32_t w = mBasinOfCell[cell];
+    if (w >= mWorkingBasins.Size()) return BasinKind::None;
+    return mTerrain.basins[mWorkingBasins[w]].isLake ? BasinKind::Lake : BasinKind::Dry;
+}
+
 void HydrologySimulation::ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer)
 {
     if (!mInitialised) return;
