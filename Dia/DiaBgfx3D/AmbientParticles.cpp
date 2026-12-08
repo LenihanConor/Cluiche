@@ -111,12 +111,77 @@ namespace Dia
             }
         }
 
-        void AmbientParticles::SpawnStep(Kind&) {}
+        void AmbientParticles::SpawnStep(Kind& kind)
+        {
+            const DensityField& d = kind.density;
+            if (d.values == nullptr || d.width == 0 || d.height == 0 || d.cellW <= 0.0f || d.cellH <= 0.0f) return;
+
+            float x0, y0, x1, y1;
+            if (mHasSpawnRect)
+            {
+                x0 = mSpawnRect[0]; y0 = mSpawnRect[1]; x1 = mSpawnRect[2]; y1 = mSpawnRect[3];
+            }
+            else
+            {
+                x0 = d.originX; y0 = d.originY;
+                x1 = x0 + d.cellW * static_cast<float>(d.width);
+                y1 = y0 + d.cellH * static_cast<float>(d.height);
+            }
+            const float w = x1 - x0;
+            const float h = y1 - y0;
+            if (!(w > 0.0f) || !(h > 0.0f)) return;
+
+            const ParticleKindParams& prm = kind.params;
+            const float expected = prm.spawnRate * w * h * kStepSeconds;
+            if (!(expected > 0.0f)) return;
+
+            uint64_t count = static_cast<uint64_t>(expected);
+            const float frac = expected - static_cast<float>(count);
+            if (NextUnitFloat() < frac) ++count;
+            if (count > prm.spawnPerStep)
+            {
+                kind.truncated += count - prm.spawnPerStep;
+                count = prm.spawnPerStep;
+            }
+
+            for (uint64_t i = 0; i < count; ++i)
+            {
+                if (kind.live >= kind.capacity) break;
+                const float x = x0 + NextUnitFloat() * w;
+                const float y = y0 + NextUnitFloat() * h;
+                if (!(NextUnitFloat() < d.Sample(x, y))) continue;
+                const float height = prm.spawnHeight[0] + NextUnitFloat() * (prm.spawnHeight[1] - prm.spawnHeight[0]);
+                const float base = (prm.spawnAbsolute || mGround == nullptr) ? 0.0f : mGround->HeightAt(x, y);
+                Particle& p = kind.pool[kind.live++];
+                p.pos[0] = x; p.pos[1] = y; p.pos[2] = base + height;
+                p.vel[0] = p.vel[1] = p.vel[2] = 0.0f;
+                p.age = 0.0f;
+                p.phase = 0.0f;
+            }
+        }
         void AmbientParticles::AdvanceStep(Kind&) {}
 
         uint32_t AmbientParticles::LiveCount(uint32_t kindId) const
         {
             return kindId < kMaxKinds ? mKinds[kindId].live : 0;
+        }
+
+        bool AmbientParticles::GetLiveParticle(uint32_t kindId, uint32_t index, float outPos[3]) const
+        {
+            if (kindId >= kMaxKinds || index >= mKinds[kindId].live || outPos == nullptr) return false;
+            const Particle& p = mKinds[kindId].pool[index];
+            outPos[0] = p.pos[0]; outPos[1] = p.pos[1]; outPos[2] = p.pos[2];
+            return true;
+        }
+
+        uint64_t AmbientParticles::TruncatedCandidates(uint32_t kindId) const
+        {
+            return kindId < kMaxKinds ? mKinds[kindId].truncated : 0;
+        }
+
+        float AmbientParticles::NextUnitFloat()
+        {
+            return static_cast<float>(NextRandom() >> 8) * (1.0f / 16777216.0f);
         }
 
         bool AmbientParticles::IsConfigured(uint32_t kindId) const

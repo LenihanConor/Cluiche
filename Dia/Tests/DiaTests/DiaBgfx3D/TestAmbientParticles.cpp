@@ -3,6 +3,7 @@
 // budget check here only proves the pool bound holds over the step loop.
 
 #include <gtest/gtest.h>
+#include <vector>
 #include <DiaBgfx3D/AmbientParticles.h>
 
 using namespace Dia::Bgfx3D;
@@ -168,4 +169,233 @@ TEST(AmbientParticlesBudget, LiveNeverExceedsMaxLiveOverManySteps)
         ASSERT_LE(p.LiveCount(0), k.maxLive);
     }
     EXPECT_EQ(10000u, p.StepCount());
+}
+
+// ---- Task 2: spawning -------------------------------------------------------------------------
+namespace
+{
+    struct RampGround : IGroundQuery
+    {
+        float HeightAt(float x, float) const override { return x; }
+    };
+
+    ParticleKindParams SpawnKind(float rate, uint32_t maxLive, uint32_t perStep)
+    {
+        ParticleKindParams k;
+        k.spawnRate = rate;
+        k.maxLive = maxLive;
+        k.spawnPerStep = perStep;
+        return k;
+    }
+
+    DensityField MakeField(const float* v, uint32_t w, uint32_t h, float ox = 0.0f, float oy = 0.0f)
+    {
+        DensityField f;
+        f.values = v; f.width = w; f.height = h;
+        f.originX = ox; f.originY = oy; f.cellW = 1.0f; f.cellH = 1.0f;
+        return f;
+    }
+
+    void RunSteps(AmbientParticles& p, int steps)
+    {
+        for (int i = 0; i < steps; ++i) p.Update(kStep);
+    }
+}
+
+TEST(AmbientParticlesSpawn, LocalDensityKeepsSpawnsInsideSquare)
+{
+    // 20x20 world units, density 1 only in the 10x10 square at [5,15) x [5,15).
+    std::vector<float> v(400, 0.0f);
+    for (uint32_t y = 5; y < 15; ++y)
+        for (uint32_t x = 5; x < 15; ++x) v[y * 20 + x] = 1.0f;
+    AmbientParticles p;
+    p.SetSeed(42);
+    p.Configure(0, SpawnKind(100.0f, 200000, 1000));
+    p.SetDensity(0, MakeField(v.data(), 20, 20));
+    RunSteps(p, 700);
+    ASSERT_GE(p.LiveCount(0), 100000u);
+    for (uint32_t i = 0; i < p.LiveCount(0); ++i)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, i, pos));
+        ASSERT_GE(pos[0], 5.0f); ASSERT_LT(pos[0], 15.0f);
+        ASSERT_GE(pos[1], 5.0f); ASSERT_LT(pos[1], 15.0f);
+    }
+}
+
+TEST(AmbientParticlesSpawn, DensityScalesCount)
+{
+    std::vector<float> full(400, 1.0f), half(400, 0.5f);
+    AmbientParticles a, b;
+    a.SetSeed(7); b.SetSeed(7);
+    a.Configure(0, SpawnKind(10.0f, 100000, 1000));
+    b.Configure(0, SpawnKind(10.0f, 100000, 1000));
+    a.SetDensity(0, MakeField(full.data(), 20, 20));
+    b.SetDensity(0, MakeField(half.data(), 20, 20));
+    RunSteps(a, 300); RunSteps(b, 300);
+    ASSERT_GT(b.LiveCount(0), 0u);
+    const double ratio = static_cast<double>(a.LiveCount(0)) / static_cast<double>(b.LiveCount(0));
+    EXPECT_NEAR(2.0, ratio, 0.3);
+}
+
+TEST(AmbientParticlesSpawn, RateIndependentOfSpawnRect)
+{
+    std::vector<float> v(10000, 1.0f);   // 100x100, density 1
+    AmbientParticles a, b;
+    a.SetSeed(3); b.SetSeed(3);
+    a.Configure(0, SpawnKind(10.0f, 100000, 1000));
+    b.Configure(0, SpawnKind(10.0f, 100000, 1000));
+    a.SetDensity(0, MakeField(v.data(), 100, 100));
+    b.SetDensity(0, MakeField(v.data(), 100, 100));
+    a.SetSpawnRect(10, 10, 20, 20);   // area 100
+    b.SetSpawnRect(10, 10, 30, 30);   // area 400
+    RunSteps(a, 300); RunSteps(b, 300);
+    const double perAreaA = a.LiveCount(0) / 100.0;
+    const double perAreaB = b.LiveCount(0) / 400.0;
+    ASSERT_GT(perAreaA, 0.0);
+    EXPECT_NEAR(1.0, perAreaB / perAreaA, 0.15);
+    EXPECT_EQ(0u, a.TruncatedCandidates(0));
+    EXPECT_EQ(0u, b.TruncatedCandidates(0));
+}
+
+TEST(AmbientParticlesSpawn, SpawnRectNarrowsPositions)
+{
+    std::vector<float> v(10000, 1.0f);
+    AmbientParticles p;
+    p.Configure(0, SpawnKind(10.0f, 100000, 1000));
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+    p.SetSpawnRect(10, 20, 30, 40);
+    RunSteps(p, 60);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    for (uint32_t i = 0; i < p.LiveCount(0); ++i)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, i, pos));
+        ASSERT_GE(pos[0], 10.0f); ASSERT_LT(pos[0], 30.0f);
+        ASSERT_GE(pos[1], 20.0f); ASSERT_LT(pos[1], 40.0f);
+    }
+}
+
+TEST(AmbientParticlesSpawn, NoDensitySpawnsNothing)
+{
+    AmbientParticles p;
+    p.Configure(0, SpawnKind(1000.0f, 1000, 1000));
+    RunSteps(p, 100);                       // never had a density
+    EXPECT_EQ(0u, p.LiveCount(0));
+    DensityField none;
+    p.SetDensity(0, none);
+    RunSteps(p, 100);
+    EXPECT_EQ(0u, p.LiveCount(0));
+    std::vector<float> zeros(100, 0.0f);
+    p.SetDensity(0, MakeField(zeros.data(), 10, 10));
+    RunSteps(p, 100);
+    EXPECT_EQ(0u, p.LiveCount(0));
+}
+
+TEST(AmbientParticlesSpawn, AbsoluteAltitudeIgnoresGround)
+{
+    std::vector<float> v(100, 1.0f);   // 10x10
+    RampGround ramp;
+    AmbientParticles p;
+    ParticleKindParams k = SpawnKind(20.0f, 10000, 1000);
+    k.spawnAbsolute = true;
+    k.spawnHeight[0] = 20.0f; k.spawnHeight[1] = 30.0f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetGround(&ramp);
+    RunSteps(p, 60);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    for (uint32_t i = 0; i < p.LiveCount(0); ++i)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, i, pos));
+        ASSERT_GE(pos[2], 20.0f); ASSERT_LE(pos[2], 30.0f);
+    }
+}
+
+TEST(AmbientParticlesSpawn, RelativeHeightAddsGround)
+{
+    std::vector<float> v(100, 1.0f);
+    RampGround ramp;
+    AmbientParticles p;
+    ParticleKindParams k = SpawnKind(20.0f, 10000, 1000);
+    k.spawnHeight[0] = 2.0f; k.spawnHeight[1] = 4.0f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    p.SetGround(&ramp);
+    RunSteps(p, 60);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    for (uint32_t i = 0; i < p.LiveCount(0); ++i)
+    {
+        float pos[3];
+        ASSERT_TRUE(p.GetLiveParticle(0, i, pos));
+        const float h = pos[2] - pos[0];
+        ASSERT_GE(h, 2.0f - 1e-4f); ASSERT_LE(h, 4.0f + 1e-4f);
+    }
+}
+
+TEST(AmbientParticlesSpawn, NoGroundMeansZeroBase)
+{
+    std::vector<float> v(100, 1.0f);
+    AmbientParticles p;
+    ParticleKindParams k = SpawnKind(20.0f, 10000, 1000);
+    k.spawnHeight[0] = 2.0f; k.spawnHeight[1] = 4.0f;
+    p.Configure(0, k);
+    p.SetDensity(0, MakeField(v.data(), 10, 10));
+    RunSteps(p, 30);
+    ASSERT_GT(p.LiveCount(0), 0u);
+    float pos[3];
+    ASSERT_TRUE(p.GetLiveParticle(0, 0, pos));
+    EXPECT_GE(pos[2], 2.0f); EXPECT_LE(pos[2], 4.0f);
+}
+
+TEST(AmbientParticlesSpawn, PerStepCapTruncatesAndCounts)
+{
+    std::vector<float> v(10000, 1.0f);
+    AmbientParticles p;
+    p.Configure(0, SpawnKind(100.0f, 100000, 1));
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+    RunSteps(p, 50);
+    EXPECT_LE(p.LiveCount(0), 50u);
+    EXPECT_GT(p.TruncatedCandidates(0), 0u);
+}
+
+TEST(AmbientParticlesSpawn, MaxLiveIsNeverExceeded)
+{
+    std::vector<float> v(10000, 1.0f);
+    AmbientParticles p;
+    p.Configure(0, SpawnKind(100.0f, 100, 1000));
+    p.SetDensity(0, MakeField(v.data(), 100, 100));
+    RunSteps(p, 100);
+    EXPECT_EQ(100u, p.LiveCount(0));
+}
+
+TEST(AmbientParticlesSpawn, DeterministicAcrossRunsAndDtSplits)
+{
+    std::vector<float> v(400, 0.7f);
+    AmbientParticles a, b;
+    a.SetSeed(99); b.SetSeed(99);
+    a.Configure(0, SpawnKind(10.0f, 10000, 100));
+    b.Configure(0, SpawnKind(10.0f, 10000, 100));
+    a.SetDensity(0, MakeField(v.data(), 20, 20));
+    b.SetDensity(0, MakeField(v.data(), 20, 20));
+    for (int i = 0; i < 50; ++i) { a.Update(1.0f / 30.0f); b.Update(kStep); b.Update(kStep); }
+    ASSERT_EQ(a.LiveCount(0), b.LiveCount(0));
+    EXPECT_EQ(a.RngState(), b.RngState());
+    for (uint32_t i = 0; i < a.LiveCount(0); ++i)
+    {
+        float pa[3], pb[3];
+        ASSERT_TRUE(a.GetLiveParticle(0, i, pa));
+        ASSERT_TRUE(b.GetLiveParticle(0, i, pb));
+        ASSERT_EQ(pa[0], pb[0]); ASSERT_EQ(pa[1], pb[1]); ASSERT_EQ(pa[2], pb[2]);
+    }
+}
+
+TEST(AmbientParticlesSpawn, GetLiveParticleRejectsBadIndex)
+{
+    AmbientParticles p;
+    p.Configure(0, ParticleKindParams());
+    float pos[3];
+    EXPECT_FALSE(p.GetLiveParticle(0, 0, pos));
+    EXPECT_FALSE(p.GetLiveParticle(AmbientParticles::kMaxKinds, 0, pos));
 }

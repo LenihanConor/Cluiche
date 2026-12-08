@@ -79,6 +79,11 @@ namespace Dia
             uint32_t RngState() const { return mRng; }
             bool IsConfigured(uint32_t kindId) const;
 
+            // Read-only view of a live particle's position (false if out of range).
+            bool GetLiveParticle(uint32_t kindId, uint32_t index, float outPos[3]) const;
+            // Candidates dropped by the spawnPerStep cap (cumulative).
+            uint64_t TruncatedCandidates(uint32_t kindId) const;
+
         private:
             struct Particle
             {
@@ -96,12 +101,14 @@ namespace Dia
                 Particle* pool = nullptr;
                 uint32_t live = 0;
                 uint32_t capacity = 0;
+                uint64_t truncated = 0;
             };
 
             void StepOnce();
             void SpawnStep(Kind& kind);     // task 2
             void AdvanceStep(Kind& kind);   // task 3
             uint32_t NextRandom();
+            float NextUnitFloat();   // [0,1)
 
             Kind mKinds[kMaxKinds];
             float mWind[2] = { 0.0f, 0.0f };
