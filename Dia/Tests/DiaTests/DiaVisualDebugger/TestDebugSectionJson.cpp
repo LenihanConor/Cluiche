@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <set>
+#include <sstream>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -45,6 +47,24 @@ namespace
     private:
         StringCRC   mId;
         std::string mName;
+    };
+
+    // Writes whatever Json::Value it was constructed with (possibly a non-object).
+    class RawStateSection : public ISection
+    {
+    public:
+        RawStateSection(const char* id, Json::Value state, bool write = true)
+            : mId(id), mState(std::move(state)), mWrite(write) {}
+
+        StringCRC   GetId() const override { return mId; }
+        const char* GetDisplayName() const override { return mId.AsChar(); }
+        void GetJSONState(Json::Value& out) override { if (mWrite) { out = mState; } }
+        void OnCommand(StringCRC, const Json::Value&) override {}
+
+    private:
+        StringCRC  mId;
+        Json::Value mState;
+        bool       mWrite;
     };
 
     class StubResolver : public IToolRefResolver
@@ -362,6 +382,133 @@ TEST(DebugSectionJson, Deterministic_TwoIndependentRegistriesAndRepeatedCalls)
     EXPECT_EQ(d1.toStyledString(), d2.toStyledString());
     EXPECT_EQ(d1.toStyledString(), d1b.toStyledString());
     EXPECT_FALSE(d1.toStyledString().empty());
+}
+
+// ---- Exhaustive pass: edge cases ----
+
+TEST(DebugSectionJson, NonObjectState_ArrayStringNullNumber_DoNotCrash)
+{
+    DebugSectionRegistry reg;
+    Json::Value arr(Json::arrayValue); arr.append(1); arr.append("two");
+    RawStateSection sArr("s_arr", arr);
+    RawStateSection sStr("s_str", Json::Value("hello"));
+    RawStateSection sNum("s_num", Json::Value(42));
+    RawStateSection sNull("s_null", Json::Value(Json::nullValue));
+    RawStateSection sNone("s_none", Json::Value(), false);
+    reg.Register(sArr); reg.Register(sStr); reg.Register(sNum); reg.Register(sNull); reg.Register(sNone);
+
+    Json::Value out;
+    WriteSectionRegistryJSON(reg, out);
+    const Json::Value& s = out["sections"];
+    ASSERT_EQ(s.size(), 5u);
+    EXPECT_TRUE(s[0]["state"].isArray());
+    EXPECT_EQ(s[0]["state"].size(), 2u);
+    EXPECT_EQ(s[1]["state"].asString(), "hello");
+    EXPECT_EQ(s[2]["state"].asInt(), 42);
+    EXPECT_TRUE(s[3]["state"].isNull());
+    EXPECT_TRUE(s[4]["state"].isNull());
+    // Every section still has its other keys.
+    for (Json::ArrayIndex i = 0; i < s.size(); ++i)
+    {
+        EXPECT_TRUE(s[i].isMember("id"));
+        EXPECT_TRUE(s[i].isMember("name"));
+        EXPECT_TRUE(s[i]["contributions"].isArray());
+    }
+}
+
+TEST(DebugSectionJson, SectionNames_QuotesUnicodeEmpty_SurviveRoundTrip)
+{
+    const std::string quoted  = "He said \"hi\" \\ and \t tab";
+    const std::string unicode = "caf\xC3\xA9 \xE2\x9C\x93";
+    DebugSectionRegistry reg;
+    StubSection q("q", quoted.c_str());
+    StubSection u("u", unicode.c_str());
+    StubSection e("e", "");
+    reg.Register(q); reg.Register(u); reg.Register(e);
+
+    Json::Value out;
+    WriteSectionRegistryJSON(reg, out);
+
+    Json::StreamWriterBuilder wb;
+    wb["indentation"] = "";
+    const std::string text = Json::writeString(wb, out);
+
+    Json::Value parsed;
+    Json::CharReaderBuilder rb;
+    std::string errs;
+    std::istringstream in(text);
+    ASSERT_TRUE(Json::parseFromStream(rb, in, &parsed, &errs)) << errs;
+
+    const Json::Value& s = parsed["sections"];
+    ASSERT_EQ(s.size(), 3u);
+    EXPECT_EQ(s[0]["name"].asString(), quoted);
+    EXPECT_EQ(s[1]["name"].asString(), unicode);
+    EXPECT_EQ(s[2]["name"].asString(), "");
+}
+
+TEST(DebugSectionJson, ContributionAndDescriptorLabels_QuotesAndEmpty_SurviveRoundTrip)
+{
+    DebugSectionRegistry reg;
+    StubSection a("alpha");
+    reg.Register(a);
+    reg.Contribute(StringCRC("alpha"), Make("w", ContributionKind::kOverlay, "o1", "say \"x\""));
+    reg.Contribute(StringCRC("alpha"), Make("w", ContributionKind::kCellRow, "o2", ""));
+    ToolDescriptor d;
+    d.system = StringCRC("sys");
+    d.layers = { { StringCRC("l"), "L \"q\"" }, { StringCRC("l2"), "" } };
+    reg.RegisterDescriptor(d);
+
+    StubResolver res({ "l", "l2" });
+    Json::Value sec, desc;
+    WriteSectionRegistryJSON(reg, sec);
+    WriteDescriptorsJSON(reg, res, desc);
+
+    Json::StreamWriterBuilder wb;
+    Json::CharReaderBuilder rb;
+    for (const Json::Value* v : { &sec, &desc })
+    {
+        Json::Value parsed;
+        std::string errs;
+        std::istringstream in(Json::writeString(wb, *v));
+        ASSERT_TRUE(Json::parseFromStream(rb, in, &parsed, &errs)) << errs;
+        EXPECT_EQ(parsed.toStyledString(), v->toStyledString());
+    }
+    EXPECT_EQ(sec["sections"][0]["contributions"][0]["label"].asString(), "say \"x\"");
+    EXPECT_EQ(sec["sections"][0]["contributions"][1]["label"].asString(), "");
+    EXPECT_EQ(desc["descriptors"][0]["layers"][1]["label"].asString(), "");
+}
+
+TEST(DebugSectionJson, ExportReflectsRemovedContributionsAndSections)
+{
+    DebugSectionRegistry reg;
+    StubSection a("alpha"), b("beta");
+    Build(reg, a, b);
+    reg.RemoveContributions(StringCRC("weather"));
+    reg.Unregister(StringCRC("beta"));
+    reg.UnregisterDescriptor(StringCRC("ecology"));
+
+    StubResolver res = AllResolver();
+    Json::Value sec, desc;
+    WriteSectionRegistryJSON(reg, sec);
+    WriteDescriptorsJSON(reg, res, desc);
+
+    ASSERT_EQ(sec["sections"].size(), 1u);
+    // weather's contributions removed explicitly; ecology's removed with its descriptor.
+    EXPECT_EQ(sec["sections"][0]["contributions"].size(), 0u);
+    ASSERT_EQ(desc["descriptors"].size(), 1u);
+    EXPECT_EQ(desc["descriptors"][0]["systemName"].asString(), "weather");
+}
+
+TEST(DebugSectionJson, WriteIntoPreFilledOutput_IsReplaced)
+{
+    DebugSectionRegistry reg;
+    StubSection a("alpha");
+    reg.Register(a);
+    Json::Value out;
+    out["stale"] = 1;
+    WriteSectionRegistryJSON(reg, out);
+    EXPECT_FALSE(out.isMember("stale"));
+    EXPECT_EQ(out["sections"].size(), 1u);
 }
 
 #endif // DIA_DEBUG

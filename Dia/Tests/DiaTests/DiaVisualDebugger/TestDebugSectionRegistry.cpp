@@ -401,4 +401,165 @@ TEST(DebugSectionResolve, Health_CombinesDuplicatesAndMissing)
     EXPECT_EQ(reg.Report().status, HealthStatus::kDegraded);
 }
 
+// ---- Exhaustive pass: edge cases ----
+
+TEST(DebugSectionRegistry, ReRegisterAfterUnregister_GetsNewPointerAndEndOfOrder)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), b("b"), c("c"), a2("a");
+    reg.Register(a);
+    reg.Register(b);
+    reg.Register(c);
+    EXPECT_TRUE(reg.Unregister(StringCRC("a")));
+    EXPECT_TRUE(reg.Register(a2));
+    EXPECT_EQ(reg.Find(StringCRC("a")), &a2);
+    const auto ids = Order(reg);
+    ASSERT_EQ(ids.size(), 3u);
+    EXPECT_EQ(ids[0], StringCRC("b"));
+    EXPECT_EQ(ids[1], StringCRC("c"));
+    EXPECT_EQ(ids[2], StringCRC("a"));
+    EXPECT_EQ(reg.GetRejectedDuplicateCount(), 0);
+}
+
+TEST(DebugSectionRegistry, Unregister_FirstAndLast_KeepsOrderOfRest)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), b("b"), c("c"), d("d");
+    reg.Register(a); reg.Register(b); reg.Register(c); reg.Register(d);
+    EXPECT_TRUE(reg.Unregister(StringCRC("a")));
+    EXPECT_TRUE(reg.Unregister(StringCRC("d")));
+    const auto ids = Order(reg);
+    ASSERT_EQ(ids.size(), 2u);
+    EXPECT_EQ(ids[0], StringCRC("b"));
+    EXPECT_EQ(ids[1], StringCRC("c"));
+    EXPECT_EQ(reg.GetCount(), 2);
+}
+
+TEST(DebugSectionRegistry, Unregister_LastRemaining_LeavesEmpty)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a");
+    reg.Register(a);
+    EXPECT_TRUE(reg.Unregister(StringCRC("a")));
+    EXPECT_EQ(reg.GetCount(), 0);
+    EXPECT_TRUE(Order(reg).empty());
+}
+
+TEST(DebugSectionRegistry, ManySections_1000_OrderedAndFindable)
+{
+    DebugSectionRegistry reg;
+    std::vector<std::string> names;
+    names.reserve(1000);
+    for (int i = 0; i < 1000; ++i) { names.push_back("big_section_" + std::to_string(i)); }
+    std::vector<StubSection> sections;
+    sections.reserve(1000);
+    for (const auto& n : names) { sections.emplace_back(n.c_str()); }
+
+    for (auto& s : sections) { ASSERT_TRUE(reg.Register(s)); }
+    EXPECT_EQ(reg.GetCount(), 1000);
+
+    const auto ids = Order(reg);
+    ASSERT_EQ(ids.size(), 1000u);
+    for (int i = 0; i < 1000; ++i)
+    {
+        EXPECT_EQ(ids[i], sections[i].GetId());
+        EXPECT_EQ(reg.Find(sections[i].GetId()), &sections[i]);
+    }
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+}
+
+TEST(DebugSectionRegistry, RegisterDuringVisit_NewSectionNotVisitedButRegistered)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), b("b"), late("late");
+    reg.Register(a);
+    reg.Register(b);
+
+    std::vector<StringCRC> visited;
+    reg.VisitAll([&](ISection& s)
+    {
+        visited.push_back(s.GetId());
+        reg.Register(late);   // second attempt is a rejected duplicate
+    });
+
+    // VisitAll iterates a snapshot of the order: the new section is not visited.
+    ASSERT_EQ(visited.size(), 2u);
+    EXPECT_EQ(visited[0], StringCRC("a"));
+    EXPECT_EQ(visited[1], StringCRC("b"));
+    EXPECT_EQ(reg.GetCount(), 3);
+    EXPECT_EQ(reg.Find(StringCRC("late")), &late);
+    EXPECT_EQ(reg.GetRejectedDuplicateCount(), 1);
+    const auto ids = Order(reg);
+    ASSERT_EQ(ids.size(), 3u);
+    EXPECT_EQ(ids[2], StringCRC("late"));
+}
+
+TEST(DebugSectionRegistry, Clear_ResetsDuplicateCountAndHealth)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), a2("a");
+    reg.Register(a);
+    reg.Register(a2);
+    EXPECT_EQ(reg.Report().status, HealthStatus::kDegraded);
+    reg.Clear();
+    EXPECT_EQ(reg.GetRejectedDuplicateCount(), 0);
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+    EXPECT_EQ(reg.Report().warnings, 0u);
+}
+
+TEST(DebugSectionResolve, EmptyRegistry_EveryIdMissingInOrder)
+{
+    DebugSectionRegistry reg;
+    const auto r = reg.Resolve(MakeCard("card", {"x", "y", "z"}));
+    EXPECT_TRUE(r.sections.empty());
+    ASSERT_EQ(r.missing.size(), 3u);
+    EXPECT_EQ(r.missing[0], StringCRC("x"));
+    EXPECT_EQ(r.missing[1], StringCRC("y"));
+    EXPECT_EQ(r.missing[2], StringCRC("z"));
+    EXPECT_EQ(reg.Report().warnings, 3u);
+}
+
+TEST(DebugSectionResolve, HundredFiftyUses_MixedFoundAndMissing)
+{
+    DebugSectionRegistry reg;
+    std::vector<std::string> names;
+    for (int i = 0; i < 150; ++i) { names.push_back("u_" + std::to_string(i)); }
+    std::vector<StubSection> sections;
+    sections.reserve(150);
+    for (const auto& n : names) { sections.emplace_back(n.c_str()); }
+    // Register only the even ones.
+    for (int i = 0; i < 150; i += 2) { reg.Register(sections[i]); }
+
+    CardDescriptor card;
+    card.cardId = StringCRC("big");
+    for (const auto& n : names) { card.uses.push_back(StringCRC(n.c_str())); }
+
+    const auto r = reg.Resolve(card);
+    ASSERT_EQ(r.sections.size(), 75u);
+    ASSERT_EQ(r.missing.size(), 75u);
+    for (int i = 0; i < 75; ++i)
+    {
+        EXPECT_EQ(r.sections[i], &sections[i * 2]);
+        EXPECT_EQ(r.missing[i], sections[i * 2 + 1].GetId());
+    }
+    EXPECT_EQ(reg.Report().warnings, 75u);
+}
+
+TEST(DebugSectionResolve, RegisterMidway_ResolvesOnNextCall)
+{
+    DebugSectionRegistry reg;
+    StubSection a("a"), b("b");
+    reg.Register(a);
+    const auto card = MakeCard("card", {"a", "b"});
+    auto r1 = reg.Resolve(card);
+    EXPECT_EQ(r1.sections.size(), 1u);
+    EXPECT_EQ(r1.missing.size(), 1u);
+    reg.Register(b);
+    auto r2 = reg.Resolve(card);
+    ASSERT_EQ(r2.sections.size(), 2u);
+    EXPECT_EQ(r2.sections[1], &b);
+    EXPECT_TRUE(r2.missing.empty());
+    EXPECT_EQ(reg.Report().status, HealthStatus::kOK);
+}
+
 #endif // DIA_DEBUG

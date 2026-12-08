@@ -365,4 +365,99 @@ TEST(DebugToolDescriptor, Clear_ResetsDescriptorsAndContributions)
     EXPECT_EQ(visits, 0);
 }
 
+// ---- Exhaustive pass: edge cases ----
+
+TEST(DebugToolDescriptor, TwoOwners_RemovedIndependently_OrderPreserved)
+{
+    DebugSectionRegistry reg;
+    StubSection cell("cell");
+    reg.Register(cell);
+    reg.Contribute(StringCRC("cell"), Make("a", ContributionKind::kOverlay, "a1"));
+    reg.Contribute(StringCRC("cell"), Make("b", ContributionKind::kOverlay, "b1"));
+    reg.Contribute(StringCRC("cell"), Make("a", ContributionKind::kCellRow, "a2"));
+    reg.Contribute(StringCRC("cell"), Make("b", ContributionKind::kCellRow, "b2"));
+    reg.Contribute(StringCRC("cell"), Make("a", ContributionKind::kOverlay, "a3"));
+
+    EXPECT_EQ(reg.RemoveContributions(StringCRC("a")), 3);
+    auto list = reg.GetContributions(StringCRC("cell"));
+    ASSERT_EQ(list.size(), 2u);
+    EXPECT_EQ(list[0].id, StringCRC("b1"));
+    EXPECT_EQ(list[1].id, StringCRC("b2"));
+
+    EXPECT_EQ(reg.RemoveContributions(StringCRC("b")), 2);
+    EXPECT_TRUE(reg.GetContributions(StringCRC("cell")).empty());
+}
+
+TEST(DebugToolDescriptor, RemoveContributions_UnknownOwner_ReturnsZeroAndKeepsOthers)
+{
+    DebugSectionRegistry reg;
+    StubSection cell("cell");
+    reg.Register(cell);
+    reg.Contribute(StringCRC("cell"), Make("w", ContributionKind::kOverlay, "o"));
+    EXPECT_EQ(reg.RemoveContributions(StringCRC("stranger")), 0);
+    EXPECT_EQ(reg.GetContributions(StringCRC("cell")).size(), 1u);
+}
+
+TEST(DebugToolDescriptor, ContributeAfterClear_UnknownSection)
+{
+    DebugSectionRegistry reg;
+    StubSection cell("cell");
+    reg.Register(cell);
+    reg.Clear();
+    EXPECT_FALSE(reg.Contribute(StringCRC("cell"), Make("w", ContributionKind::kOverlay, "o")));
+    reg.Register(cell);
+    EXPECT_TRUE(reg.Contribute(StringCRC("cell"), Make("w", ContributionKind::kOverlay, "o")));
+}
+
+TEST(DebugToolDescriptor, ReRegisterDescriptor_GoesToEndOfOrder)
+{
+    DebugSectionRegistry reg;
+    reg.RegisterDescriptor(MakeDescriptor("a"));
+    reg.RegisterDescriptor(MakeDescriptor("b"));
+    reg.RegisterDescriptor(MakeDescriptor("c"));
+    EXPECT_TRUE(reg.UnregisterDescriptor(StringCRC("a")));
+    EXPECT_TRUE(reg.RegisterDescriptor(MakeDescriptor("a")));
+
+    std::vector<StringCRC> seen;
+    reg.VisitDescriptors([&](const ToolDescriptor& d) { seen.push_back(d.system); });
+    ASSERT_EQ(seen.size(), 3u);
+    EXPECT_EQ(seen[0], StringCRC("b"));
+    EXPECT_EQ(seen[1], StringCRC("c"));
+    EXPECT_EQ(seen[2], StringCRC("a"));
+}
+
+TEST(DebugToolDescriptor, RegisterDescriptorDuringVisit_NotVisitedButRegistered)
+{
+    DebugSectionRegistry reg;
+    reg.RegisterDescriptor(MakeDescriptor("a"));
+    reg.RegisterDescriptor(MakeDescriptor("b"));
+
+    std::vector<StringCRC> seen;
+    reg.VisitDescriptors([&](const ToolDescriptor& d) {
+        seen.push_back(d.system);
+        reg.RegisterDescriptor(MakeDescriptor("late"));
+    });
+
+    // The visit iterates a snapshot of the order: "late" is not visited.
+    ASSERT_EQ(seen.size(), 2u);
+    EXPECT_EQ(seen[0], StringCRC("a"));
+    EXPECT_EQ(seen[1], StringCRC("b"));
+    EXPECT_EQ(reg.GetDescriptorCount(), 3);
+    EXPECT_NE(reg.FindDescriptor(StringCRC("late")), nullptr);
+}
+
+TEST(DebugToolDescriptor, EmptyDescriptor_RegistersAndRoundTrips)
+{
+    DebugSectionRegistry reg;
+    EXPECT_TRUE(reg.RegisterDescriptor(MakeDescriptor("bare")));
+    const ToolDescriptor* f = reg.FindDescriptor(StringCRC("bare"));
+    ASSERT_NE(f, nullptr);
+    EXPECT_TRUE(f->layers.empty());
+    EXPECT_TRUE(f->params.empty());
+    EXPECT_TRUE(f->commands.empty());
+    EXPECT_TRUE(f->metrics.empty());
+    EXPECT_TRUE(f->overlays.empty());
+    EXPECT_TRUE(f->cellRows.empty());
+}
+
 #endif // DIA_DEBUG
