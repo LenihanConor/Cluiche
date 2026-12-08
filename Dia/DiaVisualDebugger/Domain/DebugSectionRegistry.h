@@ -14,6 +14,8 @@
 #include <DiaVisualDebugger/Domain/ISection.h>
 
 #include <DiaVisualDebugger/Domain/CardDescriptor.h>
+#include <DiaVisualDebugger/Domain/SectionContribution.h>
+#include <DiaVisualDebugger/Domain/ToolDescriptor.h>
 
 #include <unordered_map>
 #include <unordered_set>
@@ -54,6 +56,26 @@ namespace Dia
             // logged once per (cardId, id) pair. Never fails.
             ResolvedCard Resolve(const CardDescriptor& card) const;
 
+            // Contributions (overlays / cell rows) kept per section in the order
+            // contributed. False (logged) if the section is unknown or the
+            // (owner, kind, id) triple already exists on that section.
+            bool Contribute(Dia::Core::StringCRC sectionId, const SectionContribution& c);
+            const std::vector<SectionContribution>& GetContributions(Dia::Core::StringCRC sectionId) const;
+            // Removes the owner's contributions from every section; returns count removed.
+            int RemoveContributions(Dia::Core::StringCRC owner);
+
+            // Tool descriptors. False + error log if the system is already registered.
+            bool RegisterDescriptor(const ToolDescriptor& descriptor);
+            // Removes the descriptor and that system's contributions; false if unknown.
+            bool UnregisterDescriptor(Dia::Core::StringCRC system);
+            const ToolDescriptor* FindDescriptor(Dia::Core::StringCRC system) const;
+            int GetDescriptorCount() const;
+
+            // Visit descriptors in registration order. fn signature: void(const ToolDescriptor&).
+            // Safe if fn calls UnregisterDescriptor (iterates a copy of the order).
+            template<typename Fn>
+            void VisitDescriptors(Fn&& fn) const;
+
             int GetCount() const;
 
             // Number of duplicate registrations rejected since construction / Clear.
@@ -69,6 +91,10 @@ namespace Dia
             std::vector<Dia::Core::StringCRC> mOrder;
             std::unordered_map<Dia::Core::StringCRC, ISection*> mById;
             int mRejectedDuplicates = 0;
+
+            std::unordered_map<Dia::Core::StringCRC, std::vector<SectionContribution>> mContributions;
+            std::vector<Dia::Core::StringCRC> mDescriptorOrder;
+            std::unordered_map<Dia::Core::StringCRC, ToolDescriptor> mDescriptors;
 
             // Reported (cardId, sectionId) missing pairs, packed card<<32 | id.
             mutable std::unordered_set<unsigned long long> mReportedMissing;
@@ -86,6 +112,22 @@ namespace Dia
                 if (it != mById.end())
                 {
                     fn(*it->second);
+                }
+            }
+        }
+
+        template<typename Fn>
+        void DebugSectionRegistry::VisitDescriptors(Fn&& fn) const
+        {
+            const std::vector<Dia::Core::StringCRC> order = mDescriptorOrder;
+            for (const Dia::Core::StringCRC system : order)
+            {
+                auto it = mDescriptors.find(system);
+                if (it != mDescriptors.end())
+                {
+                    // Copy so fn may unregister the descriptor it is looking at.
+                    const ToolDescriptor copy = it->second;
+                    fn(copy);
                 }
             }
         }

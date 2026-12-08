@@ -41,8 +41,92 @@ namespace Dia
 
             mById.erase(it);
             mOrder.erase(std::remove(mOrder.begin(), mOrder.end(), id), mOrder.end());
+            mContributions.erase(id);
             ClearReportedFor(id);
             return true;
+        }
+
+        bool DebugSectionRegistry::Contribute(Dia::Core::StringCRC sectionId, const SectionContribution& c)
+        {
+            if (mById.find(sectionId) == mById.end())
+            {
+                DIA_LOG_WARNING("DebugSection", "Contribution '%s' from '%s' targets section '%s' which is not registered",
+                    c.id.AsChar(), c.owner.AsChar(), sectionId.AsChar());
+                return false;
+            }
+
+            std::vector<SectionContribution>& list = mContributions[sectionId];
+            for (const SectionContribution& existing : list)
+            {
+                if (existing.owner == c.owner && existing.kind == c.kind && existing.id == c.id)
+                {
+                    DIA_LOG_WARNING("DebugSection", "Duplicate contribution '%s' from '%s' on section '%s'; keeping the first",
+                        c.id.AsChar(), c.owner.AsChar(), sectionId.AsChar());
+                    return false;
+                }
+            }
+
+            list.push_back(c);
+            return true;
+        }
+
+        const std::vector<SectionContribution>& DebugSectionRegistry::GetContributions(Dia::Core::StringCRC sectionId) const
+        {
+            static const std::vector<SectionContribution> sEmpty;
+            auto it = mContributions.find(sectionId);
+            return it != mContributions.end() ? it->second : sEmpty;
+        }
+
+        int DebugSectionRegistry::RemoveContributions(Dia::Core::StringCRC owner)
+        {
+            int removed = 0;
+            for (auto& entry : mContributions)
+            {
+                std::vector<SectionContribution>& list = entry.second;
+                const size_t before = list.size();
+                list.erase(std::remove_if(list.begin(), list.end(),
+                    [owner](const SectionContribution& c) { return c.owner == owner; }), list.end());
+                removed += static_cast<int>(before - list.size());
+            }
+            return removed;
+        }
+
+        bool DebugSectionRegistry::RegisterDescriptor(const ToolDescriptor& descriptor)
+        {
+            if (mDescriptors.find(descriptor.system) != mDescriptors.end())
+            {
+                DIA_LOG_ERROR("DebugSection", "Tool descriptor for system '%s' is already registered; keeping the first", descriptor.system.AsChar());
+                return false;
+            }
+
+            mDescriptors[descriptor.system] = descriptor;
+            mDescriptorOrder.push_back(descriptor.system);
+            return true;
+        }
+
+        bool DebugSectionRegistry::UnregisterDescriptor(Dia::Core::StringCRC system)
+        {
+            auto it = mDescriptors.find(system);
+            if (it == mDescriptors.end())
+            {
+                return false;
+            }
+
+            mDescriptors.erase(it);
+            mDescriptorOrder.erase(std::remove(mDescriptorOrder.begin(), mDescriptorOrder.end(), system), mDescriptorOrder.end());
+            RemoveContributions(system);
+            return true;
+        }
+
+        const ToolDescriptor* DebugSectionRegistry::FindDescriptor(Dia::Core::StringCRC system) const
+        {
+            auto it = mDescriptors.find(system);
+            return it != mDescriptors.end() ? &it->second : nullptr;
+        }
+
+        int DebugSectionRegistry::GetDescriptorCount() const
+        {
+            return static_cast<int>(mDescriptors.size());
         }
 
         void DebugSectionRegistry::ClearReportedFor(Dia::Core::StringCRC id)
@@ -105,6 +189,9 @@ namespace Dia
         {
             mById.clear();
             mOrder.clear();
+            mContributions.clear();
+            mDescriptors.clear();
+            mDescriptorOrder.clear();
             mRejectedDuplicates = 0;
             mReportedMissing.clear();
         }

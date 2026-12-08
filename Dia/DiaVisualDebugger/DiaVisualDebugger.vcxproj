@@ -121,6 +121,8 @@
     <ClInclude Include="Domain\ISection.h" />
     <ClInclude Include="Domain\DebugSectionRegistry.h" />
     <ClInclude Include="Domain\CardDescriptor.h" />
+    <ClInclude Include="Domain\ToolDescriptor.h" />
+    <ClInclude Include="Domain\SectionContribution.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp" />

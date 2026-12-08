@@ -185,6 +185,12 @@
     <ClInclude Include="Domain\CardDescriptor.h">
       <Filter>Domain</Filter>
     </ClInclude>
+    <ClInclude Include="Domain\ToolDescriptor.h">
+      <Filter>Domain</Filter>
+    </ClInclude>
+    <ClInclude Include="Domain\SectionContribution.h">
+      <Filter>Domain</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp">
