@@ -1195,6 +1195,7 @@
     <ClCompile Include="DiaVisualDebugger\TestDebugSectionJson.cpp" />
     <ClCompile Include="DiaBgfx3D\TestAmbientParticlesMultiKind.cpp" />
     <ClCompile Include="DiaBgfx3D\TestPostProcessStack.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestCompositeParams.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

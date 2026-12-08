@@ -6,7 +6,7 @@ Context: Feature F (render-pipeline) already shipped `PostPassRunner`, `PostPlan
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 1 | Composite shader skeleton, view order, identity, viewport rect | RED-GREEN: AC 1, 10, 11 | Done | sonnet | solo (RED-GREEN); 8 tests (4+4 across 2 shards, 0 skipped); regression 79 pass; deps+arch clean. Composite draws on view 9 (scene-present view; canvas must SetPresentSceneTarget(false)); NOT wired into Canvas3D; own draw not via PostPassRunner (no viewport rect there); reuses cooked fs_post_composite; tasks 2-5 need new shader + cook step |
-| 7 | Depth convention from caps, `CompositeParams` sidecar and clamping | RED-GREEN: AC 15, 16 | Pending | sonnet | do with task 1 |
+| 7 | Depth convention from caps, `CompositeParams` sidecar and clamping | RED-GREEN: AC 15, 16 | Done | sonnet | 11 tests; 122 pass (*PostProcess*:*CompositeParam*:*Camera3D*, 2 shards); regression 110 pass; deps clean. Camera3D::SetOrthographic now sets fovYDeg=0 + caches near/far (ortho flag; sole other reader is Coord3D stats). LinearizeDepth uses one stable perspective form (spec D3D literal was off 1.5e-3). u_depthParams uniform plumbed; cooked shader not yet reading it (tasks 2-5). Sidecar Data/composite_params.schema.json, 18 clamped float fields |
 | 8 | Effect shader includes (`post/tiltshift.sh`, `haze.sh`, `sky.sh`, `silhouette.sh`, `vignette.sh`); composite built from them | include-only pass equals composite; AC 1-9 | Pending | sonnet | do with task 1; effects fill in at 2-5 |
 | 2 | Tilt-shift | RED-GREEN: AC 2 | Pending | sonnet | |
 | 3 | Haze and sky | RED-GREEN: AC 3, 4 | Pending | sonnet | |

@@ -21,6 +21,9 @@ void Camera3D::SetPerspective(const Dia::Maths::Angle& fovY, float aspect, float
 void Camera3D::SetOrthographic(float left, float right, float bottom, float top, float nearZ, float farZ)
 {
     projection = Dia::Maths::Matrix44::Orthographic(left, right, bottom, top, nearZ, farZ);
+    fovYDeg    = 0.0f; // marks the camera orthographic (a perspective fov is always > 0)
+    this->nearZ = nearZ;
+    this->farZ  = farZ;
 }
 
 void Camera3D::SetView(const Dia::Maths::Vector3D& eye,

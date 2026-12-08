@@ -2793,5 +2793,8 @@
     <ClCompile Include="DiaBgfx3D\TestPostProcessStack.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestCompositeParams.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

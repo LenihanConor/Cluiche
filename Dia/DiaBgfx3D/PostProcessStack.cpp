@@ -3,6 +3,7 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/PostProcessStack.h"
 
+#include <DiaGraphics3D/Camera3D.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -17,6 +18,71 @@ namespace Dia
         {
             struct CompositeVertex { float x, y, z, u, v; uint32_t abgr; };
             const char* const kSamplerNames[3] = { "s_sceneColour", "s_sceneDepth", "s_prev" };
+        }
+
+        uint32_t ClampCompositeParams(CompositeParams& p)
+        {
+            float* const fields[kCompositeRangeCount] =
+            {
+                &p.tilt.strength, &p.tilt.focusY, &p.tilt.bandHalfWidth, &p.tilt.maxBlurPx,
+                &p.haze.strength, &p.haze.startDistance, &p.haze.scaleDistance, &p.haze.maxBlend,
+                &p.sky.cloudAmount, &p.sky.cloudScale, &p.sky.cloudDriftSpeed, &p.sky.cloudEdgeInk, &p.sky.depthThreshold,
+                &p.silhouette.threshold, &p.silhouette.softness, &p.silhouette.wobblePx, &p.silhouette.wobbleHz,
+                &p.vignette,
+            };
+            uint32_t n = 0;
+            const char* first = nullptr;
+            for (uint32_t i = 0; i < kCompositeRangeCount; ++i)
+            {
+                if (ClampToRange(*fields[i], kCompositeRanges[i]))
+                {
+                    if (first == nullptr)
+                        first = kCompositeRanges[i].key;
+                    ++n;
+                }
+            }
+            if (n > 0)
+                DIA_LOG_WARNING("BGFX", "CompositeParams: %u field(s) out of range were clamped (first: %s)", n, first);
+            return n;
+        }
+
+        float LinearizeDepth(float d, float n, float f, bool isOrtho, bool homogeneousDepth)
+        {
+            // Perspective: 2nf / (f + n - (2d-1)(f-n)) (GL range) and nf / (f - d(f-n)) (D3D range)
+            // are the same function of the stored d, written here as nf / (n + (1-d)(f-n)) so d = 0
+            // and d = 1 land exactly on near and far in float. Ortho differs between the ranges.
+            if (isOrtho)
+                return homogeneousDepth ? n + (d * 0.5f + 0.5f) * (f - n) : n + d * (f - n);
+            return n * f / (n + (1.0f - d) * (f - n));
+        }
+
+        bool CameraIsOrthographic(const Dia::Graphics3D::Camera3D& camera)
+        {
+            return camera.fovYDeg <= 0.0f;
+        }
+
+        DepthConvention MakeDepthConvention(const Dia::Graphics3D::Camera3D& camera, bool homogeneousDepth)
+        {
+            DepthConvention c;
+            c.nearZ = camera.nearZ;
+            c.farZ = camera.farZ;
+            c.ortho = CameraIsOrthographic(camera);
+            c.homogeneousDepth = homogeneousDepth;
+            return c;
+        }
+
+        bool QueryHomogeneousDepth()
+        {
+            const bgfx::Caps* caps = bgfx::getCaps();
+            return caps != nullptr && caps->homogeneousDepth;
+        }
+
+        void PackDepthUniform(const DepthConvention& c, float out[4])
+        {
+            out[0] = c.nearZ;
+            out[1] = c.farZ;
+            out[2] = c.ortho ? 1.0f : 0.0f;
+            out[3] = c.homogeneousDepth ? 1.0f : 0.0f;
         }
 
         bool PostProcessStack::Init(Dia::Bgfx::ShaderProgram* compositeProgram)
@@ -42,6 +108,13 @@ namespace Dia
                 return false;
             }
             mParamsUniformIdx = pu.idx;
+            const bgfx::UniformHandle du = bgfx::createUniform("u_depthParams", bgfx::UniformType::Vec4);
+            if (!bgfx::isValid(du))
+            {
+                Shutdown();
+                return false;
+            }
+            mDepthUniformIdx = du.idx;
             mProgram = compositeProgram;
             mInitialised = true;
             return true;
@@ -58,7 +131,6 @@ namespace Dia
         void PostProcessStack::Draw(const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
                                     const ViewportRect& rect, float timeSeconds)
         {
-            (void)camera;
             (void)timeSeconds;
             const uint16_t W = scene.Width();
             const uint16_t H = scene.Height();
@@ -134,6 +206,12 @@ namespace Dia
             pu.idx = mParamsUniformIdx;
             bgfx::setUniform(pu, paramsVec);
 
+            float depthVec[4];
+            PackDepthUniform(MakeDepthConvention(camera, QueryHomogeneousDepth()), depthVec);
+            bgfx::UniformHandle du;
+            du.idx = mDepthUniformIdx;
+            bgfx::setUniform(du, depthVec);
+
             bgfx::setVertexBuffer(0, &tvb);
             bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
             bgfx::ProgramHandle program;
@@ -159,6 +237,13 @@ namespace Dia
                 pu.idx = mParamsUniformIdx;
                 bgfx::destroy(pu);
                 mParamsUniformIdx = UINT16_MAX;
+            }
+            if (mDepthUniformIdx != UINT16_MAX)
+            {
+                bgfx::UniformHandle du;
+                du.idx = mDepthUniformIdx;
+                bgfx::destroy(du);
+                mDepthUniformIdx = UINT16_MAX;
             }
             mProgram = nullptr;
             mInitialised = false;
