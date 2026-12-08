@@ -126,3 +126,5 @@ namespace Dia::Bgfx3D {
 | 9 | Amendment 2026-11-24: passes are listed in the pipeline file (Feature F), which names the composite (or custom passes) and their order; `AddPass` remains for code-side passes | AC 12 | Not Started | sonnet | after F task 3 |
 
 **Amendment 2026-11-24:** grain and grade includes from DiaToonShading may be called from a pass in the pipeline. The default composite does not include them.
+
+**Amendment 2026-12-08:** `SkyParams` gains `cloudEdgeWidth = 0.03f` (sidecar range 0.001..0.25), replacing a shader literal. The orthographic silhouette path is covered by `DiaBgfx3D_SilhouetteTest.OrthographicPlaneGivesNoInkAndNearBoxIsOutlinedOnTheNearSideOnly`.
