@@ -32,7 +32,15 @@ public:
     // Per cell: soilCapacity[biome] * soilDepthMult, computed once at Initialise.
     const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const { return mEffectiveSoilCapacity; }
 
+    // Effective per-cell flow directions (0..5 = hex direction, 6 = sink): World Generation's, except inside real
+    // basins where they descend the bed toward the basin's pit. Terrain().flowDirection stays the original.
+    const Dia::Core::Containers::DynamicArray<uint8_t>& FlowDirection() const { return mFlowDirection; }
+
 private:
+    // Builds the effective flow directions (see FlowDirection()).
+    void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
+                             const Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
+                             Dia::Core::Containers::DynamicArray<uint8_t>& out) const;
     // Chooses the working basin set and builds mWorkingBasins, mCurves, mBasinOfCell (tiny non-lake depressions are dropped).
     void BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
                             Dia::Core::Containers::DynamicArray<uint32_t>& working, std::vector<BasinCurve>& curves,
@@ -47,6 +55,7 @@ private:
     std::vector<BasinCurve>                       mCurves;
     Dia::Core::Containers::DynamicArray<uint32_t> mBasinOfCell;
     Dia::Core::Containers::DynamicArray<float>    mEffectiveSoilCapacity;
+    Dia::Core::Containers::DynamicArray<uint8_t>  mFlowDirection;
     uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
 };

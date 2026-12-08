@@ -1090,3 +1090,164 @@ TEST(HydrologyInitialiseFilter, TwoLakesDryBasinRiverDropsNothingByDefault)
     EXPECT_EQ(r.sim.WorkingBasins().Size(), 3u);
     EXPECT_NEAR(r.sim.Basins().volume[0], 90.0f, 1e-3f);
 }
+
+// ---- Feature 1 task 9: in-basin flow directions (AC 17) ----
+
+namespace
+{
+struct DirRig : SeedRig
+{
+    uint32_t Pit(const HydrologyTerrain& t, uint32_t b) const
+    {
+        const BasinRecord& r = t.basins[b];
+        uint32_t pit = t.basinCells[r.firstCell];
+        for (uint32_t k = 1; k < r.cellCount; ++k)
+        {
+            const uint32_t c = t.basinCells[r.firstCell + k];
+            if (t.bedElevation[c] < t.bedElevation[pit] || (t.bedElevation[c] == t.bedElevation[pit] && c < pit)) pit = c;
+        }
+        return pit;
+    }
+
+    // Follows FlowDirection() from every footprint cell; each step must stay in the footprint and either drop the bed
+    // strictly or have no strictly lower in-footprint neighbour (hop fallback). The walk must reach the pit.
+    void ExpectReachesPit(const HydrologyTerrain& t, uint32_t b)
+    {
+        const HexTopology topo(t.width, t.height);
+        const BasinRecord& r = t.basins[b];
+        const uint32_t pit = Pit(t, b);
+        for (uint32_t k = 0; k < r.cellCount; ++k)
+        {
+            uint32_t cur = t.basinCells[r.firstCell + k];
+            uint32_t steps = 0;
+            while (cur != pit && steps <= r.cellCount)
+            {
+                const uint8_t d = sim.FlowDirection()[cur];
+                ASSERT_LT(d, 6) << "cell " << cur;
+                const uint32_t next = topo.NeighbourAt(cur, d);
+                ASSERT_NE(next, kNoCell);
+                ASSERT_TRUE(InBasin(t, b, next)) << "step leaves footprint from " << cur;
+                if (!(t.bedElevation[next] < t.bedElevation[cur]))
+                {
+                    for (uint32_t e = 0; e < 6; ++e)
+                    {
+                        const uint32_t nb = topo.NeighbourAt(cur, e);
+                        if (nb != kNoCell && InBasin(t, b, nb))
+                            EXPECT_FALSE(t.bedElevation[nb] < t.bedElevation[cur]) << "fallback used though a lower neighbour exists at " << cur;
+                    }
+                }
+                cur = next;
+                ++steps;
+            }
+            EXPECT_EQ(cur, pit) << "cell " << t.basinCells[r.firstCell + k] << " does not reach the pit";
+        }
+    }
+};
+}
+
+TEST(HydrologyInitialiseDirections, DryBasinCrossedFlowsToPit)
+{
+    DirRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeDryBasinCrossedBySpillDirections());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.ExpectReachesPit(t, 0);
+    const uint32_t pit = r.Pit(t, 0);
+    EXPECT_EQ(pit, 3u * t.width + 3u);
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 3, 2)], 4);   // N-side cell steps S to the pit
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 3, 4)], 1);   // below the pit: steps N
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 3, 5)], 1);   // bed tie with row 4: hop fallback toward the pit
+}
+
+TEST(HydrologyInitialiseDirections, OutsideFootprintAndTerrainCopyUntouched)
+{
+    DirRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeDryBasinCrossedBySpillDirections());
+    ASSERT_TRUE(r.Init(t));
+    ASSERT_EQ(r.sim.FlowDirection().Size(), t.flowDirection.Size());
+    for (uint32_t c = 0; c < t.flowDirection.Size(); ++c)
+        if (!InBasin(t, 0, c)) EXPECT_EQ(r.sim.FlowDirection()[c], t.flowDirection[c]) << c;
+    EXPECT_TRUE(SameBytes(r.sim.Terrain().flowDirection, t.flowDirection));
+    EXPECT_NE(r.sim.FlowDirection()[Cell(t, 3, 4)], t.flowDirection[Cell(t, 3, 4)]);   // the override is real
+}
+
+TEST(HydrologyInitialiseDirections, PitKeepsWorldGenerationDirection)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeDryBasinCrossedBySpillDirections());
+    const uint32_t pit = r.Pit(t, 0);
+    t.flowDirection[pit] = 2;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_EQ(r.sim.FlowDirection()[pit], 2);
+}
+
+TEST(HydrologyInitialiseDirections, LocalPitFallsBackTowardGlobalPit)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeDryBasinCrossedBySpillDirections());
+    const uint32_t local = Cell(t, 3, 5);
+    t.bedElevation[local] = 7.5f;   // local minimum: both footprint neighbours (8.0, 8.5) are higher
+    t.elevation[local] = 7.5f;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.Pit(t, 0), Cell(t, 3, 3));
+    EXPECT_EQ(r.sim.FlowDirection()[local], 1);   // hop fallback, not a descent
+    r.ExpectReachesPit(t, 0);
+}
+
+TEST(HydrologyInitialiseDirections, TiesResolveToLowestDirectionIndex)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(TestGridDetail::Blank());
+    const float beds[3] = { 7.0f, 8.0f, 7.0f };
+    TestGridDetail::AddColumnBasin(t, 2, 1, 3, beds, 9.0f, false);
+    for (uint32_t y = 1; y <= 3; ++y) t.flowDirection[Cell(t, 2, y)] = 4;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.Pit(t, 0), Cell(t, 2, 1));                 // pit tie: lowest cell index
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 2, 1)], 4);    // pit unchanged
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 2, 2)], 1);    // N (1) beats S (4), both equally low
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 2, 3)], 1);    // local minimum: fallback toward the pit
+    r.ExpectReachesPit(t, 0);
+}
+
+TEST(HydrologyInitialiseDirections, LakesOnlyWorldHasNoOverride)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeLakesOnlyWorld());
+    for (uint32_t b = 0; b < t.basins.Size(); ++b)
+        for (uint32_t k = 0; k < t.basins[b].cellCount; ++k) t.flowDirection[t.basinCells[t.basins[b].firstCell + k]] = 4;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_TRUE(SameBytes(r.sim.FlowDirection(), t.flowDirection));
+}
+
+TEST(HydrologyInitialiseDirections, DroppedTinyDepressionKeepsWorldGenerationDirections)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTinyDepressions());
+    for (uint32_t b = 0; b < t.basins.Size(); ++b)
+        for (uint32_t k = 0; k < t.basins[b].cellCount; ++k) t.flowDirection[t.basinCells[t.basins[b].firstCell + k]] = 4;
+    ASSERT_TRUE(r.Init(t));
+    ASSERT_EQ(r.sim.DroppedBasinCount(), 2u);
+    for (uint32_t b = 0; b < 2; ++b)
+        for (uint32_t k = 0; k < t.basins[b].cellCount; ++k)
+        {
+            const uint32_t c = t.basinCells[t.basins[b].firstCell + k];
+            EXPECT_EQ(r.sim.FlowDirection()[c], 4) << "dropped basin " << b << " cell " << c;
+        }
+    // the kept dry basin (2, equal beds) is overridden: second cell falls back toward the pit
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 5, 2)], 1);
+    EXPECT_TRUE(SameBytes(r.sim.Terrain().flowDirection, t.flowDirection));
+}
+
+TEST(HydrologyInitialiseDirections, LakeBasinsOnNormalWorldAreOverriddenToo)
+{
+    DirRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    ASSERT_EQ(t.basins[0].isLake, 1);
+    r.ExpectReachesPit(t, 0);
+    r.ExpectReachesPit(t, 1);
+    r.ExpectReachesPit(t, 2);
+    EXPECT_EQ(r.Pit(t, 0), Cell(t, 1, 2));
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 1)], 4);
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 4)], 1);
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 2)], 6);   // pit keeps its direction
+}

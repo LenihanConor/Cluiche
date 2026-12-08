@@ -1,6 +1,9 @@
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DiaPathfinding/GridSearch.h>
+#include <DiaPathfinding/HexNeighbours.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <vector>
@@ -146,6 +149,70 @@ void HydrologySimulation::BuildWorkingBasins(const HydrologyTerrain& terrain, co
     }
 }
 
+void HydrologySimulation::BuildFlowDirections(const HydrologyTerrain& terrain,
+                                              const Dia::Core::Containers::DynamicArray<uint32_t>& working,
+                                              const Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
+                                              Dia::Core::Containers::DynamicArray<uint8_t>& out) const
+{
+    const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;
+    out.RemoveAll();
+    out.Reserve(n + 8);
+    for (uint32_t i = 0; i < n; ++i) out.Add(terrain.flowDirection[i]);
+    // Lake-only worlds: lake bed equals surface, nothing to override.
+    if (terrain.basinsFromLakesOnly) return;
+
+    const Dia::Geometry2D::HexTopology topo(terrain.width, terrain.height);
+    const Dia::Pathfinding::HexNeighbours graph(topo);
+    Dia::Pathfinding::GridSearchScratch scratch;
+    std::vector<uint32_t> steps(n + 1, Dia::Pathfinding::kUnreached);
+
+    for (uint32_t w = 0; w < working.Size(); ++w)
+    {
+        const BasinRecord& r = terrain.basins[working[w]];
+        if (r.cellCount == 0) continue;
+        // Pit: lowest bed, ties by lowest cell index.
+        uint32_t pit = terrain.basinCells[r.firstCell];
+        for (uint32_t k = 1; k < r.cellCount; ++k)
+        {
+            const uint32_t c = terrain.basinCells[r.firstCell + k];
+            if (terrain.bedElevation[c] < terrain.bedElevation[pit] ||
+                (terrain.bedElevation[c] == terrain.bedElevation[pit] && c < pit))
+                pit = c;
+        }
+        const Dia::Pathfinding::StepSeed seed{ pit, 0u, 0u };
+        const uint32_t* basinOf = &basinOfCell[0];
+        Dia::Pathfinding::MultiSourceSteps(graph, &seed, 1u, [basinOf, w](uint32_t c) { return basinOf[c] == w; },
+                                           n, steps.data(), nullptr, scratch);
+
+        for (uint32_t k = 0; k < r.cellCount; ++k)
+        {
+            const uint32_t c = terrain.basinCells[r.firstCell + k];
+            if (c == pit) continue;   // keeps World Generation's direction (routes to the basin node later)
+            if (steps[c] == Dia::Pathfinding::kUnreached)
+            {
+                // OPEN ITEM: disconnected footprint. The spec does not define the direction here; the cell keeps
+                // World Generation's.
+                continue;
+            }
+            uint32_t bestLow = 6;      // strictly lower bed, lowest bed
+            uint32_t bestHop = 6;      // smallest hop distance
+            for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
+            {
+                const uint32_t nb = topo.NeighbourAt(c, d);
+                if (nb == Dia::Geometry2D::kNoCell || basinOfCell[nb] != w) continue;
+                if (terrain.bedElevation[nb] < terrain.bedElevation[c] &&
+                    (bestLow == 6 || terrain.bedElevation[nb] < terrain.bedElevation[topo.NeighbourAt(c, bestLow)]))
+                    bestLow = d;
+                if (steps[nb] != Dia::Pathfinding::kUnreached &&
+                    (bestHop == 6 || steps[nb] < steps[topo.NeighbourAt(c, bestHop)]))
+                    bestHop = d;
+            }
+            const uint32_t pick = bestLow != 6 ? bestLow : bestHop;
+            if (pick != 6) out[c] = static_cast<uint8_t>(pick);
+        }
+    }
+}
+
 void HydrologySimulation::BuildRoutingTables()
 {
 }
@@ -169,6 +236,8 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     std::vector<BasinCurve> newCurves;
     uint32_t newDropped = 0;
     BuildWorkingBasins(newTerrain, params, newWorking, newCurves, newBasinOfCell, newDropped);
+    Dia::Core::Containers::DynamicArray<uint8_t> newFlow;
+    BuildFlowDirections(newTerrain, newWorking, newBasinOfCell, newFlow);
     const uint32_t workingCount = newWorking.Size();
     newFields.Resize(n);
     newBasins.Resize(workingCount);
@@ -216,6 +285,7 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mCurves = std::move(newCurves);
     mBasinOfCell = std::move(newBasinOfCell);
     mEffectiveSoilCapacity = std::move(newCapacity);
+    mFlowDirection = std::move(newFlow);
     mDroppedBasinCount = newDropped;
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     BuildRoutingTables();
