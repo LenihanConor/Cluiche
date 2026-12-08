@@ -171,5 +171,8 @@
     <ClCompile Include="Hydrology\TestHydrologyBinding.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyEdges.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

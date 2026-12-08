@@ -233,6 +233,7 @@
     <ClCompile Include="Hydrology\TestHydrologySidecarFailures.cpp" />
     <ClCompile Include="Hydrology\TestHydrologySidecarPacks.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyBinding.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyEdges.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
