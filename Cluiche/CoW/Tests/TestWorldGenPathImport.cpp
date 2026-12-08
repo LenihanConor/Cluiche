@@ -427,3 +427,69 @@ TEST(WorldGenBake, FailedBakeKeepsAnEarlierBakedId)
     EXPECT_FALSE(baker.Bake("relative.wld.json", error));
     EXPECT_EQ(f.module.GetTerrainBakedId(), "isle");
 }
+
+TEST(WorldGenBake, BakedIdOfTakesTheFileNameUpToItsFirstDot)
+{
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("WorldGen/Baked/isle.wld.json"), "isle");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("C:/a b/my isle.wld.json"), "my isle");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf(R"(C:\a b\my isle.wld.json)"), "my isle");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("isle"), "isle");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("a.b.c.wld.json"), "a");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("dir.with.dots/isle.wld.json"), "isle");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("\xC3\xA9le.wld.json"), "\xC3\xA9le");   // UTF-8 bytes pass through untouched
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf(""), "");
+    EXPECT_EQ(WorldGenTerrainBaker::BakedIdOf("dir/"), "");
+}
+
+TEST(WorldGenBake, PathWithSpacesAndAccentsBakesAndImportsBack)
+{
+    ModuleFixture f("spaces");
+    f.Settle();
+    WorldGenTerrainBaker baker(f.module);
+    const fs::path dir = f.dir / fs::path(L"Baked dir \u00e9\u00fc");
+    const fs::path target = dir / fs::path(L"my \u00e9 isle.wld.json");
+    std::string error;
+    ASSERT_TRUE(baker.Bake(target.string(), error)) << error;
+    EXPECT_TRUE(fs::is_regular_file(target));
+    EXPECT_EQ(f.module.GetTerrainBakedId(), WorldGenTerrainBaker::BakedIdOf(target.string()));
+    EXPECT_FALSE(f.module.GetTerrainBakedId().empty());
+
+    const std::string hash = f.module.GetWorldContentHash();
+    const Json::Value r = f.module.ImportWorldFileFromPath(target.string());
+    ASSERT_TRUE(r["success"].asBool()) << r["error"].asString();
+    EXPECT_EQ(f.module.GetWorldContentHash(), hash);
+}
+
+TEST(WorldGenPathImport, DocumentWithoutProvenanceSeedIsACleanOutcomeNotACrash)
+{
+    ModuleFixture f("noseed");
+    f.Settle();
+    const fs::path file = f.dir / "full.wld.json";
+    ASSERT_TRUE(f.module.ExportWorldFileToPath(file.string())["success"].asBool());
+    std::ifstream in(file, std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    Json::Value doc;
+    Json::CharReaderBuilder b;
+    std::string errs;
+    std::istringstream is(ss.str());
+    ASSERT_TRUE(Json::parseFromStream(b, is, &doc, &errs)) << errs;
+    ASSERT_TRUE(doc["provenance"].isMember("seed"));
+    doc["provenance"].removeMember("seed");
+
+    const std::string hashBefore = f.module.GetWorldContentHash();
+    const uint32_t revBefore = f.module.GetWorldRevision();
+    const Json::Value r = f.module.ImportWorldFileFromDocument(doc);
+    ASSERT_TRUE(r.isObject());
+    if (r["success"].asBool())
+    {
+        EXPECT_EQ(f.module.GetWorldRevision(), revBefore + 1);   // accepted: one revision bump, locked
+        EXPECT_TRUE(f.module.GetSession().IsLocked());
+    }
+    else
+    {
+        EXPECT_FALSE(r["error"].asString().empty());             // refused: nothing changed
+        EXPECT_EQ(f.module.GetWorldRevision(), revBefore);
+        EXPECT_EQ(f.module.GetWorldContentHash(), hashBefore);
+    }
+}

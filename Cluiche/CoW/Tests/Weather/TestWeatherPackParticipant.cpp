@@ -422,3 +422,18 @@ TEST(WeatherParticipantRegistration, AbsentModuleMeansNoParticipant)
     EXPECT_EQ(wiring.AbsentKinds()[0], "weather");
     EXPECT_EQ(wiring.Registry().Find(StringCRC("weather")), nullptr);
 }
+
+TEST(WeatherPackParticipant, IsReadyForRevisionZeroIsFalseBeforeAndAfterSpinUp)
+{
+    PackRig rig;
+    ASSERT_TRUE(rig.started);
+    CoW::WeatherPackParticipant p(rig.module);
+    EXPECT_FALSE(p.IsReady(0));   // revision 0 means no world: weather never reports ready for it
+    EXPECT_FALSE(p.IsReady(1));
+    rig.SpinUp(3);
+    EXPECT_FALSE(p.IsReady(0));
+    EXPECT_FALSE(p.IsReady(2));   // an older revision than the one spun up is not ready either (equality, not >=)
+    EXPECT_TRUE(p.IsReady(3));
+    EXPECT_FALSE(p.IsReady(4));
+    EXPECT_TRUE(p.IsReady(3));    // stays true
+}

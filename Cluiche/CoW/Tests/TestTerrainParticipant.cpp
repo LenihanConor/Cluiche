@@ -469,3 +469,42 @@ TEST(TerrainParticipant, IsReadyFollowsTheWorldRevision)
     EXPECT_TRUE(p.IsReady(f.module.GetWorldRevision()));
     EXPECT_FALSE(p.IsReady(f.module.GetWorldRevision() + 1));
 }
+
+TEST(TerrainParticipant, BakedWithAnyOtherKeyIsRefusedAndChangesNothing)
+{
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport seed;
+    ASSERT_TRUE(p.Apply(PresetSpec("continental", 77, "Small"), seed)) << seed.mError;
+    f.Settle();
+    const Json::Value before = p.Capture();
+    const uint32_t revision = f.module.GetWorldRevision();
+
+    for (const char* extra : { "size", "seed", "note" })
+    {
+        SCOPED_TRACE(extra);
+        Json::Value spec = BakedSpec();
+        spec[extra] = 1;
+        ApplyReport r;
+        EXPECT_FALSE(p.Apply(spec, r));
+        EXPECT_FALSE(r.mError.empty());
+        EXPECT_EQ(p.Capture(), before);
+        EXPECT_EQ(f.module.GetWorldRevision(), revision);
+        EXPECT_FALSE(f.module.GetSession().IsLocked());
+    }
+}
+
+TEST(TerrainParticipant, ImportedWorldIsReadyForItsRevisionAndNotAFutureOne)
+{
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport r;
+    ASSERT_TRUE(p.Apply(BakedSpec(), r)) << r.mError;
+    f.Settle();
+    const uint32_t rev = f.module.GetWorldRevision();
+    ASSERT_GT(rev, 0u);
+    EXPECT_TRUE(p.IsReady(0));
+    EXPECT_TRUE(p.IsReady(rev));
+    EXPECT_FALSE(p.IsReady(rev + 1));
+    EXPECT_TRUE(p.IsReady(rev));   // monotonic: asking about the future did not change anything
+}
