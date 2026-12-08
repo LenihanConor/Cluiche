@@ -85,6 +85,17 @@
     <ClInclude Include="BaselineStore.h" />
     <ClInclude Include="EdgeCaseTable.h" />
     <ClInclude Include="RunReport.h" />
+    <ClInclude Include="BakedWorld.h" />
+    <ClInclude Include="WorldSimAdapter.h" />
+    <ClInclude Include="RunPlan.h" />
+    <ClInclude Include="RecordingTrace.h" />
+    <ClInclude Include="CheckRegistry.h" />
+    <ClInclude Include="Testing/ScriptedCheck.h" />
+    <ClInclude Include="Testing/StubWorldSource.h" />
+    <ClInclude Include="Testing/ScriptedAdapter.h" />
+    <ClInclude Include="VerdictRule.h" />
+    <ClInclude Include="PerformanceBlock.h" />
+    <ClInclude Include="SimRunner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -93,6 +104,12 @@
     <ClCompile Include="BaselineStore.cpp" />
     <ClCompile Include="EdgeCaseTable.cpp" />
     <ClCompile Include="RunReport.cpp" />
+    <ClCompile Include="CheckRegistry.cpp" />
+    <ClCompile Include="RunPlan.cpp" />
+    <ClCompile Include="RecordingTrace.cpp" />
+    <ClCompile Include="VerdictRule.cpp" />
+    <ClCompile Include="PerformanceBlock.cpp" />
+    <ClCompile Include="SimRunner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md" />

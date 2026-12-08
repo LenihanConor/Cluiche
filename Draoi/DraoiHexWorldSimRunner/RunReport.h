@@ -5,6 +5,8 @@
 #include <DraoiHexWorldSimRunner/EdgeCaseTable.h>
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
+#include <DiaCore/Containers/Arrays/DynamicArrayC.h>
+#include <DiaCore/Strings/String256.h>
 #include <DiaCore/Strings/String128.h>
 #include <DiaCore/Strings/String64.h>
 
@@ -32,6 +34,7 @@ namespace Draoi::HexWorld::SimRunner
         uint32_t                        weeks = 0;
         Dia::Core::Containers::String64 executor;
         double                          elapsedMs = 0.0;
+        Dia::Core::Containers::String256 error;      // why the run did not complete (world failure, adapter error); empty when it did
     };
 
     // CheckResult::id is only a CRC, so the report carries the check's name beside it.
@@ -39,6 +42,8 @@ namespace Draoi::HexWorld::SimRunner
     {
         Dia::Core::Containers::String64 name;
         CheckResult                     result;
+        // Ids of the runs that fed this check (empty when the filler does not know them).
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::Containers::String64, 8> runs;
     };
 
     struct ReportBaseline

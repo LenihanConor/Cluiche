@@ -87,6 +87,10 @@ namespace Draoi::HexWorld::SimRunner
             o["weeks"] = static_cast<Json::UInt>(run.weeks);
             o["executor"] = run.executor.AsCStr();
             o["elapsedMs"] = Number(run.elapsedMs);
+            if (run.error.Length() > 0)
+            {
+                o["error"] = run.error.AsCStr();
+            }
             runs.append(o);
         }
         root["runs"] = runs;
@@ -103,6 +107,15 @@ namespace Draoi::HexWorld::SimRunner
             o["measured"] = Number(c.result.measured);
             o["threshold"] = Number(c.result.threshold);
             o["detail"] = c.result.detail.AsCStr();
+            if (c.runs.Size() > 0)
+            {
+                Json::Value ids(Json::arrayValue);
+                for (unsigned int k = 0; k < c.runs.Size(); ++k)
+                {
+                    ids.append(c.runs[k].AsCStr());
+                }
+                o["runs"] = ids;
+            }
             if (c.result.kind == CheckKind::Hard && c.result.state == CheckState::Fail)
             {
                 o["reopenSection"] = c.result.reopenSection.AsCStr();

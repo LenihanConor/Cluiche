@@ -174,5 +174,12 @@
     <ClCompile Include="Hydrology\TestHydrologyEdges.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="TestSimRunnerRunPlan.cpp" />
+    <ClCompile Include="TestSimRunnerRecordingTrace.cpp" />
+    <ClCompile Include="TestSimRunnerVerdictRule.cpp" />
+    <ClCompile Include="TestSimRunnerPerformance.cpp" />
+    <ClCompile Include="TestSimRunnerRunner.cpp" />
+    <ClCompile Include="TestSimRunnerTraceExport.cpp" />
+    <ClCompile Include="TestSimRunnerRunnerEdge.cpp" />
   </ItemGroup>
 </Project>

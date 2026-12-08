@@ -234,6 +234,13 @@
     <ClCompile Include="Hydrology\TestHydrologySidecarPacks.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyBinding.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyEdges.cpp" />
+    <ClCompile Include="TestSimRunnerRunPlan.cpp" />
+    <ClCompile Include="TestSimRunnerRecordingTrace.cpp" />
+    <ClCompile Include="TestSimRunnerVerdictRule.cpp" />
+    <ClCompile Include="TestSimRunnerPerformance.cpp" />
+    <ClCompile Include="TestSimRunnerRunner.cpp" />
+    <ClCompile Include="TestSimRunnerTraceExport.cpp" />
+    <ClCompile Include="TestSimRunnerRunnerEdge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
