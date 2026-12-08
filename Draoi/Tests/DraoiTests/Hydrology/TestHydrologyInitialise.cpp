@@ -562,3 +562,208 @@ TEST(HydrologyDerive, DroppedBasinCellIsNeverInundated)
     EXPECT_EQ(r.Pass(c), Passability::Dry);
     EXPECT_FLOAT_EQ(r.fields.openWater[c], 0.0f);
 }
+
+// ---- Feature 1 task 6: HydrologySimulation::Initialise structural validation ----
+#include <DraoiHexWorldHydrology/HydrologySimulation.h>
+
+#include <cstring>
+
+namespace
+{
+using Dia::Core::Containers::String256;
+
+struct InitRig
+{
+    HydrologyParameters params;
+    HydrologySimulation sim;
+    String256 err;
+    InitRig() : params(MakeTestParameters(T::ShippedBiomeRegistry())) {}
+    bool Init(const HydrologyTerrain& t) { err.Clear(); return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
+    bool Has(const char* s) const { return err.Contains(s); }
+};
+
+template <class A>
+bool SameBytes(const A& a, const A& b)
+{
+    return a.Size() == b.Size() && (a.Size() == 0 || std::memcmp(&a[0], &b[0], a.Size() * sizeof(a[0])) == 0);
+}
+}
+
+TEST(HydrologyInitialiseValidate, ValidTerrainInitialisesAndSizesState)
+{
+    InitRig r;
+    const HydrologyTerrain t = MakeTwoLakesDryBasinRiver();
+    EXPECT_FALSE(r.sim.IsInitialised());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_TRUE(r.sim.IsInitialised());
+    const uint32_t n = t.width * t.height;
+    EXPECT_EQ(r.sim.Fields().CellCount(), n);
+    EXPECT_EQ(r.sim.Fields().riverFlow.Size(), n);
+    EXPECT_EQ(r.sim.Fields().passability.Size(), n);
+    for (uint32_t i = 0; i < n; ++i) { EXPECT_EQ(r.sim.Fields().surfaceWater[i], 0.0f); EXPECT_EQ(r.sim.Fields().flooded[i], 0); }
+    EXPECT_EQ(r.sim.Basins().volume.Size(), t.basins.Size());
+    EXPECT_EQ(r.sim.Basins().iceFraction.Size(), t.basins.Size());
+    EXPECT_EQ(r.sim.Basins().level.Size(), t.basins.Size());
+    EXPECT_EQ(r.sim.Terrain().width, t.width);
+    EXPECT_TRUE(SameBytes(r.sim.Terrain().elevation, t.elevation));
+}
+
+namespace
+{
+struct BadCase { const char* name; const char* keyword; HydrologyTerrain (*make)(); };
+
+HydrologyTerrain Base() { return MakeTwoLakesDryBasinRiver(); }
+void DropLast(HydrologyTerrain& t, uint32_t which)
+{
+    switch (which)
+    {
+    case 0: t.elevation.RemoveAll(); break;
+    case 1: t.bedElevation.RemoveAt(t.bedElevation.Size() - 1); break;
+    case 2: t.flowDirection.RemoveAt(0); break;
+    case 3: t.biome.RemoveAt(0); break;
+    case 4: t.soilDepthMult.RemoveAt(0); break;
+    default: break;
+    }
+}
+}
+
+TEST(HydrologyInitialiseValidate, WrongLengthArraysRejectedNamingTheArray)
+{
+    static const char* kKeys[] = { "elevation", "bedElevation", "flowDirection", "biome", "soilDepthMult" };
+    for (uint32_t i = 0; i < 5; ++i)
+    {
+        InitRig r;
+        HydrologyTerrain t = Base();
+        DropLast(t, i);
+        EXPECT_FALSE(r.Init(t)) << kKeys[i];
+        EXPECT_TRUE(r.Has(kKeys[i])) << kKeys[i] << ": " << r.err.AsCStr();
+        EXPECT_FALSE(r.sim.IsInitialised());
+    }
+}
+
+TEST(HydrologyInitialiseValidate, ZeroSizedGridRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.width = 0;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_GT(r.err.Length(), 0u);
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, FlowDirectionSevenRejectedWithIndexAndValue)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.flowDirection[17] = 7;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("flowDirection[17] = 7")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, BasinCellIndexOutOfRangeRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.basinCells[0] = t.width * t.height + 5;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("basinCells")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, BasinRangeBeyondBasinCellsRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.basins[0].cellCount = t.basinCells.Size() + 1;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_GT(r.err.Length(), 0u);
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, CellInTwoBasinsRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    ASSERT_GE(t.basins.Size(), 2u);
+    t.basinCells[t.basins[1].firstCell] = t.basinCells[t.basins[0].firstCell];
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("basin")) << r.err.AsCStr();
+    EXPECT_TRUE(r.Has("0") && r.Has("1")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, SpillCellOutOfRangeRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.basins[0].spillCell = t.width * t.height;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("spill")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, SpillCellInsideOwnFootprintRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.basins[0].spillCell = t.basinCells[t.basins[0].firstCell];
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("spill")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, BedAboveElevationRejected)
+{
+    InitRig r;
+    HydrologyTerrain t = Base();
+    t.bedElevation[23] = t.elevation[23] + 1.0f;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("bed")) << r.err.AsCStr();
+    EXPECT_TRUE(r.Has("23")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, LakesOnlyWorldWithDryBasinRejected)
+{
+    InitRig r;
+    const HydrologyTerrain t = MakeLakesOnlyWorldWithDryBasin();
+    EXPECT_TRUE(t.basinsFromLakesOnly);
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_TRUE(r.Has("isLake")) << r.err.AsCStr();
+    EXPECT_FALSE(r.sim.IsInitialised());
+}
+
+TEST(HydrologyInitialiseValidate, LakesOnlyWorldAccepted)
+{
+    InitRig r;
+    EXPECT_TRUE(r.Init(MakeLakesOnlyWorld())) << r.err.AsCStr();
+}
+
+TEST(HydrologyInitialiseValidate, FailedCallAfterSuccessLeavesEarlierWorldIntact)
+{
+    InitRig r;
+    const HydrologyTerrain good = MakeTwoLakesDryBasinRiver();
+    ASSERT_TRUE(r.Init(good));
+    // Make the committed state non-trivial so a clobber would show.
+    const HydrologyFields& f = r.sim.Fields();
+    const_cast<HydrologyFields&>(f).riverFlow[3] = 4.5f;
+    const HydrologyFields before = r.sim.Fields();
+    const BasinState basinsBefore = r.sim.Basins();
+    const HydrologyTerrain terrainBefore = r.sim.Terrain();
+
+    HydrologyTerrain bad = MakeLakesOnlyWorld();
+    bad.flowDirection[2] = 9;
+    EXPECT_FALSE(r.Init(bad));
+    EXPECT_GT(r.err.Length(), 0u);
+    EXPECT_TRUE(r.sim.IsInitialised());
+    EXPECT_EQ(r.sim.Terrain().width, terrainBefore.width);
+    EXPECT_EQ(r.sim.Terrain().height, terrainBefore.height);
+    EXPECT_TRUE(SameBytes(r.sim.Terrain().elevation, terrainBefore.elevation));
+    EXPECT_EQ(r.sim.Fields().CellCount(), before.CellCount());
+    EXPECT_TRUE(SameBytes(r.sim.Fields().riverFlow, before.riverFlow));
+    EXPECT_TRUE(SameBytes(r.sim.Fields().surfaceWater, before.surfaceWater));
+    EXPECT_TRUE(SameBytes(r.sim.Fields().passability, before.passability));
+    EXPECT_TRUE(SameBytes(r.sim.Basins().volume, basinsBefore.volume));
+    EXPECT_EQ(r.sim.Basins().volume.Size(), basinsBefore.volume.Size());
+}
