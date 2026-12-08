@@ -10,6 +10,7 @@
 #include <DiaCore/Strings/String64.h>
 
 #include <cstdint>
+#include <memory>
 
 namespace Draoi::HexWorld::SimRunner
 {
@@ -68,5 +69,8 @@ namespace Draoi::HexWorld::SimRunner
         virtual bool StepWeek(AdapterError& err) = 0;                       // advances one published week
         virtual void CommittedLayers(RecordingTrace& trace) = 0;            // appends the just-committed layers
         virtual StepProfile GetLastProfile() const = 0;
+        // Optional: read-only sim data for the run just started, handed to the run's trace (RecordingTrace::SetRunData). A
+        // snapshot: later runs of this adapter must not change it. Called by the runner after a successful Start. Default: none.
+        virtual std::shared_ptr<const void> RunData() const { return nullptr; }
     };
 }

@@ -217,6 +217,7 @@ namespace Draoi::HexWorld::SimRunner
             if (spec.recordTrace)
             {
                 run.trace = std::make_unique<RecordingTrace>(mOptions.adapter->SimKind(), *world.world.terrain);
+                run.trace->SetRunData(mOptions.adapter->RunData());
             }
             std::vector<double> samples;
             uint32_t rangeCount = 0;

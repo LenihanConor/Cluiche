@@ -1294,5 +1294,8 @@
     <ClCompile Include="Weather\TestSimRunnerWeatherAdapterTables.cpp">
       <Filter>Tests\GoogleTests\CoW\Weather</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherCheckRunData.cpp">
+      <Filter>WeatherTestbed</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

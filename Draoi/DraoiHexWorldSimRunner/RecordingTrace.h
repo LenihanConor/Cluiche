@@ -22,6 +22,10 @@ namespace Draoi::HexWorld::SimRunner
         // Not owned. Null (the default) reports a single region.
         void SetRegions(const IRegionMap* regions);
 
+        // Run data the adapter supplied (see IWorldSimTrace::RunData). The trace shares ownership, so the data lives as long
+        // as the trace. Null clears it.
+        void SetRunData(std::shared_ptr<const void> data);
+
         // Opens the next week (WeekCount() grows by one).
         void BeginWeek();
 
@@ -37,6 +41,7 @@ namespace Draoi::HexWorld::SimRunner
         const char*  LayerName(LayerId layer) const override;
         const IWorldView& World() const override;
         const IRegionMap& Regions() const override;
+        const void*  RunData(Dia::Core::StringCRC simKind) const override;
 
     private:
         struct Impl;

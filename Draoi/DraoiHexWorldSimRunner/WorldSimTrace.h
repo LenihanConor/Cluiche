@@ -41,5 +41,9 @@ namespace Draoi::HexWorld::SimRunner
         virtual const char*  LayerName(LayerId layer) const = 0;   // for messages; never null
         virtual const IWorldView& World() const = 0;
         virtual const IRegionMap& Regions() const = 0;
+        // Optional sim-specific read-only run data (no RTTI): the adapter supplies it when the runner builds the trace (for
+        // weather: terrain, run parameters, setup info). Returns the sim's own data object when this trace was built for
+        // `simKind` and the adapter supplied data, else null. Checks must handle null. The data lives as long as the trace.
+        virtual const void* RunData(Dia::Core::StringCRC simKind) const { (void)simKind; return nullptr; }
     };
 }

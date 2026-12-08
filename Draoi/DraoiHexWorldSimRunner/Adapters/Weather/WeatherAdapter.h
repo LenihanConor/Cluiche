@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherLayerIds.h>
+#include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherRunData.h>
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherSetup.h>
 #include <DraoiHexWorldSimRunner/WorldSimAdapter.h>
 
@@ -12,6 +13,8 @@
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 #include <DraoiHexWorldWeather/WeatherPreset.h>
 #include <DraoiHexWorldWeather/WeatherRunner.h>
+
+#include <memory>
 
 namespace Draoi::HexWorld
 {
@@ -45,6 +48,9 @@ namespace Draoi::HexWorld::SimRunner::Weather
         bool StepWeek(AdapterError& err) override;
         void CommittedLayers(RecordingTrace& trace) override;
         StepProfile GetLastProfile() const override;
+        // A snapshot of the run just started (terrain, parameters after overrides, setup info) as a WeatherRunData; null before
+        // a successful Start. Shared with the trace, so it outlives later runs of this adapter.
+        std::shared_ptr<const void> RunData() const override;
 
         // Observations of the current (or last started) run; valid after a successful Start.
         bool                     IsReady() const { return mReady; }
@@ -69,6 +75,7 @@ namespace Draoi::HexWorld::SimRunner::Weather
         IWeatherPresetResolver*                       mPresets;
         ::Draoi::HexWorld::Weather::WeatherRunner     mRunner;
 
+        const ::Draoi::HexWorld::Weather::WeatherTerrain* mTerrain = nullptr;   // the started run's terrain (world-owned)
         WeatherSetupPlan mPlan;
         ExecutorKind     mExecutor = ExecutorKind::Capped;
         bool             mReady = false;

@@ -150,6 +150,7 @@ namespace Draoi::HexWorld::SimRunner::Weather
         }
 
         mPlan = plan;
+        mTerrain = terrain;
         mStormPending = plan.info.hasStorm;
         mReady = true;
         return true;
@@ -189,6 +190,28 @@ namespace Draoi::HexWorld::SimRunner::Weather
         }
         ++mStepsDone;
         return true;
+    }
+
+    std::shared_ptr<const void> WeatherAdapter::RunData() const
+    {
+        if (!mReady)
+        {
+            return nullptr;
+        }
+        // One heap object owns the copies; the view points into it, so the trace's shared_ptr keeps everything alive.
+        struct Snapshot
+        {
+            ::Draoi::HexWorld::Weather::WeatherParameters params;
+            WeatherSetupInfo                              info;
+            WeatherRunData                                view;
+        };
+        auto snap = std::make_shared<Snapshot>();
+        snap->params = mRunParams;
+        snap->info = mPlan.info;
+        snap->view.terrain = mTerrain;
+        snap->view.params = &snap->params;
+        snap->view.setup = &snap->info;
+        return std::shared_ptr<const void>(snap, &snap->view);
     }
 
     void WeatherAdapter::CommittedLayers(RecordingTrace& trace)

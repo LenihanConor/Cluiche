@@ -17,6 +17,7 @@ namespace Draoi::HexWorld::SimRunner
 
     struct RecordingTrace::Impl
     {
+        std::shared_ptr<const void> runData;
         struct Frame
         {
             bool               has = false;
@@ -57,6 +58,16 @@ namespace Draoi::HexWorld::SimRunner
     }
 
     RecordingTrace::~RecordingTrace() = default;
+
+    void RecordingTrace::SetRunData(std::shared_ptr<const void> data)
+    {
+        mImpl->runData = std::move(data);
+    }
+
+    const void* RecordingTrace::RunData(Dia::Core::StringCRC simKind) const
+    {
+        return simKind == mImpl->simKind ? mImpl->runData.get() : nullptr;
+    }
 
     void RecordingTrace::SetRegions(const IRegionMap* regions)
     {

@@ -244,6 +244,7 @@
     <ClCompile Include="TestSimRunnerWeatherSetup.cpp" />
     <ClCompile Include="TestSimRunnerWeatherAdapter.cpp" />
     <ClCompile Include="TestSimRunnerSlowVerdict.cpp" />
+    <ClCompile Include="TestSimRunnerRunData.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
