@@ -24,6 +24,8 @@ public_api:
     - HexWorldAssetBundle/SourceWriter.h
     - HexWorldAssetBundle/SaveCoordinator.h
     - HexWorldAssetBundle/SaveCommands.h
+    - HexWorldAssetBundle/IWorldValidatedReceiver.h
+    - HexWorldAssetBundle/ParticipantWiring.h
     - HexWorldAssetBundle/Pure/CatalogueFile.h
     - HexWorldAssetBundle/Pure/DiagameEditor.h
     - HexWorldAssetBundle/Testing/AssetLocatorFakes.h
@@ -51,6 +53,8 @@ responsibilities:
   - Save events: WorldAssetSaved event emitted per-write with asset id, kind, and outcome
   - Testing doubles: FakeAssetFileSystem for seam-based unit tests
   - Hooks for F6+ features: ITerrainBaker seam for terrain bake (F6 implements), SetTerrainBaker, NotifyTerrainEdited, SetWorldValidated methods
+  - Participant wiring: ParticipantWiring registers configured participants (terrain, weather) from module providers (IWorldAssetParticipantProvider) into the Draoi registry; absent modules or kinds are not errors
+  - IWorldValidatedReceiver: seam implemented by the module (SetWorldValidated); World Generation's cow.worldgen.validate {file} reports its result through it
 non_responsibilities:
   - Module classes, DIA_MODULE, processing-unit affinity (kept in HexWorldAssetBundleModule only)
   - Catalogue edits; catalogue is read-only at runtime
@@ -122,3 +126,9 @@ Writes need a dev launch (the `source` alias). Without it every save command fai
 - Event `WorldAssetSaved{kind, id}` (via `ISaveEventSink`) once per successful save; `cow.world.status` shows the last saved id and enables the save actions when `source` exists.
 - Hooks for later features: `HexWorldAssetBundleModule::SetTerrainBaker`, `NotifyTerrainEdited`, `SetWorldValidated(relPath, ok)`.
 - Channel `WAS`: Info per save, Warning on overwrite and stale pack, Error on refusals and write failures. `DIA_PROFILE_SCOPE` on the asset write and catalogue edit. Metrics `cow.worldbundle.saves_<kind>`, `save_refusals`, `catalogue_retries`, `save_ms`.
+
+## Consumer adoption (participants)
+
+The participants themselves live with their owning CoW modules, not here; this module only registers them through `ParticipantWiring`:
+- **World Generation** (`Modules/WorldGen`): `TerrainParticipant` (kind `terrain`; Apply `{baked}` or `{preset, seed, size}`; Capture `baked|preset|edited|none`), `WorldGenTerrainBaker` (the `ITerrainBaker` seam), `WorldGenerationModule::GetWorldContentHash`, `ExportWorldFileToPath`, `ImportWorldFileFromPath`, `ImportWorldFileFromDocument`, `ValidateWorld` (`cow.worldgen.validate` with optional `file` and `root`), `SetWorldValidatedReceiver`. The module is an `IWorldAssetParticipantProvider`.
+- **Weather** (`Modules/Weather`): `WeatherPackParticipant` (kind `weather`; lenient atomic pack Apply, diff-pack Capture, `WeatherStage::ApplyParameterPackNow`), a provider on `WeatherModule`.

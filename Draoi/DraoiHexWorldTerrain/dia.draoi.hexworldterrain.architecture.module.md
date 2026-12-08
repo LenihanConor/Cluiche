@@ -42,3 +42,11 @@ non_responsibilities:
 # DraoiHexWorldTerrain
 
 Draoi package for the hex world terrain generator. Static library, depends on Dia and DraoiHexWorld. Source moved in from CoW/Shared/WorldGeneration under @docs/specs/features/draoi/extract-hexworld-terrain.md.
+
+## WorldGenSession path and document seams
+
+Added for asset-bundle consumer adoption (beside the name-based surface, which is unchanged). All are all-or-nothing and reply `{success:false, error}` without touching the session on failure:
+- `BuildWorldDocumentText(text, error)`: the canonical `.wld.json` text of the current world (what the content hash is taken over).
+- `ExportWorldToPath(absolutePath, root)`: same bytes as `ExportWorld`, to any absolute path (temp file + rename); `root` optionally confines the path.
+- `ImportWorldFromPath(absolutePath)` / `ImportWorldFromText(text, name, label)`: import a file or in-memory text; locked world, same checks as `ImportWorld`.
+- `ValidateFile(absolutePath, root)`: runs the guarantee set over a file without changing the loaded world, its revision or the kept evidence. `RunValidation` is the shared guarantee runner.

@@ -24,6 +24,7 @@ public_api:
     - DraoiHexWorldAssetBundle/BundleHandOut.h
     - DraoiHexWorldAssetBundle/Testing/FakeParticipant.h
     - DraoiHexWorldAssetBundle/Testing/FakeBundleFileSource.h
+    - DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h
   namespaces:
     - Draoi::HexWorld::AssetBundle::
   entry_points: []
@@ -36,6 +37,7 @@ responsibilities:
   - CheckBundle validation predicates (file existence, terrain type)
   - BundleHandOutPlan (partition spec parts to participants)
   - Testing doubles (FakeParticipant, FakeBundleFileSource)
+  - ParticipantContractTests.h (shared GoogleTest contract fixture every participant adapter passes with its own factory; header-only)
 non_responsibilities:
   - Module classes, DIA_MODULE, processing-unit affinity
   - Asset file paths or I/O
