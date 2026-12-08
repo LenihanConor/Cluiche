@@ -8,7 +8,11 @@
 #ifdef DIA_DEBUG
 
 #include <DiaVisualDebugger/Console/DomainStateSnapshot.h>
+#include <DiaVisualDebugger/Console/DomainStateQuery.h>
 #include <DiaVisualDebugger/Console/PanelJson.h>
+#include <DiaVisualDebugger/Domain/DebugSectionJson.h>
+#include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
+#include <DiaVisualDebugger/Domain/ISection.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
 #include <DiaCore/CRC/StringCRC.h>
@@ -433,6 +437,147 @@ TEST_F(DomainStateSnapshotTest, SkipPredicate_SkippedDomainDoesNotConsumeBudgetO
 	EXPECT_FALSE(r.truncated);
 	EXPECT_EQ(0u, r.droppedCount);
 	EXPECT_EQ(1u, r.includedCount);
+}
+
+namespace
+{
+	class FakeSection : public ISection
+	{
+	public:
+		explicit FakeSection(const char* id) : mId(id) {}
+		StringCRC GetId() const override { return mId; }
+		const char* GetDisplayName() const override { return "Fake Section"; }
+		void GetJSONState(Json::Value&) override {}
+		void OnCommand(StringCRC, const Json::Value&) override {}
+	private:
+		const char* mId;
+	};
+
+	class AllResolved : public IToolRefResolver
+	{
+	public:
+		bool IsResolved(ToolRefKind, StringCRC) const override { return true; }
+	};
+
+	struct DomainStateSectionsTest : public DomainStateSnapshotTest
+	{
+		DebugSectionRegistry sections;
+		FakeSection world{ "world" };
+		AllResolved resolver;
+		DomainStateSectionsTest() { sections.Register(world); }
+
+		Json::Value ParseSections() const
+		{
+			const char* data = nullptr; uint32_t bytes = 0;
+			EXPECT_TRUE(ReadSnapshotSections(*snap, data, bytes));
+			Json::Value v; Json::Reader reader;
+			EXPECT_TRUE(reader.parse(data, data + bytes, v));
+			return v;
+		}
+	};
+}
+
+TEST_F(DomainStateSectionsTest, NullRegistry_OutputIdenticalToSectionlessPack)
+{
+	FakeDomain a("sec_a", "Alpha", 20);
+	registry.Register(a);
+	PackDomainStates(registry, nullptr, 3, *snap);
+	const std::string before(snap->json, snap->jsonBytes);
+	const uint32_t flags = snap->flags;
+
+	auto other = std::make_unique<DomainStateSnapshot>();
+	PackDomainStates(registry, nullptr, 3, *other, kMaxSnapshotBytes, nullptr, nullptr, nullptr, &resolver);
+	EXPECT_EQ(before, std::string(other->json, other->jsonBytes));
+	EXPECT_EQ(flags, other->flags);
+	EXPECT_EQ(0u, other->sectionsOffset);
+	EXPECT_EQ(0u, other->sectionsBytes);
+}
+
+TEST_F(DomainStateSectionsTest, SectionsAndDomainsPackedTogether)
+{
+	FakeDomain a("sec_a", "Alpha", 20);
+	registry.Register(a);
+	const PackResult r = PackDomainStates(registry, nullptr, 3, *snap, kMaxSnapshotBytes, nullptr, nullptr, &sections, &resolver);
+	EXPECT_FALSE(r.truncated);
+	EXPECT_EQ(1u, snap->domainCount);
+	EXPECT_EQ(0u, snap->flags);
+	EXPECT_GT(snap->sectionsBytes, 0u);
+	EXPECT_EQ(snap->jsonBytes, snap->sectionsOffset);
+	const Json::Value block = ParseSections();
+	ASSERT_TRUE(block["sections"].isArray());
+	ASSERT_EQ(1u, block["sections"].size());
+	EXPECT_TRUE(block["descriptors"].isArray());
+}
+
+TEST_F(DomainStateSectionsTest, DomainJsonStillParsesWithParseDomainStateSnapshot)
+{
+	FakeDomain a("sec_a", "Alpha", 20);
+	registry.Register(a);
+	PackDomainStates(registry, nullptr, 3, *snap, kMaxSnapshotBytes, nullptr, nullptr, &sections, &resolver);
+	Json::Value root;
+	ASSERT_TRUE(ParseDomainStateSnapshot(*snap, root));
+	EXPECT_TRUE(root.isMember("Alpha"));
+	EXPECT_EQ(3u, root["simFrame"].asUInt64());
+	EXPECT_FALSE(root.isMember("sections"));
+}
+
+TEST_F(DomainStateSectionsTest, OverBudgetSections_DroppedFlaggedDomainsStillPacked)
+{
+	FakeDomain a("sec_a", "Alpha", 20);
+	registry.Register(a);
+	ASSERT_TRUE(sections.Contribute(StringCRC("world"), SectionContribution{ StringCRC("o"), ContributionKind::kOverlay, StringCRC("ov"), std::string(3000, 'L') }));
+	const PackResult r = PackDomainStates(registry, nullptr, 3, *snap, 1000, nullptr, nullptr, &sections, &resolver);
+	EXPECT_TRUE(r.truncated);
+	EXPECT_TRUE(r.sectionsDropped);
+	EXPECT_NE(0u, snap->flags & kSnapshotFlagSectionsDropped);
+	EXPECT_NE(0u, snap->flags & kSnapshotFlagTruncated);
+	EXPECT_EQ(0u, snap->sectionsBytes);
+	EXPECT_EQ(1u, snap->domainCount);
+	EXPECT_TRUE(ParseSnapshot(*snap).isMember("Alpha"));
+	const char* d = nullptr; uint32_t b = 0;
+	EXPECT_FALSE(ReadSnapshotSections(*snap, d, b));
+}
+
+TEST_F(DomainStateSectionsTest, TightBudget_KeepsSectionsDropsDomains)
+{
+	FakeDomain a("sec_a", "Alpha", 500);
+	registry.Register(a);
+	// Size the budget to the sections block plus a little, so the domain cannot fit.
+	PackDomainStates(registry, nullptr, 3, *snap, kMaxSnapshotBytes, nullptr, nullptr, &sections, &resolver);
+	const uint32_t sectionsLen = snap->sectionsBytes;
+	ASSERT_GT(sectionsLen, 0u);
+
+	const PackResult r = PackDomainStates(registry, nullptr, 3, *snap, sectionsLen + 100, nullptr, nullptr, &sections, &resolver);
+	EXPECT_TRUE(r.truncated);
+	EXPECT_FALSE(r.sectionsDropped);
+	EXPECT_EQ(0u, r.includedCount);
+	EXPECT_EQ(1u, r.droppedCount);
+	EXPECT_EQ(0u, snap->flags & kSnapshotFlagSectionsDropped);
+	EXPECT_NE(0u, snap->flags & kSnapshotFlagTruncated);
+	EXPECT_EQ(sectionsLen, snap->sectionsBytes);
+	EXPECT_LE(snap->sectionsOffset + snap->sectionsBytes, sectionsLen + 100);
+	EXPECT_EQ(1u, ParseSections()["sections"].size());
+}
+
+TEST(ReadSnapshotSectionsTest, RejectsAbsentAndOutOfRange)
+{
+	auto s = std::make_unique<DomainStateSnapshot>();
+	const char* data = nullptr; uint32_t bytes = 0;
+	EXPECT_FALSE(ReadSnapshotSections(*s, data, bytes));          // no sections
+
+	s->sectionsOffset = kMaxSnapshotBytes + 1; s->sectionsBytes = 1;
+	EXPECT_FALSE(ReadSnapshotSections(*s, data, bytes));          // offset out of range
+
+	s->sectionsOffset = 100; s->sectionsBytes = kMaxSnapshotBytes;
+	EXPECT_FALSE(ReadSnapshotSections(*s, data, bytes));          // length overruns
+
+	s->sectionsOffset = 0xFFFFFFF0u; s->sectionsBytes = 0x20;
+	EXPECT_FALSE(ReadSnapshotSections(*s, data, bytes));          // overflow-prone sum
+
+	s->sectionsOffset = kMaxSnapshotBytes - 4; s->sectionsBytes = 4;
+	EXPECT_TRUE(ReadSnapshotSections(*s, data, bytes));           // exactly at the end
+	EXPECT_EQ(4u, bytes);
+	EXPECT_EQ(s->json + kMaxSnapshotBytes - 4, data);
 }
 
 #endif // DIA_DEBUG

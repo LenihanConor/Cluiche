@@ -47,10 +47,13 @@ namespace Dia
 				static constexpr uint32_t kDefaultWindowMs = 2000;
 				static constexpr uint64_t kTruncatedWarnIntervalMs = 1000;
 
-				// registry, sink and resolver are borrowed (resolver may be null).
+				// registry, sink, resolver, sections and toolResolver are borrowed (the last three may be null;
+				// sections are packed only when both sections and toolResolver are set).
 				DomainStateSnapshotPublisher(const DiaDebugDomainRegistry& registry, IDomainStateSink& sink,
 											 const ISchemaKeyResolver* resolver = nullptr,
-											 NowMsFn now = nullptr, uint32_t maxBytes = kMaxSnapshotBytes);
+											 NowMsFn now = nullptr, uint32_t maxBytes = kMaxSnapshotBytes,
+											 const DebugSectionRegistry* sections = nullptr,
+											 const IToolRefResolver* toolResolver = nullptr);
 				DomainStateSnapshotPublisher(const DomainStateSnapshotPublisher&) = delete;
 				DomainStateSnapshotPublisher& operator=(const DomainStateSnapshotPublisher&) = delete;
 
@@ -70,6 +73,8 @@ namespace Dia
 				const DiaDebugDomainRegistry&	mRegistry;
 				IDomainStateSink&				mSink;
 				const ISchemaKeyResolver*		mResolver;
+				const DebugSectionRegistry*		mSections;
+				const IToolRefResolver*			mToolResolver;
 				NowMsFn							mNow;
 				uint32_t						mMaxBytes;
 				std::unique_ptr<DomainStateSnapshot> mScratch;	// ~128 KB: heap, never the stack

@@ -25,6 +25,16 @@ namespace Dia
 				return true;
 			}
 
+			bool ReadSnapshotSections(const DomainStateSnapshot& snapshot, const char*& data, uint32_t& bytes)
+			{
+				if (snapshot.sectionsBytes == 0 || snapshot.sectionsOffset > kMaxSnapshotBytes
+					|| snapshot.sectionsBytes > kMaxSnapshotBytes - snapshot.sectionsOffset)
+					return false;
+				data = snapshot.json + snapshot.sectionsOffset;
+				bytes = snapshot.sectionsBytes;
+				return true;
+			}
+
 			void ApplySchemaVersion(Json::Value& root, const ISchemaKeyResolver* resolver)
 			{
 				if (resolver == nullptr || !resolver->IsAvailable() || !root.isObject())

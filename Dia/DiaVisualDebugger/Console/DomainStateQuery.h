@@ -34,6 +34,10 @@ namespace Dia
 			// On failure (bad length, parse error, not an object) returns false and leaves root untouched.
 			bool ParseDomainStateSnapshot(const DomainStateSnapshot& snapshot, Json::Value& root);
 
+			// Locates the sections block of a snapshot (data points into snapshot.json). False when the snapshot
+			// has none (sectionsBytes == 0) or offset/length fall outside the buffer; outputs are untouched then.
+			bool ReadSnapshotSections(const DomainStateSnapshot& snapshot, const char*& data, uint32_t& bytes);
+
 			// Main-side stamp, same rule as BuildDomainState: every domain object with a "controls" array and
 			// no "schemaVersion" gets resolver->Version(). No-op for a null or unavailable resolver.
 			void ApplySchemaVersion(Json::Value& root, const ISchemaKeyResolver* resolver);

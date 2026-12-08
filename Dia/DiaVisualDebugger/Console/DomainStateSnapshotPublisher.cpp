@@ -23,8 +23,9 @@ namespace Dia
 			}
 
 			DomainStateSnapshotPublisher::DomainStateSnapshotPublisher(const DiaDebugDomainRegistry& registry, IDomainStateSink& sink,
-				const ISchemaKeyResolver* resolver, NowMsFn now, uint32_t maxBytes)
-				: mRegistry(registry), mSink(sink), mResolver(resolver), mNow(now ? now : &DefaultNowMs), mMaxBytes(maxBytes),
+				const ISchemaKeyResolver* resolver, NowMsFn now, uint32_t maxBytes,
+				const DebugSectionRegistry* sections, const IToolRefResolver* toolResolver)
+				: mRegistry(registry), mSink(sink), mResolver(resolver), mSections(sections), mToolResolver(toolResolver), mNow(now ? now : &DefaultNowMs), mMaxBytes(maxBytes),
 				  mScratch(new DomainStateSnapshot())
 			{
 				auto& metrics = Dia::Observation::Metric::MetricRegistry::Instance();
@@ -61,7 +62,7 @@ namespace Dia
 
 				DIA_TRACE_ZONE("DomainStateSnapshotPublisher.Update", ::Dia::Observation::Trace::Category::kDiaApplicationFlow);
 				DIA_PROFILE_SCOPE("debugvisualiser.domain_snapshot.publish", ::Dia::Observation::Profile::Category::kDiaGraphics);
-				const PackResult result = PackDomainStates(mRegistry, mResolver, simFrame, *mScratch, mMaxBytes, mSkip, mSkipCtx);
+				const PackResult result = PackDomainStates(mRegistry, mResolver, simFrame, *mScratch, mMaxBytes, mSkip, mSkipCtx, mSections, mToolResolver);
 				if (result.truncated)
 				{
 					++mTruncatedCount;
@@ -71,8 +72,8 @@ namespace Dia
 						mHaveWarned = true;
 						mLastWarnMs = now;
 						++mWarningCount;
-						DIA_LOG_WARNING("DebugVis", "DomainStateSnapshot: truncated, %u domain(s) dropped to fit %u bytes (%u included)",
-							result.droppedCount, mMaxBytes, result.includedCount);
+						DIA_LOG_WARNING("DebugVis", "DomainStateSnapshot: truncated, %u domain(s) dropped%s to fit %u bytes (%u included)",
+							result.droppedCount, result.sectionsDropped ? " and sections block" : "", mMaxBytes, result.includedCount);
 					}
 				}
 				mSink.Write(*mScratch);

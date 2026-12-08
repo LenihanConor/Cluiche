@@ -9,6 +9,7 @@
 #include <DiaVisualDebugger/Console/PanelJson.h>
 #include <DiaVisualDebugger/Domain/IDebugDomain.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaObservation/Log/DiaLog.h>
 
 #include <cstring>
 #include <string>
@@ -21,14 +22,45 @@ namespace Dia
 		{
 			PackResult PackDomainStates(const DiaDebugDomainRegistry& registry, const ISchemaKeyResolver* resolver,
 										uint64_t simFrame, DomainStateSnapshot& out, uint32_t maxBytes,
-											SkipDomainFn skip, void* skipCtx)
+											SkipDomainFn skip, void* skipCtx,
+										const DebugSectionRegistry* sections, const IToolRefResolver* toolResolver)
 			{
-				const uint32_t budget = maxBytes < kMaxSnapshotBytes ? maxBytes : kMaxSnapshotBytes;
+				const uint32_t totalBudget = maxBytes < kMaxSnapshotBytes ? maxBytes : kMaxSnapshotBytes;
 
 				PackResult result;
 				out.simFrame = simFrame;
 				out.domainCount = 0;
 				out.flags = 0;
+				out.sectionsOffset = 0;
+				out.sectionsBytes = 0;
+
+				// Sections block first so its length can be reserved from the shared budget.
+				std::string sectionsText;
+				uint32_t budget = totalBudget;
+				if (sections != nullptr && toolResolver != nullptr)
+				{
+					// Each writer replaces its output value, so write separately and merge.
+					Json::Value sectionPart, descriptorPart;
+					WriteSectionRegistryJSON(*sections, sectionPart);
+					WriteDescriptorsJSON(*sections, *toolResolver, descriptorPart);
+					Json::Value block(Json::objectValue);
+					block["sections"] = sectionPart["sections"];
+					block["descriptors"] = descriptorPart["descriptors"];
+					Json::FastWriter sectionWriter;
+					sectionsText = sectionWriter.write(block);
+					while (!sectionsText.empty() && (sectionsText.back() == '\n' || sectionsText.back() == '\r'))
+						sectionsText.pop_back();
+					if (sectionsText.size() > totalBudget)
+					{
+						sectionsText.clear();
+						result.sectionsDropped = true;
+						DIA_LOG_WARNING("DebugVis", "DomainStateSnapshot: sections block dropped, exceeds %u byte budget", totalBudget);
+					}
+					else
+					{
+						budget = totalBudget - static_cast<uint32_t>(sectionsText.size());
+					}
+				}
 
 				// Written bytes so far, always starting with the opening brace.
 				uint32_t used = 0;
@@ -78,7 +110,22 @@ namespace Dia
 				if (used < kMaxSnapshotBytes)
 					out.json[used] = '\0';
 
+				if (!sectionsText.empty())
+				{
+					out.sectionsOffset = used;
+					out.sectionsBytes = static_cast<uint32_t>(sectionsText.size());
+					std::memcpy(out.json + used, sectionsText.data(), sectionsText.size());
+					const uint32_t end = used + out.sectionsBytes;
+					if (end < kMaxSnapshotBytes)
+						out.json[end] = '\0';
+				}
+
 				out.domainCount = result.includedCount;
+				if (result.sectionsDropped)
+				{
+					result.truncated = true;
+					out.flags |= kSnapshotFlagTruncated | kSnapshotFlagSectionsDropped;
+				}
 				if (result.droppedCount > 0)
 				{
 					result.truncated = true;
