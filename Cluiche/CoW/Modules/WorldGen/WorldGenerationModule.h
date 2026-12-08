@@ -209,6 +209,10 @@ public:
     const std::string& GetBiomesErrorField() const { return mBiomesErrorField; }
     const std::string& GetBiomesErrorReason() const { return mBiomesErrorReason; }
 
+    // The bound terrain-rules ParameterFile behind cow.worldgen.params (null only before construction finishes; it is
+    // loaded once the rules sidecar loaded: IsLoaded()). Read-only, SimPU thread only.
+    const Dia::Attribute::ParameterFile* GetParamFile() const { return mParamFile.get(); }
+
     const WorldGenerationHealthReporter& GetHealthReporter() const { return mHealth; }
     bool IsHealthRegistered() const { return mHealthRegistered; }
 

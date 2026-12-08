@@ -5,6 +5,7 @@
 #ifdef DIA_DEBUG
 
 #include <DiaApplicationFlow/Application.h>
+#include <DiaApplicationFlow/IApplicationControl.h>
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -31,11 +32,24 @@ DebugSections::CowDebugSectionSet::Owners CowDebugSectionsModule::BuildOwners()
     owners.worldStep = mWorldStepRef.Get();
     owners.worldBundle = mWorldBundleRef.Get();
     owners.worldGen = mWorldGenRef.Get();
+    owners.weather = mWeatherRef.Get();
+    // Launch rows: only the launch preset has a runtime source (Application::GetCurrentPreset, cached at start);
+    // scenario / watch / mode stay empty until something records them.
+    owners.launch = [this]() {
+        DebugSections::WorldLaunchInfo info;
+        info.preset = mLaunchPreset;
+        return info;
+    };
     return owners;
 }
 
 void CowDebugSectionsModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
+    if (!mLayerRegistryLogged && Dia::CellLayers::FindCellLayerRegistry(mLayerRegistryStream) != nullptr)
+    {
+        mLayerRegistryLogged = true;
+        DIA_LOG_INFO("CoW", "CowDebugSectionsModule: CellLayerRegistry stream connected, layer tool refs resolve");
+    }
     mSet.Update();
 }
 
@@ -51,8 +65,16 @@ Dia::ApplicationFlow::StartResult CowDebugSectionsModule::DoStart()
     mSet.Resolver().SetLayerRegistryProvider([this]() -> const Dia::CellLayers::CellLayerRegistry* {
         return Dia::CellLayers::FindCellLayerRegistry(mLayerRegistryStream);
     });
-    // kParam: no Sim-reachable index of bound DiaAttribute sidecars exists yet (each system keeps its own
-    // ParameterFile privately); the param provider stays unset, so param refs read as unresolved.
+    // kParam: resolved by the set's ParamSourceRegistry (worldgen and weather files are added at Start).
+    mLaunchPreset.clear();
+    if (Dia::ApplicationFlow::IApplicationControl* app = GetApplication())
+    {
+        const Dia::Core::StringCRC preset = app->GetCurrentPreset();
+        if (preset != Dia::Core::StringCRC::kZero)
+        {
+            mLaunchPreset = preset.AsChar();
+        }
+    }
 
     mSet.Start(vd->GetSectionRegistry(),
                [vd](const Dia::VisualDebugger::IToolRefResolver* resolver) { vd->SetToolRefResolver(resolver); },

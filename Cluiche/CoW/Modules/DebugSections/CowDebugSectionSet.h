@@ -6,6 +6,8 @@
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include "Modules/DebugSections/CowToolRefResolver.h"
 #include "Modules/DebugSections/HealthSection.h"
+#include "Modules/DebugSections/ParamSourceRegistry.h"
+#include "Modules/DebugSections/WorldSection.h"
 #include "Modules/DebugSections/WorldGenTimingContributor.h"
 
 #include <functional>
@@ -17,6 +19,7 @@ class GameSpeedControllerModule;
 class WorldStepModule;
 class HexWorldAssetBundleModule;
 class WorldGenerationModule;
+class WeatherModule;
 }
 namespace Dia { namespace CellLayers { class CellLayerViewerDomain; } }
 
@@ -44,12 +47,15 @@ public:
         GameSpeedControllerModule* gameSpeed = nullptr;   // clock section
         WorldStepModule* worldStep = nullptr;             // clock mode row + health section
         HexWorldAssetBundleModule* worldBundle = nullptr; // world section
-        WorldGenerationModule* worldGen = nullptr;        // optional: health timing contributor
+        WorldGenerationModule* worldGen = nullptr;        // optional: health timing contributor, world cells, param source
+        WeatherModule* weather = nullptr;                 // optional: param source (the stage's bound ParameterFile)
+        // Optional launch rows of the world section (preset / scenario / watch / mode); empty = rows stay empty.
+        WorldLaunchProvider launch;
     };
 
     using SetResolverFn = std::function<void(const Dia::VisualDebugger::IToolRefResolver*)>;
 
-    CowDebugSectionSet() = default;
+    CowDebugSectionSet() { mResolver.SetParamProvider([this](Dia::Core::StringCRC key) { return mParams.Has(key); }); }
     ~CowDebugSectionSet() { Stop(); }
     CowDebugSectionSet(const CowDebugSectionSet&) = delete;
     CowDebugSectionSet& operator=(const CowDebugSectionSet&) = delete;
@@ -74,6 +80,14 @@ public:
     size_t SectionCount() const { return mSections.size(); }
     bool HasTimingContributor() const { return mTiming != nullptr; }
 
+    // kParam sources (see ParamSourceRegistry). Owners that bind a ParameterFile (worldGen, weather) are added by Start and
+    // removed by Stop/Detach; other systems may add or remove their own at any time (before or after Start). Absent = no-op.
+    bool AddParamSource(const Dia::Attribute::ParameterFile* file) { return mParams.Add(file); }
+    bool AddParamSource(const void* owner, ParamSourceRegistry::Source source) { return mParams.Add(owner, std::move(source)); }
+    bool RemoveParamSource(const Dia::Attribute::ParameterFile* file) { return mParams.Remove(file); }
+    bool RemoveParamSource(const void* owner) { return mParams.Remove(owner); }
+    const ParamSourceRegistry& ParamSources() const { return mParams; }
+
 private:
     void AddSections(const Owners& owners);
     // Takes ownership; registers with the registry. On a rejected (duplicate) registration the section is dropped
@@ -83,6 +97,11 @@ private:
     Dia::VisualDebugger::DebugSectionRegistry* mRegistry = nullptr;
     SetResolverFn mSetResolver;
     CowToolRefResolver mResolver;
+    ParamSourceRegistry mParams;
+    const void* mWorldGenParamToken = nullptr;   // owner tokens of the sources Start added (removed by Stop/Detach)
+    const void* mWeatherParamToken = nullptr;
+    void AddOwnerParamSources(const Owners& owners);
+    void RemoveOwnerParamSources();
     std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;
     void RemoveViewerSection();
     Dia::CellLayers::CellLayerViewerDomain* mViewerDomain = nullptr;   // non-owning source of the viewer section

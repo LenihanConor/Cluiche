@@ -137,6 +137,7 @@
     <ClCompile Include="Modules\DebugSections\HealthSection.cpp" />
     <ClCompile Include="Modules\DebugSections\WorldGenTimingContributor.cpp" />
     <ClCompile Include="Modules\DebugSections\ViewerSection.cpp" />
+    <ClCompile Include="Modules\DebugSections\ParamSourceRegistry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -298,6 +299,7 @@
     <ClInclude Include="Modules\DebugSections\HealthSection.h" />
     <ClInclude Include="Modules\DebugSections\WorldGenTimingContributor.h" />
     <ClInclude Include="Modules\DebugSections\ViewerSection.h" />
+    <ClInclude Include="Modules\DebugSections\ParamSourceRegistry.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

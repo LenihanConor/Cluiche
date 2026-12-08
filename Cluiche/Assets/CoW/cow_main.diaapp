@@ -706,7 +706,9 @@
                     "dependencies": [
                         "VisualDebuggerModule"
                     ],
-                    "channels": []
+                    "channels": [
+                        { "id": "CellLayerRegistryService", "role": "consumes" }
+                    ]
                 },
                 {
                     "instance_id": "MessageBusHostModule",

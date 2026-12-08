@@ -8,6 +8,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <DiaStreams/ServiceStreamReader.h>
+#include <string>
 #include <DiaCellLayers/CellLayerRegistry.h>
 #include "Modules/CellLayersModule.h"
 #include "Modules/VisualDebuggerModule.h"
@@ -16,6 +17,7 @@
 #include "Modules/WorldStep/WorldStepModule.h"
 #include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
 #include "Modules/WorldGen/WorldGenerationModule.h"
+#include "Modules/Weather/WeatherModule.h"
 
 namespace CoW {
 
@@ -38,6 +40,17 @@ public:
     // once built, and null before the host is destroyed. Same PU (Sim) as the caller.
     void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain) { mSet.SetViewerDomain(domain); }
 
+    // kParam sources: any system that binds a ParameterFile may register it (and remove it on stop). The worldgen and weather
+    // owners are registered automatically at start, so most callers need neither. A source resolves a `kParam` ref when its
+    // loaded file has the key. Same PU (Sim) as the caller.
+    bool AddParamSource(const Dia::Attribute::ParameterFile* file) { return mSet.AddParamSource(file); }
+    bool RemoveParamSource(const Dia::Attribute::ParameterFile* file) { return mSet.RemoveParamSource(file); }
+
+    // True once the CellLayerRegistry service stream has been seen connected and committed (backs the kLayer refs).
+    bool LayerRegistryConnected() const { return mLayerRegistryLogged; }
+    // The launch preset text this stage was started with (empty = none); the `world` section's preset row.
+    const std::string& LaunchPreset() const { return mLaunchPreset; }
+
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext&) override;
@@ -53,9 +66,12 @@ private:
     Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
     Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mWorldBundleRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
+    Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};
     // Optional (present in stages with a CellLayersModule): backs the kLayer tool refs.
     Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryStream{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
     DebugSections::CowDebugSectionSet mSet;
+    std::string mLaunchPreset;
+    bool mLayerRegistryLogged = false;
 };
 
 } // namespace CoW

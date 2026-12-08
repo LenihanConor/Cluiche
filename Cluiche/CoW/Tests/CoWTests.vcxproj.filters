@@ -1264,5 +1264,11 @@
     <ClCompile Include="DebugSections\TestCowDebugSectionOwners.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="DebugSections\TestParamSources.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\DebugSections\ParamSourceRegistry.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
