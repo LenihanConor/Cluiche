@@ -1546,3 +1546,153 @@ TEST(HydrologyInitialiseOrder, CycleThroughBasinNodeRejectedNamingBasin)
     OrderRig r2;
     ExpectRejectedAndIntact(r2, t);
 }
+
+// Feature 1 task 11: Initialise lifecycle (lakes-only, re-initialise, determinism, no retention of the caller's terrain).
+namespace
+{
+#define LC_SAME(a, b) EXPECT_TRUE(SameBytes((a), (b))) << #a
+
+void ExpectFieldsSame(const HydrologyFields& a, const HydrologyFields& b)
+{
+    LC_SAME(a.surfaceWater, b.surfaceWater); LC_SAME(a.soilMoisture, b.soilMoisture); LC_SAME(a.groundWater, b.groundWater);
+    LC_SAME(a.riverStore, b.riverStore); LC_SAME(a.riverFlow, b.riverFlow); LC_SAME(a.meanFlow, b.meanFlow);
+    LC_SAME(a.ice, b.ice); LC_SAME(a.glacier, b.glacier); LC_SAME(a.openWater, b.openWater);
+    LC_SAME(a.inundatedWeeks, b.inundatedWeeks); LC_SAME(a.exposedWeeks, b.exposedWeeks); LC_SAME(a.snowYears, b.snowYears);
+    LC_SAME(a.lowFlowWeeks, b.lowFlowWeeks); LC_SAME(a.glacierWeeks, b.glacierWeeks);
+    LC_SAME(a.glacierFreeWeeks, b.glacierFreeWeeks); LC_SAME(a.glacierEligible, b.glacierEligible);
+    LC_SAME(a.flooded, b.flooded); LC_SAME(a.passability, b.passability);
+}
+
+void ExpectTerrainSame(const HydrologyTerrain& a, const HydrologyTerrain& b)
+{
+    EXPECT_EQ(a.width, b.width); EXPECT_EQ(a.height, b.height);
+    EXPECT_EQ(a.basinsFromLakesOnly, b.basinsFromLakesOnly);
+    LC_SAME(a.elevation, b.elevation); LC_SAME(a.bedElevation, b.bedElevation); LC_SAME(a.flowDirection, b.flowDirection);
+    LC_SAME(a.waterSource, b.waterSource); LC_SAME(a.isRiver, b.isRiver); LC_SAME(a.isCrossing, b.isCrossing);
+    LC_SAME(a.terrainType, b.terrainType); LC_SAME(a.soilDepthMult, b.soilDepthMult); LC_SAME(a.biome, b.biome);
+    LC_SAME(a.basinCells, b.basinCells); LC_SAME(a.basins, b.basins);
+}
+
+void ExpectSimsSame(const HydrologySimulation& a, const HydrologySimulation& b)
+{
+    EXPECT_EQ(a.IsInitialised(), b.IsInitialised());
+    ExpectFieldsSame(a.Fields(), b.Fields());
+    LC_SAME(a.Basins().volume, b.Basins().volume); LC_SAME(a.Basins().iceFraction, b.Basins().iceFraction);
+    LC_SAME(a.Basins().level, b.Basins().level);
+    LC_SAME(a.Downstream(), b.Downstream()); LC_SAME(a.TopologicalOrder(), b.TopologicalOrder());
+    LC_SAME(a.FlowDirection(), b.FlowDirection()); LC_SAME(a.EffectiveSoilCapacity(), b.EffectiveSoilCapacity());
+    LC_SAME(a.WorkingBasins(), b.WorkingBasins());
+    EXPECT_EQ(a.DroppedBasinCount(), b.DroppedBasinCount());
+    ExpectTerrainSame(a.Terrain(), b.Terrain());
+}
+}
+
+TEST(HydrologyInitialiseLifecycle, LakesOnlyWorldKeepsEveryLakeAndItsDirections)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeLakesOnlyWorld());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), t.basins.Size());
+    EXPECT_TRUE(SameBytes(r.sim.FlowDirection(), t.flowDirection));
+}
+
+TEST(HydrologyInitialiseLifecycle, LakesOnlyKeepsTinyLakesToo)
+{
+    SeedRig r;
+    r.params.basinMinCells = 100;
+    r.params.basinMinCapacity = 1.0e9f;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeLakesOnlyWorld());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), t.basins.Size());
+}
+
+TEST(HydrologyInitialiseLifecycle, LakesOnlyWorldWithDryBasinRejected)
+{
+    SeedRig r;
+    EXPECT_FALSE(r.Init(SeedRig::Grassland(MakeLakesOnlyWorldWithDryBasin())));
+    EXPECT_FALSE(r.sim.IsInitialised());
+    EXPECT_GT(r.err.Length(), 0u);
+}
+
+TEST(HydrologyInitialiseLifecycle, ReinitialiseWithDifferentTerrainEqualsFreshSimulation)
+{
+    SeedRig used, fresh;
+    const HydrologyTerrain first = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const HydrologyTerrain second = SeedRig::Grassland(MakeTinyDepressions());
+    ASSERT_TRUE(used.Init(first));
+    ASSERT_TRUE(used.Init(second));
+    ASSERT_TRUE(fresh.Init(second));
+    ExpectSimsSame(used.sim, fresh.sim);
+}
+
+TEST(HydrologyInitialiseLifecycle, ReinitialiseAcrossEveryGridPairEqualsFresh)
+{
+    DynamicArray<Named> all = AllGrids();
+    for (uint32_t i = 0; i < all.Size(); ++i)
+        for (uint32_t j = 0; j < all.Size(); ++j)
+        {
+            SeedRig used, fresh;
+            const HydrologyTerrain a = SeedRig::Grassland(all[i].t), b = SeedRig::Grassland(all[j].t);
+            if (!fresh.Init(b)) continue;   // grids built to be rejected are covered elsewhere
+            if (!used.Init(a)) continue;
+            ASSERT_TRUE(used.Init(b)) << all[i].name << " -> " << all[j].name;
+            ExpectSimsSame(used.sim, fresh.sim);
+        }
+}
+
+TEST(HydrologyInitialiseLifecycle, ReinitialiseToLakesOnlyAfterBasinWorldDropsOldState)
+{
+    SeedRig used, fresh;
+    const HydrologyTerrain lakes = SeedRig::Grassland(MakeLakesOnlyWorld());
+    ASSERT_TRUE(used.Init(SeedRig::Grassland(MakeTwoLakesDryBasinRiver())));
+    ASSERT_TRUE(used.Init(lakes));
+    ASSERT_TRUE(fresh.Init(lakes));
+    ExpectSimsSame(used.sim, fresh.sim);
+}
+
+TEST(HydrologyInitialiseLifecycle, SameInputsTwiceAreByteIdentical)
+{
+    SeedRig a, b;
+    DynamicArray<Named> all = AllGrids();
+    for (uint32_t i = 0; i < all.Size(); ++i)
+    {
+        const HydrologyTerrain t = SeedRig::Grassland(all[i].t);
+        const bool okA = a.Init(t), okB = b.Init(t);
+        EXPECT_EQ(okA, okB) << all[i].name;
+        if (okA && okB) ExpectSimsSame(a.sim, b.sim);
+    }
+}
+
+TEST(HydrologyInitialiseLifecycle, CallersTerrainIsNotRetained)
+{
+    SeedRig r, ref;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const HydrologyTerrain pristine = t;
+    ASSERT_TRUE(r.Init(t));
+    ASSERT_TRUE(ref.Init(pristine));
+    for (uint32_t c = 0; c < t.elevation.Size(); ++c)
+    {
+        t.elevation[c] += 5.0f; t.bedElevation[c] += 5.0f; t.flowDirection[c] = 6; t.biome[c] = 0;
+    }
+    for (uint32_t b = 0; b < t.basins.Size(); ++b) t.basins[b].spillHeight += 9.0f;
+    for (uint32_t k = 0; k < t.basinCells.Size(); ++k) t.basinCells[k] = 0;
+    t.width = 1; t.height = 1;
+    ExpectSimsSame(r.sim, ref.sim);
+    ExpectTerrainSame(r.sim.Terrain(), pristine);
+}
+
+TEST(HydrologyInitialiseLifecycle, ChangedParamsAndReinitialiseChangeDerivedState)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    const float before = r.sim.EffectiveSoilCapacity()[0];
+    const float soilBefore = r.sim.Fields().soilMoisture[0];
+    const BiomeIndex grass = T::B("Biome.Grassland");
+    r.params.soilCapacity[grass] *= 2.0f;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_FLOAT_EQ(r.sim.EffectiveSoilCapacity()[0], before * 2.0f);
+    EXPECT_NE(r.sim.Fields().soilMoisture[0], soilBefore);
+}
