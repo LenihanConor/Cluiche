@@ -1071,6 +1071,19 @@ Json::Value WorldGenerationModule::ImportWorldFile(const Json::Value& args)
     return r;
 }
 
+Json::Value WorldGenerationModule::ImportWorldFileFromPath(const std::string& absolutePath)
+{
+    Json::Value r = mSession.ImportWorldFromPath(absolutePath);
+    LogWorldFileReply("import", r);
+    if (r.isObject() && r.isMember("success") && r["success"].asBool())
+    {
+        OnWorldImported();
+        const std::string stem = r["name"].asString();   // "isle.wld" for isle.wld.json: the id is the name up to the first dot
+        MarkTerrainBaked(stem.substr(0, stem.find('.')));
+    }
+    return r;
+}
+
 void WorldGenerationModule::RebuildCellFields()
 {
     DIA_PROFILE_SCOPE("WorldGen.RebuildCellFields", Dia::Observation::Trace::Category::kNone);

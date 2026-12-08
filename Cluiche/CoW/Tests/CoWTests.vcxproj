@@ -530,6 +530,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp" />
     <ClCompile Include="TestWorldGenContentHash.cpp" />
     <ClCompile Include="TestWorldGenPathExport.cpp" />
+    <ClCompile Include="..\Modules\WorldGen\WorldGenTerrainBaker.cpp" />
+    <ClCompile Include="TestWorldGenPathImport.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

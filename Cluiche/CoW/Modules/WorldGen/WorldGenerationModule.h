@@ -101,6 +101,17 @@ public:
     // ExportWorldFile, written to any absolute path; optional `root` refuses paths that escape it.
     Json::Value ExportWorldFileToPath(const std::string& absolutePath, const std::string& root = std::string());
 
+    // Path-accepting import beside the name-only one (C++ callers only): exactly ImportWorldFile for an absolute file
+    // path (locked world, WorldGenerationComplete once with the new revision, all-or-nothing). A success records the
+    // file stem as the terrain baked id.
+    Json::Value ImportWorldFileFromPath(const std::string& absolutePath);
+
+    // Baked-terrain record for the save path: the id a Bake / path import gave the CURRENT world, empty once the world
+    // has changed since (any regenerate, edit or other import bumps the session revision). SimPU thread only.
+    std::string GetTerrainBakedId() const { return (!mTerrainBakedId.empty() && mSession.Revision() == mTerrainBakedRevision) ? mTerrainBakedId : std::string(); }
+    // Records `id` as the baked id of the current world (the baker calls it after a successful write).
+    void MarkTerrainBaked(const std::string& id) { mTerrainBakedId = id; mTerrainBakedRevision = mSession.Revision(); }
+
     // Content hash (16 lower-case hex) of the current world's `.wld.json` document, as ExportWorldFile would write it:
     // hashes the parsed document (Draoi::HexWorld::AssetBundle::WorldContentHash), so it is independent of file
     // formatting and location. Empty when no world exists or it cannot be serialised. SimPU thread only.
@@ -235,6 +246,8 @@ private:
     void LogWorldFileReply(const char* action, const Json::Value& reply) const;
 
     Draoi::HexWorld::WorldGenSession mSession;
+    std::string mTerrainBakedId;
+    uint32_t    mTerrainBakedRevision = 0;
     Draoi::HexWorld::TerrainFieldSource mTerrainSource{mSession};   // readers point into the session (fixed address)
     Draoi::HexWorld::WorldCellFields mCellFields;
     // Plain bool (the Draoi flag is a const bool*): generation steps run on this module's thread inside Tick, never on a worker.

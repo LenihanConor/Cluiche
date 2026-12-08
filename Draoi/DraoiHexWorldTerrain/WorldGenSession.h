@@ -133,6 +133,10 @@ public:
     // "unlock":true, which drops the hand edits and regenerates from the recorded recipe. A failed import changes
     // nothing. Reply: {success, name, path, revision, locked, warnings[]} or {success:false, error, field}.
     Json::Value ImportWorld(const Json::Value& args);
+    // As ImportWorld, but reads an arbitrary absolute `.wld.json` path instead of a name in the worlds directories.
+    // Same all-or-nothing and locked semantics; a missing file, relative or empty path is a clean {success:false, error}
+    // reply that changes nothing. The reply's "name" is the file stem.
+    Json::Value ImportWorldFromPath(const std::string& absolutePath);
 
     // Runs the validation set on the CURRENT world (the terrain navigation profile, the injected GuaranteeSpec's
     // entries in file order (a variant_cover entry only when the world holds sites of its kind), the registry's
@@ -304,6 +308,9 @@ private:
     Accepted             mAccepted;
 
     bool BusyRefusal(Json::Value& refusal) const;
+    // Shared tail of ImportWorld / ImportWorldFromPath: adopts an already validated imported world and builds the reply.
+    Json::Value AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,
+                                   const std::string& path, size_t bytes);
     // Refusal for every generation entry point until the rules are loaded: {success:false, error:"rules_not_loaded"}.
     bool RulesRefusal(Json::Value& refusal) const;
     // Ids of the map layers (WorldLayerSource) that hold no data for the current world: all of them before the first

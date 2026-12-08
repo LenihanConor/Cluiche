@@ -1188,5 +1188,9 @@
     </ClCompile>
     <ClCompile Include="TestWorldGenContentHash.cpp" />
     <ClCompile Include="TestWorldGenPathExport.cpp" />
+    <ClCompile Include="..\Modules\WorldGen\WorldGenTerrainBaker.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldGenPathImport.cpp" />
 </ItemGroup>
 </Project>

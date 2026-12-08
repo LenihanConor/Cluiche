@@ -1451,6 +1451,75 @@ Json::Value WorldGenSession::ImportWorld(const Json::Value& args)
         return r;
     }
 
+    return AdoptImportedWorld(std::move(imported), result.warnings, name, read.path, read.bytes);
+}
+
+Json::Value WorldGenSession::ImportWorldFromPath(const std::string& absolutePath)
+{
+    namespace fs = std::filesystem;
+    Json::Value busy;
+    if (BusyRefusal(busy))
+    {
+        return busy;
+    }
+    Json::Value noRules;
+    if (RulesRefusal(noRules))
+    {
+        return noRules;
+    }
+    if (absolutePath.empty())
+    {
+        return Error("import path is empty");
+    }
+    const fs::path source = fs::path(absolutePath).lexically_normal();
+    if (!source.is_absolute() || !source.has_filename())
+    {
+        return Error("import path must be an absolute file path: " + absolutePath);
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(source, ec))
+    {
+        return Error("world file not found: " + source.string());
+    }
+    std::string text;
+    {
+        std::ifstream file(source, std::ios::binary);
+        if (!file)
+        {
+            return Error("cannot open for reading: " + source.string());
+        }
+        text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        if (file.bad())
+        {
+            return Error("read failed: " + source.string());
+        }
+    }
+
+    WorldJsonContext context;
+    context.registry = &Registry();
+    context.biomes = mBiomes;
+    context.rulesVersion = mRules.rulesVersion;
+    WorldStructure imported;
+    const WorldImportResult result = ImportWorldText(text, context, imported);
+    const std::string label = source.string();
+    if (!result.ok)
+    {
+        Json::Value r = Error("cannot import " + label + ": " + result.error.message);
+        r["field"] = result.error.field;
+        r["status"] = "Invalid";
+        if (result.error.line > 0)
+        {
+            r["line"] = static_cast<Json::UInt>(result.error.line);
+            r["column"] = static_cast<Json::UInt>(result.error.column);
+        }
+        return r;
+    }
+    return AdoptImportedWorld(std::move(imported), result.warnings, source.stem().string(), label, text.size());
+}
+
+Json::Value WorldGenSession::AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,
+                                                const std::string& path, size_t bytes)
+{
     // Everything validated: adopt the world and its recipe, rebuild the generator layers, open locked.
     mWorld = std::move(imported);
     mSeed = mWorld.provenance.seed;
@@ -1481,15 +1550,15 @@ Json::Value WorldGenSession::ImportWorld(const Json::Value& args)
     Json::Value r(Json::objectValue);
     r["success"] = true;
     r["name"] = name;
-    r["path"] = read.path;
-    r["bytes"] = static_cast<Json::UInt64>(read.bytes);
+    r["path"] = path;
+    r["bytes"] = static_cast<Json::UInt64>(bytes);
     r["revision"] = static_cast<Json::UInt>(mRevision);
     r["locked"] = true;
     r["seed"] = static_cast<Json::UInt64>(mSeed);
     r["preset"] = mPresetId;
     r["dimensions"] = DimensionsJson(mDims);
     r["regionsFresh"] = mRegionsFresh;
-    r["warnings"] = WarningList(result.warnings);
+    r["warnings"] = WarningList(warnings);
     return r;
 }
 

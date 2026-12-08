@@ -400,6 +400,9 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\SavePreview.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp">
+      <Filter>Modules\WorldGen</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -842,6 +845,9 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h">
       <Filter>HexWorldAssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WorldGen\WorldGenTerrainBaker.h">
+      <Filter>Modules\WorldGen</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
