@@ -81,6 +81,8 @@ namespace Dia::Bgfx3D {
 7. **Lookup cost.** `ViewIdForLayer` is O(1) after load (checked by call count, no hashing per draw).
 8. **Observability.** Log channel `BGFX`; profile scope per pass; metric `bgfx.pipeline_passes`.
 
+**Amendment 2026-12-08 (Feature D, post-process stack):** the reserved program `post/stack` lists the Feature D composite in the pipeline file. The loader accepts it and `BuildPostPlan` skips it (`PostProcessStack` is the executor, not `PostPassRunner`). `RenderPipeline::IsPostStackEnabled()` is true when no stack pass is listed, otherwise while at least one listed stack pass is enabled; the caller checks it before `PostProcessStack::Draw`.
+
 ## Binding Decisions
 
 | ID | Decision | How this feature complies |
