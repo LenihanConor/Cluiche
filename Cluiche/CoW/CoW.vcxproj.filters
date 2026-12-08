@@ -433,6 +433,9 @@
     <ClCompile Include="Modules\DebugSections\WorldGenTimingContributor.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\DebugSections\ViewerSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -907,6 +910,9 @@
       <Filter>DebugSections</Filter>
     </ClInclude>
     <ClInclude Include="Modules\DebugSections\WorldGenTimingContributor.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\ViewerSection.h">
       <Filter>DebugSections</Filter>
     </ClInclude>
   </ItemGroup>

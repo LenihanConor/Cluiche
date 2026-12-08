@@ -34,6 +34,10 @@ public:
 
     const DebugSections::CowDebugSectionSet& Sections() const { return mSet; }
 
+    // Runtime source of the `viewer` section: the stage module that owns a view host passes its CellLayerViewerDomain
+    // once built, and null before the host is destroyed. Same PU (Sim) as the caller.
+    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain) { mSet.SetViewerDomain(domain); }
+
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext&) override;

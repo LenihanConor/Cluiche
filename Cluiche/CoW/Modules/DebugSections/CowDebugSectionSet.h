@@ -18,6 +18,7 @@ class WorldStepModule;
 class HexWorldAssetBundleModule;
 class WorldGenerationModule;
 }
+namespace Dia { namespace CellLayers { class CellLayerViewerDomain; } }
 
 namespace CoW { namespace DebugSections {
 
@@ -64,6 +65,10 @@ public:
     // Drops everything without touching the registry (the registry's owner is already gone). Idempotent.
     void Detach();
 
+    // Runtime source for the `viewer` section (AC 9): non-null registers it (replacing a different domain's), null
+    // unregisters it. Remembered before Start and registered then; Stop/Detach forget it. Same domain again = no-op.
+    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain);
+
     bool IsStarted() const { return mRegistry != nullptr; }
     CowToolRefResolver& Resolver() { return mResolver; }
     size_t SectionCount() const { return mSections.size(); }
@@ -79,7 +84,9 @@ private:
     SetResolverFn mSetResolver;
     CowToolRefResolver mResolver;
     std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;
-    HealthSection* mHealth = nullptr;                      // non-owning, points into mSections
+    void RemoveViewerSection();
+    Dia::CellLayers::CellLayerViewerDomain* mViewerDomain = nullptr;   // non-owning source of the viewer section
+    HealthSection* mHealth = nullptr;                     // non-owning, points into mSections
     std::unique_ptr<WorldGenTimingContributor> mTiming;    // stopped before sections are unregistered
 };
 

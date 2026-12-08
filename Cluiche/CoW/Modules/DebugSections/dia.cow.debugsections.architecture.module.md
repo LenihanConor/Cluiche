@@ -26,6 +26,7 @@ public_api:
     - DebugSections/WorldSection.h
     - DebugSections/HealthSection.h
     - DebugSections/WorldGenTimingContributor.h
+    - DebugSections/ViewerSection.h
   namespaces:
     - CoW::
     - CoW::DebugSections::
@@ -39,6 +40,7 @@ responsibilities:
   - WorldSection (`world`): read-only bundle id/size/hash/parts/detail rows from HexWorldAssetBundleModule; cells and launch rows have no source and stay empty
   - HealthSection (`health`): world-step ms, budget (null until a per-size budget exists), health state, plus rows other systems contribute through DebugSectionRegistry::Contribute
   - WorldGenTimingContributor: first health contributor, per-stage S-1 timings; started after registration, updated each sim frame, stopped before sections are unregistered
+  - ViewerSection (`viewer`): writes only {"source": "<CellLayerViewerDomain id>"}; the page renders the domain's own state (sent once). Registered only while a runtime source is set via CowDebugSectionsModule::SetViewerDomain (WorldGenTestbedModule sets it after its view host is built and nulls it before teardown)
 non_responsibilities:
   - The section registry, snapshot packing and panel routing (VisualDebuggerModule, Dia)
   - Section content owned by other systems: each owner is read through ModuleRef on the same PU

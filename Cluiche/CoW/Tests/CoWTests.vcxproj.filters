@@ -1255,5 +1255,11 @@
     <ClCompile Include="DebugSections\TestWorldGenTimingContributor.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="..\Modules\DebugSections\ViewerSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="DebugSections\TestViewerSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

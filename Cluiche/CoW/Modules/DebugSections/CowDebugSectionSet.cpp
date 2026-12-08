@@ -5,6 +5,7 @@
 #ifdef DIA_DEBUG
 
 #include "Modules/DebugSections/ClockSection.h"
+#include "Modules/DebugSections/ViewerSection.h"
 #include "Modules/DebugSections/WorldSection.h"
 #include "Modules/GameSpeed/GameSpeedControllerModule.h"
 #include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
@@ -30,8 +31,41 @@ void CowDebugSectionSet::Start(Dia::VisualDebugger::DebugSectionRegistry& regist
     }
 }
 
+void CowDebugSectionSet::SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain)
+{
+    if (domain == mViewerDomain)
+    {
+        return;
+    }
+    mViewerDomain = domain;
+    if (!mRegistry)
+    {
+        return;   // not started: Start registers it
+    }
+    RemoveViewerSection();
+    if (mViewerDomain)
+    {
+        Add(std::make_unique<ViewerSection>(*mViewerDomain));
+    }
+}
+
+void CowDebugSectionSet::RemoveViewerSection()
+{
+    const Dia::Core::StringCRC id(ViewerSection::kId);
+    for (auto it = mSections.begin(); it != mSections.end(); ++it)
+    {
+        if ((*it)->GetId() == id)
+        {
+            mRegistry->Unregister(id);
+            mSections.erase(it);
+            return;
+        }
+    }
+}
+
 void CowDebugSectionSet::Stop()
 {
+    mViewerDomain = nullptr;
     if (!mRegistry)
     {
         return;
@@ -65,6 +99,7 @@ void CowDebugSectionSet::Update()
 
 void CowDebugSectionSet::Detach()
 {
+    mViewerDomain = nullptr;
     if (mTiming)
     {
         mTiming->Stop();
@@ -122,6 +157,10 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
         {
             mHealth = raw;
         }
+    }
+    if (mViewerDomain)
+    {
+        Add(std::make_unique<ViewerSection>(*mViewerDomain));   // runtime source set before Start
     }
     if (mHealth && owners.worldGen)
     {

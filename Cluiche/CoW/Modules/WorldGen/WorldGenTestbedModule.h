@@ -13,6 +13,7 @@
 #ifdef DIA_DEBUG
 #include "Modules/DomainStateRelayModule.h"
 #include "Modules/VisualDebuggerModule.h"
+#include "Modules/DebugSections/CowDebugSectionsModule.h"
 #include "Modules/WorldGen/WorldGenDebugDomain.h"
 #include "Modules/WorldGen/WorldGenViewHost.h"
 #include "Modules/WorldGen/WorldGenMirrorRegistrar.h"
@@ -70,6 +71,7 @@ private:
     bool mViewLayerRegistered = false;
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mStateRelay{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebugger{this};
+    Dia::ApplicationFlow::ModuleRef<CowDebugSectionsModule> mDebugSections{this};   // optional: absent = no `viewer` section
     std::unique_ptr<WorldGenDebugDomain> mPanelDomainImpl;
     Dia::VisualDebugger::IDebugDomain* mPanelAdapter = nullptr;
     bool mPanelRegistered = false;

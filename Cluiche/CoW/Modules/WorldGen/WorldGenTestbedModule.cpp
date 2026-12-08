@@ -166,6 +166,11 @@ bool WorldGenTestbedModule::TryBuildView(Cluiche::AppFlow::VisualDebuggerModule&
     }
     vd.GetLayerManager().Register(&mViewHost->DebugLayer(), 10, Dia::Core::StringCRC("WorldGenTestbed"));
     mViewLayerRegistered = true;
+    if (CowDebugSectionsModule* sections = mDebugSections.Get())
+    {
+        if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
+            sections->SetViewerDomain(viewer);   // shared `viewer` section; cleared in TeardownView
+    }
     return true;
 }
 
@@ -255,6 +260,8 @@ void WorldGenTestbedModule::UnregisterViewQuery()
 void WorldGenTestbedModule::TeardownView()
 {
     UnregisterViewQuery();
+    if (CowDebugSectionsModule* sections = mDebugSections.Get())
+        sections->SetViewerDomain(nullptr);   // before the host (and its viewer domain) is destroyed
     if (mViewLayerRegistered)
     {
         if (auto* vd = mVisualDebugger.Get())

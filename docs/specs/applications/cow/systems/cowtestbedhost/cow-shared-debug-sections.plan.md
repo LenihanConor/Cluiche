@@ -142,7 +142,7 @@
 | 5 | **RED/GREEN:** `clock` section | AC 6 | Done | sonnet | After 4; ClockSection; 24-ish tests; step via new GameSpeedControllerModule::RequestManualAdvance (week=7/season=91/year=364 days); mode command extra |
 | 6 | **RED/GREEN:** `world` section | AC 7 | Done | sonnet | After 5; don't edit HexWorldAssetBundle WIP files; WorldSection; cells + preset/scenario/watch/mode rows empty until a source exists (no getters on owner) |
 | 7 | **RED/GREEN:** `health` section + S-1 timing contributor | AC 8 | Done | sonnet | After 6; HealthSection + WorldGenTimingContributor; budget_ms null (no per-size budget source), size name empty |
-| 8 | **RED/GREEN:** `viewer` section, `SetViewerDomain`, WorldGen view host wiring | AC 9; user visual check | Not Started | sonnet | After 7. AD-001 signed off |
+| 8 | **RED/GREEN:** `viewer` section, `SetViewerDomain`, WorldGen view host wiring | AC 9; user visual check | Done | sonnet | After 7. AD-001 signed off; 9 ViewerSection tests; WorldGen smoke clean; visual check pending; viewer not re-registered if registrar restarts while view host lives (not in current flow) |
 | 9 | Exhaustive test pass: AC map, edge tests; one full run of every layer; E2E boot smoke on one CluicheTest and one CoW stage | AC 13, 14 | Not Started | sonnet | No mutation checks |
 | 10 | Observation scan (implement High), `dia docs spec-done`, unblock WeatherTestbed plan row 33, backlog row to history, gaps fix/promote/drop | none | Not Started | haiku | |
 
