@@ -1,7 +1,14 @@
 // Hydrology Feature 1 task 4: shared test grids and MarkProtected.
 #include <gtest/gtest.h>
+#include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorldHydrology/BasinCurve.h>
+#include <DraoiHexWorldHydrology/HydrologyDerive.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
 
+#include <vector>
+
+using namespace Draoi::HexWorld;
 using namespace Draoi::HexWorld::Hydrology;
 using Dia::Core::Containers::DynamicArray;
 using Dia::Geometry2D::HexTopology;
@@ -281,4 +288,277 @@ TEST(HydrologyInitialiseGrids, MarkProtectedResetsPreviousMarking)
     EXPECT_EQ(t.isCrossing[5], 0);
     MarkProtected(t, List({}), List({}), List({}), List({}));
     for (uint32_t c = 0; c < t.isCrossing.Size(); ++c) EXPECT_EQ(t.isCrossing[c], 0);
+}
+
+
+// ---- Hydrology Feature 1 task 5: BasinCurve and RederiveCommitted (AC 1 basin arrays, AC 10 derivation half) ----
+
+namespace
+{
+namespace T = Draoi::HexWorld::Testing;
+
+HydrologyTerrain MakeThreeCellBasin()
+{
+    HydrologyTerrain t = TestGridDetail::Blank();
+    const float beds[3] = { 0.0f, 0.1f, 0.3f };
+    TestGridDetail::AddColumnBasin(t, 2, 1, 3, beds, 0.5f, false);
+    return t;
+}
+
+// Everything RederiveCommitted needs for one terrain whose basins are all working basins.
+struct Rig
+{
+    HydrologyTerrain terrain;
+    HydrologyParameters params;
+    std::vector<BasinCurve> curves;
+    std::vector<uint32_t> basinOfCell;
+    HydrologyFields fields;
+    BasinState basins;
+
+    explicit Rig(HydrologyTerrain t) : terrain(std::move(t))
+    {
+        const BiomeRegistry& reg = T::ShippedBiomeRegistry();
+        params = MakeTestParameters(reg);
+        const uint32_t n = terrain.width * terrain.height;
+        const BiomeIndex grass = T::B("Biome.Grassland");
+        for (uint32_t c = 0; c < n; ++c) terrain.biome[c] = grass;
+        basinOfCell.assign(n, kNoBasin);
+        curves.resize(terrain.basins.Size());
+        for (uint32_t b = 0; b < terrain.basins.Size(); ++b)
+        {
+            curves[b].Build(terrain, terrain.basins[b], params.basinDepthScale);
+            const BasinRecord& r = terrain.basins[b];
+            for (uint32_t i = 0; i < r.cellCount; ++i) basinOfCell[terrain.basinCells[r.firstCell + i]] = b;
+        }
+        fields.Resize(n);
+        basins.Resize(terrain.basins.Size());
+    }
+
+    void SetLevel(uint32_t b, float level) { basins.volume[b] = curves[b].VolumeForLevel(level); }
+    void Derive()
+    {
+        RederiveCommitted(terrain, params, T::ShippedBiomeRegistry(), curves.data(), basinOfCell.data(),
+                          terrain.basins.Size(), fields, basins);
+    }
+    uint32_t CellOf(uint32_t b, uint32_t i) const { return terrain.basinCells[terrain.basins[b].firstCell + i]; }
+    Passability Pass(uint32_t c) const { return static_cast<Passability>(fields.passability[c]); }
+};
+}
+
+TEST(HydrologyBasinCurve, CapacityMatchesHandSum)
+{
+    HydrologyTerrain t = MakeTwoLakesDryBasinRiver();
+    BasinCurve c;
+    c.Build(t, t.basins[0], 20.0f);
+    // beds 8, 7.5, 7.5, 8.5 under spill 9: (1 + 1.5 + 1.5 + 0.5) * 20
+    EXPECT_NEAR(c.Capacity(), 90.0f, 1e-3f);
+
+    HydrologyTerrain h = MakeThreeCellBasin();
+    BasinCurve c3;
+    c3.Build(h, h.basins[0], 20.0f);
+    // (0.5 + 0.4 + 0.2) * 20
+    EXPECT_NEAR(c3.Capacity(), 22.0f, 1e-4f);
+    EXPECT_NEAR(c3.LowestBed(), 0.0f, 1e-6f);
+    EXPECT_NEAR(c3.SpillHeight(), 0.5f, 1e-6f);
+}
+
+TEST(HydrologyBasinCurve, RoundTripsAndEnds)
+{
+    HydrologyTerrain t = MakeTwoLakesDryBasinRiver();
+    BasinCurve c;
+    c.Build(t, t.basins[0], 20.0f);
+    const float levels[] = { 7.51f, 7.75f, 8.0f, 8.2f, 8.5f, 8.75f, 8.99f };
+    for (float x : levels) EXPECT_NEAR(c.LevelForVolume(c.VolumeForLevel(x)), x, 1e-5f) << x;
+    EXPECT_NEAR(c.LevelForVolume(0.0f), 7.5f, 1e-6f);
+    EXPECT_NEAR(c.LevelForVolume(c.Capacity()), 9.0f, 1e-6f);
+    EXPECT_NEAR(c.LevelForVolume(c.Capacity() * 3.0f), 9.0f, 1e-6f);
+    EXPECT_FLOAT_EQ(c.VolumeForLevel(7.0f), 0.0f);
+    EXPECT_FLOAT_EQ(c.VolumeForLevel(7.5f), 0.0f);
+    EXPECT_NEAR(c.VolumeForLevel(12.0f), c.Capacity(), 1e-3f);
+}
+
+TEST(HydrologyBasinCurve, HandThreeCellBasinBetweenSecondAndThirdBed)
+{
+    HydrologyTerrain h = MakeThreeCellBasin();
+    BasinCurve c;
+    c.Build(h, h.basins[0], 20.0f);
+    // level 0.2: cells 0.0 and 0.1 are below -> (0.2 + 0.1) * 20 = 6
+    EXPECT_NEAR(c.VolumeForLevel(0.2f), 6.0f, 1e-4f);
+    // level 0.4: all three -> (0.4 + 0.3 + 0.1) * 20 = 16
+    EXPECT_NEAR(c.VolumeForLevel(0.4f), 16.0f, 1e-4f);
+    // level 0.05: one cell -> 0.05 * 20 = 1
+    EXPECT_NEAR(c.VolumeForLevel(0.05f), 1.0f, 1e-4f);
+    EXPECT_NEAR(c.LevelForVolume(6.0f), 0.2f, 1e-5f);
+    EXPECT_NEAR(c.LevelForVolume(16.0f), 0.4f, 1e-5f);
+}
+
+TEST(HydrologyBasinCurve, TiedBedsAndEmptyVolumeAreStable)
+{
+    HydrologyTerrain t = MakeTwoLakesDryBasinRiver();   // two cells share bed 7.5
+    BasinCurve c;
+    c.Build(t, t.basins[2], 20.0f);
+    // level 7.75: two cells at 7.5 -> 2 * 0.25 * 20 = 10
+    EXPECT_NEAR(c.VolumeForLevel(7.75f), 10.0f, 1e-4f);
+    EXPECT_NEAR(c.LevelForVolume(10.0f), 7.75f, 1e-5f);
+}
+
+TEST(HydrologyDerive, LevelsMatchVolumes)
+{
+    Rig r(MakeTwoLakesDryBasinRiver());
+    r.basins.volume[0] = 0.0f;
+    r.basins.volume[1] = 45.0f;
+    r.basins.volume[2] = r.curves[2].Capacity();
+    r.Derive();
+    EXPECT_NEAR(r.basins.level[0], 7.5f, 1e-6f);
+    EXPECT_NEAR(r.basins.level[1], r.curves[1].LevelForVolume(45.0f), 1e-6f);
+    EXPECT_NEAR(r.basins.level[2], 9.0f, 1e-6f);
+}
+
+TEST(HydrologyDerive, OpenWaterOceanInundatedIceAndRiver)
+{
+    Rig r(MakeTwoLakesDryBasinRiver());
+    r.SetLevel(0, 8.75f);
+    r.SetLevel(1, 8.75f);
+    r.basins.iceFraction[1] = 0.25f;
+    const uint32_t ocean = 0;   // an unrelated corner cell
+    r.terrain.biome[ocean] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    r.Derive();
+    // basin 0 bed 7.5 (cell 1) is inundated, no ice
+    EXPECT_FLOAT_EQ(r.fields.openWater[r.CellOf(0, 1)], 1.0f);
+    // basin 1 iced 0.25 -> 0.75
+    EXPECT_NEAR(r.fields.openWater[r.CellOf(1, 1)], 0.75f, 1e-6f);
+    // bed 8.5 < 8.75 as well; bed values 8.5 inundated in both; dry basin untouched
+    EXPECT_FLOAT_EQ(r.fields.openWater[r.CellOf(2, 1)], 0.0f);
+    EXPECT_FLOAT_EQ(r.fields.openWater[ocean], 1.0f);
+
+    // river cell: first cell of the chain at (2,7)
+    const uint32_t river = 7 * r.terrain.width + 2;
+    ASSERT_EQ(r.terrain.isRiver[river], 1);
+    r.fields.meanFlow[river] = 4.0f;
+    r.fields.riverFlow[river] = 0.0f;
+    r.Derive();
+    EXPECT_FLOAT_EQ(r.fields.openWater[river], 0.0f);
+    r.fields.riverFlow[river] = 4.0f;
+    r.Derive();
+    EXPECT_NEAR(r.fields.openWater[river], r.params.wetnessRiverOpenWater, 1e-6f);
+    r.fields.riverFlow[river] = 40.0f;   // bounded
+    r.Derive();
+    EXPECT_NEAR(r.fields.openWater[river], r.params.wetnessRiverOpenWater, 1e-6f);
+    r.fields.riverFlow[river] = 2.0f;
+    r.Derive();
+    EXPECT_NEAR(r.fields.openWater[river], 0.5f * r.params.wetnessRiverOpenWater, 1e-6f);
+
+    // Ocean wins over inundated, river and ice
+    r.terrain.biome[river] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    r.Derive();
+    EXPECT_FLOAT_EQ(r.fields.openWater[river], 1.0f);
+}
+
+TEST(HydrologyDerive, OpenWaterOceanBeatsInundatedBasinCell)
+{
+    Rig r(MakeTwoLakesDryBasinRiver());
+    r.SetLevel(1, 8.75f);
+    r.basins.iceFraction[1] = 0.5f;
+    r.terrain.biome[r.CellOf(1, 1)] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    r.Derive();
+    EXPECT_FLOAT_EQ(r.fields.openWater[r.CellOf(1, 1)], 1.0f);
+}
+
+namespace
+{
+// Dry basin, beds {7.99, 7.9, 7.0, 8.5}, spill 9, level 8.0 -> depths 0.2, 2, 20 and one dry cell (8.5).
+HydrologyTerrain MakePassabilityTerrain()
+{
+    HydrologyTerrain t = TestGridDetail::Blank();
+    const float beds[4] = { 7.99f, 7.9f, 7.0f, 8.5f };
+    TestGridDetail::AddColumnBasin(t, 3, 1, 4, beds, 9.0f, false);
+    return t;
+}
+}
+
+TEST(HydrologyDerive, PassabilityDeepFordableDry)
+{
+    Rig r(MakePassabilityTerrain());
+    r.SetLevel(0, 8.0f);
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(0, 0)), Passability::Fordable);   // depth 0.2 <= 0.5
+    EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Deep);       // depth 2
+    EXPECT_EQ(r.Pass(r.CellOf(0, 2)), Passability::Deep);       // depth 20
+    EXPECT_EQ(r.Pass(r.CellOf(0, 3)), Passability::Dry);        // bed above level
+    EXPECT_EQ(r.Pass(0), Passability::Dry);
+}
+
+TEST(HydrologyDerive, PassabilityProtectedDeepCellCappedAtFordable)
+{
+    Rig r(MakePassabilityTerrain());
+    r.terrain.isCrossing[r.CellOf(0, 2)] = 1;
+    r.SetLevel(0, 8.0f);
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(0, 2)), Passability::Fordable);
+    EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Deep);
+}
+
+TEST(HydrologyDerive, PassabilityFrozenBeatsDeepAndRespectsThreshold)
+{
+    Rig r(MakePassabilityTerrain());
+    r.SetLevel(0, 8.0f);
+    r.basins.iceFraction[0] = 0.7f;
+    r.terrain.isCrossing[r.CellOf(0, 2)] = 1;
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(0, 0)), Passability::Frozen);
+    EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Frozen);
+    EXPECT_EQ(r.Pass(r.CellOf(0, 2)), Passability::Frozen);
+    EXPECT_EQ(r.Pass(r.CellOf(0, 3)), Passability::Dry);   // not inundated: ice does not freeze dry land
+    r.basins.iceFraction[0] = 0.59f;
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Deep);
+}
+
+TEST(HydrologyDerive, PassabilityRiverIceFloodedAndOrder)
+{
+    Rig r(MakeTwoLakesDryBasinRiver());
+    const uint32_t river = 7 * r.terrain.width + 2;
+    ASSERT_EQ(r.terrain.isRiver[river], 1);
+    EXPECT_NO_FATAL_FAILURE(r.Derive());
+    EXPECT_EQ(r.Pass(river), Passability::Dry);
+    r.fields.ice[river] = 0.7f;
+    r.Derive();
+    EXPECT_EQ(r.Pass(river), Passability::Frozen);
+    r.fields.ice[river] = 0.1f;
+    r.fields.flooded[river] = 1;
+    r.Derive();
+    EXPECT_EQ(r.Pass(river), Passability::Wet);
+    // Wet only below Fordable: an inundated flooded cell is Fordable/Deep, not Wet
+    r.SetLevel(0, 8.0f);
+    r.fields.flooded[r.CellOf(0, 1)] = 1;
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Deep);
+}
+
+TEST(HydrologyDerive, LakesOnlyWorldLakeCellsDeepProtectedFordable)
+{
+    Rig r(MakeLakesOnlyWorld());
+    r.terrain.isCrossing[r.CellOf(0, 1)] = 1;
+    r.Derive();   // volume 0: no usable depth in lakes-only worlds
+    for (uint32_t i = 0; i < 4; ++i)
+        EXPECT_EQ(r.Pass(r.CellOf(0, i)), i == 1 ? Passability::Fordable : Passability::Deep) << i;
+    EXPECT_EQ(r.Pass(r.CellOf(1, 0)), Passability::Deep);
+    EXPECT_EQ(r.Pass(0), Passability::Dry);
+    r.basins.iceFraction[1] = 0.8f;
+    r.Derive();
+    EXPECT_EQ(r.Pass(r.CellOf(1, 0)), Passability::Frozen);
+    EXPECT_EQ(r.Pass(r.CellOf(0, 0)), Passability::Deep);
+}
+
+TEST(HydrologyDerive, DroppedBasinCellIsNeverInundated)
+{
+    Rig r(MakePassabilityTerrain());
+    r.SetLevel(0, 8.0f);
+    const uint32_t c = r.CellOf(0, 1);
+    r.basinOfCell[c] = kNoBasin;
+    r.Derive();
+    EXPECT_FALSE(IsInundated(r.terrain, r.basins, c, kNoBasin));
+    EXPECT_TRUE(IsInundated(r.terrain, r.basins, r.CellOf(0, 2), 0));
+    EXPECT_EQ(r.Pass(c), Passability::Dry);
+    EXPECT_FLOAT_EQ(r.fields.openWater[c], 0.0f);
 }
