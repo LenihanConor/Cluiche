@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include "DiaBgfx3D/InstanceBuffer.h"
+#include <DiaMaths/Matrix/Matrix44.h>
 
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
@@ -86,7 +87,23 @@ namespace Dia
             float softEdge = 0.15f;      // anti-alias / falloff band at shape edges, fraction of the radius
             float puffFalloff = 1.5f;    // Puff: alpha = (1 - r) ^ puffFalloff
             float alpha = 1.0f;          // multiplies every particle's alpha
+            float cullMargin = 0.5f;     // world units added to a particle's reach before the frustum test
         };
+
+        // ---- Frustum culling (task 5) ----------------------------------------------------
+        // Six normalised inside-positive planes (n.p + d >= 0) in render space: left, right, bottom,
+        // top, near, far. A plane that cannot be normalised (degenerate / non-finite matrix) is
+        // replaced by one that accepts everything, so a bad camera culls nothing instead of crashing.
+        struct ParticleFrustum
+        {
+            float planes[6][4];
+        };
+        // viewProj = projection * view (column-vector convention, OpenGL-style clip volume, as the
+        // heightfield's CullChunks). This is a small duplicate of its Gribb-Hartmann extraction: that
+        // one is bound to chunk boxes and unnormalised, and a sphere test needs normalised planes.
+        ParticleFrustum ParticleFrustumFromViewProj(const Dia::Maths::Matrix44& viewProj);
+        // True when a sphere of `radius` around the render-space `pos` touches or lies inside the frustum.
+        bool ParticleInFrustum(const ParticleFrustum& frustum, const float pos[3], float radius);
 
         // Depth/blend behaviour of the particle draw (the renderer maps it to bgfx state bits).
         struct ParticleDrawState
@@ -153,7 +170,12 @@ namespace Dia
             // ---- Draw (task 4) ----
             // Writes the kind's live particles as instances (at most `capacity`, and never more than
             // kMaxInstances); returns the count. 0 for an unconfigured / out-of-range kind or null out.
-            uint32_t BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity) const;
+            // With a non-null frustum, particles whose reach (size + streak length + Look().cullMargin,
+            // as a sphere around the render position) lies wholly outside it are skipped and counted
+            // in LastCulledCount(); culled + built == live while capacity is not the limit. Null = no
+            // culling (LastCulledCount() becomes 0).
+            uint32_t BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity,
+                                    const ParticleFrustum* frustum = nullptr) const;
 
             void SetLook(const ParticleLook& look) { mLook = look; }
             const ParticleLook& Look() const { return mLook; }
@@ -181,6 +203,8 @@ namespace Dia
             // Counters of the last Draw.
             uint32_t LastDrawCalls() const { return mCounters.drawCalls; }
             uint32_t LastInstancesDrawn() const { return mCounters.instancesDrawn; }
+            // Particles culled by the last Draw (all kinds), or by the last BuildInstances call.
+            uint32_t LastCulledCount() const { return mLastCulled; }
 
         private:
             struct Particle
@@ -212,6 +236,7 @@ namespace Dia
             ParticleLook mLook;
             InstanceBuffer mBuffers[kMaxKinds];
             DrawCounters mCounters;
+            mutable uint32_t mLastCulled = 0;
             ParticleInstance* mScratch = nullptr;
             uint32_t mScratchCapacity = 0;
             bool mWarnedNoView = false;

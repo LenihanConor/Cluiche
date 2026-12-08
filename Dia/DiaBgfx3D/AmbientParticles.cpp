@@ -293,13 +293,60 @@ namespace Dia
             return u;
         }
 
-        uint32_t AmbientParticles::BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity) const
+        ParticleFrustum ParticleFrustumFromViewProj(const Dia::Maths::Matrix44& viewProj)
         {
+            // Gribb-Hartmann: planes n.p + d >= 0 from the rows of viewProj (inside = all non-negative),
+            // then normalised so the plane value is a world-space distance.
+            ParticleFrustum f;
+            const float (*m)[4] = viewProj.m;
+            for (int k = 0; k < 3; ++k)
+            {
+                for (int c = 0; c < 4; ++c)
+                {
+                    f.planes[2 * k][c]     = m[3][c] + m[k][c];
+                    f.planes[2 * k + 1][c] = m[3][c] - m[k][c];
+                }
+            }
+            for (int p = 0; p < 6; ++p)
+            {
+                float* pl = f.planes[p];
+                const float len = std::sqrt(pl[0] * pl[0] + pl[1] * pl[1] + pl[2] * pl[2]);
+                if (len > 1e-12f && std::isfinite(len) && std::isfinite(pl[3]))
+                {
+                    const float inv = 1.0f / len;
+                    pl[0] *= inv; pl[1] *= inv; pl[2] *= inv; pl[3] *= inv;
+                }
+                else
+                {
+                    pl[0] = pl[1] = pl[2] = 0.0f; pl[3] = 1.0f;   // degenerate: accept everything
+                }
+            }
+            return f;
+        }
+
+        bool ParticleInFrustum(const ParticleFrustum& frustum, const float pos[3], float radius)
+        {
+            for (int p = 0; p < 6; ++p)
+            {
+                const float* pl = frustum.planes[p];
+                const float d = pl[0] * pos[0] + pl[1] * pos[1] + pl[2] * pos[2] + pl[3];
+                if (d < -radius) return false;
+            }
+            return true;
+        }
+
+        uint32_t AmbientParticles::BuildInstances(uint32_t kindId, ParticleInstance* out, uint32_t capacity,
+                                                  const ParticleFrustum* frustum) const
+        {
+            mLastCulled = 0;
             if (kindId >= kMaxKinds || out == nullptr || !mKinds[kindId].configured) return 0;
             const Kind& kind = mKinds[kindId];
             const ParticleKindParams& prm = kind.params;
-            uint32_t n = kind.live < capacity ? kind.live : capacity;
-            if (n > kMaxInstances) n = kMaxInstances;
+            uint32_t limit = capacity;
+            if (limit > kMaxInstances) limit = kMaxInstances;
+            const bool streak = prm.shape == ParticleShape::Streak;
+            uint32_t n = 0;
+            uint32_t culled = 0;
 
             // Streak axis: the same velocity AdvanceStep applies, in render space (x, z, y). It is
             // the same for every particle of the kind (no per-particle velocity is stored).
@@ -320,19 +367,29 @@ namespace Dia
                 }
             }
 
-            for (uint32_t i = 0; i < n; ++i)
+            for (uint32_t i = 0; i < kind.live; ++i)
             {
+                if (frustum == nullptr && n >= limit) break;
                 const Particle& p = kind.pool[i];
                 const float t = prm.lifeMax > 0.0f ? ClampUnit(p.age / prm.lifeMax) : 1.0f;
-                ParticleInstance& o = out[i];
-                o.pos[0] = p.pos[0]; o.pos[1] = p.pos[2]; o.pos[2] = p.pos[1];
-                o.size = ParticleSizeAt(prm, t);
+                const float size = ParticleSizeAt(prm, t);
+                const float renderPos[3] = { p.pos[0], p.pos[2], p.pos[1] };
+                if (frustum != nullptr)
+                {
+                    const float reach = size + (streak ? prm.streakLength : 0.0f) + mLook.cullMargin;
+                    if (!ParticleInFrustum(*frustum, renderPos, reach)) { ++culled; continue; }
+                    if (n >= limit) continue;
+                }
+                ParticleInstance& o = out[n++];
+                o.pos[0] = renderPos[0]; o.pos[1] = renderPos[1]; o.pos[2] = renderPos[2];
+                o.size = size;
                 o.colour = ParticleColourAt(prm, t);
                 o.life01 = t;
                 o.reserved[0] = o.reserved[1] = 0.0f;
                 o.axis[0] = axis[0]; o.axis[1] = axis[1]; o.axis[2] = axis[2];
-                o.length = prm.shape == ParticleShape::Streak ? prm.streakLength : 0.0f;
+                o.length = streak ? prm.streakLength : 0.0f;
             }
+            mLastCulled = culled;
             return n;
         }
 
@@ -444,10 +501,13 @@ namespace Dia
         {
             (void)timeSeconds;
             mCounters.Reset();
+            mLastCulled = 0;
             if (!mGpuReady)
             {
                 return;
             }
+            const ParticleFrustum frustum = ParticleFrustumFromViewProj(camera.projection * camera.view);
+            uint32_t culledTotal = 0;
             for (uint32_t k = 0; k < kMaxKinds; ++k)
             {
                 const Kind& kind = mKinds[k];
@@ -459,9 +519,11 @@ namespace Dia
                     mScratch = new ParticleInstance[want];
                     mScratchCapacity = want;
                 }
-                const uint32_t n = BuildInstances(k, mScratch, mScratchCapacity);
-                SubmitInstances(views, camera, kind.params.shape, k, mScratch, n);
+                const uint32_t n = BuildInstances(k, mScratch, mScratchCapacity, &frustum);
+                culledTotal += mLastCulled;
+                SubmitInstances(views, camera, kind.params.shape, k, mScratch, n);   // n == 0 (all culled): no draw
             }
+            mLastCulled = culledTotal;
             EndFrame();
         }
     }
