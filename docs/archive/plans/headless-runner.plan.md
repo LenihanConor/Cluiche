@@ -3,7 +3,7 @@
 Re-planned 2026-12-08 over the built `DraoiHexWorldSimRunner` (F1-F4 Done 2026-12-08). The earlier 28-row plan (written 2026-11-16, re-audited 2026-12-06) is superseded: the runner, plan validation, verdict rule, report, atomic write, baseline store, edge-case table, performance block, `RecordingTrace` and the `SLOW_` decision helper all exist in Draoi. What is left is the CoW side.
 
 **Spec:** @docs/specs/applications/cow/systems/weathertestbed/headless-runner.md
-**Status:** In Progress
+**Status:** Done
 **System plan:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.plan.md (row 3)
 
 ## Scope
@@ -29,7 +29,7 @@ Out (user, 2026-12-08): the card (old rows 14a, 15, 18) and row 35; performance 
 | 3 | Stub worlds + preset resolver + sidecar params as `Testing/` helpers: two hand-built worlds (`coast_range`, `dry_interior`) over `WeatherStubWorldSource`, shipped preset files over each world's `WorldCellFields` | Resolver finds a shipped preset and resolves selectors; unknown preset fails with a named error | Done | sonnet | Replaced by a bundle source when DraoiHexWorldAssetBundle serves these ids. Never copies the sidecar; Built and tested 2026-12-08 (commits 83b804c6c, 5a829349a) |
 | 4 | RED then GREEN: `SLOW_WeatherTestbedVerdict.CuratedWorldsSmall` over the stub worlds: whole table through `RunPlanForSlowTest`, report + archive under `out/CoW/weather_testbed/`, `ExpectSlowVerdict` | AC 24 (the scripted fail/warn behaviour is proven by Draoi's `SlowVerdictHelper` tests); AC 2, AC 11, AC 13 via the run | Done | sonnet | Hard fails here are findings, not task failures: do not tune weather, thresholds or checks. Strict (no known-failures list). No `recordBaseline`; Test and wiring built (b607255b2). Verdict is HardFail on the stub worlds: findings in Proof results, not tuned |
 | 5 | Gap audit and scoped verification: AC map, `dia check deps`, `dia docs precommit` | Gap list in notes | Done | sonnet | Gaps end as fix / promote / drop; deps and precommit pass; 488 scoped CoW tests pass. Out of scope by user decision: edge-case table, perf runs, baseline recording, AC 12 |
-| 6 | Close-out: plan and spec Done only if the SLOW verdict is green or the findings are recorded and accepted by the user | | Pending | haiku | Do not run `spec-done` on a red verdict without the user |
+| 6 | Close-out: plan and spec Done only if the SLOW verdict is green or the findings are recorded and accepted by the user |  | Done | haiku | Do not run `spec-done` on a red verdict without the user; User asked to close 2026-12-08 with the verdict red; findings promoted to BACKLOG row 9 (re-run on baked bundles). Full draoi (1630) and cow (3945) layers pass; SLOW_ excluded from default runs |
 
 **AC coverage:** 1 (2), 2 (4), 3 (runner holds no state, Draoi), 8 (1), 9/10 (2 setup content, Draoi adapter tests for behaviour), 11/13 (4 via R1/R2 and T9), 14, 15, 17, 18, 26 (Draoi runner-core and baseline-edgecases-report), 24 (Draoi helper + 4). 4-7, 12, 16, 19-23, 27 are removed by the PD-015 amendment, owned by Draoi, or out of scope above.
 

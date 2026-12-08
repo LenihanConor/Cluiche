@@ -1,7 +1,7 @@
 # Feature Spec: WeatherTestbed Headless Runner & Report
 
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 3)
-**Status:** Approved (2026-11-16)
+**Status:** Done (2026-11-16)
 **Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` AD-06, AD-07, AD-09, §5, §6 (CHANGE-043)
 **Depends on:** WeatherTestbed Feature 1 (stage, worlds, prechecks, module) and Feature 2 (checks, trace, baseline store); DraoiHexWorldWeather Features 2, 3, 5, 6 (`WeatherRunner`, the direct command sink, presets); World Generation blocking `GenerateWorld` with a cancel flag (built); DiaAutomation (built); `JobSystemService` `TrySubmit` (built).
 **Consumed by:** EcologyTestbed (trusts Living mode only after this passes), FullWorldTestbed (uses the report's world and weather evidence), the SLOW test suite.
