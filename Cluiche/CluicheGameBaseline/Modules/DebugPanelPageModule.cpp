@@ -54,6 +54,7 @@ DebugPanelPageModule::DebugPanelPageModule(const Dia::Core::StringCRC& instanceI
     : MainModule(instanceId)
 {
     mPanel.SetQueryExecutor(&mQueryBridge);
+    mSections.Register(mBuildSection);
 }
 
 Dia::ApplicationFlow::StartResult DebugPanelPageModule::DoStart()
@@ -108,6 +109,7 @@ void DebugPanelPageModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
     mPanel.SetSimHostedCatalogue(FindDebugServer());
     mPanel.ProcessWithRoot(*this, mHaveDomainRoot ? &mDomainRoot : nullptr);
     PushDomainStatesToPanel();
+    PushSectionsToPanel();
     PushConsoleResults();
     PushLogLines();
     CheckLogRingProbe();
@@ -147,7 +149,13 @@ Dia::ApplicationFlow::StopResult DebugPanelPageModule::DoStop()
         Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mHealth);
         mHealthRegistered = false;
     }
-    mDomainRoot = Json::Value(Json::objectValue);
+    if (mSectionsHealthRegistered)
+    {
+        Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mSections);
+        mSectionsHealthRegistered = false;
+    }
+    mLastSectionsJson.clear();
+    mDomainRoot =Json::Value(Json::objectValue);
     mHaveDomainRoot = false;
     mHaveFrame = false;
     mLastSimFrame = 0;
@@ -178,6 +186,10 @@ void DebugPanelPageModule::OnConnectStreams(Dia::ApplicationFlow::Application& a
 void DebugPanelPageModule::OnCommand(const char* domainId, const char* cmd, const char* argsJson)
 {
     if (domainId == nullptr || cmd == nullptr)
+        return;
+
+    // Shared sections live on this (Main) PU: a registered section id is handled here and never reaches the domains.
+    if (RouteSectionCommand(mSections, domainId, cmd, argsJson))
         return;
 
     DebugPanelCommandEvent event{};
@@ -464,7 +476,8 @@ void DebugPanelPageModule::DrainToggleEvents()
     for (unsigned int i = 0; i < events.Size(); ++i)
     {
         mPanelVisible = !mPanelVisible;
-        mPanelPushPending = mHaveDomainRoot;   // the page is reloaded: send the cached state again
+        mPanelPushPending = mHaveDomainRoot;
+        mLastSectionsJson.clear();   // the page is reloaded: resend the sections   // the page is reloaded: send the cached state again
         if (mPanelVisible)
         {
             mFrameChangedAtMs = mWallMs;   // do not report stale for the time the panel was hidden
@@ -505,6 +518,7 @@ void DebugPanelPageModule::DrainSetVisibilityEvents()
 
         mPanelVisible = desiredVisibility;
         mPanelPushPending = mHaveDomainRoot;
+        mLastSectionsJson.clear();   // the page is reloaded: resend the sections
         if (mPanelVisible)
         {
             mFrameChangedAtMs = mWallMs;
@@ -637,6 +651,32 @@ void DebugPanelPageModule::PushDomainStatesToPanel()
     uiSystem->CallJSFunction("updateDomainState", json.c_str());
     mPanelPushPending = false;
     mDirtyDomains.clear();
+}
+
+void DebugPanelPageModule::PushSectionsToPanel()
+{
+    if (!mSectionsHealthRegistered)
+    {
+        Dia::Observation::Health::HealthRegistry::Instance().Register(&mSections);
+        mSectionsHealthRegistered = true;
+    }
+
+    UIModule* ui = mUI.Get();
+    if (ui == nullptr || !mPanelVisible)
+        return;
+
+    Dia::UI::IUISystem* uiSystem = ui->GetUISystem();
+    if (uiSystem == nullptr || !uiSystem->IsPageLoaded())
+        return;
+
+    DIA_TRACE_ZONE("DebugPanelPageModule.PushSectionsToPanel", Dia::Observation::Trace::Category::kDiaApplicationFlow);
+    // A byte-identical payload is not pushed again: each CallJSFunction costs milliseconds in Ultralight.
+    std::string json = BuildSectionsPayload(mSections, mToolRefResolver);
+    if (json == mLastSectionsJson)
+        return;
+
+    uiSystem->CallJSFunction("updateSections", json.c_str());
+    mLastSectionsJson.swap(json);
 }
 
 } } // namespace Cluiche::AppFlow

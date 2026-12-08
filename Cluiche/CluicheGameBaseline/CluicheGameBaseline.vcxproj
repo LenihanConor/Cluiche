@@ -95,6 +95,7 @@
     <ClCompile Include="Modules\SensorModule.cpp" />
     <ClCompile Include="Modules\ValueSchemaModule.cpp" />
     <ClCompile Include="Modules\CellHistoryModule.cpp" />
+    <ClCompile Include="Modules\DebugSectionBridge.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\AutomationModule.h" />
@@ -185,6 +186,7 @@
     <ClInclude Include="Modules\SensorModule.h" />
     <ClInclude Include="Modules\ValueSchemaModule.h" />
     <ClInclude Include="Modules\CellHistoryModule.h" />
+    <ClInclude Include="Modules\DebugSectionBridge.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Dia\DiaApplicationFlow\DiaApplicationFlow.vcxproj">

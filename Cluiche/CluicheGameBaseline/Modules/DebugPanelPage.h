@@ -23,6 +23,16 @@ namespace Cluiche { namespace AppFlow {
 // State flows the other way via IUISystem::CallJSFunction("updateDomainState", ...)
 // which DebugPanelPageModule drives once per frame.
 //
+// Shared sections (debug-section-registry.md). No new bound methods:
+//   updateSections(json)      {"sections":[{"id":N,"key":"build","name":"Build","state":{...},
+//                              "contributions":[{"owner","kind":"overlay|cellRow","id","label"}]}],
+//                              "descriptors":[{"system","systemName","layers","params","commands",
+//                              "metrics","overlays","cellRows","unresolved":[{"kind","id","label"}]}]}
+//                             pushed when the payload changes; a card lists the section keys it
+//                             relies on as "uses":["build"] in its domain state.
+//   Section commands reuse app.onCommand(sectionKey, cmd, argsJson); C++ tries the section
+//   registry first, then the domain routing.
+//
 // ---------------------------------------------------------------------------
 // Console JS contract (panel-console.md). Every string argument is <= 63 chars.
 //

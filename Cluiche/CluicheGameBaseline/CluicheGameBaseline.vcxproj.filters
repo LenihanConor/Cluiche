@@ -216,6 +216,9 @@
     <ClCompile Include="Modules\CellHistoryModule.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\DebugSectionBridge.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\EntityModule.h">
@@ -456,6 +459,9 @@
       <Filter>Modules</Filter>
     </ClInclude>
     <ClInclude Include="Modules\CellHistoryModule.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSectionBridge.h">
       <Filter>Modules</Filter>
     </ClInclude>
   </ItemGroup>
