@@ -162,4 +162,4 @@ _None remaining._ (amended 2026-12-04, PD-015: terrain's Clear question is moot,
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Card code starts only after the extended mockup is approved (Mockup gate).
+`Superseded` (2026-12-08). The standalone card was retired 2026-12-04; its content is the `world` shared section detail, built by CoW shared debug sections (`WorldSection`, Done 2026-12-08, with the F-3 World Assets detail) and fed for the WeatherTestbed by its card (row 33). No plan and no separate build.

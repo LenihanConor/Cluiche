@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md
-**Status:** In Progress
+**Status:** Done
 
 ## Decisions inlined (every dispatch brief copies the ones it needs; briefs link code, they do not paste it)
 
@@ -69,3 +69,11 @@
 7. **`terrain.list` / `terrain.load`:** the participant interface has no "list baked worlds" member, and the `AssetLocator` (F4) is not built until after F2. Plan implements `terrain.list` over the file-source seam listing `WorldGen/Baked/`, with origin and size read from each file's header, and `terrain.load` as the loader's terrain + ready steps.
 8. **Status fields for WeatherTestbed:** `WeatherTestbedBundleStatus` wants size, hash, revision. The spec's terrain `Capture()` shape has hash but no size. Plan reads size from the loaded world through the terrain participant's `Capture()` (adding a `size` field to the terrain `Capture()` shape in F6); confirm.
 9. **Spec text mismatch worth noting:** the spec says `ApplyPack` is atomic with no dry-run, so a bad pack value surfaces in step 3 (after snapshot) rather than Prepare. AC 3 lists only file/envelope failures for Prepare, so this is consistent, but it means a bad pack triggers rollback rather than a clean Prepare refusal.
+
+## Gaps at close-out (2026-12-08)
+
+Each gap ends in exactly one of: fix now, promote, drop.
+
+1. **Real `describe` has null defaults.** The pack participants expose only `Capture()` (Diff), not sidecar defaults, so `WorldBundleCommandSeams::defaultValues` is unwired in the real module and dropped rows are never reported. Promoted: build the CoW-side defaults provider (weather first; ecology and hydro in their own adoption rows) as part of HexWorldInspector World view, the first real reader of `describe`.
+2. **`isStale` seam unwired** (also noted on row 20). Stale shows false in a real launch and the stale reason is fixed text. Promoted: same row as gap 1.
+3. **Loader-skipped parts show as `absent`, not `skipped`.** Dropped: cosmetic; the loader already logs the skip.

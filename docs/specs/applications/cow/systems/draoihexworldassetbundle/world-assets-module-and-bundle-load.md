@@ -224,6 +224,6 @@ _None remaining._ Resolved: the load-order amendment (parameters before terrain,
 
 ## Status
 
-`In Progress` (reopened 2026-12-08; was Done 2026-12-07). Plan: @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.plan.md. Reopened 2026-12-08: `BundleDescription` and `cow.world.bundle.describe` approved (parent ODQ 5) and being built (plan rows 7 and 21); marked Done again when they land. Needs Feature 1; the `world` alias comes from Feature 4.
+`Done` (2026-12-08; first closed 2026-12-07, reopened for `BundleDescription` and `cow.world.bundle.describe`, built 2026-12-08). Plan: @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.plan.md. Reopened 2026-12-08: `BundleDescription` and `cow.world.bundle.describe` approved (parent ODQ 5) and built (plan rows 7 and 21). Open gaps are listed in the plan under "Gaps at close-out (2026-12-08)". Needs Feature 1; the `world` alias comes from Feature 4.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
