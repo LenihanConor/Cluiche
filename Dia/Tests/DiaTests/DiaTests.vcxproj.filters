@@ -2787,5 +2787,8 @@
     <ClCompile Include="DiaVisualDebugger\TestDebugSectionJson.cpp">
       <Filter>DiaVisualDebugger</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticlesMultiKind.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

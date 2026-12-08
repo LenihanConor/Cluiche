@@ -1193,6 +1193,7 @@
     <ClCompile Include="DiaVisualDebugger\TestDebugSectionRegistry.cpp" />
     <ClCompile Include="DiaVisualDebugger\TestDebugToolDescriptor.cpp" />
     <ClCompile Include="DiaVisualDebugger\TestDebugSectionJson.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticlesMultiKind.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
