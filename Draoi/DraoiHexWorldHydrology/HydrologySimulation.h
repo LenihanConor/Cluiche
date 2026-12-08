@@ -6,7 +6,10 @@
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyParameters.h>
+#include <DraoiHexWorldHydrology/BasinCurve.h>
 #include <DraoiHexWorldHydrology/HydrologyTypes.h>
+
+#include <vector>
 
 namespace Draoi::HexWorld::Hydrology {
 
@@ -23,10 +26,28 @@ public:
     const HydrologyTerrain& Terrain() const       { return mTerrain; }
     bool                    IsInitialised() const { return mInitialised; }
 
+    // Working basins (indices into Terrain().basins); BasinState arrays and curves are indexed by position in this list.
+    const Dia::Core::Containers::DynamicArray<uint32_t>& WorkingBasins() const { return mWorkingBasins; }
+    uint32_t DroppedBasinCount() const { return mDroppedBasinCount; }
+    // Per cell: soilCapacity[biome] * soilDepthMult, computed once at Initialise.
+    const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const { return mEffectiveSoilCapacity; }
+
 private:
+    // Chooses the working basin set and builds mWorkingBasins, mCurves, mBasinOfCell (all basins for now).
+    void BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
+                            Dia::Core::Containers::DynamicArray<uint32_t>& working, std::vector<BasinCurve>& curves,
+                            Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
+    // Routing tables (Feature 2 fills this).
+    void BuildRoutingTables();
+
     HydrologyTerrain mTerrain;
     HydrologyFields  mFields;
     BasinState       mBasins;
+    Dia::Core::Containers::DynamicArray<uint32_t> mWorkingBasins;
+    std::vector<BasinCurve>                       mCurves;
+    Dia::Core::Containers::DynamicArray<uint32_t> mBasinOfCell;
+    Dia::Core::Containers::DynamicArray<float>    mEffectiveSoilCapacity;
+    uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
 };
 

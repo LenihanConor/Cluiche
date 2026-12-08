@@ -1,6 +1,7 @@
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
 #include <DiaObservation/Log/DiaLog.h>
+#include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <vector>
 
@@ -112,10 +113,39 @@ bool ValidateStructure(const HydrologyTerrain& t, String256& err)
 
 } // namespace
 
+void HydrologySimulation::BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
+                                             Dia::Core::Containers::DynamicArray<uint32_t>& working,
+                                             std::vector<BasinCurve>& curves,
+                                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
+                                             uint32_t& dropped) const
+{
+    const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;
+    working.RemoveAll();
+    basinOfCell.RemoveAll();
+    basinOfCell.Reserve(n + 8);
+    for (uint32_t i = 0; i < n; ++i) basinOfCell.Add(kNoBasin);
+    dropped = 0;
+    const uint32_t basinCount = terrain.basins.Size();
+    working.Reserve(basinCount + 8);
+    curves.clear();
+    curves.resize(basinCount);
+    for (uint32_t b = 0; b < basinCount; ++b)   // all basins for now; the tiny-depression filter lands here
+    {
+        const uint32_t w = working.Size();
+        working.Add(b);
+        curves[w].Build(terrain, terrain.basins[b], params.basinDepthScale);
+        const BasinRecord& r = terrain.basins[b];
+        for (uint32_t k = 0; k < r.cellCount; ++k) basinOfCell[terrain.basinCells[r.firstCell + k]] = w;
+    }
+}
+
+void HydrologySimulation::BuildRoutingTables()
+{
+}
+
 bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const HydrologyParameters& params,
                                      const Draoi::HexWorld::BiomeRegistry& biomes, String256& err)
 {
-    (void)params; (void)biomes;
     err.Clear();
     if (!ValidateStructure(terrain, err))
     {
@@ -124,15 +154,63 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     }
 
     // Build into temporaries; swap in only on success.
+    const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;
     HydrologyTerrain newTerrain = terrain;
     HydrologyFields  newFields;
     BasinState       newBasins;
-    newFields.Resize(static_cast<uint32_t>(terrain.width) * terrain.height);
-    newBasins.Resize(terrain.basins.Size());
+    Dia::Core::Containers::DynamicArray<uint32_t> newWorking, newBasinOfCell;
+    std::vector<BasinCurve> newCurves;
+    uint32_t newDropped = 0;
+    BuildWorkingBasins(newTerrain, params, newWorking, newCurves, newBasinOfCell, newDropped);
+    const uint32_t workingCount = newWorking.Size();
+    newFields.Resize(n);
+    newBasins.Resize(workingCount);
+
+    // Effective soil capacity; unknown biome indices resolve to the registry fallback row.
+    const BiomeIndex ocean = biomes.Role(BiomeRole::Ocean);
+    const BiomeIndex fallback = biomes.Role(BiomeRole::Fallback);
+    Dia::Core::Containers::DynamicArray<float> newCapacity;
+    newCapacity.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        BiomeIndex b = newTerrain.biome[c];
+        if (b == kNoBiome || b >= biomes.Count()) b = fallback;
+        newCapacity.Add(params.soilCapacity[b] * newTerrain.soilDepthMult[c]);
+    }
+
+    // Lake footprints hold no land stores.
+    Dia::Core::Containers::DynamicArray<uint8_t> inLake;
+    inLake.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) inLake.Add(0);
+    for (uint32_t w = 0; w < workingCount; ++w)
+    {
+        const BasinRecord& r = newTerrain.basins[newWorking[w]];
+        if (!r.isLake) continue;
+        for (uint32_t k = 0; k < r.cellCount; ++k) inLake[newTerrain.basinCells[r.firstCell + k]] = 1;
+    }
+    const float groundSeed = params.initGroundFraction * params.soilGwCapacity;
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        if (inLake[c] || newTerrain.biome[c] == ocean) continue;
+        newFields.soilMoisture[c] = params.initSoilFraction * newCapacity[c];
+        newFields.groundWater[c]  = groundSeed;
+    }
+
+    for (uint32_t w = 0; w < workingCount; ++w)
+        newBasins.volume[w] = newTerrain.basins[newWorking[w]].isLake ? newCurves[w].Capacity() : 0.0f;
+
+    RederiveCommitted(newTerrain, params, biomes, newCurves.data(), newBasinOfCell.Size() ? &newBasinOfCell[0] : nullptr,
+                      workingCount, newFields, newBasins);
 
     mTerrain = std::move(newTerrain);
     mFields  = std::move(newFields);
     mBasins  = std::move(newBasins);
+    mWorkingBasins = std::move(newWorking);
+    mCurves = std::move(newCurves);
+    mBasinOfCell = std::move(newBasinOfCell);
+    mEffectiveSoilCapacity = std::move(newCapacity);
+    mDroppedBasinCount = newDropped;
+    BuildRoutingTables();
     mInitialised = true;
     return true;
 }

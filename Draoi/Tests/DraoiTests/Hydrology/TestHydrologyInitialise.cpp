@@ -767,3 +767,210 @@ TEST(HydrologyInitialiseValidate, FailedCallAfterSuccessLeavesEarlierWorldIntact
     EXPECT_TRUE(SameBytes(r.sim.Basins().volume, basinsBefore.volume));
     EXPECT_EQ(r.sim.Basins().volume.Size(), basinsBefore.volume.Size());
 }
+
+// ---- Feature 1 task 7: Initialise seeding (AC 1, AC 10, AC 13 size half) ----
+
+namespace
+{
+struct SeedRig
+{
+    HydrologyParameters params;
+    HydrologySimulation sim;
+    String256 err;
+    SeedRig() : params(MakeTestParameters(T::ShippedBiomeRegistry())) {}
+
+    static HydrologyTerrain Grassland(HydrologyTerrain t)
+    {
+        const BiomeIndex grass = T::B("Biome.Grassland");
+        for (uint32_t c = 0; c < t.biome.Size(); ++c) t.biome[c] = grass;
+        return t;
+    }
+    bool Init(const HydrologyTerrain& t) { err.Clear(); return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
+    float Soil(uint32_t c) const { return sim.Fields().soilMoisture[c]; }
+    float Ground(uint32_t c) const { return sim.Fields().groundWater[c]; }
+};
+
+bool InBasin(const HydrologyTerrain& t, uint32_t b, uint32_t cell)
+{
+    const BasinRecord& r = t.basins[b];
+    for (uint32_t i = 0; i < r.cellCount; ++i)
+        if (t.basinCells[r.firstCell + i] == cell) return true;
+    return false;
+}
+}
+
+TEST(HydrologyInitialiseSeed, BasinVolumesIceAndArraySizes)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const uint32_t n = t.width * t.height;
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 3u);
+    EXPECT_EQ(r.sim.DroppedBasinCount(), 0u);
+    // beds 8, 7.5, 7.5, 8.5 under spill 9: (1 + 1.5 + 1.5 + 0.5) * 20 = 90
+    EXPECT_NEAR(r.sim.Basins().volume[0], 90.0f, 1e-3f);
+    EXPECT_NEAR(r.sim.Basins().volume[1], 90.0f, 1e-3f);
+    EXPECT_NEAR(r.sim.Basins().volume[0], Capacity(t, 0), 1e-3f);
+    EXPECT_FLOAT_EQ(r.sim.Basins().volume[2], 0.0f);
+    EXPECT_EQ(r.sim.Basins().volume.Size(), 3u);
+    EXPECT_EQ(r.sim.Basins().iceFraction.Size(), 3u);
+    EXPECT_EQ(r.sim.Basins().level.Size(), 3u);
+    for (uint32_t b = 0; b < 3; ++b) EXPECT_FLOAT_EQ(r.sim.Basins().iceFraction[b], 0.0f);
+    const HydrologyFields& f = r.sim.Fields();
+    EXPECT_EQ(f.surfaceWater.Size(), n);   EXPECT_EQ(f.soilMoisture.Size(), n);   EXPECT_EQ(f.groundWater.Size(), n);
+    EXPECT_EQ(f.riverStore.Size(), n);     EXPECT_EQ(f.riverFlow.Size(), n);      EXPECT_EQ(f.meanFlow.Size(), n);
+    EXPECT_EQ(f.ice.Size(), n);            EXPECT_EQ(f.glacier.Size(), n);        EXPECT_EQ(f.openWater.Size(), n);
+    EXPECT_EQ(f.inundatedWeeks.Size(), n); EXPECT_EQ(f.exposedWeeks.Size(), n);   EXPECT_EQ(f.snowYears.Size(), n);
+    EXPECT_EQ(f.lowFlowWeeks.Size(), n);   EXPECT_EQ(f.glacierWeeks.Size(), n);   EXPECT_EQ(f.glacierFreeWeeks.Size(), n);
+    EXPECT_EQ(f.glacierEligible.Size(), n); EXPECT_EQ(f.flooded.Size(), n);       EXPECT_EQ(f.passability.Size(), n);
+    EXPECT_EQ(r.sim.EffectiveSoilCapacity().Size(), n);
+    for (uint32_t b = 0; b < 3; ++b) EXPECT_EQ(r.sim.WorkingBasins()[b], b);
+}
+
+TEST(HydrologyInitialiseSeed, LandStoresFollowFractionsAndCapacity)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    const BiomeIndex grass = T::B("Biome.Grassland");
+    EXPECT_FLOAT_EQ(r.params.soilCapacity[grass], 0.6f);
+    const uint32_t land = 5 * t.width + 6;   // free land cell, not in any basin
+    EXPECT_NEAR(r.Soil(land), 0.5f * 0.6f * 1.0f, 1e-6f);
+    EXPECT_NEAR(r.Ground(land), 0.3f * 2.0f, 1e-6f);
+    EXPECT_NEAR(r.sim.EffectiveSoilCapacity()[land], 0.6f, 1e-6f);
+}
+
+TEST(HydrologyInitialiseSeed, ZeroFractionsGiveZeroStores)
+{
+    SeedRig r;
+    r.params.initSoilFraction = 0.0f;
+    r.params.initGroundFraction = 0.0f;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    for (uint32_t c = 0; c < t.width * t.height; ++c)
+    {
+        EXPECT_EQ(r.Soil(c), 0.0f) << c;
+        EXPECT_EQ(r.Ground(c), 0.0f) << c;
+    }
+    EXPECT_NEAR(r.sim.EffectiveSoilCapacity()[5 * t.width + 6], 0.6f, 1e-6f);
+}
+
+TEST(HydrologyInitialiseSeed, SoilDepthMultiplierScalesCapacity)
+{
+    SeedRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const uint32_t land = 5 * t.width + 6;
+    t.soilDepthMult[land] = 0.4f;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_NEAR(r.sim.EffectiveSoilCapacity()[land], 0.4f * 0.6f, 1e-6f);
+    EXPECT_NEAR(r.Soil(land), 0.5f * 0.4f * 0.6f, 1e-6f);
+    EXPECT_NEAR(r.Ground(land), 0.6f, 1e-6f);   // ground water is not scaled by soil depth
+}
+
+TEST(HydrologyInitialiseSeed, LakeAndOceanCellsHoldNoLandStoresDryBasinDoes)
+{
+    SeedRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const uint32_t ocean = 5 * t.width + 7;
+    t.biome[ocean] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    ASSERT_TRUE(r.Init(t));
+    for (uint32_t b = 0; b < 3; ++b)
+        for (uint32_t i = 0; i < t.basins[b].cellCount; ++i)
+        {
+            const uint32_t c = t.basinCells[t.basins[b].firstCell + i];
+            if (t.basins[b].isLake)
+            {
+                EXPECT_EQ(r.Soil(c), 0.0f) << "lake " << b << " cell " << c;
+                EXPECT_EQ(r.Ground(c), 0.0f) << "lake " << b << " cell " << c;
+            }
+            else
+            {
+                EXPECT_NEAR(r.Soil(c), 0.3f, 1e-6f) << c;
+                EXPECT_NEAR(r.Ground(c), 0.6f, 1e-6f) << c;
+            }
+        }
+    EXPECT_EQ(r.Soil(ocean), 0.0f);
+    EXPECT_EQ(r.Ground(ocean), 0.0f);
+}
+
+TEST(HydrologyInitialiseSeed, FlowAndIceFieldsStartZero)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    const HydrologyFields& f = r.sim.Fields();
+    for (uint32_t c = 0; c < t.width * t.height; ++c)
+    {
+        EXPECT_EQ(f.meanFlow[c], 0.0f);
+        EXPECT_EQ(f.riverStore[c], 0.0f);
+        EXPECT_EQ(f.riverFlow[c], 0.0f);
+        EXPECT_EQ(f.surfaceWater[c], 0.0f);
+        EXPECT_EQ(f.ice[c], 0.0f);
+        EXPECT_EQ(f.glacier[c], 0.0f);
+    }
+}
+
+TEST(HydrologyInitialiseSeed, DerivedFieldsConsistentWithSeededVolumes)
+{
+    SeedRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    for (uint32_t b = 0; b < 3; ++b)
+    {
+        BasinCurve curve;
+        curve.Build(t, t.basins[b], 20.0f);
+        EXPECT_NEAR(r.sim.Basins().level[b], curve.LevelForVolume(r.sim.Basins().volume[b]), 1e-6f) << b;
+    }
+    EXPECT_NEAR(r.sim.Basins().level[0], 9.0f, 1e-6f);   // full lake sits at the spill height
+    for (uint32_t b = 0; b < 2; ++b)
+        for (uint32_t i = 0; i < t.basins[b].cellCount; ++i)
+        {
+            const uint32_t c = t.basinCells[t.basins[b].firstCell + i];
+            EXPECT_FLOAT_EQ(r.sim.Fields().openWater[c], 1.0f) << c;
+            // beds 8, 7.5, 7.5, 8.5 under level 9: depths 1, 1.5, 1.5, 0.5, times depth scale 20 -> all beyond ford depth 0.5
+            const Passability want = Passability::Deep;
+            EXPECT_EQ(static_cast<Passability>(r.sim.Fields().passability[c]), want) << b << "/" << i;
+        }
+    for (uint32_t i = 0; i < t.basins[2].cellCount; ++i)
+    {
+        const uint32_t c = t.basinCells[t.basins[2].firstCell + i];
+        EXPECT_EQ(static_cast<Passability>(r.sim.Fields().passability[c]), Passability::Dry);
+        EXPECT_FLOAT_EQ(r.sim.Fields().openWater[c], 0.0f);
+    }
+    EXPECT_FALSE(InBasin(t, 2, 0));
+}
+
+TEST(HydrologyInitialiseSeed, ProtectedLakeCellIsCappedAtFordable)
+{
+    SeedRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const uint32_t deep = t.basinCells[t.basins[0].firstCell + 1];
+    t.isCrossing[deep] = 1;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_EQ(static_cast<Passability>(r.sim.Fields().passability[deep]), Passability::Fordable);
+}
+
+TEST(HydrologyInitialiseSeed, UnknownBiomeResolvesToFallbackRow)
+{
+    SeedRig r;
+    const BiomeIndex fb = T::ShippedBiomeRegistry().Role(BiomeRole::Fallback);
+    r.params.soilCapacity[fb] = 0.77f;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const uint32_t a = 5 * t.width + 6, b = 5 * t.width + 7;
+    t.biome[a] = 250;
+    t.biome[b] = kNoBiome;
+    t.soilDepthMult[a] = 0.5f;
+    ASSERT_TRUE(r.Init(t));
+    EXPECT_NEAR(r.sim.EffectiveSoilCapacity()[a], 0.77f * 0.5f, 1e-6f);
+    EXPECT_NEAR(r.sim.EffectiveSoilCapacity()[b], 0.77f, 1e-6f);
+    EXPECT_NEAR(r.Soil(b), 0.5f * 0.77f, 1e-6f);
+}
+
+TEST(HydrologyInitialiseSeed, ReinitialiseReplacesEarlierWorld)
+{
+    SeedRig r;
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTwoLakesDryBasinRiver())));
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeLakesOnlyWorld())));
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    EXPECT_EQ(r.sim.Basins().volume.Size(), 2u);
+}
