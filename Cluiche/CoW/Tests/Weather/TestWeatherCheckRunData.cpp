@@ -162,7 +162,7 @@ TEST(WeatherCheckRunData, CheckReadsTerrainParametersAndSetupFromTheRunnersTrace
     EXPECT_FLOAT_EQ(seen.precipRate, 0.9f);
     EXPECT_EQ(seen.stormSpawnCell, 6 * kW);
     EXPECT_EQ(seen.holdWeeks, 3u);
-    EXPECT_GT(seen.stormReleaseWeek, 0u);
+    EXPECT_EQ(seen.stormReleaseWeek, 3u);   // spin-up 2 + hold 3 = committed week 5 = trace week 3 (the trace excludes spin-up)
 }
 
 TEST(WeatherCheckRunData, ComparisonRunIsReadThroughItsOwnRunData)

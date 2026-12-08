@@ -20,7 +20,10 @@ public:
     RunDataWeatherTrace(const SR::IWorldSimTrace& inner, const SR::Weather::WeatherRunData& data)
         : mInner(inner), mData(data)
     {
-        mSetup.stormReleaseWeek = data.setup->stormReleaseWeek;
+        // The adapter counts the release in committed sim weeks (spin-up end + hold); the trace holds published weeks only,
+        // starting after spin-up, so the checks need the release as a trace week.
+        mSetup.stormReleaseWeek = data.setup->stormReleaseWeek > data.setup->spinUpWeeks
+            ? data.setup->stormReleaseWeek - data.setup->spinUpWeeks : 0u;
         mSetup.stormSpawnCell = data.setup->stormSpawnCell;
         mSetup.holdWeeks = data.setup->holdWeeks;
     }
