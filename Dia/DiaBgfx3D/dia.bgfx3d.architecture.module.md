@@ -45,16 +45,16 @@ responsibilities:
   - Ambient particles (AmbientParticles, Particles feature tasks 1-7): CPU rain/snow/smoke with a kind table (kMaxKinds = 8, Configure(kindId, ParticleKindParams) with shape Streak/Flake/Puff), fixed-step sim, density-driven spawn, wind, IGroundQuery death. Draw (task 4): InitGpu(cookedShaderRoot, backendSubdir) loads 3d/vs_particle + fs_particle (one program, shape chosen by the u_particleShape uniform; cooked for dx11/dx12/vulkan by the pipeline's shader cook); Draw(ParticleDrawViews, Camera3D, time) builds BuildInstances (48-byte ParticleInstance, sim x,y,z mapped to render x,z,y; Streak axis = unit velocity, length = streakLength; Puff size/colour via ParticleSizeAt/ParticleColourAt) into a per-kind InstanceBuffer transient set and submits one instanced draw per kind with live particles (none for an empty kind). All three shapes are camera-facing quads (no point sprites). ParticleLayerState: depth test, no depth write, alpha blend. Look numbers (ink colour, ring width, soft edge, puff falloff, alpha, cullMargin) are the ParticleLook struct set with SetLook and sent as vec4 uniforms (BuildParticleUniforms). Frustum culling (task 5): ParticleFrustumFromViewProj(projection * view) gives six normalised planes, ParticleInFrustum tests a sphere (reach = size + streakLength + cullMargin) in render space; BuildInstances(kind, out, capacity, const ParticleFrustum*) skips and counts culled particles, Draw culls every kind (a fully culled kind gives zero instances and zero draws) and LastCulledCount() reports the total. SubmitInstances/EndFrame are the lower-level draw used by Draw and the golden-image tests. Observability (task 6, AC 12): gauges bgfx.particles_live (total live particles summed over all kinds), bgfx.particles_spawned_per_step (particles spawned in the last step, reset per Update), and bgfx.particles_spawn_truncated (cumulative candidates dropped by the spawnPerStep cap per kind, summed over kinds), registered by the application and injected with AmbientParticles::SetMetrics (published at the end of every Update via PublishAmbientParticlesMetrics, pure CPU, unit tested). Update has DIA_PROFILE_SCOPE profile scope (AmbientParticles.Update). Log channel BGFX: Configure logs once if kindId is out-of-range; SpawnStep logs once per kind if spawn is truncated by the spawnPerStep cap. Tweakable params (task 7, AC 14): every ParticleKindParams and ParticleLook field has a sidecar range and default; Configure/SetLook clamp any out-of-range values and log one warning per clamp; reconfiguring does not reset live particles. ParticleParamLimits.h declares constexpr range tables (kParticleKindRanges, kParticleLookRanges) with ClampParticleKindParams/ClampParticleLook helpers (NaN becomes the default, colour words never clamped); sidecars particle_kind.schema.json and particle_look.schema.json (format dia.value_schema, 23 and 9 entries respectively) ship with DiaBgfx3D for consumer binding via ParamBinding (DiaBgfx3D has no DiaAttribute dependency)
   - Instanced Sprites (SpriteInstanceRenderer): 48-byte SpriteInstance record (flag bits rigid/flipX/usePaletteTable/groundAligned (bit3)/directColour (bit4), plus tint), three layers (Cutout, Decal, Translucent) each with a static InstanceBuffer set (SetStaticInstances: rejects null+count or count > kMaxInstances with a warning, keeps the previous set; count 0 clears) and a per-frame dynamic set (SubmitDynamic: transient buffer, resubmit every frame, Draw ends the frame and drops it; a rejected or exhausted submit warns on channel BGFX and skips the dynamic draw, never asserts). Draw(SpriteDrawViews, Camera3D, SpriteAtlas, SpriteStyle, time, optional SwayParams) submits at most two instanced draws per layer (static then dynamic); SwayParams null = no sway and no gust cost in the shader. SpriteDrawViews come from MakeSpriteDrawViews(pipeline, w, h) (cutout/decal/translucent pipeline layers; a missing layer gets kSpriteViewSkip, warned once). SetGustTexture(idx, worldToUV) binds an optional gust texture sampled in the vertex shader at the instance foot; SetPaletteTable(entries of 3 RGBA8 words, max kMaxPaletteEntries = 256) uploads a 3x256 point-sampled table texture so palette-flag instances recolour with no instance upload (an index outside the table draws the ink colour, warned once). Cutout = depth test + write, no blend; Decal and Translucent = depth test, no write, alpha blend (decal reuses the translucent program); the caller passes the pipeline view ids (no Canvas3D dependency) and Canvas3D routes the layer views into the scene target (SceneTargetRouting::ApplyViews). SpriteAtlas (grid atlas from a PNG via stb_image or SpriteAtlas::CreateFromRgba8, CPU-generated full mip chain, linear: no sRGB, no premultiply) and the unit-tested CPU reference SpriteMath (billboard axes, sway, palette decode, lane pack/unpack) back the shaders (vs_sprite_instanced, fs_sprite_cutout, fs_sprite_translucent; cooked for dx11/dx12/vulkan; instance record read as three vec4 lanes; all look numbers arrive as vec4 uniforms; Varying.def.sc gotcha: no comment line directly above a varying declaration). Look numbers live in two sidecars under Data/ (SpriteStyle, SwayParams) with ranges enforced by SpriteStyleLimits.h (ClampSpriteStyle / ClampSwayParams; Draw clamps copies, NaN becomes the default, one warning per excursion, counted by StyleClampWarnings/SwayClampWarnings). An atlas index >= cols*rows draws nothing and warns once per layer. Observability (AC 13): gauges bgfx.sprites_drawn (instances drawn by the last Draw) and bgfx.sprite_draws (draw calls of the last Draw), registered by the application and injected with SpriteInstanceRenderer::SetMetrics (published after every Draw via PublishSpriteMetrics); profile scopes bgfx.sprites.cutout / bgfx.sprites.decal / bgfx.sprites.translucent per layer submit loop; log channel BGFX
   - Forward frame submission events to scene targets for readback coordination
-  - Publish observability metrics: render-target byte size (bgfx.rt_bytes), dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame), and post passes per frame (bgfx.pipeline_passes)
-  - Log channel: `BGFX`; profile scope per pass execution (bgfx.post_pass); observability codified in AC 8 (Feature F, Render Pipeline)
+  - Publish observability metrics: render-target byte size (bgfx.rt_bytes), dynamic texture updates per frame (bgfx.dyn_tex_updates_per_frame), post passes per frame (bgfx.pipeline_passes), and CPU submit time of post-processing in ms (bgfx.post_ms, set via PostProcessStack::SetMetricMs)
+  - Log channel: `BGFX`; profile scope per pass execution (bgfx.post_pass); observability codified in AC 8, AC 14 (Feature F, D)
   - (Pending) SkinnedMeshRenderer — added when DiaSkinning3D ships (the skinned vertex shader exists)
 
 non_responsibilities:
   - 2D rendering — owned by DiaBgfx (inherited unchanged)
   - Window creation or input handling — owned by DiaSDL
   - Asset discovery or loading — owned by DiaAsset/DiaAssetRuntime
-  - PBR shading, IBL — out of scope (RB-001)
-  - Post-processing stack (RB-001; render targets are available as a building block)
+  - PBR shading, IBL, bloom, SSAO, colour grading — out of scope (RB-001, AD-001)
+  - Beyond scene-composite post-processing — a single composite pass (tilt-shift, haze, sky, silhouettes, vignette) plus IPostPass is in scope (AD-001); PBR, IBL, bloom, SSAO, colour grading are out of scope
 
 public_api:
   headers:
@@ -65,6 +65,7 @@ public_api:
     - Dia/DiaBgfx3D/SceneTargetPresent.h
     - Dia/DiaBgfx3D/RenderPipeline.h
     - Dia/DiaBgfx3D/PostPassRunner.h
+    - Dia/DiaBgfx3D/PostProcessStack.h
     - Dia/DiaBgfx3D/RenderPipelineReloader.h
     - Dia/DiaBgfx3D/InstanceBuffer.h
     - Dia/DiaBgfx3D/HeightfieldMesh.h
@@ -75,6 +76,12 @@ public_api:
     - Dia/DiaBgfx3D/SpriteStyleLimits.h
     - Dia/DiaBgfx3D/ParticleParamLimits.h
     - Dia/DiaBgfx3D/AmbientParticles.h
+    - Shaders/3d/post/params.sh
+    - Shaders/3d/post/tiltshift.sh
+    - Shaders/3d/post/haze.sh
+    - Shaders/3d/post/sky.sh
+    - Shaders/3d/post/silhouette.sh
+    - Shaders/3d/post/vignette.sh
   namespaces:
     - Dia::Bgfx3D
   entry_points:
@@ -87,6 +94,9 @@ public_api:
     - SceneTargetPresent
     - RenderPipeline
     - PostPassRunner
+    - PostProcessStack
+    - IPostPass
+    - CompositeParams
     - RenderPipelineReloader
     - InstanceBuffer
     - HeightfieldMesh

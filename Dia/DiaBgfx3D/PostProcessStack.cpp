@@ -3,10 +3,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx3D/PostProcessStack.h"
 
+#include <chrono>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
 
@@ -225,6 +227,12 @@ namespace Dia
                 return;
 
             DIA_PROFILE_SCOPE("Post.Composite", Dia::Observation::Profile::Category::kDiaGraphics);
+            const auto submitStart = std::chrono::steady_clock::now();
+            struct MetricPublish
+            {
+                Dia::Observation::Metric::Gauge* gauge; std::chrono::steady_clock::time_point start;
+                ~MetricPublish() { if (gauge) gauge->Set(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()); }
+            } metricPublish{ mMetricMs, submitStart };
 
             // No passes: the composite goes straight to the final view. With passes it is drawn twice (same
             // params and time, so identical output): into the owned intermediate (what passes sample) and into

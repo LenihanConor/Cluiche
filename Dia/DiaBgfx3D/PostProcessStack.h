@@ -30,6 +30,8 @@
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 
+namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
+
 namespace Dia
 {
     namespace Bgfx3D
@@ -184,11 +186,15 @@ namespace Dia
             // Destroys the sampler uniforms. Call before bgfx::shutdown. Idempotent.
             void Shutdown();
 
+            // AC 14: gauge for bgfx.post_ms (CPU submit time of Draw, ms). Not owned; may be null.
+            void SetMetricMs(Dia::Observation::Metric::Gauge* gauge) { mMetricMs = gauge; }
+
         private:
             void SubmitComposite(uint16_t viewId, const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
                                  const ViewportRect& rect, float timeSeconds);
             bool EnsureIntermediate(uint16_t width, uint16_t height);
 
+            Dia::Observation::Metric::Gauge* mMetricMs = nullptr;
             Dia::Bgfx::RenderTarget mIntermediate; // composite output while passes are registered (view 22)
             bool mWarnedIntermediate = false;
             Dia::Bgfx::ShaderProgram* mProgram = nullptr;
