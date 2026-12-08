@@ -112,12 +112,16 @@ bool GameSpeedControllerModule::RequestManualAdvance(uint32_t days)
 {
     Cluiche::AppFlow::MessageBusHostModule* host = mBus.Get();
     if (!host || days == 0)
+    {
+        DIA_LOG_WARNING("CoW", "GameSpeedControllerModule: manual advance refused (%s)", host ? "zero days" : "message bus unavailable");
         return false;
+    }
     const uint32_t previousQueue = mQueuedStepDays;
     mQueuedStepDays = days - 1;
     if (!host->GetBus().Broadcast(ManualAdvanceRequested{}))
     {
         mQueuedStepDays = previousQueue;
+        DIA_LOG_WARNING("CoW", "GameSpeedControllerModule: manual advance broadcast failed");
         return false;
     }
     return true;

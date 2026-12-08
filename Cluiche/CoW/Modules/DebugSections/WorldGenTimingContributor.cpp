@@ -5,6 +5,8 @@
 #include "Modules/WorldGen/WorldGenerationModule.h"
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 
+#include <DiaObservation/Log/DiaLog.h>
+
 #include <cstdio>
 
 namespace CoW { namespace DebugSections {
@@ -74,6 +76,7 @@ int WorldGenTimingContributor::Start()
 
     if (added == 0)
     {
+        DIA_LOG_WARNING("CoW", "WorldGenTimingContributor: no health rows contributed (section missing or rows rejected)");
         return 0;
     }
     mStarted = true;
