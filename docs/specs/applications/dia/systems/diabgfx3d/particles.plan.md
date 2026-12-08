@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/particles.md
-**Status:** In Progress
+**Status:** Done
 
 Amendment 2026-11-24 signed off by the user at /implement time (2026-12-07). Tasks 1-7 are built directly against the amended API (`AmbientParticles`, kind-id table with `kMaxKinds = 8`, `shape` in params, shared `InstanceBuffer`), so task 8 is the multi-kind verification (several kinds sharing a shape, AC re-run) rather than a rewrite. Feature B (Instanced Sprites) and Feature F (Render Pipeline) are Done.
 

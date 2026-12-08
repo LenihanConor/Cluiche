@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/weather.js` (`Precip`, `spawnSmoke`, `PRECIP_VS`/`PRECIP_FS`)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: area-based spawn rate, `spawnAbsolute`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (kind table, `AmbientParticles` rename, shared `InstanceBuffer`, pipeline layer): re-sign-off pending.**
+`Done` (2026-12-08; plan: particles.plan.md). Was `Approved` (2026-11-24, user, after spec review: area-based spawn rate, `spawnAbsolute`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (kind table, `AmbientParticles` rename, shared `InstanceBuffer`, pipeline layer): re-sign-off pending.**
 
 ## Summary
 
@@ -125,14 +125,14 @@ namespace Dia::Bgfx3D {
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | `DensityField`, `ParticleKindParams`, pools, fixed step | AC 1, 7 | Not Started | sonnet | |
-| 2 | Spawning from density, area-based rate, spawn rect, absolute altitude | AC 2, 3, 3a, 4, 13 | Not Started | sonnet | |
-| 3 | Advance, wind, ground, life | AC 5, 6, 8 | Not Started | sonnet | |
-| 4 | Quad shaders and instance build (streak, flake, puff) | AC 9, 11 | Not Started | sonnet | needs Feature B |
-| 5 | Culling and draw counts | AC 9, 10 | Not Started | sonnet | |
-| 6 | Metrics, profile, docs | AC 12 | Not Started | haiku | |
-| 7 | `ParticleKindParams` sidecar and clamping | AC 14 | Not Started | haiku | |
-| 8 | Amendment 2026-11-24: replace the closed `ParticleKind` enum with a kind **table**: `Configure(kindId, params)` where `kindId` is a small integer slot (`kMaxKinds = 8`) and `params` carries a `shape` (Streak, Flake, Puff) so Streak, Flake and Puff are the three built-in shapes, not the only kinds. Several kinds may share a shape (rain and hail both Streak/Flake). Draw is one call per kind | AC 1-14 re-run with kind ids | Not Started | sonnet | one system, many kinds: one pool, one fixed step, one draw path |
-| 9 | Amendment 2026-11-24: draw into the pipeline's particle layer (Feature F); uses the shared `InstanceBuffer` from Instanced Sprites task 11 | AC 9 | Not Started | sonnet | after F task 2 |
+| 1 | `DensityField`, `ParticleKindParams`, pools, fixed step | AC 1, 7 | Done | sonnet | |
+| 2 | Spawning from density, area-based rate, spawn rect, absolute altitude | AC 2, 3, 3a, 4, 13 | Done | sonnet | |
+| 3 | Advance, wind, ground, life | AC 5, 6, 8 | Done | sonnet | |
+| 4 | Quad shaders and instance build (streak, flake, puff) | AC 9, 11 | Done | sonnet | needs Feature B |
+| 5 | Culling and draw counts | AC 9, 10 | Done | sonnet | |
+| 6 | Metrics, profile, docs | AC 12 | Done | haiku | |
+| 7 | `ParticleKindParams` sidecar and clamping | AC 14 | Done | haiku | |
+| 8 | Amendment 2026-11-24: replace the closed `ParticleKind` enum with a kind **table**: `Configure(kindId, params)` where `kindId` is a small integer slot (`kMaxKinds = 8`) and `params` carries a `shape` (Streak, Flake, Puff) so Streak, Flake and Puff are the three built-in shapes, not the only kinds. Several kinds may share a shape (rain and hail both Streak/Flake). Draw is one call per kind | AC 1-14 re-run with kind ids | Done | sonnet | one system, many kinds: one pool, one fixed step, one draw path |
+| 9 | Amendment 2026-11-24: draw into the pipeline's particle layer (Feature F); uses the shared `InstanceBuffer` from Instanced Sprites task 11 | AC 9 | Done | sonnet | after F task 2 |
 
 **Amendment 2026-11-24, scope:** this is an **ambient particle system** (weather, smoke, dust), not a general VFX system. Emitter shapes, curves, trails, textured or sprite-sheet particles and GPU simulation remain non-goals. If dragon fire or sparks need them, that is a separate VFX system beside this one, sharing `InstanceBuffer` and the pipeline layers, not a rewrite of this one. **Class name decided: `AmbientParticles`** (replaces `ParticleSystem` in the Design block and in consumers; avoids confusion with `DiaSoftBody2D/Particle.h`).
