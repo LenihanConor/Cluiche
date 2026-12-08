@@ -15,6 +15,7 @@
 #include "Modules/MessageBusHostModule.h"
 #include "Modules/Plumbing/RandomStreamModule.h"
 #include "Modules/SimQueryHostModule.h"
+#include "Modules/HexWorldAssetBundle/IWorldValidatedReceiver.h"
 #include "Shared/Debug/SimCommandSet.h"
 #include <cstdint>
 #include <memory>
@@ -27,6 +28,7 @@ namespace Draoi { namespace HexWorld { class BiomeRegistry; class BiomeFieldSour
 
 namespace CoW {
 
+class HexWorldAssetBundleModule;   // full definition: Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h
 
 class WorldGenerationHealthReporter : public Dia::Observation::Health::HealthReporterBase
 {
@@ -116,6 +118,16 @@ public:
     // hashes the parsed document (Draoi::HexWorld::AssetBundle::WorldContentHash), so it is independent of file
     // formatting and location. Empty when no world exists or it cannot be serialised. SimPU thread only.
     std::string GetWorldContentHash() const;
+
+    // cow.worldgen.validate: with no "file" the current world is validated (session Validate; refuses when none exists).
+    // With "file" (absolute .wld.json path, optional "root" the path must stay under) that file is validated instead
+    // (session ValidateFile): the loaded world, its revision and the kept evidence are untouched. On a validated file the
+    // reply carries "file" (relative to root, or the file name) and the result is passed to the validated-flag receiver
+    // (HexWorldAssetBundleModule, or the one set below) as (file, ok). A file that does not load notifies nothing.
+    Json::Value ValidateWorld(const Json::Value& args);
+    // Overrides the receiver of file-validate results (tests, hosts without the bundle module). nullptr restores the
+    // default, the HexWorldAssetBundleModule in the same processing unit; with neither present nothing is notified.
+    void SetWorldValidatedReceiver(IWorldValidatedReceiver* receiver) { mValidatedReceiverOverride = receiver; }
 
     // Report of the last finished Regenerate (retry attempts, outcome, evidence); nullptr before the first. SimPU only.
     const Draoi::HexWorld::GenerationReport* GetLastReport() const { return mSession.LastReport(); }
@@ -305,6 +317,9 @@ private:
     Dia::ApplicationFlow::ModuleRef<RandomStreamModule> mRandom{this};
     // Optional: the cow.worldgen.* commands are sim-hosted, so they exist only when this module is wired.
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryHost{this};
+    // Optional: where a file validate reports its result (the catalogue's `validated` flag). Absent means no notification.
+    Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mAssetBundle{this, Dia::Core::StringCRC("HexWorldAssetBundleModule")};   // the type id (incomplete type here)
+    IWorldValidatedReceiver* mValidatedReceiverOverride = nullptr;
 
     bool mCommandsRegistered = false;
     std::unique_ptr<Debug::ISimCommandHost> mHostAdapter;   // declared before the set: outlives its destructor's unregister

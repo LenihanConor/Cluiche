@@ -4,6 +4,7 @@
 #include <DraoiHexWorld/BiomeFieldContribution.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <Shared/CoWNodeKinds.h>
+#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
 #include <Shared/Debug/ParamCommandHelper.h>
 #include <Shared/CoWStepSeedNames.h>
 #include <DraoiHexWorldTerrain/BiomeClassify.h>
@@ -1084,6 +1085,37 @@ Json::Value WorldGenerationModule::ImportWorldFileFromPath(const std::string& ab
     return r;
 }
 
+Json::Value WorldGenerationModule::ValidateWorld(const Json::Value& args)
+{
+    const bool hasFile = args.isObject() && args.isMember("file");
+    if (!hasFile)
+        return mSession.Validate(args);
+
+    if (!args["file"].isString())
+        return mSession.ValidateFile(std::string());   // the session's clean "path is empty" failure
+    const std::string root = (args.isMember("root") && args["root"].isString()) ? args["root"].asString() : std::string();
+    Json::Value r = mSession.ValidateFile(args["file"].asString(), root);
+    if (!r.isObject() || !r["success"].asBool())
+    {
+        DIA_LOG_WARNING("WGEN", "WorldGenerationModule: validate of %s failed: %s", args["file"].asString().c_str(),
+                        r.isObject() ? r["error"].asString().c_str() : "no reply");
+        return r;
+    }
+
+    const bool ok = r["ok"].asBool();
+    DIA_LOG_INFO("WGEN", "WorldGenerationModule: validated %s: %s", r["file"].asString().c_str(), ok ? "passed" : "FAILED");
+    IWorldValidatedReceiver* receiver = mValidatedReceiverOverride;
+    if (receiver == nullptr)
+        receiver = mAssetBundle.Get();   // absent or not active: nothing to tell
+    if (receiver != nullptr)
+    {
+        std::string error;
+        if (!receiver->SetWorldValidated(r["file"].asString(), ok, &error))
+            DIA_LOG_WARNING("WGEN", "WorldGenerationModule: validated flag for %s not recorded: %s", r["file"].asString().c_str(), error.c_str());
+    }
+    return r;
+}
+
 void WorldGenerationModule::RebuildCellFields()
 {
     DIA_PROFILE_SCOPE("WorldGen.RebuildCellFields", Dia::Observation::Trace::Category::kNone);
@@ -1286,8 +1318,11 @@ bool WorldGenerationModule::RegisterCommandsOn(Debug::ISimCommandHost& host)
     registerOne(true, "cow.worldgen.import", "Replace the world with one read from a .wld.json file; the world opens locked (set/regenerate need unlock:true)",
                 kImportParams, 1, [this](const Json::Value& a) { return ImportWorldFile(a); });
 
-    registerOne(true, "cow.worldgen.validate", "Run the validation guarantees on the current world without changing it; the result is kept as fresh evidence for report and the evidence overlay",
-                nullptr, 0, [s](const Json::Value& a) { return s->Validate(a); });
+    static const ValueParam kValidateParams[] = {
+        { "file", "string", false, "Absolute .wld.json path to validate instead of the current world (nothing loaded changes)" },
+        { "root", "string", false, "With file: directory it must be under; the reply file is relative to it" } };
+    registerOne(true, "cow.worldgen.validate", "Run the validation guarantees on the current world (kept as fresh evidence), or on the .wld.json given as file; changes nothing",
+                kValidateParams, 2, [this](const Json::Value& a) { return ValidateWorld(a); });
 
     registerOne(false, "cow.worldgen.worlds", "List the saved worlds: the out and deployed worlds directories merged (out wins on a name clash)", nullptr, 0,
                 [s](const Json::Value&) { return s->Worlds(); });

@@ -238,6 +238,7 @@
     <ClInclude Include="..\Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h">
       <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
+    <ClInclude Include="WorldGenAppFixture.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1192,5 +1193,8 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="TestWorldGenPathImport.cpp" />
+    <ClCompile Include="TestWorldGenImportPublishesComplete.cpp" />
+    <ClCompile Include="TestWorldGenValidateFile.cpp" />
+    <ClCompile Include="TestWorldGenValidateHook.cpp" />
 </ItemGroup>
 </Project>

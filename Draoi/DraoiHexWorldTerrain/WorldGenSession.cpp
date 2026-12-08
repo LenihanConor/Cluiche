@@ -2440,17 +2440,38 @@ Json::Value WorldGenSession::Validate(const Json::Value& args)
         return Error("no world generated yet");
     }
 
+    mEvidence = RunValidation(mWorld, mRegionsFresh, mLimits);
+    mEvidenceRevision = mRevision;
+    mHasEvidence = true;
+    mValidatedSinceFailure = true;
+
+    Json::Value guarantees(Json::arrayValue);
+    bool truncated = false;
+    for (unsigned i = 0; i < mEvidence.guarantees.Size(); ++i)
+    {
+        guarantees.append(GuaranteeJson(mGuaranteeSpec, mEvidence.guarantees[i], nullptr, truncated));
+    }
+    Json::Value r(Json::objectValue);
+    r["success"] = true;
+    r["ok"] = mEvidence.passed;
+    r["revision"] = static_cast<Json::UInt>(mRevision);
+    r["guarantees"] = guarantees;
+    return r;
+}
+
+ValidationResult WorldGenSession::RunValidation(const WorldStructure& world, bool regionsFresh, const LayoutLimits& limits)
+{
     // The set a generation validates with: the injected spec's entries in file order (a variant_cover entry only when
     // the world holds sites of its kind, so a world without them is not failed by it), the registry's guarantees, and
     // the layout guarantee when regions are fresh (live-preview worlds have none). One of each id.
     const TerrainTableNavigationProfile profile(mRules);
-    const WorldLayoutGuarantee layout(mRules, mLimits, Registry().NodeKinds());
+    const WorldLayoutGuarantee layout(mRules, limits, Registry().NodeKinds());
     std::vector<std::unique_ptr<IWorldGuarantee>> specRules;
     for (const GuaranteeEntry& entry : mGuaranteeSpec.guarantees)
     {
         std::unique_ptr<IWorldGuarantee> rule = MakeSiteRule(entry);
         if (entry.type == GuaranteeRuleType::VariantCover &&
-            !static_cast<const VariantCoverGuarantee&>(*rule).AppliesTo(mWorld))
+            !static_cast<const VariantCoverGuarantee&>(*rule).AppliesTo(world))
         {
             continue;
         }
@@ -2480,26 +2501,102 @@ Json::Value WorldGenSession::Validate(const Json::Value& args)
     {
         add(g);
     }
-    if (mRegionsFresh)
+    if (regionsFresh)
     {
         add(&layout);
     }
+    return ReachabilityValidator::Validate(world, params);
+}
 
-    mEvidence = ReachabilityValidator::Validate(mWorld, params);
-    mEvidenceRevision = mRevision;
-    mHasEvidence = true;
-    mValidatedSinceFailure = true;
+Json::Value WorldGenSession::ValidateFile(const std::string& absolutePath, const std::string& root)
+{
+    namespace fs = std::filesystem;
+    Json::Value busy;
+    if (BusyRefusal(busy))
+    {
+        return busy;
+    }
+    Json::Value noRules;
+    if (RulesRefusal(noRules))
+    {
+        return noRules;
+    }
+    if (absolutePath.empty())
+    {
+        return Error("validate path is empty");
+    }
+    const fs::path source = fs::path(absolutePath).lexically_normal();
+    if (!source.is_absolute() || !source.has_filename())
+    {
+        return Error("validate path must be an absolute file path: " + absolutePath);
+    }
+    std::string relative = source.filename().string();
+    if (!root.empty())
+    {
+        const fs::path rel = source.lexically_relative(fs::path(root).lexically_normal());
+        if (rel.empty() || *rel.begin() == "..")
+        {
+            return Error("validate path escapes the allowed root: " + absolutePath);
+        }
+        relative = rel.generic_string();
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(source, ec))
+    {
+        return Error("world file not found: " + source.string());
+    }
+    std::string text;
+    {
+        std::ifstream file(source, std::ios::binary);
+        if (!file)
+        {
+            return Error("cannot open for reading: " + source.string());
+        }
+        text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        if (file.bad())
+        {
+            return Error("read failed: " + source.string());
+        }
+    }
+
+    WorldJsonContext context;
+    context.registry = &Registry();
+    context.biomes = mBiomes;
+    context.rulesVersion = mRules.rulesVersion;
+    WorldStructure loaded;
+    const WorldImportResult result = ImportWorldText(text, context, loaded);
+    if (!result.ok)
+    {
+        Json::Value r = Error("cannot validate " + source.string() + ": " + result.error.message);
+        r["field"] = result.error.field;
+        r["status"] = "Invalid";
+        r["file"] = relative;
+        if (result.error.line > 0)
+        {
+            r["line"] = static_cast<Json::UInt>(result.error.line);
+            r["column"] = static_cast<Json::UInt>(result.error.column);
+        }
+        return r;
+    }
+
+    // The same guarantees the no-arg form runs, on the loaded copy. The session's world, revision and evidence slot are untouched.
+    LayoutLimits limits;
+    limits.regionLimitedBy = loaded.regions.limitedBy;
+    limits.barrierCount = static_cast<uint8_t>(BarrierCountOf(ZonesOf(mBiomes)));
+    const bool regionsFresh = loaded.regions.regions.Size() > 0;
+    const ValidationResult evidence = RunValidation(loaded, regionsFresh, limits);
 
     Json::Value guarantees(Json::arrayValue);
     bool truncated = false;
-    for (unsigned i = 0; i < mEvidence.guarantees.Size(); ++i)
+    for (unsigned i = 0; i < evidence.guarantees.Size(); ++i)
     {
-        guarantees.append(GuaranteeJson(mGuaranteeSpec, mEvidence.guarantees[i], nullptr, truncated));
+        guarantees.append(GuaranteeJson(mGuaranteeSpec, evidence.guarantees[i], nullptr, truncated));
     }
     Json::Value r(Json::objectValue);
     r["success"] = true;
-    r["ok"] = mEvidence.passed;
+    r["ok"] = evidence.passed;
     r["revision"] = static_cast<Json::UInt>(mRevision);
+    r["file"] = relative;
     r["guarantees"] = guarantees;
     return r;
 }

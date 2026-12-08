@@ -1897,3 +1897,38 @@ TEST(WorldHandoff, MalformedConfigJsonIsNotAHandoffFailure)
 #else
 TEST(WorldGenCommands, RequiresDebugBuild) { GTEST_SKIP() << "sim-hosted commands exist only in DIA_DEBUG builds"; }
 #endif
+
+// ---- cow.worldgen.validate {file}: the optional file argument through the registered command ---------------------------
+
+TEST(WorldGenValidateFileCommand, FileArgumentValidatesTheFileThroughTheHostAndTheNoArgFormIsUnchanged)
+{
+	WorldsDir dir;
+	Harness h(dir.Config());
+	ASSERT_TRUE(h.Start());
+	h.Pump(3);
+	const uint32_t revision = h.Rev();
+
+	Json::Value ex = Obj(); ex["name"] = "viafile";
+	ASSERT_TRUE(h.Call("cow.worldgen.export", ex)["success"].asBool());
+	const std::filesystem::path file = dir.path / "viafile.wld.json";
+	ASSERT_TRUE(std::filesystem::exists(file));
+
+	Json::Value args = Obj();
+	args["file"] = file.string();
+	args["root"] = dir.path.string();
+	const Json::Value r = h.Call("cow.worldgen.validate", args);
+	ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+	EXPECT_EQ(r["file"].asString(), "viafile.wld.json");
+	EXPECT_TRUE(r["guarantees"].isArray());
+	EXPECT_EQ(h.Rev(), revision);
+
+	Json::Value missing = Obj();
+	missing["file"] = (dir.path / "nope.wld.json").string();
+	const Json::Value bad = h.Call("cow.worldgen.validate", missing);
+	EXPECT_TRUE(Failed(bad)) << bad.toStyledString();
+	EXPECT_EQ(h.Rev(), revision);
+
+	const Json::Value noArg = h.Call("cow.worldgen.validate");
+	ASSERT_TRUE(noArg["success"].asBool()) << noArg.toStyledString();
+	EXPECT_FALSE(noArg.isMember("file"));
+}

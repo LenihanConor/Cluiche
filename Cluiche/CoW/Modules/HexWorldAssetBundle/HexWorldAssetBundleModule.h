@@ -16,12 +16,13 @@
 #include <Modules/HexWorldAssetBundle/HexWorldAssetBundleApi.h>
 #include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMetrics.h>
 #include <Modules/HexWorldAssetBundle/SaveCommands.h>
+#include <Modules/HexWorldAssetBundle/IWorldValidatedReceiver.h>
 
 #include <memory>
 
 namespace CoW {
 
-class HexWorldAssetBundleModule : public Dia::ApplicationFlow::SimModule
+class HexWorldAssetBundleModule : public Dia::ApplicationFlow::SimModule, public IWorldValidatedReceiver
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
@@ -48,7 +49,7 @@ public:
     // Sets the `validated` flag on a baked world's catalogue record (World Generation's cow.worldgen.validate).
     // relPath is `WorldGen/Baked/<id>.wld.json` (a leading `Global/` is accepted). Needs the `source` alias;
     // returns false with the reason in `error` for a missing source, an unknown or hand-authored record.
-    bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr);
+    bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr) override;
     // World Generation's bake seam (F6). Until one is set, terrain.bake fails with "no accepted world".
     void SetTerrainBaker(ITerrainBaker* baker) { mBaker.target = baker; }
     // The loaded terrain as the savers see it (baked:<id> / preset / edited).

@@ -849,5 +849,8 @@
     <ClInclude Include="Modules\WorldGen\WorldGenTerrainBaker.h">
       <Filter>Modules\WorldGen</Filter>
     </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h">
+      <Filter>CoW</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

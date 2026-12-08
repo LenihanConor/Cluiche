@@ -145,6 +145,13 @@ public:
     // revision it was computed for. Refuses like the other actions while a Regenerate runs.
     // Reply: {success, ok, revision, guarantees[{id, name, ok, counts{proofPaths,violatingCells,violatingPairs}, diagnostics[]}]}.
     Json::Value Validate(const Json::Value& args);
+    // As Validate, but for the `.wld.json` at an absolute path instead of the current world: loads it (all-or-nothing,
+    // same import checks) and runs the same guarantee set on the loaded copy. Changes NOTHING in the session: not the
+    // world, its revision, nor the evidence slot. Needs no generated world. `root` (optional) is the directory the path
+    // must stay inside. Reply: {success, ok, revision (the session's, unchanged), file (path relative to root, or the
+    // file name), guarantees[...]}; a missing/relative/escaping path or a file that does not load is
+    // {success:false, error[, field, status:"Invalid"]}.
+    Json::Value ValidateFile(const std::string& absolutePath, const std::string& root = std::string());
     // Merged listing of the out and deployed worlds directories (out wins on a name clash): {success, worlds[{name, source}]}.
     Json::Value Worlds() const;
     // The evidence slot: the last Validate result, valid for the world revision it carries (stale once the revision moves).
@@ -308,6 +315,8 @@ private:
     Accepted             mAccepted;
 
     bool BusyRefusal(Json::Value& refusal) const;
+    // The guarantee set Validate / ValidateFile run, over `world` (regions layout guarantee only when regionsFresh).
+    ValidationResult RunValidation(const WorldStructure& world, bool regionsFresh, const LayoutLimits& limits);
     // Shared tail of ImportWorld / ImportWorldFromPath: adopts an already validated imported world and builds the reply.
     Json::Value AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,
                                    const std::string& path, size_t bytes);
