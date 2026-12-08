@@ -1288,5 +1288,8 @@
     <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedCard.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleWorldGenBaker.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

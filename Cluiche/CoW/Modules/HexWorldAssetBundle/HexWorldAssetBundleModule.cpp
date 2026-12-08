@@ -1,3 +1,4 @@
+#include "Modules/WorldGen/WorldGenTerrainBaker.h"   // first: RandomStream.h must precede windows.h (min/max macros)
 #include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
 
 #include <DiaApplicationFlow/ProcessingUnit.h>
@@ -75,6 +76,25 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     for (const std::string& kind : mWiring.AbsentKinds())
     {
         DIA_LOG_INFO("WAS", "WAS: no participant for kind '%s'", kind.c_str());
+    }
+
+    // World Generation's bake seam: found by module name like a participant; absent means terrain.bake stays unavailable.
+    mBaker.target = nullptr;
+    mWorldGenBaker.reset();
+    {
+        Dia::ApplicationFlow::ProcessingUnit* pu = GetProcessingUnit();
+        Dia::ApplicationFlow::Module* found = pu != nullptr ? pu->FindModule(WorldGenerationModule::kTypeId) : nullptr;
+        WorldGenerationModule* wg = (found != nullptr && found->GetState() == Dia::ApplicationFlow::ModuleState::kActive)
+            ? dynamic_cast<WorldGenerationModule*>(found) : nullptr;
+        if (wg != nullptr)
+        {
+            mWorldGenBaker.reset(new WorldGenTerrainBaker(*wg));
+            SetTerrainBaker(mWorldGenBaker.get());
+        }
+        else
+        {
+            DIA_LOG_INFO("WAS", "WAS: no active WorldGenerationModule; terrain.bake is unavailable");
+        }
     }
 
     mTerrainSignal.reset(new NoTerrainSignal());
@@ -193,6 +213,8 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     mBundleSaver.reset();
     mStartStateSaver.reset();
     mTerrainSaver.reset();
+    mBaker.target = nullptr;
+    mWorldGenBaker.reset();
     mPackSaver.reset();
     mApi.reset();
     if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());

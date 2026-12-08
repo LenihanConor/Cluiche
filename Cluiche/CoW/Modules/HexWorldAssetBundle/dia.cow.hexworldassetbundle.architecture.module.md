@@ -35,7 +35,7 @@ public_api:
     - HexWorldAssetBundleModule (DIA_MODULE with phases Init, Update, Shutdown)
   commands:
     - cow.world.pack.save_as <weather|ecology|hydro> <id> [displayName] [overwrite]
-    - cow.world.terrain.bake <id> [overwrite] (needs an ITerrainBaker, set by World Generation)
+    - cow.world.terrain.bake <id> [overwrite] (needs an ITerrainBaker; DoStart installs `WorldGenTerrainBaker` when WorldGenerationModule is active)
     - cow.world.startstate.save_as <id> [overwrite]
     - cow.world.bundle.save_as <id> [displayName] [overwrite]
     - cow.world.bundle.set_default <id>
@@ -125,6 +125,7 @@ Writes need a dev launch (the `source` alias). Without it every save command fai
 ### Events, hooks, observability
 
 - Event `WorldAssetSaved{kind, id}` (via `ISaveEventSink`) once per successful save; `cow.world.status` shows the last saved id and enables the save actions when `source` exists.
+- Terrain baker wiring: DoStart finds an active `WorldGenerationModule` (by module name, like participants) and owns a `WorldGenTerrainBaker` set as the bake target; absent module = Info log, target null, `terrain.bake` fails "World Generation is not available", module still starts. DoStop clears the target and releases the baker. The WorldGenerationModule must be active before this module starts (declare it as a dependency).
 - Hooks for later features: `HexWorldAssetBundleModule::SetTerrainBaker`, `NotifyTerrainEdited`, `SetWorldValidated(relPath, ok)`.
 - Channel `WAS`: Info per save, Warning on overwrite and stale pack, Error on refusals and write failures. `DIA_PROFILE_SCOPE` on the asset write and catalogue edit. Metrics `cow.worldbundle.saves_<kind>`, `save_refusals`, `catalogue_retries`, `save_ms`.
 

@@ -22,6 +22,8 @@
 
 namespace CoW {
 
+class WorldGenTerrainBaker;   // full definition: Modules/WorldGen/WorldGenTerrainBaker.h
+
 class HexWorldAssetBundleModule : public Dia::ApplicationFlow::SimModule, public IWorldValidatedReceiver
 {
 public:
@@ -53,7 +55,10 @@ public:
     // returns false with the reason in `error` for a missing source, an unknown or hand-authored record.
     bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr) override;
     // World Generation's bake seam (F6). Until one is set, terrain.bake fails with "no accepted world".
+    // DoStart installs the WorldGenTerrainBaker when a WorldGenerationModule is active; DoStop clears it.
     void SetTerrainBaker(ITerrainBaker* baker) { mBaker.target = baker; }
+    // The seam the savers bake through (forwards to the installed baker, or fails with "World Generation is not available").
+    ITerrainBaker& TerrainBaker() { return mBaker; }
     // The loaded terrain as the savers see it (baked:<id> / preset / edited).
     const TerrainState& Terrain() const { return mTerrainState; }
     // Call when the world is hand-edited and not baked: bundle.save_as then asks for terrain.bake first.
@@ -81,6 +86,7 @@ private:
         }
     };
     ForwardingBaker mBaker;
+    std::unique_ptr<WorldGenTerrainBaker> mWorldGenBaker;   // owned in DoStart when World Generation is active
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
     std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;
