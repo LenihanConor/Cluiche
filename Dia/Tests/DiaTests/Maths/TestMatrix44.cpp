@@ -524,6 +524,59 @@ TEST(Matrix44InverseTest, SingularMatrix_ReturnsIdentity)
 	ExpectMatrix44Near(inverse, Matrix44::Identity());
 }
 
+TEST(Matrix44InverseTest, WideOrtho_SmallAbsoluteDeterminant_Inverts)
+{
+	// 80x60 wide, depth 0.1..1000: |det| ~ 1.7e-6 but perfectly invertible.
+	Matrix44 m = Matrix44::Orthographic(-40.0f, 40.0f, -30.0f, 30.0f, 0.1f, 1000.0f);
+	ASSERT_LT(Dia::Maths::Float::FAbs(m.Determinant()), 1e-4f);
+
+	Matrix44 product = m * m.Inverse();
+	ExpectMatrix44Near(product, Matrix44::Identity(), 1e-4f);
+}
+
+TEST(Matrix44InverseTest, PerspectiveLargeFar_Inverts)
+{
+	Matrix44 m = Matrix44::Perspective(Angle::FromDegrees(60.0f), 4.0f / 3.0f, 0.1f, 10000.0f);
+	Matrix44 inv = m.Inverse();
+	ASSERT_FALSE(inv(0, 0) == 1.0f && inv(1, 1) == 1.0f && inv(2, 2) == 1.0f && inv(3, 3) == 1.0f);
+	ExpectMatrix44Near(m * inv, Matrix44::Identity(), 1e-3f);
+}
+
+TEST(Matrix44InverseTest, UniformTinyScale_Inverts)
+{
+	Matrix44 m = Matrix44::FromScale(Vector3D(1e-3f, 1e-3f, 1e-3f));
+	Matrix44 inv = m.Inverse();
+	EXPECT_NEAR(inv(0, 0), 1000.0f, 0.1f);
+	EXPECT_NEAR(inv(1, 1), 1000.0f, 0.1f);
+	EXPECT_NEAR(inv(2, 2), 1000.0f, 0.1f);
+	EXPECT_NEAR(inv(3, 3), 1.0f, 1e-4f);
+}
+
+TEST(Matrix44InverseTest, ZeroRow_ReturnsIdentity)
+{
+	Matrix44 m = Matrix44::Identity();
+	m.m[2][0] = 0.0f; m.m[2][1] = 0.0f; m.m[2][2] = 0.0f; m.m[2][3] = 0.0f;
+	ExpectMatrix44Near(m.Inverse(), Matrix44::Identity());
+}
+
+TEST(Matrix44InverseTest, DuplicateRows_ReturnsIdentity)
+{
+	Matrix44 m = Matrix44::FromTRS(
+		Vector3D(10.0f, 20.0f, 30.0f),
+		Quaternion::FromAxisAngle(Vector3D::YAxis(), Angle::FromDegrees(45.0f)),
+		Vector3D(2.0f, 3.0f, 4.0f));
+	for (int j = 0; j < 4; ++j) m.m[1][j] = m.m[0][j];
+	ExpectMatrix44Near(m.Inverse(), Matrix44::Identity());
+}
+
+TEST(Matrix44InverseTest, AllZero_ReturnsIdentity)
+{
+	Matrix44 m = Matrix44::FromScale(0.0f);
+	for (int i = 0; i < 4; ++i)
+		for (int j = 0; j < 4; ++j) m.m[i][j] = 0.0f;
+	ExpectMatrix44Near(m.Inverse(), Matrix44::Identity());
+}
+
 // ==============================================================================
 // Determinant Tests
 // ==============================================================================

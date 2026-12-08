@@ -259,8 +259,8 @@ namespace
         cam.SetView(Dia::Maths::Vector3D(50.0f, 110.0f, -60.0f), Dia::Maths::Vector3D(50.0f, 50.0f, 0.0f),
                     Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
         if (ortho)
-            // Small extents on purpose: Matrix44::Inverse returns identity when |det| < 1e-4,
-            // which a large-extent ortho viewProj (e.g. 80x60 over 1000 depth) falls under.
+            // Small extents here; the realistic 80x60 / 0.1..1000 extent is covered by
+            // MatrixCtor_OrthographicRoundTripRealisticExtent (Matrix44::Inverse is scale-aware).
             cam.SetOrthographic(-4.0f, 4.0f, -3.0f, 3.0f, 60.0f, 100.0f);
         else
             cam.SetPerspective(Dia::Maths::Angle::FromDegrees(50.0f), 800.0f / 600.0f, 1.0f, 400.0f);
@@ -332,6 +332,83 @@ TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_PerspectiveRoundTripUnderTilt)
 TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_OrthographicRoundTripUnderTilt)
 {
     ExpectRoundTrip(true);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_OrthographicRoundTripRealisticExtent)
+{
+    Dia::Graphics3D::Camera3D cam;
+    cam.SetView(Dia::Maths::Vector3D(50.0f, 110.0f, -60.0f), Dia::Maths::Vector3D(50.0f, 50.0f, 0.0f),
+                Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f));
+    cam.SetOrthographic(-40.0f, 40.0f, -30.0f, 30.0f, 0.1f, 1000.0f);
+    ViewportTransform3D vp(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+    for (float sy = 150.0f; sy <= 550.0f; sy += 100.0f)
+    {
+        for (float sx = 50.0f; sx <= 750.0f; sx += 100.0f)
+        {
+            Dia::Maths::Vector3D o, d, hit;
+            vp.ScreenToWorldRay(Dia::Maths::Vector2D(sx, sy), o, d);
+            ASSERT_TRUE(HitPlane(o, d, hit)) << sx << "," << sy;
+            Dia::Maths::Vector2D back;
+            ASSERT_TRUE(vp.WorldToScreen(hit, back));
+            EXPECT_NEAR(sx, back.x, 0.5f);
+            EXPECT_NEAR(sy, back.y, 0.5f);
+        }
+    }
+}
+
+namespace
+{
+    // Camera at origin looking down -Z; 800x600 viewport.
+    ViewportTransform3D MakeVisibleVp(bool ortho)
+    {
+        Dia::Graphics3D::Camera3D cam;
+        cam.SetView(Dia::Maths::Vector3D(0.0f, 0.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 0.0f, -1.0f),
+                    Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f));
+        if (ortho)
+            cam.SetOrthographic(-10.0f, 10.0f, -5.0f, 5.0f, 1.0f, 100.0f);
+        else
+            cam.SetPerspective(Dia::Maths::Angle::FromDegrees(90.0f), 800.0f / 600.0f, 1.0f, 100.0f);
+        return ViewportTransform3D(cam.view, cam.projection, Dia::Maths::Vector2D(800.0f, 600.0f));
+    }
+
+    void ExpectVisibleBehaviour(bool ortho)
+    {
+        const ViewportTransform3D vp = MakeVisibleVp(ortho);
+        using V = Dia::Maths::Vector3D;
+        Dia::Maths::Vector2D a, b;
+
+        // Inside: same pixel as WorldToScreen.
+        ASSERT_TRUE(vp.WorldToScreenVisible(V(0.5f, 0.25f, -10.0f), a));
+        ASSERT_TRUE(vp.WorldToScreen(V(0.5f, 0.25f, -10.0f), b));
+        EXPECT_FLOAT_EQ(a.x, b.x);
+        EXPECT_FLOAT_EQ(a.y, b.y);
+
+        // Lateral outliers: WorldToScreen still true, Visible false.
+        const V outside[] = { V(-500.0f, 0.0f, -10.0f), V(500.0f, 0.0f, -10.0f),
+                              V(0.0f, 500.0f, -10.0f), V(0.0f, -500.0f, -10.0f) };
+        for (const V& p : outside)
+        {
+            EXPECT_TRUE(vp.WorldToScreen(p, b));
+            EXPECT_FALSE(vp.WorldToScreenVisible(p, a));
+        }
+
+        // Depth: nearer than near plane / beyond far plane.
+        EXPECT_FALSE(vp.WorldToScreenVisible(V(0.0f, 0.0f, -0.5f), a));
+        EXPECT_FALSE(vp.WorldToScreenVisible(V(0.0f, 0.0f, -500.0f), a));
+
+        // Behind camera.
+        EXPECT_FALSE(vp.WorldToScreenVisible(V(0.0f, 0.0f, 10.0f), a));
+    }
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, WorldToScreenVisible_Perspective)
+{
+    ExpectVisibleBehaviour(false);
+}
+
+TEST(DiaCamera3D_ViewportTransform3D, WorldToScreenVisible_Orthographic)
+{
+    ExpectVisibleBehaviour(true);
 }
 
 TEST(DiaCamera3D_ViewportTransform3D, MatrixCtor_PointBehindCamera_ReturnsFalse)

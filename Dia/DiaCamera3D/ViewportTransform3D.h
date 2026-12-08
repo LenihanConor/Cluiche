@@ -25,6 +25,13 @@ namespace Dia::Camera3D
         bool WorldToScreen(Dia::Maths::Vector3D world,
                            Dia::Maths::Vector2D& outScreen) const;
 
+        // Like WorldToScreen, but also returns false when the point lies outside the clip
+        // volume (|x|,|y|,|z| <= w, GL [-1,1] depth), i.e. off-screen or nearer/farther than
+        // the near/far planes. Use for UI labels/tooltips anchored to world points.
+        // WorldToScreen only rejects points behind the camera (w <= 0).
+        bool WorldToScreenVisible(Dia::Maths::Vector3D world,
+                                  Dia::Maths::Vector2D& outScreen) const;
+
         // Unproject screen pixel to world-space ray (normalised direction).
         void ScreenToWorldRay(Dia::Maths::Vector2D screen,
                               Dia::Maths::Vector3D& outOrigin,
@@ -37,6 +44,9 @@ namespace Dia::Camera3D
         const Dia::Maths::Matrix44& GetProjectionMatrix() const;
 
     private:
+        // Shared projection: returns false if w <= 0; outInClip reports clip-volume containment.
+        bool Project(Dia::Maths::Vector3D world, Dia::Maths::Vector2D& outScreen, bool& outInClip) const;
+
         Dia::Maths::Matrix44 mViewMatrix;
         Dia::Maths::Matrix44 mProjectionMatrix;
         Dia::Maths::Vector2D mWindowSize;

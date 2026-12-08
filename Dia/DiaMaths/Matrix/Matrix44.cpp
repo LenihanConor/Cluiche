@@ -1,3 +1,4 @@
+#include <cmath>
 #include "DiaMaths/Matrix/Matrix44.h"
 #include "DiaMaths/Vector/Vector3D.h"
 #include "DiaMaths/Vector/Vector4D.h"
@@ -208,9 +209,10 @@ namespace Dia
 		{
 			float det = Determinant();
 
-			// Check for singular matrix (determinant near zero)
-			// A singular matrix cannot be inverted (like dividing by zero)
-			if (Dia::Maths::Float::FAbs(det) < FLOAT_EPSILON)
+			// Exactly zero / non-finite determinant: singular. There is deliberately no absolute
+			// threshold (a wide orthographic view-projection has |det| ~ 1e-6 and is invertible);
+			// near-singular matrices are caught by the residual check after inversion instead.
+			if (!(det != 0.0f) || !std::isfinite(det))
 			{
 				// Return identity as safe fallback for non-invertible matrix
 				return Matrix44::Identity();
@@ -320,6 +322,27 @@ namespace Dia
 				m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
 				m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
 			);
+
+			// Scale-aware singularity check: a near-singular matrix yields a garbage inverse, so
+			// verify (*this) * result == identity (computed in double). Genuinely singular matrices
+			// fail this regardless of their absolute scale; well-conditioned small-scale ones pass.
+			constexpr double kMaxResidual = 1e-2;
+			for (int i = 0; i < 4; ++i)
+			{
+				for (int j = 0; j < 4; ++j)
+				{
+					double sum = 0.0;
+					for (int k = 0; k < 4; ++k)
+					{
+						sum += static_cast<double>(m[i][k]) * static_cast<double>(result.m[k][j]);
+					}
+					const double expected = (i == j) ? 1.0 : 0.0;
+					if (!(std::fabs(sum - expected) <= kMaxResidual))
+					{
+						return Matrix44::Identity();
+					}
+				}
+			}
 
 			return result;
 		}
