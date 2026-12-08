@@ -1,7 +1,15 @@
+// Heavy owner headers first: RandomStream.h (via WorldGenerationModule.h) breaks if a windows min/max macro is already defined.
+#include "Modules/WorldGen/WorldGenerationModule.h"
 #include "Modules/DebugSections/CowDebugSectionSet.h"
 
 #ifdef DIA_DEBUG
 
+#include "Modules/DebugSections/ClockSection.h"
+#include "Modules/DebugSections/WorldSection.h"
+#include "Modules/GameSpeed/GameSpeedControllerModule.h"
+#include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
+#include "Modules/WorldGen/WorldGenerationModule.h"
+#include "Modules/WorldStep/WorldStepModule.h"
 #include <DiaObservation/Log/DiaLog.h>
 
 namespace CoW { namespace DebugSections {
@@ -28,10 +36,16 @@ void CowDebugSectionSet::Stop()
     {
         return;
     }
+    if (mTiming)
+    {
+        mTiming->Stop();   // removes its contributions and row values while the health section still exists
+        mTiming.reset();
+    }
     for (const auto& section : mSections)
     {
         mRegistry->Unregister(section->GetId());
     }
+    mHealth = nullptr;
     mSections.clear();
     if (mSetResolver)
     {
@@ -41,8 +55,22 @@ void CowDebugSectionSet::Stop()
     mRegistry = nullptr;
 }
 
+void CowDebugSectionSet::Update()
+{
+    if (mTiming)
+    {
+        mTiming->Update();
+    }
+}
+
 void CowDebugSectionSet::Detach()
 {
+    if (mTiming)
+    {
+        mTiming->Stop();
+        mTiming.reset();
+    }
+    mHealth = nullptr;
     mSections.clear();
     mSetResolver = nullptr;
     mRegistry = nullptr;
@@ -62,9 +90,45 @@ bool CowDebugSectionSet::Add(std::unique_ptr<Dia::VisualDebugger::ISection> sect
 
 void CowDebugSectionSet::AddSections(const Owners& owners)
 {
-    (void)owners;
-    // Tasks 5-8: one line per section, e.g.
-    //     if (owners.gameSpeed) Add(std::make_unique<ClockSection>(*owners.gameSpeed));
+    if (owners.gameSpeed)
+    {
+        GameSpeedControllerModule* gs = owners.gameSpeed;
+        auto step = [gs](ClockStepUnit unit) -> bool
+        {
+            uint32_t days = 1;
+            switch (unit)
+            {
+            case ClockStepUnit::Day:    days = 1; break;
+            case ClockStepUnit::Week:   days = static_cast<uint32_t>(CoW::kDaysPerWeek); break;
+            case ClockStepUnit::Season: days = static_cast<uint32_t>(CoW::kDaysPerSeason); break;
+            case ClockStepUnit::Year:   days = static_cast<uint32_t>(CoW::kDaysPerYear); break;
+            }
+            return gs->RequestManualAdvance(days);
+        };
+        Add(std::make_unique<ClockSection>(*owners.gameSpeed, owners.worldStep, step));
+    }
+    if (owners.worldBundle)
+    {
+        // cellCount and launch providers have no source yet: the cells / preset / scenario / watch / mode rows stay unknown.
+        Add(std::make_unique<WorldSection>(*owners.worldBundle, std::function<int()>(), WorldLaunchProvider()));
+    }
+    if (owners.worldStep)
+    {
+        // No per-size step budget exists anywhere: budget_ms reads null. Size name is empty until a source exists.
+        auto health = std::make_unique<HealthSection>(*owners.worldStep, std::function<std::string()>(),
+                                                      []() { return 0.0; }, *mRegistry);
+        HealthSection* raw = health.get();
+        if (Add(std::move(health)))
+        {
+            mHealth = raw;
+        }
+    }
+    if (mHealth && owners.worldGen)
+    {
+        auto timing = std::make_unique<WorldGenTimingContributor>(*mRegistry, *mHealth, *owners.worldGen);
+        timing->Start();
+        mTiming = std::move(timing);
+    }
 }
 
 } } // namespace CoW::DebugSections

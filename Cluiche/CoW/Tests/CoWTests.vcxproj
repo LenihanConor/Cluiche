@@ -547,6 +547,14 @@
     <ClCompile Include="DebugSections\TestCowDebugSections.cpp" />
     <ClCompile Include="..\Modules\DebugSections\CowToolRefResolver.cpp" />
     <ClCompile Include="..\Modules\DebugSections\CowDebugSectionSet.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\ClockSection.cpp" />
+    <ClCompile Include="DebugSections\TestClockSection.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\WorldSection.cpp" />
+    <ClCompile Include="DebugSections\TestWorldSection.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\HealthSection.cpp" />
+    <ClCompile Include="DebugSections\TestHealthSection.cpp" />
+    <ClCompile Include="..\Modules\DebugSections\WorldGenTimingContributor.cpp" />
+    <ClCompile Include="DebugSections\TestWorldGenTimingContributor.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

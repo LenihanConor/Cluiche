@@ -12,6 +12,10 @@
 #include "Modules/CellLayersModule.h"
 #include "Modules/VisualDebuggerModule.h"
 #include "Modules/DebugSections/CowDebugSectionSet.h"
+#include "Modules/GameSpeed/GameSpeedControllerModule.h"
+#include "Modules/WorldStep/WorldStepModule.h"
+#include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
+#include "Modules/WorldGen/WorldGenerationModule.h"
 
 namespace CoW {
 
@@ -32,7 +36,7 @@ public:
 
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
-    void DoUpdate(const Dia::SimTime::SimTimeContext&) override {}
+    void DoUpdate(const Dia::SimTime::SimTimeContext&) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
     void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
 
@@ -40,6 +44,11 @@ private:
     DebugSections::CowDebugSectionSet::Owners BuildOwners();
 
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebuggerRef{this};
+    // Optional owners: an absent owner means its section is absent (spec AC 11).
+    Dia::ApplicationFlow::ModuleRef<GameSpeedControllerModule> mGameSpeedRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
+    Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mWorldBundleRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
     // Optional (present in stages with a CellLayersModule): backs the kLayer tool refs.
     Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryStream{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
     DebugSections::CowDebugSectionSet mSet;

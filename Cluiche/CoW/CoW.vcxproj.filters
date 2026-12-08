@@ -421,6 +421,18 @@
     <ClCompile Include="Modules\DebugSections\CowDebugSectionsModule.cpp">
       <Filter>DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\DebugSections\ClockSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\WorldSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\HealthSection.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\DebugSections\WorldGenTimingContributor.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -883,6 +895,18 @@
       <Filter>DebugSections</Filter>
     </ClInclude>
     <ClInclude Include="Modules\DebugSections\CowDebugSectionsModule.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\ClockSection.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\WorldSection.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\HealthSection.h">
+      <Filter>DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\DebugSections\WorldGenTimingContributor.h">
       <Filter>DebugSections</Filter>
     </ClInclude>
   </ItemGroup>

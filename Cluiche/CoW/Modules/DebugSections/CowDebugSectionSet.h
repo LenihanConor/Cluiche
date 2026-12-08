@@ -5,10 +5,19 @@
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include "Modules/DebugSections/CowToolRefResolver.h"
+#include "Modules/DebugSections/HealthSection.h"
+#include "Modules/DebugSections/WorldGenTimingContributor.h"
 
 #include <functional>
 #include <memory>
 #include <vector>
+
+namespace CoW {
+class GameSpeedControllerModule;
+class WorldStepModule;
+class HexWorldAssetBundleModule;
+class WorldGenerationModule;
+}
 
 namespace CoW { namespace DebugSections {
 
@@ -31,6 +40,10 @@ public:
     // Tasks 5-8 add one pointer each (forward-declare the owner type above).
     struct Owners
     {
+        GameSpeedControllerModule* gameSpeed = nullptr;   // clock section
+        WorldStepModule* worldStep = nullptr;             // clock mode row + health section
+        HexWorldAssetBundleModule* worldBundle = nullptr; // world section
+        WorldGenerationModule* worldGen = nullptr;        // optional: health timing contributor
     };
 
     using SetResolverFn = std::function<void(const Dia::VisualDebugger::IToolRefResolver*)>;
@@ -43,6 +56,8 @@ public:
     // Registers every section whose owner is present and installs the resolver through setResolver.
     // The registry and the callback's target must outlive the set (or Stop must run first).
     void Start(Dia::VisualDebugger::DebugSectionRegistry& registry, SetResolverFn setResolver, const Owners& owners);
+    // Per-sim-frame refresh of dynamic contributors (the worldgen timing rows). No-op when none exist.
+    void Update();
     // Unregisters every section this set registered, destroys them and restores a null resolver. Idempotent.
     void Stop();
 
@@ -52,6 +67,7 @@ public:
     bool IsStarted() const { return mRegistry != nullptr; }
     CowToolRefResolver& Resolver() { return mResolver; }
     size_t SectionCount() const { return mSections.size(); }
+    bool HasTimingContributor() const { return mTiming != nullptr; }
 
 private:
     void AddSections(const Owners& owners);
@@ -63,6 +79,8 @@ private:
     SetResolverFn mSetResolver;
     CowToolRefResolver mResolver;
     std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;
+    HealthSection* mHealth = nullptr;                      // non-owning, points into mSections
+    std::unique_ptr<WorldGenTimingContributor> mTiming;    // stopped before sections are unregistered
 };
 
 } } // namespace CoW::DebugSections

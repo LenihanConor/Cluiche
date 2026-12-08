@@ -132,6 +132,10 @@
     <ClCompile Include="Modules\DebugSections\CowToolRefResolver.cpp" />
     <ClCompile Include="Modules\DebugSections\CowDebugSectionSet.cpp" />
     <ClCompile Include="Modules\DebugSections\CowDebugSectionsModule.cpp" />
+    <ClCompile Include="Modules\DebugSections\ClockSection.cpp" />
+    <ClCompile Include="Modules\DebugSections\WorldSection.cpp" />
+    <ClCompile Include="Modules\DebugSections\HealthSection.cpp" />
+    <ClCompile Include="Modules\DebugSections\WorldGenTimingContributor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -288,6 +292,10 @@
     <ClInclude Include="Modules\DebugSections\CowToolRefResolver.h" />
     <ClInclude Include="Modules\DebugSections\CowDebugSectionSet.h" />
     <ClInclude Include="Modules\DebugSections\CowDebugSectionsModule.h" />
+    <ClInclude Include="Modules\DebugSections\ClockSection.h" />
+    <ClInclude Include="Modules\DebugSections\WorldSection.h" />
+    <ClInclude Include="Modules\DebugSections\HealthSection.h" />
+    <ClInclude Include="Modules\DebugSections\WorldGenTimingContributor.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

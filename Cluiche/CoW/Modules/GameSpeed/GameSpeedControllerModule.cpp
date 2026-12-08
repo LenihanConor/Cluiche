@@ -108,6 +108,21 @@ bool GameSpeedControllerModule::RequestSpeed(SpeedTier tier)
     return host->GetBus().Broadcast(request);
 }
 
+bool GameSpeedControllerModule::RequestManualAdvance(uint32_t days)
+{
+    Cluiche::AppFlow::MessageBusHostModule* host = mBus.Get();
+    if (!host || days == 0)
+        return false;
+    const uint32_t previousQueue = mQueuedStepDays;
+    mQueuedStepDays = days - 1;
+    if (!host->GetBus().Broadcast(ManualAdvanceRequested{}))
+    {
+        mQueuedStepDays = previousQueue;
+        return false;
+    }
+    return true;
+}
+
 void GameSpeedControllerModule::OnConfigure(const char* configJson)
 {
     mPendingConfig = DefaultSpeedPresetConfig();
@@ -178,6 +193,8 @@ Dia::ApplicationFlow::StartResult GameSpeedControllerModule::DoStart()
     mPendingAccumulatedUs = 0;
     mAppliedValid = false;
     mStepPending = false;
+    mQueuedStepDays = 0;
+    mAwaitStepTick = false;
     mClockResetPending = true;
     mPublishFailed = false;
     mBackwardsSeen = 0;
@@ -205,6 +222,7 @@ Dia::ApplicationFlow::StartResult GameSpeedControllerModule::DoStart()
             }
             else
             {
+                mQueuedStepDays = 0;
                 mStepRejectedCounter->Inc();
                 DIA_LOG_WARNING("CoW", "GameSpeedControllerModule: manual advance rejected, game is running (%s)",
                                 SpeedTierName(mController.GetState().speedTier));
@@ -227,6 +245,8 @@ Dia::ApplicationFlow::StartResult GameSpeedControllerModule::DoStart()
             const GameSpeedState before = mController.GetState();
             mController.OnNewGame();
             mStepPending = false;
+            mQueuedStepDays = 0;
+            mAwaitStepTick = false;
             mClockResetPending = true;
             mPendingAccumulatedUs = 0;
             LogTransition("WorldGenerationComplete", before);
@@ -263,6 +283,8 @@ void GameSpeedControllerModule::RestoreState(const GameSpeedState& saved, int64_
     const GameSpeedState before = mController.GetState();
     mController.RestoreState(saved);
     mStepPending = false;
+    mQueuedStepDays = 0;
+    mAwaitStepTick = false;
     mClockResetPending = true;
     mPendingAccumulatedUs = accumulatedUs;
 
@@ -384,6 +406,7 @@ void GameSpeedControllerModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
     // Bus handlers ran earlier this frame (the module depends on MessageBusHostModule).
     ApplyClockState();
 
+    bool steppedThisFrame = false;
     if (mStepPending)
     {
         mStepPending = false;
@@ -393,12 +416,28 @@ void GameSpeedControllerModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
             pu->GetWorldDomain().Step(Dia::Core::TimeRelative::CreateFromMicroseconds(
                 static_cast<float>(mDayClock.RemainingUs())));
             mStepCounter->Inc();
+            steppedThisFrame = true;
+            mAwaitStepTick = true;
             DIA_LOG_DEBUG("CoW", "GameSpeedController: manual step to next day boundary");
         }
     }
 
     if (mDayClock.Advance(ctx.gameTime.AsLongLongInMicroseconds()))
         PublishTick();
+
+    if (mAwaitStepTick && !steppedThisFrame)
+    {
+        mAwaitStepTick = false;
+        if (mQueuedStepDays > 0 && mController.IsPaused())
+        {
+            --mQueuedStepDays;
+            mStepPending = true;
+        }
+        else
+        {
+            mQueuedStepDays = 0;
+        }
+    }
 
     const uint32_t backwards = mDayClock.GetBackwardsCount();
     if (backwards != mBackwardsSeen)

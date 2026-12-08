@@ -68,6 +68,9 @@ public:
     bool IsUsingFallbackConfig() const { return mUsingFallbackConfig; }
     // Posts SpeedChangeRequested on the bus (the same path every other requester uses).
     bool RequestSpeed(SpeedTier tier);
+    // Posts ManualAdvanceRequested on the bus and queues days-1 further single-day steps (paused only; rejected
+    // while running, which also drops the queue). One day boundary per sim frame pair. False if days == 0 or no bus.
+    bool RequestManualAdvance(uint32_t days = 1);
     // Called by E1 on load. Always comes back paused.
     // `accumulatedUs` is the sub-day progress to resume from (0 = start of a day).
     void RestoreState(const GameSpeedState& saved, int64_t accumulatedUs = 0);
@@ -109,6 +112,8 @@ private:
     bool  mAppliedValid  = false;
     bool  mSubscriptionsFailed = false;
     bool  mStepPending   = false;
+    bool  mAwaitStepTick = false;   // a step ran; its tick publishes on the following frame
+    uint32_t mQueuedStepDays = 0;   // extra single-day steps still to run after the current one
     bool  mClockResetPending = false;
     int64_t mPendingAccumulatedUs = 0;   // applied after the pending clock reset
     bool  mPublishFailed = false;

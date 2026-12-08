@@ -1,3 +1,5 @@
+// Heavy owner headers first: RandomStream.h (via WorldGenerationModule.h) breaks if a windows min/max macro is already defined.
+#include "Modules/WorldGen/WorldGenerationModule.h"
 #include "Modules/DebugSections/CowDebugSectionsModule.h"
 
 #ifdef DIA_DEBUG
@@ -25,8 +27,16 @@ void CowDebugSectionsModule::OnConnectStreams(Dia::ApplicationFlow::Application&
 DebugSections::CowDebugSectionSet::Owners CowDebugSectionsModule::BuildOwners()
 {
     DebugSections::CowDebugSectionSet::Owners owners;
-    // Tasks 5-8: one line per owner, e.g. owners.gameSpeed = mGameSpeedRef.Get();
+    owners.gameSpeed = mGameSpeedRef.Get();
+    owners.worldStep = mWorldStepRef.Get();
+    owners.worldBundle = mWorldBundleRef.Get();
+    owners.worldGen = mWorldGenRef.Get();
     return owners;
+}
+
+void CowDebugSectionsModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
+{
+    mSet.Update();
 }
 
 Dia::ApplicationFlow::StartResult CowDebugSectionsModule::DoStart()

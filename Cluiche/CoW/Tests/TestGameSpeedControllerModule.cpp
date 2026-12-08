@@ -219,6 +219,42 @@ TEST(GameSpeedModule, ManualStepAfterPartialDayAdvancesToNextBoundary)
     EXPECT_EQ(f.ticks.size(), before + 1);
 }
 
+TEST(GameSpeedModule, RequestManualAdvanceMultipleDaysTicksEachDay)
+{
+    Fixture f;
+    ASSERT_TRUE(f.Boot());
+    EXPECT_TRUE(f.game->RequestManualAdvance(3));
+    f.Pump(30);
+    ASSERT_EQ(f.ticks.size(), 3u);
+    EXPECT_EQ(f.ticks[0].day, 1u);
+    EXPECT_EQ(f.ticks[2].day, 3u);
+    f.Pump(60);
+    EXPECT_EQ(f.ticks.size(), 3u);
+}
+
+TEST(GameSpeedModule, RequestManualAdvanceZeroDaysIsRejected)
+{
+    Fixture f;
+    ASSERT_TRUE(f.Boot());
+    EXPECT_FALSE(f.game->RequestManualAdvance(0));
+    f.Pump(10);
+    EXPECT_TRUE(f.ticks.empty());
+}
+
+TEST(GameSpeedModule, RequestManualAdvanceRejectedWhileRunningDropsQueue)
+{
+    Fixture f;
+    ASSERT_TRUE(f.Boot());
+    f.SetSpeed(SpeedTier::Slow);
+    f.Pump(5);
+    f.game->RequestManualAdvance(5);
+    f.Pump(60);
+    EXPECT_TRUE(f.ticks.empty());
+    f.SetSpeed(SpeedTier::Paused);
+    f.Pump(60);
+    EXPECT_TRUE(f.ticks.empty());   // stale queue must not fire later
+}
+
 TEST(GameSpeedModule, ManualStepRejectedWhileRunning)
 {
     Fixture f;
