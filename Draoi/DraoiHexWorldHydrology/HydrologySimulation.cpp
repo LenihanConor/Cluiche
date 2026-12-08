@@ -6,6 +6,8 @@
 #include <DiaPathfinding/HexNeighbours.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
+#include <algorithm>
+#include <functional>
 #include <vector>
 
 namespace Draoi::HexWorld::Hydrology {
@@ -112,6 +114,140 @@ bool ValidateStructure(const HydrologyTerrain& t, String256& err)
                 return false;
             }
     return true;
+}
+
+// Pit of a basin: lowest bed, ties by lowest cell index (same rule as the direction override).
+uint32_t PitOf(const HydrologyTerrain& t, const BasinRecord& r)
+{
+    uint32_t pit = t.basinCells[r.firstCell];
+    for (uint32_t k = 1; k < r.cellCount; ++k)
+    {
+        const uint32_t c = t.basinCells[r.firstCell + k];
+        if (t.bedElevation[c] < t.bedElevation[pit] || (t.bedElevation[c] == t.bedElevation[pit] && c < pit)) pit = c;
+    }
+    return pit;
+}
+
+// Builds the downstream index and the deterministic topological order over cells (0..n-1) and working basin nodes
+// (n + working index). Fails (returns false, err filled) on the EC-14 conditions.
+bool BuildRouting(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
+                  const Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
+                  const Dia::Core::Containers::DynamicArray<uint8_t>& flow,
+                  Dia::Core::Containers::DynamicArray<uint32_t>& downstream,
+                  Dia::Core::Containers::DynamicArray<uint32_t>& order, String256& err)
+{
+    const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;
+    const uint32_t wc = working.Size();
+    const Dia::Geometry2D::HexTopology topo(terrain.width, terrain.height);
+    downstream.RemoveAll();
+    downstream.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c)
+        downstream.Add(flow[c] < Dia::Geometry2D::kHexDirections ? topo.NeighbourAt(c, flow[c]) : Dia::Geometry2D::kNoCell);
+
+    // 1. spill cell above spill height
+    for (uint32_t w = 0; w < wc; ++w)
+    {
+        const BasinRecord& r = terrain.basins[working[w]];
+        if (terrain.elevation[r.spillCell] > r.spillHeight)
+        {
+            err.Format("spill cell above spill height: basin %u, cell %u (elevation %.4f > %.4f)", working[w], r.spillCell,
+                       terrain.elevation[r.spillCell], r.spillHeight);
+            return false;
+        }
+    }
+
+    // 2. river leaves footprint (judged on World Generation's original directions, before the in-basin override)
+    std::vector<uint8_t> noOut(n, 0);
+    for (uint32_t w = 0; w < wc; ++w)
+    {
+        const BasinRecord& r = terrain.basins[working[w]];
+        if (r.cellCount == 0) continue;
+        const uint32_t pit = PitOf(terrain, r);
+        // A pit stepping into its own footprint is subsumed by the basin node; keeping that edge would form a cycle.
+        if (downstream[pit] != Dia::Geometry2D::kNoCell && basinOfCell[downstream[pit]] == w) noOut[pit] = 1;
+        for (uint32_t k = 0; k < r.cellCount; ++k)
+        {
+            const uint32_t c = terrain.basinCells[r.firstCell + k];
+            if (terrain.isRiver[c] == 0) continue;
+            const uint32_t d = terrain.flowDirection[c] < Dia::Geometry2D::kHexDirections
+                                   ? topo.NeighbourAt(c, terrain.flowDirection[c]) : Dia::Geometry2D::kNoCell;
+            if (d != Dia::Geometry2D::kNoCell && (basinOfCell[d] == w || d == r.spillCell)) continue;
+            if (d == Dia::Geometry2D::kNoCell)
+                err.Format("river leaves footprint: basin %u, cell %u ends in a sink", working[w], c);
+            else
+                err.Format("river leaves footprint: basin %u, cell %u flows to cell %u", working[w], c, d);
+            return false;
+        }
+    }
+
+    // 3. topological order
+    const uint32_t total = n + wc;
+    auto forEachSucc = [&](uint32_t node, auto&& f)
+    {
+        if (node < n)
+        {
+            if (!noOut[node] && downstream[node] != Dia::Geometry2D::kNoCell) f(downstream[node]);
+            if (basinOfCell[node] != kNoBasin) f(n + basinOfCell[node]);
+        }
+        else
+            f(terrain.basins[working[node - n]].spillCell);
+    };
+    std::vector<uint32_t> indeg(total, 0);
+    for (uint32_t u = 0; u < total; ++u) forEachSucc(u, [&](uint32_t v) { ++indeg[v]; });
+
+    std::vector<uint32_t> heap;
+    heap.reserve(total);
+    for (uint32_t u = 0; u < total; ++u)
+        if (indeg[u] == 0) heap.push_back(u);
+    std::make_heap(heap.begin(), heap.end(), std::greater<uint32_t>());
+    order.RemoveAll();
+    order.Reserve(total + 8);
+    while (!heap.empty())
+    {
+        std::pop_heap(heap.begin(), heap.end(), std::greater<uint32_t>());
+        const uint32_t u = heap.back();
+        heap.pop_back();
+        order.Add(u);
+        forEachSucc(u, [&](uint32_t v)
+        {
+            if (--indeg[v] == 0)
+            {
+                heap.push_back(v);
+                std::push_heap(heap.begin(), heap.end(), std::greater<uint32_t>());
+            }
+        });
+    }
+    if (order.Size() == total) return true;
+
+    // Cycle: every unprocessed node has an unprocessed predecessor, so walking predecessors reaches a cycle.
+    std::vector<uint8_t> remaining(total, 0);
+    for (uint32_t u = 0; u < total; ++u) remaining[u] = indeg[u] != 0 ? 1 : 0;
+    uint32_t cur = 0;
+    while (!remaining[cur]) ++cur;
+    std::vector<uint32_t> pos(total, 0xFFFFFFFFu), path;
+    while (pos[cur] == 0xFFFFFFFFu)
+    {
+        pos[cur] = static_cast<uint32_t>(path.size());
+        path.push_back(cur);
+        uint32_t pred = 0xFFFFFFFFu;
+        for (uint32_t u = 0; u < total && pred == 0xFFFFFFFFu; ++u)
+        {
+            if (!remaining[u]) continue;
+            forEachSucc(u, [&](uint32_t v) { if (v == cur) pred = u; });
+        }
+        cur = pred;
+    }
+    uint32_t minCell = 0xFFFFFFFFu, basinNode = 0xFFFFFFFFu;
+    for (uint32_t i = pos[cur]; i < path.size(); ++i)
+    {
+        if (path[i] < n) { if (path[i] < minCell) minCell = path[i]; }
+        else if (basinNode == 0xFFFFFFFFu || path[i] < basinNode) basinNode = path[i];
+    }
+    if (basinNode != 0xFFFFFFFFu)
+        err.Format("flow cycle at cell %u through basin %u", minCell, working[basinNode - n]);
+    else
+        err.Format("flow cycle at cell %u", minCell);
+    return false;
 }
 
 } // namespace
@@ -238,6 +374,12 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     BuildWorkingBasins(newTerrain, params, newWorking, newCurves, newBasinOfCell, newDropped);
     Dia::Core::Containers::DynamicArray<uint8_t> newFlow;
     BuildFlowDirections(newTerrain, newWorking, newBasinOfCell, newFlow);
+    Dia::Core::Containers::DynamicArray<uint32_t> newDownstream, newOrder;
+    if (!BuildRouting(newTerrain, newWorking, newBasinOfCell, newFlow, newDownstream, newOrder, err))
+    {
+        DIA_LOG_WARNING("Hydrology", "Initialise rejected: %s", err.AsCStr());
+        return false;
+    }
     const uint32_t workingCount = newWorking.Size();
     newFields.Resize(n);
     newBasins.Resize(workingCount);
@@ -286,6 +428,8 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mBasinOfCell = std::move(newBasinOfCell);
     mEffectiveSoilCapacity = std::move(newCapacity);
     mFlowDirection = std::move(newFlow);
+    mDownstream = std::move(newDownstream);
+    mTopoOrder = std::move(newOrder);
     mDroppedBasinCount = newDropped;
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     BuildRoutingTables();

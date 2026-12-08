@@ -36,6 +36,13 @@ public:
     // basins where they descend the bed toward the basin's pit. Terrain().flowDirection stays the original.
     const Dia::Core::Containers::DynamicArray<uint8_t>& FlowDirection() const { return mFlowDirection; }
 
+    // Per cell: the cell reached via FlowDirection() (kNoCell for a sink or off-grid step).
+    const Dia::Core::Containers::DynamicArray<uint32_t>& Downstream() const { return mDownstream; }
+    // Deterministic topological order over nodes: cells 0..N-1, then one node per working basin (N + working index).
+    // Edges: cell -> downstream cell, every footprint cell -> its basin node, basin node -> spill cell (a pit that steps
+    // into its own footprint has no cell edge: the basin node subsumes it). Ready ties break by ascending node index.
+    const Dia::Core::Containers::DynamicArray<uint32_t>& TopologicalOrder() const { return mTopoOrder; }
+
 private:
     // Builds the effective flow directions (see FlowDirection()).
     void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
@@ -56,6 +63,8 @@ private:
     Dia::Core::Containers::DynamicArray<uint32_t> mBasinOfCell;
     Dia::Core::Containers::DynamicArray<float>    mEffectiveSoilCapacity;
     Dia::Core::Containers::DynamicArray<uint8_t>  mFlowDirection;
+    Dia::Core::Containers::DynamicArray<uint32_t> mDownstream;
+    Dia::Core::Containers::DynamicArray<uint32_t> mTopoOrder;
     uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
 };

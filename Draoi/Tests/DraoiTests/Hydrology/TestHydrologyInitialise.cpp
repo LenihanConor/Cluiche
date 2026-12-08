@@ -1251,3 +1251,298 @@ TEST(HydrologyInitialiseDirections, LakeBasinsOnNormalWorldAreOverriddenToo)
     EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 4)], 1);
     EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 2)], 6);   // pit keeps its direction
 }
+
+// ---- Feature 1 task 10: downstream index, topological order and EC-14 failures (AC 18, AC 11 EC-14 half) ----
+#include <algorithm>
+#include <string>
+
+namespace
+{
+struct OrderRig : SeedRig
+{
+    bool Has(const char* s) const { return err.Contains(s); }
+    uint32_t Node(uint32_t pos) const { return sim.TopologicalOrder()[pos]; }
+
+    // Position of each node in the order; asserts the order is a permutation of 0..total-1.
+    std::vector<uint32_t> Positions(uint32_t total)
+    {
+        std::vector<uint32_t> pos(total, 0xFFFFFFFFu);
+        EXPECT_EQ(sim.TopologicalOrder().Size(), total);
+        for (uint32_t i = 0; i < sim.TopologicalOrder().Size(); ++i)
+        {
+            const uint32_t v = sim.TopologicalOrder()[i];
+            EXPECT_LT(v, total);
+            if (v < total)
+            {
+                EXPECT_EQ(pos[v], 0xFFFFFFFFu) << "node " << v << " twice";
+                pos[v] = i;
+            }
+        }
+        for (uint32_t v = 0; v < total; ++v) EXPECT_NE(pos[v], 0xFFFFFFFFu) << "node " << v << " missing";
+        return pos;
+    }
+
+    // Cell and basin ordering rules. The pit of a working basin whose own step lands in its footprint is exempt (the
+    // basin node subsumes it).
+    void ExpectValidOrder(const HydrologyTerrain& t)
+    {
+        const uint32_t n = t.width * t.height;
+        const uint32_t wc = sim.WorkingBasins().Size();
+        const std::vector<uint32_t> pos = Positions(n + wc);
+        ASSERT_EQ(sim.Downstream().Size(), n);
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            const uint32_t d = sim.Downstream()[c];
+            if (d == kNoCell) continue;
+            bool exempt = false;
+            for (uint32_t w = 0; w < wc; ++w)
+            {
+                const BasinRecord& r = t.basins[sim.WorkingBasins()[w]];
+                uint32_t pit = t.basinCells[r.firstCell];
+                for (uint32_t k = 1; k < r.cellCount; ++k)
+                {
+                    const uint32_t x = t.basinCells[r.firstCell + k];
+                    if (t.bedElevation[x] < t.bedElevation[pit] || (t.bedElevation[x] == t.bedElevation[pit] && x < pit)) pit = x;
+                }
+                if (c == pit && InFootprint(t, sim.WorkingBasins()[w], d)) exempt = true;
+            }
+            if (!exempt) EXPECT_LT(pos[c], pos[d]) << "cell " << c << " must precede its downstream " << d;
+        }
+        for (uint32_t w = 0; w < wc; ++w)
+        {
+            const uint32_t b = sim.WorkingBasins()[w];
+            const BasinRecord& r = t.basins[b];
+            for (uint32_t k = 0; k < r.cellCount; ++k)
+                EXPECT_LT(pos[t.basinCells[r.firstCell + k]], pos[n + w]) << "footprint cell before basin " << b;
+            EXPECT_LT(pos[n + w], pos[r.spillCell]) << "basin " << b << " before its spill cell";
+            for (uint32_t c = 0; c < n; ++c)
+            {
+                const uint32_t d = sim.Downstream()[c];
+                if (d != kNoCell && InFootprint(t, b, d) && !InFootprint(t, b, c))
+                    EXPECT_LT(pos[c], pos[n + w]) << "upstream cell " << c << " before basin " << b;
+            }
+        }
+    }
+};
+
+// Smallest-ready-first Kahn over cell edges only (reference for tie-breaking).
+std::vector<uint32_t> ReferenceOrder(const DynamicArray<uint32_t>& downstream)
+{
+    const uint32_t n = downstream.Size();
+    std::vector<uint32_t> indeg(n, 0), out;
+    std::vector<bool> done(n, false);
+    for (uint32_t c = 0; c < n; ++c) if (downstream[c] != kNoCell) ++indeg[downstream[c]];
+    for (uint32_t step = 0; step < n; ++step)
+    {
+        uint32_t pick = 0xFFFFFFFFu;
+        for (uint32_t c = 0; c < n && pick == 0xFFFFFFFFu; ++c)
+            if (!done[c] && indeg[c] == 0) pick = c;
+        done[pick] = true;
+        out.push_back(pick);
+        if (downstream[pick] != kNoCell) --indeg[downstream[pick]];
+    }
+    return out;
+}
+}
+
+TEST(HydrologyInitialiseOrder, TwoLakesDryBasinRiverOrderIsValidPermutation)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.TopologicalOrder().Size(), t.width * t.height + 3u);
+    r.ExpectValidOrder(t);
+}
+
+TEST(HydrologyInitialiseOrder, DownstreamFollowsEffectiveDirections)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(r.Init(t));
+    const HexTopology topo(t.width, t.height);
+    for (uint32_t c = 0; c < t.width * t.height; ++c)
+    {
+        const uint8_t d = r.sim.FlowDirection()[c];
+        EXPECT_EQ(r.sim.Downstream()[c], d < 6 ? topo.NeighbourAt(c, d) : kNoCell) << c;
+    }
+    EXPECT_EQ(r.sim.Downstream()[Cell(t, 1, 1)], Cell(t, 1, 2));   // overridden toward the pit
+    EXPECT_EQ(r.sim.Downstream()[Cell(t, 1, 2)], kNoCell);         // pit sink
+}
+
+TEST(HydrologyInitialiseOrder, CellsUpstreamOfABasinComeBeforeItsNode)
+{
+    OrderRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    const HexTopology topo(t.width, t.height);
+    const uint32_t f = Cell(t, 1, 2);
+    uint32_t up = kNoCell;
+    for (uint32_t d = 0; d < 6 && up == kNoCell; ++d)
+    {
+        const uint32_t nb = topo.NeighbourAt(f, d);
+        if (nb == kNoCell || nb == t.basins[0].spillCell) continue;
+        bool inAny = false;
+        for (uint32_t b = 0; b < t.basins.Size(); ++b) inAny = inAny || InFootprint(t, b, nb);
+        if (inAny) continue;
+        for (uint32_t e = 0; e < 6; ++e)
+            if (topo.NeighbourAt(nb, e) == f) { t.flowDirection[nb] = static_cast<uint8_t>(e); up = nb; }
+    }
+    ASSERT_NE(up, kNoCell);
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.Downstream()[up], f);
+    r.ExpectValidOrder(t);
+    const std::vector<uint32_t> pos = r.Positions(t.width * t.height + 3u);
+    EXPECT_LT(pos[up], pos[t.width * t.height + 0]);
+}
+
+TEST(HydrologyInitialiseOrder, NoBasinsGivesAscendingOrderOfAllCells)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(TestGridDetail::Blank());
+    ASSERT_TRUE(r.Init(t));
+    const uint32_t n = t.width * t.height;
+    ASSERT_EQ(r.sim.TopologicalOrder().Size(), n);
+    for (uint32_t i = 0; i < n; ++i) EXPECT_EQ(r.sim.TopologicalOrder()[i], i);
+}
+
+TEST(HydrologyInitialiseOrder, ReadyTiesBreakByAscendingIndex)
+{
+    OrderRig r;
+    HydrologyTerrain t = SeedRig::Grassland(TestGridDetail::Blank());
+    const HexTopology topo(t.width, t.height);
+    t.flowDirection[7] = 0;   // 7 -> a neighbour with a (possibly) lower index, so the order differs from 0..n-1
+    ASSERT_NE(topo.NeighbourAt(7, 0), kNoCell);
+    t.flowDirection[20] = 1;
+    ASSERT_TRUE(r.Init(t));
+    const std::vector<uint32_t> ref = ReferenceOrder(r.sim.Downstream());
+    ASSERT_EQ(r.sim.TopologicalOrder().Size(), ref.size());
+    bool differs = false;
+    for (uint32_t i = 0; i < ref.size(); ++i)
+    {
+        EXPECT_EQ(r.sim.TopologicalOrder()[i], ref[i]) << i;
+        differs = differs || ref[i] != i;
+    }
+    EXPECT_TRUE(differs);
+}
+
+TEST(HydrologyInitialiseOrder, TwoRunsGiveByteIdenticalOutput)
+{
+    OrderRig a, b;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(a.Init(t));
+    ASSERT_TRUE(b.Init(t));
+    EXPECT_TRUE(SameBytes(a.sim.TopologicalOrder(), b.sim.TopologicalOrder()));
+    EXPECT_TRUE(SameBytes(a.sim.Downstream(), b.sim.Downstream()));
+    ASSERT_TRUE(b.Init(t));   // re-initialise the same sim
+    EXPECT_TRUE(SameBytes(a.sim.TopologicalOrder(), b.sim.TopologicalOrder()));
+}
+
+TEST(HydrologyInitialiseOrder, DroppedTinyDepressionIsNotANode)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeTinyDepressions());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    EXPECT_EQ(r.sim.TopologicalOrder().Size(), t.width * t.height + 2u);
+    r.ExpectValidOrder(t);
+}
+
+TEST(HydrologyInitialiseOrder, PitStepIntoOwnFootprintDoesNotFormACycle)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeDryBasinCrossedBySpillDirections());   // pit keeps direction S
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.ExpectValidOrder(t);
+}
+
+namespace
+{
+// Initialises a good world, then attempts `bad`; the earlier world must be unchanged.
+void ExpectRejectedAndIntact(OrderRig& r, const HydrologyTerrain& bad)
+{
+    ASSERT_TRUE(r.Init(SeedRig::Grassland(MakeTwoLakesDryBasinRiver())));
+    const HydrologyFields fieldsBefore = r.sim.Fields();
+    std::vector<uint32_t> downBefore, orderBefore;
+    for (uint32_t i = 0; i < r.sim.Downstream().Size(); ++i) downBefore.push_back(r.sim.Downstream()[i]);
+    for (uint32_t i = 0; i < r.sim.TopologicalOrder().Size(); ++i) orderBefore.push_back(r.sim.TopologicalOrder()[i]);
+    EXPECT_FALSE(r.Init(bad));
+    EXPECT_GT(r.err.Length(), 0u);
+    EXPECT_TRUE(r.sim.IsInitialised());
+    EXPECT_TRUE(SameBytes(r.sim.Fields().soilMoisture, fieldsBefore.soilMoisture));
+    ASSERT_EQ(r.sim.Downstream().Size(), downBefore.size());
+    ASSERT_EQ(r.sim.TopologicalOrder().Size(), orderBefore.size());
+    EXPECT_EQ(0, std::memcmp(&r.sim.Downstream()[0], downBefore.data(), downBefore.size() * sizeof(uint32_t)));
+    EXPECT_EQ(0, std::memcmp(&r.sim.TopologicalOrder()[0], orderBefore.data(), orderBefore.size() * sizeof(uint32_t)));
+}
+}
+
+TEST(HydrologyInitialiseOrder, FlowCycleRejectedNamingLowestCell)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeFlowCycle());
+    const uint32_t lowest = std::min(Cell(t, 2, 2), std::min(Cell(t, 3, 1), Cell(t, 3, 2)));
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_FALSE(r.sim.IsInitialised());
+    EXPECT_EQ(std::string(r.err.AsCStr()), "flow cycle at cell " + std::to_string(lowest));
+    OrderRig r2;
+    ExpectRejectedAndIntact(r2, t);
+    EXPECT_TRUE(r2.Has("cycle"));
+}
+
+TEST(HydrologyInitialiseOrder, SpillCellAboveSpillHeightRejected)
+{
+    OrderRig r;
+    const HydrologyTerrain t = SeedRig::Grassland(MakeSpillCellAboveSpillHeight());
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_FALSE(r.sim.IsInitialised());
+    EXPECT_TRUE(r.Has("spill cell above spill height")) << r.err.AsCStr();
+    EXPECT_TRUE(r.Has(("cell " + std::to_string(Cell(t, 2, 5))).c_str())) << r.err.AsCStr();
+    OrderRig r2;
+    ExpectRejectedAndIntact(r2, t);
+}
+
+TEST(HydrologyInitialiseOrder, BuilderRiverLeavingFootprintRejected)
+{
+    const HydrologyTerrain t = SeedRig::Grassland(MakeRiverLeavingFootprint());
+    OrderRig r;
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_FALSE(r.sim.IsInitialised());
+    EXPECT_TRUE(r.Has("leaves footprint")) << r.err.AsCStr();
+    EXPECT_TRUE(r.Has(("cell " + std::to_string(Cell(t, 2, 2))).c_str())) << r.err.AsCStr();
+    OrderRig r2;
+    ExpectRejectedAndIntact(r2, t);
+    EXPECT_TRUE(r2.Has("leaves footprint"));
+}
+
+TEST(HydrologyInitialiseOrder, RiverInFootprintPointingInFootprintPasses)
+{
+    OrderRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeRiverLeavingFootprint());
+    t.flowDirection[Cell(t, 2, 2)] = 4;   // S, to (2,3) in the footprint
+    t.isRiver[Cell(t, 3, 1)] = 0;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.ExpectValidOrder(t);
+}
+
+TEST(HydrologyInitialiseOrder, RiverFlowingIntoSpillCellIsAllowed)
+{
+    OrderRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeLakesOnlyWorld());
+    const uint32_t c = Cell(t, 1, 4);   // not the pit, sits above the spill cell (1,5)
+    t.isRiver[c] = 1;
+    t.flowDirection[c] = 4;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.ExpectValidOrder(t);
+}
+
+TEST(HydrologyInitialiseOrder, CycleThroughBasinNodeRejectedNamingBasin)
+{
+    OrderRig r;
+    HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
+    t.flowDirection[t.basins[0].spillCell] = 1;   // spill cell steps back N into the footprint
+    EXPECT_FALSE(r.Init(t));
+    EXPECT_FALSE(r.sim.IsInitialised());
+    EXPECT_TRUE(r.Has("cycle")) << r.err.AsCStr();
+    EXPECT_TRUE(r.Has("through basin 0")) << r.err.AsCStr();
+    OrderRig r2;
+    ExpectRejectedAndIntact(r2, t);
+}
