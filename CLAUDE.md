@@ -67,7 +67,7 @@ This is a Visual Studio C++ project using MSBuild.
 | `dia docs vcxproj-add <Project> <File>` | Add .h/.cpp to vcxproj + filters. Idempotent. |
 | `dia docs vcxproj-repair [--apply]` | Find (and fix) project items nested inside other items in tracked .vcxproj / .filters; precommit fails on it. |
 | `dia docs backlog move <name>` | Move backlog entry to BACKLOG-HISTORY.md. |
-| `dia docs rename <map.json>` | Scripted rename of spec folders, files and names from a JSON map (dry run; `--apply` to move with git mv and rewrite). Report in out/docs/rename-report.md. |
+| `dia docs rename <map.json>` | Scripted rename of spec folders, files and names from a JSON map (dry run; `--apply` to move with git mv and rewrite). Report in Cluiche/out/docs/rename-report.md. |
 | `dia docs spec-scaffold <type> <name>` | Generate spec skeleton (feature or system). |
 | `dia docs test-scaffold <header.h>` | Generate GoogleTest file from header's public methods. |
 | `dia docs precommit` | Run pre-commit checks (forbidden patterns, test hygiene on added `Tests/` lines (`DISABLED_`, bare `SUCCEED()`, `GTEST_SKIP`, "Test removed"), vcxproj sync, manifests). |

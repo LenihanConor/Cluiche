@@ -87,7 +87,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 ## Draoi
 
 ### Draoi
-`DraoiGameSpeed` `DraoiHexWorld` `DraoiHexWorldSimRunner` `DraoiHexWorldTerrain` `DraoiHexWorldWeather`
+`DraoiGameSpeed` `DraoiHexWorld` `DraoiHexWorldAssetBundle` `DraoiHexWorldSimRunner` `DraoiHexWorldTerrain` `DraoiHexWorldWeather`
 
 ---
 

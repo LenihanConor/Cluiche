@@ -279,6 +279,7 @@ Dia/DiaInput/Events/remove_clone.py
 
 # Generated non-binary output (PD-009)
 Cluiche/out/
+/out/
 # Render capture output (run captures, reports, metrics — not reference PNGs)
 Cluiche/out/CluicheTest/captures/
 !Cluiche/out/check/baseline.sarif
