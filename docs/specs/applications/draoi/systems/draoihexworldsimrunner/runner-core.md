@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Runner Core (Feature 3)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 3)
-**Status:** `Approved` (2026-12-06)
+**Status:** `Done` (2026-12-08)
 **Gameplay Domains:** world generation, weather
 **Depends on:** Feature 1 (check kit, Done): `CheckTypes.h`, `WorldSimTrace.h`, `CheckGuards.h`. Feature 2 (@docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md): `BaselineStore.h`, `AtomicWrite.h` (built); `EdgeCaseTable` and `RunReport` (rows 4-5 of its plan, **not yet built at drafting time**: Feature 3 tasks that fill the report start after them).
 **Consumed by:** Feature 4 (Weather adapter and `SLOW_` hook), HydrologyTestbed and EcologyTestbed adapters later, the editor's in-process run (PD-015, later).

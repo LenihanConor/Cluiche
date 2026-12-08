@@ -67,7 +67,7 @@ A small test helper in `DraoiHexWorldSimRunner/Testing/` runs a plan and fails o
 |---------|------|--------|
 | 1. Kit move and generalisation (types, trace, harness, ScriptedTrace) | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/check-kit.md | Done (2026-12-06) |
 | 2. BaselineStore, EdgeCaseTable, report model and atomic writer | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md | Done (2026-12-06) |
-| 3. Runner core (adapter seam, plan, synchronous launcher, verdict, performance) | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/runner-core.md | Approved (2026-12-06) |
+| 3. Runner core (adapter seam, plan, synchronous launcher, verdict, performance) | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/runner-core.md | Done (2026-12-08) |
 | 4. Weather adapter and `SLOW_` hook | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/weather-adapter.md | Approved (2026-12-06) |
 
 Feature specs are written on demand. WeatherTestbed F2 rows 4-16 (helpers and the nine checks) continue in CoW meanwhile; F2 rows 17-20 (baseline) wait for Feature 2 here.
