@@ -18,7 +18,9 @@
 #include <DiaGeometry2D/Grid/HexTopology.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <fstream>
 #include <cstdio>
 #include <cstdlib>
 #include <cctype>
@@ -1297,6 +1299,80 @@ Json::Value WorldGenSession::ExportWorld(const Json::Value& args) const
     r["bytes"] = static_cast<Json::UInt64>(written.bytes);
     r["revision"] = static_cast<Json::UInt>(mRevision);
     r["warnings"] = WarningList(warnings);
+    return r;
+}
+
+Json::Value WorldGenSession::ExportWorldToPath(const std::string& absolutePath, const std::string& root) const
+{
+    namespace fs = std::filesystem;
+    Json::Value busy;
+    if (BusyRefusal(busy))
+    {
+        return busy;
+    }
+    if (absolutePath.empty())
+    {
+        return Error("export path is empty");
+    }
+    const fs::path target = fs::path(absolutePath).lexically_normal();
+    if (!target.is_absolute() || !target.has_filename())
+    {
+        return Error("export path must be an absolute file path: " + absolutePath);
+    }
+    if (!root.empty())
+    {
+        const fs::path rel = target.lexically_relative(fs::path(root).lexically_normal());
+        if (rel.empty() || *rel.begin() == "..")
+        {
+            DIA_LOG_WARNING("HexWorld", "world export refused: \"%s\" escapes root \"%s\"", absolutePath.c_str(), root.c_str());
+            return Error("export path escapes the allowed root: " + absolutePath);
+        }
+    }
+    std::string text;
+    std::string error;
+    if (!BuildWorldDocumentText(text, error))
+    {
+        return Error(error == "no world generated yet" ? error : "cannot export: " + error);
+    }
+
+    std::error_code ec;
+    if (target.has_parent_path())
+    {
+        fs::create_directories(target.parent_path(), ec);
+        if (ec)
+        {
+            return Error("cannot create directory " + target.parent_path().string() + ": " + ec.message());
+        }
+    }
+    static std::atomic<uint32_t> sPathTempCounter{ 0 };
+    const std::string temp = target.string() + ".tmp" + std::to_string(sPathTempCounter.fetch_add(1));
+    {
+        std::ofstream file(temp, std::ios::binary | std::ios::trunc);
+        if (!file)
+        {
+            return Error("cannot open for writing: " + temp);
+        }
+        file.write(text.data(), static_cast<std::streamsize>(text.size()));
+        file.close();
+        if (!file)
+        {
+            fs::remove(temp, ec);
+            return Error("write failed: " + temp);
+        }
+    }
+    fs::rename(temp, target, ec);   // replaces an existing file
+    if (ec)
+    {
+        const std::string why = ec.message();
+        fs::remove(temp, ec);
+        return Error("cannot replace " + target.string() + ": " + why);
+    }
+
+    Json::Value r(Json::objectValue);
+    r["success"] = true;
+    r["path"] = target.string();
+    r["bytes"] = static_cast<Json::UInt64>(text.size());
+    r["revision"] = static_cast<Json::UInt>(mRevision);
     return r;
 }
 

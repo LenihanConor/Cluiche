@@ -97,6 +97,9 @@ public:
     // SimPU thread only; the caller still calls NotifyAction().
     Json::Value ExportWorldFile(const Json::Value& args);
     Json::Value ImportWorldFile(const Json::Value& args);
+    // Path-accepting export beside the name-only one (C++ callers only, no console command): same bytes as
+    // ExportWorldFile, written to any absolute path; optional `root` refuses paths that escape it.
+    Json::Value ExportWorldFileToPath(const std::string& absolutePath, const std::string& root = std::string());
 
     // Content hash (16 lower-case hex) of the current world's `.wld.json` document, as ExportWorldFile would write it:
     // hashes the parsed document (Draoi::HexWorld::AssetBundle::WorldContentHash), so it is independent of file

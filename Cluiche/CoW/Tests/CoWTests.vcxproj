@@ -529,6 +529,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp" />
     <ClCompile Include="TestWorldGenContentHash.cpp" />
+    <ClCompile Include="TestWorldGenPathExport.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

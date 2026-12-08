@@ -1033,6 +1033,13 @@ Json::Value WorldGenerationModule::ExportWorldFile(const Json::Value& args)
     return r;
 }
 
+Json::Value WorldGenerationModule::ExportWorldFileToPath(const std::string& absolutePath, const std::string& root)
+{
+    Json::Value r = mSession.ExportWorldToPath(absolutePath, root);
+    LogWorldFileReply("export", r);
+    return r;
+}
+
 std::string WorldGenerationModule::GetWorldContentHash() const
 {
     std::string text;

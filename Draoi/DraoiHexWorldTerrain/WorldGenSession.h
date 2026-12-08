@@ -118,6 +118,11 @@ public:
     // {"name"?, "overwrite"?}: writes the current world (terrain, biomes, regions, sites, provenance) to
     // `<out>/<name>.wld.json`; the default name is the seed. Reply: {success, name, path, bytes, warnings[]}.
     Json::Value ExportWorld(const Json::Value& args) const;
+    // Writes the same bytes ExportWorld would write to an arbitrary absolute file path (parent directories are created;
+    // temp file + rename, so an existing file is replaced safely). If `root` is non-empty, a path whose normalised form
+    // is not inside it is refused with a warning. Reply: {success, path, bytes, revision} or {success:false, error};
+    // failure changes no session state.
+    Json::Value ExportWorldToPath(const std::string& absolutePath, const std::string& root = std::string()) const;
     // The `.wld.json` document of the current world as text (exactly what ExportWorld writes). False with `error` set
     // when no world has been generated or it cannot be serialised; `text` is then empty. Does not check for a busy run.
     bool BuildWorldDocumentText(std::string& text, std::string& error) const;

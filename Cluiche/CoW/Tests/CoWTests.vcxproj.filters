@@ -1187,5 +1187,6 @@
       <Filter>CoW</Filter>
     </ClCompile>
     <ClCompile Include="TestWorldGenContentHash.cpp" />
+    <ClCompile Include="TestWorldGenPathExport.cpp" />
 </ItemGroup>
 </Project>
