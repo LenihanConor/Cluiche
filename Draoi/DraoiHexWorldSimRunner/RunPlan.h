@@ -29,7 +29,7 @@ namespace Draoi::HexWorld::SimRunner
         Dia::Core::Containers::String64 comparisonOf;      // a run id, used when hasComparison
     };
 
-    constexpr unsigned int kMaxRunFeeds = 12;
+    constexpr unsigned int kMaxRunFeeds = 24;
 
     struct RunSpec
     {
