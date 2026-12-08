@@ -118,6 +118,8 @@
     <ClInclude Include="Console\DomainStateQuery.h" />
     <ClInclude Include="Console\DomainStateSnapshot.h" />
     <ClInclude Include="Console\DomainStateSnapshotPublisher.h" />
+    <ClInclude Include="Domain\ISection.h" />
+    <ClInclude Include="Domain\DebugSectionRegistry.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp" />
@@ -152,6 +154,7 @@
     <ClCompile Include="Console\DomainStateQuery.cpp" />
     <ClCompile Include="Console\DomainStateSnapshot.cpp" />
     <ClCompile Include="Console\DomainStateSnapshotPublisher.cpp" />
+    <ClCompile Include="Domain\DebugSectionRegistry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\dia.debug.architecture.module.md" />

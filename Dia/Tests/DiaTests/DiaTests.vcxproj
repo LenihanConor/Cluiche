@@ -1190,6 +1190,7 @@
     <ClCompile Include="DiaBgfx3D\TestParticleDraw.cpp" />
     <ClCompile Include="DiaBgfx3D\TestParticleDrawGpu.cpp" />
     <ClCompile Include="DiaBgfx3D\TestParticleParamLimits.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestDebugSectionRegistry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

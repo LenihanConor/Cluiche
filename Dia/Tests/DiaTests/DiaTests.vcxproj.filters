@@ -2778,5 +2778,8 @@
     <ClCompile Include="DiaBgfx3D\TestParticleParamLimits.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaVisualDebugger\TestDebugSectionRegistry.cpp">
+      <Filter>DiaVisualDebugger</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -176,6 +176,12 @@
     <ClInclude Include="Console\DomainStateSnapshotPublisher.h">
       <Filter>Console</Filter>
     </ClInclude>
+    <ClInclude Include="Domain\ISection.h">
+      <Filter>Domain</Filter>
+    </ClInclude>
+    <ClInclude Include="Domain\DebugSectionRegistry.h">
+      <Filter>Domain</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp">
@@ -273,6 +279,9 @@
     </ClCompile>
     <ClCompile Include="Console\DomainStateSnapshotPublisher.cpp">
       <Filter>Console</Filter>
+    </ClCompile>
+    <ClCompile Include="Domain\DebugSectionRegistry.cpp">
+      <Filter>Domain</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
