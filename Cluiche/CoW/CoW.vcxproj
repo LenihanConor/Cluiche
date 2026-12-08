@@ -127,6 +127,7 @@
     <ClCompile Include="Modules\HexWorldAssetBundle\WorldValidatedFlag.cpp" />
     <ClCompile Include="Modules\HexWorldAssetBundle\SavePreview.cpp" />
     <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp" />
+    <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -278,6 +279,7 @@
     <ClInclude Include="Modules\HexWorldAssetBundle\Testing\SaveCommandRig.h" />
     <ClInclude Include="Modules\WorldGen\WorldGenTerrainBaker.h" />
     <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h" />
+    <ClInclude Include="Modules\WorldGen\TerrainParticipant.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

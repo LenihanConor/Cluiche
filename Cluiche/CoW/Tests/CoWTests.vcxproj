@@ -255,6 +255,7 @@
     <ClCompile Include="TestWorldGenSessionQueries.cpp" />
     <ClCompile Include="TestWorldGenerationModule.cpp" />
     <ClCompile Include="..\Modules\WorldGen\WorldGenerationModule.cpp" />
+    <ClCompile Include="..\Modules\WorldGen\TerrainParticipant.cpp" />
     <ClCompile Include="TestWorldGenCommands.cpp" />
     <ClCompile Include="TestWorldGenEdgeCases.cpp" />
     <ClCompile Include="TestWorldGenDebugDomain.cpp" />
@@ -536,6 +537,8 @@
     <ClCompile Include="TestWorldGenImportPublishesComplete.cpp" />
     <ClCompile Include="TestWorldGenValidateFile.cpp" />
     <ClCompile Include="TestWorldGenValidateHook.cpp" />
+    <ClCompile Include="TestTerrainParticipant.cpp" />
+    <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

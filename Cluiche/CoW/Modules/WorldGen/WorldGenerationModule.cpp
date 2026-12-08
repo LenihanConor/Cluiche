@@ -1041,6 +1041,11 @@ Json::Value WorldGenerationModule::ExportWorldFileToPath(const std::string& abso
     return r;
 }
 
+Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* WorldGenerationModule::GetParticipant(Dia::Core::StringCRC kind)
+{
+    return kind == mTerrainParticipant.Kind() ? &mTerrainParticipant : nullptr;
+}
+
 std::string WorldGenerationModule::GetWorldContentHash() const
 {
     std::string text;

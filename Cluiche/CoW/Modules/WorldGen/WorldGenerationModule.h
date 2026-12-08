@@ -17,6 +17,8 @@
 #include "Modules/SimQueryHostModule.h"
 #include "Modules/HexWorldAssetBundle/IWorldValidatedReceiver.h"
 #include "Shared/Debug/SimCommandSet.h"
+#include "Shared/HexWorldAssetBundle/IWorldAssetParticipantProvider.h"
+#include "Modules/WorldGen/TerrainParticipant.h"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -40,7 +42,7 @@ public:
 // S-1 World Generation SimPU module: owns a pure WorldGenSession, ticks it each sim frame with the
 // WLD random stream and publishes WorldGenerationComplete when a new world revision exists.
 // Everything here runs on the SimPU thread only. Commands (Task 4) call GetSession() then NotifyAction().
-class WorldGenerationModule : public Dia::ApplicationFlow::SimModule
+class WorldGenerationModule : public Dia::ApplicationFlow::SimModule, public IWorldAssetParticipantProvider
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
@@ -107,6 +109,10 @@ public:
     // path (locked world, WorldGenerationComplete once with the new revision, all-or-nothing). A success records the
     // file stem as the terrain baked id.
     Json::Value ImportWorldFileFromPath(const std::string& absolutePath);
+
+    // Asset-bundle participants (HexWorldAssetBundleModule finds this module by name): the "terrain" kind is the
+    // TerrainParticipant owned here, returned by reference; any other kind is null.
+    Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* GetParticipant(Dia::Core::StringCRC kind) override;
 
     // Baked-terrain record for the save path: the id a Bake / path import gave the CURRENT world, empty once the world
     // has changed since (any regenerate, edit or other import bumps the session revision). SimPU thread only.
@@ -258,6 +264,7 @@ private:
     void LogWorldFileReply(const char* action, const Json::Value& reply) const;
 
     Draoi::HexWorld::WorldGenSession mSession;
+    TerrainParticipant mTerrainParticipant{*this};
     std::string mTerrainBakedId;
     uint32_t    mTerrainBakedRevision = 0;
     Draoi::HexWorld::TerrainFieldSource mTerrainSource{mSession};   // readers point into the session (fixed address)

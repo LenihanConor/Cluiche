@@ -1,0 +1,141 @@
+#include "Modules/WorldGen/WorldGenerationModule.h"
+#include "Modules/WorldGen/TerrainParticipant.h"
+
+#include <DiaObservation/Log/DiaLog.h>
+
+namespace CoW {
+
+namespace
+{
+    using Draoi::HexWorld::WorldSize;
+    constexpr uint64_t kMaxSeed = uint64_t(1) << 53;   // seeds travel through JSON doubles elsewhere: stay exact
+
+    bool ParseSizeName(const std::string& name, WorldSize& out)
+    {
+        for (WorldSize s : { WorldSize::Small, WorldSize::Standard, WorldSize::Large })
+        {
+            if (name == Draoi::HexWorld::WorldSizeName(s)) { out = s; return true; }
+        }
+        return false;
+    }
+
+    std::string SizeNameOf(Draoi::HexWorld::GridDimensions dims)
+    {
+        for (WorldSize s : { WorldSize::Small, WorldSize::Standard, WorldSize::Large })
+        {
+            const Draoi::HexWorld::GridDimensions d = Draoi::HexWorld::WorldSizeDimensions(s);
+            if (d.width == dims.width && d.height == dims.height) { return Draoi::HexWorld::WorldSizeName(s); }
+        }
+        return "Custom";
+    }
+}
+
+Dia::Core::StringCRC TerrainParticipant::Kind() const { return Dia::Core::StringCRC("terrain"); }
+Dia::Core::StringCRC TerrainParticipant::PackFormat() const { return Dia::Core::StringCRC::kZero; }
+bool TerrainParticipant::IsReady(uint32_t worldRevision) const { return mModule.IsReady(worldRevision); }
+
+bool TerrainParticipant::Apply(const Json::Value& rawPart, Draoi::HexWorld::AssetBundle::ApplyReport& report)
+{
+    if (!rawPart.isObject())
+    {
+        report.SetError("terrain part must be an object");
+        return false;
+    }
+    const bool hasBaked = rawPart.isMember("baked");
+    const bool hasPreset = rawPart.isMember("preset");
+    if (hasBaked == hasPreset)
+    {
+        report.SetError(hasBaked ? "terrain part must hold either \"baked\" or \"preset\", not both"
+                                 : "terrain part must hold \"baked\" or \"preset\"");
+        return false;
+    }
+
+    if (hasBaked)
+    {
+        if (!rawPart["baked"].isString() || rawPart["baked"].asString().empty())
+        {
+            report.SetError("terrain \"baked\" must be a non-empty absolute file path");
+            return false;
+        }
+        const Json::Value reply = mModule.ImportWorldFileFromPath(rawPart["baked"].asString());
+        if (!reply.isObject() || !reply["success"].asBool())
+        {
+            const std::string why = reply.isObject() ? reply["error"].asString() : std::string("no reply");
+            DIA_LOG_WARNING("WGEN", "TerrainParticipant: baked import refused: %s", why.c_str());
+            report.SetError(("terrain baked import failed: " + (why.empty() ? std::string("unknown error") : why)).c_str());
+            return false;
+        }
+        mModule.NotifyAction();
+        return true;
+    }
+
+    // Preset form: validate seed and size first; the preset load is the one remaining step that can refuse, and it
+    // refuses before changing anything, so a failure leaves the session as it was.
+    const Json::Value& jsonSeed = rawPart["seed"];
+    if (!rawPart.isMember("seed") || !jsonSeed.isUInt64() || jsonSeed.asUInt64() == 0 || jsonSeed.asUInt64() > kMaxSeed)
+    {
+        report.SetError("terrain \"seed\" must be an integer from 1 to 2^53");
+        return false;
+    }
+    WorldSize size = WorldSize::Small;
+    if (!rawPart.isMember("size") || !rawPart["size"].isString() || !ParseSizeName(rawPart["size"].asString(), size))
+    {
+        report.SetError("terrain \"size\" must be Small, Standard or Large");
+        return false;
+    }
+    if (!rawPart["preset"].isString() || rawPart["preset"].asString().empty())
+    {
+        report.SetError("terrain \"preset\" must be a non-empty preset id");
+        return false;
+    }
+
+    Draoi::HexWorld::WorldGenSession& session = mModule.GetSession();
+    Json::Value load(Json::objectValue);
+    load["id"] = rawPart["preset"];
+    load["unlock"] = true;   // applying a part replaces the world, so a locked (imported) one does not block it
+    const Json::Value loaded = session.PresetLoad(load);
+    if (!loaded.isObject() || !loaded["success"].asBool())
+    {
+        const std::string why = loaded.isObject() ? loaded["error"].asString() : std::string("no reply");
+        DIA_LOG_WARNING("WGEN", "TerrainParticipant: preset refused: %s", why.c_str());
+        report.SetError(("terrain preset refused: " + (why.empty() ? std::string("unknown error") : why)).c_str());
+        return false;
+    }
+    Json::Value sizeArgs(Json::objectValue);
+    sizeArgs["size"] = Draoi::HexWorld::WorldSizeName(size);
+    sizeArgs["unlock"] = true;
+    session.SetSize(sizeArgs);
+    Json::Value regen(Json::objectValue);
+    regen["seed"] = jsonSeed;
+    regen["unlock"] = true;
+    session.Regenerate(regen);
+    mModule.NotifyAction();
+    return true;
+}
+
+Json::Value TerrainParticipant::Capture() const
+{
+    const Draoi::HexWorld::WorldGenSession& session = mModule.GetSession();
+    Json::Value out(Json::objectValue);
+
+    if (session.Revision() > 0 && session.IsImported() && session.IsLocked())
+    {
+        out["source"] = "baked";
+        out["id"] = mModule.GetTerrainBakedId();
+        out["hash"] = mModule.GetWorldContentHash();
+        out["size"] = SizeNameOf(session.Dimensions());
+        return out;
+    }
+    if (!session.PresetId().empty() && !session.PresetModified())
+    {
+        out["source"] = "preset";
+        out["preset"] = session.PresetId();
+        out["seed"] = static_cast<Json::UInt64>(session.Seed());
+        out["size"] = SizeNameOf(session.Dimensions());
+        return out;
+    }
+    out["source"] = session.Revision() > 0 ? "edited" : "none";
+    return out;
+}
+
+} // namespace CoW

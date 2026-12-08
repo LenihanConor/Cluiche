@@ -377,6 +377,9 @@
     <ClCompile Include="..\Modules\WorldGen\WorldGenerationModule.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="..\Modules\WorldGen\TerrainParticipant.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
     <ClCompile Include="TestWorldGenCommands.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
@@ -1196,5 +1199,7 @@
     <ClCompile Include="TestWorldGenImportPublishesComplete.cpp" />
     <ClCompile Include="TestWorldGenValidateFile.cpp" />
     <ClCompile Include="TestWorldGenValidateHook.cpp" />
+    <ClCompile Include="TestTerrainParticipant.cpp" />
+    <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
 </ItemGroup>
 </Project>

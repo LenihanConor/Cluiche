@@ -403,6 +403,9 @@
     <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp">
+      <Filter>Modules\WorldGen</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -851,6 +854,9 @@
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h">
       <Filter>CoW</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WorldGen\TerrainParticipant.h">
+      <Filter>Modules\WorldGen</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
