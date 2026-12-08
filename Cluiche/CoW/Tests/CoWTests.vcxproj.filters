@@ -1186,5 +1186,6 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="TestWorldGenContentHash.cpp" />
 </ItemGroup>
 </Project>

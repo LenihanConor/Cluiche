@@ -1,5 +1,6 @@
 #include "Modules/WorldGen/WorldGenerationModule.h"
 
+#include <DraoiHexWorldAssetBundle/WorldContentHash.h>
 #include <DraoiHexWorld/BiomeFieldContribution.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <Shared/CoWNodeKinds.h>
@@ -1030,6 +1031,28 @@ Json::Value WorldGenerationModule::ExportWorldFile(const Json::Value& args)
     Json::Value r = mSession.ExportWorld(args);
     LogWorldFileReply("export", r);
     return r;
+}
+
+std::string WorldGenerationModule::GetWorldContentHash() const
+{
+    std::string text;
+    std::string error;
+    if (!mSession.BuildWorldDocumentText(text, error))
+    {
+        if (mSession.Revision() > 0)
+            DIA_LOG_WARNING("WGEN", "WorldGenerationModule: world content hash unavailable: %s", error.c_str());
+        return std::string();
+    }
+    Json::Value doc;
+    Json::CharReaderBuilder builder;
+    std::string errs;
+    std::istringstream in(text);
+    if (!Json::parseFromStream(builder, in, &doc, &errs))
+    {
+        DIA_LOG_WARNING("WGEN", "WorldGenerationModule: world content hash unavailable: document did not parse: %s", errs.c_str());
+        return std::string();
+    }
+    return Draoi::HexWorld::AssetBundle::WorldContentHash(doc);
 }
 
 Json::Value WorldGenerationModule::ImportWorldFile(const Json::Value& args)

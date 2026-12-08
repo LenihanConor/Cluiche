@@ -98,6 +98,11 @@ public:
     Json::Value ExportWorldFile(const Json::Value& args);
     Json::Value ImportWorldFile(const Json::Value& args);
 
+    // Content hash (16 lower-case hex) of the current world's `.wld.json` document, as ExportWorldFile would write it:
+    // hashes the parsed document (Draoi::HexWorld::AssetBundle::WorldContentHash), so it is independent of file
+    // formatting and location. Empty when no world exists or it cannot be serialised. SimPU thread only.
+    std::string GetWorldContentHash() const;
+
     // Report of the last finished Regenerate (retry attempts, outcome, evidence); nullptr before the first. SimPU only.
     const Draoi::HexWorld::GenerationReport* GetLastReport() const { return mSession.LastReport(); }
     uint32_t GetReportRevision() const { return mSession.ReportRevision(); }

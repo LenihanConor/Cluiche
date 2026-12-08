@@ -118,6 +118,9 @@ public:
     // {"name"?, "overwrite"?}: writes the current world (terrain, biomes, regions, sites, provenance) to
     // `<out>/<name>.wld.json`; the default name is the seed. Reply: {success, name, path, bytes, warnings[]}.
     Json::Value ExportWorld(const Json::Value& args) const;
+    // The `.wld.json` document of the current world as text (exactly what ExportWorld writes). False with `error` set
+    // when no world has been generated or it cannot be serialised; `text` is then empty. Does not check for a busy run.
+    bool BuildWorldDocumentText(std::string& text, std::string& error) const;
     // {"name"}: reads `<name>.wld.json` (out directory first, then deployed) and, only if it validates completely,
     // replaces the world with it. The session adopts the file's seed, shape params, size and preset, the generator
     // layers are rebuilt from the cells, and the world opens LOCKED (SD-S1-009): Set, SetSize, PresetLoad and

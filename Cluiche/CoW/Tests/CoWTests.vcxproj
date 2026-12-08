@@ -528,6 +528,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp" />
+    <ClCompile Include="TestWorldGenContentHash.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

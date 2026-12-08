@@ -1300,6 +1300,29 @@ Json::Value WorldGenSession::ExportWorld(const Json::Value& args) const
     return r;
 }
 
+bool WorldGenSession::BuildWorldDocumentText(std::string& text, std::string& error) const
+{
+    text.clear();
+    error.clear();
+    if (!mHasGenerated)
+    {
+        error = "no world generated yet";
+        return false;
+    }
+    WorldJsonContext context;
+    context.registry = &Registry();
+    context.biomes = mBiomes;
+    context.presetId = mPresetId;
+    JsonIssue issue;
+    if (!ExportWorldText(mWorld, context, text, issue))
+    {
+        text.clear();
+        error = issue.message;
+        return false;
+    }
+    return true;
+}
+
 Json::Value WorldGenSession::ImportWorld(const Json::Value& args)
 {
     Json::Value busy;
