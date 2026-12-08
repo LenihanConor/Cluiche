@@ -123,11 +123,25 @@ bool TerrainParticipant::Apply(const Json::Value& rawPart, Draoi::HexWorld::Asse
     Json::Value sizeArgs(Json::objectValue);
     sizeArgs["size"] = Draoi::HexWorld::WorldSizeName(size);
     sizeArgs["unlock"] = true;
-    session.SetSize(sizeArgs);
+    const Json::Value sized = session.SetSize(sizeArgs);
+    if (!sized.isObject() || !sized["success"].asBool())
+    {
+        DIA_LOG_WARNING("WGEN", "TerrainParticipant: preset size change refused: %s",
+                        sized.isObject() ? sized["error"].asString().c_str() : "no reply");
+    }
     Json::Value regen(Json::objectValue);
     regen["seed"] = jsonSeed;
     regen["unlock"] = true;
-    session.Regenerate(regen);
+    const Json::Value regenerated = session.Regenerate(regen);
+    if (!regenerated.isObject() || !regenerated["success"].asBool())
+    {
+        DIA_LOG_WARNING("WGEN", "TerrainParticipant: preset regenerate refused: %s",
+                        regenerated.isObject() ? regenerated["error"].asString().c_str() : "no reply");
+    }
+    else
+    {
+        DIA_LOG_INFO("WGEN", "TerrainParticipant: applied preset %s", rawPart["preset"].asString().c_str());
+    }
     mModule.NotifyAction();
     return true;
 }
