@@ -449,7 +449,11 @@ BasinKind HydrologySimulation::BasinKindOf(uint32_t cell) const
 
 void HydrologySimulation::ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer)
 {
-    if (!mInitialised) return;
+    if (!mInitialised)
+    {
+        DIA_LOG_WARNING("Hydrology", "ApplyPhaseSeed ignored: simulation is not initialised");
+        return;
+    }
     const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
     auto cold = [coldness](uint32_t c) { return coldness ? std::clamp(coldness[c], 0.0f, 1.0f) : 0.0f; };
 
