@@ -542,6 +542,7 @@
     <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
     <ClCompile Include="Weather\TestWeatherPackParticipant.cpp" />
     <ClCompile Include="..\Modules\Weather\WeatherPackParticipant.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoadRealTerrainWeather.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

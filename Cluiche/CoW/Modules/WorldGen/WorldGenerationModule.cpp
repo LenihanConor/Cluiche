@@ -1090,6 +1090,19 @@ Json::Value WorldGenerationModule::ImportWorldFileFromPath(const std::string& ab
     return r;
 }
 
+Json::Value WorldGenerationModule::ImportWorldFileFromDocument(const Json::Value& document)
+{
+    Json::StreamWriterBuilder writer;
+    writer["indentation"] = "";
+    writer["precision"] = 17;
+    const std::string text = Json::writeString(writer, document);
+    Json::Value r = mSession.ImportWorldFromText(text, std::string(), "world document");
+    LogWorldFileReply("import", r);
+    if (r.isObject() && r.isMember("success") && r["success"].asBool())
+        OnWorldImported();   // no baked id: a document does not know the file it came from
+    return r;
+}
+
 Json::Value WorldGenerationModule::ValidateWorld(const Json::Value& args)
 {
     const bool hasFile = args.isObject() && args.isMember("file");

@@ -109,6 +109,9 @@ public:
     // path (locked world, WorldGenerationComplete once with the new revision, all-or-nothing). A success records the
     // file stem as the terrain baked id.
     Json::Value ImportWorldFileFromPath(const std::string& absolutePath);
+    // As ImportWorldFileFromPath for an already-parsed `.wld.json` document (what the real bundle loader hands the
+    // terrain participant). Same locked / publish-once / all-or-nothing behaviour; records NO baked id.
+    Json::Value ImportWorldFileFromDocument(const Json::Value& document);
 
     // Asset-bundle participants (HexWorldAssetBundleModule finds this module by name): the "terrain" kind is the
     // TerrainParticipant owned here, returned by reference; any other kind is null.

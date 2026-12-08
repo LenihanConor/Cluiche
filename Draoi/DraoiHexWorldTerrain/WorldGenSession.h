@@ -137,6 +137,9 @@ public:
     // Same all-or-nothing and locked semantics; a missing file, relative or empty path is a clean {success:false, error}
     // reply that changes nothing. The reply's "name" is the file stem.
     Json::Value ImportWorldFromPath(const std::string& absolutePath);
+    // As ImportWorldFromPath, but for `.wld.json` text already in memory (the path import reads the file and calls this).
+    // `name` fills the reply's "name", `label` the error text and the reply's "path". Same all-or-nothing, locked semantics.
+    Json::Value ImportWorldFromText(const std::string& text, const std::string& name, const std::string& label);
 
     // Runs the validation set on the CURRENT world (the terrain navigation profile, the injected GuaranteeSpec's
     // entries in file order (a variant_cover entry only when the world holds sites of its kind), the registry's

@@ -1213,5 +1213,8 @@
     <ClCompile Include="..\Modules\Weather\WeatherPackParticipant.cpp">
       <Filter>Modules\Weather</Filter>
     </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoadRealTerrainWeather.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

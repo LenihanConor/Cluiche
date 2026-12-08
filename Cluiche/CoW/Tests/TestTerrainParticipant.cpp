@@ -1,5 +1,5 @@
 // CoW::TerrainParticipant (kind "terrain"): the asset-bundle participant over WorldGenerationModule.
-// Apply takes {baked: absolutePath} or {preset, seed, size}; Capture reports baked / preset / edited / none.
+// Apply takes {baked: absolutePath}, a baked world document (no baked/preset key), or {preset, seed, size}; Capture reports baked / preset / edited / none.
 #include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
@@ -333,6 +333,121 @@ TEST(TerrainParticipant, FailedApplyLeavesCaptureUnchangedAndSetsAMessage)
         EXPECT_EQ(f.module.GetWorldRevision(), revision);
         EXPECT_FALSE(f.module.GetSession().IsDirty());
     }
+}
+
+namespace
+{
+    Json::Value BakedDocument()
+    {
+        std::ifstream in(BakedFile(), std::ios::binary);
+        std::stringstream ss;
+        ss << in.rdbuf();
+        Json::Value doc;
+        Json::CharReaderBuilder b;
+        std::string errs;
+        std::istringstream is(ss.str());
+        EXPECT_TRUE(Json::parseFromStream(b, is, &doc, &errs)) << errs;
+        return doc;
+    }
+}
+
+TEST(TerrainParticipant, WorldDocumentImportsLikeThePathImport)
+{
+    TerrainFixture byPath;
+    TerrainParticipant pathPart(byPath.module);
+    ApplyReport r;
+    ASSERT_TRUE(pathPart.Apply(BakedSpec(), r)) << r.mError;
+
+    TerrainFixture byDoc;
+    TerrainParticipant docPart(byDoc.module);
+    ASSERT_TRUE(docPart.Apply(BakedDocument(), r)) << r.mError;
+    const Json::Value c = docPart.Capture();
+    EXPECT_EQ(c["source"].asString(), "baked");
+    EXPECT_EQ(c["hash"].asString(), pathPart.Capture()["hash"].asString());
+    EXPECT_EQ(c["hash"].asString(), HashOf(byDoc));
+    EXPECT_EQ(c["id"].asString(), std::string());   // a document does not know its file
+    EXPECT_EQ(c["size"].asString(), "Small");
+    EXPECT_TRUE(byDoc.module.GetSession().IsLocked());
+    EXPECT_TRUE(byDoc.module.GetSession().IsImported());
+    EXPECT_EQ(byDoc.module.GetSession().Revision(), byPath.module.GetSession().Revision());
+}
+
+TEST(TerrainParticipant, WorldDocumentReplacesAnUnlockedGeneratedWorld)
+{
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport r;
+    ASSERT_TRUE(p.Apply(PresetSpec("continental", 77, "Large"), r)) << r.mError;
+    f.Settle();
+    ASSERT_TRUE(p.Apply(BakedDocument(), r)) << r.mError;
+    EXPECT_EQ(p.Capture()["source"].asString(), "baked");
+    EXPECT_EQ(p.Capture()["size"].asString(), "Small");
+}
+
+TEST(TerrainParticipant, MalformedWorldDocumentLeavesTheWorldUnchanged)
+{
+    Json::Value truncated = BakedDocument();
+    truncated["world"].removeMember("cells");
+    Json::Value junk(Json::objectValue);
+    junk["hello"] = "world";
+    Json::Value empty(Json::objectValue);
+
+    const std::pair<const char*, Json::Value> cases[] = {
+        { "missing cells", truncated }, { "unrelated object", junk }, { "empty object", empty } };
+    for (const auto& c : cases)
+    {
+        SCOPED_TRACE(c.first);
+        TerrainFixture f;
+        TerrainParticipant p(f.module);
+        ApplyReport seed;
+        ASSERT_TRUE(p.Apply(PresetSpec("continental", 77, "Large"), seed)) << seed.mError;
+        f.Settle();
+        const Json::Value before = p.Capture();
+        const uint32_t revision = f.module.GetWorldRevision();
+        const std::string hash = HashOf(f);
+        ApplyReport r;
+        EXPECT_FALSE(p.Apply(c.second, r));
+        EXPECT_FALSE(r.mError.empty());
+        EXPECT_EQ(p.Capture(), before);
+        EXPECT_EQ(f.module.GetWorldRevision(), revision);
+        EXPECT_EQ(HashOf(f), hash);
+        EXPECT_FALSE(f.module.GetSession().IsLocked());
+    }
+}
+
+TEST(TerrainParticipant, WorldDocumentPlusBakedKeyIsRefusedAsBoth)
+{
+    Json::Value both = BakedDocument();
+    both["baked"] = BakedFile();
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport r;
+    EXPECT_FALSE(p.Apply(both, r));
+    EXPECT_FALSE(r.mError.empty());
+    EXPECT_EQ(p.Capture()["source"].asString(), "none");
+}
+
+TEST(TerrainParticipant, WorldDocumentWithAPresetKeyIsThePresetForm)
+{
+    Json::Value doc = BakedDocument();
+    doc["preset"] = "continental";   // preset form now: seed and size are required, the document body is ignored
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport r;
+    EXPECT_FALSE(p.Apply(doc, r));
+    EXPECT_NE(r.mError.find("seed"), std::string::npos) << r.mError;
+    EXPECT_EQ(p.Capture()["source"].asString(), "none");
+}
+
+TEST(TerrainParticipant, WorldDocumentImportPublishesOneRevisionBump)
+{
+    TerrainFixture f;
+    TerrainParticipant p(f.module);
+    ApplyReport r;
+    const uint32_t before = f.module.GetWorldRevision();
+    ASSERT_TRUE(p.Apply(BakedDocument(), r)) << r.mError;
+    EXPECT_EQ(f.module.GetWorldRevision(), before + 1);
+    EXPECT_TRUE(p.IsReady(f.module.GetWorldRevision()));
 }
 
 TEST(TerrainParticipant, SeedAtTwoToThe53IsAccepted)

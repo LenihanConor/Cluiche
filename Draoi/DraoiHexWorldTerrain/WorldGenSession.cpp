@@ -1494,6 +1494,21 @@ Json::Value WorldGenSession::ImportWorldFromPath(const std::string& absolutePath
             return Error("read failed: " + source.string());
         }
     }
+    return ImportWorldFromText(text, source.stem().string(), source.string());
+}
+
+Json::Value WorldGenSession::ImportWorldFromText(const std::string& text, const std::string& name, const std::string& label)
+{
+    Json::Value busy;
+    if (BusyRefusal(busy))
+    {
+        return busy;
+    }
+    Json::Value noRules;
+    if (RulesRefusal(noRules))
+    {
+        return noRules;
+    }
 
     WorldJsonContext context;
     context.registry = &Registry();
@@ -1501,7 +1516,6 @@ Json::Value WorldGenSession::ImportWorldFromPath(const std::string& absolutePath
     context.rulesVersion = mRules.rulesVersion;
     WorldStructure imported;
     const WorldImportResult result = ImportWorldText(text, context, imported);
-    const std::string label = source.string();
     if (!result.ok)
     {
         Json::Value r = Error("cannot import " + label + ": " + result.error.message);
@@ -1514,7 +1528,7 @@ Json::Value WorldGenSession::ImportWorldFromPath(const std::string& absolutePath
         }
         return r;
     }
-    return AdoptImportedWorld(std::move(imported), result.warnings, source.stem().string(), label, text.size());
+    return AdoptImportedWorld(std::move(imported), result.warnings, name, label, text.size());
 }
 
 Json::Value WorldGenSession::AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,

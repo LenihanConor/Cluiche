@@ -43,11 +43,30 @@ bool TerrainParticipant::Apply(const Json::Value& rawPart, Draoi::HexWorld::Asse
     }
     const bool hasBaked = rawPart.isMember("baked");
     const bool hasPreset = rawPart.isMember("preset");
-    if (hasBaked == hasPreset)
+    if (hasBaked && hasPreset)
     {
-        report.SetError(hasBaked ? "terrain part must hold either \"baked\" or \"preset\", not both"
-                                 : "terrain part must hold \"baked\" or \"preset\"");
+        report.SetError("terrain part must hold either \"baked\" or \"preset\", not both");
         return false;
+    }
+    if (hasBaked && rawPart.size() > 1)
+    {
+        report.SetError("terrain \"baked\" must be the only key (a world document cannot also name a file)");
+        return false;
+    }
+    if (!hasBaked && !hasPreset)
+    {
+        // Neither key: the part is the baked world DOCUMENT itself (what the bundle loader hands over). The session's own
+        // import validation decides whether it is one; a non-world object is refused there, changing nothing.
+        const Json::Value reply = mModule.ImportWorldFileFromDocument(rawPart);
+        if (!reply.isObject() || !reply["success"].asBool())
+        {
+            const std::string why = reply.isObject() ? reply["error"].asString() : std::string("no reply");
+            DIA_LOG_WARNING("WGEN", "TerrainParticipant: world document import refused: %s", why.c_str());
+            report.SetError(("terrain world document import failed: " + (why.empty() ? std::string("unknown error") : why)).c_str());
+            return false;
+        }
+        mModule.NotifyAction();
+        return true;
     }
 
     if (hasBaked)
