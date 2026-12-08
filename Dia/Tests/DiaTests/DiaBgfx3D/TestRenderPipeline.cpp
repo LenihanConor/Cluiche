@@ -695,3 +695,56 @@ TEST(RenderPipeline, PostStackIntermediateViewSitsAfterLayersAndBeforeTheTail)
                 EXPECT_GT(PositionOf(o, v), inter) << "view " << v;
         }
 }
+
+// ---- Pipeline file names the Feature D post stack (Feature D AC 12 amendment) ----
+
+namespace
+{
+    const char* const kStackJson = R"({
+      "layers": ["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],
+      "passes": [
+        { "id": "grade", "program": "post/composite", "inputs": ["scene.colour"] },
+        { "id": "stack", "program": "post/stack" }
+      ] })";
+}
+
+TEST(RenderPipelineStackPass, StackProgramIsKnownAndParses)
+{
+    using namespace Dia::Bgfx3D;
+    EXPECT_TRUE(IsKnownPostProgram(StringCRC("post/stack")));
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kStackJson));
+    ASSERT_EQ(2u, p.PassCount());
+    EXPECT_TRUE(p.PassAt(1).program == StringCRC("post/stack"));
+}
+
+TEST(RenderPipelineStackPass, StackPassIsNotAPlanStep)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kStackJson));
+    const PostPlan plan = p.BuildPostPlan(true, true);
+    ASSERT_EQ(1u, plan.stepCount);
+    EXPECT_EQ(0u, plan.steps[0].passIndex);
+    EXPECT_EQ(PostSource::PingA, plan.presentSource);
+}
+
+TEST(RenderPipelineStackPass, EnabledFollowsListingAndToggle)
+{
+    using namespace Dia::Bgfx3D;
+    RenderPipeline defaults;
+    EXPECT_TRUE(defaults.IsPostStackEnabled());   // not listed: behaviour unchanged
+
+    RenderPipeline noStack;
+    ASSERT_TRUE(noStack.LoadFromString(kTwoPassJson));
+    EXPECT_TRUE(noStack.IsPostStackEnabled());
+
+    RenderPipeline p;
+    ASSERT_TRUE(p.LoadFromString(kStackJson));
+    EXPECT_TRUE(p.IsPostStackEnabled());
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("stack"), false));
+    EXPECT_FALSE(p.IsPostStackEnabled());
+    EXPECT_EQ(1u, p.BuildPostPlan(true, true).stepCount); // other passes unaffected
+    ASSERT_TRUE(p.SetPassEnabled(StringCRC("stack"), true));
+    EXPECT_TRUE(p.IsPostStackEnabled());
+}

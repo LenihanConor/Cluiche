@@ -74,7 +74,7 @@ namespace Dia
 
         bool IsKnownPostProgram(Dia::Core::StringCRC program)
         {
-            static const char* const kPrograms[] = { "post/composite" };
+            static const char* const kPrograms[] = { "post/composite", kPostStackProgramName };
             for (const char* p : kPrograms)
                 if (Dia::Core::StringCRC(p) == program)
                     return true;
@@ -324,6 +324,21 @@ namespace Dia
             return false;
         }
 
+        bool RenderPipeline::IsPostStackEnabled() const
+        {
+            const Dia::Core::StringCRC stack(kPostStackProgramName);
+            bool listed = false;
+            for (size_t i = 0; i < mPassCount; ++i)
+            {
+                if (mPasses[i].program != stack)
+                    continue;
+                listed = true;
+                if (mPassEnabled[i])
+                    return true;
+            }
+            return !listed;
+        }
+
         PostPlan RenderPipeline::BuildPostPlan(bool hasSceneTarget, bool sceneDepthSampleable) const
         {
             PostPlan plan;
@@ -334,7 +349,7 @@ namespace Dia
             PostSource prev = PostSource::SceneColour;
             for (size_t i = 0; i < mPassCount; ++i)
             {
-                if (!mPassEnabled[i])
+                if (!mPassEnabled[i] || mPasses[i].program == Dia::Core::StringCRC(kPostStackProgramName))
                     continue;
                 const size_t k = plan.stepCount;
                 PostStep& step = plan.steps[k];

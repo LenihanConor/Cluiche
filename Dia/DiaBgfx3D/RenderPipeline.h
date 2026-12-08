@@ -57,6 +57,12 @@ namespace Dia
         // Fixed registry of cooked post programs ("post/composite" seeded; later features add more).
         bool IsKnownPostProgram(Dia::Core::StringCRC program);
 
+        // Reserved program name that lets the pipeline file name Feature D's PostProcessStack
+        // composite (so the file controls whether it runs). It is NOT a PostPassRunner step:
+        // BuildPostPlan leaves it out of the plan, and PostProcessStack stays the executor (the
+        // caller asks RenderPipeline::IsPostStackEnabled()).
+        const char* const kPostStackProgramName = "post/stack";
+
         // Max declared pass parameter sets ("paramSets" in the file).
         constexpr size_t kRenderPipelineMaxParamSets = 8;
 
@@ -153,7 +159,12 @@ namespace Dia
             // the set is not declared.
             bool SetPassParams(Dia::Core::StringCRC setName, const PostCompositeParams& values);
 
-            // Ordered steps for the enabled passes. Empty when there is no scene target or no
+            // Whether the Feature D post stack composite should run. True when the file lists no
+            // "post/stack" pass (default behaviour unchanged); otherwise true only while at least
+            // one listed stack pass is enabled (SetPassEnabled toggles it).
+            bool IsPostStackEnabled() const;
+
+            // Ordered steps for the enabled passes ("post/stack" passes are not steps). Empty when there is no scene target or no
             // enabled pass. `prev` is the previous step's target (the scene colour for the first
             // step); scene.depth inputs are dropped when the target has no sampleable depth.
             PostPlan BuildPostPlan(bool hasSceneTarget, bool sceneDepthSampleable) const;
