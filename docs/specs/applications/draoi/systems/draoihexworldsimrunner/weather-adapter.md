@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldSimRunner Weather Adapter and SLOW_ Hook (Feature 4)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 4)
-**Status:** `Approved` (2026-12-06)
+**Status:** `Done` (2026-12-08). **Closed 2026-12-08 with one waived item:** the storm-equivalence test against the CoW `DirectSink` (Open Question 1a, task 7) is not built; `DirectSink` and `QueuedSink` have no storm command, so it cannot be written as described. Waived by the user until a consumer needs the equivalence. Weather checks read run data through the trace hook (`IWorldSimTrace::RunData`), not the `RecordedWeatherTrace` the spec sketched.
 **Gameplay Domains:** world generation, weather
 **Depends on:** Feature 1 (check kit, Done): `IWorldSimTrace`, `LayerId`, `ICheck`, `CheckResult`. Feature 2 (baseline, edge cases, report, Approved): `BaselineStore`, `RunReport`, `AtomicWrite`. Feature 3 (runner core, being drafted): this spec names only the system-spec interfaces `IWorldSimAdapter`, `RunPlan`, `IBakedWorldSource` and `BakedWorld`; their exact signatures are Feature 3's and this spec follows them. DraoiHexWorldWeather (built): `WeatherRunner` (start-week offset, built), `WeatherSimulation`, `WeatherStepProfile`, `WeatherPreset`/`ApplyPreset`.
 **Consumed by:** WeatherTestbed Feature 2 rows 17-20 and Feature 3 (thin CoW consumers: `WeatherTestbedWeatherChecks`, `WeatherTestbedTestPlan`, `SLOW_WeatherTestbedVerdict`).
