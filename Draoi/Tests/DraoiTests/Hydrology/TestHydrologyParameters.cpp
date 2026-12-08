@@ -118,7 +118,7 @@ TEST(HydrologyParameters, CrossRowRulesHoldOnDefaults)
     EXPECT_LE(p.freezeThreshold, p.freezeThawTemp);
 }
 
-// ---- Task 15: the shipped sidecar (Testing/Data copy of Cluiche/Assets/CoW/Global/Hydrology/hydro_parameters.schema.json) ----
+// ---- Task 15: the shipped sidecar (the Testing/Data copy of the shipped sidecar) ----
 namespace
 {
     const char* const kSidecarPath = "Draoi/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
