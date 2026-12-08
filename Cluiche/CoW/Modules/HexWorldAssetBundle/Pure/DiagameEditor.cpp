@@ -1,5 +1,4 @@
 #include "DiagameEditor.h"
-#include "pch.h"
 
 #include <DiaCore/Json/external/json/json.h>
 
