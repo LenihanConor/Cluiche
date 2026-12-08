@@ -1,7 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diabgfx3d/post-process-stack.md
-**Status:** Done
-
-Context: Feature F (render-pipeline) already shipped `PostPassRunner`, `PostPlan`, `fs_post_composite.sc` (identity + exposure) and views 15-21. Feature D's composite should build on that runner (programs registered by name, `u_postParams`) rather than a second view/ping-pong mechanism; reconcile with the spec's `PostProcessStack` surface at task 1.
+**Status:** Done: Feature F (render-pipeline) already shipped `PostPassRunner`, `PostPlan`, `fs_post_composite.sc` (identity + exposure) and views 15-21. Feature D's composite should build on that runner (programs registered by name, `u_postParams`) rather than a second view/ping-pong mechanism; reconcile with the spec's `PostProcessStack` surface at task 1.
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|

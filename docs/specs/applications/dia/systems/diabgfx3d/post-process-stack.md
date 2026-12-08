@@ -10,7 +10,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/alive.js` (`PostFX`, `POST_FS`)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: bgfx depth range, `wobbleHz`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (effect includes, passes listed in Feature F): re-sign-off pending.** Revises the DiaBgfx3D module rule "post-processing: out of scope (RB-001)" (see below).
+`Done` (2026-11-24, user, after spec review: bgfx depth range, `wobbleHz`, tweakable params with sidecar). Drafted 2026-11-20 from the approved prototype. **AD-001 signed off 2026-11-24 (user).** **Amended 2026-11-24 (effect includes, passes listed in Feature F): re-sign-off pending.** Revises the DiaBgfx3D module rule "post-processing: out of scope (RB-001)" (see below).
 
 ## Summary
 
