@@ -494,3 +494,60 @@ TEST(DiaGraphics3D_Mock, MockMesh3DFrameData_ConstructsAndWorks)
     mock.RequestDrawMesh(cmd);
     EXPECT_EQ(mock.GetMeshDraws().Size(), 1u);
 }
+
+// ===========================================================================
+// ShouldRender3D / HasCamera (camera-only frames still take the 3D path)
+// ===========================================================================
+
+TEST(DiaGraphics3D_Mesh3DFrameData, ShouldRender3D_EmptyFrame_False)
+{
+    Mesh3DFrameData f;
+    EXPECT_FALSE(f.HasCamera());
+    EXPECT_FALSE(f.ShouldRender3D());
+}
+
+TEST(DiaGraphics3D_Mesh3DFrameData, ShouldRender3D_CameraOnly_True)
+{
+    Mesh3DFrameData f;
+    f.SetCamera(Camera3D());
+    EXPECT_TRUE(f.HasCamera());
+    EXPECT_TRUE(f.ShouldRender3D());
+}
+
+TEST(DiaGraphics3D_Mesh3DFrameData, ShouldRender3D_DrawsOnly_True)
+{
+    Mesh3DFrameData f;
+    f.RequestDrawMesh(Mesh3DDrawCommand());
+    EXPECT_FALSE(f.HasCamera());
+    EXPECT_TRUE(f.ShouldRender3D());
+}
+
+TEST(DiaGraphics3D_Mesh3DFrameData, ShouldRender3D_ClearedFlushFrame_False)
+{
+    Mesh3DFrameData f;
+    f.SetCamera(Camera3D());
+    f.RequestDrawMesh(Mesh3DDrawCommand());
+    f.Clear();
+    EXPECT_FALSE(f.HasCamera());
+    EXPECT_FALSE(f.ShouldRender3D());
+}
+
+TEST(DiaGraphics3D_Mesh3DFrameData, ShouldRender3D_SurvivesCopy)
+{
+    Mesh3DFrameData a;
+    a.SetCamera(Camera3D());
+    Mesh3DFrameData b;
+    b.Copy(a);
+    EXPECT_TRUE(b.ShouldRender3D());
+}
+
+TEST(DiaGraphics3D_FrameData3D, ShouldRender3D_CameraOnly_SurvivesCopyAndClear)
+{
+    FrameData3D a;
+    static_cast<Mesh3DFrameData&>(a).SetCamera(Camera3D());
+    FrameData3D b;
+    b.Copy(a);
+    EXPECT_TRUE(b.ShouldRender3D());
+    b.Clear();
+    EXPECT_FALSE(b.ShouldRender3D());
+}

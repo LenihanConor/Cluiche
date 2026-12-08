@@ -329,6 +329,7 @@ namespace Dia
             }
             if (drawSkirt && HasSkirt())
             {
+                DIA_PROFILE_SCOPE("Heightfield.Skirt", Dia::Observation::Profile::Category::kDiaGraphics);
                 // Flat skirt: the same program, flat mode (heightfield.sh u_heightFlat), vertices are world xy.
                 setUniforms(BuildHeightfieldSkirtUniforms(mTable, mSource, mHeightScale, material, mSkirtHeight));
                 bgfx::setTexture(0, bgfx::UniformHandle{ mSampler }, bgfx::TextureHandle{ mSource.textureIdx }, samplerFlags);

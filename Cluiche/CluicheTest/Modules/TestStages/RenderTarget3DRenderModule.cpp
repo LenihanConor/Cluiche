@@ -978,6 +978,9 @@ bool RenderTarget3DRenderModule::BeginHeightfield()
     if (!mCanvas3D->InitHeightfieldMesh(mHf))
         return false;
 
+    // bgfx3d.heightfield_chunks_drawn, injected like the sprite gauges (the stage is the only app-side registration point).
+    mHf.SetMetrics(Dia::Observation::Metric::MetricRegistry::Instance().RegisterGauge(Dia::Core::StringCRC("bgfx3d.heightfield_chunks_drawn")));
+
     HeightfieldParams params;
     params.chunkVerts = kHfChunkVerts;
     params.vertsPerUnit = kHfVertsPerUnit;
