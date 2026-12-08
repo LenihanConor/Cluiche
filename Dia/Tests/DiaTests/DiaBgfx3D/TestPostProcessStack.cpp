@@ -83,7 +83,7 @@ protected:
         if (!mShadersFound)
             return;
         mLoaded = mProgram.LoadFromPath(Dia::Bgfx::Testing::ShaderRoot(), "dx11",
-                                        "3d/vs_post_composite.bin", "3d/fs_post_composite.bin");
+                                        "3d/vs_post_composite.bin", "3d/fs_post_stack.bin");
     }
 
     void TearDown() override
@@ -216,6 +216,40 @@ TEST(DiaBgfx3D_PostProcessStackPure, CompositeViewDrawsAfterSceneViewsAndBeforeU
     EXPECT_GT(kPostCompositeViewId, 3);
 }
 
+// Task 8: the uniform block layout the shaders read (post/params.sh).
+TEST(DiaBgfx3D_PostProcessStackPure, PackCompositeUniformsMatchesTheShaderLayout)
+{
+    CompositeParams p;
+    p.tilt = { 0.5f, 0.3f, 0.2f, 9.0f };
+    p.haze.strength = 0.7f; p.haze.startDistance = 5.0f; p.haze.scaleDistance = 20.0f; p.haze.maxBlend = 0.6f;
+    p.haze.colour = 0x80402010; // R = bits 0-7
+    p.sky.enabled = true; p.sky.cloudAmount = 0.4f; p.sky.cloudScale = 2.0f; p.sky.cloudDriftSpeed = -0.5f;
+    p.sky.cloudEdgeInk = 0.25f; p.sky.depthThreshold = 0.9f;
+    p.sky.horizon = 0xFF0000FF; p.sky.zenith = 0xFF00FF00; p.sky.cloud = 0x00FF0000;
+    p.silhouette.enabled = true; p.silhouette.threshold = 0.1f; p.silhouette.softness = 0.2f;
+    p.silhouette.wobblePx = 1.5f; p.silhouette.wobbleHz = 6.0f; p.silhouette.inkColour = 0xFFFFFFFF;
+    p.vignette = 0.3f;
+    float u[Dia::Bgfx3D::kCompositeUniformCount][4];
+    Dia::Bgfx3D::PackCompositeUniforms(p, 2.0f, 200, 100, u);
+    EXPECT_FLOAT_EQ(0.5f, u[0][0]); EXPECT_FLOAT_EQ(9.0f, u[0][3]);
+    EXPECT_FLOAT_EQ(0.7f, u[1][0]); EXPECT_FLOAT_EQ(20.0f, u[1][2]); EXPECT_FLOAT_EQ(0.6f, u[1][3]);
+    EXPECT_FLOAT_EQ(0x10 / 255.0f, u[2][0]); EXPECT_FLOAT_EQ(0x80 / 255.0f, u[2][3]);
+    EXPECT_FLOAT_EQ(1.0f, u[3][0]); EXPECT_FLOAT_EQ(-0.5f, u[3][3]);
+    EXPECT_FLOAT_EQ(0.25f, u[4][0]); EXPECT_FLOAT_EQ(0.9f, u[4][1]);
+    EXPECT_FLOAT_EQ(1.0f, u[5][0]); EXPECT_FLOAT_EQ(0.0f, u[5][1]);
+    EXPECT_FLOAT_EQ(1.0f, u[6][1]); EXPECT_FLOAT_EQ(0.0f, u[6][0]);
+    EXPECT_FLOAT_EQ(1.0f, u[7][2]); EXPECT_FLOAT_EQ(0.0f, u[7][3]);
+    EXPECT_FLOAT_EQ(1.0f, u[8][0]); EXPECT_FLOAT_EQ(1.5f, u[8][3]);
+    EXPECT_FLOAT_EQ(6.0f, u[9][0]);
+    EXPECT_FLOAT_EQ(1.0f, u[10][3]);
+    EXPECT_FLOAT_EQ(0.3f, u[11][0]); EXPECT_FLOAT_EQ(2.0f, u[11][1]);
+    EXPECT_FLOAT_EQ(1.0f / 200.0f, u[11][2]); EXPECT_FLOAT_EQ(1.0f / 100.0f, u[11][3]);
+    const CompositeParams off;
+    Dia::Bgfx3D::PackCompositeUniforms(off, 0.0f, 0, 0, u);
+    EXPECT_FLOAT_EQ(0.0f, u[3][0]); // sky disabled packs 0
+    EXPECT_FLOAT_EQ(0.0f, u[11][2]); // zero size does not divide by zero
+}
+
 // AC 1: identity with every effect off.
 TEST_F(DiaBgfx3D_PostProcessStackTest, IdentityWithEveryEffectOff)
 {
@@ -244,6 +278,60 @@ TEST_F(DiaBgfx3D_PostProcessStackTest, IdentityWithEveryEffectOff)
 
     ReleaseView();
     dst.Destroy();
+    scene.Destroy();
+}
+
+// Task 8: a pass built from the post/*.sh includes alone (fs_post_includes_test.sc has its own copy of the
+// chain) renders the same as the default composite (fs_post_stack.sc) for the same params.
+TEST_F(DiaBgfx3D_PostProcessStackTest, IncludeOnlyPassEqualsTheCompositeForTheSameParams)
+{
+    if (!RequireShaders()) return;
+    Dia::Bgfx::ShaderProgram includeOnly;
+    ASSERT_TRUE(includeOnly.LoadFromPath(Dia::Bgfx::Testing::ShaderRoot(), "dx11",
+                                         "3d/vs_post_composite.bin", "3d/fs_post_includes_test.bin"))
+        << "Failed to load fs_post_includes_test from '" << Dia::Bgfx::Testing::ShaderRoot() << "/dx11/3d'";
+    PostProcessStack other;
+    ASSERT_TRUE(mStack.Init(&mProgram));
+    ASSERT_TRUE(other.Init(&includeOnly));
+
+    CompositeParams params;
+    params.tilt.strength = 0.0f; // every effect still identity until tasks 2-5; a non-default block is uploaded
+    params.haze.colour = 0xFF8090A0;
+    params.sky.horizon = 0xFF112233;
+    params.sky.cloudAmount = 0.25f;
+    params.silhouette.threshold = 0.5f;
+    params.vignette = 0.0f;
+    mStack.SetComposite(params);
+    other.SetComposite(params);
+
+    RenderTarget scene, dstA, dstB;
+    ASSERT_TRUE(scene.Create(MakeDesc(16, 16)));
+    ASSERT_TRUE(dstA.Create(MakeDesc(16, 16)));
+    ASSERT_TRUE(dstB.Create(MakeDesc(16, 16)));
+    FillPattern(scene);
+    ClearToMagenta(dstA);
+    ClearToMagenta(dstB);
+
+    BindView(kPostCompositeViewId, dstA);
+    mStack.Draw(mCamera, scene, ViewportRect{ 0, 0, 16, 16 }, 1.5f);
+    bgfx::frame();
+    const std::vector<uint8_t> a = Read(dstA);
+
+    BindView(kPostCompositeViewId, dstB);
+    other.Draw(mCamera, scene, ViewportRect{ 0, 0, 16, 16 }, 1.5f);
+    bgfx::frame();
+    const std::vector<uint8_t> b = Read(dstB);
+
+    ASSERT_EQ(a.size(), b.size());
+    EXPECT_FALSE(Same(Rgba{ 0xFF, 0x00, 0xFF, 0xFF }, PixelAt(a, 16, 3, 3))) << "composite drew nothing";
+    for (uint16_t y = 0; y < 16; ++y)
+        for (uint16_t x = 0; x < 16; ++x)
+            EXPECT_TRUE(Near(PixelAt(a, 16, x, y), PixelAt(b, 16, x, y), 1)) << x << "," << y;
+
+    ReleaseView();
+    other.Shutdown();
+    dstB.Destroy();
+    dstA.Destroy();
     scene.Destroy();
 }
 

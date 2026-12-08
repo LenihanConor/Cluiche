@@ -20,6 +20,39 @@ namespace Dia
             const char* const kSamplerNames[3] = { "s_sceneColour", "s_sceneDepth", "s_prev" };
         }
 
+        const char* const kCompositeUniformNames[kCompositeUniformCount] =
+        {
+            "u_postTilt", "u_postHaze", "u_postHazeColour", "u_postSky", "u_postSky2", "u_postSkyHorizon",
+            "u_postSkyZenith", "u_postSkyCloud", "u_postSil", "u_postSil2", "u_postSilInk", "u_postMisc",
+        };
+
+        namespace
+        {
+            void UnpackColour(uint32_t rgba, float out[4])
+            {
+                for (int i = 0; i < 4; ++i)
+                    out[i] = static_cast<float>((rgba >> (8 * i)) & 0xFFu) / 255.0f;
+            }
+            void Set4(float out[4], float a, float b, float c, float d) { out[0] = a; out[1] = b; out[2] = c; out[3] = d; }
+        }
+
+        void PackCompositeUniforms(const CompositeParams& p, float timeSeconds, uint16_t width, uint16_t height,
+                                   float out[kCompositeUniformCount][4])
+        {
+            Set4(out[0], p.tilt.strength, p.tilt.focusY, p.tilt.bandHalfWidth, p.tilt.maxBlurPx);
+            Set4(out[1], p.haze.strength, p.haze.startDistance, p.haze.scaleDistance, p.haze.maxBlend);
+            UnpackColour(p.haze.colour, out[2]);
+            Set4(out[3], p.sky.enabled ? 1.0f : 0.0f, p.sky.cloudAmount, p.sky.cloudScale, p.sky.cloudDriftSpeed);
+            Set4(out[4], p.sky.cloudEdgeInk, p.sky.depthThreshold, 0.0f, 0.0f);
+            UnpackColour(p.sky.horizon, out[5]);
+            UnpackColour(p.sky.zenith, out[6]);
+            UnpackColour(p.sky.cloud, out[7]);
+            Set4(out[8], p.silhouette.enabled ? 1.0f : 0.0f, p.silhouette.threshold, p.silhouette.softness, p.silhouette.wobblePx);
+            Set4(out[9], p.silhouette.wobbleHz, 0.0f, 0.0f, 0.0f);
+            UnpackColour(p.silhouette.inkColour, out[10]);
+            Set4(out[11], p.vignette, timeSeconds, width > 0 ? 1.0f / width : 0.0f, height > 0 ? 1.0f / height : 0.0f);
+        }
+
         uint32_t ClampCompositeParams(CompositeParams& p)
         {
             float* const fields[kCompositeRangeCount] =
@@ -115,6 +148,16 @@ namespace Dia
                 return false;
             }
             mDepthUniformIdx = du.idx;
+            for (uint32_t i = 0; i < kCompositeUniformCount; ++i)
+            {
+                const bgfx::UniformHandle cu = bgfx::createUniform(kCompositeUniformNames[i], bgfx::UniformType::Vec4);
+                if (!bgfx::isValid(cu))
+                {
+                    Shutdown();
+                    return false;
+                }
+                mCompositeUniformIdx[i] = cu.idx;
+            }
             mProgram = compositeProgram;
             mInitialised = true;
             return true;
@@ -131,7 +174,6 @@ namespace Dia
         void PostProcessStack::Draw(const Dia::Graphics3D::Camera3D& camera, const Dia::Bgfx::RenderTarget& scene,
                                     const ViewportRect& rect, float timeSeconds)
         {
-            (void)timeSeconds;
             const uint16_t W = scene.Width();
             const uint16_t H = scene.Height();
             if (!mInitialised || scene.ColourTextureIdx() == UINT16_MAX || W == 0 || H == 0
@@ -212,6 +254,15 @@ namespace Dia
             du.idx = mDepthUniformIdx;
             bgfx::setUniform(du, depthVec);
 
+            float packed[kCompositeUniformCount][4];
+            PackCompositeUniforms(mParams, timeSeconds, W, H, packed);
+            for (uint32_t i = 0; i < kCompositeUniformCount; ++i)
+            {
+                bgfx::UniformHandle cu;
+                cu.idx = mCompositeUniformIdx[i];
+                bgfx::setUniform(cu, packed[i]);
+            }
+
             bgfx::setVertexBuffer(0, &tvb);
             bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A);
             bgfx::ProgramHandle program;
@@ -244,6 +295,16 @@ namespace Dia
                 du.idx = mDepthUniformIdx;
                 bgfx::destroy(du);
                 mDepthUniformIdx = UINT16_MAX;
+            }
+            for (uint16_t& idx : mCompositeUniformIdx)
+            {
+                if (idx != UINT16_MAX)
+                {
+                    bgfx::UniformHandle cu;
+                    cu.idx = idx;
+                    bgfx::destroy(cu);
+                    idx = UINT16_MAX;
+                }
             }
             mProgram = nullptr;
             mInitialised = false;

@@ -1,0 +1,27 @@
+$input v_texcoord0
+
+#include <bgfx_shader.sh>
+
+// Test-only pass built from the same includes as fs_post_stack.sc, with its own copy of the chain. A unit test
+// asserts it renders the same as the default composite for the same params.
+#include "post/params.sh"
+#include "post/tiltshift.sh"
+#include "post/haze.sh"
+#include "post/sky.sh"
+#include "post/silhouette.sh"
+#include "post/vignette.sh"
+
+void main()
+{
+    vec2 uv = v_texcoord0;
+    vec2 texel = u_postMisc.zw;
+    float rawDepth = texture2D(s_sceneDepth, uv).x;
+
+    vec4 c = texture2D(s_prev, uv);
+    c = postTiltShift(c, uv, u_postTilt, texel);
+    c = postHaze(c, rawDepth, u_depthParams, u_postHaze, u_postHazeColour);
+    c = postSky(c, uv, rawDepth, u_postSky, u_postSky2, u_postSkyHorizon, u_postSkyZenith, u_postSkyCloud, u_postMisc.y);
+    c = postSilhouette(c, uv, u_depthParams, u_postSil, u_postSil2, u_postSilInk, texel, u_postMisc.y);
+    c = postVignette(c, uv, u_postMisc.x);
+    gl_FragColor = vec4(c.rgb * u_postParams.x, c.a);
+}

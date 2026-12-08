@@ -5,9 +5,9 @@
 // and depth, drawn to the framebuffer bound to the composite view within a viewport rect
 // (split-screen safe).
 //
-// Task 1 scope: the parameter structs (all effects off) and the pass-through composite.
-// The effects (tilt-shift, haze, sky, silhouettes, vignette) are tasks 2-5; until then
-// CompositeParams is stored but does not change the output (every effect off == identity).
+// Tasks 1 and 8 scope: the parameter structs (all effects off), the composite built from the effect
+// includes (Shaders/3d/post/*.sh) and the uniform upload. The effect bodies are tasks 2-5; until then
+// CompositeParams is uploaded but does not change the output (every effect off == identity).
 //
 // View order: the composite draws on kPostCompositeViewId, which IS the scene-present view
 // (see SceneTargetPresent.h): after the scene views 0-3 and before the entity / debug2D /
@@ -106,6 +106,14 @@ namespace Dia
         // Uniform u_depthParams layout: x near, y far, z ortho (0/1), w homogeneousDepth (0/1).
         void PackDepthUniform(const DepthConvention& convention, float out[4]);
 
+        // The CompositeParams uniform block: kCompositeUniformCount vec4s, uploaded every Draw. Names and
+        // layout mirror Shaders/3d/post/params.sh (a unit test pins the packing). Colours unpack from the
+        // RGBA8 word (R = bits 0-7) to 0..1. `timeSeconds` and the target size feed u_postMisc.
+        constexpr uint32_t kCompositeUniformCount = 12;
+        extern const char* const kCompositeUniformNames[kCompositeUniformCount];
+        void PackCompositeUniforms(const CompositeParams& params, float timeSeconds, uint16_t width, uint16_t height,
+                                   float out[kCompositeUniformCount][4]);
+
         // Pixel rectangle inside the target, origin top-left (y down), like a split-screen pane.
         struct ViewportRect
         {
@@ -137,7 +145,8 @@ namespace Dia
             PostProcessStack(const PostProcessStack&) = delete;
             PostProcessStack& operator=(const PostProcessStack&) = delete;
 
-            // `compositeProgram` is the cooked vs/fs_post_composite pair (not owned; must outlive
+            // `compositeProgram` is the cooked vs_post_composite + fs_post_stack pair (or a game pass built from
+            // the Shaders/3d/post/*.sh includes, which reads the same uniforms) (not owned; must outlive
             // this). Needs a live bgfx context (creates the sampler uniforms). False for
             // null/invalid. Idempotent re-init replaces the previous state.
             bool Init(Dia::Bgfx::ShaderProgram* compositeProgram);
@@ -168,6 +177,8 @@ namespace Dia
             uint16_t mSamplerIdx[3] = { UINT16_MAX, UINT16_MAX, UINT16_MAX };
             uint16_t mParamsUniformIdx = UINT16_MAX;
             uint16_t mDepthUniformIdx = UINT16_MAX;
+            uint16_t mCompositeUniformIdx[kCompositeUniformCount] = { UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX,
+                                                                   UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX, UINT16_MAX };
             CompositeParams mParams;
             IPostPass* mPasses[kPostProcessMaxPasses] = {};
             size_t mPassCount = 0;
