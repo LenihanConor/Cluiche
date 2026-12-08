@@ -123,6 +123,7 @@
     <ClInclude Include="Domain\CardDescriptor.h" />
     <ClInclude Include="Domain\ToolDescriptor.h" />
     <ClInclude Include="Domain\SectionContribution.h" />
+    <ClInclude Include="Domain\DebugSectionJson.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DebugLayerManager.cpp" />
@@ -158,6 +159,7 @@
     <ClCompile Include="Console\DomainStateSnapshot.cpp" />
     <ClCompile Include="Console\DomainStateSnapshotPublisher.cpp" />
     <ClCompile Include="Domain\DebugSectionRegistry.cpp" />
+    <ClCompile Include="Domain\DebugSectionJson.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Docs\dia.debug.architecture.module.md" />

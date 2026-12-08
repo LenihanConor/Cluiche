@@ -2784,5 +2784,8 @@
     <ClCompile Include="DiaVisualDebugger\TestDebugToolDescriptor.cpp">
       <Filter>DiaVisualDebugger</Filter>
     </ClCompile>
+    <ClCompile Include="DiaVisualDebugger\TestDebugSectionJson.cpp">
+      <Filter>DiaVisualDebugger</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
