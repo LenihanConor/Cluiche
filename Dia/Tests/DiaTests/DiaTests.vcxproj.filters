@@ -2766,5 +2766,8 @@
     <ClCompile Include="DiaBgfx3D\TestHeightfieldPick.cpp">
       <Filter>DiaBgfx3D</Filter>
     </ClCompile>
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticles.cpp">
+      <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

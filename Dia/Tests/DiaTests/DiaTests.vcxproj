@@ -1186,6 +1186,7 @@
     <ClCompile Include="DiaBgfx3D\TestHeightAt.cpp" />
     <ClCompile Include="DiaBgfx3D\TestHeightfieldDisplacement.cpp" />
     <ClCompile Include="DiaBgfx3D\TestHeightfieldPick.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
