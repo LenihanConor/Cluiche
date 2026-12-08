@@ -245,6 +245,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **DiaCLI: fix stale `test_test_scaffold_draoi.py`** | 2026-12-07 | Done 2026-12-07: test now covers the DraoiTests suite layout plus the legacy fallback |
 | Dia | **Debug section registry and tool descriptors** (raised 2026-12-04) | 2026-12-08 | Moved by `dia docs backlog move` |
 | cow-shared-debug-sections | [spec](specs/) | 2026-12-08 | Marked done by `dia docs spec-done` |
+| CoW | **DraoiHexWorldAssetBundle** | 2026-12-08 | F1-F4, F6 (terrain, weather) Done 2026-12-07; F2 closed 2026-12-08 with BundleDescription and cow.world.bundle.describe; F5 superseded by the world shared section (CoW shared debug sections). Open: ecology/hydro adoption in their own plans; describe defaults provider and isStale seam in HexWorldInspector World view |
 
 ---
 
