@@ -162,5 +162,8 @@
     <ClCompile Include="Hydrology\TestHydrologySidecarLoad.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySidecarFailures.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
