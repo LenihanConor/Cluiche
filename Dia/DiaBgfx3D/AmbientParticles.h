@@ -141,6 +141,13 @@ namespace Dia
             uint16_t height = 0;
         };
 
+        class RenderPipeline;
+
+        // Views from the pipeline's `particles` layer (its own layer, drawn between cutout and
+        // translucent). A pipeline without that layer gives view = kParticleViewSkip (Draw skips and
+        // warns once) rather than ViewIdForLayer's fall-back to opaque.
+        ParticleDrawViews MakeParticleDrawViews(const RenderPipeline& pipeline, uint16_t width, uint16_t height);
+
         class AmbientParticles
         {
         public:

@@ -7,6 +7,7 @@
 #include <vector>
 #include <DiaBgfx3D/AmbientParticles.h>
 #include <DiaBgfx3D/InstanceBuffer.h>
+#include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Core/Angle.h>
 
@@ -495,4 +496,26 @@ TEST(ParticleCull, UnconfiguredKindBuildsNothingWithAFrustum)
     const ParticleFrustum fr = CullFrustum();
     EXPECT_EQ(0u, Build(ap, 2, &fr));
     EXPECT_EQ(0u, ap.LastCulledCount());
+}
+
+// ---- Pipeline particle layer (task 9) ----
+
+TEST(ParticlePipelineLayer, ViewsComeFromTheParticlesLayer)
+{
+    Dia::Bgfx3D::RenderPipeline p;
+    const ParticleDrawViews v = MakeParticleDrawViews(p, 640, 480);
+    EXPECT_EQ(p.ViewIdForLayer(Dia::Core::StringCRC("particles")), v.view);
+    EXPECT_NE(kParticleViewSkip, v.view);
+    EXPECT_NE(p.ViewIdForLayer(Dia::Core::StringCRC("translucent")), v.view);
+    EXPECT_NE(p.ViewIdForLayer(Dia::Core::StringCRC("opaque")), v.view);
+    EXPECT_EQ(640u, v.width);
+    EXPECT_EQ(480u, v.height);
+}
+
+TEST(ParticlePipelineLayer, ViewFollowsLayerWhenReordered)
+{
+    Dia::Bgfx3D::RenderPipeline p;
+    const uint16_t before = MakeParticleDrawViews(p, 0, 0).view;
+    ASSERT_TRUE(p.SwapLayers(Dia::Core::StringCRC("particles"), Dia::Core::StringCRC("translucent")));
+    EXPECT_EQ(before, MakeParticleDrawViews(p, 0, 0).view);   // the view id stays with its layer
 }

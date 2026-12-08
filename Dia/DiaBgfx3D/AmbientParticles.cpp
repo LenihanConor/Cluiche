@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/AmbientParticles.h"
 
 #include "DiaBgfx3D/ParticleParamLimits.h"
+#include "DiaBgfx3D/RenderPipeline.h"
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaGraphics3D/Camera3D.h>
@@ -507,6 +508,16 @@ namespace Dia
         void AmbientParticles::EndFrame()
         {
             for (InstanceBuffer& b : mBuffers) b.BeginFrame();   // drops this frame's transient sets
+        }
+
+        ParticleDrawViews MakeParticleDrawViews(const RenderPipeline& pipeline, uint16_t width, uint16_t height)
+        {
+            const Dia::Core::StringCRC layer("particles");
+            ParticleDrawViews v;
+            v.view = pipeline.HasLayer(layer) ? pipeline.ViewIdForLayer(layer) : kParticleViewSkip;
+            v.width = width;
+            v.height = height;
+            return v;
         }
 
         bool AmbientParticles::SubmitInstances(const ParticleDrawViews& views, const Dia::Graphics3D::Camera3D& camera, ParticleShape shape,
