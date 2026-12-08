@@ -1,0 +1,749 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "draoi.hydro_params",
+  "entries": [
+    {
+      "key": "freeze.threshold",
+      "kind": "parameter",
+      "label": "freeze.threshold",
+      "description": "GDD FREEZE_TEMP. Pass 1: below this, surface and river water freeze.",
+      "type": "float",
+      "min": 0.01,
+      "max": 1.0,
+      "default": 0.25,
+      "bands": {
+        "tuning": [
+          0.15,
+          0.3
+        ]
+      }
+    },
+    {
+      "key": "freeze.thaw_temp",
+      "kind": "parameter",
+      "label": "freeze.thaw_temp",
+      "description": "GDD THAW_TEMP. Pass 1: above this, ice melts (hysteresis; keep it at or above freeze.threshold).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.32,
+      "bands": {
+        "tuning": [
+          0.28,
+          0.4
+        ]
+      }
+    },
+    {
+      "key": "freeze.rate",
+      "kind": "parameter",
+      "label": "freeze.rate",
+      "description": "GDD FREEZE_RATE. Pass 1: max share of liquid water frozen per week at the coldest.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5,
+      "bands": {
+        "tuning": [
+          0.2,
+          1.0
+        ]
+      }
+    },
+    {
+      "key": "freeze.thaw_rate",
+      "kind": "parameter",
+      "label": "freeze.thaw_rate",
+      "description": "GDD THAW_RATE. Pass 1: thaw speed per unit of temperature above thaw_temp.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6,
+      "bands": {
+        "tuning": [
+          0.2,
+          1.0
+        ]
+      }
+    },
+    {
+      "key": "freeze.ice_melt_floor",
+      "kind": "parameter",
+      "label": "freeze.ice_melt_floor",
+      "description": "GDD ICE_MELT_FLOOR. Passes 1 and 2: lets the last thin ice melt in finite time.",
+      "type": "float",
+      "min": 0.0001,
+      "max": 1.0,
+      "default": 0.01,
+      "bands": {
+        "tuning": [
+          0.001,
+          0.05
+        ]
+      }
+    },
+    {
+      "key": "freeze.ice_crossing_min",
+      "kind": "parameter",
+      "label": "freeze.ice_crossing_min",
+      "description": "GDD ICE_CROSSING_MIN. Pass 9: ice (or basin ice fraction) at which water becomes Frozen. Renamed from ice_crossable.",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "default": 0.6,
+      "bands": {
+        "tuning": [
+          0.4,
+          0.9
+        ]
+      }
+    },
+    {
+      "key": "soil.frozen_ground_factor",
+      "kind": "parameter",
+      "label": "soil.frozen_ground_factor",
+      "description": "GDD FROZEN_GROUND_FACTOR. Pass 3: infiltration multiplier on frozen ground.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.1,
+      "bands": {
+        "tuning": [
+          0.0,
+          0.3
+        ]
+      }
+    },
+    {
+      "key": "soil.field_capacity",
+      "kind": "parameter",
+      "label": "soil.field_capacity",
+      "description": "GDD FIELD_CAPACITY. Pass 3: share of soil capacity held before water percolates down.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6,
+      "bands": {
+        "tuning": [
+          0.4,
+          0.8
+        ]
+      }
+    },
+    {
+      "key": "soil.percolation_rate",
+      "kind": "parameter",
+      "label": "soil.percolation_rate",
+      "description": "GDD PERCOLATION_RATE. Pass 3: share of soil above field capacity that reaches ground water per week.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.1,
+      "bands": {
+        "tuning": [
+          0.02,
+          0.3
+        ]
+      }
+    },
+    {
+      "key": "soil.gw_capacity",
+      "kind": "parameter",
+      "label": "soil.gw_capacity",
+      "description": "GDD GW_CAPACITY. Pass 3: ground water store per cell (cell-depth); excess comes up as springs.",
+      "type": "float",
+      "min": 0.01,
+      "max": 100.0,
+      "default": 2.0,
+      "bands": {
+        "tuning": [
+          1.0,
+          5.0
+        ]
+      }
+    },
+    {
+      "key": "evap.et_rate",
+      "kind": "parameter",
+      "label": "evap.et_rate",
+      "description": "GDD ET_RATE. Pass 4: soil evapotranspiration per week, times temperature times veg_factor.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.15,
+      "bands": {
+        "tuning": [
+          0.05,
+          0.4
+        ]
+      }
+    },
+    {
+      "key": "evap.surface_rate",
+      "kind": "parameter",
+      "label": "evap.surface_rate",
+      "description": "GDD SURFACE_EVAP_RATE. Pass 4: standing-water evaporation per week, times temperature.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3,
+      "bands": {
+        "tuning": [
+          0.1,
+          0.6
+        ]
+      }
+    },
+    {
+      "key": "routing.surface_retention",
+      "kind": "parameter",
+      "label": "routing.surface_retention",
+      "description": "GDD SURFACE_RETENTION. Pass 5: surface water a cell keeps (puddles) before it runs off.",
+      "type": "float",
+      "min": 0.0,
+      "max": 5.0,
+      "default": 0.02,
+      "bands": {
+        "tuning": [
+          0.0,
+          0.1
+        ]
+      }
+    },
+    {
+      "key": "routing.baseflow_rate",
+      "kind": "parameter",
+      "label": "routing.baseflow_rate",
+      "description": "GDD BASEFLOW_RATE. Pass 5: share of ground water seeping into the channel per week. Lower keeps rivers alive longer in drought.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.02,
+      "bands": {
+        "tuning": [
+          0.005,
+          0.08
+        ]
+      }
+    },
+    {
+      "key": "routing.release_min",
+      "kind": "parameter",
+      "label": "routing.release_min",
+      "description": "GDD RELEASE_MIN. Pass 6: river release share on dead-flat reaches, before the clamp (was r_min).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "bands": {
+        "tuning": [
+          0.2,
+          0.6
+        ]
+      }
+    },
+    {
+      "key": "routing.release_slope",
+      "kind": "parameter",
+      "label": "routing.release_slope",
+      "description": "GDD RELEASE_SLOPE. Pass 6: added release per unit of elevation drop to the downstream cell (was r_slope).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1000.0,
+      "default": 10.0,
+      "bands": {
+        "tuning": [
+          2,
+          40
+        ]
+      }
+    },
+    {
+      "key": "routing.release_floor",
+      "kind": "parameter",
+      "label": "routing.release_floor",
+      "description": "GDD RELEASE_FLOOR. Pass 6: clamp floor on the river release share. Fixed in the GDD; must not exceed release_ceil.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3
+    },
+    {
+      "key": "routing.release_ceil",
+      "kind": "parameter",
+      "label": "routing.release_ceil",
+      "description": "GDD RELEASE_CEIL. Pass 6: clamp ceiling on the river release share, below 1 (was r_max). Fixed in the GDD.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.85
+    },
+    {
+      "key": "routing.hillslope_release",
+      "kind": "parameter",
+      "label": "routing.hillslope_release",
+      "description": "GDD HILLSLOPE_RELEASE_RATE. Pass 6: release share for non-river cells (was a fixed 1.0).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.9,
+      "bands": {
+        "tuning": [
+          0.7,
+          1.0
+        ]
+      }
+    },
+    {
+      "key": "basin.evap_rate",
+      "kind": "parameter",
+      "label": "basin.evap_rate",
+      "description": "GDD OPEN_WATER_EVAP_RATE. Pass 6: lake evaporation per open cell per week, times temperature.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.05,
+      "bands": {
+        "tuning": [
+          0.01,
+          0.15
+        ]
+      }
+    },
+    {
+      "key": "basin.depth_scale",
+      "kind": "parameter",
+      "label": "basin.depth_scale",
+      "description": "GDD BASIN_DEPTH_SCALE. Initialise and passes 6, 7, 9: cell-depth per unit of elevation over one cell. Higher means lakes hold more and respond more slowly.",
+      "type": "float",
+      "min": 0.1,
+      "max": 1000.0,
+      "default": 20.0,
+      "bands": {
+        "tuning": [
+          5,
+          100
+        ]
+      }
+    },
+    {
+      "key": "basin.ford_depth",
+      "kind": "parameter",
+      "label": "basin.ford_depth",
+      "description": "GDD FORD_DEPTH. Pass 9: inundated depth (cell-depth) above which an unprotected cell is Deep.",
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "default": 0.5,
+      "bands": {
+        "tuning": [
+          0.2,
+          2.0
+        ]
+      }
+    },
+    {
+      "key": "basin.min_cells",
+      "kind": "parameter",
+      "label": "basin.min_cells",
+      "description": "GDD MIN_BASIN_CELLS. Initialise and World Generation AC 38: smaller depressions are not basins (whole number).",
+      "type": "int",
+      "min": 1,
+      "max": 1000,
+      "default": 3,
+      "bands": {
+        "tuning": [
+          1,
+          20
+        ]
+      }
+    },
+    {
+      "key": "basin.min_capacity",
+      "kind": "parameter",
+      "label": "basin.min_capacity",
+      "description": "GDD MIN_BASIN_CAPACITY. Initialise and World Generation AC 38: the same test by volume (cell-depth).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1000.0,
+      "default": 1.0,
+      "bands": {
+        "tuning": [
+          0.1,
+          10
+        ]
+      }
+    },
+    {
+      "key": "flood.mean_weeks",
+      "kind": "parameter",
+      "label": "flood.mean_weeks",
+      "description": "GDD MEAN_FLOW_HALF_LIFE_WEEKS. Pass 8: half-life of a river's mean flow (alpha = 1 - 0.5^(1/mean_weeks)).",
+      "type": "float",
+      "min": 4.0,
+      "max": 1040.0,
+      "default": 104.0,
+      "bands": {
+        "tuning": [
+          26,
+          520
+        ]
+      }
+    },
+    {
+      "key": "flood.bankfull_factor",
+      "kind": "parameter",
+      "label": "flood.bankfull_factor",
+      "description": "GDD BANKFULL_FACTOR. Pass 8: flow above this times mean flow floods. Lower means more frequent floods.",
+      "type": "float",
+      "min": 1.0,
+      "max": 20.0,
+      "default": 1.8,
+      "bands": {
+        "tuning": [
+          1.3,
+          3.0
+        ]
+      }
+    },
+    {
+      "key": "flood.min_flow",
+      "kind": "parameter",
+      "label": "flood.min_flow",
+      "description": "GDD MIN_MEAN_FLOW. Passes 7 and 8: floor on mean flow so a long-dry river does not flood on ordinary rain.",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "default": 0.001,
+      "bands": {
+        "tuning": [
+          0.0001,
+          0.01
+        ]
+      }
+    },
+    {
+      "key": "flood.floodplain_rise",
+      "kind": "parameter",
+      "label": "flood.floodplain_rise",
+      "description": "GDD FLOODPLAIN_RISE. Pass 8: neighbours within this elevation of the river flood with it.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.02,
+      "bands": {
+        "tuning": [
+          0.005,
+          0.05
+        ]
+      }
+    },
+    {
+      "key": "flood.recharge_share",
+      "kind": "parameter",
+      "label": "flood.recharge_share",
+      "description": "GDD FLOOD_RECHARGE_SHARE. Pass 8: share of the surplus that soaks into floodplain soil.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3,
+      "bands": {
+        "tuning": [
+          0.0,
+          0.6
+        ]
+      }
+    },
+    {
+      "key": "river.low_flow_fraction",
+      "kind": "parameter",
+      "label": "river.low_flow_fraction",
+      "description": "GDD LOW_FLOW_FRACTION. Pass 8 (lowFlowWeeks) and Feature 3 RiverState: flow below this times mean flow counts as low (was 0.2).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.1,
+      "bands": {
+        "tuning": [
+          0.02,
+          0.3
+        ]
+      }
+    },
+    {
+      "key": "glacier.melt_threshold",
+      "kind": "parameter",
+      "label": "glacier.melt_threshold",
+      "description": "GDD GLACIER_MELT_TEMP. Pass 2: glacier ice melts above this temperature.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.4,
+      "bands": {
+        "tuning": [
+          0.3,
+          0.5
+        ]
+      }
+    },
+    {
+      "key": "glacier.melt_rate",
+      "kind": "parameter",
+      "label": "glacier.melt_rate",
+      "description": "GDD GLACIER_MELT_RATE. Pass 2: glacier melt per week per unit of temperature above melt_threshold.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.02,
+      "bands": {
+        "tuning": [
+          0.005,
+          0.1
+        ]
+      }
+    },
+    {
+      "key": "glacier.snow_floor",
+      "kind": "parameter",
+      "label": "glacier.snow_floor",
+      "description": "GDD GLACIER_SNOW_FLOOR. Pass 10: A4 snow pack at the check that counts as having survived the summer.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.2,
+      "bands": {
+        "tuning": [
+          0.05,
+          0.5
+        ]
+      }
+    },
+    {
+      "key": "glacier.onset_years",
+      "kind": "parameter",
+      "label": "glacier.onset_years",
+      "description": "GDD GLACIER_ONSET_YEARS. Pass 10: consecutive survived summers before a cell is glacier-eligible (whole number).",
+      "type": "int",
+      "min": 1,
+      "max": 50,
+      "default": 3,
+      "bands": {
+        "tuning": [
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "key": "glacier.check_week",
+      "kind": "parameter",
+      "label": "glacier.check_week",
+      "description": "GDD GLACIER_CHECK_WEEK. Pass 10: week of the year (end of Summer) when snow survival is checked. Mapping note (open): Weather compares weekOfYear == glacierCheckWeek directly, so this index is used as is with no -1; the sidecar range is 1..52 while WaterInput.week runs 0..51, so week 52 can never match and the default 26 means the 27th week.",
+      "type": "int",
+      "min": 1,
+      "max": 52,
+      "default": 26,
+      "bands": {
+        "tuning": [
+          20,
+          39
+        ]
+      }
+    },
+    {
+      "key": "glacier.biome_min",
+      "kind": "parameter",
+      "label": "glacier.biome_min",
+      "description": "GDD GLACIER_BIOME_MIN. Pass 8: glacierWeeks counts glacier mass at or above this; glacierFreeWeeks counts below it.",
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "default": 0.5,
+      "bands": {
+        "tuning": [
+          0.1,
+          2.0
+        ]
+      }
+    },
+    {
+      "key": "wetness.surface_scale",
+      "kind": "parameter",
+      "label": "wetness.surface_scale",
+      "description": "GDD SURFACE_WETNESS_SCALE. Feature 3 SurfaceWetness: standing water that reads as fully wet for A4.",
+      "type": "float",
+      "min": 0.001,
+      "max": 10.0,
+      "default": 0.1,
+      "bands": {
+        "tuning": [
+          0.02,
+          0.5
+        ]
+      }
+    },
+    {
+      "key": "wetness.soil_weight",
+      "kind": "parameter",
+      "label": "wetness.soil_weight",
+      "description": "GDD SOIL_WETNESS_WEIGHT. Feature 3 SurfaceWetness: how much soil wetness adds to surface_wetness. Kept low so A4 land evaporation stays near its tuning.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.25
+    },
+    {
+      "key": "wetness.river_open_water",
+      "kind": "parameter",
+      "label": "wetness.river_open_water",
+      "description": "GDD RIVER_OPEN_WATER. Pass 7: a river's open-water share at mean flow (A4 section 6.1).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3
+    },
+    {
+      "key": "init.soil_fraction",
+      "kind": "parameter",
+      "label": "init.soil_fraction",
+      "description": "Cluiche addition, no GDD constant. Initialise: starting soil as a share of capacity (Cluiche decision; the GDD starts it at 0).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "init.ground_fraction",
+      "kind": "parameter",
+      "label": "init.ground_fraction",
+      "description": "Cluiche addition, no GDD constant. Initialise: starting ground water as a share of soil.gw_capacity (Cluiche decision; the GDD starts it at 0).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3
+    },
+    {
+      "key": "spinup.lake_seed_cold",
+      "kind": "parameter",
+      "label": "spinup.lake_seed_cold",
+      "description": "GDD LAKE_SEED_COLD. ApplyPhaseSeed: lake fill at the coldest start phase (1.0 = full).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6,
+      "bands": {
+        "tuning": [
+          0.2,
+          1.0
+        ]
+      }
+    },
+    {
+      "key": "spinup.glacier_seed_max",
+      "kind": "parameter",
+      "label": "spinup.glacier_seed_max",
+      "description": "GDD GLACIER_SEED_MAX. ApplyPhaseSeed: seeded glacier mass (cell-depth) at the coldest start phase.",
+      "type": "float",
+      "min": 0.0,
+      "max": 100.0,
+      "default": 1.0,
+      "bands": {
+        "tuning": [
+          0.0,
+          5.0
+        ]
+      }
+    },
+    {
+      "key": "hydro.biome.soil_capacity",
+      "kind": "parameter",
+      "label": "Biome soil_capacity",
+      "description": "GDD per-biome table, column soil_capacity. Most water the soil holds per biome (cell-depth). Pass 3 and Initialise (times the cell's soil depth multiplier). Ocean and Lake are zero: water cells have no soil budget.",
+      "type": "map",
+      "keyRef": "draoi.biomes/biomes[].id",
+      "valueType": "float",
+      "min": 0.0,
+      "max": 5.0,
+      "default": {
+        "Biome.Ocean": 0.0,
+        "Biome.Lake": 0.0,
+        "Biome.Grassland": 0.6,
+        "Biome.TemperateForest": 0.9,
+        "Biome.Wetland": 1.0,
+        "Biome.Desert": 0.3,
+        "Biome.Alpine": 0.3,
+        "Biome.Tundra": 0.4,
+        "Biome.Rainforest": 1.0,
+        "Biome.Volcanic": 0.3,
+        "Biome.Scrub": 0.5,
+        "Biome.BurnedAshland": 0.4,
+        "Biome.DesertifiedPlain": 0.3
+      }
+    },
+    {
+      "key": "hydro.biome.infil_rate",
+      "kind": "parameter",
+      "label": "Biome infil_rate",
+      "description": "GDD per-biome table, column infil_rate. Most water entering soil per biome per week (cell-depth per week). Pass 3. Ocean and Lake are zero.",
+      "type": "map",
+      "keyRef": "draoi.biomes/biomes[].id",
+      "valueType": "float",
+      "min": 0.0,
+      "max": 5.0,
+      "default": {
+        "Biome.Ocean": 0.0,
+        "Biome.Lake": 0.0,
+        "Biome.Grassland": 0.1,
+        "Biome.TemperateForest": 0.15,
+        "Biome.Wetland": 0.05,
+        "Biome.Desert": 0.12,
+        "Biome.Alpine": 0.05,
+        "Biome.Tundra": 0.04,
+        "Biome.Rainforest": 0.15,
+        "Biome.Volcanic": 0.2,
+        "Biome.Scrub": 0.1,
+        "Biome.BurnedAshland": 0.06,
+        "Biome.DesertifiedPlain": 0.06
+      }
+    },
+    {
+      "key": "hydro.biome.veg_factor",
+      "kind": "parameter",
+      "label": "Biome veg_factor",
+      "description": "GDD per-biome table, column veg_factor. Per-biome multiplier on soil evapotranspiration. Pass 4. Ocean and Lake are zero.",
+      "type": "map",
+      "keyRef": "draoi.biomes/biomes[].id",
+      "valueType": "float",
+      "min": 0.0,
+      "max": 5.0,
+      "default": {
+        "Biome.Ocean": 0.0,
+        "Biome.Lake": 0.0,
+        "Biome.Grassland": 1.0,
+        "Biome.TemperateForest": 1.2,
+        "Biome.Wetland": 1.1,
+        "Biome.Desert": 0.3,
+        "Biome.Alpine": 0.4,
+        "Biome.Tundra": 0.5,
+        "Biome.Rainforest": 1.4,
+        "Biome.Volcanic": 0.3,
+        "Biome.Scrub": 0.7,
+        "Biome.BurnedAshland": 0.3,
+        "Biome.DesertifiedPlain": 0.3
+      }
+    }
+  ],
+  "constraints": [
+    {
+      "a": "routing.release_floor",
+      "op": "<=",
+      "b": "routing.release_ceil"
+    },
+    {
+      "a": "freeze.threshold",
+      "op": "<=",
+      "b": "freeze.thaw_temp"
+    }
+  ]
+}

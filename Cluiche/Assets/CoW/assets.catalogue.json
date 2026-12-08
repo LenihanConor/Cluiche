@@ -229,6 +229,19 @@
         },
         {
             "content_hash": 0,
+            "id": "json.hydro_params_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Hydrology/hydro_parameters.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.influence_kinds",
             "references": [],
             "scope": "global",

@@ -1216,5 +1216,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestBundleLoadRealTerrainWeather.cpp">
       <Filter>CoW</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi\TestCoWHydrologyShipped.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
