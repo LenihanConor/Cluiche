@@ -132,6 +132,13 @@ WeatherTestbed and EcologyTestbed are specced to read the session hint and `worl
 11. `IsReady` for DraoiHexWorldWeather includes the spin-up, and for DraoiHexWorldEcology includes `Initialise`.
 12. The consumer specs carry the amendments listed below.
 
+**Amended 2026-12-07 (build of the terrain and weather halves, user):**
+- The weather parameter format id is `draoi.weather_params` (the shipped sidecar's `for`; `ApplyPack` requires a pack's `format` to equal it). Read every `cow.weather_params` above as `draoi.weather_params`.
+- Weather packs are cumulative: a later `Apply` overrides only the keys it names (`ApplyPack` semantics), and an envelope-only pack changes nothing. This takes precedence over the contract-test line "a second `Apply` replaces the first completely" for weather, whose test values set the same key.
+- `IWorldAssetParticipant` has no `HasDefaults`/`DefaultsSpec`/`Defaults` (parameter kinds use the sidecar); it has `Kind`, `PackFormat`, `Apply`, `Capture`, `IsReady`.
+- The loader hands the terrain participant the baked world document, not a path; `TerrainParticipant::Apply` accepts `{baked: path}`, `{preset, seed, size}` or a world document. `baked` plus any other key is refused. A document import has an empty baked `id` in `Capture()`.
+- Weather `IsReady(rev)` is true only for the exact spun-up revision; terrain `IsReady(rev)` is `>=`.
+
 ## Amendments (applied with this spec)
 
 - **World Generation** (`worldgenerationpipeline.md`): the terrain participant, import publishes `WorldGenerationComplete`, `GetWorldContentHash()`, terrain source states, validate hook, Bake interface.
@@ -219,6 +226,6 @@ _None remaining._
 
 ## Status
 
-`Approved` (2026-10-20). Plan not yet created. Each adoption is a task in its consumer's plan.
+`Approved` (2026-10-20). Plan: consumer-adoption.plan.md (terrain and weather halves Done 2026-12-07). Ecology and hydrology adoption (AC 9, 10, and their parts of AC 2-6, 11) are rows in those systems' plans.
 
 Amended 2026-11-18 (world-sim review decisions). Amended 2026-12-05 (placement, user).
