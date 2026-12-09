@@ -1,0 +1,68 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_sample_params",
+  "entries": [
+    {
+      "key": "sample.strength",
+      "kind": "parameter",
+      "label": "sample.strength",
+      "description": "Overall effect strength, 0 off to 1 full. Sample technique used by the parameter convention tests.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "sample.width",
+      "kind": "parameter",
+      "label": "sample.width",
+      "description": "Feature width in pixels. Sample technique used by the parameter convention tests.",
+      "type": "float",
+      "min": 0.5,
+      "max": 8.0,
+      "default": 2.0
+    },
+    {
+      "key": "sample.threshold",
+      "kind": "parameter",
+      "label": "sample.threshold",
+      "description": "Cut-off between the two bands, 0 to 1. Sample technique used by the parameter convention tests.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.3
+    },
+    {
+      "key": "sample.enabled",
+      "kind": "parameter",
+      "label": "sample.enabled",
+      "description": "Whether the sample technique is applied at all.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "sample.steps",
+      "kind": "parameter",
+      "label": "sample.steps",
+      "description": "Number of discrete bands, 1 to 8. Sample technique used by the parameter convention tests.",
+      "type": "int",
+      "min": 1,
+      "max": 8,
+      "default": 4
+    },
+    {
+      "key": "sample.mode",
+      "kind": "parameter",
+      "label": "sample.mode",
+      "description": "Band edge style. Sample technique used by the parameter convention tests.",
+      "type": "enum",
+      "default": "SOFT",
+      "values": [
+        { "id": "FLAT", "label": "FLAT", "description": "Hard bands." },
+        { "id": "SOFT", "label": "SOFT", "description": "Softened band edges." },
+        { "id": "WARP", "label": "WARP", "description": "Warped band edges." }
+      ]
+    }
+  ]
+}

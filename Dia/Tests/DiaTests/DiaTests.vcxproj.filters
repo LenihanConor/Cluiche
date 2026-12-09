@@ -2814,5 +2814,8 @@
     <ClCompile Include="DiaToonShading\TestToonColour.cpp">
       <Filter>DiaToonShading</Filter>
     </ClCompile>
+    <ClCompile Include="DiaToonShading\TestToonParams.cpp">
+      <Filter>DiaToonShading</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

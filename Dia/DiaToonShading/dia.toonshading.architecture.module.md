@@ -34,7 +34,9 @@ non_responsibilities:
 public_api:
   headers:
     - Dia/DiaToonShading/ToonShading.h
+    - Dia/DiaToonShading/ToonParams.h
     - Shaders/toon/common.sh
+    - Shaders/toon/params.sh
   namespaces:
     - Dia::ToonShading
   entry_points: []

@@ -13,6 +13,13 @@
     <ClInclude Include="Testing\ColourReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="ToonParams.h" />
+    <ClInclude Include="Testing\SampleParams.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ParamsReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
