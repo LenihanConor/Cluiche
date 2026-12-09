@@ -588,18 +588,25 @@ def _beat_drought(run, c, ref_step_day):
         {"name": "baseline mean land precipitation", "unit": "", "points": [[a, b] for a, b in bp], "x_label": "week"},
         {"name": "drought mean land precipitation", "unit": "", "points": [[a, b] for a, b in dp], "x_label": "week"}]
     same_days = [d["step_day"] for _, d in baseline] == [d["step_day"] for _, d in drought]
-    # Diagnostic only: the preset's own target, cells 6+ hex steps from any water (its far_water selector).
+    # The gate is the preset's own target: cells 6+ hex steps from any water (its far_water selector). The land-wide means are
+    # a recorded finding, not a gate (2026-12-09 decision): the drought dries its target but the rest of the land gets wetter.
     far = _far_from_water(run, 6)
-    diag = ""
-    if far:
-        bfm = _mean(_mean(d["moisture"][i] for i in far) for _, d in baseline[1:])
-        dfm = _mean(_mean(d["moisture"][i] for i in far) for _, d in drought[1:])
-        diag = f"; diagnostic over the preset's far_water cells ({len(far)}): baseline moisture {bfm:.6f}, drought moisture {dfm:.6f}"
-    same_days = (same_days, diag)
-    run.check(beat, "mean land moisture over the drought beat is below the baseline's over the same weeks",
-              _mean(v for _, v in bm), "baseline mean land moisture (weeks 1-13)", _mean(v for _, v in dm), "drought mean land moisture (weeks 1-13)",
-              ">", f"baseline and drought exports on the same step days: {same_days[0]}{same_days[1]}", "week 13")
-    run.check(beat, "mean land precipitation over the drought beat is below the baseline's over the same weeks",
-              _mean(v for _, v in bp), "baseline mean land precipitation (weeks 1-13)", _mean(v for _, v in dp), "drought mean land precipitation (weeks 1-13)",
-              ">", f"baseline and drought exports on the same step days: {same_days[0]}{same_days[1]}", "week 13")
+    assert far, "coast_range needs cells 6+ steps from water for the drought target"
+
+    def far_series(docs, field):
+        return [(wk, _mean(d[field][i] for i in far)) for wk, d in docs[1:]]
+    bfm, dfm = far_series(baseline, "moisture"), far_series(drought, "moisture")
+    bfp, dfp = far_series(baseline, "precipitation"), far_series(drought, "precipitation")
+    beat["series"] += [
+        {"name": "baseline mean target-cell moisture", "unit": "", "points": [[a, b] for a, b in bfm], "x_label": "week"},
+        {"name": "drought mean target-cell moisture", "unit": "", "points": [[a, b] for a, b in dfm], "x_label": "week"}]
+    finding = (f"finding (not a gate): land-wide mean moisture baseline {_mean(v for _, v in bm):.6f} vs drought {_mean(v for _, v in dm):.6f}, "
+               f"precipitation baseline {_mean(v for _, v in bp):.6f} vs drought {_mean(v for _, v in dp):.6f}")
+    detail = f"{len(far)} target cells (far_water, 6+ steps from water); same step days: {same_days}; {finding}"
+    run.check(beat, "mean target-cell moisture over the drought beat is below the baseline's over the same weeks",
+              _mean(v for _, v in bfm), "baseline mean target-cell moisture (weeks 1-13)", _mean(v for _, v in dfm),
+              "drought mean target-cell moisture (weeks 1-13)", ">", detail, "week 13")
+    run.check(beat, "mean target-cell precipitation over the drought beat is below the baseline's over the same weeks",
+              _mean(v for _, v in bfp), "baseline mean target-cell precipitation (weeks 1-13)", _mean(v for _, v in dfp),
+              "drought mean target-cell precipitation (weeks 1-13)", ">", detail, "week 13")
     run.range_check(beat, [(f"baseline week {wk}", d) for wk, d in baseline] + [(f"drought week {wk}", d) for wk, d in drought])
