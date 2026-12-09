@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldView (shared in-game hex world data view)
 
 **Parent:** @docs/specs/applications/draoi/draoi.md (extraction specs; placement decided 2026-12-09)
-**Status:** `Approved` (2026-12-09, user). **Mockup:** v1 drafted ([mockups/hexworldview.html](mockups/hexworldview.html)); the user's sign-off is the gate for build tasks 2 onward (task 1).
+**Status:** `Approved` (2026-12-09, user). **Mockup:** v4 drafted ([mockups/hexworldview.html](mockups/hexworldview.html); v3 audit rules folded into Design); the user's sign-off is the gate for build tasks 2 onward (task 1).
 **Origin:** User, 2026-12-09: WeatherTestbed draws nothing in the viewport; the terrain testbed's view (elevation, latitude, ...) is the model, and weather, hydrology and ecology need the same. Roadmap: @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md (Direction, rows B1 to W4).
 **Depends on / ordering:** DiaCellLayers, DiaBgfx `CellFieldRenderer` (Dia, built); `DraoiHexWorld` core (built); the terrain extraction (Done 2026-11-22). Unblocks WeatherTestbed row W2 and the Hydrology and Ecology testbeds.
 
@@ -48,11 +48,19 @@ A CoW **view config** (JSON, schema'd, one per testbed or sim; for example `Clui
 - **Loaded but not ready is greyed (user decision 2026-12-09).** `IHexWorldFieldOffer` reports `Availability { ready, reason }` (for example "weather spinning up", "weather Failing", "reloading bundle"). A not-ready system's layers and overlays stay listed but disabled with the reason; their hotkeys do nothing. If the active layer becomes unavailable the view falls back to the default terrain layer and logs once; it does not switch back on its own.
 - Look numbers are attributes with sidecar ranges, never literals (everything tweakable): `transition_ms`, `shade_strength`, `overlay_alpha`, marker scales.
 
+**Mockup audit rules (user 2026-12-09, from the v3 audit).**
+- **Hotkeys come only from the CoW view config** (or the sidecar it points at). Camera keys are reserved: `W A S D`, `Q E`, arrows, `+ -`, `Home`. A config hotkey on a reserved key is refused with one log line, and the layer stays selectable from the picker.
+- **Terrain layers ship with no hotkeys.** That keeps today's behaviour for AC 2 (WorldGenTestbed has none). A testbed config may add them later. Weather keeps its sidecar keys (`m t p r c k`).
+- **The picker is a two-level tree: system, then the owner's group**, for example World Generation ▸ Climate ▸ Temperature. Groups collapse and a filter box narrows the list. Terrain alone offers 36 layers in 9 groups, so a flat list does not scale.
+- **Same label, different owner.** When two loaded systems offer the same label (World Generation's climate `temperature` and `moisture` and Weather's), both labels are qualified by owner, for example "Temperature (World Generation)" and "Temperature (Weather)". The hotkey goes to the entry the config names. A second claim on the same key is the existing first-wins log line.
+- **Only `kind: field` entries are layers.** The sidecar's history event entries (`weather.storm`, `weather.storm_track`, `weather.drought`, `weather.drought_end`, `hydro.flood_start`, ...) are not offered as layers. A system that wants them on the map registers an overlay.
+- **Terrain's Rivers overlay stays terrain's.** Hydrology adds its own layers (`hydro.river_flow` and the rest) and its inundation overlay (hydrology-debug). The two are different data and both can be on.
+
 ### Week-to-week transition
 `transition_ms` (live attribute; 0 = snap, the default): on a layer version bump the view keeps the previous upload, draws it, and crossfades to the new one over `transition_ms` of **wall** time, so a running clock reads as continuous change. A paused or stepped clock lands on the exact committed data. The view always holds exactly two uploads per visible layer. Mechanism is a spike (task 0): two CellField layers drawn with an alpha ramp if the renderer supports per-layer alpha; if it does not, the needed Dia change is flagged under the escalation rule and the fade is deferred (snap ships).
 
 ### Terrain shade
-`terrain_shade` toggle (default off; the weather and hydrology configs turn it on): a grayscale elevation-derived layer drawn over the colour layer with `shade_strength` alpha, from the terrain offer's elevation field. Same two-layer mechanism as the fade; same spike.
+`terrain_shade` toggle (panel label "Terrain under layer"; default off, and the weather and hydrology configs turn it on at 0.35): mixes the **Relief look** (`worldgen.relief`: terrain colours plus hillshade, the default base layer) with the active data layer. `shade_strength` (panel label "Terrain mix") is the mix: 0 shows the data only and 1 shows the terrain only. It is not applied when Relief itself is the active layer. Same two-layer mechanism as the fade; same spike. **Clarified 2026-12-09 (user question):** the week transition (panel label "Week blend") only blends last week's values into this week's on the same layer. It never fades the layer out to terrain; only Terrain mix shows terrain.
 
 ### Controls the view owns
 Layer switcher (grouped), per-layer hotkeys, legend, overlay toggles, click-a-cell selection and hover, camera pan and zoom. Cards drive it through the same commands the UI uses (DiaAPI rule): `cells.*` sim-hosted commands registered through the injected `IMirrorQueryRegistrar`. Play, pause, step and speed are not its job.
@@ -64,6 +72,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 1. `DraoiHexWorldView` builds with includes of Dia and `DraoiHexWorld` core only; no `CoW`, no `Modules/`, no module class, no debug-domain registration; `dia check arch` and `dia check deps` pass.
 2. **Terrain parity.** WorldGenTestbed on the shared view has the same layer ids, groups and hotkeys, the same overlays and toggles, and identical per-layer cell dumps and hashes as before; world-gen goldens are byte-identical; the WorldGen screenshot E2E passes.
 3. **Config picks.** A field offered but absent from the config is not registered (not in the picker, hotkey table or `cells.*` output); an unknown id in the config is an error naming file and id while the rest builds; a duplicate hotkey is logged once.
+3c. **Hotkeys and labels.** A config hotkey on a reserved camera key is refused with one log line and the layer is still in the picker. Two loaded offers with the same label are both shown qualified by owner. Sidecar event entries are never registered as layers. WorldGenTestbed registers no layer hotkeys.
 3a. **Absent systems are absent.** In a stage with terrain and hydrology only, the picker, hotkey table, overlay list, selection and `cells.*` output name no weather or ecology field; adding the weather module adds them with no view change.
 3b. **Not ready is greyed.** A loaded system reporting not ready shows its layers and overlays disabled with the reason; its hotkeys are inert; an active layer that goes unavailable falls back to the default terrain layer with one log line; ready again re-enables them without changing the active layer.
 4. **Sims offer.** Weather implements `IHexWorldFieldOffer` for its committed fields; a fake sim with two fields (and no CoW) builds a working view in a Draoi test.
