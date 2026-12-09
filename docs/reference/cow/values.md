@@ -4,27 +4,6 @@
 
 ## Formats
 
-### `cow.biomes`
-
-| Key | Label | Type | Unit | Range | Default | Description | Affects |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `biomes[].climate.m0` | Climate moisture centre | float |  | 0 .. 1 |  | Moisture centre of the climate envelope. |  |
-| `biomes[].climate.t0` | Climate temperature centre | float |  | 0 .. 1 |  | Temperature centre of the climate envelope. Rows with a climate block compete in the climate score, in row order. |  |
-| `biomes[].climate.wm` | Climate moisture width | float |  | 0.01 .. 2 |  | Moisture width of the climate envelope; must be greater than 0. |  |
-| `biomes[].climate.wt` | Climate temperature width | float |  | 0.01 .. 2 |  | Temperature width of the climate envelope; must be greater than 0. |  |
-| `biomes[].colour` | Colour | string |  |  |  | Display colour as #rrggbb. |  |
-| `biomes[].description` | Description | string |  |  |  | Short factual description. |  |
-| `biomes[].generated` | Generated | bool |  |  |  | True when the generator may place this biome; false for succession biomes. |  |
-| `biomes[].id` | Biome id | string |  |  |  | Unique biome identifier (Biome.X). ROW ORDER IS SIGNIFICANT: row order is the runtime biome index and the classification tie-break (lowest index wins). Reordering rows changes generated worlds; appending a row changes none. |  |
-| `biomes[].name` | Name | string |  |  |  | Display name. |  |
-| `biomes[].pin.priority` | Pin priority | int |  | 0 .. 1000 |  | Pin precedence; higher is tested first. Must be distinct across rows. |  |
-| `biomes[].pin.rule` | Pin rule | enum |  |  |  | Terrain test that pins cells to this biome before climate scoring. |  |
-| `biomes[].plateau` | Plateau climate | enum |  |  |  | Plateau interior biome: wet or dry by mean moisture. At most one row per value. |  |
-| `biomes[].roles` | Roles | enum[] |  |  |  | List of structural roles this row holds. Each role is held by exactly one row. |  |
-| `biomes[].tags` | Tags | enum[] |  |  |  | List of tags drawn from this vocabulary. |  |
-| `biomes[].zones` | Zones | enum[] |  |  |  | List of StratumIndex ids where the biome is valid; empty means no zone admits it. |  |
-| `forbidden` | Forbidden pairs | ref[2][] |  |  |  | List of unordered forbidden neighbour pairs; each element is a 2-element array of biome ids. |  |
-
 ### `cow.climate_cycles`
 
 | Key | Label | Type | Unit | Range | Default | Description | Affects |
@@ -47,62 +26,6 @@
 | `climate_cycles[].phase_days` | Phase (days) | int |  | 0 .. 36399 | 0 | Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). Spin-up evaluates cycles frozen at day 0 (no calendar start when the world is announced), so this start phase is what spin-up sees. |  |
 | `climate_cycles[].pinned_phase_days` | Pinned phase (days) | int |  | 0 .. 36400000 |  | Optional. Freezes the cycle at one point (presets); replaces the day in the position formula. |  |
 | `climate_cycles[].shape` | Shape | enum |  |  |  | SINE, or KEYFRAME (which needs the record-level keyframes array of {u, value} records); the keyframe rules are checked in code. |  |
-
-### `cow.guarantees`
-
-| Key | Label | Type | Unit | Range | Default | Description | Affects |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `guarantees[].count_key` | count_key | string |  |  |  | Report key for the per-variant count (variant_cover). |  |
-| `guarantees[].distance_key` | distance_key | string |  |  |  | Report key for the measured distance (min_spacing). |  |
-| `guarantees[].from` | from | string |  |  |  | Site kind the path starts at (reach_any). |  |
-| `guarantees[].id` | id | string |  |  |  | Guarantee id (CoW.Guarantee.X). |  |
-| `guarantees[].kind` | kind | string |  |  |  | Site kind the guarantee applies to (min_spacing, variant_cover). |  |
-| `guarantees[].label` | label | string |  |  |  | Name shown for the guarantee. |  |
-| `guarantees[].minimum_key` | minimum_key | string |  |  |  | Report key for the minimum value (min_spacing). |  |
-| `guarantees[].minimum_param` | minimum_param | string |  |  |  | Name of the parameter holding the minimum spacing. |  |
-| `guarantees[].noun` | noun | string |  |  |  | Singular noun used in reports. |  |
-| `guarantees[].noun_plural` | noun_plural | string |  |  |  | Plural noun used in reports. |  |
-| `guarantees[].target_count_key` | target_count_key | string |  |  |  | Report key for the target cell count (variant_cover). |  |
-| `guarantees[].target_noun` | target_noun | string |  |  |  | Noun for the target stratum in reports (variant_cover). |  |
-| `guarantees[].to` | to | string |  |  |  | Site kind the path must reach (reach_any). |  |
-| `guarantees[].to_noun` | to_noun | string |  |  |  | Singular noun for the target (reach_any). |  |
-| `guarantees[].to_noun_plural` | to_noun_plural | string |  |  |  | Plural noun for the target (reach_any). |  |
-| `guarantees[].to_stratum` | to_stratum | string |  |  |  | Stratum the variants must be reachable in (variant_cover). |  |
-| `guarantees[].type` | type | string |  |  |  | Guarantee type: reach_any, min_spacing or variant_cover. |  |
-| `guarantees[].variant_count` | variant_count | int |  |  |  | Number of variants that must be covered (variant_cover). |  |
-| `guarantees[].variant_noun` | variant_noun | string |  |  |  | Noun for one variant in reports (variant_cover). |  |
-| `kDynastySpacingMinimum` | kDynastySpacingMinimum | float |  | 1 .. 100 | 10 | Minimum hex distance between any two dynasty starts. |  |
-| `marker_overlay.fallback_ring` | fallback_ring | int |  |  |  | Ring radius used when the spacing guarantee is absent. |  |
-| `marker_overlay.kind` | kind | string |  |  |  | Site kind drawn by the overlay. |  |
-| `marker_overlay.label` | label | string |  |  |  | Name shown for the overlay. |  |
-| `marker_overlay.overlay_id` | overlay_id | string |  |  |  | Debug overlay id for the markers. |  |
-| `marker_overlay.spacing_guarantee` | spacing_guarantee | string |  |  |  | Guarantee id whose spacing the overlay shows. |  |
-| `site_kinds[].colour` | colour | string |  |  |  | Marker colour as #RRGGBB. |  |
-| `site_kinds[].display_name` | display_name | string |  |  |  | Name shown for the site kind. |  |
-| `site_kinds[].id` | id | string |  |  |  | Site kind id (CoW.Site.X). Referenced by guarantees and the marker overlay. |  |
-| `site_kinds[].protected` | protected | bool |  |  |  | Protected kinds drive terrain.is_protected. |  |
-| `site_kinds[].shape` | shape | string |  |  |  | Marker shape (Triangle, Diamond, Ring, Star). |  |
-| `site_kinds[].variant_count` | variant_count | int |  |  |  | Number of variants of this kind. |  |
-| `site_kinds[].variant_label` | variant_label | string |  |  |  | Name of the variant axis, for kinds that have variants. |  |
-
-### `cow.strata`
-
-| Key | Label | Type | Unit | Range | Default | Description | Affects |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `depth.AncientInteriors.min_coast_depth` | depth.AncientInteriors.min_coast_depth | float |  | 0 .. 16 | 3 | Minimum distance in cells from the coast for a cell to be in this stratum; a closer cell falls to the previous stratum. |  |
-| `depth.AncientInteriors.share` | depth.AncientInteriors.share | float |  | 0 .. 1 | 0.15 | Share of main-landmass land assigned to the last (innermost) depth stratum. The shares of a set must complete 1. |  |
-| `depth.FirstShores.share` | depth.FirstShores.share | float |  | 0 .. 1 | 0.45 | Share of main-landmass land assigned to the first (outermost) depth stratum. The shares of a set must complete 1. |  |
-| `depth.WildReaches.share` | depth.WildReaches.share | float |  | 0 .. 1 | 0.4 | Share of main-landmass land assigned to the middle depth stratum. The shares of a set must complete 1. |  |
-| `sets[].assigner.metric` | metric | string |  |  |  | Cell metric the assigner reads (for example coast_cost). |  |
-| `sets[].assigner.type` | type | string |  |  |  | How cells are assigned to strata (for example coast_cost_bands). |  |
-| `sets[].id` | id | string |  |  |  | Stratum set id (for example depth). |  |
-| `sets[].ordered` | ordered | bool |  |  |  | True when the strata are ordered from first to last. |  |
-| `sets[].strata[].main_landmass_only` | main_landmass_only | bool |  |  |  | Restrict the stratum to the main landmass. |  |
-| `sets[].strata[].min_coast_depth` | min_coast_depth | int |  |  |  | Minimum coast depth a cell needs to join the stratum. |  |
-| `sets[].strata[].name` | name | string |  |  |  | Stratum name, unique within its set. |  |
-| `sets[].strata[].regions_max` | regions_max | int |  |  |  | Maximum regions generated in the stratum. |  |
-| `sets[].strata[].regions_min` | regions_min | int |  |  |  | Minimum regions generated in the stratum. |  |
-| `sets[].strata[].share` | share | float |  |  |  | Share of the cells the stratum takes, 0 to 1. |  |
 
 ### `cow.terrain_rules`
 
@@ -213,72 +136,13 @@
 | `wind_north` | Wind north | float |  | -1 .. 1 |  | Northward wind component, wind speed times the sine of the wind direction. Negative blows south. |  |
 | `wind_speed` | Wind speed | float |  | 0 .. 1 |  | Normalised wind speed, 0 calm to 1 gale. |  |
 
-### `cow.weather_influence_kinds`
+### `cow.world_step_budget`
 
 | Key | Label | Type | Unit | Range | Default | Description | Affects |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `kinds[].default_falloff` | Default falloff | enum |  |  | smooth | Falloff used when an influence of this kind does not choose one. |  |
-| `kinds[].id` | Kind id | string |  |  |  | Unique influence kind identifier (StringCRC of this text), referenced by an influence's kind. |  |
-| `kinds[].mode` | Mode | enum |  |  |  | How the kind acts: impulse seeds a one-off pressure anomaly; sustained applies its deltas every week while alive. |  |
-| `kinds[].moisture` | Moisture delta | float |  | -0.5 .. 0.5 | 0 | Signed moisture delta per weight 1. Raise the magnitude if wetting or drying is too weak. |  |
-| `kinds[].name` | Name | string |  |  |  | Display name. |  |
-| `kinds[].parameters[].key` | Parameter key | string |  |  |  | Optional parameter effect: the weather parameter (a weather_parameters sidecar key) the kind modifies while an influence of it is live. Checked at load against that sidecar. |  |
-| `kinds[].parameters[].op` | Parameter operation | enum |  |  | add | How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind. |  |
-| `kinds[].parameters[].value` | Parameter value | float |  | -1000000 .. 1000000 | 0 | The modifier's operand. The loader also checks it against the parameter's own legality. |  |
-| `kinds[].pressure` | Pressure seed | float |  | -0.5 .. 0.5 | 0 | Signed pressure seed per weight 1 (negative = low pressure). Raise the magnitude if the kind's effect is too weak. |  |
-| `kinds[].preview.cloud_add` | Preview cloud add | float |  | -1 .. 1 | 0 | Visual-only influence preview: cloud cover added at full preview strength and weight 1. Never feeds the simulation. |  |
-| `kinds[].preview.cloud_scale` | Preview cloud scale | float |  | 0 .. 4 | 0 | Visual-only influence preview: cloud cover is scaled towards this factor at full strength and weight 1. 0 means not used. |  |
-| `kinds[].preview.precip_add` | Preview precipitation add | float |  | -1 .. 1 | 0 | Visual-only influence preview: precipitation intensity added at full preview strength and weight 1. |  |
-| `kinds[].preview.temp_add` | Preview temperature add | float |  | -1 .. 1 | 0 | Visual-only influence preview: temperature tint added at full preview strength and weight 1. |  |
-| `kinds[].temperature` | Temperature delta | float |  | -0.5 .. 0.5 | 0 | Signed temperature delta per weight 1. Raise the magnitude if warming or cooling is too weak. |  |
-| `kinds[].water` | Water weight | float |  | -2 .. 2 | 0 | Signed water-weight per weight 1, handed to hydrology (A5). Positive adds water, negative removes it. |  |
-
-### `cow.weather_params`
-
-| Key | Label | Type | Unit | Range | Default | Description | Affects |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `baseline.autumn` | Baseline autumn | map |  | 0 .. 1 | {"Biome.Alpine": 0.38, "Biome.BurnedAshland": 0.64, "Biome.Desert": 0.8, "Biome.DesertifiedPlain": 0.72, "Biome.Grassland": 0.58, "Biome.Lake": 0.5, "Biome.Ocean": 0.54, "Biome.Rainforest": 0.85, "Biome.Scrub": 0.62, "Biome.TemperateForest": 0.5, "Biome.Tundra": 0.14, "Biome.Volcanic": 0.72, "Biome.Wetland": 0.52} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the autumn column. |  |
-| `baseline.spring` | Baseline spring | map |  | 0 .. 1 | {"Biome.Alpine": 0.36, "Biome.BurnedAshland": 0.62, "Biome.Desert": 0.78, "Biome.DesertifiedPlain": 0.7, "Biome.Grassland": 0.55, "Biome.Lake": 0.46, "Biome.Ocean": 0.5, "Biome.Rainforest": 0.85, "Biome.Scrub": 0.6, "Biome.TemperateForest": 0.48, "Biome.Tundra": 0.12, "Biome.Volcanic": 0.7, "Biome.Wetland": 0.5} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the spring column. |  |
-| `baseline.summer` | Baseline summer | map |  | 0 .. 1 | {"Biome.Alpine": 0.58, "Biome.BurnedAshland": 0.8, "Biome.Desert": 0.95, "Biome.DesertifiedPlain": 0.88, "Biome.Grassland": 0.72, "Biome.Lake": 0.6, "Biome.Ocean": 0.58, "Biome.Rainforest": 0.88, "Biome.Scrub": 0.8, "Biome.TemperateForest": 0.64, "Biome.Tundra": 0.3, "Biome.Volcanic": 0.8, "Biome.Wetland": 0.66} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the summer column. |  |
-| `baseline.winter` | Baseline winter | map |  | 0 .. 1 | {"Biome.Alpine": 0.22, "Biome.BurnedAshland": 0.42, "Biome.Desert": 0.58, "Biome.DesertifiedPlain": 0.5, "Biome.Grassland": 0.38, "Biome.Lake": 0.34, "Biome.Ocean": 0.44, "Biome.Rainforest": 0.82, "Biome.Scrub": 0.42, "Biome.TemperateForest": 0.3, "Biome.Tundra": 0.02, "Biome.Volcanic": 0.6, "Biome.Wetland": 0.34} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the winter column. |  |
-| `boundary.edge_inflow` | boundary.edge_inflow | bool |  |  | true | Whether moisture and heat flow in from outside the map edge. An A4 extension. |  |
-| `evaporation.ground_evap_rate` | evaporation.ground_evap_rate | float |  | 0.02 .. 0.1 | 0.05 | Ground water evaporated per week (much slower than oceans). Lower it if droughts never form; raise it if inland dries out too fast after rain. |  |
-| `evaporation.ocean_evap_rate` | evaporation.ocean_evap_rate | float |  | 0.2 .. 0.5 | 0.3 | Moisture an ocean cell generates per week at maximum temperature. Raise it if coasts get too little rain; lower it if the world is too wet. |  |
-| `influence.cap_water` | influence.cap_water | float |  | 0 .. 2 | 1 | Cap on the signed water weight an influence adds (Cluiche addition, provisional, Feature 7). |  |
-| `influence.ground_water_factor` | influence.ground_water_factor | float |  | 0 .. 1 | 0.05 | Share of a WETTER/DRIER influence that reaches A5 as ground water (Cluiche addition, provisional, Feature 7). |  |
-| `influence.max_active` | influence.max_active | int |  | 8 .. 256 | 64 | Hard cap on live influences; extra requests are rejected with a reason (GDD 10a). |  |
-| `influence.max_delta_moisture` | influence.max_delta_moisture | float |  | 0.05 .. 0.5 | 0.3 | Cap on the summed moisture change per cell per week from overlapping influences (GDD 10a). |  |
-| `influence.max_delta_pressure` | influence.max_delta_pressure | float |  | 0.05 .. 0.5 | 0.3 | Cap on the summed pressure change per cell per week from overlapping influences (GDD 10a). |  |
-| `influence.max_delta_temperature` | influence.max_delta_temperature | float |  | 0.05 .. 0.5 | 0.15 | Cap on the summed temperature change per cell per week from overlapping influences (GDD 10a). |  |
-| `influence.max_lifetime_weeks` | influence.max_lifetime_weeks | int |  | 1 .. 52 | 13 | Longest one influence can last, in weeks (one season) (GDD 10a). |  |
-| `influence.max_radius` | influence.max_radius | int |  | 0 .. 64 | 32 | Largest influence radius in cells (Cluiche addition, provisional, Feature 7). |  |
-| `influence.max_set_cells` | influence.max_set_cells | int |  | 64 .. 65536 | 8192 | Largest cell-set influence in cells (Cluiche addition, provisional, Feature 7). |  |
-| `influence.max_strength` | influence.max_strength | float |  | 0.5 .. 2 | 1 | Cap on one influence strength (GDD 10a). |  |
-| `influence.pressure_anomaly_decay` | influence.pressure_anomaly_decay | float |  | 0.5 .. 0.9 | 0.7 | Share of the pressure anomaly kept each week (0.7 is about a 2-week half-life). Used by Feature 2 whether or not Feature 7 is built (GDD 10a). |  |
-| `influence.pressure_anomaly_max` | influence.pressure_anomaly_max | float |  | 0.2 .. 0.5 | 0.5 | Clamp on the pressure anomaly, plus or minus. Used by Feature 2 whether or not Feature 7 is built (GDD 10a). |  |
-| `influence.preview_fade_days` | influence.preview_fade_days | float |  | 0.25 .. 3 | 1 | Preview overlay fade-in in days (visual only) (GDD 10a). |  |
-| `init.initial_moisture_land` | init.initial_moisture_land | float |  | 0 .. 1 | 0.3 | Week-0 moisture of land cells. An A4 extension; Feature 6 regression tests may tune it. |  |
-| `init.initial_moisture_water` | init.initial_moisture_water | float |  | 0 .. 1 | 0.8 | Week-0 moisture of water-source cells. An A4 extension; Feature 6 regression tests may tune it. |  |
-| `orographic.condensation_temp` | orographic.condensation_temp | float |  | 0.3 .. 0.5 | 0.4 | Below this temperature moisture condenses to rain or snow. Adjust if rain triggers too early or late relative to cold air; it sets the seasonal-storm pattern together with the baseline table. |  |
-| `orographic.cooling_rate` | orographic.cooling_rate | float |  | 0.2 .. 0.5 | 0.3 | Air cools by this much per unit of elevation gain. |  |
-| `orographic.precip_rate` | orographic.precip_rate | float |  | 0.4 .. 0.8 | 0.6 | Fraction of moisture wrung out when air rises over mountains. Raise it if rain shadows are too weak; lower it if the windward side gets a deluge. |  |
-| `precipitation.precip_rate` | precipitation.precip_rate | float |  | 0.3 .. 0.7 | 0.5 | Fraction of excess moisture converted to rain per week. Raise it if moisture lingers; lower it if rain dumps too fast. |  |
-| `precipitation.rain_threshold` | precipitation.rain_threshold | float |  | 0.5 .. 0.8 | 0.6 | Moisture must exceed this before rain can fall. Raise it if it rains too often; lower it if droughts are too common. |  |
-| `precipitation.snow_threshold` | precipitation.snow_threshold | float |  | 0.2 .. 0.4 | 0.3 | Below this temperature precipitation falls as snow. Independent of snow.melt_threshold: snow falls below this temperature and melts above the melt threshold, so between the two both can happen in one week. Higher moves the snow line to more regions. |  |
-| `pressure.pressure_sensitivity` | pressure.pressure_sensitivity | float |  | 0.3 .. 0.9 | 0.6 | How strongly temperature deviation drives pressure (higher = stronger storms). Lower it if pressure fluctuates wildly and wind turns chaotic. |  |
-| `snow.melt_cooling` | snow.melt_cooling | float |  | 0.05 .. 0.2 | 0.1 | Melting snow cools the air by this much per unit melted (latent heat). |  |
-| `snow.melt_rate` | snow.melt_rate | float |  | 0.2 .. 5 | 4.5 | Multiplies (temperature - melt threshold) to give the fraction of the snow pack that melts per week, capped at melting all the snow that week, so values above 1 are valid. Raise it if spring floods feel too gradual; lower it if they are too sudden. |  |
-| `snow.melt_threshold` | snow.melt_threshold | float |  | 0.1 .. 0.45 | 0.15 | Snow melts when temperature rises above this. Independent of precipitation.snow_threshold: snow falls below the snow threshold and melts above this, so between the two both can happen in one week. Raise it if snow melts too early in spring. |  |
-| `solar.cloud_albedo` | solar.cloud_albedo | float |  | 0.2 .. 0.6 | 0.4 | Clouds reduce solar heating by this fraction (0.4 = 40% reduction). Raise if cloudy regions stay too warm. |  |
-| `solar.cloud_decay` | solar.cloud_decay | float |  | 0 .. 1 | 0.5 | Share of cloud cover lost each week (Feature 2 pass 1); an A4 extension, not in the GDD section 14 table. |  |
-| `solar.land_heat_capacity` | solar.land_heat_capacity | float |  | 0.6 .. 1 | 0.8 | How fast land changes temperature (higher = faster). Raise it if inland regions lack a seasonal swing. |  |
-| `solar.lapse_rate` | solar.lapse_rate | float |  | 0 .. 0.4 | 0.15 | Target temperature lost at elevation 1.0 (0.15 = 15% of the temperature range at the highest peak). 0 disables altitude cooling. Raise if mountains feel too warm; lower if the crests freeze too hard. |  |
-| `solar.latitude_cooling_factor` | solar.latitude_cooling_factor | float |  | 0 .. 0.5 | 0.3 | Poles are this fraction cooler than the equator (0.3 = 30% cooler). Raise if the poles feel too warm; lower if the equator/pole difference is too extreme. |  |
-| `solar.water_heat_capacity` | solar.water_heat_capacity | float |  | 0.1 .. 0.5 | 0.3 | How fast oceans change temperature (lower = slower). Lower it if ocean temperatures change too slowly across seasons. |  |
-| `transport.heat_transport_rate` | transport.heat_transport_rate | float |  | 0.1 .. 0.4 | 0.2 | Fraction of heat blown downwind per week at full wind speed; below the moisture rate because heat diffuses slower. |  |
-| `transport.moisture_transport_rate` | transport.moisture_transport_rate | float |  | 0.2 .. 0.6 | 0.4 | Fraction of moisture blown downwind per week at full wind speed. Raise it if moisture does not reach inland; lower it if everywhere is equally wet. |  |
-| `wind.pressure_strength` | wind.pressure_strength | float |  | 0.2 .. 0.6 | 0.4 | Local pressure perturbation strength (higher = storms pull wind harder). Raise it if storms do not visibly move wind. |  |
-| `wind.prevailing_strength` | wind.prevailing_strength | float |  | 0.4 .. 0.8 | 0.6 | Baseline prevailing wind strength (higher = more consistent trade winds and westerlies). Keep the sum with pressure_strength near 1.0. |  |
+| `stepBudgetLargeMs` | Large step budget (ms) | float |  | 1 .. 5000 | 400 | Wall-clock budget for one world step on a Large world. Placeholder until a reference-machine Large run is measured. |  |
+| `stepBudgetSmallMs` | Small step budget (ms) | float |  | 1 .. 5000 | 50 | Wall-clock budget for one world step on a Small world. The health section flags a step over this. |  |
+| `stepBudgetStandardMs` | Standard step budget (ms) | float |  | 1 .. 5000 | 150 | Wall-clock budget for one world step on a Standard world. |  |
 
 ### `cow.worldgen.layers`
 
@@ -348,5 +212,201 @@
 | `params.spineToRing` | Spine to ring | float |  | 0 .. 1 |  | Mountain layout: 0 a single spine, 1 a ring. |  |
 | `params.temperatureOffset` | Temperature offset | float |  | -0.3 .. 0.3 |  | Shifts every cell's temperature. |  |
 | `params.valleyDepth` | Valley depth | float |  | 0 .. 1 |  | How deeply rivers carve valleys. |  |
+
+### `draoi.biomes`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `biomes[].climate.m0` | Climate moisture centre | float |  | 0 .. 1 |  | Moisture centre of the climate envelope. |  |
+| `biomes[].climate.t0` | Climate temperature centre | float |  | 0 .. 1 |  | Temperature centre of the climate envelope. Rows with a climate block compete in the climate score, in row order. |  |
+| `biomes[].climate.wm` | Climate moisture width | float |  | 0.01 .. 2 |  | Moisture width of the climate envelope; must be greater than 0. |  |
+| `biomes[].climate.wt` | Climate temperature width | float |  | 0.01 .. 2 |  | Temperature width of the climate envelope; must be greater than 0. |  |
+| `biomes[].colour` | Colour | string |  |  |  | Display colour as #rrggbb. |  |
+| `biomes[].description` | Description | string |  |  |  | Short factual description. |  |
+| `biomes[].generated` | Generated | bool |  |  |  | True when the generator may place this biome; false for succession biomes. |  |
+| `biomes[].id` | Biome id | string |  |  |  | Unique biome identifier (Biome.X). ROW ORDER IS SIGNIFICANT: row order is the runtime biome index and the classification tie-break (lowest index wins). Reordering rows changes generated worlds; appending a row changes none. |  |
+| `biomes[].name` | Name | string |  |  |  | Display name. |  |
+| `biomes[].pin.priority` | Pin priority | int |  | 0 .. 1000 |  | Pin precedence; higher is tested first. Must be distinct across rows. |  |
+| `biomes[].pin.rule` | Pin rule | enum |  |  |  | Terrain test that pins cells to this biome before climate scoring. |  |
+| `biomes[].plateau` | Plateau climate | enum |  |  |  | Plateau interior biome: wet or dry by mean moisture. At most one row per value. |  |
+| `biomes[].roles` | Roles | enum[] |  |  |  | List of structural roles this row holds. Each role is held by exactly one row. |  |
+| `biomes[].tags` | Tags | enum[] |  |  |  | List of tags drawn from this vocabulary. |  |
+| `biomes[].zones` | Zones | enum[] |  |  |  | List of StratumIndex ids where the biome is valid; empty means no zone admits it. |  |
+| `forbidden` | Forbidden pairs | ref[2][] |  |  |  | List of unordered forbidden neighbour pairs; each element is a 2-element array of biome ids. |  |
+
+### `draoi.guarantees`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `guarantees[].count_key` | count_key | string |  |  |  | Report key for the per-variant count (variant_cover). |  |
+| `guarantees[].distance_key` | distance_key | string |  |  |  | Report key for the measured distance (min_spacing). |  |
+| `guarantees[].from` | from | string |  |  |  | Site kind the path starts at (reach_any). |  |
+| `guarantees[].id` | id | string |  |  |  | Guarantee id (CoW.Guarantee.X). |  |
+| `guarantees[].kind` | kind | string |  |  |  | Site kind the guarantee applies to (min_spacing, variant_cover). |  |
+| `guarantees[].label` | label | string |  |  |  | Name shown for the guarantee. |  |
+| `guarantees[].minimum_key` | minimum_key | string |  |  |  | Report key for the minimum value (min_spacing). |  |
+| `guarantees[].minimum_param` | minimum_param | string |  |  |  | Name of the parameter holding the minimum spacing. |  |
+| `guarantees[].noun` | noun | string |  |  |  | Singular noun used in reports. |  |
+| `guarantees[].noun_plural` | noun_plural | string |  |  |  | Plural noun used in reports. |  |
+| `guarantees[].target_count_key` | target_count_key | string |  |  |  | Report key for the target cell count (variant_cover). |  |
+| `guarantees[].target_noun` | target_noun | string |  |  |  | Noun for the target stratum in reports (variant_cover). |  |
+| `guarantees[].to` | to | string |  |  |  | Site kind the path must reach (reach_any). |  |
+| `guarantees[].to_noun` | to_noun | string |  |  |  | Singular noun for the target (reach_any). |  |
+| `guarantees[].to_noun_plural` | to_noun_plural | string |  |  |  | Plural noun for the target (reach_any). |  |
+| `guarantees[].to_stratum` | to_stratum | string |  |  |  | Stratum the variants must be reachable in (variant_cover). |  |
+| `guarantees[].type` | type | string |  |  |  | Guarantee type: reach_any, min_spacing or variant_cover. |  |
+| `guarantees[].variant_count` | variant_count | int |  |  |  | Number of variants that must be covered (variant_cover). |  |
+| `guarantees[].variant_noun` | variant_noun | string |  |  |  | Noun for one variant in reports (variant_cover). |  |
+| `kDynastySpacingMinimum` | kDynastySpacingMinimum | float |  | 1 .. 100 | 10 | Minimum hex distance between any two dynasty starts. |  |
+| `marker_overlay.fallback_ring` | fallback_ring | int |  |  |  | Ring radius used when the spacing guarantee is absent. |  |
+| `marker_overlay.kind` | kind | string |  |  |  | Site kind drawn by the overlay. |  |
+| `marker_overlay.label` | label | string |  |  |  | Name shown for the overlay. |  |
+| `marker_overlay.overlay_id` | overlay_id | string |  |  |  | Debug overlay id for the markers. |  |
+| `marker_overlay.spacing_guarantee` | spacing_guarantee | string |  |  |  | Guarantee id whose spacing the overlay shows. |  |
+| `site_kinds[].colour` | colour | string |  |  |  | Marker colour as #RRGGBB. |  |
+| `site_kinds[].display_name` | display_name | string |  |  |  | Name shown for the site kind. |  |
+| `site_kinds[].id` | id | string |  |  |  | Site kind id (CoW.Site.X). Referenced by guarantees and the marker overlay. |  |
+| `site_kinds[].protected` | protected | bool |  |  |  | Protected kinds drive terrain.is_protected. |  |
+| `site_kinds[].shape` | shape | string |  |  |  | Marker shape (Triangle, Diamond, Ring, Star). |  |
+| `site_kinds[].variant_count` | variant_count | int |  |  |  | Number of variants of this kind. |  |
+| `site_kinds[].variant_label` | variant_label | string |  |  |  | Name of the variant axis, for kinds that have variants. |  |
+
+### `draoi.hydro_params`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `basin.depth_scale` | basin.depth_scale | float |  | 0.1 .. 1000 | 20 | GDD BASIN_DEPTH_SCALE. Initialise and passes 6, 7, 9: cell-depth per unit of elevation over one cell. Higher means lakes hold more and respond more slowly. |  |
+| `basin.evap_rate` | basin.evap_rate | float |  | 0 .. 1 | 0.05 | GDD OPEN_WATER_EVAP_RATE. Pass 6: lake evaporation per open cell per week, times temperature. |  |
+| `basin.ford_depth` | basin.ford_depth | float |  | 0 .. 100 | 0.5 | GDD FORD_DEPTH. Pass 9: inundated depth (cell-depth) above which an unprotected cell is Deep. |  |
+| `basin.min_capacity` | basin.min_capacity | float |  | 0 .. 1000 | 1 | GDD MIN_BASIN_CAPACITY. Initialise and World Generation AC 38: the same test by volume (cell-depth). |  |
+| `basin.min_cells` | basin.min_cells | int |  | 1 .. 1000 | 3 | GDD MIN_BASIN_CELLS. Initialise and World Generation AC 38: smaller depressions are not basins (whole number). |  |
+| `evap.et_rate` | evap.et_rate | float |  | 0 .. 1 | 0.15 | GDD ET_RATE. Pass 4: soil evapotranspiration per week, times temperature times veg_factor. |  |
+| `evap.surface_rate` | evap.surface_rate | float |  | 0 .. 1 | 0.3 | GDD SURFACE_EVAP_RATE. Pass 4: standing-water evaporation per week, times temperature. |  |
+| `flood.bankfull_factor` | flood.bankfull_factor | float |  | 1 .. 20 | 1.8 | GDD BANKFULL_FACTOR. Pass 8: flow above this times mean flow floods. Lower means more frequent floods. |  |
+| `flood.floodplain_rise` | flood.floodplain_rise | float |  | 0 .. 1 | 0.02 | GDD FLOODPLAIN_RISE. Pass 8: neighbours within this elevation of the river flood with it. |  |
+| `flood.mean_weeks` | flood.mean_weeks | float |  | 4 .. 1040 | 104 | GDD MEAN_FLOW_HALF_LIFE_WEEKS. Pass 8: half-life of a river's mean flow (alpha = 1 - 0.5^(1/mean_weeks)). |  |
+| `flood.min_flow` | flood.min_flow | float |  | 0 .. 10 | 0.001 | GDD MIN_MEAN_FLOW. Passes 7 and 8: floor on mean flow so a long-dry river does not flood on ordinary rain. |  |
+| `flood.recharge_share` | flood.recharge_share | float |  | 0 .. 1 | 0.3 | GDD FLOOD_RECHARGE_SHARE. Pass 8: share of the surplus that soaks into floodplain soil. |  |
+| `freeze.ice_crossing_min` | freeze.ice_crossing_min | float |  | 0 .. 10 | 0.6 | GDD ICE_CROSSING_MIN. Pass 9: ice (or basin ice fraction) at which water becomes Frozen. Renamed from ice_crossable. |  |
+| `freeze.ice_melt_floor` | freeze.ice_melt_floor | float |  | 0.0001 .. 1 | 0.01 | GDD ICE_MELT_FLOOR. Passes 1 and 2: lets the last thin ice melt in finite time. |  |
+| `freeze.rate` | freeze.rate | float |  | 0 .. 1 | 0.5 | GDD FREEZE_RATE. Pass 1: max share of liquid water frozen per week at the coldest. |  |
+| `freeze.thaw_rate` | freeze.thaw_rate | float |  | 0 .. 1 | 0.6 | GDD THAW_RATE. Pass 1: thaw speed per unit of temperature above thaw_temp. |  |
+| `freeze.thaw_temp` | freeze.thaw_temp | float |  | 0 .. 1 | 0.32 | GDD THAW_TEMP. Pass 1: above this, ice melts (hysteresis; keep it at or above freeze.threshold). |  |
+| `freeze.threshold` | freeze.threshold | float |  | 0.01 .. 1 | 0.25 | GDD FREEZE_TEMP. Pass 1: below this, surface and river water freeze. |  |
+| `glacier.biome_min` | glacier.biome_min | float |  | 0 .. 100 | 0.5 | GDD GLACIER_BIOME_MIN. Pass 8: glacierWeeks counts glacier mass at or above this; glacierFreeWeeks counts below it. |  |
+| `glacier.check_week` | glacier.check_week | int |  | 1 .. 52 | 26 | GDD GLACIER_CHECK_WEEK. Pass 10: week of the year (end of Summer) when snow survival is checked. Mapping note (open): Weather compares weekOfYear == glacierCheckWeek directly, so this index is used as is with no -1; the sidecar range is 1..52 while WaterInput.week runs 0..51, so week 52 can never match and the default 26 means the 27th week. |  |
+| `glacier.melt_rate` | glacier.melt_rate | float |  | 0 .. 1 | 0.02 | GDD GLACIER_MELT_RATE. Pass 2: glacier melt per week per unit of temperature above melt_threshold. |  |
+| `glacier.melt_threshold` | glacier.melt_threshold | float |  | 0 .. 1 | 0.4 | GDD GLACIER_MELT_TEMP. Pass 2: glacier ice melts above this temperature. |  |
+| `glacier.onset_years` | glacier.onset_years | int |  | 1 .. 50 | 3 | GDD GLACIER_ONSET_YEARS. Pass 10: consecutive survived summers before a cell is glacier-eligible (whole number). |  |
+| `glacier.snow_floor` | glacier.snow_floor | float |  | 0 .. 1 | 0.2 | GDD GLACIER_SNOW_FLOOR. Pass 10: A4 snow pack at the check that counts as having survived the summer. |  |
+| `hydro.biome.infil_rate` | Biome infil_rate | map |  | 0 .. 5 | {"Biome.Alpine": 0.05, "Biome.BurnedAshland": 0.06, "Biome.Desert": 0.12, "Biome.DesertifiedPlain": 0.06, "Biome.Grassland": 0.1, "Biome.Lake": 0.0, "Biome.Ocean": 0.0, "Biome.Rainforest": 0.15, "Biome.Scrub": 0.1, "Biome.TemperateForest": 0.15, "Biome.Tundra": 0.04, "Biome.Volcanic": 0.2, "Biome.Wetland": 0.05} | GDD per-biome table, column infil_rate. Most water entering soil per biome per week (cell-depth per week). Pass 3. Ocean and Lake are zero. |  |
+| `hydro.biome.soil_capacity` | Biome soil_capacity | map |  | 0 .. 5 | {"Biome.Alpine": 0.3, "Biome.BurnedAshland": 0.4, "Biome.Desert": 0.3, "Biome.DesertifiedPlain": 0.3, "Biome.Grassland": 0.6, "Biome.Lake": 0.0, "Biome.Ocean": 0.0, "Biome.Rainforest": 1.0, "Biome.Scrub": 0.5, "Biome.TemperateForest": 0.9, "Biome.Tundra": 0.4, "Biome.Volcanic": 0.3, "Biome.Wetland": 1.0} | GDD per-biome table, column soil_capacity. Most water the soil holds per biome (cell-depth). Pass 3 and Initialise (times the cell's soil depth multiplier). Ocean and Lake are zero: water cells have no soil budget. |  |
+| `hydro.biome.veg_factor` | Biome veg_factor | map |  | 0 .. 5 | {"Biome.Alpine": 0.4, "Biome.BurnedAshland": 0.3, "Biome.Desert": 0.3, "Biome.DesertifiedPlain": 0.3, "Biome.Grassland": 1.0, "Biome.Lake": 0.0, "Biome.Ocean": 0.0, "Biome.Rainforest": 1.4, "Biome.Scrub": 0.7, "Biome.TemperateForest": 1.2, "Biome.Tundra": 0.5, "Biome.Volcanic": 0.3, "Biome.Wetland": 1.1} | GDD per-biome table, column veg_factor. Per-biome multiplier on soil evapotranspiration. Pass 4. Ocean and Lake are zero. |  |
+| `init.ground_fraction` | init.ground_fraction | float |  | 0 .. 1 | 0.3 | Cluiche addition, no GDD constant. Initialise: starting ground water as a share of soil.gw_capacity (Cluiche decision; the GDD starts it at 0). |  |
+| `init.soil_fraction` | init.soil_fraction | float |  | 0 .. 1 | 0.5 | Cluiche addition, no GDD constant. Initialise: starting soil as a share of capacity (Cluiche decision; the GDD starts it at 0). |  |
+| `river.low_flow_fraction` | river.low_flow_fraction | float |  | 0 .. 1 | 0.1 | GDD LOW_FLOW_FRACTION. Pass 8 (lowFlowWeeks) and Feature 3 RiverState: flow below this times mean flow counts as low (was 0.2). |  |
+| `routing.baseflow_rate` | routing.baseflow_rate | float |  | 0 .. 1 | 0.02 | GDD BASEFLOW_RATE. Pass 5: share of ground water seeping into the channel per week. Lower keeps rivers alive longer in drought. |  |
+| `routing.hillslope_release` | routing.hillslope_release | float |  | 0 .. 1 | 0.9 | GDD HILLSLOPE_RELEASE_RATE. Pass 6: release share for non-river cells (was a fixed 1.0). |  |
+| `routing.release_ceil` | routing.release_ceil | float |  | 0 .. 1 | 0.85 | GDD RELEASE_CEIL. Pass 6: clamp ceiling on the river release share, below 1 (was r_max). Fixed in the GDD. |  |
+| `routing.release_floor` | routing.release_floor | float |  | 0 .. 1 | 0.3 | GDD RELEASE_FLOOR. Pass 6: clamp floor on the river release share. Fixed in the GDD; must not exceed release_ceil. |  |
+| `routing.release_min` | routing.release_min | float |  | 0 .. 1 | 0.4 | GDD RELEASE_MIN. Pass 6: river release share on dead-flat reaches, before the clamp (was r_min). |  |
+| `routing.release_slope` | routing.release_slope | float |  | 0 .. 1000 | 10 | GDD RELEASE_SLOPE. Pass 6: added release per unit of elevation drop to the downstream cell (was r_slope). |  |
+| `routing.surface_retention` | routing.surface_retention | float |  | 0 .. 5 | 0.02 | GDD SURFACE_RETENTION. Pass 5: surface water a cell keeps (puddles) before it runs off. |  |
+| `soil.field_capacity` | soil.field_capacity | float |  | 0 .. 1 | 0.6 | GDD FIELD_CAPACITY. Pass 3: share of soil capacity held before water percolates down. |  |
+| `soil.frozen_ground_factor` | soil.frozen_ground_factor | float |  | 0 .. 1 | 0.1 | GDD FROZEN_GROUND_FACTOR. Pass 3: infiltration multiplier on frozen ground. |  |
+| `soil.gw_capacity` | soil.gw_capacity | float |  | 0.01 .. 100 | 2 | GDD GW_CAPACITY. Pass 3: ground water store per cell (cell-depth); excess comes up as springs. |  |
+| `soil.percolation_rate` | soil.percolation_rate | float |  | 0 .. 1 | 0.1 | GDD PERCOLATION_RATE. Pass 3: share of soil above field capacity that reaches ground water per week. |  |
+| `spinup.glacier_seed_max` | spinup.glacier_seed_max | float |  | 0 .. 100 | 1 | GDD GLACIER_SEED_MAX. ApplyPhaseSeed: seeded glacier mass (cell-depth) at the coldest start phase. |  |
+| `spinup.lake_seed_cold` | spinup.lake_seed_cold | float |  | 0 .. 1 | 0.6 | GDD LAKE_SEED_COLD. ApplyPhaseSeed: lake fill at the coldest start phase (1.0 = full). |  |
+| `wetness.river_open_water` | wetness.river_open_water | float |  | 0 .. 1 | 0.3 | GDD RIVER_OPEN_WATER. Pass 7: a river's open-water share at mean flow (A4 section 6.1). |  |
+| `wetness.soil_weight` | wetness.soil_weight | float |  | 0 .. 1 | 0.25 | GDD SOIL_WETNESS_WEIGHT. Feature 3 SurfaceWetness: how much soil wetness adds to surface_wetness. Kept low so A4 land evaporation stays near its tuning. |  |
+| `wetness.surface_scale` | wetness.surface_scale | float |  | 0.001 .. 10 | 0.1 | GDD SURFACE_WETNESS_SCALE. Feature 3 SurfaceWetness: standing water that reads as fully wet for A4. |  |
+
+### `draoi.strata`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `depth.AncientInteriors.min_coast_depth` | depth.AncientInteriors.min_coast_depth | float |  | 0 .. 16 | 3 | Minimum distance in cells from the coast for a cell to be in this stratum; a closer cell falls to the previous stratum. |  |
+| `depth.AncientInteriors.share` | depth.AncientInteriors.share | float |  | 0 .. 1 | 0.15 | Share of main-landmass land assigned to the last (innermost) depth stratum. The shares of a set must complete 1. |  |
+| `depth.FirstShores.share` | depth.FirstShores.share | float |  | 0 .. 1 | 0.45 | Share of main-landmass land assigned to the first (outermost) depth stratum. The shares of a set must complete 1. |  |
+| `depth.WildReaches.share` | depth.WildReaches.share | float |  | 0 .. 1 | 0.4 | Share of main-landmass land assigned to the middle depth stratum. The shares of a set must complete 1. |  |
+| `sets[].assigner.metric` | metric | string |  |  |  | Cell metric the assigner reads (for example coast_cost). |  |
+| `sets[].assigner.type` | type | string |  |  |  | How cells are assigned to strata (for example coast_cost_bands). |  |
+| `sets[].id` | id | string |  |  |  | Stratum set id (for example depth). |  |
+| `sets[].ordered` | ordered | bool |  |  |  | True when the strata are ordered from first to last. |  |
+| `sets[].strata[].main_landmass_only` | main_landmass_only | bool |  |  |  | Restrict the stratum to the main landmass. |  |
+| `sets[].strata[].min_coast_depth` | min_coast_depth | int |  |  |  | Minimum coast depth a cell needs to join the stratum. |  |
+| `sets[].strata[].name` | name | string |  |  |  | Stratum name, unique within its set. |  |
+| `sets[].strata[].regions_max` | regions_max | int |  |  |  | Maximum regions generated in the stratum. |  |
+| `sets[].strata[].regions_min` | regions_min | int |  |  |  | Minimum regions generated in the stratum. |  |
+| `sets[].strata[].share` | share | float |  |  |  | Share of the cells the stratum takes, 0 to 1. |  |
+
+### `draoi.weather_influence_kinds`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `kinds[].default_falloff` | Default falloff | enum |  |  | smooth | Falloff used when an influence of this kind does not choose one. |  |
+| `kinds[].id` | Kind id | string |  |  |  | Unique influence kind identifier (StringCRC of this text), referenced by an influence's kind. |  |
+| `kinds[].mode` | Mode | enum |  |  |  | How the kind acts: impulse seeds a one-off pressure anomaly; sustained applies its deltas every week while alive. |  |
+| `kinds[].moisture` | Moisture delta | float |  | -0.5 .. 0.5 | 0 | Signed moisture delta per weight 1. Raise the magnitude if wetting or drying is too weak. |  |
+| `kinds[].name` | Name | string |  |  |  | Display name. |  |
+| `kinds[].parameters[].key` | Parameter key | string |  |  |  | Optional parameter effect: the weather parameter (a weather_parameters sidecar key) the kind modifies while an influence of it is live. Checked at load against that sidecar. |  |
+| `kinds[].parameters[].op` | Parameter operation | enum |  |  | add | How the modifier applies to the parameter. add and multiply are legal only on float and int parameters; override on any kind. |  |
+| `kinds[].parameters[].value` | Parameter value | float |  | -1000000 .. 1000000 | 0 | The modifier's operand. The loader also checks it against the parameter's own legality. |  |
+| `kinds[].pressure` | Pressure seed | float |  | -0.5 .. 0.5 | 0 | Signed pressure seed per weight 1 (negative = low pressure). Raise the magnitude if the kind's effect is too weak. |  |
+| `kinds[].preview.cloud_add` | Preview cloud add | float |  | -1 .. 1 | 0 | Visual-only influence preview: cloud cover added at full preview strength and weight 1. Never feeds the simulation. |  |
+| `kinds[].preview.cloud_scale` | Preview cloud scale | float |  | 0 .. 4 | 0 | Visual-only influence preview: cloud cover is scaled towards this factor at full strength and weight 1. 0 means not used. |  |
+| `kinds[].preview.precip_add` | Preview precipitation add | float |  | -1 .. 1 | 0 | Visual-only influence preview: precipitation intensity added at full preview strength and weight 1. |  |
+| `kinds[].preview.temp_add` | Preview temperature add | float |  | -1 .. 1 | 0 | Visual-only influence preview: temperature tint added at full preview strength and weight 1. |  |
+| `kinds[].temperature` | Temperature delta | float |  | -0.5 .. 0.5 | 0 | Signed temperature delta per weight 1. Raise the magnitude if warming or cooling is too weak. |  |
+| `kinds[].water` | Water weight | float |  | -2 .. 2 | 0 | Signed water-weight per weight 1, handed to hydrology (A5). Positive adds water, negative removes it. |  |
+
+### `draoi.weather_params`
+
+| Key | Label | Type | Unit | Range | Default | Description | Affects |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `baseline.autumn` | Baseline autumn | map |  | 0 .. 1 | {"Biome.Alpine": 0.38, "Biome.BurnedAshland": 0.64, "Biome.Desert": 0.8, "Biome.DesertifiedPlain": 0.72, "Biome.Grassland": 0.58, "Biome.Lake": 0.5, "Biome.Ocean": 0.54, "Biome.Rainforest": 0.85, "Biome.Scrub": 0.62, "Biome.TemperateForest": 0.5, "Biome.Tundra": 0.14, "Biome.Volcanic": 0.72, "Biome.Wetland": 0.52} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the autumn column. |  |
+| `baseline.spring` | Baseline spring | map |  | 0 .. 1 | {"Biome.Alpine": 0.36, "Biome.BurnedAshland": 0.62, "Biome.Desert": 0.78, "Biome.DesertifiedPlain": 0.7, "Biome.Grassland": 0.55, "Biome.Lake": 0.46, "Biome.Ocean": 0.5, "Biome.Rainforest": 0.85, "Biome.Scrub": 0.6, "Biome.TemperateForest": 0.48, "Biome.Tundra": 0.12, "Biome.Volcanic": 0.7, "Biome.Wetland": 0.5} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the spring column. |  |
+| `baseline.summer` | Baseline summer | map |  | 0 .. 1 | {"Biome.Alpine": 0.58, "Biome.BurnedAshland": 0.8, "Biome.Desert": 0.95, "Biome.DesertifiedPlain": 0.88, "Biome.Grassland": 0.72, "Biome.Lake": 0.6, "Biome.Ocean": 0.58, "Biome.Rainforest": 0.88, "Biome.Scrub": 0.8, "Biome.TemperateForest": 0.64, "Biome.Tundra": 0.3, "Biome.Volcanic": 0.8, "Biome.Wetland": 0.66} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the summer column. |  |
+| `baseline.winter` | Baseline winter | map |  | 0 .. 1 | {"Biome.Alpine": 0.22, "Biome.BurnedAshland": 0.42, "Biome.Desert": 0.58, "Biome.DesertifiedPlain": 0.5, "Biome.Grassland": 0.38, "Biome.Lake": 0.34, "Biome.Ocean": 0.44, "Biome.Rainforest": 0.82, "Biome.Scrub": 0.42, "Biome.TemperateForest": 0.3, "Biome.Tundra": 0.02, "Biome.Volcanic": 0.6, "Biome.Wetland": 0.34} | Normalised mean air temperature per biome in [0, 1], used as the week-0 baseline when no biome provider (A1) is present. Anchors: snow_threshold 0.3, melt_threshold 0.35, condensation_temp 0.4. The biomes.json climate centres (Grassland 0.6, TemperateForest 0.5, Desert 0.8, Tundra 0.12, Rainforest 0.85) set the annual mean; the seasonal swing is about 0.17 for continental land, 0.06 for rainforest (steady warmth) and 0.14 for water. Temperate forest winters sit at the snow line; tundra and alpine stay below it except in summer; desert and desertified plain run hot; scrub and burned ashland are warmer than the grassland they replace (dry, dark ground); wetland and lakes sit between land and ocean. This is the winter column. |  |
+| `boundary.edge_inflow` | boundary.edge_inflow | bool |  |  | true | Whether moisture and heat flow in from outside the map edge. An A4 extension. |  |
+| `evaporation.ground_evap_rate` | evaporation.ground_evap_rate | float |  | 0.02 .. 0.1 | 0.05 | Ground water evaporated per week (much slower than oceans). Lower it if droughts never form; raise it if inland dries out too fast after rain. |  |
+| `evaporation.ocean_evap_rate` | evaporation.ocean_evap_rate | float |  | 0.2 .. 0.5 | 0.3 | Moisture an ocean cell generates per week at maximum temperature. Raise it if coasts get too little rain; lower it if the world is too wet. |  |
+| `influence.cap_water` | influence.cap_water | float |  | 0 .. 2 | 1 | Cap on the signed water weight an influence adds (Cluiche addition, provisional, Feature 7). |  |
+| `influence.ground_water_factor` | influence.ground_water_factor | float |  | 0 .. 1 | 0.05 | Share of a WETTER/DRIER influence that reaches A5 as ground water (Cluiche addition, provisional, Feature 7). |  |
+| `influence.max_active` | influence.max_active | int |  | 8 .. 256 | 64 | Hard cap on live influences; extra requests are rejected with a reason (GDD 10a). |  |
+| `influence.max_delta_moisture` | influence.max_delta_moisture | float |  | 0.05 .. 0.5 | 0.3 | Cap on the summed moisture change per cell per week from overlapping influences (GDD 10a). |  |
+| `influence.max_delta_pressure` | influence.max_delta_pressure | float |  | 0.05 .. 0.5 | 0.3 | Cap on the summed pressure change per cell per week from overlapping influences (GDD 10a). |  |
+| `influence.max_delta_temperature` | influence.max_delta_temperature | float |  | 0.05 .. 0.5 | 0.15 | Cap on the summed temperature change per cell per week from overlapping influences (GDD 10a). |  |
+| `influence.max_lifetime_weeks` | influence.max_lifetime_weeks | int |  | 1 .. 52 | 13 | Longest one influence can last, in weeks (one season) (GDD 10a). |  |
+| `influence.max_radius` | influence.max_radius | int |  | 0 .. 64 | 32 | Largest influence radius in cells (Cluiche addition, provisional, Feature 7). |  |
+| `influence.max_set_cells` | influence.max_set_cells | int |  | 64 .. 65536 | 8192 | Largest cell-set influence in cells (Cluiche addition, provisional, Feature 7). |  |
+| `influence.max_strength` | influence.max_strength | float |  | 0.5 .. 2 | 1 | Cap on one influence strength (GDD 10a). |  |
+| `influence.pressure_anomaly_decay` | influence.pressure_anomaly_decay | float |  | 0.5 .. 0.9 | 0.7 | Share of the pressure anomaly kept each week (0.7 is about a 2-week half-life). Used by Feature 2 whether or not Feature 7 is built (GDD 10a). |  |
+| `influence.pressure_anomaly_max` | influence.pressure_anomaly_max | float |  | 0.2 .. 0.5 | 0.5 | Clamp on the pressure anomaly, plus or minus. Used by Feature 2 whether or not Feature 7 is built (GDD 10a). |  |
+| `influence.preview_fade_days` | influence.preview_fade_days | float |  | 0.25 .. 3 | 1 | Preview overlay fade-in in days (visual only) (GDD 10a). |  |
+| `init.initial_moisture_land` | init.initial_moisture_land | float |  | 0 .. 1 | 0.3 | Week-0 moisture of land cells. An A4 extension; Feature 6 regression tests may tune it. |  |
+| `init.initial_moisture_water` | init.initial_moisture_water | float |  | 0 .. 1 | 0.8 | Week-0 moisture of water-source cells. An A4 extension; Feature 6 regression tests may tune it. |  |
+| `orographic.condensation_temp` | orographic.condensation_temp | float |  | 0.3 .. 0.5 | 0.4 | Below this temperature moisture condenses to rain or snow. Adjust if rain triggers too early or late relative to cold air; it sets the seasonal-storm pattern together with the baseline table. |  |
+| `orographic.cooling_rate` | orographic.cooling_rate | float |  | 0.2 .. 0.5 | 0.3 | Air cools by this much per unit of elevation gain. |  |
+| `orographic.precip_rate` | orographic.precip_rate | float |  | 0.4 .. 0.8 | 0.6 | Fraction of moisture wrung out when air rises over mountains. Raise it if rain shadows are too weak; lower it if the windward side gets a deluge. |  |
+| `precipitation.precip_rate` | precipitation.precip_rate | float |  | 0.3 .. 0.7 | 0.5 | Fraction of excess moisture converted to rain per week. Raise it if moisture lingers; lower it if rain dumps too fast. |  |
+| `precipitation.rain_threshold` | precipitation.rain_threshold | float |  | 0.5 .. 0.8 | 0.6 | Moisture must exceed this before rain can fall. Raise it if it rains too often; lower it if droughts are too common. |  |
+| `precipitation.snow_threshold` | precipitation.snow_threshold | float |  | 0.2 .. 0.4 | 0.3 | Below this temperature precipitation falls as snow. Independent of snow.melt_threshold: snow falls below this temperature and melts above the melt threshold, so between the two both can happen in one week. Higher moves the snow line to more regions. |  |
+| `precipitation.storm_rain_rate` | precipitation.storm_rain_rate | float |  | 0 .. 1 | 0.5 | Share of a cell's moisture that rains out per unit of low pressure (negative pressure anomaly), whatever the rain threshold. Raise it if storms stay dry; lower it if they drown their surroundings. 0 turns storm rain off. |  |
+| `pressure.pressure_sensitivity` | pressure.pressure_sensitivity | float |  | 0.3 .. 0.9 | 0.6 | How strongly temperature deviation drives pressure (higher = stronger storms). Lower it if pressure fluctuates wildly and wind turns chaotic. |  |
+| `snow.melt_cooling` | snow.melt_cooling | float |  | 0.05 .. 0.2 | 0.1 | Melting snow cools the air by this much per unit melted (latent heat). |  |
+| `snow.melt_rate` | snow.melt_rate | float |  | 0.2 .. 5 | 4.5 | Multiplies (temperature - melt threshold) to give the fraction of the snow pack that melts per week, capped at melting all the snow that week, so values above 1 are valid. Raise it if spring floods feel too gradual; lower it if they are too sudden. |  |
+| `snow.melt_threshold` | snow.melt_threshold | float |  | 0.1 .. 0.45 | 0.15 | Snow melts when temperature rises above this. Independent of precipitation.snow_threshold: snow falls below the snow threshold and melts above this, so between the two both can happen in one week. Raise it if snow melts too early in spring. |  |
+| `solar.cloud_albedo` | solar.cloud_albedo | float |  | 0.2 .. 0.6 | 0.4 | Clouds reduce solar heating by this fraction (0.4 = 40% reduction). Raise if cloudy regions stay too warm. |  |
+| `solar.cloud_decay` | solar.cloud_decay | float |  | 0 .. 1 | 0.5 | Share of cloud cover lost each week (Feature 2 pass 1); an A4 extension, not in the GDD section 14 table. |  |
+| `solar.land_heat_capacity` | solar.land_heat_capacity | float |  | 0.6 .. 1 | 0.8 | How fast land changes temperature (higher = faster). Raise it if inland regions lack a seasonal swing. |  |
+| `solar.lapse_rate` | solar.lapse_rate | float |  | 0 .. 0.4 | 0.15 | Target temperature lost at elevation 1.0 (0.15 = 15% of the temperature range at the highest peak). 0 disables altitude cooling. Raise if mountains feel too warm; lower if the crests freeze too hard. |  |
+| `solar.latitude_cooling_factor` | solar.latitude_cooling_factor | float |  | 0 .. 0.5 | 0.3 | Poles are this fraction cooler than the equator (0.3 = 30% cooler). Raise if the poles feel too warm; lower if the equator/pole difference is too extreme. |  |
+| `solar.water_heat_capacity` | solar.water_heat_capacity | float |  | 0.1 .. 0.5 | 0.3 | How fast oceans change temperature (lower = slower). Lower it if ocean temperatures change too slowly across seasons. |  |
+| `transport.heat_transport_rate` | transport.heat_transport_rate | float |  | 0.1 .. 0.4 | 0.2 | Fraction of heat blown downwind per week at full wind speed; below the moisture rate because heat diffuses slower. |  |
+| `transport.moisture_transport_rate` | transport.moisture_transport_rate | float |  | 0.2 .. 0.6 | 0.4 | Fraction of moisture blown downwind per week at full wind speed. Raise it if moisture does not reach inland; lower it if everywhere is equally wet. |  |
+| `wind.pressure_strength` | wind.pressure_strength | float |  | 0.2 .. 0.6 | 0.4 | Local pressure perturbation strength (higher = storms pull wind harder). Raise it if storms do not visibly move wind. |  |
+| `wind.prevailing_strength` | wind.prevailing_strength | float |  | 0.4 .. 0.8 | 0.6 | Baseline prevailing wind strength (higher = more consistent trade winds and westerlies). Keep the sum with pressure_strength near 1.0. |  |
 
 Code-side tables (metrics, commands, component fields) are omitted because no export was found; run `dia schema export`.

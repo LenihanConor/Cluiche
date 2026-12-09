@@ -120,6 +120,9 @@ void CowDebugSectionSet::Detach()
 
 void CowDebugSectionSet::AddOwnerParamSources(const Owners& owners)
 {
+    if (owners.stepBudgetSidecarText.empty()) { mStepBudget.LoadFromAlias(); }
+    else { mStepBudget.Load(owners.stepBudgetSidecarText); }
+    mParams.Add(&mStepBudget, [this]() { return mStepBudget.File(); });
     // Accessors, not pointers: WorldGenerationModule keeps its file for its lifetime but WeatherStage replaces its file on a
     // (re)load, so the file is fetched at each query. A null (nothing loaded) contributes nothing.
     if (owners.worldGen)
@@ -138,6 +141,7 @@ void CowDebugSectionSet::AddOwnerParamSources(const Owners& owners)
 
 void CowDebugSectionSet::RemoveOwnerParamSources()
 {
+    mParams.Remove(&mStepBudget);
     if (mWorldGenParamToken) { mParams.Remove(mWorldGenParamToken); mWorldGenParamToken = nullptr; }
     if (mWeatherParamToken) { mParams.Remove(mWeatherParamToken); mWeatherParamToken = nullptr; }
 }
@@ -192,7 +196,7 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
     {
         // A stage with a worldGen owner but no WorldStep (the WorldGen testbed) still gets the section for the S-1 stage-timing
         // rows: no step source, so step_ms reads 0 and the health state reads "unknown".
-        // No per-size step budget exists anywhere in CoW or Draoi: budget_ms reads null (<= 0 = none known). The size label
+        // budget_ms comes from the per-size StepBudget parameter file (<= 0 = none known, reads null). The size label
         // is the loaded bundle's terrain size, else the size of the world in memory.
         HexWorldAssetBundleModule* bundle = owners.worldBundle;
         const WorldGenerationModule* wg = owners.worldGen;
@@ -217,16 +221,17 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
             }
             return std::string();
         };
+        auto budgetMs = [this, sizeName]() { return mStepBudget.BudgetMs(sizeName()); };
         std::unique_ptr<HealthSection> health;
         if (owners.worldStep)
         {
-            health = std::make_unique<HealthSection>(*owners.worldStep, std::move(sizeName),
-                                                     []() { return 0.0; }, *mRegistry);
+            health = std::make_unique<HealthSection>(*owners.worldStep, sizeName, budgetMs, *mRegistry);
         }
         else
         {
             HealthSource source;
-            source.sizeName = std::move(sizeName);
+            source.sizeName = sizeName;
+            source.budgetMs = budgetMs;
             health = std::make_unique<HealthSection>(std::move(source), *mRegistry);
         }
         HealthSection* raw = health.get();

@@ -7,6 +7,7 @@
 #include "Debug/DebugSections/CowToolRefResolver.h"
 #include "Debug/DebugSections/HealthSection.h"
 #include "Debug/DebugSections/ParamSourceRegistry.h"
+#include "Debug/DebugSections/StepBudget.h"
 #include "Debug/DebugSections/WorldSection.h"
 #include "Debug/DebugSections/WorldGenTimingContributor.h"
 
@@ -53,6 +54,8 @@ public:
         WorldLaunchProvider launch;
         // Optional stage overlay on the world rows (WeatherTestbed bundle status + baseline note); empty = none.
         WorldDataAugment worldAugment;
+        // Optional sidecar text for the per-size step budget; empty = read the shipped file through its catalogue alias.
+        std::string stepBudgetSidecarText;
     };
 
     using SetResolverFn = std::function<void(const Dia::VisualDebugger::IToolRefResolver*)>;
@@ -102,6 +105,7 @@ private:
     ParamSourceRegistry mParams;
     const void* mWorldGenParamToken = nullptr;   // owner tokens of the sources Start added (removed by Stop/Detach)
     const void* mWeatherParamToken = nullptr;
+    StepBudget mStepBudget;                               // per-size health budget; also a kParam source
     void AddOwnerParamSources(const Owners& owners);
     void RemoveOwnerParamSources();
     std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;

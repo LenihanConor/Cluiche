@@ -203,6 +203,19 @@
         },
         {
             "content_hash": 0,
+            "id": "json.world_step_budget_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/world_step_budget.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.weather_layers_schema",
             "references": [],
             "scope": "global",

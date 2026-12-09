@@ -451,6 +451,9 @@
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Debug\DebugSections\StepBudget.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -959,6 +962,9 @@
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\StepBudget.h">
+      <Filter>Debug\DebugSections</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

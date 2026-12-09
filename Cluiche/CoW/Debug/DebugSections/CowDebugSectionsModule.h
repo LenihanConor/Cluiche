@@ -51,6 +51,15 @@ public:
     bool LayerRegistryConnected() const { return mLayerRegistryLogged; }
     // The launch preset text this stage was started with (empty = none); the `world` section's preset row.
     const std::string& LaunchPreset() const { return mLaunchPreset; }
+    // The rest of the launch record (scenario, watch text, mode) for the `world` section's rows. Application retains only the
+    // preset, so a stage that was launched with these calls this once at start (or whenever they change). Empty = row stays
+    // empty. Same PU (Sim) as the caller.
+    void SetLaunchRecord(std::string scenario, std::string watch, std::string mode)
+    {
+        mLaunchScenario = std::move(scenario);
+        mLaunchWatch = std::move(watch);
+        mLaunchMode = std::move(mode);
+    }
 
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
@@ -73,6 +82,9 @@ private:
     Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryStream{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
     DebugSections::CowDebugSectionSet mSet;
     std::string mLaunchPreset;
+    std::string mLaunchScenario;
+    std::string mLaunchWatch;
+    std::string mLaunchMode;
     bool mLayerRegistryLogged = false;
 };
 

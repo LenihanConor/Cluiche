@@ -58,8 +58,9 @@ The CoW `debug-panel.html` is an older copy that cannot render sections, and dea
    - parts, with stale badges;
    - the launched-with preset, scenario and watch text, and mode.
 
+   Preset comes from `Application::GetCurrentPreset`; scenario, watch and mode are recorded by the stage through `CowDebugSectionsModule::SetLaunchRecord` (Application keeps only the preset).
    The `cow.world.*` commands stay the only way to change it. The F-3 World Assets detail is its expandable block.
-8. `health` shows step_ms against the budget for the loaded size, plus the health state. Systems add rows with `Contribute`, on the same PU. S-1 stage timings are the first rows.
+8. `health` shows step_ms against the budget for the loaded size, plus the health state. The budget is the `cow.world_step_budget` parameter file (`Global/World/world_step_budget.schema.json`: Small 50, Standard 150, Large 400 ms, ranged, live-tweakable, a `kParam` source). Systems add rows with `Contribute`, on the same PU. S-1 stage timings are the first rows.
 9. `viewer` shows one layer picker, the legend, overlays registered by systems, the selection with cell-detail rows contributed by systems, stats and category counts.
    - It is a view of the existing `CellLayerViewerDomain` and DiaCellLayers registries on SimPU, not a second implementation.
    - The domain keeps owning layers and selection.

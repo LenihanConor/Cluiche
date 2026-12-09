@@ -584,6 +584,8 @@
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp" />
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedSelectors.cpp" />
+    <ClCompile Include="DebugSections\TestStepBudget.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\StepBudget.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

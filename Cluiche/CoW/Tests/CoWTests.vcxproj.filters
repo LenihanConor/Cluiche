@@ -1032,6 +1032,12 @@
     <ClCompile Include="Weather\TestWeatherTestbedSelectors.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="DebugSections\TestStepBudget.cpp">
+      <Filter>DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Debug\DebugSections\StepBudget.cpp">
+      <Filter>CoW\Debug\DebugSections</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">

@@ -34,11 +34,14 @@ DebugSections::CowDebugSectionSet::Owners CowDebugSectionsModule::BuildOwners()
     owners.worldBundle = mWorldBundleRef.Get();
     owners.worldGen = mWorldGenRef.Get();
     owners.weather = mWeatherRef.Get();
-    // Launch rows: only the launch preset has a runtime source (Application::GetCurrentPreset, cached at start);
-    // scenario / watch / mode stay empty until something records them.
+    // Launch rows: the preset comes from Application::GetCurrentPreset (cached at start); scenario / watch / mode are
+    // whatever the stage recorded through SetLaunchRecord (empty until it does).
     owners.launch = [this]() {
         DebugSections::WorldLaunchInfo info;
         info.preset = mLaunchPreset;
+        info.scenario = mLaunchScenario;
+        info.watch = mLaunchWatch;
+        info.mode = mLaunchMode;
         return info;
     };
     if (WeatherTestbedModule* testbed = mTestbedRef.Get())
