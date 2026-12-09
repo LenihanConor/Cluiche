@@ -1,0 +1,6 @@
+{
+  "format": "cow.world_bundle",
+  "version": 1,
+  "displayName": "Coast Range",
+  "terrain": { "preset": "highlands", "seed": 7, "size": "Small" }
+}

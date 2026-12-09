@@ -1,0 +1,6 @@
+{
+  "format": "cow.world_bundle",
+  "version": 1,
+  "displayName": "Dry Interior",
+  "terrain": { "preset": "continental", "seed": 11, "size": "Small" }
+}

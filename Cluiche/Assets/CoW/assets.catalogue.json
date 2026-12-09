@@ -320,6 +320,32 @@
         },
         {
             "content_hash": 0,
+            "id": "json.world_bundle_coast_range",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Worlds/coast_range.cowworld",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.world_bundle_dry_interior",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Worlds/dry_interior.cowworld",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.weather_preset_rain_shadow",
             "references": [],
             "scope": "global",
