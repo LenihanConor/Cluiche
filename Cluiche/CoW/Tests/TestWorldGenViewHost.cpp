@@ -14,6 +14,8 @@
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
 #include <DiaCellLayers/Testing/LayerUploaderTestSupport.h>
+#include <DiaObservation/Health/HealthRegistry.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
@@ -1855,6 +1857,56 @@ TEST(WorldGenViewHost, CompactDomainStateAtLargeWithRealViewAndFailedReportStays
     for (const std::string& k : st["view"].getMemberNames()) std::cout << "  [view] " << k << ": " << Json::writeString(b, st["view"][k]).size() << "\n";
     EXPECT_LT(bytes, 13u * 1024u);
     domain.SetView(nullptr);
+}
+
+namespace
+{
+bool ViewReporterRegistered()
+{
+    using Dia::Observation::Health::HealthRegistry;
+    HealthRegistry::ReporterSnapshot snaps[HealthRegistry::kMaxReporters];
+    unsigned int n = 0;
+    HealthRegistry::Instance().Snapshot(snaps, HealthRegistry::kMaxReporters, n);
+    for (unsigned int i = 0; i < n; ++i)
+        if (snaps[i].name == Dia::Core::StringCRC("hexworld.view"))
+            return true;
+    return false;
+}
+bool ViewMetricsRegistered()
+{
+    return Dia::Observation::Metric::MetricRegistry::Instance().FindCounter(Dia::Core::StringCRC("hexworld_view.upload_count")) != nullptr;
+}
+}
+
+// Observation wiring (extract-hexworld-view task 10): the host registers the view's metrics and health reporter on Build and removes
+// both on Teardown, so a stage visit followed by a revisit leaves nothing registered. HealthRegistry::Snapshot also lists retired
+// reporters by name, so the health half is proven by walking the live reporters after the view is gone (a dangling pointer crashes
+// there) and by the registry holding no live "hexworld.view" entry: after Reset + Build it is listed, after Teardown + Reset it is not.
+TEST(WorldGenViewHost, ViewMetricsAndHealthReporterRegisterOnBuildAndClearOnTeardownAcrossRevisit)
+{
+    using Dia::Observation::Health::HealthRegistry;
+    HealthRegistry::Instance().Reset();
+    ASSERT_FALSE(ViewMetricsRegistered());
+    for (int visit = 0; visit < 2; ++visit)
+    {
+        {
+            Rig r;
+            ASSERT_TRUE(r.host->Build());
+            EXPECT_TRUE(ViewReporterRegistered());
+            EXPECT_TRUE(ViewMetricsRegistered());
+            r.host->Teardown();
+            EXPECT_FALSE(ViewMetricsRegistered());
+            HealthRegistry::Instance().Reset();   // drops the retired snapshot Teardown left
+            EXPECT_FALSE(ViewReporterRegistered());
+            ASSERT_TRUE(r.host->Build());   // rebuild re-registers
+            EXPECT_TRUE(ViewReporterRegistered());
+            EXPECT_TRUE(ViewMetricsRegistered());
+        }   // destruction without an explicit Teardown also unregisters
+        EXPECT_FALSE(ViewMetricsRegistered());
+        (void)ViewReporterRegistered();   // walks every live reporter before the reset: a dangling one crashes here
+        HealthRegistry::Instance().Reset();
+        EXPECT_FALSE(ViewReporterRegistered());
+    }
 }
 
 #endif // DIA_DEBUG

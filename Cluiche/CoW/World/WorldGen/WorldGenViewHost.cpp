@@ -11,7 +11,9 @@
 #include <DiaCore/FilePath/Path.h>
 #include <DiaCore/FilePath/PathStore.h>
 #include <DiaInput/EKey.h>
+#include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaValueSchema/CategoricalColours.h>
 #include <DiaValueSchema/RampResolver.h>
 #include <DiaValueSchema/ValueSchemaService.h>
@@ -288,6 +290,13 @@ bool WorldGenViewHost::Build()
         return false;   // the config failure was logged at construction
     if (!AddOverlays() || !mView->Build())
         return false;
+    if (!mObservationWired)
+    {
+        // Wiring is application code (PD-012): the view neither registers its metrics nor its health reporter itself.
+        mView->RegisterMetrics(Dia::Observation::Metric::MetricRegistry::Instance());
+        Dia::Observation::Health::HealthRegistry::Instance().Register(mView.get());
+        mObservationWired = true;
+    }
     if (!mDetailAdded)
         mDetailAdded = mView->AddDetailProvider(kDetailProviderName, fastdelegate::MakeDelegate(this, &WorldGenViewHost::BuildCellDetails));
     mSeenUploadFrames = 0;
@@ -297,6 +306,12 @@ bool WorldGenViewHost::Build()
 
 void WorldGenViewHost::Teardown()
 {
+    if (mView && mObservationWired)
+    {
+        Dia::Observation::Health::HealthRegistry::Instance().Unregister(mView.get());
+        mView->UnregisterMetrics(Dia::Observation::Metric::MetricRegistry::Instance());
+        mObservationWired = false;
+    }
     if (mView)
         mView->Teardown();
 }

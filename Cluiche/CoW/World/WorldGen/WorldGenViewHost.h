@@ -186,6 +186,7 @@ private:
     std::unique_ptr<EvidenceOverlay>                            mEvidenceOverlay;
     bool mOverlaysAdded = false;
     bool mDetailAdded   = false;
+    bool mObservationWired = false;   // view metrics + health reporter registered (Build) and removed again (Teardown)
     std::unique_ptr<Draoi::HexWorld::HexWorldView> mView;   // null when the view config could not be loaded
 
     // Upload tracking.
