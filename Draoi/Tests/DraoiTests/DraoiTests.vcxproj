@@ -247,6 +247,8 @@
     <ClCompile Include="TestSimRunnerRunData.cpp" />
     <ClCompile Include="TestFakeHexWorldSeams.cpp" />
     <ClCompile Include="TestHexWorldViewConfig.cpp" />
+    <ClCompile Include="TestWorldCameraController.cpp" />
+    <ClCompile Include="TestHexWorldView.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

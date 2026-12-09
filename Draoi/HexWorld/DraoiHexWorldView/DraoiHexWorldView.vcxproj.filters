@@ -10,15 +10,30 @@
     <Filter Include="ViewConfig">
       <UniqueIdentifier>{a82929cc-c6d3-4e65-8185-5e3c05153833}</UniqueIdentifier>
     </Filter>
+    <Filter Include="View">
+      <UniqueIdentifier>{44f4f6f6-e526-427c-9f10-79250e283512}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="HexWorldViewConfig.h">
       <Filter>ViewConfig</Filter>
     </ClInclude>
+    <ClInclude Include="HexWorldView.h">
+      <Filter>View</Filter>
+    </ClInclude>
+    <ClInclude Include="WorldCameraController.h">
+      <Filter>View</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="HexWorldViewConfig.cpp">
       <Filter>ViewConfig</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldView.cpp">
+      <Filter>View</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldCameraController.cpp">
+      <Filter>View</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

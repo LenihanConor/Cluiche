@@ -139,9 +139,6 @@
     <ClCompile Include="World\WorldGen\WorldGenDebugDomain.cpp">
       <Filter>World\WorldGen</Filter>
     </ClCompile>
-    <ClCompile Include="World\WorldGen\WorldCameraController.cpp">
-      <Filter>World\WorldGen</Filter>
-    </ClCompile>
     <ClCompile Include="World\WorldGen\WorldGenViewHost.cpp">
       <Filter>World\WorldGen</Filter>
     </ClCompile>
@@ -514,9 +511,6 @@
       <Filter>Testbeds\WorldGenTestbed</Filter>
     </ClInclude>
     <ClInclude Include="World\WorldGen\WorldGenDebugDomain.h">
-      <Filter>World\WorldGen</Filter>
-    </ClInclude>
-    <ClInclude Include="World\WorldGen\WorldCameraController.h">
       <Filter>World\WorldGen</Filter>
     </ClInclude>
     <ClInclude Include="World\WorldGen\IWorldGenView.h">

@@ -1,11 +1,11 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
-#include <World/WorldGen/WorldCameraController.h>
+#include <DraoiHexWorldView/WorldCameraController.h>
 
 #include <algorithm>
 #include <cmath>
 
-namespace CoW {
-namespace WorldGeneration {
+namespace Draoi {
+namespace HexWorld {
 
 using Dia::Maths::Vector2D;
 
@@ -103,5 +103,5 @@ void WorldCameraController::Update(const CameraInput& raw)
         Pan(dx, dy);
 }
 
-} // namespace WorldGeneration
-} // namespace CoW
+} // namespace HexWorld
+} // namespace Draoi

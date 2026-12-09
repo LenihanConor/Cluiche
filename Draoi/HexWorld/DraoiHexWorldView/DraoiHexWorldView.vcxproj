@@ -75,9 +75,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="HexWorldViewConfig.h" />
+    <ClInclude Include="HexWorldView.h" />
+    <ClInclude Include="WorldCameraController.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="HexWorldViewConfig.cpp" />
+    <ClCompile Include="HexWorldView.cpp" />
+    <ClCompile Include="WorldCameraController.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldview.architecture.module.md" />
@@ -98,6 +102,14 @@
     </ProjectReference>
     <ProjectReference Include="..\..\..\Dia\DiaValueSchema\DiaValueSchema.vcxproj">
       <Project>{21E6E786-B115-550E-A32A-88E43C7D77F9}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellLayers\DiaCellLayers.vcxproj">
+      <Project>{F0B823EA-731E-5CE5-AC88-4DF3B45C6977}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGraphics\DiaGraphics.vcxproj">
+      <Project>{1CF9F92B-666E-4B39-9DDE-B1CFBEF68618}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
     <ProjectReference Include="..\DraoiHexWorld\DraoiHexWorld.vcxproj">

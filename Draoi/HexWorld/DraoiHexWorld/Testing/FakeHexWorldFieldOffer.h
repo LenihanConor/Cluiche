@@ -15,6 +15,7 @@ public:
     explicit FakeHexWorldFieldOffer(GridDimensions dims) : mDims(dims) {}
 
     void SetRevision(uint64_t r) { mRevision = r; }
+    void SetDimensions(GridDimensions d) { mDims = d; }
     void SetAvailability(bool ready, const char* reason) { mAvail = { ready, reason }; }
     uint32_t ReadCount(uint32_t offer) const { return mReads[offer]; }
 

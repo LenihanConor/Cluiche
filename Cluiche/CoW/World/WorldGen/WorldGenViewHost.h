@@ -18,7 +18,7 @@
 
 #include "World/WorldGen/IWorldGenView.h"
 
-#include <World/WorldGen/WorldCameraController.h>
+#include <DraoiHexWorldView/WorldCameraController.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorld/SharedWorldHexGrid.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
@@ -56,7 +56,7 @@ public:
     struct InputSnapshot
     {
         Dia::CellLayers::SelectionInput::PointerFrame pointer;
-        WorldGeneration::CameraInput                  camera;   // keys + wheel + mouse; drag and dt are filled by the host
+        Draoi::HexWorld::CameraInput                  camera;   // keys + wheel + mouse; drag and dt are filled by the host
     };
 
     struct Deps
@@ -113,7 +113,7 @@ public:
 
     const Draoi::HexWorld::WorldHexGrid& Grid() const { return *mGrid; }
     Dia::CellLayers::CellLayerViewerDomain* Viewer() { return mDomain.Get(); }
-    const WorldGeneration::WorldCameraController& Camera() const { return mCamera; }
+    const Draoi::HexWorld::WorldCameraController& Camera() const { return mCamera; }
     uint32_t RiverSegmentRebuilds() const { return mRiverRebuilds; }
     uint32_t RegionEdgeRebuilds() const { return mRegionEdgeRebuilds; }
 
@@ -209,7 +209,7 @@ private:
     DebugLayerImpl mDebugLayer{ *this };
 
     // Camera + input.
-    WorldGeneration::WorldCameraController mCamera;
+    Draoi::HexWorld::WorldCameraController mCamera;
     bool  mNeedFit = true;
     float mFitW = 0.0f, mFitH = 0.0f;
     bool  mCameraSaved = false;

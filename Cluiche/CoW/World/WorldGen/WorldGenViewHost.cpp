@@ -29,7 +29,6 @@ using Dia::CellLayers::CellRegisterResult;
 using Dia::CellLayers::CellValueKind;
 using Dia::Core::StringCRC;
 using Dia::Maths::Vector2D;
-using namespace WorldGeneration;
 using namespace Draoi::HexWorld;
 
 namespace
@@ -182,7 +181,7 @@ void WorldGenViewHost::RefreshPorts()
             {
                 using Dia::Input::EKey;
                 snap.pointer = BuildWorldGenPointerFrame(*in);
-                WorldGeneration::CameraInput& c = snap.camera;
+                Draoi::HexWorld::CameraInput& c = snap.camera;
                 c.keyW = in->IsKeyDown(EKey::W);
                 c.keyA = in->IsKeyDown(EKey::A);
                 c.keyS = in->IsKeyDown(EKey::S);
@@ -499,7 +498,7 @@ void WorldGenViewHost::Update(const Dia::SimTime::SimTimeContext& ctx)
     const bool haveInput = mDeps.readInput && mDeps.readInput(snap) && snap.pointer.valid;
     if (haveInput)
     {
-        WorldGeneration::CameraInput in = snap.camera;
+        Draoi::HexWorld::CameraInput in = snap.camera;
         in.dtSeconds = (ctx.timeScale > 0.0f) ? ctx.gameDt.AsFloatInSeconds() / ctx.timeScale : kFrameDt;   // unscaled: pan works while paused or slowed
         if (in.dtSeconds <= 0.0f || in.dtSeconds > 0.25f)
             in.dtSeconds = kFrameDt;

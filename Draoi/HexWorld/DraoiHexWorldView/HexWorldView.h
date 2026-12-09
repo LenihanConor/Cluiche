@@ -1,0 +1,206 @@
+// Shared in-game hex world data view: hosts the DiaCellLayers viewer over whatever IHexWorldFieldOffer sims offer.
+// Extracted from CoW's WorldGenViewHost (generic half): grid and registry registration, in-place grid rebuild on a
+// dimension change, layer binding, uploader and viewer construction, Update (input -> camera -> pointer frame) and Draw
+// (version-gated upload). Plain class, no modules (PD-012): the application owns an instance, binds the camera and input
+// modules into the function ports, registers Viewer() with its debug-domain registry and DebugLayer() with its debug
+// layer manager. The view registers none of those itself.
+//
+// Config picks, sims offer: only the layers the resolved HexWorldViewConfigResult lists are registered; a field an
+// offer provides but the config omits is never registered. Not-ready sims keep their layers listed but disabled.
+//
+// Threading: every public entry point runs on the thread that constructed the view (asserted in Debug; IsOwnerThread()
+// is the testable query). No mutex-guarded cross-PU reads.
+//
+// Not here yet (later tasks of the plan): overlay hosting, selection/hover/detail wiring, transition, terrain shade.
+// Spec: docs/specs/features/draoi/extract-hexworld-view.md
+#pragma once
+
+#include <DraoiHexWorld/IHexWorldFieldOffer.h>
+#include <DraoiHexWorld/SharedWorldHexGrid.h>
+#include <DraoiHexWorld/WorldHexGrid.h>
+#include <DraoiHexWorldView/HexWorldViewConfig.h>
+#include <DraoiHexWorldView/WorldCameraController.h>
+
+#include <DiaCellLayers/CellLayerRegistry.h>
+#include <DiaCellLayers/CellPicker.h>
+#include <DiaCellLayers/CellLayerViewerDomain.h>
+#include <DiaCellLayers/LayerUploader.h>
+#include <DiaCellLayers/MirrorQueries.h>
+#include <DiaCellLayers/SelectionInput.h>
+#include <DiaCore/CRC/StringCRC.h>
+#include <DiaCore/DebugDraw/IDebugDraw.h>
+#include <DiaCore/DebugDraw/IVisualDebugger.h>
+#include <DiaCore/Memory/UniquePtr.h>
+#include <DiaCore/SimTime/SimTimeContext.h>
+#include <DiaGraphics/CellField/CellFieldRegistry.h>
+#include <DiaMaths/Vector/Vector2D.h>
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace Dia { namespace ValueSchema { class ValueSchemaService; } }
+
+namespace Draoi
+{
+namespace HexWorld
+{
+
+class HexWorldView
+{
+public:
+    // One frame of raw input, already mapped: the viewer's pointer frame plus the camera keys and wheel.
+    struct InputSnapshot
+    {
+        Dia::CellLayers::SelectionInput::PointerFrame pointer;
+        CameraInput                                   camera; // keys + wheel + mouse; drag and dt are filled by the view
+    };
+
+    struct Deps
+    {
+        // Required.
+        Dia::CellLayers::CellLayerRegistry*         registry  = nullptr;
+        Dia::Graphics::CellFieldRegistry*           cellField = nullptr;
+        // Optional.
+        const Dia::ValueSchema::ValueSchemaService* schema    = nullptr;
+        Draoi::HexWorld::SharedWorldHexGrid*        sharedGrid = nullptr; // null = the view keeps a private grid
+        Dia::CellLayers::IMirrorQueryRegistrar*     registrar = nullptr;  // sim-hosted cells.* commands; null = not registered
+
+        // What the loaded sims offer, and the resolved config (HexWorldViewConfig::Load*) naming which offers to show.
+        // config.layers[i].sourceIndex / offerIndex index into sources / that offer's OfferAt().
+        std::vector<HexWorldOfferSource> sources;
+        HexWorldViewConfigResult         config;
+        // Layer shown first and the fallback when the active layer's sim is not ready. Empty or unknown = the first config layer.
+        std::string                      defaultLayerId;
+
+        // Ports (the application binds Camera2DModule / InputStreamModule to these).
+        std::function<Dia::Maths::Vector2D()>        windowSize;  // viewport pixels
+        std::function<void(float&, float&, float&)>  getCamera;   // centreX, centreY, zoom
+        std::function<void(float, float, float)>     setCamera;   // centreX, centreY, zoom
+        std::function<bool(InputSnapshot&)>          readInput;   // false = no input this frame
+    };
+
+    // One row of the layer list: a layer is listed even when its sim is not ready (enabled false, reason set).
+    struct LayerInfo
+    {
+        const char* id;
+        const char* label;
+        const char* group;
+        const char* owner;
+        const char* hotkey;
+        bool        enabled;
+        const char* reason; // empty when enabled
+        bool        active;
+    };
+
+    explicit HexWorldView(const Deps& deps);
+    ~HexWorldView();
+    HexWorldView(const HexWorldView&)            = delete;
+    HexWorldView& operator=(const HexWorldView&) = delete;
+
+    // Registers the config's layers, builds uploader and viewer, registers the cells.* commands. False when nothing could be shown.
+    bool Build();
+    // Once per Sim frame: size check, availability fallback, input -> camera -> pointer frame.
+    void Update(const Dia::SimTime::SimTimeContext& ctx);
+    // Once per draw (from DebugLayer()): drives the viewer, which does the version-gated upload and the CellField draw request.
+    void Draw(Dia::Core::IDebugDraw& draw);
+    // Unregisters commands and layers, destroys viewer and uploader, restores the camera. Idempotent.
+    void Teardown();
+    bool IsBuilt() const { return mDomain.Get() != nullptr; }
+
+    // Re-syncs the grid with the offer's Dimensions(); a no-op when they match. Update and Draw call this themselves.
+    void OnSizeChanged();
+
+    // Layer switching. False and unchanged when the id is unknown, the sim is not ready, or the view is not built.
+    bool SetLayer(const char* id);
+    // Switches to the layer whose config hotkey is `key` (case-insensitive). False when none, or its sim is not ready (inert).
+    bool OnHotkey(const char* key);
+    const char* ActiveLayer() const; // empty when not built
+    void ListLayers(const std::function<void(const LayerInfo&)>& fn) const;
+    uint32_t LayerCount() const { return static_cast<uint32_t>(mLayers.size()); }
+
+    // The application registers these (the view does not): the viewer's debug domain and the IVisualDebugger.
+    Dia::CellLayers::CellLayerViewerDomain* Viewer() { return mDomain.Get(); }
+    Dia::Debug::IVisualDebugger&            DebugLayer() { return mDebugLayer; }
+
+    // Frames in which the viewer uploaded layer data (a layer switch counts once; an unchanged revision adds none).
+    uint32_t UploadCount() const { return mUploadFrames; }
+    uint64_t ReadFailures() const { return mUploader ? mUploader->ReadFailures() : 0u; }
+    // Largest IDebugDraw::DroppedCount() seen at the end of a viewer draw.
+    uint32_t DroppedCount() const { return mMaxDropped; }
+    // Times the active layer became unavailable and the view fell back to the default layer.
+    uint32_t FallbackCount() const { return mFallbacks; }
+
+    const WorldHexGrid&            Grid() const { return *mGrid; }
+    const WorldCameraController&   Camera() const { return mCamera; }
+
+    // True on the thread that constructed the view.
+    bool IsOwnerThread() const { return std::this_thread::get_id() == mOwner; }
+
+private:
+    struct LayerBinding
+    {
+        HexWorldView*              view = nullptr;
+        const IHexWorldFieldOffer* offer = nullptr;
+        uint32_t                   offerIndex = 0;
+        Dia::Core::StringCRC       crc;
+        void     Read(float* out, uint32_t count);
+        uint64_t Version();
+    };
+
+    class DebugLayerImpl : public Dia::Debug::IVisualDebugger
+    {
+    public:
+        explicit DebugLayerImpl(HexWorldView& view) : mView(view) {}
+        Dia::Core::StringCRC GetLayerName() const override { return Dia::Core::StringCRC("hexworld.view"); }
+        void Draw(Dia::Core::IDebugDraw& draw) override { mView.Draw(draw); }
+    private:
+        HexWorldView& mView;
+    };
+
+    bool RegisterLayers();
+    void UnregisterLayers();
+    Dia::CellLayers::CellPickerView PickerView() const;
+    void FitCamera();
+    GridDimensions TargetDims() const;
+    int  FindLayerByCrc(Dia::Core::StringCRC crc) const;
+    int  DefaultLayerIndex() const;
+    bool LayerReady(int layerIndex, const char** reason) const;
+    void CheckAvailability();
+
+    Deps                 mDeps;
+    std::thread::id      mOwner;
+    std::vector<HexWorldViewLayer> mLayers;     // the config's layers, picker order
+    std::vector<LayerBinding>      mBindings;   // parallel to mLayers, stable addresses
+    int                  mDefaultLayer = 0;
+
+    SharedWorldHexGrid   mOwnGrid;              // used only when Deps::sharedGrid is null
+    SharedWorldHexGrid&  mGrid;                 // re-emplaced in place: the registry keeps its address
+    Dia::Core::UniquePtr<Dia::CellLayers::LayerUploader>         mUploader;
+    Dia::Core::UniquePtr<Dia::CellLayers::CellLayerViewerDomain> mDomain;
+    bool                 mLayersRegistered   = false;
+    bool                 mCommandsRegistered = false;
+    DebugLayerImpl       mDebugLayer{ *this };
+
+    // Camera + input.
+    WorldCameraController mCamera;
+    bool  mNeedFit = true;
+    float mFitW = 0.0f, mFitH = 0.0f;
+    bool  mCameraSaved = false;
+    float mSavedX = 0.0f, mSavedY = 0.0f, mSavedZoom = 1.0f;
+    bool  mHavePrevMouse = false;
+    float mPrevMouseX = 0.0f, mPrevMouseY = 0.0f;
+    bool  mFirstPointerLogged = false;
+
+    // Upload tracking and fallback.
+    uint64_t mSeenUploads = 0;
+    uint32_t mUploadFrames = 0;
+    uint32_t mMaxDropped = 0;
+    uint32_t mFallbacks = 0;
+    uint32_t mGridGeneration = 1;
+};
+
+} // namespace HexWorld
+} // namespace Draoi

@@ -7,8 +7,8 @@
 
 #include <DiaMaths/Vector/Vector2D.h>
 
-namespace CoW {
-namespace WorldGeneration {
+namespace Draoi {
+namespace HexWorld {
 
 struct CameraState
 {
@@ -65,5 +65,5 @@ private:
     float                mMargin = 0.1f;
 };
 
-} // namespace WorldGeneration
-} // namespace CoW
+} // namespace HexWorld
+} // namespace Draoi

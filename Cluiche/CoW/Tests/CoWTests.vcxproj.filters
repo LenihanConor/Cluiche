@@ -201,10 +201,6 @@
     <ClCompile Include="TestWorldLayerSource.cpp" />
     <ClCompile Include="TestWorldGenSchema.cpp" />
     <ClCompile Include="TestWorldOverlayGeometry.cpp" />
-    <ClCompile Include="TestWorldCameraController.cpp" />
-    <ClCompile Include="..\World\WorldGen\WorldCameraController.cpp">
-      <Filter>CoW\World\WorldGen</Filter>
-    </ClCompile>
     <ClCompile Include="TestWorldGenViewHost.cpp" />
     <ClCompile Include="..\World\WorldGen\WorldGenViewHost.cpp">
       <Filter>CoW\World\WorldGen</Filter>

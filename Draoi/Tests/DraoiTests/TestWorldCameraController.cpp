@@ -1,13 +1,12 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 #include <gtest/gtest.h>
-#include <World/WorldGen/WorldCameraController.h>
+#include <DraoiHexWorldView/WorldCameraController.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-using namespace CoW::WorldGeneration;
 using namespace Draoi::HexWorld;
 using Dia::Maths::Vector2D;
 
