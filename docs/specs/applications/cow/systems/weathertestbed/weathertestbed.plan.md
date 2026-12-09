@@ -5,6 +5,8 @@
 
 System-level tracker. Each row is a feature spec with its own plan; the detailed tasks live there. The three weather systems share one cross-system order: see `draoihexworldweather.plan.md` and `worldstep.plan.md`.
 
+**Visual roadmap (2026-12-09):** the order from "works end to end" to "watch the weather move in the viewport" (shared `DraoiHexWorldView`, lanes and parallelism) is in @visual-weathertestbed.plan.md. It sequences rows from these feature plans; they stay the trackers.
+
 ## Build order and parallelism
 
 ```
