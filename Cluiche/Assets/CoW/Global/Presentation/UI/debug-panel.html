@@ -710,24 +710,10 @@ body {
 .wg-seg { display: flex; }
 .wg-seg button { border-right-width: 0; }
 .wg-seg button:last-child { border-right-width: 1px; }
-.wg-tim { display: flex; flex-direction: column; gap: 2px; }
-.wg-trow { display: grid; grid-template-columns: 96px 1fr 60px; gap: 6px; align-items: center; }
-.wg-trow .wg-n { color: #aaa; }
-.wg-bar { height: 7px; background: #222; }
-.wg-bar i { display: block; height: 100%; background: #5a9fd4; }
-.wg-trow.skip .wg-bar i { background: #2f3a44; }
-.wg-trow .wg-ms { text-align: right; color: #9ec7e8; }
-.wg-trow.skip .wg-ms { color: #555; }
 .wg-tg { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .wg-tg label { color: #aaa; cursor: pointer; }
 .wg-tg label.off { color: #555; cursor: default; }
 .wg-tg input { vertical-align: middle; margin-right: 3px; }
-.wg-lg { margin: 4px 0 2px; }
-.wg-lg-grid { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-.wg-lg-item { color: #aaa; white-space: nowrap; }
-.wg-lg-sw { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; margin-right: 4px; vertical-align: middle; }
-.wg-lg-bar { height: 10px; border: 1px solid #333; background: #333; }
-.wg-lg-range { display: flex; justify-content: space-between; color: #888; font-size: 10px; margin-top: 1px; }
 .wg-kv { display: grid; grid-template-columns: 96px 1fr; gap: 1px 8px; margin-top: 4px; }
 .wg-kv .k { color: #777; }
 .wg-kv .h { color: #e8c97a; margin-top: 4px; letter-spacing: 1px; font-size: 10px; grid-column: 1 / 3; }
@@ -1605,10 +1591,10 @@ function formatValue(v, decimals) {
 // ── S-1 World Generation card (WorldGenDebugDomain) ───────────────────────
 // State JSON contract: docs/specs/applications/cow/systems/worldgeneration/worldgen-panel.plan.md
 // ("State JSON contract"). Mockup: worldgeneration-editor-mockup.html. The card only sends commands (setScale, setSeed,
-// regenerate, setSize, presetLoad, presetSave, selectCell, clearCell, setColourMode, toggle); the domain owns
-// all state. Hold rules: a dragged slider (ui.activeSlider), a focused/dirty/just-changed input is never
-// overwritten by the per-frame state push. VIEW: grouped layer picker (view.layers), legend (view.legend, every frame),
-// overlay checkboxes with display names.
+// regenerate, setSize, presetLoad, presetSave, selectCell, clearCell, expandGuarantee, validate, export, import ...);
+// the domain owns all state. Hold rules: a dragged slider (ui.activeSlider), a focused/dirty/just-changed input is never
+// overwritten by the per-frame state push. The colour-mode picker, legend, generic overlay toggles and stage timings live in
+// the shared viewer and health sections (the card's "uses" chips); the card keeps only the WorldGen-specific SITES toggles.
 
 var WG_THROTTLE_MS = 50;      // max one live setScale per window; trailing value always delivered
 var WG_HOLD_MS     = 300;     // keep a just-released control against one stale state push
@@ -1617,19 +1603,18 @@ var WG_SECTIONS = [
   { key: 'file',       title: 'WORLD FILE',     open: true  },
   { key: 'validation', title: 'VALIDATION',     open: true  },
   { key: 'shape',      title: 'TERRAIN SHAPE',  open: true  },
-  { key: 'timings',    title: 'STAGE TIMINGS',  open: false },
-  { key: 'view',       title: 'VIEW',           open: false },
+  { key: 'sites',      title: 'SITES & EVIDENCE', open: false },
   { key: 'cell',       title: 'CELL INSPECTOR', open: false }
 ];
 
 function wgIsDomain(id, cmdId) { return cmdId === 'WorldGen' || id === 'World Generation'; }
 
 // ── World Generation: static/lean frame merge ─────────────────────────────
-// WorldGenDebugDomain sends a FULL frame (control definitions, preset list, size dimensions, stage names, view modes) on
+// WorldGenDebugDomain sends a FULL frame (control definitions, preset list, size dimensions) on
 // first contact, whenever "staticVersion" changes and about once a second; every other frame is LEAN (dynamic fields only:
-// controls [{key,value}], sizes [{name,selected}], timings [{stage,ms,ran}], no presets / view.modes). The page keeps the
+// controls [{key,value}], sizes [{name,selected}], no presets). The page keeps the
 // static fields of the last FULL frame and rebuilds the complete contract shape here, so the rest of the card is unaware.
-var wgStatic = null;   // {version, controls, presets, sizes, timings, modes, layers} from the last full frame
+var wgStatic = null;   // {version, controls, presets, sizes} from the last full frame
 
 function wgResolveState(st) {
   if (!st || typeof st !== 'object') return st;
@@ -1638,10 +1623,7 @@ function wgResolveState(st) {
       version:  st.staticVersion,
       controls: Array.isArray(st.controls) ? st.controls : [],
       presets:  st.presets,
-      sizes:    Array.isArray(st.sizes) ? st.sizes : [],
-      timings:  Array.isArray(st.timings) ? st.timings : [],
-      modes:    (st.view && Array.isArray(st.view.modes)) ? st.view.modes : [],
-      layers:   (st.view && Array.isArray(st.view.layers)) ? st.view.layers : []
+      sizes:    Array.isArray(st.sizes) ? st.sizes : []
     };
     return st;
   }
@@ -1675,24 +1657,6 @@ function wgResolveState(st) {
     out.sizes.push(sz);
   }
 
-  var dyn = {};
-  var lt = Array.isArray(st.timings) ? st.timings : [];
-  for (i = 0; i < lt.length; ++i) if (lt[i]) dyn[lt[i].stage] = lt[i];
-  out.timings = [];
-  for (i = 0; i < wgStatic.timings.length; ++i) {
-    var t = {};
-    for (var tk in wgStatic.timings[i]) { if (Object.prototype.hasOwnProperty.call(wgStatic.timings[i], tk)) t[tk] = wgStatic.timings[i][tk]; }
-    var d = dyn[t.stage];
-    if (d) { t.ms = d.ms; t.ran = d.ran; }
-    out.timings.push(t);
-  }
-
-  var view = {};
-  var lv = st.view || {};
-  for (var vk in lv) { if (Object.prototype.hasOwnProperty.call(lv, vk)) view[vk] = lv[vk]; }
-  view.modes = wgStatic.modes;
-  view.layers = wgStatic.layers;
-  out.view = view;
   return out;
 }
 
@@ -1714,8 +1678,7 @@ function wgSignature(st) {
   }
   var v = st.view || {};
   return '+wg[' + parts.join(',') + '|' + wgNames(st.presets, 'id') + '|' + wgNames(st.sizes, 'name') + '|' +
-         (Array.isArray(v.modes) ? v.modes.join(',') : '') + '|' + wgNames(v.layers, 'id') + '|' + wgNames(v.layers, 'group') + '|' +
-         wgNames(v.drawers, 'name') + ']';
+         wgNames(wgSiteDrawers(v), 'name') + ']';
 }
 
 function wgFmt(v, step) {
@@ -1730,96 +1693,25 @@ function wgModified(v, def) {
   return Math.abs(a - b) > 1e-6;
 }
 
-// ── view helpers ──
-// "selection.neighbours" -> "Selection neighbours"; "worldgen.terrain_type" -> "Terrain type"; already-spaced names pass through.
+// ── site toggles ──
+// "sites.hearth" -> "Sites hearth"; already-spaced names pass through. The domain sends a display label for most overlays.
 function wgHumanise(id) {
   var t = String(id).replace(/[._]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, function (m, a, b) { return a + ' ' + b.toLowerCase(); });
   t = t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
-var WG_DRAWER_LABELS = { 'rivers': 'Rivers', 'selection.neighbours': 'Neighbours (0-5)' };
-function wgDrawerLabel(name) {
-  return Object.prototype.hasOwnProperty.call(WG_DRAWER_LABELS, name) ? WG_DRAWER_LABELS[name] : wgHumanise(name);
-}
-// Drawers that are always on: shown checked and disabled.
-function wgDrawerFixed(name) { return name === 'Tiles' || name === 'Selection'; }
-function wgModeLabel(id) { return id === 'terrain' ? 'Relief' : wgHumanise(String(id).replace(/^worldgen\./, '')); }
-function wgColourOk(c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }
-
-// Layer picker entries [{id,label,group}]: view.layers, else built from view.modes (single group).
-function wgLayerEntries(view) {
-  if (Array.isArray(view.layers) && view.layers.length) return view.layers;
-  var out = [], modes = Array.isArray(view.modes) ? view.modes : [];
-  for (var i = 0; i < modes.length; ++i) out.push({ id: modes[i], label: wgModeLabel(modes[i]), group: '' });
+function wgDrawerLabel(d) { return d.label ? String(d.label) : wgHumanise(d.name); }
+// The WorldGen-specific overlay toggles: the master "sites" overlay, one "sites.<kind>" toggle per site kind, the dynasty
+// starts and the guarantee evidence (its proof paths are explained by the VALIDATION section). Every other overlay (rivers,
+// region edges, neighbours ...) is a generic viewer overlay and is toggled in the viewer section.
+function wgIsSiteDrawer(n) { return n === 'sites' || n.indexOf('sites.') === 0 || n === 'dynasty.starts' || n === 'guarantee.evidence'; }
+function wgSiteDrawers(view) {
+  var out = [], vd = (view && Array.isArray(view.drawers)) ? view.drawers : [];
+  for (var i = 0; i < vd.length; ++i) {
+    var n = vd[i] && vd[i].name !== undefined ? String(vd[i].name) : '';
+    if (wgIsSiteDrawer(n)) out.push(vd[i]);
+  }
   return out;
-}
-// Grouped <select>: one optgroup per group in first-seen order (no optgroup when group is empty).
-function wgBuildLayerSelect(role, entries) {
-  var s = document.createElement('select');
-  s.setAttribute('data-role', role);
-  var groups = {};
-  for (var i = 0; i < entries.length; ++i) {
-    var e = entries[i];
-    if (!e || e.id === undefined) continue;
-    var g = e.group ? String(e.group) : '';
-    var o = document.createElement('option');
-    o.value = String(e.id);
-    o.textContent = e.label ? String(e.label) : wgModeLabel(e.id);
-    if (!g) { s.appendChild(o); continue; }
-    if (!Object.prototype.hasOwnProperty.call(groups, g)) {
-      var og = document.createElement('optgroup');
-      og.label = g;
-      groups[g] = og;
-      s.appendChild(og);
-    }
-    groups[g].appendChild(o);
-  }
-  return s;
-}
-function wgFmtLegendNum(v) {
-  var n = Number(v);
-  if (!isFinite(n)) return String(v);
-  return String(Math.round(n * 100) / 100);
-}
-// Legend: category = swatch grid, float = gradient bar with min/max/unit, null = hidden.
-function wgRenderLegend(host, legend) {
-  var key = JSON.stringify(legend === undefined ? null : legend);
-  if (host._key === key) return;
-  host._key = key;
-  while (host.firstChild) host.removeChild(host.firstChild);
-  if (!legend || typeof legend !== 'object') { host.style.display = 'none'; return; }
-  host.style.display = '';
-  var i;
-  if (Array.isArray(legend)) {
-    var grid = el('div', 'wg-lg-grid');
-    grid.setAttribute('data-role', 'wg-legend-swatches');
-    for (i = 0; i < legend.length; ++i) {
-      var it = legend[i] || {};
-      var item = el('div', 'wg-lg-item');
-      var sw = el('span', 'wg-lg-sw');
-      if (wgColourOk(it.colour)) sw.style.background = it.colour;
-      item.appendChild(sw);
-      item.appendChild(el('span', 'wg-lg-l', it.label === undefined ? '' : String(it.label)));
-      grid.appendChild(item);
-    }
-    host.appendChild(grid);
-    return;
-  }
-  var stops = Array.isArray(legend.stops) ? legend.stops : [];
-  var css = [];
-  for (i = 0; i < stops.length; ++i) {
-    if (stops[i] && wgColourOk(stops[i].colour)) css.push(stops[i].colour + ' ' + (Number(stops[i].t) * 100) + '%');
-  }
-  var bar = el('div', 'wg-lg-bar');
-  bar.setAttribute('data-role', 'wg-legend-bar');
-  if (css.length >= 2) bar.style.background = 'linear-gradient(to right, ' + css.join(', ') + ')';
-  else if (css.length === 1) bar.style.background = css[0];
-  host.appendChild(bar);
-  var lab = el('div', 'wg-lg-range');
-  lab.appendChild(el('span', 'wg-lg-min', wgFmtLegendNum(legend.min)));
-  if (legend.unit) lab.appendChild(el('span', 'wg-lg-unit', String(legend.unit)));
-  lab.appendChild(el('span', 'wg-lg-max', wgFmtLegendNum(legend.max)));
-  host.appendChild(lab);
 }
 
 // ── widget helpers ──
@@ -2331,33 +2223,14 @@ function buildWorldGen(domain) {
   }
   secs.shape.sr.textContent = count + ' sliders · live preview';
 
-  // STAGE TIMINGS
-  var tim = el('div', 'wg-tim');
-  tim.setAttribute('data-role', 'wg-timings');
-  secs.timings.sb.appendChild(tim);
-  secs.timings.sb.appendChild(el('div', 'wg-note', 'A slider only re-runs its stage and the stages after it. Skipped stages show their cached time.'));
-
-  // VIEW
+  // SITES & EVIDENCE: only the site-kind and evidence toggles; colour mode, legend and the generic overlays are in the viewer section.
   var view = st.view || {};
-  var modeRow = wgRow('Colour by');
-  var modeSel = wgBuildLayerSelect('wg-mode', wgLayerEntries(view));
-  modeSel.addEventListener('change', function () {
-    wgHold(modeSel);
-    sendCommand(id, 'setColourMode', { mode: modeSel.value });
-  });
-  modeRow.appendChild(modeSel);
-  secs.view.sb.appendChild(modeRow);
-  var legendHost = el('div', 'wg-lg');
-  legendHost.setAttribute('data-role', 'wg-legend');
-  legendHost.style.display = 'none';
-  secs.view.sb.appendChild(legendHost);
-  secs.view.sb.appendChild(el('div', 'wg-sub', 'OVERLAYS'));
   var dr = el('div', 'wg-tg');
   dr.setAttribute('data-role', 'wg-drawers');
-  var vd = Array.isArray(view.drawers) ? view.drawers : [];
+  var vd = wgSiteDrawers(view);
   for (var di = 0; di < vd.length; ++di) {
     (function (d) {
-      var cb = wgCheckbox(d.label ? String(d.label) : wgDrawerLabel(d.name), '');
+      var cb = wgCheckbox(wgDrawerLabel(d), '');
       cb.label.setAttribute('data-drawer', d.name);
       cb.box.addEventListener('change', function () {
         wgHold(cb.box);
@@ -2366,11 +2239,11 @@ function buildWorldGen(domain) {
       dr.appendChild(cb.label);
     })(vd[di]);
   }
-  secs.view.sb.appendChild(dr);
+  secs.sites.sb.appendChild(dr);
   var evh = el('div', 'wg-note');
   evh.setAttribute('data-role', 'wg-evhidden');
   evh.style.display = 'none';
-  secs.view.sb.appendChild(evh);
+  secs.sites.sb.appendChild(evh);
 
   // CELL INSPECTOR
   var cellRow = wgRow('Cell x, y');
@@ -2501,57 +2374,22 @@ function refreshWorldGen(card, st) {
     row.classList.toggle('modified', wgModified(def.value, def.default));
   }
 
-  // STAGE TIMINGS
-  var tims = Array.isArray(st.timings) ? st.timings : [];
-  var tim = q('wg-timings');
-  if (tim) {
-    var max = 0, total = 0, ran = 0, ti;
-    for (ti = 0; ti < tims.length; ++ti) {
-      if (tims[ti].ms > max) max = tims[ti].ms;
-      if (tims[ti].ran) { total += tims[ti].ms; ++ran; }
-    }
-    var th = '';
-    for (ti = 0; ti < tims.length; ++ti) {
-      var t = tims[ti];
-      var pct = max > 0 ? Math.round(t.ms / max * 1000) / 10 : 0;
-      th += '<div class="wg-trow' + (t.ran ? '' : ' skip') + '"><span class="wg-n">' + escapeHtml(t.stage + ' ' + t.name) +
-            '</span><span class="wg-bar"><i style="width:' + pct + '%"></i></span><span class="wg-ms">' +
-            escapeHtml(formatStatValue(t.ms)) + ' ms' + (t.ran ? '' : ' ↺') + '</span></div>';
-    }
-    if (tim.innerHTML !== th) tim.innerHTML = th;
-    setSr('timings', tims.length ? 'ran ' + ran + ' of ' + tims.length + ' · ' + formatStatValue(total) + ' ms' : 'no data');
-  }
-
-  // VIEW
+  // SITES
   var view = st.view || {};
-  var mode = q('wg-mode');
-  if (mode && wgFree(mode) && view.colourMode !== undefined) mode.value = String(view.colourMode);
-  if (mode) {
-    // Layers the current world has no data for (an imported world rebuilds only the derivable ones) read as zero: say so.
-    var unav = Array.isArray(view.unavailableLayers) ? view.unavailableLayers : [];
-    for (var oi = 0; oi < mode.options.length; ++oi) {
-      var opt = mode.options[oi];
-      if (!opt.hasAttribute('data-label')) opt.setAttribute('data-label', opt.textContent);
-      var otext = opt.getAttribute('data-label') + (unav.indexOf(opt.value) >= 0 ? ' (unavailable)' : '');
-      if (opt.textContent !== otext) opt.textContent = otext;
-    }
-  }
-  setSr('view', view.colourMode !== undefined ? wgModeLabel(String(view.colourMode)) : '');
-  var lgHost = q('wg-legend');
-  if (lgHost) wgRenderLegend(lgHost, view.legend);
-  var vd = Array.isArray(view.drawers) ? view.drawers : [];
+  var vd = wgSiteDrawers(view);
+  var siteOn = 0;
   for (var di = 0; di < vd.length; ++di) {
+    if (vd[di].enabled) ++siteOn;
     var lab = root.querySelector('[data-role="wg-drawers"] label[data-drawer="' + cssEscape(vd[di].name) + '"]');
     if (!lab) continue;
     var cb = lab.querySelector('input');
-    var fixed = wgDrawerFixed(vd[di].name);
-    cb.disabled = fixed || !vd[di].available;
+    cb.disabled = !vd[di].available;
     lab.classList.toggle('off', cb.disabled);
-    var want = vd[di].label ? String(vd[di].label) : wgDrawerLabel(vd[di].name);
+    var want = wgDrawerLabel(vd[di]);
     if (lab.lastChild && lab.lastChild.nodeType === 3 && lab.lastChild.nodeValue !== want) lab.lastChild.nodeValue = want;
-    if (fixed) cb.checked = true;
-    else if (wgFree(cb)) cb.checked = !!vd[di].enabled;
+    if (wgFree(cb)) cb.checked = !!vd[di].enabled;
   }
+  setSr('sites', siteOn + ' of ' + vd.length + ' shown');
 
   // CELL INSPECTOR
   var cell = st.cell;

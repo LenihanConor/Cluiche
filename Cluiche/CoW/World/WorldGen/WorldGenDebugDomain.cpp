@@ -3,7 +3,6 @@
 
 #include "World/WorldGen/WorldGenerationModule.h"
 #include <DraoiHexWorldTerrain/WorldFiles.h>
-#include <DraoiHexWorldTerrain/WorldLayerSource.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Perf/PerfMarkers.h>
 #include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
@@ -117,19 +116,6 @@ namespace {
         return 0;
     }
 
-    // "worldgen.terrain_type" -> "Terrain type" (view layer ids; "worldgen.strata.x" -> "Strata.x")
-    std::string LabelFromLayerId(const std::string& id)
-    {
-        const std::string prefix = Draoi::HexWorld::kWorldLayerIdPrefix;
-        std::string field = id.compare(0, prefix.size(), prefix) == 0 ? id.substr(prefix.size()) : id;
-        for (char& c : field)
-        {
-            if (c == '_') { c = ' '; }
-        }
-        if (!field.empty()) { field[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(field[0]))); }
-        return field;
-    }
-
     // "landFraction" -> "Land fraction"
     std::string LabelFromKey(const std::string& key)
     {
@@ -185,7 +171,6 @@ void WorldGenDebugDomain::SetView(IWorldGenView* view)
     if (mView != view)
     {
         mView = view;
-        mStaticDirty = true;   // view.modes come from the viewer's registered base layers
     }
 }
 
@@ -251,57 +236,8 @@ void WorldGenDebugDomain::RebuildStatic()
         next.presets.append(e);
     }
 
-    // view modes + picker layers
-    next.modes = Json::Value(Json::arrayValue);
-    next.layers = Json::Value(Json::arrayValue);
-    auto addLayer = [&next](const std::string& id, const std::string& label, const std::string& group) {
-        Json::Value e(Json::objectValue);
-        e["id"] = id;
-        e["label"] = label;
-        e["group"] = group;
-        next.layers.append(e);
-    };
-    next.modes.append(kDefaultMode);
-    if (mView != nullptr)
-    {
-        std::string reliefGroup = "Terrain";
-        Json::Value others(Json::arrayValue);
-        mView->ListColourGroups([&](const char* id, const char* group) {
-            if (std::strcmp(id, kViewDefaultId) == 0)
-            {
-                reliefGroup = group;
-                return;
-            }
-            next.modes.append(id);
-            Json::Value e(Json::objectValue);
-            e["id"] = id;
-            e["label"] = LabelFromLayerId(id);
-            e["group"] = group;
-            others.append(e);
-        });
-        addLayer(kDefaultMode, "Relief", reliefGroup);
-        for (const Json::Value& e : others)
-        {
-            next.layers.append(e);
-        }
-    }
-    else
-    {
-        addLayer(kDefaultMode, "Relief", "Terrain");
-        for (int i = 0; i < TerrainLayers::GetLayerCount(); ++i)
-        {
-            next.modes.append(TerrainLayers::GetLayerInfo(i).name);
-            addLayer(TerrainLayers::GetLayerInfo(i).name, LabelFromKey(TerrainLayers::GetLayerInfo(i).name), "Layers");
-        }
-    }
-
-    for (int i = 0; i < kImplementedStageCount; ++i)
-    {
-        next.timingNames.push_back(TerrainStageName(static_cast<TerrainStage>(i)));
-    }
-
     const bool changed = !mStaticBuilt || !(next.controlDefs == mStatic.controlDefs) || next.controlKeys != mStatic.controlKeys ||
-                         !(next.presets == mStatic.presets) || !(next.modes == mStatic.modes) || !(next.layers == mStatic.layers) || next.timingNames != mStatic.timingNames;
+                         !(next.presets == mStatic.presets);
     if (changed)
     {
         mStatic = std::move(next);
@@ -347,8 +283,8 @@ void WorldGenDebugDomain::GetJSONState(Json::Value& out)
     out["staticVersion"] = mStaticVersion;
     out["drawers"] = Json::Value(Json::arrayValue);
 
-    // Shared sections this card relies on (extract-hexworld-view task 7 part C1): the page draws each once in its section strip
-    // and shows a chip here. The card keeps its own content too, so nothing is lost while a section is missing.
+    // Shared sections this card relies on (extract-hexworld-view task 7 parts C1/C2): the page draws each once in its section
+    // strip and shows a chip here. The colour modes, legend, generic overlay toggles and stage timings are only there.
     Json::Value& uses = out["uses"] = Json::Value(Json::arrayValue);
     uses.append("viewer");
     uses.append("health");
@@ -399,22 +335,6 @@ void WorldGenDebugDomain::GetJSONState(Json::Value& out)
         sizes.append(e);
     }
 
-    // timings: per-stage ms recorded by the generator on its last Update
-    Json::Value& timings = out["timings"] = Json::Value(Json::arrayValue);
-    const StageTiming* st = session.Generator().GetTimings();
-    for (int i = 0; i < kImplementedStageCount; ++i)
-    {
-        Json::Value e(Json::objectValue);
-        e["stage"] = i;
-        if (full)
-        {
-            e["name"] = mStatic.timingNames[static_cast<size_t>(i)];
-        }
-        e["ms"] = static_cast<double>(st[i].milliseconds);
-        e["ran"] = st[i].ranLastUpdate;
-        timings.append(e);
-    }
-
     // view
     Json::Value& view = out["view"] = Json::Value(Json::objectValue);
     bool hasSelection = mHasSelection;
@@ -439,9 +359,6 @@ void WorldGenDebugDomain::GetJSONState(Json::Value& out)
         add("Tiles", true, true);
         mView->ListOverlays([&add](const char* id, bool enabled, bool available) { add(id, enabled, available); });
         add("Selection", true, true);
-        Json::Value legend(Json::nullValue);
-        mView->FillLegend(legend);
-        view["legend"] = legend;
         // AC11: one row per site kind with its toggle id, colour and shape (the Sites overlay draws them generically).
         mView->ListSiteKinds([&siteKinds](const IWorldGenView::SiteKindRow& k) {
             char colour[8];
@@ -474,14 +391,8 @@ void WorldGenDebugDomain::GetJSONState(Json::Value& out)
             drawers.append(e);
         }
     }
-    if (full)
-    {
-        view["modes"] = mStatic.modes;
-        view["layers"] = mStatic.layers;
-    }
     view["drawers"] = drawers;
     view["siteKinds"] = siteKinds;
-    view["unavailableLayers"] = status["unavailableLayers"];   // layers the current world has no data for (panel marks them)
 
     // cell inspector
     out["cell"] = Json::Value(Json::nullValue);

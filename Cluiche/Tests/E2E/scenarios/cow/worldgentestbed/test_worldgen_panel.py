@@ -91,7 +91,9 @@ def test_card_uses_viewer_and_health_and_viewer_domain_is_registered(dia_client)
 
     st = _panel(c)
     assert st["uses"] == ["viewer", "health"], st.get("uses")
-    assert st["timings"] and st["view"]["siteKinds"] is not None   # existing card content is kept
+    # Part C2 stripped what the viewer and health sections provide; the WorldGen-specific content stays.
+    assert "timings" not in st and "legend" not in st["view"] and "modes" not in st["view"], st
+    assert st["view"]["siteKinds"] is not None and st["controls"], st
 
     deadline = time.time() + 15.0
     viewer = None
@@ -281,19 +283,7 @@ def test_viewer_selection_colour_mode_and_size_round_trip(dia_client, request):
     _wait_complete(c)
     st = _panel(c)
     assert st["view"]["colourMode"] == "terrain", st["view"]
-    assert "legend" in st["view"], st["view"]   # dynamic part: present on every frame
-    # modes ride on full frames only; a full frame is one published frame in ~30, so poll raw snapshots (waiting for a "fresh" one per
-    # try steps in whole sim frames and can alias past the 60-frame full period forever).
-    full = None
-    deadline = time.time() + 20.0
-    while time.time() < deadline:
-        raw = _raw(c)
-        if raw.get("full") is True:
-            full = raw
-            break
-        time.sleep(0.02)
-    assert full is not None, "no full frame within 20 s"
-    assert full["view"]["modes"][0] == "terrain" and "worldgen.elevation" in full["view"]["modes"], full["view"]["modes"]
+    assert "legend" not in st["view"] and "modes" not in st["view"] and "layers" not in st["view"], st["view"]   # the viewer section owns them
 
     # Sim-hosted viewer command (DiaCellLayers) -> the card's cell block shows the same cell.
     r = c.send_command("cells.select.cell", {"q": 6, "r": 7})

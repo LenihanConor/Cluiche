@@ -21,9 +21,8 @@ function fixture(over: Record<string, any> = {}): any {
     controls: [slider("continents", 1, "Landmass", 1, 3, 1, 2, 1), slider("rivers", 2, "Rivers", 0, 1, 0.01, 0.5, 0.5)],
     presets: [{ id: "continental", displayName: "Continental" }, { id: "archipelago", displayName: "Archipelago" }],
     sizes: [{ name: "Small", width: 66, height: 42, selected: true }, { name: "Standard", width: 80, height: 52, selected: false }],
-    timings: [],
     view: {
-      colourMode: "terrain", modes: ["terrain"],
+      colourMode: "terrain",
       drawers: [
         { name: "Tiles", enabled: true, available: true },
         { name: "regions.edges", label: "Region edges", enabled: false, available: true },
@@ -78,7 +77,7 @@ const drag = (k: string, v: number) => { const r = range(k); r.value = String(v)
 describe("layout", () => {
   it("sections follow the mockup order and WORLD FILE / VALIDATION start open", () => {
     push();
-    expect(qa(".wg-sec").map((s) => s.getAttribute("data-sec"))).toEqual(["world", "file", "validation", "shape", "timings", "view", "cell"]);
+    expect(qa(".wg-sec").map((s) => s.getAttribute("data-sec"))).toEqual(["world", "file", "validation", "shape", "sites", "cell"]);
     expect(sec("file").classList.contains("closed")).toBe(false);
     expect(sec("validation").classList.contains("closed")).toBe(false);
   });
@@ -442,14 +441,14 @@ describe("locked-import confirm dialog", () => {
 });
 
 describe("drawers and evidence note", () => {
-  it("renders label from view.drawers; unavailable disabled; per-kind sites toggle present", () => {
+  it("renders only the site and evidence toggles from view.drawers; unavailable disabled; per-kind sites toggle present", () => {
     push();
     const labs = qa("[data-role=wg-drawers] label");
-    expect(labs.map((l) => l.textContent)).toEqual(["Tiles", "Region edges", "Sites", "Sites Hearth", "Dynasty starts", "Guarantee evidence"]);
+    expect(labs.map((l) => l.textContent)).toEqual(["Sites", "Sites Hearth", "Dynasty starts", "Guarantee evidence"]);   // no Tiles, no Region edges
     const boxes = qa("[data-role=wg-drawers] input") as HTMLInputElement[];
-    expect(boxes.map((b) => b.disabled)).toEqual([true, false, false, false, true, false]);
-    expect(boxes.map((b) => b.checked)).toEqual([true, false, false, true, false, true]);
-    click(boxes[3]);
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, true, false]);
+    expect(boxes.map((b) => b.checked)).toEqual([false, true, false, true]);
+    click(boxes[1]);
     expect(commands().pop()).toEqual({ id: ID, cmd: "toggle", args: { drawer: "sites.hearth" } });
   });
 

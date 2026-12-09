@@ -98,11 +98,11 @@ TEST(WorldGenDebugDomainPanel, CardUsesTheViewerAndHealthSectionsInEveryFrame)
     }
 }
 
-TEST(WorldGenDebugDomainPanel, UsesKeepsTheExistingCardContent)
+TEST(WorldGenDebugDomainPanel, UsesDropsTheSectionOwnedContent)
 {
     PanelFixture f("uses_keeps");
     const Json::Value st = f.State();
-    EXPECT_TRUE(st["timings"].isArray());
+    EXPECT_FALSE(st.isMember("timings"));   // stripped: the health section carries the stage timings
     EXPECT_TRUE(st["view"]["siteKinds"].isArray());
     EXPECT_TRUE(st["controls"].isArray());
 }
@@ -645,29 +645,6 @@ TEST(WorldGenDebugDomainPanel, CompactStateAtLargeWithFailedTwoAttemptReportStay
     const size_t bytes = Compact(st).size();
     DIA_LOG_INFO("Test", "[ measured ] compact WorldGen state at Large, failed 2-attempt report + cell + file: %zu bytes", bytes);
     EXPECT_LT(bytes, 12u * 1024u);
-}
-
-
-// Panel gap (cleanup bundle 2026-11-19): the picker needs to know which layers the world has no data for.
-TEST(WorldGenDebugDomainPanel, ViewReportsUnavailableLayersBeforeAWorldAndAfterAnImport)
-{
-    PanelFixture f("unavailable");
-    f.Gen();
-    Json::Value before = f.State()["view"]["unavailableLayers"];
-    ASSERT_TRUE(before.isArray());
-    EXPECT_GT(before.size(), 0u);   // no world yet: nothing has data
-
-    f.Regen(5);
-    EXPECT_EQ(f.State()["view"]["unavailableLayers"].size(), 0u);   // a full generation fills every layer
-
-    f.Cmd("export", Obj("name", "u"));
-    f.Cmd("import", Obj("name", "u"));
-    ASSERT_TRUE(f.S().IsImported());
-    const Json::Value imported = f.State()["view"]["unavailableLayers"];
-    bool hasTemperature = false, hasElevation = false;
-    for (const Json::Value& v : imported) { hasTemperature |= v.asString() == "worldgen.temperature"; hasElevation |= v.asString() == "worldgen.elevation"; }
-    EXPECT_TRUE(hasTemperature);    // intermediate climate field: not derivable from a file
-    EXPECT_FALSE(hasElevation);     // rebuilt from the cells
 }
 
 #endif // DIA_DEBUG

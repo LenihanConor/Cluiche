@@ -169,7 +169,7 @@ TEST(WorldGenDebugDomain, ControlsCoverEveryParamKey)
     }
 }
 
-TEST(WorldGenDebugDomain, SizesPresetsTimingsView)
+TEST(WorldGenDebugDomain, SizesPresetsView)
 {
     Fixture f;
     f.Gen();
@@ -183,14 +183,7 @@ TEST(WorldGenDebugDomain, SizesPresetsTimingsView)
 
     EXPECT_TRUE(st["presets"].isArray());
 
-    ASSERT_EQ(st["timings"].size(), static_cast<unsigned>(kImplementedStageCount));
-    EXPECT_EQ(st["timings"][0u]["name"].asString(), "SeedFields");
-    EXPECT_TRUE(st["timings"][0u]["ran"].asBool());
-    EXPECT_TRUE(st["timings"][0u].isMember("ms"));
-
     EXPECT_EQ(st["view"]["colourMode"].asString(), "terrain");
-    EXPECT_GE(st["view"]["modes"].size(), 2u);
-    EXPECT_EQ(st["view"]["modes"][0u].asString(), "terrain");
     ASSERT_EQ(st["view"]["drawers"].size(), 6u);
     EXPECT_EQ(st["view"]["drawers"][0u]["name"].asString(), "Tiles");
     EXPECT_TRUE(st["view"]["drawers"][0u]["available"].asBool());
@@ -411,7 +404,7 @@ TEST(WorldGenDebugDomain, StateBeforeFirstWorldIsCompleteAndSafe)
     EXPECT_EQ(st["stats"]["revision"].asUInt(), 0u);
     EXPECT_FALSE(st["controls"].empty());
     EXPECT_EQ(st["sizes"].size(), 3u);
-    EXPECT_EQ(st["timings"].size(), static_cast<unsigned>(kImplementedStageCount));
+    EXPECT_FALSE(st.isMember("timings"));   // the health section carries the stage timings
     EXPECT_TRUE(st["cell"].isNull());
     EXPECT_FALSE(st.isMember("cellError"));
     EXPECT_TRUE(st["lastSave"].isNull());
@@ -696,20 +689,11 @@ TEST(WorldGenDebugDomainView, UnknownModeIsIgnored)
     EXPECT_EQ(f.State()["view"]["colourMode"].asString(), "terrain");
 }
 
-TEST(WorldGenDebugDomainView, ViewModesDrawersAndLegendShape)
+TEST(WorldGenDebugDomainView, ViewDrawersShape)
 {
     ViewFixture f;
-    Json::Value legend(Json::objectValue);
-    legend["min"] = 0.0;
-    legend["max"] = 1.0;
-    f.view.legend = legend;
     f.Gen();
     const Json::Value st = f.State();
-
-    ASSERT_EQ(st["view"]["modes"].size(), 3u);
-    EXPECT_EQ(st["view"]["modes"][0u].asString(), "terrain");
-    EXPECT_EQ(st["view"]["modes"][1u].asString(), "worldgen.elevation");
-    EXPECT_EQ(st["view"]["modes"][2u].asString(), "worldgen.water");
 
     const Json::Value& d = st["view"]["drawers"];
     ASSERT_EQ(d.size(), 4u);
@@ -723,9 +707,6 @@ TEST(WorldGenDebugDomainView, ViewModesDrawersAndLegendShape)
     EXPECT_EQ(d[3u]["name"].asString(), "Selection");
     EXPECT_TRUE(d[3u]["available"].asBool());
 
-    EXPECT_EQ(st["view"]["legend"], legend);
-    f.view.legend = Json::Value(Json::nullValue);
-    EXPECT_TRUE(f.Frame()["view"]["legend"].isNull());
 }
 
 TEST(WorldGenDebugDomainView, ViewerSideSelectionAppearsInCell)
@@ -780,41 +761,30 @@ TEST(WorldGenDebugDomainView, UnavailableOverlayToggleIsIgnored)
     EXPECT_EQ(f.view.overlayCalls, 0);
 }
 
-TEST(WorldGenDebugDomainView, SetViewBumpsStaticVersionAndLeanFramesKeepLegend)
+TEST(WorldGenDebugDomainView, SetViewKeepsStaticVersionAndLeanFramesCarryNoViewStatics)
 {
     Fixture f;
     f.Gen();
     const int v0 = f.State()["staticVersion"].asInt();
     FakeView view;
     f.domain.SetView(&view);
-    const Json::Value first = f.Frame();
-    EXPECT_TRUE(first["full"].asBool());
-    EXPECT_GT(first["staticVersion"].asInt(), v0);
     const Json::Value lean = f.Frame();
-    EXPECT_FALSE(lean["full"].asBool());
+    EXPECT_FALSE(lean["full"].asBool());   // the view no longer feeds any static field, so attaching it needs no full frame
+    EXPECT_EQ(lean["staticVersion"].asInt(), v0);
     EXPECT_FALSE(lean["view"].isMember("modes"));
     EXPECT_FALSE(lean["view"].isMember("layers"));
-    EXPECT_TRUE(lean["view"].isMember("legend"));
+    EXPECT_FALSE(lean["view"].isMember("legend"));
     f.domain.SetView(nullptr);
 }
 
-TEST(WorldGenDebugDomainView, CompactStateAtLargeWithLegendStaysUnderSlot)
+TEST(WorldGenDebugDomainView, CompactStateAtLargeWithViewStaysUnderSlot)
 {
     ViewFixture f;
-    Json::Value legend(Json::arrayValue);   // worst realistic legend: 13-entry category layer
-    for (int i = 0; i < 13; ++i)
-    {
-        Json::Value e(Json::objectValue);
-        e["label"] = "Category label " + std::to_string(i);
-        e["colour"] = "#a1b2c3";
-        legend.append(e);
-    }
-    f.view.legend = legend;
     f.Cmd("setSize", Obj("size", "Large"));
     f.Gen();
     f.Cmd("selectCell", Xy(52, 32));
     const size_t bytes = Compact(f.State()).size();
-    DIA_LOG_INFO("Test", "[ measured ] compact WorldGen state at Large with view, legend (13 categories) + cell: %zu bytes", bytes);
+    DIA_LOG_INFO("Test", "[ measured ] compact WorldGen state at Large with view + cell: %zu bytes", bytes);
     EXPECT_LT(bytes, 12u * 1024u);
 }
 
@@ -827,15 +797,12 @@ TEST(WorldGenDebugDomain, FirstFrameIsFullAndLaterFramesAreLean)
     const Json::Value first = f.Frame();
     EXPECT_TRUE(first["full"].asBool());
     EXPECT_TRUE(first.isMember("presets"));
-    EXPECT_TRUE(first["view"].isMember("modes"));
     EXPECT_TRUE(first["controls"][0].isMember("min"));
-    EXPECT_TRUE(first["timings"][0].isMember("name"));
     EXPECT_TRUE(first["sizes"][0].isMember("width"));
 
     const Json::Value lean = f.Frame();
     EXPECT_FALSE(lean["full"].asBool());
     EXPECT_FALSE(lean.isMember("presets"));
-    EXPECT_FALSE(lean["view"].isMember("modes"));
     EXPECT_EQ(lean["staticVersion"], first["staticVersion"]);
     ASSERT_EQ(lean["controls"].size(), first["controls"].size());
     for (Json::ArrayIndex i = 0; i < lean["controls"].size(); ++i)
@@ -847,9 +814,6 @@ TEST(WorldGenDebugDomain, FirstFrameIsFullAndLaterFramesAreLean)
     ASSERT_EQ(lean["sizes"].size(), 3u);
     EXPECT_FALSE(lean["sizes"][0].isMember("width"));
     EXPECT_EQ(lean["sizes"][0]["selected"], first["sizes"][0]["selected"]);
-    ASSERT_EQ(lean["timings"].size(), first["timings"].size());
-    EXPECT_FALSE(lean["timings"][0].isMember("name"));
-    EXPECT_EQ(lean["timings"][0]["ms"], first["timings"][0]["ms"]);
     EXPECT_EQ(lean["stats"], first["stats"]);
 }
 
@@ -924,48 +888,24 @@ TEST(WorldGenDebugDomain, StaticVersionIsStableWhenNothingStaticChanged)
     EXPECT_EQ(f.State()["staticVersion"].asInt(), v0);
 }
 
-TEST(WorldGenDebugDomainView, FullFrameCarriesGroupedLayers)
+// The viewer and health sections own the colour modes, layer picker, legend and stage timings: the card state carries none.
+TEST(WorldGenDebugDomainView, StateCarriesNoPickerLegendOrTimings)
 {
-    ViewFixture f;
-    const Json::Value st = f.State();
-    const Json::Value& layers = st["view"]["layers"];
-    ASSERT_EQ(layers.size(), 3u);
-    EXPECT_EQ(layers[0u]["id"].asString(), "terrain");
-    EXPECT_EQ(layers[0u]["label"].asString(), "Relief");
-    EXPECT_EQ(layers[0u]["group"].asString(), "Terrain");
-    EXPECT_EQ(layers[1u]["id"].asString(), "worldgen.elevation");
-    EXPECT_EQ(layers[1u]["label"].asString(), "Elevation");
-    EXPECT_EQ(layers[2u]["id"].asString(), "worldgen.water");
-    EXPECT_EQ(layers[2u]["label"].asString(), "Water");
-    EXPECT_EQ(layers[2u]["group"].asString(), "Water");
-}
-
-TEST(WorldGenDebugDomainView, ViewLayersAndModesAreStableAcrossSizeChanges)
-{
-    ViewFixture f;
-    f.Gen();
-    const Json::Value first = f.State();
-    const std::string layers = first["view"]["layers"].toStyledString();
-    const std::string modes = first["view"]["modes"].toStyledString();
-    ASSERT_FALSE(first["view"]["layers"].empty());
-    for (const char* size : { "Large", "Standard", "Small", "Large" })
+    ViewFixture withView;
+    withView.Gen();
+    Fixture without;
+    without.Gen();
+    for (const Json::Value& st : { withView.State(), without.State() })
     {
-        f.Cmd("setSize", Obj("size", size));
-        f.Gen();
-        const Json::Value st = f.State();
-        EXPECT_EQ(st["view"]["layers"].toStyledString(), layers) << size;
-        EXPECT_EQ(st["view"]["modes"].toStyledString(), modes) << size;
+        EXPECT_FALSE(st.isMember("timings"));
+        EXPECT_FALSE(st["view"].isMember("modes"));
+        EXPECT_FALSE(st["view"].isMember("layers"));
+        EXPECT_FALSE(st["view"].isMember("legend"));
+        EXPECT_FALSE(st["view"].isMember("unavailableLayers"));
+        EXPECT_TRUE(st["view"].isMember("colourMode"));
+        EXPECT_TRUE(st["view"].isMember("drawers"));
+        EXPECT_TRUE(st["view"].isMember("siteKinds"));
     }
-}
-
-TEST(WorldGenDebugDomainView, NoViewLayersListTerrainLayers)
-{
-    Fixture f;
-    const Json::Value st = f.State();
-    const Json::Value& layers = st["view"]["layers"];
-    ASSERT_EQ(layers.size(), st["view"]["modes"].size());
-    EXPECT_EQ(layers[0u]["id"].asString(), "terrain");
-    EXPECT_EQ(layers[0u]["label"].asString(), "Relief");
 }
 
 // AC11: the Sites overlay lists a toggle per kind with its debug colour and shape (no per-kind drawer code).

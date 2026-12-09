@@ -16,8 +16,9 @@
 //   presetSave   {id, displayName, description?, overwrite?} -> session.PresetSave (result kept as "lastSave")
 //   selectCell   {x, y} / clearCell                   -> view->SelectCell / ClearSelection (domain-held selection when no view)
 //   setColourMode {mode}                              -> view->SetColourMode ("terrain" = the viewer's "worldgen.relief"); ignored+warned if unknown
-//   toggle       {drawer}                             -> view->SetOverlayEnabled ("rivers", "selection.neighbours"); unavailable ones ignored
-//                (no view: flips a local drawer, "Tiles", "Grid lines", ...)
+//                (the card has no picker any more: the viewer section switches layers; this stays the stable DiaAPI command)
+//   toggle       {drawer}                             -> view->SetOverlayEnabled ("rivers", "selection.neighbours", "sites.<kind>" ...); unavailable
+//                ones ignored (no view: flips a local drawer, "Tiles", "Grid lines", ...). The card toggles only the site overlays.
 //   validate     {}                                   -> session.Validate (cow.worldgen.validate); a refusal shows as "validateError"
 //   export       {name?, overwrite?}                  -> module.ExportWorldFile (cow.worldgen.export); result kept as file.lastExport
 //   import       {name}                               -> module.ImportWorldFile (cow.worldgen.import); result kept as file.lastImport
@@ -30,11 +31,11 @@
 //                "Keep" needs no command: the panel restores the slider. Every shape command also accepts "unlock":true itself.
 //
 // State JSON contract (consumed by debug-panel.html; compact size must stay under 13 KB at Large; raised from 12 KB by the worldgen. layer id prefix).
-// The state is split into a STATIC part (control definitions, preset list, size dimensions, view modes, stage names) and a
+// The state is split into a STATIC part (control definitions, preset list, size dimensions) and a
 // DYNAMIC part (everything else). A frame is either
 //   FULL  ("full": true)  : dynamic + static fields, i.e. the complete shape documented below; or
 //   LEAN  ("full": false) : dynamic fields only. Static fields are omitted: controls[] are {key, value}, sizes[] are
-//                           {name, selected}, timings[] are {stage, ms, ran}, presets, view.modes and view.layers are absent.
+//                           {name, selected}, presets are absent.
 // Every frame carries "staticVersion" (int, bumped whenever the static content changes). A FULL frame is sent for the first
 // frame, whenever staticVersion changes, and every kFullFrameInterval frames (so a reloaded page recovers within ~1 s). The
 // page keeps the static fields of the last FULL frame and merges them into LEAN frames (debug-panel.html wgResolveState).
@@ -49,19 +50,15 @@
 //              step is 1 for integer params, 0.01 for floats; stage = first TerrainStage affected (enum index).
 //   presets  : [{id, displayName}]
 //   sizes    : [{name, width, height, selected}]
-//   timings  : [{stage, name, ms, ran}]               (per-stage ms of the last generation, ran = re-run last Update)
-//   view     : {colourMode, modes[names], layers[{id,label,group}], drawers:[{name, enabled, available}], unavailableLayers[ids], legend?}
-//              layers = [{id, label, group}] (STATIC, same order as modes, back-compat): the picker entries. "terrain" is
-//              labelled "Relief"; label = humanised id ("worldgen.terrain_type" -> "Terrain type"); group = the WorldLayerSource group
-//              (view: "Terrain", ...; no view: "Terrain" for the Relief entry, "Layers" for the rest).
-//              No view (fallback): modes = "terrain" followed by every terrain layer name; drawers = Tiles, Grid lines, Selection
-//              (available) then Region edges, Sites, Evidence (available=false); no legend key.
-//              With a view (IWorldGenView, the S-1 stage): colourMode = view->GetColourMode() with "worldgen.relief" reported as "terrain";
-//              modes = "terrain" then every other registered base layer id (STATIC part: only changes when the registered layers
-//              change, bumping staticVersion); drawers = Tiles (always on), one entry per viewer overlay ("rivers",
-//              "selection.neighbours"; available = has something to draw), Selection (always on); legend (DYNAMIC part, it follows
-//              the active base layer and the world) = view->FillLegend: null (none yet), a [{label, colour:"#rrggbb"}] array for
-//              category layers, or {min, max, ramp, unit, stops:[{t, colour}]} for float layers.
+//   (no timings, view.modes, view.layers, view.legend or view.unavailableLayers: the viewer and health sections own those;
+//    extract-hexworld-view task 7 part C2.) "uses" lists the shared sections the card relies on.
+//   view     : {colourMode, drawers:[{name, enabled, available}], siteKinds[], evidenceHidden?, expandedGuarantee?}
+//              No view (fallback): drawers = Tiles, Grid lines, Selection (available) then Region edges, Sites, Evidence
+//              (available=false).
+//              With a view (IWorldGenView, the S-1 stage): colourMode = view->GetColourMode() with "worldgen.relief" reported as "terrain"
+//              (a read-back of the setColourMode command); drawers = Tiles (always on), one entry per viewer overlay ("rivers",
+//              "selection.neighbours"; available = has something to draw), Selection (always on). The card page shows only the
+//              "sites" and "sites.<kind>" entries (the generic overlays are toggled in the viewer section).
 //              Drawer entries are {name (overlay id), label?, enabled, available}; label (display name, omitted when it equals the
 //              id) is "Region edges", "Sites", "Sites <kind label>" (one per site kind), "Dynasty starts", "Guarantee evidence".
 //              The kind's colour and shape are in view.siteKinds[{overlay, kind, colour, shape, enabled, count}].
@@ -163,9 +160,6 @@ private:
         std::vector<std::string> controlKeys;    // display order (grouped by first stage)
         Json::Value controlDefs;                 // key -> full control object without "value"
         Json::Value presets;                     // [{id, displayName}]
-        Json::Value modes;                       // ["terrain", layer names...]
-        Json::Value layers;                      // [{id, label, group}] (picker), same order as modes
-        std::vector<std::string> timingNames;    // by stage index
     };
     void RebuildStatic();
 

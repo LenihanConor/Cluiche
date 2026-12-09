@@ -41,19 +41,15 @@ function fixture(over: Record<string, any> = {}): any {
       { name: "Standard", width: 80, height: 52, selected: false },
       { name: "Large", width: 104, height: 64, selected: false },
     ],
-    timings: [
-      { stage: 0, name: "SeedFields", ms: 3, ran: false },
-      { stage: 1, name: "Landmass", ms: 9, ran: true },
-      { stage: 2, name: "Mountains", ms: 6, ran: true },
-    ],
     view: {
       colourMode: "terrain",
-      modes: ["terrain", "worldgen.elevation", "worldgen.latitude"],
       drawers: [
         { name: "Tiles", enabled: true, available: true },
-        { name: "Grid lines", enabled: false, available: true },
+        { name: "rivers", enabled: true, available: true },
+        { name: "sites", label: "Sites", enabled: false, available: true },
+        { name: "sites.hearth", label: "Sites Hearth", enabled: true, available: true },
+        { name: "sites.keep", label: "Sites Keep", enabled: false, available: false },
         { name: "Selection", enabled: true, available: true },
-        { name: "Evidence", enabled: false, available: false },
       ],
     },
     cell: null,
@@ -96,10 +92,10 @@ const click = (el: Element) => p.click(el);
 describe("rendering", () => {
   beforeEach(() => push());
 
-  it("renders one card with the seven sections in mockup order", () => {
+  it("renders one card with the six sections in mockup order (no timings or view: the shared sections own them)", () => {
     expect(p.doc.querySelectorAll(".domain").length).toBe(1);
     const keys = qa(".wg-sec").map((s) => s.getAttribute("data-sec"));
-    expect(keys).toEqual(["world", "file", "validation", "shape", "timings", "view", "cell"]);
+    expect(keys).toEqual(["world", "file", "validation", "shape", "sites", "cell"]);
   });
 
   it("renders one slider per slider control, a select for barrierForm, grouped by stage", () => {
@@ -155,12 +151,11 @@ describe("rendering", () => {
     expect(q<HTMLSelectElement>("[data-role=wg-preset]").value).toBe("");
   });
 
-  it("view section: colour modes and drawer checkboxes (unavailable disabled)", () => {
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    expect(Array.from(m.options).map((o) => o.value)).toEqual(["terrain", "worldgen.elevation", "worldgen.latitude"]);
+  it("sites section: only the site toggles render, unavailable ones disabled", () => {
     const boxes = qa("[data-role=wg-drawers] input[type=checkbox]") as HTMLInputElement[];
-    expect(boxes.map((b) => b.checked)).toEqual([true, false, true, false]);
-    expect(boxes.map((b) => b.disabled)).toEqual([true, false, true, true]);   // Tiles and Selection are fixed
+    expect(boxes.map((b) => b.checked)).toEqual([false, true, false]);
+    expect(boxes.map((b) => b.disabled)).toEqual([false, false, true]);
+    expect(qa("[data-role=wg-drawers] label").map((l) => l.textContent)).toEqual(["Sites", "Sites Hearth", "Sites Keep"]);
   });
 
   it("headline stat and enabled card", () => {
@@ -173,24 +168,24 @@ describe("collapsible sections", () => {
   it("opens WORLD, WORLD FILE, VALIDATION and TERRAIN SHAPE by default", () => {
     push();
     const closed = qa(".wg-sec").filter((s) => s.classList.contains("closed")).map((s) => s.getAttribute("data-sec"));
-    expect(closed).toEqual(["timings", "view", "cell"]);
+    expect(closed).toEqual(["sites", "cell"]);
   });
 
   it("collapse/expand survives a state push and a structural rebuild", () => {
     push();
     click(sec("world").querySelector(".wg-sh")!);
-    click(sec("timings").querySelector(".wg-sh")!);
+    click(sec("sites").querySelector(".wg-sh")!);
     expect(sec("world").classList.contains("closed")).toBe(true);
-    expect(sec("timings").classList.contains("closed")).toBe(false);
+    expect(sec("sites").classList.contains("closed")).toBe(false);
     push(fixture());
     expect(sec("world").classList.contains("closed")).toBe(true);
-    expect(sec("timings").classList.contains("closed")).toBe(false);
+    expect(sec("sites").classList.contains("closed")).toBe(false);
     const st = fixture();
     st.controls.push(slider("rivers", 6, "Rivers", 0, 1, 0.01, 0.5, 0.5));   // structure change => rebuild
     push(st);
     expect(range("rivers")).not.toBeNull();
     expect(sec("world").classList.contains("closed")).toBe(true);
-    expect(sec("timings").classList.contains("closed")).toBe(false);
+    expect(sec("sites").classList.contains("closed")).toBe(false);
   });
 });
 
@@ -432,42 +427,11 @@ describe("commands", () => {
     expect(commands().length).toBe(n);
   });
 
-  it("colour mode sends setColourMode", () => {
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    m.value = "worldgen.elevation";
-    fire(m, "change");
-    expect(last()).toEqual({ id: ID, cmd: "setColourMode", args: { mode: "worldgen.elevation" } });
-  });
-
-  it("drawer checkbox sends toggle", () => {
-    const box = qa("[data-role=wg-drawers] input[type=checkbox]")[1] as HTMLInputElement;
+  it("site drawer checkbox sends toggle", () => {
+    const box = qa("[data-role=wg-drawers] input[type=checkbox]")[0] as HTMLInputElement;
     box.checked = true;
     fire(box, "change");
-    expect(last()).toEqual({ id: ID, cmd: "toggle", args: { drawer: "Grid lines" } });
-  });
-});
-
-describe("stage timings", () => {
-  beforeEach(() => push());
-
-  it("one bar per stage; ran vs cached marked, with total of the ran stages", () => {
-    const rows = qa("[data-role=wg-timings] .wg-trow");
-    expect(rows.length).toBe(3);
-    expect(rows.map((r) => r.classList.contains("skip"))).toEqual([true, false, false]);
-    expect(rows[1].textContent).toContain("Landmass");
-    expect(rows[1].textContent).toContain("9 ms");
-    expect((rows[1].querySelector(".wg-bar i") as HTMLElement).style.width).toBe("100%");
-    expect((rows[0].querySelector(".wg-bar i") as HTMLElement).style.width).toBe("33.3%");
-    const head = sec("timings").querySelector(".wg-sr") as HTMLElement;
-    expect(head.textContent).toContain("ran 2 of 3");
-    expect(head.textContent).toContain("15 ms");
-  });
-
-  it("updates when a later push changes which stages ran", () => {
-    const st = fixture();
-    st.timings.forEach((t: any) => (t.ran = true));
-    push(st);
-    expect(qa("[data-role=wg-timings] .wg-trow.skip").length).toBe(0);
+    expect(last()).toEqual({ id: ID, cmd: "toggle", args: { drawer: "sites" } });
   });
 });
 
@@ -535,7 +499,6 @@ function lean(over: Record<string, any> = {}): any {
     stats: full.stats,
     controls: full.controls.map((c: any) => ({ key: c.key, value: c.value })),
     sizes: full.sizes.map((s: any) => ({ name: s.name, selected: s.selected })),
-    timings: full.timings.map((t: any) => ({ stage: t.stage, ms: t.ms, ran: t.ran })),
     view: { colourMode: "terrain", drawers: full.view.drawers },
     cell: null, lastSave: null,
   };
@@ -552,17 +515,14 @@ describe("static / lean frames", () => {
     expect(qa(".wg-preset option, [data-role=wg-presets] option, select option").length).toBeGreaterThan(0);
   });
 
-  it("lean frames still update values, selected size and timings", () => {
+  it("lean frames still update values and selected size", () => {
     push({ ...fixture(), full: true, staticVersion: 1 });
     const l = lean();
     l.controls[1].value = 3;
     l.sizes = l.sizes.map((s: any) => ({ name: s.name, selected: s.name === "Large" }));
-    l.timings[1].ms = 21;
     push(l);
     expect(range("continents").value).toBe("3");
     expect(range("continents").max).toBe("3");              // static min/max survived
-    expect(qa("[data-role=wg-timings] .wg-trow")[1].textContent).toContain("Landmass");
-    expect(qa("[data-role=wg-timings] .wg-trow")[1].textContent).toContain("21 ms");
   });
 
   it("a lean frame before any full frame does not throw", () => {
@@ -608,195 +568,85 @@ describe("partial pushes", () => {
   });
 });
 
-// ---- VIEW section (worldgen-view plan task 10): grouped picker, legend, overlay labels ----
+// ---- SITES section (extract-hexworld-view task 7 part C2): the colour picker, legend, generic overlays and stage timings
+// moved to the shared viewer and health sections; only the site-kind toggles stay on the card. ----
 
-function viewFixture(over: Record<string, any> = {}): any {
+function viewFixture(drawers: any[]): any {
   const f = fixture({ full: true, staticVersion: 1 });
-  f.view = {
-    colourMode: "terrain",
-    modes: ["terrain", "worldgen.elevation", "worldgen.terrain_type"],
-    layers: [
-      { id: "terrain", label: "Relief", group: "Terrain" },
-      { id: "worldgen.elevation", label: "Elevation", group: "Terrain" },
-      { id: "worldgen.water_source", label: "Water source", group: "Water" },
-      { id: "worldgen.terrain_type", label: "Terrain type", group: "Classification" },
-    ],
-    drawers: [
-      { name: "Tiles", enabled: true, available: true },
-      { name: "rivers", enabled: true, available: true },
-      { name: "selection.neighbours", enabled: false, available: false },
-      { name: "Selection", enabled: true, available: true },
-    ],
-    legend: null,
-    ...over,
-  };
+  f.view = { colourMode: "terrain", drawers };
   return f;
 }
-const catLegend = [{ label: "Ocean", colour: "#102030" }, { label: "Plain", colour: "#a0b060" }];
-const floatLegend = { min: -1, max: 2.5, ramp: "sequential.terrain", unit: "m", stops: [{ t: 0, colour: "#000000" }, { t: 1, colour: "#ffffff" }] };
 
-describe("view section", () => {
-  it("picker lists layers in optgroups by group and labels the default Relief", () => {
-    push(viewFixture());
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    const groups = Array.from(m.querySelectorAll("optgroup")).map((g) => (g as HTMLOptGroupElement).label);
-    expect(groups).toEqual(["Terrain", "Water", "Classification"]);
-    const opts = Array.from(m.options);
-    expect(opts.map((o) => o.value)).toEqual(["terrain", "worldgen.elevation", "worldgen.water_source", "worldgen.terrain_type"]);
-    expect(opts.map((o) => o.textContent)).toEqual(["Relief", "Elevation", "Water source", "Terrain type"]);
-    expect(m.value).toBe("terrain");
+describe("sites section", () => {
+  it("has no colour picker, legend, generic overlay checkboxes or stage timings", () => {
+    push(fixture());
+    expect(q("[data-role=wg-mode]")).toBeNull();
+    expect(q("[data-role=wg-legend]")).toBeNull();
+    expect(q("[data-role=wg-timings]")).toBeNull();
+    expect(qa("[data-role=wg-drawers] label[data-drawer=rivers], [data-role=wg-drawers] label[data-drawer=Tiles], [data-role=wg-drawers] label[data-drawer=Selection]").length).toBe(0);
+    expect(card().querySelector(".wg-sec[data-sec=view]")).toBeNull();
+    expect(card().querySelector(".wg-sec[data-sec=timings]")).toBeNull();
   });
 
-  it("picking a layer sends setColourMode with the layer id", () => {
-    push(viewFixture());
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    m.value = "worldgen.water_source";
-    fire(m, "change");
-    expect(commands().pop()).toEqual({ id: ID, cmd: "setColourMode", args: { mode: "worldgen.water_source" } });
+  it("an unknown site kind id is humanised when the domain sends no label", () => {
+    push(viewFixture([{ name: "sites.dragon_lair", enabled: false, available: true }]));
+    expect(qa("[data-role=wg-drawers] label").map((l) => l.textContent)).toEqual(["Sites dragon lair"]);
   });
 
-  it("the picker follows colourMode from the state", () => {
-    push(viewFixture());
-    push(viewFixture({ colourMode: "worldgen.terrain_type" }));
-    expect(q<HTMLSelectElement>("[data-role=wg-mode]").value).toBe("worldgen.terrain_type");
+  it("toggling a site kind sends the drawer id, not the display name", () => {
+    push(fixture());
+    const box = qa("[data-role=wg-drawers] input[type=checkbox]")[1] as HTMLInputElement;
+    box.checked = false;
+    fire(box, "change");
+    expect(commands().pop()).toEqual({ id: ID, cmd: "toggle", args: { drawer: "sites.hearth" } });
   });
 
-  it("a category legend renders a swatch grid with colour and label", () => {
-    push(viewFixture({ legend: catLegend }));
-    const items = qa("[data-role=wg-legend] .wg-lg-item");
-    expect(items.length).toBe(2);
-    expect(items[0].textContent).toContain("Ocean");
-    expect((items[0].querySelector(".wg-lg-sw") as HTMLElement).style.background).toMatch(/#102030|rgb\(16, 32, 48\)/);
-    expect(q("[data-role=wg-legend]").style.display).not.toBe("none");
-  });
-
-  it("a float legend renders a gradient bar with min, max and unit", () => {
-    push(viewFixture({ legend: floatLegend }));
-    const bar = q("[data-role=wg-legend-bar]");
-    expect(bar).not.toBeNull();
-    expect(bar.style.background).toContain("linear-gradient");
-    const t = q("[data-role=wg-legend]").textContent!;
-    expect(t).toContain("-1");
-    expect(t).toContain("2.5");
-    expect(t).toContain("m");
-    expect(qa("[data-role=wg-legend] .wg-lg-item").length).toBe(0);
-  });
-
-  it("a null legend hides the legend and a later legend shows it again", () => {
-    push(viewFixture({ legend: catLegend }));
-    push(viewFixture({ legend: null }));
-    expect(q("[data-role=wg-legend]").style.display).toBe("none");
-    expect(q("[data-role=wg-legend]").children.length).toBe(0);
-    push(viewFixture({ legend: floatLegend }));
-    expect(q("[data-role=wg-legend]").style.display).not.toBe("none");
-    expect(q("[data-role=wg-legend-bar]")).not.toBeNull();
-  });
-
-  it("overlay checkboxes use display names and disable when unavailable", () => {
-    push(viewFixture());
-    const labels = qa("[data-role=wg-drawers] label");
-    expect(labels.map((l) => l.textContent)).toEqual(["Tiles", "Rivers", "Neighbours (0-5)", "Selection"]);
-    const boxes = qa("[data-role=wg-drawers] input[type=checkbox]") as HTMLInputElement[];
-    expect(boxes.map((b) => b.checked)).toEqual([true, true, false, true]);
-    expect(boxes.map((b) => b.disabled)).toEqual([true, false, true, true]);
-  });
-
-  it("an unknown overlay id is humanised and becomes enabled when available", () => {
-    const f = viewFixture();
-    f.view.drawers.splice(3, 0, { name: "regionEdges", enabled: false, available: true });
-    push(f);
-    const lab = q("[data-role=wg-drawers] label[data-drawer=regionEdges]");
-    expect(lab.textContent).toBe("Region edges");
-    push(viewFixture());
-    const g = viewFixture();
-    g.view.drawers[2].available = true;
+  it("an unavailable site kind becomes enabled when a later frame makes it available", () => {
+    push(fixture());
+    const g = fixture();
+    g.view.drawers[4].available = true;
     push(g);
     const boxes = qa("[data-role=wg-drawers] input[type=checkbox]") as HTMLInputElement[];
     expect(boxes[2].disabled).toBe(false);
   });
 
-  it("toggling an overlay sends the drawer id, not the display name", () => {
-    push(viewFixture());
-    const box = qa("[data-role=wg-drawers] input[type=checkbox]")[1] as HTMLInputElement;
-    box.checked = false;
-    fire(box, "change");
-    expect(commands().pop()).toEqual({ id: ID, cmd: "toggle", args: { drawer: "rivers" } });
+  it("the section header counts the enabled toggles", () => {
+    push(fixture());
+    expect((sec("sites").querySelector(".wg-sr") as HTMLElement).textContent).toBe("1 of 3 shown");
+  });
+
+  it("a lean frame updates the toggle states without rebuilding the card", () => {
+    const f = fixture({ full: true, staticVersion: 1 });
+    push(f);
+    const l = lean({ view: { colourMode: "terrain", drawers: f.view.drawers.map((d: any) => (d.name === "sites" ? { ...d, enabled: true } : d)) }, staticVersion: 1 });
+    push(l);
+    const boxes = qa("[data-role=wg-drawers] input[type=checkbox]") as HTMLInputElement[];
+    expect(boxes.map((b) => b.checked)).toEqual([true, true, false]);
+  });
+
+  it("HTML in a site label is text, never markup", () => {
+    const evil = '<img src=x onerror="window.__pwned=1"><b>x</b>';
+    push(viewFixture([{ name: "sites.evil", label: evil, enabled: false, available: true }]));
+    expect(qa("[data-role=wg-drawers] img, [data-role=wg-drawers] b").length).toBe(0);
+    expect(q("[data-role=wg-drawers]").textContent).toContain("<img");
+    expect((p.win as any).__pwned).toBeUndefined();
+  });
+
+  it("no site drawers renders an empty section without throwing", () => {
+    expect(() => push(viewFixture([{ name: "Tiles", enabled: true, available: true }]))).not.toThrow();
+    expect(qa("[data-role=wg-drawers] label").length).toBe(0);
   });
 
   it("keeps the coordinate box and Clear button", () => {
-    push(viewFixture());
+    push(fixture());
     expect(q("[data-role=wg-cx]")).not.toBeNull();
     click(q("[data-role=wg-cell-clear]"));
     expect(commands().pop()).toEqual({ id: ID, cmd: "clearCell", args: {} });
   });
-
-  it("a lean frame keeps the last static layer list while the legend follows every frame", () => {
-    const f = viewFixture({ legend: catLegend });
-    push(f);
-    const l = lean({ view: { colourMode: "worldgen.terrain_type", drawers: f.view.drawers, legend: floatLegend }, staticVersion: 1 });
-    push(l);
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    expect(Array.from(m.options).map((o) => o.value)).toEqual(["terrain", "worldgen.elevation", "worldgen.water_source", "worldgen.terrain_type"]);
-    expect(m.value).toBe("worldgen.terrain_type");
-    expect(q("[data-role=wg-legend-bar]")).not.toBeNull();
-    push(lean({ view: { colourMode: "worldgen.terrain_type", drawers: f.view.drawers, legend: null }, staticVersion: 1 }));
-    expect(q("[data-role=wg-legend]").style.display).toBe("none");
-    expect(Array.from(q<HTMLSelectElement>("[data-role=wg-mode]").options).length).toBe(4);
-  });
-
-  it("a layer-less state falls back to a flat picker built from modes", () => {
-    push(fixture());
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    expect(m.querySelectorAll("optgroup").length).toBe(0);
-    expect(Array.from(m.options).map((o) => o.textContent)).toEqual(["Relief", "Elevation", "Latitude"]);
-  });
-});
-
-describe("view section edge cases (task 12)", () => {
-  it("a 64-colour category legend renders 64 swatches", () => {
-    const big = Array.from({ length: 64 }, (_, i) => ({ label: "C" + i, colour: "#" + (i * 4).toString(16).padStart(2, "0") + "8040" }));
-    push(viewFixture({ legend: big }));
-    expect(qa("[data-role=wg-legend] .wg-lg-item").length).toBe(64);
-    expect(q("[data-role=wg-legend]").textContent).toContain("C63");
-  });
-
-  it("HTML in legend labels and layer labels is text, never markup", () => {
-    const evil = '<img src=x onerror="window.__pwned=1"><b>x</b>';
-    push(viewFixture({
-      legend: [{ label: evil, colour: "#102030" }],
-      layers: [{ id: "terrain", label: evil, group: evil }],
-    }));
-    expect(qa("[data-role=wg-legend] img").length).toBe(0);
-    expect(qa("[data-role=wg-legend] b").length).toBe(0);
-    expect(q("[data-role=wg-legend]").textContent).toContain("<img");
-    const m = q<HTMLSelectElement>("[data-role=wg-mode]");
-    expect(m.querySelectorAll("img, b").length).toBe(0);
-    expect((m.querySelector("optgroup") as HTMLOptGroupElement).label).toBe(evil);
-    expect((p.win as any).__pwned).toBeUndefined();
-  });
-
-  it("a hostile colour string is not applied as a style", () => {
-    push(viewFixture({ legend: [{ label: "x", colour: "red; background:url(javascript:1)" }] }));
-    const sw = q("[data-role=wg-legend] .wg-lg-sw") as HTMLElement;
-    expect(sw.style.background).toBe("");
-  });
-
-  it("a float legend with min == max renders without NaN or Infinity", () => {
-    push(viewFixture({ legend: { min: 0.5, max: 0.5, ramp: "sequential.terrain", unit: "", stops: [{ t: 0, colour: "#000000" }, { t: 1, colour: "#ffffff" }] } }));
-    const t = q("[data-role=wg-legend]").textContent!;
-    expect(t).not.toMatch(/NaN|Infinity/);
-    expect(t).toContain("0.5");
-    expect(q("[data-role=wg-legend-bar]")).not.toBeNull();
-  });
-
-  it("a float legend with no stops or missing numbers does not throw", () => {
-    expect(() => push(viewFixture({ legend: { ramp: "x" } }))).not.toThrow();
-    expect(() => push(viewFixture({ legend: { min: 1, max: 2, stops: [null, { t: 0.5 }] } }))).not.toThrow();
-  });
 });
 
 // extract-hexworld-view task 7 part C1: the card lists the shared viewer and health sections in `uses`; the page shows the
-// chips and the card keeps all of its own content (timings, controls, drawers) so nothing is lost while a section is missing.
+// chips and the card keeps its WorldGen-specific content (controls, site toggles; part C2 stripped what the sections provide).
 describe("World Generation card uses the shared viewer and health sections", () => {
   const sections = () => ({
     sections: [
@@ -824,7 +674,7 @@ describe("World Generation card uses the shared viewer and health sections", () 
     p.win.updateSections(sections());
     expect(card().style.display).not.toBe("none");
     expect(row("landFraction")).not.toBeNull();
-    expect(qa("[data-role=wg-timings] *").length).toBeGreaterThan(0);
+    expect(qa("[data-role=wg-drawers] label").length).toBeGreaterThan(0);
   });
 
   it("hides the viewer's source domain card while this card uses the viewer section", () => {
