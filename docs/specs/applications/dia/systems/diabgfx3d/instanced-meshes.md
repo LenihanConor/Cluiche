@@ -8,7 +8,7 @@
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 
 ## Status
-`Approved` (2026-12-09, user). Plan: [instanced-meshes.plan.md](instanced-meshes.plan.md). **AD-001 signed off 2026-12-09 (user)** for `InstancedMeshRenderer` and `MeshInstance` in DiaBgfx3D. ODQ 1 and 2 resolved as proposed (yaw-only v1; `variant` indexes a caller-set colour-override table). Was Draft 2026-11-24. Requested in the 2026-11-24 review: `MeshRenderer` has no instancing and a 4,096 draw cap, so repeated meshes (trees, rocks, buildings) cannot scale. 
+`Done` (2026-12-09, user). Plan: [instanced-meshes.plan.md](instanced-meshes.plan.md). **AD-001 signed off 2026-12-09 (user)** for `InstancedMeshRenderer` and `MeshInstance` in DiaBgfx3D. ODQ 1 and 2 resolved as proposed (yaw-only v1; `variant` indexes a caller-set colour-override table). Was Draft 2026-11-24. Requested in the 2026-11-24 review: `MeshRenderer` has no instancing and a 4,096 draw cap, so repeated meshes (trees, rocks, buildings) cannot scale. 
 
 ## Summary
 

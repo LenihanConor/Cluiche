@@ -8,6 +8,7 @@
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaBgfx3D/MeshPassLighting.h>
+#include <DiaObservation/Metric/Gauge.h>
 
 #include <cstdio>
 #include <vector>
@@ -210,10 +211,29 @@ TEST(InstancedMeshDraw, DrawPlanWithStaticAndDynamicGivesTwoDraws)
 
 TEST(InstancedMeshDraw, PublishMeshInstanceMetricsHandlesNullGauges)
 {
-    // Null gauges must be tolerated without crashing
+    // A null gauge is skipped and the other still receives its value.
     DrawCounters c;
     c.instancesDrawn = 42;
     c.drawCalls = 7;
+    Dia::Observation::Metric::Gauge drawn, draws;
     PublishMeshInstanceMetrics(nullptr, nullptr, c);
-    // No EXPECT; the test passes if it doesn't crash
+    PublishMeshInstanceMetrics(&drawn, nullptr, c);
+    EXPECT_EQ(drawn.Value(), 42.0);
+    PublishMeshInstanceMetrics(nullptr, &draws, c);
+    EXPECT_EQ(draws.Value(), 7.0);
+}
+
+TEST(InstancedMeshDraw, PublishMeshInstanceMetricsWritesBothGauges)
+{
+    DrawCounters c;
+    c.instancesDrawn = 1200;
+    c.drawCalls = 1;
+    Dia::Observation::Metric::Gauge drawn, draws;
+    PublishMeshInstanceMetrics(&drawn, &draws, c);
+    EXPECT_EQ(drawn.Value(), 1200.0);
+    EXPECT_EQ(draws.Value(), 1.0);
+    c.Reset();
+    PublishMeshInstanceMetrics(&drawn, &draws, c);   // a frame with no draws zeroes them
+    EXPECT_EQ(drawn.Value(), 0.0);
+    EXPECT_EQ(draws.Value(), 0.0);
 }
