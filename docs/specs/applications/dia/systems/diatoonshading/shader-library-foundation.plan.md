@@ -3,7 +3,7 @@
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Module skeleton `Dia/DiaToonShading/`, module doc, deps, shader roots in `pipeline.toml` (library and `Testing/Shaders`), cook adds `source_roots` as `shaderc -i` paths | AC 1; `dia check deps`; DiaCLI pytest for the cook include change | Pending | sonnet | AD-001 signed off 2026-11-23/24. Solo: touches DiaCLI + pipeline |
+| 1 | Module skeleton `Dia/DiaToonShading/`, module doc, deps, shader roots in `pipeline.toml` (library and `Testing/Shaders`), cook adds `source_roots` as `shaderc -i` paths | AC 1; `dia check deps`; DiaCLI pytest for the cook include change | Done | sonnet | AD-001 signed off 2026-11-23/24. Solo: touches DiaCLI + pipeline; pytest 8 pass; 9 shaders cook (dx11/dx12/vulkan) incl. out-of-root consumer; deps OK; MSBuild lib 0 warn. Cook also hashes .sh in source roots (over-invalidates). Not run: dia check sln-sync, shaderc stderr warnings |
 | 2 | `noise.sh`, `colour.sh` with CPU references | RED-GREEN: AC 2, 3 (CPU reference tests; dx11 comparison needs harness, see task 4) | Pending | sonnet | |
 | 3 | Parameter convention, sidecar, `ParamBinding` over an `AttributeSet` (live-tweakable), `Pack` | RED-GREEN: AC 4 | Pending | sonnet | Check whether `ParamBinding` already clamps with a warning; reuse if so |
 | 4 | Golden harness in `Testing/` | AC 5 | Pending | sonnet | Unblocked: DiaBgfx3D Feature A Done 2026-12-05. Confirm headless GPU in GoogleTests vs CluicheTest stage (ODQ 1) |
