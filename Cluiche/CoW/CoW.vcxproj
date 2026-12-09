@@ -144,6 +144,7 @@
     <ClCompile Include="Modules\DebugSections\ParamSourceRegistry.cpp" />
     <ClCompile Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp" />
     <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedCard.cpp" />
+    <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedDebugWiring.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h" />
@@ -313,6 +314,7 @@
     <ClInclude Include="Modules\DebugSections\ParamSourceRegistry.h" />
     <ClInclude Include="Modules\WeatherTestbed\HexWorldBundleLoaderAdapter.h" />
     <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedCard.h" />
+    <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedDebugWiring.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

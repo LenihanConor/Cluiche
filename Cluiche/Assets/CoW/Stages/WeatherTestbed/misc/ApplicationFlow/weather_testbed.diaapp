@@ -75,6 +75,10 @@
                         {
                             "id": "JobSystemService",
                             "role": "consumes"
+                        },
+                        {
+                            "id": "CellLayerRegistryService",
+                            "role": "consumes"
                         }
                     ]
                 },
@@ -87,7 +91,11 @@
                     "config": { "world_bundle": "coast_range" },
                     "dependencies": [
                         "WeatherModule",
-                        "HexWorldAssetBundleModule"
+                        "HexWorldAssetBundleModule",
+                        "WorldStepModule",
+                        "CellHistoryModule",
+                        "DomainStateRelayModule",
+                        "VisualDebuggerModule"
                     ],
                     "channels": []
                 }

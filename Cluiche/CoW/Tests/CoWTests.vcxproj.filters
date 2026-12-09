@@ -254,6 +254,9 @@
     <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedCard.h">
       <Filter>Weather</Filter>
     </ClInclude>
+    <ClInclude Include="..\Modules\WeatherTestbed\WeatherTestbedDebugWiring.h">
+      <Filter>Weather</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
@@ -1320,6 +1323,12 @@
     </ClCompile>
     <ClCompile Include="Weather\TestWeatherCheckRunData.cpp">
       <Filter>WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Modules\WeatherTestbed\WeatherTestbedDebugWiring.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedDebugWiring.cpp">
+      <Filter>Weather</Filter>
     </ClCompile>
 </ItemGroup>
 </Project>

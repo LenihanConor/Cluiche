@@ -7,6 +7,13 @@
 #include <Modules/Weather/WeatherModule.h>
 #include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
 #include <Modules/WeatherTestbed/HexWorldBundleLoaderAdapter.h>
+#include <Modules/WeatherTestbed/WeatherTestbedDebugWiring.h>
+#include <Modules/WorldStep/WorldStepModule.h>
+#include <Modules/CellHistoryModule.h>
+#ifdef DIA_DEBUG
+#include <Modules/DomainStateRelayModule.h>
+#include <Modules/VisualDebuggerModule.h>
+#endif
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <Shared/Weather/WeatherTestbed/IWeatherTestbedBundleLoader.h>
@@ -57,6 +64,18 @@ public:
     void SetBundleLoader(IWeatherTestbedBundleLoader* loader) { mLoader = loader; }
     void SetWeatherReadyProbe(std::function<bool(uint32_t)> probe) { mWeatherReady = std::move(probe); }
     void SetClockMs(std::function<double()> clock) { mClockMs = std::move(clock); }
+    // Where wind set_region gets its CellSelectorSet (the resolved selector set of the loaded world; null = none). Set before start.
+    void SetSelectorSource(std::function<const Draoi::HexWorld::CellSelectorSet*()> source) { mSelectorSource = std::move(source); }
+
+    // ---- Debug hand-offs (plan row 14a). SimPU only. ----
+    // Wires `weather`'s debug card (through the relay and registry in `hosts`), history events, precipitation history,
+    // wind selector resolver and day provider. Repeatable: each piece wires once, when its host exists. True when nothing is
+    // left to wire. DoUpdate drives this with the real collaborators; tests pass fakes.
+    bool WireWeatherDebug(WeatherModule& weather, const WeatherTestbedDebugWiring::Hosts& hosts);
+    // Reverses it: unregister the adapter, detach the relay slot, then clear every seam. Runs in DoStop BEFORE the weather
+    // module stops (the testbed depends on it, so it stops first). Idempotent.
+    void UnwireWeatherDebug();
+    const WeatherTestbedDebugWiring& DebugWiring() const { return mDebugWiring; }
 
 protected:
     void OnConfigure(const char* configJson) override;
@@ -70,12 +89,24 @@ private:
     double NowMs() const;
     void ApplyWorldBundle(const char* json, const char* source);
     void FailBundle(const char* bundleId, const std::string& why);
+    void TryWireWeatherDebug();
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
     std::function<bool(uint32_t)> mWeatherReady;
     std::function<double()> mClockMs;
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};
     Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mBundleRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
+    Dia::ApplicationFlow::ModuleRef<Dia::CellHistory::CellHistoryModule> mHistoryRef{this};
+#ifdef DIA_DEBUG
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mRelayRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebuggerRef{this};
+#endif
+    std::function<const Draoi::HexWorld::CellSelectorSet*()> mSelectorSource;
+    WeatherTestbedDebugWiring mDebugWiring;
+    bool mDebugWired = false;          // Wire reported nothing left to do
+    uint32_t mDebugWaitFrames = 0;     // updates spent waiting for the recorder
+    bool mDebugMissingWarned = false;
     std::unique_ptr<HexWorldBundleLoaderAdapter> mOwnedLoader;   // the real adapter, created in DoStart when none was set
 
     WeatherTestbedBundleState mBundleState = WeatherTestbedBundleState::kIdle;

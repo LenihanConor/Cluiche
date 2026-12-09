@@ -457,6 +457,9 @@
     <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedCard.cpp">
       <Filter>Modules\WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WeatherTestbed\WeatherTestbedDebugWiring.cpp">
+      <Filter>Modules\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\FrontEnd\FrontEndModule.h">
@@ -958,6 +961,9 @@
       <Filter>WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedCard.h">
+      <Filter>Modules\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WeatherTestbed\WeatherTestbedDebugWiring.h">
       <Filter>Modules\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>

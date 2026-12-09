@@ -130,8 +130,91 @@ bool WeatherTestbedModule::LoadBundle(const char* bundleId)
 }
 
 //-----------------------------------------------------------------------------
+bool WeatherTestbedModule::WireWeatherDebug(WeatherModule& weather, const WeatherTestbedDebugWiring::Hosts& hosts)
+{
+    WeatherTestbedDebugWiring::Targets targets;
+    targets.commands = &weather.GetCommands();
+    targets.events = &weather.GetHistoryEvents();
+#ifdef DIA_DEBUG
+    targets.domain = &weather.GetDebugDomain();
+#endif
+    return mDebugWiring.Wire(targets, hosts);
+}
+
+//-----------------------------------------------------------------------------
+void WeatherTestbedModule::UnwireWeatherDebug()
+{
+    mDebugWiring.Unwire();
+    mDebugWired = false;
+    mDebugWaitFrames = 0;
+    mDebugMissingWarned = false;
+}
+
+//-----------------------------------------------------------------------------
+// Resolves the real collaborators each update until everything is wired (the recorder only exists after CellHistoryModule's
+// first update). After kDebugWaitFrames it gives up with a Warning naming what is missing; nothing fails silently.
+void WeatherTestbedModule::TryWireWeatherDebug()
+{
+    if (mDebugWired) { return; }
+    static constexpr uint32_t kDebugWaitFrames = 300;
+    WeatherModule* weather = mWeatherRef.Get();
+    if (weather == nullptr)
+    {
+        if (++mDebugWaitFrames >= kDebugWaitFrames)
+        {
+            DIA_LOG_WARNING(kLog, "WeatherTestbedModule: WeatherModule unavailable - weather debug hand-offs not wired");
+            mDebugWired = true;
+        }
+        return;
+    }
+
+    WeatherTestbedDebugWiring::Hosts hosts;
+    Dia::CellHistory::CellHistoryModule* history = mHistoryRef.Get();
+    hosts.recorder = history != nullptr ? history->GetRecorder() : nullptr;
+    hosts.selectors = mSelectorSource;
+    hosts.day = [this]() -> Debug::ParamDayInfo
+    {
+        WorldStepModule* worldStep = mWorldStepRef.Get();
+        if (worldStep == nullptr) { return Debug::ParamDayInfo(); }
+        return WeatherTestbedDebugWiring::NextCaptureDay(worldStep->GetCurrentKey(), worldStep->IsDeferred() ? worldStep->GetConfig().applyAfterSteps : 0u);
+    };
+#ifdef DIA_DEBUG
+    // The relay publishes the card's state to Main; the registry (read on Main) gets the relay's adapter, never the domain.
+    if (mRelayRef.Get() != nullptr && mVisualDebuggerRef.Get() != nullptr)
+    {
+        hosts.attach = [this](Dia::VisualDebugger::IDebugDomain& d) -> Dia::VisualDebugger::IDebugDomain*
+        {
+            Cluiche::AppFlow::DomainStateRelayModule* relay = mRelayRef.Get();
+            return relay != nullptr ? relay->Attach(d) : nullptr;
+        };
+        hosts.detach = [this](Dia::VisualDebugger::IDebugDomain& d)
+        {
+            if (Cluiche::AppFlow::DomainStateRelayModule* relay = mRelayRef.Get()) { relay->Detach(d); }
+        };
+        hosts.registerDomain = [this](Dia::VisualDebugger::IDebugDomain& d)
+        {
+            if (Cluiche::AppFlow::VisualDebuggerModule* vd = mVisualDebuggerRef.Get()) { vd->RegisterDomain(d); }
+        };
+        hosts.unregisterDomain = [this](Dia::VisualDebugger::IDebugDomain& d)
+        {
+            if (Cluiche::AppFlow::VisualDebuggerModule* vd = mVisualDebuggerRef.Get()) { vd->UnregisterDomain(d); }
+        };
+    }
+#endif
+
+    if (WireWeatherDebug(*weather, hosts)) { mDebugWired = true; return; }
+    if (++mDebugWaitFrames >= kDebugWaitFrames)
+    {
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: weather debug hand-offs incomplete after %u updates (%s) - giving up",
+                        kDebugWaitFrames, mDebugWiring.IsRecorderWired() ? "card not registered" : "no CellHistoryRecorder");
+        mDebugWired = true;
+    }
+}
+
+//-----------------------------------------------------------------------------
 void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
+    TryWireWeatherDebug();
     if (mBundleState != WeatherTestbedBundleState::kRequested) { return; }
     if (!mPendingLoaded)
     {
@@ -155,6 +238,7 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
 {
+    UnwireWeatherDebug();   // adapter out of the registry and the relay slot freed BEFORE WeatherModule's DoStop
     if (mOwnedLoader != nullptr && mLoader == mOwnedLoader.get()) { mLoader = nullptr; }
     mOwnedLoader.reset();
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: stopped");

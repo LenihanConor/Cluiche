@@ -24,7 +24,8 @@
                     "instance_id": "DomainStateBridgeModule",
                     "type_id": "DomainStateBridgeModule",
                     "stages": [
-                        "WorldGenTestbed"
+                        "WorldGenTestbed",
+                        "WeatherTestbed"
                     ],
                     "dependencies": [],
                     "channels": [
@@ -85,7 +86,8 @@
                     "instance_id": "DomainStateRelayModule",
                     "type_id": "DomainStateRelayModule",
                     "stages": [
-                        "WorldGenTestbed"
+                        "WorldGenTestbed",
+                        "WeatherTestbed"
                     ],
                     "dependencies": [],
                     "channels": [
