@@ -198,7 +198,7 @@ TEST_F(WorldGenFixture, WorldGenOwnerAddsAParamSourceOnStartAndStopRemovesIt)
     CowDebugSectionSet::Owners o;
     o.worldGen = &worldGen;
     set.Start(registry, nullptr, o);
-    EXPECT_EQ(set.ParamSources().Count(), 1u);
+    EXPECT_EQ(set.ParamSources().Count(), 2u);   // the always-on step budget + the worldgen file
     EXPECT_TRUE(set.Resolver().IsResolved(ToolRefKind::kParam, key));
     EXPECT_FALSE(set.Resolver().IsResolved(ToolRefKind::kParam, StringCRC("no.such.param")));
 
@@ -221,7 +221,7 @@ TEST_F(WorldGenFixture, DetachDropsOwnerParamSources)
     CowDebugSectionSet::Owners o;
     o.worldGen = &worldGen;
     set.Start(registry, nullptr, o);
-    ASSERT_EQ(set.ParamSources().Count(), 1u);
+    ASSERT_EQ(set.ParamSources().Count(), 2u);   // the always-on step budget + the worldgen file
     set.Detach();
     EXPECT_EQ(set.ParamSources().Count(), 0u);
 }
