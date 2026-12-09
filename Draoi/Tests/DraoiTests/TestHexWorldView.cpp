@@ -1154,3 +1154,388 @@ TEST(HexWorldViewMetrics, DestructorLeavesRegisteredMetricsUntouchedButSafe)
     }
     EXPECT_EQ(reg.FindCounter(Dia::Core::StringCRC("hexworld_view.upload_count")), nullptr);
 }
+
+// ---- Task 9: exhaustive gap audit, edge tests (AC 3, 3a, 3b, 3c, 11, 13, 14) ----
+
+namespace
+{
+// A second loaded system ("weather"): two continuous fields under the ids it is given, its own revision and availability.
+class EdgeOffer : public IHexWorldFieldOffer
+{
+public:
+    EdgeOffer(GridDimensions dims, std::string a, std::string b) : mDims(dims), mIds{ std::move(a), std::move(b) } {}
+    void SetAvailability(bool ready, const char* reason) { mAvail = { ready, reason }; }
+    void SetRevision(uint64_t r) { mRevision = r; }
+    uint32_t Reads() const { return mReads; }
+
+    GridDimensions Dimensions() const override { return mDims; }
+    uint64_t       Revision() const override { return mRevision; }
+    Availability   GetAvailability() const override { return mAvail; }
+    uint32_t       OfferCount() const override { return 2; }
+    FieldOffer     OfferAt(uint32_t i) const override
+    {
+        return { mIds[i].c_str(), "Weather", FieldKind::Continuous, 0, &Read, &Version, const_cast<EdgeOffer*>(this) };
+    }
+private:
+    static void Read(void* c, float* out, uint32_t n)
+    {
+        ++static_cast<EdgeOffer*>(c)->mReads;
+        for (uint32_t i = 0; i < n; ++i) { out[i] = 0.5f; }
+    }
+    static uint64_t Version(void* c) { return static_cast<EdgeOffer*>(c)->mRevision; }
+    GridDimensions mDims;
+    std::string    mIds[2];
+    uint64_t       mRevision = 0;
+    Availability   mAvail = { true, "" };
+    uint32_t       mReads = 0;
+};
+
+// Terrain (FakeHexWorldFieldOffer, owner "Terrain") plus optionally weather (EdgeOffer, owner "Weather"), in that source order.
+struct EdgeRig
+{
+    FakeHexWorldFieldOffer terrain{ { 8, 6 } };
+    EdgeOffer weather{ { 8, 6 }, "weather.rain", "weather.temp" };
+    Dia::Graphics::CellFieldRegistry cellField;
+    Dia::CellLayers::CellLayerRegistry registry{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    FakeMirrorRegistrar registrar;
+    RecordingDraw draw;
+    Vector2D window{ 1280.0f, 720.0f };
+    float camX = 0, camY = 0, camZoom = 1;
+    std::unique_ptr<HexWorldView> view;
+    HexWorldViewConfigResult cfg;
+
+    EdgeRig(const char* configJson, bool withTerrain, bool withWeather, bool build = true)
+    {
+        Dia::CellLayers::Testing::FakePuId() = 1;
+        HexWorldView::Deps d;
+        d.registry = &registry;
+        d.cellField = &cellField;
+        d.registrar = &registrar;
+        if (withTerrain) { d.sources.push_back({ &terrain, "Terrain" }); }
+        if (withWeather) { d.sources.push_back({ &weather, "Weather" }); }
+        d.config = HexWorldViewConfig::LoadFromJson(Parse(configJson), "edge_view.json", d.sources.data(),
+            static_cast<uint32_t>(d.sources.size()), nullptr, HexWorldViewConfig::DefaultReservedKeys());
+        cfg = d.config;
+        d.defaultLayerId = "fake.height";
+        d.windowSize = [this]() { return window; };
+        d.getCamera = [this](float& x, float& y, float& z) { x = camX; y = camY; z = camZoom; };
+        d.setCamera = [this](float x, float y, float z) { camX = x; camY = y; camZoom = z; };
+        d.readInput = [](HexWorldView::InputSnapshot&) { return false; };
+        view = std::make_unique<HexWorldView>(d);
+        if (build) { view->Build(); }
+    }
+    void Frame() { view->Update(Ctx()); view->DebugLayer().Draw(draw); }
+    std::vector<std::string> LayerIds() const
+    {
+        std::vector<std::string> ids;
+        view->ListLayers([&](const HexWorldView::LayerInfo& l) { ids.push_back(l.id); });
+        return ids;
+    }
+};
+
+const char* kTerrainAndWeather = R"({"fields":[
+    {"id":"fake.height"},{"id":"fake.biome","hotkey":"b"},
+    {"id":"weather.rain","hotkey":"r"},{"id":"weather.temp","hotkey":"t"}]})";
+}
+
+TEST(HexWorldViewEdge, ConfigWithoutAFieldsListFailsWithNoLayersAndNothingRegistered)
+{
+    EdgeRig r(R"({})", true, false);
+    EXPECT_FALSE(r.view->IsBuilt());
+    EXPECT_GT(r.cfg.ErrorCount(), 0u);
+    EXPECT_EQ(r.view->LayerCount(), 0u);
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kFailing);
+    EXPECT_STREQ(r.view->ActiveLayer(), "");
+    EXPECT_FALSE(r.view->OnHotkey("b"));
+    EXPECT_FALSE(r.view->SetLayer("fake.height"));
+    EXPECT_EQ(r.registry.LayerCount(), 0u);
+    EXPECT_EQ(r.registry.GridCount(), 0u);
+    EXPECT_EQ(r.registrar.Count(), 0u);
+    r.Frame();   // Update and Draw on a view that never built are harmless
+    EXPECT_EQ(r.view->UploadCount(), 0u);
+}
+
+TEST(HexWorldViewEdge, NoSystemsLoadedMeansEmptyPickerNoHotkeysAndNoCellsCommands)
+{
+    EdgeRig r(kTerrainAndWeather, false, false);
+    EXPECT_FALSE(r.view->IsBuilt());
+    EXPECT_EQ(r.cfg.layers.size(), 0u);
+    EXPECT_EQ(r.cfg.Count(ViewConfigIssue::UnknownOfferId), 4u);   // every id unknown, each named
+    EXPECT_TRUE(r.LayerIds().empty());
+    for (const char* k : { "b", "r", "t" }) { EXPECT_FALSE(r.view->OnHotkey(k)) << k; }
+    EXPECT_EQ(r.registry.LayerCount(), 0u);
+    EXPECT_TRUE(r.registrar.Names().empty());
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kFailing);
+    r.view->Teardown();   // nothing built: still clean
+}
+
+TEST(HexWorldViewEdge, AbsentSystemAddsFieldsWithNoChangeToTheTerrainView)
+{
+    EdgeRig without(kTerrainAndWeather, true, false);
+    EdgeRig with(kTerrainAndWeather, true, true);
+    ASSERT_TRUE(without.view->IsBuilt());
+    ASSERT_TRUE(with.view->IsBuilt());
+
+    // Without weather: two terrain layers, no weather field, hotkey or command anywhere.
+    EXPECT_EQ(without.LayerIds(), (std::vector<std::string>{ "fake.height", "fake.biome" }));
+    EXPECT_FALSE(without.view->OnHotkey("r"));
+    EXPECT_EQ(without.registry.Find(Dia::Core::StringCRC("weather.rain")), nullptr);
+    for (const std::string& n : without.registrar.Names()) { EXPECT_EQ(n.find("weather"), std::string::npos) << n; }
+    EXPECT_EQ(without.cfg.Count(ViewConfigIssue::UnknownOfferId), 2u);
+
+    // With weather: its fields are added after the terrain ones, the terrain part is unchanged, same commands.
+    EXPECT_EQ(with.LayerIds(), (std::vector<std::string>{ "fake.height", "fake.biome", "weather.rain", "weather.temp" }));
+    EXPECT_EQ(with.registrar.Names(), without.registrar.Names());
+    EXPECT_STREQ(with.view->ActiveLayer(), without.view->ActiveLayer());
+    EXPECT_EQ(with.cfg.Count(ViewConfigIssue::UnknownOfferId), 0u);
+    EXPECT_TRUE(with.view->OnHotkey("r"));
+    EXPECT_STREQ(with.view->ActiveLayer(), "weather.rain");
+}
+
+TEST(HexWorldViewEdge, OneSystemNotReadyDisablesOnlyItsLayersAndHotkeysAndFallsBackThenStaysPut)
+{
+    EdgeRig r(kTerrainAndWeather, true, true);
+    ASSERT_TRUE(r.view->OnHotkey("t"));
+    r.Frame();
+    EXPECT_STREQ(r.view->ActiveLayer(), "weather.temp");
+
+    r.weather.SetAvailability(false, "weather spinning up");
+    r.Frame();
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.height");       // fell back to the default terrain layer
+    EXPECT_EQ(r.view->FallbackCount(), 1u);
+    r.view->ListLayers([&](const HexWorldView::LayerInfo& l)
+    {
+        const bool isWeather = std::string(l.id).rfind("weather.", 0) == 0;
+        EXPECT_EQ(l.enabled, !isWeather) << l.id;
+        if (isWeather) { EXPECT_STREQ(l.reason, "weather spinning up"); }
+    });
+    EXPECT_FALSE(r.view->OnHotkey("r"));                      // weather hotkeys inert
+    EXPECT_TRUE(r.view->OnHotkey("b"));                       // terrain hotkeys still work
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.biome");
+    EXPECT_EQ(r.view->FallbackCount(), 1u);                   // the fallback was logged and counted once
+
+    r.weather.SetAvailability(true, "");
+    r.Frame();
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.biome");        // ready again never moves the active layer
+    uint32_t enabled = 0;
+    r.view->ListLayers([&](const HexWorldView::LayerInfo& l) { enabled += l.enabled ? 1u : 0u; });
+    EXPECT_EQ(enabled, 4u);
+    EXPECT_TRUE(r.view->OnHotkey("r"));
+}
+
+TEST(HexWorldViewEdge, ReservedHotkeyIsRefusedButTheLayerIsStillInThePickerAndSelectable)
+{
+    Rig r(R"({"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"W"}]})");
+    bool listed = false;
+    r.view->ListLayers([&](const HexWorldView::LayerInfo& l)
+    {
+        if (std::string(l.id) == "fake.biome") { listed = true; EXPECT_STREQ(l.hotkey, ""); EXPECT_TRUE(l.enabled); }
+    });
+    EXPECT_TRUE(listed);
+    EXPECT_FALSE(r.view->OnHotkey("w"));
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.height");
+    EXPECT_TRUE(r.view->SetLayer("fake.biome"));
+}
+
+TEST(HexWorldViewEdge, DuplicateHotkeyFirstEntryWinsInTheView)
+{
+    Rig r(R"({"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"x"},{"id":"fake.height","hotkey":"x"}]})");
+    // The duplicate layer id collapses; the one key stays with the first claimant.
+    ASSERT_TRUE(r.view->OnHotkey("x"));
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.biome");
+}
+
+TEST(HexWorldViewEdge, SameLabelFromTwoOwnersIsQualifiedAndEachHotkeyGoesToItsOwnEntry)
+{
+    EdgeRig r(R"({"fields":[
+        {"id":"fake.height","label":"Temperature","hotkey":"h"},
+        {"id":"weather.rain","label":"Temperature","hotkey":"t"}]})", true, true);
+    std::vector<std::string> labels;
+    r.view->ListLayers([&](const HexWorldView::LayerInfo& l) { labels.push_back(l.label); });
+    ASSERT_EQ(labels.size(), 2u);
+    EXPECT_EQ(labels[0], "Temperature (Terrain)");
+    EXPECT_EQ(labels[1], "Temperature (Weather)");
+    ASSERT_TRUE(r.view->OnHotkey("t"));
+    EXPECT_STREQ(r.view->ActiveLayer(), "weather.rain");
+    ASSERT_TRUE(r.view->OnHotkey("h"));
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.height");
+}
+
+TEST(HexWorldViewEdge, TwoViewsAliveAreIndependent)
+{
+    Rig a;
+    Rig b;
+    ASSERT_NE(&a.registry, &b.registry);
+    a.Frame();
+    b.Frame();
+    ASSERT_TRUE(a.view->SetLayer("fake.biome"));
+    EXPECT_STREQ(a.view->ActiveLayer(), "fake.biome");
+    EXPECT_STREQ(b.view->ActiveLayer(), "fake.height");        // no shared active-layer state
+
+    const uint32_t bUploads = b.view->UploadCount();
+    a.sim.SetRevision(7);
+    a.Frame();
+    b.Frame();
+    EXPECT_GT(a.view->UploadCount(), 0u);
+    EXPECT_EQ(b.view->UploadCount(), bUploads);                // b's sim did not change, b uploads nothing
+    EXPECT_EQ(b.sim.ReadCount(0), 1u);
+
+    a.sim.SetDimensions({ 10, 7 });
+    a.Frame();
+    b.Frame();
+    EXPECT_EQ(a.view->Grid().Dimensions().width, 10);
+    EXPECT_EQ(b.view->Grid().Dimensions().width, 8);           // a's rebuild left b's grid alone
+
+    a.view->Teardown();
+    EXPECT_EQ(a.registrar.Count(), 0u);
+    EXPECT_GT(b.registrar.Count(), 0u);                        // b's commands and layers survive a's teardown
+    EXPECT_EQ(b.registry.LayerCount(), 2u);
+    b.sim.SetRevision(3);
+    b.Frame();
+    b.Frame();
+    EXPECT_EQ(b.view->UploadCount(), bUploads + 1);
+    EXPECT_EQ(b.view->HealthState(), HealthStatus::kOK);
+}
+
+TEST(HexWorldViewEdge, TwoViewsOnOneCellFieldRegistryBalanceCreatesAndDestroys)
+{
+    Dia::Graphics::CellFieldRegistry shared;
+    Dia::CellLayers::CellLayerRegistry regA{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    Dia::CellLayers::CellLayerRegistry regB{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    Dia::CellLayers::Testing::FakePuId() = 1;
+    FakeHexWorldFieldOffer simA{ { 8, 6 } }, simB{ { 5, 5 } };
+    FakeDebugDraw drawA, drawB;
+    auto make = [&](Dia::CellLayers::CellLayerRegistry& reg, FakeHexWorldFieldOffer& sim)
+    {
+        HexWorldView::Deps d;
+        d.registry = &reg;
+        d.cellField = &shared;
+        d.sources.push_back({ &sim, "Fake" });
+        d.config = HexWorldViewConfig::LoadFromJson(Parse(kBothFields), "t.json", d.sources.data(), 1, nullptr,
+            HexWorldViewConfig::DefaultReservedKeys());
+        d.defaultLayerId = "fake.height";
+        d.windowSize = []() { return Vector2D(800.0f, 600.0f); };
+        d.getCamera = [](float& x, float& y, float& z) { x = 0; y = 0; z = 1; };
+        d.setCamera = [](float, float, float) {};
+        d.readInput = [](HexWorldView::InputSnapshot&) { return false; };
+        return std::make_unique<HexWorldView>(d);
+    };
+    auto a = make(regA, simA);
+    auto b = make(regB, simB);
+    ASSERT_TRUE(a->Build());
+    ASSERT_TRUE(b->Build());
+    for (int i = 0; i < 3; ++i)
+    {
+        a->Update(Ctx()); a->DebugLayer().Draw(drawA);
+        b->Update(Ctx()); b->DebugLayer().Draw(drawB);
+    }
+    simA.SetDimensions({ 9, 9 });
+    a->Update(Ctx()); a->DebugLayer().Draw(drawA);
+    a.reset();                                                 // a leaves; b keeps drawing
+    b->Update(Ctx()); b->DebugLayer().Draw(drawB);
+    EXPECT_TRUE(b->IsBuilt());
+    b.reset();
+    EXPECT_EQ(shared.GetStats().creates, shared.GetStats().destroys);
+}
+
+TEST(HexWorldViewEdge, EntryPointsBeforeBuildAndAfterTeardownAreInertNotCrashes)
+{
+    Rig r(kBothFields, nullptr, false);   // constructed, never built
+    EXPECT_STREQ(r.view->ActiveLayer(), "");
+    EXPECT_FALSE(r.view->SetLayer("fake.height"));
+    EXPECT_FALSE(r.view->OnHotkey("b"));
+    EXPECT_FALSE(r.view->SelectCell(0, 0));
+    EXPECT_FALSE(r.view->HasSelection());
+    EXPECT_EQ(r.view->HeldUploadCount(), 0u);
+    r.Frame();
+    r.view->OnSizeChanged();
+    r.view->CompleteTransition();
+    r.view->Teardown();
+    EXPECT_EQ(r.registry.LayerCount(), 0u);
+    EXPECT_EQ(r.registry.GridCount(), 0u);
+
+    ASSERT_TRUE(r.view->Build());   // building after all of that works and registers exactly once
+    EXPECT_EQ(r.registry.LayerCount(), 2u);
+    r.view->Teardown();
+    r.Frame();
+    EXPECT_FALSE(r.view->SetLayer("fake.biome"));
+    EXPECT_FALSE(r.view->OnHotkey("b"));
+    EXPECT_EQ(r.registry.LayerCount(), 0u);
+}
+
+TEST(HexWorldViewEdge, TeardownMidFadeThenRebuildStartsCleanWithNoStaleFade)
+{
+    Rig r(R"({"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"b"}],"transition_ms":1000})");
+    r.view->SetTransitionMs(1000.0f);
+    r.Frame();
+    r.sim.SetRevision(2);
+    r.nowMs = 100.0;
+    r.Frame();
+    ASSERT_TRUE(r.view->IsTransitioning());
+    r.view->Teardown();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+    ASSERT_TRUE(r.view->Build());
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(r.view->HeldUploadCount(), 1u);
+    r.nowMs = 200.0;
+    r.Frame();
+    ASSERT_FALSE(r.draw.requests.empty());
+    EXPECT_EQ(r.view->LastDrawn().size(), 1u);                 // only the active layer: no Previous layer left over
+    r.view->Teardown();
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+}
+
+TEST(HexWorldViewEdge, SizeChangeMidFadeWithTerrainShadeOnLeavesOneConsistentFrame)
+{
+    Rig r;
+    r.view->SetTransitionMs(1000.0f);
+    r.view->SetTerrainShade(true);
+    r.view->SetShadeStrength(0.5f);
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    r.sim.SetRevision(2);
+    r.nowMs = 100.0;
+    r.Frame();
+    ASSERT_TRUE(r.view->IsTransitioning());
+    r.sim.SetDimensions({ 11, 5 });
+    r.nowMs = 200.0;
+    r.Frame();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(r.view->HeldUploadCount(), 1u);
+    EXPECT_EQ(r.view->Grid().Dimensions().width, 11);
+    for (const auto& d : r.view->LastDrawn()) { EXPECT_NE(d.role, HexWorldView::DrawnLayer::Role::Previous); }
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.biome");
+    r.view->Teardown();
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+}
+
+TEST(HexWorldViewEdge, OfferWithZeroDimensionsDoesNotCrashAndRecoversWhenItGrows)
+{
+    Rig r;
+    r.sim.SetDimensions({ 0, 0 });
+    r.Frame();
+    r.Frame();
+    r.sim.SetDimensions({ 8, 6 });
+    r.Frame();
+    r.Frame();
+    EXPECT_TRUE(r.view->IsBuilt());
+    EXPECT_EQ(r.view->Grid().Dimensions().width, 8);
+    r.view->Teardown();
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+}
+
+TEST(HexWorldViewEdge, BuildBeforeTheSimHasAWorldHoldsAPlaceholderGridThenAdoptsTheRealSize)
+{
+    Rig r(kBothFields, nullptr, false);
+    r.sim.SetDimensions({ 0, 0 });
+    ASSERT_TRUE(r.view->Build());
+    r.Frame();
+    EXPECT_EQ(r.view->Grid().Dimensions().width, 1);
+    r.sim.SetDimensions({ 8, 6 });
+    r.Frame();
+    r.Frame();
+    EXPECT_EQ(r.view->Grid().Dimensions().width, 8);
+    EXPECT_EQ(r.view->Grid().Dimensions().height, 6);
+    EXPECT_STREQ(r.view->ActiveLayer(), "fake.height");
+}

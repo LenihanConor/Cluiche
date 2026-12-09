@@ -1858,3 +1858,31 @@ TEST(WorldGenViewHost, CompactDomainStateAtLargeWithRealViewAndFailedReportStays
 }
 
 #endif // DIA_DEBUG
+
+TEST(WorldGenViewHost, ShippedTerrainViewConfigRegistersNoLayerHotkeys)
+{
+    const std::string path = ShippedWorldGenViewConfigPath();
+    ASSERT_FALSE(path.empty());
+    std::ifstream in(path);
+    ASSERT_TRUE(in.good());
+    Json::Value root;
+    Json::CharReaderBuilder b;
+    std::string errs;
+    ASSERT_TRUE(Json::parseFromStream(b, in, &root, &errs)) << errs;
+    // Terrain layers ship with no hotkeys (spec "Mockup audit rules"): no entry anywhere names one.
+    std::vector<const Json::Value*> stack{ &root };
+    uint32_t entries = 0;
+    while (!stack.empty())
+    {
+        const Json::Value* v = stack.back();
+        stack.pop_back();
+        if (v->isObject())
+        {
+            EXPECT_FALSE(v->isMember("hotkey"));
+            ++entries;
+            for (const std::string& k : v->getMemberNames()) { stack.push_back(&(*v)[k]); }
+        }
+        else if (v->isArray()) { for (const Json::Value& e : *v) { stack.push_back(&e); } }
+    }
+    EXPECT_GT(entries, 1u);   // the file really was walked
+}

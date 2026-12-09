@@ -384,7 +384,14 @@ GridDimensions HexWorldView::TargetDims() const
 {
     for (const HexWorldOfferSource& s : mDeps.sources)
     {
-        if (s.offer != nullptr) { return s.offer->Dimensions(); }
+        if (s.offer != nullptr)
+        {
+            // A sim with no world yet reports 0 x 0; HexTopology needs >= 1 x 1, so the view holds a 1 x 1 placeholder until it grows.
+            GridDimensions d = s.offer->Dimensions();
+            d.width  = (std::max)(d.width, 1);
+            d.height = (std::max)(d.height, 1);
+            return d;
+        }
     }
     return GridDimensions{ 1, 1 };
 }
