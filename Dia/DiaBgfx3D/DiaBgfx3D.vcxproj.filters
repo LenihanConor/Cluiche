@@ -36,6 +36,7 @@
     <ClInclude Include="PostProcessStack.h" />
     <ClInclude Include="MeshInstance.h" />
     <ClInclude Include="InstancedMeshRenderer.h" />
+    <ClInclude Include="MeshInstanceMath.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas3D.cpp">
@@ -70,6 +71,7 @@
     <ClCompile Include="ParticleParamLimits.cpp" />
     <ClCompile Include="PostProcessStack.cpp" />
     <ClCompile Include="InstancedMeshRenderer.cpp" />
+    <ClCompile Include="MeshInstanceMath.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">
