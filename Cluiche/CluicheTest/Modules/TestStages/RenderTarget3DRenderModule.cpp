@@ -8,6 +8,8 @@
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaBgfx3D/PostProcessStack.h>
+#include <DiaBgfx3D/MeshInstanceMath.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Core/Angle.h>
 #include <DiaMaths/Vector/Vector3D.h>
@@ -17,6 +19,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <algorithm>
@@ -161,6 +164,7 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
     mResult.heightfieldScene = (mPhase == Phase::Heightfield || mPhase == Phase::PostStack);
     mResult.heightfieldHorizon = (mPhase == Phase::Heightfield && mHfScene != 0) || (mPhase == Phase::PostStack && PostStackHorizon());
+    mResult.miScene = (mPhase == Phase::Instanced);
     Publish();
     if (mPhase == Phase::Sprites)
         DrawSprites();
@@ -168,6 +172,8 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         DrawHeightfield();
     if (mPhase == Phase::PostStack)
         DrawPostStack();
+    if (mPhase == Phase::Instanced)
+        DrawInstanced();
 
     auto failCheck = [this](const char* what)
     {
@@ -556,8 +562,47 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         {
             DIA_LOG_INFO("CluicheTest", "RenderTarget3D: bgfx.post_ms over %u frames: max %.4f mean %.4f (%ux%u, Debug CPU submit)",
                 mPsPostMsSamples, mPsPostMsMax, mPsPostMsSamples ? mPsPostMsSum / mPsPostMsSamples : 0.0, mStartW, mStartH);
-            FinishRun();
+            // Instanced Meshes scenes follow the post stack scenes (the plain scene target is read again).
+            if (!BeginInstanced())
+            {
+                failCheck("instanced meshes: GPU setup failed");
+                FinishRun();
+                return;
+            }
+            mPhase = Phase::Instanced;
+            mPhaseTicks = 0;
+            mMiScene = 0;
+            mMiStage = 0;
         }
+        return;
+    }
+    case Phase::Instanced:
+    {
+        const MiScene scene = static_cast<MiScene>(mMiScene);
+        if (mMiStage == 0)
+        {
+            if (mPhaseTicks == 1)
+                ConfigureInstancedScene(scene);
+            if (mPhaseTicks < kSettleTicks + 1)
+                return;
+            mReadBuf.assign(static_cast<size_t>(mStartW) * mStartH * 4u, 0);
+            mTicket = mTarget->ReadColour(mReadBuf.data(), mReadBuf.size());
+            if (mTicket == 0) { failCheck("instanced meshes: ReadColour returned 0"); FinishRun(); return; }
+            mMiStage = 1;
+            mPhaseTicks = 0;
+            return;
+        }
+        if (!mTarget->IsReadReady(mTicket))
+        {
+            if (mPhaseTicks > kReadTimeout) { failCheck("instanced meshes: read never became ready"); FinishRun(); }
+            return;
+        }
+        EvaluateInstancedScene(scene);
+        ++mMiScene;
+        mMiStage = 0;
+        mPhaseTicks = 0;
+        if (mMiScene >= static_cast<unsigned>(MiScene::Count))
+            FinishRun();
         return;
     }
     case Phase::Done:
@@ -579,6 +624,8 @@ void RenderTarget3DRenderModule::FinishRun()
     }
     mSprTopDown = false;
     mResult.heightfieldScene = false;   // Publish() below must not leave the sim on the heightfield camera
+    mResult.miScene = false;
+    mResult.miCube = false;
     WriteProbes();
     mResult.finished = true;
     DIA_LOG_INFO("CluicheTest",
@@ -1505,14 +1552,402 @@ void RenderTarget3DRenderModule::WriteProbes() const
                "  \"post\": {\"a_samples\": %u, \"a_max_delta\": %u, \"b_flat_samples\": %u, \"b_ink_flat\": %u, \"b_ink_total\": %u, "
                "\"c_band_samples\": %u, \"c_ink_band\": %u, "
                "\"f_identity_samples\": %u, \"f_identity_max_delta\": %u, \"f_pass_calls\": %u, \"f_pass_valid\": %u, \"f_stack_enabled\": %u, "
-               "\"g_pass_calls\": %u, \"g_stack_enabled\": %u, \"post_ms_samples\": %u, \"post_ms_max\": %.4f, \"post_ms_mean\": %.4f}\n}\n",
+               "\"g_pass_calls\": %u, \"g_stack_enabled\": %u, \"post_ms_samples\": %u, \"post_ms_max\": %.4f, \"post_ms_mean\": %.4f}",
         mHfChunks, mHfDrawn, mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff,
         mHfInteriorPairs, mHfInteriorMaxDiff, mHfHorizonY, mHfSkirtEdgeY, mHfHorizonProbes[0], mHfHorizonClear[0],
         mHfHorizonProbes[1], mHfHorizonClear[1],
         mPsIdentitySamples, mPsIdentityMaxDelta, mPsFlatSamples, mPsInkFlat, mPsInkTotal, mPsBandSamples, mPsInkBand,
         mPsIdentityFSamples, mPsIdentityFMaxDelta, mPsPassCallsF, mPsPassValidF, mPsStackEnabledF,
         mPsPassCallsG, mPsStackEnabledG, mPsPostMsSamples, mPsPostMsMax, mPsPostMsSamples ? mPsPostMsSum / mPsPostMsSamples : 0.0);
+    // Instanced Meshes (Feature G). Indices: calls / instances / gauge values per MiScene; box = measured L R T B, expected L R T B.
+    auto sc = [](MiScene m) { return static_cast<unsigned>(m); };
+    fprintf(f, ",\n  \"instanced\": {\"p1_calls\": %u, \"p1_instances\": %u, \"many_calls\": %u, \"many_instances\": %u, "
+               "\"many_gauge_instances\": %u, \"many_gauge_draws\": %u, \"hidden_calls\": %u, \"hidden_instances\": %u, "
+               "\"front_calls\": %u, \"front_instances\": %u, \"unknown_calls\": %u, \"unknown_instances\": %u, \"unknown_covered\": %u, "
+               "\"p1_covered\": %u, \"p1_mismatch\": %u, \"p1_max_delta\": %u, "
+               "\"moved_covered\": %u, \"moved_mismatch\": %u, \"moved_max_delta\": %u, "
+               "\"p2_covered\": %u, \"p2_mismatch\": %u, \"p2_max_delta\": %u, "
+               "\"y90_covered\": %u, \"y90_mismatch\": %u, \"y90_max_delta\": %u, "
+               "\"layer_hidden_diff\": %u, \"layer_front_diff\": %u, "
+               "\"many_centres\": %u, \"many_covered\": %u, \"many_gaps\": %u, \"many_gaps_clear\": %u",
+        mMiCalls[sc(MiScene::P1Inst)], mMiInstancesDrawn[sc(MiScene::P1Inst)], mMiCalls[sc(MiScene::Many)], mMiInstancesDrawn[sc(MiScene::Many)],
+        mMiGaugeInstances[sc(MiScene::Many)], mMiGaugeDrawCalls[sc(MiScene::Many)], mMiCalls[sc(MiScene::LayerHidden)], mMiInstancesDrawn[sc(MiScene::LayerHidden)],
+        mMiCalls[sc(MiScene::LayerFront)], mMiInstancesDrawn[sc(MiScene::LayerFront)], mMiCalls[sc(MiScene::LayerUnknown)], mMiInstancesDrawn[sc(MiScene::LayerUnknown)],
+        mMiUnknownCovered, mMiCovered[0], mMiMismatch[0], mMiMaxDelta[0], mMiCovered[1], mMiMismatch[1], mMiMaxDelta[1],
+        mMiCovered[2], mMiMismatch[2], mMiMaxDelta[2], mMiCovered[3], mMiMismatch[3], mMiMaxDelta[3],
+        mMiDiffPixels[0], mMiDiffPixels[1], mMiManyCentres, mMiManyCovered, mMiManyGaps, mMiManyGapsClear);
+    const char* const boxNames[4] = { "box_p1", "box_y0", "box_y45", "box_y90" };
+    for (int b = 0; b < 4; ++b)
+        fprintf(f, ", \"%s\": [%d, %d, %d, %d, %d, %d, %d, %d]", boxNames[b], mMiBox[b][0], mMiBox[b][1], mMiBox[b][2], mMiBox[b][3],
+            mMiBox[b][4], mMiBox[b][5], mMiBox[b][6], mMiBox[b][7]);
+    fprintf(f, "}\n}\n");
     fclose(f);
+}
+
+// ---- Instanced Meshes (Feature G) ----
+
+namespace {
+    // The stage's cube (P1) and an off-centre rotated one (P2): reference draw (sim, Matrix44) vs instance (shader maths).
+    constexpr float    kMiP1X = 0.0f, kMiP1Y = 0.0f, kMiP1Scale = 2.0f, kMiP1Yaw = 0.0f;
+    constexpr float    kMiP2X = 0.9f, kMiP2Y = -0.6f, kMiP2Scale = 1.3f, kMiP2Yaw = 0.6f;
+    constexpr float    kMiMovedDx = 0.5f;                // negative control: the instance moved by this much must NOT match the reference
+    constexpr float    kMiYawScale = 1.0f, kMiEighthTurn = 0.78539816f, kMiQuarterTurn = 1.57079633f;
+    constexpr int      kMiCoverTol = 6;                  // a pixel further than this from the clear colour is covered
+    constexpr int      kMiDiffTol = 8;                   // two covered pixels further apart than this count as different
+    constexpr int      kMiEdgeMargin = 3;                // instance centres closer to the image edge are not probed
+    // Tint / variant scene: five instances on a row, front-face centres probed.
+    constexpr float    kMiTintScale = 0.8f;
+    // base, red tint, variant 1, variant 2 x tint, out-of-range variant. All beyond |x| = 1.3: the screen centre region is darker (the
+    // shadow map's cube footprint, for the normal draw too), which would skew the ratios against the base instance.
+    constexpr float    kMiTintX[5] = { -1.8f, -3.6f, 3.0f, 4.2f, 1.8f };
+    constexpr uint32_t kMiVariantTable[3] = { Rgb(255, 255, 255), Rgb(0, 255, 0), Rgb(255, 128, 0) };   // entry 0 is never used (variant 0 = base)
+    constexpr uint32_t kMiTintRed = Rgb(255, 0, 0), kMiTintHalfRed = Rgb(128, 255, 255), kMiWhite = Rgb(255, 255, 255);
+    constexpr uint16_t kMiVariantOutOfRange = 7;         // the table has 3 entries
+    // Many instances: one draw, 1200 instances on a grid (tight enough that every centre is on screen).
+    constexpr uint32_t kMiManyCols = 50, kMiManyRows = 24;
+    constexpr float    kMiManySpacing = 0.2f, kMiManyScale = 0.12f;
+    constexpr uint32_t kMiManyGapCols[3] = { 23, 24, 25 };   // gaps between column c and c+1 near the centre (no side faces in the way)
+    constexpr uint32_t kMiManyGapRows[4] = { 3, 11, 12, 20 };
+    // Layer scenes: a small instance behind / in front of the P1 cube.
+    constexpr float    kMiLayerScale = 0.5f, kMiBehindZ = 3.0f, kMiFrontZ = -2.5f;
+    constexpr float    kMiFrontX = 1.0f;                // the in-front instance sits beside the cube's centre so it also overlaps clear pixels
+    constexpr const char* kMiUnknownLayer = "no_such_layer";
+
+    Dia::Bgfx3D::MeshInstance MakeMi(float x, float y, float z, float scale, float yaw, uint32_t tint, uint16_t variant)
+    {
+        Dia::Bgfx3D::MeshInstance i = {};
+        i.x = x; i.y = y; i.z = z; i.scale = scale; i.yaw = yaw; i.tint = tint; i.variant = variant;
+        return i;
+    }
+
+    struct MiCompare { uint32_t covered = 0, mismatch = 0, maxDelta = 0, diffPixels = 0; };
+
+    // covered = pixels covered in either image; mismatch = covered in one only; maxDelta = the largest channel delta over
+    // pixels covered in both; diffPixels = pixels (covered in either) whose largest channel delta exceeds kMiDiffTol.
+    MiCompare MiComparePixels(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b, const uint8_t clearA[3], const uint8_t clearB[3])
+    {
+        MiCompare c;
+        const size_t n = (std::min)(a.size(), b.size()) / 4u;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const uint8_t* pa = &a[i * 4u];
+            const uint8_t* pb = &b[i * 4u];
+            const bool ca = std::abs(int(pa[0]) - clearA[0]) > kMiCoverTol || std::abs(int(pa[1]) - clearA[1]) > kMiCoverTol || std::abs(int(pa[2]) - clearA[2]) > kMiCoverTol;
+            const bool cb = std::abs(int(pb[0]) - clearB[0]) > kMiCoverTol || std::abs(int(pb[1]) - clearB[1]) > kMiCoverTol || std::abs(int(pb[2]) - clearB[2]) > kMiCoverTol;
+            if (!ca && !cb)
+                continue;
+            ++c.covered;
+            int d = 0;
+            for (int k = 0; k < 3; ++k)
+                d = (std::max)(d, std::abs(int(pa[k]) - int(pb[k])));
+            if (ca != cb)
+                ++c.mismatch;
+            else
+                c.maxDelta = (std::max)(c.maxDelta, static_cast<uint32_t>(d));
+            if (d > kMiDiffTol)
+                ++c.diffPixels;
+        }
+        return c;
+    }
+
+    // Bounding box (L, R, T, B pixels, inclusive) of the pixels further than kMiCoverTol from the clear colour; -1 x4 when none.
+    void MiMeasureBox(const std::vector<uint8_t>& buf, int w, int h, const uint8_t clear[3], int out[4])
+    {
+        int l = INT_MAX, r = -1, t = INT_MAX, b = -1;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+            {
+                const uint8_t* p = &buf[(static_cast<size_t>(y) * w + x) * 4u];
+                if (std::abs(int(p[0]) - clear[0]) > kMiCoverTol || std::abs(int(p[1]) - clear[1]) > kMiCoverTol || std::abs(int(p[2]) - clear[2]) > kMiCoverTol)
+                {
+                    l = (std::min)(l, x); r = (std::max)(r, x); t = (std::min)(t, y); b = (std::max)(b, y);
+                }
+            }
+        out[0] = r < 0 ? -1 : l; out[1] = r; out[2] = r < 0 ? -1 : t; out[3] = b;
+    }
+
+    // Expected silhouette box of the unit cube under the instance transform: the hull of its 8 projected corners.
+    void MiExpectedBox(const Dia::Graphics3D::Camera3D& cam, const Dia::Bgfx3D::MeshInstance& inst, float w, float h, int out[4])
+    {
+        float minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f;
+        for (int c = 0; c < 8; ++c)
+        {
+            float p[3];
+            Dia::Bgfx3D::InstanceTransformPoint(inst, (c & 1) ? 0.5f : -0.5f, (c & 2) ? 0.5f : -0.5f, (c & 4) ? 0.5f : -0.5f, p);
+            float sx = 0.0f, sy = 0.0f;
+            ProjectToScreen(cam, p[0], p[1], p[2], w, h, sx, sy);
+            minX = (std::min)(minX, sx); maxX = (std::max)(maxX, sx); minY = (std::min)(minY, sy); maxY = (std::max)(maxY, sy);
+        }
+        out[0] = static_cast<int>(std::floor(minX)); out[1] = static_cast<int>(std::ceil(maxX));
+        out[2] = static_cast<int>(std::floor(minY)); out[3] = static_cast<int>(std::ceil(maxY));
+    }
+}
+
+bool RenderTarget3DRenderModule::BeginInstanced()
+{
+    if (!mCanvas3D->InitInstancedMeshRenderer(mMi))
+        return false;
+    // AC 8: bgfx.mesh_instances_drawn / bgfx.mesh_instance_draws, injected like the sprite gauges (the stage is the app-side registration point).
+    auto& reg = Dia::Observation::Metric::MetricRegistry::Instance();
+    mMiGaugeDrawn = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.mesh_instances_drawn"));
+    mMiGaugeDraws = reg.RegisterGauge(Dia::Core::StringCRC("bgfx.mesh_instance_draws"));
+    mMi.SetMetrics(mMiGaugeDrawn, mMiGaugeDraws);
+    mCanvas3D->GetRenderPipeline().SetDefault();   // layer names -> views as the mesh pass expects (drops the post stack file)
+    mMiReady = true;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D: instanced mesh renderer ready");
+    return true;
+}
+
+void RenderTarget3DRenderModule::DrawInstanced()
+{
+    if (!mMiReady)
+        return;
+    // Same camera as the sim's cube scene, and the lighting Canvas3D built for the previous frame's mesh pass
+    // (identical to this frame's while the sim's frame data is steady, which the settle ticks guarantee).
+    const Dia::Graphics3D::Camera3D camera = MakeCubeSceneCamera(static_cast<float>(mStartW) / static_cast<float>(mStartH));
+    mMi.Draw(camera, mCanvas3D->GetRenderPipeline(), mCanvas3D->GetLastMeshLighting());
+    mMiLastDraws = mMi.LastDrawCalls();
+    mMiLastInstances = mMi.LastInstancesDrawn();
+}
+
+void RenderTarget3DRenderModule::SetMiSim(bool cube, float x, float y, float scale, float yaw)
+{
+    mResult.miCube = cube;
+    mResult.miX = x; mResult.miY = y; mResult.miScale = scale; mResult.miYaw = yaw;
+}
+
+void RenderTarget3DRenderModule::SetMiInstances(const Dia::Bgfx3D::MeshInstance* inst, uint32_t count)
+{
+    if (!mMi.SetStaticInstances(Dia::Core::StringCRC("unit_cube"), inst, count))
+    {
+        DIA_LOG_ERROR("CluicheTest", "RenderTarget3D FAIL: instanced SetStaticInstances rejected %u instances", count);
+        mResult.failed = true;
+    }
+}
+
+void RenderTarget3DRenderModule::ConfigureInstancedScene(MiScene s)
+{
+    using namespace Dia::Bgfx3D;
+    const Dia::Core::StringCRC cube("unit_cube");
+    mMi.SetVariantColours(nullptr, 0);
+    mMi.SetMeshBinding(cube, Dia::Core::StringCRC("default_3d"), Dia::Core::StringCRC("opaque"));
+    auto one = [&](float x, float y, float z, float scale, float yaw)
+    {
+        const MeshInstance i = MakeMi(x, y, z, scale, yaw, kMiWhite, 0);
+        SetMiInstances(&i, 1);
+    };
+    switch (s)
+    {
+    case MiScene::P1Ref:    SetMiSim(true, kMiP1X, kMiP1Y, kMiP1Scale, kMiP1Yaw);  SetMiInstances(nullptr, 0); break;
+    case MiScene::P1Inst:   SetMiSim(false, 0, 0, 2, 0);                            one(kMiP1X, kMiP1Y, 0.0f, kMiP1Scale, kMiP1Yaw); break;
+    case MiScene::P1Moved:  SetMiSim(false, 0, 0, 2, 0);                            one(kMiP1X + kMiMovedDx, kMiP1Y, 0.0f, kMiP1Scale, kMiP1Yaw); break;
+    case MiScene::P2Ref:    SetMiSim(true, kMiP2X, kMiP2Y, kMiP2Scale, kMiP2Yaw);  SetMiInstances(nullptr, 0); break;
+    case MiScene::P2Inst:   SetMiSim(false, 0, 0, 2, 0);                            one(kMiP2X, kMiP2Y, 0.0f, kMiP2Scale, kMiP2Yaw); break;
+    case MiScene::Y0:       SetMiSim(false, 0, 0, 2, 0);                            one(0.0f, 0.0f, 0.0f, kMiYawScale, 0.0f); break;
+    case MiScene::Y45:      SetMiSim(false, 0, 0, 2, 0);                            one(0.0f, 0.0f, 0.0f, kMiYawScale, kMiEighthTurn); break;
+    case MiScene::Y90:      SetMiSim(false, 0, 0, 2, 0);                            one(0.0f, 0.0f, 0.0f, kMiYawScale, kMiQuarterTurn); break;
+    case MiScene::Tint:
+    {
+        SetMiSim(false, 0, 0, 2, 0);
+        mMi.SetVariantColours(kMiVariantTable, 3);
+        const MeshInstance inst[5] = {
+            MakeMi(kMiTintX[0], 0.0f, 0.0f, kMiTintScale, 0.0f, kMiWhite, 0),                    // base material
+            MakeMi(kMiTintX[1], 0.0f, 0.0f, kMiTintScale, 0.0f, kMiTintRed, 0),                  // tint (255,0,0)
+            MakeMi(kMiTintX[2], 0.0f, 0.0f, kMiTintScale, 0.0f, kMiWhite, 1),                    // variant 1 = green
+            MakeMi(kMiTintX[3], 0.0f, 0.0f, kMiTintScale, 0.0f, kMiTintHalfRed, 2),              // variant 2 (255,128,0) x tint (128,255,255)
+            MakeMi(kMiTintX[4], 0.0f, 0.0f, kMiTintScale, 0.0f, kMiWhite, kMiVariantOutOfRange), // out of range: draws like variant 0
+        };
+        SetMiInstances(inst, 5);
+        break;
+    }
+    case MiScene::Many:
+    {
+        SetMiSim(false, 0, 0, 2, 0);
+        std::vector<MeshInstance> grid;
+        grid.reserve(kMiManyCols * kMiManyRows);
+        for (uint32_t r = 0; r < kMiManyRows; ++r)
+            for (uint32_t c = 0; c < kMiManyCols; ++c)
+                grid.push_back(MakeMi((static_cast<float>(c) - (kMiManyCols - 1) * 0.5f) * kMiManySpacing,
+                                      (static_cast<float>(r) - (kMiManyRows - 1) * 0.5f) * kMiManySpacing, 0.0f, kMiManyScale, 0.0f, kMiWhite, 0));
+        SetMiInstances(grid.data(), static_cast<uint32_t>(grid.size()));
+        break;
+    }
+    case MiScene::LayerHidden: SetMiSim(true, kMiP1X, kMiP1Y, kMiP1Scale, kMiP1Yaw); one(0.0f, 0.0f, kMiBehindZ, kMiLayerScale, 0.0f); break;
+    case MiScene::LayerFront:  SetMiSim(true, kMiP1X, kMiP1Y, kMiP1Scale, kMiP1Yaw); one(kMiFrontX, 0.0f, kMiFrontZ, kMiLayerScale, 0.0f); break;
+    case MiScene::LayerUnknown:
+        SetMiSim(false, 0, 0, 2, 0);
+        mMi.SetMeshBinding(cube, Dia::Core::StringCRC("default_3d"), Dia::Core::StringCRC(kMiUnknownLayer));
+        one(kMiP1X, kMiP1Y, 0.0f, kMiP1Scale, kMiP1Yaw);   // would cover the centre of the image if it drew
+        break;
+    default:
+        break;
+    }
+}
+
+void RenderTarget3DRenderModule::EvaluateInstancedScene(MiScene s)
+{
+    using namespace Dia::Bgfx3D;
+    const int W = mStartW, H = mStartH;
+    const float w = static_cast<float>(W), h = static_cast<float>(H);
+    const Dia::Graphics3D::Camera3D cam = MakeCubeSceneCamera(w / h);
+    const unsigned si = static_cast<unsigned>(s);
+    const Rgba clear = Pixel(mReadBuf, W - kClearProbeDx, H / 2);
+    const uint8_t cl[3] = { clear.r, clear.g, clear.b };
+    auto fail = [this](const char* what)
+    {
+        DIA_LOG_ERROR("CluicheTest", "RenderTarget3D FAIL: %s", what);
+        mResult.failed = true;
+    };
+    auto project = [&](float x, float y, float z, int& px, int& py)
+    {
+        float sx = 0.0f, sy = 0.0f;
+        ProjectToScreen(cam, x, y, z, w, h, sx, sy);
+        px = static_cast<int>(sx + 0.5f);
+        py = static_cast<int>(sy + 0.5f);
+    };
+    auto isClear = [&](const Rgba& p) { return Near(p, clear, kMiCoverTol); };
+
+    mMiCalls[si] = mMiLastDraws;
+    mMiInstancesDrawn[si] = mMiLastInstances;
+    mMiGaugeInstances[si] = mMiGaugeDrawn ? static_cast<uint32_t>(mMiGaugeDrawn->Value() + 0.5) : 0xFFFFFFFFu;
+    mMiGaugeDrawCalls[si] = mMiGaugeDraws ? static_cast<uint32_t>(mMiGaugeDraws->Value() + 0.5) : 0xFFFFFFFFu;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced scene %u: draws=%u instances=%u gauges(drawn=%u, draws=%u) clear(%u,%u,%u)",
+        si, mMiLastDraws, mMiLastInstances, mMiGaugeInstances[si], mMiGaugeDrawCalls[si], clear.r, clear.g, clear.b);
+
+    auto parity = [&](const std::vector<uint8_t>& ref, unsigned slot, const char* tag)
+    {
+        const uint8_t rc[3] = { mMiRefClear.r, mMiRefClear.g, mMiRefClear.b };
+        const MiCompare c = MiComparePixels(ref, mReadBuf, rc, cl);
+        mMiCovered[slot] = c.covered; mMiMismatch[slot] = c.mismatch; mMiMaxDelta[slot] = c.maxDelta;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced %s vs reference: covered=%u mismatch=%u maxDelta=%u", tag, c.covered, c.mismatch, c.maxDelta);
+        return c;
+    };
+    auto box = [&](unsigned slot, const MeshInstance& inst, const char* tag)
+    {
+        int meas[4], expct[4];
+        MiMeasureBox(mReadBuf, W, H, cl, meas);
+        MiExpectedBox(cam, inst, w, h, expct);
+        for (int k = 0; k < 4; ++k) { mMiBox[slot][k] = meas[k]; mMiBox[slot][4 + k] = expct[k]; }
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced %s box measured L%d R%d T%d B%d expected L%d R%d T%d B%d", tag,
+            meas[0], meas[1], meas[2], meas[3], expct[0], expct[1], expct[2], expct[3]);
+    };
+
+    switch (s)
+    {
+    case MiScene::P1Ref:
+        mMiRef1 = mReadBuf;
+        mMiRefClear = clear;
+        AddProbeFrom(mReadBuf, "mi_ref_centre", W / 2, H / 2);
+        AddProbeFrom(mReadBuf, "mi_clear", W - kClearProbeDx, H / 2);
+        break;
+    case MiScene::P1Inst:
+    {
+        const MiCompare c = parity(mMiRef1, 0, "P1");
+        box(0, MakeMi(kMiP1X, kMiP1Y, 0.0f, kMiP1Scale, kMiP1Yaw, kMiWhite, 0), "P1");
+        if (mMiLastDraws != 1 || mMiLastInstances != 1) fail("instanced P1: expected one draw of one instance");
+        if (c.maxDelta > 2) fail("instanced P1: lit pixels differ from the normal draw by more than 2/255");
+        break;
+    }
+    case MiScene::P1Moved:
+        parity(mMiRef1, 1, "P1 moved (negative control)");
+        break;
+    case MiScene::P2Ref:
+        mMiRef2 = mReadBuf;
+        break;
+    case MiScene::P2Inst:
+    {
+        const MiCompare c = parity(mMiRef2, 2, "P2");
+        if (c.maxDelta > 2) fail("instanced P2: lit pixels differ from the normal draw by more than 2/255");
+        break;
+    }
+    case MiScene::Y0:
+        mMiY0 = mReadBuf;
+        box(1, MakeMi(0.0f, 0.0f, 0.0f, kMiYawScale, 0.0f, kMiWhite, 0), "yaw 0");
+        break;
+    case MiScene::Y45:
+        box(2, MakeMi(0.0f, 0.0f, 0.0f, kMiYawScale, kMiEighthTurn, kMiWhite, 0), "yaw 45");
+        break;
+    case MiScene::Y90:
+    {
+        box(3, MakeMi(0.0f, 0.0f, 0.0f, kMiYawScale, kMiQuarterTurn, kMiWhite, 0), "yaw 90");
+        const uint8_t rc[3] = { cl[0], cl[1], cl[2] };
+        const MiCompare c = MiComparePixels(mMiY0, mReadBuf, rc, cl);   // a quarter turn of a cube is the same cube
+        mMiCovered[3] = c.covered; mMiMismatch[3] = c.mismatch; mMiMaxDelta[3] = c.maxDelta;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced yaw 90 vs yaw 0: covered=%u mismatch=%u maxDelta=%u", c.covered, c.mismatch, c.maxDelta);
+        break;
+    }
+    case MiScene::Tint:
+    {
+        static const char* const names[5] = { "mi_tint_base", "mi_tint_red", "mi_var1_green", "mi_var2_x_tint", "mi_var_oor" };
+        for (int i = 0; i < 5; ++i)
+        {
+            int px, py;
+            project(kMiTintX[i], 0.0f, -kMiTintScale * 0.5f, px, py);
+            AddProbeFrom(mReadBuf, names[i], px, py);
+        }
+        break;
+    }
+    case MiScene::Many:
+    {
+        mMiManyCentres = mMiManyCovered = mMiManyGaps = mMiManyGapsClear = 0;
+        for (uint32_t r = 0; r < kMiManyRows; ++r)
+            for (uint32_t c = 0; c < kMiManyCols; ++c)
+            {
+                int px, py;
+                project((static_cast<float>(c) - (kMiManyCols - 1) * 0.5f) * kMiManySpacing,
+                        (static_cast<float>(r) - (kMiManyRows - 1) * 0.5f) * kMiManySpacing, -kMiManyScale * 0.5f, px, py);
+                if (px < kMiEdgeMargin || py < kMiEdgeMargin || px >= W - kMiEdgeMargin || py >= H - kMiEdgeMargin)
+                    continue;
+                ++mMiManyCentres;
+                if (!isClear(Pixel(mReadBuf, px, py)))
+                    ++mMiManyCovered;
+            }
+        for (uint32_t gc : kMiManyGapCols)
+            for (uint32_t gr : kMiManyGapRows)
+            {
+                int px, py;
+                project((static_cast<float>(gc) + 0.5f - (kMiManyCols - 1) * 0.5f) * kMiManySpacing,
+                        (static_cast<float>(gr) - (kMiManyRows - 1) * 0.5f) * kMiManySpacing, -kMiManyScale * 0.5f, px, py);
+                ++mMiManyGaps;
+                if (isClear(Pixel(mReadBuf, px, py)))
+                    ++mMiManyGapsClear;
+            }
+        if (mMiLastDraws != 1) fail("instanced many: expected one draw call");
+        if (mMiLastInstances != kMiManyCols * kMiManyRows) fail("instanced many: instance count wrong");
+        if (mMiManyCovered != mMiManyCentres) fail("instanced many: an instance centre is not drawn");
+        break;
+    }
+    case MiScene::LayerHidden:
+    {
+        const uint8_t rc[3] = { mMiRefClear.r, mMiRefClear.g, mMiRefClear.b };
+        mMiDiffPixels[0] = MiComparePixels(mMiRef1, mReadBuf, rc, cl).diffPixels;
+        AddProbeFrom(mReadBuf, "mi_layer_hidden", W / 2, H / 2);
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced hidden-behind-cube vs cube alone: %u differing pixels", mMiDiffPixels[0]);
+        if (mMiDiffPixels[0] != 0) fail("instanced layer: an instance behind the cube is visible (no depth test against the opaque view)");
+        break;
+    }
+    case MiScene::LayerFront:
+    {
+        const uint8_t rc[3] = { mMiRefClear.r, mMiRefClear.g, mMiRefClear.b };
+        mMiDiffPixels[1] = MiComparePixels(mMiRef1, mReadBuf, rc, cl).diffPixels;
+        AddProbeFrom(mReadBuf, "mi_layer_front", W / 2, H / 2);
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced in-front-of-cube vs cube alone: %u differing pixels", mMiDiffPixels[1]);
+        break;
+    }
+    case MiScene::LayerUnknown:
+    {
+        uint32_t covered = 0;
+        for (size_t i = 0; i + 3 < mReadBuf.size(); i += 4)
+            if (std::abs(int(mReadBuf[i]) - cl[0]) > kMiCoverTol || std::abs(int(mReadBuf[i + 1]) - cl[1]) > kMiCoverTol || std::abs(int(mReadBuf[i + 2]) - cl[2]) > kMiCoverTol)
+                ++covered;
+        mMiUnknownCovered = covered;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D instanced unknown layer: covered pixels %u", covered);
+        if (mMiLastDraws != 0 || mMiLastInstances != 0) fail("instanced unknown layer: expected no draw");
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 void RenderTarget3DRenderModule::Teardown()
@@ -1520,6 +1955,8 @@ void RenderTarget3DRenderModule::Teardown()
     mSpritesReady = false;
     mHfReady = false;
     mPsReady = false;
+    mMiReady = false;
+    mMi.Shutdown();
     mPostStack.RemovePass(&mPsPass);
     mPostStack.Shutdown();
     if (mCanvas3D)

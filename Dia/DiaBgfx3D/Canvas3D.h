@@ -8,6 +8,7 @@
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaBgfx3D/PostPassRunner.h>
 #include <DiaBgfx3D/RenderPipelineReloader.h>
+#include <DiaBgfx3D/MeshPassLighting.h>
 #include <DiaObservation/Health/HealthReporterBase.h>
 
 namespace Dia { namespace Graphics3D { class FrameData3D; } }
@@ -60,6 +61,13 @@ namespace Dia
 
             MaterialRegistry* GetMaterialRegistry();
             MeshGpuCache*     GetMeshGpuCache();
+
+            // The lighting the most recent ProcessFrame gave the mesh pass (all zero before the first frame).
+            // Render thread. Lets an application draw an InstancedMeshRenderer with exactly the lights, ambient
+            // and camera position the normal mesh draws of the same frame use. A caller that draws before
+            // ProcessFrame in a tick sees the previous frame's value, which equals the current one while the
+            // frame data is steady.
+            const MeshPassLighting& GetLastMeshLighting() const { return mLastMeshLighting; }
 
             void SetMeshHandler(Dia::Mesh3D::Mesh3DAssetHandler* handler);
 
@@ -164,6 +172,7 @@ namespace Dia
             Dia::Observation::Metric::Gauge* mMetricPipelinePasses = nullptr;
             uint32_t mDynTexUpdatesThisFrame = 0;
             uint32_t mPipelinePassesThisFrame = 0;
+            MeshPassLighting mLastMeshLighting{};
             bool mWarnedUnusableSceneTarget = false;
             bool mWarnedIncompleteViewOrder = false;
 

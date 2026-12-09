@@ -32,6 +32,13 @@ wrote to RenderTarget3D_probes.json:
           pixel on or beside a border) and the colour step across a border is no larger than across a mid-chunk line
     AC5   horizon camera 70 degrees from vertical, skirt on: no clear-colour pixel below the skirt's far edge; the same
           view with the skirt off shows clear pixels there (negative control, so the check can fail)
+  Feature G, Instanced Meshes on the GPU path (after the post stack scenes; the cube mesh drawn by InstancedMeshRenderer::Draw into the
+  scene target with the lighting Canvas3D built for the frame, compared with the normal MeshRenderer draw of the sim half):
+    AC2   1200 instances of one mesh are one draw call; the bgfx.mesh_instances_drawn / bgfx.mesh_instance_draws gauges (AC8) carry it
+    AC3   an instance renders at its position, scale and yaw: silhouette box vs the projected corners; same pixels as the normal draw
+    AC4   tint multiplies the material colour; a variant in range recolours (table x tint); an out-of-range variant draws like variant 0
+    AC5   lit pixels of an instance match the normal draw of the same transform and light within 2/255 (two transforms)
+    AC7   bound to opaque it depth-tests against the cube (hidden behind it, visible in front); an unknown layer draws nothing
   golden  centre crop of the present-on capture vs Cluiche/Assets/CluicheTest/captures/reference/RenderTarget3D_golden.png
           (record with `dia capture bless RenderTarget3D_golden` after viewing the run capture)
 """
@@ -530,3 +537,87 @@ def test_post_stack_reports_bgfx_post_ms(dia_client, request):
     assert ps["post_ms_samples"] >= 50, ps
     assert ps["post_ms_max"] > 0.0, ps
     assert ps["post_ms_mean"] > 0.0, ps
+
+
+# ---- Feature G: Instanced Meshes (probes "instanced" + sprite_probes mi_*) ----
+# Constants the stage holds too (RenderTarget3DRenderModule.cpp, kMi*).
+_MI_MANY = 50 * 24          # kMiManyCols * kMiManyRows
+
+
+def _mi(probes):
+    assert "instanced" in probes, "instanced-mesh numbers missing (the Instanced phase did not run?)"
+    return probes["instanced"]
+
+
+def _width(box):
+    return box[1] - box[0]
+
+
+def _height(box):
+    return box[3] - box[2]
+
+
+def test_instanced_matches_the_normal_draw_within_two_levels(dia_client, request):
+    """AC3 + AC5: one instance at the cube's transform (and at an off-centre rotated one) gives the same pixels as the
+    normal MeshRenderer draw of the sim half: same silhouette, lit values within 2/255 per channel. Negative control:
+    the same instance moved by half a unit does not match."""
+    m = _mi(_setup(dia_client, request))
+    assert m["p1_calls"] == 1 and m["p1_instances"] == 1, m
+    for tag in ("p1", "p2"):
+        assert m[f"{tag}_covered"] > 5000, m                                              # a real image, not two empty ones
+        assert m[f"{tag}_max_delta"] <= 2, m
+        assert m[f"{tag}_mismatch"] <= max(8, m[f"{tag}_covered"] * 0.002), m
+    assert m["moved_mismatch"] > 0.05 * m["moved_covered"], m                             # the check can fail
+
+
+def test_instanced_position_scale_and_yaw(dia_client, request):
+    """AC3: the silhouette of an instance is the hull of the projected corners of the cube under T * Ry * S. A yaw of
+    45 degrees widens it (negative control); a quarter turn of a cube is the same image; scale 2 is wider than scale 1."""
+    m = _mi(_setup(dia_client, request))
+    for name in ("box_p1", "box_y0", "box_y45", "box_y90"):
+        meas, exp = m[name][:4], m[name][4:]
+        assert meas[0] >= 0, (name, m[name])
+        assert all(abs(a - b) <= 3 for a, b in zip(meas, exp)), (name, m[name])
+    assert abs(_width(m["box_y45"][4:]) - _width(m["box_y0"][4:])) >= 20, m   # the expectation separates yaw 0 from 45
+    assert _width(m["box_y45"][:4]) >= _width(m["box_y0"][:4]) + 20, m        # and so does the picture
+    assert abs(_width(m["box_y90"][:4]) - _width(m["box_y0"][:4])) <= 2, m
+    assert m["y90_max_delta"] <= 2 and m["y90_mismatch"] <= 8, m
+    assert _width(m["box_p1"][:4]) > 1.8 * _width(m["box_y0"][:4]), m          # scale 2 vs scale 1
+    assert _height(m["box_p1"][:4]) > 1.8 * _height(m["box_y0"][:4]), m
+
+
+def test_instanced_tint_and_variant_colours(dia_client, request):
+    """AC4: tint multiplies the material colour, a variant in range recolours (table x tint), an out-of-range variant
+    draws like variant 0."""
+    p = _setup(dia_client, request)
+    base, red, v1 = _sp(p, "mi_tint_base"), _sp(p, "mi_tint_red"), _sp(p, "mi_var1_green")
+    v2t, oor = _sp(p, "mi_var2_x_tint"), _sp(p, "mi_var_oor")
+    assert min(base) > 60, base                                                  # lit and unsaturated: the ratios below mean something
+    assert abs(red[0] - base[0]) <= 8 and red[1] <= 20 and red[2] <= 20, (red, base)         # tint (255,0,0)
+    assert abs(v1[1] - base[1]) <= 8 and v1[0] <= 20 and v1[2] <= 20, (v1, base)             # variant 1 = (0,255,0)
+    assert abs(v2t[0] - 0.5 * base[0]) <= 14 and abs(v2t[1] - 0.5 * base[1]) <= 14 and v2t[2] <= 20, (v2t, base)   # (255,128,0) x (128,255,255)
+    assert _close(oor, base, 4), (oor, base)                                     # out of range = variant 0
+    assert not _close(oor, v1, 30), (oor, v1)                                    # and not variant 1: the check can fail
+
+
+def test_instanced_many_is_one_draw_and_reports_gauges(dia_client, request):
+    """AC2 + AC8: 1200 instances on a grid are one draw call; every instance is on screen, gaps between them are clear;
+    the gauges bgfx.mesh_instances_drawn / bgfx.mesh_instance_draws hold the last Draw's counters."""
+    m = _mi(_setup(dia_client, request))
+    assert m["many_calls"] == 1 and m["many_instances"] == _MI_MANY, m
+    assert m["many_gauge_instances"] == _MI_MANY and m["many_gauge_draws"] == 1, m
+    assert m["many_centres"] >= 1000, m
+    assert m["many_covered"] == m["many_centres"], m
+    assert m["many_gaps"] >= 8 and m["many_gaps_clear"] == m["many_gaps"], m       # the coverage check can fail
+
+
+def test_instanced_layer_depth_test_and_unknown_layer(dia_client, request):
+    """AC7: bound to opaque the instance depth-tests against the cube (hidden behind it, drawn in front of it); an
+    unknown layer draws nothing (counters 0, image empty) and does not crash."""
+    m = _mi(_setup(dia_client, request))
+    assert m["hidden_calls"] == 1 and m["hidden_instances"] == 1, m
+    assert m["layer_hidden_diff"] == 0, m                       # identical to the cube alone
+    assert m["front_calls"] == 1 and m["front_instances"] == 1, m
+    assert m["layer_front_diff"] > 2000, m                      # negative control: the same instance in front shows
+    assert m["unknown_calls"] == 0 and m["unknown_instances"] == 0, m
+    assert m["unknown_covered"] == 0, m

@@ -32,7 +32,27 @@ struct RenderTarget3DResult
     // Render -> sim request (only with heightfieldScene): use the horizon camera (MakeHeightfieldHorizonCamera,
     // tilted 70 degrees from vertical towards the horizon) instead of the default heightfield camera.
     bool     heightfieldHorizon = false;
+    // Render -> sim request: the Instanced Meshes (Feature G) scenes are running. The sim uses the cube-scene camera,
+    // the dimmed lights (kMiAmbientIntensity / kMiDirIntensity, so no channel saturates), no UI rectangle, and draws the
+    // reference cube only when miCube is set, with the transform below (T(x,y,0) * Ry(yaw) * S(scale), the instance maths).
+    bool     miScene = false;
+    bool     miCube  = false;
+    float    miX = 0.0f, miY = 0.0f, miScale = 2.0f, miYaw = 0.0f;
 };
+
+// Instanced Meshes scenes: lights are dimmed so lit values stay well below 255 (a saturated channel would hide a tint
+// or lighting error). The sim and the render half read the same numbers.
+constexpr float kMiAmbientIntensity = 0.35f;
+constexpr float kMiDirIntensity     = 0.35f;
+
+// The stage's fixed camera on the cube's front face (60 degree vertical fov, ProjectToScreen assumes it).
+inline Dia::Graphics3D::Camera3D MakeCubeSceneCamera(float aspect)
+{
+    Dia::Graphics3D::Camera3D camera;
+    camera.SetView(Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f), Dia::Maths::Vector3D(0.0f, 0.0f, 0.0f), Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f));
+    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
+    return camera;
+}
 
 // Heightfield scene (Feature E task 2), shared by the sim half (camera) and the render half (mesh,
 // height texture, probes). World is y-down, negative z up. The field is 24 x 18 world units at one vertex

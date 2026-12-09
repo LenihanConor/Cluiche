@@ -525,6 +525,7 @@ namespace Dia
                     lighting.cameraPos[3] = 0.0f;
                 }
 
+                mLastMeshLighting = lighting;
                 mMeshRenderer->Draw(mesh3d, lighting);
 
                 if (mMetricMeshDrawCalls)

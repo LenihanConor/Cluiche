@@ -7,6 +7,7 @@
 #include <DiaGraphics/Interface/ICanvas.h>
 #include "Modules/TestStages/RenderTarget3DResult.h"
 #include <DiaBgfx3D/HeightfieldMesh.h>
+#include <DiaBgfx3D/InstancedMeshRenderer.h>
 #include <DiaBgfx3D/PostProcessStack.h>
 #include <DiaBgfx3D/SpriteAtlas.h>
 #include <DiaBgfx3D/SpriteInstanceRenderer.h>
@@ -45,7 +46,7 @@ private:
     enum class Phase : uint32_t
     {
         WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
-        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, PostStack, Done
+        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, PostStack, Instanced, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };
@@ -85,6 +86,18 @@ private:
     void   ConfigurePostScene(PsScene s);
     void   EvaluatePostScene(PsScene s);
     bool   PostStackHorizon() const { return mPsScene == static_cast<unsigned>(PsScene::C); }
+
+    // Instanced Meshes (Feature G), run after the post stack scenes. Every scene is one capture: the sim half draws the
+    // reference cube (normal MeshRenderer path) when asked, the instanced renderer draws its sets with the lighting
+    // Canvas3D built for the frame, both into the scene target. Numbers go to the probes file ("instanced").
+    // P1 = the stage's cube (scale 2 at the origin), P2 = an off-centre rotated one.
+    enum class MiScene : unsigned { P1Ref, P1Inst, P1Moved, P2Ref, P2Inst, Y0, Y45, Y90, Tint, Many, LayerHidden, LayerFront, LayerUnknown, Count };
+    bool   BeginInstanced();
+    void   DrawInstanced();
+    void   ConfigureInstancedScene(MiScene s);
+    void   EvaluateInstancedScene(MiScene s);
+    void   SetMiSim(bool cube, float x, float y, float scale, float yaw);
+    void   SetMiInstances(const Dia::Bgfx3D::MeshInstance* inst, uint32_t count);
 
     // Heightfield Mesh (Feature E task 2): a procedural height texture, 3 x 3 chunks, default flat-lit material.
     bool   BeginHeightfield();
@@ -165,6 +178,22 @@ private:
     uint32_t mPsIdentitySamples = 0, mPsIdentityMaxDelta = 0xFFFFFFFFu;
     uint32_t mPsFlatSamples = 0, mPsInkFlat = 0xFFFFFFFFu, mPsInkTotal = 0;
     uint32_t mPsBandSamples = 0, mPsInkBand = 0;
+    Dia::Bgfx3D::InstancedMeshRenderer  mMi;
+    bool                                mMiReady = false;
+    unsigned                            mMiScene = 0;
+    unsigned                            mMiStage = 0;           // 0 = configure + settle, 1 = wait for the read
+    uint32_t                            mMiLastDraws = 0, mMiLastInstances = 0;   // counters of the latest Draw (every tick)
+    Dia::Observation::Metric::Gauge*    mMiGaugeDrawn = nullptr;   // bgfx.mesh_instances_drawn (registry-owned)
+    Dia::Observation::Metric::Gauge*    mMiGaugeDraws = nullptr;   // bgfx.mesh_instance_draws (registry-owned)
+    std::vector<uint8_t>                mMiRef1, mMiRef2, mMiY0;   // snapshots kept between scenes
+    Rgba                                mMiRefClear;
+    // Results (written to the probes file for the pytest).
+    uint32_t mMiCalls[static_cast<unsigned>(MiScene::Count)] = {}, mMiInstancesDrawn[static_cast<unsigned>(MiScene::Count)] = {};
+    uint32_t mMiGaugeInstances[static_cast<unsigned>(MiScene::Count)] = {}, mMiGaugeDrawCalls[static_cast<unsigned>(MiScene::Count)] = {};
+    uint32_t mMiCovered[5] = {}, mMiMismatch[5] = {}, mMiMaxDelta[5] = {};   // P1Inst, P1Moved, P2Inst, Y90 vs Y0, [4] unused
+    uint32_t mMiDiffPixels[3] = {};                                          // LayerHidden / LayerFront vs P1Ref, [2] unused
+    int      mMiBox[4][8] = {};                                              // P1Inst, Y0, Y45, Y90: measured L R T B, expected L R T B
+    uint32_t mMiManyCentres = 0, mMiManyCovered = 0, mMiManyGaps = 0, mMiManyGapsClear = 0, mMiUnknownCovered = 0xFFFFFFFFu;
     RenderTarget3DResult            mResult;
 };
 

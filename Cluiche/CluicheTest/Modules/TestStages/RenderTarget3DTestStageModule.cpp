@@ -8,6 +8,7 @@
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaMaths/Core/Angle.h>
 #include <DiaMaths/Matrix/Matrix44.h>
+#include <DiaMaths/Quaternion/Quaternion.h>
 #include <DiaMaths/Vector/Vector2D.h>
 #include <DiaMaths/Vector/Vector3D.h>
 #include <DiaGraphics3D/Camera3D.h>
@@ -79,41 +80,47 @@ void RenderTarget3DTestStageModule::OnUpdate(float /*deltaTime*/)
     }
 
     // Fixed camera on the cube's front face; the front face is one flat-lit colour so probes inside it are stable.
-    Dia::Graphics3D::Camera3D camera;
-    camera.SetView(
-        Dia::Maths::Vector3D(0.0f, 0.0f, -5.0f),
-        Dia::Maths::Vector3D(0.0f, 0.0f,  0.0f),
-        Dia::Maths::Vector3D(0.0f, 1.0f,  0.0f));
-    camera.SetPerspective(Dia::Maths::Angle::FromDegrees(60.0f), aspect, 0.1f, 1000.0f);
+    const Dia::Graphics3D::Camera3D camera = MakeCubeSceneCamera(aspect);
     static_cast<Dia::Graphics3D::Mesh3DFrameData&>(mFrame).SetCamera(camera);
 
     // altLook (set by the render half while the scene present is off): bright ambient, no directional light.
     const bool altLook = look && look->altLook;
+    // Instanced Meshes scenes (Feature G): dimmed lights, the reference cube only on request, no UI rectangle.
+    const bool miScene = look && look->miScene;
 
     Dia::Graphics3D::AmbientLight ambient;
     ambient.colour    = Dia::Graphics::RGBA(230, 230, 217, 255);
-    ambient.intensity = altLook ? 1.0f : 0.6f;
+    ambient.intensity = miScene ? kMiAmbientIntensity : (altLook ? 1.0f : 0.6f);
     mFrame.SetAmbientLight(ambient);
 
     Dia::Graphics3D::DirectionalLight light;
     light.direction = Dia::Maths::Vector3D(0.0f, 0.0f, 1.0f).AsNormal();
     light.colour    = Dia::Graphics::RGBA(255, 245, 210, 255);
-    light.intensity = altLook ? 0.0f : 0.8f;
+    light.intensity = miScene ? kMiDirIntensity : (altLook ? 0.0f : 0.8f);
     mFrame.AddDirectionalLight(light);
 
     // Unit cube scaled x2 at the origin: its front face spans roughly +-156 px around the canvas centre.
-    Dia::Graphics3D::Mesh3DDrawCommand cmd;
-    cmd.meshId               = Dia::Core::StringCRC("unit_cube");
-    cmd.materialId           = Dia::Core::StringCRC("default_3d");
-    cmd.transform            = Dia::Maths::Matrix44::FromScale(2.0f);
-    cmd.skinningPaletteIndex = 0;
-    cmd.layer                = 0;
-    mFrame.RequestDrawMesh(cmd);
+    // In the Instanced Meshes scenes the render half picks the transform (the reference the instance is compared with).
+    if (!miScene || look->miCube)
+    {
+        Dia::Graphics3D::Mesh3DDrawCommand cmd;
+        cmd.meshId               = Dia::Core::StringCRC("unit_cube");
+        cmd.materialId           = Dia::Core::StringCRC("default_3d");
+        cmd.transform            = miScene
+            ? Dia::Maths::Matrix44::FromTRS(Dia::Maths::Vector3D(look->miX, look->miY, 0.0f),
+                  Dia::Maths::Quaternion::FromAxisAngle(Dia::Maths::Vector3D(0.0f, 1.0f, 0.0f), Dia::Maths::Angle::FromRadians(look->miYaw)),
+                  Dia::Maths::Vector3D(look->miScale, look->miScale, look->miScale))
+            : Dia::Maths::Matrix44::FromScale(2.0f);
+        cmd.skinningPaletteIndex = 0;
+        cmd.layer                = 0;
+        mFrame.RequestDrawMesh(cmd);
+    }
 
     // "UI": an opaque magenta debug 2D rectangle (view 5) over the cube centre. +-30 px, so the mesh
     // probe at centre + 100 px is mesh-only and the canvas centre is UI-over-mesh.
-    mFrame.RequestDrawRect(Dia::Maths::Vector2D(-30.0f, -30.0f), Dia::Maths::Vector2D(30.0f, 30.0f),
-        Dia::Graphics::RGBA(255, 0, 255, 255), Dia::Graphics::RGBA(255, 0, 255, 255));
+    if (!miScene)
+        mFrame.RequestDrawRect(Dia::Maths::Vector2D(-30.0f, -30.0f), Dia::Maths::Vector2D(30.0f, 30.0f),
+            Dia::Graphics::RGBA(255, 0, 255, 255), Dia::Graphics::RGBA(255, 0, 255, 255));
 
     mRenderOutput.Write(mFrame, Dia::Core::TimeAbsolute::Zero());
 
