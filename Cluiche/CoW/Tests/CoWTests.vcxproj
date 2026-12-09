@@ -206,6 +206,7 @@
     <ClInclude Include="..\Testbeds\WeatherTestbed\HexWorldBundleLoaderAdapter.h" />
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCard.h" />
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -581,6 +582,8 @@
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedDebugWiring.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleDescribe.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCardModel.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

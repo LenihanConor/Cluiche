@@ -7,6 +7,7 @@
 #include <DiaVisualDebugger/Domain/CardDescriptor.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include "Debug/DebugSections/WorldSection.h"
+#include "Testbeds/WeatherTestbed/WeatherTestbedCardModel.h"
 
 namespace CoW {
 
@@ -15,8 +16,8 @@ class WeatherTestbedModule;
 namespace WeatherTestbedCard {
 
 constexpr const char* kCardId = "WeatherTestbed";
-constexpr const char* kDescription = "Weather testbed: bundle, step mode, checks and storms";   // AC 24: <= 80 chars
-constexpr const char* kBaselineNote = "table baseline (no ecology), expected";
+constexpr const char* kDescription = WeatherTestbedCardModel::kDescription;   // AC 24: <= 80 chars
+constexpr const char* kBaselineNote = WeatherTestbedCardModel::kBaselineNote;
 
 // uses = world, clock, health, viewer.
 Dia::VisualDebugger::CardDescriptor MakeDescriptor();

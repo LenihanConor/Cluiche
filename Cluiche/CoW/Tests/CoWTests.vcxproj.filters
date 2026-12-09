@@ -1024,6 +1024,12 @@
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleDescribe.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedCardModel.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
@@ -1198,5 +1204,8 @@
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.h">
       <Filter>CoW\Testbeds\WeatherTestbed</Filter>
     </ClInclude>
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.h">
+      <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
