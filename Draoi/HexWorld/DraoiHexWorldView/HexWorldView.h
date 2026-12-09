@@ -16,7 +16,14 @@
 // add more with AddDetailProvider. Overlays: AddOverlay hosts a non-owning IHexWorldOverlay, drawn only when enabled and
 // Available(). Registrations are removed by Teardown (the overlay list and extra providers are kept for a re-Build).
 //
-// Not here yet (later tasks of the plan): transition, terrain shade.
+// Week transition: transition_ms (0 = snap) crossfades the previous upload into the new one over WALL time on a version bump of
+// the active layer: the previous values are re-uploaded into a view-owned CellField layer drawn at opacity 1, the new upload is
+// drawn over it at opacity 0 -> 1. Lands on the exact committed values; CompleteTransition() (or SetClockPaused(true)) finishes
+// a fade at once, a bump while the clock is paused snaps. A layer switch or size change clears any fade. At most two CellField
+// uploads are held for the active layer (the uploader's, plus the previous one during a fade).
+// Terrain shade: terrain_shade draws the default (Relief) layer a second time, over the active data layer, at opacity
+// shade_strength (0 = data only, 1 = terrain only). Never drawn when the active layer is the default layer. It never takes part
+// in the week transition. Uses the per-layer opacity of CellFieldDrawRequest.
 // Spec: docs/specs/features/draoi/extract-hexworld-view.md
 #pragma once
 
@@ -89,6 +96,8 @@ public:
         std::function<void(float&, float&, float&)>  getCamera;   // centreX, centreY, zoom
         std::function<void(float, float, float)>     setCamera;   // centreX, centreY, zoom
         std::function<bool(InputSnapshot&)>          readInput;   // false = no input this frame
+        // Wall-clock milliseconds (monotonic) for the week transition. Null = std::chrono::steady_clock.
+        std::function<double()>                      wallClockMs;
     };
 
     // One row of the layer list: a layer is listed even when its sim is not ready (enabled false, reason set).
@@ -177,6 +186,30 @@ public:
     const WorldHexGrid&            Grid() const { return *mGrid; }
     const WorldCameraController&   Camera() const { return mCamera; }
 
+    // ---- Week transition and terrain shade (tweakables: sidecar default and range, never literals) ----
+    float TransitionMs() const { return mTransitionMs; }
+    void  SetTransitionMs(float ms);              // clamped to the sidecar range (>= 0); 0 completes any fade and snaps from now on
+    bool  TerrainShade() const { return mTerrainShade; }
+    void  SetTerrainShade(bool on) { mTerrainShade = on; }
+    float ShadeStrength() const { return mShadeStrength; }
+    void  SetShadeStrength(float strength);       // clamped to the sidecar range (default [0, 1])
+    bool  IsTransitioning() const { return mFading; }
+    // Finishes a running fade at once (the next draw shows the exact committed values). Call it when the game clock pauses, or
+    // call SetClockPaused(true), which does the same and makes bumps snap while it stays paused.
+    void  CompleteTransition();
+    void  SetClockPaused(bool paused);
+    // CellField uploads held for the active layer: 1, or 2 during a fade.
+    uint32_t HeldUploadCount() const { return mDomain ? (mFading ? 2u : 1u) : 0u; }
+
+    // What the last Draw submitted, in draw order, with each layer's opacity (so the ramp can be asserted).
+    struct DrawnLayer
+    {
+        enum class Role : uint8_t { Previous, Active, Shade };
+        Role  role;
+        float opacity;
+    };
+    const std::vector<DrawnLayer>& LastDrawn() const { return mDrawn; }
+
     // True on the thread that constructed the view.
     bool IsOwnerThread() const { return std::this_thread::get_id() == mOwner; }
 
@@ -221,6 +254,12 @@ private:
         void Draw(Dia::Core::IDebugDraw& draw, const void* selection);
     };
 
+    class DrawTap;
+    void   OnCellFieldRequest(Dia::Core::IDebugDraw& draw, const Dia::Core::CellFieldDrawRequest& request);
+    void   ReleaseFade();
+    void   ReleaseShade();
+    void   ResetTransitionState();
+    double NowMs() const;
     bool RegisterLayers();
     bool RegisterDetails();
     void UnregisterDetails();
@@ -258,6 +297,23 @@ private:
     std::vector<float>                          mDetailScratch;
     std::vector<std::unique_ptr<OverlayBinding>> mOverlays;
     DebugLayerImpl       mDebugLayer{ *this };
+
+    // Transition and shade.
+    Dia::Core::UniquePtr<Dia::CellLayers::LayerUploader> mShadeUploader;  // holds the default (Relief) layer for the shade draw
+    float    mTransitionMs = 0.0f;
+    bool     mTerrainShade = false;
+    float    mShadeStrength = 0.0f;
+    bool     mClockPaused = false;
+    bool     mShadeHeld = false;
+    bool     mFading = false;
+    double   mFadeStartMs = 0.0;
+    Dia::Core::CellFieldLayerHandle        mPrevHandle;      // view-owned CellField layer holding the previous upload
+    Dia::Core::CellFieldDrawRequest        mPrevRequest;     // how the previous upload is drawn
+    Dia::Core::CellFieldDrawRequest        mLastRequest;     // the viewer's request at the last draw
+    std::vector<float>                     mLastValues;      // active layer's values at the last upload (the next fade's start)
+    Dia::Core::StringCRC                   mFadeBase;        // active layer the fade state belongs to
+    uint64_t                               mFadeUploads = 0;
+    std::vector<DrawnLayer>                mDrawn;
 
     // Camera + input.
     WorldCameraController mCamera;

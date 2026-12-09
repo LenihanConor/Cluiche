@@ -16,6 +16,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <vector>
 
 using namespace Draoi::HexWorld;
 using Dia::CellLayers::Testing::FakeDebugDraw;
@@ -41,13 +42,21 @@ Dia::SimTime::SimTimeContext Ctx()
 
 const char* kBothFields = R"({"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"b"}]})";
 
+// Records every CellField request of a frame (FakeDebugDraw keeps only the last).
+struct RecordingDraw : public FakeDebugDraw
+{
+    std::vector<Dia::Core::CellFieldDrawRequest> requests;
+    void RequestDrawCellField(const Dia::Core::CellFieldDrawRequest& r) override { FakeDebugDraw::RequestDrawCellField(r); requests.push_back(r); }
+};
+
 struct Rig
 {
     FakeHexWorldFieldOffer sim{ { 8, 6 } };
     Dia::Graphics::CellFieldRegistry cellField;
     Dia::CellLayers::CellLayerRegistry registry{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
     FakeMirrorRegistrar registrar;
-    FakeDebugDraw draw;
+    RecordingDraw draw;
+    double nowMs = 0.0;   // injected wall clock
     Vector2D window{ 1280.0f, 720.0f };
     float camX = -1, camY = -1, camZoom = -1;
     uint32_t setCameraCalls = 0;
@@ -70,6 +79,7 @@ struct Rig
         d.windowSize = [this]() { return window; };
         d.getCamera = [this](float& x, float& y, float& z) { x = camX; y = camY; z = camZoom; };
         d.setCamera = [this](float x, float y, float z) { camX = x; camY = y; camZoom = z; ++setCameraCalls; };
+        d.wallClockMs = [this]() { return nowMs; };
         d.readInput = [this](HexWorldView::InputSnapshot& s) { s = input; return haveInput; };
         view = std::make_unique<HexWorldView>(d);
         if (build) { EXPECT_TRUE(view->Build()); }
@@ -107,6 +117,7 @@ struct Rig
     // One frame like the host application: Update then Draw (the debug layer manager calls DebugLayer().Draw).
     void Frame()
     {
+        draw.requests.clear();
         view->Update(Ctx());
         view->DebugLayer().Draw(draw);
     }
@@ -648,4 +659,243 @@ TEST(HexWorldViewOverlay, TeardownRemovesRegistrationsAndRebuildRestoresThem)
     EXPECT_EQ(o.DrawCount(), 1u);   // default-enabled again after the rebuild
     r.view.reset();
     EXPECT_EQ(r.registry.OverlayCount(), 0u);
+}
+
+// ---- AC 6: week transition ----
+
+namespace
+{
+std::vector<float> Opacities(const HexWorldView& v)
+{
+    std::vector<float> out;
+    for (const HexWorldView::DrawnLayer& l : v.LastDrawn()) { out.push_back(l.opacity); }
+    return out;
+}
+// Frame with a fresh committed version of the active layer.
+void Bump(Rig& r, uint64_t revision) { r.sim.SetRevision(revision); r.Frame(); }
+} // namespace
+
+TEST(HexWorldViewTransition, ZeroTransitionShowsTheNewValuesOnTheNextDraw)
+{
+    Rig r;
+    EXPECT_FLOAT_EQ(r.view->TransitionMs(), 0.0f);
+    r.Frame();
+    Bump(r, 2);
+    EXPECT_EQ(r.view->UploadCount(), 2u);
+    EXPECT_FALSE(r.view->IsTransitioning());
+    ASSERT_EQ(r.view->LastDrawn().size(), 1u);
+    EXPECT_EQ(r.view->LastDrawn()[0].role, HexWorldView::DrawnLayer::Role::Active);
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[0].opacity, 1.0f);
+    ASSERT_EQ(r.draw.requests.size(), 1u);
+    EXPECT_FLOAT_EQ(r.draw.requests[0].opacity, 1.0f);
+    EXPECT_EQ(r.view->HeldUploadCount(), 1u);
+}
+
+TEST(HexWorldViewTransition, NonZeroRampsMonotonicallyAndLandsOnTheExactValues)
+{
+    Rig r;
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();                                   // first upload: nothing to fade from
+    ASSERT_EQ(r.draw.requests.size(), 1u);
+    const Dia::Core::CellFieldLayerHandle newLayer = r.draw.requests[0].layer;
+
+    Bump(r, 2);                                  // t = 0
+    ASSERT_TRUE(r.view->IsTransitioning());
+    EXPECT_EQ(r.view->HeldUploadCount(), 2u);    // exactly two uploads during the fade
+    ASSERT_EQ(r.draw.requests.size(), 2u);
+    EXPECT_EQ(r.view->LastDrawn()[0].role, HexWorldView::DrawnLayer::Role::Previous);
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[0].opacity, 1.0f);
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[1].opacity, 0.0f);
+    EXPECT_NE(r.draw.requests[0].layer.index, r.draw.requests[1].layer.index);   // previous and new are different layers
+    EXPECT_EQ(r.draw.requests[1].layer.index, newLayer.index);
+
+    float last = 0.0f;
+    for (double t : { 25.0, 50.0, 75.0 })
+    {
+        r.nowMs = t;
+        r.Frame();
+        ASSERT_TRUE(r.view->IsTransitioning());
+        const float a = Opacities(*r.view).back();
+        EXPECT_GT(a, last);
+        EXPECT_LT(a, 1.0f);
+        EXPECT_FLOAT_EQ(a, static_cast<float>(t / 100.0));
+        last = a;
+    }
+    r.nowMs = 100.0;
+    r.Frame();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    ASSERT_EQ(r.draw.requests.size(), 1u);       // the previous upload is gone
+    EXPECT_FLOAT_EQ(r.draw.requests[0].opacity, 1.0f);
+    EXPECT_EQ(r.draw.requests[0].layer.index, newLayer.index);
+    EXPECT_EQ(r.view->HeldUploadCount(), 1u);
+}
+
+TEST(HexWorldViewTransition, PausingDuringAFadeCompletesItAndPausedBumpsSnap)
+{
+    Rig r;
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();
+    Bump(r, 2);
+    r.nowMs = 30.0;
+    r.Frame();
+    ASSERT_TRUE(r.view->IsTransitioning());
+
+    r.view->SetClockPaused(true);                // the clock-pause signal
+    EXPECT_FALSE(r.view->IsTransitioning());
+    r.Frame();
+    EXPECT_EQ(Opacities(*r.view), std::vector<float>({ 1.0f }));
+
+    Bump(r, 3);                                  // a stepped commit while paused lands exactly, no fade
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(Opacities(*r.view), std::vector<float>({ 1.0f }));
+
+    r.view->SetClockPaused(false);
+    Bump(r, 4);                                  // running again: fades
+    EXPECT_TRUE(r.view->IsTransitioning());
+    r.view->CompleteTransition();                // the explicit form
+    r.Frame();
+    EXPECT_EQ(Opacities(*r.view), std::vector<float>({ 1.0f }));
+}
+
+TEST(HexWorldViewTransition, LayerSwitchSnapsWithoutFading)
+{
+    Rig r;
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(Opacities(*r.view), std::vector<float>({ 1.0f }));
+}
+
+TEST(HexWorldViewTransition, SizeChangeMidFadeClearsTheFade)
+{
+    Rig r;
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();
+    Bump(r, 2);
+    ASSERT_TRUE(r.view->IsTransitioning());
+    r.sim.SetDimensions({ 10, 7 });
+    r.nowMs = 10.0;
+    r.Frame();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(r.view->HeldUploadCount(), 1u);
+    EXPECT_EQ(Opacities(*r.view), std::vector<float>({ 1.0f }));
+    Bump(r, 3);                                  // and the next version fades again at the new size
+    EXPECT_TRUE(r.view->IsTransitioning());
+}
+
+TEST(HexWorldViewTransition, TeardownDuringAFadeLeaksNothing)
+{
+    Rig r;
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();
+    Bump(r, 2);
+    ASSERT_TRUE(r.view->IsTransitioning());
+    r.view->Teardown();
+    EXPECT_FALSE(r.view->IsTransitioning());
+    EXPECT_EQ(r.view->HeldUploadCount(), 0u);
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+    r.Frame();                                   // torn down: ignored
+}
+
+TEST(HexWorldViewTransition, TransitionMsIsClampedAndTweakableLive)
+{
+    Rig r;
+    r.view->SetTransitionMs(-5.0f);
+    EXPECT_FLOAT_EQ(r.view->TransitionMs(), 0.0f);
+    r.view->SetTransitionMs(250.0f);
+    EXPECT_FLOAT_EQ(r.view->TransitionMs(), 250.0f);
+    r.Frame();
+    Bump(r, 2);
+    ASSERT_TRUE(r.view->IsTransitioning());
+    r.view->SetTransitionMs(0.0f);               // live change to snap completes the fade
+    EXPECT_FALSE(r.view->IsTransitioning());
+}
+
+// ---- AC 7: terrain shade ----
+
+TEST(HexWorldViewShade, OffByDefaultAndDrawsOnlyTheActiveLayer)
+{
+    Rig r;
+    EXPECT_FALSE(r.view->TerrainShade());
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    ASSERT_EQ(r.draw.requests.size(), 1u);
+}
+
+TEST(HexWorldViewShade, OnDrawsTheDefaultLayerSecondAtShadeStrength)
+{
+    Rig r;
+    r.view->SetTerrainShade(true);
+    r.view->SetShadeStrength(0.35f);
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    ASSERT_EQ(r.draw.requests.size(), 2u);
+    ASSERT_EQ(r.view->LastDrawn().size(), 2u);
+    EXPECT_EQ(r.view->LastDrawn()[0].role, HexWorldView::DrawnLayer::Role::Active);
+    EXPECT_FLOAT_EQ(r.draw.requests[0].opacity, 1.0f);
+    EXPECT_EQ(r.view->LastDrawn()[1].role, HexWorldView::DrawnLayer::Role::Shade);
+    EXPECT_FLOAT_EQ(r.draw.requests[1].opacity, 0.35f);
+    EXPECT_NE(r.draw.requests[0].layer.index, r.draw.requests[1].layer.index);
+}
+
+TEST(HexWorldViewShade, TurningItOffRemovesTheLayerCleanly)
+{
+    Rig r;
+    r.view->SetTerrainShade(true);
+    r.view->SetShadeStrength(0.5f);
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    ASSERT_EQ(r.draw.requests.size(), 2u);
+    const uint64_t destroysBefore = r.cellField.GetStats().destroys;
+    r.view->SetTerrainShade(false);
+    r.Frame();
+    EXPECT_EQ(r.draw.requests.size(), 1u);
+    EXPECT_GT(r.cellField.GetStats().destroys, destroysBefore);   // the shade layer was released, not just hidden
+    r.view->Teardown();
+    EXPECT_EQ(r.cellField.GetStats().creates, r.cellField.GetStats().destroys);
+}
+
+TEST(HexWorldViewShade, NotAppliedWhenTheActiveLayerIsTheDefaultLayer)
+{
+    Rig r;
+    r.view->SetTerrainShade(true);
+    r.view->SetShadeStrength(0.5f);
+    r.Frame();                                   // active == default (fake.height)
+    EXPECT_EQ(r.draw.requests.size(), 1u);
+    EXPECT_EQ(r.view->LastDrawn().size(), 1u);
+}
+
+TEST(HexWorldViewShade, StrengthZeroIsDataOnlyAndTheWeekFadeNeverTouchesTerrain)
+{
+    Rig r;
+    r.view->SetTerrainShade(true);
+    r.view->SetShadeStrength(0.0f);
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    EXPECT_EQ(r.draw.requests.size(), 1u);       // 0 = data only
+
+    r.view->SetShadeStrength(0.4f);
+    r.view->SetTransitionMs(100.0f);
+    r.Frame();
+    Bump(r, 2);
+    ASSERT_TRUE(r.view->IsTransitioning());
+    // previous data, new data (ramping), terrain: the terrain opacity stays at shade_strength through the whole fade
+    ASSERT_EQ(r.view->LastDrawn().size(), 3u);
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[2].opacity, 0.4f);
+    r.nowMs = 60.0;
+    r.Frame();
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[1].opacity, 0.6f);
+    EXPECT_FLOAT_EQ(r.view->LastDrawn()[2].opacity, 0.4f);
+}
+
+TEST(HexWorldViewShade, ConfigCanTurnItOnAndStrengthIsClamped)
+{
+    Rig r(R"({"terrain_shade":true,"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"b"}]})");
+    EXPECT_TRUE(r.view->TerrainShade());
+    r.view->SetShadeStrength(7.0f);
+    EXPECT_FLOAT_EQ(r.view->ShadeStrength(), 1.0f);
+    r.view->SetShadeStrength(-1.0f);
+    EXPECT_FLOAT_EQ(r.view->ShadeStrength(), 0.0f);
 }

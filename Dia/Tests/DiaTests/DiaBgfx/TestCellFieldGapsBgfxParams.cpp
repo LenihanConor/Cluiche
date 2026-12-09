@@ -334,6 +334,26 @@ TEST(CellFieldGapsParams, PaletteBranchFillsEveryField)
     EXPECT_FLOAT_EQ(1.0f, p.lightDir[2]);
 }
 
+TEST(CellFieldGapsParams, OpacityReachesParams2ZClampedAndNonFiniteMeansOpaque)
+{
+    const CellFieldPaletteData pal = Palette(4, 0xFF8000C0u, 1);
+    struct Row { float in; float expect; };
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const Row rows[] = { { 0.5f, 0.5f }, { 1.0f, 1.0f }, { 0.0f, 0.0f }, { -0.25f, 0.0f }, { 3.0f, 1.0f }, { nan, 1.0f } };
+    for (const Row& row : rows)
+    {
+        Dia::Core::CellFieldDrawRequest req;
+        req.opacity = row.in;
+        CellFieldDrawParams p;
+        ASSERT_TRUE(BuildCellFieldDrawParams(req, Info(2, 2, CellFieldValueKind::Category), &pal, nullptr, p));
+        EXPECT_FLOAT_EQ(row.expect, p.params2[2]) << row.in;
+    }
+    Dia::Core::CellFieldDrawRequest def;   // default request is fully opaque
+    CellFieldDrawParams p;
+    ASSERT_TRUE(BuildCellFieldDrawParams(def, Info(2, 2, CellFieldValueKind::Category), &pal, nullptr, p));
+    EXPECT_FLOAT_EQ(1.0f, p.params2[2]);
+}
+
 TEST(CellFieldGapsParams, RampBranchFillsEveryFieldAndIgnoresPalette)
 {
     Dia::Core::CellFieldDrawRequest req;

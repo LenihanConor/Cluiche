@@ -6,7 +6,7 @@ $input v_texcoord1, v_texcoord2, v_color0
 //   u_params0         vec4  (rampMin, rampMax, inset, cellSize)
 //   u_params1         vec4  (hillshadeStrength, elevationScale, mapMode, hasElevation)
 //                           mapMode: 0 = palette, 1 = ramp, 2 = solid backdrop (outputs u_backdropColour)
-//   u_params2         vec4  (smooth 0/1, ambient, unused, unused)
+//   u_params2         vec4  (smooth 0/1, ambient, opacity, unused)
 //   u_gridInfo        vec4  (width, height, 1/width, 1/height)
 //   u_fallbackColour  vec4  palette fallback for ids < 0, >= 64, non-finite/none
 //   u_backdropColour  vec4  mapMode 2 colour
@@ -138,5 +138,6 @@ void main()
         colour.xyz *= lit;
     }
 
+    colour.w *= u_params2.z;   // per-layer opacity (CellFieldDrawRequest::opacity)
     gl_FragColor = colour;
 }

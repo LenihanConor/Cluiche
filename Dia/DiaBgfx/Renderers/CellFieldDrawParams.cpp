@@ -198,9 +198,11 @@ namespace Dia
             out.params1[2] = static_cast<float>(static_cast<uint32_t>(out.mapMode));
             out.params1[3] = hillshade ? 1.0f : 0.0f;
 
-            // params2: smooth (Step 2, off), ambient.
+            // params2: smooth (Step 2, off), ambient, layer opacity (multiplies colour.a; NaN -> opaque).
             out.params2[0] = 0.0f;
             out.params2[1] = hillshade ? kCellFieldHillshadeAmbient : 1.0f;
+            const float opacity = request.opacity;
+            out.params2[2] = !(opacity == opacity) ? 1.0f : (opacity < 0.0f ? 0.0f : (opacity > 1.0f ? 1.0f : opacity));
 
             const float w = static_cast<float>(layer.width);
             const float h = static_cast<float>(layer.height);

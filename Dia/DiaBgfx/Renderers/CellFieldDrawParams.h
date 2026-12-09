@@ -32,7 +32,7 @@ namespace Dia
         {
             float params0[4]         = {};   // rampMin, rampMax, inset, cellSize
             float params1[4]         = {};   // hillshadeStrength, elevationScale, mapMode, hasElevation
-            float params2[4]         = {};   // smooth, ambient, -, -
+            float params2[4]         = {};   // smooth, ambient, opacity, -
             float gridInfo[4]        = {};   // w, h, 1/w, 1/h
             float fallbackColour[4]  = {};
             float backdropColour[4]  = {};

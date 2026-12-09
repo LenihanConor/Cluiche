@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -119,6 +120,201 @@ void HexWorldView::OverlayBinding::Draw(Dia::Core::IDebugDraw& draw, const void*
     overlay->Draw(draw, sel);
 }
 
+// Forwards every draw call to the real sink; the viewer's CellField request is routed through the view, which re-issues it with
+// the week crossfade and terrain shade layers around it (the viewer itself only knows one layer).
+class HexWorldView::DrawTap : public Dia::Core::IDebugDraw
+{
+public:
+    DrawTap(HexWorldView& view, Dia::Core::IDebugDraw& out) : mView(view), mOut(out) {}
+    bool sawRequest = false;
+    void RequestDraw(const Vector2D& a, float b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDraw(a, b, c, d); }
+    void RequestDraw(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c) override { mOut.RequestDraw(a, b, c); }
+    void RequestDrawPoint(const Vector2D& a, Dia::Core::RGBA c) override { mOut.RequestDrawPoint(a, c); }
+    void RequestDrawRect(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDrawRect(a, b, c, d); }
+    void RequestDrawArc(const Vector2D& a, float b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArc(a, b, c, d, e); }
+    void RequestDrawRay(const Vector2D& a, const Vector2D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay(a, b, c, d); }
+    void RequestDraw(const Vector2D& a, const Vector2D& b, const Vector2D& c, Dia::Core::RGBA d, Dia::Core::RGBA e) override { mOut.RequestDraw(a, b, c, d, e); }
+    void RequestDrawText(const Vector2D& a, const char* b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawText(a, b, c, d); }
+    void RequestDrawLine3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawLine3D(a, b, c); }
+    void RequestDrawRay3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay3D(a, b, c, d); }
+    void RequestDrawBox3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawBox3D(a, b, c); }
+    void RequestDrawSphere3D(const Dia::Maths::Vector3D& a, float b, Dia::Core::RGBA c) override { mOut.RequestDrawSphere3D(a, b, c); }
+    void RequestDrawArrow3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArrow3D(a, b, c, d, e); }
+    void RequestDrawCellField(const Dia::Core::CellFieldDrawRequest& r) override { sawRequest = true; mView.OnCellFieldRequest(mOut, r); }
+    uint32_t DroppedCount() const override { return mOut.DroppedCount(); }
+    const Vector2D& GetMousePixel() const override { return mOut.GetMousePixel(); }
+private:
+    HexWorldView&         mView;
+    Dia::Core::IDebugDraw& mOut;
+};
+
+double HexWorldView::NowMs() const
+{
+    if (mDeps.wallClockMs) { return mDeps.wallClockMs(); }
+    using Clock = std::chrono::steady_clock;
+    return std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
+}
+
+void HexWorldView::SetTransitionMs(float ms)
+{
+    const HexWorldViewTweakable& t = mDeps.config.tweakables.transitionMs;
+    float v = (ms == ms) ? ms : 0.0f;
+    if (t.hasRange) { v = std::min(std::max(v, t.min), t.max); }
+    if (v < 0.0f) { v = 0.0f; }
+    mTransitionMs = v;
+    if (v <= 0.0f) { ResetTransitionState(); }
+}
+
+void HexWorldView::SetShadeStrength(float strength)
+{
+    const HexWorldViewTweakable& t = mDeps.config.tweakables.shadeStrength;
+    float v = (strength == strength) ? strength : 0.0f;
+    const float lo = t.hasRange ? t.min : 0.0f;
+    const float hi = t.hasRange ? t.max : 1.0f;
+    mShadeStrength = std::min(std::max(v, lo), hi);
+}
+
+void HexWorldView::CompleteTransition()
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    ReleaseFade();
+}
+
+void HexWorldView::SetClockPaused(bool paused)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    mClockPaused = paused;
+    if (paused) { ReleaseFade(); }
+}
+
+void HexWorldView::ReleaseFade()
+{
+    mFading = false;
+    if (mPrevHandle.IsValid() && mDeps.cellField != nullptr) { mDeps.cellField->Destroy(mPrevHandle); }
+    mPrevHandle = Dia::Core::CellFieldLayerHandle();
+}
+
+void HexWorldView::ReleaseShade()
+{
+    if (mShadeHeld && mShadeUploader && mDeps.registry != nullptr) { mShadeUploader->Update(nullptr, *mDeps.registry); }
+    mShadeHeld = false;
+}
+
+void HexWorldView::ResetTransitionState()
+{
+    ReleaseFade();
+    mLastValues.clear();
+    mLastRequest = Dia::Core::CellFieldDrawRequest();
+    mFadeBase = StringCRC::kZero;
+    mFadeUploads = mUploader ? mUploader->Uploads() : 0;
+}
+
+void HexWorldView::OnCellFieldRequest(Dia::Core::IDebugDraw& draw, const Dia::Core::CellFieldDrawRequest& request)
+{
+    const StringCRC active = mDomain->ActiveBase();
+    const int activeIndex = FindLayerByCrc(active);
+    const uint64_t uploads = mUploader->Uploads();
+    const bool bumped = uploads != mFadeUploads;
+    mFadeUploads = uploads;
+
+    uint32_t count = 0;
+    const float* values = mUploader->BaseValues(active, count);
+    const double now = NowMs();
+
+    if (mTransitionMs <= 0.0f)
+    {
+        ResetTransitionState();
+    }
+    else if (active != mFadeBase || (!mLastValues.empty() && mLastValues.size() != count))
+    {
+        // Layer switch or size change: snap, no fade across different data.
+        ReleaseFade();
+        mLastValues.clear();
+        mFadeBase = active;
+    }
+    else if (bumped && !mClockPaused && values != nullptr && count > 0 && mLastValues.size() == count)
+    {
+        // A new committed version of the same layer: park the previous values in a view-owned layer and fade to the new upload.
+        if (!mPrevHandle.IsValid())
+        {
+            const Dia::Graphics::CellFieldValueKind kind = activeIndex >= 0 && mLayers[activeIndex].kind == FieldKind::Categorical
+                ? Dia::Graphics::CellFieldValueKind::Category : Dia::Graphics::CellFieldValueKind::Float;
+            const Dia::Graphics::CellFieldResult r = mDeps.cellField->CreateLayer(mGrid->Desc(), kind, mPrevHandle);
+            if (!r.ok)
+            {
+                mPrevHandle = Dia::Core::CellFieldLayerHandle();
+                DIA_LOG_WARNING("HWV", "HexWorldView: previous-upload layer could not be created (%s), snapping", r.error ? r.error : "unknown");
+            }
+        }
+        if (mPrevHandle.IsValid())
+        {
+            const Dia::Graphics::CellFieldResult u = mDeps.cellField->Update(mPrevHandle, mLastValues.data(), count);
+            if (u.ok)
+            {
+                mPrevRequest = mLastRequest;
+                mPrevRequest.layer = mPrevHandle;
+                mFadeStartMs = now;
+                mFading = true;
+            }
+            else { ReleaseFade(); }
+        }
+    }
+
+    if (mTransitionMs > 0.0f)
+    {
+        mFadeBase = active;
+        if (values != nullptr && count > 0 && (bumped || mLastValues.empty())) { mLastValues.assign(values, values + count); }
+        mLastRequest = request;
+    }
+
+    float t = 1.0f;
+    if (mFading)
+    {
+        const double elapsed = now - mFadeStartMs;
+        t = mTransitionMs > 0.0f ? static_cast<float>(elapsed / static_cast<double>(mTransitionMs)) : 1.0f;
+        if (!(t < 1.0f)) { ReleaseFade(); t = 1.0f; }
+        else if (t < 0.0f) { t = 0.0f; }
+    }
+
+    if (mFading)
+    {
+        Dia::Core::CellFieldDrawRequest prev = mPrevRequest;
+        prev.elevationLayer = request.elevationLayer;
+        prev.hillshadeStrength = request.hillshadeStrength;
+        prev.opacity = 1.0f;
+        draw.RequestDrawCellField(prev);
+        mDrawn.push_back({ DrawnLayer::Role::Previous, 1.0f });
+    }
+    Dia::Core::CellFieldDrawRequest out = request;
+    out.opacity = t;
+    draw.RequestDrawCellField(out);
+    mDrawn.push_back({ DrawnLayer::Role::Active, t });
+
+    // Terrain shade: the default (Relief) look over the data layer at shade_strength; never over the default layer itself.
+    const bool wantShade = mTerrainShade && mShadeStrength > 0.0f && activeIndex >= 0 && activeIndex != mDefaultLayer &&
+                           LayerReady(mDefaultLayer, nullptr) && mShadeUploader != nullptr;
+    if (wantShade)
+    {
+        const Dia::CellLayers::CellLayerDesc* base = mDeps.registry->Find(mBindings[mDefaultLayer].crc);
+        if (base != nullptr)
+        {
+            mShadeUploader->Update(base, *mDeps.registry);
+            Dia::Core::CellFieldDrawRequest shade = mShadeUploader->DrawRequest();
+            mShadeHeld = true;
+            if (shade.layer.IsValid())
+            {
+                shade.opacity = mShadeStrength;
+                draw.RequestDrawCellField(shade);
+                mDrawn.push_back({ DrawnLayer::Role::Shade, mShadeStrength });
+            }
+        }
+    }
+    else
+    {
+        ReleaseShade();
+    }
+}
+
 HexWorldView::HexWorldView(const Deps& deps)
     : mDeps(deps)
     , mOwner(std::this_thread::get_id())
@@ -150,6 +346,10 @@ HexWorldView::HexWorldView(const Deps& deps)
         mBindings[i].crc = StringCRC(mLayers[i].id.c_str());
     }
     mDefaultLayer = DefaultLayerIndex();
+
+    mTerrainShade = mDeps.config.terrainShade;
+    if (mDeps.config.tweakables.transitionMs.present) { SetTransitionMs(mDeps.config.tweakables.transitionMs.value); }
+    if (mDeps.config.tweakables.shadeStrength.present) { SetShadeStrength(mDeps.config.tweakables.shadeStrength.value); }
 
     // One detail provider per offering system that has at least one config layer; addresses stay stable (sized once).
     std::vector<uint32_t> seen;
@@ -356,6 +556,9 @@ bool HexWorldView::Build()
     }
 
     mUploader = Dia::Core::MakeUnique<Dia::CellLayers::LayerUploader>(*mDeps.cellField, mDeps.schema);
+    mShadeUploader = Dia::Core::MakeUnique<Dia::CellLayers::LayerUploader>(*mDeps.cellField, mDeps.schema);
+    mFadeBase = StringCRC::kZero;
+    mFadeUploads = 0;
     mDomain = Dia::Core::MakeUnique<Dia::CellLayers::CellLayerViewerDomain>(*mDeps.registry, *mUploader, mDeps.schema,
         Dia::CellLayers::CellLayerViewerDomain::ViewFn(fastdelegate::MakeDelegate(this, &HexWorldView::PickerView)));
     mDomain->SetBase(mBindings[mDefaultLayer].crc);
@@ -396,7 +599,12 @@ void HexWorldView::Teardown()
         UnregisterLayers();
     }
 
+    ReleaseFade();
+    mLastValues.clear();
+    mShadeHeld = false;
+    mDrawn.clear();
     mDomain.Reset();
+    mShadeUploader.Reset(); // releases the shade layer
     mUploader.Reset(); // releases the CellField layers it holds
 
     if (mCameraSaved && mDeps.setCamera) { mDeps.setCamera(mSavedX, mSavedY, mSavedZoom); }
@@ -410,6 +618,8 @@ void HexWorldView::OnSizeChanged()
     if (SameDims(target, mGrid->Dimensions())) { return; }
 
     const StringCRC base = mDomain ? mDomain->ActiveBase() : StringCRC::kZero;
+    ResetTransitionState();
+    ReleaseShade();
     if (mDomain)
     {
         // Unregister, then run one empty-state viewer update so the uploader drops the CellField layers sized for the old grid.
@@ -680,7 +890,10 @@ void HexWorldView::Draw(Dia::Core::IDebugDraw& draw)
     if (!mDomain) { return; }
     OnSizeChanged(); // a sim tick may have changed the size since the last Update
     CheckAvailability();
-    mDomain->Update(draw);
+    mDrawn.clear();
+    DrawTap tap(*this, draw);
+    mDomain->Update(tap);
+    if (!tap.sawRequest) { ReleaseFade(); ReleaseShade(); } // nothing drawn this frame: hold no extra layers
     const uint32_t dropped = draw.DroppedCount();
     if (dropped > mMaxDropped) { mMaxDropped = dropped; }
     const uint64_t uploads = mUploader->Uploads();
