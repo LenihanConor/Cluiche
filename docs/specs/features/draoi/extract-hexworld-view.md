@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldView (shared in-game hex world data view)
 
 **Parent:** @docs/specs/applications/draoi/draoi.md (extraction specs; placement decided 2026-12-09)
-**Status:** `Approved` (2026-12-09, user). **Mockup:** v4 **signed off by the user 2026-12-09** ([mockups/hexworldview.html](mockups/hexworldview.html)); build tasks 2 onward are unblocked. Do not re-ask.
+**Status:** `Done` (2026-12-09, user). **Mockup:** v4 **signed off by the user 2026-12-09** ([mockups/hexworldview.html](mockups/hexworldview.html)); build tasks 2 onward are unblocked. Do not re-ask.
 **Origin:** User, 2026-12-09: WeatherTestbed draws nothing in the viewport; the terrain testbed's view (elevation, latitude, ...) is the model, and weather, hydrology and ecology need the same. Roadmap: @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md (Direction, rows B1 to W4).
 **Depends on / ordering:** DiaCellLayers, DiaBgfx `CellFieldRenderer` (Dia, built); `DraoiHexWorld` core (built); the terrain extraction (Done 2026-11-22). Unblocks WeatherTestbed row W2 and the Hydrology and Ecology testbeds.
 
