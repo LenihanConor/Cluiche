@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
 
 #include <string>
 

@@ -82,7 +82,7 @@ def test_infer_filter_falls_back_to_first_segment_or_none(tmp_path):
 
 def test_infer_filter_cross_project_path_never_yields_dotdot(tmp_path):
     # Regression (2026-11-05): `..\..\CoW\...` produced a bogus `..` filter.
-    assert _infer(tmp_path, r"..\..\CoW\Shared\WorldGeneration\X.cpp") == "CoW"
+    assert _infer(tmp_path, r"..\..\CoW\World\WorldGen\X.cpp") == "CoW"
     assert _infer(tmp_path, r".\..\CoW\X.cpp") == "CoW"
     assert _infer(tmp_path, r"..\X.cpp") is None
 

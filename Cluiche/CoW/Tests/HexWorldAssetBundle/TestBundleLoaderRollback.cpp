@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
 #include <DiaAttribute/AssetEnvelope.h>
 
 using namespace CoW;

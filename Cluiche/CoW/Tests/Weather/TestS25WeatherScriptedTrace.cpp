@@ -1,7 +1,7 @@
 // Weather testbed WeatherScriptedTrace tests (Feature 2): the scripted weather trace used by the check tests.
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
 
 #include <cstring>
 

@@ -12,13 +12,13 @@
 #include <string>
 #include <vector>
 
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
-#include <Modules/WeatherDebug/WeatherCellDetails.h>
-#include <Modules/WeatherDebug/WeatherCellFields.h>
-#include <Modules/WeatherDebug/WeatherWindOverlay.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
+#include <World/Weather/Debug/WeatherCellDetails.h>
+#include <World/Weather/Debug/WeatherCellFields.h>
+#include <World/Weather/Debug/WeatherWindOverlay.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
+#include <Shared/WorldSimNames.h>
 
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
 #include <DiaDeferredStep/Testing/LogCapture.h>

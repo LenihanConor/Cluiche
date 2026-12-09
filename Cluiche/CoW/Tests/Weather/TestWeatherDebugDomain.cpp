@@ -4,9 +4,9 @@
 // check is a later plan row).
 #include <gtest/gtest.h>
 
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
 
 #ifdef DIA_DEBUG
 
@@ -24,8 +24,8 @@
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Modules/DomainStateBridgeModule.h>
 #include <Modules/DomainStateRelayModule.h>
-#include <Modules/WeatherDebug/WeatherDebugDomain.h>
-#include <Shared/Weather/BiomeSeasonalBaseline.h>
+#include <World/Weather/Debug/WeatherDebugDomain.h>
+#include <World/Weather/BiomeSeasonalBaseline.h>
 
 #include "../WorldStep/WorldStepTestRig.h"
 #include "WeatherTestWorld.h"

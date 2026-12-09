@@ -90,7 +90,7 @@ Precondition: the simulation is initialised and **no step is in flight** (`Captu
 
 The numbers are starting points, tuned by the regression tests. They live in the data files, so tuning needs no code change.
 
-### Test terrains (`Cluiche/CoW/Shared/Weather/Testing/WeatherTestTerrains.h`)
+### Test terrains (`Cluiche/CoW/World/Weather/Testing/WeatherTestTerrains.h`)
 
 `WeatherTerrain MakeCoastRange(uint32_t width, uint32_t height)`: deterministic, no RNG. West third ocean, a one-cell-wide coast, a lowland plain, a north-south mountain ridge (elevation ramp to 1.0) at about 60% of the width, a leeward interior to the east with elevation 0.3, a lake-free interior. Biome per cell from elevation and `waterSource` (Ocean, GrasslandSteppe, TemperateForest, AlpineMountain). Latitude ramps with `y`. It also returns named cell lists (`coastal`, `inland`, `windward`, `leeward`, `mountain`, `lowland`) so tests read their sets from the builder, not from re-derived predicates. Sizes tested: the preset size (66 × 42) for goldens and a 40 × 24 for fast scenario tests.
 
@@ -117,7 +117,7 @@ In order: the preset data values; the default baseline table; `cloud_decay`; the
 
 ## Public API
 
-New in `Cluiche/CoW/Shared/Weather/`: `WeatherPreset.h/.cpp` (struct, `LoadWeatherPreset`, `ResolveSelector`, distance field), `WeatherPresetApply.h/.cpp` (`ApplyPreset`), `Testing/WeatherTestTerrains.h/.cpp`. `WeatherSimulation` gains `Reseed(Season, const WeatherParameters&, const IBiomeSeasonalBaseline&)` and `ClearForcings()`. Preset files under `Assets/CoW/Global/Weather/Presets/`.
+New in `Cluiche/CoW/World/Weather/`: `WeatherPreset.h/.cpp` (struct, `LoadWeatherPreset`, `ResolveSelector`, distance field), `WeatherPresetApply.h/.cpp` (`ApplyPreset`), `Testing/WeatherTestTerrains.h/.cpp`. `WeatherSimulation` gains `Reseed(Season, const WeatherParameters&, const IBiomeSeasonalBaseline&)` and `ClearForcings()`. Preset files under `Assets/CoW/Global/Weather/Presets/`.
 
 ## Acceptance Criteria
 

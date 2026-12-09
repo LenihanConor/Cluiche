@@ -131,7 +131,7 @@ Elapsed times are wall-clock and are excluded from determinism checks; everythin
 ### APIs
 
 ```cpp
-// WorldGenerationModule.h (CoW/Shared/WorldGeneration/)
+// WorldGenerationModule.h (CoW/World/WorldGen/)
 namespace CoW::WorldGeneration {
 
 class WorldGenerationModule : public Dia::Core::IModule {

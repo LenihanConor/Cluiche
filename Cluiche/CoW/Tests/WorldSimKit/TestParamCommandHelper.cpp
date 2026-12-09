@@ -6,7 +6,7 @@
 #include <DiaAttribute/Testing/AttributeTestHelpers.h>
 #include <Shared/Debug/ParamCommandHelper.h>
 #include <Shared/Debug/Testing/FakeSimCommandHost.h>
-#include <Shared/WorldStep/MutationQueue.h>
+#include <World/WorldStep/MutationQueue.h>
 
 namespace CoW {
 namespace Debug {

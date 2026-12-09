@@ -59,7 +59,7 @@ Today `CoW::World::` (the comment in `CellVocabulary.h` says namespaces are unch
 ## Acceptance Criteria
 1. `DraoiHexWorld` compiles with no include path to CoW; `dia check deps` is clean.
 2. Full CoW GoogleTests pass; `worldgen_layers.golden.json` and all JSON goldens are byte-identical.
-3. No moved header remains under `Cluiche/CoW/Shared/World/` or `WorldGeneration/` and no duplicate exists.
+3. No moved header remains under `Cluiche/CoW/Shared/` or `WorldGeneration/` and no duplicate exists.
 4. Moved tests live under `Cluiche/Tests/GoogleTests/Draoi/` and run under `dia run googletest --filter=...`.
 5. `dia docs precommit` and `dia check sln-sync` pass; module doc and registry updated.
 

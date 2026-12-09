@@ -3,8 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherLayerIds.h>
-#include <Shared/Weather/WeatherTestbed/WeatherLayerIds.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherLayerIds.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedTrace.h>
 
 #include <DiaCore/Json/external/json/json.h>
 

@@ -10,8 +10,8 @@
 
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
-#include <Shared/Weather/Debug/WeatherStateCommands.h>
-#include <Shared/Weather/WeatherSaveFields.h>
+#include <World/Weather/Debug/WeatherStateCommands.h>
+#include <World/Weather/WeatherSaveFields.h>
 
 namespace
 {

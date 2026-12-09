@@ -23,7 +23,7 @@ Move the World Generation world generator (terrain, biome classification, region
 
 ## Design
 
-### Moves to `DraoiHexWorldTerrain/` (from `Cluiche/CoW/Shared/WorldGeneration/`)
+### Moves to `DraoiHexWorldTerrain/` (from `Cluiche/CoW/World/WorldGen/`)
 - Terrain: `TerrainGenerator`, `TerrainLandmass`, `TerrainMountains`, `TerrainRelief`, `TerrainValleys`, `TerrainRivers`, `TerrainDrainage`, `TerrainClassify`, `TerrainStrata` (was `TerrainDepthZones`; Strata feature, with `IStrataAssigner`), `TerrainTypes`, `TerrainRules`, `TerrainTableNavigationProfile`, and the generator-only remainder of `TerrainEnums.h` (`BarrierForm`; core owns the cell enums).
 - Biomes: `BiomeClassify`, `BiomeClimate` (including the pin-rule table with its five built-ins `water_ocean`, `water_lake`, `vent`, `alpine`, `wetland`).
 - Regions and sites: `RegionPartition`, `RegionRepair`, `Regions.h`, `RegionsAndSites`, `Sites`, `SiteRegistry`, `NodesCorridor`, `NodesFill`, `NodesRiver`, `PlaceResult.h`.

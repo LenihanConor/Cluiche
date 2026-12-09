@@ -22,7 +22,7 @@
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 #include <Shared/CoWCalendar.h>
-#include <Shared/Weather/WeatherSaveFields.h>
+#include <World/Weather/WeatherSaveFields.h>
 
 namespace
 {

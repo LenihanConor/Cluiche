@@ -1,6 +1,6 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7)
 #include <gtest/gtest.h>
-#include <Shared/WorldGeneration/WorldCameraController.h>
+#include <World/WorldGen/WorldCameraController.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
 
 #include <algorithm>

@@ -1,9 +1,9 @@
 #include "pch.h"
 #include <gtest/gtest.h>
 
-#include <Modules/HexWorldAssetBundle/SavePreview.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
+#include <World/AssetBundle/SavePreview.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/TempSourceBuilder.h>
 
 #include <filesystem>
 #include <fstream>

@@ -1,9 +1,9 @@
 // Weather testbed Test 8 check tests (Feature 2): boundary inflow toggle (on = primary, off = comparison).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT8.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedDistance.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT8.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedDistance.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>

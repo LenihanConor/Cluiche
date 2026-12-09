@@ -10,7 +10,7 @@
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DiaMaths/Core/RandomStream.h>   // before the module header: windows.h defines min/max macros
 #include <DraoiHexWorldTerrain/Testing/TerrainShapeChecks.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>
+#include <World/WorldGen/WorldGenerationModule.h>
 
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorldTerrain/WorldJson.h>
@@ -18,10 +18,10 @@
 #include <DraoiHexWorldTerrain/Testing/RegionChecks.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainShapeChecks.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #ifdef DIA_DEBUG
-#include <Modules/WorldGen/WorldGenDebugDomain.h>
+#include <World/WorldGen/WorldGenDebugDomain.h>
 #endif
 
 #include <DiaCore/Json/external/json/json.h>

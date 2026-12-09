@@ -3,7 +3,7 @@
 // Spec: fullworldtestbed/stage-and-run-mode.md AC 8 (exactly one sample per world step, none missed or duplicated).
 #include <gtest/gtest.h>
 
-#include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaCellHistory/Testing/StubGrid.h>

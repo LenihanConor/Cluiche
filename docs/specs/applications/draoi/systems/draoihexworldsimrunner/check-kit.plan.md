@@ -11,7 +11,7 @@ Moves WeatherTestbed F2's built kit types into the new Draoi package. Each CoW `
 - Namespace `Draoi::HexWorld::SimRunner`. Files: `CheckTypes.h`, `WorldSimTrace.h` (`IWorldSimTrace`, `IRegionMap`, `IWorldView`), `CheckGuards.h/.cpp` (`EvaluateWithGuards`), `Testing/ScriptedTrace.h`, `Testing/InMemoryWorldView.h`.
 - Layer ids: `using LayerId = Dia::Core::StringCRC;` `CheckRequirements.layers` is a Dia `DynamicArrayC<LayerId>` (or fixed small array type used elsewhere in Draoi); no bitmask.
 - Public API uses Dia containers and `String*` (PD-004); STL only inside `Testing/` and private implementation.
-- CoW keeps: `WeatherLayer` enum plus a `constexpr` table to ids and `WeatherTerrainView : IWorldView` in `Cluiche/CoW/Shared/Weather/WeatherTestbed/`; `SeasonOfWeek` and later helpers/checks use the Draoi types.
+- CoW keeps: `WeatherLayer` enum plus a `constexpr` table to ids and `WeatherTerrainView : IWorldView` in `Cluiche/CoW/Testbeds/WeatherTestbed/`; `SeasonOfWeek` and later helpers/checks use the Draoi types.
 - Tests: kit tests live in `Draoi/Tests/DraoiTests/` (suite prefix `SimRunner`), CoW tests keep suite prefix `WeatherTestbed*`.
 
 ## Tasks

@@ -80,7 +80,7 @@ The shipped rows are today's 13, **in today's enum order**, with today's values.
 
 **Row order is significant.** It is the runtime index and the classification tie-break ("lowest index"). Saves store ids, so they are unaffected. Reordering rows changes generated worlds; goldens catch it, and the generator version is bumped. Appending a row changes no existing world. The sidecar description says this.
 
-### `BiomeRegistry` (`Cluiche/CoW/Shared/World/BiomeRegistry.h/.cpp`, CoW-Shared)
+### `BiomeRegistry` (`Cluiche/CoW/Shared/BiomeRegistry.h/.cpp`, CoW-Shared)
 
 ```cpp
 namespace CoW::World {
@@ -143,7 +143,7 @@ namespace CoW::World {
 | Biome name table in `WorldJson.cpp` | `IdText`. The file format is unchanged; import uses `ResolveOrFallback`. |
 | Biomes layer `Biome::Count` category count | `Count()` |
 
-Tests use a fixture registry (`Cluiche/CoW/Shared/World/Testing/BiomeTestRegistry.h`) that loads the shipped file, plus `B("Biome.Grassland")`-style lookup. A second fixture adds an extra biome for the data-only proof.
+Tests use a fixture registry (`Cluiche/CoW/Shared/Testing/BiomeTestRegistry.h`) that loads the shipped file, plus `B("Biome.Grassland")`-style lookup. A second fixture adds an extra biome for the data-only proof.
 
 ### Palette and labels: `valuesFrom` (DiaValueSchema)
 
@@ -218,9 +218,9 @@ World Generation's parameter sidecar (from Parameter Files; today's `terrain_rul
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/World/BiomeRegistry.h/.cpp`, `Testing/BiomeTestRegistry.h` | **New** |
+| `Cluiche/CoW/Shared/BiomeRegistry.h/.cpp`, `Testing/BiomeTestRegistry.h` | **New** |
 | `Cluiche/Assets/CoW/Global/World/biomes.json`, `biomes.schema.json` | **New** |
-| `Cluiche/CoW/Shared/WorldGeneration/TerrainEnums.h`, `BiomeTypes.h/.cpp` | Biome enum and functions deleted (`BiomeTypes` removed or reduced to the `BiomeIndex` alias) |
+| `Cluiche/CoW/World/WorldGen/TerrainEnums.h`, `BiomeTypes.h/.cpp` | Biome enum and functions deleted (`BiomeTypes` removed or reduced to the `BiomeIndex` alias) |
 | `BiomeClassify.h/.cpp`, `BiomeClimate.cpp`, `RegionRepair.cpp`, `WorldGenSession.cpp`, `TerrainGenerator.cpp`, `TerrainTypes.h`, `WorldJson.cpp`, `WorldJsonImport.cpp`, `WorldLayerSource.cpp` | Use the registry |
 | `TerrainTableNavigationProfile.h/.cpp` | Read the bound terrain profile |
 | World Generation parameter sidecar (from Parameter Files) | Climate rules removed; terrain maps added |

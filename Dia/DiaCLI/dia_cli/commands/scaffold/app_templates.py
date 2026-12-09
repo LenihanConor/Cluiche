@@ -44,8 +44,8 @@ TEMPLATES: List[tuple] = [
     ("vcxproj.j2",               "Cluiche/{name}/{name}.vcxproj"),
     ("vcxproj.filters.j2",       "Cluiche/{name}/{name}.vcxproj.filters"),
     ("Main.cpp.j2",              "Cluiche/{name}/Main.cpp"),
-    ("StageModule.h.j2",         "Cluiche/{name}/Modules/{stage}Module.h"),
-    ("StageModule.cpp.j2",       "Cluiche/{name}/Modules/{stage}Module.cpp"),
+    ("StageModule.h.j2",         "Cluiche/{name}/{stage_dir}/{stage}Module.h"),
+    ("StageModule.cpp.j2",       "Cluiche/{name}/{stage_dir}/{stage}Module.cpp"),
     ("app.diagame.j2",           "Cluiche/Assets/{name}/{lower}.diagame"),
     ("main.diaapp.j2",           "Cluiche/Assets/{name}/{lower}_main.diaapp"),
     ("app.diaobservation.j2",    "Cluiche/Assets/{name}/{lower}.diaobservation"),
@@ -175,6 +175,7 @@ def render_context(
     references: List[Dict],
     stage: str = DEFAULT_STAGE,
     project_guid: Optional[str] = None,
+    stage_dir: str = "Modules",
 ) -> Dict:
     """Build the full render context. ``references`` comes from ``baseline_references``."""
     return {
@@ -182,6 +183,9 @@ def render_context(
         "lower": name.lower(),
         "stage": stage,
         "stage_snake": pascal_to_snake(stage),
+        # Folder (app-relative) the stage module lives in: "Modules", or "Testbeds/<Stage>" for apps with a Testbeds/ tree.
+        "stage_dir": stage_dir,
+        "stage_dir_win": stage_dir.replace("/", "\\"),
         "project_guid": project_guid or default_project_guid(name),
         "references": references,
     }

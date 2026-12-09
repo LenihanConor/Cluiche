@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/reachability-validator.md
 **Status:** Done
 
-System plan row: task 13 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/Shared/WorldGeneration/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 13 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/World/WorldGen/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 **Scope decisions (2026-11-12):**
 - The framework is built in full (evidence types, `INavigationQuery`/`INavigationProfile`/`IWorldGuarantee`, `ReachabilityValidator`, `DefaultValidationSet`, placeholder `TerrainTableNavigationProfile`).
@@ -35,7 +35,7 @@ Decisions made at plan time; check against the real code before marking tasks Do
 
 **Test doubles in `Testing/`.** `ValidationTestWorlds.h` (hand-built worlds with land blocks, water gaps, islands, sites by kind; Apotheosis-type throne helper), `TestGuarantees.h` (always-fail, always-pass, navigation-querying guarantee), `TestProfiles.h` (water-blocking, water-allowing, block-nothing). `TestPlacers.h`'s `TestGuarantee` becomes an `IWorldGuarantee`.
 
-**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` per new Shared .cpp and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` files for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Validat*:*Navigation*:*Guarantee*:*SiteRegistry*" --shards 2`; one full run only in the last task.
+**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` per new Shared .cpp and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` files for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Validat*:*Navigation*:*Guarantee*:*SiteRegistry*" --shards 2`; one full run only in the last task.
 
 ## Tasks
 

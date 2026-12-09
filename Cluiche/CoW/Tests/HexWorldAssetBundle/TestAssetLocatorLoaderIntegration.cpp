@@ -2,12 +2,12 @@
 // AssetLocator (via LocatorBundleFileSource), so a file created in the source tree after start is seen with no pipeline run.
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/LocatorBundleFileSource.h>
-#include <Modules/HexWorldAssetBundle/Testing/AssetLocatorFakes.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
-#include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
+#include <World/AssetBundle/LocatorBundleFileSource.h>
+#include <World/AssetBundle/Testing/AssetLocatorFakes.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
+#include <World/AssetBundle/WorldAssetKinds.h>
+#include <World/AssetBundle/WorldBundleCommands.h>
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 

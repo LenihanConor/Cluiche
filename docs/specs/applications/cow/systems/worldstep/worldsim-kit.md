@@ -55,7 +55,7 @@ DraoiHexWorldWeather and DraoiHexWorldHydrology spec nearly the same stage skele
 
 ## Design
 
-### 1. `WorldStepStageBase` (`Cluiche/CoW/Shared/WorldStep/WorldStepStageBase.h/.cpp`)
+### 1. `WorldStepStageBase` (`Cluiche/CoW/World/WorldStep/WorldStepStageBase.h/.cpp`)
 
 ```cpp
 namespace CoW::WorldStep {
@@ -119,7 +119,7 @@ namespace CoW::WorldStep {
 
 **Bus.** The bus carries notifications, not sim data. `WeatherUpdated`, `HydrologyUpdated`, generation complete or failed and health changes stay on DiaMessageBus, declared in `cow_worldsim.diagamemessages` and published by the CoW adapters from `PublishCommit`. Draoi sims never touch the bus; per-cell data never goes through it (size, and delivery timing would break deterministic in-step ordering, F-2).
 
-### 2. Save codec, restore half (`Cluiche/CoW/Shared/WorldStep/WorldSimSaveCodec.h/.cpp`)
+### 2. Save codec, restore half (`Cluiche/CoW/World/WorldStep/WorldSimSaveCodec.h/.cpp`)
 
 The data half (header, arrays, Validate, palette) is in Draoi. This half adds the CoW wiring:
 
@@ -174,7 +174,7 @@ Errors name the key, queue nothing, and use the SimQueryHost error shape. System
 
 `WorldSimNames.h` builds every name from the token: `LayerId(sys, field)` → `"<sys>.<field>"`, `LayerSchemaKey`, `ParamSchemaKey`, `CommandName(sys, verb)`, `SaveId`, `StateFormat`, `ParamsFormat`, `PresetFormat`, `PresetPath`, `StageId`, `MetricName`. Kit code uses only these. Field names are `snake_case`.
 
-**World Generation rename.** The 35 layer ids in `Draoi/HexWorld/DraoiHexWorldTerrain/WorldLayerSource.cpp` (moved there by the terrain extraction; the old `Cluiche/CoW/Shared/WorldGeneration/` copy is gone) become `worldgen.<snake_case>` (`flowAccumulation` → `worldgen.flow_accumulation`), with schema keys `cow.worldgen.layers/<snake_case>`. The golden file `worldgen_layers.golden.json` has its keys renamed with **identical hashes**, by a scripted rename. `TestWorldLayerSource`, `TestWorldGenSchema`, `TestWorldGenLayerGoldens` and the World Generation stage sidecar are updated. No file under `Cluiche/Tests/Contracts/` uses these ids (checked 2026-11-18). World Generation logs in the CoW module and shared files move from channel `"CoW"` to `WGEN` (82 sites in `Cluiche/CoW/Modules/WorldGen` and `Shared`); the Draoi generator already logs `"HexWorld"` and is not renamed.
+**World Generation rename.** The 35 layer ids in `Draoi/HexWorld/DraoiHexWorldTerrain/WorldLayerSource.cpp` (moved there by the terrain extraction; the old `Cluiche/CoW/World/WorldGen/` copy is gone) become `worldgen.<snake_case>` (`flowAccumulation` → `worldgen.flow_accumulation`), with schema keys `cow.worldgen.layers/<snake_case>`. The golden file `worldgen_layers.golden.json` has its keys renamed with **identical hashes**, by a scripted rename. `TestWorldLayerSource`, `TestWorldGenSchema`, `TestWorldGenLayerGoldens` and the World Generation stage sidecar are updated. No file under `Cluiche/Tests/Contracts/` uses these ids (checked 2026-11-18). World Generation logs in the CoW module and shared files move from channel `"CoW"` to `WGEN` (82 sites in `Cluiche/CoW/World/WorldGen` and `Shared`); the Draoi generator already logs `"HexWorld"` and is not renamed.
 
 **Placement of the rename (raised 2026-11-23, needs a user ruling before Tasks 33-34).** The layer ids and the schema constant `kWorldLayerSchemaFor = "cow.worldgen.layers"` now live in `DraoiHexWorldTerrain`, which must carry no CoW strings. **Recommended:** rename the ids in Draoi to the neutral `worldgen.<snake_case>` (no `cow.` in the id), and have CoW inject the schema prefix `cow.worldgen.layers/` the way it injects seed names and node kinds; the golden file and the CoW tests change as before.
 
@@ -216,11 +216,11 @@ Numbers are those of the original kit spec, kept stable. ACs 5, 11, 12, 13, 16, 
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/WorldStep/WorldStepStageBase.h/.cpp`, `MutationQueue.h`, `SpinUpSlot.h`, `WorldSimSaveCodec.h/.cpp`, `Testing/FakeWorldStage.h` | **New** |
+| `Cluiche/CoW/World/WorldStep/WorldStepStageBase.h/.cpp`, `MutationQueue.h`, `SpinUpSlot.h`, `WorldSimSaveCodec.h/.cpp`, `Testing/FakeWorldStage.h` | **New** |
 | `Cluiche/CoW/Shared/Debug/SimCommandSet.h/.cpp`, `ParamCommandHelper.h/.cpp` | **New** |
-| `Cluiche/CoW/Shared/World/WorldSimNames.h` | **New** |
+| `Cluiche/CoW/Shared/WorldSimNames.h` | **New** |
 | `Cluiche/Assets/CoW/Global/<System>/<sys>_state.schema.json` | **New** per system, state-field ranges |
-| `Cluiche/CoW/Modules/WorldGen/WorldGenerationModule.h/.cpp` | `SimCommandSet`, params command, cell-field contribution |
+| `Cluiche/CoW/World/WorldGen/WorldGenerationModule.h/.cpp` | `SimCommandSet`, params command, cell-field contribution |
 | `Draoi/HexWorld/DraoiHexWorldTerrain/WorldLayerSource.h/.cpp` | Ids renamed; schema prefix injected (see Placement of the rename) |
 | `Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json` | Keys renamed |
 | `Cluiche/Tests/GoogleTests/CoW/Golden/worldgen_layers.golden.json` | Keys renamed, hashes unchanged |

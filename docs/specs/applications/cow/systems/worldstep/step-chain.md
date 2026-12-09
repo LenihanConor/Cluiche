@@ -117,7 +117,7 @@ public:
 
 ## Public API
 
-Files in `Cluiche/CoW/Shared/WorldStep/`: `IStepStage.h`, `StepChainConfig.h/.cpp`, `StepChain.h/.cpp`, `Testing/FakeStepStage.h`. No SimModule here.
+Files in `Cluiche/CoW/World/WorldStep/`: `IStepStage.h`, `StepChainConfig.h/.cpp`, `StepChain.h/.cpp`, `Testing/FakeStepStage.h`. No SimModule here.
 
 ## Acceptance Criteria
 

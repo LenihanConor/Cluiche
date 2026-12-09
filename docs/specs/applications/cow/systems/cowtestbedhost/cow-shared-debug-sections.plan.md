@@ -84,7 +84,7 @@
 - **Viewer source.** When a section's state is `{"source": "<domainId>"}`, the strip renders that domain's state from the domain map as the section body. The domain's own card is then hidden while any card declares `uses` containing that section's key. Add the same logic to the CluicheTest copy so the copies stay aligned. This is the page side of task 8.
 - **Check.** Use a headless Chrome harness in the temp dir, as in Dia task 6, with no repo files: the strip renders, chips and the missing chip work, the viewer source renders and the card is hidden. Do not run esbuild (not on PATH).
 
-### Task 4: CoW registrar and resolvers (`Cluiche/CoW/Modules/DebugSections/`)
+### Task 4: CoW registrar and resolvers (`Cluiche/CoW/Debug/DebugSections/`)
 
 - **`CowDebugSectionsModule`.**
   - It is a `SimModule` (`kAllowedPUs = kSim`) with a `ModuleRef<VisualDebuggerModule>` member, following `AttributeVisualDebuggerModule.h` (`mVisualDebuggerRef{this}`).
@@ -104,27 +104,27 @@
 ### Tasks 5–7: `clock`, `world`, `health` sections
 
 - **Common shape.**
-  - Each is a class in `Cluiche/CoW/Modules/DebugSections/` implementing `ISection`, with `GetJSONState` writing a flat object of rows, plus a `commands` array if it has commands.
+  - Each is a class in `Cluiche/CoW/Debug/DebugSections/` implementing `ISection`, with `GetJSONState` writing a flat object of rows, plus a `commands` array if it has commands.
   - Each reads its owner through `ModuleRef`, same PU, no streams. If the owner is absent in the stage, the registrar does not register the section (AC 11).
   - Each is constructed by `CowDebugSectionsModule`.
   - Each has CoWTests covering the data-to-JSON mapping with a stub owner, the absent owner, and command routing.
-- **`clock` (task 5).** Owner `GameSpeedControllerModule` (`Cluiche/CoW/Modules/GameSpeed/GameSpeedControllerModule.h`, a `SimModule`).
+- **`clock` (task 5).** Owner `GameSpeedControllerModule` (`Cluiche/CoW/Game/GameSpeed/GameSpeedControllerModule.h`, a `SimModule`).
   - Rows: date, paused, speed, Sync/Deferred.
   - Commands pause, speed and step week/season/year call the existing GameSpeed shared commands. Reuse what `GameSpeedDebugDomain.cpp` invokes: the same calls, not new ones.
-- **`world` (task 6).** Owner `HexWorldAssetBundleModule` (`Cluiche/CoW/Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h`).
+- **`world` (task 6).** Owner `HexWorldAssetBundleModule` (`Cluiche/CoW/World/AssetBundle/HexWorldAssetBundleModule.h`).
   - Rows: bundle id, size, cells, hash, parts with a stale flag, launched-with preset, scenario and watch text, mode.
   - `detail` holds the F-3 World Assets detail as a nested object.
   - It has no commands; `cow.world.*` remain the only way to change the world.
   - The HexWorldAssetBundle files have uncommitted work in progress from another session. Read them, but put new code in `DebugSections/`. If a getter is missing, report NEEDS_CONTEXT instead of editing those files.
 - **`health` (task 7).** Base rows: step_ms and budget for the loaded size, health state.
-  - Find the step timing source first: grep `step_ms` / `stepMs` in `Cluiche/CoW/Modules/WorldStep/WorldStepModule.h` and `HexWorldAssetBundleMetrics.h`.
+  - Find the step timing source first: grep `step_ms` / `stepMs` in `Cluiche/CoW/World/WorldStep/WorldStepModule.h` and `HexWorldAssetBundleMetrics.h`.
   - Systems add rows with `Contribute(health, {owner, kCellRow, id, label})`; the contribution kind is reused for rows.
   - Add the first contributor, S-1 stage timings (WorldGen), with its `RemoveContributions` on stop.
 
 ### Task 8: `viewer` section
 
 - **`ViewerSection`.** `GetJSONState` writes only `{"source": "<CellLayerViewerDomain id>"}`. The viewer state itself is already in the snapshot as the domain's state, so it is sent once (AC 9), and the page renders it in the strip (task 3).
-- **Viewer source.** In CoW the viewer domain is owned per stage by a view host: `WorldGenViewHost::Viewer()` (`Cluiche/CoW/Modules/WorldGen/WorldGenViewHost.h` around line 115).
+- **Viewer source.** In CoW the viewer domain is owned per stage by a view host: `WorldGenViewHost::Viewer()` (`Cluiche/CoW/World/WorldGen/WorldGenViewHost.h` around line 115).
   - `CowDebugSectionsModule` gains `void SetViewerDomain(CellLayerViewerDomain*)`. The stage module that owns the view host calls it on start and with null on stop.
   - `viewer` is registered only while a source is set.
 - **Contributions.** Overlays and cell-detail rows stay registered with DiaCellLayers as they are today, and the viewer domain already renders them. There is no second contribution path.

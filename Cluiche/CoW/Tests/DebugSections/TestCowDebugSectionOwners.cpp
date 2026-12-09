@@ -2,17 +2,17 @@
 // owner module is present, and Stop removes exactly what Start registered. Owners are constructed standalone (never
 // started); the sections only hold references, so nothing is read.
 // Heavy owner headers first: RandomStream.h (via WorldGenerationModule.h) breaks if a windows min/max macro is already defined.
-#include "Modules/WorldGen/WorldGenerationModule.h"
+#include "World/WorldGen/WorldGenerationModule.h"
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
 
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
-#include "Modules/DebugSections/CowDebugSectionSet.h"
-#include "Modules/GameSpeed/GameSpeedControllerModule.h"
-#include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
-#include "Modules/WorldStep/WorldStepModule.h"
+#include "Debug/DebugSections/CowDebugSectionSet.h"
+#include "Game/GameSpeed/GameSpeedControllerModule.h"
+#include "World/AssetBundle/HexWorldAssetBundleModule.h"
+#include "World/WorldStep/WorldStepModule.h"
 
 using namespace CoW::DebugSections;
 using Dia::Core::StringCRC;

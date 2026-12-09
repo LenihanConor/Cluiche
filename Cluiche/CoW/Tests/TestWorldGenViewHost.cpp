@@ -5,10 +5,10 @@
 
 #ifdef DIA_DEBUG
 
-#include <Modules/WorldGen/WorldGenerationModule.h>   // before windows.h users (RandomStream min/max)
+#include <World/WorldGen/WorldGenerationModule.h>   // before windows.h users (RandomStream min/max)
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
-#include "Modules/WorldGen/WorldGenViewHost.h"
-#include "Modules/WorldGen/WorldGenDebugDomain.h"
+#include "World/WorldGen/WorldGenViewHost.h"
+#include "World/WorldGen/WorldGenDebugDomain.h"
 
 #include <DiaCellLayers/Testing/CellLayerTestSupport.h>
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
@@ -18,8 +18,8 @@
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <cmath>
 #include <filesystem>

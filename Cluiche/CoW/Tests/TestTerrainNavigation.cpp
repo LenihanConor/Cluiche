@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainTableNavigationProfile.h>
 #include <DraoiHexWorldTerrain/NavigationQuery.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorldTerrain/Testing/ValidationTestWorlds.h>
 
 #include <filesystem>

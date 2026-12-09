@@ -1,0 +1,123 @@
+#pragma once
+// WeatherTestbedModule: the WeatherTestbed stage's own state owner. Shell only for now (Feature 1, plan task 2): it
+// registers with the application and logs its lifecycle. World load, step mode and the checks attach here in later tasks.
+// Spec: docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md (WeatherTestbedModule).
+#include <DiaApplicationFlow/SimModule.h>
+#include <DiaApplicationFlow/PUAffinity.h>
+#include <World/Weather/WeatherModule.h>
+#include <World/AssetBundle/HexWorldAssetBundleModule.h>
+#include <Testbeds/WeatherTestbed/HexWorldBundleLoaderAdapter.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedDebugWiring.h>
+#include <World/WorldStep/WorldStepModule.h>
+#include <Modules/CellHistoryModule.h>
+#ifdef DIA_DEBUG
+#include <Modules/DomainStateRelayModule.h>
+#include <Modules/VisualDebuggerModule.h>
+#endif
+#include <DiaApplicationFlow/ModuleRefV2.h>
+#include <DiaCore/CRC/StringCRC.h>
+#include <Testbeds/WeatherTestbed/IWeatherTestbedBundleLoader.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace CoW {
+
+// Bundle-load state machine: Idle -> Requested -> Ready | Failed (Ready/Failed may start a new load).
+enum class WeatherTestbedBundleState : uint8_t { kIdle, kRequested, kReady, kFailed };
+
+class WeatherTestbedModule : public Dia::ApplicationFlow::SimModule
+{
+public:
+    static const Dia::Core::StringCRC kTypeId;
+    static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
+    static constexpr const char* kDescription = "WeatherTestbed stage state owner (shell)";
+
+    explicit WeatherTestbedModule(const Dia::Core::StringCRC& instanceId);
+
+    // ---- Bundle load (plan row 31). SimPU only. ----
+    // Asks the loader for `bundleId`. False (and the state/previous bundle are unchanged, except a refused request which
+    // sets Failed) when a load is already in flight, there is no loader, or the loader refuses. The new bundle becomes
+    // the reported one only when the loader has loaded it AND the weather is ready for its revision.
+    bool LoadBundle(const char* bundleId);
+    WeatherTestbedBundleState GetBundleState() const { return mBundleState; }
+    // The last Ready bundle (empty before the first). A failed load never replaces it.
+    const WeatherTestbedBundleStatus& GetBundleStatus() const { return mBundleStatus; }
+    // Milliseconds from the last load request to Ready; negative until a load has reached Ready.
+    double GetWorldReadyMs() const { return mWorldReadyMs; }
+    const std::string& GetLastBundleError() const { return mBundleError; }
+
+    // ---- Launch (plan row 34, ACs 2 and 21). ----
+    // `world_bundle` comes from the module config (stage default) and is overridden by a launch preset's module override.
+    // "@default" and anything unusable resolve to the game default (kDefaultBundleId). DoStart requests it through the
+    // loader seam; with no loader the request is skipped (logged).
+    static constexpr const char* kDefaultBundleId = "coast_range";
+    const std::string& GetConfiguredBundleId() const { return mConfiguredBundle; }
+    // The id of the last accepted load request (empty before the first).
+    const std::string& GetRequestedBundleId() const { return mRequestedId; }
+
+    // Seams. The loader is borrowed. With none set, DoStart wires the real HexWorldBundleLoaderAdapter over the
+    // HexWorldAssetBundleModule (plan row 32); tests set a fake. With no probe the weather is
+    // resolved through ModuleRef<WeatherModule>; a missing WeatherModule counts as not ready.
+    void SetBundleLoader(IWeatherTestbedBundleLoader* loader) { mLoader = loader; }
+    void SetWeatherReadyProbe(std::function<bool(uint32_t)> probe) { mWeatherReady = std::move(probe); }
+    void SetClockMs(std::function<double()> clock) { mClockMs = std::move(clock); }
+    // Where wind set_region gets its CellSelectorSet (the resolved selector set of the loaded world; null = none). Set before start.
+    void SetSelectorSource(std::function<const Draoi::HexWorld::CellSelectorSet*()> source) { mSelectorSource = std::move(source); }
+
+    // ---- Debug hand-offs (plan row 14a). SimPU only. ----
+    // Wires `weather`'s debug card (through the relay and registry in `hosts`), history events, precipitation history,
+    // wind selector resolver and day provider. Repeatable: each piece wires once, when its host exists. True when nothing is
+    // left to wire. DoUpdate drives this with the real collaborators; tests pass fakes.
+    bool WireWeatherDebug(WeatherModule& weather, const WeatherTestbedDebugWiring::Hosts& hosts);
+    // Reverses it: unregister the adapter, detach the relay slot, then clear every seam. Runs in DoStop BEFORE the weather
+    // module stops (the testbed depends on it, so it stops first). Idempotent.
+    void UnwireWeatherDebug();
+    const WeatherTestbedDebugWiring& DebugWiring() const { return mDebugWiring; }
+
+protected:
+    void OnConfigure(const char* configJson) override;
+    void OnStageLaunch(const char* overridesJson) override;
+    Dia::ApplicationFlow::StartResult DoStart() override;
+    void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
+    Dia::ApplicationFlow::StopResult DoStop() override;
+
+private:
+    bool WeatherReady(uint32_t revision);
+    double NowMs() const;
+    void ApplyWorldBundle(const char* json, const char* source);
+    void FailBundle(const char* bundleId, const std::string& why);
+    void TryWireWeatherDebug();
+
+    IWeatherTestbedBundleLoader* mLoader = nullptr;
+    std::function<bool(uint32_t)> mWeatherReady;
+    std::function<double()> mClockMs;
+    Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};
+    Dia::ApplicationFlow::ModuleRef<HexWorldAssetBundleModule> mBundleRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
+    Dia::ApplicationFlow::ModuleRef<Dia::CellHistory::CellHistoryModule> mHistoryRef{this};
+#ifdef DIA_DEBUG
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mRelayRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebuggerRef{this};
+#endif
+    std::function<const Draoi::HexWorld::CellSelectorSet*()> mSelectorSource;
+    WeatherTestbedDebugWiring mDebugWiring;
+    bool mDebugWired = false;          // Wire reported nothing left to do
+    uint32_t mDebugWaitFrames = 0;     // updates spent waiting for the recorder
+    bool mDebugMissingWarned = false;
+    std::unique_ptr<HexWorldBundleLoaderAdapter> mOwnedLoader;   // the real adapter, created in DoStart when none was set
+
+    WeatherTestbedBundleState mBundleState = WeatherTestbedBundleState::kIdle;
+    WeatherTestbedBundleStatus mBundleStatus;     // last Ready bundle
+    WeatherTestbedBundleStatus mPendingBundle;    // loaded, waiting for the weather
+    bool mPendingLoaded = false;
+    std::string mConfiguredBundle = kDefaultBundleId;
+    std::string mRequestedId;
+    double mRequestedAtMs = 0.0;
+    double mWorldReadyMs = -1.0;
+    std::string mBundleError;
+};
+
+} // namespace CoW

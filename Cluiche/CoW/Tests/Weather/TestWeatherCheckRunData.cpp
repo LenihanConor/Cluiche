@@ -2,10 +2,10 @@
 // (SimRunner weather-trace hook). Real checks run end to end through SimRunner with the F4 weather stub world.
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT1.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT3.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT1.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT3.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedTrace.h>
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherAdapter.h>
 #include <DraoiHexWorldSimRunner/RecordingTrace.h>

@@ -43,14 +43,14 @@ No Dia files are added or edited. Any task that would need a Dia change is `AD-0
 ## Implementation Patterns
 
 ### Files and layout
-- `Cluiche/CoW/Modules/WeatherDebug/`: `WeatherLayerRegistration`, `WeatherWindOverlay`, `WeatherCommands`,
+- `Cluiche/CoW/World/Weather/Debug/`: `WeatherLayerRegistration`, `WeatherWindOverlay`, `WeatherCommands`,
   `WeatherCellFields`, `WeatherCellDetails`, `WeatherHistoryEvents`, `WeatherDebugDomain` (`DIA_DEBUG` only).
-- Pure, `Cluiche/CoW/Shared/Weather/Debug/`: `WindOverlayPlan`, `WeatherCommand` (typed model, parser, validation,
+- Pure, `Cluiche/CoW/World/Weather/Debug/`: `WindOverlayPlan`, `WeatherCommand` (typed model, parser, validation,
   `IWeatherCommandSink`), `StormDetector`, `DroughtDetector`, `ExplainCell`.
 - Layer and event sidecar: `Assets/CoW/Global/Weather/weather_schema.json`, entries keyed
   `cow.weather.layers/<field>` (and `cow.weather.layers/wind_east`, `.../wind_north`). Catalogued, resolved through
   `PathStore`.
-- Tests: `Tests/GoogleTests/CoW/Weather/{TestWindOverlayPlan,TestWeatherCommands,TestWeatherDetectors,TestWeatherCellDetails,TestWeatherLayers}.cpp`. Fakes in `Cluiche/CoW/Shared/Weather/Testing/`.
+- Tests: `Tests/GoogleTests/CoW/Weather/{TestWindOverlayPlan,TestWeatherCommands,TestWeatherDetectors,TestWeatherCellDetails,TestWeatherLayers}.cpp`. Fakes in `Cluiche/CoW/World/Weather/Testing/`.
 - Layers, commands and metrics compile in all configurations; the `IDebugDomain`, card and overlay draw are
   `#if DIA_DEBUG`.
 - No string literals for names: layer ids (`weather.<snake_case>`), command names, schema keys and metric names

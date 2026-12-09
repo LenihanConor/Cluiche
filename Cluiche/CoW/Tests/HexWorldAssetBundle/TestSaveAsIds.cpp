@@ -1,8 +1,8 @@
 #include "pch.h"
 #include <gtest/gtest.h>
 
-#include <Modules/HexWorldAssetBundle/SourceWriter.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
+#include <World/AssetBundle/SourceWriter.h>
+#include <World/AssetBundle/WorldAssetKinds.h>
 
 #include <filesystem>
 #include <string>

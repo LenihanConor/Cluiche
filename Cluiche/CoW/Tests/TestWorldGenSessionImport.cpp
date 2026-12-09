@@ -7,8 +7,8 @@
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorldTerrain/WorldFiles.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <atomic>
 #include <cstring>

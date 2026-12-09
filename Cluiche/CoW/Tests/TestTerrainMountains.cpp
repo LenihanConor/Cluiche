@@ -1,7 +1,7 @@
 // S-1 Terrain Generator task 6: Stage 2 Mountains (ridgeMask, passMask, passes).
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

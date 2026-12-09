@@ -1,7 +1,7 @@
 // S-1 Terrain Generator task 3: scheduling, dirty propagation, layer registry, stage 0 SeedFields.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

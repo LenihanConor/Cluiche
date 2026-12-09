@@ -19,10 +19,10 @@
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
-#include <Modules/Weather/WeatherSaveParticipant.h>
-#include <Shared/Weather/WeatherPreset.h>
-#include <Shared/Weather/WeatherSaveFields.h>
-#include <Shared/Weather/WeatherStage.h>
+#include <World/Weather/WeatherSaveParticipant.h>
+#include <World/Weather/WeatherPreset.h>
+#include <World/Weather/WeatherSaveFields.h>
+#include <World/Weather/WeatherStage.h>
 
 #include "WeatherParamTestKit.h"
 #include "WeatherTestWorld.h"

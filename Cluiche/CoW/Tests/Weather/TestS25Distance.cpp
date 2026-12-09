@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedDistance.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedDistance.h>
 
 #include <algorithm>
 #include <cstdint>

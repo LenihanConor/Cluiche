@@ -4,7 +4,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldstep/worldsim-kit.md (section 5)
 **Research:** @docs/research/worldsim_data_driven/summary.md (section 0.1)
 
-Every world-sim system (World Generation worldgen, DraoiHexWorldWeather, DraoiHexWorldHydrology, DraoiHexWorldEcology, DraoiHexWorldEcologySuccession succession) names its commands, layers, schema keys, saves, formats, files and stages from one system token. `Cluiche/CoW/Shared/World/WorldSimNames.h` builds each name from the token; kit code uses only those builders. Fields and verbs are `snake_case` (lowercase letters, digits, underscores).
+Every world-sim system (World Generation worldgen, DraoiHexWorldWeather, DraoiHexWorldHydrology, DraoiHexWorldEcology, DraoiHexWorldEcologySuccession succession) names its commands, layers, schema keys, saves, formats, files and stages from one system token. `Cluiche/CoW/Shared/WorldSimNames.h` builds each name from the token; kit code uses only those builders. Fields and verbs are `snake_case` (lowercase letters, digits, underscores).
 
 ## Tokens
 

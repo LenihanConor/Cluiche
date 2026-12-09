@@ -4,9 +4,9 @@
 #include <DraoiHexWorldAssetBundle/IWorldAssetParticipant.h>
 #include <DraoiHexWorldAssetBundle/ParticipantRegistry.h>
 #include <DraoiHexWorldAssetBundle/Testing/FakeBundleFileSource.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/StartStateSaver.h>
-#include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/StartStateSaver.h>
+#include <World/AssetBundle/Testing/TempSourceBuilder.h>
 
 #include <filesystem>
 #include <fstream>

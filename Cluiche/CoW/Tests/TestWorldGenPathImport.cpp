@@ -2,9 +2,9 @@
 // CoW::WorldGenTerrainBaker (World Generation's ITerrainBaker implementation).
 #include <TestPaths.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Modules/WorldGen/WorldGenTerrainBaker.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenTerrainBaker.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
@@ -13,7 +13,7 @@
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <Modules/MessageBusHostModule.h>
-#include <Modules/Plumbing/RandomStreamModule.h>
+#include <Game/Plumbing/RandomStreamModule.h>
 #include <DiaCore/Json/external/json/json.h>
 
 #include <cstring>

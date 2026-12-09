@@ -10,9 +10,9 @@
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
-#include <Modules/Weather/WeatherInfluenceCommands.h>
-#include <Modules/WeatherDebug/WeatherCommands.h>
-#include <Shared/Weather/WeatherStage.h>
+#include <World/Weather/WeatherInfluenceCommands.h>
+#include <World/Weather/Debug/WeatherCommands.h>
+#include <World/Weather/WeatherStage.h>
 
 #include "WeatherTestWorld.h"
 

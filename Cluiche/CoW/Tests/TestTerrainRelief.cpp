@@ -2,7 +2,7 @@
 // (elevationRaw, oceanDepth), plus the stages 0-4 timing checkpoint (TerrainPerf, Release only).
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

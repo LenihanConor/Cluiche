@@ -297,7 +297,7 @@ bool WorldStructure::operator==(const WorldStructure& other) const {
 ### APIs
 
 ```cpp
-// WorldGenerationModule.h (CoW/Shared/WorldGeneration/)
+// WorldGenerationModule.h (CoW/World/WorldGen/)
 namespace CoW::WorldGeneration {
 
 class WorldGenerationModule : public Dia::Core::IModule {

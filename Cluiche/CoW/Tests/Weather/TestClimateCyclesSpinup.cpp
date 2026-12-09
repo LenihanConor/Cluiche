@@ -11,15 +11,15 @@
 #include <string>
 #include <vector>
 
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaMessageBus/Bus.h>
 #include <DraoiHexWorldWeather/ClimateCycleFile.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
-#include <Shared/Weather/WeatherCause.h>
-#include <Shared/Weather/WeatherStage.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
+#include <World/Weather/WeatherCause.h>
+#include <World/Weather/WeatherStage.h>
 
 #include "WeatherParamTestKit.h"
 #include "WeatherTestWorld.h"

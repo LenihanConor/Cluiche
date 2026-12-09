@@ -44,7 +44,7 @@ Cluiche/Assets/CoW/Stages/WeatherTestbed/
     misc/ApplicationFlow/weather_testbed.diaapp
     weather_testbed_worlds.json                      envelope "cow.weathertestbed_worlds", version 1 (curated world table)
 Cluiche/CoW/Modules/WeatherTestbedModule.h/.cpp        (WeatherTestbed prefix, feature-local, AD-002)
-Cluiche/CoW/Shared/Weather/WeatherTestbed/WeatherTestbedWorldPrechecks.h/.cpp   (pure)
+Cluiche/CoW/Testbeds/WeatherTestbed/WeatherTestbedWorldPrechecks.h/.cpp   (pure)
 ```
 
 Registered in CoWTestbedHost's debug menu. `dia validate manifest` accepts the stage and module list.

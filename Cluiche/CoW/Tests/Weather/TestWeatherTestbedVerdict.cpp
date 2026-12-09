@@ -3,10 +3,10 @@
 // The reports go under out/CoW/weather_testbed/ (PD-009), with an archive copy.
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherTestbedStubWorlds.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedRunTable.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedStormCell.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedWeatherChecks.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherTestbedStubWorlds.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedRunTable.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedStormCell.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherAdapter.h>
 #include <DraoiHexWorldSimRunner/Testing/SlowVerdictHelper.h>

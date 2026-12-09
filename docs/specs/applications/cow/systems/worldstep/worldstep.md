@@ -51,7 +51,7 @@ Putting all of that in DraoiHexWorldWeather would make DraoiHexWorldEcology's sp
 
 ### Placement
 
-**CoW-Shared** (AD-002). DraoiHexWorldWeather, DraoiHexWorldEcology, WeatherTestbed, EcologyTestbed and FullWorldTestbed all consume it. Pure logic in `Cluiche/CoW/Shared/WorldStep/`; the SimModule in `Cluiche/CoW/Modules/`.
+**CoW-Shared** (AD-002). DraoiHexWorldWeather, DraoiHexWorldEcology, WeatherTestbed, EcologyTestbed and FullWorldTestbed all consume it. Pure logic in `Cluiche/CoW/World/WorldStep/`; the SimModule in `Cluiche/CoW/Modules/`.
 
 ```
 SimPU

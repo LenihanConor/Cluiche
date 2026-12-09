@@ -17,8 +17,8 @@
 #include <DraoiHexWorldWeather/WeatherPreset.h>
 #include <DraoiHexWorldWeather/WeatherPresetApply.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
-#include <Shared/Weather/WeatherParameterStore.h>
-#include <Shared/Weather/WeatherTerrainBuilder.h>
+#include <World/Weather/WeatherParameterStore.h>
+#include <World/Weather/WeatherTerrainBuilder.h>
 
 #include <filesystem>
 #include <fstream>

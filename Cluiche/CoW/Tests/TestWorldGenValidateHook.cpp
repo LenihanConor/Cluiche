@@ -1,11 +1,11 @@
 // The validate hook: after cow.worldgen.validate {file}, World Generation tells the asset-bundle module (through
 // IWorldValidatedReceiver) whether the file passed, so the catalogue record's `validated` flag follows.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include "WorldGenAppFixture.h"
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
 

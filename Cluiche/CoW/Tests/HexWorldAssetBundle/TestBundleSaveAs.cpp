@@ -2,10 +2,10 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldAssetBundle/CheckBundle.h>
-#include <Modules/HexWorldAssetBundle/BundleSaver.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
+#include <World/AssetBundle/BundleSaver.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/TempSourceBuilder.h>
 
 #include <filesystem>
 #include <fstream>

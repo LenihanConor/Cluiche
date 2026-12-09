@@ -165,7 +165,7 @@ edgeInflow(c) = moistureOut[c]  if boundary.edge_inflow
 
 `ParallelFor(N, minRange, fn)` with `minRange` = 256 cells (tunable constant, starting point). Ranges are contiguous index spans; each range writes only cells inside its span. Fusing adjacent local passes is a **fallback** if the CPU gate is missed, not a starting design (user decision 2026-11-16).
 
-## Public API (additions to `CoW/Shared/Weather/`)
+## Public API (additions to `CoW/World/Weather/`)
 
 ```cpp
 namespace CoW::Weather {
@@ -290,17 +290,17 @@ namespace CoW::Weather {
 
 New (names tentative until Feature 1 fixes the folder layout):
 
-- `Cluiche/CoW/Shared/Weather/WeatherPipeline.h/.cpp`: the passes
-- `Cluiche/CoW/Shared/Weather/WindDirection.h/.cpp`: `SnapWindDirection`, direction tables, prevailing-direction function
-- `Cluiche/CoW/Shared/Weather/WeatherForcing.h`: forcing record
-- `Cluiche/CoW/Shared/Weather/WeatherStepProfile.h`
+- `Cluiche/CoW/World/Weather/WeatherPipeline.h/.cpp`: the passes
+- `Cluiche/CoW/World/Weather/WindDirection.h/.cpp`: `SnapWindDirection`, direction tables, prevailing-direction function
+- `Cluiche/CoW/World/Weather/WeatherForcing.h`: forcing record
+- `Cluiche/CoW/World/Weather/WeatherStepProfile.h`
 - `Tests/GoogleTests/CoW/Weather/` — one test file per pass group, `WindDirectionTests`, `WeatherDeterminismTests`, `WeatherEdgeInflowTests`, `WeatherForcingTests`, `WeatherPerfTests`
 - `Tests/GoogleTests/CoW/Golden/weather_layers.golden.json`
 - A test-local `ReverseRangeExecutor` and `FixedRangeExecutor(n)`. If DiaDeferredStep Feature 1 ships equivalents under `DiaDeferredStep/Testing/`, use those instead (tests ship with libraries).
 
 Modified:
 
-- `Cluiche/CoW/Shared/Weather/WeatherSimulation.h/.cpp` (Feature 1): `Capture` / `Run` / `Commit` / `Step` / `AddForcing`
+- `Cluiche/CoW/World/Weather/WeatherSimulation.h/.cpp` (Feature 1): `Capture` / `Run` / `Commit` / `Step` / `AddForcing`
 - `WeatherParameters` (Feature 1): adds `cloud_decay`
 - `draoihexworldweather.md`, to be updated when this spec is approved:
   - Public Interfaces (`Step` signature, `Capture`/`Run`/`Commit`)
@@ -377,7 +377,7 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 ## Draoi layer amendment (2026-11-21)
 
-Applies the World-Sim Kit's "Draoi layer amendment" (@docs/specs/applications/cow/systems/worldstep/worldsim-kit.md) and the system spec's matching section. Supersedes contradicting text above, including the `CoW/Shared/Weather/` paths in Public API and Files Touched. **This whole feature moves to package `DraoiHexWorldWeather`; the design is unchanged and the status stays `Approved`.**
+Applies the World-Sim Kit's "Draoi layer amendment" (@docs/specs/applications/cow/systems/worldstep/worldsim-kit.md) and the system spec's matching section. Supersedes contradicting text above, including the `CoW/World/Weather/` paths in Public API and Files Touched. **This whole feature moves to package `DraoiHexWorldWeather`; the design is unchanged and the status stays `Approved`.**
 
 - **Pure sim in Draoi:** `WeatherPipeline`, `WindDirection`, `WeatherForcing`, `WeatherStepProfile`, and `WeatherSimulation::Step` / `Capture` / `Run` / `Commit` / `AddForcing`. All passes, EC-03 to EC-20, the gather transport and the layer goldens are unchanged. No SimModule, bus, save or debug-domain wiring; no SimPU or step-chain knowledge.
 - **Contract reworded (thread-neutral):** "`Run` touches only the working copy; the caller must not overlap `Run` with `Capture` or `Commit`." Wherever Lifecycle and the purity ACs name the SimPU, a worker or a step chain, read "the caller". State is not passed or returned by value.

@@ -14,7 +14,7 @@
 #include <DiaObservation/Log/ISink.h>
 #include <DiaObservation/Log/LogEntry.h>
 #include <DiaObservation/Log/Logger.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
+#include <World/AssetBundle/WorldAssetKinds.h>
 
 #include <filesystem>
 #include <fstream>

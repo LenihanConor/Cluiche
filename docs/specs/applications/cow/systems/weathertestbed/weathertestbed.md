@@ -241,7 +241,7 @@ namespace CoW::Scenarios {                           // CoW-Shared, also used by
 ## Amendments to Sibling Specs (applied 2026-10-18)
 
 **DraoiHexWorldWeather** (CoW-owned, no AD-001 sign-off needed):
-1. **Pure `WeatherRunner`** in `CoW/Shared/Weather/`: initialise from a `WeatherTerrain`, spin up, then step N weeks with the season from the week. `WeatherModule` uses it, so the WeatherTestbed runner can't drift from the module.
+1. **Pure `WeatherRunner`** in `CoW/World/Weather/`: initialise from a `WeatherTerrain`, spin up, then step N weeks with the season from the week. `WeatherModule` uses it, so the WeatherTestbed runner can't drift from the module.
 2. **The command executor binds to a `WeatherSimulation&`,** not to `WeatherModule`. The module binds it to its own simulation, and the runner binds a second instance to its own. This follows the typed command model rule (UI and scripts call the same model).
 3. **Preset worlds:** DraoiHexWorldWeather Feature 6's "fixed preset world" is WeatherTestbed's `weather_testbed_coast_range` (preset + seed). DraoiHexWorldWeather's regression GoogleTests stay on hand-built terrain.
 4. Update the Testbed host section: WeatherTestbed is specced, the walkthrough is numeric-backed (not visual), and the deviation-7 `year_quality` note is closed by CHANGE-038/042.

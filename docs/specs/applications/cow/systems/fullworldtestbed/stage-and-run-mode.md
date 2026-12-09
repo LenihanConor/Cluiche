@@ -47,7 +47,7 @@ Each layer has its own testbed, but nothing runs them together on one world, and
 
 ### Placement
 
-Feature-local for the stage (AD-002): code in `Cluiche/CoW/Modules/` (FullWorldTestbed prefix), assets in `Cluiche/Assets/CoW/Stages/FullWorldTestbed/` (`full_world_testbed.diastage`, `misc/ApplicationFlow/full_world_testbed.diaapp`), following the F-2 stage's layout. The stage is created with the `/new-cow-stage` skill from the testbed roster. **`HistoryDriverModule` is CoW-Shared** (`Cluiche/CoW/Shared/History/`), because WeatherTestbed and EcologyTestbed need the same driver.
+Feature-local for the stage (AD-002): code in `Cluiche/CoW/Modules/` (FullWorldTestbed prefix), assets in `Cluiche/Assets/CoW/Stages/FullWorldTestbed/` (`full_world_testbed.diastage`, `misc/ApplicationFlow/full_world_testbed.diaapp`), following the F-2 stage's layout. The stage is created with the `/new-cow-stage` skill from the testbed roster. **`HistoryDriverModule` is CoW-Shared** (`Cluiche/CoW/World/History/`), because WeatherTestbed and EcologyTestbed need the same driver.
 
 ### Module composition (SimPU)
 

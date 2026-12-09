@@ -1,5 +1,5 @@
 // AC 40: this translation unit includes ONLY HydrologyInputsProvider.h (before anything else) and must compile.
-#include <Shared/Weather/HydrologyInputsProvider.h>
+#include <World/Weather/HydrologyInputsProvider.h>
 
 #include <gtest/gtest.h>
 

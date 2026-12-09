@@ -5,7 +5,7 @@
 
 #include <DiaAttribute/ParameterFile.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DiaMaths/Core/RandomStream.h>
 
 #include <cstdint>

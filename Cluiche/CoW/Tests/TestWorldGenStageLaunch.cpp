@@ -1,8 +1,8 @@
 // Launch presets (Stage Catalogue F2) Task 11 / AC 14: WorldGenerationModule::OnStageLaunch applies preset, seed and size
 // from a launch preset's override on top of the manifest config.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 using Dia::Core::StringCRC;
 

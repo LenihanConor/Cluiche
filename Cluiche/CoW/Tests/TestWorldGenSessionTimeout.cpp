@@ -10,7 +10,7 @@
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaMaths/Core/RandomStream.h>

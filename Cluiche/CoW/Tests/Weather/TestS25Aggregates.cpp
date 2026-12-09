@@ -1,7 +1,7 @@
 // Weather testbed Aggregates tests (Feature 2, AC 3).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedAggregates.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedAggregates.h>
 
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
 #include <DraoiHexWorldWeather/SmoothedWeather.h>

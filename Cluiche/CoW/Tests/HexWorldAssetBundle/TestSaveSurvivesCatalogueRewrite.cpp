@@ -5,9 +5,9 @@
 #include "pch.h"
 #include <gtest/gtest.h>
 
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/SaveCoordinator.h>
-#include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/SaveCoordinator.h>
+#include <World/AssetBundle/Testing/TempSourceBuilder.h>
 
 #include <chrono>
 #include <filesystem>

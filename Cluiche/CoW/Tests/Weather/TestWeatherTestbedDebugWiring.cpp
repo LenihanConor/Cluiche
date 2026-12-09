@@ -3,11 +3,11 @@
 // ProcessingUnit is needed: the card attaches to a (fake) relay and registry, history events reach a real CellHistoryRecorder
 // through RecorderEventSink, wind set_region resolves through a CellSelectorSet, and replies carry both days.
 // Spec: docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md (row 14a).
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/WeatherTestbed/WeatherTestbedDebugWiring.h>
-#include <Modules/WeatherTestbed/WeatherTestbedModule.h>
-#include <Modules/WeatherDebug/WeatherDebugDomain.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <Testbeds/WeatherTestbed/WeatherTestbedDebugWiring.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedModule.h>
+#include <World/Weather/Debug/WeatherDebugDomain.h>
+#include <Shared/WorldSimNames.h>
 
 #include "WeatherParamTestKit.h"
 

@@ -216,7 +216,7 @@ An imported world keeps its stored biomes. Nothing reclassifies it (the stage ca
 ## Public Interfaces
 
 ```cpp
-// CoW/Shared/WorldGeneration/BiomeTypes.h
+// CoW/World/WorldGen/BiomeTypes.h
 namespace CoW::WorldGeneration {
 
 enum class Biome : uint8_t { Ocean, Lake, GrasslandSteppe, TemperateForest, WetlandDelta, DesertBasin,
@@ -235,7 +235,7 @@ bool                 AreBiomesForbidden(Biome a, Biome b);         // symmetric;
 `WorldShapeParams` (terrain spec) gains `float temperatureOffset = 0; float moistureOffset = 0;` (each −0.3..0.3). `ShapeParam` gains `TemperatureOffset` and `MoistureOffset`, and `TerrainStage` gains `Temperature`, `Moisture` and `Biomes`. `FirstStageAffected` returns the stages in the table. `Cell` gains `Biome biome` (the enum is defined in `TerrainTypes.h` so `Cell` can hold it; `BiomeTypes.h` includes it).
 
 ```cpp
-// CoW/Shared/WorldGeneration/BiomeClassifier.h
+// CoW/World/WorldGen/BiomeClassifier.h
 class BiomeClassifier {
 public:
     explicit BiomeClassifier(const TerrainRules& rules);   // biome constants are part of TerrainRules

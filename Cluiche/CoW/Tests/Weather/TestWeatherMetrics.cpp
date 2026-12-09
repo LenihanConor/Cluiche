@@ -8,10 +8,10 @@
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherForcing.h>
-#include <Modules/WeatherDebug/WeatherHistoryEvents.h>
-#include <Modules/WeatherDebug/WeatherMetrics.h>
-#include <Shared/Weather/WeatherStage.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/Debug/WeatherHistoryEvents.h>
+#include <World/Weather/Debug/WeatherMetrics.h>
+#include <World/Weather/WeatherStage.h>
+#include <Shared/WorldSimNames.h>
 
 #include "WeatherTestWorld.h"
 

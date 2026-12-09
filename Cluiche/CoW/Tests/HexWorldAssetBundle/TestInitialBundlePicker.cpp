@@ -1,8 +1,8 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/InitialBundlePicker.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFakes.h>
+#include <World/AssetBundle/InitialBundlePicker.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
+#include <World/AssetBundle/Testing/BundleLoaderFakes.h>
 
 using namespace CoW;
 using namespace CoW::Testing;

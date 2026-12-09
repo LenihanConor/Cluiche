@@ -1,6 +1,6 @@
 // WorldGenDebugDomain attached through DomainStateRelayModule: Main-side adapter shows the card state and forwards commands.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 
 #ifdef DIA_DEBUG
@@ -11,10 +11,10 @@
 #include <DiaApplicationFlow/TypeRegistry.h>
 #include <Modules/DomainStateBridgeModule.h>
 #include <Modules/DomainStateRelayModule.h>
-#include <Modules/WorldGen/WorldGenDebugDomain.h>
+#include <World/WorldGen/WorldGenDebugDomain.h>
 
 #include <memory>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 using namespace Dia::ApplicationFlow;
 using Cluiche::AppFlow::DomainStateBridgeModule;

@@ -1,7 +1,7 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleApi.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/HexWorldAssetBundleApi.h>
 
 using namespace CoW;
 using namespace CoW::Testing;

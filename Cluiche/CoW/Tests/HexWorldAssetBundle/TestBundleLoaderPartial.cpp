@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
 
 using namespace CoW;
 using namespace CoW::Testing;

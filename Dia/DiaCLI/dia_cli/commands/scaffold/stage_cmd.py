@@ -319,20 +319,22 @@ def _write_text_nl(path: Path, text: str, nl: str) -> None:
     path.write_bytes(text.replace("\n", nl).encode("utf-8"))
 
 
-def _app_vcxproj_text(text: str, module: str) -> str:
+def _app_vcxproj_text(text: str, module: str, stage_dir: str = "Modules") -> str:
+    d = stage_dir.replace("/", "\\")
     return insert_items(text, [
-        ("ClCompile", f'    <ClCompile Include="Modules\\{module}.cpp" />'),
-        ("ClInclude", f'    <ClInclude Include="Modules\\{module}.h" />'),
+        ("ClCompile", f'    <ClCompile Include="{d}\\{module}.cpp" />'),
+        ("ClInclude", f'    <ClInclude Include="{d}\\{module}.h" />'),
     ])
 
 
-def _app_filters_text(text: str, module: str) -> str:
+def _app_filters_text(text: str, module: str, stage_dir: str = "Modules") -> str:
+    d = stage_dir.replace("/", "\\")
     return insert_items(text, [
-        ("ClCompile", f'    <ClCompile Include="Modules\\{module}.cpp">\n'
-                      f'      <Filter>Modules</Filter>\n'
+        ("ClCompile", f'    <ClCompile Include="{d}\\{module}.cpp">\n'
+                      f'      <Filter>{d}</Filter>\n'
                       f'    </ClCompile>'),
-        ("ClInclude", f'    <ClInclude Include="Modules\\{module}.h">\n'
-                      f'      <Filter>Modules</Filter>\n'
+        ("ClInclude", f'    <ClInclude Include="{d}\\{module}.h">\n'
+                      f'      <Filter>{d}</Filter>\n'
                       f'    </ClInclude>'),
     ])
 
@@ -348,11 +350,13 @@ def _scaffold_app_stage(
     if name == "Boot":
         raise click.ClickException("Stage name 'Boot' is reserved for the baseline boot stage.")
 
-    ctx = render_context(app, [], stage=name)
+    project_dir = repo_root / "Cluiche" / app
+    # Apps with a Testbeds/ tree (CoW) keep one folder per testbed stage; others use Modules/.
+    stage_dir = f"Testbeds/{name}" if (project_dir / "Testbeds").is_dir() else "Modules"
+    ctx = render_context(app, [], stage=name, stage_dir=stage_dir)
     snake = ctx["stage_snake"]
     module = f"{name}Module"
 
-    project_dir = repo_root / "Cluiche" / app
     assets_dir = repo_root / "Cluiche" / "Assets" / app
     vcxproj_path = project_dir / f"{app}.vcxproj"
     filters_path = project_dir / f"{app}.vcxproj.filters"
@@ -414,15 +418,15 @@ def _scaffold_app_stage(
     cat["assets"].extend(new_assets)
 
     proj_text, proj_nl = _read_text_nl(vcxproj_path)
-    if f"Modules\\{module}." in proj_text:
+    if f"\\{module}." in proj_text:
         raise click.ClickException(f"Stage '{name}' already exists in {rel(vcxproj_path)}.")
     flt_text, flt_nl = _read_text_nl(filters_path)
     edits = [
         (main_path, json.dumps(main, indent=4), main_nl),
         (diagame_path, json.dumps(game, indent=4), game_nl),
         (catalogue_path, json.dumps(cat, indent=4), cat_nl),
-        (vcxproj_path, _app_vcxproj_text(proj_text, module), proj_nl),
-        (filters_path, _app_filters_text(flt_text, module), flt_nl),
+        (vcxproj_path, _app_vcxproj_text(proj_text, module, stage_dir), proj_nl),
+        (filters_path, _app_filters_text(flt_text, module, stage_dir), flt_nl),
     ]
     ordered = sorted(files, key=lambda r: (not r.endswith((".h", ".cpp")), r))
 
@@ -485,7 +489,7 @@ def _scaffold_app_stage(
     help=(
         "Add the stage to an existing application made by 'dia scaffold app' (e.g. CoW) "
         "instead of CluicheTest. NAME is then the stage name as-is (no 'TestStage' suffix): "
-        "creates Cluiche/APP/Modules/NAMEModule.{h,cpp} and Cluiche/Assets/APP/Stages/NAME/, and "
+        "creates Cluiche/APP/Modules/NAMEModule.{h,cpp} (Testbeds/NAME/ when the app has a Testbeds/ folder) and Cluiche/Assets/APP/Stages/NAME/, and "
         "updates the app's main .diaapp (stage + Boot transition), .diagame, catalogue and vcxproj."
     ),
 )

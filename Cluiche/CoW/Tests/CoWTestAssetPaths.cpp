@@ -4,7 +4,7 @@
 #include <DraoiHexWorldTerrain/Testing/TerrainTestHost.h>
 #include <Shared/CoWNodeKinds.h>
 #include <Shared/CoWStepSeedNames.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 
 namespace
 {

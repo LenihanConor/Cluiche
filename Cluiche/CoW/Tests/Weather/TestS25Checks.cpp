@@ -3,8 +3,8 @@
 // TestS25ChecksT1..T9.cpp, which also supply the pass/fail rows (WeatherCheckRows.h).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedWeatherChecks.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>

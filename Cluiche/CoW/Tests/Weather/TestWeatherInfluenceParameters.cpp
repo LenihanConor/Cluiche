@@ -1,7 +1,7 @@
 // A4 weather-influence Task 2d: a kind row's optional `parameters` list ({key, op, value}) becomes DiaAttribute modifiers on
 // the weather ParameterFile while an influence of the kind is live. Catalogue-load legality (unknown key, illegal op for the
 // parameter's kind) and the stage's apply-at-latch / remove-on-expiry-or-removal lifecycle.
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include "WeatherParamTestKit.h"
 
 #include <DiaSaveGame/LoadContext.h>
@@ -9,7 +9,7 @@
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
 #include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
-#include <Modules/Weather/WeatherSaveParticipant.h>
+#include <World/Weather/WeatherSaveParticipant.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 
 namespace

@@ -1,4 +1,4 @@
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 
 #include <gtest/gtest.h>
 
@@ -6,7 +6,7 @@
 #include <string>
 
 #include <DraoiHexWorldTerrain/WorldLayerSource.h>
-#include <Shared/World/WorldSimNames.h>
+#include <Shared/WorldSimNames.h>
 
 // Worldsim-kit AC 14: every name S-1 registers matches the WorldSimNames pattern.
 // Spec: docs/specs/applications/cow/systems/worldstep/worldsim-kit.md (section 5)

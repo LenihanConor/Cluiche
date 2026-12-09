@@ -6,10 +6,10 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
-#include <Modules/HexWorldAssetBundle/BakedWorlds.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/Testing/SaveCommandRig.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
+#include <World/AssetBundle/BakedWorlds.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/Testing/SaveCommandRig.h>
+#include <World/AssetBundle/WorldAssetKinds.h>
 
 #include <filesystem>
 #include <string>

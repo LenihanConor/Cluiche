@@ -18,8 +18,8 @@
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Shared/CoWCalendar.h>
-#include <Shared/Weather/WeatherStage.h>
-#include <Shared/Weather/WeatherTerrainBuilder.h>
+#include <World/Weather/WeatherStage.h>
+#include <World/Weather/WeatherTerrainBuilder.h>
 
 #include "WeatherTestWorld.h"
 

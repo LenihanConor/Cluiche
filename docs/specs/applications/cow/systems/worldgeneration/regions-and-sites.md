@@ -145,7 +145,7 @@ Regions and nodes are right by construction, so this guarantee rarely fails. It 
 The hook is for kinds World Generation doesn't know about: the dragon layer's Hearth Sites, Nexus Nodes, world-thrones and dynasty starts, and whatever comes after. It is **not** how World Generation places its own nodes. The built-in nodes use the same `Site`/`SiteSet` storage and `SiteKindInfo` (so the generic services below cover them), but they are fixed code, not registered, and cannot be unregistered.
 
 ```cpp
-// CoW/Shared/WorldGeneration/Sites.h
+// CoW/World/WorldGen/Sites.h
 struct Site {                       // trivially copyable
     Dia::Core::StringCRC kind;      // the kind's id (PD-001)
     uint32_t             cell;
@@ -245,7 +245,7 @@ The `k…` constants here join `terrain_rules.json`. The values in this spec are
 ## Public Interfaces
 
 ```cpp
-// CoW/Shared/WorldGeneration/Regions.h
+// CoW/World/WorldGen/Regions.h
 namespace CoW::WorldGeneration {
 
 using RegionId = uint8_t;                  // 0 = ocean, 1..N
@@ -287,7 +287,7 @@ struct LayoutLimits {
 ```
 
 ```cpp
-// CoW/Shared/WorldGeneration/RegionsAndSites.h
+// CoW/World/WorldGen/RegionsAndSites.h
 PlaceResult RegionsAndSites::Place(WorldStructure& world, const SiteRegistry& registry,
                                    const GenParams& params, uint64_t attemptSeed,
                                    Dia::Maths::RandomStream& wldStream);

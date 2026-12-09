@@ -74,7 +74,7 @@ Each colour mode registers as a DiaCellLayers layer (Approved, not built):
 
 ### Domain and Ownership
 
-`WorldGenDebugDomain` is created by `WorldGenerationModule` under `DIA_DEBUG` and registered with the visual debugger, following CoW's `GameSpeedDebugDomain` (`Cluiche/CoW/Modules/GameSpeed/GameSpeedDebugDomain.h`).
+`WorldGenDebugDomain` is created by `WorldGenerationModule` under `DIA_DEBUG` and registered with the visual debugger, following CoW's `GameSpeedDebugDomain` (`Cluiche/CoW/Game/GameSpeed/GameSpeedDebugDomain.h`).
 
 - It lives on **SimPU** with the module, so drawers read `GetCurrentWorld()` and `GetLastReport()` directly with no cross-thread copy. This replaces the old "renderer on MainPU reads the world via event or shared state", which had no safe answer.
 - `IVisualDebugger::SetEnabled` is atomic, so the MainPU panel can toggle SimPU drawers.
@@ -151,7 +151,7 @@ Pan (WASD / arrow keys, clamped to world bounds), zoom (mouse wheel), reset (Hom
 ### APIs
 
 ```cpp
-// WorldGenDebugDomain.h (CoW/Shared/WorldGeneration/) — DIA_DEBUG only
+// WorldGenDebugDomain.h (CoW/World/WorldGen/) — DIA_DEBUG only
 namespace CoW::WorldGeneration {
 
 enum class ColourMode : uint8_t { Relief, Biome, Terrain, Region, Elevation, Latitude, WaterSource, DepthZone, Temperature, Moisture, Layer };   // Layer = by-name from Feature 1/8 layers

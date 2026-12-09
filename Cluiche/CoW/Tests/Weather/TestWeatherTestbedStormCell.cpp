@@ -1,7 +1,7 @@
 // WeatherTestbed Feature 3: the storm-cell chooser (AC 8).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedStormCell.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedStormCell.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>

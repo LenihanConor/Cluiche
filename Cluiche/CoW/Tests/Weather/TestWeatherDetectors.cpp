@@ -1,11 +1,11 @@
 // A4 Weather-Debug: precipitation history adapter and weather detectors.
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/Debug/IPrecipitationHistory.h>
-#include <Shared/Weather/Debug/PrecipitationHistoryAdapter.h>
-#include <Shared/Weather/Debug/StormDetector.h>
-#include <Shared/Weather/Debug/DroughtDetector.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/Debug/IPrecipitationHistory.h>
+#include <World/Weather/Debug/PrecipitationHistoryAdapter.h>
+#include <World/Weather/Debug/StormDetector.h>
+#include <World/Weather/Debug/DroughtDetector.h>
+#include <Shared/WorldSimNames.h>
 
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaCellHistory/Testing/StubGrid.h>

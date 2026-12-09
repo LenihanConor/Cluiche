@@ -24,10 +24,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
-    <ClCompile Include="Modules\{{ stage }}Module.cpp" />
+    <ClCompile Include="{{ stage_dir_win }}\{{ stage }}Module.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Modules\{{ stage }}Module.h" />
+    <ClInclude Include="{{ stage_dir_win }}\{{ stage }}Module.h" />
   </ItemGroup>
   <ItemGroup>
 {% for ref in references %}

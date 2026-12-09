@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMessages.h>
+#include <World/AssetBundle/HexWorldAssetBundleMessages.h>
 #include <DiaMessageBus/Bus.h>
 
 #include <cstring>

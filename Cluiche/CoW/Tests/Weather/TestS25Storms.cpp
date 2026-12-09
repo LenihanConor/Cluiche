@@ -3,8 +3,8 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherLayerIds.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedStorms.h>
+#include <Testbeds/WeatherTestbed/WeatherLayerIds.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedStorms.h>
 
 #include <cmath>
 #include <vector>

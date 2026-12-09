@@ -1,11 +1,11 @@
 // Spec: docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md (Feature 7, AC3-AC6, AC10)
 // Plan: worldgen-panel-rest.plan.md task 3 (coloured region edges, tagged site markers, dynasty starts, evidence).
 #include <gtest/gtest.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorldTerrain/WorldLayerSource.h>
 #include <DraoiHexWorldTerrain/WorldOverlayGeometry.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <cmath>
 

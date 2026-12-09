@@ -33,7 +33,7 @@ The panel's *layout* is WeatherTestbed Feature 1's mockup. This feature defines 
 
 ### Placement
 
-`Cluiche/CoW/Modules/WeatherDebug/`: `WeatherLayerRegistration`, `WeatherWindOverlay`, `WeatherCommands`, `WeatherCellDetails`, `WeatherHistoryEvents`; pure parts in `Cluiche/CoW/Shared/Weather/Debug/`: `WindOverlayPlan`, `WeatherCommand` (the typed model, parser, validation), `StormDetector`, `DroughtDetector`, `ExplainCell`. `WeatherModule` owns them; layers and commands are compiled in **all** configurations (FullWorldTestbed's headless regression needs them in Release), and the `IDebugDomain`, the panel card and the overlay draw callback are `DIA_DEBUG` only.
+`Cluiche/CoW/World/Weather/Debug/`: `WeatherLayerRegistration`, `WeatherWindOverlay`, `WeatherCommands`, `WeatherCellDetails`, `WeatherHistoryEvents`; pure parts in `Cluiche/CoW/World/Weather/Debug/`: `WindOverlayPlan`, `WeatherCommand` (the typed model, parser, validation), `StormDetector`, `DroughtDetector`, `ExplainCell`. `WeatherModule` owns them; layers and commands are compiled in **all** configurations (FullWorldTestbed's headless regression needs them in Release), and the `IDebugDomain`, the panel card and the overlay draw callback are `DIA_DEBUG` only.
 
 ### Cell layers
 

@@ -30,7 +30,7 @@ F4 live wiring / content validation, F5 runner export + RecordedTrace  <- after 
 
 | Needed | Gates | Owner |
 |---|---|---|
-| `HistoryDriverModule` (CoW-Shared) | F5 recording (built: `Cluiche/CoW/Modules/History/`); step-back and timeline moved to HexWorldInspector | Done |
+| `HistoryDriverModule` (CoW-Shared) | F5 recording (built: `Cluiche/CoW/World/History/`); step-back and timeline moved to HexWorldInspector | Done |
 | DraoiHexWorldAssetBundle (bundle load; project absent in repo 2026-12-06) | F1 world load, F4 `IWorldIds` and content validation | DraoiHexWorldAssetBundle |
 | DraoiHexWorldSimRunner (shared bake/verdict runner, to be specced) | F3, F5 headless export, F4 agreement test | Unspecced |
 | CoWTestbedHost shared sections `world`, `clock`, `health`, `viewer` (absent) | F1 card | CoWTestbedHost |
@@ -76,7 +76,7 @@ Row number = feature number. Recommended build order: **2, 1, 3, 4, 5** (see the
 Audit of F2 (not-started rows), F4 and F5 against the 2026-12-04 tool-tier amendments (PD-015, live-only cards) and amendment 8 to weather-checks. F1 and F3 plans are re-planned elsewhere.
 - **Superseded system-plan text:** curated worlds / scout / prechecks / size picker (now baked bundles under `Cluiche/Assets/CoW/Global/Worlds/`, absent so far); `cow.weathertestbed.run/report/baseline` commands and the `WeatherTestbedCommandRegistrar` six-name rule (all removed; F3 command registration cross-feature rule is void); `cow.weathertestbed.status` fields (decision 16); live check-line panel and ring; Export history button; "DiaAutomation smokes for a scenario and the verdict run".
 - **Open-items updates:** F1 ODQ 2 resolved (three size bundles, verdicts at Small); F4 ODQ 1 still open (spike); F5 ODQ 1 now points at HexWorldInspector Features 2/8/9; decision 1 done (`HistoryDriverModule` built).
-- **Real paths:** checks `Cluiche/CoW/Shared/Weather/WeatherTestbed/`; module `Cluiche/CoW/Modules/WeatherTestbed/`; tests `Cluiche/CoW/Tests/` (new CoW `.cpp` also needs a `CoWTests.vcxproj` ClCompile); detectors `Cluiche/CoW/Shared/Weather/Debug/`.
+- **Real paths:** checks `Cluiche/CoW/Testbeds/WeatherTestbed/`; module `Cluiche/CoW/Testbeds/WeatherTestbed/`; tests `Cluiche/CoW/Tests/` (new CoW `.cpp` also needs a `CoWTests.vcxproj` ClCompile); detectors `Cluiche/CoW/World/Weather/Debug/`.
 
 ## Open items carried from the specs
 

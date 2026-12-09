@@ -1,8 +1,8 @@
 // Weather testbed layer ids, terrain view and the weather-trace guard (Feature 2, plan task 2).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/WeatherLayerIds.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherLayerIds.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedTrace.h>
 
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>

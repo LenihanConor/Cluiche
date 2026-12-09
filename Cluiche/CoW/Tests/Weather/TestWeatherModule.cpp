@@ -12,8 +12,8 @@
 #include <thread>
 #include <type_traits>
 
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaMessageBus/Bus.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
@@ -21,7 +21,7 @@
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
 #include "WeatherTestWorld.h"
 #include "WeatherParamTestKit.h"
 
@@ -548,13 +548,13 @@ TEST(WeatherModuleHealth, NoWeatherSourceOrTestUsesTheForbiddenHealthWord)
     std::filesystem::path root;
     while (!dir.empty())
     {
-        if (std::filesystem::is_directory(dir / "Cluiche/CoW/Shared/Weather", ec)) { root = dir; break; }
+        if (std::filesystem::is_directory(dir / "Cluiche/CoW/World/Weather", ec)) { root = dir; break; }
         const std::filesystem::path parent = dir.parent_path();
         if (parent == dir) { break; }
         dir = parent;
     }
     ASSERT_FALSE(root.empty());
-    const std::filesystem::path dirs[] = { root / "Cluiche/CoW/Shared/Weather", root / "Cluiche/CoW/Modules/Weather",
+    const std::filesystem::path dirs[] = { root / "Cluiche/CoW/World/Weather", root / "Cluiche/CoW/World/Weather",
                                            root / "Cluiche/CoW/Tests/Weather", root / "Draoi/HexWorld/DraoiHexWorldWeather" };
     unsigned scanned = 0;
     for (const auto& d : dirs)

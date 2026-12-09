@@ -2,9 +2,9 @@
 // partial, plus the degenerate-input edges (empty and one-cell grids, hex-adjacency corners, window limits, off-by-one
 // cells, commands before the first world, a full queue that drains). Existing tests are not repeated.
 #include <TestPaths.h>
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
 
 #include "WeatherParamTestKit.h"
 
@@ -18,16 +18,16 @@
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
-#include <Modules/WeatherDebug/WeatherCommands.h>
-#include <Shared/Weather/Debug/DroughtDetector.h>
-#include <Shared/Weather/Debug/StormDetector.h>
-#include <Shared/Weather/Debug/WeatherCommand.h>
-#include <Shared/Weather/Debug/WeatherCommandSink.h>
-#include <Shared/Weather/Debug/WeatherQueries.h>
-#include <Shared/Weather/Debug/WeatherStateCommands.h>
-#include <Shared/Weather/Debug/WindOverlayPlan.h>
-#include <Shared/Weather/WeatherSaveFields.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/Debug/WeatherCommands.h>
+#include <World/Weather/Debug/DroughtDetector.h>
+#include <World/Weather/Debug/StormDetector.h>
+#include <World/Weather/Debug/WeatherCommand.h>
+#include <World/Weather/Debug/WeatherCommandSink.h>
+#include <World/Weather/Debug/WeatherQueries.h>
+#include <World/Weather/Debug/WeatherStateCommands.h>
+#include <World/Weather/Debug/WindOverlayPlan.h>
+#include <World/Weather/WeatherSaveFields.h>
+#include <Shared/WorldSimNames.h>
 
 namespace
 {

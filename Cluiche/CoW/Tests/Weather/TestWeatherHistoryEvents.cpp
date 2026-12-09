@@ -2,9 +2,9 @@
 // stage's commit through an injected sink. ACs 22, 23, 27-31.
 #include <gtest/gtest.h>
 
-#include <Modules/WeatherDebug/WeatherHistoryEvents.h>
-#include <Shared/Weather/Debug/PrecipitationHistoryAdapter.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/Debug/WeatherHistoryEvents.h>
+#include <World/Weather/Debug/PrecipitationHistoryAdapter.h>
+#include <Shared/WorldSimNames.h>
 
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaCellHistory/Testing/StubGrid.h>

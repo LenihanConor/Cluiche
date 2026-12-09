@@ -8,10 +8,10 @@
 #include <DiaObservation/Log/Logger.h>
 #include <DiaObservation/Metric/Counter.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
-#include <Modules/HexWorldAssetBundle/AssetLocator.h>
-#include <Modules/HexWorldAssetBundle/AssetLocatorWiring.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMetrics.h>
-#include <Modules/HexWorldAssetBundle/Testing/AssetLocatorFakes.h>
+#include <World/AssetBundle/AssetLocator.h>
+#include <World/AssetBundle/AssetLocatorWiring.h>
+#include <World/AssetBundle/HexWorldAssetBundleMetrics.h>
+#include <World/AssetBundle/Testing/AssetLocatorFakes.h>
 
 #include <map>
 #include <string>

@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3), @docs/specs/applications/dia/systems/diacli/preserve-subfolder-deploy.md (dia-needs #17), @docs/specs/applications/dia/systems/diacli/dev-source-alias.md (dia-needs #16)
-**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`): aliases, `AssetLocator`, the asset-kind table and the deploy contract are CoW content and paths, so none of it enters the Draoi library (which takes file text from the caller). Only placement changes. See the parent's Placement.
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/World/AssetBundle/`): aliases, `AssetLocator`, the asset-kind table and the deploy contract are CoW content and paths, so none of it enters the Draoi library (which takes file text from the caller). Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Gameplay Domains:** debug
@@ -42,7 +42,7 @@ DraoiHexWorldAssetBundle writes assets to the source tree and the game loads the
 
 ## Architecture
 
-`Cluiche/CoW/Modules/HexWorldAssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
+`Cluiche/CoW/World/AssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
 
 ```
 WorldAssetKinds    the table: kind, folder under Global/, extension, format id, owner

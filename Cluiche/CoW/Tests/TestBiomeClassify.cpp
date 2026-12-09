@@ -5,7 +5,7 @@
 #include <DraoiHexWorldTerrain/Testing/BiomeChecks.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldTerrain/Testing/BiomeTestGrids.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

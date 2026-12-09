@@ -6,10 +6,10 @@
 
 #include <DiaCellLayers/Testing/LogCapture.h>
 #include <DraoiHexWorldWeather/Testing/ClimateTestCycles.h>
-#include <Shared/Weather/WeatherCause.h>
-#include <Shared/Weather/WeatherEntry.h>
-#include <Shared/Weather/WeatherLatch.h>
-#include <Shared/Weather/WeatherStage.h>
+#include <World/Weather/WeatherCause.h>
+#include <World/Weather/WeatherEntry.h>
+#include <World/Weather/WeatherLatch.h>
+#include <World/Weather/WeatherStage.h>
 
 namespace
 {

@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <Shared/CoWCalendar.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedHelpers.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedHelpers.h>
 
 #include <cstdint>
 

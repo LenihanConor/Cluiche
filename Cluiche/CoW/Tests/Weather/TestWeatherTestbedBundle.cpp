@@ -3,11 +3,11 @@
 // Spec: docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md (bundle load, status).
 #include <gtest/gtest.h>
 
-#include <Modules/WeatherTestbed/WeatherTestbedModule.h>
-#include <Shared/Weather/WeatherTestbed/Testing/FakeBundleLoader.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedModule.h>
+#include <Testbeds/WeatherTestbed/Testing/FakeBundleLoader.h>
 #include <DiaCellLayers/Testing/LogCapture.h>
-#include <Modules/Weather/WeatherModule.h>   // before the debug domain: pulls WorldGenerationModule.h ahead of windows.h
-#include <Modules/WeatherDebug/WeatherDebugDomain.h>
+#include <World/Weather/WeatherModule.h>   // before the debug domain: pulls WorldGenerationModule.h ahead of windows.h
+#include <World/Weather/Debug/WeatherDebugDomain.h>
 
 using namespace CoW;
 using Dia::Core::StringCRC;

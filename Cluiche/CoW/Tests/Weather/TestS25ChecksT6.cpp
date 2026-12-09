@@ -4,12 +4,12 @@
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT6.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedReopen.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT6.h>
 
 #include "WeatherCheckRows.h"
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedStorms.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedStorms.h>
 
 #include <cmath>
 #include <cstring>

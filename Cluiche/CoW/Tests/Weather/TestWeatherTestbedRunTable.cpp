@@ -1,9 +1,9 @@
 // WeatherTestbed Feature 3: the run table over SimRunner (AC 1, AC 25 feed mapping, AC 9/10 setup content).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedRunTable.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedWeatherChecks.h>
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherTestbedStubWorlds.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedRunTable.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherTestbedStubWorlds.h>
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherSetup.h>
 

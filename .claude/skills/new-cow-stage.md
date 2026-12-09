@@ -61,7 +61,7 @@ Use `--dry-run` first if unsure. `--budget` is accepted but ignored for app stag
 
 ### Step 5 — Add panel stubs
 
-Read the generated `Cluiche/CoW/Modules/<Name>TestbedStageModule.h/.cpp`. For each mode and preset the roster names (for example isolated and live for S-2), add an empty ImGui panel stub inside this one stage, and a TODO naming the GDD section it implements. Update `kDescription` to a real one-liner. Do not write simulation or visual content.
+Read the generated `Cluiche/CoW/Testbeds/<Name>TestbedStage/<Name>TestbedStageModule.h/.cpp` (CoW testbed stages each get a folder under `Testbeds/`). For each mode and preset the roster names (for example isolated and live for S-2), add an empty ImGui panel stub inside this one stage, and a TODO naming the GDD section it implements. Update `kDescription` to a real one-liner. Do not write simulation or visual content.
 
 ### Step 6 — Build and prove
 

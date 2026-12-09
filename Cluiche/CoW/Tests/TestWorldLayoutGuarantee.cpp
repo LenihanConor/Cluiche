@@ -13,7 +13,7 @@
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainSliderDriver.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaMaths/Core/RandomStream.h>
 

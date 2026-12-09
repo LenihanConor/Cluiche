@@ -8,7 +8,7 @@
 #include <DraoiHexWorldTerrain/GenerationRun.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainSliderDriver.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaCellLayers/Testing/LogCapture.h>
 #include <DiaMaths/Core/RandomStream.h>

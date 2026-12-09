@@ -1,7 +1,7 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetCatalogueCheck.h>
-#include <Modules/HexWorldAssetBundle/Testing/AssetLocatorFakes.h>
+#include <World/AssetBundle/WorldAssetCatalogueCheck.h>
+#include <World/AssetBundle/Testing/AssetLocatorFakes.h>
 
 #include <filesystem>
 #include <string>

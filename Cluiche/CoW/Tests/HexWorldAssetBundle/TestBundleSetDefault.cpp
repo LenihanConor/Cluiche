@@ -3,10 +3,10 @@
 
 #include <DiaAttribute/AssetEnvelope.h>
 #include <DraoiHexWorldAssetBundle/BundleResolver.h>
-#include <Modules/HexWorldAssetBundle/BakedWorlds.h>
-#include <Modules/HexWorldAssetBundle/DefaultWorldSetter.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
+#include <World/AssetBundle/BakedWorlds.h>
+#include <World/AssetBundle/DefaultWorldSetter.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/WorldBundleCommands.h>
 #include <TestPaths.h>
 
 #include <algorithm>

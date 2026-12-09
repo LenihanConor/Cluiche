@@ -46,7 +46,7 @@ The CoW `debug-panel.html` is an older copy that cannot render sections, and dea
    - If the sections block does not fit, it is dropped, the snapshot is flagged truncated, and the drop is reported through the existing truncation health and warning.
 3. `DebugPanelPageModule` (Main) reads the sections part of the snapshot it already receives and calls `updateSections` with it, skipping identical payloads as now. It does not build or interpret section JSON.
 4. A page command whose id is a registered section (`app.onCommand(sectionId, cmd, args)`) travels on the existing `DebugPanelCommand` stream. `VisualDebuggerModule` routes it to `ISection::OnCommand` on Sim, before domain routing. An unknown id falls through to domains unchanged.
-5. A CoW SimPU registrar module (`Cluiche/CoW/Modules/DebugSections/`) registers `world`, `clock`, `health` and `viewer` at start and unregisters them at stop. A second registration of an id is rejected and logged by the registry, with no extra handling.
+5. A CoW SimPU registrar module (`Cluiche/CoW/Debug/DebugSections/`) registers `world`, `clock`, `health` and `viewer` at start and unregisters them at stop. A second registration of an id is rejected and logged by the registry, with no extra handling.
 6. `clock` shows:
    - date, pause state and speed;
    - step week / season / year;

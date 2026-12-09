@@ -1,10 +1,10 @@
 // CoW::WorldGenerationModule::GetWorldContentHash: the content hash of the current world's .wld.json document.
 #include <TestPaths.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DiaCore/Json/external/json/json.h>
 
 #include <filesystem>

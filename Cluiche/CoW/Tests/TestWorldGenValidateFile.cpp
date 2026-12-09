@@ -2,11 +2,11 @@
 // .wld.json from disk with the same guarantees as the no-arg form, without touching the loaded world, its revision or
 // the kept fresh evidence.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include "WorldGenAppFixture.h"
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
 #include <sstream>

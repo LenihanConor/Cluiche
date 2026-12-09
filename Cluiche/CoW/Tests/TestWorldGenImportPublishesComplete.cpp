@@ -2,7 +2,7 @@
 // WorldGenerationComplete once, carrying the world's revision and the file's recorded seed; downstream modules that
 // initialise on that message (Weather) therefore initialise once from an imported world.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include "WorldGenAppFixture.h"
 
 using namespace Dia::Core;

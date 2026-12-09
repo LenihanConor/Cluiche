@@ -4,11 +4,11 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorldTerrain/WorldFiles.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <chrono>
 #include <filesystem>

@@ -4,7 +4,7 @@
 #include <chrono>
 #include <thread>
 
-#include <Shared/WorldStep/SpinUpSlot.h>
+#include <World/WorldStep/SpinUpSlot.h>
 
 namespace CoW {
 namespace WorldStep {

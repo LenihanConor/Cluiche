@@ -1,8 +1,8 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
-#include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
-#include <Modules/HexWorldAssetBundle/Testing/FakeParticipantProvider.h>
+#include <World/AssetBundle/BundleModuleConfig.h>
+#include <World/AssetBundle/ParticipantWiring.h>
+#include <World/AssetBundle/Testing/FakeParticipantProvider.h>
 #include <DraoiHexWorldAssetBundle/Testing/FakeParticipant.h>
 
 using namespace CoW;

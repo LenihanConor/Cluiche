@@ -10,7 +10,7 @@
 //   3. WorldStepModule::DoUpdate                         (the cadence: resync, readiness, retry, kick)
 #include <gtest/gtest.h>
 
-#include <Modules/WorldStep/WorldStepModule.h>
+#include <World/WorldStep/WorldStepModule.h>
 #include <Modules/SimQueryHostModule.h>
 #include <DiaDeferredStep/Testing/FakeStepStage.h>
 

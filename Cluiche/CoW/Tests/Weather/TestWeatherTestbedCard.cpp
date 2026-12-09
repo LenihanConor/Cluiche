@@ -1,15 +1,15 @@
 // WeatherTestbed card wiring (plan row 33, ACs 23-24): the card declares uses = world, clock, health, viewer, and the
 // `world` section's detail rows are fed from the stage's bundle status plus the baseline note.
-#include "Modules/WorldGen/WorldGenerationModule.h"
+#include "World/WorldGen/WorldGenerationModule.h"
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
 
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
-#include "Modules/DebugSections/WorldSection.h"
-#include "Modules/WeatherTestbed/WeatherTestbedCard.h"
-#include "Modules/WeatherTestbed/WeatherTestbedModule.h"
-#include <Shared/Weather/WeatherTestbed/Testing/FakeBundleLoader.h>
+#include "Debug/DebugSections/WorldSection.h"
+#include "Testbeds/WeatherTestbed/WeatherTestbedCard.h"
+#include "Testbeds/WeatherTestbed/WeatherTestbedModule.h"
+#include <Testbeds/WeatherTestbed/Testing/FakeBundleLoader.h>
 
 using Dia::Core::StringCRC;
 

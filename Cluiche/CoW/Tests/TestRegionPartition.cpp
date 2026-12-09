@@ -5,7 +5,7 @@
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 #include <DraoiHexWorldTerrain/Testing/RegionTestWorlds.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainSliderDriver.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaMaths/Core/RandomStream.h>
 

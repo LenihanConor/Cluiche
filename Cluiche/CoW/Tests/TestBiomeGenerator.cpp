@@ -6,7 +6,7 @@
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 #include <DraoiHexWorldTerrain/Testing/BiomeChecks.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainSliderDriver.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <algorithm>
 #include <cmath>

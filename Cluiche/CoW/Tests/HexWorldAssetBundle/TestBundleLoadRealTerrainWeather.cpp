@@ -4,15 +4,15 @@
 // and the REAL WeatherPackParticipant (over a real WeatherModule). Faked: the file source is in memory, the terrain-complete
 // signal is a driver that reads the module's session revision and then spins the weather stage up (what the bus message
 // WorldGenerationComplete does in the game), and the weather stage reads a hand-built 8x6 world instead of the generated one.
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherPackParticipant.h>
-#include <Modules/WorldGen/TerrainParticipant.h>
-#include <Modules/HexWorldAssetBundle/BundleLoader.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFakes.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherPackParticipant.h>
+#include <World/WorldGen/TerrainParticipant.h>
+#include <World/AssetBundle/BundleLoader.h>
+#include <World/AssetBundle/Testing/BundleLoaderFakes.h>
 #include <DraoiHexWorldAssetBundle/Testing/FakeBundleFileSource.h>
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <TestPaths.h>
 #include "../Weather/WeatherParamTestKit.h"
 #include "../WorldStep/WorldStepTestRig.h"

@@ -1,8 +1,8 @@
 // A4 Weather-Debug Task 7: ExplainCell tests (AC 10).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/Debug/ExplainCell.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/Debug/ExplainCell.h>
+#include <Shared/WorldSimNames.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DraoiHexWorldWeather/WeatherPipeline.h>
 #include <DraoiHexWorldWeather/WeatherTypes.h>

@@ -16,11 +16,11 @@ System plan: @worldgenerationpipeline.plan.md (task 7). Small map (66 × 42) onl
 
 Drafted from the code survey on 2026-10-18. Check against the real code before marking tasks Done.
 
-**Layout.** Pure CoW-Shared code in `Cluiche/CoW/Shared/WorldGeneration/` (namespace `CoW::WorldGeneration`, includes as `<Shared/WorldGeneration/X.h>`). No Dia module dependency beyond DiaMaths (noise, `RandomStream`), DiaPathfinding (`HexTopology`), DiaCore (`StringCRC`, jsoncpp). Test helpers in `Cluiche/CoW/Shared/WorldGeneration/Testing/` (header-only). Tests in `Cluiche/Tests/GoogleTests/CoW/TestTerrain*.cpp`, plain `TEST(Suite, Name)` (CoW tests use no fixtures).
+**Layout.** Pure CoW-Shared code in `Cluiche/CoW/World/WorldGen/` (namespace `CoW::WorldGeneration`, includes as `<Shared/WorldGeneration/X.h>`). No Dia module dependency beyond DiaMaths (noise, `RandomStream`), DiaPathfinding (`HexTopology`), DiaCore (`StringCRC`, jsoncpp). Test helpers in `Cluiche/CoW/World/WorldGen/Testing/` (header-only). Tests in `Cluiche/Tests/GoogleTests/CoW/TestTerrain*.cpp`, plain `TEST(Suite, Name)` (CoW tests use no fixtures).
 
 **Build wiring (every task that adds files).** Use `dia docs vcxproj-add` with `--dry-run` first:
 - `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (and `.cpp`).
-- `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` for each new `.cpp` (GoogleTests compiles CoW sources directly; header-only files need no entry).
+- `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` for each new `.cpp` (GoogleTests compiles CoW sources directly; header-only files need no entry).
 - `dia docs vcxproj-add GoogleTests "CoW\TestTerrainX.cpp"` for each test file.
 
 **Code style** (match `Shared/GameSpeedController.h`): leading `//` comment naming the class, "pure logic", and `// Spec: docs/specs/...md`; `#pragma once`; `constexpr kPascalCase` constants; `enum class X : uint8_t` with an `inline const char* XName(X)` switch ending `return "Unknown";`; structs with member default initialisers; members `mPascalCase`; Allman braces, 4 spaces.

@@ -7,9 +7,9 @@
 
 #include "WeatherCheckRows.h"
 #include <DraoiHexWorldSimRunner/Testing/ScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT3.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedReopen.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT3.h>
 
 #include <cmath>
 #include <cstring>

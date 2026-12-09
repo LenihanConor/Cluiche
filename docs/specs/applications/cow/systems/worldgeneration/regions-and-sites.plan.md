@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/regions-and-sites.md
 **Status:** Done
 
-System plan row: task 12 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/Shared/WorldGeneration/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 12 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/World/WorldGen/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 **Scope decision (user, 2026-11-10): build standalone.** Feature 2 (`IWorldGuarantee`, `WorldLayoutGuarantee`, tasks 13), Feature 3 (retry loop, `GenerationReport`, task 14) and `GenParams` are NOT built. This plan builds small local equivalents: `PlaceResult` and `DeriveSubSeed` (CoW-Shared), `SiteSet`/`SiteRegistry`/`ISitePlacer`, and a pure `CheckLayout(world, ...)` function returning evidence that task 13 will wrap as `WorldLayoutGuarantee`. `Place` runs once at attempt 0 after a Regenerate. Deferred to later tasks: AC8's guarantee wrapper (the pure check IS built and tested here), AC10 (retry), AC11 JSON parts (task 16), AC14 (imports).
 
@@ -29,7 +29,7 @@ Decisions made at plan time; check against the real code before marking tasks Do
 
 **Test helpers in `Testing/`.** `RegionTestWorlds.h` (hand-built worlds for AC8 violations and for barriers with/without passes, rivers, coastal gaps), `TestPlacers.h` (placers A, B depends on A, C independent; a placer that returns retryable/terrainCause; a failing test guarantee is task 14's), `RegionChecks.h` (region validity helpers shared with the dragon layer: partition, connectivity, zone purity, neighbours symmetric).
 
-**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` per new Shared .cpp and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; PowerShell or literal paths only; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Region*:*Site*:*Biome*:*Terrain*:*WorldGen*" --shards 2`; one full run only in the last task.
+**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` per new Shared .cpp and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; PowerShell or literal paths only; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Region*:*Site*:*Biome*:*Terrain*:*WorldGen*" --shards 2`; one full run only in the last task.
 
 **Test tiers.** Default run: hand-built cases, golden region arrays for fixed seeds, cheap seed subset (3 seeds x default + 3 presets). 20/100-seed sweeps in `SLOW_` suites. AC5/AC7/AC8b distribution items are tuning-gated: if a threshold fails, report numbers, do not tune (tuning is at the visual gate, task 10).
 

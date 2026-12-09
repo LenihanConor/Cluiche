@@ -3,7 +3,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <Modules/DebugSections/HealthSection.h>
+#include <Debug/DebugSections/HealthSection.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 
 using namespace CoW::DebugSections;

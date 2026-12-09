@@ -1,10 +1,10 @@
 // A4 weather-debug task 15b: the logic behind `cow.weather.find` and `cow.weather.info` (AC 18, AC 21).
 #include "WeatherParamTestKit.h"
 
-#include <Shared/Weather/Debug/DroughtDetector.h>
-#include <Shared/Weather/Debug/IPrecipitationHistory.h>
-#include <Shared/Weather/Debug/StormDetector.h>
-#include <Shared/Weather/Debug/WeatherQueries.h>
+#include <World/Weather/Debug/DroughtDetector.h>
+#include <World/Weather/Debug/IPrecipitationHistory.h>
+#include <World/Weather/Debug/StormDetector.h>
+#include <World/Weather/Debug/WeatherQueries.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldWeather/WeatherPipeline.h>

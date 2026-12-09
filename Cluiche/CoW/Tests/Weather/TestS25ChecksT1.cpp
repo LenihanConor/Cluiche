@@ -1,8 +1,8 @@
 // Weather testbed Test 1 check tests (Feature 2).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT1.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT1.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>

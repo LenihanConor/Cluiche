@@ -66,10 +66,10 @@
 #include "pch.h"
 #include <gtest/gtest.h>
 
-#include <Modules/HexWorldAssetBundle/SaveCoordinator.h>
-#include <Modules/HexWorldAssetBundle/SourceWriter.h>
-#include <Modules/HexWorldAssetBundle/Testing/SaveCommandRig.h>
-#include <Modules/HexWorldAssetBundle/WorldValidatedFlag.h>
+#include <World/AssetBundle/SaveCoordinator.h>
+#include <World/AssetBundle/SourceWriter.h>
+#include <World/AssetBundle/Testing/SaveCommandRig.h>
+#include <World/AssetBundle/WorldValidatedFlag.h>
 
 #include <DraoiHexWorldSimRunner/AtomicWrite.h>
 

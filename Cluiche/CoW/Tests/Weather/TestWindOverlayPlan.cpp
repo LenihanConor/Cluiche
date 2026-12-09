@@ -1,7 +1,7 @@
 // A4 Weather-Debug task 8: wind overlay sampling plan and config validation (AC 4-9).
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/Debug/WindOverlayPlan.h>
+#include <World/Weather/Debug/WindOverlayPlan.h>
 
 #include <cstring>
 #include <sstream>

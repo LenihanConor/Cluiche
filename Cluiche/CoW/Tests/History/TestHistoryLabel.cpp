@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include <Shared/History/HistoryLabel.h>
+#include <World/History/HistoryLabel.h>
 #include <cstring>
 
 using namespace CoW;

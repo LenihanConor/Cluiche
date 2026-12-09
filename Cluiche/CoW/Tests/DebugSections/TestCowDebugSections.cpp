@@ -9,8 +9,8 @@
 #include <DiaGraphics/CellField/CellGridDesc.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
-#include <Modules/DebugSections/CowDebugSectionSet.h>
-#include <Modules/DebugSections/CowToolRefResolver.h>
+#include <Debug/DebugSections/CowDebugSectionSet.h>
+#include <Debug/DebugSections/CowToolRefResolver.h>
 
 using namespace CoW::DebugSections;
 using Dia::Core::StringCRC;

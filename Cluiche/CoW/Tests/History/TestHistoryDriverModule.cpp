@@ -2,7 +2,7 @@
 // world id) plus a headless module lifecycle through the test-hosts seam. Spec: fullworldtestbed/stage-and-run-mode.md ACs 8-11.
 #include <gtest/gtest.h>
 
-#include <Modules/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/History/HistoryDriverModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaCellHistory/Testing/StubGrid.h>

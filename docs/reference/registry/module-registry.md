@@ -314,8 +314,8 @@
   - **draoi.hexworldweather** (DraoiHexWorldWeather) — `Draoi/HexWorld/DraoiHexWorldWeather` [draoi/active]
 
 ### Under cow.root (parent not found)
-- **cow.debugsections** (CowDebugSectionsModule) — `Cluiche/CoW/Modules/DebugSections` [cow/active]
-- **cow.hexworldassetbundle** (HexWorldAssetBundleModule) — `Cluiche/CoW/Modules/HexWorldAssetBundle` [cow/active]
+- **cow.debugsections** (CowDebugSectionsModule) — `Cluiche/CoW/Debug/DebugSections` [cow/active]
+- **cow.hexworldassetbundle** (HexWorldAssetBundleModule) — `Cluiche/CoW/World/AssetBundle` [cow/active]
 
 ### Under dia (parent not found)
 - **dia.assetcatalogue** (DiaAssetCatalogue) — `Dia/DiaAssetCatalogue` [assets/core/active]

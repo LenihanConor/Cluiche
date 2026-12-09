@@ -5,7 +5,7 @@
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/GuaranteeSpec.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
 
 #include <set>

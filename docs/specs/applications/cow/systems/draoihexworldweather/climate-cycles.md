@@ -364,18 +364,18 @@ namespace CoW::Weather {
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/Weather/ClimateCycles.h/.cpp` | New: defs, wave and phase maths, patterns, `Evaluate`, `Coldness`, start spec, phase state |
-| `Cluiche/CoW/Shared/Weather/ClimateCycleFile.h/.cpp` | New: load, validate, overrides, hash |
-| `Cluiche/CoW/Shared/Weather/WeatherSimulation.h/.cpp` | `SetClimate`, `LatchClimate`, working `ClimateOffsets` (Feature 2's file) |
-| `Cluiche/CoW/Shared/Weather/WeatherPipeline*.cpp` | Read `ClimateOffsets` in passes 1, 3 and 4 (§6.1) (Feature 2's files) |
-| `Cluiche/CoW/Shared/Weather/WeatherRunner.h/.cpp` | `climateFreezeDay`, `StartColdness`, `StartSnowSurvivesSummer` (Feature 3's file) |
+| `Cluiche/CoW/World/Weather/ClimateCycles.h/.cpp` | New: defs, wave and phase maths, patterns, `Evaluate`, `Coldness`, start spec, phase state |
+| `Cluiche/CoW/World/Weather/ClimateCycleFile.h/.cpp` | New: load, validate, overrides, hash |
+| `Cluiche/CoW/World/Weather/WeatherSimulation.h/.cpp` | `SetClimate`, `LatchClimate`, working `ClimateOffsets` (Feature 2's file) |
+| `Cluiche/CoW/World/Weather/WeatherPipeline*.cpp` | Read `ClimateOffsets` in passes 1, 3 and 4 (§6.1) (Feature 2's files) |
+| `Cluiche/CoW/World/Weather/WeatherRunner.h/.cpp` | `climateFreezeDay`, `StartColdness`, `StartSnowSurvivesSummer` (Feature 3's file) |
 | `Cluiche/CoW/Modules/WeatherModule.cpp`, `WeatherSaveParticipant.cpp` | Load/reload the file, `LatchClimate` in `Capture`, `climate` save block |
 | `Cluiche/CoW/Modules/WeatherDebugDomain.cpp`, command executor | `cycles` info action, `cycle` and `reload` params actions, panel rows, the `weather.climate_offset` layer, gauges |
-| `Cluiche/CoW/Shared/Weather/WeatherPreset*.cpp` | `climate` block and the reset rule (Feature 6's file) |
+| `Cluiche/CoW/World/Weather/WeatherPreset*.cpp` | `climate` block and the reset rule (Feature 6's file) |
 | `Cluiche/Assets/CoW/Global/Weather/climate_cycles.json` | New: the two default cycles |
 | `Cluiche/Assets/CoW/Applications/cow_main.diaapp` and the WeatherTestbed stage config | `climate` config block |
 | `Tests/GoogleTests/CoW/Weather/TestClimateCycles*.cpp` | New: ACs 1–40 |
-| `Cluiche/CoW/Shared/Weather/Testing/ClimateTestCycles.h` | New: hand-built cycle sets and terrains for tests |
+| `Cluiche/CoW/World/Weather/Testing/ClimateTestCycles.h` | New: hand-built cycle sets and terrains for tests |
 | `CoW.vcxproj` (+ filters), `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 
 No Dia files expected, so no AD-001 sign-off. If DiaCellHistory has no scalar-series API and WeatherTestbed wants one, that would be a Dia change and must be flagged first.

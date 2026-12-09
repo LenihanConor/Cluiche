@@ -1,8 +1,8 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/StartStateManager.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
+#include <World/AssetBundle/StartStateManager.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
 
 using namespace CoW;
 using namespace CoW::Testing;

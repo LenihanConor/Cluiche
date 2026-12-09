@@ -4,7 +4,7 @@
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3), @docs/specs/applications/cow/systems/draoihexworldassetbundle/deploy-and-aliases.md (Feature 4)
 **Mockup:** see `world` section in CoWTestbedHost multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html) (card retired; the Mockup gate is met by the v2 host mockup)
 
-**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module code (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`): the panel model, debug domain and card are CoW debug wiring, and the library holds no UI. The panel reads the module's status and, later, `cow.world.bundle.describe`. Only placement changes.
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module code (`HexWorldAssetBundleModule`, `Cluiche/CoW/World/AssetBundle/`): the panel model, debug domain and card are CoW debug wiring, and the library holds no UI. The panel reads the module's status and, later, `cow.world.bundle.describe`. Only placement changes.
 
 **Amended 2026-12-04 (tool tiers, PD-015):** the card is re-scoped to status plus load-bundle for testbeds. Save as, Bake, Clear, the save dialog and previews move to CluicheEditor HexWorldEditor; no content is authored in game. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the Load control is removed as well; the card is status only. Loading is at launch (`world_bundle` in a Stage Catalogue launch preset or `.diastage`) or an Inspector-triggered `cow.world.bundle.load`. The "Load" wording in the goals, rows and acceptance criteria below reads as removed; the card shows what is loaded and nothing more. Audit (amended 2026-12-04, audit): the world-assets status card is retired; its content is the expandable detail of the `world` section (bundle id, size, cells, hash, parts with stale badges, launched-with preset, scenario and watch text, mode), registered once by the CoWTestbedHost host with `HexWorldAssetBundleModule` as owner. Feature 5 is re-scoped as "World section detail"; the status data model is unchanged. See CoWTestbedHost multi-panel-layout-v2.html.
 **Mockup (PD-015):** `world-assets-card.html` was deleted 2026-12-04 (audit); see `world` section in CoWTestbedHost multi-panel-layout-v2.html (@docs/specs/applications/cow/systems/cowtestbedhost/mockups/multi-panel-layout-v2.html).  
@@ -46,7 +46,7 @@ HexWorldAssetBundleDebugDomain  IDebugDomain, panel-only: GetJSONState = CardVie
 world_assets card       debug-panel.html (CoW copy): renders CardView, posts intents
 ```
 
-Files: `Cluiche/CoW/Modules/HexWorldAssetBundle/HexWorldAssetBundlePanelModel.*` and `HexWorldAssetBundleDebugDomain.*` (registered by `HexWorldAssetBundleModule` under `DIA_DEBUG`); the card is added to `Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html` as `domain.custom === 'world_assets'`, like `f2_test_runner`. Placement: CoW application (amended 2026-12-05; was CoW-Shared, AD-002).
+Files: `Cluiche/CoW/World/AssetBundle/HexWorldAssetBundlePanelModel.*` and `HexWorldAssetBundleDebugDomain.*` (registered by `HexWorldAssetBundleModule` under `DIA_DEBUG`); the card is added to `Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html` as `domain.custom === 'world_assets'`, like `f2_test_runner`. Placement: CoW application (amended 2026-12-05; was CoW-Shared, AD-002).
 
 ### Panel model
 

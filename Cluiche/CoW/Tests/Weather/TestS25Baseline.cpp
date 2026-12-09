@@ -12,7 +12,7 @@
 //   AC 19 (Serialize stable, round-trips)  -> SerializeIsStableAndRoundTripsWithLoad
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedWeatherChecks.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
 
 #include <DraoiHexWorldSimRunner/BaselineStore.h>
 #include <DraoiHexWorldSimRunner/CheckGuards.h>

@@ -10,6 +10,8 @@
 # Build results
 [Dd]ebug/
 !Cluiche/CoW/Shared/Debug/
+!Cluiche/CoW/Debug/
+!Cluiche/CoW/World/Weather/Debug/
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/

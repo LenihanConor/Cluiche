@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.md (Feature 1), @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2), @docs/specs/applications/dia/systems/diacli/dev-source-alias.md (dia-needs #16)
-**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/Modules/HexWorldAssetBundle/`), because it writes CoW paths, the CoW catalogue and `cow.diagame`. `Diff` and `BuildPack` it calls are Dia (Feature 1, home per parent ODQ 4). Only placement changes. See the parent's Placement.
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is CoW module wiring (`HexWorldAssetBundleModule`, `Cluiche/CoW/World/AssetBundle/`), because it writes CoW paths, the CoW catalogue and `cow.diagame`. `Diff` and `BuildPack` it calls are Dia (Feature 1, home per parent ODQ 4). Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Amended 2026-12-04 (tool tiers, PD-015):** the `save_as`, `bake` and `set_default` commands stay unchanged as a service; their caller is CluicheEditor HexWorldEditor (dev launch, source alias). Testbeds and the in-game card never call them. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
@@ -48,7 +48,7 @@ Tuning, painting and baking is lost when the tool closes (amended 2026-12-04, PD
 
 ## Architecture
 
-`Cluiche/CoW/Modules/HexWorldAssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
+`Cluiche/CoW/World/AssetBundle/` (CoW application), additions to the Feature 2 module (amended 2026-12-05, placement).
 
 ```
 SourceWriter       resolve the target path under `source`, write a file atomically, refuse overwrite
@@ -181,7 +181,7 @@ A baked world's catalogue record may carry `"validated": true | false`; absent m
   - Bundle unsaved-change detection for each part and for edited start-state cells.
   - `DiagameEditor` on copies of the real `cow.diagame` (key present, key absent, CRLF preserved, only one member differs after parsing) and on malformed inputs.
 - **pytest (integration):** copy the CoW assets to a scratch folder, run two saves with a `dia pipeline` run between them, assert the game records survive and `dia validate manifest` still passes.
-- **Test utilities** in `Cluiche/CoW/Modules/HexWorldAssetBundle/Testing/`: temp-source builder, catalogue fixtures, golden-file helper.
+- **Test utilities** in `Cluiche/CoW/World/AssetBundle/Testing/`: temp-source builder, catalogue fixtures, golden-file helper.
 - No Vitest or E2E: the card is Feature 5.
 
 ## Binding Decisions

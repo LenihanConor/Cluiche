@@ -4,8 +4,8 @@
 
 #ifdef DIA_DEBUG
 
-#include <Modules/DebugSections/HealthSection.h>
-#include <Modules/DebugSections/WorldGenTimingContributor.h>
+#include <Debug/DebugSections/HealthSection.h>
+#include <Debug/DebugSections/WorldGenTimingContributor.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 
 #include <vector>

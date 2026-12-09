@@ -241,3 +241,18 @@ def test_without_app_still_targets_cluichetest(repo):
     assert "Assets/CluicheTest/Stages/CombatTestStage/combat_test_stage.diastage" in result.output
     assert "Cluiche/CluicheTest/Modules/TestStages/CombatTestStageModule.h" in result.output
     assert "CoW" not in result.output
+
+
+def test_app_with_testbeds_folder_puts_stage_in_its_own_testbed_folder(repo):
+    # CoW keeps one folder per testbed stage under Testbeds/ (restructure 2026-12-08).
+    (repo / "Cluiche/CoW/Testbeds").mkdir()
+    result = _run("Combat", "--app", "CoW")
+    assert result.exit_code == 0, result.output
+    assert (repo / "Cluiche/CoW/Testbeds/Combat/CombatModule.h").is_file()
+    cpp = (repo / "Cluiche/CoW/Testbeds/Combat/CombatModule.cpp").read_text(encoding="utf-8")
+    assert '#include "Testbeds/Combat/CombatModule.h"' in cpp
+    assert not (repo / "Cluiche/CoW/Modules/CombatModule.h").exists()
+    proj = (repo / "Cluiche/CoW/CoW.vcxproj").read_text(encoding="utf-8")
+    assert proj.count('<ClCompile Include="Testbeds\\Combat\\CombatModule.cpp" />') == 1
+    flt = (repo / "Cluiche/CoW/CoW.vcxproj.filters").read_text(encoding="utf-8")
+    assert "<Filter>Testbeds\\Combat</Filter>" in flt

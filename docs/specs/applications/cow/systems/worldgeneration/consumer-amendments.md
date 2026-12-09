@@ -50,7 +50,7 @@ World Generation's system spec was marked `Done` on 2026-11-13 with an agreed-bu
 Append DraoiHexWorldEcologySuccession's three succession outputs to the existing enum. **Do not renumber.**
 
 ```cpp
-// Cluiche/CoW/Shared/WorldGeneration/TerrainEnums.h
+// Cluiche/CoW/World/WorldGen/TerrainEnums.h
 enum class Biome : uint8_t {
     Ocean, Lake, GrasslandSteppe, TemperateForest, WetlandDelta,
     DesertBasin, AlpineMountain, TundraBoreal, Rainforest, VolcanicAshland,  // 0-9, generated

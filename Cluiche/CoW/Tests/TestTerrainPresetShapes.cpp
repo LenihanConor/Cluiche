@@ -4,7 +4,7 @@
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainShapeChecks.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <algorithm>
 #include <chrono>

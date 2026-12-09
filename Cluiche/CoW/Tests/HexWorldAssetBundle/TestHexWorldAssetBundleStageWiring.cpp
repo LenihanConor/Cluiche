@@ -4,13 +4,13 @@
 // when that stage ends, and finish the terrain step from World Generation's own state (not a placeholder signal).
 #include <TestPaths.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Modules/WorldGen/TerrainParticipant.h>
-#include <Modules/WorldGen/WorldGenTerrainSignal.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
-#include <Modules/HexWorldAssetBundle/ParticipantProviders.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/TerrainParticipant.h>
+#include <World/WorldGen/WorldGenTerrainSignal.h>
+#include <World/AssetBundle/HexWorldAssetBundleModule.h>
+#include <World/AssetBundle/ParticipantProviders.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
 #include <DiaApplicationFlow/Application.h>
@@ -18,7 +18,7 @@
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <Modules/MessageBusHostModule.h>
-#include <Modules/Plumbing/RandomStreamModule.h>
+#include <Game/Plumbing/RandomStreamModule.h>
 
 #include <algorithm>
 #include <filesystem>

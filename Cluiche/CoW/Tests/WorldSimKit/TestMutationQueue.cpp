@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <Shared/WorldStep/MutationQueue.h>
+#include <World/WorldStep/MutationQueue.h>
 
 namespace CoW {
 namespace WorldStep {

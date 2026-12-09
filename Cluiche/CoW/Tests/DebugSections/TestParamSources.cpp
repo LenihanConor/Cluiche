@@ -2,7 +2,7 @@
 // wiring (owner sources added by Start, removed by Stop; the resolver reads the registry) plus the rows that read the
 // worldgen owner (world cells, health size) and the launch provider.
 // Heavy owner headers first: RandomStream.h (via WorldGenerationModule.h) breaks if a windows min/max macro is already defined.
-#include "Modules/WorldGen/WorldGenerationModule.h"
+#include "World/WorldGen/WorldGenerationModule.h"
 #include <gtest/gtest.h>
 
 #ifdef DIA_DEBUG
@@ -11,11 +11,11 @@
 #include <DiaAttribute/Testing/AttributeTestHelpers.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
-#include <Modules/DebugSections/CowDebugSectionSet.h>
-#include <Modules/DebugSections/ParamSourceRegistry.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
-#include <Modules/WorldStep/WorldStepModule.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <Debug/DebugSections/CowDebugSectionSet.h>
+#include <Debug/DebugSections/ParamSourceRegistry.h>
+#include <World/AssetBundle/HexWorldAssetBundleModule.h>
+#include <World/WorldStep/WorldStepModule.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 using namespace CoW::DebugSections;
 using Dia::Core::StringCRC;

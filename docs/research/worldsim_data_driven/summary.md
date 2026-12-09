@@ -91,7 +91,7 @@ Action A1 (wire the rules load) and the A14 housekeeping can be done at any time
 
 | System | Code | Data files on disk |
 |---|---|---|
-| S-1 Terrain | **Built** (`Cluiche/CoW/Shared/WorldGeneration/`, about 100 files) | `terrain_rules.json`, `terrain_navigation.json`, 3 `.worldshape.json` presets + schema |
+| S-1 Terrain | **Built** (`Cluiche/CoW/World/WorldGen/`, about 100 files) | `terrain_rules.json`, `terrain_navigation.json`, 3 `.worldshape.json` presets + schema |
 | A4 Weather | Specs only (Approved; 14 feature specs, plans not started) | none |
 | A5 Hydrology | Specs only (Approved; plans not started) | none |
 | A1 Ecology | System spec only (Features 7–9 Draft) | none |
@@ -446,7 +446,7 @@ Ordered. **D** = decision for you; **S** = spec work; **C** = code.
 
 ## 9. Sources
 
-- Code: `Cluiche/CoW/Shared/WorldGeneration/` (`TerrainRules.h/.cpp`, `BiomeTypes.cpp`, `BiomeClimate.cpp`, `WorldGenSession.cpp:319`), `Cluiche/Assets/CoW/Global/WorldGen/`
+- Code: `Cluiche/CoW/World/WorldGen/` (`TerrainRules.h/.cpp`, `BiomeTypes.cpp`, `BiomeClimate.cpp`, `WorldGenSession.cpp:319`), `Cluiche/Assets/CoW/Global/WorldGen/`
 - Specs: `docs/specs/applications/cow/systems/{worldgeneration,draoihexworldweather,draoihexworldhydrology,draoihexworldecology,draoihexworldecologyherds,draoihexworldecologysuccession,ecologytestbed,draoihexworldassetbundle,hexworldinspector,hexworldeditor,fullworldtestbed,worldstep}/`
 - Dia (§5b audit): DiaValueSchema, DiaCondition, DiaRules, DiaUtilityAI, DiaAttribute, DiaEconomy, DiaStateMachine, DiaBlackboard, DiaAIBudget, DiaObjective, DiaOrder, DiaHTN, DiaBehaviourTree, DiaTriggerScript, DiaSensor, DiaScalarField (+Inspector/VisualDebugger), DiaCellLayers, DiaCellHistory, CellField, DiaGridVisibility, DiaFlowField, DiaPathfinding, DiaGeometry2D, DiaEntitySpatial, DiaSteering, DiaAsset, DiaAssetCatalogue, DiaAssetRuntime, DiaJson, DiaSerializer, DiaSaveGame, DiaFileIO, DiaMessageBus, DiaSchemaBrowser, DiaStreams, DiaDeferredStep, DiaSimTime, DiaThreading, DiaObservation, DiaAutomation, DiaDebugServer, DiaCLI `validate` and `codegen`; `docs/specs/applications/dia/systems/diadata/`
 

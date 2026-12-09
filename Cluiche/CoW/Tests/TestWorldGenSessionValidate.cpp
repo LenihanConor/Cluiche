@@ -6,11 +6,11 @@
 #include <gtest/gtest.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/WorldFiles.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

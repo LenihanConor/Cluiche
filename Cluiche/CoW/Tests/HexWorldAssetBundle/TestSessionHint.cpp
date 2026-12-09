@@ -1,9 +1,9 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/SessionHint.h>
-#include <Modules/HexWorldAssetBundle/RealSessionFiles.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFakes.h>
+#include <World/AssetBundle/SessionHint.h>
+#include <World/AssetBundle/RealSessionFiles.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
+#include <World/AssetBundle/Testing/BundleLoaderFakes.h>
 
 #include <filesystem>
 

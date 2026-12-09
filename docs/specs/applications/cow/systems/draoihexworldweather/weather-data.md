@@ -32,7 +32,7 @@ The data layer of the weather system, as pure logic with no module, bus or threa
 
 ## Design
 
-### Types (`Cluiche/CoW/Shared/Weather/`)
+### Types (`Cluiche/CoW/World/Weather/`)
 
 ```cpp
 namespace CoW::Weather {
@@ -133,7 +133,7 @@ Feature 2 extends `Initialise` with the grid tables and scratch arrays; this fea
 
 ## Public API
 
-Files under `Cluiche/CoW/Shared/Weather/`: `WeatherTypes.h/.cpp` (`Season`, `WeatherFields`, `WeatherTerrain`), `WeatherParameters.h/.cpp` (struct, table, load, overrides, set param, defaults), `BiomeSeasonalBaseline.h/.cpp` (interface + table), `WeatherSimulation.h/.cpp` (class shell + `Initialise` + `SeasonalTargetTemperature`).
+Files under `Cluiche/CoW/World/Weather/`: `WeatherTypes.h/.cpp` (`Season`, `WeatherFields`, `WeatherTerrain`), `WeatherParameters.h/.cpp` (struct, table, load, overrides, set param, defaults), `BiomeSeasonalBaseline.h/.cpp` (interface + table), `WeatherSimulation.h/.cpp` (class shell + `Initialise` + `SeasonalTargetTemperature`).
 
 ## Acceptance Criteria
 
@@ -166,7 +166,7 @@ Files under `Cluiche/CoW/Shared/Weather/`: `WeatherTypes.h/.cpp` (`Season`, `Wea
 
 ## Files Touched
 
-New: the four file pairs above under `Cluiche/CoW/Shared/Weather/`; `Cluiche/Tests/GoogleTests/CoW/Weather/{TestWeatherTypes,TestWeatherParameters,TestBiomeSeasonalBaseline,TestWeatherInitialise}.cpp`; `Assets/CoW/Global/Weather/weather_parameters.json` (defaults file). Edited: `CoW.vcxproj(.filters)` and `GoogleTests.vcxproj(.filters)` through `dia docs vcxproj-add`. No Dia files are added or edited.
+New: the four file pairs above under `Cluiche/CoW/World/Weather/`; `Cluiche/Tests/GoogleTests/CoW/Weather/{TestWeatherTypes,TestWeatherParameters,TestBiomeSeasonalBaseline,TestWeatherInitialise}.cpp`; `Assets/CoW/Global/Weather/weather_parameters.json` (defaults file). Edited: `CoW.vcxproj(.filters)` and `GoogleTests.vcxproj(.filters)` through `dia docs vcxproj-add`. No Dia files are added or edited.
 
 ## Binding Decisions
 

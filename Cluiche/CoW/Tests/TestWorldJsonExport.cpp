@@ -5,7 +5,7 @@
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldJson.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
 
 #include <DiaCore/Json/external/json/json.h>
 

@@ -2,11 +2,11 @@
 // Apply takes a weather parameter pack (ParameterFile::ApplyPack semantics); Capture returns the diff pack.
 // Suites: WeatherPackParticipant (contract + rules), WeatherPackBeforeTerrain (AC 4 weather half),
 // WeatherParticipantRegistration (module is a provider; absent module is skipped).
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherPackParticipant.h>
-#include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
-#include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
-#include <Shared/HexWorldAssetBundle/IWorldAssetParticipantProvider.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherPackParticipant.h>
+#include <World/AssetBundle/BundleModuleConfig.h>
+#include <World/AssetBundle/ParticipantWiring.h>
+#include <World/AssetBundle/IWorldAssetParticipantProvider.h>
 #include <DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h>
 #include "WeatherParamTestKit.h"
 #include "../WorldStep/WorldStepTestRig.h"

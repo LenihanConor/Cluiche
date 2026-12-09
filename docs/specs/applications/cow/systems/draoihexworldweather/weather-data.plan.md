@@ -4,7 +4,7 @@
 **Status:** Done
 **System plan:** @docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.plan.md (row 1)
 
-**Re-planned 2026-11-24 against the Draoi layer amendment (2026-11-21) and the world-sim review amendment (2026-11-18).** Supersedes the 2026-11-18 plan, which put this feature in `CoW/Shared/Weather/`. 17 rows became 11 (see "Optimizations").
+**Re-planned 2026-11-24 against the Draoi layer amendment (2026-11-21) and the world-sim review amendment (2026-11-18).** Supersedes the 2026-11-18 plan, which put this feature in `CoW/World/Weather/`. 17 rows became 11 (see "Optimizations").
 
 ## What this feature is now
 

@@ -17,7 +17,7 @@
 - Working tree has uncommitted grid-search edits (`GridSearch.inl`, `GridSearchScratch.h`, `TestGridSearchPerf.cpp`, `BACKLOG.md`). Do not touch or stage them; stage only each task's own files.
 - Retire placeholder was marked "in progress elsewhere" but the code is untouched (module, vcxproj and `cow_main.diaapp` entries all still present). Confirm no other session is editing before Task 1.
 - Task 8 (SchemaReader move) adds a header to a Dia project from a game-adjacent task: **AD-001 sign-off was given in D3**, placement to be confirmed in Task 8 step 1 before moving.
-- S-1 tasks (3, 4) touch `Cluiche/CoW/Shared/WorldGeneration/`; Biome Registry (backlog) will also, so land these first.
+- S-1 tasks (3, 4) touch `Cluiche/CoW/World/WorldGen/`; Biome Registry (backlog) will also, so land these first.
 
 ## Tasks
 

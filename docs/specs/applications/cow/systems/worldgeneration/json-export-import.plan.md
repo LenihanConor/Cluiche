@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/json-export-import.md
 **Status:** Done
 
-System plan row: task 16 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/Shared/WorldGeneration/` (pure logic) and `Cluiche/CoW/Modules/` (commands), tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 16 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/World/WorldGen/` (pure logic) and `Cluiche/CoW/Modules/` (commands), tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 **Scope (user, 2026-11-12):** Feature 4 as amended (2026-10-14/18/19/20): schema v1 with `format`/`version`, provenance, generic `regions`/`sites`, locked imports (SD-S1-009), recompute of derived region summaries on import. Also the items earlier features deferred to this task: Biome AC14, Regions AC11 JSON parts and AC14. NOT built here: world hand-off to stages (task 16b), panel UI (task 17), Feature 5 timeout/cancel, the `WorldExportComplete`/`WorldImportComplete` bus events (the spec marks them optional; commands reply and log instead).
 

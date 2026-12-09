@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/biome-classification.md
 **Status:** Done
 
-System plan row: task 11 in @worldgenerationpipeline.plan.md. Code lives in `Cluiche/CoW/Shared/WorldGeneration/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 11 in @worldgenerationpipeline.plan.md. Code lives in `Cluiche/CoW/World/WorldGen/`, tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 ## Implementation Patterns
 
@@ -30,7 +30,7 @@ Distilled from a code survey on 2026-11-10. Check against the real code before m
 
 **Test helpers.** `Shared/WorldGeneration/Testing/` already has `TerrainShapeChecks.h` and `TerrainSliderDriver.h`. New helpers go there: `BiomeTestGrids.h` (hand-built climate grid and ridge grid for AC7/AC8) and `BiomeChecks.h` (validity helpers shared with Feature 9: zone, forbidden pairs, wetland). Default run: goldens for fixed seeds + hand-built tables + a cheap seed subset; seed sweeps and the 200-change sequence are `SLOW_`.
 
-**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.cpp" --filter Shared`; for each new Shared .cpp also `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` and check the `.filters` for the bogus `..` folder. Tests: `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`. Run from PowerShell or with literal paths, never a bash loop.
+**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.cpp" --filter Shared`; for each new Shared .cpp also `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` and check the `.filters` for the bogus `..` folder. Tests: `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`. Run from PowerShell or with literal paths, never a bash loop.
 
 **Commands.** `dia run googletest --filter="*Biome*:*Terrain*:*WorldGen*" --shards 2` while iterating (never the exe). One full run at the end only.
 

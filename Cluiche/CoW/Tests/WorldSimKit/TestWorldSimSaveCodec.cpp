@@ -8,7 +8,7 @@
 #include <DiaObservation/Log/ISink.h>
 #include <DiaObservation/Log/LogEntry.h>
 #include <DiaObservation/Log/Logger.h>
-#include <Shared/WorldStep/Testing/FakeWorldStage.h>
+#include <World/WorldStep/Testing/FakeWorldStage.h>
 
 #include <DiaAttribute/ParameterFile.h>
 #include <DiaSaveGame/ISaveable.h>
@@ -26,7 +26,7 @@
 #include <direct.h>
 #include <cstdio>
 
-#include <Shared/WorldStep/WorldSimSaveCodec.h>
+#include <World/WorldStep/WorldSimSaveCodec.h>
 
 namespace CoW {
 namespace WorldStep {

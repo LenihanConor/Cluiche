@@ -3,10 +3,10 @@
 // the moment it has a pass and a fail row. The per-test boundaries that already have tests live in TestS25ChecksT1..T9.cpp.
 #include <gtest/gtest.h>
 
-#include <Shared/Weather/WeatherTestbed/Testing/WeatherScriptedTrace.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedChecksT8.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedReopen.h>
-#include <Shared/Weather/WeatherTestbed/WeatherTestbedWeatherChecks.h>
+#include <Testbeds/WeatherTestbed/Testing/WeatherScriptedTrace.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedChecksT8.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedReopen.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
 
 #include <DraoiHexWorldSimRunner/CheckGuards.h>
 #include <DraoiHexWorldSimRunner/Testing/CheckHarness.h>

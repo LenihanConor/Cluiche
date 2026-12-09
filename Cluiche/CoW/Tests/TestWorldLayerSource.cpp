@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldLayerSource.h>
 #include <cctype>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <algorithm>
 #include <chrono>

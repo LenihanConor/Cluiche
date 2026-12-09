@@ -3,7 +3,7 @@
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 2)
 **Status:** Done (2026-12-06)
 **Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` §4 (AD-06 to AD-09), §5 (Tests 1–9), §6 (pass/fail)
-**Depends on:** DraoiHexWorldWeather Feature 1 (`WeatherFields`, `WeatherTerrain`); the pure `DroughtDetector` and `StormDetector` (built in `Cluiche/CoW/Shared/Weather/Debug/`, namespace `CoW::Weather`; see gap-pass amendment 8) and DiaPathfinding's `HexNeighbours` for distance (amendment 8; there is no `ComputeWaterDistance`); GameSpeedController's calendar (an agreement test only). Terrain-dependent prechecks are Feature 1's.
+**Depends on:** DraoiHexWorldWeather Feature 1 (`WeatherFields`, `WeatherTerrain`); the pure `DroughtDetector` and `StormDetector` (built in `Cluiche/CoW/World/Weather/Debug/`, namespace `CoW::Weather`; see gap-pass amendment 8) and DiaPathfinding's `HexNeighbours` for distance (amendment 8; there is no `ComputeWaterDistance`); GameSpeedController's calendar (an agreement test only). Terrain-dependent prechecks are Feature 1's.
 **Consumed by:** Feature 3 (the headless runner supplies a recorded trace, the report and `cow.weathertestbed.baseline.record`), Feature 4 (check lines, `CheckRegistry`, scenarios name checks), Feature 5.
 
 **Amended 2026-12-04 (tool tiers, PD-015):** The nine checks stay as pure predicates but are evaluated by a `SLOW_` GoogleTest over the shared runner, not shown as live check lines; `InvalidWorld` no longer means "re-pick the seed".
@@ -143,7 +143,7 @@ class BaselineStore {
 
 ## Public API
 
-New in `Cluiche/CoW/Shared/Weather/WeatherTestbed/`: `CheckTypes.h` (results), `WeatherTrace.h` (`IWeatherTrace`, `RegionMap`), `WeatherTestbedHelpers.h/.cpp` (season, distance, aggregates, storm tracker, dry spells), `WeatherTestbedWeatherChecks.h/.cpp` (the registered checks), `BaselineStore.h/.cpp`, `Testing/ScriptedTrace.h`. No Draoi or Dia file is edited.
+New in `Cluiche/CoW/Testbeds/WeatherTestbed/`: `CheckTypes.h` (results), `WeatherTrace.h` (`IWeatherTrace`, `RegionMap`), `WeatherTestbedHelpers.h/.cpp` (season, distance, aggregates, storm tracker, dry spells), `WeatherTestbedWeatherChecks.h/.cpp` (the registered checks), `BaselineStore.h/.cpp`, `Testing/ScriptedTrace.h`. No Draoi or Dia file is edited.
 
 ## Acceptance Criteria
 
@@ -211,7 +211,7 @@ Found by the plan-writing pass; each item below **supersedes** any contradicting
 5. **First run and `Pass`.** A Default check with no baseline entry is judged against the GDD default and is `Pass` if met. `Pass` does **not** require a recorded baseline; the report lists unrecorded Default checks as informational (`baseline.unrecorded[]`).
 6. **`RegisterAll(CheckRegistry&)`.** The check objects are function-local statics owned by `WeatherTestbedWeatherChecks`; the registry stores non-owning pointers valid for the process lifetime.
 7. **`measured` and `threshold` are `double`** (the system spec's `float` is superseded).
-8. **Real dependency locations (2026-12-06).** Found at build time: there is no `ComputeWaterDistance` (DraoiHexWorldWeather's presets-and-regression amendment 1 deleted it; terrain generation's stage 13 `waterDistance` is internal to `Draoi/HexWorld/DraoiHexWorldTerrain/BiomeClimate.*`, and `CellExplainer::DistanceToWater` is per-cell debug code). `ComputeDistance` is therefore a **new standalone function** in `WeatherTestbedHelpers` (multi-source hex-step BFS over the `WeatherTerrain`'s `HexTopology`, optionally via DiaPathfinding's `HexNeighbours`); nothing is edited elsewhere and no "additive overload" exists. `DroughtDetector` and `StormDetector` live in `Cluiche/CoW/Shared/Weather/Debug/` (`CoW::Weather`), not in a Draoi package; the helpers consume them from there. Plan task 4 is amended to match.
+8. **Real dependency locations (2026-12-06).** Found at build time: there is no `ComputeWaterDistance` (DraoiHexWorldWeather's presets-and-regression amendment 1 deleted it; terrain generation's stage 13 `waterDistance` is internal to `Draoi/HexWorld/DraoiHexWorldTerrain/BiomeClimate.*`, and `CellExplainer::DistanceToWater` is per-cell debug code). `ComputeDistance` is therefore a **new standalone function** in `WeatherTestbedHelpers` (multi-source hex-step BFS over the `WeatherTerrain`'s `HexTopology`, optionally via DiaPathfinding's `HexNeighbours`); nothing is edited elsewhere and no "additive overload" exists. `DroughtDetector` and `StormDetector` live in `Cluiche/CoW/World/Weather/Debug/` (`CoW::Weather`), not in a Draoi package; the helpers consume them from there. Plan task 4 is amended to match.
 9. **Test 2 guard and wind source (2026-12-06, user decision).** (a) A crest counts as a shadow only when `windward > 0` and `leeward ≤ 0.5 × windward`; a crest dry on both sides is not a shadow. (b) The prevailing-upwind direction for the crest set and flank means is read from the trace's `weather.wind_direction` layer, as Test 8 does, not recomputed from the default `WesterlyBand` and latitude. The check therefore requires `weather.wind_direction`; the week read and the per-crest rule are defined in the plan task that implements this.
 
 ## Status

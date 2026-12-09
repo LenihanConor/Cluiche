@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#include <Shared/World/WorldSimNames.h>
+#include <Shared/WorldSimNames.h>
 
 namespace CoW {
 namespace World {

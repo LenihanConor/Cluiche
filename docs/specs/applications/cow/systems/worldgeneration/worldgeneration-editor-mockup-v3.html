@@ -32,7 +32,7 @@
   the locked-import flow (lock bar, locked pill, Unlock/Discard buttons, discard-confirm modal, import-error box, provenance card) and their scenarios.
   ADDED (proposal): "Load bundle terrain" (baked shared bundles coast_range_* / dry_interior_*, each at Small, Standard and Large) for read-only inspection; it replaces the old locked-import
   state with a light "bundle terrain shown" strip; any slider/Regenerate simply regenerates and replaces it (no confirm, nothing to lose, all ephemeral).
-  Built code impact (Cluiche/CoW/Modules/WorldGen/WorldGenDebugDomain.cpp, Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html):
+  Built code impact (Cluiche/CoW/World/WorldGen/WorldGenDebugDomain.cpp, Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html):
    - presetSave command + Save button + wgSaveNote text: remove from panel and domain (preset.load / presetLoad stays).
    - export / import commands + WORLD FILE section + selectWorld + export name/overwrite inputs + file.lastImport/lastExport state: remove the panel controls; keep
      the commands only if HexWorldEditor/tests call them (system spec Open Design Question 6; recommended keep as shared commands, no panel binding).

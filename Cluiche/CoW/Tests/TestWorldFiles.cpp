@@ -3,7 +3,7 @@
 #include <TestPaths.h>
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/WorldFiles.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
 
 #include <atomic>
 #include <filesystem>

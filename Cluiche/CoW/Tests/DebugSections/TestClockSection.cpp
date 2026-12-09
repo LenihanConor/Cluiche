@@ -3,7 +3,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <Modules/DebugSections/ClockSection.h>
+#include <Debug/DebugSections/ClockSection.h>
 
 #include <vector>
 

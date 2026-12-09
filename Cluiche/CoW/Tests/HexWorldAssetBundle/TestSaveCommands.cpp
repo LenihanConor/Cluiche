@@ -4,14 +4,14 @@
 #include <DiaAttribute/AssetEnvelope.h>
 #include <DiaMessageBus/Bus.h>
 #include <DraoiHexWorldAssetBundle/BundleResolver.h>
-#include <Modules/HexWorldAssetBundle/BundleBusEventSink.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMessages.h>
-#include <Modules/HexWorldAssetBundle/SaveCommands.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
-#include <Modules/HexWorldAssetBundle/Testing/SaveCommandRig.h>
-#include <Modules/HexWorldAssetBundle/Testing/TempSourceBuilder.h>
-#include <Modules/HexWorldAssetBundle/WorldBundleCommands.h>
+#include <World/AssetBundle/BundleBusEventSink.h>
+#include <World/AssetBundle/HexWorldAssetBundleMessages.h>
+#include <World/AssetBundle/SaveCommands.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
+#include <World/AssetBundle/Testing/SaveCommandRig.h>
+#include <World/AssetBundle/Testing/TempSourceBuilder.h>
+#include <World/AssetBundle/WorldBundleCommands.h>
 #include <TestPaths.h>
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>

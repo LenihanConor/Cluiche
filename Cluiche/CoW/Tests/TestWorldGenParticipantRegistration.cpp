@@ -1,11 +1,11 @@
 // WorldGenerationModule exposes its TerrainParticipant through IWorldAssetParticipantProvider, and the asset-bundle
 // wiring (F2) registers it from a {kind, module} config entry; a module that is absent means no participant.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Modules/WorldGen/TerrainParticipant.h>
-#include <Modules/HexWorldAssetBundle/BundleModuleConfig.h>
-#include <Modules/HexWorldAssetBundle/ParticipantWiring.h>
-#include <Shared/HexWorldAssetBundle/IWorldAssetParticipantProvider.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/TerrainParticipant.h>
+#include <World/AssetBundle/BundleModuleConfig.h>
+#include <World/AssetBundle/ParticipantWiring.h>
+#include <World/AssetBundle/IWorldAssetParticipantProvider.h>
 
 #include <type_traits>
 

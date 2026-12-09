@@ -10,7 +10,7 @@
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <Shared/CoWNodeKinds.h>
 #include <Shared/CoWStepSeedNames.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 
 #include <set>
 #include <string>

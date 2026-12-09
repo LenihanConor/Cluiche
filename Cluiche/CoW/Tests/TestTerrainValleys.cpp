@@ -3,7 +3,7 @@
 // runs check AC12 (valleyDepth monotonicity, locality, downhill rivers) on real terrain. Wide sweeps are SLOW_.
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 

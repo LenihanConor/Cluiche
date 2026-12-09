@@ -3,12 +3,12 @@
 #include <gtest/gtest.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldTerrain/SiteRules.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <DraoiHexWorldTerrain/NavigationQuery.h>
 #include <DraoiHexWorldTerrain/ReachabilityValidator.h>
 #include <DraoiHexWorldTerrain/TerrainTableNavigationProfile.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorldTerrain/Testing/TestProfiles.h>
 #include <DraoiHexWorldTerrain/Testing/ValidationTestWorlds.h>
 

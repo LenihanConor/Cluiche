@@ -8,8 +8,8 @@
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 #include <DraoiHexWorldTerrain/WorldJson.h>
 #include <DraoiHexWorldTerrain/WorldLayerSource.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
 
 #include <DiaCore/Json/external/json/json.h>
 

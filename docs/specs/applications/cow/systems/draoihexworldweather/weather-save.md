@@ -124,7 +124,7 @@ The stage implements `SerializePending(ctx)` (called after the scheduler's `Drai
 
 ## Public API
 
-New: `Cluiche/CoW/Shared/Weather/WeatherStateCodec.h/.cpp` (pure: fields and biomes to and from a `Json::Value`, the range and consistency checks, `HashWeatherParameters`), `Cluiche/CoW/Modules/WeatherSaveParticipant.h/.cpp` (thin `ISaveable` over the codec and `WeatherModule`). Edited: `WeatherSimulation` (the four methods above), `WeatherModule` (registration, `OnLoadRestore`, `mRestoredRevision`), `WeatherStage` (`SerializePending`/`DeserializePending`/`ValidatePending`).
+New: `Cluiche/CoW/World/Weather/WeatherStateCodec.h/.cpp` (pure: fields and biomes to and from a `Json::Value`, the range and consistency checks, `HashWeatherParameters`), `Cluiche/CoW/Modules/WeatherSaveParticipant.h/.cpp` (thin `ISaveable` over the codec and `WeatherModule`). Edited: `WeatherSimulation` (the four methods above), `WeatherModule` (registration, `OnLoadRestore`, `mRestoredRevision`), `WeatherStage` (`SerializePending`/`DeserializePending`/`ValidatePending`).
 
 ## Acceptance Criteria
 

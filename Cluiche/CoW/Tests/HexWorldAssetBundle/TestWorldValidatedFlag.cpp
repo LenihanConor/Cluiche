@@ -2,9 +2,9 @@
 #include <gtest/gtest.h>
 
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
-#include <Modules/HexWorldAssetBundle/BakedWorlds.h>
-#include <Modules/HexWorldAssetBundle/Pure/CatalogueFile.h>
-#include <Modules/HexWorldAssetBundle/WorldValidatedFlag.h>
+#include <World/AssetBundle/BakedWorlds.h>
+#include <World/AssetBundle/Pure/CatalogueFile.h>
+#include <World/AssetBundle/WorldValidatedFlag.h>
 #include <TestPaths.h>
 #include <DiaCore/Json/external/json/json.h>
 

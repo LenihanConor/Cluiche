@@ -4,7 +4,7 @@
 #include <TestPaths.h>
 #include <Shared/CoWNodeKinds.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 
 #ifdef DIA_DEBUG
 
@@ -24,11 +24,11 @@
 #include <DiaStreams/EventStreamReader.h>
 #include <DiaStreams/EventStreamWriter.h>
 #include <Modules/MessageBusHostModule.h>
-#include <Modules/Plumbing/RandomStreamModule.h>
+#include <Game/Plumbing/RandomStreamModule.h>
 #include <Modules/SimQueryHostModule.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
 #include <DraoiHexWorldTerrain/Testing/TestGuarantees.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <Types/SimRegistrationMessage.h>
 
 #include <cstring>

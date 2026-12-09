@@ -10,7 +10,7 @@
 #include <DraoiHexWorldTerrain/StrataAssigner.h>
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaAttribute/ParameterFile.h>
 #include <DiaMaths/Core/RandomStream.h>

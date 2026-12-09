@@ -8,7 +8,7 @@
 
 #include <DiaCore/Json/external/json/json.h>
 #include <Shared/Debug/SimCommandSet.h>
-#include <Shared/World/WorldSimNames.h>
+#include <Shared/WorldSimNames.h>
 
 namespace CoW {
 namespace Debug {

@@ -9,8 +9,8 @@
 #include <DiaCellLayers/LayerUploader.h>
 #include <DiaGraphics/CellField/CellFieldRegistry.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
-#include <Modules/DebugSections/CowDebugSectionSet.h>
-#include <Modules/DebugSections/ViewerSection.h>
+#include <Debug/DebugSections/CowDebugSectionSet.h>
+#include <Debug/DebugSections/ViewerSection.h>
 
 using namespace CoW::DebugSections;
 using Dia::Core::StringCRC;

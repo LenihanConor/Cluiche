@@ -6,8 +6,8 @@
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldJson.h>
 #include <DraoiHexWorldTerrain/Testing/TestPlacers.h>
-#include <Shared/WorldGeneration/Testing/WorldJsonTestWorlds.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/Testing/WorldJsonTestWorlds.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Log/ISink.h>

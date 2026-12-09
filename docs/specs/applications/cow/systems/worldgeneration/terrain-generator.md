@@ -406,7 +406,7 @@ The Cell Inspector (Feature 6's `cell` query) adds every layer value for the cel
 ## Public Interfaces
 
 ```cpp
-// CoW/Shared/WorldGeneration/TerrainTypes.h
+// CoW/World/WorldGen/TerrainTypes.h
 namespace CoW::WorldGeneration {
 
 enum class WaterSource : uint8_t { None = 0, Ocean, Lake, River };
@@ -487,7 +487,7 @@ struct Cell {
 `WorldStructure` gains `WorldProvenance provenance` and `uint8_t mainLandmass`.
 
 ```cpp
-// CoW/Shared/WorldGeneration/TerrainGenerator.h
+// CoW/World/WorldGen/TerrainGenerator.h
 namespace CoW::WorldGeneration {
 
 enum class LayerType : uint8_t { Float, UInt };
@@ -529,7 +529,7 @@ public:
 } // namespace CoW::WorldGeneration
 ```
 
-The generator, types, rules and preset I/O (`WorldShapePreset.h`: `LoadPreset`, `SavePreset`, `ListPresets`) are pure CoW-Shared code under `Cluiche/CoW/Shared/WorldGeneration/`. The command registration lives in `WorldGenerationModule` (`Cluiche/CoW/Modules/`), and every command wraps a typed command-model call (SD-S1-002).
+The generator, types, rules and preset I/O (`WorldShapePreset.h`: `LoadPreset`, `SavePreset`, `ListPresets`) are pure CoW-Shared code under `Cluiche/CoW/World/WorldGen/`. The command registration lives in `WorldGenerationModule` (`Cluiche/CoW/Modules/`), and every command wraps a typed command-model call (SD-S1-002).
 
 **Events:** none. The module publishes `WorldGenerationComplete` on Regenerate. A live preview bumps a preview revision that the debug domain reads, so live preview sends no bus traffic.
 

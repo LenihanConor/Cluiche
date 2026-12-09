@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/retry-mechanism.md
 **Status:** Done
 
-System plan row: task 14 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/Shared/WorldGeneration/` (pure retry run, report) and `Cluiche/CoW/Modules/` (events, metrics, health), tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 14 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/World/WorldGen/` (pure retry run, report) and `Cluiche/CoW/Modules/` (events, metrics, health), tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 **Scope decision (2026-11-12): standalone, no Feature 5.** Timeout, Cancel, Error outcomes and the per-frame stepping from Feature 5 are NOT built. This plan builds the pure, steppable `GenerationRun` (one attempt per `Step()`), an observer seam where Feature 5 plugs in an abort check, and runs it to completion inside `WorldGenSession::Tick` (as terrain generation already runs). `GenerationOutcome` keeps all five values so the report shape is final; only `Success` and `Unsatisfiable` are produced here. Feature 4 (JSON) is task 16.
 
@@ -31,7 +31,7 @@ Decisions made at plan time; check against the real code before marking tasks Do
 
 **Commands.** `cow.worldgen.report` (query) returns the last report: outcome, maxAttempts, attempts[] {attempt, subSeed, passed, terrainCause, failedGuarantees[], diagnostics[], placeReason}, worldRevision, reportRevision. `status.generation` carries the one-line summary. Both are served from the SimPU-hosted session, so they use the existing EventStream request/reply pattern.
 
-**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Generation*:*Retry*:*WorldGen*:*Region*:*Validat*" --shards 2`.
+**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Generation*:*Retry*:*WorldGen*:*Region*:*Validat*" --shards 2`.
 
 **Test tiers.** Default run: hand-built cases with test placers/guarantees, cheap seed subsets. 100-seed success-rate sweeps (AC3, system Test 1a/1b) in `SLOW_` suites per preset; thresholds there are tuning-gated: report numbers, do not tune.
 

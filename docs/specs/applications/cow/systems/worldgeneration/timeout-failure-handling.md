@@ -149,7 +149,7 @@ if (mCancelRequested) {
 ### APIs
 
 ```cpp
-// WorldGenerationModule.h (CoW/Shared/WorldGeneration/)
+// WorldGenerationModule.h (CoW/World/WorldGen/)
 namespace CoW::WorldGeneration {
 
 enum class FailureReason {

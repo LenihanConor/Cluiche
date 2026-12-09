@@ -2,11 +2,11 @@
 // Apply takes {baked: absolutePath}, a baked world document (no baked/preset key), or {preset, seed, size}; Capture reports baked / preset / edited / none.
 #include <TestPaths.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Modules/WorldGen/TerrainParticipant.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/TerrainParticipant.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DiaCore/Json/external/json/json.h>
 
 #include <filesystem>

@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/Pure/DiagameEditor.h>
+#include <World/AssetBundle/Pure/DiagameEditor.h>
 #include <DiaCore/Json/external/json/json.h>
 
 #include <algorithm>

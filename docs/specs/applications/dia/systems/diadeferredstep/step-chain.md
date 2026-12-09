@@ -46,7 +46,7 @@ The threading contract on `IStepStage` (Capture/Commit/serialise on the sim PU, 
 2. The chain with capacity 2, 8 and 16 each registers exactly that many stages and rejects the next.
 3. `StepChainApplied` carries `applyKey`, `stepKey` and the committed stage count.
 4. No file under `Dia/` includes anything from `CoW` or mentions world, day, weather or ecology in code identifiers.
-5. `CoW/Shared/WorldStep/` contains no chain/stage/config/listener types after the cutover; `WorldStepModule` builds against the Dia types and its E2E / existing tests pass.
+5. `CoW/World/WorldStep/` contains no chain/stage/config/listener types after the cutover; `WorldStepModule` builds against the Dia types and its E2E / existing tests pass.
 6. `dia check deps` is clean and the module doc for `DiaDeferredStep` lists the new public headers.
 
 ## Tasks

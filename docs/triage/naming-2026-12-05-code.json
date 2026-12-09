@@ -233,12 +233,12 @@
       "to": "Cluiche/Assets/CoW/Stages/WorldGenTestbed/misc/ApplicationFlow/world_gen_testbed.diaapp"
     },
     {
-      "from": "Cluiche/CoW/Modules/WorldGen/S1WorldGenerationTestbedStageModule.h",
-      "to": "Cluiche/CoW/Modules/WorldGen/WorldGenTestbedModule.h"
+      "from": "Cluiche/CoW/World/WorldGen/S1WorldGenerationTestbedStageModule.h",
+      "to": "Cluiche/CoW/Testbeds/WorldGenTestbed/WorldGenTestbedModule.h"
     },
     {
-      "from": "Cluiche/CoW/Modules/WorldGen/S1WorldGenerationTestbedStageModule.cpp",
-      "to": "Cluiche/CoW/Modules/WorldGen/WorldGenTestbedModule.cpp"
+      "from": "Cluiche/CoW/World/WorldGen/S1WorldGenerationTestbedStageModule.cpp",
+      "to": "Cluiche/CoW/Testbeds/WorldGenTestbed/WorldGenTestbedModule.cpp"
     },
     {
       "from": "Cluiche/Tests/E2E/scenarios/cow/s1worldgen",

@@ -19,10 +19,10 @@
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherPreset.h>
-#include <Modules/Weather/WeatherSaveParticipant.h>
+#include <World/Weather/WeatherSaveParticipant.h>
 #include <Shared/CoWCalendar.h>
-#include <Shared/Weather/WeatherSaveFields.h>
-#include <Shared/Weather/WeatherStage.h>
+#include <World/Weather/WeatherSaveFields.h>
+#include <World/Weather/WeatherStage.h>
 
 #include "WeatherTestWorld.h"
 

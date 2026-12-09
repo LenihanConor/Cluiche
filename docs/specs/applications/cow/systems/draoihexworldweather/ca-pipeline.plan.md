@@ -4,7 +4,7 @@
 **Status:** Done
 **System plan:** @docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.plan.md (row 2)
 
-**Re-planned 2026-11-24 against the Draoi layer amendment (2026-11-21), with Feature 1 Done.** Supersedes the 2026-11-18 plan (30 rows, `CoW/Shared/Weather/`). 30 rows became 14 (see "Speed-ups").
+**Re-planned 2026-11-24 against the Draoi layer amendment (2026-11-21), with Feature 1 Done.** Supersedes the 2026-11-18 plan (30 rows, `CoW/World/Weather/`). 30 rows became 14 (see "Speed-ups").
 
 ## Where things live
 

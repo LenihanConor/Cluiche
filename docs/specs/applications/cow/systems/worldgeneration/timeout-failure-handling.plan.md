@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/cow/systems/worldgeneration/timeout-failure-handling.md
 **Status:** Done
 
-System plan row: task 15 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/Shared/WorldGeneration/` (guard, run, session) and `Cluiche/CoW/Modules/` (events, command, health), tests in `Cluiche/Tests/GoogleTests/CoW/`.
+System plan row: task 15 in @worldgenerationpipeline.plan.md. Code in `Cluiche/CoW/World/WorldGen/` (guard, run, session) and `Cluiche/CoW/Modules/` (events, command, health), tests in `Cluiche/Tests/GoogleTests/CoW/`.
 
 Builds on the Retry plan (@retry-mechanism.plan.md): `GenerationRun` already exposes the `IGenerationObserver::ShouldAbort` seam and the `Timeout/Cancelled/Error` outcome values. This plan fills them in, steps a Regenerate one attempt per SimPU frame, adds `cow.worldgen.cancel`, and closes the Retry AC7 gap (a failed generation keeps the previous world).
 
@@ -25,7 +25,7 @@ Decisions made at plan time; check against the real code before marking tasks Do
 
 **Config.** `GenParams::timeoutSeconds` (default 30, clamped 0..3600; NaN -> default; 0 means "already exceeded at the first boundary"), module config `timeout_seconds`, `Regenerate{timeoutSeconds}`.
 
-**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\Shared\WorldGeneration\X.cpp"` and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Generation*:*Retry*:*Timeout*:*Cancel*:*WorldGen*" --shards 2`.
+**Build wiring.** `dia docs vcxproj-add CoW "Shared\WorldGeneration\X.h" --filter Shared` (+ .cpp); `dia docs vcxproj-add GoogleTests "..\..\CoW\World\WorldGen\X.cpp"` and `dia docs vcxproj-add GoogleTests "CoW\TestX.cpp"`; check both `.filters` for a bogus `..` folder. Scoped runs: `dia run googletest --filter="*Generation*:*Retry*:*Timeout*:*Cancel*:*WorldGen*" --shards 2`.
 
 ## Tasks
 

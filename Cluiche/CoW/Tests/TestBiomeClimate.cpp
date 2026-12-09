@@ -2,7 +2,7 @@
 #include <gtest/gtest.h>
 #include <DraoiHexWorldTerrain/BiomeClimate.h>
 #include <DraoiHexWorldTerrain/Testing/BiomeTestGrids.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <algorithm>
 #include <cmath>

@@ -12,7 +12,7 @@
 #include <DiaObservation/Log/Logger.h>
 
 #include <DiaParallelExecutor/SerialExecutor.h>
-#include <Shared/WorldStep/Testing/FakeWorldStage.h>
+#include <World/WorldStep/Testing/FakeWorldStage.h>
 
 namespace CoW {
 namespace WorldStep {

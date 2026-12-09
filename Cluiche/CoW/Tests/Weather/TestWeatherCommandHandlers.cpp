@@ -2,9 +2,9 @@
 // (AC 13, 14, 15, 19, load_preset). Registration runs over a capturing host (it validates the help through the real
 // CopyHelp and keeps the handlers); the handlers run over the real stage (hand-built 8x6 world, manual spin-up).
 #include <TestPaths.h>
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
-#include <Modules/Weather/WeatherMessages.h>
-#include <Modules/WorldGen/WorldGenerationMessages.h>
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherMessages.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
 
 #include "WeatherParamTestKit.h"
 #include "../WorldStep/WorldStepTestRig.h"
@@ -20,10 +20,10 @@
 #include <DiaMessageBus/Bus.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <DiaValueSchema/ValueSchemaRegistry.h>
-#include <Modules/WeatherDebug/WeatherCommands.h>
+#include <World/Weather/Debug/WeatherCommands.h>
 #include <Shared/Debug/SimCommandSet.h>
-#include <Shared/Weather/WeatherSaveFields.h>
-#include <Shared/World/WorldSimNames.h>
+#include <World/Weather/WeatherSaveFields.h>
+#include <Shared/WorldSimNames.h>
 
 namespace
 {

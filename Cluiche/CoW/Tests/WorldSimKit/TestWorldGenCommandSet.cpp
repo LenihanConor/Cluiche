@@ -1,5 +1,5 @@
 // S-1 cow.worldgen.* registration through SimCommandSet (worldsim-kit task 30, AC 9 S-1 half).
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <gtest/gtest.h>
 
 #include <Shared/Debug/SimCommandSet.h>

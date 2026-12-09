@@ -13,7 +13,7 @@
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 #include <DraoiHexWorldTerrain/Testing/RegionChecks.h>
 #include <DraoiHexWorldTerrain/Testing/TerrainSliderDriver.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaMaths/Core/RandomStream.h>

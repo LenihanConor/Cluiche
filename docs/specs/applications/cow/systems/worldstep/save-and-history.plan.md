@@ -22,7 +22,7 @@ The chain amendment `RestoreRan` is built by Feature 1 task 12; this plan only e
 ### Files
 ```
 Dia/DiaDeferredStep/IStepChainListener.h        new: StepChainApplied, IStepChainListener
-Cluiche/CoW/Modules/WorldStep/WorldStepModule.h/.cpp               edited: Serialize/Deserialize/ValidatePending, listeners, Apply
+Cluiche/CoW/World/WorldStep/WorldStepModule.h/.cpp               edited: Serialize/Deserialize/ValidatePending, listeners, Apply
 Dia/DiaDeferredStep/Testing/FakeStepStage.h edited: checksum Serialize/DeserializePending, listener fake
 Tests/GoogleTests/CoW/WorldStep/TestWorldStepSave.cpp
 Tests/GoogleTests/CoW/WorldStep/TestWorldStepHistorySignal.cpp

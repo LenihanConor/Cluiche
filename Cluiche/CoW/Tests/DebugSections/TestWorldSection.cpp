@@ -3,7 +3,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <Modules/DebugSections/WorldSection.h>
+#include <Debug/DebugSections/WorldSection.h>
 
 using namespace CoW::DebugSections;
 using Dia::Core::StringCRC;

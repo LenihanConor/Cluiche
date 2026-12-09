@@ -1,7 +1,7 @@
 // A4 weather debug Feature 5: typed command model, parser and sinks (AC 13-15, 17, 19).
 #include "WeatherParamTestKit.h"
-#include <Shared/Weather/Debug/WeatherCommand.h>
-#include <Shared/Weather/Debug/WeatherCommandSink.h>
+#include <World/Weather/Debug/WeatherCommand.h>
+#include <World/Weather/Debug/WeatherCommandSink.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 

@@ -123,7 +123,7 @@ for (size_t i = 0; i < starts.size(); ++i)
 ### APIs
 
 ```cpp
-// ReachabilityValidator.h (CoW/Shared/WorldGeneration/)
+// ReachabilityValidator.h (CoW/World/WorldGen/)
 namespace CoW::WorldGeneration {
 
 // Evidence types (amended 2026-10-15): data for the debug view, recorded on pass and fail.

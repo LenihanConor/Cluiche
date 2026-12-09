@@ -56,7 +56,7 @@ before escalating" (feedback_confirm_opus).
 ## Pre-flight findings (2026-12-04, grep-verified)
 
 - Nothing in this feature is built: `SmoothedWeather`, `InfluencePreview`, `kSnowCoverThreshold` and `GetPreviousSnapshot`
-  do not exist. `WeatherSnapshot` exists only as a plain struct in `Cluiche/CoW/Shared/Weather/WeatherStage.h:83`.
+  do not exist. `WeatherSnapshot` exists only as a plain struct in `Cluiche/CoW/World/Weather/WeatherStage.h:83`.
 - `WeatherSimulation::Commit()` takes no argument and `mBuffers[2]` has no previous buffer. `Capture` copies committed
   into working (`WeatherSimulation.cpp:270`), so the rotation hazard in Task 12 is cleared.
 - F7 pieces exist: `InfluenceId`, `kNotLanded`, `landedDay` stamped in `Age`; `influence.preview_fade_days` is built.

@@ -1,6 +1,6 @@
 // A4 WeatherModule Task 4: parameters at start (AC 18 amended, AC 23) and the sidecar behind queued reloads / packs
 // (AC 20). Strict load against the registry's biome ids, Failing on any fault, no fallback.
-#include <Modules/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherModule.h>   // first: pulls WorldGenerationModule.h before windows.h
 #include "WeatherParamTestKit.h"
 #include "../WorldStep/WorldStepTestRig.h"
 

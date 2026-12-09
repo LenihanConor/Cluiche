@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/WorldAssetKinds.h>
+#include <World/AssetBundle/WorldAssetKinds.h>
 
 #include <set>
 #include <string>

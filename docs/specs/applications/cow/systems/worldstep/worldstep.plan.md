@@ -38,7 +38,7 @@ F1 step chain ──► F2 module & cadence ──► F3 save & history signal
 - **Verification cadence** (feedback_verification_cadence): scoped `dia run googletest --filter=... --shards 2` per task, using a narrow filter on the suite under work; feature-wide filters only in a feature's verification task. Sanitizer: on request only (user, 2026-11-17). Long tests (>= 10 simulated years, all-presets x all-seeds loops, multi-minute runs) are tagged `SLOW_`, skipped by default, run once in the feature's scoped verification task and once in the close-out. Perf is Debug ballpark only; a bad ballpark queues a perf pass. No per-feature Release builds: Release checks move to the Weather-stack close-out (row 6). Full suite and the cross-feature checks run once, in the Weather-stack close-out (2026-11-17, speed-ups).
 - **TDD** for all new public API, RED proven. **No mutation checks.** **Gap audit** closes every feature plan. **Commit after each task**, plan row updated in the same commit.
 - **Model column**: haiku and sonnet only; ask first if opus seems needed (feedback_confirm_opus).
-- **Engine boundary**: CoW code under `Cluiche/CoW/Shared/WorldStep` and `Cluiche/CoW/Modules`. The `ValidatePending` edit and the lazy-attach edit (F3 tasks 1 and 11) are the only Dia changes and are tagged as such.
+- **Engine boundary**: CoW code under `Cluiche/CoW/World/WorldStep` and `Cluiche/CoW/Modules`. The `ValidatePending` edit and the lazy-attach edit (F3 tasks 1 and 11) are the only Dia changes and are tagged as such.
 - **Name budget**: two sim-hosted names (`cow.worldstep.status`, `cow.worldstep.step`), registered all-or-nothing. The per-PU cap is 192 in code (the "64" in earlier text is stale).
 
 ## Tasks

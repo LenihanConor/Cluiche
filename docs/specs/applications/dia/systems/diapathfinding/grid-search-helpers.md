@@ -149,7 +149,7 @@ namespace Dia::Pathfinding {
 | `Dia/DiaPathfinding/Testing/GridSearchTestGrids.h` | **New**; `TreeGraph` is a thin test fixture over `AdjacencyGraph` |
 | `Dia/DiaPathfinding/Docs/*.module.md` | Responsibilities |
 | `diapathfinding.md` | Feature row |
-| `Cluiche/CoW/Shared/WorldGeneration/{BiomeClimate,TerrainLandmass,TerrainMountains,NodesRiver,TerrainDepthZones,NavigationQuery,RegionPartition,TerrainDrainage}.cpp` | Migrated |
+| `Cluiche/CoW/World/WorldGen/{BiomeClimate,TerrainLandmass,TerrainMountains,NodesRiver,TerrainDepthZones,NavigationQuery,RegionPartition,TerrainDrainage}.cpp` | Migrated |
 | `Cluiche/Tests/GoogleTests/DiaPathfinding/TestGridSearch*.cpp` | **New** |
 | vcxproj | Via `dia docs vcxproj-add` |
 

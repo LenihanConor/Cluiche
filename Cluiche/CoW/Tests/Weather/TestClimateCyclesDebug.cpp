@@ -7,8 +7,8 @@
 
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
-#include <Shared/Weather/WeatherStage.h>
-#include <Modules/WeatherDebug/WeatherCommands.h>
+#include <World/Weather/WeatherStage.h>
+#include <World/Weather/Debug/WeatherCommands.h>
 #include <DiaDebugServer/SimHelpInfo.h>
 
 #include "WeatherParamTestKit.h"

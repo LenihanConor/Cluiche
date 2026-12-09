@@ -1,6 +1,6 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h>
+#include <World/AssetBundle/HexWorldAssetBundleModule.h>
 
 namespace CoW {
 

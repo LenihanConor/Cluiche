@@ -1,7 +1,7 @@
 #include "pch.h"
 #include <gtest/gtest.h>
-#include <Modules/HexWorldAssetBundle/BakedWorlds.h>
-#include <Modules/HexWorldAssetBundle/Testing/WorldCommandRig.h>
+#include <World/AssetBundle/BakedWorlds.h>
+#include <World/AssetBundle/Testing/WorldCommandRig.h>
 
 using namespace CoW;
 using namespace CoW::Testing;

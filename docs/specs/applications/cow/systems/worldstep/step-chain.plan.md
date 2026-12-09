@@ -14,7 +14,7 @@ amendment is already written into this spec and the method belongs to the chain'
 
 ## Implementation Patterns
 
-### Files (all under `Cluiche/CoW/Shared/WorldStep/`, namespace `CoW::WorldStep`)
+### Files (all under `Cluiche/CoW/World/WorldStep/`, namespace `CoW::WorldStep`)
 ```
 IStepStage.h              header only; the contract + threading comment block
 StepChainConfig.h/.cpp         StepChainConfig, StageIdList, ConfigError, LoadStepChainConfig

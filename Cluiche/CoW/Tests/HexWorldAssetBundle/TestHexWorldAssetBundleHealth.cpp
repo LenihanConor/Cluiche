@@ -2,11 +2,11 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cstring>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/BundleHealthReporter.h>
-#include <Modules/HexWorldAssetBundle/BundleBusEventSink.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMetrics.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleMessages.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/BundleHealthReporter.h>
+#include <World/AssetBundle/BundleBusEventSink.h>
+#include <World/AssetBundle/HexWorldAssetBundleMetrics.h>
+#include <World/AssetBundle/HexWorldAssetBundleMessages.h>
 #include <DiaMessageBus/Bus.h>
 #include <DiaObservation/Metric/Counter.h>
 #include <DiaObservation/Metric/Gauge.h>

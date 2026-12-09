@@ -5,7 +5,7 @@
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
 #include <DraoiHexWorldTerrain/Testing/SessionDrive.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <DiaCore/Json/external/json/json.h>
 

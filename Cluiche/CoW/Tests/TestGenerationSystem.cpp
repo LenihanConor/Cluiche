@@ -4,7 +4,7 @@
 #include <gtest/gtest.h>
 #include <Shared/CoWStepSeedNames.h>
 #include <Shared/CoWNodeKinds.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorldTerrain/DeriveSubSeed.h>
 #include <DraoiHexWorldTerrain/GenerationRun.h>
 #include <DraoiHexWorldTerrain/LayoutCheck.h>

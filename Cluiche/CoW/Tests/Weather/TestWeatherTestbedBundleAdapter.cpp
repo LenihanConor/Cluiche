@@ -5,12 +5,12 @@
 #include "pch.h"
 #include <gtest/gtest.h>
 
-#include <Modules/WeatherTestbed/WeatherTestbedModule.h>
-#include <Modules/WeatherTestbed/HexWorldBundleLoaderAdapter.h>
-#include <Modules/HexWorldAssetBundle/HexWorldAssetBundleApi.h>
-#include <Modules/HexWorldAssetBundle/Testing/BundleLoaderFixture.h>
-#include <Modules/HexWorldAssetBundle/Testing/ManagerFakes.h>
-#include <Modules/Weather/WeatherModule.h>   // before anything that pulls windows.h
+#include <Testbeds/WeatherTestbed/WeatherTestbedModule.h>
+#include <Testbeds/WeatherTestbed/HexWorldBundleLoaderAdapter.h>
+#include <World/AssetBundle/HexWorldAssetBundleApi.h>
+#include <World/AssetBundle/Testing/BundleLoaderFixture.h>
+#include <World/AssetBundle/Testing/ManagerFakes.h>
+#include <World/Weather/WeatherModule.h>   // before anything that pulls windows.h
 
 using namespace CoW;
 using namespace CoW::Testing;

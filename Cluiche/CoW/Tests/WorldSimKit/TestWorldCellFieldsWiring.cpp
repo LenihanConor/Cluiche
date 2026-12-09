@@ -2,9 +2,9 @@
 // S-1 wiring: WorldGenerationModule rebuilds its WorldCellFields on WorldGenerationComplete by calling the Draoi
 // RegisterBiomeFields / RegisterTerrainFields. Verified by cell data against the committed world and layers.
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
-#include <Shared/WorldGeneration/CoWTesting/GuaranteeSpecTestHelpers.h>
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/GuaranteeSpecTestHelpers.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorld/WorldCellFields.h>
@@ -15,7 +15,7 @@
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <Modules/MessageBusHostModule.h>
-#include <Modules/Plumbing/RandomStreamModule.h>
+#include <Game/Plumbing/RandomStreamModule.h>
 
 #include <filesystem>
 #include <memory>

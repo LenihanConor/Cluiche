@@ -3,16 +3,16 @@
 #include <TestPaths.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <gtest/gtest.h>
-#include <Modules/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 
 #ifdef DIA_DEBUG
 
-#include <Modules/WorldGen/WorldGenDebugDomain.h>
+#include <World/WorldGen/WorldGenDebugDomain.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <Shared/CoWNodeKinds.h>
 #include <DraoiHexWorldTerrain/WorldJson.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <climits>
 #include <cmath>

@@ -7,7 +7,7 @@
 #include <DiaCore/Json/external/json/json.h>
 #include <DraoiHexWorldTerrain/TerrainRules.h>
 #include <DraoiHexWorldTerrain/TerrainTypes.h>
-#include <Shared/WorldGeneration/CoWTesting/CoWTerrainRulesTestHelpers.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 
 #include <memory>
 #include <string>
