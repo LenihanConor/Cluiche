@@ -263,6 +263,40 @@ User decisions from the world-sim review. Each item **supersedes** any contradic
 
 **Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
 
+## Amendment (2026-12-09): shared DraoiHexWorldView
+
+**Supersedes:** placement details where they contradict the shared-view pattern below. Status stays `Done`.
+
+Weather now shows through the shared DraoiHexWorldView (docs/specs/features/draoi/extract-hexworld-view.md, Approved 2026-12-09, mockup v4 signed off). Weather implements the offer and overlay seams; a CoW view config chooses which fields appear. This amendment answers Open Design Question 3 (placement).
+
+### Placement
+
+| Component | Location | Reason |
+|---|---|---|
+| **WeatherLayerRegistration** | CoW (`Cluiche/CoW/World/Weather/Debug/`) | Module wiring under PD-012: registers layers with `CellLayerRegistry`, owned by `WeatherModule`. Application code. |
+| **StageLayerSource** (IWeatherLayerSource → IHexWorldFieldOffer) | CoW (`Cluiche/CoW/World/Weather/Debug/`) | Adapter bound to `WeatherStage` (CoW module). Reads Draoi `WeatherFields` via `WeatherStage::GetSnapshot()`. To move to Draoi would require a new Draoi class reading `WeatherSimulation` directly (escalation under AD-001). |
+| **WeatherWindOverlay** (IHexWorldOverlay) | CoW (`Cluiche/CoW/World/Weather/Debug/`) | Reads from `IWeatherLayerSource` (the CoW adapter above). Registered by CoW module wiring. |
+| **WeatherCellDetails / StageExplainSource** | CoW (`Cluiche/CoW/World/Weather/Debug/`) | Reads from `WeatherStage` (CoW module). Detail provider registration is application wiring. |
+| **WeatherCellFields** | CoW (`Cluiche/CoW/World/Weather/Debug/`) | Registers with `WorldCellFields` via the CoW adapter `IWeatherLayerSource`. Application wiring. |
+
+**Escalation note:** To create Draoi-native implementations that read `WeatherSimulation` directly would require new Draoi headers under `Draoi/HexWorld/DraoiHexWorldWeather/`, which triggers AD-001 (ask permission before Dia or Draoi edits). The existing implementations stay in CoW as adapters.
+
+**Precedent:** Terrain's `WorldLayerSource` and `WorldOverlayGeometry` live in `Draoi/HexWorld/DraoiHexWorldTerrain/` and read from `WorldGenSession` (Draoi), not from a CoW module. Weather's implementations follow a different pattern (CoW adapters over `WeatherStage`) and stay where they are.
+
+### Acceptance Criteria (new and superseding)
+
+27. **Layers listed from config only.** A field offered by weather but absent from the weather view config (`weather_view.json`) is not registered as a layer (not in the picker, hotkey table or `cells.*` output).
+28. **Not-ready greying.** When weather is loaded but reports not ready (`WeatherModule` availability: spinning up, Failing), its layers and wind overlay stay listed but disabled with the reason, their hotkeys are inert, and an active weather layer falls back to the default terrain layer with one log line.
+29. **Wind overlay toggle.** The wind overlay is registered through `IHexWorldOverlay` with id, label and default state; it draws only when enabled and available; the debug-draw drop count is surfaced.
+30. **Detail rows in the viewer.** Weather's per-cell detail rows (committed fields, latched counters, static values, basin inputs) are registered with `CellDetailRegistry` and appear in the HexWorld Viewer's selection block, not in the Weather card.
+
+### Ordering
+
+This amendment gates Weather roadmap row W1 (after extract-hexworld-view tasks 2-7 are Done: the core seams `IHexWorldFieldOffer` and `IHexWorldOverlay`, view config schema and loader, overlay hosting, selection and detail wiring).
+
+### Files Changed
+
+No files are moved. `WeatherLayerSource` adapts `IWeatherLayerSource` to `IHexWorldFieldOffer` (name change, interface unchanged). `WeatherWindOverlay` adapts its draw callback to `IHexWorldOverlay`. `WeatherCellDetails` registers via `CellLayerRegistry::Details()` (unchanged). The weather view config (`Assets/CoW/Global/Weather/weather_view.json`, new) lists the 13 field ids (the ten committed arrays plus `climate_offset`, `wind_east`, `wind_north`) and their order; labels/ranges/ramps/hotkeys stay in `weather_layers.schema.json` under keys `cow.weather.layers/<field>`.
 
 ## Draoi layer amendment (2026-11-21)
 

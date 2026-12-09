@@ -120,4 +120,4 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 3. **Who writes the registration code for each sim?** Today CoW's `WeatherLayerRegistration` and `WorldLayerSource` register layers themselves. This spec defines the offer and the config; whether weather's offer implementation lives in `DraoiHexWorldWeather` or stays a CoW adapter (weather's registration is bound to the CoW sidecar today) is decided in the weather-debug amendment (roadmap row B2), not here.
 
 ## Status
-Approved 2026-12-09 by the user; mockup v4 signed off the same day (task 1 Done). Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. Plan: written at implementation start.
+Approved 2026-12-09 by the user; mockup v4 signed off the same day (task 1 Done). Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. **Plan:** @extract-hexworld-view.plan.md (written 2026-12-09).

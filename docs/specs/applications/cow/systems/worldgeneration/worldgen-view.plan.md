@@ -6,6 +6,8 @@
 **Mockup:** @worldgeneration-editor-mockup.html (stand-in map; approved in task 8c). Not covered by it: Relief hillshade and ramps, rivers overlay, neighbour 0..5 labels, grid inset, camera, legend swatches. Verified live in task 12 (screenshots), no new mockup.
 **Status:** Done
 
+**Amendment (2026-12-09):** WorldGenTestbed moves onto the shared DraoiHexWorldView (spec: @docs/specs/features/draoi/extract-hexworld-view.md). Built by that spec's task 7, which covers terrain offer, overlay moves, testbed adoption, card clean-up and parity re-run. See layered-debug-rendering.md Amendment (2026-12-09) for the full scope.
+
 Scope: Tiles via the CellField renderer through the existing DiaCellLayers viewer (Relief default, Elevation, Water, terrain type, stage-result layers), Rivers overlay, always-on small grid inset, Selection + neighbours 0..5, camera, click selection. Biomes, regions, sites and validation overlays are later tasks (11, 12, 13-16).
 
 ## Decisions (2026-11-09)

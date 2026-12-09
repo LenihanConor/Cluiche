@@ -4,6 +4,8 @@
 
 **Gameplay Domains:** simulation
 
+> **Related:** WorldGenTestbed moves onto the shared DraoiHexWorldView (2026-12-09): see @layered-debug-rendering.md Amendment (2026-12-09) and @docs/specs/features/draoi/extract-hexworld-view.md. That work is tracked separately in extract-hexworld-view task 7.
+
 ## Summary
 
 Six changes World Generation owed its downstream consumers, found by the DraoiHexWorldWeather dependency audit and the DraoiHexWorldAssetBundle audit on 2026-11-13, after World Generation closed `Done` the same day. They are collected into one feature so they share a single build, test run and golden check.

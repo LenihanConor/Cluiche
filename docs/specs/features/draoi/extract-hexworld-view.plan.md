@@ -1,0 +1,129 @@
+# Plan: DraoiHexWorldView
+
+**Spec:** @extract-hexworld-view.md
+**Status:** In Progress
+
+This plan extracts the in-game hex world data view from CoW's `WorldGenViewHost` (1,060 lines, private to WorldGenTestbed) into a Draoi package usable by all testbeds. The view owns layer switching, hotkeys, legend, overlays, selection, camera control and version-gated redraw. Sims **offer** fields; CoW configs **pick** which appear.
+
+## Implementation Patterns
+
+### Package structure
+- **Path:** `Draoi/HexWorld/DraoiHexWorldView/` (new Draoi package)
+- **Project:** `DraoiHexWorldView.vcxproj` (static library, plain classes only per PD-012)
+- **Module doc:** `dia.draoi.hexworldview.architecture.module.md` with schema `dia.module.v1`
+- **Dependencies:** Dia (DiaCellLayers, DiaBgfx, DiaCore, DiaMaths, DiaObservation) + DraoiHexWorld core only
+- **Testing:** `DraoiHexWorldView/Testing/` holds fakes (`FakeHexWorldFieldOffer`, `FakeHexWorldOverlay`)
+- **Namespace:** `Draoi::HexWorld::`
+- **Build commands:** `dia docs vcxproj-add DraoiHexWorldView <file>` for every new header/cpp
+
+### Core seams in DraoiHexWorld (task 2)
+Two new headers in `Draoi/HexWorld/DraoiHexWorld/` (AD-001 sign-off gate before writing):
+- **`IHexWorldFieldOffer.h`**: what a sim offers. Interface: `Dimensions()`, `Revision()`, `Availability()`, `OfferCount()`, `OfferAt(idx)` returning `FieldOffer { id, group, kind, read(float*, count), version() }`.
+- **`IHexWorldOverlay.h`**: overlay interface: `{ id, label, defaultEnabled, Available(), Draw(IDebugDraw&, selectionView) }`.
+
+Fakes in `DraoiHexWorld/Testing/` (fake hex world, fake field, fake overlay).
+
+**Implementation seam anchor:** `WorldLayerSource` (terrain) becomes the first `IHexWorldFieldOffer` implementer; `WeatherCellFields` (weather) the second.
+
+### View config and loader (task 3)
+- **Schema:** `DraoiHexWorldView/ViewConfig.schema.json` (DiaValueSchema format)
+- **Loader:** `HexWorldViewConfig` class reads JSON, validates offer ids, checks hotkey clashes against reserved keys (W,A,S,D,Q,E,arrows,+,-,Home), qualifies duplicate labels
+- **Sidecar reuse:** layers with a ValueSchema sidecar (e.g., `cow.weather.layers/<field>`) pull min/max/ramp/hotkey from there; config only names the id and order
+- **Error handling:** unknown offer id logs Error once, builds with the rest; duplicate hotkey logs Warning once, first wins
+
+### Core classes (task 4)
+Extracted from `WorldGenViewHost`:
+- **`HexWorldView`**: the main view class (replaces `WorldGenViewHost`). Owns grid registry registration, uploader, viewer domain, `Update(ctx)`, `Draw(draw)`.
+- **`WorldCameraController`**: moves from `Cluiche/CoW/World/WorldGen/` to `DraoiHexWorldView/` (pure DiaMaths, no Camera2DModule dependency).
+- **`HexWorldViewHost`** (or similar): thin CoW wrapper that binds module ports (Camera2DModule, InputStreamModule) and registers the debug domain.
+
+Port pattern (follows `WorldGenViewHost::Deps`):
+```cpp
+struct Deps {
+    CellLayerRegistry* registry;
+    CellFieldRegistry* cellField;
+    const ValueSchemaService* schema;  // null OK
+    SharedWorldHexGrid* sharedGrid;
+    IMirrorQueryRegistrar* registrar;  // null OK
+    // Function ports (the seam for unit tests):
+    std::function<Vector2D()> windowSize;
+    std::function<void(float&,float&,float&)> getCamera;
+    std::function<void(float,float,float)> setCamera;
+    std::function<bool(InputSnapshot&)> readInput;
+};
+```
+
+### Overlay hosting (task 5)
+- **Selection:** reuses `CellSelection`, `SelectionInput`, `SelectionTools` from DiaCellLayers (already built).
+- **Detail wiring:** `CellDetailRegistry::Register(&grid, providerName, Build delegate)` per offer; providers call `builder.Section(title)`, `builder.RowValue(schemaKey, value)`, `builder.Row(label, text)`.
+- **Hover:** pointer frame submission through `CellLayerViewerDomain::SubmitPointerFrame`.
+
+### Transition and shade spike (task 0, then task 6)
+**Escalation gate (task 0):** does `CellFieldRenderer` support per-layer alpha? If yes, the view draws two CellField layers with a time-based alpha ramp. If no, flag the needed Dia change to the user (e.g., `CellFieldDrawRequest::alpha` field) and defer ACs 6 and 7, shipping snap-only transitions.
+
+**Implementation (if no Dia change needed):** view holds two uploads per visible layer; on version bump it keeps the previous and starts a wall-time fade over `transition_ms` (live attribute). Terrain shade uses the same two-layer mechanism: active layer at 1.0, Relief at `shade_strength`.
+
+### Terrain migration (task 7)
+- **Terrain offer:** `WorldLayerSource` implements `IHexWorldFieldOffer` (36 layers, 9 groups: Shape, Climate, Hydrology, Regions, Biomes, Strata, Guarantees, Debug, Raw)
+- **Terrain overlays:** Rivers, Neighbours, Region edges, Sites, Markers, Evidence move from WorldGenViewHost to `DraoiHexWorldTerrain/WorldOverlays.h/.cpp` (or similar)
+- **WorldGenTestbed migration:** `WorldGenTestbedModule` constructs `HexWorldView` with the terrain offer, loads `Cluiche/Assets/CoW/Global/WorldGen/worldgen_view.json` config (no hotkeys by default, per audit rules)
+- **Parity proof:** cell dump hashes and goldens (not screenshots); one screenshot for user sign-off
+
+**Clean-up (user 2026-12-09):** audit `WorldGenDebugDomain.cpp` and `debug-panel.html` against card v3.2. Colour modes, legend, overlay toggles and selection rows leave the card for the HexWorld Viewer section; stage timings go to the health row; the card keeps terrain shape sliders, seed/Random/Regenerate/Cancel and Validate.
+
+### Instrumentation (task 8)
+- **Logs:** `DIA_LOG_INFO` on Build/Teardown, `DIA_LOG_ERROR` on config errors (unknown id, duplicate hotkey with file and id)
+- **Traces:** `DIA_TRACE_ZONE` on initialization
+- **Profiling:** `DIA_PROFILE_SCOPE("HexWorldView::Draw")`, `DIA_PROFILE_SCOPE("HexWorldView::Update")`
+- **Metrics:** `MetricRegistry` entries: `hexworld_view.upload_count`, `hexworld_view.read_failures`, `hexworld_view.dropped_lines`
+- **Health:** `IHealthReporter` implementation: Failing when a config error left the view with no layers, Degraded when active layer unavailable, Healthy otherwise
+
+### Threading (all tasks)
+Every view entry point asserts `DIA_DEBUG_ASSERT(IsOwnerThread())` where `IsOwnerThread()` checks `std::this_thread::get_id() == mOwnerThreadId` stored at construction.
+
+### Verification and commits
+- **Scoped filters during iteration:** `dia run googletest --layer draoi --filter="DraoiHexWorldView*" --shards 2`, `dia run googletest --layer cow --filter="WorldGenViewHost*" --shards 2`
+- **One full suite at close-out (task 10):** `dia run googletest --shards 4`, `dia check arch`, `dia check deps`, `dia docs precommit`
+- **Commit rule:** update the plan row in the same commit as the code it tracks; use `dia docs plan` to update Status and Notes
+- **No mutation checks, no sanitizer, no Release builds** (speed-up pass)
+
+### Cross-plan dependencies
+- **Task 7 executes:** `docs/specs/applications/cow/systems/worldgeneration/layered-debug-rendering.md` amendment (worldgen-view, being written as roadmap B2)
+- **Weather's offer is NOT in this plan:** weather-debug amendment (roadmap W1); that plan calls this view's APIs
+
+## Tasks
+
+| # | Task | Test | Status | Model | Notes |
+|---|---|---|------|--------|-------|
+| 0 | **Spike:** (a) `CellFieldRenderer` per-layer alpha capability (read header, propose Dia API if missing); (b) where `WeatherLayerSource` / `WorldLayerSource` fit `IHexWorldFieldOffer` (sketch interface shape); (c) size each `WorldGenViewHost` method as generic (view), terrain-owned (overlay/detail) or CoW-only (sites/evidence) | Findings in notes; Dia change flagged if needed | Not Started | sonnet | **Escalation gate:** any new Dia header or API stops here for user sign-off. Preliminary read 2026-12-09 (plan writing, not the spike): CellFieldRenderer.cpp already sets BGFX_STATE_BLEND_ALPHA (lines 584, 627); no per-layer alpha parameter was found in a header read. The spike must confirm with a throwaway test before ACs 6-7 are deferred; deferral is the user's call. Offer shape sketch: { Dimensions, Revision, Availability, OfferCount, OfferAt(FieldOffer) }; WorldGenViewHost split estimate: generic ~700 lines, terrain ~220, CoW ~140 |
+| 1 | **Mockup:** `mockups/hexworldview.html` layer switcher (groups, hotkeys), legend, overlays, shade/fade controls, click detail, weather and terrain examples | Opens in browser; user sign-off | Done | sonnet | **Signed off 2026-12-09 (v4).** Iterations: host-layout-v2 look, HexWorld Viewer + tools-only cards, real layer ids, audit rules, Week blend vs Terrain mix, selection rows |
+| 2 | **Core seams:** `IHexWorldFieldOffer.h`, `IHexWorldOverlay.h` in `DraoiHexWorld/`; fakes in `DraoiHexWorld/Testing/` | AC 4 (fake sim builds view in Draoi test): `dia run googletest --layer draoi --filter="FakeHexWorld*" --shards 2` | Not Started | sonnet | **AD-001 gate:** new DraoiHexWorld core headers need user sign-off before writing. TDD RED: fake sim with 2 fields, no view yet. GREEN: interfaces + fakes. 6-8 tests |
+| 3 | **View config:** `ViewConfig.schema.json`, `HexWorldViewConfig` loader, validation (unknown id Error, duplicate hotkey Warning, reserved key refusal, duplicate label qualification) | AC 3, AC 3c, AC 12 (sidecar reuse, hotkey rules, tweakables): `dia run googletest --layer draoi --filter="HexWorldViewConfig*" --shards 2` | Not Started | sonnet | TDD RED: load with unknown id, dup hotkey, reserved key. GREEN: schema + loader + validation. DiaValueSchema sidecar integration (task 3 reads it). 10-12 tests |
+| 4 | **View core:** scaffold DraoiHexWorldView project; move `WorldCameraController`; build `HexWorldView` (grid, registry, uploader, viewer, `Update`, `Draw`) against fakes | AC 1 (arch/deps), AC 5 (version upload), AC 10 (rebuild), AC 11 (teardown), AC 14 (thread asserts): `dia run googletest --layer draoi --filter="HexWorldView*" --shards 2` | Not Started | sonnet | TDD RED: grid rebuild, version bump upload, teardown idempotence, wrong-thread call. GREEN: view core. `dia scaffold module` for Draoi if appropriate (check convention); `dia docs vcxproj-add` for every file. 15-20 tests. **One build at a time** |
+| 5 | **Overlay and selection:** selection API (SelectCell, ClearSelection, GetSelection), hover, detail wiring via `CellDetailRegistry` | AC 8 (click/hover), AC 9 (overlay draw + drop count): `dia run googletest --layer draoi --filter="HexWorldView*Selection*,HexWorldView*Overlay*" --shards 2` | Not Started | sonnet | TDD RED: select out-of-bounds, detail provider called. GREEN: selection + hover + detail. 8-10 tests |
+| 6 | **Transition and shade:** per the task 0 spike: crossfade and terrain mix if per-layer alpha exists; otherwise snap ships and ACs 6-7 are deferred with the user's agreement | AC 6 (snap), AC 7 (shade toggle): `dia run googletest --layer draoi --filter="HexWorldView*Transition*,HexWorldView*Shade*" --shards 2` | Not Started | sonnet | TDD RED: week change shows new values, shade blends terrain. GREEN: snap + shade (or snap-only if deferred). Notes say deferred if spike found Dia change. 6-8 tests |
+| 7 | **Terrain migration:** `WorldLayerSource` implements `IHexWorldFieldOffer`; terrain overlays move to `DraoiHexWorldTerrain/`; WorldGenTestbed onto shared view; card clean-up per user 2026-12-09 | AC 2 (terrain parity): cell dumps + hashes + goldens byte-identical; screenshot E2E passes; `dia run googletest --layer cow --filter="WorldGenViewHost*" --shards 2` | Not Started | sonnet | **Parity by cell dumps, one screenshot for user.** TDD: extend existing WorldGenViewHost tests. WorldGen card audit: colour modes/legend/overlays/selection → HexWorld Viewer; timings → health; card keeps sliders/seed/Regenerate/Validate. Executes layered-debug-rendering.md amendment (roadmap B2). 20-25 tests |
+| 8 | **Instrumentation:** logs (build, teardown, config errors), traces (init), profiling (Draw, Update), metrics (upload_count, read_failures, dropped_lines), health (Failing = no layers, Degraded = active unavailable, Healthy) | AC 13 (instrumentation): grep logs, check metrics registered, health reporter wired: `dia run googletest --layer draoi --filter="HexWorldView*Health*,HexWorldView*Metrics*" --shards 2` | Not Started | sonnet | Observation pillars: Logs (errors), Traces (init), Profiling (Draw/Update), Metrics (counts), Health (state). Follow existing DIA_* usage in DraoiHexWorld. 8-10 tests |
+| 9 | **Gap audit and edge tests:** empty config (Error + no layers), no systems loaded (empty picker), size change mid-fade (clears fade), two views alive (independent), teardown during fade (clean), not-ready fallback (log + default layer), re-enable after unavailable (stays on current), reserved key refusal (log + still in picker), duplicate label qualification (both shown), event entries never registered (only `kind: field` layers) | Gap list in notes; edge cases covered: `dia run googletest --layer draoi --filter="HexWorldView*Edge*" --shards 2` | Not Started | sonnet | Exhaustive pass: 10 edge cases from spec + 5 audit rules. 12-15 tests. **No mutation checks** (speed-up) |
+| 10 | **Observation scan:** audit all touched files (task 2-9) for missed instrumentation (High: silent errors/state transitions/per-frame work/health; Low: extra metrics/traces). Implement every High finding; report Low as suggestions | High findings implemented (commit separately: `chore(DraoiHexWorldView): observation instrumentation`); Low findings in notes | Not Started | sonnet | Scan 5 pillars: Logs (silent failures), Traces (lifecycle), Profiling (hot loops), Metrics (counts), Health (failure modes). High = must fix; Low = suggestions only. Run scoped build after fixes |
+| 11 | **Close-out verification:** one full googletest run (`dia run googletest --shards 4`), `dia check arch`, `dia check deps`, `dia docs precommit` | All pass or fail with names only | Not Started | sonnet | Full suite (all layers), arch (no module in Draoi, no Draoi dep from Dia), deps (declared = actual), precommit (forbidden patterns, vcxproj sync). **No sanitizer, no Release** |
+| 12 | **Spec done:** mark plan tasks Done, `dia docs spec-done docs/specs/features/draoi/extract-hexworld-view.md`, update Draoi parent spec | Spec Done, parent updated | Not Started | haiku | Mechanical close-out |
+
+## Parallelization Notes
+
+- **Tasks 2, 3, 4 write different files** (DraoiHexWorld core, DraoiHexWorldView config, DraoiHexWorldView core) but **touch different vcxprojs** (DraoiHexWorld.vcxproj, DraoiHexWorldView.vcxproj). Code can be written in parallel by subagents; **verification builds run one at a time.**
+- **Tasks 5, 6 extend task 4's files** (HexWorldView class): run serially after task 4.
+- **Task 7 touches CoW.vcxproj** (WorldGenTestbed migration): cannot overlap with any other CoW task. Run after tasks 2-6 complete.
+- **Tasks 8, 9 add to DraoiHexWorldView files**: run serially after task 7.
+
+## Escalation Gates
+
+1. **Task 0 spike:** any needed Dia API change (e.g., `CellFieldDrawRequest::alpha`) is flagged to the user, not implemented. If Dia change needed, ACs 6-7 defer and task 6 notes it.
+2. **Task 2 AD-001:** new DraoiHexWorld core headers (`IHexWorldFieldOffer.h`, `IHexWorldOverlay.h`) need user sign-off before code is written (escalation rule: Draoi headers from a game-driven task).
+
+## Ambiguities and Questions
+
+1. **Naming consistency:** the spec calls it "HexWorld Viewer" in the panel but "DraoiHexWorldView" in code. Plan assumes `HexWorldView` class name, `DraoiHexWorldView` package name. Confirm if `HexWorldViewerDomain` or similar is preferred.
+2. **Fake placement:** spec says fakes in `DraoiHexWorld/Testing/` (the core seam package), not `DraoiHexWorldView/Testing/`. Confirm: core fakes in core, view fakes (if any) in view package.
+3. **Camera controller move:** spec Open Design Question 2 says `WorldCameraController` might stay CoW if the editor renders its map differently. Plan assumes it moves (one consumer reversed the terrain extraction's "one consumer" call). Confirm before task 4.
+4. **Task 7 card clean-up scope:** "audit WorldGenDebugDomain.cpp and debug-panel.html against card v3.2" — does this mean remove code, or just verify the split? Plan assumes: remove colour mode / legend / overlay / selection code from the card; card keeps terrain sliders and Regenerate.

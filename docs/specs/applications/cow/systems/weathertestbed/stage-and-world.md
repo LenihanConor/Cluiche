@@ -258,6 +258,22 @@ Each item supersedes contradicting text above (system spec amendment has the rea
 
 A. Size control. Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
 
+## Amendment (2026-12-09): shared view and watchable showcase
+
+Each item supersedes contradicting text above. Visual WeatherTestbed roadmap row B3; source: @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md Direction 1-5, rows B3, W2, W3, F1, F2.
+
+1. **Host DraoiHexWorldView.** Add `Camera2DModule` and `InputStreamModule` to `weather_testbed.diaapp` (following the WorldGen manifest pattern at `world_gen_testbed.diaapp`). `WeatherTestbedModule` dependencies include `Camera2DModule` and `InputStreamModule`. Default layer is `weather.precipitation` with Wind arrows (`WeatherWindOverlay`) and Storm markers on. Terrain under layer (the Relief look blended with the active data layer) is on at 0.35 mix strength, per the weather view config (`Cluiche/Assets/CoW/Global/Weather/weather_view.json`).
+
+2. **Showcase watch mode.** An opt-in watch mode (env var `SHOWCASE_WATCH=1`) makes the window visible and switches to each beat's layer (temperature/snow pack for seasons, precipitation/moisture for rain shadow and drought, pressure anomaly/precipitation for storm) through `cells.layers.view`, holding each step briefly. Default CI runs stay fast and headless (no window, no layer switches, no delays).
+
+3. **Showcase summary and captures.** The run writes `Cluiche/out/CoW/weather_showcase/summary.json` with per-beat measured values and check results (the contract a later report-only tool reads) even when a check fails. Row 38 captures come from the shared view through the stage's capture command (the in-game debug view, not data-driven hex maps). These are gated on rows 14a, 15 and 18 (the shared view and card wired to the stage).
+
+4. **Rows 14 and 18 re-pointed.** Row 14's layer list, hotkeys and click detail are now the shared view's job, configured by `weather_view.json`. Snow pack hotkey = K comes from the weather sidecar (`cow.weather.layers/snow_pack`). Row 18 (card hosting) uses the shared view's selection rows (the active layer's system listed first and open) and the shared `viewer` section registered by CoWTestbedHost.
+
+5. **.diastage description fix.** The description currently reads "engine HUD only...". New text: "A4 weather testbed with live layers, weather card and shared HexWorld Viewer; watch mode available via SHOWCASE_WATCH=1".
+
+**Feature 4 (scenarios-and-walkthrough) fit check.** Feature 4 keeps setup commands, watch text, overlay switching through the shared view, and walkthrough steps. The check lines are evaluated by the GoogleTest (not shown in-game), per PD-015 live-only cards amendment item 2. The shared view's layer switcher, overlays, selection rows and click-to-inspect replace the card-specific tools Feature 4 described. No re-plan rows needed; the feature still fits PD-015 and the shared view.
+
 ## Showcase amendment (2026-12-08, user)
 
 The user asked for an E2E that shows weather patterns on a real terrain and that what they do is reasonable, with visuals from both the run's data and the in-game debug view. Each item supersedes contradicting text above.

@@ -312,9 +312,52 @@ Click at cell centres on even and odd columns, just inside hex corners, and just
 | 3 | Should a failed generation keep its last attempt's world, so violations can be drawn? | Debugging unsatisfiable seeds visually | Not for World Generation: text diagnostics in Feature 6 plus "export what you have" is enough. Revisit if the World Generation challenge pass shows designers need it |
 | 4 | ~~Is ~23,000 primitives too slow through the immediate debug path?~~ | AC10 | **Resolved 2026-10-15:** tiles and grid moved to CellField (dia-needs #14); the immediate path keeps ~3,600 overlay primitives |
 
+## Amendment (2026-12-09): shared DraoiHexWorldView
+
+This amendment supersedes the Architecture section (Domain and Ownership, Selection Input), the Acceptance Criteria AC2 description of colour mode switching, and any text implying WorldGenViewHost is private to WorldGenTestbed.
+
+WorldGenTestbed now hosts the shared **DraoiHexWorldView** in-game hex world data viewer (spec: @docs/specs/features/draoi/extract-hexworld-view.md, mockup v4 signed off 2026-12-09). The terrain package implements the offer seams; CoW keeps the module wiring.
+
+### What changes
+
+- **WorldGenTestbed uses DraoiHexWorldView** instead of building its own DiaCellLayers viewer. `WorldGenViewHost` (`Cluiche/CoW/World/WorldGen/WorldGenViewHost.h/.cpp`, about 1,060 lines) moves to Draoi as the shared view.
+- **Terrain implements the offer.** `WorldLayerSource` (`Draoi/HexWorld/DraoiHexWorldTerrain/WorldLayerSource.cpp`) implements `IHexWorldFieldOffer` from the new `DraoiHexWorld` core seam. Offers the existing 36 layer ids across 9 groups, with metadata from `Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json`.
+- **Terrain overlays move.** Rivers, Neighbours 0-5 and Region edges become `IHexWorldOverlay` in the terrain package (they need only Draoi data, via `WorldOverlayGeometry` in `Draoi/HexWorld/DraoiHexWorldTerrain/`). Sites, markers and Guarantee evidence stay in CoW (dragon-layer content).
+- **IWorldGenView splits.** The generic half (layer switching, selection) is the view's interface. Site-kind and guarantee extensions stay in a CoW interface (`Cluiche/CoW/World/WorldGen/IWorldGenView.h`) that extends the generic one. `WorldCameraController` (`Cluiche/CoW/World/WorldGen/WorldCameraController.h`) moves to DraoiHexWorldView.
+- **Selection comes from the viewer** via the shared `IWorldGenView` interface. `WorldGenDebugDomain` (`Cluiche/CoW/World/WorldGen/WorldGenDebugDomain.h/.cpp`) keeps only site-kind, guarantee evidence state and thin forwarders to the view for colour mode and selection commands.
+
+### What stays in CoW
+
+- **Module wiring.** `WorldGenTestbedModule` creates the view instance. `Camera2DModule` and `InputStreamModule` port binding, `CellLayerViewerDomain` registration with the debug-domain registry, and `DebugLayer()` registration with the debug layer manager stay in CoW (PD-012: wiring is application code).
+- **CoW-only overlays.** Sites (Hearth, Nexus, thrones), dynasty starts and guarantee evidence stay in CoW. The view hosts them as `IHexWorldOverlay` but their geometry and logic belong to World Generation.
+- **Layer config.** A CoW view config (for example `Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen_view.json`) lists the terrain layer ids to show and their picker order. Labels, ranges, ramps and groups stay in the sidecar `worldgen.schema.json` (`cow.worldgen.layers/<key>`), which stays in CoW. The parity config lists all 36 ids and no hotkeys.
+- **Card clean-up.** Colour modes, legend, overlay toggles and site-kind inspection leave the World Generation card for the shared HexWorld Viewer section. Stage timings and last outcome go to the Health section. The card keeps seed/Random/Regenerate/Cancel, Validate (guarantee rows), and the 19 terrain-shape sliders. Size and preset load stay at launch (card v3.2, mockup: `worldgeneration-editor-mockup-v3.html`).
+- **Selection rows.** World Generation contributes its rows to the viewer's selection block via the `CellDetailRegistry` provider (`Cluiche/CoW/World/WorldGen/WorldGenViewHost.cpp` `BuildCellDetails` method), not to its card.
+
+### Parity criteria (replace AC2)
+
+WorldGenTestbed on the shared view must have:
+- The same 36 layer ids and groups as before (all from `WorldLayerSource` registered through the offer).
+- Identical per-layer cell dumps and hashes (world-gen goldens are byte-identical).
+- The same overlays and toggles (Rivers, Neighbours, Region edges from terrain; Sites, Guarantee evidence from CoW).
+- No layer hotkeys (terrain ships with no hotkeys per extract-hexworld-view.md mockup audit rules; weather keeps its sidecar keys).
+- WorldGen screenshot E2E passes.
+
+### Order dependency
+
+Built by extract-hexworld-view.md task 7. Nothing in this amendment starts before that spec's tasks 2-6 (core seams, view config, view core, overlays and selection) are complete.
+
+### References
+
+- **Contract spec:** @docs/specs/features/draoi/extract-hexworld-view.md (Approved 2026-12-09, mockup v4 signed off).
+- **Approved mockups:** `docs/specs/features/draoi/mockups/hexworldview.html` (v4, HexWorld Viewer shared section) and `worldgeneration-editor-mockup-v3.html` (v3.2, card scope).
+- **Code to adopt:** `Cluiche/CoW/World/WorldGen/WorldGenViewHost.h/.cpp` (RegisterLayers, RegisterOverlays, BuildCellDetails), `IWorldGenView.h`, `WorldCameraController.h`, `WorldGenDebugDomain.h/.cpp`.
+
 ## Status
 
 `Done` — 2026-11-13 (was Approved 2026-10-11). Amended 2026-10-14 (hex world): hex tiles, hex picking, outline-based region edges. Amended 2026-10-15: rebuilt as `WorldGenDebugDomain` (`IDebugDomain`); colour-by modes for every per-cell field; Selection + neighbour labels; Guarantee Evidence with freshness rule; Design Reference moved into Feature 6's inspector; budget and performance measured at Small. Tiles and grid lines drawn through CellField (dia-needs #14); overlays through the debug-draw path with the budget raised to 8,192 (dia-needs #13). Blocked on both.
+
+**Amended 2026-12-09 (shared DraoiHexWorldView):** WorldGenTestbed moves onto the shared in-game hex world viewer. Terrain implements the offer; CoW keeps wiring. Supersedes Architecture (Domain and Ownership, Selection Input) and AC2. Built by extract-hexworld-view.md task 7.
 
 ---
 

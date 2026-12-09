@@ -314,3 +314,7 @@ Aligned to the locked GDD on 2026-11-17. Approval is a separate step.
 Plan: [hydrology-debug.plan.md](hydrology-debug.plan.md) (written 2026-11-17, not started).
 
 Amended 2026-11-18 (world-sim review decisions).
+
+## Note (2026-12-09): shared DraoiHexWorldView adoption
+
+When this feature's plan is redone (before implementation starts), it will adopt the same shared-view pattern that weather now uses (docs/specs/features/draoi/extract-hexworld-view.md, Approved 2026-12-09). Hydrology will implement `IHexWorldFieldOffer` for its eight committed fields and `IHexWorldOverlay` for the inundation mask; a CoW view config (`hydrology_view.json`) will list which fields appear and in what order, with labels/ranges/ramps from the sidecar. Per-cell detail rows will register with `CellDetailRegistry` and appear in the HexWorld Viewer's selection block, not in the Hydrology card. Hotkeys must avoid weather's (`m t p r c k`) and the reserved camera keys (`W A S D Q E`, arrows, `+ -`, `Home`); the GDD mockup proposes `f u o g i n` for the six layers needing hotkeys. Placement: the offer implementation, inundation overlay and detail provider will be CoW adapters under `Cluiche/CoW/Modules/HydrologyDebug/` (reading from `HydrologyStage`, parallel to weather's pattern), not Draoi classes.
