@@ -42,6 +42,7 @@ A CoW **view config** (JSON, schema'd, one per testbed or sim; for example `Clui
 - An offered field not in the config is never registered.
 - A config entry naming an unknown offer id is a startup error naming the file and id; the view builds with the rest.
 - A duplicate hotkey is logged once and the first entry wins (existing `HotkeyTable` behaviour).
+- **Only loaded systems appear (user decision 2026-12-09).** Layers, overlays, hotkeys, selection rows and the system's card exist only because a loaded system offered them. A stage without a system (for example no weather) has no option for it anywhere: no `Precipitation` entry, no `R` hotkey, no wind overlay, no weather rows, no `cells.*` reply naming it.
 - Look numbers are attributes with sidecar ranges, never literals (everything tweakable): `transition_ms`, `shade_strength`, `overlay_alpha`, marker scales.
 
 ### Week-to-week transition
@@ -60,6 +61,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 1. `DraoiHexWorldView` builds with includes of Dia and `DraoiHexWorld` core only; no `CoW`, no `Modules/`, no module class, no debug-domain registration; `dia check arch` and `dia check deps` pass.
 2. **Terrain parity.** WorldGenTestbed on the shared view has the same layer ids, groups and hotkeys, the same overlays and toggles, and identical per-layer cell dumps and hashes as before; world-gen goldens are byte-identical; the WorldGen screenshot E2E passes.
 3. **Config picks.** A field offered but absent from the config is not registered (not in the picker, hotkey table or `cells.*` output); an unknown id in the config is an error naming file and id while the rest builds; a duplicate hotkey is logged once.
+3a. **Absent systems are absent.** In a stage with terrain and hydrology only, the picker, hotkey table, overlay list, selection and `cells.*` output name no weather or ecology field; adding the weather module adds them with no view change.
 4. **Sims offer.** Weather implements `IHexWorldFieldOffer` for its committed fields; a fake sim with two fields (and no CoW) builds a working view in a Draoi test.
 5. **Version-gated redraw.** A new committed revision re-uploads the active layer within one frame pair; an unchanged revision uploads nothing (`UploadCount`); a layer switch uploads once.
 6. **Transition.** With `transition_ms` 0 a new week shows the exact committed values on the next draw; with a non-zero value the drawn alpha ramps from the previous upload to the new within `transition_ms` and lands on the exact values; pausing during a fade completes it. (If the spike finds a Dia change is needed, AC 6 and 7 become deferred and the notes say so.)
