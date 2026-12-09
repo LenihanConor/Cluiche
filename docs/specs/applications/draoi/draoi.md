@@ -68,6 +68,7 @@ Feature specs for extraction order step (e) (order: Strata -> core -> terrain ->
 - @docs/specs/features/draoi/extract-hexworld-core.md
 - @docs/specs/features/draoi/extract-hexworld-terrain.md (Approved 2026-11-21)
 - @docs/specs/features/draoi/extract-draoigamespeed.md (Approved 2026-11-21)
+- @docs/specs/features/draoi/extract-hexworld-view.md (Draft 2026-12-09; shared in-game hex world data view, `DraoiHexWorldView`)
 
 ## Systems
 | System | Spec | Status |
