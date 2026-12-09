@@ -616,11 +616,12 @@ void WeatherHooks::ApplyPresetEntry(WeatherSimulation& working, WeatherPreset& p
                       check.error.key.AsCStr(), check.error.reason.AsCStr());
         return;
     }
-    // The pack goes through the store (atomic; keeps the store's probe in sync). A rejected pack rejects the preset.
-    if (!preset.parameters.isNull() && store.IsLoaded())
+    // The pack goes through the store's single preset slot (replaces the previous preset's pack; a preset without one clears
+    // it; atomic, keeps the probe in sync). A rejected pack rejects the preset.
+    if (store.IsLoaded() && (!preset.parameters.isNull() || store.HasPresetPack()))
     {
         ParamError perr;
-        if (!store.ApplyPack(preset.parameters, perr))
+        if (!store.SetPresetPack(preset.parameters, perr))
         {
             DIA_LOG_ERROR(kLogChannel, "WTH: preset '%s' not applied: parameter pack rejected at '%s': %s",
                           preset.name.AsCStr(), perr.key, perr.reason);

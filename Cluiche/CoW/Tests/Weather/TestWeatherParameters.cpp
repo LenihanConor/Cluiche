@@ -13,7 +13,18 @@ using Dia::Observation::Log::LogLevel;
 
 Json::Value Sidecar() { return ParseJson(SidecarText()); }
 
-class WeatherParamsTest : public ParamStageTest {};
+class WeatherParamsTest : public ParamStageTest
+{
+public:
+    // Queues a preset with no selectors or fills whose parameter block is `packText` (empty = no pack).
+    void QueuePackPreset(const char* name, const std::string& packText)
+    {
+        CoW::Weather::WeatherPreset preset;
+        preset.name.SetText(name);
+        if (!packText.empty()) { preset.parameters = ParseJson(packText); }
+        ASSERT_TRUE(stage.QueuePreset(std::move(preset)));
+    }
+};
 
 class WeatherProbe : public CoW::WeatherModule
 {
@@ -213,6 +224,61 @@ TEST_F(WeatherParamsTest, FailedReloadKeepsThePreviousValuesAndLogsAnError)
     ASSERT_TRUE(stage.QueueReload());
     Step(3 * CoW::kDaysPerWeek);
     EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
+}
+
+// ---- Preset pack slot: one slot, replace on switch, cleared by a preset without a pack -----------------------------
+
+namespace
+{
+const char* const kPackHead = "{\"format\":\"draoi.weather_params\",\"version\":1,";
+}
+
+TEST_F(WeatherParamsTest, PresetPackReplacesThePreviousPresetPackInsteadOfAccumulating)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    QueuePackPreset("first", std::string(kPackHead) + "\"solar.cloud_albedo\":0.55}");
+    Step(0);
+    EXPECT_FLOAT_EQ(0.55f, Snapshot().cloudAlbedo);
+    QueuePackPreset("second", std::string(kPackHead) + "\"snow.melt_threshold\":0.3}");
+    Step(CoW::kDaysPerWeek);
+    EXPECT_FLOAT_EQ(0.3f, Snapshot().meltThreshold);
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);   // the first preset's value did not stick
+}
+
+TEST_F(WeatherParamsTest, PresetWithoutAPackClearsTheHeldPresetPack)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    QueuePackPreset("first", std::string(kPackHead) + "\"solar.cloud_albedo\":0.55}");
+    Step(0);
+    ASSERT_FLOAT_EQ(0.55f, Snapshot().cloudAlbedo);
+    QueuePackPreset("plain", "");
+    Step(CoW::kDaysPerWeek);
+    EXPECT_FLOAT_EQ(0.4f, Snapshot().cloudAlbedo);
+}
+
+TEST_F(WeatherParamsTest, PresetWithoutAPackLeavesLiveTweaksAloneWhenNoPresetPackIsHeld)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    ASSERT_TRUE(stage.QueueParameterSet("solar.cloud_albedo", 0.5f, err));
+    Step(0);
+    QueuePackPreset("plain", "");
+    Step(CoW::kDaysPerWeek);
+    EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);
+}
+
+TEST_F(WeatherParamsTest, PresetPackSitsOverUserPacks)
+{
+    std::vector<Json::Value> packs;
+    packs.push_back(ParseJson(std::string(kPackHead) + "\"solar.cloud_albedo\":0.5,\"snow.melt_threshold\":0.2}"));
+    ASSERT_TRUE(stage.LoadParameters(source, packs, err));
+    SpinUp(1);
+    QueuePackPreset("over", std::string(kPackHead) + "\"solar.cloud_albedo\":0.6}");
+    Step(0);
+    EXPECT_FLOAT_EQ(0.6f, Snapshot().cloudAlbedo);
+    EXPECT_FLOAT_EQ(0.2f, Snapshot().meltThreshold);   // the user pack still applies
 }
 
 TEST_F(WeatherParamsTest, PackWithAnOutOfRangeKeyAppliesClampedAlongsideTheGoodKeys)

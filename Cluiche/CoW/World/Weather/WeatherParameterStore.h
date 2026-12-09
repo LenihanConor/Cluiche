@@ -77,8 +77,13 @@ public:
     bool ApplyPack(const Json::Value& pack, ParamError& err);
     // Same, and also hands the pack's warnings back (one "<key>: <reason>" string each; still logged). Cleared first.
     bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
-    // Re-reads the source and reloads with the active packs. A failure changes nothing (previous values stay).
+    // Re-reads the source and reloads with the active packs plus the preset pack, if any. A failure changes nothing.
     bool Reload(ParamError& err);
+    // The single preset pack slot, placed after the active packs. An object replaces whatever the slot held; null clears
+    // it. Either way the file is rebuilt through Reload (atomic; on failure the old slot is kept). Null with an empty
+    // slot is a no-op, so live tweaks survive a preset that carries no pack. Load clears the slot.
+    bool SetPresetPack(const Json::Value& pack, ParamError& err);
+    bool HasPresetPack() const { return mHasPresetPack; }
 
 private:
     class RegistryKeys : public Dia::Attribute::IMapKeySource
@@ -105,6 +110,8 @@ private:
     IWeatherSidecarSource* mSource = nullptr;
     const Draoi::HexWorld::BiomeRegistry* mRegistry = nullptr;
     std::vector<Json::Value> mPacks;
+    Json::Value mPresetPack;
+    bool mHasPresetPack = false;
     bool mLoaded = false;
 };
 

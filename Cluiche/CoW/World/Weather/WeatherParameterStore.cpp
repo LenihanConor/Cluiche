@@ -131,6 +131,8 @@ bool WeatherParameterStore::Load(IWeatherSidecarSource& source, const Draoi::Hex
     mProbe.reset();
     mSource = &source;
     mRegistry = &registry;
+    mHasPresetPack = false;   // a fresh load starts with no preset pack
+    mPresetPack = Json::Value();
     mKeys.Build(registry);
 
     std::string text, error;
@@ -239,6 +241,31 @@ bool WeatherParameterStore::ApplyPack(const Json::Value& pack, std::vector<std::
     return true;
 }
 
+bool WeatherParameterStore::SetPresetPack(const Json::Value& pack, ParamError& err)
+{
+    err.Clear();
+    const bool wantsPack = pack.isObject();
+    if (!mLoaded)
+    {
+        err.Set("pack", "parameters are not loaded");
+        return false;
+    }
+    if (!wantsPack && !mHasPresetPack) { return true; }   // nothing held, nothing to apply: live tweaks stay
+    const bool hadPack = mHasPresetPack;
+    const Json::Value previous = mPresetPack;
+    mHasPresetPack = wantsPack;
+    mPresetPack = wantsPack ? pack : Json::Value();
+    // Replace, never accumulate: rebuild from the sidecar plus the user packs plus this one preset pack (atomic; a failed
+    // reload changes nothing, so the old slot comes back). Values set at runtime are discarded, as for any Reload.
+    if (!Reload(err))
+    {
+        mHasPresetPack = hadPack;
+        mPresetPack = previous;
+        return false;
+    }
+    return true;
+}
+
 bool WeatherParameterStore::Reload(ParamError& err)
 {
     err.Clear();
@@ -255,6 +282,7 @@ bool WeatherParameterStore::Reload(ParamError& err)
     }
     std::vector<const Json::Value*> packs;
     for (const Json::Value& p : mPacks) { packs.push_back(&p); }
+    if (mHasPresetPack) { packs.push_back(&mPresetPack); }   // always last, over the user packs
     const Json::Value* const* packPtr = packs.empty() ? nullptr : packs.data();
     const uint32_t packCount = static_cast<uint32_t>(packs.size());
 
