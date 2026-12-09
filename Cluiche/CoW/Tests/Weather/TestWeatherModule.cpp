@@ -555,7 +555,7 @@ TEST(WeatherModuleHealth, NoWeatherSourceOrTestUsesTheForbiddenHealthWord)
     }
     ASSERT_FALSE(root.empty());
     const std::filesystem::path dirs[] = { root / "Cluiche/CoW/Shared/Weather", root / "Cluiche/CoW/Modules/Weather",
-                                           root / "Cluiche/CoW/Tests/Weather", root / "Draoi/DraoiHexWorldWeather" };
+                                           root / "Cluiche/CoW/Tests/Weather", root / "Draoi/HexWorld/DraoiHexWorldWeather" };
     unsigned scanned = 0;
     for (const auto& d : dirs)
     {

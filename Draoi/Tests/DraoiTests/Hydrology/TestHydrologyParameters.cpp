@@ -121,7 +121,7 @@ TEST(HydrologyParameters, CrossRowRulesHoldOnDefaults)
 // ---- Task 15: the shipped sidecar (the Testing/Data copy of the shipped sidecar) ----
 namespace
 {
-    const char* const kSidecarPath = "Draoi/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
+    const char* const kSidecarPath = "Draoi/HexWorld/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
 
     Json::Value LoadSidecar()
     {

@@ -11,6 +11,11 @@ from typing import Iterator, Optional
 
 LIBRARY_ROOTS: tuple[str, ...] = ("Dia", "Draoi")
 
+# Group folders that are include roots of their own: packages are addressed without the group
+# (``<DraoiHexWorldWeather/...>`` lives at ``Draoi/HexWorld/DraoiHexWorldWeather``).
+# (package-name prefix, repo-relative group folder); longest group first.
+PACKAGE_GROUPS: tuple[tuple[str, str], ...] = (("DraoiHexWorld", "Draoi/HexWorld"),)
+
 _MODULE_DOC_GLOB = "dia.*.architecture.module.md"
 _EXCLUDED_PARTS = frozenset({".claude", "node_modules", "out", "bin", "obj"})
 
@@ -34,9 +39,24 @@ def root_of(path: str) -> Optional[str]:
 
 
 def strip_root(path: str) -> str:
-    """Strip the library root and trailing slash: 'Draoi/DraoiHexWorld/' -> 'DraoiHexWorld'."""
+    """Strip the include root and trailing slash.
+
+    'Draoi/DraoiGameSpeed/' -> 'DraoiGameSpeed'; 'Draoi/HexWorld/DraoiHexWorld/' -> 'DraoiHexWorld'.
+    """
     norm = path.replace("\\", "/").strip("/")
     root = root_of(norm)
     if root is None:
         return norm
+    for _, group in PACKAGE_GROUPS:
+        if norm == group or norm.startswith(group + "/"):
+            return norm[len(group):].lstrip("/")
     return norm[len(root):].lstrip("/")
+
+
+def package_dir(package: str) -> str:
+    """Repo-relative folder of a Dia/Draoi package: 'DraoiHexWorldWeather' -> 'Draoi/HexWorld/DraoiHexWorldWeather'."""
+    for prefix, group in PACKAGE_GROUPS:
+        if package.startswith(prefix):
+            return f"{group}/{package}"
+    root = "Draoi" if package.startswith("Draoi") else "Dia"
+    return f"{root}/{package}"

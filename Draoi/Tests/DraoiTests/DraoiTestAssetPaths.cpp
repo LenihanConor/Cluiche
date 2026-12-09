@@ -16,14 +16,14 @@ namespace
     const bool kDraoiTestAssetPathsSet = []()
     {
         Draoi::HexWorld::Testing::TestAssetPaths paths;
-        paths.strata        = "Draoi/DraoiHexWorld/Testing/Data/strata.json";
-        paths.strataSidecar = "Draoi/DraoiHexWorld/Testing/Data/strata.schema.json";
-        paths.biomes        = "Draoi/DraoiHexWorld/Testing/Data/biomes.json";
-        paths.biomesExtra   = "Draoi/DraoiHexWorld/Testing/Data/biomes_extra.json";
+        paths.strata        = "Draoi/HexWorld/DraoiHexWorld/Testing/Data/strata.json";
+        paths.strataSidecar = "Draoi/HexWorld/DraoiHexWorld/Testing/Data/strata.schema.json";
+        paths.biomes        = "Draoi/HexWorld/DraoiHexWorld/Testing/Data/biomes.json";
+        paths.biomesExtra   = "Draoi/HexWorld/DraoiHexWorld/Testing/Data/biomes_extra.json";
         Draoi::HexWorld::Testing::SetTestAssetPaths(paths);
 
         Draoi::HexWorld::Testing::TerrainTestConfig terrain;
-        terrain.rulesSidecarPath = "Draoi/DraoiHexWorldTerrain/Testing/Data/terrain_rules.schema.json";
+        terrain.rulesSidecarPath = "Draoi/HexWorld/DraoiHexWorldTerrain/Testing/Data/terrain_rules.schema.json";
         terrain.stepSeedNames    = Draoi::HexWorld::Testing::NeutralStepSeedNames();
         terrain.nodeKinds        = Draoi::HexWorld::Testing::NeutralNodeKindIds();
         terrain.guaranteeSpec    = &NeutralSpec;

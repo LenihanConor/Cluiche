@@ -10,9 +10,9 @@
 
 | Piece | Location |
 |---|---|
-| `WeatherPipeline`, `WindDirection`, `WeatherForcing.h`, `WeatherStepProfile.h`, `WeatherSimulation` additions | `Draoi/DraoiHexWorldWeather/` (namespace `Draoi::HexWorld::Weather`) |
-| Test executors `ReverseRangeExecutor`, `FixedRangeExecutor(n)` | `Draoi/DraoiHexWorldWeather/Testing/WeatherTestExecutors.h` (Task 0 first checks `Dia/DiaParallelExecutor` for a `Testing/` equivalent: none exists today, only `IParallelExecutor.h` and `SerialExecutor`) |
-| Test fixtures `MakeTestParams()` (hand-built `WeatherParameters`), hex terrain builders | `Draoi/DraoiHexWorldWeather/Testing/WeatherTestFixtures.h` |
+| `WeatherPipeline`, `WindDirection`, `WeatherForcing.h`, `WeatherStepProfile.h`, `WeatherSimulation` additions | `Draoi/HexWorld/DraoiHexWorldWeather/` (namespace `Draoi::HexWorld::Weather`) |
+| Test executors `ReverseRangeExecutor`, `FixedRangeExecutor(n)` | `Draoi/HexWorld/DraoiHexWorldWeather/Testing/WeatherTestExecutors.h` (Task 0 first checks `Dia/DiaParallelExecutor` for a `Testing/` equivalent: none exists today, only `IParallelExecutor.h` and `SerialExecutor`) |
+| Test fixtures `MakeTestParams()` (hand-built `WeatherParameters`), hex terrain builders | `Draoi/HexWorld/DraoiHexWorldWeather/Testing/WeatherTestFixtures.h` |
 | GoogleTests | `Cluiche/Tests/GoogleTests/Draoi/TestWeather*.cpp` (existing precedent: `TestWeatherTypes.cpp`, `TestWeatherInitialise.cpp`; register in `GoogleTests.vcxproj`) |
 | Golden file | decided at Task 12 (Draoi has no CoW dependency, so tests cannot read the CoW sidecar; goldens use hand-built params) |
 

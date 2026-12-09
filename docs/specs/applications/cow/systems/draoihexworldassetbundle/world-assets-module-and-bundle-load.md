@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/envelope-and-override-merge.md (Feature 1)
-**Amended 2026-12-05 (naming pass + placement, user):** this feature is split across two layers. The **Draoi library** `DraoiHexWorldAssetBundle` (`Draoi/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`) holds `IWorldAssetParticipant`, a participant registry, `BundleResolver`, `CheckBundle` and the read-only `BundleDescription`; it is a plain library with no module and no asset paths, and it does not name CoW's participants. The **CoW module** `HexWorldAssetBundleModule` (`Cluiche/CoW/Modules/HexWorldAssetBundle/`, namespace `CoW::HexWorldAssetBundle`) holds the wiring: which participants are registered, `BundleLoader` and its load timing on the SimPU, `PackManager`, `SessionHint`, `InitialBundlePicker`, `default_world` from `cow.diagame`, the commands (names unchanged) and the new `cow.world.bundle.describe`. Envelope and merge calls (Feature 1) go to Dia. Only placement changes. See the parent's Placement.
+**Amended 2026-12-05 (naming pass + placement, user):** this feature is split across two layers. The **Draoi library** `DraoiHexWorldAssetBundle` (`Draoi/HexWorld/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`) holds `IWorldAssetParticipant`, a participant registry, `BundleResolver`, `CheckBundle` and the read-only `BundleDescription`; it is a plain library with no module and no asset paths, and it does not name CoW's participants. The **CoW module** `HexWorldAssetBundleModule` (`Cluiche/CoW/Modules/HexWorldAssetBundle/`, namespace `CoW::HexWorldAssetBundle`) holds the wiring: which participants are registered, `BundleLoader` and its load timing on the SimPU, `PackManager`, `SessionHint`, `InitialBundlePicker`, `default_world` from `cow.diagame`, the commands (names unchanged) and the new `cow.world.bundle.describe`. Envelope and merge calls (Feature 1) go to Dia. Only placement changes. See the parent's Placement.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Amended 2026-12-04 (tool tiers, PD-015):** the load commands are what testbeds call; no authoring caller in game. Shared test worlds are terrain-only bundles loaded through this feature. Live-only cards (amended 2026-12-04, PD-015 live-only cards): callers are launch handling and the Inspector (`cow.world.bundle.load`); the in-game card does not call them. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
@@ -41,7 +41,7 @@ A tuned world is only useful if New Game, a testbed and a relaunch all load the 
 
 ## Architecture
 
-Two homes (amended 2026-12-05, placement): the library in `Draoi/DraoiHexWorldAssetBundle/` (namespace `Draoi::HexWorld::AssetBundle`) and the module in `Cluiche/CoW/Modules/HexWorldAssetBundle/` (namespace `CoW::HexWorldAssetBundle`, on SimPU). Both use Feature 1's `CheckEnvelope`, `ParsePack`, `Resolve` and `EvaluateStale`, which are Dia (home per parent ODQ 4).
+Two homes (amended 2026-12-05, placement): the library in `Draoi/HexWorld/DraoiHexWorldAssetBundle/` (namespace `Draoi::HexWorld::AssetBundle`) and the module in `Cluiche/CoW/Modules/HexWorldAssetBundle/` (namespace `CoW::HexWorldAssetBundle`, on SimPU). Both use Feature 1's `CheckEnvelope`, `ParsePack`, `Resolve` and `EvaluateStale`, which are Dia (home per parent ODQ 4).
 
 ```
 DraoiHexWorldAssetBundle (Draoi library, no module, no asset paths)
@@ -174,7 +174,7 @@ At the first update after the participants exist, `InitialBundlePicker` chooses,
 
 ## Test Strategy
 
-- **GoogleTests (TDD)** with fakes in `Draoi/DraoiHexWorldAssetBundle/Testing/` (participant, registry and resolver tests) and `Cluiche/CoW/Modules/HexWorldAssetBundle/Testing/` (load state machine and commands):
+- **GoogleTests (TDD)** with fakes in `Draoi/HexWorld/DraoiHexWorldAssetBundle/Testing/` (participant, registry and resolver tests) and `Cluiche/CoW/Modules/HexWorldAssetBundle/Testing/` (load state machine and commands):
   - `FakeParticipant` (records calls, can refuse `Apply`, can delay readiness), `FakeTerrain` (completes or fails after N frames), a fake message bus and clock, and an in-memory file source for the `world` alias.
   - Each state-machine path: success; Prepare failures of each kind; refusal in step 3; terrain failure and timeout; ready timeout; start-state refusal and failure; second load during a load; missing participants.
   - Rollback restores exactly the captured values.

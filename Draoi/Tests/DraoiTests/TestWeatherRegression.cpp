@@ -64,7 +64,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorldWeather/Testing/WeatherTestTerrains.cpp";
+            const std::filesystem::path candidate = dir / "Draoi/HexWorld/DraoiHexWorldWeather/Testing/WeatherTestTerrains.cpp";
             if (std::filesystem::is_regular_file(candidate, ec))
             {
                 std::ifstream in(candidate, std::ios::binary);
@@ -263,7 +263,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            if (std::filesystem::exists(dir / "Draoi/DraoiHexWorldWeather/Testing/Data/Presets", ec)) { return dir; }
+            if (std::filesystem::exists(dir / "Draoi/HexWorld/DraoiHexWorldWeather/Testing/Data/Presets", ec)) { return dir; }
             if (dir == dir.parent_path()) { break; }
             dir = dir.parent_path();
         }
@@ -273,7 +273,7 @@ namespace
     bool ReadPreset(const char* name, const WorldCellFields& fields, WeatherPreset& out)
     {
         const std::filesystem::path root = FindRepoRoot();
-        std::ifstream in(root / "Draoi/DraoiHexWorldWeather/Testing/Data/Presets" / (std::string(name) + ".weather_preset.json"), std::ios::binary);
+        std::ifstream in(root / "Draoi/HexWorld/DraoiHexWorldWeather/Testing/Data/Presets" / (std::string(name) + ".weather_preset.json"), std::ios::binary);
         if (!in.good()) { return false; }
         std::stringstream ss;
         ss << in.rdbuf();

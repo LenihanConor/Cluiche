@@ -3,6 +3,7 @@ from pathlib import Path
 from dia_cli.utils.library_roots import (
     LIBRARY_ROOTS,
     iter_module_docs,
+    package_dir,
     root_of,
     strip_root,
 )
@@ -50,3 +51,17 @@ def test_strip_root():
     assert strip_root("Dia/DiaCore/Containers/") == "DiaCore/Containers"
     assert strip_root("Cluiche/CoW") == "Cluiche/CoW"
     assert strip_root("Dia") == ""
+
+
+def test_strip_root_group_folder():
+    # Draoi/HexWorld is an include root: <DraoiHexWorldWeather/...>.
+    assert strip_root("Draoi/HexWorld/DraoiHexWorldWeather") == "DraoiHexWorldWeather"
+    assert strip_root("Draoi/HexWorld/DraoiHexWorld/Testing/") == "DraoiHexWorld/Testing"
+    assert strip_root("Draoi/DraoiGameSpeed") == "DraoiGameSpeed"
+
+
+def test_package_dir():
+    assert package_dir("DraoiHexWorldWeather") == "Draoi/HexWorld/DraoiHexWorldWeather"
+    assert package_dir("DraoiHexWorld") == "Draoi/HexWorld/DraoiHexWorld"
+    assert package_dir("DraoiGameSpeed") == "Draoi/DraoiGameSpeed"
+    assert package_dir("DiaCore") == "Dia/DiaCore"

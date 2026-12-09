@@ -2,7 +2,7 @@
 schema: dia.module.v1
 module_id: draoi.hexworldassetbundle
 name: DraoiHexWorldAssetBundle
-path: Draoi/DraoiHexWorldAssetBundle
+path: Draoi/HexWorld/DraoiHexWorldAssetBundle
 parent_module_id: draoi.root
 layer: draoi
 status: active

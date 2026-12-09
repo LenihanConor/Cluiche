@@ -2,7 +2,7 @@
 schema: dia.module.v1
 module_id: draoi.hexworldweather
 name: DraoiHexWorldWeather
-path: Draoi/DraoiHexWorldWeather
+path: Draoi/HexWorld/DraoiHexWorldWeather
 parent_module_id: draoi.root
 layer: draoi
 status: active

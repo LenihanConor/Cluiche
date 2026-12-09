@@ -25,7 +25,7 @@ Plus the one Dia change both pieces need: `ConditionExpr::Validate(const ICondit
 
 ## Design
 
-Namespace `Draoi::HexWorld`, package `DraoiHexWorld` at `Draoi/DraoiHexWorld/`, **flat layout** (the package has no subfolders; headers are included as `<DraoiHexWorld/X.h>`). Test helpers ship in `Draoi/DraoiHexWorld/Testing/` and `Draoi/DraoiHexWorldTerrain/Testing/`; tests live in `Cluiche/Tests/GoogleTests/Draoi/`. New dependency in the module doc: `dia.condition` (`dia.pathfinding` is already listed). No STL in public APIs (PD-004): pointer-and-count lists, `DynamicArrayC`, fixed-size strings.
+Namespace `Draoi::HexWorld`, package `DraoiHexWorld` at `Draoi/HexWorld/DraoiHexWorld/`, **flat layout** (the package has no subfolders; headers are included as `<DraoiHexWorld/X.h>`). Test helpers ship in `Draoi/HexWorld/DraoiHexWorld/Testing/` and `Draoi/HexWorld/DraoiHexWorldTerrain/Testing/`; tests live in `Cluiche/Tests/GoogleTests/Draoi/`. New dependency in the module doc: `dia.condition` (`dia.pathfinding` is already listed). No STL in public APIs (PD-004): pointer-and-count lists, `DynamicArrayC`, fixed-size strings.
 
 ### 1. `WorldCellFields` (`WorldCellFields.h/.cpp`)
 
@@ -94,9 +94,9 @@ Numbers are those of the original kit spec, kept stable so other documents' refe
 
 | File | Change |
 |---|---|
-| `Draoi/DraoiHexWorld/WorldCellFields.h/.cpp`, `CellSelector.h/.cpp`, `HexWorldSaveCodec.h/.cpp`, `BiomeFieldContribution.h/.cpp` | **New** |
-| `Draoi/DraoiHexWorldTerrain/TerrainFieldContribution.h/.cpp` | **New** |
-| `Draoi/DraoiHexWorld/Testing/` (fixture hex worlds, fake field contributions) | **New** |
+| `Draoi/HexWorld/DraoiHexWorld/WorldCellFields.h/.cpp`, `CellSelector.h/.cpp`, `HexWorldSaveCodec.h/.cpp`, `BiomeFieldContribution.h/.cpp` | **New** |
+| `Draoi/HexWorld/DraoiHexWorldTerrain/TerrainFieldContribution.h/.cpp` | **New** |
+| `Draoi/HexWorld/DraoiHexWorld/Testing/` (fixture hex worlds, fake field contributions) | **New** |
 | `Dia/DiaCondition/ConditionExpr.h/.cpp`, `IConditionContext.h` | Overload and defaulted `Has` |
 | `Cluiche/Tests/GoogleTests/DiaCondition/TestConditionValidateContext.cpp`, Draoi tests | **New** |
 | DraoiHexWorld and DraoiHexWorldTerrain module docs and vcxproj | `dia docs vcxproj-add`; module docs edited by hand (`dia scaffold module` is Dia-only); add `dia.condition` to the core doc |
@@ -119,7 +119,7 @@ TDD per `.claude/skills/tdd.md`: (1) `Has` and the `Validate` overload; (2) `Wor
 
 1. **Palette and range inputs. (Resolved, recommended answer.)** The codec takes ranges and the registry as arguments. If a caller must also pass a hash for `params_hash`, is that a plain `uint64_t` in the header struct, or should Draoi own a hash type? **Recommended:** plain `uint64_t`; CoW computes it from `ParameterFile::Hash()`.
 2. **Where terrain-owned fields register. (Resolved 2026-11-23: the terrain package exists, so the contribution function lives in `DraoiHexWorldTerrain`, which depends on core.)** `terrain.*` readers need the generator's world type. **Recommended:** the contribution function lives in the terrain package (after its extraction); until then it stays in CoW and the CoW half's World Generation task wires it. Confirm the terrain package depends on core only for the registry type.
-3. **Package path and scaffolding. (Resolved 2026-11-23: `Draoi/DraoiHexWorld/`, flat.)**
+3. **Package path and scaffolding. (Resolved 2026-11-23: `Draoi/HexWorld/DraoiHexWorld/`, flat.)**
 
 ## Revision 2026-11-23
 

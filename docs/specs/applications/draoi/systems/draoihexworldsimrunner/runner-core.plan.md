@@ -3,7 +3,7 @@
 **Spec:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/runner-core.md
 **Status:** Done
 
-Adds file pairs to `Draoi/DraoiHexWorldSimRunner/`: `BakedWorld.h`, `WorldSimAdapter.h`, `RunPlan.h/.cpp`, `RecordingTrace.h/.cpp`, `VerdictRule.h/.cpp`, `PerformanceBlock.h/.cpp`, `CheckRegistry.h/.cpp`, `SimRunner.h/.cpp`, plus `Testing/StubWorldSource.h`, `Testing/ScriptedAdapter.h`, `Testing/ScriptedCheck.h`. Rows run in order (shared vcxproj and `DraoiTests` wiring). Nothing is committed by this session; the user commits.
+Adds file pairs to `Draoi/HexWorld/DraoiHexWorldSimRunner/`: `BakedWorld.h`, `WorldSimAdapter.h`, `RunPlan.h/.cpp`, `RecordingTrace.h/.cpp`, `VerdictRule.h/.cpp`, `PerformanceBlock.h/.cpp`, `CheckRegistry.h/.cpp`, `SimRunner.h/.cpp`, plus `Testing/StubWorldSource.h`, `Testing/ScriptedAdapter.h`, `Testing/ScriptedCheck.h`. Rows run in order (shared vcxproj and `DraoiTests` wiring). Nothing is committed by this session; the user commits.
 
 ## Implementation Patterns
 

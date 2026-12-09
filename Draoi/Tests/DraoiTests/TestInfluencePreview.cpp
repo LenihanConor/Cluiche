@@ -527,7 +527,7 @@ TEST(InfluencePreviewIsolation, UpdateAndRebuildTakeOnlyConstReferencesAndTheHea
     std::string text;
     while (!dir.empty())
     {
-        const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorldWeather/InfluencePreview.h";
+        const std::filesystem::path candidate = dir / "Draoi/HexWorld/DraoiHexWorldWeather/InfluencePreview.h";
         if (std::filesystem::is_regular_file(candidate, ec))
         {
             std::ifstream in(candidate, std::ios::binary);

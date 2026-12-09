@@ -3,7 +3,7 @@
 **Spec:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md
 **Status:** Done
 
-Adds four file pairs to `Draoi/DraoiHexWorldSimRunner/`. Rows run in order (shared vcxproj and `DraoiTests` wiring), one commit per row.
+Adds four file pairs to `Draoi/HexWorld/DraoiHexWorldSimRunner/`. Rows run in order (shared vcxproj and `DraoiTests` wiring), one commit per row.
 
 ## Implementation Patterns
 

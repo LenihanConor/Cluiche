@@ -2,7 +2,7 @@
 schema: dia.module.v1
 module_id: draoi.hexworldhydrology
 name: DraoiHexWorldHydrology
-path: Draoi/DraoiHexWorldHydrology
+path: Draoi/HexWorld/DraoiHexWorldHydrology
 parent_module_id: draoi.root
 layer: draoi
 status: active

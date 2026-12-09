@@ -21,7 +21,7 @@ namespace
     using Draoi::HexWorld::Weather::Testing::RegistryMapKeySource;
     namespace T = Draoi::HexWorld::Testing;
 
-    const char* kSidecarPath = "Draoi/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
+    const char* kSidecarPath = "Draoi/HexWorld/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
     const char* const kMaps[3] = { "hydro.biome.soil_capacity", "hydro.biome.infil_rate", "hydro.biome.veg_factor" };
 
     std::string ReadSidecar()

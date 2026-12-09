@@ -104,7 +104,7 @@ namespace
         std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
         while (!dir.empty())
         {
-            const std::filesystem::path candidate = dir / "Draoi/DraoiHexWorldWeather/Testing/Data" / relative;
+            const std::filesystem::path candidate = dir / "Draoi/HexWorld/DraoiHexWorldWeather/Testing/Data" / relative;
             if (std::filesystem::is_regular_file(candidate, ec)) { return candidate.string(); }
             const std::filesystem::path parent = dir.parent_path();
             if (parent == dir) { break; }

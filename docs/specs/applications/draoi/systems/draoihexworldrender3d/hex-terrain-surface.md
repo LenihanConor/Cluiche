@@ -114,7 +114,7 @@ namespace Draoi::HexWorldRender3D {
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Package skeleton `Draoi/DraoiHexWorldRender3D/`, docs, deps | `dia check deps` | Not Started | haiku | |
+| 1 | Package skeleton `Draoi/HexWorld/DraoiHexWorldRender3D/`, docs, deps | `dia check deps` | Not Started | haiku | |
 | 2 | Whole-world texture upload, `UpdateRect`, `HeightAt` | AC 3, 5 | Not Started | sonnet | needs DiaBgfx3D A, E |
 | 3 | Heightfield hookup and sea skirt | AC 1, 2, 6 | Not Started | sonnet | |
 | 4 | Standard channel, custom slot and cell-data textures | AC 4, 10 | Not Started | sonnet | |

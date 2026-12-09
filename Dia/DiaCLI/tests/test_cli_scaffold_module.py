@@ -222,7 +222,7 @@ class TestDraoiParent:
     def test_derive_names_for_draoi(self):
         n = _derive_names("DraoiHexWorld", "Foo")
         assert n["root"] == "Draoi"
-        assert n["full_path"] == "Draoi/DraoiHexWorld/Foo/"
+        assert n["full_path"] == "Draoi/HexWorld/DraoiHexWorld/Foo/"
         assert n["module_id"] == "draoi.hexworld.foo"
         assert n["parent_id"] == "draoi.hexworld"
         assert n["module_md_file"] == "dia.draoi.hexworld.foo.architecture.module.md"
@@ -236,20 +236,20 @@ class TestDraoiParent:
         with patch("dia_cli.commands.scaffold.module_cmd.find_repo_root", return_value=repo):
             result = CliRunner().invoke(cli, ["scaffold", "module", "DraoiHexWorld", "Foo", "--dry-run"])
         assert result.exit_code == 0, result.output
-        assert "Draoi/DraoiHexWorld/Foo/Foo.h" in result.output
+        assert "Draoi/HexWorld/DraoiHexWorld/Foo/Foo.h" in result.output
 
     def test_full_run_generates_draoi_namespace_layer_and_ids(self, tmp_path):
         repo = _build_fake_repo(tmp_path)
-        (repo / "Draoi" / "DraoiHexWorld").mkdir(parents=True)
+        (repo / "Draoi" / "HexWorld" / "DraoiHexWorld").mkdir(parents=True)
         with patch("dia_cli.commands.scaffold.module_cmd.find_repo_root", return_value=repo):
             result = CliRunner().invoke(cli, ["scaffold", "module", "DraoiHexWorld", "Foo"])
         assert result.exit_code == 0, result.output
-        header = (repo / "Draoi/DraoiHexWorld/Foo/Foo.h").read_text(encoding="utf-8")
+        header = (repo / "Draoi/HexWorld/DraoiHexWorld/Foo/Foo.h").read_text(encoding="utf-8")
         assert "namespace Draoi" in header and "namespace HexWorld" in header
-        doc = (repo / "Draoi/DraoiHexWorld/Docs/dia.draoi.hexworld.foo.architecture.module.md").read_text(encoding="utf-8")
+        doc = (repo / "Draoi/HexWorld/DraoiHexWorld/Docs/dia.draoi.hexworld.foo.architecture.module.md").read_text(encoding="utf-8")
         assert "layer: draoi" in doc
         assert "module_id: draoi.hexworld.foo" in doc
-        assert "path: Draoi/DraoiHexWorld/Foo/" in doc
+        assert "path: Draoi/HexWorld/DraoiHexWorld/Foo/" in doc
         assert "Draoi::HexWorld::Foo" in doc
 
     def test_unknown_layer_rejected(self, tmp_path):

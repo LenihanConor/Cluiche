@@ -27,11 +27,11 @@ namespace NeutralSiteKinds
 // Absolute paths of the neutral guarantees.json and its sidecar guarantees.schema.json.
 inline std::string NeutralGuaranteesPath()
 {
-    return Detail::FindUpwards("Draoi/DraoiHexWorldTerrain/Testing/Data/guarantees.json", false);
+    return Detail::FindUpwards("Draoi/HexWorld/DraoiHexWorldTerrain/Testing/Data/guarantees.json", false);
 }
 inline std::string NeutralGuaranteesSidecarPath()
 {
-    return Detail::FindUpwards("Draoi/DraoiHexWorldTerrain/Testing/Data/guarantees.schema.json", false);
+    return Detail::FindUpwards("Draoi/HexWorld/DraoiHexWorldTerrain/Testing/Data/guarantees.schema.json", false);
 }
 
 // The neutral guarantee spec, loaded once per process against the shipped strata. Aborts if it cannot be loaded.

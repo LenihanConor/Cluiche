@@ -2,7 +2,7 @@
 schema: dia.module.v1
 module_id: draoi.hexworld
 name: DraoiHexWorld
-path: Draoi/DraoiHexWorld
+path: Draoi/HexWorld/DraoiHexWorld
 parent_module_id: draoi.root
 layer: draoi
 status: active

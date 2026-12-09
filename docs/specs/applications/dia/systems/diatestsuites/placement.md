@@ -40,7 +40,7 @@ Total 1,183 files, measured 2026-12-05 from the include graph (the earlier figur
 
 ## Files that change exe from their folder's natural home
 
-**To `DraoiTests` from `CoW/` (13 files, Draoi or Dia includes only):** `TestBiomeLiterals`, `TestWorldGenSchema`, `TestWorldShapePreset`, `TestClimateCyclesEval`, `TestClimateCyclesPattern`, `TestClimateCyclesPipeline`, `TestClimateCyclesSave`, `TestClimateCyclesStart`, `TestClimateCyclesWave`, `TestWeatherInfluenceHandoff`, `TestWeatherRunner`, `TestWeatherSidecar`, and the `WeatherTestWorld.h` helper (which lifts to `Draoi/DraoiHexWorldWeather/Testing/`, see below).
+**To `DraoiTests` from `CoW/` (13 files, Draoi or Dia includes only):** `TestBiomeLiterals`, `TestWorldGenSchema`, `TestWorldShapePreset`, `TestClimateCyclesEval`, `TestClimateCyclesPattern`, `TestClimateCyclesPipeline`, `TestClimateCyclesSave`, `TestClimateCyclesStart`, `TestClimateCyclesWave`, `TestWeatherInfluenceHandoff`, `TestWeatherRunner`, `TestWeatherSidecar`, and the `WeatherTestWorld.h` helper (which lifts to `Draoi/HexWorld/DraoiHexWorldWeather/Testing/`, see below).
 
 **To `DiaTests` from app-named folders (18 files):** 12 `CluicheGameBaseline/` tests (`TestDebugConsoleEvents`, `TestPerf*Commands`, `TestPerfTimingJobs`, `TestPerfTimingPublisher`, `TestPerfTripPublisher`, `TestSimAnnounceTracker`, `TestSimRegistrationHelp`, `TestSimRegistrationMessage`), the 5 `Integration/` tests, and `Automation/TestMetricCommand.cpp`.
 
@@ -54,7 +54,7 @@ Their own layer is lower than some of their users, so they can't stay beside the
 
 | Helper | Own layer | Users | Lifts to |
 |---|---|---|---|
-| `WeatherTestWorld.h` | Draoi | 16 CoW weather tests | `Draoi/DraoiHexWorldWeather/Testing/` |
+| `WeatherTestWorld.h` | Draoi | 16 CoW weather tests | `Draoi/HexWorld/DraoiHexWorldWeather/Testing/` |
 | `HistoryTestRig.h` | Dia | 27 (Baseline-module tests) | `Dia/DiaCellHistory/Testing/` |
 | `ValueSchemaTestSupport.h` | Dia | 12 | `Dia/DiaValueSchema/Testing/` |
 | `RampTestSupport.h` | Dia | 8 | `Dia/DiaValueSchema/Testing/` |

@@ -12,11 +12,11 @@
 
 ## Implementation Patterns
 
-Package `DraoiHexWorld` at `Draoi/DraoiHexWorld/` (flat layout, no subfolders), namespace `Draoi::HexWorld`; the terrain contribution lives in `Draoi/DraoiHexWorldTerrain/`. Files:
+Package `DraoiHexWorld` at `Draoi/HexWorld/DraoiHexWorld/` (flat layout, no subfolders), namespace `Draoi::HexWorld`; the terrain contribution lives in `Draoi/HexWorld/DraoiHexWorldTerrain/`. Files:
 ```
-Draoi/DraoiHexWorld/WorldCellFields.h/.cpp  CellSelector.h/.cpp  HexWorldSaveCodec.h/.cpp  BiomeFieldContribution.h/.cpp
-Draoi/DraoiHexWorldTerrain/TerrainFieldContribution.h/.cpp
-Draoi/DraoiHexWorld/Testing/    fixture hex worlds (6 x 4, 3 x 3 flow tree), fake field contributions (beside the existing BiomeTestRegistry.h)
+Draoi/HexWorld/DraoiHexWorld/WorldCellFields.h/.cpp  CellSelector.h/.cpp  HexWorldSaveCodec.h/.cpp  BiomeFieldContribution.h/.cpp
+Draoi/HexWorld/DraoiHexWorldTerrain/TerrainFieldContribution.h/.cpp
+Draoi/HexWorld/DraoiHexWorld/Testing/    fixture hex worlds (6 x 4, 3 x 3 flow tree), fake field contributions (beside the existing BiomeTestRegistry.h)
 Dia/DiaCondition/ConditionExpr.h/.cpp, IConditionContext.h     (D2, D3, Done)
 Cluiche/Tests/GoogleTests/DiaCondition/TestConditionValidateContext.cpp
 Cluiche/Tests/GoogleTests/Draoi/   TestWorldCellFields, TestCellSelector, TestSelectorClauses, TestHexWorldSaveCodec, TestFieldContributions
@@ -35,8 +35,8 @@ Verification cadence: narrow `dia run googletest --filter="<suite>" --shards 2` 
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| D0 | Prerequisite check, read only | Findings in notes | Done | haiku | Done 2026-11-23 during the revision. Core at `Draoi/DraoiHexWorld/` (flat, `Draoi::HexWorld`, module doc `dia.draoi.hexworld`, no `dia.condition` dependency yet); `guarantee-set-injection`, `grid-search-helpers`, `biome-registry`, Strata, terrain and GameSpeed extractions all Done; `terrain.is_protected` reads data-declared kinds from `guarantees.json` plus the two `TerrainFlag` bits; fixture helpers already in `Draoi/DraoiHexWorld/Testing/` (`BiomeTestRegistry.h`, `StratumTestIndices.h`) |
-| D1 | Scaffold: empty file pairs in `Draoi/DraoiHexWorld/` (`WorldCellFields`, `CellSelector`, `HexWorldSaveCodec`, `BiomeFieldContribution`) and `Draoi/DraoiHexWorldTerrain/TerrainFieldContribution`, test files in `Tests/GoogleTests/Draoi/`, `dia docs vcxproj-add`, `dia.condition` in the core module doc plus a ProjectReference to DiaCondition | Solution builds with the empty files; `dia check deps` | Done | haiku | Mechanical, TDD-exempt. Old Task 1. No gate left; Done 2026-11-23: 5 file pairs, 5 empty test files, vcxproj entries, DiaCondition ProjectReference, dia.condition in module doc; solution builds clean. deps notes dia.condition unused until D4 |
+| D0 | Prerequisite check, read only | Findings in notes | Done | haiku | Done 2026-11-23 during the revision. Core at `Draoi/HexWorld/DraoiHexWorld/` (flat, `Draoi::HexWorld`, module doc `dia.draoi.hexworld`, no `dia.condition` dependency yet); `guarantee-set-injection`, `grid-search-helpers`, `biome-registry`, Strata, terrain and GameSpeed extractions all Done; `terrain.is_protected` reads data-declared kinds from `guarantees.json` plus the two `TerrainFlag` bits; fixture helpers already in `Draoi/HexWorld/DraoiHexWorld/Testing/` (`BiomeTestRegistry.h`, `StratumTestIndices.h`) |
+| D1 | Scaffold: empty file pairs in `Draoi/HexWorld/DraoiHexWorld/` (`WorldCellFields`, `CellSelector`, `HexWorldSaveCodec`, `BiomeFieldContribution`) and `Draoi/HexWorld/DraoiHexWorldTerrain/TerrainFieldContribution`, test files in `Tests/GoogleTests/Draoi/`, `dia docs vcxproj-add`, `dia.condition` in the core module doc plus a ProjectReference to DiaCondition | Solution builds with the empty files; `dia check deps` | Done | haiku | Mechanical, TDD-exempt. Old Task 1. No gate left; Done 2026-11-23: 5 file pairs, 5 empty test files, vcxproj entries, DiaCondition ProjectReference, dia.condition in module doc; solution builds clean. deps notes dia.condition unused until D4 |
 | D2 | RED then GREEN: `IConditionContext::Has(slot, field)` defaulted virtual in `Dia/DiaCondition/IConditionContext.h` | AC 16 (`ConditionValidateContext*`): a context not overriding `Has` behaves as before; existing implementers compile unchanged | Done | sonnet | **Can start now (Dia only).** Old Task 5a. AD-001 sign-off 2026-11-18. Commit |
 | D3 | RED then GREEN: `ConditionExpr::Validate(const IConditionContext&)` overload | AC 11, 16: a fake context knowing two pairs; unknown slot, unknown field and a nested `and`/`or`/`not` each fail naming the leaf; existing `Validate(ConditionRegistry&)` tests pass unchanged | Done | sonnet | **Can start now.** Old Task 5. After D2. Ask before escalating; extend `DiaCondition/Testing/`, do not duplicate |
 | D4 | RED then GREEN: `WorldCellFields`: register, `Has`, `SetCell`, `GetFloat`/`GetBool`, `Clear`, reads-forbidden flag assert | AC 10 (core): two fixture fields evaluate an `and` of a float compare and a bool to the hand-computed set on a 6 x 4 world; unknown pair returns 0/false; `Has` agrees with registration; flag set and read asserts (Debug death test, or skipped with a note if no assert hook) | Done | sonnet | Old Task 14. Needs D1 (D3 Done). Handles are CRC pairs resolved at use; Done 2026-11-23: 8 CellFields tests green (incl. Debug death test); capacity 128 entries, last registration wins |
@@ -57,6 +57,6 @@ Verification cadence: narrow `dia run googletest --filter="<suite>" --shards 2` 
 
 ## Open items
 
-1. ~~Package path and module-doc names~~ Resolved 2026-11-23 (D0): `Draoi/DraoiHexWorld/`, flat.
+1. ~~Package path and module-doc names~~ Resolved 2026-11-23 (D0): `Draoi/HexWorld/DraoiHexWorld/`, flat.
 2. `terrain.is_protected` fixture uses the data-declared kinds from `guarantees.json`, not C++ kind names (D4b).
 3. ~~Terrain readers live in CoW until extraction~~ Resolved: they live in `DraoiHexWorldTerrain` (D4b).

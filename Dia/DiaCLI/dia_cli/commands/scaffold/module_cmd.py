@@ -10,6 +10,7 @@ from dia_cli.utils.vcxproj_edit import edit_project_file
 
 from dia_cli.commands.check.arch_layer_rules import parse_layer
 from dia_cli.utils.repo_root import find_repo_root
+from dia_cli.utils.library_roots import package_dir
 
 # Layers the arch checker does not order but module docs legitimately use.
 _UNORDERED_LAYERS = ("tools/editor", "tools/inspector")
@@ -53,7 +54,8 @@ def _derive_names(parent: str, name: str) -> dict:
         module_id=module_id,
         namespace_parent=namespace_parent,
         root=root,
-        full_path=f"{root}/{parent}/{name}/",
+        package_dir=package_dir(parent),
+        full_path=f"{package_dir(parent)}/{name}/",
         header_file=f"{name}.h",
         impl_file=f"{name}.cpp",
         # Module doc filenames always start with "dia." — every tool globs dia.*.architecture.module.md
@@ -185,15 +187,15 @@ def module(parent: str, name: str, layer: str, dry_run: bool) -> None:
     repo_root = find_repo_root(__file__)
 
     # Define all paths
-    module_dir = repo_root / n["root"] / parent / name
+    module_dir = repo_root / n["package_dir"] / name
     header_path = module_dir / n["header_file"]
     impl_path = module_dir / n["impl_file"]
 
-    docs_dir = repo_root / n["root"] / parent / "Docs"
+    docs_dir = repo_root / n["package_dir"] / "Docs"
     module_md_path = docs_dir / n["module_md_file"]
 
-    vcxproj_path = repo_root / n["root"] / parent / f"{parent}.vcxproj"
-    filters_path = repo_root / n["root"] / parent / f"{parent}.vcxproj.filters"
+    vcxproj_path = repo_root / n["package_dir"] / f"{parent}.vcxproj"
+    filters_path = repo_root / n["package_dir"] / f"{parent}.vcxproj.filters"
 
     rel = lambda p: str(p.relative_to(repo_root)).replace("\\", "/")
 

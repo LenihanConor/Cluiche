@@ -52,7 +52,7 @@ It also defines `HexWorldStyle` (the parameter file that holds every number, emb
 4. **Custom slots.** Each of 4 slots binds to `{ technique: tint | overlay | emissive | hatch, colour, threshold, falloff, enabled }` in the style file. An unbound slot costs nothing visible.
 5. **`HexWorldStyle`** parameter file: every field documented and range-checked (DiaAttribute + DiaValueSchema sidecar); embeds DiaToonShading parameter groups. **Everything is live-tweakable (user 2026-11-24, TOON-006):** the style is an `AttributeSet`, so every field, including the per-stratum arrays, per-flow-state arrays and custom-slot bindings, can be changed at run time through the Inspector, DiaAPI or a parameter file, taking effect next frame with no rebuild or shader reload. The style is touched on the render thread only; edits from other PUs are marshalled over a stream by the game's module (Map Assembly goal 5b). **No look constant lives in the shaders:** every number that affects appearance (noise scales, drift and flow speeds, wave and foam size, crack density, cloud-shadow scale, relief tilt, the boil rate and so on) is a style field with a range and a neutral default. Only structural constants stay in code (array capacities, texture layouts).
 6. **Neutral defaults.** The defaults draw a plain, readable hex map with no game's identity (grey-green palette, one stratum, no season tint). CoW's look comes only from CoW's style file.
-7. **Shader root.** `Draoi/DraoiHexWorldRender3D/Shaders`, cooked by the standard pipeline, including DiaToonShading's root. This relies on the DiaCLI cook change that adds every `source_roots` entry as a `shaderc` include path (DiaToonShading Feature 1 task 1; sign-off given 2026-11-24).
+7. **Shader root.** `Draoi/HexWorld/DraoiHexWorldRender3D/Shaders`, cooked by the standard pipeline, including DiaToonShading's root. This relies on the DiaCLI cook change that adds every `source_roots` entry as a `shaderc` include path (DiaToonShading Feature 1 task 1; sign-off given 2026-11-24).
 8. **Data views** for class, elevation, condition, stratum, temperature, margin, succession fade, each standard channel and each custom slot.
 9. **Succession fade (2026-11-24).** The Condition channel is `(health, vegetation, fade, targetClass)`. At `fade` 0 a cell shows its class palette, at 1 the target class palette, and in between a continuous lerp of each of the three palette slots; the class itself changes in the bake only after the fade ends (the game commits the rebake then).
 10. **Cell outline (2026-11-24, answers system ODQ 1).** An optional outline drawn from the owner texture where the owner id changes, at a constant pixel width, plus a highlight for one hovered and one selected cell id passed by the game. Off by default (the art hides the grid); needed by the `debug-flat` look and by selection.
@@ -98,7 +98,7 @@ The groups list the fields the prototype needs; the sidecar is the authoritative
 ### Shader structure
 
 ```
-Draoi/DraoiHexWorldRender3D/Shaders/
+Draoi/HexWorld/DraoiHexWorldRender3D/Shaders/
   varying.def.sc
   hexterrain/ coast.sh  strata.sh  water.sh  rivers.sh  surface.sh  custom.sh  views.sh
   vs_hexterrain.sc   fs_hexterrain.sc      // composes DiaToonShading + hexterrain includes

@@ -35,7 +35,7 @@ CoW then supplies only content: the checks, the run table, the bundles and `base
 
 ## Design
 
-All in namespace `Draoi::HexWorld::SimRunner::Weather`; files under `Draoi/DraoiHexWorldSimRunner/Adapters/Weather/` and `Draoi/DraoiHexWorldSimRunner/Testing/`. The package gains its one-way dependency on `DraoiHexWorldWeather` (system decision 2). Public API uses Dia containers and `String*` (PD-004).
+All in namespace `Draoi::HexWorld::SimRunner::Weather`; files under `Draoi/HexWorld/DraoiHexWorldSimRunner/Adapters/Weather/` and `Draoi/HexWorld/DraoiHexWorldSimRunner/Testing/`. The package gains its one-way dependency on `DraoiHexWorldWeather` (system decision 2). Public API uses Dia containers and `String*` (PD-004).
 
 ### Layer table
 - `WeatherLayerIds.h`: one `constexpr` table of the ten names (`weather.moisture`, `weather.temperature`, `weather.pressure`, `weather.wind_direction`, `weather.wind_speed`, `weather.precipitation`, `weather.cloud_cover`, `weather.water_to_ground`, `weather.snow_pack`, `weather.pressure_anomaly`) in `WeatherFields` declaration order, with `LayerId` per name and a `LayerSet` for the adapter. This table is canonical. CoW's `WeatherLayerIds.h` keeps its enum but a CoW test asserts its `kWeatherLayerNames` equals this table entry for entry (so a rename on either side fails a test; no CoW include in Draoi).
@@ -90,7 +90,7 @@ A **stub `IBakedWorldSource`** in `Testing/` serves a hand-built terrain by id s
 12. The helper writes the report atomically to the caller's path and never sets `recordBaseline`.
 13. The stub world source serves a hand-built terrain by id and returns a named error for an unknown id (reported as `InvalidWorld`, never a crash).
 14. **Consumer boundary.** WeatherTestbed F2 (rows 17-20) and F3 reach the kit, runner, adapter and hook through public headers of `DraoiHexWorldSimRunner` only; no CoW file includes anything under `Adapters/` private headers, and no CoW file re-implements run, verdict, baseline or report code (a grep gate in the plan's Stage 0).
-15. No file under `Draoi/DraoiHexWorldSimRunner/` includes anything from `Cluiche/`; the only sim package it includes is `DraoiHexWorldWeather`; `dia check deps` and `dia check arch` are clean. The package does not depend on DraoiHexWorldAssetBundle.
+15. No file under `Draoi/HexWorld/DraoiHexWorldSimRunner/` includes anything from `Cluiche/`; the only sim package it includes is `DraoiHexWorldWeather`; `dia check deps` and `dia check arch` are clean. The package does not depend on DraoiHexWorldAssetBundle.
 16. `dia run googletest --layer draoi --filter="SimRunner*" --shards 2` passes with per-shard counts reported; the single real-weather run (AC 3 to 8 share one fixture) keeps the Draoi scoped suite under its normal time.
 
 ## Binding Decisions

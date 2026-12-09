@@ -9,9 +9,9 @@
 Three test helpers and three tests stayed in CoW because they call `TestRules()` / `TestSession`, which read the CoW terrain-rules sidecar and install CoW step seed names, node-kind ids and the shipped guarantee spec. Make those four inputs host-injected through a neutral Draoi test helper (same pattern as `SetTestAssetPaths`), keep a thin CoW half that supplies the CoW values, then move the helpers and tests into Draoi. No production code changes; behaviour, goldens and test counts are unchanged.
 
 ## Goals
-- `Draoi/DraoiHexWorldTerrain/Testing/` holds a neutral `TerrainTestHost.h`: host-set config plus `TestSidecarText()`, `TestSidecarFile()`, `TestRules()` and `TestSession`, with no `CoW` identifier.
+- `Draoi/HexWorld/DraoiHexWorldTerrain/Testing/` holds a neutral `TerrainTestHost.h`: host-set config plus `TestSidecarText()`, `TestSidecarFile()`, `TestRules()` and `TestSession`, with no `CoW` identifier.
 - `CoWTerrainRulesTestHelpers.h` shrinks to the CoW half: a one-time registration of the CoW sidecar path, `CoWStepSeedNames()`, `CoWNodeKindIds()` and the shipped guarantee spec.
-- `BiomeTestGrids.h`, `TerrainSliderDriver.h` and `WorldJsonTestWorlds.h` split into a neutral part (moves to `Draoi/DraoiHexWorldTerrain/Testing/`) and a CoW remainder (only what names `CoWSiteRegistry` / CoW node kinds in `WorldJsonTestWorlds.h`).
+- `BiomeTestGrids.h`, `TerrainSliderDriver.h` and `WorldJsonTestWorlds.h` split into a neutral part (moves to `Draoi/HexWorld/DraoiHexWorldTerrain/Testing/`) and a CoW remainder (only what names `CoWSiteRegistry` / CoW node kinds in `WorldJsonTestWorlds.h`).
 - `TestBiomeRegistryEdge`, `TestStratumTable` and `TestRegionsAndSitesTypes` run from `Tests/GoogleTests/Draoi/`; any assertion naming CoW content (`"CoW.Node.*"`, `Dragon.Hearth`, `CoW.Regions` seed names) stays in a CoW test file.
 
 ## Non-goals
@@ -56,7 +56,7 @@ Same abort-with-message behaviour as today when the config was never set or the 
 
 ## Acceptance Criteria
 1. `Draoi/` grep for `CoW`, `Hearth`, `Nexus`, `Throne`, `Dynasty` returns nothing new.
-2. The three helpers live in `Draoi/DraoiHexWorldTerrain/Testing/` (neutral parts) and the three tests in `Tests/GoogleTests/Draoi/`; all registered in the vcxproj and filters.
+2. The three helpers live in `Draoi/HexWorld/DraoiHexWorldTerrain/Testing/` (neutral parts) and the three tests in `Tests/GoogleTests/Draoi/`; all registered in the vcxproj and filters.
 3. Total test count and pass count are unchanged (CoW-name assertions split out, not dropped); `worldgen_layers.golden.json` and the JSON export goldens are byte-identical.
 4. A test that never sets the config aborts with a clear message rather than reading a stale path.
 5. `dia check deps`, `dia check arch`, `dia check sln-sync` and `dia docs precommit` pass.

@@ -2,7 +2,7 @@
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/draoihexworldassetbundle.md
 **Builds on:** @docs/specs/applications/cow/systems/draoihexworldassetbundle/world-assets-module-and-bundle-load.md (Feature 2, the `IWorldAssetParticipant` interface), @docs/specs/applications/cow/systems/draoihexworldassetbundle/save-as.md (Feature 3)
-**Amended 2026-12-05 (naming pass + placement, user):** the participant contract (`IWorldAssetParticipant`), the participant registry and the shared contract test move to the Draoi library `DraoiHexWorldAssetBundle` (`Draoi/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`). The adapters stay with their owning CoW modules, and registering them is the CoW `HexWorldAssetBundleModule`'s job; the library does not name them. `WorldContentHash(Json)` moves to the Draoi library, which resolves Open item 2 (World Generation links the Draoi library, a build dependency Draoi packages already allow; confirm with the World Generation owner). Only placement changes.
+**Amended 2026-12-05 (naming pass + placement, user):** the participant contract (`IWorldAssetParticipant`), the participant registry and the shared contract test move to the Draoi library `DraoiHexWorldAssetBundle` (`Draoi/HexWorld/DraoiHexWorldAssetBundle/`, namespace `Draoi::HexWorld::AssetBundle`). The adapters stay with their owning CoW modules, and registering them is the CoW `HexWorldAssetBundleModule`'s job; the library does not name them. `WorldContentHash(Json)` moves to the Draoi library, which resolves Open item 2 (World Generation links the Draoi library, a build dependency Draoi packages already allow; confirm with the World Generation owner). Only placement changes.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 **Amended 2026-12-04 (tool tiers, PD-015):** testbeds load bundles (shared test worlds) and do not author; the EcologyTestbed authoring loop moves to CluicheEditor HexWorldEditor. Audit (amended 2026-12-04, audit): the world-assets status card is retired; any card reference here reads as the `world` section detail (CoWTestbedHost multi-panel-layout-v2.html).
@@ -41,7 +41,7 @@ The bundle loader, saver and status card are only useful if the systems behind t
 
 ### The participant contract
 
-`Draoi/DraoiHexWorldAssetBundle/IWorldAssetParticipant.h` (Draoi, namespace `Draoi::HexWorld::AssetBundle`; amended 2026-12-05, was CoW-Shared). It is the Feature 2 interface, restated here as the single definition. `EnvelopeSpec` comes from Dia (parent ODQ 4):
+`Draoi/HexWorld/DraoiHexWorldAssetBundle/IWorldAssetParticipant.h` (Draoi, namespace `Draoi::HexWorld::AssetBundle`; amended 2026-12-05, was CoW-Shared). It is the Feature 2 interface, restated here as the single definition. `EnvelopeSpec` comes from Dia (parent ODQ 4):
 
 ```cpp
 struct ApplyReport { std::string message; /* set when Apply returns false */ };
@@ -108,7 +108,7 @@ WeatherTestbed and EcologyTestbed are specced to read the session hint and `worl
 
 ### The shared contract test
 
-`Draoi/DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h` is a GoogleTest fixture parameterised by a factory that builds a participant with a small fixture world. Every adapter passes the same cases:
+`Draoi/HexWorld/DraoiHexWorldAssetBundle/Testing/ParticipantContractTests.h` is a GoogleTest fixture parameterised by a factory that builds a participant with a small fixture world. Every adapter passes the same cases:
 - `Apply(Defaults())` changes nothing observable.
 - `Apply(x)` then `Capture()` equals `x`.
 - A bad value makes `Apply` return false with a message and leaves `Capture()` unchanged.

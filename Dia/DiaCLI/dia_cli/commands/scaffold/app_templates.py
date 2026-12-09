@@ -35,6 +35,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional
 from xml.sax.saxutils import escape, quoteattr
+from dia_cli.utils.library_roots import package_dir
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates" / "app"
 
@@ -153,15 +154,15 @@ def baseline_references(repo_root: Path) -> List[Dict]:
     for src in list(baseline_dir.rglob("*.cpp")) + list(baseline_dir.rglob("*.h")):
         included.update(re.findall(r"#\s*include\s*<((?:Dia|Draoi)\w+)/", src.read_text(encoding="utf-8", errors="ignore")))
     for lib in sorted(included - known):
-        lib_root = "Draoi" if lib.startswith("Draoi") else "Dia"
-        lib_proj = Path(repo_root) / lib_root / lib / f"{lib}.vcxproj"
+        lib_dir = package_dir(lib)
+        lib_proj = Path(repo_root) / lib_dir / f"{lib}.vcxproj"
         if not lib_proj.exists():
             continue
         lib_guid = ET.parse(lib_proj).getroot().find(f".//{_MSBUILD_NS}ProjectGuid")
         if lib_guid is None or not (lib_guid.text or "").strip():
             continue
         refs.append({
-            "include": f"..\\..\\{lib_root}\\{lib}\\{lib}.vcxproj",
+            "include": "..\\..\\" + lib_dir.replace("/", "\\") + f"\\{lib}.vcxproj",
             "project": lib_guid.text.strip(),
             "extra": [],
             "link_lib": lib,

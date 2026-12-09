@@ -241,12 +241,12 @@ namespace CoW::Weather {
 
 | File | Change |
 |---|---|
-| `Draoi/DraoiHexWorldWeather/SmoothedWeather.h/.cpp` | New: `SmoothedSample`, helpers, `SmoothedWeather` |
-| `Draoi/DraoiHexWorldWeather/InfluencePreview.h/.cpp` | New: `IInfluencePreviewSource`, `InfluencePreview` |
-| `Draoi/DraoiHexWorldWeather/WeatherSimulation.h/.cpp` | `previous` buffer, three-buffer rotation in `Commit`, `commitDay`, `GetPreviousSnapshot` (Features 2 and 3's file) |
+| `Draoi/HexWorld/DraoiHexWorldWeather/SmoothedWeather.h/.cpp` | New: `SmoothedSample`, helpers, `SmoothedWeather` |
+| `Draoi/HexWorld/DraoiHexWorldWeather/InfluencePreview.h/.cpp` | New: `IInfluencePreviewSource`, `InfluencePreview` |
+| `Draoi/HexWorld/DraoiHexWorldWeather/WeatherSimulation.h/.cpp` | `previous` buffer, three-buffer rotation in `Commit`, `commitDay`, `GetPreviousSnapshot` (Features 2 and 3's file) |
 | `Cluiche/CoW/Modules/WeatherModule.h/.cpp` | `GetSmoothed()`, bind at `Commit`, `Clear` previews on load and world change, one gauge |
 | `Cluiche/CoW/Modules/WeatherDebugDomain.cpp` | Panel rows (`commitDay`, `t`, preview count), raw/smoothed wind toggle |
-| `Draoi/DraoiHexWorldWeather/Testing/SmoothingTestStates.h` | New: hand-built state pairs and a fake influence source (test-utilities rule) |
+| `Draoi/HexWorld/DraoiHexWorldWeather/Testing/SmoothingTestStates.h` | New: hand-built state pairs and a fake influence source (test-utilities rule) |
 | `Cluiche/Tests/GoogleTests/Draoi/TestSmoothedWeather.cpp`, `TestInfluencePreview.cpp` | New: ACs 1–31 |
 | `DraoiHexWorldWeather.vcxproj` (+ filters), `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 

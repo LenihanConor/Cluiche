@@ -471,19 +471,19 @@
     <ProjectReference Include="..\..\Dia\DiaCellHistory\DiaCellHistory.vcxproj">
       <Project>{4C0FE742-1308-4AF7-B068-FC624891E7A6}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Draoi\DraoiHexWorld\DraoiHexWorld.vcxproj">
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorld\DraoiHexWorld.vcxproj">
       <Project>{6B1C3E52-9A47-4D8F-B2E0-5C7A1F3D9E84}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Draoi\DraoiHexWorldTerrain\DraoiHexWorldTerrain.vcxproj">
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldTerrain\DraoiHexWorldTerrain.vcxproj">
       <Project>{7E2D4F63-AB58-4E90-C3F1-6D8B2A4E0F95}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Draoi\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
       <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Draoi\DraoiHexWorldAssetBundle\DraoiHexWorldAssetBundle.vcxproj">
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldAssetBundle\DraoiHexWorldAssetBundle.vcxproj">
       <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012345}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Draoi\DraoiHexWorldSimRunner\DraoiHexWorldSimRunner.vcxproj">
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldSimRunner\DraoiHexWorldSimRunner.vcxproj">
       <Project>{386DF2B2-BB77-4910-B198-284F92E21866}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\DraoiGameSpeed\DraoiGameSpeed.vcxproj">
@@ -545,7 +545,7 @@
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
       <SDLCheck>false</SDLCheck>
-      <AdditionalIncludeDirectories>./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../Draoi/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../Draoi/;$(ProjectDir)../../Draoi/HexWorld/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>DEBUG;DIA_DEBUG;WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <BrowseInformation>false</BrowseInformation>
@@ -572,7 +572,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <AdditionalIncludeDirectories>./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../Draoi/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../Draoi/;$(ProjectDir)../../Draoi/HexWorld/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>

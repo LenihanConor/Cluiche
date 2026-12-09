@@ -22,7 +22,7 @@ namespace TestParamsDetail {
 
 inline std::string ReadSidecar()
 {
-    static const char* kPath = "Draoi/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
+    static const char* kPath = "Draoi/HexWorld/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json";
     std::error_code ec;
     std::filesystem::path dir = std::filesystem::absolute(std::filesystem::path(__FILE__), ec).parent_path();
     while (!dir.empty())

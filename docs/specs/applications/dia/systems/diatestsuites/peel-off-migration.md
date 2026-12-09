@@ -59,7 +59,7 @@ These helpers are shared across folders or exes and move to their module's `Test
 
 - `ValueSchemaTestSupport.h` and `RampTestSupport.h` to `Dia/DiaValueSchema/Testing/`
 - `HistoryTestRig.h` to `Dia/DiaCellHistory/Testing/`
-- `WeatherTestWorld.h` to `Draoi/DraoiHexWorldWeather/Testing/`
+- `WeatherTestWorld.h` to `Draoi/HexWorld/DraoiHexWorldWeather/Testing/`
 - `HexTopologyToCellGridDesc.h` to its module's `Testing/`
 - `WorldStepTestRig.h`, `WorldStepSaveRig.h` and `WeatherParamTestKit.h` need CoW code, so they go to CoW's own `Testing/` folder (`Cluiche/CoW/Testing/`) and the Weather and WorldStep tests that use them stay in `CoWTests`
 

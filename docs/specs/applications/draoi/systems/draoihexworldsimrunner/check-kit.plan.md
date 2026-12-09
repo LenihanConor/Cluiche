@@ -7,7 +7,7 @@ Moves WeatherTestbed F2's built kit types into the new Draoi package. Each CoW `
 
 ## Implementation Patterns
 
-- Package folder `Draoi/DraoiHexWorldSimRunner/`, vcxproj modelled on `Draoi/DraoiHexWorldWeather/DraoiHexWorldWeather.vcxproj`; solution folder per `dia check sln-sync`; module doc `dia.draoi.hexworldsimrunner.architecture.module.md` (YAML `dia.module.v1`, layer draoi), listed in `Draoi/dia.draoi.root.architecture.module.md` `dependent_modules`.
+- Package folder `Draoi/HexWorld/DraoiHexWorldSimRunner/`, vcxproj modelled on `Draoi/HexWorld/DraoiHexWorldWeather/DraoiHexWorldWeather.vcxproj`; solution folder per `dia check sln-sync`; module doc `dia.draoi.hexworldsimrunner.architecture.module.md` (YAML `dia.module.v1`, layer draoi), listed in `Draoi/dia.draoi.root.architecture.module.md` `dependent_modules`.
 - Namespace `Draoi::HexWorld::SimRunner`. Files: `CheckTypes.h`, `WorldSimTrace.h` (`IWorldSimTrace`, `IRegionMap`, `IWorldView`), `CheckGuards.h/.cpp` (`EvaluateWithGuards`), `Testing/ScriptedTrace.h`, `Testing/InMemoryWorldView.h`.
 - Layer ids: `using LayerId = Dia::Core::StringCRC;` `CheckRequirements.layers` is a Dia `DynamicArrayC<LayerId>` (or fixed small array type used elsewhere in Draoi); no bitmask.
 - Public API uses Dia containers and `String*` (PD-004); STL only inside `Testing/` and private implementation.

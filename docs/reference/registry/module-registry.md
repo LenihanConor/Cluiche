@@ -306,12 +306,12 @@
 - **draoi.root** (Draoi) — `Draoi` [draoi/active]
   >
   - **draoi.gamespeed** (DraoiGameSpeed) — `Draoi/DraoiGameSpeed` [draoi/active]
-  - **draoi.hexworld** (DraoiHexWorld) — `Draoi/DraoiHexWorld` [draoi/active]
-  - **draoi.hexworldassetbundle** (DraoiHexWorldAssetBundle) — `Draoi/DraoiHexWorldAssetBundle` [draoi/active]
-  - **draoi.hexworldhydrology** (DraoiHexWorldHydrology) — `Draoi/DraoiHexWorldHydrology` [draoi/active]
-  - **draoi.hexworldsimrunner** (DraoiHexWorldSimRunner) — `Draoi/DraoiHexWorldSimRunner` [draoi/active]
-  - **draoi.hexworldterrain** (DraoiHexWorldTerrain) — `Draoi/DraoiHexWorldTerrain` [draoi/active]
-  - **draoi.hexworldweather** (DraoiHexWorldWeather) — `Draoi/DraoiHexWorldWeather` [draoi/active]
+  - **draoi.hexworld** (DraoiHexWorld) — `Draoi/HexWorld/DraoiHexWorld` [draoi/active]
+  - **draoi.hexworldassetbundle** (DraoiHexWorldAssetBundle) — `Draoi/HexWorld/DraoiHexWorldAssetBundle` [draoi/active]
+  - **draoi.hexworldhydrology** (DraoiHexWorldHydrology) — `Draoi/HexWorld/DraoiHexWorldHydrology` [draoi/active]
+  - **draoi.hexworldsimrunner** (DraoiHexWorldSimRunner) — `Draoi/HexWorld/DraoiHexWorldSimRunner` [draoi/active]
+  - **draoi.hexworldterrain** (DraoiHexWorldTerrain) — `Draoi/HexWorld/DraoiHexWorldTerrain` [draoi/active]
+  - **draoi.hexworldweather** (DraoiHexWorldWeather) — `Draoi/HexWorld/DraoiHexWorldWeather` [draoi/active]
 
 ### Under cow.root (parent not found)
 - **cow.debugsections** (CowDebugSectionsModule) — `Cluiche/CoW/Modules/DebugSections` [cow/active]

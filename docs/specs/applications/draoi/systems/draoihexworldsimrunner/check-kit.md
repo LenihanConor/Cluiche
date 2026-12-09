@@ -10,7 +10,7 @@ Create the `DraoiHexWorldSimRunner` Draoi package and move WeatherTestbed Featur
 
 ## Goals
 
-1. New plain-library package `Draoi/DraoiHexWorldSimRunner/` (vcxproj, filters, module doc, `Testing/`), registered in the solution, referenced by `DraoiTests` and by `CoW`/`CoWTests`.
+1. New plain-library package `Draoi/HexWorld/DraoiHexWorldSimRunner/` (vcxproj, filters, module doc, `Testing/`), registered in the solution, referenced by `DraoiTests` and by `CoW`/`CoWTests`.
 2. Moved and renamed into namespace `Draoi::HexWorld::SimRunner`: `CheckKind`, `CheckState`, `CheckResult`, `CheckRequirements`, `CheckInputs`, `ICheck`, `EvaluateWithGuards` (now a free function in the kit), the trace interface (`IWorldSimTrace`, `IRegionMap`) and `ScriptedTrace` (in the package's `Testing/`).
 3. Layers are `StringCRC` ids: `CheckRequirements.layers` becomes a short list of ids (Dia container) replacing the `uint32_t` bitmask and `LayerBit()`; `IWorldSimTrace` takes a layer id. A `LayerSet` declares the ids an adapter or check uses.
 4. `WorldInfo` stops naming `WeatherTerrain`: it carries a pointer to a small `IWorldView` interface (the terrain reads the checks need) so the kit does not depend on `DraoiHexWorldWeather`. The Weather-specific fields (storm release week, spawn cell, hold weeks) move to a per-check `SetupInfo` struct owned by the weather checks in CoW.
@@ -32,7 +32,7 @@ Create the `DraoiHexWorldSimRunner` Draoi package and move WeatherTestbed Featur
 ## Acceptance Criteria
 
 1. The package builds (Debug and Release) and is referenced by `DraoiTests`, `CoW` and `CoWTests`; `dia check deps` and `dia check arch` report no new violation.
-2. No file under `Draoi/DraoiHexWorldSimRunner/` includes anything from `Cluiche/` or from `DraoiHexWorldWeather`.
+2. No file under `Draoi/HexWorld/DraoiHexWorldSimRunner/` includes anything from `Cluiche/` or from `DraoiHexWorldWeather`.
 3. Every moved test passes unchanged in meaning: the ScriptedTrace builder tests (20), the guard/harness tests (14) and the harness meta test still fail on a check with no pass+fail row.
 4. `CheckRequirements` carries a list of `StringCRC` layer ids; a check requiring a layer the trace lacks returns `Pending` naming the layer by its string.
 5. `WeatherLayer` to id mapping is a single table with a test that it covers all 10 layers and every id matches an entry in the layer schema file.

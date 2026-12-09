@@ -107,7 +107,7 @@ Writes need a dev launch (the `source` alias). Without it every save command fai
 
 ### Writers and formats
 
-- **SourceWriter**: validates ids (`a-z 0-9 _`, 1 to 48 chars), builds `<source>/Global/<folder><id><ext>` from `WorldAssetKinds`, refuses an existing file without `overwrite` and any hand-authored catalogue record, creates folders, writes atomically through `Draoi/DraoiHexWorldSimRunner/AtomicWrite.h`.
+- **SourceWriter**: validates ids (`a-z 0-9 _`, 1 to 48 chars), builds `<source>/Global/<folder><id><ext>` from `WorldAssetKinds`, refuses an existing file without `overwrite` and any hand-authored catalogue record, creates folders, writes atomically through `Draoi/HexWorld/DraoiHexWorldSimRunner/AtomicWrite.h`.
 - **Pure/CatalogueFile**: reads and writes `assets.catalogue.json` in the repository format (Python `indent=4, sort_keys=True, ensure_ascii=True`). It remembers the input's line ending and whether it ended in a newline, so rewriting an unchanged catalogue is byte-identical on any checkout; a new document is LF with a final newline. Upsert adds absent records, updates `author: game` records in place and never changes a record with no `author`.
 - **Pure/DiagameEditor**: minimal text edit of `config.default_world` in `cow.diagame`, preserving every other byte and the line endings.
 

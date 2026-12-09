@@ -1,5 +1,5 @@
 // CoW shipped hydrology data: the sidecar shipped with the game is byte-identical to the copy the Draoi tests read
-// (Draoi/DraoiHexWorldHydrology/Testing/Data), so the Draoi suites exercise exactly what CoW ships.
+// (Draoi/HexWorld/DraoiHexWorldHydrology/Testing/Data), so the Draoi suites exercise exactly what CoW ships.
 #include <gtest/gtest.h>
 
 #include <filesystem>
@@ -38,7 +38,7 @@ TEST(CoWHydrologyShipped, SidecarIsByteIdenticalToTheDraoiTestingCopy)
     const fs::path root = FindRepoRoot();
     ASSERT_FALSE(root.empty());
     const std::string shipped = ReadText(root / "Cluiche/Assets/CoW/Global/Hydrology/hydro_parameters.schema.json");
-    const std::string copy    = ReadText(root / "Draoi/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json");
+    const std::string copy    = ReadText(root / "Draoi/HexWorld/DraoiHexWorldHydrology/Testing/Data/hydro_parameters.schema.json");
     ASSERT_FALSE(shipped.empty());
     EXPECT_EQ(shipped, copy);
 }
