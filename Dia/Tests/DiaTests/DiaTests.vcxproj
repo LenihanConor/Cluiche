@@ -1198,6 +1198,7 @@
     <ClCompile Include="DiaBgfx3D\TestCompositeParams.cpp" />
     <ClCompile Include="DiaBgfx3D\TestMeshInstance.cpp" />
     <ClCompile Include="DiaBgfx3D\TestMeshInstanceMath.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestInstancedMeshDraw.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

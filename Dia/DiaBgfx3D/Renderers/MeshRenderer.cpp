@@ -174,40 +174,10 @@ namespace Dia
             cmd.transform.GetColumnMajor(mtx);
             bgfx::setTransform(mtx);
 
-            // --- Uniforms shared across all submeshes ---
-            {
-                bgfx::UniformHandle h;
+            // --- Uniforms + shadow sampler shared across all submeshes ---
+            BindLighting(lighting);
 
-                h.idx = mUDirLightDir;
-                bgfx::setUniform(h, lighting.dirLightDir, MeshPassLighting::kMaxDirLights);
-
-                h.idx = mUDirLightColour;
-                bgfx::setUniform(h, lighting.dirLightColour, MeshPassLighting::kMaxDirLights);
-
-                h.idx = mUAmbient;
-                bgfx::setUniform(h, lighting.ambient);
-
-                h.idx = mULightViewProj;
-                bgfx::setUniform(h, lighting.lightViewProj);
-
-                h.idx = mUCameraPos;
-                bgfx::setUniform(h, lighting.cameraPos);
-            }
-
-            // --- Shadow map sampler ---
-            if (lighting.shadowTexture != bgfx::kInvalidHandle)
-            {
-                bgfx::UniformHandle samplerHandle;
-                samplerHandle.idx = mSShadowMap;
-                bgfx::TextureHandle shadowTex;
-                shadowTex.idx = lighting.shadowTexture;
-                bgfx::setTexture(2, samplerHandle, shadowTex);
-            }
-
-            // TODO: verify winding order matches glTF (CCW) vs procedural meshes (CW).
-            // Culling disabled temporarily to diagnose invisible avocado.
-            const uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
-                                 | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
+            const uint64_t state = MeshRenderState();
 
             bgfx::VertexBufferHandle vbh{ gpu->vertexBuffer };
             bgfx::IndexBufferHandle  ibh{ gpu->indexBuffer };
@@ -225,60 +195,107 @@ namespace Dia
                 if (!mat)
                     mat = &mMaterials->GetDefault();
 
-                if (!mat->program || !mat->program->IsValid())
+                unsigned short progIdx = 0;
+                if (!BindMaterial(*mat, progIdx))
                 {
                     DIA_LOG_WARNING("DiaBgfx3D", "MeshRenderer: submesh %u skipped — material has no valid program (matId=0x%08X)", si, mat->id.Value());
                     continue;
                 }
-                bgfx::ProgramHandle prog{ mat->program->GetProgramHandle() };
-
-                // Unpack baseColourRGBA (0xRRGGBBAA) to float4 [0,1]
-                float baseColour[4];
-                baseColour[0] = static_cast<float>((mat->baseColourRGBA >> 24) & 0xFF) / 255.0f;
-                baseColour[1] = static_cast<float>((mat->baseColourRGBA >> 16) & 0xFF) / 255.0f;
-                baseColour[2] = static_cast<float>((mat->baseColourRGBA >>  8) & 0xFF) / 255.0f;
-                baseColour[3] = static_cast<float>((mat->baseColourRGBA      ) & 0xFF) / 255.0f;
-                bgfx::UniformHandle hBase;
-                hBase.idx = mUBaseColour;
-                bgfx::setUniform(hBase, baseColour);
-
-                // --- Albedo texture (slot 0) ---
-                {
-                    bgfx::UniformHandle sAlbedo;
-                    sAlbedo.idx = mSAlbedo;
-                    bgfx::TextureHandle albedoTex;
-                    albedoTex.idx = (mat->albedoTexture != 0xFFFFu) ? mat->albedoTexture : mWhiteTexture;
-                    bgfx::setTexture(0, sAlbedo, albedoTex);
-                }
-
-                // --- Normal map texture (slot 1) ---
-                {
-                    bgfx::UniformHandle sNormalMap;
-                    sNormalMap.idx = mSNormalMap;
-                    bgfx::TextureHandle normalTex;
-                    normalTex.idx = (mat->normalMapTexture != 0xFFFFu) ? mat->normalMapTexture : mFlatNormalTexture;
-                    bgfx::setTexture(1, sNormalMap, normalTex);
-                }
-
-                // --- ORM texture (slot 3) + PBR params ---
-                {
-                    bgfx::UniformHandle sOrm;
-                    sOrm.idx = mSOrm;
-                    bgfx::TextureHandle ormTex;
-                    ormTex.idx = (mat->ormTexture != 0xFFFFu) ? mat->ormTexture : mDefaultOrmTexture;
-                    bgfx::setTexture(3, sOrm, ormTex);
-
-                    float pbrParams[4] = { mat->metallic, mat->roughness, 0.0f, 0.0f };
-                    bgfx::UniformHandle hPbr;
-                    hPbr.idx = mUPbrParams;
-                    bgfx::setUniform(hPbr, pbrParams);
-                }
+                bgfx::ProgramHandle prog{ progIdx };
 
                 bgfx::setVertexBuffer(0, vbh);
                 bgfx::setIndexBuffer(ibh, sub.indexStart, sub.indexCount);
                 bgfx::setState(state);
                 bgfx::submit(mViewId, prog);
             }
+        }
+
+        void MeshRenderer::BindLighting(const MeshPassLighting& lighting)
+        {
+            bgfx::UniformHandle h;
+
+            h.idx = mUDirLightDir;
+            bgfx::setUniform(h, lighting.dirLightDir, MeshPassLighting::kMaxDirLights);
+
+            h.idx = mUDirLightColour;
+            bgfx::setUniform(h, lighting.dirLightColour, MeshPassLighting::kMaxDirLights);
+
+            h.idx = mUAmbient;
+            bgfx::setUniform(h, lighting.ambient);
+
+            h.idx = mULightViewProj;
+            bgfx::setUniform(h, lighting.lightViewProj);
+
+            h.idx = mUCameraPos;
+            bgfx::setUniform(h, lighting.cameraPos);
+
+            // --- Shadow map sampler ---
+            if (lighting.shadowTexture != bgfx::kInvalidHandle)
+            {
+                bgfx::UniformHandle samplerHandle;
+                samplerHandle.idx = mSShadowMap;
+                bgfx::TextureHandle shadowTex;
+                shadowTex.idx = lighting.shadowTexture;
+                bgfx::setTexture(2, samplerHandle, shadowTex);
+            }
+        }
+
+        bool MeshRenderer::BindMaterial(const MaterialDescriptor& mat, unsigned short& outProgramIdx)
+        {
+            if (!mat.program || !mat.program->IsValid())
+                return false;
+            outProgramIdx = mat.program->GetProgramHandle();
+
+            // Unpack baseColourRGBA (0xRRGGBBAA) to float4 [0,1]
+            float baseColour[4];
+            baseColour[0] = static_cast<float>((mat.baseColourRGBA >> 24) & 0xFF) / 255.0f;
+            baseColour[1] = static_cast<float>((mat.baseColourRGBA >> 16) & 0xFF) / 255.0f;
+            baseColour[2] = static_cast<float>((mat.baseColourRGBA >>  8) & 0xFF) / 255.0f;
+            baseColour[3] = static_cast<float>((mat.baseColourRGBA      ) & 0xFF) / 255.0f;
+            bgfx::UniformHandle hBase;
+            hBase.idx = mUBaseColour;
+            bgfx::setUniform(hBase, baseColour);
+
+            // --- Albedo texture (slot 0) ---
+            {
+                bgfx::UniformHandle sAlbedo;
+                sAlbedo.idx = mSAlbedo;
+                bgfx::TextureHandle albedoTex;
+                albedoTex.idx = (mat.albedoTexture != 0xFFFFu) ? mat.albedoTexture : mWhiteTexture;
+                bgfx::setTexture(0, sAlbedo, albedoTex);
+            }
+
+            // --- Normal map texture (slot 1) ---
+            {
+                bgfx::UniformHandle sNormalMap;
+                sNormalMap.idx = mSNormalMap;
+                bgfx::TextureHandle normalTex;
+                normalTex.idx = (mat.normalMapTexture != 0xFFFFu) ? mat.normalMapTexture : mFlatNormalTexture;
+                bgfx::setTexture(1, sNormalMap, normalTex);
+            }
+
+            // --- ORM texture (slot 3) + PBR params ---
+            {
+                bgfx::UniformHandle sOrm;
+                sOrm.idx = mSOrm;
+                bgfx::TextureHandle ormTex;
+                ormTex.idx = (mat.ormTexture != 0xFFFFu) ? mat.ormTexture : mDefaultOrmTexture;
+                bgfx::setTexture(3, sOrm, ormTex);
+
+                float pbrParams[4] = { mat.metallic, mat.roughness, 0.0f, 0.0f };
+                bgfx::UniformHandle hPbr;
+                hPbr.idx = mUPbrParams;
+                bgfx::setUniform(hPbr, pbrParams);
+            }
+            return true;
+        }
+
+        uint64_t MeshRenderer::MeshRenderState()
+        {
+            // TODO: verify winding order matches glTF (CCW) vs procedural meshes (CW).
+            // Culling disabled temporarily to diagnose invisible avocado.
+            return BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
+                 | BGFX_STATE_WRITE_Z | BGFX_STATE_DEPTH_TEST_LESS;
         }
 
     } // namespace Bgfx3D
