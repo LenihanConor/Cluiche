@@ -188,8 +188,10 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
         }
         Add(std::make_unique<WorldSection>(*owners.worldBundle, std::move(cells), owners.launch, owners.worldAugment));
     }
-    if (owners.worldStep)
+    if (owners.worldStep || owners.worldGen)
     {
+        // A stage with a worldGen owner but no WorldStep (the WorldGen testbed) still gets the section for the S-1 stage-timing
+        // rows: no step source, so step_ms reads 0 and the health state reads "unknown".
         // No per-size step budget exists anywhere in CoW or Draoi: budget_ms reads null (<= 0 = none known). The size label
         // is the loaded bundle's terrain size, else the size of the world in memory.
         HexWorldAssetBundleModule* bundle = owners.worldBundle;
@@ -215,8 +217,18 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
             }
             return std::string();
         };
-        auto health = std::make_unique<HealthSection>(*owners.worldStep, std::move(sizeName),
-                                                      []() { return 0.0; }, *mRegistry);
+        std::unique_ptr<HealthSection> health;
+        if (owners.worldStep)
+        {
+            health = std::make_unique<HealthSection>(*owners.worldStep, std::move(sizeName),
+                                                     []() { return 0.0; }, *mRegistry);
+        }
+        else
+        {
+            HealthSource source;
+            source.sizeName = std::move(sizeName);
+            health = std::make_unique<HealthSection>(std::move(source), *mRegistry);
+        }
         HealthSection* raw = health.get();
         if (Add(std::move(health)))
         {

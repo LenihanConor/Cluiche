@@ -78,15 +78,29 @@ TEST_F(OwnersFixture, OnlyWorldStepGivesHealthSectionOnly)
     EXPECT_FALSE(set.HasTimingContributor());   // no worldGen owner
 }
 
-TEST_F(OwnersFixture, WorldGenWithoutWorldStepHasNoHealthSoNoTimingContributor)
+// extract-hexworld-view task 7 part C1: the WorldGen stage has no WorldStep owner, yet its card uses `health` for the S-1
+// stage timings, so worldGen alone now gives a health section (no step source: step_ms 0, state unknown) plus the contributor.
+TEST_F(OwnersFixture, WorldGenWithoutWorldStepGivesHealthAndTimingContributor)
 {
     CowDebugSectionSet set;
     CowDebugSectionSet::Owners o;
     o.worldGen = &worldGen;
     set.Start(registry, nullptr, o);
-    EXPECT_EQ(set.SectionCount(), 0u);
-    EXPECT_FALSE(set.HasTimingContributor());
+    EXPECT_TRUE(Has("health"));
+    EXPECT_EQ(set.SectionCount(), 1u);
+    EXPECT_TRUE(set.HasTimingContributor());
+    EXPECT_FALSE(Has("clock"));
+    EXPECT_FALSE(Has("world"));
+
+    Json::Value state;
+    registry.Find(StringCRC("health"))->GetJSONState(state);
+    EXPECT_EQ(state["state"].asString(), "unknown");
+    EXPECT_GT(state["rows"].size(), 0u);   // the S-1 stage rows + total
+
+    set.Stop();
+    EXPECT_FALSE(Has("health"));
     EXPECT_EQ(registry.GetCount(), 0);
+    EXPECT_FALSE(set.HasTimingContributor());
 }
 
 TEST_F(OwnersFixture, AllOwnersGiveAllSectionsAndTimingContributor)

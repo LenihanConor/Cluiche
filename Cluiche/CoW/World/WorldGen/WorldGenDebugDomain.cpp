@@ -347,6 +347,12 @@ void WorldGenDebugDomain::GetJSONState(Json::Value& out)
     out["staticVersion"] = mStaticVersion;
     out["drawers"] = Json::Value(Json::arrayValue);
 
+    // Shared sections this card relies on (extract-hexworld-view task 7 part C1): the page draws each once in its section strip
+    // and shows a chip here. The card keeps its own content too, so nothing is lost while a section is missing.
+    Json::Value& uses = out["uses"] = Json::Value(Json::arrayValue);
+    uses.append("viewer");
+    uses.append("health");
+
     // stats
     Json::Value& stats = out["stats"] = Json::Value(Json::objectValue);
     stats["status"]         = status["state"];

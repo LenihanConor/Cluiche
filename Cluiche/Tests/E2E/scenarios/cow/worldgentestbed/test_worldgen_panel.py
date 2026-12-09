@@ -72,6 +72,40 @@ def test_card_state_and_set_scale(dia_client):
     assert abs(land2["value"] - new_value) < 1e-3, (land2, new_value)
 
 
+def test_card_uses_viewer_and_health_and_viewer_domain_is_registered(dia_client):
+    """extract-hexworld-view task 7 part C1: the card lists the shared viewer and health sections in `uses`, and the viewer
+    domain (the viewer section's source) is relayed to Main as its own domain, while the card keeps its own content."""
+    c = dia_client
+    c.navigate_to(_STAGE, timeout_s=30.0)
+    deadline = time.time() + 30.0
+    status = None
+    while time.time() < deadline:
+        try:
+            status = c.send_command("cow.worldgen.status")
+            if status.get("state") == "Complete":
+                break
+        except AutomationError:
+            pass
+        time.sleep(0.2)
+    assert status and status.get("state") == "Complete", status
+
+    st = _panel(c)
+    assert st["uses"] == ["viewer", "health"], st.get("uses")
+    assert st["timings"] and st["view"]["siteKinds"] is not None   # existing card content is kept
+
+    deadline = time.time() + 15.0
+    viewer = None
+    while time.time() < deadline:
+        v = c.send_command("debug.domain_state", {"id": "celllayers"})
+        if not v.get("pending") and "layers" in v:
+            viewer = v
+            break
+        time.sleep(0.1)
+    assert viewer is not None, "viewer domain 'celllayers' was not relayed to Main for the viewer section"
+    assert viewer["_id"] == "celllayers", viewer.get("_id")
+    assert viewer["layers"], "viewer domain has no layers"
+
+
 def _wait_complete(c, timeout_s=30.0, min_revision=None):
     deadline = time.time() + timeout_s
     status = None

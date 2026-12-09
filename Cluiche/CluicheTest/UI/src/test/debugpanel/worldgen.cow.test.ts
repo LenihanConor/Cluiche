@@ -794,3 +794,47 @@ describe("view section edge cases (task 12)", () => {
     expect(() => push(viewFixture({ legend: { min: 1, max: 2, stops: [null, { t: 0.5 }] } }))).not.toThrow();
   });
 });
+
+// extract-hexworld-view task 7 part C1: the card lists the shared viewer and health sections in `uses`; the page shows the
+// chips and the card keeps all of its own content (timings, controls, drawers) so nothing is lost while a section is missing.
+describe("World Generation card uses the shared viewer and health sections", () => {
+  const sections = () => ({
+    sections: [
+      { key: "viewer", name: "HexWorld Viewer", state: { source: "celllayers" }, contributions: [] },
+      { key: "health", name: "Health", state: { step_ms: 0, rows: [] }, contributions: [] },
+    ],
+    descriptors: [],
+  });
+  const chips = () => qa(".uses-chip").map((c) => c.getAttribute("data-uses"));
+
+  it("renders a chip per used section, none marked missing once the sections are registered", () => {
+    push(fixture({ uses: ["viewer", "health"] }));
+    p.win.updateSections(sections());
+    expect(chips()).toEqual(["viewer", "health"]);
+    expect(qa(".uses-chip.missing").length).toBe(0);
+  });
+
+  it("marks a used section that is not registered as missing", () => {
+    push(fixture({ uses: ["viewer", "health"] }));
+    expect(qa(".uses-chip.missing").map((c) => c.getAttribute("data-uses"))).toEqual(["viewer", "health"]);
+  });
+
+  it("keeps the card's own content next to the chips", () => {
+    push(fixture({ uses: ["viewer", "health"] }));
+    p.win.updateSections(sections());
+    expect(card().style.display).not.toBe("none");
+    expect(row("landFraction")).not.toBeNull();
+    expect(qa("[data-role=wg-timings] *").length).toBeGreaterThan(0);
+  });
+
+  it("hides the viewer's source domain card while this card uses the viewer section", () => {
+    p.win.updateDomainState({
+      [NAME]: fixture({ uses: ["viewer", "health"] }),
+      "Cell Layers": { _displayName: "Cell Layers", _id: "celllayers", _group: "Spatial", drawers: [], empty: true },
+    });
+    p.win.updateSections(sections());
+    const viewerCard = p.doc.querySelector('.domain[data-domain="Cell Layers"]') as HTMLElement | null;
+    if (viewerCard) expect(viewerCard.style.display).toBe("none");
+    expect(card().style.display).not.toBe("none");
+  });
+});

@@ -69,6 +69,7 @@ private:
     std::unique_ptr<WorldGenMirrorRegistrar> mViewRegistrar;   // outlives mViewHost: Teardown unregisters the cells.* commands through it
     std::unique_ptr<WorldGenViewHost> mViewHost;
     bool mViewLayerRegistered = false;
+    Dia::VisualDebugger::IDebugDomain* mViewerAdapter = nullptr;   // relay adapter of the viewer domain (the `viewer` section's source)
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mStateRelay{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebugger{this};
     Dia::ApplicationFlow::ModuleRef<CowDebugSectionsModule> mDebugSections{this};   // optional: absent = no `viewer` section

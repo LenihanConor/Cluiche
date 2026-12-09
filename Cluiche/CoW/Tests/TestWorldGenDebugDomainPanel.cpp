@@ -84,6 +84,29 @@ namespace
     };
 }
 
+// extract-hexworld-view task 7 part C1: the card lists the shared sections it relies on, in every frame (the page reads
+// `uses` from each state it receives).
+TEST(WorldGenDebugDomainPanel, CardUsesTheViewerAndHealthSectionsInEveryFrame)
+{
+    PanelFixture f("uses");
+    for (const Json::Value& st : { f.State(), f.Frame() })
+    {
+        ASSERT_TRUE(st["uses"].isArray());
+        ASSERT_EQ(st["uses"].size(), 2u);
+        EXPECT_EQ(st["uses"][0].asString(), "viewer");
+        EXPECT_EQ(st["uses"][1].asString(), "health");
+    }
+}
+
+TEST(WorldGenDebugDomainPanel, UsesKeepsTheExistingCardContent)
+{
+    PanelFixture f("uses_keeps");
+    const Json::Value st = f.State();
+    EXPECT_TRUE(st["timings"].isArray());
+    EXPECT_TRUE(st["view"]["siteKinds"].isArray());
+    EXPECT_TRUE(st["controls"].isArray());
+}
+
 TEST(WorldGenDebugDomainPanel, SectionsAreNullOrIdleBeforeAnyWorld)
 {
     PanelFixture f("empty");

@@ -171,6 +171,24 @@ bool WorldGenTestbedModule::TryBuildView(Cluiche::AppFlow::VisualDebuggerModule&
         if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
             sections->SetViewerDomain(viewer);   // shared `viewer` section; cleared in TeardownView
     }
+    // The `viewer` section's body is the viewer domain's own state read from the domain map, so the domain is relayed to Main
+    // and registered like any other card (the page hides its separate card while a card uses the section). Same attach /
+    // register pattern as the World Generation card; detached again in TeardownView.
+    if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
+    {
+        if (Cluiche::AppFlow::DomainStateRelayModule* relay = mStateRelay.Get())
+        {
+            if (Dia::VisualDebugger::IDebugDomain* adapter = relay->Attach(*viewer))
+            {
+                vd.RegisterDomain(*adapter);
+                mViewerAdapter = adapter;
+            }
+            else
+            {
+                DIA_LOG_WARNING("WGEN", "WorldGenTestbedModule: DomainStateRelay has no free slot - viewer section has no source domain");
+            }
+        }
+    }
     return true;
 }
 
@@ -260,6 +278,20 @@ void WorldGenTestbedModule::UnregisterViewQuery()
 void WorldGenTestbedModule::TeardownView()
 {
     UnregisterViewQuery();
+    if (mViewerAdapter != nullptr)
+    {
+        if (auto* vd = mVisualDebugger.Get())
+            vd->UnregisterDomain(*mViewerAdapter);
+        if (mViewHost)
+        {
+            if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
+            {
+                if (auto* relay = mStateRelay.Get())
+                    relay->Detach(*viewer);
+            }
+        }
+        mViewerAdapter = nullptr;
+    }
     if (CowDebugSectionsModule* sections = mDebugSections.Get())
         sections->SetViewerDomain(nullptr);   // before the host (and its viewer domain) is destroyed
     if (mViewLayerRegistered)
