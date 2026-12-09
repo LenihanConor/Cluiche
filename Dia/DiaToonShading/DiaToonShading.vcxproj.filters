@@ -4,6 +4,15 @@
     <ClInclude Include="ToonShading.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\NoiseReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\NoiseFixedPoints.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\ColourReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
@@ -16,6 +25,9 @@
     </Filter>
     <Filter Include="Headers">
       <UniqueIdentifier>{22222222-2222-2222-2222-322222222222}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{fd4b19e5-bbb6-47a2-97d8-9fe847300cd8}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

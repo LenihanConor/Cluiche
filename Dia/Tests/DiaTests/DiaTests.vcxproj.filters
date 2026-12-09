@@ -358,6 +358,9 @@
     <Filter Include="DiaTests">
       <UniqueIdentifier>{c4bdc6d5-e20a-4ad9-b38f-6ffec40bc88a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DiaToonShading">
+      <UniqueIdentifier>{48f2f300-326e-4bd5-8ea2-4c80512afed2}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -2804,6 +2807,12 @@
     </ClCompile>
     <ClCompile Include="DiaBgfx3D\TestInstancedMeshDraw.cpp">
       <Filter>DiaBgfx3D</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaToonShading\TestToonNoise.cpp">
+      <Filter>DiaToonShading</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaToonShading\TestToonColour.cpp">
+      <Filter>DiaToonShading</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

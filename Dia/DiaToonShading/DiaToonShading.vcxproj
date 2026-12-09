@@ -21,6 +21,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ToonShading.h" />
+    <ClInclude Include="Testing\NoiseReference.h" />
+    <ClInclude Include="Testing\NoiseFixedPoints.h" />
+    <ClInclude Include="Testing\ColourReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />
