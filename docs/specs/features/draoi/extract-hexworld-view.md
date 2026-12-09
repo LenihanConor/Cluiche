@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldView (shared in-game hex world data view)
 
 **Parent:** @docs/specs/applications/draoi/draoi.md (extraction specs; placement decided 2026-12-09)
-**Status:** `Approved` (2026-12-09, user). **Mockup:** v4 drafted ([mockups/hexworldview.html](mockups/hexworldview.html); v3 audit rules folded into Design); the user's sign-off is the gate for build tasks 2 onward (task 1).
+**Status:** `Approved` (2026-12-09, user). **Mockup:** v4 **signed off by the user 2026-12-09** ([mockups/hexworldview.html](mockups/hexworldview.html)); build tasks 2 onward are unblocked. Do not re-ask.
 **Origin:** User, 2026-12-09: WeatherTestbed draws nothing in the viewport; the terrain testbed's view (elevation, latitude, ...) is the model, and weather, hydrology and ecology need the same. Roadmap: @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md (Direction, rows B1 to W4).
 **Depends on / ordering:** DiaCellLayers, DiaBgfx `CellFieldRenderer` (Dia, built); `DraoiHexWorld` core (built); the terrain extraction (Done 2026-11-22). Unblocks WeatherTestbed row W2 and the Hydrology and Ecology testbeds.
 
@@ -46,6 +46,7 @@ A CoW **view config** (JSON, schema'd, one per testbed or sim; for example `Clui
 - A duplicate hotkey is logged once and the first entry wins (existing `HotkeyTable` behaviour).
 - **Only loaded systems appear (user decision 2026-12-09).** Layers, overlays, hotkeys, selection rows and the system's card exist only because a loaded system offered them. A stage without a system (for example no weather) has no option for it anywhere: no `Precipitation` entry, no `R` hotkey, no wind overlay, no weather rows, no `cells.*` reply naming it.
 - **Loaded but not ready is greyed (user decision 2026-12-09).** `IHexWorldFieldOffer` reports `Availability { ready, reason }` (for example "weather spinning up", "weather Failing", "reloading bundle"). A not-ready system's layers and overlays stay listed but disabled with the reason; their hotkeys do nothing. If the active layer becomes unavailable the view falls back to the default terrain layer and logs once; it does not switch back on its own.
+- **Selection rows stay in the HexWorld Viewer (user 2026-12-09), not in system cards.** The active layer's system is listed first and open, with the active layer's row marked; other systems show a one-line summary until opened. "Pin to map" keeps the rows in a small panel in the game view that updates as weeks commit. Cards may use the selected cell as a tool input (for example Force storm), but do not show the analysis.
 - Look numbers are attributes with sidecar ranges, never literals (everything tweakable): `transition_ms`, `shade_strength`, `overlay_alpha`, marker scales.
 
 **Mockup audit rules (user 2026-12-09, from the v3 audit).**
@@ -91,7 +92,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 0 | Spikes (read-only plus a throwaway test): (a) can `CellFieldRenderer` draw two layers with per-layer alpha so crossfade and shade need no Dia change; (b) where `WeatherLayerSource` / `WorldLayerSource` fit `IHexWorldFieldOffer`; (c) size each `WorldGenViewHost` method as generic, terrain-owned or CoW-owned | Findings in notes; a Dia change is flagged, not made | Not Started | sonnet | Escalation rule: a new Dia header or API stops here for the user |
-| 1 | Mockup `mockups/hexworldview.html`: layer switcher with groups and hotkeys, legend, overlay toggles, shade and fade controls, click detail, weather and terrain examples | Opens in a browser; user sign-off recorded here | In Progress | sonnet | **GATE: user sign-off.** Do not re-ask once recorded |
+| 1 | Mockup `mockups/hexworldview.html`: layer switcher with groups and hotkeys, legend, overlay toggles, shade and fade controls, click detail, weather and terrain examples | Opens in a browser; user sign-off recorded here | Done | sonnet | **Signed off 2026-12-09 (v4).** v1 to v4 iterations: host-layout-v2 look, HexWorld Viewer + tools-only cards, real layer ids, audit rules, Week blend vs Terrain mix, selection rows |
 | 2 | RED then GREEN: core seams `IHexWorldFieldOffer`, `IHexWorldOverlay` and fakes in `DraoiHexWorld/Testing/` | AC 4 (fake sim) | Not Started | sonnet | New core headers: AD-001 sign-off first |
 | 3 | RED then GREEN: view config schema, loader and validation | AC 3, AC 12 | Not Started | sonnet | Reuse the DiaValueSchema sidecar path |
 | 4 | Move `WorldCameraController`; build the view core (grid, registry, uploader, viewer, `Update`, `Draw`) against fakes | AC 1, AC 5, AC 10, AC 11, AC 14 | Not Started | sonnet | `dia docs vcxproj-add`; one build at a time |
@@ -119,4 +120,4 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 3. **Who writes the registration code for each sim?** Today CoW's `WeatherLayerRegistration` and `WorldLayerSource` register layers themselves. This spec defines the offer and the config; whether weather's offer implementation lives in `DraoiHexWorldWeather` or stays a CoW adapter (weather's registration is bound to the CoW sidecar today) is decided in the weather-debug amendment (roadmap row B2), not here.
 
 ## Status
-Approved 2026-12-09 by the user (build gated on mockup sign-off, task 1). Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. Plan: written at implementation start.
+Approved 2026-12-09 by the user; mockup v4 signed off the same day (task 1 Done). Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. Plan: written at implementation start.

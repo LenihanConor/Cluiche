@@ -28,6 +28,8 @@
    8. LOOK clarified (user question 2026-12-09): "Week blend" only blends last week's values into this week's on the SAME layer; it never fades to terrain.
       "Terrain under layer" mixes the Relief look (terrain colours + hillshade) under the data layer: 0 = data only, 1 = terrain only.
       Both are marked "pending spike" (spec task 0). Terrain-under defaults to 0.35 in weather/hydrology stages (their configs set it), off in WorldGen.
+  10. SELECTION (user 2026-12-09: stays in the viewer): the active layer's system is listed first and open, with the active layer's row marked; other systems
+      show a one-line summary until opened; "Pin to map" keeps the rows in a corner panel on the map that updates as weeks commit and cells are clicked.
    9. Category counts follow the active categorical layer. Every viewer block collapses. Camera/hover hint and the debug-draw drop count are shown.
   [NEW] marks rows this feature adds to host layout v2. Sample data is procedural (a 66x42 coast_range look-alike), not the real sims.
 -->
@@ -91,6 +93,7 @@ canvas { border:1px solid #222; }
 #scen { position:fixed; left:520px; right:0; top:0; height:62px; background:#13161a; border-bottom:1px solid #262b31; display:flex; flex-wrap:wrap; align-items:center; align-content:center; gap:3px 14px; padding:3px 10px; white-space:nowrap; overflow:hidden; }
 #scen .g { display:flex; align-items:center; gap:3px; } #scen .g b { color:#6b7a8a; font-size:9px; letter-spacing:1px; margin-right:3px; } #scen button { height:18px; padding:0 6px; font-size:11px; }
 .vlab { position:fixed; right:10px; bottom:8px; color:#6b7a8a; font-size:11px; text-align:right; line-height:1.5; }
+#pinbox { position:fixed; right:12px; top:72px; width:330px; background:rgba(20,22,26,.92); border:1px solid #2d3a4a; padding:6px 8px; display:none; font-size:11px; } #pinbox .ph { display:flex; color:#8fb0e8; font-size:10px; letter-spacing:1.5px; font-weight:700; margin-bottom:3px; } #pinbox .ph span { margin-left:auto; color:#666; cursor:pointer; letter-spacing:0; font-weight:400; }
 #hud { position:fixed; left:532px; bottom:8px; color:#9ec7e8; font-size:11px; line-height:1.5; }
 </style>
 </head>
@@ -105,6 +108,7 @@ canvas { border:1px solid #222; }
 
 <div id="viewport"><canvas id="map"></canvas></div>
 <div id="hud"></div>
+<div id="pinbox"></div>
 <div class="vlab" id="vlab"></div>
 
 <div id="panel">
@@ -263,7 +267,7 @@ const S = { scn:'weather', wx:'ready', cfg:'full', gen:'idle', outcome:'success'
             trans:600, shade:true, shs:0.35, ova:0.85, filter:'', drops:0,
             ov:{ 'rivers':true, 'selection.neighbours':false, 'regions.edges':false, 'sites':true, 'guarantee.evidence':false, 'weather.wind':true, 'weather.storms':true, 'hydro.inundation':true, 'eco.herds':false },
             kinds:{ 'Hearth':true, 'Nexus':true, 'World throne':true, 'Dynasty start':true },
-            fold:{}, sec:{ world:false, health:false }, card:{}, val2:{}, gopen:true, seed:'12345678', toast:'', fallback:'', prev:null, cur:null, t0:0 };
+            pin:false, fold:{}, sec:{ world:false, health:false }, card:{}, val2:{}, gopen:true, seed:'12345678', toast:'', fallback:'', prev:null, cur:null, t0:0 };
 S.cur = sims(S.week);
 const cfg = () => SCN[S.scn];
 const loaded = own => cfg().sys.includes(own);
@@ -339,7 +343,21 @@ function overlays() {
     const sites = ovs.find(v => v.id === 'sites'); if (sites && S.ov.sites) h += '<div class="tg" style="margin-left:28px">' + sites.kinds.map(k => `<label><input type="checkbox" data-act="kind" data-v="${k}" ${S.kinds[k] ? 'checked' : ''}>${k}</label>`).join('') + '</div>'; });
   return h + '<div class="cmd">cells.layers.overlay {id, on} &middot; site kinds: cow.worldgen sites {kind, on}</div>';
 }
-function selection() { const s = S.sel; let h = ''; cfg().sys.forEach(o => { const [open, head] = ownHead('s.' + o, o, ''); h += head; if (open) h += '<div class="kv">' + selRows(o, s) + '</div>'; }); return h + '<div class="cmd">cells.selection.set {x, y} (click the map) &middot; rows from CellDetailRegistry providers</div>'; }
+function selSummary(o, s) { const i = ri(s.x, s.y), d = S.cur, f = v => v.toFixed(2), why = availability(o); if (why) return why;
+  if (o === 'terrain') return `${TT[ttype(i)][0]} &middot; elev ${f(elev[i])} &middot; region #${region(i) + 1}`;
+  if (o === 'a4') return `rain ${f(d.precip[i])} &middot; temp ${f(d.temp[i])} &middot; wind ${((d.wa[i] * 57.3 + 360) % 360).toFixed(0)}&deg;`;
+  if (o === 'a5') return `flow ${f(d.flow[i])} &middot; soil ${f(d.soil[i])} &middot; ${['Dry','Wet','Fordable','Deep','Frozen'][d.pass[i]]}`;
+  return `veg ${f(d.veg[i])} &middot; herb ${f(d.herb[i])}`; }
+function selBlocks(withFold) { const s = S.sel, A = activeLayer(), order = [A.own, ...cfg().sys.filter(o => o !== A.own)]; let h = '';
+  order.forEach(o => { const key = 's.' + o, open = withFold ? fold(key, o === A.own) : o === A.own;
+    let rows = selRows(o, s); if (o === A.own) rows = rows.replace(`<span class="k">${A.n}</span>`, `<span class="k" style="color:#5a9fd4">&#9656; ${A.n}</span>`);
+    h += `<div class="own-h" ${withFold ? `data-act="fold" data-v="${key}"` : ''}><span class="car">${caret(open)}</span><span style="color:#ccc">${SYS[o].n}</span>${o === A.own ? '<span class="badge own">active layer</span>' : ''}${availability(o) ? `<span class="why">${availability(o)}</span>` : ''}${open ? '' : `<span class="n">${selSummary(o, s)}</span>`}</div>`;
+    if (open) h += '<div class="kv">' + rows + '</div>'; });
+  return h; }
+function selection() {
+  let h = `<div class="row"><button data-act="pin" class="${S.pin ? 'on' : ''}">${S.pin ? 'Unpin from map' : 'Pin to map'}</button><span class="dim">keeps these rows on the map while you scroll the cards <span class="new">[NEW]</span></span></div>`;
+  h += selBlocks(true);
+  return h + '<div class="cmd">cells.selection.set {x, y} (click the map) &middot; rows from CellDetailRegistry providers &middot; active layer\'s system first, others one-line until opened</div>'; }
 function counts(A) {
   if (A.relief) return '<div class="dim">Relief is a look, not a value layer; pick Elevation for stats.</div>';
   if (!A.cat) return `<div class="kv" style="margin-left:0"><span class="k">min / mean / max</span><span class="mono">${statsOf(A)}</span></div>`;
@@ -438,6 +456,8 @@ function render() {
   $('pill').textContent = bad ? 'Failing' : warn ? 'Degraded' : 'Ready'; $('pill').className = 'pill' + (bad ? ' fail' : warn ? ' busy' : '');
   document.querySelectorAll('#scen button').forEach(b => b.classList.toggle('on', S[b.dataset.k] === b.dataset.v));
   $('wgScen').style.display = S.scn === 's1' ? 'flex' : 'none';
+  const pb = $('pinbox'); pb.style.display = S.pin ? 'block' : 'none'; if (S.pin) pb.innerHTML = `<div class="ph">SELECTION (${S.sel.x}, ${S.sel.y}) &middot; WEEK ${S.week % 52 + 1}<span id="unpin">unpin &#10005;</span></div>` + selBlocks(false);
+  const up = $('unpin'); if (up) up.onclick = () => { S.pin = false; render(); };
   const flt = $('flt'); if (flt) { flt.oninput = e => { S.filter = e.target.value; render(); }; if (focus) { flt.focus(); flt.setSelectionRange(flt.value.length, flt.value.length); } }
 }
 function setLayer(id) { const A = layersNow().find(l => l.id === id); if (!A || availability(A.own)) return; S.layer = id; S.prev = null; S.fallback = ''; render(); }
@@ -447,6 +467,7 @@ $('panel').addEventListener('click', e => { const t = e.target.closest('[data-ac
   if (a === 'sec') S.sec[v] = S.sec[v] === false; else if (a === 'card') S.card[v] = S.card[v] === false;
   else if (a === 'fold') S.fold[v] = t.dataset.open !== undefined ? t.dataset.open !== '1' : !fold(v);
   else if (a === 'layer') { setLayer(v); return; }
+  else if (a === 'pin') S.pin = !S.pin;
   else if (a === 'play') S.playing = v === '1'; else if (a === 'step') { S.playing = false; commit(S.week + (+v)); return; }
   else if (a === 'shade') S.shade = v === '1'; else if (a === 'ov') S.ov[v] = t.checked; else if (a === 'kind') S.kinds[v] = t.checked;
   else if (a === 'guar') { S.gopen = !S.gopen; S.ov['guarantee.evidence'] = S.gopen; }
