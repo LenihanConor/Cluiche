@@ -113,7 +113,8 @@ struct SpeedPresetConfig
     float wallSecondsPerDay[4];   // Slow, Normal, Fast, Fastest
 };
 
-// Placeholders, tuned in playtesting. Match the values in cow_main.diaapp.
+// Placeholders, tuned in playtesting. cow_main.diaapp does not repeat them: module config is capped at 255 chars
+// (String256), and with the calendar block it overflowed and logged an Error every session.
 inline SpeedPresetConfig DefaultSpeedPresetConfig()
 {
     return SpeedPresetConfig{ { 60.0f, 30.0f, 10.0f, 1.0f } };

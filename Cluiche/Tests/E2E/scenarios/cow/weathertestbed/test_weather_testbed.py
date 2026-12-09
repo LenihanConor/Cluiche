@@ -74,3 +74,59 @@ def test_weather_testbed_boots_spins_up_and_advances(dia_client):
     finally:
         c.abort_stage()
         c.navigate_to("Boot", timeout_s=30.0)
+
+
+# ---- smoke: command stepping in both modes, then a clean exit (plan row 23, AC 25) ---------------------------------
+
+def _set_speed(c, tier):
+    c.send_command("debug.panel_command", {"domain": "GameSpeed", "cmd": "setScale", "args": {"key": "speed", "value": tier}})
+
+
+def _sync_step(c):
+    """Kicks one Sync step by command and checks it committed (applies +1)."""
+    base = c.send_command("cow.worldstep.status")["applies"]
+    r = c.send_command("cow.worldstep.step", {"action": "kick"})
+    assert r.get("success") is True and r.get("mode") == "sync", r
+    assert c.send_command("cow.worldstep.status")["applies"] == base + 1
+
+
+def _deferred_week_then_back_to_sync(c):
+    """Switches to Deferred, lets the running clock commit one week, then switches back to Sync.
+
+    A deferred week applies at day N+k and the mode can only change with no step in flight, so the clock keeps running
+    (Fastest) while the switch back is retried until it lands in the idle window between an apply and the next kick."""
+    r = c.send_command("cow.worldstep.step", {"action": "set_mode", "mode": "deferred"})
+    assert r.get("success") is True and r.get("mode") == "deferred", r
+    base = c.send_command("cow.worldstep.status")["applies"]
+    _set_speed(c, 4)
+    try:
+        _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s["applies"] > base and s["mode"] == "deferred",
+              "a deferred week committed")
+        back = _poll(c, lambda: c.send_command("cow.worldstep.step", {"action": "set_mode", "mode": "sync"}),
+                     lambda s: s.get("success") is True, "switch back to Sync (idle window)")
+    finally:
+        _set_speed(c, 0)
+    assert back["mode"] == "sync", back
+
+
+def test_weather_testbed_smoke_steps_in_both_modes(dia_client):
+    c = dia_client
+    c.navigate_to(_STAGE, timeout_s=30.0)
+    try:
+        _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s.get("ready") is True, "weather stage ready")
+        world = _poll(c, lambda: c.send_command("cow.world.status"),
+                      lambda s: s.get("loadState") == "idle" and s.get("bundle") not in (None, "none"), "bundle load")
+        assert world["bundle"] == "coast_range", world                      # AC 4: the default bundle, no manual step
+        assert c.send_command("cow.worldstep.status")["mode"] == "sync"     # AC 12: Sync is the default
+
+        start = c.send_command("cow.worldstep.status")["applies"]
+        for _ in range(4):                                                  # four weeks stepped by command in Sync
+            _sync_step(c)
+        assert c.send_command("cow.worldstep.status")["applies"] >= start + 4
+        _deferred_week_then_back_to_sync(c)
+        _sync_step(c)                                                       # Sync still steps after the round trip
+    finally:
+        c.abort_stage()
+        c.navigate_to("Boot", timeout_s=30.0)
+
+    # Error-level log lines fail the test in plugin.py's teardown scan; Degraded health is expected (no ecology).
