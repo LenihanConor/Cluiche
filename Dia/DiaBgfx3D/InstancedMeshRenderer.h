@@ -44,6 +44,7 @@
 namespace Dia { namespace Graphics3D { struct Camera3D; } }
 namespace Dia { namespace Mesh3D { class Mesh3DAssetHandler; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
+namespace Dia { namespace Observation { namespace Metric { class Gauge; } } }
 
 namespace Dia
 {
@@ -75,6 +76,10 @@ namespace Dia
         // The layer's view id, or kMeshViewSkip when the pipeline has no such layer (instead of
         // ViewIdForLayer's fall-back to opaque).
         uint16_t MeshViewForLayer(const RenderPipeline& pipeline, Dia::Core::StringCRC layerId);
+
+        // Writes a Draw's counters to the two mesh instance gauges (either may be null). Pure CPU, unit tested.
+        void PublishMeshInstanceMetrics(Dia::Observation::Metric::Gauge* instancesDrawn, Dia::Observation::Metric::Gauge* instanceDraws,
+                                        const DrawCounters& counters);
 
         class InstancedMeshRenderer
         {
@@ -111,8 +116,28 @@ namespace Dia
             uint32_t StaticCount(Dia::Core::StringCRC meshId) const; // 0 when unknown
             uint32_t MeshIdCount() const;                            // ids with a non-empty static set
 
-            // What Draw submits for meshId: one draw for a non-empty static set (AC 2).
+            // Dynamic (per-frame transient) set for this frame only. Call before Draw in the same
+            // frame; Draw consumes it and ends the frame, dropping it, so the caller re-submits every
+            // frame (a frame with no SubmitDynamic draws no dynamic set). Replaces an earlier submit
+            // this frame; count == 0 clears it. Null pointer with count > 0, count > kMaxInstances,
+            // or an exhausted transient pool returns false with a warning (channel BGFX) and skips
+            // the dynamic draw; never asserts. Returns false before InitGpu. Like SpriteInstanceRenderer,
+            // the instances are tint-resolved on a scratch copy before upload.
+            bool SubmitDynamic(Dia::Core::StringCRC meshId, const MeshInstance* instances, uint32_t count);
+
+            // What Draw submits for meshId: up to two draws (static then dynamic) per mesh (AC 2).
+            // Replaces DrawPlanFor which only reported the static set.
             InstanceDrawPlan DrawPlanFor(Dia::Core::StringCRC meshId) const;
+
+            // Observability (AC 8): gauges bgfx.mesh_instances_drawn (instances drawn by the last Draw) and
+            // bgfx.mesh_instance_draws (draw calls of the last Draw). The application registers them and passes
+            // them in (same pattern as Canvas3D::SetMetrics); null disables a gauge. Draw publishes after
+            // every call, including the no-GPU / invalid-asset early-outs (then both are 0).
+            void SetMetrics(Dia::Observation::Metric::Gauge* instancesDrawn, Dia::Observation::Metric::Gauge* instanceDraws)
+            {
+                mMetricInstancesDrawn = instancesDrawn;
+                mMetricInstanceDraws = instanceDraws;
+            }
 
             // Replaces the variant colour table (set sizes re-upload on the next Draw). count 0 clears it
             // (true). Null with count > 0 or count > kMaxMeshVariants: false + warning, table stays.
@@ -147,6 +172,7 @@ namespace Dia
             int  FindEntry(Dia::Core::StringCRC meshId) const;
             Entry* AddEntry(Dia::Core::StringCRC meshId); // null at the cap
             void Upload(Entry& e);
+            void EndFrame();
 
             Entry    mEntries[kMaxInstancedMeshIds];
             uint32_t mEntryCount = 0;
@@ -160,6 +186,9 @@ namespace Dia
             MeshRenderer*                    mMeshRenderer = nullptr;
             Dia::Bgfx::ShaderProgram*        mProgram = nullptr; // owned
             DrawCounters                     mCounters;
+
+            Dia::Observation::Metric::Gauge* mMetricInstancesDrawn = nullptr;
+            Dia::Observation::Metric::Gauge* mMetricInstanceDraws = nullptr;
         };
     } // namespace Bgfx3D
 } // namespace Dia

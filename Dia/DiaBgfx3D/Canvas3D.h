@@ -25,6 +25,7 @@ namespace Dia
         class ShadowRenderer;
         class DebugGeometry3DRenderer;
         class SpriteInstanceRenderer;
+        class InstancedMeshRenderer;
         class HeightfieldMesh;
         class PostProcessStack;
 
@@ -49,6 +50,10 @@ namespace Dia
             // Render thread, after the canvas is initialised: runs renderer.InitGpu with this canvas's
             // cooked shader root and backend. False (and a log) on failure.
             bool InitSpriteRenderer(SpriteInstanceRenderer& renderer);
+
+            // Same for the instanced mesh renderer: sets its dependencies (MeshGpuCache, MaterialRegistry,
+            // mesh handler, MeshRenderer) and initializes GPU resources. False (and a log) on failure.
+            bool InitInstancedMeshRenderer(InstancedMeshRenderer& renderer);
 
             // Same for the heightfield's built-in flat-lit programs (vs/fs_heightfield).
             bool InitHeightfieldMesh(HeightfieldMesh& mesh);

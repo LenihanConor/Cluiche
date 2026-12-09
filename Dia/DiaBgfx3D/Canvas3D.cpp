@@ -13,6 +13,7 @@
 #include "DiaBgfx3D/SceneTargetPresent.h"
 #include "DiaBgfx3D/RenderPipeline.h"
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
+#include "DiaBgfx3D/InstancedMeshRenderer.h"
 #include "DiaBgfx3D/HeightfieldMesh.h"
 #include "DiaBgfx3D/PostProcessStack.h"
 
@@ -314,6 +315,17 @@ namespace Dia
                 DIA_LOG_ERROR("BGFX", "Canvas3D::InitSpriteRenderer: canvas is not initialised");
                 return false;
             }
+            return renderer.InitGpu(GetShaderRoot(), BackendDirName());
+        }
+
+        bool Canvas3D::InitInstancedMeshRenderer(InstancedMeshRenderer& renderer)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitInstancedMeshRenderer: canvas is not initialised");
+                return false;
+            }
+            renderer.SetDependencies(mMeshGpuCache, mMaterialRegistry, mMeshHandler, mMeshRenderer);
             return renderer.InitGpu(GetShaderRoot(), BackendDirName());
         }
 

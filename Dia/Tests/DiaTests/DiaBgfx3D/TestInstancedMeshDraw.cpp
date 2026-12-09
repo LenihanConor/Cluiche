@@ -171,3 +171,49 @@ TEST(InstancedMeshDraw, BindingOverCapRejected)
     EXPECT_FALSE(r.SetMeshBinding(StringCRC("one_too_many"), StringCRC("m"), StringCRC("opaque")));
     EXPECT_TRUE(r.SetMeshBinding(StringCRC("mesh0"), StringCRC("x"), StringCRC("opaque"))); // existing id still ok
 }
+
+// ---- Dynamic sets ----
+
+TEST(InstancedMeshDraw, SubmitDynamicRejectsNullAndOverCapWithoutThrowing)
+{
+    InstancedMeshRenderer r;
+    r.InitGpu(nullptr, nullptr); // simulate GPU init failure (mProgram stays nullptr)
+    MeshInstance one = {};
+    EXPECT_FALSE(r.SubmitDynamic(StringCRC("rock"), nullptr, 3));
+    EXPECT_FALSE(r.SubmitDynamic(StringCRC("stone"), &one, kMaxInstances + 1));
+}
+
+TEST(InstancedMeshDraw, SubmitDynamicBeforeGpuInitReturnsFalse)
+{
+    InstancedMeshRenderer r;
+    MeshInstance one = {};
+    EXPECT_FALSE(r.SubmitDynamic(StringCRC("rock"), &one, 1));
+}
+
+TEST(InstancedMeshDraw, DrawPlanWithStaticAndDynamicGivesTwoDraws)
+{
+    InstancedMeshRenderer r;
+    const std::vector<MeshInstance> v = MakeInstances(5);
+    ASSERT_TRUE(r.SetStaticInstances(StringCRC("rock"), v.data(), 5));
+    // Static only: one draw
+    InstanceDrawPlan plan = r.DrawPlanFor(StringCRC("rock"));
+    EXPECT_EQ(1u, plan.DrawCalls());
+    EXPECT_EQ(5u, plan.InstanceCount());
+    // After dynamic submit would add another draw (would need bgfx; test CPU part via plan)
+    // BuildInstanceDrawPlan(5, 3) = two draws, 8 instances
+    plan = BuildInstanceDrawPlan(5, 3);
+    EXPECT_EQ(2u, plan.DrawCalls());
+    EXPECT_EQ(8u, plan.InstanceCount());
+}
+
+// ---- Metrics ----
+
+TEST(InstancedMeshDraw, PublishMeshInstanceMetricsHandlesNullGauges)
+{
+    // Null gauges must be tolerated without crashing
+    DrawCounters c;
+    c.instancesDrawn = 42;
+    c.drawCalls = 7;
+    PublishMeshInstanceMetrics(nullptr, nullptr, c);
+    // No EXPECT; the test passes if it doesn't crash
+}

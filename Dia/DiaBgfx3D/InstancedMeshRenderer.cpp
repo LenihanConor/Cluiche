@@ -10,6 +10,7 @@
 #include <DiaMesh3D/Mesh3DAsset.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
 #include <cstring>
@@ -51,6 +52,13 @@ namespace Dia
         uint16_t MeshViewForLayer(const RenderPipeline& pipeline, Dia::Core::StringCRC layerId)
         {
             return pipeline.HasLayer(layerId) ? pipeline.ViewIdForLayer(layerId) : kMeshViewSkip;
+        }
+
+        void PublishMeshInstanceMetrics(Dia::Observation::Metric::Gauge* instancesDrawn, Dia::Observation::Metric::Gauge* instanceDraws,
+                                        const DrawCounters& counters)
+        {
+            if (instancesDrawn != nullptr) instancesDrawn->Set(static_cast<double>(counters.instancesDrawn));
+            if (instanceDraws != nullptr)  instanceDraws->Set(static_cast<double>(counters.drawCalls));
         }
 
         InstancedMeshRenderer::~InstancedMeshRenderer()
@@ -220,9 +228,62 @@ namespace Dia
             return n;
         }
 
+        bool InstancedMeshRenderer::SubmitDynamic(Dia::Core::StringCRC meshId, const MeshInstance* instances, uint32_t count)
+        {
+            const InstanceSubmitResult r = ValidateInstanceSubmit(instances, count, kMaxInstances);
+            if (r == InstanceSubmitResult::NullData || r == InstanceSubmitResult::TooMany)
+            {
+                DIA_LOG_WARNING("BGFX", "InstancedMeshRenderer::SubmitDynamic: rejected set for '%s' (%s, count %u); skipping the draw",
+                    meshId.AsChar(), r == InstanceSubmitResult::TooMany ? "over the cap" : "null data", count);
+                return false;
+            }
+            if (mProgram == nullptr)
+                return false; // transient buffers need bgfx; nothing to keep
+
+            int idx = FindEntry(meshId);
+            Entry* e = idx >= 0 ? &mEntries[idx] : AddEntry(meshId);
+            if (e == nullptr)
+            {
+                DIA_LOG_WARNING("BGFX", "InstancedMeshRenderer::SubmitDynamic: too many mesh ids (cap %u); '%s' rejected",
+                    kMaxInstancedMeshIds, meshId.AsChar());
+                return false;
+            }
+
+            if (r == InstanceSubmitResult::Empty)
+            {
+                // count == 0: clear the dynamic set; AcquireDynamic handles this
+                return e->buffer.AcquireDynamic(instances, count);
+            }
+
+            // Resolve variants on a scratch copy before uploading to the transient buffer
+            MeshInstance* scratch = new MeshInstance[count];
+            std::memcpy(scratch, instances, sizeof(MeshInstance) * count);
+            bool outOfRange = false;
+            for (uint32_t i = 0; i < count; ++i)
+                scratch[i].tint = ResolveUploadTint(scratch[i].tint, scratch[i].variant, mVariantColours, mVariantCount, &outOfRange);
+            if (outOfRange && !mWarnedBadVariant)
+            {
+                mWarnedBadVariant = true;
+                DIA_LOG_WARNING("BGFX", "InstancedMeshRenderer: '%s' dynamic set holds a variant outside the table (%u entries); those instances keep their tint",
+                    meshId.AsChar(), mVariantCount);
+            }
+
+            if (!e->buffer.AcquireDynamic(scratch, count)) // warns on pool exhaustion
+            {
+                delete[] scratch;
+                return false;
+            }
+            delete[] scratch;
+            return true;
+        }
+
         InstanceDrawPlan InstancedMeshRenderer::DrawPlanFor(Dia::Core::StringCRC meshId) const
         {
-            return BuildInstanceDrawPlan(StaticCount(meshId), 0);
+            const int idx = FindEntry(meshId);
+            if (idx < 0)
+                return BuildInstanceDrawPlan(0, 0);
+            const Entry& e = mEntries[idx];
+            return BuildInstanceDrawPlan(e.count, e.buffer.DynamicCount());
         }
 
         bool InstancedMeshRenderer::SetVariantColours(const uint32_t* rgba8, uint32_t count)
@@ -240,6 +301,15 @@ namespace Dia
             for (uint32_t i = 0; i < mEntryCount; ++i)
                 mEntries[i].dirty = mEntries[i].count != 0; // tints resolve at upload
             return true;
+        }
+
+        void InstancedMeshRenderer::EndFrame()
+        {
+            PublishMeshInstanceMetrics(mMetricInstancesDrawn, mMetricInstanceDraws, mCounters);
+            for (uint32_t i = 0; i < mEntryCount; ++i)
+            {
+                mEntries[i].buffer.BeginFrame(); // drops this frame's transient set, re-arms its warning
+            }
         }
 
         void InstancedMeshRenderer::Upload(Entry& e)
@@ -266,7 +336,10 @@ namespace Dia
         {
             mCounters.Reset();
             if (mProgram == nullptr || mCache == nullptr || mMaterials == nullptr || mMeshHandler == nullptr || mMeshRenderer == nullptr)
+            {
+                EndFrame();
                 return;
+            }
 
             DIA_PROFILE_SCOPE("bgfx.instanced_meshes", Dia::Observation::Profile::Category::kDiaGraphics);
 
@@ -277,7 +350,9 @@ namespace Dia
             for (uint32_t i = 0; i < mEntryCount; ++i)
             {
                 Entry& e = mEntries[i];
-                if (e.count == 0)
+                const uint32_t staticCount = e.count;
+                const uint32_t dynamicCount = e.buffer.DynamicCount();
+                if (staticCount == 0 && dynamicCount == 0)
                     continue;
 
                 const uint16_t view = MeshViewForLayer(pipeline, e.layerId);
@@ -306,7 +381,7 @@ namespace Dia
                 }
                 e.warnedMesh = false;
 
-                if (e.dirty)
+                if (staticCount > 0 && e.dirty)
                     Upload(e);
 
                 bgfx::setViewTransform(view, viewMtx, projMtx);
@@ -317,6 +392,7 @@ namespace Dia
                 const bgfx::ProgramHandle prog{ mProgram->GetProgramHandle() };
                 const auto& submeshes = asset->GetSubmeshes();
                 bool submitted = false;
+
                 for (unsigned int si = 0; si < submeshes.Size(); ++si)
                 {
                     const Dia::Mesh3D::Submesh& sub = submeshes[si];
@@ -335,14 +411,37 @@ namespace Dia
                     bgfx::setVertexBuffer(0, vbh);
                     bgfx::setIndexBuffer(ibh, sub.indexStart, sub.indexCount);
                     bgfx::setState(MeshRenderer::MeshRenderState());
-                    if (!e.buffer.Bind(false))
-                        break;
-                    bgfx::submit(view, prog);
-                    submitted = true;
+
+                    // Draw static set first
+                    if (staticCount > 0)
+                    {
+                        if (e.buffer.Bind(false))
+                        {
+                            bgfx::submit(view, prog);
+                            submitted = true;
+                        }
+                        else
+                            break;
+                    }
+
+                    // Then draw dynamic set
+                    if (dynamicCount > 0)
+                    {
+                        if (e.buffer.Bind(true))
+                        {
+                            bgfx::submit(view, prog);
+                            submitted = true;
+                        }
+                        else
+                            break;
+                    }
                 }
+
                 if (submitted)
-                    mCounters.Add(BuildInstanceDrawPlan(e.count, 0));
+                    mCounters.Add(BuildInstanceDrawPlan(staticCount, dynamicCount));
             }
+
+            EndFrame();
         }
     } // namespace Bgfx3D
 } // namespace Dia
