@@ -186,5 +186,6 @@
     <ClCompile Include="TestSimRunnerSlowVerdict.cpp" />
     <ClCompile Include="TestSimRunnerRunData.cpp" />
     <ClCompile Include="TestFakeHexWorldSeams.cpp" />
+    <ClCompile Include="TestHexWorldViewConfig.cpp" />
   </ItemGroup>
 </Project>
