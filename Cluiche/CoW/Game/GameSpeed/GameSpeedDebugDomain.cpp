@@ -9,6 +9,7 @@ namespace CoW {
 
 namespace {
     const Dia::Core::StringCRC kCmdSetScale("setScale");
+    const Dia::Core::StringCRC kCmdStep("step");
 
     const char* PauseSourceName(PauseSource source)
     {
@@ -66,6 +67,22 @@ void GameSpeedDebugDomain::GetJSONState(Json::Value& out)
 
 void GameSpeedDebugDomain::OnCommand(Dia::Core::StringCRC cmd, const Json::Value& args)
 {
+    if (cmd == kCmdStep)
+    {
+        // step {days}: manual advance while paused (one day boundary per sim frame pair), so automation does not wait on
+        // wall-clock days. days defaults to 1; a non-numeric or non-positive value is ignored.
+        double days = 1.0;
+        if (args.isObject() && args.isMember("days"))
+        {
+            if (!args["days"].isNumeric())
+                return;
+            days = args["days"].asDouble();
+        }
+        if (days < 1.0 || days > 100000.0)
+            return;
+        mModule.RequestManualAdvance(static_cast<uint32_t>(std::lround(days)));
+        return;
+    }
     if (cmd != kCmdSetScale)
         return;
     if (!args.isMember("key") || !args["key"].isString() || args["key"].asString() != "speed")

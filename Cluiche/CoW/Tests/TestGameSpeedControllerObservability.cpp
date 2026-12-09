@@ -688,6 +688,39 @@ TEST(GameSpeedDebugDomain, InvalidCommandsAreIgnored)
     EXPECT_EQ(f.game->GetController().GetState().speedTier, SpeedTier::Normal);
 }
 
+TEST(GameSpeedDebugDomain, StepCommandAdvancesTheRequestedDaysWhilePaused)
+{
+    Fixture f;
+    ASSERT_TRUE(f.Boot());
+    GameSpeedDebugDomain domain(*f.game);
+    ASSERT_TRUE(f.game->GetController().IsPaused());
+    Json::Value args(Json::objectValue);
+    args["days"] = 7;
+    domain.OnCommand(StringCRC("step"), args);
+    f.Pump(60);
+    EXPECT_EQ(f.game->GetController().GetState().dayCounter, 7u);
+    EXPECT_TRUE(f.game->GetController().IsPaused());
+}
+
+TEST(GameSpeedDebugDomain, StepCommandDefaultsToOneDayAndIgnoresBadDays)
+{
+    Fixture f;
+    ASSERT_TRUE(f.Boot());
+    GameSpeedDebugDomain domain(*f.game);
+    domain.OnCommand(StringCRC("step"), Json::Value(Json::objectValue));      // no days: one day
+    f.Pump(30);
+    EXPECT_EQ(f.game->GetController().GetState().dayCounter, 1u);
+
+    Json::Value zero(Json::objectValue);  zero["days"] = 0;
+    Json::Value neg(Json::objectValue);   neg["days"] = -3;
+    Json::Value text(Json::objectValue);  text["days"] = "week";
+    domain.OnCommand(StringCRC("step"), zero);
+    domain.OnCommand(StringCRC("step"), neg);
+    domain.OnCommand(StringCRC("step"), text);
+    f.Pump(60);
+    EXPECT_EQ(f.game->GetController().GetState().dayCounter, 1u);             // none of them moved the clock
+}
+
 TEST(GameSpeedDebugDomain, FallbackConfigIsVisible)
 {
     Options o; o.config = "{\"wall_seconds_per_day\":{\"slow\":1,\"normal\":2,\"fast\":3,\"fastest\":4}}";

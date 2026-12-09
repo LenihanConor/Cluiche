@@ -182,15 +182,17 @@ def _layer(c, name, total):
 
 
 def _step_one_week(c, name):
-    """Advances the calendar by exactly one weekly step (poll on `applies`, never a fixed sleep) and returns the export."""
+    """Advances the calendar by exactly one weekly step and returns the export.
+
+    The clock stays paused: the GameSpeed domain's `step` command advances seven days by manual advance (about half a second),
+    instead of running the clock at Fastest (one wall second per game day, seven seconds a week). Polls on `applies`, never a
+    fixed sleep. Every beat starts from a week-aligned day (day 0 after a reload), so seven days is one weekly step."""
     base = _applies(c)
-    _speed(c, 4)
-    try:
-        _poll(c, lambda: _applies(c), lambda a: a >= base + 1, "one weekly step committed", timeout_s=_WEEK_TIMEOUT_S)
-    finally:
-        _speed(c, 0)
-    _poll(c, lambda: _gs(c), lambda s: s.get("paused") is True and s.get("timeScale") == 0, "clock paused")
+    r = c.send_command("debug.panel_command", {"domain": "GameSpeed", "cmd": "step", "args": {"days": 7}})
+    assert r.get("success") is True, r
+    _poll(c, lambda: _applies(c), lambda a: a >= base + 1, "one weekly step committed", timeout_s=_WEEK_TIMEOUT_S)
     now = _applies(c)
+    print(f"[step] {name}: applies {base} -> {now}", flush=True)
     assert now == base + 1, f"expected exactly one weekly step, saw {now - base}"
     return _export(c, name)
 
