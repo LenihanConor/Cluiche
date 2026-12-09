@@ -26,6 +26,7 @@ namespace Dia
         class DebugGeometry3DRenderer;
         class SpriteInstanceRenderer;
         class HeightfieldMesh;
+        class PostProcessStack;
 
         class Canvas3D : public Dia::Bgfx::Canvas
         {
@@ -104,6 +105,17 @@ namespace Dia
             void SetPresentSceneTarget(bool enabled) { mPresentSceneTarget = enabled; }
             bool GetPresentSceneTarget() const { return mPresentSceneTarget; }
 
+            // Feature D: render-thread, after the canvas is initialised. Loads the cooked composite pair
+            // (vs_post_composite + fs_post_stack, owned by this canvas, valid until Shutdown) and inits `stack`
+            // with it. Once a stack is registered the composite view (9) keeps its place before the entity /
+            // UI views even with SetPresentSceneTarget(false). False (and a log) on failure.
+            bool InitPostProcessStack(PostProcessStack& stack);
+
+            // Optional: while the plain present is off, view 9 (the stack's composite view) renders into
+            // `target` instead of the backbuffer (nullptr restores the backbuffer). Not owned. Lets an
+            // application read the composited image back (RenderTarget::ReadColour).
+            void SetPostOutputTarget(Dia::Bgfx::RenderTarget* target);
+
         protected:
             void OnBgfxFrameSubmitted(uint32_t frameNumber) override;
 
@@ -129,6 +141,10 @@ namespace Dia
             Dia::Bgfx::ShaderProgram* mDebug3DProgram; // owned
             Dia::Bgfx::ShaderProgram* mPresentProgram = nullptr; // owned (cooked sprite pair)
             Dia::Bgfx::ShaderProgram* mPostCompositeProgram = nullptr; // owned ("post/composite")
+            Dia::Bgfx::ShaderProgram* mPostStackProgram = nullptr; // owned (cooked vs_post_composite + fs_post_stack)
+            Dia::Bgfx::RenderTarget*  mPostOutputTarget = nullptr; // not owned
+            bool                      mPostOutputBound = false;
+            bool                      mPostStackRegistered = false;
             PostPassRunner            mPostRunner;
             RenderPipelineReloader    mPipelineReloader;
             SceneTargetPresent        mPresent;

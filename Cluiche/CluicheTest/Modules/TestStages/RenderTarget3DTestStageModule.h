@@ -27,7 +27,7 @@ public:
 protected:
     bool AreDependenciesReady() override;
     Dia::Core::StringCRC GetStageName() const override;
-    unsigned int GetBudgetFrames() const override { return 800; }
+    unsigned int GetBudgetFrames() const override { return 1400; }
     const Dia::Core::StringCRC* GetCheckpointNames(unsigned int& outCount) const override;
     void OnStart(Dia::Automation::AutomationService* service) override;
     void OnUpdate(float deltaTime) override;

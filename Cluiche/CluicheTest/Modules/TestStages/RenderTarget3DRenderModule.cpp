@@ -7,6 +7,7 @@
 #include <DiaBgfx/Resources/RenderTarget.h>
 #include <DiaBgfx3D/Canvas3D.h>
 #include <DiaBgfx3D/RenderPipeline.h>
+#include <DiaBgfx3D/PostProcessStack.h>
 #include <DiaGraphics3D/Camera3D.h>
 #include <DiaMaths/Core/Angle.h>
 #include <DiaMaths/Vector/Vector3D.h>
@@ -118,7 +119,7 @@ RenderTarget3DRenderModule::RenderTarget3DRenderModule(const Dia::Core::StringCR
     : RenderModule(instanceId)
 {}
 
-RenderTarget3DRenderModule::~RenderTarget3DRenderModule() { delete mTarget; delete mHfTexture; }
+RenderTarget3DRenderModule::~RenderTarget3DRenderModule() { delete mTarget; delete mHfTexture; delete mPostTarget; }
 
 RenderTarget3DRenderModule::Rgba RenderTarget3DRenderModule::Pixel(const std::vector<uint8_t>& buf, int x, int y) const
 {
@@ -158,13 +159,15 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     ++mPhaseTicks;
     // Every tick (not only on completion) so the stage sees altLook / phase changes.
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
-    mResult.heightfieldScene = (mPhase == Phase::Heightfield);
-    mResult.heightfieldHorizon = (mPhase == Phase::Heightfield && mHfScene != 0);
+    mResult.heightfieldScene = (mPhase == Phase::Heightfield || mPhase == Phase::PostStack);
+    mResult.heightfieldHorizon = (mPhase == Phase::Heightfield && mHfScene != 0) || (mPhase == Phase::PostStack && PostStackHorizon());
     Publish();
     if (mPhase == Phase::Sprites)
         DrawSprites();
-    if (mPhase == Phase::Heightfield)
+    if (mPhase == Phase::Heightfield || mPhase == Phase::PostStack)
         DrawHeightfield();
+    if (mPhase == Phase::PostStack)
+        DrawPostStack();
 
     auto failCheck = [this](const char* what)
     {
@@ -493,7 +496,68 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
             mPhaseTicks = 0;
             return;
         }
-        FinishRun();
+        // Post-Process Stack scenes follow the heightfield scenes (same terrain, composited).
+        if (!BeginPostStack())
+        {
+            failCheck("post stack: GPU setup failed");
+            FinishRun();
+            return;
+        }
+        mPhase = Phase::PostStack;
+        mPhaseTicks = 0;
+        mPsScene = 0;
+        mPsStage = 0;
+        return;
+    }
+    case Phase::PostStack:
+    {
+        const PsScene scene = static_cast<PsScene>(mPsScene);
+        if (mPsStage == 0)
+        {
+            if (mPhaseTicks == 1 && !mPsCaptured)
+                ConfigurePostScene(scene);
+            if (!mPsCaptured && mPhaseTicks < kSettleTicks + 1)
+                return;
+            if (scene == PsScene::G)
+            {
+                // The plain scene is presented to the backbuffer: capture it (compared with the target read-back).
+                if (!mPsCaptured)
+                {
+                    DIA_CAPTURE("RT3D_ps_off", "post-stack-off");
+                    mPsCaptured = true;
+                    mPhaseTicks = 0;
+                    return;
+                }
+                if (mPhaseTicks < kCaptureTicks)
+                    return;
+            }
+            const size_t bytes = static_cast<size_t>(mStartW) * mStartH * 4u;
+            mReadBuf.assign(bytes, 0);
+            mPostReadBuf.assign(bytes, 0);
+            mTicket = mTarget->ReadColour(mReadBuf.data(), mReadBuf.size());
+            // Scene g has no composite output (the target is detached, so it is never submitted): only the scene is read.
+            mPostTicket = (scene == PsScene::G) ? 0u : mPostTarget->ReadColour(mPostReadBuf.data(), mPostReadBuf.size());
+            if (mTicket == 0 || (mPostTicket == 0 && scene != PsScene::G)) { failCheck("post stack: ReadColour returned 0"); FinishRun(); return; }
+            mPsStage = 1;
+            mPhaseTicks = 0;
+            return;
+        }
+        if (!mTarget->IsReadReady(mTicket) || (scene != PsScene::G && !mPostTarget->IsReadReady(mPostTicket)))
+        {
+            if (mPhaseTicks > kReadTimeout) { failCheck("post stack: read never became ready"); FinishRun(); }
+            return;
+        }
+        EvaluatePostScene(scene);
+        ++mPsScene;
+        mPsStage = 0;
+        mPsCaptured = false;
+        mPhaseTicks = 0;
+        if (mPsScene >= static_cast<unsigned>(PsScene::Count))
+        {
+            DIA_LOG_INFO("CluicheTest", "RenderTarget3D: bgfx.post_ms over %u frames: max %.4f mean %.4f (%ux%u, Debug CPU submit)",
+                mPsPostMsSamples, mPsPostMsMax, mPsPostMsSamples ? mPsPostMsSum / mPsPostMsSamples : 0.0, mStartW, mStartH);
+            FinishRun();
+        }
         return;
     }
     case Phase::Done:
@@ -1032,7 +1096,8 @@ void RenderTarget3DRenderModule::DrawHeightfield()
     mHf.SetView(HeightfieldViewForPipeline(mCanvas3D->GetRenderPipeline()));
     HeightfieldMaterial material;                 // the default flat-lit material, with a base colour that is not grey
     material.baseColour[0] = 0.9f; material.baseColour[1] = 0.55f; material.baseColour[2] = 0.2f;
-    mHfDrawn = mHf.Draw(ids, n, material, mHfScene == 1);   // scene 0 (no sky in view) keeps the clear-colour checks valid; scene 2 is the negative control
+    const bool skirt = (mPhase == Phase::PostStack) ? PostStackHorizon() : (mHfScene == 1);
+    mHfDrawn = mHf.Draw(ids, n, material, skirt);   // scene 0 (no sky in view) keeps the clear-colour checks valid; scene 2 is the negative control
 }
 
 void RenderTarget3DRenderModule::EvaluateHeightfield()
@@ -1141,13 +1206,269 @@ void RenderTarget3DRenderModule::EvaluateHorizon(bool skirtOn)
         skirtOn ? "on" : "off", mHfHorizonY, mHfSkirtEdgeY, total, clearCount, clear.r, clear.g, clear.b);
 }
 
+// ---- Post-Process Stack (Feature D) ----
+
+bool RenderTarget3DRenderModule::BeginPostStack()
+{
+    if (!mCanvas3D->InitPostProcessStack(mPostStack))
+        return false;
+    mPostTarget = new Dia::Bgfx::RenderTarget();
+    Dia::Bgfx::RenderTargetDesc desc;
+    desc.width = mStartW;
+    desc.height = mStartH;
+    if (!mPostTarget->Create(desc))
+        return false;
+    // The plain present is off: the stack's composite owns view 9 and lands in mPostTarget (readable).
+    mCanvas3D->SetPresentSceneTarget(false);
+    mCanvas3D->SetPostOutputTarget(mPostTarget);
+    // The pipeline file lists the stack ("post/stack"): SetPassEnabled(stack) is the on/off toggle (scene g).
+    static const char* const kStackJson =
+        R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],)"
+        R"("passes":[{"id":"stack","program":"post/stack"}]})";
+    if (!mCanvas3D->GetRenderPipeline().LoadFromString(kStackJson))
+        return false;
+    // AC 14: bgfx.post_ms, injected like the other gauges (the stage is the app-side registration point).
+    mPostMs = Dia::Observation::Metric::MetricRegistry::Instance().RegisterGauge(Dia::Core::StringCRC("bgfx.post_ms"));
+    mPostStack.SetMetricMs(mPostMs);
+    mPsReady = true;
+    DIA_LOG_INFO("CluicheTest", "RenderTarget3D: post stack ready (composite -> %ux%u target)", mStartW, mStartH);
+    return true;
+}
+
+void RenderTarget3DRenderModule::DrawPostStack()
+{
+    if (!mPsReady)
+        return;
+    if (!mCanvas3D->GetRenderPipeline().IsPostStackEnabled())
+        return;   // the file turned the stack off: the stage presents the plain scene instead (scene g)
+    const float aspect = static_cast<float>(mStartW) / static_cast<float>(mStartH);
+    const Dia::Graphics3D::Camera3D camera = PostStackHorizon() ? MakeHeightfieldHorizonCamera(aspect) : MakeHeightfieldSceneCamera(aspect);
+    mPostStack.Draw(camera, *mTarget, Dia::Bgfx3D::ViewportRect{ 0, 0, mStartW, mStartH }, 0.0f);
+    if (mPostMs != nullptr)
+    {
+        const double ms = mPostMs->Value();
+        mPsPostMsMax = (std::max)(mPsPostMsMax, ms);
+        mPsPostMsSum += ms;
+        ++mPsPostMsSamples;
+    }
+}
+
+namespace {
+    constexpr uint32_t kPsInk = Rgb(255, 0, 255);          // silhouette ink: not a terrain, clear or sky colour
+    constexpr uint32_t kPsHaze = Rgb(200, 220, 255);
+    constexpr uint32_t kPsSkyHorizon = Rgb(255, 200, 120), kPsSkyZenith = Rgb(40, 80, 200);
+}
+
+void RenderTarget3DRenderModule::ConfigurePostScene(PsScene s)
+{
+    using namespace Dia::Bgfx3D;
+    CompositeParams p;   // every effect off
+    switch (s)
+    {
+    case PsScene::F:
+        if (!mPostStack.AddPass(&mPsPass))
+            DIA_LOG_ERROR("CluicheTest", "RenderTarget3D: post stack AddPass failed");
+        mPsPass.calls = 0;
+        mPsPass.validCalls = 0;
+        mPsStackEnabledF = mCanvas3D->GetRenderPipeline().IsPostStackEnabled() ? 1u : 0u;
+        break;
+    case PsScene::G:
+        mPostStack.RemovePass(&mPsPass);
+        mPsPass.calls = 0;
+        mCanvas3D->GetRenderPipeline().SetPassEnabled(Dia::Core::StringCRC("stack"), false);
+        mPsStackEnabledG = mCanvas3D->GetRenderPipeline().IsPostStackEnabled() ? 1u : 0u;
+        mCanvas3D->SetPostOutputTarget(nullptr);
+        mCanvas3D->SetPresentSceneTarget(true);   // the plain present blit shows the scene
+        break;
+    case PsScene::B:
+        p.silhouette.enabled = true;
+        p.silhouette.inkColour = kPsInk;
+        p.silhouette.wobblePx = 0.0f;
+        break;
+    case PsScene::C:
+        p.sky.enabled = true;
+        p.sky.horizon = kPsSkyHorizon;
+        p.sky.zenith = kPsSkyZenith;
+        p.sky.cloudAmount = 0.0f;
+        p.sky.cloudEdgeInk = 0.0f;
+        p.silhouette.enabled = true;
+        p.silhouette.inkColour = kPsInk;
+        p.silhouette.wobblePx = 0.0f;
+        break;
+    case PsScene::D:
+        p.haze.strength = 1.0f;
+        p.haze.startDistance = 0.0f;
+        p.haze.scaleDistance = 40.0f;
+        p.haze.colour = kPsHaze;
+        break;
+    case PsScene::E:
+        p.vignette = 1.0f;
+        break;
+    default:
+        break;
+    }
+    mPostStack.SetComposite(p);
+}
+
+void RenderTarget3DRenderModule::EvaluatePostScene(PsScene s)
+{
+    using namespace Dia::Bgfx3D;
+    const int W = mStartW, H = mStartH;
+    const float w = static_cast<float>(W), h = static_cast<float>(H);
+    const Dia::Graphics3D::Camera3D cam = PostStackHorizon() ? MakeHeightfieldHorizonCamera(w / h) : MakeHeightfieldSceneCamera(w / h);
+    auto toScreen = [&](float x, float y, int& px, int& py) {
+        const HeightfieldPoint pt = DisplacedPosition(mHfHeights.data(), mHfTexW, mHfTexH, kHfTexelsPerUnit, kHfHeightScale, x, y);
+        float sx = 0.0f, sy = 0.0f;
+        ProjectToScreen(cam, pt.x, pt.y, pt.z, w, h, sx, sy);
+        px = static_cast<int>(sx + 0.5f);
+        py = static_cast<int>(sy + 0.5f);
+    };
+    auto isInk = [&](const Rgba& c) {
+        return std::abs(int(c.r) - 255) + std::abs(int(c.g)) + std::abs(int(c.b) - 255) <= 90;
+    };
+    char name[32];
+    auto both = [&](const char* tag, const char* post, const char* scene, int x, int y) {
+        std::snprintf(name, sizeof(name), "ps_%s_%s", tag, post);   AddProbeFrom(mPostReadBuf, name, x, y);
+        std::snprintf(name, sizeof(name), "ps_%s_%s", tag, scene);  AddProbeFrom(mReadBuf, name, x, y);
+    };
+
+    switch (s)
+    {
+    case PsScene::A:
+    {
+        uint32_t maxDelta = 0, samples = 0;
+        for (int y = 0; y < H; y += 12)
+            for (int x = 0; x < W; x += 12)
+            {
+                const Rgba a = Pixel(mReadBuf, x, y), b = Pixel(mPostReadBuf, x, y);
+                const uint32_t d = static_cast<uint32_t>((std::max)((std::max)(std::abs(int(a.r) - int(b.r)), std::abs(int(a.g) - int(b.g))), std::abs(int(a.b) - int(b.b))));
+                if (d > maxDelta) maxDelta = d;
+                ++samples;
+            }
+        mPsIdentitySamples = samples;
+        mPsIdentityMaxDelta = maxDelta;
+        AddProbeFrom(mPostReadBuf, "ps_a_post_centre", W / 2, H / 2);
+        AddProbeFrom(mReadBuf, "ps_a_scene_centre", W / 2, H / 2);
+        break;
+    }
+    case PsScene::B:
+    {
+        // Flat region: screen bounding box of a smooth patch well inside the field (no depth edge there).
+        int x0 = W, y0 = H, x1 = 0, y1 = 0;
+        const float cx[4] = { 5.0f, 10.0f, 5.0f, 10.0f }, cy[4] = { 6.0f, 6.0f, 12.0f, 12.0f };
+        for (int i = 0; i < 4; ++i)
+        {
+            int px, py;
+            toScreen(cx[i], cy[i], px, py);
+            x0 = (std::min)(x0, px); x1 = (std::max)(x1, px); y0 = (std::min)(y0, py); y1 = (std::max)(y1, py);
+        }
+        uint32_t flat = 0, ink = 0;
+        for (int y = y0 + 4; y < y1 - 4; y += 3)
+            for (int x = x0 + 4; x < x1 - 4; x += 3)
+            {
+                ++flat;
+                if (isInk(Pixel(mPostReadBuf, x, y))) ++ink;
+            }
+        uint32_t total = 0;
+        for (int y = 0; y < H; y += 2)
+            for (int x = 0; x < W; x += 2)
+                if (isInk(Pixel(mPostReadBuf, x, y))) ++total;
+        mPsFlatSamples = flat;
+        mPsInkFlat = ink;
+        mPsInkTotal = total;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D post B: flat box (%d,%d)-(%d,%d) samples=%u ink=%u inkTotal=%u", x0, y0, x1, y1, flat, ink, total);
+        break;
+    }
+    case PsScene::C:
+    {
+        int sx, skirtY;
+        {
+            float fx = 0.0f, fy = 0.0f;
+            ProjectToScreen(cam, kHfExtentX * 0.5f, kHfExtentY + HeightfieldParams().skirtMargin, 0.0f, w, h, fx, fy);
+            sx = static_cast<int>(fx);
+            skirtY = static_cast<int>(fy + 0.5f);
+        }
+        (void)sx;
+        both("c", "sky_top", "scene_top", W / 2, 4);
+        std::snprintf(name, sizeof(name), "ps_c_sky_low");
+        AddProbeFrom(mPostReadBuf, name, W / 2, (std::max)(8, skirtY - 12));
+        uint32_t band = 0, ink = 0;
+        for (int y = skirtY - 8; y <= skirtY + 8; ++y)
+            for (int x = W / 10; x < W * 9 / 10; x += 4)
+            {
+                ++band;
+                if (isInk(Pixel(mPostReadBuf, x, y))) ++ink;
+            }
+        mPsBandSamples = band;
+        mPsInkBand = ink;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D post C: skirtEdgeY=%d band samples=%u ink=%u", skirtY, band, ink);
+        break;
+    }
+    case PsScene::D:
+    {
+        const float ys[3] = { 15.0f, 9.0f, 3.0f };
+        const char* const tags[3] = { "near", "mid", "far" };
+        for (int i = 0; i < 3; ++i)
+        {
+            int px, py;
+            toScreen(18.0f, ys[i], px, py);
+            std::snprintf(name, sizeof(name), "ps_d_%s", tags[i]);       AddProbeFrom(mPostReadBuf, name, px, py);
+            std::snprintf(name, sizeof(name), "ps_d_scene_%s", tags[i]); AddProbeFrom(mReadBuf, name, px, py);
+        }
+        break;
+    }
+    case PsScene::E:
+        both("e", "corner", "scene_corner", 8, 8);
+        both("e", "centre", "scene_centre", W / 2, H / 2);
+        break;
+    case PsScene::F:
+    {
+        uint32_t maxDelta = 0, samples = 0;
+        for (int y = 0; y < H; y += 12)
+            for (int x = 0; x < W; x += 12)
+            {
+                const Rgba a = Pixel(mReadBuf, x, y), b = Pixel(mPostReadBuf, x, y);
+                const uint32_t d = static_cast<uint32_t>((std::max)((std::max)(std::abs(int(a.r) - int(b.r)), std::abs(int(a.g) - int(b.g))), std::abs(int(a.b) - int(b.b))));
+                if (d > maxDelta) maxDelta = d;
+                ++samples;
+            }
+        mPsIdentityFSamples = samples;
+        mPsIdentityFMaxDelta = maxDelta;
+        mPsPassCallsF = mPsPass.calls;
+        mPsPassValidF = mPsPass.validCalls;
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D post F: pass calls=%u valid=%u identity maxDelta=%u stackEnabled=%u", mPsPassCallsF, mPsPassValidF, maxDelta, mPsStackEnabledF);
+        break;
+    }
+    case PsScene::G:
+    {
+        mPsPassCallsG = mPsPass.calls;
+        const int xs[6] = { W / 8, W / 4, W / 2, W * 3 / 4, W / 2, W * 7 / 8 };
+        const int ys[6] = { H * 3 / 4, H / 2, H * 3 / 4, H * 3 / 4, H * 7 / 8, H / 2 };
+        for (int i = 0; i < 6; ++i)
+        {
+            std::snprintf(name, sizeof(name), "ps_g_off_%d", i);
+            AddProbeFrom(mReadBuf, name, xs[i], ys[i]);
+        }
+        DIA_LOG_INFO("CluicheTest", "RenderTarget3D post G: pass calls=%u stackEnabled=%u", mPsPassCallsG, mPsStackEnabledG);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 void RenderTarget3DRenderModule::AddProbe(const char* name, int x, int y)
+{
+    AddProbeFrom(mReadBuf, name, x, y);
+}
+
+void RenderTarget3DRenderModule::AddProbeFrom(const std::vector<uint8_t>& buf, const char* name, int x, int y)
 {
     SprProbe p = {};
     std::snprintf(p.name, sizeof(p.name), "%s", name);
     p.x = x;
     p.y = y;
-    p.c = Pixel(mReadBuf, x, y);
+    p.c = Pixel(buf, x, y);
     mProbes.push_back(p);
     DIA_LOG_INFO("CluicheTest", "RenderTarget3D sprite probe %s (%d,%d) = (%u,%u,%u)", p.name, x, y, p.c.r, p.c.g, p.c.b);
 }
@@ -1180,10 +1501,17 @@ void RenderTarget3DRenderModule::WriteProbes() const
     fprintf(f, "\n  },\n  \"heightfield\": {\"chunks\": %u, \"drawn\": %u, \"interior_points\": %u, \"interior_clear\": %u, "
                "\"border_pairs\": %u, \"border_clear\": %u, \"border_max_diff\": %u, \"interior_pairs\": %u, \"interior_max_diff\": %u, "
                "\"horizon_y\": %d, \"skirt_edge_y\": %d, \"horizon_on_probes\": %u, \"horizon_on_clear\": %u, "
-               "\"horizon_off_probes\": %u, \"horizon_off_clear\": %u}\n}\n",
+               "\"horizon_off_probes\": %u, \"horizon_off_clear\": %u},\n"
+               "  \"post\": {\"a_samples\": %u, \"a_max_delta\": %u, \"b_flat_samples\": %u, \"b_ink_flat\": %u, \"b_ink_total\": %u, "
+               "\"c_band_samples\": %u, \"c_ink_band\": %u, "
+               "\"f_identity_samples\": %u, \"f_identity_max_delta\": %u, \"f_pass_calls\": %u, \"f_pass_valid\": %u, \"f_stack_enabled\": %u, "
+               "\"g_pass_calls\": %u, \"g_stack_enabled\": %u, \"post_ms_samples\": %u, \"post_ms_max\": %.4f, \"post_ms_mean\": %.4f}\n}\n",
         mHfChunks, mHfDrawn, mHfInteriorPoints, mHfInteriorClear, mHfBorderPairs, mHfBorderClear, mHfBorderMaxDiff,
         mHfInteriorPairs, mHfInteriorMaxDiff, mHfHorizonY, mHfSkirtEdgeY, mHfHorizonProbes[0], mHfHorizonClear[0],
-        mHfHorizonProbes[1], mHfHorizonClear[1]);
+        mHfHorizonProbes[1], mHfHorizonClear[1],
+        mPsIdentitySamples, mPsIdentityMaxDelta, mPsFlatSamples, mPsInkFlat, mPsInkTotal, mPsBandSamples, mPsInkBand,
+        mPsIdentityFSamples, mPsIdentityFMaxDelta, mPsPassCallsF, mPsPassValidF, mPsStackEnabledF,
+        mPsPassCallsG, mPsStackEnabledG, mPsPostMsSamples, mPsPostMsMax, mPsPostMsSamples ? mPsPostMsSum / mPsPostMsSamples : 0.0);
     fclose(f);
 }
 
@@ -1191,6 +1519,17 @@ void RenderTarget3DRenderModule::Teardown()
 {
     mSpritesReady = false;
     mHfReady = false;
+    mPsReady = false;
+    mPostStack.RemovePass(&mPsPass);
+    mPostStack.Shutdown();
+    if (mCanvas3D)
+        mCanvas3D->SetPostOutputTarget(nullptr);   // unbinds view 9 before the target goes
+    if (mPostTarget)
+    {
+        mPostTarget->Destroy();
+        delete mPostTarget;
+        mPostTarget = nullptr;
+    }
     mHf.Shutdown();
     delete mHfTexture;
     mHfTexture = nullptr;

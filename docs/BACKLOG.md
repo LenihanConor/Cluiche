@@ -98,7 +98,7 @@ Research and decisions: [worldsim_data_driven/summary.md](research/worldsim_data
 
 ### Map-rendering stack: Dia and Draoi pieces (Approved 2026-11-24; DiaBgfx3D Feature E 2026-11-25)
 
-Every feature below is Approved (DiaBgfx3D Feature E signed off 2026-11-25, with its 2026-11-24 picking amendment) and its AD-001 is signed off (2026-11-23/24; the `CellFieldRegistry` CPU tap, DiaCLI `map_props` handler and `resvg` check 2026-12-07). Build order is in the map-rendering stack sequencing note above. None is built. The cleanest first picks: DiaToonShading Feature 1 tasks 1-3 and 5 (no GPU dependency), DiaCellFieldBake 1 then 3, DiaBgfx3D A (starts with a depth and headless spike that also unblocks the DiaToonShading golden harness).
+Every feature below is Approved (DiaBgfx3D Feature E signed off 2026-11-25, with its 2026-11-24 picking amendment) and its AD-001 is signed off (2026-11-23/24; the `CellFieldRegistry` CPU tap, DiaCLI `map_props` handler and `resvg` check 2026-12-07). Build order is in the map-rendering stack sequencing note above. DiaBgfx3D A-F are built (all plans Done, E2E-proven 2026-12-09; G Instanced Meshes has no plan yet); the other pieces are not. The cleanest first picks: DiaToonShading Feature 1 tasks 1-3 and 5 (no GPU dependency), DiaCellFieldBake 1 then 3, DiaBgfx3D A (starts with a depth and headless spike that also unblocks the DiaToonShading golden harness).
 
 | Project | Item | Spec | Status and what is left |
 |---------|------|------|-------------------------|

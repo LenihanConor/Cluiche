@@ -14,6 +14,7 @@
 #include "DiaBgfx3D/RenderPipeline.h"
 #include "DiaBgfx3D/SpriteInstanceRenderer.h"
 #include "DiaBgfx3D/HeightfieldMesh.h"
+#include "DiaBgfx3D/PostProcessStack.h"
 
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaMesh3D/Mesh3DAssetHandler.h>
@@ -78,6 +79,7 @@ namespace Dia
             mDebug3DProgram          = nullptr;
             mPresentProgram          = nullptr;
             mPostCompositeProgram    = nullptr;
+            mPostStackProgram        = nullptr;
 
             delete mMeshGpuCache;
             delete mMaterialRegistry;
@@ -97,6 +99,8 @@ namespace Dia
             delete mDebug3DProgram; mDebug3DProgram = nullptr;
             delete mPresentProgram; mPresentProgram = nullptr;
             delete mPostCompositeProgram; mPostCompositeProgram = nullptr;
+            delete mPostStackProgram; mPostStackProgram = nullptr;
+            mPostStackRegistered = false;
 
             if (mMeshGpuCache)
                 mMeshGpuCache->DestroyAll();
@@ -180,7 +184,9 @@ namespace Dia
         void Canvas3D::SubmitScenePresent(Dia::Bgfx::RenderTarget* effectiveTarget, uint16_t w, uint16_t h)
         {
             const bool present = ShouldPresentSceneTarget(effectiveTarget != nullptr, mPresentSceneTarget, mPresent.IsInitialised());
-            const ViewOrder order = mRenderPipeline.BuildViewOrder(present, HasCellFieldRenderer());
+            // A registered post stack draws its composite on view 9, which must keep the "present" place
+            // (before the entity / UI views) even when the plain present blit is off.
+            const ViewOrder order = mRenderPipeline.BuildViewOrder(present || mPostStackRegistered, HasCellFieldRenderer());
             if (IsCompleteViewOrder(order))
                 bgfx::setViewOrder(kViewOrderStart, static_cast<uint16_t>(kViewOrderCount), order.ids);
             else if (!mWarnedIncompleteViewOrder)
@@ -206,7 +212,57 @@ namespace Dia
                 }
                 bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
                 mPresent.Submit(kScenePresentViewId, presentTexture, w, h);
+                mPostOutputBound = false;
             }
+            else if (mPostOutputTarget && mPostOutputTarget->FramebufferIdx() != UINT16_MAX)
+            {
+                // The stack's composite lands in the application's output target; follow the canvas size.
+                SceneTargetRouting::SyncSize(mPostOutputTarget, w, h);
+                bgfx::FrameBufferHandle fb;
+                fb.idx = mPostOutputTarget->FramebufferIdx();
+                bgfx::setViewFrameBuffer(kScenePresentViewId, fb);
+                mPostOutputBound = true;
+            }
+            else if (mPostOutputBound)
+            {
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPostOutputBound = false;
+            }
+        }
+
+        void Canvas3D::SetPostOutputTarget(Dia::Bgfx::RenderTarget* target)
+        {
+            if (target == nullptr && mPostOutputBound)
+            {
+                // Unbind now: the caller may destroy the target right after this returns.
+                bgfx::setViewFrameBuffer(kScenePresentViewId, BGFX_INVALID_HANDLE);
+                mPostOutputBound = false;
+            }
+            mPostOutputTarget = target;
+        }
+
+        bool Canvas3D::InitPostProcessStack(PostProcessStack& stack)
+        {
+            if (!IsInitialised())
+            {
+                DIA_LOG_ERROR("BGFX", "Canvas3D::InitPostProcessStack: canvas is not initialised");
+                return false;
+            }
+            if (!mPostStackProgram)
+            {
+                mPostStackProgram = new Dia::Bgfx::ShaderProgram();
+                if (!mPostStackProgram->LoadFromPath(GetShaderRoot(), BackendDirName(), "3d/vs_post_composite.bin", "3d/fs_post_stack.bin"))
+                {
+                    DIA_LOG_ERROR("BGFX", "Canvas3D::InitPostProcessStack: failed to load the post stack composite shader");
+                    delete mPostStackProgram;
+                    mPostStackProgram = nullptr;
+                    return false;
+                }
+            }
+            if (!stack.Init(mPostStackProgram))
+                return false;
+            mPostStackRegistered = true;
+            return true;
         }
 
         void Canvas3D::SetSceneTarget(Dia::Bgfx::RenderTarget* target)
@@ -219,6 +275,8 @@ namespace Dia
         {
             if (mSceneTarget != nullptr)
                 mSceneTarget->OnFrameSubmitted(frameNumber);
+            if (mPostOutputTarget != nullptr)
+                mPostOutputTarget->OnFrameSubmitted(frameNumber);
         }
 
         Dia::Bgfx::RenderTarget* Canvas3D::GetSceneTarget() const

@@ -7,6 +7,7 @@
 #include <DiaGraphics/Interface/ICanvas.h>
 #include "Modules/TestStages/RenderTarget3DResult.h"
 #include <DiaBgfx3D/HeightfieldMesh.h>
+#include <DiaBgfx3D/PostProcessStack.h>
 #include <DiaBgfx3D/SpriteAtlas.h>
 #include <DiaBgfx3D/SpriteInstanceRenderer.h>
 #include <cstdint>
@@ -44,7 +45,7 @@ private:
     enum class Phase : uint32_t
     {
         WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
-        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, Done
+        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, PostStack, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };
@@ -60,6 +61,30 @@ private:
     void   EvaluateSpriteScene(SprScene s);
     void   DrawSprites();
     void   AddProbe(const char* name, int x, int y);
+    void   AddProbeFrom(const std::vector<uint8_t>& buf, const char* name, int x, int y);
+
+    // Post-Process Stack (Feature D) as the first real consumer: the heightfield scene is composited by
+    // PostProcessStack::Draw into a second render target (Canvas3D::SetPostOutputTarget, view 9) which is
+    // read back next to the plain scene target. Scenes: a identity, b silhouettes, c sky + silhouettes
+    // (horizon camera), d haze, e vignette.
+    // f: a code-side IPostPass after the composite (the pipeline file lists post/stack, enabled), g: the file's
+    // post/stack pass disabled -> the stage skips the stack and presents the plain scene.
+    enum class PsScene : unsigned { A, B, C, D, E, F, G, Count };
+    struct PostProbePass : Dia::Bgfx3D::IPostPass
+    {
+        void Draw(const Dia::Bgfx3D::PostInputs& in) override
+        {
+            ++calls;
+            if (in.viewId == Dia::Bgfx3D::kPostCompositeViewId && in.colourTextureIdx != UINT16_MAX && in.depthTextureIdx != UINT16_MAX && in.camera != nullptr)
+                ++validCalls;
+        }
+        uint32_t calls = 0, validCalls = 0;
+    };
+    bool   BeginPostStack();
+    void   DrawPostStack();
+    void   ConfigurePostScene(PsScene s);
+    void   EvaluatePostScene(PsScene s);
+    bool   PostStackHorizon() const { return mPsScene == static_cast<unsigned>(PsScene::C); }
 
     // Heightfield Mesh (Feature E task 2): a procedural height texture, 3 x 3 chunks, default flat-lit material.
     bool   BeginHeightfield();
@@ -124,6 +149,22 @@ private:
     uint32_t mHfChunks = 0, mHfDrawn = 0, mHfInteriorPoints = 0, mHfInteriorClear = 0;
     uint32_t mHfHorizonProbes[2] = {}, mHfHorizonClear[2] = {};   // [0] skirt on, [1] skirt off: probed pixels below the skirt edge / of them clear
     uint32_t mHfBorderPairs = 0, mHfBorderClear = 0, mHfBorderMaxDiff = 0, mHfInteriorPairs = 0, mHfInteriorMaxDiff = 0;
+    Dia::Bgfx3D::PostProcessStack       mPostStack;
+    Dia::Bgfx::RenderTarget*            mPostTarget = nullptr;  // owned: where the composite (view 9) lands
+    std::vector<uint8_t>                mPostReadBuf;           // read-back of mPostTarget (mReadBuf holds the plain scene)
+    uint32_t                            mPostTicket = 0;
+    bool                                mPsReady = false;
+    unsigned                            mPsScene = 0;
+    PostProbePass                       mPsPass;
+    Dia::Observation::Metric::Gauge*    mPostMs = nullptr;     // bgfx.post_ms (registry-owned)
+    bool                                mPsCaptured = false;
+    uint32_t mPsPassCallsF = 0, mPsPassValidF = 0, mPsIdentityFSamples = 0, mPsIdentityFMaxDelta = 0xFFFFFFFFu;
+    uint32_t mPsPassCallsG = 0, mPsStackEnabledF = 0, mPsStackEnabledG = 1, mPsPostMsSamples = 0;
+    double   mPsPostMsMax = 0.0, mPsPostMsSum = 0.0;
+    unsigned                            mPsStage = 0;           // 0 = configure + settle, 1 = wait for both reads
+    uint32_t mPsIdentitySamples = 0, mPsIdentityMaxDelta = 0xFFFFFFFFu;
+    uint32_t mPsFlatSamples = 0, mPsInkFlat = 0xFFFFFFFFu, mPsInkTotal = 0;
+    uint32_t mPsBandSamples = 0, mPsInkBand = 0;
     RenderTarget3DResult            mResult;
 };
 

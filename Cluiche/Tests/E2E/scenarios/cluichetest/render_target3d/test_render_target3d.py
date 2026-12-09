@@ -48,7 +48,7 @@ _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
          "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
          "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
-         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf", "RT3D_hf_horizon", "RT3D_hf_horizon_off")
+         "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf", "RT3D_hf_horizon", "RT3D_hf_horizon_off", "RT3D_ps_off")
 _GOLDEN_TAG = "RenderTarget3D_golden"
 _CROP = (400, 300)
 _MAGENTA = (255, 0, 255)
@@ -430,3 +430,103 @@ def test_heightfield_horizon_captures_exist_and_differ(dia_client, request):
                     if not _close(_px(on, (x, y)), _px(off, (x, y)), 8))
     assert differing > 300, differing
     assert _close(_px(off, (off.width // 2, 4)), sky, 8)           # sky is the clear colour in both
+
+
+# ---- Feature D (Post-Process Stack): composite of the heightfield scene, read back from the stack's output target ----
+# Constants the stage holds too (RenderTarget3DRenderModule.cpp, kPs*): haze colour, ink colour, sky colours.
+_PS_HAZE = (200, 220, 255)
+_PS_INK = (255, 0, 255)
+
+
+def _post(probes):
+    assert "post" in probes, "post-stack numbers missing (the PostStack phase did not run?)"
+    return probes["post"]
+
+
+def _dist(a, b):
+    return sum(abs(int(p) - int(q)) for p, q in zip(a, b))
+
+
+def test_post_stack_all_effects_off_is_identity(dia_client, request):
+    """Feature D AC1: every effect off -> the composite equals the plain scene at every sampled pixel."""
+    ps = _post(_setup(dia_client, request))
+    assert ps["a_samples"] >= 500, ps
+    assert ps["a_max_delta"] <= 2, ps
+    assert not _close(_sp(_setup(dia_client, request), "ps_a_post_centre"), (0, 0, 0), 4)
+
+
+def test_post_stack_silhouettes_ink_edges_but_not_flat_terrain(dia_client, request):
+    """Feature D silhouettes: no ink pixel inside a smooth terrain region; ink is drawn along the field outline."""
+    ps = _post(_setup(dia_client, request))
+    assert ps["b_flat_samples"] >= 400, ps
+    assert ps["b_ink_flat"] == 0, ps
+    assert ps["b_ink_total"] >= 150, ps      # positive control: the outline exists, so the flat-region check can fail
+
+
+def test_post_stack_sky_gradient_and_horizon_ridge_outlined(dia_client, request):
+    """Feature D sky + silhouettes: horizon camera -> sky pixels get the gradient (not the clear colour) and the
+    far edge of the field/skirt is outlined with ink."""
+    p = _setup(dia_client, request)
+    ps = _post(p)
+    scene_top, sky_top, sky_low = _sp(p, "ps_c_scene_top"), _sp(p, "ps_c_sky_top"), _sp(p, "ps_c_sky_low")
+    assert _dist(sky_top, scene_top) > 40, (sky_top, scene_top)       # the clear colour was replaced
+    assert _dist(sky_top, sky_low) > 20, (sky_top, sky_low)           # a gradient, not one flat colour
+    assert ps["c_band_samples"] >= 200, ps
+    assert ps["c_ink_band"] >= 100, ps                                # ink along the horizon edge, near side
+
+
+def test_post_stack_haze_fades_towards_haze_colour_with_distance(dia_client, request):
+    """Feature D haze: the share of the haze colour mixed in grows monotonically near -> mid -> far."""
+    p = _setup(dia_client, request)
+    k = []
+    for tag in ("near", "mid", "far"):
+        scene, post = _sp(p, f"ps_d_scene_{tag}"), _sp(p, f"ps_d_{tag}")
+        k.append(1.0 - _dist(post, _PS_HAZE) / max(1, _dist(scene, _PS_HAZE)))   # 0 = unhazed, 1 = fully haze colour
+    assert k[0] > 0.15, k                       # haze reaches the near terrain at all
+    assert k[0] + 0.01 < k[1] < k[2] - 0.01, k
+
+
+def test_post_stack_vignette_darkens_corner_not_centre(dia_client, request):
+    """Feature D vignette: the corner is darker than the scene there; the centre is unchanged."""
+    p = _setup(dia_client, request)
+    corner, scene_corner = _sp(p, "ps_e_corner"), _sp(p, "ps_e_scene_corner")
+    centre, scene_centre = _sp(p, "ps_e_centre"), _sp(p, "ps_e_scene_centre")
+    assert sum(corner) + 20 < sum(scene_corner), (corner, scene_corner)
+    assert sum(corner) < sum(centre), (corner, centre)
+    assert _close(centre, scene_centre, 6), (centre, scene_centre)
+
+
+def test_post_stack_code_pass_runs_after_composite_and_keeps_identity(dia_client, request):
+    """Feature D AC12 on the real frame path: the pipeline file lists post/stack (enabled), an IPostPass registered
+    after the composite is called every frame with the composite's colour, the scene depth and the composite view,
+    and the stack with a pass registered (intermediate target path) still equals the scene with every effect off."""
+    ps = _post(_setup(dia_client, request))
+    assert ps["f_stack_enabled"] == 1, ps
+    assert ps["f_pass_calls"] >= 15, ps
+    assert ps["f_pass_valid"] == ps["f_pass_calls"], ps
+    assert ps["f_identity_samples"] >= 500, ps
+    assert ps["f_identity_max_delta"] <= 2, ps
+
+
+def test_post_stack_disabled_in_pipeline_file_presents_the_plain_scene(dia_client, request):
+    """SetPassEnabled(stack, false): IsPostStackEnabled is false, the stage skips the stack (the pass is no longer
+    called) and the backbuffer capture shows the scene colours the target holds."""
+    p = _setup(dia_client, request)
+    ps = _post(p)
+    assert ps["g_stack_enabled"] == 0, ps
+    assert ps["g_pass_calls"] == 0, ps
+    img = _img(request, "RT3D_ps_off")
+    checked = 0
+    for name, v in p["sprite_probes"].items():
+        if name.startswith("ps_g_off_"):
+            assert _close(_px(img, v[:2]), tuple(v[2:5]), 4), (name, _px(img, v[:2]), v)
+            checked += 1
+    assert checked == 6, checked
+
+
+def test_post_stack_reports_bgfx_post_ms(dia_client, request):
+    """AC14: the stack's CPU submit time reaches the bgfx.post_ms gauge (stage-registered) over every composited frame."""
+    ps = _post(_setup(dia_client, request))
+    assert ps["post_ms_samples"] >= 50, ps
+    assert ps["post_ms_max"] > 0.0, ps
+    assert ps["post_ms_mean"] > 0.0, ps
