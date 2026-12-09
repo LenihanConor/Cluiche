@@ -3,7 +3,10 @@
 Verifies by data (cow.worldstep.status, cow.weather.info), not pixels. The stage starts paused, so the scenario sets the
 Fastest tier through the GameSpeed debug domain and watches the real tick drive weekly weather steps.
 """
+import glob
 import json
+import math
+import os
 import time
 
 from client import AutomationError
