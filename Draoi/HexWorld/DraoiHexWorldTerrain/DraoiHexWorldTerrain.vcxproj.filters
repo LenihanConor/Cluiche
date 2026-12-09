@@ -106,6 +106,8 @@
     <ClInclude Include="Testing\WorldJsonTestWorlds.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="TerrainFieldOffer.h" />
+    <ClInclude Include="TerrainOverlays.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -151,6 +153,8 @@
     <ClCompile Include="TerrainFieldContribution.cpp">
       <Filter>TerrainFieldContribution</Filter>
     </ClCompile>
+    <ClCompile Include="TerrainFieldOffer.cpp" />
+    <ClCompile Include="TerrainOverlays.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldterrain.architecture.module.md">

@@ -132,6 +132,8 @@
     <ClInclude Include="Testing\BiomeTestGrids.h" />
     <ClInclude Include="Testing\TerrainSliderDriver.h" />
     <ClInclude Include="Testing\WorldJsonTestWorlds.h" />
+    <ClInclude Include="TerrainFieldOffer.h" />
+    <ClInclude Include="TerrainOverlays.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -175,6 +177,8 @@
     <ClCompile Include="WorldOverlayGeometry.cpp" />
     <ClCompile Include="WorldShapePreset.cpp" />
     <ClCompile Include="TerrainFieldContribution.cpp" />
+    <ClCompile Include="TerrainFieldOffer.cpp" />
+    <ClCompile Include="TerrainOverlays.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldterrain.architecture.module.md" />

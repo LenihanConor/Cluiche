@@ -249,6 +249,8 @@
     <ClCompile Include="TestHexWorldViewConfig.cpp" />
     <ClCompile Include="TestWorldCameraController.cpp" />
     <ClCompile Include="TestHexWorldView.cpp" />
+    <ClCompile Include="TestTerrainFieldOffer.cpp" />
+    <ClCompile Include="TestTerrainOverlay.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

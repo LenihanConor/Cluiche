@@ -29,6 +29,9 @@ public_api:
     - DraoiHexWorldTerrain/WorldGenSession.h
     - DraoiHexWorldTerrain/WorldJson.h
     - DraoiHexWorldTerrain/WorldOverlayGeometry.h
+    - DraoiHexWorldTerrain/WorldLayerSource.h
+    - DraoiHexWorldTerrain/TerrainFieldOffer.h
+    - DraoiHexWorldTerrain/TerrainOverlays.h
   namespaces:
     - Draoi::HexWorld::
   entry_points: []
@@ -42,6 +45,10 @@ non_responsibilities:
 # DraoiHexWorldTerrain
 
 Draoi package for the hex world terrain generator. Static library, depends on Dia and DraoiHexWorld. Source moved in from CoW/Shared/WorldGeneration under @docs/specs/features/draoi/extract-hexworld-terrain.md.
+
+## View seams
+
+`TerrainFieldOffer` implements `IHexWorldFieldOffer` over a `WorldGenSession` (WorldLayerSource layers plus extra-strata layers, same ids, groups and order as the CoW view host; always ready). `TerrainRiversOverlay`, `TerrainNeighboursOverlay`, `TerrainRegionEdgesOverlay` (palette injected by the caller) and `TerrainMarkerOverlay` (from the guarantee spec) implement `IHexWorldOverlay` over the view's `SharedWorldHexGrid`. Depends on DraoiHexWorld seams only, never on DraoiHexWorldView.
 
 ## WorldGenSession path and document seams
 
