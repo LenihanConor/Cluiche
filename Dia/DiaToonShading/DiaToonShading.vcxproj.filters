@@ -20,6 +20,9 @@
     <ClInclude Include="Testing\ParamsReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\ToonGoldenHarness.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
