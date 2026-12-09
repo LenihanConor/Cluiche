@@ -88,6 +88,10 @@
     <ClInclude Include="CellSelector.h" />
     <ClInclude Include="HexWorldSaveCodec.h" />
     <ClInclude Include="BiomeFieldContribution.h" />
+    <ClInclude Include="IHexWorldFieldOffer.h" />
+    <ClInclude Include="IHexWorldOverlay.h" />
+    <ClInclude Include="Testing/FakeHexWorldFieldOffer.h" />
+    <ClInclude Include="Testing/FakeHexWorldOverlay.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeRegistry.cpp" />
