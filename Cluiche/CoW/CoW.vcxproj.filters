@@ -412,6 +412,12 @@
     <ClCompile Include="Modules\WorldGen\WorldGenTerrainBaker.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\WorldGen\WorldGenTerrainSignal.cpp">
+      <Filter>Modules\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\HexWorldAssetBundle\ParticipantProviders.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
     <ClCompile Include="Modules\WorldGen\TerrainParticipant.cpp">
       <Filter>Modules\WorldGen</Filter>
     </ClCompile>
@@ -905,6 +911,12 @@
     </ClInclude>
     <ClInclude Include="Modules\WorldGen\WorldGenTerrainBaker.h">
       <Filter>Modules\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\WorldGen\WorldGenTerrainSignal.h">
+      <Filter>Modules\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\HexWorldAssetBundle\ParticipantProviders.h">
+      <Filter>HexWorldAssetBundle</Filter>
     </ClInclude>
     <ClInclude Include="Modules\HexWorldAssetBundle\IWorldValidatedReceiver.h">
       <Filter>CoW</Filter>

@@ -71,6 +71,12 @@ def test_weather_is_applied_to_the_terrain(dia_client):
     try:
         gen = _poll(c, lambda: c.send_command("cow.worldgen.status"), lambda s: s.get("state") in ("Complete", "Failed"), "world generation")
         assert gen["state"] == "Complete", gen
+        # The stage's world is its configured bundle (coast_range), not a generated fallback.
+        # cow.world.status reports a finished load as loadState "idle" with the loaded bundle id.
+        world = _poll(c, lambda: c.send_command("cow.world.status"),
+                      lambda s: s.get("loadState") in ("failed", "partial")
+                      or (s.get("loadState") == "idle" and s.get("bundle") not in (None, "none")), "bundle load")
+        assert world["loadState"] == "idle" and world["bundle"] == "coast_range", world
         _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s.get("ready") is True, "weather stage ready")
 
         a = _export_state(c, "e2e_weather_a")

@@ -88,6 +88,23 @@ bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::strin
     return true;
 }
 
+void BundleLoader::Cancel(const std::string& why)
+{
+    if (!IsLoading()) return;
+    uint32_t step = 1;
+    switch (mState)
+    {
+    case BundleLoadState::Prepare:         step = 1; break;
+    case BundleLoadState::Snapshot:        step = 2; break;
+    case BundleLoadState::ApplyParameters: step = 3; break;
+    case BundleLoadState::Terrain:         step = 4; break;
+    case BundleLoadState::Ready:           step = 5; break;
+    case BundleLoadState::StartState:      step = 6; break;
+    default: break;
+    }
+    Fail(step, why, 0);   // restore count 0: the participants are not called again
+}
+
 bool BundleLoader::IsParameter(const HandOutEntry& e) const
 {
     return e.kind == mSeams.kinds.weather || e.kind == mSeams.kinds.ecology || e.kind == mSeams.kinds.hydro;
@@ -257,6 +274,7 @@ void BundleLoader::StepTerrain()
     DIA_TRACE_ZONE("BundleLoader::StepTerrain", Dia::Observation::Trace::Category::kNone);
     if (!mTerrainApplied)
     {
+        if (mSeams.terrain) mSeams.terrain->Arm();
         for (const HandOutEntry& e : mPlan.entries)
         {
             if (e.kind != mSeams.kinds.terrain) continue;

@@ -29,6 +29,9 @@ class ITerrainLoadSignal
 public:
     enum class Result { Pending, Complete, Failed };
     virtual ~ITerrainLoadSignal() = default;
+    // Called once per load, just before the terrain participant applies the bundle's terrain: the signal records
+    // what "before the request" looks like, so an older world never completes the step.
+    virtual void Arm() {}
     virtual Result Poll() = 0;
     virtual uint32_t WorldRevision() const = 0;
 };
@@ -75,6 +78,9 @@ public:
     // Synthetic terrain-only load of a baked world: the terrain and ready steps with the parameters as they are now
     // (no pack, no start state). On success the loaded bundle id becomes empty. Same refusal as RequestLoad.
     bool RequestTerrainOnlyLoad(const std::string& bakedId, std::string& error);
+    // Ends an in-flight load as Failed (Error log, WorldBundleFailed for the current step) WITHOUT restoring the snapshot:
+    // used when the participants are going away (stage change), so they must not be called again. No-op when idle.
+    void Cancel(const std::string& why);
     void Update();
 
     BundleLoadState State() const { return mState; }

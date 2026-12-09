@@ -23,6 +23,8 @@
 namespace CoW {
 
 class WorldGenTerrainBaker;   // full definition: Modules/WorldGen/WorldGenTerrainBaker.h
+class WorldGenTerrainSignal;  // full definition: Modules/WorldGen/WorldGenTerrainSignal.h
+class WorldGenerationModule;
 
 class HexWorldAssetBundleModule : public Dia::ApplicationFlow::SimModule, public IWorldValidatedReceiver
 {
@@ -55,7 +57,7 @@ public:
     // returns false with the reason in `error` for a missing source, an unknown or hand-authored record.
     bool SetWorldValidated(const std::string& relPath, bool ok, std::string* error = nullptr) override;
     // World Generation's bake seam (F6). Until one is set, terrain.bake fails with "no accepted world".
-    // DoStart installs the WorldGenTerrainBaker when a WorldGenerationModule is active; DoStop clears it.
+    // Installed whenever a WorldGenerationModule is active in the current stage (checked every update); cleared otherwise.
     void SetTerrainBaker(ITerrainBaker* baker) { mBaker.target = baker; }
     // The seam the savers bake through (forwards to the installed baker, or fails with "World Generation is not available").
     ITerrainBaker& TerrainBaker() { return mBaker; }
@@ -66,10 +68,16 @@ public:
     void NotifyTerrainEdited() { mTerrainState.MarkEdited(); }
 
 private:
+    // Re-resolves the participants and World Generation (baker + terrain signal) when the active modules changed:
+    // this module runs in every stage, its participants' modules start and stop with their stages. A load past
+    // Prepare is cancelled when they change under it.
+    void SyncParticipants();
+    Dia::ApplicationFlow::Module* FindActiveModule(const Dia::Core::StringCRC& id) const;
+
     BundleModuleConfig mConfig;
     ParticipantWiring mWiring;
 
-    // Owned in DoStart, released in DoStop. Terrain seams stay null-object until the terrain participant (F6) lands.
+    // Owned in DoStart, released in DoStop.
     LocatorBundleFileSource mFiles;
     RealSessionFiles mSessionFiles;
     std::unique_ptr<ITerrainLoadSignal> mTerrainSignal;
@@ -86,7 +94,10 @@ private:
         }
     };
     ForwardingBaker mBaker;
-    std::unique_ptr<WorldGenTerrainBaker> mWorldGenBaker;   // owned in DoStart when World Generation is active
+    std::unique_ptr<WorldGenTerrainBaker> mWorldGenBaker;   // owned while World Generation is active
+    WorldGenerationModule* mWorldGen = nullptr;              // the active one the baker and signal point at; not owned
+    WorldGenTerrainSignal* mWorldGenSignal = nullptr;        // the object mTerrainSignal owns
+    bool mWiringLogged = false;                              // a first wiring pass ran since DoStart
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
     std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;

@@ -14,6 +14,8 @@ namespace Draoi::HexWorld::AssetBundle
         // False for null or a kind already registered (the first registration stays).
         bool Register(IWorldAssetParticipant* participant);
         IWorldAssetParticipant* Find(Dia::Core::StringCRC kind) const;
+        // Forgets every participant (the owner re-registers when the set of participants changes).
+        void Clear() { mParticipants.clear(); }
 
     private:
         std::vector<IWorldAssetParticipant*> mParticipants;

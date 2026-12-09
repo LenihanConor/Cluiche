@@ -1,5 +1,7 @@
 #include "Modules/WorldGen/WorldGenTerrainBaker.h"   // first: RandomStream.h must precede windows.h (min/max macros)
 #include "Modules/HexWorldAssetBundle/HexWorldAssetBundleModule.h"
+#include "Modules/WorldGen/WorldGenTerrainSignal.h"
+#include "Modules/HexWorldAssetBundle/ParticipantProviders.h"
 
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
@@ -7,6 +9,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Trace/DiaTrace.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 
 #include <Modules/HexWorldAssetBundle/WorldValidatedFlag.h>
 
@@ -17,14 +20,6 @@ namespace CoW {
 const Dia::Core::StringCRC HexWorldAssetBundleModule::kTypeId("HexWorldAssetBundleModule");
 
 namespace {
-
-// Until the terrain participant exists nothing can finish a terrain step, so a terrain load fails fast.
-class NoTerrainSignal : public ITerrainLoadSignal
-{
-public:
-    Result Poll() override { return Result::Failed; }
-    uint32_t WorldRevision() const override { return 0; }
-};
 
 double NowSeconds()
 {
@@ -64,40 +59,16 @@ void HexWorldAssetBundleModule::OnConfigure(const char* configJson)
 
 Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
 {
-    // Participants are found by module name through the processing unit; a module that is not in the stage means no
-    // participant for that kind, and the module still starts.
-    mWiring.Register(mConfig, [this](const std::string& moduleName) -> IWorldAssetParticipantProvider* {
-        Dia::ApplicationFlow::ProcessingUnit* pu = GetProcessingUnit();
-        if (pu == nullptr) { return nullptr; }
-        Dia::ApplicationFlow::Module* found = pu->FindModule(Dia::Core::StringCRC(moduleName.c_str()));
-        if (found == nullptr || found->GetState() != Dia::ApplicationFlow::ModuleState::kActive) { return nullptr; }
-        return dynamic_cast<IWorldAssetParticipantProvider*>(found);
-    });
-    for (const std::string& kind : mWiring.AbsentKinds())
-    {
-        DIA_LOG_INFO("WAS", "WAS: no participant for kind '%s'", kind.c_str());
-    }
-
-    // World Generation's bake seam: found by module name like a participant; absent means terrain.bake stays unavailable.
-    mBaker.target = nullptr;
+    // Participants and World Generation's bake seam are resolved now and again on every update: this module runs in
+    // every stage, the modules that own them start and stop with their stages.
+    mWorldGenSignal = new WorldGenTerrainSignal();
+    mTerrainSignal.reset(mWorldGenSignal);
+    mWorldGen = nullptr;
     mWorldGenBaker.reset();
-    {
-        Dia::ApplicationFlow::ProcessingUnit* pu = GetProcessingUnit();
-        Dia::ApplicationFlow::Module* found = pu != nullptr ? pu->FindModule(WorldGenerationModule::kTypeId) : nullptr;
-        WorldGenerationModule* wg = (found != nullptr && found->GetState() == Dia::ApplicationFlow::ModuleState::kActive)
-            ? dynamic_cast<WorldGenerationModule*>(found) : nullptr;
-        if (wg != nullptr)
-        {
-            mWorldGenBaker.reset(new WorldGenTerrainBaker(*wg));
-            SetTerrainBaker(mWorldGenBaker.get());
-        }
-        else
-        {
-            DIA_LOG_INFO("WAS", "WAS: no active WorldGenerationModule; terrain.bake is unavailable");
-        }
-    }
-
-    mTerrainSignal.reset(new NoTerrainSignal());
+    mBaker.target = nullptr;
+    mWiring.Clear();
+    mWiringLogged = false;
+    SyncParticipants();
     mTerrainState = TerrainState();
 
     BundleLoaderSeams ls;
@@ -199,6 +170,7 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
 void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
     DIA_TRACE_ZONE("HexWorldAssetBundleModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
+    SyncParticipants();
     if (mLoader) mLoader->Update();
     if (mLoadSync) mLoadSync->Update();
     if (mMetrics) mMetrics->Publish();
@@ -215,6 +187,8 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     mTerrainSaver.reset();
     mBaker.target = nullptr;
     mWorldGenBaker.reset();
+    mWorldGen = nullptr;
+    mWiring.Clear();
     mPackSaver.reset();
     mApi.reset();
     if (mHealth) Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get());
@@ -227,7 +201,56 @@ Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
     mPacks.reset();
     mLoader.reset();
     mEvents.reset();
+    mWorldGenSignal = nullptr;
+    mTerrainSignal.reset();
     return Dia::ApplicationFlow::StopResult::kDone;
+}
+
+Dia::ApplicationFlow::Module* HexWorldAssetBundleModule::FindActiveModule(const Dia::Core::StringCRC& id) const
+{
+    Dia::ApplicationFlow::ProcessingUnit* pu = GetProcessingUnit();
+    Dia::ApplicationFlow::Module* found = pu != nullptr ? pu->FindModule(id) : nullptr;
+    return (found != nullptr && found->GetState() == Dia::ApplicationFlow::ModuleState::kActive) ? found : nullptr;
+}
+
+void HexWorldAssetBundleModule::SyncParticipants()
+{
+    DIA_PROFILE_SCOPE("HexWorldAssetBundleModule::SyncParticipants", ::Dia::Observation::Profile::Category::kNone);
+    const ParticipantWiring::Resolver resolver = [this](const std::string& moduleName) -> IWorldAssetParticipantProvider* {
+        return ParticipantProviderOf(FindActiveModule(Dia::Core::StringCRC(moduleName.c_str())));
+    };
+    WorldGenerationModule* wg = AsWorldGeneration(FindActiveModule(WorldGenerationModule::kTypeId));   // no RTTI in CoW.exe
+    const bool wiringCurrent = mWiringLogged && mWiring.IsCurrent(mConfig, resolver);
+    if (wiringCurrent && wg == mWorldGen) return;
+
+    // A load past Prepare holds the old participants in its plan: it cannot finish against a different set.
+    if (mLoader && mLoader->IsLoading() && mLoader->State() != BundleLoadState::Prepare)
+        mLoader->Cancel("world participants changed during the load (stage change)");
+
+    if (!wiringCurrent)
+    {
+        mWiring.Register(mConfig, resolver);
+        std::string present, absent;
+        for (const std::string& k : mWiring.PresentKinds()) present += (present.empty() ? "" : ", ") + k;
+        for (const std::string& k : mWiring.AbsentKinds()) absent += (absent.empty() ? "" : ", ") + k;
+        DIA_LOG_INFO("WAS", "WAS: participants: [%s], absent: [%s]", present.c_str(), absent.c_str());
+        mWiringLogged = true;
+    }
+
+    if (wg != mWorldGen)
+    {
+        mWorldGen = wg;
+        mBaker.target = nullptr;
+        mWorldGenBaker.reset();
+        if (wg != nullptr)
+        {
+            mWorldGenBaker.reset(new WorldGenTerrainBaker(*wg));
+            SetTerrainBaker(mWorldGenBaker.get());
+        }
+        if (mWorldGenSignal != nullptr) mWorldGenSignal->SetModule(wg);
+        DIA_LOG_INFO("WAS", "WAS: World Generation %s; terrain.bake %s", wg != nullptr ? "active" : "not active",
+                     wg != nullptr ? "available" : "unavailable");
+    }
 }
 
 bool HexWorldAssetBundleModule::SetWorldValidated(const std::string& relPath, bool ok, std::string* error)
