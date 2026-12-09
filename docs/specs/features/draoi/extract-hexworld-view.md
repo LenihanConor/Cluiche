@@ -25,11 +25,13 @@ Extract the map view that today lives inside CoW's `WorldGenViewHost` (about 1,0
 
 ## Design
 
+**Naming (user 2026-12-09).** In the panel this is the **HexWorld Viewer**: a shared section (registered once by the host, at the top, listed in each card's `uses:`), not a card. Each system's tools are its own card.
+
 ### Package and layering
 `DraoiHexWorldView` under `Draoi/HexWorld/`. Plain classes, no modules (PD-012). It includes Dia (DiaCellLayers, DiaBgfx cell-field types, DiaCore debug draw, DiaMaths) and `DraoiHexWorld` core only. Nothing in a sim package depends on the view; the two small interfaces sims implement live in core (below).
 
 ### Two seams in `DraoiHexWorld` core (new headers; AD-001 note under Binding Decisions)
-- `IHexWorldFieldOffer`: what a sim package can show. A list of `FieldOffer { id, group, kind (continuous | categorical), read(float* out, count), version() }`, plus `Dimensions()`, `Revision()` and the shared grid. Terrain's `WorldLayerSource` becomes the first implementer; weather's `WeatherCellFields` / `WeatherLayerSource` the second.
+- `IHexWorldFieldOffer`: what a sim package can show. A list of `FieldOffer { id, group, kind (continuous | categorical), read(float* out, count), version() }`, plus `Dimensions()`, `Revision()`, `Availability()` (ready + reason) and the shared grid. Terrain's `WorldLayerSource` becomes the first implementer; weather's `WeatherCellFields` / `WeatherLayerSource` the second.
 - `IHexWorldOverlay`: `{ id, label, defaultEnabled, available(), Draw(IDebugDraw&, selection) }`. Overlays that need only Draoi data move with the package that owns the geometry (terrain: rivers, selection neighbours, region edges, markers via `WorldOverlayGeometry`; weather: wind arrows). CoW content overlays stay in CoW (dragon-layer sites, dynasty starts, guarantee evidence).
 
 ### What moves, what stays
@@ -43,6 +45,7 @@ A CoW **view config** (JSON, schema'd, one per testbed or sim; for example `Clui
 - A config entry naming an unknown offer id is a startup error naming the file and id; the view builds with the rest.
 - A duplicate hotkey is logged once and the first entry wins (existing `HotkeyTable` behaviour).
 - **Only loaded systems appear (user decision 2026-12-09).** Layers, overlays, hotkeys, selection rows and the system's card exist only because a loaded system offered them. A stage without a system (for example no weather) has no option for it anywhere: no `Precipitation` entry, no `R` hotkey, no wind overlay, no weather rows, no `cells.*` reply naming it.
+- **Loaded but not ready is greyed (user decision 2026-12-09).** `IHexWorldFieldOffer` reports `Availability { ready, reason }` (for example "weather spinning up", "weather Failing", "reloading bundle"). A not-ready system's layers and overlays stay listed but disabled with the reason; their hotkeys do nothing. If the active layer becomes unavailable the view falls back to the default terrain layer and logs once; it does not switch back on its own.
 - Look numbers are attributes with sidecar ranges, never literals (everything tweakable): `transition_ms`, `shade_strength`, `overlay_alpha`, marker scales.
 
 ### Week-to-week transition
@@ -62,6 +65,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 2. **Terrain parity.** WorldGenTestbed on the shared view has the same layer ids, groups and hotkeys, the same overlays and toggles, and identical per-layer cell dumps and hashes as before; world-gen goldens are byte-identical; the WorldGen screenshot E2E passes.
 3. **Config picks.** A field offered but absent from the config is not registered (not in the picker, hotkey table or `cells.*` output); an unknown id in the config is an error naming file and id while the rest builds; a duplicate hotkey is logged once.
 3a. **Absent systems are absent.** In a stage with terrain and hydrology only, the picker, hotkey table, overlay list, selection and `cells.*` output name no weather or ecology field; adding the weather module adds them with no view change.
+3b. **Not ready is greyed.** A loaded system reporting not ready shows its layers and overlays disabled with the reason; its hotkeys are inert; an active layer that goes unavailable falls back to the default terrain layer with one log line; ready again re-enables them without changing the active layer.
 4. **Sims offer.** Weather implements `IHexWorldFieldOffer` for its committed fields; a fake sim with two fields (and no CoW) builds a working view in a Draoi test.
 5. **Version-gated redraw.** A new committed revision re-uploads the active layer within one frame pair; an unchanged revision uploads nothing (`UploadCount`); a layer switch uploads once.
 6. **Transition.** With `transition_ms` 0 a new week shows the exact committed values on the next draw; with a non-zero value the drawn alpha ramps from the previous upload to the new within `transition_ms` and lands on the exact values; pausing during a fade completes it. (If the spike finds a Dia change is needed, AC 6 and 7 become deferred and the notes say so.)
@@ -84,7 +88,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 | 4 | Move `WorldCameraController`; build the view core (grid, registry, uploader, viewer, `Update`, `Draw`) against fakes | AC 1, AC 5, AC 10, AC 11, AC 14 | Not Started | sonnet | `dia docs vcxproj-add`; one build at a time |
 | 5 | Overlay hosting, selection, hover and detail wiring | AC 8, AC 9 | Not Started | sonnet | |
 | 6 | Transition and terrain shade (per spike) | AC 6, AC 7 | Not Started | sonnet | Defer with a note if a Dia change is needed |
-| 7 | Terrain implements the offer; terrain overlays move to the terrain package; WorldGenTestbed onto the shared view; CoW keeps sites, starts and evidence | AC 2 | Not Started | sonnet | Parity by cell dumps and hashes, one screenshot for the user's eye |
+| 7 | Terrain implements the offer; terrain overlays move to the terrain package; WorldGenTestbed onto the shared view; CoW keeps sites, starts and evidence. **World Generation card clean-up (user 2026-12-09):** audit `WorldGenDebugDomain.cpp` and `debug-panel.html` against card v3.2; colour modes, legend, overlay and site-kind toggles and inspector rows leave the card for the HexWorld Viewer section; stage timings go to the health row; the card keeps terrain shape sliders, seed/Random/Regenerate/Cancel and Validate | AC 2 | Not Started | sonnet | Parity by cell dumps and hashes, one screenshot for the user's eye |
 | 8 | Instrumentation and health | AC 13 | Not Started | sonnet | |
 | 9 | Exhaustive gap audit and edge tests (empty config, no layers, size change mid-fade, two views alive, teardown during fade) | Gap list in notes | Not Started | sonnet | No mutation checks |
 | 10 | Observation Opportunity Scan; scoped verification (`dia run googletest --filter` on the touched suites, `dia check arch`, `dia check deps`, `dia docs precommit`) | Pass or fail, failing names only | Not Started | sonnet | |
