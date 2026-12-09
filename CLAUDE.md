@@ -70,7 +70,7 @@ This is a Visual Studio C++ project using MSBuild.
 | `dia docs rename <map.json>` | Scripted rename of spec folders, files and names from a JSON map (dry run; `--apply` to move with git mv and rewrite). Report in Cluiche/out/docs/rename-report.md. |
 | `dia docs spec-scaffold <type> <name>` | Generate spec skeleton (feature or system). |
 | `dia docs test-scaffold <header.h>` | Generate GoogleTest file from header's public methods. |
-| `dia docs precommit` | Run pre-commit checks (forbidden patterns, test hygiene on added `Tests/` lines (`DISABLED_`, bare `SUCCEED()`, `GTEST_SKIP`, "Test removed"), vcxproj sync, manifests). |
+| `dia docs precommit` | Run pre-commit checks (forbidden patterns incl. `dynamic_cast` in non-test CoW code — CoW.exe has no RTTI, test hygiene on added `Tests/` lines (`DISABLED_`, bare `SUCCEED()`, `GTEST_SKIP`, "Test removed"), vcxproj sync, manifests). |
 
 ```bash
 dia run googletest

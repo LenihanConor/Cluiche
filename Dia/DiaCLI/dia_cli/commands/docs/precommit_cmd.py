@@ -19,6 +19,15 @@ _FORBIDDEN_PATTERNS = [
     (r'\bsInstance\b', "Singleton without approval (sInstance)", False),
 ]
 
+# Patterns that only apply under some paths: (pattern, message, is_error, include path regex, exclude path regex).
+# Paths are matched with forward slashes.
+_SCOPED_FORBIDDEN_PATTERNS = [
+    # CoW.exe builds with RuntimeTypeInfo=false (CoWTests has it on): a dynamic_cast passes the tests and throws
+    # std::__non_rtti_object in the game. Resolve by type id + static_cast (see ParticipantProviders.h).
+    (r'\bdynamic_cast\s*<', "dynamic_cast in CoW game code: CoW.exe has no RTTI (use a type id + static_cast)", True,
+     r'(^|/)Cluiche/CoW/', r'/(Tests|Testing)/'),
+]
+
 
 def _get_staged_files(repo_root: Path) -> List[Path]:
     result = subprocess.run(
@@ -62,6 +71,14 @@ def _check_forbidden_patterns(files: List[Path]) -> List[Tuple[str, str, bool]]:
             continue
 
         for pattern, message, is_error in _FORBIDDEN_PATTERNS:
+            for m in re.finditer(pattern, text):
+                line_num = text[:m.start()].count("\n") + 1
+                issues.append((f"{f.name}:{line_num}", message, is_error))
+
+        posix = str(f).replace("\\", "/")
+        for pattern, message, is_error, include, exclude in _SCOPED_FORBIDDEN_PATTERNS:
+            if not re.search(include, posix) or re.search(exclude, posix):
+                continue
             for m in re.finditer(pattern, text):
                 line_num = text[:m.start()].count("\n") + 1
                 issues.append((f"{f.name}:{line_num}", message, is_error))
