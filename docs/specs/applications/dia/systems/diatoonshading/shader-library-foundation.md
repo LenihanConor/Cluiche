@@ -10,6 +10,8 @@
 ## Status
 `Approved` (2026-11-24, user, after spec review: DiaBgfx3D test gate, ParamBinding reuse, TOON-006 live-tweakable attributes). Drafted 2026-11-23. Split out of the former DiaTerrainMap3D Style Shader Library (its tasks 1, 2 and 9, harness part). **AD-001 signed off 2026-11-23 (user)** for the new module and the `pipeline.toml` shader root.
 
+**Plan:** [shader-library-foundation.plan.md](shader-library-foundation.plan.md)
+
 ## Summary
 
 The groundwork every technique sits on: a cooked shader root, the shared noise and colour includes, the parameter-block convention, and a headless harness that renders one technique on a synthetic input and compares it with a golden.

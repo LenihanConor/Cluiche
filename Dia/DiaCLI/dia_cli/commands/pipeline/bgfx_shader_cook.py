@@ -40,14 +40,23 @@ def _compute_source_sha(
     shaderc_path: Path,
     backend: str,
     profile: str,
+    include_roots: list[Path] | None = None,
 ) -> str:
     h = hashlib.sha256()
     h.update(sc_path.read_bytes())
     if varying_path and varying_path.exists():
         h.update(varying_path.read_bytes())
     # Shader includes (.sh) next to or below the source are part of it: editing one must re-cook.
+    hashed: set[Path] = set()
     for inc in sorted(sc_path.parent.rglob("*.sh")):
+        hashed.add(inc)
         h.update(inc.read_bytes())
+    # Source roots are shaderc include paths, so their .sh files can be pulled in too.
+    for root in include_roots or []:
+        for inc in sorted(root.rglob("*.sh")):
+            if inc not in hashed:
+                hashed.add(inc)
+                h.update(inc.read_bytes())
     # Include shaderc binary size+mtime as a cheap version proxy (avoids
     # reading the full binary into memory while still invalidating on rebuild).
     stat = shaderc_path.stat()
@@ -77,6 +86,8 @@ def cook_bgfx_shaders(
         if output:
             output.step_failed(system=system, stage=stage, step="bgfx-shaders", error=err)
         return 1
+
+    include_roots = [repo_root / r for r in cfg.source_roots if (repo_root / r).exists()]
 
     # Build a list of (sc_path, source_root) pairs across all configured source roots.
     sc_entries: list[tuple[Path, Path]] = []
@@ -129,7 +140,9 @@ def cook_bgfx_shaders(
                 continue
             profile, platform = profile_entry
 
-            source_sha = _compute_source_sha(sc_path, varying_path, shaderc_path, backend, profile)
+            source_sha = _compute_source_sha(
+                sc_path, varying_path, shaderc_path, backend, profile, include_roots
+            )
 
             sentinel_path = repo_root / ".diaenv" / "shaders" / backend / rel_bin.with_suffix(".bin.sentinel")
 
@@ -173,6 +186,9 @@ def cook_bgfx_shaders(
                 cmd += ["-i", str(bgfx_include)]
             if bgfx_include2.exists():
                 cmd += ["-i", str(bgfx_include2)]
+            # Source roots are include roots too: `#include <toon/ink.sh>` resolves from a root.
+            for root in include_roots:
+                cmd += ["-i", str(root)]
 
             msg = f"cooking {rel_shader} -> {backend}/{rel_bin}"
             logger.info(f"compile-code: {msg}")
