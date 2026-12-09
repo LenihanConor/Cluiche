@@ -46,6 +46,8 @@ const char* kBothFields = R"({"fields":[{"id":"fake.height"},{"id":"fake.biome",
 struct RecordingDraw : public FakeDebugDraw
 {
     std::vector<Dia::Core::CellFieldDrawRequest> requests;
+    uint32_t dropped = 0;
+    uint32_t DroppedCount() const override { return dropped; }
     void RequestDrawCellField(const Dia::Core::CellFieldDrawRequest& r) override { FakeDebugDraw::RequestDrawCellField(r); requests.push_back(r); }
 };
 
@@ -898,4 +900,257 @@ TEST(HexWorldViewShade, ConfigCanTurnItOnAndStrengthIsClamped)
     EXPECT_FLOAT_EQ(r.view->ShadeStrength(), 1.0f);
     r.view->SetShadeStrength(-1.0f);
     EXPECT_FLOAT_EQ(r.view->ShadeStrength(), 0.0f);
+}
+
+// ---- Instrumentation (task 8, AC 13): health reporter and metrics ----
+#include <DiaObservation/Metric/MetricRegistry.h>
+
+namespace
+{
+using Dia::Observation::Health::HealthStatus;
+using Dia::Observation::Metric::MetricRegistry;
+
+uint64_t CounterValue(const char* name)
+{
+    auto* c = MetricRegistry::Instance().FindCounter(Dia::Core::StringCRC(name));
+    return c ? c->Value() : ~0ull;
+}
+double GaugeValue(const char* name)
+{
+    auto* g = MetricRegistry::Instance().FindGauge(Dia::Core::StringCRC(name));
+    return g ? g->Value() : -1.0;
+}
+
+// Offer whose version callback skews Dimensions() once armed, so the size-mismatch guard in the read path trips mid-draw.
+class SkewingOffer : public FakeHexWorldFieldOffer
+{
+public:
+    using FakeHexWorldFieldOffer::FakeHexWorldFieldOffer;
+    void Arm() { mArmed = true; }
+    GridDimensions Dimensions() const override
+    {
+        GridDimensions d = FakeHexWorldFieldOffer::Dimensions();
+        if (mSkewed) { d.width += 1; }
+        return d;
+    }
+    FieldOffer OfferAt(uint32_t index) const override
+    {
+        FieldOffer f = FakeHexWorldFieldOffer::OfferAt(index);
+        mInnerVersion = f.version;
+        mInnerCtx = f.ctx;
+        f.version = &SkewVersion;
+        f.ctx = const_cast<SkewingOffer*>(this);
+        return f;
+    }
+private:
+    static uint64_t SkewVersion(void* ctx)
+    {
+        SkewingOffer* self = static_cast<SkewingOffer*>(ctx);
+        if (self->mArmed) { self->mSkewed = true; }
+        return self->mInnerVersion(self->mInnerCtx);
+    }
+    bool mArmed = false;
+    bool mSkewed = false;
+    mutable uint64_t (*mInnerVersion)(void*) = nullptr;
+    mutable void* mInnerCtx = nullptr;
+};
+} // namespace
+
+TEST(HexWorldViewHealth, NameIsStable)
+{
+    Rig r;
+    EXPECT_EQ(r.view->GetReporterName(), Dia::Core::StringCRC("hexworld.view"));
+}
+
+TEST(HexWorldViewHealth, HealthyWhenBuiltAndShowingTheActiveLayer)
+{
+    Rig r;
+    r.Frame();
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kOK);
+    EXPECT_EQ(r.view->Report().status, HealthStatus::kOK);
+}
+
+TEST(HexWorldViewHealth, FailingWhenConfigLeftNoLayers)
+{
+    Rig r(R"({"fields":[]})", nullptr, false);
+    EXPECT_FALSE(r.view->Build());
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kFailing);
+    const auto h = r.view->Report();
+    EXPECT_EQ(h.status, HealthStatus::kFailing);
+    EXPECT_EQ(h.reason, Dia::Core::StringCRC("no_layers"));
+}
+
+TEST(HexWorldViewHealth, FailingWhenConfigNamesOnlyUnknownIds)
+{
+    Rig r(R"({"fields":[{"id":"nope.nothing"}]})", nullptr, false);
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kFailing);
+}
+
+TEST(HexWorldViewHealth, DegradedAfterTheActiveLayerFallsBack)
+{
+    Rig r;
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    r.sim.SetAvailability(false, "reloading");
+    r.Frame();
+    ASSERT_EQ(r.view->FallbackCount(), 1u);
+    const auto h = r.view->Report();
+    EXPECT_EQ(h.status, HealthStatus::kDegraded);
+    EXPECT_EQ(h.reason, Dia::Core::StringCRC("layer_unavailable"));
+    EXPECT_EQ(h.warnings, 1u);
+}
+
+TEST(HexWorldViewHealth, DegradedWhenTheDefaultLayerItselfIsUnavailable)
+{
+    Rig r;
+    r.Frame();
+    r.sim.SetAvailability(false, "reloading");
+    r.Frame();
+    EXPECT_EQ(r.view->FallbackCount(), 0u);   // nothing to fall back to
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kDegraded);
+}
+
+TEST(HexWorldViewHealth, HealthyAgainOnceTheLayerIsReadyAndSelected)
+{
+    Rig r;
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    r.Frame();
+    r.sim.SetAvailability(false, "reloading");
+    r.Frame();
+    ASSERT_EQ(r.view->HealthState(), HealthStatus::kDegraded);
+    r.sim.SetAvailability(true, "");
+    r.Frame();
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kDegraded);   // sticky: the view still shows the fallback
+    ASSERT_TRUE(r.view->SetLayer("fake.biome"));
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kOK);
+}
+
+TEST(HexWorldViewHealth, TeardownAndRebuildClearDegraded)
+{
+    Rig r;
+    r.sim.SetAvailability(false, "x");
+    r.Frame();
+    ASSERT_EQ(r.view->HealthState(), HealthStatus::kDegraded);
+    r.view->Teardown();
+    r.sim.SetAvailability(true, "");
+    ASSERT_TRUE(r.view->Build());
+    EXPECT_EQ(r.view->HealthState(), HealthStatus::kOK);
+}
+
+TEST(HexWorldViewMetrics, RegisterCreatesTheThreeNamedMetricsAtZero)
+{
+    Rig r;
+    auto& reg = MetricRegistry::Instance();
+    r.view->RegisterMetrics(reg);
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 0u);
+    EXPECT_EQ(CounterValue("hexworld_view.read_failures"), 0u);
+    EXPECT_EQ(GaugeValue("hexworld_view.dropped_lines"), 0.0);
+    r.view->UnregisterMetrics(reg);
+}
+
+TEST(HexWorldViewMetrics, UploadCountFollowsUploadFrames)
+{
+    Rig r;
+    auto& reg = MetricRegistry::Instance();
+    r.view->RegisterMetrics(reg);
+    r.Frame();
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 1u);
+    r.Frame();
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 1u);   // unchanged revision uploads nothing
+    Bump(r, 2);
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 2u);
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), r.view->UploadCount());
+    r.view->UnregisterMetrics(reg);
+}
+
+TEST(HexWorldViewMetrics, DroppedLinesGaugeTracksTheLargestDroppedCount)
+{
+    Rig r;
+    auto& reg = MetricRegistry::Instance();
+    r.view->RegisterMetrics(reg);
+    r.draw.dropped = 7;
+    r.Frame();
+    EXPECT_EQ(GaugeValue("hexworld_view.dropped_lines"), 7.0);
+    r.draw.dropped = 3;
+    r.Frame();
+    EXPECT_EQ(GaugeValue("hexworld_view.dropped_lines"), 7.0);   // the largest seen, like DroppedCount()
+    r.view->UnregisterMetrics(reg);
+}
+
+TEST(HexWorldViewMetrics, ReadFailuresCountTheSizeMismatchGuard)
+{
+    SkewingOffer sim({ 8, 6 });
+    Dia::Graphics::CellFieldRegistry cellField;
+    Dia::CellLayers::CellLayerRegistry registry{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    Dia::CellLayers::Testing::FakePuId() = 1;
+    HexWorldView::Deps d;
+    d.registry = &registry;
+    d.cellField = &cellField;
+    d.sources.push_back({ &sim, "Fake" });
+    d.config = HexWorldViewConfig::LoadFromJson(Parse(R"({"fields":[{"id":"fake.height"}]})"), "test_view.json", d.sources.data(),
+        1u, nullptr, HexWorldViewConfig::DefaultReservedKeys());
+    d.defaultLayerId = "fake.height";
+    d.windowSize = []() { return Vector2D(1280.0f, 720.0f); };
+    HexWorldView view(d);
+    ASSERT_TRUE(view.Build());
+    FakeDebugDraw draw;
+    auto& reg = MetricRegistry::Instance();
+    view.RegisterMetrics(reg);
+    view.DebugLayer().Draw(draw);
+    EXPECT_EQ(view.ReadFailures(), 0u);
+    EXPECT_EQ(CounterValue("hexworld_view.read_failures"), 0u);
+
+    sim.Arm();
+    sim.SetRevision(2);
+    view.DebugLayer().Draw(draw);   // version callback skews Dimensions() after the size check, before the read
+    EXPECT_GE(view.ReadFailures(), 1u);
+    EXPECT_EQ(CounterValue("hexworld_view.read_failures"), view.ReadFailures());
+    view.UnregisterMetrics(reg);
+}
+
+TEST(HexWorldViewMetrics, UnregisterLeavesNothingAndIsIdempotent)
+{
+    Rig r;
+    auto& reg = MetricRegistry::Instance();
+    r.view->RegisterMetrics(reg);
+    r.Frame();
+    r.view->UnregisterMetrics(reg);
+    EXPECT_EQ(reg.FindCounter(Dia::Core::StringCRC("hexworld_view.upload_count")), nullptr);
+    EXPECT_EQ(reg.FindCounter(Dia::Core::StringCRC("hexworld_view.read_failures")), nullptr);
+    EXPECT_EQ(reg.FindGauge(Dia::Core::StringCRC("hexworld_view.dropped_lines")), nullptr);
+    r.view->UnregisterMetrics(reg);   // second call is harmless
+    r.Frame();                        // drawing with nothing registered is harmless
+}
+
+TEST(HexWorldViewMetrics, DrawingWithoutRegistrationNeverTouchesTheRegistry)
+{
+    Rig r;
+    r.Frame();
+    EXPECT_EQ(MetricRegistry::Instance().FindCounter(Dia::Core::StringCRC("hexworld_view.upload_count")), nullptr);
+}
+
+TEST(HexWorldViewMetrics, ReRegisterRevivesZeroedAndCountsFromThere)
+{
+    Rig r;
+    auto& reg = MetricRegistry::Instance();
+    r.view->RegisterMetrics(reg);
+    r.Frame();
+    r.view->UnregisterMetrics(reg);
+    r.view->RegisterMetrics(reg);
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 0u);
+    Bump(r, 2);
+    EXPECT_EQ(CounterValue("hexworld_view.upload_count"), 1u);
+    r.view->UnregisterMetrics(reg);
+}
+
+TEST(HexWorldViewMetrics, DestructorLeavesRegisteredMetricsUntouchedButSafe)
+{
+    auto& reg = MetricRegistry::Instance();
+    {
+        Rig r;
+        r.view->RegisterMetrics(reg);
+        r.Frame();
+        r.view->UnregisterMetrics(reg);
+    }
+    EXPECT_EQ(reg.FindCounter(Dia::Core::StringCRC("hexworld_view.upload_count")), nullptr);
 }

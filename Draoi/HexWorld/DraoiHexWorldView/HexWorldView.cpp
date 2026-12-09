@@ -2,6 +2,9 @@
 
 #include <DiaCore/Core/Assert.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+#include <DiaObservation/Trace/DiaTrace.h>
 
 #include <algorithm>
 #include <cctype>
@@ -70,6 +73,11 @@ void HexWorldView::LayerBinding::Read(float* out, uint32_t count)
     if (static_cast<uint32_t>(d.width) * static_cast<uint32_t>(d.height) != count)
     {
         for (uint32_t i = 0; i < count; ++i) { out[i] = 0.0f; } // grid and offer disagree for a frame: show nothing, never overrun
+        if (view->mGuardedReads++ == 0)
+        {
+            DIA_LOG_WARNING("HWV", "HexWorldView: offer %dx%d disagrees with the grid (%u cells), showing zeros for the frame",
+                d.width, d.height, count);
+        }
         return;
     }
     const FieldOffer f = offer->OfferAt(offerIndex);
@@ -346,6 +354,7 @@ HexWorldView::HexWorldView(const Deps& deps)
         mBindings[i].crc = StringCRC(mLayers[i].id.c_str());
     }
     mDefaultLayer = DefaultLayerIndex();
+    mNoLayers.store(mLayers.empty(), std::memory_order_relaxed);
 
     mTerrainShade = mDeps.config.terrainShade;
     if (mDeps.config.tweakables.transitionMs.present) { SetTransitionMs(mDeps.config.tweakables.transitionMs.value); }
@@ -539,6 +548,7 @@ void HexWorldView::UnregisterLayers()
 bool HexWorldView::Build()
 {
     HEXWORLDVIEW_ASSERT_OWNER();
+    DIA_TRACE_ZONE("HexWorldView::Build", Dia::Observation::Trace::Category::kNone);
     if (mDomain) { return true; }
     if (mDeps.registry == nullptr || mDeps.cellField == nullptr)
     {
@@ -580,6 +590,7 @@ bool HexWorldView::Build()
     mNeedFit = true;
     mSeenUploads = 0;
     mUploadFrames = 0;
+    mActiveUnavailable.store(false, std::memory_order_relaxed);
     DIA_LOG_INFO("HWV", "HexWorldView: built (%u layers, %u grids)", mDeps.registry->LayerCount(), mDeps.registry->GridCount());
     return true;
 }
@@ -587,6 +598,7 @@ bool HexWorldView::Build()
 void HexWorldView::Teardown()
 {
     HEXWORLDVIEW_ASSERT_OWNER();
+    const bool wasBuilt = mDomain.Get() != nullptr;
     if (mDomain && mCommandsRegistered && mDeps.registrar != nullptr)
     {
         mDomain->UnregisterCommands(*mDeps.registrar); // handlers capture the domain
@@ -609,6 +621,8 @@ void HexWorldView::Teardown()
 
     if (mCameraSaved && mDeps.setCamera) { mDeps.setCamera(mSavedX, mSavedY, mSavedZoom); }
     mCameraSaved = false;
+    mActiveUnavailable.store(false, std::memory_order_relaxed);
+    if (wasBuilt) { DIA_LOG_INFO("HWV", "HexWorldView: torn down"); }
 }
 
 void HexWorldView::OnSizeChanged()
@@ -674,6 +688,7 @@ void HexWorldView::CheckAvailability()
     if (!mDomain) { return; }
     const int active = FindLayerByCrc(mDomain->ActiveBase());
     if (active < 0 || LayerReady(active, nullptr)) { return; }
+    mActiveUnavailable.store(true, std::memory_order_relaxed); // sticky until SetLayer / Build / Teardown
     if (active == mDefaultLayer) { return; } // nothing to fall back to
     const char* reason = "";
     LayerReady(active, &reason);
@@ -690,6 +705,7 @@ bool HexWorldView::SetLayer(const char* id)
     const int i = FindLayerByCrc(StringCRC(id));
     if (i < 0 || !LayerReady(i, nullptr)) { return false; }
     const bool ok = mDomain->SetBase(mBindings[i].crc);
+    if (ok) { mActiveUnavailable.store(false, std::memory_order_relaxed); }
     RefreshDetailsIfActiveChanged();
     return ok;
 }
@@ -822,6 +838,7 @@ void HexWorldView::ListOverlays(const std::function<void(const OverlayInfo&)>& f
 void HexWorldView::Update(const Dia::SimTime::SimTimeContext& ctx)
 {
     HEXWORLDVIEW_ASSERT_OWNER();
+    DIA_PROFILE_SCOPE("HexWorldView::Update", Dia::Observation::Profile::Category::kNone);
     if (!mDomain) { return; }
     OnSizeChanged();
     CheckAvailability();
@@ -887,6 +904,7 @@ void HexWorldView::Update(const Dia::SimTime::SimTimeContext& ctx)
 void HexWorldView::Draw(Dia::Core::IDebugDraw& draw)
 {
     HEXWORLDVIEW_ASSERT_OWNER();
+    DIA_PROFILE_SCOPE("HexWorldView::Draw", Dia::Observation::Profile::Category::kNone);
     if (!mDomain) { return; }
     OnSizeChanged(); // a sim tick may have changed the size since the last Update
     CheckAvailability();
@@ -902,6 +920,67 @@ void HexWorldView::Draw(Dia::Core::IDebugDraw& draw)
         mSeenUploads = uploads;
         ++mUploadFrames;
     }
+    PublishMetrics();
+}
+
+Dia::Observation::Health::Health HexWorldView::Report() const
+{
+    using Dia::Observation::Health::HealthStatus;
+    Dia::Observation::Health::Health h{ HealthStatus::kOK, 0u, mFallbacks.load(std::memory_order_relaxed), StringCRC() };
+    if (mNoLayers.load(std::memory_order_relaxed))
+    {
+        h.status = HealthStatus::kFailing;
+        h.errors = 1u;
+        h.reason = StringCRC("no_layers");
+    }
+    else if (mActiveUnavailable.load(std::memory_order_relaxed))
+    {
+        h.status = HealthStatus::kDegraded;
+        h.reason = StringCRC("layer_unavailable");
+    }
+    return h;
+}
+
+namespace
+{
+const Dia::Observation::Metric::MetricInfo kUploadInfo     { "HexWorldView uploads",       "Frames in which the view uploaded layer data", "count" };
+const Dia::Observation::Metric::MetricInfo kReadFailInfo   { "HexWorldView read failures", "Layer reads that failed or were refused by the size guard", "count" };
+const Dia::Observation::Metric::MetricInfo kDroppedInfo    { "HexWorldView dropped lines", "Largest debug-draw dropped count seen at the end of a view draw", "lines" };
+}
+
+void HexWorldView::RegisterMetrics(Dia::Observation::Metric::MetricRegistry& registry)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    mUploadMetric   = registry.RegisterCounter(StringCRC("hexworld_view.upload_count"), kUploadInfo);
+    mReadFailMetric = registry.RegisterCounter(StringCRC("hexworld_view.read_failures"), kReadFailInfo);
+    mDroppedMetric  = registry.RegisterGauge(StringCRC("hexworld_view.dropped_lines"), kDroppedInfo);
+    mPubUploads = mUploadFrames;          // count from registration
+    mPubReadFailures = ReadFailures();
+    mDroppedMetric->Set(static_cast<double>(mMaxDropped));
+}
+
+void HexWorldView::UnregisterMetrics(Dia::Observation::Metric::MetricRegistry& registry)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    mUploadMetric = nullptr;
+    mReadFailMetric = nullptr;
+    mDroppedMetric = nullptr;
+    registry.Unregister(StringCRC("hexworld_view.upload_count"));
+    registry.Unregister(StringCRC("hexworld_view.read_failures"));
+    registry.Unregister(StringCRC("hexworld_view.dropped_lines"));
+}
+
+void HexWorldView::PublishMetrics()
+{
+    if (mUploadMetric == nullptr) { return; }
+    if (mUploadFrames < mPubUploads) { mPubUploads = mUploadFrames; } // Build reset the counter
+    mUploadMetric->Inc(mUploadFrames - mPubUploads);
+    mPubUploads = mUploadFrames;
+    const uint64_t failures = ReadFailures();
+    if (failures < mPubReadFailures) { mPubReadFailures = failures; } // the uploader was recreated
+    mReadFailMetric->Inc(failures - mPubReadFailures);
+    mPubReadFailures = failures;
+    mDroppedMetric->Set(static_cast<double>(mMaxDropped));
 }
 
 } // namespace HexWorld

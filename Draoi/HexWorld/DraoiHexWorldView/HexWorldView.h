@@ -24,6 +24,12 @@
 // Terrain shade: terrain_shade draws the default (Relief) layer a second time, over the active data layer, at opacity
 // shade_strength (0 = data only, 1 = terrain only). Never drawn when the active layer is the default layer. It never takes part
 // in the week transition. Uses the per-layer opacity of CellFieldDrawRequest.
+//
+// Observation (AC 13): Build is traced, Update/Draw are profiled, Build/Teardown and fallbacks are logged. The view is its own
+// IHealthReporter ("hexworld.view": Failing = the config left no layers, Degraded = the active layer fell back or is unavailable,
+// cleared by a successful SetLayer/Build, OK otherwise) and publishes hexworld_view.upload_count / .read_failures / .dropped_lines
+// through RegisterMetrics(registry) / UnregisterMetrics(registry). The view registers itself with neither: the application wires
+// both (health registry, MetricRegistry::Instance()) and unregisters them before the view is destroyed.
 // Spec: docs/specs/features/draoi/extract-hexworld-view.md
 #pragma once
 
@@ -49,7 +55,11 @@
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <DiaGraphics/CellField/CellFieldRegistry.h>
 #include <DiaMaths/Vector/Vector2D.h>
+#include <DiaObservation/Health/IHealthReporter.h>
+#include <DiaObservation/Metric/Counter.h>
+#include <DiaObservation/Metric/Gauge.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -58,13 +68,14 @@
 #include <vector>
 
 namespace Dia { namespace ValueSchema { class ValueSchemaService; } }
+namespace Dia { namespace Observation { namespace Metric { class MetricRegistry; } } }
 
 namespace Draoi
 {
 namespace HexWorld
 {
 
-class HexWorldView
+class HexWorldView : public Dia::Observation::Health::IHealthReporter
 {
 public:
     // One frame of raw input, already mapped: the viewer's pointer frame plus the camera keys and wheel.
@@ -114,7 +125,7 @@ public:
     };
 
     explicit HexWorldView(const Deps& deps);
-    ~HexWorldView();
+    ~HexWorldView() override;
     HexWorldView(const HexWorldView&)            = delete;
     HexWorldView& operator=(const HexWorldView&) = delete;
 
@@ -177,11 +188,22 @@ public:
 
     // Frames in which the viewer uploaded layer data (a layer switch counts once; an unchanged revision adds none).
     uint32_t UploadCount() const { return mUploadFrames; }
-    uint64_t ReadFailures() const { return mUploader ? mUploader->ReadFailures() : 0u; }
+    // Uploader read/update failures plus offer reads refused by the size-mismatch guard (grid and offer disagreeing for a frame).
+    uint64_t ReadFailures() const { return mGuardedReads + (mUploader ? mUploader->ReadFailures() : 0u); }
     // Largest IDebugDraw::DroppedCount() seen at the end of a viewer draw.
     uint32_t DroppedCount() const { return mMaxDropped; }
     // Times the active layer became unavailable and the view fell back to the default layer.
-    uint32_t FallbackCount() const { return mFallbacks; }
+    uint32_t FallbackCount() const { return mFallbacks.load(std::memory_order_relaxed); }
+
+    // ---- Observation ----
+    // IHealthReporter. Lock-free (atomics only): safe to poll from another thread.
+    Dia::Core::StringCRC GetReporterName() const override { return Dia::Core::StringCRC("hexworld.view"); }
+    Dia::Observation::Health::Health Report() const override;
+    Dia::Observation::Health::HealthStatus HealthState() const { return Report().status; }
+    // Registers hexworld_view.upload_count / read_failures (counters) and dropped_lines (gauge) and publishes from Draw. Counts
+    // from the moment of registration; idempotent. UnregisterMetrics retires them (idempotent, also safe after Teardown).
+    void RegisterMetrics(Dia::Observation::Metric::MetricRegistry& registry);
+    void UnregisterMetrics(Dia::Observation::Metric::MetricRegistry& registry);
 
     const WorldHexGrid&            Grid() const { return *mGrid; }
     const WorldCameraController&   Camera() const { return mCamera; }
@@ -276,6 +298,7 @@ private:
     int  DefaultLayerIndex() const;
     bool LayerReady(int layerIndex, const char** reason) const;
     void CheckAvailability();
+    void PublishMetrics();
 
     Deps                 mDeps;
     std::thread::id      mOwner;
@@ -331,8 +354,18 @@ private:
     uint64_t mSeenUploads = 0;
     uint32_t mUploadFrames = 0;
     uint32_t mMaxDropped = 0;
-    uint32_t mFallbacks = 0;
+    std::atomic<uint32_t> mFallbacks{ 0 };
     uint32_t mGridGeneration = 1;
+
+    // Observation.
+    uint64_t mGuardedReads = 0;                  // offer reads refused by the size-mismatch guard
+    std::atomic<bool> mNoLayers{ false };        // the config left nothing to show (Failing)
+    std::atomic<bool> mActiveUnavailable{ false }; // the active layer fell back or is unavailable (Degraded)
+    Dia::Observation::Metric::Counter* mUploadMetric = nullptr;
+    Dia::Observation::Metric::Counter* mReadFailMetric = nullptr;
+    Dia::Observation::Metric::Gauge*   mDroppedMetric = nullptr;
+    uint32_t mPubUploads = 0;
+    uint64_t mPubReadFailures = 0;
 };
 
 } // namespace HexWorld
