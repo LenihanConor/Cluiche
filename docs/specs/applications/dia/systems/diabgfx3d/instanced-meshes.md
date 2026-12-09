@@ -8,7 +8,7 @@
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 
 ## Status
-`Draft` (2026-11-24). Requested in the 2026-11-24 review: `MeshRenderer` has no instancing and a 4,096 draw cap, so repeated meshes (trees, rocks, buildings) cannot scale. Needs the approval gate and AD-001 sign-off before build.
+`Approved` (2026-12-09, user). Plan: [instanced-meshes.plan.md](instanced-meshes.plan.md). **AD-001 signed off 2026-12-09 (user)** for `InstancedMeshRenderer` and `MeshInstance` in DiaBgfx3D. ODQ 1 and 2 resolved as proposed (yaw-only v1; `variant` indexes a caller-set colour-override table). Was Draft 2026-11-24. Requested in the 2026-11-24 review: `MeshRenderer` has no instancing and a 4,096 draw cap, so repeated meshes (trees, rocks, buildings) cannot scale. 
 
 ## Summary
 
@@ -68,13 +68,13 @@ namespace Dia::Bgfx3D {
 |---|---|---|
 | RB-001 | bgfx abstraction | Hardware instancing via bgfx |
 | RB-006 | No backend types in DiaGraphics public surface | Lives in DiaBgfx3D |
-| AD-001 | Engine API changes need sign-off | Pending |
+| AD-001 | Engine API changes need sign-off | Signed off 2026-12-09 |
 | PD-004 | No STL in public APIs | Raw pointers and counts |
 
 ## Open Design Questions
 
-1. **Full matrix versus position/scale/yaw.** Trees and rocks need only yaw. Buildings on slopes may need pitch/roll. Proposed: v1 yaw only; add an optional 3×4 matrix instance variant if a consumer needs it.
-2. **Variant materials.** A palette-style variant (as in B) versus swapping whole materials. Proposed: `variant` indexes a small caller-set table of colour overrides, no new materials.
+1. **Resolved 2026-12-09 (yaw only).** Full matrix versus position/scale/yaw. Trees and rocks need only yaw. Buildings on slopes may need pitch/roll. Proposed: v1 yaw only; add an optional 3×4 matrix instance variant if a consumer needs it.
+2. **Resolved 2026-12-09 (colour-override table).** Variant materials. A palette-style variant (as in B) versus swapping whole materials. Proposed: `variant` indexes a small caller-set table of colour overrides, no new materials.
 
 ## Tasks
 
