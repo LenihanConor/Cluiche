@@ -20,6 +20,8 @@
 
 #include <DiaAttribute/ParamBinding.h>
 #include <DiaAttribute/ParameterFile.h>
+#include <DiaToonShading/ToonLog.h>
+#include <DiaObservation/Log/DiaLog.h>
 
 namespace Dia::ToonShading
 {
@@ -54,10 +56,18 @@ namespace Dia::ToonShading
         // Returns false (err set for a load failure; Report() non-clean for a binding gap) otherwise.
         bool Load(const char* sidecarText, const char* sidecarName, Dia::Attribute::ParamError& err)
         {
-            if (!mFile.Load(sidecarText, sidecarName, nullptr, err)) return false;
+            if (!mFile.Load(sidecarText, sidecarName, nullptr, err))
+            {
+                DIA_LOG_ERROR(kLogChannel, "sidecar load failed: %s — %s", sidecarName, err.reason.AsCStr());
+                return false;
+            }
             T::Bind(mBinding);
             const bool clean = mBinding.Resolve(mFile.Schema(), mReport);
-            if (!clean) err.reason = Dia::Core::Containers::String256("binding does not cover the sidecar");
+            if (!clean)
+            {
+                err.reason = Dia::Core::Containers::String256("binding does not cover the sidecar");
+                DIA_LOG_ERROR(kLogChannel, "binding failure for sidecar: %s — %s", sidecarName, err.reason.AsCStr());
+            }
             return clean;
         }
 
