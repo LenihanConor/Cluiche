@@ -451,6 +451,9 @@
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -958,6 +961,9 @@
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCardModel.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>

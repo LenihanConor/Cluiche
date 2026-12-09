@@ -18,6 +18,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <Testbeds/WeatherTestbed/IWeatherTestbedBundleLoader.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedSelectors.h>
 
 #include <functional>
 #include <memory>
@@ -67,6 +68,14 @@ public:
     // Where wind set_region gets its CellSelectorSet (the resolved selector set of the loaded world; null = none). Set before start.
     void SetSelectorSource(std::function<const Draoi::HexWorld::CellSelectorSet*()> source) { mSelectorSource = std::move(source); }
 
+    // ---- Selector source (plan row 14b). SimPU only. ----
+    // The stage's named selectors (selectors.json), resolved over `stage`'s committed sim. DoUpdate runs this when a bundle
+    // becomes Ready; wind set_region uses the result unless SetSelectorSource overrides it. False (and no set) on any failure.
+    bool ResolveSelectors(const Weather::WeatherStage& stage);
+    // Where the selector block is read from (default WeatherTestbedSelectors::kDefaultPath). Set before the first bundle Ready.
+    void SetSelectorsPath(std::string path) { mSelectorsPath = std::move(path); }
+    const Draoi::HexWorld::CellSelectorSet* WorldSelectors() const { return mSelectors.Set(); }
+
     // ---- Debug hand-offs (plan row 14a). SimPU only. ----
     // Wires `weather`'s debug card (through the relay and registry in `hosts`), history events, precipitation history,
     // wind selector resolver and day provider. Repeatable: each piece wires once, when its host exists. True when nothing is
@@ -104,6 +113,9 @@ private:
 #endif
     std::function<const Draoi::HexWorld::CellSelectorSet*()> mSelectorSource;
     WeatherTestbedDebugWiring mDebugWiring;
+    WeatherTestbedSelectors mSelectors;
+    std::string mSelectorsPath = WeatherTestbedSelectors::kDefaultPath;
+    bool mSelectorsLoaded = false;   // the block was read (once); a failed read is not retried every bundle
     bool mDebugWired = false;          // Wire reported nothing left to do
     uint32_t mDebugWaitFrames = 0;     // updates spent waiting for the recorder
     bool mDebugMissingWarned = false;

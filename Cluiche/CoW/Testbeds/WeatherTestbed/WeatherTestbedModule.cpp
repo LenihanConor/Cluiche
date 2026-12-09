@@ -130,6 +130,18 @@ bool WeatherTestbedModule::LoadBundle(const char* bundleId)
 }
 
 //-----------------------------------------------------------------------------
+bool WeatherTestbedModule::ResolveSelectors(const Weather::WeatherStage& stage)
+{
+    std::string error;
+    if (!mSelectorsLoaded)
+    {
+        if (!mSelectors.LoadFile(mSelectorsPath.c_str(), error)) { mSelectors.Clear(); return false; }   // logged; retried on the next bundle
+        mSelectorsLoaded = true;
+    }
+    return mSelectors.Resolve(stage, error);   // a failure is logged and leaves no set: set_region names `selector`
+}
+
+//-----------------------------------------------------------------------------
 bool WeatherTestbedModule::WireWeatherDebug(WeatherModule& weather, const WeatherTestbedDebugWiring::Hosts& hosts)
 {
     WeatherTestbedDebugWiring::Targets targets;
@@ -171,7 +183,8 @@ void WeatherTestbedModule::TryWireWeatherDebug()
     WeatherTestbedDebugWiring::Hosts hosts;
     Dia::CellHistory::CellHistoryModule* history = mHistoryRef.Get();
     hosts.recorder = history != nullptr ? history->GetRecorder() : nullptr;
-    hosts.selectors = mSelectorSource;
+    hosts.selectors = mSelectorSource ? mSelectorSource
+                                      : std::function<const Draoi::HexWorld::CellSelectorSet*()>([this]() { return mSelectors.Set(); });
     hosts.day = [this]() -> Debug::ParamDayInfo
     {
         WorldStepModule* worldStep = mWorldStepRef.Get();
@@ -228,6 +241,9 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     }
     if (!WeatherReady(mPendingBundle.revision)) { return; }
     mBundleStatus = mPendingBundle;
+    // The world changed: the selector cells are per world, so resolve them over the weather the new bundle just spun up.
+    if (WeatherModule* weather = mWeatherRef.Get()) { ResolveSelectors(weather->GetStage()); }
+    else { mSelectors.Clear(); mSelectorsLoaded = false; }
     mBundleState = WeatherTestbedBundleState::kReady;
     mPendingLoaded = false;
     mWorldReadyMs = NowMs() - mRequestedAtMs;

@@ -584,6 +584,8 @@
     <ClCompile Include="HexWorldAssetBundle\TestWorldBundleDescribe.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedCardModel.cpp" />
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedSelectors.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
