@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 
 namespace Draoi
@@ -80,6 +81,44 @@ uint64_t HexWorldView::LayerBinding::Version()
     return f.version(f.ctx);
 }
 
+void HexWorldView::DetailBinding::Build(uint32_t cellIndex, Dia::CellLayers::CellDetailBuilder& out)
+{
+    const uint32_t cells = static_cast<uint32_t>(view->mGrid->Dimensions().width) * static_cast<uint32_t>(view->mGrid->Dimensions().height);
+    if (cellIndex >= cells) { return; }
+    for (size_t i = 0; i < view->mLayers.size(); ++i)
+    {
+        const HexWorldViewLayer& l = view->mLayers[i];
+        if (l.sourceIndex != sourceIndex) { continue; }
+        const IHexWorldFieldOffer* offer = view->mBindings[i].offer;
+        const GridDimensions d = offer->Dimensions();
+        if (static_cast<uint32_t>(d.width) * static_cast<uint32_t>(d.height) != cells) { continue; } // grid and offer disagree for a frame
+        view->mDetailScratch.assign(cells, 0.0f);
+        const FieldOffer f = offer->OfferAt(l.offerIndex);
+        f.read(f.ctx, view->mDetailScratch.data(), cells);
+        char text[32];
+        snprintf(text, sizeof(text), "%g", static_cast<double>(view->mDetailScratch[cellIndex]));
+        out.Row(l.label.c_str(), text);
+    }
+}
+
+void HexWorldView::OverlayBinding::Draw(Dia::Core::IDebugDraw& draw, const void* selection)
+{
+    if (!overlay->Available()) { return; }
+    OverlaySelection sel{ false, 0 };
+    const Dia::CellLayers::ICellSelectionView* view = static_cast<const Dia::CellLayers::ICellSelectionView*>(selection);
+    if (view != nullptr && view->Count() > 0)
+    {
+        int64_t first = -1;
+        view->ForEach([](uint32_t idx, void* user)
+        {
+            int64_t& f = *static_cast<int64_t*>(user);
+            if (f < 0) { f = idx; }
+        }, &first);
+        if (first >= 0) { sel = OverlaySelection{ true, static_cast<uint32_t>(first) }; }
+    }
+    overlay->Draw(draw, sel);
+}
+
 HexWorldView::HexWorldView(const Deps& deps)
     : mDeps(deps)
     , mOwner(std::this_thread::get_id())
@@ -111,6 +150,19 @@ HexWorldView::HexWorldView(const Deps& deps)
         mBindings[i].crc = StringCRC(mLayers[i].id.c_str());
     }
     mDefaultLayer = DefaultLayerIndex();
+
+    // One detail provider per offering system that has at least one config layer; addresses stay stable (sized once).
+    std::vector<uint32_t> seen;
+    for (const HexWorldViewLayer& l : mLayers)
+    {
+        if (std::find(seen.begin(), seen.end(), l.sourceIndex) == seen.end()) { seen.push_back(l.sourceIndex); }
+    }
+    mDetailBindings.resize(seen.size());
+    for (size_t i = 0; i < seen.size(); ++i)
+    {
+        mDetailBindings[i].view = this;
+        mDetailBindings[i].sourceIndex = seen[i];
+    }
 }
 
 HexWorldView::~HexWorldView()
@@ -177,12 +229,108 @@ bool HexWorldView::RegisterLayers()
         }
     }
     mLayersRegistered = true;
+    if (!RegisterDetails())
+    {
+        UnregisterLayers();
+        return false;
+    }
     return true;
+}
+
+bool HexWorldView::RegisterDetails()
+{
+    using Dia::CellLayers::CellDetailRegisterResult;
+    UnregisterDetails();
+    mDetailSources.clear();
+    mDetailActive = mDomain ? mDomain->ActiveBase() : mBindings[mDefaultLayer].crc;
+    const int active = FindLayerByCrc(mDetailActive);
+    if (active >= 0) { mDetailSources.push_back(mLayers[active].sourceIndex); } // the active layer's system is listed first
+    for (const DetailBinding& b : mDetailBindings)
+    {
+        if (std::find(mDetailSources.begin(), mDetailSources.end(), b.sourceIndex) == mDetailSources.end()) { mDetailSources.push_back(b.sourceIndex); }
+    }
+    for (uint32_t src : mDetailSources)
+    {
+        for (DetailBinding& b : mDetailBindings)
+        {
+            if (b.sourceIndex != src) { continue; }
+            const char* name = mDeps.sources[src].ownerName;
+            if (mDeps.registry->Details().Register(&mGrid->Desc(), name, fastdelegate::MakeDelegate(&b, &DetailBinding::Build)) != CellDetailRegisterResult::Ok)
+            {
+                DIA_LOG_ERROR("HWV", "HexWorldView: registering the cell detail provider '%s' failed", name);
+            }
+        }
+    }
+    for (const ExtraDetail& e : mExtraDetails)
+    {
+        if (mDeps.registry->Details().Register(&mGrid->Desc(), e.name.c_str(), e.fn) != CellDetailRegisterResult::Ok)
+        {
+            DIA_LOG_ERROR("HWV", "HexWorldView: registering the cell detail provider '%s' failed", e.name.c_str());
+        }
+    }
+    mDetailsRegistered = true;
+    return true;
+}
+
+void HexWorldView::UnregisterDetails()
+{
+    if (!mDetailsRegistered || mDeps.registry == nullptr || !mGrid) { return; }
+    for (const DetailBinding& b : mDetailBindings) { mDeps.registry->Details().Unregister(&mGrid->Desc(), mDeps.sources[b.sourceIndex].ownerName); }
+    for (const ExtraDetail& e : mExtraDetails) { mDeps.registry->Details().Unregister(&mGrid->Desc(), e.name.c_str()); }
+    mDetailsRegistered = false;
+}
+
+void HexWorldView::RefreshDetailsIfActiveChanged()
+{
+    if (mDomain && mDetailsRegistered && mDomain->ActiveBase() != mDetailActive) { RegisterDetails(); }
+}
+
+bool HexWorldView::RegisterOverlay(OverlayBinding& b)
+{
+    Dia::CellLayers::CellOverlayDesc d;
+    d.id = b.crc;
+    d.group.Append("Overlays");
+    d.label.Append(b.overlay->Label());
+    d.draw = fastdelegate::MakeDelegate(&b, &OverlayBinding::Draw);
+    if (mDeps.registry->RegisterOverlay(d) != CellRegisterResult::Ok)
+    {
+        DIA_LOG_ERROR("HWV", "HexWorldView: registering overlay '%s' failed", b.overlay->Id());
+        return false;
+    }
+    b.registered = true;
+    if (mDomain && b.overlay->DefaultEnabled()) { mDomain->ToggleOverlay(b.crc); } // viewer state starts off
+    return true;
+}
+
+void HexWorldView::RegisterOverlays()
+{
+    for (const std::unique_ptr<OverlayBinding>& b : mOverlays) { RegisterOverlay(*b); }
+}
+
+void HexWorldView::UnregisterOverlays()
+{
+    if (mDeps.registry == nullptr) { return; }
+    for (const std::unique_ptr<OverlayBinding>& b : mOverlays)
+    {
+        if (b->registered) { mDeps.registry->UnregisterOverlay(b->crc); }
+        b->registered = false;
+    }
+}
+
+const HexWorldView::OverlayBinding* HexWorldView::FindOverlay(const char* id) const
+{
+    if (id == nullptr) { return nullptr; }
+    for (const std::unique_ptr<OverlayBinding>& b : mOverlays)
+    {
+        if (std::strcmp(b->overlay->Id(), id) == 0) { return b.get(); }
+    }
+    return nullptr;
 }
 
 void HexWorldView::UnregisterLayers()
 {
     if (mDeps.registry == nullptr) { return; }
+    UnregisterDetails();
     // Unregister is a no-op for ids that were never registered (partial failure path).
     for (const LayerBinding& b : mBindings) { mDeps.registry->Unregister(b.crc); }
     mLayersRegistered = false;
@@ -211,6 +359,7 @@ bool HexWorldView::Build()
     mDomain = Dia::Core::MakeUnique<Dia::CellLayers::CellLayerViewerDomain>(*mDeps.registry, *mUploader, mDeps.schema,
         Dia::CellLayers::CellLayerViewerDomain::ViewFn(fastdelegate::MakeDelegate(this, &HexWorldView::PickerView)));
     mDomain->SetBase(mBindings[mDefaultLayer].crc);
+    RegisterOverlays();
 
     if (mDeps.registrar != nullptr)
     {
@@ -241,6 +390,7 @@ void HexWorldView::Teardown()
     }
     mCommandsRegistered = false;
 
+    UnregisterOverlays();
     if (mDeps.registry != nullptr && mLayersRegistered)
     {
         UnregisterLayers();
@@ -329,7 +479,9 @@ bool HexWorldView::SetLayer(const char* id)
     if (!mDomain || id == nullptr) { return false; }
     const int i = FindLayerByCrc(StringCRC(id));
     if (i < 0 || !LayerReady(i, nullptr)) { return false; }
-    return mDomain->SetBase(mBindings[i].crc);
+    const bool ok = mDomain->SetBase(mBindings[i].crc);
+    RefreshDetailsIfActiveChanged();
+    return ok;
 }
 
 bool HexWorldView::OnHotkey(const char* key)
@@ -365,12 +517,105 @@ void HexWorldView::ListLayers(const std::function<void(const LayerInfo&)>& fn) c
     }
 }
 
+bool HexWorldView::SelectCell(int x, int y)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    if (!mDomain || !mGrid) { return false; }
+    const GridDimensions d = mGrid->Dimensions();
+    if (x < 0 || y < 0 || x >= d.width || y >= d.height) { return false; }
+    Dia::CellLayers::CellSelection* sel = mDeps.registry->SelectionFor(&mGrid->Desc());
+    if (sel == nullptr) { return false; }
+    return Dia::CellLayers::SelectionTools::SelectCell(*sel, x, y).ok;
+}
+
+void HexWorldView::ClearSelection()
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    if (!mDomain || !mGrid) { return; }
+    if (Dia::CellLayers::CellSelection* sel = mDeps.registry->SelectionFor(&mGrid->Desc()))
+    {
+        Dia::CellLayers::SelectionTools::ClearSelection(*sel);
+    }
+}
+
+bool HexWorldView::HasSelection() const
+{
+    int x, y;
+    return GetSelection(x, y);
+}
+
+bool HexWorldView::GetSelection(int& x, int& y) const
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    if (!mDomain || !mGrid) { return false; }
+    const Dia::CellLayers::ICellSelectionView* view = mDeps.registry->SelectionView(&mGrid->Desc());
+    if (view == nullptr || view->Count() == 0) { return false; }
+    int first = -1;
+    view->ForEach([](uint32_t idx, void* user)
+    {
+        int& f = *static_cast<int*>(user);
+        if (f < 0) { f = static_cast<int>(idx); }
+    }, &first);
+    if (first < 0) { return false; }
+    const int w = mGrid->Dimensions().width;
+    x = first % w;
+    y = first / w;
+    return true;
+}
+
+bool HexWorldView::AddDetailProvider(const char* name, Dia::CellLayers::CellDetailProviderFn fn)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    if (!mDomain || name == nullptr || name[0] == '\0' || !fn) { return false; }
+    const auto result = mDeps.registry->Details().Register(&mGrid->Desc(), name, fn);
+    if (result != Dia::CellLayers::CellDetailRegisterResult::Ok)
+    {
+        DIA_LOG_ERROR("HWV", "HexWorldView: extra cell detail provider '%s' rejected (%d)", name, static_cast<int>(result));
+        return false;
+    }
+    mExtraDetails.push_back(ExtraDetail{ name, fn });
+    return true;
+}
+
+bool HexWorldView::AddOverlay(IHexWorldOverlay* overlay)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    if (overlay == nullptr || overlay->Id() == nullptr || overlay->Id()[0] == '\0' || FindOverlay(overlay->Id()) != nullptr) { return false; }
+    std::unique_ptr<OverlayBinding> b(new OverlayBinding());
+    b->view = this;
+    b->overlay = overlay;
+    b->crc = StringCRC(overlay->Id());
+    if (mDomain && !RegisterOverlay(*b)) { return false; }
+    mOverlays.push_back(std::move(b));
+    return true;
+}
+
+bool HexWorldView::SetOverlayEnabled(const char* id, bool enabled)
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    const OverlayBinding* b = FindOverlay(id);
+    if (b == nullptr || !mDomain || !b->registered) { return false; }
+    if (mDomain->IsOverlayEnabled(b->crc) != enabled) { return mDomain->ToggleOverlay(b->crc); }
+    return true;
+}
+
+void HexWorldView::ListOverlays(const std::function<void(const OverlayInfo&)>& fn) const
+{
+    HEXWORLDVIEW_ASSERT_OWNER();
+    for (const std::unique_ptr<OverlayBinding>& b : mOverlays)
+    {
+        const bool enabled = mDomain ? mDomain->IsOverlayEnabled(b->crc) : false;
+        fn(OverlayInfo{ b->overlay->Id(), b->overlay->Label(), enabled, b->overlay->Available() });
+    }
+}
+
 void HexWorldView::Update(const Dia::SimTime::SimTimeContext& ctx)
 {
     HEXWORLDVIEW_ASSERT_OWNER();
     if (!mDomain) { return; }
     OnSizeChanged();
     CheckAvailability();
+    RefreshDetailsIfActiveChanged(); // a cells.layer.* command or a fallback may have changed the active layer
 
     if (mDeps.windowSize)
     {
@@ -412,6 +657,14 @@ void HexWorldView::Update(const Dia::SimTime::SimTimeContext& ctx)
 
     if (haveInput)
     {
+        // The viewer ignores a press that starts off the map; a plain click that starts and ends off the map clears the selection.
+        const bool pressed  = snap.pointer.left && !mPrevLeft;
+        const bool released = !snap.pointer.left && mPrevLeft;
+        const bool onMap = Dia::CellLayers::CellPicker::Pick(PickerView(), snap.pointer.x, snap.pointer.y, mGrid->Desc()).valid;
+        if (pressed) { mPressedOffMap = !onMap; }
+        if (released && mPressedOffMap && !onMap && !snap.pointer.shift && !snap.pointer.ctrl && !snap.pointer.alt) { ClearSelection(); }
+        if (released) { mPressedOffMap = false; }
+        mPrevLeft = snap.pointer.left;
         mDomain->SubmitPointerFrame(snap.pointer, PickerView());
         if (!mFirstPointerLogged)
         {

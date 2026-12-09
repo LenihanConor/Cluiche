@@ -11,17 +11,25 @@
 // Threading: every public entry point runs on the thread that constructed the view (asserted in Debug; IsOwnerThread()
 // is the testable query). No mutex-guarded cross-PU reads.
 //
-// Not here yet (later tasks of the plan): overlay hosting, selection/hover/detail wiring, transition, terrain shade.
+// Selection / hover / detail: click selects one cell (the viewer's pointer frame), SelectCell/ClearSelection/GetSelection drive
+// the same CellSelection. One cell-detail provider is registered per offering system (active layer's system first); callers
+// add more with AddDetailProvider. Overlays: AddOverlay hosts a non-owning IHexWorldOverlay, drawn only when enabled and
+// Available(). Registrations are removed by Teardown (the overlay list and extra providers are kept for a re-Build).
+//
+// Not here yet (later tasks of the plan): transition, terrain shade.
 // Spec: docs/specs/features/draoi/extract-hexworld-view.md
 #pragma once
 
 #include <DraoiHexWorld/IHexWorldFieldOffer.h>
+#include <DraoiHexWorld/IHexWorldOverlay.h>
 #include <DraoiHexWorld/SharedWorldHexGrid.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
 #include <DraoiHexWorldView/HexWorldViewConfig.h>
 #include <DraoiHexWorldView/WorldCameraController.h>
 
+#include <DiaCellLayers/CellDetailRegistry.h>
 #include <DiaCellLayers/CellLayerRegistry.h>
+#include <DiaCellLayers/SelectionTools.h>
 #include <DiaCellLayers/CellPicker.h>
 #include <DiaCellLayers/CellLayerViewerDomain.h>
 #include <DiaCellLayers/LayerUploader.h>
@@ -37,6 +45,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -121,6 +130,38 @@ public:
     void ListLayers(const std::function<void(const LayerInfo&)>& fn) const;
     uint32_t LayerCount() const { return static_cast<uint32_t>(mLayers.size()); }
 
+    // ---- Selection (the active grid's DiaCellLayers selection) ----
+    // Replaces the selection with one cell. False when (x, y) is outside the grid or the view is not built.
+    bool SelectCell(int x, int y);
+    void ClearSelection();
+    bool HasSelection() const;
+    // First selected cell (row-major); false when nothing is selected.
+    bool GetSelection(int& x, int& y) const;
+
+    // ---- Cell details (rows shown in the HexWorld Viewer) ----
+    // Registers an extra provider (CoW content) against the view's grid. False when not built, the name is empty or taken, or the
+    // registry is full. The delegate's target must outlive Teardown. Kept across a re-Build.
+    bool AddDetailProvider(const char* name, Dia::CellLayers::CellDetailProviderFn fn);
+
+    // ---- Overlays ----
+    struct OverlayInfo
+    {
+        const char* id;
+        const char* label;
+        bool        enabled;
+        bool        available;
+    };
+    // Hosts a game overlay (non-owning; the overlay must outlive Teardown). Enabled state starts at DefaultEnabled().
+    // False when null, the id is empty or already hosted, or the registry is full.
+    bool AddOverlay(IHexWorldOverlay* overlay);
+    bool SetOverlayEnabled(const char* id, bool enabled);
+    void ListOverlays(const std::function<void(const OverlayInfo&)>& fn) const;
+    uint32_t OverlayCount() const { return static_cast<uint32_t>(mOverlays.size()); }
+    // overlay_alpha look number from the view config (present == false when neither sidecar nor config supplied one).
+    const HexWorldViewTweakable& OverlayAlpha() const { return mDeps.config.tweakables.overlayAlpha; }
+    // Largest IDebugDraw::DroppedCount() seen at the end of a viewer draw (overlay lines included).
+    uint32_t DroppedLineCount() const { return mMaxDropped; }
+
     // The application registers these (the view does not): the viewer's debug domain and the IVisualDebugger.
     Dia::CellLayers::CellLayerViewerDomain* Viewer() { return mDomain.Get(); }
     Dia::Debug::IVisualDebugger&            DebugLayer() { return mDebugLayer; }
@@ -160,7 +201,34 @@ private:
         HexWorldView& mView;
     };
 
+    struct DetailBinding
+    {
+        HexWorldView* view = nullptr;
+        uint32_t      sourceIndex = 0;
+        void Build(uint32_t cellIndex, Dia::CellLayers::CellDetailBuilder& out);
+    };
+    struct ExtraDetail
+    {
+        std::string                           name;
+        Dia::CellLayers::CellDetailProviderFn fn;
+    };
+    struct OverlayBinding
+    {
+        HexWorldView*        view = nullptr;
+        IHexWorldOverlay*    overlay = nullptr;
+        Dia::Core::StringCRC crc;
+        bool                 registered = false;
+        void Draw(Dia::Core::IDebugDraw& draw, const void* selection);
+    };
+
     bool RegisterLayers();
+    bool RegisterDetails();
+    void UnregisterDetails();
+    void RefreshDetailsIfActiveChanged();
+    bool RegisterOverlay(OverlayBinding& b);
+    void RegisterOverlays();
+    void UnregisterOverlays();
+    const OverlayBinding* FindOverlay(const char* id) const;
     void UnregisterLayers();
     Dia::CellLayers::CellPickerView PickerView() const;
     void FitCamera();
@@ -182,6 +250,13 @@ private:
     Dia::Core::UniquePtr<Dia::CellLayers::CellLayerViewerDomain> mDomain;
     bool                 mLayersRegistered   = false;
     bool                 mCommandsRegistered = false;
+    bool                 mDetailsRegistered  = false;
+    std::vector<DetailBinding>                  mDetailBindings;  // one per offering source that has a config layer
+    std::vector<uint32_t>                       mDetailSources;   // registration order, active layer's source first
+    std::vector<ExtraDetail>                    mExtraDetails;
+    Dia::Core::StringCRC                        mDetailActive;    // active layer the provider order was built for
+    std::vector<float>                          mDetailScratch;
+    std::vector<std::unique_ptr<OverlayBinding>> mOverlays;
     DebugLayerImpl       mDebugLayer{ *this };
 
     // Camera + input.
@@ -193,6 +268,8 @@ private:
     bool  mHavePrevMouse = false;
     float mPrevMouseX = 0.0f, mPrevMouseY = 0.0f;
     bool  mFirstPointerLogged = false;
+    bool  mPrevLeft = false;
+    bool  mPressedOffMap = false;
 
     // Upload tracking and fallback.
     uint64_t mSeenUploads = 0;

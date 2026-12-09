@@ -5,6 +5,8 @@
 
 #include <DraoiHexWorldView/HexWorldView.h>
 #include <DraoiHexWorld/Testing/FakeHexWorldFieldOffer.h>
+#include <DraoiHexWorld/Testing/FakeHexWorldOverlay.h>
+#include <DiaCellLayers/CellPicker.h>
 
 #include <DiaCellLayers/Testing/CellLayerTestSupport.h>
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
@@ -73,6 +75,35 @@ struct Rig
         if (build) { EXPECT_TRUE(view->Build()); }
     }
 
+    // Pixel at the centre of cell (x, y) under the view's current camera (asserts the picker agrees).
+    Vector2D PixelOf(int x, int y)
+    {
+        const uint32_t idx = static_cast<uint32_t>(y * view->Grid().Dimensions().width + x);
+        const Vector2D c = view->Grid().CellCenter(idx);
+        const auto& cam = view->Camera().State();
+        Vector2D px(window.x * 0.5f + (c.x - cam.centreX) * cam.zoom, window.y * 0.5f + (c.y - cam.centreY) * cam.zoom);
+        Dia::CellLayers::CellPickerView pv;
+        pv.viewportWidth = window.x; pv.viewportHeight = window.y;
+        pv.cameraX = cam.centreX; pv.cameraY = cam.centreY; pv.zoom = cam.zoom;
+        const auto picked = Dia::CellLayers::CellPicker::Pick(pv, px.x, px.y, view->Grid().Desc());
+        EXPECT_TRUE(picked.valid);
+        EXPECT_EQ(picked.index, idx);
+        return px;
+    }
+
+    // A left click at pixel p: press frame, then release frame (the viewer selects on release).
+    void Click(Vector2D p)
+    {
+        input.pointer.valid = true;
+        input.pointer.x = p.x; input.pointer.y = p.y;
+        haveInput = true;
+        input.pointer.left = true;
+        Frame();
+        input.pointer.left = false;
+        Frame();
+        haveInput = false;
+    }
+
     // One frame like the host application: Update then Draw (the debug layer manager calls DebugLayer().Draw).
     void Frame()
     {
@@ -135,7 +166,7 @@ TEST(HexWorldView, ViewerAndDebugLayerAreExposedNotRegistered)
     // The only thing the view registers outside the layer registry is the sim-hosted cells.* commands.
     for (const std::string& name : r.registrar.Names()) { EXPECT_EQ(name.rfind("cells.", 0), 0u) << name; }
     EXPECT_TRUE(r.registrar.Has("cells.select.cell"));
-    EXPECT_EQ(r.registry.OverlayCount(), 0u);   // overlay hosting is a later task
+    EXPECT_EQ(r.registry.OverlayCount(), 0u);   // none added
 }
 
 // ---- AC 5: version-gated redraw ----
@@ -410,4 +441,211 @@ TEST(HexWorldView, ViewBuiltOnAnotherThreadIsOwnedByThatThread)
     ownedByMain = mainRig.view->IsOwnerThread();
     EXPECT_TRUE(ownedByWorker);
     EXPECT_TRUE(ownedByMain);
+}
+
+// ---- Selection (AC 8) ----
+
+TEST(HexWorldViewSelection, SelectCellOutOfBoundsIsRejected)
+{
+    Rig r;
+    EXPECT_FALSE(r.view->SelectCell(-1, 0));
+    EXPECT_FALSE(r.view->SelectCell(0, -1));
+    EXPECT_FALSE(r.view->SelectCell(8, 0));
+    EXPECT_FALSE(r.view->SelectCell(0, 6));
+    EXPECT_FALSE(r.view->HasSelection());
+}
+
+TEST(HexWorldViewSelection, SelectCellThenClear)
+{
+    Rig r;
+    EXPECT_TRUE(r.view->SelectCell(3, 2));
+    int x = -1, y = -1;
+    ASSERT_TRUE(r.view->GetSelection(x, y));
+    EXPECT_EQ(x, 3);
+    EXPECT_EQ(y, 2);
+    r.view->ClearSelection();
+    EXPECT_FALSE(r.view->HasSelection());
+}
+
+TEST(HexWorldViewSelection, SelectBeforeBuildIsRejected)
+{
+    Rig r(kBothFields, nullptr, false);
+    EXPECT_FALSE(r.view->SelectCell(1, 1));
+}
+
+TEST(HexWorldViewSelection, ClickSelectsExactlyOneCell)
+{
+    Rig r;
+    r.Frame();   // fits the camera
+    r.Click(r.PixelOf(4, 3));
+    int x = -1, y = -1;
+    ASSERT_TRUE(r.view->GetSelection(x, y));
+    EXPECT_EQ(x, 4);
+    EXPECT_EQ(y, 3);
+    const Dia::CellLayers::ICellSelectionView* sel = r.registry.SelectionView(&r.view->Grid().Desc());
+    ASSERT_NE(sel, nullptr);
+    EXPECT_EQ(sel->Count(), 1u);
+    r.Click(r.PixelOf(1, 1));   // a second click replaces, not adds
+    EXPECT_EQ(sel->Count(), 1u);
+    ASSERT_TRUE(r.view->GetSelection(x, y));
+    EXPECT_EQ(x, 1);
+    EXPECT_EQ(y, 1);
+}
+
+TEST(HexWorldViewSelection, OffMapClickClearsTheSelection)
+{
+    Rig r;
+    r.Frame();
+    ASSERT_TRUE(r.view->SelectCell(2, 2));
+    r.Click(Vector2D(1.0f, 1.0f));   // top-left corner of the window: outside the fitted map
+    EXPECT_FALSE(r.view->HasSelection());
+}
+
+TEST(HexWorldViewSelection, DetailProviderIsInvokedForTheSelectedCellAndActiveSystemIsFirst)
+{
+    Rig r;
+    struct Extra
+    {
+        uint32_t cell = 0xFFFFFFFFu;
+        void Build(uint32_t c, Dia::CellLayers::CellDetailBuilder& out) { cell = c; out.Row("Extra", "yes"); }
+    } extra;
+    ASSERT_TRUE(r.view->AddDetailProvider("GameContent", fastdelegate::MakeDelegate(&extra, &Extra::Build)));
+    EXPECT_FALSE(r.view->AddDetailProvider("GameContent", fastdelegate::MakeDelegate(&extra, &Extra::Build)));   // duplicate name
+    ASSERT_TRUE(r.view->SelectCell(3, 2));
+
+    Dia::CellLayers::CellDetailResult result;
+    const uint32_t called = r.registry.Details().Build(&r.view->Grid().Desc(), 2u * 8u + 3u, nullptr, result);
+    EXPECT_EQ(called, 2u);   // the offering system ("Fake") and the extra
+    EXPECT_EQ(extra.cell, 19u);
+    ASSERT_GE(result.Count(), 5u);
+    EXPECT_EQ(result.At(0).kind, Dia::CellLayers::CellDetailRowKind::Section);
+    EXPECT_TRUE(result.At(0).label == "Fake");   // the system's rows come first, in the HexWorld Viewer
+    bool sawHeight = false;
+    for (uint32_t i = 0; i < result.Count(); ++i)
+    {
+        if (result.At(i).kind == Dia::CellLayers::CellDetailRowKind::Text && result.At(i).text == "19") { sawHeight = true; }
+    }
+    EXPECT_TRUE(sawHeight);   // fake.height at cell 19 reads 19
+}
+
+TEST(HexWorldViewSelection, ProviderCountsAreRemovedByTeardownAndRestoredByRebuild)
+{
+    Rig r;
+    EXPECT_EQ(r.registry.Details().ProviderCount(), 1u);
+    r.view->Teardown();
+    EXPECT_EQ(r.registry.Details().ProviderCount(), 0u);
+    ASSERT_TRUE(r.view->Build());
+    EXPECT_EQ(r.registry.Details().ProviderCount(), 1u);
+}
+
+// ---- Overlays (AC 9) ----
+
+namespace
+{
+struct DroppingDraw : public FakeDebugDraw
+{
+    uint32_t dropped = 0;
+    uint32_t DroppedCount() const override { return dropped; }
+};
+}
+
+TEST(HexWorldViewOverlay, DrawsOnlyWhenEnabledAndAvailable)
+{
+    Rig r;
+    FakeHexWorldOverlay o("fake.overlay", "Fake overlay", false, true);
+    ASSERT_TRUE(r.view->AddOverlay(&o));
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 0u);   // default off
+    ASSERT_TRUE(r.view->SetOverlayEnabled("fake.overlay", true));
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 1u);
+    ASSERT_TRUE(r.view->SetOverlayEnabled("fake.overlay", false));
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 1u);
+}
+
+TEST(HexWorldViewOverlay, UnavailableOverlayIsNotDrawnEvenWhenEnabled)
+{
+    Rig r;
+    FakeHexWorldOverlay o("fake.overlay", "Fake overlay", true, false);
+    ASSERT_TRUE(r.view->AddOverlay(&o));
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 0u);
+    o.SetAvailable(true);
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 1u);
+}
+
+TEST(HexWorldViewOverlay, DefaultEnabledStateIsRespectedAndListed)
+{
+    Rig r;
+    FakeHexWorldOverlay on("a.on", "On", true, true);
+    FakeHexWorldOverlay off("b.off", "Off", false, true);
+    ASSERT_TRUE(r.view->AddOverlay(&on));
+    ASSERT_TRUE(r.view->AddOverlay(&off));
+    EXPECT_FALSE(r.view->AddOverlay(&on));   // same id twice
+    EXPECT_FALSE(r.view->AddOverlay(nullptr));
+    std::vector<std::string> rows;
+    r.view->ListOverlays([&](const HexWorldView::OverlayInfo& i)
+    {
+        rows.push_back(std::string(i.id) + ":" + i.label + ":" + (i.enabled ? "1" : "0") + (i.available ? "1" : "0"));
+    });
+    ASSERT_EQ(rows.size(), 2u);
+    EXPECT_EQ(rows[0], "a.on:On:11");
+    EXPECT_EQ(rows[1], "b.off:Off:01");
+    EXPECT_FALSE(r.view->SetOverlayEnabled("missing", true));
+    r.Frame();
+    EXPECT_EQ(on.DrawCount(), 1u);
+    EXPECT_EQ(off.DrawCount(), 0u);
+}
+
+TEST(HexWorldViewOverlay, OverlayReceivesTheCurrentSelection)
+{
+    Rig r;
+    FakeHexWorldOverlay o("fake.overlay", "Fake overlay", true, true);
+    ASSERT_TRUE(r.view->AddOverlay(&o));
+    r.Frame();
+    EXPECT_FALSE(o.LastSelection().hasSelection);
+    ASSERT_TRUE(r.view->SelectCell(3, 2));
+    r.Frame();
+    EXPECT_TRUE(o.LastSelection().hasSelection);
+    EXPECT_EQ(o.LastSelection().cellIndex, 19u);
+}
+
+TEST(HexWorldViewOverlay, DroppedLineCountIsSurfaced)
+{
+    Rig r;
+    DroppingDraw d;
+    d.dropped = 7;
+    EXPECT_EQ(r.view->DroppedLineCount(), 0u);
+    r.view->Update(Ctx());
+    r.view->DebugLayer().Draw(d);
+    EXPECT_EQ(r.view->DroppedLineCount(), 7u);
+}
+
+TEST(HexWorldViewOverlay, AlphaComesFromTheConfigTweakable)
+{
+    Rig absent;
+    EXPECT_FALSE(absent.view->OverlayAlpha().present);
+    Rig r(R"({"fields":[{"id":"fake.height"}],"tweakables":{"overlay_alpha":0.35}})");
+    ASSERT_TRUE(r.view->OverlayAlpha().present);
+    EXPECT_FLOAT_EQ(r.view->OverlayAlpha().value, 0.35f);
+}
+
+TEST(HexWorldViewOverlay, TeardownRemovesRegistrationsAndRebuildRestoresThem)
+{
+    Rig r;
+    FakeHexWorldOverlay o("fake.overlay", "Fake overlay", true, true);
+    ASSERT_TRUE(r.view->AddOverlay(&o));
+    EXPECT_EQ(r.registry.OverlayCount(), 1u);
+    r.view->Teardown();
+    r.view->Teardown();
+    EXPECT_EQ(r.registry.OverlayCount(), 0u);
+    EXPECT_EQ(r.registry.Details().ProviderCount(), 0u);
+    ASSERT_TRUE(r.view->Build());
+    EXPECT_EQ(r.registry.OverlayCount(), 1u);
+    r.Frame();
+    EXPECT_EQ(o.DrawCount(), 1u);   // default-enabled again after the rebuild
+    r.view.reset();
+    EXPECT_EQ(r.registry.OverlayCount(), 0u);
 }
