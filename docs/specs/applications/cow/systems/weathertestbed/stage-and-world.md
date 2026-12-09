@@ -257,3 +257,23 @@ Each item supersedes contradicting text above (system spec amendment has the rea
 ### Open Design Questions (amendment)
 
 A. Size control. Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+
+## Showcase amendment (2026-12-08, user)
+
+The user asked for an E2E that shows weather patterns on a real terrain and that what they do is reasonable, with visuals from both the run's data and the in-game debug view. Each item supersedes contradicting text above.
+
+1. **Showcase E2E.** A standalone scenario (`cow/weathertestbed/test_weather_showcase.py`, its own plan entry, not in the default suite) runs on `coast_range` after spin-up and steps weeks with `cow.worldstep.step` (no wall-clock waits). It has four **beats**, each exporting `cow.weather.state` at the frames it needs:
+   - **Seasons:** one year in 4-week frames. Temperature and snow pack.
+   - **Rain shadow:** the `rain_shadow` preset (`cow.weather.load_preset`) for 13 weeks. Precipitation and moisture.
+   - **Storm:** one `cow.weather.influence` storm impulse at an ocean cell near the map centre (Feature 3's `ChooseStormCell` rule), observed week by week for 6 weeks. Pressure anomaly and precipitation.
+   - **Drought:** the `drought` preset for 13 weeks against the `coast_range` baseline. Moisture and precipitation.
+2. **Reasonable means comparative.** Every check compares two measured quantities from the same run (A > B, rises then falls); there are **no tuned absolute thresholds**, so the checks hold on any world and need no calibration. Checks: the warmest frame's mean land temperature exceeds the coldest frame's; snow pack on high ground (elevation ≥ 0.6) peaks in the cold half of the year and is lower at the warm frame than at its peak; windward-side precipitation exceeds lee-side over the rain-shadow beat (sides from the prevailing wind across the main ridge); the storm cell's pressure anomaly is largest in the first week after the impulse and lower at week 6 than week 1, and its neighbourhood precipitation in week 1 exceeds the same cells' pre-storm week; mean land moisture and precipitation over the drought beat are below the baseline's over the same weeks. Every field stays finite and inside its range in every frame.
+3. **Known limitation stays visible.** The storm decays in place (no advection; Feature 3 Test 3 known failures). The storm beat checks only what the current model claims; it does not assert movement. When A4 §2 settles storm movement, the beat gains a movement check.
+4. **Data report.** The scenario writes one self-contained HTML file (`Cluiche/out/CoW/weather_showcase/index.html`; no external scripts, fonts or network) with, per beat, hex maps of the beat's fields per frame (inline SVG; wind as arrows), small time-series of the compared quantities, and each check's result and measured values beside the picture it is about. Visuals are for human review; the comparative checks are the gate.
+5. **In-game captures.** Once rows 14a, 15 and 18 put `WeatherDebugDomain` and the card in the stage, each beat also captures the game frame (the stage's capture command) at its key frames, and the report shows the capture beside the data map of the same week.
+
+### Acceptance Criteria (showcase)
+
+27. The showcase scenario runs the four beats on `coast_range` by command stepping only and every comparative check in item 2 passes; a failing check names itself and prints both measured values.
+28. The report is one HTML file with no external references, shows every beat's maps, series and check results, and is rewritten on each run.
+29. With the debug view in the stage, each beat's key frames include an in-game capture shown beside the matching data map; a capture that fails to write fails the scenario.
