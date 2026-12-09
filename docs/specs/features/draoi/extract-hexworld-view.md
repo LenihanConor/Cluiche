@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldView (shared in-game hex world data view)
 
 **Parent:** @docs/specs/applications/draoi/draoi.md (extraction specs; placement decided 2026-12-09)
-**Status:** `Draft` (2026-12-09). **Mockup:** owed ([mockups/hexworldview.html](mockups/hexworldview.html), user sign-off before Approved).
+**Status:** `Approved` (2026-12-09, user). **Mockup:** v1 drafted ([mockups/hexworldview.html](mockups/hexworldview.html)); the user's sign-off is the gate for build tasks 2 onward (task 1).
 **Origin:** User, 2026-12-09: WeatherTestbed draws nothing in the viewport; the terrain testbed's view (elevation, latitude, ...) is the model, and weather, hydrology and ecology need the same. Roadmap: @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md (Direction, rows B1 to W4).
 **Depends on / ordering:** DiaCellLayers, DiaBgfx `CellFieldRenderer` (Dia, built); `DraoiHexWorld` core (built); the terrain extraction (Done 2026-11-22). Unblocks WeatherTestbed row W2 and the Hydrology and Ecology testbeds.
 
@@ -76,7 +76,7 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 0 | Spikes (read-only plus a throwaway test): (a) can `CellFieldRenderer` draw two layers with per-layer alpha so crossfade and shade need no Dia change; (b) where `WeatherLayerSource` / `WorldLayerSource` fit `IHexWorldFieldOffer`; (c) size each `WorldGenViewHost` method as generic, terrain-owned or CoW-owned | Findings in notes; a Dia change is flagged, not made | Not Started | sonnet | Escalation rule: a new Dia header or API stops here for the user |
-| 1 | Mockup `mockups/hexworldview.html`: layer switcher with groups and hotkeys, legend, overlay toggles, shade and fade controls, click detail, weather and terrain examples | Opens in a browser; user sign-off recorded here | Not Started | sonnet | **GATE: user sign-off.** Do not re-ask once recorded |
+| 1 | Mockup `mockups/hexworldview.html`: layer switcher with groups and hotkeys, legend, overlay toggles, shade and fade controls, click detail, weather and terrain examples | Opens in a browser; user sign-off recorded here | In Progress | sonnet | **GATE: user sign-off.** Do not re-ask once recorded |
 | 2 | RED then GREEN: core seams `IHexWorldFieldOffer`, `IHexWorldOverlay` and fakes in `DraoiHexWorld/Testing/` | AC 4 (fake sim) | Not Started | sonnet | New core headers: AD-001 sign-off first |
 | 3 | RED then GREEN: view config schema, loader and validation | AC 3, AC 12 | Not Started | sonnet | Reuse the DiaValueSchema sidecar path |
 | 4 | Move `WorldCameraController`; build the view core (grid, registry, uploader, viewer, `Update`, `Draw`) against fakes | AC 1, AC 5, AC 10, AC 11, AC 14 | Not Started | sonnet | `dia docs vcxproj-add`; one build at a time |
@@ -104,4 +104,4 @@ SimPU only, as today. Every call comes from the thread that owns the viewer. No 
 3. **Who writes the registration code for each sim?** Today CoW's `WeatherLayerRegistration` and `WorldLayerSource` register layers themselves. This spec defines the offer and the config; whether weather's offer implementation lives in `DraoiHexWorldWeather` or stays a CoW adapter (weather's registration is bound to the CoW sidecar today) is decided in the weather-debug amendment (roadmap row B2), not here.
 
 ## Status
-Draft 2026-12-09. Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. Plan: written at implementation start.
+Approved 2026-12-09 by the user (build gated on mockup sign-off, task 1). Interview answers recorded: layered base map with optional shade toggle; snap plus fade toggle in this spec; one layer plus overlays; view owns layer, overlay and inspect only. Plan: written at implementation start.
