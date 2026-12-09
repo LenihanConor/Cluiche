@@ -58,6 +58,12 @@ Dia::SimTime::SimTimeContext Ctx()
     return Dia::SimTime::SimTimeContext{ Dia::Core::TimeAbsolute::Zero(), Dia::Core::TimeRelative::CreateFromSeconds(1.0f / 60.0f), 0, 1.0f, false };
 }
 
+// The shipped terrain view config (Global/WorldGen/worldgen_view.json), found from the source tree.
+std::string ShippedWorldGenViewConfigPath()
+{
+    return Draoi::HexWorld::Testing::Detail::FindUpwards("Cluiche/Assets/CoW/Global/WorldGen/worldgen_view.json", false);
+}
+
 struct Rig
 {
     TestSession session;
@@ -83,6 +89,7 @@ struct Rig
         if (generate)
             Tick(12345);
         WorldGenViewHost::Deps d;
+    d.viewConfigPath = ShippedWorldGenViewConfigPath();
         d.registry = &registry;
         d.cellField = &cellField;
         d.schema = schema;
@@ -115,7 +122,79 @@ struct Rig
     }
 };
 
+const uint64_t kParityFingerprint = 10734682613794231303ull;   // recorded from the pre-migration host (seed 12345, default size)
+const char* const kParityOverlayOrder = "b747d52c:Rivers;626a1403:Dynasty starts;3fa17e91:Guarantee evidence;7ea9948b:Neighbours 0-5;ee2590f0:Region edges;bc00aa63:Sites;";
+
 int IndexOf(const Rig& r, int x, int y) { return y * r.host->Grid().Dimensions().width + x; }
+}
+
+// Parity gate for the move onto the shared HexWorldView (extract-hexworld-view task 7 part B): the registered layer ids, groups, kinds,
+// schema keys, registration order and every layer's cell values for a fixed-seed world, folded into one FNV-1a fingerprint.
+// The expected values were recorded from the pre-migration host and must not change.
+namespace
+{
+uint64_t Fnv(uint64_t h, const void* data, size_t n)
+{
+    const unsigned char* p = static_cast<const unsigned char*>(data);
+    for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 1099511628211ull; }
+    return h;
+}
+uint64_t FnvStr(uint64_t h, const char* s) { return Fnv(h, s, std::strlen(s) + 1); }
+
+struct LayerParity
+{
+    uint64_t    fingerprint = 14695981039346656037ull;
+    uint32_t    layers = 0;
+    std::string overlayOrder;
+    std::string detail;     // one line per layer: id group kind valueHash (printed on mismatch)
+};
+
+LayerParity MeasureParity(Rig& r)
+{
+    LayerParity out;
+    const uint32_t cells = static_cast<uint32_t>(r.host->Grid().Dimensions().width) * static_cast<uint32_t>(r.host->Grid().Dimensions().height);
+    std::vector<float> values(cells);
+    for (uint32_t i = 0; i < r.registry.LayerCount(); ++i)
+    {
+        const Dia::CellLayers::CellLayerDesc* d = r.registry.LayerAt(i);
+        std::fill(values.begin(), values.end(), -1.0f);
+        d->read(values.data(), cells);
+        uint64_t vh = 14695981039346656037ull;
+        vh = Fnv(vh, values.data(), values.size() * sizeof(float));
+        const uint32_t id = d->id.Value(), key = d->schemaKey.Value();
+        const int kind = static_cast<int>(d->kind);
+        const bool onGrid = d->grid == &r.host->Grid().Desc();
+        uint64_t& h = out.fingerprint;
+        h = Fnv(h, &id, sizeof(id));
+        h = Fnv(h, &key, sizeof(key));
+        h = FnvStr(h, d->group.AsCStr());
+        h = Fnv(h, &kind, sizeof(kind));
+        h = Fnv(h, &onGrid, sizeof(onGrid));
+        h = Fnv(h, &vh, sizeof(vh));
+        char line[160];
+        snprintf(line, sizeof(line), "%08x %s kind=%d grid=%d values=%016llx\n", id, d->group.AsCStr(), kind, onGrid ? 1 : 0, static_cast<unsigned long long>(vh));
+        out.detail += line;
+        ++out.layers;
+    }
+    for (uint32_t i = 0; i < r.registry.OverlayCount(); ++i)
+    {
+        const Dia::CellLayers::CellOverlayDesc* o = r.registry.OverlayAt(i);
+        char buf[48];
+        snprintf(buf, sizeof(buf), "%08x:%s;", o->id.Value(), o->label.AsCStr());
+        out.overlayOrder += buf;
+    }
+    return out;
+}
+}
+
+TEST(WorldGenViewHost, TerrainParityLayerListAndEveryLayersValuesMatchTheRecordedBaseline)
+{
+    Rig r;
+    ASSERT_TRUE(r.host->Build());
+    const LayerParity p = MeasureParity(r);
+    EXPECT_EQ(p.layers, WorldLayerSource::Count());
+    EXPECT_EQ(p.fingerprint, kParityFingerprint) << "layers:\n" << p.detail;
+    EXPECT_EQ(p.overlayOrder, std::string(kParityOverlayOrder));
 }
 
 TEST(WorldGenViewHost, BuildRegistersEveryDescriptorAndFourOverlaysAgainstOneGrid)
@@ -593,6 +672,7 @@ TEST(WorldGenViewHost, BuildFailsCleanlyWithoutRegistry)
 {
     TestSession session;
     WorldGenViewHost::Deps d;
+    d.viewConfigPath = ShippedWorldGenViewConfigPath();
     WorldGenViewHost host(session, d);
     EXPECT_FALSE(host.Build());
     EXPECT_FALSE(host.IsBuilt());
@@ -1660,6 +1740,7 @@ TEST(WorldGenViewHost, DomainViewJsonListsTheNewDrawersWithLabelsAvailabilityAnd
     ASSERT_TRUE(module.GetSiteRegistry().Register(&sites.nexus));
     ASSERT_TRUE(module.GetSiteRegistry().Register(&sites.start));
     WorldGenViewHost::Deps d;
+    d.viewConfigPath = ShippedWorldGenViewConfigPath();
     d.registry = &registry;
     d.cellField = &cellField;
     d.registrar = &registrar;
@@ -1745,6 +1826,7 @@ TEST(WorldGenViewHost, CompactDomainStateAtLargeWithRealViewAndFailedReportStays
     s.Regenerate(Obj("seed", 12345));
     settle();
     WorldGenViewHost::Deps d;
+    d.viewConfigPath = ShippedWorldGenViewConfigPath();
     d.registry = &registry;
     d.cellField = &cellField;
     d.registrar = &registrar;

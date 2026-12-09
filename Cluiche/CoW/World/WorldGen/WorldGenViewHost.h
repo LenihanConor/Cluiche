@@ -1,24 +1,24 @@
-// S-1 World Generation map view: hosts the DiaCellLayers viewer over the generated world (SimPU only, debug builds).
-// Mirrors CluicheTest's CellLayersViewerTestStageModule (BuildViewer / SubmitPointerInput / FitCameraToActiveGrid /
-// TeardownViewer) but owns the pieces itself: hex grid, layer registrations, overlays, detail provider, uploader, viewer
-// domain, camera controller. The viewer's state-relay adapter is NOT registered as a panel card; the World Generation card
-// drives the viewer through IWorldGenView.
+// S-1 World Generation map view: a thin CoW adapter over the shared Draoi HexWorldView (extract-hexworld-view task 7).
+// The view owns the grid registration and rebuild, layer registration, uploader, viewer domain, camera, input and the
+// Update/Draw plumbing. This host feeds it the terrain package's offer (TerrainFieldOffer) and the terrain view config
+// (Global/WorldGen/worldgen_view.json; extra stratum layers are appended to it from the offer), hosts the Draoi terrain
+// overlays (rivers, neighbours, region edges, spec marker overlay) plus the CoW-only overlays (sites per kind, guarantee
+// evidence), adds the "Terrain" cell-detail provider and implements CoW's IWorldGenView on top (site kinds, guarantee
+// extensions). Camera2D/InputStream port binding stays here (PD-012); the registration of Viewer() with the debug-domain
+// registry and of DebugLayer() with the layer manager is the caller's.
 //
-// Per Sim frame the owner calls Update(ctx) (size check, input, camera, pointer frame). The viewer itself is driven by
-// Draw(IDebugDraw&) from the debug layer manager (DebugLayer() is the IVisualDebugger to register): base resolve, version-gated
-// upload (WorldLayerSource::Version == session.Revision()), CellField draw request, overlays, selection outline, hover.
-//
-// The registry borrows the grid desc by address. The grid lives in an optional and is re-emplaced in place on a size change,
-// so the desc address is stable, the registry's selection entry is reused (it has a fixed number of slots) and layers are
-// unregistered, flushed through one empty-state viewer update (the uploader releases its CellField layers) and re-registered.
-// Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (task 7)
+// Per Sim frame the owner calls Update(ctx). The viewer itself is driven by Draw(IDebugDraw&) from the debug layer manager
+// (DebugLayer() is the IVisualDebugger to register).
+// Spec: docs/specs/features/draoi/extract-hexworld-view.md
 #pragma once
 
 #ifdef DIA_DEBUG
 
 #include "World/WorldGen/IWorldGenView.h"
 
-#include <DraoiHexWorldView/WorldCameraController.h>
+#include <DraoiHexWorldView/HexWorldView.h>
+#include <DraoiHexWorldTerrain/TerrainFieldOffer.h>
+#include <DraoiHexWorldTerrain/TerrainOverlays.h>
 #include <DraoiHexWorldTerrain/WorldGenSession.h>
 #include <DraoiHexWorld/SharedWorldHexGrid.h>
 #include <DraoiHexWorld/WorldHexGrid.h>
@@ -28,19 +28,16 @@
 #include <DiaCellLayers/CellDetailRegistry.h>
 #include <DiaCellLayers/CellLayerRegistry.h>
 #include <DiaCellLayers/CellLayerViewerDomain.h>
-#include <DiaCellLayers/LayerUploader.h>
 #include <DiaCellLayers/MirrorQueries.h>
-#include <DiaCellLayers/SelectionInput.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/DebugDraw/IDebugDraw.h>
 #include <DiaCore/DebugDraw/IVisualDebugger.h>
-#include <DiaCore/Memory/UniquePtr.h>
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <DiaGraphics/CellField/CellFieldRegistry.h>
 #include <DiaMaths/Vector/Vector2D.h>
 
 #include <functional>
-#include <optional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -53,11 +50,7 @@ class WorldGenViewHost : public IWorldGenView
 {
 public:
     // One frame of raw input, already mapped: the viewer's pointer frame plus the camera keys and wheel.
-    struct InputSnapshot
-    {
-        Dia::CellLayers::SelectionInput::PointerFrame pointer;
-        Draoi::HexWorld::CameraInput                  camera;   // keys + wheel + mouse; drag and dt are filled by the host
-    };
+    using InputSnapshot = Draoi::HexWorld::HexWorldView::InputSnapshot;
 
     struct Deps
     {
@@ -70,6 +63,8 @@ public:
         // drives its rebuilds. Null = the host keeps a private grid (unit tests).
         Draoi::HexWorld::SharedWorldHexGrid*        sharedGrid = nullptr;
         Dia::CellLayers::IMirrorQueryRegistrar*     registrar = nullptr;  // sim-hosted cells.* commands; null = not registered
+        // Terrain view config (worldgen_view.json). Empty = the catalogue alias kViewConfigAlias through PathStore.
+        std::string                                 viewConfigPath;
 
         // Application modules (stage module fills these). When a port below is empty and the module is set, the host binds it.
         Cluiche::AppFlow::Camera2DModule*           camera = nullptr;
@@ -87,15 +82,15 @@ public:
     WorldGenViewHost(const WorldGenViewHost&)            = delete;
     WorldGenViewHost& operator=(const WorldGenViewHost&) = delete;
 
-    // Registers layers, overlays, detail provider, builds uploader + viewer, registers the cells.* commands.
+    // Hosts the overlays, builds the shared view (layers, uploader, viewer, cells.* commands) and adds the Terrain detail provider.
     bool Build();
     // Once per Sim frame: size check, input -> camera -> pointer frame.
     void Update(const Dia::SimTime::SimTimeContext& ctx);
-    // Once per draw: drives the viewer (see header comment). Call from DebugLayer().
+    // Once per draw: drives the viewer. Call from DebugLayer().
     void Draw(Dia::Core::IDebugDraw& draw);
     // Unregisters commands, overlays, layers and details, then destroys the viewer and uploader. Idempotent.
     void Teardown();
-    bool IsBuilt() const { return mDomain.Get() != nullptr; }
+    bool IsBuilt() const { return mView && mView->IsBuilt(); }
 
     // Re-syncs with session.Dimensions(); a no-op when they match the grid. Update and Draw call this themselves.
     void OnSizeChanged();
@@ -104,18 +99,18 @@ public:
     Dia::Debug::IVisualDebugger& DebugLayer() { return mDebugLayer; }
 
     // Frames in which the viewer uploaded layer data (one per revision on idle sessions; a base switch also counts).
-    uint32_t UploadCount() const { return mUploadFrames; }
+    uint32_t UploadCount() const { return mView ? mView->UploadCount() : 0u; }
     // Session revision whose data the viewer last uploaded; equals session.Revision() once the new world is visible.
     uint32_t LayerVersion() const { return mUploadedRevision; }
-    uint64_t ReadFailures() const { return mUploader ? mUploader->ReadFailures() : 0u; }
+    uint64_t ReadFailures() const { return mView ? mView->ReadFailures() : 0u; }
     // Largest IDebugDraw::DroppedCount() seen at the end of a viewer draw (the DebugDraw budget overflow signal).
-    uint32_t DroppedCount() const { return mMaxDropped; }
+    uint32_t DroppedCount() const { return mView ? mView->DroppedCount() : 0u; }
 
     const Draoi::HexWorld::WorldHexGrid& Grid() const { return *mGrid; }
-    Dia::CellLayers::CellLayerViewerDomain* Viewer() { return mDomain.Get(); }
-    const Draoi::HexWorld::WorldCameraController& Camera() const { return mCamera; }
-    uint32_t RiverSegmentRebuilds() const { return mRiverRebuilds; }
-    uint32_t RegionEdgeRebuilds() const { return mRegionEdgeRebuilds; }
+    Dia::CellLayers::CellLayerViewerDomain* Viewer() { return mView ? mView->Viewer() : nullptr; }
+    const Draoi::HexWorld::WorldCameraController& Camera() const { return mView ? mView->Camera() : mNoCamera; }
+    uint32_t RiverSegmentRebuilds() const { return mRivers ? mRivers->RebuildCount() : 0u; }
+    uint32_t RegionEdgeRebuilds() const { return mEdges ? mEdges->RebuildCount() : 0u; }
 
     // IWorldGenView
     bool SelectCell(int x, int y) override;
@@ -144,25 +139,9 @@ public:
     static const char* const kSiteKindPrefix;       // "sites.": per-kind toggle ids are "sites.<kind id>" (start on)
     static constexpr float   kSiteMarkerScale = 0.45f;   // marker radius = cell size * scale
     static const char* const kDefaultModeAlias;   // "terrain"
+    static const char* const kViewConfigAlias;    // "json.worldgen_view" (catalogue alias of worldgen_view.json)
 
 private:
-    struct LayerBinding
-    {
-        WorldGenViewHost*                         host = nullptr;
-        const Draoi::HexWorld::WorldLayerDesc*    desc = nullptr;
-        void     Read(float* out, uint32_t count);
-        uint64_t Version();
-    };
-
-    // One per extra stratum set (WorldLayerSource::ExtraStrataLayers); stable addresses like mBindings.
-    struct ExtraBinding
-    {
-        WorldGenViewHost*                 host = nullptr;
-        Draoi::HexWorld::ExtraStrataLayerDesc desc;
-        void     Read(float* out, uint32_t count);
-        uint64_t Version();
-    };
-
     class DebugLayerImpl : public Dia::Debug::IVisualDebugger
     {
     public:
@@ -173,21 +152,16 @@ private:
         WorldGenViewHost& mHost;
     };
 
-    bool RegisterLayers();
-    void UnregisterLayers();
-    bool RegisterOverlays();
-    void UnregisterOverlays();
-    Dia::CellLayers::CellPickerView PickerView() const;
+    // CoW-only overlays hosted by the shared view; they draw through the host (caches and toggles live there).
+    class SitesOverlay;
+    class EvidenceOverlay;
+    class SingleSelectionNeighbours;   // the Draoi neighbours overlay, drawn only for a one-cell selection (as before)
+
     void RefreshPorts();
-    void FitCamera();
-    bool SelectedCell(const void* selectionView, int& cell) const;
+    bool AddOverlays();
     const char* DefaultBaseId() const;
-    void DrawRivers(Dia::Core::IDebugDraw& draw, const void* selection);
-    void DrawNeighbours(Dia::Core::IDebugDraw& draw, const void* selection);
-    void DrawRegionEdges(Dia::Core::IDebugDraw& draw, const void* selection);
-    void DrawSites(Dia::Core::IDebugDraw& draw, const void* selection);
-    void DrawMarkers(Dia::Core::IDebugDraw& draw, const void* selection);
-    void DrawEvidence(Dia::Core::IDebugDraw& draw, const void* selection);
+    void DrawSites(Dia::Core::IDebugDraw& draw);
+    void DrawEvidence(Dia::Core::IDebugDraw& draw);
     const Draoi::HexWorld::ValidationResult* FreshEvidenceNow() const;
     uint32_t RegionColour(uint32_t slot);   // 0xRRGGBBAA from the "regions" layer's palette (the Region colour mode's)
     bool SiteKindEnabled(uint32_t kindCrc) const;
@@ -197,41 +171,28 @@ private:
     Deps                              mDeps;
 
     Draoi::HexWorld::SharedWorldHexGrid  mOwnGrid;   // used only when Deps::sharedGrid is null
-    Draoi::HexWorld::SharedWorldHexGrid& mGrid;      // re-emplaced in place: the registry keeps its address
-    std::vector<LayerBinding>         mBindings;          // one per descriptor, stable addresses
-    std::vector<ExtraBinding>         mExtraBindings;     // one per extra stratum set of the table at construction
-    Dia::Core::UniquePtr<Dia::CellLayers::LayerUploader>        mUploader;
-    Dia::Core::UniquePtr<Dia::CellLayers::CellLayerViewerDomain> mDomain;
-    bool mLayersRegistered   = false;
-    bool mOverlaysRegistered = false;
-    bool mDetailsRegistered  = false;
-    bool mCommandsRegistered = false;
+    Draoi::HexWorld::SharedWorldHexGrid& mGrid;      // re-emplaced in place by the view: the registry keeps its address
+    Draoi::HexWorld::TerrainFieldOffer   mOffer;
+    Draoi::HexWorld::WorldCameraController mNoCamera;   // Camera() when the view could not be created
     DebugLayerImpl mDebugLayer{ *this };
 
-    // Camera + input.
-    Draoi::HexWorld::WorldCameraController mCamera;
-    bool  mNeedFit = true;
-    float mFitW = 0.0f, mFitH = 0.0f;
-    bool  mCameraSaved = false;
-    float mSavedX = 0.0f, mSavedY = 0.0f, mSavedZoom = 1.0f;
-    bool  mHavePrevMouse = false;
-    float mPrevMouseX = 0.0f, mPrevMouseY = 0.0f;
-    bool  mFirstPointerLogged = false;
+    // Overlays (declared before mView so the view is destroyed first).
+    std::unique_ptr<Draoi::HexWorld::TerrainRiversOverlay>      mRivers;
+    std::unique_ptr<Draoi::HexWorld::TerrainNeighboursOverlay>  mNeighbours;
+    std::unique_ptr<SingleSelectionNeighbours>                  mNeighboursGate;
+    std::unique_ptr<Draoi::HexWorld::TerrainRegionEdgesOverlay> mEdges;
+    std::unique_ptr<Draoi::HexWorld::TerrainMarkerOverlay>      mMarkerOverlay;
+    std::unique_ptr<SitesOverlay>                               mSitesOverlay;
+    std::unique_ptr<EvidenceOverlay>                            mEvidenceOverlay;
+    bool mOverlaysAdded = false;
+    bool mDetailAdded   = false;
+    std::unique_ptr<Draoi::HexWorld::HexWorldView> mView;   // null when the view config could not be loaded
 
     // Upload tracking.
-    uint64_t mSeenUploads = 0;
-    uint32_t mUploadFrames = 0;
+    uint32_t mSeenUploadFrames = 0;
     uint32_t mUploadedRevision = 0;
-    uint32_t mMaxDropped = 0;
 
     // Caches (rebuilt only when their key changes).
-    std::vector<Draoi::HexWorld::LineSegment> mRiverSegments;
-    uint32_t mRiverRevision = 0xFFFFFFFFu;
-    uint32_t mRiverGridGeneration = 0;
-    uint32_t mRiverRebuilds = 0;
-    uint32_t mRegionEdgeRevision = 0xFFFFFFFFu;
-    uint32_t mRegionEdgeGridGeneration = 0;
-    uint32_t mRegionEdgeRebuilds = 0;
     struct SiteKindMarkers
     {
         Draoi::HexWorld::SiteKindInfo             info;
@@ -240,16 +201,10 @@ private:
     std::vector<SiteKindMarkers> mSiteMarkers;      // generic: one entry per kind, no per-kind drawer code
     uint32_t mSiteRevision = 0xFFFFFFFFu;
     uint32_t mSiteGridGeneration = 0;
-    std::vector<Draoi::HexWorld::RegionEdge> mColouredEdges;
     std::vector<uint32_t> mRegionPalette;           // lazily resolved from the schema, else the categorical default
-    // The data-declared marker overlay (session GuaranteeSpec::markerOverlay), copied when the overlays register.
+    // The data-declared marker overlay (session GuaranteeSpec::markerOverlay), copied when the overlays are added.
     bool mHasMarkerOverlay = false;
     Draoi::HexWorld::MarkerOverlaySpec mMarkerSpec;
-    std::vector<Draoi::HexWorld::MarkerRing> mMarkers;
-    uint32_t mMarkersRevision = 0xFFFFFFFFu;
-    uint32_t mMarkersEvidenceRevision = 0xFFFFFFFFu;
-    uint32_t mMarkersReportRevision = 0xFFFFFFFFu;
-    uint32_t mMarkersGridGeneration = 0;
     Draoi::HexWorld::GuaranteeEvidenceGeometry mEvidence;
     uint32_t mEvidenceRevision = 0xFFFFFFFFu;
     uint32_t mEvidenceEvidenceRevision = 0xFFFFFFFFu;
@@ -258,10 +213,6 @@ private:
     uint32_t mEvidenceGridGeneration = 0;
     uint32_t mExpandedGuarantee = 0;                // survives regenerate, import and size change (AC11)
     std::vector<uint32_t> mSiteKindsOff;            // kind CRCs whose "sites.<id>" toggle is off
-    Draoi::HexWorld::NeighbourOutline mOutline;
-    int      mOutlineCell = -1;
-    uint32_t mOutlineGridGeneration = 0;
-    uint32_t mGridGeneration = 1;               // bumps whenever the grid is re-emplaced
 
     Json::Value mDetailCache;
     int      mDetailCell = -1;
@@ -270,7 +221,7 @@ private:
     Json::Value mLegendCache;
     uint32_t mLegendBase = 0;
     uint32_t mLegendRevision = 0xFFFFFFFFu;
-    uint64_t mLegendUploads = ~0ull;
+    uint32_t mLegendUploads = 0xFFFFFFFFu;
     bool     mLegendValid = false;
 };
 

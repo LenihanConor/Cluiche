@@ -8,7 +8,8 @@
 #include "Modules/InputStreamModule.h"
 
 #include <DiaCellLayers/CellPicker.h>
-#include <DiaCellLayers/SelectionTools.h>
+#include <DiaCore/FilePath/Path.h>
+#include <DiaCore/FilePath/PathStore.h>
 #include <DiaInput/EKey.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaValueSchema/CategoricalColours.h>
@@ -19,14 +20,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <string>
 
 namespace CoW {
 
-using Dia::CellLayers::CellLayerDesc;
-using Dia::CellLayers::CellOverlayDesc;
-using Dia::CellLayers::CellRegisterResult;
-using Dia::CellLayers::CellValueKind;
 using Dia::Core::StringCRC;
 using Dia::Maths::Vector2D;
 using namespace Draoi::HexWorld;
@@ -34,30 +32,7 @@ using namespace Draoi::HexWorld;
 namespace
 {
 const char* const kDetailProviderName = "Terrain";
-const float       kFrameDt            = 1.0f / 60.0f;
-const float       kLabelFontSize      = 12.0f;
-
-// Result sink for the flush update that releases the uploader's CellField layers (nothing is registered, so nothing is drawn).
-struct NullDebugDraw : public Dia::Core::IDebugDraw
-{
-    Vector2D mouse;
-    void RequestDraw(const Vector2D&, float, Dia::Core::RGBA, Dia::Core::RGBA) override {}
-    void RequestDraw(const Vector2D&, const Vector2D&, Dia::Core::RGBA) override {}
-    void RequestDrawPoint(const Vector2D&, Dia::Core::RGBA) override {}
-    void RequestDrawRect(const Vector2D&, const Vector2D&, Dia::Core::RGBA, Dia::Core::RGBA) override {}
-    void RequestDrawArc(const Vector2D&, float, float, float, Dia::Core::RGBA) override {}
-    void RequestDrawRay(const Vector2D&, const Vector2D&, float, Dia::Core::RGBA) override {}
-    void RequestDraw(const Vector2D&, const Vector2D&, const Vector2D&, Dia::Core::RGBA, Dia::Core::RGBA) override {}
-    void RequestDrawText(const Vector2D&, const char*, float, Dia::Core::RGBA) override {}
-    void RequestDrawLine3D(const Dia::Maths::Vector3D&, const Dia::Maths::Vector3D&, Dia::Core::RGBA) override {}
-    void RequestDrawRay3D(const Dia::Maths::Vector3D&, const Dia::Maths::Vector3D&, float, Dia::Core::RGBA) override {}
-    void RequestDrawBox3D(const Dia::Maths::Vector3D&, const Dia::Maths::Vector3D&, Dia::Core::RGBA) override {}
-    void RequestDrawSphere3D(const Dia::Maths::Vector3D&, float, Dia::Core::RGBA) override {}
-    void RequestDrawArrow3D(const Dia::Maths::Vector3D&, const Dia::Maths::Vector3D&, float, float, Dia::Core::RGBA) override {}
-    void RequestDrawCellField(const Dia::Core::CellFieldDrawRequest&) override {}
-    uint32_t DroppedCount() const override { return 0; }
-    const Vector2D& GetMousePixel() const override { return mouse; }
-};
+const char* const kOwnerName          = "World Generation";   // the offering system's name (its generic per-layer detail rows)
 
 // 0xRRGGBBAA -> "#rrggbb".
 std::string Rgb(uint32_t rgba8)
@@ -67,19 +42,53 @@ std::string Rgb(uint32_t rgba8)
     return buf;
 }
 
-// The generated world's dimensions once one exists (SetSize only changes the session's pending dimensions until the next Tick).
-GridDimensions TargetDims(const WorldGenSession& s)
-{
-    return s.Revision() > 0 ? s.World().dimensions : s.Dimensions();
-}
-
-Dia::Core::RGBA FromRgba8(uint32_t c)
-{
-    return Dia::Core::RGBA(static_cast<uint8_t>((c >> 24) & 0xFFu), static_cast<uint8_t>((c >> 16) & 0xFFu),
-                           static_cast<uint8_t>((c >> 8) & 0xFFu), static_cast<uint8_t>(c & 0xFFu));
-}
-
 bool SameDims(GridDimensions a, GridDimensions b) { return a.width == b.width && a.height == b.height; }
+
+std::string ResolveAlias(const char* alias)
+{
+    const Dia::Core::Path::Alias a(alias);
+    return Dia::Core::PathStore::IsPathAliasRegistered(a) ? std::string(Dia::Core::PathStore::ResolvePathToCString(a)) : std::string();
+}
+
+// The terrain view config file lists the static layers; the extra stratum layers depend on the loaded biome registry, so they
+// are appended from the offer (same sidecar key as the old host used: kExtraStrataSchemaKey).
+HexWorldViewConfigResult LoadTerrainViewConfig(const std::string& configuredPath, const TerrainFieldOffer& offer,
+                                               const Dia::ValueSchema::ValueSchemaService* schema)
+{
+    const std::string path = configuredPath.empty() ? ResolveAlias(WorldGenViewHost::kViewConfigAlias) : configuredPath;
+    HexWorldViewConfigResult failed;
+    if (path.empty())
+    {
+        DIA_LOG_ERROR("WGEN", "WorldGenViewHost: no view config (alias '%s' is not registered)", WorldGenViewHost::kViewConfigAlias);
+        return failed;
+    }
+    std::ifstream in(path);
+    Json::Value root;
+    Json::CharReaderBuilder builder;
+    std::string errs;
+    if (!in.good() || !Json::parseFromStream(builder, in, &root, &errs))
+    {
+        DIA_LOG_ERROR("WGEN", "WorldGenViewHost: view config '%s' unreadable or invalid (%s)", path.c_str(), errs.c_str());
+        return failed;
+    }
+    Json::Value& fields = root["fields"];
+    if (!fields.isArray())
+        fields = Json::Value(Json::arrayValue);
+    const size_t prefix = std::strlen(kExtraStrataIdPrefix);
+    for (uint32_t i = 0; i < offer.OfferCount(); ++i)
+    {
+        const FieldOffer o = offer.OfferAt(i);
+        if (o.id == nullptr || std::strncmp(o.id, kExtraStrataIdPrefix, prefix) != 0)
+            continue;
+        Json::Value e(Json::objectValue);
+        e["id"] = o.id;
+        e["key"] = "strata_set";
+        e["group"] = kExtraStrataGroup;
+        fields.append(e);
+    }
+    const HexWorldOfferSource source{ &offer, kOwnerName };
+    return HexWorldViewConfig::LoadFromJson(root, path.c_str(), &source, 1, schema, HexWorldViewConfig::DefaultReservedKeys());
+}
 } // namespace
 
 const char* const WorldGenViewHost::kOverlayRivers     = "rivers";
@@ -89,66 +98,91 @@ const char* const WorldGenViewHost::kOverlayRegionEdges = "regions.edges";
 const char* const WorldGenViewHost::kOverlaySites       = "sites";
 const char* const WorldGenViewHost::kSiteKindPrefix     = "sites.";
 const char* const WorldGenViewHost::kOverlayEvidence      = "guarantee.evidence";
+const char* const WorldGenViewHost::kViewConfigAlias    = "json.worldgen_view";
 
-void WorldGenViewHost::LayerBinding::Read(float* out, uint32_t count)
+// ---- CoW-only overlays hosted by the shared view -------------------------------------------------------------------
+
+class WorldGenViewHost::SitesOverlay : public IHexWorldOverlay
 {
-    const WorldGenSession& s = host->mSession;
-    if (static_cast<uint32_t>(s.World().CellCount()) != count)
+public:
+    explicit SitesOverlay(WorldGenViewHost& host) : mHost(host) {}
+    const char* Id() const override { return kOverlaySites; }
+    const char* Label() const override { return "Sites"; }
+    bool        DefaultEnabled() const override { return true; }
+    bool        Available() const override { return mHost.mSession.Revision() > 0; }
+    void        Draw(Dia::Core::IDebugDraw& draw, const OverlaySelection&) override { mHost.DrawSites(draw); }
+private:
+    WorldGenViewHost& mHost;
+};
+
+class WorldGenViewHost::EvidenceOverlay : public IHexWorldOverlay
+{
+public:
+    explicit EvidenceOverlay(WorldGenViewHost& host) : mHost(host) {}
+    const char* Id() const override { return kOverlayEvidence; }
+    const char* Label() const override { return "Guarantee evidence"; }
+    bool        DefaultEnabled() const override { return false; }
+    bool        Available() const override { return mHost.mSession.Revision() > 0; }
+    void        Draw(Dia::Core::IDebugDraw& draw, const OverlaySelection&) override { mHost.DrawEvidence(draw); }
+private:
+    WorldGenViewHost& mHost;
+};
+
+// The Draoi neighbours overlay outlines the first selected cell; the CoW view only ever outlined a one-cell selection.
+class WorldGenViewHost::SingleSelectionNeighbours : public IHexWorldOverlay
+{
+public:
+    SingleSelectionNeighbours(WorldGenViewHost& host, IHexWorldOverlay& inner) : mHost(host), mInner(inner) {}
+    const char* Id() const override { return mInner.Id(); }
+    const char* Label() const override { return mInner.Label(); }
+    bool        DefaultEnabled() const override { return mInner.DefaultEnabled(); }
+    bool        Available() const override { return mInner.Available(); }
+    void        Draw(Dia::Core::IDebugDraw& draw, const OverlaySelection& selection) override
     {
-        for (uint32_t i = 0; i < count; ++i) out[i] = 0.0f;   // grid and world disagree for a frame: show nothing, never overrun
-        return;
+        const Dia::CellLayers::ICellSelectionView* view =
+            mHost.mDeps.registry != nullptr ? mHost.mDeps.registry->SelectionView(&mHost.mGrid->Desc()) : nullptr;
+        if (view != nullptr && view->Count() == 1)
+            mInner.Draw(draw, selection);
     }
-    desc->read(s, out, count);
-}
-
-uint64_t WorldGenViewHost::LayerBinding::Version()
-{
-    return WorldLayerSource::Version(host->mSession);
-}
-
-void WorldGenViewHost::ExtraBinding::Read(float* out, uint32_t count)
-{
-    const WorldGenSession& s = host->mSession;
-    if (static_cast<uint32_t>(s.World().CellCount()) != count)
-    {
-        for (uint32_t i = 0; i < count; ++i) out[i] = 0.0f;
-        return;
-    }
-    WorldLayerSource::ReadExtraStrata(s, desc.setId.c_str(), out, count);
-}
-
-uint64_t WorldGenViewHost::ExtraBinding::Version()
-{
-    return WorldLayerSource::Version(host->mSession);
-}
+private:
+    WorldGenViewHost& mHost;
+    IHexWorldOverlay& mInner;
+};
 
 WorldGenViewHost::WorldGenViewHost(WorldGenSession& session, const Deps& deps)
     : mSession(session)
     , mDeps(deps)
     , mGrid(deps.sharedGrid ? *deps.sharedGrid : mOwnGrid)
+    , mOffer(session)
 {
     RefreshPorts();
-    mGrid.SetDriven(true);   // this host choreographs size changes (unregister, flush, rebuild, re-register)
-    if (!mGrid || !SameDims(mGrid->Dimensions(), TargetDims(mSession)))
-        mGrid.emplace(TargetDims(mSession));
-    mBindings.resize(WorldLayerSource::Count());
-    for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-    {
-        mBindings[i].host = this;
-        mBindings[i].desc = &WorldLayerSource::At(i);
-    }
-    const std::vector<ExtraStrataLayerDesc> extras = WorldLayerSource::ExtraStrataLayers(mSession.BiomeRegistryPtr());
-    mExtraBindings.resize(extras.size());
-    for (size_t i = 0; i < extras.size(); ++i)
-    {
-        mExtraBindings[i].host = this;
-        mExtraBindings[i].desc = extras[i];
-    }
+    mGrid.SetDriven(true);   // this host choreographs size changes (the view unregisters, flushes, rebuilds, re-registers)
+    if (!mGrid || !SameDims(mGrid->Dimensions(), mOffer.Dimensions()))
+        mGrid.emplace(mOffer.Dimensions());
+
+    HexWorldView::Deps vd;
+    vd.registry = mDeps.registry;
+    vd.cellField = mDeps.cellField;
+    vd.schema = mDeps.schema;
+    vd.sharedGrid = &mGrid;
+    vd.registrar = mDeps.registrar;
+    vd.sources.push_back(HexWorldOfferSource{ &mOffer, kOwnerName });
+    vd.config = LoadTerrainViewConfig(mDeps.viewConfigPath, mOffer, mDeps.schema);
+    vd.defaultLayerId = DefaultBaseId();
+    vd.windowSize = mDeps.windowSize;
+    vd.getCamera = mDeps.getCamera;
+    vd.setCamera = mDeps.setCamera;
+    vd.readInput = mDeps.readInput;
+    if (vd.config.loaded)
+        mView = std::make_unique<HexWorldView>(vd);
+    else
+        DIA_LOG_ERROR("WGEN", "WorldGenViewHost: the terrain view config resolved to no layers; the map view is unavailable");
 }
 
 WorldGenViewHost::~WorldGenViewHost()
 {
     Teardown();
+    mView.reset();
     mGrid.SetDriven(false);   // the owner resumes keeping the shared grid in step
 }
 
@@ -209,241 +243,79 @@ const char* WorldGenViewHost::DefaultBaseId() const
     return WorldLayerSource::At(0).id;
 }
 
-bool WorldGenViewHost::RegisterLayers()
+bool WorldGenViewHost::AddOverlays()
 {
-    if (mDeps.registry == nullptr)
-        return false;
-    for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-    {
-        const WorldLayerDesc& wd = WorldLayerSource::At(i);
-        CellLayerDesc d;
-        d.id = StringCRC(wd.id);
-        d.schemaKey = StringCRC(wd.schemaKey);
-        d.group.Append(wd.group);
-        d.kind = wd.kind == WorldLayerKind::Category ? CellValueKind::Category : CellValueKind::Float;
-        d.grid = &mGrid->Desc();
-        d.read = fastdelegate::MakeDelegate(&mBindings[i], &LayerBinding::Read);
-        d.version = fastdelegate::MakeDelegate(&mBindings[i], &LayerBinding::Version);
-        const CellRegisterResult r = mDeps.registry->Register(d);
-        if (r != CellRegisterResult::Ok)
-        {
-            DIA_LOG_ERROR("WGEN", "WorldGenViewHost: registering layer '%s' failed (%d)", wd.id, static_cast<int>(r));
-            UnregisterLayers();
-            return false;
-        }
-    }
-    for (ExtraBinding& eb : mExtraBindings)
-    {
-        CellLayerDesc d;
-        d.id = StringCRC(eb.desc.id.c_str());
-        d.schemaKey = StringCRC(kExtraStrataSchemaKey);
-        d.group.Append(kExtraStrataGroup);
-        d.kind = CellValueKind::Category;
-        d.grid = &mGrid->Desc();
-        d.read = fastdelegate::MakeDelegate(&eb, &ExtraBinding::Read);
-        d.version = fastdelegate::MakeDelegate(&eb, &ExtraBinding::Version);
-        const CellRegisterResult r = mDeps.registry->Register(d);
-        if (r != CellRegisterResult::Ok)
-        {
-            DIA_LOG_ERROR("WGEN", "WorldGenViewHost: registering layer '%s' failed (%d)", eb.desc.id.c_str(), static_cast<int>(r));
-            UnregisterLayers();
-            return false;
-        }
-    }
-    mLayersRegistered = true;
-    if (mDeps.registry->Details().Register(&mGrid->Desc(), kDetailProviderName,
-            fastdelegate::MakeDelegate(this, &WorldGenViewHost::BuildCellDetails)) != Dia::CellLayers::CellDetailRegisterResult::Ok)
-    {
-        DIA_LOG_ERROR("WGEN", "WorldGenViewHost: registering the cell detail provider failed");
-        UnregisterLayers();
-        return false;
-    }
-    mDetailsRegistered = true;
-    return true;
-}
-
-void WorldGenViewHost::UnregisterLayers()
-{
-    if (mDeps.registry == nullptr)
-        return;
-    if (mDetailsRegistered && mGrid)
-        mDeps.registry->Details().Unregister(&mGrid->Desc(), kDetailProviderName);
-    mDetailsRegistered = false;
-    // Unregister is a no-op for ids that were never registered (partial failure path).
-    for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-        mDeps.registry->Unregister(StringCRC(WorldLayerSource::At(i).id));
-    for (const ExtraBinding& eb : mExtraBindings)
-        mDeps.registry->Unregister(StringCRC(eb.desc.id.c_str()));
-    mLayersRegistered = false;
-}
-
-bool WorldGenViewHost::RegisterOverlays()
-{
-    if (mDeps.registry == nullptr)
-        return false;
-    CellOverlayDesc rivers;
-    rivers.id = StringCRC(kOverlayRivers);
-    rivers.group.Append("World");
-    rivers.label.Append("Rivers");
-    rivers.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawRivers);
-    CellOverlayDesc neighbours;
-    neighbours.id = StringCRC(kOverlayNeighbours);
-    neighbours.group.Append("Selection");
-    neighbours.label.Append("Neighbours 0-5");
-    neighbours.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawNeighbours);
-    CellOverlayDesc edges;
-    edges.id = StringCRC(kOverlayRegionEdges);
-    edges.group.Append("Regions");
-    edges.label.Append("Region edges");
-    edges.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawRegionEdges);
-    CellOverlayDesc sites;
-    sites.id = StringCRC(kOverlaySites);
-    sites.group.Append("Regions");
-    sites.label.Append("Sites");
-    sites.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawSites);
+    if (mOverlaysAdded)
+        return true;
     const GuaranteeSpec& spec = mSession.GetGuaranteeSpec();
     mHasMarkerOverlay = spec.hasMarkerOverlay;
     mMarkerSpec = spec.hasMarkerOverlay ? spec.markerOverlay : MarkerOverlaySpec();
-    CellOverlayDesc markers;
+    mRivers = std::make_unique<TerrainRiversOverlay>(mSession, mGrid);
+    mNeighbours = std::make_unique<TerrainNeighboursOverlay>(mSession, mGrid);
+    mNeighboursGate = std::make_unique<SingleSelectionNeighbours>(*this, *mNeighbours);
+    mEdges = std::make_unique<TerrainRegionEdgesOverlay>(mSession, mGrid, [this](uint32_t slot) { return RegionColour(slot); });
     if (mHasMarkerOverlay)
-    {
-        markers.id = StringCRC(mMarkerSpec.overlayId.c_str());
-        markers.group.Append("Regions");
-        markers.label.Append(mMarkerSpec.label.c_str());
-        markers.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawMarkers);
-    }
-    CellOverlayDesc evidence;
-    evidence.id = StringCRC(kOverlayEvidence);
-    evidence.group.Append("Validation");
-    evidence.label.Append("Guarantee evidence");
-    evidence.draw = fastdelegate::MakeDelegate(this, &WorldGenViewHost::DrawEvidence);
-    if (mDeps.registry->RegisterOverlay(rivers) != CellRegisterResult::Ok ||
-        (mHasMarkerOverlay && mDeps.registry->RegisterOverlay(markers) != CellRegisterResult::Ok) ||
-        mDeps.registry->RegisterOverlay(evidence) != CellRegisterResult::Ok ||
-        mDeps.registry->RegisterOverlay(neighbours) != CellRegisterResult::Ok ||
-        mDeps.registry->RegisterOverlay(edges) != CellRegisterResult::Ok ||
-        mDeps.registry->RegisterOverlay(sites) != CellRegisterResult::Ok)
+        mMarkerOverlay = std::make_unique<TerrainMarkerOverlay>(mSession, mGrid, mMarkerSpec);
+    mSitesOverlay = std::make_unique<SitesOverlay>(*this);
+    mEvidenceOverlay = std::make_unique<EvidenceOverlay>(*this);
+    // Registration (= draw) order of the old host: rivers, markers, evidence, neighbours, region edges, sites.
+    bool ok = mView->AddOverlay(mRivers.get());
+    if (mMarkerOverlay)
+        ok = mView->AddOverlay(mMarkerOverlay.get()) && ok;
+    ok = mView->AddOverlay(mEvidenceOverlay.get()) && ok;
+    ok = mView->AddOverlay(mNeighboursGate.get()) && ok;
+    ok = mView->AddOverlay(mEdges.get()) && ok;
+    ok = mView->AddOverlay(mSitesOverlay.get()) && ok;
+    if (!ok)
     {
         DIA_LOG_ERROR("WGEN", "WorldGenViewHost: registering overlays failed");
-        UnregisterOverlays();
         return false;
     }
-    mOverlaysRegistered = true;
+    mOverlaysAdded = true;
     return true;
-}
-
-void WorldGenViewHost::UnregisterOverlays()
-{
-    if (mDeps.registry == nullptr)
-        return;
-    mDeps.registry->UnregisterOverlay(StringCRC(kOverlayRivers));
-    mDeps.registry->UnregisterOverlay(StringCRC(kOverlayNeighbours));
-    mDeps.registry->UnregisterOverlay(StringCRC(kOverlayRegionEdges));
-    mDeps.registry->UnregisterOverlay(StringCRC(kOverlaySites));
-    if (mHasMarkerOverlay)
-        mDeps.registry->UnregisterOverlay(StringCRC(mMarkerSpec.overlayId.c_str()));
-    mDeps.registry->UnregisterOverlay(StringCRC(kOverlayEvidence));
-    mOverlaysRegistered = false;
 }
 
 bool WorldGenViewHost::Build()
 {
-    if (mDomain)
+    if (IsBuilt())
         return true;
     if (mDeps.registry == nullptr || mDeps.cellField == nullptr)
     {
         DIA_LOG_ERROR("WGEN", "WorldGenViewHost: CellLayerRegistry or CellFieldRegistry unavailable");
         return false;
     }
-    if (!RegisterLayers() || !RegisterOverlays())
-    {
-        UnregisterLayers();
+    if (!mView)
+        return false;   // the config failure was logged at construction
+    if (!AddOverlays() || !mView->Build())
         return false;
-    }
-
-    mUploader = Dia::Core::MakeUnique<Dia::CellLayers::LayerUploader>(*mDeps.cellField, mDeps.schema);
-    mDomain = Dia::Core::MakeUnique<Dia::CellLayers::CellLayerViewerDomain>(*mDeps.registry, *mUploader, mDeps.schema,
-        Dia::CellLayers::CellLayerViewerDomain::ViewFn(fastdelegate::MakeDelegate(this, &WorldGenViewHost::PickerView)));
-    mDomain->ToggleOverlay(StringCRC(kOverlayRivers));       // rivers, neighbours and sites start on; the rest off
-    mDomain->ToggleOverlay(StringCRC(kOverlayNeighbours));
-    mDomain->ToggleOverlay(StringCRC(kOverlaySites));
-
-    if (mDeps.registrar != nullptr)
-    {
-        mCommandsRegistered = mDomain->RegisterCommands(*mDeps.registrar);
-        if (!mCommandsRegistered)
-            DIA_LOG_ERROR("WGEN", "WorldGenViewHost: sim-hosted viewer command registration failed");
-    }
-    else
-    {
-        DIA_LOG_WARNING("WGEN", "WorldGenViewHost: no command registrar - cells.* commands not served");
-    }
-
-    mNeedFit = true;
+    if (!mDetailAdded)
+        mDetailAdded = mView->AddDetailProvider(kDetailProviderName, fastdelegate::MakeDelegate(this, &WorldGenViewHost::BuildCellDetails));
+    mSeenUploadFrames = 0;
     mUploadedRevision = 0;
-    mSeenUploads = 0;
-    mUploadFrames = 0;
-    DIA_LOG_INFO("WGEN", "WorldGenViewHost: viewer hosted (%u layers, %u overlays, %u grids)",
-        mDeps.registry->LayerCount(), mDeps.registry->OverlayCount(), mDeps.registry->GridCount());
     return true;
 }
 
 void WorldGenViewHost::Teardown()
 {
-    if (mDomain && mCommandsRegistered && mDeps.registrar != nullptr)
-        mDomain->UnregisterCommands(*mDeps.registrar);   // handlers capture the domain
-    mCommandsRegistered = false;
-
-    if (mDeps.registry != nullptr)
-    {
-        if (mOverlaysRegistered)
-            UnregisterOverlays();
-        if (mLayersRegistered || mDetailsRegistered)
-            UnregisterLayers();
-    }
-
-    mDomain.Reset();
-    mUploader.Reset();   // releases the CellField layers it holds
-
-    if (mCameraSaved && mDeps.setCamera)
-        mDeps.setCamera(mSavedX, mSavedY, mSavedZoom);
-    mCameraSaved = false;
+    if (mView)
+        mView->Teardown();
 }
 
 void WorldGenViewHost::OnSizeChanged()
 {
-    const GridDimensions target = TargetDims(mSession);
+    if (!mView)
+        return;
+    const GridDimensions target = mOffer.Dimensions();
     if (SameDims(target, mGrid->Dimensions()))
         return;
 
     int selX = 0, selY = 0;
-    const bool hadSelection = mDomain && GetSelection(selX, selY);
-    const StringCRC base = mDomain ? mDomain->ActiveBase() : StringCRC::kZero;
-
-    if (mDomain)
-    {
-        // Unregister, then run one empty-state viewer update so the uploader drops the CellField layers sized for the old grid.
-        UnregisterLayers();
-        NullDebugDraw sink;
-        mDomain->Update(sink);
-    }
-    mGrid.emplace(target);   // in place: same desc address, so the registry's selection entry is reused (and reset by its size check)
-    ++mGridGeneration;
-    mNeedFit = true;
-    mRiverRevision = 0xFFFFFFFFu;
-    mOutlineCell = -1;
+    const bool hadSelection = IsBuilt() && GetSelection(selX, selY);
     mDetailCell = -1;
     mLegendValid = false;
-
-    if (mDomain)
+    mView->OnSizeChanged();   // rebuilds the grid in place and re-registers the layers; the base layer is kept
+    if (IsBuilt())
     {
-        if (!RegisterLayers())
-        {
-            DIA_LOG_ERROR("WGEN", "WorldGenViewHost: re-registering layers after a size change failed");
-            return;
-        }
-        if (base != StringCRC::kZero)
-            mDomain->SetBase(base);
         if (hadSelection && selX < target.width && selY < target.height)
             SelectCell(selX, selY);
         DIA_LOG_INFO("WGEN", "WorldGenViewHost: grid rebuilt for %dx%d%s", target.width, target.height,
@@ -451,176 +323,28 @@ void WorldGenViewHost::OnSizeChanged()
     }
 }
 
-Dia::CellLayers::CellPickerView WorldGenViewHost::PickerView() const
-{
-    Dia::CellLayers::CellPickerView v;
-    if (mDeps.windowSize)
-    {
-        const Vector2D win = mDeps.windowSize();
-        v.viewportWidth = win.x;
-        v.viewportHeight = win.y;
-    }
-    v.cameraX = mCamera.State().centreX;
-    v.cameraY = mCamera.State().centreY;
-    v.zoom = mCamera.State().zoom;
-    return v;
-}
-
-void WorldGenViewHost::FitCamera()
-{
-    if (!mDeps.windowSize || !mGrid)
-        return;
-    const Vector2D win = mDeps.windowSize();
-    if (win.x <= 1.0f || win.y <= 1.0f)
-        return;   // window size not known yet: retry next frame
-    mCamera.FitToGrid(win.x, win.y, mGrid->BoundsMin(), mGrid->BoundsMax(), 0.1f);
-    mFitW = win.x;
-    mFitH = win.y;
-    mNeedFit = false;
-}
-
 void WorldGenViewHost::Update(const Dia::SimTime::SimTimeContext& ctx)
 {
-    if (!mDomain)
+    if (!IsBuilt())
         return;
     OnSizeChanged();
-
-    if (mDeps.windowSize)
-    {
-        const Vector2D win = mDeps.windowSize();
-        if (win.x != mFitW || win.y != mFitH)
-            mNeedFit = true;   // window resized: refit
-    }
-    if (mNeedFit)
-        FitCamera();
-
-    InputSnapshot snap;
-    const bool haveInput = mDeps.readInput && mDeps.readInput(snap) && snap.pointer.valid;
-    if (haveInput)
-    {
-        Draoi::HexWorld::CameraInput in = snap.camera;
-        in.dtSeconds = (ctx.timeScale > 0.0f) ? ctx.gameDt.AsFloatInSeconds() / ctx.timeScale : kFrameDt;   // unscaled: pan works while paused or slowed
-        if (in.dtSeconds <= 0.0f || in.dtSeconds > 0.25f)
-            in.dtSeconds = kFrameDt;
-        in.mouseX = snap.pointer.x;
-        in.mouseY = snap.pointer.y;
-        in.dragActive = snap.pointer.middle || snap.pointer.right;
-        if (in.dragActive && mHavePrevMouse)
-        {
-            in.dragDeltaX = snap.pointer.x - mPrevMouseX;
-            in.dragDeltaY = snap.pointer.y - mPrevMouseY;
-        }
-        mPrevMouseX = snap.pointer.x;
-        mPrevMouseY = snap.pointer.y;
-        mHavePrevMouse = true;
-        mCamera.Update(in);
-    }
-
-    if (mDeps.setCamera)
-    {
-        if (!mCameraSaved && mDeps.getCamera)
-        {
-            mDeps.getCamera(mSavedX, mSavedY, mSavedZoom);
-            mCameraSaved = true;
-        }
-        mDeps.setCamera(mCamera.State().centreX, mCamera.State().centreY, mCamera.State().zoom);
-    }
-
-    if (haveInput)
-    {
-        mDomain->SubmitPointerFrame(snap.pointer, PickerView());
-        if (!mFirstPointerLogged)
-        {
-            mFirstPointerLogged = true;
-            DIA_LOG_DEBUG("WGEN", "WorldGenViewHost: first pointer frame submitted to the viewer");
-        }
-    }
+    mView->Update(ctx);
 }
 
 void WorldGenViewHost::Draw(Dia::Core::IDebugDraw& draw)
 {
-    if (!mDomain)
+    if (!IsBuilt())
         return;
     OnSizeChanged();   // a Tick may have changed the size since the last Update
-    mDomain->Update(draw);
-    const uint32_t dropped = draw.DroppedCount();
-    if (dropped > mMaxDropped)
-        mMaxDropped = dropped;
-    const uint64_t uploads = mUploader->Uploads();
-    if (uploads != mSeenUploads)
+    mView->Draw(draw);
+    if (mView->UploadCount() != mSeenUploadFrames)
     {
-        mSeenUploads = uploads;
-        ++mUploadFrames;
-        mUploadedRevision = WorldLayerSource::Version(mSession);
+        mSeenUploadFrames = mView->UploadCount();
+        mUploadedRevision = static_cast<uint32_t>(WorldLayerSource::Version(mSession));
     }
 }
 
 // ---- Overlays ----------------------------------------------------------------------------------------------------
-
-bool WorldGenViewHost::SelectedCell(const void* selectionView, int& cell) const
-{
-    const auto* view = static_cast<const Dia::CellLayers::ICellSelectionView*>(selectionView);
-    if (view == nullptr || view->Count() != 1)
-        return false;
-    int found = -1;
-    view->ForEach([](uint32_t idx, void* user) { *static_cast<int*>(user) = static_cast<int>(idx); }, &found);
-    cell = found;
-    return found >= 0;
-}
-
-void WorldGenViewHost::DrawRivers(Dia::Core::IDebugDraw& draw, const void* /*selection*/)
-{
-    if (mSession.Revision() == 0)
-        return;
-    if (mRiverRevision != mSession.Revision() || mRiverGridGeneration != mGridGeneration)
-    {
-        mRiverSegments = BuildRiverSegments(mSession.World(), *mGrid);
-        mRiverRevision = mSession.Revision();
-        mRiverGridGeneration = mGridGeneration;
-        ++mRiverRebuilds;
-    }
-    const Dia::Core::RGBA colour(70, 150, 255, 255);
-    for (const LineSegment& s : mRiverSegments)
-        draw.RequestDraw(s.a, s.b, colour);
-}
-
-void WorldGenViewHost::DrawNeighbours(Dia::Core::IDebugDraw& draw, const void* selection)
-{
-    int cell = -1;
-    if (!SelectedCell(selection, cell))
-        return;
-    if (mOutlineCell != cell || mOutlineGridGeneration != mGridGeneration)
-    {
-        mOutline = BuildNeighbourOutline(*mGrid, cell);
-        mOutlineCell = cell;
-        mOutlineGridGeneration = mGridGeneration;
-    }
-    const Dia::Core::RGBA line(255, 220, 0, 255);
-    for (const LineSegment& s : mOutline.neighbourOutlines)
-        draw.RequestDraw(s.a, s.b, line);
-    for (int d = 0; d < 6; ++d)
-    {
-        if (!mOutline.hasLabel[d])
-            continue;
-        char label[2] = { static_cast<char>('0' + d), '\0' };
-        draw.RequestDrawText(mOutline.labelAnchor[d], label, kLabelFontSize, Dia::Core::RGBA(255, 255, 255, 255));
-    }
-}
-
-void WorldGenViewHost::DrawRegionEdges(Dia::Core::IDebugDraw& draw, const void* /*selection*/)
-{
-    if (mSession.Revision() == 0)
-        return;
-    if (mRegionEdgeRevision != mSession.Revision() || mRegionEdgeGridGeneration != mGridGeneration)
-    {
-        mColouredEdges = BuildColouredRegionEdges(mSession.World(), *mGrid);   // empty while regions are not fresh
-        mRegionEdgeRevision = mSession.Revision();
-        mRegionEdgeGridGeneration = mGridGeneration;
-        ++mRegionEdgeRebuilds;
-    }
-    for (const RegionEdge& e : mColouredEdges)
-        draw.RequestDraw(e.seg.a, e.seg.b, FromRgba8(RegionColour(e.colourSlot)));
-}
 
 // The "regions" layer's own palette (what the Region colour mode paints): the schema's resolved enum colours, else the
 // categorical default the schema loader would assign. Region edges therefore always match the tiles.
@@ -681,52 +405,20 @@ std::string WorldGenViewHost::EvidenceHiddenReason()
     return "Evidence hidden: the world changed since it was validated (run Validate)";
 }
 
-void WorldGenViewHost::DrawMarkers(Dia::Core::IDebugDraw& draw, const void* /*selection*/)
-{
-    if (!mHasMarkerOverlay || mSession.Revision() == 0 || !mSession.RegionsFresh())
-        return;
-    if (mMarkersRevision != mSession.Revision() || mMarkersGridGeneration != mGridGeneration ||
-        mMarkersEvidenceRevision != mSession.EvidenceRevision() || mMarkersReportRevision != mSession.ReportRevision())
-    {
-        const ValidationResult* ev = FreshEvidenceNow();
-        const GuaranteeResult* spacing = ev ? ev->Find(StringCRC(mMarkerSpec.spacingGuarantee.c_str())) : nullptr;
-        float spacingParam = mMarkerSpec.fallbackRing;
-        if (spacing != nullptr)
-            for (const Measurement& m : spacing->measurements)
-                if (m.keyCrc == MeasurementKeys::MinimumSpacing().Value())
-                    spacingParam = m.value;
-        mMarkers = BuildMarkers(mSession.World(), *mGrid, StringCRC(mMarkerSpec.kind.c_str()).Value(), spacingParam, spacing, mGrid->CellSize() * kSiteMarkerScale);
-        mMarkersRevision = mSession.Revision();
-        mMarkersGridGeneration = mGridGeneration;
-        mMarkersEvidenceRevision = mSession.EvidenceRevision();
-        mMarkersReportRevision = mSession.ReportRevision();
-    }
-    const Dia::Core::RGBA ok(255, 205, 60, 255);
-    const Dia::Core::RGBA ring(120, 170, 255, 255);
-    const Dia::Core::RGBA bad(255, 60, 60, 255);
-    for (const MarkerRing& m : mMarkers)
-    {
-        for (const LineSegment& s : m.marker)
-            draw.RequestDraw(s.a, s.b, m.violating ? bad : ok);
-        for (const LineSegment& s : m.ring)
-            draw.RequestDraw(s.a, s.b, m.violating ? bad : ring);
-    }
-}
-
-void WorldGenViewHost::DrawEvidence(Dia::Core::IDebugDraw& draw, const void* /*selection*/)
+void WorldGenViewHost::DrawEvidence(Dia::Core::IDebugDraw& draw)
 {
     if (mSession.Revision() == 0)
         return;
     const ValidationResult* ev = FreshEvidenceNow();
     if (ev == nullptr)
         return;   // stale, imported or failed: nothing to draw (the panel shows EvidenceHiddenReason)
-    if (mEvidenceRevision != mSession.Revision() || mEvidenceGridGeneration != mGridGeneration ||
+    if (mEvidenceRevision != mSession.Revision() || mEvidenceGridGeneration != mGrid.Generation() ||
         mEvidenceEvidenceRevision != mSession.EvidenceRevision() || mEvidenceReportRevision != mSession.ReportRevision() ||
         mEvidenceExpanded != mExpandedGuarantee)
     {
         mEvidence = BuildGuaranteeEvidence(ev, *mGrid, mExpandedGuarantee);
         mEvidenceRevision = mSession.Revision();
-        mEvidenceGridGeneration = mGridGeneration;
+        mEvidenceGridGeneration = mGrid.Generation();
         mEvidenceEvidenceRevision = mSession.EvidenceRevision();
         mEvidenceReportRevision = mSession.ReportRevision();
         mEvidenceExpanded = mExpandedGuarantee;
@@ -754,13 +446,13 @@ bool WorldGenViewHost::SiteKindEnabled(uint32_t kindCrc) const
     return std::find(mSiteKindsOff.begin(), mSiteKindsOff.end(), kindCrc) == mSiteKindsOff.end();
 }
 
-void WorldGenViewHost::DrawSites(Dia::Core::IDebugDraw& draw, const void* /*selection*/)
+void WorldGenViewHost::DrawSites(Dia::Core::IDebugDraw& draw)
 {
     if (mSession.Revision() == 0)
         return;
     // The kind list can change between generations (registry edits), so it is part of the cache key.
     const std::vector<SiteKindInfo> kinds = Draoi::HexWorld::ListSiteKinds(mSession.Registry());
-    bool same = mSiteRevision == mSession.Revision() && mSiteGridGeneration == mGridGeneration && kinds.size() == mSiteMarkers.size();
+    bool same = mSiteRevision == mSession.Revision() && mSiteGridGeneration == mGrid.Generation() && kinds.size() == mSiteMarkers.size();
     for (size_t i = 0; same && i < kinds.size(); ++i)
     {
         const SiteKindInfo& a = kinds[i];
@@ -774,7 +466,7 @@ void WorldGenViewHost::DrawSites(Dia::Core::IDebugDraw& draw, const void* /*sele
         for (const SiteKindInfo& k : kinds)
             mSiteMarkers.push_back({ k, BuildSiteMarkers(mSession.World(), *mGrid, k.kindCrc, k.debugShape, radius) });
         mSiteRevision = mSession.Revision();
-        mSiteGridGeneration = mGridGeneration;
+        mSiteGridGeneration = mGrid.Generation();
     }
     for (const SiteKindMarkers& m : mSiteMarkers)
     {
@@ -828,23 +520,13 @@ void WorldGenViewHost::BuildCellDetails(uint32_t cellIndex, Dia::CellLayers::Cel
 
 bool WorldGenViewHost::SelectCell(int x, int y)
 {
-    if (!mDomain || !mGrid)
-        return false;
-    const GridDimensions d = mGrid->Dimensions();
-    if (x < 0 || y < 0 || x >= d.width || y >= d.height)
-        return false;
-    Dia::CellLayers::CellSelection* sel = mDeps.registry->SelectionFor(&mGrid->Desc());
-    if (sel == nullptr)
-        return false;
-    return Dia::CellLayers::SelectionTools::SelectCell(*sel, x, y).ok;
+    return mView && mView->SelectCell(x, y);
 }
 
 void WorldGenViewHost::ClearSelection()
 {
-    if (!mDomain || !mGrid)
-        return;
-    if (Dia::CellLayers::CellSelection* sel = mDeps.registry->SelectionFor(&mGrid->Desc()))
-        Dia::CellLayers::SelectionTools::ClearSelection(*sel);
+    if (mView)
+        mView->ClearSelection();
 }
 
 bool WorldGenViewHost::HasSelection()
@@ -855,72 +537,43 @@ bool WorldGenViewHost::HasSelection()
 
 bool WorldGenViewHost::GetSelection(int& x, int& y)
 {
-    if (!mDomain || !mGrid)
-        return false;
-    const Dia::CellLayers::ICellSelectionView* view = mDeps.registry->SelectionView(&mGrid->Desc());
-    if (view == nullptr || view->Count() == 0)
-        return false;
-    int first = -1;
-    view->ForEach([](uint32_t idx, void* user)
-    {
-        int& f = *static_cast<int*>(user);
-        if (f < 0) f = static_cast<int>(idx);
-    }, &first);
-    if (first < 0)
-        return false;
-    const int w = mGrid->Dimensions().width;
-    x = first % w;
-    y = first / w;
-    return true;
+    return mView && mView->GetSelection(x, y);
 }
 
 bool WorldGenViewHost::SetColourMode(const char* id)
 {
-    if (!mDomain || id == nullptr)
+    if (!IsBuilt() || id == nullptr)
         return false;
     const char* resolved = (std::strcmp(id, kDefaultModeAlias) == 0) ? DefaultBaseId() : id;
-    bool known = WorldLayerSource::Find(resolved) != nullptr;
-    for (const ExtraBinding& eb : mExtraBindings)
-        known = known || eb.desc.id == resolved;
-    if (!known)
-        return false;
-    return mDomain->SetBase(StringCRC(resolved));
+    return mView->SetLayer(resolved);
 }
 
 const char* WorldGenViewHost::GetColourMode()
 {
-    if (mDomain)
+    if (IsBuilt())
     {
-        const StringCRC active = mDomain->ActiveBase();
-        for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-            if (StringCRC(WorldLayerSource::At(i).id) == active)
-                return WorldLayerSource::At(i).id;
-        for (const ExtraBinding& eb : mExtraBindings)
-            if (StringCRC(eb.desc.id.c_str()) == active)
-                return eb.desc.id.c_str();
+        const char* active = mView->ActiveLayer();
+        if (active[0] != '\0')
+            return active;
     }
     return DefaultBaseId();
 }
 
 void WorldGenViewHost::ListColourModes(const std::function<void(const char* id)>& fn)
 {
-    for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-        fn(WorldLayerSource::At(i).id);
-    for (const ExtraBinding& eb : mExtraBindings)
-        fn(eb.desc.id.c_str());
+    if (mView)
+        mView->ListLayers([&fn](const HexWorldView::LayerInfo& l) { fn(l.id); });
 }
 
 void WorldGenViewHost::ListColourGroups(const std::function<void(const char* id, const char* group)>& fn)
 {
-    for (uint32_t i = 0; i < WorldLayerSource::Count(); ++i)
-        fn(WorldLayerSource::At(i).id, WorldLayerSource::At(i).group);
-    for (const ExtraBinding& eb : mExtraBindings)
-        fn(eb.desc.id.c_str(), kExtraStrataGroup);
+    if (mView)
+        mView->ListLayers([&fn](const HexWorldView::LayerInfo& l) { fn(l.id, l.group); });
 }
 
 bool WorldGenViewHost::SetOverlayEnabled(const char* id, bool enabled)
 {
-    if (!mDomain || id == nullptr)
+    if (!IsBuilt() || id == nullptr)
         return false;
     const size_t prefix = std::strlen(kSiteKindPrefix);
     if (std::strncmp(id, kSiteKindPrefix, prefix) == 0)
@@ -944,21 +597,21 @@ bool WorldGenViewHost::SetOverlayEnabled(const char* id, bool enabled)
         !(mHasMarkerOverlay && std::strcmp(id, mMarkerSpec.overlayId.c_str()) == 0))
         return false;
     const StringCRC crc(id);
-    if (mDomain->IsOverlayEnabled(crc) != enabled)
-        return mDomain->ToggleOverlay(crc);
+    if (Viewer()->IsOverlayEnabled(crc) != enabled)
+        return Viewer()->ToggleOverlay(crc);
     return true;
 }
 
 void WorldGenViewHost::ListOverlays(const std::function<void(const char* id, bool enabled, bool available)>& fn)
 {
-    if (!mDomain)
+    if (!IsBuilt())
         return;
     const bool hasWorld = mSession.Revision() > 0;
-    fn(kOverlayRivers, mDomain->IsOverlayEnabled(StringCRC(kOverlayRivers)), hasWorld);
-    fn(kOverlayNeighbours, mDomain->IsOverlayEnabled(StringCRC(kOverlayNeighbours)), HasSelection());
+    fn(kOverlayRivers, Viewer()->IsOverlayEnabled(StringCRC(kOverlayRivers)), hasWorld);
+    fn(kOverlayNeighbours, Viewer()->IsOverlayEnabled(StringCRC(kOverlayNeighbours)), HasSelection());
     const bool fresh = hasWorld && mSession.RegionsFresh();   // regions and sites exist only after a Regenerate
-    fn(kOverlayRegionEdges, mDomain->IsOverlayEnabled(StringCRC(kOverlayRegionEdges)), fresh);
-    fn(kOverlaySites, mDomain->IsOverlayEnabled(StringCRC(kOverlaySites)), fresh);
+    fn(kOverlayRegionEdges, Viewer()->IsOverlayEnabled(StringCRC(kOverlayRegionEdges)), fresh);
+    fn(kOverlaySites, Viewer()->IsOverlayEnabled(StringCRC(kOverlaySites)), fresh);
     std::string toggle;
     for (const SiteKindInfo& k : Draoi::HexWorld::ListSiteKinds(mSession.Registry()))
     {
@@ -967,9 +620,9 @@ void WorldGenViewHost::ListOverlays(const std::function<void(const char* id, boo
         fn(toggle.c_str(), SiteKindEnabled(k.kindCrc), fresh);
     }
     if (mHasMarkerOverlay)
-        fn(mMarkerSpec.overlayId.c_str(), mDomain->IsOverlayEnabled(StringCRC(mMarkerSpec.overlayId.c_str())),
+        fn(mMarkerSpec.overlayId.c_str(), Viewer()->IsOverlayEnabled(StringCRC(mMarkerSpec.overlayId.c_str())),
            fresh && mSession.World().sites.Count(StringCRC(mMarkerSpec.kind.c_str())) > 0);
-    fn(kOverlayEvidence, mDomain->IsOverlayEnabled(StringCRC(kOverlayEvidence)), hasWorld && FreshEvidenceNow() != nullptr);
+    fn(kOverlayEvidence, Viewer()->IsOverlayEnabled(StringCRC(kOverlayEvidence)), hasWorld && FreshEvidenceNow() != nullptr);
 }
 
 std::string WorldGenViewHost::OverlayLabel(const char* id)
@@ -1009,15 +662,15 @@ void WorldGenViewHost::ListSiteKinds(const std::function<void(const SiteKindRow&
 void WorldGenViewHost::FillLegend(Json::Value& out)
 {
     out = Json::Value(Json::nullValue);
-    if (!mDomain)
+    if (!IsBuilt())
         return;
-    const uint32_t base = mDomain->ActiveBase().Value();
-    const uint64_t uploads = mUploader->Uploads();
+    const uint32_t base = Viewer()->ActiveBase().Value();
+    const uint32_t uploads = mView->UploadCount();
     if (!mLegendValid || mLegendBase != base || mLegendRevision != mSession.Revision() || mLegendUploads != uploads)
     {
         mLegendCache = Json::Value(Json::nullValue);
         Json::Value state(Json::objectValue);
-        mDomain->GetJSONState(state);
+        Viewer()->GetJSONState(state);
         const Json::Value& l = state["legend"];
         if (l.isObject() && l["available"].asBool())
         {

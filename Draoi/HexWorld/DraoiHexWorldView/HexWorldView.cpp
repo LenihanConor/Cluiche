@@ -414,7 +414,7 @@ bool HexWorldView::RegisterLayers()
         const HexWorldViewLayer& l = mLayers[i];
         CellLayerDesc d;
         d.id = mBindings[i].crc;
-        d.schemaKey = mBindings[i].crc; // the offer id; sidecar keys are a later task
+        d.schemaKey = l.schemaKey.empty() ? mBindings[i].crc : StringCRC(l.schemaKey.c_str()); // "<sidecar for>/<key>" when the config names a sidecar
         d.group.Append(l.group.c_str());
         d.kind = l.kind == FieldKind::Categorical ? CellValueKind::Category : CellValueKind::Float;
         d.grid = &mGrid->Desc();

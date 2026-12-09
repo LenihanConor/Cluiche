@@ -101,6 +101,7 @@ namespace
 
             HexWorldViewLayer l;
             l.id          = id;
+            if (!sidecarFor.empty()) { l.schemaKey = sidecarFor + "/" + key; }
             l.sourceIndex = sourceIndex;
             l.offerIndex  = offerIndex;
             l.kind        = offer.kind;

@@ -319,3 +319,15 @@ TEST(HexWorldViewConfig, ShippedTweakablesSidecarLoads)
     EXPECT_FLOAT_EQ(r.tweakables.transitionMs.value, 0.0f);
     EXPECT_FLOAT_EQ(r.tweakables.markerScale.min, 0.25f);
 }
+
+TEST(HexWorldViewConfig, SchemaKeyIsSidecarForSlashKeyOnlyWhenASidecarIsNamed)
+{
+    FakeHexWorldFieldOffer sim({ 4, 3 });
+    const auto named = Load(R"({"sidecar":"cow.worldgen.layers","fields":[{"id":"fake.height","key":"relief"},{"id":"fake.biome"}]})", OneSource(sim));
+    ASSERT_EQ(named.layers.size(), 2u);
+    EXPECT_EQ(named.layers[0].schemaKey, "cow.worldgen.layers/relief");
+    EXPECT_EQ(named.layers[1].schemaKey, "cow.worldgen.layers/fake.biome");
+    const auto bare = Load(R"({"fields":[{"id":"fake.height"}]})", OneSource(sim));
+    ASSERT_EQ(bare.layers.size(), 1u);
+    EXPECT_TRUE(bare.layers[0].schemaKey.empty());
+}

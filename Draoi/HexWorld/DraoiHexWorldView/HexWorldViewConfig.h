@@ -33,6 +33,7 @@ struct HexWorldViewLayer
     std::string ownerName;
     std::string hotkey;       // lower-case, empty when none, refused or lost a duplicate
     std::string ramp;         // empty when none
+    std::string schemaKey;    // "<sidecar for>/<key>" when the config names a sidecar, else empty (the view then keys the layer by its id)
     uint32_t    sourceIndex = 0;  // index into the sources passed to the loader
     uint32_t    offerIndex  = 0;  // index into that source's OfferAt()
     FieldKind   kind        = FieldKind::Continuous;
