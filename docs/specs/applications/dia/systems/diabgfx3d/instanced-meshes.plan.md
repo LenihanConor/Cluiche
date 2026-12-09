@@ -5,7 +5,7 @@ Prereqs verified 2026-12-09: B task 11 (`InstanceBuffer`, `kMaxInstances` 65536)
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | `MeshInstance` (32 B, static asserts), submit/limit validation, static set per mesh id, variant colour-override table (caller-set, small fixed cap) | RED-GREEN: AC 1, 6 | Pending | sonnet | |
+| 1 | `MeshInstance` (32 B, static asserts), submit/limit validation, static set per mesh id, variant colour-override table (caller-set, small fixed cap) | RED-GREEN: AC 1, 6 | Done | sonnet | 14 tests green (RED was a link failure on the missing .cpp). Spec fields total 28 B not 32: added trailing zero uint32 reserved at offset 28; spec wording to be amended by the user. 64 mesh ids and 64 variants caps; raw new[] copy per id; CPU only, GPU upload in task 3 |
 | 2 | Instanced variant of the mesh shader pair (`vs_mesh_instanced` reading `i_data0..1`: pos+scale, yaw+tint+variant; same varyings and `fs_mesh`), CPU reference transform (yaw about up, uniform scale) as the unit-tested twin, shader cook entry | RED-GREEN: AC 3 (CPU reference), 4 (tint multiply, out-of-range variant -> base, log once) | Pending | sonnet | |
 | 3 | `InstancedMeshRenderer`: static + dynamic sets via `InstanceBuffer`, one draw per mesh and layer, layer via `RenderPipeline::ViewIdForLayer`, depth test/write on for opaque, `MeshGpuCache` mesh + `MaterialRegistry` material, `MeshPassLighting` | RED-GREEN: AC 2 (draw count independent of N), 7 (layer) | Pending | sonnet | |
 | 4 | `SubmitDynamic`, metrics `bgfx.mesh_instances_drawn` / `bgfx.mesh_instance_draws`, `BGFX` logs, Canvas3D ownership/accessor, module doc + vcxproj + registry | AC 8 | Pending | haiku | |
