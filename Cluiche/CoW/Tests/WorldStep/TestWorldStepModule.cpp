@@ -144,6 +144,22 @@ TEST(WorldStepModule, KeyDoesNotFallAfterStopAndStartsAtZeroOnReEntry)
     EXPECT_EQ(h.module.GetCurrentKey(), 0u);    // no stale key survives re-entry
 }
 
+TEST(WorldStepModule, TheSchedulerAcceptsTheRestartedKeyOnReEntry)
+{
+    // The DeferredStepModule (and so its scheduler) outlives the stage visit; a new visit restarts the key at 0, which the
+    // scheduler must take as a new timeline, not as a key that went backwards (a Debug assert, a crash in the stage).
+    LogCapture schedulerLogs("DeferredStep");
+    AssertCapture asserts;
+    Harness h;
+    h.module.OnSimulationTick(MakeTick(50));
+    h.scheduler.Tick(h.module.GetCurrentKey());
+    h.Stop();
+    ASSERT_TRUE(h.Start());
+    h.scheduler.Tick(h.module.GetCurrentKey());   // 0 after re-entry
+    EXPECT_EQ(schedulerLogs.Warnings("went backwards"), 0u);
+    EXPECT_EQ(asserts.Count(), 0);
+}
+
 TEST(WorldStepModule, ACadenceStepRunsAfterTheKeyWasAlreadyPublishedForThatSameStep)
 {
     // Spec order: OnSimulationTick (bus dispatch) -> DeferredStepModule::DoUpdate -> WorldStepModule::DoUpdate.

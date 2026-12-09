@@ -1,6 +1,6 @@
 """CoW WeatherTestbed data check: the committed weather fields are finite and in range, the sea is wetter than the land, high
 ground is colder than low ground, and the fields move once the clock runs. Verified from `cow.weather.state` exports and
-worldgen layers (cell data), not pixels. Its own plan: re-entering the stage in one process crashes the app."""
+worldgen layers (cell data), not pixels."""
 import glob
 import json
 import math

@@ -211,6 +211,9 @@ Dia::ApplicationFlow::StartResult WorldStepModule::DoStart()
 
     ResetRunState();
     mFrozenKey = 0;
+    // The scheduler belongs to the DeferredStepModule and outlives a stage visit; this visit's key restarts at 0, so the
+    // previous visit's last tick key must not make it look like the key went backwards (a Debug assert).
+    mScheduler->ResetTickKey();
 
     // Names first: all-or-nothing, and nothing else has been acquired yet if they fail.
     if (mQueryHost != nullptr && !RegisterNames())

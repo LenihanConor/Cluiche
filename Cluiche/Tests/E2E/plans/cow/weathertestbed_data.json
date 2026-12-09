@@ -1,8 +1,0 @@
-{
-    "app": "cow",
-    "port": 9002,
-    "config": "Debug",
-    "scenarios": [
-        "scenarios/cow/weathertestbed/test_weather_data.py"
-    ]
-}
