@@ -41,6 +41,7 @@ namespace Dia::Bgfx3D {
         float yaw;                        // radians about world up
         uint32_t tint;                    // RGBA8 multiplier
         uint16_t variant; uint16_t flags; // variant selects a material variant (0 = base)
+        uint32_t reserved;                // zero; pads the 28 bytes of fields to 32 (amended 2026-12-09, found in task 1)
     };
     class InstancedMeshRenderer {
     public:
