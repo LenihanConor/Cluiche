@@ -253,6 +253,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | cow-shared-debug-sections | [spec](specs/) | 2026-12-08 | Marked done by `dia docs spec-done` |
 | CoW | **DraoiHexWorldAssetBundle** | 2026-12-08 | F1-F4, F6 (terrain, weather) Done 2026-12-07; F2 closed 2026-12-08 with BundleDescription and cow.world.bundle.describe; F5 superseded by the world shared section (CoW shared debug sections). Open: ecology/hydro adoption in their own plans; describe defaults provider and isStale seam in HexWorldInspector World view |
 | CoW | **WeatherTestbed selector source** (with WeatherTestbed) | 2026-12-09 | Moved by `dia docs backlog move` |
+| Dia | **DiaBgfx3D** amendment: render targets, sprites, particles, post stack, heightfield | 2026-12-09 | A-G all Done 2026-12-09: A 12-05, F/B/E 12-07, C 12-08, D (post stack, Canvas3D InitPostProcessStack/SetPostOutputTarget, E2E-proven in render_target3d with pass + toggle + bgfx.post_ms) and G Instanced Meshes (parity delta 0-1, 1200 instances = 1 draw) 12-09. Open Low items: no IHealthReporter, per-frame scratch alloc in SubmitDynamic, GPU post cost unmeasured; shadow-map centre darkening is its own task row |
 
 ---
 
