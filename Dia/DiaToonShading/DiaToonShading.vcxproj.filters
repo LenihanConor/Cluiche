@@ -51,6 +51,10 @@
     <ClInclude Include="Testing\MarkReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="OverlayParams.h" />
+    <ClInclude Include="Testing\OverlayReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">

@@ -39,6 +39,7 @@ public_api:
     - Dia/DiaToonShading/LightParams.h
     - Dia/DiaToonShading/PaletteParams.h
     - Dia/DiaToonShading/MarkParams.h
+    - Dia/DiaToonShading/OverlayParams.h
     - Dia/DiaToonShading/HatchParams.h
     - Shaders/toon/common.sh
     - Shaders/toon/params.sh
@@ -46,6 +47,7 @@ public_api:
     - Shaders/toon/light.sh
     - Shaders/toon/palette.sh
     - Shaders/toon/marks.sh
+    - Shaders/toon/overlay.sh
     - Shaders/toon/hatch.sh
     - Dia/DiaToonShading/LineParams.h
     - Shaders/toon/lines.sh

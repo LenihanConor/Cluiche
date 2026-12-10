@@ -42,6 +42,8 @@
     <ClInclude Include="MarkParams.h" />
     <ClInclude Include="Testing\PaletteReference.h" />
     <ClInclude Include="Testing\MarkReference.h" />
+    <ClInclude Include="OverlayParams.h" />
+    <ClInclude Include="Testing\OverlayReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />
