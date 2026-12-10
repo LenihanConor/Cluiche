@@ -4,6 +4,9 @@
 // real adapter (plan row 32) is a thin wrapper; nothing here depends on that system. SimPU only.
 #include "WeatherTestbedBundleStatus.h"
 
+#include <string>
+#include <vector>
+
 namespace CoW {
 
 enum class WeatherTestbedLoadPoll : uint8_t
@@ -26,6 +29,9 @@ public:
 
     // True when the loader's own participants have caught up with `revision` (IsReady). Default: no extra gate.
     virtual bool IsWorldReady(uint32_t revision) { (void)revision; return true; }
+
+    // The ids a load can be asked for, for the command error text. Empty = this loader cannot list them (no check is made).
+    virtual std::vector<std::string> ListBundleIds() { return {}; }
 
     // The bundle to request first: a fresh session hint beats `configured`; default is `configured` unchanged.
     virtual std::string ResolveInitialBundle(const std::string& configured) { return configured; }

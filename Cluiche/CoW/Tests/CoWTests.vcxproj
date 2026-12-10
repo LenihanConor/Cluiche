@@ -596,6 +596,8 @@
     <ClCompile Include="Weather\TestWeatherTestbedStepMode.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedStepWeek.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedModeEquivalence.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCommands.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

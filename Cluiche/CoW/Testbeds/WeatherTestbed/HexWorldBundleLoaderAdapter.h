@@ -23,6 +23,7 @@ public:
     bool RequestLoad(const char* bundleId, std::string& error) override;
     WeatherTestbedLoadPoll Poll(WeatherTestbedBundleStatus& status, std::string& error) override;
     bool IsWorldReady(uint32_t revision) override;
+    std::vector<std::string> ListBundleIds() override;
     std::string ResolveInitialBundle(const std::string& configured) override;
 
 private:

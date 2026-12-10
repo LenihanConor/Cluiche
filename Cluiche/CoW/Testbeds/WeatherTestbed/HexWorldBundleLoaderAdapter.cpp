@@ -58,6 +58,13 @@ bool HexWorldBundleLoaderAdapter::IsWorldReady(uint32_t revision)
 }
 
 //-----------------------------------------------------------------------------
+std::vector<std::string> HexWorldBundleLoaderAdapter::ListBundleIds()
+{
+    IHexWorldAssetBundleApi* api = mApi ? mApi() : nullptr;
+    return api != nullptr ? api->ListBundleIds() : std::vector<std::string>();
+}
+
+//-----------------------------------------------------------------------------
 std::string HexWorldBundleLoaderAdapter::ResolveInitialBundle(const std::string& configured)
 {
     SessionHint* hint = mHint ? mHint() : nullptr;

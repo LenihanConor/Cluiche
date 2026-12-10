@@ -102,6 +102,8 @@ public:
     bool TerrainOnly() const { return mTerrainOnly; }
     const BundleLoaderCounters& Counters() const { return mCounters; }
     uint32_t WorldRevision() const { return mRevision; }
+    // Ids of the bundle files in the bundle folder, sorted (empty without a file source).
+    std::vector<std::string> ListBundleIds() const;
     static const char* StateName(BundleLoadState state);
 
 private:

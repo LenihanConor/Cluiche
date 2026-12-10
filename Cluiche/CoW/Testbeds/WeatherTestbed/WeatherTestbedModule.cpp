@@ -47,6 +47,76 @@ public:
 WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
 {
+    // Day and last step duration come from the world step; there is no testbed copy of either.
+    mCommands.SetClockSource([this]() {
+        WeatherTestbedCommandList::ClockReading c;
+        if (WorldStepModule* worldStep = mWorldStepRef.Get())
+        {
+            c.valid = true;
+            c.day = worldStep->GetCurrentKey();
+            c.hasStepMs = true;
+            c.stepMs = worldStep->LastStepMs();
+        }
+        return c;
+    });
+}
+
+namespace
+{
+// Registration surface over the SimQueryHostModule, so every name is also announced to the Main-side DebugServer.
+class SimQueryModuleHost : public Debug::ISimCommandHost
+{
+public:
+    explicit SimQueryModuleHost(Cluiche::AppFlow::SimQueryHostModule& host) : mHost(host) {}
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterQuery(name.AsChar(), help, handler);
+    }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterCommand(name.AsChar(), help, handler);
+    }
+    bool Unregister(const Dia::Core::StringCRC& name, Debug::EntryKind) override
+    {
+        mHost.UnregisterQuery(name.AsChar());
+        return true;
+    }
+private:
+    Cluiche::AppFlow::SimQueryHostModule& mHost;
+};
+}
+
+//-----------------------------------------------------------------------------
+// Registers the cow.weathertestbed names once a sim query host exists (DoStart tries; DoUpdate retries). All-or-nothing:
+// a refusal leaves none registered and logs an Error. Gives up (Warning) after kCommandWaitFrames updates with no host.
+void WeatherTestbedModule::TryRegisterCommands()
+{
+    if (!mCommandsPending) { return; }
+    static constexpr uint32_t kCommandWaitFrames = 300;
+    Debug::ISimCommandHost* host = mCommandHost;
+    if (host == nullptr)
+    {
+        if (Cluiche::AppFlow::SimQueryHostModule* queryHost = mSimQueryRef.Get())
+        {
+            if (!mOwnedCommandHost) { mOwnedCommandHost.reset(new SimQueryModuleHost(*queryHost)); }
+            host = mOwnedCommandHost.get();
+        }
+    }
+    if (host == nullptr)
+    {
+        if (++mCommandWaitFrames >= kCommandWaitFrames)
+        {
+            DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no sim query host after %u updates - cow.weathertestbed.* not registered",
+                            kCommandWaitFrames);
+            mCommandsPending = false;
+        }
+        return;
+    }
+    mCommandsPending = false;
+    if (!mCommands.Register(*host))
+    {
+        DIA_LOG_ERROR(kLog, "WeatherTestbedModule: registration of cow.weathertestbed.* was rejected, none registered");
+    }
 }
 
 //-----------------------------------------------------------------------------
@@ -146,6 +216,9 @@ Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
         LoadBundle(initial.c_str());
     }
     else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no bundle loader, '%s' not requested", mConfiguredBundle.c_str()); }
+    mCommandsPending = true;
+    mCommandWaitFrames = 0;
+    TryRegisterCommands();
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: started (bundle '%s')", mConfiguredBundle.c_str());
     return Dia::ApplicationFlow::StartResult::kReady;
 }
@@ -333,6 +406,7 @@ void WeatherTestbedModule::TryWireWeatherDebug()
 void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
     TryWireWeatherDebug();
+    TryRegisterCommands();
     if (mBundleState != WeatherTestbedBundleState::kRequested) { return; }
     if (!mPendingLoaded)
     {
@@ -359,6 +433,9 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
 {
+    mCommands.Unregister();
+    mCommandsPending = false;
+    mOwnedCommandHost.reset();
     UnwireWeatherDebug();   // adapter out of the registry and the relay slot freed BEFORE WeatherModule's DoStop
     if (mOwnedLoader != nullptr && mLoader == mOwnedLoader.get()) { mLoader = nullptr; }
     mOwnedLoader.reset();

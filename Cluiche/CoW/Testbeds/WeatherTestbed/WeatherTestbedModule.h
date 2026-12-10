@@ -23,6 +23,8 @@
 #include <Testbeds/WeatherTestbed/WorldStepModuleAdapter.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedSelectors.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedCommandList.h>
+#include <Modules/SimQueryHostModule.h>
 
 #include <functional>
 #include <memory>
@@ -53,6 +55,15 @@ public:
     // Milliseconds from the last load request to Ready; negative until a load has reached Ready.
     double GetWorldReadyMs() const { return mWorldReadyMs; }
     const std::string& GetLastBundleError() const { return mBundleError; }
+    // The ids the loader can load (empty when there is no loader or it cannot list them).
+    std::vector<std::string> ListBundleIds() { return mLoader != nullptr ? mLoader->ListBundleIds() : std::vector<std::string>(); }
+
+    // ---- Commands (plan row 16, ACs 9 and 22). SimPU only. ----
+    // `cow.weathertestbed.*` registered through one all-or-nothing list in DoStart (retried each update until a sim query
+    // host exists), unregistered in DoStop. A later feature adds its entries with Commands().Add() before DoStart.
+    WeatherTestbedCommandList& Commands() { return mCommands; }
+    // Borrowed. With none set, DoStart uses the SimQueryHostModule (through a ModuleRef); tests set a fake.
+    void SetCommandHost(Debug::ISimCommandHost* host) { mCommandHost = host; }
 
     // ---- Step mode (plan row 10, ACs 12, 14, 16). SimPU only. ----
     // Mirrors the world step; Sync is the default. SetStepMode calls only IWeatherTestbedWorldStep::SetDeferred. On refusal
@@ -123,6 +134,7 @@ private:
     void ApplyWorldBundle(const char* json, const char* source);
     void FailBundle(const char* bundleId, const std::string& why);
     void TryWireWeatherDebug();
+    void TryRegisterCommands();
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
     IWeatherTestbedWorldStep* mWorldStep = nullptr;
@@ -148,6 +160,12 @@ private:
     bool mDebugWired = false;          // Wire reported nothing left to do
     uint32_t mDebugWaitFrames = 0;     // updates spent waiting for the recorder
     bool mDebugMissingWarned = false;
+    Debug::ISimCommandHost* mCommandHost = nullptr;
+    std::unique_ptr<Debug::ISimCommandHost> mOwnedCommandHost;   // the real adapter over SimQueryHostModule
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryRef{this};
+    WeatherTestbedCommandList mCommands{*this};
+    bool mCommandsPending = false;
+    uint32_t mCommandWaitFrames = 0;
     std::unique_ptr<HexWorldBundleLoaderAdapter> mOwnedLoader;   // the real adapter, created in DoStart when none was set
 
     WeatherTestbedBundleState mBundleState = WeatherTestbedBundleState::kIdle;

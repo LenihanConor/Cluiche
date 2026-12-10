@@ -19,6 +19,7 @@ public:
     WorldBundlePoll Poll(WorldBundleStatus& status, std::string& error) override;
     bool IsReady(uint32_t worldRevision) const override;
     WorldBundleStatus Describe() const override;
+    std::vector<std::string> ListBundleIds() const override { return mLoader.ListBundleIds(); }
 
 private:
     BundleLoader& mLoader;

@@ -1,8 +1,11 @@
 #include "BundleLoader.h"
 #include "BakedWorlds.h"
+#include "WorldBundleCommands.h"
 
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
+
+#include <algorithm>
 
 using namespace Draoi::HexWorld::AssetBundle;
 
@@ -45,6 +48,24 @@ std::string BundleLoader::StatusText() const
 void BundleLoader::Log(BundleLogLevel level, const std::string& text) const
 {
     if (mSeams.log) mSeams.log(level, text);
+}
+
+std::vector<std::string> BundleLoader::ListBundleIds() const
+{
+    std::vector<std::string> ids;
+    if (mSeams.files == nullptr) { return ids; }
+    const std::string ext = BundleKind().match;
+    for (const std::string& path : mSeams.files->List(mSeams.bundleFolder))
+    {
+        const size_t slash = path.find_last_of("/\\");
+        const std::string file = slash == std::string::npos ? path : path.substr(slash + 1);
+        if (file.size() > ext.size() && file.compare(file.size() - ext.size(), ext.size(), ext) == 0)
+        {
+            ids.push_back(file.substr(0, file.size() - ext.size()));
+        }
+    }
+    std::sort(ids.begin(), ids.end());
+    return ids;
 }
 
 bool BundleLoader::RequestLoad(const std::string& bundleId, std::string& error)

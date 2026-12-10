@@ -1062,6 +1062,12 @@
     <ClCompile Include="Weather\TestWeatherTestbedModeEquivalence.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedCommands.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp">
+      <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">

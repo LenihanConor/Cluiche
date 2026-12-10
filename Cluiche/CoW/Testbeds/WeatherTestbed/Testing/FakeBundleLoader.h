@@ -36,6 +36,13 @@ public:
         return WeatherTestbedLoadPoll::kLoaded;
     }
 
+    std::vector<std::string> ListBundleIds() override
+    {
+        std::vector<std::string> ids;
+        for (const WeatherTestbedBundleStatus& s : mKnown) { ids.push_back(s.bundleId); }
+        return ids;
+    }
+
     uint32_t pollsToComplete = 0;
     bool failNext = false;
     uint32_t requestCount = 0;

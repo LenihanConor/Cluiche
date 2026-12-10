@@ -149,6 +149,7 @@
     <ClCompile Include="Debug\DebugSections\StepBudget.cpp" />
     <ClCompile Include="World\Weather\Debug\WeatherFieldOffer.cpp" />
     <ClCompile Include="World\Weather\Debug\WeatherWindHexOverlay.cpp" />
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -326,6 +327,7 @@
     <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedWorldStep.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WorldStepModuleAdapter.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedCommandSink.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

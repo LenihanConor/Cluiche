@@ -39,6 +39,8 @@ public:
     virtual bool IsReady(uint32_t worldRevision) const = 0;
     // Current status without side effects.
     virtual WorldBundleStatus Describe() const = 0;
+    // Ids of the world bundles on disk, sorted. Empty when they cannot be listed.
+    virtual std::vector<std::string> ListBundleIds() const { return {}; }
 };
 
 } // namespace CoW
