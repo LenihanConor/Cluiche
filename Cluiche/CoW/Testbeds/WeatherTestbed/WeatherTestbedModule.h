@@ -17,6 +17,9 @@
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <Testbeds/WeatherTestbed/IWeatherTestbedBundleLoader.h>
+#include <Testbeds/WeatherTestbed/IWeatherTestbedWorldStep.h>
+#include <Testbeds/WeatherTestbed/WeatherTestbedCardModel.h>   // WeatherTestbedStepMode
+#include <Testbeds/WeatherTestbed/WorldStepModuleAdapter.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedSelectors.h>
 
@@ -49,6 +52,17 @@ public:
     // Milliseconds from the last load request to Ready; negative until a load has reached Ready.
     double GetWorldReadyMs() const { return mWorldReadyMs; }
     const std::string& GetLastBundleError() const { return mBundleError; }
+
+    // ---- Step mode (plan row 10, ACs 12, 14, 16). SimPU only. ----
+    // Mirrors the world step; Sync is the default. SetStepMode calls only IWeatherTestbedWorldStep::SetDeferred. On refusal
+    // it returns false, leaves the mode unchanged and gives the world step's reason text verbatim (also GetLastStepModeError).
+    WeatherTestbedStepMode GetStepMode() const;
+    bool SetStepMode(WeatherTestbedStepMode mode, std::string* outReason = nullptr);
+    const std::string& GetLastStepModeError() const { return mStepModeError; }
+    // The step button's label for the current mode.
+    const char* StepLabel() const;
+    // Borrowed. With none set, DoStart wires the real WorldStepModuleAdapter over mWorldStepRef; tests set a fake.
+    void SetWorldStep(IWeatherTestbedWorldStep* worldStep) { mWorldStep = worldStep; }
 
     // ---- Launch (plan row 34, ACs 2 and 21). ----
     // `world_bundle` comes from the module config (stage default) and is overridden by a launch preset's module override.
@@ -101,6 +115,9 @@ private:
     void TryWireWeatherDebug();
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
+    IWeatherTestbedWorldStep* mWorldStep = nullptr;
+    std::unique_ptr<WorldStepModuleAdapter> mOwnedWorldStep;
+    std::string mStepModeError;
     std::function<bool(uint32_t)> mWeatherReady;
     std::function<double()> mClockMs;
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};

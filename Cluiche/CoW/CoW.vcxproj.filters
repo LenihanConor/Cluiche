@@ -978,5 +978,11 @@
     <ClInclude Include="World\Weather\Debug\WeatherWindHexOverlay.h">
       <Filter>World\Weather\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedWorldStep.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WorldStepModuleAdapter.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

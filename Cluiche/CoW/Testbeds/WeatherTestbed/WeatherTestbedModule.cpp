@@ -20,6 +20,43 @@ WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceI
 }
 
 //-----------------------------------------------------------------------------
+WeatherTestbedStepMode WeatherTestbedModule::GetStepMode() const
+{
+    return (mWorldStep != nullptr && mWorldStep->IsDeferred()) ? WeatherTestbedStepMode::kDeferred : WeatherTestbedStepMode::kSync;
+}
+
+//-----------------------------------------------------------------------------
+const char* WeatherTestbedModule::StepLabel() const
+{
+    return GetStepMode() == WeatherTestbedStepMode::kDeferred ? "advance 7 days" : "step one week";
+}
+
+//-----------------------------------------------------------------------------
+bool WeatherTestbedModule::SetStepMode(WeatherTestbedStepMode mode, std::string* outReason)
+{
+    const bool deferred = (mode == WeatherTestbedStepMode::kDeferred);
+    const char* reason = nullptr;
+    if (mWorldStep == nullptr)
+    {
+        mStepModeError = "no world step available";
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: step mode switch refused: %s", mStepModeError.c_str());
+        if (outReason != nullptr) { *outReason = mStepModeError; }
+        return false;
+    }
+    if (!mWorldStep->SetDeferred(deferred, &reason))
+    {
+        mStepModeError = (reason != nullptr) ? reason : "";
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: step mode switch to %s refused: %s", deferred ? "Deferred" : "Sync",
+                        mStepModeError.c_str());
+        if (outReason != nullptr) { *outReason = mStepModeError; }
+        return false;
+    }
+    mStepModeError.clear();
+    DIA_LOG_INFO(kLog, "WeatherTestbedModule: step mode now %s", deferred ? "Deferred" : "Sync");
+    return true;
+}
+
+//-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
 {
     if (mLoader == nullptr)
@@ -29,6 +66,11 @@ Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
             [this]() -> IHexWorldAssetBundleApi* { HexWorldAssetBundleModule* m = mBundleRef.Get(); return m != nullptr ? m->Api() : nullptr; },
             [this]() -> SessionHint* { HexWorldAssetBundleModule* m = mBundleRef.Get(); return m != nullptr ? m->Hint() : nullptr; }));
         mLoader = mOwnedLoader.get();
+    }
+    if (mWorldStep == nullptr)
+    {
+        mOwnedWorldStep.reset(new WorldStepModuleAdapter([this]() -> WorldStepModule* { return mWorldStepRef.Get(); }));
+        mWorldStep = mOwnedWorldStep.get();
     }
     if (mLoader != nullptr)
     {
@@ -257,6 +299,8 @@ Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
     UnwireWeatherDebug();   // adapter out of the registry and the relay slot freed BEFORE WeatherModule's DoStop
     if (mOwnedLoader != nullptr && mLoader == mOwnedLoader.get()) { mLoader = nullptr; }
     mOwnedLoader.reset();
+    if (mOwnedWorldStep != nullptr && mWorldStep == mOwnedWorldStep.get()) { mWorldStep = nullptr; }
+    mOwnedWorldStep.reset();
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: stopped");
     return Dia::ApplicationFlow::StopResult::kDone;
 }

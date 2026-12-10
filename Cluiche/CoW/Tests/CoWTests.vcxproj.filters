@@ -1053,6 +1053,9 @@
     <ClCompile Include="Weather\TestWeatherDetailsInView.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedStepMode.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
