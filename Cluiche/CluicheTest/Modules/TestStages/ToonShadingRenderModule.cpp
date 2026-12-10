@@ -8,10 +8,13 @@
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaToonShading/BandGradeParams.h>
+#include <DiaToonShading/GrainParams.h>
 #include <DiaToonShading/HatchParams.h>
 #include <DiaToonShading/InkParams.h>
 #include <DiaToonShading/LightParams.h>
 #include <DiaToonShading/LineParams.h>
+#include <DiaToonShading/PaletteParams.h>
 
 #include <bgfx/bgfx.h>
 
@@ -39,6 +42,14 @@ namespace {
     constexpr float kInkWeight        = 1.0f;
     constexpr float kInkR = 0.05f, kInkG = 0.04f, kInkB = 0.08f;
     constexpr float kPaperLevel       = 0.9f;
+    // Task 4 colour and surface inputs. Task 5 binds these as attributes.
+    constexpr float kPrimaryR = 0.80f,   kPrimaryG = 0.72f,   kPrimaryB = 0.52f;   // sand
+    constexpr float kSecondaryR = 0.42f, kSecondaryG = 0.62f, kSecondaryB = 0.38f; // moss
+    constexpr float kAccentR = 0.78f,    kAccentG = 0.36f,    kAccentB = 0.28f;    // clay
+    constexpr float kPaletteScale = 3.0f, kPaletteSecondary = 0.5f, kPaletteAccent = 0.7f, kPaletteSoftness = 0.05f;
+    constexpr float kGradeSat0 = -0.5f, kGradeSat1 = 0.0f, kGradeSat2 = 0.35f, kGradeSat3 = 0.7f;   // by height band
+    constexpr float kGradeT0 = 0.25f, kGradeT1 = 0.4f, kGradeT2 = 0.55f, kGradeT3 = 0.7f, kGradeWidth = 0.08f;
+    constexpr float kGrainStrength = 0.12f, kGrainCells = 512.0f;
     constexpr unsigned kReadyFrames = 10;
     constexpr const char* kShaderRoot = "assets/shaders";   // Canvas default cooked shader root
 }
@@ -83,6 +94,10 @@ Dia::ApplicationFlow::StartResult ToonShadingRenderModule::DoStart()
     mHatchUniform = bgfx::createUniform("u_toonHatch", bgfx::UniformType::Vec4, 2).idx;
     mInkUniform = bgfx::createUniform("u_toonInk", bgfx::UniformType::Vec4, 1).idx;
     mLineUniform = bgfx::createUniform("u_toonLine", bgfx::UniformType::Vec4, 1).idx;
+    mPaletteUniform = bgfx::createUniform("u_toonPalette", bgfx::UniformType::Vec4, 2).idx;
+    mPaletteColoursUniform = bgfx::createUniform("u_toonPaletteColours", bgfx::UniformType::Vec4, 3).idx;
+    mBandGradeUniform = bgfx::createUniform("u_toonBandGrade", bgfx::UniformType::Vec4, 3).idx;
+    mGrainUniform = bgfx::createUniform("u_toonGrain", bgfx::UniformType::Vec4, 1).idx;
     mViewId = mCanvas3D->GetRenderPipeline().ViewIdForLayer(Dia::Core::StringCRC("decal"));
     DIA_LOG_INFO("CluicheTest", "ToonShading: program loaded (backend %s), drawing on view %u", backend, static_cast<unsigned>(mViewId));
     return Dia::ApplicationFlow::StartResult::kReady;
@@ -122,7 +137,7 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     // Library parameter groups: packed with the library's own Pack() layout (defaults mirror the sidecars).
     // Task 5 replaces these default-constructed structs with attribute-bound ToonParamBlocks.
     const auto setPacked = [](uint16_t idx, const auto& params, uint16_t slots) {
-        float data[8] = {};
+        float data[12] = {};
         Dia::ToonShading::SlotWriter w(data, slots);
         params.Pack(w);
         bgfx::UniformHandle h; h.idx = idx;
@@ -132,6 +147,29 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     setPacked(mHatchUniform, Dia::ToonShading::HatchParams{}, 2);
     setPacked(mInkUniform, Dia::ToonShading::InkParams{}, 1);
     setPacked(mLineUniform, Dia::ToonShading::LineParams{}, 1);
+
+    Dia::ToonShading::PaletteParams palette;
+    palette.noiseScale = kPaletteScale;
+    palette.secondaryThreshold = kPaletteSecondary;
+    palette.accentThreshold = kPaletteAccent;
+    palette.edgeSoftness = kPaletteSoftness;
+    setPacked(mPaletteUniform, palette, 2);
+    Dia::ToonShading::BandGradeParams grade;
+    grade.threshold0 = kGradeT0; grade.threshold1 = kGradeT1; grade.threshold2 = kGradeT2; grade.threshold3 = kGradeT3;
+    grade.sat0 = kGradeSat0; grade.sat1 = kGradeSat1; grade.sat2 = kGradeSat2; grade.sat3 = kGradeSat3;
+    grade.width = kGradeWidth;
+    setPacked(mBandGradeUniform, grade, 3);
+    Dia::ToonShading::GrainParams grain;
+    grain.strength = kGrainStrength;
+    grain.cellsPerUv = kGrainCells;
+    setPacked(mGrainUniform, grain, 1);
+    const float paletteColours[12] = {
+        kPrimaryR, kPrimaryG, kPrimaryB, 0.f,
+        kSecondaryR, kSecondaryG, kSecondaryB, 0.f,
+        kAccentR, kAccentG, kAccentB, 0.f,
+    };
+    bgfx::UniformHandle upc; upc.idx = mPaletteColoursUniform;
+    bgfx::setUniform(upc, paletteColours, 3);
 
     const float compose[16] = {
         kLightX, kLightY, kLightZ, kHeightScale,
@@ -167,12 +205,12 @@ void ToonShadingRenderModule::Teardown()
     // freed every handle, so destroying them again would dereference a dead context. Drop them without destroying.
     if (!mCanvas3D || !mCanvas3D->IsInitialised())
     {
-        for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform })
+        for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform })
             *idx = 0xFFFF;
         (void)mProgram.release();   // ~ShaderProgram would call bgfx::destroy on a freed context
         return;
     }
-    for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform })
+    for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform })
     {
         if (*idx != 0xFFFF)
         {

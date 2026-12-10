@@ -12,6 +12,9 @@ $input v_texcoord0
 #include <toon/hatch.sh>
 #include <toon/ink.sh>
 #include <toon/lines.sh>
+#include <toon/palette.sh>
+#include <toon/grade.sh>
+#include <toon/grain.sh>
 
 // Scene inputs:
 //   u_toonScene[0] = (frequency, timeOffsetX, timeOffsetY, octaves)
@@ -33,6 +36,12 @@ uniform vec4 u_toonLight[1];
 uniform vec4 u_toonHatch[2];
 uniform vec4 u_toonInk[1];
 uniform vec4 u_toonLine[1];
+uniform vec4 u_toonPalette[2];
+uniform vec4 u_toonBandGrade[3];
+uniform vec4 u_toonGrain[1];
+
+// Palette colours written by the render module: [0] = primary.rgb, [1] = secondary.rgb, [2] = accent.rgb.
+uniform vec4 u_toonPaletteColours[3];
 
 float toonStageHeight(vec2 uv)
 {
@@ -58,11 +67,17 @@ void main()
     HatchParams hp = toonHatchParams(u_toonHatch[0], u_toonHatch[1]);
     InkParams ip = toonInkParams(u_toonInk[0]);
     LineParams lnp = toonLineParams(u_toonLine[0]);
+    PaletteParams pp = toonPaletteParams(u_toonPalette[0], u_toonPalette[1]);
+    BandGradeParams gp = toonBandGradeParams(u_toonBandGrade[0], u_toonBandGrade[1], u_toonBandGrade[2]);
+    GrainParams grp = toonGrainParams(u_toonGrain[0]);
 
     bool rampOn = toonParamBool(u_toonToggles[0].x);
     bool hatchOn = toonParamBool(u_toonToggles[0].y);
     bool inkOn = toonParamBool(u_toonToggles[0].z);
     bool contoursOn = toonParamBool(u_toonToggles[0].w);
+    bool paletteOn = toonParamBool(u_toonToggles[1].x);
+    bool gradeOn = toonParamBool(u_toonToggles[1].y);
+    bool grainOn = toonParamBool(u_toonToggles[1].z);
 
     vec3 n = toonNormalFromGradient(grad, u_toonCompose[0].w);
     float ramp = toonRamp(n, u_toonCompose[0].xyz, lp);
@@ -71,6 +86,16 @@ void main()
     // Paper level where the ramp is off; the ramp shades it where on.
     float lit = rampOn ? ramp : u_toonCompose[3].w;
     vec3 col = vec3(lit, lit, lit);
+
+    // Palette: the lit value tints the palette colour chosen by the noise bands; grade then shifts saturation by height.
+    if (paletteOn)
+    {
+        col *= toonPaletteSlots(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, u_toonPaletteColours[2].xyz, uv, pp);
+    }
+    if (gradeOn)
+    {
+        col = toonBandGrade(col, h, col, gp);
+    }
 
     if (hatchOn)
     {
@@ -91,6 +116,12 @@ void main()
         ink = max(ink, toonContour(h, u_toonCompose[1].z, u_toonCompose[1].w, lnp));
     }
     col = mix(col, u_toonCompose[3].xyz, ink);
+
+    // Grain last, over everything.
+    if (grainOn)
+    {
+        col = toonGrain(col, uv, grp);
+    }
 
     gl_FragColor = vec4(col, 1.0);
 }

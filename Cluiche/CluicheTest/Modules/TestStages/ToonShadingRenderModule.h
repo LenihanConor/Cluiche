@@ -47,6 +47,10 @@ private:
     uint16_t                                    mHatchUniform = 0xFFFF;
     uint16_t                                    mInkUniform = 0xFFFF;
     uint16_t                                    mLineUniform = 0xFFFF;
+    uint16_t                                    mPaletteUniform = 0xFFFF;
+    uint16_t                                    mPaletteColoursUniform = 0xFFFF;
+    uint16_t                                    mBandGradeUniform = 0xFFFF;
+    uint16_t                                    mGrainUniform = 0xFFFF;
     uint16_t                                    mViewId = 0;
     unsigned                                    mTicks = 0;               // simulated-time source: tick count, not wall clock
     ToonShadingResult                           mResult;
