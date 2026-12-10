@@ -11,3 +11,5 @@
 | 6 | Deterministic capture mode (seed, pinned time) | AC 4 | Done | sonnet | |
 | 7 | E2E scenario `toonshading`: golden compare and live-tweak check | AC 5, 6 | Done | sonnet | Golden generated once, then committed |
 | 8 | Close-out: gap audit and edge tests | AC 7 | Done | sonnet | Exhaustive pass; no mutation checks |
+
+**After Done (2026-12-10, user):** look tuned against the V-1 look-dev mockup and extended in the stage only (warp, water, form lines, tinted shadows, height palette, `stage.holdOpen`); `stage_root` load race fixed; golden re-recorded; AC 4/5 allow 0.2% of blocks over tolerance for edge-pixel flips. Commits bc07aaea3..3bf60159f. Flaky, not investigated: `test_grain_toggle` checkpoint timeout (once). Library candidates (shadow tint, warped noise, height palette) wait for a second consumer (V-1 3D map).
