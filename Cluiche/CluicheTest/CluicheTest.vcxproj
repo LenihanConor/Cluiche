@@ -87,6 +87,8 @@
     <ClCompile Include="Modules\EngineModules\EntitySpawnerHealth.cpp" />
     <ClCompile Include="Modules\EngineModules\EntitySpawnerModule.cpp" />
     <ClCompile Include="Modules\EngineModules\TriggerScriptModule.cpp" />
+    <ClCompile Include="Modules\TestStages\ToonShadingTestStageModule.cpp" />
+    <ClCompile Include="Modules\TestStages\ToonShadingRenderModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\TestMainStateProducerModule.h" />
@@ -159,6 +161,9 @@
     <ClInclude Include="Modules\EngineModules\EntitySpawnerHealth.h" />
     <ClInclude Include="Modules\EngineModules\EntitySpawnerModule.h" />
     <ClInclude Include="Modules\EngineModules\TriggerScriptModule.h" />
+    <ClInclude Include="Modules\TestStages\ToonShadingTestStageModule.h" />
+    <ClInclude Include="Modules\TestStages\ToonShadingRenderModule.h" />
+    <ClInclude Include="Modules\TestStages\ToonShadingResult.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Messages\order_messages.diagamemessages" />
@@ -450,7 +455,7 @@
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
       <SDLCheck>false</SDLCheck>
-      <AdditionalIncludeDirectories>./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;$(ProjectDir)../../External/imgui/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>DEBUG;DIA_DEBUG;WIN32;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <BrowseInformation>false</BrowseInformation>
@@ -477,7 +482,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <AdditionalIncludeDirectories>$(ProjectDir)../../External/imgui/;./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)../../External/bgfx/include/;$(ProjectDir)../../External/bx/include/;$(ProjectDir)../../External/imgui/;./;./../;$(ProjectDir)../CluicheGameBaseline/;$(ProjectDir)../../DIA/;$(ProjectDir)../../External/protobuf/Current-x64/include;$(ProjectDir)../../External/jsoncpp-master/include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>

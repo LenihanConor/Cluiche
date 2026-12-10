@@ -1,0 +1,49 @@
+#pragma once
+#include <DiaApplicationFlow/RenderModule.h>
+#include <DiaApplicationFlow/PUAffinity.h>
+#include <DiaStreams/StreamWriter.h>
+#include <DiaStreams/ServiceStreamReader.h>
+#include <DiaCore/CRC/StringCRC.h>
+#include <DiaGraphics/Interface/ICanvas.h>
+#include "Modules/TestStages/ToonShadingResult.h"
+#include <cstdint>
+#include <memory>
+
+namespace Dia { namespace Bgfx { class ShaderProgram; } }
+namespace Dia { namespace Bgfx3D { class Canvas3D; } }
+
+namespace CluicheTest {
+
+// Render-thread half of ToonShadingTestStage: draws the full-screen quad with the stage-owned fragment shader
+// (fs_toonshading, composed from the DiaToonShading includes) into the Canvas3D "decal" pipeline view. bgfx
+// resources may only be touched on the render thread.
+class ToonShadingRenderModule : public Dia::ApplicationFlow::RenderModule
+{
+public:
+    static const Dia::Core::StringCRC kTypeId;
+    static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kRender;
+    static constexpr const char* kDescription = "Draws the ToonShadingTestStage full-screen height-field shader";
+    explicit ToonShadingRenderModule(const Dia::Core::StringCRC& instanceId);
+    ~ToonShadingRenderModule() override;
+
+protected:
+    Dia::ApplicationFlow::StartResult DoStart() override;
+    void DoUpdate(const Dia::SimTime::RenderTimeContext& ctx) override;
+    Dia::ApplicationFlow::StopResult DoStop() override;
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
+
+private:
+    void Teardown();
+
+    Dia::ApplicationFlow::StreamWriter<ToonShadingResult>               mResultOutput{this, "ToonShadingResult"};
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::Graphics::ICanvas>   mCanvasService{this, "KernelCanvas"};
+
+    Dia::Bgfx3D::Canvas3D*                      mCanvas3D = nullptr;
+    std::unique_ptr<Dia::Bgfx::ShaderProgram>   mProgram;
+    uint16_t                                    mSceneUniform = 0xFFFF;   // bgfx uniform handle index (vec4[2])
+    uint16_t                                    mViewId = 0;
+    unsigned                                    mTicks = 0;               // simulated-time source: tick count, not wall clock
+    ToonShadingResult                           mResult;
+};
+
+} // namespace CluicheTest

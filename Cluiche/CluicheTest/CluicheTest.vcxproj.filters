@@ -232,6 +232,12 @@
     <ClCompile Include="Modules\EngineModules\TriggerScriptModule.cpp">
       <Filter>Modules\EngineModules</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\TestStages\ToonShadingTestStageModule.cpp">
+      <Filter>ApplicationFlow\Modules\TestStages</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules\TestStages\ToonShadingRenderModule.cpp">
+      <Filter>ApplicationFlow\Modules\TestStages</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\TestMainStateProducerModule.h">
@@ -443,6 +449,15 @@
     </ClInclude>
     <ClInclude Include="Modules\EngineModules\TriggerScriptModule.h">
       <Filter>Modules\EngineModules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\TestStages\ToonShadingTestStageModule.h">
+      <Filter>ApplicationFlow\Modules\TestStages</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\TestStages\ToonShadingRenderModule.h">
+      <Filter>ApplicationFlow\Modules\TestStages</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\TestStages\ToonShadingResult.h">
+      <Filter>ApplicationFlow\Modules\TestStages</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

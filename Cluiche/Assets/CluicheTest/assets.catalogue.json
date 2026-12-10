@@ -1177,6 +1177,31 @@
             "tags": [
                 "misc/ApplicationFlow"
             ]
+        },
+        {
+            "id": "stage.toon_shading_test_stage",
+            "type": "stage",
+            "source_path": "Stages/ToonShadingTestStage/toon_shading_test_stage.diastage",
+            "scope": "global",
+            "tags": [
+                "misc"
+            ],
+            "references": [
+                {
+                    "type": "contains",
+                    "target": "manifest.toon_shading_test_stage"
+                }
+            ]
+        },
+        {
+            "id": "manifest.toon_shading_test_stage",
+            "type": "manifest",
+            "source_path": "Stages/ToonShadingTestStage/misc/ApplicationFlow/toon_shading_test_stage.diaapp",
+            "scope": "stage",
+            "stage_name": "ToonShadingTestStage",
+            "tags": [
+                "misc/ApplicationFlow"
+            ]
         }
     ],
     "rules_path": "assets.rules.json"

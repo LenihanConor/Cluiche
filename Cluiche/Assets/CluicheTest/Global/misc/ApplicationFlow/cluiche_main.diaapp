@@ -34,7 +34,8 @@
                 "CellFieldRenderTestStage",
                 "CellLayersViewerTestStage",
                 "DeferredStepTestStage",
-                "RenderTarget3DTestStage"
+                "RenderTarget3DTestStage",
+                "ToonShadingTestStage"
             ],
             "auto_advance": false
         },
@@ -244,6 +245,13 @@
         },
         {
             "name": "RenderTarget3DTestStage",
+            "transitions": [
+                "Boot"
+            ],
+            "auto_advance": false
+        },
+        {
+            "name": "ToonShadingTestStage",
             "transitions": [
                 "Boot"
             ],
@@ -484,6 +492,13 @@
             "to": "SimPU"
         },
         {
+            "id": "ToonShadingResult",
+            "kind": "FrameStream",
+            "payload_type": "ToonShadingResult",
+            "from": "RenderPU",
+            "to": "SimPU"
+        },
+        {
             "id": "BootMenuNavRequest",
             "kind": "EventStream",
             "payload_type": "RenderToSimNavRequest",
@@ -639,7 +654,8 @@
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
                         "DeferredStepTestStage",
-                        "RenderTarget3DTestStage"
+                        "RenderTarget3DTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [
                         "ObservationModule",
@@ -793,7 +809,8 @@
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
                         "DeferredStepTestStage",
-                        "RenderTarget3DTestStage"
+                        "RenderTarget3DTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [
                         "ObservationModule",
@@ -1006,7 +1023,8 @@
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
                         "DeferredStepTestStage",
-                        "RenderTarget3DTestStage"
+                        "RenderTarget3DTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [
                         "Camera2DModule"
@@ -1218,7 +1236,8 @@
                         "CellFieldRenderTestStage",
                         "CellLayersViewerTestStage",
                         "DeferredStepTestStage",
-                        "RenderTarget3DTestStage"
+                        "RenderTarget3DTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [
                         "DebugUI"
@@ -1289,6 +1308,24 @@
                     ]
                 },
                 {
+                    "instance_id": "ToonShadingRenderModule",
+                    "type_id": "ToonShadingRenderModule",
+                    "stages": [
+                        "ToonShadingTestStage"
+                    ],
+                    "dependencies": [],
+                    "channels": [
+                        {
+                            "id": "ToonShadingResult",
+                            "role": "writes"
+                        },
+                        {
+                            "id": "KernelCanvas",
+                            "role": "consumes"
+                        }
+                    ]
+                },
+                {
                     "instance_id": "RenderModule",
                     "type_id": "RenderModule",
                     "stages": [
@@ -1299,7 +1336,8 @@
                         "TestStageHUDModule",
                         "AssetRuntimeVisualDebuggerModule",
                         "AssetRuntimeHUDModule",
-                        "RenderTarget3DRenderModule"
+                        "RenderTarget3DRenderModule",
+                        "ToonShadingRenderModule"
                     ],
                     "channels": [
                         {

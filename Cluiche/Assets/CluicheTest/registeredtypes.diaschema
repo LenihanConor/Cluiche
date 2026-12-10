@@ -549,6 +549,16 @@
     },
     {
       "allowed_pus": "sim",
+      "description": "DiaToonShading showcase: one animated procedural height field shaded with the toon shader library",
+      "type_id": "ToonShadingTestStageModule"
+    },
+    {
+      "allowed_pus": "render",
+      "description": "Draws the ToonShadingTestStage full-screen height-field shader.",
+      "type_id": "ToonShadingRenderModule"
+    },
+    {
+      "allowed_pus": "sim",
       "description": "Owns the CellHistoryRecorder and publishes it on the CellHistoryRecorderService ServiceStream.",
       "type_id": "CellHistoryModule"
     },
@@ -761,6 +771,6 @@
   "processing_units": [],
   "version": {
     "major": 2,
-    "minor": 6
+    "minor": 7
   }
 }
