@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`GROUND_FS` toon shade, hatch, slope rock)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review; hatch formula option A chosen). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.3 and 1.4. The per-stratum coverage numbers (GDD 15 / 40 / 70%) moved to CoW Map Visual Data.
+`Done` (2026-11-24, user, after spec review; hatch formula option A chosen). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.3 and 1.4. The per-stratum coverage numbers (GDD 15 / 40 / 70%) moved to CoW Map Visual Data.
 
 ## Summary
 

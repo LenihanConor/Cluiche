@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diatoonshading/light-and-hatch.md
-**Status:** In Progress
+**Status:** Done
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
