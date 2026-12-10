@@ -1,0 +1,37 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_light_params",
+  "entries": [
+    {
+      "key": "light.bandCount",
+      "kind": "parameter",
+      "label": "light.bandCount",
+      "description": "Number of flat light bands in the toon ramp.",
+      "type": "int",
+      "min": 1,
+      "max": 16,
+      "default": 3
+    },
+    {
+      "key": "light.banding",
+      "kind": "parameter",
+      "label": "light.banding",
+      "description": "How hard the bands are: 0 is smooth Lambert shading, 1 is fully flat bands.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 1.0
+    },
+    {
+      "key": "light.slopeMax",
+      "kind": "parameter",
+      "label": "light.slopeMax",
+      "description": "Tilt angle from flat, in degrees, at which the slope factor reaches 1.",
+      "type": "float",
+      "min": 1.0,
+      "max": 89.0,
+      "default": 45.0
+    }
+  ]
+}
