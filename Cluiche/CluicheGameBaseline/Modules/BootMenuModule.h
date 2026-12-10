@@ -48,7 +48,7 @@ private:
     Dia::ApplicationFlow::EventStreamWriter<Cluiche::AppFlow::RenderToSimNavRequest> mNavRequest{this, "BootMenuNavRequest"};
     Dia::ApplicationFlow::StreamReader<StageCatalogueSnapshot> mSnapshotIn{this, Dia::Core::StringCRC("StageCatalogueSnapshot")};
 
-    static constexpr unsigned int kMaxStages = 32;
+    static constexpr unsigned int kMaxStages = 64;
     Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, kMaxStages> mNavigableStages;
 
     BootMenuLogic mLogic;   // ~90 KB: lives in the (heap-allocated) module, never on the stack

@@ -134,7 +134,7 @@ SimNavigationHandlerModule::InitialLaunchResult SimNavigationHandlerModule::Issu
     if (!app.TakeInitialLaunch(stage, preset))
         return InitialLaunchResult::kNone;
 
-    Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> targets;
+    Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> targets;
     app.GetStageTransitions(Dia::Core::StringCRC("Boot"), targets);
     bool known = false;
     for (unsigned int i = 0; i < targets.Size() && !known; ++i) { known = targets[i] == stage; }

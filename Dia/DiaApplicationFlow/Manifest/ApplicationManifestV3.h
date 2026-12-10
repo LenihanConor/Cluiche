@@ -105,7 +105,7 @@ namespace Dia { namespace ApplicationFlow {
         Dia::Core::Containers::String256        manifestPath;
 
         // v3 fields: per-stage transition targets and auto-advance flag
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32>  transitions;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64>  transitions;
         bool                                                            autoAdvance = false;
 
         // Launch presets: range into ApplicationManifestV3's shared preset table (compact; see
@@ -119,7 +119,7 @@ namespace Dia { namespace ApplicationFlow {
     {
         int version = 3;
 
-        Dia::Core::Containers::DynamicArrayC<StageDeclaration, 32>          stages;
+        Dia::Core::Containers::DynamicArrayC<StageDeclaration, 64>          stages;
         Dia::Core::StringCRC                                                 initialStage;
 
         Dia::Core::Containers::DynamicArrayC<StreamDeclaration, 64>         streams;

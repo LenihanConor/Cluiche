@@ -421,7 +421,7 @@ namespace Dia::ValueSchema
 		private:
 			bool StageExists() const
 			{
-				Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> stages;
+				Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> stages;
 				mInspect->GetAllStages(stages);
 				for (unsigned int i = 0; i < stages.Size(); ++i) { if (stages[i] == mStage) { return true; } }
 				return false;

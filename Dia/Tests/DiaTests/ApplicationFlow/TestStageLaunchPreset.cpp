@@ -486,7 +486,7 @@ TEST(StageReady, InterfaceDefaultIsTrueForImplementationsThatDoNotTrack)
         void RequestShutdown() override {}
         StringCRC GetCurrentStage() const override { return StringCRC(); }
         StringCRC GetCurrentPreset() const override { return StringCRC(); }
-        void GetStageTransitions(const StringCRC&, Dia::Core::Containers::DynamicArrayC<StringCRC, 32>&) const override {}
+        void GetStageTransitions(const StringCRC&, Dia::Core::Containers::DynamicArrayC<StringCRC, 64>&) const override {}
         bool RegisterTransitionGuard(Module*, TransitionGuardFn) override { return true; }
         void UnregisterTransitionGuards(Module*) override {}
         const Json::Value* GetDiagameConfig() const override { return nullptr; }

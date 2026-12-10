@@ -77,7 +77,7 @@ struct RecordingControl : Dia::ApplicationFlow::IApplicationControl {
     void RequestShutdown() override {}
     StringCRC GetCurrentStage() const override { return current; }
     StringCRC GetCurrentPreset() const override { return StringCRC(); }
-    void GetStageTransitions(const StringCRC&, Dia::Core::Containers::DynamicArrayC<StringCRC, 32>& out) const override { if (bootListsStage) { out.Add(initialStage); } }
+    void GetStageTransitions(const StringCRC&, Dia::Core::Containers::DynamicArrayC<StringCRC, 64>& out) const override { if (bootListsStage) { out.Add(initialStage); } }
     bool RegisterTransitionGuard(Dia::ApplicationFlow::Module*, Dia::ApplicationFlow::TransitionGuardFn) override { return true; }
     void UnregisterTransitionGuards(Dia::ApplicationFlow::Module*) override {}
     const Json::Value* GetDiagameConfig() const override { return nullptr; }

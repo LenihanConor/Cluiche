@@ -342,3 +342,25 @@ TEST(ManifestLoaderV2, V2ManifestRejected)
 
     EXPECT_EQ(result, LoadResult::kVersionMismatch);
 }
+
+// ---------------------------------------------------------------------------
+// Stage capacity: manifests above the old 32-stage cap must load (cap is 64)
+// ---------------------------------------------------------------------------
+
+TEST(ManifestLoaderV2, LoadsMoreThan32Stages)
+{
+    std::string json = R"({"version": 3, "initial_stage": "Stage0", "stages": [)";
+    for (int i = 0; i < 40; ++i)
+    {
+        if (i > 0) json += ",";
+        json += "{ \"name\": \"Stage" + std::to_string(i) + "\", \"transitions\": [], \"auto_advance\": false }";
+    }
+    json += R"(], "processing_units": [{"instance_id": "MainPU", "frequency_hz": 30.0, "dedicated_thread": false, "modules": []}]})";
+
+    ApplicationManifestV3 manifest;
+    LoadResult result = ApplicationManifestLoaderV2::LoadFromString(json.c_str(), manifest);
+
+    EXPECT_EQ(result, LoadResult::kSuccess);
+    ASSERT_EQ(manifest.stages.Size(), 40u);
+    EXPECT_EQ(manifest.stages[39].name, StringCRC("Stage39"));
+}
