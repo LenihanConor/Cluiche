@@ -25,6 +25,7 @@
 #include <Testbeds/WeatherTestbed/WeatherTestbedSelectors.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedCommandList.h>
 #include <Modules/SimQueryHostModule.h>
+#include <DiaObservation/Metric/Gauge.h>
 
 #include <functional>
 #include <memory>
@@ -111,6 +112,13 @@ public:
     void SetSelectorsPath(std::string path) { mSelectorsPath = std::move(path); }
     const Draoi::HexWorld::CellSelectorSet* WorldSelectors() const { return mSelectors.Set(); }
 
+    // ---- Card stats and health (plan row 17). SimPU only. ----
+    // The stats the card shows, copied from module state. The weather module's health is passed through verbatim (a Failing
+    // one is never masked); this module has no health of its own. SetWeatherHealthSource is the test seam; with none set the
+    // WeatherModule's stage health is read through the ModuleRef (no module = OK).
+    WeatherTestbedCardStats BuildCardStats();
+    void SetWeatherHealthSource(std::function<WeatherTestbedHealthInput()> source) { mWeatherHealth = std::move(source); }
+
     // ---- Debug hand-offs (plan row 14a). SimPU only. ----
     // Wires `weather`'s debug card (through the relay and registry in `hosts`), history events, precipitation history,
     // wind selector resolver and day provider. Repeatable: each piece wires once, when its host exists. True when nothing is
@@ -177,6 +185,8 @@ private:
     double mRequestedAtMs = 0.0;
     double mWorldReadyMs = -1.0;
     std::string mBundleError;
+    std::function<WeatherTestbedHealthInput()> mWeatherHealth;
+    Dia::Observation::Metric::Gauge* mWorldReadyGauge = nullptr;
 };
 
 } // namespace CoW

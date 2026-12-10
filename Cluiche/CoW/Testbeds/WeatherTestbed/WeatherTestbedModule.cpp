@@ -3,6 +3,8 @@
 #include <DiaApplicationFlow/Application.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <DiaObservation/Trace/DiaTrace.h>
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -15,6 +17,8 @@ const Dia::Core::StringCRC WeatherTestbedModule::kTypeId("WeatherTestbedModule")
 namespace
 {
 constexpr const char* kLog = "WeatherTestbed";
+constexpr const char* kWorldReadyMetric = "weather_testbed.world_ready_ms";
+const Dia::Observation::Metric::MetricInfo kWorldReadyInfo{ "Weather testbed world ready", "Last bundle load request to Ready", "ms" };
 
 // The real sink: sim commands run by name; a debug-domain command goes through the sim-hosted "debug.panel_command"
 // ({domain, cmd, args}), the same route the panel uses.
@@ -280,6 +284,7 @@ void WeatherTestbedModule::FailBundle(const char* bundleId, const std::string& w
 //-----------------------------------------------------------------------------
 bool WeatherTestbedModule::LoadBundle(const char* bundleId)
 {
+    DIA_TRACE_ZONE("WeatherTestbedModule::LoadBundle", Dia::Observation::Trace::Category::kNone);
     if (mBundleState == WeatherTestbedBundleState::kRequested)
     {
         mBundleError = "a bundle load is already in flight";
@@ -403,6 +408,21 @@ void WeatherTestbedModule::TryWireWeatherDebug()
 }
 
 //-----------------------------------------------------------------------------
+WeatherTestbedCardStats WeatherTestbedModule::BuildCardStats()
+{
+    WeatherTestbedHealthInput health;
+    if (mWeatherHealth) { health = mWeatherHealth(); }
+    else if (WeatherModule* weather = mWeatherRef.Get())
+    {
+        const Dia::Observation::Health::Health h = weather->GetStage().GetHealth();
+        health.status = h.status;
+        const char* reason = h.reason.AsChar();
+        health.cause = (reason != nullptr) ? reason : "";
+    }
+    return WeatherTestbedCardModel::Make(mBundleStatus, GetStepMode(), health);
+}
+
+//-----------------------------------------------------------------------------
 void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
     TryWireWeatherDebug();
@@ -419,6 +439,7 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
         }
     }
     if (!WeatherReady(mPendingBundle.revision)) { return; }
+    DIA_TRACE_ZONE("WeatherTestbedModule::BundleReady", Dia::Observation::Trace::Category::kNone);
     mBundleStatus = mPendingBundle;
     // The world changed: the selector cells are per world, so resolve them over the weather the new bundle just spun up.
     if (WeatherModule* weather = mWeatherRef.Get()) { ResolveSelectors(weather->GetStage()); }
@@ -426,6 +447,12 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     mBundleState = WeatherTestbedBundleState::kReady;
     mPendingLoaded = false;
     mWorldReadyMs = NowMs() - mRequestedAtMs;
+    if (mWorldReadyGauge == nullptr)
+    {
+        mWorldReadyGauge = Dia::Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kWorldReadyMetric), kWorldReadyInfo);
+    }
+    if (mWorldReadyGauge != nullptr) { mWorldReadyGauge->Set(mWorldReadyMs); }
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: bundle '%s' ready (revision %u, %.0f ms)", mBundleStatus.bundleId.c_str(),
                  mBundleStatus.revision, mWorldReadyMs);
 }
@@ -433,6 +460,11 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
 {
+    if (mWorldReadyGauge != nullptr)
+    {
+        Dia::Observation::Metric::MetricRegistry::Instance().Unregister(Dia::Core::StringCRC(kWorldReadyMetric));
+        mWorldReadyGauge = nullptr;
+    }
     mCommands.Unregister();
     mCommandsPending = false;
     mOwnedCommandHost.reset();
