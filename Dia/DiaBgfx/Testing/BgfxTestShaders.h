@@ -82,7 +82,7 @@ namespace Dia
             inline const char* MissingMessage()
             {
                 return "Cooked shaders not found: expected <repo>/Cluiche/bin/CluicheTest/{Debug|Release}/x64/assets/shaders "
-                       "above the test executable. Build assets first (dia pipeline --target cluichetest).";
+                       "above the test executable. `dia run googletest` cooks them (compile-code stage); re-run it without --no-build.";
             }
         } // namespace Testing
     } // namespace Bgfx

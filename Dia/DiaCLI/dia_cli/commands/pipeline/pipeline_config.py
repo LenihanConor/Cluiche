@@ -69,6 +69,9 @@ class BuildDepsConfig:
     protobuf: bool = False
     cef_wrapper: bool = False
     bgfx_shaders: bool = False
+    # App whose shader root the cook writes to; empty = the target's own app_name. googletest cooks into
+    # CluicheTest's root because the GPU golden tests load shaders from there (Dia::Bgfx::Testing::ShaderRoot).
+    bgfx_shaders_app: str = ""
 
 
 LAYERS = ("dia", "draoi", "cow", "cluiche")
@@ -100,6 +103,11 @@ class TargetConfig:
     full_suite_config: str = "Debug"
     hidden: bool = False
     suites: list[TestSuite] = field(default_factory=list)
+
+    @property
+    def shader_app_name(self) -> str:
+        """App name whose assets/shaders the bgfx cook writes to."""
+        return self.build_deps.bgfx_shaders_app or self.app_name
 
     def suite_for_out_dir(self, repo_root, build_config: str, out_dir) -> "TestSuite | None":
         """The suite whose exe directory is `out_dir` (MSBuild $(TargetDir) of its project)."""
@@ -215,6 +223,7 @@ def load_pipeline_config(repo_root: Path) -> PipelineConfig:
             protobuf=bd_raw.get("protobuf", False),
             cef_wrapper=bd_raw.get("cef_wrapper", False),
             bgfx_shaders=bd_raw.get("bgfx_shaders", False),
+            bgfx_shaders_app=bd_raw.get("bgfx_shaders_app", ""),
         )
         suites = _parse_suites(name, traw)
         if suites and "project" in traw:

@@ -151,3 +151,24 @@ def test_cow_target_resolves_and_deploys():
     assert raw["catalogue_manifest"] == "Cluiche/Assets/CoW/assets.catalogue.json"
     assert any("Stages/**" in f.src for f in cow.deploy.files)
     assert "cow" in deploy_group.list_commands(click.Context(deploy_group))
+
+
+# --- googletest cooks the shaders its GPU golden tests load ---
+
+def test_googletest_cooks_shaders_into_the_cluichetest_shader_root():
+    # The DiaBgfx / DiaToonShading golden tests load cooked shaders from Cluiche/bin/CluicheTest/.../assets/shaders
+    # (Dia::Bgfx::Testing::ShaderRoot), so `dia run googletest` must cook them there itself.
+    gt = load_pipeline_config(REPO_ROOT).targets["googletest"]
+    assert gt.build_deps.bgfx_shaders
+    assert gt.shader_app_name == "CluicheTest"
+
+
+def test_shader_app_name_defaults_to_the_target_app_name(tmp_path):
+    cfg = load_pipeline_config(_write_repo(tmp_path, _TOML + """
+[targets.withshaders]
+project = "X/X.vcxproj"
+app_name = "Thing"
+[targets.withshaders.build_deps]
+bgfx_shaders = true
+"""))
+    assert cfg.targets["withshaders"].shader_app_name == "Thing"

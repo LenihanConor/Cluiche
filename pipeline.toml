@@ -23,7 +23,8 @@ full_suite_config = "Release"
 
 [targets.googletest.build_deps]
 protobuf      = true
-bgfx_shaders  = false
+bgfx_shaders  = true            # GPU golden tests load cooked shaders from CluicheTest's root
+bgfx_shaders_app = "CluicheTest"
 
 # One suite per test exe (DiaTestSuites). `dia run googletest --layer <layer>` selects by `layers`;
 # `owns` routes a source path to the suite whose tests cover it. The tests split into per-layer
