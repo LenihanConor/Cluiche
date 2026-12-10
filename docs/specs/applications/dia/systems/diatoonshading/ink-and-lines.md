@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`GROUND_FS` ink, form lines, contours, boil)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.2, 1.5 and 1.14 (ink); the coast, lake and border composition moved to the DraoiHexWorldRender3D Hex Terrain Material.
+`Done` (2026-11-24, user, after spec review). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.2, 1.5 and 1.14 (ink); the coast, lake and border composition moved to the DraoiHexWorldRender3D Hex Terrain Material.
 
 ## Summary
 
