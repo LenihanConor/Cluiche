@@ -108,6 +108,24 @@ def test_card_uses_viewer_and_health_and_viewer_domain_is_registered(dia_client)
     assert viewer["layers"], "viewer domain has no layers"
 
 
+def test_worldgen_stage_registers_the_health_and_viewer_sections(dia_client):
+    """The card's `uses: [viewer, health]` chips need both shared sections registered in the running stage. CowDebugSectionsModule
+    sits in the base manifest, ahead of the stage's WorldGenerationModule, so its owners must be resolved after every module started
+    (a ModuleRef is null until the target is kActive). debug.panel_command accepts a registered section id and rejects unknown ones."""
+    c = dia_client
+    c.navigate_to(_STAGE, timeout_s=30.0)
+    _wait_complete(c)
+    for key in ("health", "viewer"):
+        deadline = time.time() + 15.0
+        r = {}
+        while time.time() < deadline:
+            r = c.send_command("debug.panel_command", {"domain": key, "cmd": "noop"})
+            if r.get("success") is True:
+                break
+            time.sleep(0.2)
+        assert r.get("success") is True, f"section '{key}' is not registered in the WorldGen stage: {r!r}"
+
+
 def _wait_complete(c, timeout_s=30.0, min_revision=None):
     deadline = time.time() + timeout_s
     status = None

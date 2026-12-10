@@ -15,6 +15,8 @@
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
 #include <DiaCellLayers/Testing/LayerUploaderTestSupport.h>
 #include <DiaObservation/Health/HealthRegistry.h>
+#include <DiaVisualDebugger/Console/PanelJson.h>
+#include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaValueSchema/ValueSchemaLoader.h>
 #include <Shared/CoWNodeKinds.h>
@@ -1907,6 +1909,45 @@ TEST(WorldGenViewHost, ViewMetricsAndHealthReporterRegisterOnBuildAndClearOnTear
         HealthRegistry::Instance().Reset();
         EXPECT_FALSE(ViewReporterRegistered());
     }
+}
+
+// The real viewer-domain state of the shipped terrain view (what the page's shared `viewer` section renders), as the Vitest fixture
+// Cluiche/CluicheTest/UI/src/test/debugpanel/fixtures/worldgen_viewer_state.json. Same golden pattern as PanelContractTest:
+// DIA_UPDATE_GOLDEN=1 rewrites the file, otherwise the file must match byte for byte.
+TEST(WorldGenViewHost, ViewerDomainStateOfTheShippedTerrainViewMatchesTheVitestFixture)
+{
+    Rig r;
+    ASSERT_TRUE(r.host->Build());
+    FakeDebugDraw draw;
+    r.Frame(draw);
+    Dia::CellLayers::CellLayerViewerDomain* viewer = r.host->Viewer();
+    ASSERT_NE(viewer, nullptr);
+
+    Dia::VisualDebugger::DiaDebugDomainRegistry registry;
+    registry.Register(*viewer);
+    Json::Value root(Json::objectValue);
+    Dia::VisualDebugger::Console::BuildDomainStatesRoot(registry, root);
+    registry.Clear();
+    Json::StreamWriterBuilder wb;
+    wb["indentation"] = "  ";
+    const std::string produced = Json::writeString(wb, root);
+
+    const std::string fixture = Draoi::HexWorld::Testing::Detail::FindUpwards("Cluiche/CluicheTest/UI/src/test/debugpanel/fixtures", true);
+    ASSERT_FALSE(fixture.empty()) << "fixtures folder Cluiche/CluicheTest/UI/src/test/debugpanel/fixtures not found";
+    const std::filesystem::path file = std::filesystem::path(fixture) / "worldgen_viewer_state.json";
+    const char* update = std::getenv("DIA_UPDATE_GOLDEN");
+    if (update != nullptr && std::string(update) == "1")
+    {
+        std::ofstream f(file, std::ios::binary | std::ios::trunc);
+        ASSERT_TRUE(f.good()) << file.string();
+        f << produced;
+        return;
+    }
+    std::ifstream in(file, std::ios::binary);
+    ASSERT_TRUE(in.good()) << file.string() << " missing; regenerate with DIA_UPDATE_GOLDEN=1";
+    std::stringstream ss;
+    ss << in.rdbuf();
+    EXPECT_EQ(ss.str(), produced) << "regenerate with DIA_UPDATE_GOLDEN=1 and review the diff";
 }
 
 #endif // DIA_DEBUG

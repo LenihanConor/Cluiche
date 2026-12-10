@@ -1048,6 +1048,11 @@ Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* WorldGenerationModule::Get
 
 std::string WorldGenerationModule::GetWorldContentHash() const
 {
+    // Serialising and hashing the whole world is slow (seconds in Debug at Large), and the `world` debug section reads it every
+    // snapshot through the bundle status. Any change to the world bumps the session revision, so the hash is kept per revision.
+    const uint32_t revision = mSession.Revision();
+    if (revision > 0 && revision == mContentHashRevision && !mContentHashCache.empty())
+        return mContentHashCache;
     std::string text;
     std::string error;
     if (!mSession.BuildWorldDocumentText(text, error))
@@ -1065,7 +1070,13 @@ std::string WorldGenerationModule::GetWorldContentHash() const
         DIA_LOG_WARNING("WGEN", "WorldGenerationModule: world content hash unavailable: document did not parse: %s", errs.c_str());
         return std::string();
     }
-    return Draoi::HexWorld::AssetBundle::WorldContentHash(doc);
+    std::string hash = Draoi::HexWorld::AssetBundle::WorldContentHash(doc);
+    if (revision > 0 && !hash.empty())
+    {
+        mContentHashCache = hash;
+        mContentHashRevision = revision;
+    }
+    return hash;
 }
 
 Json::Value WorldGenerationModule::ImportWorldFile(const Json::Value& args)

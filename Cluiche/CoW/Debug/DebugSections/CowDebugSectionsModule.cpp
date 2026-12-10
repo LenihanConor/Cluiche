@@ -58,6 +58,7 @@ void CowDebugSectionsModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
         mLayerRegistryLogged = true;
         DIA_LOG_INFO("CoW", "CowDebugSectionsModule: CellLayerRegistry stream connected, layer tool refs resolve");
     }
+    RefreshSet();
     mSet.Update();
 }
 
@@ -84,14 +85,47 @@ Dia::ApplicationFlow::StartResult CowDebugSectionsModule::DoStart()
         }
     }
 
+    return Dia::ApplicationFlow::StartResult::kReady;
+}
+
+// This module lives for the whole app (stages "all"): it starts at boot, before any stage module exists, and a ModuleRef is null until its
+// target is kActive. So the owners are re-read every update and the set is restarted when the active owner set changes (stage entered or
+// left): sections of owners that are present are registered, those of absent owners are not (spec AC 11). The viewer source set by the
+// stage survives a restart.
+CowDebugSectionsModule::OwnerKey CowDebugSectionsModule::CurrentOwnerKey()
+{
+    return OwnerKey{ { mGameSpeedRef.Get(), mWorldStepRef.Get(), mWorldBundleRef.Get(), mWorldGenRef.Get(), mWeatherRef.Get(), mTestbedRef.Get() } };
+}
+
+void CowDebugSectionsModule::RefreshSet()
+{
+    Cluiche::AppFlow::VisualDebuggerModule* vd = mVisualDebuggerRef.Get();
+    if (!vd)
+    {
+        return;   // DoStart already warned
+    }
+    const OwnerKey key = CurrentOwnerKey();
+    if (mSetStarted && key == mStartedOwners)
+    {
+        return;
+    }
+    if (mSetStarted)
+    {
+        mSet.Stop();
+    }
+    mSet.SetViewerDomain(mViewerDomain);   // not started: remembered, registered by Start
     mSet.Start(vd->GetSectionRegistry(),
                [vd](const Dia::VisualDebugger::IToolRefResolver* resolver) { vd->SetToolRefResolver(resolver); },
                BuildOwners());
-    return Dia::ApplicationFlow::StartResult::kReady;
+    mSetStarted = true;
+    mStartedOwners = key;
 }
 
 Dia::ApplicationFlow::StopResult CowDebugSectionsModule::DoStop()
 {
+    mSetStarted = false;
+    mStartedOwners = OwnerKey{};
+    mViewerDomain = nullptr;
     // Unregister only while VisualDebuggerModule is alive (it owns the registry); otherwise just drop our objects.
     if (mVisualDebuggerRef.Get())
     {

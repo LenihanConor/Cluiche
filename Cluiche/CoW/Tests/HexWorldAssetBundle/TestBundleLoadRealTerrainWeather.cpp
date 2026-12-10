@@ -397,6 +397,26 @@ TEST(BundleLoadRealTerrainWeather, LoadingTheSameBundleOnTwoFreshRigsGivesIdenti
     EXPECT_EQ(a.terrainPart->Capture(), b.terrainPart->Capture());
 }
 
+// The content hash is kept per session revision (the world debug section reads it every snapshot), so it must repeat while the
+// world is unchanged and follow every change of the world.
+TEST(BundleLoadRealTerrainWeather, ContentHashIsStableWhileTheWorldIsUnchangedAndFollowsEveryRegenerate)
+{
+    TerrainSide side;
+    side.Settle();
+    const std::string first = side.module.GetWorldContentHash();
+    ASSERT_FALSE(first.empty());
+    EXPECT_EQ(side.module.GetWorldContentHash(), first);
+
+    Json::Value args(Json::objectValue);
+    args["seed"] = Json::Value(static_cast<Json::UInt64>(987654321ull));
+    side.module.GetSession().Regenerate(args);
+    side.Settle();
+    const std::string second = side.module.GetWorldContentHash();
+    ASSERT_FALSE(second.empty());
+    EXPECT_NE(second, first);
+    EXPECT_EQ(side.module.GetWorldContentHash(), second);
+}
+
 TEST(BundleLoadRealTerrainWeather, ReloadingTheSameBundleOnTheSameRigIsIdempotent)
 {
     LoadRig r(true, true);

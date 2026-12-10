@@ -3789,8 +3789,52 @@ function flattenStateRows(state, prefix, out) {
 }
 
 function sectionRowValue(v) {
-  if (Array.isArray(v)) return v.map(function (x) { return (x !== null && typeof x === 'object') ? '' : formatStatValue(x); }).join(', ');
+  if (Array.isArray(v)) {
+    // An array of objects has no useful one-line form: show its size, never a run of empty cells.
+    for (var i = 0; i < v.length; ++i) if (v[i] !== null && typeof v[i] === 'object') return v.length + (v.length === 1 ? ' item' : ' items');
+    return v.map(function (x) { return formatStatValue(x); }).join(', ');
+  }
   return formatStatValue(v);
+}
+
+// A viewer-source section whose source domain is a cell-layer viewer state renders the viewer card UI (picker, legend, overlays,
+// hover, selection, inspector) instead of the key/value dump. Returns {viewer, cmdId} or null.
+function sectionViewerDomain(sec) {
+  var src = sectionSourceId(sec);
+  if (!src) return null;
+  var d = findDomainState(src);
+  if (!d || !isViewerState(d)) return null;
+  return { viewer: d, cmdId: d._id || d._displayName || src };
+}
+
+function viewerActiveLabel(v) {
+  for (var i = 0; i < v.layers.length; ++i) if (v.layers[i].selected) return v.layers[i].label;
+  return v.activeBase;
+}
+
+// Built viewer DOM per section key survives the strip's innerHTML rebuilds (moved back into the new host) so the search box
+// focus, scroll and inspector state are not lost whenever another section's text changes.
+ui.sxViewer = {};
+
+function mountSectionViewers() {
+  var strip = document.getElementById('sections-strip');
+  if (!strip) return;
+  var hosts = strip.querySelectorAll('[data-sx-viewer]');
+  for (var h = 0; h < hosts.length; ++h) {
+    var host = hosts[h];
+    var key = host.getAttribute('data-sx-viewer');
+    var sec = sectionByKey(key);
+    var domain = sec ? sectionViewerDomain(sec) : null;
+    if (!domain) { host.textContent = 'source domain not found'; delete ui.sxViewer[key]; continue; }
+    var sig = viewerSignature(domain.viewer) + '@' + domain.cmdId;
+    var entry = ui.sxViewer[key];
+    if (!entry || entry.sig !== sig) {
+      entry = { sig: sig, root: buildViewer(domain) };
+      ui.sxViewer[key] = entry;
+    }
+    if (entry.root.parentNode !== host) { host.innerHTML = ''; host.appendChild(entry.root); }
+    refreshViewer(host, domain.viewer);
+  }
 }
 
 // A section whose state is {"source": "<domainId>"} is a viewer-source section: its body is that domain's own state, read
@@ -3822,6 +3866,8 @@ function sectionBodyState(sec) {
 }
 
 function sectionSummary(sec) {
+  var vd = sectionViewerDomain(sec);
+  if (vd) return vd.viewer.empty ? 'no layers' : escapeHtml('base: ' + viewerActiveLabel(vd.viewer));
   var st = sectionBodyState(sec);
   if (st && typeof st === 'object' && !Array.isArray(st)) {
     for (var k in st) {
@@ -3841,7 +3887,8 @@ function sectionHtml(sec) {
              '<div class="sx-hdr" data-sx-toggle="' + attrEsc(key) + '"><span class="sx-arrow"></span>' +
              escapeHtml(String(sec.name || key).toUpperCase()) + '<span class="sx-sum">' + sectionSummary(sec) + '</span></div>' +
              '<div class="sx-body">';
-  var rows = flattenStateRows(sectionBodyState(sec), '', []);
+  var rows = sectionViewerDomain(sec) ? [] : flattenStateRows(sectionBodyState(sec), '', []);
+  if (sectionViewerDomain(sec)) html += '<div class="sx-viewer" data-sx-viewer="' + attrEsc(key) + '"></div>';
   if (rows.length > 0) {
     html += '<div class="sx-kv">';
     for (var r = 0; r < rows.length; ++r)
@@ -3916,6 +3963,7 @@ function renderSections() {
     strip.innerHTML = html;
     sectionsHtmlCache = html;
   }
+  mountSectionViewers();   // after the cache check: the viewer DOM is live state, refreshed even when the strip html is unchanged
 }
 
 function updateSections(data) {

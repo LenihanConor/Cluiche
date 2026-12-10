@@ -271,6 +271,8 @@ private:
     void LogWorldFileReply(const char* action, const Json::Value& reply) const;
 
     Draoi::HexWorld::WorldGenSession mSession;
+    mutable std::string mContentHashCache;       // GetWorldContentHash result for mContentHashRevision
+    mutable uint32_t mContentHashRevision = 0;
     TerrainParticipant mTerrainParticipant{*this};
     std::string mTerrainBakedId;
     uint32_t    mTerrainBakedRevision = 0;

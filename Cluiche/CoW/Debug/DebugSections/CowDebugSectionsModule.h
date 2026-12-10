@@ -8,6 +8,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/SimTime/SimTimeContext.h>
 #include <DiaStreams/ServiceStreamReader.h>
+#include <array>
 #include <string>
 #include <DiaCellLayers/CellLayerRegistry.h>
 #include "Modules/CellLayersModule.h"
@@ -39,7 +40,7 @@ public:
 
     // Runtime source of the `viewer` section: the stage module that owns a view host passes its CellLayerViewerDomain
     // once built, and null before the host is destroyed. Same PU (Sim) as the caller.
-    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain) { mSet.SetViewerDomain(domain); }
+    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain) { mViewerDomain = domain; mSet.SetViewerDomain(domain); }
 
     // kParam sources: any system that binds a ParameterFile may register it (and remove it on stop). The worldgen and weather
     // owners are registered automatically at start, so most callers need neither. A source resolves a `kParam` ref when its
@@ -69,6 +70,9 @@ protected:
 
 private:
     DebugSections::CowDebugSectionSet::Owners BuildOwners();
+    using OwnerKey = std::array<const void*, 6>;   // the resolved owner modules (null = absent / not active)
+    OwnerKey CurrentOwnerKey();
+    void RefreshSet();   // starts the set, or restarts it when the active owner set changed
 
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebuggerRef{this};
     // Optional owners: an absent owner means its section is absent (spec AC 11).
@@ -86,6 +90,9 @@ private:
     std::string mLaunchWatch;
     std::string mLaunchMode;
     bool mLayerRegistryLogged = false;
+    bool mSetStarted = false;
+    OwnerKey mStartedOwners{};
+    Dia::CellLayers::CellLayerViewerDomain* mViewerDomain = nullptr;   // remembered so a restart keeps the viewer section
 };
 
 } // namespace CoW
