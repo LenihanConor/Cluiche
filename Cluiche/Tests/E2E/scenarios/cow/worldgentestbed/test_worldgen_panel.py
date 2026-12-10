@@ -126,6 +126,21 @@ def test_worldgen_stage_registers_the_health_and_viewer_sections(dia_client):
         assert r.get("success") is True, f"section '{key}' is not registered in the WorldGen stage: {r!r}"
 
 
+def test_viewer_section_accepts_the_look_command(dia_client):
+    """The viewer section's LOOK block calls `look {id, value}` on the section (same debug.panel_command path as the card)."""
+    c = dia_client
+    c.navigate_to(_STAGE, timeout_s=30.0)
+    _wait_complete(c)
+    deadline = time.time() + 15.0
+    r = {}
+    while time.time() < deadline:
+        r = c.send_command("debug.panel_command", {"domain": "viewer", "cmd": "look", "args": {"id": "transition_ms", "value": 300}})
+        if r.get("success") is True:
+            break
+        time.sleep(0.2)
+    assert r.get("success") is True, r
+
+
 def _wait_complete(c, timeout_s=30.0, min_revision=None):
     deadline = time.time() + timeout_s
     status = None

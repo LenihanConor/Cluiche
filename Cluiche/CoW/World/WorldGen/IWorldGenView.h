@@ -1,5 +1,5 @@
 // S-1 World Generation map view: the narrow interface WorldGenDebugDomain uses to drive the hosted
-// DiaCellLayers viewer (selection, colour mode, overlays, legend). The viewer is the single owner of
+// DiaCellLayers viewer (selection, colour mode, overlays, looks). The viewer is the single owner of
 // selection and colour mode; the debug domain only forwards through this interface.
 // SimPU only: every call must come from the thread that owns the viewer.
 // Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (tasks 7, 8)
@@ -7,6 +7,7 @@
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DraoiHexWorld/Sites.h>
+#include <DraoiHexWorldView/HexWorldView.h>
 
 #include <cstdint>
 #include <functional>
@@ -33,12 +34,13 @@ public:
     virtual const char* GetColourMode() = 0;
     // Calls back once per colour mode (every registered base layer id), in registration order.
     virtual void ListColourModes(const std::function<void(const char* id)>& fn) = 0;
-    // Same layers with their picker group (the WorldLayerSource group, e.g. "Terrain"). The default groups everything
-    // under "Layers"; the real host overrides it.
-    virtual void ListColourGroups(const std::function<void(const char* id, const char* group)>& fn)
-    {
-        ListColourModes([&fn](const char* id) { fn(id, "Layers"); });
-    }
+    // One row per registered layer: id, label, picker group, owning system, hotkey, enabled (its system is ready) and the reason
+    // when it is not. Pointers are valid for the callback only.
+    virtual void ListLayers(const std::function<void(const Draoi::HexWorld::HexWorldView::LayerInfo&)>& /*fn*/) {}
+    // The live look numbers (week blend, terrain under layer, terrain mix, overlay alpha) with their sidecar ranges, and the setter
+    // the panel's look command calls. SetLook is false for an unknown id.
+    virtual void ListLooks(const std::function<void(const Draoi::HexWorld::HexWorldView::LookInfo&)>& /*fn*/) {}
+    virtual bool SetLook(const char* /*id*/, float /*value*/) { return false; }
 
     // Overlay ids: "rivers", "selection.neighbours", "regions.edges", "sites" (master for all site kinds) and one
     // "sites.<kind id>" toggle per site kind (built-in node kinds, then registered kinds), then the spec marker overlay and
@@ -68,10 +70,6 @@ public:
         int                                      count = 0;
     };
     virtual void ListSiteKinds(const std::function<void(const SiteKindRow&)>& /*fn*/) {}
-
-    // view.legend for the active base layer: a JSON array of {label, colour:"#rrggbb"} for category layers,
-    // or an object {min, max, ramp, unit, stops:[{t, colour}]} for float layers. Null when no legend yet.
-    virtual void FillLegend(Json::Value& out) = 0;
 };
 
 } // namespace CoW

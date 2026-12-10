@@ -467,6 +467,29 @@ body {
 .layer-label { flex: 1; }
 .layer-item .info-icon { margin-left: 6px; }
 .cl-nodata { padding: 8px 6px; font-size: 11px; color: #888; font-style: italic; text-align: center; border: 1px dashed #333; margin-top: 6px; }
+.layer-system { margin-bottom: 8px; }
+.sys-head {
+  display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin-bottom: 4px; background: #202020; border-left: 2px solid #3a5a7a;
+  font-size: 10px; color: #ccc; letter-spacing: 0.3px;
+}
+.sys-head .sys-n { margin-left: auto; color: #666; font-size: 9px; }
+.sys-head .sys-why { color: #d6a24a; font-size: 9px; }
+.layer-system .layer-group { margin-left: 8px; }
+.layer-item.unavailable { opacity: 0.45; cursor: not-allowed; }
+.layer-item.unavailable:hover { color: #999; background: transparent; }
+.layer-reason { font-size: 9px; color: #d6a24a; }
+.cl-look { margin-top: 6px; }
+.cl-look .card-header {
+  background: #1f1f1f; padding: 6px 10px; font-size: 10px; color: #aaa; font-weight: 600; letter-spacing: 0.5px; border-bottom: 1px solid #2a2a2a;
+}
+.look-row { display: flex; align-items: center; gap: 8px; padding: 3px 8px; font-size: 10px; color: #999; flex-wrap: wrap; }
+.look-row .look-label { width: 110px; flex-shrink: 0; }
+.look-row input[type=range] { flex: 1; min-width: 0; }
+.look-row .look-val { min-width: 44px; text-align: right; color: #888; }
+.look-row .look-note { width: 100%; padding-left: 118px; font-size: 9px; color: #777; font-style: italic; }
+.look-row.disabled { opacity: 0.5; }
+.look-seg button { background: #1a1a1a; border: 1px solid #333; color: #888; font: inherit; padding: 1px 8px; cursor: pointer; }
+.look-seg button.on { background: #24384d; border-color: #5a9fd4; color: #cfe6f8; }
 .layer-hotkey { font-size: 9px; color: #5a9fd4; border: 1px solid #2a3a50; background: #1a2530; padding: 0 4px; border-radius: 2px; }
 .cl-legend .card-header {
   background: #1f1f1f; padding: 6px 10px; font-size: 10px; color: #aaa; font-weight: 600;
@@ -3329,8 +3352,9 @@ function refreshInspector(root, v) {
   if (mark) mark.style.display = insp.updating ? '' : 'none';
 }
 
-function buildViewer(domain) {
+function buildViewer(domain, sec) {
   var v = domain.viewer;
+  var extras = sectionExtras(sec);
   var cmdId = domain.cmdId;
   var root = el('div', 'cl-viewer');
   root.setAttribute('data-role', 'cell-layer-viewer');
@@ -3379,15 +3403,42 @@ function buildViewer(domain) {
     var byId = {};
     for (var i = 0; i < v.layers.length; ++i) byId[v.layers[i].id] = v.layers[i];
     var groups = Array.isArray(v.groups) ? v.groups : [];
-    for (var gi = 0; gi < groups.length; ++gi) {
+    var reasonOf = extras.reasonById;
+    var pickerGroup = function (g, ids, parent) {
       var grp = el('div', 'layer-group');
-      grp.setAttribute('data-group', groups[gi].name);
-      grp.appendChild(el('div', 'layer-group-header', groups[gi].name || 'Layers'));
-      var ids = groups[gi].layers || [];
-      for (var k = 0; k < ids.length; ++k) {
-        if (byId[ids[k]]) grp.appendChild(buildLayerItem(cmdId, byId[ids[k]]));
+      grp.setAttribute('data-group', g.name);
+      grp.appendChild(el('div', 'layer-group-header', g.name || 'Layers'));
+      for (var k = 0; k < ids.length; ++k) grp.appendChild(buildLayerItem(cmdId, byId[ids[k]], reasonOf[ids[k]]));
+      parent.appendChild(grp);
+    };
+    var placed = {};
+    for (var si = 0; si < extras.systems.length; ++si) {
+      var sysDef = extras.systems[si];
+      var inSys = {};
+      var sysIds = Array.isArray(sysDef.layers) ? sysDef.layers : [];
+      for (var sl = 0; sl < sysIds.length; ++sl) if (byId[sysIds[sl]]) inSys[sysIds[sl]] = true;
+      var sysCount = 0;
+      var sysBox = el('div', 'layer-system');
+      sysBox.setAttribute('data-system', sysDef.name);
+      var head = el('div', 'sys-head');
+      head.appendChild(el('span', 'sys-name', sysDef.name));
+      head.appendChild(el('span', 'sys-why', ''));
+      var cnt = el('span', 'sys-n', '');
+      head.appendChild(cnt);
+      sysBox.appendChild(head);
+      for (var sg = 0; sg < groups.length; ++sg) {
+        var mine = (groups[sg].layers || []).filter(function (id) { return inSys[id] === true; });
+        if (mine.length === 0) continue;
+        pickerGroup(groups[sg], mine, sysBox);
+        sysCount += mine.length;
+        for (var pm = 0; pm < mine.length; ++pm) placed[mine[pm]] = true;
       }
-      root.appendChild(grp);
+      cnt.textContent = sysCount + (sysCount === 1 ? ' layer' : ' layers');
+      if (sysCount > 0) root.appendChild(sysBox);
+    }
+    for (var gi = 0; gi < groups.length; ++gi) {
+      var rest = (groups[gi].layers || []).filter(function (id) { return byId[id] && placed[id] !== true; });
+      if (rest.length > 0) pickerGroup(groups[gi], rest, root);
     }
   }
 
@@ -3402,6 +3453,7 @@ function buildViewer(domain) {
   var legend = el('div', 'cl-legend');
   legend.setAttribute('data-role', 'legend');
   root.appendChild(legend);
+  if (extras.looks.length > 0 && extras.key) root.appendChild(buildLookBlock(extras.key, extras.looks));
   var hover = el('div', 'cl-hover');
   hover.setAttribute('data-role', 'hover');
   root.appendChild(hover);
@@ -3410,17 +3462,153 @@ function buildViewer(domain) {
   return root;
 }
 
-function buildLayerItem(cmdId, l) {
+// What the host adds to a viewer-source section next to {source}: the loaded systems (system level of the picker, availability) and the
+// look controls. Absent in a plain viewer card; every field is optional so the card and older hosts keep the flat picker.
+function sectionExtras(sec) {
+  var st = sec && sec.state && typeof sec.state === 'object' ? sec.state : {};
+  var systems = Array.isArray(st.systems) ? st.systems.filter(function (x) { return x && typeof x.name === 'string'; }) : [];
+  var reasonById = {};
+  for (var i = 0; i < systems.length; ++i) {
+    if (systems[i].ready !== false) continue;
+    var ids = Array.isArray(systems[i].layers) ? systems[i].layers : [];
+    for (var k = 0; k < ids.length; ++k) reasonById[ids[k]] = String(systems[i].reason || 'not ready');
+  }
+  return { key: sec ? String(sec.key) : '', systems: systems, looks: Array.isArray(st.looks) ? st.looks : [], reasonById: reasonById };
+}
+
+function sectionExtrasSignature(extras) {
+  var parts = [];
+  for (var i = 0; i < extras.systems.length; ++i) parts.push('s:' + extras.systems[i].name + ':' + (extras.systems[i].layers || []).join('|'));
+  for (var l = 0; l < extras.looks.length; ++l) {
+    var k = extras.looks[l];
+    parts.push('l:' + [k.id, k.label, k.kind, k.min === undefined ? '' : k.min, k.max === undefined ? '' : k.max].join(','));
+  }
+  return parts.join(';');
+}
+
+function lookValueText(l) {
+  var n = Number(l.value);
+  if (l.id === 'transition_ms') return n <= 0 ? 'snap' : Math.round(n) + ' ms';
+  return n.toFixed(2);
+}
+
+function buildLookBlock(sectionKey, looks) {
+  var box = el('div', 'cl-look');
+  box.setAttribute('data-role', 'look');
+  box.appendChild(el('div', 'card-header', 'LOOK'));
+  for (var i = 0; i < looks.length; ++i) {
+    (function (l) {
+      var row = el('div', 'look-row');
+      row.setAttribute('data-look', l.id);
+      row.appendChild(el('span', 'look-label', l.label || l.id));
+      if (l.kind === 'bool') {
+        var seg = el('span', 'look-seg');
+        var off = el('button', '', 'Off'); off.setAttribute('type', 'button'); off.setAttribute('data-look-set', '0');
+        var on = el('button', '', 'On');  on.setAttribute('type', 'button');  on.setAttribute('data-look-set', '1');
+        off.addEventListener('click', function (e) { e.stopPropagation(); if (!row.classList.contains('disabled')) sendCommand(sectionKey, 'look', { id: l.id, value: false }); });
+        on.addEventListener('click',  function (e) { e.stopPropagation(); if (!row.classList.contains('disabled')) sendCommand(sectionKey, 'look', { id: l.id, value: true }); });
+        seg.appendChild(off);
+        seg.appendChild(on);
+        row.appendChild(seg);
+      } else {
+        if (l.min !== undefined && l.max !== undefined) {
+          var range = document.createElement('input');
+          range.type = 'range';
+          range.min = String(l.min);
+          range.max = String(l.max);
+          range.step = 'any';
+          range.value = String(l.value);
+          range.addEventListener('input', function () {
+            ui.activeSlider = range;
+            var v = row.querySelector('.look-val');
+            if (v) v.textContent = lookValueText({ id: l.id, value: parseFloat(range.value) });
+          });
+          range.addEventListener('change', function () {
+            ui.activeSlider = null;
+            sendCommand(sectionKey, 'look', { id: l.id, value: parseFloat(range.value) });
+          });
+          row.appendChild(range);
+        }
+        row.appendChild(el('span', 'look-val', lookValueText(l)));
+      }
+      row.appendChild(el('span', 'look-note', ''));
+      box.appendChild(row);
+    })(looks[i]);
+  }
+  return box;
+}
+
+// Live values of a section's extras onto the built viewer DOM (structure is rebuilt by the signature, never here).
+function refreshSectionExtras(root, sec) {
+  var extras = sectionExtras(sec);
+  var items = root.querySelectorAll('.layer-item[data-layer]');
+  for (var i = 0; i < items.length; ++i) {
+    var id = items[i].getAttribute('data-layer');
+    var reason = extras.reasonById[id] || '';
+    items[i]._reason = reason;
+    items[i].classList.toggle('unavailable', reason !== '');
+    var tag = items[i].querySelector('.layer-reason');
+    if (reason && !tag) {
+      tag = el('span', 'layer-reason', reason);
+      var hk = items[i].querySelector('.layer-hotkey');
+      items[i].insertBefore(tag, hk);
+    } else if (!reason && tag) {
+      tag.parentNode.removeChild(tag);
+    } else if (tag && tag.textContent !== reason) {
+      tag.textContent = reason;
+    }
+  }
+  var heads = root.querySelectorAll('.layer-system');
+  for (var h = 0; h < heads.length; ++h) {
+    var name = heads[h].getAttribute('data-system');
+    var why = heads[h].querySelector('.sys-why');
+    var def = null;
+    for (var s2 = 0; s2 < extras.systems.length; ++s2) if (extras.systems[s2].name === name) def = extras.systems[s2];
+    var text = def && def.ready === false ? String(def.reason || 'not ready') : '';
+    if (why && why.textContent !== text) why.textContent = text;
+  }
+  for (var k = 0; k < extras.looks.length; ++k) {
+    var l = extras.looks[k];
+    var row = root.querySelector('[data-role="look"] [data-look="' + cssEscape(l.id) + '"]');
+    if (!row) continue;
+    var disabled = l.enabled === false;
+    row.classList.toggle('disabled', disabled);
+    var range = row.querySelector('input[type=range]');
+    if (range) {
+      range.disabled = disabled;
+      if (range !== ui.activeSlider) range.value = String(l.value);
+    }
+    var val = row.querySelector('.look-val');
+    if (val && range !== ui.activeSlider) val.textContent = lookValueText(l);
+    var btns = row.querySelectorAll('[data-look-set]');
+    for (var b = 0; b < btns.length; ++b) {
+      btns[b].disabled = disabled;
+      btns[b].classList.toggle('on', (Number(l.value) >= 0.5) === (btns[b].getAttribute('data-look-set') === '1'));
+    }
+    var note = row.querySelector('.look-note');
+    if (note) {
+      var nt = String(l.note || '');
+      if (note.textContent !== nt) note.textContent = nt;
+      note.style.display = nt ? '' : 'none';
+    }
+  }
+}
+
+function buildLayerItem(cmdId, l, reason) {
   var item = el('div', 'layer-item');
   item.setAttribute('data-layer', l.id);
+  item._reason = reason || '';
+  if (item._reason) item.classList.add('unavailable');
   item.setAttribute('data-search', (String(l.label) + ' ' + String(l.id)).toLowerCase());
   item.appendChild(el('span', 'layer-radio' + (l.selected ? ' active' : '')));
   item.appendChild(el('span', 'layer-num', l.groupNumber > 0 ? String(l.groupNumber) : ''));
   item.appendChild(el('span', 'layer-label', l.label));
   if (l.description) item.appendChild(vtBuildEntryIcon({ key: l.id, label: l.label, description: l.description, unit: l.unit }));
+  if (item._reason) item.appendChild(el('span', 'layer-reason', item._reason));
   if (l.hotkey) item.appendChild(el('span', 'layer-hotkey', l.hotkey));
   item.addEventListener('click', function (e) {
     e.stopPropagation();
+    if (item._reason) return;   // loaded but not ready: greyed, inert (the host falls back to the default layer on its own)
     sendCommand(cmdId, 'base', { id: l.id });
   });
   return item;
@@ -3450,6 +3638,13 @@ function applyLayerFilter(root) {
       if (show) ++visible;
     }
     if (items.length > 0) groups[g].style.display = visible > 0 ? '' : 'none';
+  }
+  var systems = root.querySelectorAll('.layer-system');   // a system head with every group filtered out hides with them
+  for (var sy = 0; sy < systems.length; ++sy) {
+    var shown = 0;
+    var sitems = systems[sy].querySelectorAll('.layer-item[data-layer]');
+    for (var si = 0; si < sitems.length; ++si) if (sitems[si].style.display !== 'none') ++shown;
+    systems[sy].style.display = shown > 0 || q === '' ? '' : 'none';
   }
 }
 
@@ -3826,14 +4021,15 @@ function mountSectionViewers() {
     var sec = sectionByKey(key);
     var domain = sec ? sectionViewerDomain(sec) : null;
     if (!domain) { host.textContent = 'source domain not found'; delete ui.sxViewer[key]; continue; }
-    var sig = viewerSignature(domain.viewer) + '@' + domain.cmdId;
+    var sig = viewerSignature(domain.viewer) + '@' + domain.cmdId + '#' + sectionExtrasSignature(sectionExtras(sec));
     var entry = ui.sxViewer[key];
     if (!entry || entry.sig !== sig) {
-      entry = { sig: sig, root: buildViewer(domain) };
+      entry = { sig: sig, root: buildViewer(domain, sec) };
       ui.sxViewer[key] = entry;
     }
     if (entry.root.parentNode !== host) { host.innerHTML = ''; host.appendChild(entry.root); }
     refreshViewer(host, domain.viewer);
+    refreshSectionExtras(entry.root, sec);
   }
 }
 

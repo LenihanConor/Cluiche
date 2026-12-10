@@ -596,10 +596,6 @@ namespace
         }
         const char* GetColourMode() override { return mode.c_str(); }
         void ListColourModes(const std::function<void(const char*)>& fn) override { for (const char* m : { "worldgen.relief", "worldgen.elevation", "worldgen.water" }) fn(m); }
-        void ListColourGroups(const std::function<void(const char*, const char*)>& fn) override
-        {
-            fn("worldgen.relief", "Terrain"); fn("worldgen.elevation", "Terrain"); fn("worldgen.water", "Water");
-        }
         bool SetOverlayEnabled(const char* id, bool enabled) override
         {
             ++overlayCalls;
@@ -614,7 +610,6 @@ namespace
             fn("rivers", rivers, true);
             fn("selection.neighbours", neighbours, hasSel);
         }
-        void FillLegend(Json::Value& out) override { out = legend; }
         void ListSiteKinds(const std::function<void(const SiteKindRow&)>& fn) override
         {
             for (const Draoi::HexWorld::SiteKindInfo& k : siteKinds)
@@ -630,7 +625,6 @@ namespace
         int selX = 0, selY = 0;
         std::string mode = "worldgen.relief", lastMode, lastOverlay;
         bool rivers = true, neighbours = true, lastOverlayEnabled = false;
-        Json::Value legend{ Json::nullValue };
     };
 
     struct ViewFixture : Fixture

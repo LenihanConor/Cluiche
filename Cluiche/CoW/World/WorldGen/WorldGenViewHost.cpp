@@ -36,14 +36,6 @@ namespace
 const char* const kDetailProviderName = "Terrain";
 const char* const kOwnerName          = "World Generation";   // the offering system's name (its generic per-layer detail rows)
 
-// 0xRRGGBBAA -> "#rrggbb".
-std::string Rgb(uint32_t rgba8)
-{
-    char buf[8];
-    snprintf(buf, sizeof(buf), "#%02x%02x%02x", (rgba8 >> 24) & 0xFFu, (rgba8 >> 16) & 0xFFu, (rgba8 >> 8) & 0xFFu);
-    return buf;
-}
-
 bool SameDims(GridDimensions a, GridDimensions b) { return a.width == b.width && a.height == b.height; }
 
 std::string ResolveAlias(const char* alias)
@@ -327,7 +319,6 @@ void WorldGenViewHost::OnSizeChanged()
     int selX = 0, selY = 0;
     const bool hadSelection = IsBuilt() && GetSelection(selX, selY);
     mDetailCell = -1;
-    mLegendValid = false;
     mView->OnSizeChanged();   // rebuilds the grid in place and re-registers the layers; the base layer is kept
     if (IsBuilt())
     {
@@ -580,10 +571,21 @@ void WorldGenViewHost::ListColourModes(const std::function<void(const char* id)>
         mView->ListLayers([&fn](const HexWorldView::LayerInfo& l) { fn(l.id); });
 }
 
-void WorldGenViewHost::ListColourGroups(const std::function<void(const char* id, const char* group)>& fn)
+void WorldGenViewHost::ListLayers(const std::function<void(const HexWorldView::LayerInfo&)>& fn)
 {
     if (mView)
-        mView->ListLayers([&fn](const HexWorldView::LayerInfo& l) { fn(l.id, l.group); });
+        mView->ListLayers(fn);
+}
+
+void WorldGenViewHost::ListLooks(const std::function<void(const HexWorldView::LookInfo&)>& fn)
+{
+    if (mView)
+        mView->ListLooks(fn);
+}
+
+bool WorldGenViewHost::SetLook(const char* id, float value)
+{
+    return IsBuilt() && mView->SetLook(id, value);
 }
 
 bool WorldGenViewHost::SetOverlayEnabled(const char* id, bool enabled)
@@ -672,58 +674,6 @@ void WorldGenViewHost::ListSiteKinds(const std::function<void(const SiteKindRow&
         row.count = mSession.World().sites.Count(k.Kind());
         fn(row);
     }
-}
-
-void WorldGenViewHost::FillLegend(Json::Value& out)
-{
-    out = Json::Value(Json::nullValue);
-    if (!IsBuilt())
-        return;
-    const uint32_t base = Viewer()->ActiveBase().Value();
-    const uint32_t uploads = mView->UploadCount();
-    if (!mLegendValid || mLegendBase != base || mLegendRevision != mSession.Revision() || mLegendUploads != uploads)
-    {
-        mLegendCache = Json::Value(Json::nullValue);
-        Json::Value state(Json::objectValue);
-        Viewer()->GetJSONState(state);
-        const Json::Value& l = state["legend"];
-        if (l.isObject() && l["available"].asBool())
-        {
-            if (l["category"].asBool())
-            {
-                mLegendCache = Json::Value(Json::arrayValue);
-                for (const Json::Value& sw : l["swatches"])
-                {
-                    Json::Value e(Json::objectValue);
-                    e["label"] = sw["label"];
-                    e["colour"] = Rgb(sw["rgba"].asUInt());
-                    mLegendCache.append(e);
-                }
-            }
-            else
-            {
-                mLegendCache = Json::Value(Json::objectValue);
-                mLegendCache["min"] = l["min"];
-                mLegendCache["max"] = l["max"];
-                mLegendCache["ramp"] = l["ramp"];
-                mLegendCache["unit"] = l["unit"];
-                Json::Value stops(Json::arrayValue);
-                for (const Json::Value& st : l["stops"])
-                {
-                    Json::Value e(Json::objectValue);
-                    e["t"] = st["t"];
-                    e["colour"] = Rgb(st["rgba"].asUInt());
-                    stops.append(e);
-                }
-                mLegendCache["stops"] = stops;
-            }
-        }
-        mLegendBase = base;
-        mLegendRevision = mSession.Revision();
-        mLegendUploads = uploads;
-        mLegendValid = true;
-    }
-    out = mLegendCache;
 }
 
 } // namespace CoW

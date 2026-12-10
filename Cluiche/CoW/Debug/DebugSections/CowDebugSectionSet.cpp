@@ -36,13 +36,14 @@ void CowDebugSectionSet::Start(Dia::VisualDebugger::DebugSectionRegistry& regist
     }
 }
 
-void CowDebugSectionSet::SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain)
+void CowDebugSectionSet::SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain, IWorldGenView* view)
 {
-    if (domain == mViewerDomain)
+    if (domain == mViewerDomain && view == mViewerView)
     {
         return;
     }
     mViewerDomain = domain;
+    mViewerView = domain ? view : nullptr;
     if (!mRegistry)
     {
         return;   // not started: Start registers it
@@ -50,7 +51,7 @@ void CowDebugSectionSet::SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain*
     RemoveViewerSection();
     if (mViewerDomain)
     {
-        Add(std::make_unique<ViewerSection>(*mViewerDomain));
+        Add(std::make_unique<ViewerSection>(*mViewerDomain, mViewerView));
     }
 }
 
@@ -71,6 +72,7 @@ void CowDebugSectionSet::RemoveViewerSection()
 void CowDebugSectionSet::Stop()
 {
     mViewerDomain = nullptr;
+    mViewerView = nullptr;
     if (!mRegistry)
     {
         return;
@@ -106,6 +108,7 @@ void CowDebugSectionSet::Update()
 void CowDebugSectionSet::Detach()
 {
     mViewerDomain = nullptr;
+    mViewerView = nullptr;
     if (mTiming)
     {
         mTiming->Stop();
@@ -242,7 +245,7 @@ void CowDebugSectionSet::AddSections(const Owners& owners)
     }
     if (mViewerDomain)
     {
-        Add(std::make_unique<ViewerSection>(*mViewerDomain));   // runtime source set before Start
+        Add(std::make_unique<ViewerSection>(*mViewerDomain, mViewerView));   // runtime source set before Start
     }
     if (mHealth && owners.worldGen)
     {

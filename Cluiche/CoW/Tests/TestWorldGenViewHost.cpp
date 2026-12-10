@@ -270,7 +270,7 @@ TEST(WorldGenViewHost, ExtraStratumSetsAppearAsLayersAndReadTheirCellLayer)
     EXPECT_EQ(modes, WorldLayerSource::Count() + 1u);
     EXPECT_TRUE(listed);
     std::string group;
-    r.host->ListColourGroups([&](const char* id, const char* g) { if (std::string(id) == "worldgen.strata.homeland") group = g; });
+    r.host->ListLayers([&](const Draoi::HexWorld::HexWorldView::LayerInfo& l) { if (std::string(l.id) == "worldgen.strata.homeland") group = l.group; });
     EXPECT_EQ(group, "Strata");
 
     EXPECT_TRUE(r.host->SetColourMode("worldgen.strata.homeland"));
@@ -786,6 +786,18 @@ std::filesystem::path FindFromRepoRoot(const char* relative)
 }
 }
 
+namespace
+{
+// The legend of the active base layer as the viewer domain reports it (the page renders this one copy).
+template <class RigT>
+Json::Value ViewerLegend(RigT& r)
+{
+    Json::Value state(Json::objectValue);
+    r.host->Viewer()->GetJSONState(state);
+    return state["legend"];
+}
+}
+
 TEST(WorldGenViewHost, LegendComesFromTheRegisteredSchemaOfTheActiveBase)
 {
     const auto schemaPath = FindFromRepoRoot("Cluiche/Assets/CoW/Stages/WorldGenTestbed/worldgen.schema.json");
@@ -815,25 +827,25 @@ TEST(WorldGenViewHost, LegendComesFromTheRegisteredSchemaOfTheActiveBase)
     r.Frame(draw);
     EXPECT_STREQ(r.host->GetColourMode(), "worldgen.relief") << "schema default_base wins";
 
-    Json::Value legend;
-    r.host->FillLegend(legend);
-    ASSERT_TRUE(legend.isObject()) << "float layer: {min,max,ramp,stops}";
+    Json::Value legend = ViewerLegend(r);
+    ASSERT_TRUE(legend["available"].asBool()) << "float layer: {min,max,ramp,stops}";
+    EXPECT_FALSE(legend["category"].asBool());
     EXPECT_DOUBLE_EQ(legend["min"].asDouble(), 0.0);
     EXPECT_DOUBLE_EQ(legend["max"].asDouble(), 1.0);
     EXPECT_STREQ(legend["ramp"].asCString(), "sequential.terrain");
     ASSERT_GE(legend["stops"].size(), 2u);
-    EXPECT_EQ(legend["stops"][0u]["colour"].asString().size(), 7u);
-    EXPECT_EQ(legend["stops"][0u]["colour"].asString()[0], '#');
+    EXPECT_TRUE(legend["stops"][0u]["rgba"].isUInt());
 
     ASSERT_TRUE(r.host->SetColourMode("worldgen.terrain_type"));
     r.Frame(draw);
-    r.host->FillLegend(legend);
-    ASSERT_TRUE(legend.isArray()) << "category layer: [{label,colour}]";
-    EXPECT_EQ(legend.size(), static_cast<Json::ArrayIndex>(static_cast<uint32_t>(TerrainType::Count)));
-    for (const Json::Value& e : legend)
+    legend = ViewerLegend(r);
+    ASSERT_TRUE(legend["available"].asBool());
+    ASSERT_TRUE(legend["category"].asBool()) << "category layer: swatches [{label,rgba}]";
+    EXPECT_EQ(legend["swatches"].size(), static_cast<Json::ArrayIndex>(static_cast<uint32_t>(TerrainType::Count)));
+    for (const Json::Value& e : legend["swatches"])
     {
         EXPECT_FALSE(e["label"].asString().empty());
-        EXPECT_EQ(e["colour"].asString().size(), 7u);
+        EXPECT_TRUE(e["rgba"].isUInt());
     }
 
     // Both relief and its elevation companion are uploaded; the frame counter still moves once per revision.
@@ -845,15 +857,42 @@ TEST(WorldGenViewHost, LegendComesFromTheRegisteredSchemaOfTheActiveBase)
     EXPECT_EQ(r.host->UploadCount(), uploads);
 }
 
-TEST(WorldGenViewHost, LegendIsNullWithoutASchema)
+TEST(WorldGenViewHost, LooksComeFromTheShippedViewConfigAndSetLookChangesTheViewsValue)
 {
     Rig r;
     ASSERT_TRUE(r.host->Build());
-    FakeDebugDraw draw;
-    r.Frame(draw);
-    Json::Value legend(Json::objectValue);
-    r.host->FillLegend(legend);
-    EXPECT_TRUE(legend.isNull() || legend.isObject());
+    std::vector<std::string> ids;
+    float blendMax = 0.0f;
+    r.host->ListLooks([&](const Draoi::HexWorld::HexWorldView::LookInfo& l) {
+        ids.push_back(l.id);
+        if (std::string(l.id) == "transition_ms")
+        {
+            EXPECT_TRUE(l.hasRange) << "the shipped config carries the range, the page has no literal";
+            blendMax = l.max;
+        }
+    });
+    ASSERT_EQ(ids.size(), 4u);
+    EXPECT_EQ(ids[0], "transition_ms");
+    EXPECT_GT(blendMax, 0.0f);
+
+    EXPECT_TRUE(r.host->SetLook("transition_ms", blendMax * 100.0f));   // clamped
+    float now = -1.0f;
+    r.host->ListLooks([&](const Draoi::HexWorld::HexWorldView::LookInfo& l) { if (std::string(l.id) == "transition_ms") now = l.value; });
+    EXPECT_FLOAT_EQ(now, blendMax);
+    EXPECT_FALSE(r.host->SetLook("nope", 1.0f));
+}
+
+TEST(WorldGenViewHost, ListLayersNamesTheOwningSystemForEveryLayer)
+{
+    Rig r;
+    ASSERT_TRUE(r.host->Build());
+    uint32_t n = 0;
+    r.host->ListLayers([&](const Draoi::HexWorld::HexWorldView::LayerInfo& l) {
+        ++n;
+        EXPECT_STREQ(l.owner, "World Generation") << l.id;
+        EXPECT_TRUE(l.enabled) << l.id;
+    });
+    EXPECT_EQ(n, WorldLayerSource::Count());
 }
 
 // ---- Gap audit (task 12): edge cases ------------------------------------------------------------------------------
@@ -875,8 +914,6 @@ TEST(WorldGenViewHost, NoWorldYetBuildUpdateDrawDoNotCrashAndUploadZeros)
     ASSERT_EQ(avail.size(), 10u);   // 6 overlays + 4 built-in site kind toggles
     EXPECT_FALSE(avail[0]) << "rivers unavailable without a world";
     for (size_t i = 2; i < avail.size(); ++i) EXPECT_FALSE(avail[i]) << "region and site overlays need fresh regions";
-    Json::Value legend;
-    r.host->FillLegend(legend);   // must not crash
 
     // The first world arriving afterwards is picked up.
     r.Tick(12345);
@@ -1037,19 +1074,17 @@ TEST(WorldGenViewHost, ZeroRiverWorldDrawsNoRiverLinesAndDoesNotRebuildEveryFram
     EXPECT_EQ(r.host->RiverSegmentRebuilds(), 1u);
 }
 
-TEST(WorldGenViewHost, FillLegendBeforeBuildAndAfterTeardownIsNull)
+TEST(WorldGenViewHost, OverlaysAreEmptyBeforeBuildAndAfterTeardown)
 {
     Rig r;
-    Json::Value legend(Json::objectValue);
-    r.host->FillLegend(legend);   // no layer registered, no domain
-    EXPECT_TRUE(legend.isNull());
-    ASSERT_TRUE(r.host->Build());
-    r.host->Teardown();
-    r.host->FillLegend(legend);
-    EXPECT_TRUE(legend.isNull());
     bool any = false;
     r.host->ListOverlays([&](const char*, bool, bool) { any = true; });
     EXPECT_FALSE(any);
+    ASSERT_TRUE(r.host->Build());
+    r.host->Teardown();
+    r.host->ListOverlays([&](const char*, bool, bool) { any = true; });
+    EXPECT_FALSE(any);
+    EXPECT_EQ(r.host->Viewer(), nullptr);
 }
 
 TEST(WorldGenViewHost, CellSelectCommandOutOfRangeReturnsErrorAndKeepsSelection)

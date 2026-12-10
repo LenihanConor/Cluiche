@@ -22,6 +22,7 @@
 #include "Testbeds/WeatherTestbed/WeatherTestbedModule.h"
 
 namespace CoW {
+class IWorldGenView;
 
 // Registers CoW's shared debug panel sections (clock, world, health, viewer) in VisualDebuggerModule's section
 // registry and supplies the tool-ref resolver. Sim PU. A section is registered only if its owner module is present
@@ -40,7 +41,8 @@ public:
 
     // Runtime source of the `viewer` section: the stage module that owns a view host passes its CellLayerViewerDomain
     // once built, and null before the host is destroyed. Same PU (Sim) as the caller.
-    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain) { mViewerDomain = domain; mSet.SetViewerDomain(domain); }
+    // `view` (optional) adds the system tree and look controls to the section.
+    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain, IWorldGenView* view = nullptr) { mViewerDomain = domain; mViewerView = view; mSet.SetViewerDomain(domain, view); }
 
     // kParam sources: any system that binds a ParameterFile may register it (and remove it on stop). The worldgen and weather
     // owners are registered automatically at start, so most callers need neither. A source resolves a `kParam` ref when its
@@ -92,6 +94,7 @@ private:
     bool mLayerRegistryLogged = false;
     bool mSetStarted = false;
     OwnerKey mStartedOwners{};
+    IWorldGenView* mViewerView = nullptr;
     Dia::CellLayers::CellLayerViewerDomain* mViewerDomain = nullptr;   // remembered so a restart keeps the viewer section
 };
 

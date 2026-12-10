@@ -113,7 +113,7 @@ void CowDebugSectionsModule::RefreshSet()
     {
         mSet.Stop();
     }
-    mSet.SetViewerDomain(mViewerDomain);   // not started: remembered, registered by Start
+    mSet.SetViewerDomain(mViewerDomain, mViewerView);   // not started: remembered, registered by Start
     mSet.Start(vd->GetSectionRegistry(),
                [vd](const Dia::VisualDebugger::IToolRefResolver* resolver) { vd->SetToolRefResolver(resolver); },
                BuildOwners());
@@ -126,6 +126,7 @@ Dia::ApplicationFlow::StopResult CowDebugSectionsModule::DoStop()
     mSetStarted = false;
     mStartedOwners = OwnerKey{};
     mViewerDomain = nullptr;
+    mViewerView = nullptr;
     // Unregister only while VisualDebuggerModule is alive (it owns the registry); otherwise just drop our objects.
     if (mVisualDebuggerRef.Get())
     {

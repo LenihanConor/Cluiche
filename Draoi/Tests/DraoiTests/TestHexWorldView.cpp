@@ -12,6 +12,7 @@
 #include <DiaCellLayers/Testing/FakeDebugDraw.h>
 #include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
 
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -643,6 +644,134 @@ TEST(HexWorldViewOverlay, AlphaComesFromTheConfigTweakable)
     Rig r(R"({"fields":[{"id":"fake.height"}],"tweakables":{"overlay_alpha":0.35}})");
     ASSERT_TRUE(r.view->OverlayAlpha().present);
     EXPECT_FLOAT_EQ(r.view->OverlayAlpha().value, 0.35f);
+}
+
+namespace
+{
+const char* kLookConfig = R"({"fields":[{"id":"fake.height"},{"id":"fake.biome","hotkey":"b"}],"terrain_shade":true,
+    "tweakables":{"transition_ms":{"value":200,"min":0,"max":1500},"shade_strength":{"value":0.35,"min":0,"max":1},
+                  "overlay_alpha":{"value":0.85,"min":0.2,"max":1}}})";
+
+struct Look { std::string id, label; bool isBool; float value; bool hasRange; float min, max; bool enabled; };
+
+std::vector<Look> Looks(const HexWorldView& v)
+{
+    std::vector<Look> out;
+    v.ListLooks([&](const HexWorldView::LookInfo& l) { out.push_back({ l.id, l.label, l.isBool, l.value, l.hasRange, l.min, l.max, l.enabled }); });
+    return out;
+}
+
+const Look* FindLook(const std::vector<Look>& all, const char* id)
+{
+    for (const Look& l : all) { if (l.id == id) { return &l; } }
+    return nullptr;
+}
+
+// Draws one line of a known alpha so the overlay alpha look can be measured at the sink.
+class LineOverlay : public IHexWorldOverlay
+{
+public:
+    const char* Id() const override { return "fake.line"; }
+    const char* Label() const override { return "Line"; }
+    bool DefaultEnabled() const override { return true; }
+    bool Available() const override { return true; }
+    void Draw(Dia::Core::IDebugDraw& draw, const OverlaySelection&) override
+    {
+        draw.RequestDraw(Vector2D(0.0f, 0.0f), Vector2D(1.0f, 1.0f), Dia::Core::RGBA(10, 20, 30, 200));
+    }
+};
+} // namespace
+
+TEST(HexWorldViewLook, ListsTheFourLooksWithSidecarRangesAndLabels)
+{
+    Rig r(kLookConfig);
+    const std::vector<Look> looks = Looks(*r.view);
+    ASSERT_EQ(looks.size(), 4u);
+    const Look* blend = FindLook(looks, "transition_ms");
+    const Look* under = FindLook(looks, "terrain_shade");
+    const Look* mix   = FindLook(looks, "shade_strength");
+    const Look* alpha = FindLook(looks, "overlay_alpha");
+    ASSERT_TRUE(blend && under && mix && alpha);
+    EXPECT_EQ(blend->label, "Week blend");
+    EXPECT_EQ(under->label, "Terrain under layer");
+    EXPECT_EQ(mix->label, "Terrain mix");
+    EXPECT_EQ(alpha->label, "Overlay alpha");
+    EXPECT_TRUE(blend->hasRange); EXPECT_FLOAT_EQ(blend->min, 0.0f); EXPECT_FLOAT_EQ(blend->max, 1500.0f); EXPECT_FLOAT_EQ(blend->value, 200.0f);
+    EXPECT_TRUE(mix->hasRange);   EXPECT_FLOAT_EQ(mix->max, 1.0f);   EXPECT_FLOAT_EQ(mix->value, 0.35f);
+    EXPECT_TRUE(alpha->hasRange); EXPECT_FLOAT_EQ(alpha->min, 0.2f); EXPECT_FLOAT_EQ(alpha->value, 0.85f);
+    EXPECT_TRUE(under->isBool);   EXPECT_FLOAT_EQ(under->value, 1.0f); EXPECT_FALSE(under->hasRange);
+    EXPECT_FALSE(blend->isBool || mix->isBool || alpha->isBool);
+}
+
+TEST(HexWorldViewLook, SetLookClampsToTheSidecarRangeAndRoundTrips)
+{
+    Rig r(kLookConfig);
+    EXPECT_TRUE(r.view->SetLook("transition_ms", 99999.0f));
+    EXPECT_FLOAT_EQ(r.view->TransitionMs(), 1500.0f);
+    EXPECT_TRUE(r.view->SetLook("transition_ms", 400.0f));
+    EXPECT_FLOAT_EQ(FindLook(Looks(*r.view), "transition_ms")->value, 400.0f);
+    EXPECT_TRUE(r.view->SetLook("shade_strength", 5.0f));
+    EXPECT_FLOAT_EQ(r.view->ShadeStrength(), 1.0f);
+    EXPECT_TRUE(r.view->SetLook("overlay_alpha", 0.0f));
+    EXPECT_FLOAT_EQ(r.view->OverlayAlphaValue(), 0.2f);
+    EXPECT_FLOAT_EQ(FindLook(Looks(*r.view), "overlay_alpha")->value, 0.2f);
+}
+
+TEST(HexWorldViewLook, BoolLookTakesAnyValueAtOrAboveHalf)
+{
+    Rig r(kLookConfig);
+    EXPECT_TRUE(r.view->TerrainShade());
+    EXPECT_TRUE(r.view->SetLook("terrain_shade", 0.0f));
+    EXPECT_FALSE(r.view->TerrainShade());
+    EXPECT_FLOAT_EQ(FindLook(Looks(*r.view), "terrain_shade")->value, 0.0f);
+    EXPECT_TRUE(r.view->SetLook("terrain_shade", 1.0f));
+    EXPECT_TRUE(r.view->TerrainShade());
+}
+
+TEST(HexWorldViewLook, UnknownIdIsRefusedAndNanIsHarmless)
+{
+    Rig r(kLookConfig);
+    EXPECT_FALSE(r.view->SetLook("nope", 1.0f));
+    EXPECT_FALSE(r.view->SetLook(nullptr, 1.0f));
+    EXPECT_FALSE(r.view->SetLook("", 1.0f));
+    EXPECT_TRUE(r.view->SetLook("overlay_alpha", std::numeric_limits<float>::quiet_NaN()));
+    const float a = r.view->OverlayAlphaValue();
+    EXPECT_TRUE(a >= 0.2f && a <= 1.0f);
+}
+
+TEST(HexWorldViewLook, TerrainMixIsDisabledWhileTerrainUnderLayerIsOff)
+{
+    Rig r(kLookConfig);
+    EXPECT_TRUE(FindLook(Looks(*r.view), "shade_strength")->enabled);
+    r.view->SetLook("terrain_shade", 0.0f);
+    EXPECT_FALSE(FindLook(Looks(*r.view), "shade_strength")->enabled);
+    EXPECT_TRUE(FindLook(Looks(*r.view), "transition_ms")->enabled);
+}
+
+TEST(HexWorldViewLook, WithoutASidecarOrConfigRangeTheLookReportsNoRange)
+{
+    Rig r;   // no tweakables
+    const std::vector<Look> looks = Looks(*r.view);
+    ASSERT_EQ(looks.size(), 4u);
+    EXPECT_FALSE(FindLook(looks, "transition_ms")->hasRange);
+    EXPECT_FLOAT_EQ(FindLook(looks, "overlay_alpha")->value, 1.0f);   // identity: overlays draw unchanged
+}
+
+TEST(HexWorldViewLook, OverlayAlphaScalesOverlayLinesAtTheSink)
+{
+    Rig r(kLookConfig);
+    LineOverlay o;
+    ASSERT_TRUE(r.view->AddOverlay(&o));
+    r.view->SetLook("overlay_alpha", 1.0f);
+    r.Frame();
+    ASSERT_FALSE(r.draw.lines.empty());
+    EXPECT_EQ(r.draw.lines.back().colour.A(), 200);
+    r.draw.lines.clear();
+    r.view->SetLook("overlay_alpha", 0.5f);
+    r.Frame();
+    ASSERT_FALSE(r.draw.lines.empty());
+    EXPECT_EQ(r.draw.lines.back().colour.A(), 100);
+    EXPECT_EQ(r.draw.lines.back().colour.R(), 10);   // only alpha changes
 }
 
 TEST(HexWorldViewOverlay, TeardownRemovesRegistrationsAndRebuildRestoresThem)

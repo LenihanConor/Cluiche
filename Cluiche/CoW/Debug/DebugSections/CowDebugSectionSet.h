@@ -16,6 +16,7 @@
 #include <vector>
 
 namespace CoW {
+class IWorldGenView;
 class GameSpeedControllerModule;
 class WorldStepModule;
 class HexWorldAssetBundleModule;
@@ -78,7 +79,8 @@ public:
 
     // Runtime source for the `viewer` section (AC 9): non-null registers it (replacing a different domain's), null
     // unregisters it. Remembered before Start and registered then; Stop/Detach forget it. Same domain again = no-op.
-    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain);
+    // `view` (optional, non-owning) adds the system list and look controls to the section state and enables its `look` command.
+    void SetViewerDomain(Dia::CellLayers::CellLayerViewerDomain* domain, IWorldGenView* view = nullptr);
 
     bool IsStarted() const { return mRegistry != nullptr; }
     CowToolRefResolver& Resolver() { return mResolver; }
@@ -111,6 +113,7 @@ private:
     std::vector<std::unique_ptr<Dia::VisualDebugger::ISection>> mSections;
     void RemoveViewerSection();
     Dia::CellLayers::CellLayerViewerDomain* mViewerDomain = nullptr;   // non-owning source of the viewer section
+    IWorldGenView*                          mViewerView = nullptr;     // non-owning look/system source of the viewer section
     HealthSection* mHealth = nullptr;                     // non-owning, points into mSections
     std::unique_ptr<WorldGenTimingContributor> mTiming;    // stopped before sections are unregistered
 };

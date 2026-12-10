@@ -179,6 +179,10 @@ public:
     uint32_t OverlayCount() const { return static_cast<uint32_t>(mOverlays.size()); }
     // overlay_alpha look number from the view config (present == false when neither sidecar nor config supplied one).
     const HexWorldViewTweakable& OverlayAlpha() const { return mDeps.config.tweakables.overlayAlpha; }
+    // Live overlay alpha (1 = overlays draw unchanged): the config value until SetOverlayAlpha, clamped to the sidecar range.
+    // Scales the alpha channel of everything the hosted overlays draw.
+    float OverlayAlphaValue() const { return mOverlayAlpha; }
+    void  SetOverlayAlpha(float alpha);
     // Largest IDebugDraw::DroppedCount() seen at the end of a viewer draw (overlay lines included).
     uint32_t DroppedLineCount() const { return mMaxDropped; }
 
@@ -220,6 +224,26 @@ public:
     // call SetClockPaused(true), which does the same and makes bumps snap while it stays paused.
     void  CompleteTransition();
     void  SetClockPaused(bool paused);
+    // ---- Look controls: one typed list over the four live look numbers (the panel's LOOK block) ----
+    // id is the sidecar key (transition_ms, terrain_shade, shade_strength, overlay_alpha). Bool looks carry 0 / 1 and no range; a
+    // float look has a range only when the sidecar (or config) supplied one. enabled is false for terrain_shade's dependants while
+    // terrain_shade is off. note is empty or a short reason the look has no effect right now.
+    struct LookInfo
+    {
+        const char* id;
+        const char* label;
+        bool        isBool;
+        float       value;
+        bool        hasRange;
+        float       min;
+        float       max;
+        bool        enabled;
+        const char* note;
+    };
+    void ListLooks(const std::function<void(const LookInfo&)>& fn) const;
+    // Sets one look live (clamped to its range; a bool look takes value >= 0.5). False for an unknown id.
+    bool SetLook(const char* id, float value);
+
     // CellField uploads held for the active layer: 1, or 2 during a fade.
     uint32_t HeldUploadCount() const { return mDomain ? (mFading ? 2u : 1u) : 0u; }
 
@@ -277,6 +301,7 @@ private:
     };
 
     class DrawTap;
+    void   ScaleOverlayAlpha(bool on);   // applies the overlay alpha to the draw in progress (while an overlay draws)
     void   OnCellFieldRequest(Dia::Core::IDebugDraw& draw, const Dia::Core::CellFieldDrawRequest& request);
     void   ReleaseFade();
     void   ReleaseShade();
@@ -326,6 +351,8 @@ private:
     float    mTransitionMs = 0.0f;
     bool     mTerrainShade = false;
     float    mShadeStrength = 0.0f;
+    float    mOverlayAlpha = 1.0f;
+    DrawTap* mActiveTap = nullptr;                // the tap of the draw in progress (overlay alpha is applied through it)
     bool     mClockPaused = false;
     bool     mShadeHeld = false;
     bool     mFading = false;

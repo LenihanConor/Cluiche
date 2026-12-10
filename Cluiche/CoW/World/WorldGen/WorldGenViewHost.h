@@ -120,10 +120,11 @@ public:
     bool SetColourMode(const char* id) override;
     const char* GetColourMode() override;
     void ListColourModes(const std::function<void(const char* id)>& fn) override;
-    void ListColourGroups(const std::function<void(const char* id, const char* group)>& fn) override;
     bool SetOverlayEnabled(const char* id, bool enabled) override;
     void ListOverlays(const std::function<void(const char* id, bool enabled, bool available)>& fn) override;
-    void FillLegend(Json::Value& out) override;
+    void ListLayers(const std::function<void(const Draoi::HexWorld::HexWorldView::LayerInfo&)>& fn) override;
+    void ListLooks(const std::function<void(const Draoi::HexWorld::HexWorldView::LookInfo&)>& fn) override;
+    bool SetLook(const char* id, float value) override;
     void ListSiteKinds(const std::function<void(const SiteKindRow&)>& fn) override;
     std::string OverlayLabel(const char* id) override;
     void ExpandGuarantee(uint32_t idCrc) override { mExpandedGuarantee = idCrc; }
@@ -219,11 +220,6 @@ private:
     int      mDetailCell = -1;
     uint32_t mDetailRevision = 0xFFFFFFFFu;
 
-    Json::Value mLegendCache;
-    uint32_t mLegendBase = 0;
-    uint32_t mLegendRevision = 0xFFFFFFFFu;
-    uint32_t mLegendUploads = 0xFFFFFFFFu;
-    bool     mLegendValid = false;
 };
 
 } // namespace CoW

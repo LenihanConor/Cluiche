@@ -125,7 +125,9 @@ void HexWorldView::OverlayBinding::Draw(Dia::Core::IDebugDraw& draw, const void*
         }, &first);
         if (first >= 0) { sel = OverlaySelection{ true, static_cast<uint32_t>(first) }; }
     }
+    if (this->view != nullptr) { this->view->ScaleOverlayAlpha(true); }
     overlay->Draw(draw, sel);
+    if (this->view != nullptr) { this->view->ScaleOverlayAlpha(false); }
 }
 
 // Forwards every draw call to the real sink; the viewer's CellField request is routed through the view, which re-issues it with
@@ -135,26 +137,39 @@ class HexWorldView::DrawTap : public Dia::Core::IDebugDraw
 public:
     DrawTap(HexWorldView& view, Dia::Core::IDebugDraw& out) : mView(view), mOut(out) {}
     bool sawRequest = false;
-    void RequestDraw(const Vector2D& a, float b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDraw(a, b, c, d); }
-    void RequestDraw(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c) override { mOut.RequestDraw(a, b, c); }
-    void RequestDrawPoint(const Vector2D& a, Dia::Core::RGBA c) override { mOut.RequestDrawPoint(a, c); }
-    void RequestDrawRect(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDrawRect(a, b, c, d); }
-    void RequestDrawArc(const Vector2D& a, float b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArc(a, b, c, d, e); }
-    void RequestDrawRay(const Vector2D& a, const Vector2D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay(a, b, c, d); }
-    void RequestDraw(const Vector2D& a, const Vector2D& b, const Vector2D& c, Dia::Core::RGBA d, Dia::Core::RGBA e) override { mOut.RequestDraw(a, b, c, d, e); }
-    void RequestDrawText(const Vector2D& a, const char* b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawText(a, b, c, d); }
-    void RequestDrawLine3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawLine3D(a, b, c); }
-    void RequestDrawRay3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay3D(a, b, c, d); }
-    void RequestDrawBox3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawBox3D(a, b, c); }
-    void RequestDrawSphere3D(const Dia::Maths::Vector3D& a, float b, Dia::Core::RGBA c) override { mOut.RequestDrawSphere3D(a, b, c); }
-    void RequestDrawArrow3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArrow3D(a, b, c, d, e); }
+    // Overlay alpha: <= 1 scales the alpha channel of every colour forwarded (set only around an overlay draw).
+    void SetScale(float scale) { mScale = scale; }
+    void RequestDraw(const Vector2D& a, float b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDraw(a, b, Scale(c), Scale(d)); }
+    void RequestDraw(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c) override { mOut.RequestDraw(a, b, Scale(c)); }
+    void RequestDrawPoint(const Vector2D& a, Dia::Core::RGBA c) override { mOut.RequestDrawPoint(a, Scale(c)); }
+    void RequestDrawRect(const Vector2D& a, const Vector2D& b, Dia::Core::RGBA c, Dia::Core::RGBA d) override { mOut.RequestDrawRect(a, b, Scale(c), Scale(d)); }
+    void RequestDrawArc(const Vector2D& a, float b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArc(a, b, c, d, Scale(e)); }
+    void RequestDrawRay(const Vector2D& a, const Vector2D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay(a, b, c, Scale(d)); }
+    void RequestDraw(const Vector2D& a, const Vector2D& b, const Vector2D& c, Dia::Core::RGBA d, Dia::Core::RGBA e) override { mOut.RequestDraw(a, b, c, Scale(d), Scale(e)); }
+    void RequestDrawText(const Vector2D& a, const char* b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawText(a, b, c, Scale(d)); }
+    void RequestDrawLine3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawLine3D(a, b, Scale(c)); }
+    void RequestDrawRay3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, Dia::Core::RGBA d) override { mOut.RequestDrawRay3D(a, b, c, Scale(d)); }
+    void RequestDrawBox3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, Dia::Core::RGBA c) override { mOut.RequestDrawBox3D(a, b, Scale(c)); }
+    void RequestDrawSphere3D(const Dia::Maths::Vector3D& a, float b, Dia::Core::RGBA c) override { mOut.RequestDrawSphere3D(a, b, Scale(c)); }
+    void RequestDrawArrow3D(const Dia::Maths::Vector3D& a, const Dia::Maths::Vector3D& b, float c, float d, Dia::Core::RGBA e) override { mOut.RequestDrawArrow3D(a, b, c, d, Scale(e)); }
     void RequestDrawCellField(const Dia::Core::CellFieldDrawRequest& r) override { sawRequest = true; mView.OnCellFieldRequest(mOut, r); }
     uint32_t DroppedCount() const override { return mOut.DroppedCount(); }
     const Vector2D& GetMousePixel() const override { return mOut.GetMousePixel(); }
 private:
+    Dia::Core::RGBA Scale(Dia::Core::RGBA c) const
+    {
+        if (mScale >= 1.0f) { return c; }
+        return Dia::Core::RGBA(c.R(), c.G(), c.B(), static_cast<unsigned char>(static_cast<float>(c.A()) * mScale + 0.5f));
+    }
     HexWorldView&         mView;
     Dia::Core::IDebugDraw& mOut;
+    float                 mScale = 1.0f;
 };
+
+void HexWorldView::ScaleOverlayAlpha(bool on)
+{
+    if (mActiveTap != nullptr) { mActiveTap->SetScale(on ? mOverlayAlpha : 1.0f); }
+}
 
 double HexWorldView::NowMs() const
 {
@@ -180,6 +195,43 @@ void HexWorldView::SetShadeStrength(float strength)
     const float lo = t.hasRange ? t.min : 0.0f;
     const float hi = t.hasRange ? t.max : 1.0f;
     mShadeStrength = std::min(std::max(v, lo), hi);
+}
+
+void HexWorldView::SetOverlayAlpha(float alpha)
+{
+    const HexWorldViewTweakable& t = mDeps.config.tweakables.overlayAlpha;
+    float v = (alpha == alpha) ? alpha : 1.0f;
+    const float lo = t.hasRange ? t.min : 0.0f;
+    const float hi = t.hasRange ? t.max : 1.0f;
+    mOverlayAlpha = std::min(std::max(v, lo), hi);
+}
+
+void HexWorldView::ListLooks(const std::function<void(const LookInfo&)>& fn) const
+{
+    const HexWorldViewTweakables& t = mDeps.config.tweakables;
+    const bool onShadeable = mTerrainShade;
+    const char* shadeNote = "";
+    if (mTerrainShade && mDomain && !mLayers.empty() && mDefaultLayer >= 0 && ActiveLayer()[0] != '\0' &&
+        mLayers[static_cast<size_t>(mDefaultLayer)].id == ActiveLayer())
+    {
+        shadeNote = "n/a: the active layer is the terrain";
+    }
+    fn(LookInfo{ "transition_ms",  "Week blend",          false, mTransitionMs,  t.transitionMs.hasRange,  t.transitionMs.min,  t.transitionMs.max,  true, "" });
+    fn(LookInfo{ "terrain_shade",  "Terrain under layer", true,  mTerrainShade ? 1.0f : 0.0f, false, 0.0f, 1.0f, true, shadeNote });
+    fn(LookInfo{ "shade_strength", "Terrain mix",         false, mShadeStrength, true, t.shadeStrength.hasRange ? t.shadeStrength.min : 0.0f,
+                 t.shadeStrength.hasRange ? t.shadeStrength.max : 1.0f, onShadeable, "" });
+    fn(LookInfo{ "overlay_alpha",  "Overlay alpha",       false, mOverlayAlpha,  t.overlayAlpha.hasRange,  t.overlayAlpha.min,  t.overlayAlpha.max,  true, "" });
+}
+
+bool HexWorldView::SetLook(const char* id, float value)
+{
+    if (id == nullptr) { return false; }
+    const std::string key(id);
+    if (key == "transition_ms")  { SetTransitionMs(value); return true; }
+    if (key == "terrain_shade")  { mTerrainShade = (value == value) && value >= 0.5f; return true; }
+    if (key == "shade_strength") { SetShadeStrength(value); return true; }
+    if (key == "overlay_alpha")  { SetOverlayAlpha(value); return true; }
+    return false;
 }
 
 void HexWorldView::CompleteTransition()
@@ -359,6 +411,7 @@ HexWorldView::HexWorldView(const Deps& deps)
     mTerrainShade = mDeps.config.terrainShade;
     if (mDeps.config.tweakables.transitionMs.present) { SetTransitionMs(mDeps.config.tweakables.transitionMs.value); }
     if (mDeps.config.tweakables.shadeStrength.present) { SetShadeStrength(mDeps.config.tweakables.shadeStrength.value); }
+    if (mDeps.config.tweakables.overlayAlpha.present) { SetOverlayAlpha(mDeps.config.tweakables.overlayAlpha.value); }
 
     // One detail provider per offering system that has at least one config layer; addresses stay stable (sized once).
     std::vector<uint32_t> seen;
@@ -917,7 +970,9 @@ void HexWorldView::Draw(Dia::Core::IDebugDraw& draw)
     CheckAvailability();
     mDrawn.clear();
     DrawTap tap(*this, draw);
+    mActiveTap = &tap;
     mDomain->Update(tap);
+    mActiveTap = nullptr;
     if (!tap.sawRequest) { ReleaseFade(); ReleaseShade(); } // nothing drawn this frame: hold no extra layers
     const uint32_t dropped = draw.DroppedCount();
     if (dropped > mMaxDropped) { mMaxDropped = dropped; }

@@ -169,7 +169,7 @@ bool WorldGenTestbedModule::TryBuildView(Cluiche::AppFlow::VisualDebuggerModule&
     if (CowDebugSectionsModule* sections = mDebugSections.Get())
     {
         if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
-            sections->SetViewerDomain(viewer);   // shared `viewer` section; cleared in TeardownView
+            sections->SetViewerDomain(viewer, mViewHost.get());   // shared `viewer` section; cleared in TeardownView
     }
     // The `viewer` section's body is the viewer domain's own state read from the domain map, so the domain is relayed to Main
     // and registered like any other card (the page hides its separate card while a card uses the section). Same attach /

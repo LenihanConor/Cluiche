@@ -151,3 +151,177 @@ describe("generic section dump", () => {
     expect(section().querySelector(".sx-kv")).not.toBeNull();
   });
 });
+
+// ---- HexWorld Viewer mockup v4 gaps: system level of the picker, not-ready greying, LOOK block -------------------------------
+// The section state (from CoW's ViewerSection) carries, next to {source}: systems [{name, ready, reason, layers[]}] and
+// looks [{id, label, kind, value, enabled, note, min?, max?}]. Commands go to the section key ("viewer"), not the viewer domain.
+const LOOKS = () => [
+  { id: "transition_ms", label: "Week blend", kind: "float", value: 600, enabled: true, note: "", min: 0, max: 1500 },
+  { id: "terrain_shade", label: "Terrain under layer", kind: "bool", value: 1, enabled: true, note: "" },
+  { id: "shade_strength", label: "Terrain mix", kind: "float", value: 0.35, enabled: true, note: "", min: 0, max: 1 },
+  { id: "overlay_alpha", label: "Overlay alpha", kind: "float", value: 0.85, enabled: true, note: "", min: 0.2, max: 1 },
+];
+const allIds = (): string[] => real().layers.map((l: any) => l.id);
+const oneSystem = () => [{ name: "World Generation", ready: true, reason: "", layers: allIds() }];
+const climateIds = (): string[] => real().groups.find((g: any) => g.name === "Climate").layers;
+const twoSystems = (ready = false) => [
+  { name: "World Generation", ready: true, reason: "", layers: allIds().filter((id) => !climateIds().includes(id)) },
+  { name: "Weather", ready, reason: ready ? "" : "weather spinning up", layers: climateIds() },
+];
+const withSection = (state: any) => {
+  push(real());
+  p.win.updateSections({ sections: [{ key: "viewer", name: "HexWorld Viewer", state: { source: "celllayers", ...state }, contributions: [] }], descriptors: [] });
+};
+const look = (id: string) => body().querySelector(`[data-role="look"] [data-look="${id}"]`) as HTMLElement;
+const slider = (id: string) => look(id).querySelector("input[type=range]") as HTMLInputElement;
+const sysHead = (name: string) => body().querySelector(`.layer-system[data-system="${name}"] .sys-head`) as HTMLElement;
+
+describe("viewer section LOOK block", () => {
+  it("renders the four looks with ranges taken from the state, none from the page", () => {
+    withSection({ looks: LOOKS() });
+    const labels = Array.from(body().querySelectorAll('[data-role="look"] [data-look] .look-label')).map((e) => e.textContent);
+    expect(labels).toEqual(["Week blend", "Terrain under layer", "Terrain mix", "Overlay alpha"]);
+    expect(slider("transition_ms").min).toBe("0");
+    expect(slider("transition_ms").max).toBe("1500");
+    expect(slider("transition_ms").value).toBe("600");
+    expect(slider("overlay_alpha").min).toBe("0.2");
+    expect(slider("overlay_alpha").max).toBe("1");
+    expect(look("terrain_shade").querySelector("input[type=range]")).toBeNull();
+  });
+
+  it("a different range in the state gives a different slider (no literal in the page)", () => {
+    const looks = LOOKS();
+    looks[0].max = 2200;
+    looks[0].min = 100;
+    withSection({ looks });
+    expect(slider("transition_ms").min).toBe("100");
+    expect(slider("transition_ms").max).toBe("2200");
+  });
+
+  it("moving a slider sends the look command to the viewer section with the new value", () => {
+    withSection({ looks: LOOKS() });
+    const r = slider("transition_ms");
+    r.value = "900";
+    r.dispatchEvent(new p.win.Event("input", { bubbles: true }));
+    r.dispatchEvent(new p.win.Event("change", { bubbles: true }));
+    expect(commands().pop()).toEqual(["command", "viewer", "look", JSON.stringify({ id: "transition_ms", value: 900 })]);
+  });
+
+  it("the Terrain under layer toggle sends a bool and shows which side is on", () => {
+    withSection({ looks: LOOKS() });
+    const on = look("terrain_shade").querySelector('[data-look-set="1"]') as HTMLElement;
+    const off = look("terrain_shade").querySelector('[data-look-set="0"]') as HTMLElement;
+    expect(on.classList.contains("on")).toBe(true);
+    expect(off.classList.contains("on")).toBe(false);
+    p.click(off);
+    expect(commands().pop()).toEqual(["command", "viewer", "look", JSON.stringify({ id: "terrain_shade", value: false })]);
+    p.click(on);
+    expect(commands().pop()).toEqual(["command", "viewer", "look", JSON.stringify({ id: "terrain_shade", value: true })]);
+  });
+
+  it("a disabled look cannot be changed and shows its note", () => {
+    const looks = LOOKS();
+    looks[2].enabled = false;
+    looks[1].note = "n/a: the active layer is the terrain";
+    withSection({ looks });
+    expect(slider("shade_strength").disabled).toBe(true);
+    expect(txt(look("terrain_shade"))).toContain("n/a: the active layer is the terrain");
+  });
+
+  it("follows the state in place: a new value moves the slider and readout without rebuilding the block", () => {
+    withSection({ looks: LOOKS() });
+    const block = body().querySelector('[data-role="look"]');
+    const looks = LOOKS();
+    looks[0].value = 0;
+    looks[3].value = 0.5;
+    p.win.updateSections({ sections: [{ key: "viewer", name: "HexWorld Viewer", state: { source: "celllayers", looks }, contributions: [] }], descriptors: [] });
+    expect(body().querySelector('[data-role="look"]')).toBe(block);
+    expect(slider("transition_ms").value).toBe("0");
+    expect(txt(look("transition_ms").querySelector(".look-val"))).toBe("snap");
+    expect(txt(look("overlay_alpha").querySelector(".look-val"))).toBe("0.50");
+  });
+
+  it("a look without a range shows its value but no slider", () => {
+    const looks = LOOKS();
+    delete (looks[0] as any).min;
+    delete (looks[0] as any).max;
+    withSection({ looks });
+    expect(look("transition_ms").querySelector("input[type=range]")).toBeNull();
+    expect(txt(look("transition_ms").querySelector(".look-val"))).toBe("600 ms");
+  });
+
+  it("without looks in the state there is no LOOK block", () => {
+    withSection({});
+    expect(body().querySelector('[data-role="look"]')).toBeNull();
+  });
+});
+
+describe("viewer section system level of the layer picker", () => {
+  it("one loaded system: one system head with its layer count and the groups under it", () => {
+    withSection({ systems: oneSystem() });
+    const heads = body().querySelectorAll(".sys-head");
+    expect(heads.length).toBe(1);
+    expect(txt(sysHead("World Generation"))).toContain("World Generation");
+    expect(txt(sysHead("World Generation"))).toContain(String(real().layers.length));
+    const sys = body().querySelector('.layer-system[data-system="World Generation"]') as HTMLElement;
+    for (const g of real().groups) expect(sys.querySelector(`.layer-group[data-group="${g.name}"]`), g.name).not.toBeNull();
+    expect(body().querySelectorAll(".layer-item[data-layer]").length).toBe(real().layers.length);
+  });
+
+  it("two systems: each system head owns only its own groups and layers", () => {
+    withSection({ systems: twoSystems(true) });
+    const wx = body().querySelector('.layer-system[data-system="Weather"]') as HTMLElement;
+    const wg = body().querySelector('.layer-system[data-system="World Generation"]') as HTMLElement;
+    expect(wx.querySelector('.layer-group[data-group="Climate"]')).not.toBeNull();
+    expect(wg.querySelector('.layer-group[data-group="Climate"]')).toBeNull();
+    expect(wx.querySelector('.layer-item[data-layer="worldgen.temperature"]')).not.toBeNull();
+    expect(wg.querySelector('.layer-item[data-layer="worldgen.relief"]')).not.toBeNull();
+    expect(body().querySelectorAll(".layer-item[data-layer]").length).toBe(real().layers.length);
+  });
+
+  it("a layer in no listed system still shows, after the systems", () => {
+    const systems = oneSystem();
+    systems[0].layers = systems[0].layers.filter((id: string) => id !== "worldgen.relief");
+    withSection({ systems });
+    expect(item("worldgen.relief")).not.toBeNull();
+    p.click(item("worldgen.relief"));
+    expect(commands().pop()).toEqual(["command", "celllayers", "base", JSON.stringify({ id: "worldgen.relief" })]);
+  });
+
+  it("without systems the picker stays the flat group list", () => {
+    withSection({});
+    expect(body().querySelector(".sys-head")).toBeNull();
+    expect(body().querySelector(".layer-group[data-group='Terrain']")).not.toBeNull();
+  });
+
+  it("selecting a layer under a system head still sends base to the viewer domain", () => {
+    withSection({ systems: oneSystem() });
+    p.click(item("worldgen.elevation"));
+    expect(commands().pop()).toEqual(["command", "celllayers", "base", JSON.stringify({ id: "worldgen.elevation" })]);
+  });
+});
+
+describe("viewer section not-ready systems", () => {
+  it("greys the layers of a not-ready system with the reason, and a click does nothing", () => {
+    withSection({ systems: twoSystems(false) });
+    expect(txt(sysHead("Weather"))).toContain("weather spinning up");
+    const row = item("worldgen.temperature");
+    expect(row.classList.contains("unavailable")).toBe(true);
+    expect(txt(row.querySelector(".layer-reason"))).toBe("weather spinning up");
+    const before = commands().length;
+    p.click(row);
+    expect(commands().length).toBe(before);
+    expect(item("worldgen.relief").classList.contains("unavailable")).toBe(false);
+  });
+
+  it("becomes selectable again in place when the system turns ready", () => {
+    withSection({ systems: twoSystems(false) });
+    const row = item("worldgen.temperature");
+    p.win.updateSections({ sections: [{ key: "viewer", name: "HexWorld Viewer", state: { source: "celllayers", systems: twoSystems(true) }, contributions: [] }], descriptors: [] });
+    expect(item("worldgen.temperature")).toBe(row);
+    expect(row.classList.contains("unavailable")).toBe(false);
+    expect(row.querySelector(".layer-reason")).toBeNull();
+    p.click(row);
+    expect(commands().pop()).toEqual(["command", "celllayers", "base", JSON.stringify({ id: "worldgen.temperature" })]);
+  });
+});

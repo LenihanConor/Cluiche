@@ -1,6 +1,11 @@
 {
   "sidecar": "cow.worldgen.layers",
   "terrain_shade": false,
+  "tweakables": {
+    "transition_ms":  { "value": 0,   "min": 0,   "max": 1500 },
+    "shade_strength": { "value": 0,   "min": 0,   "max": 1 },
+    "overlay_alpha":  { "value": 1,   "min": 0.2, "max": 1 }
+  },
   "fields": [
     { "id": "worldgen.relief", "key": "relief" },
     { "id": "worldgen.elevation", "key": "elevation" },
