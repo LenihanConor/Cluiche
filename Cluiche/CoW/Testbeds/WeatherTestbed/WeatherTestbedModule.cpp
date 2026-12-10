@@ -219,7 +219,9 @@ Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
             DIA_LOG_INFO(kLog, "WeatherTestbedModule: session hint selects bundle '%s' over '%s'", initial.c_str(),
                          mConfiguredBundle.c_str());
         }
-        LoadBundle(initial.c_str());
+        // A hint naming a bundle that cannot be loaded falls back to the configured one (AC 21), at request or poll time.
+        mHintFallbackId = (initial != mConfiguredBundle) ? mConfiguredBundle : std::string();
+        if (!LoadBundle(initial.c_str())) { FallBackFromHint(); }
     }
     else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no bundle loader, '%s' not requested", mConfiguredBundle.c_str()); }
     mCommandsPending = true;
@@ -281,6 +283,18 @@ void WeatherTestbedModule::FailBundle(const char* bundleId, const std::string& w
     mPendingLoaded = false;
     DIA_LOG_WARNING(kLog, "WeatherTestbedModule: bundle '%s' load failed (%s); keeping '%s'", bundleId, why.c_str(),
                     mBundleStatus.bundleId.c_str());
+}
+
+//-----------------------------------------------------------------------------
+// The session-hinted initial load failed: warn and request the configured bundle instead (once).
+void WeatherTestbedModule::FallBackFromHint()
+{
+    if (mHintFallbackId.empty()) { return; }
+    const std::string fallback = std::move(mHintFallbackId);
+    mHintFallbackId.clear();
+    DIA_LOG_WARNING(kLog, "WeatherTestbedModule: hinted bundle '%s' could not be loaded, falling back to '%s'", mRequestedId.c_str(),
+                    fallback.c_str());
+    LoadBundle(fallback.c_str());
 }
 
 //-----------------------------------------------------------------------------
@@ -458,13 +472,14 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
         switch (mLoader->Poll(mPendingBundle, error))
         {
         case WeatherTestbedLoadPoll::kPending: return;
-        case WeatherTestbedLoadPoll::kFailed: FailBundle(mRequestedId.c_str(), error); return;
+        case WeatherTestbedLoadPoll::kFailed: FailBundle(mRequestedId.c_str(), error); FallBackFromHint(); return;
         case WeatherTestbedLoadPoll::kLoaded: mPendingLoaded = true; break;
         }
     }
     if (!WeatherReady(mPendingBundle.revision)) { return; }
     DIA_TRACE_ZONE("WeatherTestbedModule::BundleReady", Dia::Observation::Trace::Category::kNone);
     mBundleStatus = mPendingBundle;
+    mHintFallbackId.clear();
     // The world changed: the selector cells are per world, so resolve them over the weather the new bundle just spun up.
     if (WeatherModule* weather = mWeatherRef.Get()) { ResolveSelectors(weather->GetStage()); }
     else { mSelectors.Clear(); mSelectorsLoaded = false; }
@@ -502,6 +517,7 @@ Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
     mOwnedSink.reset();
     // A second visit starts from a clean world state: no in-flight load blocking its request, no stale bundle or selectors.
     mBundleState = WeatherTestbedBundleState::kIdle;
+    mHintFallbackId.clear();
     mBundleStatus = WeatherTestbedBundleStatus();
     mPendingBundle = WeatherTestbedBundleStatus();
     mPendingLoaded = false;

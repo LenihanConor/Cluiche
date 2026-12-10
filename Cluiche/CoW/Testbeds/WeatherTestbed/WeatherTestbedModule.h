@@ -143,6 +143,7 @@ private:
     double NowMs() const;
     void ApplyWorldBundle(const char* json, const char* source);
     void FailBundle(const char* bundleId, const std::string& why);
+    void FallBackFromHint();
     void TryWireWeatherDebug();
     void TryRegisterCommands();
 
@@ -184,6 +185,7 @@ private:
     bool mPendingLoaded = false;
     std::string mConfiguredBundle = kDefaultBundleId;
     std::string mRequestedId;
+    std::string mHintFallbackId;   // set while a session-hinted initial load is pending: the configured bundle to fall back to
     double mRequestedAtMs = 0.0;
     double mWorldReadyMs = -1.0;
     std::string mBundleError;
