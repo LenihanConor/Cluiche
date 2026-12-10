@@ -325,6 +325,7 @@
     <ClInclude Include="World\Weather\Debug\WeatherWindHexOverlay.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedWorldStep.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WorldStepModuleAdapter.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedCommandSink.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

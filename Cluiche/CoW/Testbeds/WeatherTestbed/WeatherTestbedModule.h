@@ -18,6 +18,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <Testbeds/WeatherTestbed/IWeatherTestbedBundleLoader.h>
 #include <Testbeds/WeatherTestbed/IWeatherTestbedWorldStep.h>
+#include <Testbeds/WeatherTestbed/IWeatherTestbedCommandSink.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedCardModel.h>   // WeatherTestbedStepMode
 #include <Testbeds/WeatherTestbed/WorldStepModuleAdapter.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
@@ -63,6 +64,15 @@ public:
     const char* StepLabel() const;
     // Borrowed. With none set, DoStart wires the real WorldStepModuleAdapter over mWorldStepRef; tests set a fake.
     void SetWorldStep(IWeatherTestbedWorldStep* worldStep) { mWorldStep = worldStep; }
+
+    // ---- Step one week (plan row 11, ACs 12, 13). SimPU only. ----
+    // Refused (false, nothing posted, reason in `outReason`) until the bundle is Ready (the weather-ready check is part of
+    // Ready), or with no command sink. Otherwise posts WeatherTestbedCardModel::StepOneWeekCommands for the current mode
+    // through the sink: Sync = world step kick then GameSpeed pause; Deferred = GameSpeed step 7 days. Speed and pause go only
+    // through GameSpeed commands. A sink failure stops the hand-off and returns its error. Changes no other state.
+    bool StepOneWeek(std::string* outReason = nullptr);
+    // Borrowed. With none set, DoStart wires the real sink (sim-hosted command registry); tests set a fake.
+    void SetCommandSink(IWeatherTestbedCommandSink* sink) { mSink = sink; }
 
     // ---- Launch (plan row 34, ACs 2 and 21). ----
     // `world_bundle` comes from the module config (stage default) and is overridden by a launch preset's module override.
@@ -116,6 +126,8 @@ private:
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
     IWeatherTestbedWorldStep* mWorldStep = nullptr;
+    IWeatherTestbedCommandSink* mSink = nullptr;
+    std::unique_ptr<IWeatherTestbedCommandSink> mOwnedSink;
     std::unique_ptr<WorldStepModuleAdapter> mOwnedWorldStep;
     std::string mStepModeError;
     std::function<bool(uint32_t)> mWeatherReady;

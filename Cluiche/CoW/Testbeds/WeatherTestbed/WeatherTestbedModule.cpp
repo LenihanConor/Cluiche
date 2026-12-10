@@ -4,6 +4,7 @@
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaObservation/Log/DiaLog.h>
 
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <chrono>
 
@@ -11,7 +12,36 @@ namespace CoW {
 
 const Dia::Core::StringCRC WeatherTestbedModule::kTypeId("WeatherTestbedModule");
 
-namespace { constexpr const char* kLog = "WeatherTestbed"; }
+namespace
+{
+constexpr const char* kLog = "WeatherTestbed";
+
+// The real sink: sim commands run by name; a debug-domain command goes through the sim-hosted "debug.panel_command"
+// ({domain, cmd, args}), the same route the panel uses.
+class ApiCommandSink : public IWeatherTestbedCommandSink
+{
+public:
+    bool Post(const WeatherTestbedCardCommand& command, std::string* outError) override
+    {
+        Json::Value result;
+        if (command.target == WeatherTestbedCardCommand::Target::kDomainCommand)
+        {
+            Json::Value wrapped(Json::objectValue);
+            wrapped["domain"] = command.domain;
+            wrapped["cmd"] = command.name;
+            wrapped["args"] = command.args.isObject() ? command.args : Json::Value(Json::objectValue);
+            result = Dia::API::ExecuteCommandJson(Dia::Core::StringCRC("debug.panel_command"), wrapped);
+        }
+        else
+        {
+            result = Dia::API::ExecuteCommandJson(Dia::Core::StringCRC(command.name.c_str()), command.args);
+        }
+        if (result.isObject() && result.get("success", false).asBool()) { return true; }
+        if (outError != nullptr) { *outError = result.isObject() ? result.get("error", "command failed").asString() : "command failed"; }
+        return false;
+    }
+};
+}
 
 //-----------------------------------------------------------------------------
 WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceId)
@@ -57,8 +87,41 @@ bool WeatherTestbedModule::SetStepMode(WeatherTestbedStepMode mode, std::string*
 }
 
 //-----------------------------------------------------------------------------
+bool WeatherTestbedModule::StepOneWeek(std::string* outReason)
+{
+    auto refuse = [&](const char* why)
+    {
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: step one week refused: %s", why);
+        if (outReason != nullptr) { *outReason = why; }
+        return false;
+    };
+    if (mBundleState != WeatherTestbedBundleState::kReady) { return refuse("the world is not ready yet"); }
+    if (mSink == nullptr) { return refuse("no command sink available"); }
+
+    const WeatherTestbedStepMode mode = GetStepMode();
+    const std::vector<WeatherTestbedCardCommand> commands = WeatherTestbedCardModel::StepOneWeekCommands(mode);
+    for (const WeatherTestbedCardCommand& command : commands)
+    {
+        std::string error;
+        if (!mSink->Post(command, &error))
+        {
+            DIA_LOG_WARNING(kLog, "WeatherTestbedModule: step one week: '%s' failed: %s", command.name.c_str(), error.c_str());
+            if (outReason != nullptr) { *outReason = error; }
+            return false;
+        }
+    }
+    DIA_LOG_INFO(kLog, "WeatherTestbedModule: stepped one week (%s)", mode == WeatherTestbedStepMode::kDeferred ? "Deferred" : "Sync");
+    return true;
+}
+
+//-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
 {
+    if (mSink == nullptr)
+    {
+        mOwnedSink.reset(new ApiCommandSink());
+        mSink = mOwnedSink.get();
+    }
     if (mLoader == nullptr)
     {
         // Real path: the adapter reaches the bundle module's API and session hint through the ModuleRef on each call.

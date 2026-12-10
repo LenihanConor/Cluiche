@@ -984,5 +984,8 @@
     <ClInclude Include="Testbeds\WeatherTestbed\WorldStepModuleAdapter.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedCommandSink.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
