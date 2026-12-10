@@ -47,6 +47,13 @@ DebugSections::CowDebugSectionSet::Owners CowDebugSectionsModule::BuildOwners()
     if (WeatherTestbedModule* testbed = mTestbedRef.Get())
     {
         owners.worldAugment = WeatherTestbedCard::MakeWorldAugment(*testbed);
+        // The card reads the stats struct the module builds on this PU and posts through the command sink; no other module access.
+        owners.testbedStats = [testbed]() { return testbed->BuildCardStats(); };
+        owners.testbedPost = [testbed](const WeatherTestbedCardCommand& c, std::string* err) {
+            IWeatherTestbedCommandSink* sink = testbed->CommandSink();
+            if (sink == nullptr) { if (err) { *err = "no command sink"; } return false; }
+            return sink->Post(c, err);
+        };
     }
     return owners;
 }

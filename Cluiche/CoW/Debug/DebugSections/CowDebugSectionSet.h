@@ -10,6 +10,7 @@
 #include "Debug/DebugSections/StepBudget.h"
 #include "Debug/DebugSections/WorldSection.h"
 #include "Debug/DebugSections/WorldGenTimingContributor.h"
+#include "Testbeds/WeatherTestbed/WeatherTestbedCardModel.h"
 
 #include <functional>
 #include <memory>
@@ -55,6 +56,9 @@ public:
         WorldLaunchProvider launch;
         // Optional stage overlay on the world rows (WeatherTestbed bundle status + baseline note); empty = none.
         WorldDataAugment worldAugment;
+        // Optional WeatherTestbed card (plan row 18): stats source and command poster; both empty = no card section.
+        std::function<WeatherTestbedCardStats()> testbedStats;
+        std::function<bool(const WeatherTestbedCardCommand&, std::string*)> testbedPost;
         // Optional sidecar text for the per-size step budget; empty = read the shipped file through its catalogue alias.
         std::string stepBudgetSidecarText;
     };

@@ -85,6 +85,8 @@ public:
     bool StepOneWeek(std::string* outReason = nullptr);
     // Borrowed. With none set, DoStart wires the real sink (sim-hosted command registry); tests set a fake.
     void SetCommandSink(IWeatherTestbedCommandSink* sink) { mSink = sink; }
+    // The sink in use (null before DoStart wires the real one). The card section posts its control commands through it (row 18).
+    IWeatherTestbedCommandSink* CommandSink() const { return mSink; }
 
     // ---- Launch (plan row 34, ACs 2 and 21). ----
     // `world_bundle` comes from the module config (stage default) and is overridden by a launch preset's module override.

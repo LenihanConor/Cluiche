@@ -7,6 +7,7 @@
 #include "Debug/DebugSections/ClockSection.h"
 #include "Debug/DebugSections/ViewerSection.h"
 #include "Debug/DebugSections/WorldSection.h"
+#include "Testbeds/WeatherTestbed/WeatherTestbedCardSection.h"
 #include "Game/GameSpeed/GameSpeedControllerModule.h"
 #include "World/AssetBundle/HexWorldAssetBundleModule.h"
 #include "World/Weather/WeatherModule.h"
@@ -163,6 +164,10 @@ bool CowDebugSectionSet::Add(std::unique_ptr<Dia::VisualDebugger::ISection> sect
 
 void CowDebugSectionSet::AddSections(const Owners& owners)
 {
+    if (owners.testbedStats)
+    {
+        Add(std::make_unique<WeatherTestbedCardSection>(owners.testbedStats, owners.testbedPost));
+    }
     if (owners.gameSpeed)
     {
         GameSpeedControllerModule* gs = owners.gameSpeed;
