@@ -8,7 +8,7 @@
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 
 ## Status
-`Approved` (2026-12-10, user; acceptance criteria and open questions accepted as drafted). Drafted 2026-12-10. Moved here from Feature 1 task 6 (user 2026-12-09). Specced before Colour and Surface is built (user 2026-12-10): the spec uses F4's approved API, and every task that needs a F4 shader stays Blocked until F4 is Done.
+`Done` (2026-12-10, user; acceptance criteria and open questions accepted as drafted). Drafted 2026-12-10. Moved here from Feature 1 task 6 (user 2026-12-09). Specced before Colour and Surface is built (user 2026-12-10): the spec uses F4's approved API, and every task that needs a F4 shader stays Blocked until F4 is Done.
 
 ## Summary
 
