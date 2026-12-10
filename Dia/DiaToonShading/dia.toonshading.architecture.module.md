@@ -42,6 +42,7 @@ public_api:
     - Dia/DiaToonShading/OverlayParams.h
     - Dia/DiaToonShading/BandGradeParams.h
     - Dia/DiaToonShading/GradePresetsParams.h
+    - Dia/DiaToonShading/GrainParams.h
     - Dia/DiaToonShading/HatchParams.h
     - Shaders/toon/common.sh
     - Shaders/toon/params.sh
@@ -51,6 +52,7 @@ public_api:
     - Shaders/toon/marks.sh
     - Shaders/toon/overlay.sh
     - Shaders/toon/grade.sh
+    - Shaders/toon/grain.sh
     - Shaders/toon/hatch.sh
     - Dia/DiaToonShading/LineParams.h
     - Shaders/toon/lines.sh

@@ -47,6 +47,8 @@
     <ClInclude Include="BandGradeParams.h" />
     <ClInclude Include="GradePresetsParams.h" />
     <ClInclude Include="Testing\GradeReference.h" />
+    <ClInclude Include="GrainParams.h" />
+    <ClInclude Include="Testing\GrainReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />
