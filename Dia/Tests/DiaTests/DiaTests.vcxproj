@@ -1210,6 +1210,7 @@
     <ClCompile Include="DiaToonShading\TestToonInkLinesGoldens.cpp" />
     <ClCompile Include="DiaToonShading\TestToonLight.cpp" />
     <ClCompile Include="DiaToonShading\TestToonHatch.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonLightHatchGoldens.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
