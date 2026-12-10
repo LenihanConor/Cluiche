@@ -9,7 +9,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/shaders.js` (`GROUND_FS` palette, marks, snow, wet, scar, condition grade, season grade, grain)
 
 ## Status
-`Approved` (2026-11-24, user, after spec review; cross-fade weights used as given). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.1, 1.6, 1.7, 1.10–1.14. Which world states use these techniques (snow, wet, burn, condition, season) moved to the DraoiHexWorldRender3D Hex Terrain Material. The GDD numbers (season tints, condition bands) moved to CoW Map Visual Data.
+`Done` (2026-11-24, user, after spec review; cross-fade weights used as given). Drafted 2026-11-23. Generic half of the former Style Shader Library goals 1.1, 1.6, 1.7, 1.10–1.14. Which world states use these techniques (snow, wet, burn, condition, season) moved to the DraoiHexWorldRender3D Hex Terrain Material. The GDD numbers (season tints, condition bands) moved to CoW Map Visual Data.
 
 ## Summary
 
