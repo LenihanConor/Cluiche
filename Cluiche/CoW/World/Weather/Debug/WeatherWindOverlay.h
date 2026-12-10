@@ -65,6 +65,11 @@ public:
     bool Register(Dia::CellLayers::CellLayerRegistry& registry, const Dia::Graphics::CellGridDesc* grid,
                   const Weather::WindOverlayConfig& config);
     void Unregister();
+    // Provides the grid and config without a CellLayerRegistry (the shared Draoi view hosts the overlay through
+    // WeatherWindHexOverlay instead). Starts a new world exactly like Register does; Register calls this. `grid` must outlive use.
+    void Bind(const Dia::Graphics::CellGridDesc* grid, const Weather::WindOverlayConfig& config);
+    // True when the bound grid has cell centres and its cell count matches the source (and is non-zero): Draw can produce arrows.
+    bool HasUsableGrid() const;
     bool IsRegistered() const { return mRegistry != nullptr; }
 
     // The weather debug card's toggle (default on). Disabled: Draw returns before touching the plan or the draw sink.
@@ -88,6 +93,8 @@ public:
 
     // Overlay id as a StringCRC (the registered id).
     static Dia::Core::StringCRC OverlayId();
+    // The same id as text (World::LayerId(kWeather, "wind")), valid for the process lifetime.
+    static const char* OverlayIdText();
 
 private:
     void TryResolveRamp();

@@ -457,6 +457,9 @@
     <ClCompile Include="World\Weather\Debug\WeatherFieldOffer.cpp">
       <Filter>World\Weather\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherWindHexOverlay.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -970,6 +973,9 @@
       <Filter>Debug\DebugSections</Filter>
     </ClInclude>
     <ClInclude Include="World\Weather\Debug\WeatherFieldOffer.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherWindHexOverlay.h">
       <Filter>World\Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>

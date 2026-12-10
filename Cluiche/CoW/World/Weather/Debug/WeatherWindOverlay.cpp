@@ -57,20 +57,22 @@ WeatherWindOverlay::~WeatherWindOverlay()
     Unregister();
 }
 
+const char* WeatherWindOverlay::OverlayIdText()
+{
+    static const World::Name sId = World::LayerId(World::kWeather, kOverlayName);
+    return sId.c_str();
+}
+
 Dia::Core::StringCRC WeatherWindOverlay::OverlayId()
 {
-    return Dia::Core::StringCRC(World::LayerId(World::kWeather, kOverlayName).c_str());
+    return Dia::Core::StringCRC(OverlayIdText());
 }
 
 bool WeatherWindOverlay::Register(Dia::CellLayers::CellLayerRegistry& registry, const Dia::Graphics::CellGridDesc* grid,
                                   const Weather::WindOverlayConfig& config)
 {
     Unregister();
-    mGrid = grid;
-    mConfig = config;
-    mPlan.reset();   // built lazily at the first draw with cells (the grid may not be filled in yet)
-    mPlanFresh = false;
-    mTruncationLogged = false;
+    Bind(grid, config);
 
     Dia::CellLayers::CellOverlayDesc d;
     d.id = OverlayId();
@@ -87,6 +89,22 @@ bool WeatherWindOverlay::Register(Dia::CellLayers::CellLayerRegistry& registry, 
     }
     mRegistry = &registry;
     return true;
+}
+
+void WeatherWindOverlay::Bind(const Dia::Graphics::CellGridDesc* grid, const Weather::WindOverlayConfig& config)
+{
+    mGrid = grid;
+    mConfig = config;
+    mPlan.reset();   // built lazily at the first draw with cells (the grid may not be filled in yet)
+    mPlanFresh = false;
+    mTruncationLogged = false;
+}
+
+bool WeatherWindOverlay::HasUsableGrid() const
+{
+    if (mGrid == nullptr || mGrid->centresXY == nullptr) { return false; }
+    const uint32_t cells = static_cast<uint32_t>(mGrid->width) * static_cast<uint32_t>(mGrid->height);
+    return cells != 0 && mSource.CellCount() == cells;
 }
 
 void WeatherWindOverlay::Unregister()

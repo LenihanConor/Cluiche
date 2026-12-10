@@ -1044,6 +1044,12 @@
     <ClCompile Include="..\World\Weather\Debug\WeatherFieldOffer.cpp">
       <Filter>CoW\World\Weather\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherWindHexOverlay.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Weather\Debug\WeatherWindHexOverlay.cpp">
+      <Filter>CoW\World\Weather\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
@@ -1222,6 +1228,9 @@
       <Filter>CoW\Testbeds\WeatherTestbed</Filter>
     </ClInclude>
     <ClInclude Include="..\World\Weather\Debug\WeatherFieldOffer.h">
+      <Filter>CoW\World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\Weather\Debug\WeatherWindHexOverlay.h">
       <Filter>CoW\World\Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
