@@ -250,6 +250,115 @@ TEST(ToonHatch, ShadeDrivenCoverageCrossesTheThresholdToo)   // AC 6
 
 namespace
 {
+    // Mean absolute ink difference between two pixel scales over a patch (no-pop measure).
+    float MeanInkDiff(float coverage, float psA, float psB, const HatchParams& p, int n = 64)
+    {
+        double sum = 0.0;
+        for (int y = 0; y < n; ++y)
+        {
+            for (int x = 0; x < n; ++x)
+            {
+                const float fx = x + 0.5f, fy = y + 0.5f;
+                const float a = ToonHatch({ fx * psA, fy * psA }, coverage, 0.5f, psA, p);
+                const float b = ToonHatch({ fx * psB, fy * psB }, coverage, 0.5f, psB, p);
+                sum += std::fabs(a - b);
+            }
+        }
+        return static_cast<float>(sum / (n * n));
+    }
+}
+
+TEST(ToonHatchZoom, DominantSpacingStaysInPixelRangeAcrossAZoomSweep)   // AC 5
+{
+    for (float spacingMin : { 6.0f, 8.0f })
+    {
+        HatchParams p = Make(45.0f, 0.5f, spacingMin);
+        const float lo = p.spacingMinPx;
+        const float hi = std::max(p.spacingMaxPx, 2.0f * lo);
+        for (int i = 0; i <= 8 * 64; ++i)   // 8 octaves, 64 samples per octave
+        {
+            const float ps = std::exp2(-3.0f + static_cast<float>(i) / 64.0f);
+            const ToonHatchLod l = ToonHatchLodAt(ps, p);
+            const float dominantPx = l.weightB >= 0.5f ? l.pxB : l.pxA;
+            EXPECT_GE(dominantPx, lo * 0.999f) << "ps " << ps;
+            EXPECT_LE(dominantPx, hi * 1.001f) << "ps " << ps;
+            // Layers that carry weight stay within the cross-fade margin of the range.
+            const float margin = std::exp2(l.fadeOctaves * 0.5f) * 1.001f;
+            if (l.weightB < 1.0f) EXPECT_GE(l.pxA, lo / margin) << "ps " << ps;
+            if (l.weightB > 0.0f) EXPECT_LE(l.pxB, hi * margin) << "ps " << ps;
+            if (l.weightB < 1.0f) EXPECT_LE(l.pxA, hi * margin) << "ps " << ps;
+            EXPECT_NEAR(l.pxA * ps, l.worldA, l.worldA * 1e-4f) << "ps " << ps;
+            EXPECT_NEAR(l.pxB, 2.0f * l.pxA, 1e-3f) << "ps " << ps;
+        }
+    }
+}
+
+TEST(ToonHatchZoom, WorldSpacingStepsInPowersOfTwoAndHalvesWhenZoomingIn)   // AC 5
+{
+    const HatchParams p = Make(45.0f, 0.5f, 8.0f);
+    // Within a small zoom change the world spacing of the layers does not move (LOD steps, not a continuous scale).
+    const ToonHatchLod a = ToonHatchLodAt(1.01f, p);
+    const ToonHatchLod b = ToonHatchLodAt(1.03f, p);
+    EXPECT_FLOAT_EQ(a.worldA, b.worldA);
+    EXPECT_FLOAT_EQ(a.worldB, b.worldB);
+    // Doubling the pixel scale (zoom out) doubles the layer world spacing and keeps the pixel spacing.
+    const ToonHatchLod c = ToonHatchLodAt(2.02f, p);
+    EXPECT_NEAR(c.worldA, 2.0f * a.worldA, 1e-4f * c.worldA);
+    EXPECT_NEAR(c.pxA, a.pxA * (2.0f * 1.01f / 2.02f), 1e-3f);
+    // Layer B is always the next octave up.
+    EXPECT_NEAR(a.worldB, 2.0f * a.worldA, 1e-4f * a.worldB);
+    // Halving the pixel scale (zoom in) halves the spacing.
+    const ToonHatchLod d = ToonHatchLodAt(0.505f, p);
+    EXPECT_NEAR(d.worldA, 0.5f * a.worldA, 1e-4f * a.worldA);
+}
+
+TEST(ToonHatchZoom, BlendWeightIsContinuousAndHandsOverExactlyAtLodSteps)   // AC 5
+{
+    const HatchParams p = Make(45.0f, 0.5f, 8.0f);
+    ToonHatchLod prev = ToonHatchLodAt(std::exp2(-3.0f), p);
+    for (int i = 1; i <= 8 * 256; ++i)
+    {
+        const float ps = std::exp2(-3.0f + static_cast<float>(i) / 256.0f);
+        const ToonHatchLod cur = ToonHatchLodAt(ps, p);
+        // Effective (blended) spacing in world units, log scale, must move smoothly.
+        auto eff = [](const ToonHatchLod& l) { return (1.0f - l.weightB) * std::log2(l.worldA) + l.weightB * std::log2(l.worldB); };
+        EXPECT_NEAR(eff(cur), eff(prev), 0.05f) << "ps " << ps;
+        EXPECT_GE(cur.weightB, 0.0f);
+        EXPECT_LE(cur.weightB, 1.0f);
+        prev = cur;
+    }
+}
+
+TEST(ToonHatchZoom, CoverageStaysOnTargetAcrossAZoomSweepIncludingLodTransitions)   // AC 5
+{
+    const HatchParams p = Make(45.0f, 0.5f, 6.0f);
+    for (float target : { 0.15f, 0.40f, 0.80f })
+    {
+        float prev = -1.0f;
+        for (int i = 0; i <= 3 * 16; ++i)   // 3 octaves, 16 samples per octave
+        {
+            const float ps = std::exp2(-1.0f + static_cast<float>(i) / 16.0f);
+            const float m = MeasureHatchCoverage(target, 0.5f, ps, p, 128, 128);
+            EXPECT_NEAR(m, target, 0.05f) << "target " << target << " ps " << ps;
+            if (prev >= 0.0f) EXPECT_NEAR(m, prev, 0.035f) << "target " << target << " ps " << ps;   // no pop
+            prev = m;
+        }
+    }
+}
+
+TEST(ToonHatchZoom, InkImageHasNoPopAcrossLodSteps)   // AC 5
+{
+    const HatchParams p = Make(45.0f, 0.5f, 8.0f);
+    for (float step : { 0.5f, 1.0f, 2.0f, 4.0f })
+    {
+        // Straddling a power-of-two pixel scale (where the dominant layer hands over) the picture hardly changes.
+        const float diff = MeanInkDiff(0.4f, step * 0.999f, step * 1.001f, p);
+        EXPECT_LT(diff, 0.03f) << "step " << step;
+    }
+}
+
+namespace
+{
     struct HatchFixture
     {
         ToonParamBlock<HatchParams> block;

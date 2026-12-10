@@ -33,12 +33,36 @@ namespace Dia::ToonShading::Reference
         return ToonHatchClamp(w * spacingPx * 0.5f - distPx + 0.5f, 0.0f, 1.0f);
     }
 
-    inline float ToonHatch(ToonVec2 uv, float coverage, float shade, float pixelScale, const HatchParams& p)
+    // The two stroke layers blended at a pixel scale. Spacing steps in powers of two of world units (doubling as the view
+    // zooms out, halving as it zooms in) so the pixel spacing stays in [spacingMinPx, max(spacingMaxPx, 2 x spacingMinPx)];
+    // the layer pair (A, B = 2 x A) is cross-faded over fadeOctaves before each step so nothing pops. A and B each hold the
+    // target coverage, so the blend does too. The fade window is half the log2 of the allowed pixel range.
+    struct ToonHatchLod
     {
-        const float target = ToonHatchClamp(coverage + p.shadeGain * (0.5f - shade), 0.0f, 1.0f);
+        float worldA, pxA;   // layer A: spacing in world units and pixels
+        float worldB, pxB;   // layer B (twice A's spacing)
+        float weightB;       // blend weight of B (A gets 1 - weightB)
+        float fadeOctaves;   // width of the cross-fade window in octaves
+    };
+
+    inline ToonHatchLod ToonHatchLodAt(float pixelScale, const HatchParams& p)
+    {
         const float ps = std::max(pixelScale, 1e-6f);
-        const float spacingPx = std::max(p.spacingMinPx, 1.0f);
-        const float spacingWorld = spacingPx * ps;
+        const float lo = std::max(p.spacingMinPx, 1.0f);
+        const float hi = std::max(p.spacingMaxPx, 2.0f * lo);
+        const float h = ToonHatchClamp(0.5f * std::log2(hi / lo), 1e-3f, 1.0f);
+        const float s = std::log2(ps);
+        const float k = std::ceil(s);
+        const float d = k - s;
+        const float t = ToonHatchClamp(1.0f - d / h, 0.0f, 1.0f);
+        const float worldA = lo * std::exp2(-0.5f * h) * std::exp2(k);
+        const float pxA = worldA / ps;
+        return { worldA, pxA, worldA * 2.0f, pxA * 2.0f, t * t * (3.0f - 2.0f * t), h };
+    }
+
+    // Ink of one stroke layer (primary + cross) holding the target coverage at the given spacing.
+    inline float ToonHatchLayer(ToonVec2 uv, float target, float spacingWorld, float spacingPx, const HatchParams& p)
+    {
         const float thr = ToonHatchClamp(p.crossHatchThreshold, 0.0f, 0.999f);
         float primary = target;
         float crossCov = 0.0f;
@@ -51,6 +75,16 @@ namespace Dia::ToonShading::Reference
         if (crossCov <= 0.0f) return ink1;
         const float ink2 = ToonHatchStrokes(uv, p.strokeAngle + p.crossAngleOffset, crossCov, spacingWorld, spacingPx, p.noiseAmount, 57.3f);
         return 1.0f - (1.0f - ink1) * (1.0f - ink2);
+    }
+
+    inline float ToonHatch(ToonVec2 uv, float coverage, float shade, float pixelScale, const HatchParams& p)
+    {
+        const float target = ToonHatchClamp(coverage + p.shadeGain * (0.5f - shade), 0.0f, 1.0f);
+        const ToonHatchLod lod = ToonHatchLodAt(pixelScale, p);
+        const float inkA = ToonHatchLayer(uv, target, lod.worldA, lod.pxA, p);
+        if (lod.weightB <= 0.0f) return inkA;
+        const float inkB = ToonHatchLayer(uv, target, lod.worldB, lod.pxB, p);
+        return inkA + (inkB - inkA) * lod.weightB;
     }
 
     // Mean ink over a flat width x height pixel patch (pixel centres, world uv = pixel * pixelScale). The ink is the
