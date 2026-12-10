@@ -1038,6 +1038,12 @@
     <ClCompile Include="..\Debug\DebugSections\StepBudget.cpp">
       <Filter>CoW\Debug\DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherFieldOffer.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Weather\Debug\WeatherFieldOffer.cpp">
+      <Filter>CoW\World\Weather\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
@@ -1214,6 +1220,9 @@
     </ClInclude>
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.h">
       <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\Weather\Debug\WeatherFieldOffer.h">
+      <Filter>CoW\World\Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

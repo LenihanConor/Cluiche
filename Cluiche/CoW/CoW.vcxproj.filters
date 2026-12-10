@@ -454,6 +454,9 @@
     <ClCompile Include="Debug\DebugSections\StepBudget.cpp">
       <Filter>Debug\DebugSections</Filter>
     </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherFieldOffer.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -965,6 +968,9 @@
     </ClInclude>
     <ClInclude Include="Debug\DebugSections\StepBudget.h">
       <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherFieldOffer.h">
+      <Filter>World\Weather\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

@@ -207,6 +207,7 @@
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCard.h" />
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.h" />
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherFieldOffer.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -586,6 +587,8 @@
     <ClCompile Include="Weather\TestWeatherTestbedSelectors.cpp" />
     <ClCompile Include="DebugSections\TestStepBudget.cpp" />
     <ClCompile Include="..\Debug\DebugSections\StepBudget.cpp" />
+    <ClCompile Include="Weather\TestWeatherFieldOffer.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherFieldOffer.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

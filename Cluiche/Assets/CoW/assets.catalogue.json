@@ -398,6 +398,19 @@
         },
         {
             "content_hash": 0,
+            "id": "json.weather_view",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/weather_view.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.worldgen_view",
             "references": [],
             "scope": "global",

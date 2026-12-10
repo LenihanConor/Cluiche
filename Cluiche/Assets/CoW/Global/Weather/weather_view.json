@@ -1,0 +1,21 @@
+{
+  "sidecar": "cow.weather.layers",
+  "terrain_shade": true,
+  "tweakables": {
+    "transition_ms":  { "value": 0,    "min": 0,   "max": 1500 },
+    "shade_strength": { "value": 0.35, "min": 0,   "max": 1 },
+    "overlay_alpha":  { "value": 1,    "min": 0.2, "max": 1 }
+  },
+  "fields": [
+    { "id": "weather.moisture", "key": "moisture" },
+    { "id": "weather.precipitation", "key": "precipitation" },
+    { "id": "weather.temperature", "key": "temperature" },
+    { "id": "weather.pressure", "key": "pressure" },
+    { "id": "weather.cloud_cover", "key": "cloud_cover" },
+    { "id": "weather.snow_pack", "key": "snow_pack" },
+    { "id": "weather.water_to_ground", "key": "water_to_ground" },
+    { "id": "weather.climate_offset", "key": "climate_offset" },
+    { "id": "weather.wind_east", "key": "wind_east" },
+    { "id": "weather.wind_north", "key": "wind_north" }
+  ]
+}
