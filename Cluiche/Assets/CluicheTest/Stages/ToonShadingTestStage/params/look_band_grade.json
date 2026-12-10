@@ -5,9 +5,9 @@
   "bandGrade.threshold1": 0.4,
   "bandGrade.threshold2": 0.55,
   "bandGrade.threshold3": 0.7,
-  "bandGrade.sat0": -0.5,
+  "bandGrade.sat0": -0.1,
   "bandGrade.sat1": 0.0,
-  "bandGrade.sat2": 0.35,
-  "bandGrade.sat3": 0.7,
+  "bandGrade.sat2": 0.1,
+  "bandGrade.sat3": 0.15,
   "bandGrade.width": 0.08
 }

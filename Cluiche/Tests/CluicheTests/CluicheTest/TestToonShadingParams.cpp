@@ -60,7 +60,7 @@ namespace
         t.palette = StageText("palette_params.schema.json");
         t.bandGrade = StageText("band_grade_params.schema.json");
         t.grain = StageText("grain_params.schema.json");
-        for (const char* g : { "palette", "band_grade", "grain" })
+        for (const char* g : { "light", "palette", "band_grade", "grain" })
             t.lookPacks.emplace_back(g, StageText((std::string("look_") + g + ".json").c_str()));
         return t;
     }
@@ -135,6 +135,7 @@ TEST(ToonShadingParams, StageStructDefaultsMatchItsSidecar)
     EXPECT_FLOAT_EQ(s.hatchSlopeGain, d.hatchSlopeGain);
     EXPECT_FLOAT_EQ(s.hatchPixelScale, d.hatchPixelScale);
     EXPECT_FLOAT_EQ(s.hatchStrength, d.hatchStrength);
+    EXPECT_FLOAT_EQ(s.hatchThreshold, d.hatchThreshold);
     EXPECT_FLOAT_EQ(s.inkWeight, d.inkWeight);
     EXPECT_FLOAT_EQ(s.inkR, d.inkR);
     EXPECT_FLOAT_EQ(s.inkG, d.inkG);
@@ -162,14 +163,15 @@ TEST(ToonShadingParams, LookPackOverridesTheLibraryDefaultsAndBecomesTheBaseline
 {
     Fixture f;
     ASSERT_TRUE(f.ok) << f.error;
-    EXPECT_FLOAT_EQ(f.Get("palette.noiseScale"), 3.0f);
+    EXPECT_FLOAT_EQ(f.Get("palette.noiseScale"), 1.6f);
     EXPECT_FLOAT_EQ(f.Get("palette.secondaryThreshold"), 0.5f);
-    EXPECT_FLOAT_EQ(f.Get("bandGrade.sat0"), -0.5f);
-    EXPECT_FLOAT_EQ(f.Get("grain.strength"), 0.12f);
+    EXPECT_FLOAT_EQ(f.Get("bandGrade.sat0"), -0.1f);
+    EXPECT_FLOAT_EQ(f.Get("grain.strength"), 0.06f);
+    EXPECT_FLOAT_EQ(f.Get("light.banding"), 0.6f);     // light look pack
     EXPECT_FLOAT_EQ(f.Get("light.bandCount"), 3.0f);   // not in the pack: library default
     float baseline = 0.0f;
     ASSERT_TRUE(f.set.BaselineOf("grain.strength", baseline));
-    EXPECT_FLOAT_EQ(baseline, 0.12f);
+    EXPECT_FLOAT_EQ(baseline, 0.06f);
 }
 
 TEST(ToonShadingParams, FrameCarriesTheStageLookUniformLayouts)
@@ -179,20 +181,21 @@ TEST(ToonShadingParams, FrameCarriesTheStageLookUniformLayouts)
     const ToonShadingParamFrame frame = f.Frame();
     EXPECT_EQ(frame.revision, f.set.Revision());
     const float* stage = frame.stage;
-    EXPECT_FLOAT_EQ(stage[ToonStageParams::kSceneSlot * 4 + 0], 6.0f);           // frequency
-    EXPECT_FLOAT_EQ(stage[ToonStageParams::kSceneSlot * 4 + 3], 5.0f);           // octaves
-    EXPECT_FLOAT_EQ(stage[(ToonStageParams::kSceneSlot + 1) * 4 + 2], 0.3f);     // ridgedMix
+    EXPECT_FLOAT_EQ(stage[ToonStageParams::kSceneSlot * 4 + 0], 3.5f);           // frequency
+    EXPECT_FLOAT_EQ(stage[ToonStageParams::kSceneSlot * 4 + 3], 3.0f);           // octaves
+    EXPECT_FLOAT_EQ(stage[(ToonStageParams::kSceneSlot + 1) * 4 + 2], 0.4f);     // ridgedMix
+    EXPECT_FLOAT_EQ(stage[(ToonStageParams::kSceneSlot + 1) * 4 + 3], 0.25f);    // hatchThreshold
     EXPECT_FLOAT_EQ(stage[ToonStageParams::kComposeSlot * 4 + 0], -0.5f);        // light x
     EXPECT_FLOAT_EQ(stage[(ToonStageParams::kComposeSlot + 3) * 4 + 3], 0.9f);   // paper level
-    EXPECT_FLOAT_EQ(stage[ToonStageParams::kPaletteColourSlot * 4 + 0], 0.80f);  // primary r
-    EXPECT_FLOAT_EQ(stage[(ToonStageParams::kPaletteColourSlot + 2) * 4 + 2], 0.28f);   // accent b
+    EXPECT_FLOAT_EQ(stage[ToonStageParams::kPaletteColourSlot * 4 + 0], 0.85f);  // primary r
+    EXPECT_FLOAT_EQ(stage[(ToonStageParams::kPaletteColourSlot + 2) * 4 + 2], 0.36f);   // accent b
     for (uint32_t i = 0; i < 4; ++i)
         EXPECT_FLOAT_EQ(stage[ToonStageParams::kToggleSlot * 4 + i], 1.0f) << "toggle " << i;
     for (uint32_t i = 0; i < 3; ++i)
         EXPECT_FLOAT_EQ(stage[(ToonStageParams::kToggleSlot + 1) * 4 + i], 1.0f) << "toggle " << (4 + i);
     EXPECT_FLOAT_EQ(frame.light[0], 3.0f);        // bandCount
-    EXPECT_FLOAT_EQ(frame.palette[0], 3.0f);      // noiseScale (look pack)
-    EXPECT_FLOAT_EQ(frame.grain[0], 0.12f);       // strength (look pack)
+    EXPECT_FLOAT_EQ(frame.palette[0], 1.6f);      // noiseScale (look pack)
+    EXPECT_FLOAT_EQ(frame.grain[0], 0.06f);       // strength (look pack)
 }
 
 TEST(ToonShadingParams, SetByNameChangesTheValueTheFrameAndTheRevision)
@@ -234,7 +237,7 @@ TEST(ToonShadingParams, RestoreReturnsTheOriginalFrameExactly)
 
     f.set.RestoreAll();
     EXPECT_TRUE(SameFrame(original, f.Frame()));
-    EXPECT_FLOAT_EQ(f.Get("palette.noiseScale"), 3.0f) << "restore goes to the look-pack value, not the library default";
+    EXPECT_FLOAT_EQ(f.Get("palette.noiseScale"), 1.6f) << "restore goes to the look-pack value, not the library default";
 }
 
 TEST(ToonShadingParams, OutOfRangeValuesClampToTheSidecarRange)

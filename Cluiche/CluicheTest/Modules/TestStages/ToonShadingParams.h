@@ -31,7 +31,7 @@ namespace CluicheTest {
 
 // The stage's own constants. Plain struct, bound to stage_params.schema.json (no defaults in code beyond mirroring it).
 // Uniform layout, kSlotCount = 12 vec4 slots:
-//   slots 0-1  u_toonScene[2]          = (frequency, driftX, driftY, octaves | lacunarity, gain, ridgedMix, 0)
+//   slots 0-1  u_toonScene[2]          = (frequency, driftX, driftY, octaves | lacunarity, gain, ridgedMix, hatchThreshold)
 //                                        (the render module turns the drift rates into a time offset: rate * tick)
 //   slots 2-5  u_toonCompose[4]        = (light.xyz, heightScale | isoLevel, isoWidthPx, contourInterval, contourWidthPx |
 //                                         hatchSlopeGain, hatchPixelScale, hatchStrength, inkWeight | ink.rgb, paperLevel)
@@ -48,16 +48,17 @@ struct ToonStageParams
     static constexpr uint32_t kCaptureSlot = 11;
 
     // Mirror the sidecar defaults (a test asserts they agree).
-    float   frequency = 6.0f, driftX = 0.011f, driftY = 0.007f;
-    int32_t octaves = 5;
-    float   lacunarity = 2.0f, gain = 0.5f, ridgedMix = 0.3f;
-    float   lightX = -0.5f, lightY = 0.6f, lightZ = 0.7f, heightScale = 0.12f;
-    float   isoLevel = 0.45f, isoWidthPx = 2.5f, contourInterval = 0.08f, contourWidthPx = 1.0f;
-    float   hatchSlopeGain = 0.6f, hatchPixelScale = 0.05f, hatchStrength = 0.75f, inkWeight = 1.0f;
+    float   frequency = 3.5f, driftX = 0.011f, driftY = 0.007f;
+    int32_t octaves = 3;
+    float   lacunarity = 2.0f, gain = 0.4f, ridgedMix = 0.4f;
+    float   lightX = -0.5f, lightY = 0.6f, lightZ = 1.0f, heightScale = 0.2f;
+    float   isoLevel = 0.45f, isoWidthPx = 4.0f, contourInterval = 0.25f, contourWidthPx = 0.8f;
+    float   hatchSlopeGain = 0.3f, hatchPixelScale = 0.05f, hatchStrength = 0.35f, inkWeight = 1.0f;
+    float   hatchThreshold = 0.25f;
     float   inkR = 0.05f, inkG = 0.04f, inkB = 0.08f, paperLevel = 0.9f;
-    float   primaryR = 0.80f, primaryG = 0.72f, primaryB = 0.52f;
-    float   secondaryR = 0.42f, secondaryG = 0.62f, secondaryB = 0.38f;
-    float   accentR = 0.78f, accentG = 0.36f, accentB = 0.28f;
+    float   primaryR = 0.85f, primaryG = 0.74f, primaryB = 0.45f;
+    float   secondaryR = 0.55f, secondaryG = 0.66f, secondaryB = 0.38f;
+    float   accentR = 0.76f, accentG = 0.50f, accentB = 0.36f;
     // Capture mode (default ON so automation is golden-stable; a live session unpins with stage.pinTime = 0).
     int32_t seed = 7;
     bool    pinTime = true;

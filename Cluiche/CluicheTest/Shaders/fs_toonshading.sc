@@ -18,7 +18,7 @@ $input v_texcoord0
 
 // Scene inputs:
 //   u_toonScene[0] = (frequency, timeOffsetX, timeOffsetY, octaves)
-//   u_toonScene[1] = (lacunarity, gain, ridgedMix, unused)
+//   u_toonScene[1] = (lacunarity, gain, ridgedMix, hatchThreshold)
 uniform vec4 u_toonScene[2];
 
 // Composition inputs (stage-owned layout):
@@ -56,12 +56,15 @@ void main()
 {
     vec2 uv = v_texcoord0;
     vec2 res = u_viewRect.zw;
-    vec2 e = 1.0 / res;
+    // Scene space: uv with x scaled by the aspect ratio, so noise cells are square on screen. One pixel is
+    // 1 / res.y in both axes.
+    vec2 suv = vec2(uv.x * res.x / res.y, uv.y);
+    float e = 1.0 / res.y;
 
-    float h = toonStageHeight(uv);
-    float hx = toonStageHeight(uv + vec2(e.x, 0.0)) - toonStageHeight(uv - vec2(e.x, 0.0));
-    float hy = toonStageHeight(uv + vec2(0.0, e.y)) - toonStageHeight(uv - vec2(0.0, e.y));
-    vec2 grad = vec2(hx / (2.0 * e.x), hy / (2.0 * e.y));
+    float h = toonStageHeight(suv);
+    float hx = toonStageHeight(suv + vec2(e, 0.0)) - toonStageHeight(suv - vec2(e, 0.0));
+    float hy = toonStageHeight(suv + vec2(0.0, e)) - toonStageHeight(suv - vec2(0.0, e));
+    vec2 grad = vec2(hx, hy) / (2.0 * e);
 
     LightParams lp = toonLightParams(u_toonLight[0]);
     HatchParams hp = toonHatchParams(u_toonHatch[0], u_toonHatch[1]);
@@ -90,7 +93,7 @@ void main()
     // Palette: the lit value tints the palette colour chosen by the noise bands; grade then shifts saturation by height.
     if (paletteOn)
     {
-        col *= toonPaletteSlots(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, u_toonPaletteColours[2].xyz, uv, pp);
+        col *= toonPaletteSlots(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, u_toonPaletteColours[2].xyz, suv, pp);
     }
     if (gradeOn)
     {
@@ -99,8 +102,8 @@ void main()
 
     if (hatchOn)
     {
-        // Coverage from the dark side of the ramp, raised by slope.
-        float coverage = clamp((1.0 - lit) + u_toonCompose[2].x * slope, 0.0, 1.0);
+        // Coverage from the dark side of the ramp past hatchThreshold, raised by slope.
+        float coverage = clamp((1.0 - lit) - u_toonScene[1].w + u_toonCompose[2].x * slope, 0.0, 1.0);
         vec2 worldUv = uv * res * u_toonCompose[2].y;
         float hatch = toonHatch(worldUv, coverage, lit, u_toonCompose[2].y, hp);
         col *= 1.0 - u_toonCompose[2].z * hatch;
@@ -109,7 +112,7 @@ void main()
     float ink = 0.0;
     if (inkOn)
     {
-        ink = toonIsoInk(h, u_toonCompose[1].x, u_toonCompose[1].y, u_toonCompose[2].w, uv, ip);
+        ink = toonIsoInk(h, u_toonCompose[1].x, u_toonCompose[1].y, u_toonCompose[2].w, suv, ip);
     }
     if (contoursOn)
     {
@@ -120,6 +123,8 @@ void main()
     // Grain last, over everything.
     if (grainOn)
     {
+        // Screen uv, not suv: per-pixel paper noise needs no aspect fix, and the wider cells keep floor() stable
+        // run to run (suv made cells ~2 px and the golden flickered).
         col = toonGrain(col, uv, grp);
     }
 

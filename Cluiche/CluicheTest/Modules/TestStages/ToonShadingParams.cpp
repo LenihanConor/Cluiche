@@ -36,6 +36,7 @@ void ToonStageParams::Bind(Dia::Attribute::ParamBinding<ToonStageParams>& b)
     b.Bind(StringCRC("stage.hatchSlopeGain"), &ToonStageParams::hatchSlopeGain);
     b.Bind(StringCRC("stage.hatchPixelScale"), &ToonStageParams::hatchPixelScale);
     b.Bind(StringCRC("stage.hatchStrength"), &ToonStageParams::hatchStrength);
+    b.Bind(StringCRC("stage.hatchThreshold"), &ToonStageParams::hatchThreshold);
     b.Bind(StringCRC("stage.inkWeight"), &ToonStageParams::inkWeight);
     b.Bind(StringCRC("stage.inkR"), &ToonStageParams::inkR);
     b.Bind(StringCRC("stage.inkG"), &ToonStageParams::inkG);
@@ -66,7 +67,7 @@ void ToonStageParams::Pack(SlotWriter& out) const
 {
     const uint32_t s = kSceneSlot;
     out.Float(s, 0, frequency); out.Float(s, 1, driftX); out.Float(s, 2, driftY); out.Int(s, 3, octaves);
-    out.Float(s + 1, 0, lacunarity); out.Float(s + 1, 1, gain); out.Float(s + 1, 2, ridgedMix);
+    out.Float(s + 1, 0, lacunarity); out.Float(s + 1, 1, gain); out.Float(s + 1, 2, ridgedMix); out.Float(s + 1, 3, hatchThreshold);
 
     const uint32_t c = kComposeSlot;
     out.Float(c, 0, lightX); out.Float(c, 1, lightY); out.Float(c, 2, lightZ); out.Float(c, 3, heightScale);

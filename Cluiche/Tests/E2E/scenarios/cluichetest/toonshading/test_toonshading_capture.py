@@ -10,8 +10,8 @@ of the hold) and the capture is read when it lands.
   AC 6  light.bandCount changed -> the frame differs from the golden by more than the tolerance
   AC 3  restore after the change -> the frame is the golden again
   AC 2  per technique, toggle off (stage.<technique>On = 0) removes that technique's measurable contribution:
-          hatch    strokes darken the surface: dark-pixel share collapses, frame differs
-          palette  colour bands: distinct (quantised) colours collapse to the grey ramp
+          hatch    strokes darken the shadowed surface: where frames differ, hatch-on pixels are darker
+          palette  colour bands: chroma collapses to the grey ramp
           ink      iso-line ink: pixels that differ are darker with ink on
           grain    paper grain: with hatch, ink and contours off, per-pixel noise (second difference) vanishes
 Record the golden by copying a run capture (Cluiche/out/CluicheTest/captures/run/ToonShadingTestStage.png) after
@@ -118,17 +118,6 @@ def _diff_share(a, b, thresh=24):
     return diff / total
 
 
-def _dark_share(rows):
-    dark = n = 0
-    for y in range(0, len(rows), 3):
-        r = rows[y]
-        for x in range(0, len(r), 12):
-            n += 1
-            if r[x] + r[x + 1] + r[x + 2] < 90:
-                dark += 1
-    return dark / n
-
-
 def _colours(rows):
     cols = set()
     for y in range(0, len(rows), 3):
@@ -136,6 +125,18 @@ def _colours(rows):
         for x in range(0, len(r), 12):
             cols.add((r[x] >> 5, r[x + 1] >> 5, r[x + 2] >> 5))
     return len(cols)
+
+
+def _chroma(rows):
+    """Mean per-pixel chroma (max channel - min channel), 0..255. A grey ramp has ~0."""
+    total = n = 0
+    for y in range(0, len(rows), 3):
+        r = rows[y]
+        for x in range(0, len(r), 12):
+            c = (r[x], r[x + 1], r[x + 2])
+            total += max(c) - min(c)
+            n += 1
+    return total / max(n, 1)
 
 
 def _grain_share(rows):
@@ -191,19 +192,21 @@ def test_param_change_differs_then_restore_returns_exactly(dia_client, request):
 
 
 def test_hatch_toggle(dia_client, request):
-    """AC 2 hatch: strokes darken the surface; off, the dark share collapses and the frame differs."""
+    """AC 2 hatch: strokes darken the shadowed surface; off, those pixels are lighter and the frame differs."""
     on = _run(dia_client, request, "base", [])
     off = _run(dia_client, request, "hatch_off", [("set", "stage.hatchOn", 0)])
-    assert _diff_share(on, off) > 0.3
-    assert _dark_share(off) < 0.5 * _dark_share(on), (_dark_share(on), _dark_share(off))
+    assert _diff_share(on, off) > 0.1   # hatch is limited to shadow (stage.hatchThreshold), ~0.2 of the field
+    lum_on, lum_off = _mean_lum_where_differs(on, off)
+    assert lum_on < 0.9 * lum_off, (lum_on, lum_off)
 
 
 def test_palette_toggle(dia_client, request):
-    """AC 2 palette: with the bands on the frame carries many colours (green, yellow, red, grey); off, only the grey ramp."""
+    """AC 2 palette: with the bands on the frame carries several colours (ochre, olive, terracotta, grey); off, only the grey ramp."""
     on = _run(dia_client, request, "base", [])
     off = _run(dia_client, request, "palette_off", [("set", "stage.paletteOn", 0)])
-    assert _colours(on) >= 60, _colours(on)
-    assert _colours(off) * 3 < _colours(on), (_colours(on), _colours(off))
+    assert _colours(on) >= 30, _colours(on)   # muted cartoon palette: fewer, flatter colours (~48)
+    assert _chroma(on) > 20.0, _chroma(on)
+    assert _chroma(off) < 0.25 * _chroma(on), (_chroma(on), _chroma(off))
 
 
 def test_ink_toggle(dia_client, request):

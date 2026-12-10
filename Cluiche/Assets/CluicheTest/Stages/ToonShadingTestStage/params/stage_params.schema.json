@@ -11,7 +11,7 @@
       "type": "float",
       "min": 0.5,
       "max": 64.0,
-      "default": 6.0
+      "default": 3.5
     },
     {
       "key": "stage.driftX",
@@ -41,7 +41,7 @@
       "type": "int",
       "min": 1,
       "max": 8,
-      "default": 5
+      "default": 3
     },
     {
       "key": "stage.lacunarity",
@@ -61,7 +61,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.5
+      "default": 0.4
     },
     {
       "key": "stage.ridgedMix",
@@ -71,7 +71,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.3
+      "default": 0.4
     },
     {
       "key": "stage.lightX",
@@ -101,7 +101,7 @@
       "type": "float",
       "min": -1.0,
       "max": 1.0,
-      "default": 0.7
+      "default": 1.0
     },
     {
       "key": "stage.heightScale",
@@ -111,7 +111,7 @@
       "type": "float",
       "min": 0.0,
       "max": 2.0,
-      "default": 0.12
+      "default": 0.2
     },
     {
       "key": "stage.isoLevel",
@@ -131,7 +131,7 @@
       "type": "float",
       "min": 0.1,
       "max": 16.0,
-      "default": 2.5
+      "default": 4.0
     },
     {
       "key": "stage.contourInterval",
@@ -141,7 +141,7 @@
       "type": "float",
       "min": 0.01,
       "max": 0.5,
-      "default": 0.08
+      "default": 0.25
     },
     {
       "key": "stage.contourWidthPx",
@@ -151,7 +151,7 @@
       "type": "float",
       "min": 0.1,
       "max": 16.0,
-      "default": 1.0
+      "default": 0.8
     },
     {
       "key": "stage.hatchSlopeGain",
@@ -161,7 +161,7 @@
       "type": "float",
       "min": 0.0,
       "max": 2.0,
-      "default": 0.6
+      "default": 0.3
     },
     {
       "key": "stage.hatchPixelScale",
@@ -181,7 +181,17 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.75
+      "default": 0.35
+    },
+    {
+      "key": "stage.hatchThreshold",
+      "kind": "parameter",
+      "label": "stage.hatchThreshold",
+      "description": "Ramp darkness (1 - lit) below which no hatching is drawn.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.25
     },
     {
       "key": "stage.inkWeight",
@@ -241,7 +251,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.8
+      "default": 0.85
     },
     {
       "key": "stage.primaryG",
@@ -251,7 +261,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.72
+      "default": 0.74
     },
     {
       "key": "stage.primaryB",
@@ -261,7 +271,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.52
+      "default": 0.45
     },
     {
       "key": "stage.secondaryR",
@@ -271,7 +281,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.42
+      "default": 0.55
     },
     {
       "key": "stage.secondaryG",
@@ -281,7 +291,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.62
+      "default": 0.66
     },
     {
       "key": "stage.secondaryB",
@@ -301,7 +311,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.78
+      "default": 0.76
     },
     {
       "key": "stage.accentG",
@@ -311,7 +321,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.36
+      "default": 0.5
     },
     {
       "key": "stage.accentB",
@@ -321,7 +331,7 @@
       "type": "float",
       "min": 0.0,
       "max": 1.0,
-      "default": 0.28
+      "default": 0.36
     },
     {
       "key": "stage.rampOn",
