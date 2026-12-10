@@ -32,6 +32,8 @@
     <ClInclude Include="Testing\InkReference.h" />
     <ClInclude Include="LineParams.h" />
     <ClInclude Include="Testing\LineReference.h" />
+    <ClInclude Include="BoilParams.h" />
+    <ClInclude Include="Testing\BoilReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />

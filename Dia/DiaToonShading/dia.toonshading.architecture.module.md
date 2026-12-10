@@ -41,6 +41,8 @@ public_api:
     - Shaders/toon/ink.sh
     - Dia/DiaToonShading/LineParams.h
     - Shaders/toon/lines.sh
+    - Dia/DiaToonShading/BoilParams.h
+    - Shaders/toon/boil.sh
   namespaces:
     - Dia::ToonShading
   entry_points: []

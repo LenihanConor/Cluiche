@@ -31,6 +31,10 @@
     <ClInclude Include="Testing\LineReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="BoilParams.h" />
+    <ClInclude Include="Testing\BoilReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
