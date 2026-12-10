@@ -35,7 +35,8 @@ public:
 
 protected:
     Dia::Core::StringCRC GetStageName() const override;
-    unsigned int GetBudgetFrames() const override { return kHoldFrames + 450; }
+    // stage.holdOpen lifts the budget so a live tweak session is not timed out.
+    unsigned int GetBudgetFrames() const override { return HoldOpen() ? 0xFFFFFFFFu : kHoldFrames + 450; }
     const Dia::Core::StringCRC* GetCheckpointNames(unsigned int& outCount) const override;
     void OnStart(Dia::Automation::AutomationService* service) override;
     void OnUpdate(float deltaTime) override;
@@ -50,6 +51,7 @@ private:
     static constexpr unsigned int kParamLoadAttempts = 120;
 
     void TryLoadParams();
+    bool HoldOpen() const;
 
     Dia::ApplicationFlow::StreamWriter<Dia::Graphics3D::FrameData3D> mRenderOutput{this, "SimToRender3D"};
     Dia::ApplicationFlow::StreamReader<ToonShadingResult>            mResultInput{this, "ToonShadingResult"};
@@ -63,6 +65,7 @@ private:
     unsigned int                 mHoldFrames = 0;
     bool                         mParamsLoaded = false;
     unsigned int                 mParamLoadAttempts = 0;
+    bool                         mWasHeld = false;
 
 #ifdef DIA_DEBUG
     void TryBuildPanel();   // retried each frame until the relay's channel is up (it starts after this module)

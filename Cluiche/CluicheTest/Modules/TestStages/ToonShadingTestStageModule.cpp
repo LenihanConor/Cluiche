@@ -44,6 +44,7 @@ void ToonShadingTestStageModule::OnStart(Dia::Automation::AutomationService* ser
     mHoldFrames = 0;
     mParamsLoaded = false;
     mParamLoadAttempts = 0;
+    mWasHeld = false;
     TryLoadParams();
 
     service->RegisterCheckpoint(this, Dia::Core::StringCRC("test.toon_shading.passed"),
@@ -85,6 +86,12 @@ void ToonShadingTestStageModule::TryLoadParams()
     mDomain = std::make_unique<ToonShadingDebugDomain>(mParams);
     RegisterCommands();
 #endif
+}
+
+bool ToonShadingTestStageModule::HoldOpen() const
+{
+    float v = 0.0f;
+    return mParamsLoaded && mParams.Get("stage.holdOpen", v) && v >= 0.5f;
 }
 
 void ToonShadingTestStageModule::OnUpdate(float /*deltaTime*/)
@@ -136,8 +143,14 @@ void ToonShadingTestStageModule::OnUpdate(float /*deltaTime*/)
             mOutcome = 1;   // the checkpoint passes now; the stage stays up for kHoldFrames so the parameters can be tweaked live
             mHoldFrames = 0;
         }
-        else if (++mHoldFrames >= kHoldFrames)
-            ReportPassed();
+        else if (HoldOpen())
+        {
+            if (!mWasHeld)
+                DIA_LOG_INFO("CluicheTest", "ToonShadingTestStage: held open (stage.holdOpen); set it to 0 to finish");
+            mWasHeld = true;
+        }
+        else if (mWasHeld || ++mHoldFrames >= kHoldFrames)
+            ReportPassed();   // released from a hold, or the normal hold elapsed
     }
 }
 

@@ -60,7 +60,7 @@ namespace
         t.palette = StageText("palette_params.schema.json");
         t.bandGrade = StageText("band_grade_params.schema.json");
         t.grain = StageText("grain_params.schema.json");
-        for (const char* g : { "light", "palette", "band_grade", "grain" })
+        for (const char* g : { "light", "line", "palette", "band_grade", "grain" })
             t.lookPacks.emplace_back(g, StageText((std::string("look_") + g + ".json").c_str()));
         return t;
     }
@@ -157,6 +157,20 @@ TEST(ToonShadingParams, StageStructDefaultsMatchItsSidecar)
     EXPECT_EQ(s.paletteOn, d.paletteOn);
     EXPECT_EQ(s.gradeOn, d.gradeOn);
     EXPECT_EQ(s.grainOn, d.grainOn);
+    EXPECT_FLOAT_EQ(s.warp, d.warp);
+    EXPECT_FLOAT_EQ(s.seaLevel, d.seaLevel);
+    EXPECT_FLOAT_EQ(s.formLineWidthPx, d.formLineWidthPx);
+    EXPECT_FLOAT_EQ(s.shadowTint, d.shadowTint);
+    EXPECT_FLOAT_EQ(s.shadowR, d.shadowR);
+    EXPECT_FLOAT_EQ(s.shadowG, d.shadowG);
+    EXPECT_FLOAT_EQ(s.shadowB, d.shadowB);
+    EXPECT_FLOAT_EQ(s.shadowLift, d.shadowLift);
+    EXPECT_FLOAT_EQ(s.waterR, d.waterR);
+    EXPECT_FLOAT_EQ(s.waterG, d.waterG);
+    EXPECT_FLOAT_EQ(s.waterB, d.waterB);
+    EXPECT_FLOAT_EQ(s.heightPalette, d.heightPalette);
+    EXPECT_EQ(s.formLinesOn, d.formLinesOn);
+    EXPECT_EQ(s.holdOpen, d.holdOpen);
 }
 
 TEST(ToonShadingParams, LookPackOverridesTheLibraryDefaultsAndBecomesTheBaseline)
@@ -318,7 +332,9 @@ TEST(ToonShadingParams, EverySetRoundTripsThroughTheFrame)
         f.set.BaselineOf(key, base);
         const float target = (std::fabs(hi - base) > std::fabs(base - lo)) ? hi : lo;
         ASSERT_EQ(f.set.Set(key, target), ToonShadingParamSet::SetResult::Ok) << key;
-        if (SameFrame(original, f.Frame())) inert += std::string(key) + " ";   // accepted but no uniform moved
+        // stage.holdOpen is a stage-control flag read on SimPU (keeps the stage up), not a look value: never packed.
+        if (SameFrame(original, f.Frame()) && std::string(key) != "stage.holdOpen")
+            inert += std::string(key) + " ";   // accepted but no uniform moved
         EXPECT_TRUE(f.set.Restore(key)) << key;
         EXPECT_TRUE(SameFrame(original, f.Frame())) << "restore of " << key;
     }

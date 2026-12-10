@@ -12,7 +12,7 @@ of the hold) and the capture is read when it lands.
   AC 3  restore after the change -> the frame is the golden again
   AC 2  per technique, toggle off (stage.<technique>On = 0) removes that technique's measurable contribution:
           hatch    strokes darken the shadowed surface: where frames differ, hatch-on pixels are darker
-          palette  colour bands: chroma collapses to the grey ramp
+          palette  colour bands: chroma collapses (only shadow tint and water keep some)
           ink      iso-line ink: pixels that differ are darker with ink on
           grain    paper grain: with hatch, ink and contours off, per-pixel noise (second difference) vanishes
 Record the golden by copying a run capture (Cluiche/out/CluicheTest/captures/run/ToonShadingTestStage.png) after
@@ -189,8 +189,8 @@ def _mean_lum_where_differs(a, b):
 
 _TOL = 1.0  # 1/255 on a 3x3 mean
 # Share of 3x3 blocks allowed over _TOL. Pixels that sit exactly on a hard band or hatch-stroke edge can land on
-# the other side run to run (seen: up to ~40 single pixels, ~0.015% of blocks); a real look change moves > 5%.
-_FLIP_SHARE = 0.0005
+# the other side run to run (seen: up to ~0.1% of blocks with form lines and coast ink); a real look change moves > 5%.
+_FLIP_SHARE = 0.002
 
 
 def test_default_capture_matches_golden(dia_client, request):
@@ -225,7 +225,8 @@ def test_palette_toggle(dia_client, request):
     off = _run(dia_client, request, "palette_off", [("set", "stage.paletteOn", 0)])
     assert _colours(on) >= 30, _colours(on)   # muted cartoon palette: fewer, flatter colours (~48)
     assert _chroma(on) > 20.0, _chroma(on)
-    assert _chroma(off) < 0.25 * _chroma(on), (_chroma(on), _chroma(off))
+    # Off, only the shadow tint and the water colour keep some chroma (~1/3 of on).
+    assert _chroma(off) < 0.5 * _chroma(on), (_chroma(on), _chroma(off))
 
 
 def test_ink_toggle(dia_client, request):

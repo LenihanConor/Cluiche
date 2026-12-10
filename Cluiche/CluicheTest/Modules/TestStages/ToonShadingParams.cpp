@@ -61,6 +61,20 @@ void ToonStageParams::Bind(Dia::Attribute::ParamBinding<ToonStageParams>& b)
     b.Bind(StringCRC("stage.paletteOn"), &ToonStageParams::paletteOn);
     b.Bind(StringCRC("stage.gradeOn"), &ToonStageParams::gradeOn);
     b.Bind(StringCRC("stage.grainOn"), &ToonStageParams::grainOn);
+    b.Bind(StringCRC("stage.warp"), &ToonStageParams::warp);
+    b.Bind(StringCRC("stage.seaLevel"), &ToonStageParams::seaLevel);
+    b.Bind(StringCRC("stage.formLineWidthPx"), &ToonStageParams::formLineWidthPx);
+    b.Bind(StringCRC("stage.shadowTint"), &ToonStageParams::shadowTint);
+    b.Bind(StringCRC("stage.shadowR"), &ToonStageParams::shadowR);
+    b.Bind(StringCRC("stage.shadowG"), &ToonStageParams::shadowG);
+    b.Bind(StringCRC("stage.shadowB"), &ToonStageParams::shadowB);
+    b.Bind(StringCRC("stage.shadowLift"), &ToonStageParams::shadowLift);
+    b.Bind(StringCRC("stage.waterR"), &ToonStageParams::waterR);
+    b.Bind(StringCRC("stage.waterG"), &ToonStageParams::waterG);
+    b.Bind(StringCRC("stage.waterB"), &ToonStageParams::waterB);
+    b.Bind(StringCRC("stage.heightPalette"), &ToonStageParams::heightPalette);
+    b.Bind(StringCRC("stage.formLinesOn"), &ToonStageParams::formLinesOn);
+    b.Bind(StringCRC("stage.holdOpen"), &ToonStageParams::holdOpen);
 }
 
 void ToonStageParams::Pack(SlotWriter& out) const
@@ -83,7 +97,12 @@ void ToonStageParams::Pack(SlotWriter& out) const
     const uint32_t t = kToggleSlot;
     out.Bool(t, 0, rampOn); out.Bool(t, 1, hatchOn); out.Bool(t, 2, inkOn); out.Bool(t, 3, contoursOn);
     out.Int(kCaptureSlot, 0, seed); out.Bool(kCaptureSlot, 1, pinTime); out.Float(kCaptureSlot, 2, pinnedTime);
-    out.Bool(t + 1, 0, paletteOn); out.Bool(t + 1, 1, gradeOn); out.Bool(t + 1, 2, grainOn);
+    out.Bool(t + 1, 0, paletteOn); out.Bool(t + 1, 1, gradeOn); out.Bool(t + 1, 2, grainOn); out.Bool(t + 1, 3, formLinesOn);
+
+    const uint32_t x = kExtraSlot;
+    out.Float(x, 0, warp); out.Float(x, 1, seaLevel); out.Float(x, 2, formLineWidthPx); out.Float(x, 3, shadowTint);
+    out.Float(x + 1, 0, shadowR); out.Float(x + 1, 1, shadowG); out.Float(x + 1, 2, shadowB); out.Float(x + 1, 3, shadowLift);
+    out.Float(x + 2, 0, waterR); out.Float(x + 2, 1, waterG); out.Float(x + 2, 2, waterB); out.Float(x + 2, 3, heightPalette);
 }
 
 ToonSceneOffset ResolveSceneOffset(const float* stage, uint32_t tick)

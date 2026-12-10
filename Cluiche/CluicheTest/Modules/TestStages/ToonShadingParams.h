@@ -30,7 +30,7 @@
 namespace CluicheTest {
 
 // The stage's own constants. Plain struct, bound to stage_params.schema.json (no defaults in code beyond mirroring it).
-// Uniform layout, kSlotCount = 12 vec4 slots:
+// Uniform layout, kSlotCount = 15 vec4 slots (slots 12-14 = u_toonExtra[3], see fs_toonshading.sc):
 //   slots 0-1  u_toonScene[2]          = (frequency, driftX, driftY, octaves | lacunarity, gain, ridgedMix, hatchThreshold)
 //                                        (the render module turns the drift rates into a time offset: rate * tick)
 //   slots 2-5  u_toonCompose[4]        = (light.xyz, heightScale | isoLevel, isoWidthPx, contourInterval, contourWidthPx |
@@ -40,12 +40,13 @@ namespace CluicheTest {
 //   slot  11   (not a uniform)         = (seed, pinTime, pinnedTime, 0); the render module resolves it with ResolveSceneOffset
 struct ToonStageParams
 {
-    static constexpr uint32_t kSlotCount = 12;
+    static constexpr uint32_t kSlotCount = 15;
     static constexpr uint32_t kSceneSlot = 0, kSceneSlots = 2;
     static constexpr uint32_t kComposeSlot = 2, kComposeSlots = 4;
     static constexpr uint32_t kPaletteColourSlot = 6, kPaletteColourSlots = 3;
     static constexpr uint32_t kToggleSlot = 9, kToggleSlots = 2;
     static constexpr uint32_t kCaptureSlot = 11;
+    static constexpr uint32_t kExtraSlot = 12, kExtraSlots = 3;
 
     // Mirror the sidecar defaults (a test asserts they agree).
     float   frequency = 3.5f, driftX = 0.011f, driftY = 0.007f;
@@ -59,6 +60,11 @@ struct ToonStageParams
     float   primaryR = 0.85f, primaryG = 0.74f, primaryB = 0.45f;
     float   secondaryR = 0.55f, secondaryG = 0.66f, secondaryB = 0.38f;
     float   accentR = 0.76f, accentG = 0.50f, accentB = 0.36f;
+    float   warp = 0.35f, seaLevel = 0.38f, formLineWidthPx = 2.0f, shadowTint = 0.6f;
+    float   shadowR = 0.45f, shadowG = 0.52f, shadowB = 0.75f, shadowLift = 0.3f;
+    float   waterR = 0.42f, waterG = 0.66f, waterB = 0.72f, heightPalette = 0.6f;
+    bool    formLinesOn = true;
+    bool    holdOpen = false;   // not packed: keeps the stage up (no pass, no budget) for a live tweak session
     // Capture mode (default ON so automation is golden-stable; a live session unpins with stage.pinTime = 0).
     int32_t seed = 7;
     bool    pinTime = true;
