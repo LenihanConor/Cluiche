@@ -498,6 +498,19 @@ Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
     mOwnedLoader.reset();
     if (mOwnedWorldStep != nullptr && mWorldStep == mOwnedWorldStep.get()) { mWorldStep = nullptr; }
     mOwnedWorldStep.reset();
+    if (mOwnedSink != nullptr && mSink == mOwnedSink.get()) { mSink = nullptr; }
+    mOwnedSink.reset();
+    // A second visit starts from a clean world state: no in-flight load blocking its request, no stale bundle or selectors.
+    mBundleState = WeatherTestbedBundleState::kIdle;
+    mBundleStatus = WeatherTestbedBundleStatus();
+    mPendingBundle = WeatherTestbedBundleStatus();
+    mPendingLoaded = false;
+    mRequestedId.clear();
+    mBundleError.clear();
+    mWorldReadyMs = -1.0;
+    mSelectors.Clear();
+    mSelectorsLoaded = false;
+    mLastLoggedWeek = static_cast<uint64_t>(-1);
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: stopped");
     return Dia::ApplicationFlow::StopResult::kDone;
 }
