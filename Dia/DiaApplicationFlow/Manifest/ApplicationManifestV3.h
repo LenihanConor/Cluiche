@@ -45,7 +45,7 @@ namespace Dia { namespace ApplicationFlow {
         Dia::Core::StringCRC typeId;
 
         // Stage names this module is active in. Use StringCRC("all") as a sentinel meaning always active.
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> stages;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> stages;   // matches the stage table (64)
 
         Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>  dependencies;
         Dia::Core::Containers::DynamicArrayC<ChannelBinding, 16>       channels;

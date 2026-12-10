@@ -364,3 +364,25 @@ TEST(ManifestLoaderV2, LoadsMoreThan32Stages)
     ASSERT_EQ(manifest.stages.Size(), 40u);
     EXPECT_EQ(manifest.stages[39].name, StringCRC("Stage39"));
 }
+
+TEST(ManifestLoaderV2, ModuleActiveInMoreThan32Stages)
+{
+    // A module's own stage list must hold as many stages as the stage table (64), not 32.
+    std::string stages, names;
+    for (int i = 0; i < 40; ++i)
+    {
+        if (i > 0) { stages += ","; names += ","; }
+        stages += "{ \"name\": \"Stage" + std::to_string(i) + "\", \"transitions\": [], \"auto_advance\": false }";
+        names += "\"Stage" + std::to_string(i) + "\"";
+    }
+    const std::string json = R"({"version": 3, "initial_stage": "Stage0", "stages": [)" + stages
+        + R"(], "processing_units": [{"instance_id": "MainPU", "frequency_hz": 30.0, "dedicated_thread": false, "modules": [)"
+        + R"({ "instance_id": "M", "type_id": "T", "stages": [)" + names + R"(] }]}]})";
+
+    ApplicationManifestV3 manifest;
+    LoadResult result = ApplicationManifestLoaderV2::LoadFromString(json.c_str(), manifest);
+
+    EXPECT_EQ(result, LoadResult::kSuccess);
+    ASSERT_EQ(manifest.processingUnits[0].modules[0].stages.Size(), 40u);
+    EXPECT_EQ(manifest.processingUnits[0].modules[0].stages[39], StringCRC("Stage39"));
+}
