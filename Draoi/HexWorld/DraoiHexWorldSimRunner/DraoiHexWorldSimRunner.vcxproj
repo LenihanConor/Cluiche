@@ -133,6 +133,10 @@
       <Project>{6B1C3E52-9A47-4D8F-B2E0-5C7A1F3D9E84}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
+    <ProjectReference Include="..\DraoiHexWorldTerrain\DraoiHexWorldTerrain.vcxproj">
+      <Project>{7E2D4F63-AB58-4E90-C3F1-6D8B2A4E0F95}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
     <ProjectReference Include="..\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
       <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>

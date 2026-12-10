@@ -11,6 +11,7 @@ version: "1.0"
 dependencies:
   required:
     - draoi.hexworld
+    - draoi.hexworldterrain
     - draoi.hexworldweather
     - dia.core
     - dia.parallelexecutor
@@ -30,4 +31,4 @@ non_responsibilities:
 ---
 # DraoiHexWorldSimRunner
 
-Draoi package: plain static library, depends on Dia (DiaCore, DiaParallelExecutor, DiaObservation), DraoiHexWorld and DraoiHexWorldWeather (the weather adapter, `Adapters/Weather/`; never DraoiHexWorldAssetBundle or anything under `Cluiche/`). Specified in @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md.
+Draoi package: plain static library, depends on Dia (DiaCore, DiaParallelExecutor, DiaObservation), DraoiHexWorld, DraoiHexWorldTerrain (for prechecks reading `WorldStructure` and `TerrainFlag` over terrain cell data), and DraoiHexWorldWeather (the weather adapter, `Adapters/Weather/`; never DraoiHexWorldAssetBundle or anything under `Cluiche/`). Specified in @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md.
