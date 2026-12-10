@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include <DiaToonShading/LightParams.h>
+#include <DiaToonShading/ShadowParams.h>
 
 namespace Dia::ToonShading::Reference
 {
@@ -41,6 +42,13 @@ namespace Dia::ToonShading::Reference
         const ToonVec3 v = { -gx * heightScale, -gy * heightScale, 1.0f };
         const float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
         return { v.x / len, v.y / len, v.z / len };
+    }
+
+    inline ToonVec3 ToonShadowTint(float lit, const ShadowParams& p)
+    {
+        const float shade = lit + (1.0f - lit) * p.lift;
+        const float t = p.tint * (1.0f - lit);
+        return { shade * (1.0f + (p.colourR - 1.0f) * t), shade * (1.0f + (p.colourG - 1.0f) * t), shade * (1.0f + (p.colourB - 1.0f) * t) };
     }
 
     inline float ToonSlope(ToonVec3 normal, const LightParams& p)

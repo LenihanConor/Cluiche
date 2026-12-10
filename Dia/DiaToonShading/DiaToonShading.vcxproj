@@ -49,6 +49,7 @@
     <ClInclude Include="Testing\GradeReference.h" />
     <ClInclude Include="GrainParams.h" />
     <ClInclude Include="Testing\GrainReference.h" />
+    <ClInclude Include="ShadowParams.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />

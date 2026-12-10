@@ -32,4 +32,12 @@ namespace Dia::ToonShading::Reference
         const ToonVec3 c = { primary.x + (secondary.x - primary.x) * sA, primary.y + (secondary.y - primary.y) * sA, primary.z + (secondary.z - primary.z) * sA };
         return { c.x + (accent.x - c.x) * sB, c.y + (accent.y - c.y) * sB, c.z + (accent.z - c.z) * sB };
     }
+
+    inline ToonVec3 ToonPaletteByValue(ToonVec3 primary, ToonVec3 secondary, ToonVec3 accent, float value, const PaletteParams& p)
+    {
+        const float sA = ToonPaletteBand(value, p.secondaryThreshold, p.edgeSoftness);
+        const float sB = ToonPaletteBand(value, p.accentThreshold, p.edgeSoftness);
+        const ToonVec3 c = { primary.x + (secondary.x - primary.x) * sA, primary.y + (secondary.y - primary.y) * sA, primary.z + (secondary.z - primary.z) * sA };
+        return { c.x + (accent.x - c.x) * sB, c.y + (accent.y - c.y) * sB, c.z + (accent.z - c.z) * sB };
+    }
 }

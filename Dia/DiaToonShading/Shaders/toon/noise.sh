@@ -91,4 +91,18 @@ float toonRidged(vec2 p, int octaves, float lacunarity, float gain)
     return clamp(sum / norm, 0.0, 1.0);
 }
 
+// Offsets the sample point p by fbm noise so the value-noise lattice does not show as straight edges:
+// p + strength * (2 * (fbm(p + a), fbm(p + b)) - 1). The offsets a = (5.2, 1.3) and b = (1.7, 9.2) only decorrelate the
+// two fbm lattices (they are not look values). strength 0 returns p exactly.
+vec2 toonWarp(vec2 p, float strength, int octaves, float lacunarity, float gain)
+{
+    if (strength == 0.0)
+    {
+        return p;
+    }
+    vec2 w = vec2(toonFbm(p + vec2(5.2, 1.3), octaves, lacunarity, gain),
+                  toonFbm(p + vec2(1.7, 9.2), octaves, lacunarity, gain));
+    return p + strength * (2.0 * w - 1.0);
+}
+
 #endif // DIA_TOON_NOISE_SH

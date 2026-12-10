@@ -86,4 +86,19 @@ namespace Dia::ToonShading::Reference
         const float r = sum / norm;
         return r < 0.0f ? 0.0f : (r > 1.0f ? 1.0f : r);
     }
+
+
+    struct ToonWarpPoint { float x, y; };
+
+    // Mirrors toonWarp: p + strength * (2 * (fbm(p + a), fbm(p + b)) - 1); strength 0 returns p exactly.
+    inline ToonWarpPoint ToonWarp(float x, float y, float strength, int octaves, float lacunarity, float gain)
+    {
+        if (strength == 0.0f)
+        {
+            return { x, y };
+        }
+        const float wx = ToonFbm(x + 5.2f, y + 1.3f, octaves, lacunarity, gain);
+        const float wy = ToonFbm(x + 1.7f, y + 9.2f, octaves, lacunarity, gain);
+        return { x + strength * (2.0f * wx - 1.0f), y + strength * (2.0f * wy - 1.0f) };
+    }
 }

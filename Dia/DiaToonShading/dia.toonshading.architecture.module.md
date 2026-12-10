@@ -38,6 +38,7 @@ public_api:
     - Dia/DiaToonShading/InkParams.h
     - Dia/DiaToonShading/LightParams.h
     - Dia/DiaToonShading/PaletteParams.h
+    - Dia/DiaToonShading/ShadowParams.h
     - Dia/DiaToonShading/MarkParams.h
     - Dia/DiaToonShading/OverlayParams.h
     - Dia/DiaToonShading/BandGradeParams.h

@@ -54,4 +54,16 @@ vec3 toonPaletteSlots(vec3 primary, vec3 secondary, vec3 accent, vec2 noiseUv, P
     return mix(c, accent, sB);
 }
 
+// Primary colour, with secondary where the scalar `value` (any caller-chosen input: a height, a slope, a moisture)
+// is at or above secondaryThreshold, then accent where it is at or above accentThreshold, with edges blended by
+// edgeSoftness (the same bands as toonPaletteSlots). At the default thresholds (1) the result is `primary` for any
+// value below 1.
+vec3 toonPaletteByValue(vec3 primary, vec3 secondary, vec3 accent, float value, PaletteParams p)
+{
+    float sA = toonPaletteBand(value, p.secondaryThreshold, p.edgeSoftness);
+    float sB = toonPaletteBand(value, p.accentThreshold, p.edgeSoftness);
+    vec3 c = mix(primary, secondary, sA);
+    return mix(c, accent, sB);
+}
+
 #endif // DIA_TOON_PALETTE_SH

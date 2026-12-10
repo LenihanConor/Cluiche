@@ -68,4 +68,31 @@ float toonSlope(vec3 normal, LightParams p)
     return clamp(angle / (max(p.slopeMax, 1e-4) * TOON_LIGHT_DEG2RAD), 0.0, 1.0);
 }
 
+struct ShadowParams
+{
+    vec3  colour;
+    float tint;
+    float lift;
+};
+
+// Build ShadowParams from the consumer's `uniform vec4 u_toonShadow[2];` (layout in ShadowParams.h):
+//   ShadowParams p = toonShadowParams(u_toonShadow[0], u_toonShadow[1]);
+ShadowParams toonShadowParams(vec4 slot0, vec4 slot1)
+{
+    ShadowParams p;
+    p.colour = vec3(toonSlotFloat(slot0, 0), toonSlotFloat(slot0, 1), toonSlotFloat(slot0, 2));
+    p.tint   = toonSlotFloat(slot0, 3);
+    p.lift   = toonSlotFloat(slot1, 0);
+    return p;
+}
+
+// Colour multiplier for a light value `lit` in [0, 1]: the dark side is lifted toward full light by p.lift (an ambient
+// floor) and tinted toward p.colour by p.tint, scaled by how dark it is. At tint 0 and lift 0 (the defaults) it is
+// exactly vec3(lit).
+vec3 toonShadowTint(float lit, ShadowParams p)
+{
+    float shade = lit + (1.0 - lit) * p.lift;
+    return shade * mix(vec3(1.0, 1.0, 1.0), p.colour, p.tint * (1.0 - lit));
+}
+
 #endif // DIA_TOON_LIGHT_SH
