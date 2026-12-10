@@ -46,18 +46,23 @@ private:
     // Frames the stage stays up after the first frames are drawn (~15 s at 30 Hz): long enough for a live tweak
     // session (E2E or by hand) before the automation release returns to Boot.
     static constexpr unsigned int kHoldFrames = 450;
+    // Frames to wait for the stage_root alias before the parameter load fails the stage (~2 s at 60 Hz).
+    static constexpr unsigned int kParamLoadAttempts = 120;
+
+    void TryLoadParams();
 
     Dia::ApplicationFlow::StreamWriter<Dia::Graphics3D::FrameData3D> mRenderOutput{this, "SimToRender3D"};
     Dia::ApplicationFlow::StreamReader<ToonShadingResult>            mResultInput{this, "ToonShadingResult"};
     Dia::ApplicationFlow::StreamWriter<ToonShadingParamFrame>        mParamsOutput{this, "ToonShadingParams"};
 
     Dia::Graphics3D::FrameData3D mFrame;
-    int                          mOutcome = 0;   // 0 pending, 1 passed, 2 failed
+    int                          mOutcome = 0;   // 0 pending, 1 passed, 2 shader load failed, 3 parameter load failed
     ToonShadingParamSet          mParams;
     ToonShadingParamFrame        mParamFrame;
     uint32_t                     mPublishedRevision = 0;
     unsigned int                 mHoldFrames = 0;
     bool                         mParamsLoaded = false;
+    unsigned int                 mParamLoadAttempts = 0;
 
 #ifdef DIA_DEBUG
     void TryBuildPanel();   // retried each frame until the relay's channel is up (it starts after this module)

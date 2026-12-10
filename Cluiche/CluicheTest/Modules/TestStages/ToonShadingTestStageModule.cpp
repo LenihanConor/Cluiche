@@ -43,32 +43,9 @@ void ToonShadingTestStageModule::OnStart(Dia::Automation::AutomationService* ser
     mPublishedRevision = 0;
     mHoldFrames = 0;
     mParamsLoaded = false;
+    mParamLoadAttempts = 0;
+    TryLoadParams();
 
-    // Parameters: ranges and defaults come from the sidecars under <stage_root>/params (TOON-006). A fault fails the stage.
-    {
-        std::string dir, error;
-        const Dia::Core::Path::Alias alias("stage_root");
-        if (Dia::Core::PathStore::IsPathAliasRegistered(alias))
-            dir = std::string(Dia::Core::PathStore::ResolvePathToCString(alias)) + "/params";
-        else
-            error = "path alias 'stage_root' is not registered";
-        if (error.empty())
-            mParamsLoaded = mParams.LoadFromDirectory(dir, error);
-        if (!mParamsLoaded)
-        {
-            DIA_LOG_ERROR("CluicheTest", "ToonShadingTestStage: parameter load failed: %s", error.c_str());
-            mOutcome = 3;
-        }
-    }
-#ifdef DIA_DEBUG
-    if (mParamsLoaded)
-    {
-        mPanelAttempts = 0;
-        mPanelGaveUp = false;
-        mDomain = std::make_unique<ToonShadingDebugDomain>(mParams);
-        RegisterCommands();
-    }
-#endif
     service->RegisterCheckpoint(this, Dia::Core::StringCRC("test.toon_shading.passed"),
         [this]() -> Dia::Automation::CheckpointResult {
             return { mOutcome == 1, mOutcome == 1 ? "height field drawn" : (mOutcome == 2 ? "shader load failed" : (mOutcome == 3 ? "parameter load failed" : "pending")),
@@ -76,11 +53,48 @@ void ToonShadingTestStageModule::OnStart(Dia::Automation::AutomationService* ser
         });
 }
 
+// Parameters: ranges and defaults come from the sidecars under <stage_root>/params (TOON-006). The asset service
+// registers the stage_root alias on stage entry, which can land after this module starts, so a missing alias is
+// retried each frame for kParamLoadAttempts frames. A load fault, or the alias never appearing, fails the stage.
+void ToonShadingTestStageModule::TryLoadParams()
+{
+    std::string error;
+    const Dia::Core::Path::Alias alias("stage_root");
+    if (!Dia::Core::PathStore::IsPathAliasRegistered(alias))
+    {
+        if (++mParamLoadAttempts < kParamLoadAttempts)
+            return;
+        error = "path alias 'stage_root' is not registered";
+    }
+    else
+    {
+        const std::string dir = std::string(Dia::Core::PathStore::ResolvePathToCString(alias)) + "/params";
+        mParamsLoaded = mParams.LoadFromDirectory(dir, error);
+    }
+    if (!mParamsLoaded)
+    {
+        DIA_LOG_ERROR("CluicheTest", "ToonShadingTestStage: parameter load failed: %s", error.c_str());
+        mOutcome = 3;
+        return;
+    }
+    if (mParamLoadAttempts > 0)
+        DIA_LOG_INFO("CluicheTest", "ToonShadingTestStage: parameters loaded after waiting %u frames for stage_root", mParamLoadAttempts);
+#ifdef DIA_DEBUG
+    mPanelAttempts = 0;
+    mPanelGaveUp = false;
+    mDomain = std::make_unique<ToonShadingDebugDomain>(mParams);
+    RegisterCommands();
+#endif
+}
+
 void ToonShadingTestStageModule::OnUpdate(float /*deltaTime*/)
 {
     // Empty 3D frame: keeps Canvas3D clearing and ordering its views; the field itself is drawn render-side.
     mFrame.Clear();
     mRenderOutput.Write(mFrame, Dia::Core::TimeAbsolute::Zero());
+
+    if (!mParamsLoaded && mOutcome != 3)
+        TryLoadParams();
 
 #ifdef DIA_DEBUG
     if (mParamsLoaded && !mDomainRegistered && !mPanelGaveUp)
