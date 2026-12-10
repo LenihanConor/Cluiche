@@ -44,8 +44,8 @@ A `ToonShading` CluicheTest stage that shows every DiaToonShading technique on *
 1. **Stage exists.** `dia run cluichetest` lists and launches `ToonShading`; the stage enters its run phase with no shader load, cook or log errors.
 2. **Every technique visible.** With all toggles on, each technique's contribution is measurable on the captured frame (for example: hatch strokes present on steep or dark areas, ink on iso-lines, more than one palette colour, grain variance above zero). With a technique's toggle off, that contribution is absent.
 3. **Live tweak.** Changing one attribute (for example `bandCount`, hatch coverage or an ink width) through the panel or DiaAPI changes the next captured frame; restoring it returns the original frame exactly.
-4. **Deterministic.** Two captures with the same seed and pinned time are identical (1/255 tolerance on a 3×3 mean).
-5. **Golden.** The E2E scenario compares the default capture with a stored golden at the Foundation harness tolerance (1/255 on a 3×3 mean).
+4. **Deterministic.** Two captures with the same seed and pinned time are identical (1/255 tolerance on a 3×3 mean, with up to 0.05% of blocks allowed over it: single pixels on a hard band or hatch edge can flip run to run).
+5. **Golden.** The E2E scenario compares the default capture with a stored golden at the Foundation harness tolerance (1/255 on a 3×3 mean), allowing up to 0.05% of blocks over it as in AC 4.
 6. **Param-change check.** The scenario applies one live attribute change, captures again, and asserts the frame differs from the golden by more than the tolerance.
 7. **No library change.** No file under `Dia/DiaToonShading/Shaders/` or any `*Params.h` changes in this feature; if one needs to, stop and raise it.
 8. **Cooks.** The composed stage shader cooks for dx11, dx12 and vulkan with no warnings.
@@ -64,7 +64,7 @@ A `ToonShading` CluicheTest stage that shows every DiaToonShading technique on *
 
 1. **One fused shader versus per-technique passes.** One fragment shader is simplest and matches the prototype, but ties the stage to every include compiling together. System ODQ 2 says measure cost where it matters; this stage is a showcase, so the default is one shader, and a per-technique pass split is out of scope.
 2. **Stage-owned fragment shader and the "no materials" rule.** The composed shader lives under the test stage's own shader root, not `Dia/DiaToonShading/Shaders`. Confirm that the CluicheTest shader root can include `<toon/...>` (the cook's `source_roots` include paths from F1 task 1 should allow it).
-3. **Golden stability across machines.** The captured frame depends on the GPU's noise and derivative behaviour (`fwidth`); the F1 goldens already pass headless on this machine. The scenario golden may need a looser tolerance on other hardware; decide when a second machine runs it.
+3. **Golden stability across machines.** The captured frame depends on the GPU's noise and derivative behaviour (`fwidth`); the F1 goldens already pass headless on this machine. The scenario golden may need a looser tolerance on other hardware; decide when a second machine runs it. *Amended 2026-12-10 (user):* even on this machine about one run in three flips a few dozen edge pixels (~0.015% of blocks), so AC 4 and 5 allow 0.05% of blocks over the tolerance; a real look change moves more than 5%. Cross-machine stability is still open.
 
 ## Tasks
 
