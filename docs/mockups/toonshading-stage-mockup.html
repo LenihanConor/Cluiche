@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ToonShading Stage Mockup</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Courier New',monospace;background:#1e1e1e;color:#d4d4d4;height:100vh;display:flex;flex-direction:column;gap:8px;padding:10px;font-size:12px}
+.top{display:flex;align-items:center;gap:14px;background:#252526;border:1px solid #3c3c3c;padding:8px 12px}
+.top .name{color:#4ec9b0;font-weight:bold;font-size:14px}
+input[type=text],input[type=number]{background:#1e1e1e;color:#d4d4d4;border:1px solid #3c3c3c;padding:3px 6px;font-family:inherit;width:90px}
+button{background:#0e639c;color:#fff;border:0;padding:5px 14px;font-family:inherit;cursor:pointer}
+button:hover{background:#1177bb}
+.main{flex:1;display:flex;gap:10px;min-height:0}
+.viewport{flex:1;background:#0a0a0a;border:2px solid #4a7c59;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0}
+canvas{image-rendering:pixelated;border:1px solid #333;max-width:100%;max-height:calc(100% - 30px);aspect-ratio:1}
+.legend{color:#808080}
+.side{width:340px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.box{background:#252526;border:1px solid #3c3c3c}
+.box h3{font-size:12px;padding:5px 8px;background:#2d2d30;color:#9cdcfe;cursor:pointer;user-select:none}
+.box h3 small{color:#808080;font-weight:normal;margin-left:6px}
+.box .body{padding:6px 8px;display:flex;flex-direction:column;gap:5px}
+.box.closed .body{display:none}
+.tog{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:6px 8px}
+.tog label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.row{display:grid;grid-template-columns:120px 1fr 48px;align-items:center;gap:6px}
+.row .n{color:#ce9178;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v{text-align:right;color:#b5cea8}
+.row .r{grid-column:2/4;color:#6a6a6a;font-size:10px;margin-top:-4px}
+.row input[type=range]{width:100%;accent-color:#4a7c59}
+.status{background:#007acc;color:#fff;padding:4px 10px}
+.dim{opacity:.4}
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="name">ToonShading</span>
+  <label>seed <input type="number" id="seed" value="1"></label>
+  <label><input type="checkbox" id="pin"> pin time</label>
+  <label>time <input type="number" id="time" value="2.50" step="0.1"> s</label>
+  <button id="capture">Capture</button>
+  <span class="legend">capture mode = pinned time + seed, deterministic</span>
+</div>
+<div class="main">
+  <div class="viewport">
+    <canvas id="cv" width="360" height="360"></canvas>
+    <div class="legend">one animated procedural height field, full-screen quad (shown approximate)</div>
+  </div>
+  <div class="side">
+    <div class="box"><h3>Techniques</h3>
+      <div class="tog" id="techs"></div></div>
+    <div id="groups"></div>
+  </div>
+</div>
+<div class="status" id="status">Ready. Live mode, t=0.00s.</div>
+<script>
+const TECHS=[['ramp','ramp (toon ramp + slope)'],['hatch','hatch (coverage)'],['ink','ink (iso-line)'],['contours','contours'],['palette','palette bands'],['grade','grade (saturation)'],['grain','paper grain']];
+const on={};
+// groups: [name, note, fields]; field = [key,type,min,max,default] ; colour type: default is hex
+const GROUPS=[
+['SampleParams','parameter-convention sample, no visual effect',[['strength','f',0,1,.5],['width','f',.5,8,2],['threshold','f',0,1,.3],['enabled','b',0,0,true],['steps','i',1,8,4],['mode','e',['FLAT','SOFT','WARP'],0,'SOFT']],'sample'],
+['LightParams','ramp',[['bandCount','i',1,16,3],['banding','f',0,1,1],['slopeMax','f',1,89,45]],'light'],
+['HatchParams','hatch',[['shadeGain','f',0,2,0],['noiseAmount','f',0,1,0],['crossHatchThreshold','f',.05,.95,.5],['strokeAngle','f',-90,90,45],['crossAngleOffset','f',10,170,90],['spacingMinPx','f',2,32,6],['spacingMaxPx','f',2,64,12]],'hatch'],
+['InkParams','ink',[['widthVariation','f',0,1,.25],['noiseScale','f',.1,64,8],['edgeThreshold','f',0,1,.25],['softness','f',.1,4,1]],'ink'],
+['LineParams','ink + contours',[['softness','f',.1,4,1],['formLineBias','f',-1,1,0],['contourOffset','f',-100,100,0]],'line'],
+['BoilParams','ink + contours wobble',[['on','b',0,0,false],['amplitude','f',0,.1,.01],['frequency','f',.5,64,6]],'boil'],
+['PaletteParams','palette',[['noiseScale','f',.01,256,4],['secondaryThreshold','f',0,1,1],['accentThreshold','f',0,1,1],['edgeSoftness','f',0,.5,.04],['seed','f',0,1000,0],['primary','c',0,0,'#7a8f5a'],['secondary','c',0,0,'#a88f5a'],['accent','c',0,0,'#c9573d']],'palette'],
+['BandGradeParams','grade (saturation by value band)',[['threshold0','f',0,2,.2],['threshold1','f',0,2,.4],['threshold2','f',0,2,.6],['threshold3','f',0,2,.8],['sat0','f',-1,1,0],['sat1','f',-1,1,0],['sat2','f',-1,1,0],['sat3','f',-1,1,0],['width','f',0,.5,.05],['bareThreshold','f',0,2,.8],['bareStrength','f',0,1,0]],'bandGrade'],
+['GrainParams','grain',[['strength','f',0,1,0],['cellsPerUv','f',16,4096,512],['seed','f',0,1000,0]],'grain'],
+];
+const P={};
+const techEl=document.getElementById('techs');
+TECHS.forEach(([k,l])=>{on[k]=true;const lb=document.createElement('label');lb.innerHTML=`<input type="checkbox" checked> ${l}`;lb.firstChild.onchange=e=>{on[k]=e.target.checked;dim();};techEl.appendChild(lb);});
+const gEl=document.getElementById('groups');const gBoxes={};
+GROUPS.forEach(([gn,note,fields,pre])=>{
+  const box=document.createElement('div');box.className='box'+(gn==='SampleParams'?' closed':'');
+  box.innerHTML=`<h3>${gn}<small>${note}</small></h3><div class="body"></div>`;
+  box.firstChild.onclick=()=>box.classList.toggle('closed');
+  const body=box.lastChild;gBoxes[gn]=pre;
+  fields.forEach(f=>{
+    const [k,t,mn,mx,d]=f;const key=pre+'.'+k;P[key]=d;
+    const row=document.createElement('div');row.className='row';
+    const nm=`<span class="n" title="${key}">${key}</span>`;
+    if(t==='b'){row.innerHTML=`${nm}<input type="checkbox" ${d?'checked':''}><span class="v"></span>`;row.children[1].onchange=e=>{P[key]=e.target.checked;};}
+    else if(t==='c'){row.innerHTML=`${nm}<input type="color" value="${d}"><span class="v"></span>`;row.children[1].oninput=e=>{P[key]=e.target.value;};}
+    else if(t==='e'){row.innerHTML=`${nm}<select>${mn.map(o=>`<option ${o===d?'selected':''}>${o}</option>`).join('')}</select><span class="v"></span>`;row.children[1].onchange=e=>{P[key]=e.target.value;};}
+    else{const step=t==='i'?1:(mx-mn)/1000;row.innerHTML=`${nm}<input type="range" min="${mn}" max="${mx}" step="${step}" value="${d}"><span class="v">${d}</span><span class="r">range ${mn}..${mx}  default ${d}</span>`;
+      row.children[1].oninput=e=>{P[key]=+e.target.value;row.children[2].textContent=(+e.target.value).toFixed(t==='i'?0:2);};}
+    body.appendChild(row);
+  });
+  gEl.appendChild(box);
+});
+function dim(){document.querySelectorAll('#groups .box').forEach((b,i)=>{const pre=GROUPS[i][3];const map={light:'ramp',hatch:'hatch',ink:'ink',line:null,boil:null,palette:'palette',bandGrade:'grade',grain:'grain',sample:null};const t=map[pre];b.classList.toggle('dim',t!==null&&!on[t]);});}
+// ---- approximate shader ----
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+const img=ctx.createImageData(W,H);
+function hash(x,y,s){let h=(x*374761393+y*668265263+s*1274126177)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295;}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi;const u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+function height(x,y,t,s){let h=0,a=.5,f=3;for(let o=0;o<4;o++){h+=a*vnoise(x*f+t*.15*(o+1),y*f-t*.1*o,s+o);a*=.5;f*=2;}return h*1.6;} // ~0..1
+function hex(c){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];}
+const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a||1e-6)));return t*t*(3-2*t);};
+function sat(c,ds){const l=(c[0]+c[1]+c[2])/3;return c.map(v=>Math.min(255,Math.max(0,l+(v-l)*(1+ds))));}
+let t0=performance.now(),frames=0,last=t0,fps=0;
+function curTime(){return document.getElementById('pin').checked?+document.getElementById('time').value:(performance.now()-t0)/1000;}
+function render(){
+  const t=curTime(),seed=+document.getElementById('seed').value|0,p=P;
+  const bands=p['light.bandCount'],banding=p['light.banding'],slopeMax=p['light.slopeMax']*Math.PI/180;
+  const L=[-.5,-.6,.62],ll=Math.hypot(...L);L[0]/=ll;L[1]/=ll;L[2]/=ll;
+  const prim=hex(p['palette.primary']),sec=hex(p['palette.secondary']),acc=hex(p['palette.accent']);
+  const boil=p['boil.on']?p['boil.amplitude']:0,bf=p['boil.frequency'];
+  const ang=p['hatch.strokeAngle']*Math.PI/180,ang2=ang+p['hatch.crossAngleOffset']*Math.PI/180;
+  const e=1/W;
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
+    let u=px/W,v=py/H;
+    if(boil){u+=(vnoise(u*bf,v*bf,seed+9+Math.floor(t*4))-.5)*2*boil;v+=(vnoise(u*bf+7,v*bf,seed+11+Math.floor(t*4))-.5)*2*boil;}
+    const h=height(u,v,t,seed),hx=height(u+e,v,t,seed),hy=height(u,v+e,t,seed);
+    const gx=(hx-h)/e*.04,gy=(hy-h)/e*.04;const nl=Math.hypot(gx,gy,1);
+    const n=[-gx/nl,-gy/nl,1/nl];
+    let lam=Math.max(0,n[0]*L[0]+n[1]*L[1]+n[2]*L[2]);
+    let lit=lam;
+    if(on.ramp){const q=Math.floor(lam*bands)/Math.max(1,bands-1);lit=lam+(Math.min(1,q)-lam)*banding;}
+    const slope=Math.min(1,Math.acos(n[2])/slopeMax);
+    // base colour
+    let col=prim;
+    if(on.palette){const nb=vnoise(u*p['palette.noiseScale']+p['palette.seed'],v*p['palette.noiseScale'],seed+3);const nb2=vnoise(u*p['palette.noiseScale']*1.7+40,v*p['palette.noiseScale']*1.7,seed+5);const es=p['palette.edgeSoftness']+1e-4;
+      const w1=sm(p['palette.secondaryThreshold']-es,p['palette.secondaryThreshold']+es,nb),w2=sm(p['palette.accentThreshold']-es,p['palette.accentThreshold']+es,nb2);
+      col=prim.map((c,i)=>{let r=c+(sec[i]-c)*w1;return r+(acc[i]-r)*w2;});}
+    else col=[140,150,130];
+    const shade=on.ramp?(.35+.65*lit):(.35+.65*lam);
+    let c=col.map(x=>x*shade);
+    if(on.ramp)c=c.map(x=>x*(1-.25*slope)); // slope darkens
+    if(on.grade){const g=p;const th=[g['bandGrade.threshold0'],g['bandGrade.threshold1'],g['bandGrade.threshold2'],g['bandGrade.threshold3']],sv=[g['bandGrade.sat0'],g['bandGrade.sat1'],g['bandGrade.sat2'],g['bandGrade.sat3']];
+      let ds=0;for(let i=0;i<4;i++)ds+=sv[i]*sm(th[i]-g['bandGrade.width'],th[i]+g['bandGrade.width']+1e-4,h);
+      c=sat(c,ds);const bs=g['bandGrade.bareStrength']*sm(g['bandGrade.bareThreshold']-.05,g['bandGrade.bareThreshold']+.05,h);if(bs)c=c.map(x=>x+(200-x)*bs);}
+    if(on.hatch){
+      const cov=Math.min(1,Math.max(0,(1-lit)*.8+slope*.35+p['hatch.shadeGain']*(.5-lit)));
+      const sp=p['hatch.spacingMinPx']+(p['hatch.spacingMaxPx']-p['hatch.spacingMinPx'])*.5;
+      const nz=1+(vnoise(px*.2,py*.2,seed)-.5)*p['hatch.noiseAmount']*1.6;
+      const stroke=(a)=>{const d=((px*Math.cos(a)+py*Math.sin(a))/sp)%1;return Math.abs((d<0?d+1:d)-.5)*2;};
+      let ink=stroke(ang)>1-cov*nz*(cov>0?1:0)?1:0;
+      if(cov>p['hatch.crossHatchThreshold']&&stroke(ang2)>1-(cov-p['hatch.crossHatchThreshold'])*2*nz)ink=1;
+      if(ink)c=c.map(x=>x*.35);}
+    const soft=p['line.softness']*e*W*.004;
+    if(on.contours){const iv=.06,k=(h*1+p['line.contourOffset']*.001)/iv,d=Math.abs(k-Math.round(k))*iv;if(d<.0022*(1+soft*50))c=c.map(x=>x*.25);}
+    if(on.ink){const margin=Math.abs(lam-.5-p['line.formLineBias']*.4);const w=p['ink.edgeThreshold']*.08*(1+(vnoise(u*p['ink.noiseScale'],v*p['ink.noiseScale'],seed+7)-.5)*2*p['ink.widthVariation']);
+      if(margin<w*.6)c=c.map(x=>x*.15);}
+    if(on.grain&&p['grain.strength']>0){const cells=p['grain.cellsPerUv']*(W/512);const gv=hash(Math.floor(u*cells),Math.floor(v*cells),seed+Math.floor(p['grain.seed']))-.5;c=c.map(x=>x+gv*p['grain.strength']*255);}
+    const i=(py*W+px)*4;img.data[i]=c[0];img.data[i+1]=c[1];img.data[i+2]=c[2];img.data[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  frames++;const now=performance.now();if(now-last>500){fps=frames*1000/(now-last);frames=0;last=now;}
+  const pin=document.getElementById('pin').checked;
+  if(!pendingMsg)document.getElementById('status').textContent=(pin?'Capture mode (pinned)':'Live mode')+`, t=${t.toFixed(2)}s, seed=${seed}, ${fps.toFixed(0)} fps (approx preview)`;
+  requestAnimationFrame(render);
+}
+let pendingMsg=false;
+document.getElementById('capture').onclick=()=>{const pin=document.getElementById('pin').checked;const t=curTime();pendingMsg=true;
+  document.getElementById('status').textContent=`Captured captures/ToonShading_seed${document.getElementById('seed').value}_t${t.toFixed(2)}.png ${pin?'(deterministic)':'(live time, tick "pin time" for a repeatable capture)'}`;
+  setTimeout(()=>pendingMsg=false,2500);};
+dim();render();
+</script>
+</body>
+</html>
