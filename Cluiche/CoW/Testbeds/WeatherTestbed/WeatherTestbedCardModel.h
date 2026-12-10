@@ -41,13 +41,9 @@ struct WeatherTestbedCardStats
     std::string            healthCause;   // a Failing status always carries a non-empty cause
 };
 
-// One command a control posts. kSimCommand: a sim-hosted command by registered name. kDomainCommand: a debug-domain command
-// (`name`) addressed to the domain `domain`.
+// One command a control posts: a sim-hosted command by registered name.
 struct WeatherTestbedCardCommand
 {
-    enum class Target : uint8_t { kSimCommand, kDomainCommand };
-    Target       target = Target::kSimCommand;
-    std::string  domain;   // kDomainCommand only
     std::string  name;
     Json::Value  args;
 };
@@ -66,7 +62,6 @@ namespace WeatherTestbedCardModel
 {
     constexpr const char* kDescription = "Weather testbed: bundle, step mode, checks and storms";   // AC 24: <= 80 chars
     constexpr const char* kBaselineNote = "table baseline (no ecology), expected";                 // AC 3: the baseline source text
-    constexpr const char* kGameSpeedDomain = "GameSpeed";
     constexpr const char* kBoundaryKey = "boundary.edge_inflow";
 
     // Copies the last Ready bundle (empty status: empty fields), the step mode and the weather health. Health is passed
@@ -79,7 +74,7 @@ namespace WeatherTestbedCardModel
     const std::vector<WeatherTestbedControlHandoff>& Controls();
 
     // Commands to post, in order. Mode switch: `cow.worldstep.step {action:set_mode, mode}`. Step-one-week: Sync kicks one
-    // week then pauses; Deferred advances seven days through the GameSpeed domain. Boundary switch:
+    // week then pauses (`cow.gamespeed.set_speed {tier:0}`); Deferred advances seven days with `cow.gamespeed.step`. Boundary switch:
     // `cow.weather.params {action:set, key:boundary.edge_inflow, value:0|1}` (effective next committed week).
     std::vector<WeatherTestbedCardCommand> ModeSwitchCommands(WeatherTestbedStepMode target);
     std::vector<WeatherTestbedCardCommand> StepOneWeekCommands(WeatherTestbedStepMode current);

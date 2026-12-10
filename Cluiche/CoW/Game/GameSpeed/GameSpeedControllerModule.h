@@ -11,6 +11,8 @@
 #include "World/WorldGen/WorldGenerationMessages.h"
 #include "Modules/MessageBusHostModule.h"
 #include "Game/Plumbing/SaveLoadModule.h"
+#include "Modules/SimQueryHostModule.h"
+#include "Shared/Debug/SimCommandSet.h"
 #include <DiaSaveGame/ISaveable.h>
 #include <cstdint>
 #include <memory>
@@ -57,6 +59,14 @@ public:
     static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
     static constexpr const char* kDescription = "Game speed presets, pause rules and daily SimulationTick";
 
+    // Sim-hosted commands (category "gamespeed"), available in every build. Both call the public Request* path.
+    //   cow.gamespeed.set_speed {tier: 0..4}      SpeedTier Paused..Fastest
+    //   cow.gamespeed.step {days: 1..100000}      manual advance (default 1); rejected unless the game is paused
+    // Result: {success, accepted, [reason, error]}. A bad argument returns success:false with an error naming the field.
+    static constexpr const char* kSetSpeedCommandName = "cow.gamespeed.set_speed";
+    static constexpr const char* kStepCommandName = "cow.gamespeed.step";
+    static constexpr uint32_t kMaxStepDays = 100000;
+
     explicit GameSpeedControllerModule(const Dia::Core::StringCRC& instanceId);
     ~GameSpeedControllerModule() override;
 
@@ -77,6 +87,14 @@ public:
     // The ISaveable registered with SaveLoadModule when one exists (exposed for tests).
     Dia::SaveGame::ISaveable& GetSaveParticipant() { return mSaveParticipant; }
 
+    // True once cow.gamespeed.set_speed / cow.gamespeed.step are registered (false without a SimQueryHostModule,
+    // before DoStart and after DoStop).
+    bool CommandsRegistered() const { return mCommandsRegistered; }
+    // Registers both commands on 'host' all-or-nothing. 'host' must outlive the registration (UnregisterCommands or
+    // destruction removes the names). SimPU thread only.
+    bool RegisterCommandsOn(Debug::ISimCommandHost& host);
+    void UnregisterCommands();
+
 protected:
     void OnConfigure(const char* configJson) override;
     Dia::ApplicationFlow::StartResult DoStart() override;
@@ -91,9 +109,17 @@ private:
     void UpdateHealth();
     void TryRegisterSaveParticipant();
     void UnregisterSaveParticipant();
+    void TryRegisterCommands();
+    Json::Value HandleSetSpeed(const Json::Value& args);
+    Json::Value HandleStep(const Json::Value& args);
 
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBus{this};
     Dia::ApplicationFlow::ModuleRef<SaveLoadModule> mSaveLoad{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryHost{this};
+    bool mCommandsRegistered = false;
+    bool mCommandsAttempted = false;                        // the SimQueryHostModule resolved and registration was tried
+    std::unique_ptr<Debug::ISimCommandHost> mHostAdapter;   // declared before the set: outlives its destructor's unregister
+    Debug::SimCommandSet mCommandSet;
     GameSpeedSaveParticipant mSaveParticipant{*this};
     bool mSaveParticipantRegistered = false;   // registration attempted (one try)
     bool mSaveParticipantOwned = false;        // our registration succeeded; only then unregister

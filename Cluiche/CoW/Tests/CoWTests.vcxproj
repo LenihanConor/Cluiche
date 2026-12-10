@@ -604,6 +604,7 @@
     <ClCompile Include="Weather\TestWeatherTestbedCardSection.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedReentry.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedEdges.cpp" />
+    <ClCompile Include="TestGameSpeedSimCommands.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

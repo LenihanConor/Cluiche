@@ -1,5 +1,6 @@
 // WeatherTestbedCardModel (plan row 15, ACs 3, 23, 24): the pure stats struct and the control-to-command hand-off list.
 #include <gtest/gtest.h>
+#include <Game/GameSpeed/GameSpeedControllerModule.h>
 
 #include "Testbeds/WeatherTestbed/WeatherTestbedCardModel.h"
 #include "World/WorldStep/WorldStepModule.h"
@@ -26,13 +27,10 @@ CoW::WeatherTestbedBundleStatus Bundle()
 // The command names the stage actually registers (walked by the control list test).
 bool IsRegistered(const WeatherTestbedCardCommand& c)
 {
-    if (c.target == WeatherTestbedCardCommand::Target::kSimCommand)
-    {
-        return c.name == CoW::WorldStepModule::kStepCommandName ||
-               c.name == CoW::World::CommandName(CoW::World::kWeather, "params").c_str();
-    }
-    // GameSpeedDebugDomain: domain id "GameSpeed", OnCommand handles "step" and "setScale".
-    return c.domain == "GameSpeed" && (c.name == "step" || c.name == "setScale");
+    return c.name == CoW::WorldStepModule::kStepCommandName ||
+           c.name == CoW::World::CommandName(CoW::World::kWeather, "params").c_str() ||
+           c.name == CoW::GameSpeedControllerModule::kSetSpeedCommandName ||
+           c.name == CoW::GameSpeedControllerModule::kStepCommandName;
 }
 
 } // namespace
@@ -130,7 +128,6 @@ TEST(WeatherTestbedCardModel, ModeSwitchPostsSetModeToTheWorldStepCommand)
 {
     const auto sync = Model::ModeSwitchCommands(WeatherTestbedStepMode::kSync);
     ASSERT_EQ(sync.size(), 1u);
-    EXPECT_EQ(sync[0].target, WeatherTestbedCardCommand::Target::kSimCommand);
     EXPECT_EQ(sync[0].name, "cow.worldstep.step");
     EXPECT_EQ(sync[0].args["action"].asString(), "set_mode");
     EXPECT_EQ(sync[0].args["mode"].asString(), "sync");
@@ -143,23 +140,17 @@ TEST(WeatherTestbedCardModel, SyncStepOneWeekKicksTheStepThenPauses)
 {
     const auto cmds = Model::StepOneWeekCommands(WeatherTestbedStepMode::kSync);
     ASSERT_EQ(cmds.size(), 2u);
-    EXPECT_EQ(cmds[0].target, WeatherTestbedCardCommand::Target::kSimCommand);
     EXPECT_EQ(cmds[0].name, "cow.worldstep.step");
     EXPECT_EQ(cmds[0].args["action"].asString(), "kick");
-    EXPECT_EQ(cmds[1].target, WeatherTestbedCardCommand::Target::kDomainCommand);
-    EXPECT_EQ(cmds[1].domain, "GameSpeed");
-    EXPECT_EQ(cmds[1].name, "setScale");
-    EXPECT_EQ(cmds[1].args["key"].asString(), "speed");
-    EXPECT_EQ(cmds[1].args["value"].asInt(), 0);
+    EXPECT_EQ(cmds[1].name, CoW::GameSpeedControllerModule::kSetSpeedCommandName);
+    EXPECT_EQ(cmds[1].args["tier"].asInt(), 0);
 }
 
 TEST(WeatherTestbedCardModel, DeferredStepOneWeekAdvancesSevenDaysThroughGameSpeed)
 {
     const auto cmds = Model::StepOneWeekCommands(WeatherTestbedStepMode::kDeferred);
     ASSERT_EQ(cmds.size(), 1u);
-    EXPECT_EQ(cmds[0].target, WeatherTestbedCardCommand::Target::kDomainCommand);
-    EXPECT_EQ(cmds[0].domain, "GameSpeed");
-    EXPECT_EQ(cmds[0].name, "step");
+    EXPECT_EQ(cmds[0].name, CoW::GameSpeedControllerModule::kStepCommandName);
     EXPECT_EQ(cmds[0].args["days"].asInt(), 7);
 }
 

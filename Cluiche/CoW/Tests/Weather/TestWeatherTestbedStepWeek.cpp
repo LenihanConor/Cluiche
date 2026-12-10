@@ -8,6 +8,7 @@
 #include <Testbeds/WeatherTestbed/IWeatherTestbedCommandSink.h>
 #include <Testbeds/WeatherTestbed/Testing/FakeBundleLoader.h>
 #include <World/Weather/WeatherModule.h>   // before anything that pulls windows.h
+#include <Game/GameSpeed/GameSpeedControllerModule.h>
 
 #include <string>
 #include <vector>
@@ -112,16 +113,12 @@ TEST(WeatherTestbedStepWeek, SyncPostsStepKickThenPause)
     ASSERT_EQ(expected.size(), 2u);
     for (size_t i = 0; i < 2; ++i)
     {
-        EXPECT_EQ(r.sink.posted[i].target, expected[i].target);
-        EXPECT_EQ(r.sink.posted[i].domain, expected[i].domain);
         EXPECT_EQ(r.sink.posted[i].name, expected[i].name);
         EXPECT_EQ(r.sink.posted[i].args, expected[i].args);
     }
-    EXPECT_EQ(r.sink.posted[0].target, WeatherTestbedCardCommand::Target::kSimCommand);
     EXPECT_EQ(r.sink.posted[0].args["action"].asString(), "kick");
-    EXPECT_EQ(r.sink.posted[1].target, WeatherTestbedCardCommand::Target::kDomainCommand);
-    EXPECT_EQ(r.sink.posted[1].name, "setScale");
-    EXPECT_EQ(r.sink.posted[1].args["value"].asInt(), 0);
+    EXPECT_EQ(r.sink.posted[1].name, CoW::GameSpeedControllerModule::kSetSpeedCommandName);
+    EXPECT_EQ(r.sink.posted[1].args["tier"].asInt(), 0);
 }
 
 TEST(WeatherTestbedStepWeek, DeferredPostsOnlyGameSpeedStepSevenDays)
@@ -131,9 +128,7 @@ TEST(WeatherTestbedStepWeek, DeferredPostsOnlyGameSpeedStepSevenDays)
     ASSERT_TRUE(r.module.SetStepMode(WeatherTestbedStepMode::kDeferred));
     EXPECT_TRUE(r.module.StepOneWeek());
     ASSERT_EQ(r.sink.posted.size(), 1u);
-    EXPECT_EQ(r.sink.posted[0].target, WeatherTestbedCardCommand::Target::kDomainCommand);
-    EXPECT_EQ(r.sink.posted[0].domain, WeatherTestbedCardModel::kGameSpeedDomain);
-    EXPECT_EQ(r.sink.posted[0].name, "step");
+    EXPECT_EQ(r.sink.posted[0].name, CoW::GameSpeedControllerModule::kStepCommandName);
     EXPECT_EQ(r.sink.posted[0].args["days"].asInt(), 7);
 }
 

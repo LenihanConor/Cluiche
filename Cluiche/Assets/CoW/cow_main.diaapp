@@ -799,6 +799,24 @@
                     ]
                 },
                 {
+                    "instance_id": "SimQueryHostModule",
+                    "type_id": "SimQueryHostModule",
+                    "stages": [
+                        "all"
+                    ],
+                    "dependencies": [],
+                    "channels": [
+                        {
+                            "id": "SimQueryRequest",
+                            "role": "reads"
+                        },
+                        {
+                            "id": "SimQueryReply",
+                            "role": "writes"
+                        }
+                    ]
+                },
+                {
                     "instance_id": "GameSpeedControllerModule",
                     "type_id": "GameSpeedControllerModule",
                     "stages": [
@@ -806,7 +824,8 @@
                     ],
                     "dependencies": [
                         "MessageBusHostModule",
-                        "SaveLoadModule"
+                        "SaveLoadModule",
+                        "SimQueryHostModule"
                     ],
                     "config": {
                         "calendar": {
@@ -833,24 +852,6 @@
                         "GameSpeedControllerModule"
                     ],
                     "channels": []
-                },
-                {
-                    "instance_id": "SimQueryHostModule",
-                    "type_id": "SimQueryHostModule",
-                    "stages": [
-                        "all"
-                    ],
-                    "dependencies": [],
-                    "channels": [
-                        {
-                            "id": "SimQueryRequest",
-                            "role": "reads"
-                        },
-                        {
-                            "id": "SimQueryReply",
-                            "role": "writes"
-                        }
-                    ]
                 },
                 {
                     "instance_id": "HexWorldAssetBundleModule",

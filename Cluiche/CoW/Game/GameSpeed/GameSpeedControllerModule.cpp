@@ -4,6 +4,9 @@
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaCore/SimTime/SimTimeDomain.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaAPI/CommandRegistry/ValueParam.h>
+#include <DiaDebugServer/SimHelpInfo.h>
+#include <cmath>
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Profile/DiaProfile.h>
@@ -83,6 +86,39 @@ namespace {
     }
 }
 
+namespace {
+    // Registration surface over the SimQueryHostModule, so every name is also announced to the Main-side DebugServer.
+    class ModuleHostAdapter : public Debug::ISimCommandHost
+    {
+    public:
+        explicit ModuleHostAdapter(Cluiche::AppFlow::SimQueryHostModule& host) : mHost(host) {}
+        bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+        {
+            return mHost.RegisterQuery(name.AsChar(), help, handler);
+        }
+        bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+        {
+            return mHost.RegisterCommand(name.AsChar(), help, handler);
+        }
+        bool Unregister(const Dia::Core::StringCRC& name, Debug::EntryKind) override
+        {
+            mHost.UnregisterQuery(name.AsChar());
+            return true;
+        }
+    private:
+        Cluiche::AppFlow::SimQueryHostModule& mHost;
+    };
+
+    Json::Value CommandError(const char* error)
+    {
+        Json::Value r(Json::objectValue);
+        r["success"] = false;
+        r["accepted"] = false;
+        r["error"] = error;
+        return r;
+    }
+}
+
 GameSpeedControllerModule::GameSpeedControllerModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
 {}
@@ -125,6 +161,121 @@ bool GameSpeedControllerModule::RequestManualAdvance(uint32_t days)
         return false;
     }
     return true;
+}
+
+Json::Value GameSpeedControllerModule::HandleSetSpeed(const Json::Value& args)
+{
+    if (!args.isObject() || !args.isMember("tier") || !args["tier"].isNumeric())
+        return CommandError("tier is required: a number 0..4 (Paused, Slow, Normal, Fast, Fastest)");
+    const double raw = args["tier"].asDouble();
+    const long tier = std::lround(raw);
+    if (raw != static_cast<double>(tier) || tier < 0 || tier > static_cast<long>(SpeedTier::Fastest))
+        return CommandError("tier out of range: expected an integer 0..4 (Paused, Slow, Normal, Fast, Fastest)");
+
+    Json::Value r(Json::objectValue);
+    if (!RequestSpeed(static_cast<SpeedTier>(tier)))
+    {
+        r["success"] = false;
+        r["accepted"] = false;
+        r["reason"] = "message bus unavailable";
+        r["error"] = "message bus unavailable";
+        return r;
+    }
+    r["success"] = true;
+    r["accepted"] = true;
+    r["tier"] = static_cast<int>(tier);
+    return r;
+}
+
+Json::Value GameSpeedControllerModule::HandleStep(const Json::Value& args)
+{
+    double days = 1.0;
+    if (args.isObject() && args.isMember("days"))
+    {
+        if (!args["days"].isNumeric())
+            return CommandError("days must be a number 1..100000");
+        days = args["days"].asDouble();
+    }
+    if (days < 1.0 || days > static_cast<double>(kMaxStepDays) || days != std::floor(days))
+        return CommandError("days out of range: expected an integer 1..100000");
+
+    Json::Value r(Json::objectValue);
+    const char* reason = nullptr;
+    if (!mController.IsPaused())
+        reason = "not paused: manual step is only accepted while the game is paused";
+    else if (!RequestManualAdvance(static_cast<uint32_t>(days)))
+        reason = "message bus unavailable";
+    if (reason != nullptr)
+    {
+        r["success"] = false;
+        r["accepted"] = false;
+        r["reason"] = reason;
+        r["error"] = reason;
+        if (mStepRejectedCounter)
+            mStepRejectedCounter->Inc();
+        DIA_LOG_WARNING("CoW", "GameSpeedControllerModule: %s rejected (%s)", kStepCommandName, reason);
+        return r;
+    }
+    r["success"] = true;
+    r["accepted"] = true;
+    r["days"] = static_cast<Json::UInt>(days);
+    return r;
+}
+
+bool GameSpeedControllerModule::RegisterCommandsOn(Debug::ISimCommandHost& host)
+{
+    using Dia::API::ValueParam;
+    using Debug::EntryKind;
+    using Debug::SimCommandEntry;
+
+    static const ValueParam kSetSpeedParams[] = {
+        { "tier", "int", true, "Speed tier: 0 Paused, 1 Slow, 2 Normal, 3 Fast, 4 Fastest" } };
+    static const ValueParam kStepParams[] = {
+        { "days", "int", false, "Days to advance, 1..100000 (default 1); rejected unless the game is paused" } };
+
+    SimCommandEntry entries[2];
+    entries[0].name = kSetSpeedCommandName;
+    entries[0].kind = EntryKind::kCommand;
+    entries[0].help.description = "Set the game speed tier (0 Paused .. 4 Fastest)";
+    entries[0].help.category = "gamespeed";
+    entries[0].help.owner = "GameSpeedControllerModule";
+    entries[0].help.params = kSetSpeedParams;
+    entries[0].help.paramCount = 1;
+    entries[0].handler = [this](const Json::Value& args) { return HandleSetSpeed(args); };
+
+    entries[1].name = kStepCommandName;
+    entries[1].kind = EntryKind::kCommand;
+    entries[1].help.description = "Advance the paused game by whole days (rejected unless paused)";
+    entries[1].help.category = "gamespeed";
+    entries[1].help.owner = "GameSpeedControllerModule";
+    entries[1].help.params = kStepParams;
+    entries[1].help.paramCount = 1;
+    entries[1].handler = [this](const Json::Value& args) { return HandleStep(args); };
+
+    mCommandsRegistered = mCommandSet.RegisterAll(host, entries, 2, "GameSpeedControllerModule");
+    if (mCommandsRegistered)
+        DIA_LOG_INFO("CoW", "GameSpeedControllerModule: cow.gamespeed.* commands registered");
+    else
+        DIA_LOG_ERROR("CoW", "GameSpeedControllerModule: cow.gamespeed.* registration failed and was rolled back");
+    return mCommandsRegistered;
+}
+
+void GameSpeedControllerModule::TryRegisterCommands()
+{
+    if (mCommandsAttempted)
+        return;
+    Cluiche::AppFlow::SimQueryHostModule* host = mSimQueryHost.Get();
+    if (!host)
+        return;   // not resolvable yet (or not wired in this app): retried on the next update
+    mCommandsAttempted = true;
+    mHostAdapter.reset(new ModuleHostAdapter(*host));
+    RegisterCommandsOn(*mHostAdapter);
+}
+
+void GameSpeedControllerModule::UnregisterCommands()
+{
+    mCommandSet.UnregisterAll();
+    mCommandsRegistered = false;
 }
 
 void GameSpeedControllerModule::OnConfigure(const char* configJson)
@@ -275,6 +426,8 @@ Dia::ApplicationFlow::StartResult GameSpeedControllerModule::DoStart()
     mHealthRegistered = true;
     UpdateGauges();
     UpdateHealth();
+    mCommandsAttempted = false;
+    TryRegisterCommands();
 
     DIA_LOG_INFO("CoW", "GameSpeedControllerModule: started at %.1f Hz, presets slow=%.3f normal=%.3f fast=%.3f fastest=%.3f s/day%s",
                  simHz, config.wallSecondsPerDay[0], config.wallSecondsPerDay[1], config.wallSecondsPerDay[2],
@@ -454,6 +607,7 @@ void GameSpeedControllerModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
     UpdateGauges();
     UpdateHealth();
     TryRegisterSaveParticipant();
+    TryRegisterCommands();
 #ifdef DIA_DEBUG
     TryRegisterDebugDomain();
 #endif
@@ -548,6 +702,8 @@ Dia::ApplicationFlow::StopResult GameSpeedControllerModule::DoStop()
     mDebugDomain.reset();
 #endif
     UnregisterSaveParticipant();
+    UnregisterCommands();
+    mCommandsAttempted = true;   // no re-registration after Stop
     for (auto& handle : mSubscriptions)
         handle = Dia::MessageBus::BusSubscriptionHandle();
 

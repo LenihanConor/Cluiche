@@ -1,6 +1,6 @@
 #pragma once
 // IWeatherTestbedCommandSink: the seam through which WeatherTestbedModule posts the commands a control lists in
-// WeatherTestbedCardModel (sim commands and GameSpeed debug-domain commands). Tests use a fake; the real sink routes
+// WeatherTestbedCardModel (all sim-hosted commands, including cow.gamespeed.*). Tests use a fake; the real sink routes
 // through the sim-hosted command registry. SimPU only.
 #include <Testbeds/WeatherTestbed/WeatherTestbedCardModel.h>
 

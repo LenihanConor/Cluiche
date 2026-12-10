@@ -44,7 +44,7 @@ bool SameCommands(const std::vector<WeatherTestbedCardCommand>& a, const std::ve
     if (a.size() != b.size()) { return false; }
     for (size_t i = 0; i < a.size(); ++i)
     {
-        if (a[i].target != b[i].target || a[i].domain != b[i].domain || a[i].name != b[i].name || !(a[i].args == b[i].args)) { return false; }
+        if (a[i].name != b[i].name || !(a[i].args == b[i].args)) { return false; }
     }
     return true;
 }

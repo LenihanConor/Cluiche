@@ -21,26 +21,13 @@ constexpr const char* kLog = "WeatherTestbed";
 constexpr const char* kWorldReadyMetric = "weather_testbed.world_ready_ms";
 const Dia::Observation::Metric::MetricInfo kWorldReadyInfo{ "Weather testbed world ready", "Last bundle load request to Ready", "ms" };
 
-// The real sink: sim commands run by name; a debug-domain command goes through the sim-hosted "debug.panel_command"
-// ({domain, cmd, args}), the same route the panel uses.
+// The real sink: every command is a sim-hosted command posted by name through DiaAPI.
 class ApiCommandSink : public IWeatherTestbedCommandSink
 {
 public:
     bool Post(const WeatherTestbedCardCommand& command, std::string* outError) override
     {
-        Json::Value result;
-        if (command.target == WeatherTestbedCardCommand::Target::kDomainCommand)
-        {
-            Json::Value wrapped(Json::objectValue);
-            wrapped["domain"] = command.domain;
-            wrapped["cmd"] = command.name;
-            wrapped["args"] = command.args.isObject() ? command.args : Json::Value(Json::objectValue);
-            result = Dia::API::ExecuteCommandJson(Dia::Core::StringCRC("debug.panel_command"), wrapped);
-        }
-        else
-        {
-            result = Dia::API::ExecuteCommandJson(Dia::Core::StringCRC(command.name.c_str()), command.args);
-        }
+        const Json::Value result = Dia::API::ExecuteCommandJson(Dia::Core::StringCRC(command.name.c_str()), command.args);
         if (result.isObject() && result.get("success", false).asBool()) { return true; }
         if (outError != nullptr) { *outError = result.isObject() ? result.get("error", "command failed").asString() : "command failed"; }
         return false;

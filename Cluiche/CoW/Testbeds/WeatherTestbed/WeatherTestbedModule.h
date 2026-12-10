@@ -80,8 +80,8 @@ public:
     // ---- Step one week (plan row 11, ACs 12, 13). SimPU only. ----
     // Refused (false, nothing posted, reason in `outReason`) until the bundle is Ready (the weather-ready check is part of
     // Ready), or with no command sink. Otherwise posts WeatherTestbedCardModel::StepOneWeekCommands for the current mode
-    // through the sink: Sync = world step kick then GameSpeed pause; Deferred = GameSpeed step 7 days. Speed and pause go only
-    // through GameSpeed commands. A sink failure stops the hand-off and returns its error. Changes no other state.
+    // through the sink: Sync = world step kick then cow.gamespeed.set_speed {tier:0}; Deferred = cow.gamespeed.step {days:7}. Speed and pause go only
+    // through the cow.gamespeed.* commands. A sink failure stops the hand-off and returns its error. Changes no other state.
     bool StepOneWeek(std::string* outReason = nullptr);
     // Borrowed. With none set, DoStart wires the real sink (sim-hosted command registry); tests set a fake.
     void SetCommandSink(IWeatherTestbedCommandSink* sink) { mSink = sink; }

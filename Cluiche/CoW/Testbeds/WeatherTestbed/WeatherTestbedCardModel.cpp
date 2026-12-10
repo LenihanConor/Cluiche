@@ -1,6 +1,7 @@
 #include "Testbeds/WeatherTestbed/WeatherTestbedCardModel.h"
 
 #include <World/WorldStep/WorldStepModule.h>
+#include <Game/GameSpeed/GameSpeedControllerModule.h>
 #include <Shared/WorldSimNames.h>
 
 #include <cstdio>
@@ -19,17 +20,6 @@ namespace {
 WeatherTestbedCardCommand SimCommand(const char* name, Json::Value args)
 {
     WeatherTestbedCardCommand c;
-    c.target = WeatherTestbedCardCommand::Target::kSimCommand;
-    c.name = name;
-    c.args = std::move(args);
-    return c;
-}
-
-WeatherTestbedCardCommand GameSpeedCommand(const char* name, Json::Value args)
-{
-    WeatherTestbedCardCommand c;
-    c.target = WeatherTestbedCardCommand::Target::kDomainCommand;
-    c.domain = kGameSpeedDomain;
     c.name = name;
     c.args = std::move(args);
     return c;
@@ -42,7 +32,7 @@ void Append(std::vector<WeatherTestbedCardCommand>& to, const std::vector<Weathe
         bool known = false;
         for (const WeatherTestbedCardCommand& t : to)
         {
-            if (t.target == c.target && t.domain == c.domain && t.name == c.name) { known = true; break; }
+            if (t.name == c.name) { known = true; break; }
         }
         if (!known) { to.push_back(c); }
     }
@@ -86,16 +76,15 @@ std::vector<WeatherTestbedCardCommand> StepOneWeekCommands(WeatherTestbedStepMod
     {
         Json::Value days(Json::objectValue);
         days["days"] = 7;
-        out.push_back(GameSpeedCommand("step", days));
+        out.push_back(SimCommand(GameSpeedControllerModule::kStepCommandName, days));
         return out;
     }
     Json::Value kick(Json::objectValue);
     kick["action"] = "kick";
     out.push_back(SimCommand(WorldStepModule::kStepCommandName, kick));
     Json::Value pause(Json::objectValue);
-    pause["key"] = "speed";
-    pause["value"] = 0;
-    out.push_back(GameSpeedCommand("setScale", pause));
+    pause["tier"] = 0;
+    out.push_back(SimCommand(GameSpeedControllerModule::kSetSpeedCommandName, pause));
     return out;
 }
 
