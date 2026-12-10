@@ -7,7 +7,7 @@
 **Depends on:** Shader Library Foundation (F1), Light and Hatch (F3), Colour and Surface (F4), E2E Showcase (proving ground)
 
 ## Status
-`Approved` (2026-12-10, user: "Approve as proposed"). Three techniques first built in the ToonShading showcase stage (commit 3bf60159f) move into the library so any consumer (the V-1 3D map is the expected second one) can use them.
+`Done` (2026-12-10, user: "Approve as proposed"). Three techniques first built in the ToonShading showcase stage (commit 3bf60159f) move into the library so any consumer (the V-1 3D map is the expected second one) can use them.
 
 ## Summary
 
