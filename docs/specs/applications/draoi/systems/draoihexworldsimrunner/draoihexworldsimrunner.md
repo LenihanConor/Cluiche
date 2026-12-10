@@ -27,7 +27,7 @@ WeatherTestbed F2/F3, HydrologyTestbed and EcologyTestbed each specify their own
 ## Non-Goals
 
 1. The checks' content, thresholds and the run plan tables: they are game content (GDD) and stay in CoW (`WeatherTestbedWeatherChecks`, `WeatherTestbedTestPlan`).
-2. Baking test worlds and the bake-time prechecks (HexWorldTestWorlds task).
+2. ~~Baking test worlds and the bake-time prechecks (HexWorldTestWorlds task).~~ Now Feature 5 ([bake-test-worlds.md](bake-test-worlds.md), Draft 2026-12-10); the baked worlds themselves and the CoW bake command stay CoW content.
 3. The editor's in-process sim host and run UI (T-2 / World Tooling).
 4. Stages, modules, commands, DiaAutomation, cards, graphs (WeatherTestbed F1, F4, F5).
 5. Equation correctness of any sim (each sim's own tests).
@@ -69,6 +69,7 @@ A small test helper in `DraoiHexWorldSimRunner/Testing/` runs a plan and fails o
 | 2. BaselineStore, EdgeCaseTable, report model and atomic writer | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/baseline-edgecases-report.md | Done (2026-12-06) |
 | 3. Runner core (adapter seam, plan, synchronous launcher, verdict, performance) | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/runner-core.md | Done (2026-12-08) |
 | 4. Weather adapter and `SLOW_` hook | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/weather-adapter.md | Done (2026-12-08) |
+| 5. Bake test worlds (recipes, bake-time prechecks, recorded hash) | @docs/specs/applications/draoi/systems/draoihexworldsimrunner/bake-test-worlds.md | Approved (2026-12-10) |
 
 Feature specs are written on demand. WeatherTestbed F2 rows 4-16 (helpers and the nine checks) continue in CoW meanwhile; F2 rows 17-20 (baseline) wait for Feature 2 here.
 
