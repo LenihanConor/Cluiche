@@ -18,7 +18,11 @@
                     "stages": [
                         "ToonShadingTestStage"
                     ],
-                    "dependencies": [],
+                    "dependencies": [
+                        "VisualDebuggerModule",
+                        "SimQueryHostModule",
+                        "DomainStateRelayModule"
+                    ],
                     "channels": [
                         {
                             "id": "SimToRender3D",
@@ -27,6 +31,10 @@
                         {
                             "id": "ToonShadingResult",
                             "role": "reads"
+                        },
+                        {
+                            "id": "ToonShadingParams",
+                            "role": "writes"
                         },
                         {
                             "id": "AutomationService",

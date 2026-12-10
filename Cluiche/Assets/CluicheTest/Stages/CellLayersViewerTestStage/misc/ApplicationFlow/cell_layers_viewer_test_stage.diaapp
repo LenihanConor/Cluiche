@@ -25,7 +25,8 @@
                     "instance_id": "DomainStateBridgeModule",
                     "type_id": "DomainStateBridgeModule",
                     "stages": [
-                        "CellLayersViewerTestStage"
+                        "CellLayersViewerTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [],
                     "channels": [
@@ -90,7 +91,8 @@
                     "instance_id": "DomainStateRelayModule",
                     "type_id": "DomainStateRelayModule",
                     "stages": [
-                        "CellLayersViewerTestStage"
+                        "CellLayersViewerTestStage",
+                        "ToonShadingTestStage"
                     ],
                     "dependencies": [],
                     "channels": [

@@ -245,5 +245,11 @@
     <ClCompile Include="CluicheGameBaseline\TestDebugSectionBridge.cpp">
       <Filter>CluicheGameBaseline</Filter>
     </ClCompile>
+    <ClCompile Include="CluicheTest\TestToonShadingParams.cpp">
+      <Filter>CluicheTest</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CluicheTest\Modules\TestStages\ToonShadingParams.cpp">
+      <Filter>CluicheTest</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

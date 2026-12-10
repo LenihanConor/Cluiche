@@ -8,48 +8,14 @@
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaObservation/Log/DiaLog.h>
-#include <DiaToonShading/BandGradeParams.h>
-#include <DiaToonShading/GrainParams.h>
-#include <DiaToonShading/HatchParams.h>
-#include <DiaToonShading/InkParams.h>
-#include <DiaToonShading/LightParams.h>
-#include <DiaToonShading/LineParams.h>
-#include <DiaToonShading/PaletteParams.h>
 
 #include <bgfx/bgfx.h>
+
+#include <cstring>
 
 namespace CluicheTest {
 
 namespace {
-    // Task 2 scene inputs (frequency, octaves, ...). Task 5 replaces these with attribute-bound parameters.
-    constexpr float kFrequency  = 6.0f;
-    constexpr float kOctaves    = 5.0f;
-    constexpr float kLacunarity = 2.0f;
-    constexpr float kGain       = 0.5f;
-    constexpr float kRidgedMix  = 0.3f;
-    constexpr float kDriftX     = 0.011f;    // noise-space drift per tick
-    constexpr float kDriftY     = 0.007f;
-    // Task 3 composition inputs (stage-owned layout, see fs_toonshading.sc u_toonCompose). Task 5 binds these as attributes.
-    constexpr float kLightX = -0.5f, kLightY = 0.6f, kLightZ = 0.7f;   // direction to the light
-    constexpr float kHeightScale      = 0.12f;
-    constexpr float kIsoLevel         = 0.45f;
-    constexpr float kIsoWidthPx       = 2.5f;
-    constexpr float kContourInterval  = 0.08f;
-    constexpr float kContourWidthPx   = 1.0f;
-    constexpr float kHatchSlopeGain   = 0.6f;
-    constexpr float kHatchPixelScale  = 0.05f;   // world units per pixel
-    constexpr float kHatchStrength    = 0.75f;
-    constexpr float kInkWeight        = 1.0f;
-    constexpr float kInkR = 0.05f, kInkG = 0.04f, kInkB = 0.08f;
-    constexpr float kPaperLevel       = 0.9f;
-    // Task 4 colour and surface inputs. Task 5 binds these as attributes.
-    constexpr float kPrimaryR = 0.80f,   kPrimaryG = 0.72f,   kPrimaryB = 0.52f;   // sand
-    constexpr float kSecondaryR = 0.42f, kSecondaryG = 0.62f, kSecondaryB = 0.38f; // moss
-    constexpr float kAccentR = 0.78f,    kAccentG = 0.36f,    kAccentB = 0.28f;    // clay
-    constexpr float kPaletteScale = 3.0f, kPaletteSecondary = 0.5f, kPaletteAccent = 0.7f, kPaletteSoftness = 0.05f;
-    constexpr float kGradeSat0 = -0.5f, kGradeSat1 = 0.0f, kGradeSat2 = 0.35f, kGradeSat3 = 0.7f;   // by height band
-    constexpr float kGradeT0 = 0.25f, kGradeT1 = 0.4f, kGradeT2 = 0.55f, kGradeT3 = 0.7f, kGradeWidth = 0.08f;
-    constexpr float kGrainStrength = 0.12f, kGrainCells = 512.0f;
     constexpr unsigned kReadyFrames = 10;
     constexpr const char* kShaderRoot = "assets/shaders";   // Canvas default cooked shader root
 }
@@ -72,6 +38,7 @@ Dia::ApplicationFlow::StartResult ToonShadingRenderModule::DoStart()
 
     mResult = ToonShadingResult{};
     mTicks = 0;
+    mHaveParams = false;
     mProgram = std::make_unique<Dia::Bgfx::ShaderProgram>();
     const char* backend = "dx11";
     switch (bgfx::getRendererType())
@@ -108,6 +75,14 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     if (!mCanvas3D || !mProgram || !mProgram->IsValid() || mResult.failed)
         return;
 
+    if (const ToonShadingParamFrame* latest = mParamsInput.FetchLatest())
+    {
+        mParams = *latest;
+        mHaveParams = true;
+    }
+    if (!mHaveParams)
+        return;   // the sim half has not published yet (or failed to load the sidecars: it then fails the stage)
+
     bgfx::VertexLayout layout;
     layout.begin()
         .add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float)
@@ -126,64 +101,29 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     q[4] = {  1.f,  1.f, 0.f, 1.f, 0.f };
     q[5] = { -1.f,  1.f, 0.f, 0.f, 0.f };
 
-    const float t = static_cast<float>(mTicks);
-    const float scene[8] = {
-        kFrequency, kDriftX * t, kDriftY * t, kOctaves,
-        kLacunarity, kGain, kRidgedMix, 0.0f,
-    };
-    bgfx::UniformHandle u; u.idx = mSceneUniform;
-    bgfx::setUniform(u, scene, 2);
-
-    // Library parameter groups: packed with the library's own Pack() layout (defaults mirror the sidecars).
-    // Task 5 replaces these default-constructed structs with attribute-bound ToonParamBlocks.
-    const auto setPacked = [](uint16_t idx, const auto& params, uint16_t slots) {
-        float data[12] = {};
-        Dia::ToonShading::SlotWriter w(data, slots);
-        params.Pack(w);
+    // Every uniform is a straight copy of a packed array the sim half produced from the attribute sets. The only value
+    // computed here is the noise-space time offset: the drift RATE (an attribute) times the tick count (simulated time).
+    const auto set = [](uint16_t idx, const float* data, uint16_t slots) {
         bgfx::UniformHandle h; h.idx = idx;
         bgfx::setUniform(h, data, slots);
     };
-    setPacked(mLightUniform, Dia::ToonShading::LightParams{}, 1);
-    setPacked(mHatchUniform, Dia::ToonShading::HatchParams{}, 2);
-    setPacked(mInkUniform, Dia::ToonShading::InkParams{}, 1);
-    setPacked(mLineUniform, Dia::ToonShading::LineParams{}, 1);
-
-    Dia::ToonShading::PaletteParams palette;
-    palette.noiseScale = kPaletteScale;
-    palette.secondaryThreshold = kPaletteSecondary;
-    palette.accentThreshold = kPaletteAccent;
-    palette.edgeSoftness = kPaletteSoftness;
-    setPacked(mPaletteUniform, palette, 2);
-    Dia::ToonShading::BandGradeParams grade;
-    grade.threshold0 = kGradeT0; grade.threshold1 = kGradeT1; grade.threshold2 = kGradeT2; grade.threshold3 = kGradeT3;
-    grade.sat0 = kGradeSat0; grade.sat1 = kGradeSat1; grade.sat2 = kGradeSat2; grade.sat3 = kGradeSat3;
-    grade.width = kGradeWidth;
-    setPacked(mBandGradeUniform, grade, 3);
-    Dia::ToonShading::GrainParams grain;
-    grain.strength = kGrainStrength;
-    grain.cellsPerUv = kGrainCells;
-    setPacked(mGrainUniform, grain, 1);
-    const float paletteColours[12] = {
-        kPrimaryR, kPrimaryG, kPrimaryB, 0.f,
-        kSecondaryR, kSecondaryG, kSecondaryB, 0.f,
-        kAccentR, kAccentG, kAccentB, 0.f,
-    };
-    bgfx::UniformHandle upc; upc.idx = mPaletteColoursUniform;
-    bgfx::setUniform(upc, paletteColours, 3);
-
-    const float compose[16] = {
-        kLightX, kLightY, kLightZ, kHeightScale,
-        kIsoLevel, kIsoWidthPx, kContourInterval, kContourWidthPx,
-        kHatchSlopeGain, kHatchPixelScale, kHatchStrength, kInkWeight,
-        kInkR, kInkG, kInkB, kPaperLevel,
-    };
-    bgfx::UniformHandle uc; uc.idx = mComposeUniform;
-    bgfx::setUniform(uc, compose, 4);
-
-    // Per-technique toggles (ramp, hatch, ink, contours | palette, grade, grain, unused): all on by default.
-    const float toggles[8] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 0.f };
-    bgfx::UniformHandle ut; ut.idx = mTogglesUniform;
-    bgfx::setUniform(ut, toggles, 2);
+    const float* stage = mParams.stage;
+    float scene[ToonStageParams::kSceneSlots * 4];
+    std::memcpy(scene, stage + ToonStageParams::kSceneSlot * 4, sizeof(scene));
+    const float t = static_cast<float>(mTicks);
+    scene[1] *= t;
+    scene[2] *= t;
+    set(mSceneUniform, scene, ToonStageParams::kSceneSlots);
+    set(mComposeUniform, stage + ToonStageParams::kComposeSlot * 4, ToonStageParams::kComposeSlots);
+    set(mPaletteColoursUniform, stage + ToonStageParams::kPaletteColourSlot * 4, ToonStageParams::kPaletteColourSlots);
+    set(mTogglesUniform, stage + ToonStageParams::kToggleSlot * 4, ToonStageParams::kToggleSlots);
+    set(mLightUniform, mParams.light, 1);
+    set(mHatchUniform, mParams.hatch, 2);
+    set(mInkUniform, mParams.ink, 1);
+    set(mLineUniform, mParams.line, 1);
+    set(mPaletteUniform, mParams.palette, 2);
+    set(mBandGradeUniform, mParams.bandGrade, 3);
+    set(mGrainUniform, mParams.grain, 1);
 
     const uint16_t w = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowWidth());
     const uint16_t h = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowHeight());
@@ -235,6 +175,7 @@ void ToonShadingRenderModule::OnConnectStreams(Dia::ApplicationFlow::Application
 {
     mResultOutput.Connect(app);
     mCanvasService.Connect(app);
+    mParamsInput.Connect(app);
 }
 
 } // namespace CluicheTest
@@ -242,4 +183,6 @@ void ToonShadingRenderModule::OnConnectStreams(Dia::ApplicationFlow::Application
 namespace { using ToonShadingRenderModule_ = CluicheTest::ToonShadingRenderModule; using ToonShadingResult_ = CluicheTest::ToonShadingResult; }
 DIA_MODULE(ToonShadingRenderModule_);
 DIA_STREAM_TYPE(ToonShadingResult_);
+namespace { using ToonShadingParamFrame_ = CluicheTest::ToonShadingParamFrame; }
+DIA_STREAM_TYPE(ToonShadingParamFrame_);
 DIA_DESCRIBE(ToonShadingRenderModule_::kTypeId, "Draws the ToonShadingTestStage full-screen height-field shader.");

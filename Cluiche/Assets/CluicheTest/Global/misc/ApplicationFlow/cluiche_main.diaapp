@@ -499,6 +499,13 @@
             "to": "SimPU"
         },
         {
+            "id": "ToonShadingParams",
+            "kind": "FrameStream",
+            "payload_type": "ToonShadingParamFrame",
+            "from": "SimPU",
+            "to": "RenderPU"
+        },
+        {
             "id": "BootMenuNavRequest",
             "kind": "EventStream",
             "payload_type": "RenderToSimNavRequest",
@@ -1318,6 +1325,10 @@
                         {
                             "id": "ToonShadingResult",
                             "role": "writes"
+                        },
+                        {
+                            "id": "ToonShadingParams",
+                            "role": "reads"
                         },
                         {
                             "id": "KernelCanvas",

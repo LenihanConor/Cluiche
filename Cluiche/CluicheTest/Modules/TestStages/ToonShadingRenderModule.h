@@ -6,6 +6,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaGraphics/Interface/ICanvas.h>
 #include "Modules/TestStages/ToonShadingResult.h"
+#include "Modules/TestStages/ToonShadingParams.h"
+#include <DiaStreams/StreamReader.h>
 #include <cstdint>
 #include <memory>
 
@@ -16,7 +18,9 @@ namespace CluicheTest {
 
 // Render-thread half of ToonShadingTestStage: draws the full-screen quad with the stage-owned fragment shader
 // (fs_toonshading, composed from the DiaToonShading includes) into the Canvas3D "decal" pipeline view. bgfx
-// resources may only be touched on the render thread.
+// resources may only be touched on the render thread. Every look value arrives from the sim half as a packed
+// ToonShadingParamFrame over the "ToonShadingParams" FrameStream (the sim half owns the attribute sets); this module
+// only copies those floats into uniforms. Nothing is drawn until the first frame arrives.
 class ToonShadingRenderModule : public Dia::ApplicationFlow::RenderModule
 {
 public:
@@ -37,6 +41,7 @@ private:
 
     Dia::ApplicationFlow::StreamWriter<ToonShadingResult>               mResultOutput{this, "ToonShadingResult"};
     Dia::ApplicationFlow::ServiceStreamReader<Dia::Graphics::ICanvas>   mCanvasService{this, "KernelCanvas"};
+    Dia::ApplicationFlow::StreamReader<ToonShadingParamFrame>           mParamsInput{this, "ToonShadingParams"};
 
     Dia::Bgfx3D::Canvas3D*                      mCanvas3D = nullptr;
     std::unique_ptr<Dia::Bgfx::ShaderProgram>   mProgram;
@@ -54,6 +59,8 @@ private:
     uint16_t                                    mViewId = 0;
     unsigned                                    mTicks = 0;               // simulated-time source: tick count, not wall clock
     ToonShadingResult                           mResult;
+    ToonShadingParamFrame                       mParams;                  // latest frame from the sim half
+    bool                                        mHaveParams = false;
 };
 
 } // namespace CluicheTest

@@ -89,6 +89,8 @@
     <ClCompile Include="Modules\EngineModules\TriggerScriptModule.cpp" />
     <ClCompile Include="Modules\TestStages\ToonShadingTestStageModule.cpp" />
     <ClCompile Include="Modules\TestStages\ToonShadingRenderModule.cpp" />
+    <ClCompile Include="Modules\TestStages\ToonShadingParams.cpp" />
+    <ClCompile Include="Modules\TestStages\ToonShadingDebugDomain.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\TestMainStateProducerModule.h" />
@@ -164,6 +166,8 @@
     <ClInclude Include="Modules\TestStages\ToonShadingTestStageModule.h" />
     <ClInclude Include="Modules\TestStages\ToonShadingRenderModule.h" />
     <ClInclude Include="Modules\TestStages\ToonShadingResult.h" />
+    <ClInclude Include="Modules\TestStages\ToonShadingParams.h" />
+    <ClInclude Include="Modules\TestStages\ToonShadingDebugDomain.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Messages\order_messages.diagamemessages" />

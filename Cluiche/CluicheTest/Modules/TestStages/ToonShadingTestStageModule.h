@@ -1,16 +1,30 @@
 #pragma once
 #include "Modules/TestStages/TestStageModuleBase.h"
 #include "Modules/TestStages/ToonShadingResult.h"
+#include "Modules/TestStages/ToonShadingParams.h"
+#include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaStreams/StreamWriter.h>
 #include <DiaStreams/StreamReader.h>
 #include <DiaGraphics3D/FrameData3D.h>
 
+#ifdef DIA_DEBUG
+#include "Modules/VisualDebuggerModule.h"
+#include "Modules/DomainStateRelayModule.h"
+#include "Modules/SimQueryHostModule.h"
+#include "Modules/TestStages/ToonShadingDebugDomain.h"
+#include <memory>
+#endif
+
 namespace CluicheTest {
 
-// Sim half of the ToonShading stage: keeps the Canvas3D frame loop running (empty frame) and reports the render
-// half's status. The render half (ToonShadingRenderModule) draws the animated height field full-screen.
+// Sim half of the ToonShading stage: keeps the Canvas3D frame loop running (empty frame), reports the render
+// half's status, and OWNS every look parameter (ToonShadingParamSet, loaded from the stage's params/ sidecars). Each Sim
+// frame it publishes the packed parameters to the render half over the "ToonShadingParams" FrameStream. The panel
+// (ToonShadingDebugDomain, via the state relay) and the cluichetest.toonshading.* sim-hosted commands change values here,
+// on SimPU, so the render thread never shares mutable state with them.
+// The render half (ToonShadingRenderModule) draws the animated height field full-screen.
 class ToonShadingTestStageModule : public TestStageModuleBase
 {
 public:
@@ -21,7 +35,7 @@ public:
 
 protected:
     Dia::Core::StringCRC GetStageName() const override;
-    unsigned int GetBudgetFrames() const override { return 300; }
+    unsigned int GetBudgetFrames() const override { return kHoldFrames + 450; }
     const Dia::Core::StringCRC* GetCheckpointNames(unsigned int& outCount) const override;
     void OnStart(Dia::Automation::AutomationService* service) override;
     void OnUpdate(float deltaTime) override;
@@ -29,11 +43,38 @@ protected:
     void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
 
 private:
+    // Frames the stage stays up after the first frames are drawn (~15 s at 30 Hz): long enough for a live tweak
+    // session (E2E or by hand) before the automation release returns to Boot.
+    static constexpr unsigned int kHoldFrames = 450;
+
     Dia::ApplicationFlow::StreamWriter<Dia::Graphics3D::FrameData3D> mRenderOutput{this, "SimToRender3D"};
     Dia::ApplicationFlow::StreamReader<ToonShadingResult>            mResultInput{this, "ToonShadingResult"};
+    Dia::ApplicationFlow::StreamWriter<ToonShadingParamFrame>        mParamsOutput{this, "ToonShadingParams"};
 
     Dia::Graphics3D::FrameData3D mFrame;
     int                          mOutcome = 0;   // 0 pending, 1 passed, 2 failed
+    ToonShadingParamSet          mParams;
+    ToonShadingParamFrame        mParamFrame;
+    uint32_t                     mPublishedRevision = 0;
+    unsigned int                 mHoldFrames = 0;
+    bool                         mParamsLoaded = false;
+
+#ifdef DIA_DEBUG
+    void TryBuildPanel();   // retried each frame until the relay's channel is up (it starts after this module)
+    void TeardownPanel();
+    void RegisterCommands();
+    void UnregisterCommands();
+
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule>   mVisualDebuggerRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mStateRelayRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule>     mSimQueryHostRef{this};
+    std::unique_ptr<ToonShadingDebugDomain> mDomain;
+    Dia::VisualDebugger::IDebugDomain*      mPanelDomain = nullptr;   // owned by the relay; null when not attached
+    bool                                    mDomainRegistered = false;
+    bool                                    mPanelGaveUp = false;
+    unsigned int                            mPanelAttempts = 0;
+    bool                                    mCommandsRegistered = false;
+#endif
 };
 
 } // namespace CluicheTest
