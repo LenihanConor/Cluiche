@@ -41,6 +41,12 @@ private:
     Dia::Bgfx3D::Canvas3D*                      mCanvas3D = nullptr;
     std::unique_ptr<Dia::Bgfx::ShaderProgram>   mProgram;
     uint16_t                                    mSceneUniform = 0xFFFF;   // bgfx uniform handle index (vec4[2])
+    uint16_t                                    mComposeUniform = 0xFFFF;
+    uint16_t                                    mTogglesUniform = 0xFFFF;
+    uint16_t                                    mLightUniform = 0xFFFF;
+    uint16_t                                    mHatchUniform = 0xFFFF;
+    uint16_t                                    mInkUniform = 0xFFFF;
+    uint16_t                                    mLineUniform = 0xFFFF;
     uint16_t                                    mViewId = 0;
     unsigned                                    mTicks = 0;               // simulated-time source: tick count, not wall clock
     ToonShadingResult                           mResult;

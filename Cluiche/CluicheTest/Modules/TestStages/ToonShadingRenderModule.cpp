@@ -8,6 +8,10 @@
 #include <DiaBgfx3D/RenderPipeline.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaToonShading/HatchParams.h>
+#include <DiaToonShading/InkParams.h>
+#include <DiaToonShading/LightParams.h>
+#include <DiaToonShading/LineParams.h>
 
 #include <bgfx/bgfx.h>
 
@@ -22,6 +26,19 @@ namespace {
     constexpr float kRidgedMix  = 0.3f;
     constexpr float kDriftX     = 0.011f;    // noise-space drift per tick
     constexpr float kDriftY     = 0.007f;
+    // Task 3 composition inputs (stage-owned layout, see fs_toonshading.sc u_toonCompose). Task 5 binds these as attributes.
+    constexpr float kLightX = -0.5f, kLightY = 0.6f, kLightZ = 0.7f;   // direction to the light
+    constexpr float kHeightScale      = 0.12f;
+    constexpr float kIsoLevel         = 0.45f;
+    constexpr float kIsoWidthPx       = 2.5f;
+    constexpr float kContourInterval  = 0.08f;
+    constexpr float kContourWidthPx   = 1.0f;
+    constexpr float kHatchSlopeGain   = 0.6f;
+    constexpr float kHatchPixelScale  = 0.05f;   // world units per pixel
+    constexpr float kHatchStrength    = 0.75f;
+    constexpr float kInkWeight        = 1.0f;
+    constexpr float kInkR = 0.05f, kInkG = 0.04f, kInkB = 0.08f;
+    constexpr float kPaperLevel       = 0.9f;
     constexpr unsigned kReadyFrames = 10;
     constexpr const char* kShaderRoot = "assets/shaders";   // Canvas default cooked shader root
 }
@@ -60,6 +77,12 @@ Dia::ApplicationFlow::StartResult ToonShadingRenderModule::DoStart()
         return Dia::ApplicationFlow::StartResult::kReady;
     }
     mSceneUniform = bgfx::createUniform("u_toonScene", bgfx::UniformType::Vec4, 2).idx;
+    mComposeUniform = bgfx::createUniform("u_toonCompose", bgfx::UniformType::Vec4, 4).idx;
+    mTogglesUniform = bgfx::createUniform("u_toonToggles", bgfx::UniformType::Vec4, 2).idx;
+    mLightUniform = bgfx::createUniform("u_toonLight", bgfx::UniformType::Vec4, 1).idx;
+    mHatchUniform = bgfx::createUniform("u_toonHatch", bgfx::UniformType::Vec4, 2).idx;
+    mInkUniform = bgfx::createUniform("u_toonInk", bgfx::UniformType::Vec4, 1).idx;
+    mLineUniform = bgfx::createUniform("u_toonLine", bgfx::UniformType::Vec4, 1).idx;
     mViewId = mCanvas3D->GetRenderPipeline().ViewIdForLayer(Dia::Core::StringCRC("decal"));
     DIA_LOG_INFO("CluicheTest", "ToonShading: program loaded (backend %s), drawing on view %u", backend, static_cast<unsigned>(mViewId));
     return Dia::ApplicationFlow::StartResult::kReady;
@@ -96,6 +119,34 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     bgfx::UniformHandle u; u.idx = mSceneUniform;
     bgfx::setUniform(u, scene, 2);
 
+    // Library parameter groups: packed with the library's own Pack() layout (defaults mirror the sidecars).
+    // Task 5 replaces these default-constructed structs with attribute-bound ToonParamBlocks.
+    const auto setPacked = [](uint16_t idx, const auto& params, uint16_t slots) {
+        float data[8] = {};
+        Dia::ToonShading::SlotWriter w(data, slots);
+        params.Pack(w);
+        bgfx::UniformHandle h; h.idx = idx;
+        bgfx::setUniform(h, data, slots);
+    };
+    setPacked(mLightUniform, Dia::ToonShading::LightParams{}, 1);
+    setPacked(mHatchUniform, Dia::ToonShading::HatchParams{}, 2);
+    setPacked(mInkUniform, Dia::ToonShading::InkParams{}, 1);
+    setPacked(mLineUniform, Dia::ToonShading::LineParams{}, 1);
+
+    const float compose[16] = {
+        kLightX, kLightY, kLightZ, kHeightScale,
+        kIsoLevel, kIsoWidthPx, kContourInterval, kContourWidthPx,
+        kHatchSlopeGain, kHatchPixelScale, kHatchStrength, kInkWeight,
+        kInkR, kInkG, kInkB, kPaperLevel,
+    };
+    bgfx::UniformHandle uc; uc.idx = mComposeUniform;
+    bgfx::setUniform(uc, compose, 4);
+
+    // Per-technique toggles (ramp, hatch, ink, contours | palette, grade, grain, unused): all on by default.
+    const float toggles[8] = { 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 1.f, 0.f };
+    bgfx::UniformHandle ut; ut.idx = mTogglesUniform;
+    bgfx::setUniform(ut, toggles, 2);
+
     const uint16_t w = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowWidth());
     const uint16_t h = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowHeight());
     bgfx::setViewRect(mViewId, 0, 0, w, h);
@@ -112,11 +163,23 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
 
 void ToonShadingRenderModule::Teardown()
 {
-    if (mSceneUniform != 0xFFFF)
+    // RenderModule (which owns the Canvas) can stop before this module: bgfx is then already shut down and has
+    // freed every handle, so destroying them again would dereference a dead context. Drop them without destroying.
+    if (!mCanvas3D || !mCanvas3D->IsInitialised())
     {
-        bgfx::UniformHandle u; u.idx = mSceneUniform;
-        bgfx::destroy(u);
-        mSceneUniform = 0xFFFF;
+        for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform })
+            *idx = 0xFFFF;
+        (void)mProgram.release();   // ~ShaderProgram would call bgfx::destroy on a freed context
+        return;
+    }
+    for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform })
+    {
+        if (*idx != 0xFFFF)
+        {
+            bgfx::UniformHandle u; u.idx = *idx;
+            bgfx::destroy(u);
+            *idx = 0xFFFF;
+        }
     }
     mProgram.reset();
 }
