@@ -27,6 +27,10 @@
     <ClInclude Include="Testing\InkReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="LineParams.h" />
+    <ClInclude Include="Testing\LineReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">

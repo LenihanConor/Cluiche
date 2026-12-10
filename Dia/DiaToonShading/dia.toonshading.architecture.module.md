@@ -39,6 +39,8 @@ public_api:
     - Shaders/toon/common.sh
     - Shaders/toon/params.sh
     - Shaders/toon/ink.sh
+    - Dia/DiaToonShading/LineParams.h
+    - Shaders/toon/lines.sh
   namespaces:
     - Dia::ToonShading
   entry_points: []
