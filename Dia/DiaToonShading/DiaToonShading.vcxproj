@@ -44,6 +44,9 @@
     <ClInclude Include="Testing\MarkReference.h" />
     <ClInclude Include="OverlayParams.h" />
     <ClInclude Include="Testing\OverlayReference.h" />
+    <ClInclude Include="BandGradeParams.h" />
+    <ClInclude Include="GradePresetsParams.h" />
+    <ClInclude Include="Testing\GradeReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />
