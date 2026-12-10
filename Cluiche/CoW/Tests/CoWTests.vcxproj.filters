@@ -1050,6 +1050,9 @@
     <ClCompile Include="..\World\Weather\Debug\WeatherWindHexOverlay.cpp">
       <Filter>CoW\World\Weather\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherDetailsInView.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">

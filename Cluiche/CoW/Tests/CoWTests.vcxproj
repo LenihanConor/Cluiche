@@ -592,6 +592,7 @@
     <ClCompile Include="..\World\Weather\Debug\WeatherFieldOffer.cpp" />
     <ClCompile Include="Weather\TestWeatherWindHexOverlay.cpp" />
     <ClCompile Include="..\World\Weather\Debug\WeatherWindHexOverlay.cpp" />
+    <ClCompile Include="Weather\TestWeatherDetailsInView.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

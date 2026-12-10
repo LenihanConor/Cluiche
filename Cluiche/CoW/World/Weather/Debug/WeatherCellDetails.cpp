@@ -2,6 +2,7 @@
 
 #include <DiaObservation/Log/DiaLog.h>
 #include <Shared/WorldSimNames.h>
+#include <DraoiHexWorldView/HexWorldView.h>
 
 #include <cstdio>
 
@@ -48,6 +49,7 @@ WeatherCellDetails::~WeatherCellDetails()
 
 bool WeatherCellDetails::Register(Dia::CellLayers::CellLayerRegistry& registry, const Dia::Graphics::CellGridDesc* grid)
 {
+    if (mViewHosted) { return true; }   // the view hosts the rows; a registry provider would double them
     Unregister();
     mExplainer.reset();
     const Dia::CellLayers::CellDetailRegisterResult r = registry.Details().Register(
@@ -60,6 +62,23 @@ bool WeatherCellDetails::Register(Dia::CellLayers::CellLayerRegistry& registry, 
     }
     mRegistry = &registry;
     mGrid = grid;
+    return true;
+}
+
+bool WeatherCellDetails::AddTo(Draoi::HexWorld::HexWorldView& view)
+{
+    const bool wasRegistered = mRegistry != nullptr;
+    Dia::CellLayers::CellLayerRegistry* registry = mRegistry;
+    const Dia::Graphics::CellGridDesc* grid = mGrid;
+    Unregister();
+    mExplainer.reset();
+    if (!view.AddDetailProvider(kViewProviderName, fastdelegate::MakeDelegate(this, &WeatherCellDetails::Build)))
+    {
+        if (wasRegistered) { Register(*registry, grid); }   // leave things as they were
+        DIA_LOG_ERROR(Weather::kLogChannel, "WTH: handing the weather cell detail provider to the HexWorld view failed");
+        return false;
+    }
+    mViewHosted = true;
     return true;
 }
 

@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace Draoi { namespace HexWorld { class HexWorldView; } }
+
 namespace CoW {
 namespace WeatherDebug {
 
@@ -71,9 +73,18 @@ public:
 
     // Registers the provider on `grid`. Replaces any previous registration made through this object. On failure logs one
     // Error (channel WTH) and returns false.
+    // Once AddTo has succeeded the view is the host and Register is a no-op returning true (no second provider on the grid).
     bool Register(Dia::CellLayers::CellLayerRegistry& registry, const Dia::Graphics::CellGridDesc* grid);
     void Unregister();
     bool IsRegistered() const { return mRegistry != nullptr; }
+
+    // Roadmap W1 (AC 30): hands the provider to the shared HexWorldView so the rows show in the HexWorld Viewer's selection
+    // block. Retires any CellLayerRegistry registration made through this object (W2 removes that path). The provider is
+    // named kViewProviderName: the view already registers a provider named after the offering system ("Weather"), so the
+    // two must differ. False (nothing changed) when the view rejects it. This object must outlive the view's Teardown.
+    static constexpr const char* kViewProviderName = "Weather detail";
+    bool AddTo(Draoi::HexWorld::HexWorldView& view);
+    bool IsViewHosted() const { return mViewHosted; }
 
     // The provider callback (CellDetailProviderFn). No rows for a cell past the cell count or before a sim is readable;
     // one text row while the step runs.
@@ -90,6 +101,7 @@ private:
     Draoi::HexWorld::WorldCellFields& mCellFields;
     Dia::CellLayers::CellLayerRegistry* mRegistry = nullptr;
     const Dia::Graphics::CellGridDesc* mGrid = nullptr;
+    bool mViewHosted = false;
 
     // The explainer copies the neighbour table once, so it is cached and rebuilt when the sim or the commit changes.
     std::unique_ptr<Weather::CellExplainer> mExplainer;
