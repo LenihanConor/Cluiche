@@ -60,7 +60,7 @@ Each technique has a C++ parameter struct (for example `Dia::ToonShading::InkPar
 | 2 | Ink and Lines | Constant-width iso-line ink, margin-edge ink, weight and noise width, form lines, contours, line boil | [ink-and-lines.md](ink-and-lines.md) | Approved |
 | 3 | Light and Hatch | Toon ramp lighting, slope blend, coverage-driven hatching with zoom-aware spacing and cross-hatch | [light-and-hatch.md](light-and-hatch.md) | Approved |
 | 4 | Colour and Surface | Palette slots by noise bands, procedural marks, masked overlay, band saturation grade, weighted grade cross-fade, paper grain | [colour-and-surface.md](colour-and-surface.md) | Approved |
-| 5 | ToonShading E2E Showcase | A `ToonShading` CluicheTest stage plus E2E scenario that combines every technique (foundation noise and colour, ink, toon ramp and hatch, palette, grade and grain) into one eye-catching, live-tweakable demo, captured and compared with a golden. Added 2026-12-09 (user), moved from Feature 1 task 6. Needs an HTML mockup of the combined look first | not specced | Run /spec-feature after Features 2-4 are Done |
+| 5 | ToonShading E2E Showcase | A `ToonShading` CluicheTest stage plus E2E scenario that combines every technique (foundation noise and colour, ink, toon ramp and hatch, palette, grade and grain) on one animated height field, live-tweakable, captured and compared with a golden. Added 2026-12-09 (user), moved from Feature 1 task 6 | [toonshading-e2e-showcase.md](toonshading-e2e-showcase.md) | Approved |
 | — | Sprite and mesh ink | Alpha-edge ink for sprites; outline ink for meshes | not specced | Spec once CoW decides how dragons are drawn (ODQ 1) |
 
 Build order: 1, then 2, 3 and 4 in any order, then 5 last. The DraoiHexWorldRender3D Hex Terrain Material needs all four.
