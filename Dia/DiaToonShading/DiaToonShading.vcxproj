@@ -28,6 +28,8 @@
     <ClInclude Include="Testing\SampleParams.h" />
     <ClInclude Include="Testing\ParamsReference.h" />
     <ClInclude Include="Testing\ToonGoldenHarness.h" />
+    <ClInclude Include="InkParams.h" />
+    <ClInclude Include="Testing\InkReference.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp" />

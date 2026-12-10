@@ -23,6 +23,10 @@
     <ClInclude Include="Testing\ToonGoldenHarness.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="InkParams.h" />
+    <ClInclude Include="Testing\InkReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
