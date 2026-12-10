@@ -9,5 +9,5 @@
 | 4 | Compose F4 techniques: palette, grade, grain | AC 2 (those techniques), 8 | Done | sonnet | F4 Done (2acf56d38), unblocked |
 | 5 | Toggles and attribute panel bound to every parameter group | AC 3 | Done | sonnet | Generated from sidecars, no per-technique code |
 | 6 | Deterministic capture mode (seed, pinned time) | AC 4 | Done | sonnet | |
-| 7 | E2E scenario `toonshading`: golden compare and live-tweak check | AC 5, 6 | Pending | sonnet | Golden generated once, then committed |
+| 7 | E2E scenario `toonshading`: golden compare and live-tweak check | AC 5, 6 | Done | sonnet | Golden generated once, then committed |
 | 8 | Close-out: gap audit and edge tests | AC 7 | Pending | sonnet | Exhaustive pass; no mutation checks |

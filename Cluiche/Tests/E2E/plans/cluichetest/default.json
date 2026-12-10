@@ -28,6 +28,7 @@
         "scenarios/cluichetest/cellfield_render/test_cellfield_render.py",
         "scenarios/cluichetest/render_target3d/test_render_target3d.py",
         "scenarios/cluichetest/toonshading/test_toonshading_params.py",
+        "scenarios/cluichetest/toonshading/test_toonshading_capture.py",
         "scenarios/cluichetest/celllayers/test_celllayers_smoke.py",
         "scenarios/cluichetest/celllayers/test_celllayers_mirror.py",
         "scenarios/cluichetest/celllayers/test_celllayers_help.py",
