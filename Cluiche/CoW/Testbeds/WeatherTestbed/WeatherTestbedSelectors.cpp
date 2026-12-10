@@ -7,6 +7,7 @@
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 
 #include <fstream>
 
@@ -68,6 +69,7 @@ bool WeatherTestbedSelectors::LoadFile(const char* path, std::string& error)
 
 bool WeatherTestbedSelectors::Resolve(const Weather::WeatherStage& stage, std::string& error)
 {
+    DIA_PROFILE_SCOPE("WeatherTestbedSelectors::Resolve", ::Dia::Observation::Profile::Category::kNone);
     mResolved = false;
     if (!mHasBlock) { Fail(error, "no selector block loaded"); return false; }
     const Draoi::HexWorld::Weather::WeatherSimulation* sim = stage.CommittedSim();
