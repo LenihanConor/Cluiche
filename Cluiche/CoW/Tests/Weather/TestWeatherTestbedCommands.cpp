@@ -181,7 +181,7 @@ TEST(WeatherTestbedCommands, StatusReportsTheFields)
     Rig r;
     r.list.SetClockSource([]() {
         WeatherTestbedCommandList::ClockReading c;
-        c.valid = true; c.day = 7 * 14; c.hasStepMs = true; c.stepMs = 12.5;
+        c.valid = true; c.day = 7 * 14; c.hasStepMs = true; c.stepMs = 12.5; c.withinBudget = false;
         return c;
     });
     Json::Value idle = r.list.HandleStatus(Json::Value(Json::objectValue));
@@ -203,6 +203,13 @@ TEST(WeatherTestbedCommands, StatusReportsTheFields)
     EXPECT_EQ(s["week"].asUInt64(), 14u);
     EXPECT_EQ(s["season"].asUInt64(), 1u);   // week 14 is the first week of season 1
     EXPECT_DOUBLE_EQ(s["lastStepMs"].asDouble(), 12.5);
+    // Plan row 24 (AC 26): budget and performance label
+    EXPECT_TRUE(s.isMember("stepBudgetMs"));
+    EXPECT_DOUBLE_EQ(s["stepBudgetMs"].asDouble(), 4.2);
+    EXPECT_TRUE(s.isMember("perfLabel"));
+    EXPECT_TRUE(s.isMember("withinBudget"));
+    EXPECT_TRUE(s["withinBudget"].isBool());
+    EXPECT_FALSE(s["withinBudget"].asBool());  // 12.5 ms > 4.2 ms budget
 }
 
 TEST(WeatherTestbedCommands, StatusOmitsClockFieldsWithoutAClockSource)

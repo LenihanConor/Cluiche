@@ -8,6 +8,7 @@
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <Shared/CoWCalendar.h>
 #include <chrono>
 
 namespace CoW {
@@ -60,6 +61,7 @@ WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceI
             c.day = worldStep->GetCurrentKey();
             c.hasStepMs = true;
             c.stepMs = worldStep->LastStepMs();
+            c.withinBudget = c.stepMs <= 4.2;  // Plan row 24 (AC 26): step budget is 4.2 ms
         }
         return c;
     });
@@ -427,6 +429,28 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
     TryWireWeatherDebug();
     TryRegisterCommands();
+
+    // Plan row 24 (AC 26): log weekly step ms at most once per week if we have new data
+    if (mBundleState == WeatherTestbedBundleState::kReady)
+    {
+        if (WorldStepModule* worldStep = mWorldStepRef.Get())
+        {
+            uint64_t currentWeek = WeekOf(worldStep->GetCurrentKey());
+            if (currentWeek != mLastLoggedWeek)
+            {
+                mLastLoggedWeek = currentWeek;
+                double lastStepMs = worldStep->LastStepMs();
+                if (lastStepMs > 0.0)
+                {
+                    bool withinBudget = lastStepMs <= 4.2;
+                    DIA_LOG_INFO(kLog, "WeatherTestbedModule: week %llu step took %.1f ms (budget 4.2 ms, %s)",
+                                 static_cast<unsigned long long>(currentWeek), lastStepMs,
+                                 withinBudget ? "within budget" : "OVER budget");
+                }
+            }
+        }
+    }
+
     if (mBundleState != WeatherTestbedBundleState::kRequested) { return; }
     if (!mPendingLoaded)
     {
@@ -447,6 +471,7 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     mBundleState = WeatherTestbedBundleState::kReady;
     mPendingLoaded = false;
     mWorldReadyMs = NowMs() - mRequestedAtMs;
+    mLastLoggedWeek = static_cast<uint64_t>(-1);  // Reset to log the first week when Ready is reached
     if (mWorldReadyGauge == nullptr)
     {
         mWorldReadyGauge = Dia::Observation::Metric::MetricRegistry::Instance().RegisterGauge(

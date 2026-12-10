@@ -189,6 +189,7 @@ private:
     std::string mBundleError;
     std::function<WeatherTestbedHealthInput()> mWeatherHealth;
     Dia::Observation::Metric::Gauge* mWorldReadyGauge = nullptr;
+    uint64_t mLastLoggedWeek = static_cast<uint64_t>(-1);  // Plan row 24 (AC 26): track week for logging step ms
 };
 
 } // namespace CoW

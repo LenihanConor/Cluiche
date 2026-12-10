@@ -24,12 +24,14 @@ public:
     static const uint32_t kOwnEntryCount = 2;
 
     // The world step's clock, when it has one. `hasStepMs`: the world step has a last step duration to report.
+    // `withinBudget`: the last step was within the 4.2 ms budget (only valid if hasStepMs is true).
     struct ClockReading
     {
         bool valid = false;
         uint64_t day = 0;
         bool hasStepMs = false;
         double stepMs = 0.0;
+        bool withinBudget = true;   // only valid when hasStepMs is true
     };
     using ClockSource = std::function<ClockReading()>;
 

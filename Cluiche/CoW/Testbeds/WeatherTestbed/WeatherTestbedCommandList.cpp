@@ -142,6 +142,8 @@ Json::Value WeatherTestbedCommandList::HandleStatus(const Json::Value&)
     r["stepMode"] = mModule.GetStepMode() == WeatherTestbedStepMode::kDeferred ? "Deferred" : "Sync";
     const double readyMs = mModule.GetWorldReadyMs();
     if (readyMs >= 0.0) { r["worldReadyMs"] = readyMs; }
+    // Plan row 24 (AC 26): step budget and performance label
+    r["stepBudgetMs"] = 4.2;
     if (mClock)
     {
         const ClockReading c = mClock();
@@ -150,9 +152,18 @@ Json::Value WeatherTestbedCommandList::HandleStatus(const Json::Value&)
             r["day"] = static_cast<Json::UInt64>(c.day);
             r["week"] = static_cast<Json::UInt64>(WeekOf(c.day));
             r["season"] = static_cast<Json::UInt64>(SeasonOf(c.day) % kSeasonsPerYear);
-            if (c.hasStepMs) { r["lastStepMs"] = c.stepMs; }
+            if (c.hasStepMs)
+            {
+                r["lastStepMs"] = c.stepMs;
+                r["withinBudget"] = c.withinBudget;
+            }
         }
     }
+#ifdef DIA_DEBUG
+    r["perfLabel"] = "NotMeasured (Debug)";
+#else
+    r["perfLabel"] = "Measured";
+#endif
     return r;
 }
 
