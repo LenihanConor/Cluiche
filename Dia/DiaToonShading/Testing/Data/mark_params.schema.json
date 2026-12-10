@@ -1,0 +1,147 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_mark_params",
+  "entries": [
+    {
+      "key": "marks.cellSize",
+      "kind": "parameter",
+      "label": "marks.cellSize",
+      "description": "World units per mark cell; also the period of the vein noise.",
+      "type": "float",
+      "min": 0.01,
+      "max": 10.0,
+      "default": 0.2
+    },
+    {
+      "key": "marks.positionJitter",
+      "kind": "parameter",
+      "label": "marks.positionJitter",
+      "description": "How far a mark wanders from its cell centre, as a share of the cell.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "marks.angle",
+      "kind": "parameter",
+      "label": "marks.angle",
+      "description": "Base direction of ticks and strokes, in degrees.",
+      "type": "float",
+      "min": -180.0,
+      "max": 180.0,
+      "default": 0.0
+    },
+    {
+      "key": "marks.angleJitter",
+      "kind": "parameter",
+      "label": "marks.angleJitter",
+      "description": "Random turn of each tick or stroke either side of the base angle, in degrees.",
+      "type": "float",
+      "min": 0.0,
+      "max": 180.0,
+      "default": 40.0
+    },
+    {
+      "key": "marks.tickLength",
+      "kind": "parameter",
+      "label": "marks.tickLength",
+      "description": "Half length of a tick as a share of the cell.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "default": 0.3
+    },
+    {
+      "key": "marks.strokeLength",
+      "kind": "parameter",
+      "label": "marks.strokeLength",
+      "description": "Half length of a stroke as a share of the cell.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "default": 0.5
+    },
+    {
+      "key": "marks.dotRadius",
+      "kind": "parameter",
+      "label": "marks.dotRadius",
+      "description": "Radius of a dot as a share of the cell.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "default": 0.15
+    },
+    {
+      "key": "marks.speckRadiusPx",
+      "kind": "parameter",
+      "label": "marks.speckRadiusPx",
+      "description": "Radius of a speck in screen pixels.",
+      "type": "float",
+      "min": 0.1,
+      "max": 4.0,
+      "default": 0.75
+    },
+    {
+      "key": "marks.lineWidthPx",
+      "kind": "parameter",
+      "label": "marks.lineWidthPx",
+      "description": "Width of ticks and strokes in screen pixels.",
+      "type": "float",
+      "min": 0.25,
+      "max": 8.0,
+      "default": 1.5
+    },
+    {
+      "key": "marks.veinWidth",
+      "kind": "parameter",
+      "label": "marks.veinWidth",
+      "description": "Half width of a vein in noise value at density 1.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "default": 0.05
+    },
+    {
+      "key": "marks.veinSoftness",
+      "kind": "parameter",
+      "label": "marks.veinSoftness",
+      "description": "Edge width of a vein in noise value.",
+      "type": "float",
+      "min": 0.001,
+      "max": 0.2,
+      "default": 0.01
+    },
+    {
+      "key": "marks.minCellPx",
+      "kind": "parameter",
+      "label": "marks.minCellPx",
+      "description": "Marks vanish when a cell is this many pixels across or fewer.",
+      "type": "float",
+      "min": 1.0,
+      "max": 64.0,
+      "default": 5.0
+    },
+    {
+      "key": "marks.fullCellPx",
+      "kind": "parameter",
+      "label": "marks.fullCellPx",
+      "description": "Marks are at full strength once a cell is this many pixels across.",
+      "type": "float",
+      "min": 1.0,
+      "max": 128.0,
+      "default": 9.0
+    },
+    {
+      "key": "marks.seed",
+      "kind": "parameter",
+      "label": "marks.seed",
+      "description": "Offsets the mark lattice. The same seed gives the same pattern.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1000.0,
+      "default": 0.0
+    }
+  ]
+}

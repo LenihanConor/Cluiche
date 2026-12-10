@@ -37,11 +37,15 @@ public_api:
     - Dia/DiaToonShading/ToonParams.h
     - Dia/DiaToonShading/InkParams.h
     - Dia/DiaToonShading/LightParams.h
+    - Dia/DiaToonShading/PaletteParams.h
+    - Dia/DiaToonShading/MarkParams.h
     - Dia/DiaToonShading/HatchParams.h
     - Shaders/toon/common.sh
     - Shaders/toon/params.sh
     - Shaders/toon/ink.sh
     - Shaders/toon/light.sh
+    - Shaders/toon/palette.sh
+    - Shaders/toon/marks.sh
     - Shaders/toon/hatch.sh
     - Dia/DiaToonShading/LineParams.h
     - Shaders/toon/lines.sh

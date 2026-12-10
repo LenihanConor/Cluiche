@@ -1,0 +1,57 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_palette_params",
+  "entries": [
+    {
+      "key": "palette.noiseScale",
+      "kind": "parameter",
+      "label": "palette.noiseScale",
+      "description": "Noise cells per uv unit: larger gives smaller patches.",
+      "type": "float",
+      "min": 0.01,
+      "max": 256.0,
+      "default": 4.0
+    },
+    {
+      "key": "palette.secondaryThreshold",
+      "kind": "parameter",
+      "label": "palette.secondaryThreshold",
+      "description": "Band A noise value at or above which the secondary colour shows. 1 means never (the surface stays primary).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 1.0
+    },
+    {
+      "key": "palette.accentThreshold",
+      "kind": "parameter",
+      "label": "palette.accentThreshold",
+      "description": "Band B noise value at or above which the accent colour shows over the rest. 1 means never.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 1.0
+    },
+    {
+      "key": "palette.edgeSoftness",
+      "kind": "parameter",
+      "label": "palette.edgeSoftness",
+      "description": "Width of the band edges in noise value: 0 is a hard edge.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.5,
+      "default": 0.04
+    },
+    {
+      "key": "palette.seed",
+      "kind": "parameter",
+      "label": "palette.seed",
+      "description": "Offsets the noise lattice. The same seed gives the same pattern.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1000.0,
+      "default": 0.0
+    }
+  ]
+}

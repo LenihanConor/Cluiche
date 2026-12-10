@@ -43,6 +43,14 @@
     <ClInclude Include="Testing\HatchReference.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="PaletteParams.h" />
+    <ClInclude Include="MarkParams.h" />
+    <ClInclude Include="Testing\PaletteReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing\MarkReference.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ToonShading.cpp">
