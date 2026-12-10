@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <set>
+#include <vector>
 #include <sstream>
 #include <string>
 
@@ -442,4 +444,245 @@ TEST(ToonShadingCapture, SeedShiftsTheFieldAndSameSeedRepeats)
     // Each seed step lands on a whole lattice cell so the field is a different arrangement, not a slide of the same one.
     EXPECT_FLOAT_EQ(b.x - a.x, std::round(b.x - a.x));
     EXPECT_FLOAT_EQ(b.y - a.y, std::round(b.y - a.y));
+}
+
+// ---- Close-out edge cases (E2E showcase task 8) ----------------------------------------------------------------
+
+namespace
+{
+    // Every "key" of every sidecar's entries, read straight from the JSON (independent of the set's own indexing).
+    std::vector<std::string> SidecarKeys(const ToonShadingParamTexts& t)
+    {
+        std::vector<std::string> keys;
+        for (const std::string* text : { &t.stage, &t.light, &t.hatch, &t.ink, &t.line, &t.palette, &t.bandGrade, &t.grain })
+        {
+            Json::Value root;
+            Json::CharReaderBuilder builder;
+            std::string errs;
+            std::istringstream in(*text);
+            EXPECT_TRUE(Json::parseFromStream(builder, in, &root, &errs)) << errs;
+            for (const Json::Value& e : root["entries"])
+                keys.push_back(e["key"].asString());
+        }
+        return keys;
+    }
+}
+
+TEST(ToonShadingParams, PanelControlsCoverEverySidecarKeyExactlyOnce)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    const std::vector<std::string> keys = SidecarKeys(RepoTexts());
+    ASSERT_FALSE(keys.empty());
+    EXPECT_EQ(f.set.ControlCount(), keys.size());
+    std::set<std::string> panel;
+    for (const Json::Value& c : f.set.ControlsJson())
+        EXPECT_TRUE(panel.insert(c["key"].asString()).second) << "duplicate panel key " << c["key"].asString();
+    for (const std::string& k : keys)
+    {
+        EXPECT_TRUE(panel.count(k) == 1) << "sidecar key missing from the panel: " << k;
+        EXPECT_TRUE(f.set.Has(k.c_str())) << k;
+    }
+}
+
+TEST(ToonShadingParams, EveryControlClampsAtBothEndsAndRestores)
+{
+    // Per type (float, int, bool alike): far above the max lands exactly on max, far below the min exactly on min, both
+    // reported Clamped; the in-range endpoints themselves report Ok.
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    const ToonShadingParamFrame original = f.Frame();
+    for (uint32_t i = 0; i < f.set.ControlCount(); ++i)
+    {
+        const char* key = f.set.KeyAt(i);
+        const Json::Value d = f.set.DescribeJson(key);
+        const float lo = d["min"].asFloat(), hi = d["max"].asFloat();
+        float applied = 0.0f;
+        EXPECT_EQ(f.set.Set(key, hi + 1.0e6f, &applied), ToonShadingParamSet::SetResult::Clamped) << key;
+        EXPECT_FLOAT_EQ(applied, hi) << key;
+        EXPECT_EQ(f.set.Set(key, lo - 1.0e6f, &applied), ToonShadingParamSet::SetResult::Clamped) << key;
+        EXPECT_FLOAT_EQ(applied, lo) << key;
+        EXPECT_EQ(f.set.Set(key, hi, &applied), ToonShadingParamSet::SetResult::Ok) << key;
+        EXPECT_EQ(f.set.Set(key, lo, &applied), ToonShadingParamSet::SetResult::Ok) << key;
+    }
+    f.set.RestoreAll();
+    EXPECT_TRUE(SameFrame(original, f.Frame()));
+}
+
+TEST(ToonShadingParams, NegativeInfinityAndNaNOnEveryControlAreRejected)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    const ToonShadingParamFrame original = f.Frame();
+    const uint32_t rev = f.set.Revision();
+    for (uint32_t i = 0; i < f.set.ControlCount(); ++i)
+    {
+        float applied = 42.0f;
+        EXPECT_EQ(f.set.Set(f.set.KeyAt(i), -std::numeric_limits<float>::infinity(), &applied), ToonShadingParamSet::SetResult::Rejected) << f.set.KeyAt(i);
+        EXPECT_EQ(f.set.Set(f.set.KeyAt(i), std::numeric_limits<float>::quiet_NaN(), &applied), ToonShadingParamSet::SetResult::Rejected) << f.set.KeyAt(i);
+        EXPECT_FLOAT_EQ(applied, 42.0f) << "a rejected set must not report an applied value";
+    }
+    EXPECT_EQ(f.set.Revision(), rev);
+    EXPECT_TRUE(SameFrame(original, f.Frame()));
+}
+
+TEST(ToonShadingParams, UnknownKeyWinsOverNonFiniteValueAndKeysAreCaseSensitive)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    EXPECT_EQ(f.set.Set("light.nonsense", std::numeric_limits<float>::quiet_NaN()), ToonShadingParamSet::SetResult::UnknownKey);
+    EXPECT_EQ(f.set.Set("", 1.0f), ToonShadingParamSet::SetResult::UnknownKey);
+    EXPECT_EQ(f.set.Set("LIGHT.BANDCOUNT", 5.0f), ToonShadingParamSet::SetResult::UnknownKey);
+    float v = 0.0f;
+    EXPECT_FALSE(f.set.Get("light.bandcount", v));
+    EXPECT_FALSE(f.set.Get(nullptr, v));
+    EXPECT_FALSE(f.set.BaselineOf("nope", v));
+}
+
+TEST(ToonShadingParams, NegativeWholeValuesRoundToNearestAndHalvesRoundAwayFromZero)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    // stage.seed range is 0..255: -0.4 rounds to 0 (Ok, inside range), -0.6 rounds to -1 (below min -> Clamped to 0).
+    EXPECT_EQ(f.set.Set("stage.seed", -0.4f), ToonShadingParamSet::SetResult::Ok);
+    EXPECT_FLOAT_EQ(f.Get("stage.seed"), 0.0f);
+    EXPECT_EQ(f.set.Set("stage.seed", -0.6f), ToonShadingParamSet::SetResult::Clamped);
+    EXPECT_FLOAT_EQ(f.Get("stage.seed"), 0.0f);
+    EXPECT_EQ(f.set.Set("stage.seed", 2.5f), ToonShadingParamSet::SetResult::Ok);
+    EXPECT_FLOAT_EQ(f.Get("stage.seed"), 3.0f);
+}
+
+TEST(ToonShadingParams, EverySetBumpsTheRevisionEvenWhenClampedButNotWhenRejectedOrUnknown)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    uint32_t rev = f.set.Revision();
+    f.set.Set("light.banding", 5.0f);   // clamped
+    EXPECT_EQ(f.set.Revision(), rev + 1);
+    rev = f.set.Revision();
+    f.set.Set("light.banding", 5.0f);   // same stored value again: still a publish (the owner repacks on any change)
+    EXPECT_EQ(f.set.Revision(), rev + 1);
+    rev = f.set.Revision();
+    f.set.Set("light.banding", std::numeric_limits<float>::infinity());
+    f.set.Set("light.nonsense", 1.0f);
+    EXPECT_EQ(f.set.Revision(), rev);
+}
+
+TEST(ToonShadingParams, FrameRevisionTracksTheSetAndPackIsIdempotent)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    const ToonShadingParamFrame a = f.Frame();
+    const ToonShadingParamFrame b = f.Frame();
+    EXPECT_TRUE(SameFrame(a, b));
+    EXPECT_EQ(a.revision, b.revision);
+    EXPECT_GE(a.revision, 1u) << "0 means nothing loaded";
+    f.set.Set("grain.strength", 0.5f);
+    EXPECT_GT(f.Frame().revision, a.revision);
+}
+
+TEST(ToonShadingParams, ReloadAfterAFailedLoadLeavesAUsableCleanSet)
+{
+    ToonShadingParamSet set;
+    std::string error;
+    ToonShadingParamTexts bad = RepoTexts();
+    bad.ink = "";
+    ASSERT_FALSE(set.LoadFromTexts(bad, error));
+    EXPECT_FALSE(set.IsLoaded());
+    EXPECT_EQ(set.Revision(), 0u);
+    ASSERT_TRUE(set.LoadFromTexts(RepoTexts(), error)) << error;
+    EXPECT_TRUE(set.IsLoaded());
+    EXPECT_EQ(set.Revision(), 1u);
+    EXPECT_EQ(set.Set("ink.softness", 2.0f), ToonShadingParamSet::SetResult::Ok);
+    // A second successful load resets modified values to the baseline and the revision to 1.
+    ASSERT_TRUE(set.LoadFromTexts(RepoTexts(), error)) << error;
+    float v = 0.0f;
+    ASSERT_TRUE(set.Get("ink.softness", v));
+    EXPECT_FLOAT_EQ(v, 1.0f);
+    EXPECT_EQ(set.Revision(), 1u);
+}
+
+TEST(ToonShadingParams, TheSameKeyInTwoGroupsFailsLoad)
+{
+    // A library sidecar whose entries reuse the hatch group's keys must not silently shadow them.
+    ToonShadingParamTexts t = RepoTexts();
+    t.ink = t.hatch;
+    ToonShadingParamSet set;
+    std::string error;
+    EXPECT_FALSE(set.LoadFromTexts(t, error));
+    EXPECT_FALSE(set.IsLoaded());
+    EXPECT_EQ(set.ControlCount(), 0u);
+}
+
+TEST(ToonShadingParams, LookPackWithANonObjectBodyFailsLoadNamingTheGroup)
+{
+    ToonShadingParamTexts t = RepoTexts();
+    t.lookPacks.emplace_back("grain", "[1,2,3]");
+    ToonShadingParamSet set;
+    std::string error;
+    EXPECT_FALSE(set.LoadFromTexts(t, error));
+    EXPECT_NE(error.find("grain"), std::string::npos) << error;
+    EXPECT_FALSE(set.IsLoaded());
+}
+
+TEST(ToonShadingCapture, SceneOffsetAtTickZeroAndAtExtremesIsFiniteAndExact)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    f.set.Set("stage.pinTime", 0.0f);
+    f.set.Set("stage.seed", 0.0f);
+    f.set.Set("stage.driftX", 0.25f);
+    f.set.Set("stage.driftY", 0.5f);
+    const ToonShadingParamFrame frame = f.Frame();
+
+    const ToonSceneOffset zero = ResolveSceneOffset(frame.stage, 0);
+    EXPECT_FLOAT_EQ(zero.x, 0.0f);
+    EXPECT_FLOAT_EQ(zero.y, 0.0f);
+
+    const ToonSceneOffset big = ResolveSceneOffset(frame.stage, std::numeric_limits<uint32_t>::max());
+    EXPECT_TRUE(std::isfinite(big.x));
+    EXPECT_TRUE(std::isfinite(big.y));
+    EXPECT_GT(big.x, 0.0f);
+    EXPECT_GT(big.y, big.x) << "driftY is twice driftX";
+}
+
+TEST(ToonShadingCapture, SeedExtremesGiveDistinctWholeCellOffsetsAndPinnedExtremesStayFinite)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    f.set.Set("stage.driftX", 0.0f);
+    f.set.Set("stage.driftY", 0.0f);
+    f.set.Set("stage.seed", 0.0f);
+    const ToonSceneOffset s0 = ResolveSceneOffset(f.Frame().stage, 5);
+    f.set.Set("stage.seed", 255.0f);
+    const ToonSceneOffset s255 = ResolveSceneOffset(f.Frame().stage, 5);
+    EXPECT_FLOAT_EQ(s0.x, 0.0f);
+    EXPECT_FLOAT_EQ(s0.y, 0.0f);
+    EXPECT_FLOAT_EQ(s255.x, 255.0f * 17.0f);
+    EXPECT_FLOAT_EQ(s255.y, 255.0f * 31.0f);
+
+    // Pinned time at its sidecar maximum (2000) with the maximum drift (0.5) is 1000 and tick-independent.
+    f.set.Set("stage.driftX", 1.0e6f);
+    f.set.Set("stage.pinTime", 1.0f);
+    f.set.Set("stage.pinnedTime", 1.0e9f);
+    const ToonShadingParamFrame frame = f.Frame();
+    const ToonSceneOffset p0 = ResolveSceneOffset(frame.stage, 0);
+    const ToonSceneOffset p1 = ResolveSceneOffset(frame.stage, 4000000000u);
+    EXPECT_FLOAT_EQ(p0.x, 0.5f * 2000.0f + 255.0f * 17.0f);
+    EXPECT_FLOAT_EQ(p0.x, p1.x);
+    EXPECT_FLOAT_EQ(p0.y, p1.y);
+}
+
+TEST(ToonShadingCapture, PinTogglePivotsExactlyAtHalf)
+{
+    // The packed bool is 0 or 1 (whole kinds round), so unpinned and pinned are the only two states the frame can carry.
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    f.set.Set("stage.seed", 0.0f);
+    f.set.Set("stage.driftX", 0.5f);
+    f.set.Set("stage.pinnedTime", 10.0f);
+    f.set.Set("stage.pinTime", 0.5f);   // rounds away from zero to 1: pinned
+    EXPECT_FLOAT_EQ(ResolveSceneOffset(f.Frame().stage, 98).x, 5.0f);
+    f.set.Set("stage.pinTime", 0.49f);  // rounds to 0: unpinned
+    EXPECT_FLOAT_EQ(ResolveSceneOffset(f.Frame().stage, 98).x, 49.0f);
 }

@@ -10,4 +10,4 @@
 | 5 | Toggles and attribute panel bound to every parameter group | AC 3 | Done | sonnet | Generated from sidecars, no per-technique code |
 | 6 | Deterministic capture mode (seed, pinned time) | AC 4 | Done | sonnet | |
 | 7 | E2E scenario `toonshading`: golden compare and live-tweak check | AC 5, 6 | Done | sonnet | Golden generated once, then committed |
-| 8 | Close-out: gap audit and edge tests | AC 7 | Pending | sonnet | Exhaustive pass; no mutation checks |
+| 8 | Close-out: gap audit and edge tests | AC 7 | Done | sonnet | Exhaustive pass; no mutation checks |
