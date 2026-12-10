@@ -366,3 +366,80 @@ TEST(ToonShadingParams, StageCopiesOfLibrarySidecarsAreIdentical)
         EXPECT_EQ(lib, StageText(file.c_str())) << file << " differs from the library sidecar";
     }
 }
+
+// ---- Deterministic capture mode (E2E showcase task 6, AC 4) ----------------------------------------------------
+
+TEST(ToonShadingCapture, SeedAndPinAttributesHaveSidecarDefaultsAndRanges)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    // Capture mode is on by default so an automation run is golden-stable without any command.
+    EXPECT_FLOAT_EQ(f.Get("stage.pinTime"), 1.0f);
+    EXPECT_FLOAT_EQ(f.Get("stage.pinnedTime"), 60.0f);
+    EXPECT_FLOAT_EQ(f.Get("stage.seed"), 7.0f);
+    const ToonStageParams d;
+    EXPECT_EQ(d.pinTime, true);
+    EXPECT_FLOAT_EQ(d.pinnedTime, 60.0f);
+    EXPECT_EQ(d.seed, 7);
+
+    float applied = 0.0f;
+    EXPECT_EQ(f.set.Set("stage.seed", 100000.0f, &applied), ToonShadingParamSet::SetResult::Clamped);
+    EXPECT_FLOAT_EQ(applied, 255.0f);
+    EXPECT_EQ(f.set.Set("stage.seed", -3.0f, &applied), ToonShadingParamSet::SetResult::Clamped);
+    EXPECT_FLOAT_EQ(applied, 0.0f);
+    EXPECT_EQ(f.set.Set("stage.pinnedTime", 1.0e9f, &applied), ToonShadingParamSet::SetResult::Clamped);
+    EXPECT_FLOAT_EQ(applied, 2000.0f);
+    EXPECT_EQ(f.set.Set("stage.pinTime", 0.4f), ToonShadingParamSet::SetResult::Ok);
+    EXPECT_FLOAT_EQ(f.Get("stage.pinTime"), 0.0f);
+}
+
+TEST(ToonShadingCapture, PinnedTimeOverridesTheTickCountExactly)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    ASSERT_EQ(f.set.Set("stage.seed", 0.0f), ToonShadingParamSet::SetResult::Ok);
+    ASSERT_EQ(f.set.Set("stage.driftX", 0.25f), ToonShadingParamSet::SetResult::Ok);
+    ASSERT_EQ(f.set.Set("stage.driftY", -0.125f), ToonShadingParamSet::SetResult::Ok);
+    ASSERT_EQ(f.set.Set("stage.pinnedTime", 40.0f), ToonShadingParamSet::SetResult::Ok);
+    const ToonShadingParamFrame frame = f.Frame();
+
+    const ToonSceneOffset a = ResolveSceneOffset(frame.stage, 0);
+    const ToonSceneOffset b = ResolveSceneOffset(frame.stage, 123456);
+    EXPECT_FLOAT_EQ(a.x, 10.0f);
+    EXPECT_FLOAT_EQ(a.y, -5.0f);
+    EXPECT_FLOAT_EQ(a.x, b.x) << "pinned: tick count must not matter";
+    EXPECT_FLOAT_EQ(a.y, b.y);
+}
+
+TEST(ToonShadingCapture, UnpinnedTimeFollowsTheTickCount)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    f.set.Set("stage.seed", 0.0f);
+    f.set.Set("stage.driftX", 0.25f);
+    f.set.Set("stage.driftY", -0.125f);
+    f.set.Set("stage.pinTime", 0.0f);
+    const ToonShadingParamFrame frame = f.Frame();
+    const ToonSceneOffset a = ResolveSceneOffset(frame.stage, 8);
+    EXPECT_FLOAT_EQ(a.x, 2.0f);
+    EXPECT_FLOAT_EQ(a.y, -1.0f);
+    const ToonSceneOffset b = ResolveSceneOffset(frame.stage, 16);
+    EXPECT_FLOAT_EQ(b.x, 4.0f);
+}
+
+TEST(ToonShadingCapture, SeedShiftsTheFieldAndSameSeedRepeats)
+{
+    Fixture f;
+    ASSERT_TRUE(f.ok) << f.error;
+    f.set.Set("stage.seed", 3.0f);
+    const ToonSceneOffset a = ResolveSceneOffset(f.Frame().stage, 0);
+    const ToonSceneOffset a2 = ResolveSceneOffset(f.Frame().stage, 99);
+    f.set.Set("stage.seed", 4.0f);
+    const ToonSceneOffset b = ResolveSceneOffset(f.Frame().stage, 0);
+    EXPECT_FLOAT_EQ(a.x, a2.x);
+    EXPECT_FLOAT_EQ(a.y, a2.y);
+    EXPECT_TRUE(a.x != b.x || a.y != b.y);
+    // Each seed step lands on a whole lattice cell so the field is a different arrangement, not a slide of the same one.
+    EXPECT_FLOAT_EQ(b.x - a.x, std::round(b.x - a.x));
+    EXPECT_FLOAT_EQ(b.y - a.y, std::round(b.y - a.y));
+}

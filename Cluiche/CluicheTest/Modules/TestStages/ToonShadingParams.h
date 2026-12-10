@@ -30,20 +30,22 @@
 namespace CluicheTest {
 
 // The stage's own constants. Plain struct, bound to stage_params.schema.json (no defaults in code beyond mirroring it).
-// Uniform layout, kSlotCount = 11 vec4 slots:
+// Uniform layout, kSlotCount = 12 vec4 slots:
 //   slots 0-1  u_toonScene[2]          = (frequency, driftX, driftY, octaves | lacunarity, gain, ridgedMix, 0)
 //                                        (the render module turns the drift rates into a time offset: rate * tick)
 //   slots 2-5  u_toonCompose[4]        = (light.xyz, heightScale | isoLevel, isoWidthPx, contourInterval, contourWidthPx |
 //                                         hatchSlopeGain, hatchPixelScale, hatchStrength, inkWeight | ink.rgb, paperLevel)
 //   slots 6-8  u_toonPaletteColours[3] = (primary.rgb,0 | secondary.rgb,0 | accent.rgb,0)
 //   slots 9-10 u_toonToggles[2]        = (ramp, hatch, ink, contours | palette, grade, grain, 0)
+//   slot  11   (not a uniform)         = (seed, pinTime, pinnedTime, 0); the render module resolves it with ResolveSceneOffset
 struct ToonStageParams
 {
-    static constexpr uint32_t kSlotCount = 11;
+    static constexpr uint32_t kSlotCount = 12;
     static constexpr uint32_t kSceneSlot = 0, kSceneSlots = 2;
     static constexpr uint32_t kComposeSlot = 2, kComposeSlots = 4;
     static constexpr uint32_t kPaletteColourSlot = 6, kPaletteColourSlots = 3;
     static constexpr uint32_t kToggleSlot = 9, kToggleSlots = 2;
+    static constexpr uint32_t kCaptureSlot = 11;
 
     // Mirror the sidecar defaults (a test asserts they agree).
     float   frequency = 6.0f, driftX = 0.011f, driftY = 0.007f;
@@ -56,11 +58,20 @@ struct ToonStageParams
     float   primaryR = 0.80f, primaryG = 0.72f, primaryB = 0.52f;
     float   secondaryR = 0.42f, secondaryG = 0.62f, secondaryB = 0.38f;
     float   accentR = 0.78f, accentG = 0.36f, accentB = 0.28f;
+    // Capture mode (default ON so automation is golden-stable; a live session unpins with stage.pinTime = 0).
+    int32_t seed = 7;
+    bool    pinTime = true;
+    float   pinnedTime = 60.0f;
     bool    rampOn = true, hatchOn = true, inkOn = true, contoursOn = true, paletteOn = true, gradeOn = true, grainOn = true;
 
     static void Bind(Dia::Attribute::ParamBinding<ToonStageParams>& b);
     void Pack(Dia::ToonShading::SlotWriter& out) const;
 };
+
+// Noise-space offset of the height field. Pure: pinned -> pinnedTime exactly, else the tick count; the seed adds a whole
+// number of lattice cells per step. `stage` is ToonShadingParamFrame::stage.
+struct ToonSceneOffset { float x = 0.0f, y = 0.0f; };
+ToonSceneOffset ResolveSceneOffset(const float* stage, uint32_t tick);
 
 // What crosses SimPU -> RenderPU each frame: every uniform array, already packed. Plain data (one FrameStream value).
 struct ToonShadingParamFrame

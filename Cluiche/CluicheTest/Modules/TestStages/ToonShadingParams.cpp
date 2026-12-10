@@ -50,6 +50,9 @@ void ToonStageParams::Bind(Dia::Attribute::ParamBinding<ToonStageParams>& b)
     b.Bind(StringCRC("stage.accentR"), &ToonStageParams::accentR);
     b.Bind(StringCRC("stage.accentG"), &ToonStageParams::accentG);
     b.Bind(StringCRC("stage.accentB"), &ToonStageParams::accentB);
+    b.Bind(StringCRC("stage.seed"), &ToonStageParams::seed);
+    b.Bind(StringCRC("stage.pinTime"), &ToonStageParams::pinTime);
+    b.Bind(StringCRC("stage.pinnedTime"), &ToonStageParams::pinnedTime);
     b.Bind(StringCRC("stage.rampOn"), &ToonStageParams::rampOn);
     b.Bind(StringCRC("stage.hatchOn"), &ToonStageParams::hatchOn);
     b.Bind(StringCRC("stage.inkOn"), &ToonStageParams::inkOn);
@@ -78,7 +81,24 @@ void ToonStageParams::Pack(SlotWriter& out) const
 
     const uint32_t t = kToggleSlot;
     out.Bool(t, 0, rampOn); out.Bool(t, 1, hatchOn); out.Bool(t, 2, inkOn); out.Bool(t, 3, contoursOn);
+    out.Int(kCaptureSlot, 0, seed); out.Bool(kCaptureSlot, 1, pinTime); out.Float(kCaptureSlot, 2, pinnedTime);
     out.Bool(t + 1, 0, paletteOn); out.Bool(t + 1, 1, gradeOn); out.Bool(t + 1, 2, grainOn);
+}
+
+ToonSceneOffset ResolveSceneOffset(const float* stage, uint32_t tick)
+{
+    // Distinct whole-cell strides per axis so successive seeds are unrelated arrangements (a stride is a lattice
+    // constant of the seed mapping, not a look value).
+    constexpr float kSeedStrideX = 17.0f, kSeedStrideY = 31.0f;
+    const float* scene = stage + ToonStageParams::kSceneSlot * 4;
+    const float* capture = stage + ToonStageParams::kCaptureSlot * 4;
+    const float seed = capture[0];
+    const bool pinned = capture[1] >= 0.5f;
+    const float time = pinned ? capture[2] : static_cast<float>(tick);
+    ToonSceneOffset o;
+    o.x = scene[1] * time + seed * kSeedStrideX;
+    o.y = scene[2] * time + seed * kSeedStrideY;
+    return o;
 }
 
 // ---- Groups (type-erased ToonParamBlock<T>) --------------------------------------------------------------------

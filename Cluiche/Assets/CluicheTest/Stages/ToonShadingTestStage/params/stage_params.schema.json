@@ -378,6 +378,34 @@
       "description": "Toggle: paper grain.",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "stage.seed",
+      "kind": "parameter",
+      "label": "stage.seed",
+      "description": "Noise seed: shifts the height field by whole lattice cells per step, so each seed is a different arrangement.",
+      "type": "int",
+      "min": 0,
+      "max": 255,
+      "default": 7
+    },
+    {
+      "key": "stage.pinTime",
+      "kind": "parameter",
+      "label": "stage.pinTime",
+      "description": "Capture mode: when on, the noise time is pinnedTime exactly (no tick or wall-clock dependence). Off lets the field drift.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "stage.pinnedTime",
+      "kind": "parameter",
+      "label": "stage.pinnedTime",
+      "description": "Noise time (in drift ticks) used while pinTime is on.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2000.0,
+      "default": 60.0
     }
   ]
 }

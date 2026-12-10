@@ -102,7 +102,7 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     q[5] = { -1.f,  1.f, 0.f, 0.f, 0.f };
 
     // Every uniform is a straight copy of a packed array the sim half produced from the attribute sets. The only value
-    // computed here is the noise-space time offset: the drift RATE (an attribute) times the tick count (simulated time).
+    // computed here is the noise-space offset (ResolveSceneOffset): pinned time or drift RATE * tick count, plus the seed.
     const auto set = [](uint16_t idx, const float* data, uint16_t slots) {
         bgfx::UniformHandle h; h.idx = idx;
         bgfx::setUniform(h, data, slots);
@@ -110,9 +110,9 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     const float* stage = mParams.stage;
     float scene[ToonStageParams::kSceneSlots * 4];
     std::memcpy(scene, stage + ToonStageParams::kSceneSlot * 4, sizeof(scene));
-    const float t = static_cast<float>(mTicks);
-    scene[1] *= t;
-    scene[2] *= t;
+    const ToonSceneOffset offset = ResolveSceneOffset(stage, mTicks);   // pinned time + seed, or drift * tick
+    scene[1] = offset.x;
+    scene[2] = offset.y;
     set(mSceneUniform, scene, ToonStageParams::kSceneSlots);
     set(mComposeUniform, stage + ToonStageParams::kComposeSlot * 4, ToonStageParams::kComposeSlots);
     set(mPaletteColoursUniform, stage + ToonStageParams::kPaletteColourSlot * 4, ToonStageParams::kPaletteColourSlots);
