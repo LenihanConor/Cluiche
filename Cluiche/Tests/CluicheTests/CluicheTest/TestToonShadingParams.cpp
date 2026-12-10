@@ -60,7 +60,8 @@ namespace
         t.palette = StageText("palette_params.schema.json");
         t.bandGrade = StageText("band_grade_params.schema.json");
         t.grain = StageText("grain_params.schema.json");
-        for (const char* g : { "light", "line", "palette", "band_grade", "grain" })
+        t.shadow = StageText("shadow_params.schema.json");
+        for (const char* g : { "light", "line", "palette", "band_grade", "grain", "shadow" })
             t.lookPacks.emplace_back(g, StageText((std::string("look_") + g + ".json").c_str()));
         return t;
     }
@@ -80,7 +81,8 @@ namespace
         return std::memcmp(a.stage, b.stage, sizeof(a.stage)) == 0 && std::memcmp(a.light, b.light, sizeof(a.light)) == 0 &&
                std::memcmp(a.hatch, b.hatch, sizeof(a.hatch)) == 0 && std::memcmp(a.ink, b.ink, sizeof(a.ink)) == 0 &&
                std::memcmp(a.line, b.line, sizeof(a.line)) == 0 && std::memcmp(a.palette, b.palette, sizeof(a.palette)) == 0 &&
-               std::memcmp(a.bandGrade, b.bandGrade, sizeof(a.bandGrade)) == 0 && std::memcmp(a.grain, b.grain, sizeof(a.grain)) == 0;
+               std::memcmp(a.bandGrade, b.bandGrade, sizeof(a.bandGrade)) == 0 && std::memcmp(a.grain, b.grain, sizeof(a.grain)) == 0 &&
+               std::memcmp(a.shadow, b.shadow, sizeof(a.shadow)) == 0;
     }
 }
 
@@ -89,7 +91,7 @@ TEST(ToonShadingParams, LoadsEverySidecarAndLookPack)
     Fixture f;
     ASSERT_TRUE(f.ok) << f.error;
     EXPECT_TRUE(f.set.IsLoaded());
-    EXPECT_GT(f.set.ControlCount(), 60u);   // 40 stage + 3 light + 7 hatch + 4 ink + 3 line + 5 palette + 11 grade + 3 grain
+    EXPECT_GT(f.set.ControlCount(), 60u);   // 35 stage + 5 shadow + 3 light + 7 hatch + 4 ink + 3 line + 5 palette + 11 grade + 3 grain
 }
 
 TEST(ToonShadingParams, EveryControlHasRangeAndBaselineWithinIt)
@@ -160,11 +162,6 @@ TEST(ToonShadingParams, StageStructDefaultsMatchItsSidecar)
     EXPECT_FLOAT_EQ(s.warp, d.warp);
     EXPECT_FLOAT_EQ(s.seaLevel, d.seaLevel);
     EXPECT_FLOAT_EQ(s.formLineWidthPx, d.formLineWidthPx);
-    EXPECT_FLOAT_EQ(s.shadowTint, d.shadowTint);
-    EXPECT_FLOAT_EQ(s.shadowR, d.shadowR);
-    EXPECT_FLOAT_EQ(s.shadowG, d.shadowG);
-    EXPECT_FLOAT_EQ(s.shadowB, d.shadowB);
-    EXPECT_FLOAT_EQ(s.shadowLift, d.shadowLift);
     EXPECT_FLOAT_EQ(s.waterR, d.waterR);
     EXPECT_FLOAT_EQ(s.waterG, d.waterG);
     EXPECT_FLOAT_EQ(s.waterB, d.waterB);
@@ -210,6 +207,17 @@ TEST(ToonShadingParams, FrameCarriesTheStageLookUniformLayouts)
     EXPECT_FLOAT_EQ(frame.light[0], 3.0f);        // bandCount
     EXPECT_FLOAT_EQ(frame.palette[0], 1.6f);      // noiseScale (look pack)
     EXPECT_FLOAT_EQ(frame.grain[0], 0.06f);       // strength (look pack)
+    EXPECT_FLOAT_EQ(frame.shadow[0], 0.45f);      // shadow colour r (look pack)
+    EXPECT_FLOAT_EQ(frame.shadow[1], 0.52f);      // shadow colour g
+    EXPECT_FLOAT_EQ(frame.shadow[2], 0.75f);      // shadow colour b
+    EXPECT_FLOAT_EQ(frame.shadow[3], 0.6f);       // shadow tint
+    EXPECT_FLOAT_EQ(frame.shadow[4], 0.3f);       // shadow lift
+    const float* extra = stage + ToonStageParams::kExtraSlot * 4;
+    EXPECT_FLOAT_EQ(extra[0], 0.35f);             // warp
+    EXPECT_FLOAT_EQ(extra[1], 0.38f);             // seaLevel
+    EXPECT_FLOAT_EQ(extra[3], 0.6f);              // heightPalette
+    EXPECT_FLOAT_EQ(extra[4], 0.42f);             // water r
+    EXPECT_EQ(ToonStageParams::kExtraSlots, 2u);
 }
 
 TEST(ToonShadingParams, SetByNameChangesTheValueTheFrameAndTheRevision)
@@ -378,7 +386,7 @@ TEST(ToonShadingParams, StageCopiesOfLibrarySidecarsAreIdentical)
 {
     // The stage ships copies (the runtime reads files next to the stage); a library range or default change must be
     // carried over, or the stage would silently run with stale ranges.
-    const char* names[] = { "light", "hatch", "ink", "line", "palette", "band_grade", "grain" };
+    const char* names[] = { "light", "hatch", "ink", "line", "palette", "band_grade", "grain", "shadow" };
     for (const char* n : names)
     {
         const std::string file = std::string(n) + "_params.schema.json";
@@ -473,7 +481,7 @@ namespace
     std::vector<std::string> SidecarKeys(const ToonShadingParamTexts& t)
     {
         std::vector<std::string> keys;
-        for (const std::string* text : { &t.stage, &t.light, &t.hatch, &t.ink, &t.line, &t.palette, &t.bandGrade, &t.grain })
+        for (const std::string* text : { &t.stage, &t.light, &t.hatch, &t.ink, &t.line, &t.palette, &t.bandGrade, &t.grain, &t.shadow })
         {
             Json::Value root;
             Json::CharReaderBuilder builder;

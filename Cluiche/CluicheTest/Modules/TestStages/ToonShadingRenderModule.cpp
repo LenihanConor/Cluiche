@@ -65,6 +65,7 @@ Dia::ApplicationFlow::StartResult ToonShadingRenderModule::DoStart()
     mPaletteColoursUniform = bgfx::createUniform("u_toonPaletteColours", bgfx::UniformType::Vec4, 3).idx;
     mBandGradeUniform = bgfx::createUniform("u_toonBandGrade", bgfx::UniformType::Vec4, 3).idx;
     mGrainUniform = bgfx::createUniform("u_toonGrain", bgfx::UniformType::Vec4, 1).idx;
+    mShadowUniform = bgfx::createUniform("u_toonShadow", bgfx::UniformType::Vec4, 2).idx;
     mExtraUniform = bgfx::createUniform("u_toonExtra", bgfx::UniformType::Vec4, ToonStageParams::kExtraSlots).idx;
     mViewId = mCanvas3D->GetRenderPipeline().ViewIdForLayer(Dia::Core::StringCRC("decal"));
     DIA_LOG_INFO("CluicheTest", "ToonShading: program loaded (backend %s), drawing on view %u", backend, static_cast<unsigned>(mViewId));
@@ -126,6 +127,7 @@ void ToonShadingRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*
     set(mPaletteUniform, mParams.palette, 2);
     set(mBandGradeUniform, mParams.bandGrade, 3);
     set(mGrainUniform, mParams.grain, 1);
+    set(mShadowUniform, mParams.shadow, 2);
 
     const uint16_t w = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowWidth());
     const uint16_t h = static_cast<uint16_t>(Cluiche::AppFlow::KernelModule::GetWindowHeight());
@@ -147,12 +149,12 @@ void ToonShadingRenderModule::Teardown()
     // freed every handle, so destroying them again would dereference a dead context. Drop them without destroying.
     if (!mCanvas3D || !mCanvas3D->IsInitialised())
     {
-        for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform, &mExtraUniform })
+        for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform, &mShadowUniform, &mExtraUniform })
             *idx = 0xFFFF;
         (void)mProgram.release();   // ~ShaderProgram would call bgfx::destroy on a freed context
         return;
     }
-    for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform, &mExtraUniform })
+    for (uint16_t* idx : { &mSceneUniform, &mComposeUniform, &mTogglesUniform, &mLightUniform, &mHatchUniform, &mInkUniform, &mLineUniform, &mPaletteUniform, &mPaletteColoursUniform, &mBandGradeUniform, &mGrainUniform, &mShadowUniform, &mExtraUniform })
     {
         if (*idx != 0xFFFF)
         {

@@ -32,10 +32,9 @@ uniform vec4 u_toonCompose[4];
 uniform vec4 u_toonToggles[2];
 
 // Stage composition extras (stage-owned layout):
-//   u_toonExtra[0] = (warp, seaLevel (0 = no water), formLineWidthPx, shadowTint)
-//   u_toonExtra[1] = (shadowColour.rgb, shadowLift)
-//   u_toonExtra[2] = (waterColour.rgb, heightPalette (0 = noise bands, 1 = height bands))
-uniform vec4 u_toonExtra[3];
+//   u_toonExtra[0] = (warp, seaLevel (0 = no water), formLineWidthPx, heightPalette (0 = noise bands, 1 = height bands))
+//   u_toonExtra[1] = (waterColour.rgb, 0)
+uniform vec4 u_toonExtra[2];
 
 // Library parameter groups, packed by the library's Pack() helpers (layouts in the *Params.h headers).
 uniform vec4 u_toonLight[1];
@@ -45,6 +44,7 @@ uniform vec4 u_toonLine[1];
 uniform vec4 u_toonPalette[2];
 uniform vec4 u_toonBandGrade[3];
 uniform vec4 u_toonGrain[1];
+uniform vec4 u_toonShadow[2];
 
 // Palette colours written by the render module: [0] = primary.rgb, [1] = secondary.rgb, [2] = accent.rgb.
 uniform vec4 u_toonPaletteColours[3];
@@ -53,11 +53,9 @@ float toonStageHeight(vec2 uv)
 {
     vec2 p = uv * u_toonScene[0].x + u_toonScene[0].yz;
     int octaves = int(u_toonScene[0].w);
-    // Domain warp: offset the sample point by low-octave fbm so the noise lattice does not show as straight edges.
-    // The two offsets only decorrelate the x and y warp lattices (not look values; warp sets the strength).
-    vec2 w = vec2(toonFbm(p + vec2(5.2, 1.3), 2, u_toonScene[1].x, u_toonScene[1].y),
-                  toonFbm(p + vec2(1.7, 9.2), 2, u_toonScene[1].x, u_toonScene[1].y));
-    p += u_toonExtra[0].x * (w - 0.5) * 2.0;
+    // Domain warp (library toonWarp): offset the sample point by low-octave fbm so the noise lattice does not show
+    // as straight edges. warp sets the strength.
+    p = toonWarp(p, u_toonExtra[0].x, 2, u_toonScene[1].x, u_toonScene[1].y);
     float fbm = toonFbm(p, octaves, u_toonScene[1].x, u_toonScene[1].y);
     float ridged = toonRidged(p, octaves, u_toonScene[1].x, u_toonScene[1].y);
     return mix(fbm, ridged, u_toonScene[1].z);
@@ -93,6 +91,7 @@ void main()
     PaletteParams pp = toonPaletteParams(u_toonPalette[0], u_toonPalette[1]);
     BandGradeParams gp = toonBandGradeParams(u_toonBandGrade[0], u_toonBandGrade[1], u_toonBandGrade[2]);
     GrainParams grp = toonGrainParams(u_toonGrain[0]);
+    ShadowParams sp = toonShadowParams(u_toonShadow[0], u_toonShadow[1]);
 
     bool rampOn = toonParamBool(u_toonToggles[0].x);
     bool hatchOn = toonParamBool(u_toonToggles[0].y);
@@ -107,27 +106,23 @@ void main()
     float ramp = toonRamp(n, u_toonCompose[0].xyz, lp);
     float slope = toonSlope(n, lp);
 
-    // Paper level where the ramp is off; the ramp shades it where on. Shadows are lifted toward 1 (shadowLift, an
-    // ambient floor) and tinted toward shadowColour (shadowTint) instead of only darkening.
+    // Paper level where the ramp is off; the ramp shades it where on. Shadows are lifted toward 1 and tinted toward
+    // the shadow colour (library toonShadowTint, u_toonShadow) instead of only darkening.
     float lit = rampOn ? ramp : u_toonCompose[3].w;
-    float shade = 1.0 - lit;
-    float lifted = lit + shade * u_toonExtra[1].w;
-    vec3 tint = mix(vec3(1.0, 1.0, 1.0), u_toonExtra[1].xyz, u_toonExtra[0].w * shade);
-    vec3 col = vec3(lifted, lifted, lifted) * tint;
+    vec3 col = toonShadowTint(lit, sp);
 
     // Palette: noise bands and height bands (low primary, mid secondary, high accent), blended by heightPalette;
     // water takes its own colour. Grade then shifts saturation by height.
     if (paletteOn)
     {
         vec3 noiseCol = toonPaletteSlots(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, u_toonPaletteColours[2].xyz, suv, pp);
-        vec3 heightCol = mix(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, toonPaletteBand(h, pp.secondaryThreshold, pp.edgeSoftness));
-        heightCol = mix(heightCol, u_toonPaletteColours[2].xyz, toonPaletteBand(h, pp.accentThreshold, pp.edgeSoftness));
-        vec3 pal = mix(noiseCol, heightCol, u_toonExtra[2].w);
-        col *= underwater ? u_toonExtra[2].xyz : pal;
+        vec3 heightCol = toonPaletteByValue(u_toonPaletteColours[0].xyz, u_toonPaletteColours[1].xyz, u_toonPaletteColours[2].xyz, h, pp);
+        vec3 pal = mix(noiseCol, heightCol, u_toonExtra[0].w);
+        col *= underwater ? u_toonExtra[1].xyz : pal;
     }
     else if (underwater)
     {
-        col *= u_toonExtra[2].xyz;
+        col *= u_toonExtra[1].xyz;
     }
     if (gradeOn)
     {

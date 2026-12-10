@@ -448,56 +448,6 @@
       "default": 2.0
     },
     {
-      "key": "stage.shadowTint",
-      "kind": "parameter",
-      "label": "stage.shadowTint",
-      "description": "How far shadows shift toward the shadow colour.",
-      "type": "float",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.6
-    },
-    {
-      "key": "stage.shadowR",
-      "kind": "parameter",
-      "label": "stage.shadowR",
-      "description": "Shadow colour, red.",
-      "type": "float",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.45
-    },
-    {
-      "key": "stage.shadowG",
-      "kind": "parameter",
-      "label": "stage.shadowG",
-      "description": "Shadow colour, green.",
-      "type": "float",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.52
-    },
-    {
-      "key": "stage.shadowB",
-      "kind": "parameter",
-      "label": "stage.shadowB",
-      "description": "Shadow colour, blue.",
-      "type": "float",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.75
-    },
-    {
-      "key": "stage.shadowLift",
-      "kind": "parameter",
-      "label": "stage.shadowLift",
-      "description": "Ambient floor: lifts shadows toward full light.",
-      "type": "float",
-      "min": 0.0,
-      "max": 1.0,
-      "default": 0.3
-    },
-    {
       "key": "stage.waterR",
       "kind": "parameter",
       "label": "stage.waterR",

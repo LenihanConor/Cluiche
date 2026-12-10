@@ -56,6 +56,7 @@ private:
     uint16_t                                    mPaletteColoursUniform = 0xFFFF;
     uint16_t                                    mBandGradeUniform = 0xFFFF;
     uint16_t                                    mGrainUniform = 0xFFFF;
+    uint16_t                                    mShadowUniform = 0xFFFF;
     uint16_t                                    mExtraUniform = 0xFFFF;
     uint16_t                                    mViewId = 0;
     unsigned                                    mTicks = 0;               // simulated-time source: tick count, not wall clock

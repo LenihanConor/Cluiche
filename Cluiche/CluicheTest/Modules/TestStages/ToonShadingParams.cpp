@@ -64,11 +64,6 @@ void ToonStageParams::Bind(Dia::Attribute::ParamBinding<ToonStageParams>& b)
     b.Bind(StringCRC("stage.warp"), &ToonStageParams::warp);
     b.Bind(StringCRC("stage.seaLevel"), &ToonStageParams::seaLevel);
     b.Bind(StringCRC("stage.formLineWidthPx"), &ToonStageParams::formLineWidthPx);
-    b.Bind(StringCRC("stage.shadowTint"), &ToonStageParams::shadowTint);
-    b.Bind(StringCRC("stage.shadowR"), &ToonStageParams::shadowR);
-    b.Bind(StringCRC("stage.shadowG"), &ToonStageParams::shadowG);
-    b.Bind(StringCRC("stage.shadowB"), &ToonStageParams::shadowB);
-    b.Bind(StringCRC("stage.shadowLift"), &ToonStageParams::shadowLift);
     b.Bind(StringCRC("stage.waterR"), &ToonStageParams::waterR);
     b.Bind(StringCRC("stage.waterG"), &ToonStageParams::waterG);
     b.Bind(StringCRC("stage.waterB"), &ToonStageParams::waterB);
@@ -100,9 +95,8 @@ void ToonStageParams::Pack(SlotWriter& out) const
     out.Bool(t + 1, 0, paletteOn); out.Bool(t + 1, 1, gradeOn); out.Bool(t + 1, 2, grainOn); out.Bool(t + 1, 3, formLinesOn);
 
     const uint32_t x = kExtraSlot;
-    out.Float(x, 0, warp); out.Float(x, 1, seaLevel); out.Float(x, 2, formLineWidthPx); out.Float(x, 3, shadowTint);
-    out.Float(x + 1, 0, shadowR); out.Float(x + 1, 1, shadowG); out.Float(x + 1, 2, shadowB); out.Float(x + 1, 3, shadowLift);
-    out.Float(x + 2, 0, waterR); out.Float(x + 2, 1, waterG); out.Float(x + 2, 2, waterB); out.Float(x + 2, 3, heightPalette);
+    out.Float(x, 0, warp); out.Float(x, 1, seaLevel); out.Float(x, 2, formLineWidthPx); out.Float(x, 3, heightPalette);
+    out.Float(x + 1, 0, waterR); out.Float(x + 1, 1, waterG); out.Float(x + 1, 2, waterB);
 }
 
 ToonSceneOffset ResolveSceneOffset(const float* stage, uint32_t tick)
@@ -216,6 +210,7 @@ bool ToonShadingParamSet::LoadFromDirectory(const std::string& dir, std::string&
         { "palette_params.schema.json", &t.palette },
         { "band_grade_params.schema.json", &t.bandGrade },
         { "grain_params.schema.json", &t.grain },
+        { "shadow_params.schema.json", &t.shadow },
     };
     for (const Item& item : items)
     {
@@ -223,7 +218,7 @@ bool ToonShadingParamSet::LoadFromDirectory(const std::string& dir, std::string&
             return false;
     }
     // Look packs are optional, one file per group: look_<group>.json.
-    for (const char* group : { "stage", "light", "hatch", "ink", "line", "palette", "band_grade", "grain" })
+    for (const char* group : { "stage", "light", "hatch", "ink", "line", "palette", "band_grade", "grain", "shadow" })
     {
         const std::string path = base + "look_" + group + ".json";
         std::ifstream probe(path, std::ios::binary);
@@ -252,8 +247,9 @@ bool ToonShadingParamSet::LoadFromTexts(const ToonShadingParamTexts& texts, std:
     mGroups.emplace_back(new Group<Dia::ToonShading::PaletteParams, 8>("palette", &ToonShadingParamFrame::palette));
     mGroups.emplace_back(new Group<Dia::ToonShading::BandGradeParams, 12>("band_grade", &ToonShadingParamFrame::bandGrade));
     mGroups.emplace_back(new Group<Dia::ToonShading::GrainParams, 4>("grain", &ToonShadingParamFrame::grain));
+    mGroups.emplace_back(new Group<Dia::ToonShading::ShadowParams, 8>("shadow", &ToonShadingParamFrame::shadow));
 
-    const std::string* sidecars[] = { &texts.stage, &texts.light, &texts.hatch, &texts.ink, &texts.line, &texts.palette, &texts.bandGrade, &texts.grain };
+    const std::string* sidecars[] = { &texts.stage, &texts.light, &texts.hatch, &texts.ink, &texts.line, &texts.palette, &texts.bandGrade, &texts.grain, &texts.shadow };
     for (size_t i = 0; i < mGroups.size(); ++i)
     {
         if (!mGroups[i]->Load(*sidecars[i], error))
