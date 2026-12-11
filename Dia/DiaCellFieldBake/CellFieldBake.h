@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace Dia::Graphics { struct CellGridDesc; }
@@ -45,4 +46,48 @@ namespace Dia::CellFieldBake
     // The warped sample point the bake uses for texel-space point (x, y), cell units. Exposed so extensions
     // sample at exactly the point the class decision used.
     void WarpedPoint(const BakeParams& params, float x, float y, float& wx, float& wy);
+
+    class ITexelOwner;
+
+    // A rectangle of texels in the global texel grid. A full bake is {0, 0, TW, TH}.
+    struct TexelRect { uint32_t x = 0, y = 0, w = 0, h = 0; };
+
+    // TW x TH for a given owner + params
+    struct TexelGrid { uint32_t width = 0, height = 0; };
+
+    // TW = ceil(extentX * T), TH = ceil(extentY * T). False on non-positive extents/T or overflow.
+    bool ComputeTexelGrid(const ITexelOwner& owner, const BakeParams& params, TexelGrid& out);
+
+    // Packed output for one rectangle, row-major w x h. Owns its memory.
+    struct BakedFields
+    {
+        TexelRect rect;                         // which global texels these are
+        uint32_t  scalarCount = 0;
+        uint16_t* scalars = nullptr;            // IEEE half, scalarCount per texel, interleaved
+        uint8_t*  primaryFraction = nullptr;    // kMaxPrimary per texel, 0..255 = 0..1
+        uint8_t*  primary = nullptr;
+        uint8_t*  secondary = nullptr;
+        uint8_t*  margin = nullptr;
+        uint16_t* owner = nullptr;
+
+        BakedFields() = default;
+        ~BakedFields() { Free(); }
+        BakedFields(const BakedFields&) = delete;
+        BakedFields& operator=(const BakedFields&) = delete;
+        BakedFields(BakedFields&& other) noexcept;
+        BakedFields& operator=(BakedFields&& other) noexcept;
+
+        uint64_t Hash() const;                  // FNV-1a 64 over rect, then every array in a fixed order
+        size_t   ByteSize() const;
+        void     Free();                        // frees arrays and resets to empty
+    };
+
+    float    HalfToFloat(uint16_t h);
+    uint16_t FloatToHalf(float f);
+
+    // Bakes exactly `rect` of the global texel grid into `out` (allocated by the call).
+    bool BakeRegion(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, TexelRect rect, BakedFields& out);
+
+    // Whole world: ComputeTexelGrid, then BakeRegion over the full rect.
+    bool Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, BakedFields& out);
 }
