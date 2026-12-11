@@ -165,9 +165,17 @@ namespace Dia::CellFieldBake::Detail
         for (uint32_t i = 0; i < kMaxSecondary; ++i)
             if (i != best && acc[i] > second) second = acc[i];
 
-        const float b = acc[best];
-        float m = 2.5f * (b - second) / (b + second + 1e-6f);
-        m = m < 0.0f ? 0.0f : (m > 1.0f ? 1.0f : m);
+        // Margin uses fractions of the ring weight sum, so the 1e-6 epsilon is relative to normalised weights and a
+        // small sigma2 (tiny raw weights) does not pin margin near 0. Deliberately deviates from the prototype's
+        // unnormalised formula (user-approved 2026-12-11). Selection above still compares raw acc.
+        float m = 1.0f;   // no weight at all (underflow): no evidence of a border
+        if (weights.sum > 0.0f)
+        {
+            const float b = acc[best] / weights.sum;
+            const float s2 = second / weights.sum;
+            m = 2.5f * (b - s2) / (b + s2 + 1e-6f);
+            m = m < 0.0f ? 0.0f : (m > 1.0f ? 1.0f : m);
+        }
         r.secondary = static_cast<uint8_t>(best);
         r.margin = static_cast<uint8_t>(m * 255.0f + 0.5f);
 

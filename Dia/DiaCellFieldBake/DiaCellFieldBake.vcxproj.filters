@@ -16,6 +16,9 @@
     <ClInclude Include="TexelKernel.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\SquareTestOwner.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -43,6 +46,9 @@
     </Filter>
     <Filter Include="DiaCellFieldBake">
       <UniqueIdentifier>{3b115d50-b82d-4668-b7b2-39bd2b9eaa33}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{14da208e-b4e4-4bd9-b3ed-05e60805ec05}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

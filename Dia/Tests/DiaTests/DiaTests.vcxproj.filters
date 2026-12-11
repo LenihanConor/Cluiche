@@ -2895,5 +2895,11 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeQuery.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSeam.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeBorders.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

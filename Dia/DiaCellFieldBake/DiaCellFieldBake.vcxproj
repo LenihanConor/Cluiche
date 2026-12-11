@@ -25,6 +25,7 @@
     <ClInclude Include="TexelOwner.h" />
     <ClInclude Include="RingTable.h" />
     <ClInclude Include="TexelKernel.h" />
+    <ClInclude Include="Testing\SquareTestOwner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />

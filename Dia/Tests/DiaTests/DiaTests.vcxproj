@@ -1227,6 +1227,8 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSecondary.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeBake.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeQuery.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSeam.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeBorders.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
