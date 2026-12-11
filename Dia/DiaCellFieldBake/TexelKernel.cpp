@@ -132,4 +132,61 @@ namespace Dia::CellFieldBake::Detail
         r.fraction8[c] = 255;
         return r;
     }
+
+    SecondaryResult ClassifySecondary(const RingWeights& weights, const uint8_t* primaryClass, const uint8_t* secondaryClass,
+                                      uint8_t primaryWinner, uint16_t centreCell)
+    {
+        SecondaryResult r;
+        float acc[kMaxSecondary] = {};
+        bool any = false;
+        if (primaryClass != nullptr && secondaryClass != nullptr)
+        {
+            for (uint32_t i = 0; i < weights.count; ++i)
+            {
+                const uint16_t cell = weights.cells[i];
+                if (primaryClass[cell] != primaryWinner) continue;
+                any = true;
+                const uint8_t s = secondaryClass[cell];
+                if (s < kMaxSecondary) acc[s] += weights.w[i];
+            }
+        }
+        if (!any)
+        {
+            r.secondary = (secondaryClass != nullptr && centreCell != kNoOwner) ? secondaryClass[centreCell] : 0;
+            r.margin = 255;
+            r.owner = centreCell;
+            return r;
+        }
+
+        uint32_t best = 0;
+        for (uint32_t i = 1; i < kMaxSecondary; ++i)
+            if (acc[i] > acc[best]) best = i;
+        float second = 0.0f;
+        for (uint32_t i = 0; i < kMaxSecondary; ++i)
+            if (i != best && acc[i] > second) second = acc[i];
+
+        const float b = acc[best];
+        float m = 2.5f * (b - second) / (b + second + 1e-6f);
+        m = m < 0.0f ? 0.0f : (m > 1.0f ? 1.0f : m);
+        r.secondary = static_cast<uint8_t>(best);
+        r.margin = static_cast<uint8_t>(m * 255.0f + 0.5f);
+
+        r.owner = centreCell;
+        float bestW = -1.0f;
+        for (uint32_t i = 0; i < weights.count; ++i)
+        {
+            const uint16_t cell = weights.cells[i];
+            if (primaryClass[cell] == primaryWinner && secondaryClass[cell] == best && weights.w[i] > bestW)
+            {
+                bestW = weights.w[i];
+                r.owner = cell;
+            }
+        }
+        return r;
+    }
+
+    SecondaryResult OutsideSecondary()
+    {
+        return SecondaryResult();
+    }
 }

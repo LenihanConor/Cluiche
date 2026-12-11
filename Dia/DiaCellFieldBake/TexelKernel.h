@@ -42,4 +42,22 @@ namespace Dia::CellFieldBake::Detail
 
     // The outside texel: winner = outsidePrimary (clamped to a valid id), fraction 1 there.
     PrimaryResult OutsidePrimary(const BakeParams& params);
+
+    // Secondary class decision for one texel.
+    struct SecondaryResult
+    {
+        uint8_t  secondary = 0;
+        uint8_t  margin = 255;
+        uint16_t owner = kNoOwner;
+    };
+
+    // Secondary id = largest weight sum among ring cells whose primary class == primaryWinner (ties to the lower
+    // id; ids >= kMaxSecondary ignored). margin = clamp(2.5 * (best - second) / (best + second + 1e-6), 0, 1) as
+    // 0..255. owner = highest-weight ring cell with the winning primary and secondary (ties to the earlier ring
+    // entry), else centreCell. With no ring cell of the winning primary: secondaryClass[centreCell], 255, centreCell.
+    SecondaryResult ClassifySecondary(const RingWeights& weights, const uint8_t* primaryClass, const uint8_t* secondaryClass,
+                                      uint8_t primaryWinner, uint16_t centreCell);
+
+    // The outside texel: secondary 0, margin 255, no owner.
+    SecondaryResult OutsideSecondary();
 }
