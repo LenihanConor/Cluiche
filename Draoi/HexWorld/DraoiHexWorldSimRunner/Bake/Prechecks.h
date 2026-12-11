@@ -38,7 +38,7 @@ namespace Draoi::HexWorld::SimRunner::Bake
         float lowlandElevation    = 0.4f;
         int   minLowlandCells     = 20;
         int   lowlandSteps        = 8;
-        int   minRidgeSeparation  = 3;
+        int   minRidgeSeparation  = 3;   // reserved: not used by the current wind prechecks (kept for recipe data compatibility)
     };
 
     // Prevailing wind, radians counter-clockwise, 0 = east, y down.
@@ -54,4 +54,19 @@ namespace Draoi::HexWorld::SimRunner::Bake
     PrecheckResult CheckCoastBand(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds);
     // Land cells at hex distance >= interiorMinDistance from any water cell (a world with no water counts all land).
     PrecheckResult CheckInteriorFarFromWater(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds);
+
+    // Wind prechecks. Wind direction: prevailingRadians is snapped with Weather::SnapWindDirection(angle, column of
+    // the cell being stepped from), i.e. the weather's own convention (d0 NE, d1 N, d2 NW, d3 SW, d4 S, d5 SE, the
+    // same indices as HexTopology::NeighbourAt; exact east/west ties alternate by column parity, giving a zigzag
+    // east/west line). "Downwind" of cell c = neighbour in direction d(c); "upwind" = neighbour in (d(c)+3)%6.
+    // Ridge cell = terrainFlags has TerrainFlag::Ridge AND elevation >= ridgeElevation. A crest is a hex-connected
+    // component of ridge cells. A ridge cell is "crossed" when its crest has >= minRidgeCells cells AND its upwind
+    // and downwind neighbours both exist, are land (waterSource None) and are not ridge cells.
+    // ridge_crosses_wind: measured = crossed ridge cell count, threshold = minRidgeCells. A ridge parallel to the wind
+    // crosses nothing (each cell has crest on its upwind or downwind side); a crest shorter than minRidgeCells gives 0.
+    PrecheckResult CheckRidgeCrossesWind(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind);
+    // lowlands_downstream: from every crossed ridge cell walk downwind up to lowlandSteps steps (stopping at the grid
+    // edge); measured = distinct land, non-ridge cells with elevation < lowlandElevation reached (water cells are
+    // walked through but not counted); threshold = minLowlandCells. No crossed ridge gives 0. Upwind lowlands never count.
+    PrecheckResult CheckLowlandsDownstream(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind);
 }

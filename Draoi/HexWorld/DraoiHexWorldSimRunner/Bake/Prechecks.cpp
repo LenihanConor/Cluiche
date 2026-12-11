@@ -2,6 +2,10 @@
 
 #include <DraoiHexWorldSimRunner/Bake/HexDistance.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DraoiHexWorld/CellVocabulary.h>
+#include <DraoiHexWorldWeather/WindDirection.h>
+
 #include <vector>
 
 namespace Draoi::HexWorld::SimRunner::Bake
@@ -41,6 +45,129 @@ namespace Draoi::HexWorld::SimRunner::Bake
             }
             return n;
         }
+    }
+
+    namespace
+    {
+        using ::Draoi::HexWorld::Cell;
+        using ::Draoi::HexWorld::WaterSource;
+
+        bool IsRidge(const Cell& c, const Thresholds& t)
+        {
+            return (c.terrainFlags & ::Draoi::HexWorld::TerrainFlag::Ridge) != 0 && c.elevation >= t.ridgeElevation;
+        }
+
+        uint32_t Downwind(const Dia::Geometry2D::HexTopology& topo, uint32_t cell, float angle)
+        {
+            const uint32_t col = static_cast<uint32_t>(cell % static_cast<uint32_t>(topo.Width()));
+            return topo.NeighbourAt(cell, ::Draoi::HexWorld::Weather::SnapWindDirection(angle, col));
+        }
+
+        uint32_t Upwind(const Dia::Geometry2D::HexTopology& topo, uint32_t cell, float angle)
+        {
+            const uint32_t col = static_cast<uint32_t>(cell % static_cast<uint32_t>(topo.Width()));
+            const uint32_t d = ::Draoi::HexWorld::Weather::SnapWindDirection(angle, col);
+            return topo.NeighbourAt(cell, (d + 3u) % 6u);
+        }
+
+        // Crossed ridge cell indices (see header).
+        std::vector<uint32_t> CrossedRidgeCells(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& t, float angle)
+        {
+            std::vector<uint32_t> crossed;
+            const int32_t count = world.CellCount();
+            if (count <= 0)
+            {
+                return crossed;
+            }
+            const Dia::Geometry2D::HexTopology topo(world.dimensions.width, world.dimensions.height);
+            const Cell* cells = world.Cells();
+
+            std::vector<int32_t> crestSize(static_cast<size_t>(count), 0);
+            std::vector<uint32_t> stack;
+            std::vector<uint32_t> members;
+            for (int32_t i = 0; i < count; ++i)
+            {
+                if (crestSize[static_cast<size_t>(i)] != 0 || !IsRidge(cells[i], t))
+                {
+                    continue;
+                }
+                members.clear();
+                stack.clear();
+                stack.push_back(static_cast<uint32_t>(i));
+                crestSize[static_cast<size_t>(i)] = -1;   // visited
+                while (!stack.empty())
+                {
+                    const uint32_t c = stack.back();
+                    stack.pop_back();
+                    members.push_back(c);
+                    for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
+                    {
+                        const uint32_t n = topo.NeighbourAt(c, d);
+                        if (n != Dia::Geometry2D::kNoCell && crestSize[n] == 0 && IsRidge(cells[n], t))
+                        {
+                            crestSize[n] = -1;
+                            stack.push_back(n);
+                        }
+                    }
+                }
+                for (uint32_t m : members)
+                {
+                    crestSize[m] = static_cast<int32_t>(members.size());
+                }
+            }
+
+            auto openLand = [&](uint32_t n)
+            {
+                return n != Dia::Geometry2D::kNoCell && cells[n].waterSource == WaterSource::None && !IsRidge(cells[n], t);
+            };
+            for (int32_t i = 0; i < count; ++i)
+            {
+                if (crestSize[static_cast<size_t>(i)] >= t.minRidgeCells && crestSize[static_cast<size_t>(i)] > 0
+                    && openLand(Upwind(topo, static_cast<uint32_t>(i), angle))
+                    && openLand(Downwind(topo, static_cast<uint32_t>(i), angle)))
+                {
+                    crossed.push_back(static_cast<uint32_t>(i));
+                }
+            }
+            return crossed;
+        }
+    }
+
+    PrecheckResult CheckRidgeCrossesWind(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind)
+    {
+        const size_t n = CrossedRidgeCells(world, thresholds, wind.prevailingRadians).size();
+        return MakeResult(kRidgeCrossesWind, static_cast<double>(n), thresholds.minRidgeCells);
+    }
+
+    PrecheckResult CheckLowlandsDownstream(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind)
+    {
+        const std::vector<uint32_t> crossed = CrossedRidgeCells(world, thresholds, wind.prevailingRadians);
+        int n = 0;
+        if (!crossed.empty())
+        {
+            const Dia::Geometry2D::HexTopology topo(world.dimensions.width, world.dimensions.height);
+            const Cell* cells = world.Cells();
+            std::vector<char> seen(static_cast<size_t>(world.CellCount()), 0);
+            for (uint32_t start : crossed)
+            {
+                uint32_t cur = start;
+                for (int step = 0; step < thresholds.lowlandSteps; ++step)
+                {
+                    cur = Downwind(topo, cur, wind.prevailingRadians);
+                    if (cur == Dia::Geometry2D::kNoCell)
+                    {
+                        break;
+                    }
+                    const Cell& c = cells[cur];
+                    if (!seen[cur] && c.waterSource == WaterSource::None && !IsRidge(c, thresholds) && c.elevation < thresholds.lowlandElevation)
+                    {
+                        seen[cur] = 1;
+                        ++n;
+                    }
+                }
+            }
+        }
+        return MakeResult(kLowlandsDownstream, n, thresholds.minLowlandCells);
     }
 
     PrecheckResult CheckOceanPresent(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds)

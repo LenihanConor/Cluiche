@@ -252,6 +252,7 @@
     <ClCompile Include="TestTerrainFieldOffer.cpp" />
     <ClCompile Include="TestTerrainOverlay.cpp" />
     <ClCompile Include="TestSimRunnerBakePrechecks.cpp" />
+    <ClCompile Include="TestSimRunnerBakeWindPrechecks.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
