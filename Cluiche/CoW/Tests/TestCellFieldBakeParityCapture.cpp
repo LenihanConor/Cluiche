@@ -3,7 +3,8 @@
 // (world layers + the C++ bake as base64 byte planes) under Cluiche/out/cfb-parity/. The page
 // docs/research/tile_renderin_art_pipeline/lookdev/tools/cfb_parity.html runs the prototype's own buildFields on the
 // same layers and shows C++ | prototype | difference. See tools/cfb_parity.sh.
-// The printed Hash() is the value to pin as the golden once the user signs off the capture.
+// Signed off by the user 2026-12-11 (primary class side-by-side). The hash below is the golden for x64 MSVC and the current
+// World Generation output; if the generator changes on purpose, regenerate the capture, re-review it, and re-pin.
 #include <gtest/gtest.h>
 #include <DiaMaths/Core/RandomStream.h>   // before module headers: windows.h defines min/max macros
 #include <DiaCellFieldBake/CellFieldBake.h>
@@ -148,5 +149,7 @@ TEST(CellFieldBakeParityCapture, ContinentalSeed1SmallWritesCaptureData)
     f.close();
     ASSERT_TRUE(fs::exists(dir / "continental_small_seed1.js"));
 
+    // Golden: signed off 2026-12-11. Valid for x64 MSVC and the current generator output only.
+    EXPECT_EQ(out.Hash(), 0x8d09b8cc03bf17a6ull);
     std::printf("CFB_PARITY texels=%ux%u Hash=0x%016llx\n", out.rect.w, out.rect.h, static_cast<unsigned long long>(out.Hash()));
 }
