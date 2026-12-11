@@ -14,7 +14,7 @@ Build order inside the feature: skeleton, then the per-texel kernel pieces (nois
 | 7 | Secondary class, margin, owner | RED-GREEN: AC 6, 7, 8 | Done | sonnet | 11 tests, CellFieldBake* 58/58; RED = compile failure C2039; commit 68e5aea35 |
 | 8 | `ComputeTexelGrid`, `BakeRegion`/`Bake`, packed allocation, texel cap, `Hash()`, half-float helpers | RED-GREEN: AC 1, 2, 3, 10 (tile stitching), AC 16 re-derivation | Done | sonnet | 17 tests, CellFieldBake* 75/75; RED = LNK2019 on stubs; commit 89e38d5ef |
 | 9 | `OwnerAt` / `SampleAt` | RED-GREEN: AC 11 | Done | sonnet | 11 tests, CellFieldBake* 86/86; RED = C3861; commit d7a3eff3e |
-| 10 | Hex-border test and square-grid seam test | AC 9, 13 | Pending | sonnet | |
+| 10 | Hex-border test and square-grid seam test | AC 9, 13 | Done | sonnet | CellFieldBake* 89/89. Margin normalised by weight sum (user-approved 2026-12-11; spec step 7 text still says raw weights - amend later). AC 9 measured 54.9% / 100%. AC 13 border margin 53-63 on square grid (diamond ring), asserted < 80; commit e26fd4612 |
 | 11 | `GatherFromRegistry` adapter | RED-GREEN: AC 12 | Pending | sonnet | Needs the DiaCellLayers project reference |
 | 12 | Observability: log channel `CFB`, profile scopes, metrics `cfb.bake_ms` / `cfb.bake_bytes` | AC 15 | Pending | haiku | |
 | 13 | Synthetic-grid goldens (Small/Standard/Large × seeds 1–3) + prototype parity capture | AC 14 | Pending | sonnet | Dia tests cannot load CoW worlds; the parity capture against World Generation seed 1 Small needs a CoW-side or tool-side run and the user's sign-off. Confirm the approach with the user before dispatch |
