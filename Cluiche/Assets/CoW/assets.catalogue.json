@@ -332,6 +332,7 @@
             "type": "json"
         },
         {
+            "author": "game",
             "content_hash": 0,
             "id": "json.world_bundle_coast_range",
             "references": [],
@@ -345,6 +346,7 @@
             "type": "json"
         },
         {
+            "author": "game",
             "content_hash": 0,
             "id": "json.world_bundle_dry_interior",
             "references": [],
