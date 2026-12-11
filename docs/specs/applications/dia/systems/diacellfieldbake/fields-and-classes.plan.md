@@ -10,7 +10,7 @@ Build order inside the feature: skeleton, then the per-texel kernel pieces (nois
 | 3 | `ITexelOwner` + `HexFlatTopOddQOwner` (bounds, closed-form owner, centres) | RED-GREEN: owner of every cell centre is that cell; outside = `kNoOwner`; bounds formula | Done | sonnet | 8 tests (CellFieldBakeOwner), CellFieldBake* 23/23 PASSED; RED = build failure on missing TexelOwner.cpp; deps clean. Commit c8673a676 |
 | 4 | Ring table (19-cell neighbourhoods, dedup, edges) | RED-GREEN: interior 19, corner/edge smaller; no duplicates | Done | sonnet | 8 tests, CellFieldBake* 31/31; no RED captured (tests+impl written together; tests brute-force-check counts); commit 58610c732 |
 | 5 | Smooth scalars (weights, average) and outside values | RED-GREEN: AC 3, 4 | Done | sonnet | 6 tests, CellFieldBake* 37/37; RED = build failure; commit 579e5308a |
-| 6 | Primary class + fractions | RED-GREEN: AC 5 | Pending | sonnet | |
+| 6 | Primary class + fractions | RED-GREEN: AC 5 | Done | sonnet | 9 tests, CellFieldBake* 47/47; RED = compile failure C2039; commit a67183bdc |
 | 7 | Secondary class, margin, owner | RED-GREEN: AC 6, 7, 8 | Pending | sonnet | |
 | 8 | `ComputeTexelGrid`, `BakeRegion`/`Bake`, packed allocation, texel cap, `Hash()`, half-float helpers | RED-GREEN: AC 1, 2, 3, 10 (tile stitching), AC 16 re-derivation | Pending | sonnet | |
 | 9 | `OwnerAt` / `SampleAt` | RED-GREEN: AC 11 | Pending | sonnet | |
