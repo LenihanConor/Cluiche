@@ -40,6 +40,7 @@ public_api:
   headers:
     - Dia/DiaCellFieldBake/CellFieldBake.h
     - Dia/DiaCellFieldBake/TexelOwner.h
+    - Dia/DiaCellFieldBake/CellFieldBakeRegistry.h
   namespaces:
     - Dia::CellFieldBake
   entry_points: []

@@ -19,6 +19,9 @@
     <ClInclude Include="Testing\SquareTestOwner.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="CellFieldBakeRegistry.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -34,6 +37,9 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="TexelKernel.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="CellFieldBakeRegistry.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>
