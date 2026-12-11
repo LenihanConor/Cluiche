@@ -151,6 +151,9 @@
     <ClCompile Include="World\Weather\Debug\WeatherWindHexOverlay.cpp" />
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp" />
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.cpp" />
+    <ClCompile Include="World\AssetBundle\TestWorldRecipes.cpp" />
+    <ClCompile Include="World\AssetBundle\TestWorldBaker.cpp" />
+    <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -330,6 +333,10 @@
     <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedCommandSink.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.h" />
+    <ClInclude Include="World\AssetBundle\TestWorldRecipes.h" />
+    <ClInclude Include="World\AssetBundle\TestWorldBaker.h" />
+    <ClInclude Include="World\AssetBundle\TestWorldCommands.h" />
+    <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

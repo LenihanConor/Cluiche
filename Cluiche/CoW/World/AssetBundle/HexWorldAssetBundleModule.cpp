@@ -36,6 +36,29 @@ void LogLine(BundleLogLevel level, const std::string& text)
     }
 }
 
+// Registration surface over the SimQueryHostModule, so every name is also announced to the Main-side DebugServer
+// (same adapter as GameSpeedControllerModule and WeatherTestbedModule use).
+class SimQueryModuleHost : public Debug::ISimCommandHost
+{
+public:
+    explicit SimQueryModuleHost(Cluiche::AppFlow::SimQueryHostModule& host) : mHost(host) {}
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterQuery(name.AsChar(), help, handler);
+    }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterCommand(name.AsChar(), help, handler);
+    }
+    bool Unregister(const Dia::Core::StringCRC& name, Debug::EntryKind) override
+    {
+        mHost.UnregisterQuery(name.AsChar());
+        return true;
+    }
+private:
+    Cluiche::AppFlow::SimQueryHostModule& mHost;
+};
+
 } // namespace
 
 HexWorldAssetBundleModule::HexWorldAssetBundleModule(const Dia::Core::StringCRC& instanceId)
@@ -45,6 +68,9 @@ HexWorldAssetBundleModule::HexWorldAssetBundleModule(const Dia::Core::StringCRC&
 
 HexWorldAssetBundleModule::~HexWorldAssetBundleModule()
 {
+    mTestWorldCommands.reset();
+    mTestWorldHost.reset();
+    mTestWorldBaker.reset();
     mCommands.reset();   // unregisters before the managers it points at go
 }
 
@@ -164,13 +190,68 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     mCommands.reset(new WorldBundleCommands(cs));
     if (!mCommands->Register())
         DIA_LOG_WARNING("WAS", "WAS: cow.world commands could not be registered");
+
+    // Test-world bake (authoring, so only with the `source` alias like every save command). Registered on the first
+    // update that finds a SimQueryHostModule.
+    mTestWorldAttempted = false;
+    if (!source.empty())
+    {
+        mTestWorldBaker.reset(new TestWorldBaker(mBaker, source));
+        mTestWorldBaker->SetCounters(&mSaveCounters);
+        mTestWorldCommands.reset(new TestWorldCommands(*mTestWorldBaker,
+            [this](AcceptedWorld& out, std::string& why) { return FillAcceptedWorld(out, why); }));
+    }
     return Dia::ApplicationFlow::StartResult::kReady;
+}
+
+bool HexWorldAssetBundleModule::FillAcceptedWorld(AcceptedWorld& out, std::string& why) const
+{
+    if (mWorldGen == nullptr)
+    {
+        why = "World Generation is not active in this stage";
+        return false;
+    }
+    const Draoi::HexWorld::WorldGenSession& session = mWorldGen->GetSession();
+    if (session.IsGenerating() || session.IsDirty())
+    {
+        why = "World Generation is still generating; wait until cow.worldgen.status reports the run finished";
+        return false;
+    }
+    const Draoi::HexWorld::WorldStructure* world = mWorldGen->GetCurrentWorld();
+    if (world == nullptr)
+    {
+        why = "World Generation has no accepted world yet";
+        return false;
+    }
+    out.world = world;
+    // An imported world or a modified preset carries no recipe provenance.
+    out.presetId = (session.PresetModified() || session.IsImported()) ? std::string() : session.PresetId();
+    out.seed = session.Seed();
+    out.size = 99;
+    for (uint32_t s = 0; s < 3; ++s)
+    {
+        const Draoi::HexWorld::GridDimensions d = Draoi::HexWorld::WorldSizeDimensions(static_cast<Draoi::HexWorld::WorldSize>(s));
+        if (d.width == session.Dimensions().width && d.height == session.Dimensions().height) { out.size = s; break; }
+    }
+    return true;
+}
+
+void HexWorldAssetBundleModule::TryRegisterTestWorldCommands()
+{
+    if (mTestWorldAttempted || !mTestWorldCommands) return;
+    Cluiche::AppFlow::SimQueryHostModule* host = mSimQueryRef.Get();
+    if (host == nullptr) return;   // not resolvable yet (or not in this app): retried next update
+    mTestWorldAttempted = true;
+    mTestWorldHost.reset(new SimQueryModuleHost(*host));
+    if (!mTestWorldCommands->Register(*mTestWorldHost))
+        DIA_LOG_ERROR("WAS", "WAS: cow.world.testworld.* registration failed and was rolled back");
 }
 
 void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
     DIA_TRACE_ZONE("HexWorldAssetBundleModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
     SyncParticipants();
+    TryRegisterTestWorldCommands();
     if (mLoader) mLoader->Update();
     if (mLoadSync) mLoadSync->Update();
     if (mMetrics) mMetrics->Publish();
@@ -178,6 +259,9 @@ void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
 
 Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 {
+    mTestWorldCommands.reset();   // unregisters through the host adapter, which goes next
+    mTestWorldHost.reset();
+    mTestWorldBaker.reset();
     mCommands.reset();
     mLoadSync.reset();
     mPreview.reset();

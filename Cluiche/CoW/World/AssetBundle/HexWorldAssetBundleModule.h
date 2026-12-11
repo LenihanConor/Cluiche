@@ -17,6 +17,9 @@
 #include <World/AssetBundle/HexWorldAssetBundleMetrics.h>
 #include <World/AssetBundle/SaveCommands.h>
 #include <World/AssetBundle/IWorldValidatedReceiver.h>
+#include <World/AssetBundle/TestWorldBaker.h>
+#include <World/AssetBundle/TestWorldCommands.h>
+#include <Modules/SimQueryHostModule.h>
 
 #include <memory>
 
@@ -73,6 +76,10 @@ private:
     // Prepare is cancelled when they change under it.
     void SyncParticipants();
     Dia::ApplicationFlow::Module* FindActiveModule(const Dia::Core::StringCRC& id) const;
+    // cow.world.testworld.list / .bake (authoring, sim-hosted): registered once, when the `source` alias exists and a
+    // SimQueryHostModule is active; retried every update until then. Not exposed by any testbed stage's own command list.
+    void TryRegisterTestWorldCommands();
+    bool FillAcceptedWorld(AcceptedWorld& out, std::string& why) const;
 
     BundleModuleConfig mConfig;
     ParticipantWiring mWiring;
@@ -119,6 +126,11 @@ private:
     std::unique_ptr<SavePreview> mPreview;
     std::unique_ptr<LoadBaselineSync> mLoadSync;
     std::unique_ptr<WorldBundleCommands> mCommands;
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryRef{this};   // soft: absent means no sim-hosted commands
+    std::unique_ptr<Debug::ISimCommandHost> mTestWorldHost;                                      // declared before the commands: outlives their unregister
+    std::unique_ptr<TestWorldBaker> mTestWorldBaker;
+    std::unique_ptr<TestWorldCommands> mTestWorldCommands;
+    bool mTestWorldAttempted = false;
 };
 
 } // namespace CoW

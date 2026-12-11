@@ -466,6 +466,15 @@
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.cpp">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldRecipes.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldBaker.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -998,6 +1007,18 @@
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldRecipes.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldBaker.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldCommands.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h">
+      <Filter>World\AssetBundle\Testing</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

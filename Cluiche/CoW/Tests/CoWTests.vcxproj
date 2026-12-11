@@ -210,6 +210,10 @@
     <ClInclude Include="..\World\Weather\Debug\WeatherFieldOffer.h" />
     <ClInclude Include="..\World\Weather\Debug\WeatherWindHexOverlay.h" />
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardSection.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldRecipes.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldBaker.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldCommands.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\TestWorldBakeRig.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -605,6 +609,13 @@
     <ClCompile Include="Weather\TestWeatherTestbedReentry.cpp" />
     <ClCompile Include="Weather\TestWeatherTestbedEdges.cpp" />
     <ClCompile Include="TestGameSpeedSimCommands.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldRecipes.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldBaker.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRecipes.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldBaker.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRealGeneration.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

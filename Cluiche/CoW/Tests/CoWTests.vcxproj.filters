@@ -1084,6 +1084,27 @@
       <Filter>Weather</Filter>
     </ClCompile>
     <ClCompile Include="TestGameSpeedSimCommands.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldRecipes.cpp">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\AssetBundle\TestWorldBaker.cpp">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\AssetBundle\TestWorldCommands.cpp">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRecipes.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldBaker.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldCommands.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRealGeneration.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
@@ -1269,6 +1290,18 @@
     </ClInclude>
     <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardSection.h">
       <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\AssetBundle\TestWorldRecipes.h">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\AssetBundle\TestWorldBaker.h">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\AssetBundle\TestWorldCommands.h">
+      <Filter>CoW\World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="..\World\AssetBundle\Testing\TestWorldBakeRig.h">
+      <Filter>CoW\World\AssetBundle\Testing</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>
