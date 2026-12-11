@@ -251,6 +251,7 @@
     <ClCompile Include="TestHexWorldView.cpp" />
     <ClCompile Include="TestTerrainFieldOffer.cpp" />
     <ClCompile Include="TestTerrainOverlay.cpp" />
+    <ClCompile Include="TestSimRunnerBakePrechecks.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

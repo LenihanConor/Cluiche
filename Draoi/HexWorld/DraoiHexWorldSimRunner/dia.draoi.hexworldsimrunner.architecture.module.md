@@ -14,6 +14,7 @@ dependencies:
     - draoi.hexworldterrain
     - draoi.hexworldweather
     - dia.core
+    - dia.geometry2d
     - dia.parallelexecutor
     - dia.observation
   forbidden: []

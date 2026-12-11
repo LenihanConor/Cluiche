@@ -103,6 +103,8 @@
     <ClInclude Include="Testing/WeatherStubWorldSource.h" />
     <ClInclude Include="Testing/SlowVerdictHelper.h" />
     <ClInclude Include="Adapters\Weather\WeatherRunData.h" />
+    <ClInclude Include="Bake/HexDistance.h" />
+    <ClInclude Include="Bake/Prechecks.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -120,6 +122,8 @@
     <ClCompile Include="Adapters/Weather/WeatherSetup.cpp" />
     <ClCompile Include="Adapters/Weather/WeatherAdapter.cpp" />
     <ClCompile Include="Testing/SlowVerdictHelper.cpp" />
+    <ClCompile Include="Bake/HexDistance.cpp" />
+    <ClCompile Include="Bake/Prechecks.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldsimrunner.architecture.module.md" />

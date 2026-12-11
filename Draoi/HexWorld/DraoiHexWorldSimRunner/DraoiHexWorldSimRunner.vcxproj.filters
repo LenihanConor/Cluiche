@@ -10,6 +10,9 @@
     <Filter Include="Adapters">
       <UniqueIdentifier>{7750b994-dcd3-4aae-beee-229a1a72d146}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Bake">
+      <UniqueIdentifier>{59ae21a3-ede4-49cb-8c47-c008e7473230}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DraoiHexWorldSimRunner.h" />
@@ -67,6 +70,12 @@
     <ClInclude Include="Adapters/Weather/WeatherRunData.h">
       <Filter>Adapters</Filter>
     </ClInclude>
+    <ClInclude Include="Bake/HexDistance.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
+    <ClInclude Include="Bake/Prechecks.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -89,6 +98,12 @@
     </ClCompile>
     <ClCompile Include="Testing/SlowVerdictHelper.cpp">
       <Filter>Testing</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake/HexDistance.cpp">
+      <Filter>Bake</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake/Prechecks.cpp">
+      <Filter>Bake</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
