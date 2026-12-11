@@ -393,4 +393,55 @@ namespace Dia::CellFieldBake
         r.h = tg.height;
         return BakeRegion(inputs, owner, params, r, out);
     }
+
+    namespace
+    {
+        // Texel-space coordinates (global texel units) of a point inside the rect; false otherwise.
+        bool ToTexelSpace(const BakedFields& f, const BakeParams& params, float x, float y, float& tx, float& ty)
+        {
+            if (f.rect.w == 0 || f.rect.h == 0 || f.owner == nullptr || f.scalars == nullptr) return false;
+            if (!(params.texelsPerUnit > 0.0f)) return false;
+            tx = x * params.texelsPerUnit;
+            ty = y * params.texelsPerUnit;
+            if (!(tx >= static_cast<float>(f.rect.x)) || !(ty >= static_cast<float>(f.rect.y))) return false;
+            if (!(tx < static_cast<float>(f.rect.x + f.rect.w)) || !(ty < static_cast<float>(f.rect.y + f.rect.h))) return false;
+            return true;
+        }
+    }
+
+    bool OwnerAt(const BakedFields& fields, const BakeParams& params, float x, float y, uint16_t& out)
+    {
+        float tx, ty;
+        if (!ToTexelSpace(fields, params, x, y, tx, ty)) return false;
+        uint32_t i = static_cast<uint32_t>(std::floor(tx)) - fields.rect.x;
+        uint32_t j = static_cast<uint32_t>(std::floor(ty)) - fields.rect.y;
+        if (i >= fields.rect.w) i = fields.rect.w - 1;
+        if (j >= fields.rect.h) j = fields.rect.h - 1;
+        out = fields.owner[static_cast<size_t>(j) * fields.rect.w + i];
+        return true;
+    }
+
+    bool SampleAt(const BakedFields& fields, const BakeParams& params, uint32_t scalarIndex, float x, float y, float& out)
+    {
+        if (scalarIndex >= fields.scalarCount) return false;
+        float tx, ty;
+        if (!ToTexelSpace(fields, params, x, y, tx, ty)) return false;
+        // Local texel-centre space: centre of local texel k is at k + 0.5
+        const float lx = tx - static_cast<float>(fields.rect.x) - 0.5f;
+        const float ly = ty - static_cast<float>(fields.rect.y) - 0.5f;
+        const float fx0 = std::floor(lx), fy0 = std::floor(ly);
+        const float ax = lx - fx0, ay = ly - fy0;
+        const int64_t w = fields.rect.w, h = fields.rect.h;
+        auto clampi = [](int64_t v, int64_t hi) { return v < 0 ? 0 : (v > hi ? hi : v); };
+        const int64_t x0 = clampi(static_cast<int64_t>(fx0), w - 1), x1 = clampi(static_cast<int64_t>(fx0) + 1, w - 1);
+        const int64_t y0 = clampi(static_cast<int64_t>(fy0), h - 1), y1 = clampi(static_cast<int64_t>(fy0) + 1, h - 1);
+        auto at = [&](int64_t i, int64_t j)
+        {
+            return HalfToFloat(fields.scalars[(static_cast<size_t>(j) * w + i) * fields.scalarCount + scalarIndex]);
+        };
+        const float top = at(x0, y0) * (1.0f - ax) + at(x1, y0) * ax;
+        const float bot = at(x0, y1) * (1.0f - ax) + at(x1, y1) * ax;
+        out = top * (1.0f - ay) + bot * ay;
+        return true;
+    }
 }

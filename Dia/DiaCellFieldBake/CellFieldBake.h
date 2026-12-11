@@ -90,4 +90,8 @@ namespace Dia::CellFieldBake
 
     // Whole world: ComputeTexelGrid, then BakeRegion over the full rect.
     bool Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, BakedFields& out);
+
+    // CPU queries matching the drawn result. Coordinates in cell units; false outside the baked rect.
+    bool OwnerAt(const BakedFields& fields, const BakeParams& params, float x, float y, uint16_t& out);
+    bool SampleAt(const BakedFields& fields, const BakeParams& params, uint32_t scalarIndex, float x, float y, float& out);
 }
