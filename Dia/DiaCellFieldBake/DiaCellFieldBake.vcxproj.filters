@@ -10,6 +10,9 @@
     <ClInclude Include="TexelOwner.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="RingTable.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -19,6 +22,9 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="TexelOwner.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="RingTable.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>
