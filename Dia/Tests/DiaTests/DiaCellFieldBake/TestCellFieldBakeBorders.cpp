@@ -80,7 +80,7 @@ namespace
     }
 }
 
-TEST(CellFieldBakeBorders, WarpedBordersLeaveHexEdges)
+TEST(SLOW_CellFieldBakeBorders, WarpedBordersLeaveHexEdges)
 {
     size_t n = 0;
     const double frac = BorderFraction(0.5f, 0.7f, 10.0f, n, [](float d) { return d > 0.1f; });
@@ -89,7 +89,7 @@ TEST(CellFieldBakeBorders, WarpedBordersLeaveHexEdges)
     EXPECT_GE(frac, 0.30);
 }
 
-TEST(CellFieldBakeBorders, UnwarpedSharpBordersFollowHexEdges)
+TEST(SLOW_CellFieldBakeBorders, UnwarpedSharpBordersFollowHexEdges)
 {
     size_t n = 0;
     const double frac = BorderFraction(0.0f, 0.01f, 60.0f, n, [](float d) { return d <= 0.05f; });

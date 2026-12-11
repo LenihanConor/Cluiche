@@ -27,7 +27,7 @@ namespace Dia::CellFieldBake::Detail
         mCellCount = 0;
 
         const uint32_t n = static_cast<uint32_t>(grid.width) * grid.height;
-        if (grid.neighbours == nullptr || n == 0 || n > 65536u) return false;
+        if (grid.neighbours == nullptr || n == 0 || n > 65535u) return false;
 
         mCells = new uint16_t[static_cast<size_t>(n) * kMaxRing];
         mCounts = new uint8_t[n];

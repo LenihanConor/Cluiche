@@ -301,6 +301,14 @@ TEST(CellFieldBakeEdges, MoreThan65536CellsRejectedCleanly)
     EXPECT_EQ(f.ByteSize(), 0u);
 }
 
+TEST(CellFieldBakeEdges, Exactly65536CellsRejectedBecauseLastIdIsNoOwner)
+{
+    World wd(256, 256, 0.25f);   // cell 65535 would collide with kNoOwner
+    BakedFields f;
+    EXPECT_FALSE(Bake(wd.inputs, wd.owner, wd.params, f));
+    EXPECT_EQ(f.owner, nullptr);
+}
+
 TEST(CellFieldBakeEdges, SixtyFiveThousandCellWorldBakesWithValidOwners)
 {
     World wd(255, 256, 0.25f);   // 65280 cells, all addressable
