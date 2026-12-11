@@ -795,6 +795,7 @@ void WeatherModule::RebuildCellFields()
 void WeatherModule::TryRegisterLayers()
 {
     if (!mLayersPending) { return; }
+    if (mViewHosted) { mLayersPending = false; return; }   // the shared view registers them
     Dia::CellLayers::CellLayerRegistry* registry = nullptr;
     const Dia::Graphics::CellGridDesc* grid = nullptr;
     if (mUseTestHosts)

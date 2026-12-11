@@ -41,6 +41,9 @@ public:
 
     // Unset: the status reply omits day, week, season and step_ms.
     void SetClockSource(ClockSource source) { mClock = std::move(source); }
+    // The shared world view's status (plan row 39); the status reply carries it under "view". Unset: no "view" key.
+    using ViewSource = std::function<Json::Value()>;
+    void SetViewSource(ViewSource source) { mView = std::move(source); }
 
     // Extension point: an extra entry registered (and rolled back) with the list. Takes effect on the next Register; the
     // entry's help strings and params must outlive the list. Refused (false) past SimCommandSet::kMaxEntries in total.
@@ -59,6 +62,7 @@ public:
 private:
     WeatherTestbedModule& mModule;
     ClockSource mClock;
+    ViewSource mView;
     std::vector<Debug::SimCommandEntry> mExtra;
     Debug::SimCommandSet mSet;
 };

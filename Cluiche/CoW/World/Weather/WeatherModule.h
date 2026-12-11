@@ -91,6 +91,12 @@ public:
     const WeatherDebug::WeatherLayerRegistration& GetLayers() const { return mLayers; }
     const WeatherDebug::IWeatherLayerSource& GetLayerSource() const { return mLayerSource; }
     const WeatherDebug::WeatherCellDetails& GetCellDetails() const { return mDetails; }
+    WeatherDebug::WeatherCellDetails& GetCellDetails() { return mDetails; }
+    // Roadmap W2: the host stage shows the weather through the shared Draoi HexWorldView, which registers the weather layers,
+    // the wind overlay and the detail provider itself. When set (before the first world is announced), this module skips its own
+    // CellLayerRegistry registrations (the view would collide on the same layer ids). Default false.
+    void SetViewHosted(bool hosted) { mViewHosted = hosted; }
+    bool IsViewHosted() const { return mViewHosted; }
     // The sim-hosted cow.weather.* commands. The host stage (S-2.5) wires the seams it owns through this: the precipitation
     // history, the selector resolver, the preset source and the day provider.
     WeatherDebug::WeatherCommands& GetCommands() { return mCommands; }
@@ -309,6 +315,7 @@ private:
     bool mCommandsDegraded = false;    // this module set the stage's Degraded cause (a command registration failed)
     Weather::WindOverlayConfig mOverlayConfig;
     bool mOverlayConfigValid = true;
+    bool mViewHosted = false;        // the shared HexWorldView registers the layers, overlay and details (SetViewHosted)
     bool mLayersPending = false;     // a world was announced and the layers are not registered for it yet
     bool mLayersDegraded = false;    // this module set the stage's Degraded cause (a layer registration failed)
     WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered

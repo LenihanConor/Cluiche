@@ -5,7 +5,7 @@
         "tool",
         "weather"
     ],
-    "description": "A4 weather real wire-up demo, headless-proven; engine HUD only until the S-2.5 testbed hosts the debug view",
+    "description": "Weather on the shared hex world view: precipitation over terrain with wind arrows; layers and step via the debug card",
     "proves": [
         "docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md"
     ],

@@ -5,6 +5,11 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaObservation/Trace/DiaTrace.h>
+#ifdef DIA_DEBUG
+#include <DiaObservation/Capture/DiaCapture.h>
+#include <DiaGraphics/CellField/CellFieldRegistry.h>
+#include <DiaValueSchema/ValueSchemaService.h>
+#endif
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -39,6 +44,42 @@ public:
 WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
 {
+    mCommands.SetViewSource([this]() { return ViewStatus(); });
+#ifdef DIA_DEBUG
+    // Acceptance screenshot: queue a DiaObservation frame capture; the PNG lands in <out>/captures/run/<tag>.png.
+    {
+        static const Dia::API::ValueParam kCaptureParams[] = { { "tag", "string", true, "Capture tag (file name without extension)" } };
+        Debug::SimCommandEntry cap;
+        cap.name = "cow.weathertestbed.capture";
+        cap.kind = Debug::EntryKind::kCommand;
+        cap.help.description = "Queue a frame capture of the next presented frame under {tag} (PNG written to captures/run/<tag>.png)";
+        cap.help.category = WeatherTestbedCommandList::kCategory;
+        cap.help.owner = WeatherTestbedCommandList::kOwner;
+        cap.help.params = kCaptureParams;
+        cap.help.paramCount = 1;
+        cap.handler = [](const Json::Value& args) -> Json::Value
+        {
+            Json::Value r(Json::objectValue);
+            const std::string tag = args.isObject() && args["tag"].isString() ? args["tag"].asString() : std::string();
+            auto* cm = Dia::Observation::SessionManager::GetActiveCaptureManager();
+            if (tag.empty() || cm == nullptr)
+            {
+                r["success"] = false;
+                r["error"] = tag.empty() ? "tag is required" : "no active capture manager";
+                return r;
+            }
+            Dia::Observation::Capture::CaptureMetadata meta;
+            meta.tag = Dia::Core::StringCRC(tag.c_str());
+            meta.trigger = Dia::Observation::Capture::TriggerSource::kCode;
+            strncpy_s(meta.context, sizeof(meta.context), "weathertestbed acceptance", _TRUNCATE);
+            const auto status = cm->RequestCapture(meta);
+            r["success"] = status == Dia::Observation::Capture::CaptureRequestStatus::kAccepted;
+            r["status"] = static_cast<int>(status);
+            return r;
+        };
+        mCommands.Add(cap);
+    }
+#endif
     // Day and last step duration come from the world step; there is no testbed copy of either.
     mCommands.SetClockSource([this]() {
         WeatherTestbedCommandList::ClockReading c;
@@ -211,6 +252,12 @@ Dia::ApplicationFlow::StartResult WeatherTestbedModule::DoStart()
         if (!LoadBundle(initial.c_str())) { FallBackFromHint(); }
     }
     else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no bundle loader, '%s' not requested", mConfiguredBundle.c_str()); }
+#ifdef DIA_DEBUG
+    // The shared view registers the weather layers, wind overlay and detail rows itself (row 39): the weather module must not.
+    if (WeatherModule* weather = mWeatherRef.Get()) { weather->SetViewHosted(true); }
+    mViewGaveUp = false;
+    mViewWaitFrames = 0;
+#endif
     mCommandsPending = true;
     mCommandWaitFrames = 0;
     TryRegisterCommands();
@@ -426,10 +473,16 @@ WeatherTestbedCardStats WeatherTestbedModule::BuildCardStats()
 }
 
 //-----------------------------------------------------------------------------
-void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
+void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 {
     TryWireWeatherDebug();
     TryRegisterCommands();
+#ifdef DIA_DEBUG
+    TryBuildView();
+    if (mViewHost) { mViewHost->Update(ctx); }
+#else
+    (void)ctx;
+#endif
 
     // Plan row 24 (AC 26): log weekly step ms at most once per week if we have new data
     if (mBundleState == WeatherTestbedBundleState::kReady)
@@ -495,6 +548,9 @@ Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
     mCommands.Unregister();
     mCommandsPending = false;
     mOwnedCommandHost.reset();
+#ifdef DIA_DEBUG
+    TeardownView();   // the view's layers, overlay and detail rows go before the weather module stops
+#endif
     UnwireWeatherDebug();   // adapter out of the registry and the relay slot freed BEFORE WeatherModule's DoStop
     if (mOwnedLoader != nullptr && mLoader == mOwnedLoader.get()) { mLoader = nullptr; }
     mOwnedLoader.reset();
@@ -517,6 +573,119 @@ Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
     DIA_LOG_INFO(kLog, "WeatherTestbedModule: stopped");
     return Dia::ApplicationFlow::StopResult::kDone;
 }
+
+//-----------------------------------------------------------------------------
+void WeatherTestbedModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
+{
+    (void)app;
+#ifdef DIA_DEBUG
+    mCellFieldStream.Connect(app);
+    mSchemaStream.Connect(app);
+    mLayerRegistryStream.Connect(app);
+#endif
+}
+
+//-----------------------------------------------------------------------------
+Json::Value WeatherTestbedModule::ViewStatus() const
+{
+#ifdef DIA_DEBUG
+    if (mViewHost) { return mViewHost->Status(); }
+#endif
+    Json::Value r(Json::objectValue);
+    r["built"] = false;
+    return r;
+}
+
+#ifdef DIA_DEBUG
+//-----------------------------------------------------------------------------
+// Builds the shared view once its services exist: the layer registry and cell field registry stream a few frames after
+// start, and Camera2D / the weather and world gen modules must resolve. Gives up (one Warning) after kViewWaitFrames.
+void WeatherTestbedModule::TryBuildView()
+{
+    constexpr uint32_t kViewWaitFrames = 900;
+    if (mViewHost || mViewGaveUp) { return; }
+    WeatherModule* weather = mWeatherRef.Get();
+    WorldGenerationModule* wg = mWorldGenRef.Get();
+    Cluiche::AppFlow::VisualDebuggerModule* vd = mVisualDebuggerRef.Get();
+    Dia::CellLayers::CellLayerRegistry* registry = Dia::CellLayers::FindCellLayerRegistry(mLayerRegistryStream);
+    const bool ready = weather != nullptr && wg != nullptr && vd != nullptr && registry != nullptr &&
+                       mCellFieldStream.IsAvailable() && mCameraRef.Get() != nullptr;
+    if (!ready)
+    {
+        if (++mViewWaitFrames >= kViewWaitFrames)
+        {
+            DIA_LOG_WARNING(kLog, "WeatherTestbedModule: weather view unavailable after %u updates (CellLayerRegistry / CellFieldRegistry / Camera2D / VisualDebugger) - giving up", kViewWaitFrames);
+            mViewGaveUp = true;
+        }
+        return;
+    }
+
+    WeatherViewHost::Deps deps;
+    deps.registry   = registry;
+    deps.cellField  = &mCellFieldStream.Get();
+    deps.schema     = mSchemaStream.IsAvailable() ? &mSchemaStream.Get() : nullptr;
+    deps.sharedGrid = &wg->HexGridOwner();   // one grid for every registrant of this world
+    deps.camera     = mCameraRef.Get();
+    deps.input      = mInputRef.Get();
+    if (Cluiche::AppFlow::SimQueryHostModule* host = mSimQueryRef.Get())
+    {
+        mViewRegistrar = std::make_unique<WorldGenMirrorRegistrar>(*host);
+        deps.registrar = mViewRegistrar.get();
+    }
+    if (deps.schema == nullptr) { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: no ValueSchemaService - weather layers show without schema data"); }
+
+    mViewHost = std::make_unique<WeatherViewHost>(*weather, wg->GetSession(), deps);
+    if (!mViewHost->Build())
+    {
+        DIA_LOG_ERROR(kLog, "WeatherTestbedModule: the weather view could not be built");
+        mViewHost.reset();
+        mViewRegistrar.reset();
+        mViewGaveUp = true;
+        return;
+    }
+    vd->GetLayerManager().Register(&mViewHost->DebugLayer(), 10, Dia::Core::StringCRC("WeatherTestbed"));
+    mViewLayerRegistered = true;
+    // The viewer domain is relayed to Main and registered like any other card (the HexWorld Viewer panel reads it).
+    if (Dia::CellLayers::CellLayerViewerDomain* viewer = mViewHost->Viewer())
+    {
+        if (Cluiche::AppFlow::DomainStateRelayModule* relay = mRelayRef.Get())
+        {
+            if (Dia::VisualDebugger::IDebugDomain* adapter = relay->Attach(*viewer))
+            {
+                vd->RegisterDomain(*adapter);
+                mViewerAdapter = adapter;
+            }
+            else { DIA_LOG_WARNING(kLog, "WeatherTestbedModule: DomainStateRelay has no free slot - the viewer panel has no source domain"); }
+        }
+    }
+    DIA_LOG_INFO(kLog, "WeatherTestbedModule: weather view hosted");
+}
+
+//-----------------------------------------------------------------------------
+void WeatherTestbedModule::TeardownView()
+{
+    Cluiche::AppFlow::VisualDebuggerModule* vd = mVisualDebuggerRef.Get();
+    if (mViewerAdapter != nullptr)
+    {
+        if (vd != nullptr) { vd->UnregisterDomain(*mViewerAdapter); }
+        if (Cluiche::AppFlow::DomainStateRelayModule* relay = mRelayRef.Get())
+        {
+            if (mViewHost && mViewHost->Viewer() != nullptr) { relay->Detach(*mViewHost->Viewer()); }
+        }
+        mViewerAdapter = nullptr;
+    }
+    if (mViewLayerRegistered)
+    {
+        if (vd != nullptr && mViewHost) { vd->GetLayerManager().Unregister(mViewHost->DebugLayer().GetLayerName()); }
+        mViewLayerRegistered = false;
+    }
+    if (mViewHost) { mViewHost->Teardown(); }
+    mViewHost.reset();
+    mViewRegistrar.reset();
+    mViewGaveUp = false;
+    mViewWaitFrames = 0;
+}
+#endif
 
 } // namespace CoW
 

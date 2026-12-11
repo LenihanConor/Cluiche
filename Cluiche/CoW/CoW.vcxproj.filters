@@ -475,6 +475,9 @@
     <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp">
       <Filter>World\AssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherViewHost.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -1019,6 +1022,9 @@
     </ClInclude>
     <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h">
       <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherViewHost.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

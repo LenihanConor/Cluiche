@@ -4,6 +4,7 @@
     "config": "Debug",
     "scenarios": [
         "scenarios/cow/weathertestbed/test_weather_testbed.py",
-        "scenarios/cow/weathertestbed/test_weather_data.py"
+        "scenarios/cow/weathertestbed/test_weather_data.py",
+        "scenarios/cow/weathertestbed/test_weather_view.py"
     ]
 }

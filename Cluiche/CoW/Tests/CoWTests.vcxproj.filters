@@ -1105,6 +1105,9 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRealGeneration.cpp">
       <Filter>HexWorldAssetBundle</Filter>
     </ClCompile>
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherViewHost.cpp">
+      <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">

@@ -92,12 +92,18 @@
                     "dependencies": [
                         "WeatherModule",
                         "HexWorldAssetBundleModule",
-                        "WorldStepModule",
                         "CellHistoryModule",
                         "DomainStateRelayModule",
-                        "VisualDebuggerModule"
+                        "VisualDebuggerModule",
+                        "InputStreamModule",
+                        "Camera2DModule",
+                        "CellLayersModule"
                     ],
-                    "channels": []
+                    "channels": [
+                        { "id": "KernelCellFieldRegistry", "role": "consumes" },
+                        { "id": "ValueSchemaService", "role": "consumes" },
+                        { "id": "CellLayerRegistryService", "role": "consumes" }
+                    ]
                 }
             ]
         }

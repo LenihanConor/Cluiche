@@ -154,6 +154,7 @@
     <ClCompile Include="World\AssetBundle\TestWorldRecipes.cpp" />
     <ClCompile Include="World\AssetBundle\TestWorldBaker.cpp" />
     <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp" />
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherViewHost.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -337,6 +338,7 @@
     <ClInclude Include="World\AssetBundle\TestWorldBaker.h" />
     <ClInclude Include="World\AssetBundle\TestWorldCommands.h" />
     <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherViewHost.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

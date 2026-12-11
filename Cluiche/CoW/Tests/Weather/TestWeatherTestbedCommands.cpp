@@ -288,6 +288,12 @@ TEST(WeatherTestbedCommands, ModuleWiresTheListThroughASetHost)
     r.module.CallStart();
     EXPECT_TRUE(r.Registered(WeatherTestbedCommandList::kWorldCommandName));
     EXPECT_TRUE(r.Registered(WeatherTestbedCommandList::kStatusQueryName));
+#ifdef DIA_DEBUG
+    EXPECT_TRUE(r.Registered("cow.weathertestbed.capture"));   // row 39: the acceptance screenshot command (Debug builds)
+    EXPECT_EQ(r.host.regCount, 3u);
+#else
+    EXPECT_EQ(r.host.regCount, 2u);
+#endif
     r.module.CallStop();
-    EXPECT_EQ(r.host.unregCount, 2u);
+    EXPECT_EQ(r.host.unregCount, r.host.regCount);
 }

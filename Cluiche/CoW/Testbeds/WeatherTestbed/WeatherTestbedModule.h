@@ -13,6 +13,13 @@
 #ifdef DIA_DEBUG
 #include <Modules/DomainStateRelayModule.h>
 #include <Modules/VisualDebuggerModule.h>
+#include <Modules/Camera2DModule.h>
+#include <Modules/InputStreamModule.h>
+#include <Modules/CellLayersModule.h>
+#include <World/WorldGen/WorldGenerationModule.h>
+#include <World/WorldGen/WorldGenMirrorRegistrar.h>
+#include <Testbeds/WeatherTestbed/WeatherViewHost.h>
+#include <DiaStreams/ServiceStreamReader.h>
 #endif
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaCore/CRC/StringCRC.h>
@@ -30,6 +37,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+
+namespace Dia { namespace Graphics { class CellFieldRegistry; } }
+namespace Dia { namespace ValueSchema { class ValueSchemaService; } }
 
 namespace CoW {
 
@@ -131,12 +141,19 @@ public:
     void UnwireWeatherDebug();
     const WeatherTestbedDebugWiring& DebugWiring() const { return mDebugWiring; }
 
+    // ---- Shared world view (plan row 39, roadmap W2). SimPU only. DIA_DEBUG builds only; Release has no view. ----
+    // DoUpdate builds the shared HexWorldView over the weather once its services exist (the layer registry, the cell field
+    // registry, Camera2D) and drives it each frame; DoStop tears it down BEFORE the weather module stops. The view status
+    // is also in the `cow.weathertestbed.status` reply under "view".
+    Json::Value ViewStatus() const;
+
 protected:
     void OnConfigure(const char* configJson) override;
     void OnStageLaunch(const char* overridesJson) override;
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
 
 private:
     bool WeatherReady(uint32_t revision);
@@ -146,6 +163,10 @@ private:
     void FallBackFromHint();
     void TryWireWeatherDebug();
     void TryRegisterCommands();
+#ifdef DIA_DEBUG
+    void TryBuildView();
+    void TeardownView();
+#endif
 
     IWeatherTestbedBundleLoader* mLoader = nullptr;
     IWeatherTestbedWorldStep* mWorldStep = nullptr;
@@ -162,6 +183,19 @@ private:
 #ifdef DIA_DEBUG
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::DomainStateRelayModule> mRelayRef{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::VisualDebuggerModule> mVisualDebuggerRef{this};
+    // The shared world view (row 39).
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::Camera2DModule> mCameraRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::InputStreamModule> mInputRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::Graphics::CellFieldRegistry> mCellFieldStream{this, "KernelCellFieldRegistry"};
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::ValueSchema::ValueSchemaService> mSchemaStream{this, "ValueSchemaService"};
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::CellLayers::CellLayerRegistry> mLayerRegistryStream{this, Dia::CellLayers::CellLayersModule::kServiceStreamId};
+    std::unique_ptr<WorldGenMirrorRegistrar> mViewRegistrar;   // outlives mViewHost: Teardown unregisters the cells.* commands through it
+    std::unique_ptr<WeatherViewHost> mViewHost;
+    bool mViewLayerRegistered = false;
+    bool mViewGaveUp = false;
+    uint32_t mViewWaitFrames = 0;
+    Dia::VisualDebugger::IDebugDomain* mViewerAdapter = nullptr;   // relay adapter of the viewer domain
 #endif
     std::function<const Draoi::HexWorld::CellSelectorSet*()> mSelectorSource;
     WeatherTestbedDebugWiring mDebugWiring;
