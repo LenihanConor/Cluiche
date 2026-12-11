@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diacellfieldbake/fields-and-classes.md
-**Status:** In Progress
+**Status:** Done
 
 Build order inside the feature: skeleton, then the per-texel kernel pieces (noise, owner, rings, scalars, classes), then the region bake and queries, then the seam and adapter tests, observability and the golden. Tests live in `Dia/Tests/DiaTests/DiaCellFieldBake/` (run with `--layer dia` filters `CellFieldBake*`); test helpers (hand-built grids, the square test owner) live in `Dia/DiaCellFieldBake/Testing/`.
 
