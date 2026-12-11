@@ -12,6 +12,7 @@
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Metric/Gauge.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #include <cmath>
 
@@ -494,11 +495,11 @@ namespace Dia
             {
                 for (uint16_t& u : mUniform)
                 {
-                    if (u != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    if (u != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ u });
                     u = bgfx::kInvalidHandle;
                 }
-                bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
-                bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
+                Dia::Bgfx::Destroy(bgfx::VertexBufferHandle{ mQuadVb });
+                Dia::Bgfx::Destroy(bgfx::IndexBufferHandle{ mQuadIb });
                 mQuadVb = mQuadIb = bgfx::kInvalidHandle;
                 mGpuReady = false;
             }

@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/SpriteAtlas.h"
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <stb_image.h>
@@ -241,7 +242,7 @@ namespace Dia
         {
             if (mTextureIdx != kInvalidIdx)
             {
-                bgfx::destroy(bgfx::TextureHandle{ mTextureIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mTextureIdx });
                 mTextureIdx = kInvalidIdx;
             }
             mDesc = SpriteAtlasDesc();

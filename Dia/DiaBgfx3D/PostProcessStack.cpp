@@ -11,6 +11,7 @@
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -382,7 +383,7 @@ namespace Dia
                 {
                     bgfx::UniformHandle u;
                     u.idx = idx;
-                    bgfx::destroy(u);
+                    Dia::Bgfx::Destroy(u);
                     idx = UINT16_MAX;
                 }
             }
@@ -390,21 +391,21 @@ namespace Dia
             {
                 bgfx::UniformHandle pu;
                 pu.idx = mParamsUniformIdx;
-                bgfx::destroy(pu);
+                Dia::Bgfx::Destroy(pu);
                 mParamsUniformIdx = UINT16_MAX;
             }
             if (mDepthUniformIdx != UINT16_MAX)
             {
                 bgfx::UniformHandle du;
                 du.idx = mDepthUniformIdx;
-                bgfx::destroy(du);
+                Dia::Bgfx::Destroy(du);
                 mDepthUniformIdx = UINT16_MAX;
             }
             if (mRectUniformIdx != UINT16_MAX)
             {
                 bgfx::UniformHandle ru;
                 ru.idx = mRectUniformIdx;
-                bgfx::destroy(ru);
+                Dia::Bgfx::Destroy(ru);
                 mRectUniformIdx = UINT16_MAX;
             }
             for (uint16_t& idx : mCompositeUniformIdx)
@@ -413,7 +414,7 @@ namespace Dia
                 {
                     bgfx::UniformHandle cu;
                     cu.idx = idx;
-                    bgfx::destroy(cu);
+                    Dia::Bgfx::Destroy(cu);
                     idx = UINT16_MAX;
                 }
             }

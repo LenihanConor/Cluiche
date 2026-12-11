@@ -9,6 +9,7 @@
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -231,19 +232,19 @@ namespace Dia
             {
                 for (uint16_t& u : mUniform)
                 {
-                    if (u != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    if (u != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ u });
                     u = bgfx::kInvalidHandle;
                 }
-                if (mSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mSampler });
+                if (mSampler != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ mSampler });
                 mSampler = bgfx::kInvalidHandle;
-                if (mGustSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mGustSampler });
+                if (mGustSampler != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ mGustSampler });
                 mGustSampler = bgfx::kInvalidHandle;
-                if (mPaletteSampler != bgfx::kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mPaletteSampler });
+                if (mPaletteSampler != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ mPaletteSampler });
                 mPaletteSampler = bgfx::kInvalidHandle;
-                if (mPaletteTexture != bgfx::kInvalidHandle) bgfx::destroy(bgfx::TextureHandle{ mPaletteTexture });
+                if (mPaletteTexture != bgfx::kInvalidHandle) Dia::Bgfx::Destroy(bgfx::TextureHandle{ mPaletteTexture });
                 mPaletteTexture = bgfx::kInvalidHandle;
-                bgfx::destroy(bgfx::VertexBufferHandle{ mQuadVb });
-                bgfx::destroy(bgfx::IndexBufferHandle{ mQuadIb });
+                Dia::Bgfx::Destroy(bgfx::VertexBufferHandle{ mQuadVb });
+                Dia::Bgfx::Destroy(bgfx::IndexBufferHandle{ mQuadIb });
                 mQuadVb = mQuadIb = bgfx::kInvalidHandle;
                 mGpuReady = false;
             }

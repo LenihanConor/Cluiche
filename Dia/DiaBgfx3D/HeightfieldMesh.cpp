@@ -11,6 +11,7 @@
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Metric/Gauge.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #include <cmath>
 
@@ -179,8 +180,8 @@ namespace Dia
             const bgfx::IndexBufferHandle ib = bgfx::createIndexBuffer(imem);
             if (!bgfx::isValid(vb) || !bgfx::isValid(ib))
             {
-                if (bgfx::isValid(vb)) bgfx::destroy(vb);
-                if (bgfx::isValid(ib)) bgfx::destroy(ib);
+                if (bgfx::isValid(vb)) Dia::Bgfx::Destroy(vb);
+                if (bgfx::isValid(ib)) Dia::Bgfx::Destroy(ib);
                 DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Build: GPU buffer creation failed; keeping the previous build");
                 return false;
             }
@@ -203,10 +204,10 @@ namespace Dia
                     sib = bgfx::createIndexBuffer(simem);
                     if (!bgfx::isValid(svb) || !bgfx::isValid(sib))
                     {
-                        if (bgfx::isValid(svb)) bgfx::destroy(svb);
-                        if (bgfx::isValid(sib)) bgfx::destroy(sib);
-                        bgfx::destroy(vb);
-                        bgfx::destroy(ib);
+                        if (bgfx::isValid(svb)) Dia::Bgfx::Destroy(svb);
+                        if (bgfx::isValid(sib)) Dia::Bgfx::Destroy(sib);
+                        Dia::Bgfx::Destroy(vb);
+                        Dia::Bgfx::Destroy(ib);
                         DIA_LOG_WARNING("BGFX", "HeightfieldMesh::Build: skirt buffer creation failed; keeping the previous build");
                         return false;
                     }
@@ -264,10 +265,10 @@ namespace Dia
             {
                 for (uint16_t& u : mUniform)
                 {
-                    if (u != kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ u });
+                    if (u != kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ u });
                     u = kInvalidHandle;
                 }
-                if (mSampler != kInvalidHandle) bgfx::destroy(bgfx::UniformHandle{ mSampler });
+                if (mSampler != kInvalidHandle) Dia::Bgfx::Destroy(bgfx::UniformHandle{ mSampler });
                 mSampler = kInvalidHandle;
                 mGpuReady = false;
             }
@@ -348,23 +349,23 @@ namespace Dia
             if (mVertexHandle != kInvalidHandle)
             {
                 bgfx::VertexBufferHandle h = { mVertexHandle };
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
                 mVertexHandle = kInvalidHandle;
             }
             if (mIndexHandle != kInvalidHandle)
             {
                 bgfx::IndexBufferHandle h = { mIndexHandle };
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
                 mIndexHandle = kInvalidHandle;
             }
             if (mSkirtVertexHandle != kInvalidHandle)
             {
-                bgfx::destroy(bgfx::VertexBufferHandle{ mSkirtVertexHandle });
+                Dia::Bgfx::Destroy(bgfx::VertexBufferHandle{ mSkirtVertexHandle });
                 mSkirtVertexHandle = kInvalidHandle;
             }
             if (mSkirtIndexHandle != kInvalidHandle)
             {
-                bgfx::destroy(bgfx::IndexBufferHandle{ mSkirtIndexHandle });
+                Dia::Bgfx::Destroy(bgfx::IndexBufferHandle{ mSkirtIndexHandle });
                 mSkirtIndexHandle = kInvalidHandle;
             }
             mSkirtIndexCount = 0;

@@ -6,6 +6,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #include <stb_image.h>
 
@@ -24,7 +25,7 @@ namespace Dia
         {
             if (mBgfxHandleIdx != bgfx::kInvalidHandle)
             {
-                bgfx::destroy(bgfx::TextureHandle{ mBgfxHandleIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mBgfxHandleIdx });
                 mBgfxHandleIdx = bgfx::kInvalidHandle;
             }
         }
@@ -156,7 +157,7 @@ namespace Dia
             }
 
             if (mBgfxHandleIdx != bgfx::kInvalidHandle)
-                bgfx::destroy(bgfx::TextureHandle{ mBgfxHandleIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mBgfxHandleIdx });
 
             mBgfxHandleIdx = handle.idx;
             mDynWidth = w;

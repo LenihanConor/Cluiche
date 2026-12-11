@@ -8,6 +8,7 @@
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -203,7 +204,7 @@ namespace Dia
                 {
                     bgfx::UniformHandle u;
                     u.idx = idx;
-                    bgfx::destroy(u);
+                    Dia::Bgfx::Destroy(u);
                     idx = UINT16_MAX;
                 }
             }
@@ -211,7 +212,7 @@ namespace Dia
             {
                 bgfx::UniformHandle pu;
                 pu.idx = mParamsUniformIdx;
-                bgfx::destroy(pu);
+                Dia::Bgfx::Destroy(pu);
                 mParamsUniformIdx = UINT16_MAX;
             }
             mProgramCount = 0;

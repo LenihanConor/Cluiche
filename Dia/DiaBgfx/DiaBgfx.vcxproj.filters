@@ -151,6 +151,7 @@
     <None Include="Shaders\fs_cellfield.sc">
       <Filter>Shaders</Filter>
     </None>
+    <ClInclude Include="BgfxContext.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

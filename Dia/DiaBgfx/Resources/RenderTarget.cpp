@@ -6,6 +6,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -119,8 +120,8 @@ namespace Dia
             {
                 DIA_LOG_ERROR("BGFX", "RenderTarget::Create: bgfx resource creation failed for %ux%u",
                               static_cast<unsigned>(desc.width), static_cast<unsigned>(desc.height));
-                if (bgfx::isValid(colour)) bgfx::destroy(colour);
-                if (bgfx::isValid(depth))  bgfx::destroy(depth);
+                if (bgfx::isValid(colour)) Dia::Bgfx::Destroy(colour);
+                if (bgfx::isValid(depth))  Dia::Bgfx::Destroy(depth);
                 return false;
             }
 
@@ -139,13 +140,13 @@ namespace Dia
         void RenderTarget::Destroy()
         {
             if (mFramebufferIdx != kInvalidIdx)
-                bgfx::destroy(bgfx::FrameBufferHandle{ mFramebufferIdx });
+                Dia::Bgfx::Destroy(bgfx::FrameBufferHandle{ mFramebufferIdx });
             if (mColourIdx != kInvalidIdx)
-                bgfx::destroy(bgfx::TextureHandle{ mColourIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mColourIdx });
             if (mDepthIdx != kInvalidIdx)
-                bgfx::destroy(bgfx::TextureHandle{ mDepthIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mDepthIdx });
             if (mReadbackIdx != kInvalidIdx)
-                bgfx::destroy(bgfx::TextureHandle{ mReadbackIdx });
+                Dia::Bgfx::Destroy(bgfx::TextureHandle{ mReadbackIdx });
             mReadbackIdx = kInvalidIdx;
             if (mInFlightTicket != 0 && !IsReadReady(mInFlightTicket))
                 mCancelledTicket = mInFlightTicket;

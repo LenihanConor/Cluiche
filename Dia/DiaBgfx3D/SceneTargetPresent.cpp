@@ -6,6 +6,7 @@
 #include <DiaBgfx/Resources/ShaderProgram.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -100,7 +101,7 @@ namespace Dia
             {
                 bgfx::UniformHandle sampler;
                 sampler.idx = mSamplerIdx;
-                bgfx::destroy(sampler);
+                Dia::Bgfx::Destroy(sampler);
                 mSamplerIdx = UINT16_MAX;
             }
             mProgram = nullptr;

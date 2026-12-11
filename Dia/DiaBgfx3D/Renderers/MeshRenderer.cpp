@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/Renderers/MeshRenderer.h"
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaObservation/Profile/DiaProfile.h>
@@ -52,7 +53,7 @@ namespace Dia
                     return;
                 bgfx::UniformHandle h;
                 h.idx = idx;
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
             };
             destroy(mUDirLightDir);
             destroy(mUDirLightColour);
@@ -70,21 +71,21 @@ namespace Dia
             {
                 bgfx::TextureHandle h;
                 h.idx = mDefaultOrmTexture;
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
             }
 
             if (mFlatNormalTexture != 0xFFFFu)
             {
                 bgfx::TextureHandle h;
                 h.idx = mFlatNormalTexture;
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
             }
 
             if (mWhiteTexture != 0xFFFFu)
             {
                 bgfx::TextureHandle h;
                 h.idx = mWhiteTexture;
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
             }
         }
 

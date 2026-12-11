@@ -4,6 +4,7 @@
 #include "DiaBgfx3D/InstanceBuffer.h"
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 #include <DiaObservation/Log/DiaLog.h>
 
 #include <cstring>
@@ -69,7 +70,7 @@ namespace Dia
             if (mStaticHandle != kInvalidHandle)
             {
                 bgfx::VertexBufferHandle h = { mStaticHandle };
-                bgfx::destroy(h);
+                Dia::Bgfx::Destroy(h);
                 mStaticHandle = kInvalidHandle;
             }
             mStaticCount = 0;

@@ -8,6 +8,7 @@
 #include <DiaObservation/Trace/DiaTrace.h>
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 namespace Dia
 {
@@ -35,8 +36,8 @@ namespace Dia
             const bgfx::IndexBufferHandle  ib = bgfx::createIndexBuffer(bgfx::copy(geometry.indices, ibBytes), BGFX_BUFFER_INDEX32);
             if (!bgfx::isValid(vb) || !bgfx::isValid(ib))
             {
-                if (bgfx::isValid(vb)) bgfx::destroy(vb);
-                if (bgfx::isValid(ib)) bgfx::destroy(ib);
+                if (bgfx::isValid(vb)) Dia::Bgfx::Destroy(vb);
+                if (bgfx::isValid(ib)) Dia::Bgfx::Destroy(ib);
                 return false;
             }
             outHandle = static_cast<uint32_t>(vb.idx) | (static_cast<uint32_t>(ib.idx) << 16);
@@ -45,8 +46,8 @@ namespace Dia
 
         void BgfxCellFieldGpuGeometryFactory::Destroy(CellFieldGpuHandle handle)
         {
-            bgfx::destroy(bgfx::VertexBufferHandle{ VertexBuffer(handle) });
-            bgfx::destroy(bgfx::IndexBufferHandle{ IndexBuffer(handle) });
+            Dia::Bgfx::Destroy(bgfx::VertexBufferHandle{ VertexBuffer(handle) });
+            Dia::Bgfx::Destroy(bgfx::IndexBufferHandle{ IndexBuffer(handle) });
         }
 
         // ---- Cache -------------------------------------------------------------

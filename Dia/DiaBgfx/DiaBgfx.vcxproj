@@ -41,6 +41,7 @@
     <ClInclude Include="Resources\RenderTarget.h" />
     <ClInclude Include="Testing\BgfxTestShaders.h" />
     <ClInclude Include="Testing\BgfxTestLogCapture.h" />
+    <ClInclude Include="BgfxContext.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Canvas.cpp" />

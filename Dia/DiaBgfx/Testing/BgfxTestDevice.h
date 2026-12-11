@@ -13,6 +13,7 @@
 #pragma once
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -69,6 +70,7 @@ namespace Dia
                         return false;
                     }
 
+                    Dia::Bgfx::gBgfxContextAlive.store(true, std::memory_order_release);
                     mInitialised = true;
                     return true;
                 }
@@ -78,6 +80,7 @@ namespace Dia
                 {
                     if (mInitialised)
                     {
+                        Dia::Bgfx::gBgfxContextAlive.store(false, std::memory_order_release);
                         bgfx::shutdown();
                         mInitialised = false;
                     }

@@ -2,6 +2,7 @@
 // Filename: Canvas.cpp
 ////////////////////////////////////////////////////////////////////////////////
 #include "DiaBgfx/Canvas.h"
+#include "DiaBgfx/BgfxContext.h"
 #include "DiaBgfx/Capture/FrameCaptureRingBuffer.h"
 #include "DiaBgfx/Renderers/SpriteRenderer.h"
 #include "DiaBgfx/Renderers/DebugRenderer.h"
@@ -215,6 +216,7 @@ namespace Dia
 
             DIA_LOG_INFO("DiaBgfx", "Canvas::DeferredInit — bgfx::init succeeded");
 
+            Dia::Bgfx::gBgfxContextAlive.store(true, std::memory_order_release);
             bgfx::setDebug(BGFX_DEBUG_TEXT);
 
             bgfx::setViewClear(kEntityViewId, BGFX_CLEAR_COLOR | BGFX_CLEAR_DEPTH,
@@ -310,6 +312,7 @@ namespace Dia
             delete mCaptureRingBuffer;
             mCaptureRingBuffer = nullptr;
 
+            Dia::Bgfx::gBgfxContextAlive.store(false, std::memory_order_release);
             bgfx::shutdown();
             mInitialised = false;
 
