@@ -76,6 +76,9 @@
     <ClInclude Include="Bake/Prechecks.h">
       <Filter>Bake</Filter>
     </ClInclude>
+    <ClInclude Include="Bake\Recipe.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
@@ -103,6 +106,9 @@
       <Filter>Bake</Filter>
     </ClCompile>
     <ClCompile Include="Bake/Prechecks.cpp">
+      <Filter>Bake</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake\Recipe.cpp">
       <Filter>Bake</Filter>
     </ClCompile>
   </ItemGroup>

@@ -69,4 +69,11 @@ namespace Draoi::HexWorld::SimRunner::Bake
     // edge); measured = distinct land, non-ridge cells with elevation < lowlandElevation reached (water cells are
     // walked through but not counted); threshold = minLowlandCells. No crossed ridge gives 0. Upwind lowlands never count.
     PrecheckResult CheckLowlandsDownstream(const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind);
+
+    // The single precheck table (Prechecks.cpp) backs all three lookups below.
+    // Name text of a known precheck id, or nullptr when the id is not in the table.
+    const char* PrecheckName(Dia::Core::StringCRC id);
+    // Runs one precheck by id. An unknown id returns passed=false, the id preserved, measured 0, threshold 1 and
+    // margin -1 (a marker that it can never pass); ValidateRecipe (Recipe.h) is the real guard.
+    PrecheckResult RunPrecheck(Dia::Core::StringCRC id, const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind);
 }

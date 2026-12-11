@@ -198,3 +198,54 @@ namespace Draoi::HexWorld::SimRunner::Bake
         return MakeResult(kInteriorFarFromWater, n, thresholds.minInteriorCells);
     }
 }
+
+namespace Draoi::HexWorld::SimRunner::Bake
+{
+    namespace
+    {
+        using Fn = PrecheckResult (*)(const ::Draoi::HexWorld::WorldStructure&, const Thresholds&, const WindInput&);
+
+        struct PrecheckEntry
+        {
+            const Dia::Core::StringCRC* id;
+            const char*                 name;
+            Fn                          run;
+        };
+
+        // The one table: used for dispatch (RunPrecheck) and for recipe validation (PrecheckName).
+        const PrecheckEntry kPrecheckTable[] = {
+            {&kOceanPresent,         "ocean_present",           [](const ::Draoi::HexWorld::WorldStructure& w, const Thresholds& t, const WindInput&) { return CheckOceanPresent(w, t); }},
+            {&kCoastBand,            "coast_band",              [](const ::Draoi::HexWorld::WorldStructure& w, const Thresholds& t, const WindInput&) { return CheckCoastBand(w, t); }},
+            {&kInteriorFarFromWater, "interior_far_from_water", [](const ::Draoi::HexWorld::WorldStructure& w, const Thresholds& t, const WindInput&) { return CheckInteriorFarFromWater(w, t); }},
+            {&kRidgeCrossesWind,     "ridge_crosses_wind",      [](const ::Draoi::HexWorld::WorldStructure& w, const Thresholds& t, const WindInput& wi) { return CheckRidgeCrossesWind(w, t, wi); }},
+            {&kLowlandsDownstream,   "lowlands_downstream",     [](const ::Draoi::HexWorld::WorldStructure& w, const Thresholds& t, const WindInput& wi) { return CheckLowlandsDownstream(w, t, wi); }},
+        };
+
+        const PrecheckEntry* FindEntry(const Dia::Core::StringCRC& id)
+        {
+            for (const PrecheckEntry& e : kPrecheckTable)
+            {
+                if (*e.id == id)
+                {
+                    return &e;
+                }
+            }
+            return nullptr;
+        }
+    }
+
+    const char* PrecheckName(Dia::Core::StringCRC id)
+    {
+        const PrecheckEntry* e = FindEntry(id);
+        return e ? e->name : nullptr;
+    }
+
+    PrecheckResult RunPrecheck(Dia::Core::StringCRC id, const ::Draoi::HexWorld::WorldStructure& world, const Thresholds& thresholds, const WindInput& wind)
+    {
+        if (const PrecheckEntry* e = FindEntry(id))
+        {
+            return e->run(world, thresholds, wind);
+        }
+        return MakeResult(id, 0.0, 1.0);   // unknown: measured 0 vs threshold 1, never passes
+    }
+}
