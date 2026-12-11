@@ -21,9 +21,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="CellFieldBake.h" />
+    <ClInclude Include="WarpNoise.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
+    <ClCompile Include="WarpNoise.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

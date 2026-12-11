@@ -1219,6 +1219,7 @@
     <ClCompile Include="DiaToonShading\TestToonColourSurfaceGoldens.cpp" />
     <ClCompile Include="DiaToonShading\TestToonShadowWarpValue.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSmoke.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeNoise.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

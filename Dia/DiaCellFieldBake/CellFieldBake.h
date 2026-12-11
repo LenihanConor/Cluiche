@@ -17,4 +17,19 @@ namespace Dia::CellFieldBake
 
     // Maximum number of texels in a baked field
     static constexpr uint32_t kMaxTexels = 1u << 24;
+
+    // Bake parameters
+    struct BakeParams
+    {
+        float    texelsPerUnit = 14.0f;
+        float    sigma2 = 0.7f;
+        float    warpAmplitude = 0.5f;
+        uint8_t  primaryMajorityClass = 0;
+        uint8_t  outsidePrimary = 1;
+        uint32_t seed = 0;                 // offsets the warp noise
+    };
+
+    // The warped sample point the bake uses for texel-space point (x, y), cell units. Exposed so extensions
+    // sample at exactly the point the class decision used.
+    void WarpedPoint(const BakeParams& params, float x, float y, float& wx, float& wy);
 }

@@ -4,10 +4,16 @@
     <ClInclude Include="CellFieldBake.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <ClInclude Include="WarpNoise.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
       <Filter>Source</Filter>
+    </ClCompile>
+    <ClCompile Include="WarpNoise.cpp">
+      <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -16,6 +22,9 @@
     </Filter>
     <Filter Include="Headers">
       <UniqueIdentifier>{22222222-2222-2222-2222-322222222222}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="DiaCellFieldBake">
+      <UniqueIdentifier>{3b115d50-b82d-4668-b7b2-39bd2b9eaa33}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>
