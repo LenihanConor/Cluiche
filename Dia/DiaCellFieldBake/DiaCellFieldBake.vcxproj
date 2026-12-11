@@ -22,10 +22,12 @@
   <ItemGroup>
     <ClInclude Include="CellFieldBake.h" />
     <ClInclude Include="WarpNoise.h" />
+    <ClInclude Include="TexelOwner.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
     <ClCompile Include="WarpNoise.cpp" />
+    <ClCompile Include="TexelOwner.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

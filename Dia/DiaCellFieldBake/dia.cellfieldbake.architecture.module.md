@@ -39,6 +39,7 @@ non_responsibilities:
 public_api:
   headers:
     - Dia/DiaCellFieldBake/CellFieldBake.h
+    - Dia/DiaCellFieldBake/TexelOwner.h
   namespaces:
     - Dia::CellFieldBake
   entry_points: []
