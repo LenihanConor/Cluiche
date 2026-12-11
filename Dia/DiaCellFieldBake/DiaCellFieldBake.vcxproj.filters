@@ -13,6 +13,9 @@
     <ClInclude Include="RingTable.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="TexelKernel.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -25,6 +28,9 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="RingTable.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="TexelKernel.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>

@@ -24,12 +24,14 @@
     <ClInclude Include="WarpNoise.h" />
     <ClInclude Include="TexelOwner.h" />
     <ClInclude Include="RingTable.h" />
+    <ClInclude Include="TexelKernel.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
     <ClCompile Include="WarpNoise.cpp" />
     <ClCompile Include="TexelOwner.cpp" />
     <ClCompile Include="RingTable.cpp" />
+    <ClCompile Include="TexelKernel.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
