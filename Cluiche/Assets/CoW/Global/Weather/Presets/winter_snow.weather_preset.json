@@ -1,0 +1,12 @@
+{
+    "format": "draoi.weather_preset",
+    "version": 1,
+    "name": "winter_snow",
+    "season": "Winter",
+    "selectors": {
+        "upland": { "op": ">=", "slot": "terrain", "field": "elevation", "value": 0.4 }
+    },
+    "fills": [
+        { "field": "moisture", "value": 0.7, "where": "upland" }
+    ]
+}

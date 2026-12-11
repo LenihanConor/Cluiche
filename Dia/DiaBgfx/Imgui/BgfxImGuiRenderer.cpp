@@ -13,6 +13,7 @@
 #include <imgui.h>
 
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 #include <bgfx/embedded_shader.h>
 #include <bx/allocator.h>
 #include <bx/math.h>
@@ -245,12 +246,12 @@ struct BgfxImGuiContext
 
     void destroy()
     {
-        bgfx::destroy(s_tex);
-        bgfx::destroy(u_imageLodEnabled);
-        bgfx::destroy(m_imageProgram);
-        bgfx::destroy(m_program);
+        Dia::Bgfx::Destroy(s_tex);
+        Dia::Bgfx::Destroy(u_imageLodEnabled);
+        Dia::Bgfx::Destroy(m_imageProgram);
+        Dia::Bgfx::Destroy(m_program);
         if (bgfx::isValid(m_texture))
-            bgfx::destroy(m_texture);
+            Dia::Bgfx::Destroy(m_texture);
 
         m_texture      = BGFX_INVALID_HANDLE;
         m_program      = BGFX_INVALID_HANDLE;

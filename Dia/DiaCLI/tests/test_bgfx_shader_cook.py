@@ -207,3 +207,79 @@ def test_missing_source_root_is_skipped_not_fatal(tmp_path: Path):
 
     assert rc == 0
     assert len(written_outputs) == 1  # only the existing root's shader
+
+
+def test_source_roots_are_passed_to_shaderc_as_include_paths(tmp_path: Path):
+    repo = _make_repo_with_two_roots(tmp_path)
+
+    cfg = BgfxShadersConfig(
+        backends=["dx11"],
+        source_roots=["Dia/DiaBgfx/Shaders", "Dia/DiaBgfx3D/Shaders"],
+        output_root="out/$(AppName)/shaders",
+        shaderc_path="External/bgfx/tools/shaderc.exe",
+    )
+
+    commands: list[list[str]] = []
+
+    def fake_run(cmd, *args, **kwargs):
+        commands.append(list(cmd))
+        out_path = Path(cmd[cmd.index("-o") + 1])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"\x00")
+        result = MagicMock()
+        result.returncode = 0
+        result.stderr = ""
+        return result
+
+    with patch("dia_cli.commands.pipeline.bgfx_shader_cook.subprocess.run", side_effect=fake_run):
+        rc = cook_bgfx_shaders(
+            cfg=cfg, app_name="TestApp", build_config="Debug",
+            platform="x64", force=True, repo_root=repo,
+        )
+
+    assert rc == 0
+    assert commands
+    for cmd in commands:
+        includes = [Path(cmd[i + 1]) for i, a in enumerate(cmd) if a == "-i"]
+        for root in cfg.source_roots:
+            assert (repo / root) in includes
+
+
+def test_included_sh_in_source_root_invalidates_cache(tmp_path: Path):
+    repo = _make_repo_with_two_roots(tmp_path)
+    lib_root = repo / "Dia" / "DiaToonShading" / "Shaders" / "toon"
+    lib_root.mkdir(parents=True)
+    inc = lib_root / "common.sh"
+    inc.write_text("// v1")
+    cfg = BgfxShadersConfig(
+        backends=["dx11"],
+        source_roots=["Dia/DiaBgfx/Shaders", "Dia/DiaToonShading/Shaders"],
+        output_root="out/$(AppName)/shaders",
+        shaderc_path="External/bgfx/tools/shaderc.exe",
+    )
+    calls: list[int] = []
+
+    def fake_run(cmd, *args, **kwargs):
+        calls.append(1)
+        out_path = Path(cmd[cmd.index("-o") + 1])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"\x00")
+        result = MagicMock()
+        result.returncode = 0
+        result.stderr = ""
+        return result
+
+    def run(force: bool):
+        with patch("dia_cli.commands.pipeline.bgfx_shader_cook.subprocess.run", side_effect=fake_run):
+            return cook_bgfx_shaders(
+                cfg=cfg, app_name="TestApp", build_config="Debug",
+                platform="x64", force=force, repo_root=repo,
+            )
+
+    assert run(True) == 0
+    n = len(calls)
+    assert run(False) == 0
+    assert len(calls) == n  # up to date
+    inc.write_text("// v2")
+    assert run(False) == 0
+    assert len(calls) == n + 1  # re-cooked

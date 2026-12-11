@@ -33,9 +33,9 @@ namespace Dia
             };
 
             static const unsigned int kMaxAssets  = 512;
-            static const unsigned int kMaxStages  = 32;
+            static const unsigned int kMaxStages  = 64;
             static const unsigned int kAssetTableSize  = 768; // kMaxAssets * 1.5
-            static const unsigned int kStageTableSize  = 48;  // kMaxStages * 1.5
+            static const unsigned int kStageTableSize  = 96;  // kMaxStages * 1.5
 
             typedef Dia::Core::Containers::HashTableC<
                 Dia::Core::StringCRC,

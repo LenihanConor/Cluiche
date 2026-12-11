@@ -100,7 +100,7 @@ namespace Dia { namespace ApplicationFlow {
     void ManifestValidatorV2::CheckStageReferences(const ApplicationManifestV3& manifest)
     {
         // Build a flat array of valid stage names from manifest.stages
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> validStages;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> validStages;
         for (unsigned int i = 0; i < manifest.stages.Size(); ++i)
         {
             validStages.Add(manifest.stages[i].name);
@@ -202,7 +202,7 @@ namespace Dia { namespace ApplicationFlow {
     //-----------------------------------------------------------------------------
     void ManifestValidatorV2::CheckDuplicateStreamIds(const ApplicationManifestV3& manifest)
     {
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> seenIds;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> seenIds;
 
         for (unsigned int i = 0; i < manifest.streams.Size(); ++i)
         {
@@ -291,7 +291,7 @@ namespace Dia { namespace ApplicationFlow {
     void ManifestValidatorV2::CheckPUModules(const ApplicationManifestV3& manifest)
     {
         // Build flat array of valid stream ids
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> streamIds;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> streamIds;
         for (unsigned int i = 0; i < manifest.streams.Size(); ++i)
         {
             streamIds.Add(manifest.streams[i].id);
@@ -432,7 +432,7 @@ namespace Dia { namespace ApplicationFlow {
     void ManifestValidatorV2::CheckOrphanModules(const ApplicationManifestV3& manifest)
     {
         // Build flat array of valid stage names
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> validStages;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> validStages;
         for (unsigned int i = 0; i < manifest.stages.Size(); ++i)
         {
             validStages.Add(manifest.stages[i].name);
@@ -798,7 +798,7 @@ namespace Dia { namespace ApplicationFlow {
         static const Dia::Core::StringCRC kServiceKind("ServiceStream");
 
         // Build flat set of declared stream ids
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> declaredIds;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> declaredIds;
         for (unsigned int i = 0; i < manifest.streams.Size(); ++i)
         {
             declaredIds.Add(manifest.streams[i].id);
@@ -1121,7 +1121,7 @@ namespace Dia { namespace ApplicationFlow {
     //-----------------------------------------------------------------------------
     void ManifestValidatorV2::CheckTransitionTargets(const ApplicationManifestV3& manifest)
     {
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> validStages;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> validStages;
         for (unsigned int i = 0; i < manifest.stages.Size(); ++i)
             validStages.Add(manifest.stages[i].name);
 
@@ -1203,7 +1203,7 @@ namespace Dia { namespace ApplicationFlow {
     void ManifestValidatorV2::CheckStageReachability(const ApplicationManifestV3& manifest)
     {
         // Build the union set of all stages that appear as a transition target
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> referenced;
+        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> referenced;
         for (unsigned int i = 0; i < manifest.stages.Size(); ++i)
         {
             const StageDeclaration& stage = manifest.stages[i];

@@ -38,7 +38,7 @@
     <!-- DiaCLI test: cppcheck syntax error on valid C++ -->
     <suppress>
         <id>syntaxError</id>
-        <fileName>*/GoogleTests/DiaCLI/TestDiaCLI.cpp</fileName>
+        <fileName>*/DiaTests/DiaCLI/TestDiaCLI.cpp</fileName>
     </suppress>
 
     <!-- -----------------------------------------------------------------------
@@ -92,21 +92,45 @@
     <!-- b || !b is deliberate: comment says "either value is valid" -->
     <suppress>
         <id>incorrectLogicOperator</id>
-        <fileName>*/GoogleTests/Python/TestErrorHandling.cpp</fileName>
+        <fileName>*/DiaTests/Python/TestErrorHandling.cpp</fileName>
     </suppress>
     <!-- reinterpret_cast on binary WebSocket payload is correct -->
     <suppress>
         <id>invalidPointerCast</id>
-        <fileName>*/GoogleTests/WebSocket/TestWebSocketIntegration.cpp</fileName>
+        <fileName>*/DiaTests/WebSocket/TestWebSocketIntegration.cpp</fileName>
     </suppress>
     <!-- GoogleTest fixtures are never copied — copy ctor / operator= not needed -->
     <suppress>
         <id>noCopyConstructor</id>
-        <fileName>*/GoogleTests/*</fileName>
+        <fileName>*/DiaTests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noCopyConstructor</id>
+        <fileName>*/DraoiTests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noCopyConstructor</id>
+        <fileName>*/CoW/Tests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noCopyConstructor</id>
+        <fileName>*/CluicheTests/*</fileName>
     </suppress>
     <suppress>
         <id>noOperatorEq</id>
-        <fileName>*/GoogleTests/*</fileName>
+        <fileName>*/DiaTests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noOperatorEq</id>
+        <fileName>*/DraoiTests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noOperatorEq</id>
+        <fileName>*/CoW/Tests/*</fileName>
+    </suppress>
+    <suppress>
+        <id>noOperatorEq</id>
+        <fileName>*/CluicheTests/*</fileName>
     </suppress>
 
     <!-- -----------------------------------------------------------------------
@@ -120,6 +144,6 @@
     <!-- try_emplace suggestion in test code only -->
     <suppress>
         <id>stlFindInsert</id>
-        <fileName>*/GoogleTests/Core/Threading/TestThreadPool.cpp</fileName>
+        <fileName>*/DiaTests/Core/Threading/TestThreadPool.cpp</fileName>
     </suppress>
 </suppressions>

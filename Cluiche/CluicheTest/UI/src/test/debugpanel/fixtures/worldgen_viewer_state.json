@@ -1,0 +1,627 @@
+{
+  "Cell Layers" : 
+  {
+    "_accent" : "#06b6d4",
+    "_description" : "Per-cell layer viewer: base layer, overlays, legend, hover",
+    "_displayName" : "Cell Layers",
+    "_group" : "Spatial",
+    "_id" : "celllayers",
+    "activeBase" : "worldgen.relief",
+    "drawers" : 
+    [
+      {
+        "enabled" : true,
+        "name" : "rivers"
+      },
+      {
+        "enabled" : false,
+        "name" : "dynasty.starts"
+      },
+      {
+        "enabled" : false,
+        "name" : "guarantee.evidence"
+      },
+      {
+        "enabled" : true,
+        "name" : "selection.neighbours"
+      },
+      {
+        "enabled" : false,
+        "name" : "regions.edges"
+      },
+      {
+        "enabled" : true,
+        "name" : "sites"
+      }
+    ],
+    "empty" : false,
+    "grids" : 
+    [
+      {
+        "active" : true,
+        "height" : 42,
+        "index" : 0,
+        "layerCount" : 35,
+        "width" : 66
+      }
+    ],
+    "groups" : 
+    [
+      {
+        "layers" : 
+        [
+          "worldgen.relief",
+          "worldgen.elevation",
+          "worldgen.latitude",
+          "worldgen.elevation_raw",
+          "worldgen.slope",
+          "worldgen.terrain_type"
+        ],
+        "name" : "Terrain"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.coast_distance",
+          "worldgen.land_potential",
+          "worldgen.island_potential",
+          "worldgen.landmass"
+        ],
+        "name" : "Landmass"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.ridge_mask",
+          "worldgen.barrier_mask",
+          "worldgen.pass_mask",
+          "worldgen.volcanic"
+        ],
+        "name" : "Mountains"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.filled_elevation",
+          "worldgen.basin_depth",
+          "worldgen.flow_accumulation",
+          "worldgen.valley_carve",
+          "worldgen.ocean_depth",
+          "worldgen.water_source",
+          "worldgen.flow_direction",
+          "worldgen.river_mask",
+          "worldgen.lake_mask"
+        ],
+        "name" : "Water"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.zone_cost",
+          "worldgen.stratum"
+        ],
+        "name" : "Zones"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.temperature",
+          "worldgen.moisture",
+          "worldgen.water_distance",
+          "worldgen.air_moisture",
+          "worldgen.rain_out"
+        ],
+        "name" : "Climate"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.biome_score",
+          "worldgen.biome_pin",
+          "worldgen.biome_index",
+          "worldgen.fixup_changes"
+        ],
+        "name" : "Biomes"
+      },
+      {
+        "layers" : 
+        [
+          "worldgen.regions"
+        ],
+        "name" : "Regions"
+      }
+    ],
+    "hover" : 
+    {
+      "valid" : false
+    },
+    "inspector" : 
+    {
+      "expandedGroups" : 
+      [
+        "Terrain"
+      ],
+      "hasSelection" : false,
+      "layers" : [],
+      "updating" : false
+    },
+    "layers" : 
+    [
+      {
+        "group" : "Terrain",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.relief",
+        "kind" : "float",
+        "label" : "worldgen.relief",
+        "selected" : true,
+        "unit" : ""
+      },
+      {
+        "group" : "Terrain",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.elevation",
+        "kind" : "float",
+        "label" : "worldgen.elevation",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Terrain",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.latitude",
+        "kind" : "float",
+        "label" : "worldgen.latitude",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Landmass",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.coast_distance",
+        "kind" : "float",
+        "label" : "worldgen.coast_distance",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Landmass",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.land_potential",
+        "kind" : "float",
+        "label" : "worldgen.land_potential",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Landmass",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.island_potential",
+        "kind" : "float",
+        "label" : "worldgen.island_potential",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Landmass",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.landmass",
+        "kind" : "float",
+        "label" : "worldgen.landmass",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Mountains",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.ridge_mask",
+        "kind" : "float",
+        "label" : "worldgen.ridge_mask",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Mountains",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.barrier_mask",
+        "kind" : "float",
+        "label" : "worldgen.barrier_mask",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Terrain",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.elevation_raw",
+        "kind" : "float",
+        "label" : "worldgen.elevation_raw",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.filled_elevation",
+        "kind" : "float",
+        "label" : "worldgen.filled_elevation",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.basin_depth",
+        "kind" : "float",
+        "label" : "worldgen.basin_depth",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.flow_accumulation",
+        "kind" : "float",
+        "label" : "worldgen.flow_accumulation",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.valley_carve",
+        "kind" : "float",
+        "label" : "worldgen.valley_carve",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Terrain",
+        "groupNumber" : 5,
+        "hotkey" : "",
+        "id" : "worldgen.slope",
+        "kind" : "float",
+        "label" : "worldgen.slope",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 5,
+        "hotkey" : "",
+        "id" : "worldgen.ocean_depth",
+        "kind" : "float",
+        "label" : "worldgen.ocean_depth",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Zones",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.zone_cost",
+        "kind" : "float",
+        "label" : "worldgen.zone_cost",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Terrain",
+        "groupNumber" : 6,
+        "hotkey" : "",
+        "id" : "worldgen.terrain_type",
+        "kind" : "category",
+        "label" : "worldgen.terrain_type",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 6,
+        "hotkey" : "",
+        "id" : "worldgen.water_source",
+        "kind" : "category",
+        "label" : "worldgen.water_source",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Zones",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.stratum",
+        "kind" : "category",
+        "label" : "worldgen.stratum",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 7,
+        "hotkey" : "",
+        "id" : "worldgen.flow_direction",
+        "kind" : "category",
+        "label" : "worldgen.flow_direction",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 8,
+        "hotkey" : "",
+        "id" : "worldgen.river_mask",
+        "kind" : "category",
+        "label" : "worldgen.river_mask",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Water",
+        "groupNumber" : 9,
+        "hotkey" : "",
+        "id" : "worldgen.lake_mask",
+        "kind" : "category",
+        "label" : "worldgen.lake_mask",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Mountains",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.pass_mask",
+        "kind" : "category",
+        "label" : "worldgen.pass_mask",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Mountains",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.volcanic",
+        "kind" : "category",
+        "label" : "worldgen.volcanic",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Climate",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.temperature",
+        "kind" : "float",
+        "label" : "worldgen.temperature",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Climate",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.moisture",
+        "kind" : "float",
+        "label" : "worldgen.moisture",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Climate",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.water_distance",
+        "kind" : "float",
+        "label" : "worldgen.water_distance",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Climate",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.air_moisture",
+        "kind" : "float",
+        "label" : "worldgen.air_moisture",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Climate",
+        "groupNumber" : 5,
+        "hotkey" : "",
+        "id" : "worldgen.rain_out",
+        "kind" : "float",
+        "label" : "worldgen.rain_out",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Biomes",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.biome_score",
+        "kind" : "float",
+        "label" : "worldgen.biome_score",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Biomes",
+        "groupNumber" : 2,
+        "hotkey" : "",
+        "id" : "worldgen.biome_pin",
+        "kind" : "category",
+        "label" : "worldgen.biome_pin",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Biomes",
+        "groupNumber" : 3,
+        "hotkey" : "",
+        "id" : "worldgen.biome_index",
+        "kind" : "category",
+        "label" : "worldgen.biome_index",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Biomes",
+        "groupNumber" : 4,
+        "hotkey" : "",
+        "id" : "worldgen.fixup_changes",
+        "kind" : "category",
+        "label" : "worldgen.fixup_changes",
+        "selected" : false,
+        "unit" : ""
+      },
+      {
+        "group" : "Regions",
+        "groupNumber" : 1,
+        "hotkey" : "",
+        "id" : "worldgen.regions",
+        "kind" : "category",
+        "label" : "worldgen.regions",
+        "selected" : false,
+        "unit" : ""
+      }
+    ],
+    "legend" : 
+    {
+      "available" : false,
+      "category" : false
+    },
+    "overlays" : 
+    [
+      {
+        "enabled" : true,
+        "group" : "Overlays",
+        "id" : "rivers",
+        "label" : "Rivers"
+      },
+      {
+        "enabled" : false,
+        "group" : "Overlays",
+        "id" : "dynasty.starts",
+        "label" : "Dynasty starts"
+      },
+      {
+        "enabled" : false,
+        "group" : "Overlays",
+        "id" : "guarantee.evidence",
+        "label" : "Guarantee evidence"
+      },
+      {
+        "enabled" : true,
+        "group" : "Overlays",
+        "id" : "selection.neighbours",
+        "label" : "Neighbours 0-5"
+      },
+      {
+        "enabled" : false,
+        "group" : "Overlays",
+        "id" : "regions.edges",
+        "label" : "Region edges"
+      },
+      {
+        "enabled" : true,
+        "group" : "Overlays",
+        "id" : "sites",
+        "label" : "Sites"
+      }
+    ],
+    "query" : 
+    {
+      "available" : true
+    },
+    "selection" : 
+    {
+      "count" : 0,
+      "group" : "worldgen.terrain_type",
+      "groups" : 
+      [
+        {
+          "id" : "worldgen.terrain_type",
+          "label" : "worldgen.terrain_type",
+          "selected" : true
+        },
+        {
+          "id" : "worldgen.water_source",
+          "label" : "worldgen.water_source",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.stratum",
+          "label" : "worldgen.stratum",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.flow_direction",
+          "label" : "worldgen.flow_direction",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.river_mask",
+          "label" : "worldgen.river_mask",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.lake_mask",
+          "label" : "worldgen.lake_mask",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.pass_mask",
+          "label" : "worldgen.pass_mask",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.volcanic",
+          "label" : "worldgen.volcanic",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.biome_pin",
+          "label" : "worldgen.biome_pin",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.biome_index",
+          "label" : "worldgen.biome_index",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.fixup_changes",
+          "label" : "worldgen.fixup_changes",
+          "selected" : false
+        },
+        {
+          "id" : "worldgen.regions",
+          "label" : "worldgen.regions",
+          "selected" : false
+        }
+      ],
+      "tooLarge" : false,
+      "tool" : "select"
+    },
+    "stats" : 
+    {
+      "readFailures" : 0,
+      "reads" : 1,
+      "skippedFrames" : 0,
+      "uploads" : 1
+    }
+  }
+}

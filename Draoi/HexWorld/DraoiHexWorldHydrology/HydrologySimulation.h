@@ -1,0 +1,84 @@
+// A5 hydrology simulation: owns a copy of the terrain plus the committed per-cell and per-basin state.
+// Feature 1 task 6: class shell and structural validation in Initialise.
+// Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/hydrology-data.md
+#pragma once
+
+#include <DiaCore/Strings/String256.h>
+#include <DraoiHexWorld/BiomeRegistry.h>
+#include <DraoiHexWorldHydrology/HydrologyParameters.h>
+#include <DraoiHexWorldHydrology/BasinCurve.h>
+#include <DraoiHexWorldHydrology/HydrologyTypes.h>
+
+#include <vector>
+
+namespace Draoi::HexWorld::Hydrology {
+
+class HydrologySimulation
+{
+public:
+    // Validates the terrain structurally, then copies it and sizes the committed state. All-or-nothing: on failure
+    // returns false with `err` naming the first problem and the simulation is exactly as it was before the call.
+    bool Initialise(const HydrologyTerrain& terrain, const HydrologyParameters& params,
+                    const Draoi::HexWorld::BiomeRegistry& biomes, Dia::Core::Containers::String256& err);
+
+    const HydrologyFields&  Fields() const        { return mFields; }
+    const BasinState&       Basins() const        { return mBasins; }
+    const HydrologyTerrain& Terrain() const       { return mTerrain; }
+    bool                    IsInitialised() const { return mInitialised; }
+
+    // Working basins (indices into Terrain().basins); BasinState arrays and curves are indexed by position in this list.
+    const Dia::Core::Containers::DynamicArray<uint32_t>& WorkingBasins() const { return mWorkingBasins; }
+    uint32_t DroppedBasinCount() const { return mDroppedBasinCount; }
+    // Per cell: soilCapacity[biome] * soilDepthMult, computed once at Initialise.
+    const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const { return mEffectiveSoilCapacity; }
+
+    // Effective per-cell flow directions (0..5 = hex direction, 6 = sink): World Generation's, except inside real
+    // basins where they descend the bed toward the basin's pit. Terrain().flowDirection stays the original.
+    const Dia::Core::Containers::DynamicArray<uint8_t>& FlowDirection() const { return mFlowDirection; }
+
+    // Per cell: the cell reached via FlowDirection() (kNoCell for a sink or off-grid step).
+    const Dia::Core::Containers::DynamicArray<uint32_t>& Downstream() const { return mDownstream; }
+    // Deterministic topological order over nodes: cells 0..N-1, then one node per working basin (N + working index).
+    // Edges: cell -> downstream cell, every footprint cell -> its basin node, basin node -> spill cell (a pit that steps
+    // into its own footprint has no cell edge: the basin node subsumes it). Ready ties break by ascending node index.
+    const Dia::Core::Containers::DynamicArray<uint32_t>& TopologicalOrder() const { return mTopoOrder; }
+
+    // Phase-scaled seed for the slow stores; call once after Initialise, before spin-up. Per cell, N entries each.
+    // coldness: 0 (warm point) .. 1 (coldest), clamped; null = 0 everywhere. snowSurvivesSummer: non-zero = glacier
+    // seeded on that cell; null = none. Lake basins start at capacity * lerp(1, spinup.lake_seed_cold, mean coldness
+    // over the footprint); level, openWater and passability are re-derived. Safe no-op before a successful Initialise.
+    void ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer);
+
+    // Pure query over the working basin set: Lake / Dry for a footprint cell of a working lake / non-lake basin, None for
+    // every other cell (including a dropped tiny depression), an out-of-range cell, or before a successful Initialise.
+    BasinKind BasinKindOf(uint32_t cell) const;
+
+private:
+    // Builds the effective flow directions (see FlowDirection()).
+    void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
+                             const Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
+                             Dia::Core::Containers::DynamicArray<uint8_t>& out) const;
+    // Chooses the working basin set and builds mWorkingBasins, mCurves, mBasinOfCell (tiny non-lake depressions are dropped).
+    void BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
+                            Dia::Core::Containers::DynamicArray<uint32_t>& working, std::vector<BasinCurve>& curves,
+                            Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
+    // Routing tables (Feature 2 fills this).
+    void BuildRoutingTables();
+
+    HydrologyTerrain mTerrain;
+    HydrologyFields  mFields;
+    BasinState       mBasins;
+    Dia::Core::Containers::DynamicArray<uint32_t> mWorkingBasins;
+    std::vector<BasinCurve>                       mCurves;
+    Dia::Core::Containers::DynamicArray<uint32_t> mBasinOfCell;
+    Dia::Core::Containers::DynamicArray<float>    mEffectiveSoilCapacity;
+    Dia::Core::Containers::DynamicArray<uint8_t>  mFlowDirection;
+    Dia::Core::Containers::DynamicArray<uint32_t> mDownstream;
+    Dia::Core::Containers::DynamicArray<uint32_t> mTopoOrder;
+    HydrologyParameters mParams;       // copy taken at Initialise (ApplyPhaseSeed)
+    BiomeIndex          mOceanBiome = kNoBiome;
+    uint32_t         mDroppedBasinCount = 0;
+    bool             mInitialised = false;
+};
+
+} // namespace Draoi::HexWorld::Hydrology

@@ -5,6 +5,7 @@
 
 // bgfx is included only in the .cpp — never in the public header (BG3-005).
 #include <bgfx/bgfx.h>
+#include <DiaBgfx/BgfxContext.h>
 
 #include <DiaMesh3D/Mesh3DAsset.h>
 #include <DiaMesh3D/Vertex3D.h>
@@ -114,7 +115,7 @@ namespace Dia
             if (!bgfx::isValid(ibh))
             {
                 DIA_LOG_ERROR("DiaBgfx3D", "MeshGpuCache: createIndexBuffer failed for asset 0x%08X", key);
-                bgfx::destroy(vbh);
+                Dia::Bgfx::Destroy(vbh);
                 return nullptr;
             }
 
@@ -142,9 +143,9 @@ namespace Dia
 
             const GpuMesh& m = it->second;
             bgfx::VertexBufferHandle vbh{ m.vertexBuffer };
-            bgfx::destroy(vbh);
+            Dia::Bgfx::Destroy(vbh);
             bgfx::IndexBufferHandle ibh{ m.indexBuffer };
-            bgfx::destroy(ibh);
+            Dia::Bgfx::Destroy(ibh);
 
             mImpl->cache.erase(it);
         }
@@ -159,10 +160,10 @@ namespace Dia
                 const GpuMesh& m = pair.second;
 
                 bgfx::VertexBufferHandle vbh{ m.vertexBuffer };
-                bgfx::destroy(vbh);
+                Dia::Bgfx::Destroy(vbh);
 
                 bgfx::IndexBufferHandle ibh{ m.indexBuffer };
-                bgfx::destroy(ibh);
+                Dia::Bgfx::Destroy(ibh);
             }
 
             mImpl->cache.clear();

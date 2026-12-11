@@ -3,6 +3,8 @@
 ## Parent Platform
 @docs/specs/platform/Cluiche.md
 
+**Amended 2026-12-04 (tool tiers, PD-015):** Adds AED-007 restating the three-tier model for the editor and clarifies that game content authoring is in scope while art assets stay external.
+
 ## Purpose
 
 CluicheEditor is a concrete editor application for building and debugging Cluiche games. It provides a plugin-based editor environment where each Dia subsystem can register its own specialized editor tools. Built on the DiaEditor framework (from the Dia application), CluicheEditor serves as the host application that loads system-specific editor plugins (like DiaApplicationEditor for manifest editing), provides a dockable web-based UI, enables live debugging of running games via WebSocket, and integrates the DiaCLI command system for file manipulation.
@@ -20,6 +22,7 @@ CluicheEditor manages `.cluicheproj` project files — the top-level project def
 | DiaEditorAPI | Three-tier layered registry exposing all scriptable editor actions as auto-generated Python (`dia_editor` module) and MCP tools for Ollama/AI agent workflows | [diaeditorapi.md](systems/diaeditorapi/diaeditorapi.md) |
 | DiaChatPlugin | Dockable AI assistant panel — connects to Ollama/Claude/Gemini via DiaPython, executes editor actions via DiaEditorAPI, grounds answers in curated engine knowledge files | [diachatplugin.md](systems/diachatplugin/diachatplugin.md) |
 | RenderTestPlugin | Offline dockable panel for inspecting render test pipeline output — three-up frame inspector, 4×4 region diff grid, expectations editor, AI triage via DiaChatPlugin, metrics, and render target browser | [rendertestplugin.md](systems/rendertestplugin/rendertestplugin.md) |
+| EditorAutomation | Makes the editor drivable from outside: DiaDebugServer command gateway (localhost, `--automation` only), DevTools port switch with readiness line, refreshed plug-in scaffold, raised plug-in cap. Prerequisite for CluicheEditorFactory (Approved 2026-12-05) | [editorautomation.md](systems/editorautomation/editorautomation.md) |
 
 ## Cross-Cutting Features
 
@@ -162,7 +165,7 @@ What CluicheEditor deliberately does NOT provide:
 - **Standalone tools** - CluicheEditor is for integrated editing, not one-off scripts
 - **Game runtime execution** - CluicheEditor connects to games but doesn't run them (use CluicheTest)
 - **Game runtime UI** - DiaUICEF is editor-only; CEF is too heavy for shipping in games. Games use DiaUIUltralight or DiaUIAwesomium for in-game UI.
-- **Asset authoring** - No texture painting, model creation, etc. (use external tools + asset pipeline)
+- **Art asset authoring** (amended 2026-12-04, PD-015) - No texture painting, model creation, etc. (use external tools + asset pipeline). Game data and content authoring (configs, packs, world data, styles, presets) IS in scope: CluicheEditor is the only tool that writes content to the source tree.
 
 ## Key Users / Personas
 
@@ -197,6 +200,7 @@ These decisions from the parent platform spec are binding constraints on Cluiche
 | AED-004 | Editor connects to games via WebSocket (network-first) | Enables remote debugging, multiple editors, console development from day one; more complex but maximally flexible | Live connection | Proposed | Yes |
 | AED-005 | UI built with React + DiaUICEF (CEF) + react-mosaic | Modern web stack; docking support; CEF replaces deprecated Awesomium; DiaUICEF is editor-only (too heavy for games) | UI architecture | Proposed | Yes |
 | AED-006 | `.cluicheproj` is the top-level project file | Separates editor project concerns from .diaapp manifests; stores editor state; extensible for future project-level needs | Project management | Proposed | Yes |
+| AED-007 (amended 2026-12-04, PD-015) | Three tool tiers, no in-game editor. Editor mode authors content offline and may run simulations on it in-process; it is the only tool that writes content to the source tree. Inspector mode is the live debugger over DiaDebugServer: it shows game state over time and may trigger the game's shared commands, but never writes content files. Plugins are native static libs and may link Draoi gameplay libraries (PD-011: applications may depend on Draoi). A 3D view of authored content is launch-and-attach (DiaViewLaunch); an embedded 3D viewport is parked | Platform decision PD-015 applied to the editor; replaces the old tool-tier feedback rule | Plugin behaviour, tiers | Accepted | Yes |
 
 **Status values:** `Proposed` · `Accepted` · `Rejected` · `Superseded`
 **Binding:** `Yes` = enforced constraint on all child systems · `No` = guidance only

@@ -15,11 +15,11 @@
     <ClInclude Include="BlackboardComponent.h" />
     <ClInclude Include="GlobalBlackboard.h" />
     <ClInclude Include="Testing\BlackboardTestHelpers.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
     <ClInclude Include="BlackboardRegistry.h" />
     <ClInclude Include="Health\BlackboardRegistryHealth.h">
       <Filter>Health</Filter>
-    </ClInclude>
-      <Filter>Testing</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

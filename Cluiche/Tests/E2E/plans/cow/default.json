@@ -1,0 +1,11 @@
+{
+    "app": "cow",
+    "port": 9002,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cow/worldgentestbed/test_worldgen_launch.py",
+        "scenarios/cow/worldgentestbed/test_worldgen_panel.py",
+        "scenarios/cow/worldgentestbed/test_worldgen_panel_rest.py",
+        "scenarios/cow/worldgentestbed/test_worldgen_render.py"
+    ]
+}

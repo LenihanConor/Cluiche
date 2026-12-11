@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DraoiHexWorldView view config",
+  "description": "A CoW view config picks which fields a loaded sim offers appear in the shared hex world view. Spec: docs/specs/features/draoi/extract-hexworld-view.md. Values the ValueSchema sidecar (see 'sidecar') carries win; the config supplies a value only when the sidecar lacks it. Offered fields not listed here are never registered.",
+  "type": "object",
+  "required": ["fields"],
+  "properties": {
+    "sidecar": {
+      "type": "string",
+      "description": "ValueSchema 'for' id holding label, min, max, ui.ramp and ui.hotkey per field, for example cow.weather.layers."
+    },
+    "tweakables_sidecar": {
+      "type": "string",
+      "description": "ValueSchema 'for' id holding the look-number parameters (transition_ms, shade_strength, overlay_alpha, marker_scale), for example draoi.hexworld.view."
+    },
+    "terrain_shade": { "type": "boolean", "description": "Mix terrain relief shading into data layers." },
+    "tweakables": {
+      "type": "object",
+      "description": "Optional starting values for the look numbers. Clamped to the sidecar range; a number, or {value, min, max} where min/max apply only when the sidecar has no range.",
+      "properties": {
+        "transition_ms":  { "$ref": "#/definitions/tweakable" },
+        "shade_strength": { "$ref": "#/definitions/tweakable" },
+        "overlay_alpha":  { "$ref": "#/definitions/tweakable" },
+        "marker_scale":   { "$ref": "#/definitions/tweakable" }
+      },
+      "additionalProperties": false
+    },
+    "fields": {
+      "type": "array",
+      "description": "Layers to show, in picker order.",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id":     { "type": "string", "description": "Offer id (IHexWorldFieldOffer). An id no loaded sim offers is an error naming file and id; the rest still builds." },
+          "key":    { "type": "string", "description": "Sidecar key when it differs from id. Entries whose sidecar kind is not 'field' (events) are never layers." },
+          "group":  { "type": "string", "description": "Picker group; defaults to the offer's group." },
+          "label":  { "type": "string" },
+          "hotkey": { "type": "string", "description": "One key or a name (home, up). Camera keys w a s d q e + - home and the arrows are refused; a duplicate loses to the first entry. Terrain layers omit it." },
+          "min":    { "type": "number" },
+          "max":    { "type": "number" },
+          "ramp":   { "type": "string" },
+          "default": { "type": "number" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "definitions": {
+    "tweakable": {
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "object",
+          "properties": { "value": { "type": "number" }, "min": { "type": "number" }, "max": { "type": "number" } },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "additionalProperties": false
+}

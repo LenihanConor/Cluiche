@@ -1,0 +1,223 @@
+// Hand-built HydrologyTerrain grids on the real hex layout (flat-top odd-q, Dia::Geometry2D::HexTopology), shared by
+// Feature 1 (Initialise) and Feature 2 tests. Pure builders, header-only. All grids stay under 12x8 cells.
+// flowDirection: 0..5 = a hex direction (0=NE 1=N 2=NW 3=SW 4=S 5=SE), 6 = sink.
+// Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/hydrology-data.md
+#pragma once
+
+#include <DiaCore/Containers/Arrays/DynamicArray.h>
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DraoiHexWorldHydrology/HydrologyTypes.h>
+
+#include <cstdint>
+
+namespace Draoi::HexWorld::Hydrology {
+
+namespace TestGridDetail {
+
+constexpr uint32_t kWidth  = 10;
+constexpr uint32_t kHeight = 8;
+
+inline uint32_t Idx(const HydrologyTerrain& t, uint32_t x, uint32_t y) { return y * t.width + x; }
+
+template <class T>
+void FillArray(Dia::Core::Containers::DynamicArray<T>& a, uint32_t n, T v)
+{
+    a.RemoveAll();
+    a.Reserve(n + 8);
+    for (uint32_t i = 0; i < n; ++i) a.Add(v);
+}
+
+// Flat terrain at elevation 10, bed == elevation, every cell a sink, no rivers, no basins.
+inline HydrologyTerrain Blank()
+{
+    HydrologyTerrain t;
+    t.width = static_cast<uint16_t>(kWidth);
+    t.height = static_cast<uint16_t>(kHeight);
+    const uint32_t n = kWidth * kHeight;
+    FillArray<float>(t.elevation, n, 10.0f);
+    FillArray<float>(t.bedElevation, n, 10.0f);
+    FillArray<uint8_t>(t.flowDirection, n, 6);
+    FillArray<uint8_t>(t.waterSource, n, 0);
+    FillArray<uint8_t>(t.isRiver, n, 0);
+    FillArray<uint8_t>(t.isCrossing, n, 0);
+    FillArray<uint8_t>(t.terrainType, n, 0);
+    FillArray<float>(t.soilDepthMult, n, 1.0f);
+    FillArray<BiomeIndex>(t.biome, n, 0);
+    t.basinCells.RemoveAll();
+    t.basinCells.Reserve(n + 8);
+    t.basins.RemoveAll();
+    t.basins.Reserve(16);
+    return t;
+}
+
+// A basin whose footprint is the vertical run (x, y0..y0+count-1) (N/S neighbours, so contiguous on any column parity).
+// The spill cell is the cell just south of the run, outside the footprint, at elevation spillHeight.
+// Lake: cell elevation = spillHeight (the surface), bed = beds[i]. Dry: elevation = bed = beds[i].
+inline void AddColumnBasin(HydrologyTerrain& t, uint32_t x, uint32_t y0, uint32_t count, const float* beds,
+                           float spillHeight, bool isLake)
+{
+    BasinRecord r{};
+    r.firstCell = t.basinCells.Size();
+    r.cellCount = count;
+    r.spillHeight = spillHeight;
+    r.spillCell = Idx(t, x, y0 + count);
+    r.isLake = isLake ? 1 : 0;
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        const uint32_t c = Idx(t, x, y0 + i);
+        t.basinCells.Add(c);
+        t.bedElevation[c] = beds[i];
+        t.elevation[c] = isLake ? spillHeight : beds[i];
+    }
+    t.elevation[r.spillCell] = spillHeight;
+    t.bedElevation[r.spillCell] = spillHeight;
+    t.basins.Add(r);
+}
+
+// River chain from (sx, sy): cell i flows in dirs[i]; the last cell is a sink. Every cell has isRiver = 1.
+inline void AddRiverChain(HydrologyTerrain& t, uint32_t sx, uint32_t sy, const uint8_t* dirs, uint32_t n)
+{
+    const Dia::Geometry2D::HexTopology topo(t.width, t.height);
+    uint32_t c = Idx(t, sx, sy);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        t.isRiver[c] = 1;
+        t.flowDirection[c] = dirs[i];
+        const uint32_t next = topo.NeighbourAt(c, dirs[i]);
+        if (next == Dia::Geometry2D::kNoCell) return;
+        c = next;
+    }
+    t.isRiver[c] = 1;
+    t.flowDirection[c] = 6;
+}
+
+} // namespace TestGridDetail
+
+// AC: basin and river initialisation on a mixed world. Two lake basins (columns x=1 and x=4, rows 1..4, spill south at
+// row 5), one dry real basin (column x=8, rows 1..4), and a 6-cell river chain (2,7)->(7,6) alternating NE / SE so both
+// column parities are exercised. Spill height 9, beds 7.5..8.5, so spillHeight is above every footprint bed.
+inline HydrologyTerrain MakeTwoLakesDryBasinRiver()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 1, 1, 4, beds, 9.0f, true);
+    AddColumnBasin(t, 4, 1, 4, beds, 9.0f, true);
+    AddColumnBasin(t, 8, 1, 4, beds, 9.0f, false);
+    const uint8_t dirs[5] = { 0, 5, 0, 5, 0 };
+    AddRiverChain(t, 2, 7, dirs, 5);
+    return t;
+}
+
+// AC: tiny-basin handling (min cells / min capacity). Depth scale 20 (the default); capacity V = sum(spill - bed) * 20,
+// spill height 9 everywhere:
+//   basin 0: 2 cells (column 1, rows 1..2), beds 9 - 1/64            -> V = 0.625   (below 1.0)
+//   basin 1: 5 cells (column 3, rows 1..5), beds 9 - 0.005           -> V = 0.5     (below 1.0)
+//   basin 2: 4 cells (column 5, rows 1..4), beds 9 - 0.01875         -> V = 1.5     (above 1.0)
+//   basin 3: 2 cells (column 7, rows 1..2), beds 8.9, isLake = 1     -> V = 4.0     (tiny lake)
+inline HydrologyTerrain MakeTinyDepressions()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float b2[2] = { 9.0f - 0.015625f, 9.0f - 0.015625f };
+    const float b5[5] = { 8.995f, 8.995f, 8.995f, 8.995f, 8.995f };
+    const float b4[4] = { 8.98125f, 8.98125f, 8.98125f, 8.98125f };
+    const float bl[2] = { 8.9f, 8.9f };
+    AddColumnBasin(t, 1, 1, 2, b2, 9.0f, false);
+    AddColumnBasin(t, 3, 1, 5, b5, 9.0f, false);
+    AddColumnBasin(t, 5, 1, 4, b4, 9.0f, false);
+    AddColumnBasin(t, 7, 1, 2, bl, 9.0f, true);
+    return t;
+}
+
+// AC: dry basin with flow crossing it. Dry basin = column x=3, rows 1..6 (6 cells); the pit (bed 7) is the interior cell
+// at row 3. Every footprint cell's world-generation flowDirection is 4 (S), crossing the basin toward the spill cell
+// (3,7), not toward the pit. Spill height 9.
+inline HydrologyTerrain MakeDryBasinCrossedBySpillDirections()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[6] = { 8.5f, 8.0f, 7.0f, 8.0f, 8.0f, 8.5f };
+    AddColumnBasin(t, 3, 1, 6, beds, 9.0f, false);
+    for (uint32_t y = 1; y <= 6; ++y) t.flowDirection[Idx(t, 3, y)] = 4;
+    return t;
+}
+
+// AC: lakes-only world (basinsFromLakesOnly = true, only lake basins).
+inline HydrologyTerrain MakeLakesOnlyWorld()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    t.basinsFromLakesOnly = true;
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 1, 1, 4, beds, 9.0f, true);
+    AddColumnBasin(t, 4, 1, 4, beds, 9.0f, true);
+    return t;
+}
+
+// AC: invalid lakes-only input: basinsFromLakesOnly = true yet a non-lake (dry) basin is present.
+inline HydrologyTerrain MakeLakesOnlyWorldWithDryBasin()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = MakeLakesOnlyWorld();
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 8, 1, 4, beds, 9.0f, false);
+    return t;
+}
+
+// AC: invalid flow input, a flow cycle. (2,2) -NE(0)-> (3,1) -S(4)-> (3,2) -NW(2)-> (2,2).
+inline HydrologyTerrain MakeFlowCycle()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    t.flowDirection[Idx(t, 2, 2)] = 0;
+    t.flowDirection[Idx(t, 3, 1)] = 4;
+    t.flowDirection[Idx(t, 3, 2)] = 2;
+    return t;
+}
+
+// AC: invalid basin input, spill cell above spill height. Dry basin column x=2 rows 1..4, spill height 9, spill cell
+// (2,5) elevation 9.5.
+inline HydrologyTerrain MakeSpillCellAboveSpillHeight()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 2, 1, 4, beds, 9.0f, false);
+    t.elevation[Idx(t, 2, 5)] = 9.5f;
+    t.bedElevation[Idx(t, 2, 5)] = 9.5f;
+    return t;
+}
+
+// AC: invalid river input, a river leaving a footprint other than through the spill. Dry basin column x=2 rows 1..4,
+// spill (2,5). River cell (2,2) flows NE(0) to (3,1): outside the footprint and not the spill cell.
+inline HydrologyTerrain MakeRiverLeavingFootprint()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 2, 1, 4, beds, 9.0f, false);
+    t.isRiver[Idx(t, 2, 2)] = 1;
+    t.flowDirection[Idx(t, 2, 2)] = 0;
+    t.isRiver[Idx(t, 3, 1)] = 1;
+    t.flowDirection[Idx(t, 3, 1)] = 6;
+    return t;
+}
+
+// AC 14: isCrossing = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
+// Out-of-range indices are ignored.
+inline void MarkProtected(HydrologyTerrain& t,
+                          const Dia::Core::Containers::DynamicArray<uint32_t>& corridorSiteCells,
+                          const Dia::Core::Containers::DynamicArray<uint32_t>& passCells,
+                          const Dia::Core::Containers::DynamicArray<uint32_t>& riverCrossesBarrierCells,
+                          const Dia::Core::Containers::DynamicArray<uint32_t>& fixedSiteCells)
+{
+    for (uint32_t i = 0; i < t.isCrossing.Size(); ++i) t.isCrossing[i] = 0;
+    const Dia::Core::Containers::DynamicArray<uint32_t>* lists[4] = { &corridorSiteCells, &passCells,
+                                                                     &riverCrossesBarrierCells, &fixedSiteCells };
+    for (const auto* list : lists)
+        for (uint32_t i = 0; i < list->Size(); ++i)
+            if ((*list)[i] < t.isCrossing.Size()) t.isCrossing[(*list)[i]] = 1;
+}
+
+} // namespace Draoi::HexWorld::Hydrology

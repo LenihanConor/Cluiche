@@ -14,7 +14,7 @@ The Cluiche project is migrating from a custom test framework to Google Test (gt
 
 ### Project Location
 
-- **New Test Project**: `Cluiche/Tests/GoogleTests/`
+- **New Test Project**: `Dia/Tests/DiaTests/` (Dia layer; see the layer table in writing-tests-guide.md for the other suites)
 - **Test Executable**: `bin/Debug/x64/GoogleTests.exe`
 
 ### Building and Running Tests

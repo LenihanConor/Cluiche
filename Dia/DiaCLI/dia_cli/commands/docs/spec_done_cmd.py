@@ -9,10 +9,15 @@ from typing import List
 
 import click
 
+from dia_cli.commands.docs.backlog_cmd import find_entry_lines, strike_row
 from dia_cli.utils.repo_root import find_repo_root
 
 
-_STATUS_RE = re.compile(r"(\*\*Status:\*\*\s*`?)(\w[\w ]*?)(`?\s*$)", re.MULTILINE)
+# The value may be followed by a backtick, a parenthetical or dash note ("`Approved` (2026-12-06)",
+# "Approved — amended"), or the end of the line. Only group 2 (the value) is rewritten.
+_STATUS_RE = re.compile(
+    r"(\*\*Status:\*\*\s*`?)(\w[\w ]*?)(?=`|\s*\(|\s+[—–-]\s|\s*$)", re.MULTILINE
+)
 
 # Alternate convention used by many older specs: a "## Status" heading followed
 # by a bare backtick-quoted value on its own line, e.g.:
@@ -20,11 +25,11 @@ _STATUS_RE = re.compile(r"(\*\*Status:\*\*\s*`?)(\w[\w ]*?)(`?\s*$)", re.MULTILI
 #
 #   `Approved`
 _STATUS_HEADING_RE = re.compile(
-    r"(^## Status\s*\n+\s*`)(\w[\w ]*?)(`\s*$)", re.MULTILINE
+    r"(^## Status\s*\n+\s*`)(\w[\w ]*?)(?=`)", re.MULTILINE
 )
 
 
-def _update_spec_status(spec_path: Path, target_status: str = "Done") -> str:
+def _update_spec_status(spec_path: Path, target_status: str = "Done", write: bool = True) -> str:
     text = spec_path.read_text(encoding="utf-8")
     m = _STATUS_RE.search(text)
     if not m:
@@ -44,8 +49,9 @@ def _update_spec_status(spec_path: Path, target_status: str = "Done") -> str:
             f"(path: {spec_path})"
         )
 
-    new_text = text[:m.start(2)] + target_status + text[m.end(2):]
-    spec_path.write_text(new_text, encoding="utf-8")
+    if write:
+        new_text = text[:m.start(2)] + target_status + text[m.end(2):]
+        spec_path.write_text(new_text, encoding="utf-8")
     return f"{current} → {target_status}"
 
 
@@ -62,7 +68,7 @@ def _update_plan_header(plan_path: Path) -> None:
     # consume trailing whitespace, so any "... — <notes>" suffix on the same line
     # keeps its separating space instead of being glued to the new status word.
     text = re.sub(
-        r"(\*\*Status:\*\*\s*)(\w+(?:\s+\w+)*)",
+        r"(\*\*Status:\*\*[ \t]*)(\w+(?:[ \t]+\w+)*)",
         r"\1Done",
         text,
         count=1,
@@ -80,23 +86,11 @@ def _move_backlog_entry(repo_root: Path, spec_name: str) -> bool:
     backlog_text = backlog_path.read_text(encoding="utf-8")
     lines = backlog_text.splitlines()
 
-    moved_lines: List[str] = []
-    remaining_lines: List[str] = []
-    found = False
-
-    for line in lines:
-        if spec_name.lower() in line.lower() and "|" in line and "~~" not in line:
-            struck = re.sub(
-                r"\|\s*([^|]+?)\s*\|",
-                lambda m: f"| ~~{m.group(1).strip()}~~ |",
-                line,
-                count=1,
-            )
-            remaining_lines.append(struck)
-            moved_lines.append(line)
-            found = True
-        else:
-            remaining_lines.append(line)
+    # Whole-name match on the Project/Item cell (spec stem `diacamera3d` matches
+    # `DiaCamera3D`); never a substring of another row's notes.
+    matches = set(find_entry_lines(lines, spec_name))
+    remaining_lines: List[str] = [strike_row(l, spec_name) if i in matches else l for i, l in enumerate(lines)]
+    found = bool(matches)
 
     if not found:
         return False
@@ -160,7 +154,8 @@ def spec_done(spec_path: str, skip_backlog: bool, archive_plan: bool, dry_run: b
 
     if dry_run:
         click.echo(f"[dry-run] Would mark {spec_name} as Done:")
-        click.echo(f"  Update {path.name} status → Done")
+        # Validate exactly as the real run does, so a dry run cannot succeed where the real one fails.
+        click.echo(f"  Update {path.name} status: {_update_spec_status(path, write=False)}")
         plan = _find_plan_file(path)
         if plan:
             click.echo(f"  Update {plan.name} header → Done")

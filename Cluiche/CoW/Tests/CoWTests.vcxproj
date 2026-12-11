@@ -1,0 +1,1051 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug-Asan|x64">
+      <Configuration>Debug-Asan</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug-Ubsan|x64">
+      <Configuration>Debug-Ubsan</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{655EB565-411F-56C2-84DB-1B979F0F151B}</ProjectGuid>
+    <RootNamespace>CoWTests</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <!-- Debug Win32 Configuration -->
+  <!-- Release Win32 Configuration -->
+  <!-- Debug x64 Configuration -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-Asan|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>ClangCL</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <!-- Release x64 Configuration -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\</OutDir>
+  </PropertyGroup>
+  <!-- Debug Win32 Output Directories -->
+  <!-- Release Win32 Output Directories -->
+  <!-- Debug x64 Output Directories -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <LinkIncremental>true</LinkIncremental>
+    <TargetName>CoWTests</TargetName>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <!-- Release x64 Output Directories -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <LinkIncremental>false</LinkIncremental>
+    <TargetName>CoWTests</TargetName>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <!-- Debug Win32 Compiler Settings -->
+  <!-- Release Win32 Compiler Settings -->
+  <!-- Debug x64 Compiler Settings -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' Or '$(Configuration)|$(Platform)'=='Debug-Asan|x64' Or '$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(RepoRoot)Dia\Tests\GoogleTestsMain;$(RepoRoot)Dia;$(RepoRoot)Draoi;$(RepoRoot)Draoi\HexWorld;$(RepoRoot)Cluiche\CluicheGameBaseline;$(RepoRoot)Cluiche\CoW;$(RepoRoot)External\googletest\googletest\include;$(RepoRoot)External\jsoncpp-master\include;$(RepoRoot)External\pybind11\include;$(RepoRoot)External\Python311\include;$(RepoRoot)External\websocketpp;$(RepoRoot)External\asio\asio\include;$(RepoRoot)External\protobuf\Current-x64\include;$(RepoRoot)External\imgui;$(RepoRoot)External\SDL3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>DEBUG;WIN64;_CONSOLE;DIA_DEBUG;ASIO_STANDALONE;_WEBSOCKETPP_CPP11_STL_;_WEBSOCKETPP_CPP11_THREAD_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <DisableSpecificWarnings>4267;4244;4127</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(LibOutDir)GoogleTestsMain.lib;$(LibOutDir)CluicheGameBaseline.lib;$(LibOutDir)DiaMesh3D.lib;$(LibOutDir)DiaMesh3DVisualDebugger.lib;$(LibOutDir)DiaBgfx3D.lib;$(LibOutDir)DiaCamera2D.lib;$(LibOutDir)DiaCamera3D.lib;$(LibOutDir)DiaLighting3DVisualDebugger.lib;$(LibOutDir)DiaLighting3D.lib;$(LibOutDir)DiaLighting2D.lib;$(LibOutDir)DiaScene2D.lib;$(LibOutDir)DiaScene2DVisualDebugger.lib;$(LibOutDir)DiaCaptureTest.lib;$(LibOutDir)DiaCellLayers.lib;$(LibOutDir)DraoiHexWorld.lib;$(LibOutDir)DraoiHexWorldTerrain.lib;$(LibOutDir)DraoiHexWorldView.lib;$(LibOutDir)DraoiHexWorldWeather.lib;$(LibOutDir)DraoiHexWorldAssetBundle.lib;$(LibOutDir)DraoiHexWorldSimRunner.lib;$(LibOutDir)DiaCellHistory.lib;$(LibOutDir)DiaDeferredStep.lib;$(LibOutDir)DiaParallelExecutor.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaMaths.lib;$(LibOutDir)DiaAssetCatalogue.lib;$(LibOutDir)DiaAssetRuntime.lib;$(LibOutDir)DiaAssetRuntimeVisualDebugger.lib;$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaGeometry2D.lib;$(LibOutDir)DiaGeometry2DVisualDebugger.lib;$(LibOutDir)DiaGeometry3D.lib;$(LibOutDir)DiaRigidBody2D.lib;$(LibOutDir)DiaRigidBody2DVisualDebugger.lib;$(LibOutDir)DiaSoftBody2D.lib;$(LibOutDir)DiaSoftBody2DVisualDebugger.lib;$(LibOutDir)DiaRig2D.lib;$(LibOutDir)DiaRig2DVisualDebugger.lib;$(LibOutDir)DiaIK2D.lib;$(LibOutDir)DiaIK2DVisualDebugger.lib;$(LibOutDir)DiaAnimation2D.lib;$(LibOutDir)DiaAnimation2DVisualDebugger.lib;$(LibOutDir)DiaGraphics.lib;$(LibOutDir)DiaGraphics3D.lib;$(LibOutDir)DiaInput.lib;$(LibOutDir)DiaPython.lib;$(LibOutDir)DiaAPI.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaStreams.lib;$(LibOutDir)DiaDebugServer.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaMailbox.lib;$(LibOutDir)DiaMessageBus.lib;$(LibOutDir)DiaAICallout.lib;$(LibOutDir)DiaPicking.lib;$(LibOutDir)DiaGeometry2DPicking.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaEntitySpatial.lib;$(LibOutDir)DiaStateMachine.lib;$(LibOutDir)DiaOrder.lib;$(LibOutDir)DiaPathfinding.lib;$(LibOutDir)DiaFlowField.lib;$(LibOutDir)DiaSteering.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaAIBudget.lib;$(LibOutDir)DiaCondition.lib;$(LibOutDir)DiaRules.lib;$(LibOutDir)DiaObjective.lib;$(LibOutDir)DiaTriggerScript.lib;$(LibOutDir)DiaEntitySpawner.lib;$(LibOutDir)DiaUtilityAI.lib;$(LibOutDir)DiaStateMachineVisualDebugger.lib;$(LibOutDir)DiaHTNVisualDebugger.lib;$(LibOutDir)DiaBehaviourTree.lib;$(LibOutDir)DiaBehaviourTreeVisualDebugger.lib;$(LibOutDir)DiaMailboxVisualDebugger.lib;$(LibOutDir)DiaAICalloutVisualDebugger.lib;$(LibOutDir)DiaBlackboardVisualDebugger.lib;$(LibOutDir)DiaAIBudgetVisualDebugger.lib;$(LibOutDir)DiaUtilityAIVisualDebugger.lib;$(LibOutDir)DiaRulesVisualDebugger.lib;$(LibOutDir)DiaSteeringVisualDebugger.lib;$(LibOutDir)DiaPathfindingVisualDebugger.lib;$(LibOutDir)DiaEntitySpatialVisualDebugger.lib;$(LibOutDir)DiaScalarFieldVisualDebugger.lib;$(LibOutDir)DiaSensor.lib;$(LibOutDir)DiaEconomy.lib;$(LibOutDir)DiaAttribute.lib;$(LibOutDir)DiaAttributeVisualDebugger.lib;$(LibOutDir)DiaSerializer.lib;$(LibOutDir)DiaSaveGame.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaVisualDebugger.lib;$(LibOutDir)DiaImGui.lib;$(LibOutDir)DiaBgfx.lib;$(LibOutDir)DiaValueSchema.lib;$(LibOutDir)DiaUIUltralight.lib;$(LibOutDir)DiaAsset.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaSDL.lib;SDL3-static.lib;setupapi.lib;winmm.lib;imm32.lib;version.lib;bgfx.lib;bimgDebug.lib;bxDebug.lib;$(RepoRoot)External\Python311\libs\python311.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(RepoRoot)External\googletest\lib\x64\Debug;$(RepoRoot)External\bgfx\lib\Debug;$(RepoRoot)External\SDL3\lib\Debug;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <StackReserveSize>8388608</StackReserveSize>
+    </Link>
+    <PostBuildEvent>
+      <Command>cd "$(RepoRoot)Dia\DiaCLI" &amp;&amp; ".venv\Scripts\python.exe" -m dia_cli pipeline deploy googletest --config $(Configuration) --out-dir "$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <!-- Release x64 Compiler Settings -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(RepoRoot)Dia\Tests\GoogleTestsMain;$(RepoRoot)Dia;$(RepoRoot)Draoi;$(RepoRoot)Draoi\HexWorld;$(RepoRoot)Cluiche\CluicheGameBaseline;$(RepoRoot)Cluiche\CoW;$(RepoRoot)External\googletest\googletest\include;$(RepoRoot)External\jsoncpp-master\include;$(RepoRoot)External\pybind11\include;$(RepoRoot)External\Python311\include;$(RepoRoot)External\websocketpp;$(RepoRoot)External\asio\asio\include;$(RepoRoot)External\protobuf\Current-x64\include;$(RepoRoot)External\SDL3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;WIN64;_CONSOLE;ASIO_STANDALONE;_WEBSOCKETPP_CPP11_STL_;_WEBSOCKETPP_CPP11_THREAD_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <DisableSpecificWarnings>4267;4244;4127</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(LibOutDir)GoogleTestsMain.lib;$(LibOutDir)CluicheGameBaseline.lib;$(LibOutDir)DiaMesh3D.lib;$(LibOutDir)DiaMesh3DVisualDebugger.lib;$(LibOutDir)DiaBgfx3D.lib;$(LibOutDir)DiaCamera2D.lib;$(LibOutDir)DiaCamera3D.lib;$(LibOutDir)DiaLighting3DVisualDebugger.lib;$(LibOutDir)DiaLighting3D.lib;$(LibOutDir)DiaLighting2D.lib;$(LibOutDir)DiaScene2D.lib;$(LibOutDir)DiaScene2DVisualDebugger.lib;$(LibOutDir)DiaCaptureTest.lib;$(LibOutDir)DiaCellLayers.lib;$(LibOutDir)DraoiHexWorld.lib;$(LibOutDir)DraoiHexWorldTerrain.lib;$(LibOutDir)DraoiHexWorldView.lib;$(LibOutDir)DraoiHexWorldWeather.lib;$(LibOutDir)DraoiHexWorldAssetBundle.lib;$(LibOutDir)DraoiHexWorldSimRunner.lib;$(LibOutDir)DiaCellHistory.lib;$(LibOutDir)DiaDeferredStep.lib;$(LibOutDir)DiaParallelExecutor.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaMaths.lib;$(LibOutDir)DiaAssetCatalogue.lib;$(LibOutDir)DiaAssetRuntime.lib;$(LibOutDir)DiaAssetRuntimeVisualDebugger.lib;$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaGeometry2D.lib;$(LibOutDir)DiaGeometry2DVisualDebugger.lib;$(LibOutDir)DiaGeometry3D.lib;$(LibOutDir)DiaRigidBody2D.lib;$(LibOutDir)DiaRigidBody2DVisualDebugger.lib;$(LibOutDir)DiaSoftBody2D.lib;$(LibOutDir)DiaSoftBody2DVisualDebugger.lib;$(LibOutDir)DiaRig2D.lib;$(LibOutDir)DiaRig2DVisualDebugger.lib;$(LibOutDir)DiaIK2D.lib;$(LibOutDir)DiaIK2DVisualDebugger.lib;$(LibOutDir)DiaAnimation2D.lib;$(LibOutDir)DiaAnimation2DVisualDebugger.lib;$(LibOutDir)DiaGraphics.lib;$(LibOutDir)DiaGraphics3D.lib;$(LibOutDir)DiaInput.lib;$(LibOutDir)DiaPython.lib;$(LibOutDir)DiaAPI.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaStreams.lib;$(LibOutDir)DiaDebugServer.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaMailbox.lib;$(LibOutDir)DiaMessageBus.lib;$(LibOutDir)DiaAICallout.lib;$(LibOutDir)DiaPicking.lib;$(LibOutDir)DiaGeometry2DPicking.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaEntitySpatial.lib;$(LibOutDir)DiaStateMachine.lib;$(LibOutDir)DiaOrder.lib;$(LibOutDir)DiaPathfinding.lib;$(LibOutDir)DiaFlowField.lib;$(LibOutDir)DiaSteering.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaAIBudget.lib;$(LibOutDir)DiaCondition.lib;$(LibOutDir)DiaRules.lib;$(LibOutDir)DiaObjective.lib;$(LibOutDir)DiaTriggerScript.lib;$(LibOutDir)DiaEntitySpawner.lib;$(LibOutDir)DiaUtilityAI.lib;$(LibOutDir)DiaStateMachineVisualDebugger.lib;$(LibOutDir)DiaHTNVisualDebugger.lib;$(LibOutDir)DiaBehaviourTree.lib;$(LibOutDir)DiaBehaviourTreeVisualDebugger.lib;$(LibOutDir)DiaMailboxVisualDebugger.lib;$(LibOutDir)DiaAICalloutVisualDebugger.lib;$(LibOutDir)DiaBlackboardVisualDebugger.lib;$(LibOutDir)DiaAIBudgetVisualDebugger.lib;$(LibOutDir)DiaUtilityAIVisualDebugger.lib;$(LibOutDir)DiaRulesVisualDebugger.lib;$(LibOutDir)DiaSteeringVisualDebugger.lib;$(LibOutDir)DiaPathfindingVisualDebugger.lib;$(LibOutDir)DiaEntitySpatialVisualDebugger.lib;$(LibOutDir)DiaScalarFieldVisualDebugger.lib;$(LibOutDir)DiaSensor.lib;$(LibOutDir)DiaEconomy.lib;$(LibOutDir)DiaAttribute.lib;$(LibOutDir)DiaAttributeVisualDebugger.lib;$(LibOutDir)DiaSerializer.lib;$(LibOutDir)DiaSaveGame.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaVisualDebugger.lib;$(LibOutDir)DiaImGui.lib;$(LibOutDir)DiaUIUltralight.lib;$(LibOutDir)DiaAsset.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaSDL.lib;SDL3-static.lib;setupapi.lib;winmm.lib;imm32.lib;version.lib;$(RepoRoot)External\Python311\libs\python311.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(RepoRoot)External\googletest\lib\x64\Release;$(RepoRoot)External\SDL3\lib\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <StackReserveSize>8388608</StackReserveSize>
+    </Link>
+    <PostBuildEvent>
+      <Command>cd "$(RepoRoot)Dia\DiaCLI" &amp;&amp; ".venv\Scripts\python.exe" -m dia_cli pipeline deploy googletest --config $(Configuration) --out-dir "$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <!-- PCH settings: Debug|x64 only (not Asan/Ubsan) -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- PCH settings: Release|x64 -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- Header Files -->
+  <!-- Source Files -->
+  <ItemGroup>
+    <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
+    <ClInclude Include="..\World\WorldStep\WorldStepModule.h" />
+    <ClInclude Include="WorldStep\WorldStepTestRig.h" />
+    <ClInclude Include="WorldStep\WorldStepSaveRig.h" />
+    <ClInclude Include="..\World\Weather\WeatherModule.h" />
+    <ClInclude Include="..\World\Weather\WeatherMessages.h" />
+    <ClInclude Include="..\World\Weather\WeatherStage.h" />
+    <ClInclude Include="..\World\Weather\WeatherTerrainBuilder.h" />
+    <ClInclude Include="Weather\WeatherTestWorld.h" />
+    <ClInclude Include="Weather\WeatherParamTestKit.h" />
+    <ClInclude Include="..\World\Weather\WeatherParameterStore.h" />
+    <ClInclude Include="..\World\Weather\WeatherStateRecord.h" />
+    <ClInclude Include="..\World\Weather\WeatherPreset.h" />
+    <ClInclude Include="..\World\Weather\WeatherSideStore.h" />
+    <ClInclude Include="..\World\Weather\WeatherSaveFields.h" />
+    <ClInclude Include="..\World\Weather\WeatherSaveParticipant.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherLayerRegistration.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherCellFields.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherLayerSource.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherWindOverlay.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherCellDetails.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherDebugDomain.h" />
+    <ClInclude Include="..\World\History\HistoryLabel.h" />
+    <ClInclude Include="..\World\History\HistoryDriverCore.h" />
+    <ClInclude Include="..\World\History\HistoryWorldId.h" />
+    <ClInclude Include="..\World\History\HistoryDriverModule.h" />
+    <ClInclude Include="..\World\AssetBundle\HexWorldAssetBundleModule.h" />
+    <ClInclude Include="Weather\WeatherCheckRows.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedModule.h" />
+    <ClInclude Include="..\World\AssetBundle\BundleModuleConfig.h" />
+    <ClInclude Include="..\World\AssetBundle\ParticipantWiring.h" />
+    <ClInclude Include="..\World\AssetBundle\HexWorldAssetBundleMessages.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\FakeParticipantProvider.h" />
+    <ClInclude Include="..\World\AssetBundle\IWorldAssetParticipantProvider.h" />
+    <ClInclude Include="..\World\AssetBundle\BundleLoader.h" />
+    <ClInclude Include="..\World\AssetBundle\PackManager.h" />
+    <ClInclude Include="..\World\AssetBundle\StartStateManager.h" />
+    <ClInclude Include="..\World\AssetBundle\SessionHint.h" />
+    <ClInclude Include="..\World\AssetBundle\WorldAssetKinds.h" />
+    <ClInclude Include="..\World\AssetBundle\InitialBundlePicker.h" />
+    <ClInclude Include="..\World\AssetBundle\RealSessionFiles.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\ManagerFakes.h" />
+    <ClInclude Include="..\World\AssetBundle\BakedWorlds.h" />
+    <ClInclude Include="..\World\AssetBundle\WorldBundleCommands.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\WorldCommandRig.h" />
+    <ClInclude Include="..\World\AssetBundle\IHexWorldAssetBundleApi.h" />
+    <ClInclude Include="..\World\AssetBundle\HexWorldAssetBundleApi.h" />
+    <ClInclude Include="..\World\AssetBundle\BundleHealthReporter.h" />
+    <ClInclude Include="..\World\AssetBundle\HexWorldAssetBundleMetrics.h" />
+    <ClInclude Include="..\World\AssetBundle\BundleBusEventSink.h" />
+    <ClInclude Include="..\World\AssetBundle\AssetLocatorWiring.h" />
+    <ClInclude Include="..\World\AssetBundle\LocatorBundleFileSource.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\SaveCommandRig.h" />
+    <ClInclude Include="WorldGenAppFixture.h" />
+    <ClInclude Include="..\World\Weather\WeatherPackParticipant.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\HexWorldBundleLoaderAdapter.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCard.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherFieldOffer.h" />
+    <ClInclude Include="..\World\Weather\Debug\WeatherWindHexOverlay.h" />
+    <ClInclude Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardSection.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldRecipes.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldBaker.h" />
+    <ClInclude Include="..\World\AssetBundle\TestWorldCommands.h" />
+    <ClInclude Include="..\World\AssetBundle\Testing\TestWorldBakeRig.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="TestGameSpeedCoWCalendar.cpp" />
+    <ClCompile Include="TestGameSpeedControllerModule.cpp" />
+    <ClCompile Include="..\Game\GameSpeed\GameSpeedControllerModule.cpp" />
+    <ClCompile Include="..\Game\Plumbing\SaveLoadModule.cpp" />
+    <ClCompile Include="..\Game\Plumbing\SnapshotStoreAdapter.cpp" />
+    <ClCompile Include="..\Game\Plumbing\RandomStreamModule.cpp" />
+    <ClCompile Include="TestGameSpeedControllerObservability.cpp" />
+    <ClCompile Include="..\Game\GameSpeed\GameSpeedDebugDomain.cpp" />
+    <ClCompile Include="TestSaveLoadModule.cpp" />
+    <ClCompile Include="TestGameSpeedSaveParticipant.cpp" />
+    <ClCompile Include="TestRandomStreamSaveParticipant.cpp" />
+    <ClCompile Include="TestSaveLoadWiring.cpp" />
+    <ClCompile Include="TestSaveLoadIntegration.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleModule.cpp" />
+    <ClCompile Include="..\World\AssetBundle\HexWorldAssetBundleModule.cpp" />
+    <ClCompile Include="F2\TestF2TestRunnerModule.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2TestRunnerModule.cpp" />
+    <ClCompile Include="F2\TestF2Fingerprint.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2Fingerprint.cpp" />
+    <ClCompile Include="F2\TestF2StreamIndependence.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2StreamIndependence.cpp" />
+    <ClCompile Include="F2\TestF2Scenario.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2Scenario.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2DragonStub.cpp" />
+    <ClCompile Include="F2\TestF2DragonStub.cpp" />
+    <ClCompile Include="F2\TestF2PanelModel.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2PanelModel.cpp" />
+    <ClCompile Include="..\Testbeds\F2Harness\F2TestRunnerDebugDomain.cpp" />
+    <ClCompile Include="TestWorldGenerationMessages.cpp" />
+    <ClCompile Include="TestSnapshotStoreAdapter.cpp" />
+    <ClCompile Include="TestTerrainRules.cpp" />
+    <ClCompile Include="TestTerrainGenerator.cpp" />
+    <ClCompile Include="TestTerrainLandmass.cpp" />
+    <ClCompile Include="TestTerrainMountains.cpp" />
+    <ClCompile Include="TestTerrainRelief.cpp" />
+    <ClCompile Include="TestTerrainDrainage.cpp" />
+    <ClCompile Include="TestTerrainRivers.cpp" />
+    <ClCompile Include="TestTerrainStrata.cpp" />
+    <ClCompile Include="TestTerrainValleys.cpp" />
+    <ClCompile Include="TestTerrainClassify.cpp" />
+    <ClCompile Include="TestTerrainOutput.cpp" />
+    <ClCompile Include="TestTerrainDeterminism.cpp" />
+    <ClCompile Include="TestTerrainPresetShapes.cpp" />
+    <ClCompile Include="TestWorldGenSession.cpp" />
+    <ClCompile Include="TestWorldGenSessionQueries.cpp" />
+    <ClCompile Include="TestWorldGenerationModule.cpp" />
+    <ClCompile Include="..\World\WorldGen\WorldGenerationModule.cpp" />
+    <ClCompile Include="..\World\WorldGen\TerrainParticipant.cpp" />
+    <ClCompile Include="TestWorldGenCommands.cpp" />
+    <ClCompile Include="TestWorldGenEdgeCases.cpp" />
+    <ClCompile Include="TestWorldGenDebugDomain.cpp" />
+    <ClCompile Include="..\World\WorldGen\WorldGenDebugDomain.cpp" />
+    <ClCompile Include="TestWorldGenDomainStateRelay.cpp" />
+    <ClCompile Include="TestWorldLayerSource.cpp" />
+    <ClCompile Include="TestWorldGenSchema.cpp" />
+    <ClCompile Include="TestWorldOverlayGeometry.cpp" />
+    <ClCompile Include="TestWorldGenViewHost.cpp" />
+    <ClCompile Include="..\World\WorldGen\WorldGenViewHost.cpp" />
+    <ClCompile Include="TestBiomeClimate.cpp" />
+    <ClCompile Include="TestBiomeClassify.cpp" />
+    <ClCompile Include="TestBiomeGenerator.cpp" />
+    <ClCompile Include="TestBiomeAcceptance.cpp" />
+    <ClCompile Include="TestBiomeEdgeCases.cpp" />
+    <ClCompile Include="TestSiteRegistry.cpp" />
+    <ClCompile Include="TestRegionPartition.cpp" />
+    <ClCompile Include="TestRegionRepair.cpp" />
+    <ClCompile Include="TestNodesCorridor.cpp" />
+    <ClCompile Include="TestNodesRiverFill.cpp" />
+    <ClCompile Include="TestRegionsAndSites.cpp" />
+    <ClCompile Include="TestWorldGenSessionRegions.cpp" />
+    <ClCompile Include="TestRegionsAndSitesEdge.cpp" />
+    <ClCompile Include="TestTerrainNavigation.cpp" />
+    <ClCompile Include="TestSiteGuarantees.cpp" />
+    <ClCompile Include="TestWorldLayoutGuarantee.cpp" />
+    <ClCompile Include="TestValidationEdge.cpp" />
+    <ClCompile Include="TestGenerationRun.cpp" />
+    <ClCompile Include="TestWorldGenSessionRetry.cpp" />
+    <ClCompile Include="TestGenerationSystem.cpp" />
+    <ClCompile Include="TestWorldJsonExport.cpp" />
+    <ClCompile Include="TestWorldJsonImport.cpp" />
+    <ClCompile Include="TestWorldFiles.cpp" />
+    <ClCompile Include="TestWorldGenSessionImport.cpp" />
+    <ClCompile Include="TestWorldJsonExhaustive.cpp" />
+    <ClCompile Include="TestGenerationGuard.cpp" />
+    <ClCompile Include="TestWorldGenSessionTimeout.cpp" />
+    <ClCompile Include="TestWorldGenSessionValidate.cpp" />
+    <ClCompile Include="TestWorldGenDebugDomainPanel.cpp" />
+    <ClCompile Include="TestWorldOverlayEvidence.cpp" />
+    <ClCompile Include="TestWorldGenSizes.cpp" />
+    <ClCompile Include="TestWorldGenPresetStats.cpp" />
+    <ClCompile Include="TestWorldGenLayerGoldens.cpp" />
+    <ClCompile Include="F2\TestF2StageResult.cpp" />
+    <ClCompile Include="TestWorldGenStageLaunch.cpp" />
+    <ClCompile Include="TestTerrainRulesSidecar.cpp" />
+    <ClCompile Include="TestBiomeDataOnly.cpp" />
+    <ClCompile Include="TestTerrainProfile.cpp" />
+    <ClCompile Include="..\World\WorldStep\WorldStepModule.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepModule.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepCadence.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepLifecycle.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepSave.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepHistorySignal.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepSaveEdge.cpp" />
+    <ClCompile Include="WorldStep\TestWorldStepLoadReset.cpp" />
+    <ClCompile Include="TestGuaranteeSpec.cpp" />
+    <ClCompile Include="TestStrataAssigner.cpp" />
+    <ClCompile Include="TestStrataExtraSets.cpp" />
+    <ClCompile Include="TestStrataMetric.cpp" />
+    <ClCompile Include="CoWTestAssetPaths.cpp" />
+    <ClCompile Include="TestGameSpeedCalendar.cpp" />
+    <ClCompile Include="WorldSimKit\TestMutationQueue.cpp" />
+    <ClCompile Include="WorldSimKit\TestSpinUpSlot.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldStepStageBase.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldSimSaveCodec.cpp" />
+    <ClCompile Include="WorldSimKit\TestSimCommandSet.cpp" />
+    <ClCompile Include="WorldSimKit\TestParamCommandHelper.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldSimNames.cpp" />
+    <ClCompile Include="..\World\WorldStep\WorldSimSaveCodec.cpp" />
+    <ClCompile Include="..\Shared\Debug\SimCommandSet.cpp" />
+    <ClCompile Include="..\Shared\Debug\ParamCommandHelper.cpp" />
+    <ClCompile Include="WorldSimKit\TestRecordsCommandHelper.cpp" />
+    <ClCompile Include="..\Shared\Debug\RecordsCommandHelper.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldCellFieldsWiring.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldGenCommandSet.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldGenLogChannel.cpp" />
+    <ClCompile Include="WorldSimKit\TestWorldSimNamesRegistrations.cpp" />
+    <ClCompile Include="TestWorldGenReloadRules.cpp" />
+    <ClCompile Include="TestRegionsAndSitesTypesCoW.cpp" />
+    <ClCompile Include="Weather\TestWeatherStage.cpp" />
+    <ClCompile Include="Weather\TestWeatherModule.cpp" />
+    <ClCompile Include="Weather\TestHydrologyInputsProviderHeader.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherStage.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherModule.cpp" />
+    <ClCompile Include="Weather\TestWeatherSpinUp.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherTerrainBuilder.cpp" />
+    <ClCompile Include="Weather\TestWeatherSteps.cpp" />
+    <ClCompile Include="Weather\TestWeatherParameters.cpp" />
+    <ClCompile Include="Weather\TestWeatherQueue.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherParameterStore.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\PrecipitationHistoryAdapter.cpp" />
+    <ClCompile Include="Weather\TestWeatherEdgeCases.cpp" />
+    <ClCompile Include="Weather\TestWeatherSaveFields.cpp" />
+    <ClCompile Include="Weather\TestWeatherSaveParticipant.cpp" />
+    <ClCompile Include="Weather\TestWeatherPendingSave.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherSaveFields.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherSaveParticipant.cpp" />
+    <ClCompile Include="Weather\TestWeatherDetectors.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherCommand.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherCommandSink.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherStateCommands.cpp" />
+    <ClCompile Include="Weather\TestWeatherState.cpp" />
+    <ClCompile Include="Weather\TestWeatherCommands.cpp" />
+    <ClCompile Include="Weather\TestWeatherCellDetails.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\StormDetector.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\DroughtDetector.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\ExplainCell.cpp" />
+    <ClCompile Include="Weather\TestWindOverlayPlan.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WindOverlayPlan.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherLayerRegistration.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherCellFields.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherLayerSource.cpp" />
+    <ClCompile Include="Weather\TestWeatherLayers.cpp" />
+    <ClCompile Include="Weather\TestWeatherOverlay.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherWindOverlay.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherCellDetails.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherQueries.cpp" />
+    <ClCompile Include="Weather\TestWeatherQueries.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherCommands.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherInfluenceCommands.cpp" />
+    <ClCompile Include="Weather\TestWeatherCommandHandlers.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherHistoryEvents.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherMetrics.cpp" />
+    <ClCompile Include="Weather\TestWeatherHistoryEvents.cpp" />
+    <ClCompile Include="Weather\TestWeatherMetrics.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherDebugDomain.cpp" />
+    <ClCompile Include="Weather\TestWeatherDebugDomain.cpp" />
+    <ClCompile Include="Weather\TestWeatherDebugEdges.cpp" />
+    <ClCompile Include="Weather\TestWeatherInfluenceTiming.cpp" />
+    <ClCompile Include="Weather\TestWeatherInfluenceCommands.cpp" />
+    <ClCompile Include="Weather\TestWeatherInfluenceSaveModule.cpp" />
+    <ClCompile Include="Weather\TestWeatherInfluenceMetrics.cpp" />
+    <ClCompile Include="Weather\TestWeatherInfluenceParameters.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesFile.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesPattern.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesEval.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesPipeline.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesSpinup.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesSave.cpp" />
+    <ClCompile Include="Weather\TestClimateCyclesDebug.cpp" />
+    <ClCompile Include="Weather\TestWeatherRunner.cpp" />
+    <ClCompile Include="Weather\TestWeatherClimateSave.cpp" />
+    <ClCompile Include="History\TestHistoryLabel.cpp" />
+    <ClCompile Include="History\TestHistoryDriverCore.cpp" />
+    <ClCompile Include="History\TestHistoryWorldId.cpp" />
+    <ClCompile Include="..\World\History\HistoryLabel.cpp" />
+    <ClCompile Include="..\World\History\HistoryDriverCore.cpp" />
+    <ClCompile Include="..\World\History\HistoryWorldId.cpp" />
+    <ClCompile Include="..\World\History\HistoryDriverModule.cpp" />
+    <ClCompile Include="History\TestHistoryDriverModule.cpp" />
+    <ClCompile Include="History\TestHistoryDriverIntegration.cpp" />
+    <ClCompile Include="History\TestHistoryDriverEdges.cpp" />
+    <ClCompile Include="History\TestHistoryDriverHealth.cpp" />
+      <ClCompile Include="TestBiomeLiterals.cpp" />
+    <ClCompile Include="TestWorldShapePreset.cpp" />
+    <ClCompile Include="Draoi\TestWeatherInfluenceCatalogue.cpp" />
+    <ClCompile Include="Draoi\TestWeatherPresetCatalogue.cpp" />
+    <ClCompile Include="Draoi\TestCoWShippedData.cpp" />
+    <ClCompile Include="Draoi\TestCoWWeatherShipped.cpp" />
+    <ClCompile Include="Weather\TestS25Helpers.cpp" />
+    <ClCompile Include="Weather\TestS25Checks.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedWeatherChecks.cpp" />
+    <ClCompile Include="Weather\TestS25Baseline.cpp" />
+    <ClCompile Include="TestWeatherTestbedManifest.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedHelpers.cpp" />
+    <ClCompile Include="Weather\TestS25WeatherLayers.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedTrace.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedDistance.cpp" />
+    <ClCompile Include="Weather\TestS25Distance.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedAggregates.cpp" />
+    <ClCompile Include="Weather\TestS25Aggregates.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedStorms.cpp" />
+    <ClCompile Include="Weather\TestS25Storms.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedStormCell.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedRunTable.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedStormCell.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedRunTable.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedVerdict.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT1.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT1.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT2.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT2.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT3.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT3.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT4.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT4.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT5.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT5.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT6.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT6.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT7.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT7.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT8.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT8.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedChecksT9.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksT9.cpp" />
+    <ClCompile Include="Weather\TestS25WeatherScriptedTrace.cpp" />
+    <ClCompile Include="Weather\TestS25ChecksEdges.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedBundle.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedModule.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BundleModuleConfig.cpp" />
+    <ClCompile Include="..\World\AssetBundle\ParticipantWiring.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleConfig.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleEvents.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderHappyPath.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPrepare.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderRollback.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderPartial.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderReproducible.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BundleLoader.cpp" />
+    <ClCompile Include="..\World\AssetBundle\PackManager.cpp" />
+    <ClCompile Include="..\World\AssetBundle\StartStateManager.cpp" />
+    <ClCompile Include="..\World\AssetBundle\SessionHint.cpp" />
+    <ClCompile Include="..\World\AssetBundle\InitialBundlePicker.cpp" />
+    <ClCompile Include="..\World\AssetBundle\RealSessionFiles.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestPackManager.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateLive.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSessionHint.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetKinds.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestInitialBundlePicker.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BakedWorlds.cpp" />
+    <ClCompile Include="..\World\AssetBundle\WorldBundleCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldBundleCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldPackCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestTerrainCommands.cpp" />
+    <ClCompile Include="..\World\AssetBundle\HexWorldAssetBundleApi.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BundleHealthReporter.cpp" />
+    <ClCompile Include="..\World\AssetBundle\HexWorldAssetBundleMetrics.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BundleBusEventSink.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleHealth.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleApi.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoaderEdgeCases.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorContainment.cpp" />
+    <ClCompile Include="..\World\AssetBundle\AssetLocator.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorResolve.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorList.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorDeployedEquivalence.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldAssetCatalogueConsistency.cpp" />
+    <ClCompile Include="..\World\AssetBundle\WorldAssetCatalogueCheck.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueFormatIdTypes.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorModuleWiring.cpp" />
+    <ClCompile Include="..\World\AssetBundle\AssetLocatorWiring.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorLoaderIntegration.cpp" />
+    <ClCompile Include="..\World\AssetBundle\LocatorBundleFileSource.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestAssetLocatorEdges.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsScaffold.cpp" />
+    <ClCompile Include="..\World\AssetBundle\Pure\CatalogueFile.cpp" />
+    <ClCompile Include="..\World\AssetBundle\Pure\DiagameEditor.cpp" />
+    <ClCompile Include="..\World\AssetBundle\SourceWriter.cpp" />
+    <ClCompile Include="..\World\AssetBundle\SaveCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsIds.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSourceWriter.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueFile.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueUpsert.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestCatalogueSafeWrite.cpp" />
+    <ClCompile Include="..\World\AssetBundle\SaveCoordinator.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestDiagameEditor.cpp" />
+    <ClCompile Include="..\World\AssetBundle\PackSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestPackSaveAs.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TerrainSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestTerrainBake.cpp" />
+    <ClCompile Include="..\World\AssetBundle\StartStateSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestStartStateSaveAs.cpp" />
+    <ClCompile Include="..\World\AssetBundle\BundleSaver.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleSaveAs.cpp" />
+    <ClCompile Include="..\World\AssetBundle\DefaultWorldSetter.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleSetDefault.cpp" />
+    <ClCompile Include="..\World\AssetBundle\WorldValidatedFlag.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldValidatedFlag.cpp" />
+    <ClCompile Include="..\World\AssetBundle\SavePreview.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSavePreview.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsMetrics.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveSurvivesCatalogueRewrite.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSharedWorldBakeLoadRoundTrip.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestSaveAsEdges.cpp" />
+    <ClCompile Include="TestWorldGenContentHash.cpp" />
+    <ClCompile Include="TestWorldGenPathExport.cpp" />
+    <ClCompile Include="..\World\WorldGen\WorldGenTerrainBaker.cpp" />
+    <ClCompile Include="..\World\WorldGen\WorldGenTerrainSignal.cpp" />
+    <ClCompile Include="..\World\AssetBundle\ParticipantProviders.cpp" />
+    <ClCompile Include="TestWorldGenPathImport.cpp" />
+    <ClCompile Include="TestWorldGenImportPublishesComplete.cpp" />
+    <ClCompile Include="TestWorldGenValidateFile.cpp" />
+    <ClCompile Include="TestWorldGenValidateHook.cpp" />
+    <ClCompile Include="TestTerrainParticipant.cpp" />
+    <ClCompile Include="TestWorldGenParticipantRegistration.cpp" />
+    <ClCompile Include="Weather\TestWeatherPackParticipant.cpp" />
+    <ClCompile Include="..\World\Weather\WeatherPackParticipant.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestBundleLoadRealTerrainWeather.cpp" />
+    <ClCompile Include="Draoi\TestCoWHydrologyShipped.cpp" />
+    <ClCompile Include="DebugSections\TestCowDebugSections.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\CowToolRefResolver.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\CowDebugSectionSet.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\ClockSection.cpp" />
+    <ClCompile Include="DebugSections\TestClockSection.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\WorldSection.cpp" />
+    <ClCompile Include="DebugSections\TestWorldSection.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\HealthSection.cpp" />
+    <ClCompile Include="DebugSections\TestHealthSection.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\WorldGenTimingContributor.cpp" />
+    <ClCompile Include="DebugSections\TestWorldGenTimingContributor.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\ViewerSection.cpp" />
+    <ClCompile Include="DebugSections\TestViewerSection.cpp" />
+    <ClCompile Include="DebugSections\TestCowDebugSectionOwners.cpp" />
+    <ClCompile Include="DebugSections\TestParamSources.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\ParamSourceRegistry.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedBundleAdapter.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCard.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCard.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleWorldGenBaker.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleStageWiring.cpp" />
+    <ClCompile Include="Weather\TestSimRunnerWeatherAdapterTables.cpp" />
+    <ClCompile Include="Weather\TestWeatherCheckRunData.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedDebugWiring.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestWorldBundleDescribe.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCardModel.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedSelectors.cpp" />
+    <ClCompile Include="DebugSections\TestStepBudget.cpp" />
+    <ClCompile Include="..\Debug\DebugSections\StepBudget.cpp" />
+    <ClCompile Include="Weather\TestWeatherFieldOffer.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherFieldOffer.cpp" />
+    <ClCompile Include="Weather\TestWeatherWindHexOverlay.cpp" />
+    <ClCompile Include="..\World\Weather\Debug\WeatherWindHexOverlay.cpp" />
+    <ClCompile Include="Weather\TestWeatherDetailsInView.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedStepMode.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedStepWeek.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedModeEquivalence.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCommands.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedInstrumentation.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherTestbedCardSection.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedCardSection.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedReentry.cpp" />
+    <ClCompile Include="Weather\TestWeatherTestbedEdges.cpp" />
+    <ClCompile Include="TestGameSpeedSimCommands.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldRecipes.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldBaker.cpp" />
+    <ClCompile Include="..\World\AssetBundle\TestWorldCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRecipes.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldBaker.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldCommands.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldRealGeneration.cpp" />
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherViewHost.cpp" />
+</ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
+      <Project>{3C862FC8-4FAD-5924-810F-E491F772F210}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">
+      <Project>{C3D4E5F6-A7B8-9012-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellLayers\DiaCellLayers.vcxproj">
+      <Project>{F0B823EA-731E-5CE5-AC88-4DF3B45C6977}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorld\DraoiHexWorld.vcxproj">
+      <Project>{6B1C3E52-9A47-4D8F-B2E0-5C7A1F3D9E84}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorldTerrain\DraoiHexWorldTerrain.vcxproj">
+      <Project>{7E2D4F63-AB58-4E90-C3F1-6D8B2A4E0F95}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorldView\DraoiHexWorldView.vcxproj">
+      <Project>{6CABDC84-CDE9-4364-AD64-D68B87253450}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
+      <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorldAssetBundle\DraoiHexWorldAssetBundle.vcxproj">
+      <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\HexWorld\DraoiHexWorldSimRunner\DraoiHexWorldSimRunner.vcxproj">
+      <Project>{386DF2B2-BB77-4910-B198-284F92E21866}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Draoi\DraoiGameSpeed\DraoiGameSpeed.vcxproj">
+      <Project>{9A3E5C74-BC69-4FA1-D402-7E9C3B5F1A06}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellHistory\DiaCellHistory.vcxproj">
+      <Project>{4C0FE742-1308-4AF7-B068-FC624891E7A6}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaDeferredStep\DiaDeferredStep.vcxproj">
+      <Project>{7D4C2E91-8B2A-4C5F-B8D3-F9E6C5A4B9D2}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaParallelExecutor\DiaParallelExecutor.vcxproj">
+      <Project>{128D9ECE-FA18-59D5-A396-FE51946E313A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting2D\DiaLighting2D.vcxproj">
+      <Project>{C5D6E7F8-A9B0-1234-CDEF-012345678903}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting3D\DiaLighting3D.vcxproj">
+      <Project>{E7F8A9B0-C1D2-3456-EF01-234567890A05}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCamera3D\DiaCamera3D.vcxproj">
+      <Project>{F8A9B0C1-D2E3-4567-F012-345678901B06}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScene2D\DiaScene2D.vcxproj">
+      <Project>{D6E7F8A9-B0C1-2345-DEF0-123456789004}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScene2DVisualDebugger\DiaScene2DVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567895}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaThreading\DiaThreading.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMailbox\DiaMailbox.vcxproj">
+      <Project>{C4D5E6F7-A8B9-0123-CDEF-456789ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMessageBus\DiaMessageBus.vcxproj">
+      <Project>{D5E6F7A8-B9C0-1234-DEF0-567890ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSimTime\DiaSimTime.vcxproj">
+      <Project>{6AF5866D-8687-4A93-915B-0B4B738F56CD}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaValueSchema\DiaValueSchema.vcxproj">
+      <Project>{21E6E786-B115-550E-A32A-88E43C7D77F9}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAICallout\DiaAICallout.vcxproj">
+      <Project>{F0A1B2C3-D4E5-6789-0F1A-2B3C4D5E6F78}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntity\DiaEntity.vcxproj">
+      <Project>{D9E0F1A2-B3C4-5678-9DEF-012345678903}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpatial\DiaEntitySpatial.vcxproj">
+      <Project>{E5F6A7B8-C9D0-1234-ABCD-567890EF0123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityVisualDebugger\DiaEntityVisualDebugger.vcxproj">
+      <Project>{B3C4D5E6-F7A8-9012-BCDE-F12345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry3D\DiaGeometry3D.vcxproj">
+      <Project>{B4C5D6E7-F8A9-0123-DEF0-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGraphics3D\DiaGraphics3D.vcxproj">
+      <Project>{C5D6E7F8-A9B0-1234-EF01-234567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetCatalogue\DiaAssetCatalogue.vcxproj">
+      <Project>{A8B9C0D1-E2F3-4567-8901-ABCDEF012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntime\DiaAssetRuntime.vcxproj">
+      <Project>{C9D0E1F2-A3B4-5678-9CDE-F01234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBgfx\DiaBgfx.vcxproj">
+      <Project>{a1b2c3d4-e5f6-7890-1234-abcdef012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetCatalogueEditor\DiaAssetCatalogueEditor.vcxproj">
+      <Project>{D1E2F3A4-B5C6-7890-DEFA-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityTemplateEditor\DiaBlueprintEditor.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-DEFA-BC1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSceneEditor\DiaSceneEditor.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-BCDE-F0123456789A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntimeInspector\DiaAssetRuntimeInspector.vcxproj">
+      <Project>{E2F3A4B5-C6D7-8901-EFAB-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityInspector\DiaEntityInspector.vcxproj">
+      <Project>{A3B4C5D6-E7F8-9012-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2D\DiaGeometry2D.vcxproj">
+      <Project>{A3C4D5E6-F7B8-9012-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPicking\DiaPicking.vcxproj">
+      <Project>{E1F2A3B4-C5D6-7890-1234-567890ABCDE1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2DPicking\DiaGeometry2DPicking.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-2345-678901BCDEF2}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRigidBody2D\DiaRigidBody2D.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CDEF-012345678902}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRigidBody2DVisualDebugger\DiaRigidBody2DVisualDebugger.vcxproj">
+      <Project>{A2B3C4D5-E6F7-8901-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMesh3DVisualDebugger\DiaMesh3DVisualDebugger.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF01-234567890ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting3DVisualDebugger\DiaLighting3DVisualDebugger.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-FA23-B4C5D6E78901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSoftBody2D\DiaSoftBody2D.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DEFC-112233445566}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSoftBody2DVisualDebugger\DiaSoftBody2DVisualDebugger.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRig2D\DiaRig2D.vcxproj">
+      <Project>{E4F5A6B7-C8D9-0123-ABCD-456789ABCDE0}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRig2DVisualDebugger\DiaRig2DVisualDebugger.vcxproj">
+      <Project>{F5A6B7C8-D9E0-1234-BCDE-56789ABCDEF1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaIK2D\DiaIK2D.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-FABC-445566778899}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaIK2DVisualDebugger\DiaIK2DVisualDebugger.vcxproj">
+      <Project>{C3D4E5F6-A7B8-9012-CDEF-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAnimation2D\DiaAnimation2D.vcxproj">
+      <Project>{A6B7C8D9-E0F1-2345-ABCD-678901234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAnimation2DVisualDebugger\DiaAnimation2DVisualDebugger.vcxproj">
+      <Project>{E5F6A7B8-C9D0-1234-EF01-345678901234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUtilityAIVisualDebugger\DiaUtilityAIVisualDebugger.vcxproj">
+      <Project>{F3A4B5C6-D7E8-9012-F034-567890123456}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStateMachineVisualDebugger\DiaStateMachineVisualDebugger.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CD12-EF3456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaHTNVisualDebugger\DiaHTNVisualDebugger.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8012-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMailboxVisualDebugger\DiaMailboxVisualDebugger.vcxproj">
+      <Project>{A3B4C5D6-E7F8-9012-A3B4-C5D6E7F89012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAICalloutVisualDebugger\DiaAICalloutVisualDebugger.vcxproj">
+      <Project>{01A2B3C4-D5E6-7890-A1B2-C3D4E5F06789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBlackboardVisualDebugger\DiaBlackboardVisualDebugger.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DE23-F04567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAIBudgetVisualDebugger\DiaAIBudgetVisualDebugger.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF34-567890123456}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRulesVisualDebugger\DiaRulesVisualDebugger.vcxproj">
+      <Project>{A4B6C8D0-E2F4-A6B8-C0D2-E4F6A8B0C2D4}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSteeringVisualDebugger\DiaSteeringVisualDebugger.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-F045-678901234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPathfindingVisualDebugger\DiaPathfindingVisualDebugger.vcxproj">
+      <Project>{E9F0A1B2-C3D4-5678-EFAB-901234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpatialVisualDebugger\DiaEntitySpatialVisualDebugger.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-ABCD-EF5678901234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScalarFieldVisualDebugger\DiaScalarFieldVisualDebugger.vcxproj">
+      <Project>{D8C7B6A5-F0E9-4321-DCBA-FE8765432109}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntimeVisualDebugger\DiaAssetRuntimeVisualDebugger.vcxproj">
+      <Project>{D3E4F5A6-B7C8-9012-DEFA-234567890ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaApplicationFlowEditor\DiaApplicationFlowEditor.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F01234567890}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaApplicationFlowInspector\DiaApplicationFlowInspector.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CDEF-012345678901}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGame\DiaGame.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF0123456789}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPipelineEditor\DiaPipelineEditor.vcxproj">
+      <Project>{C2D3E4F5-A6B7-8901-CDEF-012345678901}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEditor\DiaEditor.vcxproj">
+      <Project>{f1a2b3c4-d5e6-7890-abcd-ef1234567890}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaObservation\DiaObservation.vcxproj">
+      <Project>{7a8b9c0d-e1f2-3456-7890-abcdef012345}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStateMachine\DiaStateMachine.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EFAB-334455667788}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBlackboard\DiaBlackboard.vcxproj">
+      <Project>{186D9CD5-3D3E-46F1-9C35-67F6F11E829A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAIBudget\DiaAIBudget.vcxproj">
+      <Project>{C9D0E1F2-A3B4-5678-90AB-CDEF01234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCondition\DiaCondition.vcxproj">
+      <Project>{D4E5F6A7-B8C9-4012-DEFA-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRules\DiaRules.vcxproj">
+      <Project>{C7D8E9F0-A1B2-3456-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaObjective\DiaObjective.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-5678-901234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaTriggerScript\DiaTriggerScript.vcxproj">
+      <Project>{B6C7D8E9-F0A1-2345-6789-ABCDEF012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpawner\DiaEntitySpawner.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-ABCD-EF0123456789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUtilityAI\DiaUtilityAI.vcxproj">
+      <Project>{E2F3A4B5-C6D7-8901-EF23-456789012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBehaviourTree\DiaBehaviourTree.vcxproj">
+      <Project>{C0D1E2F3-A4B5-6789-C0D1-E2F3A4B56789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBehaviourTreeVisualDebugger\DiaBehaviourTreeVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-A1B2-C3D4E5F67890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaHTN\DiaHTN.vcxproj">
+      <Project>{F4B5C6D7-E8F9-0123-A456-789012345678}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaOrder\DiaOrder.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPathfinding\DiaPathfinding.vcxproj">
+      <Project>{B5C6D7E8-F9A0-1234-5678-9ABCDEF01234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaFlowField\DiaFlowField.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-5678-90ABCDEF1234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaFlowFieldVisualDebugger\DiaFlowFieldVisualDebugger.vcxproj">
+      <Project>{C2D3E4F5-A6B7-8901-CDEF-123456789AB0}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSteering\DiaSteering.vcxproj">
+      <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012350}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSensor\DiaSensor.vcxproj">
+      <Project>{F3A4B5C6-D7E8-9012-ABCD-EF0123456789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEconomy\DiaEconomy.vcxproj">
+      <Project>{6E2AFB11-772C-4552-B065-D50083E5787D}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAttribute\DiaAttribute.vcxproj">
+      <Project>{A1D14778-3B62-4B8F-9C2E-DA1147710001}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAttributeVisualDebugger\DiaAttributeVisualDebugger.vcxproj">
+      <Project>{85715DEF-8A27-4405-8FAE-D68D9435F47A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSerializer\DiaSerializer.vcxproj">
+      <Project>{B0C1D2E3-F4A5-6789-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSaveGame\DiaSaveGame.vcxproj">
+      <Project>{10CADE58-BBF3-4114-9D8B-5C8F71C56417}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaProtobuf\DiaProtobuf.vcxproj">
+      <Project>{87758331-BA9E-4055-B3F0-A62671738D42}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaDebugProtocol\DiaDebugProtocol.vcxproj">
+      <Project>{E9E22143-02A3-4D92-894D-079E8ABD8BCA}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaVisualDebugger\DiaVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2DVisualDebugger\DiaGeometry2DVisualDebugger.vcxproj">
+      <Project>{D4E5F6A7-B8C9-0123-DEF0-234567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaImGui\DiaImGui.vcxproj">
+      <Project>{F6A7B8C9-D0E1-2345-ABCD-567890ABCDE1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSDL\DiaSDL.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaWindow\DiaWindow.vcxproj">
+      <Project>{52178C86-628D-4FE4-AE55-D3485FAEC070}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUIUltralight\DiaUIUltralight.vcxproj">
+      <Project>{B7C3D812-4F91-4E2A-9B56-FA38E1D09C74}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAsset\DiaAsset.vcxproj">
+      <Project>{43AB4006-91F4-4250-8901-C2B667FDAB21}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAutomation\DiaAutomation.vcxproj">
+      <Project>{2A3B4C5D-6E7F-8091-A2B3-C4D5E6F70123}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStreams\DiaStreams.vcxproj">
+      <Project>{d4e5f6a7-b8c9-0123-def0-456789012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMesh3D\DiaMesh3D.vcxproj">
+      <Project>{F1E2D3C4-B5A6-7890-FEDC-BA9876543210}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBgfx3D\DiaBgfx3D.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DEF0-123456789ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
+      <Project>{7b4a5c2e-3f1d-4a8b-9c6e-12d5f8b3a7e1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- Python Test Scripts -->
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

@@ -1,0 +1,37 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_grain_params",
+  "entries": [
+    {
+      "key": "grain.strength",
+      "kind": "parameter",
+      "label": "grain.strength",
+      "description": "Strength of the grain; the offset is bounded by +/- strength / 2. 0 leaves the surface unchanged (the default).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "grain.cellsPerUv",
+      "kind": "parameter",
+      "label": "grain.cellsPerUv",
+      "description": "Grain cells per screen uv unit (higher is finer).",
+      "type": "float",
+      "min": 16.0,
+      "max": 4096.0,
+      "default": 512.0
+    },
+    {
+      "key": "grain.seed",
+      "kind": "parameter",
+      "label": "grain.seed",
+      "description": "Offsets the grain lattice. The same seed gives the same grain.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1000.0,
+      "default": 0.0
+    }
+  ]
+}

@@ -1,0 +1,213 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "cow.climate_cycles",
+  "entries": [
+    {
+      "key": "climate_cycles[].id",
+      "kind": "parameter",
+      "label": "Cycle id",
+      "description": "Unique cycle name (1-31 chars of a-z, 0-9, _); the stable key for saves, presets and commands.",
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    {
+      "key": "climate_cycles[].enabled",
+      "kind": "parameter",
+      "label": "Enabled",
+      "description": "The file's default; presets and commands override it at runtime. A preset climate block can enable, disable and pin cycles but has no start key; the start comes from module config climate.start or the default warm start.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "climate_cycles[].period_days",
+      "kind": "parameter",
+      "label": "Period (days)",
+      "description": "Cycle length in integer days. Author whole game years of 364 days (4 years = 1456).",
+      "type": "int",
+      "min": 7,
+      "max": 36400,
+      "required": true
+    },
+    {
+      "key": "climate_cycles[].phase_days",
+      "kind": "parameter",
+      "label": "Phase (days)",
+      "description": "Offset added to the day; 0 starts at the warm point. Must be below period_days (checked in code). Spin-up evaluates cycles frozen at day 0 (no calendar start when the world is announced), so this start phase is what spin-up sees.",
+      "type": "int",
+      "min": 0,
+      "max": 36399,
+      "default": 0
+    },
+    {
+      "key": "climate_cycles[].shape",
+      "kind": "parameter",
+      "label": "Shape",
+      "description": "SINE, or KEYFRAME (which needs the record-level keyframes array of {u, value} records); the keyframe rules are checked in code.",
+      "type": "enum",
+      "required": true,
+      "values": [
+        {
+          "id": "SINE",
+          "label": "SINE",
+          "description": "cos(2 pi u); peaks at the warm point."
+        },
+        {
+          "id": "KEYFRAME",
+          "label": "KEYFRAME",
+          "description": "Linear between the {u, value} records of the keyframes array, closed at u = 1."
+        }
+      ]
+    },
+    {
+      "key": "climate_cycles[].keyframes[].u",
+      "kind": "parameter",
+      "label": "Keyframe position",
+      "description": "Position u of one keyframe record in the cycle (KEYFRAME shape only); strictly increasing, first 0, last 1 (checked in code).",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].keyframes[].value",
+      "kind": "parameter",
+      "label": "Keyframe value",
+      "description": "Wave value of one keyframe record (KEYFRAME shape only), in [-1, 1].",
+      "type": "float",
+      "min": -1.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].amplitude.temperature",
+      "kind": "parameter",
+      "label": "Temperature amplitude",
+      "description": "Signed offset added to the seasonal baseline at wave = 1.",
+      "type": "float",
+      "min": -0.3,
+      "max": 0.3,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].amplitude.evaporation",
+      "kind": "parameter",
+      "label": "Evaporation amplitude",
+      "description": "Signed change to the ocean-evaporation multiplier at wave = 1.",
+      "type": "float",
+      "min": -0.9,
+      "max": 0.9,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].amplitude.wind_latitude_shift",
+      "kind": "parameter",
+      "label": "Wind latitude shift amplitude",
+      "description": "Signed shift of the prevailing-wind band edges in normalised latitude, positive = poleward.",
+      "type": "float",
+      "min": -0.25,
+      "max": 0.25,
+      "default": 0.0
+    },
+    {
+      "key": "climate_cycles[].pattern.type",
+      "kind": "parameter",
+      "label": "Pattern type",
+      "description": "Spatial weighting of the cycle; omitted = GLOBAL.",
+      "type": "enum",
+      "default": "GLOBAL",
+      "values": [
+        {
+          "id": "GLOBAL",
+          "label": "GLOBAL",
+          "description": "Weight 1 everywhere."
+        },
+        {
+          "id": "LATITUDE",
+          "label": "LATITUDE",
+          "description": "Weight blends weight_at_equator to weight_at_pole."
+        },
+        {
+          "id": "COAST_INLAND",
+          "label": "COAST_INLAND",
+          "description": "Weight blends coast to inland by distance from water."
+        },
+        {
+          "id": "REGIONS",
+          "label": "REGIONS",
+          "description": "weight on listed region ids, 0 elsewhere."
+        }
+      ]
+    },
+    {
+      "key": "climate_cycles[].pattern.weight_at_equator",
+      "kind": "parameter",
+      "label": "Weight at equator",
+      "description": "Pattern weight (provisional range).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "climate_cycles[].pattern.weight_at_pole",
+      "kind": "parameter",
+      "label": "Weight at pole",
+      "description": "Pattern weight (provisional range).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "climate_cycles[].pattern.coast",
+      "kind": "parameter",
+      "label": "Coast weight",
+      "description": "Pattern weight (provisional range).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "climate_cycles[].pattern.inland",
+      "kind": "parameter",
+      "label": "Inland weight",
+      "description": "Pattern weight (provisional range).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "climate_cycles[].pattern.weight",
+      "kind": "parameter",
+      "label": "Region weight",
+      "description": "Pattern weight (provisional range).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "climate_cycles[].pattern.ids[]",
+      "kind": "parameter",
+      "label": "Region id",
+      "description": "An S-1 region id (REGIONS pattern).",
+      "type": "int",
+      "min": 0,
+      "max": 65535,
+      "default": 0
+    },
+    {
+      "key": "climate_cycles[].pinned_phase_days",
+      "kind": "parameter",
+      "label": "Pinned phase (days)",
+      "description": "Optional. Freezes the cycle at one point (presets); replaces the day in the position formula.",
+      "type": "int",
+      "min": 0,
+      "max": 36400000
+    }
+  ]
+}

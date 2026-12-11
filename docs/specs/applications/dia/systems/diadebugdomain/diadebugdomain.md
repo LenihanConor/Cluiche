@@ -5,6 +5,8 @@
 
 **Gameplay Domains:** tools, core
 
+**Amended 2026-12-04 (audit, PD-015):** planned new feature, "Debug section registry and tool descriptors" (to be specced; placement user-approved 2026-12-04): a generic registry of shared panel sections (registered once by the host, cards declare `uses`, duplicate registration rejected and logged) and a per-system tool descriptor (layers, overlays, params with sidecar ranges, tagged commands, metrics, cell-detail rows) that the in-game card, Inspector and Editor all render. Contract: @docs/research/tool_tiers_hexworld_worldsim/audit.md.
+
 ## Purpose
 
 DiaDebugDomain is the redesigned visual debugging infrastructure for the Dia engine. It extends the existing `DebugLayerManager` — which already supports per-drawer priority, stage tags, a `DebugServer` broadcast seam, and a picking seam — by adding a structured group hierarchy above the drawer layer, replacing the flat 64-entry drawer cap, replacing the ImGui console with an Ultralight HTML panel, and establishing a formal module contract. The redesign is built around four deliverables:
@@ -59,7 +61,7 @@ DiaXxx (any system) ⊥ DiaXxxVisualDebugger  (zero dependency — SD-002)
 
 ### IDebugDomain
 
-Lives in `Dia/DiaDebugDraw/Domain/IDebugDomain.h`.
+Lives in `Dia/DiaVisualDebugger/Domain/IDebugDomain.h`.
 
 ```cpp
 namespace Dia::VisualDebugger {
@@ -149,7 +151,7 @@ All current and future visual debugger modules must satisfy these ACs.
 5. `GetDescription()` string is ≤80 characters
 
 **World-space draw rules:**
-6. World-space draw colours from `DebugColourPalette` only — no hardcoded `ColourRGBA` literals in `Draw()` implementations. Panel accent tints returned by `GetAccentColour()` use `DebugGroupAccents` named constants (defined in the group accent table below; published as `Dia/DiaDebugDraw/Domain/DebugGroupAccents.h`); these are named constants, not inline literals, and are exempt from the `DebugColourPalette`-only rule.
+6. World-space draw colours from `DebugColourPalette` only — no hardcoded `ColourRGBA` literals in `Draw()` implementations. Panel accent tints returned by `GetAccentColour()` use `DebugGroupAccents` named constants (defined in the group accent table below; published as `Dia/DiaVisualDebugger/Domain/DebugGroupAccents.h`); these are named constants, not inline literals, and are exempt from the `DebugColourPalette`-only rule.
 7. All world-space sizes, radii, and lengths multiplied by `IDebugContext::GetDebugScale()`. Verified by the scale-sensitivity test shape (AC-15); not statically checkable by `dia check`.
 8. No `ImGui::GetBackgroundDrawList()` or any other ImGui call in a visual debugger module
 
@@ -175,7 +177,7 @@ All current and future visual debugger modules must satisfy these ACs.
 
 **Domain group accents (reference):**
 
-These 8 values are published as `DebugGroupAccents` static constants in `Dia/DiaDebugDraw/Domain/DebugGroupAccents.h`. `GetAccentColour()` implementations return one of these — never an inline `ColourRGBA` literal.
+These 8 values are published as `DebugGroupAccents` static constants in `Dia/DiaVisualDebugger/Domain/DebugGroupAccents.h`. `GetAccentColour()` implementations return one of these — never an inline `ColourRGBA` literal.
 
 | Group | StringCRC key | Accent colour | `DebugGroupAccents` constant |
 |-------|---------------|---------------|------------------------------|
@@ -227,6 +229,7 @@ These 8 values are published as `DebugGroupAccents` static constants in `Dia/Dia
 | DiaXxxVisualDebugger Contract | Formal 16-AC checklist published in this spec. `dia check debugger-contract` validates module isolation (ACs 1–3), interface completeness (ACs 4–5), ImGui-free code (AC-8), JSON minimum structure (AC-10), command handler presence (ACs 11–12), and test file existence (ACs 13–14). Scale-awareness (AC-7) and palette compliance (AC-6) are verified by the mandatory test shapes (AC-15), not static analysis. | [debugger-contract.md](debugger-contract.md) | Draft |
 | Domain Migration | Migrate all 14 existing debuggers (Coord2D, Coord3D, AssetRuntime, RigidBody2D, SoftBody2D, Rig2D, IK2D, Animation2D, Mesh3D, Lighting3D, Scene2D, Geometry2D, Entity, UtilityAI) to implement `IDebugDomain`. RigidBody2D + Entity first as reference implementations. Each migration must: (a) preserve the drawer's current `stageTag` in `DebugLayerManager::Register`; (b) define the domain's extended `GetJSONState()` schema beyond the AC-10 minimum; (c) author the corresponding domain card HTML template section in `debug-panel.html`. | [domain-migration.md](domain-migration.md) | Draft |
 | Module Extraction | Extract `DiaEntitySpatialVisualDebugger` and `DiaScalarFieldVisualDebugger` from `Adaptors/` subdirectories into proper standalone module directories. Fixes module isolation violation. | [module-extraction.md](module-extraction.md) | Draft |
+| Debug section registry and tool descriptors (amended 2026-12-04, audit) | Shared sections plus per-system tool descriptors; CoW registers `world`, `clock`, `health`, `viewer`. | [debug-section-registry.md](debug-section-registry.md) | Done |
 | Console Retirement | Delete `DiaVisualDebuggerConsole` (ImGui). Remove `DrawImGui()` from `IVisualDebugger`. Occurs after all domains migrated and `DiaDebugPanel` verified. | [console-retirement.md](console-retirement.md) | Draft |
 
 ## Dependencies on Other Systems

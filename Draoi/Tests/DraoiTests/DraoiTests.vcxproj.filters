@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="CoW">
+      <UniqueIdentifier>{5ef0f0fe-fb6f-45d7-b05f-7456788a4e11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Draoi">
+      <UniqueIdentifier>{7d2b1c40-3a5e-4f68-9b21-6c8e0a4d5f17}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather">
+      <UniqueIdentifier>{5d6bfc59-edec-4a77-b311-f9180c3ca366}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceCatalogue">
+      <UniqueIdentifier>{e0754c91-7deb-4d4d-884e-12c26a91995c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceEval">
+      <UniqueIdentifier>{bdf4a227-2bec-45b3-8e12-8acd880267c0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceHandoff">
+      <UniqueIdentifier>{b1a08bdc-b761-40a7-b017-74f400898a41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Weather\TestWeatherInfluenceSave">
+      <UniqueIdentifier>{851d2d6d-002b-47c6-91b5-1aae3fa93abc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Hydrology">
+      <UniqueIdentifier>{9c682c86-6145-4029-ac77-fe80b700277a}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp" />
+    <ClCompile Include="TestGameSpeedController.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldHexGrid.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestGenerationReport.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestValidationTypes.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldCellFields.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestCellSelector.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestSelectorClauses.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherTypes.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWindDirection.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherInfluenceEval.cpp">
+      <Filter>Weather\TestWeatherInfluenceEval</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWeatherInfluenceSave.cpp">
+      <Filter>Weather\TestWeatherInfluenceSave</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherInfluenceHandoff.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestClimateCyclesWave.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestClimateCyclesStart.cpp">
+      <Filter>CoW</Filter>
+    </ClCompile>
+    <ClCompile Include="TestSmoothedWeather.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestInfluencePreview.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestInfluenceBookPreviewSource.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestNeutralDatasets.cpp" />
+    <ClCompile Include="DraoiTestAssetPaths.cpp" />
+    <ClCompile Include="TestBiomeRegistry.cpp" />
+    <ClCompile Include="TestBiomeRegistryData.cpp" />
+    <ClCompile Include="TestBiomeRegistryLoad.cpp" />
+    <ClCompile Include="TestFieldContributions.cpp" />
+    <ClCompile Include="TestHexWorldSaveCodec.cpp" />
+    <ClCompile Include="TestInfluencePreviewUpdate.cpp" />
+    <ClCompile Include="TestTerrainTypes.cpp" />
+    <ClCompile Include="TestWeatherDeterminism.cpp" />
+    <ClCompile Include="TestWeatherEdges.cpp" />
+    <ClCompile Include="TestWeatherForcing.cpp" />
+    <ClCompile Include="TestWeatherGoldens.cpp" />
+    <ClCompile Include="TestWeatherInfluenceDeterminism.cpp" />
+    <ClCompile Include="TestWeatherInitialise.cpp" />
+    <ClCompile Include="TestWeatherIntegration.cpp" />
+    <ClCompile Include="TestWeatherLapse.cpp" />
+    <ClCompile Include="TestWeatherLifecycle.cpp" />
+    <ClCompile Include="TestWeatherOrographic.cpp" />
+    <ClCompile Include="TestWeatherPasses.cpp" />
+    <ClCompile Include="TestWeatherPerf.cpp" />
+    <ClCompile Include="TestWeatherPrecipMelt.cpp" />
+    <ClCompile Include="TestWeatherPreset.cpp" />
+    <ClCompile Include="TestWeatherPresetApply.cpp" />
+    <ClCompile Include="TestWeatherRegression.cpp" />
+    <ClCompile Include="TestWeatherTransport.cpp" />
+    <ClCompile Include="Weather\TestWeatherSidecar.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
+    </ClCompile>
+    <ClCompile Include="TestBiomeRegistryEdge.cpp" />
+    <ClCompile Include="TestNavigationQuery.cpp" />
+    <ClCompile Include="TestReachabilityValidator.cpp" />
+    <ClCompile Include="TestRegionsAndSitesTypes.cpp" />
+    <ClCompile Include="TestSiteRules.cpp" />
+    <ClCompile Include="TestStratumTable.cpp" />
+    <ClCompile Include="TestTerrainTestHost.cpp" />
+    <ClCompile Include="TestWeatherInfluenceBook.cpp" />
+    <ClCompile Include="TestSimRunnerPackage.cpp" />
+    <ClCompile Include="TestSimRunnerKitTypes.cpp" />
+    <ClCompile Include="TestSimRunnerKitChecks.cpp" />
+    <ClCompile Include="TestSimRunnerAtomicWrite.cpp" />
+    <ClCompile Include="TestSimRunnerBaseline.cpp" />
+    <ClCompile Include="TestSimRunnerEdgeCases.cpp" />
+    <ClCompile Include="TestSimRunnerReport.cpp" />
+    <ClCompile Include="TestParticipantRegistry.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestFakeParticipant.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
+    <ClCompile Include="TestWorldContentHash.cpp" />
+    <ClCompile Include="TestBundleResolver.cpp" />
+    <ClCompile Include="TestCheckBundle.cpp" />
+    <ClCompile Include="TestBundleHandOut.cpp" />
+    <ClCompile Include="TestBundleEdgeCases.cpp" />
+    <ClCompile Include="TestParticipantContract.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyTypes.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyParameters.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyInitialise.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyFields.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyPhaseSeed.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyBasinKind.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyFieldContribution.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySidecarLoad.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySidecarFailures.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySidecarPacks.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyBinding.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyEdges.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="TestSimRunnerRunPlan.cpp" />
+    <ClCompile Include="TestSimRunnerRecordingTrace.cpp" />
+    <ClCompile Include="TestSimRunnerVerdictRule.cpp" />
+    <ClCompile Include="TestSimRunnerPerformance.cpp" />
+    <ClCompile Include="TestSimRunnerRunner.cpp" />
+    <ClCompile Include="TestSimRunnerTraceExport.cpp" />
+    <ClCompile Include="TestSimRunnerRunnerEdge.cpp" />
+    <ClCompile Include="TestSimRunnerWeatherSetup.cpp" />
+    <ClCompile Include="TestSimRunnerWeatherAdapter.cpp" />
+    <ClCompile Include="TestSimRunnerSlowVerdict.cpp" />
+    <ClCompile Include="TestSimRunnerRunData.cpp" />
+    <ClCompile Include="TestFakeHexWorldSeams.cpp" />
+    <ClCompile Include="TestHexWorldViewConfig.cpp" />
+    <ClCompile Include="TestWorldCameraController.cpp" />
+    <ClCompile Include="TestHexWorldView.cpp" />
+    <ClCompile Include="TestTerrainFieldOffer.cpp" />
+    <ClCompile Include="TestTerrainOverlay.cpp" />
+    <ClCompile Include="TestSimRunnerBakePrechecks.cpp" />
+    <ClCompile Include="TestSimRunnerBakeWindPrechecks.cpp" />
+    <ClCompile Include="TestSimRunnerBakeRecipe.cpp" />
+  </ItemGroup>
+</Project>

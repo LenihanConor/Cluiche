@@ -1,0 +1,111 @@
+{
+    "version": 3,
+    "streams": [
+        { "id": "CellHistoryRecorderService", "kind": "ServiceStream", "payload_type": "CellHistoryRecorder", "from": "SimPU" }
+    ],
+    "processing_units": [
+        {
+            "instance_id": "SimPU",
+            "frequency_hz": 30,
+            "dedicated_thread": true,
+            "modules": [
+                {
+                    "instance_id": "CellHistoryModule",
+                    "type_id": "CellHistoryModule",
+                    "stages": [
+                        "WeatherTestbed"
+                    ],
+                    "dependencies": [
+                        "SimQueryHostModule"
+                    ],
+                    "config": {
+                        "history": { "bands": ["Week"], "track": ["weather.precipitation", "weather.temperature", "weather.water_to_ground"], "cellBudgetMB": 16 }
+                    },
+                    "channels": [
+                        { "id": "CellHistoryRecorderService", "role": "provides" },
+                        { "id": "CellLayerRegistryService", "role": "consumes" },
+                        { "id": "ValueSchemaService", "role": "consumes" }
+                    ]
+                },
+                {
+                    "instance_id": "WorldStepModule",
+                    "type_id": "WorldStepModule",
+                    "stages": [
+                        "WeatherTestbed"
+                    ],
+                    "dependencies": [
+                        "MessageBusHostModule",
+                        "SimQueryHostModule",
+                        "DeferredStepModule"
+                    ],
+                    "config": {
+                        "order": [
+                            "weather"
+                        ],
+                        "apply_after_steps": 7,
+                        "deferred": false
+                    },
+                    "channels": []
+                },
+                {
+                    "instance_id": "WeatherModule",
+                    "type_id": "WeatherModule",
+                    "stages": [
+                        "WeatherTestbed"
+                    ],
+                    "dependencies": [
+                        "MessageBusHostModule",
+                        "WorldStepModule",
+                        "WorldGenerationModule",
+                        "SimQueryHostModule"
+                    ],
+                    "requires_tick_after": [
+                        "WorldStepModule"
+                    ],
+                    "config": {
+                        "sidecar": "json.weather_parameters_schema",
+                        "spinup_weeks": 52,
+                        "history": { "bands": ["Week"], "track": ["weather.precipitation", "weather.temperature", "weather.water_to_ground"], "cellBudgetMB": 16 },
+                        "climate": {
+                            "file": "json.climate_cycles",
+                            "start": "warm"
+                        }
+                    },
+                    "channels": [
+                        {
+                            "id": "JobSystemService",
+                            "role": "consumes"
+                        },
+                        {
+                            "id": "CellLayerRegistryService",
+                            "role": "consumes"
+                        }
+                    ]
+                },
+                {
+                    "instance_id": "WeatherTestbedModule",
+                    "type_id": "WeatherTestbedModule",
+                    "stages": [
+                        "WeatherTestbed"
+                    ],
+                    "config": { "world_bundle": "coast_range" },
+                    "dependencies": [
+                        "WeatherModule",
+                        "HexWorldAssetBundleModule",
+                        "CellHistoryModule",
+                        "DomainStateRelayModule",
+                        "VisualDebuggerModule",
+                        "InputStreamModule",
+                        "Camera2DModule",
+                        "CellLayersModule"
+                    ],
+                    "channels": [
+                        { "id": "KernelCellFieldRegistry", "role": "consumes" },
+                        { "id": "ValueSchemaService", "role": "consumes" },
+                        { "id": "CellLayerRegistryService", "role": "consumes" }
+                    ]
+                }
+            ]
+        }
+    ]
+}

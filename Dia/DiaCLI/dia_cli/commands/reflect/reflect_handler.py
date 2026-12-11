@@ -57,7 +57,6 @@ def handle_reflect(
         result = subprocess.run(
             [str(binary_path), "--dump-schema"],
             capture_output=True,
-            text=True,
             cwd=str(binary_dir),
         )
     except OSError as e:
@@ -67,7 +66,7 @@ def handle_reflect(
     if result.returncode != 0:
         click.echo(
             f"ERROR: binary exited with code {result.returncode}.\n"
-            f"  stderr: {result.stderr.strip()}",
+            f"  stderr: {result.stderr.decode('utf-8', errors='replace').strip()}",
             err=True,
         )
         return 1
@@ -76,11 +75,11 @@ def handle_reflect(
         click.echo("ERROR: binary produced no output on stdout.", err=True)
         return 1
 
-    # 4. Parse and validate JSON
+    # 4. Parse and validate JSON (stdout is UTF-8 bytes; never the locale code page)
     try:
-        new_schema: dict[str, Any] = json.loads(result.stdout)
-    except json.JSONDecodeError as e:
-        click.echo(f"ERROR: binary output is not valid JSON: {e}", err=True)
+        new_schema: dict[str, Any] = parse_schema_output(result.stdout)
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        click.echo(f"ERROR: binary output is not valid UTF-8 JSON: {e}", err=True)
         return 1
 
     required_keys = {"components", "modules", "processing_units"}
@@ -107,12 +106,25 @@ def handle_reflect(
 
     # 7. Write file
     assets_dir.mkdir(parents=True, exist_ok=True)
-    schema_path.write_text(
-        json.dumps(new_schema, indent=2),
-        encoding="utf-8",
-    )
+    schema_path.write_bytes(serialize_schema(new_schema))
     click.echo(f"Schema written: {schema_path} (v{version['major']}.{version['minor']})")
     return 0
+
+
+# ---------------------------------------------------------------------------
+# Encoding helpers
+# ---------------------------------------------------------------------------
+
+def parse_schema_output(raw: bytes) -> dict[str, Any]:
+    """Parse the binary's --dump-schema stdout. The binary writes UTF-8; decoding it
+    with the locale code page (cp1252 on Windows) turns an em dash into mojibake."""
+    return json.loads(raw.decode("utf-8-sig"))
+
+
+def serialize_schema(schema: dict[str, Any]) -> bytes:
+    """Deterministic, platform-independent bytes: 2-space indent, ASCII-escaped
+    (a backslash-u2014 escape for an em dash), LF newlines, no trailing newline, key order kept."""
+    return json.dumps(schema, indent=2, ensure_ascii=True).encode("ascii")
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +179,11 @@ def _extract_fields_per_type(schema: dict[str, Any]) -> dict[str, frozenset[str]
     return result
 
 
+def _content_without_version(schema: dict[str, Any]) -> dict[str, Any]:
+    """The whole schema minus its `version` stamp, for full-content comparison."""
+    return {k: v for k, v in schema.items() if k != "version"}
+
+
 def _compute_version(
     schema_path: Path,
     new_schema: dict[str, Any],
@@ -180,6 +197,7 @@ def _compute_version(
       - No change detected        → return None (caller skips write)
       - Any type removed          → warn; if --breaking: major += 1, minor = 0
       - Types/fields added        → minor += 1
+      - Any other content change  → minor += 1 (defaults, labels, units, ...)
       - --breaking without removal→ major += 1, minor = 0
     """
     if not schema_path.exists():
@@ -225,9 +243,13 @@ def _compute_version(
         for t in prev_ids & new_ids
     )
 
+    # Any other content difference (field label/unit/min/max/default,
+    # default_values, allowed_pus, ...) is a non-breaking change.
+    content_changed = _content_without_version(prev_schema) != _content_without_version(new_schema)
+
     # Determine change category
     has_removals = bool(removed_ids) or fields_removed
-    has_additions = bool(added_ids) or fields_added or desc_changed
+    has_additions = bool(added_ids) or fields_added or desc_changed or content_changed
     no_change = not has_removals and not has_additions and not is_breaking
 
     if no_change:

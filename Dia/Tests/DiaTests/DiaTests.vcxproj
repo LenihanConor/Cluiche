@@ -1,0 +1,1649 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug-Asan|x64">
+      <Configuration>Debug-Asan</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug-Ubsan|x64">
+      <Configuration>Debug-Ubsan</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{A1B2C3D4-5678-9ABC-DEF0-123456789ABC}</ProjectGuid>
+    <RootNamespace>DiaTests</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <!-- Debug Win32 Configuration -->
+  <!-- Release Win32 Configuration -->
+  <!-- Debug x64 Configuration -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-Asan|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>ClangCL</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <!-- Release x64 Configuration -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\</OutDir>
+  </PropertyGroup>
+  <!-- Debug Win32 Output Directories -->
+  <!-- Release Win32 Output Directories -->
+  <!-- Debug x64 Output Directories -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <LinkIncremental>true</LinkIncremental>
+    <TargetName>DiaTests</TargetName>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <!-- Release x64 Output Directories -->
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <LinkIncremental>false</LinkIncremental>
+    <TargetName>DiaTests</TargetName>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <!-- Debug Win32 Compiler Settings -->
+  <!-- Release Win32 Compiler Settings -->
+  <!-- Debug x64 Compiler Settings -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64' Or '$(Configuration)|$(Platform)'=='Debug-Asan|x64' Or '$(Configuration)|$(Platform)'=='Debug-Ubsan|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(RepoRoot)Dia\Tests\GoogleTestsMain;$(ProjectDir)../../../Dia/;$(ProjectDir)../../../External/googletest/googletest/include/;$(ProjectDir)../../../External/jsoncpp-master/include/;$(ProjectDir)../../../External/pybind11/include/;$(ProjectDir)../../../External/Python311/include/;$(ProjectDir)../../../External/websocketpp;$(ProjectDir)../../../External/asio/asio/include;$(ProjectDir)../../../External/protobuf/Current-x64/include;$(ProjectDir)../../../External/imgui/;$(ProjectDir)../../../External/SDL3/include;$(ProjectDir)../../../External/bgfx/include/;$(ProjectDir)../../../External/bx/include/;$(ProjectDir)../../../External/bimg/include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>DEBUG;WIN64;_CONSOLE;DIA_DEBUG;ASIO_STANDALONE;_WEBSOCKETPP_CPP11_STL_;_WEBSOCKETPP_CPP11_THREAD_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <DisableSpecificWarnings>4267;4244;4127</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(LibOutDir)GoogleTestsMain.lib;$(LibOutDir)DiaMesh3D.lib;$(LibOutDir)DiaMesh3DVisualDebugger.lib;$(LibOutDir)DiaBgfx3D.lib;$(LibOutDir)DiaToonShading.lib;$(LibOutDir)DiaCellFieldBake.lib;$(LibOutDir)DiaCamera2D.lib;$(LibOutDir)DiaCamera3D.lib;$(LibOutDir)DiaLighting3DVisualDebugger.lib;$(LibOutDir)DiaLighting3D.lib;$(LibOutDir)DiaLighting2D.lib;$(LibOutDir)DiaScene2D.lib;$(LibOutDir)DiaScene2DVisualDebugger.lib;$(LibOutDir)DiaCaptureTest.lib;$(LibOutDir)DiaCellLayers.lib;$(LibOutDir)DiaCellHistory.lib;$(LibOutDir)DiaDeferredStep.lib;$(LibOutDir)DiaParallelExecutor.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaMaths.lib;$(LibOutDir)DiaAssetCatalogue.lib;$(LibOutDir)DiaAssetRuntime.lib;$(LibOutDir)DiaAssetRuntimeVisualDebugger.lib;$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaGeometry2D.lib;$(LibOutDir)DiaGeometry2DVisualDebugger.lib;$(LibOutDir)DiaGeometry3D.lib;$(LibOutDir)DiaRigidBody2D.lib;$(LibOutDir)DiaRigidBody2DVisualDebugger.lib;$(LibOutDir)DiaSoftBody2D.lib;$(LibOutDir)DiaSoftBody2DVisualDebugger.lib;$(LibOutDir)DiaRig2D.lib;$(LibOutDir)DiaRig2DVisualDebugger.lib;$(LibOutDir)DiaIK2D.lib;$(LibOutDir)DiaIK2DVisualDebugger.lib;$(LibOutDir)DiaAnimation2D.lib;$(LibOutDir)DiaAnimation2DVisualDebugger.lib;$(LibOutDir)DiaGraphics.lib;$(LibOutDir)DiaGraphics3D.lib;$(LibOutDir)DiaInput.lib;$(LibOutDir)DiaPython.lib;$(LibOutDir)DiaAPI.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaStreams.lib;$(LibOutDir)DiaDebugServer.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaMailbox.lib;$(LibOutDir)DiaMessageBus.lib;$(LibOutDir)DiaAICallout.lib;$(LibOutDir)DiaPicking.lib;$(LibOutDir)DiaGeometry2DPicking.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaEntitySpatial.lib;$(LibOutDir)DiaStateMachine.lib;$(LibOutDir)DiaOrder.lib;$(LibOutDir)DiaPathfinding.lib;$(LibOutDir)DiaFlowField.lib;$(LibOutDir)DiaSteering.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaAIBudget.lib;$(LibOutDir)DiaCondition.lib;$(LibOutDir)DiaRules.lib;$(LibOutDir)DiaObjective.lib;$(LibOutDir)DiaTriggerScript.lib;$(LibOutDir)DiaEntitySpawner.lib;$(LibOutDir)DiaUtilityAI.lib;$(LibOutDir)DiaStateMachineVisualDebugger.lib;$(LibOutDir)DiaHTNVisualDebugger.lib;$(LibOutDir)DiaBehaviourTree.lib;$(LibOutDir)DiaBehaviourTreeVisualDebugger.lib;$(LibOutDir)DiaMailboxVisualDebugger.lib;$(LibOutDir)DiaAICalloutVisualDebugger.lib;$(LibOutDir)DiaBlackboardVisualDebugger.lib;$(LibOutDir)DiaAIBudgetVisualDebugger.lib;$(LibOutDir)DiaUtilityAIVisualDebugger.lib;$(LibOutDir)DiaRulesVisualDebugger.lib;$(LibOutDir)DiaSteeringVisualDebugger.lib;$(LibOutDir)DiaPathfindingVisualDebugger.lib;$(LibOutDir)DiaEntitySpatialVisualDebugger.lib;$(LibOutDir)DiaScalarFieldVisualDebugger.lib;$(LibOutDir)DiaSensor.lib;$(LibOutDir)DiaEconomy.lib;$(LibOutDir)DiaAttribute.lib;$(LibOutDir)DiaAttributeVisualDebugger.lib;$(LibOutDir)DiaSerializer.lib;$(LibOutDir)DiaSaveGame.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaVisualDebugger.lib;$(LibOutDir)DiaImGui.lib;$(LibOutDir)DiaBgfx.lib;$(LibOutDir)DiaValueSchema.lib;$(LibOutDir)DiaUIUltralight.lib;$(LibOutDir)DiaAsset.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaSDL.lib;SDL3-static.lib;setupapi.lib;winmm.lib;imm32.lib;version.lib;bgfx.lib;bimgDebug.lib;bxDebug.lib;$(ProjectDir)../../../External/Python311/libs/python311.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)../../../External/googletest/lib/x64/Debug/;$(ProjectDir)../../../External/bgfx/lib/Debug/;$(ProjectDir)../../../External/SDL3/lib/Debug/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <StackReserveSize>8388608</StackReserveSize>
+    </Link>
+    <PostBuildEvent>
+      <Command>cd "$(RepoRoot)Dia\DiaCLI" &amp;&amp; ".venv\Scripts\python.exe" -m dia_cli pipeline deploy googletest --config $(Configuration) --out-dir "$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <!-- Release x64 Compiler Settings -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(RepoRoot)Dia\Tests\GoogleTestsMain;$(ProjectDir)../../../Dia/;$(ProjectDir)../../../External/googletest/googletest/include/;$(ProjectDir)../../../External/jsoncpp-master/include/;$(ProjectDir)../../../External/pybind11/include/;$(ProjectDir)../../../External/Python311/include/;$(ProjectDir)../../../External/websocketpp;$(ProjectDir)../../../External/asio/asio/include;$(ProjectDir)../../../External/protobuf/Current-x64/include;$(ProjectDir)../../../External/SDL3/include;$(ProjectDir)../../../External/bgfx/include/;$(ProjectDir)../../../External/bx/include/;$(ProjectDir)../../../External/bimg/include/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NDEBUG;WIN64;_CONSOLE;ASIO_STANDALONE;_WEBSOCKETPP_CPP11_STL_;_WEBSOCKETPP_CPP11_THREAD_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <RuntimeTypeInfo>true</RuntimeTypeInfo>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <DisableSpecificWarnings>4267;4244;4127</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(LibOutDir)GoogleTestsMain.lib;$(LibOutDir)DiaMesh3D.lib;$(LibOutDir)DiaMesh3DVisualDebugger.lib;$(LibOutDir)DiaBgfx3D.lib;$(LibOutDir)DiaToonShading.lib;$(LibOutDir)DiaCellFieldBake.lib;$(LibOutDir)DiaCamera2D.lib;$(LibOutDir)DiaCamera3D.lib;$(LibOutDir)DiaLighting3DVisualDebugger.lib;$(LibOutDir)DiaLighting3D.lib;$(LibOutDir)DiaLighting2D.lib;$(LibOutDir)DiaScene2D.lib;$(LibOutDir)DiaScene2DVisualDebugger.lib;$(LibOutDir)DiaCaptureTest.lib;$(LibOutDir)DiaCellLayers.lib;$(LibOutDir)DiaCellHistory.lib;$(LibOutDir)DiaDeferredStep.lib;$(LibOutDir)DiaParallelExecutor.lib;$(LibOutDir)DiaCore.lib;$(LibOutDir)DiaMaths.lib;$(LibOutDir)DiaAssetCatalogue.lib;$(LibOutDir)DiaAssetRuntime.lib;$(LibOutDir)DiaAssetRuntimeVisualDebugger.lib;$(LibOutDir)DiaAssetCatalogueEditor.lib;$(LibOutDir)DiaEntityTemplateEditor.lib;$(LibOutDir)DiaSceneEditor.lib;$(LibOutDir)DiaAssetRuntimeInspector.lib;$(LibOutDir)DiaGeometry2D.lib;$(LibOutDir)DiaGeometry2DVisualDebugger.lib;$(LibOutDir)DiaGeometry3D.lib;$(LibOutDir)DiaRigidBody2D.lib;$(LibOutDir)DiaRigidBody2DVisualDebugger.lib;$(LibOutDir)DiaSoftBody2D.lib;$(LibOutDir)DiaSoftBody2DVisualDebugger.lib;$(LibOutDir)DiaRig2D.lib;$(LibOutDir)DiaRig2DVisualDebugger.lib;$(LibOutDir)DiaIK2D.lib;$(LibOutDir)DiaIK2DVisualDebugger.lib;$(LibOutDir)DiaAnimation2D.lib;$(LibOutDir)DiaAnimation2DVisualDebugger.lib;$(LibOutDir)DiaGraphics.lib;$(LibOutDir)DiaGraphics3D.lib;$(LibOutDir)DiaInput.lib;$(LibOutDir)DiaPython.lib;$(LibOutDir)DiaAPI.lib;$(LibOutDir)DiaUI.lib;$(LibOutDir)DiaWebSocket.lib;$(LibOutDir)DiaApplicationFlow.lib;$(LibOutDir)DiaStreams.lib;$(LibOutDir)DiaDebugServer.lib;$(LibOutDir)DiaEditor.lib;$(LibOutDir)DiaObservation.lib;$(LibOutDir)DiaMailbox.lib;$(LibOutDir)DiaMessageBus.lib;$(LibOutDir)DiaAICallout.lib;$(LibOutDir)DiaPicking.lib;$(LibOutDir)DiaGeometry2DPicking.lib;$(LibOutDir)DiaEntity.lib;$(LibOutDir)DiaEntitySpatial.lib;$(LibOutDir)DiaStateMachine.lib;$(LibOutDir)DiaOrder.lib;$(LibOutDir)DiaPathfinding.lib;$(LibOutDir)DiaFlowField.lib;$(LibOutDir)DiaSteering.lib;$(LibOutDir)DiaBlackboard.lib;$(LibOutDir)DiaAIBudget.lib;$(LibOutDir)DiaCondition.lib;$(LibOutDir)DiaRules.lib;$(LibOutDir)DiaObjective.lib;$(LibOutDir)DiaTriggerScript.lib;$(LibOutDir)DiaEntitySpawner.lib;$(LibOutDir)DiaUtilityAI.lib;$(LibOutDir)DiaStateMachineVisualDebugger.lib;$(LibOutDir)DiaHTNVisualDebugger.lib;$(LibOutDir)DiaBehaviourTree.lib;$(LibOutDir)DiaBehaviourTreeVisualDebugger.lib;$(LibOutDir)DiaMailboxVisualDebugger.lib;$(LibOutDir)DiaAICalloutVisualDebugger.lib;$(LibOutDir)DiaBlackboardVisualDebugger.lib;$(LibOutDir)DiaAIBudgetVisualDebugger.lib;$(LibOutDir)DiaUtilityAIVisualDebugger.lib;$(LibOutDir)DiaRulesVisualDebugger.lib;$(LibOutDir)DiaSteeringVisualDebugger.lib;$(LibOutDir)DiaPathfindingVisualDebugger.lib;$(LibOutDir)DiaEntitySpatialVisualDebugger.lib;$(LibOutDir)DiaScalarFieldVisualDebugger.lib;$(LibOutDir)DiaSensor.lib;$(LibOutDir)DiaEconomy.lib;$(LibOutDir)DiaAttribute.lib;$(LibOutDir)DiaAttributeVisualDebugger.lib;$(LibOutDir)DiaSerializer.lib;$(LibOutDir)DiaSaveGame.lib;$(LibOutDir)DiaApplicationFlowEditor.lib;$(LibOutDir)DiaApplicationFlowInspector.lib;$(LibOutDir)DiaVisualDebugger.lib;$(LibOutDir)DiaImGui.lib;$(LibOutDir)DiaBgfx.lib;$(LibOutDir)DiaValueSchema.lib;$(LibOutDir)DiaUIUltralight.lib;$(LibOutDir)DiaAsset.lib;$(LibOutDir)DiaWindow.lib;$(LibOutDir)DiaSDL.lib;SDL3-static.lib;setupapi.lib;winmm.lib;imm32.lib;version.lib;bgfx.lib;bimgRelease.lib;bxRelease.lib;$(ProjectDir)../../../External/Python311/libs/python311.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)../../../External/googletest/lib/x64/Release/;$(ProjectDir)../../../External/bgfx/lib/Release/;$(ProjectDir)../../../External/SDL3/lib/Release/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <StackReserveSize>8388608</StackReserveSize>
+    </Link>
+    <PostBuildEvent>
+      <Command>cd "$(RepoRoot)Dia\DiaCLI" &amp;&amp; ".venv\Scripts\python.exe" -m dia_cli pipeline deploy googletest --config $(Configuration) --out-dir "$(BinRoot)$(MSBuildProjectName)\$(Configuration)\$(Platform)\"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <!-- PCH settings: Debug|x64 only (not Asan/Ubsan) -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- PCH settings: Release|x64 -->
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- Header Files -->
+  <ItemGroup>
+    <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h" />
+    <ClInclude Include="DiaGraphics\HexTopologyToCellGridDesc.h" />
+    <ClInclude Include="DiaPathfinding\GridSearchAllocCounter.h" />
+    <ClInclude Include="DiaCellHistory\SnapshotSideRig.h" />
+  </ItemGroup>
+  <!-- Source Files -->
+  <ItemGroup>
+    <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\..\..\Dia\DiaEntity\Testing\TestDescribedComponent.cpp">
+      <ObjectFileName>$(IntDir)DiaEntityTesting_%(Filename).obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Core\Architecture\TestSingleton.cpp" />
+    <ClCompile Include="Core\Architecture\TestObserver.cpp" />
+    <ClCompile Include="Core\Containers\TestArray.cpp" />
+    <ClCompile Include="Core\Containers\TestArrayC.cpp" />
+    <ClCompile Include="Core\Containers\TestDynamicArray.cpp" />
+    <ClCompile Include="Core\Containers\TestDynamicArrayC.cpp" />
+    <ClCompile Include="Core\Containers\TestBitArray.cpp" />
+    <ClCompile Include="Core\Containers\TestStringWriter.cpp" />
+    <ClCompile Include="Core\Containers\TestString.cpp" />
+    <ClCompile Include="Core\Containers\TestCircularBuffer.cpp" />
+    <ClCompile Include="Core\Containers\TestArrayIterators.cpp" />
+    <ClCompile Include="Core\Containers\TestLinkListC.cpp" />
+
+    <ClCompile Include="Core\Containers\TestHashTable.cpp" />
+    <ClCompile Include="Core\Containers\TestGraph.cpp" />
+    <ClCompile Include="Core\Containers\TestDirectedGraph.cpp" />
+    <ClCompile Include="Core\Containers\TestHandlePool.cpp" />
+    <ClCompile Include="Core\Containers\TestContainerStress.cpp" />
+    <ClCompile Include="Core\Containers\TestContainerInvariants.cpp" />
+    <ClCompile Include="Core\Events\TestDelegate.cpp" />
+    <ClCompile Include="Core\Memory\TestSmartPointers.cpp" />
+    <ClCompile Include="Core\Memory\TestAllocator.cpp" />
+    <ClCompile Include="Core\FilePath\TestFilePath.cpp" />
+    <ClCompile Include="Core\Time\TestTimer.cpp" />
+    <ClCompile Include="Core\Time\TestTimeAbsolute.cpp" />
+    <ClCompile Include="Core\Time\TestTimeRelative.cpp" />
+    <ClCompile Include="Core\Time\TestTimeServer.cpp" />
+    <ClCompile Include="Core\Time\TestTimerExpiry.cpp" />
+    <ClCompile Include="Core\Time\TestTimerSystem.cpp" />
+    <ClCompile Include="Core\CRC\TestCRC.cpp" />
+    <ClCompile Include="Core\Reflect\TestArchive.cpp" />
+    <ClCompile Include="Core\Reflect\TestMacroDSL.cpp" />
+    <ClCompile Include="Core\Reflect\TestJsonArchive.cpp" />
+    <ClCompile Include="Core\Reflect\TestBinaryArchive.cpp" />
+    <ClCompile Include="Core\Reflect\TestContainerSpecializations.cpp" />
+    <ClCompile Include="Core\Reflect\TestPolymorphicRegistry.cpp" />
+    <ClCompile Include="Core\Reflect\TestFieldAttributes.cpp" />
+    <ClCompile Include="Core\Reflect\TestDiaMathsSerializers.cpp" />
+    <ClCompile Include="Core\Reflect\TestDiaMathsSerializers2.cpp" />
+    <ClCompile Include="Core\Reflect\TestDiaCoreSerializers.cpp" />
+    <ClCompile Include="Core\Type\TestEnum.cpp" />
+    <ClCompile Include="Core\Type\TestMetaLogic.cpp" />
+    <ClCompile Include="Core\Threading\TestMutex.cpp" />
+    <ClCompile Include="Core\Threading\TestAtomic.cpp" />
+    <ClCompile Include="Core\Threading\TestThreadPool.cpp" />
+    <ClCompile Include="Core\Threading\TestJobSystem.cpp" />
+    <ClCompile Include="Maths\TestAngle.cpp" />
+    <ClCompile Include="Maths\TestVector3D.cpp" />
+    <ClCompile Include="Maths\TestVector4D.cpp" />
+    <ClCompile Include="Maths\TestMatrix33.cpp" />
+    <ClCompile Include="Maths\TestMatrix44.cpp" />
+    <ClCompile Include="Maths\TestMatrix34.cpp" />
+    <ClCompile Include="Maths\TestQuaternion.cpp" />
+    <ClCompile Include="Maths\TestTransform3D.cpp" />
+    <ClCompile Include="Maths\TestVectorUtils.cpp" />
+    <ClCompile Include="Maths\TestCoreMaths.cpp" />
+    <ClCompile Include="Maths\TestFloatMaths.cpp" />
+    <ClCompile Include="Maths\TestFloatMathsBoundary.cpp" />
+    <ClCompile Include="Maths\TestEasing.cpp" />
+    <ClCompile Include="Maths\TestInterpolation.cpp" />
+    <ClCompile Include="Maths\TestMathsInvariants.cpp" />
+    <ClCompile Include="Maths\TestTrigonometry.cpp" />
+    <ClCompile Include="Maths\TestMatrix22.cpp" />
+    <ClCompile Include="Maths\TestVector2D.cpp" />
+    <ClCompile Include="Maths\TestHalfFloat.cpp" />
+    <ClCompile Include="Maths\TestHalfVector2D.cpp" />
+    <ClCompile Include="Graphics\TestPrimitiveType.cpp" />
+    <ClCompile Include="Graphics\TestRenderStates.cpp" />
+    <ClCompile Include="Graphics\TestRGBA.cpp" />
+    <ClCompile Include="Graphics\TestTransform.cpp" />
+    <ClCompile Include="Graphics\TestVertex.cpp" />
+    <ClCompile Include="Graphics\TestFrameData.cpp" />
+    <ClCompile Include="Graphics3D\TestMesh3DFrameData.cpp" />
+    <ClCompile Include="Graphics\TestDebugBudget.cpp" />
+    <ClCompile Include="Graphics\TestDebugTextPrimitive.cpp" />
+    <ClCompile Include="Graphics\TestCamera2D.cpp" />
+    <ClCompile Include="DiaBgfx\TestFrameCaptureRingBuffer.cpp" />
+    <ClCompile Include="Input\TestInputRouter.cpp" />
+    <ClCompile Include="Input\TestInputState.cpp" />
+    <ClCompile Include="Input\TestActionMap.cpp" />
+    <ClCompile Include="Input\TestActionContext.cpp" />
+    <ClCompile Include="Input\TestInputProfile.cpp" />
+    <ClCompile Include="Input\TestInputRecorder.cpp" />
+    <ClCompile Include="Python\TestLifecycle.cpp" />
+    <ClCompile Include="Python\TestTypeConversion.cpp" />
+    <ClCompile Include="Python\TestErrorHandling.cpp" />
+    <ClCompile Include="Python\TestModule.cpp" />
+    <ClCompile Include="Python\TestScriptExecution.cpp" />
+    <ClCompile Include="Python\TestIntegration.cpp" />
+    <ClCompile Include="CLI\TestCommandRegistry.cpp" />
+    <ClCompile Include="CLI\TestCommandRegistryJson.cpp" />
+    <ClCompile Include="CLI\TestArgumentParser.cpp" />
+    <ClCompile Include="CLI\TestHelpSystem.cpp" />
+    <ClCompile Include="CLI\TestEventSystem.cpp" />
+    <ClCompile Include="CLI\TestPythonBindings.cpp" />
+    <ClCompile Include="DiaCLI\TestDiaCLI.cpp" />
+    <ClCompile Include="ApplicationFlow\TestModuleLifecycle.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStageSystem.cpp" />
+    <ClCompile Include="ApplicationFlow\TestRegistration.cpp" />
+    <ClCompile Include="ApplicationFlow\TestManifestLoaderV2.cpp" />
+    <ClCompile Include="ApplicationFlow\TestInspectable.cpp" />
+    <ClCompile Include="ApplicationFlow\TestValidation.cpp" />
+    <ClCompile Include="ApplicationFlow\TestValidationExtended.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreams.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamPolicy.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamEnvelope.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamTap.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamTypeSerializer.cpp" />
+    <ClCompile Include="ApplicationFlow\TestLifecycleEvents.cpp" />
+    <ClCompile Include="ApplicationFlow\TestTransitionGuards.cpp" />
+    <ClCompile Include="ApplicationFlow\TestBaselineCommands.cpp" />
+    <ClCompile Include="ApplicationFlow\TestServiceChannel.cpp" />
+    <ClCompile Include="ApplicationFlow\TestEventStreamBatching.cpp" />
+    <ClCompile Include="ApplicationFlow\TestPUAffinity.cpp" />
+    <ClCompile Include="Automation\TestMetricCommand.cpp" />
+    <ClCompile Include="ApplicationFlow\TestApplicationE2E.cpp" />
+    <ClCompile Include="UI\TestBoundMethod.cpp" />
+    <ClCompile Include="UI\TestUIDataBuffer.cpp" />
+    <ClCompile Include="UI\TestPage.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketServer.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketServerBuffer.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketClient.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketIntegration.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketError.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketTransport.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketClientState.cpp" />
+    <ClCompile Include="UICEF\TestCEFMimeTypes.cpp" />
+    <ClCompile Include="UICEF\TestCEFPixelConversion.cpp" />
+    <ClCompile Include="UICEF\TestCEFURLParsing.cpp" />
+    <ClCompile Include="UICEF\TestCEFPageManagement.cpp" />
+    <ClCompile Include="DebugProtocol\TestDebugProtocolProto.cpp" />
+    <ClCompile Include="DebugProtocol\TestDebugProtocolWireCompat.cpp" />
+    <ClCompile Include="DebugServer\TestCommandDispatcher.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerTaps.cpp" />
+    <ClCompile Include="Dia\TestProtoStructConverter.cpp" />
+    <ClCompile Include="DebugServer\TestStateSerializer.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerProtocol.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerAppState.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerConnectionHealth.cpp" />
+    <ClCompile Include="DebugServer\TestObservationBridge.cpp" />
+    <ClCompile Include="Integration\TestDebugProtocolEndToEnd.cpp" />
+    <ClCompile Include="Integration\TestWebUIBridgeDispatch.cpp" />
+    <ClCompile Include="Integration\TestEditorPluginBase.cpp" />
+    <ClCompile Include="Integration\TestPhysicsGeometryIntegration.cpp" />
+    <!-- DiaEntityTemplateEditor Tests -->
+    <ClCompile Include="DiaEntityTemplateEditor\TestBlueprintFileHandler.cpp" />
+    <ClCompile Include="DiaEntityTemplateEditor\TestBlueprintListController.cpp" />
+    <ClCompile Include="DiaEntityTemplateEditor\TestBlueprintPropertyController.cpp" />
+    <ClCompile Include="DiaEntityTemplateEditor\TestBlueprintMutator.cpp" />
+    <ClCompile Include="DiaEntityTemplateEditor\TestSchemaReader.cpp" />
+    <ClCompile Include="DiaEntityTemplateEditor\IntegrationTestBlueprintEditorPlugin.cpp" />
+    <!-- DiaSceneEditor Tests -->
+    <ClCompile Include="DiaSceneEditor\TestSceneMutator.cpp" />
+    <ClCompile Include="DiaSceneEditor\TestSceneValidator.cpp" />
+    <ClCompile Include="DiaSceneEditor\TestSceneEditorHandlers.cpp" />
+    <ClCompile Include="DiaSceneEditor\IntegrationTestSceneEditorPlugin.cpp" />
+    <!-- DiaEntityInspector Tests -->
+    <ClCompile Include="DiaEntityInspector\IntegrationTestEntityInspectorPlugin.cpp" />
+    <ClCompile Include="DiaEntityInspector\TestEntityInspectSerializer.cpp" />
+    <!-- DiaEditorDeepLink Tests -->
+    <ClCompile Include="DiaEditorDeepLink\IntegrationTestEditorDeepLink.cpp" />
+    <!-- DiaApplicationFlowEditor V2 Tests -->
+    <ClCompile Include="DiaApplicationFlowEditor\IntegrationTestApplicationFlowEditorPlugin.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestManifestEditorState.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommandHistory.cpp">
+      <ObjectFileName>$(IntDir)DiaApplicationFlowEditor\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaApplicationFlowEditor\TestTypeDiscoveryService.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestManifestLoader.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestManifestSaver.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestManifestValidator.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommands_PU.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommands_Module.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommands_Stream.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestCommands_Stage.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestRiskAssessor.cpp" />
+    <!-- DiaApplicationFlowInspector Tests -->
+    <ClCompile Include="DiaApplicationFlowInspector\TestLiveStateStore.cpp" />
+    <ClCompile Include="DiaApplicationFlowInspector\TestInspectorPlugin.cpp" />
+    <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\HelloEditorPlugin.cpp" />
+    <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\HomeEditorPlugin.cpp" />
+    <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\OutputConsoleEditorPlugin.cpp" />
+    <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\GameConnectionEditorPlugin.cpp" />
+    <ClCompile Include="Editor\TestEditorPluginRegistry.cpp" />
+    <ClCompile Include="Editor\TestEditorPluginRegistryGameScope.cpp" />
+    <ClCompile Include="Editor\TestCommandHistory.cpp">
+      <ObjectFileName>$(IntDir)Editor\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Editor\TestEditorModel.cpp" />
+    <ClCompile Include="Editor\TestEditorModelDiagame.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionManager.cpp" />
+    <ClCompile Include="Editor\TestDockingLayout.cpp" />
+    <ClCompile Include="Editor\TestDockingLayoutDuplication.cpp" />
+    <ClCompile Include="Editor\TestPluginLoaderHeadless.cpp" />
+    <ClCompile Include="Editor\TestPluginLoaderMemory.cpp" />
+    <ClCompile Include="Editor\TestWebUIBridge.cpp" />
+    <ClCompile Include="Editor\TestFileDialogHandler.cpp" />
+    <ClCompile Include="Editor\TestEditorApplicationLifecycle.cpp" />
+    <ClCompile Include="Editor\TestEditorPluginPipeline.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionManagerIntegration.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionManagerPendingQueue.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionController.cpp" />
+    <ClCompile Include="Editor\TestProjectContextController.cpp" />
+    <ClCompile Include="Editor\TestAppEditorController.cpp" />
+    <ClCompile Include="Editor\TestEditorActionManifest.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionControllerMessages.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionControllerAck.cpp" />
+    <ClCompile Include="Editor\TestGameConnectionLifecycle.cpp" />
+    <ClCompile Include="Editor\TestEditorToolbarItem.cpp" />
+    <ClCompile Include="Editor\TestPluginServiceLocator.cpp" />
+    <ClCompile Include="Editor\TestNotificationService.cpp" />
+    <ClCompile Include="..\..\..\Dia\DiaEditor\Plugin\PluginBrowserEditorPlugin.cpp" />
+    <!-- DiaVisualDebugger -->
+    <ClCompile Include="DiaVisualDebugger\TestDebugLayerManager.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="DiaVisualDebugger\TestFixedDrawLayer.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="DiaVisualDebugger\TestDebugLayerManagerStages.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="DiaVisualDebugger\TestDebugPrimitive3D.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <!-- Geometry3D -->
+    <ClCompile Include="Geometry3D\TestDiaGeometry3DSerializers.cpp" />
+    <ClCompile Include="Geometry3D\TestSpatialGrid3DStress.cpp" />
+    <ClCompile Include="Geometry3D\TestIntersectionTestsEdge.cpp" />
+    <ClCompile Include="Geometry3D\TestSpatialGrid3D.cpp" />
+    <ClCompile Include="Geometry3D\TestIntersectionTests.cpp">
+      <ObjectFileName>$(IntDir)Geometry3D\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Geometry3D\TestAABB.cpp" />
+    <ClCompile Include="Geometry3D\TestOOBB.cpp" />
+    <ClCompile Include="Geometry3D\TestSphere.cpp" />
+    <ClCompile Include="Geometry3D\TestCapsule.cpp" />
+    <ClCompile Include="Geometry3D\TestTriangle.cpp" />
+    <ClCompile Include="Geometry3D\TestCylinder.cpp" />
+    <ClCompile Include="Geometry3D\TestRay3D.cpp" />
+    <ClCompile Include="Geometry3D\TestPlane3D.cpp" />
+    <ClCompile Include="Geometry3D\TestFrustum.cpp" />
+    <ClCompile Include="Geometry3D\TestSpline3D.cpp" />
+    <!-- DiaCamera2D -->
+    <ClCompile Include="DiaCamera2D\TestCameraRegistry.cpp" />
+    <ClCompile Include="DiaCamera2D\TestCameraBehaviours.cpp" />
+    <ClCompile Include="DiaCamera2D\TestCameraEdgeCasesAndStress.cpp" />
+    <!-- DiaLighting2D -->
+    <ClCompile Include="DiaLighting2D\TestLightRegistry.cpp" />
+    <!-- DiaLighting3D -->
+    <ClCompile Include="DiaLighting3D\TestLightRegistry3D.cpp" />
+    <ClCompile Include="DiaLighting3D\TestBehaviours3D.cpp">
+      <ObjectFileName>$(IntDir)DiaLighting3D\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaLighting3D\TestLightWidgetsDrawer.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="DiaLighting3D\TestLightPathArcDrawer.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <!-- DiaCamera3D -->
+    <ClCompile Include="DiaCamera3D\TestCamera3D.cpp" />
+    <ClCompile Include="DiaCamera3D\TestCameraRegistry3D.cpp" />
+    <ClCompile Include="DiaCamera3D\TestCameraBehaviourRegistry3D.cpp" />
+    <ClCompile Include="DiaCamera3D\TestBehaviours3D.cpp">
+      <ObjectFileName>$(IntDir)DiaCamera3D\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaCamera3D\TestCameraRegistryHealth3D.cpp" />
+    <!-- DiaScene2D -->
+    <ClCompile Include="DiaScene2D\TestScene2DFormat.cpp" />
+    <ClCompile Include="DiaScene2D\TestScene2DLoader.cpp" />
+    <!-- Geometry2D -->
+    <ClCompile Include="Geometry2D\TestDiaGeometry2DSerializers.cpp" />
+    <ClCompile Include="Geometry2D\TestGeometry2DVisualDebuggerStack.cpp" />
+    <ClCompile Include="Geometry2D\TestSpatialGridSerializer.cpp" />
+    <ClCompile Include="Geometry2D\TestShapePrimitives.cpp" />
+
+    <ClCompile Include="Geometry2D\TestIntersectionTests.cpp">
+      <ObjectFileName>$(IntDir)Geometry2D\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Geometry2D\TestIntersectionInvariants.cpp" />
+    <ClCompile Include="Geometry2D\TestGeometry2DTransform.cpp" />
+    <ClCompile Include="Geometry2D\TestSpatialGrid.cpp" />
+    <ClCompile Include="Geometry2D\TestHandle.cpp" />
+    <ClCompile Include="Geometry2D\TestEdgeCases.cpp" />
+    <ClCompile Include="Geometry2D\TestBVH.cpp" />
+    <ClCompile Include="Geometry2D\TestQuadtree.cpp" />
+    <ClCompile Include="Geometry2D\TestHexGrid.cpp" />
+    <ClCompile Include="Geometry2D\TestSpline.cpp" />
+    <!-- Picking -->
+    <ClCompile Include="Picking\TestPickingCore.cpp" />
+    <ClCompile Include="Picking\TestHexGridPickable.cpp" />
+    <ClCompile Include="Picking\TestSpatialGridPickable.cpp" />
+    <ClCompile Include="Picking\TestShapePickable.cpp" />
+    <ClCompile Include="Picking\TestPickingService2D.cpp" />
+    <ClCompile Include="Picking\TestInputStreamMouseButtons.cpp" />
+    <ClCompile Include="Picking\TestCameraViewport.cpp" />
+    <!-- RigidBody2D -->
+    <ClCompile Include="RigidBody2D\TestPhysicsBody.cpp" />
+    <ClCompile Include="RigidBody2D\TestForceAndIntegration.cpp" />
+    <ClCompile Include="RigidBody2D\TestPhysicsWorld.cpp" />
+    <ClCompile Include="RigidBody2D\TestCollisionDetection.cpp" />
+    <ClCompile Include="RigidBody2D\TestCollisionResponse.cpp" />
+    <ClCompile Include="RigidBody2D\TestCollisionEvents.cpp" />
+    <ClCompile Include="RigidBody2D\TestSpatialQueries.cpp" />
+    <ClCompile Include="RigidBody2D\TestBodySleeping.cpp" />
+    <ClCompile Include="RigidBody2D\TestCollisionLayers.cpp" />
+    <ClCompile Include="RigidBody2D\TestConstraints.cpp" />
+    <ClCompile Include="RigidBody2D\TestRobustness.cpp" />
+    <ClCompile Include="RigidBody2D\TestPhysicsIntegration.cpp" />
+    <ClCompile Include="RigidBody2D\TestTriggerVolumes.cpp" />
+    <ClCompile Include="RigidBody2D\TestRigidBodyGolden.cpp" />
+    <ClCompile Include="RigidBody2D\TestRigidBodyStress.cpp" />
+    <ClCompile Include="RigidBody2D\TestRigidBodyDeterminism.cpp" />
+    <ClCompile Include="RigidBody2D\TestConservationLaws.cpp" />
+    <ClCompile Include="RigidBody2D\TestDiaRigidBody2DSerializers.cpp" />
+    <!-- DiaMetrics -->
+    <ClCompile Include="DiaMetrics\TestMetricGauge.cpp" />
+    <ClCompile Include="DiaMetrics\TestMetricCounter.cpp" />
+    <ClCompile Include="DiaMetrics\TestMetricHistogram.cpp" />
+    <ClCompile Include="DiaMetrics\TestMetricRegistry.cpp" />
+    <!-- DiaMailbox -->
+    <ClCompile Include="DiaMailbox\MailboxTypesTests.cpp" />
+    <ClCompile Include="DiaMailbox\TypedQueueTests.cpp" />
+    <ClCompile Include="DiaMailbox\SubscriptionTests.cpp" />
+    <ClCompile Include="DiaMailbox\RouterTests.cpp" />
+    <ClCompile Include="DiaMailbox\MailboxBoundaryTests.cpp" />
+    <ClCompile Include="DiaMailbox\MailboxStressTests.cpp" />
+    <!-- DiaEntityVisualDebugger -->
+    <ClCompile Include="DiaEntityVisualDebugger\TestPosComponent.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="DiaEntityVisualDebugger\TestEntityVisualDebuggerDrawers.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <!-- DiaEntity -->
+    <ClCompile Include="DiaEntity\DomainTests.cpp" />
+    <ClCompile Include="DiaEntity\TestComponent.cpp" />
+    <ClCompile Include="DiaEntity\ReflectionTests.cpp" />
+    <ClCompile Include="DiaEntity\BlueprintLoaderTests.cpp" />
+    <ClCompile Include="DiaEntity\BpTransformComponent.cpp" />
+    <ClCompile Include="DiaEntity\UpdateLoopTests.cpp" />
+    <ClCompile Include="DiaEntity\EntityRefTests.cpp" />
+    <ClCompile Include="DiaEntity\QuerySystemTests.cpp" />
+    <ClCompile Include="DiaEntity\EntityRouterTests.cpp" />
+    <ClCompile Include="DiaEntity\EntityRouterBusWiringTests.cpp" />
+    <ClCompile Include="DiaEntity\HierarchyTests.cpp" />
+    <ClCompile Include="DiaEntity\EditorInspectionTests.cpp" />
+    <ClCompile Include="DiaEntity\StressTests.cpp" />
+    <ClCompile Include="DiaEntity\IntegrationTests.cpp">
+      <ObjectFileName>$(IntDir)DiaEntity\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaEntity\DataFlowContractTests.cpp" />
+    <!-- DiaEntitySpatial -->
+    <ClCompile Include="DiaEntitySpatial\TestDiaEntitySpatial.cpp" />
+    <ClCompile Include="DiaEntitySpatial\TestEntitySpatialVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaEntitySpatial\</ObjectFileName>
+    </ClCompile>
+    <!-- DiaObservation -->
+    <ClCompile Include="DiaObservation\Log\TestLogLevel.cpp" />
+    <ClCompile Include="DiaObservation\Log\TestThreadLogBuffer.cpp" />
+    <ClCompile Include="DiaObservation\Log\TestISink.cpp" />
+    <ClCompile Include="DiaObservation\Log\TestLogger.cpp" />
+    <ClCompile Include="DiaObservation\Log\TestAssertSinkBridge.cpp" />
+    <ClCompile Include="DiaObservation\Log\TestAsyncDrain.cpp" />
+    <ClCompile Include="DiaObservation\TestJsonEscape.cpp" />
+    <ClCompile Include="DiaObservation\TestMetricInfo.cpp" />
+    <ClCompile Include="DiaObservation\TestMetricInfoEdge.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestTracer.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestTracerRingOverflow.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestTraceFileSink.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestScopedZoneEdgeCases.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestProfiler.cpp" />
+    <ClCompile Include="DiaObservation\Health\TestHealthReporterBase.cpp" />
+    <ClCompile Include="DiaObservation\Health\TestHealthRegistry.cpp" />
+    <ClCompile Include="DiaObservation\Metric\TestMetricsFileSink.cpp" />
+    <ClCompile Include="DiaObservation\Config\TestObservationConfigLoader.cpp" />
+    <ClCompile Include="DiaObservation\Session\TestSessionManagerTick.cpp" />
+    <ClCompile Include="DiaObservation\Session\TestSessionManagerRetention.cpp" />
+    <ClCompile Include="DiaObservation\Capture\TestCaptureManager.cpp" />
+    <!-- PipelineEditor -->
+    <ClCompile Include="PipelineEditor\TestPipelineLogTailer.cpp" />
+    <ClCompile Include="PipelineEditor\TestPipelineEditorPluginBridge.cpp" />
+    <ClCompile Include="PipelineEditor\TestBuildTrigger.cpp" />
+    <ClCompile Include="PipelineEditor\TestRunHistoryStore.cpp" />
+    <ClCompile Include="PipelineEditor\TestPipelineTargetParser.cpp" />
+    <!-- SoftBody2D -->
+    <ClCompile Include="SoftBody2D\TestParticle.cpp" />
+    <ClCompile Include="SoftBody2D\TestRope.cpp" />
+    <ClCompile Include="SoftBody2D\TestCloth.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyWorld.cpp" />
+    <ClCompile Include="SoftBody2D\TestGeometryCollision.cpp" />
+    <ClCompile Include="SoftBody2D\TestRigidBodyCoupling.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyLogging.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyIntegration.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyStress.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyRegression.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyGolden.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyConservation.cpp" />
+    <ClCompile Include="SoftBody2D\TestSoftBodyDeterminism.cpp" />
+    <!-- Rig2D -->
+    <ClCompile Include="Rig\TestBone.cpp" />
+    <ClCompile Include="Rig\TestSkeleton.cpp" />
+    <ClCompile Include="Rig\TestPose.cpp" />
+    <ClCompile Include="Rig\TestBlendPoses.cpp" />
+    <ClCompile Include="Rig\TestSkeletonJson.cpp" />
+    <ClCompile Include="Rig\TestSkeletonComponent.cpp" />
+    <ClCompile Include="Rig2D\TestDiaRig2DSerializers.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DGolden.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DInvariant.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DStress.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DDeterminism.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DBoundary.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DIntegration.cpp" />
+    <ClCompile Include="Rig2D\TestRig2DVisualDebuggerStack.cpp">
+      <PreprocessorDefinitions>DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <!-- IK2D -->
+    <ClCompile Include="IK\TestIKChainSerializer.cpp" />
+    <ClCompile Include="IK\TestIKChainDef.cpp" />
+    <ClCompile Include="IK\TestIKSolverRegistration.cpp" />
+    <ClCompile Include="IK\TestTwoBoneSolver.cpp" />
+    <ClCompile Include="IK\TestFABRIKSolver.cpp" />
+    <ClCompile Include="IK\TestLookAtConstraint.cpp" />
+    <ClCompile Include="IK\TestIKChainedSolves.cpp" />
+    <ClCompile Include="IK\TestIKLogging.cpp" />
+    <ClCompile Include="IK\TestIKGolden.cpp" />
+    <ClCompile Include="IK\TestIKInvariant.cpp" />
+    <ClCompile Include="IK\TestIKStress.cpp" />
+    <ClCompile Include="IK\TestIKBoundary.cpp" />
+    <ClCompile Include="IK\TestIKDeterminism.cpp" />
+    <ClCompile Include="IK\TestIKIntegration.cpp" />
+    <ClCompile Include="IK\TestIK2DVisualDebuggerStack.cpp" />
+    <ClCompile Include="IK\TestDiaIK2DSerializers.cpp" />
+    <!-- StateMachine -->
+    <ClCompile Include="StateMachine\TestFlatStateMachine.cpp" />
+    <ClCompile Include="StateMachine\TestHierarchicalStateMachine.cpp" />
+    <ClCompile Include="StateMachine\TestPushdownAutomaton.cpp" />
+    <ClCompile Include="StateMachine\TestStateMachineExtended.cpp" />
+    <ClCompile Include="StateMachine\TestCallbackRegistry.cpp" />
+    <ClCompile Include="StateMachine\TestStateMachineTracer.cpp" />
+    <ClCompile Include="StateMachine\TestStateMachineGaps.cpp" />
+    <ClCompile Include="StateMachine\TestStateMachineSerialization.cpp" />
+    <!-- DiaAssetRuntime -->
+    <ClCompile Include="DiaAssetRuntime\TestManifestLoadPathResolution.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestAssetStateMachine.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestStageLifecycle.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestEventNotification.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestDebugQueryAPI.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestDebugCommands.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestGetAllAssets.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestReset.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestAutoValidation.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestTextureHandler.cpp" />
+    <!-- DiaUIUltralight -->
+    <ClCompile Include="DiaUIUltralight\TestUIHandler.cpp" />
+    <!-- DiaAssetCatalogue -->
+    <ClCompile Include="DiaAssetCatalogue\TestJsonDefinitionLoader.cpp" />
+    <ClCompile Include="DiaAssetCatalogue\TestAssetTypeFramework.cpp" />
+    <ClCompile Include="DiaAssetCatalogue\TestIdentityRelationshipBackbone.cpp" />
+    <ClCompile Include="DiaAssetCatalogue\TestCatalogueAutomation.cpp" />
+    <ClCompile Include="DiaAssetCatalogue\TestDiaAssetCatalogueExhaustive.cpp" />
+    <!-- DiaGame -->
+    <ClCompile Include="DiaGame\TestJsonDiaGameSerializer.cpp" />
+    <!-- DiaAssetCatalogueEditor -->
+    <ClCompile Include="DiaAssetCatalogueEditor\TestDiaAssetCatalogueEditorExhaustive.cpp" />
+    <ClCompile Include="DiaAssetCatalogueEditor\IntegrationTestAssetCatalogueEditorPlugin.cpp" />
+    <ClCompile Include="DiaAssetCatalogueEditor\IntegrationTestAutoRelationshipTracking.cpp" />
+    <!-- DiaAssetRuntimeInspector -->
+    <!-- Animation2D -->
+    <ClCompile Include="Animation2D\SpringParamUtilsTests.cpp" />
+    <ClCompile Include="Animation2D\SpringChainTests.cpp" />
+    <ClCompile Include="Animation2D\AnimClipTests.cpp" />
+    <ClCompile Include="Animation2D\AnimClipPlayerTests.cpp" />
+    <ClCompile Include="Animation2D\AnimClipLoaderTests.cpp" />
+    <ClCompile Include="Animation2D\PoseBlendStackTests.cpp" />
+    <ClCompile Include="Animation2D\AnimationEvaluatorTests.cpp" />
+    <ClCompile Include="Animation2D\TestUtilitiesTests.cpp" />
+    <ClCompile Include="Animation2D\IntegrationTests.cpp">
+      <ObjectFileName>$(IntDir)Animation2D\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="Animation2D\TestAnimation2DVisualDebuggerStack.cpp" />
+    <ClCompile Include="Animation2D\TestDiaAnimation2DSerializers.cpp" />
+    <!-- DiaSDL -->
+    <ClCompile Include="DiaSDL\TestDiaSDL.cpp" />
+    <!-- CluicheTest -->
+    <!-- DiaImGui -->
+    <ClCompile Include="DiaVisualDebugger\TestCoord2DDrawers.cpp" />
+    <ClCompile Include="ApplicationFlow\TestPUTiming.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamTelemetry.cpp" />
+    <ClCompile Include="Integration\TestLiveConnectionPluginBase.cpp" />
+    <ClCompile Include="Editor\TestEditorActionRegistry.cpp" />
+    <ClCompile Include="Editor\TestEditorActionQueue.cpp" />
+    <ClCompile Include="DiaEntityInspector\TestControllers.cpp" />
+    <!-- Google Test Source Files - Compiled directly into project -->
+    <ClCompile Include="DiaAssetRuntimeInspector\TestDiaAssetRuntimeInspectorExhaustive.cpp" />
+    <ClCompile Include="DiaSceneEditor\TestSceneEditorNewActions.cpp" />
+    <ClCompile Include="DiaApplicationFlowEditor\TestAppFlowEditorRegistryActions.cpp" />
+    <!-- DiaMesh3D -->
+    <ClCompile Include="DiaMesh3D\TestMesh3DAsset.cpp" />
+    <ClCompile Include="DiaMesh3D\TestMesh3DBinaryReader.cpp" />
+    <ClCompile Include="DiaMesh3D\TestMesh3DAssetHandler.cpp" />
+    <ClCompile Include="DiaMesh3D\TestUnitCube.cpp" />
+    <ClCompile Include="DiaMesh3D\TestMeshBoundsDrawer.cpp">
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug' or '$(Configuration)'=='Debug-Asan' or '$(Configuration)'=='Debug-Ubsan'">DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="DiaMesh3D\TestMeshOriginDrawer.cpp">
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug' or '$(Configuration)'=='Debug-Asan' or '$(Configuration)'=='Debug-Ubsan'">DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="DiaMesh3D\TestMeshStatsDrawer.cpp">
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug' or '$(Configuration)'=='Debug-Asan' or '$(Configuration)'=='Debug-Ubsan'">DIA_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
+    </ClCompile>
+    <!-- DiaBgfx3D -->
+    <ClCompile Include="DiaBgfx3D\TestMaterialRegistry.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestMeshGpuCache.cpp" />
+    <ClCompile Include="RigidBody2D\TestGravitySettle.cpp" />
+    <ClCompile Include="RigidBody2D\TestCircleVsPolyContact.cpp" />
+    <ClCompile Include="RigidBody2D\\TestRestingContact.cpp" />
+    <ClCompile Include="DiaBgfx\TestShaderProgram.cpp" />
+    <ClCompile Include="CaptureTest\TestFrameCaptureWriter.cpp" />
+    <ClCompile Include="CaptureTest\TestFrameDiff.cpp" />
+    <ClCompile Include="CaptureTest\TestCaptureReportWriter.cpp" />
+    <ClCompile Include="CaptureTest\TestMetricsWriter.cpp" />
+    <ClCompile Include="CaptureTest\TestExpectationEvaluator.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestMeshRenderer.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestMeshPassLighting.cpp" />
+    <ClCompile Include="DiaLighting3D\TestLightPathBehaviour3D.cpp" />
+    <ClCompile Include="DiaBlackboard\TestBlackboard.cpp" />
+    <ClCompile Include="DiaAIBudget\TestAIBudgetScheduler.cpp" />
+    <ClCompile Include="DiaAIBudget\TestAIBudgetSchedulerExtended.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionRegistry.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionRegistryBoundary.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionExpr.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionExprBoundary.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionGuardAdapter.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionGuardAdapterExtended.cpp" />
+    <!-- DiaRules -->
+    <ClCompile Include="DiaRules\TestRuleActionRegistry.cpp" />
+    <ClCompile Include="DiaRules\TestRuleSet.cpp" />
+    <ClCompile Include="DiaRules\TestRuleSetComponent.cpp" />
+    <ClCompile Include="DiaRules\TestRulesTestHelpers.cpp" />
+    <!-- DiaObjective -->
+    <ClCompile Include="DiaObjective\TestObjectiveSet.cpp" />
+    <ClCompile Include="DiaObjective\TestObjectiveSetComponent.cpp" />
+    <ClCompile Include="DiaObjective\TestCapturingObserver.cpp" />
+    <ClCompile Include="DiaObjective\TestObjectiveSetBoundary.cpp" />
+    <ClCompile Include="DiaObjective\TestObjectiveSetStress.cpp" />
+    <!-- DiaTriggerScript -->
+    <ClCompile Include="DiaTriggerScript\TestTriggerActionRegistry.cpp" />
+    <ClCompile Include="DiaTriggerScript\TestTriggerScriptTestHelpers.cpp" />
+    <!-- DiaEntitySpawner -->
+    <!-- DiaMessageBus -->
+    <ClCompile Include="DiaMessageBus\EntityRouterRegistrationTest.cpp" />
+    <ClCompile Include="DiaMessageBus\TestBusHealthReporter.cpp" />
+    <!-- DiaUtilityAI -->
+    <ClCompile Include="DiaUtilityAI\TestResponseCurve.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestGroupConsiderationContext.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilitySet.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilitySetAsync.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilitySetComponent.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilityTestHelpers.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestPersonalityProfile.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestResponseCurveExtended.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilitySetExtended.cpp" />
+    <ClCompile Include="DiaUtilityAI\TestUtilityIntegration.cpp" />
+    <ClCompile Include="DiaOrder\TestOrderQueue.cpp" />
+    <!-- DiaBehaviourTree -->
+    <ClCompile Include="DiaBehaviourTree\TestFoundationTypes.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestBehaviourTreeAsset.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestBehaviourTreeComponent.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestLeafNodes.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestControlFlowNodes.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestDecoratorNodes.cpp" />
+    <!-- DiaHTN -->
+    <ClCompile Include="DiaHTN\TestOperatorRegistry.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNDomain.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNPlan.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNPlanner.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNPlannerComponent.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNTestHelpers.cpp" />
+    <ClCompile Include="DiaPathfinding\TestPathfinding.cpp" />
+    <ClCompile Include="DiaPathfinding\TestPathfindingGolden.cpp" />
+    <ClCompile Include="DiaPathfinding\TestPathfindingBoundary.cpp" />
+    <ClCompile Include="DiaHTN\TestRuleActionBridge.cpp" />
+    <ClCompile Include="DiaHTN\TestHTNIntegration.cpp" />
+    <!-- DiaFlowField -->
+    <ClCompile Include="DiaFlowField\TestFlowField.cpp" />
+    <ClCompile Include="DiaFlowField\TestComputeFlowField.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldCache.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldAdapters.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldBoundary.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldGolden.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldInvariant.cpp" />
+    <ClCompile Include="DiaFlowField\TestFlowFieldStress.cpp" />
+    <!-- DiaScalarField -->
+    <ClCompile Include="DiaScalarField\TestScalarFieldTypes.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldCore.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldWriteShapes.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldGradient.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldSpatialQueries.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldCombine.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldInvariant.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldTestHelpers.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldObservation.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldEdgeCases.cpp" />
+    <ClCompile Include="DiaScalarField\TestScalarFieldVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaScalarField\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaScalarField\TestDiaScalarFieldAdapter.cpp" />
+    <!-- DiaSteering -->
+    <ClCompile Include="DiaSteering\TestSteeringBehaviours.cpp" />
+    <ClCompile Include="DiaSteering\TestSteeringPipeline.cpp" />
+    <ClCompile Include="DiaSteering\TestSteeringSystem.cpp" />
+    <!-- DiaEconomy -->
+    <ClCompile Include="DiaEconomy\TestDiaEconomy.cpp" />
+    <ClCompile Include="DiaEconomy\EconomyBusAdapterTests.cpp" />
+    <!-- DiaAttribute -->
+    <ClCompile Include="DiaAttribute\TestDiaAttributeCore.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeConditionalModifiers.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeChangeNotifications.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeAccessorBridge.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeSaveSerialization.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveLoadContext.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveManifest.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveManager.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveGameMigration.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveManagerAsync.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveManagerEvents.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSlotManager.cpp" />
+    <ClCompile Include="DiaSaveGame\TestSaveRegistry.cpp" />
+    <ClCompile Include="DiaVisualDebugger\\TestDiaDebugDomainRegistry.cpp" />
+    <ClCompile Include="DiaRigidBody2DVisualDebugger\TestRigidBody2DDebugDomain.cpp" />
+    <ClCompile Include="DiaSoftBody2DVisualDebugger\TestSoftBody2DDebugDomain.cpp" />
+    <ClCompile Include="DiaAnimation2DVisualDebugger\TestAnimation2DDebugDomain.cpp" />
+    <ClCompile Include="DiaRig2DVisualDebugger\TestRig2DDebugDomain.cpp" />
+    <ClCompile Include="DiaIK2DVisualDebugger\TestIK2DDebugDomain.cpp" />
+    <ClCompile Include="DiaUtilityAIVisualDebugger\TestUtilityAIDebugDomain.cpp" />
+    <ClCompile Include="DiaStateMachineVisualDebugger\TestStateMachineVisualDebugger.cpp" />
+    <ClCompile Include="DiaHTNVisualDebugger\TestHTNVisualDebugger.cpp" />
+    <ClCompile Include="DiaMailboxVisualDebugger\TestMailboxVisualDebugger.cpp" />
+    <ClCompile Include="DiaBlackboardVisualDebugger\TestBlackboardVisualDebugger.cpp" />
+    <ClCompile Include="DiaAttributeVisualDebugger\TestAttributeVisualDebugger.cpp" />
+    <ClCompile Include="DiaAIBudgetVisualDebugger\TestAIBudgetVisualDebugger.cpp" />
+    <ClCompile Include="DiaRulesVisualDebugger\TestRulesVisualDebugger.cpp" />
+    <ClCompile Include="DiaSteeringVisualDebugger\TestSteeringVisualDebugger.cpp" />
+    <ClCompile Include="DiaPathfindingVisualDebugger\TestPathfindingVisualDebugger.cpp" />
+    <ClCompile Include="DiaFlowFieldVisualDebugger\TestFlowFieldVisualDebugger.cpp" />
+    <ClCompile Include="DiaEntitySpatialVisualDebugger\TestEntitySpatialVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaEntitySpatialVisualDebugger\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaScalarFieldVisualDebugger\TestScalarFieldVisualDebugger.cpp">
+      <ObjectFileName>$(IntDir)DiaScalarFieldVisualDebugger\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaAssetRuntimeVisualDebugger\TestAssetRuntimeDebugDomain.cpp" />
+    <ClCompile Include="DiaGeometry2DVisualDebugger\TestGeometry2DDebugDomain.cpp" />
+    <ClCompile Include="DiaScene2DVisualDebugger\TestScene2DDebugDomain.cpp" />
+    <ClCompile Include="DiaMesh3DVisualDebugger\TestMesh3DDebugDomain.cpp" />
+    <ClCompile Include="DiaLighting3DVisualDebugger\TestLighting3DDebugDomain.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestCoord2DDebugDomain.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestCoord3DDebugDomain.cpp" />
+    <ClCompile Include="DiaAICallout\CalloutEmitTests.cpp" />
+    <ClCompile Include="DiaAICallout\CalloutQueryTests.cpp" />
+    <ClCompile Include="DiaAICallout\CalloutClaimReleaseTests.cpp" />
+    <ClCompile Include="DiaAICallout\CalloutTTLTests.cpp" />
+    <ClCompile Include="DiaAICallout\CalloutObserverBusAdapterTests.cpp" />
+    <ClCompile Include="DiaAICalloutVisualDebugger\TestCalloutRegistryDebugger.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestEventListener.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestBehaviourTreeSystem.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestTestHelpers.cpp" />
+    <ClCompile Include="DiaBehaviourTree\TestExhaustive.cpp" />
+    <!-- DiaBehaviourTreeVisualDebugger -->
+    <ClCompile Include="DiaBehaviourTreeVisualDebugger\TestBehaviourTreeVisualDebugger.cpp" />
+    <ClCompile Include="DiaGridVisibility\TestGridVisibilitySystem.cpp" />
+    <ClCompile Include="DiaGridVisibility\TestGridVisibilityTypes.cpp" />
+    <ClCompile Include="DiaGridVisibility\TestGridVisibilityExhaustive.cpp" />
+    <ClCompile Include="DiaGridVisibilityVisualDebugger\TestGridVisibilityDebugDomain.cpp" />
+    <ClCompile Include="Animation2D\ClipCompletionBusAdapterTests.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestListenerNotification.cpp" />
+    <ClCompile Include="DiaAssetRuntime\TestAssetRuntimeBusAdapter.cpp" />
+    <ClCompile Include="DiaBehaviourTree\BehaviourTreeBusAdapterTests.cpp" />
+    <ClCompile Include="RigidBody2D\TestPhysicsBusAdapter.cpp" />
+    <ClCompile Include="Input\TestInputBusAdapter.cpp" />
+    <ClCompile Include="DiaMessageBus\TestFlushAdapterIntegration.cpp" />
+    <ClCompile Include="Core\SimTime\TestSimTimeContext.cpp" />
+    <ClCompile Include="ApplicationFlow\TestPUTypedModules.cpp" />
+    <ClCompile Include="Core\SimTime\TestSimTimeDomain.cpp" />
+    <ClCompile Include="ApplicationFlow\TestProcessingUnitAccumulator.cpp" />
+    <ClCompile Include="Core\SimTime\TestSimTimeDomainRegistry.cpp" />
+    <ClCompile Include="ApplicationFlow\TestProcessingUnitDomainRegistry.cpp" />
+    <ClCompile Include="DiaSimTime\TestSimTimeScheduler.cpp" />
+    <ClCompile Include="DiaSimTime\TestISimTimeBudgetedSystem.cpp" />
+    <ClCompile Include="DiaSimTime\TestSimTimeRegistry.cpp" />
+    <ClCompile Include="DiaSimTime\TestSimTimeBudget.cpp" />
+    <ClCompile Include="DiaSimTime\TestSimTimeSaveState.cpp" />
+    <ClCompile Include="DiaPathfinding\TestPathfindingSystemBudgetAdapter.cpp" />
+    <ClCompile Include="DiaMaths\TestRandomStream.cpp" />
+    <ClCompile Include="ApplicationFlow\TestManifestBootstrap.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeBandInitialization.cpp" />
+    <ClCompile Include="DiaMessageBus\TestBusTrafficRecorder.cpp" />
+    <ClCompile Include="DiaMessageBus\TestBusTrafficRecorderEdge.cpp" />
+    <ClCompile Include="DiaMessageBus\TestBusTrafficRecorderObservation.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestCommandLineParser.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestConsoleExecutor.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestConsoleLogRing.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestFuzzyMatcher.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestCommandCompleter.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestConsoleJson.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPaletteIndex.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPaletteJson.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPanelController.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPanelContract.cpp" />
+    <ClCompile Include="Geometry2D\TestHexTopology.cpp" />
+    <ClCompile Include="DiaPathfinding\TestHexPathGridRect.cpp" />
+    <ClCompile Include="DiaPathfinding\TestHexFindPath.cpp" />
+    <ClCompile Include="DiaPathfinding\TestHexGridPerformance.cpp" />
+    <ClCompile Include="DiaGridVisibility\TestHexGridVisibility.cpp" />
+    <ClCompile Include="DiaMaths\TestNoiseValueGradient.cpp" />
+    <ClCompile Include="DiaMaths\TestNoiseWorley.cpp" />
+    <ClCompile Include="DiaMaths\TestNoiseSimplex.cpp" />
+    <ClCompile Include="DiaMaths\TestNoise3D.cpp" />
+    <ClCompile Include="DiaMaths\TestNoiseFractal.cpp" />
+    <ClCompile Include="DiaMaths\TestNoisePurity.cpp" />
+    <ClCompile Include="DiaMaths\TestNoiseEdgeCases.cpp" />
+    <ClCompile Include="Core\DebugDraw\TestCellFieldDebugDraw.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldFrameData.cpp" />
+    <ClCompile Include="DiaGraphics\TestHexGeometryBuilder.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldRegistry.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldGeometryCache.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldRenderer.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldCamera.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldCanvas.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldRegistryThreading.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldRejected.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldObservation.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldGapsRegistry.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldGapsGeometry.cpp" />
+    <ClCompile Include="DiaGraphics\TestCellFieldGapsFrameData.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldGapsBgfxRenderer.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldGapsBgfxParams.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldGapsBgfxObservation.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaVersion.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaRegistry.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaLoader.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaLoaderStrict.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaConformance.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaClamp.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaDiscovery.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaService.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaStress.cpp" />
+    <ClCompile Include="DiaValueSchema\TestCodeSideCollector.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampLoader.cpp" />
+    <ClCompile Include="DiaValueSchema\TestShippedRamps.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampRegistry.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampSample.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampResolver.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampLegend.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampConformance.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueInfoCopy.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaLoaderBoundary.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaLoaderFuzz.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaRegistryProperty.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueClamperEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampLoaderEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestCategoricalColours.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampSampleEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampResolverEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampLegendEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestCodeSideCollectorEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestSchemaDirectoryLoaderEdge.cpp" />
+    <ClCompile Include="DiaValueSchema\TestRampSetLoaderEdge.cpp" />
+    <ClCompile Include="DiaAPI\TestValueParam.cpp" />
+    <ClCompile Include="DiaAPI\TestCommandInfoParams.cpp" />
+    <ClCompile Include="DiaAPI\TestHelpSystemArguments.cpp" />
+    <ClCompile Include="DiaAPI\TestHelpSystemArgumentsEdge.cpp" />
+    <ClCompile Include="DiaAPI\TestCommandInfoParamsEdge.cpp" />
+    <ClCompile Include="DiaAPI\TestEditorActionParamJsonEdge.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPaletteArgsEdge.cpp" />
+    <ClCompile Include="DiaEntity\TestDescribedComponent.cpp">
+      <ObjectFileName>$(IntDir)DiaEntity\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="DiaEntity\TestComponentDescribe.cpp" />
+    <ClCompile Include="DiaValueSchema\TestComponentFieldCollector.cpp" />
+    <ClCompile Include="DiaValueSchema\TestComponentFieldWiring.cpp" />
+    <ClCompile Include="DiaEntity\TestComponentSchemaJson.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestSchemaControl.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestServiceKeyResolver.cpp" />
+    <ClCompile Include="DiaSceneEditor\TestPropertyInspectorController.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaExporter.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaExportSubset.cpp" />
+    <ClCompile Include="DiaValueSchema\TestDescribeMode.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerRegistry.cpp" />
+    <ClCompile Include="DiaCellLayers\TestLayerUploader.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellPicker.cpp" />
+    <ClCompile Include="DiaCellLayers\TestHotkeyTable.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerLegend.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerViewerDomain.cpp" />
+    <ClCompile Include="DiaCellLayers\TestViewValueSource.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayersLogging.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellPickerEdge.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerRegistryEdge.cpp" />
+    <ClCompile Include="DiaCellLayers\TestHotkeyLegendEdge.cpp" />
+    <ClCompile Include="DiaCellLayers\TestLayerUploaderEdge.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerViewerEdge.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerJsonCommands.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateQuery.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellSelection.cpp" />
+    <ClCompile Include="DiaCellLayers\TestLayerReader.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionTools.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionToolsPoly.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionCategory.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionOutline.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionView.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionCommands.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionObservation.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionInput.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionPanelState.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionPerf.cpp" />
+    <ClCompile Include="DiaCellLayers\CellLayersPointerQueueTests.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionStats.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectorState.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionPin.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellDetailRegistry.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectorModel.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectCommand.cpp" />
+    <ClCompile Include="DiaCellLayers/TestInspectorObservation.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectorPanelState.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectorPerf.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryLexer.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryParser.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryResolver.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryEvaluator.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryCommands.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryPanelParts.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryObservation.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryPerf.cpp" />
+    <ClCompile Include="Editor\TestPluginBrowserGameScope.cpp" />
+    <ClCompile Include="Editor\TestEditorPluginDirtySave.cpp" />
+    <ClCompile Include="Editor\TestGameSwitchGate.cpp" />
+    <ClCompile Include="Editor\TestGameSwitchController.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerPublishTopic.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionFingerprint.cpp" />
+    <ClCompile Include="DiaCellLayers\TestViewStatePublisher.cpp" />
+    <ClCompile Include="DiaCellLayers\TestMirrorQueries.cpp" />
+    <ClCompile Include="DiaCellLayers\TestMirrorLayerValues.cpp" />
+    <ClCompile Include="DiaCellLayers\TestMirrorStats.cpp" />
+    <ClCompile Include="DiaCellLayers\TestMirrorObservation.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerSubscriberCount.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketLargeMessages.cpp" />
+    <ClCompile Include="DebugServer\TestDebugServerLargePayload.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerLifecycle.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionExhaustiveCore.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionExhaustiveInput.cpp" />
+    <ClCompile Include="DiaCellLayers\TestSelectionExhaustiveCommands.cpp" />
+    <ClCompile Include="DebugServer\TestSimPendingTable.cpp" />
+    <ClCompile Include="DebugServer\TestSimHostedDispatch.cpp" />
+    <ClCompile Include="DebugServer\TestSimQueryHost.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamDeclaredCapacity.cpp" />
+    <ClCompile Include="DebugServer\TestSimHostedObservation.cpp" />
+    <ClCompile Include="DebugServer\TestSimHostedExhaustive.cpp" />
+    <ClCompile Include="DiaCellLayers\TestViewerSimHostedCommands.cpp" />
+    <ClCompile Include="DiaCellLayers\TestViewerStateSnapshot.cpp" />
+    <ClCompile Include="ApplicationFlow\TestSecondaryPUTick.cpp" />
+    <ClCompile Include="DiaCellLayers\TestQueryExhaustive.cpp" />
+    <ClCompile Include="DiaCellLayers\TestInspectorExhaustive.cpp" />
+    <ClCompile Include="DiaCellLayers\TestMirrorExhaustive.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateSnapshot.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestDomainStateSnapshotPublisher.cpp" />
+    <ClCompile Include="DebugServer\TestSimHelpInfo.cpp" />
+    <ClCompile Include="DebugServer\TestSimHostedCatalogue.cpp" />
+    <ClCompile Include="DebugServer\TestSimHostedCommandList.cpp" />
+    <ClCompile Include="DiaVisualDebugger\Console\TestPaletteSimHosted.cpp" />
+    <ClCompile Include="DiaValueSchema\TestCodeSideSimHosted.cpp" />
+    <ClCompile Include="DebugServer\TestQueryRegistryOwnerThread.cpp" />
+    <ClCompile Include="DiaCellLayers\CellLayersHoverOverrideTests.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryConfig.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryTestSupport.cpp" />
+    <ClCompile Include="DiaCellHistory\TestAggregateStore.cpp" />
+    <ClCompile Include="DiaCellHistory\TestCellRing.cpp" />
+    <ClCompile Include="DiaCellHistory\TestEventLog.cpp" />
+    <ClCompile Include="DiaCellHistory\TestCellHistoryRecorder.cpp" />
+    <ClCompile Include="DiaCellHistory\TestEventPayloadValidation.cpp" />
+    <ClCompile Include="DiaCellHistory\TestCellHistoryTracking.cpp" />
+    <ClCompile Include="DiaCellHistory\TestCellHistoryCommands.cpp" />
+    <ClCompile Include="DiaCellHistory\TestCellHistoryObservation.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryViewState.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryValueSource.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryViewCommands.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryViewIntegration.cpp" />
+    <ClCompile Include="DiaCellHistory\TestTimelineModel.cpp" />
+    <ClCompile Include="DiaCellHistory\TestScrubObservation.cpp" />
+    <ClCompile Include="DiaCellHistory\TestTimelineCard.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSideReader.cpp" />
+    <ClCompile Include="DiaCellHistory\TestDeltaValueSource.cpp" />
+    <ClCompile Include="DiaCellHistory\TestDeltaScale.cpp" />
+    <ClCompile Include="DiaCellHistory\TestDeltaPresentation.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryDeltaCommands.cpp" />
+    <ClCompile Include="DiaCellHistory\TestGroupDeltaTable.cpp" />
+    <ClCompile Include="DiaCellHistory\TestDeltaViewIntegration.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerHoverExtra.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryEncoding.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotCellFile.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotNaming.cpp" />
+    <ClCompile Include="DiaCellHistory\TestFakeSnapshotStore.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotManagerTake.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotManagerRestore.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotCommands.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotObservation.cpp" />
+    <ClCompile Include="DiaCellHistory\TestSnapshotCellCache.cpp" />
+    <ClCompile Include="DiaCellHistory\TestDeltaSnapshotSide.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryExporter.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryExportCommands.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryQueries.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryTopics.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryConformance.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryExportPerf.cpp" />
+    <ClCompile Include="DiaCellHistory\TestHistoryClosingEdges.cpp" />
+    <ClCompile Include="DiaCellHistory\TestUtf8.cpp" />
+    <ClCompile Include="WebSocket\TestWebSocketOrigin.cpp" />
+    <ClCompile Include="DiaCellLayers\TestCellLayerGolden.cpp" />
+    <ClCompile Include="DiaObservation\Job\TestJobInbox.cpp" />
+    <ClCompile Include="DiaObservation\Job\TestJobObserver.cpp" />
+    <ClCompile Include="ApplicationFlow\TestModuleProfileSubject.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestUnitTimingTable.cpp" />
+    <ClCompile Include="ApplicationFlow\TestProcessingUnitTiming.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestTripDetector.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestTripRecord.cpp" />
+    <ClCompile Include="DiaObservation/Config/TestObservationPerfConfig.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfSummary.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfExitTimer.cpp" />
+    <ClCompile Include="DiaObservation\Perf\TestPerfMarkers.cpp" />
+    <ClCompile Include="ApplicationFlow\TestPerfAutoMarkers.cpp" />
+    <ClCompile Include="ApplicationFlow\TestPerfPause.cpp" />
+    <ClCompile Include="DiaObservation\Perf\TestLatencyProbe.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestCoarseRing.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestCoarseChunk.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamWriteBenchmark.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestTraceLink.cpp" />
+    <ClCompile Include="ApplicationFlow\TestFrameStreamLink.cpp" />
+    <ClCompile Include="ApplicationFlow\TestEventStreamLink.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamEdgeStats.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStreamLinkEdgeCases.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfWindowPacker.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfTimingStats.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestJobTimingTable.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfWindowPackerJobs.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestPerfEdge.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestTripChunk.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestChunkEpoch.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestChainBuilder.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestSerialExecutor.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestCapGate.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestCappedParallelExecutor.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestCapTimingAndFallback.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestCapDeterminism.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestJobStepLauncher.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestCapRangeSplit.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepHelpers.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepScheduler.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepSchedulerEdges.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepPending.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepSave.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepRoundTrip.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestDeferredStepSaveEdge.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestProcessingUnitProfile.cpp" />
+    <ClCompile Include="DiaObservation\Trace\TestProcessingUnitTrace.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestJobAttribution.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepTimes.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepSummary.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepSummaryScheduler.cpp" />
+    <ClCompile Include="DiaObservation\Profile\TestChannelNameAnnounce.cpp" />
+    <ClCompile Include="DiaBlackboard\TestBlackboardScopes.cpp" />
+    <ClCompile Include="DiaBlackboard\TestBlackboardNotifications.cpp" />
+    <ClCompile Include="DiaGame\TestJsonDiaStageSerializer.cpp" />
+    <ClCompile Include="DiaGame\TestStageKinds.cpp" />
+    <ClCompile Include="DebugServer\TestQueryRegistryHelp.cpp" />
+    <ClCompile Include="ApplicationFlow\TestManifestComposerPresets.cpp" />
+    <ClCompile Include="ApplicationFlow\TestStageLaunchPreset.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchConcept.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchSteps.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchFlood.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchDijkstra.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchPriorityFlood.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchScratch.cpp" />
+    <ClCompile Include="DiaPathfinding\TestGridSearchPerf.cpp" />
+    <ClCompile Include="DiaPathfinding\GridSearchAllocCounter.cpp" />
+    <ClCompile Include="DiaAttribute/TestDiaAttributeSchemaFromValueSchema.cpp" />
+    <ClCompile Include="DiaAttribute/TestDiaAttributeParameterFile.cpp" />
+    <ClCompile Include="DiaAttribute/TestDiaAttributeParamBinding.cpp" />
+    <ClCompile Include="DiaAttribute/TestDiaAttributeModifierKinds.cpp" />
+    <ClCompile Include="DiaAttribute\TestDiaAttributeSetIndexAccess.cpp" />
+    <ClCompile Include="DiaValueSchema\TestValueSchemaWriter.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepChain.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepChainEdge.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepChainConfig.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepFake.cpp" />
+    <ClCompile Include="DiaDeferredStep\TestStepChainCapacity.cpp" />
+    <ClCompile Include="DiaCondition\TestConditionValidateContext.cpp" />
+    <ClCompile Include="Testing\TestTestPaths.cpp" />
+    <ClCompile Include="DiaBgfx\TestRenderTarget.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSceneTargetRouting.cpp" />
+    <ClCompile Include="DiaBgfx\TestRenderTargetDepth.cpp" />
+    <ClCompile Include="DiaBgfx\TestDynamicTexture.cpp" />
+    <ClCompile Include="DiaBgfx\TestRenderTargetReadback.cpp" />
+    <ClCompile Include="DiaBgfx\TestBgfxObservation.cpp" />
+    <ClCompile Include="DiaBgfx\TestRenderTargetDepthOnly.cpp" />
+    <ClCompile Include="DiaBgfx\TestCellFieldRendererTextures.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSceneTargetPresent.cpp" />
+    <ClCompile Include="DiaBgfx\TestRenderTargetEdgeCases.cpp" />
+    <ClCompile Include="DiaBgfx\TestDynTexUpdateCounterWiring.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestRenderPipeline.cpp" />
+    <ClCompile Include="DiaAttribute/TestAssetEnvelope.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestInstanceBuffer.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteInstance.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteAtlas.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteMath.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteDraw.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestSpriteStyle.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestHeightfieldMesh.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestHeightAt.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestHeightfieldDisplacement.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestHeightfieldPick.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticles.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestParticleDraw.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestParticleDrawGpu.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestParticleParamLimits.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestDebugSectionRegistry.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestDebugToolDescriptor.cpp" />
+    <ClCompile Include="DiaVisualDebugger\TestDebugSectionJson.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestAmbientParticlesMultiKind.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestPostProcessStack.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestCompositeParams.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestMeshInstance.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestMeshInstanceMath.cpp" />
+    <ClCompile Include="DiaBgfx3D\TestInstancedMeshDraw.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonNoise.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonColour.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonParams.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonLog.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonGolden.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonInk.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonLines.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonBoil.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonInkLinesGoldens.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonLight.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonHatch.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonLightHatchGoldens.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonPalette.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonMarks.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonOverlay.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonGrade.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonGrain.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonColourSurfaceGoldens.cpp" />
+    <ClCompile Include="DiaToonShading\TestToonShadowWarpValue.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSmoke.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeNoise.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeOwner.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeRing.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeScalars.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakePrimary.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSecondary.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeBake.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeQuery.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSeam.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeBorders.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeRegistry.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeObservability.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeGolden.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeEdges.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
+      <Project>{3C862FC8-4FAD-5924-810F-E491F772F210}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCaptureTest\DiaCaptureTest.vcxproj">
+      <Project>{C3D4E5F6-A7B8-9012-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellLayers\DiaCellLayers.vcxproj">
+      <Project>{F0B823EA-731E-5CE5-AC88-4DF3B45C6977}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellFieldBake\DiaCellFieldBake.vcxproj">
+      <Project>{E7F8A9B0-1C2D-3E4F-5A6B-7C8D9E0F1A2B}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCellHistory\DiaCellHistory.vcxproj">
+      <Project>{4C0FE742-1308-4AF7-B068-FC624891E7A6}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaDeferredStep\DiaDeferredStep.vcxproj">
+      <Project>{7D4C2E91-8B2A-4C5F-B8D3-F9E6C5A4B9D2}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaParallelExecutor\DiaParallelExecutor.vcxproj">
+      <Project>{128D9ECE-FA18-59D5-A396-FE51946E313A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting2D\DiaLighting2D.vcxproj">
+      <Project>{C5D6E7F8-A9B0-1234-CDEF-012345678903}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting3D\DiaLighting3D.vcxproj">
+      <Project>{E7F8A9B0-C1D2-3456-EF01-234567890A05}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCamera3D\DiaCamera3D.vcxproj">
+      <Project>{F8A9B0C1-D2E3-4567-F012-345678901B06}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScene2D\DiaScene2D.vcxproj">
+      <Project>{D6E7F8A9-B0C1-2345-DEF0-123456789004}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScene2DVisualDebugger\DiaScene2DVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567895}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaThreading\DiaThreading.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMailbox\DiaMailbox.vcxproj">
+      <Project>{C4D5E6F7-A8B9-0123-CDEF-456789ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMessageBus\DiaMessageBus.vcxproj">
+      <Project>{D5E6F7A8-B9C0-1234-DEF0-567890ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSimTime\DiaSimTime.vcxproj">
+      <Project>{6AF5866D-8687-4A93-915B-0B4B738F56CD}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaValueSchema\DiaValueSchema.vcxproj">
+      <Project>{21E6E786-B115-550E-A32A-88E43C7D77F9}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAICallout\DiaAICallout.vcxproj">
+      <Project>{F0A1B2C3-D4E5-6789-0F1A-2B3C4D5E6F78}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntity\DiaEntity.vcxproj">
+      <Project>{D9E0F1A2-B3C4-5678-9DEF-012345678903}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpatial\DiaEntitySpatial.vcxproj">
+      <Project>{E5F6A7B8-C9D0-1234-ABCD-567890EF0123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityVisualDebugger\DiaEntityVisualDebugger.vcxproj">
+      <Project>{B3C4D5E6-F7A8-9012-BCDE-F12345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry3D\DiaGeometry3D.vcxproj">
+      <Project>{B4C5D6E7-F8A9-0123-DEF0-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGraphics3D\DiaGraphics3D.vcxproj">
+      <Project>{C5D6E7F8-A9B0-1234-EF01-234567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetCatalogue\DiaAssetCatalogue.vcxproj">
+      <Project>{A8B9C0D1-E2F3-4567-8901-ABCDEF012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntime\DiaAssetRuntime.vcxproj">
+      <Project>{C9D0E1F2-A3B4-5678-9CDE-F01234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBgfx\DiaBgfx.vcxproj">
+      <Project>{a1b2c3d4-e5f6-7890-1234-abcdef012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetCatalogueEditor\DiaAssetCatalogueEditor.vcxproj">
+      <Project>{D1E2F3A4-B5C6-7890-DEFA-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityTemplateEditor\DiaBlueprintEditor.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-DEFA-BC1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSceneEditor\DiaSceneEditor.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-BCDE-F0123456789A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntimeInspector\DiaAssetRuntimeInspector.vcxproj">
+      <Project>{E2F3A4B5-C6D7-8901-EFAB-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntityInspector\DiaEntityInspector.vcxproj">
+      <Project>{A3B4C5D6-E7F8-9012-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2D\DiaGeometry2D.vcxproj">
+      <Project>{A3C4D5E6-F7B8-9012-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPicking\DiaPicking.vcxproj">
+      <Project>{E1F2A3B4-C5D6-7890-1234-567890ABCDE1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2DPicking\DiaGeometry2DPicking.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-2345-678901BCDEF2}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRigidBody2D\DiaRigidBody2D.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CDEF-012345678902}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRigidBody2DVisualDebugger\DiaRigidBody2DVisualDebugger.vcxproj">
+      <Project>{A2B3C4D5-E6F7-8901-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMesh3DVisualDebugger\DiaMesh3DVisualDebugger.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF01-234567890ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaLighting3DVisualDebugger\DiaLighting3DVisualDebugger.vcxproj">
+      <Project>{F2A3B4C5-D6E7-8901-FA23-B4C5D6E78901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSoftBody2D\DiaSoftBody2D.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DEFC-112233445566}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSoftBody2DVisualDebugger\DiaSoftBody2DVisualDebugger.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRig2D\DiaRig2D.vcxproj">
+      <Project>{E4F5A6B7-C8D9-0123-ABCD-456789ABCDE0}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRig2DVisualDebugger\DiaRig2DVisualDebugger.vcxproj">
+      <Project>{F5A6B7C8-D9E0-1234-BCDE-56789ABCDEF1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaIK2D\DiaIK2D.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-FABC-445566778899}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaIK2DVisualDebugger\DiaIK2DVisualDebugger.vcxproj">
+      <Project>{C3D4E5F6-A7B8-9012-CDEF-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAnimation2D\DiaAnimation2D.vcxproj">
+      <Project>{A6B7C8D9-E0F1-2345-ABCD-678901234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAnimation2DVisualDebugger\DiaAnimation2DVisualDebugger.vcxproj">
+      <Project>{E5F6A7B8-C9D0-1234-EF01-345678901234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUtilityAIVisualDebugger\DiaUtilityAIVisualDebugger.vcxproj">
+      <Project>{F3A4B5C6-D7E8-9012-F034-567890123456}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStateMachineVisualDebugger\DiaStateMachineVisualDebugger.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CD12-EF3456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaHTNVisualDebugger\DiaHTNVisualDebugger.vcxproj">
+      <Project>{B2C3D4E5-F6A7-8012-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMailboxVisualDebugger\DiaMailboxVisualDebugger.vcxproj">
+      <Project>{A3B4C5D6-E7F8-9012-A3B4-C5D6E7F89012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAICalloutVisualDebugger\DiaAICalloutVisualDebugger.vcxproj">
+      <Project>{01A2B3C4-D5E6-7890-A1B2-C3D4E5F06789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBlackboardVisualDebugger\DiaBlackboardVisualDebugger.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DE23-F04567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAIBudgetVisualDebugger\DiaAIBudgetVisualDebugger.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EF34-567890123456}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRulesVisualDebugger\DiaRulesVisualDebugger.vcxproj">
+      <Project>{A4B6C8D0-E2F4-A6B8-C0D2-E4F6A8B0C2D4}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSteeringVisualDebugger\DiaSteeringVisualDebugger.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-F045-678901234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPathfindingVisualDebugger\DiaPathfindingVisualDebugger.vcxproj">
+      <Project>{E9F0A1B2-C3D4-5678-EFAB-901234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpatialVisualDebugger\DiaEntitySpatialVisualDebugger.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-ABCD-EF5678901234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaScalarFieldVisualDebugger\DiaScalarFieldVisualDebugger.vcxproj">
+      <Project>{D8C7B6A5-F0E9-4321-DCBA-FE8765432109}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAssetRuntimeVisualDebugger\DiaAssetRuntimeVisualDebugger.vcxproj">
+      <Project>{D3E4F5A6-B7C8-9012-DEFA-234567890ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaApplicationFlowEditor\DiaApplicationFlowEditor.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F01234567890}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaApplicationFlowInspector\DiaApplicationFlowInspector.vcxproj">
+      <Project>{C1D2E3F4-A5B6-7890-CDEF-012345678901}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGame\DiaGame.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF0123456789}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPipelineEditor\DiaPipelineEditor.vcxproj">
+      <Project>{C2D3E4F5-A6B7-8901-CDEF-012345678901}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEditor\DiaEditor.vcxproj">
+      <Project>{f1a2b3c4-d5e6-7890-abcd-ef1234567890}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaObservation\DiaObservation.vcxproj">
+      <Project>{7a8b9c0d-e1f2-3456-7890-abcdef012345}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStateMachine\DiaStateMachine.vcxproj">
+      <Project>{E3F4A5B6-C7D8-9012-EFAB-334455667788}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBlackboard\DiaBlackboard.vcxproj">
+      <Project>{186D9CD5-3D3E-46F1-9C35-67F6F11E829A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAIBudget\DiaAIBudget.vcxproj">
+      <Project>{C9D0E1F2-A3B4-5678-90AB-CDEF01234567}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaCondition\DiaCondition.vcxproj">
+      <Project>{D4E5F6A7-B8C9-4012-DEFA-123456789012}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaRules\DiaRules.vcxproj">
+      <Project>{C7D8E9F0-A1B2-3456-CDEF-012345678901}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaObjective\DiaObjective.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-5678-901234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaTriggerScript\DiaTriggerScript.vcxproj">
+      <Project>{B6C7D8E9-F0A1-2345-6789-ABCDEF012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEntitySpawner\DiaEntitySpawner.vcxproj">
+      <Project>{F4A5B6C7-D8E9-0123-ABCD-EF0123456789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUtilityAI\DiaUtilityAI.vcxproj">
+      <Project>{E2F3A4B5-C6D7-8901-EF23-456789012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBehaviourTree\DiaBehaviourTree.vcxproj">
+      <Project>{C0D1E2F3-A4B5-6789-C0D1-E2F3A4B56789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBehaviourTreeVisualDebugger\DiaBehaviourTreeVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-A1B2-C3D4E5F67890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaHTN\DiaHTN.vcxproj">
+      <Project>{F4B5C6D7-E8F9-0123-A456-789012345678}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaOrder\DiaOrder.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-1234-567890ABCDEF}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaPathfinding\DiaPathfinding.vcxproj">
+      <Project>{B5C6D7E8-F9A0-1234-5678-9ABCDEF01234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaFlowField\DiaFlowField.vcxproj">
+      <Project>{A5B6C7D8-E9F0-1234-5678-90ABCDEF1234}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaFlowFieldVisualDebugger\DiaFlowFieldVisualDebugger.vcxproj">
+      <Project>{C2D3E4F5-A6B7-8901-CDEF-123456789AB0}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSteering\DiaSteering.vcxproj">
+      <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012350}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSensor\DiaSensor.vcxproj">
+      <Project>{F3A4B5C6-D7E8-9012-ABCD-EF0123456789}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaEconomy\DiaEconomy.vcxproj">
+      <Project>{6E2AFB11-772C-4552-B065-D50083E5787D}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAttribute\DiaAttribute.vcxproj">
+      <Project>{A1D14778-3B62-4B8F-9C2E-DA1147710001}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAttributeVisualDebugger\DiaAttributeVisualDebugger.vcxproj">
+      <Project>{85715DEF-8A27-4405-8FAE-D68D9435F47A}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSerializer\DiaSerializer.vcxproj">
+      <Project>{B0C1D2E3-F4A5-6789-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSaveGame\DiaSaveGame.vcxproj">
+      <Project>{10CADE58-BBF3-4114-9D8B-5C8F71C56417}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaProtobuf\DiaProtobuf.vcxproj">
+      <Project>{87758331-BA9E-4055-B3F0-A62671738D42}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaDebugProtocol\DiaDebugProtocol.vcxproj">
+      <Project>{E9E22143-02A3-4D92-894D-079E8ABD8BCA}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaVisualDebugger\DiaVisualDebugger.vcxproj">
+      <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaGeometry2DVisualDebugger\DiaGeometry2DVisualDebugger.vcxproj">
+      <Project>{D4E5F6A7-B8C9-0123-DEF0-234567890123}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaImGui\DiaImGui.vcxproj">
+      <Project>{F6A7B8C9-D0E1-2345-ABCD-567890ABCDE1}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaSDL\DiaSDL.vcxproj">
+      <Project>{B1C2D3E4-F5A6-7890-BCDE-F01234567891}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaWindow\DiaWindow.vcxproj">
+      <Project>{52178C86-628D-4FE4-AE55-D3485FAEC070}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaUIUltralight\DiaUIUltralight.vcxproj">
+      <Project>{B7C3D812-4F91-4E2A-9B56-FA38E1D09C74}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAsset\DiaAsset.vcxproj">
+      <Project>{43AB4006-91F4-4250-8901-C2B667FDAB21}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaAutomation\DiaAutomation.vcxproj">
+      <Project>{2A3B4C5D-6E7F-8091-A2B3-C4D5E6F70123}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaStreams\DiaStreams.vcxproj">
+      <Project>{d4e5f6a7-b8c9-0123-def0-456789012345}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaMesh3D\DiaMesh3D.vcxproj">
+      <Project>{F1E2D3C4-B5A6-7890-FEDC-BA9876543210}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaBgfx3D\DiaBgfx3D.vcxproj">
+      <Project>{D2E3F4A5-B6C7-8901-DEF0-123456789ABC}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ProjectReference Include="..\..\..\Dia\DiaToonShading\DiaToonShading.vcxproj">
+      <Project>{0CC53579-F320-4ACD-890F-B6DC63B3D84B}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
+  <!-- Python Test Scripts -->
+  <ItemGroup>
+    <None Include="Python\test_hello.py" />
+    <None Include="Python\test_args.py" />
+    <None Include="Python\test_error.py" />
+    <None Include="Python\test_syntax_error.py" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

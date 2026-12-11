@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Docs">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testing">
+      <UniqueIdentifier>{d3ed208c-b41e-406e-a0cf-018ed2b62903}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Adapters">
+      <UniqueIdentifier>{7750b994-dcd3-4aae-beee-229a1a72d146}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Bake">
+      <UniqueIdentifier>{59ae21a3-ede4-49cb-8c47-c008e7473230}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="DraoiHexWorldSimRunner.h" />
+    <ClInclude Include="CheckTypes.h" />
+    <ClInclude Include="WorldSimTrace.h" />
+    <ClInclude Include="CheckGuards.h" />
+    <ClInclude Include="Testing/ScriptedTrace.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/InMemoryWorldView.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/CheckHarness.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="AtomicWrite.h" />
+    <ClInclude Include="BaselineStore.h" />
+    <ClInclude Include="EdgeCaseTable.h" />
+    <ClInclude Include="RunReport.h" />
+    <ClInclude Include="BakedWorld.h" />
+    <ClInclude Include="WorldSimAdapter.h" />
+    <ClInclude Include="RunPlan.h" />
+    <ClInclude Include="RecordingTrace.h" />
+    <ClInclude Include="CheckRegistry.h" />
+    <ClInclude Include="Testing/ScriptedCheck.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/StubWorldSource.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/ScriptedAdapter.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="VerdictRule.h" />
+    <ClInclude Include="PerformanceBlock.h" />
+    <ClInclude Include="SimRunner.h" />
+    <ClInclude Include="Adapters/Weather/WeatherLayerIds.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherSetup.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherWorldView.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherAdapter.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/WeatherStubWorldSource.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/SlowVerdictHelper.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Adapters/Weather/WeatherRunData.h">
+      <Filter>Adapters</Filter>
+    </ClInclude>
+    <ClInclude Include="Bake/HexDistance.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
+    <ClInclude Include="Bake/Prechecks.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
+    <ClInclude Include="Bake\Recipe.h">
+      <Filter>Bake</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DraoiHexWorldSimRunner.cpp" />
+    <ClCompile Include="CheckGuards.cpp" />
+    <ClCompile Include="AtomicWrite.cpp" />
+    <ClCompile Include="BaselineStore.cpp" />
+    <ClCompile Include="EdgeCaseTable.cpp" />
+    <ClCompile Include="RunReport.cpp" />
+    <ClCompile Include="CheckRegistry.cpp" />
+    <ClCompile Include="RunPlan.cpp" />
+    <ClCompile Include="RecordingTrace.cpp" />
+    <ClCompile Include="VerdictRule.cpp" />
+    <ClCompile Include="PerformanceBlock.cpp" />
+    <ClCompile Include="SimRunner.cpp" />
+    <ClCompile Include="Adapters/Weather/WeatherSetup.cpp">
+      <Filter>Adapters</Filter>
+    </ClCompile>
+    <ClCompile Include="Adapters/Weather/WeatherAdapter.cpp">
+      <Filter>Adapters</Filter>
+    </ClCompile>
+    <ClCompile Include="Testing/SlowVerdictHelper.cpp">
+      <Filter>Testing</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake/HexDistance.cpp">
+      <Filter>Bake</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake/Prechecks.cpp">
+      <Filter>Bake</Filter>
+    </ClCompile>
+    <ClCompile Include="Bake\Recipe.cpp">
+      <Filter>Bake</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="dia.draoi.hexworldsimrunner.architecture.module.md">
+      <Filter>Docs</Filter>
+    </None>
+  </ItemGroup>
+</Project>

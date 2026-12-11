@@ -1,0 +1,6 @@
+{
+  "format": "dia.toon_grain_params",
+  "version": 1,
+  "grain.strength": 0.06,
+  "grain.cellsPerUv": 512.0
+}

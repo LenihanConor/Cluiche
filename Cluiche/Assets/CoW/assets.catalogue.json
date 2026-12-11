@@ -1,0 +1,563 @@
+{
+    "assets": [
+        {
+            "content_hash": 0,
+            "id": "stage.global",
+            "references": [
+                {
+                    "target": "manifest.cow_main",
+                    "type": "contains"
+                },
+                {
+                    "target": "ui.debug_panel_page",
+                    "type": "contains"
+                }
+            ],
+            "scope": "global",
+            "source_path": "global.stage.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "stage"
+        },
+        {
+            "content_hash": 0,
+            "id": "manifest.cow_main",
+            "references": [],
+            "scope": "global",
+            "source_path": "cow_main.diaapp",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc/ApplicationFlow"
+            ],
+            "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "stage.f2core_runtime",
+            "references": [
+                {
+                    "target": "manifest.f2core_runtime",
+                    "type": "contains"
+                }
+            ],
+            "scope": "global",
+            "source_path": "Stages/F2CoreRuntime/f2_core_runtime.diastage",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "stage"
+        },
+        {
+            "content_hash": 0,
+            "id": "manifest.f2core_runtime",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/F2CoreRuntime/misc/ApplicationFlow/f2_core_runtime.diaapp",
+            "stage_name": "F2CoreRuntime",
+            "status": "active",
+            "tags": [
+                "misc/ApplicationFlow"
+            ],
+            "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "stage.front_end",
+            "references": [
+                {
+                    "target": "manifest.front_end",
+                    "type": "contains"
+                }
+            ],
+            "scope": "global",
+            "source_path": "Stages/FrontEnd/front_end.diastage",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "stage"
+        },
+        {
+            "content_hash": 0,
+            "id": "manifest.front_end",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/FrontEnd/misc/ApplicationFlow/front_end.diaapp",
+            "stage_name": "FrontEnd",
+            "status": "active",
+            "tags": [
+                "misc/ApplicationFlow"
+            ],
+            "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "ui.debug_panel_page",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Presentation/UI/debug-panel.html",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "Presentation/UI"
+            ],
+            "type": "ui"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.biomes",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/biomes.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.biomes_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/biomes.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.strata",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/strata.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.strata_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/strata.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.guarantees",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/guarantees.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.guarantees_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/guarantees.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.terrain_rules_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Rules/terrain_rules.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.world_step_budget_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/World/world_step_budget.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_layers_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/weather_layers.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_parameters_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/weather_parameters.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.hydro_params_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Hydrology/hydro_parameters.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.influence_kinds",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/influence_kinds.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.influence_kinds_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/influence_kinds.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.climate_cycles",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/climate_cycles.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.climate_cycles_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/climate_cycles.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_coastal_storm",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/coastal_storm.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_drought",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/drought.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "author": "game",
+            "content_hash": 0,
+            "id": "json.world_bundle_coast_range",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Worlds/coast_range.cowworld",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "author": "game",
+            "content_hash": 0,
+            "id": "json.world_bundle_dry_interior",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Worlds/dry_interior.cowworld",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_rain_shadow",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/rain_shadow.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_spring_melt",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/spring_melt.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_preset_winter_snow",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Presets/winter_snow.weather_preset.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_view",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/weather_view.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.worldgen_view",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/worldgen_view.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.worldshape_archipelago",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Presets/archipelago.worldshape.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.worldshape_continental",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Presets/continental.worldshape.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.worldshape_highlands",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Presets/highlands.worldshape.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "stage.world_gen_testbed",
+            "references": [
+                {
+                    "target": "manifest.world_gen_testbed",
+                    "type": "contains"
+                }
+            ],
+            "scope": "global",
+            "source_path": "Stages/WorldGenTestbed/world_gen_testbed.diastage",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "stage"
+        },
+        {
+            "content_hash": 0,
+            "id": "manifest.world_gen_testbed",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WorldGenTestbed/misc/ApplicationFlow/world_gen_testbed.diaapp",
+            "stage_name": "WorldGenTestbed",
+            "status": "active",
+            "tags": [
+                "misc/ApplicationFlow"
+            ],
+            "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "stage.weather_testbed",
+            "references": [
+                {
+                    "target": "manifest.weather_testbed",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_baseline",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_selectors",
+                    "type": "contains"
+                }
+            ],
+            "scope": "global",
+            "source_path": "Stages/WeatherTestbed/weather_testbed.diastage",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "stage"
+        },
+        {
+            "content_hash": 0,
+            "id": "manifest.weather_testbed",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/misc/ApplicationFlow/weather_testbed.diaapp",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc/ApplicationFlow"
+            ],
+            "type": "manifest"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_baseline",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/baseline.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_selectors",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/selectors.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        }
+    ]
+}

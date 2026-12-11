@@ -7,6 +7,8 @@ namespace Dia { namespace Graphics3D { class Mesh3DFrameData; } }
 namespace Dia { namespace Mesh3D { class Mesh3DAssetHandler; } }
 namespace Dia { namespace Bgfx { class ShaderProgram; } }
 
+#include <DiaBgfx/Resources/RenderTarget.h>
+
 namespace Dia { namespace Bgfx3D {
 
 class MeshGpuCache;
@@ -35,8 +37,7 @@ public:
 
 private:
     unsigned short             mViewId;
-    unsigned short             mShadowFramebuffer;  // bgfx::FrameBufferHandle::idx
-    unsigned short             mShadowTexture;      // bgfx::TextureHandle::idx (depth)
+    Dia::Bgfx::RenderTarget    mShadowTarget;       // depth-only, sampleable
     MeshGpuCache*              mCache;
     Dia::Bgfx::ShaderProgram*  mShadowProgram;      // not owned
     float                      mLightViewProj[16];  // cached from last RenderShadowMap

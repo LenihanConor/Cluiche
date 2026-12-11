@@ -49,10 +49,10 @@
       <Filter>Registry</Filter>
     </ClInclude>
     <ClInclude Include="Testing\LightBuilder3D.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
     <ClInclude Include="Behaviours\LightPathBehaviour3D.h">
       <Filter>Behaviours</Filter>
-    </ClInclude>
-      <Filter>Testing</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -69,10 +69,10 @@
       <Filter>Behaviours</Filter>
     </ClCompile>
     <ClCompile Include="Registry\LightRegistry3D.cpp">
+      <Filter>Registry</Filter>
+    </ClCompile>
     <ClCompile Include="Behaviours\LightPathBehaviour3D.cpp">
       <Filter>Behaviours</Filter>
-    </ClCompile>
-      <Filter>Registry</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

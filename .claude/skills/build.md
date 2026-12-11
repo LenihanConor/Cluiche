@@ -29,7 +29,8 @@ Build individual projects or the entire Cluiche solution with proper dependency 
 - **DiaWindow**: Window management (depends on DiaGraphics)
 - **DiaInput**: Input handling
 - **DiaUI**: Base UI system (depends on DiaCore, DiaInput)
-- **DiaSFML**: SFML integration (depends on DiaCore, DiaMaths, DiaGraphics, DiaWindow)
+- **DiaSDL**: SDL3 window and input backend (depends on DiaCore, DiaMaths, DiaGraphics, DiaWindow)
+- **DiaBgfx / DiaBgfx3D**: bgfx 2D and 3D renderer
 - **DiaAPI**: Plugin-based CLI (depends on DiaCore)
 
 ## Options
@@ -103,7 +104,7 @@ msbuild Cluiche/Cluiche.sln /p:Configuration=<config> /p:Platform=x64 /nologo /v
 
 - Dia modules: `Dia/<ModuleName>/<ModuleName>.vcxproj`
 - CluicheTest: `Cluiche/CluicheTest/CluicheTest.vcxproj`
-- GoogleTests: `Cluiche/Tests/GoogleTests/GoogleTests.vcxproj`
+- Test suites: `Dia/Tests/DiaTests/DiaTests.vcxproj`, `Draoi/Tests/DraoiTests/DraoiTests.vcxproj`, `Cluiche/CoW/Tests/CoWTests.vcxproj`, `Cluiche/Tests/CluicheTests/CluicheTests.vcxproj` (prefer `dia run googletest [--layer <layer>]`)
 - CluicheEditor: `Cluiche/CluicheEditor/CluicheEditor.vcxproj`
 
 ### 4. Parse Build Output

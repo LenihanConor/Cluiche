@@ -1,0 +1,77 @@
+{
+  "format": "dia.value_schema",
+  "version": 1,
+  "for": "dia.toon_hatch_params",
+  "entries": [
+    {
+      "key": "hatch.shadeGain",
+      "kind": "parameter",
+      "label": "hatch.shadeGain",
+      "description": "How strongly the shading value shifts the target ink coverage: 0 ignores shade, 1 moves coverage by 0.5 between lit and dark.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.0
+    },
+    {
+      "key": "hatch.noiseAmount",
+      "kind": "parameter",
+      "label": "hatch.noiseAmount",
+      "description": "Random variation of stroke width. Moves individual strokes, not the mean ink coverage.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.0
+    },
+    {
+      "key": "hatch.crossHatchThreshold",
+      "kind": "parameter",
+      "label": "hatch.crossHatchThreshold",
+      "description": "Target ink coverage above which a second stroke direction is added.",
+      "type": "float",
+      "min": 0.05,
+      "max": 0.95,
+      "default": 0.5
+    },
+    {
+      "key": "hatch.strokeAngle",
+      "kind": "parameter",
+      "label": "hatch.strokeAngle",
+      "description": "Direction of the primary strokes, in degrees.",
+      "type": "float",
+      "min": -90.0,
+      "max": 90.0,
+      "default": 45.0
+    },
+    {
+      "key": "hatch.crossAngleOffset",
+      "kind": "parameter",
+      "label": "hatch.crossAngleOffset",
+      "description": "Angle in degrees added to the primary direction for the cross strokes.",
+      "type": "float",
+      "min": 10.0,
+      "max": 170.0,
+      "default": 90.0
+    },
+    {
+      "key": "hatch.spacingMinPx",
+      "kind": "parameter",
+      "label": "hatch.spacingMinPx",
+      "description": "Smallest stroke spacing in pixels (the spacing used at the closest zoom).",
+      "type": "float",
+      "min": 2.0,
+      "max": 32.0,
+      "default": 6.0
+    },
+    {
+      "key": "hatch.spacingMaxPx",
+      "kind": "parameter",
+      "label": "hatch.spacingMaxPx",
+      "description": "Largest stroke spacing in pixels before the strokes double up.",
+      "type": "float",
+      "min": 3.0,
+      "max": 64.0,
+      "default": 12.0
+    }
+  ]
+}

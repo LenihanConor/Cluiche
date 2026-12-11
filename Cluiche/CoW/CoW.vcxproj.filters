@@ -1,0 +1,1030 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Debug">
+      <UniqueIdentifier>{c164b994-f21e-5bd7-8d15-ca00e5bc9d5e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Debug\BusTools">
+      <UniqueIdentifier>{3ec5be47-0b3d-5407-a556-f916a836e928}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Debug\DebugSections">
+      <UniqueIdentifier>{0765b3f4-1b01-52db-a0d9-7f1871f55c74}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game">
+      <UniqueIdentifier>{12d851b8-bd95-5ef5-b4dd-b22576d44e3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\FrontEnd">
+      <UniqueIdentifier>{bd34bdf9-0a8f-5bdd-9edf-048b4f5ce56a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\GameSpeed">
+      <UniqueIdentifier>{b83cf3c2-4a65-5ddf-a02c-781f56415383}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Plumbing">
+      <UniqueIdentifier>{4467541e-c55d-5cf6-9fdc-caace37b60f0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{d9260c44-3699-5f68-a624-ded8e2199470}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\Debug">
+      <UniqueIdentifier>{0a9f879a-eb9a-5f50-b37e-24ed59596850}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\Debug\Testing">
+      <UniqueIdentifier>{c8f82df3-4fd6-5ef6-a219-d714b27a9e80}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testbeds">
+      <UniqueIdentifier>{10a9beee-66ee-5c37-9414-2dc7ac062b59}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testbeds\F2Harness">
+      <UniqueIdentifier>{25d6a6b4-01fa-556f-ace9-625469ac5645}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testbeds\WeatherTestbed">
+      <UniqueIdentifier>{8489914e-dfa7-5342-bb9d-45fcf00c33f4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testbeds\WeatherTestbed\Testing">
+      <UniqueIdentifier>{4f3c790a-feba-50c2-aa43-6461007fbc82}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Testbeds\WorldGenTestbed">
+      <UniqueIdentifier>{328711d8-a844-5a0f-81a7-35d466efa758}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{3a2c50e8-534d-58a0-a3ae-2c4d4d62975a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\AssetBundle">
+      <UniqueIdentifier>{3f588df8-2235-5acc-a817-5fed187fbf18}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\AssetBundle\Pure">
+      <UniqueIdentifier>{fa064efe-c38f-5e15-b21a-c9cf74ad82f3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\AssetBundle\Testing">
+      <UniqueIdentifier>{f8f2a9e8-21fa-5422-bea1-c77a91531bba}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\History">
+      <UniqueIdentifier>{69cf9557-e6f9-5142-a5d0-5a796c361e34}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\Weather">
+      <UniqueIdentifier>{e4f67432-9006-5ab2-8b46-0a907b9c5c54}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\Weather\Debug">
+      <UniqueIdentifier>{12840ade-8aab-556a-8f93-d0a1a4c17f3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\WorldGen">
+      <UniqueIdentifier>{7cc6189a-da61-584c-b172-41075201188e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\WorldGen\CoWTesting">
+      <UniqueIdentifier>{752de26b-fcb0-5eea-9924-449d35ba579b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\WorldGen\Testing">
+      <UniqueIdentifier>{630d2517-cd27-5e48-a848-b70e48210a0d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\WorldStep">
+      <UniqueIdentifier>{ac3986e4-fcc4-58c0-9264-30a1713dd610}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World\WorldStep\Testing">
+      <UniqueIdentifier>{ae6fa442-556b-52b0-ac1a-12f723c8611c}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Main.cpp" />
+    <ClCompile Include="Game\FrontEnd\FrontEndModule.cpp">
+      <Filter>Game\FrontEnd</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Plumbing\RandomStreamModule.cpp">
+      <Filter>Game\Plumbing</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\BusTools\BusProbeModule.cpp">
+      <Filter>Debug\BusTools</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\BusTools\BusRecorderModule.cpp">
+      <Filter>Debug\BusTools</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameSpeed\GameSpeedControllerModule.cpp">
+      <Filter>Game\GameSpeed</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\GameSpeed\GameSpeedDebugDomain.cpp">
+      <Filter>Game\GameSpeed</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Plumbing\SaveLoadModule.cpp">
+      <Filter>Game\Plumbing</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2TestRunnerModule.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2Fingerprint.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2StreamIndependence.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2Scenario.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2DragonStub.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2PanelModel.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\F2Harness\F2TestRunnerDebugDomain.cpp">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClCompile>
+    <ClCompile Include="Game\Plumbing\SnapshotStoreAdapter.cpp">
+      <Filter>Game\Plumbing</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\WorldGenerationModule.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WorldGenTestbed\WorldGenTestbedModule.cpp">
+      <Filter>Testbeds\WorldGenTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\WorldGenDebugDomain.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\WorldGenViewHost.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldStep\WorldStepModule.cpp">
+      <Filter>World\WorldStep</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldStep\WorldStepStageBase.cpp">
+      <Filter>World\WorldStep</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldStep\WorldSimSaveCodec.cpp">
+      <Filter>World\WorldStep</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Debug\SimCommandSet.cpp">
+      <Filter>Shared\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Debug\ParamCommandHelper.cpp">
+      <Filter>Shared\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Debug\RecordsCommandHelper.cpp">
+      <Filter>Shared\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherStage.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherModule.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherTerrainBuilder.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherParameterStore.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherSaveFields.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherSaveParticipant.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\PrecipitationHistoryAdapter.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherCommand.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherCommandSink.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\StormDetector.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\DroughtDetector.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\ExplainCell.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WindOverlayPlan.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherLayerRegistration.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherCellFields.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherLayerSource.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherWindOverlay.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherCellDetails.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherStateCommands.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherQueries.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherCommands.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherHistoryEvents.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherMetrics.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherDebugDomain.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherInfluenceCommands.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="World\History\HistoryLabel.cpp">
+      <Filter>World\History</Filter>
+    </ClCompile>
+    <ClCompile Include="World\History\HistoryDriverCore.cpp">
+      <Filter>World\History</Filter>
+    </ClCompile>
+    <ClCompile Include="World\History\HistoryWorldId.cpp">
+      <Filter>World\History</Filter>
+    </ClCompile>
+    <ClCompile Include="World\History\HistoryDriverModule.cpp">
+      <Filter>World\History</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedHelpers.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedWeatherChecks.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedModule.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedTrace.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedDistance.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedAggregates.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedStorms.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedStormCell.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedRunTable.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT1.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT2.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT3.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT4.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT5.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT6.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT7.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT8.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT9.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\HexWorldAssetBundleModule.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BundleModuleConfig.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\ParticipantWiring.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BundleLoader.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\PackManager.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\StartStateManager.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\SessionHint.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\InitialBundlePicker.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\RealSessionFiles.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BakedWorlds.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\WorldBundleCommands.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\HexWorldAssetBundleApi.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BundleHealthReporter.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\HexWorldAssetBundleMetrics.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BundleBusEventSink.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\AssetLocator.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\WorldAssetCatalogueCheck.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\AssetLocatorWiring.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\LocatorBundleFileSource.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\Pure\CatalogueFile.cpp">
+      <Filter>World\AssetBundle\Pure</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\Pure\DiagameEditor.cpp">
+      <Filter>World\AssetBundle\Pure</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\SourceWriter.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\SaveCommands.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\SaveCoordinator.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\PackSaver.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TerrainSaver.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\StartStateSaver.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\BundleSaver.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\DefaultWorldSetter.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\WorldValidatedFlag.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\SavePreview.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\WorldGenTerrainBaker.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\WorldGenTerrainSignal.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\ParticipantProviders.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\WorldGen\TerrainParticipant.cpp">
+      <Filter>World\WorldGen</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\WeatherPackParticipant.cpp">
+      <Filter>World\Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\CowToolRefResolver.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\CowDebugSectionSet.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\CowDebugSectionsModule.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\ClockSection.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\WorldSection.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\HealthSection.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\WorldGenTimingContributor.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\ViewerSection.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\ParamSourceRegistry.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\HexWorldBundleLoaderAdapter.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCard.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCardModel.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Debug\DebugSections\StepBudget.cpp">
+      <Filter>Debug\DebugSections</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherFieldOffer.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Weather\Debug\WeatherWindHexOverlay.cpp">
+      <Filter>World\Weather\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldRecipes.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldBaker.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp">
+      <Filter>World\AssetBundle</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherViewHost.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
+      <Filter>Game\FrontEnd</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Plumbing\RandomStreamModule.h">
+      <Filter>Game\Plumbing</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\BusTools\BusProbeModule.h">
+      <Filter>Debug\BusTools</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\BusTools\BusRecorderModule.h">
+      <Filter>Debug\BusTools</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameSpeed\GameSpeedControllerModule.h">
+      <Filter>Game\GameSpeed</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameSpeed\GameSpeedMessages.h">
+      <Filter>Game\GameSpeed</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\GameSpeed\GameSpeedDebugDomain.h">
+      <Filter>Game\GameSpeed</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Plumbing\SaveLoadModule.h">
+      <Filter>Game\Plumbing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2TestRunnerModule.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2Fingerprint.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2StreamIndependence.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2Scenario.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2DragonStub.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2PanelModel.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2TestRunnerDebugDomain.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenerationMessages.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Game\Plumbing\SnapshotStoreAdapter.h">
+      <Filter>Game\Plumbing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenerationModule.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WorldGenTestbed\WorldGenTestbedModule.h">
+      <Filter>Testbeds\WorldGenTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenDebugDomain.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\IWorldGenView.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenPointerFrame.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenViewHost.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenMirrorRegistrar.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\F2Harness\F2StageResult.h">
+      <Filter>Testbeds\F2Harness</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\WorldStepModule.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\CoWTesting\GuaranteeSpecTestHelpers.h">
+      <Filter>World\WorldGen\CoWTesting</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\CoWStepSeedNames.h">
+      <Filter>Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\CoWNodeKinds.h">
+      <Filter>Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\CoWTesting\CoWTerrainRulesTestHelpers.h">
+      <Filter>World\WorldGen\CoWTesting</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\CoWCalendar.h">
+      <Filter>Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\Testing\WorldJsonTestWorlds.h">
+      <Filter>World\WorldGen\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\WorldStepStageBase.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\MutationQueue.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\SpinUpSlot.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\WorldSimSaveCodec.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\Testing\FakeWorldStage.h">
+      <Filter>World\WorldStep\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Debug\SimCommandSet.h">
+      <Filter>Shared\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Debug\ParamCommandHelper.h">
+      <Filter>Shared\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\WorldSimNames.h">
+      <Filter>Shared</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldStep\HoldGenerationToken.h">
+      <Filter>World\WorldStep</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Debug\Testing\FakeSimCommandHost.h">
+      <Filter>Shared\Debug\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Debug\RecordsCommandHelper.h">
+      <Filter>Shared\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\HydrologyInputsProvider.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherCause.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherEntry.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherLatch.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherStage.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherMessages.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherModule.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherTerrainBuilder.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\BiomeSeasonalBaseline.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherParameterStore.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherStateRecord.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherPreset.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherSideStore.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherSaveFields.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherSaveParticipant.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\IPrecipitationHistory.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\PrecipitationHistoryAdapter.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherCommand.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherCommandSink.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\StormDetector.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\DroughtDetector.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\ExplainCell.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WindOverlayPlan.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherLayerRegistration.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherCellFields.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherLayerSource.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherWindOverlay.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherCellDetails.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherStateCommands.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherQueries.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherCommands.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherHistoryEvents.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherMetrics.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherDebugDomain.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherInfluenceCommands.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="World\History\HistoryLabel.h">
+      <Filter>World\History</Filter>
+    </ClInclude>
+    <ClInclude Include="World\History\HistoryDriverCore.h">
+      <Filter>World\History</Filter>
+    </ClInclude>
+    <ClInclude Include="World\History\HistoryWorldId.h">
+      <Filter>World\History</Filter>
+    </ClInclude>
+    <ClInclude Include="World\History\HistoryDriverModule.h">
+      <Filter>World\History</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedHelpers.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedWeatherChecks.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedModule.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherLayerIds.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedTrace.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedDistance.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedAggregates.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedStorms.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedStormCell.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedRunTable.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedStubWorlds.h">
+      <Filter>Testbeds\WeatherTestbed\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT1.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT2.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT3.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT4.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT5.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT6.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT7.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT8.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedChecksT9.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherScriptedTrace.h">
+      <Filter>Testbeds\WeatherTestbed\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedReopen.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedBundleStatus.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedBundleLoader.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\Testing\FakeBundleLoader.h">
+      <Filter>Testbeds\WeatherTestbed\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\HexWorldAssetBundleModule.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BundleModuleConfig.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\ParticipantWiring.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\HexWorldAssetBundleMessages.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\FakeParticipantProvider.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\IWorldAssetParticipantProvider.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BundleLoader.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\BundleLoaderFakes.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\BundleLoaderFixture.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\ManagerFakes.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\PackManager.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\StartStateManager.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\SessionHint.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\InitialBundlePicker.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\RealSessionFiles.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BakedWorlds.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\WorldBundleCommands.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\WorldCommandRig.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\IHexWorldAssetBundleApi.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\HexWorldAssetBundleApi.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BundleHealthReporter.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\HexWorldAssetBundleMetrics.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BundleBusEventSink.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\WorldAssetKinds.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\AssetLocator.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\WorldAssetCatalogueCheck.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\AssetLocatorWiring.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\LocatorBundleFileSource.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Pure\CatalogueFile.h">
+      <Filter>World\AssetBundle\Pure</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Pure\DiagameEditor.h">
+      <Filter>World\AssetBundle\Pure</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\SourceWriter.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\SaveCommands.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\SaveCoordinator.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\PackSaver.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TerrainBaker.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TerrainSaver.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\StartStateSaver.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\BundleSaver.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\DefaultWorldSetter.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\WorldValidatedFlag.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\SavePreview.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\SaveCommandRig.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenTerrainBaker.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\WorldGenTerrainSignal.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\ParticipantProviders.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\IWorldValidatedReceiver.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\WorldGen\TerrainParticipant.h">
+      <Filter>World\WorldGen</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\WeatherPackParticipant.h">
+      <Filter>World\Weather</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\CowToolRefResolver.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\CowDebugSectionSet.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\CowDebugSectionsModule.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\ClockSection.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\WorldSection.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\HealthSection.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\WorldGenTimingContributor.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\ViewerSection.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\ParamSourceRegistry.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\HexWorldBundleLoaderAdapter.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCard.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedDebugWiring.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCardModel.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedSelectors.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Debug\DebugSections\StepBudget.h">
+      <Filter>Debug\DebugSections</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherFieldOffer.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Weather\Debug\WeatherWindHexOverlay.h">
+      <Filter>World\Weather\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedWorldStep.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WorldStepModuleAdapter.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\IWeatherTestbedCommandSink.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCommandList.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherTestbedCardSection.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldRecipes.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldBaker.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\TestWorldCommands.h">
+      <Filter>World\AssetBundle</Filter>
+    </ClInclude>
+    <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h">
+      <Filter>World\AssetBundle\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherViewHost.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

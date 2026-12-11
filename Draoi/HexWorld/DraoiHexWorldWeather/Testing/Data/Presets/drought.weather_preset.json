@@ -1,0 +1,20 @@
+{
+    "format": "draoi.weather_preset",
+    "version": 1,
+    "name": "drought",
+    "season": "Summer",
+    "derived": {
+        "dist_water": { "distance": { "from": "water" } }
+    },
+    "selectors": {
+        "water":     { "op": "!=", "slot": "terrain", "field": "water_source", "value": 0 },
+        "far_water": { "op": ">=", "slot": "derived", "field": "dist_water", "value": 6 }
+    },
+    "fills": [
+        { "field": "moisture", "value": 0.05, "where": "far_water" }
+    ],
+    "forcings": [
+        { "kind": "PressureHold", "where": "far_water", "value": 0.8, "weeks": 8 },
+        { "kind": "WindOverride", "where": "far_water", "direction": "inland", "speed": 0.5, "weeks": 8 }
+    ]
+}
