@@ -433,7 +433,7 @@ namespace Dia::CellFieldBake
         // Texel-space coordinates (global texel units) of a point inside the rect; false otherwise.
         bool ToTexelSpace(const BakedFields& f, const BakeParams& params, float x, float y, float& tx, float& ty)
         {
-            if (f.rect.w == 0 || f.rect.h == 0 || f.owner == nullptr || f.scalars == nullptr) return false;
+            if (f.rect.w == 0 || f.rect.h == 0 || f.owner == nullptr) return false;
             if (!(params.texelsPerUnit > 0.0f)) return false;
             tx = x * params.texelsPerUnit;
             ty = y * params.texelsPerUnit;
