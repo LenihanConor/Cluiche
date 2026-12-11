@@ -6,7 +6,11 @@
 #include "TexelOwner.h"
 
 #include <DiaGraphics/CellField/CellGridDesc.h>
+#include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -144,21 +148,25 @@ namespace Dia::CellFieldBake
         const float t = params.texelsPerUnit;
         if (!(ex > 0.0f) || !(ey > 0.0f) || !(t > 0.0f))
         {
+            DIA_LOG_ERROR("CFB", "Texel grid rejected: bad params (bounds %g x %g, texelsPerUnit %g must all be > 0)", ex, ey, t);
             return false;
         }
         const double tw = std::ceil(static_cast<double>(ex) * static_cast<double>(t));
         const double th = std::ceil(static_cast<double>(ey) * static_cast<double>(t));
         if (!(tw >= 1.0) || !(th >= 1.0) || tw > 4294967295.0 || th > 4294967295.0)
         {
+            DIA_LOG_ERROR("CFB", "Texel grid rejected: extent %g x %g texels does not fit 32 bits", tw, th);
             return false;
         }
         if (tw * th > 18446744073709551615.0 / 2.0)
         {
+            DIA_LOG_ERROR("CFB", "Texel grid rejected: %g x %g texels overflows the texel count", tw, th);
             return false;
         }
         const uint64_t total = static_cast<uint64_t>(tw) * static_cast<uint64_t>(th);
         if (total > 0xFFFFFFFFull)
         {
+            DIA_LOG_ERROR("CFB", "Texel grid rejected: %llu texels exceeds 32-bit texel count", static_cast<unsigned long long>(total));
             return false;
         }
         out.width = static_cast<uint32_t>(tw);
@@ -269,20 +277,25 @@ namespace Dia::CellFieldBake
 
     bool BakeRegion(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, TexelRect rect, BakedFields& out)
     {
+        DIA_PROFILE_SCOPE("cellfieldbake.bake_region", ::Dia::Observation::Profile::Category::kDiaGraphics);
+        const auto t0 = std::chrono::steady_clock::now();
         out.Free();
 
         if (!inputs.grid || !inputs.primaryClass || !inputs.secondaryClass)
         {
+            DIA_LOG_ERROR("CFB", "Bake rejected: null grid or class array");
             return false;
         }
         if (inputs.scalarCount > 0 && !inputs.scalarLayers)
         {
+            DIA_LOG_ERROR("CFB", "Bake rejected: %u scalar layers declared but scalarLayers is null", inputs.scalarCount);
             return false;
         }
         for (uint32_t s = 0; s < inputs.scalarCount; ++s)
         {
             if (!inputs.scalarLayers[s])
             {
+                DIA_LOG_ERROR("CFB", "Bake rejected: scalar layer %u is null", s);
                 return false;
             }
         }
@@ -292,18 +305,28 @@ namespace Dia::CellFieldBake
             return false;
         }
         const uint64_t texels64 = static_cast<uint64_t>(rect.w) * rect.h;
-        if (texels64 == 0 || texels64 > kMaxTexels)
+        if (texels64 == 0)
         {
+            DIA_LOG_ERROR("CFB", "Bake rejected: empty rect %u x %u", rect.w, rect.h);
+            return false;
+        }
+        if (texels64 > kMaxTexels)
+        {
+            DIA_LOG_ERROR("CFB", "Bake rejected: rect %u x %u = %llu texels exceeds kMaxTexels %u",
+                          rect.w, rect.h, static_cast<unsigned long long>(texels64), static_cast<unsigned>(kMaxTexels));
             return false;
         }
         if (static_cast<uint64_t>(rect.x) + rect.w > tg.width || static_cast<uint64_t>(rect.y) + rect.h > tg.height)
         {
+            DIA_LOG_ERROR("CFB", "Bake rejected: rect (%u,%u) %u x %u is outside the %u x %u texel grid",
+                          rect.x, rect.y, rect.w, rect.h, tg.width, tg.height);
             return false;
         }
 
         Detail::RingTable ring;
         if (!ring.Build(*inputs.grid))
         {
+            DIA_LOG_ERROR("CFB", "Bake rejected: ring table build failed for the cell grid");
             return false;
         }
 
@@ -320,6 +343,8 @@ namespace Dia::CellFieldBake
         tmp.owner = new (std::nothrow) uint16_t[texels];
         if ((sc && !tmp.scalars) || !tmp.primaryFraction || !tmp.primary || !tmp.secondary || !tmp.margin || !tmp.owner)
         {
+            DIA_LOG_ERROR("CFB", "Bake failed: allocation of %llu texels (%u scalars) failed",
+                          static_cast<unsigned long long>(texels64), sc);
             return false;
         }
 
@@ -375,11 +400,20 @@ namespace Dia::CellFieldBake
         }
 
         out = static_cast<BakedFields&&>(tmp);
+
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const size_t bytes = out.ByteSize();
+        auto& metrics = Dia::Observation::Metric::MetricRegistry::Instance();
+        metrics.RegisterGauge(Dia::Core::StringCRC(kMetricBakeMs))->Set(ms);
+        metrics.RegisterGauge(Dia::Core::StringCRC(kMetricBakeBytes))->Set(static_cast<double>(bytes));
+        DIA_LOG_INFO("CFB", "Baked %u x %u texels, %llu bytes, %.3f ms", rect.w, rect.h,
+                     static_cast<unsigned long long>(bytes), ms);
         return true;
     }
 
     bool Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, BakedFields& out)
     {
+        DIA_PROFILE_SCOPE("cellfieldbake.bake", ::Dia::Observation::Profile::Category::kDiaGraphics);
         out.Free();
         TexelGrid tg;
         if (!ComputeTexelGrid(owner, params, tg))

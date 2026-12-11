@@ -2,6 +2,7 @@
 
 #include <DiaCellLayers/CellLayerRegistry.h>
 #include <DiaGraphics/CellField/CellGridDesc.h>
+#include <DiaObservation/Log/DiaLog.h>
 
 #include <cmath>
 #include <cstring>
@@ -65,10 +66,11 @@ namespace Dia::CellFieldBake
 
     namespace
     {
-        InputResult Fail(InputResult r, BakeInputs& out, Dia::Core::StringCRC* failedLayer, Dia::Core::StringCRC id)
+        InputResult Fail(InputResult r, BakeInputs& out, Dia::Core::StringCRC* failedLayer, Dia::Core::StringCRC id, const char* why)
         {
             out = BakeInputs();
             if (failedLayer) *failedLayer = id;
+            DIA_LOG_ERROR("CFB", "GatherFromRegistry failed: %s (layer id 0x%x)", why, static_cast<unsigned>(id.Value()));
             return r;
         }
 
@@ -90,37 +92,37 @@ namespace Dia::CellFieldBake
                                    InputScratch& scratch, BakeInputs& out, Dia::Core::StringCRC* failedLayer)
     {
         using Dia::Core::StringCRC;
-        if (ids.scalarCount > 0 && ids.scalars == nullptr) return Fail(InputResult::NullArg, out, nullptr, StringCRC());
+        if (ids.scalarCount > 0 && ids.scalars == nullptr) return Fail(InputResult::NullArg, out, nullptr, StringCRC(), "scalar ids null while scalarCount > 0");
 
         const Dia::CellLayers::CellLayerDesc* prim = registry.Find(ids.primaryClass);
-        if (!prim || !prim->read || !prim->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.primaryClass);
+        if (!prim || !prim->read || !prim->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.primaryClass, "layer not found or has no read/grid");
         const Dia::CellLayers::CellLayerDesc* sec = registry.Find(ids.secondaryClass);
-        if (!sec || !sec->read || !sec->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.secondaryClass);
+        if (!sec || !sec->read || !sec->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.secondaryClass, "layer not found or has no read/grid");
 
         // Look every scalar up first so MissingLayer wins over mismatch/read errors. Bounded by the registry capacity.
         const Dia::CellLayers::CellLayerDesc* scalarDescs[Dia::CellLayers::CellLayerRegistry::kMaxLayers];
         if (ids.scalarCount > Dia::CellLayers::CellLayerRegistry::kMaxLayers)
-            return Fail(InputResult::NullArg, out, nullptr, StringCRC());
+            return Fail(InputResult::NullArg, out, nullptr, StringCRC(), "scalarCount exceeds registry layer capacity");
         for (uint32_t i = 0; i < ids.scalarCount; ++i)
         {
             const Dia::CellLayers::CellLayerDesc* d = registry.Find(ids.scalars[i]);
-            if (!d || !d->read || !d->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.scalars[i]);
+            if (!d || !d->read || !d->grid) return Fail(InputResult::MissingLayer, out, failedLayer, ids.scalars[i], "layer not found or has no read/grid");
             scalarDescs[i] = d;
         }
 
         const Dia::Graphics::CellGridDesc* grid = prim->grid;
-        if (sec->grid != grid) return Fail(InputResult::GridMismatch, out, failedLayer, ids.secondaryClass);
+        if (sec->grid != grid) return Fail(InputResult::GridMismatch, out, failedLayer, ids.secondaryClass, "layer is on a different grid than the primary class");
         for (uint32_t i = 0; i < ids.scalarCount; ++i)
-            if (scalarDescs[i]->grid != grid) return Fail(InputResult::GridMismatch, out, failedLayer, ids.scalars[i]);
+            if (scalarDescs[i]->grid != grid) return Fail(InputResult::GridMismatch, out, failedLayer, ids.scalars[i], "layer is on a different grid than the primary class");
 
         const uint32_t cells = static_cast<uint32_t>(grid->width) * grid->height;
-        if (cells == 0) return Fail(InputResult::NullArg, out, nullptr, StringCRC());
-        if (!scratch.Resize(cells, ids.scalarCount)) return Fail(InputResult::NullArg, out, nullptr, StringCRC());
+        if (cells == 0) return Fail(InputResult::NullArg, out, nullptr, StringCRC(), "grid has zero cells");
+        if (!scratch.Resize(cells, ids.scalarCount)) return Fail(InputResult::NullArg, out, nullptr, StringCRC(), "scratch resize failed");
 
         if (!ReadClass(*prim, scratch.Temp(), cells, kMaxPrimary, scratch.Primary()))
-            return Fail(InputResult::TooManyClasses, out, failedLayer, ids.primaryClass);
+            return Fail(InputResult::TooManyClasses, out, failedLayer, ids.primaryClass, "class layer value is not an integer in range");
         if (!ReadClass(*sec, scratch.Temp(), cells, kMaxSecondary, scratch.Secondary()))
-            return Fail(InputResult::TooManyClasses, out, failedLayer, ids.secondaryClass);
+            return Fail(InputResult::TooManyClasses, out, failedLayer, ids.secondaryClass, "class layer value is not an integer in range");
         for (uint32_t i = 0; i < ids.scalarCount; ++i)
             scalarDescs[i]->read(scratch.Layer(i), cells);
 

@@ -21,6 +21,10 @@ namespace Dia::CellFieldBake
     // Maximum number of texels in a baked field
     static constexpr uint32_t kMaxTexels = 1u << 24;
 
+    // Gauges set on every successful Bake/BakeRegion (log channel "CFB").
+    static constexpr const char* kMetricBakeMs = "cfb.bake_ms";        // last bake duration, milliseconds
+    static constexpr const char* kMetricBakeBytes = "cfb.bake_bytes";  // last bake output size, bytes
+
     // Bake parameters
     struct BakeParams
     {
