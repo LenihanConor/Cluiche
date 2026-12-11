@@ -49,4 +49,87 @@ namespace Dia::CellFieldBake::Detail
             return 0.0f;
         return inputs.outsideScalars[scalarIndex];
     }
+
+    namespace
+    {
+        // Largest-remainder quantisation so the 8-bit values sum to exactly 255 (lower index wins ties).
+        void Quantise(PrimaryResult& r)
+        {
+            uint32_t total = 0;
+            float rem[kMaxPrimary];
+            for (uint32_t i = 0; i < kMaxPrimary; ++i)
+            {
+                const float v = r.fraction[i] * 255.0f;
+                const uint32_t fl = static_cast<uint32_t>(v);
+                r.fraction8[i] = static_cast<uint8_t>(fl);
+                rem[i] = v - static_cast<float>(fl);
+                total += fl;
+            }
+            while (total < 255)
+            {
+                uint32_t best = 0;
+                for (uint32_t i = 1; i < kMaxPrimary; ++i)
+                    if (rem[i] > rem[best]) best = i;
+                ++r.fraction8[best];
+                rem[best] = -1.0f;
+                ++total;
+            }
+        }
+    }
+
+    PrimaryResult ClassifyPrimary(const RingWeights& weights, const uint8_t* primaryClass, const BakeParams& params)
+    {
+        PrimaryResult r;
+        const uint32_t majority = params.primaryMajorityClass < kMaxPrimary ? params.primaryMajorityClass : 0u;
+        float acc[kMaxPrimary] = {};
+        float total = 0.0f;
+        if (primaryClass != nullptr)
+        {
+            for (uint32_t i = 0; i < weights.count; ++i)
+            {
+                const uint8_t c = primaryClass[weights.cells[i]];
+                if (c < kMaxPrimary)
+                {
+                    acc[c] += weights.w[i];
+                    total += weights.w[i];
+                }
+            }
+        }
+        if (!(total > kTinySum))
+        {
+            r.winner = static_cast<uint8_t>(majority);
+            r.fraction[majority] = 1.0f;
+            Quantise(r);
+            return r;
+        }
+        for (uint32_t i = 0; i < kMaxPrimary; ++i)
+            r.fraction[i] = acc[i] / total;
+
+        if (r.fraction[majority] >= 0.5f)
+        {
+            r.winner = static_cast<uint8_t>(majority);
+        }
+        else
+        {
+            int best = -1;
+            for (uint32_t i = 0; i < kMaxPrimary; ++i)
+            {
+                if (i == majority) continue;
+                if (best < 0 || acc[i] > acc[best]) best = static_cast<int>(i);
+            }
+            r.winner = (best >= 0 && acc[best] > 0.0f) ? static_cast<uint8_t>(best) : static_cast<uint8_t>(majority);
+        }
+        Quantise(r);
+        return r;
+    }
+
+    PrimaryResult OutsidePrimary(const BakeParams& params)
+    {
+        PrimaryResult r;
+        const uint32_t c = params.outsidePrimary < kMaxPrimary ? params.outsidePrimary : 0u;
+        r.winner = static_cast<uint8_t>(c);
+        r.fraction[c] = 1.0f;
+        r.fraction8[c] = 255;
+        return r;
+    }
 }

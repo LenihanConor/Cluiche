@@ -26,4 +26,20 @@ namespace Dia::CellFieldBake::Detail
 
     // outsideScalars[scalarIndex], or 0 when outsideScalars is null or the index is out of range.
     float OutsideScalar(const BakeInputs& inputs, uint32_t scalarIndex);
+
+    // Primary class decision for one texel.
+    struct PrimaryResult
+    {
+        uint8_t winner = 0;
+        float   fraction[kMaxPrimary] = {};    // 0..1, sums to ~1
+        uint8_t fraction8[kMaxPrimary] = {};   // 0..255, sums to exactly 255
+    };
+
+    // fraction[c] = weight share of ring cells with primaryClass == c. primaryMajorityClass wins when its share
+    // is >= 0.5, otherwise the largest other share (ties to the lower id; all-zero falls back to the majority
+    // class). Class ids >= kMaxPrimary are ignored.
+    PrimaryResult ClassifyPrimary(const RingWeights& weights, const uint8_t* primaryClass, const BakeParams& params);
+
+    // The outside texel: winner = outsidePrimary (clamped to a valid id), fraction 1 there.
+    PrimaryResult OutsidePrimary(const BakeParams& params);
 }
