@@ -361,6 +361,9 @@
     <Filter Include="DiaToonShading">
       <UniqueIdentifier>{48f2f300-326e-4bd5-8ea2-4c80512afed2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DiaCellFieldBake">
+      <UniqueIdentifier>{4c864046-2f42-462f-8492-e9ca389c6b6b}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -2864,6 +2867,9 @@
     </ClCompile>
     <ClCompile Include="DiaToonShading\TestToonShadowWarpValue.cpp">
       <Filter>DiaToonShading</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeSmoke.cpp">
+      <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

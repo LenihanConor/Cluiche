@@ -1,0 +1,21 @@
+**Spec:** @docs/specs/applications/dia/systems/diacellfieldbake/fields-and-classes.md
+**Status:** In Progress
+
+Build order inside the feature: skeleton, then the per-texel kernel pieces (noise, owner, rings, scalars, classes), then the region bake and queries, then the seam and adapter tests, observability and the golden. Tests live in `Dia/Tests/DiaTests/DiaCellFieldBake/` (run with `--layer dia` filters `CellFieldBake*`); test helpers (hand-built grids, the square test owner) live in `Dia/DiaCellFieldBake/Testing/`.
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 1 | Module skeleton: `Dia/DiaCellFieldBake/` project (static lib, modelled on DiaToonShading), module doc, vcxproj + filters, sln entry, DiaTests reference, `dia check deps` | `dia check deps` + `dia check arch` clean; DiaTests builds with one smoke test | Pending | sonnet | Raised from haiku: a new top-level project, not a sub-module, so `dia scaffold module` does not cover it |
+| 2 | Value noise and warp (integer-hash, deterministic), `WarpedPoint`, unit tests | RED-GREEN: noise range, repeatability, seed changes output; AC 16 (owner/class re-derivation part lands with task 8) | Pending | sonnet | |
+| 3 | `ITexelOwner` + `HexFlatTopOddQOwner` (bounds, closed-form owner, centres) | RED-GREEN: owner of every cell centre is that cell; outside = `kNoOwner`; bounds formula | Pending | sonnet | |
+| 4 | Ring table (19-cell neighbourhoods, dedup, edges) | RED-GREEN: interior 19, corner/edge smaller; no duplicates | Pending | sonnet | |
+| 5 | Smooth scalars (weights, average) and outside values | RED-GREEN: AC 3, 4 | Pending | sonnet | |
+| 6 | Primary class + fractions | RED-GREEN: AC 5 | Pending | sonnet | |
+| 7 | Secondary class, margin, owner | RED-GREEN: AC 6, 7, 8 | Pending | sonnet | |
+| 8 | `ComputeTexelGrid`, `BakeRegion`/`Bake`, packed allocation, texel cap, `Hash()`, half-float helpers | RED-GREEN: AC 1, 2, 3, 10 (tile stitching), AC 16 re-derivation | Pending | sonnet | |
+| 9 | `OwnerAt` / `SampleAt` | RED-GREEN: AC 11 | Pending | sonnet | |
+| 10 | Hex-border test and square-grid seam test | AC 9, 13 | Pending | sonnet | |
+| 11 | `GatherFromRegistry` adapter | RED-GREEN: AC 12 | Pending | sonnet | Needs the DiaCellLayers project reference |
+| 12 | Observability: log channel `CFB`, profile scopes, metrics `cfb.bake_ms` / `cfb.bake_bytes` | AC 15 | Pending | haiku | |
+| 13 | Synthetic-grid goldens (Small/Standard/Large × seeds 1–3) + prototype parity capture | AC 14 | Pending | sonnet | Dia tests cannot load CoW worlds; the parity capture against World Generation seed 1 Small needs a CoW-side or tool-side run and the user's sign-off. Confirm the approach with the user before dispatch |
+| 14 | Exhaustive test pass: gap audit + edge tests across tasks 2–13 | All `CellFieldBake*` green | Pending | sonnet | Standing close-out rule (no mutation checks) |

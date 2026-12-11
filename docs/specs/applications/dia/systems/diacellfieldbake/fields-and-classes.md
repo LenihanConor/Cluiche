@@ -8,7 +8,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/world.js` (`World.buildFields`, `pointToCell`, `warp`, `cellAtWarped`)
 
 ## Status
-`Approved` (2026-11-20, user). Interview answers: inputs through DiaCellLayers views, hex flat-top odd-q with a generic seam, two generic class partitions, uint16 owner. **Amended 2026-11-23 (layer split, user; re-confirmed 2026-11-23):** `WarpedPoint` added to the public interface (AC 16) for DraoiHexWorldRelief; relief and rivers now point to Draoi. **Amended before approval (user, 2026-11-20):** tiled bake (`BakeRegion`) and packed output (half-float scalars, 8-bit fractions), so memory at Large stays near 60 MB and a renderer can bake only the visible tiles.
+`Approved` (2026-11-20, user). Plan: [fields-and-classes.plan.md](fields-and-classes.plan.md). Interview answers: inputs through DiaCellLayers views, hex flat-top odd-q with a generic seam, two generic class partitions, uint16 owner. **Amended 2026-11-23 (layer split, user; re-confirmed 2026-11-23):** `WarpedPoint` added to the public interface (AC 16) for DraoiHexWorldRelief; relief and rivers now point to Draoi. **Amended before approval (user, 2026-11-20):** tiled bake (`BakeRegion`) and packed output (half-float scalars, 8-bit fractions), so memory at Large stays near 60 MB and a renderer can bake only the visible tiles.
 
 ## Summary
 
