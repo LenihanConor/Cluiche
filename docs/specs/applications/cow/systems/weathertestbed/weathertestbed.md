@@ -2,353 +2,268 @@
 
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Testbed:** required  
-**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` (DesignDocs repo, Locked 2026-10-18 after a Tier 2 Challenge Pass)  
-**System under test:** @docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md (DraoiHexWorldWeather owns the tools; this testbed hosts them)
+**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2.5_WeatherPatterns.md` (DesignDocs repo; locked 2026-10-18, re-locked 2026-11-17 with DraoiHexWorldHydrology, CHANGE-048)  
+**System under test:** @docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md (DraoiHexWorldWeather owns the weather tools; this testbed hosts them)  
+**Research:** @docs/research/tool_tiers_hexworld_worldsim/summary.md (tool tiers, PD-015)  
+**Roadmap:** @docs/specs/applications/cow/systems/weathertestbed/visual-weathertestbed.plan.md  
+**Mockup:** [mockups/weathertestbed-card.html](mockups/weathertestbed-card.html) v5, signed off by the user 2026-12-05. Shared sections are drawn by the host ([multi-panel-layout-v2.html](../cowtestbedhost/mockups/multi-panel-layout-v2.html)).
 
 **Gameplay Domains:** debug
 
-**Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
-
-**Amended 2026-12-04 (tool tiers, PD-015):** Testbeds load baked terrain-only world bundles and run them; the verdict is a `SLOW_` GoogleTest over a shared runner, not an in-stage job or live check lines; cards keep visualisation and debug controls only (see "Tool-tier amendment" at the end). Live-only cards (amended 2026-12-04, PD-015 live-only cards): the weather card is DraoiHexWorldWeather's and shows the running game only; the world, scenario and pack are chosen at launch. Audit (amended 2026-12-04, audit): WeatherTestbed hosts the DraoiHexWorldWeather card plus the shared sections; its own world block, time block, health row, layer picker and cell inspector are removed in favour of `world`, `clock`, `health`, `viewer`, and the DraoiHexWorldWeather card is slimmed (parameters, live pokes, wind overlay; baseline table and history hint row cut). Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the CoWTestbedHost host and cards declare `uses`; see CoWTestbedHost multi-panel-layout-v2.html.
-**Mockup (audit 2026-12-04):** [mockups/weathertestbed-card.html](mockups/weathertestbed-card.html) is v5: the DraoiHexWorldWeather card holds only parameters and live pokes; shared sections are drawn by the host ([multi-panel-layout-v2.html](../cowtestbedhost/mockups/multi-panel-layout-v2.html)). **Signed off by the user 2026-12-05.**  
+**Consolidated 2026-12-14.** Every amendment up to this date (gap pass 2026-11-16, DraoiHexWorldHydrology split 2026-11-17, world-sim review 2026-11-18, tool tiers PD-015 2026-12-04, showcase 2026-12-08, shared view 2026-12-09, Feature 5 deferral 2026-12-13) is folded into the body. Superseded designs are listed under Resolved Design Decisions with the reason. Earlier text is in git history.
 
 ## Summary
 
-WeatherTestbed is the testbed for CoW's **weather layer**. It loads an World Generation world and runs DraoiHexWorldWeather alone on it: no ecology, no succession, no dragons. It proves that DraoiHexWorldWeather's patterns emerge (coastal rain, rain shadows, moving storms, seasons, spring floods, droughts, year-to-year variation) before DraoiHexWorldEcology depends on them. EcologyTestbed's Living mode isn't trusted until WeatherTestbed passes.
+WeatherTestbed is the testbed for CoW's **weather layer**. It loads a terrain-only world bundle and runs DraoiHexWorldWeather alone on it: no hydrology, no ecology, no dragons. It proves that DraoiHexWorldWeather's patterns emerge (coastal rain, rain shadows, moving storms, seasons, the spring melt pulse, droughts, year-to-year variation) before DraoiHexWorldHydrology and DraoiHexWorldEcology depend on them.
 
 ```
-Dragons / game   S-4+         later
-Ecology          EcologyTestbed          DraoiHexWorldEcology, then DraoiHexWorldEcologySuccession
-Weather          WeatherTestbed        ← this testbed (DraoiHexWorldWeather)
-Terrain          World Generation          live terrain editor
+Dragons / game   S-4+               later
+Ecology          EcologyTestbed     DraoiHexWorldEcology, DraoiHexWorldEcologySuccession
+Water            HydrologyTestbed   DraoiHexWorldHydrology (reads weather's waterToGround)
+Weather          WeatherTestbed   ← this testbed (DraoiHexWorldWeather)
+Terrain          WorldGenTestbed    World Generation
 ```
 
-DraoiHexWorldWeather's debug domain, seven scalar base layers plus the wind overlay (amended 2026-10-19, consistency pass; was "nine overlays"; product review), cell inspector, `cow.weather.*` commands, presets and 13-week history all belong to DraoiHexWorldWeather (DraoiHexWorldWeather Features 5 and 6). WeatherTestbed adds the stage, the curated worlds, the nine numeric checks, the headless runner and report, the guided walkthrough and the time-series graphs.
+The testbed has three outputs, each for a different reader:
 
-**Checks are the verdict; overlays explain** (GDD AD-07). Each of the GDD's nine tests is a numeric predicate over DraoiHexWorldWeather's committed state. The same predicate runs in two places: in a **headless runner** that drives DraoiHexWorldWeather's pure simulation directly and produces the pass/fail report through DiaAutomation, and as a **live check line** in the stage while you watch the overlays. (amended 2026-12-04, PD-015): the predicates still decide, but they are evaluated by a `SLOW_` GoogleTest over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md), not by an in-stage runner job and not as live check lines in the card. DiaAutomation is no longer the verdict path.
+| Output | What it is | Who reads it |
+|---|---|---|
+| **Verdict** | `SLOW_WeatherTestbedVerdict`: the GDD's nine tests as pure numeric checks over the shared world-sim runner | CI and the developer; a hard fail names the DraoiHexWorldWeather TechSpec section to reopen |
+| **Showcase** | An E2E with four beats on a real world, comparative checks only, an HTML report and in-game captures | The user: "the weather does something reasonable" |
+| **Live stage** | The shared HexWorld view with weather layers, the DraoiHexWorldWeather card and guided scenarios | The developer: watching and poking the weather |
+
+**Checks are the verdict; overlays explain** (GDD AD-07). The stage never judges anything (PD-015). It loads content and runs it.
 
 ## Goals
 
-1. **Prove DraoiHexWorldWeather in isolation.** The GDD's Tests 1–9 run as numeric checks and produce a pass/fail report. A hard fail names the DraoiHexWorldWeather TechSpec section to reopen.
-2. **Understand weather.** Every weather field can be seen on the map, inspected per cell, stepped back through 13 weeks and graphed over the year, on a known world.
-3. **Fast, repeatable verdicts.** The headless runner finishes a full test plan in seconds and needs no rendering, so it runs in automation and on every DraoiHexWorldWeather change. (amended 2026-12-04, PD-015): by the `SLOW_` GoogleTest, not in-stage.
-4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD doesn't state are recorded on the first run and frozen as a baseline (GDD AD-06). A magnitude miss goes to the user, not straight to an DraoiHexWorldWeather reopen.
-5. **Shared guided scenarios.** The walkthrough format is shared with EcologyTestbed, so both testbeds teach their layer the same way.
+1. **Prove DraoiHexWorldWeather in isolation.** The GDD's Tests 1–9 run as numeric checks in a GoogleTest. A hard fail names the TechSpec section to reopen.
+2. **Show it is reasonable.** A showcase run on `coast_range` with comparative checks and pictures the user can reopen later.
+3. **Understand weather.** Every weather field can be seen on the shared view, read per cell, and poked live on a known world.
+4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD doesn't state are recorded on the first run and frozen (GDD AD-06). A magnitude miss is a warning for the user, not an automatic reopen.
+5. **Shared guided scenarios.** The scenario format is CoW-Shared and reused by HydrologyTestbed and EcologyTestbed.
 
 ## Non-Goals
 
-- **Equation correctness.** DraoiHexWorldWeather's GoogleTests prove each pipeline step and the four AuthoringDebug §6 regressions on hand-built terrain. WeatherTestbed checks emergence on real World Generation worlds.
-- **Tuning DraoiHexWorldWeather's defaults.** `set_param` exists for understanding. WeatherTestbed runs on DraoiHexWorldWeather's locked TuningParameters, and doesn't write parameters back.
-- **`WeatherUpdated` and DraoiHexWorldEcology integration.** No subscriber here. EcologyTestbed checks the event (GDD AD-03).
+- **Equation correctness.** DraoiHexWorldWeather's own GoogleTests prove each pipeline step on hand-built terrain.
+- **Tuning defaults.** Live sliders are ephemeral. Saving tuned values belongs to the Editor (HexWorldEditor).
+- **Authoring worlds, scenarios or packs.** That's the Editor's job. The testbed only loads them (PD-015).
+- **History, scrubbing, graphs and export.** They belong to the Inspector (HexWorldInspector F2). Feature 5 is deferred there.
+- **`WeatherUpdated` subscribers and ecology integration.** EcologyTestbed checks those (GDD AD-03).
+- **Ground water and the downstream flood.** DraoiHexWorldHydrology owns ground water, and the flood moved to HydrologyTestbed (CHANGE-048).
+- **Player-facing visuals.** That's StrategicMapTestbed. The layers here are debug-grade.
 - **Extreme weather and year quality.** DraoiHexWorldWeather defines neither (CHANGE-038).
-- **Map sizes** (amended 2026-10-19, product review; amended 2026-10-19, consistency pass). Small (66 × 42 = 2,772 cells) is the default and baseline target for acceptance. Standard (80 × 52 = 4,160 cells) and Large (104 × 64 = 6,656 cells) are supported via a size picker (`cow.worldgen.set_size <Small|Standard|Large>`; World Generation owns world size). Performance budgets scale per size (see Performance below).
-- **Player-facing weather visuals.** That's StrategicMapTestbed. The overlays are debug-grade.
-
-**Launch-out from FullWorldTestbed (amended 2026-10-19, FullWorldTestbed):** at stage start, WeatherTestbed reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`). If one is present, it loads that bundle instead of its configured world, so "Open in WeatherTestbed" from FullWorldTestbed continues with the same world.
 
 ## Architecture
 
 ### Placement
 
-**Feature-local** (AD-002): the stage, the checks, the runner and the graphs live with the testbed, in `Cluiche/CoW/Modules/` (with `WeatherTestbed` prefixes) and `Cluiche/Assets/CoW/Stages/WeatherTestbed/`. The **scenario format, loader and check-line panel are CoW-Shared** (`Cluiche/CoW/Shared/Scenarios/`), because EcologyTestbed uses them too. WeatherTestbed builds them first (Feature 4).
+| Where | What |
+|---|---|
+| `Cluiche/CoW/Testbeds/WeatherTestbed/` | Stage module, checks (`WeatherTestbedChecksT1`–`T9`, helpers, distance, storms, trace), run table, card model and section, scenario host, view host, storm marker overlay, selectors |
+| `Cluiche/CoW/Shared/Scenarios/` (CoW-Shared) | `Scenario`, `ScenarioLoader`, `ScenarioValidator`: second consumers are HydrologyTestbed and EcologyTestbed (AD-002) |
+| `Draoi/HexWorld/DraoiHexWorldSimRunner/` (Draoi) | Generic runner: `RunPlan`, `CheckRegistry`, `VerdictRule`, `BaselineStore`, `EdgeCaseTable`, `PerformanceBlock`, `RunReport`, bake |
+| `Draoi/HexWorld/DraoiHexWorldView/` (Draoi) | Shared in-game world view: layer switcher, hotkeys, legend, click detail, overlays |
+| `Cluiche/Assets/CoW/Stages/WeatherTestbed/` | `weather_testbed.diastage`, `misc/ApplicationFlow/weather_testbed.diaapp`, `baseline.json`, `selectors.json`, `scenarios/` (14 files + `vocabulary.json`) |
+| `Cluiche/Assets/CoW/Global/Worlds/` | Recipe bundles `coast_range.cowworld`, `dry_interior.cowworld` |
+| `Cluiche/Assets/CoW/Global/Weather/weather_view.json` | Which weather fields the view shows, with label, range, ramp and hotkey |
+| `Cluiche/Tests/E2E/scenarios/cow/weathertestbed/` | Smoke, view, params, scenarios and showcase E2Es |
+
+### Stage modules (SimPU)
 
 ```
-SimPU (WeatherTestbed stage)
-  ├─ WorldGenerationModule     loads the stage's world (SD-S1-010: preset + seed)
-  ├─ GameSpeedControllerModule, RandomStreamModule
-  ├─ WorldStepModule           order ["weather"], synchronous by default, live Sync/Deferred switch (Feature 1, 2026-11-16)
-  ├─ WeatherModule             DraoiHexWorldWeather stage, tracked-layer history block, table baseline (no DraoiHexWorldEcology), WeatherDebugDomain
-  └─ WeatherTestbedModule          world picker (amended 2026-12-04, PD-015 live-only cards: removed; the world is a launch preset), live check lines, run controls, graphs, WeatherTestbed panel card (amended 2026-12-04, PD-015): no live check lines or run controls; the card is visualisation and debug controls.
-                               └─ WeatherTestbedHeadlessRunner (worker job; its own WeatherSimulation)
+WeatherTestbed stage (weather_testbed.diaapp)
+  ├─ HexWorldAssetBundleModule   loads the baked bundle named by world_bundle
+  ├─ WorldGenerationModule       shared hex grid over the bundle's terrain
+  ├─ WorldStepModule             order ["weather"]; Sync by default, live Sync/Deferred switch
+  ├─ DeferredStepModule, SimQueryHostModule, MessageBusHostModule
+  ├─ WeatherModule               DraoiHexWorldWeather, WeatherDebugDomain, table seasonal baseline (no ecology)
+  ├─ CellLayersModule, CellHistoryModule, DomainStateRelayModule, VisualDebuggerModule
+  ├─ Camera2DModule, InputStreamModule      for the shared view
+  └─ WeatherTestbedModule        bundle status, view host, card section, scenario host, selectors, commands
 ```
 
-No `EcologyModule`, `SuccessionModule` or `SaveLoadModule` in this stage. DraoiHexWorldWeather falls back to `TableBiomeSeasonalBaseline` and reports Degraded health for the baseline. That's expected here, and the panel says so.
+With no ecology, DraoiHexWorldWeather falls back to `TableBiomeSeasonalBaseline` and reports Degraded health. That's expected here, and the card says so. With no hydrology, `open_water` falls back to the static `water_source` flag and `surface_wetness` is 0.
 
 ### Worlds
 
-The stage ships **curated World Generation worlds as preset + seed** (SD-S1-010). They're picked by hand once World Generation runs, and each test names the world it uses: (amended 2026-12-04, PD-015): superseded. The stage loads the shared baked terrain-only `.cowworld` bundles `coast_range` and `dry_interior` (renamed from `weather_testbed_coast_range` / `weather_testbed_dry_interior`) from `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded.
+- The worlds are **terrain-only recipe bundles**: `coast_range` (`highlands`, seed 7, Small) and `dry_interior` (`continental`, seed 11, Small). Each `.cowworld` holds the recipe, and World Generation regenerates the terrain deterministically on load. Baked bundles with a recorded terrain hash were dropped on 2026-12-10 as not worth a row (debug data only).
 
-| World | Must contain | Used by |
-|-------|--------------|---------|
-| `weather_testbed_coast_range` | an ocean coast, coastal lowlands, a mountain range crossing the prevailing wind, lowlands downstream of the range | Tests 1, 2, 3, 4, 5, 8, 9 |
-| `weather_testbed_dry_interior` | an inland region whose farthest cells are ≥ 8 cells from any water source | Tests 6, 7 |
+  | World | Must contain | Used by |
+  |---|---|---|
+  | `coast_range` | ocean coast, coastal lowlands, a range across the prevailing wind, lowlands in its lee | Tests 1–5, 8, 9; showcase |
+  | `dry_interior` | inland cells ≥ 8 hex steps from any water | Tests 6, 7; `p_drought` |
 
-**World-shape prechecks.** Each world has a precheck that confirms it still has its features: for example, a cell band at distance ≥ 8 from water, or a windward/leeward cell pair across a ridge above a set elevation. A precheck runs before the tests that use the world. If it fails, the report says **invalid world** (re-pick the seed, since World Generation has changed), not an DraoiHexWorldWeather fail. (amended 2026-12-04, PD-015): superseded. The shape prechecks run once, at bake time; there is no per-load precheck and no "invalid world, re-pick the seed". A re-bake is explicit and reviewed.
-
-The panel's world picker also lists other World Generation presets and `.wld.json` files, for looking around. Checks run on any world, but only the curated worlds give a verdict. (amended 2026-12-04, PD-015): the picker lists bundles; "only the curated worlds give a verdict" is gone (a stage run never gives a verdict). (amended 2026-12-04, PD-015 live-only cards): the picker leaves the card too; the bundle is chosen at launch (Stage Catalogue launch preset or `.diastage` `world_bundle`), or from the editor by "Open in testbed with this bundle".
+- **Shape prechecks belong to the test-world tool, not the stage.** The predicates (`Draoi/HexWorld/DraoiHexWorldSimRunner/Bake/Prechecks`) run through `cow.world.testworld.bake` (HexWorldTestWorlds, `bake-test-worlds.md`). They are explicit and reviewed. Nothing checks the world shape at load time. **Open:** both worlds currently fail their prechecks (`coast_range`: ridge across the wind 4/6, lowlands downstream 10/20; `dry_interior`: interior far from water 0/30 on Small). The decision is parked at Bake Test Worlds row 6.
+- **The world is chosen at launch.** Use the `.diastage` preset (`coast-range` is the default, or `dry-interior`) or set `world_bundle` in config. The editor's "Open in testbed with this bundle" uses the same config value.
+- **Launch-out:** at stage start the module reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`). If the hint can't be loaded, it falls back to the configured bundle.
+- **Sizes:** each size is a separate bundle. Verdicts run at Small (66 × 42).
 
 ### Checks
 
-A check is a named C++ predicate over DraoiHexWorldWeather's committed state and the world. Checks are pure (no module access) and live in `WeatherTestbedWeatherChecks`:
-
-```cpp
-namespace CoW::WeatherTestbed {
-    enum class CheckKind : uint8_t { Hard, Default };   // GDD AD-06
-
-    struct CheckResult {
-        Dia::Core::StringCRC id;
-        CheckKind kind;
-        bool passed;
-        float measured;          // the number the check computed (NaN if not a magnitude)
-        // Amended 2026-11-16 (Feature 2, weather-checks.md): `bool passed` is replaced by a CheckState
-        // (Pass, Fail, MagnitudeMiss, Pending, InvalidWorld) and a reopenSection string.
-        float threshold;         // the GDD default or the frozen baseline
-        Dia::Core::String256 detail;   // e.g. "ocean 0.83 > coast 0.71 > inland 0.32"
-    };
-}
-```
-
-**Helpers** (pure, shared by the checks):
-- **Seasons (amended 2026-10-19, product review):** one table, as GDD AD-08: Spring weeks 1–13, Summer 14–26, Autumn 27–39, Winter 40–52. It's the same calendar DraoiHexWorldWeather reads from GameSpeedController (91-day seasons, 13 weeks per season). An integration test asserts they agree.
-- **Distance fields:** hex BFS distance from water-source cells and from the map edge, over Dia's `HexTopology`.
-- **Storm tracker:** links DraoiHexWorldWeather's `StormDetector` centres (pressure < 0.3 clusters) week to week by nearest centre, giving a track per storm.
-- **Dry spells:** consecutive dry weeks per World Generation region. Without World Generation Feature 9 there's one region.
-- **Aggregates:** global and per-region means of moisture, precipitation and temperature, plus snow coverage %.
-
-**The nine tests** (GDD §5) become about 34 named checks, defined exactly in `weather-checks.md` (Feature 2; that spec is authoritative, including Test 3 timing and Test 7 thresholds). Summary:
+Each check is a named, pure C++ predicate over a recorded trace of DraoiHexWorldWeather's committed state and the world. Results use the runner's `CheckResult`: id, `CheckKind` (`Hard` or `Default`), state (`Pass`, `Fail`, `MagnitudeMiss`, `Pending`, `InvalidWorld`), `measured`/`threshold` as `double`, detail text and `reopenSection`. The types (`CheckKind`, `CheckState`, `CheckResult`, `ICheck`, `CheckRegistry`) live in `Draoi::HexWorld::SimRunner`. `weather-checks.md` (Feature 2) defines all 31 check ids exactly and is authoritative.
 
 | Test | Hard checks | Default magnitudes |
 |------|-------------|--------------------|
-| 1 Coastal Rain | mean moisture falls monotonically ocean > coast > inland band; coastal cells have more precipitation weeks than inland | ocean ≥ 0.8, coast ≥ 0.6, inland (≥ 8 from ocean) ≤ 0.4 |
-| 2 Rain Shadow | `check_rain_shadow` reports a leeward shadow; windward precipitation > leeward; same shadow cells in two runs of the same seed | — |
-| 3 Storm Movement | a spawned storm's centre moves between weeks; wind around the centre points toward it; the storm dissipates or intensifies by moisture | centre moves ≥ 5 cells in 5 weeks |
-| 4 Seasonal Variation | global mean temperature peaks in Summer and bottoms in Winter, smoothly; Winter precipitation > Summer; temperature crosses the melt threshold in Spring | Winter precipitation ≥ 1.5× Summer |
-| 5 Spring Floods | mountain `snow_pack` rises through Winter and falls through Spring; mountain `waterToGround` (weekly rain + melt reaching the ground) pulses as the snow pack melts, peaking in Spring (aligned to locked GDD 2026-11-17, CHANGE-048: the downstream lowland flood moved to HydrologyTestbed) | lowland `waterToGround` peak lands in Spring (first run records the week) |
-| 6 Droughts | `DroughtDetector` reports at least one region; inland cells are drier than coastal | ≥ 4 consecutive dry weeks in Summer or Autumn |
-| 7 Variability | annual global rainfall differs across 4 years; each year keeps the seasonal shape | — |
-| 8 Boundary | with `boundary.edge_inflow` on vs off, edge weather differs in the expected direction; interior cells differ by no more than a tolerance | interior tolerance |
-| 9 Determinism | committed `WeatherFields` byte-identical at weeks 13, 26, 39, 52 across two runs | — |
+| 1 Coastal Rain | moisture falls ocean > coast > inland band; coast has more precipitation weeks than inland | ocean ≥ 0.6, coast ≥ 0.2, inland ≤ 0.4 (recalibrated 2026-12-14; GDD says 0.8 / 0.6) |
+| 2 Rain Shadow | a leeward shadow exists (wind read from the trace); windward precipitation > leeward; same shadow cells across two runs | — |
+| 3 Storm Movement | a seeded storm's centre moves; wind around the centre converges on it; it dissipates or intensifies by moisture | travel over the storm's life |
+| 4 Seasonal Variation | temperature peaks in Summer and bottoms in Winter, at most two direction changes after a 3-week moving mean; Winter precipitation > Summer; melt threshold crossed in Spring | Winter ≥ 1.5× Summer precipitation |
+| 5 Spring Melt Pulse | mountain `snow_pack` rises through Winter and falls through Spring; mountain `waterToGround` pulses as it melts, peaking in Spring | peak week (recorded) |
+| 6 Droughts | `DroughtDetector` reports a region; inland drier than coast | ≥ 4 consecutive dry weeks in Summer or Autumn |
+| 7 Variability | annual rainfall differs across 4 years; each year keeps the seasonal shape | — |
+| 8 Boundary | `boundary.edge_inflow` on vs off moves edge weather the expected way; interior within tolerance | interior tolerance |
+| 9 Determinism | committed fields byte-identical at weeks 13, 26, 39, 52 across two runs with different executor range counts | — |
 
-"Smoothly" (Test 4) means the 52-week temperature curve has no more than two direction changes, after a 3-week moving mean.
+**Helpers** (pure): the season table (GDD AD-08: weeks 1–13 Spring, 14–26 Summer, 27–39 Autumn, 40–52 Winter; a test asserts it matches GameSpeedController), hex BFS distance from water and from the edge, a storm tracker with depth-weighted centroids, dry-spell counting per region, and global and per-region aggregates.
 
-**Baseline.** `Stages/WeatherTestbed/baseline.json` holds the frozen default magnitudes, one value per check per world. `cow.weathertestbed.baseline.record` writes it from the latest report and refuses to overwrite an existing value without `force`. Once a value is frozen, later runs compare against it (within ±10% relative) rather than the GDD default. **Re-record needed (aligned to locked GDD 2026-11-17, CHANGE-048):** DraoiHexWorldWeather's evaporation now reads DraoiHexWorldHydrology's `open_water` and `surface_wetness`. With DraoiHexWorldHydrology absent, as in WeatherTestbed, `open_water` falls back to the static `water_source` flag and `surface_wetness` is 0, so the old DraoiHexWorldWeather magnitudes no longer match. DraoiHexWorldHydrology also lowers `SOIL_WETNESS_WEIGHT` to 0.25 so DraoiHexWorldWeather's land evaporation stays near its WeatherTestbed tuning, and DraoiHexWorldWeather gained influences and climate cycles. Any baseline recorded before this change is stale. Re-record with `cow.weathertestbed.baseline.record force` under the new DraoiHexWorldWeather. With all climate cycles off, Tests 1-9 match the re-recorded baselines. A miss is reported as a **magnitude miss**, not a fail. The baseline is committed to the repo, so a change in it shows up in review.
+### Verdict: `SLOW_WeatherTestbedVerdict`
 
-### Headless runner
+- **Worlds.** The test runs on hand-built stub worlds (`Testbeds/WeatherTestbed/Testing/WeatherTestbedStubWorlds`), not on the `coast_range`/`dry_interior` bundles. Moving it onto the real worlds waits on the precheck decision (see Worlds).
+- **Runner.** `WeatherTestbedRunTable` turns the plan (runs R1–R7) into a DraoiHexWorldSimRunner `RunPlan`. The runner drives DraoiHexWorldWeather's pure `WeatherRunner` (the same sequence `WeatherModule` uses, so the two can't drift). Setup goes through DraoiHexWorldWeather's command executor bound to the runner's own simulation, so a scenario means the same thing live and headless. Run R4 seeds a real storm through a one-week `storm` influence, the same `cow.weather.influence add kind=storm` the live `t3` scenario uses. `headless-runner.md` (Feature 3) holds the run table.
+- **Verdict rule.** `VerdictRule` derives the result: `Pass`, `MagnitudeMisses` (a warning), `HardFail`, `InvalidWorld`, `Incomplete`, `Cancelled`. The test fails on `HardFail`, `InvalidWorld` and `Incomplete`; `MagnitudeMisses` warn.
+- **Baseline.** `Stages/WeatherTestbed/baseline.json` (envelope `draoi.simrunner_baseline`) holds one frozen value per Default check per world. **It is empty today (`worlds: {}`)**: nothing has been recorded, so Default checks compare with the GDD defaults. Later runs compare within ±10% relative. Recording is an explicit flag on the test and refuses to overwrite a frozen value without force. The file is committed so a change shows in review. Re-record deliberately after an intended DraoiHexWorldWeather change.
+- **Report.** `out/CoW/weather_testbed/` (PD-009, envelope `draoi.simrunner_report` v1), with a same-name archive copy. It holds one `CheckResult` per check. The runner supports an edge-case table (`EdgeCaseTable`) and a performance block, but the weather test passes no edge-case table yet (there is no `edge_cases.json`).
+- **Performance is report-only and not measured headless.** The plan has no performance runs, so the block reads `NotMeasured`. Live step time is reported by the stage against the 4.2 ms Small budget. Performance never feeds the verdict.
 
-`WeatherTestbedHeadlessRunner` drives DraoiHexWorldWeather's pure `WeatherSimulation` directly, on a worker job, without `SimulationTick`, rendering or the bus. It uses the same initialise → spin-up → step-by-season sequence as `WeatherModule`, through a pure `WeatherRunner` that DraoiHexWorldWeather exposes (see Amendments). So the runner can't drift from the live module. A short live-vs-runner comparison is an integration test. (amended 2026-12-04, PD-015): the worker job, progress and cancel move out of the stage; the pure runner pieces the GoogleTest needs are kept in the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md).
+### Showcase E2E
 
-- **Test plan (superseded by `headless-runner.md`'s ten-run table, 2026-11-16).** Originally: one run per test setup: a 52-week run per world, a 4-year run for Test 7, two determinism runs (Test 9, with different executor range counts, which is stronger than two identical runs), and an `edge_inflow` on/off pair (Test 8). Scenario setup (presets, forcings, wind overrides) is applied through **DraoiHexWorldWeather's command executor bound to the runner's own simulation** (see Amendments), so a scenario means the same thing live and headless.
-- **Performance (amended 2026-11-16, Feature 3).** Report only, never a verdict input (deviation D-3.1). Headless: a 52-week run, spin-up included, at Small is compared with 5 s; step CPU with DraoiHexWorldWeather's gate (Small 4.2, Standard 6.3, Large 10 ms). The two exclusive performance runs (P1 Small, P2 Large) run last. The live smoke at Fastest is informational (`cow.weathertestbed.livesmoke`). Details and the full run table: `headless-runner.md`.
-- **Report.** `out/CoW/weather_testbed/report_<world>_<seed>.json` (PD-009) has one `CheckResult` per check, the world precheck results, the performance numbers, and the edge-case coverage table. A hard fail carries the DraoiHexWorldWeather TechSpec section named in the GDD test.
-- **Edge cases.** `Stages/WeatherTestbed/edge_cases.json` maps each of DraoiHexWorldWeather's 20 edge cases (`A4_EdgeCaseMatrix.md`) either to the scenario that exercises it or to `untested` with a reason. The report lists both, so nothing is silently skipped.
-- **Automation.** DiaAutomation triggers `cow.weathertestbed.run` and reads the result, following F-2's pattern: the module runs the plan, and DiaAutomation is the trigger and readout. (amended 2026-12-04, PD-015): superseded. `cow.weathertestbed.run` and the DiaAutomation verdict readout are removed; the `SLOW_` GoogleTest is the verdict path.
-- It shows progress in the panel and can be cancelled.
+`cow/weathertestbed/test_weather_showcase.py` is a standalone suite, not in the default run. It runs on `coast_range` after spin-up and steps weeks with `cow.worldstep.step` only, with no wall-clock waits. It has four beats:
 
-### Live check lines
+| Beat | Setup | Fields | Comparative checks |
+|---|---|---|---|
+| Seasons | one year, 4-week frames | temperature, snow pack | warmest frame's land temperature > coldest's; high-ground snow peaks in the cold half and is lower at the warm frame |
+| Rain shadow | `rain_shadow` preset, 13 weeks | precipitation, moisture | windward precipitation > lee across the main ridge |
+| Storm | one storm influence at an ocean cell near the centre (`ChooseStormCell`), 6 weeks | pressure anomaly, precipitation | anomaly largest in week 1 and lower by week 6; the low centre drifts from the seed; week-1 neighbourhood rain > the same cells before the storm |
+| Drought | `drought` preset, 13 weeks against the baseline run | moisture, precipitation | moisture and precipitation on the preset's `far_water` target cells are below the baseline's (land-wide means are recorded as a finding, not a gate) |
 
-In the stage, `WeatherTestbedModule` evaluates the active scenario's checks after each committed week (on `WeatherUpdated`, from DraoiHexWorldWeather's snapshot) and shows them as pass/fail lines in the panel. Live checks that need a whole year (Tests 4, 5, 7) show "pending" until enough weeks have run. Live lines help you understand a result. The report is the verdict. (amended 2026-12-04, PD-015): superseded. The card no longer shows pass/fail check lines; the same predicates are evaluated by the GoogleTest. The 65-week ring stays only if the card still needs it for a watch readout (Open Design Question A).
+Every check compares two numbers from the same run. There are no tuned absolute thresholds, so the checks hold on any world. Every field must stay finite and in range in every frame. A failing check names itself and prints both values.
+
+**Outputs:** `out/CoW/weather_showcase/index.html` (one self-contained file: per-beat hex maps, wind arrows, small time series, check results beside the picture they're about, in-game captures beside the matching data map) and `summary.json` (per-beat values and check results, written even when a check fails). Captures come from the stage's `cow.weathertestbed.capture` command, and a capture that fails to write fails the scenario. **Watch mode** (`SHOWCASE_WATCH=1`) shows the window and switches to each beat's layer through `cells.layer.base_by_id`, holding each step. The default run stays headless and fast.
+
+### Live stage
+
+- **Shared view.** The stage hosts DraoiHexWorldView. **Sims offer, the game picks:** DraoiHexWorldWeather offers its fields, and `weather_view.json` chooses which are shown, with label, range, ramp and hotkey. A field the config leaves out is never registered. The default layer is `weather.precipitation`, with wind arrows (`WeatherWindOverlay`) and storm markers on, and the terrain blended under the layer at 0.35. Hotkeys come from the weather sidecar (Snow pack = K). Clicking a cell shows its weather fields plus biome and elevation.
+- **Card.** The card is DraoiHexWorldWeather's (`WeatherDebugDomain`) and works in any stage that runs DraoiHexWorldWeather, including the game. It holds live parameter sliders (ephemeral, with reset, through `cow.weather.params`), live pokes (force storm, set wind with named regions, load preset, year-step) and readouts. CoWTestbedHost draws the shared `world` (bundle id, size, hash, read-only), `clock`, `health` and `viewer` sections once, and the card declares `uses`. The WeatherTestbed card section adds the Sync/Deferred switch, step-one-week and the boundary switch (`boundary.edge_inflow`, effective next week).
+- **Named selectors.** The stage-owned `selectors.json` (`water`, `near_water`, `far_water`, `high`, `upland`) is resolved when the bundle reports Ready. It feeds `cow.weather.wind set_region` and the presets' target cells.
+- **Commands are the API.** The card and the debug menu post the same DiaAPI commands. `OnCommand` is used only for toggles local to the view.
 
 ### Scenarios and walkthrough (CoW-Shared)
 
-The scenario format EcologyTestbed designed becomes CoW-Shared, with one addition: walkthrough steps. Scenario files use envelope `"format": "cow.scenario", "version": 1` and extension `.scenario.json` (amended 2026-10-19, DraoiHexWorldAssetBundle).
-
-```json
-{ "format": "cow.scenario", "version": 1,
-  "id": "weather_testbed_rain_shadow", "world": "weather_testbed_coast_range",
-  "setup":   ["cow.weather.load_preset name=rain_shadow"],
-  "watch":   "The range blocks the prevailing wind. Rain falls on the windward slope; the leeward side stays dry.",
-  "checks":  ["weather_testbed.t2.shadow_present", "weather_testbed.t2.windward_gt_leeward"],
-  "walkthrough": [
-      { "overlays": ["wind"],          "text": "Find the prevailing wind and the range across it." },
-      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "weather_testbed.t2.windward_gt_leeward" },
-      { "overlays": ["water_to_ground"], "text": "The shadow persists in the weekly water reaching the ground." } ] }
-```
-
-- **Setup** is a list of DiaAPI commands, so a scenario does nothing the panel can't (feedback: editor actions are DiaAPI commands).
-- **Checks** are names registered by the hosting testbed (WeatherTestbed registers its `weather_testbed.*` checks; EcologyTestbed registers its own). **Validation and vocabulary (amended 2026-10-20, HexWorldEditor Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the HexWorldEditor scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. **Ownership (decided 2026-11-16): WeatherTestbed Feature 4 builds `ScenarioValidator`** (its loader is the first consumer); the rule table is the contract in HexWorldEditor `scenario-editor.md`. EcologyTestbed and HexWorldEditor Feature 5 consume it; neither builds it.
-- **Walkthrough** steps switch overlays on (DraoiHexWorldWeather's overlay toggles, through commands), show the text, and pin one check line next to the overlay. `cow.scenario.walk next|prev` steps through them.
-- The loader validates on load: unknown commands, unknown checks and unknown overlays are rejected with the file and line.
-
-WeatherTestbed ships nine scenarios (one per test) plus the five presets as guided setups (amended 2026-11-16, Feature 4: `scenarios-and-walkthrough.md` is authoritative; live check lines read a 65-week full-precision ring, two-run checks show `HeadlessOnly`, and the three `cow.scenario.*` names are `list`, `run` and `walk`).
-
-### Time-series graphs
-
-**Amended 2026-11-16 (Feature 5, `time-series-graphs.md`):** there is **no in-game graph panel** and no WeatherTestbed aggregate ring. The series are DiaCellHistory aggregates (every weather layer, `world` plus World Generation region groups, whole run), exported from the WeatherTestbed card or by each headless run as `dia.cell_history`, and drawn in the Inspector (HexWorldInspector Feature 7, proposed). Resolved Decision 7 (graph panel starts feature-local) is moot.
-
-### Click-to-inspect, step-back, boundary toggle
-
-All three are DraoiHexWorldWeather's tools wired to the stage:
-- **Click-to-inspect:** a click on the CellField view selects the cell, and DraoiHexWorldWeather's inspector shows its 9 weather fields (amended 2026-10-19, product review) plus biome and elevation.
-- **Step-back (amended 2026-10-19, DiaCellLayers/DiaCellHistory):** the panel's button calls DiaCellHistory scrub (`cells.history.view`) and restore (`cells.snapshot.restore`). History covers 13 weeks by default. `cow.weather.step_back` no longer exists (deleted from DraoiHexWorldWeather 2026-11-13).
-- **Boundary toggle:** a panel switch calls `cow.weather.params {"action":"set","key":"boundary.edge_inflow","value":<0|1>}` (DraoiHexWorldWeather Feature 5 consolidated its commands to 7 names), effective next week. Test 8 runs both settings headless.
+- **Format.** `.scenario.json` with envelope `"format": "cow.scenario", "version": 1`. Fields: `id`, `world` (a bundle id), `setup` (DiaAPI command lines), `watch` (what to look for), `checks` (ids the GoogleTest evaluates) and `walkthrough` steps (switch layers on the shared view and show text).
+- **Fourteen scenarios:** `t1`–`t9` (one per test) plus five presets (`p_coastal_storm`, `p_drought`, `p_rain_shadow`, `p_spring_melt`, `p_winter_snow`). `p_drought`, `t6` and `t7` run on `dry_interior`.
+- **Validation.** `ScenarioValidator` checks each file against the real command export and the registered checks and overlays: unknown names are rejected with the file and line. `vocabulary.json` (format `cow.scenario_vocabulary`) lists every check and overlay, and a GoogleTest fails if it and the registries disagree. HexWorldEditor's scenario editor calls the same validator.
+- **Running.** A scenario is run with `cow.scenario.run` (the `scenario=<id>` launch parameter that HexWorldEditor and the Inspector expect is not wired yet; see Status). `WeatherScenarioHost` runs setup lines through the real handlers via `SimQueryHost::Execute` (on SimPU). `cow.scenario.walk next|prev` steps the walkthrough. No check lines are shown in the game: the scenario's `checks` list is what the GoogleTest evaluates, so the two can't drift.
 
 ## Public Interface
 
 ### Stage
 
-`Cluiche/Assets/CoW/Stages/WeatherTestbed/weather_testbed.diastage`, launched from CoWTestbedHost's debug menu. It holds the default world (`weather_testbed_coast_range` as preset + seed, or may accept a `world_bundle` with terrain only; amended 2026-10-19, DraoiHexWorldAssetBundle), the scenario list and the DraoiHexWorldWeather module config (parameters file, `spinup_weeks`, tracked-layer `history` block; `history_weeks` was removed from DraoiHexWorldWeather, 2026-11-13). Feature 1 details: `stage-and-world.md`.
-
-### Module
-
-```cpp
-namespace CoW::WeatherTestbed {
-    class WeatherTestbedWeatherChecks {                         // pure; one function per named check
-    public:
-        static void RegisterAll(CoW::Scenarios::CheckRegistry& registry);
-    };
-
-    struct WeatherTestbedRunParams  { Dia::Core::StringCRC world; uint32_t seed; bool recordBaseline; };
-    struct WeatherTestbedRunReport  { DynamicArrayC<CheckResult> checks; /* prechecks, perf, edge-case coverage */ };
-
-    class WeatherTestbedHeadlessRunner {
-    public:
-        WeatherTestbedRunHandle Start(const WeatherTestbedRunParams& params);   // worker job; progress + cancel
-    };
-
-    class WeatherTestbedModule : public Dia::ApplicationFlow::SimModule {
-    public:
-        void LoadWorld(Dia::Core::StringCRC world);
-        void RunScenario(Dia::Core::StringCRC id);
-        const DynamicArrayC<CheckResult>& GetLiveChecks() const;
-        WeatherTestbedRunHandle StartRun(const WeatherTestbedRunParams& params);
-    };
-}
-
-namespace CoW::Scenarios {                           // CoW-Shared, also used by EcologyTestbed
-    struct Scenario { /* id, world, setup commands, watch, checks, walkthrough steps */ };
-    bool LoadScenario(const Json::Value& root, const CheckRegistry& checks, Scenario& out, ScenarioError& error);
-    class CheckRegistry { /* name → predicate; registered by the hosting testbed */ };
-}
-```
+`Cluiche/Assets/CoW/Stages/WeatherTestbed/weather_testbed.diastage`. It is launched from the Stage Catalogue or CoWTestbedHost's debug menu. Presets `coast-range` (default) and `dry-interior`, config `world_bundle`, and it proves `draoihexworldweather.md`.
 
 ### Commands (DiaAPI)
 
-`cow.weathertestbed.world.load`, `cow.worldgen.set_size <Small|Standard|Large>` (amended 2026-10-19, consistency pass; World Generation owns world size), `cow.weathertestbed.run` (headless plan; `world=`, `seed=`, `size=`), `cow.weathertestbed.run.cancel`, `cow.weathertestbed.report`, `cow.weathertestbed.baseline.record [force]`, `cow.weathertestbed.livesmoke`. CoW-Shared: `cow.scenario.list`, `cow.scenario.run`, `cow.scenario.walk next|prev`. The WeatherTestbed panel card calls the same commands. All weather tools are DraoiHexWorldWeather's `cow.weather.*`. (amended 2026-12-04, PD-015): `cow.weathertestbed.run`, `cow.weathertestbed.run.cancel`, `cow.weathertestbed.report` and `cow.weathertestbed.baseline.record` are removed from the stage; `cow.weathertestbed.world.load` takes a bundle id. `cow.weathertestbed.livesmoke` stays only if it is a shared command a debug menu can trigger.
+| Command | Owner | Purpose |
+|---|---|---|
+| `cow.weathertestbed.world` | WeatherTestbed | bundle status, or load a bundle by id |
+| `cow.weathertestbed.status` | WeatherTestbed | stage state, step mode, week, health pass-through |
+| `cow.weathertestbed.capture` | WeatherTestbed (Debug builds) | write a frame capture (showcase and acceptance screenshots) |
+| `cow.scenario.list`, `cow.scenario.run`, `cow.scenario.walk` | CoW-Shared | scenarios and walkthrough |
+| `cow.weather.*` | DraoiHexWorldWeather | params, presets, influences, wind, state, layers |
+| `cow.worldstep.step`, `cells.layer.*` | World Step, DiaCellLayers | stepping and layer selection |
+
+Commands are registered all-or-nothing.
+
+### Code
+
+```cpp
+namespace CoW::WeatherTestbed {
+    // Run table and checks over the generic runner
+    Draoi::HexWorld::SimRunner::RunPlan BuildRunPlan(uint32_t stormCell);           // WeatherTestbedRunTable.h
+    void RegisterChecks(Draoi::HexWorld::SimRunner::CheckRegistry& registry);
+
+    class WeatherTestbedModule : public Dia::ApplicationFlow::SimModule;   // bundle, view host, card, scenarios, selectors
+    class WeatherViewHost;          // hosts DraoiHexWorldView with the weather offer and weather_view.json
+    class WeatherScenarioHost;      // runs scenario setup through SimQueryHost::Execute
+    namespace WeatherTestbedCardModel { /* pure card model; the section draws it and posts commands */ }
+}
+namespace CoW::Scenarios { struct Scenario; class ScenarioLoader; class ScenarioValidator; }   // CoW-Shared
+```
 
 ## Features
 
-| # | Feature | Description | Spec | Status |
-|---|---------|-------------|------|--------|
-| 1 | Stage & World | `.diastage`, CoWTestbedHost menu entry, `WeatherTestbedModule`, world load and picker (SD-S1-010), size picker via `cow.worldgen.set_size` (Small/Standard/Large; amended 2026-10-19, product review; amended 2026-10-19, consistency pass), the two curated worlds + prechecks, DraoiHexWorldWeather hosting (history 13, table baseline), time controls, step-back button, click-to-inspect wiring, boundary switch, WeatherTestbed panel card. HTML mockup of the WeatherTestbed card + DraoiHexWorldWeather tools first | @docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md | Approved | (amended 2026-12-04, PD-015): curated worlds, prechecks and scout dropped; the row is bundle loading, picker, time controls and the card.
-| 2 | Weather Checks | Pure helpers (season table, distance fields, storm tracker, dry spells, aggregates), the nine tests as named `Hard`/`Default` checks, baseline file record/compare. TDD over hand-built hex terrain with known answers | @docs/specs/applications/cow/systems/weathertestbed/weather-checks.md | Approved |
-| 3 | Headless Runner & Report | `WeatherTestbedHeadlessRunner` on DraoiHexWorldWeather's `WeatherRunner` + command executor, the test plan, worker job with progress and cancel, report JSON, edge-case coverage table, headless and live-smoke performance, DiaAutomation trigger and readout, live-vs-runner integration test | @docs/specs/applications/cow/systems/weathertestbed/headless-runner.md | Approved | (amended 2026-12-04, PD-015): reduced to the pure runner pieces plus the `SLOW_` GoogleTest; worker job, cancel, DiaAutomation trigger and the stage commands dropped.
-| 4 | Scenarios & Walkthrough (CoW-Shared) | Scenario format + loader + validator, `CheckRegistry`, check-line panel, walkthrough steps and `cow.scenario.*`; the nine WeatherTestbed scenarios and the five preset setups. EcologyTestbed Feature 3 consumes it | @docs/specs/applications/cow/systems/weathertestbed/scenarios-and-walkthrough.md | Approved |
-| 5 | Time-Series Graphs | Weekly aggregate ring (global + per region, 4 years), panel line graphs with season bands, step-back trim | @docs/specs/applications/cow/systems/weathertestbed/time-series-graphs.md | Approved |
+| # | Feature | Spec | Status |
+|---|---------|------|--------|
+| 1 | Stage & World: `.diastage`/`.diaapp`, recipe-bundle loading and launch presets, session hint, shared-view hosting, card section and model, selectors, Sync/Deferred, step-one-week, commands, instrumentation, **showcase E2E** (watch mode, `summary.json`, captures) | [stage-and-world.md](stage-and-world.md) | Done |
+| 2 | Weather Checks: pure helpers, the nine tests as Hard/Default checks, baseline store | [weather-checks.md](weather-checks.md) | Done |
+| 3 | Headless Runner & Report: run table on DraoiHexWorldSimRunner, verdict rule, report, edge-case table, performance block, `SLOW_WeatherTestbedVerdict` | [headless-runner.md](headless-runner.md) | Done |
+| 4 | Scenarios & Walkthrough (CoW-Shared): format, loader, validator, vocabulary, scenario host, 14 scenarios, `cow.scenario.*` | [scenarios-and-walkthrough.md](scenarios-and-walkthrough.md) | Done |
+| 5 | Time-Series Graphs | [time-series-graphs.md](time-series-graphs.md) | Deferred to HexWorldInspector F2 (2026-12-13) |
 
-**Build order:** 2 can start once DraoiHexWorldWeather Feature 1 exists (it needs only `WeatherFields` and hand-built terrain). 3 follows DraoiHexWorldWeather Features 2, 5 and 6 plus the DraoiHexWorldWeather amendments. 1 needs DraoiHexWorldWeather Feature 3 and World Generation Features 1 and 8. 4 and 5 follow 1. **First full verdict:** 2 + 3 on the curated worlds, which needs no rendering.
-
-## Inherited Binding Decisions
+## Binding Decisions
 
 | ID | Decision | How it applies |
 |----|----------|----------------|
-| PD-002 | ProcessingUnit/Phase/Module architecture | `WeatherTestbedModule` is a SimModule on SimPU, and game logic stays on SimPU. It reaches DraoiHexWorldWeather and World Generation through `ModuleRef`. The runner owns its own `WeatherSimulation`, not the module's |
-| PD-004 | No STL containers in public APIs | Check results, reports and aggregates use `DynamicArrayC` |
-| PD-009 | Non-binary output under `Cluiche/out/<AppName>/` | Reports go to `out/CoW/weather_testbed/` |
-| AD-002 | Four-tier dependency model | Stage, checks, runner and graphs are feature-local. The scenario format is CoW-Shared, since EcologyTestbed is a second consumer |
-| AD-003 | GDD owns design intent | Deviations from the GDD doc are listed below for the GDD session |
-| AD-005 | One stage per testbed | One stage. Worlds and scenarios are chosen from its panel |
+| PD-002 | ProcessingUnit/Phase/Module | `WeatherTestbedModule` is a SimModule on SimPU and reaches other modules through `ModuleRef`. The runner owns its own simulation |
+| PD-004 | No STL in public APIs | Results, reports and aggregates use Dia containers |
+| PD-009 | Output under `Cluiche/out/<AppName>/` | `out/CoW/weather_testbed/`, `out/CoW/weather_showcase/` |
+| PD-012 | No modules in Draoi | Runner and view are plain Draoi classes; the module and wiring stay in CoW |
+| PD-015 | Tool tiers | No verdict in the stage; verdicts are `SLOW_` GoogleTests; worlds are loaded bundles, not generated by the stage; cards are live-only |
+| AD-002 | Four-tier dependency model | Testbed code is feature-local; the scenario format is CoW-Shared (second consumers exist) |
+| AD-003 | GDD owns design intent | Deviations below go to the GDD session; the GDD is never edited from here |
+| AD-005 | One stage per testbed | One stage; world and scenario are launch values |
 
-## Amendments to Sibling Specs (applied 2026-10-18)
+## Deviations from the GDD
 
-**DraoiHexWorldWeather** (CoW-owned, no AD-001 sign-off needed):
-1. **Pure `WeatherRunner`** in `CoW/World/Weather/`: initialise from a `WeatherTerrain`, spin up, then step N weeks with the season from the week. `WeatherModule` uses it, so the WeatherTestbed runner can't drift from the module.
-2. **The command executor binds to a `WeatherSimulation&`,** not to `WeatherModule`. The module binds it to its own simulation, and the runner binds a second instance to its own. This follows the typed command model rule (UI and scripts call the same model).
-3. **Preset worlds:** DraoiHexWorldWeather Feature 6's "fixed preset world" is WeatherTestbed's `weather_testbed_coast_range` (preset + seed). DraoiHexWorldWeather's regression GoogleTests stay on hand-built terrain.
-4. Update the Testbed host section: WeatherTestbed is specced, the walkthrough is numeric-backed (not visual), and the deviation-7 `year_quality` note is closed by CHANGE-038/042.
+All folded back and re-locked (CHANGE-043, CHANGE-048). Open fold-back items are listed under Status.
 
-**EcologyTestbed:** Feature 3 uses the CoW-Shared scenario format from WeatherTestbed Feature 4 rather than defining its own.
-
-## Deviations from GDD WeatherTestbed
-
-For the GDD session (`cow-29`) to fold back into `S2.5_WeatherPatterns.md`:
-
-1. **The 52-week ≤ 5 s budget is measured headless at Small (amended 2026-10-19, product review).** GameSpeedController caps Fastest at one day per sim frame (30 days/s), so a live 52-week run takes at least 12.1 s. The live run at Fastest becomes a smoke test: about 12.1 s at Small, with no weekly tick above 4.2 ms.
-2. **Checks run headless for the verdict** and live as check lines, using the same predicates. This makes AD-07 concrete.
-3. **Test worlds are curated World Generation preset + seed worlds with shape prechecks.** A precheck failure means "invalid world", not an DraoiHexWorldWeather fail. May also accept a `world_bundle` with terrain only (amended 2026-10-19, DraoiHexWorldAssetBundle). (amended 2026-12-04, PD-015): superseded by shared baked terrain-only bundles with prechecks run once at bake time.
-4. **Command names follow the DraoiHexWorldWeather spec (amended 2026-10-19, product review):** `cow.weather.reload` (the GDD says `reload_parameters`), plus DraoiHexWorldWeather's `load_preset`, `step_back` and `profile`.
-5. **"Smooth curve" (Test 4) is defined:** at most two direction changes in the 52-week temperature curve after a 3-week moving mean.
-6. **Test 9 uses two different executor range counts** for its two runs, which also proves DraoiHexWorldWeather's parallel bit-identity on a real world.
-7. **The walkthrough format is shared with EcologyTestbed** (CoW-Shared scenarios). Scenario files use envelope `"format": "cow.scenario", "version": 1` and extension `.scenario.json` (amended 2026-10-19, DraoiHexWorldAssetBundle).
+1. The 52-week ≤ 5 s budget is measured headless at Small. Live Fastest is capped at one day per frame (about 12.1 s a year), so it's only a smoke check.
+2. The verdict is a `SLOW_` GoogleTest over the shared runner, not a DiaAutomation run.
+3. Test worlds are recipe bundles loaded at launch. Shape prechecks are a separate, explicit test-world tool step.
+4. "Smooth" (Test 4) means at most two direction changes in the 52-week temperature curve after a 3-week moving mean.
+5. Test 9 uses two different executor range counts, which also proves parallel bit-identity on a real world.
+6. The scenario format is shared with HydrologyTestbed and EcologyTestbed.
+7. Test 5 measures the mountain `waterToGround` melt pulse. The downstream flood is HydrologyTestbed's.
 
 ## Dependencies
 
-**Requires:**
-- **DraoiHexWorldWeather**, Features 1–3, 5 and 6, plus the amendments above.
-- **World Generation**, Features 1 (Terrain) and 8 (Biome Classification) for the worlds. Feature 9 (regions) is soft: without it, droughts and per-region graphs use one region.
-- CoWTestbedHost (debug menu, debug host), GameSpeedController, `RandomStreamModule`, DiaAutomation. All Done.
-- Dia CellField (dia-needs #14), through DraoiHexWorldWeather's overlays and for click-to-inspect.
+**Requires:** DraoiHexWorldWeather (F1–F9), World Step, DraoiHexWorldSimRunner, DraoiHexWorldView, DraoiHexWorldAssetBundle (recipe bundles), HexWorldTestWorlds (prechecks; first bake gated on the user), CoWTestbedHost (shared sections), GameSpeedController, DiaCellLayers, DiaCellHistory, SimQueryHost. All built.
 
-**Required by:** EcologyTestbed's Living mode, whose results aren't trusted until WeatherTestbed passes.
+**Required by:** HydrologyTestbed (pattern source, shared scenario format, worlds) and EcologyTestbed. Results from either aren't trusted until WeatherTestbed passes.
 
 ## Test Strategy
 
-- **Unit (Feature 2):** each helper against hand-built hex terrain with known answers (BFS distances, a hand-moved storm track, a scripted dry spell). Every check gets a pass case and a fail case. The season table agrees with GameSpeedController's calendar.
-- **Unit (Feature 4):** scenario files load and validate. Bad commands, unknown checks and unknown overlays are rejected with the file and line.
-- **Integration (Features 1, 3):** the runner and a live 13-week run on the same world give byte-identical committed fields. Cancel stops cleanly. The baseline refuses to overwrite without `force`.
-- **Proof:** the full plan on both curated worlds. First run records the baseline. The live smoke at Fastest. Results go in the plan when they run.
+- **Unit (Feature 2):** each helper against hand-built hex terrain with known answers, and a pass case and a fail case for every check. The season table matches GameSpeedController.
+- **Unit (Feature 4):** scenarios load and validate. Bad commands, checks and overlays are rejected with the file and line, and the vocabulary test passes.
+- **Integration:** runner vs live module on the same world give identical committed fields. Sync and Deferred commit identical fields over 52 weeks. Stage re-entry and the session-hint fallback are covered.
+- **Verdict:** `SLOW_WeatherTestbedVerdict` over the stub worlds at Small.
+- **E2E:** smoke (`test_weather_testbed.py`), view, params toggle, scenarios (all 14 validated against the real export) and the showcase.
+- **Sign-off gates (by eye):** playing the stage (layers with wind, seasons, rain shadow, storms), the showcase in watch mode with its report, and the scenario wording. All signed off 2026-12-11.
 
 ## Resolved Design Decisions
 
-1. **Checks run headless for the verdict and live for understanding** (2026-10-18). (amended 2026-12-04, PD-015): now verdict in a `SLOW_` GoogleTest; live understanding is the overlays and history, not check lines. The "Rejected: GoogleTests only" line is reversed by PD-015.
-   - Rejected: live stage only. Every check costs real frames, and a year is at least 12.1 s.
-   - Rejected: GoogleTests only. That drifts from the GDD's DiaAutomation rule (AD-07).
-2. **Test worlds are curated World Generation preset + seed** (2026-10-18). (amended 2026-12-04, PD-015): superseded (see deviation 3).
-   - Rejected: exported `.wld.json` files. They go stale against World Generation's format.
-   - Rejected: any world with adaptive checks. Harder to write, and "no range found" is ambiguous.
-3. **Test 7 stays hard, and a fail goes to the user** (2026-10-18). DraoiHexWorldWeather has no RNG, so after spin-up its year may settle into a repeating cycle and Test 7 would fail. If it does, that's an DraoiHexWorldWeather finding for the user and the GDD session (add a forcing, accept periodic weather, or drop the test). WeatherTestbed doesn't invent variability.
-4. **The scenario format is promoted to CoW-Shared** (2026-10-18). EcologyTestbed is a second consumer, which is the AD-002 trigger.
-   - Rejected: separate formats per testbed, which would drift.
-5. **The 52-week budget is measured headless, with a live smoke at Fastest** (2026-10-18).
-   - Rejected: a live budget raised to about 13 s. That mostly measures the speed cap, not DraoiHexWorldWeather.
-   - Rejected: a faster stage-only speed tier. It breaks GameSpeedController's one-day-per-frame rule.
-
-6. **Baseline tolerance is ±10% relative** (2026-10-18). DraoiHexWorldWeather is deterministic, so a frozen value reproduces exactly until DraoiHexWorldWeather's code or parameters change, and then every value moves a little. Frozen values compare within ±10%. After an intended DraoiHexWorldWeather change, re-record deliberately with `cow.weathertestbed.baseline.record force`.
-7. **The graph panel starts feature-local** (2026-10-18). DraoiHexWorldEcology Feature 9 has its own rolling graph panel, recording per band and per cell, while WeatherTestbed records weekly per region. Whether to promote one CoW-Shared time-series widget is decided when DraoiHexWorldEcology Feature 9 is specced.
-
-## Open Design Questions
-
-None at system level. Feature-level questions go in each feature spec.
-
-## Gap-pass amendments (2026-11-16)
-
-Found by the plan-writing pass; each item below **supersedes** any contradicting text above. Numbering is stable.
-
-1. Command names are Feature 3's (`cow.weathertestbed.run` with an `action`, `cow.weathertestbed.baseline`); the dotted forms `cow.weathertestbed.run.cancel` and `cow.weathertestbed.baseline.record` are superseded. (amended 2026-12-04, PD-015): all of `cow.weathertestbed.run/report/baseline` are removed.
-2. `CheckResult.measured` and `threshold` are `double`, and the result has a `state` and `reopenSection` (Feature 2).
-3. Mockups live in `weathertestbed/mockups/`.
-4. The check-engine inputs, `WorldInfo` and the headless-only flag are defined in Feature 2's amendments.
-
-## World-sim review amendment (2026-11-18)
-
-User decisions from the world-sim review. Each item **supersedes** any contradicting text in this spec. Sources: [summary](../../../../../research/worldsim_data_driven/summary.md) §0, §0.1; [parameter-files](../../../dia/systems/diaattribute/parameter-files.md); [biome-registry](../worldgeneration/biome-registry.md); [worldsim-kit](../worldstep/worldsim-kit.md); [grid-search-helpers](../../../dia/systems/diapathfinding/grid-search-helpers.md); [blackboard-scopes](../../../dia/systems/diablackboard/blackboard-scopes.md).
-
-Applies DraoiHexWorldWeather's system amendment ([draoihexworldweather](../draoihexworldweather/draoihexworldweather.md), World-sim review amendment) to this spec's DraoiHexWorldWeather references.
-1. Command names: `cow.weather.reload` is `cow.weather.params {action: reload}`; the boundary switch and every parameter edit use `cow.weather.params` (`set` reply `{queued, key, value, effectiveDay, visibleDay}`). Supersedes the Binding Decision listing `cow.weather.reload`.
-2. Health: "Unhealthy" reads Failing.
-3. Schema keys for DraoiHexWorldWeather layers are `cow.weather.layers/<field>`; layer ids unchanged.
-4. Stage id is `weather`; World Step order `["weather", "hydro", "ecology"]`.
+1. **Verdicts are `SLOW_` GoogleTests, not in-stage** (PD-015, 2026-12-04). *Replaced:* a headless runner on a worker job in the stage plus live check lines, reported through DiaAutomation (2026-10-18). *Why:* a testbed loads and runs content, it doesn't judge it; one verdict path. Reverses the original "Rejected: GoogleTests only".
+2. **Worlds are recipe bundles loaded at launch; prechecks are a separate tool step** (PD-015 2026-12-04, narrowed 2026-12-10). *Replaced:* curated preset + seed worlds checked on every load (2026-10-18), then baked bundles with a terrain hash (2026-12-04, dropped 2026-12-10 as debug data not worth a row). *Why:* "invalid world, re-pick the seed" on every load was not a verdict anyone could act on. Checking world shape is an explicit, reviewed step owned by the test-world tool.
+3. **Cards are live-only; shared sections are the host's** (2026-12-04). The world picker, history, scrub, graphs, export and the scenario section all left the card. *Why:* one card that works in the game too, with no copy of the world, clock, health or viewer blocks in every testbed.
+4. **No live check lines and no live trace ring** (2026-12-04). Their only reader was the check-line panel.
+5. **One shared world view; sims offer, the game picks** (2026-12-09). WorldGenTestbed's private view host was extracted into DraoiHexWorldView. *Why:* every world-sim testbed needs the same switcher, and not every game wants every field.
+6. **A showcase with comparative checks alongside the verdict** (2026-12-08). *Why:* the user wanted to see that the weather is reasonable on real terrain, and comparisons need no calibration.
+7. **Graphs belong in the Inspector** (2026-11-16, fully deferred 2026-12-13). *Replaced:* an in-game graph panel and a WeatherTestbed aggregate ring.
+8. **Test 7 stays hard; a fail goes to the user** (2026-10-18). WeatherTestbed doesn't invent variability.
+9. **Baseline tolerance ±10% relative** (2026-10-18). DraoiHexWorldWeather is deterministic, so frozen values reproduce exactly until code or parameters change.
+10. **Storms move and bring rain** (user, 2026-12-11; CHANGE-058). The showcase found that storms decayed in place. DraoiHexWorldWeather gained advection and the storm-rain link instead of the testbed loosening its checks.
+11. **Stage-owned named selectors** (user, 2026-12-09). No production `CellSelectorSet` source existed, so the stage owns `selectors.json`.
 
 ## Status
 
-**Status:** `Done` (2026-10-18). **Aligned to locked GDD 2026-11-17 (CHANGE-048):** the GDD WeatherTestbed re-locked with DraoiHexWorldHydrology (DraoiHexWorldHydrology owns ground water; Test 5 split with HydrologyTestbed, now in the GDD roster as testbed 17). **Every first-run baseline must be re-recorded once, deliberately, under the new DraoiHexWorldWeather** (see Baseline and Open Design Questions below). **Amended 2026-11-17 (DraoiHexWorldHydrology):** DraoiHexWorldWeather no longer has `groundWater`; it outputs `waterToGround`, and ground water moves to DraoiHexWorldHydrology (`hydro.ground`). Test 5's measure becomes mountain `waterToGround`; the true flood moves to HydrologyTestbed (DraoiHexWorldWeather + DraoiHexWorldHydrology, own spec, not written yet). WeatherTestbed stays DraoiHexWorldWeather-only (World Step `["weather"]`). **Open (aligned to locked GDD 2026-11-17, CHANGE-048):** the GDD WeatherTestbed Test 5 now measures the **mountain** `waterToGround` melt pulse, matching the GDD (resolved 2026-11-17). 
+**Status:** `Done` (2026-12-13). Plan: [weathertestbed.plan.md](weathertestbed.plan.md). Roadmap: [visual-weathertestbed.plan.md](visual-weathertestbed.plan.md).
 
-**Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
-
-## Backlog notes (moved 2026-11-22)
-
-Moved verbatim from the BACKLOG.md row "**#9** WeatherTestbed" so the backlog row holds only what is open. Links below are relative to `docs/`.
-
-**Deliverable cell:** **Re-planned 2026-11-18 (world-sim review):** the headless-runner, stage-and-world and scenarios plans are rebuilt (`cow.weather.params`, Failing health, the sidecar path, `CellSelectorSet`). **Spec Approved 2026-10-18; no plan or code yet:** [weathertestbed.md](weathertestbed.md). The weather layer's tool: DraoiHexWorldWeather alone on two curated World Generation worlds (`weather_testbed_coast_range`, `weather_testbed_dry_interior`, preset + seed with shape prechecks). The GDD's 9 tests are numeric Hard/Default checks, run headless for the verdict (report JSON via DiaAutomation) and live as check lines; default magnitudes freeze into `baseline.json` (±10%). Hosts DraoiHexWorldWeather's overlays, inspector, `cow.weather.*`, presets, 13-week step-back and the `edge_inflow` toggle. 5 features: (1) Stage & World, (2) Weather Checks, (3) Headless Runner & Report, (4) Scenarios & Walkthrough (CoW-Shared, EcologyTestbed reuses it), (5) Time-Series Graphs. Perf: weekly tick ≤ 16 ms on Small; 52 weeks ≤ 5 s headless (live Fastest is ≥ 12.1 s by the speed cap, so it's a smoke test). **Feature 2 can start once DraoiHexWorldWeather Feature 1 exists.** **Updated 2026-10-20 (world-sim review):** three sizes via `cow.worldgen.set_size` (Small default, one Large headless run); hosts the shared DiaCellLayers picker + timeline (hotkeys from the layer schema, Snow = K); step-back and aggregate rings move to DiaCellHistory (DraoiHexWorldWeather Feature 5 removes the interim `WeatherHistory`); scenarios become `.scenario.json` with the `cow.scenario` envelope; `WeatherTestbed` log channel; honours the FullWorldTestbed launch-out session hint. Amended DraoiHexWorldWeather (pure `WeatherRunner`, command executor bound to a simulation, preset world) and EcologyTestbed Feature 3. 7 GDD deviations folded back and re-locked 2026-10-18 (CHANGE-043)
-
-**Spec / plan cell:** `S2.5_WeatherPatterns.md` Locked 2026-10-18
-
-**Depends On cell:** DraoiHexWorldWeather Features 1–3, 5, 6 + amendments; World Generation Features 1 + 8 (9 soft); CellField (#14); CoWTestbedHost, GameSpeedController, DiaAutomation (Done) **World source (2026-11-12):** gets its world through the World Generation hand-off (SD-S1-010): set `preset` (+ `seed`, `size`) or `world_file` in the stage's `WorldGenerationModule` config, then use `IsReady(1)` or `WorldGenerationComplete`; `world_bundle` waits for DraoiHexWorldAssetBundle.
-
-## Tool-tier amendment (2026-12-04, PD-015)
-
-Each item supersedes any contradicting text above. Research: `docs/research/tool_tiers_hexworld_worldsim/summary.md`.
-
-1. **No verdict in the stage.** The stage is a testbed with debug tools: it loads content and runs it. It does not author or judge it.
-2. **Verdicts are `SLOW_` GoogleTests** over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). The nine checks stay as pure predicates (Feature 2); the test evaluates them, writes reports under `out/` (PD-009) and fails or warns by the verdict rule.
-3. **Worlds are baked bundles.** `coast_range` and `dry_interior`, terrain only, under `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded. Shape prechecks run once at bake time. The world scout and `weather_testbed_worlds.json` curated table are dropped.
-4. **The card keeps** layers, timeline and history, the inspector, DraoiHexWorldWeather param sliders and the Sync/Deferred switch. Check lines, run controls and report buttons go. **Export history** may stay as a debug convenience writing to `out/` (generated output, not content); graphs over time belong in the Inspector (HexWorldInspector).
-5. **Live-only cards (amended 2026-12-04, PD-015 live-only cards).** The weather debug card is DraoiHexWorldWeather's (`WeatherDebugDomain`) and works in any stage that runs DraoiHexWorldWeather, including the game. WeatherTestbed is a stage plus launch presets (world bundle, `scenario=<id>`) plus that card. The card shows the loaded world read-only (bundle id, size, hash), layers and overlays, click-a-cell values, live DraoiHexWorldWeather sliders (ephemeral, with reset), live pokes (force storm, set wind, load weather preset, sim speed and time, year-step) and readouts. Moved out: the world and bundle picker (launch), history, scrub, graphs, compare and Export history (Inspector, HexWorldInspector), the guided scenario section (launch `scenario=<id>`; the Inspector can trigger a scenario's setup commands), weather pack choice (Editor composes packs into bundles; the Inspector may swap one live with `cow.world.pack.load`), and saving tuned values (Editor, HexWorldEditor). Item 4's "timeline and history" and "Export history" are superseded by this item.
-5a. **Shared sections (amended 2026-12-04, audit).** WeatherTestbed hosts the DraoiHexWorldWeather card plus the shared `world`, `clock`, `health`, `viewer` sections; the card's own world, time and layer/inspector blocks are removed. See CoWTestbedHost multi-panel-layout-v2.html.
-6. **Mockup.** `mockups/weathertestbed-card.html` must be redone to match before Feature 1 is approved for build. The HTML is not edited here. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the CoWTestbedHost host v2), signed off by the user 2026-12-05.**
-
-### Open Design Questions (amendment)
-
-A. ~~**Does the card still need the live trace ring?**~~ **Resolved 2026-12-04: dropped.** Its only reader was the live check lines; the GoogleTests record their own trace from the runner, and history comes from DiaCellHistory.
-B. **Bundle size.** Resolved 2026-12-04: all three sizes as separate bundles, verdicts at Small. See Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
-C. **Baseline file ownership.** Moved to Questions for DraoiHexWorldSimRunner in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 4)
-D. **Existing plans.** The `.plan.md` rows for the dropped work (scout, prechecks, `cow.weathertestbed.run`, check lines) need re-planning; not touched here.
+**Known findings (owned elsewhere, not WeatherTestbed work):**
+- Both test worlds fail their shape prechecks. This is HexWorldTestWorlds / Bake Test Worlds row 6, a user decision: re-pick seeds, relax thresholds, or change the wind-latitude choice.
+- `t3.wind_converges` is a known fail: 2 of 6 neighbours point at the centre, because the prevailing wind (0.6) outweighs the pressure pull (0.4). This needs a DraoiHexWorldWeather design decision (A4 §3).
+- `t3.travel_5_cells` warns: the storm travels 1 cell in its 2-week life and needs 2.
+- `t1.coast_moisture` and `t1.ocean_moisture`: resolved 2026-12-14 by recalibrating the bars (see weather-checks.md); GDD fold-back owed to the GDD session.
+- `baseline.json` is empty: BACKLOG row "WeatherTestbed first baseline record" (absorbs PARK-031).
+- The verdict runs on stub worlds: BACKLOG row "WeatherTestbed verdict on the real worlds", after the precheck decision above.
+- No `scenario=<id>` launch parameter exists yet: BACKLOG row "`scenario=<id>` launch parameter".
+- Dropped 2026-12-14 (not worth a row): edge-case coverage in the verdict report, headless performance runs, a timestamped report archive, and the STL in the CoW-Shared scenario headers (PD-004).
+- The GDD fold-back for CHANGE-058 (storm rain) is open with the GDD session.

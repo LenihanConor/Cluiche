@@ -1,261 +1,202 @@
 # Feature Spec: WeatherTestbed Scenarios & Walkthrough (CoW-Shared)
 
-**Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 4)
-**Status:** Done (2026-11-16)
-**Contract it implements:** `ScenarioValidator`'s rule table in @docs/specs/applications/cow/systems/hexworldeditor/scenario-editor.md (HexWorldEditor Feature 5); EcologyTestbed's Feature 3 consumes the format, loader, registry and panel.
-**Depends on:** WeatherTestbed Features 1 (stage, module, `LoadWorld`), 2 (`ICheck`, `IWeatherTrace`, `RecordedTrace`) and 3 (the run table the scenarios are tested against); DraoiHexWorldWeather Feature 5 (typed `WeatherCommand`, the commands, the overlay and layer toggles) and Feature 6 (presets); DiaValueSchema command catalogue export; `SimQueryHostModule`; DiaCellLayers.
-**Consumed by:** EcologyTestbed Feature 3 (its ten Controlled and four Living scenarios), HexWorldEditor Feature 5 (calls the same validator over the bridge).
-
-**Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
-
-**Amended 2026-12-04 (tool tiers, PD-015):** The live check-line panel is removed from the card; scenarios and the walkthrough keep setup, watch text and overlay switching, and their checks are evaluated by the `SLOW_` GoogleTest. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the guided scenario section leaves the card. The editor (HexWorldEditor) authors scenario files; a scenario is chosen at launch with a launch preset parameter `scenario=<id>`, and the Inspector can trigger a scenario's setup commands on a running game. The format, validator and checks stay. Audit (amended 2026-12-04, audit): card text here that draws world, clock, health, layer picker or cell inspector reads as the shared sections (`world`, `clock`, `health`, `viewer`); the DraoiHexWorldWeather card keeps only live pokes and readouts. See CoWTestbedHost multi-panel-layout-v2.html.
-**Mockup (PD-015):** the guided scenario section lives in [mockups/weathertestbed-card.html](mockups/weathertestbed-card.html) v3, re-cut to live-only (pending): the section moves out of the card.  
+**Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 4; see its "Scenarios and walkthrough (CoW-Shared)" section, which this spec details)
+**Status:** Done (2026-12-11), with open findings below.
+**Consolidated 2026-12-14.** Every amendment up to this date (gap pass 2026-11-16, DraoiHexWorldHydrology 2026-11-17, world-sim review 2026-11-18, tool tiers PD-015 2026-12-04 including live-only cards and the audit, scenario-world decision 2026-12-11, shared-view fit check 2026-12-09) is folded into the body. Superseded designs are listed under Resolved Design Decisions with the reason. Earlier text is in git history.
+**Contract it implements:** `Validate`'s rule table in @docs/specs/applications/cow/systems/hexworldeditor/scenario-editor.md (HexWorldEditor Feature 5).
+**Depends on:** WeatherTestbed Feature 1 (stage, bundle load), Feature 2 (the registered checks), Feature 3 (the run table the scenarios agree with); DraoiHexWorldWeather commands and presets; DraoiHexWorldView and DiaCellLayers (layers and overlays); `SimQueryHost` (including the additive `Execute`).
+**Consumed by:** EcologyTestbed Feature 3 and HydrologyTestbed (reuse the CoW-Shared half), HexWorldEditor Feature 5 (wants the same validator).
 
 ## Summary
 
-The shared guided-scenario system, built first for WeatherTestbed and reused by EcologyTestbed: the `cow.scenario` file format and loader, the shared `ScenarioValidator`, a `CheckRegistry`, a scenario runner that loads a world, runs setup commands and shows the watch text, a **live check-line panel**, the **walkthrough** (steps that switch overlays, show text and pin a check), the three `cow.scenario.*` commands, and WeatherTestbed's fourteen scenario files (nine tests plus five presets) with their vocabulary. (amended 2026-12-04, PD-015): "a **live check-line panel**" and "pin a check" are removed; the check lines are no longer shown. A walkthrough step shows overlays and text only.
+The guided-scenario system, built first for WeatherTestbed and shared with the other testbeds. A scenario is a file: a world bundle id, a list of setup command lines, a short watch text, the checks it stands for and an optional walkthrough. The shared part is the format, command-line grammar, loader and library, validator, vocabulary, scenario runner, the three `cow.scenario.*` commands and the headless setup mapping. The WeatherTestbed part is the host that wires them to the stage, the fourteen scenario files and their vocabulary.
 
-Scenarios are for **understanding**. The headless runner's plan (Feature 3) remains the verdict. (amended 2026-12-04, PD-015): the verdict is the `SLOW_` GoogleTest over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md).
+Scenarios are for **understanding**. They show nothing about pass or fail. The verdict is the `SLOW_` GoogleTest over the shared runner (Feature 3), and a scenario's `checks` list is the data it evaluates, so the two cannot drift.
 
 ## Goals
 
-1. A scenario does nothing the panel cannot: its setup is a list of command lines, and the command path is the same one the card uses.
-2. One validator decides what is valid, whether the testbed's loader or the HexWorldEditor editor calls it, and with the same rules and the same line numbers.
-3. A live check line shows the same result as the headless run for the same weeks (decided 2026-11-16: the live trace is the module's own full-precision ring, not DiaCellHistory). (amended 2026-12-04, PD-015): superseded; the same result is produced by the GoogleTest from a recorded trace.
-4. A check that cannot be evaluated live says exactly why.
-5. Loading a folder of scenarios never fails as a whole because one file is bad.
-6. EcologyTestbed reuses everything here with no WeatherTestbed knowledge.
+1. A scenario does nothing the console cannot: its setup lines run through the same sim-hosted dispatch the debug server uses.
+2. One validator decides what is valid, with the same rules whether the stage loader or the HexWorldEditor calls it.
+3. Loading a folder of scenarios never fails as a whole because one file is bad.
+4. EcologyTestbed and HydrologyTestbed reuse the shared half with no WeatherTestbed knowledge.
+5. The same setup lines can be read headlessly, so the GoogleTest and the scenario cannot disagree.
 
 ## Non-Goals
 
 - Authoring scenarios (HexWorldEditor Feature 5).
-- The verdict, report and baseline (Feature 3).
-- Defining the checks (Feature 2) or the overlays (DraoiHexWorldWeather Feature 5).
+- The verdict, report and baseline (Feature 3), the checks (Feature 2), the layers and overlays (DraoiHexWorldView).
+- Check lines or any pass/fail display in the game (see Resolved Design Decisions).
 - A scripting language: setup is a flat list of command lines.
-- EcologyTestbed's ecology scenarios and checks (EcologyTestbed Feature 3).
 
 ## Design
 
-### Placement
+### Reusable contract (CoW-Shared)
 
-CoW-Shared (AD-002), two libraries:
+Code is in `Cluiche/CoW/Shared/Scenarios/`, plain classes over interfaces, no modules.
 
-- `Cluiche/CoW/Shared/Scenarios/`: `Scenario.h`, `ScenarioLoader.*`, `CommandLine.*`, `CheckRegistry.*`, `ScenarioRunner.*`, `LiveTraceRing.*`, `CheckLineModel.*` (pure, no modules).
-- `Cluiche/CoW/Shared/WorldAssets/Core/ScenarioValidator.*` in `CoWWorldAssetsCore` (the HexWorldEditor contract's location). DraoiHexWorldAssetBundle Feature 1 creates that library's project; if it is not built yet when this feature starts, this feature creates the project and DraoiHexWorldAssetBundle adds to it (a first-task check).
-- `Cluiche/CoW/Modules/ScenarioModule.*`: the SimModule, **stage-scoped**, hosting the runner, the panel and the three commands. WeatherTestbed and EcologyTestbed each declare their own instance.
-- WeatherTestbed data: `Assets/CoW/Stages/WeatherTestbed/scenarios/` (`*.scenario.json`, `vocabulary.json`).
-
-### File format
-
-As the system spec and HexWorldEditor: envelope `{"format":"cow.scenario","version":1}`, extension `.scenario.json`.
+**File format.** Envelope `{"format":"cow.scenario","version":1}`, extension `.scenario.json`.
 
 ```json
 { "format": "cow.scenario", "version": 1,
-  "id": "weather_testbed_rain_shadow", "world": "weather_testbed_coast_range",
+  "id": "weather_testbed_t2_rain_shadow", "world": "coast_range",
   "setup":   [ "cow.weather.load_preset name=rain_shadow" ],
-  "watch":   "The range blocks the prevailing wind. Rain falls on the windward slope; the leeward side stays dry.",
-  "checks":  [ "weather_testbed.t2.shadow_present", "weather_testbed.t2.windward_gt_leeward" ],
+  "watch":   "The range blocks the prevailing wind. Rain falls on the windward slope and the leeward side stays dry.",
+  "checks":  [ "weather_testbed.t2.shadow_present", "weather_testbed.t2.windward_gt_leeward", "weather_testbed.t2.shadow_repeatable" ],
   "walkthrough": [
-      { "overlays": ["wind"],          "text": "Find the prevailing wind and the range across it." },
-      { "overlays": ["precipitation"], "text": "Compare the two sides.", "check": "weather_testbed.t2.windward_gt_leeward" },
-      { "overlays": ["water_to_ground"], "text": "The shadow persists in the weekly water reaching the ground." } ] }
+      { "overlays": ["wind"],            "text": "Find the prevailing wind and the range across it." },
+      { "overlays": ["precipitation"],   "text": "Compare the two sides of the range.", "check": "weather_testbed.t2.windward_gt_leeward" } ] }
 ```
 
-`id` must equal the file name without `.scenario.json`. `mode` (EcologyTestbed) and `walkthrough` (WeatherTestbed) are optional. Unknown keys are invalid (the repo-wide strict rule).
+`id` must equal the file name without `.scenario.json`. `world` is a world bundle id. `mode` (EcologyTestbed) and `walkthrough` are optional. Unknown keys are invalid (the repo-wide strict rule). A walkthrough step's `check` must be one of the scenario's own `checks`; it is kept for that validator rule and is not shown anywhere.
 
-### Command lines
+**Command lines.** A setup entry is a command name, then arguments as `key=value` or positional values, values with spaces in double quotes. `ParseCommandLine(const char*, CommandLine&, ParseError&)` tokenises it (a malformed line gives the byte offset) and `RenderCommandLine` renders it back; the two are inverses for every canonical line. Positional values bind to the command's declared argument order from the catalogue. The tokenised line becomes the JSON-object argument the sim-hosted command takes. DraoiHexWorldWeather's consolidated commands take a named `action`: `cow.weather.force action=storm cell=412 intensity=1.0 weeks=3`.
 
-A setup entry is a string: a command name, then arguments as `key=value` or positional values, values with spaces in double quotes (HexWorldEditor's grammar). `ParseCommandLine(const char*, CommandLine&, ParseError&)` tokenises it, and `RenderCommandLine` renders it back; the two are inverses for every valid line (the editor relies on that). Positional values bind to the command's declared argument order from the catalogue; the DraoiHexWorldWeather commands that take an `action` are written named: `cow.weather.force action=storm cell=412 intensity=1.0 weeks=3`. The tokenised line becomes the JSON-object argument the sim-hosted command takes.
+**Validator.** `Validate(const Json::Value& scenario, const ValidateContext&)` is pure, never throws and gives the same findings in the same order. The context carries the file stem, the ids already accepted from the same folder, and optional `ICommandCatalogue`, `IScenarioVocabulary` and `IWorldIds`. It implements the HexWorldEditor rule table: envelope and `id`; `id` equals file name and is unique in the folder; `mode`; `world`; setup command unknown, argument name, missing required, type, range, enum value, too many positional, command missing from this stage's export; check not in vocabulary; duplicate check; no checks; walkthrough overlay not in vocabulary; walkthrough `check` not among the scenario's own `checks`; empty `watch`. Each finding has a rule id, severity and JSON path. A missing catalogue, vocabulary or world list skips the rules that need it with one Warning each. This feature adds no rule beyond the table; a new one goes to HexWorldEditor first.
 
-### `ScenarioValidator`
+Known limits. (1) The command catalogue cannot express "required when `action` is X", so a missing `cell` for `action=storm` is caught by the command handler at run time, not by the validator; closing that needs a `requiredWhen` field in the DiaValueSchema catalogue (a Dia change, not proposed here). (2) A finding's `line` is the 1-based setup entry index for setup rules and 0 elsewhere; there is no JSON line map, so other findings carry the JSON path only.
 
-```cpp
-Findings Validate(const Json::Value& scenario, const ICommandCatalogue&, const IScenarioVocabulary&, const IWorldIds&);
-```
+**Catalogue.** `ICommandCatalogue` gives, per command, each argument's name, type, range, enum values and whether it is required. `SimHostCatalogue` builds it from the REAL command export: the help each registered sim-hosted name carries, read through `SimQueryHost::GetHelp`. Build one per validation pass.
 
-Pure, in `CoWWorldAssetsCore`. It implements the HexWorldEditor rule table exactly (envelope and `id`; `id` equals file name and is unique in the folder; `mode`; `world`; setup command unknown / argument name, missing required, type, range, enum value, too many positional; command missing from this stage's export; check not in vocabulary; duplicate check; no checks; walkthrough overlay not in vocabulary; walkthrough `check` not among the scenario's own `checks`; empty `watch`), each with a JSON path and, for text, a line number. Missing catalogue or vocabulary skips the rules that need it with **one** Warning. This feature adds **no rule** beyond the table; if one is needed it goes to HexWorldEditor first.
+**Vocabulary.** `vocabulary.json` (`cow.scenario_vocabulary` v1) lists the checks, the overlays and layers a walkthrough may use (each with a `kind` and a `target` on the shared view) and the `modes` array. A GoogleTest fails when it and the registered checks or the shared view's layers disagree, in either direction.
 
-**Known limit.** The command catalogue cannot express "required when `action` is X". DraoiHexWorldWeather's consolidated commands (`cow.weather.force action=storm`) are validated for name, type and range of every argument present, but a missing `cell` for `action=storm` is caught by the command handler at run time, not by the validator. Closing that needs a `requiredWhen` field in the catalogue (a DiaValueSchema change, not proposed here; Open Design Question 3).
+**Check registry.** Scenarios use `Draoi::HexWorld::SimRunner::CheckRegistry` (`Add`, `Find`, `At`, `Count`), the same registry the headless runner uses. The stage fills it (WeatherTestbed: `WeatherTestbedWeatherChecks::RegisterAll`), and the loader rejects a scenario naming a check the registry does not hold. A null registry skips that rule. Another testbed registers its own checks into the same type.
 
-### `CheckRegistry`
+**Loader and library.** `LoadScenarioFolder` loads every `*.scenario.json`, validates each, and returns the valid ones plus findings. A file that fails (bad JSON or any Error) is rejected with its findings and the others still load; Warnings load with the finding kept. `ScenarioLibrary` holds the loaded set, loads at stage start and on `cow.scenario.list {"reload":true}`, logs counts and rejections on channel `SCN`, and is Degraded when any file was rejected.
 
-```cpp
-class CheckRegistry {
-public:
-    bool Register(const ICheck& check);                 // false on a duplicate id
-    const ICheck* Find(StringCRC id) const;
-    void  ListIds(DynamicArrayC<StringCRC>& out) const;
-};
-```
+**Runner.** `ScenarioRunner` is a state machine on SimPU: `Idle -> LoadingWorld -> SettingUp -> Ready -> Running`, plus the terminal `SetupFailed`. It reaches the stage only through interfaces: `IWorldSource`, `IScenarioCommandSink`, `IClockControl` and `IViewControl`.
 
-`WeatherTestbedWeatherChecks::RegisterAll` (Feature 2) fills it; EcologyTestbed registers its own. A scenario's `checks` are looked up here; the loader rejects an id that is not registered.
+1. `Start` stops any running scenario, **pauses** the clock (so the watch text can be read; the user resumes), and requests the world unless it is already the current ready world, which keeps its spin-up.
+2. When the world is ready it runs each setup line **in order** through the sink. The first line that fails stops the scenario in `SetupFailed` with the line number, command and error; the lines before it have taken effect. A `<chosen>` placeholder in a line is replaced by a resolver the stage supplies; with no resolver the line fails.
+3. It shows `watch`, enters `Ready`, and on the first tick with the clock running enters `Running`.
+4. Running another scenario, a world change or stage exit stops the current one and restores the shared view's defaults if a step had changed it.
 
-### Loader
+`LiveCommandSink` runs a line through `SimQueryHost::Execute(name, args, result)`, which returns `SimReplyStatus` (`Ok`, `UnknownName`, `HandlerFailed`). It is an additive Dia change approved by the user under AD-001 (2026-12-11). A reply with `success:false` is a refusal carrying its `error`; an unknown name, a throwing handler and a missing executor are refusals too; a reply with no `success` member (a query) is accepted.
 
-`LoadScenarioFolder(path, validator, ...)` loads every `*.scenario.json`, validates each, and returns the valid ones plus a findings list. A file that fails (bad JSON, any Error finding) is **rejected with the file and line and the others still load**; Warnings load with the finding kept. The loader runs at stage start and on `cow.scenario.list {"reload":true}`.
+**Headless setup.** `MapSetupLine` maps one setup line to the typed `SimRunner` setup step a plan run carries (apply preset, set parameter, storm forcing). A line with no typed step is reported unsupported, naming the command. The SLOW_ GoogleTest and the agreement test read scenarios through it.
 
-### Live trace ring (decided 2026-11-16)
+**Walkthrough.** A scenario's `walkthrough` is an ordered step list. Showing a step switches the named layer on (`ShowLayer`) or the named overlay on or off (`SetOverlay`) on the shared view, per the vocabulary's `kind`, and shows the text. `cow.scenario.walk {"action":"next"|"prev"}` moves through the steps, clamped at the ends (no wrap); it is refused with a reason when no scenario is running or it has no walkthrough. Leaving the scenario restores the stage's default layer and overlays (`RestoreDefaults`), not an earlier state, because no overlay-query command exists.
 
-`LiveTraceRing` is an `IWeatherTrace` the module fills on each `WeatherUpdated` by copying the committed nine fields from `WeatherSnapshot::GetFields()` as **full float32**. Capacity 65 weeks (the longest single-run check, Test 5), oldest dropped first; at Small about 7 MB and at Large about 16 MB. Not saved. Cleared on world load, `cow.scenario.run`, and parameter changes that restart weather. Because it holds the same values the headless runner's `RecordedTrace` holds, a live result equals the headless result for the same weeks (acceptance criterion 9).
+**Commands (3 names, all-or-nothing, shared by every testbed).** Sim-hosted with mandatory help, category `scenario`, registered as one list through `SimCommandSet`; a forced failure leaves no names behind. Each stage owns its own instance.
 
-Checks run through Feature 2's `Evaluate`, so a check whose `CheckRequirements` are unmet shows **Pending** with the reason (`needs weeks 1..52, have 9`). A check that needs two runs (`t2.shadow_repeatable`, `t8.*`, `t9.determinism`) is flagged `headlessOnly` in its requirements and shows "headless only: run `cow.weathertestbed.run`" rather than a perpetual Pending.
-
-### Scenario runner
-
-A small state machine on SimPU: `Idle → LoadingWorld → SettingUp → Ready → Running`.
-
-1. `cow.scenario.run {"id":...}` clears the ring, **pauses** the clock (so the watch text can be read; the user resumes), and requests the world through Feature 1's `LoadWorld` (skipped if it is already the current ready world, keeping its spin-up).
-2. On `IsReady(revision)` it runs each setup line **in order**, through the sim-hosted command path (below). The first line that returns an error stops the scenario in `SetupFailed` with the line, the command and the error, and leaves the world as it was after the lines that succeeded.
-3. It shows `watch`, enters `Ready`, and on the first resumed tick `Running`: after each `WeatherUpdated` it evaluates the scenario's checks against the ring and updates the panel.
-4. `cow.scenario.run` for another id, a world change or stage exit stops the current one and clears the panel.
-
-**Command path.** Setup lines are executed through the same sim-hosted dispatch the debug server uses, so a scenario cannot do something the console cannot. The first plan task confirms a local in-process call exists on `SimQueryHost` (it exposes `Has(name)`; no local `Execute` was found on 2026-11-16). **If none exists, a small additive `Execute(name, args)` is needed on `SimQueryHost` (a Dia change, AD-001: ask before building).** For the headless runner the same lines can be turned into DraoiHexWorldWeather's typed `WeatherCommand` and applied through the direct sink; a line for any non-`cow.weather.*` command in a headless context is reported unsupported.
-
-### Check-line panel (CoW-Shared) (amended 2026-12-04, PD-015): REMOVED. `CheckLineModel` is not built for the card; a scenario's `checks` list stays as the set the GoogleTest evaluates.
-
-`CheckLineModel` (pure) holds, per scenario check: id, label (from the vocabulary), kind, state (Pass / Fail / MagnitudeMiss / Pending / InvalidWorld / HeadlessOnly), measured, threshold, detail. The panel card (`DIA_DEBUG`, via the shared debug card, **mockup first, plan Task 1**, extending `weathertestbed-card.html`) shows the scenario id and watch text, the lines, and the walkthrough controls. It posts commands only and reads a published model, not module state across threads. Live lines are labelled **understanding, not verdict**.
-
-### Walkthrough
-
-A scenario's `walkthrough` is an ordered step list. Each step: `overlays` (ids from the vocabulary), `text`, optional `check` (must be one of the scenario's own `checks`). **Showing a step** switches the named overlay or base layer on and the others off through the layer/overlay commands DraoiHexWorldWeather Feature 5 and DiaCellLayers provide (no private path), shows the text, and pins the named check line at the top of the panel. `cow.scenario.walk {"action":"next"|"prev"}` moves through the steps, clamped at the ends (no wrap); it is refused with a reason when no scenario is running or it has no walkthrough. Leaving the scenario restores the overlays that were on before it started.
-
-### Commands (3 names, all-or-nothing, shared with EcologyTestbed)
-
-Sim-hosted with mandatory help, category `scenario`:
-
-- `cow.scenario.list` (query): `{"reload":false}`; lists ids with world, mode, check count, and the findings for any rejected file.
+- `cow.scenario.list` (query): `{"reload":false}`; ids with world, mode, check count, and the findings for any rejected file.
 - `cow.scenario.run` (command): `{"id":"<id>"}` or `{"action":"stop"}`.
 - `cow.scenario.walk` (command): `{"action":"next"|"prev"}`.
 
-A forced failure registering any of the three leaves no names behind. (The budget is the per-PU sim-hosted cap, 192 in code today.)
+Invalid arguments return an error naming the field and change nothing.
 
-### WeatherTestbed's fourteen scenarios and the vocabulary
+**Instrumentation.** Channel `SCN`: Info on load counts, run start and state changes; Warning on a missing vocabulary or catalogue; Error on a setup failure and a rejected registration. `DIA_TRACE_ZONE` around library load and host start. Health: the host is an `IHealthReporter` and is Degraded when a file was rejected or the vocabulary failed to load.
 
-All use `weather_testbed_coast_range` unless noted. Checks are Feature 2's ids with the `weather_testbed.` prefix (`weather_testbed.t1.moisture_monotonic`, …). Setup lines use the DraoiHexWorldWeather consolidated commands.
+### WeatherTestbed content
+
+**`WeatherScenarioHost`** (`Cluiche/CoW/Testbeds/WeatherTestbed/`, owner `WeatherTestbedModule`) is the stage's host. It loads the vocabulary and the scenario folder, waits until `cow.weather.params` is registered (up to 600 Sim frames) so it validates against the real export, registers the three names, ticks the runner each Sim frame, and reports health. The stage supplies the seams: world load, game-speed pause, the shared view, `SimQueryHost::Execute`, the world bundle ids, and the `<chosen>` resolver (the storm cell chosen by the runner's rule, Feature 3). Data: `Cluiche/Assets/CoW/Stages/WeatherTestbed/scenarios/` (`*.scenario.json`, `vocabulary.json`).
+
+**The fourteen scenarios.** Checks are Feature 2's ids with the `weather_testbed.` prefix. Worlds are `coast_range` unless noted. Setup lines use the DraoiHexWorldWeather consolidated commands. Each scenario has a one-to-three-sentence `watch` and a one-to-three-step walkthrough (wording signed off by the user 2026-12-11).
 
 | Scenario id | Source | Setup | Checks |
 |---|---|---|---|
 | `weather_testbed_t1_coastal_rain` | Test 1 | none | `t1.*` (5) |
-| `weather_testbed_t2_rain_shadow` | Test 2 | `cow.weather.load_preset name=rain_shadow` | `t2.shadow_present`, `t2.windward_gt_leeward`, `t2.shadow_repeatable` (headless only) |
-| `weather_testbed_t3_storm_movement` | Test 3 | `cow.weather.influence action=add kind=storm strength=1 weeks=1 centre=<chosen> radius=3` (amended 2026-12-11: the real storm path, same as run R4) | `t3.*` (5; `t3.travel_5_cells` takes its window and bar from the storm's own life) |
+| `weather_testbed_t2_rain_shadow` | Test 2 | `cow.weather.load_preset name=rain_shadow` | `t2.shadow_present`, `t2.windward_gt_leeward`, `t2.shadow_repeatable` |
+| `weather_testbed_t3_storm_movement` | Test 3 | `cow.weather.influence action=add kind=storm strength=1 weeks=1 centre=<chosen> radius=3` | `t3.*` (5) |
 | `weather_testbed_t4_seasons` | Test 4 | none | `t4.*` (5) |
-| `weather_testbed_t5_spring_flood` | Test 5 | none (natural 65 weeks) | `t5.*` (4) (amended 2026-11-17, DraoiHexWorldHydrology): the lowland measure is `waterToGround`; the downstream flood itself moves to HydrologyTestbed. The id keeps its GDD number) |
-| `weather_testbed_t6_droughts` (`weather_testbed_dry_interior`) | Test 6 | `cow.weather.load_preset name=drought` | `t6.*` (3) |
-| `weather_testbed_t7_variability` (`weather_testbed_dry_interior`) | Test 7 | none | `t7.*` (2) |
-| `weather_testbed_t8_boundary` | Test 8 | `cow.weather.params action=set key=boundary.edge_inflow value=0` | `t8.*` (3; headless only) |
-| `weather_testbed_t9_determinism` | Test 9 | none | `t9.determinism` (headless only) |
-| `weather_testbed_p_coastal_storm`, `weather_testbed_p_rain_shadow`, `weather_testbed_p_winter_snow`, `weather_testbed_p_spring_melt`, `weather_testbed_p_drought` | the five presets | `cow.weather.load_preset name=<preset>` | the checks of the matching test (`t1.*`, `t2.*`, `t4.winter_wetter`+`t5.snow_builds_winter`, `t5.snow_falls_spring`+`t5.flood_follows_melt`, `t6.*`) |
+| `weather_testbed_t5_spring_flood` | Test 5 | none (natural 65 weeks) | `t5.*` (4) |
+| `weather_testbed_t6_droughts` (`dry_interior`) | Test 6 | `cow.weather.load_preset name=drought` | `t6.*` (3) |
+| `weather_testbed_t7_variability` (`dry_interior`) | Test 7 | none | `t7.*` (2) |
+| `weather_testbed_t8_boundary` | Test 8 | `cow.weather.params action=set key=boundary.edge_inflow value=0` | `t8.*` (3) |
+| `weather_testbed_t9_determinism` | Test 9 | none | `t9.determinism` |
+| `weather_testbed_p_coastal_storm`, `_p_rain_shadow`, `_p_winter_snow`, `_p_spring_melt`, `_p_drought` (`dry_interior`) | the five presets | `cow.weather.load_preset name=<preset>` | the checks of the matching test (5, 3, 2, 2, 3) |
 
-Worlds (user decision 2026-12-11): `weather_testbed_t6_droughts`, `weather_testbed_t7_variability` and `weather_testbed_p_drought` run on `dry_interior` (a drought needs land that can dry out); every other scenario runs on `coast_range`.
+Notes on the rows. The storm in t3 is the real storm path, the same as run R4: the scenario and R4 agree on the storm cell and the one-week hold, not on intensity (the scenario drops a live storm at intensity 1; R4 holds pressure at 0.2). The t5 lowland measure is `waterToGround`; the downstream flood belongs to HydrologyTestbed, and the id keeps its GDD number. Checks that compare two runs (`t2.shadow_repeatable`, `t8.*`, `t9.determinism`) are evaluated only by the GoogleTest; the t8 and t9 watch texts say so. `p_drought`, `t6` and `t7` run on `dry_interior` because a drought needs land that can dry out. Only the t2 walkthrough names a `check` (on its second step).
 
-`<chosen>` is the storm cell chosen by the runner's rule (Feature 3), resolved at scenario run time into the command line and shown in the panel. Each scenario has a `watch` text (one to three sentences) and a walkthrough of two to four steps. `vocabulary.json` (`cow.scenario_vocabulary` v1) lists the fourteen ids' checks, the overlays and layers a walkthrough may use, and the `modes` array empty. A GoogleTest fails when a registered check or overlay is missing from the vocabulary, or the vocabulary names one that is not registered.
+**Agreement with the plan runs.** A test asserts each scenario's setup lines map (through `MapSetupLine`) to the same typed steps as the matching plan run: T2 to R5a, T6 to R6, T8 to R3 identical; T3 to R4 on the cell and the hold only; every other scenario maps.
 
-**Agreement with the plan.** For each scenario that has a matching run in Feature 3's table (T2 → R5a, T3 → R4, T6 → R6, T8 → R3, the presets), a test asserts the scenario's setup lines parse to the same typed `WeatherCommand`s as the plan run's setup.
+## Resolved Design Decisions
 
-### Instrumentation
+Each entry: what replaced what, when, and why.
 
-Channel `SCN`. Info on scenario loaded/rejected counts at stage start, run start, state transitions, walkthrough step; Warning on a validator Warning, a `headlessOnly` check shown, a failed `LoadWorld`; Error on a setup failure and a failed registration. `DIA_TRACE_ZONE` around load, validation and per-week evaluation. Health: Degraded if any scenario file was rejected. Metric: `scn.check_eval_ms` (per-week evaluation time, `MetricInfo`), because 34 checks over 65 weeks must stay a small fraction of the frame.
+1. **Live check-line panel (`CheckLineModel`) replaced by nothing in the game (2026-12-04, PD-015).** The first design put a panel card on the testbed showing each check as Pass, Fail, MagnitudeMiss, Pending, InvalidWorld or HeadlessOnly. Tool tiers moved verdicts out of the stage: a pass/fail in the game duplicated the GoogleTest and could drift from it, and cards became live-only. Now the scenario's `checks` list is the data the `SLOW_` GoogleTest evaluates. `CheckLineModel` was never built.
+2. **Pinned check per walkthrough step removed (2026-12-04).** It pinned a check line at the top of the panel. With no panel there is nothing to pin. The step's optional `check` field stays only so the validator can enforce that it names one of the scenario's own checks.
+3. **`Pending` and `HeadlessOnly` display removed (2026-12-04).** These states reported why a check could not be shown live (not enough weeks, or it needs two runs). With no live evaluation the states have no meaning. Two-run checks are simply evaluated by the GoogleTest, and the watch text for those scenarios says so.
+4. **65-week live trace ring (`LiveTraceRing`) not built (decided 2026-11-16, superseded 2026-12-04).** A full-precision ring of the nine weather fields would have made live checks bit-equal to the headless run. Dropping live checks removed the reason for it and its memory cost (about 7 MB at Small, 16 MB at Large). The GoogleTest records its own `RecordedTrace`.
+5. **Guided scenario section on the card removed (2026-12-04, PD-015 live-only cards).** The section had its own mockup (`weathertestbed-card.html` v3). The card is now DraoiHexWorldWeather's live pokes and readouts only. A scenario is run with `cow.scenario.run`, and the walkthrough is stepped with `cow.scenario.walk`. Authoring moved to the editor.
+6. **Card-specific overlay toggles replaced by the shared DraoiHexWorldView (2026-12-04 audit, 2026-12-09 shared-view fit check).** Walkthrough steps used to call WeatherTestbed's own layer and overlay commands. They now drive the shared view through `IViewControl`, so a step uses the same layers and overlays any stage hosting the view has, and the vocabulary's targets are checked against `weather_view.json`. Leaving a scenario restores the stage defaults.
+7. **`headlessOnly` renamed `needsComparison` (gap pass 2026-11-16).** Feature 2's `CheckRequirements.needsComparison` marks checks that need two runs. It only drove the removed live display (see 3); the flag stays in Feature 2 for the GoogleTest.
+8. **Own `CheckRegistry` class in CoW-Shared replaced by the Draoi one (2026-12-06 re-plan).** The original design had a CoW-Shared registry with `Register`/`Find`/`ListIds`. The headless runner needed a registry in `DraoiHexWorldSimRunner`, so scenarios and the runner share that one (`Add`/`Find`/`At`). No second registry was built.
+9. **Local command dispatch: the fallback was not used (2026-12-11).** The runner's guarantee needs the same dispatch the debug server uses. `SimQueryHost` had no in-process execute, so the user approved an additive `Execute` (AD-001). Calling the module methods directly would have broken the guarantee.
+10. **Overlay restore to "an earlier state" replaced by stage defaults (gap pass 2026-11-16).** No overlay-query command exists, so the runner restores the default layer and overlays.
+11. **Scenario worlds: `coast_range` for all replaced by per-scenario choice (2026-12-11).** A drought needs land that can dry out, so `p_drought`, `t6` and `t7` run on `dry_interior`. Worlds are baked bundle ids (PD-015), not generated at run time.
+12. **t3 setup: scripted force replaced by the real storm path (2026-12-11).** The same influence command the card and run R4 use, so there is one storm path.
+13. **`ground_water` overlay replaced by `water_to_ground` (2026-11-17).** DraoiHexWorldWeather has no ground water after the DraoiHexWorldHydrology split.
+14. **Command shapes from the world-sim review (2026-11-18)** (`cow.weather.params action=set|reload`, `CellSelectorSet` conditions for any cell selector, a generated `WeatherUpdated` message) change no scenario format; no scenario needs them yet.
 
 ## Public API
 
-As Placement; `ICheck` and `CheckRegistry` shape defined with Feature 2; `IScenarioCommandSink` (live dispatch) and `HeadlessCommandSink` implementations. New messages: none.
+`CoW::Scenarios`: `Scenario`/`ParseScenario`; `CommandLine`, `ParseCommandLine`, `RenderCommandLine`; `ICommandCatalogue`, `SimHostCatalogue`; `Validate`, `ValidateContext`, `IScenarioVocabulary`, `IWorldIds`; `ScenarioVocabulary`; `LoadScenarioFolder`, `IFolderSource`, `ScenarioLibrary`; `ScenarioRunner` with `IWorldSource`, `IScenarioCommandSink`, `IClockControl`, `IViewControl`, `IWalkTargets`; `LiveCommandSink`; `MapSetupLine`; `ScenarioCommandList`. `CoW::WeatherScenarioHost` (WeatherTestbed). New messages: none.
 
 ## Acceptance Criteria
 
+Status of each is its real state on 2026-12-14.
+
 ### Command lines and validator
-1. `ParseCommandLine` handles named, positional and quoted arguments and `RenderCommandLine` round-trips every valid line to identical text; a malformed line (unterminated quote, empty command, duplicate named argument) returns a `ParseError` with the offset.
-2. `ScenarioValidator` produces **every** rule in the HexWorldEditor table with the right severity and JSON path and line; one test per rule, plus missing-catalogue and missing-vocabulary degradation (exactly one Warning each).
-3. The validator never throws, accepts a valid scenario with no findings, and `Validate` on the same input gives the same findings in the same order.
-4. A missing `cell` for `action=storm` is not a validator finding (the known limit) and is caught by the command handler at run time with a clear error.
+1. `ParseCommandLine` handles named, positional and quoted arguments, `RenderCommandLine` round-trips every canonical line, and a malformed line returns a `ParseError` with the offset. Met (`TestCommandLine`).
+2. `Validate` produces every rule in the HexWorldEditor table with the right severity and JSON path, one test per rule, plus missing-catalogue and missing-vocabulary degradation (one Warning each). Met (`TestScenarioValidator`, 22 tests). Not met: findings carry a line number only for setup entries; there is no JSON line map (finding S-1 below).
+3. The validator never throws, accepts a valid scenario with no findings, and gives the same findings in the same order. Met.
+4. A missing `cell` for `action=storm` is not a validator finding and is caught by the command handler at run time with a clear error. Met.
 
 ### Loader and registry
-5. A folder with one bad file loads the others, reports the bad one with file and line, and sets Degraded; Warnings load with their findings.
-6. `Register` rejects a duplicate check id; the loader rejects a scenario naming an unregistered check.
-7. The fourteen shipped scenarios all load with **no Errors**, and the vocabulary sync test passes.
-
-### Live trace and check lines
-8. The ring holds 65 weeks, drops the oldest, clears on world load and scenario start, and is not saved.
-9. **Live equals headless:** over the same 13 weeks, every single-run check evaluated on the ring gives the same state and the same `measured` (bit-identical) as on the headless `RecordedTrace`.
-10. A check with unmet requirements is `Pending` with the reason; a `headlessOnly` check is `HeadlessOnly` and never Pending.
-11. Per-week evaluation of all registered checks over a full ring at Large stays within the reported budget (measured, reported; the metric exists).
+5. A folder with one bad file loads the others, reports the bad one, and sets Degraded; Warnings load with their findings. Met (`TestScenarioLoader`).
+6. The loader rejects a scenario naming an unregistered check. Met. (A duplicate check id is rejected by `CheckRegistry::Add`, tested with the runner.)
+7. The fourteen shipped scenarios load with no Errors against the real command export, and the vocabulary sync passes both ways. Met (`TestScenarioVocabulary`, real export 14 loaded and 0 rejected, stage E2E).
 
 ### Runner and walkthrough
-12. `cow.scenario.run` pauses the clock, loads the world (reusing the current ready world when it matches), runs the setup lines in order, shows the watch text, and enters `Running` on the first resumed tick.
-13. A setup line that errors stops the scenario in `SetupFailed` naming the line, command and error; the lines before it have taken effect.
-14. Running another scenario, changing world or leaving the stage stops the current one, clears the panel and restores the overlays that were on.
-15. `cow.scenario.walk next/prev` moves through steps and clamps at both ends; each step turns on exactly its overlays, shows its text and pins its check; it is refused with a reason when idle or when the scenario has no walkthrough.
-16. A walkthrough step's `check` that is not in the scenario's `checks` is a validator Error, so it cannot reach the runner.
+8. `cow.scenario.run` pauses the clock, loads the world (reusing the current ready world when it matches), runs the setup lines in order, shows the watch text, and enters `Running` on the first resumed tick. Met (`TestScenarioRunner`).
+9. A setup line that errors stops the scenario in `SetupFailed` naming the line, command and error; the lines before it have taken effect. Met (`TestScenarioRunner`, `TestLiveCommandSink`).
+10. Running another scenario, changing world or leaving the stage stops the current one and restores the default layer and overlays. Met.
+11. `cow.scenario.walk next/prev` moves through steps and clamps at both ends, each step shows exactly its layer or overlays and its text, and it is refused with a reason when idle or when the scenario has no walkthrough. Met.
+12. A walkthrough step's `check` that is not in the scenario's `checks` is a validator Error. Met.
 
 ### Commands
-17. The three names register with non-empty help; a forced failure of any leaves **no** names behind; EcologyTestbed's instance registers the same names in its own stage with no conflict.
-18. Invalid arguments (unknown id, action, `walk` with no scenario) return an error naming the field and change nothing.
+13. The three names register with non-empty help; a forced failure leaves no names behind. Met (`TestScenarioCommands`). Not met: no test registers a second testbed's instance beside WeatherTestbed's; EcologyTestbed has not been built (finding S-3).
+14. Invalid arguments (unknown id, action, `walk` with no scenario) return an error naming the field and change nothing. Met.
 
-### Agreement and smoke
-19. For each scenario with a matching plan run, its setup lines parse to the same typed commands as the plan's.
-20. A DiaAutomation scenario enters the stage, runs `weather_testbed_t2_rain_shadow`, steps 13 weeks, and reads the live check lines: `t2.shadow_present` and `t2.windward_gt_leeward` are `Pass` or `Fail` (never Pending) and `t2.shadow_repeatable` is `HeadlessOnly`. (amended 2026-12-04, PD-015): REMOVED. The live-equals-headless agreement is covered by the GoogleTest evaluating the same scenario setup.
+### Agreement and stage
+15. Each scenario with a matching plan run maps to the same typed steps as that run. Met (`TestScenarioSetupMapping`), with T3 agreeing on the cell and the hold only.
+16. Stage E2E: the stage loads 14 scenarios with 0 rejected, lists them, runs one through the real handlers, steps the walkthrough and stops it. Met (`Cluiche/Tests/E2E/scenarios/cow/weathertestbed/test_weather_scenarios.py`; host unit tests in `TestWeatherScenarioHost`).
+
+Removed with the live check lines (see Resolved Design Decisions 1 to 4): the ring tests, "live equals headless", `Pending`/`HeadlessOnly` states, the per-week evaluation budget and the live smoke scenario.
 
 ## Files Touched
 
-New: the placement files; the 14 scenario files and `vocabulary.json`; tests `Tests/GoogleTests/CoW/Scenarios/{TestCommandLine,TestScenarioValidator,TestScenarioLoader,TestLiveTraceRing,TestScenarioRunner,TestScenarioVocabulary}.cpp`; the panel mockup update. Edited: `CoW.vcxproj(.filters)`, `GoogleTests.vcxproj(.filters)`, the `CoWWorldAssetsCore` project (created here if DraoiHexWorldAssetBundle Feature 1 is not built), `WeatherTestbedModule` (hosts the instance). **Spec edits on approval:** the system spec's Scenarios section (the 3 command names, ring-based live checks, `HeadlessOnly`, the preset scenarios' checks); HexWorldEditor `scenario-editor.md` (note the catalogue's `requiredWhen` limit); F3's note that scenarios and plan runs are tested for agreement. **Possible Dia change, ask first (AD-001):** an additive `SimQueryHost::Execute(name, args)` if no local dispatch exists.
+Shared: `Cluiche/CoW/Shared/Scenarios/` (Scenario, CommandLine, Catalogue, SimHostCatalogue, ScenarioValidator, ScenarioVocabulary, ScenarioLoader, ScenarioRunner, LiveCommandSink, HeadlessSetup, ScenarioCommandList). Stage: `Cluiche/CoW/Testbeds/WeatherTestbed/WeatherScenarioHost.*` and its wiring in `WeatherTestbedModule`. Data: the fourteen scenario files and `vocabulary.json`. Tests: `Cluiche/CoW/Tests/Scenarios/` (Catalogue, CommandLine, LiveCommandSink, ScenarioCommands, ScenarioLoader, ScenarioRunner, ScenarioSetupMapping, ScenarioValidator, ScenarioVocabulary, WeatherScenarioHost) and the E2E above. Dia: additive `SimQueryHost::Execute` and `SimReplyStatus` (AD-001, user-approved 2026-12-11).
 
 ## Binding Decisions
 
 | ID | Decision | How this feature complies |
 |----|----------|---------------------------|
-| AD-002 | Four-tier dependency model | The format, loader, registry, validator and panel are CoW-Shared because EcologyTestbed is the second consumer; the WeatherTestbed scenarios and vocabulary are feature-local |
-| AD-001 | Ask permission before Dia edits | None built here; a possible `SimQueryHost::Execute` is flagged before any work |
-| PD-004 | No STL in public APIs | Findings, command lines and the ring use Dia containers |
-| Editor-actions rule | Every tool action is a command; the panel calls the same commands | Setup runs through the command path; the panel posts the three commands |
+| AD-002 | Four-tier dependency model | Format, loader, validator, runner and commands are CoW-Shared (a second consumer exists by design); the fourteen scenarios, vocabulary and host are WeatherTestbed-local |
+| AD-001 | Ask permission before Dia edits | `SimQueryHost::Execute` was approved by the user before it was built |
+| PD-004 | No STL in public APIs | Accepted deviation: the shared scenario code uses `std::string` and `std::vector` (finding S-2) |
+| PD-015 | Tool tiers | No verdict or check display in the game; the verdict is the `SLOW_` GoogleTest; worlds are loaded bundles |
+| Editor-actions rule | Every tool action is a command | Setup runs through the sim-hosted command path; the walkthrough and run are the three commands |
 | HexWorldEditor VS-004 | One rule set, the shared validator | The validator is the single implementation; no rule is added here |
-| HTML mockup rule | Mockup before any UI | Plan Task 1 extends `weathertestbed-card.html`; user sign-off before panel code |
-| PU boundaries are streams | No cross-PU mutex reads | The panel reads a published model |
+| PU boundaries are streams | No cross-PU mutex reads | Scenario state is read and changed on SimPU only |
 
 ## Test Plan
 
-Pure parts first and heavily (command-line grammar, the validator rule table, the loader, the ring and `CheckLineModel`), then the runner against a fake world source, a fake command sink and a scripted `WeatherUpdated` feed, then the live-equals-headless test on hand-built terrain through the real DraoiHexWorldWeather module, then one DiaAutomation smoke. TDD order: command lines, validator, loader and registry, ring, check lines, runner, walkthrough, commands, shipped scenarios and vocabulary. Scoped `--filter` while iterating, one full `--shards >= 2` run at the end. No mutation checks. Gap audit and edge pass is the last plan task. **Observation scan** at verify. The panel gets a one-screenshot taste check per the mockup.
-
-## Open Design Questions
-
-1. **Does a local command dispatch exist?** The runner's guarantee ("does nothing the panel can't") depends on executing setup through the same path the debug server uses. If `SimQueryHost` has no in-process execute, an additive Dia method is the cleanest answer and needs your sign-off before the first task; the fallback (call the module methods directly) breaks the guarantee and is not recommended.
-2. **Pausing on `cow.scenario.run`.** Pausing so the watch text can be read helps a walkthrough but slows a "run it and look" use, and EcologyTestbed may want its scenarios to start running. A per-scenario `autostart` flag would need a HexWorldEditor rule. Default is pause; revisit with EcologyTestbed Feature 3.
-3. **Conditional required arguments.** DraoiHexWorldWeather's consolidated commands push "required when action is X" into the handler, so the HexWorldEditor editor and the validator cannot flag a missing `cell` while a scenario is being written. A `requiredWhen` field in the DiaValueSchema command catalogue would fix it for every consolidated command in the project; it is a Dia-side change and is not assumed here.
-4. **Fourteen scenarios is a content task, not just code.** Each needs a `watch` text and a two-to-four step walkthrough. The plan should treat authoring them as its own task with your review, since the wording is what a person reads.
-
-## Gap-pass amendments (2026-11-16)
-
-Found by the plan-writing pass; each item below **supersedes** any contradicting text above. Numbering is stable.
-
-1. **`needsComparison`.** Feature 2's `CheckRequirements.needsComparison` is what marks a check headless-only; the earlier `headlessOnly` name in this spec means that flag. A live context has no comparison trace, so those checks show `HeadlessOnly`.
-2. **Mockup path** is `weathertestbed/mockups/weathertestbed-card.html` (Feature 1's amendment 1); this feature's Task 1 depends on Feature 1's Task 1 having created it.
-3. **Overlay restore (criterion 14).** Leaving a scenario restores the **stage defaults** recorded in the stage config (base layer `weather.precipitation`, wind overlay off), not an earlier state, because no overlay-query command exists. If DiaCellLayers has one, plan Task 0 uses it and this item is dropped.
-4. **Line numbers.** `LoadScenarioFolder` builds a `JsonLineMap` (token offset to line) while parsing and passes it to the validator as an optional `ILineMap`; with none, findings carry the JSON path only.
-5. **`IWorldIds`.** The production implementation (`StageWorldIds`) lists the stage's `weather_testbed_worlds.json` ids, World Generation's preset names and the `.wld.json` files World Generation can load. EcologyTestbed supplies its own.
-6. **`RegisterAll` and check lifetime** follow Feature 2's amendment 6.
-7. **Live value of headless-only scenarios.** `weather_testbed_t8_boundary` and `weather_testbed_t9_determinism` are mostly `HeadlessOnly` live; their `watch` text says so and names `cow.weathertestbed.run`. They exist for the walkthrough text, the setup lines and agreement with the plan runs.
-
-## World-sim review amendment (2026-11-18)
-
-User decisions from the world-sim review. Each item **supersedes** any contradicting text in this spec. Sources: [summary](../../../../../research/worldsim_data_driven/summary.md) §0, §0.1; [parameter-files](../../../dia/systems/diaattribute/parameter-files.md); [biome-registry](../worldgeneration/biome-registry.md); [worldsim-kit](../worldstep/worldsim-kit.md); [grid-search-helpers](../../../dia/systems/diapathfinding/grid-search-helpers.md); [blackboard-scopes](../../../dia/systems/diablackboard/blackboard-scopes.md).
-
-1. Scenario setup and check commands naming DraoiHexWorldWeather: `cow.weather.params action=set key=... value=...` is unchanged in form; `cow.weather.reload` (if used) is `cow.weather.params action=reload`.
-2. Any preset or cell selector in a scenario uses `CellSelectorSet` conditions per DraoiHexWorldWeather item 12 (`distanceToWater` is derived `distance {from: water}`).
-3. `WeatherUpdated` is generated from `cow_worldsim.diagamemessages` (DraoiHexWorldWeather item 10); the event shape is unchanged.
+Pure parts first (command-line grammar, validator rule table, loader, vocabulary), then the runner against fakes for the world, sink, clock and view, then the host over a real `SimQueryHost` and the real weather commands, then one stage E2E. The `SLOW_` verdict test lives in Feature 3.
 
 ## Status
 
-**Status:** `Approved` (2026-11-16). **Amended 2026-11-17 (DraoiHexWorldHydrology):** the example walkthrough's last step uses a `water_to_ground` overlay instead of `ground_water` (DraoiHexWorldWeather has no ground water now; the overlay id is set by the DraoiHexWorldWeather amendment, TBD); Test 5's scenario note above. Plan: [scenarios-and-walkthrough.plan.md](scenarios-and-walkthrough.plan.md) (written 2026-11-16, not started). **Plan Task 1 is the panel mockup.**
+**Done (2026-12-11).** Plan: [scenarios-and-walkthrough.plan.md](scenarios-and-walkthrough.plan.md). The wording review of the scenario files was signed off 2026-12-11. All 14 scenarios validate against the real command export with 0 rejected.
 
-**Amended 2026-11-18 (world-sim review).** Status stays `Approved`. Amended 2026-11-18 (world-sim review decisions; user-approved designs in the specs referenced below).
+Open findings, each with an owner:
 
-## Tool-tier amendment (2026-12-04, PD-015)
+- **S-1: validator line numbers and location.** Findings have no JSON line number beyond the setup entry index, and the validator lives in `Cluiche/CoW/Shared/Scenarios/`, not the planned `CoWWorldAssetsCore` project. HexWorldEditor does not call it yet. Owner: HexWorldEditor Feature 5 (adds a line map and moves the file when it needs it).
+- **S-2: STL in shared public headers (PD-004).** Accepted and dropped 2026-12-14 (not worth a row).
+- **S-3: second consumer.** EcologyTestbed Feature 3 and HydrologyTestbed have not used the shared half yet, so the "no WeatherTestbed knowledge" goal is untested by a real second host. Owner: whichever of those features is built first.
+- **S-4: launch-time scenario choice.** HexWorldEditor and the Inspector specs say a scenario is chosen at launch with `scenario=<id>`; no code reads that launch parameter in WeatherTestbed (a scenario is run with `cow.scenario.run`). BACKLOG row "`scenario=<id>` launch parameter".
+- **S-5: no check-time metric.** There is no metric or profile scope for scenario load or validation time. Low; stays here as a suggestion.
 
-Each item supersedes contradicting text above.
+## Open Design Questions
 
-1. **Kept:** the `cow.scenario` format, loader, `ScenarioValidator`, `CheckRegistry`, the scenario runner (load bundle, run setup commands, show watch text), the walkthrough overlay and text steps, and the three `cow.scenario.*` commands. Scenario `world` fields name a baked bundle id.
-2. **Dropped from the card:** live check lines, the pinned check per step, `Pending`/`HeadlessOnly` display, and the 65-week live ring unless a watch readout needs it (system spec Open Design Question A). `HeadlessOnly` as a state loses meaning.
-3. **Scenario checks** remain the data the GoogleTest evaluates, so the test and the scenario cannot drift.
-4. EcologyTestbed consumes the same format; its use of check lines needs the same review (outside this spec).
-
-### Open Design Questions (amendment)
-
-A. The watch text sometimes says "read the check line" or names `cow.weathertestbed.run`. Rewrite these to point at the overlays and the GoogleTest; list the affected scenarios when the 14 scenario files are next touched.
+1. **Pause on `cow.scenario.run`.** Pausing so the watch text can be read helps a walkthrough but slows a "run it and look" use, and EcologyTestbed may want its scenarios to start running. A per-scenario `autostart` flag would need a HexWorldEditor rule. Default is pause; revisit with EcologyTestbed Feature 3.
+2. **Conditional required arguments.** A `requiredWhen` field in the DiaValueSchema command catalogue would let the validator flag a missing `cell` for `action=storm`. It is a Dia-side change and is not assumed here.

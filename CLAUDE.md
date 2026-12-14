@@ -166,6 +166,16 @@ The project uses a dual documentation structure:
 - A **system spec** cannot be marked `Done` until ALL its child feature specs are `Approved`.
 - If the spec originated from a research session, add a `**Research:**` line to the spec header pointing to `docs/research/<slug>/summary.md`. Ask the user if one exists before finalising the draft.
 
+#### Consolidating Amendments (doc clean-up)
+
+Amendments are for a spec in flight. Don't let them pile up. When a spec is marked `Done`, is used as the pattern for a sibling spec, or comes up in any doc clean-up, **fold its amendments into the body**:
+
+- Rewrite the body so it states only what is true now. Remove inline "(amended …): superseded" notes and trailing amendment sections.
+- Each superseded design becomes one Resolved Design Decision: what replaced what, when, and why.
+- Add one header line: `**Consolidated <date>.**`, listing the amendments folded in. Git keeps the old text.
+- Check facts against the code (paths, commands, file names, statuses) before writing, not against older amendment text.
+- Findings that are still open go in Status, each with its owner.
+
 #### Implementing from Specs
 
 When implementing new features using the spec-driven approach:
