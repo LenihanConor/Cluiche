@@ -46,6 +46,5 @@ public_api:
 
 dependencies:
   required:
-    - dia.threading
   forbidden: []
 ---

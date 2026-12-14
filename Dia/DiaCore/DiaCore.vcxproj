@@ -193,7 +193,6 @@
     <ClInclude Include="Containers\Strings\StringReader.h" />
     <ClInclude Include="Containers\Strings\StringWriter.h" />
     <ClInclude Include="Threading\Atomic.h" />
-    <ClInclude Include="Threading\JobSystem.h" />
     <ClInclude Include="Threading\Mutex.h" />
     <ClInclude Include="Threading\Thread.h" />
     <ClInclude Include="Threading\ThreadPool.h" />
@@ -206,6 +205,7 @@
     <ClInclude Include="Containers\Arrays\GrowableArray.h" />
     <ClInclude Include="DebugDomain\IDebugDomain.h" />
     <ClInclude Include="DebugDomain\DebugGroupAccents.h" />
+    <ClInclude Include="FilePath\PathStoreConfigSerializers.h" />
   </ItemGroup>
   <ItemGroup>
 

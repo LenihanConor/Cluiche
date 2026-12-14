@@ -119,7 +119,7 @@ namespace Dia
 } // namespace Dia
 
 // Compatibility: old callers used Dia::Core::JobSystem / Dia::Core::JobHandle.
-// Forward from the old include path is in DiaCore/Threading/JobSystem.h.
+// (The old DiaCore/Threading/JobSystem.h forwarder was removed 2026-12-14.)
 namespace Dia { namespace Core {
 	using JobSystem = Dia::Threading::JobSystem;
 	using JobHandle = Dia::Threading::JobHandle;

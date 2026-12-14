@@ -38,7 +38,6 @@ dependent_modules:
   - dia.core.containers.arrays
   - dia.core.json.external.json
   - dia.core.crc
-  - dia.core.filepath
 
 public_api:
   headers:

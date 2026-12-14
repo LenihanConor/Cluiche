@@ -1,10 +1,10 @@
 #pragma once
 // =============================================================================
 // DiaCoreSerializers.h
-// serialize() free functions for DiaCore String types and PathStoreConfig.
+// serialize() free functions for DiaCore String types and StringCRC.
 //
 // MODULE BOUNDARY NOTE:
-//   This header bridges DiaCore String/FilePath types with the DiaReflect
+//   This header bridges DiaCore String types with the DiaReflect
 //   archive system. Include it explicitly in any translation unit that needs
 //   to serialize these types.
 //
@@ -16,9 +16,9 @@
 //   the string type headers are available so the concept check can match.
 //
 // PATHSTORECONFIG TYPES:
-//   AliasPathConfigTuple, AliasAppendPathConfig, PathStoreConfigFragment,
-//   and PathStoreConfig all have DIA_SERIALIZE blocks defined below.
-//   PathStoreConfig.h has template friend declarations for these functions.
+//   Their serialize() blocks live with the types, in
+//   DiaCore/FilePath/PathStoreConfigSerializers.h, so Reflect does not
+//   depend on FilePath.
 //
 // ADL NOTE:
 //   All serialize() functions are placed in namespace Dia::Core (same
@@ -40,7 +40,6 @@
 #include "DiaCore/Strings/String256.h"
 #include "DiaCore/Strings/String512.h"
 #include "DiaCore/Strings/String1024.h"
-#include "DiaCore/FilePath/PathStoreConfig.h"
 
 namespace Dia::Core {
 
@@ -60,40 +59,5 @@ void serialize(Archive& ar, StringCRC& obj, unsigned /*version*/ = 1u) {
         obj = relay.AsCStr();
     }
 }
-
-// -----------------------------------------------------------------------------
-// AliasPathConfigTuple  — mAlias (String32), mPath (Path::String = String256)
-// -----------------------------------------------------------------------------
-DIA_SERIALIZE(AliasPathConfigTuple, 1)
-    DIA_FIELD(mAlias)
-    DIA_FIELD(mPath)
-DIA_SERIALIZE_END
-
-// -----------------------------------------------------------------------------
-// AliasAppendPathConfig — mAlias, mBaseAlias (String32), mPathAppend (String256)
-// -----------------------------------------------------------------------------
-DIA_SERIALIZE(AliasAppendPathConfig, 1)
-    DIA_FIELD(mAlias)
-    DIA_FIELD(mBaseAlias)
-    DIA_FIELD(mPathAppend)
-DIA_SERIALIZE_END
-
-// -----------------------------------------------------------------------------
-// PathStoreConfigFragment — mBaseAlias, mFileName (String32), mPathAppend (String256)
-// -----------------------------------------------------------------------------
-DIA_SERIALIZE(PathStoreConfigFragment, 1)
-    DIA_FIELD(mBaseAlias)
-    DIA_FIELD(mFileName)
-    DIA_FIELD(mPathAppend)
-DIA_SERIALIZE_END
-
-// -----------------------------------------------------------------------------
-// PathStoreConfig — three DynamicArrayC members of the above types
-// -----------------------------------------------------------------------------
-DIA_SERIALIZE(PathStoreConfig, 1)
-    DIA_FIELD(mAliasPathTupleArray)
-    DIA_FIELD(mAliasAppendPathArray)
-    DIA_FIELD(mPathStoreConfigFragmentArray)
-DIA_SERIALIZE_END
 
 }  // namespace Dia::Core

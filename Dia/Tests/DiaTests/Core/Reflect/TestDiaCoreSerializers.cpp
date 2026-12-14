@@ -13,6 +13,7 @@
 #include "DiaCore/Reflect/JsonArchive.h"
 #include "DiaCore/Reflect/BinaryArchive.h"
 #include "DiaCore/Reflect/DiaCoreSerializers.h"
+#include "DiaCore/FilePath/PathStoreConfigSerializers.h"
 #include "DiaCore/Json/external/json/json.h"
 
 using namespace Dia::Reflect;

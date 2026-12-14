@@ -31,7 +31,7 @@ This document catalogues every significant singleton and static complex object i
 | `ApplicationTypeRegistry` | `Dia/DiaApplicationFlow/TypeRegistry/ApplicationTypeRegistry.cpp:12` | Meyer's static | Medium | Low |
 | `EditorPluginRegistry` | `Dia/DiaEditor/Plugin/EditorPluginRegistry.h:15` | Meyer's static | Low | Low |
 | `AsyncFileLoader` | `Dia/DiaCore/FilePath/AsyncFileLoader.h:128` | Meyer's static | Medium | Medium |
-| `JobSystem` | `Dia/DiaCore/Threading/JobSystem.h:115` | Meyer's static | Medium | Medium |
+| `JobSystem` | `Dia/DiaThreading/JobSystem.h:115` | Meyer's static | Medium | Medium |
 | `PathStore::sPathRootStore` | `Dia/DiaCore/FilePath/PathStore.h:60` | Static data member | ~~Medium~~ Low | Low | **RWLock + Lock() added** |
 | `Win32Window::sLastCreated` | `Dia/DiaWindow/Win32Window.h:48` | Static instance pointer | Low | Low |
 
@@ -225,7 +225,7 @@ Same pattern as `ApplicationTypeRegistry` — move to an `EditorContext` struct 
 
 ### 8. `JobSystem`
 
-**File:** `Dia/DiaCore/Threading/JobSystem.h:115`  
+**File:** `Dia/DiaThreading/JobSystem.h:115`  
 **Pattern:** Meyer's static — same shape as `AsyncFileLoader`  
 **State:** `ThreadPool*`  
 **Callers:** `JobSystem.h` itself (via `ParallelFor`), tests
