@@ -1,7 +1,7 @@
 # Feature Spec: WeatherTestbed Scenarios & Walkthrough (CoW-Shared)
 
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 4)
-**Status:** Approved (2026-11-16)
+**Status:** Done (2026-11-16)
 **Contract it implements:** `ScenarioValidator`'s rule table in @docs/specs/applications/cow/systems/hexworldeditor/scenario-editor.md (HexWorldEditor Feature 5); EcologyTestbed's Feature 3 consumes the format, loader, registry and panel.
 **Depends on:** WeatherTestbed Features 1 (stage, module, `LoadWorld`), 2 (`ICheck`, `IWeatherTrace`, `RecordedTrace`) and 3 (the run table the scenarios are tested against); DraoiHexWorldWeather Feature 5 (typed `WeatherCommand`, the commands, the overlay and layer toggles) and Feature 6 (presets); DiaValueSchema command catalogue export; `SimQueryHostModule`; DiaCellLayers.
 **Consumed by:** EcologyTestbed Feature 3 (its ten Controlled and four Living scenarios), HexWorldEditor Feature 5 (calls the same validator over the bridge).
@@ -137,7 +137,7 @@ All use `weather_testbed_coast_range` unless noted. Checks are Feature 2's ids w
 |---|---|---|---|
 | `weather_testbed_t1_coastal_rain` | Test 1 | none | `t1.*` (5) |
 | `weather_testbed_t2_rain_shadow` | Test 2 | `cow.weather.load_preset name=rain_shadow` | `t2.shadow_present`, `t2.windward_gt_leeward`, `t2.shadow_repeatable` (headless only) |
-| `weather_testbed_t3_storm_movement` | Test 3 | `cow.weather.force action=storm cell=<chosen> intensity=1 weeks=3` | `t3.*` (5) |
+| `weather_testbed_t3_storm_movement` | Test 3 | `cow.weather.influence action=add kind=storm strength=1 weeks=1 centre=<chosen> radius=3` (amended 2026-12-11: the real storm path, same as run R4) | `t3.*` (5; `t3.travel_5_cells` takes its window and bar from the storm's own life) |
 | `weather_testbed_t4_seasons` | Test 4 | none | `t4.*` (5) |
 | `weather_testbed_t5_spring_flood` | Test 5 | none (natural 65 weeks) | `t5.*` (4) (amended 2026-11-17, DraoiHexWorldHydrology): the lowland measure is `waterToGround`; the downstream flood itself moves to HydrologyTestbed. The id keeps its GDD number) |
 | `weather_testbed_t6_droughts` (`weather_testbed_dry_interior`) | Test 6 | `cow.weather.load_preset name=drought` | `t6.*` (3) |
@@ -145,6 +145,8 @@ All use `weather_testbed_coast_range` unless noted. Checks are Feature 2's ids w
 | `weather_testbed_t8_boundary` | Test 8 | `cow.weather.params action=set key=boundary.edge_inflow value=0` | `t8.*` (3; headless only) |
 | `weather_testbed_t9_determinism` | Test 9 | none | `t9.determinism` (headless only) |
 | `weather_testbed_p_coastal_storm`, `weather_testbed_p_rain_shadow`, `weather_testbed_p_winter_snow`, `weather_testbed_p_spring_melt`, `weather_testbed_p_drought` | the five presets | `cow.weather.load_preset name=<preset>` | the checks of the matching test (`t1.*`, `t2.*`, `t4.winter_wetter`+`t5.snow_builds_winter`, `t5.snow_falls_spring`+`t5.flood_follows_melt`, `t6.*`) |
+
+Worlds (user decision 2026-12-11): `weather_testbed_t6_droughts`, `weather_testbed_t7_variability` and `weather_testbed_p_drought` run on `dry_interior` (a drought needs land that can dry out); every other scenario runs on `coast_range`.
 
 `<chosen>` is the storm cell chosen by the runner's rule (Feature 3), resolved at scenario run time into the command line and shown in the panel. Each scenario has a `watch` text (one to three sentences) and a walkthrough of two to four steps. `vocabulary.json` (`cow.scenario_vocabulary` v1) lists the fourteen ids' checks, the overlays and layers a walkthrough may use, and the `modes` array empty. A GoogleTest fails when a registered check or overlay is missing from the vocabulary, or the vocabulary names one that is not registered.
 

@@ -2,6 +2,7 @@
 
 **Spec:** @docs/specs/applications/cow/systems/hexworldinspector/time-series-and-events.md
 **Status:** Not Started
+**Inherited 2026-12-13:** WeatherTestbed Feature 5 (time-series graphs) was deferred here. Reusable pieces in `weathertestbed/time-series-graphs.plan.md` rows 3, 10, 11 (aggregate oracle, export round-trip, `TraceHistoryWriter`); headless history export waits on the shared SimRunner.
 **Mockup (approved 2026-11-16):** `mockups/world-sim-inspector-v2.html`, "Trends" workspace (chart, legend, event timeline, saved views). Older `mockups/world-sim-inspector.html` is the secondary reference (the spec's own visual gate names it). Both are visual gates for the view tasks. Where they differ, v2 wins.
 
 ## Prerequisites (gate, checked in Task 0)

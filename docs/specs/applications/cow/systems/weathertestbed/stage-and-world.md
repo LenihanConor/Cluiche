@@ -1,7 +1,7 @@
 # Feature Spec: WeatherTestbed Stage & World
 
 **Parent:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md (Feature 1)
-**Status:** Approved (2026-11-16)
+**Status:** Done
 **Depends on:** DraoiHexWorldWeather Features 1–6 built (the module, the debug surface, distance via DiaPathfinding's `HexNeighbours` (no `ComputeWaterDistance` exists; weather-checks amendment 8), `PrevailingDirection` from Feature 5's exports); World Step Features 1–3 and its `SetDeferred` amendment below; World Generation Features 1 and 8 (built); DiaCellLayers, DiaCellHistory, GameSpeedController, CoWTestbedHost (debug menu and debug host), DiaAutomation (all built). **Soft:** CoW-Shared `HistoryDriverModule` (FullWorldTestbed Feature 1; the history, timeline and step-back parts are gated on it) and DraoiHexWorldAssetBundle's session hint (Feature 2 of DraoiHexWorldAssetBundle; the launch-out part is gated on it).
 **Consumed by:** WeatherTestbed Features 2–5 (the checks, runner, scenarios and graphs all attach to this stage), FullWorldTestbed's launch-outs.
 
