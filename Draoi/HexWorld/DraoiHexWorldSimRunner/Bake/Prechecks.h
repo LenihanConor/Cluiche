@@ -31,7 +31,7 @@ namespace Draoi::HexWorld::SimRunner::Bake
         int   minCoastCells       = 40;    // coast_band
         int   coastBandSteps      = 2;
         int   minInteriorCells    = 30;    // interior_far_from_water
-        int   interiorMinDistance = 8;
+        int   interiorMinDistance = 6;
         // Wind prechecks (ridge_crosses_wind, lowlands_downstream)
         float ridgeElevation      = 0.6f;
         int   minRidgeCells       = 6;

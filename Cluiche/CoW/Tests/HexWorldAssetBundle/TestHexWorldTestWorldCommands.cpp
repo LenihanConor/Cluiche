@@ -24,7 +24,7 @@ struct Rig
     CountingTerrainBaker terrainBaker;
     TestWorldBaker baker;
     Draoi::HexWorld::WorldStructure world = MakeBakeableWorld();
-    AcceptedWorld accepted = AcceptedFor(world, "highlands", 7);
+    AcceptedWorld accepted = AcceptedFor(world, "highlands", 2);
     std::string notReady;   // non-empty: the accepted-world seam refuses with this
     TestWorldCommands commands;
 
@@ -140,13 +140,13 @@ TEST(HexWorldTestWorldsCommands, ListShowsEveryRecipeWithPrechecksBakedFlagHashA
     const Json::Value& coast = out["worlds"][0u];
     EXPECT_EQ(coast["id"].asString(), "coast_range");
     EXPECT_EQ(coast["preset"].asString(), "highlands");
-    EXPECT_EQ(coast["seed"].asUInt64(), 7u);
+    EXPECT_EQ(coast["seed"].asUInt64(), 2u);
     EXPECT_EQ(coast["size"].asString(), "Small");
     ASSERT_EQ(coast["prechecks"].size(), 4u);
     EXPECT_EQ(coast["prechecks"][0u].asString(), "ocean_present");
     EXPECT_FALSE(coast["baked"].asBool());
     EXPECT_EQ(coast["terrainHash"].asString(), "");
-    EXPECT_TRUE(Has(coast["loadSequence"].asString(), "\"seed\":7")) << coast["loadSequence"].asString();
+    EXPECT_TRUE(Has(coast["loadSequence"].asString(), "\"seed\":2")) << coast["loadSequence"].asString();
     EXPECT_EQ(out["worlds"][1u]["id"].asString(), "dry_interior");
     EXPECT_EQ(out["worlds"][1u]["prechecks"].size(), 1u);
 }
@@ -251,7 +251,7 @@ TEST(HexWorldTestWorldsCommands, BakeWithAFailingPrecheckReturnsTheResultsAndWri
 {
     Rig r("twc_precheck");
     r.world = MakeBakeableWorld(0.30f, false, true);
-    r.accepted = AcceptedFor(r.world, "highlands", 7);
+    r.accepted = AcceptedFor(r.world, "highlands", 2);
     const Json::Value out = r.commands.HandleBake(Rig::Args("coast_range", 1));
     EXPECT_FALSE(out["success"].asBool());
     EXPECT_EQ(out["field"].asString(), "prechecks");

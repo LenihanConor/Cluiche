@@ -2,5 +2,7 @@
   "format": "cow.world_bundle",
   "version": 1,
   "displayName": "Dry Interior",
-  "terrain": { "preset": "continental", "seed": 11, "size": "Small" }
+  "terrain": {
+    "baked": "WorldGen/Baked/dry_interior.wld.json"
+  }
 }

@@ -28,7 +28,7 @@ struct Rig
 
     explicit Rig(const char* name) : tree(name), baker(terrainBaker, tree.Source()) {}
 
-    AcceptedWorld Coast() const { return AcceptedFor(good, "highlands", 7); }
+    AcceptedWorld Coast() const { return AcceptedFor(good, "highlands", 2); }
 
     CatalogueFile Catalogue() const
     {
@@ -183,13 +183,13 @@ TEST(HexWorldTestWorldsBaker, MismatchedPresetSeedOrSizeIsRefusedNamingBothAndTh
     const std::string bundleBefore = ReadFile(r.tree.Bundle("coast_range"));
 
     struct Case { const char* preset; uint64_t seed; uint32_t size; };
-    for (const Case& c : { Case{ "continental", 7, 0 }, Case{ "highlands", 8, 0 }, Case{ "highlands", 7, 1 }, Case{ "", 7, 0 } })
+    for (const Case& c : { Case{ "continental", 2, 0 }, Case{ "highlands", 8, 0 }, Case{ "highlands", 2, 1 }, Case{ "", 2, 0 } })
     {
         const TestWorldBakeResult res = r.baker.Bake("coast_range", AcceptedFor(r.good, c.preset, c.seed, c.size), true);
         EXPECT_FALSE(res.ok);
         EXPECT_EQ(res.field, "world");
         EXPECT_TRUE(Has(res.error, "highlands")) << res.error;                 // what the recipe needs
-        EXPECT_TRUE(Has(res.error, "seed 7")) << res.error;
+        EXPECT_TRUE(Has(res.error, "seed 2")) << res.error;
         EXPECT_TRUE(Has(res.error, "accepted world is")) << res.error;         // what is loaded
         EXPECT_TRUE(Has(res.error, "cow.worldgen.preset.load")) << res.error;  // the command sequence
         EXPECT_TRUE(Has(res.error, "cow.worldgen.set_size")) << res.error;
@@ -210,7 +210,7 @@ TEST(HexWorldTestWorldsBaker, MismatchNamesTheLoadedWorldNotJustTheRecipe)
     EXPECT_TRUE(Has(res.error, "seed 11")) << res.error;
     EXPECT_TRUE(Has(res.error, "size Standard")) << res.error;
     EXPECT_TRUE(Has(res.error, "preset 'highlands'")) << res.error;
-    EXPECT_TRUE(Has(res.error, "seed 7")) << res.error;
+    EXPECT_TRUE(Has(res.error, "seed 2")) << res.error;
 }
 
 TEST(HexWorldTestWorldsBaker, FailingPrecheckRefusesWithMeasuredAndMarginAndTouchesNoFile)
@@ -224,7 +224,7 @@ TEST(HexWorldTestWorldsBaker, FailingPrecheckRefusesWithMeasuredAndMarginAndTouc
     const std::string catalogueBefore = ReadFile(r.tree.Catalogue());
     const int callsBefore = r.terrainBaker.calls;
 
-    const TestWorldBakeResult res = r.baker.Bake("coast_range", AcceptedFor(noOcean, "highlands", 7), true);
+    const TestWorldBakeResult res = r.baker.Bake("coast_range", AcceptedFor(noOcean, "highlands", 2), true);
     EXPECT_FALSE(res.ok);
     EXPECT_EQ(res.field, "prechecks");
     EXPECT_TRUE(res.prechecksRan);
@@ -245,7 +245,7 @@ TEST(HexWorldTestWorldsBaker, FailingPrecheckOnAFreshTreeCreatesNoFileAtAll)
 {
     Rig r("tw_precheck_fresh");
     const Draoi::HexWorld::WorldStructure noRidge = MakeBakeableWorld(0.30f, true, false);
-    const TestWorldBakeResult res = r.baker.Bake("coast_range", AcceptedFor(noRidge, "highlands", 7), true);
+    const TestWorldBakeResult res = r.baker.Bake("coast_range", AcceptedFor(noRidge, "highlands", 2), true);
     EXPECT_FALSE(res.ok);
     EXPECT_TRUE(Has(res.error, "ridge_crosses_wind")) << res.error;
     EXPECT_FALSE(fs::exists(r.tree.Baked("coast_range")));
@@ -282,7 +282,7 @@ TEST(HexWorldTestWorldsBaker, MissingSourceAliasRefusesEverything)
     CountingTerrainBaker tb;
     TestWorldBaker baker(tb, std::string());
     const Draoi::HexWorld::WorldStructure world = MakeBakeableWorld();
-    const TestWorldBakeResult res = baker.Bake("coast_range", AcceptedFor(world, "highlands", 7), true);
+    const TestWorldBakeResult res = baker.Bake("coast_range", AcceptedFor(world, "highlands", 2), true);
     EXPECT_FALSE(res.ok);
     EXPECT_EQ(res.field, "source");
     EXPECT_EQ(tb.calls, 0);
@@ -291,7 +291,7 @@ TEST(HexWorldTestWorldsBaker, MissingSourceAliasRefusesEverything)
 TEST(HexWorldTestWorldsBaker, DryInteriorBakesWithItsOwnDeclaredPrecheckOnly)
 {
     Rig r("tw_dry");
-    const TestWorldBakeResult res = r.baker.Bake("dry_interior", AcceptedFor(r.good, "continental", 11), true);
+    const TestWorldBakeResult res = r.baker.Bake("dry_interior", AcceptedFor(r.good, "continental", 6), true);
     ASSERT_TRUE(res.ok) << res.error;
     EXPECT_EQ(res.report.results.Size(), 1u);
     EXPECT_TRUE(fs::exists(r.tree.Baked("dry_interior")));
@@ -347,14 +347,14 @@ TEST(HexWorldTestWorldsBaker, ExactEastAndWestAreReportedAsTiesOtherAnglesAreNot
 TEST(HexWorldTestWorldsBaker, ResultCarriesTheWindAngleUsedAndSaysSoWhenItIsAnEastWestTie)
 {
     Rig r("tw_wind");
-    const TestWorldBakeResult north = r.baker.Bake("dry_interior", AcceptedFor(r.good, "continental", 11), true);
+    const TestWorldBakeResult north = r.baker.Bake("dry_interior", AcceptedFor(r.good, "continental", 6), true);
     ASSERT_TRUE(north.ok) << north.error;
     EXPECT_NEAR(north.windRadians, 1.5707963f, 1e-4f);
     EXPECT_FALSE(north.windIsEastWestTie);
     EXPECT_FALSE(Has(north.windText, "east/west"));
 
     const Draoi::HexWorld::WorldStructure west = MakeBakeableWorld(0.45f);
-    const TestWorldBakeResult res = r.baker.Bake("dry_interior", AcceptedFor(west, "continental", 11), true);
+    const TestWorldBakeResult res = r.baker.Bake("dry_interior", AcceptedFor(west, "continental", 6), true);
     ASSERT_TRUE(res.ok) << res.error;   // interior_far_from_water ignores the wind
     EXPECT_TRUE(res.windIsEastWestTie);
     EXPECT_TRUE(Has(res.windText, "exact east/west")) << res.windText;

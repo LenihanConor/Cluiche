@@ -360,30 +360,42 @@
         {
             "author": "game",
             "content_hash": 0,
+            "display_name": "Coast Range",
             "id": "json.world_bundle_coast_range",
-            "references": [],
+            "references": [
+                {
+                    "target": "cow.world_coast_range",
+                    "type": "contains"
+                }
+            ],
             "scope": "global",
             "source_path": "Global/Worlds/coast_range.cowworld",
             "stage_name": "",
             "status": "active",
             "tags": [
-                "World"
+                "world"
             ],
-            "type": "json"
+            "type": "cow.world_bundle"
         },
         {
             "author": "game",
             "content_hash": 0,
+            "display_name": "Dry Interior",
             "id": "json.world_bundle_dry_interior",
-            "references": [],
+            "references": [
+                {
+                    "target": "cow.world_dry_interior",
+                    "type": "contains"
+                }
+            ],
             "scope": "global",
             "source_path": "Global/Worlds/dry_interior.cowworld",
             "stage_name": "",
             "status": "active",
             "tags": [
-                "World"
+                "world"
             ],
-            "type": "json"
+            "type": "cow.world_bundle"
         },
         {
             "content_hash": 0,
@@ -839,6 +851,38 @@
                 "misc"
             ],
             "type": "json"
+        },
+        {
+            "author": "game",
+            "content_hash": 0,
+            "id": "cow.world_coast_range",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Baked/coast_range.wld.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "world"
+            ],
+            "terrain_hash": "877e780e227945ea",
+            "type": "cow.world",
+            "validated": true
+        },
+        {
+            "author": "game",
+            "content_hash": 0,
+            "id": "cow.world_dry_interior",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/WorldGen/Baked/dry_interior.wld.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "world"
+            ],
+            "terrain_hash": "0277dfd1cf779f3e",
+            "type": "cow.world",
+            "validated": true
         }
     ]
 }

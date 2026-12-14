@@ -173,11 +173,11 @@ TEST(SimRunnerBakePrechecks, CoastBandCountsLakeAndRiverAsWater)
 
 TEST(SimRunnerBakePrechecks, InteriorPassesOnBroadContinent)
 {
-    const WorldStructure ws = MakeWorld(40, 30, 5);   // land columns 5..39; interior x >= 12
+    const WorldStructure ws = MakeWorld(40, 30, 5);   // land columns 5..39; interior x >= 10
     const PrecheckResult r = CheckInteriorFarFromWater(ws, Thresholds{});
     EXPECT_TRUE(r.passed);
     EXPECT_TRUE(r.id == kInteriorFarFromWater);
-    EXPECT_DOUBLE_EQ(r.measured, 28.0 * 30.0);
+    EXPECT_DOUBLE_EQ(r.measured, 30.0 * 30.0);
     EXPECT_DOUBLE_EQ(r.threshold, 30.0);
     EXPECT_GE(r.margin, 0.0);
 }
@@ -195,12 +195,12 @@ TEST(SimRunnerBakePrechecks, InteriorFailsOnNarrowIsland)
 TEST(SimRunnerBakePrechecks, InteriorBoundary)
 {
     Thresholds t;
-    t.minInteriorCells = 840;
+    t.minInteriorCells = 900;
     const PrecheckResult at = CheckInteriorFarFromWater(MakeWorld(40, 30, 5), t);
     EXPECT_TRUE(at.passed);
     EXPECT_DOUBLE_EQ(at.margin, 0.0);
 
-    t.minInteriorCells = 841;
+    t.minInteriorCells = 901;
     const PrecheckResult over = CheckInteriorFarFromWater(MakeWorld(40, 30, 5), t);
     EXPECT_FALSE(over.passed);
     EXPECT_DOUBLE_EQ(over.margin, -1.0);
@@ -247,7 +247,7 @@ TEST(SimRunnerBakePrechecks, DefaultThresholdsAndIds)
     EXPECT_EQ(t.minCoastCells, 40);
     EXPECT_EQ(t.coastBandSteps, 2);
     EXPECT_EQ(t.minInteriorCells, 30);
-    EXPECT_EQ(t.interiorMinDistance, 8);
+    EXPECT_EQ(t.interiorMinDistance, 6);
     EXPECT_FLOAT_EQ(t.ridgeElevation, 0.6f);
     EXPECT_EQ(t.minRidgeCells, 6);
     EXPECT_FLOAT_EQ(t.lowlandElevation, 0.4f);

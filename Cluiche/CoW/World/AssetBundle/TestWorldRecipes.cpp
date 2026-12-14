@@ -21,7 +21,7 @@ namespace {
             coast.id          = StringCRC("coast_range");
             coast.displayName = "Coast Range";
             coast.preset      = "highlands";
-            coast.seed        = 7;
+            coast.seed        = 2;
             coast.size        = Bake::kRecipeSizeSmall;
             Bake::AddPrecheck(coast, Bake::kOceanPresent);
             Bake::AddPrecheck(coast, Bake::kCoastBand);
@@ -32,7 +32,7 @@ namespace {
             dry.id          = StringCRC("dry_interior");
             dry.displayName = "Dry Interior";
             dry.preset      = "continental";
-            dry.seed        = 11;
+            dry.seed        = 6;
             dry.size        = Bake::kRecipeSizeSmall;
             Bake::AddPrecheck(dry, Bake::kInteriorFarFromWater);
         }

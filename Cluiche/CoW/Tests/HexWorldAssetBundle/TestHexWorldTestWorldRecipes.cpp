@@ -35,12 +35,12 @@ TEST(HexWorldTestWorldsRecipes, TableHoldsExactlyTheTwoSharedWorlds)
     EXPECT_EQ(FindTestWorldRecipe(""), nullptr);
 }
 
-TEST(HexWorldTestWorldsRecipes, CoastRangeIsHighlandsSeed7SmallWithFourDeclaredPrechecks)
+TEST(HexWorldTestWorldsRecipes, CoastRangeIsHighlandsSeed2SmallWithFourDeclaredPrechecks)
 {
     const Bake::Recipe* r = FindTestWorldRecipe("coast_range");
     ASSERT_NE(r, nullptr);
     EXPECT_STREQ(r->preset.AsCStr(), "highlands");
-    EXPECT_EQ(r->seed, 7u);
+    EXPECT_EQ(r->seed, 2u);
     EXPECT_EQ(r->size, Bake::kRecipeSizeSmall);
     EXPECT_STREQ(r->displayName.AsCStr(), "Coast Range");
     const std::vector<StringCRC> want = { Bake::kOceanPresent, Bake::kCoastBand, Bake::kRidgeCrossesWind, Bake::kLowlandsDownstream };
@@ -52,7 +52,7 @@ TEST(HexWorldTestWorldsRecipes, DryInteriorIsContinentalSeed11SmallWithInteriorP
     const Bake::Recipe* r = FindTestWorldRecipe("dry_interior");
     ASSERT_NE(r, nullptr);
     EXPECT_STREQ(r->preset.AsCStr(), "continental");
-    EXPECT_EQ(r->seed, 11u);
+    EXPECT_EQ(r->seed, 6u);
     EXPECT_EQ(r->size, Bake::kRecipeSizeSmall);
     EXPECT_STREQ(r->displayName.AsCStr(), "Dry Interior");
     const std::vector<StringCRC> want = { Bake::kInteriorFarFromWater };
