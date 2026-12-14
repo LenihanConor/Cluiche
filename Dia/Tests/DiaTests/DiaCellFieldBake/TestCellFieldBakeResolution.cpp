@@ -7,6 +7,7 @@
 #include <DiaCellFieldBake/Testing/HexTestGrid.h>
 
 #include <cmath>
+#include <vector>
 
 using namespace Dia::CellFieldBake;
 using Dia::CellFieldBake::Testing::HexTestGrid;
@@ -28,7 +29,7 @@ namespace
 
     constexpr float kSqrt3 = 1.7320508075688772f;
 
-    class ResolutionPolicyTest : public ::testing::Test
+    class CellFieldBakeResolution : public ::testing::Test
     {
     protected:
         ResolutionPolicy kDefaultPolicy;
@@ -50,7 +51,7 @@ namespace
     };
 
     // AC 6a: result is clamped to [tMin, tMax]
-    TEST_F(ResolutionPolicyTest, ClampsToRange)
+    TEST_F(CellFieldBakeResolution, ClampsToRange)
     {
         // Very small grid => would want T > tMax
         float t = ChooseTexelsPerUnit(0.1f, 0.1f, 1, 0, kDefaultPolicy);
@@ -64,7 +65,7 @@ namespace
     }
 
     // AC 6b: strictly decreases (or clamps) as the grid grows
-    TEST_F(ResolutionPolicyTest, DecreaseWithGridGrowth)
+    TEST_F(CellFieldBakeResolution, DecreaseWithGridGrowth)
     {
         // Same extent, increasing scalars should decrease T
         float t1 = ChooseTexelsPerUnit(100.0f, 100.0f, 1, 0, kDefaultPolicy);
@@ -82,7 +83,7 @@ namespace
     }
 
     // AC 6c: non-decreasing with budget increase
-    TEST_F(ResolutionPolicyTest, IncreaseWithBudget)
+    TEST_F(CellFieldBakeResolution, IncreaseWithBudget)
     {
         ResolutionPolicy smallBudget;
         smallBudget.budgetBytes = 40u << 20;  // 40 MiB
@@ -98,36 +99,41 @@ namespace
         EXPECT_LE(tDefault, tLarge);
     }
 
-    // AC 6d: for an unclamped case, verify whole-world ByteSize() is within budget
-    TEST_F(ResolutionPolicyTest, ByteSizeFitsWithinBudgetUnclamped)
+    // AC 6d: for an unclamped case, a real bake at the chosen T has ByteSize() within the budget (the
+    // texel grid is ceil'd, so allow 2% slack) and the policy's bytes-per-texel matches BakedFields::ByteSize().
+    TEST_F(CellFieldBakeResolution, ByteSizeFitsWithinBudgetUnclamped)
     {
-        // Choose a T that isn't clamped, mid-range
-        float extentX = 100.0f, extentY = 100.0f;
-        uint32_t scalarCount = 2;
-        uint32_t extraBytes = 0;
+        const uint32_t w = 20, h = 14, scalarCount = 2;
+        HexTestGrid grid(w, h);
+        HexFlatTopOddQOwner owner(w, h);
+        std::vector<uint8_t> prim(w * h, 0), sec(w * h, 0);
+        std::vector<float> layerA(w * h, 1.0f), layerB(w * h, 2.0f);
+        const float* layers[2] = { layerA.data(), layerB.data() };
+        BakeInputs inputs;
+        inputs.grid = &grid.desc;
+        inputs.primaryClass = prim.data();
+        inputs.secondaryClass = sec.data();
+        inputs.scalarLayers = layers;
+        inputs.scalarCount = scalarCount;
 
-        float t = ChooseTexelsPerUnit(extentX, extentY, scalarCount, extraBytes, kDefaultPolicy);
+        ResolutionPolicy policy;
+        policy.budgetBytes = 400u << 10;
+        const float t = ChooseTexelsPerUnit(ComputeHexExtentX(w), ComputeHexExtentY(h), scalarCount, 0, policy);
+        ASSERT_GT(t, policy.tMin);
+        ASSERT_LT(t, policy.tMax);
 
-        // If not clamped, verify ByteSize fits
-        if (t > kDefaultPolicy.tMin && t < kDefaultPolicy.tMax)
-        {
-            // Compute texel grid
-            uint32_t tw = static_cast<uint32_t>(std::ceil(extentX * t));
-            uint32_t th = static_cast<uint32_t>(std::ceil(extentY * t));
-            uint64_t texelCount = static_cast<uint64_t>(tw) * th;
+        BakeParams params;
+        params.texelsPerUnit = t;
+        BakedFields out;
+        ASSERT_TRUE(Bake(inputs, owner, params, out));
 
-            // bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytes
-            uint32_t bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytes;
-            uint64_t totalBytes = texelCount * bytesPerTexel;
-
-            // Allow small slack (~ 2%) due to ceiling on texel grid
-            uint64_t allowedBytes = static_cast<uint64_t>(kDefaultPolicy.budgetBytes * 1.02);
-            EXPECT_LE(totalBytes, allowedBytes);
-        }
+        const size_t texels = static_cast<size_t>(out.rect.w) * out.rect.h;
+        EXPECT_EQ(out.ByteSize(), texels * (2 * scalarCount + 4 + 3 + 2));
+        EXPECT_LE(out.ByteSize(), static_cast<size_t>(policy.budgetBytes * 1.02));
     }
 
     // AC 6e: at default budget, Small/Standard/Large with 5 scalars and 4 extra bytes all get tMax
-    TEST_F(ResolutionPolicyTest, DefaultBudgetGivesMaxForWorldSizes)
+    TEST_F(CellFieldBakeResolution, DefaultBudgetGivesMaxForWorldSizes)
     {
         const uint32_t scalarCount = 5;      // 4 fields + 1 DraoiHexWorldRelief weight
         const uint32_t extraBytes = 4;       // river field
@@ -163,7 +169,7 @@ namespace
     }
 
     // Non-positive extents should return tMax
-    TEST_F(ResolutionPolicyTest, NonPositiveExtentsReturnTMax)
+    TEST_F(CellFieldBakeResolution, NonPositiveExtentsReturnTMax)
     {
         float t0 = ChooseTexelsPerUnit(0.0f, 100.0f, 2, 0, kDefaultPolicy);
         EXPECT_EQ(t0, kDefaultPolicy.tMax);
@@ -176,7 +182,7 @@ namespace
     }
 
     // Test with custom policy (smaller budget)
-    TEST_F(ResolutionPolicyTest, CustomPolicy)
+    TEST_F(CellFieldBakeResolution, CustomPolicy)
     {
         ResolutionPolicy custom;
         custom.tMin = 2.0f;
@@ -189,7 +195,7 @@ namespace
     }
 
     // Edge case: zero budget
-    TEST_F(ResolutionPolicyTest, ZeroBudgetReturnsTMax)
+    TEST_F(CellFieldBakeResolution, ZeroBudgetReturnsTMax)
     {
         ResolutionPolicy zeroBudget;
         zeroBudget.budgetBytes = 0;

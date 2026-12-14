@@ -1235,7 +1235,6 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeEdges.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeTiles.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeWorld.cpp" />
-    <ClCompile Include="DiaCellFieldBake\ResolutionPolicy.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeResolution.cpp" />
   </ItemGroup>
   <ItemGroup>

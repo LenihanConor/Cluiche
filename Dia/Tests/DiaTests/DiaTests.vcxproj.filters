@@ -2922,9 +2922,6 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeWorld.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
-    <ClCompile Include="DiaCellFieldBake\ResolutionPolicy.cpp">
-      <Filter>DiaCellFieldBake\Source</Filter>
-    </ClCompile>
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeResolution.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
