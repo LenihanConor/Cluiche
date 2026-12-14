@@ -500,6 +500,7 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     if (!mInitialised)
     {
         DIA_ASSERT(false, "HydrologySimulation::Step called before a successful Initialise");
+        DIA_LOG_WARNING("Hydrology", "Step ignored: simulation is not initialised");
         return;
     }
     DIA_PROFILE_SCOPE("Hydrology.Step", kHydrologyCategory);
