@@ -13,7 +13,7 @@
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 #include <DiaStreams/FrameStreamStore.h>
 #include <DiaCore/Time/TimeAbsolute.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaObservation/Metric/MetricRegistry.h>

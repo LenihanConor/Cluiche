@@ -3,7 +3,7 @@
 
 #include <DiaCellHistory/CellHistoryRecorder.h>
 #include <DiaObservation/Log/DiaLog.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace Dia::CellHistory
 {

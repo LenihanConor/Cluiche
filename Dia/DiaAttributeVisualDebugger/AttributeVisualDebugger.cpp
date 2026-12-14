@@ -8,7 +8,7 @@
 #ifdef DIA_DEBUG
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 #include <DiaAttribute/AttributeSet.h>
 #include <DiaAttribute/AttributeSetComponent.h>

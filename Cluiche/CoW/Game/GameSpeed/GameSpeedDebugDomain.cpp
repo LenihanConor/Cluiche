@@ -2,7 +2,7 @@
 #ifdef DIA_DEBUG
 
 #include "Game/GameSpeed/GameSpeedControllerModule.h"
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <cmath>
 
 namespace CoW {

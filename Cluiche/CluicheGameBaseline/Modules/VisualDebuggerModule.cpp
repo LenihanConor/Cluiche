@@ -13,7 +13,7 @@
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaObservation/Perf/LatencyProbe.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 // Full domain definitions needed here so unique_ptr can destroy complete types.
 #include <DiaVisualDebugger/Coord2D/Coord2DDebugDomain.h>

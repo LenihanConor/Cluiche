@@ -6,7 +6,7 @@
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <DiaApplicationFlow/Module.h>
 #include <DiaApplicationFlow/TypeRegistry.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <Modules/DomainStateBridgeModule.h>
 #include <Modules/DomainStateRelayModule.h>
 

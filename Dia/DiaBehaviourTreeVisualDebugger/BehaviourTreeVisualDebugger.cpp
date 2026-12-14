@@ -2,7 +2,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaBehaviourTree/BehaviourTreeComponent.h>
 
 namespace

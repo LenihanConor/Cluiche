@@ -3,7 +3,7 @@
 
 #include "Testbeds/F2Harness/F2TestRunnerModule.h"
 #include "Testbeds/F2Harness/F2PanelModel.h"
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <cmath>
 

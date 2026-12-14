@@ -8,7 +8,7 @@
 #include "IKReachCirclesDrawer.h"
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaIK2D/IKSolver.h>
 
 namespace Dia::IK2D

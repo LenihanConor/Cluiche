@@ -7,7 +7,7 @@
 #include "LightRangesDrawer.h"
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaLighting3D/Registry/LightRegistry3D.h>
 
 namespace Dia { namespace Lighting3D {

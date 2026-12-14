@@ -11,7 +11,7 @@
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
 #include <DiaVisualDebugger/DebugLayerNames.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaEntity/IEntityInspectable.h>
 
 namespace Dia::EntityVisualDebugger

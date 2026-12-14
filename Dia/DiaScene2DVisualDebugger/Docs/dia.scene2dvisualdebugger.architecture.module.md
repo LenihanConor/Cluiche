@@ -8,6 +8,7 @@ parent: diavisualdebugger
 description: Visual debug drawers for DiaScene2D — cameras, lights, and layer bands.
 dependent_modules:
   - dia.camera2d
+  - dia.core.debugdomain
   - dia.core.debugdraw
   - dia.debug.visualdebugger
   - dia.geometry2d

@@ -9,7 +9,7 @@
 
 #ifdef DIA_DEBUG
 
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::UtilityAI { class UtilitySet; }
 

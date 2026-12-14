@@ -68,7 +68,7 @@ int GetAllRuleIds(
 // DiaRulesVisualDebugger/RulesVisualDebugger.h
 #ifdef DIA_DEBUG
 
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::Rules { class RuleSetComponent; }
 

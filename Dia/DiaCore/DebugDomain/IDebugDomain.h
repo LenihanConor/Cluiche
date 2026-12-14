@@ -11,13 +11,13 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Colour/RGBA.h>
 #include <DiaCore/Json/external/json/json.h>
-#include <DiaCore/DebugDraw/IVisualDebugger.h>
 
 namespace Dia
 {
     namespace Debug
     {
         class IDebugLayerRegistry;
+        class IVisualDebugger;
     }
 }
 

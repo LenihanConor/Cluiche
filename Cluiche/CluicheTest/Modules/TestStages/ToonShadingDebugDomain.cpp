@@ -4,7 +4,7 @@
 
 #include "Modules/TestStages/ToonShadingParams.h"
 #include <DiaObservation/Log/DiaLog.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace CluicheTest {
 

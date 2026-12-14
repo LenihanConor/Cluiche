@@ -53,7 +53,7 @@
 #include <DiaObservation/Health/HealthReporterBase.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaValueSchema/RampLegend.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::CellLayers
 {

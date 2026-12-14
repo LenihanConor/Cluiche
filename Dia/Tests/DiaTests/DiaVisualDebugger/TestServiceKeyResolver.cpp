@@ -4,7 +4,7 @@
 #include <DiaVisualDebugger/Domain/ServiceKeyResolver.h>
 #include <DiaVisualDebugger/Domain/SchemaControl.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaVisualDebugger/Console/PanelJson.h>
 #include <DiaObservation/Testing/MockSink.h>
 #include <DiaObservation/Log/Logger.h>

@@ -24,7 +24,7 @@
 #include <DiaCore/Strings/String64.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Health/IHealthReporter.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 #include <atomic>
 #include <cstdint>

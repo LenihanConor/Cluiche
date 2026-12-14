@@ -2,7 +2,7 @@
 #ifdef DIA_DEBUG
 
 #include "CalloutRadiiDrawer.h"
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
 #include <DiaAICallout/CalloutRegistry.h>
 #include <stdio.h>

@@ -2,7 +2,7 @@
 #ifdef DIA_DEBUG
 
 #include <DiaObservation/Log/DiaLog.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <World/Weather/WeatherStage.h>
 
 #include <cstdio>

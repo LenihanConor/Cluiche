@@ -24,7 +24,7 @@
 #include <DiaApplicationFlow/TypeRegistry.h>
 #include <DiaDeferredStep/Testing/LogCapture.h>
 #include <DiaMessageBus/Bus.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>

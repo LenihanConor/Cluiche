@@ -7,7 +7,7 @@
 #include "AABBOverlayDrawer.h"
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace Dia::Geometry2DVisualDebugger
 {

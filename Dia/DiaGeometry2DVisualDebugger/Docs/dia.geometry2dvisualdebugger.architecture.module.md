@@ -32,6 +32,7 @@ non_responsibilities:
   - Does not render to screen directly (FrameData is the intermediary)
 
 dependent_modules:
+  - dia.core.debugdomain
 
 public_api:
   headers:

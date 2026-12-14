@@ -5,7 +5,7 @@
 #include <DraoiHexWorldTerrain/WorldFiles.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Perf/PerfMarkers.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 #include <algorithm>
 #include <cctype>

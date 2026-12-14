@@ -25,7 +25,7 @@
 #include <DiaVisualDebugger/Console/DomainStateQuery.h>
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaVisualDebugger/Console/PanelJson.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include "Modules/LogPushBatcher.h"
 #include "Modules/DomainRootDelta.h"
 

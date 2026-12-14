@@ -8,7 +8,7 @@
 #include "SoftVelocityDrawer.h"
 
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaSoftBody2D/SoftBodyWorld.h>
 #include <DiaSoftBody2D/Rope.h>
 #include <DiaSoftBody2D/Cloth.h>

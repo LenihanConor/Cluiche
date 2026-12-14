@@ -32,7 +32,7 @@
 #include <DiaCellHistory/HistoryViewCommands.h>
 #include <DiaCellHistory/TimelineCardState.h>
 #include <DiaCore/Containers/Misc/FastDelegate.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 
 namespace Dia::CellHistory
 {

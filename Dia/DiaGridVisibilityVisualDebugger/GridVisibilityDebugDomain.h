@@ -12,8 +12,8 @@
 #include <DiaGridVisibility/GridVisibilitySystem.h>
 #include <DiaGridVisibility/VisibilityGroupId.h>
 #include <DiaEntitySpatial/EntitySpatialModule.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Colour/RGBA.h>

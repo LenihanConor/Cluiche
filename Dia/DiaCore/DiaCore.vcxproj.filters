@@ -687,6 +687,12 @@
     <ClInclude Include="Containers\Arrays\GrowableArray.h">
       <Filter>Containers\Arrays</Filter>
     </ClInclude>
+    <ClInclude Include="DebugDomain\IDebugDomain.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="DebugDomain\DebugGroupAccents.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Metadata\DescriptionRegistry.cpp">

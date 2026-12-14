@@ -13,7 +13,7 @@ dependencies:
     - dia.core
     - dia.valueschema
     - dia.celllayers
-    - dia.debug.visualdebugger
+    - dia.core.debugdomain
     - dia.dia.diadebugserver
     - dia.graphics.cellfield
     - dia.observation

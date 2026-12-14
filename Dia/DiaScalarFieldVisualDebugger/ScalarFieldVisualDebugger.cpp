@@ -5,7 +5,7 @@
 #include "ScalarFieldVisualDebugger.h"
 #ifdef DIA_DEBUG
 
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 namespace
 {

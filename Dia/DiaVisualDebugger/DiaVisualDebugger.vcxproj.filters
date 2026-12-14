@@ -68,13 +68,7 @@
     <ClInclude Include="FixedDrawRegistry.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Domain\IDebugDomain.h">
-      <Filter>Header Files\Domain</Filter>
-    </ClInclude>
     <ClInclude Include="Domain\IDebugLayerRegistry.h">
-      <Filter>Header Files\Domain</Filter>
-    </ClInclude>
-    <ClInclude Include="Domain\DebugGroupAccents.h">
       <Filter>Header Files\Domain</Filter>
     </ClInclude>
     <ClInclude Include="Renderers\SpatialGridRenderer.h">
@@ -207,9 +201,6 @@
     </ClCompile>
     <ClCompile Include="FixedDrawRegistry.cpp">
       <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Domain\DebugGroupAccents.cpp">
-      <Filter>Source Files\Domain</Filter>
     </ClCompile>
     <ClCompile Include="Coord2D\Coord2DOriginDrawer.cpp">
       <Filter>Source Files\Coord2D</Filter>

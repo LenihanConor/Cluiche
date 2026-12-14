@@ -8,7 +8,7 @@
 #include "DirectionArrowsDrawer.h"
 #include "ReachabilityOverlayDrawer.h"
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaFlowField/FlowField.h>
 #include <DiaGeometry2D/Grid/CellCoord.h>
 #include <memory>

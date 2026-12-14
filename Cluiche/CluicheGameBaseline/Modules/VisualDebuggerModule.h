@@ -25,7 +25,7 @@
 #include "Types/DebugPanelSetVisibilityEvent.h"
 #include "Types/DomainStateInterestEvent.h"
 #include <DiaVisualDebugger/Console/DomainStateSnapshotPublisher.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include "Modules/DebugSectionBridge.h"

@@ -19,7 +19,7 @@
 #include <DiaValueSchema/RampResolver.h>
 #include <DiaValueSchema/ValueInfo.h>
 #include <DiaValueSchema/ValueSchemaService.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 
 #include <chrono>
 #include <math.h>

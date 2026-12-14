@@ -8,7 +8,7 @@
 #include "PathPolylineDrawer.h"
 #include "GridPassabilityDrawer.h"
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaPathfinding/SquarePathGrid.h>
 #include <DiaPathfinding/PathResult.h>
 #include <memory>

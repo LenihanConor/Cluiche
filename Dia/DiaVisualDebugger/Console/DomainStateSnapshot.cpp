@@ -7,7 +7,7 @@
 #ifdef DIA_DEBUG
 
 #include <DiaVisualDebugger/Console/PanelJson.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Log/DiaLog.h>
 

@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
-#include <DiaEditor/EditorAPI/EditorActionManifest.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <string>
 #include <type_traits>

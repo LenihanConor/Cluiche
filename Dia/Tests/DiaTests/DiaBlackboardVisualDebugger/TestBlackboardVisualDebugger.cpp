@@ -14,7 +14,7 @@
 
 #include <DiaBlackboardVisualDebugger/BlackboardVisualDebugger.h>
 #include <DiaBlackboard/Blackboard.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 

@@ -19,7 +19,7 @@
 #include <DraoiHexWorld/CellSelector.h>
 
 #ifdef DIA_DEBUG
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #endif
 
 #include <functional>

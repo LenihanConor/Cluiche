@@ -9,7 +9,7 @@
 #include "SeparationRadiusDrawer.h"
 #include "DetectionBoxDrawer.h"
 #include <DiaVisualDebugger/Domain/IDebugLayerRegistry.h>
-#include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
 #include <DiaSteering/SteeringSystem.h>
 #include <memory>
 

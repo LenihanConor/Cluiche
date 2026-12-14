@@ -14,7 +14,7 @@
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include <DiaVisualDebugger/Domain/DiaDebugDomainRegistry.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 

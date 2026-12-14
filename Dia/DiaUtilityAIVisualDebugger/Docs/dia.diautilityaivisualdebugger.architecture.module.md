@@ -43,7 +43,7 @@ dependencies:
   required:
     - dia.core
     - dia.utilityai
-    - dia.debug.visualdebugger
+    - dia.core.debugdomain
   forbidden:
     - dia.rules
     - dia.condition

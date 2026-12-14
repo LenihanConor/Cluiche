@@ -42,7 +42,7 @@ Following the `DiaXxxVisualDebugger` contract, `DiaStateMachine` has zero compil
 // DiaStateMachineVisualDebugger/StateMachineVisualDebugger.h
 #ifdef DIA_DEBUG
 
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaStateMachine/IStateMachineInspectable.h>
 
 namespace Dia::StateMachine

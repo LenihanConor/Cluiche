@@ -5,7 +5,7 @@
 #include <Modules/VisualDebuggerModule.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
-#include <DiaVisualDebugger/Domain/IDebugDomain.h>
+#include <DiaCore/DebugDomain/IDebugDomain.h>
 #include <DiaVisualDebugger/Domain/ISection.h>
 #include <DiaVisualDebugger/Domain/DebugSectionRegistry.h>
 #include <DiaVisualDebugger/Console/DomainStateSnapshot.h>
