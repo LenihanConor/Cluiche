@@ -12,10 +12,6 @@ from dia_cli.commands.check.arch_layer_rules import parse_layer
 from dia_cli.utils.repo_root import find_repo_root
 from dia_cli.utils.library_roots import package_dir
 
-# Layers the arch checker does not order but module docs legitimately use.
-_UNORDERED_LAYERS = ("tools/editor", "tools/inspector")
-
-
 def _root_for(parent: str) -> str:
     """Library root a parent project lives under: Draoi* -> Draoi, everything else -> Dia."""
     return "Draoi" if parent.startswith("Draoi") else "Dia"
@@ -24,10 +20,11 @@ def _root_for(parent: str) -> str:
 def _validate_layer(ctx, param, value):
     if value is None:
         return None
-    if parse_layer(value) is None and value not in _UNORDERED_LAYERS:
+    if parse_layer(value) is None:
         raise click.BadParameter(
             f"unknown layer '{value}'. Use foundation/<core|maths|services|platform|application>, "
-            "assets/<core|tools>, domain/<name>/<core|tools>, tools/<editor|inspector> or draoi."
+            "assets/<core|tools>, domain/<name>/<core|tools>, tools/<editor|inspector>, 4.0, "
+            "4.1-<Gameplay|Physics|Animation|Visual|Maths|Assets|Services> or draoi."
         )
     return value
 

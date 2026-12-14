@@ -9,7 +9,7 @@ from dia_cli.utils.library_roots import root_of
 
 from .arch_module_map import ModuleInfo, build_module_map
 from .arch_include_parser import resolve_includes
-from .arch_layer_rules import check_layer_violation
+from .arch_layer_rules import check_layer_violation, parse_layer
 from .arch_placement import RULE as _PLACEMENT_RULE, find_wiring, is_exempt
 
 
@@ -117,6 +117,12 @@ def run_arch_check(
     """
     # Build module map
     module_map, warnings = build_module_map(repo_root)
+    warnings.extend(
+        f"WARN: unrecognised layer '{info.layer}' on {mid} — not layer-checked "
+        f"(fix the tag in its module doc)"
+        for mid, info in sorted(module_map.items())
+        if info.layer and parse_layer(info.layer) is None
+    )
 
     violations: list[ArchViolation] = []
     apps = application_names(repo_root)

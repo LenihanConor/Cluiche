@@ -63,6 +63,7 @@ aside h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(
 const DATA=/*DATA*/;
 const LANES=[
  {fl:'Floor 5|Draoi',cls:'l3',lanes:[['draoi','draoi']]},
+ {fl:'Floor 4|Tools',cls:'l3',lanes:[['tools/editor','editors'],['tools/inspector','inspectors'],['4.0','debugger base'],['4.1-Gameplay','visual debuggers']]},
  {fl:'Floor 3|Domains',cls:'l3',lanes:[['domain/visual/core','visual'],['domain/gameplay/core','gameplay'],['domain/physics/core','physics'],['domain/animation/core','animation']]},
  {fl:'Floor 2|Assets',cls:'l2',lanes:[['assets/core','assets core'],['assets/tools','assets tools']]},
  {fl:'Floor 1c|Application / Platform',cls:'l1',lanes:[['foundation/application','application'],['foundation/platform','platform']]},
@@ -70,6 +71,8 @@ const LANES=[
  {fl:'Floor 1a|Core',cls:'l1',lanes:[['foundation/core','core']]}];
 function parse(l){
  if(l==='draoi')return[5,0,'draoi',''];
+ const T={'tools/editor':[4,0,'editor',''],'tools/inspector':[4,0,'inspector',''],'4.0':[4,0,'visualdebugger','']};if(T[l])return T[l];
+ if(/^4\.1-(Gameplay|Physics|Animation|Visual|Maths|Assets|Services)$/.test(l))return[4,1,'visualdebugger',l.slice(4).toLowerCase()];
  if(l.startsWith('foundation/')){const g=l.slice(11);const mp={core:[1,0],maths:[1,1],services:[1,1],platform:[1,2],application:[1,2]};return mp[g]?[mp[g][0],mp[g][1],g,'']:null}
  if(l.startsWith('assets/')){const t=l.slice(7);return t==='core'?[2,0,'assets','core']:t==='tools'?[2,1,'assets','tools']:null}
  if(l.startsWith('domain/')){const p=l.slice(7).split('/');if(p.length===2)return[3,p[1]==='core'?0:1,p[0],p[1]]}
@@ -79,7 +82,8 @@ function rule(fl,tl){const a=parse(fl),b=parse(tl);if(!a||!b)return null;
  if(b[0]===a[0]){
   if(a[0]===1){if(b[1]>a[1])return 'up';if(b[1]===a[1]&&a[2]!==b[2])return 'side'}
   if(a[0]===2&&b[1]>a[1])return 'up';
-  if(a[0]===3){if(b[1]>a[1])return 'up';if(a[2]!==b[2])return 'side'}}
+  if(a[0]===3){if(b[1]>a[1])return 'up';if(a[2]!==b[2])return 'side'}
+  if(a[0]===4&&b[1]>a[1])return 'up'}
  return null}
 const floorOf=l=>{const p=parse(l);return p[0]===1?'1'+'abc'[p[1]===2?2:p[1]]:String(p[0])};
 const rank=l=>{const p=parse(l);return p[0]*10+p[1]};
@@ -119,6 +123,7 @@ function laneOf(l){const q=parse(l);if(!q)return null;
  for(const fl of LANES)for(const [ls] of fl.lanes){const p=parse(ls);
   if(q[0]===1&&ls===l)return ls;
   if(q[0]===5&&ls==='draoi')return ls;
+  if(q[0]===4&&p[0]===4&&(ls===l||(q[1]===1&&p[1]===1)))return ls;
   if(q[0]===2&&p[0]===2&&p[3]===q[3])return ls;
   if(q[0]===3&&p[0]===3&&p[2]===q[2])return ls}
  return null}
