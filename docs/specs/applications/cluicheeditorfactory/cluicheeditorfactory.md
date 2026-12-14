@@ -145,8 +145,8 @@ Sanitizer and Release benchmarking run only on request (memory: sanitizer on req
 ## Spike (before feature specs)
 
 About two days, results recorded in the research folder:
-- (a) Playwright `connectOverCDP` with the CEF patch drives a plug-in iframe in a Debug editor.
-- (b) A `DiaClient` call through the editor's DiaDebugServer gateway reaches an editor action on the right thread and reads state back.
+- ~~(a) Playwright `connectOverCDP` with the CEF patch drives a plug-in iframe in a Debug editor.~~ **Re-scoped 2026-12-13 (user):** Playwright was dropped for a DevTools helper on the existing `websockets` library (EditorAutomation EVR-004). The proof is now Task 0 of EditorAutomation's Editor Journey Runner feature.
+- ~~(b) A `DiaClient` call through the editor's DiaDebugServer gateway reaches an editor action on the right thread and reads state back.~~ **Answered from the code 2026-12-13:** the editor runs on the main thread, so the gateway replies synchronously. Plug-in loads must run outside DiaAPI's lock, which the deferred path does (EditorAutomation EAU-004, Editor Command Gateway feature).
 - (c) One `claude -p` run with `--max-turns`, `--json-schema` and `dontAsk` + allowlist: confirm the turn cap stops the run, and check the `structured_output`, `num_turns` and `permission_denials` fields.
 
 ## Status
