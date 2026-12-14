@@ -456,7 +456,7 @@ TEST(HydrologyPipelineTiming, LargeGridMsPerWeekReport)
     for (int mode = 0; mode < 2; ++mode)
     {
         Rig rig;
-        if (!rig.Init(t)) { std::printf("[hydro-timing] init failed: %s\n", rig.err.AsCStr()); return; }
+        ASSERT_TRUE(rig.Init(t)) << rig.err.AsCStr();
         Script s(t.biome.Size(), t.width, HighRowsFor(t));
         Dia::ParallelExecutor::IParallelExecutor& ex = mode == 0 ? static_cast<Dia::ParallelExecutor::IParallelExecutor&>(serial)
                                                                   : static_cast<Dia::ParallelExecutor::IParallelExecutor&>(ranged);
@@ -471,6 +471,7 @@ TEST(HydrologyPipelineTiming, LargeGridMsPerWeekReport)
         std::printf("[hydro-timing] %s %ux%u cells=%u weeks=%u avg=%.3f ms/week trees=%u largestTreeNodes=%u\n",
                     mode == 0 ? "serial" : "ranged8", static_cast<uint32_t>(t.width), static_cast<uint32_t>(t.height),
                     static_cast<uint32_t>(t.biome.Size()), kWeeks, totalMs / kWeeks, rig.sim.TreeCount(), rig.sim.LargestTreeNodes());
+        // Timing is report-only; assert only that the run did real work (the sim holds water after 26 weeks).
+        EXPECT_GT(rig.sim.LastTotals().storage, 0.0);
     }
-    SUCCEED();
 }
