@@ -73,18 +73,18 @@ namespace Dia
 
 					Dia::Editor::EditorActionDescriptor load;
 					load.name           = Dia::Core::StringCRC("plugin_browser.load");
-					load.description    = "Loads a plugin by type ID, creating a new instance in the editor. Returns an error if the plugin is already loaded, if the type ID is not registered, if the plugin is game-scoped and its game is not loaded, or if no plugin loader is available. Use get_available to enumerate valid typeId values.";
-					load.category       = "plugin_browser";
-					load.owner          = "PluginBrowserEditorPlugin";
+					load.meta.description    = "Loads a plugin by type ID, creating a new instance in the editor. Returns an error if the plugin is already loaded, if the type ID is not registered, if the plugin is game-scoped and its game is not loaded, or if no plugin loader is available. Use get_available to enumerate valid typeId values.";
+					load.meta.category       = "plugin_browser";
+					load.meta.owner          = "PluginBrowserEditorPlugin";
+					load.meta.effect = Dia::API::CommandEffect::kControl;
 					load.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
-					{
-						Dia::Editor::EditorActionParam typeIdParam;
-						typeIdParam.name        = "typeId";
-						typeIdParam.type        = "string";
-						typeIdParam.required    = true;
-						typeIdParam.description = "Plugin type ID as returned by get_available, e.g. 'DiaSceneEditorPlugin'.";
-						load.params.params.Add(typeIdParam);
-					}
+					Dia::Editor::EditorActionParam typeIdParam;
+					typeIdParam.name        = "typeId";
+					typeIdParam.type        = "string";
+					typeIdParam.required    = true;
+					typeIdParam.description = "Plugin type ID as returned by get_available, e.g. 'DiaSceneEditorPlugin'.";
+					load.meta.params     = &typeIdParam;
+					load.meta.paramCount = 1;
 					load.handler        = [this](const Json::Value& data) -> Json::Value {
 						DIA_LOG_INFO("Editor", "PluginBrowserEditorPlugin: loading plugin via action");
 						return HandleLoad(data, "_action");
@@ -93,18 +93,18 @@ namespace Dia
 
 					Dia::Editor::EditorActionDescriptor unload;
 					unload.name           = Dia::Core::StringCRC("plugin_browser.unload");
-					unload.description    = "Unloads a currently-loaded plugin by type ID. Returns an error if the plugin is not loaded, if it is pinned (built-in plugins cannot be unloaded), or if unload fails. Use get_available to check loaded and pinned flags before calling.";
-					unload.category       = "plugin_browser";
-					unload.owner          = "PluginBrowserEditorPlugin";
+					unload.meta.description    = "Unloads a currently-loaded plugin by type ID. Returns an error if the plugin is not loaded, if it is pinned (built-in plugins cannot be unloaded), or if unload fails. Use get_available to check loaded and pinned flags before calling.";
+					unload.meta.category       = "plugin_browser";
+					unload.meta.owner          = "PluginBrowserEditorPlugin";
+					unload.meta.effect = Dia::API::CommandEffect::kControl;
 					unload.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
-					{
-						Dia::Editor::EditorActionParam typeIdParam;
-						typeIdParam.name        = "typeId";
-						typeIdParam.type        = "string";
-						typeIdParam.required    = true;
-						typeIdParam.description = "Plugin type ID to unload.";
-						unload.params.params.Add(typeIdParam);
-					}
+					Dia::Editor::EditorActionParam unloadTypeIdParam;
+					unloadTypeIdParam.name        = "typeId";
+					unloadTypeIdParam.type        = "string";
+					unloadTypeIdParam.required    = true;
+					unloadTypeIdParam.description = "Plugin type ID to unload.";
+					unload.meta.params     = &unloadTypeIdParam;
+					unload.meta.paramCount = 1;
 					unload.handler        = [this](const Json::Value& data) -> Json::Value {
 						const char* typeIdStr = data.isMember("typeId") ? data["typeId"].asCString() : nullptr;
 						if (typeIdStr == nullptr || typeIdStr[0] == '\0')
@@ -122,9 +122,10 @@ namespace Dia
 
 					Dia::Editor::EditorActionDescriptor getAvailable;
 					getAvailable.name           = Dia::Core::StringCRC("plugin_browser.get_available");
-					getAvailable.description    = "Returns the list of all registered editor plugin types with their current load state. Each entry includes the plugin's name, version, description, type ID, whether it is currently loaded, and whether it is pinned (pinned plugins cannot be unloaded). Game-scoped plugins whose game is not loaded are omitted. Call this to discover valid typeId values for plugin_browser.load and plugin_browser.unload.";
-					getAvailable.category       = "plugin_browser";
-					getAvailable.owner          = "PluginBrowserEditorPlugin";
+					getAvailable.meta.description    = "Returns the list of all registered editor plugin types with their current load state. Each entry includes the plugin's name, version, description, type ID, whether it is currently loaded, and whether it is pinned (pinned plugins cannot be unloaded). Game-scoped plugins whose game is not loaded are omitted. Call this to discover valid typeId values for plugin_browser.load and plugin_browser.unload.";
+					getAvailable.meta.category       = "plugin_browser";
+					getAvailable.meta.owner          = "PluginBrowserEditorPlugin";
+					getAvailable.meta.effect = Dia::API::CommandEffect::kObserve;
 					getAvailable.dispatchThread = Dia::Editor::DispatchThread::kCallerThread;
 					getAvailable.handler        = [this](const Json::Value& /*data*/) -> Json::Value
 					{

@@ -15,9 +15,9 @@ namespace
 	{
 		EditorActionDescriptor d;
 		d.name           = StringCRC(name);
-		d.description    = "echo";
-		d.category       = "test";
-		d.owner          = "TestOwner";
+		d.meta.description    = "echo";
+		d.meta.category       = "test";
+		d.meta.owner          = "TestOwner";
 		d.dispatchThread = DispatchThread::kMainThread;
 		d.handler        = [](const Json::Value& p) { return p; };
 		return d;
@@ -140,9 +140,9 @@ TEST(EditorActionQueue, GetDepth_ReflectsPendingCount)
 
 	EditorActionDescriptor d;
 	d.name           = StringCRC("test.blocking");
-	d.description    = "block";
-	d.category       = "test";
-	d.owner          = "TestOwner";
+	d.meta.description    = "block";
+	d.meta.category       = "test";
+	d.meta.owner          = "TestOwner";
 	d.dispatchThread = DispatchThread::kMainThread;
 	d.handler        = [&](const Json::Value&) {
 		std::unique_lock<std::mutex> lk(blockMutex);

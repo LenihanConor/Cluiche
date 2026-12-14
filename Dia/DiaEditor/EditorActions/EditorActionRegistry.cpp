@@ -39,30 +39,50 @@ namespace Dia
 				return false;
 			}
 
+			if (descriptor.dispatchThread == DispatchThread::kCallerThread
+			    && descriptor.meta.effect != Dia::API::CommandEffect::kObserve)
+			{
+				DIA_LOG_ERROR("EditorActionRegistry", "RegisterAction rejected '%s': kCallerThread actions must be kObserve",
+				              descriptor.name.AsChar() ? descriptor.name.AsChar() : "?");
+				return false;
+			}
+
+			if (descriptor.meta.paramCount > EditorActionParamSchema::kMaxParams
+			    || (descriptor.meta.paramCount > 0 && descriptor.meta.params == nullptr))
+			{
+				DIA_LOG_ERROR("EditorActionRegistry", "RegisterAction rejected '%s': invalid param list (max %u)",
+				              descriptor.name.AsChar() ? descriptor.name.AsChar() : "?",
+				              EditorActionParamSchema::kMaxParams);
+				return false;
+			}
+
 			// Add handler entry (parallel to manifest)
 			HandlerEntry he;
 			he.name    = descriptor.name;
 			he.handler = descriptor.handler;
 			mHandlers.Add(he);
 
-			// Add handler-free entry to manifest
+			// Add handler-free entry to manifest (entry owns its params copy)
 			EditorActionEntry entry;
-			entry.name           = descriptor.name;
-			entry.description    = descriptor.description;
-			entry.category       = descriptor.category;
-			entry.owner          = descriptor.owner;
-			entry.params         = descriptor.params;
-			entry.dispatchThread = descriptor.dispatchThread;
+			entry.name            = descriptor.name;
+			entry.meta            = descriptor.meta;
+			entry.meta.params     = nullptr;
+			entry.meta.paramCount = 0;
+			for (unsigned int i = 0; i < descriptor.meta.paramCount; ++i)
+				entry.params.params.Add(descriptor.meta.params[i]);
+			entry.dispatchThread  = descriptor.dispatchThread;
 			mManifest.Add(entry);
 
-			// Cross-register with DiaAPI JSON command path
+			// Cross-register with DiaAPI JSON command path.
+			// Params are not propagated: the caller-owned array need not outlive this call (task 6 revisits).
 			if (descriptor.handler)
 			{
 				Dia::API::CommandInfoJson info;
-				info.name        = descriptor.name;
-				info.meta.description = descriptor.description;
-				info.meta.owner       = descriptor.owner;
-				info.callback    = descriptor.handler;
+				info.name            = descriptor.name;
+				info.meta            = descriptor.meta;
+				info.meta.params     = nullptr;
+				info.meta.paramCount = 0;
+				info.callback        = descriptor.handler;
 				Dia::API::RegisterCommandJson(info);
 			}
 
@@ -82,7 +102,7 @@ namespace Dia
 			while (i < mHandlers.Size())
 			{
 				const EditorActionEntry* entry = mManifest.FindByName(mHandlers[i].name);
-				if (entry && entry->owner != nullptr && Dia::Core::StringCRC(entry->owner) == owner)
+				if (entry && entry->meta.owner != nullptr && Dia::Core::StringCRC(entry->meta.owner) == owner)
 				{
 					mHandlers.RemoveAt(i);
 					++removed;

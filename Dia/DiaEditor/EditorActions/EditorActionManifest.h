@@ -8,14 +8,25 @@ namespace Dia
 	{
 		// Read-only view of a registered action (stored by value in the manifest)
 		// Stores everything except the handler (not needed for manifest queries/serialisation)
+		//
+		// Params ownership: the entry owns its params copy in `params`. `meta.params` is NOT used
+		// (always nullptr here) because a pointer into the entry's own storage would dangle when the
+		// entry is copied or relocated inside the manifest. Use GetMeta(), which returns a meta whose
+		// params/paramCount point at THIS entry's storage and is valid while this entry lives.
 		struct EditorActionEntry
 		{
 			Dia::Core::StringCRC    name;
-			const char*             description    = nullptr;
-			const char*             category       = nullptr;
-			const char*             owner          = nullptr;
-			EditorActionParamSchema params;
+			CommandMeta             meta;                       // description/category/owner/effect/noArgs
+			EditorActionParamSchema params;                     // owned copy of the param list
 			DispatchThread          dispatchThread = DispatchThread::kMainThread;
+
+			CommandMeta GetMeta() const
+			{
+				CommandMeta m = meta;
+				m.paramCount  = params.params.Size();
+				m.params      = (m.paramCount > 0) ? &params.params[0u] : nullptr;
+				return m;
+			}
 		};
 
 		// JSON for one param (name/type/required/description; extra keys only when set)

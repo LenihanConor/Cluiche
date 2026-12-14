@@ -647,31 +647,35 @@ namespace Dia
 
 			// Helper lambda to register a single action descriptor
 			auto reg = [&](const char* name, const char* description, const char* category,
+			               Dia::API::CommandEffect effect,
 			               Dia::Editor::ActionHandler handler)
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC(name);
-				d.description    = description;
-				d.category       = category;
-				d.owner          = "DiaBlueprintEditorPlugin";
+				d.meta.description = description;
+				d.meta.category    = category;
+				d.meta.owner       = "DiaBlueprintEditorPlugin";
+				d.meta.effect      = effect;
 				d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
 				d.handler        = std::move(handler);
 				api->RegisterAction(d);
 			};
 
 			auto regP = [&](const char* name, const char* description, const char* category,
+			                Dia::API::CommandEffect effect,
 			                Dia::Editor::ActionHandler handler,
 			                const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount)
 			{
 				Dia::Editor::EditorActionDescriptor d;
 				d.name           = Dia::Core::StringCRC(name);
-				d.description    = description;
-				d.category       = category;
-				d.owner          = "DiaBlueprintEditorPlugin";
+				d.meta.description = description;
+				d.meta.category    = category;
+				d.meta.owner       = "DiaBlueprintEditorPlugin";
+				d.meta.effect      = effect;
 				d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
 				d.handler        = std::move(handler);
-				for (unsigned int i = 0; i < paramCount; ++i)
-					d.params.params.Add(paramArr[i]);
+				d.meta.params     = paramArr;
+				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
 
@@ -681,6 +685,7 @@ namespace Dia
 			    "Call this before any other entity_template_editor action to confirm the plugin has "
 			    "a project context. isValid is false if no .diagame has been set.",
 			    "entity_template_editor",
+			    Dia::API::CommandEffect::kObserve,
 			    [this](const Json::Value& /*data*/) -> Json::Value {
 			        Json::Value r;
 			        r["isValid"]     = mDiagamePath[0] != '\0';
@@ -694,6 +699,7 @@ namespace Dia
 			    "catalogue for the current project. Use this to enumerate available templates before "
 			    "calling load or get_available_components.",
 			    "entity_template_editor",
+			    Dia::API::CommandEffect::kObserve,
 			    [this](const Json::Value& /*data*/) -> Json::Value {
 			        return mListController.BuildListJson(
 			            QueryCatalogueByType("diaentitytemplate"),
@@ -713,6 +719,7 @@ namespace Dia
 				     "to be added to it — components registered in the schema but not yet present in the "
 				     "file. Use before calling add_component to know what can be added.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kObserve,
 				     [this](const Json::Value& data) -> Json::Value {
 				         if (!data.isMember("path") || !data["path"].isString())
 				             return MakeErrorResponse("missing path");
@@ -744,6 +751,7 @@ namespace Dia
 				     "relationship edges from the asset catalogue. Use before deleting a template to "
 				     "find what scenes or other templates depend on it.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kObserve,
 				     [this](const Json::Value& data) -> Json::Value {
 				         if (!data.isMember("assetId") || !data["assetId"].isString())
 				             return MakeErrorResponse("missing assetId");
@@ -774,6 +782,7 @@ namespace Dia
 				     "list and field values. This is a read-only operation — it does not open the file "
 				     "in the editor UI. Use get_available_components afterwards to see what can still be added.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kControl,
 				     [this](const Json::Value& data) -> Json::Value {
 				         if (!data.isMember("path") || !data["path"].isString())
 				             return MakeErrorResponse("missing path");
@@ -803,6 +812,7 @@ namespace Dia
 				     "parameter must be the full JSON structure as returned by load (or as modified by "
 				     "update_field, add_component, remove_component). Overwrites the existing file.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kControl,
 				     [this](const Json::Value& data) -> Json::Value {
 				         if (!data.isMember("path") || !data["path"].isString() || !data.isMember("blueprint"))
 				             return MakeErrorResponse("missing path or blueprint");
@@ -830,6 +840,7 @@ namespace Dia
 				     "the field (sets it to the component default). The path + componentType + fieldName "
 				     "triple uniquely identifies the target field.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kControl,
 				     [this](const Json::Value& data) -> Json::Value {
 				         return GetBridge()->InvokeRequestHandler(
 				             Dia::Core::StringCRC("entity_template_editor.update_field"), data);
@@ -847,6 +858,7 @@ namespace Dia
 				     "with its schema defaults. Loads the file, applies the change via BlueprintMutator, and "
 				     "saves immediately. Returns an error if the component type is already present or unknown.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kControl,
 				     [this](const Json::Value& data) -> Json::Value {
 				         return GetBridge()->InvokeRequestHandler(
 				             Dia::Core::StringCRC("entity_template_editor.add_component"), data);
@@ -864,6 +876,7 @@ namespace Dia
 				     "discarded. Loads the file, applies the change via BlueprintMutator, and saves "
 				     "immediately. Returns an error if the component type is not present.",
 				     "entity_template_editor",
+				     Dia::API::CommandEffect::kDestructive,
 				     [this](const Json::Value& data) -> Json::Value {
 				         return GetBridge()->InvokeRequestHandler(
 				             Dia::Core::StringCRC("entity_template_editor.remove_component"), data);

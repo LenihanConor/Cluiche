@@ -90,18 +90,20 @@ namespace Dia
 			{
 				EditorActionDescriptor getState;
 				getState.name           = kReqGetState;
-				getState.description    = "Return the pending game-switch prompt state: { pending, prompt, targetPath, targetName, currentName, isClose, dirty[], lastOutcome }.";
-				getState.category       = "project";
-				getState.owner          = kOwnerName;
+				getState.meta.description    = "Return the pending game-switch prompt state: { pending, prompt, targetPath, targetName, currentName, isClose, dirty[], lastOutcome }.";
+				getState.meta.category       = "project";
+				getState.meta.owner          = kOwnerName;
+				getState.meta.effect          = Dia::API::CommandEffect::kObserve;
 				getState.dispatchThread = DispatchThread::kMainThread;
 				getState.handler        = [this](const Json::Value& d) { return HandleGetState(d); };
 				mApi->RegisterAction(getState);
 
 				EditorActionDescriptor respond;
 				respond.name           = kReqRespond;
-				respond.description    = "Answer a pending game-switch prompt. Required param: choice ('cancel'|'confirm'|'discard'|'save'). Returns { ok, outcome, state }.";
-				respond.category       = "project";
-				respond.owner          = kOwnerName;
+				respond.meta.description    = "Answer a pending game-switch prompt. Required param: choice ('cancel'|'confirm'|'discard'|'save'). Returns { ok, outcome, state }.";
+				respond.meta.category       = "project";
+				respond.meta.owner          = kOwnerName;
+				respond.meta.effect          = Dia::API::CommandEffect::kControl;
 				respond.dispatchThread = DispatchThread::kMainThread;
 				respond.handler        = [this](const Json::Value& d) { return HandleRespond(d); };
 				mApi->RegisterAction(respond);

@@ -17,9 +17,9 @@ namespace
 	{
 		EditorActionDescriptor d;
 		d.name           = StringCRC(name);
-		d.description    = "test description";
-		d.category       = "test";
-		d.owner          = owner;
+		d.meta.description    = "test description";
+		d.meta.category       = "test";
+		d.meta.owner          = owner;
 		d.dispatchThread = thread;
 		d.handler        = [](const Json::Value& /*p*/) {
 			Json::Value r;
@@ -176,17 +176,159 @@ TEST(EditorActionRegistry, Manifest_ContainsCorrectMetadata)
 	reg.Initialize();
 
 	EditorActionDescriptor d = MakeDescriptor("editor.meta_check", "MetaOwner");
-	d.description    = "A rich description for AI tools.";
-	d.category       = "editor";
+	d.meta.description    = "A rich description for AI tools.";
+	d.meta.category       = "editor";
 	d.dispatchThread = DispatchThread::kMainThread;
 	reg.RegisterAction(d);
 
 	const EditorActionEntry* entry = reg.GetManifest().FindByName(StringCRC("editor.meta_check"));
 	ASSERT_NE(entry, nullptr);
-	EXPECT_STREQ(entry->description, "A rich description for AI tools.");
-	EXPECT_STREQ(entry->category, "editor");
-	EXPECT_STREQ(entry->owner, "MetaOwner");
+	EXPECT_STREQ(entry->meta.description, "A rich description for AI tools.");
+	EXPECT_STREQ(entry->meta.category, "editor");
+	EXPECT_STREQ(entry->meta.owner, "MetaOwner");
 	EXPECT_EQ(entry->dispatchThread, DispatchThread::kMainThread);
+
+	reg.Shutdown();
+}
+
+// ---------------------------------------------------------------------------
+// Command effect tags + caller-thread rule
+// ---------------------------------------------------------------------------
+
+TEST(EditorActionRegistry, Descriptor_EffectDefaultsToUnspecified)
+{
+	EditorActionDescriptor d;
+	EXPECT_EQ(d.meta.effect, Dia::API::CommandEffect::kUnspecified);
+}
+
+TEST(EditorActionRegistry, CallerThread_Control_Rejected)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionDescriptor d = MakeDescriptor("editor.caller_control", "TestOwner", DispatchThread::kCallerThread);
+	d.meta.effect = Dia::API::CommandEffect::kControl;
+	EXPECT_FALSE(reg.RegisterAction(d));
+	EXPECT_EQ(reg.GetManifest().GetCount(), 0u);
+	EXPECT_EQ(reg.GetManifest().FindByName(StringCRC("editor.caller_control")), nullptr);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CallerThread_Destructive_Rejected)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionDescriptor d = MakeDescriptor("editor.caller_destructive", "TestOwner", DispatchThread::kCallerThread);
+	d.meta.effect = Dia::API::CommandEffect::kDestructive;
+	EXPECT_FALSE(reg.RegisterAction(d));
+	EXPECT_EQ(reg.GetManifest().GetCount(), 0u);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CallerThread_Unspecified_Rejected)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionDescriptor d = MakeDescriptor("editor.caller_unspecified", "TestOwner", DispatchThread::kCallerThread);
+	EXPECT_EQ(d.meta.effect, Dia::API::CommandEffect::kUnspecified);
+	EXPECT_FALSE(reg.RegisterAction(d));
+	EXPECT_EQ(reg.GetManifest().GetCount(), 0u);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CallerThread_Observe_Accepted)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionDescriptor d = MakeDescriptor("editor.caller_observe", "TestOwner", DispatchThread::kCallerThread);
+	d.meta.effect = Dia::API::CommandEffect::kObserve;
+	EXPECT_TRUE(reg.RegisterAction(d));
+	EXPECT_EQ(reg.GetManifest().GetCount(), 1u);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, MainThread_AnyEffect_Accepted)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	const Dia::API::CommandEffect effects[] = {
+		Dia::API::CommandEffect::kUnspecified, Dia::API::CommandEffect::kObserve,
+		Dia::API::CommandEffect::kControl,     Dia::API::CommandEffect::kDestructive };
+	const char* names[] = { "editor.main_u", "editor.main_o", "editor.main_c", "editor.main_d" };
+	for (int i = 0; i < 4; ++i)
+	{
+		EditorActionDescriptor d = MakeDescriptor(names[i]);
+		d.meta.effect = effects[i];
+		EXPECT_TRUE(reg.RegisterAction(d)) << names[i];
+	}
+	EXPECT_EQ(reg.GetManifest().GetCount(), 4u);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, Effect_VisibleOnManifestEntry)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionDescriptor d = MakeDescriptor("editor.effect_visible");
+	d.meta.effect = Dia::API::CommandEffect::kDestructive;
+	ASSERT_TRUE(reg.RegisterAction(d));
+
+	const EditorActionEntry* entry = reg.GetManifest().FindByName(StringCRC("editor.effect_visible"));
+	ASSERT_NE(entry, nullptr);
+	EXPECT_EQ(entry->meta.effect, Dia::API::CommandEffect::kDestructive);
+	EXPECT_EQ(entry->GetMeta().effect, Dia::API::CommandEffect::kDestructive);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, Params_CopiedIntoEntry_NotAliasedToCaller)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	{
+		EditorActionParam params[2];
+		params[0].name = "a"; params[0].type = "string"; params[0].required = true;
+		params[1].name = "b"; params[1].type = "int";    params[1].required = false;
+		EditorActionDescriptor d = MakeDescriptor("editor.with_params");
+		d.meta.params     = params;
+		d.meta.paramCount = 2;
+		ASSERT_TRUE(reg.RegisterAction(d));
+	}   // caller's array is gone
+
+	const EditorActionEntry* entry = reg.GetManifest().FindByName(StringCRC("editor.with_params"));
+	ASSERT_NE(entry, nullptr);
+	const CommandMeta m = entry->GetMeta();
+	ASSERT_EQ(m.paramCount, 2u);
+	EXPECT_STREQ(m.params[0].name, "a");
+	EXPECT_STREQ(m.params[1].name, "b");
+	EXPECT_EQ(m.params, &entry->params.params[0u]);
+
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, TooManyParams_Rejected)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	EditorActionParam params[EditorActionParamSchema::kMaxParams + 1];
+	for (auto& p : params) { p.name = "p"; p.type = "string"; }
+	EditorActionDescriptor d = MakeDescriptor("editor.too_many");
+	d.meta.params     = params;
+	d.meta.paramCount = EditorActionParamSchema::kMaxParams + 1;
+	EXPECT_FALSE(reg.RegisterAction(d));
+	EXPECT_EQ(reg.GetManifest().GetCount(), 0u);
 
 	reg.Shutdown();
 }

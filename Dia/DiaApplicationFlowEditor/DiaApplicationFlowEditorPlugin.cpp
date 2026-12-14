@@ -1082,13 +1082,15 @@ namespace Dia { namespace Editor {
 
         // Helper lambda to register a single action descriptor (no params)
         auto reg = [&](const char* name, const char* description, const char* category,
+                       Dia::API::CommandEffect effect,
                        Dia::Editor::ActionHandler handler)
         {
             Dia::Editor::EditorActionDescriptor d;
             d.name           = Dia::Core::StringCRC(name);
-            d.description    = description;
-            d.category       = category;
-            d.owner          = "DiaApplicationFlowEditorPlugin";
+            d.meta.description = description;
+            d.meta.category    = category;
+            d.meta.owner       = "DiaApplicationFlowEditorPlugin";
+            d.meta.effect      = effect;
             d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             d.handler        = std::move(handler);
             api->RegisterAction(d);
@@ -1096,18 +1098,20 @@ namespace Dia { namespace Editor {
 
         // Helper lambda to register an action descriptor with params
         auto regP = [&](const char* name, const char* description, const char* category,
+                        Dia::API::CommandEffect effect,
                         Dia::Editor::ActionHandler handler,
                         const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount)
         {
             Dia::Editor::EditorActionDescriptor d;
             d.name           = Dia::Core::StringCRC(name);
-            d.description    = description;
-            d.category       = category;
-            d.owner          = "DiaApplicationFlowEditorPlugin";
+            d.meta.description = description;
+            d.meta.category    = category;
+            d.meta.owner       = "DiaApplicationFlowEditorPlugin";
+            d.meta.effect      = effect;
             d.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             d.handler        = std::move(handler);
-            for (unsigned int i = 0; i < paramCount; ++i)
-                d.params.params.Add(paramArr[i]);
+            d.meta.params     = paramArr;
+            d.meta.paramCount = paramCount;
             api->RegisterAction(d);
         };
 
@@ -1115,18 +1119,21 @@ namespace Dia { namespace Editor {
         reg("manifest.getState",
             "Returns the full current manifest state: file path, dirty flag, and the complete manifest structure (stages, processingUnits, streams, initialStage, version). If no manifest is loaded but a pending path exists (set during project open), retries the load before responding. Use this to read the manifest after load or after applying commands.",
             "manifest",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestGetState(d); });
 
         // 2. history.getState
         reg("history.getState",
             "Returns the current command history state without modifying it. Use before calling history.undo or history.redo to check whether those operations are available.",
             "history",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryGetState(d); });
 
         // 3. types.get
         reg("types.get",
             "Returns the list of all known module types and processing unit types available to be added to the manifest. Each entry has a typeId and a description. Use typeId values with manifest.applyCommand AddModule and AddPU commands. Types are loaded from registeredtypes.diaschema at plugin load time.",
             "types",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleTypesGet(d); });
 
         // 4. manifest.load
@@ -1139,6 +1146,7 @@ namespace Dia { namespace Editor {
             regP("manifest.load",
                 "Loads a .diaapp manifest from disk into the editor. Parses the file, populates the in-memory manifest state, resets the command history, and starts the file watcher. Call this before any manifest.applyCommand or manifest.save calls. Returns ok=false with an error string if the file is missing, malformed, or fails schema validation.",
                 "manifest",
+                Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestLoad(d); },
                 params, 1);
         }
@@ -1147,6 +1155,7 @@ namespace Dia { namespace Editor {
         reg("manifest.save",
             "Saves the current in-memory manifest state to disk. Runs validation first — if there are any validation errors, the save is blocked and the errors are returned. Clears the dirty flag and resets the command history save point on success. No-op if no manifest is loaded.",
             "manifest",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestSave(d); });
 
         // 6. manifest.applyCommand
@@ -1159,6 +1168,7 @@ namespace Dia { namespace Editor {
             regP("manifest.applyCommand",
                 "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Use risk.check before risky commands when the editor is live-connected to a running game. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
                 "manifest",
+                Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestApplyCommand(d); },
                 params, 1);
         }
@@ -1167,18 +1177,21 @@ namespace Dia { namespace Editor {
         reg("validation.run",
             "Validates the loaded manifest against all structural rules — duplicate IDs, missing dependencies, unreachable stages, stream routing errors. Returns the full issue list with severity, target entity, human-readable message, and an optional suggestedCommand that can be passed directly to manifest.applyCommand to auto-fix the issue. Returns ok=false if no manifest is loaded.",
             "validation",
+            Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleValidationRun(d); });
 
         // 8. history.undo
         reg("history.undo",
             "Undoes the last manifest.applyCommand operation. Returns ok=false if there is nothing to undo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canUndo.",
             "history",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryUndo(d); });
 
         // 9. history.redo
         reg("history.redo",
             "Redoes the last undone manifest.applyCommand operation. Returns ok=false if there is nothing to redo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canRedo.",
             "history",
+            Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryRedo(d); });
 
         // 10. risk.check
@@ -1191,6 +1204,7 @@ namespace Dia { namespace Editor {
             regP("risk.check",
                 "Checks whether a given commandType is considered risky when the editor is live-connected to a running game instance. Returns hasRisk=false if not live-connected or if the command is safe. Returns hasRisk=true with a human-readable description of the risk if the command could destabilise the running process. Call this before manifest.applyCommand for any structural change (RemovePU, RemoveModule, SetStreamCapacity, SetStreamMaxReaders, SetPUFrequency, RemoveStage) when automation is driving a live session.",
                 "risk",
+                Dia::API::CommandEffect::kObserve,
                 [this](const Json::Value& d) -> Json::Value { return HandleRiskCheck(d); },
                 params, 1);
         }

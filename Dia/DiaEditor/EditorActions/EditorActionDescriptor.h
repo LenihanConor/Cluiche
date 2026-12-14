@@ -1,5 +1,6 @@
 #pragma once
 
+#include <DiaAPI/CommandRegistry/CommandMeta.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
@@ -29,14 +30,18 @@ namespace Dia
 		// Handler signature: receives JSON params, returns JSON result
 		using ActionHandler = std::function<Json::Value(const Json::Value& params)>;
 
-		// Full descriptor for one registered action
+		// Shared command metadata (description/category/owner/params/effect)
+		using CommandMeta   = Dia::API::CommandMeta;
+		using CommandEffect = Dia::API::CommandEffect;
+
+		// Full descriptor for one registered action.
+		// meta.params / meta.paramCount point at a caller-owned array that only has to live for the
+		// RegisterAction call (the registry copies it). At most EditorActionParamSchema::kMaxParams.
+		// kCallerThread actions must set meta.effect = kObserve (enforced by RegisterAction).
 		struct EditorActionDescriptor
 		{
 			Dia::Core::StringCRC    name;                           // e.g. StringCRC("project.open_path")
-			const char*             description = nullptr;          // human + AI readable (rich, ~2-4 sentences)
-			const char*             category    = nullptr;          // e.g. "project", "plugin"
-			const char*             owner       = nullptr;          // e.g. "AppEditorController"
-			EditorActionParamSchema params;
+			CommandMeta             meta;
 			DispatchThread          dispatchThread = DispatchThread::kMainThread;
 			ActionHandler           handler;
 		};

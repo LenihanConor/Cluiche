@@ -117,18 +117,18 @@ void DiaPythonConsolePlugin::OnPluginLoad()
 
             Dia::Editor::EditorActionDescriptor executeAction;
             executeAction.name           = Dia::Core::StringCRC("python_console.execute");
-            executeAction.description    = "Execute a Python code string in the editor's embedded interpreter. Required param: code (string). Returns { stdout, stderr, returnValue }. Runs on main thread.";
-            executeAction.category       = "python_console";
-            executeAction.owner          = "DiaPythonConsolePlugin";
+            executeAction.meta.description    = "Execute a Python code string in the editor's embedded interpreter. Required param: code (string). Returns { stdout, stderr, returnValue }. Runs on main thread.";
+            executeAction.meta.category       = "python_console";
+            executeAction.meta.owner          = "DiaPythonConsolePlugin";
             executeAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             executeAction.handler        = HandleExecute;
             api->RegisterAction(executeAction);
 
             Dia::Editor::EditorActionDescriptor runFileAction;
             runFileAction.name           = Dia::Core::StringCRC("python_console.run_file");
-            runFileAction.description    = "Execute a Python script file. Required param: path (string, absolute). Returns { stdout, stderr, exitCode }. Runs on main thread.";
-            runFileAction.category       = "python_console";
-            runFileAction.owner          = "DiaPythonConsolePlugin";
+            runFileAction.meta.description    = "Execute a Python script file. Required param: path (string, absolute). Returns { stdout, stderr, exitCode }. Runs on main thread.";
+            runFileAction.meta.category       = "python_console";
+            runFileAction.meta.owner          = "DiaPythonConsolePlugin";
             runFileAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             runFileAction.handler        = HandleRunFile;
             api->RegisterAction(runFileAction);

@@ -38,7 +38,7 @@ namespace Dia
 			while (i < mEntries.Size())
 			{
 				const EditorActionEntry& entry = mEntries[i];
-				if (entry.owner != nullptr && Dia::Core::StringCRC(entry.owner) == owner)
+				if (entry.meta.owner != nullptr && Dia::Core::StringCRC(entry.meta.owner) == owner)
 				{
 					mEntries.RemoveAt(i);
 					// Do not advance i — the next element shifted into position i

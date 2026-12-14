@@ -51,27 +51,30 @@ namespace Dia
 			{
 				EditorActionDescriptor openPath;
 				openPath.name           = kReqOpenPath;
-				openPath.description    = "Open a .diagame project by absolute file path. Loads the project into the editor context and fires a project_changed push. Required param: path (string). Returns { ok: bool, path: string } or { ok: false, error: string }.";
-				openPath.category       = "project";
-				openPath.owner          = "ProjectContextController";
+				openPath.meta.description    = "Open a .diagame project by absolute file path. Loads the project into the editor context and fires a project_changed push. Required param: path (string). Returns { ok: bool, path: string } or { ok: false, error: string }.";
+				openPath.meta.category       = "project";
+				openPath.meta.owner          = "ProjectContextController";
+				openPath.meta.effect          = Dia::API::CommandEffect::kControl;
 				openPath.dispatchThread = DispatchThread::kMainThread;
 				openPath.handler        = [this](const Json::Value& d) { return HandleOpenPath(d); };
 				mApi->RegisterAction(openPath);
 
 				EditorActionDescriptor close;
 				close.name           = kReqClose;
-				close.description    = "Close the currently open .diagame project. Clears the editor context and fires a project_changed push. No params required. Returns { ok: true }.";
-				close.category       = "project";
-				close.owner          = "ProjectContextController";
+				close.meta.description    = "Close the currently open .diagame project. Clears the editor context and fires a project_changed push. No params required. Returns { ok: true }.";
+				close.meta.category       = "project";
+				close.meta.owner          = "ProjectContextController";
+				close.meta.effect          = Dia::API::CommandEffect::kControl;
 				close.dispatchThread = DispatchThread::kMainThread;
 				close.handler        = [this](const Json::Value& d) { return HandleClose(d); };
 				mApi->RegisterAction(close);
 
 				EditorActionDescriptor getState;
 				getState.name           = kReqGetState;
-				getState.description    = "Return the current project state as a JSON object with fields: name (string), diagamePath (string), source ('live'|'manual'). All fields are empty strings when no project is open.";
-				getState.category       = "project";
-				getState.owner          = "ProjectContextController";
+				getState.meta.description    = "Return the current project state as a JSON object with fields: name (string), diagamePath (string), source ('live'|'manual'). All fields are empty strings when no project is open.";
+				getState.meta.category       = "project";
+				getState.meta.owner          = "ProjectContextController";
+				getState.meta.effect          = Dia::API::CommandEffect::kObserve;
 				getState.dispatchThread = DispatchThread::kMainThread;
 				getState.handler        = [this](const Json::Value& d) { return HandleGetState(d); };
 				mApi->RegisterAction(getState);

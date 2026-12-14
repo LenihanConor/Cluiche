@@ -157,7 +157,7 @@ namespace Dia
 				if (entry.name.AsChar() == nullptr)
 					continue;
 
-				Dia::Python::Module* sub = findOrAddCategory(entry.category);
+				Dia::Python::Module* sub = findOrAddCategory(entry.meta.category);
 				if (sub == nullptr)
 					continue;
 
@@ -176,7 +176,7 @@ namespace Dia
 				safeFnName[fi] = '\0';
 
 				Dia::Python::PythonCallback cb = MakeActionCallback(entry.name, registry, queue);
-				Dia::Python::AddFunction(sub, safeFnName, cb, entry.description);
+				Dia::Python::AddFunction(sub, safeFnName, cb, entry.meta.description);
 
 				// Track per-category count
 				for (unsigned int c = 0; c < categories.Size(); ++c)
@@ -245,7 +245,7 @@ namespace Dia
 			for (unsigned int i = 0; i < count; ++i)
 			{
 				const EditorActionEntry& e = manifest.GetAt(i);
-				const char* cat = (e.category != nullptr && e.category[0] != '\0') ? e.category : "misc";
+				const char* cat = (e.meta.category != nullptr && e.meta.category[0] != '\0') ? e.meta.category : "misc";
 				if (!hasCategory(cat) && !cats.IsFull())
 				{
 					CatEntry ce; ce.name = cat;
@@ -264,7 +264,7 @@ namespace Dia
 				for (unsigned int i = 0; i < count; ++i)
 				{
 					const EditorActionEntry& e = manifest.GetAt(i);
-					const char* eCat = (e.category != nullptr && e.category[0] != '\0') ? e.category : "misc";
+					const char* eCat = (e.meta.category != nullptr && e.meta.category[0] != '\0') ? e.meta.category : "misc";
 					if (strcmp(eCat, cat) != 0)
 						continue;
 
@@ -310,7 +310,7 @@ namespace Dia
 
 					fprintf(f, "def %s(%s) -> str:\n", fnName, paramSig);
 					fprintf(f, "    \"\"\"%s\n\n",
-						(e.description != nullptr) ? e.description : "");
+						(e.meta.description != nullptr) ? e.meta.description : "");
 					if (paramDoc[0] != '\0')
 						fprintf(f, "    Args:%s\n\n", paramDoc);
 					fprintf(f, "    Returns:\n");

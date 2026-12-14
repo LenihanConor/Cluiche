@@ -1883,22 +1883,24 @@ namespace Dia
 				// Helper: register one action, delegate to existing WebUIBridge handler
 				auto reg = [&](const char* name, const char* description,
 				               Dia::Editor::DispatchThread dispatch,
+				               Dia::API::CommandEffect effect,
 				               Dia::Editor::EditorActionParam* paramsArr = nullptr,
 				               unsigned int paramCount = 0)
 				{
 					Dia::Core::StringCRC handlerKey(name);
 					Dia::Editor::EditorActionDescriptor d;
 					d.name           = handlerKey;
-					d.description    = description;
-					d.category       = "asset_catalogue";
-					d.owner          = "DiaAssetCatalogueEditorPlugin";
-					d.dispatchThread = dispatch;
+					d.meta.description = description;
+					d.meta.category    = "asset_catalogue";
+					d.meta.owner       = "DiaAssetCatalogueEditorPlugin";
+					d.meta.effect      = effect;
+					d.dispatchThread   = dispatch;
 					d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
 						if (!GetBridge()) { Json::Value e; e["success"]=false; e["error"]="bridge not available"; return e; }
 						return GetBridge()->InvokeRequestHandler(handlerKey, data);
 					};
-					for (unsigned int i = 0; i < paramCount; ++i)
-						d.params.params.Add(paramsArr[i]);
+					d.meta.params     = paramsArr;
+					d.meta.paramCount = paramCount;
 					api->RegisterAction(d);
 				};
 
@@ -1911,12 +1913,12 @@ namespace Dia
 				    "and the complete list of records. Use this to snapshot the catalogue before making "
 				    "bulk changes, or to verify the effect of a previous mutation. Returns an empty records "
 				    "array if no manifest is loaded.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				reg("asset_catalogue.get_manifest_dir",
 				    "Returns the directory that contains the currently loaded manifest file. Use this as "
 				    "the base when constructing relative asset source paths.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				{
 					Dia::Editor::EditorActionParam p;
@@ -1926,7 +1928,7 @@ namespace Dia
 					    "Opens a file-picker dialog and returns the selected file path both as an absolute "
 					    "path and as a path relative to the manifest directory. Use when the user needs to "
 					    "point a record at a source file on disk.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				{
@@ -1936,7 +1938,7 @@ namespace Dia
 					reg("asset_catalogue.get_record",
 					    "Returns the full record descriptor for a single asset by ID. Includes type, source "
 					    "path, status, scope, stage, tags, content_hash, and relationship metadata.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				{
@@ -1946,7 +1948,7 @@ namespace Dia
 					reg("asset_catalogue.get_forward_refs",
 					    "Returns all outbound relationship edges from the given asset — every (rel, target) "
 					    "pair where this asset is the source. Use to find what an asset depends on.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				{
@@ -1956,7 +1958,7 @@ namespace Dia
 					reg("asset_catalogue.get_reverse_refs",
 					    "Returns all inbound relationship edges to the given asset — every (rel, source) pair "
 					    "where this asset is the target. Use to find what depends on an asset before deleting it.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				{
@@ -1967,19 +1969,19 @@ namespace Dia
 					    "Walks the directory tree from root_path and returns every file with a suggested "
 					    "asset type and ID derived from its path. Use as the first step of a bulk-import "
 					    "workflow before calling bulk_create_records.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				reg("asset_catalogue.dry_run_rules",
 				    "Evaluates all loaded rules against the current catalogue and returns the proposed "
 				    "changes without applying them. Use to preview the effect of apply_rules before "
 				    "committing. The truncated flag is true if the result set was capped.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				reg("asset_catalogue.get_rules",
 				    "Returns the list of currently loaded auto-categorisation rules: name, match criteria, "
 				    "and action for each rule.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				{
 					Dia::Editor::EditorActionParam params[3];
@@ -1989,19 +1991,19 @@ namespace Dia
 					reg("asset_catalogue.query_asset_ids",
 					    "Returns a filtered list of asset IDs. Supports optional prefix match, type filter, "
 					    "and result limit. Use for autocomplete or picking an asset ID without fetching full records.",
-					    DT::kCallerThread, params, 3);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, params, 3);
 				}
 
 				reg("asset_catalogue.get_asset_types",
 				    "Returns all registered asset type definitions: their typeId and display name. Use "
 				    "to populate type pickers or to validate a typeId before calling create_record.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				reg("asset_catalogue.validate",
 				    "Validates the current catalogue: checks for missing source files, broken "
 				    "relationships, duplicate IDs, and unknown types. Returns a list of errors and "
 				    "warnings. An empty errors array means the catalogue is clean.",
-				    DT::kCallerThread);
+				    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
 
 				{
 					Dia::Editor::EditorActionParam p;
@@ -2010,7 +2012,7 @@ namespace Dia
 					reg("asset_catalogue.query_by_type",
 					    "Returns all records whose type matches the given typeId. Use to enumerate all scenes, "
 					    "all entity templates, etc.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				{
@@ -2019,19 +2021,20 @@ namespace Dia
 					p.description="Tag string to filter by.";
 					reg("asset_catalogue.query_by_tag",
 					    "Returns all records that carry the given tag string.",
-					    DT::kCallerThread, &p, 1);
+					    DT::kCallerThread, Dia::API::CommandEffect::kObserve, &p, 1);
 				}
 
 				// get_available — NEW action (not a WebUIBridge handler)
 				{
 					Dia::Editor::EditorActionDescriptor d;
 					d.name           = Dia::Core::StringCRC("asset_catalogue.get_available");
-					d.description    = "Returns whether the Asset Catalogue plugin is currently loaded and ready. Call this "
+					d.meta.description = "Returns whether the Asset Catalogue plugin is currently loaded and ready. Call this "
 					                   "before any asset_catalogue.* action to confirm the plugin is active. If not loaded, "
 					                   "use plugin_browser.load to activate it first.";
-					d.category       = "asset_catalogue";
-					d.owner          = "DiaAssetCatalogueEditorPlugin";
-					d.dispatchThread = DT::kCallerThread;
+					d.meta.category    = "asset_catalogue";
+					d.meta.owner       = "DiaAssetCatalogueEditorPlugin";
+					d.meta.effect      = Dia::API::CommandEffect::kObserve;
+					d.dispatchThread   = DT::kCallerThread;
 					d.handler        = [](const Json::Value& /*data*/) -> Json::Value {
 						Json::Value r;
 						r["loaded"] = true;  // if this handler runs, the plugin is loaded by definition
@@ -2050,14 +2053,14 @@ namespace Dia
 					    "Loads an asset catalogue manifest from the given file path. Replaces the current "
 					    "manifest in memory; any unsaved changes are discarded. The path must be an absolute "
 					    "path to a valid .diacatalogue file.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				reg("asset_catalogue.browse_open",
 				    "Opens a file-picker dialog for the user to select an asset catalogue manifest. "
 				    "Equivalent to File > Open in the catalogue UI. Requires an active window; do not "
 				    "call from headless scripts.",
-				    DT::kMainThread);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl);
 
 				{
 					Dia::Editor::EditorActionParam p;
@@ -2067,14 +2070,14 @@ namespace Dia
 					    "Saves the current in-memory catalogue to disk. If path is provided it saves to that "
 					    "location (Save As); otherwise saves to the currently loaded path. Returns an error "
 					    "if no path is known and none is provided.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				reg("asset_catalogue.new_manifest",
 				    "Clears the in-memory catalogue and creates a fresh empty manifest. Any unsaved "
 				    "changes to the previous manifest are discarded. Call save_manifest with a new path "
 				    "afterwards to persist.",
-				    DT::kMainThread);
+				    DT::kMainThread, Dia::API::CommandEffect::kDestructive);
 
 				{
 					Dia::Editor::EditorActionParam params[3];
@@ -2084,7 +2087,7 @@ namespace Dia
 					reg("asset_catalogue.add_relationship",
 					    "Adds a directed relationship edge between two asset records. Runs AddRelationshipCommand "
 					    "and auto-saves. The rel parameter names the relationship kind (e.g. 'uses', 'spawns').",
-					    DT::kMainThread, params, 3);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 				}
 
 				{
@@ -2094,13 +2097,13 @@ namespace Dia
 					params[2].name="to";   params[2].type="string"; params[2].required=true; params[2].description="Target asset ID.";
 					reg("asset_catalogue.remove_relationship",
 					    "Removes an existing directed relationship edge. Runs RemoveRelationshipCommand and auto-saves.",
-					    DT::kMainThread, params, 3);
+					    DT::kMainThread, Dia::API::CommandEffect::kDestructive, params, 3);
 				}
 
 				reg("asset_catalogue.browse_rules",
 				    "Opens a file-picker dialog for the user to select a rules file, then loads it. "
 				    "Requires an active window; do not call from headless scripts.",
-				    DT::kMainThread);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl);
 
 				{
 					Dia::Editor::EditorActionParam p;
@@ -2109,7 +2112,7 @@ namespace Dia
 					reg("asset_catalogue.load_rules",
 					    "Loads an auto-categorisation rules file from the given path into the rules engine. "
 					    "The rules are used by apply_rules to fill in type, status, and tag fields automatically.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				{
@@ -2120,7 +2123,7 @@ namespace Dia
 					    "Applies all loaded rules to the catalogue. Records matching a rule's criteria have "
 					    "their type, status, or tags updated automatically. Runs ApplyRulesCommand and "
 					    "auto-saves. Excluded IDs are skipped.",
-					    DT::kMainThread, params, 2);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 				}
 
 				{
@@ -2130,7 +2133,7 @@ namespace Dia
 					reg("asset_catalogue.register_type_editor",
 					    "Registers a mapping from an asset type to the editor plugin that handles it. Called "
 					    "by domain plugins at load time so that open_in_editor knows which plugin to activate.",
-					    DT::kMainThread, params, 2);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 2);
 				}
 
 				{
@@ -2141,7 +2144,7 @@ namespace Dia
 					reg("asset_catalogue.create_scene",
 					    "Creates a new scene asset record and stub .diascene file, then loads DiaSceneEditor "
 					    "to open it. Shorthand for create_asset with type='scene' plus a navigation step.",
-					    DT::kMainThread, params, 3);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 3);
 				}
 
 				{
@@ -2153,7 +2156,7 @@ namespace Dia
 					reg("asset_catalogue.create_asset",
 					    "Creates a new asset record and writes the blank source file in one step. Runs "
 					    "CreateRecordCommand and auto-saves.",
-					    DT::kMainThread, params, 4);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 4);
 				}
 
 				{
@@ -2164,7 +2167,7 @@ namespace Dia
 					    "Opens the given asset in its registered editor plugin — loads the plugin if not "
 					    "already loaded, then navigates to the asset. Requires register_type_editor to have "
 					    "been called for the asset's type.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				{
@@ -2174,7 +2177,7 @@ namespace Dia
 					reg("asset_catalogue.open_in_file",
 					    "Opens the asset's source file in the default OS application. Use to hand off to an "
 					    "external editor. Requires an active desktop session.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				{
@@ -2189,7 +2192,7 @@ namespace Dia
 					    "Creates a new asset record in the catalogue without writing a source file. For types "
 					    "that have an associated blank file a stub file is also written to source_path. Runs "
 					    "CreateRecordCommand and auto-saves.",
-					    DT::kMainThread, params, 6);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 6);
 				}
 
 				{
@@ -2203,7 +2206,7 @@ namespace Dia
 					reg("asset_catalogue.update_record",
 					    "Updates an existing asset record's fields. Recomputes content_hash if source_path "
 					    "changes. Runs UpdateRecordCommand and auto-saves.",
-					    DT::kMainThread, params, 6);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, params, 6);
 				}
 
 				{
@@ -2213,7 +2216,7 @@ namespace Dia
 					reg("asset_catalogue.delete_record",
 					    "Deletes an existing asset record from the catalogue. Runs DeleteRecordCommand and "
 					    "auto-saves. Does not delete the source file on disk.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kDestructive, &p, 1);
 				}
 
 				{
@@ -2223,14 +2226,14 @@ namespace Dia
 					reg("asset_catalogue.bulk_create_records",
 					    "Creates multiple asset records in a single atomic command. Wraps N CreateRecordCommand "
 					    "calls in a CompoundCommand so the entire batch is undone together. Auto-saves when done.",
-					    DT::kMainThread, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
 				}
 
 				reg("asset_catalogue.infer_relationships",
 				    "Scans all .diascene files in the project, detects entity-template references, and "
 				    "inserts the corresponding relationship edges into the catalogue. Idempotent — skips "
 				    "edges that already exist. Auto-saves when done.",
-				    DT::kMainThread);
+				    DT::kMainThread, Dia::API::CommandEffect::kControl);
 
 				DIA_LOG_INFO("Editor", "DiaAssetCatalogueEditorPlugin: Dual-registered 34 asset_catalogue.* actions");
 			}

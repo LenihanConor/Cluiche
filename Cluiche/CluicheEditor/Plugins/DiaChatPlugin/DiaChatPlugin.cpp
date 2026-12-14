@@ -375,8 +375,8 @@ namespace CluicheEditor
 
 					Json::Value action(Json::objectValue);
 					action["name"]        = e.name.AsChar();
-					action["description"] = e.description ? e.description : "";
-					action["category"]    = e.category    ? e.category    : "";
+					action["description"] = e.meta.description ? e.meta.description : "";
+					action["category"]    = e.meta.category    ? e.meta.category    : "";
 
 					Json::Value params(Json::arrayValue);
 					for (unsigned int p = 0; p < e.params.params.Size(); ++p)
