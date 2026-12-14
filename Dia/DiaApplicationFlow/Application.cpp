@@ -1038,7 +1038,7 @@ namespace Dia { namespace ApplicationFlow {
                 // Deliver per-module config from the manifest.  Runs once,
                 // before BeginStart, on the main thread.
                 DIA_LOG_DEBUG("module", "module.configure module_id=%s", modDecl.instanceId.AsChar());
-                rawModule->OnConfigure(modDecl.configJson.AsCStr());
+                rawModule->OnConfigure(modDecl.configJson.c_str());
 
                 Dia::Core::UniquePtr<Module> modulePtr(rawModule);
                 pu->AddModule(std::move(modulePtr),

@@ -1,3 +1,5 @@
+// The hex world view is DIA_DEBUG only.
+#ifdef DIA_DEBUG
 // Roadmap W1 part 1 (plan row 27a): weather offers its ten layers to the shared Draoi view, and the CoW config
 // (Global/Weather/weather_view.json) picks which of them appear. Spec ACs 27 (config picks) and 28 (not ready).
 #include <gtest/gtest.h>
@@ -339,3 +341,5 @@ TEST(WeatherViewConfig, ActiveWeatherLayerFallsBackToTheDefaultOnceWhenWeatherSt
     r.Frame();
     EXPECT_EQ(1u, r.view->FallbackCount());
 }
+
+#endif // DIA_DEBUG

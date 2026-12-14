@@ -4,6 +4,7 @@
 // SimPU only: every call must come from the thread that owns the viewer.
 // Spec: docs/specs/applications/cow/systems/worldgeneration/worldgen-view.plan.md (tasks 7, 8)
 #pragma once
+#ifdef DIA_DEBUG
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DraoiHexWorld/Sites.h>
@@ -73,3 +74,5 @@ public:
 };
 
 } // namespace CoW
+
+#endif // DIA_DEBUG

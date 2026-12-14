@@ -1,3 +1,5 @@
+// The hex world view is DIA_DEBUG only.
+#ifdef DIA_DEBUG
 // Roadmap W1 part 3 (plan row 27c, AC 30): weather's per-cell detail rows appear in the selection block of the shared
 // Draoi HexWorldView (HexWorld Viewer), not in the Weather card. The provider is handed to the view through
 // WeatherCellDetails::AddTo.
@@ -255,3 +257,5 @@ TEST(WeatherDetailsInView, TheWeatherCardCarriesNoDetailRows)
         EXPECT_EQ(std::string::npos, text.find(absent)) << absent;
     }
 }
+
+#endif // DIA_DEBUG

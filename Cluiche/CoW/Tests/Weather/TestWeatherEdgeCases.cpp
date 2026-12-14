@@ -579,7 +579,13 @@ TEST_F(EdgeTest, NanBaselineIsReplacedByTheMidpointLoggedOncePerBiomeAndDegraded
     SpinUp(1);
     Step(0);
     EXPECT_EQ(1u, published);
-    EXPECT_EQ(WT::TestRegistry().Count(), Log().Count(LogLevel::kError, "baseline for biome"));
+    // Logged once per biome and per season sampled: the season blend samples the current and the next season, so one
+    // pass logs a whole multiple of the biome count (one season = 1x, two = 2x).
+    const uint32_t biomes = WT::TestRegistry().Count();
+    const uint32_t logged = Log().Count(LogLevel::kError, "baseline for biome");
+    EXPECT_GT(logged, 0u);
+    EXPECT_EQ(0u, logged % biomes);
+    EXPECT_LE(logged, 2u * biomes);
     EXPECT_TRUE(Health(HealthStatus::kDegraded));
     EXPECT_EQ(Dia::Core::StringCRC(CoW::Weather::kCauseBaselineClamped), stage.GetHealth().reason);
     EXPECT_TRUE(stage.IsReady());
@@ -591,7 +597,7 @@ TEST_F(EdgeTest, NanBaselineIsReplacedByTheMidpointLoggedOncePerBiomeAndDegraded
     EXPECT_TRUE(SameAs(ref));
 
     Step(7);   // same season: logged once per biome and season, not again
-    EXPECT_EQ(WT::TestRegistry().Count(), Log().Count(LogLevel::kError, "baseline for biome"));
+    EXPECT_EQ(logged, Log().Count(LogLevel::kError, "baseline for biome"));
 }
 
 TEST_F(EdgeTest, InfiniteBaselineValuesClampToTheRangeEnds)

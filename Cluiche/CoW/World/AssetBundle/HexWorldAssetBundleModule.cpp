@@ -72,6 +72,8 @@ HexWorldAssetBundleModule::~HexWorldAssetBundleModule()
     mTestWorldHost.reset();
     mTestWorldBaker.reset();
     mCommands.reset();   // unregisters before the managers it points at go
+    // A module destroyed without a clean stop must not leave its reporter in the global registry (a later Snapshot would read freed memory).
+    if (mHealth) { Dia::Observation::Health::HealthRegistry::Instance().Unregister(mHealth.get()); }
 }
 
 void HexWorldAssetBundleModule::OnConfigure(const char* configJson)

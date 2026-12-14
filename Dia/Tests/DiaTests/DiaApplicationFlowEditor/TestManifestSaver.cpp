@@ -307,8 +307,8 @@ TEST(ManifestSaver, RoundTrip_PreservesRequiresTickAfterAndModuleConfig)
     EXPECT_EQ(pu.modules[0].requiresTickAfter.Size(), 0u);
     ASSERT_EQ(pu.modules[1].requiresTickAfter.Size(), 1u);
     EXPECT_EQ(pu.modules[1].requiresTickAfter[0], StringCRC("Clock"));
-    EXPECT_NE(std::strstr(pu.modules[1].configJson.AsCStr(), "worker_cap"), nullptr) << pu.modules[1].configJson.AsCStr();
-    EXPECT_NE(std::strstr(pu.modules[1].configJson.AsCStr(), "ranges_per_worker"), nullptr) << pu.modules[1].configJson.AsCStr();
+    EXPECT_NE(std::strstr(pu.modules[1].configJson.c_str(), "worker_cap"), nullptr) << pu.modules[1].configJson.c_str();
+    EXPECT_NE(std::strstr(pu.modules[1].configJson.c_str(), "ranges_per_worker"), nullptr) << pu.modules[1].configJson.c_str();
 
     delete state;
     delete reloaded;

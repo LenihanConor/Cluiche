@@ -1,3 +1,5 @@
+// The hex world view is DIA_DEBUG only.
+#ifdef DIA_DEBUG
 // Spec: docs/specs/features/draoi/extract-hexworld-view.md (AC 1, 5, 10, 11, 14; task 4)
 // HexWorldView over fakes: a fake sim (FakeHexWorldFieldOffer), in-process CellLayerRegistry + CellFieldRegistry,
 // FakeMirrorRegistrar, FakeDebugDraw and port lambdas. No game code, no modules.
@@ -1668,3 +1670,5 @@ TEST(HexWorldViewEdge, BuildBeforeTheSimHasAWorldHoldsAPlaceholderGridThenAdopts
     EXPECT_EQ(r.view->Grid().Dimensions().height, 6);
     EXPECT_STREQ(r.view->ActiveLayer(), "fake.height");
 }
+
+#endif // DIA_DEBUG

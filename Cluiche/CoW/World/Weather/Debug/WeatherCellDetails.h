@@ -83,7 +83,9 @@ public:
     // named kViewProviderName: the view already registers a provider named after the offering system ("Weather"), so the
     // two must differ. False (nothing changed) when the view rejects it. This object must outlive the view's Teardown.
     static constexpr const char* kViewProviderName = "Weather detail";
-    bool AddTo(Draoi::HexWorld::HexWorldView& view);
+#ifdef DIA_DEBUG
+    bool AddTo(Draoi::HexWorld::HexWorldView& view);   // the view is DIA_DEBUG only
+#endif
     bool IsViewHosted() const { return mViewHosted; }
 
     // The provider callback (CellDetailProviderFn). No rows for a cell past the cell count or before a sim is readable;

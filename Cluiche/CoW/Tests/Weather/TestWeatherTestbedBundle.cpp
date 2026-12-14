@@ -253,6 +253,7 @@ TEST(WeatherTestbedLaunch, NoLoaderLeavesStartHarmless)
     EXPECT_TRUE(m.GetBundleStatus().bundleId.empty());
 }
 
+#ifdef DIA_DEBUG   // WeatherDebugDomain exists only in DIA_DEBUG builds
 TEST(WeatherTestbedLaunch, CardStatsCarryTheLaunchBundleReadOnly)
 {
     CoW::WeatherDebug::WeatherDebugStats stats;
@@ -264,3 +265,4 @@ TEST(WeatherTestbedLaunch, CardStatsCarryTheLaunchBundleReadOnly)
     domain.GetJSONState(out);
     EXPECT_EQ(out["stats"]["worldBundle"].asString(), "dry_interior");
 }
+#endif // DIA_DEBUG

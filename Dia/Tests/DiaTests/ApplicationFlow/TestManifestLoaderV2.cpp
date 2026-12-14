@@ -93,6 +93,23 @@ TEST(ManifestLoaderV2, LoadWithModuleDeclarations)
     EXPECT_FLOAT_EQ(mod.stopTimeoutMs, 2000.0f);
 }
 
+// Regression: module config used to be truncated silently at 255 chars (String256).
+TEST(ManifestLoaderV2, ModuleConfigOver255CharsIsKeptWhole)
+{
+    const std::string filler(400, 'x');
+    const std::string json = std::string(R"({
+  "version": 3, "initial_stage": "Boot",
+  "stages": [ { "name": "Boot", "transitions": [], "auto_advance": false } ],
+  "processing_units": [{ "instance_id": "MainPU", "frequency_hz": 60.0, "dedicated_thread": false,
+    "modules": [{ "instance_id": "M", "type_id": "T", "stages": ["Boot"], "config": { "a": ")") + filler + R"(", "tail": 7 } }] }]})";
+
+    ApplicationManifestV3 manifest;
+    ASSERT_EQ(ApplicationManifestLoaderV2::LoadFromString(json.c_str(), manifest), LoadResult::kSuccess);
+    const std::string& cfg = manifest.processingUnits[0].modules[0].configJson;
+    EXPECT_GT(cfg.size(), 400u);
+    EXPECT_NE(cfg.find("\"tail\":7"), std::string::npos) << cfg;
+}
+
 // Regression: the CluicheTest debug-panel module declares 9 channels; capacity 8 asserted at launch.
 TEST(ManifestLoaderV2, ModuleWithNineChannelsParsed)
 {

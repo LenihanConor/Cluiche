@@ -1894,9 +1894,6 @@ TEST(WorldHandoff, MalformedConfigJsonIsNotAHandoffFailure)
 	EXPECT_NE(gWg->GetCurrentWorld(), nullptr) << "defaults apply";
 }
 
-#else
-TEST(WorldGenCommands, RequiresDebugBuild) { GTEST_SKIP() << "sim-hosted commands exist only in DIA_DEBUG builds"; }
-#endif
 
 // ---- cow.worldgen.validate {file}: the optional file argument through the registered command ---------------------------
 
@@ -1932,3 +1929,5 @@ TEST(WorldGenValidateFileCommand, FileArgumentValidatesTheFileThroughTheHostAndT
 	ASSERT_TRUE(noArg["success"].asBool()) << noArg.toStyledString();
 	EXPECT_FALSE(noArg.isMember("file"));
 }
+
+#endif

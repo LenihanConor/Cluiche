@@ -224,11 +224,7 @@ namespace Dia { namespace ApplicationFlow { namespace Editor {
                             if (!configStr.empty() && configStr.back() == '\n')
                                 configStr.pop_back();
 
-                            static const unsigned int kMaxConfigLen = 255u;
-                            if (configStr.size() > kMaxConfigLen)
-                                configStr.resize(kMaxConfigLen);
-
-                            mod.configJson = configStr.c_str();
+                            mod.configJson = configStr;
                         }
 
                         pu.modules.Add(mod);

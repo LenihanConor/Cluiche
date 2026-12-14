@@ -33,6 +33,9 @@
 // Spec: docs/specs/features/draoi/extract-hexworld-view.md
 #pragma once
 
+// The view hosts CellLayerViewerDomain, which is DIA_DEBUG only, so the whole view is a debug facility.
+#ifdef DIA_DEBUG
+
 #include <DraoiHexWorld/IHexWorldFieldOffer.h>
 #include <DraoiHexWorld/IHexWorldOverlay.h>
 #include <DraoiHexWorld/SharedWorldHexGrid.h>
@@ -397,3 +400,5 @@ private:
 
 } // namespace HexWorld
 } // namespace Draoi
+
+#endif // DIA_DEBUG

@@ -89,14 +89,14 @@ static void SerializeModuleDeclaration(const ModuleDeclaration& module, Json::Va
     }
 
     // The loaders read the module config under "config" as an object (the editor stores it as JSON text).
-    if (module.configJson.Length() > 0)
+    if (!module.configJson.empty())
     {
         Json::Value config;
         Json::Reader reader;
-        if (reader.parse(module.configJson.AsCStr(), config))
+        if (reader.parse(module.configJson.c_str(), config))
             outJson["config"] = config;
         else
-            outJson["config"] = module.configJson.AsCStr();   // not valid JSON: keep the text rather than lose it
+            outJson["config"] = module.configJson.c_str();   // not valid JSON: keep the text rather than lose it
     }
 }
 

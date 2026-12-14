@@ -1,3 +1,5 @@
+#ifdef DIA_DEBUG
+
 #include <DraoiHexWorldView/HexWorldView.h>
 
 #include <DiaCore/Core/Assert.h>
@@ -1047,3 +1049,5 @@ void HexWorldView::PublishMetrics()
 
 } // namespace HexWorld
 } // namespace Draoi
+
+#endif // DIA_DEBUG

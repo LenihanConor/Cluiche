@@ -2,7 +2,9 @@
 
 #include <DiaObservation/Log/DiaLog.h>
 #include <Shared/WorldSimNames.h>
+#ifdef DIA_DEBUG
 #include <DraoiHexWorldView/HexWorldView.h>
+#endif
 
 #include <cstdio>
 
@@ -65,6 +67,7 @@ bool WeatherCellDetails::Register(Dia::CellLayers::CellLayerRegistry& registry, 
     return true;
 }
 
+#ifdef DIA_DEBUG
 bool WeatherCellDetails::AddTo(Draoi::HexWorld::HexWorldView& view)
 {
     const bool wasRegistered = mRegistry != nullptr;
@@ -81,6 +84,8 @@ bool WeatherCellDetails::AddTo(Draoi::HexWorld::HexWorldView& view)
     mViewHosted = true;
     return true;
 }
+
+#endif // DIA_DEBUG
 
 void WeatherCellDetails::Unregister()
 {

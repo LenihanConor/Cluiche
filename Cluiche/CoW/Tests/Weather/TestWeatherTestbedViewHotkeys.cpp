@@ -1,3 +1,5 @@
+// The hex world view is DIA_DEBUG only.
+#ifdef DIA_DEBUG
 // Roadmap W3 (stage-and-world plan row 14, AC 17): the WeatherTestbed layer picker over the shipped weather_view.json and the
 // shipped cow.weather.layers sidecar. Hotkeys come from the sidecar (ui.hotkey), the view config adds none; Snow = K is the anchor.
 // Click selection, off-map clear and the weather detail rows are covered by DraoiTests HexWorldViewSelection.* and
@@ -181,3 +183,5 @@ TEST(WeatherTestbedViewHotkeys, AHotkeyKeyStillWorksAfterTheWeatherBecomesReady)
     EXPECT_TRUE(r.view->OnHotkey("k"));
     EXPECT_STREQ("weather.snow_pack", r.view->ActiveLayer());
 }
+
+#endif // DIA_DEBUG

@@ -1985,8 +1985,6 @@ TEST(WorldGenViewHost, ViewerDomainStateOfTheShippedTerrainViewMatchesTheVitestF
     EXPECT_EQ(ss.str(), produced) << "regenerate with DIA_UPDATE_GOLDEN=1 and review the diff";
 }
 
-#endif // DIA_DEBUG
-
 TEST(WorldGenViewHost, ShippedTerrainViewConfigRegistersNoLayerHotkeys)
 {
     const std::string path = ShippedWorldGenViewConfigPath();
@@ -2014,3 +2012,5 @@ TEST(WorldGenViewHost, ShippedTerrainViewConfigRegistersNoLayerHotkeys)
     }
     EXPECT_GT(entries, 1u);   // the file really was walked
 }
+
+#endif // DIA_DEBUG

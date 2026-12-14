@@ -129,6 +129,7 @@ TEST(ScenarioVocabulary, ShippedChecksMatchTheRegisteredWeatherChecksBothWays)
     for (const std::string& id : v.Checks()) { EXPECT_EQ(registered.count(id), 1u) << "in the vocabulary but not registered: " << id; }
 }
 
+#ifdef DIA_DEBUG   // WeatherWindOverlay exists only in DIA_DEBUG builds
 TEST(ScenarioVocabulary, ShippedViewTargetsExistInTheSharedView)
 {
     const ScenarioVocabulary v = ShippedVocabulary();
@@ -156,6 +157,8 @@ TEST(ScenarioVocabulary, ShippedViewTargetsExistInTheSharedView)
         }
     }
 }
+
+#endif // DIA_DEBUG
 
 TEST(ScenarioVocabulary, TheFourteenShippedScenariosLoadWithNoFindings)
 {

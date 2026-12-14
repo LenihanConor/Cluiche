@@ -5,6 +5,8 @@
 #include <DiaCore/Strings/String256.h>
 #include <DiaStreams/OverflowPolicy.h>
 
+#include <string>
+
 namespace Json { class Value; }
 
 namespace Dia { namespace ApplicationFlow {
@@ -55,7 +57,7 @@ namespace Dia { namespace ApplicationFlow {
         Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>  requiresTickAfter;
 
         // Raw JSON config blob for this module (avoids Json::Value dependency in the header)
-        Dia::Core::Containers::String256 configJson;
+        std::string configJson;   // unbounded; was String256 and silently truncated at 255 chars
 
         float startTimeoutMs = 10000.0f;
         float stopTimeoutMs  = 5000.0f;
