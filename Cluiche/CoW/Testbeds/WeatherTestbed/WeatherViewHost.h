@@ -125,6 +125,7 @@ private:
     bool     mDetailAdded = false;
     bool     mObservationWired = false;
     bool     mStartApplied = false;
+    uint32_t mSeenFallbacks = 0;   // view fallbacks already answered by re-arming the start layer
     uint32_t mBoundGeneration = 0;
     std::unique_ptr<Draoi::HexWorld::HexWorldView> mView;
 };

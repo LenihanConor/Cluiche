@@ -275,6 +275,7 @@ bool WeatherViewHost::Build()
             DIA_LOG_WARNING(kLog, "WeatherViewHost: the weather cell detail provider was not added");
     }
     mStartApplied = false;
+    mSeenFallbacks = mView->FallbackCount();
     DIA_LOG_INFO(kLog, "WeatherViewHost: view built (%u layers, %u overlays)", mView->LayerCount(), mView->OverlayCount());
     return true;
 }
@@ -286,6 +287,16 @@ void WeatherViewHost::Update(const Dia::SimTime::SimTimeContext& ctx)
     SyncDimensions();
     mView->Update(ctx);
     SyncOverlayGrid();
+    // A world swap makes the weather unavailable for a while; the view then falls back to its default layer and does not
+    // return by itself. Re-arm the start layer so the weather comes back once it has cells again (a bundle that loads slowly
+    // lets the view show weather before the swap). Fallbacks only happen off the weather layer, so the user's own choice
+    // of another layer is not overridden by this.
+    const uint32_t fallbacks = mView->FallbackCount();
+    if (fallbacks != mSeenFallbacks)
+    {
+        mSeenFallbacks = fallbacks;
+        mStartApplied = false;
+    }
     if (!mStartApplied && WeatherReady())
     {
         // The view starts on the terrain base; the weather layer takes over once the weather has cells (once: the user's choice stands).
