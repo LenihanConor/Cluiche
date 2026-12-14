@@ -29,3 +29,10 @@ dependencies:
     - dia.python
   forbidden: []
 ---
+
+## Public API
+
+- `CommandRegistry/CommandRegistry.h` - command registration and dispatch
+- `CommandRegistry/ValueParam.h` - shared parameter description
+- `CommandRegistry/CommandEffect.h` - `CommandEffect` (kUnspecified/kObserve/kControl/kDestructive), `CommandEffectToString`, `CommandRisk`, `CommandRiskCheck`
+- `CommandRegistry/CommandMeta.h` - `CommandMeta`, `ValueParamToJson`, `CommandMetaToJson` (one JSON listing shape)

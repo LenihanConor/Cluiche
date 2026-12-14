@@ -2949,5 +2949,8 @@
     <ClCompile Include="ApplicationFlow\TestManifestFootprint.cpp">
       <Filter>ApplicationFlow</Filter>
     </ClCompile>
+    <ClCompile Include="DiaAPI\TestCommandMeta.cpp">
+      <Filter>DiaAPI</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
