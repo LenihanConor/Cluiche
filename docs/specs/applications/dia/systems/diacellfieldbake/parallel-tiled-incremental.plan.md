@@ -11,7 +11,7 @@ Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellField
 | 4 | `AffectedRect` + dilation rule | RED-GREEN: AC 7 | Done | sonnet | risky part: brute-force tested; 8 tests (2 SLOW_ brute-force, ~18 s each); smallest slack 12 texels (~2 units) at T=6; extraRadius/margin optional params; commit 81e612428 |
 | 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | RED-GREEN: AC 5, 8, 9 | Done | sonnet | 7 tests, CellFieldBake* 173/173; RED = RebakeBegin stub 6/7 failed; tile table is unique_ptr arrays (DynamicArrayC is fixed capacity); pending tiles checked tile-by-tile vs fresh Bake; commit 1bb04b4ed |
 | 6 | `Commit`, `DiscardPending`, changed rect | RED-GREEN: AC 10 | Done | sonnet | 5 tests, CellFieldBake* 178/178; RED = Commit stub; Commit returns bounding rect of committed tiles; TODO(task 9) marks post-pass forwarding; commit ecdab16af |
-| 7 | Metrics and logs | AC 11 | Pending | haiku | |
+| 7 | Metrics and logs | AC 11 | Done | haiku | 4 tests, CellFieldBake* 182/182; DiscardPending gauge update not asserted (task 11 gap audit); commit 7c9581973 |
 | 8 | Synthetic-grid builder in `Testing/`, goldens (Small, Standard, Large sized) and timing notes | AC 12, 14 | Pending | sonnet | real World Generation preset goldens belong to the CoW consumer |
 | 9 | `ITilePostPass` hook through `BakeWorld`, `BakedWorld`, `AffectedRect` and the resolution policy | RED-GREEN: AC 13 | Pending | sonnet | |
 | 10 | `BakedWorld::RebakeAll` | RED-GREEN: AC 15 | Pending | sonnet | after tasks 5, 6 |
