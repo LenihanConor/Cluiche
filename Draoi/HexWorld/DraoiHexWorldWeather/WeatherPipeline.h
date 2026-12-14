@@ -5,6 +5,7 @@
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DiaParallelExecutor/IParallelExecutor.h>
+#include <DraoiHexWorldWeather/FrontTerm.h>
 #include <DraoiHexWorldWeather/WeatherForcing.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 #include <DraoiHexWorldWeather/WeatherStepProfile.h>
@@ -29,6 +30,7 @@ struct GridTables
     Array<float>    moistureOut, heatOut, anomalyOut; // stable-read scratch
     Array<uint8_t>  dirIndex;                         // snapped wind direction per cell
     Array<float>    dTemperature, dMoisture;          // pass 0 per-cell influence deltas
+    Array<float>    front;                            // pass 2 front pressure per cell (valid only when fronts are active)
     Array<uint8_t>  claimed;                          // kForcingKindCount * N: winning record index + 1, 0 = none
     uint32_t        cellCount = 0;
 };
@@ -41,6 +43,8 @@ struct CapturedInputs
     WeatherParameters params;
     Season            season = Season::Spring;
     uint32_t          weekOfYear = 0;
+    uint64_t          stepDay = 0;         // committed week * 7: the clock the fronts travel on (saved with the committed week)
+    FrontWaves        fronts;              // count 0 = fronts off
     Array<float>      seasonBaseline;      // per cell, resolved at Capture
     WesterlyBand      westerlyBand;
     Array<float>      orographicFactor;    // per cell, default 1
@@ -125,6 +129,10 @@ void RouteCondensate(PassContext& context, uint32_t cell, float amount);
 // but still count in the divide by 6. Vectors are y-down world space (same as kDirectionVectors). Unscaled (no
 // pressureStrength). Reads `pressure` only.
 WindVector PressureGradient(uint32_t cell, const WeatherFields& fields, const GridTables& tables);
+
+// The same gradient over `pressureAnomaly` (Living Weather): a negative anomaly pulls the neighbours' wind towards it.
+// Unscaled (no wind.anomaly_pull). Reads `pressureAnomaly` only.
+WindVector AnomalyGradient(uint32_t cell, const WeatherFields& fields, const GridTables& tables);
 
 } // namespace Weather
 } // namespace HexWorld

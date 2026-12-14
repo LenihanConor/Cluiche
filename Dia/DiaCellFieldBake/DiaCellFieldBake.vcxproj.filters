@@ -27,6 +27,9 @@
       <Filter>Testing</Filter>
     </ClInclude>
     <ClInclude Include="BakeWorld.h" />
+    <ClInclude Include="DiaCellFieldBake\ResolutionPolicy.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -49,6 +52,9 @@
     </ClCompile>
     <ClCompile Include="CellFieldTiles.cpp" />
     <ClCompile Include="BakeWorld.cpp" />
+    <ClCompile Include="DiaCellFieldBake\ResolutionPolicy.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

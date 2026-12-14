@@ -5,6 +5,8 @@
     "scenarios": [
         "scenarios/cow/weathertestbed/test_weather_testbed.py",
         "scenarios/cow/weathertestbed/test_weather_data.py",
-        "scenarios/cow/weathertestbed/test_weather_view.py"
+        "scenarios/cow/weathertestbed/test_weather_view.py",
+        "scenarios/cow/weathertestbed/test_weather_scenarios.py",
+        "scenarios/cow/weathertestbed/test_weather_params_toggle.py"
     ]
 }

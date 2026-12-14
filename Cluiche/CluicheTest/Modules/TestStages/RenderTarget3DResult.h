@@ -25,6 +25,9 @@ struct RenderTarget3DResult
     // the present is off, so a leak of the current scene onto the backbuffer is distinguishable from the
     // stale pixels the backbuffer keeps when nothing clears or draws it.
     bool     altLook     = false;
+    // Render -> sim request: draw the cube scene with the directional light at zero (ambient only), the reference for
+    // the self-shadow check: a lone convex cube's face must be brighter lit than ambient-only.
+    bool     noDirLight  = false;
     // Render -> sim request: the heightfield scene (Feature E) is running. The sim sends the heightfield
     // camera (MakeHeightfieldSceneCamera) and no meshes, because the heightfield is drawn by the render
     // half into the opaque view, which Canvas3D gives the frame's camera.

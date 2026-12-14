@@ -1,0 +1,16 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_p_winter_snow",
+  "world": "coast_range",
+  "setup": [ "cow.weather.load_preset name=winter_snow" ],
+  "watch": "The winter snow preset starts in winter with moist air over the uplands. Cold, wet weather lays snow down on the high ground.",
+  "checks": [
+    "weather_testbed.t4.winter_wetter",
+    "weather_testbed.t5.snow_builds_winter"
+  ],
+  "walkthrough": [
+    { "overlays": ["temperature"], "text": "Winter temperatures sit below freezing across the highlands." },
+    { "overlays": ["snow_pack"], "text": "Step weeks and watch the snow pack grow." }
+  ]
+}

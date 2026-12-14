@@ -94,6 +94,12 @@
     <Filter Include="WorldStep">
       <UniqueIdentifier>{1005ca36-c0e9-50b2-abd7-416a35a7fbbc}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW\Shared\Scenarios">
+      <UniqueIdentifier>{622c9b50-3568-489b-9986-de76f0ba94a9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scenarios">
+      <UniqueIdentifier>{465f35ee-3270-4273-873c-79da22ced2d2}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -1107,6 +1113,85 @@
     </ClCompile>
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherViewHost.cpp">
       <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestbedViewHotkeys.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\CommandLine.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\Catalogue.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\Scenario.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\ScenarioValidator.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\ScenarioLoader.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\ScenarioVocabulary.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\ScenarioRunner.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\ScenarioCommandList.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestCommandLine.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestCatalogue.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioValidator.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioLoader.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioRunner.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioCommands.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioVocabulary.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\LiveCommandSink.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\HeadlessSetup.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Shared\Scenarios\SimHostCatalogue.cpp">
+      <Filter>CoW\Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestLiveCommandSink.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestScenarioSetupMapping.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherScenarioHost.cpp">
+      <Filter>CoW\Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Scenarios\TestWeatherScenarioHost.cpp">
+      <Filter>Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="TestCellFieldBakeParityCapture.cpp" />
+    <ClCompile Include="Weather\TestWeatherGenesisStage.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherStormMarkers.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp">
+      <Filter>Weather</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

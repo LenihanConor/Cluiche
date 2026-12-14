@@ -418,15 +418,48 @@ TEST(WeatherChecksT3, TravelBoundaryFourMissesFivePasses)
     EXPECT_EQ(Eval(c, *Build(s)).state, CheckState::Pass);
 }
 
-TEST(WeatherChecksT3, TravelMissesWhenTheStormIsGoneAtReleasePlusFive)
+// The carried anomaly decays, so the travel window is the storm's own life (at most 5 weeks) and the bar scales with it at
+// 5 cells per 5 weeks, rounded up. A storm gone at release+4 has a 3-week window and a 3-cell bar.
+TEST(WeatherChecksT3, TravelWindowFollowsTheStormsLifeAndTheBarScalesWithIt)
 {
     Scn s = BaseScn();
-    s.centre[kRelease + 5 - 1] = kNone;
-    s.centre[kRelease + 5] = kNone;
+    for (uint32_t w = kRelease + 4; w <= s.weeks; ++w) { s.centre[w - 1] = kNone; }
+    const T3Travel5Cells c;
+    const CheckResult moving = Eval(c, *Build(s));
+    EXPECT_EQ(moving.state, CheckState::Pass) << moving.detail.AsCStr();
+    EXPECT_EQ(moving.measured, 3.0);    // one column a week for the 3 weeks it lived
+    EXPECT_EQ(moving.threshold, 3.0);   // ceil(5 * 3 / 5)
+
+    s.centre[kRelease + 3 - 1] = Cell(3, 8);   // the same life but the centre only drifted one cell
+    const CheckResult drifting = Eval(c, *Build(s));
+    EXPECT_EQ(drifting.state, CheckState::MagnitudeMiss) << drifting.detail.AsCStr();
+    EXPECT_EQ(drifting.measured, 1.0);
+    EXPECT_EQ(drifting.threshold, 3.0);
+}
+
+TEST(WeatherChecksT3, TravelRoundsTheScaledBarUp)
+{
+    Scn s = BaseScn();
+    for (uint32_t w = kRelease + 3; w <= s.weeks; ++w) { s.centre[w - 1] = kNone; }   // a 2-week life: ceil(5 * 2 / 5) = 2
+    const T3Travel5Cells c;
+    EXPECT_EQ(Eval(c, *Build(s)).threshold, 2.0);
+    T3Thresholds t;
+    t.travelCells = 4;   // ceil(4 * 2 / 5) = 2
+    EXPECT_EQ(Eval(T3Travel5Cells(t), *Build(s)).threshold, 2.0);
+    t.travelCells = 6;   // ceil(6 * 2 / 5) = 3: rounded up, never down
+    EXPECT_EQ(Eval(T3Travel5Cells(t), *Build(s)).threshold, 3.0);
+}
+
+TEST(WeatherChecksT3, TravelMissesWhenTheStormIsGoneTheWeekAfterRelease)
+{
+    Scn s = BaseScn();
+    for (uint32_t w = kRelease + 1; w <= s.weeks; ++w) { s.centre[w - 1] = kNone; }
     const T3Travel5Cells c;
     const CheckResult r = Eval(c, *Build(s));
     EXPECT_EQ(r.state, CheckState::MagnitudeMiss);
     EXPECT_EQ(r.measured, 0.0);
+    EXPECT_EQ(r.threshold, 5.0);
+    EXPECT_NE(std::string(r.detail.AsCStr()).find("gone the week after release"), std::string::npos) << r.detail.AsCStr();
 }
 
 TEST(WeatherChecksT3, ThresholdsAreData)

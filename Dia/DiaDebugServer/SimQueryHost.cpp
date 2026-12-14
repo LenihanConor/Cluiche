@@ -113,6 +113,34 @@ namespace Dia
 			return nullptr;
 		}
 
+		SimReplyStatus SimQueryHost::Execute(Dia::Core::StringCRC name, const Json::Value& args, Json::Value& result) const
+		{
+			for (unsigned int i = 0; i < mHandlers.size(); ++i)
+			{
+				if (!(mHandlers[i].name == name))
+					continue;
+
+				Json::Value out;
+				try
+				{
+					out = mHandlers[i].handler(args);
+				}
+				catch (...)
+				{
+					DIA_LOG_ERROR("DebugServer", "SimQueryHost: in-process handler for '%s' threw an exception", name.AsChar());
+					return SimReplyStatus::HandlerFailed;
+				}
+				if (!out.isObject())
+				{
+					DIA_LOG_ERROR("DebugServer", "SimQueryHost: in-process handler for '%s' returned a non-object", name.AsChar());
+					return SimReplyStatus::HandlerFailed;
+				}
+				result = out;
+				return SimReplyStatus::Ok;
+			}
+			return SimReplyStatus::UnknownName;
+		}
+
 		void SimQueryHost::Handle(const SimRequestEvent& request, SimReplyEvent& reply) const
 		{
 			reply.requestId = request.requestId;

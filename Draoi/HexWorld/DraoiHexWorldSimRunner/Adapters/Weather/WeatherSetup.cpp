@@ -31,12 +31,15 @@ namespace Draoi::HexWorld::SimRunner::Weather
             {"evaporation.ground_evap_rate", &WeatherParameters::groundEvapRate},
             {"transport.moisture_transport_rate", &WeatherParameters::moistureTransportRate},
             {"transport.heat_transport_rate", &WeatherParameters::heatTransportRate},
+            {"transport.anomaly_transport_rate", &WeatherParameters::anomalyTransportRate},
             {"orographic.cooling_rate", &WeatherParameters::orographicCoolingRate},
             {"orographic.condensation_temp", &WeatherParameters::condensationTemp},
             {"orographic.precip_rate", &WeatherParameters::orographicPrecipRate},
             {"precipitation.rain_threshold", &WeatherParameters::rainThreshold},
             {"precipitation.snow_threshold", &WeatherParameters::snowThreshold},
             {"precipitation.precip_rate", &WeatherParameters::precipRate},
+            {"precipitation.storm_rain_threshold", &WeatherParameters::stormRainThreshold},
+            {"precipitation.storm_rain_gain", &WeatherParameters::stormRainGain},
             {"snow.melt_threshold", &WeatherParameters::meltThreshold},
             {"snow.melt_rate", &WeatherParameters::meltRate},
             {"snow.melt_cooling", &WeatherParameters::meltCooling},
@@ -137,6 +140,17 @@ namespace Draoi::HexWorld::SimRunner::Weather
         return c;
     }
 
+    SetupCommand MakeStormInfluence(uint32_t cell, double strength, uint32_t radius, uint32_t week)
+    {
+        SetupCommand c;
+        c.week = week;
+        c.name = Dia::Core::StringCRC(kSetupStormInfluence);
+        c.args.Add(Number("cell", double(cell)));
+        c.args.Add(Number("strength", strength));
+        c.args.Add(Number("radius", double(radius)));
+        return c;
+    }
+
     bool IsWeatherSetupParameter(const char* key)
     {
         if (key == nullptr)
@@ -185,7 +199,7 @@ namespace Draoi::HexWorld::SimRunner::Weather
         out.info.spinUpWeeks = config.spinUpWeeks;
 
         const Dia::Core::StringCRC nOffset(kSetupStartWeekOffset), nPreset(kSetupApplyPreset), nParam(kSetupSetParameter),
-            nStorm(kSetupStormForcing);
+            nStorm(kSetupStormForcing), nStormInfluence(kSetupStormInfluence);
 
         for (unsigned int i = 0; i < setup.Size(); ++i)
         {
@@ -290,6 +304,46 @@ namespace Draoi::HexWorld::SimRunner::Weather
                 out.info.stormIntensity = static_cast<float>(intensity);
                 out.info.stormStartWeek = cmd.week;
                 out.info.holdWeeks = static_cast<uint32_t>(hold);
+                out.info.stormReleaseWeek = config.spinUpWeeks + (cmd.week - 1) + out.info.holdWeeks;
+            }
+            else if (cmd.name == nStormInfluence)
+            {
+                double cell = 0.0, strength = 0.0, radius = 0.0;
+                if (out.info.hasStorm) { Fail(err, i, name, "given twice"); return false; }
+                if (!NumberArg(cmd, i, "cell", cell, err) || !NumberArg(cmd, i, "strength", strength, err)
+                    || !NumberArg(cmd, i, "radius", radius, err))
+                {
+                    return false;
+                }
+                if (cell < 0.0 || cell != std::floor(cell) || cell >= double(cellCount))
+                {
+                    char tail[96];
+                    std::snprintf(tail, sizeof tail, "cell %.0f is out of range (cell count %u)", cell, cellCount);
+                    Fail(err, i, name, tail);
+                    return false;
+                }
+                if (!(strength > 0.0) || strength > 1.0) { Fail(err, i, name, "strength must be in (0, 1]"); return false; }
+                if (radius < 0.0 || radius != std::floor(radius) || radius > 65535.0)
+                {
+                    char tail[96];
+                    std::snprintf(tail, sizeof tail, "radius %.0f must be a whole number from 0 to 65535", radius);
+                    Fail(err, i, name, tail);
+                    return false;
+                }
+                if (cmd.week < 1 || cmd.week > config.weeks)
+                {
+                    char tail[96];
+                    std::snprintf(tail, sizeof tail, "week %u is outside the run's published weeks 1..%u", cmd.week, config.weeks);
+                    Fail(err, i, name, tail);
+                    return false;
+                }
+                out.info.hasStorm = true;
+                out.info.stormIsInfluence = true;
+                out.info.stormSpawnCell = static_cast<uint32_t>(cell);
+                out.info.stormIntensity = static_cast<float>(strength);
+                out.info.stormRadius = static_cast<uint32_t>(radius);
+                out.info.stormStartWeek = cmd.week;
+                out.info.holdWeeks = 1;   // a one-week impulse: the published week it lands is the release week
                 out.info.stormReleaseWeek = config.spinUpWeeks + (cmd.week - 1) + out.info.holdWeeks;
             }
             else

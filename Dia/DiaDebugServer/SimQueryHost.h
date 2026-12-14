@@ -61,6 +61,12 @@ namespace Dia
 			// handler is never looked up by name). Without a handler such requests are dropped.
 			void SetResyncHandler(std::function<void()> handler);
 
+			// In-process dispatch: runs the handler registered under 'name' (query or command) on the calling thread and
+			// returns its result, bypassing the request/reply streams. Call only from the thread that calls Update().
+			// Ok = 'result' holds the handler's object; UnknownName = nothing registered, 'result' untouched;
+			// HandlerFailed = the handler threw or returned a non-object, 'result' untouched.
+			SimReplyStatus Execute(Dia::Core::StringCRC name, const Json::Value& args, Json::Value& result) const;
+
 			// Drains all pending requests, runs handlers, posts replies.
 			void Update();
 

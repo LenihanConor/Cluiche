@@ -25,14 +25,14 @@ namespace
 {
 // Known failures (spec Open Design Question 1), downgraded to warnings in this test only. Each is a real mismatch between a
 // check and the simulation as built, so it stays visible on every run and is removed from here when the cause is fixed.
-// Test 3 expects a storm to travel and live for 6 to 10 weeks after release. A "storm" is a pressure-anomaly impulse that
-// decays 0.7 a week and does not advect: measured on the stub coast world it stays below the storm pressure for 3 weeks, in
-// one place, then is gone (a PressureHold storm is gone the week it is released). Needs a weather design decision (A4 §2):
-// carry the anomaly with the wind, slow its decay, or relax the check. Dated 2026-12-08.
+// Run R4's storm is the real storm path since 2026-12-11 (a one-week storm influence seeds the carried anomaly, which advects
+// with the wind and decays x0.7 a week), so Test 3 now measures a real storm: centre_moves passes, and travel_5_cells takes its
+// window and bar from the storm's own life. What is left: wind_converges expects 4 of 6 neighbours to point at the centre, but
+// the wind blends the prevailing flow (0.6) with the pressure gradient (0.4), so a storm of this depth turns only about 2.
+// Needs a weather design decision (A4 §3): strengthen the pressure pull, or relax the check.
 struct KnownFailure { const char* checkId; const char* reason; };
 const KnownFailure kKnownFailures[] = {
-    {"weather_testbed.t3.centre_moves", "storm does not travel or outlive 3 weeks (anomaly decay 0.7, no advection)"},
-    {"weather_testbed.t3.wind_converges", "storm is gone before the first checked week after release"},
+    {"weather_testbed.t3.wind_converges", "prevailing wind (0.6) outweighs the pressure pull (0.4): about 2 of 6 neighbours point at the centre"},
 };
 
 bool IsKnownFailure(const std::string& failure)
@@ -53,8 +53,12 @@ TEST(SLOW_WeatherTestbedVerdict, CuratedWorldsSmall)
     uint32_t stormCell = 0;
     ASSERT_TRUE(ChooseStormCell(worlds.CoastTerrain(), stormCell)) << "the coast world has no usable ocean cell";
 
+    Draoi::HexWorld::Weather::InfluenceKindCatalogue kinds;
+    ASSERT_TRUE(Testing::LoadShippedInfluenceKinds(kinds, error)) << error;   // run R4's storm is the shipped "storm" influence
+
     WT::FixedRangeExecutor capped(4);
     SRW::WeatherAdapter adapter(params, WT::TestRegistry(), capped, &worlds);
+    adapter.SetInfluenceCatalogue(&kinds);
 
     SR::CheckRegistry registry;
     RegisterChecks(registry);

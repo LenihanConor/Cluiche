@@ -2,6 +2,7 @@
 import subprocess
 import sys
 import click
+from dia_cli.utils.session_lock import with_session_lock
 from pathlib import Path
 
 from dia_cli.utils.repo_root import find_repo_root
@@ -101,6 +102,7 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
 @click.option("--preset", "preset", default=None, metavar="NAME",
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
+@with_session_lock("dia launch")
 def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, source, perf, stage, preset):
     """Launch an already-built target executable.
 

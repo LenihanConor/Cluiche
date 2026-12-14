@@ -393,26 +393,40 @@ CheckResult T3Travel5Cells::EvaluateWeather(const IWeatherTrace& primary, const 
 {
     CheckResult base = BaseResult(*this);
     base.threshold = double(mT.travelCells);
-    const Storm s = BuildStorm(primary, mT.travelWeeks);
+    const Storm s = BuildStorm(primary, 1);
     if (s.status != Storm::Status::Ok) { return NotReady(base, s); }
-    const uint32_t later = s.release + mT.travelWeeks;
-    if (!s.Has(later))
+    // The window follows the storm's own life: the carried anomaly decays, so a storm may be gone before travelWeeks. The window
+    // is the unbroken run of tracked weeks after release (at most travelWeeks), and the bar scales with it at the spec's rate
+    // of travelCells per travelWeeks, rounded up.
+    uint32_t life = 0;
+    while (life < mT.travelWeeks && s.release + life + 1 <= s.weeks && s.Has(s.release + life + 1)) { ++life; }
+    if (life < mT.travelWeeks && s.release + life >= s.weeks)
+    {
+        CheckResult r = base;   // the trace ends while the storm is still alive: the window cannot be judged yet
+        r.state = CheckState::Pending;
+        r.detail.SetText(("trace has " + std::to_string(s.weeks) + " weeks, needs release week " + std::to_string(s.release) + " + " +
+                          std::to_string(mT.travelWeeks)).c_str());
+        return r;
+    }
+    if (life == 0)
     {
         CheckResult r = base;
         r.measured = 0.0;
-        return Finish(r, CheckState::MagnitudeMiss, "the storm was gone at release+%.0f weeks (needs %.0f cells of travel)",
-                      mT.travelWeeks, mT.travelCells);
+        return Finish(r, CheckState::MagnitudeMiss, "the storm was gone the week after release (needs %.0f cells over %.0f weeks)",
+                      mT.travelCells, mT.travelWeeks);
     }
+    const uint32_t needed = (mT.travelCells * life + mT.travelWeeks - 1) / mT.travelWeeks;
+    const uint32_t later = s.release + life;
     const double dist = double(HexSteps(s, s.cell[s.release], s.cell[later]));
     CheckResult r = base;
     r.measured = dist;
-    if (dist >= double(mT.travelCells))
+    r.threshold = double(needed);
+    if (dist >= double(needed))
     {
-        return Finish(r, CheckState::Pass, "centroid travelled %.0f cells in %.0f weeks (needs %.0f)", dist, mT.travelWeeks,
-                      mT.travelCells);
+        return Finish(r, CheckState::Pass, "centroid travelled %.0f cells in the storm's %.0f weeks (needs %.0f)", dist, life, needed);
     }
-    return Finish(r, CheckState::MagnitudeMiss, "centroid travelled only %.0f cells in %.0f weeks (needs %.0f)", dist,
-                  mT.travelWeeks, mT.travelCells);
+    return Finish(r, CheckState::MagnitudeMiss, "centroid travelled only %.0f cells in the storm's %.0f weeks (needs %.0f)", dist, life,
+                  needed);
 }
 
 namespace ChecksT3 {

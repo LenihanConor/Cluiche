@@ -155,6 +155,19 @@
     <ClCompile Include="World\AssetBundle\TestWorldBaker.cpp" />
     <ClCompile Include="World\AssetBundle\TestWorldCommands.cpp" />
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherViewHost.cpp" />
+    <ClCompile Include="Shared\Scenarios\CommandLine.cpp" />
+    <ClCompile Include="Shared\Scenarios\Catalogue.cpp" />
+    <ClCompile Include="Shared\Scenarios\Scenario.cpp" />
+    <ClCompile Include="Shared\Scenarios\ScenarioValidator.cpp" />
+    <ClCompile Include="Shared\Scenarios\ScenarioLoader.cpp" />
+    <ClCompile Include="Shared\Scenarios\ScenarioVocabulary.cpp" />
+    <ClCompile Include="Shared\Scenarios\ScenarioRunner.cpp" />
+    <ClCompile Include="Shared\Scenarios\ScenarioCommandList.cpp" />
+    <ClCompile Include="Shared\Scenarios\LiveCommandSink.cpp" />
+    <ClCompile Include="Shared\Scenarios\HeadlessSetup.cpp" />
+    <ClCompile Include="Shared\Scenarios\SimHostCatalogue.cpp" />
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherScenarioHost.cpp" />
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -339,6 +352,23 @@
     <ClInclude Include="World\AssetBundle\TestWorldCommands.h" />
     <ClInclude Include="World\AssetBundle\Testing\TestWorldBakeRig.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherViewHost.h" />
+    <ClInclude Include="Shared\Scenarios\CommandLine.h" />
+    <ClInclude Include="Shared\Scenarios\Catalogue.h" />
+    <ClInclude Include="Shared\Scenarios\Scenario.h" />
+    <ClInclude Include="Shared\Scenarios\ScenarioValidator.h" />
+    <ClInclude Include="Shared\Scenarios\ScenarioLoader.h" />
+    <ClInclude Include="Shared\Scenarios\ScenarioVocabulary.h" />
+    <ClInclude Include="Shared\Scenarios\ScenarioRunner.h" />
+    <ClInclude Include="Shared\Scenarios\ScenarioCommandList.h" />
+    <ClInclude Include="Shared\Scenarios\Testing\FakeCatalogue.h" />
+    <ClInclude Include="Shared\Scenarios\Testing\FakeVocabulary.h" />
+    <ClInclude Include="Shared\Scenarios\Testing\FakeFolderSource.h" />
+    <ClInclude Include="Shared\Scenarios\Testing\FakeScenarioIo.h" />
+    <ClInclude Include="Shared\Scenarios\LiveCommandSink.h" />
+    <ClInclude Include="Shared\Scenarios\HeadlessSetup.h" />
+    <ClInclude Include="Shared\Scenarios\SimHostCatalogue.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherScenarioHost.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

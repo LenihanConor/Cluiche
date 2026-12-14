@@ -16,6 +16,10 @@ namespace Weather {
 // Capacity of the per-biome baseline columns; equals BiomeRegistry::kMaxBiomes (checked in WeatherParameters.cpp).
 constexpr uint32_t kMaxBaselineBiomes = 254;
 
+// Living Weather (living-weather.md). Ordinals match the sidecar enum ids in file order (ParamBinding::BindEnum stores the ordinal).
+enum class SeasonCurve : uint8_t { Step = 0, Smooth = 1 };                 // season.curve: step = one baseline per season, smooth = blended by day of year
+enum class StormHemisphereMode : uint8_t { Flat = 0, Split = 1 };          // storm.hemisphere_mode: one global stormy season, or one per hemisphere
+
 // Standard layout (ParamBinding offset arithmetic). Members are grouped as in the sidecar / GDD section 14.
 struct WeatherParameters
 {
@@ -28,11 +32,12 @@ struct WeatherParameters
     // evaporation
     float oceanEvapRate = 0.0f, groundEvapRate = 0.0f;
     // transport
-    float moistureTransportRate = 0.0f, heatTransportRate = 0.0f;
+    float moistureTransportRate = 0.0f, heatTransportRate = 0.0f, anomalyTransportRate = 0.0f;
     // orographic
     float orographicCoolingRate = 0.0f, condensationTemp = 0.0f, orographicPrecipRate = 0.0f;
     // precipitation
     float rainThreshold = 0.0f, snowThreshold = 0.0f, precipRate = 0.0f;
+    float stormRainThreshold = 0.0f, stormRainGain = 0.0f;   // GDD CHANGE-058: precip x (1 + max(threshold - anomaly, 0) * gain)
     // snow
     float meltThreshold = 0.0f, meltRate = 0.0f, meltCooling = 0.0f;
     // init and boundary
@@ -45,6 +50,16 @@ struct WeatherParameters
     float   influencePreviewFadeDays = 0.0f, pressureAnomalyDecay = 0.0f, pressureAnomalyMax = 0.0f, influenceCapWater = 0.0f;
     int32_t influenceMaxRadius = 0, influenceMaxSetCells = 0;
     float   influenceGroundWaterFactor = 0.0f;
+    // Living Weather (living-weather.md): the parameters only in row 1; the passes that read them arrive in rows 3 to 7.
+    SeasonCurve         seasonCurve = SeasonCurve::Smooth;
+    StormHemisphereMode stormHemisphereMode = StormHemisphereMode::Flat;
+    bool    stormGenesisEnabled = false, frontsEnabled = false;
+    float   stormRateCalm = 0.0f, stormRateStormy = 0.0f, stormEquatorLatitude = 0.0f, stormMinTemperature = 0.0f,
+            stormMinMoisture = 0.0f, stormStrength = 0.0f;
+    int32_t stormPeakDay = 0, stormMaxActive = 0, stormMinSpacing = 0, stormEdgeMargin = 0, stormRadius = 0, frontsCount = 0;
+    float   windAnomalyPull = 0.0f, frontsAmplitude = 0.0f, frontsWavelengthCells = 0.0f, frontsPeriodDays = 0.0f, frontsRainShare = 0.0f;
+    // debug (read by debug tools only, never by the pipeline)
+    float   debugStepBudgetMs = 0.0f;
     // Fallback seasonal baseline temperature per biome, indexed by BiomeIndex; only the first registry Count() entries
     // of each row are meaningful. Used when no SeasonalBaselineInput is supplied. One member per season because
     // ParamBinding binds a 1D array member (capacity form); read through BaselineRow.

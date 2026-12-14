@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaParallelExecutor/IParallelExecutor.h>
+#include <DraoiHexWorldWeather/SeasonBlend.h>
 #include <DraoiHexWorldWeather/ClimateCycles.h>
 #include <DraoiHexWorldWeather/WeatherForcing.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
@@ -28,6 +29,13 @@ float SeasonalTargetTemperature(float baseline, float latitude, float latitudeCo
 void ResolveSeasonBaseline(Season season, const WeatherTerrain& terrain, const WeatherParameters& params,
                            const BiomeRegistry& registry, const SeasonalBaselineInput* baseline,
                            Dia::Core::Containers::DynamicArray<float>& out);
+
+// Living Weather: the baseline one Capture latches. Writes `terrain.biome.Size()` floats into `out` (no allocation).
+// Per-cell input (when it has one entry per cell): `baseline->temperature`, lerped towards `baseline->temperatureNext` by
+// `blend.t` when that is present too. Otherwise the table rows of `blend.a` and `blend.b` by biome, lerped by `blend.t`.
+// `blend.t == 0` returns season `a` exactly.
+void ResolveBlendedBaseline(const SeasonBlend& blend, const WeatherTerrain& terrain, const WeatherParameters& params,
+                            const BiomeRegistry& registry, const SeasonalBaselineInput* baseline, float* out);
 
 class WeatherSimulation
 {

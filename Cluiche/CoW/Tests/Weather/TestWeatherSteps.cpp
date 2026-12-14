@@ -14,6 +14,7 @@
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
+#include <DraoiHexWorldWeather/SeasonBlend.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Shared/CoWCalendar.h>
 #include <World/Weather/WeatherStage.h>
@@ -143,12 +144,13 @@ uint32_t WeekOfYear(uint64_t day) { return static_cast<uint32_t>((day / 7u) % 52
 // The reference run: spin-up then live steps with the calendar written out by hand.
 struct Reference
 {
-    explicit Reference(uint32_t weeks = kSpinUpWeeks)
+    explicit Reference(uint32_t weeks = kSpinUpWeeks, Draoi::HexWorld::Weather::SeasonCurve curve = Draoi::HexWorld::Weather::SeasonCurve::Step)
     {
         FakeWorldSource src;
         CoW::WorldStep::WorldView view;
         src.GetWorld(view, terrain);
         params = WT::MakeTestParams();
+        params.seasonCurve = curve;
         EXPECT_TRUE(sim.Initialise(terrain, params, WT::TestRegistry(), nullptr));
         for (uint32_t i = 0; i < weeks; ++i)
         {
@@ -169,6 +171,14 @@ struct Reference
             const float v = p.GetBaseline(static_cast<uint32_t>(terrain.biome[i]), season);
             in.temperature.Add(v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v));
         }
+        return in;
+    }
+    // season.curve = smooth: the two neighbouring seasons Capture blends, as SeasonBlendFor says (the host's contract).
+    SeasonalBaselineInput BlendedBaselineFor(const TestBaseline& p, Season season, uint32_t weekOfYear) const
+    {
+        const Draoi::HexWorld::Weather::SeasonBlend blend = Draoi::HexWorld::Weather::SeasonBlendFor(params, season, weekOfYear);
+        SeasonalBaselineInput in = BaselineFor(p, blend.a);
+        if (blend.t != 0.0f) { in.temperatureNext = BaselineFor(p, blend.b).temperature; }
         return in;
     }
     WeatherTerrain terrain;
@@ -443,6 +453,30 @@ TEST_F(WeatherStepsTest, SettingTheBaselineProviderIsUsedNextCaptureAndHealthRec
     ref.Live(0);
     const SeasonalBaselineInput in = ref.BaselineFor(provider, SeasonOfDay(7));
     ref.Live(7, &in);
+    EXPECT_TRUE(Matches(ref));
+}
+
+// Living Weather row 3: with season.curve = smooth the host hands Capture both neighbouring seasons (week 0 sits between winter and spring).
+TEST_F(WeatherStepsTest, SmoothCurveHandsCaptureTheProvidersTwoNeighbouringSeasons)
+{
+    TestBaseline provider;
+    stage.SetBaselineProvider(&provider);
+    Draoi::HexWorld::Weather::WeatherParameters smooth = WT::MakeTestParams();
+    smooth.seasonCurve = Draoi::HexWorld::Weather::SeasonCurve::Smooth;   // the fixture pins step; this test is about smooth
+    stage.SetParameters(smooth);
+    SpinUp(1);
+    Step(0);
+    Step(7);
+    Step(CoW::kDaysPerSeason * 3);   // week 39, autumn to winter
+    Reference ref(kSpinUpWeeks, Draoi::HexWorld::Weather::SeasonCurve::Smooth);
+    const SeasonalBaselineInput in0 = ref.BlendedBaselineFor(provider, SeasonOfDay(0), WeekOfYear(0));
+    ASSERT_GT(in0.temperatureNext.Size(), 0u);   // week 0 is blended: both seasons are supplied
+    ref.Live(0, &in0);
+    const SeasonalBaselineInput in7 = ref.BlendedBaselineFor(provider, SeasonOfDay(7), WeekOfYear(7));
+    ref.Live(7, &in7);
+    const uint64_t day3 = CoW::kDaysPerSeason * 3;
+    const SeasonalBaselineInput in3 = ref.BlendedBaselineFor(provider, SeasonOfDay(day3), WeekOfYear(day3));
+    ref.Live(day3, &in3);
     EXPECT_TRUE(Matches(ref));
 }
 

@@ -134,6 +134,16 @@
       "default": 0.2
     },
     {
+      "key": "transport.anomaly_transport_rate",
+      "kind": "parameter",
+      "label": "transport.anomaly_transport_rate",
+      "description": "Fraction of a pressure anomaly (a storm's low) blown downwind per week at full wind speed. Raise it to make storms travel faster; it was the moisture rate before storms had their own.",
+      "type": "float",
+      "min": 0.1,
+      "max": 1.0,
+      "default": 0.9
+    },
+    {
       "key": "orographic.cooling_rate",
       "kind": "parameter",
       "label": "orographic.cooling_rate",
@@ -192,6 +202,26 @@
       "min": 0.3,
       "max": 0.7,
       "default": 0.5
+    },
+    {
+      "key": "precipitation.storm_rain_threshold",
+      "kind": "parameter",
+      "label": "precipitation.storm_rain_threshold",
+      "description": "A low pressure anomaly deeper than this boosts rain. Rain is multiplied by 1 + (threshold - anomaly) * storm_rain_gain once the anomaly drops below it. A low this deep also opens the moisture and temperature gate: over dry or warm air it forces moisture * precip_rate * (threshold - anomaly) * storm_rain_gain out of the cell as rain (snow below the snow threshold), never more than the cell holds. Lower (more negative) means only deep storms get the boost.",
+      "type": "float",
+      "min": -0.5,
+      "max": 0.0,
+      "default": -0.15
+    },
+    {
+      "key": "precipitation.storm_rain_gain",
+      "kind": "parameter",
+      "label": "precipitation.storm_rain_gain",
+      "description": "How strongly a low pressure anomaly boosts rain below storm_rain_threshold. Raise it if storms stay dry; lower it if they drown their surroundings. 0 turns the storm boost off.",
+      "type": "float",
+      "min": 0.0,
+      "max": 5.0,
+      "default": 4.0
     },
     {
       "key": "snow.melt_threshold",
@@ -325,11 +355,11 @@
       "key": "influence.pressure_anomaly_decay",
       "kind": "parameter",
       "label": "influence.pressure_anomaly_decay",
-      "description": "Share of the pressure anomaly kept each week (0.7 is about a 2-week half-life). Used by Feature 2 whether or not Feature 7 is built (GDD 10a).",
+      "description": "Share of the pressure anomaly kept each week (the default 0.85 is about a 4-week half-life; the old 0.7 was about 2). Used by Feature 2 whether or not Feature 7 is built (GDD 10a).",
       "type": "float",
       "min": 0.5,
       "max": 0.9,
-      "default": 0.7
+      "default": 0.85
     },
     {
       "key": "influence.pressure_anomaly_max",
@@ -380,6 +410,242 @@
       "min": 0.0,
       "max": 1.0,
       "default": 0.05
+    },
+    {
+      "key": "season.curve",
+      "kind": "parameter",
+      "label": "season.curve",
+      "description": "How the seasonal baseline temperature moves through the year. smooth blends between the four season-centre values by day of year, so temperature shifts a little every week. step holds one value per season and jumps at each season boundary (the pre-Living-Weather behaviour, kept for regression runs).",
+      "type": "enum",
+      "values": [
+        {
+          "id": "step",
+          "label": "step",
+          "description": "One baseline per season, with a jump at each boundary."
+        },
+        {
+          "id": "smooth",
+          "label": "smooth",
+          "description": "Smoothstep blend between the two nearest season centres."
+        }
+      ],
+      "default": "smooth"
+    },
+    {
+      "key": "storm.genesis_enabled",
+      "kind": "parameter",
+      "label": "storm.genesis_enabled",
+      "description": "Whether the weather starts its own storms on warm, moist ocean. Off leaves storms to debug commands and game code only.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "storm.rate_calm",
+      "kind": "parameter",
+      "label": "storm.rate_calm",
+      "description": "Expected new storms per week in the calmest part of the year (before the max_active cap). Must not exceed storm.rate_stormy. Raise for a stormier calm season.",
+      "type": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "default": 0.05
+    },
+    {
+      "key": "storm.rate_stormy",
+      "kind": "parameter",
+      "label": "storm.rate_stormy",
+      "description": "Expected new storms per week at the peak of the stormy season, peaking at storm.peak_day (before the max_active cap). Must not be below storm.rate_calm. Lively 0.5, Wild 1.2.",
+      "type": "float",
+      "min": 0.0,
+      "max": 3.0,
+      "default": 0.5
+    },
+    {
+      "key": "storm.peak_day",
+      "kind": "parameter",
+      "label": "storm.peak_day",
+      "description": "Day of the 364-day year (0 to 363) when storm genesis peaks. 273 is the autumn to winter boundary.",
+      "type": "int",
+      "min": 0,
+      "max": 363,
+      "default": 273
+    },
+    {
+      "key": "storm.hemisphere_mode",
+      "kind": "parameter",
+      "label": "storm.hemisphere_mode",
+      "description": "flat: one global stormy season for the whole map. split: the stormy peak is shifted half a year for cells on the far side of storm.equator_latitude, so each hemisphere has its own stormy half.",
+      "type": "enum",
+      "values": [
+        {
+          "id": "flat",
+          "label": "flat",
+          "description": "One global stormy season."
+        },
+        {
+          "id": "split",
+          "label": "split",
+          "description": "Each hemisphere peaks half a year apart."
+        }
+      ],
+      "default": "flat"
+    },
+    {
+      "key": "storm.equator_latitude",
+      "kind": "parameter",
+      "label": "storm.equator_latitude",
+      "description": "Where the equator sits for storm.hemisphere_mode split, as a fraction of map height (0 = north edge, 1 = south edge). Ignored in flat mode.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.5
+    },
+    {
+      "key": "storm.max_active",
+      "kind": "parameter",
+      "label": "storm.max_active",
+      "description": "Most weather-started storms alive at once. Lively 3, Wild 6.",
+      "type": "int",
+      "min": 1,
+      "max": 32,
+      "default": 3
+    },
+    {
+      "key": "storm.min_spacing",
+      "kind": "parameter",
+      "label": "storm.min_spacing",
+      "description": "Fewest cells between a new storm and any live storm. Lower it to allow storm clusters.",
+      "type": "int",
+      "min": 1,
+      "max": 64,
+      "default": 10
+    },
+    {
+      "key": "storm.edge_margin",
+      "kind": "parameter",
+      "label": "storm.edge_margin",
+      "description": "Fewest cells between a new storm and the map edge, so a storm does not start already leaving the map.",
+      "type": "int",
+      "min": 0,
+      "max": 32,
+      "default": 6
+    },
+    {
+      "key": "storm.min_temperature",
+      "kind": "parameter",
+      "label": "storm.min_temperature",
+      "description": "Coolest ocean temperature (0 to 1) a storm can start on. Current ocean runs about 0.37 to 0.44 in autumn and winter (0.32 at the cool end of the map), so 0.35 allows most of it.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.35
+    },
+    {
+      "key": "storm.min_moisture",
+      "kind": "parameter",
+      "label": "storm.min_moisture",
+      "description": "Driest ocean air (0 to 1) a storm can start in. Current ocean moisture is about 0.5 to 0.95 once the world has settled.",
+      "type": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "default": 0.6
+    },
+    {
+      "key": "storm.strength",
+      "kind": "parameter",
+      "label": "storm.strength",
+      "description": "Strength of a weather-started storm. The seed pressure anomaly is the storm kind row times this, capped by influence.max_strength.",
+      "type": "float",
+      "min": 0.1,
+      "max": 2.0,
+      "default": 1.0
+    },
+    {
+      "key": "storm.radius",
+      "kind": "parameter",
+      "label": "storm.radius",
+      "description": "Radius in cells of a weather-started storm. 4 covers about 60 cells.",
+      "type": "int",
+      "min": 1,
+      "max": 32,
+      "default": 4
+    },
+    {
+      "key": "wind.anomaly_pull",
+      "kind": "parameter",
+      "label": "wind.anomaly_pull",
+      "description": "How hard a storm low pulls the wind towards its centre. Multiplies the pressure-anomaly gradient (a mean of six neighbour differences, so small), added to the wind after the prevailing and pressure terms. 0 leaves wind unaffected by storms. A fresh storm slopes about 0.04 per cell, so 6 gives a pull of about 0.25 against a prevailing 0.6; the storm-convergence check will likely want more.",
+      "type": "float",
+      "min": 0.0,
+      "max": 40.0,
+      "default": 12
+    },
+    {
+      "key": "fronts.enabled",
+      "kind": "parameter",
+      "label": "fronts.enabled",
+      "description": "Whether travelling pressure fronts are added to the pressure field. They vary wind speed and sweep rain bands across the map.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "fronts.count",
+      "kind": "parameter",
+      "label": "fronts.count",
+      "description": "Number of overlaid front waves. More waves give a less regular pattern.",
+      "type": "int",
+      "min": 1,
+      "max": 4,
+      "default": 2
+    },
+    {
+      "key": "fronts.amplitude",
+      "kind": "parameter",
+      "label": "fronts.amplitude",
+      "description": "Size of the front pressure swing (0 to 1 pressure units). Lively 0.10, Wild 0.15. Raise for stronger wind variation and rain bands.",
+      "type": "float",
+      "min": 0.0,
+      "max": 0.4,
+      "default": 0.1
+    },
+    {
+      "key": "fronts.wavelength_cells",
+      "kind": "parameter",
+      "label": "fronts.wavelength_cells",
+      "description": "Distance in cells between successive front crests. About a quarter of the map width: 16 on Small, 20 on Standard, 26 on Large.",
+      "type": "float",
+      "min": 6.0,
+      "max": 200.0,
+      "default": 20.0
+    },
+    {
+      "key": "fronts.period_days",
+      "kind": "parameter",
+      "label": "fronts.period_days",
+      "description": "Days for a front to travel one wavelength. 70 is ten weeks.",
+      "type": "float",
+      "min": 7.0,
+      "max": 728.0,
+      "default": 70.0
+    },
+    {
+      "key": "fronts.rain_share",
+      "kind": "parameter",
+      "label": "fronts.rain_share",
+      "description": "Share of a front trough that counts as low pressure for storm rain (0 = fronts move wind only, 1 = a trough rains like a storm of the same depth, above 1 a trough counts for more than its own depth).",
+      "type": "float",
+      "min": 0.0,
+      "max": 4.0,
+      "default": 1.0
+    },
+    {
+      "key": "debug.step_budget_ms",
+      "kind": "parameter",
+      "label": "debug.step_budget_ms",
+      "description": "Debug card only, no effect on the simulation: the weekly step CPU budget the weather card's cost bar is drawn against (amber past half). Raise it on slow machines; lower it to spot regressions early.",
+      "type": "float",
+      "min": 1.0,
+      "max": 500.0,
+      "default": 25.0
     },
     {
       "key": "baseline.spring",
@@ -486,5 +752,11 @@
       }
     }
   ],
-  "constraints": []
+  "constraints": [
+    {
+      "a": "storm.rate_calm",
+      "op": "<=",
+      "b": "storm.rate_stormy"
+    }
+  ]
 }

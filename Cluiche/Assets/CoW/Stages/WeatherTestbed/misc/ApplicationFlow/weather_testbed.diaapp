@@ -63,8 +63,8 @@
                         "WorldStepModule"
                     ],
                     "config": {
-                        "sidecar": "json.weather_parameters_schema",
                         "spinup_weeks": 52,
+                        "packs": ["json.weather_pack_wild"],
                         "history": { "bands": ["Week"], "track": ["weather.precipitation", "weather.temperature", "weather.water_to_ground"], "cellBudgetMB": 16 },
                         "climate": {
                             "file": "json.climate_cycles",

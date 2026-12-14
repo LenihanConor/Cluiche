@@ -308,6 +308,33 @@ TEST_F(WeatherParamsTest, ValidPackAppliesAtCaptureAndIsVisibleToThatStep)
     EXPECT_TRUE(Matches(ref));
 }
 
+// Living Weather row 10c: a bool set to false and then back to true must apply both times (the second one used to be lost).
+TEST_F(WeatherParamsTest, BoolSetFalseThenTrueAppliesBothAtCapture)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    EXPECT_TRUE(Snapshot().stormGenesisEnabled);   // the shipped default
+    ASSERT_TRUE(stage.QueueParameterSet("storm.genesis_enabled", 0.0f, err));
+    Step(0);
+    EXPECT_FALSE(Snapshot().stormGenesisEnabled);
+    ASSERT_TRUE(stage.QueueParameterSet("storm.genesis_enabled", 1.0f, err)) << err.reason;
+    Step(7);
+    EXPECT_TRUE(Snapshot().stormGenesisEnabled);
+    ASSERT_TRUE(stage.QueueParameterSet("storm.genesis_enabled", 0.0f, err));
+    Step(14);
+    EXPECT_FALSE(Snapshot().stormGenesisEnabled);
+}
+
+TEST_F(WeatherParamsTest, BoolSetFalseThenTrueQueuedTogetherEndsTrue)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    ASSERT_TRUE(stage.QueueParameterSet("storm.genesis_enabled", 0.0f, err));
+    ASSERT_TRUE(stage.QueueParameterSet("storm.genesis_enabled", 1.0f, err)) << err.reason;
+    Step(0);
+    EXPECT_TRUE(Snapshot().stormGenesisEnabled);   // applied in order: false then true
+}
+
 TEST_F(WeatherParamsTest, NonObjectPackIsRefusedAtQueueTime)
 {
     ASSERT_TRUE(Load());

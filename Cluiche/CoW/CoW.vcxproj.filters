@@ -82,6 +82,12 @@
     <Filter Include="World\WorldStep\Testing">
       <UniqueIdentifier>{ae6fa442-556b-52b0-ac1a-12f723c8611c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Shared\Scenarios">
+      <UniqueIdentifier>{d659630e-4c2f-498f-a5c0-032851866dd3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\Scenarios\Testing">
+      <UniqueIdentifier>{aee5cc3b-78f4-43c7-a34e-677e9c182c45}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -476,6 +482,45 @@
       <Filter>World\AssetBundle</Filter>
     </ClCompile>
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherViewHost.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\CommandLine.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\Catalogue.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\Scenario.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\ScenarioValidator.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\ScenarioLoader.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\ScenarioVocabulary.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\ScenarioRunner.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\ScenarioCommandList.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\LiveCommandSink.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\HeadlessSetup.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Shared\Scenarios\SimHostCatalogue.cpp">
+      <Filter>Shared\Scenarios</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherScenarioHost.cpp">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1024,6 +1069,57 @@
       <Filter>World\AssetBundle\Testing</Filter>
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherViewHost.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\CommandLine.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Catalogue.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Scenario.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\ScenarioValidator.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\ScenarioLoader.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\ScenarioVocabulary.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\ScenarioRunner.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\ScenarioCommandList.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Testing\FakeCatalogue.h">
+      <Filter>Shared\Scenarios\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Testing\FakeVocabulary.h">
+      <Filter>Shared\Scenarios\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Testing\FakeFolderSource.h">
+      <Filter>Shared\Scenarios\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\Testing\FakeScenarioIo.h">
+      <Filter>Shared\Scenarios\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\LiveCommandSink.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\HeadlessSetup.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Shared\Scenarios\SimHostCatalogue.h">
+      <Filter>Shared\Scenarios</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherScenarioHost.h">
+      <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
     </ClInclude>
   </ItemGroup>

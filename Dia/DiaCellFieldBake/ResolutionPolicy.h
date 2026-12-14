@@ -1,0 +1,22 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace Dia::CellFieldBake
+{
+    // Resolution policy for choosing texels per unit based on grid extent and memory budget.
+    struct ResolutionPolicy
+    {
+        float tMin = 4.0f;
+        float tMax = 14.0f;
+        size_t budgetBytes = 80u << 20;  // 80 MiB default
+    };
+
+    // Chooses texels per unit to fit within budget.
+    // T = clamp(sqrt(budgetBytes / (bytesPerTexel * extentX * extentY)), tMin, tMax)
+    // where bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytesPerTexel
+    // Returns tMax if extents are non-positive.
+    float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
+                              uint32_t extraBytesPerTexel, const ResolutionPolicy& policy);
+}

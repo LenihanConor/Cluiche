@@ -338,8 +338,42 @@ TEST(WeatherTransportAnomaly, SignedPulseMovesOneCellDownwindAtMoistureRate)
     rig.Working().pressureAnomaly[kMid] = -0.4f;
     const uint32_t down = rig.Downwind(kMid);
     RunTransport(rig, rig.serial);
-    EXPECT_NEAR(rig.Working().pressureAnomaly[down], -0.4f * rig.params.moistureTransportRate, 1e-6f);
-    EXPECT_NEAR(rig.Working().pressureAnomaly[kMid], -0.4f * (1.0f - rig.params.moistureTransportRate), 1e-6f);
+    EXPECT_NEAR(rig.Working().pressureAnomaly[down], -0.4f * rig.params.anomalyTransportRate, 1e-6f);
+    EXPECT_NEAR(rig.Working().pressureAnomaly[kMid], -0.4f * (1.0f - rig.params.anomalyTransportRate), 1e-6f);
+}
+
+// Living Weather row 10b: the anomaly has its own transport rate, independent of the moisture rate.
+TEST(WeatherTransportAnomaly, UsesItsOwnTransportRateNotTheMoistureRate)
+{
+    Rig rig(Terrain());
+    rig.params.edgeInflow = false;
+    rig.params.moistureTransportRate = 0.4f;
+    rig.params.anomalyTransportRate = 0.2f;
+    rig.Capture();
+    rig.Uniform(1, 1.0f);
+    rig.Working().pressureAnomaly[kMid] = -0.4f;
+    const uint32_t down = rig.Downwind(kMid);
+    RunTransport(rig, rig.serial);
+    EXPECT_NEAR(rig.Working().pressureAnomaly[down], -0.4f * 0.2f, 1e-6f);
+    EXPECT_NEAR(rig.Working().pressureAnomaly[kMid], -0.4f * (1.0f - 0.2f), 1e-6f);
+}
+
+// The pin for "today's behaviour": with the anomaly rate equal to the moisture rate (the pre-row-10b shared rate) the
+// anomaly moves exactly as it did, bit for bit, against the reference gather.
+TEST(WeatherTransportAnomaly, AnomalyRateEqualToMoistureRateReproducesTheSharedRateBitForBit)
+{
+    Rig rig(Terrain());
+    rig.params.moistureTransportRate = 0.4f;
+    rig.params.anomalyTransportRate = 0.4f;
+    rig.Capture();
+    Seed(rig, 4242u);
+    float v[kN], sp[kN], outS[kN], fwd[kN];
+    CopyOut(rig.Working().pressureAnomaly, v);
+    CopyOut(rig.Working().windSpeed, sp);
+    RefTransport(rig.sim.Tables(), v, sp, 0.4f, false, false, outS, fwd);
+    RunTransport(rig, rig.serial);
+    for (uint32_t c = 0; c < kN; ++c)
+        EXPECT_EQ(memcmp(&fwd[c], &rig.Working().pressureAnomaly[c], sizeof(float)), 0) << "cell " << c;
 }
 
 TEST(WeatherTransportAnomaly, OffMapDownwindLosesItsAnomalyShare)
@@ -354,18 +388,28 @@ TEST(WeatherTransportAnomaly, OffMapDownwindLosesItsAnomalyShare)
     rig.Working().pressureAnomaly[edgeCell] = -0.25f;
     RunTransport(rig, rig.serial);
     // EC-16 (changed 2026-11-24, DECISION-141): the downwind-edge outflow leaves the map.
-    EXPECT_NEAR(rig.Working().pressureAnomaly[edgeCell], -0.25f * (1.0f - rig.params.moistureTransportRate), 1e-6f);
+    EXPECT_NEAR(rig.Working().pressureAnomaly[edgeCell], -0.25f * (1.0f - rig.params.anomalyTransportRate), 1e-6f);
 }
 
-TEST(WeatherTransportAnomaly, UniformAnomalyStaysUniformBeforeDecayWithEdgeInflowOn)
+TEST(WeatherTransportAnomaly, UniformAnomalyStaysUniformBeforeDecayExceptUpwindEdgeCells)
 {
+    // CHANGE-058: the anomaly has zero upwind inflow even with edge_inflow on, so the upwind-edge cells lose their outflow
+    // share (nothing replaces it) while every other cell stays uniform.
     Rig rig(Terrain());
     rig.Capture();
     rig.Uniform(0, 1.0f);
     for (uint32_t c = 0; c < kN; ++c) rig.Working().pressureAnomaly[c] = -0.2f;
     RunTransport(rig, rig.serial);
-    for (uint32_t c = 0; c < kN; ++c)   // AC 25 under the new EC-16: uniform at every cell
-        EXPECT_NEAR(rig.Working().pressureAnomaly[c], -0.2f, 1e-6f) << "cell " << c;
+    uint32_t upwindEdge = 0;
+    for (uint32_t c = 0; c < kN; ++c)
+    {
+        const uint32_t up = rig.sim.Tables().neighbours[c * 6 + (rig.sim.Tables().dirIndex[c] + 3) % 6];
+        const bool isUpwindEdge = up == kNoCell;
+        if (isUpwindEdge) ++upwindEdge;
+        const float expected = isUpwindEdge ? -0.2f * (1.0f - rig.params.anomalyTransportRate) : -0.2f;
+        EXPECT_NEAR(rig.Working().pressureAnomaly[c], expected, 1e-6f) << "cell " << c;
+    }
+    EXPECT_GT(upwindEdge, 0u);
 }
 
 TEST(WeatherTransportAnomaly, InflowOrderMatchesReferenceBitForBit)
@@ -376,7 +420,7 @@ TEST(WeatherTransportAnomaly, InflowOrderMatchesReferenceBitForBit)
     float v[kN], sp[kN], outS[kN], fwd[kN];
     CopyOut(rig.Working().pressureAnomaly, v);
     CopyOut(rig.Working().windSpeed, sp);
-    RefTransport(rig.sim.Tables(), v, sp, rig.params.moistureTransportRate, true, false, outS, fwd);
+    RefTransport(rig.sim.Tables(), v, sp, rig.params.anomalyTransportRate, false, false, outS, fwd);   // CHANGE-058: no anomaly edge inflow
     RunTransport(rig, rig.serial);
     for (uint32_t c = 0; c < kN; ++c)
         EXPECT_EQ(memcmp(&fwd[c], &rig.Working().pressureAnomaly[c], sizeof(float)), 0) << "cell " << c;
@@ -618,6 +662,34 @@ TEST(WeatherTransportBoundary, CellWithBothNeighboursOffMapGainsAndLosesNothing)
                 EXPECT_NEAR(f.temperature[c], h0 * hKeep, 1e-5f) << "edge=" << edge << " cell " << c;
             }
         }
+    }
+}
+
+TEST(WeatherTransportBoundary, PressureAnomalyIsNotReFedAtTheUpwindEdgeEvenWithEdgeInflowOn)
+{
+    // GDD CHANGE-058 (user decision 2026-12-11): the anomaly has zero upwind inflow, so a low sitting on the upwind edge is
+    // not re-fed; moisture keeps the zero-gradient edge term.
+    Rig rig(Terrain());
+    rig.params.edgeInflow = true;
+    rig.Capture();
+    rig.Uniform(0, 1.0f);
+    uint32_t edgeCell = kNoCell;
+    for (uint32_t c = 0; c < kN && edgeCell == kNoCell; ++c)
+    {
+        const uint32_t up = rig.sim.Tables().neighbours[c * 6 + (rig.sim.Tables().dirIndex[c] + 3) % 6];
+        if (up == kNoCell && rig.Downwind(c) != kNoCell) edgeCell = c;
+    }
+    ASSERT_NE(edgeCell, kNoCell);
+    rig.Working().pressureAnomaly[edgeCell] = -0.4f;
+    rig.Working().moisture[edgeCell] = 0.4f;
+    const float keep = 1.0f - rig.params.moistureTransportRate;
+    float expected = -0.4f;
+    for (uint32_t w = 0; w < 4; ++w)
+    {
+        RunTransport(rig, rig.serial);
+        expected *= keep;
+        EXPECT_NEAR(rig.Working().pressureAnomaly[edgeCell], expected, 1e-6f) << "week " << w;
+        EXPECT_NEAR(rig.Working().moisture[edgeCell], 0.4f, 1e-6f) << "moisture is still re-fed, week " << w;
     }
 }
 

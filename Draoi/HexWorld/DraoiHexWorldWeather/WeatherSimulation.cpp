@@ -97,6 +97,35 @@ void ResolveSeasonBaseline(Season season, const WeatherTerrain& terrain, const W
     for (uint32_t i = 0; i < n; ++i) out.Add(useInput ? baseline->temperature[i] : resolver.For(terrain.biome[i]));
 }
 
+void ResolveBlendedBaseline(const SeasonBlend& blend, const WeatherTerrain& terrain, const WeatherParameters& params,
+                            const BiomeRegistry& registry, const SeasonalBaselineInput* baseline, float* out)
+{
+    const uint32_t n = terrain.biome.Size();
+    const bool blended = blend.t != 0.0f;   // t == 0 is season `a` exactly: no arithmetic on `b`
+    if (baseline != nullptr && baseline->temperature.Size() == n)
+    {
+        const bool haveNext = blended && baseline->temperatureNext.Size() == n;
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            const float a = baseline->temperature[i];
+            out[i] = haveNext ? a + (baseline->temperatureNext[i] - a) * blend.t : a;
+        }
+        return;
+    }
+    const BaselineResolver resolverA(blend.a, params, registry);
+    if (!blended)
+    {
+        for (uint32_t i = 0; i < n; ++i) out[i] = resolverA.For(terrain.biome[i]);
+        return;
+    }
+    const BaselineResolver resolverB(blend.b, params, registry);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        const float a = resolverA.For(terrain.biome[i]);
+        out[i] = a + (resolverB.For(terrain.biome[i]) - a) * blend.t;
+    }
+}
+
 void WeatherSimulation::SeedFields(Season season, const WeatherTerrain& terrain, const WeatherParameters& params,
                                    const BiomeRegistry& registry, const SeasonalBaselineInput* baseline, WeatherFields& out)
 {
@@ -150,6 +179,9 @@ bool WeatherSimulation::Initialise(const WeatherTerrain& terrain, const WeatherP
     Take(mTerrain.biome, terrain.biome);
     mTerrain.width  = terrain.width;
     mTerrain.height = terrain.height;
+    mTerrain.worldSeed = terrain.worldSeed;
+    if (terrain.worldSeed == 0u && (params.stormGenesisEnabled || params.frontsEnabled))
+        DIA_LOG_INFO("Weather", "WeatherSimulation: terrain carries no world seed, storm genesis uses a hash of the terrain and fronts use seed 0");
     mCommittedIndex = 0;
     mWorkingIndex = 1;
     mPreviousIndex = 2;
@@ -182,6 +214,7 @@ void WeatherSimulation::BuildGridTables()
     SizeTo(mTables.dirIndex, n, uint8_t(0));
     SizeTo(mTables.dTemperature, n, 0.0f);
     SizeTo(mTables.dMoisture, n, 0.0f);
+    SizeTo(mTables.front, n, 0.0f);
     SizeTo(mTables.claimed, n * kForcingKindCount, uint8_t(0));
 
     mHandoff.Resize(n);
@@ -281,6 +314,8 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
     mCaptured.params = params;
     mCaptured.season = season;
     mCaptured.weekOfYear = weekOfYear;
+    mCaptured.stepDay = mCommittedWeek * 7ull;
+    mCaptured.fronts = MakeFrontWaves(params, mTerrain.worldSeed);
     mCaptured.westerlyBand = mPendingBand;
     mCaptured.influences = influences;
     CopyInto(mCaptured.orographicFactor, mPendingOrographic);
@@ -290,9 +325,10 @@ void WeatherSimulation::Capture(const WeatherParameters& params, Season season, 
     if (baseline != nullptr && !useInput)
         DIA_LOG_WARNING("Weather", "WeatherSimulation: Capture ignored per-cell baseline (%u entries for %u cells), using the table",
                         baseline->temperature.Size(), n);
-    const BaselineResolver resolver(season, params, registry);
-    for (uint32_t c = 0; c < n; ++c)
-        mCaptured.seasonBaseline[c] = useInput ? baseline->temperature[c] : resolver.For(mTerrain.biome[c]);
+    // season.curve = step keeps exactly the old season row; smooth blends the two neighbouring season centres (living-weather.md).
+    if (n > 0)
+        ResolveBlendedBaseline(SeasonBlendFor(params, season, weekOfYear), mTerrain, params, registry, useInput ? baseline : nullptr,
+                               &mCaptured.seasonBaseline[0]);
 
     // Forcings and cell sets.
     Refill(mCaptured.forcings, mForcings);

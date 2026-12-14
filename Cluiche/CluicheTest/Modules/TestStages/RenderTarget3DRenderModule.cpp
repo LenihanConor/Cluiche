@@ -162,6 +162,7 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     ++mPhaseTicks;
     // Every tick (not only on completion) so the stage sees altLook / phase changes.
     mResult.altLook = (mPhase == Phase::SettleNoPresent || mPhase == Phase::ReadB);
+    mResult.noDirLight = (mPhase == Phase::AmbientRef);
     mResult.heightfieldScene = (mPhase == Phase::Heightfield || mPhase == Phase::PostStack);
     mResult.heightfieldHorizon = (mPhase == Phase::Heightfield && mHfScene != 0) || (mPhase == Phase::PostStack && PostStackHorizon());
     mResult.miScene = (mPhase == Phase::Instanced);
@@ -362,6 +363,7 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
     case Phase::PassOn:
     case Phase::PassHalf:
     case Phase::PassOff:
+    case Phase::AmbientRef:
     {
         static const char* const kPassJson =
             R"({"layers":["shadow","opaque","decal","cutout","particles","translucent","post","debug3d","ui"],)"
@@ -371,7 +373,8 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         Dia::Bgfx3D::RenderPipeline& pipeline = mCanvas3D->GetRenderPipeline();
         const char* tag = mPhase == Phase::PassBase ? "RT3D_pass_base"
                         : mPhase == Phase::PassOn   ? "RT3D_pass_on"
-                        : mPhase == Phase::PassHalf ? "RT3D_pass_half" : "RT3D_pass_off";
+                        : mPhase == Phase::PassHalf ? "RT3D_pass_half"
+                        : mPhase == Phase::AmbientRef ? "RT3D_ambient_ref" : "RT3D_pass_off";
         if (mPhaseTicks == 1 && !mPassCaptured)
         {
             if (mPhase == Phase::PassOn)
@@ -410,6 +413,7 @@ void RenderTarget3DRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext&
         if (mPhase == Phase::PassBase) { mPhase = Phase::PassOn; return; }
         if (mPhase == Phase::PassOn)   { mPhase = Phase::PassHalf; return; }
         if (mPhase == Phase::PassHalf) { mPhase = Phase::PassOff; return; }
+        if (mPhase == Phase::PassOff)  { mPhase = Phase::AmbientRef; return; }
 
         // Instanced Sprites GPU scenes follow the post-pass phases.
         if (!BeginSprites())

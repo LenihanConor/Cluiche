@@ -1,4 +1,5 @@
 #include "WeatherTestbedModule.h"
+#include "WeatherTestbedStormCell.h"
 #include <World/Weather/WeatherModule.h>
 #include <DiaApplicationFlow/Application.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
@@ -12,9 +13,12 @@
 #endif
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
+#include <DiaCore/FilePath/Path.h>
+#include <DiaCore/FilePath/PathStore.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <Shared/CoWCalendar.h>
 #include <chrono>
+#include <filesystem>
 
 namespace CoW {
 
@@ -24,6 +28,7 @@ namespace
 {
 constexpr const char* kLog = "WeatherTestbed";
 constexpr const char* kWorldReadyMetric = "weather_testbed.world_ready_ms";
+constexpr const char* kScenarioVocabularyAlias = "json.weather_testbed_scenario_vocabulary";
 const Dia::Observation::Metric::MetricInfo kWorldReadyInfo{ "Weather testbed world ready", "Last bundle load request to Ready", "ms" };
 
 // The real sink: every command is a sim-hosted command posted by name through DiaAPI.
@@ -118,6 +123,96 @@ public:
 private:
     Cluiche::AppFlow::SimQueryHostModule& mHost;
 };
+
+// ---- Guided scenarios: the seams the stage supplies to WeatherScenarioHost ----
+
+// The stage's world load, as a scenario sees it.
+class ModuleWorldSource : public Scenarios::IWorldSource
+{
+public:
+    explicit ModuleWorldSource(WeatherTestbedModule& module) : mModule(module) {}
+    std::string CurrentWorld() const override
+    {
+        return !mModule.GetRequestedBundleId().empty() ? mModule.GetRequestedBundleId() : mModule.GetBundleStatus().bundleId;
+    }
+    bool IsReady() const override
+    {
+        return mModule.GetBundleState() == WeatherTestbedBundleState::kReady
+            && mModule.GetBundleStatus().bundleId == mModule.GetRequestedBundleId();
+    }
+    bool Request(const std::string& world, std::string& error) override
+    {
+        if (mModule.LoadBundle(world.c_str())) { return true; }
+        error = mModule.GetLastBundleError().empty() ? std::string("the world load was refused") : mModule.GetLastBundleError();
+        return false;
+    }
+    bool HasFailed(std::string& why) const override
+    {
+        if (mModule.GetBundleState() != WeatherTestbedBundleState::kFailed) { return false; }
+        why = mModule.GetLastBundleError();
+        return true;
+    }
+private:
+    WeatherTestbedModule& mModule;
+};
+
+class ModuleClockControl : public Scenarios::IClockControl
+{
+public:
+    explicit ModuleClockControl(std::function<void()> pause) : mPause(std::move(pause)) {}
+    void Pause() override { if (mPause) { mPause(); } }
+private:
+    std::function<void()> mPause;
+};
+
+#ifdef DIA_DEBUG
+// The walkthrough drives the shared view through its own layer and overlay calls. The overlay states found when the first step
+// changes one are what "restore defaults" returns to, together with the stage's start layer.
+class ModuleViewControl : public Scenarios::IViewControl
+{
+public:
+    explicit ModuleViewControl(std::function<WeatherViewHost*()> host) : mHost(std::move(host)) {}
+    void ShowLayer(const std::string& layerId) override
+    {
+        if (WeatherViewHost* host = mHost()) { if (Draoi::HexWorld::HexWorldView* v = host->View()) { v->SetLayer(layerId.c_str()); } }
+    }
+    void SetOverlay(const std::string& overlayId, bool on) override
+    {
+        WeatherViewHost* host = mHost();
+        if (host == nullptr || host->View() == nullptr) { return; }
+        if (!mSaved)
+        {
+            mSaved = true;
+            mDefaults.clear();
+            const Json::Value status = host->Status();
+            for (const Json::Value& o : status["overlays"]) { mDefaults.emplace_back(o["id"].asString(), o["enabled"].asBool()); }
+        }
+        host->View()->SetOverlayEnabled(overlayId.c_str(), on);
+    }
+    void RestoreDefaults() override
+    {
+        WeatherViewHost* host = mHost();
+        if (host == nullptr || host->View() == nullptr) { return; }
+        for (const auto& d : mDefaults) { host->View()->SetOverlayEnabled(d.first.c_str(), d.second); }
+        mDefaults.clear();
+        mSaved = false;
+        host->View()->SetLayer(WeatherViewHost::kStartLayer);
+    }
+private:
+    std::function<WeatherViewHost*()> mHost;
+    std::vector<std::pair<std::string, bool>> mDefaults;
+    bool mSaved = false;
+};
+#else
+// Release has no view; the walkthrough then shows its text only.
+class NullViewControl : public Scenarios::IViewControl
+{
+public:
+    void ShowLayer(const std::string&) override {}
+    void SetOverlay(const std::string&, bool) override {}
+    void RestoreDefaults() override {}
+};
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -151,6 +246,84 @@ void WeatherTestbedModule::TryRegisterCommands()
     {
         DIA_LOG_ERROR(kLog, "WeatherTestbedModule: registration of cow.weathertestbed.* was rejected, none registered");
     }
+    // Scenarios start with the real sim query host only (their dispatch and export are that host's).
+    if (mCommandHost == nullptr && mOwnedCommandHost)
+    {
+        if (Cluiche::AppFlow::SimQueryHostModule* queryHost = mSimQueryRef.Get()) { StartScenarios(*queryHost, *host); }
+    }
+}
+
+//-----------------------------------------------------------------------------
+// The scenario host over this stage: the world load, the game-speed pause, the shared view, and the sim-hosted dispatch.
+void WeatherTestbedModule::StartScenarios(Cluiche::AppFlow::SimQueryHostModule& queryHost, Debug::ISimCommandHost& host)
+{
+    StopScenarios();
+    mScenarioWorld.reset(new ModuleWorldSource(*this));
+    mScenarioClock.reset(new ModuleClockControl([this]()
+    {
+        Cluiche::AppFlow::SimQueryHostModule* q = mSimQueryRef.Get();
+        if (q == nullptr) { return; }
+        Json::Value args(Json::objectValue);
+        args["tier"] = 0;
+        Json::Value reply;
+        q->GetHost().Execute(Dia::Core::StringCRC(GameSpeedControllerModule::kSetSpeedCommandName), args, reply);
+    }));
+#ifdef DIA_DEBUG
+    mScenarioView.reset(new ModuleViewControl([this]() -> WeatherViewHost* { return mViewHost.get(); }));
+#else
+    mScenarioView.reset(new NullViewControl());
+#endif
+
+    WeatherScenarioHost::Deps deps;
+    // The scenario files are catalogued assets: the deployed folder is wherever the vocabulary's alias resolves. With no alias
+    // (a bare dev run) the host's repo-relative defaults stand.
+    {
+        const Dia::Core::Path::Alias vocabularyAlias(kScenarioVocabularyAlias);
+        if (Dia::Core::PathStore::IsPathAliasRegistered(vocabularyAlias))
+        {
+            deps.vocabularyPath = Dia::Core::PathStore::ResolvePathToCString(vocabularyAlias);
+            deps.folderPath = std::filesystem::path(deps.vocabularyPath).parent_path().string();
+        }
+    }
+    deps.world = mScenarioWorld.get();
+    deps.clock = mScenarioClock.get();
+    deps.view = mScenarioView.get();
+    deps.exportHost = &queryHost.GetHost();
+    deps.execute = [this](const std::string& name, const Json::Value& args, Json::Value& result)
+    {
+        Cluiche::AppFlow::SimQueryHostModule* q = mSimQueryRef.Get();
+        if (q == nullptr) { return Dia::DebugServer::SimReplyStatus::UnknownName; }
+        return q->GetHost().Execute(Dia::Core::StringCRC(name.c_str()), args, result);
+    };
+    deps.worldIds = [this]() { return ListBundleIds(); };
+    deps.chosenCell = [this](std::string& value, std::string& error)
+    {
+        WeatherModule* weather = mWeatherRef.Get();
+        const Draoi::HexWorld::Weather::WeatherSimulation* sim = weather != nullptr ? weather->GetStage().ReadableSim() : nullptr;
+        uint32_t cell = 0;
+        if (sim != nullptr && WeatherTestbed::ChooseStormCell(sim->Terrain(), cell)) { value = std::to_string(cell); return true; }
+        error = "the loaded world has no open ocean cell for a storm";
+        return false;
+    };
+    mScenarioHost.reset(new WeatherScenarioHost(deps));
+    if (!mScenarioHost->Start(host))
+    {
+        DIA_LOG_ERROR(kLog, "WeatherTestbedModule: the scenario host did not start, cow.scenario.* not registered");
+        mScenarioHost.reset();
+        return;
+    }
+    mCommands.SetScenarioSource([this]() { return mScenarioHost ? mScenarioHost->Status() : Json::Value(); });
+}
+
+//-----------------------------------------------------------------------------
+void WeatherTestbedModule::StopScenarios()
+{
+    mCommands.SetScenarioSource(nullptr);
+    if (mScenarioHost) { mScenarioHost->Stop(); }
+    mScenarioHost.reset();
+    mScenarioView.reset();
+    mScenarioClock.reset();
+    mScenarioWorld.reset();
 }
 
 //-----------------------------------------------------------------------------
@@ -483,6 +656,11 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 #else
     (void)ctx;
 #endif
+    if (mScenarioHost)
+    {
+        const GameSpeedControllerModule* speed = mGameSpeedRef.Get();
+        mScenarioHost->Update(speed != nullptr && !speed->GetController().IsPaused());
+    }
 
     // Plan row 24 (AC 26): log weekly step ms at most once per week if we have new data
     if (mBundleState == WeatherTestbedBundleState::kReady)
@@ -521,7 +699,14 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
     mBundleStatus = mPendingBundle;
     mHintFallbackId.clear();
     // The world changed: the selector cells are per world, so resolve them over the weather the new bundle just spun up.
-    if (WeatherModule* weather = mWeatherRef.Get()) { ResolveSelectors(weather->GetStage()); }
+    if (WeatherModule* weather = mWeatherRef.Get())
+    {
+        ResolveSelectors(weather->GetStage());
+        weather->SetDebugWorldName(mBundleStatus.bundleId);   // the weather card's world footer
+#ifdef DIA_DEBUG
+        weather->RefreshDebugStats();
+#endif
+    }
     else { mSelectors.Clear(); mSelectorsLoaded = false; }
     mBundleState = WeatherTestbedBundleState::kReady;
     mPendingLoaded = false;
@@ -540,6 +725,7 @@ void WeatherTestbedModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 //-----------------------------------------------------------------------------
 Dia::ApplicationFlow::StopResult WeatherTestbedModule::DoStop()
 {
+    StopScenarios();   // first: a running scenario restores the view and unregisters while the view and command host still live
     if (mWorldReadyGauge != nullptr)
     {
         Dia::Observation::Metric::MetricRegistry::Instance().Unregister(Dia::Core::StringCRC(kWorldReadyMetric));

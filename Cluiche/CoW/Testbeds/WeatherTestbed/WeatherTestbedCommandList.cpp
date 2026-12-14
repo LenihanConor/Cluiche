@@ -160,6 +160,11 @@ Json::Value WeatherTestbedCommandList::HandleStatus(const Json::Value&)
         }
     }
     if (mView) { r["view"] = mView(); }
+    if (mScenarios)
+    {
+        const Json::Value scenarios = mScenarios();
+        if (!scenarios.isNull()) { r["scenarios"] = scenarios; }
+    }
 #ifdef DIA_DEBUG
     r["perfLabel"] = "NotMeasured (Debug)";
 #else

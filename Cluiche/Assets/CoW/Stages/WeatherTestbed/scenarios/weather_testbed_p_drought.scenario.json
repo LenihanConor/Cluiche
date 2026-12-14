@@ -1,0 +1,17 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_p_drought",
+  "world": "dry_interior",
+  "setup": [ "cow.weather.load_preset name=drought" ],
+  "watch": "The drought preset: high pressure parked over the interior. Watch rain stop while the coast stays comparatively wet.",
+  "checks": [
+    "weather_testbed.t6.droughts_found",
+    "weather_testbed.t6.dry_spell_4w",
+    "weather_testbed.t6.inland_drier"
+  ],
+  "walkthrough": [
+    { "overlays": ["pressure"], "text": "A high-pressure centre sits over the interior." },
+    { "overlays": ["precipitation"], "text": "Rain stops under it." }
+  ]
+}

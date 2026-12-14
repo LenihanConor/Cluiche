@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weather debug card: redesign mockup v1</title>
+<style>
+/* Panel palette copied from Cluiche/Assets/CoW/Global/Presentation/UI/debug-panel.html. No flex `gap`: the in-game
+   browser drops it (the cause of the run-on stats), so all spacing here is margins, padding and tables. */
+:root { --accent: #3fb6cf; --bg: #0d0d0d; --card: #151515; --line: #232323; --dim: #6b6b6b; --text: #c9c9c9; --label: #8a8a8a;
+        --ok: #3a9a5a; --warn: #c8882a; --bad: #d04040; --info: #5a9fd4; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: #070707; color: var(--text); font: 11px/1.4 Consolas, "Cascadia Mono", monospace; }
+h1 { font: 600 15px/1.3 "Segoe UI", sans-serif; color: #ddd; margin: 0 0 4px; }
+h2 { font: 600 12px/1.3 "Segoe UI", sans-serif; color: #aaa; margin: 28px 0 8px; text-transform: uppercase; letter-spacing: .06em; }
+p.note { font: 12px/1.5 "Segoe UI", sans-serif; color: #888; max-width: 900px; margin: 0 0 10px; }
+.row { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.row > .col { margin: 0 22px 22px 0; }
+.cap { font: 11px/1.4 "Segoe UI", sans-serif; color: #777; margin: 0 0 6px; width: 340px; }
+
+/* Card shell */
+.card { width: 340px; background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent); }
+.hdr { display: flex; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.tog { width: 12px; height: 12px; background: var(--accent); color: #000; font-size: 9px; text-align: center; line-height: 12px; margin-right: 7px; }
+.ttl { font-weight: 700; color: #e6e6e6; margin-right: 8px; }
+.headline { margin-left: auto; color: #9a9a9a; white-space: nowrap; }
+.headline b { color: #dcdcdc; font-weight: 600; }
+.body { padding: 7px 9px 9px; }
+
+/* Status strip */
+.chip { display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; margin: 0 4px 0 0; border: 1px solid; }
+.chip.ok   { color: var(--ok);   border-color: #23502f; background: #0f1d13; }
+.chip.info { color: var(--info); border-color: #24415a; background: #0e1820; }
+.chip.warn { color: var(--warn); border-color: #5a3f16; background: #1e160a; }
+.chip.bad  { color: #ff6a6a;     border-color: #6a2020; background: #240c0c; }
+.banner { padding: 5px 7px; margin: 0 0 8px; font-size: 10.5px; border-left: 3px solid; }
+.banner.bad { border-color: var(--bad); background: #220d0d; color: #f09a9a; }
+.banner .why { color: #b97a7a; display: block; margin-top: 2px; }
+
+/* Year strip: 52 weeks in four seasons, a marker on the current week */
+.year { position: relative; height: 16px; margin: 4px 0 2px; }
+.year .s { position: absolute; top: 4px; height: 8px; }
+.year .s1 { left: 0;   width: 25%; background: #2f5a35; }
+.year .s2 { left: 25%; width: 25%; background: #6a6a2a; }
+.year .s3 { left: 50%; width: 25%; background: #6a4222; }
+.year .s4 { left: 75%; width: 25%; background: #2b4a66; }
+.year .mk { position: absolute; top: 0; width: 2px; height: 16px; background: #fff; }
+.yearlbl { display: flex; color: var(--dim); font-size: 9px; }
+.yearlbl span { width: 25%; }
+.yearlbl span.cur { color: #ddd; }
+
+/* Section */
+.sec { margin-top: 9px; }
+.sech { color: var(--accent); font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid var(--line); padding-bottom: 2px; margin-bottom: 4px; }
+.sech .aside { float: right; color: var(--dim); text-transform: none; letter-spacing: 0; }
+table.kv { width: 100%; border-collapse: collapse; }
+table.kv td { padding: 2px 0; vertical-align: middle; white-space: nowrap; }
+table.kv td.k { color: var(--label); width: 104px; }
+table.kv td.v { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; width: 74px; padding-right: 8px; }
+table.kv td.v .u { color: var(--dim); }
+table.kv td.bar { width: 100px; }
+table.kv td.d { color: var(--dim); text-align: right; width: 44px; font-size: 10px; }
+.d.up { color: var(--info); } .d.dn { color: var(--warn); }
+.mb { height: 6px; background: #222; position: relative; }
+.mb i { position: absolute; left: 0; top: 0; bottom: 0; background: #4f8fb8; }
+.mb.snow i { background: #c9d6e2; }
+.mb.cost i { background: var(--ok); }
+.mb.cost.hot i { background: var(--warn); }
+.mb .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #888; }
+
+/* Storm list */
+table.storms { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+table.storms th { color: var(--dim); font-weight: normal; text-align: left; padding: 1px 0; font-size: 9.5px; }
+table.storms td { padding: 2px 0; color: var(--text); }
+table.storms td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.life { display: inline-block; width: 40px; height: 5px; background: #222; position: relative; vertical-align: middle; }
+.life i { position: absolute; left: 0; top: 0; bottom: 0; background: #b06ad0; }
+.none { color: var(--dim); font-style: italic; }
+
+/* Sparkline of the last 16 step costs */
+.spark { display: inline-block; height: 14px; vertical-align: middle; }
+.spark i { display: inline-block; width: 4px; margin-right: 1px; background: #3a7a4a; vertical-align: bottom; }
+
+/* Toggles and footer */
+.togs { margin: 2px 0 0; }
+.cb { display: inline-block; margin-right: 12px; color: #b0b0b0; cursor: pointer; }
+.cb .bx { display: inline-block; width: 11px; height: 11px; border: 1px solid var(--accent); background: var(--accent); color: #000; font-size: 8px; text-align: center; line-height: 10px; margin-right: 4px; vertical-align: -1px; }
+.cb.off { color: #666; } .cb.off .bx { background: transparent; border-color: #444; color: transparent; }
+.cb .key { color: var(--dim); margin-left: 3px; }
+.foot { margin-top: 9px; padding-top: 5px; border-top: 1px solid var(--line); color: var(--dim); font-size: 10px; }
+.foot b { color: #9a9a9a; font-weight: normal; }
+.foot .sep { margin: 0 5px; color: #333; }
+
+/* Before */
+.old .stats { padding: 5px 0; border-top: 1px solid #1e1e1e; border-bottom: 1px solid #1e1e1e; font-size: 10px; color: #444; word-break: break-all; }
+.old .stats .v { color: #777; }
+.old .desc { color: #555; font-style: italic; margin-bottom: 6px; }
+
+.callouts { font: 12px/1.55 "Segoe UI", sans-serif; color: #999; max-width: 380px; }
+.callouts li { margin-bottom: 5px; }
+.callouts b { color: #ccc; }
+</style>
+</head>
+<body>
+
+<h1>Weather debug card: redesign mockup v1</h1>
+<p class="note">The WeatherDebugDomain card in the in-game debug panel (WeatherTestbed and the game). Now: one run-on line of 17 alphabetically sorted camelCase keys. Proposed: a header that says what the weather is doing, a calm status strip, a year strip, three short sections with bars and week-over-week change, and a dim setup footer. All values below are from the 2026-12-11 screenshot (coast_range, week 4) or plausible for it.</p>
+
+<h2>Before / after</h2>
+<div class="row">
+  <div class="col">
+    <div class="cap">Before (as captured). The headline is the alphabetically first key; "degraded yes" reads as a fault although it is expected here.</div>
+    <div class="card old">
+      <div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline">baselineProvider: table</span></div>
+      <div class="body">
+        <div class="desc">A4 weather: week, season, grid totals, step cost and the wind overlay</div>
+        <div class="togs"><span class="cb"><span class="bx">✓</span>Wind overlay</span></div>
+        <div class="stats">baselineProvider <span class="v">table</span>cellCount <span class="v">2772</span>commandsRegistered <span class="v">yes</span>degraded <span class="v">yes</span>degradedReason <span class="v">fallback_baseline</span>lastStepMs <span class="v">7.263</span>layersRegistered <span class="v">no</span>meanMoisture <span class="v">0.488</span>overlayEnabled <span class="v">yes</span>parameterSource <span class="v">file</span>rainingCells <span class="v">458</span>season <span class="v">0</span>seasonName <span class="v">Spring</span>slackDays <span class="v">0</span>slackText <span class="v">0 days</span>totalSnowPack <span class="v">32.406</span>week <span class="v">4</span>worldBundle</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">After: normal running (WeatherTestbed, no storm).</div>
+    <div class="card">
+      <div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span>
+        <span class="headline"><b>Spring</b> · wk 4 · <b>17%</b> raining</span></div>
+      <div class="body">
+        <div><span class="chip ok">● running</span><span class="chip info" title="Ecology is not in this stage, so the seasonal baseline comes from the biome table. Expected in WeatherTestbed.">baseline: biome table (no ecology)</span></div>
+
+        <div class="year"><span class="s s1"></span><span class="s s2"></span><span class="s s3"></span><span class="s s4"></span><span class="mk" style="left:7.7%"></span></div>
+        <div class="yearlbl"><span class="cur">Spring wk 4/13</span><span>Summer</span><span>Autumn</span><span>Winter</span></div>
+
+        <div class="sec">
+          <div class="sech">Now <span class="aside">vs last week</span></div>
+          <table class="kv">
+            <tr><td class="k">Raining cells</td><td class="v">458 <span class="u">/ 2772</span></td><td class="bar"><div class="mb"><i style="width:16.5%"></i></div></td><td class="d up">▲ 31</td></tr>
+            <tr><td class="k">Mean moisture</td><td class="v">0.49</td><td class="bar"><div class="mb"><i style="width:48.8%"></i></div></td><td class="d dn">▼ 0.02</td></tr>
+            <tr><td class="k">Snow pack</td><td class="v">32.4 <span class="u">Σ</span></td><td class="bar"><div class="mb snow"><i style="width:22%"></i></div></td><td class="d dn">▼ 6.1</td></tr>
+          </table>
+        </div>
+
+        <div class="sec">
+          <div class="sech">Storms &amp; influences <span class="aside">0 active</span></div>
+          <div class="none">none: drop one with cow.weather.influence add storm</div>
+        </div>
+
+        <div class="sec">
+          <div class="sech">Step <span class="aside">last 16</span></div>
+          <table class="kv">
+            <tr><td class="k">CPU</td><td class="v">7.3 <span class="u">ms</span></td><td class="bar"><div class="mb cost"><i style="width:29%"></i><span class="lim" style="left:100%"></span></div></td>
+                <td class="d"><span class="spark"><i style="height:9px"></i><i style="height:10px"></i><i style="height:8px"></i><i style="height:9px"></i><i style="height:11px"></i><i style="height:9px"></i><i style="height:8px"></i><i style="height:9px"></i></span></td></tr>
+            <tr><td class="k">Lands</td><td class="v">on time</td><td class="bar" colspan="2" style="color:#6b6b6b">slack 0 days · deferred</td></tr>
+          </table>
+        </div>
+
+        <div class="sec">
+          <div class="togs"><span class="cb"><span class="bx">✓</span>Wind arrows<span class="key">W</span></span></div>
+        </div>
+
+        <div class="foot">world <b>coast_range</b><span class="sep">|</span>params <b>file</b><span class="sep">|</span>layers <b>10</b><span class="sep">|</span>cmds <b>8</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">After: a storm in flight (the case G2 just made visible).</div>
+    <div class="card">
+      <div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span>
+        <span class="headline"><b>Spring</b> · wk 6 · <b>1 storm</b></span></div>
+      <div class="body">
+        <div><span class="chip ok">● running</span><span class="chip info">baseline: biome table (no ecology)</span></div>
+        <div class="year"><span class="s s1"></span><span class="s s2"></span><span class="s s3"></span><span class="s s4"></span><span class="mk" style="left:11.5%"></span></div>
+        <div class="yearlbl"><span class="cur">Spring wk 6/13</span><span>Summer</span><span>Autumn</span><span>Winter</span></div>
+
+        <div class="sec">
+          <div class="sech">Now <span class="aside">vs last week</span></div>
+          <table class="kv">
+            <tr><td class="k">Raining cells</td><td class="v">512 <span class="u">/ 2772</span></td><td class="bar"><div class="mb"><i style="width:18.5%"></i></div></td><td class="d up">▲ 54</td></tr>
+            <tr><td class="k">Mean moisture</td><td class="v">0.47</td><td class="bar"><div class="mb"><i style="width:47%"></i></div></td><td class="d dn">▼ 0.01</td></tr>
+            <tr><td class="k">Snow pack</td><td class="v">24.9 <span class="u">Σ</span></td><td class="bar"><div class="mb snow"><i style="width:17%"></i></div></td><td class="d dn">▼ 3.8</td></tr>
+            <tr><td class="k">Deepest low</td><td class="v">−0.21</td><td class="bar" colspan="2" style="color:#9a9a9a">cell 1417 · <span style="color:#5a9fd4">rain ×1.24</span></td></tr>
+          </table>
+        </div>
+
+        <div class="sec">
+          <div class="sech">Storms &amp; influences <span class="aside">1 active</span></div>
+          <table class="storms">
+            <tr><th>#</th><th>kind</th><th>source</th><th class="n">strength</th><th>life</th><th class="n">left</th></tr>
+            <tr><td>3</td><td>storm</td><td>debug</td><td class="n">1.00</td><td><span class="life"><i style="width:33%"></i></span></td><td class="n">2 wk</td></tr>
+          </table>
+        </div>
+
+        <div class="sec">
+          <div class="sech">Step <span class="aside">last 16</span></div>
+          <table class="kv">
+            <tr><td class="k">CPU</td><td class="v">7.9 <span class="u">ms</span></td><td class="bar"><div class="mb cost"><i style="width:32%"></i><span class="lim" style="left:100%"></span></div></td>
+                <td class="d"><span class="spark"><i style="height:9px"></i><i style="height:9px"></i><i style="height:10px"></i><i style="height:9px"></i><i style="height:12px"></i><i style="height:11px"></i><i style="height:10px"></i><i style="height:10px"></i></span></td></tr>
+            <tr><td class="k">Lands</td><td class="v">on time</td><td class="bar" colspan="2" style="color:#6b6b6b">slack 0 days · deferred</td></tr>
+          </table>
+        </div>
+        <div class="sec"><div class="togs"><span class="cb"><span class="bx">✓</span>Wind arrows<span class="key">W</span></span></div></div>
+        <div class="foot">world <b>coast_range</b><span class="sep">|</span>params <b>file</b><span class="sep">|</span>layers <b>10</b><span class="sep">|</span>cmds <b>8</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>States</h2>
+<div class="row">
+  <div class="col">
+    <div class="cap">Collapsed: the header alone says what the weather is doing (season, week, the most interesting fact).</div>
+    <div class="card"><div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline"><b>Spring</b> · wk 4 · <b>17%</b> raining</span></div></div>
+    <div style="height:8px"></div>
+    <div class="card"><div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline"><b>Spring</b> · wk 6 · <b>1 storm</b></span></div></div>
+    <div style="height:8px"></div>
+    <div class="card"><div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline" style="color:#ff6a6a">● failing: params</span></div></div>
+    <div style="height:8px"></div>
+    <div class="card"><div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline">waiting for world…</span></div></div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Failing: a real fault is a red banner with the cause, never a "degraded yes" row. Numbers dim because they are stale.</div>
+    <div class="card" style="border-left-color:#d04040">
+      <div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline" style="color:#ff6a6a">● failing: params</span></div>
+      <div class="body">
+        <div class="banner bad">Weather is not stepping: parameter file rejected
+          <span class="why">weather_parameters.schema.json: precipitation.snow_threshold 0.9 &gt; snow.melt_threshold 0.6 (constraint). Fix the pack or run cow.weather.params reload.</span></div>
+        <div style="opacity:.45">
+          <div class="year"><span class="s s1"></span><span class="s s2"></span><span class="s s3"></span><span class="s s4"></span><span class="mk" style="left:7.7%"></span></div>
+          <div class="yearlbl"><span class="cur">Spring wk 4/13</span><span>Summer</span><span>Autumn</span><span>Winter</span></div>
+          <div class="sec"><div class="sech">Now <span class="aside">last good week</span></div>
+            <table class="kv"><tr><td class="k">Raining cells</td><td class="v">458 <span class="u">/ 2772</span></td><td class="bar"><div class="mb"><i style="width:16.5%"></i></div></td><td class="d">–</td></tr></table></div>
+        </div>
+        <div class="foot">world <b>coast_range</b><span class="sep">|</span>params <b style="color:#ff6a6a">rejected</b><span class="sep">|</span>layers <b>10</b><span class="sep">|</span>cmds <b>8</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="cap">Step over budget: the cost bar turns amber past half the budget, and the lands row warns when the step is late.</div>
+    <div class="card">
+      <div class="hdr"><span class="tog">✓</span><span class="ttl">Weather</span><span class="headline"><b>Summer</b> · wk 19 · <span style="color:#c8882a">step late</span></span></div>
+      <div class="body">
+        <div><span class="chip warn">● step late 2 days</span><span class="chip info">baseline: biome table (no ecology)</span></div>
+        <div class="sec">
+          <div class="sech">Step <span class="aside">last 16</span></div>
+          <table class="kv">
+            <tr><td class="k">CPU</td><td class="v" style="color:#c8882a">18.6 <span class="u">ms</span></td><td class="bar"><div class="mb cost hot"><i style="width:74%"></i><span class="lim" style="left:100%"></span></div></td>
+                <td class="d"><span class="spark"><i style="height:6px"></i><i style="height:7px"></i><i style="height:7px"></i><i style="height:9px"></i><i style="height:11px"></i><i style="height:13px;background:#c8882a"></i><i style="height:14px;background:#c8882a"></i><i style="height:14px;background:#c8882a"></i></span></td></tr>
+            <tr><td class="k">Lands</td><td class="v" style="color:#c8882a">2 days late</td><td class="bar" colspan="2" style="color:#6b6b6b">slack −2 days · deferred</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>What changes and why</h2>
+<div class="row">
+  <ul class="callouts col">
+    <li><b>Readable at a glance.</b> A label | value | bar | change table, not a wrapped line. Labels in words, units in grey, values right-aligned with tabular digits.</li>
+    <li><b>The header earns its place.</b> Season, week and the one interesting fact (raining share, a storm, a fault, a late step) instead of the first key alphabetically.</li>
+    <li><b>Expected is not a fault.</b> The fallback baseline is a blue info chip with a tooltip. Only Failing is red, as a banner with the cause and the fix.</li>
+    <li><b>Change, not just state.</b> Each "Now" row shows the change since last week, so seasons and storms read as motion.</li>
+  </ul>
+  <ul class="callouts col">
+    <li><b>Storms are first-class.</b> Active influences with kind, source, strength and life left, plus the deepest low and its current rain boost (the G2 rule).</li>
+    <li><b>Step cost has context.</b> Bar against a budget, a 16-step sparkline, and "lands on time / N days late" in place of a bare "slack 0 days".</li>
+    <li><b>Setup moves to a dim footer.</b> World bundle, params source, layer and command counts: checked once, not read every frame. "layersRegistered no" (stale since the shared view) becomes a count.</li>
+    <li><b>Removed:</b> duplicate rows (season + seasonName, slackDays + slackText, degraded + degradedReason, overlayEnabled vs the toggle), and the one-line description.</li>
+  </ul>
+</div>
+
+<h2>Open questions</h2>
+<ul class="callouts" style="max-width:900px">
+  <li><b>Step budget.</b> The bar needs a number. Proposed: a sidecar <code>debug.step_budget_ms</code> (default 25 ms, amber past half). Or omit the bar and keep the sparkline only.</li>
+  <li><b>Scope of the renderer fix.</b> The run-on line affects every Dia card. Option A: fix the generic stats renderer for all cards (label/value rows, words for keys) and give the panel an optional ordered <code>sections</code> contract that this card uses. Option B: a bespoke weather renderer only. A is recommended.</li>
+  <li><b>Deepest low location.</b> Shown as a cell index. A click could select that cell on the shared view (one command); worth it?</li>
+</ul>
+
+</body>
+</html>

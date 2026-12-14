@@ -46,7 +46,7 @@ private:
     enum class Phase : uint32_t
     {
         WaitCanvas, SettlePresent, ReadA, SettleNoPresent, ReadB, Resizing, SettleAfter, ReadC,
-        PassBase, PassOn, PassHalf, PassOff, Sprites, Heightfield, PostStack, Instanced, Done
+        PassBase, PassOn, PassHalf, PassOff, AmbientRef, Sprites, Heightfield, PostStack, Instanced, Done
     };
 
     struct Rgba { uint8_t r = 0, g = 0, b = 0, a = 0; };

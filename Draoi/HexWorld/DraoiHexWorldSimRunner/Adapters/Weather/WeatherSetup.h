@@ -19,6 +19,7 @@ namespace Draoi::HexWorld::SimRunner::Weather
     constexpr const char* kSetupApplyPreset = "weather.apply_preset";            // args: preset (text)    (week 0, no spin-up)
     constexpr const char* kSetupSetParameter = "weather.set_parameter";          // args: key (text), value (week 0)
     constexpr const char* kSetupStormForcing = "weather.storm_forcing";          // args: cell, intensity, hold_weeks (week >= 1)
+    constexpr const char* kSetupStormInfluence = "weather.storm_influence";      // args: cell, strength, radius (week >= 1)
 
     // Builders for the four steps. The result is a plain SetupCommand; add it to RunSpec::setup.
     SetupCommand MakeStartWeekOffset(uint32_t weeks);
@@ -27,6 +28,10 @@ namespace Draoi::HexWorld::SimRunner::Weather
     // A PressureHold at `intensity` (the pressure value, [0, 1]) on `cell`, added before published week `week` and held
     // `holdWeeks` weeks. The hold is signed so a bad plan can be expressed (and rejected).
     SetupCommand MakeStormForcing(uint32_t cell, double intensity, int32_t holdWeeks, uint32_t week = 1);
+    // The real storm path: a one-week "storm" influence (the catalogue's impulse kind) of `strength` ([0, 1]) in a circle of
+    // `radius` cells around `cell`, added before published week `week`. It seeds the carried pressure anomaly, which is then
+    // advected and decays on its own. Needs the adapter's influence catalogue (SetInfluenceCatalogue).
+    SetupCommand MakeStormInfluence(uint32_t cell, double strength, uint32_t radius, uint32_t week = 1);
 
     // What a run's setup resolved to; the adapter reports it back so checks read it from the run, not from constants.
     struct WeatherSetupInfo
@@ -42,6 +47,8 @@ namespace Draoi::HexWorld::SimRunner::Weather
         uint32_t stormStartWeek = 0;       // published week the forcing is added before
         uint32_t holdWeeks = 0;
         uint32_t stormReleaseWeek = 0;     // committed week at which the forcing has expired: spinUp + (stormStartWeek - 1) + hold
+        bool     stormIsInfluence = false; // weather.storm_influence: stormIntensity is the strength, holdWeeks is 1
+        uint32_t stormRadius = 0;          // influence storm: circle radius in cells
     };
 
     constexpr unsigned int kMaxWeatherParamSets = kMaxSetupCommands;

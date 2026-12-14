@@ -53,6 +53,7 @@ struct WeatherTerrain
     Dia::Core::Containers::DynamicArray<WaterSource> waterSource;
     Dia::Core::Containers::DynamicArray<BiomeIndex>  biome;
     uint32_t width = 0, height = 0;
+    uint64_t worldSeed = 0;   // the world's generation seed (0 = none: StormGenesis::SeedFor falls back to a terrain hash)
 
     // True when every array has width*height entries and the cell count is non-zero.
     bool IsConsistent() const;
@@ -63,6 +64,9 @@ struct WeatherTerrain
 struct SeasonalBaselineInput
 {
     Dia::Core::Containers::DynamicArray<float> temperature;
+    // Living Weather (season.curve = smooth): `temperature` is the baseline of SeasonBlendFor(...).a and this is the one
+    // of .b, so Capture can blend between them. Empty (or the wrong length) means `temperature` is used as given.
+    Dia::Core::Containers::DynamicArray<float> temperatureNext;
 };
 
 // Feature 8 climate offset arrays per zone: temperature, evaporation, and wind adjustments.

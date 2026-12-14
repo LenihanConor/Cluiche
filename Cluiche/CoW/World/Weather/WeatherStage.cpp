@@ -1,4 +1,5 @@
 #include <World/Weather/WeatherStage.h>
+#include <DraoiHexWorldWeather/StormGenesis.h>
 #include <DraoiHexWorldWeather/WeatherInfluenceCodec.h>
 #include <World/Weather/WeatherSaveFields.h>
 
@@ -170,11 +171,11 @@ bool WeatherHooks::LatchInputs(WeatherLatch& latch, Dia::DeferredStep::StepKey k
     return true;
 }
 
-// Per-cell baseline for the latched season from the provider, one lookup per biome, each clamped to [0, 1].
-void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& latch)
+// One season's per-cell baseline from the provider, one lookup per biome, each clamped to [0, 1]. True when any value was clamped.
+bool WeatherHooks::FillSeasonBaseline(const WeatherSimulation& sim, Season season, Dia::Core::Containers::DynamicArray<float>& out)
 {
     const uint32_t biomeCount = registry->Count();
-    const uint32_t seasonIndex = static_cast<uint32_t>(latch.season);
+    const uint32_t seasonIndex = static_cast<uint32_t>(season);
     if (mClampLogged.size() != static_cast<size_t>(biomeCount) * kSeasonsPerYear)
     {
         mClampLogged.assign(static_cast<size_t>(biomeCount) * kSeasonsPerYear, false);
@@ -183,7 +184,7 @@ void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& lat
     bool clamped = false;
     for (uint32_t b = 0; b < biomeCount; ++b)
     {
-        float v = baselineProvider->GetBaseline(b, latch.season);
+        float v = baselineProvider->GetBaseline(b, season);
         const bool bad = !(v >= 0.0f && v <= 1.0f);   // also catches NaN
         if (bad)
         {
@@ -201,13 +202,25 @@ void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& lat
     }
     const auto& biome = sim.Terrain().biome;
     const uint32_t n = biome.Size();
-    latch.baseline.temperature.RemoveAll();
-    if (latch.baseline.temperature.Capacity() < n) { latch.baseline.temperature.Reserve(n); }
+    out.RemoveAll();
+    if (out.Capacity() < n) { out.Reserve(n); }
     for (uint32_t i = 0; i < n; ++i)
     {
         const uint32_t b = static_cast<uint32_t>(biome[i]);
-        latch.baseline.temperature.Add(b < biomeCount ? perBiome[b] : 0.5f);
+        out.Add(b < biomeCount ? perBiome[b] : 0.5f);
     }
+    return clamped;
+}
+
+// Per-cell baseline for the latched step from the provider. season.curve = smooth supplies both neighbouring seasons
+// (SeasonBlendFor, the same helper Capture blends with); step supplies the one season, as before.
+void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& latch)
+{
+    const Draoi::HexWorld::Weather::SeasonBlend blend =
+        Draoi::HexWorld::Weather::SeasonBlendFor(latch.params, latch.season, latch.weekOfYear);
+    bool clamped = FillSeasonBaseline(sim, blend.a, latch.baseline.temperature);
+    latch.baseline.temperatureNext.RemoveAll();
+    if (blend.t != 0.0f) { clamped = FillSeasonBaseline(sim, blend.b, latch.baseline.temperatureNext) || clamped; }
     latch.hasBaseline = true;
     if (clamped)
     {
@@ -221,9 +234,34 @@ void WeatherHooks::BuildBaseline(const WeatherSimulation& sim, WeatherLatch& lat
     }
 }
 
+void WeatherHooks::AddGenesisStorms(const WeatherSimulation& working, WeatherLatch& latch)
+{
+    if (!latch.params.stormGenesisEnabled) { return; }
+    DIA_TRACE_ZONE("WeatherStage::StormGenesis", Dia::Observation::Trace::Category::kNone);
+    const Draoi::HexWorld::Weather::StormGenesis::StepResult r = Draoi::HexWorld::Weather::StormGenesis::AddForStep(
+        book, catalogue, working.Fields(), working.Terrain(), latch.params, lastCaptureDay, lastCaptureDay, true);
+    if (r.rejected > 0)
+    {
+        for (uint32_t i = 0; i < r.rejected; ++i) { CountReject(Dia::Core::StringCRC("weather")); }
+        influencesRejected += r.rejected;
+        if (!mGenesisRejectLogged)
+        {
+            mGenesisRejectLogged = true;
+            DIA_LOG_WARNING(kLogChannel, "WTH: %u genesis storms refused on day %u (%s); logged once", static_cast<unsigned>(r.rejected),
+                            static_cast<unsigned>(lastCaptureDay), Draoi::HexWorld::Weather::InfluenceRejectReasonName(r.firstReject));
+        }
+    }
+    if (r.added == 0) { return; }
+    DIA_LOG_INFO(kLogChannel, "WTH: %u storms started on day %u", static_cast<unsigned>(r.added), static_cast<unsigned>(lastCaptureDay));
+    ApplyInfluenceModifiers();                // a storm kind's parameter effects (none in the shipped kinds)
+    SnapshotParameters(latch.params);
+    book.LatchInto(latch.influences);         // LatchInputs latched the book before these existed
+}
+
 void WeatherHooks::CaptureSim(WeatherSimulation& working, WeatherLatch& latch)
 {
     DIA_TRACE_ZONE("WeatherStage::Capture", Dia::Observation::Trace::Category::kNone);
+    AddGenesisStorms(working, latch);
     BindClimate(working);   // before the week's Capture: SetClimate is legal only with no step in flight
     const Draoi::HexWorld::Weather::SeasonalBaselineInput* baseline = nullptr;
     if (baselineProvider != nullptr)

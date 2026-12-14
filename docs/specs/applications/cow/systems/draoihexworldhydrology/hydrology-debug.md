@@ -45,7 +45,7 @@ It mirrors DraoiHexWorldWeather Debug (Feature 5 there). The panel's *layout* is
 
 ### Placement
 
-`Cluiche/CoW/Modules/HydrologyDebug/`: `HydrologyLayerRegistration`, `HydrologyInundationOverlay`, `HydrologyCommands`, `HydrologyCellDetails`, `HydrologyHistoryEvents`, `HydrologyObservation`. Pure parts in `Cluiche/CoW/Shared/Hydrology/Debug/`: `HydrologyCommand` (typed model, parser, validation), `FloodEpisodeDetector`, `DryRiverDetector`, `LakeRecordTracker`, `FreezeUpDetector`, `ExplainHydroCell`, `HydroFindQueries`, `WeekTotalsRecord`. `HydrologyModule` owns them.
+All of it is a CoW adapter in `Cluiche/CoW/World/Hydrology/Debug/` (namespace `CoW::Hydrology`), mirroring `Cluiche/CoW/World/Weather/Debug/` (Weather put its detectors, explain and queries there too, not in Draoi): `HydrologyFieldOffer`, `HydrologyLayerSource`, `HydrologyInundationHexOverlay`, `HydrologyCommands`, `HydrologyCellDetails`, `HydrologyHistoryEvents`, `HydrologyObservation`, `HydrologyDebugDomain`, plus the pure parts `HydrologyCommand` (typed model, parser, validation), `FloodEpisodeDetector`, `DryRiverDetector`, `LakeRecordTracker`, `FreezeUpDetector`, `ExplainHydroCell`, `HydroFindQueries`, `WaterByStore`, `InundationOverlayPlan`. Fakes in `Cluiche/CoW/World/Hydrology/Testing/`. Nothing is added to `Draoi/HexWorld/DraoiHexWorldHydrology/` (the layer contribution `HydrologyFieldContribution.h` is already built there). The stage owns them. (Replaces the earlier `Modules/HydrologyDebug/` and `Shared/Hydrology/Debug/` paths.)
 
 Layers, commands, metrics and health are compiled in **all** configurations (FullWorldTestbed's headless regression needs them in Release). The `IDebugDomain`, the panel card and the overlay draw callback are `DIA_DEBUG` only.
 
@@ -55,9 +55,9 @@ Registered on SimPU through `CellLayerRegistry::Register(CellLayerDesc)` after `
 
 | Layer id | Source field | Kind | Range / values |
 |---|---|---|---|
-| `hydro.soil` | `soilMoisture` | float | 0 to `SoilMax` (cell-depth; TBD, see Open Question 1) |
-| `hydro.ground` | `groundWater` | float | 0 to `GroundMax` (TBD) |
-| `hydro.surface` | `surfaceWater` | float | 0 to `SurfaceMax` (TBD) |
+| `hydro.soil_moisture` | `soilMoisture` | float | 0 to `SoilMax` (cell-depth; TBD, see Open Question 1) |
+| `hydro.ground_water` | `groundWater` | float | 0 to `GroundMax` (TBD) |
+| `hydro.surface_water` | `surfaceWater` | float | 0 to `SurfaceMax` (TBD) |
 | `hydro.river_flow` | `riverFlow` (river cells; 0 elsewhere) | float | 0 to `FlowMax` (TBD), log-style ramp |
 | `hydro.flooded` | `flooded` | float 0/1 (converted at commit) | 0–1 |
 | `hydro.ice` | `ice` | float | 0–1 (TBD: `ice` is unbounded in Feature 2; the layer clamps for display) |
@@ -227,12 +227,14 @@ New messages: none (a stats struct reaches the card through the existing debug s
 
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Modules/HydrologyDebug/*` (the six files in Placement) | New |
-| `Cluiche/CoW/Shared/Hydrology/Debug/*` (the pure parts in Placement) | New |
-| `Cluiche/Assets/CoW/Global/Hydrology/hydrology_schema.json` | New: layer labels, units, ramps, ranges, hotkeys, passability enum, event types |
-| `Cluiche/Tests/GoogleTests/CoW/Hydrology/TestHydrologyLayers.cpp`, `TestHydrologyCommands.cpp`, `TestHydrologyDetectors.cpp`, `TestHydrologyCellDetails.cpp`, `TestHydrologyObservation.cpp` | New |
-| `HydrologyModule`, `HydrologyStage` | Edited (own the debug parts; event detection at `Commit`) |
-| `CoW.vcxproj`, `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
+| `Cluiche/CoW/World/Hydrology/Debug/*` (everything in Placement) | New |
+| `Cluiche/CoW/World/Hydrology/Testing/*` | New: fakes |
+| `Cluiche/Assets/CoW/Global/Hydrology/hydrology_layers.schema.json` | New (name mirrors `weather_layers.schema.json`; fixed in plan Task 3): layer labels, units, ramps, ranges, hotkeys, passability enum, five event types |
+| `Cluiche/Assets/CoW/Global/Hydrology/hydrology_view.json` | New: sidecar `cow.hydro.layers`, field list in order, tweakables (mirrors `weather_view.json`) |
+| `docs/specs/applications/cow/systems/draoihexworldhydrology/mockups/hydrology-card-v1.html` | New (plan Task 4, user visual gate) |
+| `Cluiche/CoW/Tests/Hydrology/TestHydrologyLayers.cpp`, `TestHydrologyCommands.cpp`, `TestHydrologyDetectors.cpp`, `TestHydrologyCellDetails.cpp`, `TestHydrologyObservation.cpp`, `TestHydrologyFieldOffer.cpp`, `TestHydrologyDebugDomain.cpp` | New (`--layer cow`) |
+| `HydrologyStage` (F3) | Edited (event detection at the commit hook). `HydrologyModule` owns no debug parts beyond registration calls |
+| `CoW.vcxproj`, `CoWTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 | CoW `pipeline.toml` | Deploys the schema file with `Global/Hydrology/` |
 
 **Spec edits on approval:** the system spec's debug section (6 names, `hydro.totals` as an event, the inundation overlay, default tracked layers). No Dia files are added or edited, so there is no AD-001 sign-off. **Flagged:** a scalar-series store in DiaCellHistory would be a better home for the weekly totals than an event. That is a Dia change and is not assumed here (Open Question 2).
@@ -298,7 +300,7 @@ The platform gained the Draoi layer (PD-011 to PD-014, @docs/specs/applications/
 
 The `hydro` debug domain, history recorder wiring, cell-layer registration, `cow.hydro.*` read queries and `SimHelpInfo` stay in CoW (PD-012: no debug-domain wiring in Draoi). `DraoiHexWorldHydrology` only exposes the read accessors the domain needs (committed arrays, `WaterTotals`, `Passability`, per-basin level and kind) and field descriptions as plain data. Log, metric and health reporters for the stage stay in the adapter; pure profile scopes inside the passes may live in the package. ACs are unchanged. No new open question.
 
-**Plan.** Re-plan required (see the marker in the plan file).
+**Plan.** Re-planned 2026-12-13 (see "Readiness amendment (2026-12-13)"). Layer, overlay, command and detail text above that names `Modules/HydrologyDebug/`, `CellLayerRegistry::Register` or `CellOverlayDesc` is superseded by the shared-view route.
 
 ## Status
 
@@ -311,10 +313,52 @@ The `hydro` debug domain, history recorder wiring, cell-layer registration, `cow
 
 Aligned to the locked GDD on 2026-11-17. Approval is a separate step.
 
-Plan: [hydrology-debug.plan.md](hydrology-debug.plan.md) (written 2026-11-17, not started).
+Plan: [hydrology-debug.plan.md](hydrology-debug.plan.md) (re-planned 2026-12-13, not started). Readiness amendment 2026-12-13 recorded below.
 
 Amended 2026-11-18 (world-sim review decisions).
 
 ## Note (2026-12-09): shared DraoiHexWorldView adoption
 
-When this feature's plan is redone (before implementation starts), it will adopt the same shared-view pattern that weather now uses (docs/specs/features/draoi/extract-hexworld-view.md, Approved 2026-12-09). Hydrology will implement `IHexWorldFieldOffer` for its eight committed fields and `IHexWorldOverlay` for the inundation mask; a CoW view config (`hydrology_view.json`) will list which fields appear and in what order, with labels/ranges/ramps from the sidecar. Per-cell detail rows will register with `CellDetailRegistry` and appear in the HexWorld Viewer's selection block, not in the Hydrology card. Hotkeys must avoid weather's (`m t p r c k`) and the reserved camera keys (`W A S D Q E`, arrows, `+ -`, `Home`); the GDD mockup proposes `f u o g i n` for the six layers needing hotkeys. Placement: the offer implementation, inundation overlay and detail provider will be CoW adapters under `Cluiche/CoW/Modules/HydrologyDebug/` (reading from `HydrologyStage`, parallel to weather's pattern), not Draoi classes.
+When this feature's plan is redone (before implementation starts), it will adopt the same shared-view pattern that weather now uses (docs/specs/features/draoi/extract-hexworld-view.md, Approved 2026-12-09). Hydrology will implement `IHexWorldFieldOffer` for its eight committed fields and `IHexWorldOverlay` for the inundation mask; a CoW view config (`hydrology_view.json`) will list which fields appear and in what order, with labels/ranges/ramps from the sidecar. Per-cell detail rows will register with `CellDetailRegistry` and appear in the HexWorld Viewer's selection block, not in the Hydrology card. Hotkeys must avoid weather's (`m t p r c k`) and the reserved camera keys (`W A S D Q E`, arrows, `+ -`, `Home`); the GDD mockup proposes `f u o g i n` for the six layers needing hotkeys. Placement (corrected 2026-12-13): the offer implementation, inundation overlay and detail provider are CoW adapters under `Cluiche/CoW/World/Hydrology/Debug/` (reading from `HydrologyStage`, parallel to Weather), not Draoi classes.
+
+## Readiness amendment (2026-12-13)
+
+User decisions of 2026-12-13, made so the feature is ready to implement. **Each item supersedes contradicting text above** (card, history, overlay, metrics, balance, parameters). It follows the 2026-12-04 tool-tiers amendment in the system spec (live-only card), the Draoi split, and the 2026-12-09 shared world view.
+
+| # | Decision | Supersedes |
+|---|---|---|
+| D8a | The `hydro.totals` history event is **cut**. History is the Inspector's. Water by store, the flows and the balance error are plain numbers on the card and in the `cow.hydro.state` reply. `WeekTotalsRecord` becomes `WaterByStore` (a pure builder for those numbers, no event). The five other event types stay | Summary "weekly totals record"; Goal 4 weekly balance; History "Weekly water totals"; the `hydro.totals` event row and its "Every applied week"; GDD differences row "also recorded each week as a `hydro.totals` event"; ACs 11 and 17 (six types becomes five); Open Question 2 (closed) |
+| D8b | This feature registers only `cow.hydro.balance_error` and `cow.hydro.events_dropped`. The base registers `cow.hydro.step_ms` and `cow.hydro.discarded_steps`. `largest_tree_nodes` is **not** a metric: it stays in the `state` payload and the card readout | Instrumentation metric list; Goal 8 "three metrics"; AC 29 |
+| D8c | `cow.hydro.balance weeks=N`: `weeks` capped at **4** (1 to 4), runs **synchronously on a copy** of the committed state under the fixed-input driver. No async reply, no AD-001 | Commands row `balance` ("1-52"); AC 20 and 25 ranges; Open Question 3 (closed) |
+| D8d | Mockup `docs/specs/applications/cow/systems/draoihexworldhydrology/mockups/hydrology-card-v1.html` is built before the card task, using Weather's card contract (`headline` / `status` / `sections` / `footer`, precedent `weather-card-v1.html`) and the live-only content below. It is a user visual gate. **The gate is cleared once the user approves the mockup; the approval is recorded here and is not asked again.** Approval: _pending_ | Panel card section |
+| D1 | `params set` on an init-only key (`basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, `init.*`, `spinup.*`) is **refused with a Warning**. Feature 3 owns the refusal list. This feature's `cow.hydro.params` command surfaces the refusal (reply error naming the key, Warning logged, nothing queued) | ACs 19 and 21 (no refusal case) |
+| Views | Layers are offered through `HydrologyFieldOffer : IHexWorldFieldOffer` (8 fields) listed by `hydrology_view.json`. The inundation mask is an `IHexWorldOverlay` (`HydrologyInundationHexOverlay`). Detail rows go through the view's detail provider (`CellDetailRegistry`) and show in the viewer's selection block, not the card. Hotkeys and ramps come from the sidecar. No `CellLayerRegistry::Register` call and no `CellOverlayDesc` | Cell layers registration text; Inundation overlay (`CellOverlayDesc`); Per-cell detail rows (`Details()` registration); ACs 1 to 3, 5, 6, 8 (route only) |
+| Card | The card is **live-only** and declares `uses` for the shared sections `world`, `clock`, `health`, `viewer` (registered once by CoWTestbedHost). It has **no overlay toggle** (the viewer owns overlays) and **no `step_ms` row** (it is in `health`). Content: water input presets (posts `cow.hydro.preset`), forced wet or dry year, parameters (sidecar ranges, posts `cow.hydro.params`), readouts (water by store, balance error as a plain number, DraoiHexWorldEcologySuccession counters). Flow, basin and flood overlays are registered with `viewer` (flood and basin are the inundation overlay and the `hydro.flooded` layer; flow arrows stay deferred, see GDD differences). **Deferred:** climate-cycle pin. **Cut:** history hint row | Panel card section ("toggles the inundation overlay", "last step's CPU ms", "largest river tree's node count"); AC 28 |
+
+**Key vocabulary.** Layer ids are `hydro.<field>` (`soil_moisture`, `ground_water`, `surface_water`, `river_flow`, `flooded`, `ice`, `glacier`, `passability`); `hydro.soil`, `hydro.ground` and `hydro.surface` are gone. Schema keys come from `WorldSimNames.h` (`cow.hydro.layers/<field>`), not `hydro/<key>`. Parameters are `cow.hydro.params {action: set|get|list|reload|save_defaults}`, never `set_param`. `HydrologyUpdated` is hand-written by Feature 3 (`HydrologyMessages.h`); `cow_worldsim.diagamemessages` does not exist and Feature 5 consumes the message only.
+
+**Hotkeys.** Taken and not to be used: Weather `m t p r c k`; camera `w a s d q e + -`, `Home`, the arrow keys (the view config refuses these). Terrain layers (`worldgen.*`) carry none. Candidate set from the GDD mockup: `f u o g i n` for six of the eight layers; the plan's Task 3 fixes the final table against the sidecars at that date. The other two layers have none.
+
+**Replacement and added acceptance criteria** (numbers not listed here are unchanged, read through the substitutions above):
+
+| AC | Text |
+|---|---|
+| 1 (replaces) | `HydrologyFieldOffer` offers the eight fields (`hydro.<field>`, group `Hydrology`; passability as a category) with a reason string when not ready. `HydrologyLayerSource` reads exactly the committed arrays (`flooded` and `passability` converted to float at commit), `version()` changes on commit only, a count mismatch writes zeros and logs once. Before a world is ready the offer is unavailable and nothing is drawn |
+| 2, 3 (replace) | Folded into AC 1 and AC 33. Stage re-entry rebinds the source with no duplicate offer |
+| 5, 6 (replace) | `HydrologyInundationHexOverlay` (`IHexWorldOverlay`, id `hydro.inundation`) covers exactly the cells with `openWater > 0` plus the basin outline, draws only when enabled and available, never exceeds `max_primitives` (coarser mask over the cap, Warning once per world), recomputes only on a version change. Invalid overlay config is rejected with the key named |
+| 8 (replaces) | Detail rows register through the view's detail provider, appear for exactly one selected cell, stay within 64 rows, and a cell outside any basin has no basin rows |
+| 9 (re-expressed) | The module registers no history layers of its own. After a run with the driver sampling, each of the eight layers has a world aggregate. No scalar series and no `hydro.totals` event exist |
+| 11 (re-expressed) | `WaterByStore` stores sum to `WaterTotals.storage` and its flows equal the totals within float tolerance; `cow.hydro.state` returns them; the card reads them from the stats struct. A test proves **no** `hydro.totals` event is emitted |
+| 17 (re-expressed) | Each of the **five** event types has a `kind: "event"` schema entry; payloads are under 1 KB |
+| 19, 21 (re-expressed) | Through `cow.hydro.params {set, get, list, reload, save_defaults}` and `cow.hydro.preset`: a valid `set` queues, takes effect at the next `Capture` and not before, and the reply names `effectiveDay` and `visibleDay`. `set` accepts every key `ParameterFile::Set` accepts and rejects what it rejects |
+| 20 (amended) | `weeks` outside 1 to 4 is an error naming `weeks` |
+| 25 (re-expressed) | `balance` with `weeks` (1 to 4) runs synchronously on a copy: committed state byte-identical afterwards, worst error below Feature 2's tolerance on a hand-built grid |
+| 29 (re-expressed) | `cow.hydro.balance_error` (equals `|error|`) and `cow.hydro.events_dropped` register with `MetricInfo`, written only on SimPU once per applied step. This feature registers no `step_ms`, `discarded_steps` or `largest_tree_nodes`; `largest_tree_nodes` is in the `state` reply and the card |
+| 30, 31 (re-expressed) | As written, with Degraded and Failing set as cause codes on the base's health reporter; the Warning rate limit is unchanged |
+| 28 (replaces) | The card's content comes from the stats struct. It has the `headline` / `status` / `sections` / `footer` shape, an accent from `DebugGroupAccents`, a description of 80 characters or fewer, `uses` of `world`, `clock`, `health`, `viewer`, no overlay toggle and no `step_ms` row |
+| 33 (new) | `hydrology_view.json` loads through `HexWorldViewConfig` against the offer: a field offered but absent from the config is not registered; a config id with no offer logs an Error once |
+| 34 (new) | The sidecar hotkey table has no clash with Weather's (`m t p r c k`) or the camera keys, and no duplicate within Hydrology |
+| 35 (new) | `cow.hydro.params set` on `basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, an `init.*` key and a `spinup.*` key each return a refusal error naming the key and queue nothing; a Warning is logged. The refusal list itself is Feature 3's and is read, not copied |
+| 36 (new) | The mockup `hydrology-card-v1.html` exists and its approval is recorded in this section before the card task starts |
+
+**Open items for the user.** (1) Source of the Succession counters on the card: assumed to be a stats struct DraoiHexWorldEcologySuccession exposes; if none exists the row is omitted and flagged. (2) "Forced wet or dry year": assumed to be two presets posted as `cow.hydro.preset` (Feature 6 supplies them); if Feature 6 ships none, a Feature 6 task is needed. (3) Flow-direction arrows stay deferred (system-spec text says flow overlays are registered with `viewer`; this feature ships the inundation overlay only).

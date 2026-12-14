@@ -11,6 +11,7 @@ inline void CopyTerrain(const Draoi::HexWorld::Weather::WeatherTerrain& src, Dra
     dst = Draoi::HexWorld::Weather::WeatherTerrain();
     dst.width = src.width;
     dst.height = src.height;
+    dst.worldSeed = src.worldSeed;
     const uint32_t n = src.elevation.Size();
     dst.elevation.Reserve(n); dst.latitude.Reserve(n); dst.waterSource.Reserve(n); dst.biome.Reserve(n);
     for (uint32_t i = 0; i < n; ++i)

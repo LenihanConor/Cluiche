@@ -1,5 +1,6 @@
 """dia run <target> — pipeline (compile + deploy) then launch the target."""
 import click
+from dia_cli.utils.session_lock import with_session_lock
 from pathlib import Path
 
 from dia_cli.utils.repo_root import find_repo_root
@@ -48,6 +49,7 @@ def _resolve_full_suite_config(repo_root: Path, target: str) -> str:
 @click.option("--preset", "preset", default=None, metavar="NAME",
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
+@with_session_lock("dia run")
 def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, force, run_all, shards, layers, source, perf, stage, preset):
     """Run the full pipeline then launch a target.
 

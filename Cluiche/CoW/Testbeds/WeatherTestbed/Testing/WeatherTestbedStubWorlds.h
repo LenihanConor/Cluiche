@@ -11,6 +11,7 @@
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherAdapter.h>
 #include <DraoiHexWorldSimRunner/Testing/WeatherStubWorldSource.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
+#include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestTerrains.h>
 #include <DraoiHexWorldWeather/WeatherPreset.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
@@ -59,6 +60,31 @@ inline bool LoadShippedWeatherParameters(const Draoi::HexWorld::BiomeRegistry& r
         return false;
     }
     store.Snapshot(out);
+    return true;
+}
+
+// The shipped influence kind catalogue (Global/Weather/influence_kinds.json over its sidecar), for runs that drop a storm
+// influence. False with `error` set on any fault.
+inline bool LoadShippedInfluenceKinds(Draoi::HexWorld::Weather::InfluenceKindCatalogue& out, std::string& error)
+{
+    auto readJson = [&error](const char* relative, Json::Value& doc) {
+        const std::string path = FindShippedAsset(relative);
+        if (path.empty()) { error = std::string(relative) + " not found under Cluiche/Assets/CoW"; return false; }
+        std::ifstream in(path, std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        Json::Reader reader;
+        if (!reader.parse(text.str(), doc)) { error = std::string(relative) + " is not valid JSON"; return false; }
+        return true;
+    };
+    Json::Value data, sidecar;
+    if (!readJson("Global/Weather/influence_kinds.json", data) || !readJson("Global/Weather/influence_kinds.schema.json", sidecar)) { return false; }
+    Draoi::HexWorld::Weather::InfluenceKindError kerr;
+    if (!out.Load(data, sidecar, "influence_kinds.json", kerr))
+    {
+        error = kerr.Message().AsCStr();
+        return false;
+    }
     return true;
 }
 

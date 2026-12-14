@@ -44,6 +44,8 @@ import base64
 import html
 import math
 import os
+import struct
+import zlib
 
 DEFAULT_OUT_DIR = os.path.abspath(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "..", "out", "CoW", "weather_showcase"))
@@ -359,6 +361,56 @@ def _check_html(c):
     return '<div class="chk">%s <b>%s</b><div class="vals">%s</div>%s</div>' % (badge, _esc(c.get("name", "")), vals, det)
 
 
+def check_capture_png(path, min_bytes=10000, min_fraction=0.10, min_colours=8):
+    """Validates a game capture: a real non-interlaced 8-bit RGB/RGBA PNG, not tiny, not one flat colour.
+    Returns (fraction of sampled pixels that differ from the dominant colour, distinct sampled colours); raises AssertionError."""
+    assert os.path.isfile(path), "capture missing: %s" % path
+    data = open(path, "rb").read()
+    assert len(data) >= min_bytes, "suspiciously small PNG (%d bytes): %s" % (len(data), path)
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", "not a PNG: %s" % path
+    pos, idat, width, height, bpp = 8, b"", 0, 0, 0
+    while pos < len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        if kind == b"IHDR":
+            width, height, depth, ctype, _c, _f, interlace = struct.unpack(">IIBBBBB", body)
+            assert depth == 8 and ctype in (2, 6) and interlace == 0, "unsupported PNG layout %r: %s" % ((depth, ctype, interlace), path)
+            bpp = 3 if ctype == 2 else 4
+        elif kind == b"IDAT":
+            idat += body
+        pos += 12 + n
+    assert width > 0 and height > 0 and idat, "PNG has no image data: %s" % path
+    raw = zlib.decompress(idat)
+    stride = width * bpp
+    counts, prev = {}, bytearray(stride)
+    for y in range(height):
+        f = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b = prev[i]
+            cc = prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                pp = a + b - cc
+                pa, pb, pc = abs(pp - a), abs(pp - b), abs(pp - cc)
+                line[i] = (line[i] + (a if (pa <= pb and pa <= pc) else (b if pb <= pc else cc))) & 255
+        if y % 2 == 0:
+            for x in range(0, width, 2):
+                px = bytes(line[x * bpp:x * bpp + 3])
+                counts[px] = counts.get(px, 0) + 1
+        prev = line
+    fraction = 1.0 - max(counts.values()) / sum(counts.values())
+    assert fraction > min_fraction and len(counts) > min_colours, \
+        "capture looks blank (%.3f non-background, %d colours): %s" % (fraction, len(counts), path)
+    return fraction, len(counts)
+
+
 def _png_data_uri(path):
     try:
         with open(path, "rb") as f:
@@ -448,4 +500,42 @@ def write_report(run, out_dir):
     path = os.path.join(out_dir, "index.html")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(build_html(run))
+    return path
+
+
+SUMMARY_SCHEMA = 1
+
+
+def build_summary(run):
+    """The machine-readable run record: per-beat measured series and every check (both values, relation, margin, pass/fail).
+    No per-cell arrays, so a run can be verified without the HTML and a later report-only tool can read it."""
+    beats, total, failed = [], 0, 0
+    for b in run.get("beats", []):
+        checks = []
+        for c in b.get("checks", []):
+            a, bb = float(c["a"]["value"]), float(c["b"]["value"])
+            total += 1
+            failed += 0 if c["passed"] else 1
+            checks.append({"name": c["name"], "passed": bool(c["passed"]),
+                           "a": {"label": c["a"]["label"], "value": a}, "b": {"label": c["b"]["label"], "value": bb},
+                           "relation": c["relation"], "margin": a - bb, "frame": c.get("frame"), "detail": c.get("detail", "")})
+        beats.append({"id": b["id"], "title": b["title"], "passed": all(c["passed"] for c in checks),
+                      "frames": [{"label": f["label"], "week": f["week"], "step_day": f["step_day"], "capture": f.get("capture")}
+                                 for f in b.get("frames", [])],
+                      "series": [{"name": s["name"], "x_label": s.get("x_label", ""), "points": s["points"]} for s in b.get("series", [])],
+                      "checks": checks})
+    world = run.get("world", {})
+    return {"schema": SUMMARY_SCHEMA, "generated": run.get("generated", ""),
+            "world": {"bundle": world.get("bundle"), "width": world.get("width"), "height": world.get("height")},
+            "watch": run.get("watch", {"enabled": False, "layers_shown": []}),
+            "passed": failed == 0, "totals": {"checks": total, "passed": total - failed, "failed": failed},
+            "beats": beats}
+
+
+def write_summary(run, out_dir):
+    import json
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "summary.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(build_summary(run), f, indent=1)
     return path

@@ -26,9 +26,10 @@ inline WeatherParameters MakeTestParams()
     p.pressureSensitivity = 0.6f;
     p.prevailingStrength = 0.6f; p.pressureStrength = 0.4f;
     p.oceanEvapRate = 0.3f; p.groundEvapRate = 0.05f;
-    p.moistureTransportRate = 0.4f; p.heatTransportRate = 0.2f;
+    p.moistureTransportRate = 0.4f; p.heatTransportRate = 0.2f; p.anomalyTransportRate = 0.4f;
     p.orographicCoolingRate = 0.3f; p.condensationTemp = 0.4f; p.orographicPrecipRate = 0.6f;
     p.rainThreshold = 0.6f; p.snowThreshold = 0.3f; p.precipRate = 0.5f;
+    p.stormRainThreshold = -0.15f; p.stormRainGain = 2.0f;
     p.meltThreshold = 0.15f; p.meltRate = 4.5f; p.meltCooling = 0.1f;
     p.initialMoistureWater = 0.8f; p.initialMoistureLand = 0.3f;
     p.edgeInflow = true;
@@ -38,6 +39,8 @@ inline WeatherParameters MakeTestParams()
     p.influencePreviewFadeDays = 1.0f; p.pressureAnomalyDecay = 0.7f; p.pressureAnomalyMax = 0.5f; p.influenceCapWater = 1.0f;
     p.influenceMaxRadius = 32; p.influenceMaxSetCells = 8192;
     p.influenceGroundWaterFactor = 0.05f;
+    p.debugStepBudgetMs = 25.0f;
+    p.seasonCurve = SeasonCurve::Step;   // per-pass and golden tests assert one season's value; Living Weather's smooth curve is tested in TestWeatherSeasonCurve
 
     static const float kSpring[13] = { 0.5f, 0.46f, 0.55f, 0.48f, 0.5f, 0.78f, 0.36f, 0.12f, 0.85f, 0.7f, 0.6f, 0.62f, 0.7f };
     static const float kSummer[13] = { 0.58f, 0.6f, 0.72f, 0.64f, 0.66f, 0.95f, 0.58f, 0.3f, 0.88f, 0.8f, 0.8f, 0.8f, 0.88f };

@@ -307,6 +307,32 @@
         },
         {
             "content_hash": 0,
+            "id": "json.weather_pack_wild",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Packs/wild.weather.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_pack_calm",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Weather/Packs/calm.weather.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.weather_preset_coastal_storm",
             "references": [],
             "scope": "global",
@@ -509,6 +535,66 @@
                 {
                     "target": "json.weather_testbed_selectors",
                     "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_scenario_vocabulary",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_p_coastal_storm",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_p_drought",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_p_rain_shadow",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_p_spring_melt",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_p_winter_snow",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t1_coastal_rain",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t2_rain_shadow",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t3_storm_movement",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t4_seasons",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t5_spring_flood",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t6_droughts",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t7_variability",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t8_boundary",
+                    "type": "contains"
+                },
+                {
+                    "target": "json.weather_testbed_t9_determinism",
+                    "type": "contains"
                 }
             ],
             "scope": "global",
@@ -552,6 +638,201 @@
             "references": [],
             "scope": "stage",
             "source_path": "Stages/WeatherTestbed/selectors.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_scenario_vocabulary",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/vocabulary.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_p_coastal_storm",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_p_coastal_storm.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_p_drought",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_p_drought.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_p_rain_shadow",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_p_rain_shadow.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_p_spring_melt",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_p_spring_melt.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_p_winter_snow",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_p_winter_snow.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t1_coastal_rain",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t1_coastal_rain.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t2_rain_shadow",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t2_rain_shadow.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t3_storm_movement",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t3_storm_movement.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t4_seasons",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t4_seasons.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t5_spring_flood",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t5_spring_flood.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t6_droughts",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t6_droughts.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t7_variability",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t7_variability.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t8_boundary",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t8_boundary.scenario.json",
+            "stage_name": "WeatherTestbed",
+            "status": "active",
+            "tags": [
+                "misc"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.weather_testbed_t9_determinism",
+            "references": [],
+            "scope": "stage",
+            "source_path": "Stages/WeatherTestbed/scenarios/weather_testbed_t9_determinism.scenario.json",
             "stage_name": "WeatherTestbed",
             "status": "active",
             "tags": [

@@ -16,8 +16,11 @@ constexpr const char* kWorldCoastRange = "coast_range";
 constexpr const char* kWorldDryInterior = "dry_interior";
 
 constexpr uint32_t kSpinUpWeeks = 52;
-constexpr double   kStormIntensity = 0.2;   // the PressureHold value of run R4 (a storm is below 0.3)
-constexpr int32_t  kStormHoldWeeks = 3;
+// Run R4's storm: the real storm path (a one-week storm influence seeds the carried pressure anomaly, which then advects and
+// decays on its own), the same impulse the showcase and the shipped storm scenario drop.
+constexpr double   kStormStrength = 1.0;
+constexpr uint32_t kStormRadius = 3;
+constexpr uint32_t kStormRunWeeks = 23;     // one landing week plus 22 weeks to watch
 
 // R1..R7 with their setup, executor and feeds. `stormCell` is run R4's storm cell (ChooseStormCell on the coast world).
 Draoi::HexWorld::SimRunner::RunPlan BuildRunPlan(uint32_t stormCell);

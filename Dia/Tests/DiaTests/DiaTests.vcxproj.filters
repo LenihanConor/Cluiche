@@ -364,6 +364,9 @@
     <Filter Include="DiaCellFieldBake">
       <UniqueIdentifier>{4c864046-2f42-462f-8492-e9ca389c6b6b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DiaCellFieldBake\Source">
+      <UniqueIdentifier>{227b2c9f-a1ee-4651-a7c1-0b2fb342b468}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -2917,6 +2920,12 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeWorld.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\ResolutionPolicy.cpp">
+      <Filter>DiaCellFieldBake\Source</Filter>
+    </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeResolution.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>

@@ -345,6 +345,22 @@ TEST_F(WeatherCommandHandlersTest, ParamsSetAppliesAtTheNextCaptureAndNotBeforeA
     EXPECT_FLOAT_EQ(0.5f, Snapshot().cloudAlbedo);
 }
 
+// Living Weather row 10c: through the real command, a bool set false and then true applies both times, and `get` agrees.
+TEST_F(WeatherCommandHandlersTest, ParamsBoolSetFalseThenTrueAppliesBothAndGetAgrees)
+{
+    EXPECT_TRUE(Snapshot().stormGenesisEnabled);
+    ExpectQueued(cmds->Params(Args(R"({"action":"set","key":"storm.genesis_enabled","value":false})")), 1);
+    Step(0);
+    EXPECT_FALSE(Snapshot().stormGenesisEnabled);
+    Json::Value g = cmds->Params(Args(R"({"action":"get","key":"storm.genesis_enabled"})"));
+    EXPECT_FALSE(g["value"].asBool()) << DumpJson(g);
+    ASSERT_TRUE(cmds->Params(Args(R"({"action":"set","key":"storm.genesis_enabled","value":true})"))["success"].asBool());
+    Step(7);
+    EXPECT_TRUE(Snapshot().stormGenesisEnabled);
+    g = cmds->Params(Args(R"({"action":"get","key":"storm.genesis_enabled"})"));
+    EXPECT_TRUE(g["value"].asBool()) << DumpJson(g);
+}
+
 TEST_F(WeatherCommandHandlersTest, ParamsBadSetIsRejectedNamingTheKeyAndQueuesNothing)
 {
     Json::Value r = cmds->Params(Args(R"({"action":"set","key":"solar.cloud_albedo","value":9})"));

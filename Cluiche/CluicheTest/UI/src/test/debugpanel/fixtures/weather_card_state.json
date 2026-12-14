@@ -1,0 +1,217 @@
+{
+  "Weather" : 
+  {
+    "_description" : "A4 weather: week, season, grid totals, step cost and the wind overlay",
+    "_displayName" : "Weather",
+    "_id" : "Weather",
+    "drawers" : 
+    [
+      {
+        "enabled" : true,
+        "name" : "Wind overlay"
+      }
+    ],
+    "footer" : 
+    [
+      {
+        "label" : "world",
+        "value" : "coast_range"
+      },
+      {
+        "label" : "params",
+        "value" : "file"
+      },
+      {
+        "label" : "layers",
+        "value" : "10"
+      },
+      {
+        "label" : "cmds",
+        "value" : "9"
+      }
+    ],
+    "headline" : "Spring · wk 7 · 1 storm",
+    "sections" : 
+    [
+      {
+        "aside" : "vs last week",
+        "rows" : 
+        [
+          {
+            "bar" : 
+            {
+              "max" : 2772,
+              "min" : 0,
+              "value" : 512
+            },
+            "delta" : 
+            {
+              "dir" : "up",
+              "text" : "▲ 54"
+            },
+            "label" : "Raining cells",
+            "unit" : "/ 2772",
+            "value" : "512"
+          },
+          {
+            "bar" : 
+            {
+              "max" : 1,
+              "min" : 0,
+              "value" : 0.46999999999999997
+            },
+            "delta" : 
+            {
+              "dir" : "down",
+              "text" : "▼ 0.01"
+            },
+            "label" : "Mean moisture",
+            "value" : "0.47"
+          },
+          {
+            "bar" : 
+            {
+              "max" : 2772,
+              "min" : 0,
+              "tone" : "snow",
+              "value" : 24.899999999999999
+            },
+            "delta" : 
+            {
+              "dir" : "down",
+              "text" : "▼ 3.8"
+            },
+            "label" : "Snow pack",
+            "unit" : "Σ",
+            "value" : "24.9"
+          },
+          {
+            "label" : "Deepest low",
+            "note" : "cell 1417 · rain ×1.24",
+            "value" : "−0.21"
+          }
+        ],
+        "title" : "Now"
+      },
+      {
+        "aside" : "1 active",
+        "table" : 
+        {
+          "cols" : 
+          [
+            "#",
+            "kind",
+            "source",
+            "strength",
+            "life",
+            "left"
+          ],
+          "rows" : 
+          [
+            [
+              "3",
+              "storm",
+              "debug",
+              "1.00",
+              {
+                "bar" : 
+                {
+                  "max" : 3,
+                  "min" : 0,
+                  "value" : 1
+                }
+              },
+              "2 wk"
+            ]
+          ]
+        },
+        "title" : "Storms & influences"
+      },
+      {
+        "aside" : "last 16",
+        "rows" : 
+        [
+          {
+            "bar" : 
+            {
+              "limit" : 25,
+              "max" : 25,
+              "min" : 0,
+              "tone" : "ok",
+              "value" : 7.9000000000000004
+            },
+            "label" : "CPU",
+            "spark" : 
+            [
+              7.0999999999999996,
+              7,
+              7.4000000000000004,
+              7.2000000000000002,
+              8.0999999999999996,
+              7.7999999999999998,
+              7.5999999999999996,
+              7.9000000000000004
+            ],
+            "unit" : "ms",
+            "value" : "7.9"
+          },
+          {
+            "label" : "Lands",
+            "note" : "slack 0 days",
+            "value" : "on time"
+          }
+        ],
+        "title" : "Step"
+      }
+    ],
+    "stats" : 
+    {
+      "baselineProvider" : "table",
+      "cellCount" : 2772,
+      "commandsRegistered" : true,
+      "degraded" : true,
+      "degradedReason" : "fallback_baseline",
+      "lastStepMs" : 7.9000000000000004,
+      "layersRegistered" : false,
+      "meanMoisture" : 0.46999999999999997,
+      "overlayEnabled" : true,
+      "parameterSource" : "file",
+      "rainingCells" : 512,
+      "season" : 0,
+      "seasonName" : "Spring",
+      "slackDays" : 0,
+      "slackText" : "0 days",
+      "totalSnowPack" : 24.899999999999999,
+      "week" : 6,
+      "worldBundle" : "coast_range"
+    },
+    "status" : 
+    {
+      "chips" : 
+      [
+        {
+          "text" : "● running",
+          "tone" : "ok"
+        },
+        {
+          "text" : "baseline: biome table (no ecology)",
+          "title" : "Ecology is not running, so the seasonal baseline comes from the biome table. Expected without ecology.",
+          "tone" : "info"
+        }
+      ]
+    },
+    "year" : 
+    {
+      "season" : 0,
+      "seasons" : 
+      [
+        "Spring",
+        "Summer",
+        "Autumn",
+        "Winter"
+      ],
+      "weekInSeason" : 7,
+      "weeksPerSeason" : 13
+    }
+  }
+}

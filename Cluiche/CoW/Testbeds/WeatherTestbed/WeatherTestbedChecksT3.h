@@ -19,8 +19,8 @@ struct T3Thresholds
     float    convergeHalfAngleDeg = 60.0f;
     uint32_t stationaryWeeks = 10;       // not_stationary: consecutive weeks after release
     uint32_t stationaryRadius = 1;       // ... within this many cells of the release centre counts as stationary
-    uint32_t travelWeeks = 5;            // travel_5_cells: compares release + travelWeeks with release
-    uint32_t travelCells = 5;            // ... needing at least this hex distance (Default)
+    uint32_t travelWeeks = 5;            // travel_5_cells: at most this many weeks after release (the storm's own life if shorter)
+    uint32_t travelCells = 5;            // ... needing this hex distance over travelWeeks, scaled down pro rata for a shorter life (Default)
     uint32_t minWeeks = 23;              // Requirements().minWeeks: run R4, 3 hold + 20 (release week is per run data)
 };
 

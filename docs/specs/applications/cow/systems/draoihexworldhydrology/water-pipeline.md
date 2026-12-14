@@ -3,12 +3,12 @@
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (Feature 2)
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment)
 **Design source:** the locked GDD `C:\GitHub\DesignDocs\COW\Output Docs\GDD\08_SystemsDeepDive\A5_Hydrology\` (locked 2026-11-17: `A5_TechnicalSpec.md` §2–§12, DECISION-129..134, CHANGE-047/048). The GDD owns design intent and constants (AD-003). Amended to match it (aligned to locked GDD 2026-11-17); the differences that remain are listed under "GDD differences".
-**Depends on:** DraoiHexWorldHydrology Feature 1 (`HydrologyFields`, `HydrologyTerrain`, `HydrologyParameters`, `Initialise`); DiaDeferredStep Feature 1 Task 1 (`IParallelExecutor`, `SerialExecutor` headers, built `c83a94ed`).
+**Depends on:** DraoiHexWorldHydrology Feature 1 tasks 1 to 21 (`HydrologyFields`, `HydrologyTerrain`, `HydrologyParameters`, `Initialise`, topology, `ParamBinding`; all Done). F1 task 22 (the CoW-layer link) is **not** a gate for this feature. `Dia::ParallelExecutor::IParallelExecutor` (`<DiaParallelExecutor/IParallelExecutor.h>`) and `SerialExecutor` (`<DiaParallelExecutor/SerialExecutor.h>`), both built.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
 
 ## Summary
 
-The weekly step of DraoiHexWorldHydrology, as pure logic. `HydrologySimulation::Step(input, executor)` takes one week of water reaching the ground (from DraoiHexWorldWeather, or from a fixed-input driver in tests) and moves it through the land:
+The weekly step of DraoiHexWorldHydrology, as pure logic. `HydrologySimulation::Step(params, input, executor)` takes one week of water reaching the ground (from DraoiHexWorldWeather, or from a fixed-input driver in tests) and moves it through the land:
 - **freeze and thaw** (cells and basin surfaces)
 - **glacier gain and melt**
 - **infiltration** into soil, percolation to ground water, springs
@@ -91,7 +91,7 @@ Local passes run in parallel over cell ranges. The cascade runs in parallel over
 
 | # | Pass | Rule |
 |---|---|---|
-| 0 | Inputs | On land cells that are not inundated: `surfaceWater += waterToGround + extraWater⁺`. On inundated cells the same amount is added to the basin's direct input instead. `glacier += glacierInput` (pass 2) |
+| 0 | Inputs | On land cells that are not inundated: `surfaceWater += waterToGround + extraWater⁺`. On inundated cells the same amount is added to the basin's direct input instead. A negative `extraWater` is a draw from surface, then soil, by the pass 4 rule (no `riverStore` draw). `groundWaterInfluence` (signed, optional): positive adds to `groundWater` and to `in`; negative removes from `groundWater`, clipped to what is there, the removed amount going to `drawOut` and the shortfall to `drawUnmet`; inundated cells ignore it. Glacier input is added in pass 2 only |
 | 1 | Freeze/thaw | **Cells.** If `T < freeze.threshold`: `f = freeze.rate · (threshold − T) / threshold`, and `f` of `surfaceWater` and `f` of `riverStore` move to `ice` (every land cell, not only rivers). Else if `T > freeze.thaw_temp` and `ice > 0`: `melt = min(ice, thaw_rate · (T − thaw_temp) · (ice + ice_melt_floor))` moves from `ice` to `surfaceWater`. Between the two temperatures nothing happens (hysteresis). Frozen water is not routed. **Basins.** `iceFraction` rises by `freeze.rate` per week (to at most 1) while the mean `T` over the basin's inundated cells is below `freeze.threshold`, and falls by `thaw_rate` (to at least 0) above `thaw_temp`. With no inundated cells it falls. Basin ice is a state of the surface only: the volume stays in `volume`, so nothing is counted twice |
 | 2 | Glacier | `glacier += glacierInput`. Above `glacier.melt_threshold`: `melt = min(glacier, melt_rate · (T − melt_threshold) · (glacier + ice_melt_floor))` moves to `surfaceWater` (or to the basin on an inundated cell) and routes **this week** |
 | 3 | Infiltration | `cap = soil_capacity[biome]`, `rate = infil_rate[biome]`, times `soil.frozen_ground_factor` if `T < freeze.threshold`. `infil = min(surfaceWater, rate, cap − soilMoisture)` moves to soil. Percolation: `excess = max(0, soilMoisture − field_capacity · cap)`, and `percolation_rate · excess` moves to `groundWater`. **Springs:** if `groundWater > soil.gw_capacity`, the excess returns to `surfaceWater` and ground water is set to the capacity |
@@ -100,8 +100,8 @@ Local passes run in parallel over cell ranges. The cascade runs in parallel over
 | 6 | Cascade | Per tree, in topological order. `route(amount, target)` adds to the target's `inflow`, except that a target which is an **inundated cell or a basin's pit** adds to that basin's `inflow`.<br>• **Cell node (not inundated):** `total = riverStore + inflow`; `out = k · total`; `riverStore = total − out`; `riverFlow = out` (river cells; 0 elsewhere); `route(out, downstream)`. This is the same number as the earlier "`store += inflow + localOut`, then `release = r · store`", because pass 5 now puts runoff and baseflow into `riverStore` before the cascade.<br>• **Basin node:** `volume += inflow + direct input on inundated cells`; open-water evaporation `basin.evap_rate · mean T over inundated cells · openCells` leaves to `basinEvapOut`, where `openCells = inundatedCount · (1 − iceFraction)`; `overflow = max(0, volume − capacity)` is routed to the spill cell **in this same pass**, and `volume = min(volume, capacity)`; `inflow = 0`.<br>• **Terminal:** ocean gives `seaOut`; a `kFlowSink` land terminal keeps its water as `surfaceWater`, which is lost through ET (the GDD does not say what a `NONE` terminal does; this rule is kept) |
 | 7 | Basin level | Per basin (parallel): `level = V⁻¹(volume)`. A cell is inundated when its bed is below the level, and its `depth = (level − bed) · basin.depth_scale`. A cell **newly inundated** moves its `surfaceWater`, `soilMoisture`, `groundWater` and `riverStore` into the basin volume (its `ice` stays on the cell and thaws into the basin). A cell **newly exposed** starts with empty land stores. Then `inundatedWeeks` and `exposedWeeks` update (`exposedWeeks` counts only where the cached biome is Lake and the cell is not inundated; each counter resets when its condition breaks). `openWater` per cell: Ocean 1; inundated `1 − iceFraction`; river `wetness.river_open_water · min(1, riverFlow / max(meanFlow, flood.min_flow))`; else 0. With `basinsFromLakesOnly`, each lake's volume is pinned at its capacity, inflow passes straight through, and any evaporation shortfall is a named source `fixedLakeMakeup` |
 | 8 | Floodplain and counters | River cells: `meanFlow += α · (riverFlow − meanFlow)` with `α = 1 − 0.5^(1/flood.mean_weeks)`. Then, for each river cell, `bankfull = bankfull_factor · max(meanFlow, flood.min_flow)` and the river is **in flood** when `riverFlow > bankfull`. **Flags** (a gather in direction order): the river cell is `flooded`, and so is every non-inundated neighbour whose elevation is at most the river's plus `floodplain_rise`. **Recharge** (GDD §9): for each river cell in flood, in fixed cell-id order, `surplus = riverFlow − bankfull` and `recharge = min(recharge_share · surplus, riverStore)`. The plain is the river cell plus those neighbours. `recharge` is split equally across the plain's land cells, each taking at most its soil room (`soil_capacity − soilMoisture`). Anything a full soil can't take stays in the river. `riverStore` drops by what was given. Counters: `lowFlowWeeks` (river cells) increments when `riverFlow < low_flow_fraction · meanFlow` and the cell is **not frozen** (`ice < ice_crossing_min`), and resets when the flow recovers. **A frozen week neither counts nor resets** (GDD CH-A5-02). `glacierWeeks` increments when `glacier ≥ glacier.biome_min`, else resets to 0. `glacierFreeWeeks` is the mirror: it increments while `glacier < glacier.biome_min` and resets to 0 at or above it (DraoiHexWorldEcologySuccession's glacial retreat reads `glacierFreeWeeks ≥ 260`; GDD §12.1). Inundated cells skip the flood part |
-| 9 | Passability | First match wins (GDD §11): (1) inundated and `basin.iceFraction ≥ freeze.ice_crossing_min`, or a river cell with `ice ≥ ice_crossing_min`: `Frozen`. (2) Inundated, `depth > basin.ford_depth` and **not** protected (`isCrossing`): `Deep`. (3) Inundated, any other case: `Fordable`. (4) `flooded`: `Wet`. (5) `Dry`. On `basinsFromLakesOnly` worlds the bed equals the surface, so a depth can't be computed. World Generation lake cells are always `Deep` there (step 2 for every lake cell), **except protected cells (corridor, crossing and fixed-site cells), which stay `Fordable`**, so the protected-cell rule holds (user decision, matched by GDD EC-15) |
-| 10 | Glacier counters | Only when the week of the year is `glacier.check_week` (end of Summer): `snowYears++` where `snowPack ≥ glacier.snow_floor`, else it resets to 0. `glacierEligible = snowYears ≥ glacier.onset_years`. DraoiHexWorldWeather runs first in the week, and after the firn hand-off its snow pack sits at the floor, which still counts as survived. When snow fails to survive a summer, eligibility ends, but the glacier mass stays and keeps melting (the long melt pulse at the end of an ice age). There is no `seasonMinSnow` any more (aligned to locked GDD 2026-11-17) |
+| 9 | Passability | First match wins (GDD §11): (1) inundated and `basin.iceFraction ≥ freeze.ice_crossing_min`, or a river cell with `ice ≥ ice_crossing_min`: `Frozen`. (2) Inundated, `depth > basin.ford_depth` and **not** protected (`isProtected`): `Deep`. (3) Inundated, any other case: `Fordable`. (4) `flooded`: `Wet`. (5) `Dry`. On `basinsFromLakesOnly` worlds the bed equals the surface, so a depth can't be computed. World Generation lake cells are always `Deep` there (step 2 for every lake cell), **except protected cells (corridor, crossing and fixed-site cells), which stay `Fordable`**, so the protected-cell rule holds (user decision, matched by GDD EC-15) |
+| 10 | Glacier counters | Only when `WaterInput.week == glacier.check_week` (compared directly, no offset, as `WeatherPipeline.cpp` does; end of Summer): `snowYears++` where `snowPack ≥ glacier.snow_floor`, else it resets to 0. `glacierEligible = snowYears ≥ glacier.onset_years`. DraoiHexWorldWeather runs first in the week, and after the firn hand-off its snow pack sits at the floor, which still counts as survived. When snow fails to survive a summer, eligibility ends, but the glacier mass stays and keeps melting (the long melt pulse at the end of an ice age). There is no `seasonMinSnow` any more (aligned to locked GDD 2026-11-17) |
 | 11 | Totals | Clamp every field (non-negative, with excess pushed into the next store, never dropped). Then sum every store and every named flow in **double**, per range, combined in range order |
 
 **Protected cells** (corridors, crossings, Hearth, Nexus and world-throne cells) are never `Deep` (invariant, GDD §11). Floods make cells `Wet`, never blocked, and ice makes water easier to cross, never harder.
@@ -109,13 +109,13 @@ Local passes run in parallel over cell ranges. The cascade runs in parallel over
 ### Water balance (user decision 2026-11-17)
 
 ```
-in      = Σ waterToGround + Σ glacierInput + Σ extraWater⁺ + fixedLakeMakeup
+in      = Σ waterToGround + Σ glacierInput + Σ extraWater⁺ + Σ groundWaterInfluence⁺ + fixedLakeMakeup   (land cells only)
 out     = seaOut + etOut + drawOut + basinEvapOut
 storage = Σ (surface + soil + ground + riverStore + ice + glacier) + Σ basin volume
 error   = in − out − (storage − storagePrev)
 ```
 
-The pipeline reports `error` every week. The test is `|error| ≤ 1e-4 · max(in, out, 1)` per week, and the cumulative drift over 100 simulated years stays under `1e-3 ·` cumulative throughput. Feature 5 turns a breach into a health warning. A breach never "corrects" the error by adding or removing water (GDD EC-12). Ice and glacier count as stored water. `basin.iceFraction` is not water. The firn hand-off is part of `glacierInput`, so it is an `in`; DraoiHexWorldWeather's snow pack is outside DraoiHexWorldHydrology's balance.
+**Ocean cells** (biome equal to the registry's Ocean role) are terminals: they never accumulate, so `in` and `storage` sum over land cells only, and water routed into an Ocean cell leaves as `seaOut`. The pipeline reports `error` every week. The test is `|error| ≤ 1e-4 · max(in, out, 1)` per week, and the cumulative drift over 100 simulated years stays under `1e-3 ·` cumulative throughput. Feature 5 turns a breach into a health warning. A breach never "corrects" the error by adding or removing water (GDD EC-12). Ice and glacier count as stored water. `basin.iceFraction` is not water. The firn hand-off is part of `glacierInput`, so it is an `in`; DraoiHexWorldWeather's snow pack is outside DraoiHexWorldHydrology's balance.
 
 ### Determinism
 
@@ -131,12 +131,12 @@ The result is bit-identical at 1, 2, 7 and 16 ranges and with `SerialExecutor`.
 
 `DIA_PROFILE_SCOPE` per pass. Performance is report-only (parent decision 7). The cascade's parallel speed-up is bounded by the largest tree, and the pipeline reports the largest tree's node count so HydrologyTestbed can show it.
 
-## Public API (additions to `Cluiche/CoW/Shared/Hydrology/`)
+## Public API (additions to package `Draoi/HexWorld/DraoiHexWorldHydrology/`)
 
 ```cpp
-namespace CoW::Hydrology {
+namespace Draoi::HexWorld::Hydrology {
 
-    struct WaterSinks {                     // filled by Feature 3 from providers; neutral when empty
+    struct WaterSinkInputs {                // owned by this package; neutral when null
         const float* etMultiplier = nullptr;    // N, product over providers, 1.0 neutral
         const float* draw         = nullptr;    // N, sum over providers, cell-depth units, 0 neutral
     };
@@ -146,8 +146,9 @@ namespace CoW::Hydrology {
         const float* temperature   = nullptr;
         const float* snowPack      = nullptr;
         const float* glacierInput  = nullptr;   // above-cap snowfall + the yearly firn hand-off (DraoiHexWorldWeather)
-        const float* extraWater    = nullptr;   // may be null = zero
-        WaterSinks   sinks;                     // null arrays = neutral
+        const float* extraWater    = nullptr;   // signed; null = zero
+        const float* groundWaterInfluence = nullptr;  // signed; null = zero
+        WaterSinkInputs sinks;                  // null arrays = neutral
         uint8_t      week = 0;                  // 0..51
     };
 
@@ -157,11 +158,12 @@ namespace CoW::Hydrology {
         uint32_t floodedCells, deepCells, glacierCells, largestTreeNodes;
     };
 
-    // Added to HydrologySimulation (Feature 1 creates the class)
-    //   void              Step(const WaterInput&, Dia::DeferredStep::IParallelExecutor&);
+    // Added to HydrologySimulation (Feature 1 creates the class); header <DiaParallelExecutor/IParallelExecutor.h>
+    //   void Step(const HydrologyParameters& params, const WaterInput& input,
+    //             Dia::ParallelExecutor::IParallelExecutor& executor);
     //   const WaterTotals& LastTotals() const;
-
-    //   void              RebaselineStorage();   // after a preset or state edit, so the edit isn't counted as balance error (Feature 6)
+    //   void RebuildParameterTables(const HydrologyParameters&);  // release rate k, flood alpha, effective soil capacity
+    //   void RebaselineStorage();   // after a preset or state edit, so the edit isn't counted as balance error (Feature 6)
 
     // Fixed-input driver for tests and DraoiHexWorldWeather-less stages (uniform per week). Feature 6 adds
     // ScriptedWaterInput for per-cell scripted inputs, including snowPack and glacierInput.
@@ -173,6 +175,10 @@ namespace CoW::Hydrology {
     };
 }
 ```
+
+**Parameters.** The caller (the CoW stage, Feature 3) passes the snapshot to every `Step`; `mParams` inside the simulation is only the copy taken at `Initialise`. `Step` compares the snapshot with the one the tables were built from (by value) and calls `RebuildParameterTables` when a live key changed. `Initialise` calls it too.
+
+**Internal tables added by this feature** (built at `Initialise` / `BuildRoutingTables()`, sized once, never allocated in `Step`): the per-basin pit cell (today file-local `PitOf` in `HydrologySimulation.cpp`, promoted to a stored array), the cached Lake biome index `mLakeBiome` (`registry.Role(BiomeRole::Lake)`, resolved at `Initialise` because `Step` has no registry), and a per-cell stable `inundated` byte array built at step start from the committed basin levels.
 
 Feature 1 owns the fields this feature needs: `meanFlow`, `glacierEligible`, `lowFlowWeeks`, `glacierWeeks`, `glacierFreeWeeks`, and each basin's `iceFraction` (all saved). There is no `seasonMinSnow`. Feature 1 also owns the per-biome table (`soil_capacity`, `infil_rate`, `veg_factor`) and every scalar named above (43 rows, GDD names mapped there).
 
@@ -223,21 +229,23 @@ Feature 1 owns the fields this feature needs: `meanFlow`, `glacierEligible`, `lo
 26. **Sinks are additive:** two providers' draws summed into `sinks.draw` give the same result as one provider supplying the sum. Two multipliers likewise give the same result as their product.
 
 ### Golden
-27. Layer hashes (via `CellLayerGolden.h`) for the fixed-input driver on World Generation presets × seeds 1–3 at Small after 52 weeks. Stored in `Tests/GoogleTests/CoW/Golden/hydrology_layers.golden.json` under keys prefixed `pipeline/`. Feature 6 uses `scenario/`.
+27. Layer hashes (via `CellLayerGolden.h`) for the fixed-input driver on World Generation presets × seeds 1–3 at Small after 52 weeks. Stored in `Draoi/Tests/DraoiTests/Golden/hydrology_layers.golden.json` under keys prefixed `pipeline/`. Feature 6 owns `scenario/` keys; each feature adds its keys and never overwrites the other's.
 
 ## Files Touched
 
+Package `Draoi/HexWorld/DraoiHexWorldHydrology/` (namespace `Draoi::HexWorld::Hydrology`). `BasinCurve` and `HydrologySimulation` exist from Feature 1.
+
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Shared/Hydrology/HydrologyPipeline.h/.cpp` | New: passes 1–5 and 7–11 |
-| `Cluiche/CoW/Shared/Hydrology/HydrologyRouting.h/.cpp` | New: downstream table, basin contraction, topological trees, release rates, cascade (pass 6) |
-| `Cluiche/CoW/Shared/Hydrology/BasinCurve.h/.cpp` | New: capacity curve, level ↔ volume |
-| `Cluiche/CoW/Shared/Hydrology/WaterInput.h` | New: `WaterInput`, `WaterSinks`, `WaterTotals`, `FixedWaterInput` |
-| `Cluiche/CoW/Shared/Hydrology/HydrologySimulation.h/.cpp` | Add `Step`, `LastTotals` (Feature 1 creates the class) |
-| `Tests/GoogleTests/CoW/Hydrology/TestHydrologyPipeline*.cpp` | New: ACs 1–26, by pass group |
-| `Tests/GoogleTests/CoW/Hydrology/HydrologyTestGrids.h` | New: hand-built chain, confluence, basin-chain and floodplain grids. Shipped in `Cluiche/CoW/Shared/Hydrology/Testing/` per the test-utilities rule |
-| `Tests/GoogleTests/CoW/Golden/hydrology_layers.golden.json` | New (AC 27) |
-| `CoW.vcxproj` (+ filters), `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
+| `HydrologyPipeline.h/.cpp` | New: passes 0 to 5 and 7 to 11 |
+| `HydrologyRouting.h/.cpp` | New: release rates, trees, cascade (pass 6). The downstream index and topological order are Feature 1's |
+| `WaterInput.h` | New: `WaterInput`, `WaterSinkInputs`, `WaterTotals`, `FixedWaterInput` |
+| `HydrologySimulation.h/.cpp` | Add `Step`, `LastTotals`, `RebaselineStorage`, `RebuildParameterTables`, stored pit cells, `mLakeBiome` |
+| `HydrologyTypes.h`, `HydrologyDerive.cpp` | Rename `HydrologyTerrain::isCrossing` to `isProtected` (Task 0b) |
+| `Testing/HydrologyTestGrids.h` | Add chain, confluence, basin-chain, floodplain grids and an Ocean helper; shipped with the library |
+| `Draoi/Tests/DraoiTests/Hydrology/TestHydrologyPipeline*.cpp` | New: ACs 1 to 26, by pass group |
+| `Draoi/Tests/DraoiTests/Golden/hydrology_layers.golden.json` | New (AC 27): `pipeline/` keys |
+| `DraoiHexWorldHydrology.vcxproj`, `DraoiTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 
 No Dia files, so no AD-001 sign-off.
 
@@ -262,7 +270,7 @@ TDD per pass group on hand-built grids (`HydrologyTestGrids.h`), in this order:
 7. Glacier counters
 8. Totals
 
-Then the conservation and determinism suites, then the golden. Scoped filter `*Hydrology*` while iterating; one full `--shards 2` run at the end. The exhaustive gap pass is a plan task. No mutation checks.
+Then the conservation and determinism suites, then the golden. Scoped `--layer draoi --filter=... --shards 2` while iterating and at the end. The full suite runs only in the World Step weather-stack close-out. The exhaustive gap pass is a plan task. No mutation checks, no sanitizer.
 
 ## GDD differences
 
@@ -283,7 +291,7 @@ Only real remaining differences (aligned to locked GDD 2026-11-17):
 1. ~~**Should floods hold water?**~~ **Resolved by GDD §9:** a flood is a flag plus a recharge of floodplain soil from the river's channel store. Floodplains hold no standing water.
 2. **Draw order.** Draws come from surface, then soil, never from rivers (GDD §6.1, CHANGE-049). That means a thirsty consumer drains soil before it touches rivers. If DraoiHexWorldEcology vegetation draws heavily, that could dry soils in a way that looks wrong next to a full river. Revisit once DraoiHexWorldEcology's provider exists.
 3. ~~**Same-week crossing on short, steep rivers.**~~ **Resolved by GDD §7.2:** `k` follows the slope and is clamped to 0.3–0.85, so a pulse moves about `k/(1−k)` cells per week (5.7 on the steepest reaches, under 1 on plains) and slows in the lowlands. What remains is a tuning check in HydrologyTestbed: the GDD's target is a lowland peak 3–10 weeks after the mountain peak, with `RELEASE_MIN`, `RELEASE_SLOPE` and `HILLSLOPE_RELEASE_RATE` as the first knobs.
-4. **Where does the glacier melt belong in the pass order?** The GDD lists glacier at pass 8 but says the melt joins the surface and then runs off. Pass 2 does that within one week. If HydrologyTestbed wants the GDD's one-week delay, move the melt after the cascade. Not decided.
+4. **Where does the glacier melt belong in the pass order?** The GDD lists glacier at pass 8 but says the melt joins the surface and then runs off. Pass 2 does that within one week. If HydrologyTestbed wants the GDD's one-week delay, move the melt after the cascade. **Decision 2026-12-13: keep pass 2 as specced; defer to HydrologyTestbed.**
 5. **Inundated cells and sinks.** A draw on an inundated cell is unmet today. If a consumer should draw from the lake, a basin draw is a small addition. Revisit with DraoiHexWorldEcology's provider.
 
 ## World-sim review amendment (2026-11-18)
@@ -302,16 +310,34 @@ The platform gained the Draoi layer (PD-011 to PD-014, @docs/specs/applications/
 
 Pure logic as specced; it now lives in package `DraoiHexWorldHydrology` (may depend on `DraoiHexWorld` and `DraoiHexWorldWeather` only), scheduler-agnostic, no `SimModule`, bus, save or debug-domain wiring.
 
-**Moves.** Every file under "Files Touched" (`HydrologyPipeline`, `HydrologyRouting`, `BasinCurve`, `WaterInput.h`, `HydrologySimulation`) goes from `Cluiche/CoW/Shared/Hydrology/` to the package. `HydrologyTestGrids.h` ships in `DraoiHexWorldHydrology/Testing/`. The golden file stays in the GoogleTests golden folder.
+**Moves.** Superseded by the refreshed "Files Touched" table: all files live in the package, tests in `Draoi/Tests/DraoiTests/Hydrology/`, golden in `Draoi/Tests/DraoiTests/Golden/`.
 
-**Reworded.** `Step(const WaterInput&, IParallelExecutor&)` uses `IParallelExecutor` from DiaThreading. `WaterSinks` becomes `WaterSinkInputs` (owned by this package, neutral defaults 1.0 and 0.0, filled by the Ecology package's fill function at `Capture`); the "filled from registered providers" text is adapter behaviour (Feature 3). `WaterInput` gains an optional defaulted `groundWaterInfluence` array (null = none). ACs 1 to 27 keep their meaning; AC 26 (sinks additive) tests the array contract, and the additive-provider property is checked in the CoW adapter tests. No new open question.
+**Reworded.** `Step` uses `Dia::ParallelExecutor::IParallelExecutor` from `<DiaParallelExecutor/IParallelExecutor.h>` (see the readiness amendment for the full signature). `WaterSinks` became `WaterSinkInputs` (owned by this package, neutral defaults 1.0 and 0.0, filled by the Ecology package's fill function at `Capture`); the "filled from registered providers" text is adapter behaviour (Feature 3). `WaterInput` gains an optional defaulted `groundWaterInfluence` array (null = none). ACs 1 to 27 keep their meaning; AC 26 (sinks additive) tests the array contract, and the additive-provider property is checked in the CoW adapter tests. No new open question.
 
-**Plan.** Re-plan required (see the marker in the plan file).
+
+## Readiness amendment (2026-12-13)
+
+Audit against the built Feature 1 code. Each item supersedes contradicting text above.
+
+**Decisions (user, 2026-12-13):**
+- **D1 Parameter lifecycle.** The CoW stage snapshots `ParamBinding` in `LatchInputs` and passes the struct to `Step`. **Live keys** (`freeze.*`, `soil.*`, `evap.*`, `routing.*`, `flood.*`, `river.*`, `glacier.*`, `wetness.*`, `basin.evap_rate`, `basin.ford_depth`, the three biome maps) take effect at the next `Step` and trigger `RebuildParameterTables`. **Init-only keys** (`basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, `init.*`, `spinup.*`) are refused by `params set` with a Warning (that refusal is Feature 3 / Feature 5 adapter work) and take effect on the next `Initialise`. `Step` therefore **ignores init-only differences**: it reads the init-only members from the `Initialise` copy, not from the snapshot.
+- **D2 Rename.** `HydrologyTerrain::isCrossing` becomes `isProtected` (matches `terrain.is_protected`). Done before any pipeline code (plan Task 0b).
+- **D7 Influences.** `groundWaterInfluence` is signed (pass 0 row above). Negative `extraWater` is a draw from surface then soil by the pass 4 rule, with no `riverStore` draw. A basin footprint disconnected from its pit is accepted: unreached cells keep World Generation direction and water is conserved; one pinning test in the exhaustive pass. `glacier.check_week` is compared directly with `WaterInput.week`. Same-week glacier melt (ODQ 4): keep pass 2, defer to HydrologyTestbed.
+
+**Audit corrections:**
+1. `Step(const HydrologyParameters&, const WaterInput&, Dia::ParallelExecutor::IParallelExecutor&)`; the caller passes the snapshot every step.
+2. `RebuildParameterTables(const HydrologyParameters&)` rebuilds release rate `k`, flood `alpha` and effective soil capacity; called from `Initialise` and from `Step` when a live key changed.
+3. `surfaceWetness` is not a `HydrologyFields` member; it is a derived accessor, `clamp01(surfaceWater / wetness.surface_scale + wetness.soil_weight * soilMoisture)` (hydrology-module.md, `SurfaceWetness(cell)`). `FillHydrologyInputs` and the Weather round trip belong to **Feature 3** (the module owns the accessor and the adapter calls the fill); they are removed from this feature. Feature 2 keeps the fields and parameters they read.
+4. Ocean accounting as in the balance section: land cells only, Ocean cells are terminals.
+5. Missing tables (pit cell per basin, `mLakeBiome`, per-cell `inundated` array) are listed under the API and built in plan Task 3b.
+6. Tests mutate committed state through one named seam, `Testing::MutableFields(HydrologySimulation&)` (a `const_cast` wrapper in `Testing/`), replacing the ad hoc `const_cast`s in F1 tests.
+7. Tests live in `Draoi/Tests/DraoiTests/Hydrology/`.
+8. The tree grouping uses `ConnectedComponents` over a `RoutingGraph` adapter whose `ForEachNeighbour` visits **both** upstream and downstream nodes (symmetric), because the helper follows only forward edges on a directed graph. The node count is `N + workingBasinCount`.
 
 ## Status
 
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Interview done with the user the same day: topological cascade, basins inside the cascade, cell-depth units, local ground water with baseflow, injected water sinks (multiplier + draw), floods judged against each river's running mean, and double totals with a tight check. Aligned to the locked GDD on 2026-11-17: slope-based release (0.3–0.85, hillslope 0.9), in-basin directions, tiny-depression filter, freeze hysteresis and basin ice, springs, flood recharge, firn hand-off check, passability order and the protected-cell cap, frozen low-flow weeks. Approval is a separate step.
 
-Plan: [water-pipeline.plan.md](water-pipeline.plan.md) (written 2026-11-17, not started).
+Plan: [water-pipeline.plan.md](water-pipeline.plan.md) (rewritten 2026-12-13 for readiness, not started).
 
 Amended 2026-11-18 (world-sim review decisions).

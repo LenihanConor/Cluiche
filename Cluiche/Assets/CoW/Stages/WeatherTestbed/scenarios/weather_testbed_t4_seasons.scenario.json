@@ -1,0 +1,20 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t4_seasons",
+  "world": "coast_range",
+  "setup": [],
+  "watch": "Temperature follows the year: cold winters, warm summers, smooth in between. Winter is the wetter season.",
+  "checks": [
+    "weather_testbed.t4.melt_crossing",
+    "weather_testbed.t4.temp_extremes",
+    "weather_testbed.t4.temp_smooth",
+    "weather_testbed.t4.winter_summer_ratio",
+    "weather_testbed.t4.winter_wetter"
+  ],
+  "walkthrough": [
+    { "overlays": ["temperature"], "text": "Step through a year. The whole map warms and cools together, without jumps." },
+    { "overlays": ["snow_pack"], "text": "Snow builds where winter temperature stays below freezing and melts as it crosses the thaw point." },
+    { "overlays": ["precipitation"], "text": "Compare winter and summer rain. Winter should be the wetter one." }
+  ]
+}

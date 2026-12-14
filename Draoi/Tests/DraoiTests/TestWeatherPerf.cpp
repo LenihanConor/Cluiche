@@ -7,11 +7,15 @@
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
+#include <DraoiHexWorldWeather/StormGenesis.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherPipeline.h>
 #include <DraoiHexWorldWeather/WeatherSimulation.h>
 
 #include <algorithm>
-#include <iostream>
+#include <chrono>
+#include <cstdio>
 #include <string.h>
 
 namespace
@@ -159,19 +163,79 @@ TEST(WeatherPerfReport, PerPassBreakdownAtThreeSizes)
         }
         auto median = [](uint64_t* v) { std::sort(v, v + kRuns); return v[kRuns / 2]; };
 
-        std::cout << "[WeatherPerf] " << sc.name << " (Debug, serial executor, median of " << kRuns << ")\n";
+        printf("[WeatherPerf] %s (Debug, serial executor, median of %u)\n", sc.name, kRuns);
         for (uint32_t i = 0; i < kN; ++i)
         {
             uint64_t w[kRuns], c[kRuns];
             for (uint32_t r = 0; r < kRuns; ++r) { w[r] = wall[r][i]; c[r] = cpu[r][i]; }
-            std::cout << "  " << PassName(i) << "  wall " << median(w) << " us  cpu " << median(c) << " us\n";
+            printf("  %s  wall %llu us  cpu %llu us\n", PassName(i), (unsigned long long)median(w), (unsigned long long)median(c));
         }
         const uint64_t totalCpu = median(total);
         const double ms = double(totalCpu) / 1000.0;
-        std::cout << "  total cpu " << ms << " ms vs budget " << sc.budgetMs << " ms"
-                  << (ms > sc.budgetMs ? "  OVER BUDGET (Debug ballpark)" : "  within budget") << std::endl;
+        printf("  total cpu %.3f ms vs budget %.1f ms%s\n", ms, sc.budgetMs, ms > sc.budgetMs ? "  OVER BUDGET (Debug ballpark)" : "  within budget");
 
         // Loose sanity only: catches accidental O(N^2) or per-cell allocation. Never a budget gate.
         EXPECT_LT(totalCpu, 3000u * 1000u) << sc.name;
+    }
+}
+
+// Living Weather AC 14: the step with the smooth curve, fronts and wind pull on, plus the genesis cost at Capture, at Standard
+// and Large, for the Lively defaults and the Wild pack. Reported against the card's debug.step_budget_ms (25 ms), never gated:
+// the only hard failure is a loose sanity ceiling that catches accidental O(N^2) or per-cell allocation.
+TEST(WeatherPerfReport, LivingWeatherStepAndGenesisAtStandardAndLarge)
+{
+    struct Feel { const char* name; float rateStormy, rateCalm; int32_t maxActive; float amplitude; };
+    const Feel feels[] = { { "Lively", 0.5f, 0.05f, 3, 0.10f }, { "Wild", 1.0f, 0.05f, 6, 0.15f } };
+    const SizeCase cases[] = { { "Standard 80x52", 80, 52, 25.0 }, { "Large 104x64", 104, 64, 25.0 } };
+    for (const Feel& feel : feels)
+    {
+        for (const SizeCase& sc : cases)
+        {
+            Rig rig(sc.w, sc.h);
+            WeatherParameters& p = rig.params;
+            p.seasonCurve = SeasonCurve::Smooth;
+            p.frontsEnabled = true; p.frontsCount = 2; p.frontsAmplitude = feel.amplitude;
+            p.frontsWavelengthCells = 20.0f; p.frontsPeriodDays = 70.0f; p.frontsRainShare = 1.0f;
+            p.windAnomalyPull = 12.0f; p.anomalyTransportRate = 0.9f;
+            p.stormGenesisEnabled = true; p.stormRateStormy = feel.rateStormy; p.stormRateCalm = feel.rateCalm;
+            p.stormMaxActive = feel.maxActive; p.stormPeakDay = 273; p.stormMinSpacing = 10; p.stormEdgeMargin = 0;  // margin 0: the fixture ocean is columns 0-3, so genesis has candidates to scan and sort
+            p.stormMinTemperature = 0.35f; p.stormMinMoisture = 0.6f; p.stormStrength = 1.0f; p.stormRadius = 4;
+
+            Dia::ParallelExecutor::SerialExecutor serial;
+            for (uint32_t i = 0; i < 4; ++i) rig.Step(serial);
+
+            constexpr uint32_t kRuns = 10;
+            uint64_t stepCpu[kRuns];
+            for (uint32_t r = 0; r < kRuns; ++r)
+            {
+                rig.Step(serial);
+                stepCpu[r] = rig.sim.GetLastProfile().totalCpuMicros;
+            }
+            std::sort(stepCpu, stepCpu + kRuns);
+            const double stepMs = double(stepCpu[kRuns / 2]) / 1000.0;
+
+            // Genesis worst case: every ocean cell eligible (warm, moist), a fresh book each call so the cap never short-circuits.
+            WeatherFields hot;
+            hot.Resize(sc.w * sc.h);
+            for (uint32_t i = 0; i < sc.w * sc.h; ++i) { hot.temperature[i] = 0.6f; hot.moisture[i] = 0.9f; }
+            InfluenceKindCatalogue catalogue;
+            ASSERT_TRUE(WT::BuildFixtureCatalogue(catalogue));
+            double genMs[kRuns];
+            uint32_t added = 0;
+            for (uint32_t r = 0; r < kRuns; ++r)
+            {
+                InfluenceBook book;
+                const auto t0 = std::chrono::steady_clock::now();
+                const StormGenesis::StepResult res =
+                    StormGenesis::AddForStep(book, catalogue, hot, rig.sim.Terrain(), p, 273u + 7u * r, 273u + 7u * r, true);
+                genMs[r] = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                added = res.added;
+            }
+            std::sort(genMs, genMs + kRuns);
+            printf("[WeatherPerf] %s %s (Debug, serial, median of %u): step cpu %.3f ms (budget %.0f ms, %s), genesis worst case %.4f ms (%u storms picked)\n",
+                   feel.name, sc.name, kRuns, stepMs, sc.budgetMs, stepMs > sc.budgetMs ? "OVER" : "within", genMs[kRuns / 2], added);
+            EXPECT_LT(stepCpu[kRuns / 2], 3000u * 1000u) << feel.name << " " << sc.name;
+            EXPECT_LT(genMs[kRuns / 2], 200.0) << feel.name << " " << sc.name;
+        }
     }
 }

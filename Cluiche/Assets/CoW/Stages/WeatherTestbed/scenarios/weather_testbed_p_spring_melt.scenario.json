@@ -1,0 +1,16 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_p_spring_melt",
+  "world": "coast_range",
+  "setup": [ "cow.weather.load_preset name=spring_melt" ],
+  "watch": "The spring melt preset starts in spring with a deep snow pack on the high ground. Watch the snow shrink while water reaches the ground.",
+  "checks": [
+    "weather_testbed.t5.snow_falls_spring",
+    "weather_testbed.t5.flood_follows_melt"
+  ],
+  "walkthrough": [
+    { "overlays": ["snow_pack"], "text": "The snow pack starts full and falls week by week." },
+    { "overlays": ["water_to_ground"], "text": "The melt arrives as water reaching the ground." }
+  ]
+}

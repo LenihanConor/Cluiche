@@ -393,6 +393,19 @@ Types, parameters and `Initialise` are pure and move to package `DraoiHexWorldHy
 
 **Plan.** Re-plan required (see the marker in the plan file).
 
+## Readiness amendment (2026-12-13, user)
+
+Records what Feature 1 actually built where it differs from the text above, plus the system-level decisions that touch it (system spec "Readiness amendment (2026-12-13)").
+
+- `HydrologyTerrain` also carries `terrainType` (opaque `uint8_t` id) and `soilDepthMult` per cell (plan Open item 2).
+- `BasinCurve` and `HydrologyDerive` (`RederiveCommitted`, a free function) are Feature 1's, not Feature 2's (plan Open item 1).
+- `HydrologyTerrain::isCrossing` is renamed `isProtected` by water-pipeline.plan.md Task 0b (decision 2).
+- The sidecar `for` is `draoi.hydro_params`; packs are sparse `draoi.hydro_params` documents (decision 4).
+- Saved per-cell fields are 16 (`kSavedCellFieldCount`), biomes via the kit palette (plan Open item 4); `draoi.hydro_state` ranges are authored by Feature 4.
+- Parameter lifecycle (plan Open item 8) is system decision 1: live keys at the next `Step`, init-only keys refused by `params set`.
+- A disconnected basin footprint is accepted (plan Open item 10, decision 7); Feature 2 pins it with a test.
+- `MarkProtected` stays a test helper; production protected cells come from `terrain.is_protected` in Feature 3's `BuildHydrologyTerrain` (plan Open item 9, decision 3).
+
 ## Status
 
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Interview done with the user the same day:
@@ -401,6 +414,6 @@ Types, parameters and `Initialise` are pure and move to package `DraoiHexWorldHy
 
 Aligned to the locked GDD on 2026-11-17: constants, the three-column biome table, protected fixed-site cells, tiny-depression filter, in-basin directions, phase-scaled seed. Approval is a separate step.
 
-Plan: [hydrology-data.plan.md](hydrology-data.plan.md) (written 2026-11-17, not started).
+Plan: [hydrology-data.plan.md](hydrology-data.plan.md) (re-planned 2026-12-08; tasks 0-21 Done).
 
 Amended 2026-11-18 (world-sim review decisions).

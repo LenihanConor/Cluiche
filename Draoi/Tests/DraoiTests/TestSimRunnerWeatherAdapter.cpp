@@ -11,6 +11,7 @@
 #include <DraoiHexWorldSimRunner/Testing/WeatherStubWorldSource.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestTerrains.h>
@@ -821,4 +822,133 @@ TEST(SimRunnerWeatherAdapterRunner, UnknownWorldAndBadSetupAreRunErrorsNotCrashe
     ASSERT_TRUE(badOutcome.executed);
     EXPECT_NE(std::string(badReport.runs[0u].error.AsCStr()).find("no.such.key"), std::string::npos) << badReport.runs[0u].error.AsCStr();
     EXPECT_NE(badOutcome.verdict, Verdict::Pass);   // the check was never fed a trace
+}
+
+// ---- Storm influence step (the real storm path): seeds the carried anomaly, which then decays on its own -------------------
+
+namespace
+{
+    float AnomalyAt(const RunResult& r, uint32_t week, uint32_t cell)
+    {
+        return r.trace->Cell(WeatherLayerId(9), week, cell);   // weather.pressure_anomaly
+    }
+}
+
+TEST(SimRunnerWeatherAdapterStormInfluence, WithoutACatalogueTheRunFailsToStartAndNamesTheCause)
+{
+    WT::FixedRangeExecutor capped(4);
+    WeatherAdapter adapter(WT::MakeTestParams(), WT::TestRegistry(), capped);
+    SetupList storm;
+    storm.Add(MakeStormInfluence(CellAt(8, 6), 1.0, 2));
+    const RunResult r = Drive(adapter, MakeTerrain(), storm, 4, 5);
+    EXPECT_FALSE(r.started);
+    EXPECT_NE(r.error.find("influence catalogue"), std::string::npos) << r.error;
+}
+
+TEST(SimRunnerWeatherAdapterStormInfluence, SeedsTheAnomalyThenItDecaysAndABareRunHasNone)
+{
+    WT::FixedRangeExecutor capped(4);
+    HW::InfluenceKindCatalogue catalogue;
+    ASSERT_TRUE(HW::Testing::BuildFixtureCatalogue(catalogue));
+    WeatherAdapter adapter(WT::MakeTestParams(), WT::TestRegistry(), capped);
+    adapter.SetInfluenceCatalogue(&catalogue);
+    const HW::WeatherTerrain terrain = MakeTerrain();
+    const uint32_t centre = CellAt(8, 6);
+
+    SetupList storm;
+    storm.Add(MakeStormInfluence(centre, 1.0, 2));
+    const RunResult withStorm = Drive(adapter, terrain, storm, 5, 5);
+    ASSERT_TRUE(withStorm.started) << withStorm.error;
+    ASSERT_TRUE(withStorm.stepped) << withStorm.error;
+    const RunResult bare = Drive(adapter, terrain, SetupList(), 5, 5);
+    ASSERT_TRUE(bare.started) << bare.error;
+
+    EXPECT_EQ(withStorm.info.stormReleaseWeek, 5u + 0u + 1u);
+    EXPECT_FLOAT_EQ(AnomalyAt(bare, 1, centre), 0.0f);
+    const float a1 = AnomalyAt(withStorm, 1, centre);
+    EXPECT_LT(a1, -0.05f);   // the impulse landed in the first published week (pressure -0.3 at the centre, less the capped weight)
+    for (uint32_t w = 2; w <= 4; ++w)
+    {
+        const float prev = AnomalyAt(withStorm, w - 1, centre), now = AnomalyAt(withStorm, w, centre);
+        EXPECT_LT(now, 0.0f) << w;
+        EXPECT_GT(now, prev) << "the low weakens each week, x0.7 plus transport (week " << w << ")";
+    }
+}
+
+TEST(SimRunnerWeatherAdapterStormInfluence, DeterministicAcrossFreshAdaptersAndReuse)
+{
+    WT::FixedRangeExecutor capped(4);
+    HW::InfluenceKindCatalogue catalogue;
+    ASSERT_TRUE(HW::Testing::BuildFixtureCatalogue(catalogue));
+    const HW::WeatherTerrain terrain = MakeTerrain();
+    SetupList storm;
+    storm.Add(MakeStormInfluence(CellAt(8, 6), 1.0, 2, 2));
+
+    WeatherAdapter a(WT::MakeTestParams(), WT::TestRegistry(), capped);
+    a.SetInfluenceCatalogue(&catalogue);
+    const RunResult first = Drive(a, terrain, storm, 6, 5);
+    const RunResult reused = Drive(a, terrain, storm, 6, 5);
+    WeatherAdapter b(WT::MakeTestParams(), WT::TestRegistry(), capped);
+    b.SetInfluenceCatalogue(&catalogue);
+    const RunResult fresh = Drive(b, terrain, storm, 6, 5);
+    ASSERT_TRUE(first.stepped && reused.stepped && fresh.stepped);
+    EXPECT_TRUE(SameTrace(*first.trace, *reused.trace));
+    EXPECT_TRUE(SameTrace(*first.trace, *fresh.trace));
+}
+
+// ---- Living Weather: genesis storms started by the adapter itself ----------------------------------------------------------
+
+TEST(SimRunnerWeatherAdapterStormGenesis, GenesisStartsStormsWithNoSetupStormAndIsDeterministic)
+{
+    WT::FixedRangeExecutor capped(4);
+    HW::InfluenceKindCatalogue catalogue;
+    ASSERT_TRUE(HW::Testing::BuildFixtureCatalogue(catalogue));
+    HW::WeatherParameters params = WT::MakeTestParams();
+    params.stormGenesisEnabled = true;
+    params.stormRateCalm = 3.0f;
+    params.stormRateStormy = 3.0f;
+    params.stormMinTemperature = 0.0f;
+    params.stormMinMoisture = 0.0f;
+    params.stormMaxActive = 6;
+    params.stormMinSpacing = 3;
+    params.stormEdgeMargin = 1;
+    params.stormRadius = 3;
+    params.stormStrength = 1.0f;
+    HW::WeatherTerrain terrain = MakeTerrain();
+    terrain.worldSeed = 777u;
+
+    WeatherAdapter on(params, WT::TestRegistry(), capped);
+    on.SetInfluenceCatalogue(&catalogue);
+    const RunResult withGenesis = Drive(on, terrain, SetupList(), 6, 3);
+    ASSERT_TRUE(withGenesis.stepped) << withGenesis.error;
+
+    HW::WeatherParameters off = params;
+    off.stormGenesisEnabled = false;
+    WeatherAdapter bare(off, WT::TestRegistry(), capped);
+    bare.SetInfluenceCatalogue(&catalogue);
+    const RunResult none = Drive(bare, terrain, SetupList(), 6, 3);
+    ASSERT_TRUE(none.stepped) << none.error;
+
+    float lowest = 0.0f;
+    for (uint32_t w = 1; w <= 6; ++w)
+        for (uint32_t c = 0; c < kW * kH; ++c) lowest = std::min(lowest, AnomalyAt(withGenesis, w, c));
+    EXPECT_LT(lowest, -0.05f) << "genesis should have started at least one low";
+    for (uint32_t c = 0; c < kW * kH; ++c) EXPECT_FLOAT_EQ(AnomalyAt(none, 1, c), 0.0f);
+
+    WeatherAdapter again(params, WT::TestRegistry(), capped);
+    again.SetInfluenceCatalogue(&catalogue);
+    const RunResult repeat = Drive(again, terrain, SetupList(), 6, 3);
+    ASSERT_TRUE(repeat.stepped);
+    EXPECT_TRUE(SameTrace(*withGenesis.trace, *repeat.trace));
+}
+
+TEST(SimRunnerWeatherAdapterStormGenesis, WithoutACatalogueGenesisIsSilentlyOff)
+{
+    WT::FixedRangeExecutor capped(4);
+    HW::WeatherParameters params = WT::MakeTestParams();
+    params.stormGenesisEnabled = true;
+    WeatherAdapter adapter(params, WT::TestRegistry(), capped);
+    const RunResult r = Drive(adapter, MakeTerrain(), SetupList(), 3, 2);
+    ASSERT_TRUE(r.stepped) << r.error;
+    for (uint32_t c = 0; c < kW * kH; ++c) EXPECT_FLOAT_EQ(AnomalyAt(r, 1, c), 0.0f);
 }

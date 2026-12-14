@@ -1,0 +1,200 @@
+// TestCellFieldBakeResolution.cpp - Tests for ResolutionPolicy and ChooseTexelsPerUnit
+
+#include <gtest/gtest.h>
+#include <DiaCellFieldBake/CellFieldBake.h>
+#include <DiaCellFieldBake/ResolutionPolicy.h>
+#include <DiaCellFieldBake/TexelOwner.h>
+#include <DiaCellFieldBake/Testing/HexTestGrid.h>
+
+#include <cmath>
+
+using namespace Dia::CellFieldBake;
+using Dia::CellFieldBake::Testing::HexTestGrid;
+
+namespace
+{
+    // World generation sizes from spec:
+    // Small: 66×42 (2,772 cells)
+    // Standard: 80×52 (4,160 cells)
+    // Large: 104×64 (6,656 cells)
+    //
+    // Hex grid extents (flat-top odd-q):
+    // extentX = (width - 1) * 1.5 + 2
+    // extentY = height * sqrt(3) + sqrt(3)/2
+    //
+    // Small: 66×42: extentX = 65*1.5 + 2 = 99.5, extentY = 42*1.732... + 0.866 = 73.6
+    // Standard: 80×52: extentX = 79*1.5 + 2 = 120.5, extentY = 52*1.732... + 0.866 = 90.5
+    // Large: 104×64: extentX = 103*1.5 + 2 = 156.5, extentY = 64*1.732... + 0.866 = 111.9
+
+    constexpr float kSqrt3 = 1.7320508075688772f;
+
+    class ResolutionPolicyTest : public ::testing::Test
+    {
+    protected:
+        ResolutionPolicy kDefaultPolicy;
+
+        float ComputeHexExtentX(uint32_t width)
+        {
+            return (width - 1) * 1.5f + 2.0f;
+        }
+
+        float ComputeHexExtentY(uint32_t height)
+        {
+            return height * kSqrt3 + kSqrt3 * 0.5f;
+        }
+
+        // Test grid owners for Small, Standard, Large
+        HexFlatTopOddQOwner small_owner{ 66, 42 };
+        HexFlatTopOddQOwner standard_owner{ 80, 52 };
+        HexFlatTopOddQOwner large_owner{ 104, 64 };
+    };
+
+    // AC 6a: result is clamped to [tMin, tMax]
+    TEST_F(ResolutionPolicyTest, ClampsToRange)
+    {
+        // Very small grid => would want T > tMax
+        float t = ChooseTexelsPerUnit(0.1f, 0.1f, 1, 0, kDefaultPolicy);
+        EXPECT_GE(t, kDefaultPolicy.tMin);
+        EXPECT_LE(t, kDefaultPolicy.tMax);
+
+        // Very large grid => would want T < tMin
+        float t2 = ChooseTexelsPerUnit(100000.0f, 100000.0f, 1, 0, kDefaultPolicy);
+        EXPECT_GE(t2, kDefaultPolicy.tMin);
+        EXPECT_LE(t2, kDefaultPolicy.tMax);
+    }
+
+    // AC 6b: strictly decreases (or clamps) as the grid grows
+    TEST_F(ResolutionPolicyTest, DecreaseWithGridGrowth)
+    {
+        // Same extent, increasing scalars should decrease T
+        float t1 = ChooseTexelsPerUnit(100.0f, 100.0f, 1, 0, kDefaultPolicy);
+        float t2 = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
+        float t4 = ChooseTexelsPerUnit(100.0f, 100.0f, 4, 0, kDefaultPolicy);
+        EXPECT_GE(t1, t2);
+        EXPECT_GE(t2, t4);
+
+        // Same dimensions, increasing extents should decrease T
+        float t_small = ChooseTexelsPerUnit(50.0f, 50.0f, 2, 0, kDefaultPolicy);
+        float t_med = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
+        float t_large = ChooseTexelsPerUnit(200.0f, 200.0f, 2, 0, kDefaultPolicy);
+        EXPECT_GE(t_small, t_med);
+        EXPECT_GE(t_med, t_large);
+    }
+
+    // AC 6c: non-decreasing with budget increase
+    TEST_F(ResolutionPolicyTest, IncreaseWithBudget)
+    {
+        ResolutionPolicy smallBudget;
+        smallBudget.budgetBytes = 40u << 20;  // 40 MiB
+
+        ResolutionPolicy largeBudget;
+        largeBudget.budgetBytes = 160u << 20;  // 160 MiB
+
+        float tSmall = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, smallBudget);
+        float tDefault = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
+        float tLarge = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, largeBudget);
+
+        EXPECT_LE(tSmall, tDefault);
+        EXPECT_LE(tDefault, tLarge);
+    }
+
+    // AC 6d: for an unclamped case, verify whole-world ByteSize() is within budget
+    TEST_F(ResolutionPolicyTest, ByteSizeFitsWithinBudgetUnclamped)
+    {
+        // Choose a T that isn't clamped, mid-range
+        float extentX = 100.0f, extentY = 100.0f;
+        uint32_t scalarCount = 2;
+        uint32_t extraBytes = 0;
+
+        float t = ChooseTexelsPerUnit(extentX, extentY, scalarCount, extraBytes, kDefaultPolicy);
+
+        // If not clamped, verify ByteSize fits
+        if (t > kDefaultPolicy.tMin && t < kDefaultPolicy.tMax)
+        {
+            // Compute texel grid
+            uint32_t tw = static_cast<uint32_t>(std::ceil(extentX * t));
+            uint32_t th = static_cast<uint32_t>(std::ceil(extentY * t));
+            uint64_t texelCount = static_cast<uint64_t>(tw) * th;
+
+            // bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytes
+            uint32_t bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytes;
+            uint64_t totalBytes = texelCount * bytesPerTexel;
+
+            // Allow small slack (~ 2%) due to ceiling on texel grid
+            uint64_t allowedBytes = static_cast<uint64_t>(kDefaultPolicy.budgetBytes * 1.02);
+            EXPECT_LE(totalBytes, allowedBytes);
+        }
+    }
+
+    // AC 6e: at default budget, Small/Standard/Large with 5 scalars and 4 extra bytes all get tMax
+    TEST_F(ResolutionPolicyTest, DefaultBudgetGivesMaxForWorldSizes)
+    {
+        const uint32_t scalarCount = 5;      // 4 fields + 1 DraoiHexWorldRelief weight
+        const uint32_t extraBytes = 4;       // river field
+
+        float extentXSmall = ComputeHexExtentX(66);
+        float extentYSmall = ComputeHexExtentY(42);
+        float tSmall = ChooseTexelsPerUnit(extentXSmall, extentYSmall, scalarCount, extraBytes, kDefaultPolicy);
+
+        float extentXStd = ComputeHexExtentX(80);
+        float extentYStd = ComputeHexExtentY(52);
+        float tStd = ChooseTexelsPerUnit(extentXStd, extentYStd, scalarCount, extraBytes, kDefaultPolicy);
+
+        float extentXLarge = ComputeHexExtentX(104);
+        float extentYLarge = ComputeHexExtentY(64);
+        float tLarge = ChooseTexelsPerUnit(extentXLarge, extentYLarge, scalarCount, extraBytes, kDefaultPolicy);
+
+        // All should be tMax (the most demanding is Large)
+        EXPECT_FLOAT_EQ(tSmall, kDefaultPolicy.tMax);
+        EXPECT_FLOAT_EQ(tStd, kDefaultPolicy.tMax);
+        EXPECT_FLOAT_EQ(tLarge, kDefaultPolicy.tMax);
+
+        // Verify that at Large, the byte size fits or is very close to budget
+        // (may exceed by a small amount due to ceil on texel grid)
+        uint32_t tw = static_cast<uint32_t>(std::ceil(extentXLarge * kDefaultPolicy.tMax));
+        uint32_t th = static_cast<uint32_t>(std::ceil(extentYLarge * kDefaultPolicy.tMax));
+        uint64_t texelCount = static_cast<uint64_t>(tw) * th;
+        uint32_t bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytes;  // 23 bytes
+        uint64_t totalBytes = texelCount * bytesPerTexel;
+
+        // 23 bytes/texel * 3.4M texels ~ 78.2 MB, should fit in 80 MB budget
+        EXPECT_LE(totalBytes, kDefaultPolicy.budgetBytes);
+        EXPECT_GE(totalBytes, kDefaultPolicy.budgetBytes * 0.90);  // should be close
+    }
+
+    // Non-positive extents should return tMax
+    TEST_F(ResolutionPolicyTest, NonPositiveExtentsReturnTMax)
+    {
+        float t0 = ChooseTexelsPerUnit(0.0f, 100.0f, 2, 0, kDefaultPolicy);
+        EXPECT_EQ(t0, kDefaultPolicy.tMax);
+
+        float tNeg = ChooseTexelsPerUnit(-5.0f, 100.0f, 2, 0, kDefaultPolicy);
+        EXPECT_EQ(tNeg, kDefaultPolicy.tMax);
+
+        float t0_0 = ChooseTexelsPerUnit(100.0f, 0.0f, 2, 0, kDefaultPolicy);
+        EXPECT_EQ(t0_0, kDefaultPolicy.tMax);
+    }
+
+    // Test with custom policy (smaller budget)
+    TEST_F(ResolutionPolicyTest, CustomPolicy)
+    {
+        ResolutionPolicy custom;
+        custom.tMin = 2.0f;
+        custom.tMax = 10.0f;
+        custom.budgetBytes = 20u << 20;  // 20 MiB
+
+        float t = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, custom);
+        EXPECT_GE(t, custom.tMin);
+        EXPECT_LE(t, custom.tMax);
+    }
+
+    // Edge case: zero budget
+    TEST_F(ResolutionPolicyTest, ZeroBudgetReturnsTMax)
+    {
+        ResolutionPolicy zeroBudget;
+        zeroBudget.budgetBytes = 0;
+
+        float t = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, zeroBudget);
+        EXPECT_EQ(t, zeroBudget.tMax);
+    }
+}

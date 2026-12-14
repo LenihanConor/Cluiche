@@ -60,8 +60,8 @@ SR::RunPlan BuildRunPlan(uint32_t stormCell)
     r3.setup.Add(SRW::MakeSetParameter("boundary.edge_inflow", 0.0));   // from the start, including spin-up
     plan.AddRun(r3);
 
-    SR::RunSpec r4 = MakeRun("R4", kWorldCoastRange, kSpinUpWeeks, static_cast<uint32_t>(kStormHoldWeeks) + 20u, SR::ExecutorKind::Capped);
-    r4.setup.Add(SRW::MakeStormForcing(stormCell, kStormIntensity, kStormHoldWeeks));
+    SR::RunSpec r4 = MakeRun("R4", kWorldCoastRange, kSpinUpWeeks, kStormRunWeeks, SR::ExecutorKind::Capped);
+    r4.setup.Add(SRW::MakeStormInfluence(stormCell, kStormStrength, kStormRadius));
     plan.AddRun(r4);
 
     SR::RunSpec r5a = MakeRun("R5a", kWorldCoastRange, 0, 13, SR::ExecutorKind::Capped);

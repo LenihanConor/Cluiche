@@ -1,0 +1,19 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_p_coastal_storm",
+  "world": "coast_range",
+  "setup": [ "cow.weather.load_preset name=coastal_storm" ],
+  "watch": "The coastal storm preset: a wet, windy coast. Watch moisture and rain pile up near the shore and thin out inland.",
+  "checks": [
+    "weather_testbed.t1.coast_moisture",
+    "weather_testbed.t1.inland_moisture",
+    "weather_testbed.t1.moisture_monotonic",
+    "weather_testbed.t1.ocean_moisture",
+    "weather_testbed.t1.precip_weeks"
+  ],
+  "walkthrough": [
+    { "overlays": ["pressure", "wind"], "text": "The low sits off the coast and the wind blows in towards it." },
+    { "overlays": ["precipitation"], "text": "The rain lands on the coast first." }
+  ]
+}

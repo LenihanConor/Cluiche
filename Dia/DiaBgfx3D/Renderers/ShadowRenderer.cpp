@@ -23,6 +23,21 @@ namespace Dia { namespace Bgfx3D {
 
 static constexpr uint16_t kShadowMapSize = 2048;
 
+// Dia matrices target OpenGL clip depth (-1..1). Every other bgfx backend clips to 0..1, so without a remap the
+// near half of the light volume is clipped out of the shadow map. Rewrites row 2 as (row2 + row3) / 2 on a
+// column-major matrix; a left-multiplied remap, so it applies equally to a projection and to proj * view.
+static void RemapClipDepthForBackend(float* columnMajor)
+{
+    if (bgfx::getCaps()->homogeneousDepth)
+    {
+        return;
+    }
+    for (int col = 0; col < 4; ++col)
+    {
+        columnMajor[col * 4 + 2] = 0.5f * columnMajor[col * 4 + 2] + 0.5f * columnMajor[col * 4 + 3];
+    }
+}
+
 ShadowRenderer::ShadowRenderer(unsigned short shadowViewId, MeshGpuCache* cache)
     : mViewId(shadowViewId)
     , mCache(cache)
@@ -87,12 +102,14 @@ void ShadowRenderer::RenderShadowMap(const Dia::Graphics3D::Mesh3DFrameData& fra
     float viewMtx[16], projMtx[16];
     lightCam.view.GetColumnMajor(viewMtx);
     lightCam.projection.GetColumnMajor(projMtx);
+    RemapClipDepthForBackend(projMtx);
     bgfx::setViewTransform(mViewId, viewMtx, projMtx);
 
     // Cache view*proj for the mesh pass to compute shadow coords in the vertex shader uniform.
     // bgfx requires column-major; store combined as proj * view (applied right-to-left).
     Dia::Maths::Matrix44 lightVP = lightCam.projection * lightCam.view;
     lightVP.GetColumnMajor(mLightViewProj);
+    RemapClipDepthForBackend(mLightViewProj);
 
     // Render all visible meshes from light POV
     const auto& meshDraws = frameData.GetMeshDraws();

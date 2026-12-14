@@ -1,0 +1,16 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t7_variability",
+  "world": "dry_interior",
+  "setup": [],
+  "watch": "Every year follows the same seasonal shape but no two years are the same. Compare the same week across years.",
+  "checks": [
+    "weather_testbed.t7.seasonal_shape",
+    "weather_testbed.t7.years_differ"
+  ],
+  "walkthrough": [
+    { "overlays": ["precipitation"], "text": "Note the rain pattern this week, then step a whole year and compare it." },
+    { "overlays": ["temperature"], "text": "Temperature repeats the seasonal shape year after year." }
+  ]
+}

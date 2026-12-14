@@ -1,0 +1,288 @@
+[12:35:36] ▶ pipeline run started
+[12:35:36] ▶ compile-code
+[32m2026-12-07 12:35:36.179[0m | [1mINFO    [0m | [36mdia_cli.commands.pipeline.stages.compile_code_stage[0m:[36m_build_protobuf[0m:[36m67[0m - [1mcompile-code: protobuf up to date (sentinel present)[0m
+[12:35:36]   protobuf up to date (skipped)
+[12:35:36]   msbuild Cluiche/CoW/Tests/CoWTests.vcxproj [Debug|x64] ...
+[32m2026-12-07 12:35:36.293[0m | [1mINFO    [0m | [36mdia_cli.commands.pipeline.stages.compile_code_stage[0m:[36m_build_project[0m:[36m313[0m - [1mcompile-code: msbuild Cluiche/CoW/Tests/CoWTests.vcxproj [Debug|x64][0m
+[12:35:36]   msbuild Cluiche/CoW/Tests/CoWTests.vcxproj [Debug|x64]
+[12:36:14]   GoogleTestsMain.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\GoogleTestsMain.lib
+[12:36:14]   DiaCore.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCore.lib
+[12:36:14]   DiaCaptureTest.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCaptureTest.lib
+[12:36:14]   DiaJson.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaJson.lib
+[12:36:14]   DiaPython.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaPython.lib
+[12:36:14]   DiaMaths.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMaths.lib
+[12:36:14]   DiaObservation.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaObservation.lib
+[12:36:14]   DiaProtobuf.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaProtobuf.lib
+[12:36:14]   DiaWebSocket.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaWebSocket.lib
+[12:36:14]   DiaMailbox.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMailbox.lib
+[12:36:14]   DiaAPI.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAPI.lib
+[12:36:14]   DiaSerializer.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSerializer.lib
+[12:36:14]   DiaDebugProtocol.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaDebugProtocol.lib
+[12:36:14]   DiaParallelExecutor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaParallelExecutor.lib
+[12:36:14]   DiaEntity.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntity.lib
+[12:36:14]   DiaGeometry2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGeometry2D.lib
+[12:36:14]   DiaThreading.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaThreading.lib
+[12:36:14]   DiaStateMachine.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaStateMachine.lib
+[12:36:14]   DiaSaveGame.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSaveGame.lib
+[12:36:14]   DiaLighting2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaLighting2D.lib
+[12:36:14]   DiaGeometry3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGeometry3D.lib
+[12:36:14]   DiaDebugServer.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaDebugServer.lib
+[12:36:14]   DiaLighting3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaLighting3D.lib
+[12:36:14]   DiaCamera3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCamera3D.lib
+[12:36:14]   DiaFileIO.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaFileIO.lib
+[12:36:14]   DiaCamera2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCamera2D.lib
+[12:36:14]   DiaStreams.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaStreams.lib
+[12:36:14]   DiaAssetCatalogue.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAssetCatalogue.lib
+[12:36:14]   DiaEntitySpatial.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntitySpatial.lib
+[12:36:14]   DiaApplicationFlow.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaApplicationFlow.lib
+[12:36:14]   DiaAsset.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAsset.lib
+[12:36:14]   DiaValueSchema.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaValueSchema.lib
+[12:36:14]   DiaAIBudget.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAIBudget.lib
+[12:36:14]   DiaUI.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaUI.lib
+[12:36:14]   DiaSimTime.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSimTime.lib
+[12:36:14]   DiaGame.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGame.lib
+[12:36:14]   DiaPathfinding.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaPathfinding.lib
+[12:36:14]   DiaEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEditor.lib
+[12:36:14]   DiaCondition.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCondition.lib
+[12:36:14]   DiaAssetCatalogueEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAssetCatalogueEditor.lib
+[12:36:14]   DiaAttribute.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAttribute.lib
+[12:36:14]   DiaBlueprintEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntityTemplateEditor.lib
+[12:36:14]   DraoiHexWorldAssetBundle.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DraoiHexWorldAssetBundle.lib
+[12:36:14]   DiaAssetRuntimeInspector.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAssetRuntimeInspector.lib
+[12:36:14]   DiaEntityInspector.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntityInspector.lib
+[12:36:14]   DiaPicking.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaPicking.lib
+[12:36:14]   DiaGraphics.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGraphics.lib
+[12:36:14]   DiaRig2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRig2D.lib
+[12:36:14]   DiaScene2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaScene2D.lib
+[12:36:14]   DiaIK2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaIK2D.lib
+[12:36:14]   DiaDeferredStep.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaDeferredStep.lib
+[12:36:14]   DiaRules.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRules.lib
+[12:36:14]   DiaWindow.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaWindow.lib
+[12:36:14]   DiaVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaVisualDebugger.lib
+[12:36:14]   DiaGraphics3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGraphics3D.lib
+[12:36:14]   DiaUtilityAI.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaUtilityAI.lib
+[12:36:14]   DiaImGui.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaImGui.lib
+[12:36:14]   DiaRig2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRig2DVisualDebugger.lib
+[12:36:14]   DiaEntityVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntityVisualDebugger.lib
+[12:36:14]   DiaCellLayers.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCellLayers.lib
+[12:36:14]   DiaMessageBus.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMessageBus.lib
+[12:36:14]   DraoiHexWorld.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DraoiHexWorld.lib
+[12:36:14]   DiaGeometry2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGeometry2DVisualDebugger.
+lib
+[12:36:14]   DraoiHexWorldSimRunner.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DraoiHexWorldSimRunner.lib
+[12:36:14]   DiaAICallout.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAICallout.lib
+[12:36:14]   DiaRigidBody2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRigidBody2D.lib
+[12:36:14]   DiaAssetRuntime.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAssetRuntime.lib
+[12:36:14]   DraoiHexWorldWeather.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DraoiHexWorldWeather.lib
+[12:36:14]   DiaBgfx.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBgfx.lib
+[12:36:14]   DraoiHexWorldTerrain.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DraoiHexWorldTerrain.lib
+[12:36:14]   DiaSceneEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSceneEditor.lib
+[12:36:14]   DiaAnimation2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAnimation2D.lib
+[12:36:14]   DiaScene2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaScene2DVisualDebugger.lib
+[12:36:14]   DiaMesh3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMesh3D.lib
+[12:36:14]   DiaStateMachineVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaStateMachineVisualDebugge
+r.lib
+[12:36:14]   DiaHTN.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaHTN.lib
+[12:36:14]   DiaHTNVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaHTNVisualDebugger.lib
+[12:36:14]   DiaSoftBody2D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSoftBody2D.lib
+[12:36:14]   DiaRigidBody2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRigidBody2DVisualDebugger
+.lib
+[12:36:14]   DiaMailboxVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMailboxVisualDebugger.lib
+[12:36:14]   DiaLighting3DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaLighting3DVisualDebugger.
+lib
+[12:36:14]   DiaAICalloutVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAICalloutVisualDebugger.l
+ib
+[12:36:14]   DiaSoftBody2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSoftBody2DVisualDebugger.
+lib
+[12:36:14]   DiaBlackboard.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBlackboard.lib
+[12:36:14]   DiaGeometry2DPicking.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaGeometry2DPicking.lib
+[12:36:14]   DiaBlackboardVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBlackboardVisualDebugger.
+lib
+[12:36:14]   DiaAnimation2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAnimation2DVisualDebugger
+.lib
+[12:36:14]   DiaAIBudgetVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAIBudgetVisualDebugger.li
+b
+[12:36:14]   DiaMesh3DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaMesh3DVisualDebugger.lib
+[12:36:14]   DiaIK2DVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaIK2DVisualDebugger.lib
+[12:36:14]   DiaRulesVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaRulesVisualDebugger.lib
+[12:36:14]   DiaUtilityAIVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaUtilityAIVisualDebugger.l
+ib
+[12:36:14]   DiaSteering.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSteering.lib
+[12:36:14]   DiaSteeringVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSteeringVisualDebugger.li
+b
+[12:36:14]   DiaPathfindingVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaPathfindingVisualDebugger
+.lib
+[12:36:14]   DiaCellHistory.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaCellHistory.lib
+[12:36:14]   DiaScalarFieldVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaScalarFieldVisualDebugger
+.lib
+[12:36:14]   DiaAssetRuntimeVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAssetRuntimeVisualDebugge
+r.lib
+[12:36:14]   DiaObjective.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaObjective.lib
+[12:36:14]   DiaTriggerScript.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaTriggerScript.lib
+[12:36:14]   DiaEntitySpatialVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntitySpatialVisualDebugg
+er.lib
+[12:36:14]   DiaEntitySpawner.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEntitySpawner.lib
+[12:36:14]   DiaBehaviourTree.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBehaviourTree.lib
+[12:36:14]   DiaOrder.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaOrder.lib
+[12:36:14]   DiaFlowField.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaFlowField.lib
+[12:36:14]   DiaSensor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSensor.lib
+[12:36:14]   DiaFlowFieldVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaFlowFieldVisualDebugger.l
+ib
+[12:36:14]   DiaAttributeVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAttributeVisualDebugger.l
+ib
+[12:36:14]   DiaEconomy.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaEconomy.lib
+[12:36:14]   DiaInput.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaInput.lib
+[12:36:14]   DiaUIUltralight.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaUIUltralight.lib
+[12:36:14]   DiaSDL.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaSDL.lib
+[12:36:14]   [32m2026-12-07 12:36:10.014[0m | [1mINFO    [0m | 
+[36mdia_cli.commands.pipeline.stages.package_stage[0m:[36mrun_deploy[0m:[36m256
+[0m - [1mdeploy: already staged (use --force to re-copy)[0m
+[12:36:14]   DiaAutomation.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaAutomation.lib
+[12:36:14]   DiaBehaviourTreeVisualDebugger.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBehaviourTreeVisualDebugg
+er.lib
+[12:36:14]   DiaBgfx3D.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaBgfx3D.lib
+[12:36:14]   CluicheGameBaseline.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\CluicheGameBaseline.lib
+[12:36:14]   DiaApplicationFlowInspector.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaApplicationFlowInspector.
+lib
+[12:36:14]   DiaApplicationFlowEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaApplicationFlowEditor.lib
+[12:36:14]   DiaPipelineEditor.vcxproj -> 
+C:\GitHub\Cluiche\Cluiche\bin\sharedlibs\Debug\x64\DiaPipelineEditor.lib
+[12:36:14]   WorldAssetCatalogueCheck.cpp
+[12:36:14]   
+C:\GitHub\Cluiche\Cluiche\CoW\Modules\HexWorldAssetBundle\WorldAssetCatalogueCh
+eck.cpp(46,9): error C3861: 'DIA_LOG_WARNING': identifier not found 
+[C:\GitHub\Cluiche\Cluiche\CoW\Tests\CoWTests.vcxproj]
+[12:36:14]   (compiling source file 
+'/Modules/HexWorldAssetBundle/WorldAssetCatalogueCheck.cpp')
+[32m2026-12-07 12:36:14.991[0m | [31m[1mERROR   [0m | [36mdia_cli.commands.pipeline.stages.compile_code_stage[0m:[36m_build_project[0m:[36m333[0m - [31m[1mcompile-code: C:\GitHub\Cluiche\Cluiche\CoW\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp(46): error C3861: 'DIA_LOG_WARNING': identifier not found[0m
+C:\GitHub\Cluiche\Cluiche\CoW\Modules\HexWorldAssetBundle\WorldAssetCatalogueCheck.cpp(46): error C3861: 'DIA_LOG_WARNING': identifier not found
+[12:36:14]   
+C:\GitHub\Cluiche\Cluiche\CoW\Modules\HexWorldAssetBundle\WorldAssetCatalogueCh
+eck.cpp(46): error C3861: 'DIA_LOG_WARNING': identifier not found
+[dia] build failed: CoWTests (Cluiche/CoW/Tests/CoWTests.vcxproj)
+[12:36:14]   msbuild ... FAILED: msbuild exited 1: 1 error(s), first: 
+C:\GitHub\Cluiche\Cluiche\CoW\Modules\HexWorldAssetBundle\WorldAssetCatalogueCh
+eck.cpp(46): error C3861: 'DIA_LOG_WARNING': identifier not found
+[12:36:14] ✗ compile-code  FAILED: exit 1
+[12:36:14] ─────────────────────────────────────────────
+[12:36:14] ✗ pipeline failed  0 passed · 1 failed · 38.8s
+─
+[12:36:06] ✗ pipeline failed  0 passed · 1 failed · 44.5s

@@ -97,6 +97,8 @@ public:
     // CellLayerRegistry registrations (the view would collide on the same layer ids). Default false.
     void SetViewHosted(bool hosted) { mViewHosted = hosted; }
     bool IsViewHosted() const { return mViewHosted; }
+    // The world bundle id the debug card's footer shows (the host stage sets it when a bundle is Ready). SimPU.
+    void SetDebugWorldName(const std::string& name) { mDebugWorldName = name; }
     // The sim-hosted cow.weather.* commands. The host stage (S-2.5) wires the seams it owns through this: the precipitation
     // history, the selector resolver, the preset source and the day provider.
     WeatherDebug::WeatherCommands& GetCommands() { return mCommands; }
@@ -316,6 +318,18 @@ private:
     Weather::WindOverlayConfig mOverlayConfig;
     bool mOverlayConfigValid = true;
     bool mViewHosted = false;        // the shared HexWorldView registers the layers, overlay and details (SetViewHosted)
+    std::string mDebugWorldName;     // the card's world footer (SetDebugWorldName)
+    // The card's history across commits: the previous committed week's totals and the last step costs (RefreshDebugStats).
+    uint64_t mDebugLastWeek = static_cast<uint64_t>(-1);
+    bool     mDebugHasLast = false;
+    double   mDebugLastMoisture = 0.0;
+    double   mDebugLastSnow = 0.0;
+    uint32_t mDebugLastRaining = 0;
+    bool     mDebugHasPrevious = false;
+    double   mDebugPrevMoisture = 0.0;
+    double   mDebugPrevSnow = 0.0;
+    uint32_t mDebugPrevRaining = 0;
+    std::vector<double> mDebugStepHistory;
     bool mLayersPending = false;     // a world was announced and the layers are not registered for it yet
     bool mLayersDegraded = false;    // this module set the stage's Degraded cause (a layer registration failed)
     WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered

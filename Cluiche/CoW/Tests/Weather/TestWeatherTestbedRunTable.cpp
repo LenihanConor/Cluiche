@@ -159,8 +159,10 @@ TEST(WeatherTestbedRunTable, SetupContent)
 
     const SR::RunSpec& r4 = RunOf(plan, "R4");
     ASSERT_EQ(r4.setup.Size(), 1u);
-    EXPECT_TRUE(HasSetup(r4, SRW::kSetupStormForcing));
+    EXPECT_TRUE(HasSetup(r4, SRW::kSetupStormInfluence));   // the real storm path, not a pressure hold
     EXPECT_EQ(r4.setup[0].args[0].number, static_cast<double>(kStorm));
+    EXPECT_EQ(r4.setup[0].args[1].number, kStormStrength);
+    EXPECT_EQ(r4.setup[0].args[2].number, static_cast<double>(kStormRadius));
 
     for (const char* id : {"R5a", "R5b"})
     {

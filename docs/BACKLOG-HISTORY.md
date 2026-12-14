@@ -257,6 +257,12 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **DiaBgfx3D: cube centre renders ambient-only (shadow-map suspect)** | 2026-12-09 | Done; validated by user 2026-12-09 |
 | Draoi | **Storm rain and drought spill-over** (with DraoiHexWorldWeather) | 2026-12-09 | Done; validated by user 2026-12-09 |
 | CoW | **CoW debug sections: last data rows** | 2026-12-09 | Done 2026-12-09 (1c29a9afa): per-size StepBudget parameter file feeds health budget_ms; SetLaunchRecord for scenario/watch/mode. No stage calls SetLaunchRecord yet; the first stage with scenarios wires it. |
+| Dia | **DiaToonShading** (layer split 2026-11-23) | 2026-12-11 | Features 1-5 and Shadow Tint/Warp/Palette by Value Done; spec Done 2026-12-11 |
+| Dia | **DiaCLI: isolate concurrent sessions** | 2026-12-11 | Repo-wide session lock for dia run/launch/pipeline: others wait, stale locks taken over, 10 min timeout (exit 75) tells the user; DIA_LOCK_TIMEOUT extends. 2026-12-11 |
+| Cluiche | **RenderTarget3D teardown after bgfx shutdown** | 2026-12-11 | Moved by `dia docs backlog move` |
+| weathertestbed | [spec](specs/) | 2026-12-13 | Marked done by `dia docs spec-done` |
+| 9 | WeatherTestbed | 2026-12-13 | Moved by `dia docs backlog move` |
+| CoW | **WeatherTestbed** | 2026-12-13 | Moved by `dia docs backlog move` |
 
 ---
 

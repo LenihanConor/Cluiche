@@ -53,7 +53,7 @@ import cf_png  # noqa: E402
 _STAGE = "RenderTarget3DTestStage"
 _CHECKPOINT = "test.render_target3d.passed"
 _TAGS = ("RT3D_present_on", "RT3D_present_off", "RT3D_after_resize",
-         "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off",
+         "RT3D_pass_base", "RT3D_pass_on", "RT3D_pass_half", "RT3D_pass_off", "RT3D_ambient_ref",
          "RT3D_spr_a", "RT3D_spr_b1", "RT3D_spr_b2", "RT3D_spr_c", "RT3D_spr_d", "RT3D_spr_e1", "RT3D_spr_e2",
          "RT3D_spr_g", "RT3D_spr_h", "RT3D_spr_i", "RT3D_spr_j", "RT3D_hf", "RT3D_hf_horizon", "RT3D_hf_horizon_off", "RT3D_ps_off")
 _GOLDEN_TAG = "RenderTarget3D_golden"
@@ -180,6 +180,18 @@ def test_present_on_matches_golden(dia_client, request):
 
 
 _STATUS_BAR_ROWS = 40  # rows at the bottom holding the live status text
+
+
+def test_cube_face_is_not_self_shadowed(dia_client, request):
+    """A lone convex cube cannot shadow itself: with the directional light on, its face reads clearly brighter than the
+    ambient-only render of the same pixel. Before the shadow-depth fix (light matrix clip depth -1..1 on a 0..1 backend,
+    no texture-origin flip) the whole face sat in shadow and read almost ambient-only (lit contribution about 10 per channel instead of 33)."""
+    _setup(dia_client, request)
+    lit, ambient = _img(request, "RT3D_pass_base"), _img(request, "RT3D_ambient_ref")
+    w, h = len(lit.rows[0]) // 4, len(lit.rows)
+    probe = (w // 2 + 100, h // 2)                                  # on the cube face, clear of the UI rectangle
+    lit_px, amb_px = _px(lit, probe), _px(ambient, probe)
+    assert sum(lit_px) - sum(amb_px) >= 3 * 25, (lit_px, amb_px)    # shadowed: about 29 summed; lit: about 95
 
 
 def _full_delta(a, b):

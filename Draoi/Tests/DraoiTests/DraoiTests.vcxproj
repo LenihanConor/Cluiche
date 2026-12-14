@@ -254,6 +254,12 @@
     <ClCompile Include="TestSimRunnerBakePrechecks.cpp" />
     <ClCompile Include="TestSimRunnerBakeWindPrechecks.cpp" />
     <ClCompile Include="TestSimRunnerBakeRecipe.cpp" />
+    <ClCompile Include="Weather\TestWeatherHash.cpp" />
+    <ClCompile Include="Weather\TestWeatherSeasonCurve.cpp" />
+    <ClCompile Include="Weather\TestWeatherStormWind.cpp" />
+    <ClCompile Include="Weather\TestWeatherStormGenesis.cpp" />
+    <ClCompile Include="Weather\TestWeatherGenesisStep.cpp" />
+    <ClCompile Include="Weather\TestWeatherFronts.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

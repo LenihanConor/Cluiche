@@ -3,6 +3,7 @@
 // ParameterFile internals (DiaAttribute Feature 8 tests those).
 #include <gtest/gtest.h>
 
+#include <DiaAttribute/AttributeSchema.h>
 #include <DiaAttribute/ParamBinding.h>
 #include <DiaAttribute/ParameterFile.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -15,6 +16,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -85,7 +87,8 @@ namespace
         { "orographic.cooling_rate", 0.2, 0.5, 0.3 },       { "orographic.condensation_temp", 0.3, 0.5, 0.4 },
         { "orographic.precip_rate", 0.4, 0.8, 0.6 },
         { "precipitation.rain_threshold", 0.5, 0.8, 0.6 },  { "precipitation.snow_threshold", 0.2, 0.4, 0.3 },
-        { "precipitation.precip_rate", 0.3, 0.7, 0.5 },
+        { "precipitation.precip_rate", 0.3, 0.7, 0.5 },     { "precipitation.storm_rain_threshold", -0.5, 0.0, -0.15 },
+        { "precipitation.storm_rain_gain", 0.0, 5.0, 4.0 },
         { "snow.melt_threshold", 0.1, 0.45, 0.15 },         { "snow.melt_rate", 0.2, 5.0, 4.5 },
         { "snow.melt_cooling", 0.05, 0.2, 0.1 },
         { "init.initial_moisture_water", 0.0, 1.0, 0.8 },   { "init.initial_moisture_land", 0.0, 1.0, 0.3 },
@@ -95,11 +98,25 @@ namespace
         { "influence.max_delta_temperature", 0.05, 0.5, 0.15 },
         { "influence.max_lifetime_weeks", 1, 52, 13 },      { "influence.max_active", 8, 256, 64 },
         { "influence.preview_fade_days", 0.25, 3.0, 1.0 },
-        { "influence.pressure_anomaly_decay", 0.5, 0.9, 0.7 }, { "influence.pressure_anomaly_max", 0.2, 0.5, 0.5 },
+        { "influence.pressure_anomaly_decay", 0.5, 0.9, 0.85 }, { "influence.pressure_anomaly_max", 0.2, 0.5, 0.5 },
         { "influence.cap_water", 0.0, 2.0, 1.0 },           { "influence.max_radius", 0, 64, 32 },
         { "influence.max_set_cells", 64, 65536, 8192 },     { "influence.ground_water_factor", 0.0, 1.0, 0.05 },
+        { "debug.step_budget_ms", 1.0, 500.0, 25.0 },       // weather card cost bar (weather-debug card redesign 2026-12-11)
+        // Living Weather (living-weather.md row 1). storm.rate_calm / storm.rate_stormy are in kRateRows (constraint pair).
+        { "storm.peak_day", 0, 363, 273 },                  { "storm.equator_latitude", 0.0, 1.0, 0.5 },
+        { "storm.max_active", 1, 32, 3 },                   { "storm.min_spacing", 1, 64, 10 },
+        { "storm.edge_margin", 0, 32, 6 },                  { "storm.min_temperature", 0.0, 1.0, 0.35 },
+        { "storm.min_moisture", 0.0, 1.0, 0.6 },            { "storm.strength", 0.1, 2.0, 1.0 },
+        { "storm.radius", 1, 32, 4 },                       { "wind.anomaly_pull", 0.0, 40.0, 12.0 },
+        { "fronts.count", 1, 4, 2 },                        { "fronts.amplitude", 0.0, 0.4, 0.1 },
+        { "fronts.wavelength_cells", 6.0, 200.0, 20.0 },    { "fronts.period_days", 7.0, 728.0, 70.0 },
+        { "fronts.rain_share", 0.0, 4.0, 1.0 },
     };
-    constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);   // 37 numeric rows + 1 bool = 38 scalar rows
+    constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
+
+    // The constraint pair (storm.rate_calm <= storm.rate_stormy): each range alone is fine, but a Set that breaks the pair is
+    // refused, so these two are tested apart from the generic boundary loops.
+    const Row kRateRows[] = { { "storm.rate_calm", 0.0, 2.0, 0.05 }, { "storm.rate_stormy", 0.0, 3.0, 0.5 } };
 
     // key -> member, written out independently of the production binding so a typo in either is caught.
     struct Member { const char* key; float WeatherParameters::* f; int32_t WeatherParameters::* i; };
@@ -123,6 +140,8 @@ namespace
         { "precipitation.rain_threshold", &WeatherParameters::rainThreshold, nullptr },
         { "precipitation.snow_threshold", &WeatherParameters::snowThreshold, nullptr },
         { "precipitation.precip_rate", &WeatherParameters::precipRate, nullptr },
+        { "precipitation.storm_rain_threshold", &WeatherParameters::stormRainThreshold, nullptr },
+        { "precipitation.storm_rain_gain", &WeatherParameters::stormRainGain, nullptr },
         { "snow.melt_threshold", &WeatherParameters::meltThreshold, nullptr },
         { "snow.melt_rate", &WeatherParameters::meltRate, nullptr },
         { "snow.melt_cooling", &WeatherParameters::meltCooling, nullptr },
@@ -141,6 +160,22 @@ namespace
         { "influence.max_radius", nullptr, &WeatherParameters::influenceMaxRadius },
         { "influence.max_set_cells", nullptr, &WeatherParameters::influenceMaxSetCells },
         { "influence.ground_water_factor", &WeatherParameters::influenceGroundWaterFactor, nullptr },
+        { "debug.step_budget_ms", &WeatherParameters::debugStepBudgetMs, nullptr },
+        { "storm.peak_day", nullptr, &WeatherParameters::stormPeakDay },
+        { "storm.equator_latitude", &WeatherParameters::stormEquatorLatitude, nullptr },
+        { "storm.max_active", nullptr, &WeatherParameters::stormMaxActive },
+        { "storm.min_spacing", nullptr, &WeatherParameters::stormMinSpacing },
+        { "storm.edge_margin", nullptr, &WeatherParameters::stormEdgeMargin },
+        { "storm.min_temperature", &WeatherParameters::stormMinTemperature, nullptr },
+        { "storm.min_moisture", &WeatherParameters::stormMinMoisture, nullptr },
+        { "storm.strength", &WeatherParameters::stormStrength, nullptr },
+        { "storm.radius", nullptr, &WeatherParameters::stormRadius },
+        { "wind.anomaly_pull", &WeatherParameters::windAnomalyPull, nullptr },
+        { "fronts.count", nullptr, &WeatherParameters::frontsCount },
+        { "fronts.amplitude", &WeatherParameters::frontsAmplitude, nullptr },
+        { "fronts.wavelength_cells", &WeatherParameters::frontsWavelengthCells, nullptr },
+        { "fronts.period_days", &WeatherParameters::frontsPeriodDays, nullptr },
+        { "fronts.rain_share", &WeatherParameters::frontsRainShare, nullptr },
     };
 
     // ParameterFile::Set compares the value (double) with float bounds, so a bound like 0.2 must be passed as float(0.2).
@@ -236,7 +271,8 @@ TEST(WeatherSidecar, IntRowsAreWholeNumberKinds)
 {
     Loaded l;
     ASSERT_TRUE(l.ok);
-    for (const char* k : { "influence.max_lifetime_weeks", "influence.max_active", "influence.max_radius", "influence.max_set_cells" })
+    for (const char* k : { "influence.max_lifetime_weeks", "influence.max_active", "influence.max_radius", "influence.max_set_cells",
+                           "storm.peak_day", "storm.max_active", "storm.min_spacing", "storm.edge_margin", "storm.radius", "fronts.count" })
         EXPECT_EQ(l.file.Schema().FindAttribute(StringCRC(k))->kind, AttributeKind::Int) << k;
 }
 
@@ -255,7 +291,7 @@ TEST(WeatherSidecar, HasExactlyTheExpectedRowsAndNoOwnedElsewhereRows)
         EXPECT_EQ(lower.find("drain"), std::string::npos) << key;           // ground_water.drain_rate is A5's
         EXPECT_EQ(lower.find("storm_pressure"), std::string::npos) << key;  // removed from the GDD
     }
-    EXPECT_EQ(scalars, kRowCount + 1);                    // + boundary.edge_inflow
+    EXPECT_EQ(scalars, kRowCount + 2u + 1u + 2u + 2u + 1u);    // + rate pair + boundary.edge_inflow + transport.anomaly_transport_rate (storms' own rate, not a GDD literal) + 2 bools (genesis, fronts) + 2 enums (curve, hemisphere)
     EXPECT_EQ(mapColumns, 4u * Reg().Count());            // four seasons x one column per registry biome
 }
 
@@ -292,7 +328,7 @@ TEST(WeatherSidecar, SnowAndMeltThresholdsAreIndependent)
     // No ordering constraint: snow_threshold may sit above melt_threshold (both can happen in one week).
     EXPECT_TRUE(l.file.Set(StringCRC("precipitation.snow_threshold"), Json::Value(F(0.4)), err));
     EXPECT_TRUE(l.file.Set(StringCRC("snow.melt_threshold"), Json::Value(F(0.1)), err));
-    EXPECT_EQ(l.file.Schema().GetConstraintCount(), 0u);
+    EXPECT_EQ(l.file.Schema().GetConstraintCount(), 1u);   // only the Living Weather storm-rate pair; snow and melt stay free
 }
 
 TEST(WeatherSidecar, PackOutOfRangeValueIsClampedWithAWarning)
@@ -302,7 +338,7 @@ TEST(WeatherSidecar, PackOutOfRangeValueIsClampedWithAWarning)
     ParamWarnings warn;
     ParamError err;
     const Json::Value pack = ParseText(PackText(l.file, "\"precipitation.snow_threshold\":0.9,\"solar.cloud_albedo\":0.5"));
-    // No constraints remain, so nothing rejects a pack whole: lenient packs clamp out-of-range values and warn.
+    // Nothing here touches the storm-rate pair, so the pack is not rejected whole: lenient packs clamp out-of-range values and warn.
     EXPECT_TRUE(l.file.ApplyPack(pack, warn, err));
     EXPECT_GE(warn.items.Size(), 1u);
     EXPECT_FLOAT_EQ(l.file.Values().GetValue(StringCRC("precipitation.snow_threshold")), 0.4f);   // clamped to max
@@ -667,4 +703,204 @@ TEST(WeatherSidecar, ResolveAgainstTheWrongBiomeCountReportsCountMismatches)
     BindingReport report;
     EXPECT_FALSE(b.Resolve(l.file.Schema(), report));
     EXPECT_EQ(report.countMismatches.Size(), 4u);
+}
+
+// ---- Living Weather (living-weather.plan.md row 1): the new storm, front, curve and wind-pull parameters --------------
+
+namespace
+{
+    int IndexOf(const Dia::Attribute::AttributeSchema& schema, const char* key)
+    {
+        for (uint32_t i = 0; i < schema.GetAttributeCount(); ++i)
+            if (std::strcmp(schema.GetAttributeByIndex(i).fullKey.AsCStr(), key) == 0) return static_cast<int>(i);
+        return -1;
+    }
+
+    void ExpectEnum(const Dia::Attribute::AttributeSchema& schema, const char* key, std::initializer_list<const char*> ids, uint32_t defaultOrdinal)
+    {
+        const int idx = IndexOf(schema, key);
+        ASSERT_GE(idx, 0) << key;
+        const auto& def = schema.GetAttributeByIndex(static_cast<unsigned int>(idx));
+        EXPECT_EQ(def.kind, AttributeKind::Enum) << key;
+        ASSERT_EQ(def.enumIdCount, ids.size()) << key;
+        uint32_t o = 0;
+        for (const char* id : ids)
+        {
+            EXPECT_STREQ(schema.GetEnumId(static_cast<unsigned int>(idx), o).AsCStr(), id) << key << " ordinal " << o;
+            ++o;
+        }
+        EXPECT_FLOAT_EQ(def.default_value, static_cast<float>(defaultOrdinal)) << key;
+    }
+}
+
+TEST(WeatherLivingSidecar, DecayDefaultIsLongerLivedThanTheOldSeventyPercent)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    EXPECT_FLOAT_EQ(l.file.Schema().FindAttribute(StringCRC("influence.pressure_anomaly_decay"))->default_value, 0.85f);
+}
+
+TEST(WeatherLivingSidecar, EnumsListTheirIdsInOrderAndDefaultToSmoothAndFlat)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ExpectEnum(l.file.Schema(), "season.curve", { "step", "smooth" }, 1u);
+    ExpectEnum(l.file.Schema(), "storm.hemisphere_mode", { "flat", "split" }, 0u);
+}
+
+TEST(WeatherLivingSidecar, GenesisAndFrontsDefaultOn)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    for (const char* k : { "storm.genesis_enabled", "fronts.enabled" })
+    {
+        const auto* a = l.file.Schema().FindAttribute(StringCRC(k));
+        ASSERT_NE(a, nullptr) << k;
+        EXPECT_EQ(a->kind, AttributeKind::Bool) << k;
+        EXPECT_FLOAT_EQ(a->default_value, 1.0f) << k;
+    }
+}
+
+TEST(WeatherLivingSidecar, StormRatePairHasItsRangesAndDefaults)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    for (const Row& r : kRateRows)
+    {
+        const auto* a = l.file.Schema().FindAttribute(StringCRC(r.key));
+        ASSERT_NE(a, nullptr) << r.key;
+        EXPECT_EQ(a->kind, AttributeKind::Float) << r.key;
+        EXPECT_FLOAT_EQ(a->default_value, static_cast<float>(r.def)) << r.key;
+        EXPECT_FLOAT_EQ(a->minimum_value, static_cast<float>(r.mn)) << r.key;
+        EXPECT_FLOAT_EQ(a->maximum_value, static_cast<float>(r.mx)) << r.key;
+    }
+}
+
+TEST(WeatherLivingSidecar, CalmRateAboveStormyRateIsRefusedNamingTheKeys)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ASSERT_EQ(l.file.Schema().GetConstraintCount(), 1u);
+    ParamError err;
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(1.0)), err));     // stormy is 0.5
+    EXPECT_STREQ(err.key.AsCStr(), "storm.rate_calm");
+    EXPECT_STREQ(err.otherKey.AsCStr(), "storm.rate_stormy");
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(0.01)), err));  // calm is 0.05
+    EXPECT_STREQ(err.key.AsCStr(), "storm.rate_calm");           // a violation names the constraint's pair (a, b) whichever side was set
+    EXPECT_STREQ(err.otherKey.AsCStr(), "storm.rate_stormy");
+}
+
+TEST(WeatherLivingSidecar, RaisingStormyFirstLetsCalmFollowAndEqualRatesAreAllowed)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ParamError err;
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(1.5)), err)) << err.reason.AsCStr();
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(1.0)), err)) << err.reason.AsCStr();
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(1.5)), err)) << err.reason.AsCStr();   // equal: <= holds
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(1.4)), err));                       // now below calm
+}
+
+TEST(WeatherLivingSidecar, StormRatePairRangeBoundariesAreAcceptedAndOutsideValuesRefused)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ParamError err;
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(0.0)), err));          // calm min
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(3.0)), err));        // stormy max
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(2.0)), err));          // calm max, below stormy 3.0
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(2.1)), err));         // above its range
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(-0.1)), err));
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(3.1)), err));
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(0.0)), err));
+    EXPECT_TRUE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(0.0)), err));        // stormy min, calm already 0
+    EXPECT_FALSE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(-0.1)), err));
+}
+
+TEST(WeatherLivingSidecar, SnapshotAtTheDefaultsCarriesEnumsBoolsAndTheRatePair)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ParamBinding<WeatherParameters> b;
+    BindingReport report;
+    ASSERT_TRUE(Resolve(b, l.file, report));
+    EXPECT_EQ(report.kindMismatches.Size(), 0u);
+    WeatherParameters p;
+    b.Snapshot(l.file.Values(), p);
+    EXPECT_EQ(p.seasonCurve, SeasonCurve::Smooth);
+    EXPECT_EQ(p.stormHemisphereMode, StormHemisphereMode::Flat);
+    EXPECT_TRUE(p.stormGenesisEnabled);
+    EXPECT_TRUE(p.frontsEnabled);
+    EXPECT_FLOAT_EQ(p.stormRateCalm, 0.05f);
+    EXPECT_FLOAT_EQ(p.stormRateStormy, 0.5f);
+}
+
+TEST(WeatherLivingSidecar, SnapshotFollowsLiveEditsToEnumsBoolsAndTheRatePair)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ParamError err;
+    ASSERT_TRUE(l.file.Set(StringCRC("season.curve"), Json::Value("step"), err)) << err.reason.AsCStr();
+    ASSERT_TRUE(l.file.Set(StringCRC("storm.hemisphere_mode"), Json::Value("split"), err)) << err.reason.AsCStr();
+    ASSERT_TRUE(l.file.Set(StringCRC("storm.genesis_enabled"), Json::Value(false), err));
+    ASSERT_TRUE(l.file.Set(StringCRC("fronts.enabled"), Json::Value(false), err));
+    ASSERT_TRUE(l.file.Set(StringCRC("storm.rate_stormy"), Json::Value(F(1.2)), err));
+    ASSERT_TRUE(l.file.Set(StringCRC("storm.rate_calm"), Json::Value(F(0.15)), err));
+    EXPECT_FALSE(l.file.Set(StringCRC("season.curve"), Json::Value("wobbly"), err));   // not an id of the enum
+
+    ParamBinding<WeatherParameters> b;
+    BindingReport report;
+    ASSERT_TRUE(Resolve(b, l.file, report));
+    WeatherParameters p;
+    b.Snapshot(l.file.Values(), p);
+    EXPECT_EQ(p.seasonCurve, SeasonCurve::Step);
+    EXPECT_EQ(p.stormHemisphereMode, StormHemisphereMode::Split);
+    EXPECT_FALSE(p.stormGenesisEnabled);
+    EXPECT_FALSE(p.frontsEnabled);
+    EXPECT_FLOAT_EQ(p.stormRateStormy, 1.2f);
+    EXPECT_FLOAT_EQ(p.stormRateCalm, 0.15f);
+}
+
+TEST(WeatherLivingSidecar, TheSevenValuesTheGddOwedAreSettledAndNoLongerMarkedProvisional)
+{
+    const Json::Value doc = ParseText(SidecarText());
+    uint32_t found = 0;
+    for (const Json::Value& e : doc["entries"])
+    {
+        const std::string key = e["key"].asString();
+        for (const char* k : { "wind.anomaly_pull", "fronts.wavelength_cells", "fronts.period_days", "storm.min_temperature",
+                               "storm.min_moisture", "storm.peak_day", "storm.equator_latitude" })
+        {
+            if (key != k) continue;
+            ++found;
+            EXPECT_EQ(e["description"].asString().find("provisional"), std::string::npos) << key;   // tuned in Living Weather row 10, handed to the GDD
+        }
+    }
+    EXPECT_EQ(found, 7u);
+}
+
+TEST(WeatherLivingSidecar, AWildStylePackAppliesAndAnInvertedRatePairRejectsThePackWhole)
+{
+    Loaded l;
+    ASSERT_TRUE(l.ok);
+    ParamWarnings warn;
+    ParamError err;
+    const Json::Value wild = ParseText(PackText(l.file,
+        "\"storm.rate_calm\":0.15,\"storm.rate_stormy\":1.2,\"storm.max_active\":6,\"fronts.amplitude\":0.15"));
+    ASSERT_TRUE(l.file.ApplyPack(wild, warn, err)) << err.reason.AsCStr();
+    ParamBinding<WeatherParameters> b;
+    BindingReport report;
+    ASSERT_TRUE(Resolve(b, l.file, report));
+    WeatherParameters p;
+    b.Snapshot(l.file.Values(), p);
+    EXPECT_FLOAT_EQ(p.stormRateStormy, 1.2f);
+    EXPECT_FLOAT_EQ(p.stormRateCalm, 0.15f);
+    EXPECT_EQ(p.stormMaxActive, 6);
+    EXPECT_FLOAT_EQ(p.frontsAmplitude, 0.15f);
+
+    const Json::Value inverted = ParseText(PackText(l.file, "\"storm.rate_calm\":2.0,\"fronts.amplitude\":0.3"));   // calm 2.0 > stormy 1.2
+    EXPECT_FALSE(l.file.ApplyPack(inverted, warn, err));
+    b.Snapshot(l.file.Values(), p);
+    EXPECT_FLOAT_EQ(p.stormRateCalm, 0.15f);        // whole pack refused: nothing changed
+    EXPECT_FLOAT_EQ(p.frontsAmplitude, 0.15f);
 }

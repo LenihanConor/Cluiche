@@ -87,6 +87,7 @@ void RenderTarget3DTestStageModule::OnUpdate(float /*deltaTime*/)
     const bool altLook = look && look->altLook;
     // Instanced Meshes scenes (Feature G): dimmed lights, the reference cube only on request, no UI rectangle.
     const bool miScene = look && look->miScene;
+    const bool noDirLight = look && look->noDirLight;
 
     Dia::Graphics3D::AmbientLight ambient;
     ambient.colour    = Dia::Graphics::RGBA(230, 230, 217, 255);
@@ -96,7 +97,7 @@ void RenderTarget3DTestStageModule::OnUpdate(float /*deltaTime*/)
     Dia::Graphics3D::DirectionalLight light;
     light.direction = Dia::Maths::Vector3D(0.0f, 0.0f, 1.0f).AsNormal();
     light.colour    = Dia::Graphics::RGBA(255, 245, 210, 255);
-    light.intensity = miScene ? kMiDirIntensity : (altLook ? 0.0f : 0.8f);
+    light.intensity = miScene ? kMiDirIntensity : ((altLook || noDirLight) ? 0.0f : 0.8f);
     mFrame.AddDirectionalLight(light);
 
     // Unit cube scaled x2 at the origin: its front face spans roughly +-156 px around the canvas centre.

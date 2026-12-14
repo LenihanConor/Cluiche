@@ -46,7 +46,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 `DiaRigidBody2D` `DiaSoftBody2D`
 
 ### 3.0-Visual
-`DiaBgfx` `DiaBgfx3D` `DiaCamera2D` `DiaCamera3D` `DiaCellHistory` `DiaCellLayers` `DiaGraphics` `DiaGraphics3D` `DiaLighting2D` `DiaLighting3D` `DiaScene2D` `DiaUI` `DiaUICEF` `DiaUIUltralight`
+`DiaBgfx` `DiaBgfx3D` `DiaCamera2D` `DiaCamera3D` `DiaCellFieldBake` `DiaCellHistory` `DiaCellLayers` `DiaGraphics` `DiaGraphics3D` `DiaLighting2D` `DiaLighting3D` `DiaScene2D` `DiaToonShading` `DiaUI` `DiaUICEF` `DiaUIUltralight`
 
 ---
 
@@ -87,7 +87,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 ## Draoi
 
 ### Draoi
-`DraoiGameSpeed` `DraoiHexWorld` `DraoiHexWorldAssetBundle` `DraoiHexWorldSimRunner` `DraoiHexWorldTerrain` `DraoiHexWorldWeather`
+`DraoiGameSpeed`
 
 ---
 
@@ -116,5 +116,12 @@ Not a top-level `Dia/<Name>/<Name>.vcxproj` library module (executables, editors
 | CoWTests | <none> |
 | DiaTests | _Executables |
 | DiaUICEF_TestSubprocess | 3.0-Visual |
+| DraoiHexWorld | Draoi |
+| DraoiHexWorldAssetBundle | Draoi |
+| DraoiHexWorldHydrology | Draoi |
+| DraoiHexWorldSimRunner | Draoi |
+| DraoiHexWorldTerrain | Draoi |
+| DraoiHexWorldView | Draoi |
+| DraoiHexWorldWeather | Draoi |
 | DraoiTests | <none> |
 | GoogleTestsMain | <none> |

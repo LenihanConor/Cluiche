@@ -147,6 +147,169 @@ TEST(WeatherPrecipitation, WarmAirAtOrAboveCondensationTempHoldsItsMoisture)
     EXPECT_EQ(rig.Working().moisture[kCell], 0.95f);
 }
 
+// ---- Pass 8 storm rain (GDD CHANGE-058): the natural amount x (1 + max(threshold - anomaly, 0) * gain) ----
+
+TEST(WeatherPrecipitation, AnomalyAtOrAboveTheStormThresholdLeavesNaturalRainUnchanged)
+{
+    for (float anomaly : { -0.15f, 0.0f, 0.3f })
+    {
+        Rig rig(Terrain());
+        rig.Capture();
+        rig.Uniform(0.8f, 0.35f);
+        rig.Working().pressureAnomaly[kCell] = anomaly;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        EXPECT_NEAR(rig.Working().precipitation[kCell], (0.8f - rig.params.rainThreshold) * rig.params.precipRate, 1e-6f) << anomaly;
+    }
+}
+
+TEST(WeatherPrecipitation, AnomalyBelowTheStormThresholdBoostsRainByOnePlusDepthTimesGain)
+{
+    Rig rig(Terrain());
+    rig.Capture();
+    rig.Uniform(0.8f, 0.35f);
+    rig.Working().pressureAnomaly[kCell] = -0.35f;   // 0.2 below the -0.15 threshold: x (1 + 0.2 * 2.0) = 1.4
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    const float amount = (0.8f - rig.params.rainThreshold) * rig.params.precipRate * 1.4f;
+    EXPECT_NEAR(rig.Working().precipitation[kCell], amount, 1e-6f);
+    EXPECT_NEAR(rig.Working().waterToGround[kCell], amount, 1e-6f);
+    EXPECT_NEAR(rig.Working().moisture[kCell], 0.8f - amount, 1e-6f);
+}
+
+TEST(WeatherPrecipitation, StormBoostIsCappedByTheAnomalyClampAtOnePlusPointThreeFiveTimesGain)
+{
+    Rig rig(Terrain());
+    rig.Capture();
+    rig.Uniform(0.8f, 0.35f);
+    rig.Working().pressureAnomaly[kCell] = -0.5f;   // the clamp floor: x (1 + 0.35 * 2.0) = 1.7
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    EXPECT_NEAR(rig.Working().precipitation[kCell], (0.8f - rig.params.rainThreshold) * rig.params.precipRate * 1.7f, 1e-6f);
+}
+
+// User decision 2026-12-11 (1B): a low deeper than the storm threshold opens a closed gate. Over dry or warm air the storm
+// rains moisture x precip_rate x depth x gain (capped at the cell's moisture); without a deep low the gate still holds.
+TEST(WeatherPrecipitation, DeepLowOverDryAirRainsMoistureTimesRateTimesDepthTimesGain)
+{
+    Rig rig(Terrain());
+    rig.Capture();
+    rig.Uniform(0.4f, 0.35f);   // moisture below rain_threshold: the gate is closed
+    rig.Working().pressureAnomaly[kCell] = -0.35f;   // depth 0.2
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    const float amount = 0.4f * rig.params.precipRate * 0.2f * rig.params.stormRainGain;
+    EXPECT_GT(amount, 0.0f);
+    EXPECT_NEAR(rig.Working().precipitation[kCell], amount, 1e-6f);
+    EXPECT_NEAR(rig.Working().waterToGround[kCell], amount, 1e-6f);
+    EXPECT_NEAR(rig.Working().moisture[kCell], 0.4f - amount, 1e-6f);   // water is conserved: rain comes out of the cell
+    EXPECT_NEAR(rig.Working().cloudCover[kCell], (0.4f - amount) * 0.8f, 1e-6f);
+}
+
+TEST(WeatherPrecipitation, DeepLowOverWarmAirRainsWhenTheGateWasClosedByTemperature)
+{
+    Rig rig(Terrain());
+    rig.Capture();
+    rig.Uniform(0.8f, 0.8f);    // temperature at or above condensation_temp
+    rig.Working().pressureAnomaly[kCell] = -0.35f;
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    const float amount = 0.8f * rig.params.precipRate * 0.2f * rig.params.stormRainGain;
+    EXPECT_NEAR(rig.Working().precipitation[kCell], amount, 1e-6f);
+    EXPECT_NEAR(rig.Working().moisture[kCell], 0.8f - amount, 1e-6f);
+}
+
+TEST(WeatherPrecipitation, ShallowLowOrNoLowOverClosedGateStillDoesNotRain)
+{
+    for (float anomaly : { 0.0f, -0.1f, -0.15f })   // at the threshold the depth is zero: the rule is continuous
+    {
+        Rig rig(Terrain());
+        rig.Capture();
+        rig.Uniform(0.4f, 0.35f);
+        rig.Working().pressureAnomaly[kCell] = anomaly;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        EXPECT_EQ(rig.Working().precipitation[kCell], 0.0f) << anomaly;
+        EXPECT_EQ(rig.Working().moisture[kCell], 0.4f) << anomaly;
+    }
+}
+
+TEST(WeatherPrecipitation, DeepLowOverNoMoistureGivesNothingAndGainZeroTurnsTheForcedRainOff)
+{
+    {
+        Rig rig(Terrain());
+        rig.Capture();
+        rig.Uniform(0.0f, 0.8f);
+        rig.Working().pressureAnomaly[kCell] = -0.5f;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        EXPECT_EQ(rig.Working().precipitation[kCell], 0.0f);
+        EXPECT_EQ(rig.Working().moisture[kCell], 0.0f);
+    }
+    {
+        Rig rig(Terrain());
+        rig.params.stormRainGain = 0.0f;
+        rig.Capture();
+        rig.Uniform(0.4f, 0.35f);
+        rig.Working().pressureAnomaly[kCell] = -0.5f;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        EXPECT_EQ(rig.Working().precipitation[kCell], 0.0f);
+    }
+}
+
+TEST(WeatherPrecipitation, ForcedStormRainBelowSnowThresholdFallsAsSnowAndNeverExceedsMoisture)
+{
+    {
+        Rig rig(Terrain());
+        rig.Capture();
+        rig.Uniform(0.4f, 0.1f);   // cold, dry: closed by moisture only
+        rig.Working().pressureAnomaly[kCell] = -0.35f;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        const float amount = 0.4f * rig.params.precipRate * 0.2f * rig.params.stormRainGain;
+        EXPECT_NEAR(rig.Working().snowPack[kCell], amount, 1e-6f);
+        EXPECT_EQ(rig.Working().waterToGround[kCell], 0.0f);
+    }
+    {
+        Rig rig(Terrain());
+        rig.params.precipRate = 1.0f;
+        rig.params.stormRainGain = 100.0f;
+        rig.Capture();
+        rig.Uniform(0.3f, 0.8f);
+        rig.Working().pressureAnomaly[kCell] = -0.5f;
+        RunPrecipitationPass(rig.ctx, rig.serial);
+        EXPECT_GE(rig.Working().moisture[kCell], 0.0f);
+        EXPECT_NEAR(rig.Working().precipitation[kCell], 0.3f, 1e-6f);   // capped at the cell's moisture
+    }
+}
+
+TEST(WeatherPrecipitation, StormRainGainZeroDisablesTheBoost)
+{
+    Rig rig(Terrain());
+    rig.params.stormRainGain = 0.0f;
+    rig.Capture();
+    rig.Uniform(0.8f, 0.35f);
+    rig.Working().pressureAnomaly[kCell] = -0.5f;
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    EXPECT_NEAR(rig.Working().precipitation[kCell], (0.8f - rig.params.rainThreshold) * rig.params.precipRate, 1e-6f);
+}
+
+TEST(WeatherPrecipitation, BoostedStormRainBelowSnowThresholdFallsAsSnow)
+{
+    Rig rig(Terrain());
+    rig.Capture();
+    rig.Uniform(0.8f, 0.1f);
+    rig.Working().pressureAnomaly[kCell] = -0.35f;
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    EXPECT_NEAR(rig.Working().snowPack[kCell], (0.8f - rig.params.rainThreshold) * rig.params.precipRate * 1.4f, 1e-6f);
+    EXPECT_EQ(rig.Working().waterToGround[kCell], 0.0f);
+}
+
+TEST(WeatherPrecipitation, BoostedAmountNeverExceedsTheCellsMoisture)
+{
+    Rig rig(Terrain());
+    rig.params.precipRate = 0.7f;
+    rig.params.stormRainGain = 100.0f;
+    rig.Capture();
+    rig.Uniform(0.7f, 0.35f);
+    rig.Working().pressureAnomaly[kCell] = -0.5f;
+    RunPrecipitationPass(rig.ctx, rig.serial);
+    EXPECT_GE(rig.Working().moisture[kCell], 0.0f);
+    EXPECT_NEAR(rig.Working().precipitation[kCell], 0.7f, 1e-6f);
+}
+
 TEST(WeatherPrecipitation, SnowPackCapsAtOneAndExcessGoesToGlacierInputOnEligibleCellsOnly)
 {
     Rig rig(Terrain());

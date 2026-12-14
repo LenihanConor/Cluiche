@@ -5,7 +5,7 @@
 **Design source:** the locked GDD `C:\GitHub\DesignDocs\COW\Output Docs\GDD\08_SystemsDeepDive\A5_Hydrology\` (locked 2026-11-17: `A5_TechnicalSpec.md` §1, §16; `A5_EdgeCaseMatrix.md` EC-21, EC-22; DECISION-129..134, CHANGE-047/048). The GDD owns design intent (AD-003). Aligned to it (aligned to locked GDD 2026-11-17); the differences that remain are listed under "GDD differences".
 **Depends on:**
 - DraoiHexWorldHydrology Features 1, 2 and 3 (`HydrologyFields`, `BasinState`, `HydrologySimulation`, `HydrologyModule`, the stage).
-- World Step Feature 3 (the coordinator delegates `SerializePending`/`DeserializePending` to this stage and calls `ValidatePending`).
+- World Step Feature 3 (the coordinator delegates the pending blob to this stage through the base's `SerializePending`/`DeserializePending`/`ValidatePending` and calls `RestoreRan`). The stage-side hooks are `WritePendingFields`/`RestorePending` (see "Readiness amendment (2026-12-13)").
 - DiaDeferredStep Feature 3 (`DeferredStepSaveParticipant`).
 - E1 `SaveLoadModule::RegisterParticipant` and `CaptureState()` (built).
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -234,7 +234,7 @@ The JSON dependency stays at the codec boundary. The record uses `DynamicArrayC`
 | `CoW.vcxproj`, `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
 
 **Spec edits owed on approval:**
-- DraoiHexWorldHydrology Feature 1: `biome`, `riverFlow` and `flooded` join the "saved" list that Feature 4 iterates. The constant list now has 15 per-cell entries.
+- DraoiHexWorldHydrology Feature 1: `biome`, `riverFlow` and `flooded` join the "saved" list that Feature 4 iterates. The constant list has 16 per-cell entries (`kSavedCellFieldCount`, built in Feature 1) plus 2 basin entries (`kSavedBasinFields`: `volume`, `ice_fraction`). Done; no edit owed.
 - The parent spec's Features table row 4.
 - World Step Feature 3: the third stage blob (already noted there).
 - DraoiHexWorldWeather Feature 4: see "Uncertain items" in Status (it has the same `step_day` gap and the discard-blob conflict).
@@ -312,11 +312,63 @@ Save format and restore behaviour are unchanged.
 
 ACs are unchanged; field round-trip and validation ACs are tested against the codec data half and the package field list, the rest stay adapter tests. No new open question.
 
-**Plan.** Re-plan required (see the marker in the plan file).
+**Plan.** Re-planned 2026-12-13 against this amendment and the built code (see "Readiness amendment (2026-12-13)").
+
+## Readiness amendment (2026-12-13)
+
+Written so the feature is ready to implement against what is built: Feature 1 in `Draoi/HexWorld/DraoiHexWorldHydrology/` (namespace `Draoi::HexWorld::Hydrology`), the Draoi data codec `Draoi/HexWorld/DraoiHexWorld/HexWorldSaveCodec.h`, the CoW codec half `Cluiche/CoW/World/WorldStep/WorldSimSaveCodec.h`, `WorldStepStageBase`, and the finished Weather save feature (@docs/specs/applications/cow/systems/draoihexworldweather/weather-save.plan.md). **Each item supersedes any contradicting text above**, including the "Public API", "Files Touched", "Test Plan" and the ACs named below. Design intent, the restore behaviour, the mixed-case table and ACs 5 to 27 are unchanged except where listed.
+
+### Decisions (user, 2026-12-13)
+
+| # | Decision |
+|---|----------|
+| D1 | `params_hash` is `ParameterFile::Hash()` (covers the biome maps). The stage snapshots the parameters in `LatchInputs` (Feature 3), so a committed record carries the hash of the parameters its state was computed under, not of a reload still queued. |
+| D4 | The state format id is **`draoi.hydro_state`** (the participant and layer ids follow the same `draoi.` prefix). Fixing `Cluiche/CoW/Shared/WorldSimNames.h` to build `draoi.*` ids is **Feature 3's first CoW task** (`hydrology-module.plan.md`). Feature 4 depends on it: `ResolveSavedFields` builds its sidecar key from `World::StateFormat(sys)`. Where this spec says `cow.hydro`, `cow.hydro_state` or `cow.hydro.layers/<field>`, read `draoi.hydro`, `draoi.hydro_state`, `draoi.hydro.layers/<field>`. |
+| D5 | WorldGen amendment 8 is Pending. Feature 4 tests run on hand-built and lakes-only worlds (`HydrologyTerrain` with `basinsFromLakesOnly`). Nothing here waits on it; any task that would need a real generated world is marked so in the plan (none is at present). |
+| D10 | **Layer escalation pre-approved by the user 2026-12-13.** Feature 4 adds `HydrologySimulation::RestoreCommitted`, `RestoreCompleted`, `GetWorkingBasins` and `GetWorkingTotals` to the existing Draoi class (`Draoi/HexWorld/DraoiHexWorldHydrology/HydrologySimulation.h/.cpp`). No new Draoi header. They take plain arrays (`HydrologyFields`, `BasinState`, `WaterTotals`, `DynamicArray<BiomeIndex>`), never a JSON record or the CoW `HydrologyStateRecord`; `RederiveCommitted` stays the existing free function in `HydrologyDerive.h`. AD-001 is not triggered (no Dia file). |
+
+### Corrections to the body
+
+- **Field count.** 16 per-cell fields (`kSavedCellFieldCount`: `surface_water`, `soil_moisture`, `ground_water`, `river_store`, `river_flow`, `mean_flow`, `ice`, `glacier`, `inundated_weeks`, `exposed_weeks`, `snow_years`, `low_flow_weeks`, `glacier_weeks`, `glacier_free_weeks`, `glacier_eligible`, `flooded`) plus 2 basin fields (`kSavedBasinFields`: `volume`, `ice_fraction`), plus the biome array through the kit palette. The record's basin keys are the kit's field names (`volume`, `ice_fraction`), not `basin_volume`/`basin_ice_fraction`. "15" is wrong everywhere it appears.
+- **`week` is `step_day`.** The kit header carries `step_day` (int32). The record writes `step_day = week * kDaysPerWeek` (the first day of the last committed week) and restores `week = WeekOf(step_day)`, exactly as Weather did. "week" in the body and in ACs 6, 15 means this.
+- **Where code lives.** Pure simulation: `Draoi/HexWorld/DraoiHexWorldHydrology/` (`Draoi::HexWorld::Hydrology`). Adapter: `Cluiche/CoW/World/Hydrology/` (`CoW::Hydrology`): `HydrologySaveFields.h/.cpp` (the `FieldDecl[]`, `EncodeRecord`/`DecodeRecord`, the pending field write and read), `HydrologySaveParticipant.h/.cpp` (thin `ISaveable`), and the stage's hooks. Adapter tests: `Cluiche/CoW/Tests/Hydrology/` (`--layer cow`). Pure tests: `Draoi/Tests/DraoiTests/Hydrology/` (`--layer draoi`). `Cluiche/CoW/Shared/Hydrology/`, `CoW/Modules/HydrologySaveParticipant` and `Cluiche/Tests/GoogleTests/...` in "Files Touched" are obsolete. There is no `HydrologyStateCodec`, `EncodeState`/`DecodeState`/`EncodePending`/`DecodePending` or `HashHydrologyParameters`.
+- **Stage hooks are the base's.** `SerializePending`/`DeserializePending`/`ValidatePending` do not exist as stage methods to write. The base (`WorldStepStageBase`) owns them over `SetRecordSpec` + `NoteCommittedRecord`. The stage supplies only `ExtraCountMatches` (basin count, world hash), `RestoreCommitted`, `WritePendingFields`, `RestorePending` and `InitialiseSimForRestore` (skips the spin-up; the record overwrites the stores). "Restore hooks into the base" is closed: `mRestoredRevision`/`mRestoredValid` live in the base, and the base's `ApplyPending` re-arms the commit state (`mStepValid`, `mInFlight`, `mCaptureRevision`, `mCapturedDay` from `step_day`) after a successful `RestorePending` (Weather save task 6). Participant registration stays in `HydrologyModule::DoStart`/`DoStop`, as `WeatherModule` does.
+- **`world_hash`.** `WorldGenerationModule::GetWorldContentHash()` is built and returns 16 lower-case hex digits (`Draoi::HexWorld::AssetBundle::WorldContentHash`, FNV-1a 64 over canonical JSON). The header's `worldHash` is that value parsed as `uint64_t`; an empty string (no world, or not serialisable) writes 0 = absent. The identity check compares only when both sides are non-zero. No fake seam stands in for the real function: the stage reads the hash through the world source it already uses, and tests inject a value through the fake world source. This replaces "pending DraoiHexWorldAssetBundle seam, not built".
+- **Pending biomes.** The pending blob carries the 16 cell arrays, the 2 basin arrays and `WaterTotals`. Biome is not double-buffered in `HydrologySimulation` (it lives in the owned terrain), so there is no working biome array, no `GetWorkingBiomes` and no pending `biome` (the same decision as Weather, 2026-11-24). If Feature 2 or 3 introduces a working biome array, this is revisited by the plan's task 0 (open question 4).
+- **Sidecar ranges.** None of the 18 saved fields has a layer entry (Feature 5 is unbuilt), so every range comes from the `draoi.hydro_state` sidecar, authored by this feature (plan task 4). Ranges are corruption guards (finite, non-negative, counters 0..65535, flags 0..1, `ice_fraction` 0..1), not capacity clamps; Feature 2's clamp handles excess on the next step. Feature 5 may later add layer entries, which then take precedence by the kit's resolution order.
+- **Open items closed.** `mRestoredValid` and `mRestoredRevision` are in the base. `ApplyPending` re-arm is built. The "Record (version 1)" `"version"` key, `HashHydrologyParameters` and the hand-rolled `Validate` list are deleted (amendment 2, 4, 5 of 2026-11-18). The Release report in AC 28 is dropped (no Release gates for this feature).
+
+### Replacement acceptance criteria
+
+ACs **1, 2, 3, 4 and 28 are withdrawn** and replaced by ACs 29 to 34. ACs 10, 12 and 23 are reworded as shown. All other ACs stand.
+
+**Codec and field list (replace 1 to 4)**
+29. **Field list.** The adapter's `FieldDecl[]` covers every entry of `kSavedCellFields` and `kSavedBasinFields` with the same name, kind and scope, and its length equals `kSavedCellFieldCount + kSavedBasinFieldCount` (the test iterates the Draoi list, so a field added to `HydrologyTypes.h` that the adapter forgets fails). Every field resolves a range through `ResolveSavedFields` from the `draoi.hydro_state` sidecar; a field with no entry fails naming the field. Changing a sidecar `max` changes what `Validate` accepts with no code change.
+30. **Round trip.** A record built from random finite floats, `0`, denormals, each sidecar bound, `float::max()`-scale values and `-0.0` (written as `+0.0`) encodes and decodes bit-identically through real JSON text (write, `Flush`, parse) for all 16 cell arrays, both basin arrays and the biome palette. `uint8_t` and `uint16_t` arrays round-trip at their limits. A cell saved as Wetland loads as Wetland; reordered or appended registry rows remap through ids; an unknown id becomes the fallback with one Warning per id.
+31. **Rejections** (nothing written, the field named): wrong array length, a missing array, a non-number element, a NaN/Inf literal, a value outside its sidecar range (including a negative float and `ice_fraction` outside `[0,1]`), a counter outside `0..65535`, a flag not 0 or 1, a palette index past the palette, `cell_count != width*height`, `cell_count` > 65,536, `basin_count` > 4,096, a basin array whose length is not `basin_count`, `step_day` < 0. `ready: false` is valid with nothing else present.
+32. **Params hash.** The saved `params_hash` equals `ParameterFile::Hash()` of the parameters the committed state was computed under (the stage's `LatchInputs` snapshot). A reload queued but not yet applied does not change the saved value. The hash's own sensitivity (one-ULP changes) is `ParameterFile`'s test, not repeated.
+33. **Pending blob round trip.** The 16 cell arrays, 2 basin arrays, `WaterTotals` (every double bit-exact, counters exact) and `step_day` round-trip through real text. `{pending_version: 1, valid: false}` decodes with nothing else required.
+34. **Size.** At Large (6,656 cells, a hand-built grid) the hydrology record plus a pending blob is under 8 MB of JSON (inside `SaveContext::kBufferSize`). `CaptureState()` duration is a Debug ballpark, reported, not gated. No Release report.
+
+**Reworded**
+- **AC 10:** the content-hash half uses a value from the world source (real 16-hex `GetWorldContentHash()` parsed to `uint64_t`; one test checks the parse of the real function's output on a small hand-built world). Absent on either side skips the hash check.
+- **AC 12:** `params_hash` equal: no warning. Unequal: exactly one Warning and Degraded (`kParamsMismatch`), the run continues under the current parameters, a following reload or pack apply clears Degraded, stored water is not rescaled. The hash value is `ParameterFile::Hash()` (D1).
+- **AC 23:** a bad biome is a palette index past the palette length. A missing `step_day` on a `valid: true` blob fails `ValidatePending`.
+
+### Start conditions (D4)
+
+- **Pure codec and field-list tasks** (sidecar, `FieldDecl[]`, encode/decode, `Validate`, pending field codec; ACs 29 to 33) start after **Feature 2** (`WaterTotals`, working set) is Done. The Draoi simulation surface (D10) also needs Feature 2.
+- **Stage, participant, registration and pending-hook tasks** need **Feature 3** (`hydrology-module.plan.md`) Done for the stage and module, which includes its first CoW task fixing `WorldSimNames.h` to `draoi.*` ids.
+- The mixed-case row (AC 18, 19) needs Feature 3's coupled spin-up host. The coordinator rows need the World Step and DiaDeferredStep stages built (they are).
+
+### Open design questions (amended)
+
+1. to 3.: unchanged. Question 3 (discard versus refuse) stays decided as discard.
+4. **Pending biomes.** Dropped as in Weather (see above). Revisit only if Feature 3 gives the stage a working biome array that `BiomeTransitionComplete` writes during `Capture`.
 
 ## Status
 
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Decisions encoded from the user session the same day:
+**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Readiness amendment 2026-12-13. Decisions encoded from the user session the same day:
 - E1 `ISaveable` participant `cow.hydro`; JSON text arrays (floats as 17-digit doubles, as DraoiHexWorldWeather).
 - It saves Feature 1's saved list, basin volumes and the counters, plus the three additions above.
 - The pending working set goes through `SerializePending`/`DeserializePending`, with the scheduler's apply key (DFS-005), so a reload continues bit-identically including a step in flight.
@@ -333,6 +385,6 @@ ACs are unchanged; field round-trip and validation ACs are tested against the co
 
 Aligned to the locked GDD on 2026-11-17. Approval is a separate step.
 
-Plan: [hydrology-save.plan.md](hydrology-save.plan.md) (written 2026-11-17, not started).
+Plan: [hydrology-save.plan.md](hydrology-save.plan.md) (re-planned 2026-12-13, not started).
 
 Amended 2026-11-18 (world-sim review decisions).

@@ -1,7 +1,7 @@
 """CoW WeatherTestbed showcase (weathertestbed showcase amendment 2026-12-08, plan row 36, AC 27).
 
-Standalone (not in plans/cow/default.json): runs four beats on the `coast_range` bundle (seasons, rain shadow, storm,
-drought), exports `cow.weather.state` at the frames each beat needs and checks that the weather behaves reasonably.
+Standalone (not in plans/cow/default.json): runs five beats on the `coast_range` bundle (seasons, rain shadow, storm,
+drought, living), exports `cow.weather.state` at the frames each beat needs and checks that the weather behaves reasonably.
 Every check is comparative (two quantities measured in the same run, A > B); there are no tuned absolute thresholds.
 The run record is written to Cluiche/out/CoW/weather_showcase/run.json (the contract showcase_report.write_report reads)
 even when a check fails; the checks are asserted together at the end, each failure naming itself with both values.
@@ -30,6 +30,7 @@ from client import AutomationError
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
+import living_measures  # noqa: E402
 _SCHEMA = _HERE.parents[4].parent / "Cluiche" / "Assets" / "CoW" / "Global" / "Weather" / "weather_layers.schema.json"
 _OUT = _HERE.parents[4] / "out" / "CoW" / "weather_showcase"
 _BIN = _HERE.parents[4] / "bin" / "CoW"
@@ -38,6 +39,25 @@ _STAGE = "WeatherTestbed"
 _BUNDLE = "coast_range"
 _TIMEOUT_S = 120.0
 _WEEK_TIMEOUT_S = 90.0
+
+# Opt-in watch mode (SHOWCASE_WATCH=1): each beat shows its layers on the stage's shared view and holds a moment after every
+# weekly step so a person can follow it. Default runs do none of this. The view command is `cells.layer.base_by_id {id}`.
+_WATCH = os.environ.get("SHOWCASE_WATCH") == "1"
+_WATCH_HOLD_S = float(os.environ.get("SHOWCASE_WATCH_HOLD", "0.5"))
+_BEAT_LAYERS = {"seasons": ("weather.temperature", "weather.snow_pack"),
+                "rain_shadow": ("weather.precipitation", "weather.moisture"),
+                "storm": ("weather.pressure", "weather.precipitation"),     # the view has no pressure_anomaly layer; pressure carries the storm
+                "drought": ("weather.moisture", "weather.precipitation"),
+                "living": ("weather.temperature", "weather.precipitation")}
+_watch = {"layers": (), "step": 0, "shown": []}
+
+# In-game captures (plan row 38, roadmap F2), always on: a few key frames per beat, each taken from the stage's shared view on the
+# beat's first layer (the layer map above) and saved under _OUT/captures; the report embeds them beside the matching data map.
+_CAPTURE_WEEKS = {"seasons": (0, 12, 24, 36, 52), "rain_shadow": (0, 7, 13), "storm": (0, 1, 3, 6), "drought": (0, 8, 13),
+                  "living": (0, 26)}      # thinned from 4 frames: the report was at the 15 MB budget
+_CAPTURE_RUN_DIR = _HERE.parents[4] / "out" / "CoW" / "captures" / "run"
+_CAPTURE_SETTLE_S = 1.0
+_CAPTURE_TIMEOUT_S = 30.0
 
 _FIELDS = ("moisture", "temperature", "pressure", "wind_direction", "wind_speed", "precipitation", "cloud_cover",
            "water_to_ground", "snow_pack", "pressure_anomaly")
@@ -88,6 +108,27 @@ def _snap_wind(angle, column):
             return 2 if odd else 3
         return half - 1
     return int(math.floor((a - offset) / step + 0.5)) % 6
+
+
+def _cube(w, c):
+    x, y = c % w, c // w
+    return float(x), float(y - (x - (x & 1)) // 2)
+
+
+def _anomaly_displacement(w, seed, anomaly):
+    """Hex distance from `seed` to the centroid of the negative-anomaly mass (weights = -anomaly); None if there is no mass."""
+    sq, sr = _cube(w, seed)
+    mass = sq_sum = sr_sum = 0.0
+    for i, a in enumerate(anomaly):
+        if a < 0.0:
+            q, r = _cube(w, i)
+            mass -= a
+            sq_sum -= a * q
+            sr_sum -= a * r
+    if mass <= 0.0:
+        return None
+    dq, dr = sq_sum / mass - sq, sr_sum / mass - sr
+    return (abs(dq) + abs(dr) + abs(dq + dr)) / 2.0
 
 
 def _choose_storm_cell(w, h, ocean):
@@ -181,6 +222,71 @@ def _layer(c, name, total):
     return values
 
 
+def _watch_beat(c, beat_id):
+    """Watch mode only: points the view at the beat's first layer and starts the per-step layer cycle."""
+    if not _WATCH:
+        return
+    _watch["layers"], _watch["step"] = _BEAT_LAYERS[beat_id], 0
+    _watch_show(c, _watch["layers"][0])
+
+
+def _watch_show(c, layer):
+    try:
+        r = c.send_command("cells.layer.base_by_id", {"id": layer})
+        ok = r.get("id") == layer
+    except (AutomationError, TimeoutError) as e:
+        print(f"[watch] could not show {layer}: {e}", flush=True)
+        ok = False
+    if ok and layer not in _watch["shown"]:
+        _watch["shown"].append(layer)
+    return ok
+
+
+def _watch_hold(c):
+    """Watch mode only: alternate the beat's layers once per weekly step, then hold so the frame can be seen."""
+    if not _WATCH or not _watch["layers"]:
+        return
+    layers = _watch["layers"]
+    _watch["step"] += 1
+    _watch_show(c, layers[_watch["step"] % len(layers)])
+    time.sleep(_WATCH_HOLD_S)
+
+
+def _capture_frame(c, beat_id, week):
+    """Shows the beat's first layer on the shared view and captures the game frame through `cow.weathertestbed.capture`.
+    Any failure (the layer not shown, the command failing, the file never written, an implausible PNG) fails the scenario."""
+    import showcase_report
+    layer = _BEAT_LAYERS[beat_id][0]
+    r = c.send_command("cells.layer.base_by_id", {"id": layer})
+    assert r.get("id") == layer, f"could not show {layer} for the {beat_id} week {week} capture: {r}"
+    _poll(c, lambda: c.send_command("cow.weathertestbed.status").get("view") or {},
+          lambda v: v.get("activeLayer") == layer, f"view showing {layer}")
+    time.sleep(_CAPTURE_SETTLE_S)        # let the draw reach a presented frame with the layer's data uploaded
+    tag = f"WeatherShowcase_{beat_id}_w{week:02d}"
+    src = _CAPTURE_RUN_DIR / f"{tag}.png"
+    if src.exists():
+        src.unlink()
+    r = c.send_command("cow.weathertestbed.capture", {"tag": tag})
+    assert r.get("success") is True, f"capture command failed for {tag}: {r}"
+    deadline = time.time() + _CAPTURE_TIMEOUT_S
+    while time.time() < deadline and not src.exists():
+        time.sleep(0.2)
+    assert src.exists(), f"capture never written: {src}"
+    time.sleep(0.5)                      # the file is written in one fwrite; give the close a moment
+    dst_dir = _OUT / "captures"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / f"{beat_id}_w{week:02d}.png"
+    shutil.copyfile(src, dst)
+    fraction, colours = showcase_report.check_capture_png(str(dst))
+    print(f"[capture] {tag}: {fraction:.3f} non-background, {colours} colours -> {dst}", flush=True)
+    return str(dst)
+
+
+def _snap(run, c, beat_id, week):
+    if week in _CAPTURE_WEEKS[beat_id]:
+        run.captured[(beat_id, week)] = _capture_frame(c, beat_id, week)
+
+
 def _step_one_week(c, name):
     """Advances the calendar by exactly one weekly step and returns the export.
 
@@ -194,7 +300,16 @@ def _step_one_week(c, name):
     now = _applies(c)
     print(f"[step] {name}: applies {base} -> {now}", flush=True)
     assert now == base + 1, f"expected exactly one weekly step, saw {now - base}"
-    return _export(c, name)
+    doc = _export(c, name)
+    _watch_hold(c)
+    return doc
+
+
+def _set_genesis(c, enabled):
+    """Live parameter tweaks persist across a bundle reload (only a params `reload` or a preset pack discards them), so every
+    beat that depends on natural storms being on or off states it instead of relying on the previous beat's leftovers."""
+    r = c.send_command("cow.weather.params", {"action": "set", "key": "storm.genesis_enabled", "value": enabled})
+    assert r.get("success") is True, r
 
 
 def _reload(c, ref_step_day):
@@ -244,6 +359,7 @@ class _Run:
     def __init__(self, c):
         self.c = c
         self.beats = []
+        self.captured = {}
         self.checks_all = []
         self.field_ranges = {}
         schema = json.load(open(_SCHEMA))
@@ -270,7 +386,7 @@ class _Run:
             "label": label, "week": week, "step_day": int(doc["step_day"]),
             "fields": {f: [float(v) for v in doc[f]] for f in beat["fields"]},
             "wind": {"direction": [float(v) for v in doc["wind_direction"]], "speed": [float(v) for v in doc["wind_speed"]]},
-            "capture": None})
+            "capture": self.captured.get((beat["id"], week))})
 
     def range_check(self, beat, docs):
         bad, total, worst = 0, 0, ""
@@ -302,6 +418,7 @@ class _Run:
         return {"world": {"bundle": _BUNDLE, "width": self.w, "height": self.h, "elevation": [float(v) for v in self.elev]},
                 "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "beats": self.beats,
+                "watch": {"enabled": _WATCH, "hold_s": _WATCH_HOLD_S if _WATCH else 0.0, "layers_shown": list(_watch["shown"])},
                 "field_ranges": {k: v for k, v in self.field_ranges.items()}}
 
 
@@ -386,7 +503,7 @@ def test_weather_showcase(dia_client):
         assert run.land and run.high, ("coast_range needs land and high ground", len(run.land), len(run.high))
 
         only = os.environ.get("SHOWCASE_BEATS")      # developer shortcut, e.g. SHOWCASE_BEATS=storm,drought; default all four
-        want = set(only.split(",")) if only else {"seasons", "rain_shadow", "storm", "drought"}
+        want = set(only.split(",")) if only else {"seasons", "rain_shadow", "storm", "drought", "living"}
         if "seasons" in want:
             _beat_seasons(run, c, start)
         if "rain_shadow" in want:
@@ -395,6 +512,8 @@ def test_weather_showcase(dia_client):
             _beat_storm(run, c, ref_step_day, water)
         if "drought" in want:
             _beat_drought(run, c, ref_step_day)
+        if "living" in want:
+            _beat_living(run, c, ref_step_day)
     except BaseException as e:           # the record is still written; the failure is re-raised after
         failure = e
         raise
@@ -433,6 +552,7 @@ def _write_record(run):
         showcase_report = None            # row 37 not landed yet; run.json is still written
     if showcase_report:
         showcase_report.write_report(doc, str(_OUT))
+        showcase_report.write_summary(doc, str(_OUT))
 
 
 # ---- beat 1: seasons ----------------------------------------------------------------------------------------------------
@@ -442,10 +562,13 @@ def _beat_seasons(run, c, start):
                     "One year of weekly steps on coast_range in 4-week frames: land temperature swings with the year and high-ground snow "
                     "builds in the cold half and melts back in the warm half (driven by the game clock one week at a time; spin-up state at week 0).",
                     ["temperature", "snow_pack"])
+    _watch_beat(c, "seasons")
     docs = [(0, start)]
+    _snap(run, c, "seasons", 0)
     for wk in range(1, 53):
         doc = _step_one_week(c, "e2e_showcase_seasons")
         docs.append((wk, doc))
+        _snap(run, c, "seasons", wk)
     frames = [(wk, d) for wk, d in docs if wk % 4 == 0]
     for wk, d in frames:
         run.frame(beat, f"week {wk}", wk, d)
@@ -484,12 +607,15 @@ def _beat_rain_shadow(run, c, ref_step_day):
                     "The rain_shadow preset for 13 weeks on a fresh coast_range reload: windward flanks of the crests receive more rain than "
                     "the lee flanks (flank = 3 cells each side of every crest along the wind, as the game's own rain-shadow check).",
                     ["precipitation", "moisture"])
+    _watch_beat(c, "rain_shadow")
     base = _reload(c, ref_step_day)
     r = c.send_command("cow.weather.load_preset", {"name": "rain_shadow"})
     assert r.get("success") is True, r
     docs = [(0, base)]
+    _snap(run, c, "rain_shadow", 0)
     for wk in range(1, 14):
         docs.append((wk, _step_one_week(c, "e2e_showcase_shadow")))
+        _snap(run, c, "rain_shadow", wk)
     for wk, d in docs:
         if wk in (0, 1, 4, 7, 10, 13):
             run.frame(beat, f"week {wk}", wk, d)
@@ -517,19 +643,25 @@ def _beat_rain_shadow(run, c, ref_step_day):
 def _beat_storm(run, c, ref_step_day, water):
     beat = run.beat("storm", "Storm",
                     "One storm impulse at the ocean cell nearest the map centre on a fresh coast_range reload, observed week by week for 6 weeks; "
-                    "the storm decays in place (no advection), so only the cell and its neighbourhood are checked.",
+                    "the carried pressure anomaly is advected downwind (passes 5a/5b) and decays, so the storm cell, its neighbourhood and "
+                    "the drift of the whole low are checked.",
                     ["pressure_anomaly", "precipitation"])
+    _watch_beat(c, "storm")
     ocean = [wv == 1 for wv in water]
     cell = _choose_storm_cell(run.w, run.h, ocean)
     assert cell is not None, "no ocean cell >= 6 steps from the edge"
     near = [i for i in range(run.n) if _hex_dist(run.w, cell, i) <= _NEAR]
     base = _reload(c, ref_step_day)
+    # The beat checks one planted storm in isolation: natural genesis would add lows that contaminate the anomaly comparison.
+    _set_genesis(c, False)
     r = c.send_command("cow.weather.influence", {"action": "add", "kind": "storm", "strength": 1.0, "weeks": 1,
                                                  "centre": cell, "radius": _STORM_RADIUS})
     assert r.get("success") is True, r
     docs = [(0, base)]
+    _snap(run, c, "storm", 0)
     for wk in range(1, 7):
         docs.append((wk, _step_one_week(c, "e2e_showcase_storm")))
+        _snap(run, c, "storm", wk)
     for wk, d in docs:
         run.frame(beat, "pre-storm (week 0)" if wk == 0 else f"week {wk}", wk, d)
     anomaly = [(wk, abs(d["pressure_anomaly"][cell])) for wk, d in docs]
@@ -544,6 +676,15 @@ def _beat_storm(run, c, ref_step_day, water):
               f"storm cell {cell}; the storm lowers pressure so the magnitude is compared", "week 1")
     run.check(beat, "storm cell pressure anomaly is lower at week 6 than at week 1",
               a[1], "|anomaly| at week 1", a[6], "|anomaly| at week 6", ">", f"storm cell {cell}", "week 6")
+    drift = [(wk, _anomaly_displacement(run.w, cell, d["pressure_anomaly"])) for wk, d in docs]
+    drift = [(wk, v) for wk, v in drift if v is not None]
+    beat["series"].append({"name": f"storm drift: hex distance of the low's centre from the storm cell {cell}", "unit": "hexes",
+                           "points": [[wk, v] for wk, v in drift], "x_label": "week"})
+    dr = dict(drift)
+    assert 1 in dr and 6 in dr, f"the storm's anomaly mass vanished (drift points {drift})"
+    run.check(beat, "the storm's low has drifted further from its seed cell at week 6 than at week 1",
+              dr[6], "centre-of-low distance from the storm cell at week 6", dr[1], "centre-of-low distance at week 1", ">",
+              f"mass-weighted centroid of the negative pressure anomaly, storm cell {cell}; the anomaly is advected with the wind", "week 6")
     p = dict(nearp)
     # Diagnostic only (not a check): the same week-1 step on a fresh reload with no storm, so a calendar change between the
     # pre-storm state (end of the spin-up year) and week 1 can be told apart from an effect of the storm.
@@ -552,7 +693,7 @@ def _beat_storm(run, c, ref_step_day, water):
     ctrl_p = _mean(control["precipitation"][i] for i in near)
     run.check(beat, "neighbourhood precipitation in week 1 exceeds the same cells' pre-storm week",
               p[1], "neighbourhood precipitation at week 1", p[0], "neighbourhood precipitation at the pre-storm week", ">",
-              f"{len(near)} cells within {_NEAR} steps of cell {cell}; known limitation: the storm decays in place and is not asserted to move; "
+              f"{len(near)} cells within {_NEAR} steps of cell {cell}; "
               f"diagnostic: the same week 1 with no storm has neighbourhood precipitation {ctrl_p:.6f}", "week 1")
     run.range_check(beat, [(f"week {wk}", d) for wk, d in docs])
 
@@ -564,16 +705,21 @@ def _beat_drought(run, c, ref_step_day):
                     "The drought preset for 13 weeks against a baseline run of the same 13 weeks (both from a fresh coast_range reload, same "
                     "calendar days): land moisture and precipitation run lower under the drought.",
                     ["moisture", "precipitation"])
+    _watch_beat(c, "drought")
     base0 = _reload(c, ref_step_day)
+    _set_genesis(c, False)              # the drought-vs-baseline comparison is isolated from natural storms in both runs
     baseline = [(0, base0)]
     for wk in range(1, 14):
         baseline.append((wk, _step_one_week(c, "e2e_showcase_drought_base")))
     d0 = _reload(c, ref_step_day)
     r = c.send_command("cow.weather.load_preset", {"name": "drought"})
     assert r.get("success") is True, r
+    _set_genesis(c, False)              # a preset pack rebuilds the parameters from the sidecar, so state it again
     drought = [(0, d0)]
+    _snap(run, c, "drought", 0)
     for wk in range(1, 14):
         drought.append((wk, _step_one_week(c, "e2e_showcase_drought")))
+        _snap(run, c, "drought", wk)
     for wk, d in drought:
         if wk in (0, 4, 8, 13):
             run.frame(beat, f"week {wk}", wk, d)
@@ -610,3 +756,123 @@ def _beat_drought(run, c, ref_step_day):
               _mean(v for _, v in bfp), "baseline mean target-cell precipitation (weeks 1-13)", _mean(v for _, v in dfp),
               "drought mean target-cell precipitation (weeks 1-13)", ">", detail, "week 13")
     run.range_check(beat, [(f"baseline week {wk}", d) for wk, d in baseline] + [(f"drought week {wk}", d) for wk, d in drought])
+
+
+# ---- beat 5: living weather ---------------------------------------------------------------------------------------------
+
+_LIVING_PARAMS = ("storm.genesis_enabled", "storm.peak_day", "storm.rate_stormy", "storm.rate_calm", "storm.max_active", "season.curve",
+                  "fronts.enabled", "fronts.amplitude", "wind.anomaly_pull", "precipitation.storm_rain_threshold")
+_WIND_SPREAD_FLOOR = 0.3        # living-weather.md AC 9: land wind speed spans at least 0.3 over a year (the old constant: ~0)
+_WIND_CHANGE_SHARE = 0.5        # AC 9: wind speed changes week to week in most cells
+_STORM_LINE_FALLBACK = -0.15    # precipitation.storm_rain_threshold when the params command cannot be read
+
+
+def _g(v):
+    return f"{v:.4g}" if isinstance(v, float) else str(v)
+
+
+def _param(c, key):
+    """`cow.weather.params get` reply (value, default, source) or None when the key cannot be read."""
+    try:
+        r = c.send_command("cow.weather.params", {"action": "get", "key": key})
+    except (AutomationError, TimeoutError):
+        return None
+    return r if r.get("success") is True else None
+
+
+def _beat_living(run, c, ref_step_day):
+    base = _reload(c, ref_step_day)
+    _set_genesis(c, True)               # applies at the first step; natural storms are what this beat measures
+    params = {k: _param(c, k) for k in _LIVING_PARAMS}
+    params["storm.genesis_enabled"] = {"value": True}      # the queued set is not visible to `get` until the first step
+
+    def val(key, fallback):
+        p = params.get(key)
+        return p["value"] if p and "value" in p else fallback
+    peak_day = float(val("storm.peak_day", 273.0))
+    storm_line = float(val("precipitation.storm_rain_threshold", _STORM_LINE_FALLBACK))
+    # The params command marks a parameter's source only for packs applied through it; the stage applies Wild from the module
+    # config, so `source` reads "default" even when the values are Wild's. Judge the pack by its values (weather_testbed.diaapp -> wild.weather.json).
+    src = (params.get("storm.rate_stormy") or {}).get("source", "unknown")
+    wild = (abs(float(val("storm.rate_stormy", 0.0)) - 1.0) < 1e-3 and val("storm.max_active", 0) == 6
+            and abs(float(val("fronts.amplitude", 0.0)) - 0.15) < 1e-3)
+    setup = ", ".join(f"{'storm_line' if k == 'precipitation.storm_rain_threshold' else k.split('.')[-1]}={_g(val(k, '?'))}"
+                      for k in _LIVING_PARAMS)
+    beat = run.beat("living", "Living weather",
+                    "One year of weekly steps on coast_range with the weather exactly as the stage ships it, recording every week: mean land "
+                    "temperature and its weekly change, land wind speed (mean and spread), storms the sim started by itself (connected lows below "
+                    f"the storm line {_g(storm_line)}), and the share of cells raining. Pack: the running game's storm settings "
+                    f"{'match' if wild else 'do NOT match'} the Wild pack (params source reads '{src}'). Settings read from the game: {setup}.",
+                    ["temperature", "precipitation"])
+    _watch_beat(c, "living")
+    docs = [(0, base)]
+    _snap(run, c, "living", 0)
+    for wk in range(1, 53):
+        docs.append((wk, _step_one_week(c, "e2e_showcase_living")))
+        _snap(run, c, "living", wk)
+    for wk, d in docs:
+        if wk in _CAPTURE_WEEKS["living"]:
+            run.frame(beat, f"week {wk}", wk, d)
+
+    nb = lambda cell, d: _neighbour(run.w, run.h, cell, d)
+    temps = [_mean(d["temperature"][i] for i in run.land) for _, d in docs]            # index = week, 0..52
+    change = living_measures.weekly_abs_change(temps)                                  # weeks 1..52
+    speeds = [[d["wind_speed"][i] for i in run.land] for _, d in docs[1:]]             # weeks 1..52
+    wind_mean = [_mean(r) for r in speeds]
+    wind_spread = [max(r) - min(r) for r in speeds]
+    rain_share = [sum(1 for v in d["precipitation"] if v > 0.0) / run.n for _, d in docs[1:]]
+    lows, onsets, prev = [], [], set()
+    for wk, d in docs:
+        cells = living_measures.low_cells(d["pressure_anomaly"], storm_line)
+        groups = living_measures.components(cells, nb)
+        lows.append(len(groups))
+        onsets.append(living_measures.storm_onsets(prev, groups, nb))
+        prev = cells
+
+    def series(name, unit, ys, first=1):
+        return {"name": name, "unit": unit, "x_label": "week", "points": [[first + k, float(y)] for k, y in enumerate(ys)]}
+    beat["series"] = [
+        series("mean land temperature", "temperature", temps[1:]),
+        series("weekly change in mean land temperature", "temperature change", change),
+        series("mean land wind speed", "wind speed", wind_mean),
+        series("land wind speed spread (max - min over land cells)", "wind speed", wind_spread),
+        series("storm lows (connected groups below the storm line)", "storms", lows[1:]),
+        series("new storms started this week", "storms", onsets[1:]),
+        series("raining cells (share of the map)", "share", rain_share)]
+
+    stormy, calm = living_measures.split_weeks(peak_day / 7.0)
+    stormy_onsets = sum(onsets[w] for w in stormy)
+    stormy_weeks = sum(1 for w in stormy if lows[w] > 0)
+    calm_weeks = sum(1 for w in calm if lows[w] > 0)
+    run.check(beat, "mean land temperature changes every week",
+              min(change), "smallest weekly change in mean land temperature (weeks 1-52)", 0.0, "no change", ">",
+              "AC 1: the seasonal baseline blends across the year, so no week stands still", "week 1")
+    # Week 1 is skipped: the first live step after the 52-week spin-up is a one-off hand-off transient (0.0265 against a median of 0.0125,
+    # identical with fronts and storms off, and absent from the second year: week 53 changes by 0.0142). It is not a seasonal jump.
+    steady = change[1:]
+    run.check(beat, "no week's temperature change exceeds twice the median week",
+              2.0 * living_measures.median(steady), "twice the median weekly change in mean land temperature (weeks 2-52)",
+              max(steady), "largest weekly change in mean land temperature (weeks 2-52)", ">",
+              f"AC 1: no plateaus and no jumps; largest change in week {steady.index(max(steady)) + 2}; week 1 skipped (spin-up hand-off transient)", f"week {steady.index(max(steady)) + 2}")
+    run.check(beat, "the sim starts at least one storm in the stormy half of the year",
+              float(stormy_onsets), "new storms started in the stormy half", 0.0, "none", ">",
+              f"AC 3: stormy half = the 26 weeks centred on storm.peak_day {peak_day:g} (weeks {min(stormy)}-{max(stormy)}); a storm is a connected "
+              f"group of cells below the storm line {storm_line} with no low within 2 hex steps last week; started in total over the year: {sum(onsets)}", None)
+    run.check(beat, "more weeks have a storm in the stormy half than in the calm half",
+              float(stormy_weeks), "weeks with a storm, stormy half", float(calm_weeks), "weeks with a storm, calm half", ">",
+              f"AC 3: storm-weeks per week of the year: {''.join('#' if lows[w] > 0 else '.' for w in range(1, 53))}", None)
+    mean_stormy = _mean(lows[w] for w in stormy)
+    mean_calm = _mean(lows[w] for w in calm)
+    run.check(beat, "the stormy half carries more storm lows per week than the calm half",
+              mean_stormy, "mean storm lows per week, stormy half", mean_calm, "mean storm lows per week, calm half", ">",
+              f"AC 3, sharper than the storm-week count (a storm lasts about six weeks, so storm-weeks saturate); new storms started: "
+              f"{stormy_onsets} in the stormy half, {sum(onsets) - stormy_onsets} in the calm half", None)
+    run.check(beat, "land wind speed spans at least 0.3 over the year",
+              living_measures.value_range(speeds), "land wind speed range (max - min over every land cell and week)",
+              _WIND_SPREAD_FLOOR, "AC 9 floor", ">",
+              f"AC 9; before Living Weather every land cell sat at 0.600. Mean land wind speed {min(wind_mean):.3f}-{max(wind_mean):.3f}, "
+              f"widest single-week spread {max(wind_spread):.3f}", None)
+    run.check(beat, "land wind speed changes from week to week in most cells",
+              living_measures.fraction_of_weeks_changing(speeds), "mean share of weeks in which a land cell's wind speed changes",
+              _WIND_CHANGE_SHARE, "most (half)", ">", "AC 9: tolerance 1e-4 per week", None)
+    run.range_check(beat, [(f"week {wk}", d) for wk, d in docs])

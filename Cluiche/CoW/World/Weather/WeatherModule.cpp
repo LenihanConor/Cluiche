@@ -866,13 +866,77 @@ void WeatherModule::RefreshDebugStats()
     s.parameterSource = info.parameterSource;
     s.baselineProvider = info.baselineProvider;
     s.layersRegistered = info.layersRegistered;
+    s.layerCount = (mViewHosted || mLayers.IsRegistered()) ? WeatherDebug::WeatherLayerRegistration::kLayerCount : 0u;
+    s.commandCount = mCommands.IsRegistered() ? WeatherDebug::WeatherCommands::kCommandCount : 0u;
+    s.worldBundle = mDebugWorldName;
+
+    Draoi::HexWorld::Weather::WeatherParameters params;
+    mStage.SnapshotParameters(params);
+    s.stepBudgetMs = params.debugStepBudgetMs;
+
     if (const Draoi::HexWorld::Weather::WeatherSimulation* sim = mStage.CommittedSim())
     {
         const Draoi::HexWorld::Weather::WeatherGridTotals& totals = sim->GetGridTotals();
+        s.committed = true;
         s.meanMoisture = totals.meanMoisture;
         s.totalSnowPack = totals.totalSnowPack;
         s.rainingCells = totals.rainingCellCount;
         s.lastStepMs = static_cast<double>(sim->GetLastProfile().totalCpuMicros) / 1000.0;
+
+        // A new committed week: last week's totals become the previous ones and the step cost joins the history.
+        if (info.week != mDebugLastWeek)
+        {
+            mDebugHasPrevious = mDebugHasLast;
+            mDebugPrevMoisture = mDebugLastMoisture;
+            mDebugPrevSnow = mDebugLastSnow;
+            mDebugPrevRaining = mDebugLastRaining;
+            mDebugHasLast = true;
+            mDebugLastWeek = info.week;
+            mDebugLastMoisture = s.meanMoisture;
+            mDebugLastSnow = s.totalSnowPack;
+            mDebugLastRaining = s.rainingCells;
+            mDebugStepHistory.push_back(s.lastStepMs);
+            if (mDebugStepHistory.size() > WeatherDebug::WeatherDebugStats::kStepHistory)
+            {
+                mDebugStepHistory.erase(mDebugStepHistory.begin());
+            }
+        }
+
+        const Draoi::HexWorld::Weather::WeatherFields& fields = sim->Fields();
+        for (uint32_t c = 0; c < fields.pressureAnomaly.Size(); ++c)
+        {
+            if (!s.lowKnown || fields.pressureAnomaly[c] < s.lowAnomaly)
+            {
+                s.lowKnown = true;
+                s.lowAnomaly = fields.pressureAnomaly[c];
+                s.lowCell = c;
+            }
+        }
+        if (s.lowKnown)
+        {
+            const float depth = params.stormRainThreshold - s.lowAnomaly;
+            s.lowRainBoost = 1.0f + (depth > 0.0f ? depth : 0.0f) * params.stormRainGain;
+        }
+    }
+    s.hasPrevious = mDebugHasPrevious;
+    s.prevMeanMoisture = mDebugPrevMoisture;
+    s.prevTotalSnowPack = mDebugPrevSnow;
+    s.prevRainingCells = mDebugPrevRaining;
+    s.stepHistoryMs = mDebugStepHistory;
+
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Weather::InfluenceInfo> influences;
+    mStage.ListInfluences(influences);
+    for (uint32_t i = 0; i < influences.Size(); ++i)
+    {
+        const Draoi::HexWorld::Weather::InfluenceInfo& in = influences[i];
+        WeatherDebug::WeatherDebugInfluence row;
+        row.id = in.id;
+        row.kind = in.desc.kind.AsChar();
+        row.source = in.desc.source.system.AsChar();
+        row.strength = in.desc.strength;
+        row.weeksApplied = in.weeksApplied;
+        row.weeksRemaining = in.weeksRemaining;
+        s.influences.push_back(row);
     }
     if (mSlackProvider)
     {
@@ -886,6 +950,7 @@ void WeatherModule::RefreshDebugStats()
     {
         const char* reason = health.reason.AsChar();
         s.degradedReason = (reason != nullptr && reason[0] != '\0') ? reason : "unhealthy";
+        s.failing = health.status == Dia::Observation::Health::HealthStatus::kFailing;
     }
     mDebugDomain.SetStats(s);
 }
@@ -957,6 +1022,12 @@ void WeatherModule::Unsubscribe()
 Dia::ApplicationFlow::StopResult WeatherModule::DoStop()
 {
     DIA_TRACE_ZONE("WeatherModule::DoStop", Dia::Observation::Trace::Category::kNone);
+#ifdef DIA_DEBUG
+    mDebugLastWeek = static_cast<uint64_t>(-1);   // the card's week-over-week history belongs to one run
+    mDebugHasLast = false;
+    mDebugHasPrevious = false;
+    mDebugStepHistory.clear();
+#endif
     if (mRegistered && mWorldStep != nullptr)
         mWorldStep->UnregisterStage(StageId());
     mWatcher.Stop();

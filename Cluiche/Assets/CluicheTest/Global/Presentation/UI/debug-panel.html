@@ -237,15 +237,93 @@ body {
 .dr.on .dr-box { background: var(--accent); border-color: var(--accent); color: #000; }
 .dr.on .dr-box::after { content: '✓'; }
 
-/* Stats */
+/* The in-game browser ignores flex `gap`: every gap below has a margin fallback (the run-on stats bug, 2026-12-11). */
+.domain-hdr > .tog { margin-right: 7px; }
+.domain-hdr > .domain-stat { margin-left: 8px; }
+.domain-hdr > .expand-btn { margin-left: 7px; }
+.drawers > .dr { margin: 0 12px 5px 0; }
+.dr-box { margin-right: 4px; }
+
+/* Stats: one label/value row per key (generic cards) */
 .stats {
-  display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 3px;
-  padding: 5px 0; margin-bottom: 6px;
+  display: block;
+  padding: 4px 0; margin-bottom: 6px;
   border-top: 1px solid #1e1e1e; border-bottom: 1px solid #1e1e1e;
 }
 .stats:empty { display: none; }
-.s { font-size: 10px; color: #444; }
-.s .v { color: #777; }
+table.kvs { width: 100%; border-collapse: collapse; font-size: 10px; }
+table.kvs td { padding: 1px 0; vertical-align: top; }
+table.kvs td.k { color: #8a8a8a; padding-right: 10px; white-space: nowrap; }
+table.kvs td.v { color: #c9c9c9; text-align: right; font-variant-numeric: tabular-nums; word-break: break-all; }
+.s { font-size: 10px; color: #8a8a8a; }
+.s .v { color: #c9c9c9; }
+/* Structured card (headline/status/year/sections/footer; weather-debug.md card redesign 2026-12-11, mockup weather-card-v1.html).
+   Tables, margins and absolute positioning only: no flex gap. */
+.domain.has-wcard .desc { display: none; }
+.domain.wc-bad.enabled { border-left-color: #d04040; }
+.domain-stat.hl-bad, .domain.enabled .domain-stat.hl-bad { color: #ff6a6a; }
+.domain-stat.hl-warn, .domain.enabled .domain-stat.hl-warn { color: #c8882a; }
+.domain.enabled .domain-stat.hl-card { color: #9a9a9a; }
+.wcard:empty, .wcard-foot:empty { display: none; }
+.wcard { margin-bottom: 6px; }
+.wc-chip { display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; margin: 0 4px 3px 0; border: 1px solid; }
+.wc-chip.ok   { color: #3a9a5a; border-color: #23502f; background: #0f1d13; }
+.wc-chip.info { color: #5a9fd4; border-color: #24415a; background: #0e1820; }
+.wc-chip.warn { color: #c8882a; border-color: #5a3f16; background: #1e160a; }
+.wc-chip.bad  { color: #ff6a6a; border-color: #6a2020; background: #240c0c; }
+.wc-banner { padding: 5px 7px; margin: 2px 0 6px 0; font-size: 10.5px; border-left: 3px solid #d04040; background: #220d0d; color: #f09a9a; }
+.wc-banner .why { color: #b97a7a; display: block; margin-top: 2px; }
+.wc-stale { opacity: 0.45; }
+.wc-year { position: relative; height: 16px; margin: 4px 0 2px 0; }
+.wc-year .s1, .wc-year .s2, .wc-year .s3, .wc-year .s4 { position: absolute; top: 4px; height: 8px; width: 25%; }
+.wc-year .s1 { left: 0;   background: #2f5a35; }
+.wc-year .s2 { left: 25%; background: #6a6a2a; }
+.wc-year .s3 { left: 50%; background: #6a4222; }
+.wc-year .s4 { left: 75%; background: #2b4a66; }
+.wc-year .mk { position: absolute; top: 0; width: 2px; height: 16px; background: #fff; }
+.wc-ylbl { font-size: 9px; color: #6b6b6b; white-space: nowrap; }
+.wc-ylbl span { display: inline-block; width: 25%; }
+.wc-ylbl span.cur { color: #ddd; }
+.wc-sec { margin-top: 9px; }
+.wc-sech { color: var(--accent); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 1px solid #232323; padding-bottom: 2px; margin-bottom: 4px; }
+.wc-sech .aside { float: right; color: #6b6b6b; text-transform: none; letter-spacing: 0; }
+table.wc-kv { width: 100%; border-collapse: collapse; font-size: 11px; }
+table.wc-kv td { padding: 2px 0; vertical-align: middle; white-space: nowrap; }
+.wcard, .wcard * { -webkit-user-select: none; user-select: none; }
+table.wc-kv td.k { color: #8a8a8a; width: 104px; }
+table.wc-kv td.v { color: #c9c9c9; text-align: right; font-variant-numeric: tabular-nums; width: 74px; padding-right: 8px; }
+table.wc-kv td.v .u { color: #6b6b6b; }
+table.wc-kv td.b { width: 100px; }
+table.wc-kv td.d { color: #6b6b6b; text-align: right; width: 44px; font-size: 10px; }
+table.wc-kv td.n { color: #6b6b6b; font-size: 10.5px; }
+table.wc-kv tr.cmd { cursor: pointer; }
+table.wc-kv tr.cmd:hover td.k { color: #ddd; }
+.wc-kv .warn, .wc-kv td.v.warn { color: #c8882a; }
+.wc-kv .bad,  .wc-kv td.v.bad  { color: #ff6a6a; }
+.wc-kv .d.up { color: #5a9fd4; }
+.wc-kv .d.down { color: #c8882a; }
+.wc-mb { height: 6px; background: #222; position: relative; }
+.wc-mb i { position: absolute; left: 0; top: 0; bottom: 0; background: #4f8fb8; }
+.wc-mb.snow i { background: #c9d6e2; }
+.wc-mb.ok i { background: #3a9a5a; }
+.wc-mb.warn i { background: #c8882a; }
+.wc-mb .lim { position: absolute; top: -2px; bottom: -2px; width: 1px; background: #888; }
+.wc-spark { display: inline-block; height: 14px; vertical-align: middle; white-space: nowrap; }
+.wc-spark i { display: inline-block; width: 4px; margin-left: 1px; background: #3a7a4a; vertical-align: bottom; }
+.wc-spark i.warn { background: #c8882a; }
+table.wc-tbl { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+table.wc-tbl th { color: #6b6b6b; font-weight: normal; text-align: left; padding: 1px 4px 1px 0; font-size: 9.5px; }
+table.wc-tbl td { padding: 2px 4px 2px 0; color: #c9c9c9; white-space: nowrap; }
+table.wc-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.wc-life { display: inline-block; width: 40px; height: 5px; background: #222; position: relative; vertical-align: middle; }
+.wc-life i { position: absolute; left: 0; top: 0; bottom: 0; background: #b06ad0; }
+.wc-none { color: #6b6b6b; font-style: italic; font-size: 10.5px; }
+.wcard-foot { margin-top: 4px; padding-top: 5px; border-top: 1px solid #232323; color: #6b6b6b; font-size: 10px; }
+.wcard-foot b { color: #9a9a9a; font-weight: normal; }
+.wcard-foot b.warn { color: #c8882a; }
+.wcard-foot b.bad { color: #ff6a6a; }
+.wcard-foot .sep { margin: 0 5px; color: #333; }
+
 .s .v.w { color: #c8882a; }
 .s .v.e { color: #c03030; }
 .s .v.g { color: #3a9a5a; }
@@ -769,7 +847,8 @@ function domainsOf(data) {
       controls: Array.isArray(d.controls) ? d.controls : [],
       viewer:  isViewerState(d) ? d : null,
       history: isHistoryState(d) ? d : null,
-      uses:    Array.isArray(d.uses) ? d.uses : []   // shared section keys this card relies on (see updateSections)
+      uses:    Array.isArray(d.uses) ? d.uses : [],   // shared section keys this card relies on (see updateSections)
+      raw:     d                                       // the structured card (headline/status/year/sections/footer) reads it
     });
   }
   out.sort(function (a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); });
@@ -1170,6 +1249,7 @@ function isDomainEnabled(domain) {
 }
 
 function headlineStat(domain) {
+  if (domain.raw && typeof domain.raw.headline === 'string') return domain.raw.headline;
   if (domain.history) return histHeadlineStat(domain.history);
   if (domain.viewer) return domain.viewer.empty ? 'no layers' : 'base: ' + domain.viewer.activeBase;
   for (var k in domain.stats) {
@@ -1327,6 +1407,7 @@ function buildDomainCard(domain) {
   hdr.appendChild(el('span', 'domain-name', domain.id));
   var stat = el('span', 'domain-stat', headlineStat(domain));
   stat.setAttribute('data-role', 'headline');
+  applyHeadlineTone(stat, card, domain);
   hdr.appendChild(stat);
   hdr.appendChild(el('span', 'expand-btn'));
 
@@ -1352,6 +1433,11 @@ function buildDomainCard(domain) {
   if (domain.viewer) body.appendChild(buildViewer(domain));
   if (domain.history) body.appendChild(buildHistoryCard(domain));
 
+  var wcard = el('div', 'wcard');   // structured card (headline/status/year/sections), above the drawers
+  wcard.setAttribute('data-role', 'wcard');
+  wcard.addEventListener('click', onCardRowClick);
+  body.appendChild(wcard);
+
   var drawers = el('div', 'drawers');
   for (var i = 0; !domain.viewer && !domain.history && i < domain.drawers.length; ++i) {   // viewer overlays render as checkboxes below
     var dw = domain.drawers[i];
@@ -1369,6 +1455,10 @@ function buildDomainCard(domain) {
     drawers.appendChild(row);
   }
   body.appendChild(drawers);
+
+  var wfoot = el('div', 'wcard-foot');   // structured card footer, below the drawers
+  wfoot.setAttribute('data-role', 'wcard-foot');
+  body.appendChild(wfoot);
 
   var stats = el('div', 'stats');
   stats.setAttribute('data-role', 'stats');
@@ -2301,7 +2391,7 @@ function refresh(domains) {
     }
 
     var headline = card.querySelector('[data-role="headline"]');
-    if (headline) headline.textContent = headlineStat(domain);
+    if (headline) { headline.textContent = headlineStat(domain); applyHeadlineTone(headline, card, domain); }
 
     if (domain.viewer) refreshViewer(card, domain.viewer);
     if (domain.history) refreshHistory(card, domain.history);
@@ -2316,7 +2406,10 @@ function refresh(domains) {
     }
 
     var statsEl = card.querySelector('[data-role="stats"]');
-    if (statsEl) renderStats(statsEl, domain.stats);
+    var hasCard = hasCardSections(domain);
+    card.classList.toggle('has-wcard', hasCard);
+    renderCard(card, hasCard ? domain.raw : null);
+    if (statsEl) renderStats(statsEl, hasCard ? {} : domain.stats);   // a structured card replaces the stats dump
 
     for (var c = 0; c < domain.controls.length; ++c) {
       var def = domain.controls[c];
@@ -2333,28 +2426,229 @@ function refresh(domains) {
   }
 }
 
+// Generic stats (cards that send only `stats`): one label/value row per key, keys in words. Nested objects become
+// "<key> <sub key>" rows; arrays of objects keep their table.
+function humanKey(k) {
+  var words = String(k).replace(/[_.]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+                .split(' ');
+  var out = [];
+  for (var i = 0; i < words.length; ++i) {
+    var w = words[i];
+    if (!w) continue;
+    if (w.length > 1 && w === w.toUpperCase()) { out.push(w); continue; }   // CPU, ID, A1
+    out.push(out.length === 0 ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase());
+  }
+  return out.join(' ');
+}
+
 function renderStats(container, stats) {
-  var html = '';
+  var rows = '';
+  var tables = '';
   for (var k in stats) {
     if (!Object.prototype.hasOwnProperty.call(stats, k)) continue;
     var v = stats[k];
     if (Array.isArray(v)) {
       if (v.length > 0 && v[0] !== null && typeof v[0] === 'object')
-        html += renderArrayTable(v);
+        tables += renderArrayTable(v);
     } else if (v !== null && typeof v === 'object') {
       for (var sk in v) {
         if (!Object.prototype.hasOwnProperty.call(v, sk)) continue;
         var sv = v[sk];
         if (sv !== null && typeof sv === 'object') continue;
-        html += '<span class="s">' + escapeHtml(k + '.' + sk) +
-                ' <span class="v">' + escapeHtml(formatStatValue(sv)) + '</span></span>';
+        rows += '<tr class="s"><td class="k">' + escapeHtml(humanKey(k) + ' ' + humanKey(sk).toLowerCase()) +
+                '</td><td class="v">' + escapeHtml(formatStatValue(sv)) + '</td></tr>';
       }
     } else {
-      html += '<span class="s">' + escapeHtml(k) +
-              ' <span class="v">' + escapeHtml(formatStatValue(v)) + '</span></span>';
+      rows += '<tr class="s"><td class="k">' + escapeHtml(humanKey(k)) +
+              '</td><td class="v">' + escapeHtml(formatStatValue(v)) + '</td></tr>';
     }
   }
-  if (container.innerHTML !== html) container.innerHTML = html;
+  var html = (rows ? '<table class="kvs">' + rows + '</table>' : '') + tables;
+  // Compare with the last string written: a table's innerHTML gains a <tbody>, so it never equals the source string.
+  if (container._statsHtml !== html) { container.innerHTML = html; container._statsHtml = html; }
+}
+
+// ── Structured card: {headline, status{chips[], banner?}, year?, sections[], footer[]} (weather-debug.md card redesign
+// 2026-12-11). Rendered into [data-role=wcard] (above the drawers) and [data-role=wcard-foot] (below them); compare-before-write
+// so a per-frame refresh touches the DOM only when the text changes. A row with `command {domain, name, args}` posts it on click.
+function hasCardSections(domain) {
+  return !!domain.raw && Array.isArray(domain.raw.sections);
+}
+
+function escAttr(s) {
+  return escapeHtml(s).replace(/"/g, '&quot;');
+}
+
+function cardTone(t) {
+  return (t === 'ok' || t === 'info' || t === 'warn' || t === 'bad' || t === 'snow') ? t : '';
+}
+
+function applyHeadlineTone(elm, card, domain) {
+  var raw = domain.raw || {};
+  var st = (raw.status && typeof raw.status === 'object') ? raw.status : null;
+  var bad = !!(st && st.banner);
+  var warn = false;
+  if (st && Array.isArray(st.chips)) for (var i = 0; i < st.chips.length; ++i) if (st.chips[i] && st.chips[i].tone === 'warn') warn = true;
+  elm.classList.toggle('hl-card', typeof raw.headline === 'string');
+  elm.classList.toggle('hl-bad', bad);
+  elm.classList.toggle('hl-warn', !bad && warn);
+  if (card) card.classList.toggle('wc-bad', bad);
+}
+
+function pct(value, min, max) {
+  var lo = Number(min) || 0, hi = Number(max), v = Number(value) || 0;
+  if (!isFinite(hi) || hi <= lo) return 0;
+  var p = (v - lo) / (hi - lo) * 100;
+  return p < 0 ? 0 : (p > 100 ? 100 : p);
+}
+
+function cardBar(b, cls) {
+  if (!b || typeof b !== 'object') return '';
+  var tone = cardTone(b.tone);
+  var html = '<div class="' + cls + (tone ? ' ' + tone : '') + '"><i style="width:' + pct(b.value, b.min, b.max).toFixed(1) + '%"></i>';
+  if (b.limit !== undefined && b.limit !== null) html += '<span class="lim" style="left:' + pct(b.limit, b.min, b.max).toFixed(1) + '%"></span>';
+  return html + '</div>';
+}
+
+function cardSpark(values, limit) {
+  if (!Array.isArray(values) || values.length === 0) return '';
+  var hi = 0;
+  for (var i = 0; i < values.length; ++i) if (Number(values[i]) > hi) hi = Number(values[i]);
+  if (hi <= 0) hi = 1;
+  var html = '<span class="wc-spark">';
+  for (var j = 0; j < values.length; ++j) {
+    var v = Number(values[j]) || 0;
+    var h = Math.max(1, Math.round(v / hi * 14));
+    var hot = limit !== undefined && limit !== null && v > Number(limit) / 2;
+    html += '<i' + (hot ? ' class="warn"' : '') + ' style="height:' + h + 'px"></i>';
+  }
+  return html + '</span>';
+}
+
+function cardRow(r) {
+  if (!r || typeof r !== 'object') return '';
+  var tone = cardTone(r.tone);
+  var cmd = (r.command && typeof r.command === 'object' && r.command.domain && r.command.name) ? r.command : null;
+  var html = '<tr' + (cmd ? ' class="cmd" data-cmd-domain="' + escAttr(cmd.domain) + '" data-cmd-name="' + escAttr(cmd.name) +
+             '" data-cmd-args="' + escAttr(JSON.stringify(cmd.args || {})) + '"' : '') + '>';
+  html += '<td class="k">' + escapeHtml(r.label || '') + '</td>';
+  html += '<td class="v' + (tone ? ' ' + tone : '') + '">' + escapeHtml(r.value === undefined ? '' : String(r.value)) +
+          (r.unit ? ' <span class="u">' + escapeHtml(r.unit) + '</span>' : '') + '</td>';
+  if (r.bar) {
+    html += '<td class="b">' + cardBar(r.bar, 'wc-mb') + '</td>';
+    var d = '';
+    if (Array.isArray(r.spark)) d = cardSpark(r.spark, r.bar.limit);
+    else if (r.delta && typeof r.delta === 'object') d = escapeHtml(r.delta.text || '');
+    var dir = (r.delta && (r.delta.dir === 'up' || r.delta.dir === 'down')) ? ' ' + r.delta.dir : '';
+    html += '<td class="d' + dir + '">' + d + '</td>';
+  } else {
+    html += '<td class="n" colspan="2">' + escapeHtml(r.note || '') + '</td>';
+  }
+  return html + '</tr>';
+}
+
+function cardTable(t) {
+  if (!t || !Array.isArray(t.cols)) return '';
+  var html = '<table class="wc-tbl"><tr>';
+  for (var c = 0; c < t.cols.length; ++c) html += '<th>' + escapeHtml(t.cols[c]) + '</th>';
+  html += '</tr>';
+  var rows = Array.isArray(t.rows) ? t.rows : [];
+  for (var r = 0; r < rows.length; ++r) {
+    html += '<tr>';
+    var cells = Array.isArray(rows[r]) ? rows[r] : [];
+    for (var k = 0; k < cells.length; ++k) {
+      var cell = cells[k];
+      if (cell && typeof cell === 'object' && cell.bar) html += '<td>' + cardBar(cell.bar, 'wc-life') + '</td>';
+      else html += '<td>' + escapeHtml(cell === null || cell === undefined ? '' : String(cell)) + '</td>';
+    }
+    html += '</tr>';
+  }
+  return html + '</table>';
+}
+
+function cardSection(sec) {
+  if (!sec || typeof sec !== 'object') return '';
+  var html = '<div class="wc-sec"><div class="wc-sech">' + escapeHtml(sec.title || '') +
+             (sec.aside ? '<span class="aside">' + escapeHtml(sec.aside) + '</span>' : '') + '</div>';
+  if (Array.isArray(sec.rows) && sec.rows.length > 0) {
+    html += '<table class="wc-kv">';
+    for (var i = 0; i < sec.rows.length; ++i) html += cardRow(sec.rows[i]);
+    html += '</table>';
+  }
+  if (sec.table) html += cardTable(sec.table);
+  if (sec.empty) html += '<div class="wc-none">' + escapeHtml(sec.empty) + '</div>';
+  return html + '</div>';
+}
+
+function cardYear(y) {
+  if (!y || typeof y !== 'object' || !Array.isArray(y.seasons) || y.seasons.length !== 4) return '';
+  var per = Number(y.weeksPerSeason) || 13;
+  var season = (Number(y.season) || 0) % 4;
+  var week = Number(y.weekInSeason) || 1;
+  var at = ((season * per + week - 0.5) / (4 * per)) * 100;
+  var html = '<div class="wc-year"><span class="s1"></span><span class="s2"></span><span class="s3"></span><span class="s4"></span>' +
+             '<span class="mk" style="left:' + at.toFixed(1) + '%"></span></div><div class="wc-ylbl">';
+  for (var s = 0; s < 4; ++s) {
+    html += s === season ? '<span class="cur">' + escapeHtml(y.seasons[s] + ' wk ' + week + '/' + per) + '</span>'
+                         : '<span>' + escapeHtml(y.seasons[s]) + '</span>';
+  }
+  return html + '</div>';
+}
+
+function cardHtml(raw) {
+  var html = '';
+  var st = (raw.status && typeof raw.status === 'object') ? raw.status : {};
+  if (Array.isArray(st.chips) && st.chips.length > 0) {
+    html += '<div class="wc-status">';
+    for (var i = 0; i < st.chips.length; ++i) {
+      var c = st.chips[i];
+      if (!c) continue;
+      html += '<span class="wc-chip ' + (cardTone(c.tone) || 'info') + '"' + (c.title ? ' title="' + escAttr(c.title) + '"' : '') + '>' +
+              escapeHtml(c.text || '') + '</span>';
+    }
+    html += '</div>';
+  }
+  if (st.banner && typeof st.banner === 'object') {
+    html += '<div class="wc-banner">' + escapeHtml(st.banner.text || '') +
+            (st.banner.why ? '<span class="why">' + escapeHtml(st.banner.why) + '</span>' : '') + '</div>';
+  }
+  var body = cardYear(raw.year);
+  for (var s = 0; s < raw.sections.length; ++s) body += cardSection(raw.sections[s]);
+  if (body) html += st.banner ? '<div class="wc-stale">' + body + '</div>' : body;
+  return html;
+}
+
+function cardFooterHtml(raw) {
+  if (!Array.isArray(raw.footer)) return '';
+  var html = '';
+  for (var i = 0; i < raw.footer.length; ++i) {
+    var f = raw.footer[i];
+    if (!f) continue;
+    var tone = cardTone(f.tone);
+    if (html) html += '<span class="sep">|</span>';
+    html += escapeHtml(f.label || '') + ' <b' + (tone ? ' class="' + tone + '"' : '') + '>' + escapeHtml(f.value === undefined ? '' : String(f.value)) + '</b>';
+  }
+  return html;
+}
+
+function renderCard(card, raw) {
+  var top = card.querySelector('[data-role="wcard"]');
+  var foot = card.querySelector('[data-role="wcard-foot"]');
+  var html = raw ? cardHtml(raw) : '';
+  var footHtml = raw ? cardFooterHtml(raw) : '';
+  // Compare with the last string written, not innerHTML: the browser re-serialises style attributes, so innerHTML never matches.
+  if (top && top._wcHtml !== html) { top.innerHTML = html; top._wcHtml = html; }
+  if (foot && foot._wcHtml !== footHtml) { foot.innerHTML = footHtml; foot._wcHtml = footHtml; }
+}
+
+function onCardRowClick(e) {
+  var t = e.target;
+  while (t && t !== e.currentTarget && !(t.getAttribute && t.getAttribute('data-cmd-name'))) t = t.parentNode;
+  if (!t || t === e.currentTarget || !t.getAttribute) return;
+  e.stopPropagation();
+  var args = {};
+  try { args = JSON.parse(t.getAttribute('data-cmd-args') || '{}'); } catch (err) { args = {}; }
+  sendCommand(t.getAttribute('data-cmd-domain'), t.getAttribute('data-cmd-name'), args);
 }
 
 function escapeHtml(s) {

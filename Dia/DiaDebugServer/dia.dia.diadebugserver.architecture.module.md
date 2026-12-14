@@ -37,6 +37,9 @@ responsibilities:
     CompleteSimReply (reply event drained on Main) or a 2000 ms timeout swept in Tick (SimPendingTable tracks pending ids)
   - Sim-hosted queries (SimPU side): SimQueryHost drains an ISimRequestSource, runs registered Query/Command handlers
     and posts SimReplyEvents to an ISimReplySink; fixed-size payloads (SimHostedTypes.h)
+  - In-process dispatch (AD-001, 2026-12-11): `SimQueryHost::Execute(name, args, result)` runs a registered query or command handler
+    directly on the calling (SimPU) thread and returns SimReplyStatus Ok / UnknownName / HandlerFailed. No streams, no reply event,
+    no pending-table entry; a SimPU module uses it to run another sim-hosted command (WeatherTestbed scenarios).
   - Sim-hosted observability: counters dia.debugserver.sim.{requests,replies,timeouts,busy,too_large,handler_failed},
     gauge dia.debugserver.sim.pending, Info logs on sink attach/detach and name register/unregister, Warning on timeout
   - Sim-hosted announcement resync: every register/unregister announcement carries a per-host `seq`; the SimPU host sends a

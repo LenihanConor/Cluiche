@@ -96,22 +96,36 @@ void ResolveForcings(PassContext& context)
     }
 }
 
+namespace
+{
+    // Mean of (self - neighbour) * direction over the six neighbours, for any per-cell field. Wind blows from high to low.
+    WindVector FieldGradient(uint32_t cell, const Dia::Core::Containers::DynamicArray<float>& field, const GridTables& tables)
+    {
+        const float self = field[cell];
+        float gx = 0.0f, gy = 0.0f;
+        for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
+        {
+            const uint32_t nb = tables.neighbours[cell * Dia::Geometry2D::kHexDirections + d];
+            if (nb == Dia::Geometry2D::kNoCell) continue;   // contributes nothing, still counted in the /6
+            const float diff = self - field[nb];
+            gx += kDirectionVectors[d].x * diff;
+            gy += kDirectionVectors[d].y * diff;
+        }
+        WindVector g;
+        g.x = gx / 6.0f;
+        g.y = gy / 6.0f;
+        return g;
+    }
+}
+
 WindVector PressureGradient(uint32_t cell, const WeatherFields& fields, const GridTables& tables)
 {
-    const float self = fields.pressure[cell];
-    float gx = 0.0f, gy = 0.0f;
-    for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
-    {
-        const uint32_t nb = tables.neighbours[cell * Dia::Geometry2D::kHexDirections + d];
-        if (nb == Dia::Geometry2D::kNoCell) continue;   // contributes nothing, still counted in the /6
-        const float diff = self - fields.pressure[nb];
-        gx += kDirectionVectors[d].x * diff;
-        gy += kDirectionVectors[d].y * diff;
-    }
-    WindVector g;
-    g.x = gx / 6.0f;
-    g.y = gy / 6.0f;
-    return g;
+    return FieldGradient(cell, fields.pressure, tables);
+}
+
+WindVector AnomalyGradient(uint32_t cell, const WeatherFields& fields, const GridTables& tables)
+{
+    return FieldGradient(cell, fields.pressureAnomaly, tables);
 }
 
 // Pass 0 Influence (weather-influence.md, Pass 0 evaluation). Skipped entirely on an empty snapshot (AC 24). Otherwise one
@@ -191,11 +205,24 @@ void RunPressurePass(PassContext& context, Dia::ParallelExecutor::IParallelExecu
     DIA_PROFILE_SCOPE("Weather.Pass2.Pressure", kWeatherCategory);
     TimedFor(context, PassId::Pressure, executor, [&context](uint32_t begin, uint32_t end)
     {
-        const float sensitivity = context.inputs->params.pressureSensitivity;
+        const CapturedInputs& in = *context.inputs;
+        const float sensitivity = in.params.pressureSensitivity;
+        const bool fronts = in.fronts.count > 0;
         WeatherFields& f = *context.fields;
+        const uint32_t width = context.terrain->width;
         for (uint32_t c = begin; c < end; ++c)
         {
-            f.pressure[c] = Clamp01(0.5f - (f.temperature[c] - 0.5f) * sensitivity + f.pressureAnomaly[c]);
+            float pressure = 0.5f - (f.temperature[c] - 0.5f) * sensitivity + f.pressureAnomaly[c];
+            if (fronts)
+            {
+                // Living Weather: the front rides the same effective latitude and prevailing direction as pass 3.
+                float effLat = context.terrain->latitude[c] - in.climate.windShift[c];
+                effLat = effLat < 0.0f ? 0.0f : (effLat > 1.0f ? 1.0f : effLat);
+                const float front = FrontValue(in.fronts, c % width, c / width, PrevailingDirection(effLat, in.westerlyBand), in.stepDay);
+                context.tables->front[c] = front;
+                pressure += front;
+            }
+            f.pressure[c] = Clamp01(pressure);
             // Hook A: a pressure hold wins over the recomputed value.
             if (const uint32_t w = Winner(context, ForcingKind::PressureHold, c))
                 f.pressure[c] = Clamp01(context.inputs->forcings[w - 1].value);
@@ -221,8 +248,23 @@ void RunWindPass(PassContext& context, Dia::ParallelExecutor::IParallelExecutor&
             const float prevailing = PrevailingDirection(effLat, in.westerlyBand);
 
             const WindVector g = PressureGradient(c, f, *context.tables);
-            const float vx = cosf(prevailing) * p.prevailingStrength + g.x * p.pressureStrength;
-            const float vy = -sinf(prevailing) * p.prevailingStrength + g.y * p.pressureStrength;
+            float vx = cosf(prevailing) * p.prevailingStrength + g.x * p.pressureStrength;
+            float vy = -sinf(prevailing) * p.prevailingStrength + g.y * p.pressureStrength;
+            // Living Weather: a storm's low pulls the wind in. Skipped at zero so the old output stays bit-identical.
+            if (p.windAnomalyPull != 0.0f)
+            {
+                const WindVector a = AnomalyGradient(c, f, *context.tables);
+                vx += a.x * p.windAnomalyPull;
+                vy += a.y * p.windAnomalyPull;
+                // A front is a travelling pressure wave: its gradient pulls the wind like a weak storm, which is what lets
+                // a front speed the wind up and slow it down (the plain pressure gradient is too small to move the speed).
+                if (in.fronts.count > 0)
+                {
+                    const WindVector fg = FieldGradient(c, context.tables->front, *context.tables);
+                    vx += fg.x * p.windAnomalyPull;
+                    vy += fg.y * p.windAnomalyPull;
+                }
+            }
             const float mag = sqrtf(vx * vx + vy * vy);
 
             float angle = prevailing;
@@ -290,6 +332,7 @@ void RunMoistureOutPass(PassContext& context, Dia::ParallelExecutor::IParallelEx
     TimedFor(context, PassId::MoistureOut, executor, [&context](uint32_t begin, uint32_t end)
     {
         const float rate = context.inputs->params.moistureTransportRate;
+        const float anomalyRate = context.inputs->params.anomalyTransportRate;   // storms move at their own pace
         const WeatherFields& f = *context.fields;
         GridTables& t = *context.tables;
         for (uint32_t c = begin; c < end; ++c)
@@ -297,7 +340,7 @@ void RunMoistureOutPass(PassContext& context, Dia::ParallelExecutor::IParallelEx
             // EC-16 (changed 2026-11-24, DECISION-141): a downwind-edge cell's outflow leaves the map (the cell loses it,
             // nothing is delivered), so the out share is the normal fraction here too.
             t.moistureOut[c] = f.moisture[c] * f.windSpeed[c] * rate;
-            t.anomalyOut[c] = f.pressureAnomaly[c] * f.windSpeed[c] * rate;
+            t.anomalyOut[c] = f.pressureAnomaly[c] * f.windSpeed[c] * anomalyRate;
         }
     });
 }
@@ -334,7 +377,8 @@ void RunMoistureGatherPass(PassContext& context, Dia::ParallelExecutor::IParalle
         for (uint32_t c = begin; c < end; ++c)
         {
             f.moisture[c] = f.moisture[c] - t.moistureOut[c] + GatherInflow(c, t, &t.moistureOut[0u], edge);
-            f.pressureAnomaly[c] = f.pressureAnomaly[c] - t.anomalyOut[c] + GatherInflow(c, t, &t.anomalyOut[0u], edge);
+            // GDD CHANGE-058: zero upwind inflow for the anomaly, so a low on the upwind edge is not re-fed.
+            f.pressureAnomaly[c] = f.pressureAnomaly[c] - t.anomalyOut[c] + GatherInflow(c, t, &t.anomalyOut[0u], false);
         }
     });
 }
@@ -455,12 +499,35 @@ void RunPrecipitationPass(PassContext& context, Dia::ParallelExecutor::IParallel
     {
         const WeatherParameters& p = context.inputs->params;
         WeatherFields& f = *context.fields;
+        const bool frontRain = context.inputs->fronts.count > 0 && p.frontsRainShare > 0.0f;
         for (uint32_t c = begin; c < end; ++c)
         {
-            if (f.moisture[c] > p.rainThreshold && f.temperature[c] < p.condensationTemp)
+            const bool gateOpen = f.moisture[c] > p.rainThreshold && f.temperature[c] < p.condensationTemp;
+            // GDD CHANGE-058 (s10): a low deeper than the storm threshold boosts the natural amount. User decision 2026-12-11:
+            // a deep low also opens a closed gate, forcing moisture x precip_rate x depth x gain out of the cell (zero at the
+            // threshold, so the rule is continuous). Either way the amount is capped at the cell's moisture.
+            // Living Weather: only a front's trough counts, as a share of its depth, added to the carried anomaly.
+            float effectiveAnomaly = f.pressureAnomaly[c];
+            if (frontRain)
             {
-                float amount = (f.moisture[c] - p.rainThreshold) * p.precipRate;   // CH-09: never negative
+                const float front = context.tables->front[c];
+                if (front < 0.0f) effectiveAnomaly += p.frontsRainShare * front;
+            }
+            const float depth = p.stormRainThreshold - effectiveAnomaly;
+            float amount = 0.0f;
+            if (gateOpen)
+            {
+                amount = (f.moisture[c] - p.rainThreshold) * p.precipRate;   // CH-09: never negative
                 if (!(amount > 0.0f)) amount = 0.0f;
+                if (depth > 0.0f) amount *= 1.0f + depth * p.stormRainGain;
+            }
+            else if (depth > 0.0f)
+            {
+                amount = f.moisture[c] * p.precipRate * depth * p.stormRainGain;
+            }
+            if (amount > f.moisture[c]) amount = f.moisture[c];
+            if (gateOpen || amount > 0.0f)
+            {
                 f.moisture[c] -= amount;
                 RouteCondensate(context, c, amount);
                 f.cloudCover[c] = f.moisture[c] * 0.8f;   // clouds dissipate as rain falls

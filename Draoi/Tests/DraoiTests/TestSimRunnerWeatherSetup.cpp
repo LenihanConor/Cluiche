@@ -336,3 +336,63 @@ TEST(SimRunnerWeatherSetup, FirstBadEntryWinsAndLaterOnesAreNotRead)
     EXPECT_NE(error.find("setup[0]"), std::string::npos) << error;
     EXPECT_EQ(error.find("nope"), std::string::npos) << error;
 }
+
+// ---- Storm influence step (the real storm path) -------------------------------------------------------------------------
+
+TEST(SimRunnerWeatherSetup, StormInfluenceFillsTheInfoWithAOneWeekImpulse)
+{
+    SetupList setup;
+    setup.Add(MakeStormInfluence(42, 1.0, 3, 2));
+    WeatherSetupPlan plan;
+    std::string error;
+    ASSERT_TRUE(Parse(setup, Config(10, 4), 100, plan, error)) << error;
+    EXPECT_TRUE(plan.info.hasStorm);
+    EXPECT_TRUE(plan.info.stormIsInfluence);
+    EXPECT_EQ(plan.info.stormSpawnCell, 42u);
+    EXPECT_FLOAT_EQ(plan.info.stormIntensity, 1.0f);   // the influence strength
+    EXPECT_EQ(plan.info.stormRadius, 3u);
+    EXPECT_EQ(plan.info.stormStartWeek, 2u);
+    EXPECT_EQ(plan.info.holdWeeks, 1u);
+    EXPECT_EQ(plan.info.stormReleaseWeek, 4u + (2u - 1u) + 1u);   // spin-up + (start - 1) + the one landing week
+}
+
+TEST(SimRunnerWeatherSetup, StormInfluenceRejectsBadCellStrengthRadiusAndWeek)
+{
+    WeatherSetupPlan plan;
+    std::string error;
+    {
+        SetupList s; s.Add(MakeStormInfluence(100, 1.0, 3));   // cell == cell count
+        EXPECT_FALSE(Parse(s, Config(), 100, plan, error));
+        EXPECT_NE(error.find("setup[0]"), std::string::npos) << error;
+        EXPECT_NE(error.find("out of range"), std::string::npos) << error;
+    }
+    for (double strength : { 0.0, -0.1, 1.5 })
+    {
+        SetupList s; s.Add(MakeStormInfluence(1, strength, 3));
+        EXPECT_FALSE(Parse(s, Config(), 100, plan, error)) << strength;
+        EXPECT_NE(error.find("strength"), std::string::npos) << error;
+    }
+    {
+        SetupList s; s.Add(MakeStormInfluence(1, 1.0, 70000));
+        EXPECT_FALSE(Parse(s, Config(), 100, plan, error));
+        EXPECT_NE(error.find("radius"), std::string::npos) << error;
+    }
+    for (uint32_t week : { 0u, 11u })
+    {
+        SetupList s; s.Add(MakeStormInfluence(1, 1.0, 3, week));
+        EXPECT_FALSE(Parse(s, Config(10, 4), 100, plan, error)) << week;
+        EXPECT_NE(error.find("week"), std::string::npos) << error;
+    }
+}
+
+TEST(SimRunnerWeatherSetup, OnlyOneStormPerRunWhicheverKind)
+{
+    WeatherSetupPlan plan;
+    std::string error;
+    SetupList a; a.Add(MakeStormInfluence(1, 1.0, 3)); a.Add(MakeStormForcing(2, 0.2, 3));
+    EXPECT_FALSE(Parse(a, Config(), 100, plan, error));
+    EXPECT_NE(error.find("given twice"), std::string::npos) << error;
+    SetupList b; b.Add(MakeStormForcing(2, 0.2, 3)); b.Add(MakeStormInfluence(1, 1.0, 3));
+    EXPECT_FALSE(Parse(b, Config(), 100, plan, error));
+    EXPECT_NE(error.find("given twice"), std::string::npos) << error;
+}

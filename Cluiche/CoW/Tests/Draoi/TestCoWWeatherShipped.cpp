@@ -223,3 +223,57 @@ TEST(CoWWeatherGolden, UpdateModeIsNotActiveDuringNormalRuns)
 {
     EXPECT_FALSE(Golden::UpdateRequested()) << "DIA_UPDATE_GOLDEN is set; unset it after re-baselining";
 }
+
+// Shipped weather packs (Living Weather row 8): each validates against the shipped sidecar, overrides only its own keys,
+// and the testbed's WeatherModule config names the Wild pack.
+namespace
+{
+    bool LoadPackedParams(const char* pack, WeatherParameters& plain, WeatherParameters& packed)
+    {
+        CoW::Weather::FileSidecarSource source{ (FindRepoRoot() / "Cluiche/Assets/CoW/Global/Weather/weather_parameters.schema.json").string() };
+        CoW::Weather::WeatherParameterStore store;
+        CoW::Weather::ParamError err;
+        if (!store.Load(source, T::ShippedBiomeRegistry(), err)) { ADD_FAILURE() << err.key << ": " << err.reason; return false; }
+        store.Snapshot(plain);
+        std::vector<std::string> warnings;
+        const Json::Value doc = Parse(ReadText(FindRepoRoot() / "Cluiche/Assets/CoW/Global/Weather/Packs" / (std::string(pack) + ".weather.json")));
+        if (!store.ApplyPack(doc, &warnings, err)) { ADD_FAILURE() << pack << ": " << err.key << ": " << err.reason; return false; }
+        // A hand-authored pack carries no schema hash, so the lenient "basedOn" staleness warning is expected; anything else is a bug.
+        for (const std::string& w : warnings) { EXPECT_NE(std::string::npos, w.find("basedOn")) << pack << " pack warning: " << w; }
+        store.Snapshot(packed);
+        return true;
+    }
+}
+
+TEST(CoWWeatherPacks, WildPackAppliesCleanlyAndOverridesOnlyItsKeys)
+{
+    WeatherParameters plain, wild;
+    ASSERT_TRUE(LoadPackedParams("wild", plain, wild));
+    EXPECT_FLOAT_EQ(wild.stormRateStormy, 1.0f);   // row 10: 1.2 saturated the cap of 6 active, flattening the seasons
+    EXPECT_FLOAT_EQ(wild.stormRateCalm, 0.05f);
+    EXPECT_EQ(wild.stormMaxActive, 6);
+    EXPECT_FLOAT_EQ(wild.frontsAmplitude, 0.15f);
+    EXPECT_EQ(wild.stormRadius, plain.stormRadius);
+    EXPECT_EQ(wild.stormPeakDay, plain.stormPeakDay);
+    EXPECT_FLOAT_EQ(wild.windAnomalyPull, plain.windAnomalyPull);
+    EXPECT_FLOAT_EQ(wild.frontsRainShare, plain.frontsRainShare);
+}
+
+TEST(CoWWeatherPacks, CalmPackAppliesCleanlyAndIsQuieterThanTheDefaults)
+{
+    WeatherParameters plain, calm;
+    ASSERT_TRUE(LoadPackedParams("calm", plain, calm));
+    EXPECT_FLOAT_EQ(calm.stormRateStormy, 0.15f);
+    EXPECT_EQ(calm.stormMaxActive, 1);
+    EXPECT_LT(calm.stormRateStormy, plain.stormRateStormy);
+    EXPECT_LT(calm.frontsAmplitude, plain.frontsAmplitude);
+}
+
+TEST(CoWWeatherPacks, TheWeatherTestbedConfigNamesTheWildPackAndTheCatalogueRegistersBoth)
+{
+    const std::string app = ReadText(FindRepoRoot() / "Cluiche/Assets/CoW/Stages/WeatherTestbed/misc/ApplicationFlow/weather_testbed.diaapp");
+    EXPECT_NE(std::string::npos, app.find("\"packs\": [\"json.weather_pack_wild\"]"));
+    const std::string cat = ReadText(FindRepoRoot() / "Cluiche/Assets/CoW/assets.catalogue.json");
+    EXPECT_NE(std::string::npos, cat.find("\"json.weather_pack_wild\""));
+    EXPECT_NE(std::string::npos, cat.find("\"json.weather_pack_calm\""));
+}

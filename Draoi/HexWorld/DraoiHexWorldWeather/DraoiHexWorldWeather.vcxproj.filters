@@ -158,6 +158,10 @@
       <Filter>Testing</Filter>
     </ClInclude>
     <ClInclude Include="InfluenceBookPreviewSource.h" />
+    <ClInclude Include="WeatherHash.h" />
+    <ClInclude Include="SeasonBlend.h" />
+    <ClInclude Include="StormGenesis.h" />
+    <ClInclude Include="FrontTerm.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
@@ -232,6 +236,8 @@
     <ClCompile Include="SmoothedWeather.cpp" />
     <ClCompile Include="InfluencePreview.cpp" />
     <ClCompile Include="InfluenceBookPreviewSource.cpp" />
+    <ClCompile Include="StormGenesis.cpp" />
+    <ClCompile Include="FrontTerm.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldweather.architecture.module.md">

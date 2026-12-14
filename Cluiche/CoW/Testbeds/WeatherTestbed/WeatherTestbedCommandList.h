@@ -44,6 +44,8 @@ public:
     // The shared world view's status (plan row 39); the status reply carries it under "view". Unset: no "view" key.
     using ViewSource = std::function<Json::Value()>;
     void SetViewSource(ViewSource source) { mView = std::move(source); }
+    // The scenario host's status (rows 16 and 18); the status reply carries it under "scenarios". Unset or empty: no key.
+    void SetScenarioSource(ViewSource source) { mScenarios = std::move(source); }
 
     // Extension point: an extra entry registered (and rolled back) with the list. Takes effect on the next Register; the
     // entry's help strings and params must outlive the list. Refused (false) past SimCommandSet::kMaxEntries in total.
@@ -63,6 +65,7 @@ private:
     WeatherTestbedModule& mModule;
     ClockSource mClock;
     ViewSource mView;
+    ViewSource mScenarios;
     std::vector<Debug::SimCommandEntry> mExtra;
     Debug::SimCommandSet mSet;
 };

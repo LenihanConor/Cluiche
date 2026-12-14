@@ -194,5 +194,23 @@
     <ClCompile Include="TestSimRunnerBakePrechecks.cpp" />
     <ClCompile Include="TestSimRunnerBakeWindPrechecks.cpp" />
     <ClCompile Include="TestSimRunnerBakeRecipe.cpp" />
+    <ClCompile Include="Weather\TestWeatherHash.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherSeasonCurve.cpp">
+      <Filter>Weather\TestWeatherInfluenceHandoff</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherStormWind.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherStormGenesis.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherGenesisStep.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherFronts.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

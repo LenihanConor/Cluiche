@@ -1,0 +1,19 @@
+{
+  "format": "cow.scenario",
+  "version": 1,
+  "id": "weather_testbed_t5_spring_flood",
+  "world": "coast_range",
+  "setup": [],
+  "watch": "Snow builds through winter and melts in spring, sending a pulse of water to the ground. Run a full year and a bit to see it.",
+  "checks": [
+    "weather_testbed.t5.flood_follows_melt",
+    "weather_testbed.t5.gw_peak_week",
+    "weather_testbed.t5.snow_builds_winter",
+    "weather_testbed.t5.snow_falls_spring"
+  ],
+  "walkthrough": [
+    { "overlays": ["snow_pack"], "text": "Snow accumulates in winter on the high ground." },
+    { "overlays": ["temperature"], "text": "As spring warms past the thaw point the snow starts to go." },
+    { "overlays": ["water_to_ground"], "text": "The melt shows up as a pulse of water reaching the ground, peaking just after the thaw." }
+  ]
+}

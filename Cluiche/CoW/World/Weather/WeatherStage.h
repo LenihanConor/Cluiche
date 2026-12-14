@@ -129,6 +129,11 @@ public:
     void CaptureSim(Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherLatch& latch) override;
     void CommitSim(Draoi::HexWorld::Weather::WeatherSimulation& sim, uint32_t stepDay) override;
 
+    // Living Weather (row 6): at Capture, before the working sim captures, the sim starts its own storms through the book (source
+    // `weather`, stamped with the capture day) and, when any started, re-latches the book. Not run for the spin-up job, so a
+    // loaded world starts calm. A step re-captured for the same day (after a discard, or after a reload) adds nothing twice.
+    void AddGenesisStorms(const Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherLatch& latch);
+
     void OnStopExtra() override { side.Reset(); }
 
     // Bumped (SimPU) whenever the committed fields change: a commit, a restore, an applied preset. The cell layers use it
@@ -289,6 +294,8 @@ private:
     std::shared_ptr<const SpinUpInput> Find(uint32_t revision) const;
 
     void BuildBaseline(const Draoi::HexWorld::Weather::WeatherSimulation& sim, WeatherLatch& latch);
+    bool FillSeasonBaseline(const Draoi::HexWorld::Weather::WeatherSimulation& sim, Draoi::HexWorld::Weather::Season season,
+                            Dia::Core::Containers::DynamicArray<float>& out);
 
     const Draoi::HexWorld::Weather::WeatherSimulation* mClimateBoundSim = nullptr;   // identity only, never dereferenced
     uint32_t mClimateBoundRevision = 0;
@@ -298,6 +305,7 @@ private:
 
     std::vector<bool> mClampLogged;        // [biome * 4 + season], sized by registry Count()
     bool mFallbackLogged = false;
+    bool mGenesisRejectLogged = false;
     bool mProviderLogged = false;
     bool mBaselineDegraded = false;
 

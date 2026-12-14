@@ -296,8 +296,9 @@ namespace
         Dia::ParallelExecutor::SerialExecutor serial;
         uint32_t                        n;
 
-        Rig(uint32_t w, uint32_t h) : coast(WT::MakeCoastRange(w, h)), params(WT::MakeTestParams()), topo(int(w), int(h)), n(w * h)
+        Rig(uint32_t w, uint32_t h, SeasonCurve curve = SeasonCurve::Step) : coast(WT::MakeCoastRange(w, h)), params(WT::MakeTestParams()), topo(int(w), int(h)), n(w * h)
         {
+            params.seasonCurve = curve;   // step keeps the golden and the executor test on the pre-Living-Weather curve; the GDD ratio scenarios pass Smooth (the shipped default)
             EXPECT_TRUE(sim.Initialise(coast.terrain, params, WT::TestRegistry()));
         }
 
@@ -358,7 +359,7 @@ namespace
 
 TEST(WeatherRegression, CoastalRainExceedsInlandByOnePointFive)
 {
-    Rig r(66, 42);
+    Rig r(66, 42, SeasonCurve::Smooth);
     double coastal = 0.0, inland = 0.0;
     for (uint32_t w = 0; w < 52; ++w)
     {
@@ -377,9 +378,11 @@ TEST(WeatherRegression, CoastalRainExceedsInlandByOnePointFive)
 
 TEST(WeatherRegression, RainShadowWindwardExceedsLeewardByTwo)
 {
-    Rig r(40, 24);
+    Rig r(40, 24, SeasonCurve::Smooth);
     Season season;
     ASSERT_TRUE(r.Apply("rain_shadow", season));
+    // The preset seeds the season's stepped table state; on the smooth curve the blend needs the previous season's weeks first so the measured window is not a spin-up transient.
+    for (uint32_t w = 0; w < 13; ++w) { r.Step(season, FirstWeekOf(season) - 13u + w); }
     double windward = 0.0, leeward = 0.0;
     for (uint32_t w = 0; w < 13; ++w)
     {
@@ -401,7 +404,7 @@ TEST(WeatherRegression, RainShadowWindwardExceedsLeewardByTwo)
 // correct rain shadow. The test also asserts the shadow itself: windward mean snow exceeds leeward mean snow.
 TEST(WeatherRegression, WinterSnowCoversMostHighCells)
 {
-    Rig r(40, 24);
+    Rig r(40, 24, SeasonCurve::Smooth);
     Season season;
     ASSERT_TRUE(r.Apply("winter_snow", season));
     ASSERT_EQ(Season::Winter, season);
@@ -429,12 +432,13 @@ TEST(WeatherRegression, WinterSnowCoversMostHighCells)
     EXPECT_GT(windSum / windN, leeSum / leeN) << "windward snow should exceed leeward (rain shadow)";
 }
 
-// Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision): snow below the mountain line (elevation < 0.6) is
-// gone within 10 weeks of Spring; alpine snow persists through Spring and is gone by week 20 after Winter. Needs the
-// rebalanced defaults (snow.melt_threshold 0.15, snow.melt_rate 3.0; see the spec Tuning log).
-TEST(WeatherRegression, SpringMeltClearsLowSnowByWeekTenAndAlpineByWeekTwenty)
+// Spring melt, redefined 2026-11-24 (deviation D-6.5, user decision) and re-expressed 2026-12-11 for the smooth curve: snow
+// below the mountain line (elevation < 0.6) is gone (< 0.10 of its winter total) by week 13 and before alpine snow clears;
+// alpine snow still holds more than half at week 13 and is below 0.10 by week 20. Needs the rebalanced defaults
+// (snow.melt_threshold 0.15, snow.melt_rate 3.0; see the spec Tuning log).
+TEST(WeatherRegression, SpringMeltClearsLowSnowBeforeAlpineAndAlpineByWeekTwenty)
 {
-    Rig r(40, 24);
+    Rig r(40, 24, SeasonCurve::Smooth);
     Season season;
     ASSERT_TRUE(r.Apply("winter_snow", season));
     for (uint32_t w = 0; w < 13; ++w) { r.Step(Season::Winter, FirstWeekOf(Season::Winter) + w); }
@@ -453,21 +457,29 @@ TEST(WeatherRegression, SpringMeltClearsLowSnowByWeekTenAndAlpineByWeekTwenty)
     ASSERT_GT(lowBefore, 1.0) << "no snow below the mountain line to melt";
     ASSERT_GT(alpineBefore, 1.0) << "no alpine snow accumulated in Winter";
 
-    double lowAt10 = 0.0, alpineAt13 = 0.0, alpineAt20 = 0.0;
+    // Bars re-expressed as ordering and dates for the smooth seasonal curve (user decision 2026-12-11).
+    constexpr uint32_t kNever = 99u;
+    uint32_t lowClearWeek = kNever, alpineClearWeek = kNever;
+    double alpineAt13 = 0.0, alpineAt20 = 0.0;
     for (uint32_t w = 0; w < 20; ++w)
     {
         const Season s = w < 13 ? Season::Spring : Season::Summer;
         r.Step(s, FirstWeekOf(s) + (w % 13));
-        if (w == 9)  { lowAt10 = snowOn(false) / lowBefore; }
-        if (w == 12) { alpineAt13 = snowOn(true) / alpineBefore; }
-        if (w == 19) { alpineAt20 = snowOn(true) / alpineBefore; }
+        const double low = snowOn(false) / lowBefore, alpine = snowOn(true) / alpineBefore;
+        if (lowClearWeek == kNever && low < 0.10) { lowClearWeek = w + 1; }
+        if (alpineClearWeek == kNever && alpine < 0.10) { alpineClearWeek = w + 1; }
+        if (w == 12) { alpineAt13 = alpine; }
+        if (w == 19) { alpineAt20 = alpine; }
     }
-    ReportMargin("spring_melt low snow remaining at week 10", lowAt10, 0.10, false);
-    ReportMargin("spring_melt alpine snow retained at week 13", alpineAt13, 0.70, true);
-    ReportMargin("spring_melt alpine snow remaining at week 20", alpineAt20, 0.15, false);
-    EXPECT_LT(lowAt10, 0.10);
-    EXPECT_GT(alpineAt13, 0.70);
-    EXPECT_LT(alpineAt20, 0.15);
+    std::printf("[WeatherRegression] spring_melt: low clears week %u, alpine clears week %u, alpine at 13 %.4f, at 20 %.4f\n",
+                lowClearWeek, alpineClearWeek, alpineAt13, alpineAt20);
+    ReportMargin("spring_melt low snow clear week (below 0.10)", double(lowClearWeek), 13.0, false);
+    ReportMargin("spring_melt alpine snow retained at week 13", alpineAt13, 0.5, true);
+    ReportMargin("spring_melt alpine snow remaining at week 20", alpineAt20, 0.10, false);
+    EXPECT_LE(lowClearWeek, 13u) << "low snow should be below 0.10 by week 13";
+    EXPECT_LT(lowClearWeek, alpineClearWeek) << "low snow should clear before alpine snow does";
+    EXPECT_GT(alpineAt13, 0.5);
+    EXPECT_LT(alpineAt20, 0.10);
 }
 
 TEST(WeatherRegression, AllPresetsRunThirteenWeeksHealthyAndExecutorIndependent)

@@ -10,6 +10,8 @@
 
 #include <DiaParallelExecutor/IParallelExecutor.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
+#include <DraoiHexWorldWeather/InfluenceKindCatalogue.h>
+#include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <DraoiHexWorldWeather/WeatherParameters.h>
 #include <DraoiHexWorldWeather/WeatherPreset.h>
 #include <DraoiHexWorldWeather/WeatherRunner.h>
@@ -52,6 +54,11 @@ namespace Draoi::HexWorld::SimRunner::Weather
         // a successful Start. Shared with the trace, so it outlives later runs of this adapter.
         std::shared_ptr<const void> RunData() const override;
 
+        // The influence kind catalogue a weather.storm_influence step draws its "storm" row from (the shipped
+        // influence_kinds.json in game use). Not owned; must outlive the runs that use it. A run with a storm influence
+        // step and no catalogue fails Start.
+        void SetInfluenceCatalogue(const ::Draoi::HexWorld::Weather::InfluenceKindCatalogue* catalogue) { mCatalogue = catalogue; }
+
         // Observations of the current (or last started) run; valid after a successful Start.
         bool                     IsReady() const { return mReady; }
         const WeatherSetupInfo&  SetupInfo() const { return mPlan.info; }
@@ -80,6 +87,10 @@ namespace Draoi::HexWorld::SimRunner::Weather
         ExecutorKind     mExecutor = ExecutorKind::Capped;
         bool             mReady = false;
         bool             mStormPending = false;
+        bool             mGenesisRejectLogged = false;
         uint32_t         mStepsDone = 0;
+        const ::Draoi::HexWorld::Weather::InfluenceKindCatalogue* mCatalogue = nullptr;
+        ::Draoi::HexWorld::Weather::InfluenceBook      mInfluences;   // the run's influences (a storm influence step lands here)
+        ::Draoi::HexWorld::Weather::InfluenceSnapshot  mSnapshot;
     };
 }

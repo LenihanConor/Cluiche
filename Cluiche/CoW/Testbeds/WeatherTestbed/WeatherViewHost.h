@@ -28,6 +28,7 @@
 
 #include <World/Weather/Debug/WeatherFieldOffer.h>
 #include <World/Weather/Debug/WeatherWindHexOverlay.h>
+#include <Testbeds/WeatherTestbed/WeatherStormMarkerOverlay.h>
 
 #include <functional>
 #include <memory>
@@ -118,6 +119,7 @@ private:
     DebugLayerImpl                       mDebugLayer{ *this };
 
     std::unique_ptr<CoW::WeatherDebug::WeatherWindHexOverlay> mWindOverlay;   // before mView: destroyed after it
+    std::unique_ptr<CoW::WeatherTestbed::WeatherStormMarkerOverlay> mStormOverlay;   // same rule
     bool     mOverlayAdded = false;
     bool     mDetailAdded = false;
     bool     mObservationWired = false;

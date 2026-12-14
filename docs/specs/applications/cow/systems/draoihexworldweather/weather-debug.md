@@ -307,3 +307,24 @@ Applies the World-Sim Kit's "Draoi layer amendment" (@docs/specs/applications/co
 - **Schema, labels, hotkeys:** `weather_schema.json` stays content under `Assets/CoW/Global/Weather/`.
 - **Files Touched:** header paths in includes change; no new Draoi files from this feature. The three helpers Feature 2 exports for the commands are exported from the Draoi package.
 - **Open question:** none new.
+## Card redesign amendment (2026-12-11, user-approved mockup)
+
+**Mockup:** [mockups/weather-card-v1.html](mockups/weather-card-v1.html). **Signed off by the user 2026-12-11** ("perfect, love the mock"): do not re-ask. It supersedes the card layout in "Debug domain and card" (the flat `stats` object and its 17 keys).
+
+Decisions (user, 2026-12-11; defaults taken from the mockup's open questions):
+
+1. **Generic renderer fix (option A).** The in-game panel's flat `stats` renderer is fixed for every card: one label/value row per key with readable spacing (no flex `gap`; the in-game browser drops it), keys turned into words (`cellCount` becomes "Cell count"), better contrast. Cards that send only `stats` keep working.
+2. **Ordered `sections` contract.** A card may send `headline` (string, shown in the card header instead of the first stats key), `status` (chips `[{tone: ok|info|warn|bad, text, title?}]`, plus an optional `banner {tone, text, why}`), and `sections` (an array, so order survives jsoncpp's key sorting): `[{title, aside?, rows: [{label, value, unit?, bar?: {value, min, max, limit?, tone?}, delta?: {text, dir: up|down|none}, tone?, command?: {domain, name, args}}] | table: {cols, rows} | empty?: text | spark?: [numbers]}]`, plus `footer: [{label, value, tone?}]`. When `sections` is present the panel renders it and skips `stats`. `stats` is still sent for E2E and scripts.
+3. **Weather content** per the mockup: header headline (season, week, then the most interesting fact: storm count, failing cause, late step or raining share); status chips (running, plus the table baseline as **info**, not degraded; only Failing is a red banner with cause); year strip (week of year in four seasons); **Now** (raining cells / total, mean moisture, snow pack, each with a bar and change since last committed week; deepest low with its cell and current rain boost from the G2 rule); **Storms & influences** (active influences: id, kind, source, strength, life bar, weeks left; empty text names the add command); **Step** (CPU ms against a budget bar, a sparkline of the last 16 steps, "lands on time / N days late" from slack); wind arrows toggle; dim footer (world bundle, params source, layer count, command count).
+4. **Step budget** is the sidecar parameter `debug.step_budget_ms` (default 25, amber past half). No literal.
+5. **Deepest low is clickable:** it posts the shared view's existing select-cell command for that cell.
+6. **Removed:** duplicate rows (season/seasonName, slackDays/slackText, degraded/degradedReason, overlayEnabled), the one-line description, and `layersRegistered` (stale since the shared view; replaced by a layer count).
+
+### Built contract refinements (rows 40-41, 2026-12-11)
+
+The built JSON differs from decisions 2 and 5 in these small ways:
+
+- `year` is a top-level object `{season, weekInSeason, weeksPerSeason, seasons[4]}` (the strip), not a section. The headline week is the same week-in-season number the strip shows.
+- `status` is `{chips[], banner?}`. A section row carries `note` (text after the bar) and, for the step row, its own `spark`; a table cell may be `{bar}` (the influence life column).
+- No wind hotkey label: there is no W hotkey, so the overlay row has none.
+- **Decision 5 not met: the deepest-low row is not clickable.** No panel-routable single-cell select exists (`cells.select.cell` is sim-hosted only; the CoW viewer section handles `look` only; `selectCell` belongs to the WorldGen domain). Fix when wanted: add `select {x,y}` to the CoW ViewerSection (`IWorldGenView::SelectCell` already supports it), then give the row a `command`. The panel already renders a row `command` as a click target.

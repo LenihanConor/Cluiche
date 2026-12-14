@@ -379,3 +379,64 @@ TEST(SimQueryHost, ResyncRequestDoesNotDisturbOrdinaryRequestsAroundIt)
 	EXPECT_EQ(f.sink.replies[0].requestId, 1u);
 	EXPECT_EQ(f.sink.replies[1].requestId, 2u);
 }
+
+TEST(SimQueryHostExecute, RunsTheHandlerInProcessAndReturnsItsResult)
+{
+	Fixture f;
+	f.host.RegisterCommand("c", Dia::DebugServer::SimHelpInfo{"test help"}, [](const Json::Value& a) {
+		Json::Value v;
+		v["echo"] = a["n"].asInt() + 1;
+		return v;
+	});
+	Json::Value args;
+	args["n"] = 4;
+	Json::Value result;
+	EXPECT_EQ(f.host.Execute("c", args, result), SimReplyStatus::Ok);
+	EXPECT_EQ(result["echo"].asInt(), 5);
+}
+
+TEST(SimQueryHostExecute, WorksForQueriesAndCommandsAlike)
+{
+	Fixture f;
+	f.host.RegisterQuery("q", Dia::DebugServer::SimHelpInfo{"test help"}, OkHandler);
+	f.host.RegisterCommand("c", Dia::DebugServer::SimHelpInfo{"test help"}, OkHandler);
+	Json::Value result;
+	EXPECT_EQ(f.host.Execute("q", Json::Value(Json::objectValue), result), SimReplyStatus::Ok);
+	EXPECT_EQ(f.host.Execute("c", Json::Value(Json::objectValue), result), SimReplyStatus::Ok);
+}
+
+TEST(SimQueryHostExecute, UnknownNameReturnsUnknownNameAndLeavesTheResultUntouched)
+{
+	Fixture f;
+	Json::Value result;
+	result["keep"] = 7;
+	EXPECT_EQ(f.host.Execute("nope", Json::Value(Json::objectValue), result), SimReplyStatus::UnknownName);
+	EXPECT_EQ(result["keep"].asInt(), 7);
+}
+
+TEST(SimQueryHostExecute, ThrowingHandlerReturnsHandlerFailed)
+{
+	Fixture f;
+	f.host.RegisterCommand("c", Dia::DebugServer::SimHelpInfo{"test help"}, [](const Json::Value&) -> Json::Value { throw 1; });
+	Json::Value result;
+	EXPECT_EQ(f.host.Execute("c", Json::Value(Json::objectValue), result), SimReplyStatus::HandlerFailed);
+}
+
+TEST(SimQueryHostExecute, NonObjectResultReturnsHandlerFailed)
+{
+	Fixture f;
+	f.host.RegisterCommand("c", Dia::DebugServer::SimHelpInfo{"test help"}, [](const Json::Value&) { return Json::Value(3); });
+	Json::Value result;
+	EXPECT_EQ(f.host.Execute("c", Json::Value(Json::objectValue), result), SimReplyStatus::HandlerFailed);
+}
+
+TEST(SimQueryHostExecute, DoesNotTouchTheRequestOrReplyStreams)
+{
+	Fixture f;
+	f.host.RegisterCommand("c", Dia::DebugServer::SimHelpInfo{"test help"}, OkHandler);
+	f.source.Push(1, "c", SimKind::Command, "{}");
+	Json::Value result;
+	EXPECT_EQ(f.host.Execute("c", Json::Value(Json::objectValue), result), SimReplyStatus::Ok);
+	EXPECT_EQ(f.source.queue.size(), 1u);   // the pending request is not drained
+	EXPECT_TRUE(f.sink.replies.empty());    // and no reply is posted
+}

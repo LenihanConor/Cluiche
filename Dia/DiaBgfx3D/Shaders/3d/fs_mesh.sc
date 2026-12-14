@@ -17,7 +17,13 @@ SAMPLER2D(s_orm,       3);
 float sampleShadow(vec4 shadowCoord)
 {
     vec3 projCoords = shadowCoord.xyz / shadowCoord.w;
+    // The light matrix is remapped on the CPU so clip depth is already 0..1 on every backend except OpenGL.
+    // OpenGL keeps -1..1 depth and a bottom-left texture origin; the others use a top-left origin.
+#if BGFX_SHADER_LANGUAGE_GLSL
     projCoords = projCoords * 0.5 + 0.5;
+#else
+    projCoords.xy = vec2(projCoords.x * 0.5 + 0.5, 0.5 - projCoords.y * 0.5);
+#endif
 
     if (projCoords.x < 0.0 || projCoords.x > 1.0 ||
         projCoords.y < 0.0 || projCoords.y > 1.0 ||

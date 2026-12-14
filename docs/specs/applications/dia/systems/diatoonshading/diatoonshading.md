@@ -56,11 +56,11 @@ Each technique has a C++ parameter struct (for example `Dia::ToonShading::InkPar
 
 | # | Feature | Summary | Spec | Status |
 |---|---|---|---|---|
-| 1 | Shader Library Foundation | Shader root and cook config, noise and colour includes, parameter-block convention with schema sidecars, synthetic-input golden-capture harness | [shader-library-foundation.md](shader-library-foundation.md) | Approved |
-| 2 | Ink and Lines | Constant-width iso-line ink, margin-edge ink, weight and noise width, form lines, contours, line boil | [ink-and-lines.md](ink-and-lines.md) | Approved |
-| 3 | Light and Hatch | Toon ramp lighting, slope blend, coverage-driven hatching with zoom-aware spacing and cross-hatch | [light-and-hatch.md](light-and-hatch.md) | Approved |
-| 4 | Colour and Surface | Palette slots by noise bands, procedural marks, masked overlay, band saturation grade, weighted grade cross-fade, paper grain | [colour-and-surface.md](colour-and-surface.md) | Approved |
-| 5 | ToonShading E2E Showcase | A `ToonShading` CluicheTest stage plus E2E scenario that combines every technique (foundation noise and colour, ink, toon ramp and hatch, palette, grade and grain) on one animated height field, live-tweakable, captured and compared with a golden. Added 2026-12-09 (user), moved from Feature 1 task 6 | [toonshading-e2e-showcase.md](toonshading-e2e-showcase.md) | Approved |
+| 1 | Shader Library Foundation | Shader root and cook config, noise and colour includes, parameter-block convention with schema sidecars, synthetic-input golden-capture harness | [shader-library-foundation.md](shader-library-foundation.md) | Done |
+| 2 | Ink and Lines | Constant-width iso-line ink, margin-edge ink, weight and noise width, form lines, contours, line boil | [ink-and-lines.md](ink-and-lines.md) | Done |
+| 3 | Light and Hatch | Toon ramp lighting, slope blend, coverage-driven hatching with zoom-aware spacing and cross-hatch | [light-and-hatch.md](light-and-hatch.md) | Done |
+| 4 | Colour and Surface | Palette slots by noise bands, procedural marks, masked overlay, band saturation grade, weighted grade cross-fade, paper grain | [colour-and-surface.md](colour-and-surface.md) | Done |
+| 5 | ToonShading E2E Showcase | A `ToonShading` CluicheTest stage plus E2E scenario that combines every technique (foundation noise and colour, ink, toon ramp and hatch, palette, grade and grain) on one animated height field, live-tweakable, captured and compared with a golden. Added 2026-12-09 (user), moved from Feature 1 task 6 | [toonshading-e2e-showcase.md](toonshading-e2e-showcase.md) | Done |
 | — | Sprite and mesh ink | Alpha-edge ink for sprites; outline ink for meshes | not specced | Spec once CoW decides how dragons are drawn (ODQ 1) |
 
 Build order: 1, then 2, 3 and 4 in any order, then 5 last. The DraoiHexWorldRender3D Hex Terrain Material needs all four.
@@ -102,4 +102,4 @@ Build order: 1, then 2, 3 and 4 in any order, then 5 last. The DraoiHexWorldRend
 
 ## Status
 
-`Approved` (2026-11-23, user). Created by the layer split. **AD-001 signed off 2026-11-23 (user):** new module `Dia/DiaToonShading` and the shader root `Dia/DiaToonShading/Shaders` in `pipeline.toml`. **Features 1–4 Approved 2026-11-24 (user, after spec review).** AD-001 for the DiaCLI cook include-path change and the `Testing/Shaders` root signed off 2026-11-24, so F1 tasks 1 to 3 and 5 are ready to build; golden harness (F1 task 4) is blocked on DiaBgfx3D Feature A.
+`Done` (2026-12-11). Approved 2026-11-23 (user) by the layer split; AD-001 signed off 2026-11-23/24 (module, shader root, cook include-path change, `Testing/Shaders` root). Features 1-5 built and Done, plus the post-Done Shadow Tint, Warped Noise and Palette by Value feature ([shadow-warp-value-palette.md](shadow-warp-value-palette.md)). Remaining: sprite and mesh ink, not specced.

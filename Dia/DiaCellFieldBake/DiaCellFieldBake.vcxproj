@@ -30,6 +30,7 @@
     <ClInclude Include="CellFieldTiles.h" />
     <ClInclude Include="Testing\ThreadedTestExecutor.h" />
     <ClInclude Include="BakeWorld.h" />
+    <ClInclude Include="DiaCellFieldBake\ResolutionPolicy.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
@@ -40,6 +41,7 @@
     <ClCompile Include="CellFieldBakeRegistry.cpp" />
     <ClCompile Include="CellFieldTiles.cpp" />
     <ClCompile Include="BakeWorld.cpp" />
+    <ClCompile Include="DiaCellFieldBake\ResolutionPolicy.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

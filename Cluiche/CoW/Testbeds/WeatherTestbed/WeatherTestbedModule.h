@@ -31,6 +31,8 @@
 #include <Testbeds/WeatherTestbed/WeatherTestbedBundleStatus.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedSelectors.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedCommandList.h>
+#include <Testbeds/WeatherTestbed/WeatherScenarioHost.h>
+#include <Game/GameSpeed/GameSpeedControllerModule.h>
 #include <Modules/SimQueryHostModule.h>
 #include <DiaObservation/Metric/Gauge.h>
 
@@ -147,6 +149,12 @@ public:
     // is also in the `cow.weathertestbed.status` reply under "view".
     Json::Value ViewStatus() const;
 
+    // ---- Guided scenarios (scenarios-and-walkthrough plan rows 16, 18, 19). SimPU only. ----
+    // The scenario host starts with the real sim query host (the production path; a test that injects its own command host
+    // does not get one): it validates against that host's real export, registers cow.scenario.*, and runs setup lines through
+    // SimQueryHost::Execute. The status reply carries its status under "scenarios" (absent until it starts).
+    WeatherScenarioHost* ScenarioHost() { return mScenarioHost.get(); }
+
 protected:
     void OnConfigure(const char* configJson) override;
     void OnStageLaunch(const char* overridesJson) override;
@@ -163,6 +171,8 @@ private:
     void FallBackFromHint();
     void TryWireWeatherDebug();
     void TryRegisterCommands();
+    void StartScenarios(Cluiche::AppFlow::SimQueryHostModule& queryHost, Debug::ISimCommandHost& host);
+    void StopScenarios();
 #ifdef DIA_DEBUG
     void TryBuildView();
     void TeardownView();
@@ -226,6 +236,13 @@ private:
     std::function<WeatherTestbedHealthInput()> mWeatherHealth;
     Dia::Observation::Metric::Gauge* mWorldReadyGauge = nullptr;
     uint64_t mLastLoggedWeek = static_cast<uint64_t>(-1);  // Plan row 24 (AC 26): track week for logging step ms
+
+    // Guided scenarios. Declared last: the host is destroyed first, so it unregisters while the command host above still lives.
+    Dia::ApplicationFlow::ModuleRef<GameSpeedControllerModule> mGameSpeedRef{this};
+    std::unique_ptr<Scenarios::IWorldSource> mScenarioWorld;
+    std::unique_ptr<Scenarios::IClockControl> mScenarioClock;
+    std::unique_ptr<Scenarios::IViewControl> mScenarioView;
+    std::unique_ptr<WeatherScenarioHost> mScenarioHost;
 };
 
 } // namespace CoW

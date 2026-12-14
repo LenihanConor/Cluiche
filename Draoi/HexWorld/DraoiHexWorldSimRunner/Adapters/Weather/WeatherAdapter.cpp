@@ -3,6 +3,7 @@
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherWorldView.h>
 
 #include <DiaObservation/Log/DiaLog.h>
+#include <DraoiHexWorldWeather/StormGenesis.h>
 #include <DraoiHexWorldWeather/WeatherPresetApply.h>
 
 #include <cstdio>
@@ -149,9 +150,20 @@ namespace Draoi::HexWorld::SimRunner::Weather
             }
         }
 
+        mInfluences.Clear();
+        if (plan.info.stormIsInfluence)
+        {
+            if (mCatalogue == nullptr || mCatalogue->Find(Dia::Core::StringCRC("storm")) == nullptr)
+            {
+                err.message.SetText("weather: a storm influence step needs an influence catalogue with a 'storm' kind (SetInfluenceCatalogue)");
+                DIA_LOG_WARNING("SimRunner", "WeatherAdapter: a storm influence step has no influence catalogue with a 'storm' kind");
+                return false;
+            }
+        }
         mPlan = plan;
         mTerrain = terrain;
         mStormPending = plan.info.hasStorm;
+        mGenesisRejectLogged = false;
         mReady = true;
         return true;
     }
@@ -165,7 +177,30 @@ namespace Draoi::HexWorld::SimRunner::Weather
             return false;
         }
         const uint32_t week = mStepsDone + 1;
-        if (mStormPending && week == mPlan.info.stormStartWeek)
+        if (mStormPending && week == mPlan.info.stormStartWeek && mPlan.info.stormIsInfluence)
+        {
+            HW::InfluenceDesc desc;
+            desc.kind = Dia::Core::StringCRC("storm");
+            desc.source.system = Dia::Core::StringCRC("weather_adapter");
+            desc.region.isCircle = true;
+            desc.region.centre = mPlan.info.stormSpawnCell;
+            desc.region.radius = static_cast<uint16_t>(mPlan.info.stormRadius);
+            desc.strength = mPlan.info.stormIntensity;
+            desc.lifetimeWeeks = 1;
+            const uint32_t cellCount = mTerrain != nullptr ? mTerrain->width * mTerrain->height : 0u;
+            const HW::InfluenceResult added = mInfluences.Add(desc, mStepsDone * 7u, HW::RulesFrom(mRunParams), *mCatalogue, cellCount, true);
+            if (!added.Ok())
+            {
+                char buf[160];
+                std::snprintf(buf, sizeof buf, "weather: the storm influence was rejected (%s)", HW::InfluenceRejectReasonName(added.reason));
+                err.message.SetText(buf);
+                DIA_LOG_WARNING("SimRunner", "WeatherAdapter: the storm influence was rejected at week %u (%s)", week,
+                                HW::InfluenceRejectReasonName(added.reason));
+                return false;
+            }
+            mStormPending = false;
+        }
+        else if (mStormPending && week == mPlan.info.stormStartWeek)
         {
             HW::WeatherForcing storm;
             storm.kind = HW::ForcingKind::PressureHold;
@@ -181,13 +216,30 @@ namespace Draoi::HexWorld::SimRunner::Weather
             }
             mStormPending = false;
         }
+        // Living Weather: the run's own storms (source "weather"), added before the book is latched. Needs the kind catalogue
+        // (a run without one has no genesis). The spin-up above never runs this, so a run starts calm.
+        if (mRunParams.stormGenesisEnabled && mCatalogue != nullptr && mTerrain != nullptr)
+        {
+            const uint64_t stepDay = (static_cast<uint64_t>(mRunner.GetStartWeekOffset()) + mRunner.Sim().GetCommittedWeek()) * 7u;
+            const HW::StormGenesis::StepResult genesis = HW::StormGenesis::AddForStep(
+                mInfluences, *mCatalogue, mRunner.Sim().Fields(), *mTerrain, mRunParams, stepDay, mStepsDone * 7u, true);
+            if (genesis.rejected > 0 && !mGenesisRejectLogged)
+            {
+                mGenesisRejectLogged = true;
+                DIA_LOG_WARNING("SimRunner", "WeatherAdapter: %u genesis storms refused at week %u (%s); logged once",
+                                genesis.rejected, week, HW::InfluenceRejectReasonName(genesis.firstReject));
+            }
+        }
         const HW::HydrologyInputs noHydro;
         const HW::InfluenceSnapshot noInfluences;
-        if (!mRunner.StepWeek(0, mRunParams, noHydro, noInfluences, Executor()))
+        const bool anyInfluence = mInfluences.Count() != 0;
+        if (anyInfluence) { mInfluences.LatchInto(mSnapshot); }
+        if (!mRunner.StepWeek(0, mRunParams, noHydro, anyInfluence ? mSnapshot : noInfluences, Executor()))
         {
             err.message.SetText("weather: the runner is not ready");
             return false;
         }
+        if (anyInfluence) { mInfluences.Age((mStepsDone + 1u) * 7u); }
         ++mStepsDone;
         return true;
     }

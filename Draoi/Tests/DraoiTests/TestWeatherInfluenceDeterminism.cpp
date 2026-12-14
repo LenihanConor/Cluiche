@@ -382,7 +382,7 @@ TEST(WeatherInfluenceTransport, AnomalyAndAddedMoistureMoveDownwindByTheTranspor
     ASSERT_NE(up, Dia::Geometry2D::kNoCell);
     const WeatherFields& f = rig.sim.Fields();
     const WeatherFields& c = control.sim.Fields();
-    const float share = rig.params.moistureTransportRate * f.windSpeed[kCentre];
+    const float share = rig.params.anomalyTransportRate * f.windSpeed[kCentre];
     ASSERT_GT(share, 0.0f);
 
     // Anomaly: seeded -0.3 at the centre, then split by the transport share and decayed.

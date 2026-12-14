@@ -15,6 +15,7 @@ bool BuildWeatherTerrain(const Draoi::HexWorld::WorldStructure& world, Draoi::He
     const uint32_t n = static_cast<uint32_t>(count);
     out.width = static_cast<uint32_t>(world.dimensions.width);
     out.height = static_cast<uint32_t>(world.dimensions.height);
+    out.worldSeed = world.provenance.seed;
     out.elevation.Reserve(n);
     out.latitude.Reserve(n);
     out.waterSource.Reserve(n);

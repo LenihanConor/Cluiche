@@ -108,7 +108,8 @@ The grid is the same `Dia::Geometry2D::HexTopology` (flat-top odd-q) that DraoiH
 
 - From `Cell`: `elevation`, `waterSource`, `downstream` (0..5 on river cells), `biome`, `region`, `terrainFlags`.
 - From World Generation's drainage stage: flow direction for **every** land cell, flow accumulation (an init weight only), the **basin table** (cells, spill height, spill cell, volume), lake membership and **bed elevation** under lakes (`Cell::elevation` is the lake *surface*).
-- From World Generation sites: corridor and crossing cells, and the **fixed-site cells (Hearth, Nexus, world-throne)**. Together they are the protected cells (`isCrossing`, the GDD's `is_protected`).
+- From World Generation sites: corridor and crossing cells, and the **fixed-site cells (Hearth, Nexus, world-throne)**. Together they are the protected cells (`isProtected`, the GDD's `is_protected`; renamed from `isCrossing`, readiness decision 2).
+- From the terrain profile: the per-cell terrain type (an opaque id; the package does not include `DraoiHexWorldTerrain`) and `terrain.soil_depth_mult` for that type (built in F1 as `HydrologyTerrain::terrainType` and `soilDepthMult`).
 - World Generation never places a Hearth, Nexus or world-throne cell below a **real** basin's spill height (GDD Key Design Decision 5). "Real" uses DraoiHexWorldHydrology's `basin.min_cells` (3) and `basin.min_capacity` (1.0): tiny priority-flood depressions are not basins and do not constrain placement (World Generation AC 38 reads the two values from DraoiHexWorldHydrology's parameters). DraoiHexWorldHydrology also caps protected cells at `Fordable` as a safety net.
 
 **World Generation consumer amendment owed (CoW-side, no AD-001 sign-off; decided 2026-11-17):** World Generation **persists** raw/bed elevation and the basin table (cells, spill height, spill cell) in `.wld.json`, bumping the world format version. Flow direction is already rebuilt on import. Import reads the basin table back, so imported, `world_file` and DraoiHexWorldAssetBundle baked worlds give DraoiHexWorldHydrology exactly what a freshly generated world does. A drainage-rule change in World Generation never silently changes an old world's basins. Rebuilding on import, and DraoiHexWorldHydrology running its own priority-flood, were both rejected. **Version 1 world files** (user decision 2026-11-17, matched by GDD EC-15) still import, with a lake-only basin table and `basinsFromLakesOnly = true`. On such worlds DraoiHexWorldHydrology holds each lake at its surface level and fills no other basin. Lake cells are always `Deep`, **except protected cells (corridor, crossing and fixed-site cells), which stay `Fordable`**, so "protected cells are never Deep" still holds. Rivers, soil, floods and ice work as normal. A re-bake from the seed restores full basins.
@@ -409,10 +410,44 @@ The platform gained the Draoi layer (PD-011 to PD-014, @docs/specs/applications/
 
 **New open design questions.** (1) The DraoiHexWorldHydrology-to-DraoiHexWorldWeather `HydrologyInputs` struct is placed in Weather per kit item 4; the DraoiHexWorldWeather amendment must use the same name and fields. (2) The coupled spin-up (DraoiHexWorldWeather + DraoiHexWorldHydrology stepped together) fits neither package alone. Recommended: the coupled driver stays in CoW and each package exposes only its own single-sim spin-up; revisit if a second game wants the coupled form (a Hydrology function taking a Weather sim is allowed by the dependency direction).
 
-**Plan.** Re-plan required (see the marker in the plan file).
+**Plan.** Re-planned: F1 and F2 on 2026-12-08, F3 to F6 on 2026-12-13 (readiness amendment below).
+
+## Readiness amendment (2026-12-13, user)
+
+A spec/plan audit against the built F1 code and the built Weather adapter. Every decision below was approved by the user on 2026-12-13. Each one supersedes contradicting text above, including the world-sim review amendment, the Spec-6 resolutions and the Draoi amendment. Feature specs carry their own "Readiness amendment (2026-12-13)" sections with replacement ACs.
+
+**Placement (actual).** Pure sim: `Draoi/HexWorld/DraoiHexWorldHydrology/`, namespace `Draoi::HexWorld::Hydrology`, tests in `Draoi/Tests/DraoiTests/Hydrology/`. Adapter: `Cluiche/CoW/World/Hydrology/` (namespace `CoW::Hydrology`), mirroring `Cluiche/CoW/World/Weather/`; adapter tests in `Cluiche/CoW/Tests/Hydrology/`. Content: `Cluiche/Assets/CoW/Global/Hydrology/`. The spec folder stays under `cow/systems/`: Draoi's platform doc lists Hydrology as "pure sim; stage adapter lives in CoW".
+
+**Decisions.**
+1. **Parameter lifecycle.** The CoW stage takes the `ParamBinding` snapshot in `LatchInputs` (as `WeatherStage` does) and passes the struct to `Step(const HydrologyParameters&, const WaterInput&, IParallelExecutor&)`. A changed snapshot rebuilds the parameter tables (release rate `k`, flood `alpha`, effective soil capacity). Live keys: `freeze.*`, `soil.*`, `evap.*`, `routing.*`, `flood.*`, `river.*`, `glacier.*`, `wetness.*`, `basin.evap_rate`, `basin.ford_depth` and the three biome maps. Init-only keys (`basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, `init.*`, `spinup.*`) are refused by `cow.hydro.params set` with a Warning and take effect on the next world (`Initialise`).
+2. **`HydrologyTerrain::isCrossing` is renamed `isProtected`**, matching `terrain.is_protected`. F2 Task 0b does the rename before any F2 code.
+3. **`BuildHydrologyTerrain` is Feature 3's**, in CoW, mirroring `BuildWeatherTerrain`. Production `isProtected` reads `terrain.is_protected`; `MarkProtected` stays a Draoi `Testing/` helper. Feature 6 consumes the builder.
+4. **Format ids are `draoi.hydro_params`, `draoi.hydro_state`, `draoi.hydro_preset`.** `Cluiche/CoW/Shared/WorldSimNames.h` (`StateFormat`, `ParamsFormat`, `PresetFormat`) and `WorldAssetKinds.h` still build `cow.*` ids; Feature 3's first CoW task fixes them for every system and sweeps Weather's tests. Packs are sparse `draoi.hydro_params` documents. The save participant id stays `cow.hydro`.
+5. **World Generation amendment 8 is Pending** (`worldgeneration/consumer-amendments.plan.md` row 14). F3 and F4 build on hand-built and lakes-only worlds; tasks that need a real generated world (real ingest, F6 real-world R-Reach, the testbed) are gated on that row by name.
+6. **The coupled Weather + Hydrology spin-up is its own system-plan row (11)**, not Feature 3. F3 ships the alone spin-up and the seed-only path. The coupled row edits Weather's existing `InitialiseSim` spin-up loop and needs a Weather regression run. DraoiHexWorldWeather F3 ACs 33–35 and 37 wait on it.
+7. **Pipeline semantics (Feature 2).** `groundWaterInfluence` is signed: a negative value is removed from `groundWater`, clipped to what is there, and the shortfall is reported. Negative `extraWater` draws from surface, then soil (the P4 rule), never from `riverStore`. Rain on Ocean cells is outside the balance and Ocean cells are terminals. A disconnected basin footprint is accepted: unreached cells keep World Generation's direction; one pinning test.
+8. **Debug scope (Feature 5).** The `hydro.totals` history event is cut (history is the Inspector's; totals are plain numbers on the card). Registered metrics are `cow.hydro.balance_error` and `cow.hydro.events_dropped` only; the base keeps `step_ms` and `discarded_steps`. `cow.hydro.balance weeks=N` is capped at 4, synchronous on a copy. A `mockups/hydrology-card-v1.html` mockup, on Weather's card contract, is a visual gate before the card task.
+9. **Glacier biomes.** DraoiHexWorldEcologySuccession resolves Alpine and Tundra by registry id (`Biome.Alpine`, `Biome.Tundra`, `ResolveOrFallback`-safe). No new `BiomeRole` is added.
+10. **Layer escalation sign-off.** The Draoi additions made from CoW feature work are pre-approved: F3's `Capture`/`Run`/`Commit`/`SetCommittedWeek`/working-fields access, `HydrologyLatch`, `HydrologyRunner` and `HydrologySnapshot`; F4's `RestoreCommitted`/`RestoreCompleted`/working basins and totals. Build does not stop to ask for these.
+11. **Messages.** `cow_worldsim.diagamemessages` does not exist. `HydrologyUpdated` is hand-written in `Cluiche/CoW/World/Hydrology/HydrologyMessages.h`, as `WeatherMessages.h` is (supersedes world-sim review item 7 and the Draoi amendment's reference).
+12. **Coupling (actual Weather API).** Weather exposes `WeatherStage::SetHydrologyProvider(IHydrologyInputsProvider*)` and `WeatherSimulation::GetWorkingFields()`. The Hydrology adapter fills `WaterInput` from the working fields at `Capture` and implements the provider by calling `FillHydrologyInputs` from committed state. There is no `SetWaterSource`, `IWaterInputSource` or `IHydrologySpinUpHost`.
+13. **Row 10 needs no new spec.** The `HydrologyPackParticipant` is specced in `draoihexworldassetbundle/consumer-adoption.md` and `hydrology-module.md` and built in F3. The editor `draoi.hydro_params` form route is specced in the HexWorldEditor specs and built by that editor's plan.
+
+| Superseded text in this spec | By decision |
+|---|---|
+| Features row 1 `isCrossing`; "43 scalar descriptors" (here and in the Interview section) | 2; count is the sidecar's `kind: parameter` entries, recounted at build |
+| Features row 5 `cow.hydro.step_ms`; Architecture "Instrumentation" | 8 |
+| Architecture "Placement" (CoW-Shared, `Cluiche/CoW/Shared/Hydrology/`, `Cluiche/CoW/Modules/`) and the stage tree's "SimModule" | Placement (actual) |
+| Layer ids `hydro.soil`, `hydro.ground`, `hydro.surface` anywhere in the body | Spec-6 item 1 |
+| `cow.hydro.set_param` in the body | World-sim review item 5 |
+| Public Interfaces `namespace CoW::Hydrology` for pure types, `Dia::DeferredStep::IParallelExecutor`, `HydrologyStage : IStepStage` | Placement (actual), 1, World-sim review item 3 |
+| World-sim review items 6, 13 and Spec-6 items 2, 5 (`cow.hydro_params`, `cow.hydro_state`, `cow.hydro_preset`) | 4 |
+| World-sim review item 7 and Draoi amendment "declared in `cow_worldsim.diagamemessages`" | 11 |
+| Draoi amendment coupling bullets naming `IHydrologyInputsProvider` as dropped, and the spin-up bullet | 6, 12 |
+| AD-002 "CoW-Shared" | Placement (actual) |
 
 ## Status
 
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Interview done with the user the same day, including the three follow-up questions (Decisions 9–11). Aligned to the locked GDD A5 on 2026-11-17. Six feature specs exist (all `Draft`). Approval is a separate step.
+**Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Interview done with the user the same day, including the three follow-up questions (Decisions 9–11). Aligned to the locked GDD A5 on 2026-11-17. Six feature specs exist, all `Approved`. Readiness amendment approved 2026-12-13 (user).
 
 Amended 2026-11-18 (world-sim review decisions).

@@ -10,8 +10,12 @@
 
 #ifdef DIA_DEBUG
 
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include <DiaApplicationFlow/Application.h>
@@ -21,10 +25,13 @@
 #include <DiaDeferredStep/Testing/LogCapture.h>
 #include <DiaMessageBus/Bus.h>
 #include <DiaVisualDebugger/Domain/DebugGroupAccents.h>
+#include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorldWeather/Testing/InfluenceTestHelpers.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <Modules/DomainStateBridgeModule.h>
 #include <Modules/DomainStateRelayModule.h>
 #include <World/Weather/Debug/WeatherDebugDomain.h>
+#include <World/Weather/Debug/WeatherLayerRegistration.h>
 #include <World/Weather/BiomeSeasonalBaseline.h>
 
 #include "../WorldStep/WorldStepTestRig.h"
@@ -366,6 +373,499 @@ TEST(WeatherDebugDomainModule, TheOverlayToggleCommandReachesTheOverlay)
     args["enabled"] = true;
     rig.module.GetDebugDomain().OnCommand(StringCRC("set_wind_overlay"), args);
     EXPECT_TRUE(rig.module.GetWindOverlay().IsEnabled());
+}
+
+// ---- Card redesign (weather-debug.md "Card redesign amendment (2026-12-11)", mockup mockups/weather-card-v1.html) ------
+
+namespace
+{
+// The mockup's "normal running" card: coast_range, week 4, no storm.
+WeatherDebugStats CardStats()
+{
+    WeatherDebugStats s;
+    s.week = 4;
+    s.season = 0;
+    s.cellCount = 2772;
+    s.meanMoisture = 0.488;
+    s.totalSnowPack = 32.406;
+    s.rainingCells = 458;
+    s.parameterSource = "file";
+    s.baselineProvider = "table";
+    s.lastStepMs = 7.263;
+    s.slackKnown = true;
+    s.slackDays = 0.0;
+    s.commandsRegistered = true;
+    s.worldBundle = "coast_range";
+    s.degradedReason = "fallback_baseline";
+    s.committed = true;
+    s.hasPrevious = true;
+    s.prevMeanMoisture = 0.508;
+    s.prevTotalSnowPack = 38.5;
+    s.prevRainingCells = 427;
+    s.stepHistoryMs = { 6.9, 7.1, 7.263 };
+    s.stepBudgetMs = 25.0;
+    s.layerCount = 10;
+    s.commandCount = 9;
+    return s;
+}
+
+Json::Value Card(const WeatherDebugStats& s)
+{
+    WeatherDebugDomain domain;
+    domain.SetStats(s);
+    Json::Value out;
+    domain.GetJSONState(out);
+    return out;
+}
+
+const Json::Value* Section(const Json::Value& card, const char* title)
+{
+    for (const Json::Value& sec : card["sections"]) { if (sec["title"].asString() == title) return &sec; }
+    return nullptr;
+}
+
+const Json::Value* Row(const Json::Value& card, const char* section, const char* label)
+{
+    const Json::Value* sec = Section(card, section);
+    if (sec == nullptr) return nullptr;
+    for (const Json::Value& row : (*sec)["rows"]) { if (row["label"].asString() == label) return &row; }
+    return nullptr;
+}
+
+// "tone:text|tone:text" for the status chips, in order.
+std::string Chips(const Json::Value& card)
+{
+    std::string out;
+    for (const Json::Value& c : card["status"]["chips"])
+    {
+        if (!out.empty()) out += "|";
+        out += c["tone"].asString() + ":" + c["text"].asString();
+    }
+    return out;
+}
+}
+
+TEST(WeatherDebugCard, SectionsComeInTheMockupOrderAndTheFooterNamesTheSetup)
+{
+    const Json::Value card = Card(CardStats());
+    ASSERT_TRUE(card["sections"].isArray());
+    ASSERT_EQ(3u, card["sections"].size());
+    EXPECT_EQ("Now", card["sections"][0u]["title"].asString());
+    EXPECT_EQ("vs last week", card["sections"][0u]["aside"].asString());
+    EXPECT_EQ("Storms & influences", card["sections"][1u]["title"].asString());
+    EXPECT_EQ("Step", card["sections"][2u]["title"].asString());
+    EXPECT_EQ("last 16", card["sections"][2u]["aside"].asString());
+
+    ASSERT_TRUE(card["footer"].isArray());
+    ASSERT_EQ(4u, card["footer"].size());
+    EXPECT_EQ("world", card["footer"][0u]["label"].asString());
+    EXPECT_EQ("coast_range", card["footer"][0u]["value"].asString());
+    EXPECT_EQ("params", card["footer"][1u]["label"].asString());
+    EXPECT_EQ("file", card["footer"][1u]["value"].asString());
+    EXPECT_EQ("layers", card["footer"][2u]["label"].asString());
+    EXPECT_EQ("10", card["footer"][2u]["value"].asString());
+    EXPECT_EQ("cmds", card["footer"][3u]["label"].asString());
+    EXPECT_EQ("9", card["footer"][3u]["value"].asString());
+    EXPECT_TRUE(card["stats"].isObject());   // kept for E2E and scripts
+}
+
+TEST(WeatherDebugCard, AMissingWorldBundleReadsNoneAndRejectedParamsAreBad)
+{
+    WeatherDebugStats s = CardStats();
+    s.worldBundle.clear();
+    s.parameterSource = "fallback";
+    const Json::Value card = Card(s);
+    EXPECT_EQ("none", card["footer"][0u]["value"].asString());
+    EXPECT_EQ("fallback", card["footer"][1u]["value"].asString());
+    EXPECT_EQ("warn", card["footer"][1u]["tone"].asString());
+}
+
+TEST(WeatherDebugCard, HeadlineShowsSeasonWeekAndRainingShareWhenRunning)
+{
+    EXPECT_EQ("Spring \xC2\xB7 wk 5 \xC2\xB7 17% raining", Card(CardStats())["headline"].asString());
+}
+
+TEST(WeatherDebugCard, HeadlinePrecedenceIsFailingThenLateThenStormsThenRain)
+{
+    WeatherDebugStats s = CardStats();
+    s.week = 6;
+    s.influences.push_back({ 3, "storm", "debug", 1.0f, 1, 2 });
+    EXPECT_EQ("Spring \xC2\xB7 wk 7 \xC2\xB7 1 storm", Card(s)["headline"].asString());
+    s.influences.push_back({ 4, "warmer", "debug", 0.5f, 0, 3 });
+    EXPECT_EQ("Spring \xC2\xB7 wk 7 \xC2\xB7 2 influences", Card(s)["headline"].asString());
+
+    s.slackDays = -2.0;
+    EXPECT_EQ("Spring \xC2\xB7 wk 7 \xC2\xB7 step late", Card(s)["headline"].asString());
+
+    s.failing = true;
+    s.degradedReason = "params";
+    EXPECT_EQ("\xE2\x97\x8F failing: params", Card(s)["headline"].asString());
+}
+
+TEST(WeatherDebugCard, HeadlineWaitsForTheWorldBeforeTheFirstCommit)
+{
+    WeatherDebugStats s;
+    const Json::Value card = Card(s);
+    EXPECT_EQ("waiting for world\xE2\x80\xA6", card["headline"].asString());
+    ASSERT_TRUE(card["sections"].isArray());
+    EXPECT_EQ(0u, card["sections"].size());
+}
+
+TEST(WeatherDebugCard, TheBaselineTableIsAnInfoChipNotADegradedWarning)
+{
+    const Json::Value card = Card(CardStats());
+    EXPECT_EQ("ok:\xE2\x97\x8F running|info:baseline: biome table (no ecology)", Chips(card));
+    EXPECT_FALSE(card["status"].isMember("banner"));
+    EXPECT_FALSE(card["status"]["chips"][1u]["title"].asString().empty());   // the tooltip says why it is expected
+}
+
+TEST(WeatherDebugCard, OtherDegradedReasonsWarnAndFailingIsABannerWithTheCause)
+{
+    WeatherDebugStats s = CardStats();
+    s.degradedReason = "weather.snow_pack";
+    EXPECT_EQ("warn:\xE2\x97\x8F degraded: weather.snow_pack|info:baseline: biome table (no ecology)", Chips(Card(s)));
+
+    s.failing = true;
+    s.degradedReason = "params";
+    const Json::Value card = Card(s);
+    ASSERT_TRUE(card["status"].isMember("banner"));
+    EXPECT_EQ("bad", card["status"]["banner"]["tone"].asString());
+    EXPECT_EQ("Weather is not stepping", card["status"]["banner"]["text"].asString());
+    EXPECT_EQ("params", card["status"]["banner"]["why"].asString());
+    EXPECT_EQ("bad:\xE2\x97\x8F failing", Chips(card).substr(0, std::strlen("bad:\xE2\x97\x8F failing")));
+    EXPECT_EQ("last good week", (*Section(card, "Now"))["aside"].asString());   // stale numbers are labelled as such
+}
+
+TEST(WeatherDebugCard, AnA1BaselineShowsNoBaselineChip)
+{
+    WeatherDebugStats s = CardStats();
+    s.baselineProvider = "A1";
+    s.degradedReason.clear();
+    EXPECT_EQ("ok:\xE2\x97\x8F running", Chips(Card(s)));
+}
+
+TEST(WeatherDebugCard, NowRowsCarryBarsAndTheChangeSinceLastWeek)
+{
+    const Json::Value card = Card(CardStats());
+    const Json::Value* rain = Row(card, "Now", "Raining cells");
+    ASSERT_NE(nullptr, rain);
+    EXPECT_EQ("458", (*rain)["value"].asString());
+    EXPECT_EQ("/ 2772", (*rain)["unit"].asString());
+    EXPECT_DOUBLE_EQ(458.0, (*rain)["bar"]["value"].asDouble());
+    EXPECT_DOUBLE_EQ(0.0, (*rain)["bar"]["min"].asDouble());
+    EXPECT_DOUBLE_EQ(2772.0, (*rain)["bar"]["max"].asDouble());
+    EXPECT_EQ("\xE2\x96\xB2 31", (*rain)["delta"]["text"].asString());
+    EXPECT_EQ("up", (*rain)["delta"]["dir"].asString());
+
+    const Json::Value* moist = Row(card, "Now", "Mean moisture");
+    ASSERT_NE(nullptr, moist);
+    EXPECT_EQ("0.49", (*moist)["value"].asString());
+    EXPECT_DOUBLE_EQ(1.0, (*moist)["bar"]["max"].asDouble());
+    EXPECT_EQ("\xE2\x96\xBC 0.02", (*moist)["delta"]["text"].asString());
+    EXPECT_EQ("down", (*moist)["delta"]["dir"].asString());
+
+    const Json::Value* snow = Row(card, "Now", "Snow pack");
+    ASSERT_NE(nullptr, snow);
+    EXPECT_EQ("32.4", (*snow)["value"].asString());
+    EXPECT_EQ("\xCE\xA3", (*snow)["unit"].asString());
+    EXPECT_DOUBLE_EQ(2772.0, (*snow)["bar"]["max"].asDouble());   // a full snow pack on every cell
+    EXPECT_EQ("snow", (*snow)["bar"]["tone"].asString());
+    EXPECT_EQ("\xE2\x96\xBC 6.1", (*snow)["delta"]["text"].asString());
+}
+
+TEST(WeatherDebugCard, WithoutAPreviousWeekTheChangeIsBlankAndNoChangeReadsZero)
+{
+    WeatherDebugStats s = CardStats();
+    s.hasPrevious = false;
+    const Json::Value blank = Card(s);
+    const Json::Value* rain = Row(blank, "Now", "Raining cells");
+    ASSERT_NE(nullptr, rain);
+    EXPECT_EQ("\xE2\x80\x93", (*rain)["delta"]["text"].asString());
+    EXPECT_EQ("none", (*rain)["delta"]["dir"].asString());
+
+    s = CardStats();
+    s.prevRainingCells = s.rainingCells;
+    const Json::Value unchanged = Card(s);
+    const Json::Value* same = Row(unchanged, "Now", "Raining cells");
+    ASSERT_NE(nullptr, same);
+    EXPECT_EQ("0", (*same)["delta"]["text"].asString());
+    EXPECT_EQ("none", (*same)["delta"]["dir"].asString());
+}
+
+TEST(WeatherDebugCard, ActiveInfluencesAreTableRowsAndNoneShowsTheAddCommand)
+{
+    const Json::Value quiet = Card(CardStats());
+    const Json::Value* none = Section(quiet, "Storms & influences");
+    ASSERT_NE(nullptr, none);
+    EXPECT_EQ("0 active", (*none)["aside"].asString());
+    EXPECT_NE(std::string::npos, (*none)["empty"].asString().find("cow.weather.influence"));
+    EXPECT_FALSE(none->isMember("table"));
+
+    WeatherDebugStats s = CardStats();
+    s.influences.push_back({ 3, "storm", "debug", 1.0f, 1, 2 });
+    const Json::Value card = Card(s);
+    const Json::Value* sec = Section(card, "Storms & influences");
+    ASSERT_NE(nullptr, sec);
+    EXPECT_EQ("1 active", (*sec)["aside"].asString());
+    EXPECT_FALSE(sec->isMember("empty"));
+    const Json::Value& table = (*sec)["table"];
+    ASSERT_EQ(6u, table["cols"].size());
+    EXPECT_EQ("#", table["cols"][0u].asString());
+    EXPECT_EQ("left", table["cols"][5u].asString());
+    ASSERT_EQ(1u, table["rows"].size());
+    const Json::Value& r = table["rows"][0u];
+    EXPECT_EQ("3", r[0u].asString());
+    EXPECT_EQ("storm", r[1u].asString());
+    EXPECT_EQ("debug", r[2u].asString());
+    EXPECT_EQ("1.00", r[3u].asString());
+    EXPECT_DOUBLE_EQ(1.0, r[4u]["bar"]["value"].asDouble());   // weeks applied of the whole life
+    EXPECT_DOUBLE_EQ(3.0, r[4u]["bar"]["max"].asDouble());
+    EXPECT_EQ("2 wk", r[5u].asString());
+}
+
+TEST(WeatherDebugCard, DeepestLowRowShowsTheCellAndTheRainBoost)
+{
+    WeatherDebugStats s = CardStats();
+    const Json::Value calm = Card(s);
+    EXPECT_EQ(nullptr, Row(calm, "Now", "Deepest low"));   // no low: no row
+
+    s.lowKnown = true;
+    s.lowAnomaly = -0.21f;
+    s.lowCell = 1417;
+    s.lowRainBoost = 1.24f;
+    const Json::Value stormy = Card(s);
+    const Json::Value* low = Row(stormy, "Now", "Deepest low");
+    ASSERT_NE(nullptr, low);
+    EXPECT_EQ("\xE2\x88\x92" "0.21", (*low)["value"].asString());
+    EXPECT_EQ("cell 1417 \xC2\xB7 rain \xC3\x97" "1.24", (*low)["note"].asString());
+
+    s.lowAnomaly = -0.05f;   // above the storm line: no boost
+    s.lowRainBoost = 1.0f;
+    const Json::Value weak = Card(s);
+    const Json::Value* shallow = Row(weak, "Now", "Deepest low");
+    ASSERT_NE(nullptr, shallow);
+    EXPECT_EQ("cell 1417 \xC2\xB7 no rain boost", (*shallow)["note"].asString());
+}
+
+TEST(WeatherDebugCard, StepRowHasTheBudgetLimitSparkAndLandsOnTimeOrLate)
+{
+    WeatherDebugStats s = CardStats();
+    Json::Value card = Card(s);
+    const Json::Value* cpu = Row(card, "Step", "CPU");
+    ASSERT_NE(nullptr, cpu);
+    EXPECT_EQ("7.3", (*cpu)["value"].asString());
+    EXPECT_EQ("ms", (*cpu)["unit"].asString());
+    EXPECT_DOUBLE_EQ(25.0, (*cpu)["bar"]["max"].asDouble());
+    EXPECT_DOUBLE_EQ(25.0, (*cpu)["bar"]["limit"].asDouble());
+    EXPECT_EQ("ok", (*cpu)["bar"]["tone"].asString());
+    ASSERT_EQ(3u, (*cpu)["spark"].size());
+    EXPECT_DOUBLE_EQ(7.263, (*cpu)["spark"][2u].asDouble());
+    const Json::Value* lands = Row(card, "Step", "Lands");
+    ASSERT_NE(nullptr, lands);
+    EXPECT_EQ("on time", (*lands)["value"].asString());
+    EXPECT_EQ("slack 0 days", (*lands)["note"].asString());
+
+    s.lastStepMs = 18.6;   // past half the budget
+    s.slackDays = -2.0;
+    card = Card(s);
+    cpu = Row(card, "Step", "CPU");
+    ASSERT_NE(nullptr, cpu);
+    EXPECT_EQ("warn", (*cpu)["bar"]["tone"].asString());
+    EXPECT_EQ("warn", (*cpu)["tone"].asString());
+    lands = Row(card, "Step", "Lands");
+    ASSERT_NE(nullptr, lands);
+    EXPECT_EQ("2 days late", (*lands)["value"].asString());
+    EXPECT_EQ("warn", (*lands)["tone"].asString());
+    EXPECT_NE(std::string::npos, Chips(card).find("warn:\xE2\x97\x8F step late 2 days"));
+
+    s.stepBudgetMs = 0.0;   // unknown budget: a bar with no limit, scaled to the largest recent step
+    s.slackKnown = false;
+    card = Card(s);
+    cpu = Row(card, "Step", "CPU");
+    ASSERT_NE(nullptr, cpu);
+    EXPECT_FALSE((*cpu)["bar"].isMember("limit"));
+    EXPECT_EQ("n/a", (*Row(card, "Step", "Lands"))["value"].asString());
+}
+
+TEST(WeatherDebugCard, YearStripPlacesTheWeekInItsSeason)
+{
+    WeatherDebugStats s = CardStats();
+    Json::Value year = Card(s)["year"];
+    EXPECT_EQ(0u, year["season"].asUInt());
+    EXPECT_EQ(5u, year["weekInSeason"].asUInt());   // week 4 is the fifth week of spring
+    EXPECT_EQ(13u, year["weeksPerSeason"].asUInt());
+    ASSERT_EQ(4u, year["seasons"].size());
+    EXPECT_EQ("Winter", year["seasons"][3u].asString());
+
+    s.week = 52 + 19;   // year 2, week 19: summer, week 7
+    s.season = 1;
+    year = Card(s)["year"];
+    EXPECT_EQ(1u, year["season"].asUInt());
+    EXPECT_EQ(7u, year["weekInSeason"].asUInt());
+    EXPECT_EQ(0u, Card(s)["headline"].asString().find("Summer \xC2\xB7 wk 7 "));   // the headline names the same week as the strip
+}
+
+// The panel's Vitest suite (weathercard.cow.test.ts) renders this exact state: the mockup's "storm in flight" card.
+// DIA_UPDATE_GOLDEN=1 rewrites the fixture.
+TEST(WeatherDebugCard, TheStormCardStateMatchesTheVitestFixture)
+{
+    WeatherDebugStats s = CardStats();
+    s.week = 6;
+    s.rainingCells = 512;
+    s.prevRainingCells = 458;
+    s.meanMoisture = 0.47;
+    s.prevMeanMoisture = 0.48;
+    s.totalSnowPack = 24.9;
+    s.prevTotalSnowPack = 28.7;
+    s.lowKnown = true;
+    s.lowAnomaly = -0.21f;
+    s.lowCell = 1417;
+    s.lowRainBoost = 1.24f;
+    s.influences.push_back({ 3, "storm", "debug", 1.0f, 1, 2 });
+    s.lastStepMs = 7.9;
+    s.stepHistoryMs = { 7.1, 7.0, 7.4, 7.2, 8.1, 7.8, 7.6, 7.9 };
+    WeatherDebugDomain domain;
+    domain.SetStats(s);
+    Json::Value state;
+    domain.GetJSONState(state);
+    state["_displayName"] = "Weather";
+    state["_id"] = "Weather";
+    state["_description"] = domain.GetDescription();
+    Json::Value root(Json::objectValue);
+    root["Weather"] = state;
+    Json::StreamWriterBuilder wb;
+    wb["indentation"] = "  ";
+    wb["emitUTF8"] = true;
+    const std::string produced = Json::writeString(wb, root);
+
+    const std::string fixture = Draoi::HexWorld::Testing::Detail::FindUpwards("Cluiche/CluicheTest/UI/src/test/debugpanel/fixtures", true);
+    ASSERT_FALSE(fixture.empty()) << "fixtures folder Cluiche/CluicheTest/UI/src/test/debugpanel/fixtures not found";
+    const std::filesystem::path file = std::filesystem::path(fixture) / "weather_card_state.json";
+    const char* update = std::getenv("DIA_UPDATE_GOLDEN");
+    if (update != nullptr && std::string(update) == "1")
+    {
+        std::ofstream f(file, std::ios::binary | std::ios::trunc);
+        ASSERT_TRUE(f.good()) << file.string();
+        f << produced;
+        return;
+    }
+    std::ifstream in(file, std::ios::binary);
+    ASSERT_TRUE(in.good()) << file.string() << " missing; regenerate with DIA_UPDATE_GOLDEN=1";
+    std::stringstream ss;
+    ss << in.rdbuf();
+    EXPECT_EQ(ss.str(), produced) << "regenerate with DIA_UPDATE_GOLDEN=1 and review the diff";
+}
+
+// ---- The module fills the card fields once per applied commit -----------------------------------------------------------
+
+namespace
+{
+const char* kCardKindsData =
+    "{\"format\":\"draoi.weather_influence_kinds\",\"version\":1,\"kinds\":["
+    "{\"id\":\"storm\",\"name\":\"Storm\",\"mode\":\"impulse\",\"pressure\":-0.3,\"moisture\":0.2}]}";
+const char* kCardKindsSidecar =
+    "{\"format\":\"dia.value_schema\",\"version\":1,\"for\":\"draoi.weather_influence_kinds\",\"entries\":["
+    "{\"key\":\"kinds[].pressure\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].temperature\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].moisture\",\"min\":-0.5,\"max\":0.5,\"default\":0.0},"
+    "{\"key\":\"kinds[].water\",\"min\":-1.0,\"max\":1.0,\"default\":0.0}]}";
+
+class CardTextSource : public CoW::Weather::IWeatherSidecarSource
+{
+public:
+    explicit CardTextSource(const char* t) : mText(t) {}
+    bool Read(std::string& out, std::string&) override { out = mText; return true; }
+private:
+    std::string mText;
+};
+}
+
+TEST(WeatherDebugCardModule, BudgetComesFromTheParametersAndDeltasFollowTheCommittedWeek)
+{
+    DomainRig rig;
+    Draoi::HexWorld::Weather::WeatherParameters p = WT::MakeTestParams();
+    p.debugStepBudgetMs = 40.0f;
+    rig.module.GetStage().SetParameters(p);
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    EXPECT_FALSE(rig.module.GetDebugDomain().Stats().committed);
+    rig.Announce(5);
+    rig.Step(0);
+
+    const WeatherDebugStats first = rig.module.GetDebugDomain().Stats();
+    EXPECT_TRUE(first.committed);
+    EXPECT_DOUBLE_EQ(40.0, first.stepBudgetMs);
+    ASSERT_EQ(1u, first.stepHistoryMs.size());
+    EXPECT_DOUBLE_EQ(first.lastStepMs, first.stepHistoryMs.back());
+
+    rig.module.RefreshDebugStats();   // a refresh without a new commit adds nothing
+    EXPECT_EQ(1u, rig.module.GetDebugDomain().Stats().stepHistoryMs.size());
+
+    rig.Step(7);
+    const WeatherDebugStats second = rig.module.GetDebugDomain().Stats();
+    EXPECT_TRUE(second.hasPrevious);
+    EXPECT_DOUBLE_EQ(first.meanMoisture, second.prevMeanMoisture);
+    EXPECT_DOUBLE_EQ(first.totalSnowPack, second.prevTotalSnowPack);
+    EXPECT_EQ(first.rainingCells, second.prevRainingCells);
+    EXPECT_EQ(2u, second.stepHistoryMs.size());
+
+    for (int i = 0; i < 20; ++i) { rig.Step(14 + 7 * static_cast<uint64_t>(i)); }
+    EXPECT_EQ(WeatherDebugStats::kStepHistory, rig.module.GetDebugDomain().Stats().stepHistoryMs.size());
+    rig.module.CallStop();
+}
+
+TEST(WeatherDebugCardModule, CountsAndWorldNameReplaceTheStaleRegistrationFlags)
+{
+    DomainRig rig;
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(0);
+    EXPECT_EQ(0u, rig.module.GetDebugDomain().Stats().layerCount);     // no registry, no view
+    EXPECT_EQ(0u, rig.module.GetDebugDomain().Stats().commandCount);   // no command host
+    rig.module.SetViewHosted(true);
+    rig.module.SetDebugWorldName("coast_range");
+    rig.module.RefreshDebugStats();
+    EXPECT_EQ(CoW::WeatherDebug::WeatherLayerRegistration::kLayerCount, rig.module.GetDebugDomain().Stats().layerCount);
+    EXPECT_EQ("coast_range", rig.module.GetDebugDomain().Stats().worldBundle);
+    rig.module.CallStop();
+}
+
+TEST(WeatherDebugCardModule, ActiveInfluencesAndTheDeepestLowWithItsG2BoostReachTheCard)
+{
+    DomainRig rig;
+    CardTextSource kinds(kCardKindsData);
+    CardTextSource kindsSidecar(kCardKindsSidecar);
+    rig.module.SetInfluenceKindSources(&kinds, &kindsSidecar);
+    ASSERT_EQ(Dia::ApplicationFlow::StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(0);
+    ASSERT_TRUE(rig.module.AddInfluence(WT::MakeCircleDesc("storm", 21, 1, 1.0f, 3,
+                                                           Draoi::HexWorld::Weather::InfluenceFalloff::Smooth, "debug")).Ok());
+    rig.Step(7);
+    rig.Step(14);
+
+    const WeatherDebugStats s = rig.module.GetDebugDomain().Stats();
+    ASSERT_EQ(1u, s.influences.size());
+    EXPECT_EQ("storm", s.influences[0].kind);
+    EXPECT_EQ("debug", s.influences[0].source);
+    EXPECT_FLOAT_EQ(1.0f, s.influences[0].strength);
+
+    const Draoi::HexWorld::Weather::WeatherFields& f = rig.module.GetStage().CommittedSim()->Fields();
+    uint32_t minCell = 0;
+    for (uint32_t c = 1; c < f.pressureAnomaly.Size(); ++c) { if (f.pressureAnomaly[c] < f.pressureAnomaly[minCell]) minCell = c; }
+    ASSERT_LT(f.pressureAnomaly[minCell], 0.0f) << "the storm seeded a low";
+    ASSERT_TRUE(s.lowKnown);
+    EXPECT_EQ(minCell, s.lowCell);
+    EXPECT_FLOAT_EQ(f.pressureAnomaly[minCell], s.lowAnomaly);
+    Draoi::HexWorld::Weather::WeatherParameters p;
+    rig.module.GetStage().SnapshotParameters(p);
+    const float depth = p.stormRainThreshold - s.lowAnomaly;
+    EXPECT_FLOAT_EQ(1.0f + (depth > 0.0f ? depth : 0.0f) * p.stormRainGain, s.lowRainBoost);
+
+    // The influence metrics are process-wide gauges: leave cow.weather.influences_active at 0 for later tests.
+    ASSERT_TRUE(rig.module.RemoveInfluence(s.influences[0].id));
+    rig.Step(21);
+    EXPECT_TRUE(rig.module.GetDebugDomain().Stats().influences.empty());
+    rig.module.CallStop();
 }
 
 // ---- Through DomainStateRelayModule: a stats publish on SimPU reaches a Main-side reader from the snapshot only ----------

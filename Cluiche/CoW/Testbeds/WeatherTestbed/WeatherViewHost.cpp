@@ -218,6 +218,8 @@ void WeatherViewHost::SyncOverlayGrid()
     if (mBoundGeneration == mGrid.Generation())
         return;
     mWeather.GetWindOverlay().Bind(&mGrid->Desc(), mWeather.GetWindOverlayConfig());
+    if (mStormOverlay)
+        mStormOverlay->Bind(&mGrid->Desc());
     mBoundGeneration = mGrid.Generation();
 }
 
@@ -244,6 +246,9 @@ bool WeatherViewHost::Build()
             DIA_LOG_ERROR(kLog, "WeatherViewHost: hosting the wind overlay failed");
             return false;
         }
+        mStormOverlay = std::make_unique<WeatherTestbed::WeatherStormMarkerOverlay>(mWeather.GetLayerSource());
+        if (!mView->AddOverlay(mStormOverlay.get()))
+            DIA_LOG_WARNING(kLog, "WeatherViewHost: hosting the storm-marker overlay failed; the view runs without storm markers");
         mOverlayAdded = true;
     }
     SyncDimensions();
