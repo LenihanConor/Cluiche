@@ -395,12 +395,12 @@ inline HydrologyTerrain MakeSmallAndLargeRiver()
 // networks (x = 10, 40, 55), two lakes (x = 20 rows 8..11, x = 50 rows 18..21) and a dry basin (x = 30 rows 24..27), each
 // basin with its spill cell and a river from it south to the coast. Biomes are mixed by the test. Spill heights equal the
 // gradient at the spill cell and beds lie 0.5..1.0 below it, so the basins are real depressions.
-inline HydrologyTerrain MakeSmallWorld()
+// `width`/`height` default to Small (66 x 42); larger grids keep the same feature layout at the same coordinates.
+inline HydrologyTerrain MakeSizedWorld(uint32_t kW, uint32_t kH)
 {
     using namespace TestGridDetail;
-    constexpr uint32_t kW = 66, kH = 42;
     HydrologyTerrain t = BlankSized(kW, kH);
-    auto ground = [](uint32_t y) { return 10.0f + static_cast<float>(41u - y) * 0.1f + (y < 6u ? 3.0f : 0.0f); };
+    auto ground = [kH](uint32_t y) { return 10.0f + static_cast<float>((kH - 1u) - y) * 0.1f + (y < 6u ? 3.0f : 0.0f); };
     for (uint32_t y = 0; y < kH; ++y)
         for (uint32_t x = 0; x < kW; ++x)
         {
@@ -431,6 +431,10 @@ inline HydrologyTerrain MakeSmallWorld()
     basin(30, 24, false);
     return t;
 }
+
+inline HydrologyTerrain MakeSmallWorld() { return MakeSizedWorld(66, 42); }
+// Large dimensions from WorldSizeDimensions (WorldGenSession.cpp).
+inline HydrologyTerrain MakeLargeWorld() { return MakeSizedWorld(104, 64); }
 
 // AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.

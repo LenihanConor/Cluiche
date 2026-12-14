@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -435,4 +436,41 @@ TEST(HydrologyPipelineDeterminism, SameInputsTwiceIdenticalAndDifferentInputsDif
     }
     std::string why;
     EXPECT_FALSE(SameSim(a.sim, c.sim, why)) << "halved rain left no trace: the comparison is blind";
+}
+
+// Report-only ballpark (water-pipeline task 26): Large grid, 26 weeks, serial and 8-way ranged. Never fails. Per-pass
+// numbers come from the Hydrology.* profile scopes in a profiler session; here only Step as a whole is timed.
+TEST(HydrologyPipelineTiming, LargeGridMsPerWeekReport)
+{
+    HydrologyTerrain t = MakeLargeWorld();
+    const BiomeRegistry& reg = T::ShippedBiomeRegistry();
+    std::vector<BiomeIndex> land;
+    for (uint32_t b = 0; b < reg.Count(); ++b)
+        if (b != reg.Role(BiomeRole::Ocean) && b != reg.Role(BiomeRole::Lake)) land.push_back(static_cast<BiomeIndex>(b));
+    for (uint32_t c = 0; c < t.biome.Size(); ++c) t.biome[c] = land[(c * 7u + c / t.width) % land.size()];
+    for (uint32_t x = 0; x < t.width; ++x) SetOcean(t, At(t, x, t.height - 1));
+
+    constexpr uint32_t kWeeks = 26;
+    Dia::ParallelExecutor::SerialExecutor serial;
+    HT::FixedRangeExecutor ranged(8);
+    for (int mode = 0; mode < 2; ++mode)
+    {
+        Rig rig;
+        if (!rig.Init(t)) { std::printf("[hydro-timing] init failed: %s\n", rig.err.AsCStr()); return; }
+        Script s(t.biome.Size(), t.width, HighRowsFor(t));
+        Dia::ParallelExecutor::IParallelExecutor& ex = mode == 0 ? static_cast<Dia::ParallelExecutor::IParallelExecutor&>(serial)
+                                                                  : static_cast<Dia::ParallelExecutor::IParallelExecutor&>(ranged);
+        double totalMs = 0.0;
+        for (uint32_t w = 0; w < kWeeks; ++w)
+        {
+            const WaterInput in = WithWeek(s.Week(w), w);
+            const auto t0 = std::chrono::steady_clock::now();
+            rig.sim.Step(rig.params, in, ex);
+            totalMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        }
+        std::printf("[hydro-timing] %s %ux%u cells=%u weeks=%u avg=%.3f ms/week trees=%u largestTreeNodes=%u\n",
+                    mode == 0 ? "serial" : "ranged8", static_cast<uint32_t>(t.width), static_cast<uint32_t>(t.height),
+                    static_cast<uint32_t>(t.biome.Size()), kWeeks, totalMs / kWeeks, rig.sim.TreeCount(), rig.sim.LargestTreeNodes());
+    }
+    SUCCEED();
 }

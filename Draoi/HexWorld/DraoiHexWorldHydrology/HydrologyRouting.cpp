@@ -1,5 +1,6 @@
 #include <DraoiHexWorldHydrology/HydrologyRouting.h>
 
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaPathfinding/GridSearch.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
@@ -9,6 +10,10 @@
 #include <vector>
 
 namespace Draoi::HexWorld::Hydrology {
+
+namespace {
+constexpr Dia::Observation::Profile::ProfileCategory kHydrologyCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
+}
 
 float ReleaseRate(const HydrologyParameters& params, bool isRiver, float drop)
 {
@@ -120,6 +125,7 @@ void BuildRoutingTrees(const HydrologyTerrain& terrain, const Dia::Core::Contain
 // only its own nodes (a tree is a connected component, so every routed target is in the same tree).
 void RunCascade(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P6.Cascade", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     const RoutingTrees& trees = *ctx.trees;
     const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;

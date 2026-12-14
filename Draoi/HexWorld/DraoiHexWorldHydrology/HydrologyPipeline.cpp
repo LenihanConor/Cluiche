@@ -1,6 +1,7 @@
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <algorithm>
@@ -10,6 +11,8 @@
 namespace Draoi::HexWorld::Hydrology {
 
 namespace {
+
+constexpr Dia::Observation::Profile::ProfileCategory kHydrologyCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
 
 // Per-chunk partial store sums, indexed soil, ground, surface, river, ice, glacier (Ocean cells hold nothing and are skipped).
 void SumChunkStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const HydrologyFields& f, uint32_t lo, uint32_t hi,
@@ -131,6 +134,7 @@ void GatherBasinDirect(StepContext& ctx)
 // Negative extraWater is a draw handled in P4.
 void P0Inputs(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P0.Inputs", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -179,6 +183,7 @@ void P0Inputs(StepContext& ctx)
 // system, so `in` and the outflow totals are unchanged.
 void P1Freeze(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P1.Freeze", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -265,6 +270,7 @@ void P1Freeze(StepContext& ctx)
 // (or its basin's direct input when inundated) and routes this week.
 void P2Glacier(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P2.Glacier", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -305,6 +311,7 @@ void P2Glacier(StepContext& ctx)
 //   Springs: groundWater above soil.gw_capacity returns to surfaceWater and groundWater becomes the capacity.
 void P3Infiltration(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P3.Infiltration", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -353,6 +360,7 @@ void P3Infiltration(StepContext& ctx)
 //   there; the rest is drawUnmet. A draw on an inundated cell is entirely unmet. ET -> etOut, draw -> drawOut.
 void P4EtAndSinks(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P4.EtAndSinks", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -403,6 +411,7 @@ void P4EtAndSinks(StepContext& ctx)
 // this same week. An inundated cell's water is in its basin, so nothing runs off there.
 void P5RunoffAndBaseflow(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P5.RunoffBaseflow", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BiomeIndex ocean = ctx.oceanBiome;
@@ -439,6 +448,7 @@ void P5RunoffAndBaseflow(StepContext& ctx)
 //      min(1, riverFlow / max(meanFlow, flood.min_flow)), else 0) and the derived passability (P9 owns it from here on).
 void P7BasinLevel(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P7.BasinLevel", kHydrologyCategory);
     const uint32_t wc = ctx.working->Size();
     if (wc == 0 && ctx.lakeBiome == kNoBiome) return;
     const HydrologyTerrain& terrain = *ctx.terrain;
@@ -509,6 +519,7 @@ void P7BasinLevel(StepContext& ctx)
 //   its soil room (capacity - soilMoisture); a full soil's share stays in the river. riverStore -> soilMoisture, store to store.
 void P8FloodplainAndCounters(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P8.FloodplainAndCounters", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BasinState& basins = *ctx.basins;
@@ -626,6 +637,7 @@ void P8FloodplainAndCounters(StepContext& ctx)
 // (Passability::Deep), glacierCells (non-Ocean, glacier >= glacier.biome_min). No water store is touched.
 void P9Passability(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P9.Passability", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     const BasinState& basins = *ctx.basins;
@@ -659,6 +671,7 @@ void P9Passability(StepContext& ctx)
 // clears (the reset). A null snowPack reads 0. Existing glacier mass is untouched (P2 keeps melting it); no water moves.
 void P10GlacierCounters(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P10.GlacierCounters", kHydrologyCategory);
     if (static_cast<int32_t>(ctx.input->week) != ctx.params->glacierCheckWeek) return;
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
@@ -720,6 +733,7 @@ inline void ClampFlow(float& v) { if (!(v >= 0.0f)) v = 0.0f; }
 // store and never "corrects" the balance (GDD EC-12).
 void P11ClampAndTotals(StepContext& ctx)
 {
+    DIA_PROFILE_SCOPE("Hydrology.P11.ClampAndTotals", kHydrologyCategory);
     const HydrologyTerrain& terrain = *ctx.terrain;
     HydrologyFields& f = *ctx.fields;
     BasinState& basins = *ctx.basins;

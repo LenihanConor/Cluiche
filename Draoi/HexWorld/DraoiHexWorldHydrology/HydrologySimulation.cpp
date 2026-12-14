@@ -2,6 +2,7 @@
 
 #include <DiaCore/Core/Assert.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaPathfinding/GridSearch.h>
 #include <DiaPathfinding/HexNeighbours.h>
@@ -17,6 +18,10 @@
 #include <vector>
 
 namespace Draoi::HexWorld::Hydrology {
+
+namespace {
+constexpr Dia::Observation::Profile::ProfileCategory kHydrologyCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
+}
 
 using Dia::Core::Containers::String256;
 
@@ -497,6 +502,7 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
         DIA_ASSERT(false, "HydrologySimulation::Step called before a successful Initialise");
         return;
     }
+    DIA_PROFILE_SCOPE("Hydrology.Step", kHydrologyCategory);
     HydrologyParameters effective = params;
     ApplyInitOnly(effective, mParams);
     if (!LiveKeysEqual(effective, mTablesParams)) RebuildParameterTables(effective);
