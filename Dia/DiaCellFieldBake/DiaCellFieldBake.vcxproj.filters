@@ -36,6 +36,9 @@
     <ClInclude Include="BakedWorld.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\SyntheticWorld.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">

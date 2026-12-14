@@ -33,6 +33,7 @@
     <ClInclude Include="ResolutionPolicy.h" />
     <ClInclude Include="AffectedRect.h" />
     <ClInclude Include="BakedWorld.h" />
+    <ClInclude Include="Testing\SyntheticWorld.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
