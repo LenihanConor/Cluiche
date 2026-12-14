@@ -2943,5 +2943,11 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeExhaustive.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
+    <ClCompile Include="Core\Containers\TestGrowableArray.cpp">
+      <Filter>Core\Containers</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\TestManifestFootprint.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

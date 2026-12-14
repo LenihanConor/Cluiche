@@ -334,7 +334,7 @@ TEST(DiaValueSchemaModuleEdge, UnicodeAliasIsKeptByteForByte)
 	EXPECT_STREQ(m.GetSchemaRoot(0), "caf\xC3\xA9_\xE6\x97\xA5");
 }
 
-TEST(DiaValueSchemaModuleEdge, ConfigOfExactly255CharsLoadsAnd300CharsIsTruncatedPin)
+TEST(DiaValueSchemaModuleEdge, ConfigOfExactly255CharsAnd300CharsBothLoad)
 {
 	SchemaTempDirectory dir("ModEdge_Cfg255");
 	dir.Write("a.schema.json", GoodFile("cfg.fmt", "k"));
@@ -349,15 +349,15 @@ TEST(DiaValueSchemaModuleEdge, ConfigOfExactly255CharsLoadsAnd300CharsIsTruncate
 		EXPECT_EQ(g_module->GetSchemaRootCount(), 1u);
 		EXPECT_EQ(g_module->GetService()->Count(), 1u);
 	}
-	// PIN: the manifest holds the config in a String256; a longer config is cut and so is malformed JSON.
+	// The manifest config is an unbounded std::string (was String256, cut at 255): a longer config still loads.
 	std::string tooLong = head + std::string(300 - head.size() - 1, ' ') + "}";
 	{
 		FakeCodeSideSource src;
 		Harness h(tooLong, src);
 		ASSERT_TRUE(h.Start());
-		EXPECT_EQ(g_module->GetSchemaRootCount(), 0u);
+		EXPECT_EQ(g_module->GetSchemaRootCount(), 1u);
 		ASSERT_NE(g_module->GetService(), nullptr);
-		EXPECT_EQ(g_module->GetService()->Count(), 0u);
+		EXPECT_EQ(g_module->GetService()->Count(), 1u);
 	}
 }
 

@@ -2,6 +2,7 @@
 
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
+#include <DiaCore/Containers/Arrays/GrowableArray.h>
 #include <DiaCore/Strings/String256.h>
 #include <DiaStreams/OverflowPolicy.h>
 
@@ -47,14 +48,14 @@ namespace Dia { namespace ApplicationFlow {
         Dia::Core::StringCRC typeId;
 
         // Stage names this module is active in. Use StringCRC("all") as a sentinel meaning always active.
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64> stages;   // matches the stage table (64)
+        Dia::Core::Containers::GrowableArray<Dia::Core::StringCRC>     stages;
 
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>  dependencies;
-        Dia::Core::Containers::DynamicArrayC<ChannelBinding, 16>       channels;
+        Dia::Core::Containers::GrowableArray<Dia::Core::StringCRC>    dependencies;
+        Dia::Core::Containers::GrowableArray<ChannelBinding>          channels;
 
         // Optional tick-order declaration: instance ids of modules in the same PU that must be listed earlier.
         // Enforced by `dia validate manifest` only; the runtime ignores it. Carried so the editor round-trips it.
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 8>  requiresTickAfter;
+        Dia::Core::Containers::GrowableArray<Dia::Core::StringCRC>    requiresTickAfter;
 
         // Raw JSON config blob for this module (avoids Json::Value dependency in the header)
         std::string configJson;   // unbounded; was String256 and silently truncated at 255 chars
@@ -71,7 +72,7 @@ namespace Dia { namespace ApplicationFlow {
         bool  dedicatedThread = false;
         unsigned int maxCatchUpTicksPerFrame = 5;
 
-        Dia::Core::Containers::DynamicArrayC<ModuleDeclaration, 64> modules;
+        Dia::Core::Containers::GrowableArray<ModuleDeclaration> modules;
     };
 
     // Launch-preset limits (launch-presets spec AC 1-2)
@@ -107,7 +108,7 @@ namespace Dia { namespace ApplicationFlow {
         Dia::Core::Containers::String256        manifestPath;
 
         // v3 fields: per-stage transition targets and auto-advance flag
-        Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 64>  transitions;
+        Dia::Core::Containers::GrowableArray<Dia::Core::StringCRC>  transitions;
         bool                                                            autoAdvance = false;
 
         // Launch presets: range into ApplicationManifestV3's shared preset table (compact; see

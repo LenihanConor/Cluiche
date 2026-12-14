@@ -684,6 +684,9 @@
     <ClInclude Include="Strings\Base64.h">
       <Filter>Strings</Filter>
     </ClInclude>
+    <ClInclude Include="Containers\Arrays\GrowableArray.h">
+      <Filter>Containers\Arrays</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Metadata\DescriptionRegistry.cpp">

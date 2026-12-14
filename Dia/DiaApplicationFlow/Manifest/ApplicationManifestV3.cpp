@@ -1,6 +1,7 @@
 #include "ApplicationManifestV3.h"
 #include <DiaCore/Json/external/json/json.h>
 #include <string.h>
+#include <utility>
 
 namespace Dia { namespace ApplicationFlow {
 
@@ -11,10 +12,10 @@ ApplicationManifestV3::~ApplicationManifestV3()
 
 ApplicationManifestV3::ApplicationManifestV3(ApplicationManifestV3&& other) noexcept
     : version(other.version)
-    , stages(other.stages)
+    , stages(std::move(other.stages))
     , initialStage(other.initialStage)
     , streams(other.streams)
-    , processingUnits(other.processingUnits)
+    , processingUnits(std::move(other.processingUnits))
     , diagameConfig(other.diagameConfig)
     , presets(other.presets)
     , presetOverridePoolUsed(other.presetOverridePoolUsed)
@@ -29,10 +30,10 @@ ApplicationManifestV3& ApplicationManifestV3::operator=(ApplicationManifestV3&& 
     {
         delete diagameConfig;
         version         = other.version;
-        stages          = other.stages;
+        stages          = std::move(other.stages);
         initialStage    = other.initialStage;
         streams         = other.streams;
-        processingUnits = other.processingUnits;
+        processingUnits = std::move(other.processingUnits);
         diagameConfig   = other.diagameConfig;
         presets         = other.presets;
         presetOverridePoolUsed = other.presetOverridePoolUsed;
