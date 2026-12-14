@@ -1,12 +1,17 @@
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
+#include <DiaCore/Core/Assert.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaPathfinding/GridSearch.h>
 #include <DiaPathfinding/HexNeighbours.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
+#include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <utility>
 #include <functional>
 #include <vector>
 
@@ -250,6 +255,62 @@ bool BuildRouting(const HydrologyTerrain& terrain, const Dia::Core::Containers::
     return false;
 }
 
+// Init-only members (basin.depth_scale, basin.min_cells, basin.min_capacity, init.*, spinup.*) of `p` take `init`'s values.
+void ApplyInitOnly(HydrologyParameters& p, const HydrologyParameters& init)
+{
+    p.basinDepthScale = init.basinDepthScale;
+    p.basinMinCells = init.basinMinCells;
+    p.basinMinCapacity = init.basinMinCapacity;
+    p.initSoilFraction = init.initSoilFraction;
+    p.initGroundFraction = init.initGroundFraction;
+    p.spinupLakeSeedCold = init.spinupLakeSeedCold;
+    p.spinupGlacierSeedMax = init.spinupGlacierSeedMax;
+}
+
+// True when every live member of `a` equals `b`'s. Both sets carry the same init-only values (Step builds `a` with
+// ApplyInitOnly from the Initialise copy the tables were built from), so a whole-struct byte compare is a live-key compare.
+// HydrologyParameters is 4-byte members only (no padding).
+bool LiveKeysEqual(const HydrologyParameters& a, const HydrologyParameters& b)
+{
+    return std::memcmp(&a, &b, sizeof(HydrologyParameters)) == 0;
+}
+
+template <class T>
+void CopyArray(Dia::Core::Containers::DynamicArray<T>& dst, const Dia::Core::Containers::DynamicArray<T>& src)
+{
+    DIA_ASSERT(dst.Size() == src.Size(), "Hydrology working set size mismatch");
+    if (src.Size() > 0) std::memcpy(&dst[0], &src[0], sizeof(T) * src.Size());
+}
+
+void CopyFields(HydrologyFields& d, const HydrologyFields& s)
+{
+    CopyArray(d.surfaceWater, s.surfaceWater); CopyArray(d.soilMoisture, s.soilMoisture); CopyArray(d.groundWater, s.groundWater);
+    CopyArray(d.riverStore, s.riverStore);     CopyArray(d.riverFlow, s.riverFlow);       CopyArray(d.meanFlow, s.meanFlow);
+    CopyArray(d.ice, s.ice);                   CopyArray(d.glacier, s.glacier);           CopyArray(d.openWater, s.openWater);
+    CopyArray(d.inundatedWeeks, s.inundatedWeeks); CopyArray(d.exposedWeeks, s.exposedWeeks); CopyArray(d.snowYears, s.snowYears);
+    CopyArray(d.lowFlowWeeks, s.lowFlowWeeks); CopyArray(d.glacierWeeks, s.glacierWeeks); CopyArray(d.glacierFreeWeeks, s.glacierFreeWeeks);
+    CopyArray(d.glacierEligible, s.glacierEligible); CopyArray(d.flooded, s.flooded); CopyArray(d.passability, s.passability);
+}
+
+// soilCapacity[biome] * soilDepthMult[c] into `out` (resized to n only when empty, so a rebuild never reallocates).
+void FillEffectiveSoilCapacity(Dia::Core::Containers::DynamicArray<float>& out, const HydrologyTerrain& t,
+                               const HydrologyParameters& p, uint32_t biomeCount, BiomeIndex fallback)
+{
+    const uint32_t n = static_cast<uint32_t>(t.width) * static_cast<uint32_t>(t.height);
+    if (out.Size() != n)
+    {
+        out.RemoveAll();
+        out.Reserve(n + 8);
+        for (uint32_t c = 0; c < n; ++c) out.Add(0.0f);
+    }
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        BiomeIndex b = t.biome[c];
+        if (b == kNoBiome || b >= biomeCount) b = fallback;
+        out[c] = p.soilCapacity[b] * t.soilDepthMult[c];
+    }
+}
+
 } // namespace
 
 void HydrologySimulation::BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
@@ -358,6 +419,62 @@ void HydrologySimulation::BuildInundated()
 
 void HydrologySimulation::BuildRoutingTables()
 {
+    const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
+    mReleaseRate.RemoveAll();
+    mReleaseRate.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) mReleaseRate.Add(0.0f);
+}
+
+void HydrologySimulation::RebuildParameterTables(const HydrologyParameters& params)
+{
+    // Hook for task 6: per-cell release rate k[c] is filled here from the live routing.* keys (mReleaseRate is sized).
+    mFloodAlpha = params.floodMeanWeeks > 0.0f ? 1.0f - std::pow(0.5f, 1.0f / params.floodMeanWeeks) : 1.0f;
+    FillEffectiveSoilCapacity(mEffectiveSoilCapacity, mTerrain, params, mBiomeCount, mFallbackBiome);
+    mTablesParams = params;
+}
+
+void HydrologySimulation::RebaselineStorage()
+{
+    if (!mInitialised) return;
+    WaterTotals baseline;
+    SumStores(mTerrain, mOceanBiome, mFields, mBasins, baseline);
+    mStoragePrev = baseline.storage;
+}
+
+void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInput& input,
+                               Dia::ParallelExecutor::IParallelExecutor& executor)
+{
+    if (!mInitialised)
+    {
+        DIA_ASSERT(false, "HydrologySimulation::Step called before a successful Initialise");
+        return;
+    }
+    HydrologyParameters effective = params;
+    ApplyInitOnly(effective, mParams);
+    if (!LiveKeysEqual(effective, mTablesParams)) RebuildParameterTables(effective);
+
+    BuildInundated();
+    CopyFields(mWorkFields, mFields);
+    CopyArray(mWorkBasins.volume, mBasins.volume);
+    CopyArray(mWorkBasins.iceFraction, mBasins.iceFraction);
+    CopyArray(mWorkBasins.level, mBasins.level);
+    mTotals = WaterTotals();
+
+    StepContext ctx;
+    ctx.terrain = &mTerrain;
+    ctx.oceanBiome = mOceanBiome;
+    ctx.params = &effective;
+    ctx.input = &input;
+    ctx.executor = &executor;
+    ctx.fields = &mWorkFields;
+    ctx.basins = &mWorkBasins;
+    ctx.totals = &mTotals;
+    ctx.storagePrev = mStoragePrev;
+    RunPasses(ctx);
+
+    mStoragePrev = mTotals.storage;
+    std::swap(mFields, mWorkFields);
+    std::swap(mBasins, mWorkBasins);
 }
 
 bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const HydrologyParameters& params,
@@ -391,17 +508,11 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     newFields.Resize(n);
     newBasins.Resize(workingCount);
 
-    // Effective soil capacity; unknown biome indices resolve to the registry fallback row.
+    // Effective soil capacity (same fill RebuildParameterTables uses); unknown biome indices resolve to the registry fallback.
     const BiomeIndex ocean = biomes.Role(BiomeRole::Ocean);
     const BiomeIndex fallback = biomes.Role(BiomeRole::Fallback);
     Dia::Core::Containers::DynamicArray<float> newCapacity;
-    newCapacity.Reserve(n + 8);
-    for (uint32_t c = 0; c < n; ++c)
-    {
-        BiomeIndex b = newTerrain.biome[c];
-        if (b == kNoBiome || b >= biomes.Count()) b = fallback;
-        newCapacity.Add(params.soilCapacity[b] * newTerrain.soilDepthMult[c]);
-    }
+    FillEffectiveSoilCapacity(newCapacity, newTerrain, params, biomes.Count(), fallback);
 
     // Lake footprints hold no land stores.
     Dia::Core::Containers::DynamicArray<uint8_t> inLake;
@@ -449,8 +560,19 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     for (uint32_t c = 0; c < n; ++c) mInundated.Add(0);
     BuildInundated();
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
+    mBiomeCount = biomes.Count();
+    mFallbackBiome = fallback;
+    mWorkFields.Resize(n);
+    mWorkBasins.Resize(workingCount);
+    mTotals = WaterTotals();
     BuildRoutingTables();
+    RebuildParameterTables(mParams);
     mInitialised = true;
+    {
+        WaterTotals baseline;
+        SumStores(mTerrain, mOceanBiome, mFields, mBasins, baseline);
+        mStoragePrev = baseline.storage;
+    }
     return true;
 }
 

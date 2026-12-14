@@ -8,6 +8,8 @@
 #include <DraoiHexWorldHydrology/HydrologyParameters.h>
 #include <DraoiHexWorldHydrology/BasinCurve.h>
 #include <DraoiHexWorldHydrology/HydrologyTypes.h>
+#include <DraoiHexWorldHydrology/WaterInput.h>
+#include <DiaParallelExecutor/IParallelExecutor.h>
 
 #include <vector>
 
@@ -17,7 +19,7 @@ namespace Testing { struct SimulationAccess; }
 
 class HydrologySimulation
 {
-    friend struct Testing::SimulationAccess;   // Testing/HydrologyTestAccess.h: reaches BuildInundated()
+    friend struct Testing::SimulationAccess;   // Testing/HydrologyTestAccess.h: reaches private rebuilds and tables
 public:
     // Validates the terrain structurally, then copies it and sizes the committed state. All-or-nothing: on failure
     // returns false with `err` naming the first problem and the simulation is exactly as it was before the call.
@@ -52,6 +54,24 @@ public:
     // over the footprint); level, openWater and passability are re-derived. Safe no-op before a successful Initialise.
     void ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer);
 
+    // One weekly step. `params` is the caller's ParamBinding snapshot: live members (freeze, soil, evap, routing, flood, river,
+    // glacier, wetness, basin.evap_rate, basin.ford_depth, the biome maps) take effect at this call; init-only members
+    // (basin.depth_scale, basin.min_cells, basin.min_capacity, init.*, spinup.*) are ignored in favour of the Initialise-time
+    // copy. When the live members differ from those the tables were built from, RebuildParameterTables runs first. Copies the
+    // committed state to the working set, runs the passes on it, then swaps. Allocates nothing. Before a successful Initialise:
+    // DIA_ASSERT in Debug, no-op in Release.
+    void Step(const HydrologyParameters& params, const WaterInput& input, Dia::ParallelExecutor::IParallelExecutor& executor);
+
+    // Totals of the most recent Step (zero after Initialise).
+    const WaterTotals& LastTotals() const { return mTotals; }
+
+    // Rebuilds the parameter-derived tables (release rate, flood alpha, effective soil capacity) from `params` (the effective
+    // set). Sizes never change; no allocation. Initialise calls it; Step calls it when live keys changed.
+    void RebuildParameterTables(const HydrologyParameters& params);
+
+    // Resets the stored-water baseline to the committed state so the next Step's `error` excludes edits made between steps.
+    void RebaselineStorage();
+
     // Per working basin (indexed by working position): the pit cell, lowest bed elevation in the footprint, ties by
     // lowest cell index. Sized at Initialise.
     const Dia::Core::Containers::DynamicArray<uint32_t>& BasinPitCells() const { return mBasinPit; }
@@ -77,7 +97,7 @@ private:
                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
     // Rebuilds mInundated from the committed basin levels. No allocation.
     void BuildInundated();
-    // Routing tables (Feature 2 fills this).
+    // Routing tables (sized here; the release-rate formula arrives with water-pipeline task 6).
     void BuildRoutingTables();
 
     HydrologyTerrain mTerrain;
@@ -90,7 +110,16 @@ private:
     Dia::Core::Containers::DynamicArray<uint8_t>  mFlowDirection;
     Dia::Core::Containers::DynamicArray<uint32_t> mDownstream;
     Dia::Core::Containers::DynamicArray<uint32_t> mTopoOrder;
-    HydrologyParameters mParams;       // copy taken at Initialise (ApplyPhaseSeed)
+    HydrologyParameters mParams;       // copy taken at Initialise (ApplyPhaseSeed); source of the init-only members in Step
+    HydrologyParameters mTablesParams; // effective set the parameter tables were last built from
+    HydrologyFields  mWorkFields;      // working set for Step, sized at Initialise
+    BasinState       mWorkBasins;
+    Dia::Core::Containers::DynamicArray<float> mReleaseRate;   // per cell, filled by task 6
+    float            mFloodAlpha = 0.0f;
+    WaterTotals      mTotals;
+    double           mStoragePrev = 0.0;
+    uint32_t         mBiomeCount = 0;
+    BiomeIndex       mFallbackBiome = kNoBiome;
     Dia::Core::Containers::DynamicArray<uint32_t> mBasinPit;     // per working basin
     Dia::Core::Containers::DynamicArray<uint8_t>  mInundated;    // per cell
     BiomeIndex          mOceanBiome = kNoBiome;

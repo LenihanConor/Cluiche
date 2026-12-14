@@ -24,6 +24,12 @@ struct SimulationAccess
 {
     // Rebuilds the per-cell inundated bytes from the committed basin levels (what Step does at its start).
     static void BuildInundated(HydrologySimulation& sim) { sim.BuildInundated(); }
+    // The effective parameter set the tables were last built from, and the flood alpha / release-rate tables.
+    static const HydrologyParameters& TablesParams(const HydrologySimulation& sim) { return sim.mTablesParams; }
+    static float FloodAlpha(const HydrologySimulation& sim) { return sim.mFloodAlpha; }
+    static const Dia::Core::Containers::DynamicArray<float>& ReleaseRate(const HydrologySimulation& sim) { return sim.mReleaseRate; }
+    // Initialise-time parameter copy (source of the init-only members in Step).
+    static const HydrologyParameters& InitParams(const HydrologySimulation& sim) { return sim.mParams; }
 };
 
 } // Draoi::HexWorld::Hydrology::Testing
