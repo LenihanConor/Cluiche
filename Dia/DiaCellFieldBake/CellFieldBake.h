@@ -25,6 +25,13 @@ namespace Dia::CellFieldBake
     static constexpr const char* kMetricBakeMs = "cfb.bake_ms";        // last bake duration, milliseconds
     static constexpr const char* kMetricBakeBytes = "cfb.bake_bytes";  // last bake output size, bytes
 
+    // Gauges for BakeWorld and incremental rebake (AC 11).
+    static constexpr const char* kMetricTilesBaked = "cfb.tiles_baked";       // tiles baked by last BakeWorld/RebakeBegin
+    static constexpr const char* kMetricResidentBytes = "cfb.resident_bytes"; // live ByteSize + pending tiles ByteSize
+    static constexpr const char* kMetricTileBakeMs = "cfb.tile_bake_ms";      // duration of last single tile bake (last-writer-wins)
+    static constexpr const char* kMetricRebakeMs = "cfb.rebake_ms";           // wall-clock ms of last RebakeBegin
+    static constexpr const char* kMetricPendingTiles = "cfb.pending_tiles";   // pending tile count
+
     // Bake parameters
     struct BakeParams
     {

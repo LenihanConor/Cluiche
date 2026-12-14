@@ -3,9 +3,12 @@
 #include "AffectedRect.h"
 
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaParallelExecutor/IParallelExecutor.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <mutex>
 
@@ -34,6 +37,13 @@ namespace Dia::CellFieldBake
         mPendingCount = 0;
         mLastRebakeTiles = 0;
         mBaked = true;
+
+        // Record resident_bytes and pending_tiles gauges
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(mLive.ByteSize()));
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricPendingTiles))->Set(0.0);
+
         return true;
     }
 
@@ -80,6 +90,13 @@ namespace Dia::CellFieldBake
         // TODO(task 9): forward Commit to ITilePostPass here.
         TexelRect out;
         out.x = x0; out.y = y0; out.w = x1 - x0; out.h = y1 - y0;
+
+        // Update pending_tiles and resident_bytes gauges
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricPendingTiles))->Set(0.0);
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(mLive.ByteSize()));
+
         return out;
     }
 
@@ -97,11 +114,16 @@ namespace Dia::CellFieldBake
         }
         mPendingCount = 0;
         // TODO(task 9): forward Discard to ITilePostPass here.
+
+        // Update pending_tiles gauge to 0
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricPendingTiles))->Set(0.0);
     }
 
     bool BakedWorld::RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,
                                  Dia::ParallelExecutor::IParallelExecutor& executor)
     {
+        DIA_PROFILE_SCOPE("cellfieldbake.rebake_begin", ::Dia::Observation::Profile::Category::kDiaGraphics);
         if (!mBaked)
         {
             DIA_LOG_ERROR("CFB", "RebakeBegin: no world baked yet");
@@ -142,6 +164,7 @@ namespace Dia::CellFieldBake
         std::atomic<bool> failed{ false };
         std::mutex progressMutex;
         uint32_t done = 0;
+        const auto startTime = std::chrono::high_resolution_clock::now();
 
         executor.ParallelFor(total, 1, [&](uint32_t begin, uint32_t end)
         {
@@ -176,6 +199,29 @@ namespace Dia::CellFieldBake
             mPending[idx] = static_cast<BakedFields&&>(scratch[i]);
         }
         mLastRebakeTiles = total;
+
+        // Record metrics
+        const auto endTime = std::chrono::high_resolution_clock::now();
+        const auto rebakeMs = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count();
+
+        // Calculate resident bytes = live + pending
+        size_t pendingBytes = 0;
+        for (uint32_t i = 0; i < mInfo.Count(); ++i)
+        {
+            if (mPendingFlag[i])
+                pendingBytes += mPending[i].ByteSize();
+        }
+        const size_t totalResident = mLive.ByteSize() + pendingBytes;
+
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricRebakeMs))->Set(static_cast<double>(rebakeMs));
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricPendingTiles))->Set(static_cast<double>(mPendingCount));
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(totalResident));
+
+        DIA_LOG_INFO("CFB", "RebakeBegin: %u cells, %u tiles rebaked, %lld ms, %u pending",
+                     count, total, rebakeMs, mPendingCount);
         return true;
     }
 }

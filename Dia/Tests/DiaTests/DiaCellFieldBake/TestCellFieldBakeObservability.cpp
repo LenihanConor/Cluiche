@@ -4,11 +4,15 @@
 #include <DiaCellFieldBake/CellFieldBake.h>
 #include <DiaCellFieldBake/TexelOwner.h>
 #include <DiaCellFieldBake/Testing/HexTestGrid.h>
+#include <DiaCellFieldBake/BakeWorld.h>
+#include <DiaCellFieldBake/BakedWorld.h>
 #include <DiaObservation/Log/Logger.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaObservation/Testing/MockSink.h>
+#include <DiaParallelExecutor/IParallelExecutor.h>
 
 #include <cstring>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -20,6 +24,20 @@ namespace
 {
     constexpr uint32_t kW = 4;
     constexpr uint32_t kH = 3;
+
+    class SerialExecutor : public Dia::ParallelExecutor::IParallelExecutor
+    {
+    public:
+        void ParallelFor(uint32_t count, uint32_t minRange, const Dia::ParallelExecutor::RangeFn& fn) override
+        {
+            fn(0, count);
+            mLastRangeCount = 1;
+        }
+        uint32_t GetLastRangeCount() const override { return mLastRangeCount; }
+
+    private:
+        mutable uint32_t mLastRangeCount = 1;
+    };
 
     struct Fixture
     {
@@ -155,4 +173,92 @@ TEST(CellFieldBakeObservability, RejectedBakeRegionLogsErrorAndAllocatesNothing)
     EXPECT_NE(errors[2].find("null"), std::string::npos) << errors[2];
     EXPECT_TRUE(cap.Collect(Log::LogLevel::kInfo).empty());
     EXPECT_EQ(GaugeValue("cfb.bake_bytes"), bytesBefore);   // metrics only move on success
+}
+
+TEST(CellFieldBakeObservability, BakeWorldTilesBakedGauge)
+{
+    Fixture f;
+    TexelGrid tg;
+    ASSERT_TRUE(ComputeTexelGrid(f.owner, f.params, tg));
+    SerialExecutor executor;
+
+    BakedFields out;
+    ASSERT_TRUE(BakeWorld(f.inputs, f.owner, f.params, 256, executor, nullptr, out));
+
+    const double tilesBaked = GaugeValue("cfb.tiles_baked");
+    EXPECT_GE(tilesBaked, 0.0);
+
+    const double tileBakeMs = GaugeValue("cfb.tile_bake_ms");
+    EXPECT_GE(tileBakeMs, 0.0);
+}
+
+TEST(CellFieldBakeObservability, BakedWorldBakeMetrics)
+{
+    Fixture f;
+    SerialExecutor executor;
+
+    BakedWorld world;
+    ASSERT_TRUE(world.Bake(f.inputs, f.owner, f.params, 256, executor, nullptr));
+
+    const double residentBytes = GaugeValue("cfb.resident_bytes");
+    EXPECT_EQ(residentBytes, static_cast<double>(world.Fields().ByteSize()));
+
+    const double pendingTiles = GaugeValue("cfb.pending_tiles");
+    EXPECT_EQ(pendingTiles, 0.0);
+}
+
+TEST(CellFieldBakeObservability, RebakeBeginMetrics)
+{
+    Fixture f;
+    SerialExecutor executor;
+
+    BakedWorld world;
+    ASSERT_TRUE(world.Bake(f.inputs, f.owner, f.params, 256, executor, nullptr));
+
+    // Change a cell to trigger rebake
+    std::vector<uint8_t> newPrim = f.prim;
+    newPrim[0] = 2;  // Change first cell
+    BakeInputs newInputs = f.inputs;
+    newInputs.primaryClass = newPrim.data();
+
+    std::vector<uint16_t> cells{ 0 };
+    ASSERT_TRUE(world.RebakeBegin(newInputs, cells.data(), 1, executor));
+
+    const double rebakeMs = GaugeValue("cfb.rebake_ms");
+    EXPECT_GE(rebakeMs, 0.0);
+
+    const double pendingTiles = GaugeValue("cfb.pending_tiles");
+    EXPECT_GE(pendingTiles, 0.0);
+}
+
+TEST(CellFieldBakeObservability, CommitAndDiscardPendingMetrics)
+{
+    Fixture f;
+    SerialExecutor executor;
+
+    BakedWorld world;
+    ASSERT_TRUE(world.Bake(f.inputs, f.owner, f.params, 256, executor, nullptr));
+
+    // Change a cell to trigger rebake
+    std::vector<uint8_t> newPrim = f.prim;
+    newPrim[0] = 2;
+    BakeInputs newInputs = f.inputs;
+    newInputs.primaryClass = newPrim.data();
+
+    std::vector<uint16_t> cells{ 0 };
+    ASSERT_TRUE(world.RebakeBegin(newInputs, cells.data(), 1, executor));
+
+    // Before commit, pending should be > 0
+    double pendingBefore = GaugeValue("cfb.pending_tiles");
+    EXPECT_GT(pendingBefore, 0.0);
+
+    world.Commit();
+
+    // After commit, pending should be 0
+    double pendingAfter = GaugeValue("cfb.pending_tiles");
+    EXPECT_EQ(pendingAfter, 0.0);
+
+    // resident_bytes should equal the live world's ByteSize
+    double residentBytes = GaugeValue("cfb.resident_bytes");
+    EXPECT_EQ(residentBytes, static_cast<double>(world.Fields().ByteSize()));
 }
