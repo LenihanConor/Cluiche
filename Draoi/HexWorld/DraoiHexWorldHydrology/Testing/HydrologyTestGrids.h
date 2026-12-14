@@ -389,6 +389,49 @@ inline HydrologyTerrain MakeSmallAndLargeRiver()
     return t;
 }
 
+// Task 22 (AC 23): a Small-size (66 x 42, the World Generation Small dimensions) hand-built world. The ground falls south
+// (elevation 10 + 0.1 per row from the bottom, +3 on the northern 6 rows, the glaciable highland). Every cell above the last
+// row drains S (flowDirection 4); the last row is the Ocean edge (the test marks it, a sink here). Three whole-column river
+// networks (x = 10, 40, 55), two lakes (x = 20 rows 8..11, x = 50 rows 18..21) and a dry basin (x = 30 rows 24..27), each
+// basin with its spill cell and a river from it south to the coast. Biomes are mixed by the test. Spill heights equal the
+// gradient at the spill cell and beds lie 0.5..1.0 below it, so the basins are real depressions.
+inline HydrologyTerrain MakeSmallWorld()
+{
+    using namespace TestGridDetail;
+    constexpr uint32_t kW = 66, kH = 42;
+    HydrologyTerrain t = BlankSized(kW, kH);
+    auto ground = [](uint32_t y) { return 10.0f + static_cast<float>(41u - y) * 0.1f + (y < 6u ? 3.0f : 0.0f); };
+    for (uint32_t y = 0; y < kH; ++y)
+        for (uint32_t x = 0; x < kW; ++x)
+        {
+            const uint32_t c = Idx(t, x, y);
+            t.elevation[c] = t.bedElevation[c] = ground(y);
+            t.flowDirection[c] = (y + 1 < kH) ? 4 : 6;
+            t.flowAccumulation[c] = static_cast<float>(y + 1);
+        }
+    auto river = [&](uint32_t x, uint32_t y0) {
+        for (uint32_t y = y0; y < kH; ++y)
+        {
+            t.isRiver[Idx(t, x, y)] = 1;
+            t.flowDirection[Idx(t, x, y)] = (y + 1 < kH) ? 4 : 6;
+        }
+    };
+    river(10, 0);
+    river(40, 0);
+    river(55, 15);
+    auto basin = [&](uint32_t x, uint32_t y0, bool lake) {
+        const float spill = ground(y0 + 4);
+        const float beds[4] = { spill - 0.5f, spill - 1.0f, spill - 1.0f, spill - 0.75f };
+        for (uint32_t i = 0; i < 4; ++i) t.flowDirection[Idx(t, x, y0 + i)] = 6;
+        AddColumnBasin(t, x, y0, 4, beds, spill, lake);
+        river(x, y0 + 4);
+    };
+    basin(20, 8, true);
+    basin(50, 18, true);
+    basin(30, 24, false);
+    return t;
+}
+
 // AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.
 inline void MarkProtected(HydrologyTerrain& t,

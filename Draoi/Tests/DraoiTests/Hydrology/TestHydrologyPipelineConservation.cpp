@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace
@@ -608,4 +610,160 @@ TEST(HydrologyPipelineSeededStart, ZeroBaselineBalanceHoldsFromWeekOne)
         ExpectBalance(run.r.sim.LastTotals(), "zero baseline", w);
         EXPECT_NEAR(run.r.sim.LastTotals().in, run.rainOnLand, 1e-6 * std::max(1.0, run.rainOnLand));
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Long conservation runs (water-pipeline task 22; ACs 22 and 23). SLOW_ suite: skipped by the normal filters.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+    constexpr double kTwoPi = 6.283185307179586;
+
+    // Multi-year scripted weather: a yearly cycle, a 4-year and a 40-year cycle in rain and temperature, a drought year every
+    // 9th year, freezing winters (temperature below freeze.threshold 0.25), colder highland (cells whose row < highRows),
+    // snow pack and glacier input in the cold, signed extraWater / groundWaterInfluence, and draws. Arrays live in the object.
+    struct LongScript
+    {
+        std::vector<float> rain, temp, snow, glacier, extra, gwi, draw;
+        uint32_t width, highRows;
+        LongScript(uint32_t n, uint32_t w, uint32_t highRowCount)
+            : rain(n), temp(n), snow(n), glacier(n), extra(n), gwi(n), draw(n), width(w), highRows(highRowCount) {}
+
+        WaterInput Week(uint32_t w)
+        {
+            const uint32_t n = static_cast<uint32_t>(rain.size());
+            const double year = static_cast<double>(w) / 52.0;
+            const double yearPhase = kTwoPi * static_cast<double>(w % 52u) / 52.0;
+            const double c4 = std::sin(kTwoPi * year / 4.0), c40 = std::sin(kTwoPi * year / 40.0);
+            const bool drought = (w / 52u) % 9u == 5u;
+            const double wet = std::max(0.0, (0.6 + 0.4 * std::sin(yearPhase)) * (1.0 + 0.5 * c4) * (1.0 + 0.4 * c40)) * (drought ? 0.03 : 1.0);
+            const double season = 0.5 - 0.35 * std::cos(yearPhase) + 0.08 * c4 + 0.08 * c40;
+            for (uint32_t c = 0; c < n; ++c)
+            {
+                const bool high = (c / width) < highRows;
+                const double tc = std::min(1.0, std::max(0.0, season - (high ? 0.25 : 0.0) + 0.05 * (static_cast<double>(c % 3u) - 1.0)));
+                temp[c] = static_cast<float>(tc);
+                rain[c] = static_cast<float>(static_cast<double>((c * 37u + w * 13u) % 17u) / 17.0 * 0.6 * wet);
+                snow[c] = tc < 0.25 ? 0.2f * static_cast<float>((c * 11u + w) % 5u) / 4.0f : 0.0f;
+                glacier[c] = (high && tc < 0.2 && (c + w) % 4u == 0u) ? 0.05f : 0.0f;
+                extra[c] = 0.0f;
+                if (c % 7u == 0u && w % 4u == 0u) extra[c] = 0.3f;
+                if (c % 13u == 0u && w % 3u == 0u) extra[c] = -0.2f;
+                gwi[c] = 0.0f;
+                if (c % 5u == 0u && w % 2u == 0u) gwi[c] = 0.03f;
+                if (c % 9u == 0u && w % 2u == 1u) gwi[c] = -0.1f;
+                draw[c] = (c % 6u == 0u) ? 0.08f : 0.0f;
+            }
+            WaterInput in;
+            in.waterToGround = rain.data();
+            in.temperature = temp.data();
+            in.snowPack = snow.data();
+            in.glacierInput = glacier.data();
+            in.extraWater = extra.data();
+            in.groundWaterInfluence = gwi.data();
+            in.sinks.draw = draw.data();
+            in.week = static_cast<uint8_t>(w % 52u);
+            return in;
+        }
+    };
+
+    // Confluence (outlet Ocean) + a lake with an Ocean-bound spill river on x = 8 + a dry basin on x = 1.
+    HydrologyTerrain MakeConfluenceAndLakesGrid()
+    {
+        using namespace TestGridDetail;
+        HydrologyTerrain t = MakeConfluence();
+        const float lakeBeds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+        AddColumnBasin(t, 8, 1, 4, lakeBeds, 9.0f, true);
+        AddColumnBasin(t, 1, 1, 4, lakeBeds, 9.0f, false);
+        for (uint32_t y : { 5u, 6u })
+        {
+            t.isRiver[Idx(t, 8, y)] = 1;
+            t.flowDirection[Idx(t, 8, y)] = 4;
+        }
+        t.isRiver[Idx(t, 1, 5)] = 1;
+        t.flowDirection[Idx(t, 1, 5)] = 4;
+        t.elevation[Idx(t, 8, 7)] = t.bedElevation[Idx(t, 8, 7)] = 8.0f;
+        t = AllLand(t);
+        SetOcean(t, At(t, 8, 7));
+        const Dia::Geometry2D::HexTopology topo(t.width, t.height);
+        SetOcean(t, topo.NeighbourAt(At(t, 4, 4), 4));
+        return t;
+    }
+
+    HydrologyTerrain MakeSmallWorldGrid()
+    {
+        HydrologyTerrain t = MakeSmallWorld();
+        const BiomeRegistry& reg = T::ShippedBiomeRegistry();
+        std::vector<BiomeIndex> land;
+        for (uint32_t b = 0; b < reg.Count(); ++b)
+            if (b != reg.Role(BiomeRole::Ocean) && b != reg.Role(BiomeRole::Lake)) land.push_back(static_cast<BiomeIndex>(b));
+        for (uint32_t c = 0; c < t.biome.Size(); ++c) t.biome[c] = land[(c * 7u + c / t.width) % land.size()];
+        for (uint32_t x = 0; x < t.width; ++x) SetOcean(t, At(t, x, t.height - 1));
+        return t;
+    }
+
+    // Per-week check (every week) plus the 100-year style cumulative drift check when `cumulative` is set.
+    // throughput = sum over weeks of max(in, out), out = seaOut + etOut + drawOut + basinEvapOut; the cumulative bound is
+    // |sum(error)| <= 1e-3 * throughput.
+    void RunLong(const HydrologyTerrain& t, const char* what, uint32_t weeks, uint32_t highRows, bool cumulative)
+    {
+        Rig r;
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        LongScript script(t.biome.Size(), t.width, highRows);
+        Dia::ParallelExecutor::SerialExecutor ex;
+        double errSum = 0.0, throughput = 0.0, worstRel = 0.0;
+        uint32_t breaches = 0;
+        for (uint32_t w = 0; w < weeks; ++w)
+        {
+            r.sim.Step(r.params, script.Week(w), ex);
+            const WaterTotals& tot = r.sim.LastTotals();
+            const double out = tot.seaOut + tot.etOut + tot.drawOut + tot.basinEvapOut;
+            const double scale = std::max({ tot.in, out, 1.0 });
+            worstRel = std::max(worstRel, std::abs(tot.error) / scale);
+            errSum += tot.error;
+            throughput += std::max(tot.in, out);
+            if (std::abs(tot.error) > 1e-4 * scale)
+            {
+                ADD_FAILURE() << what << " week " << w << " in=" << tot.in << " out=" << out << " error=" << tot.error;
+                if (++breaches >= 5) break;
+            }
+        }
+        if (cumulative)
+            EXPECT_LE(std::abs(errSum), 1e-3 * throughput) << what << " sum(error)=" << errSum << " throughput=" << throughput;
+        ::testing::Test::RecordProperty("worstRelError", std::to_string(worstRel));
+        ::testing::Test::RecordProperty("throughput", std::to_string(throughput));
+        std::printf("[task22] %s weeks=%u worstRel=%g throughput=%g errSum=%g\n", what, weeks, worstRel, throughput, errSum);
+        // Ending state: finite, non-negative, and the stored total matches an independent recomputation.
+        ExpectNonNegativeFinite(r.sim, weeks);
+        WaterTotals again;
+        SumStores(t, T::ShippedBiomeRegistry().Role(BiomeRole::Ocean), r.sim.Fields(), r.sim.Basins(), again);
+        EXPECT_TRUE(std::isfinite(again.storage));
+        EXPECT_NEAR(again.storage, r.sim.LastTotals().storage, 1e-9 * std::max(1.0, std::abs(again.storage))) << what;
+    }
+}
+
+TEST(SLOW_HydrologyPipelineConservation, Balance520WeeksOnChain)
+{
+    RunLong(MakeChainGrid(), "chain", 520, 0, false);
+}
+
+TEST(SLOW_HydrologyPipelineConservation, Balance520WeeksOnBasinChain)
+{
+    RunLong(MakeBasinChainGrid(), "basin-chain", 520, 0, false);
+}
+
+TEST(SLOW_HydrologyPipelineConservation, Balance520WeeksOnFloodplain)
+{
+    RunLong(MakeFloodplainGrid(), "floodplain", 520, 0, false);
+}
+
+TEST(SLOW_HydrologyPipelineConservation, Balance520WeeksOnConfluenceAndLakes)
+{
+    RunLong(MakeConfluenceAndLakesGrid(), "confluence+lakes", 520, 0, false);
+}
+
+// AC 23: Small-size hand-built grid, 100 simulated years (5200 weeks), 4-year and 40-year cycles.
+TEST(SLOW_HydrologyPipelineConservation, Drift100YearsOnSmallWorld)
+{
+    RunLong(MakeSmallWorldGrid(), "small world", 5200, 6, true);
 }
