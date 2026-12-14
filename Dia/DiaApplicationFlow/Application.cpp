@@ -1424,9 +1424,10 @@ namespace Dia { namespace ApplicationFlow {
         {
             Dia::API::CommandInfoJson quitCmd;
             quitCmd.name        = Dia::Core::StringCRC("dia.app.quit");
-            quitCmd.description = "Request application shutdown";
-            quitCmd.category    = Dia::Core::StringCRC("dia.app");
-            quitCmd.owner       = "DiaApplicationFlow";
+            quitCmd.meta.description = "Request application shutdown";
+            quitCmd.meta.category    = "dia.app";
+            quitCmd.meta.owner       = "DiaApplicationFlow";
+            quitCmd.meta.effect = Dia::API::CommandEffect::kDestructive;
             quitCmd.callback    = [this](const Json::Value&) -> Json::Value {
                 RequestShutdown();
                 return Json::Value(Json::objectValue);
@@ -1436,9 +1437,10 @@ namespace Dia { namespace ApplicationFlow {
         {
             Dia::API::CommandInfoJson reportCmd;
             reportCmd.name        = Dia::Core::StringCRC("dia.app.report");
-            reportCmd.description = "Report current application state";
-            reportCmd.category    = Dia::Core::StringCRC("dia.app");
-            reportCmd.owner       = "DiaApplicationFlow";
+            reportCmd.meta.description = "Report current application state";
+            reportCmd.meta.category    = "dia.app";
+            reportCmd.meta.owner       = "DiaApplicationFlow";
+            reportCmd.meta.effect = Dia::API::CommandEffect::kObserve;
             reportCmd.callback    = [this](const Json::Value&) -> Json::Value {
                 Json::Value result;
                 result["stage"] = GetCurrentStage().AsChar();
@@ -1509,9 +1511,10 @@ namespace Dia { namespace ApplicationFlow {
         {
             Dia::API::CommandInfoJson stagesCmd;
             stagesCmd.name        = Dia::Core::StringCRC("dia.manifest.stages");
-            stagesCmd.description = "List stages navigable from Boot";
-            stagesCmd.category    = Dia::Core::StringCRC("dia.manifest");
-            stagesCmd.owner       = "DiaApplicationFlow";
+            stagesCmd.meta.description = "List stages navigable from Boot";
+            stagesCmd.meta.category    = "dia.manifest";
+            stagesCmd.meta.owner       = "DiaApplicationFlow";
+            stagesCmd.meta.effect = Dia::API::CommandEffect::kObserve;
             stagesCmd.callback    = [this](const Json::Value&) -> Json::Value {
                 Json::Value result;
                 Json::Value stagesArr(Json::arrayValue);

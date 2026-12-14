@@ -60,8 +60,8 @@ namespace Dia
 			{
 				Dia::API::CommandInfoJson info;
 				info.name        = descriptor.name;
-				info.description = descriptor.description;
-				info.owner       = descriptor.owner;
+				info.meta.description = descriptor.description;
+				info.meta.owner       = descriptor.owner;
 				info.callback    = descriptor.handler;
 				Dia::API::RegisterCommandJson(info);
 			}

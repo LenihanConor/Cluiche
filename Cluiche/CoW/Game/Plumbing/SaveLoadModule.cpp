@@ -196,9 +196,10 @@ void SaveLoadModule::RegisterCommands()
 {
     CommandInfo save;
     save.name        = kCmdSave;
-    save.description = "Queue a save to the named slot (runs at the next sim frame)";
-    save.category    = Dia::Core::StringCRC("cow");
-    save.owner       = "SaveLoadModule";
+    save.meta.description = "Queue a save to the named slot (runs at the next sim frame)";
+    save.meta.category    = "cow";
+    save.meta.owner       = "SaveLoadModule";
+    save.meta.effect      = Dia::API::CommandEffect::kControl;
     save.version     = "1.0.0";
     save.example     = "cow.save quick";
     save.callback    = [this](const CommandArgs& args) -> int {
@@ -218,7 +219,7 @@ void SaveLoadModule::RegisterCommands()
 
     CommandInfo load = save;
     load.name        = kCmdLoad;
-    load.description = "Queue a load from the named slot (runs at the next sim frame)";
+    load.meta.description = "Queue a load from the named slot (runs at the next sim frame)";
     load.example     = "cow.load quick";
     load.callback    = [this](const CommandArgs& args) -> int {
         if (args.positionalArgs.Size() < 1)
@@ -237,7 +238,8 @@ void SaveLoadModule::RegisterCommands()
 
     CommandInfo list = save;
     list.name        = kCmdList;
-    list.description = "List save slots and their file sizes";
+    list.meta.description = "List save slots and their file sizes";
+    list.meta.effect      = Dia::API::CommandEffect::kObserve;
     list.example     = "cow.save.list";
     list.callback    = [this](const CommandArgs&) -> int {
         Dia::Core::Containers::DynamicArrayC<Dia::SaveGame::SlotInfo, 32> slots;

@@ -80,11 +80,12 @@ void PerfChainCommands::Register()
 
     Dia::API::CommandInfoJson c;
     c.name        = kChainName;
-    c.description = "Most recent cross-thread trace chain (S-1 debug panel card path): stages with unit and start/end ms, and the stream edges between them with bytes, rate, data age and write cost. Reply {available:false, reason} when tracing is off or no linked chain was recorded";
-    c.category    = StringCRC("perf");
-    c.owner       = "CluicheGameBaseline";
-    c.params      = nullptr;
-    c.paramCount  = 0;
+    c.meta.description = "Most recent cross-thread trace chain (S-1 debug panel card path): stages with unit and start/end ms, and the stream edges between them with bytes, rate, data age and write cost. Reply {available:false, reason} when tracing is off or no linked chain was recorded";
+    c.meta.category    = "perf";
+    c.meta.owner       = "CluicheGameBaseline";
+    c.meta.effect = Dia::API::CommandEffect::kObserve;
+    c.meta.params      = nullptr;
+    c.meta.paramCount  = 0;
     c.callback    = [this](const Json::Value& args) { return HandleChain(args); };
     Dia::API::RegisterCommandJson(c);
     DIA_LOG_INFO("PerfChain", "Registered perf.chain");

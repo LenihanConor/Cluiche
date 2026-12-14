@@ -37,9 +37,9 @@ protected:
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC(name);
-		cmd.description = desc;
-		cmd.category = Dia::Core::StringCRC(cat);
-		cmd.owner = owner;
+		cmd.meta.description = desc;
+		cmd.meta.category = cat;
+		cmd.meta.owner = owner;
 		cmd.version = version;
 		cmd.example = example;
 		cmd.callback = DummyCallback;

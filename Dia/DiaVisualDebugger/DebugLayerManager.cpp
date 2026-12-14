@@ -241,9 +241,8 @@ namespace Dia
             // debug.layer.enable <layer-name>
             Dia::API::RegisterCommand({
                 Dia::Core::StringCRC("debug.layer.enable"),
-                "Enable a named debug layer",
-                Dia::Core::StringCRC("debug"),
-                "DiaVisualDebugger", "1.0.0",
+                {"Enable a named debug layer", "debug", "DiaVisualDebugger", nullptr, 0, false, Dia::API::CommandEffect::kControl},
+                "1.0.0",
                 "debug.layer.enable physics.shapes",
                 [this](const Dia::API::CommandArgs& args) -> int {
                     if (args.positionalArgs.Size() < 1) return 2;
@@ -255,9 +254,8 @@ namespace Dia
             // debug.layer.disable <layer-name>
             Dia::API::RegisterCommand({
                 Dia::Core::StringCRC("debug.layer.disable"),
-                "Disable a named debug layer",
-                Dia::Core::StringCRC("debug"),
-                "DiaVisualDebugger", "1.0.0",
+                {"Disable a named debug layer", "debug", "DiaVisualDebugger", nullptr, 0, false, Dia::API::CommandEffect::kControl},
+                "1.0.0",
                 "debug.layer.disable physics.shapes",
                 [this](const Dia::API::CommandArgs& args) -> int {
                     if (args.positionalArgs.Size() < 1) return 2;
@@ -270,9 +268,8 @@ namespace Dia
             // std::atof used internally — acceptable per AI review Q3 (not in public API)
             Dia::API::RegisterCommand({
                 Dia::Core::StringCRC("debug.scale"),
-                "Set global debug draw scale factor",
-                Dia::Core::StringCRC("debug"),
-                "DiaVisualDebugger", "1.0.0",
+                {"Set global debug draw scale factor", "debug", "DiaVisualDebugger", nullptr, 0, false, Dia::API::CommandEffect::kControl},
+                "1.0.0",
                 "debug.scale 2.0",
                 [this](const Dia::API::CommandArgs& args) -> int {
                     if (args.positionalArgs.Size() < 1) return 2;
@@ -284,9 +281,8 @@ namespace Dia
             // debug.pick — no-op stub; picking seam for scene editor (SD-DBG-008)
             Dia::API::RegisterCommand({
                 Dia::Core::StringCRC("debug.pick"),
-                "Pick entity at screen coordinates (scene editor seam — not yet implemented)",
-                Dia::Core::StringCRC("debug"),
-                "DiaVisualDebugger", "1.0.0",
+                {"Pick entity at screen coordinates (scene editor seam — not yet implemented)", "debug", "DiaVisualDebugger", nullptr, 0, false, Dia::API::CommandEffect::kControl},
+                "1.0.0",
                 "debug.pick 320 240",
                 [](const Dia::API::CommandArgs&) -> int { return 0; }
             });

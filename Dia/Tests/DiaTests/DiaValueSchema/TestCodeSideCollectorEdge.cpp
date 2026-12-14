@@ -1083,13 +1083,13 @@ namespace
 	{
 		Dia::API::CommandInfo ci;
 		ci.name = StringCRC(name.c_str());
-		ci.description = "live edge test command";
-		ci.category = StringCRC("test");
-		ci.owner = "VscLiveEdge";
+		ci.meta.description = "live edge test command";
+		ci.meta.category = "test";
+		ci.meta.owner = "VscLiveEdge";
 		ci.version = "1.0.0";
 		ci.example = "example text";
 		ci.callback = [](const Dia::API::CommandArgs&) { return 0; };
-		ci.noArgs = true;
+		ci.meta.noArgs = true;
 		return ci;
 	}
 }
@@ -1175,12 +1175,12 @@ TEST(DiaValueSchemaCodeSideLive, JsonCommandHasNoExample)
 	static const ValueParam params[] = { { "level", "int", true, "Level" } };
 	Dia::API::CommandInfoJson ci;
 	ci.name = StringCRC("vsc-live-edge-json");
-	ci.description = "live json command";
-	ci.category = StringCRC("test");
-	ci.owner = "VscLiveEdgeJson";
+	ci.meta.description = "live json command";
+	ci.meta.category = "test";
+	ci.meta.owner = "VscLiveEdgeJson";
 	ci.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
-	ci.params = params;
-	ci.paramCount = 1;
+	ci.meta.params = params;
+	ci.meta.paramCount = 1;
 	ASSERT_TRUE(Dia::API::RegisterCommandJson(ci));
 
 	LiveCodeSideSource live;

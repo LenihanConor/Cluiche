@@ -76,9 +76,9 @@ protected:
 	{
 		Dia::API::CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = "console executor test command";
-		info.category = StringCRC("test");
-		info.owner = "TestConsoleExecutor";
+		info.meta.description = "console executor test command";
+		info.meta.category = "test";
+		info.meta.owner = "TestConsoleExecutor";
 		info.version = "1.0.0";
 		info.example = name;
 		info.callback = callback;

@@ -76,9 +76,9 @@ protected:
 	{
 		CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = "desc";
-		info.category = StringCRC("test");
-		info.owner = "Test";
+		info.meta.description = "desc";
+		info.meta.category = "test";
+		info.meta.owner = "Test";
 		info.version = "1.0.0";
 		info.example = "";
 		info.callback = NoopCli;
@@ -89,9 +89,9 @@ protected:
 	{
 		CommandInfoJson info;
 		info.name = StringCRC(name);
-		info.description = "desc";
-		info.category = StringCRC("test");
-		info.owner = "Test";
+		info.meta.description = "desc";
+		info.meta.category = "test";
+		info.meta.owner = "Test";
 		info.callback = NoopJson;
 		return info;
 	}
@@ -116,15 +116,15 @@ TEST_F(CommandInfoParamsEdgeTest, GenerationUnchangedByFailedPlainRegistrations)
 	EXPECT_FALSE(RegisterCommand(nullCb));
 
 	CommandInfo nullDesc = MakeInfo("cipe.gen.nulldesc");
-	nullDesc.description = nullptr;
+	nullDesc.meta.description = nullptr;
 	EXPECT_FALSE(RegisterCommand(nullDesc));
 
 	CommandInfo emptyDesc = MakeInfo("cipe.gen.emptydesc");
-	emptyDesc.description = "";
+	emptyDesc.meta.description = "";
 	EXPECT_FALSE(RegisterCommand(emptyDesc));
 
 	CommandInfo nullOwner = MakeInfo("cipe.gen.nullowner");
-	nullOwner.owner = nullptr;
+	nullOwner.meta.owner = nullptr;
 	EXPECT_FALSE(RegisterCommand(nullOwner));
 
 	EXPECT_EQ(g, Generation());
@@ -144,11 +144,11 @@ TEST_F(CommandInfoParamsEdgeTest, GenerationUnchangedByFailedJsonRegistrations)
 	EXPECT_FALSE(RegisterCommandJson(nullCb));
 
 	CommandInfoJson nullDesc = MakeJson("cipe.gen.json.nulldesc");
-	nullDesc.description = nullptr;
+	nullDesc.meta.description = nullptr;
 	EXPECT_FALSE(RegisterCommandJson(nullDesc));
 
 	CommandInfoJson nullOwner = MakeJson("cipe.gen.json.nullowner");
-	nullOwner.owner = nullptr;
+	nullOwner.meta.owner = nullptr;
 	EXPECT_FALSE(RegisterCommandJson(nullOwner));
 
 	EXPECT_EQ(g, Generation());
@@ -246,22 +246,22 @@ TEST_F(CommandInfoParamsEdgeTest, PlainAndJsonParityOfParamsAndNoArgs)
 			n++;
 
 			CommandInfo c = MakeInfo(plainName.c_str());
-			c.params = arrays[a];
-			c.paramCount = counts[a];
-			c.noArgs = noArgs != 0;
+			c.meta.params = arrays[a];
+			c.meta.paramCount = counts[a];
+			c.meta.noArgs = noArgs != 0;
 			ASSERT_TRUE(RegisterCommand(c));
 
 			CommandInfoJson j = MakeJson(jsonName.c_str());
-			j.params = arrays[a];
-			j.paramCount = counts[a];
-			j.noArgs = noArgs != 0;
+			j.meta.params = arrays[a];
+			j.meta.paramCount = counts[a];
+			j.meta.noArgs = noArgs != 0;
 			ASSERT_TRUE(RegisterCommandJson(j));
 
 			CommandInfo outC{};
 			ASSERT_TRUE(CopyCommandInfo(StringCRC(plainName.c_str()), outC));
-			EXPECT_EQ(arrays[a], outC.params);
-			EXPECT_EQ(counts[a], outC.paramCount);
-			EXPECT_EQ(noArgs != 0, outC.noArgs);
+			EXPECT_EQ(arrays[a], outC.meta.params);
+			EXPECT_EQ(counts[a], outC.meta.paramCount);
+			EXPECT_EQ(noArgs != 0, outC.meta.noArgs);
 		}
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfo, 256> plain;
@@ -272,9 +272,9 @@ TEST_F(CommandInfoParamsEdgeTest, PlainAndJsonParityOfParamsAndNoArgs)
 	ASSERT_EQ(6u, json.Size());
 	for (unsigned i = 0; i < 6; i++)
 	{
-		EXPECT_EQ(plain[i].params, json[i].params) << i;
-		EXPECT_EQ(plain[i].paramCount, json[i].paramCount) << i;
-		EXPECT_EQ(plain[i].noArgs, json[i].noArgs) << i;
+		EXPECT_EQ(plain[i].meta.params, json[i].meta.params) << i;
+		EXPECT_EQ(plain[i].meta.paramCount, json[i].meta.paramCount) << i;
+		EXPECT_EQ(plain[i].meta.noArgs, json[i].meta.noArgs) << i;
 	}
 }
 
@@ -283,86 +283,86 @@ TEST_F(CommandInfoParamsEdgeTest, PlainAndJsonParityOfParamsAndNoArgs)
 TEST_F(CommandInfoParamsEdgeTest, PinNoArgsWithParamsIsStoredVerbatim)
 {
 	CommandInfo c = MakeInfo("cipe.pin.noargs-params");
-	c.params = kParamsA;
-	c.paramCount = 2;
-	c.noArgs = true;
+	c.meta.params = kParamsA;
+	c.meta.paramCount = 2;
+	c.meta.noArgs = true;
 	ASSERT_TRUE(RegisterCommand(c));
 
 	CommandInfoJson j = MakeJson("cipe.pin.noargs-params-json");
-	j.params = kParamsA;
-	j.paramCount = 2;
-	j.noArgs = true;
+	j.meta.params = kParamsA;
+	j.meta.paramCount = 2;
+	j.meta.noArgs = true;
 	ASSERT_TRUE(RegisterCommandJson(j));
 
 	const CommandInfo* got = GetCommand(StringCRC("cipe.pin.noargs-params"));
 	ASSERT_NE(nullptr, got);
-	EXPECT_TRUE(got->noArgs);
-	EXPECT_EQ(kParamsA, got->params);
-	EXPECT_EQ(2u, got->paramCount);
+	EXPECT_TRUE(got->meta.noArgs);
+	EXPECT_EQ(kParamsA, got->meta.params);
+	EXPECT_EQ(2u, got->meta.paramCount);
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfoJson, 256> json;
 	ListJsonCommandInfos(json);
 	ASSERT_EQ(1u, json.Size());
-	EXPECT_TRUE(json[0].noArgs);
-	EXPECT_EQ(kParamsA, json[0].params);
+	EXPECT_TRUE(json[0].meta.noArgs);
+	EXPECT_EQ(kParamsA, json[0].meta.params);
 }
 
 TEST_F(CommandInfoParamsEdgeTest, PinNullParamsWithCountIsStoredVerbatim)
 {
 	CommandInfo c = MakeInfo("cipe.pin.nullparams");
-	c.params = nullptr;
-	c.paramCount = 7;
+	c.meta.params = nullptr;
+	c.meta.paramCount = 7;
 	ASSERT_TRUE(RegisterCommand(c));
 	const CommandInfo* got = GetCommand(StringCRC("cipe.pin.nullparams"));
 	ASSERT_NE(nullptr, got);
-	EXPECT_EQ(nullptr, got->params);
-	EXPECT_EQ(7u, got->paramCount);
+	EXPECT_EQ(nullptr, got->meta.params);
+	EXPECT_EQ(7u, got->meta.paramCount);
 }
 
 TEST_F(CommandInfoParamsEdgeTest, ReRegisterAfterUnregisterUsesNewParamsPointer)
 {
 	CommandInfo c = MakeInfo("cipe.rereg");
-	c.params = kParamsA;
-	c.paramCount = 2;
+	c.meta.params = kParamsA;
+	c.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommand(c));
 	ASSERT_TRUE(UnregisterCommand(StringCRC("cipe.rereg")));
 	EXPECT_EQ(nullptr, GetCommand(StringCRC("cipe.rereg")));
 
-	c.params = kParamsB;
-	c.paramCount = 3;
+	c.meta.params = kParamsB;
+	c.meta.paramCount = 3;
 	ASSERT_TRUE(RegisterCommand(c));
 	const CommandInfo* got = GetCommand(StringCRC("cipe.rereg"));
 	ASSERT_NE(nullptr, got);
-	EXPECT_EQ(kParamsB, got->params);
-	EXPECT_EQ(3u, got->paramCount);
+	EXPECT_EQ(kParamsB, got->meta.params);
+	EXPECT_EQ(3u, got->meta.paramCount);
 
 	CommandInfoJson j = MakeJson("cipe.rereg.json");
-	j.params = kParamsA;
-	j.paramCount = 2;
+	j.meta.params = kParamsA;
+	j.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommandJson(j));
 	ASSERT_TRUE(UnregisterCommandJson(StringCRC("cipe.rereg.json")));
-	j.params = kParamsB;
-	j.paramCount = 3;
+	j.meta.params = kParamsB;
+	j.meta.paramCount = 3;
 	ASSERT_TRUE(RegisterCommandJson(j));
 	Dia::Core::Containers::DynamicArrayC<CommandInfoJson, 256> list;
 	ListJsonCommandInfos(list);
 	ASSERT_EQ(1u, list.Size());
-	EXPECT_EQ(kParamsB, list[0].params);
-	EXPECT_EQ(3u, list[0].paramCount);
+	EXPECT_EQ(kParamsB, list[0].meta.params);
+	EXPECT_EQ(3u, list[0].meta.paramCount);
 }
 
 TEST_F(CommandInfoParamsEdgeTest, CopyKeepsParamsAfterUnregister)
 {
 	CommandInfo c = MakeInfo("cipe.copy.after");
-	c.params = kParamsA;
-	c.paramCount = 2;
+	c.meta.params = kParamsA;
+	c.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommand(c));
 	CommandInfo copy{};
 	ASSERT_TRUE(CopyCommandInfo(StringCRC("cipe.copy.after"), copy));
 	ASSERT_TRUE(UnregisterCommand(StringCRC("cipe.copy.after")));
-	EXPECT_EQ(kParamsA, copy.params);
-	EXPECT_EQ(2u, copy.paramCount);
-	EXPECT_STREQ("alpha", copy.params[0].name);
+	EXPECT_EQ(kParamsA, copy.meta.params);
+	EXPECT_EQ(2u, copy.meta.paramCount);
+	EXPECT_STREQ("alpha", copy.meta.params[0].name);
 	EXPECT_FALSE(CopyCommandInfo(StringCRC("cipe.copy.after"), copy));
 }
 
@@ -372,11 +372,11 @@ TEST_F(CommandInfoParamsEdgeTest, PinPlainAndJsonMayShareName)
 {
 	const unsigned g = Generation();
 	CommandInfo c = MakeInfo("cipe.shared");
-	c.params = kParamsA;
-	c.paramCount = 2;
+	c.meta.params = kParamsA;
+	c.meta.paramCount = 2;
 	CommandInfoJson j = MakeJson("cipe.shared");
-	j.params = kParamsB;
-	j.paramCount = 3;
+	j.meta.params = kParamsB;
+	j.meta.paramCount = 3;
 	ASSERT_TRUE(RegisterCommand(c));
 	ASSERT_TRUE(RegisterCommandJson(j));
 	EXPECT_EQ(g + 2, Generation());
@@ -387,8 +387,8 @@ TEST_F(CommandInfoParamsEdgeTest, PinPlainAndJsonMayShareName)
 	ListJsonCommandInfos(json);
 	ASSERT_EQ(1u, plain.Size());
 	ASSERT_EQ(1u, json.Size());
-	EXPECT_EQ(kParamsA, plain[0].params);
-	EXPECT_EQ(kParamsB, json[0].params);
+	EXPECT_EQ(kParamsA, plain[0].meta.params);
+	EXPECT_EQ(kParamsB, json[0].meta.params);
 
 	// Removing one leaves the other.
 	EXPECT_TRUE(UnregisterCommandJson(StringCRC("cipe.shared")));
@@ -449,8 +449,8 @@ TEST_F(CommandInfoParamsEdgeTest, PinListCommandInfosAtExactCapacity256)
 	{
 		std::string n = NameFor("cipe.cap", i);
 		CommandInfo c = MakeInfo(n.c_str());
-		c.params = (i % 2) ? kParamsA : kParamsB;
-		c.paramCount = (i % 2) ? 2u : 3u;
+		c.meta.params = (i % 2) ? kParamsA : kParamsB;
+		c.meta.paramCount = (i % 2) ? 2u : 3u;
 		ASSERT_TRUE(RegisterCommand(c)) << i;
 	}
 	Dia::Core::Containers::DynamicArrayC<CommandInfo, 256> list;
@@ -458,8 +458,8 @@ TEST_F(CommandInfoParamsEdgeTest, PinListCommandInfosAtExactCapacity256)
 	ASSERT_EQ(256u, list.Size());
 	EXPECT_STREQ("cipe.cap.0", list[0].name.AsChar());
 	EXPECT_STREQ("cipe.cap.255", list[255].name.AsChar());
-	EXPECT_EQ(kParamsA, list[255].params);
-	EXPECT_EQ(kParamsB, list[254].params);
+	EXPECT_EQ(kParamsA, list[255].meta.params);
+	EXPECT_EQ(kParamsB, list[254].meta.params);
 }
 
 TEST_F(CommandInfoParamsEdgeTest, PinListJsonCommandInfosAtExactCapacity256)
@@ -468,8 +468,8 @@ TEST_F(CommandInfoParamsEdgeTest, PinListJsonCommandInfosAtExactCapacity256)
 	{
 		std::string n = NameFor("cipe.jcap", i);
 		CommandInfoJson c = MakeJson(n.c_str());
-		c.params = (i % 2) ? kParamsA : kParamsB;
-		c.paramCount = (i % 2) ? 2u : 3u;
+		c.meta.params = (i % 2) ? kParamsA : kParamsB;
+		c.meta.paramCount = (i % 2) ? 2u : 3u;
 		ASSERT_TRUE(RegisterCommandJson(c)) << i;
 	}
 	Dia::Core::Containers::DynamicArrayC<CommandInfoJson, 256> list;
@@ -477,7 +477,7 @@ TEST_F(CommandInfoParamsEdgeTest, PinListJsonCommandInfosAtExactCapacity256)
 	ASSERT_EQ(256u, list.Size());
 	EXPECT_STREQ("cipe.jcap.0", list[0].name.AsChar());
 	EXPECT_STREQ("cipe.jcap.255", list[255].name.AsChar());
-	EXPECT_EQ(kParamsA, list[255].params);
+	EXPECT_EQ(kParamsA, list[255].meta.params);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -496,8 +496,8 @@ TEST_F(CommandInfoParamsEdgeTest, StressGenerationDeltaIsExactForConcurrentPlain
 			{
 				const std::string n = NameFor("cipe.mt.plain", t, i);
 				CommandInfo c = MakeInfo(n.c_str());
-				c.params = kParamsA;
-				c.paramCount = 2;
+				c.meta.params = kParamsA;
+				c.meta.paramCount = 2;
 				if (!RegisterCommand(c)) failures[t]++;
 				// Keep the live set small (the registry holds at most 256 commands).
 				if (!UnregisterCommand(StringCRC(n.c_str()))) failures[t]++;
@@ -522,8 +522,8 @@ TEST_F(CommandInfoParamsEdgeTest, StressGenerationDeltaIsExactForConcurrentJsonR
 			{
 				const std::string n = NameFor("cipe.mt.json", t, i);
 				CommandInfoJson c = MakeJson(n.c_str());
-				c.params = kParamsB;
-				c.paramCount = 3;
+				c.meta.params = kParamsB;
+				c.meta.paramCount = 3;
 				if (!RegisterCommandJson(c)) failures[t]++;
 				if (!UnregisterCommandJson(StringCRC(n.c_str()))) failures[t]++;
 			}
@@ -547,7 +547,7 @@ TEST_F(CommandInfoParamsEdgeTest, StressReadersSeeConsistentParamsWhileWritersRe
 			ListCommandInfos(list);
 			for (unsigned i = 0; i < list.Size(); i++)
 			{
-				if (list[i].params != kParamsA || list[i].paramCount != 2u) bad++;
+				if (list[i].meta.params != kParamsA || list[i].meta.paramCount != 2u) bad++;
 			}
 			const unsigned g = Generation();
 			if (g < last) bad++;
@@ -563,8 +563,8 @@ TEST_F(CommandInfoParamsEdgeTest, StressReadersSeeConsistentParamsWhileWritersRe
 			{
 				const std::string n = NameFor("cipe.mt.read", t, i);
 				CommandInfo c = MakeInfo(n.c_str());
-				c.params = kParamsA;
-				c.paramCount = 2;
+				c.meta.params = kParamsA;
+				c.meta.paramCount = 2;
 				RegisterCommand(c);
 				UnregisterCommand(StringCRC(n.c_str()));
 			}

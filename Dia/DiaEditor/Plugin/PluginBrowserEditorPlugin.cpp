@@ -263,9 +263,10 @@ namespace Dia
 				std::string loadName = std::string("plugin.load.") + typeIdLower;
 				Dia::API::CommandInfoJson loadCmd;
 				loadCmd.name = Dia::Core::StringCRC(loadName.c_str());
-				loadCmd.description = "Load plugin";
-				loadCmd.category = Dia::Core::StringCRC("plugin");
-				loadCmd.owner = "PluginBrowser";
+				loadCmd.meta.description = "Load plugin";
+				loadCmd.meta.category = "plugin";
+				loadCmd.meta.owner = "PluginBrowser";
+				loadCmd.meta.effect = Dia::API::CommandEffect::kControl;
 				loadCmd.callback = [loader, typeId](const Json::Value&) -> Json::Value {
 					if (loader != nullptr)
 					{
@@ -281,9 +282,10 @@ namespace Dia
 				std::string unloadName = std::string("plugin.unload.") + typeIdLower;
 				Dia::API::CommandInfoJson unloadCmd;
 				unloadCmd.name = Dia::Core::StringCRC(unloadName.c_str());
-				unloadCmd.description = "Unload plugin";
-				unloadCmd.category = Dia::Core::StringCRC("plugin");
-				unloadCmd.owner = "PluginBrowser";
+				unloadCmd.meta.description = "Unload plugin";
+				unloadCmd.meta.category = "plugin";
+				unloadCmd.meta.owner = "PluginBrowser";
+				unloadCmd.meta.effect = Dia::API::CommandEffect::kDestructive;
 				unloadCmd.callback = [loader, typeId](const Json::Value&) -> Json::Value {
 					if (loader != nullptr)
 					{

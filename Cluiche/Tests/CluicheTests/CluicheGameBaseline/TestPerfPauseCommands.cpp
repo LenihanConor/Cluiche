@@ -224,8 +224,8 @@ TEST_F(PerfPauseCmdRig, EveryCommandHasHelpDescription)
             if (all[i].name == StringCRC(n))
             {
                 found = true;
-                ASSERT_NE(all[i].description, nullptr) << n;
-                EXPECT_GT(std::strlen(all[i].description), 0u) << n;
+                ASSERT_NE(all[i].meta.description, nullptr) << n;
+                EXPECT_GT(std::strlen(all[i].meta.description), 0u) << n;
             }
         EXPECT_TRUE(found) << n;
     }

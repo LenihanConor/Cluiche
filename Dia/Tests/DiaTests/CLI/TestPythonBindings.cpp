@@ -98,9 +98,9 @@ protected:
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC(name);
-		cmd.description = desc;
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestOwner";
+		cmd.meta.description = desc;
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestOwner";
 		cmd.version = "1.0.0";
 		cmd.example = nullptr;
 		cmd.callback = callback;

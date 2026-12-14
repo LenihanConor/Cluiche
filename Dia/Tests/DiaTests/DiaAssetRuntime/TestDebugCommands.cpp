@@ -146,7 +146,7 @@ TEST_F(DebugCommandsTest, Registration_CommandsHaveCorrectCategory)
     const Dia::API::CommandInfo* cmd =
         Dia::API::GetCommand(Dia::Core::StringCRC("asset-runtime-get-loaded"));
     ASSERT_NE(cmd, nullptr);
-    EXPECT_EQ(cmd->category, Dia::Core::StringCRC("asset-runtime"));
+    EXPECT_STREQ(cmd->meta.category, "asset-runtime");
 }
 
 // ---------------------------------------------------------------------------

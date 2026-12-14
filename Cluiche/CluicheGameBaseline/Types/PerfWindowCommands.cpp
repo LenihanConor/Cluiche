@@ -208,33 +208,36 @@ void PerfWindowCommands::Register()
     {
         Dia::API::CommandInfoJson c;
         c.name        = kWindowName;
-        c.description = "Packed timing window (per unit: unit and per-module ms as base64 uint16 arrays, 0.01 ms steps) from the long coarse ring";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.params      = kWindowParams;
-        c.paramCount  = 1;
+        c.meta.description = "Packed timing window (per unit: unit and per-module ms as base64 uint16 arrays, 0.01 ms steps) from the long coarse ring";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kObserve;
+        c.meta.params      = kWindowParams;
+        c.meta.paramCount  = 1;
         c.callback    = [this](const Json::Value& args) { return HandleWindow(args); };
         Dia::API::RegisterCommandJson(c);
     }
     {
         Dia::API::CommandInfoJson c;
         c.name        = kFrameName;
-        c.description = "Breakdown of one coarse frame of a unit: unit and per-module ms; sections report whether available";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.params      = kFrameParams;
-        c.paramCount  = 2;
+        c.meta.description = "Breakdown of one coarse frame of a unit: unit and per-module ms; sections report whether available";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kObserve;
+        c.meta.params      = kFrameParams;
+        c.meta.paramCount  = 2;
         c.callback    = [this](const Json::Value& args) { return HandleFrame(args); };
         Dia::API::RegisterCommandJson(c);
     }
     {
         Dia::API::CommandInfoJson c;
         c.name        = kJobsName;
-        c.description = "Raw job records of a unit overlapping [fromNs, toNs] as packed arrays (worker, start, duration, owner, tag, range), at most 2000, with a truncated flag";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.params      = kJobsParams;
-        c.paramCount  = 3;
+        c.meta.description = "Raw job records of a unit overlapping [fromNs, toNs] as packed arrays (worker, start, duration, owner, tag, range), at most 2000, with a truncated flag";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kObserve;
+        c.meta.params      = kJobsParams;
+        c.meta.paramCount  = 3;
         c.callback    = [this](const Json::Value& args) { return HandleJobs(args); };
         Dia::API::RegisterCommandJson(c);
     }

@@ -113,11 +113,11 @@ namespace Dia
 					std::memset(&it, 0, sizeof(it));
 					it.type = PaletteItemType::Command;
 					CopyStr(it.name, sizeof(it.name), infos[i].name.AsChar());
-					CopyStr(it.description, sizeof(it.description), infos[i].description);
-					CopyStr(it.category, sizeof(it.category), infos[i].category.AsChar());
+					CopyStr(it.description, sizeof(it.description), infos[i].meta.description);
+					CopyStr(it.category, sizeof(it.category), infos[i].meta.category);
 					CopyStr(it.example, sizeof(it.example), infos[i].example);
-					it.params = OwnParams(infos[i].params, infos[i].paramCount);
-					it.paramCount = it.params != nullptr ? infos[i].paramCount : 0;
+					it.params = OwnParams(infos[i].meta.params, infos[i].meta.paramCount);
+					it.paramCount = it.params != nullptr ? infos[i].meta.paramCount : 0;
 				}
 				AddSimHostedCommands(infos);
 			}

@@ -153,9 +153,9 @@ TEST_F(PaletteSimHostedTest, NameInBothIsListedOnceFromTheDiaApiEntryWithAWarnin
 {
 	Dia::API::CommandInfo info;
 	info.name = StringCRC("psim.dup");
-	info.description = "from the api";
-	info.category = StringCRC("apicat");
-	info.owner = "TestPaletteSimHosted";
+	info.meta.description = "from the api";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestPaletteSimHosted";
 	info.version = "1.0.0";
 	info.example = "";
 	info.callback = [](const Dia::API::CommandArgs&) { return 0; };
@@ -315,9 +315,9 @@ TEST_F(PaletteSimHostedTest, NameAlsoRegisteredAsAJsonCommandIsListedOnceAsTheSi
 	// The palette has never listed JSON-callback commands, so there is nothing to collide with: exactly one entry.
 	Dia::API::CommandInfoJson info;
 	info.name = StringCRC("psim.dup");
-	info.description = "from the json api";
-	info.category = StringCRC("apicat");
-	info.owner = "TestPaletteSimHosted";
+	info.meta.description = "from the json api";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestPaletteSimHosted";
 	info.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
 	ASSERT_TRUE(Dia::API::RegisterCommandJson(info));
 	ASSERT_TRUE(mServer->RegisterSimHosted(StringCRC("psim.dup"), SimKind::Command, Help("from the sim", true)));

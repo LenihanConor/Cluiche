@@ -174,8 +174,8 @@ TEST_F(PerfChainRig, RegisterDispatchesPerfChainWithDescription)
     {
         if (!(all[i].name == StringCRC("perf.chain"))) continue;
         ++found;
-        ASSERT_NE(all[i].description, nullptr);
-        EXPECT_GT(std::strlen(all[i].description), 0u);
+        ASSERT_NE(all[i].meta.description, nullptr);
+        EXPECT_GT(std::strlen(all[i].meta.description), 0u);
     }
     EXPECT_EQ(1u, found);
     cmds.Unregister();

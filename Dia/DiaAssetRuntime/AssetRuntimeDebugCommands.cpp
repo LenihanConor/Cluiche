@@ -46,9 +46,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-get-loaded");
-                cmd.description = "List all assets currently in Loaded state";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "List all assets currently in Loaded state";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-get-loaded";
                 cmd.callback    = [&runtime](const Dia::API::CommandArgs&) -> int
@@ -76,9 +77,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-get-staged");
-                cmd.description = "List all assets currently in Staged state";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "List all assets currently in Staged state";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-get-staged";
                 cmd.callback    = [&runtime](const Dia::API::CommandArgs&) -> int
@@ -106,9 +108,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-get-state");
-                cmd.description = "Get state, scope, ref count and path for a specific asset";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "Get state, scope, ref count and path for a specific asset";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-get-state --assetId=texture.player";
                 cmd.callback    = [&runtime](const Dia::API::CommandArgs& args) -> int
@@ -154,9 +157,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-get-stage-deps");
-                cmd.description = "List all asset IDs belonging to a stage";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "List all asset IDs belonging to a stage";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-get-stage-deps --stageId=stage.gameplay";
                 cmd.callback    = [&runtime](const Dia::API::CommandArgs& args) -> int
@@ -194,9 +198,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-get-all-states");
-                cmd.description = "Full runtime snapshot: state, scope, ref count and path for every asset";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "Full runtime snapshot: state, scope, ref count and path for every asset";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-get-all-states";
                 cmd.callback    = [&runtime](const Dia::API::CommandArgs&) -> int
@@ -249,9 +254,10 @@ namespace Dia
             {
                 Dia::API::CommandInfo cmd;
                 cmd.name        = Dia::Core::StringCRC("asset-runtime-subscribe-transitions");
-                cmd.description = "Subscribe to asset state transitions (logs + push via DiaDebugServer)";
-                cmd.category    = Dia::Core::StringCRC("asset-runtime");
-                cmd.owner       = "DiaAssetRuntime";
+                cmd.meta.description = "Subscribe to asset state transitions (logs + push via DiaDebugServer)";
+                cmd.meta.category    = "asset-runtime";
+                cmd.meta.owner       = "DiaAssetRuntime";
+                cmd.meta.effect = Dia::API::CommandEffect::kObserve;
                 cmd.version     = "1.0.0";
                 cmd.example     = "asset-runtime-subscribe-transitions";
                 cmd.callback    = [notifier](const Dia::API::CommandArgs&) -> int

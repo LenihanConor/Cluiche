@@ -350,14 +350,14 @@ TEST_F(PerfJobsRig, RegisterDispatchesPerfJobsWithDescriptionAndParams)
     {
         if (!(all[i].name == StringCRC("perf.jobs"))) continue;
         ++found;
-        ASSERT_NE(all[i].description, nullptr);
-        EXPECT_GT(std::strlen(all[i].description), 0u);
-        ASSERT_NE(all[i].params, nullptr);
-        EXPECT_EQ(3u, all[i].paramCount);
-        for (unsigned p = 0; p < all[i].paramCount; ++p)
+        ASSERT_NE(all[i].meta.description, nullptr);
+        EXPECT_GT(std::strlen(all[i].meta.description), 0u);
+        ASSERT_NE(all[i].meta.params, nullptr);
+        EXPECT_EQ(3u, all[i].meta.paramCount);
+        for (unsigned p = 0; p < all[i].meta.paramCount; ++p)
         {
-            ASSERT_NE(all[i].params[p].description, nullptr);
-            EXPECT_GT(std::strlen(all[i].params[p].description), 0u);
+            ASSERT_NE(all[i].meta.params[p].description, nullptr);
+            EXPECT_GT(std::strlen(all[i].meta.params[p].description), 0u);
         }
     }
     EXPECT_EQ(1u, found);

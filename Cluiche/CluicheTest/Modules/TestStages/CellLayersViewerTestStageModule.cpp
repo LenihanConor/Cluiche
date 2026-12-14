@@ -357,8 +357,8 @@ bool CellLayersViewerTestStageModule::BuildViewer()
 
     Dia::API::RegisterCommand({
         Dia::Core::StringCRC("cellviewer.animate"),
-        "Turn the CellLayersViewer test-stage temperature animation on or off (default off)",
-        Dia::Core::StringCRC("cells"), "CluicheTest", "1.0.0",
+        { "Turn the CellLayersViewer test-stage temperature animation on or off (default off)", "cells", "CluicheTest", nullptr, 0, false, Dia::API::CommandEffect::kControl },
+        "1.0.0",
         "cellviewer.animate 1",
         [this](const Dia::API::CommandArgs& args) -> int
         {
@@ -371,9 +371,10 @@ bool CellLayersViewerTestStageModule::BuildViewer()
     // JSON form for the E2E/DebugServer channel (the CLI form takes a positional arg, which JSON params never fill).
     Dia::API::CommandInfoJson animateJson;
     animateJson.name = Dia::Core::StringCRC("cellviewer.set_animate");
-    animateJson.description = "JSON form of cellviewer.animate: params {\"enabled\": true|false}; returns {enabled}";
-    animateJson.category = Dia::Core::StringCRC("cells");
-    animateJson.owner = "CluicheTest";
+    animateJson.meta.description = "JSON form of cellviewer.animate: params {\"enabled\": true|false}; returns {enabled}";
+    animateJson.meta.category = "cells";
+    animateJson.meta.owner = "CluicheTest";
+    animateJson.meta.effect = Dia::API::CommandEffect::kControl;
     animateJson.callback = [this](const Json::Value& params) -> Json::Value
     {
         Json::Value out(Json::objectValue);

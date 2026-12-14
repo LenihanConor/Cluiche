@@ -8,6 +8,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaAPI/CommandRegistry/CommandMeta.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
 #include <functional>
 
@@ -62,18 +63,10 @@ namespace Dia
 		struct CommandInfo
 		{
 			Dia::Core::StringCRC name;              // Command name (e.g., "compile-asset")
-			const char* description;                 // Human-readable description
-			Dia::Core::StringCRC category;          // Category for grouping (e.g., "build", "asset")
-			const char* owner;                       // System that registered it (e.g., "DiaAssets")
+			CommandMeta meta;                        // description, category, owner, params, noArgs, effect
 			const char* version;                     // Version string (e.g., "1.0.0")
 			const char* example;                     // Usage example (e.g., "compile-asset model.fbx --format=gltf")
 			CommandCallback callback;                // Function to execute
-
-			// Optional parameter description (appended last so positional init still compiles).
-			// Caller-owned array (e.g. static beside the callback); never freed by the registry.
-			const ValueParam* params = nullptr;
-			unsigned int paramCount = 0;
-			bool noArgs = false;                     // true = command deliberately takes no arguments
 		};
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -191,14 +184,8 @@ namespace Dia
 		struct CommandInfoJson
 		{
 			Dia::Core::StringCRC name;
-			const char* description = nullptr;
-			Dia::Core::StringCRC category;
-			const char* owner = nullptr;
+			CommandMeta meta;                        // caller-owned pointers, see CommandInfo
 			CommandCallbackJson callback;
-
-			const ValueParam* params = nullptr;      // caller-owned, see CommandInfo
-			unsigned int paramCount = 0;
-			bool noArgs = false;
 		};
 
 		// Register a JSON-callback command.

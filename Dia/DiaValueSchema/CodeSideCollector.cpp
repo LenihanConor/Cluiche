@@ -301,13 +301,13 @@ namespace Dia::ValueSchema
 			const Dia::API::CommandInfo& ci = (*plain)[i];
 			CodeSideCommand c;
 			c.mName = ci.name.AsChar();
-			c.mDescription = ci.description;
-			c.mCategory = ci.category.AsChar();
-			c.mOwner = ci.owner;
+			c.mDescription = ci.meta.description;
+			c.mCategory = ci.meta.category ? ci.meta.category : "";
+			c.mOwner = ci.meta.owner;
 			c.mExample = ci.example;
-			c.mParams = ci.params;
-			c.mParamCount = ci.paramCount;
-			c.mNoArgs = ci.noArgs;
+			c.mParams = ci.meta.params;
+			c.mParamCount = ci.meta.paramCount;
+			c.mNoArgs = ci.meta.noArgs;
 			apiNames.insert(c.mName);
 			visitor(c, user);
 		}
@@ -320,12 +320,12 @@ namespace Dia::ValueSchema
 			const Dia::API::CommandInfoJson& ci = (*json)[i];
 			CodeSideCommand c;
 			c.mName = ci.name.AsChar();
-			c.mDescription = ci.description;
-			c.mCategory = ci.category.AsChar();
-			c.mOwner = ci.owner;
-			c.mParams = ci.params;
-			c.mParamCount = ci.paramCount;
-			c.mNoArgs = ci.noArgs;
+			c.mDescription = ci.meta.description;
+			c.mCategory = ci.meta.category ? ci.meta.category : "";
+			c.mOwner = ci.meta.owner;
+			c.mParams = ci.meta.params;
+			c.mParamCount = ci.meta.paramCount;
+			c.mNoArgs = ci.meta.noArgs;
 			apiNames.insert(c.mName);
 			visitor(c, user);
 		}

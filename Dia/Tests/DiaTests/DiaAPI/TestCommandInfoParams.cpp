@@ -83,9 +83,9 @@ protected:
 	{
 		CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = "desc";
-		info.category = StringCRC("test");
-		info.owner = "Test";
+		info.meta.description = "desc";
+		info.meta.category = "test";
+		info.meta.owner = "Test";
 		info.version = "1.0.0";
 		info.example = "";
 		info.callback = NoopCli;
@@ -96,9 +96,9 @@ protected:
 	{
 		CommandInfoJson info;
 		info.name = StringCRC(name);
-		info.description = "desc";
-		info.category = StringCRC("test");
-		info.owner = "Test";
+		info.meta.description = "desc";
+		info.meta.category = "test";
+		info.meta.owner = "Test";
 		info.callback = NoopJson;
 		return info;
 	}
@@ -107,30 +107,30 @@ protected:
 TEST(CommandInfoParams, DefaultsAreEmpty)
 {
 	CommandInfo a{};
-	EXPECT_EQ(a.params, nullptr);
-	EXPECT_EQ(a.paramCount, 0u);
-	EXPECT_FALSE(a.noArgs);
+	EXPECT_EQ(a.meta.params, nullptr);
+	EXPECT_EQ(a.meta.paramCount, 0u);
+	EXPECT_FALSE(a.meta.noArgs);
 
 	CommandInfoJson j;
-	EXPECT_EQ(j.params, nullptr);
-	EXPECT_EQ(j.paramCount, 0u);
-	EXPECT_FALSE(j.noArgs);
+	EXPECT_EQ(j.meta.params, nullptr);
+	EXPECT_EQ(j.meta.paramCount, 0u);
+	EXPECT_FALSE(j.meta.noArgs);
 }
 
 TEST(CommandInfoParams, CopyByValueKeepsPointer)
 {
 	CommandInfo a{};
-	a.params = kParams;
-	a.paramCount = 2;
-	a.noArgs = false;
+	a.meta.params = kParams;
+	a.meta.paramCount = 2;
+	a.meta.noArgs = false;
 	CommandInfo b = a;
-	ExpectParamsIntact(b.params, b.paramCount);
+	ExpectParamsIntact(b.meta.params, b.meta.paramCount);
 
 	CommandInfoJson j;
-	j.params = kParams;
-	j.paramCount = 2;
+	j.meta.params = kParams;
+	j.meta.paramCount = 2;
 	CommandInfoJson k = j;
-	ExpectParamsIntact(k.params, k.paramCount);
+	ExpectParamsIntact(k.meta.params, k.meta.paramCount);
 }
 
 TEST(CommandInfoParams, SizeGrowthWithinBudget)
@@ -141,80 +141,80 @@ TEST(CommandInfoParams, SizeGrowthWithinBudget)
 
 TEST(CommandInfoParams, PositionalInitStillCompiles)
 {
-	CommandInfo info = { StringCRC("commandinfoparams.test.positional"), "desc", StringCRC("test"), "Test", "1.0.0", "ex", NoopCli };
-	EXPECT_EQ(info.params, nullptr);
-	EXPECT_EQ(info.paramCount, 0u);
-	EXPECT_FALSE(info.noArgs);
+	CommandInfo info = { StringCRC("commandinfoparams.test.positional"), { "desc", "test", "Test" }, "1.0.0", "ex", NoopCli };
+	EXPECT_EQ(info.meta.params, nullptr);
+	EXPECT_EQ(info.meta.paramCount, 0u);
+	EXPECT_FALSE(info.meta.noArgs);
 
-	CommandInfoJson j = { StringCRC("commandinfoparams.test.positionaljson"), "desc", StringCRC("test"), "Test", NoopJson };
-	EXPECT_EQ(j.params, nullptr);
+	CommandInfoJson j = { StringCRC("commandinfoparams.test.positionaljson"), { "desc", "test", "Test" }, NoopJson };
+	EXPECT_EQ(j.meta.params, nullptr);
 }
 
 TEST_F(CommandInfoParamsTest, PlainCommandRoundTrip)
 {
 	CommandInfo info = MakeInfo("commandinfoparams.test.plain");
-	info.params = kParams;
-	info.paramCount = 2;
+	info.meta.params = kParams;
+	info.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommand(info));
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfo, 256> list;
 	ListCommandInfos(list);
 	const CommandInfo* found = FindIn(list, "commandinfoparams.test.plain");
 	ASSERT_NE(found, nullptr);
-	ExpectParamsIntact(found->params, found->paramCount);
-	EXPECT_FALSE(found->noArgs);
+	ExpectParamsIntact(found->meta.params, found->meta.paramCount);
+	EXPECT_FALSE(found->meta.noArgs);
 
 	CommandInfo copy{};
 	ASSERT_TRUE(CopyCommandInfo(StringCRC("commandinfoparams.test.plain"), copy));
-	ExpectParamsIntact(copy.params, copy.paramCount);
+	ExpectParamsIntact(copy.meta.params, copy.meta.paramCount);
 
 	const CommandInfo* direct = GetCommand(StringCRC("commandinfoparams.test.plain"));
 	ASSERT_NE(direct, nullptr);
-	ExpectParamsIntact(direct->params, direct->paramCount);
+	ExpectParamsIntact(direct->meta.params, direct->meta.paramCount);
 }
 
 TEST_F(CommandInfoParamsTest, PlainNoArgsRoundTrip)
 {
 	CommandInfo info = MakeInfo("commandinfoparams.test.noargs");
-	info.noArgs = true;
+	info.meta.noArgs = true;
 	ASSERT_TRUE(RegisterCommand(info));
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfo, 256> list;
 	ListCommandInfos(list);
 	const CommandInfo* found = FindIn(list, "commandinfoparams.test.noargs");
 	ASSERT_NE(found, nullptr);
-	EXPECT_TRUE(found->noArgs);
-	EXPECT_EQ(found->params, nullptr);
-	EXPECT_EQ(found->paramCount, 0u);
+	EXPECT_TRUE(found->meta.noArgs);
+	EXPECT_EQ(found->meta.params, nullptr);
+	EXPECT_EQ(found->meta.paramCount, 0u);
 }
 
 TEST_F(CommandInfoParamsTest, JsonCommandRoundTrip)
 {
 	CommandInfoJson info = MakeJson("commandinfoparams.test.json");
-	info.params = kParams;
-	info.paramCount = 2;
+	info.meta.params = kParams;
+	info.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommandJson(info));
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfoJson, 256> list;
 	ListJsonCommandInfos(list);
 	const CommandInfoJson* found = FindInJson(list, "commandinfoparams.test.json");
 	ASSERT_NE(found, nullptr);
-	ExpectParamsIntact(found->params, found->paramCount);
-	EXPECT_FALSE(found->noArgs);
+	ExpectParamsIntact(found->meta.params, found->meta.paramCount);
+	EXPECT_FALSE(found->meta.noArgs);
 }
 
 TEST_F(CommandInfoParamsTest, JsonNoArgsRoundTrip)
 {
 	CommandInfoJson info = MakeJson("commandinfoparams.test.jsonnoargs");
-	info.noArgs = true;
+	info.meta.noArgs = true;
 	ASSERT_TRUE(RegisterCommandJson(info));
 
 	Dia::Core::Containers::DynamicArrayC<CommandInfoJson, 256> list;
 	ListJsonCommandInfos(list);
 	const CommandInfoJson* found = FindInJson(list, "commandinfoparams.test.jsonnoargs");
 	ASSERT_NE(found, nullptr);
-	EXPECT_TRUE(found->noArgs);
-	EXPECT_EQ(found->params, nullptr);
+	EXPECT_TRUE(found->meta.noArgs);
+	EXPECT_EQ(found->meta.params, nullptr);
 }
 
 TEST_F(CommandInfoParamsTest, GenerationIncrementsOnEachRegistration)

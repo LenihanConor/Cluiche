@@ -225,14 +225,14 @@ TEST_F(PerfWindowRig, CommandsHaveDescriptionAndParams)
         const bool isFrame  = all[i].name == StringCRC("perf.frame");
         if (!isWindow && !isFrame) continue;
         ++found;
-        ASSERT_NE(all[i].description, nullptr);
-        EXPECT_GT(std::strlen(all[i].description), 0u);
-        ASSERT_NE(all[i].params, nullptr);
-        EXPECT_EQ(all[i].paramCount, isWindow ? 1u : 2u);
-        for (unsigned p = 0; p < all[i].paramCount; ++p)
+        ASSERT_NE(all[i].meta.description, nullptr);
+        EXPECT_GT(std::strlen(all[i].meta.description), 0u);
+        ASSERT_NE(all[i].meta.params, nullptr);
+        EXPECT_EQ(all[i].meta.paramCount, isWindow ? 1u : 2u);
+        for (unsigned p = 0; p < all[i].meta.paramCount; ++p)
         {
-            ASSERT_NE(all[i].params[p].description, nullptr);
-            EXPECT_GT(std::strlen(all[i].params[p].description), 0u);
+            ASSERT_NE(all[i].meta.params[p].description, nullptr);
+            EXPECT_GT(std::strlen(all[i].meta.params[p].description), 0u);
         }
     }
     EXPECT_EQ(2u, found);

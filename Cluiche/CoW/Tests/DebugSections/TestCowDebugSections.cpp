@@ -29,13 +29,13 @@ Dia::API::CommandInfo MakeCommand(const char* name)
 {
     Dia::API::CommandInfo info{};
     info.name = StringCRC(name);
-    info.description = "stub";
-    info.category = StringCRC("test");
-    info.owner = "CowDebugSectionsTest";
+    info.meta.description = "stub";
+    info.meta.category = "test";
+    info.meta.owner = "CowDebugSectionsTest";
     info.version = "1";
     info.example = "";
     info.callback = [](const Dia::API::CommandArgs&) { return 0; };
-    info.noArgs = true;
+    info.meta.noArgs = true;
     return info;
 }
 

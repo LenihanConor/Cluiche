@@ -310,14 +310,14 @@ TEST(DiaValueSchemaCodeSide, LiveSourceCollectsRealRegistries)
 	static const ValueParam params[] = { { "level", "int", true, "Level to set", nullptr, true, 1.0f, 5.0f, nullptr } };
 	Dia::API::CommandInfo ci;
 	ci.name = StringCRC("vsc_live_test_cmd");
-	ci.description = "Live test command";
-	ci.category = StringCRC("test");
-	ci.owner = "VscLiveTest";
+	ci.meta.description = "Live test command";
+	ci.meta.category = "test";
+	ci.meta.owner = "VscLiveTest";
 	ci.version = "1.0.0";
 	ci.example = "vsc_live_test_cmd --level=2";
 	ci.callback = [](const Dia::API::CommandArgs&) { return 0; };
-	ci.params = params;
-	ci.paramCount = 1;
+	ci.meta.params = params;
+	ci.meta.paramCount = 1;
 	const bool wasInitialized = Dia::API::IsInitialized();
 	if (!wasInitialized) { Dia::API::Initialize(); }
 	const unsigned int genBefore = Dia::API::Generation();

@@ -207,7 +207,7 @@ namespace Dia
 				}
 
 				// Validate description
-				if (!info.description || info.description[0] == '\0')
+				if (!info.meta.description || info.meta.description[0] == '\0')
 				{
 					DIA_LOG_ERROR("API", "Command '%s' has null or empty description", info.name.AsChar());
 					return false;
@@ -217,7 +217,7 @@ namespace Dia
 				// Category validation removed - all StringCRC values are technically valid
 
 				// Validate owner
-				if (!info.owner || info.owner[0] == '\0')
+				if (!info.meta.owner || info.meta.owner[0] == '\0')
 				{
 					DIA_LOG_ERROR("API", "Command '%s' has null or empty owner", info.name.AsChar());
 					return false;
@@ -263,7 +263,7 @@ namespace Dia
 					gRegistryState.commands.Add(cmdInfo);
 					RegisteredEventData data;
 					data.name = cmdInfo->name;
-					data.description = cmdInfo->description;
+					data.description = cmdInfo->meta.description;
 					toFire.Add(data);
 				}
 
@@ -399,7 +399,7 @@ namespace Dia
 
 			if (fireRegistered)
 			{
-				FireCommandRegistered(info.name, info.description);
+				FireCommandRegistered(info.name, info.meta.description);
 			}
 
 			return true;
@@ -582,7 +582,7 @@ namespace Dia
 			for (unsigned int i = 0; i < gRegistryState.commands.Size(); i++)
 			{
 				const CommandInfo* cmdInfo = gRegistryState.commands[i];
-				if (cmdInfo->category == category)
+				if (Dia::Core::StringCRC(cmdInfo->meta.category ? cmdInfo->meta.category : "") == category)
 				{
 					result.Add(cmdInfo);
 				}
@@ -648,12 +648,12 @@ namespace Dia
 				DIA_LOG_ERROR("API", "RegisterCommandJson: invalid name '%s'", info.name.AsChar());
 				return false;
 			}
-			if (!info.description || info.description[0] == '\0')
+			if (!info.meta.description || info.meta.description[0] == '\0')
 			{
 				DIA_LOG_ERROR("API", "RegisterCommandJson: command '%s' has empty description", info.name.AsChar());
 				return false;
 			}
-			if (!info.owner || info.owner[0] == '\0')
+			if (!info.meta.owner || info.meta.owner[0] == '\0')
 			{
 				DIA_LOG_ERROR("API", "RegisterCommandJson: command '%s' has empty owner", info.name.AsChar());
 				return false;

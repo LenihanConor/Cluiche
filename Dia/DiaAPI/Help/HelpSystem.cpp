@@ -46,7 +46,7 @@ namespace Dia
 			// Group commands by category
 			// We'll iterate multiple times - once per unique category
 			// First, collect unique categories
-			Dia::Core::Containers::DynamicArrayC<Dia::Core::StringCRC, 32> categories;
+			Dia::Core::Containers::DynamicArrayC<const char*, 32> categories;
 
 			for (unsigned int i = 0; i < commands.Size(); i++)
 			{
@@ -56,7 +56,7 @@ namespace Dia
 				// Check if category already in list
 				for (unsigned int j = 0; j < categories.Size(); j++)
 				{
-					if (categories[j] == cmd->category)
+					if (Dia::Core::StringCRC(categories[j]) == Dia::Core::StringCRC(cmd->meta.category ? cmd->meta.category : ""))
 					{
 						found = true;
 						break;
@@ -66,27 +66,27 @@ namespace Dia
 				// Add category if not found
 				if (!found)
 				{
-					categories.Add(cmd->category);
+					categories.Add(cmd->meta.category ? cmd->meta.category : "");
 				}
 			}
 
 			// Now display commands grouped by category
 			for (unsigned int catIdx = 0; catIdx < categories.Size(); catIdx++)
 			{
-				Dia::Core::StringCRC category = categories[catIdx];
+				const char* category = categories[catIdx];
 
 				// Print category header (uppercase)
-				printf("%s:\n", category.AsChar());
+				printf("%s:\n", category);
 
 				// Display all commands in this category
 				for (unsigned int cmdIdx = 0; cmdIdx < commands.Size(); cmdIdx++)
 				{
 					const CommandInfo* cmd = commands[cmdIdx];
 
-					if (cmd->category == category)
+					if (Dia::Core::StringCRC(cmd->meta.category ? cmd->meta.category : "") == Dia::Core::StringCRC(category))
 					{
 						// Print command name and description
-						printf("  %-20s  %s", cmd->name.AsChar(), cmd->description ? cmd->description : "");
+						printf("  %-20s  %s", cmd->name.AsChar(), cmd->meta.description ? cmd->meta.description : "");
 
 						// Print version if available
 						if (cmd->version && cmd->version[0] != '\0')
@@ -97,9 +97,9 @@ namespace Dia
 						printf("\n");
 
 						// Print owner
-						if (cmd->owner && cmd->owner[0] != '\0')
+						if (cmd->meta.owner && cmd->meta.owner[0] != '\0')
 						{
-							printf("    Owner: %s\n", cmd->owner);
+							printf("    Owner: %s\n", cmd->meta.owner);
 						}
 
 						// Print example
@@ -140,14 +140,14 @@ namespace Dia
 			}
 
 			// Display command-specific help
-			const char* description = cmd->description ? cmd->description : "";
+			const char* description = cmd->meta.description ? cmd->meta.description : "";
 			printf("DiaAPI %s - %s\n\n", cmd->name.AsChar(), description);
 
-			printf("Category: %s\n", cmd->category.AsChar());
+			printf("Category: %s\n", cmd->meta.category ? cmd->meta.category : "");
 
-			if (cmd->owner && cmd->owner[0] != '\0')
+			if (cmd->meta.owner && cmd->meta.owner[0] != '\0')
 			{
-				printf("Owner:    %s\n", cmd->owner);
+				printf("Owner:    %s\n", cmd->meta.owner);
 			}
 
 			if (cmd->version && cmd->version[0] != '\0')
@@ -166,10 +166,10 @@ namespace Dia
 			printf("Description:\n");
 			printf("  %s\n", description);
 
-			if (cmd->params && cmd->paramCount > 0)
+			if (cmd->meta.params && cmd->meta.paramCount > 0)
 			{
 				char section[4096];
-				unsigned needed = FormatArgumentsSection(cmd->params, cmd->paramCount, section, sizeof(section));
+				unsigned needed = FormatArgumentsSection(cmd->meta.params, cmd->meta.paramCount, section, sizeof(section));
 				if (needed > 0)
 				{
 					printf("\n%s", section);

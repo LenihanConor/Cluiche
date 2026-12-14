@@ -86,7 +86,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.description, ci.category.AsChar(), ci.owner, ci.noArgs, ci.params, ci.paramCount));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta.description, ci.meta.category, ci.meta.owner, ci.meta.noArgs, ci.meta.params, ci.meta.paramCount));
 			}
 			auto json = std::make_unique<Dia::Core::Containers::DynamicArrayC<Dia::API::CommandInfoJson, 256>>();
 			Dia::API::ListJsonCommandInfos(*json);
@@ -96,7 +96,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.description, ci.category.AsChar(), ci.owner, ci.noArgs, ci.params, ci.paramCount));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta.description, ci.meta.category, ci.meta.owner, ci.meta.noArgs, ci.meta.params, ci.meta.paramCount));
 			}
 
 			for (uint32_t i = 0; sim != nullptr && i < sim->SimHostedCount(); ++i)

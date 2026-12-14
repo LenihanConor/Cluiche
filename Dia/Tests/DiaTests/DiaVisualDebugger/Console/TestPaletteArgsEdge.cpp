@@ -146,14 +146,14 @@ protected:
 	{
 		Dia::API::CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = desc;
-		info.category = StringCRC("zargs");
-		info.owner = "TestPaletteArgsEdge";
+		info.meta.description = desc;
+		info.meta.category = "zargs";
+		info.meta.owner = "TestPaletteArgsEdge";
 		info.version = "1.0.0";
 		info.example = example;
-		info.params = params;
-		info.paramCount = count;
-		info.noArgs = noArgs;
+		info.meta.params = params;
+		info.meta.paramCount = count;
+		info.meta.noArgs = noArgs;
 		info.callback = [](const Dia::API::CommandArgs&) { return 0; };
 		return Dia::API::RegisterCommand(info);
 	}
@@ -800,11 +800,11 @@ TEST_F(PaletteArgsEdgeTest, JsonCommandsNeverReachThePalette)   // PIN: PaletteI
 	static const ValueParam kParams[] = { MakeParam("p", "int", true) };
 	Dia::API::CommandInfoJson info;
 	info.name = StringCRC("zargs.jsoncmd");
-	info.description = "json command";
-	info.category = StringCRC("zargs");
-	info.owner = "TestPaletteArgsEdge";
-	info.params = kParams;
-	info.paramCount = 1;
+	info.meta.description = "json command";
+	info.meta.category = "zargs";
+	info.meta.owner = "TestPaletteArgsEdge";
+	info.meta.params = kParams;
+	info.meta.paramCount = 1;
 	info.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
 	ASSERT_TRUE(Dia::API::RegisterCommandJson(info));
 

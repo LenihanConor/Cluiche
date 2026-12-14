@@ -93,32 +93,35 @@ void PerfPauseCommands::Register()
     {
         Dia::API::CommandInfoJson c;
         c.name        = kPauseName;
-        c.description = "Pause a module (skips its DoUpdate) or a debug domain (excluded from snapshots); released when this client disconnects";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.params      = kKindIdParams;
-        c.paramCount  = 2;
+        c.meta.description = "Pause a module (skips its DoUpdate) or a debug domain (excluded from snapshots); released when this client disconnects";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kControl;
+        c.meta.params      = kKindIdParams;
+        c.meta.paramCount  = 2;
         c.callback    = [this](const Json::Value& args) { return HandlePause(mServer.GetCurrentCommandConnId(), args); };
         Dia::API::RegisterCommandJson(c);
     }
     {
         Dia::API::CommandInfoJson c;
         c.name        = kResumeName;
-        c.description = "Resume a module or debug domain this client paused";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.params      = kKindIdParams;
-        c.paramCount  = 2;
+        c.meta.description = "Resume a module or debug domain this client paused";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kControl;
+        c.meta.params      = kKindIdParams;
+        c.meta.paramCount  = 2;
         c.callback    = [this](const Json::Value& args) { return HandleResume(mServer.GetCurrentCommandConnId(), args); };
         Dia::API::RegisterCommandJson(c);
     }
     {
         Dia::API::CommandInfoJson c;
         c.name        = kResumeAllName;
-        c.description = "Resume everything this client paused";
-        c.category    = StringCRC("perf");
-        c.owner       = "CluicheGameBaseline";
-        c.noArgs      = true;
+        c.meta.description = "Resume everything this client paused";
+        c.meta.category    = "perf";
+        c.meta.owner       = "CluicheGameBaseline";
+        c.meta.effect = Dia::API::CommandEffect::kControl;
+        c.meta.noArgs      = true;
         c.callback    = [this](const Json::Value&) { return HandleResumeAll(mServer.GetCurrentCommandConnId()); };
         Dia::API::RegisterCommandJson(c);
     }

@@ -112,6 +112,7 @@ namespace {
         const ValueParam* params;
         unsigned paramCount;
         Json::Value (WorldBundleCommands::*handler)(const Json::Value&);
+        Dia::API::CommandEffect effect;
     };
 }
 
@@ -119,36 +120,37 @@ bool WorldBundleCommands::Register()
 {
     if (mRegistered) return true;
     const Entry entries[] = {
-        { "cow.world.status", "Loaded world bundle, terrain source, packs, start state, load state and the enabled actions", nullptr, 0, &WorldBundleCommands::Status },
-        { "cow.world.bundle.list", "World bundles with display names", nullptr, 0, &WorldBundleCommands::BundleList },
-        { "cow.world.bundle.load", "Load a world bundle (prepare, snapshot, parameters, terrain, ready, start state)", kIdParam, 1, &WorldBundleCommands::BundleLoad },
-        { "cow.world.session.hint", "Write the next-launch bundle hint with the current stage as from_stage", kIdParam, 1, &WorldBundleCommands::SessionHintCmd },
-        { "cow.world.pack.list", "Packs of one kind with display names", kKindParam, 1, &WorldBundleCommands::PackList },
-        { "cow.world.pack.load", "Apply a pack live to its system", kKindIdParams, 2, &WorldBundleCommands::PackLoad },
-        { "cow.world.pack.clear", "Apply the defaults for one pack kind", kKindParam, 1, &WorldBundleCommands::PackClear },
-        { "cow.world.startstate.load", "Apply a start state on top of the current ecology state", kStartStateParam, 1, &WorldBundleCommands::StartStateLoad },
-        { "cow.world.startstate.clear", "Forget which start state the world has (cells stay)", nullptr, 0, &WorldBundleCommands::StartStateClear },
-        { "cow.world.terrain.list", "Baked worlds with origin and size", nullptr, 0, &WorldBundleCommands::TerrainList },
-        { "cow.world.terrain.load", "Load a baked world with the current parameters", kBakedParam, 1, &WorldBundleCommands::TerrainLoad },
-        { "cow.world.bundle.describe", "Loaded bundle: part status, stale flag and reason, parameter overrides (paged, 0-based)", kPageParam, 1, &WorldBundleCommands::BundleDescribe },
-        { "cow.world.pack.save_as", "Save the live weather/ecology/hydro parameters as a new pack under the source tree (needs a dev launch)", kPackSaveParams, 4, &WorldBundleCommands::PackSaveAs },
-        { "cow.world.terrain.bake", "Bake the accepted world to Global/WorldGen/Baked (needs a dev launch)", kBakeSaveParams, 2, &WorldBundleCommands::TerrainBake },
-        { "cow.world.startstate.save_as", "Save the edited cells as a start state for the baked terrain (needs a dev launch)", kStartSaveParams, 2, &WorldBundleCommands::StartStateSaveAs },
-        { "cow.world.bundle.save_as", "Save the loaded parts as a world bundle (needs a dev launch)", kBundleSaveParams, 3, &WorldBundleCommands::BundleSaveAs },
-        { "cow.world.bundle.set_default", "Make a bundle the default world in cow.diagame (needs a dev launch)", kIdParam, 1, &WorldBundleCommands::BundleSetDefault },
-        { "cow.world.save.preview", "What a save would write and why it would be refused; writes nothing", kPreviewParams, 3, &WorldBundleCommands::SavePreviewCmd },
+        { "cow.world.status", "Loaded world bundle, terrain source, packs, start state, load state and the enabled actions", nullptr, 0, &WorldBundleCommands::Status, Dia::API::CommandEffect::kObserve },
+        { "cow.world.bundle.list", "World bundles with display names", nullptr, 0, &WorldBundleCommands::BundleList, Dia::API::CommandEffect::kObserve },
+        { "cow.world.bundle.load", "Load a world bundle (prepare, snapshot, parameters, terrain, ready, start state)", kIdParam, 1, &WorldBundleCommands::BundleLoad, Dia::API::CommandEffect::kControl },
+        { "cow.world.session.hint", "Write the next-launch bundle hint with the current stage as from_stage", kIdParam, 1, &WorldBundleCommands::SessionHintCmd, Dia::API::CommandEffect::kControl },
+        { "cow.world.pack.list", "Packs of one kind with display names", kKindParam, 1, &WorldBundleCommands::PackList, Dia::API::CommandEffect::kObserve },
+        { "cow.world.pack.load", "Apply a pack live to its system", kKindIdParams, 2, &WorldBundleCommands::PackLoad, Dia::API::CommandEffect::kControl },
+        { "cow.world.pack.clear", "Apply the defaults for one pack kind", kKindParam, 1, &WorldBundleCommands::PackClear, Dia::API::CommandEffect::kDestructive },
+        { "cow.world.startstate.load", "Apply a start state on top of the current ecology state", kStartStateParam, 1, &WorldBundleCommands::StartStateLoad, Dia::API::CommandEffect::kControl },
+        { "cow.world.startstate.clear", "Forget which start state the world has (cells stay)", nullptr, 0, &WorldBundleCommands::StartStateClear, Dia::API::CommandEffect::kDestructive },
+        { "cow.world.terrain.list", "Baked worlds with origin and size", nullptr, 0, &WorldBundleCommands::TerrainList, Dia::API::CommandEffect::kObserve },
+        { "cow.world.terrain.load", "Load a baked world with the current parameters", kBakedParam, 1, &WorldBundleCommands::TerrainLoad, Dia::API::CommandEffect::kControl },
+        { "cow.world.bundle.describe", "Loaded bundle: part status, stale flag and reason, parameter overrides (paged, 0-based)", kPageParam, 1, &WorldBundleCommands::BundleDescribe, Dia::API::CommandEffect::kObserve },
+        { "cow.world.pack.save_as", "Save the live weather/ecology/hydro parameters as a new pack under the source tree (needs a dev launch)", kPackSaveParams, 4, &WorldBundleCommands::PackSaveAs, Dia::API::CommandEffect::kControl },
+        { "cow.world.terrain.bake", "Bake the accepted world to Global/WorldGen/Baked (needs a dev launch)", kBakeSaveParams, 2, &WorldBundleCommands::TerrainBake, Dia::API::CommandEffect::kControl },
+        { "cow.world.startstate.save_as", "Save the edited cells as a start state for the baked terrain (needs a dev launch)", kStartSaveParams, 2, &WorldBundleCommands::StartStateSaveAs, Dia::API::CommandEffect::kControl },
+        { "cow.world.bundle.save_as", "Save the loaded parts as a world bundle (needs a dev launch)", kBundleSaveParams, 3, &WorldBundleCommands::BundleSaveAs, Dia::API::CommandEffect::kControl },
+        { "cow.world.bundle.set_default", "Make a bundle the default world in cow.diagame (needs a dev launch)", kIdParam, 1, &WorldBundleCommands::BundleSetDefault, Dia::API::CommandEffect::kControl },
+        { "cow.world.save.preview", "What a save would write and why it would be refused; writes nothing", kPreviewParams, 3, &WorldBundleCommands::SavePreviewCmd, Dia::API::CommandEffect::kObserve },
     };
     mRegistered = true;
     for (const Entry& e : entries)
     {
         Dia::API::CommandInfoJson c;
         c.name = StringCRC(e.name);
-        c.description = e.description;
-        c.category = StringCRC(kCategory);
-        c.owner = kOwner;
-        c.params = e.params;
-        c.paramCount = e.paramCount;
-        c.noArgs = e.paramCount == 0;
+        c.meta.description = e.description;
+        c.meta.category = kCategory;
+        c.meta.owner = kOwner;
+        c.meta.effect = e.effect;
+        c.meta.params = e.params;
+        c.meta.paramCount = e.paramCount;
+        c.meta.noArgs = e.paramCount == 0;
         auto handler = e.handler;
         c.callback = [this, handler](const Json::Value& params) { return (this->*handler)(params); };
         if (!Dia::API::RegisterCommandJson(c))

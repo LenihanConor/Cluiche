@@ -174,9 +174,9 @@ namespace
 	{
 		Dia::API::CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = description;
-		info.category = StringCRC(category);
-		info.owner = "TestPanelContract";
+		info.meta.description = description;
+		info.meta.category = category;
+		info.meta.owner = "TestPanelContract";
 		info.version = "1.0.0";
 		info.example = example;
 		info.callback = [exitCode](const Dia::API::CommandArgs&) { return exitCode; };
@@ -623,13 +623,13 @@ TEST_F(PanelContractTest, PaletteResultsCommandWithParams)
 	};
 	Dia::API::CommandInfo info;
 	info.name = StringCRC("zworld.spawn");
-	info.description = "Spawn an entity";
-	info.category = StringCRC("zworld");
-	info.owner = "TestPanelContract";
+	info.meta.description = "Spawn an entity";
+	info.meta.category = "zworld";
+	info.meta.owner = "TestPanelContract";
 	info.version = "1.0.0";
 	info.example = "";
-	info.params = kParams;
-	info.paramCount = 3;
+	info.meta.params = kParams;
+	info.meta.paramCount = 3;
 	info.callback = [](const Dia::API::CommandArgs&) { return 0; };
 	ASSERT_TRUE(Dia::API::RegisterCommand(info));
 

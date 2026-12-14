@@ -704,9 +704,9 @@ TEST_F(GameScopedPluginsIntegration, PaletteCommandsSyncedWhenGameLoadsInsideCom
     {
         Dia::API::CommandInfoJson cmd;
         cmd.name = StringCRC(name);
-        cmd.description = "test: switch game from inside a command callback";
-        cmd.category = StringCRC("gsp_test");
-        cmd.owner = "GameScopedPluginsIntegration";
+        cmd.meta.description = "test: switch game from inside a command callback";
+        cmd.meta.category = "gsp_test";
+        cmd.meta.owner = "GameScopedPluginsIntegration";
         cmd.callback = [this, loadStub](const Json::Value&) -> Json::Value
         {
             if (loadStub) LoadStubGame(); else LoadOtherGame();
@@ -748,9 +748,9 @@ TEST_F(GameScopedPluginsIntegration, PaletteCommandsAppearWhenStubGameLoadsInsid
 
     Dia::API::CommandInfoJson cmd;
     cmd.name = StringCRC("gsp_test.load_stub_game2");
-    cmd.description = "test: load the stub game from inside a command callback";
-    cmd.category = StringCRC("gsp_test");
-    cmd.owner = "GameScopedPluginsIntegration";
+    cmd.meta.description = "test: load the stub game from inside a command callback";
+    cmd.meta.category = "gsp_test";
+    cmd.meta.owner = "GameScopedPluginsIntegration";
     cmd.callback = [this](const Json::Value&) -> Json::Value { LoadStubGame(); return Json::Value(Json::objectValue); };
     ASSERT_TRUE(Dia::API::RegisterCommandJson(cmd));
 

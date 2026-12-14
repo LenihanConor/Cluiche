@@ -105,9 +105,9 @@ namespace
 		{
 			Dia::API::CommandInfo info;
 			info.name = StringCRC(name);
-			info.description = description;
-			info.category = StringCRC("apicat");
-			info.owner = "TestSimHostedCommandList";
+			info.meta.description = description;
+			info.meta.category = "apicat";
+			info.meta.owner = "TestSimHostedCommandList";
 			info.version = "1.0.0";
 			info.example = "";
 			info.callback = [](const Dia::API::CommandArgs&) { return 0; };
@@ -316,9 +316,9 @@ TEST_F(SimHostedCommandListTest, NameAlsoRegisteredAsAJsonCommandIsReportedOnceW
 {
 	Dia::API::CommandInfoJson info;
 	info.name = StringCRC("cmdlist.dup");
-	info.description = "from the json api";
-	info.category = StringCRC("apicat");
-	info.owner = "TestSimHostedCommandList";
+	info.meta.description = "from the json api";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestSimHostedCommandList";
 	info.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
 	ASSERT_TRUE(Dia::API::RegisterCommandJson(info));
 	auto s = NewServer();

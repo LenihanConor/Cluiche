@@ -106,9 +106,9 @@ TEST_F(CommandRegistryTest, RegisterValidCommand)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("test-command");
-	cmd.description = "A test command";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "A test command";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.version = "1.0.0";
 	cmd.example = "test-command --flag";
 	cmd.callback = TestCallback;
@@ -127,9 +127,9 @@ TEST_F(CommandRegistryTest, RegisterInvalidCommandName)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("TestCommand");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -138,9 +138,9 @@ TEST_F(CommandRegistryTest, RegisterInvalidCommandName)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test_command");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_TRUE(RegisterCommand(cmd));
 	}
@@ -149,9 +149,9 @@ TEST_F(CommandRegistryTest, RegisterInvalidCommandName)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test command");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -160,9 +160,9 @@ TEST_F(CommandRegistryTest, RegisterInvalidCommandName)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test-command-123");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_TRUE(RegisterCommand(cmd));
 	}
@@ -179,9 +179,9 @@ TEST_F(CommandRegistryTest, RegisterNullFields)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test-cmd");
-		cmd.description = nullptr;
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = nullptr;
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -190,9 +190,9 @@ TEST_F(CommandRegistryTest, RegisterNullFields)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test-cmd");
-		cmd.description = "";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = TestCallback;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -201,9 +201,9 @@ TEST_F(CommandRegistryTest, RegisterNullFields)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test-cmd");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = nullptr;
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = nullptr;
 		cmd.callback = TestCallback;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -212,9 +212,9 @@ TEST_F(CommandRegistryTest, RegisterNullFields)
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC("test-cmd");
-		cmd.description = "Test";
-		cmd.category = Dia::Core::StringCRC("test");
-		cmd.owner = "TestSystem";
+		cmd.meta.description = "Test";
+		cmd.meta.category = "test";
+		cmd.meta.owner = "TestSystem";
 		cmd.callback = nullptr;
 		EXPECT_FALSE(RegisterCommand(cmd));
 	}
@@ -229,9 +229,9 @@ TEST_F(CommandRegistryTest, RegisterDuplicateCommand)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("test-command");
-	cmd.description = "Test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 
 	// First registration should succeed
@@ -249,9 +249,9 @@ TEST_F(CommandRegistryTest, RegisterBeforeInitialize)
 	// Register before Initialize()
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("early-command");
-	cmd.description = "Registered before init";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Registered before init";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 
 	EXPECT_TRUE(RegisterCommand(cmd));
@@ -262,7 +262,7 @@ TEST_F(CommandRegistryTest, RegisterBeforeInitialize)
 	// Command should be available
 	const CommandInfo* found = GetCommand(Dia::Core::StringCRC("early-command"));
 	EXPECT_NE(nullptr, found);
-	EXPECT_STREQ("Registered before init", found->description);
+	EXPECT_STREQ("Registered before init", found->meta.description);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -272,9 +272,9 @@ TEST_F(CommandRegistryTest, RegisterDuplicateBeforeInitialize)
 {
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("early-dup");
-	cmd.description = "Test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 
 	// First registration should succeed
@@ -293,9 +293,9 @@ TEST_F(CommandRegistryTest, GetCommandSuccess)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("find-me");
-	cmd.description = "Find this command";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Find this command";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.version = "1.0.0";
 	cmd.example = "find-me --flag";
 	cmd.callback = TestCallback;
@@ -305,9 +305,9 @@ TEST_F(CommandRegistryTest, GetCommandSuccess)
 	const CommandInfo* found = GetCommand(Dia::Core::StringCRC("find-me"));
 	ASSERT_NE(nullptr, found);
 	EXPECT_EQ(cmd.name, found->name);
-	EXPECT_STREQ(cmd.description, found->description);
-	EXPECT_EQ(cmd.category, found->category);
-	EXPECT_STREQ(cmd.owner, found->owner);
+	EXPECT_STREQ(cmd.meta.description, found->meta.description);
+	EXPECT_STREQ(cmd.meta.category, found->meta.category);
+	EXPECT_STREQ(cmd.meta.owner, found->meta.owner);
 	EXPECT_STREQ(cmd.version, found->version);
 	EXPECT_STREQ(cmd.example, found->example);
 }
@@ -333,25 +333,25 @@ TEST_F(CommandRegistryTest, ListAllCommands)
 	// Register multiple commands
 	CommandInfo cmd1;
 	cmd1.name = Dia::Core::StringCRC("cmd-one");
-	cmd1.description = "First";
-	cmd1.category = Dia::Core::StringCRC("test");
-	cmd1.owner = "TestSystem";
+	cmd1.meta.description = "First";
+	cmd1.meta.category = "test";
+	cmd1.meta.owner = "TestSystem";
 	cmd1.callback = TestCallback;
 	RegisterCommand(cmd1);
 
 	CommandInfo cmd2;
 	cmd2.name = Dia::Core::StringCRC("cmd-two");
-	cmd2.description = "Second";
-	cmd2.category = Dia::Core::StringCRC("test");
-	cmd2.owner = "TestSystem";
+	cmd2.meta.description = "Second";
+	cmd2.meta.category = "test";
+	cmd2.meta.owner = "TestSystem";
 	cmd2.callback = TestCallback;
 	RegisterCommand(cmd2);
 
 	CommandInfo cmd3;
 	cmd3.name = Dia::Core::StringCRC("cmd-three");
-	cmd3.description = "Third";
-	cmd3.category = Dia::Core::StringCRC("other");
-	cmd3.owner = "TestSystem";
+	cmd3.meta.description = "Third";
+	cmd3.meta.category = "other";
+	cmd3.meta.owner = "TestSystem";
 	cmd3.callback = TestCallback;
 	RegisterCommand(cmd3);
 
@@ -380,25 +380,25 @@ TEST_F(CommandRegistryTest, GetCommandsByCategory)
 	// Register commands in different categories
 	CommandInfo buildCmd;
 	buildCmd.name = Dia::Core::StringCRC("build-project");
-	buildCmd.description = "Build project";
-	buildCmd.category = Dia::Core::StringCRC("build");
-	buildCmd.owner = "TestSystem";
+	buildCmd.meta.description = "Build project";
+	buildCmd.meta.category = "build";
+	buildCmd.meta.owner = "TestSystem";
 	buildCmd.callback = TestCallback;
 	RegisterCommand(buildCmd);
 
 	CommandInfo assetCmd;
 	assetCmd.name = Dia::Core::StringCRC("compile-asset");
-	assetCmd.description = "Compile asset";
-	assetCmd.category = Dia::Core::StringCRC("asset");
-	assetCmd.owner = "TestSystem";
+	assetCmd.meta.description = "Compile asset";
+	assetCmd.meta.category = "asset";
+	assetCmd.meta.owner = "TestSystem";
 	assetCmd.callback = TestCallback;
 	RegisterCommand(assetCmd);
 
 	CommandInfo buildCmd2;
 	buildCmd2.name = Dia::Core::StringCRC("clean-project");
-	buildCmd2.description = "Clean project";
-	buildCmd2.category = Dia::Core::StringCRC("build");
-	buildCmd2.owner = "TestSystem";
+	buildCmd2.meta.description = "Clean project";
+	buildCmd2.meta.category = "build";
+	buildCmd2.meta.owner = "TestSystem";
 	buildCmd2.callback = TestCallback;
 	RegisterCommand(buildCmd2);
 
@@ -433,18 +433,18 @@ TEST_F(CommandRegistryTest, CommandCallbackExecution)
 	// Register command with success callback
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("success-cmd");
-	cmd.description = "Test success";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Test success";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 	RegisterCommand(cmd);
 
 	// Register command with failure callback
 	CommandInfo failCmd;
 	failCmd.name = Dia::Core::StringCRC("fail-cmd");
-	failCmd.description = "Test failure";
-	failCmd.category = Dia::Core::StringCRC("test");
-	failCmd.owner = "TestSystem";
+	failCmd.meta.description = "Test failure";
+	failCmd.meta.category = "test";
+	failCmd.meta.owner = "TestSystem";
 	failCmd.callback = FailCallback;
 	RegisterCommand(failCmd);
 
@@ -468,9 +468,9 @@ TEST_F(CommandRegistryTest, ExecuteCommandSuccess)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("exec-test");
-	cmd.description = "Execution test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Execution test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 	RegisterCommand(cmd);
 
@@ -500,9 +500,9 @@ TEST_F(CommandRegistryTest, ExecuteCommandFiresEvents)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("event-test");
-	cmd.description = "Event test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Event test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 	RegisterCommand(cmd);
 
@@ -551,9 +551,9 @@ TEST_F(CommandRegistryTest, ExecuteCommandFiresErrorEvent)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("fail-event-test");
-	cmd.description = "Fail event test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Fail event test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = FailCallback;
 	RegisterCommand(cmd);
 
@@ -591,9 +591,9 @@ TEST_F(CommandRegistryTest, RunCLISuccess)
 
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC("run-test");
-	cmd.description = "RunCLI test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "RunCLI test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = TestCallback;
 	RegisterCommand(cmd);
 
@@ -633,9 +633,9 @@ static CommandInfo MakeUnregisterCmd(const char* name, CommandCallback cb)
 {
 	CommandInfo cmd;
 	cmd.name = Dia::Core::StringCRC(name);
-	cmd.description = "Unregister test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Unregister test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = cb;
 	return cmd;
 }
@@ -644,9 +644,9 @@ static CommandInfoJson MakeUnregisterJsonCmd(const char* name, CommandCallbackJs
 {
 	CommandInfoJson cmd;
 	cmd.name = Dia::Core::StringCRC(name);
-	cmd.description = "Unregister JSON test";
-	cmd.category = Dia::Core::StringCRC("test");
-	cmd.owner = "TestSystem";
+	cmd.meta.description = "Unregister JSON test";
+	cmd.meta.category = "test";
+	cmd.meta.owner = "TestSystem";
 	cmd.callback = cb;
 	return cmd;
 }
@@ -1014,9 +1014,9 @@ TEST_F(CommandRegistryTest, CopyCommandInfoFoundAndMissing)
 	CommandInfo copy;
 	ASSERT_TRUE(CopyCommandInfo(Dia::Core::StringCRC("copy-me"), copy));
 	EXPECT_EQ(Dia::Core::StringCRC("copy-me"), copy.name);
-	EXPECT_STREQ("Unregister test", copy.description);
-	EXPECT_STREQ("TestSystem", copy.owner);
-	EXPECT_EQ(Dia::Core::StringCRC("test"), copy.category);
+	EXPECT_STREQ("Unregister test", copy.meta.description);
+	EXPECT_STREQ("TestSystem", copy.meta.owner);
+	EXPECT_STREQ("test", copy.meta.category);
 
 	CommandInfo none;
 	EXPECT_FALSE(CopyCommandInfo(Dia::Core::StringCRC("no-such-cmd"), none));

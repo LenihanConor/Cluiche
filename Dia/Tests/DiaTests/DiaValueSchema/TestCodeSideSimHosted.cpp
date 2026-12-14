@@ -138,12 +138,12 @@ TEST_F(CodeSideSimHostedTest, NameInBothIsCollectedOnceFromTheDiaApiEntryWithAWa
 {
 	Dia::API::CommandInfo info;
 	info.name = StringCRC("csim.dup");
-	info.description = "from the api";
-	info.category = StringCRC("apicat");
-	info.owner = "TestCodeSideSimHosted";
+	info.meta.description = "from the api";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestCodeSideSimHosted";
 	info.version = "1.0.0";
 	info.example = "";
-	info.noArgs = true;
+	info.meta.noArgs = true;
 	info.callback = [](const Dia::API::CommandArgs&) { return 0; };
 	ASSERT_TRUE(Dia::API::RegisterCommand(info));
 	ASSERT_TRUE(mServer->RegisterSimHosted(StringCRC("csim.dup"), SimKind::Command, Help("from the sim", nullptr, 0, true)));
@@ -341,10 +341,10 @@ TEST_F(CodeSideSimHostedTest, NameAlsoRegisteredAsAJsonCommandIsCollectedOnceWit
 {
 	Dia::API::CommandInfoJson info;
 	info.name = StringCRC("csim.dup");
-	info.description = "from the json api";
-	info.category = StringCRC("apicat");
-	info.owner = "TestCodeSideSimHosted";
-	info.noArgs = true;
+	info.meta.description = "from the json api";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestCodeSideSimHosted";
+	info.meta.noArgs = true;
 	info.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
 	ASSERT_TRUE(Dia::API::RegisterCommandJson(info));
 	ASSERT_TRUE(mServer->RegisterSimHosted(StringCRC("csim.dup"), SimKind::Command, Help("from the sim", nullptr, 0, true)));

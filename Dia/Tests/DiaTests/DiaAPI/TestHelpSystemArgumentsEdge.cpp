@@ -613,9 +613,9 @@ protected:
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC(name);
-		cmd.description = "Desc";
-		cmd.category = Dia::Core::StringCRC("cat");
-		cmd.owner = "Owner";
+		cmd.meta.description = "Desc";
+		cmd.meta.category = "cat";
+		cmd.meta.owner = "Owner";
 		cmd.version = "1.0.0";
 		cmd.example = "ex --a";
 		cmd.callback = DummyCb;
@@ -645,8 +645,8 @@ TEST_F(HelpSystemArgumentsEdgeShow, ParamsWithZeroCountPrintsNoArgumentsSection)
 {
 	static const ValueParam kP[] = { P("id", "string", true, "The id.") };
 	CommandInfo cmd = Make("edge-zero-count");
-	cmd.params = kP;
-	cmd.paramCount = 0;
+	cmd.meta.params = kP;
+	cmd.meta.paramCount = 0;
 	ASSERT_TRUE(RegisterCommand(cmd));
 	EXPECT_EQ(std::string::npos, Help("edge-zero-count").find("Arguments:"));
 }
@@ -654,8 +654,8 @@ TEST_F(HelpSystemArgumentsEdgeShow, ParamsWithZeroCountPrintsNoArgumentsSection)
 TEST_F(HelpSystemArgumentsEdgeShow, NullParamsWithCountPrintsNoArgumentsSection)
 {
 	CommandInfo cmd = Make("edge-null-params");
-	cmd.params = nullptr;
-	cmd.paramCount = 5;
+	cmd.meta.params = nullptr;
+	cmd.meta.paramCount = 5;
 	ASSERT_TRUE(RegisterCommand(cmd));
 	int rc = -1;
 	EXPECT_EQ(std::string::npos, Help("edge-null-params", &rc).find("Arguments:"));
@@ -667,9 +667,9 @@ TEST_F(HelpSystemArgumentsEdgeShow, PinParamsWithNoArgsStillPrintsArguments)
 {
 	static const ValueParam kP[] = { P("id", "string", true, "The id.") };
 	CommandInfo cmd = Make("edge-params-noargs");
-	cmd.params = kP;
-	cmd.paramCount = 1;
-	cmd.noArgs = true;
+	cmd.meta.params = kP;
+	cmd.meta.paramCount = 1;
+	cmd.meta.noArgs = true;
 	ASSERT_TRUE(RegisterCommand(cmd));
 	EXPECT_NE(std::string::npos, Help("edge-params-noargs").find("Arguments:\n  <id>  string  The id.\n"));
 }
@@ -685,8 +685,8 @@ TEST_F(HelpSystemArgumentsEdgeShow, PinSectionOver4096IsTruncatedTo4095)
 	ASSERT_GT(FormatArgumentsSection(ps.data(), (unsigned)ps.size(), nullptr, 0), 4096u);
 
 	CommandInfo cmd = Make("edge-big-section");
-	cmd.params = ps.data();
-	cmd.paramCount = (unsigned)ps.size();
+	cmd.meta.params = ps.data();
+	cmd.meta.paramCount = (unsigned)ps.size();
 	ASSERT_TRUE(RegisterCommand(cmd));
 
 	std::string out = Help("edge-big-section");
@@ -699,8 +699,8 @@ TEST_F(HelpSystemArgumentsEdgeShow, DescriptionWithFormatTokensIsVerbatim)
 {
 	static const ValueParam kP[] = { P("id", "string", true, "100%s of %d %n") };
 	CommandInfo cmd = Make("edge-fmt-token");
-	cmd.params = kP;
-	cmd.paramCount = 1;
+	cmd.meta.params = kP;
+	cmd.meta.paramCount = 1;
 	ASSERT_TRUE(RegisterCommand(cmd));
 	EXPECT_NE(std::string::npos, Help("edge-fmt-token").find("Arguments:\n  <id>  string  100%s of %d %n\n"));
 }
@@ -712,8 +712,8 @@ TEST_F(HelpSystemArgumentsEdgeShow, MixedRowsThroughShowCommandHelpHaveNoTrailin
 	ps[0].unit = "m";
 	ps[1] = P("b", "int", false, nullptr);
 	CommandInfo cmd = Make("edge-mixed-rows");
-	cmd.params = ps;
-	cmd.paramCount = 2;
+	cmd.meta.params = ps;
+	cmd.meta.paramCount = 2;
 	ASSERT_TRUE(RegisterCommand(cmd));
 	std::string out = Help("edge-mixed-rows");
 	EXPECT_NE(std::string::npos, out.find("Arguments:\n  <a>  int  m\n  [b]  int\n"));
@@ -727,7 +727,7 @@ TEST_F(HelpSystemArgumentsEdgeShow, NullDescriptionPrintsEmptyInShowCommandHelp)
 	ASSERT_TRUE(RegisterCommand(cmd));
 	CommandInfo* live = const_cast<CommandInfo*>(GetCommand(Dia::Core::StringCRC("edge-null-desc")));
 	ASSERT_NE(nullptr, live);
-	live->description = nullptr;
+	live->meta.description = nullptr;
 
 	int rc = -1;
 	std::string out = Help("edge-null-desc", &rc);
@@ -743,7 +743,7 @@ TEST_F(HelpSystemArgumentsEdgeShow, NullDescriptionPrintsEmptyInShowGlobalHelp)
 	ASSERT_TRUE(RegisterCommand(cmd));
 	CommandInfo* live = const_cast<CommandInfo*>(GetCommand(Dia::Core::StringCRC("edge-null-desc-global")));
 	ASSERT_NE(nullptr, live);
-	live->description = nullptr;
+	live->meta.description = nullptr;
 
 	testing::internal::CaptureStdout();
 	ShowGlobalHelp();

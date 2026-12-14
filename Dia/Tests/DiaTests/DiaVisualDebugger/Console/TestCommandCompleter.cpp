@@ -37,9 +37,9 @@ protected:
 		{
 			Dia::API::CommandInfo info;
 			info.name = StringCRC(kNames[i]);
-			info.description = "completer test command";
-			info.category = StringCRC("test");
-			info.owner = "TestCommandCompleter";
+			info.meta.description = "completer test command";
+			info.meta.category = "test";
+			info.meta.owner = "TestCommandCompleter";
 			info.version = "1.0.0";
 			info.example = kNames[i];
 			info.callback = [](const Dia::API::CommandArgs&) { return 0; };
@@ -108,9 +108,9 @@ TEST_F(CommandCompleterTest, AC6_NewlyRegisteredCommandAppears)
 
 	Dia::API::CommandInfo info;
 	info.name = StringCRC("zzq_new_cmd");
-	info.description = "x";
-	info.category = StringCRC("test");
-	info.owner = "TestCommandCompleter";
+	info.meta.description = "x";
+	info.meta.category = "test";
+	info.meta.owner = "TestCommandCompleter";
 	info.version = "1.0.0";
 	info.example = "zzq_new_cmd";
 	info.callback = [](const Dia::API::CommandArgs&) { return 0; };

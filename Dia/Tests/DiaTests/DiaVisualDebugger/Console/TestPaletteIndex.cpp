@@ -39,9 +39,9 @@ namespace
 	{
 		Dia::API::CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = description;
-		info.category = StringCRC(category);
-		info.owner = "TestPaletteIndex";
+		info.meta.description = description;
+		info.meta.category = category;
+		info.meta.owner = "TestPaletteIndex";
 		info.version = "1.0.0";
 		info.example = example;
 		info.callback = [](const Dia::API::CommandArgs&) { return 0; };

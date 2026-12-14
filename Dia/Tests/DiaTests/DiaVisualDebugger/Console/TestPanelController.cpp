@@ -71,9 +71,9 @@ namespace
 	{
 		Dia::API::CommandInfo info;
 		info.name = StringCRC(name);
-		info.description = "panel controller test command";
-		info.category = StringCRC("ctl");
-		info.owner = "TestPanelController";
+		info.meta.description = "panel controller test command";
+		info.meta.category = "ctl";
+		info.meta.owner = "TestPanelController";
 		info.version = "1.0.0";
 		info.example = "";
 		info.callback = [](const Dia::API::CommandArgs&) { return 0; };

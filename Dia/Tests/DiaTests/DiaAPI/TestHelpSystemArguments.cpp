@@ -161,9 +161,9 @@ protected:
 	{
 		CommandInfo cmd;
 		cmd.name = Dia::Core::StringCRC(name);
-		cmd.description = "Desc";
-		cmd.category = Dia::Core::StringCRC("cat");
-		cmd.owner = "Owner";
+		cmd.meta.description = "Desc";
+		cmd.meta.category = "cat";
+		cmd.meta.owner = "Owner";
 		cmd.version = "1.0.0";
 		cmd.example = "ex --a";
 		cmd.callback = DummyCb;
@@ -193,7 +193,7 @@ TEST_F(HelpSystemArgumentsCapture, NoParamsOutputUnchangedGolden)
 TEST_F(HelpSystemArgumentsCapture, NoArgsCommandPrintsNothingNew)
 {
 	CommandInfo cmd = Make("noargs-cmd");
-	cmd.noArgs = true;
+	cmd.meta.noArgs = true;
 	RegisterCommand(cmd);
 
 	testing::internal::CaptureStdout();
@@ -206,8 +206,8 @@ TEST_F(HelpSystemArgumentsCapture, CommandWithParamsAppendsArgumentsSection)
 {
 	static const ValueParam kParams[] = { P("id", "string", true, "The id.") };
 	CommandInfo cmd = Make("args-cmd");
-	cmd.params = kParams;
-	cmd.paramCount = 1;
+	cmd.meta.params = kParams;
+	cmd.meta.paramCount = 1;
 	RegisterCommand(cmd);
 
 	testing::internal::CaptureStdout();
