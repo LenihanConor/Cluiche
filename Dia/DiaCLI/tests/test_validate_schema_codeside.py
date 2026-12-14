@@ -163,6 +163,14 @@ def _empty_assets(tmp_path):
     return d
 
 
+def _scan_only_empty_assets(tmp_path, monkeypatch):
+    """No-PATHS runs scan the real repo; point discovery at an empty dir so live assets cannot fail the test."""
+    empty = _empty_assets(tmp_path)
+    real = schema_cmd.run_validation
+    monkeypatch.setattr(schema_cmd, "run_validation",
+                        lambda paths, target, code_side: real([empty], target, code_side))
+
+
 def _many_commands(n=3):
     return {"commands": [{"name": f"assets.c{i}", "owner": "DiaAssets"} for i in range(n)]
             + [{"name": "cow.save", "owner": "Cow"}]}
@@ -226,6 +234,7 @@ def test_stale_export_one_warn_in_text(tmp_path, monkeypatch):
 
 
 def test_no_export_prints_notice_and_exits_0(tmp_path, monkeypatch):
+    _scan_only_empty_assets(tmp_path, monkeypatch)
     monkeypatch.setattr(schema_codeside, "find_export", lambda target, repo_root=None: None)
     r = _cli([])
     assert r.exit_code == 0, r.output
@@ -233,6 +242,7 @@ def test_no_export_prints_notice_and_exits_0(tmp_path, monkeypatch):
 
 
 def test_no_export_json_notice_goes_to_stderr(tmp_path, monkeypatch):
+    _scan_only_empty_assets(tmp_path, monkeypatch)
     monkeypatch.setattr(schema_codeside, "find_export", lambda target, repo_root=None: None)
     r = _cli(["--json"], mix=False)
     assert r.exit_code == 0
@@ -246,6 +256,7 @@ def test_explicit_paths_without_code_side_skip_code_side_silently(tmp_path):
 
 
 def test_found_export_is_used_without_flag(tmp_path, monkeypatch):
+    _scan_only_empty_assets(tmp_path, monkeypatch)
     _patch_head(monkeypatch)
     ex = _write_export(tmp_path, export({"metrics": ["cow.a"]}))
     monkeypatch.setattr(schema_codeside, "find_export", lambda target, repo_root=None: ex)

@@ -5,6 +5,8 @@
   "type": "object",
   "required": ["fields"],
   "properties": {
+    "format": { "const": "draoi.hexworld_view", "description": "File format id, so dia validate schema can place the file." },
+    "version": { "type": "integer", "minimum": 1 },
     "sidecar": {
       "type": "string",
       "description": "ValueSchema 'for' id holding label, min, max, ui.ramp and ui.hotkey per field, for example cow.weather.layers."

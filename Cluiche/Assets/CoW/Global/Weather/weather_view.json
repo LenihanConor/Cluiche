@@ -1,4 +1,6 @@
 {
+  "format": "draoi.hexworld_view",
+  "version": 1,
   "sidecar": "cow.weather.layers",
   "terrain_shade": true,
   "tweakables": {
