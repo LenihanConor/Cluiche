@@ -9,7 +9,7 @@ Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellField
 | 2 | `BakeWorld` over `IParallelExecutor` with `ProgressFn` | RED-GREEN: AC 1, 4 | Done | sonnet | serial oracle; needs DiaParallelExecutor project reference; 5 tests, CellFieldBake* 152/152; RED = unresolved BakeWorld; test-local ThreadedTestExecutor in Testing/; progress serialised by mutex; commit 89b2541ba |
 | 3 | `ResolutionPolicy` / `ChooseTexelsPerUnit` | AC 6 | Done | haiku | 8 tests, CellFieldBake* 160/160; suite renamed so the CellFieldBake* filter matches; ByteSize test uses a real Bake; Small/Standard/Large extents are placeholders until task 8; commit 8a144cfd0 |
 | 4 | `AffectedRect` + dilation rule | RED-GREEN: AC 7 | Done | sonnet | risky part: brute-force tested; 8 tests (2 SLOW_ brute-force, ~18 s each); smallest slack 12 texels (~2 units) at T=6; extraRadius/margin optional params; commit 81e612428 |
-| 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | RED-GREEN: AC 5, 8, 9 | Pending | sonnet | |
+| 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | RED-GREEN: AC 5, 8, 9 | Done | sonnet | 7 tests, CellFieldBake* 173/173; RED = RebakeBegin stub 6/7 failed; tile table is unique_ptr arrays (DynamicArrayC is fixed capacity); pending tiles checked tile-by-tile vs fresh Bake; commit 1bb04b4ed |
 | 6 | `Commit`, `DiscardPending`, changed rect | RED-GREEN: AC 10 | Pending | sonnet | |
 | 7 | Metrics and logs | AC 11 | Pending | haiku | |
 | 8 | Synthetic-grid builder in `Testing/`, goldens (Small, Standard, Large sized) and timing notes | AC 12, 14 | Pending | sonnet | real World Generation preset goldens belong to the CoW consumer |
