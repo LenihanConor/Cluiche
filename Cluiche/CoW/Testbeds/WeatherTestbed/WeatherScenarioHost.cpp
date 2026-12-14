@@ -102,6 +102,36 @@ void WeatherScenarioHost::TryLoad()
     }
     mLibrary->Load();
     mLoaded = true;
+    RunLaunchScenario();
+}
+
+//-----------------------------------------------------------------------------
+void WeatherScenarioHost::SetLaunchScenario(const std::string& id)
+{
+    mLaunchScenario = id;
+    mLaunchPending = !id.empty();
+    mLaunchFailed = false;
+    if (mLaunchPending && mLoaded) { RunLaunchScenario(); }
+}
+
+//-----------------------------------------------------------------------------
+void WeatherScenarioHost::RunLaunchScenario()
+{
+    if (!mLaunchPending || !mLoaded || !mLibrary) { return; }
+    // The stage's own initial world load may still be in flight; a scenario that asks for a world while one loads is refused.
+    // Wait for it to settle (a failed load runs the scenario anyway: it requests its own world).
+    std::string whyFailed;
+    if (!mDeps.world->IsReady() && !mDeps.world->HasFailed(whyFailed)) { return; }
+    mLaunchPending = false;
+    const Scenarios::Scenario* scenario = mLibrary->Find(mLaunchScenario);
+    if (scenario == nullptr)
+    {
+        mLaunchFailed = true;
+        DIA_LOG_ERROR(kLog, "launch scenario '%s' is not in the library (missing or rejected), nothing started", mLaunchScenario.c_str());
+        return;
+    }
+    DIA_LOG_INFO(kLog, "launch scenario '%s' starting", mLaunchScenario.c_str());
+    mRunner.Start(*scenario);
 }
 
 //-----------------------------------------------------------------------------
@@ -109,6 +139,7 @@ void WeatherScenarioHost::Update(bool clockRunning)
 {
     if (!mStarted) { return; }
     if (!mLoaded) { TryLoad(); }
+    else if (mLaunchPending) { RunLaunchScenario(); }
     mRunner.Tick(clockRunning);
 }
 
@@ -119,6 +150,7 @@ Json::Value WeatherScenarioHost::Status() const
     r["started"] = mStarted;
     r["loaded"] = mLoaded;
     r["vocabulary"] = mVocabularyOk;
+    if (!mLaunchScenario.empty()) { r["launch_scenario"] = mLaunchScenario; }
     if (mLibrary)
     {
         r["scenarios"] = static_cast<Json::UInt>(mLibrary->Result().valid.size());
@@ -141,6 +173,12 @@ Dia::Observation::Health::Health WeatherScenarioHost::Report() const
         h.status = HealthStatus::kDegraded;
         h.errors += 1;
         h.reason = Dia::Core::StringCRC("scenario_vocabulary_not_loaded");
+    }
+    if (mLaunchFailed)
+    {
+        h.status = HealthStatus::kDegraded;
+        h.errors += 1;
+        h.reason = Dia::Core::StringCRC("launch_scenario_not_found");
     }
     if (mLibrary && mLoaded)
     {

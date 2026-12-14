@@ -106,6 +106,7 @@ public:
     // loader seam; with no loader the request is skipped (logged).
     static constexpr const char* kDefaultBundleId = "coast_range";
     const std::string& GetConfiguredBundleId() const { return mConfiguredBundle; }
+    const std::string& GetLaunchScenarioId() const { return mLaunchScenario; }
     // The id of the last accepted load request (empty before the first).
     const std::string& GetRequestedBundleId() const { return mRequestedId; }
 
@@ -167,6 +168,8 @@ private:
     bool WeatherReady(uint32_t revision);
     double NowMs() const;
     void ApplyWorldBundle(const char* json, const char* source);
+    // `scenario` (config or launch-preset override): the scenario id the stage runs once its library has loaded.
+    void ApplyLaunchScenario(const char* json, const char* source);
     void FailBundle(const char* bundleId, const std::string& why);
     void FallBackFromHint();
     void TryWireWeatherDebug();
@@ -228,6 +231,7 @@ private:
     WeatherTestbedBundleStatus mPendingBundle;    // loaded, waiting for the weather
     bool mPendingLoaded = false;
     std::string mConfiguredBundle = kDefaultBundleId;
+    std::string mLaunchScenario;   // the `scenario=<id>` launch parameter; empty = none
     std::string mRequestedId;
     std::string mHintFallbackId;   // set while a session-hinted initial load is pending: the configured bundle to fall back to
     double mRequestedAtMs = 0.0;

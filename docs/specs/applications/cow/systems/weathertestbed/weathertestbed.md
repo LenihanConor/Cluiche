@@ -152,7 +152,7 @@ Every check compares two numbers from the same run. There are no tuned absolute 
 - **Format.** `.scenario.json` with envelope `"format": "cow.scenario", "version": 1`. Fields: `id`, `world` (a bundle id), `setup` (DiaAPI command lines), `watch` (what to look for), `checks` (ids the GoogleTest evaluates) and `walkthrough` steps (switch layers on the shared view and show text).
 - **Fourteen scenarios:** `t1`–`t9` (one per test) plus five presets (`p_coastal_storm`, `p_drought`, `p_rain_shadow`, `p_spring_melt`, `p_winter_snow`). `p_drought`, `t6` and `t7` run on `dry_interior`.
 - **Validation.** `ScenarioValidator` checks each file against the real command export and the registered checks and overlays: unknown names are rejected with the file and line. `vocabulary.json` (format `cow.scenario_vocabulary`) lists every check and overlay, and a GoogleTest fails if it and the registries disagree. HexWorldEditor's scenario editor calls the same validator.
-- **Running.** A scenario is run with `cow.scenario.run` (the `scenario=<id>` launch parameter that HexWorldEditor and the Inspector expect is not wired yet; see Status). `WeatherScenarioHost` runs setup lines through the real handlers via `SimQueryHost::Execute` (on SimPU). `cow.scenario.walk next|prev` steps the walkthrough. No check lines are shown in the game: the scenario's `checks` list is what the GoogleTest evaluates, so the two can't drift.
+- **Running.** A scenario is run with `cow.scenario.run` (or launch straight into one with a `scenario-*` launch preset). `WeatherScenarioHost` runs setup lines through the real handlers via `SimQueryHost::Execute` (on SimPU). `cow.scenario.walk next|prev` steps the walkthrough. No check lines are shown in the game: the scenario's `checks` list is what the GoogleTest evaluates, so the two can't drift.
 
 ## Public Interface
 
@@ -264,6 +264,6 @@ All folded back and re-locked (CHANGE-043, CHANGE-048). Open fold-back items are
 - `t1.coast_moisture` and `t1.ocean_moisture`: resolved 2026-12-14 by recalibrating the bars (see weather-checks.md); GDD fold-back owed to the GDD session.
 - `baseline.json` is empty: BACKLOG row "WeatherTestbed first baseline record" (absorbs PARK-031).
 - The verdict runs on stub worlds: BACKLOG row "WeatherTestbed verdict on the real worlds", after the precheck fix above is baked.
-- No `scenario=<id>` launch parameter exists yet: BACKLOG row "`scenario=<id>` launch parameter".
+- `scenario=<id>` works as a `scenario` config or preset-override value (five scenario presets ship); free-form ids from other tools wait on DiaViewLaunch (see scenarios-and-walkthrough S-4).
 - Dropped 2026-12-14 (not worth a row): edge-case coverage in the verdict report, headless performance runs, a timestamped report archive, and the STL in the CoW-Shared scenario headers (PD-004).
 - The GDD fold-back for CHANGE-058 (storm rain) is open with the GDD session.

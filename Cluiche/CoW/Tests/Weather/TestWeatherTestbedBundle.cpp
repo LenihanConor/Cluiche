@@ -266,3 +266,35 @@ TEST(WeatherTestbedLaunch, CardStatsCarryTheLaunchBundleReadOnly)
     EXPECT_EQ(out["stats"]["worldBundle"].asString(), "dry_interior");
 }
 #endif // DIA_DEBUG
+
+// ---- scenario=<id> launch parameter ----
+
+TEST(WeatherTestbedLaunch, ScenarioFromConfigIsRecorded)
+{
+    LaunchRig r;
+    r.module.Configure("{\"scenario\":\"weather_testbed_p_drought\"}");
+    EXPECT_EQ(r.module.GetLaunchScenarioId(), "weather_testbed_p_drought");
+}
+
+TEST(WeatherTestbedLaunch, ScenarioPresetOverrideWinsOverConfig)
+{
+    LaunchRig r;
+    r.module.Configure("{\"scenario\":\"a\"}");
+    r.module.StageLaunch("{\"scenario\":\"b\"}");
+    EXPECT_EQ(r.module.GetLaunchScenarioId(), "b");
+}
+
+TEST(WeatherTestbedLaunch, NoScenarioKeyLeavesNone)
+{
+    LaunchRig r;
+    r.module.Configure("{\"world_bundle\":\"dry_interior\"}");
+    r.module.StageLaunch("{\"world_bundle\":\"coast_range\"}");
+    EXPECT_TRUE(r.module.GetLaunchScenarioId().empty());
+}
+
+TEST(WeatherTestbedLaunch, NonStringScenarioIsIgnored)
+{
+    LaunchRig r;
+    r.module.Configure("{\"scenario\":7}");
+    EXPECT_TRUE(r.module.GetLaunchScenarioId().empty());
+}

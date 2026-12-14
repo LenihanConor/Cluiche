@@ -179,7 +179,7 @@ TEST(WeatherTestbedManifest, DiastageHasCoastRangeAndDryInteriorPresets)
     Json::Value root;
     ASSERT_TRUE(LoadJson(kStageFile, root));
     ASSERT_TRUE(root["presets"].isArray());
-    ASSERT_EQ(root["presets"].size(), 2u);
+    ASSERT_EQ(root["presets"].size(), 7u);   // 2 world bundles + 5 scenario presets
     const char* names[] = { "coast-range", "dry-interior" };
     const char* expected[] = { "coast_range", "dry_interior" };
     for (Json::ArrayIndex i = 0; i < 2; ++i)
@@ -199,4 +199,23 @@ TEST(WeatherTestbedManifest, ModuleConfigDeclaresWorldBundle)
     const int idx = IndexOf(m.weather, "WeatherTestbedModule");
     ASSERT_GE(idx, 0);
     EXPECT_EQ(m.weather[idx].config["world_bundle"].asString(), "coast_range");
+}
+
+// scenario=<id> launch parameter: each scenario preset names a shipped scenario file's id.
+TEST(WeatherTestbedManifest, ScenarioPresetsNameShippedScenarios)
+{
+    Json::Value root;
+    ASSERT_TRUE(LoadJson(kStageFile, root));
+    int found = 0;
+    for (Json::ArrayIndex i = 2; i < root["presets"].size(); ++i)
+    {
+        const Json::Value& p = root["presets"][i];
+        const std::string id = p["modules"]["WeatherTestbedModule"]["scenario"].asString();
+        ASSERT_FALSE(id.empty()) << p["name"].asString();
+        Json::Value scenario;
+        EXPECT_TRUE(LoadJson(("Stages/WeatherTestbed/scenarios/" + id + ".scenario.json").c_str(), scenario)) << id;
+        EXPECT_EQ(scenario["id"].asString(), id);
+        ++found;
+    }
+    EXPECT_EQ(found, 5);
 }

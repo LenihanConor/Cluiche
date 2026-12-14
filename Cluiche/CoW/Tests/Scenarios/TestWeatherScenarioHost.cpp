@@ -307,3 +307,69 @@ TEST_F(WeatherScenarioHostRealExport, WithNoWeatherCommandsAfterTheBudgetTheSetu
     EXPECT_FALSE(host.Library()->Result().rejected.empty());   // every scenario with a setup line names a command nobody exports
     EXPECT_EQ(host.Report().status, Dia::Observation::Health::HealthStatus::kDegraded);
 }
+
+// ---- scenario=<id> launch parameter ----
+
+TEST(WeatherScenarioHost, LaunchScenarioRunsOnceTheLibraryHasLoaded)
+{
+    Rig r;
+    WeatherScenarioHost host(r.deps);
+    ASSERT_TRUE(host.Start(r.commandHost));
+    host.SetLaunchScenario("weather_testbed_p_drought");
+    EXPECT_EQ(host.Runner().State(), RunState::Idle) << "nothing runs before the library loads";
+    host.Update(false);
+    EXPECT_NE(host.Runner().State(), RunState::Idle);
+    EXPECT_EQ(host.Runner().GetStatus().scenarioId, "weather_testbed_p_drought");
+    ASSERT_FALSE(r.world.requested.empty());
+    EXPECT_EQ(r.world.requested.back(), "dry_interior");
+}
+
+TEST(WeatherScenarioHost, LaunchScenarioRunsOnlyOnce)
+{
+    Rig r;
+    WeatherScenarioHost host(r.deps);
+    ASSERT_TRUE(host.Start(r.commandHost));
+    host.SetLaunchScenario("weather_testbed_p_drought");
+    host.Update(false);
+    host.Runner().Stop();
+    host.Update(false);
+    EXPECT_EQ(host.Runner().State(), RunState::Idle) << "a stopped launch scenario is not restarted";
+}
+
+TEST(WeatherScenarioHost, UnknownLaunchScenarioStartsNothingAndDegradesHealth)
+{
+    Rig r;
+    WeatherScenarioHost host(r.deps);
+    ASSERT_TRUE(host.Start(r.commandHost));
+    host.SetLaunchScenario("no_such_scenario");
+    host.Update(false);
+    EXPECT_EQ(host.Runner().State(), RunState::Idle);
+    EXPECT_NE(host.Report().status, Dia::Observation::Health::HealthStatus::kOK);
+    EXPECT_EQ(host.Status()["launch_scenario"].asString(), "no_such_scenario");
+}
+
+TEST(WeatherScenarioHost, NoLaunchScenarioLeavesTheRunnerIdle)
+{
+    Rig r;
+    WeatherScenarioHost host(r.deps);
+    ASSERT_TRUE(host.Start(r.commandHost));
+    host.Update(false);
+    EXPECT_EQ(host.Runner().State(), RunState::Idle);
+}
+
+TEST(WeatherScenarioHost, LaunchScenarioWaitsForTheStagesOwnWorldLoad)
+{
+    Rig r;
+    r.world.ready = false;   // the stage's initial bundle load is still in flight
+    WeatherScenarioHost host(r.deps);
+    ASSERT_TRUE(host.Start(r.commandHost));
+    host.SetLaunchScenario("weather_testbed_p_coastal_storm");
+    host.Update(false);
+    host.Update(false);
+    EXPECT_EQ(host.Runner().State(), RunState::Idle) << "no run (and no refused world request) while a load is in flight";
+    EXPECT_TRUE(r.world.requested.empty());
+    r.world.ready = true;
+    host.Update(false);
+    EXPECT_NE(host.Runner().State(), RunState::Idle);
+    EXPECT_EQ(host.Runner().GetStatus().scenarioId, "weather_testbed_p_coastal_storm");
+}

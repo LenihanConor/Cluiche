@@ -70,6 +70,11 @@ public:
     // Once per Sim frame: loads the library when due, then ticks the runner. `clockRunning`: the world clock is not paused.
     void Update(bool clockRunning);
 
+    // The `scenario=<id>` launch parameter: run this scenario once, as soon as the library has loaded. An id the library
+    // does not hold (or one that was rejected) starts nothing, logs an error and leaves the host Degraded. Empty clears it.
+    void SetLaunchScenario(const std::string& id);
+    const std::string& LaunchScenario() const { return mLaunchScenario; }
+
     bool IsStarted() const { return mStarted; }
     bool IsLoaded() const { return mLoaded; }
     Scenarios::ScenarioLibrary*  Library() { return mLibrary.get(); }
@@ -90,6 +95,7 @@ private:
     };
 
     void TryLoad();
+    void RunLaunchScenario();
 
     Deps mDeps;
     Scenarios::ScenarioVocabulary mVocabulary;
@@ -107,6 +113,9 @@ private:
     bool mLoaded = false;
     uint32_t mWaitFrames = 0;
     bool mHealthRegistered = false;
+    std::string mLaunchScenario;
+    bool mLaunchPending = false;
+    bool mLaunchFailed = false;
 };
 
 } // namespace CoW

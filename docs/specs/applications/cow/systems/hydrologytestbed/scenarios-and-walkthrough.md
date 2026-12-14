@@ -29,7 +29,7 @@ This feature also owns the vocabulary file and its sync test, a setup-agreement 
 
 - The shared format, loader, validator, host and commands (built, CoW-Shared). No validator rule is added here.
 - Showing check results in the game (PD-015). The checks, layers and verdict belong to other features.
-- A `scenario=<id>` launch parameter. That's the shared BACKLOG row, and HydrologyTestbed picks it up when the shared host gains it.
+- A `scenario` launch value. WeatherTestbed has it (`WeatherScenarioHost::SetLaunchScenario` plus `scenario-*` presets); HydrologyTestbed reuses the same shape.
 
 ## Design
 

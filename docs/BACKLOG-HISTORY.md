@@ -271,6 +271,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | CoW | **WeatherTestbed coast and ocean moisture bars** (with WeatherTestbed, DraoiHexWorldWeather) | 2026-12-14 | Moved by `dia docs backlog move` |
 | Cluiche | **Game hangs on quit during stage start** | 2026-12-14 | Fixed 2026-12-14: Application::BeginStopAllActive ran once and only stopped kActive modules, so modules still kStarting at quit (SimPU WeatherTestbed stack) went Active later and were never stopped; AllModulesInactive() never true. Now swept every shutdown tick. Regression test ModuleLifecycle.ShutdownWhileModuleStillStartingStopsItOnceActive; quit-during-start repro 6/6 clean. |
 | Dia | **Leaner `ApplicationManifestV3`** | 2026-12-14 | Moved by `dia docs backlog move` |
+| CoW | **`scenario=<id>` launch parameter** (with WeatherTestbed, HexWorldEditor, HexWorldInspector) | 2026-12-14 | Moved by `dia docs backlog move` |
 
 ---
 

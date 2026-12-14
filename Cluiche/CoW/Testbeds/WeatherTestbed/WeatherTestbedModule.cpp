@@ -312,6 +312,7 @@ void WeatherTestbedModule::StartScenarios(Cluiche::AppFlow::SimQueryHostModule& 
         mScenarioHost.reset();
         return;
     }
+    if (!mLaunchScenario.empty()) { mScenarioHost->SetLaunchScenario(mLaunchScenario); }
     mCommands.SetScenarioSource([this]() { return mScenarioHost ? mScenarioHost->Status() : Json::Value(); });
 }
 
@@ -462,8 +463,31 @@ void WeatherTestbedModule::ApplyWorldBundle(const char* json, const char* source
     mConfiguredBundle = (v.asString() == "@default") ? std::string(kDefaultBundleId) : v.asString();
 }
 
-void WeatherTestbedModule::OnConfigure(const char* configJson) { ApplyWorldBundle(configJson, "config"); }
-void WeatherTestbedModule::OnStageLaunch(const char* overridesJson) { ApplyWorldBundle(overridesJson, "preset override"); }
+void WeatherTestbedModule::ApplyLaunchScenario(const char* json, const char* source)
+{
+    if (json == nullptr || json[0] == 0) { return; }
+    Json::Value root;
+    if (!Json::Reader().parse(json, root) || !root.isObject() || !root.isMember("scenario")) { return; }
+    const Json::Value& v = root["scenario"];
+    if (!v.isString())
+    {
+        DIA_LOG_WARNING(kLog, "WeatherTestbedModule: %s scenario must be a string, ignored", source);
+        return;
+    }
+    mLaunchScenario = v.asString();
+    if (mScenarioHost) { mScenarioHost->SetLaunchScenario(mLaunchScenario); }
+}
+
+void WeatherTestbedModule::OnConfigure(const char* configJson)
+{
+    ApplyWorldBundle(configJson, "config");
+    ApplyLaunchScenario(configJson, "config");
+}
+void WeatherTestbedModule::OnStageLaunch(const char* overridesJson)
+{
+    ApplyWorldBundle(overridesJson, "preset override");
+    ApplyLaunchScenario(overridesJson, "preset override");
+}
 
 //-----------------------------------------------------------------------------
 double WeatherTestbedModule::NowMs() const
