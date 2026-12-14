@@ -34,13 +34,14 @@ void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const Hyd
 
 namespace {
 
-// Pass table, fixed order. Each pass is filled by the task named; until then it is an empty stub.
-//   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9)
+// Pass table, fixed order (RunPasses calls P0..P11 in this order). Each pass is filled by the task named; a pass whose task has
+// not landed is an empty stub (P7 to P10 here), so Step stays valid and the balance holds meanwhile.
+//   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 16)
 //   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
-//   P5  Runoff and baseflow    (task 15)      P11 Clamp and totals                (task 20-21)
+//   P5  Runoff and baseflow    (task 14)      P11 Clamp and totals                (task 20-21)
 // Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet, etOut}, zeroed per
 // chunk), then folds the chunk partials into the totals in chunk order (bit-identical at any executor split).
 template <class Body>
@@ -349,7 +350,36 @@ void P4EtAndSinks(StepContext& ctx)
         }
     });
 }
-void P5RunoffAndBaseflow(StepContext&) {}
+// P5 Runoff and baseflow (land cells that are not inundated; Ocean cells untouched), hillslope and river cells alike.
+//   runoff   = max(0, surfaceWater - routing.surface_retention)   surfaceWater -> the cell's own riverStore
+//   baseflow = routing.baseflow_rate * groundWater                groundWater  -> the cell's own riverStore
+// Water only moves between stores, so `in` and the outflow totals are unchanged; the cascade (P6) routes the channel store
+// this same week. An inundated cell's water is in its basin, so nothing runs off there.
+void P5RunoffAndBaseflow(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const double retention = static_cast<double>(ctx.params->routingSurfaceRetention);
+    const double baseflowRate = std::clamp(static_cast<double>(ctx.params->routingBaseflowRate), 0.0, 1.0);
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) continue;
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin) continue;
+            const double surface = static_cast<double>(f.surfaceWater[c]);
+            const double ground = static_cast<double>(f.groundWater[c]);
+            const double runoff = std::max(0.0, surface - retention);
+            const double baseflow = baseflowRate * ground;
+            if (runoff <= 0.0 && baseflow <= 0.0) continue;
+            f.surfaceWater[c] = static_cast<float>(surface - runoff);
+            f.groundWater[c] = static_cast<float>(ground - baseflow);
+            f.riverStore[c] = static_cast<float>(static_cast<double>(f.riverStore[c]) + runoff + baseflow);
+        }
+    });
+}
 void P7BasinLevel(StepContext&) {}
 void P8FloodplainAndCounters(StepContext&) {}
 void P9Passability(StepContext&) {}

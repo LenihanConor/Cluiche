@@ -36,6 +36,8 @@ namespace
             params.freezeRate = 0.0f;
             std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
             params.soilPercolationRate = 0.0f;
+            params.routingSurfaceRetention = 1.0e6f;   // P5 has its own suite (HydrologyPipelineRunoff): nothing runs off
+            params.routingBaseflowRate = 0.0f;
         }
         Dia::Core::Containers::String256 err;
         bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }

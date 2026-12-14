@@ -38,6 +38,8 @@ namespace
             params.freezeRate = 0.0f;
             std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
             params.evapEtRate = params.evapSurfaceRate = 0.0f;   // P4 has its own suite (HydrologyPipelineEt)
+            params.routingSurfaceRetention = 1.0e6f;   // P5 has its own suite (HydrologyPipelineRunoff): nothing runs off
+            params.routingBaseflowRate = 0.0f;
         }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
@@ -1562,4 +1564,463 @@ TEST(HydrologyPipelineEt, BitIdenticalAcrossExecutors)
     }
     HT::ReverseRangeExecutor rev;
     expectSame(run(rev), "reverse");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 14: P5 runoff and baseflow (AC 9) and the whole pipeline wired in order (AC 3 end to end).
+//   runoff   = max(0, surfaceWater - routing.surface_retention)   surfaceWater -> the cell's own riverStore
+//   baseflow = routing.baseflow_rate * groundWater                groundWater  -> the cell's own riverStore
+// on every land cell that is not inundated; the cascade (P6) then routes it the same week. Expected values below are hand
+// arithmetic on a 2 x 5 chain (cells 0..3 land rivers down column 0, cell 4 the Ocean mouth) with a uniform release k.
+namespace
+{
+    constexpr uint32_t RC(uint32_t i) { return 2 * i; }   // chain cell i of MakeLongChain's 2-wide grid (column 0)
+
+    struct RunoffRig
+    {
+        Rig r;
+        HydrologyTerrain t;
+        uint32_t n = 0;
+        double k = 0.5;
+        // Uniform release k on every river and hillslope cell; stores start empty; Ocean mouth at chain cell 4.
+        bool Init(double release, float retention, float baseflow)
+        {
+            k = release;
+            r.params.routingSurfaceRetention = retention;
+            r.params.routingBaseflowRate = baseflow;
+            r.params.routingReleaseMin = static_cast<float>(release);
+            r.params.routingReleaseSlope = 0.0f;
+            r.params.routingReleaseFloor = 0.05f;
+            r.params.routingReleaseCeil = 0.95f;
+            r.params.routingHillslopeRelease = static_cast<float>(release);
+            r.params.soilGwCapacity = 1.0e6f;   // no springs: these tests are about P5
+            t = AllLand(MakeLongChain(5, 1.0f));
+            Dia::Core::Containers::DynamicArray<uint32_t> mouth;
+            mouth.Reserve(4);
+            mouth.Add(RC(4));
+            MarkOcean(t, mouth, r.ocean);
+            n = static_cast<uint32_t>(t.width) * t.height;
+            return r.Init(t);
+        }
+        void Step(const WaterInput& in)
+        {
+            Dia::ParallelExecutor::SerialExecutor ex;
+            r.sim.Step(r.params, in, ex);
+        }
+        const HydrologyFields& Fl() { return r.sim.Fields(); }
+        const WaterTotals& Tot() { return r.sim.LastTotals(); }
+    };
+
+    // Independent hand loop for the chain: cell i flows into i + 1, the last land cell flows into the sea.
+    struct HandRiver
+    {
+        std::vector<double> store, flow;
+        double sea = 0.0, k;
+        HandRiver(size_t landCells, double release) : store(landCells, 0.0), flow(landCells, 0.0), k(release) {}
+        void Cascade()
+        {
+            double inflow = 0.0;
+            for (size_t i = 0; i < store.size(); ++i)
+            {
+                const double total = store[i] + inflow;
+                const double out = k * total;
+                store[i] = total - out;
+                flow[i] = out;
+                inflow = out;
+            }
+            sea += inflow;
+        }
+    };
+}
+
+// AC 9: surface water at or below routing.surface_retention does not run off (and an empty ground store seeps nothing).
+TEST(HydrologyPipelineRunoff, ZeroRunoffBelowSurfaceRetention)
+{
+    RunoffRig R;
+    ASSERT_TRUE(R.Init(0.5, 0.5f, 0.1f)) << R.r.err.AsCStr();
+    R.r.F().surfaceWater[RC(0)] = 0.3f;
+    R.r.F().surfaceWater[RC(1)] = 0.5f;   // exactly the retention: max(0, 0) = 0
+    R.r.F().surfaceWater[RC(2)] = 0.1f;
+    R.r.F().surfaceWater[3] = 0.4f;       // a hillslope cell
+    R.r.sim.RebaselineStorage();
+    R.Step(WaterInput());
+    EXPECT_EQ(R.Fl().surfaceWater[RC(0)], 0.3f);
+    EXPECT_EQ(R.Fl().surfaceWater[RC(1)], 0.5f);
+    EXPECT_EQ(R.Fl().surfaceWater[RC(2)], 0.1f);
+    EXPECT_EQ(R.Fl().surfaceWater[3], 0.4f);
+    for (uint32_t c = 0; c < R.n; ++c) EXPECT_EQ(R.Fl().riverStore[c], 0.0f) << "cell " << c;
+    EXPECT_EQ(R.Tot().seaOut, 0.0);
+    EXPECT_EQ(R.Tot().in, 0.0);
+    ExpectBalance(R.Tot());
+}
+
+// AC 9: runoff above the retention equals max(0, surface - retention), lands in the cell's own riverStore (river and hillslope
+// cells alike) and routes the same week; stores only move, so `in` is zero and the balance closes.
+TEST(HydrologyPipelineRunoff, RunoffAboveRetentionMatchesHandFormulaAndRoutesSameWeek)
+{
+    RunoffRig R;
+    ASSERT_TRUE(R.Init(0.5, 0.5f, 0.0f)) << R.r.err.AsCStr();
+    HandRiver hand(4, 0.5);
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        const float s = 0.6f + 0.1f * static_cast<float>(i);
+        R.r.F().surfaceWater[RC(i)] = s;
+        hand.store[i] = static_cast<double>(s) - 0.5;
+    }
+    R.r.F().surfaceWater[3] = 0.9f;   // hillslope cell beside chain cell 1: a land terminal (kFlowSink)
+    const double hillRunoff = static_cast<double>(0.9f) - 0.5;
+    R.r.sim.RebaselineStorage();
+    R.Step(WaterInput());
+    hand.Cascade();
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        EXPECT_NEAR(R.Fl().surfaceWater[RC(i)], 0.5, 1e-6) << "cell " << i;
+        EXPECT_NEAR(R.Fl().riverStore[RC(i)], hand.store[i], 1e-5) << "cell " << i;
+        EXPECT_NEAR(R.Fl().riverFlow[RC(i)], hand.flow[i], 1e-5) << "cell " << i;
+    }
+    // Hillslope: runoff -> its own riverStore, released k of it; a land terminal keeps what it releases as surface water.
+    EXPECT_NEAR(R.Fl().riverStore[3], hillRunoff * 0.5, 1e-5);
+    EXPECT_NEAR(R.Fl().surfaceWater[3], 0.5 + hillRunoff * 0.5, 1e-5);
+    EXPECT_EQ(R.Fl().riverFlow[3], 0.0f);   // not a river cell
+    EXPECT_NEAR(R.Tot().seaOut, hand.sea, 1e-5);
+    EXPECT_GT(R.Tot().seaOut, 0.0);
+    EXPECT_EQ(R.Tot().in, 0.0);
+    ExpectBalance(R.Tot());
+}
+
+// AC 9: baseflow (a share of ground water) keeps a river cell flowing for many weeks after the rain stops, decaying as
+// ground' = ground * (1 - rate); the channel then routes it down the chain.
+TEST(HydrologyPipelineRunoff, BaseflowKeepsARiverFlowingForManyWeeksAfterRainStops)
+{
+    RunoffRig R;
+    const double b = 0.1;
+    ASSERT_TRUE(R.Init(0.5, 1.0e6f, static_cast<float>(b))) << R.r.err.AsCStr();
+    R.r.F().groundWater[RC(0)] = 1.0f;
+    R.r.sim.RebaselineStorage();
+    HandRiver hand(4, 0.5);
+    double ground = 1.0;
+    uint32_t flowingWeeks = 0;
+    for (uint32_t w = 0; w < 40; ++w)
+    {
+        R.Step(WaterInput());
+        const double base = b * ground;
+        ground -= base;
+        hand.store[0] += base;
+        hand.Cascade();
+        for (uint32_t i = 0; i < 4; ++i)
+            EXPECT_NEAR(R.Fl().riverFlow[RC(i)], hand.flow[i], 1e-6 + 1e-4 * hand.flow[i]) << "week " << w << " cell " << i;
+        EXPECT_NEAR(R.Fl().groundWater[RC(0)], ground, 1e-6 + 1e-4 * ground) << "week " << w;
+        if (R.Fl().riverFlow[RC(3)] > 0.0f) ++flowingWeeks;
+        EXPECT_EQ(R.Tot().in, 0.0);
+        ExpectBalance(R.Tot());
+    }
+    EXPECT_EQ(flowingWeeks, 40u);   // still flowing at the mouth-most river cell 40 weeks after the last input
+    EXPECT_GT(R.Fl().riverFlow[RC(0)], 0.0f);
+}
+
+// AC 9 / CH-A5-06: inundated and Ocean cells are untouched by runoff and baseflow; a land control cell is not.
+TEST(HydrologyPipelineRunoff, InundatedAndOceanCellsAreUntouched)
+{
+    LakeRig L;
+    L.r.params.routingSurfaceRetention = 0.0f;
+    L.r.params.routingBaseflowRate = 0.5f;
+    L.r.params.routingHillslopeRelease = 0.0f;   // a hillslope cell keeps what runs off into its channel store
+    L.r.params.soilGwCapacity = 1.0e6f;
+    HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    const uint32_t sea = At(t, 5, 5), lake = At(t, 1, 2), plain = At(t, 6, 3);
+    Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Reserve(4);
+    cells.Add(sea);
+    MarkOcean(t, cells, L.r.ocean);
+    L.t = t;
+    L.n = static_cast<uint32_t>(t.width) * t.height;
+    ASSERT_TRUE(L.r.Init(t)) << L.r.err.AsCStr();
+    SetLake(L.r, 3.0 * L.r.params.basinDepthScale);
+    for (uint32_t c : { sea, lake, plain })
+    {
+        L.r.F().surfaceWater[c] = 1.0f;
+        L.r.F().groundWater[c] = 1.0f;
+    }
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    L.Step(in);
+    const HydrologyFields& f = L.r.sim.Fields();
+    for (uint32_t c : { sea, lake })
+    {
+        EXPECT_EQ(f.surfaceWater[c], 1.0f) << "cell " << c;
+        EXPECT_EQ(f.groundWater[c], 1.0f) << "cell " << c;
+        EXPECT_EQ(f.riverStore[c], 0.0f) << "cell " << c;
+    }
+    EXPECT_FLOAT_EQ(f.surfaceWater[plain], 0.0f);
+    EXPECT_FLOAT_EQ(f.groundWater[plain], 0.5f);
+    EXPECT_FLOAT_EQ(f.riverStore[plain], 1.5f);   // runoff 1.0 + baseflow 0.5, k = 0 keeps it all
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Task 10 deferred: glacier melt joins surfaceWater in P2, runs off in P5 and reaches the sea in the SAME week.
+TEST(HydrologyPipelineRunoff, GlacierMeltOnAChainCellReachesTheSeaTheSameWeek)
+{
+    RunoffRig R;
+    ASSERT_TRUE(R.Init(0.5, 0.0f, 0.0f)) << R.r.err.AsCStr();
+    R.r.params.glacierMeltThreshold = 0.4f;
+    R.r.params.glacierMeltRate = 0.1f;
+    R.r.F().glacier[RC(1)] = 2.0f;
+    R.r.sim.RebaselineStorage();
+    std::vector<float> temp(R.n, 0.6f);
+    WaterInput in;
+    in.temperature = temp.data();
+    R.Step(in);
+    const double melt = std::min(2.0, 0.1 * (0.6 - 0.4) * (2.0 + static_cast<double>(R.r.params.freezeIceMeltFloor)));
+    ASSERT_GT(melt, 0.0);
+    EXPECT_NEAR(R.Fl().glacier[RC(1)], 2.0 - melt, 1e-5);
+    // cell 1 releases k of it, cell 2 k of that, cell 3 k of that into the sea: all in week 1.
+    EXPECT_NEAR(R.Fl().riverFlow[RC(1)], melt * 0.5, 1e-5);
+    EXPECT_NEAR(R.Fl().riverFlow[RC(3)], melt * 0.125, 1e-5);
+    EXPECT_NEAR(R.Tot().seaOut, melt * 0.125, 1e-5);
+    EXPECT_NEAR(R.Fl().surfaceWater[RC(1)], 0.0, 1e-6);
+    ExpectBalance(R.Tot());
+}
+
+namespace
+{
+    // Full pipeline rig on the shipped default parameters: every pass that is implemented is on.
+    struct FullRig
+    {
+        HydrologySimulation sim;
+        HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+        bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
+        static std::vector<BiomeIndex> Land(const HydrologyParameters& p) { return EtRig::Land(p); }
+    };
+
+    // One week of inputs: a rain script (every fifth week dry), a warm/cool temperature script that crosses freeze.threshold
+    // (0.25), freeze.thaw_temp (0.32) and glacier.melt_threshold (0.4), and a little glacier input on a few cells.
+    struct Script
+    {
+        std::vector<float> water, temp, glacier, zeros, ones;
+        explicit Script(uint32_t n) : water(n), temp(n), glacier(n), zeros(n, 0.0f), ones(n, 1.0f) {}
+        void Week(uint32_t w)
+        {
+            const uint32_t phase = w % 26;
+            const float base = phase < 6 ? 0.10f : (phase < 12 ? 0.30f : 0.50f);
+            for (uint32_t c = 0; c < water.size(); ++c)
+            {
+                water[c] = (w % 5 == 4) ? 0.0f : 0.02f * static_cast<float>((c * 7 + w * 3) % 11);
+                temp[c] = base + 0.01f * static_cast<float>(c % 7);
+                glacier[c] = (c % 97 == 0) ? 0.2f : 0.0f;
+            }
+        }
+        WaterInput Null() const
+        {
+            WaterInput in;
+            in.waterToGround = water.data();
+            in.temperature = temp.data();
+            in.glacierInput = glacier.data();
+            return in;
+        }
+        WaterInput Neutral() const
+        {
+            WaterInput in = Null();
+            in.extraWater = zeros.data();
+            in.groundWaterInfluence = zeros.data();
+            in.sinks.etMultiplier = ones.data();
+            in.sinks.draw = zeros.data();
+            return in;
+        }
+    };
+
+    // 40 x 20 grid (several chunks): a lake basin with an inflow river and a river out through its spill cell into the Ocean,
+    // a second river chain ending on land, and a mix of land biomes.
+    struct FullGrid
+    {
+        static constexpr uint32_t kN = 40 * 20;
+        FullRig f;
+        HydrologyTerrain t;
+        bool Init()
+        {
+            t = TestGridDetail::BlankSized(40, 20);
+            const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+            TestGridDetail::AddColumnBasin(t, 1, 1, 4, beds, 9.0f, true);
+            t.isRiver[At(t, 1, 0)] = 1; t.flowDirection[At(t, 1, 0)] = 4;
+            t.isRiver[At(t, 1, 5)] = 1; t.flowDirection[At(t, 1, 5)] = 4;
+            const uint8_t dirs[9] = { 4, 4, 4, 4, 4, 4, 4, 4, 4 };
+            TestGridDetail::AddRiverChain(t, 10, 0, dirs, 9);
+            for (uint32_t i = 0; i < 10; ++i)
+            {
+                t.elevation[At(t, 10, i)] = 10.0f - 0.3f * static_cast<float>(i);
+                t.bedElevation[At(t, 10, i)] = t.elevation[At(t, 10, i)];
+            }
+            t.elevation[At(t, 1, 6)] = t.bedElevation[At(t, 1, 6)] = 8.0f;
+            const std::vector<BiomeIndex> land = FullRig::Land(f.params);
+            for (uint32_t c = 0; c < kN; ++c) t.biome[c] = land[c % std::min<size_t>(3, land.size())];
+            t.biome[At(t, 1, 6)] = f.ocean;
+            if (!f.Init(t)) return false;
+            SetLakeVolume(3.0 * f.params.basinDepthScale);
+            return true;
+        }
+        void SetLakeVolume(double volume)
+        {
+            const double s = f.params.basinDepthScale;
+            HT::MutableBasins(f.sim).volume[0] = static_cast<float>(volume);
+            HT::MutableBasins(f.sim).level[0] = static_cast<float>((volume / s + kLakeBedSum) / 4.0);
+            f.sim.RebaselineStorage();
+        }
+    };
+
+    struct FullSnapshot
+    {
+        std::vector<float> floats;
+        std::vector<double> totals;
+        double maxIce = 0.0, sea = 0.0, et = 0.0;
+    };
+
+    // Every saved field, the basin state and the week's totals, as raw bytes to compare.
+    void CaptureWeek(const HydrologySimulation& sim, FullSnapshot& s)
+    {
+        const WaterTotals& t = sim.LastTotals();
+        for (double v : { t.in, t.seaOut, t.etOut, t.drawOut, t.drawUnmet, t.basinEvapOut, t.storage, t.error, t.soilStore,
+                          t.groundStore, t.surfaceStore, t.riverStore, t.basinStore, t.iceStore, t.glacierStore })
+            s.totals.push_back(v);
+        s.maxIce = std::max(s.maxIce, t.iceStore);
+        s.sea += t.seaOut;
+        s.et += t.etOut;
+    }
+
+    void CaptureFinal(const HydrologySimulation& sim, FullSnapshot& s)
+    {
+        const HydrologyFields& f = sim.Fields();
+        for (const auto* a : { &f.surfaceWater, &f.soilMoisture, &f.groundWater, &f.riverStore, &f.riverFlow, &f.meanFlow,
+                               &f.ice, &f.glacier })
+            for (uint32_t c = 0; c < a->Size(); ++c) s.floats.push_back((*a)[c]);
+        for (uint32_t w = 0; w < sim.Basins().volume.Size(); ++w)
+        {
+            s.floats.push_back(sim.Basins().volume[w]);
+            s.floats.push_back(sim.Basins().iceFraction[w]);
+            s.floats.push_back(sim.Basins().level[w]);
+        }
+    }
+
+    bool SameBits(const FullSnapshot& a, const FullSnapshot& b)
+    {
+        return a.floats.size() == b.floats.size() && a.totals.size() == b.totals.size() &&
+               0 == std::memcmp(a.floats.data(), b.floats.data(), a.floats.size() * sizeof(float)) &&
+               0 == std::memcmp(a.totals.data(), b.totals.data(), a.totals.size() * sizeof(double));
+    }
+
+    FullSnapshot RunFull(Dia::ParallelExecutor::IParallelExecutor& ex, bool neutralArrays, uint32_t weeks)
+    {
+        FullGrid g;
+        EXPECT_TRUE(g.Init()) << g.f.err.AsCStr();
+        Script script(FullGrid::kN);
+        FullSnapshot s;
+        for (uint32_t w = 0; w < weeks; ++w)
+        {
+            script.Week(w);
+            WaterInput in = neutralArrays ? script.Neutral() : script.Null();
+            in.week = static_cast<uint8_t>(w % 52);
+            g.f.sim.Step(g.f.params, in, ex);
+            ExpectBalance(g.f.sim.LastTotals());
+            CaptureWeek(g.f.sim, s);
+        }
+        CaptureFinal(g.f.sim, s);
+        return s;
+    }
+}
+
+// AC 3 end to end: with every pass on, omitting extraWater, groundWaterInfluence and the sink arrays is bit-identical to
+// passing explicit neutral arrays (0, 0, 1, 0), over 26 weeks of warm, cool and freezing weather and rain.
+TEST(HydrologyPipelineFull, NullOptionalArraysEqualExplicitNeutralArraysOver26Weeks)
+{
+    Dia::ParallelExecutor::SerialExecutor ex;
+    const FullSnapshot a = RunFull(ex, false, 26), b = RunFull(ex, true, 26);
+    EXPECT_GT(a.sea, 0.0);       // the lake spills and the river reaches the sea
+    EXPECT_GT(a.et, 0.0);
+    EXPECT_GT(a.maxIce, 0.0);    // the freezing weeks froze something
+    EXPECT_TRUE(SameBits(a, b));
+}
+
+// Every week balances on the combined chain + lake + sea grid with all passes on (shipped parameters).
+TEST(HydrologyPipelineFull, ChainAndBasinBalanceEveryWeekWithAllPassesOn)
+{
+    Dia::ParallelExecutor::SerialExecutor ex;
+    FullGrid g;
+    ASSERT_TRUE(g.Init()) << g.f.err.AsCStr();
+    Script script(FullGrid::kN);
+    for (uint32_t w = 0; w < 52; ++w)
+    {
+        script.Week(w);
+        g.f.sim.Step(g.f.params, script.Null(), ex);
+        const WaterTotals& tot = g.f.sim.LastTotals();
+        EXPECT_GT(tot.in, 0.0) << "week " << w;
+        ExpectBalance(tot);
+    }
+}
+
+namespace
+{
+    // Shipped parameters on a plain chain grid and on the three-lake chain grid; the week script is the same.
+    void RunBalance(const HydrologyTerrain& t, bool setLakesFull)
+    {
+        FullRig f;
+        ASSERT_TRUE(f.Init(t)) << f.err.AsCStr();
+        if (setLakesFull)
+        {
+            const double s = f.params.basinDepthScale;
+            const double beds[3] = { 8.0, 7.5, 8.2 };
+            for (uint32_t w = 0; w < 3; ++w)
+            {
+                HT::MutableBasins(f.sim).volume[w] = static_cast<float>((9.0 - beds[w]) * s);
+                HT::MutableBasins(f.sim).level[w] = 9.0f;
+            }
+        }
+        f.sim.RebaselineStorage();
+        const uint32_t n = static_cast<uint32_t>(t.width) * t.height;
+        Script script(n);
+        Dia::ParallelExecutor::SerialExecutor ex;
+        double sea = 0.0;
+        for (uint32_t w = 0; w < 26; ++w)
+        {
+            script.Week(w);
+            f.sim.Step(f.params, script.Null(), ex);
+            sea += f.sim.LastTotals().seaOut;
+            ExpectBalance(f.sim.LastTotals());
+        }
+        EXPECT_GT(sea, 0.0);
+    }
+}
+
+TEST(HydrologyPipelineFull, ChainBalancesEveryWeekWithAllPassesOn)
+{
+    HydrologyTerrain t = AllLand(MakeLongChain(8, 0.5f));
+    Dia::Core::Containers::DynamicArray<uint32_t> mouth;
+    mouth.Reserve(4);
+    mouth.Add(RC(7));
+    MarkOcean(t, mouth, T::ShippedBiomeRegistry().Role(BiomeRole::Ocean));
+    RunBalance(t, false);
+}
+
+TEST(HydrologyPipelineFull, BasinChainBalancesEveryWeekWithAllPassesOn)
+{
+    HydrologyTerrain t = AllLand(MakeBasinChain3());
+    Dia::Core::Containers::DynamicArray<uint32_t> mouth;
+    mouth.Reserve(4);
+    mouth.Add(At(t, 1, 7));
+    MarkOcean(t, mouth, T::ShippedBiomeRegistry().Role(BiomeRole::Ocean));
+    RunBalance(t, true);
+}
+
+// Determinism: all passes on, bit-identical at 1, 2, 7 and 16 ranges, serial and reverse, over 26 weeks.
+TEST(HydrologyPipelineFull, BitIdenticalAcrossExecutorsOver26Weeks)
+{
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const FullSnapshot ref = RunFull(serial, false, 26);
+    EXPECT_GT(ref.sea, 0.0);
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        EXPECT_TRUE(SameBits(RunFull(ex, false, 26), ref)) << ranges << " ranges";
+    }
+    HT::ReverseRangeExecutor rev;
+    EXPECT_TRUE(SameBits(RunFull(rev, false, 26), ref)) << "reverse";
 }
