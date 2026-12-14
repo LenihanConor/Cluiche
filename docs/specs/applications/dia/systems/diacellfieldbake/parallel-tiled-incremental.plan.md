@@ -5,7 +5,7 @@ Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellField
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Tile keys, rect clipping, `TileSink`, `StitchSink` | RED-GREEN: AC 2, 3 | Pending | sonnet | |
+| 1 | Tile keys, rect clipping, `TileSink`, `StitchSink` | RED-GREEN: AC 2, 3 | Done | sonnet | 9 tests, CellFieldBake* 147/147; RED = LNK2019 on ComputeTileGrid; AllocateFields helper extracted from BakeRegion; commit 6a5fa9581 |
 | 2 | `BakeWorld` over `IParallelExecutor` with `ProgressFn` | RED-GREEN: AC 1, 4 | Pending | sonnet | serial oracle; needs DiaParallelExecutor project reference |
 | 3 | `ResolutionPolicy` / `ChooseTexelsPerUnit` | AC 6 | Pending | haiku | |
 | 4 | `AffectedRect` + dilation rule | RED-GREEN: AC 7 | Pending | sonnet | risky part: brute-force tested |
