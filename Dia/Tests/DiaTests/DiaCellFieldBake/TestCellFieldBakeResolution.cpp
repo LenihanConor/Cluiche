@@ -50,39 +50,47 @@ namespace
         HexFlatTopOddQOwner large_owner{ 104, 64 };
     };
 
-    // AC 6a: result is clamped to [tMin, tMax]
+    // AC 6a: result is clamped to [tMin, tMax] (and hits the bounds exactly when the formula is outside them)
     TEST_F(CellFieldBakeResolution, ClampsToRange)
     {
-        // Very small grid => would want T > tMax
-        float t = ChooseTexelsPerUnit(0.1f, 0.1f, 1, 0, kDefaultPolicy);
-        EXPECT_GE(t, kDefaultPolicy.tMin);
-        EXPECT_LE(t, kDefaultPolicy.tMax);
-
-        // Very large grid => would want T < tMin
-        float t2 = ChooseTexelsPerUnit(100000.0f, 100000.0f, 1, 0, kDefaultPolicy);
-        EXPECT_GE(t2, kDefaultPolicy.tMin);
-        EXPECT_LE(t2, kDefaultPolicy.tMax);
+        // Very small grid => wants T > tMax
+        EXPECT_EQ(ChooseTexelsPerUnit(0.1f, 0.1f, 1, 0, kDefaultPolicy), kDefaultPolicy.tMax);
+        // Very large grid => wants T < tMin
+        EXPECT_EQ(ChooseTexelsPerUnit(100000.0f, 100000.0f, 1, 0, kDefaultPolicy), kDefaultPolicy.tMin);
+        // In between: the formula, strictly inside the bounds
+        const float t = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, kDefaultPolicy);
+        const double expected = std::sqrt(static_cast<double>(kDefaultPolicy.budgetBytes) / (13.0 * 400.0 * 400.0));
+        EXPECT_GT(t, kDefaultPolicy.tMin);
+        EXPECT_LT(t, kDefaultPolicy.tMax);
+        EXPECT_NEAR(t, static_cast<float>(expected), 1e-4f);
     }
 
-    // AC 6b: strictly decreases (or clamps) as the grid grows
+    // AC 6b: strictly decreases as the grid grows (all values chosen unclamped, so this is not vacuous)
     TEST_F(CellFieldBakeResolution, DecreaseWithGridGrowth)
     {
-        // Same extent, increasing scalars should decrease T
-        float t1 = ChooseTexelsPerUnit(100.0f, 100.0f, 1, 0, kDefaultPolicy);
-        float t2 = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
-        float t4 = ChooseTexelsPerUnit(100.0f, 100.0f, 4, 0, kDefaultPolicy);
-        EXPECT_GE(t1, t2);
-        EXPECT_GE(t2, t4);
+        // Same extent, increasing scalars decreases T
+        const float t1 = ChooseTexelsPerUnit(400.0f, 400.0f, 1, 0, kDefaultPolicy);
+        const float t2 = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, kDefaultPolicy);
+        const float t4 = ChooseTexelsPerUnit(400.0f, 400.0f, 4, 0, kDefaultPolicy);
+        EXPECT_GT(t1, t2);
+        EXPECT_GT(t2, t4);
+        EXPECT_GT(t4, kDefaultPolicy.tMin);
+        EXPECT_LT(t1, kDefaultPolicy.tMax);
 
-        // Same dimensions, increasing extents should decrease T
-        float t_small = ChooseTexelsPerUnit(50.0f, 50.0f, 2, 0, kDefaultPolicy);
-        float t_med = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
-        float t_large = ChooseTexelsPerUnit(200.0f, 200.0f, 2, 0, kDefaultPolicy);
-        EXPECT_GE(t_small, t_med);
-        EXPECT_GE(t_med, t_large);
+        // Same scalars, increasing extents decreases T
+        const float t_small = ChooseTexelsPerUnit(300.0f, 300.0f, 2, 0, kDefaultPolicy);
+        const float t_med = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, kDefaultPolicy);
+        const float t_large = ChooseTexelsPerUnit(500.0f, 500.0f, 2, 0, kDefaultPolicy);
+        EXPECT_GT(t_small, t_med);
+        EXPECT_GT(t_med, t_large);
+        EXPECT_GT(t_large, kDefaultPolicy.tMin);
+        EXPECT_LT(t_small, kDefaultPolicy.tMax);
+
+        // Extra bytes count like scalars
+        EXPECT_GT(t2, ChooseTexelsPerUnit(400.0f, 400.0f, 2, 8, kDefaultPolicy));
     }
 
-    // AC 6c: non-decreasing with budget increase
+    // AC 6c: strictly increasing with budget (unclamped values)
     TEST_F(CellFieldBakeResolution, IncreaseWithBudget)
     {
         ResolutionPolicy smallBudget;
@@ -91,12 +99,14 @@ namespace
         ResolutionPolicy largeBudget;
         largeBudget.budgetBytes = 160u << 20;  // 160 MiB
 
-        float tSmall = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, smallBudget);
-        float tDefault = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, kDefaultPolicy);
-        float tLarge = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, largeBudget);
+        const float tSmall = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, smallBudget);
+        const float tDefault = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, kDefaultPolicy);
+        const float tLarge = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, largeBudget);
 
-        EXPECT_LE(tSmall, tDefault);
-        EXPECT_LE(tDefault, tLarge);
+        EXPECT_GT(tSmall, kDefaultPolicy.tMin);
+        EXPECT_LT(tLarge, kDefaultPolicy.tMax);
+        EXPECT_LT(tSmall, tDefault);
+        EXPECT_LT(tDefault, tLarge);
     }
 
     // AC 6d: for an unclamped case, a real bake at the chosen T has ByteSize() within the budget (the
@@ -181,7 +191,7 @@ namespace
         EXPECT_EQ(t0_0, kDefaultPolicy.tMax);
     }
 
-    // Test with custom policy (smaller budget)
+    // Test with custom policy (smaller budget): unclamped result follows the formula, the custom bounds clamp
     TEST_F(CellFieldBakeResolution, CustomPolicy)
     {
         ResolutionPolicy custom;
@@ -189,9 +199,13 @@ namespace
         custom.tMax = 10.0f;
         custom.budgetBytes = 20u << 20;  // 20 MiB
 
-        float t = ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, custom);
-        EXPECT_GE(t, custom.tMin);
-        EXPECT_LE(t, custom.tMax);
+        // 400x400, 13 B/texel: sqrt(20 MiB / 2.08e6) = 3.17, inside [2, 10]
+        const float t = ChooseTexelsPerUnit(400.0f, 400.0f, 2, 0, custom);
+        const double expected = std::sqrt(static_cast<double>(custom.budgetBytes) / (13.0 * 400.0 * 400.0));
+        EXPECT_NEAR(t, static_cast<float>(expected), 1e-4f);
+        // 100x100 wants 12.7: clamped to the custom tMax; 3000x3000 wants 0.4: clamped to the custom tMin
+        EXPECT_EQ(ChooseTexelsPerUnit(100.0f, 100.0f, 2, 0, custom), custom.tMax);
+        EXPECT_EQ(ChooseTexelsPerUnit(3000.0f, 3000.0f, 2, 0, custom), custom.tMin);
     }
 
     // Edge case: zero budget

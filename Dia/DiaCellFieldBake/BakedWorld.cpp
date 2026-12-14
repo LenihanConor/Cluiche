@@ -25,6 +25,12 @@ namespace Dia::CellFieldBake
         if (!ComputeTexelGrid(owner, params, grid) || !ComputeTileGrid(grid, tileSize, info))
             return false;
 
+        // A pending rebake of the previous world is dropped: its passes must not keep a dirty pending state.
+        if (mBaked && mPassesBegun)
+        {
+            for (uint32_t p = 0; p < mPasses.count; ++p)
+                mPasses.passes[p]->Discard();
+        }
         mLive = static_cast<BakedFields&&>(fresh);
         mOwner = &owner;
         mParams = params;
@@ -149,6 +155,19 @@ namespace Dia::CellFieldBake
             Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(mLive.ByteSize()));
     }
 
+    void BakedWorld::DropPendingAfterFailure(const char* what)
+    {
+        // Without begun passes the scratch table already isolated the failure: the existing pending set is intact.
+        if (!mPassesBegun)
+            return;
+        // The passes' pending arrays were written by tiles of this failed rebake (they may overlap tiles of the
+        // older pending set), so the passes' pending state can no longer be trusted: drop the whole set.
+        if (mPendingCount != 0)
+            DIA_LOG_ERROR("CFB", "%s failed mid-bake: the %u pending tiles were dropped (post-pass pending state is dirty); resubmit all changed cells",
+                          what, mPendingCount);
+        DiscardPending();
+    }
+
     bool BakedWorld::BakeTilesToScratch(const char* what, const BakeInputs& inputs, const BakeParams& params, uint32_t tx0,
                                         uint32_t ty0, uint32_t nx, uint32_t total, BakedFields* scratch,
                                         Dia::ParallelExecutor::IParallelExecutor& executor)
@@ -195,7 +214,7 @@ namespace Dia::CellFieldBake
         }
     }
 
-    long long BakedWorld::RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime)
+    long long BakedWorld::RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime, uint32_t tilesBaked)
     {
         const auto endTime = std::chrono::high_resolution_clock::now();
         const long long rebakeMs = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count();
@@ -209,6 +228,8 @@ namespace Dia::CellFieldBake
         }
         const size_t totalResident = mLive.ByteSize() + pendingBytes;
 
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricTilesBaked))->Set(static_cast<double>(tilesBaked));
         Observation::Metric::MetricRegistry::Instance().RegisterGauge(
             Dia::Core::StringCRC(kMetricRebakeMs))->Set(static_cast<double>(rebakeMs));
         Observation::Metric::MetricRegistry::Instance().RegisterGauge(
@@ -259,19 +280,14 @@ namespace Dia::CellFieldBake
         const auto startTime = std::chrono::high_resolution_clock::now();
         if (!BakeTilesToScratch("RebakeAll", inputs, newParams, 0, 0, mInfo.tilesX, total, scratch.get(), executor))
         {
-            if (beginPasses && mPassesBegun)
-            {
-                for (uint32_t p = 0; p < mPasses.count; ++p)
-                    mPasses.passes[p]->Discard();
-                mPassesBegun = false;
-            }
+            DropPendingAfterFailure("RebakeAll");
             return false;
         }
         MergeScratch(0, 0, mInfo.tilesX, total, scratch.get());
         mPendingParams = newParams;
         mHasPendingParams = true;
         mLastRebakeTiles = total;
-        const long long rebakeMs = RecordRebakeMetrics(startTime);
+        const long long rebakeMs = RecordRebakeMetrics(startTime, total);
         DIA_LOG_INFO("CFB", "RebakeAll: %u tiles rebaked, %lld ms, %u pending", total, rebakeMs, mPendingCount);
         return true;
     }
@@ -341,10 +357,13 @@ namespace Dia::CellFieldBake
         std::unique_ptr<BakedFields[]> scratch(new BakedFields[total]);
         const auto startTime = std::chrono::high_resolution_clock::now();
         if (!BakeTilesToScratch("RebakeBegin", newInputs, params, tx0, ty0, nx, total, scratch.get(), executor))
-            return failRebake();
+        {
+            DropPendingAfterFailure("RebakeBegin");
+            return false;
+        }
         MergeScratch(tx0, ty0, nx, total, scratch.get());
         mLastRebakeTiles = total;
-        const long long rebakeMs = RecordRebakeMetrics(startTime);
+        const long long rebakeMs = RecordRebakeMetrics(startTime, total);
 
         DIA_LOG_INFO("CFB", "RebakeBegin: %u cells, %u tiles rebaked, %lld ms, %u pending",
                      count, total, rebakeMs, mPendingCount);

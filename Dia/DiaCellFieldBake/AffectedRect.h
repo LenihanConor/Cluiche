@@ -11,6 +11,8 @@ namespace Dia::CellFieldBake
     //   r = 2*sqrt(3) + 1 + 1.35 * params.warpAmplitude + margin + extraRadius   (cell units)
     // (two rings of neighbours, one unit of cell radius, the largest possible warp displacement, a safety margin,
     // and the largest ITilePostPass::InfluenceRadius). The result is the bounding rect of the union.
+    // |warpAmplitude| is used (the warp is symmetric). A non-finite radius (NaN / infinite amplitude, extraRadius or margin)
+    // gives the whole texel grid when any cell is valid (conservative); cells with a non-finite centre are ignored.
     // count 0 (or no valid cell, or an invalid texel grid) gives the empty rect {0,0,0,0}.
     // Out-of-range cell ids (ownerless centre, or id >= cells the owner knows) are ignored: cells whose centre lies
     // outside the owner's bounds by more than r contribute nothing after clipping.

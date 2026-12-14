@@ -18,7 +18,8 @@ namespace Dia::CellFieldBake
     // Chooses texels per unit to fit within budget.
     // T = clamp(sqrt(budgetBytes / (bytesPerTexel * extentX * extentY)), tMin, tMax)
     // where bytesPerTexel = 2 * scalarCount + 4 + 3 + 2 + extraBytesPerTexel
-    // Returns tMax if extents are non-positive.
+    // Returns tMax if extents are non-positive or NaN (or the budget is 0). An inverted range (tMin > tMax) is treated as
+    // swapped. Byte arithmetic is 64-bit, so huge scalarCount / extraBytesPerTexel cannot overflow.
     float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
                               uint32_t extraBytesPerTexel, const ResolutionPolicy& policy);
 

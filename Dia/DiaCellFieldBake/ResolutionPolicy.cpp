@@ -8,8 +8,8 @@ namespace Dia::CellFieldBake
     float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
                               uint32_t extraBytesPerTexel, const ResolutionPolicy& policy)
     {
-        // Non-positive extents return tMax
-        if (extentX <= 0.0f || extentY <= 0.0f)
+        // Non-positive or NaN extents return tMax
+        if (!(extentX > 0.0f) || !(extentY > 0.0f))
         {
             return policy.tMax;
         }
@@ -26,8 +26,9 @@ namespace Dia::CellFieldBake
         //   3 bytes: primaryFraction, primary, secondary (3x uint8_t)
         //   2 bytes: margin (uint8_t), padding, owner (uint16_t)
         // Note: kMaxPrimary = 4, so 4 bytes for primaryFraction array per texel
-        const uint32_t kBytesForClasses = 4 + 3 + 2;  // 9 bytes base per texel
-        const uint32_t bytesPerTexel = 2 * scalarCount + kBytesForClasses + extraBytesPerTexel;
+        // Summed in 64 bits: scalarCount / extraBytesPerTexel near UINT32_MAX must not wrap.
+        const uint64_t kBytesForClasses = 4 + 3 + 2;  // 9 bytes base per texel
+        const uint64_t bytesPerTexel = 2ull * scalarCount + kBytesForClasses + extraBytesPerTexel;
 
         // T = clamp(sqrt(budgetBytes / (bytesPerTexel * extentX * extentY)), tMin, tMax)
         // Compute in double for precision
@@ -39,14 +40,16 @@ namespace Dia::CellFieldBake
         const double denominator = dBytesPerTexel * dExtentX * dExtentY;
         double t = std::sqrt(dBudget / denominator);
 
-        // Clamp to [tMin, tMax]
-        if (t < static_cast<double>(policy.tMin))
+        // Clamp to [lo, hi]; an inverted range (tMin > tMax) is treated as swapped.
+        const float lo = policy.tMin < policy.tMax ? policy.tMin : policy.tMax;
+        const float hi = policy.tMin < policy.tMax ? policy.tMax : policy.tMin;
+        if (t < static_cast<double>(lo))
         {
-            return policy.tMin;
+            return lo;
         }
-        if (t > static_cast<double>(policy.tMax))
+        if (t > static_cast<double>(hi))
         {
-            return policy.tMax;
+            return hi;
         }
 
         return static_cast<float>(t);

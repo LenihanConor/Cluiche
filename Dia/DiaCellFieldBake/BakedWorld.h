@@ -19,7 +19,9 @@ namespace Dia::CellFieldBake
     {
     public:
         // = BakeWorld, owns the result. Remembers (non-owning) the owner pointer, params, tileSize and progress fn
-        // for later rebakes: the owner must outlive the BakedWorld. Discards any pending tiles.
+        // for later rebakes: the owner must outlive the BakedWorld. Discards any pending tiles (and Discard()s the
+        // previous passes if their rebake was begun). False, with the previous world and pending set untouched, for an
+        // invalid pass list (see PostPassList::IsValid) or any BakeWorld failure.
         bool Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, uint32_t tileSize,
                   Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress,
                   const PostPassList& passes = PostPassList());
@@ -35,7 +37,12 @@ namespace Dia::CellFieldBake
         // set; the live world is untouched. BLOCKS (worker job only). A second RebakeBegin before Commit merges into
         // the same pending set: tiles already pending that overlap the new rect are rebaked from newInputs and
         // replaced; other pending tiles stay. False (state untouched) if never baked, scalarCount differs from the
-        // live world's, count > 0 with null cells, or any tile bake fails. count 0 is a no-op returning true.
+        // live world's, count > 0 with null cells. count 0 is a no-op returning true.
+        // A tile bake FAILING mid-bake: without post-passes the existing pending set is left untouched; WITH
+        // post-passes (begun by an earlier pending rebake or by this one) the passes' pending arrays are dirty, so the
+        // WHOLE pending set is dropped (as DiscardPending: tiles, pending params, every pass Discard()ed), DIA_LOG_ERROR
+        // is logged, and false is returned. The consumer must resubmit every cell changed since the last Commit.
+        // Failures of the early guards above never touch anything.
         bool RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,
                          Dia::ParallelExecutor::IParallelExecutor& executor);
 
@@ -82,8 +89,11 @@ namespace Dia::CellFieldBake
                                 Dia::ParallelExecutor::IParallelExecutor& executor);
         // Moves scratch tiles into the pending set (replacing tiles already pending).
         void MergeScratch(uint32_t tx0, uint32_t ty0, uint32_t nx, uint32_t total, BakedFields* scratch);
+        // Mid-bake failure with post-passes begun: drops the whole pending set (tiles, params, pass Discard) and logs.
+        // No-op without passes (the scratch table left the existing pending set untouched).
+        void DropPendingAfterFailure(const char* what);
         // rebake_ms / pending_tiles / resident_bytes gauges after a rebake; returns elapsed ms.
-        long long RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime);
+        long long RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime, uint32_t tilesBaked);
 
         BakedFields    mLive;
         bool           mBaked = false;

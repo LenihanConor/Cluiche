@@ -36,11 +36,26 @@ namespace Dia::CellFieldBake
         ITilePostPass* const* passes = nullptr;
         uint32_t count = 0;
 
+        // False for count > 0 with a null array or any null element. BakeWorld / BakedWorld::Bake reject such a list.
+        bool IsValid() const
+        {
+            if (count == 0)
+                return true;
+            if (passes == nullptr)
+                return false;
+            for (uint32_t i = 0; i < count; ++i)
+                if (passes[i] == nullptr)
+                    return false;
+            return true;
+        }
+
+        // The aggregates below skip null entries (and a null array), so they are safe on an invalid list.
         float MaxInfluenceRadius() const
         {
             float r = 0.0f;
-            for (uint32_t i = 0; i < count; ++i)
+            for (uint32_t i = 0; passes != nullptr && i < count; ++i)
             {
+                if (passes[i] == nullptr) continue;
                 const float v = passes[i]->InfluenceRadius();
                 if (v > r) r = v;
             }
@@ -49,7 +64,8 @@ namespace Dia::CellFieldBake
         uint32_t TotalExtraBytesPerTexel() const
         {
             uint32_t b = 0;
-            for (uint32_t i = 0; i < count; ++i) b += passes[i]->ExtraBytesPerTexel();
+            for (uint32_t i = 0; passes != nullptr && i < count; ++i)
+                if (passes[i] != nullptr) b += passes[i]->ExtraBytesPerTexel();
             return b;
         }
     };

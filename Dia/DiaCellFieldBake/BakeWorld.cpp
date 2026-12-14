@@ -21,6 +21,11 @@ namespace Dia::CellFieldBake
             DIA_LOG_ERROR("CFB", "BakeWorld: tileSize 0");
             return false;
         }
+        if (!passes.IsValid())
+        {
+            DIA_LOG_ERROR("CFB", "BakeWorld: invalid post-pass list (%u passes, null array or null element)", passes.count);
+            return false;
+        }
         TexelGrid grid;
         if (!ComputeTexelGrid(owner, params, grid))
         {

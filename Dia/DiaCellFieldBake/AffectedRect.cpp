@@ -22,8 +22,10 @@ namespace Dia::CellFieldBake
 
         const double sq3 = 1.7320508075688772935;
         const double extra = (extraRadius > 0.0f ? extraRadius : 0.0f) + (margin > 0.0f ? margin : 0.0f);
-        const double r = 2.0 * sq3 + 1.0 + 1.35 * static_cast<double>(params.warpAmplitude) + extra;
+        // The warp displaces by |amplitude| * noise, so a negative amplitude dilates like its magnitude.
+        const double r = 2.0 * sq3 + 1.0 + 1.35 * std::fabs(static_cast<double>(params.warpAmplitude)) + extra;
         const double t = static_cast<double>(params.texelsPerUnit);
+        const bool wholeGrid = !std::isfinite(r);   // NaN / infinite amplitude or radius: be conservative
 
         // Texel i covers [i, i + 1) in texel units; take every texel overlapping [c - r, c + r].
         double minX = 0.0, minY = 0.0, maxX = 0.0, maxY = 0.0;
@@ -36,6 +38,16 @@ namespace Dia::CellFieldBake
             }
             float cx = 0.0f, cy = 0.0f;
             owner.CellCentre(cells[k], cx, cy);
+            if (!std::isfinite(cx) || !std::isfinite(cy))
+            {
+                continue;
+            }
+            if (wholeGrid)
+            {
+                minX = 0.0; minY = 0.0; maxX = tg.width; maxY = tg.height;
+                any = true;
+                break;
+            }
             const double x0 = std::floor((static_cast<double>(cx) - r) * t);
             const double y0 = std::floor((static_cast<double>(cy) - r) * t);
             const double x1 = std::ceil((static_cast<double>(cx) + r) * t);

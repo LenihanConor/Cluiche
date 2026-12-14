@@ -14,6 +14,7 @@
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -359,4 +360,220 @@ TEST(CellFieldBakePostPass, DiscardPendingUpdatesResidentBytesGauge)
     bw.DiscardPending();
     EXPECT_EQ(GaugeValue("cfb.resident_bytes"), static_cast<double>(bw.Fields().ByteSize()));
     EXPECT_EQ(GaugeValue("cfb.pending_tiles"), 0.0);
+}
+
+// ---- Task 11: failed rebakes while a rebake is pending (merged) ----
+
+namespace
+{
+    // Serial executor that runs a hook after the first range. The hook can sabotage the inputs so later tiles fail
+    // while the first tile has already been baked and passed through the post-passes (a MID-bake failure).
+    class SabotageExecutor final : public Dia::ParallelExecutor::IParallelExecutor
+    {
+    public:
+        std::function<void()> afterFirst;
+        void ParallelFor(uint32_t count, uint32_t, const Dia::ParallelExecutor::RangeFn& fn) override
+        {
+            mLast = count;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                fn(i, i + 1);
+                if (i == 0 && afterFirst) afterFirst();
+            }
+        }
+        uint32_t GetLastRangeCount() const override { return mLast; }
+    private:
+        uint32_t mLast = 0;
+    };
+
+    // Concatenates cell id lists.
+    std::vector<uint16_t> Concat(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b)
+    {
+        std::vector<uint16_t> out = a;
+        out.insert(out.end(), b.begin(), b.end());
+        return out;
+    }
+}
+
+TEST(CellFieldBakePostPass, MidBakeFailureOfMergedRebakeBeginDropsWholePendingSet)
+{
+    World w(kSmall, 1, kTestT);
+    SerialExecutor ex;
+    TestTilePostPass pass;
+    ITilePostPass* arr[] = { &pass };
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(arr, 1)));
+    const uint64_t live = bw.Fields().Hash();
+    const uint64_t passLive = pass.Hash();
+
+    const std::vector<uint16_t> first = w.ChangeCells(3, 2, 6);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, first.data(), 3, ex));
+    ASSERT_TRUE(bw.HasPending());
+    ASSERT_EQ(pass.rebakeBeginCount, 1u);
+
+    const std::vector<uint16_t> second = w.ChangeCells(8, 5);
+    ASSERT_GE(ExpectedTileCount(bw, w, second.data(), 8, pass.radius), 2u) << "test needs a rebake of >= 2 tiles";
+    BakeInputs bad = w.inputs;
+    SabotageExecutor sab;
+    sab.afterFirst = [&] { bad.primaryClass = nullptr; };
+    EXPECT_FALSE(bw.RebakeBegin(bad, second.data(), 8, sab));
+
+    EXPECT_FALSE(bw.HasPending());
+    EXPECT_EQ(bw.PendingTileCount(), 0u);
+    for (uint32_t i = 0; i < bw.TileGrid().Count(); ++i)
+        ASSERT_EQ(bw.PendingTile(i), nullptr) << "tile " << i;
+    EXPECT_FALSE(pass.PendingMode());
+    EXPECT_EQ(pass.discardCount, 1u);
+    EXPECT_EQ(pass.commitCount, 0u);
+    EXPECT_EQ(pass.Hash(), passLive);
+    EXPECT_EQ(bw.Fields().Hash(), live);
+    EXPECT_EQ(GaugeValue("cfb.pending_tiles"), 0.0);
+    EXPECT_EQ(GaugeValue("cfb.resident_bytes"), static_cast<double>(bw.Fields().ByteSize()));
+    const TexelRect none = bw.Commit();
+    EXPECT_EQ(none.w, 0u);
+    EXPECT_EQ(pass.commitCount, 0u);
+
+    // The consumer re-submits everything that changed since the last Commit; the result is exact.
+    const std::vector<uint16_t> all = Concat(first, second);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, all.data(), static_cast<uint32_t>(all.size()), ex));
+    EXPECT_EQ(pass.rebakeBeginCount, 2u);
+    bw.Commit();
+    TestTilePostPass freshPass;
+    ITilePostPass* freshArr[] = { &freshPass };
+    BakedWorld fresh;
+    ASSERT_TRUE(fresh.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(freshArr, 1)));
+    EXPECT_EQ(bw.WorldHash(), fresh.WorldHash());
+}
+
+TEST(CellFieldBakePostPass, MidBakeFailureOfMergedRebakeAllDropsWholePendingSetAndParams)
+{
+    World w(kSmall, 1, kTestT);
+    SerialExecutor ex;
+    TestTilePostPass pass;
+    ITilePostPass* arr[] = { &pass };
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(arr, 1)));
+    const uint64_t live = bw.Fields().Hash();
+    const uint64_t passLive = pass.Hash();
+
+    const std::vector<uint16_t> first = w.ChangeCells(3, 2, 6);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, first.data(), 3, ex));
+    ASSERT_TRUE(bw.HasPending());
+
+    BakeParams np = w.params;
+    np.warpAmplitude = 1.2f;
+    BakeInputs bad = w.inputs;
+    SabotageExecutor sab;
+    sab.afterFirst = [&] { bad.primaryClass = nullptr; };
+    EXPECT_FALSE(bw.RebakeAll(bad, np, sab));
+
+    EXPECT_FALSE(bw.HasPending());
+    EXPECT_FALSE(pass.PendingMode());
+    EXPECT_EQ(pass.discardCount, 1u);
+    EXPECT_EQ(pass.Hash(), passLive);
+    EXPECT_EQ(bw.Fields().Hash(), live);
+    EXPECT_EQ(GaugeValue("cfb.pending_tiles"), 0.0);
+    EXPECT_EQ(GaugeValue("cfb.resident_bytes"), static_cast<double>(bw.Fields().ByteSize()));
+
+    // The rejected params must not leak into the next rebake: it uses the live (original) params.
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, first.data(), 3, ex));
+    bw.Commit();
+    TestTilePostPass freshPass;
+    ITilePostPass* freshArr[] = { &freshPass };
+    BakedWorld fresh;
+    ASSERT_TRUE(fresh.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(freshArr, 1)));
+    EXPECT_EQ(bw.WorldHash(), fresh.WorldHash());
+}
+
+TEST(CellFieldBakePostPass, MidBakeFailureWithoutPendingDiscardsBegunPasses)
+{
+    World w(kSmall, 1, kTestT);
+    SerialExecutor ex;
+    TestTilePostPass pass;
+    ITilePostPass* arr[] = { &pass };
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(arr, 1)));
+    const uint64_t passLive = pass.Hash();
+    const std::vector<uint16_t> ids = w.ChangeCells(8, 5);
+    ASSERT_GE(ExpectedTileCount(bw, w, ids.data(), 8, pass.radius), 2u);
+    BakeInputs bad = w.inputs;
+    SabotageExecutor sab;
+    sab.afterFirst = [&] { bad.primaryClass = nullptr; };
+    EXPECT_FALSE(bw.RebakeBegin(bad, ids.data(), 8, sab));
+    EXPECT_GE(pass.runCount.load(), 1u);   // the first tile did go through the pass
+    EXPECT_FALSE(pass.PendingMode());
+    EXPECT_EQ(pass.discardCount, 1u);
+    EXPECT_EQ(pass.Hash(), passLive);
+    EXPECT_FALSE(bw.HasPending());
+}
+
+TEST(CellFieldBakePostPass, MidBakeFailureWithoutPassesKeepsExistingPending)
+{
+    World w(kSmall, 1, kTestT);
+    SerialExecutor ex;
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}));
+    const std::vector<uint16_t> first = w.ChangeCells(3, 2, 6);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, first.data(), 3, ex));
+    const uint32_t pending = bw.PendingTileCount();
+    ASSERT_GT(pending, 0u);
+    BakedFields freshFirst;
+    ASSERT_TRUE(BakeWorld(w.inputs, w.owner, w.params, kTile, ex, {}, freshFirst));
+    const double pendingGauge = GaugeValue("cfb.pending_tiles");
+    const double residentGauge = GaugeValue("cfb.resident_bytes");
+
+    const std::vector<uint16_t> second = w.ChangeCells(8, 5);
+    BakeInputs bad = w.inputs;
+    SabotageExecutor sab;
+    sab.afterFirst = [&] { bad.primaryClass = nullptr; };
+    EXPECT_FALSE(bw.RebakeBegin(bad, second.data(), 8, sab));
+    EXPECT_EQ(bw.PendingTileCount(), pending);
+    EXPECT_EQ(GaugeValue("cfb.pending_tiles"), pendingGauge);
+    EXPECT_EQ(GaugeValue("cfb.resident_bytes"), residentGauge);
+
+    BakeParams np = w.params;
+    np.warpAmplitude = 1.2f;
+    BakeInputs bad2 = w.inputs;
+    SabotageExecutor sab2;
+    sab2.afterFirst = [&] { bad2.primaryClass = nullptr; };
+    EXPECT_FALSE(bw.RebakeAll(bad2, np, sab2));
+    EXPECT_EQ(bw.PendingTileCount(), pending);
+    EXPECT_EQ(GaugeValue("cfb.pending_tiles"), pendingGauge);
+
+    bw.Commit();
+    EXPECT_EQ(bw.Fields().Hash(), freshFirst.Hash());
+}
+
+TEST(CellFieldBakePostPass, EarlyGuardFailuresLeavePendingAndPassesUntouched)
+{
+    World w(kSmall, 1, kTestT);
+    SerialExecutor ex;
+    TestTilePostPass pass;
+    ITilePostPass* arr[] = { &pass };
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(arr, 1)));
+    const std::vector<uint16_t> ids = w.ChangeCells(3, 2, 6);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, ids.data(), 3, ex));
+    const uint32_t pending = bw.PendingTileCount();
+    const double pendingGauge = GaugeValue("cfb.pending_tiles");
+
+    BakeInputs badScalars = w.inputs;
+    badScalars.scalarCount = 1;
+    EXPECT_FALSE(bw.RebakeBegin(badScalars, ids.data(), 3, ex));
+    EXPECT_FALSE(bw.RebakeBegin(w.inputs, nullptr, 3, ex));
+    EXPECT_FALSE(bw.RebakeAll(badScalars, w.params, ex));
+    BakeInputs nullGrid = w.inputs;
+    nullGrid.grid = nullptr;
+    EXPECT_FALSE(bw.RebakeAll(nullGrid, w.params, ex));
+    BakeParams coarser = w.params;
+    coarser.texelsPerUnit = kTestT * 2.0f;
+    EXPECT_FALSE(bw.RebakeAll(w.inputs, coarser, ex));
+
+    EXPECT_EQ(bw.PendingTileCount(), pending);
+    EXPECT_TRUE(pass.PendingMode());
+    EXPECT_EQ(pass.discardCount, 0u);
+    EXPECT_EQ(pass.rebakeBeginCount, 1u);
+    EXPECT_EQ(GaugeValue("cfb.pending_tiles"), pendingGauge);
+    bw.Commit();
+    EXPECT_EQ(pass.commitCount, 1u);
 }
