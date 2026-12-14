@@ -77,6 +77,7 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
     latch.weekOfYear = static_cast<uint32_t>(WeekOf(day) % kWeeksPerYear);
     SnapshotParameters(latch.simLatch.params);
     lastLatchedParams = latch.simLatch.params;
+    hasLatchedParams = true;
     // The edits drained so far and not yet committed (a retried Capture latches them again; applying them twice is a no-op).
     latch.simLatch.biomeEdits.RemoveAll();
     latch.simLatch.biomeEdits.Reserve(pendingEdits.Size());

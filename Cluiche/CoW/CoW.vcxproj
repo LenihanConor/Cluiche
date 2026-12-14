@@ -173,6 +173,7 @@
     <ClCompile Include="World\Hydrology\HydrologyTerrainBuilder.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyInputResolver.cpp" />
     <ClCompile Include="World\Hydrology\SinkTable.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyInputsProvider.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyParameterRules.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyParameterStore.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp" />
@@ -385,6 +386,7 @@
     <ClInclude Include="World\Hydrology\HydrologyTerrainBuilder.h" />
     <ClInclude Include="World\Hydrology\HydrologyInputResolver.h" />
     <ClInclude Include="World\Hydrology\SinkTable.h" />
+    <ClInclude Include="World\Hydrology\HydrologyInputsProvider.h" />
     <ClInclude Include="World\Hydrology\HydrologyParameterRules.h" />
     <ClInclude Include="World\Hydrology\HydrologyPackParticipant.h" />
     <ClInclude Include="World\Hydrology\HydrologySidecarSource.h" />

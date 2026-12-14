@@ -82,6 +82,7 @@ public:
     HydrologyParameterStore store;
     Draoi::HexWorld::Hydrology::HydrologyParameters params;                // test hook value, see SnapshotParameters
     Draoi::HexWorld::Hydrology::HydrologyParameters lastLatchedParams;     // what the latest Capture latched (SimPU; tests, debug)
+    bool hasLatchedParams = false;                                         // a Capture has latched lastLatchedParams
     // Biome edits applied at Capture and dropped only when the step commits, so a retried Capture re-applies them
     // and a discarded step does not lose them. Cleared with the world (a new world's cells are not the old ones).
     Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Hydrology::BiomeEdit> pendingEdits;
@@ -167,6 +168,12 @@ public:
     Draoi::HexWorld::Hydrology::HydrologyParameters LastInitialiseParameters() const { return hooks.LastInitialiseParameters(); }
     // What the latest Capture latched for its step.
     const Draoi::HexWorld::Hydrology::HydrologyParameters& LastLatchedParameters() const { return hooks.lastLatchedParams; }
+
+    // The parameters Weather should see: what the latest Capture latched, or (before any step) the current values. SimPU.
+    void ParametersForWeather(Draoi::HexWorld::Hydrology::HydrologyParameters& out) const
+    {
+        if (hooks.hasLatchedParams) { out = hooks.lastLatchedParams; } else { hooks.SnapshotParameters(out); }
+    }
 
     // Water input. Borrowed pointers (null = none); a set view wins over a driver. Read only inside Capture on SimPU.
     void SetWeatherView(const IWeatherWorkingView* view) { hooks.weatherView = view; }
