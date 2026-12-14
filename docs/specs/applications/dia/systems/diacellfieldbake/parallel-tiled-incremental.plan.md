@@ -7,7 +7,7 @@ Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellField
 |---|------|------|--------|-------|-------|
 | 1 | Tile keys, rect clipping, `TileSink`, `StitchSink` | RED-GREEN: AC 2, 3 | Done | sonnet | 9 tests, CellFieldBake* 147/147; RED = LNK2019 on ComputeTileGrid; AllocateFields helper extracted from BakeRegion; commit 6a5fa9581 |
 | 2 | `BakeWorld` over `IParallelExecutor` with `ProgressFn` | RED-GREEN: AC 1, 4 | Done | sonnet | serial oracle; needs DiaParallelExecutor project reference; 5 tests, CellFieldBake* 152/152; RED = unresolved BakeWorld; test-local ThreadedTestExecutor in Testing/; progress serialised by mutex; commit 89b2541ba |
-| 3 | `ResolutionPolicy` / `ChooseTexelsPerUnit` | AC 6 | Pending | haiku | |
+| 3 | `ResolutionPolicy` / `ChooseTexelsPerUnit` | AC 6 | Done | haiku | 8 tests, CellFieldBake* 160/160; suite renamed so the CellFieldBake* filter matches; ByteSize test uses a real Bake; Small/Standard/Large extents are placeholders until task 8; commit 8a144cfd0 |
 | 4 | `AffectedRect` + dilation rule | RED-GREEN: AC 7 | Pending | sonnet | risky part: brute-force tested |
 | 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | RED-GREEN: AC 5, 8, 9 | Pending | sonnet | |
 | 6 | `Commit`, `DiscardPending`, changed rect | RED-GREEN: AC 10 | Pending | sonnet | |
