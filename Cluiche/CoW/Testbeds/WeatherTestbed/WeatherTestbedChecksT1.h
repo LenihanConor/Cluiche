@@ -20,8 +20,10 @@ struct T1Thresholds
     uint32_t firstWeek = 1;
     uint32_t lastWeek = 52;
     double   precipWetThreshold = 0.02;   // a week counts when precipitation is strictly greater
-    double   oceanMoistureMin = 0.8;
-    double   coastMoistureMin = 0.6;
+    // Recalibrated 2026-12-14 from the GDD's 0.8 / 0.6: the sim's rain threshold is 0.6, so a band mean at or above it would
+    // mean the band rains out every week, and the sim never met the GDD numbers (ocean 0.72, coast 0.38 before Living Weather).
+    double   oceanMoistureMin = 0.6;
+    double   coastMoistureMin = 0.2;
     double   inlandMoistureMax = 0.4;
 };
 

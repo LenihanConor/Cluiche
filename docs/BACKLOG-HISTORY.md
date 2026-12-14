@@ -268,6 +268,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **Manifest module config silently truncated at 255 chars** | 2026-12-13 | Moved by `dia docs backlog move` |
 | Draoi | **DraoiHexWorldView does not compile in Release** | 2026-12-13 | Moved by `dia docs backlog move` |
 | CoW | **Two CoWTests failures surfaced by the first Release run** | 2026-12-13 | Moved by `dia docs backlog move` |
+| CoW | **WeatherTestbed coast and ocean moisture bars** (with WeatherTestbed, DraoiHexWorldWeather) | 2026-12-14 | Moved by `dia docs backlog move` |
 
 ---
 

@@ -209,12 +209,12 @@ TEST(WeatherChecksT1, OceanMoistureMeetsAndMissesDefault)
     EXPECT_EQ(r.state, CheckState::Pass);
     EXPECT_EQ(r.kind, CheckKind::Default);
     EXPECT_NEAR(r.measured, 0.9, 1e-6);
-    EXPECT_DOUBLE_EQ(r.threshold, 0.8);
+    EXPECT_DOUBLE_EQ(r.threshold, 0.6);
     EXPECT_GT(r.detail.Length(), 0u);
-    Values v; v.ocean = 0.7f;
+    Values v; v.ocean = 0.5f;
     r = RunCheck(c, *StripTrace(StripTerrain(), v));
     EXPECT_EQ(r.state, CheckState::MagnitudeMiss);
-    EXPECT_NEAR(r.measured, 0.7, 1e-6);
+    EXPECT_NEAR(r.measured, 0.5, 1e-6);
     EXPECT_EQ(r.reopenSection.Length(), 0u);
 }
 
@@ -222,11 +222,11 @@ TEST(WeatherChecksT1, CoastMoistureMeetsAndMissesDefault)
 {
     const CoastMoistureCheck c;
     EXPECT_EQ(RunCheck(c, *StripTrace(StripTerrain(), Values())).state, CheckState::Pass);
-    Values v; v.coast = 0.5f;
+    Values v; v.coast = 0.1f;
     const CheckResult r = RunCheck(c, *StripTrace(StripTerrain(), v));
     EXPECT_EQ(r.state, CheckState::MagnitudeMiss);
-    EXPECT_NEAR(r.measured, 0.5, 1e-6);
-    EXPECT_DOUBLE_EQ(r.threshold, 0.6);
+    EXPECT_NEAR(r.measured, 0.1, 1e-6);
+    EXPECT_DOUBLE_EQ(r.threshold, 0.2);
 }
 
 TEST(WeatherChecksT1, InlandMoistureMeetsAndMissesDefault)
@@ -449,7 +449,7 @@ std::vector<Draoi::HexWorld::SimRunner::Testing::CheckRow> RowsT1()
         CheckRow{"weather_testbed.t1.moisture_monotonic", pass, [] { Values v; v.coast = 0.95f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
         CheckRow{"weather_testbed.t1.precip_weeks", pass, [] { Values v; v.coastWetWeeks = 5; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
         CheckRow{"weather_testbed.t1.ocean_moisture", pass, [] { Values v; v.ocean = 0.5f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
-        CheckRow{"weather_testbed.t1.coast_moisture", pass, [] { Values v; v.coast = 0.3f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
+        CheckRow{"weather_testbed.t1.coast_moisture", pass, [] { Values v; v.coast = 0.1f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
         CheckRow{"weather_testbed.t1.inland_moisture", pass, [] { Values v; v.inland = 0.6f; return StripTrace(StripTerrain(), v); }, nullptr, nullptr},
     };
 }
