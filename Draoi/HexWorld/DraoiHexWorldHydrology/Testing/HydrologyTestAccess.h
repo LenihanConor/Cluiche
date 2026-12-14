@@ -30,6 +30,11 @@ struct SimulationAccess
     static const Dia::Core::Containers::DynamicArray<float>& ReleaseRate(const HydrologySimulation& sim) { return sim.mReleaseRate; }
     // Initialise-time parameter copy (source of the init-only members in Step).
     static const HydrologyParameters& InitParams(const HydrologySimulation& sim) { return sim.mParams; }
+    // Read-only views of the Step working set and scratch (allocation-stability tests, water-pipeline task 23).
+    static const HydrologyFields& WorkFields(const HydrologySimulation& sim) { return sim.mWorkFields; }
+    static const BasinState& WorkBasins(const HydrologySimulation& sim) { return sim.mWorkBasins; }
+    static const CascadeScratch& Cascade(const HydrologySimulation& sim) { return sim.mCascade; }
+    static const RoutingTrees& Trees(const HydrologySimulation& sim) { return sim.mTrees; }
 };
 
 } // Draoi::HexWorld::Hydrology::Testing
