@@ -1148,7 +1148,7 @@ TEST(HydrologyPipelineSoil, BitIdenticalAcrossExecutors)
 //   (the surface term ignores the multiplier); draw (sinks.draw + negative extraWater) comes from surface, then soil, never
 //   riverStore, clipped to what is there, the rest reported in drawUnmet; a draw on an inundated cell is entirely unmet.
 // ET runs on the stores P3 leaves (infil_rate is zero here, so they are the seeded ones); routing is held still.
-// The sum-of-providers and product-of-multipliers properties are tested at the CoW adapter (AC 26); the pipeline only sees
+// The sum-of-providers and product-of-multipliers properties are tested at the application adapter (AC 26); the pipeline only sees
 // the already-combined arrays, so no test here.
 namespace
 {
