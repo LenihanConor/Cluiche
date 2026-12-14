@@ -45,7 +45,7 @@ Putting all of that in DraoiHexWorldWeather would make DraoiHexWorldEcology's sp
 5. **DraoiHexWorldEcologySuccession as a stage.** DraoiHexWorldEcologySuccession resolves **synchronously inside DraoiHexWorldEcology's step 10** via `ISuccessionResolver`, deliberately with no bus lag. The chain is therefore orderable stages only, with DraoiHexWorldEcologySuccession never one of them: **three** since DraoiHexWorldHydrology joined (`weather`, `hydrology`, `ecology`), two before (amended 2026-11-17, DraoiHexWorldHydrology).
 5b. **History sampling itself** (revised 2026-11-13). CoW-Shared `HistoryDriverModule` owns `Sample()`, label arithmetic, band mapping, reset on bundle load and the world id. The coordinator only tells it when a step applied.
 6. **Choosing `k` per band.** See Resolved Design Decisions 1 — one fixed `k`, measured before revisiting.
-7. **Weather or ecology notifications.** Each stage publishes its own (`WeatherUpdated`, `CellEcologyChanged` …) from its own `Commit`.
+7. **Weather or ecology notifications.** Each stage publishes its own (`WeatherUpdated`, `EcologyCellChanged` …) from its own `Commit`.
 
 ## Architecture
 

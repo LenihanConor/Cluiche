@@ -45,7 +45,15 @@ Layer 1 makes migration a density gradient. That is right for the analytical mod
 
 ### Placement
 
-CoW-Shared, next to DraoiHexWorldEcology. Pure logic in `Cluiche/CoW/Shared/Ecology/Tokens/`, test helpers in `Cluiche/CoW/Shared/Ecology/Tokens/Testing/`. Layer 2 runs inside DraoiHexWorldEcology's World Step stage `ecology` (no new stage, no new channel), and its state is owned by `EcologySimulation` through a `DraoiHexWorldEcologyHerds` member.
+*Fixed 2026-12-14 (ecology spec audit; Draoi layer, PD-011 to PD-014).* Herds is its own Draoi package, separate from Layer 1: Layer 1 is the base cell ecology every game gets, and herds add identity, routes and migration traditions on top.
+
+| Part | Path | Namespace |
+|---|---|---|
+| Pure sim, package `DraoiHexWorldEcologyHerds` | `Draoi/HexWorld/DraoiHexWorldEcologyHerds/` (helpers in `Testing/`) | `Draoi::HexWorld::Ecology::Herds` |
+| Package tests | `Draoi/Tests/DraoiTests/EcologyHerds/` | |
+| CoW wiring (commands, overlay, layers, card, save records, events) | `Cluiche/CoW/World/Ecology/Herds/` | `CoW::Ecology` |
+
+The package depends on `DraoiHexWorldEcology`; Ecology never depends on it. `HerdSimulation` implements Ecology's `IEcologyBandHooks` and is attached with `EcologySimulation::SetBandHooks`. Layer 2 runs inside the `ecology` World Step stage (no new stage, no new channel, no new module); the CoW `EcologyModule` owns the `HerdSimulation` instance when any species is `tokenised`.
 
 ### Data
 
@@ -71,16 +79,18 @@ CoW-Shared, next to DraoiHexWorldEcology. Pure logic in `Cluiche/CoW/Shared/Ecol
 
 ### Band order inside the `ecology` stage
 
+*Fixed 2026-12-14.* Each band that steps is its own T1..T2 bracket, called through Ecology's `IEcologyBandHooks` (ecology spec, "Layer 2 hooks"). On a Year step the Season band brackets ecology steps 3–4 and S1, then the Year band brackets steps 5–7. Herds move once per Season: T3 and T5 run only in the Season band, after Season step 8; the Year band's full move excludes tokenised species and runs only T4 after it. Tokenised density is zero outside every bracket.
+
 | When | Step | Effect |
 |---|---|---|
-| Season, before DraoiHexWorldEcology step 3 | **T1 Project** | For every herd, spread members over its footprint cells, weighted by the species' biome affinity, into the species' Layer 1 juvenile and adult arrays (which hold zero outside footprints) |
-| Season and Year, DraoiHexWorldEcology steps 3–7 | Layer 1 runs unchanged | Grazing, predation, births and deaths act on the projected density; the ledger books them per cell |
-| After DraoiHexWorldEcology step 7 | **T2 Gather** | For every herd, sum its footprint cells' booked deltas back into members and condition (condition follows the food-satisfaction term), then zero the arrays. Overlapping footprints split each cell's delta by each herd's share of the projected density |
-| DraoiHexWorldEcology step 8 (Season) | **T3 Move** | Tokenised species are excluded from Layer 1's migration solver. Each herd scores the cells within `move_cells` with its weights over Layer 1 fields (food reachable through its `eats` edges, `water_gradient`, `predator_scent`, `dragon_scent`, memory and seasonal anchor, crowding by other herds) and moves along the best path. Ties break by direction order 0..5. Herds move against the stable copy, in id order |
-| After T3 | **T4 Lifecycle** | Split above `herd_max` (the new herd takes the lower-condition half and a new id); merge two same-species herds sharing a cell if the sum is ≤ `herd_max` (the older id survives); a herd below `herd_min` is lost (members to carrion) unless a same-species herd is adjacent (it joins it); the extinction floor founds a new herd from a lifeboat cell if a tokenised species has none |
-| After DraoiHexWorldEcology step 8 | **T5 Fronts** | For each non-tokenised species, connected cells whose outflow passes `front_outflow_threshold` along ≥ `front_min_route` cells form or extend a front; fronts trample their route (`route_memory += trample_rate`, a small producer loss booked as `trample`); a front weak for `front_dissolve_seasons` dissolves |
+| Start of each band (`OnBandStart`) | **T1 Project** | For every herd, spread members over its footprint cells, weighted by the species' biome affinity, into the species' Layer 1 juvenile and adult arrays (which hold zero outside footprints) |
+| The band's population steps (Season: 3–4, S1; Year: 5–7) | Layer 1 runs unchanged | Grazing, predation, births and deaths act on the projected density; the ledger books them per cell |
+| After the band's population steps (`AfterPopulationSteps`) | **T2 Gather** | For every herd, sum its footprint cells' booked deltas back into members and condition (condition follows the food-satisfaction term), then zero the arrays. Overlapping footprints split each cell's delta by each herd's share of the projected density |
+| After Season step 8 (`AfterMigration`, Season band only) | **T3 Move** | Tokenised species are excluded from Layer 1's migration solver. Each herd scores the cells within `move_cells` with its weights over Layer 1 fields (food reachable through its `eats` edges, `water_gradient`, `predator_scent`, `dragon_scent`, memory and seasonal anchor, crowding by other herds) and moves along the best path. Ties break by direction order 0..5. Herds move against the stable copy, in id order |
+| After T3 (Season); after step 8 (other bands) | **T4 Lifecycle** | Split above `herd_max` (the new herd takes the lower-condition half and a new id); merge two same-species herds sharing a cell if the sum is ≤ `herd_max` (the older id survives); a herd below `herd_min` is lost (members to carrion) unless a same-species herd is adjacent (it joins it); the extinction floor founds a new herd from a lifeboat cell if a tokenised species has none |
+| After T4 (Season band only) | **T5 Fronts** | For each non-tokenised species, connected cells whose outflow passes `front_outflow_threshold` along ≥ `front_min_route` cells form or extend a front; fronts trample their route (`route_memory += trample_rate`, a small producer loss booked as `trample`); a front weak for `front_dissolve_seasons` dissolves |
 
-Seasonal visitors (DraoiHexWorldEcology Seasonal presence) that are also tokenised arrive as herds at the map edge and leave as herds. Their reservoir counts herds' members, not cells.
+Seasonal visitors (DraoiHexWorldEcology Seasonal presence) that are also tokenised arrive as herds at the map edge and leave as herds, through the hooks `ArriveAsHerds` and `DepartAsHerds`. Their reservoir counts herds' members, not cells. The extinction floor and lifeboat founding for tokenised species go through `TokenisedMembers` and `FoundHerd`. T2's condition reads Ecology's `food_satisfaction` per species and cell. The ledger is always on (Ecology Resolved Decision 19).
 
 ### Footprint contract
 
@@ -97,7 +107,7 @@ This is the only coupling between the layers, and the place most likely to break
 
 ### Save/load
 
-`DraoiHexWorldEcologyHerds` serializes as part of DraoiHexWorldEcology's save participant: herd and front lists as JSON objects in id order, the next id, and the `DraoiHexWorldEcology.tokens` stream position. Floats as `%.17g`. A load validates species ids against the roster.
+`DraoiHexWorldEcologyHerds` serializes as part of DraoiHexWorldEcology's `cow.ecology` save participant (kit codec): herd and front lists as records in id order, the next id, and the `ecology.tokens` stream position (Ecology derives the stream and saves it). Floats round-trip bit-exactly. A load validates species ids against the roster.
 
 ### Dragon interface (declared, built with S-4)
 
@@ -137,9 +147,9 @@ The commands and their execution model come first; the panel calls the same comm
 
 | ID | Decision | How it applies |
 |----|----------|----------------|
-| PD-002 | ProcessingUnit/Phase/Module architecture | Runs on SimPU inside DraoiHexWorldEcology's `EcologyModule` and World Step stage; no new module |
+| PD-002 | ProcessingUnit/Phase/Module architecture | Wiring runs on SimPU inside DraoiHexWorldEcology's `EcologyModule` and World Step stage; no new module |
 | PD-004 | No STL containers in public APIs | Token lists are `DynamicArrayC`; queries fill caller arrays |
-| AD-002 | Four-tier dependency model | CoW-Shared, consumed by EcologyTestbed, S-4, D4, StrategicMapTestbed and Layer 3 |
+| PD-011–PD-014 | Draoi layer | Pure package `DraoiHexWorldEcologyHerds` (no modules), CoW wiring; consumed by EcologyTestbed, S-4, D4, StrategicMapTestbed and Layer 3 |
 | AD-003 | GDD owns design intent | Persistent herd tokens are new GDD content (fold-back owed); fronts follow the GDD |
 | DraoiHexWorldEcology Goal 1 | Data-only roster and web | Code never names a species; `tokenised` is per-species data |
 | DraoiHexWorldEcology Goal 6 | Determinism | Token-id order, stable copy, a dedicated stream |
@@ -149,13 +159,13 @@ The commands and their execution model come first; the panel calls the same comm
 1. **Persistent herd tokens** for flagged species, owning their population, with learned seasonal routes. The GDD's tokens are all transient. New content for the GDD owner.
 2. **Fronts own no population** and are labels plus trampling over Layer 1 flow; this matches the GDD's "dissolves back into cell values" reading for non-tokenised species.
 3. **Footprint contract** is Cluiche's mechanism for "tokens modify local cell values as they move".
-4. **Disease and drought fronts** reuse DraoiHexWorldEcology's existing cluster detection (`EventThresholdCrossed`) rather than becoming new token kinds.
+4. **Disease and drought fronts** reuse DraoiHexWorldEcology's existing cluster detection (`EcologyThresholdCrossed`) rather than becoming new token kinds.
 
 **Folded back 2026-11-18:** DECISION-139 (persistent herd tokens), CHANGE-051; GDD A1 re-locked with user sign-off. GDD backlog DraoiHexWorldEcology-29..32 are superseded by this spec, and DraoiHexWorldEcology-80 covers herds.
 
 ## Dependencies
 
-**Requires:** DraoiHexWorldEcology Features 1–11 (flow graph, equations, grid passes, ecology state, events, module, save, debug, nutrients, seasonal presence) and EcologyTestbed Controlled-mode tuning of Layer 1, so tokens are tuned on a stable base. World Step (the `ecology` stage). DiaCellLayers, DiaCellHistory, DiaValueSchema, `SimQueryHostModule`, `RandomStreamModule`, E1 (all built).
+**Requires:** DraoiHexWorldEcology Features 1–12 (flow graph, equations, grid passes, ecology state, events, module, save, debug, nutrients, seasonal presence, presets) and its `IEcologyBandHooks` seam and EcologyTestbed Controlled-mode tuning of Layer 1, so tokens are tuned on a stable base. World Step (the `ecology` stage). DiaCellLayers, DiaCellHistory, DiaValueSchema, `SimQueryHostModule`, `RandomStreamModule`, E1 (all built).
 
 **Required by:** S-4 Dragon (hunt targets), D4 (names and stories), Layer 3 and StrategicMapTestbed (what to draw), HexWorldInspector (herd tracks).
 
@@ -171,6 +181,6 @@ User decisions from @docs/research/worldsim_data_driven/summary.md (§0, §0.1),
 
 1. **T3 Move scoring uses `ResponseCurve` per term (A12).** The linear `weights` block in Data and the T3 row in "Band order inside the `ecology` stage" (food, water, memory, predator, dragon, crowding) is superseded: each term is a DiaUtilityAI `ResponseCurve` JSON (linear, quadratic, exponential, logistic, sine, step) plus a weight. Curves only, not `UtilitySet`. Supersedes the `weights` shape in Feature 1 and the scoring in Feature 3. Open Design Question 1's "weight the projection by food" stays a T1 change.
 2. **Token records go through `JsonDefinitionLoader` plus a sidecar (D6).** The `tokenised` block in `species.json` and any token record files are validated by their sidecars (ranges from DiaValueSchema, not code).
-3. **Token parameters go through the DiaAttribute `ParameterFile` (D6, D5).** `max_tokens`, `max_tokens_per_species`, `front_outflow_threshold`, `front_min_route`, `front_dissolve_seasons` and `trample_rate` live in DraoiHexWorldEcology's `ecology_parameters.schema.json` (format `cow.ecology_params`), not in `ecology_parameters.json`; that base file no longer exists. Strict load, pack-overridable, set through `cow.ecology.params {action: set}`. Supersedes Data ("`ecology_parameters.json` gains the token caps…") and Feature 1.
+3. **Token parameters go through the DiaAttribute `ParameterFile` (D6, D5).** `max_tokens`, `max_tokens_per_species`, `front_outflow_threshold`, `front_min_route`, `front_dissolve_seasons` and `trample_rate` live in DraoiHexWorldEcology's `ecology_parameters.schema.json` (format `draoi.ecology_params`, renamed 2026-12-14), not in `ecology_parameters.json`; that base file no longer exists. Strict load, pack-overridable, set through `cow.ecology.params {action: set}`. Supersedes Data ("`ecology_parameters.json` gains the token caps…") and Feature 1.
 4. **Herd perception fields come from `WorldCellFields` (H).** T3 reads food, `water_gradient`, `predator_scent`, `dragon_scent` and crowding through the shared per-cell context (slot `ecology` for DraoiHexWorldEcology's committed fields), not by direct array access. Supersedes the T3 row's "over Layer 1 fields" and Feature 3.
 5. **Tokens inherit DraoiHexWorldEcology's stage and naming.** Layer 2 runs inside DraoiHexWorldEcology's `WorldStepStageBase` `ecology` stage (hooks, Failing health, mutation queue; DraoiHexWorldEcology amendment item 2). Token events (`HerdFormed`, `HerdSplit`, `HerdMerged`, `HerdLost`, `HerdMigration`, `FrontFormed`, `FrontDissolved`, `PredatorWave`) are declared in `cow_worldsim.diagamemessages` (supersedes Events, Feature 6). Token save rides DraoiHexWorldEcology's kit codec: no in-record version, `GetVersion` + `RegisterMigration`, participant `cow.ecology` (supersedes Save/load). Commands reached through `cow.ecology.params` for parameters (the "five commands" in Feature 6 are recounted at re-plan). Biome affinity uses registry `BiomeIndex` and tags (DraoiHexWorldEcology amendment item 9).

@@ -686,6 +686,10 @@ Weather ACs 33 to 37 (deferred to Hydrology) remain deferred until the coupled s
 - **Seed-only start is healthy.** A seed-only start (Weather present, no `fixed_input`, coupled spin-up not yet available) reports health OK with one Info log ("seed-only start; coupled spin-up not available"), not Degraded. Degraded `kSpinUpIncomplete` (renamed from `kSeedOnlyStart`) only when a spin-up was requested and failed or was cut short. Resolves open question 2; AC 18 reworded; new AC 69.
 - **Neutral start (F2).** `init.river_baseline` seeds rivers at `Initialise` (water-pipeline.md ACs 28 to 31). This feature adds nothing beyond the sidecar key being init-only in `HydrologyParameterRules` (the list gains `init.river_baseline`; it is already covered by the `init.*` rule) and a pack or reload carrying it follows AC 68.
 
+## DraoiHexWorldEcology consumer note (2026-12-14)
+
+From the ecology spec audit. DraoiHexWorldEcology's stage is last in the chain and reads this stage's **working** fields in the same `Run` (as this stage reads Weather's). It needs, per cell: `soilMoisture`, `riverFlow`, `meanFlow`, `flooded`, `ice`, `passability`, `lowFlowWeeks`, and **`Inundated()`** (u8, 1 when the cell is under committed basin water); plus the latched value of `flood.min_flow` as a scalar. `Inundated()` is the one item not listed in this spec's snapshot table and must be part of Feature 3's public surface (it is being added to `HydrologySimulation`). Succession's rules also read `inundated_weeks`, `exposed_weeks`, `glacier_weeks` and `glacier_free_weeks` through the `hydro` slot of `WorldCellFields`, which today registers none of the week counters; owner: whoever builds DraoiHexWorldEcologySuccession (or this feature, if it is cheap to add them now). Ecology supplies no `WaterSinkInputs`, so sinks stay neutral.
+
 ## Status
 
 **Status:** Approved (2026-11-17, user, after the locked-GDD alignment). Decisions encoded from the user session the same day:

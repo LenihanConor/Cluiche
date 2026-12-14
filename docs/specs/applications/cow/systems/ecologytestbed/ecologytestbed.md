@@ -2,274 +2,333 @@
 
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Testbed:** required  
-**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2_SingleCellEcology.md` and `S3_LivingEcology.md` (DesignDocs repo, both Locked 2026-10-11). **Merged here 2026-10-18** (see Deviations).  
-**System under test:** @docs/specs/applications/cow/systems/draoihexworldecology/draoihexworldecology.md (DraoiHexWorldEcology owns the tools; this testbed hosts them)
-**Amended 2026-11-18 (DraoiHexWorldEcology expansion):** three new guided scenarios (Nutrient flow, Seasonal visitors, Fish run) and a Herds scenario set once DraoiHexWorldEcology DraoiHexWorldEcologyHerds is built; `ecology.nutrient.soil` joins the default tracked layers. Without DraoiHexWorldHydrology (Controlled mode) river transport runs at base rate and no run is blocked.
-
-**Amended 2026-12-04 (tool tiers, PD-015):** EcologyTestbed is a debug testbed with no authoring or verdicts: tuning and cell edits are ephemeral, saving moves to CluicheEditor (HexWorldEditor), and scenario and long-run checks become `SLOW_` GoogleTests over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Live-only cards (amended 2026-12-04, PD-015 live-only cards): EcologyTestbed is a stage plus launch presets (world bundle, scenario) plus the systems' own cards (DraoiHexWorldEcology's ecology card); the mode switch, size and world pickers and the scenario section leave the card. World, size and scenario are chosen at launch; history and graphs are the Inspector's. Audit (amended 2026-12-04, audit): the DraoiHexWorldEcology card keeps climate pokes, readouts and parameters; mode, world, size and scenario pickers are launch; the change ledger moves to the Inspector; tuning write-back moves to the Editor; paint is deferred. World, clock, health, layer picker and cell inspector are the shared sections. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the CoWTestbedHost host and cards declare `uses`; see CoWTestbedHost multi-panel-layout-v2.html.
+**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2_SingleCellEcology.md` and `S3_LivingEcology.md` (DesignDocs repo; S-2 and S-3 merged here 2026-10-18)  
+**System under test:** @docs/specs/applications/cow/systems/draoihexworldecology/draoihexworldecology.md (DraoiHexWorldEcology owns the ecology tools; this testbed hosts them)  
+**Pattern source:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md and @docs/specs/applications/cow/systems/hydrologytestbed/hydrologytestbed.md. EcologyTestbed follows HydrologyTestbed's shape.  
+**Research:** @docs/research/tool_tiers_hexworld_worldsim/summary.md (tool tiers, PD-015)
 
 **Gameplay Domains:** debug
 
+**Consolidated 2026-12-14.** Re-shaped 2026-12-14 to the WeatherTestbed/HydrologyTestbed pattern and needs user re-approval. Every amendment up to this date (2026-11-18 ecology expansion, 2026-12-04 tool tiers PD-015) is folded into the body. Superseded designs are listed under Resolved Design Decisions with the reason. Earlier text is in git history.
+
 ## Summary
 
-EcologyTestbed is the testbed for CoW's **ecology layer**. The world is built in layers, and each testbed is the tool for understanding and tuning its own layer, with the layers below it as inputs:
+EcologyTestbed is the testbed for CoW's **ecology layer**. It loads a world bundle and runs DraoiHexWorldEcology on it, alone with scripted weather (Controlled mode) or fed by DraoiHexWorldWeather and DraoiHexWorldHydrology (Living mode). There's no dragons or game content. Before the game depends on ecology results, it proves the GDD's S-2 and S-3 success criteria: food webs emerge from data, populations rise and fall with the seasons, succession triggers show, the nutrient cycle balances, seasonal visitors arrive and depart, and fish runs spawn upstream.
 
 ```
-Dragons / game   S-4+         later
-Ecology          EcologyTestbed          ← this testbed (DraoiHexWorldEcology, then DraoiHexWorldEcologySuccession)
-Weather          WeatherTestbed        DraoiHexWorldWeather
-Rivers & floods  HydrologyTestbed        DraoiHexWorldWeather + DraoiHexWorldHydrology (DraoiHexWorldHydrology; own spec, not written yet)
-Terrain          World Generation          live terrain editor
+Dragons / game   S-4+               later
+Ecology          EcologyTestbed   ← this testbed (DraoiHexWorldEcology, DraoiHexWorldEcologySuccession)
+Water            HydrologyTestbed   DraoiHexWorldHydrology
+Weather          WeatherTestbed     DraoiHexWorldWeather
+Terrain          WorldGenTestbed    World Generation
 ```
 
-**Map sizes** (amended 2026-10-19, product review; amended 2026-10-19, consistency pass): Small 66×42 (2,772 cells, default), Standard 80×52 (4,160 cells), Large 104×64 (6,656 cells). EcologyTestbed provides a size picker (amended 2026-12-04, PD-015 live-only cards): size is the launch bundle's, not a card control (amended 2026-12-04, PD-015): a debug-menu control only if it loads a baked bundle of that size; see Questions for HexWorldTestWorlds) (DiaAPI command: `cow.worldgen.set_size <Small|Standard|Large>`; World Generation owns world size) and keeps long-run default Small with Large opt-in.
+It has the same three outputs as WeatherTestbed and HydrologyTestbed:
 
-EcologyTestbed loads an World Generation world and runs DraoiHexWorldEcology on it in one of two modes, chosen from a panel inside the stage (AD-005):
+| Output | What it is | Who reads it |
+|---|---|---|
+| **Verdict** | `SLOW_EcologyTestbedVerdict` (Controlled) and `SLOW_EcologyTestbedLiving`: the GDD's S-2 and S-3 tests as pure numeric checks over the shared world-sim runner | CI and the developer; a hard fail names the DraoiHexWorldEcology spec section to reopen |
+| **Showcase** | An E2E with four beats on a real world, comparative checks only, an HTML report and in-game captures | The user: "the ecology does something reasonable" |
+| **Live stage** | The shared HexWorld view with ecology layers and overlays, the DraoiHexWorldEcology card and guided scenarios | The developer: watching and poking the ecology |
 
-- **Controlled:** the weather is pinned to a climate you set, and DraoiHexWorldEcologySuccession is optional. This mode is for understanding and tuning: inspect why values changed, edit cells, tune constants live, isolate a cell (edits and tuning are ephemeral and never saved; amended 2026-12-04, PD-015). The GDD's S-2 tests run here as guided scenarios.
-- **Living:** DraoiHexWorldWeather is live, DraoiHexWorldHydrology joins once it is built (amended 2026-11-17, DraoiHexWorldHydrology): World Step `["weather", "hydro", "ecology"]`, a soft dependency like DraoiHexWorldWeather and DraoiHexWorldEcologySuccession), and DraoiHexWorldEcologySuccession joins when it exists. This mode is for emergence and long-run stability. The GDD's EcologyTestbed tests run here, as guided scenarios plus a headless long-run report.
-
-The inspector, change ledger, overlays, graphs, tuning, painting and `isolate_cell` all belong to DraoiHexWorldEcology (DraoiHexWorldEcology Feature 9). EcologyTestbed adds the stage, the modes, the pinned climate, the scenarios and the long-run runner.
+**Checks are the verdict; overlays explain.** The stage never judges anything (PD-015).
 
 ## Goals
 
-1. **Understand ecology.** Every ecology value can be seen on the map, inspected per cell, and explained by cause through DraoiHexWorldEcology's change ledger.
-2. **Tune ecology.** Constants and species data are changed live against a known, repeatable climate. The changes are ephemeral; saving a tuned pack is a CluicheEditor (HexWorldEditor) workflow, not a stage action (amended 2026-12-04, PD-015).
-3. **Control the inputs.** Choose the world (any World Generation world) and the weather source (pinned climate or live DraoiHexWorldWeather). Switch DraoiHexWorldEcologySuccession on or off once it exists.
-4. **Show the GDD tests.** The old S-2 tests run as guided scenarios that set up the situation and show the watch text, with no pass/fail lines in the panel. The verdicts, and EcologyTestbed's measurable long-run checks, are `SLOW_` GoogleTests over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md) (amended 2026-12-04, PD-015).
-5. **Grow layer by layer.** Controlled mode ships first and needs neither DraoiHexWorldWeather nor DraoiHexWorldEcologySuccession. Living mode works with DraoiHexWorldWeather alone, and DraoiHexWorldEcologySuccession's parts switch on when DraoiHexWorldEcologySuccession is built.
+1. **Prove DraoiHexWorldEcology in isolation.** The GDD's S-2 tests run as numeric checks in a GoogleTest. The Controlled verdict never depends on DraoiHexWorldWeather or DraoiHexWorldHydrology. A hard fail names the spec section to reopen.
+2. **Show it is reasonable.** A showcase run on a sandbox world, with comparative checks and pictures you can reopen later.
+3. **Understand ecology.** Every ecology field and overlay can be seen on the shared view, read per cell, and explained by cause through DraoiHexWorldEcology's change ledger.
+4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD doesn't state are recorded on the first run and frozen (±10%). A magnitude miss is a warning for the user, not an automatic reopen.
+5. **Shared guided scenarios.** The scenario format is CoW-Shared and reused by HydrologyTestbed and FullWorldTestbed.
 
 ## Non-Goals
 
-- **Equation correctness.** DraoiHexWorldEcology's GoogleTests prove the equations (DraoiHexWorldEcology Test Strategy). The scenarios here show the behaviour, not the maths.
-- **Authoring or judging content (amended 2026-12-04, PD-015).** The stage loads shared baked `.cowworld` test worlds and runs them. It saves no packs or worlds and shows no verdicts.
-- **Shaping terrain.** That's World Generation's job. EcologyTestbed loads worlds and never edits terrain. Painting a biome is an ecology edit, done through DraoiHexWorldEcology.
-- **Proving weather.** That's WeatherTestbed's job, and WeatherTestbed must pass before Living-mode results count.
-- **Dragons.** No step 9 input. S-4 adds dragons to this layer later.
-- **Replay from file.** Still an unbuilt CoWTestbedHost Dia need. The long-run runner covers EcologyTestbed's determinism check without it.
-- **Real tile art (amended 2026-10-19, DiaCellLayers/DiaCellHistory).** World Generation's terrain layers (Relief, Biome, Region …) are registered when the world loads, so they are available as debug base layers in the DiaCellLayers picker. Real tile art is still StrategicMapTestbed's job, and every layer stays debug-grade.
+- **Equation correctness.** DraoiHexWorldEcology's own GoogleTests prove the pipeline on hand-built grids. The scenarios here show the behaviour.
+- **Authoring, tuning defaults or saving.** Live sliders are ephemeral. Authoring worlds, scenarios and species packs, and saving tuned values, belong to the Editor (HexWorldEditor).
+- **History, scrubbing, graphs and export.** They belong to the Inspector (HexWorldInspector F2), as for WeatherTestbed and HydrologyTestbed.
+- **Shaping terrain or proving weather/water.** Those are WorldGenTestbed's, WeatherTestbed's and HydrologyTestbed's jobs. EcologyTestbed loads worlds and runs ecology on them.
+- **Dragons.** No step 9 input. S-4 adds dragons later.
+- **Succession transition logic.** DraoiHexWorldEcologySuccession owns the rules. DraoiHexWorldEcology evaluates them and raises triggers.
+- **Ecology rendering.** The layers are debug-grade. The look is StrategicMapTestbed's.
+- **Verdicts at Standard or Large.** Verdicts run at Small.
+- **New presets.** The Controlled-mode pinned climate and two sandbox worlds cover it.
 
-**Launch-out from FullWorldTestbed (amended 2026-10-19, FullWorldTestbed):** at stage start, EcologyTestbed reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`). If one is present, it loads that bundle instead of its configured world, so "Open in EcologyTestbed" from FullWorldTestbed continues with the same world.
+## How it differs from WeatherTestbed and HydrologyTestbed
+
+Apart from these differences, EcologyTestbed repeats the HydrologyTestbed pattern.
+
+| # | Difference | Why it is needed |
+|---|---|---|
+| 1 | **Two modes, Controlled and Living**, chosen at launch (World Step order `["ecology"]` or `["weather","hydro","ecology"]`). | Controlled proves ecology alone; Living proves with live weather and water. |
+| 2 | **Pinned climate in Controlled mode**: biome seasonal baseline × sliders, region overrides. | Repeatable tests without DraoiHexWorldWeather. |
+| 3 | **DraoiHexWorldEcologySuccession is optional**. Without it, succession triggers are counted and published but no biome changes. | Ecology ships before succession. |
+| 4 | **Checks read flow-graph nodes, nutrient books, seasonal-presence reservoirs and the change ledger carried as runner run data**. | These are ecology-specific structures. |
 
 ## Architecture
 
 ### Placement
 
-**Feature-local** (AD-002): the stage, modes, climate inputs, scenarios and runner live with the testbed, in `Cluiche/CoW/Modules/` (with `S3` prefixes) and `Cluiche/Assets/CoW/Stages/EcologyTestbed/`. If S-4 needs the pinned climate, it's promoted to CoW-Shared then.
+| Where | What |
+|---|---|
+| `Cluiche/CoW/Testbeds/Shared/` (CoW, extracted by HydrologyTestbed Feature 1; not built yet) | `HexWorldTestbedHost`: bundle load, session hint, step mode, Sync/Deferred, step week and year, capture, `world`/`status` commands, selectors, scenario host, view host (extracted from WeatherTestbed) |
+| `Cluiche/CoW/Testbeds/EcologyTestbed/` | Stage module, mode handling, checks, helpers (health index, roster stability, nutrient books), run table, card section, pinned climate, stub worlds (`Testing/`) |
+| `Cluiche/CoW/Shared/Scenarios/` (CoW-Shared, built) | Scenario format, loader, validator (reused unchanged) |
+| `Draoi/HexWorld/DraoiHexWorldSimRunner/` (Draoi, built) | Runner, `CheckRegistry`, `VerdictRule`, `BaselineStore`, `RunReport`. **Added:** `Adapters/Ecology/` |
+| `Draoi/HexWorld/DraoiHexWorldView/` (Draoi, built) | Shared in-game world view |
+| `Cluiche/CoW/World/Ecology/` (DraoiHexWorldEcology F9) | `EcologyModule`, the field offer, `ecology_view.json`, the overlays and the card |
+| `Cluiche/Assets/CoW/Stages/EcologyTestbed/` | `ecology_testbed.diastage`, `misc/ApplicationFlow/ecology_testbed.diaapp`, `baseline.json`, `selectors.json`, `scenarios/` |
+| `Cluiche/Tests/E2E/scenarios/cow/ecologytestbed/` | Smoke, view, scenarios and showcase E2Es |
+
+### Stage modules (SimPU)
 
 ```
-SimPU (EcologyTestbed stage; amended 2026-10-19, DiaCellLayers/DiaCellHistory)
-  ├─ WorldGenerationModule  loads the stage's world (SD-S1-010: .wld.json or preset + seed)
-  ├─ GameSpeedControllerModule, RandomStreamModule, SaveLoadModule
-  ├─ EcologyModule          DraoiHexWorldEcology, with EcologyDebugDomain (all tools)
-  ├─ WeatherModule          DraoiHexWorldWeather, Living mode only
-  ├─ (HydrologyModule)      DraoiHexWorldHydrology, Living mode, once built; World Step order ["weather", "hydro", "ecology"] (amended 2026-11-17, DraoiHexWorldHydrology; Controlled mode may optionally run it)
-  ├─ (SuccessionModule)     DraoiHexWorldEcologySuccession, when it exists
-  ├─ SuccessionDebugDomain  DraoiHexWorldEcologySuccession's debug tools (hosted by EcologyTestbed; amended 2026-10-19, product review)
-  └─ EcologyTestbedModule        mode switch, climate input, scenarios, long-run runner, S3 panel card, size picker (amended 2026-12-04, PD-015 live-only cards): mode, scenario and size are chosen at launch; the card keeps live climate pokes and readouts
-                             hosts viewer and timeline cards; default tracked layers in .diastage:
-                             ecology.producers_total, ecology.group.herbivore, weather.precipitation, ecology.nutrient.soil (added 2026-11-18)
-                             (amended 2026-11-16, HexWorldInspector: also every functional group and every species
-                              aggregate, and the weather layers incl. wind_east/wind_north, see below)
+EcologyTestbed stage (ecology_testbed.diaapp)
+  ├─ HexWorldAssetBundleModule   loads the bundle named by world_bundle
+  ├─ WorldGenerationModule       shared hex grid over the bundle's terrain
+  ├─ WorldStepModule             Controlled ["ecology"] | Living ["weather","hydro","ecology"]; Sync by default
+  ├─ DeferredStepModule, SimQueryHostModule, MessageBusHostModule, GameSpeedControllerModule
+  ├─ WeatherModule               always present; stepped only when the order includes "weather"
+  ├─ HydrologyModule             always present; stepped only when the order includes "hydro"
+  ├─ EcologyModule               DraoiHexWorldEcology; pinned climate in Controlled mode
+  ├─ (SuccessionModule)          DraoiHexWorldEcologySuccession, when built; registers with EcologyModule
+  ├─ CellLayersModule, CellHistoryModule, DomainStateRelayModule, VisualDebuggerModule
+  ├─ Camera2DModule, InputStreamModule      for the shared view
+  └─ EcologyTestbedModule        HexWorldTestbedHost + mode + ecology card section + pinned climate
 ```
 
-**HexWorldInspector recording amendment (2026-11-16).** HexWorldInspector's health and species views (World health Feature 11, species view) only cover what DiaCellHistory records. EcologyTestbed's `.diastage` therefore lists, as **aggregate-recorded** layers (not per-cell tracked, so the per-cell budget is unchanged): `ecology.state`, `ecology.health`, `ecology.producers_total`, every `ecology.group.<tag>`, every `ecology.species.<id>` in the roster, and the nine `weather.*` layers. Per-cell tracking stays the three defaults above plus whatever the user opts into. If the roster plus these layers would pass DiaCellHistory's 64-layer cap, species are dropped first (groups are always kept) and the panel shows "N of M species recorded". Acceptance: with the shipped roster all species aggregates are present in `cells.history.aggregates`.
-
-### Modes
-
-| | Controlled | Living |
-|---|---|---|
-| Weather input | `EcologyTestbedClimateInput` (pinned) | DraoiHexWorldWeather through `WeatherSnapshotInput` |
-| Water input (amended 2026-11-17, DraoiHexWorldHydrology) | pinned climate only (hydrology optional) | DraoiHexWorldHydrology `HydrologySnapshot` once built: soil moisture, river flow, flooded, ice replace DraoiHexWorldWeather's `rainfall` accumulator as cell water in DraoiHexWorldEcology |
-| DraoiHexWorldEcology steps on | `SimulationTick` `band >= Season` (stub mode) | the frame after week 13 (DraoiHexWorldEcology C5) |
-| DraoiHexWorldEcologySuccession | off by default, switchable once it exists | on once it exists |
-| Purpose | understand, tune, guided S-2 tests | emergence, guided EcologyTestbed tests, long-run report |
-
-Switching mode reinitialises the ecology from the world: weather and populations restart, and tuned constants are kept. DraoiHexWorldEcology's `cow.ecology.*` tools work in both modes.
-
-The panel shows which layers are present: World (preset and seed, or file), Weather (pinned or DraoiHexWorldWeather), DraoiHexWorldEcologySuccession (present or absent). If DraoiHexWorldWeather isn't built, Living mode is disabled and the panel says why. If DraoiHexWorldEcologySuccession is absent, Living mode runs without it: triggers are counted, and no biome changes except through `cow.ecology.apply_transition`.
-
-### Pinned climate (Controlled mode)
-
-`EcologyTestbedClimateInput` implements DraoiHexWorldEcology's `IEcologyWeatherInput`. It is deterministic and has no RNG.
-
-- **Base:** each cell's weekly temperature is DraoiHexWorldEcology's biome seasonal baseline (`IBiomeSeasonalBaseline`) for the current season. Its weekly rainfall is `biome.rainfall_baseline[season] / 13`, a `biomes.json` field that DraoiHexWorldEcology Feature 1 adds.
-- **Global sliders:** a rain multiplier, a temperature offset, and a year scale (GOOD 1.3 / AVERAGE 1.0 / BAD 0.7). These values are defined here and referenced by DraoiHexWorldEcology (amended 2026-10-19, product review).
-- **Region overrides:** the same three values per World Generation region, painted from the panel, for gradients such as a dry interior or a wet coast. These need World Generation Feature 9; without it there's one region.
-- **Snow:** `SnowCover` is true while the temperature is below `snow_threshold`.
-
-**Climatology (added once DraoiHexWorldWeather is built):** `EcologyTestbedClimatologyInput` runs DraoiHexWorldWeather's `WeatherSimulation` for a chosen number of years over the loaded world, headless. It stores per-cell weekly means for each week of the year (52 × cells × 3 values) and replays them. Pinned rainfall then has realistic coasts, rain shadows and snow melt, but the same weather every year. The global and region sliders scale it in the same way. It's cached per world and DraoiHexWorldWeather parameter hash.
-
-### Guided scenarios
-
-**Format** (amended 2026-10-19, product review): EcologyTestbed Feature 3 uses the CoW-Shared scenario format from WeatherTestbed Feature 4. A scenario is a data file in `Stages/EcologyTestbed/scenarios/` using envelope `"format": "cow.scenario", "version": 1` and extension `.scenario.json` (amended 2026-10-19, DraoiHexWorldAssetBundle):
-
-```json
-{ "format": "cow.scenario", "version": 1,
-  "id": "s2_breeding_seasons", "mode": "Controlled", "world": "sandbox_small_temperate",
-  "setup":  ["cow.s3.climate.set rain=1.0 year=GOOD", "cow.ecology.set_species cell=412 species=deer adult=0.5",
-             "cow.ecology.set_species cell=412 species=elk adult=0.5", "cow.ecology.isolate_cell cell=412 on"],
-  "watch":  "Step one season at a time. Deer breed in Spring only; elk in Spring and Fall.",
-  "checks": ["births_only_in_breeding_season"] }
-```
-
-- **Setup** is a list of DiaAPI commands, so a scenario does nothing the panel can't (feedback: editor actions are DiaAPI commands).
-- **Checks** are named C++ predicates over DraoiHexWorldEcology's view and change ledger. **(amended 2026-12-04, PD-015):** they stay as scenario test logic and run in the `SLOW_` GoogleTests over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); the panel shows no live pass/fail lines. **Validation and vocabulary (amended 2026-10-20, HexWorldEditor Feature 5):** the loader validates a scenario with the shared `ScenarioValidator` (`CoW/Shared/WorldAssets/Core/`, the same one the HexWorldEditor scenario editor calls) against the live command registry and the registered checks and overlays. The testbed keeps `Stages/<Stage>/scenarios/vocabulary.json` (format `cow.scenario_vocabulary`: modes, checks and overlays with ids, labels and descriptions) and a GoogleTest that fails when a registered check or overlay is missing from it, or it names one that is not registered. `ScenarioValidator` is built by WeatherTestbed Feature 4 (decided 2026-11-16); EcologyTestbed only calls it.
-- **Running a scenario** loads its world and mode, runs the setup and shows the watch text (amended 2026-12-04, PD-015: no check lines are pinned in the panel).
-
-| Scenario | GDD source | Mode | Checks (examples) |
-|----------|------------|------|-------------------|
-| Producer/consumer states | S-2 Test 1 | Controlled | state only moves one tier; matches the health bands |
-| Age structure | S-2 Test 2 | Controlled | maturation after N seasons; no births without adults |
-| Breeding seasons | S-2 Test 3 | Controlled | births only in breeding season |
-| Competition | S-2 Test 4 | Controlled | capacity drops with competitors |
-| Pack/herd | S-2 Test 5 | Controlled | Allee below `min_viable`; pack bonus above |
-| Year quality | S-2 Test 6 | Controlled | GOOD growth > AVERAGE > BAD |
-| Pressure effect | S-2 Test 7 | Controlled | prey avoids high predator/dragon scent (ledger: migration out) |
-| Succession counters | S-2 Test 8 | Controlled | counter rises and decays per rule; trigger at 1.0 |
-| Events | S-2 Test 9 | Controlled | cluster events fire at the minimum size (multi-cell now) |
-| Functional groups | S-2 Test 10 | Controlled | group total = sum of tagged species |
-| Emergence | EcologyTestbed Test 2 | Living | by eye; event counts shown |
-| DraoiHexWorldEcologySuccession across biomes | EcologyTestbed Test 3 | Living | DraoiHexWorldEcologySuccession transitions follow staging (needs DraoiHexWorldEcologySuccession) |
-| Visual tracking | EcologyTestbed Test 4 | Living | by eye with species/group overlays and arrows |
-| Weather response | EcologyTestbed Test 6 | Living | accumulator = sum of 13 weeks; wet cells grow more grass; spring melt boom |
-| Nutrient flow (added 2026-11-18) | DraoiHexWorldEcology Feature 10 | Controlled | nutrient books close every band; overgrazed cells lose `nutrient.soil`; floodplain cells gain silt; a burn leaves a fertility pulse |
-| Seasonal visitors (added 2026-11-18) | DraoiHexWorldEcology Feature 11 | Controlled | arrival only on listed edges; departure returns to the reservoir; a hunted year gives a smaller arrival after `cohort_years` |
-| Fish run (added 2026-11-18) | DraoiHexWorldEcology Feature 11 | Living | run splits at forks by flow; stops at ice or low flow; die-off raises upstream `nutrient.soil`; river predators' births rise that Season |
-| Herds (added 2026-11-18, needs DraoiHexWorldEcology DraoiHexWorldEcologyHerds) | Tokens spec | Living | a route becomes a tradition over three years; a drought splits and loses a herd; a wolf wave follows a deer herd |
-
-### Long-run runner (Living mode)
-
-> **Amended 2026-10-19 (DiaCellLayers/DiaCellHistory):** The long-run runner writes the `dia.cell_history` export next to its report, so the inspector can read both live and offline data the same way. Snapshots are E1 files. **History driver (amended 2026-10-20, FullWorldTestbed Feature 1):** history samples come from the CoW-Shared `HistoryDriverModule` (`Cluiche/CoW/World/History/`, specced in FullWorldTestbed Feature 1), not from testbed-local code; this testbed adopts it when built.
-
-`cow.s3.longrun seed=<n> seasons=<n> species=<n>` runs headless on a worker job. **(amended 2026-12-04, PD-015):** the verdict over this report is a `SLOW_` GoogleTest on the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); **decided 2026-12-04 (user): the long-run becomes a `SLOW_` GoogleTest; the in-stage worker job and `cow.s3.longrun` are removed.** The text below describes the run the test performs. It drives the pure simulations directly (DraoiHexWorldWeather `WeatherSimulation`, DraoiHexWorldEcology `EcologySimulation`, and DraoiHexWorldEcologySuccession's logic when present) in the same band order as the live modules, not through `SimulationTick`, so 10,000 seasons don't need 910,000 frames.
-
-- **Budget: the whole report finishes in ≤ 5 minutes wall-clock** (decided 2026-10-18). The default run is Small, 10,000 seasons, about 15 species. Estimated at about 3 minutes per run: DraoiHexWorldWeather about 1.5 min (130,000 weeks at about 0.7 ms) plus DraoiHexWorldEcology about 1–1.5 min. The two determinism runs go on separate worker jobs in parallel. Large is opt-in (`map=Large`, about 6.5 minutes per run) and isn't held to the budget.
-- The report records the elapsed time. If the default run goes over 5 minutes, the report flags it and the default season count is cut to fit. The new count goes to the GDD fold-back. Optimising the code is the first fix; the season count is the last.
-- The species-scaling check uses short runs (100 seasons each at 5, 10 and 15 species, at Large), so it stays inside the budget.
-- It shows progress in the panel and can be cancelled.
-- It writes `out/CoW/s3/longrun_<seed>.json` with EcologyTestbed Test 5's measurable checks, and `longrun_<seed>.cell_history.json` (amended 2026-10-19, DiaCellLayers/DiaCellHistory):
-
-| Check | Pass |
-|-------|------|
-| Determinism | two runs of the same seed are byte-identical (hash of the final saved state) |
-| Species diversity | ≥ 50% of starting species present at the end |
-| No runaway values | no species above 10× carrying capacity |
-| Tick time | season band time at season 10,000 within 10% of season 1,000 |
-| Succession | ≥ 10% of cells transitioned at least once (needs DraoiHexWorldEcologySuccession; otherwise reported as skipped) |
-| Species scaling | season band time is roughly linear in species count (5, 10, 15) at Large, against DraoiHexWorldEcology's 16 ms gate |
-
-The runner and the live modules share the band-order code. If the runner and a live run of the same length disagree, that's a bug: a short version of this comparison is an integration test.
+Both modes run the same modules and differ only in World Step order and EcologyModule's input source, so a mode is a `.diastage` launch preset, not a second `.diaapp`. Switching mode means relaunching: there's no runtime order switch.
 
 ### Worlds
 
-The stage names its default world in its `.diastage` (SD-S1-010). The panel's world picker lists World Generation presets and `.wld.json` files (amended 2026-12-04, PD-015 live-only cards): removed; the world is a launch preset (`world_bundle`, or the stage's default). Two small sandbox worlds ship with the stage as World Generation preset + seed: `sandbox_small_temperate` (grassland, forest, lake, river) and `sandbox_small_gradient` (a wet coast to a dry interior). They're for the guided scenarios. Hand-built test grids stay in DraoiHexWorldEcology's GoogleTests only.
+- The worlds are **terrain-only recipe bundles**, the same as WeatherTestbed's and HydrologyTestbed's: `coast_range` and `dry_interior` (both Small). Each `.cowworld` holds the recipe, and World Generation regenerates the terrain deterministically on load.
+
+  | World | Must contain | Used by |
+  |---|---|---|
+  | `coast_range` | ocean coast, coastal lowlands, rivers, forest, grassland | Tests 1–10, 12–17; showcase |
+  | `dry_interior` | inland cells ≥ 8 hex steps from any water | Tests 6, 11 (drought, year quality) |
+
+- **Shape prechecks belong to the test-world tool, not the stage** (`cow.world.testworld.bake`, HexWorldTestWorlds). Nothing checks the world shape at load time.
+- **The world and mode are chosen at launch.** Use the `.diastage` preset (`coast-range-controlled` is the default, `dry-interior-controlled`, or `coast-range-living`) or set `world_bundle` and `mode` in config. The editor's "Open in testbed with this bundle" uses the same config value.
+- **Launch-out:** at stage start the module reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`). If the hint can't be loaded, it falls back to the configured bundle.
+- **Sizes:** each size is a separate bundle. Verdicts run at Small (66 × 42).
+
+### Modes (Controlled vs Living)
+
+| | Controlled | Living |
+|---|---|---|
+| World Step order | `["ecology"]` | `["weather","hydro","ecology"]` |
+| Weather input | Pinned climate (biome seasonal baseline × sliders, region overrides) | DraoiHexWorldWeather's same-step working fields (`GetWorkingFields`), pointed at by `EcologyWeekInput` at `LatchInputs` and read in `Run` |
+| Water input | Pinned climate rainfall only; no rivers, no floods, no ice | DraoiHexWorldHydrology's same-step working fields: soil moisture, river and mean flow, flooded, `Inundated()`, ice, passability, low-flow weeks |
+| DraoiHexWorldEcologySuccession | Optional (triggers counted, no transitions unless debugged) | On once built (transitions applied) |
+| Purpose | Understand, tune, guided S-2 tests | Emergence, guided S-3 tests, long-run |
+
+Switching mode means relaunching. The mode is a launch choice. DraoiHexWorldEcology's `cow.ecology.*` tools work in both modes.
+
+The panel shows which systems are present: World (bundle id, size), Weather (pinned or DraoiHexWorldWeather), Hydrology (pinned or DraoiHexWorldHydrology), DraoiHexWorldEcologySuccession (present or absent). Without DraoiHexWorldWeather, Living mode is disabled and the panel says why. If DraoiHexWorldEcologySuccession is absent, Living mode runs without it: triggers are counted and published, and no biome changes except through `cow.ecology.apply_transition`.
+
+### Pinned climate (Controlled mode)
+
+`EcologyTestbedClimateInput` fills the input arrays at `Capture`. It is deterministic and has no RNG.
+
+- **Base:** each cell's weekly temperature is the ecology params sidecar map `ecology.biome.temperature_<season>` for the cell's biome and the current season. Its weekly rainfall is `ecology.biome.rainfall_baseline[season] / 13` (the same sidecar map).
+- **Global sliders:** a rain multiplier, a temperature offset, and a year scale (GOOD 1.3 / AVERAGE 1.0 / BAD 0.7). These values are defined here and scale the base.
+- **Region overrides:** the same three values per World Generation region, painted from the panel. These let a user set up gradients such as a dry interior or a wet coast.
+- **Snow:** `SnowCover` is true while the temperature is below `snow_threshold`.
+- **Water:** Controlled mode has no `hydro` stage, so the hydrology arrays are null and the ecology defaults apply: water from precipitation, river ratio 1.0 on the static course, no floods, no inundation, nothing blocks a run.
+
+**Climatology source** (deferred): once DraoiHexWorldWeather is built, `EcologyTestbedClimatologyInput` can run `WeatherSimulation` headless for N years over the loaded world and cache per-cell weekly means, then replay them. Pinned rainfall then has realistic coasts and rain shadows, but the same weather every year. This is Feature 5 and not part of the initial build.
+
+### Checks
+
+Each check is a named, pure C++ predicate over a recorded trace of DraoiHexWorldEcology's committed state, the change ledger, nutrient books, seasonal reservoirs and the world. Results use the runner's `CheckResult`: id, `CheckKind` (`Hard` or `Default`), state (`Pass`, `Fail`, `MagnitudeMiss`, `Pending`, `InvalidWorld`), `measured`/`threshold` as `double`, detail text and `reopenSection`. The types (`CheckKind`, `CheckState`, `CheckResult`, `ICheck`, `CheckRegistry`) live in `Draoi::HexWorld::SimRunner`. `ecology-checks.md` (Feature 2) defines all check ids exactly and is authoritative.
+
+| Test | Mode | Hard checks | Default magnitudes |
+|---|---|---|---|
+| 1 Producer/Consumer States | Controlled | state only moves one tier; matches health bands | — |
+| 2 Age Structure | Controlled | maturation after N seasons; no births without adults | — |
+| 3 Breeding Seasons | Controlled | births only in breeding season | — |
+| 4 Competition | Controlled | capacity drops with competitors | capacity ratio |
+| 5 Pack/Herd | Controlled | Allee below `min_viable`; pack bonus above | — |
+| 6 Year Quality | Controlled | GOOD growth > AVERAGE > BAD across years | growth ratios |
+| 7 Pressure Effect | Controlled | prey avoids high predator scent (ledger: migration out) | migration-out ratio |
+| 8 Succession Counters | Controlled | counter rises and decays per rule; trigger at 1.0 | — |
+| 9 Events | Controlled | cluster events fire at minimum size | — |
+| 10 Functional Groups | Controlled | group total = sum of tagged species | — |
+| 11 Emergence | **Living** | by-eye scenario; event counts > 0; no extinctions | — |
+| 12 Weather Response | **Living** | wet cells grow more grass than dry; spring melt pulse | growth ratio |
+| 13 Nutrient Balance | Controlled | books close every band to tolerance | worst error |
+| 14 Nutrient Flow | Controlled | overgrazed cells lose `nutrient.soil`; floodplain cells gain; burn leaves pulse | — |
+| 15 Seasonal Visitors | Controlled | arrival only on listed edges; departure returns to reservoir; hunted year → smaller next arrivals | — |
+| 16 Fish Run | **Living** | run splits at forks by flow; stops at ice/low flow; die-off raises upstream nutrients | — |
+| 17 DraoiHexWorldEcologySuccession | **Living** (needs DraoiHexWorldEcologySuccession) | transitions follow staging; ≥ 10% of cells transitioned | — |
+| 18 Determinism | Controlled (+ Living variant) | identical state at ranges 1, 2, 7, 16 and serial; goldens match | — |
+
+**Living checks** (Tests 11, 12, 16, 17 and the Living variant of Test 18) are registered only in the Living SLOW test. The Controlled test never sees them.
+
+### Verdict: two SLOW tests
+
+- **Runner.** `EcologyTestbedRunTable` turns the plan into a DraoiHexWorldSimRunner `RunPlan` (Feature 3 holds the table). The Draoi `EcologyAdapter` drives DraoiHexWorldEcology's `EcologySimulation`, the same sequence `EcologyModule` uses, so the two can't drift. Setup goes through DraoiHexWorldEcology's command executor bound to the runner's own simulation, so a scenario means the same thing live and headless.
+- **Series.** The adapter accumulates weather inputs and latches due bands as the runner steps through weeks. It carries the change ledger, nutrient books and seasonal reservoirs as run data. Full layers are appended only when a run asks for them.
+- **`SLOW_EcologyTestbedVerdict`**: the Controlled plan, no weather or hydrology. **`SLOW_EcologyTestbedLiving`**: the Living runs, with weather and hydrology from their adapters feeding ecology week by week.
+- **Verdict rule, baseline and report** are the runner's, as in WeatherTestbed and HydrologyTestbed:
+  - The tests fail on `HardFail`, `InvalidWorld` and `Incomplete`. `MagnitudeMisses` warn.
+  - `Stages/EcologyTestbed/baseline.json` is keyed by world × mode × scenario.
+  - Reports go to `out/CoW/ecology_testbed/` (PD-009).
+- **Performance is report-only.** `cow.ecology.band_ms` and species/node counts are reported and never gate anything.
+
+### Showcase E2E
+
+`cow/ecologytestbed/test_ecology_showcase.py` is standalone, not in the default suite. It runs on `coast_range` in Controlled mode and steps with `cow.gamespeed.step` only. It has four beats:
+
+| Beat | Setup | Fields | Comparative checks |
+|---|---|---|---|
+| Breeding seasons | deer and elk in one cell, `isolate_cell`, step 4 Seasons | species populations | deer births only in Spring; elk in Spring and Fall |
+| Year quality | GOOD/AVERAGE/BAD climate years, 4 Seasons each | producer biomass | GOOD growth > AVERAGE > BAD |
+| Nutrient flow | Controlled fire on one cell, 2 Years | `nutrient.soil` | burned cell's nutrient pulses then decays; neighbour unaffected |
+| Succession counters | drought setup, step to trigger | `succession_progress` | drought counter rises and fires at 1.0 |
+
+These follow the same rules as WeatherTestbed's and HydrologyTestbed's showcases:
+- Every check compares two numbers from the same run, with no tuned thresholds. A failing check names itself and prints both values.
+- Every field must stay finite and in range.
+- It writes `out/CoW/ecology_showcase/index.html` and `summary.json`, plus captures from the shared view through the host's capture command.
+- Watch mode (`SHOWCASE_WATCH=1`) switches to each beat's layer.
+
+### Live stage
+
+- **Shared view.** DraoiHexWorldEcology offers its fields (`ecology.state`, `ecology.health`, `ecology.producers_total`, `ecology.producer.<id>`, `ecology.group.<tag>`, `ecology.species.<id>`, `ecology.nutrient.<pool>`, `ecology.detritus.<id>`, `ecology.pressure.*`, `ecology.succession_progress`), and `ecology_view.json` chooses which are shown. There are several overlays: `ecology.migration` (decimated arrows), `ecology.runs` (fish runs along rivers), cluster events. Detail rows show in the viewer's selection block. The default layer is `ecology.producers_total` with the terrain blended underneath. In Living mode the weather and hydrology offers are listed too.
+- **Card.** The card is DraoiHexWorldEcology's (`EcologyDebugDomain`). It has the pinned climate controls (Controlled mode), live sliders (`cow.ecology.params`) and readouts (state distribution, group totals, nutrient books, seasonal reservoirs). The shared `world`, `clock`, `health` and `viewer` sections are the host's. The EcologyTestbed card section comes from the host, so it holds the same controls as WeatherTestbed's and HydrologyTestbed's sections (Sync/Deferred, step one week, step one year) plus a read-only mode row.
+- **Commands are the API.** The card and debug menu post the same DiaAPI commands.
+
+### Scenarios and walkthrough
+
+These reuse the CoW-Shared format unchanged. There's one scenario per test plus the sandbox presets as guided setups (about 20 files), in `Stages/EcologyTestbed/scenarios/`, with `vocabulary.json` and its sync test. A scenario that needs Living sets the shared format's optional `mode` key. The host refuses to run a scenario whose mode doesn't match the running stage, and gives the preset to relaunch with. A scenario's `checks` are what the matching SLOW test evaluates.
 
 ## Public Interface
 
 ### Stage
 
-`Cluiche/Assets/CoW/Stages/EcologyTestbed/s3_ecology.diastage`, launched from CoWTestbedHost's debug menu. It holds the default world (preset + seed, `.wld.json` or `world_bundle`; amended 2026-10-19, DraoiHexWorldAssetBundle), the default mode (Controlled) and the scenario list.
-
-### Module
-
-```cpp
-namespace CoW::S3 {
-    enum class EcologyMode : uint8_t { Controlled, Living };
-
-    class EcologyTestbedClimateInput final : public CoW::Ecology::IEcologyWeatherInput { /* biome baseline × sliders, region overrides */ };
-    class EcologyTestbedClimatologyInput final : public CoW::Ecology::IEcologyWeatherInput { /* DraoiHexWorldWeather weekly means, after DraoiHexWorldWeather */ };
-
-    class EcologyTestbedModule : public Dia::ApplicationFlow::SimModule {
-    public:
-        void SetMode(EcologyMode mode);                 // reinitialises ecology; keeps tuning
-        void RunScenario(Dia::Core::StringCRC id);
-        const EcologyTestbedCheckResults& GetCheckResults() const;
-        EcologyTestbedLongRunHandle StartLongRun(const EcologyTestbedLongRunParams& params);
-    };
-}
-```
+`Cluiche/Assets/CoW/Stages/EcologyTestbed/ecology_testbed.diastage`. It is launched from the Stage Catalogue or CoWTestbedHost's debug menu, with presets `coast-range-controlled`, `dry-interior-controlled` and `coast-range-living`, and it proves `draoihexworldecology.md`.
 
 ### Commands (DiaAPI)
 
-`cow.s3.mode`, `cow.s3.world.load`, `cow.worldgen.set_size <Small|Standard|Large>` (amended 2026-10-19, consistency pass), `cow.s3.climate.set`, `cow.s3.climate.region`, `cow.s3.climate.source` (`stub` or `climatology`), `cow.s3.scenario.run`, `cow.s3.scenario.list`, `cow.s3.checks`, `cow.s3.longrun`, `cow.s3.longrun.cancel`. The S3 panel card calls the same commands. All ecology tools are DraoiHexWorldEcology's `cow.ecology.*`.
+| Command | Owner | Purpose |
+|---|---|---|
+| `cow.ecologytestbed.world`, `cow.ecologytestbed.status`, `cow.ecologytestbed.capture` | HexWorldTestbedHost (per-testbed prefix) | bundle status/load, stage state incl. mode, frame capture |
+| `cow.scenario.list`, `run`, `walk` | CoW-Shared | scenarios |
+| `cow.ecology.*` | DraoiHexWorldEcology | ecology tools (params, records, ledger, set_field, paint, isolate_cell, ignite, etc.) |
+| `cow.gamespeed.step`, `cow.worldstep.step`, `cells.layer.*`, `cow.weather.*` (Living), `cow.hydro.*` (Living) | GameSpeed, World Step, DiaCellLayers, DraoiHexWorldWeather, DraoiHexWorldHydrology | stepping, layers |
+
+There's no `cow.ecologytestbed.mode`, `climate.set`, `climate.region`, or `longrun` commands (see Resolved Design Decisions).
+
+### Code
+
+```cpp
+namespace CoW::Testbeds { class HexWorldTestbedHost; }        // shared stage glue (extracted from WeatherTestbed)
+namespace CoW::EcologyTestbed {
+    enum class EcologyTestbedMode : uint8_t { Controlled, Living };
+    class EcologyTestbedModule;                               // owns a HexWorldTestbedHost; adds mode + card section + pinned climate
+    class EcologyTestbedClimateInput;                         // fills input arrays at Capture; biome baseline × sliders
+    struct EcologyTestbedRunData;                             // ledger, nutrient books, seasonal reservoirs
+    Draoi::HexWorld::SimRunner::RunPlan BuildRunPlan(EcologyTestbedMode mode);
+    void RegisterChecks(Draoi::HexWorld::SimRunner::CheckRegistry& registry, EcologyTestbedMode mode);
+}
+namespace Draoi::HexWorld::SimRunner::Ecology { class EcologyAdapter; }   // Draoi, generic
+```
 
 ## Features
 
-| # | Feature | Description | Spec | Status |
-|---|---------|-------------|------|--------|
-| 1 | Stage & Modes | `.diastage`, CoWTestbedHost menu entry, world load and picker (SD-S1-010: preset + seed, `.wld.json`, or `world_bundle`; amended 2026-10-19, DraoiHexWorldAssetBundle), `EcologyTestbedModule`, Controlled/Living switch and reinitialise (amended 2026-12-04, PD-015: the DraoiHexWorldAssetBundle authoring loop is no longer exposed in the S3 card; the stage only loads bundles, and save_as workflows are HexWorldEditor's), layer-presence panel card, time controls (GameSpeedController), size picker via `cow.worldgen.set_size` (amended 2026-10-19, consistency pass), the two sandbox worlds. HTML mockup of the S3 card + DraoiHexWorldEcology tool panel first (amended 2026-10-19, product review) | TBD | Draft |
-| 2 | Pinned Climate | `EcologyTestbedClimateInput`: biome baseline, global sliders, year scale (GOOD 1.3 / AVERAGE 1.0 / BAD 0.7 values defined here, referenced by DraoiHexWorldEcology), region overrides, snow threshold; `cow.s3.climate.*`. Pure logic, TDD (amended 2026-10-19, product review) | TBD | Draft |
-| 3 | Guided Scenarios | Uses the CoW-Shared scenario format, loader (the check-line panel is dropped, (amended 2026-12-04, PD-015)) from WeatherTestbed Feature 4 (hard dependency; amended 2026-10-19, product review); setup as DiaAPI command lists, named check predicates over DraoiHexWorldEcology's view and ledger, check logic run by `SLOW_` GoogleTests, no live check lines (amended 2026-12-04, PD-015); the 10 Controlled scenarios and 4 Living scenarios | TBD | Draft |
-| 4 | Long-Run Runner | (amended 2026-12-04, PD-015, user) A `SLOW_` GoogleTest over the shared runner (DraoiHexWorldSimRunner): band order as the live modules, report JSON with the six checks and the `dia.cell_history` export, live-vs-runner integration test. No in-stage worker job | TBD | Draft |
-| 5 | Climatology Source | `EcologyTestbedClimatologyInput`: headless DraoiHexWorldWeather years, per-cell weekly means, cache by world + parameter hash, `cow.s3.climate.source`. Needs DraoiHexWorldWeather Features 1–2 | TBD | Draft |
+| # | Feature | Spec | Status |
+|---|---------|------|--------|
+| 1 | Stage & World: **reuse `HexWorldTestbedHost`** (extracted by HydrologyTestbed Feature 1, which this feature waits for), `.diastage`/`.diaapp` with mode presets, shared-view hosting, card section, pinned climate (biome baseline × sliders, region overrides), selectors, the **showcase E2E** | TBD | Draft |
+| 2 | Ecology Checks: pure helpers (health index, roster stability, group sums, nutrient books, seasonal reservoir accounting), the 18 tests as Hard/Default checks, baseline store | TBD | Draft |
+| 3 | Headless Runner & Report: Draoi `EcologyAdapter`, run table, stub worlds, the two SLOW tests | TBD | Draft |
+| 4 | Scenarios & Walkthrough: about 20 scenarios (10 Controlled S-2, 7 Living S-3, 3 nutrient/seasonal), vocabulary, mode guard | TBD | Draft |
+| 5 | Climatology Source | TBD | Deferred to later (2026-12-14) |
 
-**Build order:** 1 → 2 → 3 gives a working Controlled mode with no DraoiHexWorldWeather or DraoiHexWorldEcologySuccession. Feature 4 follows DraoiHexWorldWeather (Living). Feature 5 follows DraoiHexWorldWeather Features 1–2. Living-mode scenarios light up with DraoiHexWorldWeather, and DraoiHexWorldEcologySuccession's checks with DraoiHexWorldEcologySuccession.
+**Build order:**
+- Feature 1 follows DraoiHexWorldEcology Features 1–9 (data, state, equations, passes, state, events, module, save, debug).
+- Feature 2 starts once DraoiHexWorldEcology F3 (cell equations) exists, on scripted series.
+- Feature 3 follows DraoiHexWorldEcology F7 (module) and Feature 2.
+- Feature 4 follows Features 1 and 3.
+- **First full verdict:** Features 2 and 3 on stub worlds.
 
-## Inherited Binding Decisions
+Living mode lights up with DraoiHexWorldWeather and DraoiHexWorldHydrology, and succession checks light up with DraoiHexWorldEcologySuccession.
+
+## Binding Decisions
 
 | ID | Decision | How it applies |
 |----|----------|----------------|
-| PD-002 | ProcessingUnit/Phase/Module architecture | `EcologyTestbedModule` is a SimModule on SimPU, and game logic stays on SimPU. It reaches DraoiHexWorldEcology, DraoiHexWorldWeather and World Generation through `ModuleRef` |
-| PD-004 | No STL containers in public APIs | Climate fields and results use `DynamicArrayC` |
-| AD-002 | Four-tier dependency model | Feature-local. Promote the pinned climate to CoW-Shared if S-4 needs it |
-| AD-003 | GDD owns design intent | Merging S-2 and EcologyTestbed changes the GDD roster. Deviations are listed below |
-| AD-005 | One stage per testbed | One stage. Controlled and Living are modes chosen in its panel, not separate stages |
+| PD-002 | ProcessingUnit/Phase/Module | `EcologyTestbedModule` is a SimModule on SimPU; the runner owns its own simulation |
+| PD-004 | No STL in public APIs | Results, summaries and reports use Dia containers |
+| PD-009 | Output under `Cluiche/out/<AppName>/` | `out/CoW/ecology_testbed/`, `out/CoW/ecology_showcase/` |
+| PD-012 | No modules in Draoi | Adapter and checks are plain Draoi code; the module, host and wiring stay in CoW |
+| PD-015 | Tool tiers | No verdict in the stage; verdicts are `SLOW_` GoogleTests; cards are live-only |
+| AD-002 | Four-tier dependency model | `HexWorldTestbedHost` is CoW (second consumer: HydrologyTestbed); pinned climate stays feature-local |
+| AD-003 | GDD owns design intent | Deviations below go to the GDD session; the GDD is never edited from here |
+| AD-005 | One stage per testbed | One stage; mode and world are launch presets |
 
-## Deviations from GDD S-2 and EcologyTestbed
+## Deviations from the GDD
 
-For the DesignDocs owner to fold back into `TestbedRoster.md`, `S2_SingleCellEcology.md` and `S3_LivingEcology.md`:
+To fold back into `TestbedRoster.md`, `S2_SingleCellEcology.md` and `S3_LivingEcology.md` through the GDD session:
 
-1. **S-2 and EcologyTestbed merge into EcologyTestbed**, a single stage with Controlled and Living modes. S-2 retires from the roster. The numbering follows the layers: World Generation terrain, WeatherTestbed weather, EcologyTestbed ecology, S-4 dragons.
-2. **Each layer's testbed is the tool for understanding and tuning that layer.** DraoiHexWorldEcology owns the tools (inspector, change ledger, tuning with write-back, painting, graphs), and EcologyTestbed hosts them. DraoiHexWorldEcologySuccession's `SuccessionDebugDomain` is also hosted by EcologyTestbed (amended 2026-10-19, product review).
-3. **No single-cell world.** The S-2 tests run on small World Generation worlds, with `isolate_cell` where one cell has to be alone. The equations are proven in DraoiHexWorldEcology's GoogleTests.
-4. **Logging** (amended 2026-10-19, consistency pass). EcologyTestbed logs on the `S3` channel: **Info** (mode switch, scenario start/finish, long-run results; **Error** (failed scenario checks, long-run check failures).
-4. **Year quality GOOD 1.3 / AVERAGE 1.0 / BAD 0.7 values are defined in EcologyTestbed's pinned climate** (amended 2026-10-19, product review), not an DraoiHexWorldEcology field (DraoiHexWorldEcology C6).
-5. **S-2's ecology states:** "Depleted" is Collapsed, and "Recovering" is a flag (DraoiHexWorldEcology C4).
-6. **S-2 Test 9's cluster events are multi-cell scenarios now.** On one cell they couldn't fire.
-7. **Long-run checks run headless over the pure simulations**, not by fast-forwarding the clock. EcologyTestbed Test 5.1's determinism check doesn't need the replay reader.
-8. **EcologyTestbed Test 5.6's 200×200 target becomes DraoiHexWorldEcology's ≤ 16 ms at Large (6,656 cells).** The long-run report has a ≤ 5-minute budget at Small. If 10,000 seasons doesn't fit, the season count drops.
-9. **EcologyTestbed's DraoiHexWorldEcologySuccession stage names** (Barren→Pioneer→Established→Mature→Ancient) are replaced by DraoiHexWorldEcologySuccession's real transitions and recovery stages (DraoiHexWorldEcology C8).
-10. **EcologyTestbed's pressure overlay** shows DraoiHexWorldEcology's real pressure fields (prey, predator, dragon and carrion scent, water gradient) rather than "predator pressure and climate stress".
-11. **Map sizes** (amended 2026-10-19, product review): World Generation now builds and tests all three sizes (Small, Standard, Large). EcologyTestbed adds a size picker and keeps long-run default Small with Large opt-in. (amended 2026-12-04, PD-015: the size picker picks a baked bundle per size, e.g. `coast_range_standard`; the long-run test runs Small by default with Large opt-in.)
+1. **S-2 and S-3 (EcologyTestbed) merge into EcologyTestbed**, a single stage with Controlled and Living modes. S-2 and S-3 retire from the roster.
+2. Graphs and history are an Inspector concern, not an in-game panel (as WeatherTestbed and HydrologyTestbed).
+3. Living checks run in their own `SLOW_` test, so the Controlled verdict is exactly the GDD's weather-free set.
+4. The mode is a launch choice. Switching mode means relaunching.
+5. Pinned climate controls are on the card (Controlled mode), not a testbed command set.
+6. Long-run checks run headless over DraoiHexWorldSimRunner. The ≤ 5-minute budget is kept.
+7. No single-cell world. S-2 tests run on Small sandbox worlds with `isolate_cell`.
+8. Verdicts are `SLOW_` GoogleTests, not in-stage (PD-015).
+9. The roster row in `TestbedRoster.md` ("spec not yet written") is stale.
 
 ## Dependencies
 
-**Requires:**
-- **DraoiHexWorldEcology**, Features 1–7 and 9 (Feature 8 for save/load).
-- **World Generation**, Features 1 (Terrain) and 8 (Biome Classification), for worlds and the world hand-off. Feature 9 (regions) is soft: without it there's one climate region.
-- CoWTestbedHost (debug menu, debug host), GameSpeedController, `RandomStreamModule`, E1. All Done.
-- Dia CellField (dia-needs #14), through DraoiHexWorldEcology's overlays.
+**Requires:** DraoiHexWorldEcology (F1–F9, F10–F11), DraoiHexWorldSimRunner, DraoiHexWorldView, DraoiHexWorldAssetBundle, CoWTestbedHost (shared sections, `HexWorldTestbedHost`), GameSpeedController, DiaCellLayers, DiaCellHistory, SimQueryHost, World Step. All built.
 
-**Soft (modes and checks light up as they arrive):**
-- **DraoiHexWorldWeather:** Living mode, Feature 4 (runner) and Feature 5 (climatology). WeatherTestbed should pass before Living-mode results are trusted.
-- **DraoiHexWorldHydrology (amended 2026-11-17, DraoiHexWorldHydrology)):** Living mode's water input (`["weather", "hydro", "ecology"]`). Without DraoiHexWorldHydrology, Living mode runs on DraoiHexWorldWeather alone as today. DraoiHexWorldHydrology's HydrologyTestbed should pass before Living-mode water results are trusted. The long-run runner gains `HydrologySimulation` in band order when DraoiHexWorldHydrology exists (its time cost is TBD; the 5-minute budget is re-measured then).
-- **DraoiHexWorldEcologySuccession:** transitions in Living mode, the DraoiHexWorldEcologySuccession scenario, and the succession long-run check. DraoiHexWorldEcologySuccession's `SuccessionDebugDomain` is hosted by EcologyTestbed (amended 2026-10-19, product review).
-- **WeatherTestbed Feature 4** (CoW-Shared scenario format, loader and check-line panel): hard dependency for Feature 3 (amended 2026-10-19, product review).
+**Soft dependencies (modes and checks light up as they arrive):**
+- **DraoiHexWorldWeather (Living mode).** Without it, Living mode is disabled. WeatherTestbed should pass before Living-mode results are trusted.
+- **DraoiHexWorldHydrology (Living mode).** Without it, Living mode runs on weather alone with no rivers, no floods, no ice. HydrologyTestbed should pass before Living-mode water results are trusted.
+- **DraoiHexWorldEcologySuccession (Living Test 17).** Without it, succession triggers are counted and published but no biome changes.
 
-**Required by:** S-4 Dragon (its live mode runs in this world, GDD roster), and StrategicMapTestbed for real tile art.
+**Required by:** FullWorldTestbed (pattern source) and S-4 (dragon layer).
 
 ## Test Strategy
 
-- **Unit (Feature 2):** the baseline matches DraoiHexWorldEcology's `IBiomeSeasonalBaseline`; the sliders and year scale multiply as specified; region overrides apply only inside their region; the input is deterministic.
-- **Unit (Feature 3):** scenario files load and validate (bad commands and unknown checks are rejected); every named check gets a pass case and a fail case on a hand-built grid.
-- **Integration (Features 1, 4):** switching mode reinitialises the ecology and keeps tuning. The runner and a live run of 40 seasons on the same seed give identical DraoiHexWorldEcology state. Cancel stops cleanly.
-- **Proof:** the 14 scenarios walked through on the sandbox worlds, and long-run reports on 10 seeds (EcologyTestbed metrics). These are recorded in the plan when they run.
+- **Unit (Feature 2):** each helper and check against scripted series with known answers. Each check has a pass case and a fail case, enforced by a registry-driven test.
+- **Unit (Feature 4):** the about 20 scenarios load and validate against the real command export; the vocabulary sync test passes.
+- **Integration:** runner vs live module give identical state for 40 Seasons; Sync = Deferred; pinned climate is deterministic and matches the ecology params sidecar maps.
+- **Verdict:** both SLOW tests over the stub worlds at Small.
+- **E2E:** smoke, view, scenarios and the showcase.
+- **Sign-off gates (by eye):** playing the stage in both modes, the showcase in watch mode with its report, and the wording of the about 20 scenarios.
 
 ## Resolved Design Decisions
 
-1. **Long-run budget: ≤ 5 minutes for the whole report** (2026-10-18). Default Small, 10,000 seasons, determinism runs in parallel; see Long-run runner.
-   - Rejected: accepting a long run (more than 20 minutes) as a background job. Too slow to use while tuning.
-   - Rejected: cutting the GDD's 10,000 seasons up front. The estimate fits; cut only if measured time says so.
-2. **A mode switch keeps tuning but resets edits and paint** (2026-10-18). A "carry the ecology over" option waits until it's needed in practice. (amended 2026-12-04, PD-015 live-only cards): superseded; the mode is chosen at launch, so there is no in-session switch to carry over.
+1. **Rinse and repeat of HydrologyTestbed** (user, 2026-12-14). Only the four listed differences are allowed.
+2. **Mode is a launch preset** (2026-12-14). *Replaced:* a panel mode switch, then `cow.ecologytestbed.mode`. *Why:* the modes differ only in World Step order, and a runtime order switch isn't supported.
+3. **Pinned climate on the card** (2026-12-14). *Replaced:* `cow.ecologytestbed.climate.*` commands. *Why:* fewer commands, and the sliders are ephemeral.
+4. **Verdicts are `SLOW_` GoogleTests, not in-stage** (PD-015, 2026-12-04). *Replaced:* a headless runner on a worker job in the stage plus live check lines, reported through DiaAutomation. *Why:* a testbed loads and runs content, it doesn't judge it; one verdict path.
+5. **Worlds are recipe bundles loaded at launch; shape checks are a separate tool step** (PD-015, 2026-12-04, narrowed 2026-12-10). *Replaced:* curated preset + seed worlds checked on every load, then baked bundles with a terrain hash.
+6. **Cards are live-only; shared sections are the host's** (2026-12-04). The world picker, history, scrub, graphs, export and the scenario section all left the card. *Why:* one card that works in the game too.
+7. **One shared world view; sims offer, the game picks** (2026-12-09). *Why:* every world-sim testbed needs the same switcher.
+8. **A showcase with comparative checks alongside the verdict** (2026-12-08). *Why:* the user wanted to see that the ecology is reasonable on real terrain, and comparisons need no calibration.
+9. **Graphs belong in the Inspector** (2026-11-16, fully deferred 2026-12-13). *Replaced:* an in-game graph panel.
+10. **Baseline tolerance ±10% relative** (as WeatherTestbed and HydrologyTestbed). DraoiHexWorldEcology is deterministic, so frozen values reproduce exactly until code or parameters change.
+11. **Stage-owned named selectors** (user, 2026-12-09, as WeatherTestbed). The stage owns `selectors.json`.
+12. **Two SLOW tests replace a check-state flag** (2026-12-14). *Replaced:* a `LivingOnly` check state inside the Controlled report. *Why:* there's no new state in the Draoi runner, and the Controlled verdict simply never registers Living checks.
 
 ## Open Design Questions
 
-1. **Scenario check ownership.** Moved to Questions for DraoiHexWorldSimRunner in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 7)
-2. (amended 2026-12-04, PD-015 live-only cards) **Controlled vs Living at launch.** If the two modes change which modules run (Living adds DraoiHexWorldWeather and optionally DraoiHexWorldEcologySuccession), PD-010 makes them two `.diaapp`/`.diastage` variants, not a launch preset. If Controlled only pins the climate input on the same module set, a launch preset parameter is enough. Which one is it?
-
-Feature-level questions go in each feature spec.
+None open at the system level. Feature-level questions go in each feature spec.
 
 ## Status
 
-**Status:** `Approved` (2026-10-18). **Amended 2026-11-17 (DraoiHexWorldHydrology):** Living mode composes `["weather", "hydro", "ecology"]` once DraoiHexWorldHydrology is built (soft dependency); Controlled mode is unchanged (hydrology optional). Interview done the same day (name, pinned climate, proof style, Living-mode growth, 5-minute long-run budget). No open system-level questions. No plan yet; create `ecologytestbed.plan.md` when implementation starts (Controlled mode, Features 1–3, needs DraoiHexWorldEcology Features 1–7 and 9 plus World Generation Features 1 and 8).
+**Status:** `Draft`. Re-shaped 2026-12-14 from the Approved 2026-10-18 design (amended 2026-11-18 ecology expansion, 2026-12-04 tool tiers) to the HydrologyTestbed/WeatherTestbed pattern agreed that day. Needs your re-approval. No plan, no code.
+
+**What changed:**
+- **Structure:** repeats HydrologyTestbed's shape with four differences (Controlled/Living modes, pinned climate, succession optional, ecology-specific run data).
+- **Shared code:** reuses `HexWorldTestbedHost`, extracted from WeatherTestbed by HydrologyTestbed Feature 1 (not built yet).
+- **Features:** 1 Stage & World (host + presets + showcase), 2 Ecology Checks, 3 Headless Runner (two SLOW tests), 4 Scenarios, 5 Climatology (deferred).
+- **Stale references fixed:** World Step Capture/Commit (not "frame after week 13"), ecology params sidecar maps (not `IBiomeSeasonalBaseline` + `biomes.json`), input arrays latched at Capture (not `IEcologyWeatherInput` implementations), DraoiHexWorldHydrology Approved (not "not written yet"), DiaCellLayers (not CellField), `Cluiche/CoW/Testbeds/EcologyTestbed/` paths, `cow.ecology.params {action...}` and `cow.ecology.records {action...}` commands, hand-written messages in `EcologyMessages.h`.
+- **Modes:** launch presets (not panel switch), both run the same modules, differ only in World Step order and input source.
+
+**Known blockers:** DraoiHexWorldEcology Features 1–11 (data, state, equations, passes, state, events, module, save, debug, nutrients, seasonal presence) are still being built.
