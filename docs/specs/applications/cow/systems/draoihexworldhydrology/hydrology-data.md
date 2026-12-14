@@ -391,7 +391,7 @@ Types, parameters and `Initialise` are pure and move to package `DraoiHexWorldHy
 
 **Reworded.** The "CoW-Shared" placement and `Cluiche/CoW/Shared/Hydrology/` paths become the package. The `hydro` slot contribution to `WorldCellFields` (type now in `DraoiHexWorld`) is a registration function in the package, called by the CoW adapter on `WorldGenerationComplete`. ACs are unchanged. No new open question.
 
-**Plan.** Re-plan required (see the marker in the plan file).
+**Plan.** Re-planned 2026-12-08 (see the plan file).
 
 ## Readiness amendment (2026-12-13, user)
 

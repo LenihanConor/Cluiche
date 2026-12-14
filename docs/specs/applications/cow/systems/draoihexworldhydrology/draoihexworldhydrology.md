@@ -433,6 +433,13 @@ A spec/plan audit against the built F1 code and the built Weather adapter. Every
 12. **Coupling (actual Weather API).** Weather exposes `WeatherStage::SetHydrologyProvider(IHydrologyInputsProvider*)` and `WeatherSimulation::GetWorkingFields()`. The Hydrology adapter fills `WaterInput` from the working fields at `Capture` and implements the provider by calling `FillHydrologyInputs` from committed state. There is no `SetWaterSource`, `IWaterInputSource` or `IHydrologySpinUpHost`.
 13. **Row 10 needs no new spec.** The `HydrologyPackParticipant` is specced in `draoihexworldassetbundle/consumer-adoption.md` and `hydrology-module.md` and built in F3. The editor `draoi.hydro_params` form route is specced in the HexWorldEditor specs and built by that editor's plan.
 
+**Follow-up decisions (2026-12-13, user, after the plan rewrites).**
+
+14. **Three viewer overlays (Feature 5):** flood/inundation, basin fullness (footprint coloured by percent full) and flow arrows (World Generation flow direction; length or colour from this week's `riverFlow`; ramp, scale and threshold in the sidecar; capped and thinned at Large; `DIA_DEBUG` only, off until toggled). Supersedes the debug spec's "flow_dir / basins not shipped" row; the layer count stays eight.
+15. **Neutral start.** Feature 2 seeds `riverStore` and `meanFlow` on river cells from World Generation flow accumulation × a new init-only `init.river_baseline`, so rivers flow and flood detection has a sane baseline from week one (initial storage, not an `in` term). A seed-only start (Weather present, coupled spin-up not yet built) reports health OK with one Info log; Degraded is kept for a requested spin-up that failed or was cut short. A baked start state was considered and not added.
+16. **Pending biomes in a mid-step save are not saved** (as Weather). On reload Hydrology re-reads biomes from the world, so a pending change can apply one step early. Feature 4 pins it with a test. No effect on row 7's bit-identical check while DraoiHexWorldEcologySuccession is unbuilt.
+17. **Init-only keys through packs and reload.** `params set` refuses them (decision 1). Packs and `params reload` / FileWatcher reload accept them: live keys apply at the next step, init-only keys at the next `Initialise`, with one Warning listing the deferred keys. The Feature 5 card marks such values "pending until next world".
+
 | Superseded text in this spec | By decision |
 |---|---|
 | Features row 1 `isCrossing`; "43 scalar descriptors" (here and in the Interview section) | 2; count is the sidecar's `kind: parameter` entries, recounted at build |

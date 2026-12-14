@@ -10,6 +10,7 @@
 - World Generation (built): `WorldGenerationModule::GetCurrentWorld`, `IsReady(revision)`, `HoldGeneration`/`ReleaseGeneration`, `WorldGenerationComplete`/`WorldGenerationFailed`.
 - World Generation consumer amendment 8 (basin table, bed elevation) for real worlds. Unit tests use hand-built sources.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
+**Amended 2026-11-21 (Draoi layer split) and 2026-12-13 (readiness):** see "Draoi layer amendment" and "Readiness amendment (2026-12-13)" below. The amendments supersede the design text above wherever they differ; the AC table in the readiness amendment says which ACs are replaced.
 
 **Coordinates with (amendments owed, not Dia):**
 - DraoiHexWorldWeather Feature 3 (`WeatherModule` implements `IWaterInputSource`, calls the spin-up host).
@@ -247,7 +248,7 @@ public:
 - On completion DraoiHexWorldWeather calls `CompleteSpinUp`. DraoiHexWorldHydrology sets `mPending` and `mPendingRevision` at the same `DoUpdate` poll where DraoiHexWorldWeather sets its own pending sim, so the coordinator's next `Capture` promotes **both** together.
 - Spin-up is silent: no `HydrologyUpdated`, no history signal.
 - DraoiHexWorldWeather cancels by destroying the ticket. DraoiHexWorldHydrology holds nothing of it.
-- If DraoiHexWorldWeather never calls `BeginSpinUp` (see the "DraoiHexWorldWeather restored" case in Feature 4), DraoiHexWorldHydrology notices: it polls `source->IsReadyForRevision(target)` in `DoUpdate`. When DraoiHexWorldWeather is ready for the target revision, DraoiHexWorldHydrology has no pending sim, and `BeginSpinUp` was never called for it, DraoiHexWorldHydrology concludes DraoiHexWorldWeather skipped the coupled job. It then **seeds only** (Initialise's state, no spin-up) and goes Degraded with a Warning naming the reason. Open Design Question 2.
+- If DraoiHexWorldWeather never calls `BeginSpinUp` (see the "DraoiHexWorldWeather restored" case in Feature 4), DraoiHexWorldHydrology notices: it polls `source->IsReadyForRevision(target)` in `DoUpdate`. When DraoiHexWorldWeather is ready for the target revision, DraoiHexWorldHydrology has no pending sim, and `BeginSpinUp` was never called for it, DraoiHexWorldHydrology concludes DraoiHexWorldWeather skipped the coupled job. It then **seeds only** (Initialise's state, no spin-up); health is OK with one Info log, not Degraded (readiness amendment, follow-up decisions 2026-12-13). Open Design Question 2.
 
 **Alone (no source).** DraoiHexWorldHydrology seeds with a uniform coldness array filled from `start_coldness` and no glacier mask (lakes only) (seam fix 2026-11-17, user), then launches its own job with `JobSystemService::TrySubmit(fn, tag)` and the `world` tag. The job runs `HydrologyRunner::RunFixed(sim, driver, spinup_weeks, executor, cancel)` on the DeferredStep capped executor. Its result goes into a SimPU-owned `SpinUpSlot` (`Idle/Running/Done/Cancelled`, the revision, the sim pointer). `DoUpdate` polls it and sets `mPending` on `Done` for the target revision. This is DraoiHexWorldWeather's gap-pass amendment 2: no bus message, no callback onto SimPU. With no job system (headless tests), a **synchronous launcher** seam runs the same code inline. The spun-up state is bit-identical either way, and equals `HydrologyRunner` run synchronously.
 
@@ -329,7 +330,7 @@ A ticket held by a running DraoiHexWorldWeather job is DraoiHexWorldWeather's to
 
 ### Observability (this feature's share)
 
-- **Health (`IHealthReporter`):** Degraded on fallback parameters, a bad provider output, an invalid or discarded step, a full mutation queue, an unspun seed-only start. Unhealthy on a failed `Initialise`, no water input, or `WorldGenerationFailed`.
+- **Health (`IHealthReporter`):** Degraded on fallback parameters, a bad provider output, an invalid or discarded step, a full mutation queue, a spin-up that was requested and failed or was cut short (`kSpinUpIncomplete`; a plain seed-only start is OK). Unhealthy on a failed `Initialise`, no water input, or `WorldGenerationFailed`.
 - **Logs, channel `HYD`:**
   - Info: parameter source, world revision, spin-up start and finish with duration, a discarded step, the source/driver choice, a version-1 world.
   - Warning: a full queue, a dropped stale spin-up.
@@ -383,6 +384,8 @@ namespace CoW::Hydrology {
 
 ## Acceptance Criteria
 
+**Superseded in part.** ACs 4, 5, 6, 7, 13, 16, 18, 25, 27, 28 to 33 (wording), 39 to 43, 47 to 52 are replaced or reworded, ACs 14, 15, 16, 17 and 17a move out of this feature, and ACs 58 to 67 are new. The readiness amendment lists each one; where it and the text below differ, the amendment wins.
+
 ### Module and manifest
 1. `dia validate manifest` accepts the instance, requires `WorldGenerationModule` and `WorldStepModule`, and rejects a manifest listing `HydrologyModule` before `WorldStepModule`.
 2. `spinup_weeks` outside `[0, 520]` or non-integer is a config error naming the key. A bad `fixed_input` block (unknown `mode`, unequal script arrays, an out-of-range value) is a config error naming the key.
@@ -403,12 +406,12 @@ namespace CoW::Hydrology {
 13. `WorldGenerationFailed` makes the module Unhealthy and `IsReady()` false until the next success, and cancels a running own job.
 13a. **Phase seed, alone:** with `start_coldness` 0 the spun-up state equals a run with no seed. With `start_coldness` 1 the lakes start at `capacity · lake_seed_cold` and no glacier is seeded. `start_coldness` outside 0..1 is a config error naming the key.
 13b. **Spin-up length:** spin-up lasts `spinup_weeks` (52 by default) whatever the cycle state. No test or code path lengthens it.
-14. **Coupled:** with a source set, the module launches no job of its own. `BeginSpinUp(rev, start)` returns a ticket; after the (fake) DraoiHexWorldWeather job steps it for N weeks and calls `CompleteSpinUp`, the module's pending state equals a synchronous coupled run (fake DraoiHexWorldWeather runner + `HydrologyRunner`), bit-identical for both simulations.
-15. A cancelled coupled job (the ticket destroyed) leaves no state in the module and no pending sim.
-16. DraoiHexWorldWeather's fake handler and DraoiHexWorldHydrology's handler can run in either order for the same `WorldGenerationComplete`; the result is the same.
-17. `BeginSpinUp(rev, start)` returns null if `Initialise` failed for `rev`.
-17a. **Phase seed, coupled:** `BeginSpinUp` with a `coldness` array of 1 and a mask applies Feature 1's seed. A non-uniform array seeds each basin from its cells' mean coldness and each masked cell from its own value (seam fix 2026-11-17, user) before the first spun-up week (lakes scaled, masked cells glaciated and eligible). With `coldness` 0 the ticket's state equals a fresh `Initialise`.
-18. A source that reports ready for the target revision while `BeginSpinUp` was never called makes DraoiHexWorldHydrology take the seed-only path: state equals a fresh `Initialise`, health Degraded, one Warning, `IsReady()` true.
+(Moved to the coupled spin-up row, D6) 14. **Coupled:** with a source set, the module launches no job of its own. `BeginSpinUp(rev, start)` returns a ticket; after the (fake) DraoiHexWorldWeather job steps it for N weeks and calls `CompleteSpinUp`, the module's pending state equals a synchronous coupled run (fake DraoiHexWorldWeather runner + `HydrologyRunner`), bit-identical for both simulations.
+(Moved to the coupled spin-up row, D6) 15. A cancelled coupled job (the ticket destroyed) leaves no state in the module and no pending sim.
+(Moved to the coupled spin-up row, D6) 16. DraoiHexWorldWeather's fake handler and DraoiHexWorldHydrology's handler can run in either order for the same `WorldGenerationComplete`; the result is the same.
+(Moved to the coupled spin-up row, D6) 17. `BeginSpinUp(rev, start)` returns null if `Initialise` failed for `rev`.
+(Moved to the coupled spin-up row, D6) 17a. **Phase seed, coupled:** `BeginSpinUp` with a `coldness` array of 1 and a mask applies Feature 1's seed. A non-uniform array seeds each basin from its cells' mean coldness and each masked cell from its own value (seam fix 2026-11-17, user) before the first spun-up week (lakes scaled, masked cells glaciated and eligible). With `coldness` 0 the ticket's state equals a fresh `Initialise`.
+18. A source that reports ready for the target revision while `BeginSpinUp` was never called makes DraoiHexWorldHydrology take the seed-only path: state equals a fresh `Initialise`, `IsReady()` true; health OK with one Info (readiness amendment AC 18 wins).
 19. `HoldGeneration()` in `DoStart` guarantees the first `WorldGenerationComplete` is received.
 
 ### The stage
@@ -468,25 +471,35 @@ namespace CoW::Hydrology {
 
 ## Files Touched
 
+Layer split per the Draoi layer amendment and the readiness amendment (2026-12-13). Draoi package: `Draoi/HexWorld/DraoiHexWorldHydrology/`, namespace `Draoi::HexWorld::Hydrology`. CoW adapter: new `Cluiche/CoW/World/Hydrology/`, namespace `CoW::Hydrology`.
+
 | File | Change |
 |---|---|
-| `Cluiche/CoW/Modules/HydrologyModule.h/.cpp`, `HydrologyStage.h/.cpp`, `HydrologyMessages.h` | New |
-| `Cluiche/CoW/Shared/Hydrology/HydrologyCoupling.h` | New: `WaterSourceView`, `IWaterInputSource`, `IWaterSinkProvider`, `WaterSinkBuffers`, `IHydrologySpinUpHost` |
-| `Cluiche/CoW/Shared/Hydrology/HydrologyTerrainBuilder.h/.cpp`, `HydrologyRunner.h/.cpp`, `HydrologySpinUp.h/.cpp`, `HydrologySnapshot.h/.cpp` | New (pure) |
-| `Cluiche/CoW/Shared/Hydrology/HydrologySimulation.h/.cpp` | Edit: `Capture`/`Run`/`Commit`, `SetCommittedWeek`, working accessors (Features 1–2 class) |
-| `Cluiche/CoW/Shared/Hydrology/HydrologyParameters.h/.cpp`, `hydrology_parameters.json` | Edit: two `wetness.*` rows (Feature 1 amendment) |
-| `Cluiche/CoW/Shared/Hydrology/Testing/` | New: fake source, fake sink provider, fake world source (test utilities ship with the library) |
-| `Cluiche/Tests/GoogleTests/CoW/Hydrology/{TestHydrologyModule,TestHydrologyStage,TestHydrologySpinUp,TestHydrologySinks,TestHydrologyTerrainBuilder}.cpp` | New |
+| `Draoi/HexWorld/DraoiHexWorldHydrology/HydrologySimulation.h/.cpp` | Edit: `Capture` / `Run` / `Commit`, `SetCommittedWeek`, `CommittedWeek`, `WorkingFields` (F1/F2 class; escalation pre-approved) |
+| `Draoi/HexWorld/DraoiHexWorldHydrology/HydrologyLatch.h`, `HydrologyRunner.h/.cpp`, `HydrologySnapshot.h/.cpp` | New (pure; escalation pre-approved) |
+| `Draoi/HexWorld/DraoiHexWorldHydrology/Testing/` | Edit only if a CoW test needs a helper (`MarkProtected` stays here) |
+| `Cluiche/CoW/World/Hydrology/HydrologyModule.h/.cpp`, `HydrologyStage.h/.cpp`, `HydrologyEntry.h`, `HydrologyStepLatch.h`, `HydrologyCause.h`, `HydrologyMessages.h` | New (module, stage on `WorldStepStageBase`, hand-written `HydrologyUpdated`) |
+| `Cluiche/CoW/World/Hydrology/HydrologyTerrainBuilder.h/.cpp` | New: `BuildHydrologyTerrain` (D3) |
+| `Cluiche/CoW/World/Hydrology/HydrologyInputResolver.h/.cpp`, `SinkTable.h/.cpp` | New: `WaterInput` fill, `IWaterSinkProvider`, `WaterSinkBuffers` |
+| `Cluiche/CoW/World/Hydrology/HydrologyParameterRules.h/.cpp` | New: the init-only key list (D1) |
+| `Cluiche/CoW/World/Hydrology/HydrologyPackParticipant.h/.cpp` | New: asset-bundle kind `hydro` |
+| `Cluiche/CoW/Shared/WorldSimNames.h` | Edit (D4): `StateFormat` / `ParamsFormat` / `PresetFormat` build `draoi.<sys>_*` |
+| `Cluiche/CoW/World/AssetBundle/WorldAssetKinds.h`, `ParticipantProviders.cpp` | Edit: format ids align with the sidecars; `HydrologyModule` provider branch |
+| `Cluiche/Assets/CoW/cow_main.diaapp` | Edit: `HexWorldAssetBundleModule` participants gain `{ "kind": "hydro", "module": "HydrologyModule" }` |
+| `Cluiche/CoW/Tests/Hydrology/Test{HydrologyTerrainBuilder,HydrologyInputResolver,HydrologySinks,HydrologyStage,HydrologyParams,HydrologyModule,HydrologySpinUp,HydrologyDataIO,HydrologyPackParticipant,HydrologyDeterminism}.cpp` | New (`--layer cow`) |
+| `Draoi/Tests/DraoiTests/Hydrology/Test{HydrologyCaptureRunCommit,HydrologyRunner,HydrologySnapshot}.cpp` | New (`--layer draoi`) |
 | `Cluiche/Assets/CoW/Stages/*/misc/ApplicationFlow/*.diaapp` | The hosting stages declare their own instance (HydrologyTestbed, FullWorldTestbed own theirs) |
-| `CoW.vcxproj`, `GoogleTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
+| `DraoiHexWorldHydrology.vcxproj`, `DraoiTests.vcxproj`, `CoW.vcxproj`, `CoWTests.vcxproj` (+ filters) | Via `dia docs vcxproj-add` |
+| `Cluiche/CoW/World/Weather/*` | Only if Weather needs a public working-sim accessor, and the D4 id fix touches Weather tests |
+
+Not files of this feature any more: `Cluiche/CoW/Shared/Hydrology/` (never created), `HydrologyCoupling.h`, `HydrologyTerrainSource`, `IWorldHashSource`, `Cluiche/Tests/GoogleTests/...` (the GoogleTests project no longer holds these suites).
 
 **Spec edits owed on approval (none are Dia):**
-- DraoiHexWorldWeather Feature 3: `WeatherModule` implements `IWaterInputSource`; its job calls `IHydrologySpinUpHost`; its working buffers are allocated once per promotion; it exposes `IsReadyForRevision`.
-- DraoiHexWorldWeather Feature 7: the influence record offers the summed signed ground-water array.
-- DraoiHexWorldHydrology Features 1 and 2: the `Capture`/`Run`/`Commit` split and the two `wetness.*` rows.
+- DraoiHexWorldWeather: nothing new in this feature (the coupled spin-up row owns any `IHydrologySpinUpHost`-style seam).
+- DraoiHexWorldHydrology Features 1 and 2: the `Capture`/`Run`/`Commit` split (this feature), `isCrossing` -> `isProtected` (F2 Task 0b).
 - The parent spec's Features table row 3.
 
-**No Dia files are added or edited, so no AD-001 sign-off.** `JobSystemService::TrySubmit`, the capped executor and `WorldStepModule::RegisterStage` are used as Approved. If the plan finds the capped executor needs a change, stop and flag it (AD-001).
+**Dia files:** none added or edited. Draoi additions (`Capture`/`Run`/`Commit`, `HydrologyRunner`, `HydrologySnapshot`) are user-approved (D10).
 
 ## Binding Decisions
 
@@ -522,7 +535,7 @@ No longer differences, now aligned: spin-up length and the phase-scaled seed (GD
 
 ## Test Plan
 
-TDD, RED then GREEN. GoogleTests on hand-built terrain, a fake `WorldStepModule` that records registrations and a driver that calls `Capture`/`Run`/`Commit`, a fake world-event source, a fake `IWaterInputSource` (with poisonable buffers), fake sink providers, a fake message bus, and the synchronous launcher. One integration test uses the real capped executor with 2 workers.
+TDD, RED then GREEN. Tests on hand-built terrain, a fake `WorldStepModule` that records registrations and a driver that calls `Capture`/`Run`/`Commit`, a fake world-event source, a fake `IWaterInputSource` (with poisonable buffers), fake sink providers, a fake message bus, and the synchronous launcher. One integration test uses the real capped executor with 2 workers.
 
 TDD order:
 1. `BuildHydrologyTerrain`
@@ -537,12 +550,12 @@ TDD order:
 10. Coupled spin-up with the fake DraoiHexWorldWeather
 11. Lifecycle
 
-Scoped `--filter=*Hydrology*` while iterating; one full `--shards 2` run at the end. No mutation checks. The sanitizer runs only if asked. Gap audit and edge pass is the last plan task. **Observation scan** at verify (expected finds: a trace zone around ingest, a health reason per Degraded cause).
+Scoped `--layer <draoi|cow> --filter="<suite>" --shards 2` per task (see Files Touched for the test folders); one `*Hydrology*` run per layer at close-out, no full-suite run. No mutation checks. The sanitizer runs only if asked. Gap audit and edge pass is the last plan task. **Observation scan** at verify (expected finds: a trace zone around ingest, a health reason per Degraded cause).
 
 ## Open Design Questions
 
 1. **Ingest and `Initialise` run on SimPU.** The static tables (topological trees, capacity curves) are cheap at Small, but at Large with many basins they may cost milliseconds on the event handler. Measure it in the first HydrologyTestbed run. If it shows, move the ingest into the spin-up job and keep only the world copy on SimPU.
-2. **DraoiHexWorldWeather restored from a save, DraoiHexWorldHydrology not (or the reverse).** DraoiHexWorldWeather's coupled job is skipped when DraoiHexWorldWeather restores, so DraoiHexWorldHydrology has no partner and only seeds (Degraded). That is honest but leaves the first year drifting. Alternatives: refuse the load, or run DraoiHexWorldHydrology alone for 52 weeks on DraoiHexWorldWeather's committed temperature and a mean rain. Not chosen because a mean rain is an invented input. The reverse (DraoiHexWorldHydrology restored, DraoiHexWorldWeather absent from the save) is handled: `BeginSpinUp` returns null and DraoiHexWorldWeather spins alone.
+2. **DraoiHexWorldWeather restored from a save, DraoiHexWorldHydrology not (or the reverse).** DraoiHexWorldWeather's coupled job is skipped when DraoiHexWorldWeather restores, so DraoiHexWorldHydrology has no partner and only seeds (health OK with one Info, user decision 2026-12-13). That is honest but leaves the first year drifting. Alternatives: refuse the load, or run DraoiHexWorldHydrology alone for 52 weeks on DraoiHexWorldWeather's committed temperature and a mean rain. Not chosen because a mean rain is an invented input. The reverse (DraoiHexWorldHydrology restored, DraoiHexWorldWeather absent from the save) is handled: `BeginSpinUp` returns null and DraoiHexWorldWeather spins alone.
 3. ~~**Does a river have open water for DraoiHexWorldWeather's primary evaporation?**~~ **Resolved by GDD §14.2:** `openWater` of a river cell is `RIVER_OPEN_WATER · min(1, flow / max(mean, MIN_MEAN_FLOW))`. Feature 2 pass 7 sets it, and Feature 1 holds `wetness.river_open_water` (0.3).
 4. **Who applies `INFLUENCE_GROUND_WATER`?** The GDD has DraoiHexWorldWeather return a weight and DraoiHexWorldHydrology multiply it by 0.05. This spec has DraoiHexWorldWeather Feature 7 hand DraoiHexWorldHydrology a depth. DraoiHexWorldWeather Feature 7 is not written. Settle it there, and move the constant into Feature 1 if DraoiHexWorldHydrology should own it.
 
@@ -582,7 +595,96 @@ This feature splits in two.
 
 **New open design question.** Where the coupled DraoiHexWorldWeather+DraoiHexWorldHydrology spin-up lives; recommended CoW adapter (see the system spec amendment).
 
-**Plan.** Re-plan required (see the marker in the plan file).
+**Plan.** Re-planned 2026-12-13; see the readiness amendment and the plan file.
+
+## Readiness amendment (2026-12-13)
+
+User decisions of 2026-12-13, binding, made to get this feature ready to implement against the code as built. They supersede contradicting text above, including the Draoi layer amendment where noted. Plan: @docs/specs/applications/cow/systems/draoihexworldhydrology/hydrology-module.plan.md.
+
+### Decisions
+
+| ID | Decision |
+|---|---|
+| D1 | **Parameter lifecycle.** The stage snapshots `ParamBinding<HydrologyParameters>` in `LatchInputs` into the step latch; the sim receives the struct through F2's `Step(params, input, executor)` (via `Capture`/`Run`). Live keys apply at the next step. **Init-only keys** (`basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, `init.*`, `spinup.*`) are refused by `params set` with a Warning and take effect on the next world / `Initialise`. The refusal list lives in the CoW adapter (`HydrologyParameterRules`) |
+| D3 | **`BuildHydrologyTerrain` is F3's and lives in CoW** (`Cluiche/CoW/World/Hydrology/`), mirroring `BuildWeatherTerrain`. `terrainType` and `soilDepthMult` come from terrain data; production `isProtected` is read from `terrain.is_protected` (`TerrainFieldContribution.h`); `MarkProtected` stays a Draoi `Testing/` helper. F6 consumes `BuildHydrologyTerrain`. `HydrologyTerrain::isCrossing` is renamed `isProtected` by F2 Task 0b: this feature uses `isProtected` (and the `isCrossing` wording above reads as `isProtected`) |
+| D4 | **First CoW task:** fix `WorldSimNames.h` `StateFormat` / `ParamsFormat` / `PresetFormat` to build `draoi.<sys>_*` (the sidecars already say `draoi.hydro_params` and `draoi.weather_params`), align `WorldAssetKinds.h` ids, and sweep the Weather tests (`--layer cow` and `--layer draoi`, `--filter="*Weather*"`, `--shards 2`). This touches Weather |
+| D5 | **World Generation amendment 8** (`worldgeneration/consumer-amendments.plan.md` row 14) is Pending. F3 builds and tests on hand-built worlds and the lakes-only path (`basinsFromLakesOnly`). Real-world ingest tests are marked "needs WorldGen amendment 8 Done". F3 is not gated as a whole |
+| D6 | **Coupled spin-up with Weather is not in F3.** F3 ships alone spin-up and the seed-only path. Coupled spin-up is a separate system-plan row; Weather ACs 33 to 37 deferred to Hydrology wait on that row |
+| D10 | **Layer escalation pre-approved (2026-12-13).** F3 tasks adding `Capture` / `Run` / `Commit` / `SetCommittedWeek` / `WorkingFields` / `HydrologyLatch`, `HydrologyRunner` and `HydrologySnapshot` to the Draoi package `DraoiHexWorldHydrology` are approved. Build does not stop to ask |
+| F5 metrics | F3 registers no metrics. The base registers `step_ms` and `discarded_steps`; F5 owns `cow.hydro.balance_error` and `cow.hydro.events_dropped` |
+
+### Reality corrections (code as built, not decisions)
+
+- No `SetWaterSource`, `IHydrologySpinUpHost`, `IWaterInputSource` or `WaterSourceView` exist or will. The adapter reads Weather's working copy through `WeatherSimulation::GetWorkingFields()` (and `GetHandoff()` for `glacierInput`) behind an adapter-private `IWeatherWorkingView` test seam, and fills `WaterInput` in a `HydrologyInputResolver`.
+- Weather spin-up is a runner-driven loop inside its `InitialiseSim`; there is nothing for F3 to join (coupled spin-up is out of F3 anyway, D6).
+- `cow_worldsim.diagamemessages` does not exist: `HydrologyMessages.h` is hand-written POD (`HydrologyUpdated`), as `WeatherMessages.h`.
+- The committed week is set in the base hook `CommitSim(sim, stepDay)` (`sim.SetCommittedWeek(WeekOf(stepDay))`); `stepDay` is `uint32_t`; `mRestoredValid` / `mRestoredRevision` live in `WorldStepStageBase`, so Open Design Question 2's restore bookkeeping and old plan open items 3 and 10 are closed (F4 uses the base).
+- `IHydrologyInputsProvider` (`World/Weather/HydrologyInputsProvider.h`) is kept: Weather's `SetHydrologyProvider(IHydrologyInputsProvider*)` is how Weather receives Hydrology's committed inputs. `HydrologyModule` implements it by calling the package's `FillHydrologyInputs` on the committed sim.
+- `WorldGenerationModule::GetWorldContentHash()` and its test exist. F3 does not need the hash (F4's save record does); `IWorldHashSource` is not part of this feature.
+- `HydrologyModule` provides the asset-bundle `hydro` pack participant (the old row 22 "Blocked until AssetBundle exposes a pack-kind interface" is unblocked; `IWorldAssetParticipantProvider` and `ParticipantWiring` are built). `FileWatcher` reload of the sidecar and packs is F3's (system plan item 11).
+- Spin-up with Weather present: live steps read Weather's working copy; spin-up runs alone on `fixed_input`. With `spinup_weeks` 0, or with `spinup_weeks` > 0 and no `fixed_input` (coupled spin-up not yet available), the sim is seeded only and health is OK with one Info ("seed-only start; coupled spin-up not available"). Degraded applies only when a spin-up was requested and failed or was cut short (follow-up decisions below).
+- The signed ground-water influence is handed to the sim as `WaterInput::groundWaterInfluence`; F2's pass 0 splits positive (ground water) and negative (draw). This supersedes "Influences" above (the module does not split into `extraWater` and `draw`).
+
+### Acceptance criteria changes
+
+Replaced or reworded (the number stays; text here wins):
+
+| AC | Now |
+|---|---|
+| 4 | With a `WeatherModule` present, `DoStart` calls `SetHydrologyProvider(this)` and wires the weather view. `GetInputs` returns copies of `surfaceWetness`, `openWater`, `glacierEligible` from committed state via `FillHydrologyInputs`, plus `glacierCheckWeek` and `glacierSnowFloor` from the bound parameters (26 and 0.2 at defaults). With none, neither is set and the module is not Degraded |
+| 5 | `BuildHydrologyTerrain` on a hand-built world produces a valid `HydrologyTerrain`; `isProtected` equals the `terrain.is_protected` field exactly |
+| 6 | A world with no basin table gives a lake-only table with `basinsFromLakesOnly = true` and one Info. Through the stepped simulation, lake cells are `Deep` and protected cells are `Fordable` |
+| 7, 13, 31 | "Unhealthy" is Failing with a cause code (`kInitFailed`, `kGenerationFailed`, `kNoWaterInput`) |
+| 16 | Dropped: no Weather handler ordering exists in F3 (ingest idempotence is AC 9) |
+| 18 | Seed-only path (Weather present, no `fixed_input`, coupled spin-up not available; any `spinup_weeks`): state equals a fresh `Initialise` plus the phase seed, `IsReady()` true, health **OK**, exactly one Info log "seed-only start; coupled spin-up not available", no Warning. Degraded `kSpinUpIncomplete` (replaces `kSeedOnlyStart`) only when a spin-up was requested and failed or was cut short |
+| 25 | `Run` never calls a sink provider or the weather view (fakes that fail the test when called from `Run` or off SimPU) |
+| 27 | A fake weather view that swaps its buffers at its own `Commit` does not change Hydrology's committed result |
+| 28 to 33 | As written, with "source" meaning the weather view and "the module fills `WaterInput`" meaning the `HydrologyInputResolver`; the view's pointers are Weather's working buffers (`glacierInput` from its handoff) |
+| 39 | The signed ground-water array reaches `WaterInput::groundWaterInfluence` unchanged (sign and size); water balance closure is F2's |
+| 40 | With no active influence the pointer is null and nothing else changes |
+| 41 to 43 | Via `FillHydrologyInputs` (see AC 4): copies from committed state; `SurfaceWetness` equals `HydrologySnapshot::SurfaceWetness`; the output changes only after `Commit` |
+| 47 | A missing sidecar, bad default, violated constraint or unknown format is Failing (`kParamLoadFailed`), Error naming the dotted key, no step. There is no fallback |
+| 48 | A valid live-key set (`hydro.biome.<column>.<BiomeId>` with `<BiomeId>` including the `Biome.` prefix, or a scalar key) takes effect at the next `Capture`, not before. An invalid value returns false and queues nothing |
+| 49 | `ApplyPack` is lenient and atomic; a reload re-reads sidecar and packs only at the next `Capture`; a failing reload keeps the previous values and logs. Init-only keys in a pack or reload are accepted (AC 66, 68) |
+| 50 | Queued mutations drain in arrival order inside `Capture`; the 129th entry returns false with one Warning and Degraded `kQueueFull` |
+| 51 | A biome edit (`BiomeIndex`) takes effect at the next `Capture` |
+| 52 | No sidecar or pack read after init except by a queued reload |
+
+Moved out of this feature (coupled spin-up row, D6): ACs 14, 15, 16, 17, 17a.
+
+New:
+
+| AC | Criterion |
+|---|---|
+| 58 | `BuildHydrologyTerrain` carries `terrainType` and `soilDepthMult` from terrain data into `HydrologyTerrain` |
+| 59 | A change to the sidecar or a pack file (dev builds) queues one reload; nothing is read until the next `Capture`; no watcher in a shipping config |
+| 60 | `HydrologyPackParticipant` (kind `hydro`, `PackFormat` `draoi.hydro_params`) passes the shared participant contract suite; a bad pack is lenient and atomic; a constraint-breaking pack is refused with values unchanged |
+| 61 | `ParticipantProviderOf` returns `HydrologyModule`; an absent module is skipped; the `cow_main.diaapp` participants entry for `hydro` parses and names a registered module |
+| 62 | `StateFormat` / `ParamsFormat` / `PresetFormat` build `draoi.<sys>_*`; `WorldAssetKinds.h` ids equal the sidecar `for` values; the Weather suites still pass |
+| 63 | `HydrologyUpdated { week }` is a hand-written trivially copyable POD that round-trips through the bus |
+| 64 | `hydro.*` cell fields are registered on every `WorldGenerationComplete`, readable per cell once ready, empty before the first world and after stop |
+| 65 | `HydrologySimulation::Step(params, in, exec)` equals `Capture(neutral) + Run + Commit` bit-identical; `Commit` swaps without allocating; a biome edit in the latch is invisible before `Commit` (tested in the Draoi package) |
+| 66 | Each init-only key is refused by `QueueParameterSet` (`cow.hydro.params set`) with one Warning and no queue entry; a live key still works; a pack or reload carrying an init-only key is accepted: live keys apply at the next step, init-only keys are stored and take effect at the next `Initialise` |
+| 67 | With a weather view set, spin-up still runs alone on `fixed_input` and live steps read the view |
+
+| 68 | A pack or `params reload` / FileWatcher reload carrying both live and init-only keys applies the live keys at the next step; init-only values are stored (visible in the bound parameter struct and the card as pending) and used at the next `Initialise`; exactly one Warning per apply lists the deferred keys; a pack applied before the world initialises has no deferred keys and no Warning |
+| 69 | A seed-only start (Weather present, no `fixed_input`) reports health OK and logs exactly one Info; a requested spin-up that fails or is cut short reports Degraded `kSpinUpIncomplete` with one Warning |
+
+Weather ACs 33 to 37 (deferred to Hydrology) remain deferred until the coupled spin-up row lands.
+
+### Open questions for the user
+
+1. ~~May a pack or reload change an init-only value?~~ **Resolved 2026-12-13 (user): yes**, see the follow-up decisions below.
+2. ~~Weather present but no `fixed_input`: Degraded?~~ **Resolved 2026-12-13 (user): no**, OK with one Info.
+3. A transient `NoInput` at a later step (view cleared at runtime) is Failing and recovers when a view or driver is set. Confirm.
+
+### Follow-up decisions (2026-12-13, user)
+
+**Follow-up decisions (2026-12-13, user)**
+
+- **Init-only keys through packs and reload.** `cow.hydro.params set` refuses init-only keys with a Warning (unchanged). Packs and `params reload` / FileWatcher reload **accept** init-only values: live keys apply at the next step; init-only keys are stored and take effect at the next `Initialise`; one Warning per apply lists the deferred keys. A pack applied before the world initialises has no deferred keys. The FileWatcher reload and the `hydro` pack participant rows below must say this. This resolves open question 1 and amends ACs 49 and 66; new AC 68.
+- **Seed-only start is healthy.** A seed-only start (Weather present, no `fixed_input`, coupled spin-up not yet available) reports health OK with one Info log ("seed-only start; coupled spin-up not available"), not Degraded. Degraded `kSpinUpIncomplete` (renamed from `kSeedOnlyStart`) only when a spin-up was requested and failed or was cut short. Resolves open question 2; AC 18 reworded; new AC 69.
+- **Neutral start (F2).** `init.river_baseline` seeds rivers at `Initialise` (water-pipeline.md ACs 28 to 31). This feature adds nothing beyond the sidecar key being init-only in `HydrologyParameterRules` (the list gains `init.river_baseline`; it is already covered by the `init.*` rule) and a pack or reload carrying it follows AC 68.
 
 ## Status
 
@@ -600,6 +702,6 @@ This feature splits in two.
 
 Aligned to the locked GDD on 2026-11-17. Approval is a separate step.
 
-Plan: [hydrology-module.plan.md](hydrology-module.plan.md) (written 2026-11-17, not started).
+Plan: [hydrology-module.plan.md](hydrology-module.plan.md) (re-planned 2026-12-13, not started).
 
-Amended 2026-11-18 (world-sim review decisions).
+Amended 2026-11-18 (world-sim review decisions), 2026-11-21 (Draoi layer), 2026-12-13 (readiness).

@@ -155,6 +155,7 @@ namespace Draoi::HexWorld::Hydrology {
     struct WaterTotals {                    // double, one week
         double in, seaOut, etOut, drawOut, drawUnmet, basinEvapOut, fixedLakeMakeup;
         double storage, error;
+        double soilStore, groundStore, surfaceStore, riverStore, basinStore, iceStore, glacierStore;  // storage split by store (sum == storage); feeds the F5 card's water-by-store readout (readiness 2026-12-13)
         uint32_t floodedCells, deepCells, glacierCells, largestTreeNodes;
     };
 
@@ -323,6 +324,18 @@ Audit against the built Feature 1 code. Each item supersedes contradicting text 
 - **D1 Parameter lifecycle.** The CoW stage snapshots `ParamBinding` in `LatchInputs` and passes the struct to `Step`. **Live keys** (`freeze.*`, `soil.*`, `evap.*`, `routing.*`, `flood.*`, `river.*`, `glacier.*`, `wetness.*`, `basin.evap_rate`, `basin.ford_depth`, the three biome maps) take effect at the next `Step` and trigger `RebuildParameterTables`. **Init-only keys** (`basin.depth_scale`, `basin.min_cells`, `basin.min_capacity`, `init.*`, `spinup.*`) are refused by `params set` with a Warning (that refusal is Feature 3 / Feature 5 adapter work) and take effect on the next `Initialise`. `Step` therefore **ignores init-only differences**: it reads the init-only members from the `Initialise` copy, not from the snapshot.
 - **D2 Rename.** `HydrologyTerrain::isCrossing` becomes `isProtected` (matches `terrain.is_protected`). Done before any pipeline code (plan Task 0b).
 - **D7 Influences.** `groundWaterInfluence` is signed (pass 0 row above). Negative `extraWater` is a draw from surface then soil by the pass 4 rule, with no `riverStore` draw. A basin footprint disconnected from its pit is accepted: unreached cells keep World Generation direction and water is conserved; one pinning test in the exhaustive pass. `glacier.check_week` is compared directly with `WaterInput.week`. Same-week glacier melt (ODQ 4): keep pass 2, defer to HydrologyTestbed.
+
+**Follow-up decisions (2026-12-13, user):**
+- **Neutral start: `init.river_baseline`.** New init-only parameter `init.river_baseline` (take effect at the next `Initialise`, like the other `init.*` keys). It is added to the sidecar in both copies, the shipped `Cluiche/Assets/CoW/Global/Hydrology/hydro_parameters.schema.json` and the Draoi `Testing/Data` copy, each with kind, default, hard range and description. The scalar count changes by one, so Feature 1's sidecar-count and default tests and the CoW shipped-equality test must be updated in the same task.
+- At `Initialise`, after the routing tables and release rates exist, `riverStore` and `meanFlow` on river cells are seeded from World Generation flow accumulation x `init.river_baseline`. Rivers therefore start flowing, and flood detection has a sane running mean from week one. `init.river_baseline` = 0 reproduces today's empty-river seed.
+- **Water balance:** the seeded water is initial storage, not an `in` term. `RebaselineStorage()` semantics are unchanged: the first week's `storagePrev` includes the seed, so the first `error` excludes it.
+- Init-only keys arriving through a pack or `params reload` are stored and apply at the next `Initialise` (see hydrology-module.md); `Step` still ignores init-only differences (D1).
+
+New ACs:
+28. **Seeded rivers:** after `Initialise` with `init.river_baseline` > 0, river cells have non-zero `riverStore` and `meanFlow` in proportion to World Generation flow accumulation; non-river cells are unchanged.
+29. **Baseline 0:** `init.river_baseline` = 0 gives exactly today's empty-river seed (bit-identical fields to the pre-change seed).
+30. **No flood storm at week one:** on a seeded hand-built grid, the first wet week does not flag floods on every river cell (flood flags only where the pulse exceeds `bankfull_factor` x the seeded mean).
+31. **Balance with a seed:** the weekly balance holds from week one with a seeded start; the seeded water is not counted in `in`.
 
 **Audit corrections:**
 1. `Step(const HydrologyParameters&, const WaterInput&, Dia::ParallelExecutor::IParallelExecutor&)`; the caller passes the snapshot every step.

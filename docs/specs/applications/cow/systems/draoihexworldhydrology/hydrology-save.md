@@ -206,7 +206,7 @@ The JSON dependency stays at the codec boundary. The record uses `DynamicArrayC`
 15. The restored week is the week saved. The first step after the load publishes `WeekOf(stepDay)` from the coordinator's key.
 16. **Readers after a load.** After a restore, the snapshot's `RiverFlow`, `Flooded`, `OpenWater`, `PassabilityAt`, `SoilMoisture`, `SurfaceWetness`, `GlacierEligible` and basin levels equal the values the uninterrupted run holds at the same point. DraoiHexWorldWeather's `IHydrologyInputsProvider` copy equals too.
 17. The biome array comes from the save. A cell DraoiHexWorldEcologySuccession changed from Grassland to Wetland loads as Wetland, and the next step uses Wetland's capacities, even though World Generation's `Cell::biome` says Grassland.
-18. **Mixed cases.** A save with DraoiHexWorldHydrology absent loads DraoiHexWorldHydrology fresh. With a fake restored DraoiHexWorldWeather it takes Feature 3's seed-only path and is Degraded. A save with DraoiHexWorldHydrology present and DraoiHexWorldWeather absent restores DraoiHexWorldHydrology, and `BeginSpinUp` returns null for that revision.
+18. **Mixed cases.** A save with DraoiHexWorldHydrology absent loads DraoiHexWorldHydrology fresh. With a fake restored DraoiHexWorldWeather it takes Feature 3's seed-only path, health OK with one Info (not Degraded; follow-up decisions 2026-12-13). A save with DraoiHexWorldHydrology present and DraoiHexWorldWeather absent restores DraoiHexWorldHydrology, and `BeginSpinUp` returns null for that revision.
 19. A restore while a coupled ticket from DraoiHexWorldWeather's job is outstanding: the later `CompleteSpinUp` for the old ticket is ignored and the restored state is untouched.
 
 ### Pending result
@@ -355,6 +355,15 @@ ACs **1, 2, 3, 4 and 28 are withdrawn** and replaced by ACs 29 to 34. ACs 10, 12
 - **AC 12:** `params_hash` equal: no warning. Unequal: exactly one Warning and Degraded (`kParamsMismatch`), the run continues under the current parameters, a following reload or pack apply clears Degraded, stored water is not rescaled. The hash value is `ParameterFile::Hash()` (D1).
 - **AC 23:** a bad biome is a palette index past the palette length. A missing `step_day` on a `valid: true` blob fails `ValidatePending`.
 
+**Follow-up decisions (2026-12-13, user)**
+
+- **Pending biomes (accepted, as Weather).** A biome change pending in the cached biome array at a mid-step save is **not saved**. On reload Hydrology re-reads biomes from the world, so the change can apply one step earlier than in an uninterrupted run. This edge case is accepted. It does not affect the system row-7 bit-identical save-mid-step check while DraoiHexWorldEcologySuccession is unbuilt (no biome changes occur). Open question 4 is removed.
+- **AC 18 wording.** The seed-only path (Weather present, no `fixed_input`) is health OK with one Info, per hydrology-module.md AC 18 (follow-up decisions). The mixed-case test asserts OK, not Degraded.
+- **Init-only keys.** A saved `params_hash` covers init-only values like any other; a pack or reload that changed an init-only value (stored, applying at the next `Initialise`, hydrology-module.md AC 68) therefore changes the hash and takes the AC 12 mismatch path on the next load. No new behaviour here.
+
+New AC:
+35. **Pending biome edge case.** Save with a biome change pending in the cached biome array (queued, not yet applied) at a mid-step save; reload. The pending change is not in the blob; after the reload the change is in effect from the reload (re-read from the world), possibly one step earlier than the uninterrupted run. The committed fields and pending working set otherwise restore as AC 20.
+
 ### Start conditions (D4)
 
 - **Pure codec and field-list tasks** (sidecar, `FieldDecl[]`, encode/decode, `Validate`, pending field codec; ACs 29 to 33) start after **Feature 2** (`WaterTotals`, working set) is Done. The Draoi simulation surface (D10) also needs Feature 2.
@@ -364,7 +373,7 @@ ACs **1, 2, 3, 4 and 28 are withdrawn** and replaced by ACs 29 to 34. ACs 10, 12
 ### Open design questions (amended)
 
 1. to 3.: unchanged. Question 3 (discard versus refuse) stays decided as discard.
-4. **Pending biomes.** Dropped as in Weather (see above). Revisit only if Feature 3 gives the stage a working biome array that `BiomeTransitionComplete` writes during `Capture`.
+4. ~~**Pending biomes.**~~ **Resolved 2026-12-13 (user):** accepted as in Weather, see the follow-up decisions and AC 35.
 
 ## Status
 

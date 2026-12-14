@@ -87,6 +87,6 @@ AC 1: Tasks 4, 5, 9. AC 2: 4, 5. AC 3: 6, 7. AC 4: 8. AC 5, 6: 12. AC 7: 13. AC 
 ## Open items
 
 1. **Flood travel time** (spec Open Question 1): Task 16 records `k`; user signs off thresholds in Task 21.
-2. **Preset path helper.** `WorldSimNames.h` `PresetPath("hydro", id)` builds `Global/Hydro/Presets/<id>.hydro_preset.json`, but this feature's decided folder is `Global/Hydrology/Presets/`. Task 9 must settle the path (fix the helper or hand-build the path); ask before changing `WorldSimNames.h`, it is Feature 3's.
+2. ~~**Preset path helper.**~~ **Resolved 2026-12-13:** hydrology-module.plan.md Task 1 gives `PresetPath` a per-system folder, so `PresetPath("hydro", id)` builds `Global/Hydrology/Presets/<id>.hydro_preset.json`. Task 9 uses the helper and needs that task Done.
 3. **`--all` with `--filter`.** `launch.py` documents `--all` as "include SLOW_* suites"; Task 0 confirms it combines with `--layer` and `--filter`.
 4. **Spec/GDD fold-back** of any changed default is a new GDD item (Tuning log).
