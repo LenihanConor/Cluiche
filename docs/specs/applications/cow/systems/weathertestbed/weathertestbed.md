@@ -93,7 +93,7 @@ With no ecology, DraoiHexWorldWeather falls back to `TableBiomeSeasonalBaseline`
   | `coast_range` | ocean coast, coastal lowlands, a range across the prevailing wind, lowlands in its lee | Tests 1–5, 8, 9; showcase |
   | `dry_interior` | inland cells ≥ 8 hex steps from any water | Tests 6, 7; `p_drought` |
 
-- **Shape prechecks belong to the test-world tool, not the stage.** The predicates (`Draoi/HexWorld/DraoiHexWorldSimRunner/Bake/Prechecks`) run through `cow.world.testworld.bake` (HexWorldTestWorlds, `bake-test-worlds.md`). They are explicit and reviewed. Nothing checks the world shape at load time. **Open:** both worlds currently fail their prechecks (`coast_range`: ridge across the wind 4/6, lowlands downstream 10/20; `dry_interior`: interior far from water 0/30 on Small). The decision is parked at Bake Test Worlds row 6.
+- **Shape prechecks belong to the test-world tool, not the stage.** The predicates (`Draoi/HexWorld/DraoiHexWorldSimRunner/Bake/Prechecks`) run through `cow.world.testworld.bake` (HexWorldTestWorlds, `bake-test-worlds.md`). They are explicit and reviewed. Nothing checks the world shape at load time. **Open:** both worlds currently fail their prechecks (`coast_range`: ridge across the wind 4/6, lowlands downstream 10/20; `dry_interior`: interior far from water 0/30 on Small). Fix decided 2026-12-14 (user): `dry_interior` far-from-water distance 8 → 6 steps (matching the drought preset), and a `highlands` seed sweep for `coast_range` with the thresholds kept. It is built in Bake Test Worlds row 6.
 - **The world is chosen at launch.** Use the `.diastage` preset (`coast-range` is the default, or `dry-interior`) or set `world_bundle` in config. The editor's "Open in testbed with this bundle" uses the same config value.
 - **Launch-out:** at stage start the module reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`). If the hint can't be loaded, it falls back to the configured bundle.
 - **Sizes:** each size is a separate bundle. Verdicts run at Small (66 × 42).
@@ -258,12 +258,12 @@ All folded back and re-locked (CHANGE-043, CHANGE-048). Open fold-back items are
 **Status:** `Done` (2026-12-13). Plan: [weathertestbed.plan.md](weathertestbed.plan.md). Roadmap: [visual-weathertestbed.plan.md](visual-weathertestbed.plan.md).
 
 **Known findings (owned elsewhere, not WeatherTestbed work):**
-- Both test worlds fail their shape prechecks. This is HexWorldTestWorlds / Bake Test Worlds row 6, a user decision: re-pick seeds, relax thresholds, or change the wind-latitude choice.
+- Both test worlds fail their shape prechecks; the fix was decided 2026-12-14 (user): `dry_interior` far-from-water distance 8 → 6 steps (the drought preset's own definition), and a `highlands` seed sweep for `coast_range` with the thresholds kept. It is built in Bake Test Worlds row 6, then baked for your review.
 - `t3.wind_converges` is a known fail: 2 of 6 neighbours point at the centre, because the prevailing wind (0.6) outweighs the pressure pull (0.4). This needs a DraoiHexWorldWeather design decision (A4 §3).
 - `t3.travel_5_cells` warns: the storm travels 1 cell in its 2-week life and needs 2.
 - `t1.coast_moisture` and `t1.ocean_moisture`: resolved 2026-12-14 by recalibrating the bars (see weather-checks.md); GDD fold-back owed to the GDD session.
 - `baseline.json` is empty: BACKLOG row "WeatherTestbed first baseline record" (absorbs PARK-031).
-- The verdict runs on stub worlds: BACKLOG row "WeatherTestbed verdict on the real worlds", after the precheck decision above.
+- The verdict runs on stub worlds: BACKLOG row "WeatherTestbed verdict on the real worlds", after the precheck fix above is baked.
 - No `scenario=<id>` launch parameter exists yet: BACKLOG row "`scenario=<id>` launch parameter".
 - Dropped 2026-12-14 (not worth a row): edge-case coverage in the verdict report, headless performance runs, a timestamped report archive, and the STL in the CoW-Shared scenario headers (PD-004).
 - The GDD fold-back for CHANGE-058 (storm rain) is open with the GDD session.

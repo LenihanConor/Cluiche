@@ -1,246 +1,220 @@
 # Feature Spec: HydrologyTestbed Stage & World
 
-**Parent:** @docs/specs/applications/cow/systems/hydrologytestbed/hydrologytestbed.md (Feature 1)
-**Status:** Approved (2026-11-24)
-**Design source:** `DesignDocs/COW/Output Docs/GDD/10_PrototypeStrategy/S2.6_RiversFloods.md` §2, AD-01, AD-02, AD-09
-**Depends on:** DraoiHexWorldHydrology Features 1–3 and 5 (`HydrologyModule`, the debug domain with its layers, overlay and `cow.hydro.*`, `ScriptedWaterInput` and `cow.hydro.preset` from Feature 6); World Generation Features 1 and 8, with amendment 8 (basin data) for real worlds; World Step Features 1–3 (order, Sync/Deferred switch); WeatherTestbed Feature 1's `weather_testbed_worlds.json` (curated worlds) and WeatherTestbed Feature 4's scenario host (Feature 4 of this system plugs in); this system's Feature 2 (prechecks, series, checks). Built: DiaCellLayers, DiaCellHistory, GameSpeedController, CoWTestbedHost, F-2. **Soft:** CoW-Shared `HistoryDriverModule` (FullWorldTestbed Feature 1; step-back is gated on it), DraoiHexWorldAssetBundle's session hint. **Coupled mode** additionally needs DraoiHexWorldWeather Features 1–3 and 8 (see Coupled tasks).
-**Consumed by:** Features 2–5 (they attach to this stage), FullWorldTestbed's launch-outs.
+**Parent:** @docs/specs/applications/cow/systems/hydrologytestbed/hydrologytestbed.md (Feature 1)  
+**Status:** Approved (2026-12-14, user; rewritten the same day)  
+**Design source:** `S2.6_RiversFloods.md` §2, AD-01, AD-02, AD-09  
+**Pattern source:** @docs/specs/applications/cow/systems/weathertestbed/stage-and-world.md  
+**Depends on:**
+- DraoiHexWorldHydrology Feature 3 (`HydrologyModule`, stage `hydro`), Feature 5 (`HydrologyFieldOffer`, `hydrology_view.json`, the three overlays, the card, `cow.hydro.*`) and Feature 6 (presets).
+- World Step, DraoiHexWorldView, DraoiHexWorldAssetBundle, CoWTestbedHost shared sections, the CoW-Shared scenario host, GameSpeedController (`cow.gamespeed.step`) and the WeatherTestbed code the host is extracted from (all built).
 
-**Amended 2026-12-04 (tool tiers, PD-015):** The stage loads a baked bundle by id; the curated preset + seed + size table, per-load prechecks, size picker and verdict-eligible flag are dropped; the card mockup must be redone before approval is relied on. Live-only cards (amended 2026-12-04, PD-015 live-only cards): the world picker, mode switch, scenario section and history move out of the card (see the amendment's item 5). Audit (amended 2026-12-04, audit): HydrologyTestbed hosts the DraoiHexWorldHydrology card plus the shared sections; its own world, time, health, layer picker and cell inspector blocks are removed in favour of `world`, `clock`, `health`, `viewer`. The DraoiHexWorldHydrology card keeps water input presets, forced wet/dry year, parameters, readouts (water by store, balance error as a plain number, DraoiHexWorldEcologySuccession counters) and flow/basin/flood overlays; the climate-cycle pin (`cow.hydrologytestbed.cycle`) is DEFERRED (slow re-spin; editor runs); history hint row cut. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the CoWTestbedHost host and cards declare `uses`; see CoWTestbedHost multi-panel-layout-v2.html. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the CoWTestbedHost host v2), awaiting user sign-off.**
-**Mockup (PD-015):** [mockups/hydrologytestbed-card.html](mockups/hydrologytestbed-card.html) v3 replaces the precheck, verdict-eligible and check-line states described below. re-cut to live-only (pending). Awaiting user sign-off.  
+**Consumed by:** Features 3 (live-vs-runner test) and 4 (scenarios run in this stage), WeatherTestbed (moves onto the host), and later EcologyTestbed and FullWorldTestbed (the host).
+
+**Rewritten 2026-12-14.** This version replaces the 2026-11-24 design and its 2026-12-04 tool-tier amendment. Superseded designs are under Resolved Design Decisions; earlier text is in git history.
 
 ## Summary
 
-The HydrologyTestbed stage: a `.diastage` and `.diaapp` that run DraoiHexWorldHydrology on a shared baked world bundle (`coast_range`, `dry_interior`) with no ecology, succession or save module, the **Scripted** and **Coupled** modes, a bundle picker, time controls with a year-step, the four presets, forced wet and dry years, the climate-cycle scrubber, the DraoiHexWorldHydrology tools hosted (layers, inspector, step-back), the readouts as plain numbers (amended 2026-12-04, PD-015: no size picker, prechecks or live check lines), and the CoWTestbedHost menu entry. It contains no headless runner, no scenarios and no export: those are Features 3 to 5.
+This feature has three parts:
+
+1. **Extract `HexWorldTestbedHost`** from WeatherTestbed: the glue every world-sim testbed repeats. Move WeatherTestbed onto it, with its whole suite as the regression gate.
+2. **The HydrologyTestbed stage** on the host: a `.diastage` with world and mode presets, a `.diaapp`, the shared view showing hydrology layers, the DraoiHexWorldHydrology card, and a small card section.
+3. **The showcase E2E**: four comparative beats with an HTML report, `summary.json`, watch mode and captures.
 
 ## Goals
 
-1. Launch from CoWTestbedHost's debug menu into a stage that loads `weather_testbed_coast_range` at Small in Scripted mode and shows DraoiHexWorldHydrology's water within seconds, with no ecology, succession or save module.
-2. Each curated world carries the **prechecks** the tests need and says "invalid world" with the failing id and margin when World Generation has changed enough that a test no longer applies. (amended 2026-12-04, PD-015): prechecks run once at bake time (shared bake, HexWorldTestWorlds), not on load.
-3. Scripted and Coupled are panel state; switching reloads the world and clears history (GDD AD-02). (amended 2026-12-04, PD-015 live-only cards): mode is not panel state. Scripted and Coupled chosen at launch as a preset value (both modes run the same modules and differ only in World Step order, so PD-010 allows a preset; the Inspector or a scenario setup line can switch it with `cow.hydrologytestbed.mode`, which reloads the world). Goal 3 now reads: mode and bundle are launch preset values; `cow.hydrologytestbed.mode` can still switch it (reloads the world).
-4. One-week and **one-year** step controls make a flood or a drought observable.
-5. Every action on the HydrologyTestbed card is a registered command; the card posts the same commands.
-6. The stage honours DraoiHexWorldAssetBundle's session hint so FullWorldTestbed's "Open in HydrologyTestbed" continues with the same world (needs FullWorldTestbed Feature 4 to list HydrologyTestbed; confirmed here).
+1. Launch from the Stage Catalogue or the debug menu into `coast_range`, Scripted, with water visible on the shared view within seconds. There is no ecology, succession or save module.
+2. **Repeat, don't copy.** HydrologyTestbed's own module holds only mode handling and its card section. Everything WeatherTestbed and HydrologyTestbed share lives in the host.
+3. **WeatherTestbed is unchanged by the extraction.** Its unit tests, E2Es and showcase pass with the same results.
+4. Every stage action is a registered command, and the card posts the same commands.
+5. A showcase you can open later shows that the water behaves reasonably on a real world.
 
 ## Non-Goals
 
-- The headless runner, report and baseline recording (Feature 3), scenarios (Feature 4), history export (Feature 5), the checks themselves (Feature 2; this feature **calls** them for the live lines).
-- Generating worlds (World Generation), tuning DraoiHexWorldHydrology parameters, saving, water rendering (StrategicMapTestbed).
-- Presenting DraoiHexWorldEcologySuccession conversions (Lake, Wetland, DRY_RIVERBED): counters only.
+- Checks, runner, scenarios (Features 2 to 4). History and graphs (deferred to the Inspector).
+- A runtime mode switch, a size picker, world generation, prechecks at load, or a verdict.
+- The hydrology card's content (DraoiHexWorldHydrology Feature 5 owns the card and its mockup `hydrology-card-v1.html`).
 
 ## Design
 
-### Files and scaffolding
+### `HexWorldTestbedHost` (CoW, `Cluiche/CoW/Testbeds/Shared/`)
 
-Created with `/new-cow-stage`:
+The host is extracted from `Cluiche/CoW/Testbeds/WeatherTestbed/`. It's a **composed helper, not a base class**: each testbed's SimModule owns one `HexWorldTestbedHost` and forwards `DoStart`, `DoStop`, `OnTick` and its ready hooks to it.
+- **Why composition.** Each testbed declares its own `ModuleRef` dependencies (FullWorldTestbed has no card section; EcologyTestbed steps differently), and the existing seams (bundle loader, command sink, world step) stay injectable for tests.
+- **Shape.** A small set of pieces with one host that wires the common set. A testbed can use the host, or use the pieces directly if it needs less.
 
-```
-Cluiche/Assets/CoW/Stages/HydrologyTestbed/
-    hydrology_testbed_rivers_floods.diastage
-    misc/ApplicationFlow/hydrology_testbed_rivers_floods.diaapp
-    hydrology_testbed_worlds.json                     envelope "cow.hydrology_testbed_worlds", version 1
-Cluiche/CoW/Modules/HydrologyTestbedModule.h/.cpp     (HydrologyTestbed prefix, feature-local, AD-002)
-Cluiche/CoW/Modules/HydrologyTestbed/ScaledWaterInput.h/.cpp      (pure; forced years, see below)
-```
+The host holds:
 
-Registered in CoWTestbedHost's debug menu. `dia validate manifest` accepts the stage.
-
-### Module list (manifest order)
-
-```
-MessageBusHostModule, SimQueryHostModule, GameSpeedControllerModule, RandomStreamModule,
-WorldGenerationModule     (config: world from hydrology_testbed_worlds.json default; preset + seed + size)
-CellLayersModule, CellHistoryModule, HistoryDriverModule (soft)
-DeferredStepModule
-WorldStepModule           (order from the mode: Scripted ["hydro"]; Coupled ["weather","hydro"]; deferred false)
-WeatherModule             (Coupled only; blocked on DraoiHexWorldWeather)
-HydrologyModule           (config: parameters file, spinup_weeks, history block; fixed driver in Scripted mode)
-HydrologyTestbedModule
-```
-
-No `EcologyModule`, `SuccessionModule` or `SaveLoadModule`. DraoiHexWorldHydrology without DraoiHexWorldEcologySuccession reports no DraoiHexWorldEcologySuccession counters consumer; that is expected and not a Degraded cause. A mode switch **tears down and rebuilds** the order (and adds or drops `WeatherModule`), then reloads the world; this is a module-set change, so the stage supports it by declaring both orders in the manifest and enabling one (confirmed in the first plan task against World Step Feature 2: if it cannot, the mode switch becomes "restart the stage with the other config", flagged).
-
-### Worlds and prechecks
-
-`hydrology_testbed_worlds.json`:
-
-```json
-{ "format": "cow.hydrology_testbed_worlds", "version": 1,
-  "default": "weather_testbed_coast_range",
-  "worlds": [
-    { "id": "weather_testbed_coast_range",  "source": "weather_testbed_worlds.json",
-      "tests": { "1":["long_river"], "2":[], "3":["dry_and_lake_basin"], "4":["cold_high_cells"],
-                 "7":["river_crossing"], "8":["long_river"] } },
-    { "id": "weather_testbed_dry_interior", "source": "weather_testbed_worlds.json",
-      "tests": { "2":[], "3":["dry_and_lake_basin"], "6":["corridors_and_sites"] } } ] }
-```
-
-The world ids are **WeatherTestbed's** (no new worlds, user decision 2026-11-17); preset, seed and size come from `weather_testbed_worlds.json`, so there is one place to re-pick a seed. Prechecks are Feature 2's pure predicates (`HydrologyTestbedPrechecks`), run on `WorldGenerationComplete` over the `HydrologyTerrain` built by DraoiHexWorldHydrology's `BuildHydrologyTerrain` and cached with the world revision. A failed precheck makes only the **tests that need it** `InvalidWorld`; the stage still runs and shows the failing id, measured value and margin. A world with no basin table (version 1 import) fails `dry_and_lake_basin` and says "lakes-only world: Test 3 needs a world with a basin table". (amended 2026-12-04, PD-015): superseded. Worlds are WeatherTestbed's shared baked bundles `coast_range` and `dry_interior`; there is no `hydrology_testbed_worlds.json` and no preset/seed/size. Feature 2's predicates are called at bake time, not on `WorldGenerationComplete`.
-
-Verdict-eligible = `size == Small && curated`. Another size or a non-curated pick is "exploration: no verdict" and runs no prechecks. (amended 2026-12-04, PD-015): REMOVED. No verdict-eligible flag and no "exploration: no verdict" label; the stage never gives a verdict.
-
-### `HydrologyTestbedModule`
-
-```cpp
-class HydrologyTestbedModule : public Dia::ApplicationFlow::SimModule {
-public:
-    bool LoadWorld(Dia::Core::StringCRC world);          // curated id; sets World Generation inputs, waits for IsReady // (amended 2026-12-04, PD-015): a bundle id; loads the baked terrain
-    bool SetMode(HydrologyTestbedMode mode);                          // reloads the world, clears history and the series
-    HydrologyTestbedMode GetMode() const;
-    const HydrologyTestbedWorldStatus& GetWorldStatus() const;        // id, preset, seed, size, revision, prechecks, verdict-eligible // (amended 2026-12-04, PD-015): bundle id, terrain hash, revision; no prechecks or verdict-eligible
-    const DynamicArrayC<CheckResult>& GetLiveChecks() const;   // Feature 2's checks over the live series
-    // Features 3-5 attach their pieces here (runner, scenarios, export).
-};
-```
-
-- **World load** = set World Generation's preset, seed and size through World Generation's commands and wait for `IsReady(revision)` on both World Generation and `HydrologyModule` (SD-S1-010). The module never touches `GetCurrentWorld()` beyond reading terrain for the prechecks. (amended 2026-12-04, PD-015): superseded. World load = load the bundle by id and wait for `IsReady(revision)` on `HydrologyModule`; no World Generation generation and no prechecks.
-- **Series recording.** After each applied week (`HydrologyUpdated`), the module calls Feature 2's `SummariseWeek` into a live `HydrologyTestbedSeries` (unbounded to 5,200 weeks, about 3 MB at Small) and re-evaluates the checks whose requirements are now met. The series clears on world load, mode switch, preset load and parameter changes that restart the water. (amended 2026-12-04, PD-015): the series stays for the card's readouts and history; "re-evaluates the checks" is dropped (the GoogleTest evaluates them).
-- **Launch-out hint.** At `DoStart`, if DraoiHexWorldAssetBundle's reader exists (soft) and a hint is present, load that bundle's terrain instead of the default; absent or unreadable logs a Warning and uses the default. Until DraoiHexWorldAssetBundle exists this is a seam with a fake reader.
-
-### Modes
-
-- **Scripted** (default): `HydrologyModule` runs on `ScriptedWaterInput` through `SetFixedInput`; no DraoiHexWorldWeather, no RNG. A preset is loaded with `cow.hydro.preset name=<n>` (the scripted phases play) and the stage is **paused at week 0** after it applies, so the setup is readable.
-- **Coupled:** `WeatherModule` is in the order; `cow.hydro.preset name=<n> mode=coupled` applies the fills only and DraoiHexWorldWeather supplies the weather. The card shows "weather: DraoiHexWorldWeather live". **Blocked on DraoiHexWorldWeather Features 1–3 and 8.**
-
-### Time controls
-
-- GameSpeedController's Normal/Fast/Fastest and pause, nothing new.
-- **Step one week** = `cow.worldstep.step` (World Step Feature 2), then pause.
-- **Step one year** = `cow.hydrologytestbed.year_step`: runs 52 applied weeks at Fastest and pauses, stopping early on cancel, a world reload or an Error. Progress shows in the card. Behaviours here (lakes, glaciers, reachability) are multi-year, so this is the control that makes HydrologyTestbed usable.
-
-### Forced wet and dry years (understanding tools, never verdicts, CH-HydrologyTestbed-04)
-
-`cow.hydrologytestbed.forced_year wet|dry` runs 52 weeks:
-- **Scripted:** `ScaledWaterInput` wraps the current `ScriptedWaterInput` and scales its **rain** by 1.75 (wet, the middle of the preset's 1.5–2×) or 0.2 (dry); snow and glacier input are untouched. Feature-local and pure.
-- **Coupled:** posts DraoiHexWorldWeather's map-wide WETTER or DRIER influence; DraoiHexWorldWeather's per-field weekly caps apply, and the card says "bounded by DraoiHexWorldWeather caps".
-
-### Climate-cycle scrubber (Coupled only)
-
-`cow.hydrologytestbed.cycle` pins DraoiHexWorldWeather's `ice_age_40y` or `oscillation_4y` to a phase `u` in [0, 1) (or `run` to let it run), then re-runs from spin-up. Disabled in Scripted with the reason "Scripted mode has no DraoiHexWorldWeather". **Blocked on DraoiHexWorldWeather Feature 8.**
-
-### Tools hosted
-
-| Tool | Wiring |
+| Piece | From WeatherTestbed |
 |---|---|
-| Layer picker and legend | DiaCellLayers' picker over the 8 `hydro.*` layers plus DraoiHexWorldHydrology's `hydro.river_state`, `hydro.basins`, `hydro.flow_dir`; flow arrows on top (DraoiHexWorldHydrology's overlay) |
-| Click-to-inspect | CellField click selects a cell; DraoiHexWorldHydrology's detail rows (every `HydroCell` field, basin, counters, this week's per-pass deltas) |
-| Presets | The four DraoiHexWorldHydrology presets via `cow.hydro.preset` |
-| Step-back | `cells.history.view` and `cells.snapshot.restore`; disabled with "history driver not built" until `HistoryDriverModule` exists, and "no history yet" before the first sample. Needs only that a flood can be scrubbed from peak back to onset (Feature 5 proves it) |
-| Mode and size | `cow.hydrologytestbed.mode`, `cow.worldgen.set_size` (via `cow.hydrologytestbed.world`) (amended 2026-12-04, PD-015 live-only cards): not card tools; mode is a launch preset value and size is the bundle's |
+| Bundle load by id, `IBundleLoader` seam, real `HexWorldBundleLoaderAdapter`, bundle status (id, size, terrain hash, revision) | `WeatherTestbedModule`, `HexWorldBundleLoaderAdapter`, `IWeatherTestbedBundleLoader`, `WeatherTestbedBundleStatus` |
+| Session-hint launch-out, with fallback to the configured bundle | `WeatherTestbedModule` |
+| Step mode (Sync/Deferred), step one week, step N days, command sink | `WeatherTestbedModule`, `IWeatherTestbedCommandSink`, `IWeatherTestbedWorldStep`, `WorldStepModuleAdapter` |
+| `<prefix>.world`, `<prefix>.status`, `<prefix>.capture` (Debug), registered all-or-nothing | `WeatherTestbedCommandList` |
+| Named selectors from a stage `selectors.json`, resolved on bundle Ready | `WeatherTestbedSelectors` |
+| Scenario host (setup through `SimQueryHost::Execute`, walkthrough on the shared view) | `WeatherScenarioHost` |
+| View host: DraoiHexWorldView fed by one or more field offers, a view config and overlays | `WeatherViewHost` |
+| Card section skeleton (stage controls posting commands) and its model | `WeatherTestbedCardSection`, `WeatherTestbedCardModel` |
+| Observation: world-ready metric, step-ms readout against a budget, trace zones, health pass-through | `WeatherTestbedModule` |
 
-### The HydrologyTestbed panel card
+Each testbed supplies its command prefix, its field offers and view config, its stage config keys, extra card rows, and a hook for its own commands.
 
-An `IDebugDomain` card (`DIA_DEBUG`), accent from `DebugGroupAccents`, description ≤ 80 characters, showing: world id, preset, seed, size, revision and verdict-eligible or "exploration"; each precheck with value and margin (red when failed); mode and world step mode; week, year, season, speed; preset buttons and the Step week / Step year controls; Forced wet / dry; the cycle scrubber; **readouts**: water totals by store, the **balance-error gauge**, `cow.hydro.step_ms` for the size and the largest river-tree size, the five DraoiHexWorldEcologySuccession-facing counters with "would trigger" lines (104 / 52 / 26 / 260 weeks), and the live check lines (Feature 2) labelled **understanding, not verdict**; history status; the last session-hint source. It **posts commands only** and gets SimPU values through a published stats struct, not a cross-thread read. (amended 2026-12-04, PD-015): drop verdict-eligible/exploration, per-precheck value and margin and live check lines; show bundle id and terrain hash instead.
+Weather-only pieces stay in WeatherTestbed: the storm-marker overlay, the boundary switch, the weather checks and the run table. No Dia or Draoi file changes.
 
-**HTML mockup first (project rule):** `mockups/hydrologytestbed-card.html` extends WeatherTestbed's `weathertestbed-card.html` with every control above, a failing-precheck state, an exploration-world state, a history-unavailable state, a Coupled-blocked state (DraoiHexWorldWeather absent), and a flood mid-run. It is **plan Task 1**, signed off by the user before any card code (recorded in this spec once given, never re-asked). (amended 2026-12-04, PD-015): `mockups/hydrologytestbed-card.html` (and the weathertestbed card it extends) show failing-precheck and exploration states and must be redone to match before this spec's approval is relied on; the HTML is not edited here.
+### Files
 
-### Commands (6 names, registered all-or-nothing)
+```
+Cluiche/CoW/Testbeds/Shared/            HexWorldTestbedHost + the pieces above (moved, renamed)
+Cluiche/CoW/Testbeds/HydrologyTestbed/  HydrologyTestbedModule, HydrologyTestbedCardSection
+Cluiche/Assets/CoW/Stages/HydrologyTestbed/
+    hydrology_testbed.diastage
+    misc/ApplicationFlow/hydrology_testbed.diaapp
+    selectors.json, baseline.json, scenarios/
+```
 
-Sim-hosted through `SimQueryHostModule` with mandatory help, category `hydrologytestbed`:
+### Stage and presets
 
-| Name | Kind | Arguments |
-|---|---|---|
-| `cow.hydrologytestbed.world` | command | `{"action":"load","world":"<id>"}`, `{"action":"size","size":"Small\|Standard\|Large"}` (thin alias for `cow.worldgen.set_size`) |
-| `cow.hydrologytestbed.mode` | command | `{"mode":"scripted\|coupled"}`; Coupled refused with a reason when DraoiHexWorldWeather is absent |
-| `cow.hydrologytestbed.year_step` | command | `{"action":"start\|cancel"}` |
-| `cow.hydrologytestbed.forced_year` | command | `{"kind":"wet\|dry"}` |
-| `cow.hydrologytestbed.cycle` | command | `{"cycle":"ice_age_40y\|oscillation_4y","u":0.0..1.0}` or `{"action":"run"}`; Coupled only |
-| `cow.hydrologytestbed.status` | query | world, prechecks with values, verdict-eligible, mode, week/year/season, history availability, hint source, live checks | (amended 2026-12-04, PD-015): drop prechecks, verdict-eligible and live checks from the payload; add bundle id and terrain hash.
+`.diaapp` module order: `MessageBusHostModule, SimQueryHostModule, GameSpeedControllerModule, HexWorldAssetBundleModule, WorldGenerationModule, CellLayersModule, CellHistoryModule, DeferredStepModule, WorldStepModule, WeatherModule, HydrologyModule, DomainStateRelayModule, VisualDebuggerModule, Camera2DModule, InputStreamModule, HydrologyTestbedModule`. This follows `weather_testbed.diaapp` plus `HydrologyModule`. There's no `EcologyModule`, `SuccessionModule` or `SaveLoadModule`.
 
-Features 3 and 4 add `cow.hydrologytestbed.run`, `cow.hydrologytestbed.report`, `cow.hydrologytestbed.baseline`, `cow.hydrologytestbed.livesmoke` and reuse `cow.scenario.*`. The budget is the per-PU sim-hosted cap, **192 in code** (`SimQueryHost::kMaxHandlers`). Registration follows Feature 3's `HydrologyTestbedCommandRegistrar` so a forced failure of any name leaves none behind.
+`.diastage` presets:
+
+| Preset | `world_bundle` | `mode` | World Step order | Hydrology input |
+|---|---|---|---|---|
+| `coast-range` (default) | `coast_range` | `scripted` | `["hydro"]` | fixed (preset-driven) |
+| `dry-interior` | `dry_interior` | `scripted` | `["hydro"]` | fixed |
+| `coast-range-coupled` | `coast_range` | `coupled` | `["weather","hydro"]` | weather |
+
+- **Scripted:** `HydrologyModule` runs on the fixed-input driver. `WeatherModule` is present but never stepped, and no weather health cause is raised for it.
+- **Default preset:** at bundle Ready the stage posts `cow.hydro.preset name=<default_preset>` (config, default `melt_pulse`) and pauses at the first week, so the setup is readable.
+- **Coupled:** DraoiHexWorldWeather supplies the input, and `cow.hydro.preset name=<n> mode=coupled` applies the fills only.
+- **Changing mode means relaunching** with the other preset. `status` reports the mode.
+
+### Live tools
+
+- **Shared view.**
+  - The view host gets `HydrologyFieldOffer` with `hydrology_view.json` (eight `hydro.*` fields) and the three hydrology overlays (`hydro.inundation`, `hydro.basin_fullness`, `hydro.flow_arrows`).
+  - In Coupled mode it also gets the weather offer with `weather_view.json`.
+  - The default layer is `hydro.river_flow` with flow arrows on and the terrain blended underneath, per `hydrology_view.json`.
+  - Detail rows (every `HydroCell` field, basin, counters) show in the viewer's selection block.
+  - Hotkeys come from the hydrology sidecar and never clash with Weather's (`m t p r c k`).
+- **Card.** DraoiHexWorldHydrology's `HydrologyDebugDomain` card is hosted unchanged: presets including the wet and dry years, parameters, readouts. The shared `world`, `clock`, `health` and `viewer` sections are CoWTestbedHost's.
+- **Card section** (from the host):
+  - Sync/Deferred, step one week, **step one year** (`cow.gamespeed.step days=364`, which pauses after), and a read-only mode row.
+  - A Coupled note, "weather: DraoiHexWorldWeather live".
+  - A soft warning, not a fail, when the hydrology step plus the weather step exceeds the World Step slack.
+
+### Commands
+
+These come from the host, with the prefix `cow.hydrologytestbed`:
+- `world`: `{"action":"load","bundle":"<id>"}`; with no action it returns the bundle status.
+- `status`: bundle, mode, step mode, day/week/year/season, `worldReadyMs`, `lastStepMs` against DraoiHexWorldHydrology's budget.
+- `capture` (Debug builds).
+
+Registration is all-or-nothing. HydrologyTestbed adds **no commands of its own**. The rest are DraoiHexWorldHydrology's `cow.hydro.*`, GameSpeed's and World Step's.
+
+### Showcase E2E
+
+`Cluiche/Tests/E2E/scenarios/cow/hydrologytestbed/test_hydrology_showcase.py` is standalone, with its own plan entry and not in the default suite. It runs on `coast_range` in Scripted mode, steps with `cow.gamespeed.step` only, and reads state with `cow.hydro.state` / `cow.hydro.basins` and layer exports.
+
+| Beat | Setup | Frames | Comparative checks |
+|---|---|---|---|
+| Melt pulse | `melt_pulse` | every 2 weeks | the week of the mouth flow peak > the head's; mouth peak < head peak; flooded cells rise above 0 and later return to 0 |
+| Wet then dry | `wet_then_dry` | yearly | the lake basin's level in the last wet year > at the end of the dry decade; flowing river cells at the end of the dry decade > 0 and < at the end of the wet years |
+| Flash flood | `flash_flood_fords` | weekly | flooded cells at the peak > the week before; the crossing is never `Deep`; flooded cells = 0 in the last week |
+| Ice age | `ice_age` | yearly | glacier mass at the end of the cold > at onset; it falls each thaw year; mouth flow in the first warm year > in the last cold year |
+
+Rules (as WeatherTestbed, plus a time target):
+- **Seconds, not minutes.** The beats' stepping and exports together take a few seconds, not counting launch. Exports happen only at frames, and long beats step a year at a time.
+- Every check compares two numbers from the same run, with no tuned absolute thresholds. A failing check names itself and prints both values.
+- Every field stays finite and in range in every frame.
+- Outputs are `Cluiche/out/CoW/hydrology_showcase/index.html` (self-contained: per-beat hex maps, flow arrows, small series, check results beside their pictures, captures beside the matching data map) and `summary.json`, which is written even when a check fails.
+- Captures come from `cow.hydrologytestbed.capture`, and a capture that fails to write fails the scenario.
+- **Watch mode** (`SHOWCASE_WATCH=1`) switches each beat to its layer through `cells.layer.base_by_id` (`hydro.river_flow`, `hydro.surface_water`, `hydro.passability`, `hydro.glacier`) and holds each step.
+
+The report generator is WeatherTestbed's `showcase_report.py`, made generic over beats and layers. It moves to a shared E2E helper, and WeatherTestbed's showcase must still produce its report.
 
 ### Instrumentation
 
-Logs on channel `HydrologyTestbed`: Info on stage start, world load request and completion with revision and duration, precheck results, mode switch, year-step start and end, forced year, hint used; Warning on a failed precheck, an unreadable hint, a refused mode switch or cycle, Coupled refused; Error on a failed command registration. `DIA_TRACE_ZONE` around world load, prechecks and the per-week series summary. `DIA_PROFILE_SCOPE` around `SummariseWeek` and live evaluation (per-week work). Health (`IHealthReporter`): Degraded on a failed precheck; Failing never from this module. Metrics: `hydrologytestbed.world_ready_ms`, `hydrologytestbed.check_eval_ms` (per-week live evaluation) with `MetricInfo`.
+Most of it comes from the host:
+- Logs on channel `HydrologyTestbed`.
+- `hydrologytestbed.world_ready_ms`.
+- Step ms against the budget.
+- Trace zones on bundle load and stage start.
+- A health pass-through of DraoiHexWorldHydrology's reporter.
 
-## Public API
-
-New: the files above; `HydrologyTestbedWorldStatus`, `HydrologyTestbedMode`; `hydrology_testbed_worlds.json`; `mockups/hydrologytestbed-card.html`; tests under `Tests/GoogleTests/CoW/HydrologyTestbed/`. Edited: CoWTestbedHost's menu data, `CoW.vcxproj(.filters)` via `dia docs vcxproj-add`. No Dia or Draoi files are added or edited.
+The module adds an Info log of the mode at start and a Warning when a scenario is refused for a mode mismatch (Feature 4).
 
 ## Acceptance Criteria
 
-### Stage and manifest
-1. `dia validate manifest` accepts the stage; the manifest lists the modules in the order above and contains no `EcologyModule`, `SuccessionModule` or `SaveLoadModule`.
-2. The stage appears in CoWTestbedHost's debug menu and enters without error; exiting and re-entering gives a clean second visit (no leaked registrations, jobs or names).
-3. In Scripted mode, health after start has no Failing cause, and the card states the input source ("scripted preset driver").
+### Host extraction
+1. `HexWorldTestbedHost` holds the pieces in the table, and WeatherTestbed's module keeps only weather-only code.
+2. **Regression gate:** after the move, WeatherTestbed's `--layer cow` WeatherTestbed and Scenario tests, its E2E suite (smoke, view, params, scenarios) and its showcase all pass with the same counts and the same check results as before the move.
+3. The host has no weather or hydrology names. A test builds a third, fake testbed on it with a fake offer and passes the stage, command and selector tests.
 
-### Worlds and prechecks
-4. The default world loads and DraoiHexWorldHydrology is `IsReady` for its revision with no manual step; the weekly series starts at week 0.
-5. A failed precheck marks only the tests that need it `InvalidWorld`, shows the id, value and margin, sets Degraded and still runs. (amended 2026-12-04, PD-015): REMOVED (bake-time).
-6. A version-1 (lakes-only) world fails `dry_and_lake_basin` with the stated message and does not stop the stage.
-7. `cow.hydrologytestbed.world load` of each curated id regenerates, re-initialises DraoiHexWorldHydrology, re-runs the prechecks and updates the card; an unknown id returns an error listing valid ids and changes nothing. (amended 2026-12-04, PD-015): reads "of each bundle id loads the baked terrain, re-initialises DraoiHexWorldHydrology and updates the card"; no regeneration or prechecks.
-8. Changing size to Standard or Large marks the world "exploration: no verdict" and re-runs prechecks; changing back to Small restores verdict-eligible. A non-curated pick runs no prechecks and is "exploration". (amended 2026-12-04, PD-015): REMOVED (no size picker, no verdict-eligible flag).
+### Stage and presets
+4. `dia validate manifest` accepts the stage. The manifest lists the modules above and contains no ecology, succession or save module.
+5. Each preset launches: `coast-range` and `dry-interior` run order `["hydro"]` on fixed input, and `coast-range-coupled` runs `["weather","hydro"]` with hydrology reading DraoiHexWorldWeather. `status` reports the mode.
+6. At bundle Ready in Scripted mode the default preset applies and the stage pauses at the first week. In Scripted mode health has no Failing cause, and no weather cause.
+7. A valid session hint loads that bundle, and an unloadable one falls back to the configured bundle (host tests).
+8. Exiting and re-entering gives a clean second visit, with no leaked commands, offers or overlays.
 
-### Modes and time
-9. The stage starts Scripted and paused at week 0 after a preset applies; `cow.hydrologytestbed.mode` to Coupled is refused with a reason while DraoiHexWorldWeather is absent and changes nothing.
-10. `cow.worldstep.step` advances exactly one week and pauses; refused with a reason before the world is ready.
-11. `cow.hydrologytestbed.year_step` runs exactly 52 applied weeks and pauses; `cancel` stops it within one week; a world reload cancels it.
-12. Switching mode reloads the world, clears the series and history, and the order reads `["hydro"]` or `["weather","hydro"]` as stated.
-13. `ScaledWaterInput` scales only rain: with scale 1.0 it equals the wrapped driver bit for bit; with 0.2 rain is 0.2× and snow, glacier input and every other field are unchanged. A forced year lasts 52 weeks.
-14. (Coupled, blocked on DraoiHexWorldWeather) forced years post the DraoiHexWorldWeather influence and the card states "bounded by DraoiHexWorldWeather caps"; `cow.hydrologytestbed.cycle` pins to `u` and re-runs from spin-up, and is refused in Scripted with the reason.
+### Live tools
+9. The shared view lists exactly the fields in `hydrology_view.json` (plus the weather ones in Coupled), with no hotkey clash logged. The default layer is `hydro.river_flow` with flow arrows on.
+10. Step one week advances exactly one week. Step one year advances exactly 52 weeks and pauses. Both are refused with a reason before the world is ready.
+11. Sync and Deferred commit identical hydrology fields over 52 weeks in Scripted mode.
+12. Every card-section control maps to a registered command, and the section reads only the published stats struct.
 
-### Tools
-15. A click selects a cell and shows DraoiHexWorldHydrology's detail rows; clicking off the map clears it.
-16. The layer picker lists the eight `hydro.*` layers and DraoiHexWorldHydrology's three debug layers with their hotkeys; no hotkey clash is logged.
-17. With `HistoryDriverModule` present, step-back scrubs the retained weeks and restores; without it the control is disabled with the reason.
-
-### Live checks and readouts
-18. The live check lines show `Pass`/`Fail`/`Pending`/`CoupledOnly` per Feature 2's states, are labelled "understanding, not verdict", and a check whose weeks have not run shows `Pending` with the reason. (amended 2026-12-04, PD-015): REMOVED. The card shows no check lines.
-19. The balance gauge, store totals, step_ms for the size, largest river-tree size and the five counters (with "would trigger" lines) come from the published stats struct and equal `cow.hydro.state` for the same week.
-
-### Launch-out
-20. A valid session hint loads that bundle's world; an absent hint uses the default; an unreadable one logs a Warning and uses the default (fake reader until DraoiHexWorldAssetBundle exists).
-
-### Commands and card
-21. All names register with non-empty help; a forced failure of any leaves **no** names behind.
-22. Every card control corresponds to a command (a test walks the control list against the registered commands); the card holds no direct calls into the module.
-23. The card's description is ≤ 80 characters; its values come from a stats struct (no cross-thread reads).
+### Showcase
+13. The showcase runs the four beats on `coast_range` by command stepping only, and every comparative check passes. A failing check names itself and prints both values.
+14. The report is one HTML file with no external references, is rewritten on each run, and `summary.json` holds every beat's values and check results.
+15. Each beat's key frames include an in-game capture beside the matching data map. A capture that fails to write fails the scenario.
+16. WeatherTestbed's showcase still produces its report with the shared generator.
 
 ### Smoke
-24. A DiaAutomation smoke scenario enters the stage, waits for ready, loads `melt_pulse`, steps 4 weeks, year-steps once, switches to a size and back, and exits with no Error logs. (amended 2026-12-04, PD-015): keep as a plain stage smoke (no verdict readout); "switches to a size and back" is dropped.
-25. Scripted weekly step CPU at Small is reported against DraoiHexWorldHydrology's budget (reported, not gated in Debug).
-
-## Files Touched
-
-As Public API. Also on approval: the system spec's Features table (this row's spec link). No Dia or Draoi files.
+17. An E2E smoke launches `coast-range`, waits for Ready, steps 4 weeks and one year, switches Sync to Deferred and back, and exits with no Error logs.
 
 ## Binding Decisions
 
 | ID | Decision | How this feature complies |
 |----|----------|---------------------------|
-| AD-002 | Four-tier dependency model | Stage, module, forced-year driver are feature-local (HydrologyTestbed prefix); only the scenario host and `CheckRegistry` are shared |
-| AD-005 | One stage per testbed | One stage; modes and presets are panel state |
-| AD-001 | Ask permission before Dia edits | None; all used Dia APIs are built |
-| SD-S1-010 | World source hand-off | The module sets World Generation's inputs and waits on `IsReady`; never generates itself |
-| SD-S1-006 | Small map only for verdicts | Verdict-eligible flag, exploration label | (amended 2026-12-04, PD-015): no verdict-eligible flag; the Small-only rule lives in the GoogleTest and the bundle size.
-| PU boundaries are streams | No cross-PU mutex reads | The card reads a published stats struct |
-| Editor-actions rule | Every tool action is a command | Criterion 22 |
-| HTML mockup rule | Mockup before any UI | Plan Task 1, user sign-off |
+| AD-002 | Four-tier dependency model | The host is CoW (`Testbeds/Shared/`), extracted now because HydrologyTestbed is the second consumer |
+| AD-005 | One stage per testbed | One stage; world and mode are presets |
+| PD-012 | Wiring stays in the application | Host, module and card section are CoW |
+| PD-015 | Testbeds load and run, never judge | No verdict, check lines or run controls |
+| PU boundaries are streams | No cross-PU mutex reads | Card section reads a published stats struct |
+| Editor-actions rule | Every action is a command | AC 12 |
 
 ## Test Plan
 
-Pure parts first (`ScaledWaterInput`, world table loader, status model), then the module against fakes (fake World Generation world source, fake hydrology module, fake session-hint reader, fake World Step), then one DiaAutomation smoke on the real stage. TDD order: world table loader, `ScaledWaterInput`, module world loading, mode switch, year-step, live checks wiring, tools wiring, commands. Scoped `--filter` while iterating, one full `--shards >= 2` run at the end. No mutation checks. Gap audit and edge pass is the last plan task. **Observation scan** at verify. The stage is verified for water content by Feature 3's report (cell data over pixels), not screenshots; one screenshot per feature remains a taste check.
+1. **Extraction first**, behaviour-preserving. Move code, run WeatherTestbed's suites before and after, and compare counts and check results.
+2. **Then the fake third testbed** on the host.
+3. **Then HydrologyTestbed's module** against fakes (bundle loader, world step, offers).
+4. **Then the E2E smoke and view on the real stage.**
+5. **Then the showcase.**
+
+Iterate with scoped filters, with one full run at the end. The gap audit and the observation scan are the last plan tasks. **Sign-off gates** (held to the end, then one review):
+- you play the stage in both modes;
+- you watch the showcase in watch mode and review `index.html`.
+
+The host is a code move, so it needs no mockup. The card section's only new control is "Step year" on the WeatherTestbed v5 section layout (signed off 2026-12-05), so no new mockup is needed.
 
 ## Open Design Questions
 
-1. **Can World Step switch its order at runtime?** The mode switch changes the order and adds or drops `WeatherModule`. World Step Feature 2 may only support a launch-time order. If so, the switch becomes a stage restart with the other config (one extra step for the user), or a CoW-Shared World Step amendment. Decide when the first plan task has checked.
-2. **`ScaledWaterInput` scales rain only.** A "dry year" with full snowmelt still feeds rivers, which may make `forced dry` look mild. If the first use shows that, scale snow melt too, or let the user pick; the verdict never depends on it (CH-HydrologyTestbed-04).
-3. **Year-step cost.** 52 weeks at Fastest depends on GameSpeedController's cap (WeatherTestbed saw about 12 s per 52 weeks). If that is too slow for a 20-year ice age by hand, a "skip" that runs the sim headlessly on the worker and swaps the result in would be a separate feature, not assumed here.
+None open. The host shape (composition) and the showcase length (seconds) were settled 2026-12-14; see Resolved Design Decisions 6 and 7.
+
+## Resolved Design Decisions
+
+1. **Extract a shared testbed host** (user, 2026-12-14). *Replaced:* a stand-alone `HydrologyTestbedModule` that would repeat about 1,700 lines of WeatherTestbed glue. *Why:* HydrologyTestbed is the second consumer, and EcologyTestbed and FullWorldTestbed follow.
+2. **Mode is a launch preset; relaunch to switch** (2026-12-14). *Replaced:* a panel switch (2026-11-24), then `cow.hydrologytestbed.mode` reloading the world (2026-12-04). *Why:* the modes differ only in order and input, and World Step has no runtime order switch.
+3. **No HydrologyTestbed commands of its own** (2026-12-14). *Replaced:* `cow.hydrologytestbed.{mode, year_step, forced_year, cycle}`.
+   - Year-step is `cow.gamespeed.step days=364`.
+   - Forced years are presets on the hydrology card (DraoiHexWorldHydrology readiness amendment, 2026-12-13).
+   - The cycle pin is deferred.
+4. **Shared view and the hydrology card** (2026-12-09 / 2026-12-13). *Replaced:* a DiaCellLayers picker, a CellField click inspector and a HydrologyTestbed card with world, time, prechecks, check lines and history. The old `mockups/hydrologytestbed-card.html` is retired.
+5. **Bundles, not generation** (PD-015, 2026-12-04; recipe bundles since 2026-12-10). *Replaced:* `hydrology_testbed_worlds.json`, prechecks on world load, the size picker and the verdict-eligible flag.
+5a. **A showcase E2E** (2026-12-14, as WeatherTestbed 2026-12-08). It's the human-facing proof, and the GoogleTests stay the verdict.
+6. **A composed host, not a base class** (2026-12-14). *Rejected:* a `SimModule` base class, because it forces one lifecycle and one dependency list on every testbed.
+7. **The showcase runs in seconds** (user, 2026-12-14). The long beats (`wet_then_dry`, about 570 weeks; `ice_age`, about 1,300 weeks) are stepped in big `cow.gamespeed.step` jumps and exported only at yearly frames. Launching the game adds its own fixed time on top.
 
 ## Status
 
-**Status:** `Approved` (2026-11-24). No plan. **Plan Task 1 is the HTML mockup.**
-
-## Tool-tier amendment (2026-12-04, PD-015)
-
-Each item supersedes contradicting text above (system spec amendment has the reasoning).
-
-1. `LoadWorld(StringCRC)` now takes a baked bundle id. `cow.hydrologytestbed.world load <bundleId>` and the picker list the shared bundles under `Cluiche/Assets/CoW/Global/Worlds/`.
-2. Goals 1 and 2, `hydrology_testbed_worlds.json`, Feature 2 precheck wiring, the size picker and the exploration label are dropped. Prechecks run once at bake time.
-3. Kept: Scripted/Coupled switch, time controls, year-step, forced wet/dry years, presets, readouts, history, step-back. Debug-menu actions are shared commands; `OnCommand` only for view-local toggles.
-4. **The card mockup must be redone** (no precheck, exploration or check-line states) before approval; the HTML is not edited here.
-5. (amended 2026-12-04, PD-015 live-only cards) The card is DraoiHexWorldHydrology's `HydrologyDebugDomain` and shows the running game only. The world picker, size control, Scripted/Coupled switch and step-back/history rows leave it; the card shows bundle id, size and hash read-only. `cow.hydrologytestbed.world` and `cow.hydrologytestbed.mode` stay as commands for the Inspector, scenario setup and launch handling but are not card controls. Scripted and Coupled chosen at launch as a preset value (both modes run the same modules and differ only in World Step order, so PD-010 allows a preset; the Inspector or a scenario setup line can switch it with `cow.hydrologytestbed.mode`, which reloads the world). Item 3's "Scripted/Coupled switch", "history, step-back" are superseded. Mode only changes the World Step order (same modules), so it is a launch preset value, not a separate `.diaapp`.
-
-### Open Design Questions (amendment)
-
-A. Size control and performance readouts. Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.

@@ -2,272 +2,294 @@
 
 **Parent:** @docs/specs/applications/cow/cow.md  
 **Testbed:** required  
-**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2.6_RiversFloods.md` (DesignDocs repo, Locked 2026-11-17 after a Tier 2 Challenge Pass; DECISION-135, CHANGE-050)  
-**System under test:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (DraoiHexWorldHydrology owns the tools and presets; this testbed hosts them). DraoiHexWorldWeather is the weather source in Coupled mode only.  
-**Sibling testbed (pattern source):** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md
+**Design source:** `Output Docs/GDD/10_PrototypeStrategy/S2.6_RiversFloods.md` (DesignDocs repo; locked 2026-11-17 after a Tier 2 Challenge Pass; DECISION-135, CHANGE-050)  
+**System under test:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (DraoiHexWorldHydrology owns the hydrology tools, presets and card; this testbed hosts them). DraoiHexWorldWeather is the weather source in Coupled mode only.  
+**Pattern source:** @docs/specs/applications/cow/systems/weathertestbed/weathertestbed.md. HydrologyTestbed repeats WeatherTestbed's shape. Every difference is listed under "How it differs from WeatherTestbed".  
+**Research:** @docs/research/tool_tiers_hexworld_worldsim/summary.md (tool tiers, PD-015)
 
 **Gameplay Domains:** debug
 
-**Amended 2026-12-04 (tool tiers, PD-015):** Testbeds load baked terrain-only bundles; the verdict is the `SLOW_HydrologyTestbedVerdict` GoogleTest over a shared runner, not an in-stage job, DiaAutomation or live check lines (see "Tool-tier amendment" at the end). Live-only cards (amended 2026-12-04, PD-015 live-only cards): the hydrology card is DraoiHexWorldHydrology's and works in any stage that runs DraoiHexWorldHydrology; the bundle, scenario and mode are chosen at launch; history, graphs and export are the Inspector's. Audit (amended 2026-12-04, audit): HydrologyTestbed hosts the DraoiHexWorldHydrology card plus the shared sections; its own world, time, health, layer picker and cell inspector blocks are removed in favour of `world`, `clock`, `health`, `viewer`. The DraoiHexWorldHydrology card keeps water input presets, forced wet/dry year, parameters, readouts (water by store, balance error as a plain number, DraoiHexWorldEcologySuccession counters) and flow/basin/flood overlays; the climate-cycle pin (`cow.hydrologytestbed.cycle`) is DEFERRED (slow re-spin; editor runs); history hint row cut. Shared sections (`world`, `clock`, `health`, `viewer`) are registered once by the CoWTestbedHost host and cards declare `uses`; see CoWTestbedHost multi-panel-layout-v2.html.
-**Mockup (audit 2026-12-04):** [mockups/hydrologytestbed-card.html](mockups/hydrologytestbed-card.html) is v5: the DraoiHexWorldHydrology card holds only water input, parameters and readouts; shared sections are drawn by the host ([multi-panel-layout-v2.html](../cowtestbedhost/mockups/multi-panel-layout-v2.html)). Awaiting user sign-off.  
+**Rewritten 2026-12-14** to WeatherTestbed's final shape (user decisions of the same day). This version replaces the 2026-11-24 design and its 2026-12-04 tool-tier amendments. Superseded designs are under Resolved Design Decisions; earlier text is in git history.
 
 ## Summary
 
-HydrologyTestbed is the testbed for CoW's **water layer**. It runs DraoiHexWorldHydrology on WeatherTestbed's two curated World Generation worlds, with no ecology, no succession and no dragons. It proves the six DraoiHexWorldHydrology success criteria before DraoiHexWorldEcology and DraoiHexWorldEcologySuccession read DraoiHexWorldHydrology water: floods travel, rivers shrink in drought but do not vanish, lakes breathe, the ice age shows then retreats, water balances, and nothing is cut off. (amended 2026-12-04, PD-015): the "two curated World Generation worlds" are the shared baked bundles `coast_range` and `dry_interior` (WeatherTestbed renamed them).
+HydrologyTestbed is the testbed for CoW's **water layer**. It loads a terrain-only world bundle and runs DraoiHexWorldHydrology on it, alone with scripted water (Scripted mode) or fed by DraoiHexWorldWeather (Coupled mode). There's no ecology, succession or dragons. Before DraoiHexWorldEcology and DraoiHexWorldEcologySuccession read DraoiHexWorldHydrology water, it proves the six success criteria: floods travel, rivers shrink in drought but don't vanish, lakes breathe, the ice age shows and then retreats, water balances, and nothing is cut off.
 
 ```
-Dragons / game   S-4+         later
-Ecology          EcologyTestbed          DraoiHexWorldEcology, then DraoiHexWorldEcologySuccession (reads DraoiHexWorldHydrology water)
-Water            HydrologyTestbed        ← this testbed (DraoiHexWorldHydrology)
-Weather          WeatherTestbed        DraoiHexWorldWeather
-Terrain          World Generation          live terrain editor
+Dragons / game   S-4+               later
+Ecology          EcologyTestbed     DraoiHexWorldEcology, DraoiHexWorldEcologySuccession (read hydrology water)
+Water            HydrologyTestbed ← this testbed (DraoiHexWorldHydrology)
+Weather          WeatherTestbed     DraoiHexWorldWeather
+Terrain          WorldGenTestbed    World Generation
 ```
 
-DraoiHexWorldHydrology's debug domain, the eleven layers, cell inspector, `cow.hydro.*` commands, the four presets, the `ScriptedWaterInput` driver and the R-* regression tests belong to DraoiHexWorldHydrology (Features 5 and 6). HydrologyTestbed adds the stage, the curated-world prechecks, ten verdict tests as numeric checks, the headless runner and report, the guided walkthrough, the baseline file and the history export.
+It has the same three outputs as WeatherTestbed:
 
-**Checks are the verdict; overlays explain** (same rule as WeatherTestbed). Each GDD test is a numeric predicate over DraoiHexWorldHydrology's committed state. The same predicate runs in a **headless runner** (the verdict, reported through DiaAutomation) and as a **live check line** in the stage. (amended 2026-12-04, PD-015): superseded. The predicates are evaluated by the `SLOW_HydrologyTestbedVerdict` GoogleTest over the shared world-sim runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md); there is no in-stage runner job, no DiaAutomation verdict and no live check line.
+| Output | What it is | Who reads it |
+|---|---|---|
+| **Verdict** | `SLOW_HydrologyTestbedVerdict` (Scripted) and `SLOW_HydrologyTestbedCoupled`: the GDD's ten tests as pure numeric checks over the shared world-sim runner | CI and the developer; a hard fail names the DraoiHexWorldHydrology TechSpec section to reopen |
+| **Showcase** | An E2E with four beats on a real world, comparative checks only, an HTML report and in-game captures | The user: "the water does something reasonable" |
+| **Live stage** | The shared HexWorld view with hydrology layers and overlays, the DraoiHexWorldHydrology card and guided scenarios | The developer: watching and poking the water |
 
-**Two modes, one stage** (GDD AD-02, AD-05 of the roster):
-- **Scripted:** DraoiHexWorldHydrology alone on a preset's `ScriptedWaterInput`. No DraoiHexWorldWeather, no RNG. Deterministic and fast. Every hard verdict check runs here, so an DraoiHexWorldWeather change cannot fail an DraoiHexWorldHydrology check.
-- **Coupled:** DraoiHexWorldWeather and DraoiHexWorldHydrology live in World Step order. A preset applies its fills only; DraoiHexWorldWeather supplies the weather. Hosts Test 8, the climate-cycle scrubber and the `SLOW_` coupled run.
+**Checks are the verdict; overlays explain.** The stage never judges anything (PD-015).
 
 ## Goals
 
-1. **Prove DraoiHexWorldHydrology in isolation.** Tests 1–10 run as numeric checks and produce a pass/fail report. A hard fail names the DraoiHexWorldHydrology TechSpec section to reopen.
-2. **Understand water.** Every hydrology layer can be seen on the map, inspected per cell, scrubbed back through DraoiHexWorldHydrology's recorded history and graphed over years, on a known world.
-3. **Fast, repeatable verdicts.** The Scripted headless runner finishes the plan without rendering, so it runs in automation on every DraoiHexWorldHydrology change. (amended 2026-12-04, PD-015): by the `SLOW_` GoogleTest.
-4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD does not state are recorded on the first run and frozen (±10%). A magnitude miss goes to the user, not straight to an DraoiHexWorldHydrology reopen (WeatherTestbed AD-06 lesson, CH-HydrologyTestbed-03).
-5. **Shared guided scenarios.** Walkthroughs use the CoW-Shared scenario format WeatherTestbed Feature 4 builds.
+1. **Prove DraoiHexWorldHydrology in isolation.** Tests 1–10 run as numeric checks in GoogleTests. The Scripted verdict never depends on DraoiHexWorldWeather. A hard fail names the TechSpec section to reopen.
+2. **Show it is reasonable.** A showcase run on `coast_range`, with comparative checks and pictures you can reopen later.
+3. **Understand water.** Every hydrology field and overlay can be seen on the shared view, read per cell, and poked live on a known world.
+4. **Honest thresholds.** Direction and ordering checks are hard. Magnitudes the GDD doesn't state are recorded on the first run and frozen (±10%). A magnitude miss is a warning for the user, not an automatic reopen (CH-HydrologyTestbed-03).
+5. **Cheap to repeat.** The testbed glue it shares with WeatherTestbed is extracted once into CoW's `HexWorldTestbedHost`. HydrologyTestbed and WeatherTestbed both use it, and EcologyTestbed and FullWorldTestbed can follow.
 
 ## Non-Goals
 
-- **No ecology and no succession.** DraoiHexWorldEcologySuccession-facing counters (`inundated_weeks`, `exposed_weeks`, `low_flow_weeks`, `glacier_weeks`, `glacier_free_weeks`) are checked as numbers only. The DRY_RIVERBED marker, Lake and Wetland conversion are EcologyTestbed's job (CH-HydrologyTestbed-02).
-- **No dragons and no event-subscriber checks.** DraoiHexWorldHydrology's events are shown through `cow.hydro.find`.
-- **No tuning of DraoiHexWorldHydrology defaults.** `set_param` exists for understanding. HydrologyTestbed records first-run values.
-- **No water rendering.** Debug-grade layers only; look is StrategicMapTestbed.
-- **No new presets** (user decision 2026-11-17). The four DraoiHexWorldHydrology presets cover it.
-- **Small map only for verdicts** (SD-S1-006). Standard and Large step time is report-only.
-- **Equation correctness.** DraoiHexWorldHydrology's GoogleTests own that on hand-built grids. HydrologyTestbed checks behaviour on real World Generation worlds.
-- **Designing an `s26_*` world.** If both curated worlds fail a precheck, the test reports "no valid world" and the user decides. (amended 2026-12-04, PD-015): if a bundle lacks a feature the tests need, that is found at bake time, not at run time.
+- **Equation correctness.** DraoiHexWorldHydrology's own GoogleTests (Features 2 and 6, including R-Reach on every Small preset) prove the pipeline on hand-built grids and generated worlds.
+- **Ecology and succession.** The succession-facing counters are checked as numbers only. Lake, Wetland and DRY_RIVERBED conversion are EcologyTestbed's (CH-HydrologyTestbed-02).
+- **Tuning defaults, authoring, saving.** Live sliders are ephemeral. Authoring worlds, presets and scenarios, and saving tuned values, belong to the Editor (HexWorldEditor).
+- **History, scrubbing, graphs and export.** They belong to the Inspector (HexWorldInspector F2), as for WeatherTestbed.
+- **New presets.** The four DraoiHexWorldHydrology presets cover it (GDD AD-08, user 2026-11-17).
+- **Water rendering.** The layers are debug-grade. The look is StrategicMapTestbed's.
+- **Verdicts at Standard or Large** (SD-S1-006). Verdicts run at Small.
+- **Climate-cycle pinning.** Deferred: it needs a slow re-spin, and editor runs cover it.
 
-**Launch-out from FullWorldTestbed:** at stage start HydrologyTestbed reads DraoiHexWorldAssetBundle's session hint (`out/CoW/session/next_bundle.json`) as WeatherTestbed does, so "Open in HydrologyTestbed" continues with the same world. Needs FullWorldTestbed Feature 4 to list HydrologyTestbed as a target; confirm at Feature 1.
+## How it differs from WeatherTestbed
+
+Apart from these four differences, HydrologyTestbed is a repeat.
+
+| # | Difference | Why it is needed |
+|---|---|---|
+| 1 | **Two modes, Scripted and Coupled**, chosen at launch (World Step order `["hydro"]` or `["weather","hydro"]`). | A weather change must never fail a hydrology check (GDD AD-02, AD-03). |
+| 2 | **Long runs**: up to 1,300 weeks (25 years: water balance, nothing cut off, the ice age) against WeatherTestbed's 4 years. | The physics is multi-decade (lakes, glaciers, reachability). |
+| 3 | **Checks read a weekly summary carried as runner run data**, not per-cell layers. | 1,300 weeks of eight full layers per run is too much to keep. The summary is about 0.5 KB a week. |
+| 4 | **Two SLOW tests**, Scripted and Coupled. | This keeps the Scripted verdict weather-free without a new check state. |
 
 ## Architecture
 
 ### Placement
 
-**CoW feature-local** (AD-002), user decision 2026-11-24: the stage, checks, runner and report live in `Cluiche/CoW/Modules/` (with `HydrologyTestbed` prefixes) and `Cluiche/Assets/CoW/Stages/HydrologyTestbed/`. The scenario format, `ScenarioValidator`, `CheckRegistry` and check-line panel are **reused from CoW-Shared** (built by WeatherTestbed Feature 4). Nothing is added to Dia or Draoi, and no CoW-Shared helpers are added (only HydrologyTestbed needs the flood and balance checks; promote if EcologyTestbed or FullWorldTestbed asks).
+| Where | What |
+|---|---|
+| `Cluiche/CoW/Testbeds/Shared/` (CoW, new) | `HexWorldTestbedHost`: bundle load, session hint, step mode, Sync/Deferred, step week and year, capture, `world`/`status` commands, selectors, scenario host, view host. Extracted from WeatherTestbed (Feature 1) |
+| `Cluiche/CoW/Testbeds/HydrologyTestbed/` | Stage module, mode handling, checks, week summary, helpers, run table, card section, stub worlds (`Testing/`) |
+| `Cluiche/CoW/Shared/Scenarios/` (CoW-Shared, built) | Scenario format, loader, validator (reused unchanged) |
+| `Draoi/HexWorld/DraoiHexWorldSimRunner/` (Draoi, built) | Runner, `CheckRegistry`, `VerdictRule`, `BaselineStore`, `RunReport`. **Added** (confirmed by the user 2026-12-14): `Adapters/Hydrology/` and five hydrology predicates in `Bake/Prechecks` |
+| `Draoi/HexWorld/DraoiHexWorldView/` (Draoi, built) | Shared in-game world view |
+| `Cluiche/CoW/World/Hydrology/` (DraoiHexWorldHydrology Features 3 and 5) | `HydrologyModule`, the field offer, `hydrology_view.json`, the overlays and the card |
+| `Cluiche/Assets/CoW/Stages/HydrologyTestbed/` | `hydrology_testbed.diastage`, `misc/ApplicationFlow/hydrology_testbed.diaapp`, `baseline.json`, `selectors.json`, `scenarios/` |
+| `Cluiche/Tests/E2E/scenarios/cow/hydrologytestbed/` | Smoke, view, scenarios and showcase E2Es |
+
+### Stage modules (SimPU)
 
 ```
-SimPU (HydrologyTestbed stage)
-  ├─ WorldGenerationModule     loads the stage's world (SD-S1-010: preset + seed)
-  ├─ GameSpeedControllerModule, RandomStreamModule
-  ├─ WorldStepModule           Scripted: ["hydro"]   Coupled: ["weather", "hydro"]; synchronous by default, Sync/Deferred switch
-  ├─ WeatherModule             Coupled mode only
-  ├─ HydrologyModule           DraoiHexWorldHydrology stage, debug domain, history block (ScriptedWaterInput drives it in Scripted mode)
-  └─ HydrologyTestbedModule     world and mode picker (amended 2026-12-04, PD-015 live-only cards): both removed from the card; world, scenario and mode are launch preset values (mode only changes the World Step order, same modules); live check lines, run controls, forced years, climate scrubber, HydrologyTestbed card (amended 2026-12-04, PD-015): no live check lines or run controls; the card is visualisation and debug controls.
-                               └─ HydrologyTestbedHeadlessRunner (worker job; its own HydrologySimulation, Scripted only) (amended 2026-12-04, PD-015): removed from the stage; pure pieces move to the shared runner.
+HydrologyTestbed stage (hydrology_testbed.diaapp)
+  ├─ HexWorldAssetBundleModule   loads the bundle named by world_bundle
+  ├─ WorldGenerationModule       shared hex grid over the bundle's terrain
+  ├─ WorldStepModule             Scripted ["hydro"] | Coupled ["weather","hydro"]; Sync by default
+  ├─ DeferredStepModule, SimQueryHostModule, MessageBusHostModule, GameSpeedControllerModule
+  ├─ WeatherModule               always present; stepped only when the order includes "weather"
+  ├─ HydrologyModule             DraoiHexWorldHydrology; fixed (scripted) input in Scripted mode
+  ├─ CellLayersModule, CellHistoryModule, DomainStateRelayModule, VisualDebuggerModule
+  ├─ Camera2DModule, InputStreamModule      for the shared view
+  └─ HydrologyTestbedModule      HexWorldTestbedHost + mode + hydrology card section
 ```
 
-No `EcologyModule` or `SuccessionModule`. Switching mode reloads the world and clears history (GDD AD-02).
+Both modes run the same modules and differ only in World Step order and HydrologyModule's input source, so a mode is a `.diastage` launch preset, not a second `.diaapp`. Switching mode means relaunching: there's no runtime order switch.
 
-### Worlds and prechecks
+### Worlds
 
-Reuses WeatherTestbed's two curated World Generation preset + seed worlds (`weather_testbed_coast_range`, `weather_testbed_dry_interior`). Each test runs only on a world that passes its **precheck**. A failed precheck means "invalid world, re-pick the seed or change the test's world", not an DraoiHexWorldHydrology failure. (amended 2026-12-04, PD-015): superseded. It loads WeatherTestbed's shared baked terrain-only bundles (`coast_range`, `dry_interior`) from `Cluiche/Assets/CoW/Global/Worlds/`, terrain hash recorded. Prechecks (table below) run once at bake time; there is no per-load precheck and no "invalid world, re-pick the seed".
+- The worlds are **WeatherTestbed's terrain-only recipe bundles**: `coast_range` and `dry_interior`. There are no new worlds (user 2026-11-17).
 
-| Precheck | Needed by | Check |
-|---|---|---|
-| Long river | Tests 1, 8 | a river path ≥ 20 cells from a cell with elevation ≥ 0.6 to the sea or a basin |
-| River with a crossing | Test 7 | at least one `isCrossing` river cell with a river path upstream ≥ 6 cells (`upstreamOfCrossing`) |
-| Dry basin and a lake basin | Test 3 | one non-lake and one lake basin, both ≥ `MIN_BASIN_CELLS` |
-| Cold high cells | Test 4 | at least 20 cells DraoiHexWorldHydrology can mark `glacierEligible` under the preset's cold phase |
-| Corridors and protected sites | Test 6 | World Generation's three guarantees hold on the unflooded world |
+  | World | Needed for |
+  |---|---|
+  | `coast_range` | Tests 1, 2, 3, 4, 7, 8, 9, 10; showcase |
+  | `dry_interior` | Tests 2 (drought), 3 (dry basin), 6 |
 
-Default assignment: `weather_testbed_coast_range` for Tests 1, 2, 3, 4, 7, 8; `weather_testbed_dry_interior` for Tests 2 (drought), 3 (dry basin) and 6. Version 1 world files import lakes-only, so Test 3 needs a world with a basin table.
+- **Shape prechecks** are five new predicates in `Bake/Prechecks`, run by the test-world tool (`cow.world.testworld.bake`), never at load:
+  - `long_river`: a path of 20 or more cells from elevation ≥ 0.6 to the sea or a basin.
+  - `river_crossing`: a crossing with an upstream path of 6 or more.
+  - `dry_and_lake_basin`
+  - `cold_high_cells`: 20 or more.
+  - `corridors_and_sites`
+
+  The thresholds are data.
+- **Blocked.** Real worlds first need WeatherTestbed's precheck fix to be baked (decided 2026-12-14, Bake Test Worlds row 6). Test 3 and the `dry_and_lake_basin` precheck also need World Generation amendment 8 (basin table and bed elevation); Tests 1, 2, 4, 6 and 7 don't. Until then, the verdicts run on hand-built stub worlds (`Testbeds/HydrologyTestbed/Testing/HydrologyTestbedStubWorlds`, built over DraoiHexWorldHydrology's `Testing/HydrologyTestGrids.h`), as WeatherTestbed's do.
+- **The world and mode are chosen at launch.** Presets: `coast-range` (Scripted, the default), `dry-interior` (Scripted), and `coast-range-coupled`. Config sets `world_bundle` and `mode`. The session hint applies as in WeatherTestbed.
 
 ### Checks
 
-A check is a named pure C++ predicate over DraoiHexWorldHydrology's committed state and the world, in `HydrologyTestbedHydrologyChecks`, using the same `CheckResult` / `CheckKind` / `CheckState` shape as WeatherTestbed (`CoW::HydrologyTestbed` namespace). Kind is `Hard` or `Default` (first-run magnitude). Each failing hard check carries a `reopenSection` naming the DraoiHexWorldHydrology TechSpec section.
+Each check is a named, pure C++ predicate over the weekly summary series and the world. It uses the runner's types (`CheckKind`, `CheckState`, `CheckResult`, `ICheck`, `CheckRegistry` in `Draoi::HexWorld::SimRunner`). Every hard fail carries a `reopenSection`. `hydrology-checks.md` (Feature 2) defines the ids exactly and is authoritative.
 
-| Test | Scope | Hard checks (summary) | Default magnitudes |
+| Test | Mode | Hard checks (summary) | Default magnitudes |
 |---|---|---|---|
-| 1 Floods Travel | Scripted, `melt_pulse` | `Wm ≥ Wh`; mouth peak < head peak; flood flag appears and clears `recovery_clear_weeks` after the last melt week; cumulative sea outflow equals input within tolerance | `Wm − Wh` 3–10 weeks (a `k` under 3 goes to the user, CH-HydrologyTestbed-03) |
-| 2 Rivers Shrink, Not Vanish | Scripted, dry year and `wet_then_dry` decade | mean flow falls in the dry year and recovers with rain; `low_flow_weeks` climbs in the dry decade; frozen weeks neither count nor reset it (CH-A5-02) | ≥ 80% of river cells keep flow > 0 |
-| 3 Lakes Breathe | Scripted, `wet_then_dry` | dry basin level rises in the wet year; `inundated_weeks` reaches 104 (read from DraoiHexWorldEcologySuccession's `lake_inundation_weeks`); every basin lower at the end of the dry decade; some cell has `exposed_weeks > 0`; wet mean flow > dry mean | wet/dry flow ratio; wet years to a Lake |
-| 4 Ice Age Shows | Scripted, `ice_age`; Coupled variant pins `ice_age_40y` | rivers and lakes `Frozen` in cold; glacier mass non-decreasing in cold and > 0 after onset + 1 years; a lake lower at cold end; glacier mass falls every warming year; first warming year's flow > last cold year's (Great Thaw) | years to clear (about 10); melt-flow ratio |
-| 5 Water Balances | Scripted, every preset, 100 years | weekly `\|error\| ≤ 1e-4 × max(in, out, 1)`; cumulative `\|error\| < 1e-3 ×` throughput | worst weekly error (recorded) |
-| 6 Nothing Is Cut Off | Scripted, R-Reach cycle, per world; one `SLOW_` Coupled run | no `isCrossing` or corridor cell `Deep` any week; World Generation validator findings unchanged every year; lakes-only worlds have no `Deep` protected cell | run time (reported) |
-| 7 Flash Flood and Fords | Scripted, `flash_flood_fords` | `floodedCells > 0` in an extreme week; crossing never `Deep`; crossing not `Dry` at least one week (non-vacuous); all flood flags clear `recovery_clear_weeks` after | — |
-| 8 Weather Drives Water | Coupled, `oscillation_4y`, 8 years, plus WeatherTestbed `spring_melt` | wettest year's mouth flow > driest's; mouth peak after the mountain melt peak; DraoiHexWorldHydrology's `water_to_ground` input equals DraoiHexWorldWeather's published value each week | — |
-| 9 DraoiHexWorldEcologySuccession Counters | Scripted, runs of Tests 2, 3, 4 | the five counters rise by exactly one per qualifying week and reset on the documented condition; DraoiHexWorldEcologySuccession thresholds (104 / 52 / 26 / 260) shown as "would trigger" lines | — |
-| 10 Determinism | Scripted, `melt_pulse` + `flash_flood_fords`; Coupled 104 weeks | bit-identical layers and totals at ranges 1, 2, 7, 16 and serial; Coupled deferred vs synchronous identical; layer goldens match | — |
+| 1 Floods Travel | Scripted, `melt_pulse` | `Wm ≥ Wh`; mouth peak < head peak; flooding appears and clears `recovery_clear_weeks` after the last melt week; cumulative sea outflow equals input | lag `k = Wm − Wh` 3–10 weeks; the flood stays local (peak flooded cells ≤ 5% of land cells) |
+| 2 Rivers Shrink, Not Vanish | Scripted, dry year and `wet_then_dry` | mean flow falls in the dry year and recovers; over half the river cells keep flowing; `low_flow_weeks` climbs; frozen weeks neither count nor reset it (CH-A5-02) | ≥ 80% of river cells keep flow |
+| 3 Lakes Breathe | Scripted, `wet_then_dry` | the dry basin rises in the wet years and reaches the Lake threshold; every basin is lower at the end of the dry decade; lakebed exposed; wet flow > dry flow | wet/dry flow ratio; wet years to a Lake |
+| 4 Ice Age Shows | Scripted, `ice_age` | rivers and lakes freeze; glacier mass non-decreasing in the cold and > 0 after onset; a lake lower at the end of the cold; glacier falls every warming year; the Great Thaw | years to clear (about 10); melt-flow ratio |
+| 5 Water Balances | Scripted, every preset to 1,300 weeks (25 years) | weekly and cumulative balance within tolerance | worst weekly error |
+| 6 Nothing Is Cut Off | Scripted, reach cycle | no crossing or corridor cell `Deep`; reachability findings unchanged every year | — |
+| 7 Flash Flood and Fords | Scripted, `flash_flood_fords` | flooding occurs; the crossing is never `Deep` and is reached at least once; floods clear | — |
+| 8 Weather Drives Water | **Coupled** | wettest year's mouth flow > driest's; mouth peak after the mountain melt peak; hydrology's input equals weather's published `waterToGround` | — |
+| 9 Succession Counters | Scripted | the five counters match an independent replay every week | — |
+| 10 Determinism | Scripted (+ Coupled variant) | identical summaries at ranges 1, 2, 7, 16 and serial; goldens match; Coupled Deferred = Sync | — |
 
-The exact check ids, the state machine (`Pass`, `Fail`, `MagnitudeMiss`, `Pending`, `InvalidWorld`) and the live-vs-headless split are defined in Feature 2, which is authoritative once written.
+**Coupled checks** (Test 8 and the Coupled variants of Tests 4, 6 and 10) are registered only in the Coupled SLOW test. The Scripted test never sees them.
 
-### Baseline
+### Verdict: two SLOW tests
 
-`Stages/HydrologyTestbed/baseline.json`, one value per world × preset. Frozen after the first run: `k` and head-to-mouth attenuation (Test 1), peak flooded cells for `melt_pulse` and `flash_flood_fords`, dry-year surviving-river fraction (Test 2), wet/dry flow ratio and wet years to a Lake (Test 3), peak glacier mass, years to clear and Great Thaw ratio (Test 4), worst weekly balance error (Test 5). Later runs compare within **±10% relative** (cell counts: ±10% or ±1 cell, whichever is larger). `cow.hydrologytestbed.baseline` records, and refuses to overwrite a frozen value without `force`. `step_ms` and the largest river-tree size are recorded for information and never compared. The file is committed so a change shows in review.
+- **Runner.** `HydrologyTestbedRunTable` turns the plan into a DraoiHexWorldSimRunner `RunPlan` (Feature 3 holds the table). The Draoi `HydrologyAdapter` drives DraoiHexWorldHydrology's pure `HydrologyRunner`, the same sequence `HydrologyModule` uses, so the two can't drift. Setup goes through DraoiHexWorldHydrology's typed command model bound to the runner's own simulation (the direct sink), so a scenario means the same thing live and headless.
+- **Series.** After each week the adapter calls a summariser that the game supplies. HydrologyTestbed's is `SummariseWeek`, and its output is kept in the trace's run data. The adapter appends full layers only when a run asks for them. That keeps 5,200-week runs small.
+- **`SLOW_HydrologyTestbedVerdict`**: the Scripted plan, no weather. **`SLOW_HydrologyTestbedCoupled`**: the Coupled runs, with weather from DraoiHexWorldWeather's adapter feeding hydrology week by week.
+- **Verdict rule, baseline and report** are the runner's, as in WeatherTestbed:
+  - The tests fail on `HardFail`, `InvalidWorld` and `Incomplete`. `MagnitudeMisses` warn.
+  - `Stages/HydrologyTestbed/baseline.json` is keyed by world × preset.
+  - Reports go to `out/CoW/hydrology_testbed/` (PD-009).
+- **Performance is report-only** (DECISION-130). `cow.hydro.step_ms` and the largest river-tree size are reported and never gate anything.
 
-### Headless runner
+### Showcase E2E
 
-`HydrologyTestbedHeadlessRunner` drives DraoiHexWorldHydrology's pure `HydrologySimulation` directly through DraoiHexWorldHydrology's pure `HydrologyRunner` (the same initialise → spin-up → step sequence `HydrologyModule` uses, so the runner cannot drift), on a worker job with progress and cancel. Presets and forced years are applied through **DraoiHexWorldHydrology's command executor bound to the runner's own simulation**, so a scenario means the same live and headless.
+`cow/hydrologytestbed/test_hydrology_showcase.py` is standalone, not in the default suite. It runs on `coast_range` in Scripted mode and steps with `cow.gamespeed.step` only. It has four beats:
 
-- **Scripted only.** The verdict never depends on DraoiHexWorldWeather. Coupled checks (Test 8, the `SLOW_` coupled Test 6, the Coupled Test 4 variant) are live-stage or `SLOW_` GoogleTest runs, and the report lists them as `CoupledOnly`. (amended 2026-12-04, PD-015): Coupled checks remain `SLOW_` GoogleTest runs; "live-stage" runs no longer give checks, only visualisation.
-- **Performance is report-only** (DECISION-130, A5 §9): `cow.hydro.step_ms` per map size and the largest river-tree size go in the report and baseline file. The panel warns, but does not fail, when DraoiHexWorldHydrology's step plus DraoiHexWorldWeather's step exceeds the World Step slack.
-- **Report:** `out/CoW/hydrology_testbed/report_<world>_<seed>.json` (PD-009): one `CheckResult` per check, prechecks, performance, edge-case coverage.
-- **Edge cases:** `Stages/HydrologyTestbed/edge_cases.json` maps each DraoiHexWorldHydrology edge case (`A5_EdgeCaseMatrix.md`) to the scenario that exercises it or to `untested` with a reason, so nothing is silently skipped.
-- **Automation:** DiaAutomation triggers `cow.hydrologytestbed.run` and reads the result (F-2 pattern). (amended 2026-12-04, PD-015): REMOVED; the `SLOW_` GoogleTest is the verdict path.
+| Beat | Setup | Fields | Comparative checks |
+|---|---|---|---|
+| Melt pulse | `melt_pulse` preset | river flow, flooded | the mouth peaks after the head; the mouth peak is lower than the head peak; flooded cells rise and then return to zero |
+| Wet then dry | `wet_then_dry`, sampled yearly | surface water, river flow, soil moisture | basin levels in the last wet year > at the end of the dry decade; flowing river cells at the end of the dry decade > 0 and < at the end of the wet years |
+| Flash flood | `flash_flood_fords` | flooded, passability | flooded cells at the peak week > the week before; the crossing is never `Deep`; flooding has cleared by the last week |
+| Ice age | `ice_age`, sampled yearly | ice, glacier, river flow | glacier mass at the end of the cold > at onset; it falls through the thaw; mouth flow in the first warm year > in the last cold year |
 
-### Panel and tools
+These follow the same rules as WeatherTestbed's showcase:
+- Every check compares two numbers from the same run, with no tuned thresholds. A failing check names itself and prints both values.
+- Every field must stay finite and in range.
+- It writes `out/CoW/hydrology_showcase/index.html` and `summary.json`, plus captures from the shared view through the host's capture command.
+- Watch mode (`SHOWCASE_WATCH=1`) switches to each beat's layer.
 
-All hosted tools are DraoiHexWorldHydrology's or the stage's, and the HydrologyTestbed card calls the same DiaAPI commands (editor-actions rule).
+### Live stage
 
-- **Time controls:** F-2's Normal/Fast/Fastest, pause, single-step at weekly cadence, plus a **year-step** (52 weeks).
-- **Presets:** `melt_pulse`, `wet_then_dry`, `ice_age`, `flash_flood_fords` via `cow.hydro.preset`.
-- **Forced wet year / forced dry year** (52 weeks): Scripted scales the scripted rain; Coupled uses DraoiHexWorldWeather's influence API, so DraoiHexWorldWeather's weekly per-field caps apply. Tools for understanding, never verdicts (CH-HydrologyTestbed-04).
-- **Climate-cycle scrubber (Coupled):** pins DraoiHexWorldWeather's `ice_age_40y` and `oscillation_4y` to a phase `u` (or lets them run); re-runs from spin-up.
-- **Layers** (shared layer picker, flow arrows on top): the 8 `hydro.*` cell layers plus `hydro.river_state`, `hydro.basins`, `hydro.flow_dir`.
-- **Click-to-inspect:** every `HydroCell` field, basin, counters and this week's per-pass deltas (DraoiHexWorldHydrology debug).
-- **Readouts:** water totals by store, the balance-error gauge, `cow.hydro.step_ms` per size, largest river tree, DraoiHexWorldEcologySuccession-facing counters with "would trigger" lines, live check lines (amended 2026-12-04, PD-015): check lines dropped).
-- **Step-back and events:** DiaCellHistory scrub (`cells.history.view`) and restore (`cells.snapshot.restore`) over DraoiHexWorldHydrology's recorded history. HydrologyTestbed requires only that a flood can be scrubbed from peak back to onset. Events (flood start/end, river runs dry, lake level record, freeze-up) are markers in the history export.
-- **Graphs:** as WeatherTestbed Feature 5, there is **no in-game graph panel**. Series (water totals by store, balance error, mouth and head flow of the longest river, selected basin levels, flooded cell count, glacier mass) are DiaCellHistory aggregates exported as `dia.cell_history` from the HydrologyTestbed card and by each headless run, and drawn in the HexWorldInspector Inspector.
+- **Shared view.** DraoiHexWorldHydrology offers its eight fields (`hydro.soil_moisture`, `ground_water`, `surface_water`, `river_flow`, `flooded`, `ice`, `glacier`, `passability`), and `hydrology_view.json` chooses which are shown. There are three overlays: `hydro.inundation`, `hydro.basin_fullness` and `hydro.flow_arrows`. Detail rows show in the viewer's selection block. The default layer is `hydro.river_flow` with flow arrows on and the terrain blended underneath. In Coupled mode the weather offer is listed too, so you can flip from rain to rivers.
+- **Card.** The card is DraoiHexWorldHydrology's (`HydrologyDebugDomain`; mockup `draoihexworldhydrology/mockups/hydrology-card-v1.html`). It has presets (`cow.hydro.preset`), the wet and dry years, parameters (`cow.hydro.params`) and readouts (water by store, balance error, largest river tree). The shared `world`, `clock`, `health` and `viewer` sections are the host's. The HydrologyTestbed card section comes from the host, so it holds the same controls as WeatherTestbed's section (Sync/Deferred, step one week) plus **step one year** and a read-only mode row.
+- **Commands are the API.** The card and debug menu post the same DiaAPI commands.
 
 ### Scenarios and walkthrough
 
-Reuses the CoW-Shared `cow.scenario` format (`.scenario.json`, setup as DiaAPI commands, checks registered by the host, `cow.scenario.list|run|walk`). HydrologyTestbed registers its `hydrologytestbed.*` checks and overlays, keeps `Stages/HydrologyTestbed/scenarios/vocabulary.json` with the matching GoogleTest, and ships one scenario per test plus the four presets as guided setups. Coupled scenarios set up DraoiHexWorldWeather with lines such as `cow.weather.load_preset name=spring_melt`.
+These reuse the CoW-Shared format unchanged. There's one scenario per test plus the four presets as guided setups (14 files), in `Stages/HydrologyTestbed/scenarios/`, with `vocabulary.json` and its sync test. A scenario that needs Coupled sets the shared format's optional `mode` key. The host refuses to run a scenario whose mode doesn't match the running stage, and gives the preset to relaunch with. A scenario's `checks` are what the matching SLOW test evaluates.
 
 ## Public Interface
 
 ### Stage
 
-`Cluiche/Assets/CoW/Stages/HydrologyTestbed/hydrology_testbed_rivers_floods.diastage`, launched from CoWTestbedHost's debug menu (AD-005, one stage; modes and presets are panel state). Holds the default world (`weather_testbed_coast_range` as preset + seed, or a terrain `world_bundle`), the scenario list, the `HydrologyModule` config (parameter file, spin-up weeks, history block) and the World Step order per mode. Stage id for DraoiHexWorldHydrology is `hydro`. (amended 2026-12-04, PD-015): the default world is a bundle id (`coast_range`), not preset + seed.
-
-### Module
-
-```cpp
-namespace CoW::HydrologyTestbed {
-    class HydrologyTestbedHydrologyChecks {                       // pure; one function per named check
-    public:
-        static void RegisterAll(CoW::Scenarios::CheckRegistry& registry);
-    };
-
-    enum class HydrologyTestbedMode : uint8_t { Scripted, Coupled };
-    struct HydrologyTestbedRunParams { Dia::Core::StringCRC world; uint32_t seed; bool recordBaseline; };
-    struct HydrologyTestbedRunReport { DynamicArrayC<CheckResult> checks; /* prechecks, perf, edge-case coverage */ };
-
-    class HydrologyTestbedHeadlessRunner {
-    public:
-        HydrologyTestbedRunHandle Start(const HydrologyTestbedRunParams& params);   // worker job; progress + cancel
-    };
-
-    class HydrologyTestbedModule : public Dia::ApplicationFlow::SimModule {
-    public:
-        void SetMode(HydrologyTestbedMode mode);                       // reloads the world, clears history
-        void LoadWorld(Dia::Core::StringCRC world);
-        void RunScenario(Dia::Core::StringCRC id);
-        const DynamicArrayC<CheckResult>& GetLiveChecks() const;
-        HydrologyTestbedRunHandle StartRun(const HydrologyTestbedRunParams& params);
-    };
-}
-```
+`Cluiche/Assets/CoW/Stages/HydrologyTestbed/hydrology_testbed.diastage`. It is launched from the Stage Catalogue or CoWTestbedHost's debug menu, with presets `coast-range`, `dry-interior` and `coast-range-coupled`, and it proves `draoihexworldhydrology.md`.
 
 ### Commands (DiaAPI)
 
-`cow.hydrologytestbed.world`, `cow.hydrologytestbed.mode`, `cow.hydrologytestbed.run` (`action`: start/cancel/status; `world=`, `seed=`, `size=`), `cow.hydrologytestbed.report`, `cow.hydrologytestbed.baseline` (`record [force]`), `cow.hydrologytestbed.forced_year` (`wet|dry`), `cow.hydrologytestbed.year_step`, `cow.hydrologytestbed.cycle` (Coupled; pin phase), `cow.hydrologytestbed.livesmoke`. Reused: `cow.worldgen.set_size`, `cow.scenario.*`, all `cow.hydro.*` (`state`, `basins`, `find`, `set_param`, `reload`, `preset`, `balance`, `set`) and `cow.weather.*` (Coupled). Final names are fixed in Feature 1 and Feature 3. (amended 2026-12-04, PD-015): `cow.hydrologytestbed.run`, `cow.hydrologytestbed.report`, `cow.hydrologytestbed.baseline` and `cow.hydrologytestbed.livesmoke` are removed from the stage (livesmoke only if kept as a shared command); `cow.hydrologytestbed.world` takes a bundle id; `cow.worldgen.set_size` is no longer reused.
+| Command | Owner | Purpose |
+|---|---|---|
+| `cow.hydrologytestbed.world`, `cow.hydrologytestbed.status`, `cow.hydrologytestbed.capture` | HexWorldTestbedHost (per-testbed prefix) | bundle status/load, stage state incl. mode, frame capture |
+| `cow.scenario.list`, `run`, `walk` | CoW-Shared | scenarios |
+| `cow.hydro.state`, `basins`, `find`, `params`, `preset`, `balance` | DraoiHexWorldHydrology | hydrology tools |
+| `cow.gamespeed.step`, `cow.worldstep.step`, `cells.layer.*`, `cow.weather.*` (Coupled) | GameSpeed, World Step, DiaCellLayers, DraoiHexWorldWeather | stepping (year = 364 days), layers, weather |
+
+There's no `cow.hydrologytestbed.mode`, `forced_year`, `year_step`, `cycle`, `run`, `report`, `baseline` or `livesmoke`. See Resolved Design Decisions.
+
+### Code
+
+```cpp
+namespace CoW::Testbeds { class HexWorldTestbedHost; }        // shared stage glue (Feature 1)
+namespace CoW::HydrologyTestbed {
+    enum class HydrologyTestbedMode : uint8_t { Scripted, Coupled };
+    class HydrologyTestbedModule;                               // owns a HexWorldTestbedHost; adds mode + card section
+    struct HydrologyTestbedWeekSummary; struct HydrologyTestbedWorldInfo;
+    void SummariseWeek(const HydrologySimulation&, const HydrologyTestbedWorldInfo&, HydrologyTestbedWeekSummary&);
+    Draoi::HexWorld::SimRunner::RunPlan BuildRunPlan(HydrologyTestbedMode mode);
+    void RegisterChecks(Draoi::HexWorld::SimRunner::CheckRegistry& registry, HydrologyTestbedMode mode);
+}
+namespace Draoi::HexWorld::SimRunner::Hydrology { class HydrologyAdapter; }   // Draoi, generic
+```
 
 ## Features
 
-Mirrors WeatherTestbed. Feature specs to be written (`/spec-feature`), all Draft.
+| # | Feature | Spec | Status |
+|---|---------|------|--------|
+| 1 | Stage & World: **extract `HexWorldTestbedHost`** (WeatherTestbed moved onto it as the regression gate), `.diastage`/`.diaapp` with mode presets, shared-view hosting, card section, selectors, the **showcase E2E** | [stage-and-world.md](stage-and-world.md) | Approved |
+| 2 | Hydrology Checks: week summary, helpers, the ten tests as checks, five bake prechecks (Draoi) | [hydrology-checks.md](hydrology-checks.md) | Approved |
+| 3 | Headless Runner & Report: Draoi `HydrologyAdapter`, run table, stub worlds, the two SLOW tests | [headless-runner.md](headless-runner.md) | Approved |
+| 4 | Scenarios & Walkthrough: 14 scenarios, vocabulary, mode guard | [scenarios-and-walkthrough.md](scenarios-and-walkthrough.md) | Approved |
+| 5 | History & Graphs | [history-and-graphs.md](history-and-graphs.md) | Deferred to HexWorldInspector F2 (2026-12-14) |
 
-| # | Feature | Description | Spec | Status |
-|---|---------|-------------|------|--------|
-| 1 | Stage & World | `.diastage`, CoWTestbedHost menu entry, `HydrologyTestbedModule`, mode switch, world load and size picker, the prechecks, DraoiHexWorldHydrology (and in Coupled mode DraoiHexWorldWeather) hosting, time controls and year-step, forced years, climate-cycle scrubber, layers, click-to-inspect, step-back, HydrologyTestbed card. **HTML mockup of the HydrologyTestbed card first** (extend WeatherTestbed's) | [stage-and-world.md](stage-and-world.md) | Approved | (amended 2026-12-04, PD-015): no prechecks or size picker in the stage.
-| 2 | Hydrology Checks | Pure helpers (river-tree and head/mouth lookup, flood-lag and attenuation, basin level series, counter tracking, balance accumulator), the ten tests as `Hard`/`Default` checks with `reopenSection`, baseline record/compare. TDD over hand-built hydrology grids with known answers | [hydrology-checks.md](hydrology-checks.md) | Approved |
-| 3 | Headless Runner & Report | `HydrologyTestbedHeadlessRunner` on `HydrologyRunner` + the DraoiHexWorldHydrology command executor, test plan and run table, worker job with progress and cancel, report JSON, edge-case coverage table, performance reporting, DiaAutomation trigger, live-vs-runner integration test | [headless-runner.md](headless-runner.md) | Approved | (amended 2026-12-04, PD-015): reduced to the pure runner pieces plus `SLOW_HydrologyTestbedVerdict`; worker job, cancel, DiaAutomation and stage commands dropped.
-| 4 | Scenarios & Walkthrough | HydrologyTestbed scenarios (one per test plus presets), vocabulary file and its GoogleTest, check and overlay registration over the CoW-Shared format | [scenarios-and-walkthrough.md](scenarios-and-walkthrough.md) | Approved |
-| 5 | History & Graphs | DiaCellHistory block for DraoiHexWorldHydrology layers and events, `dia.cell_history` export from the card and each run, flood scrub-from-peak-to-onset | [history-and-graphs.md](history-and-graphs.md) | Approved |
+**Build order:**
+- Feature 2 starts once DraoiHexWorldHydrology Feature 2 exists (built), on scripted series.
+- Feature 3 follows DraoiHexWorldHydrology Features 3 and 6 (presets, `ScriptedWaterInput`).
+- Feature 1 follows DraoiHexWorldHydrology Features 3 and 5 (module, offer, card). The host extraction can start earlier, on WeatherTestbed alone.
+- Feature 4 follows Features 1 and 3.
+- **First full verdict:** Features 2 and 3 on stub worlds. Real worlds come after the precheck fix is baked, and Test 3 also waits for World Generation amendment 8.
 
-**Build order:** 2 can start once DraoiHexWorldHydrology Feature 1 exists (it needs only DraoiHexWorldHydrology's data types and hand-built grids). 3 follows DraoiHexWorldHydrology Features 2, 5 and 6. 1 needs DraoiHexWorldHydrology Feature 3 and World Generation Features 1 and 8. 4 needs WeatherTestbed Feature 4 (the shared format and validator). 5 follows 1. **Scripted first (user decision 2026-11-24):** Features 2, 3, 4 and 5 deliver the Scripted verdict with no DraoiHexWorldWeather. The Coupled parts (Test 8, the Coupled Test 4 variant, the cycle scrubber, the `SLOW_` Coupled Test 6, Coupled determinism) are tasks inside Features 1, 2 and 3 marked **blocked on DraoiHexWorldWeather Features 1–3 and 8**, and do not gate marking a feature Done.
-
-## Inherited Binding Decisions
+## Binding Decisions
 
 | ID | Decision | How it applies |
 |----|----------|----------------|
-| PD-002 | ProcessingUnit/Phase/Module architecture | `HydrologyTestbedModule` is a SimModule on SimPU; game logic stays on SimPU. It reaches DraoiHexWorldHydrology, DraoiHexWorldWeather and World Generation through `ModuleRef`. The runner owns its own `HydrologySimulation` |
-| PD-004 | No STL containers in public APIs | Check results, reports, series and baselines use `DynamicArrayC` and `String64`/`String256` |
-| PD-009 | Non-binary output under `Cluiche/out/<AppName>/` | Reports and history exports go to `out/CoW/hydrology_testbed/` |
-| AD-002 | Four-tier dependency model | Stage, checks, runner feature-local. The scenario format is reused from CoW-Shared and HydrologyTestbed adds nothing there |
-| AD-003 | GDD owns design intent | Deviations from the GDD doc are listed below for the GDD session |
-| AD-005 | One stage per testbed | One stage; modes and presets are panel state |
+| PD-002 | ProcessingUnit/Phase/Module | `HydrologyTestbedModule` is a SimModule on SimPU; the runner owns its own simulation |
+| PD-004 | No STL in public APIs | Results, summaries and reports use Dia containers and fixed strings |
+| PD-009 | Output under `Cluiche/out/<AppName>/` | `out/CoW/hydrology_testbed/`, `out/CoW/hydrology_showcase/` |
+| PD-012 | No modules in Draoi | Adapter and prechecks are plain Draoi code; the module, host and wiring stay in CoW |
+| PD-015 | Tool tiers | No verdict in the stage; verdicts are `SLOW_` GoogleTests; cards are live-only |
+| AD-002 | Four-tier dependency model | `HexWorldTestbedHost` is CoW, extracted now because HydrologyTestbed is its second consumer |
+| AD-003 | GDD owns design intent | Deviations below go to the GDD session; the GDD is never edited from here |
+| AD-005 | One stage per testbed | One stage; mode and world are launch presets |
+| GDD AD-02/03 | Two modes; verdict runs Scripted | The Scripted SLOW test has no weather module and no Coupled checks |
 
-## Deviations from GDD HydrologyTestbed
+## Deviations from the GDD
 
-For the GDD session to fold back into `S2.6_RiversFloods.md` (never edit the GDD in parallel; send exact text to the CoW/GDD session):
+To fold back into `S2.6_RiversFloods.md` through the GDD session:
 
-1. **Graphs are a DiaCellHistory export drawn in the HexWorldInspector Inspector, not an in-game graph panel.** The GDD §2 "Time-series graphs and history scrubber" bullet and §5a imply an in-game graph; this follows WeatherTestbed Feature 5.
-2. **Coupled-only checks are not part of the headless verdict.** Test 8, the Coupled Test 4 variant, the Coupled determinism run and the `SLOW_` Coupled Test 6 run live in the stage or as `SLOW_` GoogleTests (GDD AD-03 allows one Coupled smoke test; this lists exactly which).
-3. **Stage module and command names** (`HydrologyTestbedModule`, `cow.hydrologytestbed.*`) are fixed here; the GDD does not name them.
-4. **Roster text is stale:** `TestbedRoster.md` HydrologyTestbed row says "spec not yet written (needs its own interview)". The GDD doc itself is locked (2026-11-17).
+1. Graphs are an Inspector concern, not an in-game panel (as WeatherTestbed).
+2. Coupled checks run in their own `SLOW_` test, so the Scripted verdict is exactly the GDD's weather-free set (AD-03 allows one Coupled smoke; this lists four Coupled checks).
+3. The mode is a launch choice. Switching mode means relaunching.
+4. Forced wet and dry years are DraoiHexWorldHydrology presets on the card, not a testbed control.
+5. Tests 5 and 6 run 25 years (1,300 weeks), not the GDD's 100. The long-horizon reachability proof stays with DraoiHexWorldHydrology Feature 6's own R-Reach `SLOW_` test.
+6. The roster row in `TestbedRoster.md` ("spec not yet written") is stale.
 
 ## Dependencies
 
-**Requires:**
-- **DraoiHexWorldHydrology**, Features 1–3, 5 and 6 (data, pipeline, module, debug, presets and regression with `ScriptedWaterInput`).
-- **DraoiHexWorldWeather**, Features 1–3 and 8, for Coupled mode only.
-- **World Generation**, Features 1 and 8, plus amendment 8 (basin data) for real worlds.
-- **WeatherTestbed**, Feature 4 (CoW-Shared scenario format, `ScenarioValidator`, `CheckRegistry`) and its two curated worlds.
-- CoWTestbedHost, F-2, GameSpeedController, `RandomStreamModule`, DiaAutomation, DiaCellHistory, DiaCellLayers (Done).
-- DraoiHexWorldAssetBundle for `world_bundle` and the launch-out hint.
+**Requires:** DraoiHexWorldHydrology Features 1–3, 5 and 6; DraoiHexWorldWeather (built, Coupled only); DraoiHexWorldSimRunner, DraoiHexWorldView, DraoiHexWorldAssetBundle, CoWTestbedHost, the CoW-Shared scenarios and WeatherTestbed (built); World Generation amendment 8 and the precheck decision (real worlds only).
 
-**Required by:** EcologyTestbed Living mode reading DraoiHexWorldHydrology water (A1 §13.4–13.5 constants tuned here), FullWorldTestbed Run mode with hydrology, DraoiHexWorldEcologySuccession's five DraoiHexWorldHydrology-driven rules (thresholds are first-run defaults, tuned here).
+**Required by:** EcologyTestbed Living mode and FullWorldTestbed, which trust hydrology water only after this passes, and DraoiHexWorldEcologySuccession's five hydrology-driven rules (thresholds tuned here).
 
 ## Test Strategy
 
-- **Unit (Feature 2):** each helper against hand-built hydrology grids with known answers; every check gets a pass and a fail case; the precheck predicates are tested on grids that satisfy and violate them.
-- **Unit (Feature 4):** scenarios load and validate; the vocabulary test fails when a registered check or overlay is missing from `vocabulary.json`.
-- **Integration (Features 1, 3):** the runner and a live run on the same world give byte-identical committed fields; cancel stops cleanly; the baseline refuses to overwrite without `force`.
-- **Proof:** the full Scripted plan on both curated worlds; first run records the baseline and each default magnitude; results go in the plan.
+- **Unit (Feature 2):** each helper and check against scripted series with known answers. Each check has a pass case and a fail case, enforced by a registry-driven test. Each precheck passes and fails at its threshold.
+- **Unit (Feature 4):** the 14 scenarios load and validate against the real command export; the vocabulary sync test passes.
+- **Integration:** runner vs live module give identical summaries for 52 weeks; Sync = Deferred; WeatherTestbed's whole suite still passes on `HexWorldTestbedHost` (the extraction gate).
+- **Verdict:** both SLOW tests over the stub worlds at Small.
+- **E2E:** smoke, view, scenarios and the showcase.
+- **Sign-off gates (by eye):** playing the stage in both modes, the showcase in watch mode with its report, and the wording of the 14 scenarios.
 
 ## Resolved Design Decisions
 
-1. **Feature split mirrors WeatherTestbed, five features** (2026-11-24). Rejected: folding graphs into Stage & World (WeatherTestbed F5 became an export only, but keeping the slot matches the sibling and keeps the history block separately testable); a sixth Coupled feature.
-2. **CoW feature-local placement** (2026-11-24). Rejected: pre-emptive CoW-Shared helpers, with no second consumer yet.
-3. **Scripted first, Coupled later** (2026-11-24). Scripted carries every hard verdict check, so HydrologyTestbed is useful before DraoiHexWorldWeather exists.
-4. **Verdict runs Scripted** (GDD AD-03), so an DraoiHexWorldWeather change cannot fail an DraoiHexWorldHydrology check. (amended 2026-12-04, PD-015): still true, now inside the GoogleTest.
-5. **Baseline tolerance ±10% relative** (GDD §6, same as WeatherTestbed).
-6. **No new presets** (GDD AD-08, user decision 2026-11-17).
+1. **Rinse and repeat of WeatherTestbed** (user, 2026-12-14). Only the four listed differences are allowed.
+2. **Separate sim modules, no combined "HexWorld" module** (user, 2026-12-14). World Step already composes stages from config, and "a world without a system" (Scripted mode, weather alone) needs separate modules. *Instead:* the testbed glue is shared through `HexWorldTestbedHost`.
+3. **Two SLOW tests replace the `CoupledOnly` check state** (2026-12-14). *Replaced:* a sixth check state listing Coupled checks inside the Scripted report. *Why:* there's no new state in the Draoi runner, and the Scripted verdict simply never registers Coupled checks.
+4. **Weekly summary as run data** (2026-12-14). *Replaced:* a feature-local series type outside the runner. *Why:* the checks stay on the shared runner while long runs stay small.
+5. **Verdicts are `SLOW_` GoogleTests, not in-stage** (PD-015, 2026-12-04). *Replaced:* an in-stage headless runner with progress and cancel, live check lines, DiaAutomation, and `cow.hydrologytestbed.run/report/baseline/livesmoke`.
+6. **Worlds are recipe bundles; prechecks are a test-world tool step** (2026-12-04, narrowed 2026-12-10 with WeatherTestbed). *Replaced:* `hydrology_testbed_worlds.json`, per-load prechecks, the size picker and a verdict-eligible flag.
+7. **The mode is a launch preset** (2026-12-14). *Replaced:* a panel mode switch, then `cow.hydrologytestbed.mode`. *Why:* the modes differ only in World Step order, and a runtime order switch isn't supported.
+8. **Forced years are presets** (DraoiHexWorldHydrology readiness amendment, 2026-12-13). *Replaced:* `cow.hydrologytestbed.forced_year` and the live `ScaledWaterInput`. `ScaledWaterInput` survives only inside the run table, for Test 2's dry-year run.
+9. **Year-step is `cow.gamespeed.step days=364`** (2026-12-14). *Replaced:* `cow.hydrologytestbed.year_step`.
+10. **History & Graphs deferred to the Inspector** (2026-12-14, as WeatherTestbed 2026-12-13).
+11. **Live-only card, shared sections, card owned by DraoiHexWorldHydrology** (PD-015, 2026-12-04; hydrology readiness amendment 2026-12-13). *Replaced:* a HydrologyTestbed card with world, time, layer and inspector blocks. The old `mockups/hydrologytestbed-card.html` is retired.
+12. **Climate-cycle pin deferred** (2026-12-04).
+13. **Scripted carries every hard verdict check** (GDD AD-03, 2026-11-24). It's useful before Coupled runs exist.
+14. **Baseline tolerance ±10% relative**, and ±10% or ±1 cell for counts (GDD §6, 2026-11-24).
+15. **Test 1's 3–10 week lag is expected on Small, with a modest flood** (user, 2026-12-14). `melt_pulse` is a moderate melt, not a map-drowning one. The Default check `t1.flood_is_local` (peak flooded cells ≤ 5% of land) guards that. A `k` under 3 is a tuning fix (`RELEASE_MIN`/`RELEASE_SLOPE`), not a reopen.
+16. **Long runs are 25 years (1,300 weeks), a quarter of the GDD's 100** (user, 2026-12-14). This cuts the Scripted SLOW work from about 57,000 to about 14,000 weekly steps. `ice_age` (about 1,300 weeks) already fits. The 100-year reachability proof stays with DraoiHexWorldHydrology Feature 6's R-Reach.
+17. **The showcase takes seconds** (user, 2026-12-14). Long beats are sampled yearly and export only at their frames. Launching the game adds its own fixed time on top.
+18. **The shared testbed code is a composed host, not a base class** (2026-12-14). `HexWorldTestbedHost` is owned by each testbed module, which forwards its lifecycle to it. See stage-and-world.md.
 
 ## Open Design Questions
 
-1. **R-Reach run time.** Test 6 plays 5,200 weeks per world and is expected to be the longest default check. Cluiche DraoiHexWorldHydrology Feature 6 Open Question 3 decides default vs `SLOW_`; HydrologyTestbed follows that answer (CH-HydrologyTestbed-06). Revisit when the first measurement exists.
-2. **Test 1 lag on Small.** The GDD's 3–10 week lag may be unreachable on a 66 × 42 map (CH-HydrologyTestbed-03). If the first run records `k < 3`, it is a tuning question (`RELEASE_MIN` / `RELEASE_SLOPE`, or an DraoiHexWorldHydrology Feature 2 design change) for the user, not an DraoiHexWorldHydrology reopen.
-3. **Shared session hint.** Whether FullWorldTestbed's launch-out lists HydrologyTestbed as a target needs a check against FullWorldTestbed Feature 4 at Feature 1 spec time.
+None open. The three questions from the first rewrite are settled under Resolved Design Decisions 15 to 18.
 
 ## Status
 
-**Status:** `Approved` (2026-11-24, user). Five feature specs written the same day, all `Approved` (2026-11-24, user). No plan, no code. Cannot be built until DraoiHexWorldHydrology and WeatherTestbed Feature 4 exist (backlog order #4 → #9 → #11).
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
 
-**Design points the feature specs settled (each supersedes contradicting text above):**
-- Checks read a compact **per-week series** (`HydrologyTestbedWeekSummary`), not full fields; the live module and the runner build it with one function, so live equals headless (Feature 2).
-- A new check state `CoupledOnly` marks the Coupled checks in a Scripted context (Feature 2); a Scripted `Pass` report lists them under `coupledOnly[]` (Feature 3).
-- Forced years in Scripted mode use a feature-local `ScaledWaterInput` (rain only); Test 5 plays 5,200 weeks per preset with a base-weather tail (Features 1, 3).
-- Command names: Feature 1 owns `cow.hydrologytestbed.{world,mode,year_step,forced_year,cycle,status}`; Feature 3 owns `cow.hydrologytestbed.{run,report,baseline,livesmoke}` (amended 2026-12-04, PD-015): run, report and baseline removed; livesmoke open). `cow.hydrologytestbed.baseline` takes `{"action":"record","force":false}`.
-- Graphs: `hydro.totals` and a new `hydrologytestbed.series` event per week plus layer aggregates, exported as `dia.cell_history` (Feature 5).
-
-## Tool-tier amendment (2026-12-04, PD-015)
-
-Each item supersedes contradicting text above. Research: `docs/research/tool_tiers_hexworld_worldsim/summary.md`.
-
-1. **No verdict in the stage.** It loads a baked bundle and runs it; it neither authors nor judges.
-2. **Verdict = `SLOW_HydrologyTestbedVerdict`** (already the Feature 3 direction) over the shared runner (DraoiHexWorldSimRunner, to be specced; see @docs/research/tool_tiers_hexworld_worldsim/summary.md). Scripted mode carries the hard checks; Coupled checks stay `SLOW_` runs.
-3. **Scripted mode is the "world without a system" pattern:** hydrology alone with scripted input and no weather module, by `.diaapp` wiring plus scripted inputs. It stays in the stage as a debug mode.
-4. **Cards keep** layers, timeline and history, inspector, param sliders, the Scripted/Coupled switch, presets, forced years, year-step. Check lines, run controls and report buttons go. Export history may stay as a debug convenience writing to `out/` (not content); graphs belong in the Inspector (HexWorldInspector).
-5. (amended 2026-12-04, PD-015 live-only cards) **Live-only card.** The card shows the loaded world read-only (bundle id, size, hash), layers and overlays, click-a-cell values, live DraoiHexWorldHydrology sliders (ephemeral, with reset), live pokes (presets, forced wet/dry year, year-step, climate-cycle scrub in Coupled, speed and time controls) and readouts (balance gauge, `step_ms`, health). Moved out: the world and bundle picker (launch preset or `.diastage` `world_bundle`; from the editor "Open in testbed with this bundle"), the Scripted/Coupled switch (Scripted and Coupled chosen at launch as a preset value (both modes run the same modules and differ only in World Step order, so PD-010 allows a preset; the Inspector or a scenario setup line can switch it with `cow.hydrologytestbed.mode`, which reloads the world).), history, scrub, graphs, compare and Export history (Inspector, HexWorldInspector), the guided scenario section (launch `scenario=<id>`; the Inspector can trigger a scenario's setup commands), and saving tuned values (Editor, HexWorldEditor). Item 4's "timeline and history", "Scripted/Coupled switch" and "Export history" are superseded.
-5a. **Shared sections (amended 2026-12-04, audit).** HydrologyTestbed hosts the DraoiHexWorldHydrology card plus the shared `world`, `clock`, `health`, `viewer` sections; the climate-cycle pin is deferred. See CoWTestbedHost multi-panel-layout-v2.html.
-6. **Mockup.** `mockups/hydrologytestbed-card.html` must be redone to match before Feature 1 is approved for build; the HTML is not edited here. **Done 2026-12-04 (audit): redone as v5 (live-only card; shared sections in the CoWTestbedHost host v2), awaiting user sign-off.**
-
-### Open Design Questions (amendment)
-
-A. **Bundle size.** Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 2)
-B. **Bake-time precheck ownership.** Moved to Questions for HexWorldTestWorlds in @docs/research/tool_tiers_hexworld_worldsim/summary.md (amended 2026-12-04, PD-015). (item 3)
-C. **Plans.** Any plan rows for the scout-less precheck wiring, `cow.hydrologytestbed.run`, check lines and DiaAutomation need re-planning.
+**Known blockers:**
+- Real worlds wait on the baked precheck fix (Bake Test Worlds row 6, decided 2026-12-14). Test 3 also waits for World Generation amendment 8 (consumer-amendments row 14).
+- DraoiHexWorldHydrology Features 3, 5 and 6 are still being built.
