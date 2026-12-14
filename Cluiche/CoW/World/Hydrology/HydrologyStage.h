@@ -16,6 +16,7 @@
 #include <World/Hydrology/SinkTable.h>
 #include <World/WorldStep/WorldStepStageBase.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -44,6 +45,11 @@ struct HydrologySpinUpInput
 {
     Draoi::HexWorld::Hydrology::HydrologyTerrain terrain;
     Draoi::HexWorld::Hydrology::HydrologyParameters params;
+    // Spin-up request, copied on SimPU at announce. The driver is borrowed (must outlive the job); null = coupled spin-up
+    // would be needed, which is not available (D6), so the start is seed-only.
+    const Draoi::HexWorld::Hydrology::FixedWaterInput* driver = nullptr;
+    uint32_t spinupWeeks = 0;
+    float startColdness = 0.0f;   // uniform coldness of the start phase for the phase seed, 0..1
 };
 
 class HydrologyHooks : public HydrologyStageBase::Hooks
@@ -51,7 +57,22 @@ class HydrologyHooks : public HydrologyStageBase::Hooks
 public:
     typedef Draoi::HexWorld::Hydrology::HydrologySimulation Sim;
 
-    bool InitialiseSim(Sim& sim, const WorldStep::WorldView& world, HydrologyStageBase::CauseCode& cause) override;
+    // Initialise + phase seed + (alone) spin-up on the fixed driver. Job thread.
+    bool InitialiseSim(Sim& sim, const WorldStep::WorldView& world, HydrologyStageBase::CauseCode& cause) override
+    {
+        return InitialiseImpl(sim, world, cause, true);
+    }
+    // Restore: the saved record replaces the state, so no seed and no spin-up.
+    bool InitialiseSimForRestore(Sim& sim, const WorldStep::WorldView& world, HydrologyStageBase::CauseCode& cause) override
+    {
+        return InitialiseImpl(sim, world, cause, false);
+    }
+    bool InitialiseImpl(Sim& sim, const WorldStep::WorldView& world, HydrologyStageBase::CauseCode& cause, bool spinUp);
+    // The revision whose spin-up was requested but failed or was cut short (0 = none). Job writes, SimPU reads.
+    uint32_t IncompleteRevision() const { return mIncompleteRevision.load(std::memory_order_acquire); }
+    // TEST HOOK: called on the job thread with the weeks done before each spin-up week; true cuts the spin-up short
+    // without superseding the revision.
+    std::function<bool(uint32_t)> spinUpCancelProbe;
     bool ExtraReady() const override { return HasWaterInput(); }
     bool LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::StepKey key) override;
     void ApplyEntry(Sim& working, HydrologyStepLatch& latch, const HydrologyEntry& entry) override;
@@ -117,6 +138,8 @@ public:
 
 private:
     mutable std::mutex mLock;
+    std::atomic<uint32_t> mLatestRevision{0};      // the revision a running spin-up must still serve; 0 = none
+    std::atomic<uint32_t> mIncompleteRevision{0};
     Draoi::HexWorld::Hydrology::HydrologyParameters mLastInitParams;
     uint32_t mInputRevision = 0;
     std::shared_ptr<const HydrologySpinUpInput> mInput;
@@ -146,6 +169,14 @@ public:
     void Update();
 
     void SetLaunchMode(LaunchMode mode) { mMode = mode; }
+    // Spin-up length in weeks (clamped to 0..520; config validation is the module's job) and the start phase's uniform
+    // coldness for the phase seed (clamped to 0..1, NaN = 0). Read at the next announced world.
+    void SetSpinUpWeeks(uint32_t weeks) { mSpinUpWeeks = weeks > 520u ? 520u : weeks; }
+    void SetStartColdness(float coldness) { mStartColdness = (coldness >= 0.0f && coldness <= 1.0f) ? coldness : (coldness > 1.0f ? 1.0f : 0.0f); }
+    uint32_t SpinUpWeeks() const { return mSpinUpWeeks; }
+    float StartColdness() const { return mStartColdness; }
+    // TEST HOOK: see HydrologyHooks::spinUpCancelProbe.
+    void SetSpinUpCancelProbeForTest(std::function<bool(uint32_t)> probe) { hooks.spinUpCancelProbe = std::move(probe); }
     void SetWorldSource(IHydrologyWorldSource* source) { mSource = source; }
     void SetRegistry(const Draoi::HexWorld::BiomeRegistry* registry) { hooks.registry = registry; }
     // TEST HOOK: the parameters every step latches while no sidecar is loaded (SnapshotParameters). Ignored once LoadParameters
@@ -244,6 +275,9 @@ private:
     IHydrologyWorldSource* mSource = nullptr;
     IHydrologySidecarSource* mSidecar = nullptr;
     LaunchMode mMode = LaunchMode::kThread;
+    uint32_t mSpinUpWeeks = 0;
+    float mStartColdness = 0.0f;
+    uint32_t mReportedIncomplete = 0;   // revision whose incomplete spin-up was already reported
 };
 
 } // namespace Hydrology

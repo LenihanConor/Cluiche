@@ -2,6 +2,8 @@
 
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
+#include <DiaParallelExecutor/SerialExecutor.h>
+#include <DraoiHexWorldHydrology/HydrologyRunner.h>
 #include <Shared/CoWCalendar.h>
 #include <World/Hydrology/HydrologyParameterRules.h>
 
@@ -22,6 +24,8 @@ void HydrologyHooks::Publish(uint32_t revision, std::shared_ptr<const HydrologyS
     std::lock_guard<std::mutex> guard(mLock);
     mInputRevision = revision;
     mInput = std::move(input);
+    mLatestRevision.store(revision, std::memory_order_release);
+    mIncompleteRevision.store(0, std::memory_order_release);
 }
 
 void HydrologyHooks::Invalidate()
@@ -29,6 +33,7 @@ void HydrologyHooks::Invalidate()
     std::lock_guard<std::mutex> guard(mLock);
     mInputRevision = 0;
     mInput.reset();
+    mLatestRevision.store(0, std::memory_order_release);   // cancels a running spin-up between weeks
 }
 
 void HydrologyHooks::OnStopExtra()
@@ -41,10 +46,10 @@ void HydrologyHooks::OnStopExtra()
 }
 
 // Runs on the spin-up job thread: reads only the revision's immutable input.
-// The sim handed back is the seed-only one (a fresh Initialise).
-// TODO(Task 18): run the spin-up weeks here before the sim is handed back; Task 17 readiness is the seed-only sim.
-bool HydrologyHooks::InitialiseSim(HydrologySimulation& sim, const WorldStep::WorldView& world,
-                                   HydrologyStageBase::CauseCode& cause)
+// Initialise, phase seed, then (alone) the spin-up weeks on the fixed driver. Seed-only when no spin-up is requested or no
+// driver is configured (coupled spin-up is not available, D6): healthy, one Info.
+bool HydrologyHooks::InitialiseImpl(HydrologySimulation& sim, const WorldStep::WorldView& world,
+                                    HydrologyStageBase::CauseCode& cause, bool spinUp)
 {
     DIA_TRACE_ZONE("HydrologyStage::Initialise", Dia::Observation::Trace::Category::kNone);
     cause = static_cast<uint32_t>(CauseCode::kNone);
@@ -70,6 +75,42 @@ bool HydrologyHooks::InitialiseSim(HydrologySimulation& sim, const WorldStep::Wo
         cause = static_cast<uint32_t>(CauseCode::kInitFailed);
         return false;
     }
+    if (!spinUp) { return true; }
+
+    // Phase seed: uniform coldness from start_coldness, no glacier mask, lakes only.
+    const uint32_t cellCount = world.width * world.height;
+    {
+        std::vector<float> coldness(cellCount, input->startColdness);
+        sim.ApplyPhaseSeed(coldness.data(), nullptr);
+    }
+    if (input->spinupWeeks == 0 || input->driver == nullptr)
+    {
+        if (mLatestRevision.load(std::memory_order_acquire) == world.revision)
+        {
+            DIA_LOG_INFO(kLogChannel, "HYD: world %u: seed-only start; coupled spin-up not available",
+                         static_cast<unsigned>(world.revision));
+        }
+        return true;
+    }
+
+    struct Progress { HydrologyHooks* hooks; uint32_t revision; bool superseded; } progress{ this, world.revision, false };
+    auto cancelled = [](void* context, uint32_t weeksDone) -> bool {
+        Progress& p = *static_cast<Progress*>(context);
+        if (p.hooks->mLatestRevision.load(std::memory_order_acquire) != p.revision) { p.superseded = true; return true; }
+        return p.hooks->spinUpCancelProbe && p.hooks->spinUpCancelProbe(weeksDone);
+    };
+    DIA_LOG_INFO(kLogChannel, "HYD: spin-up start for world %u, %u weeks", static_cast<unsigned>(world.revision),
+                 static_cast<unsigned>(input->spinupWeeks));
+    Dia::ParallelExecutor::SerialExecutor executor;
+    Draoi::HexWorld::Hydrology::HydrologyRunner runner(sim);
+    const bool finished = runner.RunFixed(*input->driver, input->spinupWeeks, input->params, executor, cancelled, &progress);
+    if (!finished)
+    {
+        if (progress.superseded) { return false; }   // a newer world replaced this one: not a failure, the result is dropped
+        mIncompleteRevision.store(world.revision, std::memory_order_release);   // SimPU reports it from Update
+        return true;                                  // the whole weeks run so far stand
+    }
+    DIA_LOG_INFO(kLogChannel, "HYD: spin-up finished for world %u", static_cast<unsigned>(world.revision));
     return true;
 }
 
@@ -314,6 +355,14 @@ void HydrologyStage::Update()
 {
     HydrologyStageBase::Update();
     CheckWaterInput();
+    const uint32_t incomplete = hooks.IncompleteRevision();
+    if (incomplete != 0 && incomplete != mReportedIncomplete && incomplete == GetWorld().revision)
+    {
+        mReportedIncomplete = incomplete;
+        DIA_LOG_WARNING(kLogChannel, "HYD: spin-up for world %u failed or was cut short, starting from the state reached",
+                        static_cast<unsigned>(incomplete));
+        ReportDegradedCause(kCauseSpinUpIncomplete);
+    }
 }
 
 void HydrologyStage::CheckWaterInput()
@@ -385,6 +434,10 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
     }
     hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
     hooks.SnapshotParameters(input->params);
+    mReportedIncomplete = 0;
+    input->driver = hooks.fixedInput;
+    input->spinupWeeks = mSpinUpWeeks;
+    input->startColdness = mStartColdness;
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
 }
