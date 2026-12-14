@@ -3,7 +3,7 @@ schema: dia.module.v1
 module_id: dia.attribute
 name: DiaAttribute
 owner_team: TBD
-layer: domain/gameplay/core
+layer: assets/core
 status: active
 maturity: dev
 
@@ -12,9 +12,9 @@ language: cpp
 parent_module_id: dia.root
 
 summary: >
-  Generic data-driven gameplay attribute/stat framework — named attributes (Health, Strength, etc.)
-  resolved from a base value plus a modifier stack (Add / Multiply / Override), clamped to
-  schema-defined bounds.
+  Generic data-driven attribute and parameter framework — named, ranged values resolved from a
+  base value plus a modifier stack (Add / Multiply / Override), clamped to schema-defined bounds,
+  with live-editable parameter files and bindings.
 
 intent: >
   Provides AttributeSchema (JSON asset loading + validation) and AttributeSet (runtime resolution)

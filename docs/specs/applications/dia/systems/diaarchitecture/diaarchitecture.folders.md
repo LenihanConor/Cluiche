@@ -17,7 +17,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 `DiaGeometry2D` `DiaGeometry3D` `DiaMaths`
 
 ### 1.1-Services
-`DiaAPI` `DiaDebugProtocol` `DiaDebugServer` `DiaDeferredStep` `DiaImGui` `DiaMailbox` `DiaMessageBus` `DiaObservation` `DiaPicking` `DiaPython` `DiaSaveGame` `DiaSerializer` `DiaStateMachine` `DiaStreams` `DiaWebSocket`
+`DiaAPI` `DiaCondition` `DiaDebugProtocol` `DiaDebugServer` `DiaDeferredStep` `DiaImGui` `DiaMailbox` `DiaMessageBus` `DiaObservation` `DiaPicking` `DiaPython` `DiaSaveGame` `DiaSerializer` `DiaStateMachine` `DiaStreams` `DiaWebSocket`
 
 ### 1.2-Application
 `DiaApplicationFlow` `DiaAutomation` `DiaEditor` `DiaGame`
@@ -30,7 +30,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 ## Assets
 
 ### 2.0-Assets
-`DiaAsset` `DiaAssetCatalogue` `DiaAssetRuntime` `DiaEntity` `DiaMesh3D` `DiaValueSchema`
+`DiaAsset` `DiaAssetCatalogue` `DiaAssetRuntime` `DiaAttribute` `DiaEntity` `DiaMesh3D` `DiaValueSchema`
 
 ---
 
@@ -40,7 +40,7 @@ Current assignment of every Dia `.vcxproj` to a numbered Visual Studio solution 
 `DiaAnimation2D` `DiaIK2D` `DiaRig2D`
 
 ### 3.0-Gameplay
-`DiaAIBudget` `DiaAICallout` `DiaAttribute` `DiaBehaviourTree` `DiaBlackboard` `DiaCondition` `DiaEconomy` `DiaEntitySpatial` `DiaEntitySpawner` `DiaFlowField` `DiaGridVisibility` `DiaHTN` `DiaObjective` `DiaOrder` `DiaPathfinding` `DiaRules` `DiaScalarField` `DiaSensor` `DiaSimTime` `DiaSteering` `DiaTriggerScript` `DiaUtilityAI`
+`DiaAIBudget` `DiaAICallout` `DiaBehaviourTree` `DiaBlackboard` `DiaEconomy` `DiaEntitySpatial` `DiaEntitySpawner` `DiaFlowField` `DiaGridVisibility` `DiaHTN` `DiaObjective` `DiaOrder` `DiaPathfinding` `DiaRules` `DiaScalarField` `DiaSensor` `DiaSimTime` `DiaSteering` `DiaTriggerScript` `DiaUtilityAI`
 
 ### 3.0-Physics
 `DiaRigidBody2D` `DiaSoftBody2D`

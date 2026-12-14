@@ -63,7 +63,7 @@ namespace Dia::Bgfx3D {
 }
 ```
 
-- **Built on existing Dia capability, nothing new for loading or reload:** the file is read with DiaCore Json; pass parameters are plain structs (`PostCompositeParams` etc.) set through `SetPassParams`; the application owns the `ParameterFile`, DiaValueSchema sidecar and `ParamBinding` (DiaAttribute is gameplay-domain and DiaBgfx3D may not depend on it); live reload uses `FileWatcher` (DiaCore).
+- **Built on existing Dia capability, nothing new for loading or reload:** the file is read with DiaCore Json; pass parameters are plain structs (`PostCompositeParams` etc.) set through `SetPassParams`; the application owns the `ParameterFile`, DiaValueSchema sidecar and `ParamBinding` (DiaAttribute sits in `assets/core` since the 2026-12-14 retag, so DiaBgfx3D could use it, but pass parameters stay plain structs); live reload uses `FileWatcher` (DiaCore).
 - Every renderer already takes its view id in its constructor (`MeshRenderer`, `ShadowRenderer`, `DebugGeometry3DRenderer`); only `Canvas3D` hardcodes the ids. The pipeline replaces those constants. Layers map to bgfx view ids through `setViewOrder`, so reordering needs no renderer change.
 - **Who decides what.** The pipeline owns *order*. A consumer owns *whether* it submits (DraoiHexWorldRender3D's `layers.*` toggles stay and simply skip submission).
 - The scene target comes from Feature A; layers before `post` render into it, `post` reads it, `debug3d` and `ui` draw on the backbuffer.
