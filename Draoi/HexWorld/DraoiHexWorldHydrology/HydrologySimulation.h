@@ -91,6 +91,8 @@ public:
     // Per cell: 1 when the cell is inundated by the committed basin levels (IsInundated), else 0 (including cells with
     // no basin). Sized at Initialise and rebuilt in place, never reallocated.
     const Dia::Core::Containers::DynamicArray<uint8_t>& Inundated() const { return mInundated; }
+    // Per working basin: number of its inundated cells (sum of Inundated() over the footprint); rebuilt with Inundated().
+    const Dia::Core::Containers::DynamicArray<uint32_t>& InundatedCounts() const { return mInundatedCount; }
 
     // Pure query over the working basin set: Lake / Dry for a footprint cell of a working lake / non-lake basin, None for
     // every other cell (including a dropped tiny depression), an out-of-range cell, or before a successful Initialise.
@@ -134,6 +136,7 @@ private:
     BiomeIndex       mFallbackBiome = kNoBiome;
     Dia::Core::Containers::DynamicArray<uint32_t> mBasinPit;     // per working basin
     Dia::Core::Containers::DynamicArray<uint8_t>  mInundated;    // per cell
+    Dia::Core::Containers::DynamicArray<uint32_t> mInundatedCount; // per working basin
     BiomeIndex          mOceanBiome = kNoBiome;
     BiomeIndex          mLakeBiome = kNoBiome;
     uint32_t         mDroppedBasinCount = 0;

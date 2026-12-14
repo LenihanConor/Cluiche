@@ -126,17 +126,38 @@ void RunCascade(StepContext& ctx)
     const uint32_t chunkCount = trees.ChunkCount();
     if (chunkCount == 0) return;
     HydrologyFields& f = *ctx.fields;
+    BasinState& basins = *ctx.basins;
     const BiomeIndex ocean = ctx.oceanBiome;
     const uint32_t* downstream = &(*ctx.downstream)[0];
     const float* release = &(*ctx.releaseRate)[0];
     const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t workingCount = ctx.working->Size();
+    const uint32_t* basinOfCell = workingCount ? &(*ctx.basinOfCell)[0] : nullptr;
+    const uint32_t* pit = workingCount ? &(*ctx.basinPit)[0] : nullptr;
+    const uint32_t* working = workingCount ? &(*ctx.working)[0] : nullptr;
+    const uint32_t* openCount = workingCount ? &(*ctx.inundatedCount)[0] : nullptr;
+    const float* temperature = ctx.input ? ctx.input->temperature : nullptr;
+    const double evapRate = ctx.params->basinEvapRate > 0.0f ? static_cast<double>(ctx.params->basinEvapRate) : 0.0;
     double* inflow = &ctx.cascade->inflow[0];
     double* chunkSea = &ctx.cascade->chunkSeaOut[0];
+    double* chunkEvap = &ctx.cascade->chunkEvapOut[0];
+    double* direct = workingCount ? &ctx.cascade->basinDirect[0] : nullptr;
 
     ctx.executor->ParallelFor(chunkCount, 1, [&](uint32_t begin, uint32_t end) {
         for (uint32_t g = begin; g < end; ++g)
         {
-            double sea = 0.0;
+            double sea = 0.0, evapOut = 0.0;
+            // Delivers `amount` to cell `d`: Ocean is the sea; an inundated cell or a basin's pit is that basin's node;
+            // anything else is that cell's inflow. `ownBasin` is the basin whose pit cell is delivering (kNoBasin otherwise):
+            // a pit stepping into its own footprint has no cell edge, so that water joins the basin node as well.
+            auto route = [&](double amount, uint32_t d, uint32_t ownBasin) {
+                if (terrain.biome[d] == ocean) { sea += amount; return; }
+                const uint32_t bw = basinOfCell ? basinOfCell[d] : kNoBasin;
+                if (bw != kNoBasin && (inundated[d] || pit[bw] == d || bw == ownBasin))
+                    inflow[n + bw] += amount;
+                else
+                    inflow[d] += amount;
+            };
             for (uint32_t t = trees.chunkFirst[g]; t < trees.chunkFirst[g + 1]; ++t)
             {
                 const uint32_t first = trees.treeFirst[t], last = trees.treeFirst[t + 1];
@@ -144,9 +165,37 @@ void RunCascade(StepContext& ctx)
                 for (uint32_t i = first; i < last; ++i)
                 {
                     const uint32_t node = trees.treeNodes[i];
-                    if (node >= n) continue;   // SEAM (water-pipeline task 9): basin node behaviour goes here
+                    if (node >= n)
+                    {
+                        // Basin node: fill, evaporate from the open water, spill the excess the same pass.
+                        const uint32_t w = node - n;
+                        const BasinRecord& rec = terrain.basins[working[w]];
+                        double volume = static_cast<double>(basins.volume[w]) + inflow[node] + direct[w];
+                        direct[w] = 0.0;
+                        inflow[node] = 0.0;
+                        if (evapRate > 0.0 && openCount[w] > 0)
+                        {
+                            double sumT = 0.0;
+                            if (temperature)
+                                for (uint32_t j = rec.firstCell; j < rec.firstCell + rec.cellCount; ++j)
+                                    if (inundated[terrain.basinCells[j]]) sumT += static_cast<double>(temperature[terrain.basinCells[j]]);
+                            const double meanT = sumT / static_cast<double>(openCount[w]);
+                            const double openCells = static_cast<double>(openCount[w]) * (1.0 - static_cast<double>(basins.iceFraction[w]));
+                            const double evap = std::min(evapRate * meanT * openCells, volume);
+                            if (evap > 0.0) { volume -= evap; evapOut += evap; }
+                        }
+                        const double capacity = static_cast<double>(ctx.curves[w].Capacity());
+                        if (volume > capacity)
+                        {
+                            route(volume - capacity, rec.spillCell, kNoBasin);
+                            volume = capacity;
+                        }
+                        basins.volume[w] = static_cast<float>(volume);
+                        basins.level[w] = ctx.curves[w].LevelForVolume(basins.volume[w]);
+                        continue;
+                    }
                     if (terrain.biome[node] == ocean) continue;   // Ocean cells are terminals and never accumulate
-                    if (inundated[node]) continue;   // SEAM (task 9): inundated footprint cells belong to their basin
+                    if (inundated[node]) continue;   // inundated footprint cells belong to their basin (their store is frozen in place)
                     const double total = static_cast<double>(f.riverStore[node]) + inflow[node];
                     const double out = static_cast<double>(release[node]) * total;
                     f.riverStore[node] = static_cast<float>(total - out);
@@ -154,19 +203,22 @@ void RunCascade(StepContext& ctx)
                     const uint32_t d = downstream[node];
                     if (d == Dia::Geometry2D::kNoCell)
                         f.surfaceWater[node] += static_cast<float>(out);   // land terminal (flow sink) keeps its water
-                    else if (terrain.biome[d] == ocean)
-                        sea += out;
                     else
-                        inflow[d] += out;
+                    {
+                        const uint32_t own = basinOfCell ? basinOfCell[node] : kNoBasin;
+                        route(out, d, own != kNoBasin && pit[own] == node ? own : kNoBasin);
+                    }
                 }
             }
             chunkSea[g] = sea;
+            chunkEvap[g] = evapOut;
         }
     });
 
-    double seaOut = 0.0;
-    for (uint32_t g = 0; g < chunkCount; ++g) seaOut += chunkSea[g];   // range order: bit-identical at any executor split
+    double seaOut = 0.0, evap = 0.0;
+    for (uint32_t g = 0; g < chunkCount; ++g) { seaOut += chunkSea[g]; evap += chunkEvap[g]; }   // range order: bit-identical at any executor split
     ctx.totals->seaOut += seaOut;
+    ctx.totals->basinEvapOut += evap;
 }
 
 } // Draoi::HexWorld::Hydrology

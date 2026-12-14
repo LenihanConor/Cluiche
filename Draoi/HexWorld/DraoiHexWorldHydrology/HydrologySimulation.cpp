@@ -424,6 +424,9 @@ void HydrologySimulation::BuildInundated()
     const uint32_t n = mInundated.Size();
     for (uint32_t c = 0; c < n; ++c)
         mInundated[c] = IsInundated(mTerrain, mBasins, c, mBasinOfCell[c]) ? 1 : 0;
+    for (uint32_t w = 0; w < mInundatedCount.Size(); ++w) mInundatedCount[w] = 0;
+    for (uint32_t c = 0; c < n; ++c)
+        if (mInundated[c]) ++mInundatedCount[mBasinOfCell[c]];
 }
 
 void HydrologySimulation::BuildRoutingTables()
@@ -440,6 +443,12 @@ void HydrologySimulation::BuildRoutingTables()
     mCascade.chunkSeaOut.RemoveAll();
     mCascade.chunkSeaOut.Reserve(mTrees.ChunkCount() + 8);
     for (uint32_t i = 0; i < mTrees.ChunkCount(); ++i) mCascade.chunkSeaOut.Add(0.0);
+    mCascade.chunkEvapOut.RemoveAll();
+    mCascade.chunkEvapOut.Reserve(mTrees.ChunkCount() + 8);
+    for (uint32_t i = 0; i < mTrees.ChunkCount(); ++i) mCascade.chunkEvapOut.Add(0.0);
+    mCascade.basinDirect.RemoveAll();
+    mCascade.basinDirect.Reserve(mWorkingBasins.Size() + 8);
+    for (uint32_t w = 0; w < mWorkingBasins.Size(); ++w) mCascade.basinDirect.Add(0.0);
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 
@@ -499,6 +508,11 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     ctx.downstream = &mDownstream;
     ctx.releaseRate = &mReleaseRate;
     ctx.inundated = &mInundated;
+    ctx.basinOfCell = &mBasinOfCell;
+    ctx.basinPit = &mBasinPit;
+    ctx.working = &mWorkingBasins;
+    ctx.inundatedCount = &mInundatedCount;
+    ctx.curves = mCurves.data();
     ctx.trees = &mTrees;
     ctx.cascade = &mCascade;
     RunPasses(ctx);
@@ -589,6 +603,9 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mInundated.RemoveAll();
     mInundated.Reserve(n + 8);
     for (uint32_t c = 0; c < n; ++c) mInundated.Add(0);
+    mInundatedCount.RemoveAll();
+    mInundatedCount.Reserve(workingCount + 8);
+    for (uint32_t w = 0; w < workingCount; ++w) mInundatedCount.Add(0);
     BuildInundated();
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     mBiomeCount = biomes.Count();

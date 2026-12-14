@@ -334,6 +334,28 @@ inline HydrologyTerrain MakeBasinWithInflowAndOutflow()
     return t;
 }
 
+// AC 17: three one-cell lake basins in series down column x=1. Inflow river cell (1,0); lake A at (1,1) (bed 8.0), spill cell
+// (1,2); lake B at (1,3) (bed 7.5), spill cell (1,4); lake C at (1,5) (bed 8.2), spill cell (1,6); mouth cell (1,7) (a sink;
+// tests mark it Ocean). Spill height 9 everywhere. Every spill cell and the inflow cell is a river cell flowing S (4), so a
+// spill delivers straight into the next lake's footprint cell.
+inline HydrologyTerrain MakeBasinChain3()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float bedA = 8.0f, bedB = 7.5f, bedC = 8.2f;
+    AddColumnBasin(t, 1, 1, 1, &bedA, 9.0f, true);
+    AddColumnBasin(t, 1, 3, 1, &bedB, 9.0f, true);
+    AddColumnBasin(t, 1, 5, 1, &bedC, 9.0f, true);
+    for (uint32_t y : { 0u, 2u, 4u, 6u })
+    {
+        t.isRiver[Idx(t, 1, y)] = 1;
+        t.flowDirection[Idx(t, 1, y)] = 4;
+    }
+    t.elevation[Idx(t, 1, 7)] = 8.0f;
+    t.bedElevation[Idx(t, 1, 7)] = 8.0f;
+    return t;
+}
+
 // AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.
 inline void MarkProtected(HydrologyTerrain& t,

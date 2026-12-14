@@ -396,3 +396,335 @@ TEST(HydrologyPipelineCascade, BitIdenticalAcrossExecutors)
     HT::ReverseRangeExecutor rev;
     expectSame(run(rev), "reverse");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 9: basin nodes. Expected values come from hand arithmetic in each test (capacity = sum(spill - bed) * depthScale,
+// level above every bed = (V / depthScale + sum(beds)) / cellCount), never from BasinCurve.
+
+namespace
+{
+    // MakeBasinWithInflowAndOutflow: lake column x=1 rows 1..4, beds below, spill 9 at (1,5), inflow river cell (1,0).
+    constexpr float kLakeBeds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    constexpr float kLakeBedSum = 31.5f;
+    uint32_t At(const HydrologyTerrain& t, uint32_t x, uint32_t y) { return TestGridDetail::Idx(t, x, y); }
+
+    // Sets basin 0's committed volume and level (all four lake cells open, level above every bed).
+    void SetLake(Rig& r, double volume)
+    {
+        const double s = r.params.basinDepthScale;
+        HT::MutableBasins(r.sim).volume[0] = static_cast<float>(volume);
+        HT::MutableBasins(r.sim).level[0] = static_cast<float>((volume / s + kLakeBedSum) / 4.0);
+        r.sim.RebaselineStorage();
+    }
+}
+
+// AC 13: inflow into a basin fills it and raises its level along the capacity curve.
+TEST(HydrologyPipelineCascade, BasinInflowFillsAndRaisesLevelAlongCurve)
+{
+    Rig r;
+    r.SetK(0.5f);
+    const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 1u);
+    const double s = r.params.basinDepthScale;
+    ASSERT_GT(s, 0.0);
+    SetLake(r, 3.0 * s);                                  // level 8.625, above every bed
+    const double P = 0.8 * s, k = 0.5;
+    r.F().riverStore[At(t, 1, 0)] = static_cast<float>(P);
+    r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.Step(ex);
+    const double expectVolume = 3.0 * s + k * P;          // 3.4 s, below the capacity of 4.5 s
+    EXPECT_NEAR(r.sim.Basins().volume[0], expectVolume, 1e-4 * expectVolume);
+    EXPECT_NEAR(r.sim.Basins().level[0], (expectVolume / s + kLakeBedSum) / 4.0, 1e-4);   // 8.725
+    EXPECT_NEAR(r.sim.Fields().riverFlow[At(t, 1, 0)], k * P, 1e-4 * k * P);
+    EXPECT_FLOAT_EQ(r.sim.Fields().riverStore[At(t, 1, 5)], 0.0f);   // nothing reached the spill cell
+    ExpectBalance(r.sim.LastTotals());
+    EXPECT_NEAR(r.sim.LastTotals().basinStore, expectVolume, 1e-4 * expectVolume);
+}
+
+// AC 13a: above capacity the overflow leaves through the spill cell the same week and the volume is the capacity.
+TEST(HydrologyPipelineCascade, BasinOverflowLeavesThroughSpillCellSameWeek)
+{
+    Rig r;
+    r.SetK(0.5f);
+    const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const double s = r.params.basinDepthScale;
+    const double capacity = (1.0 + 1.5 + 1.5 + 0.5) * s;   // sum(9 - bed) * s = 4.5 s
+    SetLake(r, 4.4 * s);
+    const double P = 1.0 * s, k = 0.5;
+    r.F().riverStore[At(t, 1, 0)] = static_cast<float>(P);
+    r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.Step(ex);
+    const double overflow = 4.4 * s + k * P - capacity;     // 0.4 s
+    EXPECT_NEAR(r.sim.Basins().volume[0], capacity, 1e-4 * capacity);
+    EXPECT_NEAR(r.sim.Basins().level[0], 9.0, 1e-4);
+    // Spill cell (1,5) is a river cell: out = k * overflow this very week, the rest stays in its river store.
+    EXPECT_NEAR(r.sim.Fields().riverFlow[At(t, 1, 5)], k * overflow, 1e-4 * overflow);
+    EXPECT_NEAR(r.sim.Fields().riverStore[At(t, 1, 5)], (1.0 - k) * overflow, 1e-4 * overflow);
+    // (1,6) is the land terminal: it received k * overflow, released k of it, kept the rest and the released share as surface water.
+    EXPECT_NEAR(r.sim.Fields().surfaceWater[At(t, 1, 6)], k * k * overflow, 1e-4 * overflow);
+    ExpectBalance(r.sim.LastTotals());
+}
+
+// AC 13c: water on a dry basin's footprint follows the in-basin directions to the pit and never crosses to the spill.
+TEST(HydrologyPipelineCascade, DryBasinFootprintWaterReachesPitAndDoesNotCrossToSpill)
+{
+    Rig r;
+    r.SetK(0.5f);
+    const HydrologyTerrain t = AllLand(MakeDryBasinCrossedBySpillDirections());   // WG directions all S, pit at (3,3)
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const double s = r.params.basinDepthScale, k = 0.5, P = 100.0;
+    r.F().riverStore[At(t, 3, 1)] = static_cast<float>(P);
+    r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.Step(ex);
+    // (3,1) releases k P into (3,2); (3,2) releases k^2 P into the pit, which enters the basin volume.
+    const double expectVolume = k * k * P;
+    EXPECT_NEAR(r.sim.Basins().volume[0], expectVolume, 1e-4 * expectVolume);
+    // Beds 7, 8, 8, 8 lie below the level: V = s * (4 L - 31) for 8 < L < 8.5.
+    const double expectLevel = (expectVolume / s + 31.0) / 4.0;
+    ASSERT_GT(expectLevel, 8.0);
+    ASSERT_LT(expectLevel, 8.5);
+    EXPECT_NEAR(r.sim.Basins().level[0], expectLevel, 1e-4);
+    const uint32_t spill = At(t, 3, 7);
+    EXPECT_FLOAT_EQ(r.sim.Fields().riverStore[spill], 0.0f);
+    EXPECT_FLOAT_EQ(r.sim.Fields().surfaceWater[spill], 0.0f);
+    EXPECT_FLOAT_EQ(r.sim.Fields().riverFlow[spill], 0.0f);
+    ExpectBalance(r.sim.LastTotals());
+}
+
+// AC 14: a tiny depression is never inundated and routes at the World Generation directions.
+TEST(HydrologyPipelineCascade, TinyDepressionRoutesAtWorldGenerationDirections)
+{
+    Rig r;
+    r.SetK(0.5f);
+    HydrologyTerrain t = AllLand(MakeTinyDepressions());   // basin 0: column x=1 rows 1..2, dropped; spill cell (1,3)
+    t.flowDirection[At(t, 1, 1)] = 4;
+    t.flowDirection[At(t, 1, 2)] = 4;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.BasinKindOf(At(t, 1, 1)), BasinKind::None);
+    EXPECT_EQ(r.sim.BasinKindOf(At(t, 1, 2)), BasinKind::None);
+    r.F().riverStore[At(t, 1, 1)] = 100.0f;
+    r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.Step(ex);
+    EXPECT_EQ(r.sim.Inundated()[At(t, 1, 1)], 0);
+    EXPECT_EQ(r.sim.Inundated()[At(t, 1, 2)], 0);
+    EXPECT_NEAR(r.sim.Fields().riverStore[At(t, 1, 1)], 50.0, 1e-3);
+    EXPECT_NEAR(r.sim.Fields().riverStore[At(t, 1, 2)], 25.0, 1e-3);
+    EXPECT_NEAR(r.sim.Fields().riverStore[At(t, 1, 3)], 12.5, 1e-3);
+    EXPECT_NEAR(r.sim.Fields().surfaceWater[At(t, 1, 3)], 12.5, 1e-3);
+    ExpectBalance(r.sim.LastTotals());
+}
+
+namespace
+{
+    // MakeBasinChain3 with the mouth (1,7) an Ocean cell; K = 0.5; every lake at its capacity (level = spill height 9).
+    struct ChainRig
+    {
+        Rig r;
+        HydrologyTerrain t;
+        double cap[3] = { 0, 0, 0 };
+        bool Init()
+        {
+            r.SetK(0.5f);
+            t = OceanMouth(MakeBasinChain3(), r.ocean, At(MakeBasinChain3(), 1, 7));
+            if (!r.Init(t)) return false;
+            const double s = r.params.basinDepthScale;
+            cap[0] = (9.0 - 8.0) * s;
+            cap[1] = (9.0 - 7.5) * s;
+            cap[2] = (9.0 - 8.2) * s;
+            for (uint32_t w = 0; w < 3; ++w)
+            {
+                HT::MutableBasins(r.sim).volume[w] = static_cast<float>(cap[w]);
+                HT::MutableBasins(r.sim).level[w] = 9.0f;
+            }
+            r.sim.RebaselineStorage();
+            return true;
+        }
+    };
+}
+
+// AC 17: three basins in series, all at spill, pass an inflow pulse to the sea in one week.
+TEST(HydrologyPipelineCascade, ThreeBasinsInSeriesAtSpillPassPulseToSeaSameWeek)
+{
+    ChainRig c;
+    ASSERT_TRUE(c.Init()) << c.r.err.AsCStr();
+    ASSERT_EQ(c.r.sim.WorkingBasins().Size(), 3u);
+    const double P = 100.0, k = 0.5;
+    c.r.F().riverStore[At(c.t, 1, 0)] = static_cast<float>(P);
+    c.r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    c.r.Step(ex);
+    // (1,0) -> A: kP over; A spills it to (1,2) which releases k of it; and so on: k^4 P reaches the sea this week.
+    EXPECT_NEAR(c.r.sim.LastTotals().seaOut, P * std::pow(k, 4), 1e-4);
+    for (uint32_t w = 0; w < 3; ++w)
+    {
+        EXPECT_NEAR(c.r.sim.Basins().volume[w], c.cap[w], 1e-4 * c.cap[w]) << "basin " << w;
+        EXPECT_NEAR(c.r.sim.Basins().level[w], 9.0, 1e-4) << "basin " << w;
+    }
+    EXPECT_NEAR(c.r.sim.Fields().riverFlow[At(c.t, 1, 2)], P * k * k, 1e-4);
+    EXPECT_NEAR(c.r.sim.Fields().riverFlow[At(c.t, 1, 4)], P * k * k * k, 1e-4);
+    EXPECT_NEAR(c.r.sim.Fields().riverFlow[At(c.t, 1, 6)], P * k * k * k * k, 1e-4);
+}
+
+// Balance on the basin-chain grid every week (through totals) and the pulse drains to the sea in the end.
+TEST(HydrologyPipelineCascade, BasinChainBalancesEveryWeekAndDrainsToSea)
+{
+    ChainRig c;
+    ASSERT_TRUE(c.Init()) << c.r.err.AsCStr();
+    c.r.F().riverStore[At(c.t, 1, 0)] = 100.0f;
+    c.r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    double sea = 0.0;
+    for (uint32_t w = 0; w < 80; ++w)
+    {
+        c.r.Step(ex);
+        sea += c.r.sim.LastTotals().seaOut;
+        const WaterTotals& tot = c.r.sim.LastTotals();
+        EXPECT_LE(std::abs(tot.error), 1e-4 * std::max({ tot.in, tot.seaOut, tot.storage, 1.0 })) << "week " << w;
+    }
+    EXPECT_NEAR(sea, 100.0, 1e-2);
+}
+
+// Basin evaporation: basin.evap_rate * mean T over the inundated cells * inundatedCount * (1 - iceFraction), to basinEvapOut.
+TEST(HydrologyPipelineCascade, BasinEvaporationUsesOpenCellsAndMeanTemperature)
+{
+    for (float ice : { 0.0f, 0.5f })
+    {
+        Rig r;
+        r.SetK(0.5f);
+        r.params.basinEvapRate = 0.05f;
+        const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        const double s = r.params.basinDepthScale;
+        SetLake(r, 3.0 * s);
+        HT::MutableBasins(r.sim).iceFraction[0] = ice;
+        const uint32_t n = static_cast<uint32_t>(t.width) * t.height;
+        std::vector<float> temp(n, 0.9f);
+        const float lakeT[4] = { 0.2f, 0.4f, 0.6f, 0.8f };   // mean over the four inundated cells = 0.5
+        for (uint32_t i = 0; i < 4; ++i) temp[At(t, 1, 1 + i)] = lakeT[i];
+        WaterInput in;
+        in.temperature = temp.data();
+        Dia::ParallelExecutor::SerialExecutor ex;
+        r.sim.Step(r.params, in, ex);
+        const double expectEvap = 0.05 * 0.5 * (4.0 * (1.0 - ice));   // 0.1 and 0.05
+        EXPECT_NEAR(r.sim.LastTotals().basinEvapOut, expectEvap, 1e-5) << "ice " << ice;
+        EXPECT_NEAR(r.sim.Basins().volume[0], 3.0 * s - expectEvap, 1e-4) << "ice " << ice;
+        ExpectBalance(r.sim.LastTotals());
+    }
+}
+
+// Basin evaporation is clipped to the volume in the basin.
+TEST(HydrologyPipelineCascade, BasinEvaporationIsClippedToVolume)
+{
+    Rig r;
+    r.SetK(0.5f);
+    r.params.basinEvapRate = 0.05f;
+    const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    HT::MutableBasins(r.sim).volume[0] = 0.04f;
+    HT::MutableBasins(r.sim).level[0] = 8.6f;   // above every bed, so all four cells are inundated
+    r.sim.RebaselineStorage();
+    const uint32_t n = static_cast<uint32_t>(t.width) * t.height;
+    std::vector<float> temp(n, 0.5f);
+    WaterInput in;
+    in.temperature = temp.data();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.sim.Step(r.params, in, ex);
+    EXPECT_NEAR(r.sim.LastTotals().basinEvapOut, 0.04, 1e-6);   // wanted 0.05 * 0.5 * 4 = 0.1
+    EXPECT_NEAR(r.sim.Basins().volume[0], 0.0, 1e-6);
+    ExpectBalance(r.sim.LastTotals());
+}
+
+// Water seeded on an inundated cell (Task 6b seeds river cells on lake footprints) stays in storage: neither lost nor counted twice.
+TEST(HydrologyPipelineCascade, WaterSeededOnInundatedCellStaysInStorage)
+{
+    // Twin rigs, identical but for 7 units of river water on inundated footprint cell (1,2): storage differs by exactly 7.
+    Rig seeded, plain;
+    const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    for (Rig* r : { &seeded, &plain })
+    {
+        r->SetK(0.5f);
+        ASSERT_TRUE(r->Init(t)) << r->err.AsCStr();
+        SetLake(*r, 3.0 * r->params.basinDepthScale);
+    }
+    seeded.F().riverStore[At(t, 1, 2)] = 7.0f;
+    seeded.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t w = 0; w < 3; ++w)
+    {
+        seeded.Step(ex);
+        plain.Step(ex);
+        EXPECT_FLOAT_EQ(seeded.sim.Fields().riverStore[At(t, 1, 2)], 7.0f);
+        EXPECT_NEAR(seeded.sim.LastTotals().storage - plain.sim.LastTotals().storage, 7.0, 1e-4);
+        EXPECT_NEAR(seeded.sim.LastTotals().basinStore, plain.sim.LastTotals().basinStore, 1e-6);
+        ExpectBalance(seeded.sim.LastTotals());
+    }
+}
+
+// Determinism: the basin chain plus a store on every other cell, evaporation on, bit-identical at any executor split.
+TEST(HydrologyPipelineCascade, BasinChainBitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> store, flow, surface, volume, level;
+        double sea = 0.0, evap = 0.0;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        ChainRig c;
+        c.r.params.basinEvapRate = 0.02f;
+        EXPECT_TRUE(c.Init()) << c.r.err.AsCStr();
+        const uint32_t n = static_cast<uint32_t>(c.t.width) * c.t.height;
+        for (uint32_t i = 0; i < n; ++i) c.r.F().riverStore[i] = 1.0f + 0.37f * static_cast<float>((i * 13) % 11);
+        c.r.sim.RebaselineStorage();
+        std::vector<float> temp(n, 0.6f);
+        WaterInput in;
+        in.temperature = temp.data();
+        Snapshot s;
+        for (uint32_t w = 0; w < 12; ++w)
+        {
+            c.r.sim.Step(c.r.params, in, ex);
+            s.sea += c.r.sim.LastTotals().seaOut;
+            s.evap += c.r.sim.LastTotals().basinEvapOut;
+        }
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            s.store.push_back(c.r.sim.Fields().riverStore[i]);
+            s.flow.push_back(c.r.sim.Fields().riverFlow[i]);
+            s.surface.push_back(c.r.sim.Fields().surfaceWater[i]);
+        }
+        for (uint32_t w = 0; w < 3; ++w)
+        {
+            s.volume.push_back(c.r.sim.Basins().volume[w]);
+            s.level.push_back(c.r.sim.Basins().level[w]);
+        }
+        return s;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    EXPECT_GT(ref.sea, 0.0);
+    EXPECT_GT(ref.evap, 0.0);
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        auto same = [&](const std::vector<float>& a, const std::vector<float>& b) {
+            return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(float));
+        };
+        EXPECT_TRUE(same(s.store, ref.store)) << what;
+        EXPECT_TRUE(same(s.flow, ref.flow)) << what;
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.volume, ref.volume)) << what;
+        EXPECT_TRUE(same(s.level, ref.level)) << what;
+        EXPECT_EQ(0, std::memcmp(&s.sea, &ref.sea, sizeof(double))) << what;
+        EXPECT_EQ(0, std::memcmp(&s.evap, &ref.evap, sizeof(double))) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}

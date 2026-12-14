@@ -2,6 +2,7 @@
 // Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/water-pipeline.md
 #pragma once
 
+#include <DraoiHexWorldHydrology/BasinCurve.h>
 #include <DraoiHexWorldHydrology/HydrologyParameters.h>
 #include <DraoiHexWorldHydrology/HydrologyRouting.h>
 #include <DraoiHexWorldHydrology/HydrologyTypes.h>
@@ -26,6 +27,13 @@ struct StepContext
     const Dia::Core::Containers::DynamicArray<uint32_t>* downstream = nullptr;
     const Dia::Core::Containers::DynamicArray<float>*    releaseRate = nullptr;
     const Dia::Core::Containers::DynamicArray<uint8_t>*  inundated = nullptr;
+    // Basin tables owned by the simulation: per cell its working basin (kNoBasin for none), per working basin its stored pit
+    // cell, curve and inundated-cell count, and the working list (indices into terrain->basins).
+    const Dia::Core::Containers::DynamicArray<uint32_t>* basinOfCell = nullptr;
+    const Dia::Core::Containers::DynamicArray<uint32_t>* basinPit = nullptr;
+    const Dia::Core::Containers::DynamicArray<uint32_t>* working = nullptr;
+    const Dia::Core::Containers::DynamicArray<uint32_t>* inundatedCount = nullptr;
+    const BasinCurve*        curves = nullptr;
     const RoutingTrees*      trees = nullptr;
     CascadeScratch*          cascade = nullptr;
 };
@@ -33,7 +41,7 @@ struct StepContext
 // Runs P0..P11 in the fixed order (see HydrologyPipeline.cpp).
 void RunPasses(StepContext& ctx);
 
-// P6 cascade (HydrologyRouting.cpp). Cell nodes only so far; basin nodes and inundated cells are task 9.
+// P6 cascade (HydrologyRouting.cpp): cell nodes and basin nodes. P7 (task 15) owns the inundation and exposure counters.
 void RunCascade(StepContext& ctx);
 
 // Sums the stores of the land cells (Ocean cells are terminals and hold nothing) plus every basin volume into the
