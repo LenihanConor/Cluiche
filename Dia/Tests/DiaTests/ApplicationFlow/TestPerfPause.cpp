@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <thread>
 #include <vector>
 
@@ -81,9 +82,11 @@ namespace {
         });
     }
 
-    ApplicationManifestV3 MakeManifest(const char* stageA, const char* stageB, int counters)
+    // ApplicationManifestV3 is about 2.4 MB, so it lives on the heap: a few by-value copies overflow the 8 MB test stack.
+    std::unique_ptr<ApplicationManifestV3> MakeManifest(const char* stageA, const char* stageB, int counters)
     {
-        ApplicationManifestV3 manifest;
+        auto owner = std::make_unique<ApplicationManifestV3>();
+        ApplicationManifestV3& manifest = *owner;
         manifest.version = 3;
         StageDeclaration a; a.name = StringCRC(stageA);
         manifest.stages.Add(a);
@@ -109,7 +112,7 @@ namespace {
             add(buf, kCounterType);
         }
         manifest.processingUnits.Add(pu);
-        return manifest;
+        return owner;
     }
 
     void Pump(Application& app, int n)
@@ -130,10 +133,10 @@ namespace {
 
     struct Rig : RigBase
     {
-        ApplicationManifestV3 manifest;
+        std::unique_ptr<ApplicationManifestV3> manifest;
         Application app;
-        Rig(ApplicationManifestV3 m, int startTicks = 0)
-            : RigBase(startTicks), manifest(std::move(m)), app(manifest, reg) {}
+        Rig(std::unique_ptr<ApplicationManifestV3> m, int startTicks = 0)
+            : RigBase(startTicks), manifest(std::move(m)), app(*manifest, reg) {}
     };
 }
 
