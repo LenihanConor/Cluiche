@@ -8,7 +8,7 @@
 **Uses:** `IParallelExecutor` from the new `DiaParallelExecutor` module (namespace `Dia::ParallelExecutor::`; extracted from DiaDeferredStep, see the backlog row "DiaParallelExecutor")
 
 ## Status
-`Approved` (2026-11-24, user, after spec review: tests on synthetic grids not CoW presets, `RebakeAll` added, AC 6 arithmetic corrected). Drafted 2026-11-20. **Rewritten 2026-11-22 (review):** whole-world bake at load (the visible-tile LRU cache is cut), progress callback for a load overlay, double-buffered incremental rebake, executor moved to DiaParallelExecutor. Awaiting user review. **Amended 2026-11-23 (layer split, user):** Feature 2 (relief and rivers) moved to Draoi (DraoiHexWorldRelief). This feature gains a generic tile post-pass hook (`ITilePostPass`) so Draoi relief and rivers still run in the parallel and incremental bake; river terms in the resolution policy and the dilation rule become the hook's `ExtraBytesPerTexel()` and `InfluenceRadius()`.
+`Done` (2026-11-24, user, after spec review: tests on synthetic grids not CoW presets, `RebakeAll` added, AC 6 arithmetic corrected). Drafted 2026-11-20. **Rewritten 2026-11-22 (review):** whole-world bake at load (the visible-tile LRU cache is cut), progress callback for a load overlay, double-buffered incremental rebake, executor moved to DiaParallelExecutor. Awaiting user review. **Amended 2026-11-23 (layer split, user):** Feature 2 (relief and rivers) moved to Draoi (DraoiHexWorldRelief). This feature gains a generic tile post-pass hook (`ITilePostPass`) so Draoi relief and rivers still run in the parallel and incremental bake; river terms in the resolution policy and the dilation rule become the hook's `ExtraBytesPerTexel()` and `InfluenceRadius()`.
 
 ## Summary
 

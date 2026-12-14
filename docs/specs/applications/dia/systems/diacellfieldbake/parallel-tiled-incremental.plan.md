@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diacellfieldbake/parallel-tiled-incremental.md
-**Status:** In Progress
+**Status:** Done
 
 Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellFieldBake/` (iterate with `dia run googletest --layer dia --filter="CellFieldBake*"`). Executor comes from `Dia/DiaParallelExecutor/` (`IParallelExecutor`, `SerialExecutor`). Build order follows the spec; task 9 (post-pass hook) threads through tasks 2, 4, 5 and 3, so its tests extend those suites. Tasks 1-3 and 7 are batch-eligible; 4-6 and 8-10 verify solo (RED-GREEN).
 
