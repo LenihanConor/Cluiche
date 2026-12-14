@@ -57,15 +57,19 @@ bool TerrainParticipant::Apply(const Json::Value& rawPart, Draoi::HexWorld::Asse
     {
         // Neither key: the part is the baked world DOCUMENT itself (what the bundle loader hands over). The session's own
         // import validation decides whether it is one; a non-world object is refused there, changing nothing.
-        const Json::Value reply = mModule.ImportWorldFileFromDocument(rawPart);
+        // With a job pool the parse, validation and hash run on a worker and the module adopts the world on a later update
+        // (the loader's terrain signal stays Pending until then, and reports a failure there with the same text).
+        const Json::Value reply = mModule.CanImportAsync() ? mModule.BeginImportWorldFromDocument(rawPart)
+                                                           : mModule.ImportWorldFileFromDocument(rawPart);
         if (!reply.isObject() || !reply["success"].asBool())
         {
             const std::string why = reply.isObject() ? reply["error"].asString() : std::string("no reply");
             DIA_LOG_WARNING("WGEN", "TerrainParticipant: world document import refused: %s", why.c_str());
-            report.SetError(("terrain world document import failed: " + (why.empty() ? std::string("unknown error") : why)).c_str());
+            report.SetError(WorldGenerationModule::DocumentImportFailureText(why).c_str());
             return false;
         }
-        mModule.NotifyAction();
+        if (!reply["pending"].asBool())
+            mModule.NotifyAction();   // adopted inline; a pending import notifies when the module adopts it
         return true;
     }
 

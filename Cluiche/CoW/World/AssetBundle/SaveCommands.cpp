@@ -45,14 +45,18 @@ void LoadBaselineSync::Sync()
     }
     else if (!spec.baked.empty())
     {
-        std::string hash;
-        std::string text;
-        Json::Value doc;
-        Json::Reader reader;
-        if (mFiles.Read(spec.baked, text) && reader.parse(text, doc) && doc.isObject())
-            hash = WorldContentHash(doc);
-        else if (mLog)
-            mLog(BundleLogLevel::Warning, "cannot read the loaded terrain '" + spec.baked + "' to record its hash");
+        // The loader hashed the terrain document while it checked the bundle; only a load that did not (none today) reads it again.
+        std::string hash = mLoader.LoadedTerrainHash();
+        if (hash.empty())
+        {
+            std::string text;
+            Json::Value doc;
+            Json::Reader reader;
+            if (mFiles.Read(spec.baked, text) && reader.parse(text, doc) && doc.isObject())
+                hash = WorldContentHash(doc);
+            else if (mLog)
+                mLog(BundleLogLevel::Warning, "cannot read the loaded terrain '" + spec.baked + "' to record its hash");
+        }
         mTerrain.SetBaked(BakedIdOf(spec.baked), hash);
     }
 

@@ -1510,25 +1510,36 @@ Json::Value WorldGenSession::ImportWorldFromText(const std::string& text, const 
         return noRules;
     }
 
-    WorldJsonContext context;
-    context.registry = &Registry();
-    context.biomes = mBiomes;
-    context.rulesVersion = mRules.rulesVersion;
+    const WorldJsonContext context = ImportContext();
     WorldStructure imported;
     const WorldImportResult result = ImportWorldText(text, context, imported);
     if (!result.ok)
     {
-        Json::Value r = Error("cannot import " + label + ": " + result.error.message);
-        r["field"] = result.error.field;
-        r["status"] = "Invalid";
-        if (result.error.line > 0)
-        {
-            r["line"] = static_cast<Json::UInt>(result.error.line);
-            r["column"] = static_cast<Json::UInt>(result.error.column);
-        }
-        return r;
+        return ImportFailureReply(label, result);
     }
     return AdoptImportedWorld(std::move(imported), result.warnings, name, label, text.size());
+}
+
+WorldJsonContext WorldGenSession::ImportContext() const
+{
+    WorldJsonContext context;
+    context.registry = &Registry();
+    context.biomes = mBiomes;
+    context.rulesVersion = mRules.rulesVersion;
+    return context;
+}
+
+Json::Value WorldGenSession::ImportFailureReply(const std::string& label, const WorldImportResult& result)
+{
+    Json::Value r = Error("cannot import " + label + ": " + result.error.message);
+    r["field"] = result.error.field;
+    r["status"] = "Invalid";
+    if (result.error.line > 0)
+    {
+        r["line"] = static_cast<Json::UInt>(result.error.line);
+        r["column"] = static_cast<Json::UInt>(result.error.column);
+    }
+    return r;
 }
 
 Json::Value WorldGenSession::AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,

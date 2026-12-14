@@ -10,6 +10,8 @@
 #include <DraoiHexWorldTerrain/BiomeClassify.h>
 #include <DraoiHexWorldTerrain/GuaranteeSpec.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
+#include <DiaApplicationFlow/Application.h>
+#include <DiaThreading/JobSystem.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
 #include <DiaDebugServer/SimHelpInfo.h>
 #include <DiaAttribute/ParameterFile.h>
@@ -23,6 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <thread>
 #include <DiaObservation/Health/HealthRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Profile/DiaProfile.h>
@@ -46,8 +49,19 @@ WorldGenerationModule::WorldGenerationModule(const Dia::Core::StringCRC& instanc
     mCellFields.SetReadsForbiddenFlag(&mCellFieldReadsForbidden);
 }
 
+void WorldGenerationModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
+{
+    // The job pool is optional: connect to it only when the manifest declares the stream (an undeclared one asserts), and
+    // import inline when it is absent or not committed.
+    unsigned int capacity = 0, blockMs = 0;
+    Dia::ApplicationFlow::OverflowPolicy policy{};
+    if (app.GetDeclaredEventStreamConfig(Dia::Core::StringCRC("JobSystemService"), capacity, policy, blockMs))
+        mJobsReader.Connect(app);
+}
+
 WorldGenerationModule::~WorldGenerationModule()
 {
+    SettleImport();   // a running job reads the session's registries and the caller's document
     if (mHealthRegistered)
     {
         Dia::Observation::Health::HealthRegistry::Instance().Unregister(&mHealth);
@@ -819,6 +833,10 @@ void WorldGenerationModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
     DIA_TRACE_ZONE("WorldGenerationModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
     DIA_PROFILE_SCOPE("WorldGenerationModule::DoUpdate", Dia::Observation::Trace::Category::kNone);
 
+    // An import running on a worker owns the session until its result is adopted: nothing else starts meanwhile.
+    if (PollImport())
+        return;
+
     // Registrations by dependent modules happen in their DoStart: hold the first generation until they are in place.
     if (mStartDeferral)
     {
@@ -1114,6 +1132,148 @@ Json::Value WorldGenerationModule::ImportWorldFileFromDocument(const Json::Value
     return r;
 }
 
+// One off-thread document import. Inputs are set on SimPU before submit; the worker fills the outputs and then publishes
+// `done` (release); SimPU reads the outputs only after seeing `done` (acquire). Shared with the job so an abandoned module
+// cannot leave the worker writing into freed memory.
+struct WorldGenerationModule::AsyncImport
+{
+    std::atomic<bool> done{ false };
+    const Json::Value* document = nullptr;
+    Draoi::HexWorld::WorldJsonContext context;
+    Draoi::HexWorld::WorldStructure world;
+    Draoi::HexWorld::WorldImportResult result;
+    size_t bytes = 0;
+    std::string hash;   // WorldContentHash of the imported world's document, "" when it could not be computed
+
+    void Run()
+    {
+        DIA_PROFILE_SCOPE("WorldGen.ImportDocumentJob", Dia::Observation::Trace::Category::kNone);
+        Json::StreamWriterBuilder writer;
+        writer["indentation"] = "";
+        writer["precision"] = 17;
+        const std::string text = Json::writeString(writer, *document);
+        bytes = text.size();
+        result = Draoi::HexWorld::ImportWorldText(text, context, world);
+        if (result.ok)
+        {
+            // The hash GetWorldContentHash would compute for this world once adopted (same export, same parse, same hash),
+            // computed here so the first status poll does not serialise the world on SimPU.
+            Draoi::HexWorld::WorldJsonContext exportContext = context;
+            exportContext.presetId = world.provenance.presetId;
+            std::string exported;
+            Draoi::HexWorld::JsonIssue issue;
+            if (Draoi::HexWorld::ExportWorldText(world, exportContext, exported, issue))
+            {
+                Json::Value doc;
+                Json::CharReaderBuilder builder;
+                std::string errs;
+                std::istringstream in(exported);
+                if (Json::parseFromStream(builder, in, &doc, &errs))
+                    hash = Draoi::HexWorld::AssetBundle::WorldContentHash(doc);
+            }
+        }
+        done.store(true, std::memory_order_release);
+    }
+};
+
+std::string WorldGenerationModule::DocumentImportFailureText(const std::string& why)
+{
+    return "terrain world document import failed: " + (why.empty() ? std::string("unknown error") : why);
+}
+
+bool WorldGenerationModule::CanImportAsync() const
+{
+    return mImportSubmitter != nullptr || (mJobsReader.IsConnected() && mJobsReader.IsAvailable());
+}
+
+bool WorldGenerationModule::SubmitImportJob(std::function<void()> job)
+{
+    if (mImportSubmitter)
+        return mImportSubmitter(std::move(job));
+    if (!mJobsReader.IsConnected() || !mJobsReader.IsAvailable())
+        return false;
+    Dia::Threading::JobTag tag;
+    tag.owner = kTypeId.Value();
+    tag.tag = Dia::Core::StringCRC("worldimport").Value();
+    return mJobsReader.Get().TrySubmit(std::move(job), tag).IsValid();
+}
+
+Json::Value WorldGenerationModule::BeginImportWorldFromDocument(const Json::Value& document)
+{
+    Json::Value refusal;
+    if (mImportJob != nullptr)
+    {
+        Json::Value r(Json::objectValue);
+        r["success"] = false;
+        r["error"] = "a world import is already running";
+        return r;
+    }
+    if (mSession.ImportRefusal(refusal))
+        return refusal;
+    mImportFailureText.clear();
+    if (CanImportAsync())
+    {
+        std::shared_ptr<AsyncImport> job = std::make_shared<AsyncImport>();
+        job->document = &document;
+        job->context = mSession.ImportContext();
+        if (SubmitImportJob([job]() { job->Run(); }))
+        {
+            mImportJob = job;
+            DIA_LOG_INFO("WGEN", "WorldGenerationModule: world document import started on a worker");
+            Json::Value r(Json::objectValue);
+            r["success"] = true;
+            r["pending"] = true;
+            return r;
+        }
+        DIA_LOG_WARNING("WGEN", "WorldGenerationModule: job pool refused the world import; importing inline");
+    }
+    return ImportWorldFileFromDocument(document);
+}
+
+bool WorldGenerationModule::PollImport()
+{
+    if (mImportJob == nullptr)
+        return false;
+    if (!mImportJob->done.load(std::memory_order_acquire))
+        return true;
+    DIA_PROFILE_SCOPE("WorldGen.AdoptImportedDocument", Dia::Observation::Trace::Category::kNone);
+    std::shared_ptr<AsyncImport> job = std::move(mImportJob);
+    mImportJob.reset();
+    Json::Value reply;
+    if (!job->result.ok)
+        reply = Draoi::HexWorld::WorldGenSession::ImportFailureReply("world document", job->result);
+    else if (!mSession.ImportRefusal(reply))   // the session may have started a run since the request
+        reply = mSession.AdoptImportedWorld(std::move(job->world), job->result.warnings, std::string(), "world document", job->bytes);
+    LogWorldFileReply("import", reply);
+    if (reply.isObject() && reply.isMember("success") && reply["success"].asBool())
+    {
+        mContentHashRevision = 0;
+        if (!job->hash.empty())
+        {
+            mContentHashCache = job->hash;
+            mContentHashRevision = mSession.Revision();
+        }
+        OnWorldImported();
+        NotifyAction();
+    }
+    else
+    {
+        const std::string why = reply.isObject() ? reply["error"].asString() : std::string("no reply");
+        DIA_LOG_WARNING("WGEN", "WorldGenerationModule: world document import refused: %s", why.c_str());
+        mImportFailureText = DocumentImportFailureText(why);
+    }
+    return false;
+}
+
+void WorldGenerationModule::SettleImport()
+{
+    if (mImportJob == nullptr)
+        return;
+    while (!mImportJob->done.load(std::memory_order_acquire))
+        std::this_thread::yield();
+    mImportJob.reset();
+}
+
 Json::Value WorldGenerationModule::ValidateWorld(const Json::Value& args)
 {
     const bool hasFile = args.isObject() && args.isMember("file");
@@ -1407,6 +1567,7 @@ void WorldGenerationModule::UnregisterCommands()
 
 Dia::ApplicationFlow::StopResult WorldGenerationModule::DoStop()
 {
+    SettleImport();
     UnregisterCommands();
 #ifdef DIA_DEBUG
     mHexGrid.reset();

@@ -5,6 +5,8 @@
 
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
+#include <DiaApplicationFlow/Application.h>
+#include <DiaThreading/JobSystem.h>
 #include <DiaApplicationFlow/IApplicationControl.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Health/HealthRegistry.h>
@@ -66,6 +68,16 @@ HexWorldAssetBundleModule::HexWorldAssetBundleModule(const Dia::Core::StringCRC&
 {
 }
 
+void HexWorldAssetBundleModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
+{
+    // The job pool is optional: connect to it only when the manifest declares the stream (an undeclared one asserts), and
+    // check inline when it is absent or not committed.
+    unsigned int capacity = 0, blockMs = 0;
+    Dia::ApplicationFlow::OverflowPolicy policy{};
+    if (app.GetDeclaredEventStreamConfig(Dia::Core::StringCRC("JobSystemService"), capacity, policy, blockMs))
+        mJobsReader.Connect(app);
+}
+
 HexWorldAssetBundleModule::~HexWorldAssetBundleModule()
 {
     mTestWorldCommands.reset();
@@ -113,6 +125,14 @@ Dia::ApplicationFlow::StartResult HexWorldAssetBundleModule::DoStart()
     ls.clock = &NowSeconds;
     ls.log = &LogLine;
     ls.terrain = mTerrainSignal.get();
+    ls.submit = [this](std::function<void()> job) -> bool
+    {
+        if (!mJobsReader.IsConnected() || !mJobsReader.IsAvailable()) return false;
+        Dia::Threading::JobTag tag;
+        tag.owner = kTypeId.Value();
+        tag.tag = Dia::Core::StringCRC("bundlecheck").Value();
+        return mJobsReader.Get().TrySubmit(std::move(job), tag).IsValid();
+    };
     // The bus is resolved per event: the host module may start after this one, and a stage without it still loads bundles.
     mEvents.reset(new BundleBusEventSink([this]() -> Dia::MessageBus::Bus* {
         Cluiche::AppFlow::MessageBusHostModule* host = mBusRef.Get();
@@ -261,6 +281,7 @@ void HexWorldAssetBundleModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx
 
 Dia::ApplicationFlow::StopResult HexWorldAssetBundleModule::DoStop()
 {
+    if (mLoader) mLoader->SettleJobs();   // a bundle check on the job pool still reads the file source and locator torn down below
     mTestWorldCommands.reset();   // unregisters through the host adapter, which goes next
     mTestWorldHost.reset();
     mTestWorldBaker.reset();

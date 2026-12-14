@@ -42,6 +42,9 @@ def test_weather_testbed_boots_spins_up_and_advances(dia_client):
     gen = _poll(c, lambda: c.send_command("cow.worldgen.status"), lambda s: s.get("state") in ("Complete", "Failed"), "world generation")
     assert gen["state"] == "Complete", gen
 
+    # The bundle's own world must have landed too: the auto-generated first world spins up before a baked bundle import
+    # adopts its world, and the import resets the weather and pauses the game.
+    world_ready.wait_world_ready(c)
     st = _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s.get("ready") is True, "weather stage ready (spin-up complete)")
     print("worldstep.status:", json.dumps(st)[:600])
 

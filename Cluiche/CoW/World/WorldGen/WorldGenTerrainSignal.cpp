@@ -7,11 +7,24 @@ void WorldGenTerrainSignal::Arm()
 {
     mArmedRevision = mModule != nullptr ? mModule->GetWorldRevision() : 0;
     mArmedReportRevision = mModule != nullptr ? mModule->GetSession().ReportRevision() : 0;
+    if (mModule != nullptr) mModule->ClearImportFailure();
+}
+
+void WorldGenTerrainSignal::Settle()
+{
+    if (mModule != nullptr) mModule->SettleImport();
+}
+
+std::string WorldGenTerrainSignal::FailureText() const
+{
+    return mModule != nullptr ? mModule->ImportFailureText() : std::string();
 }
 
 ITerrainLoadSignal::Result WorldGenTerrainSignal::Poll()
 {
     if (mModule == nullptr) return Result::Failed;
+    if (mModule->IsImportPending()) return Result::Pending;                  // the worker has not delivered yet
+    if (!mModule->ImportFailureText().empty()) return Result::Failed;      // the document import was refused after the arm
     const Draoi::HexWorld::WorldGenSession& session = mModule->GetSession();
     if (session.IsDirty() || session.IsGenerating()) return Result::Pending;
     // A run that finished after the arm and ended Failed is this request's failure, even when it adopted a candidate

@@ -7,8 +7,10 @@
 
 #include <World/AssetBundle/BakedWorlds.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,12 @@ public:
     // Called once per load, just before the terrain participant applies the bundle's terrain: the signal records
     // what "before the request" looks like, so an older world never completes the step.
     virtual void Arm() {}
+    // Blocks until nothing the terrain participant started still reads loader-owned data (an off-thread import reads the
+    // bundle's terrain document). Called when a load ends without the signal having finished; a no-op for a synchronous one.
+    virtual void Settle() {}
+    // After Poll() returned Failed: the participant's refusal text ("terrain world document import failed: ..."), or
+    // empty when the failure carries none (the loader then says "terrain generation failed").
+    virtual std::string FailureText() const { return std::string(); }
     virtual Result Poll() = 0;
     virtual uint32_t WorldRevision() const = 0;
 };
@@ -63,6 +71,11 @@ struct BundleLoaderSeams
     IBundleEventSink* events = nullptr;
     BundleLogSink log;
     ITerrainLoadSignal* terrain = nullptr;
+    // Runs a function on another thread (true = accepted, it runs exactly once; false = refused, it has not run).
+    // When set, the Prepare step (read, parse and check every bundle file) runs there while the loader reports
+    // "prepare"; null or refusing, it runs inline in that step. The file source and the participant registry are read
+    // from that thread, so they must outlive the loader (the loader waits for its job before it goes away).
+    std::function<bool(std::function<void()>)> submit;
 };
 
 // Bundle-load state machine. Plain class: one step per Update(); no bus, module or singleton access.
@@ -70,6 +83,7 @@ class BundleLoader
 {
 public:
     explicit BundleLoader(const BundleLoaderSeams& seams);
+    ~BundleLoader();
     BundleLoader(const BundleLoader&) = delete;
     BundleLoader& operator=(const BundleLoader&) = delete;
 
@@ -81,6 +95,9 @@ public:
     // Ends an in-flight load as Failed (Error log, WorldBundleFailed for the current step) WITHOUT restoring the snapshot:
     // used when the participants are going away (stage change), so they must not be called again. No-op when idle.
     void Cancel(const std::string& why);
+    // Blocks until every job the loader started (the bundle check, an off-thread terrain import) is done with what it
+    // reads. The owner calls it before it destroys the file source, registry or participants; the destructor calls it too.
+    void SettleJobs();
     void Update();
 
     BundleLoadState State() const { return mState; }
@@ -96,6 +113,9 @@ public:
     const std::string& TerrainSource() const { return mTerrainSource; }
     // The terrain spec (baked path, or preset + seed + size) of the last completed terrain step.
     const Draoi::HexWorld::AssetBundle::TerrainSource& LoadedTerrain() const { return mTerrainSpec; }
+    // WorldContentHash of the baked terrain document the last completed terrain step applied (computed with the bundle
+    // check, off the sim thread when a job pool is set); empty for a preset terrain or before any load.
+    const std::string& LoadedTerrainHash() const { return mTerrainHash; }
     // Part paths of the last bundle that reached Done or Partial (a part that was skipped or not applied is empty).
     struct LoadedParts { std::string weather, ecology, hydro, startState; };
     const LoadedParts& Loaded() const { return mLoadedParts; }
@@ -110,6 +130,8 @@ private:
     using Json_t = Json::Value;
     struct Captured { Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* participant; Json_t value; };
 
+    struct PrepareJob;
+    void WaitForPrepareJob();
     void RecordLoadedParts(bool startStateApplied);
     void StepPrepare();
     void StepSnapshot();
@@ -139,6 +161,8 @@ private:
     std::vector<Captured> mSnapshot;
     size_t mAppliedParams = 0;
     bool mTerrainApplied = false;
+    std::shared_ptr<PrepareJob> mPrepareJob;   // the off-thread check, until its result is taken (or the load is abandoned)
+    bool mPrepareStarted = false;
     double mStepStart = 0.0;
     BundleLoadState mLoggedState = BundleLoadState::Idle;
     uint32_t mRevision = 0;
@@ -146,6 +170,8 @@ private:
     LoadedParts mLoadedParts;
     std::string mPendingTerrainSource;
     std::string mTerrainSource;
+    std::string mPendingTerrainHash;
+    std::string mTerrainHash;
     Draoi::HexWorld::AssetBundle::TerrainSource mPendingTerrainSpec;
     Draoi::HexWorld::AssetBundle::TerrainSource mTerrainSpec;
 };

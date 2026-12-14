@@ -2,6 +2,7 @@
 #include <World/AssetBundle/BundleLoader.h>
 
 #include <cstdint>
+#include <string>
 
 namespace CoW {
 
@@ -22,6 +23,8 @@ public:
     WorldGenerationModule* Module() const { return mModule; }
 
     void Arm() override;
+    void Settle() override;
+    std::string FailureText() const override;
     Result Poll() override;
     uint32_t WorldRevision() const override;
 

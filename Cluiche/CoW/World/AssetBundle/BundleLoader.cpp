@@ -2,10 +2,13 @@
 #include "BakedWorlds.h"
 #include "WorldBundleCommands.h"
 
+#include <DraoiHexWorldAssetBundle/WorldContentHash.h>
+
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 
 #include <algorithm>
+#include <thread>
 
 using namespace Draoi::HexWorld::AssetBundle;
 
@@ -13,9 +16,43 @@ namespace CoW {
 
 namespace {
     uint32_t IdValue(const std::string& id) { return Dia::Core::StringCRC(id.c_str()).Value(); }
+
+    // The hash the terrain baseline records for a baked terrain (what hashing the file's document gives); empty otherwise.
+    std::string TerrainHashOf(const CheckBundleResult& checked)
+    {
+        if (!checked.ok || checked.spec.terrain.isPreset || !checked.terrainJson.isObject()) return std::string();
+        return WorldContentHash(checked.terrainJson);
+    }
 }
 
+// The check of one bundle on a worker. Everything it reads is copied or outlives the loader; the result is read only
+// after `done` is seen (release / acquire), so an abandoned job can finish into a result nobody looks at.
+struct BundleLoader::PrepareJob
+{
+    std::atomic<bool> done{ false };
+    CheckBundleResult result;
+    std::string terrainHash;
+};
+
 BundleLoader::BundleLoader(const BundleLoaderSeams& seams) : mSeams(seams) {}
+
+BundleLoader::~BundleLoader()
+{
+    SettleJobs();
+}
+
+void BundleLoader::SettleJobs()
+{
+    WaitForPrepareJob();
+    if (IsLoading() && mTerrainApplied && mSeams.terrain) mSeams.terrain->Settle();
+}
+
+void BundleLoader::WaitForPrepareJob()
+{
+    if (!mPrepareJob) return;
+    while (!mPrepareJob->done.load(std::memory_order_acquire)) std::this_thread::yield();
+    mPrepareJob.reset();
+}
 
 const char* BundleLoader::StateName(BundleLoadState state)
 {
@@ -75,9 +112,11 @@ bool BundleLoader::RequestLoad(const std::string& bundleId, std::string& error)
         error = "a bundle is loading";
         return false;
     }
+    WaitForPrepareJob();   // a cancelled load's worker may still be reading the files
     mPendingId = bundleId;
     mLoggedState = BundleLoadState::Idle;
     mTerrainOnly = false;
+    mPrepareStarted = false;
     mState = BundleLoadState::Prepare;
     return true;
 }
@@ -98,6 +137,7 @@ bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::strin
         return false;
     }
     // Synthetic check result: a baked terrain and nothing else, so the ordinary plan hands it to the terrain participant.
+    WaitForPrepareJob();
     mChecked = CheckBundleResult();
     mChecked.ok = true;
     mChecked.spec.terrain.baked = info.path;
@@ -105,6 +145,7 @@ bool BundleLoader::RequestTerrainOnlyLoad(const std::string& bakedId, std::strin
     mPendingId = bakedId;
     mLoggedState = BundleLoadState::Idle;
     mTerrainOnly = true;
+    mPrepareStarted = false;
     mState = BundleLoadState::Prepare;
     return true;
 }
@@ -161,6 +202,8 @@ void BundleLoader::Restore(size_t count)
 
 void BundleLoader::Fail(uint32_t step, const std::string& message, size_t restoreCount)
 {
+    // An off-thread terrain import still reads the bundle's terrain document, which the next load replaces.
+    if (mTerrainApplied && mSeams.terrain) mSeams.terrain->Settle();
     Restore(restoreCount);
     mLastError = message;
     mState = BundleLoadState::Failed;
@@ -216,12 +259,48 @@ void BundleLoader::StepPrepare()
 {
     DIA_TRACE_ZONE("BundleLoader::StepPrepare", Dia::Observation::Trace::Category::kNone);
     DIA_PROFILE_SCOPE("BundleLoader::StepPrepare", ::Dia::Observation::Profile::Category::kNone);
-    mSnapshot.clear();
-    mSkipped.clear();
-    mAppliedParams = 0;
-    mTerrainApplied = false;
-    if (!mTerrainOnly)
-        mChecked = CheckBundle(*mSeams.files, mPendingId, *mSeams.registry, mSeams.kinds, mSeams.bundleFolder);
+    if (!mPrepareStarted)
+    {
+        mPrepareStarted = true;
+        mSnapshot.clear();
+        mSkipped.clear();
+        mAppliedParams = 0;
+        mTerrainApplied = false;
+        mPendingTerrainHash.clear();
+        if (!mTerrainOnly)
+        {
+            if (mSeams.submit)
+            {
+                std::shared_ptr<PrepareJob> job = std::make_shared<PrepareJob>();
+                Draoi::HexWorld::AssetBundle::IBundleFileSource* files = mSeams.files;
+                Draoi::HexWorld::AssetBundle::ParticipantRegistry* registry = mSeams.registry;
+                const Draoi::HexWorld::AssetBundle::PartKinds kinds = mSeams.kinds;
+                const std::string id = mPendingId;
+                const std::string folder = mSeams.bundleFolder;
+                if (mSeams.submit([job, files, registry, kinds, id, folder]()
+                    {
+                        DIA_PROFILE_SCOPE("BundleLoader::PrepareJob", ::Dia::Observation::Profile::Category::kNone);
+                        job->result = CheckBundle(*files, id, *registry, kinds, folder);
+                        job->terrainHash = TerrainHashOf(job->result);
+                        job->done.store(true, std::memory_order_release);
+                    }))
+                {
+                    mPrepareJob = job;
+                    return;   // the check is running: Update() calls this step again until it has finished
+                }
+                Log(BundleLogLevel::Warning, "job pool refused the bundle check: running it inline");
+            }
+            mChecked = CheckBundle(*mSeams.files, mPendingId, *mSeams.registry, mSeams.kinds, mSeams.bundleFolder);
+        }
+        mPendingTerrainHash = TerrainHashOf(mChecked);
+    }
+    else if (mPrepareJob)
+    {
+        if (!mPrepareJob->done.load(std::memory_order_acquire)) return;
+        mChecked = std::move(mPrepareJob->result);
+        mPendingTerrainHash = std::move(mPrepareJob->terrainHash);
+        mPrepareJob.reset();
+    }
     for (const std::string& w : mChecked.warnings) Log(BundleLogLevel::Warning, w);
     if (!mChecked.ok)
     {
@@ -317,12 +396,19 @@ void BundleLoader::StepTerrain()
         mRevision = mSeams.terrain->WorldRevision();
         mTerrainSource = mPendingTerrainSource;
         mTerrainSpec = mPendingTerrainSpec;
+        mTerrainHash = mPendingTerrainHash;
         mStepStart = mSeams.clock ? mSeams.clock() : 0.0;
         mState = BundleLoadState::Ready;
     }
     else if (r == ITerrainLoadSignal::Result::Failed)
     {
-        Fail(4, "terrain generation failed", mAppliedParams);
+        // A participant that refused after Apply returned (an off-thread import) says why; the refusal reads as the
+        // synchronous one does.
+        const std::string why = mSeams.terrain->FailureText();
+        std::string label = "terrain";
+        for (const HandOutEntry& e : mPlan.entries)
+            if (e.kind == mSeams.kinds.terrain) { label = e.label; break; }
+        Fail(4, why.empty() ? std::string("terrain generation failed") : label + " refused: " + why, mAppliedParams);
     }
     else if (mSeams.clock && mSeams.clock() - mStepStart > static_cast<double>(mSeams.terrainTimeoutSeconds))
     {

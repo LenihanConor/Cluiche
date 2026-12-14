@@ -14,17 +14,21 @@
 #include "World/WorldGen/WorldGenerationMessages.h"
 #include "Modules/MessageBusHostModule.h"
 #include "Game/Plumbing/RandomStreamModule.h"
+#include <DiaStreams/ServiceStreamReader.h>
 #include "Modules/SimQueryHostModule.h"
 #include "World/AssetBundle/IWorldValidatedReceiver.h"
 #include "Shared/Debug/SimCommandSet.h"
 #include "World/AssetBundle/IWorldAssetParticipantProvider.h"
 #include "World/WorldGen/TerrainParticipant.h"
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace Dia { namespace Attribute { class ParameterFile; } }
+namespace Dia { namespace Threading { class JobSystem; } }   // full definition: DiaThreading/JobSystem.h (pulls windows.h; kept out of this header)
 namespace CoW { namespace Debug { class ParamCommandHelper; struct ParamMutation; } }
 namespace Draoi { namespace HexWorld { class BiomeRegistry; class BiomeFieldSource; } }   // full definition: DraoiHexWorld/BiomeRegistry.h (pulls windows.h; kept out of this header)
 
@@ -112,6 +116,29 @@ public:
     // As ImportWorldFileFromPath for an already-parsed `.wld.json` document (what the real bundle loader hands the
     // terrain participant). Same locked / publish-once / all-or-nothing behaviour; records NO baked id.
     Json::Value ImportWorldFileFromDocument(const Json::Value& document);
+
+    // Off-thread form of ImportWorldFileFromDocument (the bundle loader's terrain step). The parse, validation and content
+    // hash run on a worker into a plain result; DoUpdate adopts it in one cheap step on SimPU (locked world, published once,
+    // all-or-nothing, same hash as the synchronous path). Refusals the synchronous import makes first (busy run, rules not
+    // loaded) are returned at once as {success:false, error}. Success is {success:true, pending:true} and the world arrives
+    // on a later DoUpdate; a failure then lands in ImportFailureText() (empty otherwise) and IsImportPending() turns false.
+    // With no job pool (CanImportAsync() false), or one that refuses the job, the import runs inline and the reply is the
+    // synchronous one (no "pending"). `document` is read by the worker: it must stay alive and unchanged until
+    // IsImportPending() is false or SettleImport() has returned. SimPU thread only.
+    Json::Value BeginImportWorldFromDocument(const Json::Value& document);
+    bool CanImportAsync() const;
+    bool IsImportPending() const { return mImportJob != nullptr; }
+    // The message a failed async import became (the terrain participant's refusal text); cleared by ClearImportFailure.
+    const std::string& ImportFailureText() const { return mImportFailureText; }
+    void ClearImportFailure() { mImportFailureText.clear(); }
+    // Blocks until a running import job has finished and drops its result (stage change / shutdown only).
+    void SettleImport();
+    // The refusal text of a failed document import, shared by the sync and async paths.
+    static std::string DocumentImportFailureText(const std::string& why);
+    // Test seam: the async import goes to this submitter instead of the JobSystemService (true = accepted and will run
+    // exactly once on another thread; false = refused, the function must not have run).
+    typedef std::function<bool(std::function<void()>)> ImportJobSubmitter;
+    void SetImportJobSubmitter(ImportJobSubmitter submitter) { mImportSubmitter = std::move(submitter); }
 
     // Asset-bundle participants (HexWorldAssetBundleModule finds this module by name): the "terrain" kind is the
     // TerrainParticipant owned here, returned by reference; any other kind is null.
@@ -240,6 +267,7 @@ public:
 
 protected:
     void OnConfigure(const char* configJson) override;
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
     // Launch preset (Stage Catalogue F2): applies seed, size and preset from the override over the manifest config.
     void OnStageLaunch(const char* overridesJson) override;
     Dia::ApplicationFlow::StartResult DoStart() override;
@@ -267,9 +295,17 @@ private:
     void OnRetryRunFinished();
     // A world was imported from a file: gauges, health and the WorldGenerationComplete notification (the world changed).
     void OnWorldImported();
+    // DoUpdate: adopts a finished async import (or reports its failure). True while one is still running.
+    bool PollImport();
+    bool SubmitImportJob(std::function<void()> job);
     // Logs the outcome of an export or import command reply (Info on success with each warning, Warning on failure).
     void LogWorldFileReply(const char* action, const Json::Value& reply) const;
 
+    struct AsyncImport;
+    std::shared_ptr<AsyncImport> mImportJob;
+    std::string mImportFailureText;
+    ImportJobSubmitter mImportSubmitter;
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::Threading::JobSystem> mJobsReader{this, "JobSystemService"};
     Draoi::HexWorld::WorldGenSession mSession;
     mutable std::string mContentHashCache;       // GetWorldContentHash result for mContentHashRevision
     mutable uint32_t mContentHashRevision = 0;

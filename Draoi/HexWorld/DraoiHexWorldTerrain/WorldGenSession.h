@@ -16,6 +16,7 @@
 #include <DraoiHexWorldTerrain/TerrainGenerator.h>
 #include <DraoiHexWorldTerrain/TerrainRules.h>
 #include <DraoiHexWorldTerrain/TerrainTypes.h>
+#include <DraoiHexWorldTerrain/WorldJson.h>
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 
 #include <DiaCore/Json/external/json/json.h>
@@ -140,6 +141,18 @@ public:
     // As ImportWorldFromPath, but for `.wld.json` text already in memory (the path import reads the file and calls this).
     // `name` fills the reply's "name", `label` the error text and the reply's "path". Same all-or-nothing, locked semantics.
     Json::Value ImportWorldFromText(const std::string& text, const std::string& name, const std::string& label);
+
+    // The same import split in two so a caller can parse and validate off the session's thread. ImportRefusal is the
+    // refusal an import honours first (busy run, rules not loaded). ImportContext snapshots what ImportWorldText needs
+    // (registry, biomes, rules version); ImportWorldText(text, context, world) is then a pure function of its inputs, but
+    // the registry and biome registry the context points at must not change while it runs. AdoptImportedWorld finishes it
+    // on the session's thread (ImportWorldFromText = ImportRefusal + ImportContext + ImportWorldText + AdoptImportedWorld).
+    // ImportFailureReply is the reply a failed ImportWorldText becomes.
+    bool ImportRefusal(Json::Value& refusal) const { return BusyRefusal(refusal) || RulesRefusal(refusal); }
+    WorldJsonContext ImportContext() const;
+    static Json::Value ImportFailureReply(const std::string& label, const WorldImportResult& result);
+    Json::Value AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,
+                                   const std::string& path, size_t bytes);
 
     // Runs the validation set on the CURRENT world (the terrain navigation profile, the injected GuaranteeSpec's
     // entries in file order (a variant_cover entry only when the world holds sites of its kind), the registry's
@@ -320,9 +333,7 @@ private:
     bool BusyRefusal(Json::Value& refusal) const;
     // The guarantee set Validate / ValidateFile run, over `world` (regions layout guarantee only when regionsFresh).
     ValidationResult RunValidation(const WorldStructure& world, bool regionsFresh, const LayoutLimits& limits);
-    // Shared tail of ImportWorld / ImportWorldFromPath: adopts an already validated imported world and builds the reply.
-    Json::Value AdoptImportedWorld(WorldStructure&& imported, const std::vector<std::string>& warnings, const std::string& name,
-                                   const std::string& path, size_t bytes);
+    // (AdoptImportedWorld, the shared tail of every import, is public above.)
     // Refusal for every generation entry point until the rules are loaded: {success:false, error:"rules_not_loaded"}.
     bool RulesRefusal(Json::Value& refusal) const;
     // Ids of the map layers (WorldLayerSource) that hold no data for the current world: all of them before the first

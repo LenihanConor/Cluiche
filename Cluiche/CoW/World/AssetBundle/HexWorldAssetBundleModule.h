@@ -2,6 +2,7 @@
 #include <DiaApplicationFlow/SimModule.h>
 #include <DiaApplicationFlow/PUAffinity.h>
 #include <DiaApplicationFlow/ModuleRefV2.h>
+#include <DiaStreams/ServiceStreamReader.h>
 #include <Modules/MessageBusHostModule.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <World/AssetBundle/AssetLocator.h>
@@ -23,6 +24,8 @@
 
 #include <memory>
 
+namespace Dia { namespace Threading { class JobSystem; } }   // full definition: DiaThreading/JobSystem.h (pulls windows.h; kept out of this header)
+
 namespace CoW {
 
 class WorldGenTerrainBaker;   // full definition: Modules/WorldGen/WorldGenTerrainBaker.h
@@ -41,6 +44,7 @@ public:
 
 protected:
     void OnConfigure(const char* configJson) override;
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override;
     Dia::ApplicationFlow::StartResult DoStart() override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
@@ -105,6 +109,8 @@ private:
     WorldGenerationModule* mWorldGen = nullptr;              // the active one the baker and signal point at; not owned
     WorldGenTerrainSignal* mWorldGenSignal = nullptr;        // the object mTerrainSignal owns
     bool mWiringLogged = false;                              // a first wiring pass ran since DoStart
+    // The bundle check (read + parse of every bundle file) runs on this pool so SimPU is never held for it; absent means inline.
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::Threading::JobSystem> mJobsReader{this, "JobSystemService"};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};   // soft: absent means events are dropped
     std::unique_ptr<BundleBusEventSink> mEvents;
     std::unique_ptr<BundleLoader> mLoader;
