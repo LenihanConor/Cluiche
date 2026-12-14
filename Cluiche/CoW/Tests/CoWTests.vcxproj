@@ -665,6 +665,7 @@
     <ClCompile Include="Hydrology\TestHydrologyStageDfs.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyParams.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyModule.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyIngest.cpp" />
     <ClCompile Include="Hydrology\TestHydrologySpinUp.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyDataIO.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyPackParticipant.cpp" />

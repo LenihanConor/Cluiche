@@ -245,6 +245,7 @@ TEST_F(HydrologyStageDfsTest, PendingSimFinishingMidStepDoesNotChangeTheSimRunUs
 
     ObservingExecutor observing(stage);
     observing.hook = [this]() {
+        stage.ForgetIngestedRevisionForTest();   // ingest is idempotent per revision (AC 9): re-open it for this scenario
         stage.OnWorldComplete(1);   // the same revision's spin-up is run again and finishes (synchronous) in the middle of the step
         stage.Update();             // polls the slot: B becomes pending
     };

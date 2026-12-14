@@ -210,6 +210,8 @@ public:
     // and is ignored with a Warning.
     void OnWorldComplete(uint32_t revision);
     void OnWorldFailed();
+    // TEST HOOK: forgets the last ingested revision so the same revision can be ingested again (ingest is idempotent per revision).
+    void ForgetIngestedRevisionForTest() { hooks.ingestedRevision = 0; }
 
     // A snapshot over the committed sim (empty: GetCellCount() == 0 before a sim exists for the target world). SimPU only; valid
     // until the next Commit, do not hold it across a Capture.
