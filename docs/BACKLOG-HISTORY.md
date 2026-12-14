@@ -276,6 +276,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | CoW | **HexWorldTestWorlds** (split from World Tooling 2026-12-05) | 2026-12-14 | Moved by `dia docs backlog move` |
 | CoW | **WeatherTestbed verdict on the real worlds** (with HexWorldTestWorlds) | 2026-12-14 | Moved by `dia docs backlog move` |
 | CoW | **WeatherTestbed first baseline record** (with DraoiHexWorldWeather) | 2026-12-14 | Moved by `dia docs backlog move` |
+| Dia | **DiaCellFieldBake** | 2026-12-14 | F1 Fields/Classes and F3 Parallel/Tiled/Incremental Done (CellFieldBake* 241/241, goldens green); F2 moved to DraoiHexWorldRelief |
 
 ---
 
