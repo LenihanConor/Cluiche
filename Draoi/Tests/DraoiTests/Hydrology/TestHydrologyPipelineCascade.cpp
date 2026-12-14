@@ -486,12 +486,20 @@ TEST(HydrologyPipelineCascade, DryBasinFootprintWaterReachesPitAndDoesNotCrossTo
     const HydrologyTerrain t = AllLand(MakeDryBasinCrossedBySpillDirections());   // WG directions all S, pit at (3,3)
     ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
     const double s = r.params.basinDepthScale, k = 0.5, P = 100.0;
+    // P7 (task 15) moves the stores of a newly inundated footprint cell into the volume; clear Initialise's seeds so this test
+    // keeps measuring only the routed water.
+    for (uint32_t j = 0; j < t.basins[0].cellCount; ++j)
+    {
+        const uint32_t cell = t.basinCells[t.basins[0].firstCell + j];
+        r.F().surfaceWater[cell] = r.F().soilMoisture[cell] = r.F().groundWater[cell] = r.F().riverStore[cell] = 0.0f;
+    }
     r.F().riverStore[At(t, 3, 1)] = static_cast<float>(P);
     r.sim.RebaselineStorage();
     Dia::ParallelExecutor::SerialExecutor ex;
     r.Step(ex);
-    // (3,1) releases k P into (3,2); (3,2) releases k^2 P into the pit, which enters the basin volume.
-    const double expectVolume = k * k * P;
+    // (3,1) releases k P into (3,2); (3,2) releases k^2 P into the pit, which enters the basin volume. The level then clears
+    // every footprint bed, so P7 also moves what (3,2) kept ((1 - k) k P) into the volume: k P in all.
+    const double expectVolume = k * P;
     EXPECT_NEAR(r.sim.Basins().volume[0], expectVolume, 1e-4 * expectVolume);
     // Beds 7, 8, 8, 8 lie below the level: V = s * (4 L - 31) for 8 < L < 8.5.
     const double expectLevel = (expectVolume / s + 31.0) / 4.0;

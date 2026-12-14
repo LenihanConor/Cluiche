@@ -16,6 +16,7 @@ struct StepContext
 {
     const HydrologyTerrain*  terrain = nullptr;
     BiomeIndex               oceanBiome = kNoBiome;
+    BiomeIndex               lakeBiome = kNoBiome;     // registry Lake role (P7 exposedWeeks)
     const HydrologyParameters* params = nullptr;      // effective parameters
     // Per cell soilCapacity[biome] * soilDepthMult (owned by the simulation); biomes outside [0, biomeCount) read as the fallback.
     const Dia::Core::Containers::DynamicArray<float>* soilCapacity = nullptr;

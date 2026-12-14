@@ -35,9 +35,9 @@ void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const Hyd
 namespace {
 
 // Pass table, fixed order (RunPasses calls P0..P11 in this order). Each pass is filled by the task named; a pass whose task has
-// not landed is an empty stub (P7 to P10 here), so Step stays valid and the balance holds meanwhile.
+// not landed is an empty stub (P8 to P10 here), so Step stays valid and the balance holds meanwhile.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
-//   P1  Freeze                 (task 11)      P7  Basin level                     (task 16)
+//   P1  Freeze                 (task 11)      P7  Basin level                     (task 15, lake-only 16)
 //   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
@@ -380,7 +380,76 @@ void P5RunoffAndBaseflow(StepContext& ctx)
         }
     });
 }
-void P7BasinLevel(StepContext&) {}
+// P7 Basin level, inundation, open water, dry-down. The cascade (P6) has already updated every basin volume; `inundated` is still
+// last week's committed state, and the state this pass produces is what the next Step rebuilds the bytes from.
+//   1. Per basin (one writer each): level = V^-1(volume). A cell newly inundated moves its surface, soil, ground and river stores
+//      into the volume (its `ice` stays on the cell); a cell newly exposed starts empty, so a store it still held (water seeded
+//      while it was inundated) joins the volume instead of vanishing. Absorbing water raises the level, which can inundate more
+//      cells, so this repeats until no cell changes (each absorb empties a cell, so it ends). A volume pushed past capacity by
+//      the absorbed water is spilled by next week's cascade, and `level` is already clamped at the spill height.
+//   2. Per cell: inundatedWeeks counts consecutive inundated weeks; exposedWeeks counts consecutive weeks of a cell whose biome is
+//      the registry Lake role and that is not inundated (each resets when its condition breaks; saturates at 65535).
+//   3. RederiveCommitted writes the level, `openWater` (Ocean 1, inundated 1 - iceFraction, river wetness.river_open_water *
+//      min(1, riverFlow / max(meanFlow, flood.min_flow)), else 0) and the derived passability (P9 owns it from here on).
+void P7BasinLevel(StepContext& ctx)
+{
+    const uint32_t wc = ctx.working->Size();
+    if (wc == 0 && ctx.lakeBiome == kNoBiome) return;
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    BasinState& basins = *ctx.basins;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = &(*ctx.basinOfCell)[0];
+
+    if (wc > 0)
+    {
+        const uint32_t* working = &(*ctx.working)[0];
+        ctx.executor->ParallelFor(wc, 16, [&](uint32_t begin, uint32_t end) {
+            for (uint32_t w = begin; w < end; ++w)
+            {
+                const BasinRecord& rec = terrain.basins[working[w]];
+                double volume = static_cast<double>(basins.volume[w]);
+                basins.level[w] = ctx.curves[w].LevelForVolume(basins.volume[w]);
+                for (uint32_t pass = 0; pass <= rec.cellCount; ++pass)
+                {
+                    bool absorbed = false;
+                    for (uint32_t j = rec.firstCell; j < rec.firstCell + rec.cellCount; ++j)
+                    {
+                        const uint32_t c = terrain.basinCells[j];
+                        if (terrain.biome[c] == ocean) continue;
+                        if (IsInundated(terrain, basins, c, w) == (inundated[c] != 0)) continue;   // unchanged
+                        const double held = static_cast<double>(f.surfaceWater[c]) + static_cast<double>(f.soilMoisture[c]) +
+                                            static_cast<double>(f.groundWater[c]) + static_cast<double>(f.riverStore[c]);
+                        if (held <= 0.0) continue;
+                        volume += held;
+                        f.surfaceWater[c] = 0.0f;
+                        f.soilMoisture[c] = 0.0f;
+                        f.groundWater[c] = 0.0f;
+                        f.riverStore[c] = 0.0f;
+                        absorbed = true;
+                    }
+                    if (!absorbed) break;
+                    basins.volume[w] = static_cast<float>(volume);
+                    basins.level[w] = ctx.curves[w].LevelForVolume(basins.volume[w]);
+                }
+            }
+        });
+    }
+
+    const BiomeIndex lake = ctx.lakeBiome;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            const bool open = IsInundated(terrain, basins, c, basinOfCell[c]);
+            f.inundatedWeeks[c] = open ? static_cast<uint16_t>(std::min<uint32_t>(f.inundatedWeeks[c] + 1u, 65535u)) : uint16_t(0);
+            const bool exposedLake = lake != kNoBiome && terrain.biome[c] == lake && !open;
+            f.exposedWeeks[c] = exposedLake ? static_cast<uint16_t>(std::min<uint32_t>(f.exposedWeeks[c] + 1u, 65535u)) : uint16_t(0);
+        }
+    });
+
+    RederiveCommitted(terrain, *ctx.params, ocean, ctx.curves, basinOfCell, wc, f, basins);
+}
 void P8FloodplainAndCounters(StepContext&) {}
 void P9Passability(StepContext&) {}
 void P10GlacierCounters(StepContext&) {}

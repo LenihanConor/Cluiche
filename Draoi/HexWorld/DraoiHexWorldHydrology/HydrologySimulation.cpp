@@ -505,6 +505,7 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     StepContext ctx;
     ctx.terrain = &mTerrain;
     ctx.oceanBiome = mOceanBiome;
+    ctx.lakeBiome = mLakeBiome;
     ctx.params = &effective;
     ctx.soilCapacity = &mEffectiveSoilCapacity;
     ctx.biomeCount = mBiomeCount;

@@ -197,7 +197,8 @@ namespace
     {
         return a.Size() == b.Size() && (a.Size() == 0 || std::memcmp(&a[0], &b[0], sizeof(a[0]) * a.Size()) == 0);
     }
-    bool SameState(const HydrologySimulation& x, const HydrologySimulation& y)
+    // `withCounters` false skips inundatedWeeks / exposedWeeks, which P7 advances every Step (task 15).
+    bool SameState(const HydrologySimulation& x, const HydrologySimulation& y, bool withCounters = true)
     {
         const HydrologyFields& a = x.Fields();
         const HydrologyFields& b = y.Fields();
@@ -205,7 +206,7 @@ namespace
                SameArray(a.groundWater, b.groundWater) && SameArray(a.riverStore, b.riverStore) &&
                SameArray(a.riverFlow, b.riverFlow) && SameArray(a.meanFlow, b.meanFlow) && SameArray(a.ice, b.ice) &&
                SameArray(a.glacier, b.glacier) && SameArray(a.openWater, b.openWater) &&
-               SameArray(a.inundatedWeeks, b.inundatedWeeks) && SameArray(a.exposedWeeks, b.exposedWeeks) &&
+               (!withCounters || (SameArray(a.inundatedWeeks, b.inundatedWeeks) && SameArray(a.exposedWeeks, b.exposedWeeks))) &&
                SameArray(a.snowYears, b.snowYears) && SameArray(a.lowFlowWeeks, b.lowFlowWeeks) &&
                SameArray(a.glacierWeeks, b.glacierWeeks) && SameArray(a.glacierFreeWeeks, b.glacierFreeWeeks) &&
                SameArray(a.glacierEligible, b.glacierEligible) && SameArray(a.flooded, b.flooded) &&
@@ -275,7 +276,7 @@ TEST(HydrologyPipelineLifecycle, EmptyPassesLeaveCommittedStateUnchanged)
     ASSERT_TRUE(SameState(r.sim, ref.sim));
     const float* soilBefore = &r.sim.Fields().soilMoisture[0];
     for (int i = 0; i < 4; ++i) StepOnce(r, r.params);
-    EXPECT_TRUE(SameState(r.sim, ref.sim));
+    EXPECT_TRUE(SameState(r.sim, ref.sim, false));   // P7 counts inundatedWeeks each Step; nothing else moves
     EXPECT_NEAR(r.sim.LastTotals().error, 0.0, 1e-12);
     EXPECT_GT(r.sim.LastTotals().storage, 0.0) << "initial seeds hold water, so the stored sum is real";
     // Working set swaps in and out; an even step count returns the original buffers, so nothing was reallocated.
@@ -372,7 +373,7 @@ TEST(HydrologyPipelineLifecycle, InitOnlyKeysAreIgnoredUntilNextInitialise)
     ASSERT_EQ(r.sim.EffectiveSoilCapacity().Size(), ref.sim.EffectiveSoilCapacity().Size());
     for (uint32_t c = 0; c < r.sim.EffectiveSoilCapacity().Size(); ++c)
         EXPECT_EQ(r.sim.EffectiveSoilCapacity()[c], ref.sim.EffectiveSoilCapacity()[c]);
-    EXPECT_TRUE(SameState(r.sim, ref.sim));
+    EXPECT_TRUE(SameState(r.sim, ref.sim, false));   // counters excluded: P7 advances them (the Steps differ in count)
 
     // The next Initialise picks them up.
     Rig next;
