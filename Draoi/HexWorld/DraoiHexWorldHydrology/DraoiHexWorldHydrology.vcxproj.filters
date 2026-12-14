@@ -43,6 +43,9 @@
     <ClInclude Include="HydrologySnapshot.h">
       <Filter>DraoiHexWorldHydrology</Filter>
     </ClInclude>
+    <ClInclude Include="Testing\HydrologyTestInputs.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />

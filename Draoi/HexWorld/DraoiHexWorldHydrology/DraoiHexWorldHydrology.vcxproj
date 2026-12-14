@@ -91,6 +91,7 @@
     <ClInclude Include="HydrologyLatch.h" />
     <ClInclude Include="HydrologyRunner.h" />
     <ClInclude Include="HydrologySnapshot.h" />
+    <ClInclude Include="Testing\HydrologyTestInputs.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />

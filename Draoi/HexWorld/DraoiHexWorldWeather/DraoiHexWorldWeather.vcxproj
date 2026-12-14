@@ -105,6 +105,7 @@
     <ClInclude Include="SeasonBlend.h" />
     <ClInclude Include="StormGenesis.h" />
     <ClInclude Include="FrontTerm.h" />
+    <ClInclude Include="Testing\WeatherTestInputs.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldWeather.cpp" />

@@ -254,5 +254,11 @@
     <ClCompile Include="Hydrology\TestHydrologySnapshot.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyTestInputs.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Weather\TestWeatherTestInputs.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

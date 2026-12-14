@@ -162,6 +162,9 @@
     <ClInclude Include="SeasonBlend.h" />
     <ClInclude Include="StormGenesis.h" />
     <ClInclude Include="FrontTerm.h" />
+    <ClInclude Include="Testing\WeatherTestInputs.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BiomeClassify.cpp" />
