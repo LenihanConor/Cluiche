@@ -2916,5 +2916,8 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeTiles.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeWorld.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

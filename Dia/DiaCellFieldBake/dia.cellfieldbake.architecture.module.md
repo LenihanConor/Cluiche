@@ -41,6 +41,8 @@ public_api:
     - Dia/DiaCellFieldBake/CellFieldBake.h
     - Dia/DiaCellFieldBake/TexelOwner.h
     - Dia/DiaCellFieldBake/CellFieldBakeRegistry.h
+    - Dia/DiaCellFieldBake/CellFieldTiles.h
+    - Dia/DiaCellFieldBake/BakeWorld.h
   namespaces:
     - Dia::CellFieldBake
   entry_points: []
@@ -51,6 +53,7 @@ dependencies:
     - dia.graphics
     - dia.celllayers
     - dia.observation
+    - dia.parallelexecutor
   forbidden:
     - dia.bgfx
     - dia.bgfx3d

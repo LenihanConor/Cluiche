@@ -28,6 +28,8 @@
     <ClInclude Include="Testing\SquareTestOwner.h" />
     <ClInclude Include="CellFieldBakeRegistry.h" />
     <ClInclude Include="CellFieldTiles.h" />
+    <ClInclude Include="Testing\ThreadedTestExecutor.h" />
+    <ClInclude Include="BakeWorld.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
@@ -37,6 +39,7 @@
     <ClCompile Include="TexelKernel.cpp" />
     <ClCompile Include="CellFieldBakeRegistry.cpp" />
     <ClCompile Include="CellFieldTiles.cpp" />
+    <ClCompile Include="BakeWorld.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
@@ -47,6 +50,9 @@
     </ProjectReference>
     <ProjectReference Include="..\DiaCellLayers\DiaCellLayers.vcxproj">
       <Project>{F0B823EA-731E-5CE5-AC88-4DF3B45C6977}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\DiaParallelExecutor\DiaParallelExecutor.vcxproj">
+      <Project>{128D9ECE-FA18-59D5-A396-FE51946E313A}</Project>
     </ProjectReference>
     <ProjectReference Include="..\DiaObservation\DiaObservation.vcxproj">
       <Project>{5E6F7A8B-C9D0-E1F2-3456-789ABCDE0123}</Project>

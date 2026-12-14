@@ -23,6 +23,10 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
     <ClInclude Include="CellFieldTiles.h" />
+    <ClInclude Include="Testing\ThreadedTestExecutor.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="BakeWorld.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -44,6 +48,7 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="CellFieldTiles.cpp" />
+    <ClCompile Include="BakeWorld.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">
