@@ -9,7 +9,13 @@ import math
 import os
 import time
 
+import sys
+from pathlib import Path
+
 from client import AutomationError
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world_ready  # noqa: E402
 
 _STAGE = "WeatherTestbed"
 _TIMEOUT_S = 90.0
@@ -90,21 +96,42 @@ def _sync_step(c):
     assert c.send_command("cow.worldstep.status")["applies"] == base + 1
 
 
-def _deferred_week_then_back_to_sync(c):
-    """Switches to Deferred, lets the running clock commit one week, then switches back to Sync.
+def _to_sync_when_idle(c, timeout_s=_TIMEOUT_S):
+    """Tight-retries the switch back to Sync until it lands in the idle window (the mode refuses a change mid-step).
 
-    A deferred week applies at day N+k and the mode can only change with no step in flight, so the clock keeps running
-    (Fastest) while the switch back is retried until it lands in the idle window between an apply and the next kick."""
+    A deferred step applies when its tick arrives and the next week is kicked on the module's update of that same tick, so the
+    only idle moment is between the two and it exists only while the clock runs. The probe is therefore the set_mode command
+    itself, issued back to back (no sleeps, so no frames are skipped) within the overall deadline."""
+    deadline = time.time() + timeout_s
+    last = None
+    while time.time() < deadline:
+        try:
+            last = c.send_command("cow.worldstep.step", {"action": "set_mode", "mode": "sync"})
+            if last.get("success") is True:
+                return last
+        except AutomationError as e:
+            last = str(e)
+    raise AssertionError(f"switch back to Sync (idle window) not reached within {timeout_s}s (last={str(last)[:400]})")
+
+
+def _deferred_week_then_back_to_sync(c):
+    """Switches to Deferred, runs the clock until the first deferred kick has committed a week, then pauses it and switches
+    back to Sync. The mode is reset to Sync in a finally so a failure never leaves WorldStep deferred for the next test."""
     r = c.send_command("cow.worldstep.step", {"action": "set_mode", "mode": "deferred"})
     assert r.get("success") is True and r.get("mode") == "deferred", r
     base = c.send_command("cow.worldstep.status")["applies"]
-    _set_speed(c, 4)
+    back = None
     try:
+        _set_speed(c, 4)
         _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s["applies"] > base and s["mode"] == "deferred",
               "a deferred week committed")
-        back = _poll(c, lambda: c.send_command("cow.worldstep.step", {"action": "set_mode", "mode": "sync"}),
-                     lambda s: s.get("success") is True, "switch back to Sync (idle window)")
+        back = _to_sync_when_idle(c)
     finally:
+        if back is None:
+            try:
+                _to_sync_when_idle(c, timeout_s=20.0)   # one last attempt with the clock still running, so a failure never leaves Deferred behind
+            except (AssertionError, AutomationError):
+                pass
         _set_speed(c, 0)
     assert back["mode"] == "sync", back
 
@@ -113,9 +140,7 @@ def test_weather_testbed_smoke_steps_in_both_modes(dia_client):
     c = dia_client
     c.navigate_to(_STAGE, timeout_s=30.0)
     try:
-        _poll(c, lambda: c.send_command("cow.worldstep.status"), lambda s: s.get("ready") is True, "weather stage ready")
-        world = _poll(c, lambda: c.send_command("cow.world.status"),
-                      lambda s: s.get("loadState") == "idle" and s.get("bundle") not in (None, "none"), "bundle load")
+        world = world_ready.wait_world_ready(c)
         assert world["bundle"] == "coast_range", world                      # AC 4: the default bundle, no manual step
         assert c.send_command("cow.worldstep.status")["mode"] == "sync"     # AC 12: Sync is the default
 

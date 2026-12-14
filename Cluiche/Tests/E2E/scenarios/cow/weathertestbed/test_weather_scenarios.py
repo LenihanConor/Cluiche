@@ -7,7 +7,13 @@ walkthrough step switches the shared view's layer and overlays. Verified by data
 """
 import time
 
+import sys
+from pathlib import Path
+
 from client import AutomationError
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world_ready  # noqa: E402
 
 _STAGE = "WeatherTestbed"
 _TIMEOUT_S = 90.0
@@ -51,12 +57,13 @@ def test_the_shipped_scenarios_load_against_the_real_export_and_run_through_the_
     c = dia_client
     c.navigate_to(_STAGE, timeout_s=30.0)
     try:
+        world_ready.wait_world_ready(c)
         # Loaded against the REAL export: the library waits for the weather commands, then validates every file.
         s = _poll(c, lambda: _scenarios(c), lambda v: v.get("loaded") is True, "the scenario library loaded")
         assert s["vocabulary"] is True, s
         assert s["scenarios"] == 14 and s["rejected"] == 0, s
 
-        listing = c.send_command("cow.scenario.list")
+        listing = world_ready.send_with_retry(c, "cow.scenario.list")
         assert listing["success"] is True and listing["degraded"] is False, listing
         assert len(listing["scenarios"]) == 14, listing
 
@@ -69,7 +76,7 @@ def test_the_shipped_scenarios_load_against_the_real_export_and_run_through_the_
         assert bad["success"] is False and "id" in bad["error"], bad
 
         # Run: the real load_preset handler accepts the setup line (a refusal would leave SetupFailed with its reason).
-        r = c.send_command("cow.scenario.run", {"id": _SCENARIO})
+        r = world_ready.send_with_retry(c, "cow.scenario.run", {"id": _SCENARIO})
         assert r["success"] is True, r
         run = _poll(c, lambda: _scenarios(c).get("run", {}), lambda v: v.get("state") in ("Ready", "Running", "SetupFailed"),
                     "the scenario run settled")

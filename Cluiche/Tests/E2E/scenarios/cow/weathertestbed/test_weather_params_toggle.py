@@ -3,11 +3,16 @@
 The showcase used to work around a reported defect (after `cow.weather.params set storm.genesis_enabled false`, setting it back
 to true never applied and `get` kept showing false). This pins the live behaviour: set, step one weekly step, read it back.
 """
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
 from client import AutomationError
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import world_ready  # noqa: E402
 
 _STAGE = "WeatherTestbed"
 _BUNDLE = "coast_range"
@@ -42,20 +47,19 @@ def _step_one_week(c):
 
 
 def _get(c):
-    r = c.send_command("cow.weather.params", {"action": "get", "key": _KEY})
+    r = world_ready.send_with_retry(c, "cow.weather.params", {"action": "get", "key": _KEY})
     assert r.get("success") is True, r
     return r["value"]
 
 
 def _set(c, value):
-    r = c.send_command("cow.weather.params", {"action": "set", "key": _KEY, "value": value})
+    r = world_ready.send_with_retry(c, "cow.weather.params", {"action": "set", "key": _KEY, "value": value})
     assert r.get("success") is True, r
 
 
 def _ready(c):
-    _poll(lambda: c.send_command("cow.world.status"),
-          lambda s: s.get("loadState") == "idle" and s.get("bundle") == _BUNDLE, "bundle loaded", interval=0.25)
-    _poll(lambda: c.send_command("cow.worldstep.status"), lambda s: s.get("ready") is True, "weather stage ready", interval=0.25)
+    world = world_ready.wait_world_ready(c, timeout_s=_TIMEOUT_S)
+    assert world.get("bundle") == _BUNDLE, world
     r = c.send_command("debug.panel_command", {"domain": "GameSpeed", "cmd": "setScale", "args": {"key": "speed", "value": 0}})
     assert r.get("success") is True, r
     _poll(lambda: c.send_command("debug.domain_state", {"id": "GameSpeed"})["stats"], lambda s: s.get("paused") is True, "clock paused")
