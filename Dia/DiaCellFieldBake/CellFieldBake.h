@@ -89,6 +89,9 @@ namespace Dia::CellFieldBake
     float    HalfToFloat(uint16_t h);
     uint16_t FloatToHalf(float f);
 
+    // Allocates the packed arrays for `rect` (replacing any prior contents). False on empty rect or allocation failure.
+    bool AllocateFields(TexelRect rect, uint32_t scalarCount, BakedFields& out);
+
     // Bakes exactly `rect` of the global texel grid into `out` (allocated by the call).
     bool BakeRegion(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, TexelRect rect, BakedFields& out);
 

@@ -273,6 +273,31 @@ namespace Dia::CellFieldBake
         return texels * (scalarCount * sizeof(uint16_t) + kMaxPrimary + 1 + 1 + 1 + sizeof(uint16_t));
     }
 
+    bool AllocateFields(TexelRect rect, uint32_t sc, BakedFields& out)
+    {
+        out.Free();
+        const size_t texels = static_cast<size_t>(rect.w) * rect.h;
+        if (texels == 0)
+        {
+            return false;
+        }
+        BakedFields tmp;
+        tmp.rect = rect;
+        tmp.scalarCount = sc;
+        tmp.scalars = sc ? new (std::nothrow) uint16_t[texels * sc] : nullptr;
+        tmp.primaryFraction = new (std::nothrow) uint8_t[texels * kMaxPrimary];
+        tmp.primary = new (std::nothrow) uint8_t[texels];
+        tmp.secondary = new (std::nothrow) uint8_t[texels];
+        tmp.margin = new (std::nothrow) uint8_t[texels];
+        tmp.owner = new (std::nothrow) uint16_t[texels];
+        if ((sc && !tmp.scalars) || !tmp.primaryFraction || !tmp.primary || !tmp.secondary || !tmp.margin || !tmp.owner)
+        {
+            return false;
+        }
+        out = static_cast<BakedFields&&>(tmp);
+        return true;
+    }
+
     // ---- Bake ----
 
     bool BakeRegion(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, TexelRect rect, BakedFields& out)
@@ -333,15 +358,7 @@ namespace Dia::CellFieldBake
         const size_t texels = static_cast<size_t>(texels64);
         const uint32_t sc = inputs.scalarCount;
         BakedFields tmp;
-        tmp.rect = rect;
-        tmp.scalarCount = sc;
-        tmp.scalars = sc ? new (std::nothrow) uint16_t[texels * sc] : nullptr;
-        tmp.primaryFraction = new (std::nothrow) uint8_t[texels * kMaxPrimary];
-        tmp.primary = new (std::nothrow) uint8_t[texels];
-        tmp.secondary = new (std::nothrow) uint8_t[texels];
-        tmp.margin = new (std::nothrow) uint8_t[texels];
-        tmp.owner = new (std::nothrow) uint16_t[texels];
-        if ((sc && !tmp.scalars) || !tmp.primaryFraction || !tmp.primary || !tmp.secondary || !tmp.margin || !tmp.owner)
+        if (!AllocateFields(rect, sc, tmp))
         {
             DIA_LOG_ERROR("CFB", "Bake failed: allocation of %llu texels (%u scalars) failed",
                           static_cast<unsigned long long>(texels64), sc);

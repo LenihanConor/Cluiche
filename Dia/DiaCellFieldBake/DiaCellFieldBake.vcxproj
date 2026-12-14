@@ -27,6 +27,7 @@
     <ClInclude Include="TexelKernel.h" />
     <ClInclude Include="Testing\SquareTestOwner.h" />
     <ClInclude Include="CellFieldBakeRegistry.h" />
+    <ClInclude Include="CellFieldTiles.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
@@ -35,6 +36,7 @@
     <ClCompile Include="RingTable.cpp" />
     <ClCompile Include="TexelKernel.cpp" />
     <ClCompile Include="CellFieldBakeRegistry.cpp" />
+    <ClCompile Include="CellFieldTiles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">

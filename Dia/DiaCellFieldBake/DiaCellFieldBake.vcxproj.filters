@@ -22,6 +22,7 @@
     <ClInclude Include="CellFieldBakeRegistry.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="CellFieldTiles.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -42,6 +43,7 @@
     <ClCompile Include="CellFieldBakeRegistry.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
+    <ClCompile Include="CellFieldTiles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Source">

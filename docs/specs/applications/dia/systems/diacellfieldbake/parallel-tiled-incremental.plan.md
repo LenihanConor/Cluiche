@@ -1,0 +1,18 @@
+**Spec:** @docs/specs/applications/dia/systems/diacellfieldbake/parallel-tiled-incremental.md
+**Status:** In Progress
+
+Code lives in `Dia/DiaCellFieldBake/`, tests in `Dia/Tests/DiaTests/DiaCellFieldBake/` (iterate with `dia run googletest --layer dia --filter="CellFieldBake*"`). Executor comes from `Dia/DiaParallelExecutor/` (`IParallelExecutor`, `SerialExecutor`). Build order follows the spec; task 9 (post-pass hook) threads through tasks 2, 4, 5 and 3, so its tests extend those suites. Tasks 1-3 and 7 are batch-eligible; 4-6 and 8-10 verify solo (RED-GREEN).
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 1 | Tile keys, rect clipping, `TileSink`, `StitchSink` | RED-GREEN: AC 2, 3 | Pending | sonnet | |
+| 2 | `BakeWorld` over `IParallelExecutor` with `ProgressFn` | RED-GREEN: AC 1, 4 | Pending | sonnet | serial oracle; needs DiaParallelExecutor project reference |
+| 3 | `ResolutionPolicy` / `ChooseTexelsPerUnit` | AC 6 | Pending | haiku | |
+| 4 | `AffectedRect` + dilation rule | RED-GREEN: AC 7 | Pending | sonnet | risky part: brute-force tested |
+| 5 | `BakedWorld`: `Bake`, `RebakeBegin`, pending set | RED-GREEN: AC 5, 8, 9 | Pending | sonnet | |
+| 6 | `Commit`, `DiscardPending`, changed rect | RED-GREEN: AC 10 | Pending | sonnet | |
+| 7 | Metrics and logs | AC 11 | Pending | haiku | |
+| 8 | Synthetic-grid builder in `Testing/`, goldens (Small, Standard, Large sized) and timing notes | AC 12, 14 | Pending | sonnet | real World Generation preset goldens belong to the CoW consumer |
+| 9 | `ITilePostPass` hook through `BakeWorld`, `BakedWorld`, `AffectedRect` and the resolution policy | RED-GREEN: AC 13 | Pending | sonnet | |
+| 10 | `BakedWorld::RebakeAll` | RED-GREEN: AC 15 | Pending | sonnet | after tasks 5, 6 |
+| 11 | Exhaustive test pass: gap audit + edge tests across tasks 1-10 | All `CellFieldBake*` green | Pending | sonnet | standing close-out rule; no mutation checks |
