@@ -1,5 +1,9 @@
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
+#include <DraoiHexWorldHydrology/HydrologyDerive.h>
+
+#include <algorithm>
+
 namespace Draoi::HexWorld::Hydrology {
 
 void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const HydrologyFields& fields,
@@ -37,9 +41,135 @@ namespace {
 //   P3  Infiltration           (task 13)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 14)      P10 Glacier counters                (task 19)
 //   P5  Runoff and baseflow    (task 15)      P11 Clamp and totals                (task 20-21)
-void P0Inputs(StepContext&) {}
+// Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet}, zeroed per
+// chunk), then folds the chunk partials into the totals in chunk order (bit-identical at any executor split).
+template <class Body>
+void ForLocalChunks(StepContext& ctx, Body&& body)
+{
+    const uint32_t n = ctx.fields->CellCount();
+    const uint32_t chunks = (n + kLocalChunkCells - 1) / kLocalChunkCells;
+    double* partial = &ctx.cascade->chunkAcc[0];
+    ctx.executor->ParallelFor(chunks, 1, [&](uint32_t begin, uint32_t end) {
+        for (uint32_t g = begin; g < end; ++g)
+        {
+            double acc[3] = { 0.0, 0.0, 0.0 };
+            body(g * kLocalChunkCells, std::min(n, (g + 1) * kLocalChunkCells), acc);
+            partial[3 * g] = acc[0];
+            partial[3 * g + 1] = acc[1];
+            partial[3 * g + 2] = acc[2];
+        }
+    });
+    double in = 0.0, drawOut = 0.0, drawUnmet = 0.0;
+    for (uint32_t g = 0; g < chunks; ++g) { in += partial[3 * g]; drawOut += partial[3 * g + 1]; drawUnmet += partial[3 * g + 2]; }
+    ctx.totals->in += in;
+    ctx.totals->drawOut += drawOut;
+    ctx.totals->drawUnmet += drawUnmet;
+}
+
+// Adds each working basin's staged inundated-cell water (cellDirect, in basin cell order) to its direct input; the cascade
+// consumes and resets it. One writer per basin.
+void GatherBasinDirect(StepContext& ctx)
+{
+    const uint32_t wc = ctx.working->Size();
+    if (wc == 0) return;
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    const uint32_t* working = &(*ctx.working)[0];
+    const double* staged = &ctx.cascade->cellDirect[0];
+    double* direct = &ctx.cascade->basinDirect[0];
+    ctx.executor->ParallelFor(wc, 64, [&](uint32_t begin, uint32_t end) {
+        for (uint32_t w = begin; w < end; ++w)
+        {
+            const BasinRecord& rec = terrain.basins[working[w]];
+            double sum = 0.0;
+            for (uint32_t j = rec.firstCell; j < rec.firstCell + rec.cellCount; ++j) sum += staged[terrain.basinCells[j]];
+            direct[w] += sum;
+        }
+    });
+}
+
+// P0 Inputs. A land cell that is not inundated takes waterToGround + positive extraWater on its surface; an inundated cell's
+// amount is staged for its basin. Ocean cells take nothing. groundWaterInfluence (signed) acts on non-inundated land only.
+// Negative extraWater is a draw handled in P4.
+void P0Inputs(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const WaterInput* input = ctx.input;
+    double* staged = &ctx.cascade->cellDirect[0];
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double* acc) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            staged[c] = 0.0;
+            if (terrain.biome[c] == ocean || !input) continue;
+            const float add = (input->waterToGround ? input->waterToGround[c] : 0.0f) + std::max(input->ExtraWaterAt(c), 0.0f);
+            acc[0] += static_cast<double>(add);
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin)
+            {
+                staged[c] = static_cast<double>(add);
+                continue;   // inundated cells keep no land stores and ignore the influence
+            }
+            f.surfaceWater[c] += add;
+            const float gi = input->GroundWaterInfluenceAt(c);
+            if (gi > 0.0f)
+            {
+                f.groundWater[c] += gi;
+                acc[0] += static_cast<double>(gi);
+            }
+            else if (gi < 0.0f)
+            {
+                const float take = std::min(-gi, f.groundWater[c]);
+                f.groundWater[c] -= take;
+                acc[1] += static_cast<double>(take);
+                acc[2] += static_cast<double>(-gi - take);
+            }
+        }
+    });
+    GatherBasinDirect(ctx);
+}
+
 void P1Freeze(StepContext&) {}
-void P2Glacier(StepContext&) {}
+
+// P2 Glacier. glacier += glacierInput (the only place it is added; new water, counted in `in`). Above glacier.melt_threshold
+// melt = min(glacier, melt_rate * (T - threshold) * (glacier + ice_melt_floor)) leaves the glacier for the cell's surface
+// (or its basin's direct input when inundated) and routes this week.
+void P2Glacier(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const WaterInput* input = ctx.input;
+    const double threshold = ctx.params->glacierMeltThreshold, rate = ctx.params->glacierMeltRate;
+    const double floorMass = ctx.params->freezeIceMeltFloor;
+    double* staged = &ctx.cascade->cellDirect[0];
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double* acc) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            staged[c] = 0.0;
+            if (terrain.biome[c] == ocean || !input) continue;
+            if (input->glacierInput)
+            {
+                f.glacier[c] += input->glacierInput[c];
+                acc[0] += static_cast<double>(input->glacierInput[c]);
+            }
+            const double temperature = input->temperature ? static_cast<double>(input->temperature[c]) : 0.0;
+            if (temperature <= threshold || f.glacier[c] <= 0.0f) continue;
+            const double mass = static_cast<double>(f.glacier[c]);
+            const double melt = std::min(mass, rate * (temperature - threshold) * (mass + floorMass));
+            if (melt <= 0.0) continue;
+            f.glacier[c] = static_cast<float>(mass - melt);
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin)
+                staged[c] = melt;
+            else
+                f.surfaceWater[c] += static_cast<float>(melt);
+        }
+    });
+    GatherBasinDirect(ctx);
+}
 void P3Infiltration(StepContext&) {}
 void P4EtAndSinks(StepContext&) {}
 void P5RunoffAndBaseflow(StepContext&) {}

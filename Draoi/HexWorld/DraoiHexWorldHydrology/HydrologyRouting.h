@@ -44,7 +44,15 @@ struct CascadeScratch
     // Per working basin: rain / extra water that landed on its inundated cells this week (P0, task 10, fills it before the
     // cascade; the basin node consumes it and resets it to zero).
     Dia::Core::Containers::DynamicArray<double> basinDirect;
+    // Local passes (P0, P2): per-cell staging of water that landed on an inundated cell (gathered per basin in basin cell
+    // order, no atomics), and three per-chunk partial sums (in, drawOut, drawUnmet) over fixed kLocalChunkCells chunks.
+    Dia::Core::Containers::DynamicArray<double> cellDirect;   // per cell
+    Dia::Core::Containers::DynamicArray<double> chunkAcc;     // 3 per local chunk
 };
+
+// Local passes run over fixed chunks of cells so per-chunk partial sums, combined in chunk order, are identical at any
+// executor split.
+static constexpr uint32_t kLocalChunkCells = 256;
 
 // Builds `out` (replacing it). `basinPit[w]` is working basin w's pit cell; `topoOrder` is the topological order of all
 // nodes. Allocates (called once at Initialise).
