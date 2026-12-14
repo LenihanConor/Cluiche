@@ -2,6 +2,7 @@
 // Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/water-pipeline.md (pass 11, "Water balance")
 #include <gtest/gtest.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
@@ -412,4 +413,199 @@ TEST(HydrologyPipelineConservation, TotalsBitIdenticalAtAnyRangeCount)
     }
     HT::ReverseRangeExecutor rev;
     expectSame(run(rev), "reverse");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Seeded start through Step (water-pipeline task 21a; ACs 30 and 31). Hand grids with hand-set World Generation flow
+// accumulation, init.river_baseline > 0, all passes live, default flood parameters, warm temperatures and freezing disabled.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+    struct SeededGrid
+    {
+        HydrologyTerrain t;
+        std::vector<uint32_t> rivers;       // non-Ocean river cells
+        double seedTotal = 0.0;             // baseline * sum(accumulation) over them, by hand
+    };
+
+    // Chain of 40 (Ocean mouth at the end): river cell i carries accumulation i + 1.
+    SeededGrid SeededChain(float baseline)
+    {
+        SeededGrid g;
+        g.t = MakeChainGrid();
+        for (uint32_t i = 0; i < 39; ++i)
+        {
+            const uint32_t c = At(g.t, 0, i);
+            g.t.flowAccumulation[c] = static_cast<float>(i + 1);
+            g.rivers.push_back(c);
+            g.seedTotal += static_cast<double>(baseline) * (i + 1);
+        }
+        return g;
+    }
+
+    // Confluence: feeders 1 and 2, target 3, outlet 6.
+    SeededGrid SeededConfluence(float baseline)
+    {
+        SeededGrid g;
+        g.t = AllLand(MakeConfluence());
+        const Dia::Geometry2D::HexTopology topo(g.t.width, g.t.height);
+        const uint32_t target = At(g.t, 4, 4);
+        const uint32_t down = topo.NeighbourAt(target, 4);
+        const uint32_t fN = topo.NeighbourAt(target, 1), fNW = topo.NeighbourAt(target, 2);
+        g.t.flowAccumulation[fN] = 1.0f;
+        g.t.flowAccumulation[fNW] = 2.0f;
+        g.t.flowAccumulation[target] = 3.0f;
+        g.t.flowAccumulation[down] = 6.0f;
+        g.rivers = { fN, fNW, target, down };
+        g.seedTotal = static_cast<double>(baseline) * 12.0;
+        return g;
+    }
+
+    struct SeededRun
+    {
+        Rig r;
+        SeededGrid g;
+        std::vector<float> rain, temp;
+        double rainOnLand = 0.0;
+        SeededRun(SeededGrid grid, float baseline, float rainPerCell) : g(std::move(grid))
+        {
+            r.params.freezeRate = 0.0f;
+            r.params.initRiverBaseline = baseline;
+            const uint32_t n = g.t.biome.Size();
+            rain.assign(n, rainPerCell);
+            temp.assign(n, 0.5f);
+            const BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+            for (uint32_t c = 0; c < n; ++c)
+                if (g.t.biome[c] != ocean) rainOnLand += rainPerCell;
+        }
+        bool Init() { return r.Init(g.t); }
+        void Step()
+        {
+            WaterInput in;
+            in.waterToGround = rain.data();
+            in.temperature = temp.data();
+            Dia::ParallelExecutor::SerialExecutor ex;
+            r.sim.Step(r.params, in, ex);
+        }
+        uint32_t FloodedRivers() const
+        {
+            uint32_t n = 0;
+            for (uint32_t c : g.rivers) n += r.sim.Fields().flooded[c] != 0;
+            return n;
+        }
+        double SeededStore() const
+        {
+            double s = 0.0;
+            for (uint32_t c : g.rivers) s += r.sim.Fields().riverStore[c];
+            return s;
+        }
+    };
+
+    // Hand reasoning for the flood tests. A river cell with accumulation A starts with riverStore = meanFlow = 0.5 A. In week
+    // one the running mean is updated first (it moves from 0.5 A towards the flow, never past it), then flow is judged against
+    // bankfull = 1.8 x mean. riverFlow is release rate (<= 1) x (store + inflow), and the rain landing on the river cells
+    // (0.1 per cell) is a small addition to the seed, so riverFlow <= 0.5 A + rain through the channel (<= 0.1 A for the
+    // accumulation-proportional upstream) < 0.9 A = 1.8 x 0.5 A, and the mean can only rise towards that flow. So no river
+    // cell floods in the first weeks, whereas the zero baseline has mean 0 and bankfull 1.8 x min_flow.
+    constexpr float kModestRain = 0.1f;
+}
+
+TEST(HydrologyPipelineSeededStart, ChainFirstWetWeekDoesNotFloodEveryRiverCell)
+{
+    SeededRun run(SeededChain(0.5f), 0.5f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    ASSERT_GT(run.g.seedTotal, 100.0);
+    run.Step();
+    EXPECT_LT(run.FloodedRivers(), run.g.rivers.size());
+    // The headwater cell has no inflow: flow <= k * (0.5 + 0.1) <= 0.6 < 1.8 x 0.5, so it cannot flood in week one.
+    EXPECT_EQ(run.r.sim.Fields().flooded[run.g.rivers[0]], 0u);
+    for (uint32_t w = 2; w <= 4; ++w)
+    {
+        run.Step();
+        // Later weeks: the seeded stores pass downstream as a wave (inflow + store can exceed 1.8 x the seeded mean mid-chain), so
+        // some cells may flood, but never every river cell.
+        EXPECT_LT(run.FloodedRivers(), run.g.rivers.size()) << "week " << w;
+    }
+}
+
+TEST(HydrologyPipelineSeededStart, ConfluenceFirstWetWeekDoesNotFloodEveryRiverCell)
+{
+    SeededRun run(SeededConfluence(0.5f), 0.5f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    for (uint32_t w = 1; w <= 4; ++w)
+    {
+        run.Step();
+        EXPECT_LT(run.FloodedRivers(), run.g.rivers.size()) << "week " << w;
+        EXPECT_EQ(run.FloodedRivers(), 0u) << "week " << w;
+    }
+}
+
+// Contrast: an empty-river start has mean 0, so bankfull is only 1.8 x flood.min_flow and the first wet week's flow
+// exceeds it on the river cells that receive water.
+TEST(HydrologyPipelineSeededStart, ZeroBaselineContrastFloodsOnFirstWetWeek)
+{
+    SeededRun run(SeededChain(0.0f), 0.0f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    EXPECT_EQ(run.SeededStore(), 0.0);
+    run.Step();
+    EXPECT_GT(run.FloodedRivers(), 0u);
+}
+
+// AC 31: balance from week one, seed not counted in `in`.
+TEST(HydrologyPipelineSeededStart, BalanceHoldsFromWeekOneAndSeedIsNotInput)
+{
+    for (int grid = 0; grid < 2; ++grid)
+    {
+        SeededRun run(grid == 0 ? SeededChain(0.5f) : SeededConfluence(0.5f), 0.5f, kModestRain);
+        ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+        const double seed = run.g.seedTotal;
+        ASSERT_GT(seed, 5.0);
+        EXPECT_NEAR(run.SeededStore(), seed, 1e-3);     // storage at Initialise includes the seed
+        for (uint32_t w = 1; w <= 26; ++w)
+        {
+            run.Step();
+            const WaterTotals& t = run.r.sim.LastTotals();
+            ExpectBalance(t, grid == 0 ? "seeded chain" : "seeded confluence", w);
+            // `in` is exactly the rain on land cells: the seed is initial storage, not an input.
+            EXPECT_NEAR(t.in, run.rainOnLand, 1e-6 * std::max(1.0, run.rainOnLand)) << "week " << w;
+        }
+    }
+}
+
+// The first step's error excludes the seed: it is tiny next to the seed, so an un-baselined seed would fail the check.
+TEST(HydrologyPipelineSeededStart, FirstStepErrorExcludesSeed)
+{
+    SeededRun run(SeededChain(0.5f), 0.5f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    ASSERT_GT(run.g.seedTotal, 100.0);
+    run.Step();
+    const WaterTotals& t = run.r.sim.LastTotals();
+    EXPECT_LE(std::abs(t.error), 1e-4 * std::max({ t.in, 1.0 }));
+    EXPECT_LT(std::abs(t.error), 0.001 * run.g.seedTotal);
+    EXPECT_GT(t.storage, run.g.seedTotal * 0.5);        // the seed is still in storage after the step
+}
+
+TEST(HydrologyPipelineSeededStart, RebaselineRightAfterInitialiseLeavesFirstErrorWithinTolerance)
+{
+    SeededRun run(SeededChain(0.5f), 0.5f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    run.r.sim.RebaselineStorage();
+    for (uint32_t w = 1; w <= 3; ++w)
+    {
+        run.Step();
+        ExpectBalance(run.r.sim.LastTotals(), "rebaselined", w);
+    }
+    EXPECT_LT(std::abs(run.r.sim.LastTotals().error), 1e-4 * std::max(1.0, run.r.sim.LastTotals().in));
+}
+
+TEST(HydrologyPipelineSeededStart, ZeroBaselineBalanceHoldsFromWeekOne)
+{
+    SeededRun run(SeededChain(0.0f), 0.0f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    for (uint32_t w = 1; w <= 26; ++w)
+    {
+        run.Step();
+        ExpectBalance(run.r.sim.LastTotals(), "zero baseline", w);
+        EXPECT_NEAR(run.r.sim.LastTotals().in, run.rainOnLand, 1e-6 * std::max(1.0, run.rainOnLand));
+    }
 }
