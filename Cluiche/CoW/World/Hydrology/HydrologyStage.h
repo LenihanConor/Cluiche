@@ -4,6 +4,7 @@
 #pragma once
 
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaDeferredStep/IStepLauncher.h>
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
@@ -40,14 +41,25 @@ public:
                           Dia::Core::Containers::String256& err) = 0;
 };
 
+// Where the stage gets the shared step launcher for a capped spin-up (kCappedLauncher). The module adapts
+// DeferredStepModule::GetLauncher. SimPU only. The launcher can be swapped while idle, so the stage calls Get() at each
+// launch and each reap and never keeps the pointer across frames (except to detect a swap). Null = no launcher.
+class ILauncherSource
+{
+public:
+    virtual ~ILauncherSource() {}
+    virtual Dia::DeferredStep::IStepLauncher* Get() = 0;
+};
+
 // What the spin-up job reads: an immutable copy taken on SimPU when the world was announced.
 struct HydrologySpinUpInput
 {
     Draoi::HexWorld::Hydrology::HydrologyTerrain terrain;
     Draoi::HexWorld::Hydrology::HydrologyParameters params;
-    // Spin-up request, copied on SimPU at announce. The driver is borrowed (must outlive the job); null = coupled spin-up
-    // would be needed, which is not available (D6), so the start is seed-only.
-    const Draoi::HexWorld::Hydrology::FixedWaterInput* driver = nullptr;
+    // Spin-up request, copied on SimPU at announce. The driver is the job's OWN copy (ForWeek writes mutable caches, so the
+    // job must never share the live driver with SimPU); null = coupled spin-up would be needed, which is not available
+    // (D6), so the start is seed-only.
+    std::shared_ptr<const Draoi::HexWorld::Hydrology::FixedWaterInput> driver;
     uint32_t spinupWeeks = 0;
     float startColdness = 0.0f;   // uniform coldness of the start phase for the phase seed, 0..1
 };
@@ -160,13 +172,22 @@ class HydrologyStage : private Detail::HooksHolder, public HydrologyStageBase
 {
 public:
     // kThread is the base's worker thread; kSynchronous runs the spin-up job inside OnWorldComplete (tests).
-    enum class LaunchMode : uint8_t { kThread, kSynchronous };
+    // kCappedLauncher runs it as a deferred step on the shared launcher (the same strict worker cap as the weekly step) with
+    // the launcher's capped executor for RunFixed; with no launcher it runs inline with one Warning (a job is never dropped).
+    enum class LaunchMode : uint8_t { kThread, kSynchronous, kCappedLauncher };
 
     HydrologyStage();
-    ~HydrologyStage() override { hooks.Invalidate(); }
+    ~HydrologyStage() override
+    {
+        hooks.Invalidate();
+        DrainLauncherTokens();
+    }
 
-    // Polls the spin-up slot (base), then re-evaluates the water-input fault. SimPU only.
+    // Polls the spin-up slot (base), releases finished launcher tokens, then re-evaluates the water-input fault. SimPU only.
     void Update();
+    // Test seam: capped spin-up launches not yet released.
+    uint32_t LiveLauncherTokens() const;
+    void SetLauncherSource(ILauncherSource* source) { mLauncherSource = source; }
 
     void SetLaunchMode(LaunchMode mode) { mMode = mode; }
     // Spin-up length in weeks (clamped to 0..520; config validation is the module's job) and the start phase's uniform
@@ -263,9 +284,34 @@ public:
     }
 
 protected:
+    // First step of Stop: cancels a running spin-up (it checks between weeks), then waits for the launcher tokens.
+    void UnregisterStage() override
+    {
+        hooks.Invalidate();
+        DrainLauncherTokens();
+    }
     void LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world) override;
 
 private:
+    void LaunchViaLauncher(Dia::DeferredStep::IStepLauncher& launcher, uint32_t revision, uint32_t generation,
+                           const WorldStep::WorldView& world);
+    void ReapLauncherTokens();    // releases finished tokens (and drops those of a swapped-out launcher)
+    void DrainLauncherTokens();   // waits for every live token, then releases it
+    void FreeLauncherSlot(uint32_t index);
+
+    class SpinUpStep;   // IDeferredStep adapter over RunJob (defined in the .cpp)
+    static constexpr uint32_t kMaxLauncherTokens = 4;
+    struct LiveToken
+    {
+        SpinUpStep* step = nullptr;   // owned; null = slot free
+        Dia::DeferredStep::LaunchToken token;
+        Dia::DeferredStep::IStepLauncher* launcher = nullptr;   // the launcher that issued the token
+        uint64_t sequence = 0;
+    };
+    LiveToken mLive[kMaxLauncherTokens];
+    uint64_t mLiveSequence = 0;
+    ILauncherSource* mLauncherSource = nullptr;
+
     // Failing kNoWaterInput (one Error) while no view and no driver is set; recovers once one is.
     void CheckWaterInput();
     void RejectWorld(uint32_t revision, const char* reason);

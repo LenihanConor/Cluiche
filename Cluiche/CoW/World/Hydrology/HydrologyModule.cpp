@@ -57,6 +57,21 @@ private:
     WorldGenerationModule& mWorldGen;
 };
 
+// The shared step launcher, fetched fresh on every call (the module may swap it while idle).
+class HydrologyModule::LauncherAdapter : public Hydrology::ILauncherSource
+{
+public:
+    explicit LauncherAdapter(Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule>& ref) : mRef(ref) {}
+    Dia::DeferredStep::IStepLauncher* Get() override
+    {
+        Dia::DeferredStep::DeferredStepModule* host = mRef.Get();
+        return host != nullptr ? host->GetLauncher() : nullptr;
+    }
+
+private:
+    Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule>& mRef;
+};
+
 // IWeatherWorkingView over the WeatherModule's stage: its working copy (valid Capture to Commit) and hand-off, read on SimPU
 // inside this stage's Capture. The sim is the stage's readable one; no pointer is kept between calls.
 class HydrologyModule::WeatherViewAdapter : public Hydrology::IWeatherWorkingView
@@ -236,6 +251,22 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
         DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: HydrologyModule parameter source %s, %u pack(s)",
                      mOwnedSource ? kSidecarAlias : "<injected>", static_cast<unsigned>(mPacks.size()));
     }
+    // Spin-up runs through the DeferredStep launcher (the same strict worker cap as the weekly step); with no launcher the stage
+    // runs it inline with one Warning.
+    if (mUseTestHosts)
+    {
+        if (mTestHosts.launcherSource != nullptr)
+        {
+            mStage.SetLauncherSource(mTestHosts.launcherSource);
+            mStage.SetLaunchMode(Hydrology::HydrologyStage::LaunchMode::kCappedLauncher);
+        }
+    }
+    else
+    {
+        mLauncherAdapter = std::make_unique<LauncherAdapter>(mDeferredRef);
+        mStage.SetLauncherSource(mLauncherAdapter.get());
+        mStage.SetLaunchMode(Hydrology::HydrologyStage::LaunchMode::kCappedLauncher);
+    }
     mStage.Start();   // takes the generation hold
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded()) { mRegistry = &mWorldGen->GetBiomeRegistry(); }
     if (mRegistry != nullptr) { mStage.SetRegistry(mRegistry); }
@@ -326,7 +357,9 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     ClearFixedInput();
     for (auto& handle : mSubscriptions) { handle = Dia::MessageBus::BusSubscriptionHandle(); }
     mStage.SetPublishSeam(nullptr);
-    mStage.Stop();   // joins any own spin-up job; releases the hold if still held
+    mStage.Stop();   // joins any own or capped spin-up job; releases the hold if still held
+    mStage.SetLauncherSource(nullptr);
+    mLauncherAdapter.reset();
     mStage.SetWorldSource(nullptr);
     mStage.SetGenerationHold(nullptr);
     mStage.SetSidecarSource(nullptr);

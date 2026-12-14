@@ -11,6 +11,7 @@
 #include <DiaMessageBus/Bus.h>
 #include <DiaMessageBus/BusSubscriptionHandle.h>
 #include <Modules/MessageBusHostModule.h>
+#include <Modules/DeferredStepModule.h>
 #include <World/Hydrology/HydrologyInputsProvider.h>
 #include <World/Hydrology/HydrologyMessages.h>
 #include <World/Hydrology/HydrologyStage.h>
@@ -69,6 +70,7 @@ public:
         Hydrology::IHydrologyWorldSource* worldSource = nullptr;      // hand-built terrain instead of WorldGenerationModule
         WorldStep::IGenerationHold* generationHold = nullptr;
         WeatherModule* weather = nullptr;                             // null: no Weather coupling
+        Hydrology::ILauncherSource* launcherSource = nullptr;         // null: the spin-up keeps its configured launch mode
     };
     void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
 
@@ -81,6 +83,7 @@ private:
     class WorldGenHold;           // IGenerationHold over WorldGenerationModule
     class WorldGenSource;         // IHydrologyWorldSource over WorldGenerationModule (BuildHydrologyTerrain; never keeps the world pointer)
     class WeatherViewAdapter;     // IWeatherWorkingView over WeatherModule's working sim
+    class LauncherAdapter;        // ILauncherSource over DeferredStepModule::GetLauncher
 
     Dia::Core::StringCRC StageId() const;
     void OnWorldComplete(const WorldGenerationComplete& msg);
@@ -97,6 +100,7 @@ private:
     std::unique_ptr<WorldGenHold> mHold;
     std::unique_ptr<WorldGenSource> mSource;
     std::unique_ptr<WeatherViewAdapter> mViewAdapter;
+    std::unique_ptr<LauncherAdapter> mLauncherAdapter;
 
     Hydrology::IHydrologySidecarSource* mSidecarSource = nullptr;   // borrowed (injected) or points at mOwnedSource
     std::unique_ptr<Hydrology::IHydrologySidecarSource> mOwnedSource;
@@ -119,6 +123,7 @@ private:
     Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
+    Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule> mDeferredRef{this};   // spin-up capped launcher (WorldStepModule already hard-depends on it)
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};   // soft: absent means the fixed driver
 };
 

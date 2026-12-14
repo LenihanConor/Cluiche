@@ -1,5 +1,6 @@
 #include <World/Hydrology/HydrologyStage.h>
 
+#include <DiaDeferredStep/IDeferredStep.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
@@ -17,6 +18,8 @@ using Draoi::HexWorld::Hydrology::HydrologySimulation;
 
 namespace {
 constexpr uint64_t kWeeksPerYear = kWeeksPerSeason * kSeasonsPerYear;
+// The capped executor of the spin-up step running on this thread (set by SpinUpStep::Run); null = a serial executor.
+thread_local Dia::ParallelExecutor::IParallelExecutor* tSpinUpExecutor = nullptr;
 }
 
 void HydrologyHooks::Publish(uint32_t revision, std::shared_ptr<const HydrologySpinUpInput> input)
@@ -101,7 +104,8 @@ bool HydrologyHooks::InitialiseImpl(HydrologySimulation& sim, const WorldStep::W
     };
     DIA_LOG_INFO(kLogChannel, "HYD: spin-up start for world %u, %u weeks", static_cast<unsigned>(world.revision),
                  static_cast<unsigned>(input->spinupWeeks));
-    Dia::ParallelExecutor::SerialExecutor executor;
+    Dia::ParallelExecutor::SerialExecutor serialExecutor;
+    Dia::ParallelExecutor::IParallelExecutor& executor = tSpinUpExecutor != nullptr ? *tSpinUpExecutor : serialExecutor;
     Draoi::HexWorld::Hydrology::HydrologyRunner runner(sim);
     const bool finished = runner.RunFixed(*input->driver, input->spinupWeeks, input->params, executor, cancelled, &progress);
     if (!finished)
@@ -354,6 +358,7 @@ bool HydrologyStage::QueueReload()
 void HydrologyStage::Update()
 {
     HydrologyStageBase::Update();
+    ReapLauncherTokens();
     CheckWaterInput();
     const uint32_t incomplete = hooks.IncompleteRevision();
     if (incomplete != 0 && incomplete != mReportedIncomplete && incomplete == GetWorld().revision)
@@ -435,7 +440,11 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
     hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
     hooks.SnapshotParameters(input->params);
     mReportedIncomplete = 0;
-    input->driver = hooks.fixedInput;
+    // The job's own copy: ForWeek writes mutable caches, so the live driver (read on SimPU) must never be shared with it.
+    if (hooks.fixedInput != nullptr)
+    {
+        input->driver = std::make_shared<const Draoi::HexWorld::Hydrology::FixedWaterInput>(*hooks.fixedInput);
+    }
     input->spinupWeeks = mSpinUpWeeks;
     input->startColdness = mStartColdness;
     hooks.Publish(revision, input);
@@ -462,10 +471,145 @@ void HydrologyStage::OnWorldFailed()
     FailWorld("world_generation_failed", static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kGenerationFailed));
 }
 
+// The spin-up as a deferred step: Capture/Apply/pending are no-ops (the world was copied into the HydrologySpinUpInput on SimPU
+// when it was announced, and the result travels through the base's SpinUpSlot); Run executes the base's RunJob with the
+// launcher's capped executor in place of the serial one.
+class HydrologyStage::SpinUpStep final : public Dia::DeferredStep::IDeferredStep
+{
+public:
+    SpinUpStep(HydrologyStage& stage, uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
+        : mStage(stage), mRevision(revision), mGeneration(generation), mWorld(world) {}
+
+    void Capture() override {}
+    void Apply() override {}
+    uint32_t GetPendingVersion() const override { return 0; }
+    void SerializePending(Dia::SaveGame::SaveContext&) const override {}
+    void DeserializePending(Dia::SaveGame::LoadContext&) override {}
+
+    void Run(Dia::ParallelExecutor::IParallelExecutor& executor) override
+    {
+        Dia::ParallelExecutor::IParallelExecutor* previous = tSpinUpExecutor;
+        tSpinUpExecutor = &executor;
+        mStage.RunJob(mRevision, mGeneration, mWorld);
+        tSpinUpExecutor = previous;
+    }
+
+private:
+    HydrologyStage& mStage;
+    uint32_t mRevision;
+    uint32_t mGeneration;
+    WorldStep::WorldView mWorld;
+};
+
+void HydrologyStage::FreeLauncherSlot(uint32_t index)
+{
+    delete mLive[index].step;
+    mLive[index] = LiveToken();
+}
+
+uint32_t HydrologyStage::LiveLauncherTokens() const
+{
+    uint32_t n = 0;
+    for (const LiveToken& live : mLive) { if (live.step != nullptr) { ++n; } }
+    return n;
+}
+
+void HydrologyStage::LaunchViaLauncher(Dia::DeferredStep::IStepLauncher& launcher, uint32_t revision, uint32_t generation,
+                                       const WorldStep::WorldView& world)
+{
+    ReapLauncherTokens();
+    uint32_t slot = kMaxLauncherTokens;
+    for (uint32_t i = 0; i < kMaxLauncherTokens; ++i)
+    {
+        if (mLive[i].step == nullptr) { slot = i; break; }
+    }
+    if (slot == kMaxLauncherTokens)
+    {
+        // All four are still running (stale jobs of superseded worlds): wait for the oldest, which is cancelled anyway.
+        slot = 0;
+        for (uint32_t i = 1; i < kMaxLauncherTokens; ++i)
+        {
+            if (mLive[i].sequence < mLive[slot].sequence) { slot = i; }
+        }
+        if (mLive[slot].launcher == &launcher)
+        {
+            launcher.Wait(mLive[slot].token);
+            launcher.Release(mLive[slot].token);
+        }
+        FreeLauncherSlot(slot);
+    }
+    SpinUpStep* step = new SpinUpStep(*this, revision, generation, world);
+    Dia::DeferredStep::LaunchInfo info;
+    info.channelId = Dia::Core::StringCRC("hydro.spinup");
+    info.kickKey = revision;
+    mLive[slot].step = step;
+    mLive[slot].launcher = &launcher;
+    mLive[slot].sequence = ++mLiveSequence;
+    mLive[slot].token = launcher.Launch(*step, info);   // may run the step inline (no job system); never fails
+    ReapLauncherTokens();
+}
+
+// A token is only valid on the launcher that issued it. If the module swapped launchers (only while idle, so every inline
+// step had finished) the old token is simply dropped.
+void HydrologyStage::ReapLauncherTokens()
+{
+    if (LiveLauncherTokens() == 0) { return; }   // nothing to touch: the source may already be gone
+    Dia::DeferredStep::IStepLauncher* current = mLauncherSource != nullptr ? mLauncherSource->Get() : nullptr;
+    for (uint32_t i = 0; i < kMaxLauncherTokens; ++i)
+    {
+        LiveToken& live = mLive[i];
+        if (live.step == nullptr) { continue; }
+        if (current != live.launcher) { FreeLauncherSlot(i); continue; }
+        if (current->IsComplete(live.token))
+        {
+            current->Release(live.token);
+            FreeLauncherSlot(i);
+        }
+    }
+}
+
+// Stop / destruction: the jobs were cancelled by Invalidate (they check between weeks); wait until each Run has returned so no
+// worker touches the stage afterwards.
+void HydrologyStage::DrainLauncherTokens()
+{
+    if (LiveLauncherTokens() == 0) { return; }
+    Dia::DeferredStep::IStepLauncher* current = mLauncherSource != nullptr ? mLauncherSource->Get() : nullptr;
+    for (uint32_t i = 0; i < kMaxLauncherTokens; ++i)
+    {
+        LiveToken& live = mLive[i];
+        if (live.step == nullptr) { continue; }
+        if (current != nullptr && current == live.launcher)
+        {
+            current->Wait(live.token);
+            current->Release(live.token);
+        }
+        FreeLauncherSlot(i);
+    }
+}
+
 void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
 {
-    if (mMode == LaunchMode::kSynchronous) { RunJob(revision, generation, world); }
-    else { HydrologyStageBase::LaunchJob(revision, generation, world); }
+    switch (mMode)
+    {
+    case LaunchMode::kSynchronous:
+        RunJob(revision, generation, world);
+        break;
+    case LaunchMode::kCappedLauncher:
+    {
+        Dia::DeferredStep::IStepLauncher* launcher = mLauncherSource != nullptr ? mLauncherSource->Get() : nullptr;
+        if (launcher != nullptr) { LaunchViaLauncher(*launcher, revision, generation, world); }
+        else
+        {
+            DIA_LOG_WARNING(kLogChannel, "HYD: spin-up job for world %u: step launcher unavailable, running inline",
+                            static_cast<unsigned>(revision));
+            RunJob(revision, generation, world);
+        }
+        break;
+    }
+    default:
+        HydrologyStageBase::LaunchJob(revision, generation, world);
+        break;
+    }
 }
 
 } // namespace Hydrology
