@@ -1,7 +1,10 @@
-// Hydrology pipeline: P8 floodplain flags and recharge (water-pipeline task 17; ACs 18, 18a, 19).
+// Hydrology pipeline: P8 floodplain flags and recharge (water-pipeline task 17; ACs 18, 18a, 19) and the P8 mean flow and
+// weeks counters (task 18; ACs 21a, 21b).
 // Expected values are hand arithmetic in each test. The rig fixes the release rate at 0.5 for river cells, so a river cell
 // holding riverStore S (no inflow) reads riverFlow = 0.5 S and keeps riverStore = 0.5 S after the cascade; the flood parameters
-// are set explicitly so the tests do not depend on the shipped defaults. meanFlow is READ by P8 here (its update is task 18).
+// are set explicitly so the tests do not depend on the shipped defaults. flood.mean_weeks is 1e9 here, so the running mean
+// (updated first in P8, task 18) stays at its seeded value to float precision and the hand values below hold; the
+// HydrologyPipelineCounters suite at the end of this file sets its own mean_weeks.
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
@@ -46,6 +49,7 @@ namespace
             params.floodMinFlow = 0.001f;
             params.floodFloodplainRise = 0.02f;
             params.floodRechargeShare = 0.3f;
+            params.floodMeanWeeks = 1.0e9f;
         }
         bool Init(const HydrologyTerrain& t)
         {
@@ -365,4 +369,212 @@ TEST(HydrologyPipelineFlood, BalanceClosesEveryWeekAcrossPulses)
         r.Step();
         ExpectBalance(r.sim.LastTotals());
     }
+}
+
+// ---- P8 counters (task 18; ACs 21a, 21b) -------------------------------------------------------------------------------------
+
+namespace
+{
+    struct CounterSnapshot
+    {
+        std::vector<float> mean, store;
+        std::vector<uint16_t> low, glac, free;
+        bool operator==(const CounterSnapshot& o) const
+        {
+            return !std::memcmp(mean.data(), o.mean.data(), mean.size() * sizeof(float)) &&
+                   !std::memcmp(store.data(), o.store.data(), store.size() * sizeof(float)) && low == o.low && glac == o.glac &&
+                   free == o.free;
+        }
+    };
+
+    CounterSnapshot RunCounterWorld(Dia::ParallelExecutor::IParallelExecutor& ex, int weeks)
+    {
+        Rig r;
+        r.params.floodMeanWeeks = 5.0f;
+        r.params.riverLowFlowFraction = 0.5f;
+        r.params.glacierBiomeMin = 0.5f;
+        HydrologyTerrain t = AllLand(MakeFloodplain());
+        EXPECT_TRUE(r.Init(t)) << r.err.AsCStr();
+        const uint32_t r1 = At(t, 4, 4), r2 = At(t, 4, 6), ice = Nb(t, r1, 2);
+        const float stores[7] = { 8.0f, 0.4f, 3.0f, 0.2f, 12.0f, 0.1f, 5.0f };
+        const float glac[5] = { 0.6f, 0.5f, 0.2f, 0.0f, 0.9f };
+        for (int w = 0; w < weeks; ++w)
+        {
+            r.F().riverStore[r1] = stores[w % 7];
+            r.F().riverStore[r2] = stores[(w + 3) % 7];
+            r.F().glacier[ice] = glac[w % 5];
+            r.sim.RebaselineStorage();
+            r.Step(ex);
+            ExpectBalance(r.sim.LastTotals());
+        }
+        const HydrologyFields& f = r.sim.Fields();
+        const uint32_t n = f.CellCount();
+        CounterSnapshot s;
+        s.mean.assign(&f.meanFlow[0], &f.meanFlow[0] + n);
+        s.store.assign(&f.riverStore[0], &f.riverStore[0] + n);
+        s.low.assign(&f.lowFlowWeeks[0], &f.lowFlowWeeks[0] + n);
+        s.glac.assign(&f.glacierWeeks[0], &f.glacierWeeks[0] + n);
+        s.free.assign(&f.glacierFreeWeeks[0], &f.glacierFreeWeeks[0] + n);
+        return s;
+    }
+
+    // Rig for the counter tests: floodplain grid, no recharge, mean frozen unless the test sets mean_weeks.
+    struct CounterRig : Rig
+    {
+        HydrologyTerrain t = AllLand(MakeFloodplain());
+        uint32_t r1 = At(t, 4, 4);
+        CounterRig()
+        {
+            params.floodRechargeShare = 0.0f;
+            params.riverLowFlowFraction = 0.5f;
+            params.glacierBiomeMin = 0.5f;
+            params.freezeIceCrossingMin = 0.6f;
+        }
+        void SetStore(uint32_t c, float store)
+        {
+            F().riverStore[c] = store;
+            sim.RebaselineStorage();
+        }
+    };
+}
+
+// The running mean follows meanFlow += alpha (flow - meanFlow), alpha = 1 - 0.5^(1/mean_weeks), from an empty start; the
+// hand loop below is independent of the pipeline. Two half-lives; the flow each week is 0.5 x the seeded store.
+TEST(HydrologyPipelineCounters, MeanFlowFollowsAlpha)
+{
+    for (float meanWeeks : { 4.0f, 10.0f })
+    {
+        CounterRig r;
+        r.params.floodMeanWeeks = meanWeeks;
+        ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+        const double alpha = 1.0 - std::pow(0.5, 1.0 / static_cast<double>(meanWeeks));
+        const double stores[6] = { 2.0, 8.0, 0.0, 4.0, 4.0, 1.0 };
+        double mean = 0.0;
+        for (int w = 0; w < 6; ++w)
+        {
+            r.SetStore(r.r1, static_cast<float>(stores[w]));
+            r.Step();
+            mean += alpha * (0.5 * stores[w] - mean);
+            EXPECT_NEAR(r.sim.Fields().meanFlow[r.r1], mean, 1e-5) << "mean_weeks " << meanWeeks << " week " << w;
+            EXPECT_FLOAT_EQ(r.sim.Fields().meanFlow[Nb(r.t, r.r1, 2)], 0.0f);   // not a river cell: untouched
+            ExpectBalance(r.sim.LastTotals());
+        }
+    }
+}
+
+// The mean is updated before the flood test: mean 0 and flow 4 with mean_weeks 1 (alpha 0.5) gives mean 2, bankfull 3.6, so
+// flow 4 still floods; with mean_weeks 0.5 (alpha 0.75) the mean is 3, bankfull 5.4, and the same flow does not.
+TEST(HydrologyPipelineCounters, BankfullJudgedOnUpdatedMean)
+{
+    for (float meanWeeks : { 1.0f, 0.5f })
+    {
+        CounterRig r;
+        r.params.floodMeanWeeks = meanWeeks;
+        r.params.floodBankfullFactor = 1.8f;
+        ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+        r.SetStore(r.r1, 8.0f);
+        r.Step();
+        EXPECT_EQ(r.sim.Fields().flooded[r.r1], meanWeeks == 1.0f ? 1 : 0) << "mean_weeks " << meanWeeks;
+    }
+}
+
+// AC 21a: non-frozen low flow increments; a recovered flow resets. Mean frozen at 1, fraction 0.5: flow 0.3 and 0.4 are low,
+// flow 0.5 (exactly fraction x mean) is not low and resets, flow 0.2 starts again.
+TEST(HydrologyPipelineCounters, LowFlowIncrementsAndResets)
+{
+    CounterRig r;
+    r.params.floodMeanWeeks = 1.0e9f;
+    ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+    r.F().meanFlow[r.r1] = 1.0f;
+    const float stores[6] = { 0.6f, 0.8f, 1.0f, 0.4f, 0.8f, 8.0f };
+    const uint16_t expect[6] = { 1, 2, 0, 1, 2, 0 };
+    for (int w = 0; w < 6; ++w)
+    {
+        r.SetStore(r.r1, stores[w]);
+        r.Step();
+        EXPECT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], expect[w]) << "week " << w;
+        EXPECT_EQ(r.sim.Fields().lowFlowWeeks[Nb(r.t, r.r1, 2)], 0);
+        ExpectBalance(r.sim.LastTotals());
+    }
+}
+
+// AC 21a (CH-A5-02): a frozen week (ice >= ice_crossing_min) neither counts nor resets, whether the flow is low or recovered.
+TEST(HydrologyPipelineCounters, FrozenWeekNeitherCountsNorResets)
+{
+    CounterRig r;
+    r.params.floodMeanWeeks = 1.0e9f;
+    ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+    r.F().meanFlow[r.r1] = 1.0f;
+    r.SetStore(r.r1, 0.6f);
+    r.Step();
+    r.SetStore(r.r1, 0.6f);
+    r.Step();
+    ASSERT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], 2);
+    r.F().ice[r.r1] = 0.6f;   // exactly ice_crossing_min: frozen
+    r.sim.RebaselineStorage();
+    r.SetStore(r.r1, 0.6f);
+    r.Step();                 // low flow, frozen: stays 2
+    EXPECT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], 2);
+    r.SetStore(r.r1, 8.0f);
+    r.Step();                 // recovered flow, frozen: stays 2 (no reset)
+    EXPECT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], 2);
+    r.F().ice[r.r1] = 0.59f;  // just under: thawed
+    r.sim.RebaselineStorage();
+    r.SetStore(r.r1, 0.6f);
+    r.Step();
+    EXPECT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], 3);
+    r.SetStore(r.r1, 8.0f);
+    r.Step();
+    EXPECT_EQ(r.sim.Fields().lowFlowWeeks[r.r1], 0);
+    ExpectBalance(r.sim.LastTotals());
+}
+
+// AC 21b: glacierWeeks / glacierFreeWeeks are exclusive with exactly one at 0 each week; exactly biome_min (0.5) is glaciated.
+TEST(HydrologyPipelineCounters, GlacierWeeksAndFreeWeeksAreExclusive)
+{
+    CounterRig r;
+    ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+    const uint32_t cell = Nb(r.t, r.r1, 2);
+    const float glacier[7] = { 0.6f, 0.5f, 0.4f, 0.0f, 0.4999f, 0.5f, 0.7f };
+    const uint16_t weeks[7] = { 1, 2, 0, 0, 0, 1, 2 };
+    const uint16_t freeWeeks[7] = { 0, 0, 1, 2, 3, 0, 0 };
+    for (int w = 0; w < 7; ++w)
+    {
+        r.F().glacier[cell] = glacier[w];
+        r.sim.RebaselineStorage();
+        r.Step();
+        const HydrologyFields& f = r.sim.Fields();
+        EXPECT_EQ(f.glacierWeeks[cell], weeks[w]) << "week " << w;
+        EXPECT_EQ(f.glacierFreeWeeks[cell], freeWeeks[w]) << "week " << w;
+        EXPECT_TRUE(f.glacierWeeks[cell] == 0 || f.glacierFreeWeeks[cell] == 0);
+        EXPECT_TRUE(f.glacierWeeks[cell] != 0 || f.glacierFreeWeeks[cell] != 0);
+        ExpectBalance(r.sim.LastTotals());
+    }
+}
+
+// Ocean cells are skipped: neither glacier counter moves there.
+TEST(HydrologyPipelineCounters, OceanCellsKeepTheirCounters)
+{
+    CounterRig r;
+    const uint32_t sea = Nb(r.t, r.r1, 0);
+    r.t.biome[sea] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    ASSERT_TRUE(r.Init(r.t)) << r.err.AsCStr();
+    for (int w = 0; w < 3; ++w) r.Step();
+    EXPECT_EQ(r.sim.Fields().glacierWeeks[sea], 0);
+    EXPECT_EQ(r.sim.Fields().glacierFreeWeeks[sea], 0);
+    EXPECT_EQ(r.sim.Fields().glacierFreeWeeks[Nb(r.t, r.r1, 2)], 3);
+}
+
+// The balance closes every week and the counters are bit-identical at 1, 2, 7, 16 ranges, Serial and Reverse.
+TEST(HydrologyPipelineCounters, IdenticalAtAnyRangeCount)
+{
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const CounterSnapshot reference = RunCounterWorld(serial, 14);
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        EXPECT_TRUE(RunCounterWorld(ex, 14) == reference) << "ranges " << ranges;
+    }
+    HT::ReverseRangeExecutor rev;
+    EXPECT_TRUE(RunCounterWorld(rev, 14) == reference) << "reverse";
 }

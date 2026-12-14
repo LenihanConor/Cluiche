@@ -198,18 +198,20 @@ namespace
     {
         return a.Size() == b.Size() && (a.Size() == 0 || std::memcmp(&a[0], &b[0], sizeof(a[0]) * a.Size()) == 0);
     }
-    // `withCounters` false skips inundatedWeeks / exposedWeeks, which P7 advances every Step (task 15).
+    // `withCounters` false skips inundatedWeeks / exposedWeeks (P7, task 15) and meanFlow / lowFlowWeeks / glacierWeeks /
+    // glacierFreeWeeks (P8, task 18), which advance every Step.
     bool SameState(const HydrologySimulation& x, const HydrologySimulation& y, bool withCounters = true)
     {
         const HydrologyFields& a = x.Fields();
         const HydrologyFields& b = y.Fields();
         return SameArray(a.surfaceWater, b.surfaceWater) && SameArray(a.soilMoisture, b.soilMoisture) &&
                SameArray(a.groundWater, b.groundWater) && SameArray(a.riverStore, b.riverStore) &&
-               SameArray(a.riverFlow, b.riverFlow) && SameArray(a.meanFlow, b.meanFlow) && SameArray(a.ice, b.ice) &&
+               SameArray(a.riverFlow, b.riverFlow) && (!withCounters || SameArray(a.meanFlow, b.meanFlow)) && SameArray(a.ice, b.ice) &&
                SameArray(a.glacier, b.glacier) && SameArray(a.openWater, b.openWater) &&
                (!withCounters || (SameArray(a.inundatedWeeks, b.inundatedWeeks) && SameArray(a.exposedWeeks, b.exposedWeeks))) &&
-               SameArray(a.snowYears, b.snowYears) && SameArray(a.lowFlowWeeks, b.lowFlowWeeks) &&
-               SameArray(a.glacierWeeks, b.glacierWeeks) && SameArray(a.glacierFreeWeeks, b.glacierFreeWeeks) &&
+               SameArray(a.snowYears, b.snowYears) &&
+               (!withCounters || (SameArray(a.lowFlowWeeks, b.lowFlowWeeks) && SameArray(a.glacierWeeks, b.glacierWeeks) &&
+                                  SameArray(a.glacierFreeWeeks, b.glacierFreeWeeks))) &&
                SameArray(a.glacierEligible, b.glacierEligible) && SameArray(a.flooded, b.flooded) &&
                SameArray(a.passability, b.passability) && SameArray(x.Basins().volume, y.Basins().volume) &&
                SameArray(x.Basins().iceFraction, y.Basins().iceFraction) && SameArray(x.Basins().level, y.Basins().level);

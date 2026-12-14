@@ -4,6 +4,7 @@
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace Draoi::HexWorld::Hydrology {
 
@@ -39,7 +40,7 @@ namespace {
 // not landed is an empty stub (P9 and P10 here), so Step stays valid and the balance holds meanwhile.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 15; lake-only in 16: no level change, the cascade pins the volume)
-//   P2  Glacier                (task 10)      P8  Floodplain flags, recharge      (task 17; counters task 18)
+//   P2  Glacier                (task 10)      P8  Floodplain flags, recharge      (tasks 17-18)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
 //   P5  Runoff and baseflow    (task 14)      P11 Clamp and totals                (task 20-21)
@@ -467,9 +468,10 @@ void P7BasinLevel(StepContext& ctx)
 
     RederiveCommitted(terrain, *ctx.params, ocean, ctx.curves, basinOfCell, wc, f, basins);
 }
-// P8 Floodplain flags and recharge (task 17). Counters (task 18) slot in here: the `meanFlow` update (river cells, alpha =
-// 1 - 0.5^(1/flood.mean_weeks)) goes FIRST, before the flags, because bankfull below is judged on the updated mean; lowFlowWeeks,
-// glacierWeeks and glacierFreeWeeks go last. P8 only READS meanFlow today.
+// P8 Floodplain flags, recharge and counters (tasks 17, 18). The `meanFlow` update (every non-Ocean river cell, alpha = 1 -
+// 0.5^(1/flood.mean_weeks), a guard of 1 for mean_weeks <= 0) runs FIRST, before the flags, because bankfull below is judged on the
+// updated mean; lowFlowWeeks, glacierWeeks and glacierFreeWeeks (non-Ocean cells; inundated cells included, only the flood part
+// skips them) run last. A frozen river week (ice >= ice_crossing_min) neither counts nor resets lowFlowWeeks.
 //   A river is in flood when it is a non-Ocean, non-inundated river cell and riverFlow > bankfull_factor * max(meanFlow, min_flow).
 //   Flags (gather, each cell writes only its own): a cell is flooded when it is itself in flood, or a neighbour river is in flood
 //   and the cell is at most floodplain_rise above that river's elevation (lower or level cells included). Ocean and inundated
@@ -489,6 +491,18 @@ void P8FloodplainAndCounters(StepContext& ctx)
     const double rise = ctx.params->floodFloodplainRise, share = ctx.params->floodRechargeShare;
     const Dia::Geometry2D::HexTopology topo(terrain.width, terrain.height);
     constexpr uint32_t kNone = Dia::Geometry2D::kNoCell;
+
+    // Mean flow first (each cell writes only its own).
+    const double meanWeeks = static_cast<double>(ctx.params->floodMeanWeeks);
+    const double alpha = meanWeeks > 0.0 ? 1.0 - std::pow(0.5, 1.0 / meanWeeks) : 1.0;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.isRiver[c] == 0 || terrain.biome[c] == ocean) continue;
+            const double mean = static_cast<double>(f.meanFlow[c]);
+            f.meanFlow[c] = static_cast<float>(mean + alpha * (static_cast<double>(f.riverFlow[c]) - mean));
+        }
+    });
 
     // Inundation as P7 just committed it (not last week's bytes).
     auto open = [&](uint32_t c) { return IsInundated(terrain, basins, c, basinOfCell[c]); };
@@ -551,6 +565,32 @@ void P8FloodplainAndCounters(StepContext& ctx)
         }
         f.riverStore[r] = static_cast<float>(static_cast<double>(f.riverStore[r]) - given);
     }
+
+    // Counters (each cell writes only its own).
+    const double lowFraction = ctx.params->riverLowFlowFraction, iceMin = ctx.params->freezeIceCrossingMin;
+    const double glacierMin = ctx.params->glacierBiomeMin;
+    auto bump = [](uint16_t v) { return static_cast<uint16_t>(std::min<uint32_t>(v + 1u, 65535u)); };
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) continue;
+            if (terrain.isRiver[c] != 0 && static_cast<double>(f.ice[c]) < iceMin)
+            {
+                const bool low = static_cast<double>(f.riverFlow[c]) < lowFraction * static_cast<double>(f.meanFlow[c]);
+                f.lowFlowWeeks[c] = low ? bump(f.lowFlowWeeks[c]) : uint16_t(0);
+            }
+            if (static_cast<double>(f.glacier[c]) >= glacierMin)
+            {
+                f.glacierWeeks[c] = bump(f.glacierWeeks[c]);
+                f.glacierFreeWeeks[c] = 0;
+            }
+            else
+            {
+                f.glacierFreeWeeks[c] = bump(f.glacierFreeWeeks[c]);
+                f.glacierWeeks[c] = 0;
+            }
+        }
+    });
 }
 void P9Passability(StepContext&) {}
 void P10GlacierCounters(StepContext&) {}
