@@ -1,8 +1,9 @@
 // Hydrology F3 Task 13: the parameter lifecycle of the HydrologyStage (ACs 47 to 49, 51, 52). Strict load of the shipped sidecar
 // through ParamBinding<HydrologyParameters>, queued sets / packs / reloads applied at Capture, biome edits at the next Capture.
-// Init-only refusal is Task 14 (same suite family, not here).
+// Init-only refusal and the deferred-key warning (Task 14, ACs 66 and 68) are at the end of the file.
 #include "HydrologyStageTestFixture.h"
 
+#include <World/Hydrology/HydrologyParameterRules.h>
 #include <World/Hydrology/HydrologyParameterStore.h>
 
 #include <filesystem>
@@ -542,4 +543,215 @@ TEST_F(HydrologyParamsTest, NoSidecarReadAfterInitExceptThroughAQueuedReload)
     Step(Day(6));
     EXPECT_EQ(2u, sidecar.reads);
 }
+}
+
+// ---- Task 14 (D1; ACs 66, 68): init-only keys -------------------------------------------------------------------------------
+// Refused by a live set; accepted by packs and reloads (stored, effective at the next Initialise, one deferred-key Warning).
+
+namespace
+{
+// Every sidecar key (schema order) the rules classify as init-only.
+std::vector<std::string> SchemaInitOnlyKeys(Dia::Attribute::ParameterFile& file)
+{
+    std::vector<std::string> keys;
+    const Dia::Attribute::AttributeSchema& schema = file.Schema();
+    for (unsigned i = 0; i < schema.GetAttributeCount(); ++i)
+    {
+        const std::string key = schema.GetAttributeByIndex(i).fullKey.AsCStr();
+        if (CoW::Hydrology::ParameterRules::IsInitOnlyKey(key.c_str())) { keys.push_back(key); }
+    }
+    return keys;
+}
+}
+
+TEST_F(HydrologyParamsTest, InitOnlyRulesMatchTheSidecarsInitOnlySet)
+{
+    ASSERT_TRUE(Load());
+    Dia::Attribute::ParameterFile* file = stage.ParameterFile();
+    ASSERT_NE(nullptr, file);
+    const std::vector<std::string> classified = SchemaInitOnlyKeys(*file);
+
+    // Every exact key in the list exists in the sidecar/binding.
+    uint32_t n = 0;
+    const char* const* exact = CoW::Hydrology::ParameterRules::InitOnlyKeys(n);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        EXPECT_NE(nullptr, file->Schema().FindAttribute(StringCRC(exact[i]))) << exact[i] << " is in the rules but not in the sidecar";
+        EXPECT_TRUE(CoW::Hydrology::ParameterRules::IsInitOnlyKey(exact[i]));
+    }
+    // Every prefix matches at least one sidecar key.
+    const char* const* prefixes = CoW::Hydrology::ParameterRules::InitOnlyPrefixes(n);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        bool any = false;
+        for (const std::string& k : classified) { any = any || k.compare(0, std::strlen(prefixes[i]), prefixes[i]) == 0; }
+        EXPECT_TRUE(any) << prefixes[i] << " matches no sidecar key";
+    }
+    // The classified set is exactly the expected hand-written one (so a new sidecar key under a rule is noticed here).
+    const std::vector<std::string> expected = { "basin.depth_scale", "basin.min_cells", "basin.min_capacity", "init.soil_fraction",
+                                                "init.ground_fraction", "init.river_baseline", "spinup.lake_seed_cold",
+                                                "spinup.glacier_seed_max" };
+    EXPECT_EQ(expected, classified);
+    // Live keys are not classified.
+    EXPECT_FALSE(CoW::Hydrology::ParameterRules::IsInitOnlyKey("freeze.rate"));
+    EXPECT_FALSE(CoW::Hydrology::ParameterRules::IsInitOnlyKey("basin.evap_rate"));
+    EXPECT_FALSE(CoW::Hydrology::ParameterRules::IsInitOnlyKey("hydro.biome.soil_capacity.Biome.Grassland"));
+    EXPECT_FALSE(CoW::Hydrology::ParameterRules::IsInitOnlyKey(nullptr));
+}
+
+TEST_F(HydrologyParamsTest, EveryInitOnlyKeyIsRefusedWithOneWarningAndNothingQueued)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Dia::Attribute::ParameterFile* file = stage.ParameterFile();
+    ASSERT_NE(nullptr, file);
+    const std::vector<std::string> keys = SchemaInitOnlyKeys(*file);
+    ASSERT_EQ(8u, keys.size());
+    for (const std::string& key : keys)
+    {
+        log.Clear();
+        const float current = file->Values().GetValue(StringCRC(key.c_str()));
+        EXPECT_FALSE(stage.QueueParameterSet(key.c_str(), current, err)) << key;
+        EXPECT_STREQ(key.c_str(), err.key);
+        EXPECT_NE('\0', err.reason[0]);
+        EXPECT_EQ(0u, stage.QueueCount()) << key;
+        EXPECT_EQ(1u, log.Warnings(key.c_str())) << key;
+        EXPECT_EQ(1u, log.Warnings("next world")) << key;
+        EXPECT_EQ(1u, log.Warnings()) << key;
+    }
+    EXPECT_FALSE(Health(HealthStatus::kFailing));
+}
+
+TEST_F(HydrologyParamsTest, InitOnlyRefusalComesBeforeTheValueCheckAndLeavesLiveSetsWorking)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    log.Clear();
+    EXPECT_FALSE(stage.QueueParameterSet("basin.min_cells", 9999999.0f, err));   // out of range, still the init-only refusal
+    EXPECT_EQ(1u, log.Warnings("basin.min_cells"));
+    EXPECT_EQ(0u, stage.QueueCount());
+
+    log.Clear();
+    ASSERT_TRUE(stage.QueueParameterSet("freeze.threshold", 0.3f, err));           // a live key next to it still works
+    EXPECT_EQ(1u, stage.QueueCount());
+    EXPECT_EQ(0u, log.Warnings());
+    Step(Day(1));
+    EXPECT_FLOAT_EQ(0.3f, stage.LastLatchedParameters().freezeThreshold);
+}
+
+TEST_F(HydrologyParamsTest, PackWithLiveAndInitOnlyKeysAppliesLiveStoresInitOnlyAndWarnsOnceListingTheDeferred)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    const float soilBefore = Live().initSoilFraction;
+    log.Clear();
+    std::vector<std::string> warnings;
+    ASSERT_TRUE(stage.ApplyPack(ParseJson(std::string(kPackHead) +
+        "\"freeze.rate\":0.7,\"init.soil_fraction\":0.9,\"spinup.glacier_seed_max\":2.5,\"init.ground_fraction\":0.3}"), &warnings, err));
+    EXPECT_FLOAT_EQ(0.7f, Live().freezeRate);
+    EXPECT_FLOAT_EQ(0.9f, Live().initSoilFraction);       // stored
+    EXPECT_NE(soilBefore, Live().initSoilFraction);
+    EXPECT_FLOAT_EQ(2.5f, Live().spinupGlacierSeedMax);
+
+    EXPECT_EQ(1u, log.Warnings("init-only"));
+    EXPECT_EQ(1u, log.Warnings("init.soil_fraction"));
+    EXPECT_EQ(1u, log.Warnings("spinup.glacier_seed_max"));
+    EXPECT_EQ(0u, log.Warnings("init.ground_fraction"));   // carried but unchanged: not deferred
+    EXPECT_EQ(0u, log.Warnings("freeze.rate"));            // live keys are not listed
+
+    Step(Day(1));
+    EXPECT_FLOAT_EQ(0.7f, stage.LastLatchedParameters().freezeRate);   // live: next step
+    EXPECT_EQ(1u, log.Warnings("init-only"));                          // nothing more
+}
+
+TEST_F(HydrologyParamsTest, QueuedPackWarnsOnceAtCaptureListingTheDeferredKeys)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    log.Clear();
+    ASSERT_TRUE(stage.QueueParameterPack(ParseJson(std::string(kPackHead) + "\"freeze.rate\":0.7,\"basin.min_cells\":5}"), err));
+    EXPECT_EQ(0u, log.Warnings("init-only"));   // nothing before Capture
+    Step(Day(1));
+    EXPECT_EQ(1u, log.Warnings("init-only"));
+    EXPECT_EQ(1u, log.Warnings("basin.min_cells"));
+    EXPECT_EQ(5, Live().basinMinCells);
+    EXPECT_FLOAT_EQ(0.7f, stage.LastLatchedParameters().freezeRate);
+}
+
+TEST_F(HydrologyParamsTest, PackWithOnlyLiveKeysWarnsNothingDeferred)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    log.Clear();
+    ASSERT_TRUE(stage.ApplyPack(ParseJson(std::string(kPackHead) + "\"freeze.rate\":0.7}"), nullptr, err));
+    EXPECT_EQ(0u, log.Warnings("init-only"));
+}
+
+TEST_F(HydrologyParamsTest, ReloadWithLiveAndInitOnlyChangesAppliesLiveStoresInitOnlyAndWarnsOnce)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    Json::Value doc = Sidecar();
+    (*FindEntry(doc, "freeze.rate"))["default"] = 0.6;
+    (*FindEntry(doc, "init.soil_fraction"))["default"] = 0.8;
+    (*FindEntry(doc, "basin.min_capacity"))["default"] = 0.25;
+    sidecar.text = DumpJson(doc);
+    log.Clear();
+    ASSERT_TRUE(stage.QueueReload());
+    EXPECT_EQ(0u, log.Warnings("init-only"));
+    Step(Day(1));
+    EXPECT_FLOAT_EQ(0.6f, stage.LastLatchedParameters().freezeRate);
+    EXPECT_FLOAT_EQ(0.8f, Live().initSoilFraction);
+    EXPECT_FLOAT_EQ(0.25f, Live().basinMinCapacity);
+    EXPECT_EQ(1u, log.Warnings("init-only"));
+    EXPECT_EQ(1u, log.Warnings("init.soil_fraction"));
+    EXPECT_EQ(1u, log.Warnings("basin.min_capacity"));
+    EXPECT_EQ(0u, log.Warnings("basin.min_cells"));
+    EXPECT_EQ(0u, log.Warnings("freeze.rate"));
+}
+
+TEST_F(HydrologyParamsTest, ReloadWithNoInitOnlyChangeWarnsNothing)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    log.Clear();
+    ASSERT_TRUE(stage.QueueReload());
+    Step(Day(1));
+    EXPECT_EQ(0u, log.Warnings("init-only"));
+}
+
+TEST_F(HydrologyParamsTest, PackBeforeTheWorldInitialisesHasNoDeferredKeysAndNoWarning)
+{
+    ASSERT_TRUE(Load());
+    log.Clear();
+    ASSERT_TRUE(stage.ApplyPack(ParseJson(std::string(kPackHead) + "\"init.soil_fraction\":0.9}"), nullptr, err));
+    EXPECT_FLOAT_EQ(0.9f, Live().initSoilFraction);
+    EXPECT_EQ(0u, log.Warnings("init-only"));
+
+    // The next world uses it: no sim yet, so nothing is deferred and the spin-up input carries the value.
+    SpinUp(1);
+    ASSERT_NE(nullptr, stage.CommittedSim());
+    EXPECT_FLOAT_EQ(0.9f, stage.LastInitialiseParameters().initSoilFraction);
+    EXPECT_EQ(0u, log.Warnings("init-only"));
+}
+
+TEST_F(HydrologyParamsTest, TheNextWorldIngestUsesTheStoredInitOnlyValueWhileTheRunningSimKeepsItsOwn)
+{
+    ASSERT_TRUE(Load());
+    SpinUp(1);
+    Step(0);
+    const float original = stage.LastInitialiseParameters().initSoilFraction;
+    ASSERT_FLOAT_EQ(0.5f, original);
+    ASSERT_TRUE(stage.ApplyPack(ParseJson(std::string(kPackHead) + "\"init.soil_fraction\":0.9}"), nullptr, err));
+    Step(Day(1));
+    EXPECT_FLOAT_EQ(original, stage.LastInitialiseParameters().initSoilFraction);   // the running sim is unchanged
+
+    SpinUp(2);   // the next world: ingest snapshots the live store
+    ASSERT_NE(nullptr, stage.CommittedSim());
+    EXPECT_FLOAT_EQ(0.9f, stage.LastInitialiseParameters().initSoilFraction);
 }

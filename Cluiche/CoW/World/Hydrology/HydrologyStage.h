@@ -72,6 +72,12 @@ public:
     // SimPU: the spin-up input for a revision becomes current (an older one is dropped).
     void Publish(uint32_t revision, std::shared_ptr<const HydrologySpinUpInput> input);
     void Invalidate();
+    // What the latest InitialiseSim handed the sim (job thread writes, any thread reads; tests and debug).
+    Draoi::HexWorld::Hydrology::HydrologyParameters LastInitialiseParameters() const
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        return mLastInitParams;
+    }
 
     HydrologyParameterStore store;
     Draoi::HexWorld::Hydrology::HydrologyParameters params;                // test hook value, see SnapshotParameters
@@ -82,6 +88,11 @@ public:
     // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
     // for a reload or pack, tells the base the saved-hash warning no longer applies.
     std::function<void(bool)> paramsChanged;
+    // True once a sim exists for the target world (the stage wires ReadableSim() != nullptr). Before that an init-only value
+    // simply feeds the first Initialise, so nothing is deferred.
+    std::function<bool()> hasSim;
+    // After a pack or reload: one Warning listing the init-only keys it changed (store.LastDeferredKeys()), when a sim is running.
+    void WarnDeferred(const char* source);
     // Side store for pack payloads (HydrologyEntry::slot): a ring larger than the queue, so a slot still referenced by a
     // queued entry is never recycled (the base drops entries without telling the hooks, so release-on-drain would leak).
     static constexpr uint32_t kSlotCount = 256;
@@ -103,6 +114,7 @@ public:
 
 private:
     mutable std::mutex mLock;
+    Draoi::HexWorld::Hydrology::HydrologyParameters mLastInitParams;
     uint32_t mInputRevision = 0;
     std::shared_ptr<const HydrologySpinUpInput> mInput;
     bool mDegradedByHooks = false;      // a Degraded cause set here and not yet cleared
@@ -151,6 +163,8 @@ public:
     uint64_t ParametersHash() const { return hooks.store.Hash(); }
     // The live parameter file (null until loaded; replaced by a Load, so re-fetch after one).
     Dia::Attribute::ParameterFile* ParameterFile() { return hooks.store.File(); }
+    // The parameters the latest sim Initialise received (the init-only values the running sim lives with).
+    Draoi::HexWorld::Hydrology::HydrologyParameters LastInitialiseParameters() const { return hooks.LastInitialiseParameters(); }
     // What the latest Capture latched for its step.
     const Draoi::HexWorld::Hydrology::HydrologyParameters& LastLatchedParameters() const { return hooks.lastLatchedParams; }
 

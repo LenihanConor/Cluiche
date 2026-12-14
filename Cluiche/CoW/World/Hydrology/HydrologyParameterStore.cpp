@@ -1,5 +1,6 @@
 #include <World/Hydrology/HydrologyParameterStore.h>
 
+#include <World/Hydrology/HydrologyParameterRules.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 
@@ -74,6 +75,29 @@ bool HydrologyParameterStore::Bind(Dia::Attribute::ParamBinding<HydrologyParamet
     return false;
 }
 
+std::vector<std::pair<std::string, float>> HydrologyParameterStore::InitOnlyValues() const
+{
+    std::vector<std::pair<std::string, float>> out;
+    if (!mLoaded) { return out; }
+    const Dia::Attribute::AttributeSchema& schema = mFile->Schema();
+    for (unsigned i = 0; i < schema.GetAttributeCount(); ++i)
+    {
+        const char* key = schema.GetAttributeByIndex(i).fullKey.AsCStr();
+        if (ParameterRules::IsInitOnlyKey(key)) { out.emplace_back(key, mFile->Values().GetValue(Dia::Core::StringCRC(key))); }
+    }
+    return out;
+}
+
+void HydrologyParameterStore::CollectDeferred(const std::vector<std::pair<std::string, float>>& before)
+{
+    mDeferred.clear();
+    const std::vector<std::pair<std::string, float>> after = InitOnlyValues();
+    for (size_t i = 0; i < after.size() && i < before.size(); ++i)
+    {
+        if (after[i].second != before[i].second) { mDeferred.push_back(after[i].first); }
+    }
+}
+
 bool HydrologyParameterStore::LoadInto(Dia::Attribute::ParameterFile& file, const std::string& text, ParamError& err)
 {
     Dia::Attribute::ParamError perr;
@@ -98,6 +122,7 @@ bool HydrologyParameterStore::LoadInto(Dia::Attribute::ParameterFile& file, cons
 bool HydrologyParameterStore::Load(IHydrologySidecarSource& source, const Draoi::HexWorld::BiomeRegistry& registry, ParamError& err)
 {
     err.Clear();
+    mDeferred.clear();
     mLoaded = false;
     mFile.reset();
     mProbe.reset();
@@ -187,6 +212,8 @@ bool HydrologyParameterStore::ApplyPack(const Json::Value& pack, std::vector<std
         err.Set("pack", "parameters are not loaded");
         return false;
     }
+    mDeferred.clear();
+    const std::vector<std::pair<std::string, float>> initBefore = InitOnlyValues();
     Dia::Attribute::ParamError perr;
     ParamWarnings warn;
     if (!mFile->ApplyPack(pack, warn, perr))
@@ -194,6 +221,7 @@ bool HydrologyParameterStore::ApplyPack(const Json::Value& pack, std::vector<std
         Copy(perr, err);
         return false;
     }
+    CollectDeferred(initBefore);
     LogWarnings(warn);
     if (warnings != nullptr)
     {
@@ -215,6 +243,7 @@ bool HydrologyParameterStore::Reload(ParamError& err)
         err.Set("sidecar", "parameters are not loaded");
         return false;
     }
+    mDeferred.clear();
     std::string text, error;
     if (!mSource->Read(text, error))
     {
@@ -240,6 +269,7 @@ bool HydrologyParameterStore::Reload(ParamError& err)
         mProbe->Reload(mText.c_str(), packPtr, packCount, warn, perr);   // back in step with the live file
         return false;
     }
+    const std::vector<std::pair<std::string, float>> initBefore = InitOnlyValues();
     ParamWarnings liveWarn;
     if (!mFile->Reload(text.c_str(), packPtr, packCount, liveWarn, perr))
     {
@@ -247,6 +277,7 @@ bool HydrologyParameterStore::Reload(ParamError& err)
         mProbe->Reload(mText.c_str(), packPtr, packCount, warn, perr);
         return false;
     }
+    CollectDeferred(initBefore);
     LogWarnings(liveWarn);
     mBinding = std::move(binding);
     mText = text;

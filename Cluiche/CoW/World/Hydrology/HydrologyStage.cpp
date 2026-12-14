@@ -3,6 +3,7 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <Shared/CoWCalendar.h>
+#include <World/Hydrology/HydrologyParameterRules.h>
 
 #include <cstdio>
 #include <cstring>
@@ -50,6 +51,10 @@ bool HydrologyHooks::InitialiseSim(HydrologySimulation& sim, const WorldStep::Wo
         if (mInputRevision == world.revision) { input = mInput; }
     }
     if (input == nullptr) { return false; }   // superseded: not a failure
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        mLastInitParams = input->params;
+    }
     if (registry == nullptr)
     {
         cause = static_cast<uint32_t>(CauseCode::kInitFailed);
@@ -109,6 +114,16 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
     return true;
 }
 
+void HydrologyHooks::WarnDeferred(const char* source)
+{
+    const std::vector<std::string>& keys = store.LastDeferredKeys();
+    if (keys.empty() || !hasSim || !hasSim()) { return; }
+    std::string list;
+    for (const std::string& k : keys) { list += list.empty() ? k : ", " + k; }
+    DIA_LOG_WARNING(kLogChannel, "HYD: %s changed init-only parameters, deferred to the next world (the running sim keeps its Initialise-time values): %s",
+                    source, list.c_str());
+}
+
 // Runs inside the base's Capture on SimPU, before LatchInputs: a queued set is visible to this step's snapshot.
 void HydrologyHooks::ApplyEntry(HydrologySimulation&, HydrologyStepLatch&, const HydrologyEntry& entry)
 {
@@ -125,6 +140,7 @@ void HydrologyHooks::ApplyEntry(HydrologySimulation&, HydrologyStepLatch&, const
     case EntryKind::kApplyPack:
         if (store.ApplyPack(Slot(entry.slot), nullptr, err))
         {
+            WarnDeferred("parameter pack");
             if (paramsChanged) { paramsChanged(true); }
         }
         else { DIA_LOG_ERROR(kLogChannel, "HYD: queued parameter pack rejected at '%s': %s", err.key, err.reason); }
@@ -134,6 +150,7 @@ void HydrologyHooks::ApplyEntry(HydrologySimulation&, HydrologyStepLatch&, const
         if (store.Reload(err))
         {
             DIA_LOG_INFO(kLogChannel, "HYD: parameter sidecar reloaded");
+            WarnDeferred("parameter reload");
             if (paramsChanged) { paramsChanged(true); }
         }
         else { DIA_LOG_ERROR(kLogChannel, "HYD: parameter reload failed at '%s': %s; previous values kept", err.key, err.reason); }
@@ -184,6 +201,7 @@ HydrologyStage::HydrologyStage()
     hooks.worldView = &GetWorld();
     hooks.reportDegraded = [this](const char* cause) { ReportDegradedCause(cause); };
     hooks.clearDegraded = [this]() { ClearDegradedCause(); };
+    hooks.hasSim = [this]() { return ReadableSim() != nullptr; };
     hooks.paramsChanged = [this](bool reloadOrPack) {
         SetCurrentParamsHash(hooks.store.Hash());
         if (reloadOrPack) { NotifyParamsReloaded(); }
@@ -220,6 +238,13 @@ bool HydrologyStage::QueueParameterSet(const char* dottedKey, float value, Param
     if (dottedKey == nullptr || std::strlen(dottedKey) >= kEntryKeyCapacity)
     {
         err.Set(dottedKey != nullptr ? dottedKey : "", "parameter key is missing or too long");
+        return false;
+    }
+    if (ParameterRules::IsInitOnlyKey(dottedKey))
+    {
+        DIA_LOG_WARNING(kLogChannel, "HYD: '%s' is an init-only parameter and cannot be set live; it takes effect with the next world "
+                        "(set it through a pack or a reload)", dottedKey);
+        err.Set(dottedKey, "init-only parameter: takes effect with the next world");
         return false;
     }
     if (!hooks.store.CheckSet(dottedKey, Json::Value(static_cast<double>(value)), err)) { return false; }
@@ -269,6 +294,7 @@ bool HydrologyStage::ApplyPack(const Json::Value& pack, std::vector<std::string>
         DIA_LOG_WARNING(kLogChannel, "HYD: parameter pack refused at '%s': %s", err.key, err.reason);
         return false;
     }
+    hooks.WarnDeferred("parameter pack");
     if (hooks.paramsChanged) { hooks.paramsChanged(true); }
     return true;
 }

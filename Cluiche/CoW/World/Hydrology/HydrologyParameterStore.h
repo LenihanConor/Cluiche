@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace CoW {
@@ -47,6 +48,9 @@ public:
     bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
     // Re-reads the source and reloads with the active packs. A failure changes nothing.
     bool Reload(ParamError& err);
+    // Init-only keys (HydrologyParameterRules) whose stored value the latest successful ApplyPack or Reload changed: they take
+    // effect at the next Initialise. Cleared at the start of every ApplyPack, Reload and Load.
+    const std::vector<std::string>& LastDeferredKeys() const { return mDeferred; }
 
 private:
     class RegistryKeys : public Dia::Attribute::IMapKeySource
@@ -63,6 +67,9 @@ private:
     static void Copy(const Dia::Attribute::ParamError& from, ParamError& to);
     bool Bind(Dia::Attribute::ParamBinding<Draoi::HexWorld::Hydrology::HydrologyParameters>& binding,
               const Dia::Attribute::ParameterFile& file, ParamError& err) const;
+    // (key, value) of every init-only key in the live file, schema order.
+    std::vector<std::pair<std::string, float>> InitOnlyValues() const;
+    void CollectDeferred(const std::vector<std::pair<std::string, float>>& before);
     bool LoadInto(Dia::Attribute::ParameterFile& file, const std::string& text, ParamError& err);
 
     RegistryKeys mKeys;   // declared before the files: they keep a pointer to it
@@ -73,6 +80,7 @@ private:
     IHydrologySidecarSource* mSource = nullptr;
     const Draoi::HexWorld::BiomeRegistry* mRegistry = nullptr;
     std::vector<Json::Value> mPacks;
+    std::vector<std::string> mDeferred;
     bool mLoaded = false;
 };
 
