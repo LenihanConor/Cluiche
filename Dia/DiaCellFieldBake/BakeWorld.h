@@ -2,6 +2,7 @@
 
 #include "CellFieldBake.h"
 #include "CellFieldTiles.h"
+#include "TilePostPass.h"
 
 #include <cstdint>
 #include <functional>
@@ -16,7 +17,9 @@ namespace Dia::CellFieldBake
     using ProgressFn = std::function<void(uint32_t tilesDone, uint32_t tilesTotal)>;
 
     // Bakes every tile in parallel and stitches into `out`. BLOCKS until finished. Result is byte-identical
-    // to Bake() at any worker count. False for tileSize 0, bad params/grid, or any tile failure.
+    // to Bake() at any worker count. Each pass is Allocate()d once, then Run() on every tile after its bake, in
+    // registration order; with no passes the output is unchanged. False for tileSize 0, bad params/grid, or any tile failure.
     bool BakeWorld(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, uint32_t tileSize,
-                   Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress, BakedFields& out);
+                   Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress, BakedFields& out,
+                   const PostPassList& passes = PostPassList());
 }

@@ -12,7 +12,8 @@
 namespace Dia::CellFieldBake
 {
     bool BakeWorld(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, uint32_t tileSize,
-                   Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress, BakedFields& out)
+                   Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress, BakedFields& out,
+                   const PostPassList& passes)
     {
         DIA_PROFILE_SCOPE("cellfieldbake.bake_world", ::Dia::Observation::Profile::Category::kDiaGraphics);
         if (tileSize == 0)
@@ -36,6 +37,9 @@ namespace Dia::CellFieldBake
         if (!sink.Init(grid, info, inputs.scalarCount))
             return false;
 
+        for (uint32_t p = 0; p < passes.count; ++p)
+            passes.passes[p]->Allocate(grid.width, grid.height);
+
         const uint32_t total = info.Count();
         std::atomic<bool> failed{ false };
         std::mutex progressMutex;
@@ -52,12 +56,15 @@ namespace Dia::CellFieldBake
                 const TileKey key = TileKeyFromIndex(info, i);
                 const auto tileStart = std::chrono::high_resolution_clock::now();
                 BakedFields tile;
-                if (!BakeRegion(inputs, owner, params, TileRect(info, grid, key), tile))
+                const TexelRect region = TileRect(info, grid, key);
+                if (!BakeRegion(inputs, owner, params, region, tile))
                 {
                     DIA_LOG_ERROR("CFB", "BakeWorld: tile (%u,%u) failed", key.tx, key.ty);
                     failed.store(true);
                     return;
                 }
+                for (uint32_t p = 0; p < passes.count; ++p)
+                    passes.passes[p]->Run(region, params, tile);
                 const auto tileEnd = std::chrono::high_resolution_clock::now();
                 const uint64_t tileNs = std::chrono::duration_cast<std::chrono::nanoseconds>(tileEnd - tileStart).count();
                 lastTileBakeNs.store(tileNs, std::memory_order_relaxed);  // last-writer-wins

@@ -51,4 +51,10 @@ namespace Dia::CellFieldBake
 
         return static_cast<float>(t);
     }
+
+    float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
+                              const PostPassList& passes, const ResolutionPolicy& policy)
+    {
+        return ChooseTexelsPerUnit(extentX, extentY, scalarCount, passes.TotalExtraBytesPerTexel(), policy);
+    }
 }

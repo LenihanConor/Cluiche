@@ -15,10 +15,10 @@
 namespace Dia::CellFieldBake
 {
     bool BakedWorld::Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, uint32_t tileSize,
-                          Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress)
+                          Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress, const PostPassList& passes)
     {
         BakedFields fresh;
-        if (!BakeWorld(inputs, owner, params, tileSize, executor, progress, fresh))
+        if (!BakeWorld(inputs, owner, params, tileSize, executor, progress, fresh, passes))
             return false;
         TexelGrid grid;
         TileGridInfo info;
@@ -30,6 +30,8 @@ namespace Dia::CellFieldBake
         mParams = params;
         mTileSize = tileSize;
         mProgress = progress;
+        mPasses = passes;
+        mPassesBegun = false;
         mGrid = grid;
         mInfo = info;
         mPending.reset(new BakedFields[info.Count()]);
@@ -52,6 +54,17 @@ namespace Dia::CellFieldBake
         if (!mBaked || tileIndex >= mInfo.Count() || !mPendingFlag[tileIndex])
             return nullptr;
         return &mPending[tileIndex];
+    }
+
+    uint64_t BakedWorld::WorldHash() const
+    {
+        uint64_t h = mLive.Hash();
+        for (uint32_t i = 0; i < mPasses.count; ++i)
+        {
+            h ^= mPasses.passes[i]->Hash();
+            h *= 1099511628211ull;
+        }
+        return h;
     }
 
     TexelRect BakedWorld::Commit()
@@ -87,9 +100,11 @@ namespace Dia::CellFieldBake
             mPendingFlag[i] = 0;
         }
         mPendingCount = 0;
-        // TODO(task 9): forward Commit to ITilePostPass here.
         TexelRect out;
         out.x = x0; out.y = y0; out.w = x1 - x0; out.h = y1 - y0;
+        for (uint32_t p = 0; p < mPasses.count; ++p)
+            mPasses.passes[p]->Commit(out);
+        mPassesBegun = false;
 
         // Update pending_tiles and resident_bytes gauges
         Observation::Metric::MetricRegistry::Instance().RegisterGauge(
@@ -113,11 +128,18 @@ namespace Dia::CellFieldBake
             }
         }
         mPendingCount = 0;
-        // TODO(task 9): forward Discard to ITilePostPass here.
+        if (mPassesBegun)
+        {
+            for (uint32_t p = 0; p < mPasses.count; ++p)
+                mPasses.passes[p]->Discard();
+            mPassesBegun = false;
+        }
 
-        // Update pending_tiles gauge to 0
+        // Update pending_tiles and resident_bytes gauges
         Observation::Metric::MetricRegistry::Instance().RegisterGauge(
             Dia::Core::StringCRC(kMetricPendingTiles))->Set(0.0);
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(mLive.ByteSize()));
     }
 
     bool BakedWorld::RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,
@@ -145,10 +167,31 @@ namespace Dia::CellFieldBake
             return true;
         }
 
-        const TexelRect r = AffectedRect(*mOwner, mParams, cells, count, mExtraRadius);
+        // Passes see a rebake start only when nothing is pending (merged rebakes share one pending set).
+        const bool beginPasses = mPendingCount == 0 && !mPassesBegun;
+        if (beginPasses)
+        {
+            for (uint32_t p = 0; p < mPasses.count; ++p)
+                mPasses.passes[p]->RebakeBegin();
+            mPassesBegun = mPasses.count != 0;
+        }
+        auto failRebake = [&]()
+        {
+            if (beginPasses && mPassesBegun)
+            {
+                for (uint32_t p = 0; p < mPasses.count; ++p)
+                    mPasses.passes[p]->Discard();
+                mPassesBegun = false;
+            }
+            return false;
+        };
+
+        const float radius = mExtraRadius > mPasses.MaxInfluenceRadius() ? mExtraRadius : mPasses.MaxInfluenceRadius();
+        const TexelRect r = AffectedRect(*mOwner, mParams, cells, count, radius);
         if (r.w == 0 || r.h == 0)
         {
             mLastRebakeTiles = 0;
+            failRebake();   // nothing will become pending: keep the passes consistent
             return true;
         }
 
@@ -173,12 +216,15 @@ namespace Dia::CellFieldBake
                 if (failed.load())
                     return;
                 const TileKey key{ tx0 + i % nx, ty0 + i / nx };
-                if (!BakeRegion(newInputs, *mOwner, mParams, TileRect(mInfo, mGrid, key), scratch[i]))
+                const TexelRect region = TileRect(mInfo, mGrid, key);
+                if (!BakeRegion(newInputs, *mOwner, mParams, region, scratch[i]))
                 {
                     DIA_LOG_ERROR("CFB", "RebakeBegin: tile (%u,%u) failed", key.tx, key.ty);
                     failed.store(true);
                     return;
                 }
+                for (uint32_t p = 0; p < mPasses.count; ++p)
+                    mPasses.passes[p]->Run(region, mParams, scratch[i]);
                 std::lock_guard<std::mutex> lock(progressMutex);
                 ++done;
                 if (mProgress)
@@ -186,7 +232,7 @@ namespace Dia::CellFieldBake
             }
         });
         if (failed.load())
-            return false;
+            return failRebake();
 
         for (uint32_t i = 0; i < total; ++i)
         {

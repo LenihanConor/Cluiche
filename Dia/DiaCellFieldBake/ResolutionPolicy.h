@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include "TilePostPass.h"
+
 #include <cstdint>
 
 namespace Dia::CellFieldBake
@@ -19,4 +21,8 @@ namespace Dia::CellFieldBake
     // Returns tMax if extents are non-positive.
     float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
                               uint32_t extraBytesPerTexel, const ResolutionPolicy& policy);
+
+    // As above with extraBytesPerTexel = passes.TotalExtraBytesPerTexel().
+    float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount,
+                              const PostPassList& passes, const ResolutionPolicy& policy);
 }

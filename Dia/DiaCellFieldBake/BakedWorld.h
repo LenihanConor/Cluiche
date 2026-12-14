@@ -3,6 +3,7 @@
 #include "BakeWorld.h"
 #include "CellFieldBake.h"
 #include "CellFieldTiles.h"
+#include "TilePostPass.h"
 
 #include <cstdint>
 #include <memory>
@@ -19,7 +20,11 @@ namespace Dia::CellFieldBake
         // = BakeWorld, owns the result. Remembers (non-owning) the owner pointer, params, tileSize and progress fn
         // for later rebakes: the owner must outlive the BakedWorld. Discards any pending tiles.
         bool Bake(const BakeInputs& inputs, const ITexelOwner& owner, const BakeParams& params, uint32_t tileSize,
-                  Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress);
+                  Dia::ParallelExecutor::IParallelExecutor& executor, const ProgressFn& progress,
+                  const PostPassList& passes = PostPassList());
+
+        // Fields().Hash() folded with each post pass Hash() in order; equals Fields().Hash() with no passes.
+        uint64_t WorldHash() const;
 
         // The live, drawable world.
         const BakedFields& Fields() const { return mLive; }
@@ -42,7 +47,7 @@ namespace Dia::CellFieldBake
         const TileGridInfo& TileGrid() const { return mInfo; }
         const TexelGrid& TexelGridSize() const { return mGrid; }
 
-        // Extra dilation (cell units) added to AffectedRect; reserved for ITilePostPass influence radius.
+        // Extra dilation (cell units) added to AffectedRect; the effective radius is max(this, passes.MaxInfluenceRadius()).
         void  SetExtraRadius(float r) { mExtraRadius = r; }
         float ExtraRadius() const { return mExtraRadius; }
 
@@ -65,6 +70,8 @@ namespace Dia::CellFieldBake
         TexelGrid      mGrid;
         TileGridInfo   mInfo;
         float          mExtraRadius = 0.0f;
+        PostPassList   mPasses;          // non-owning
+        bool           mPassesBegun = false;   // RebakeBegin was forwarded to the passes, Commit/Discard not yet
 
         // Slot table, size = mInfo.Count(); mPendingFlag[i] != 0 means mPending[i] holds a rebaked tile.
         std::unique_ptr<BakedFields[]> mPending;

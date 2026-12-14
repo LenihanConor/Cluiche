@@ -34,6 +34,8 @@
     <ClInclude Include="AffectedRect.h" />
     <ClInclude Include="BakedWorld.h" />
     <ClInclude Include="Testing\SyntheticWorld.h" />
+    <ClInclude Include="TilePostPass.h" />
+    <ClInclude Include="Testing\TestTilePostPass.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
