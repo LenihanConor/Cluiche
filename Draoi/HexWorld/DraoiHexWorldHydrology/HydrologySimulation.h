@@ -5,6 +5,7 @@
 
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
+#include <DraoiHexWorldHydrology/HydrologyLatch.h>
 #include <DraoiHexWorldHydrology/HydrologyParameters.h>
 #include <DraoiHexWorldHydrology/HydrologyRouting.h>
 #include <DraoiHexWorldHydrology/BasinCurve.h>
@@ -72,6 +73,23 @@ public:
     // DIA_ASSERT in Debug, no-op in Release.
     void Step(const HydrologyParameters& params, const WaterInput& input, Dia::ParallelExecutor::IParallelExecutor& executor);
 
+    // Capture / Run / Commit split of Step (Step == Capture(neutral latch) + Run + Commit, bit-identical).
+    // Capture: working := committed, applies the latch (live parameters, rebuilding the parameter tables when they changed;
+    // biome edits to the working biome only, invalid cells/biomes skipped). Fields(), Basins() and Terrain().biome stay the
+    // committed values until Commit. Call only when no step is in flight or to restart a captured one.
+    void Capture(const HydrologyLatch& latch);
+    // Runs the passes on the working set only (reads the working biome; writes nothing a committed reader sees).
+    void Run(const WaterInput& input, Dia::ParallelExecutor::IParallelExecutor& executor);
+    // Swaps working <-> committed (fields, basins, biome). No allocation, no copy.
+    void Commit();
+    // True from Capture until Commit or Initialise.
+    bool IsStepInFlight() const { return mStepInFlight; }
+    // Valid from Capture to Commit (and after Commit it is the previous committed set). Allocated once at Initialise.
+    const HydrologyFields& WorkingFields() const { return mWorkFields; }
+    // Week of the last committed step; set by the owner (not touched by Commit). 0 until set.
+    void     SetCommittedWeek(uint64_t week) { mCommittedWeek = week; }
+    uint64_t CommittedWeek() const           { return mCommittedWeek; }
+
     // Totals of the most recent Step (zero after Initialise, except largestTreeNodes, which is structural).
     const WaterTotals& LastTotals() const { return mTotals; }
 
@@ -99,6 +117,7 @@ public:
     BasinKind BasinKindOf(uint32_t cell) const;
 
 private:
+    void CaptureImpl(const HydrologyParameters& params, const BiomeEdit* edits, uint32_t editCount);
     // Builds the effective flow directions (see FlowDirection()).
     void BuildFlowDirections(const HydrologyTerrain& terrain, const Dia::Core::Containers::DynamicArray<uint32_t>& working,
                              const Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell,
@@ -141,6 +160,11 @@ private:
     BiomeIndex          mLakeBiome = kNoBiome;
     uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
+    HydrologyParameters mRunParams;    // effective parameter set latched by Capture, read by Run
+    Dia::Core::Containers::DynamicArray<BiomeIndex> mWorkBiome; // working biome; swapped with mTerrain.biome at Commit
+    bool             mStepInFlight = false;
+    bool             mTablesFromEdits = false; // tables were built from an uncommitted working biome
+    uint64_t         mCommittedWeek = 0;
 };
 
 } // namespace Draoi::HexWorld::Hydrology

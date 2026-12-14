@@ -494,25 +494,74 @@ void HydrologySimulation::RebaselineStorage()
     mStoragePrev = baseline.storage;
 }
 
-void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInput& input,
-                               Dia::ParallelExecutor::IParallelExecutor& executor)
+namespace
+{
+// Puts the working biome into the terrain for the lifetime of the guard (Capture rebuilds and Run read it through
+// the terrain); swaps back on exit so committed readers keep the committed biome outside those calls.
+struct WorkingBiomeScope
+{
+    HydrologyTerrain& terrain;
+    Dia::Core::Containers::DynamicArray<BiomeIndex>& work;
+    WorkingBiomeScope(HydrologyTerrain& t, Dia::Core::Containers::DynamicArray<BiomeIndex>& w) : terrain(t), work(w) { std::swap(terrain.biome, work); }
+    ~WorkingBiomeScope() { std::swap(terrain.biome, work); }
+    WorkingBiomeScope(const WorkingBiomeScope&) = delete;
+    WorkingBiomeScope& operator=(const WorkingBiomeScope&) = delete;
+};
+} // namespace
+
+void HydrologySimulation::CaptureImpl(const HydrologyParameters& params, const BiomeEdit* edits, uint32_t editCount)
 {
     if (!mInitialised)
     {
-        DIA_ASSERT(false, "HydrologySimulation::Step called before a successful Initialise");
-        DIA_LOG_WARNING("Hydrology", "Step ignored: simulation is not initialised");
+        DIA_ASSERT(false, "HydrologySimulation::Capture called before a successful Initialise");
+        DIA_LOG_WARNING("Hydrology", "Capture ignored: simulation is not initialised");
         return;
     }
-    DIA_PROFILE_SCOPE("Hydrology.Step", kHydrologyCategory);
-    HydrologyParameters effective = params;
-    ApplyInitOnly(effective, mParams);
-    if (!LiveKeysEqual(effective, mTablesParams)) RebuildParameterTables(effective);
+    DIA_PROFILE_SCOPE("Hydrology.Capture", kHydrologyCategory);
+    mRunParams = params;
+    ApplyInitOnly(mRunParams, mParams);
 
-    BuildInundated();
+    const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
+    for (uint32_t c = 0; c < n; ++c) mWorkBiome[c] = mTerrain.biome[c];
+    uint32_t applied = 0;
+    for (uint32_t i = 0; i < editCount; ++i)
+    {
+        if (edits[i].cell >= n || edits[i].biome == kNoBiome || edits[i].biome >= mBiomeCount) continue;
+        mWorkBiome[edits[i].cell] = edits[i].biome;
+        ++applied;
+    }
+
+    {
+        WorkingBiomeScope scope(mTerrain, mWorkBiome);
+        if (!LiveKeysEqual(mRunParams, mTablesParams) || applied > 0 || mTablesFromEdits)
+        {
+            RebuildParameterTables(mRunParams);
+            mTablesFromEdits = applied > 0;
+        }
+        BuildInundated();
+    }
     CopyFields(mWorkFields, mFields);
     CopyArray(mWorkBasins.volume, mBasins.volume);
     CopyArray(mWorkBasins.iceFraction, mBasins.iceFraction);
     CopyArray(mWorkBasins.level, mBasins.level);
+    mStepInFlight = true;
+}
+
+void HydrologySimulation::Capture(const HydrologyLatch& latch)
+{
+    CaptureImpl(latch.params, latch.biomeEdits.Size() ? &latch.biomeEdits[0] : nullptr, latch.biomeEdits.Size());
+}
+
+void HydrologySimulation::Run(const WaterInput& input, Dia::ParallelExecutor::IParallelExecutor& executor)
+{
+    if (!mInitialised || !mStepInFlight)
+    {
+        DIA_ASSERT(false, "HydrologySimulation::Run called without a captured step");
+        DIA_LOG_WARNING("Hydrology", "Run ignored: no captured step");
+        return;
+    }
+    DIA_PROFILE_SCOPE("Hydrology.Run", kHydrologyCategory);
+    WorkingBiomeScope scope(mTerrain, mWorkBiome);
     mTotals = WaterTotals();
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 
@@ -520,7 +569,7 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     ctx.terrain = &mTerrain;
     ctx.oceanBiome = mOceanBiome;
     ctx.lakeBiome = mLakeBiome;
-    ctx.params = &effective;
+    ctx.params = &mRunParams;
     ctx.soilCapacity = &mEffectiveSoilCapacity;
     ctx.biomeCount = mBiomeCount;
     ctx.fallbackBiome = mFallbackBiome;
@@ -541,10 +590,38 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     ctx.trees = &mTrees;
     ctx.cascade = &mCascade;
     RunPasses(ctx);
+}
 
+void HydrologySimulation::Commit()
+{
+    if (!mInitialised || !mStepInFlight)
+    {
+        DIA_ASSERT(false, "HydrologySimulation::Commit called without a captured step");
+        DIA_LOG_WARNING("Hydrology", "Commit ignored: no captured step");
+        return;
+    }
+    DIA_PROFILE_SCOPE("Hydrology.Commit", kHydrologyCategory);
     mStoragePrev = mTotals.storage;
     std::swap(mFields, mWorkFields);
     std::swap(mBasins, mWorkBasins);
+    std::swap(mTerrain.biome, mWorkBiome);
+    mTablesFromEdits = false;
+    mStepInFlight = false;
+}
+
+void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInput& input,
+                               Dia::ParallelExecutor::IParallelExecutor& executor)
+{
+    if (!mInitialised)
+    {
+        DIA_ASSERT(false, "HydrologySimulation::Step called before a successful Initialise");
+        DIA_LOG_WARNING("Hydrology", "Step ignored: simulation is not initialised");
+        return;
+    }
+    DIA_PROFILE_SCOPE("Hydrology.Step", kHydrologyCategory);
+    CaptureImpl(params, nullptr, 0);
+    Run(input, executor);
+    Commit();
 }
 
 bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const HydrologyParameters& params,
@@ -637,6 +714,11 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mFallbackBiome = fallback;
     mWorkFields.Resize(n);
     mWorkBasins.Resize(workingCount);
+    mWorkBiome.RemoveAll();
+    mWorkBiome.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) mWorkBiome.Add(mTerrain.biome[c]);
+    mStepInFlight = false;
+    mTablesFromEdits = false;
     mTotals = WaterTotals();
     BuildRoutingTables();
     RebuildParameterTables(mParams);
