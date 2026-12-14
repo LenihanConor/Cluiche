@@ -306,7 +306,9 @@ TEST(WeatherTestbedBaseline, LoadRejectsAnUnknownKeyAndKeepsTheStore)
     EXPECT_EQ(Text(store), before);
 }
 
-TEST(WeatherTestbedBaseline, ShippedBaselineIsTheEmptyEnvelope)
+// The shipped baseline is recorded on the baked worlds (2026-12-14): it loads, carries only coast_range and dry_interior,
+// and every entry is a finite number.
+TEST(WeatherTestbedBaseline, ShippedBaselineLoadsWithOnlyTheBakedWorlds)
 {
     const std::string text = ReadShipped("Cluiche/Assets/CoW/Stages/WeatherTestbed/baseline.json");
     ASSERT_FALSE(text.empty());
@@ -315,7 +317,14 @@ TEST(WeatherTestbedBaseline, ShippedBaselineIsTheEmptyEnvelope)
     BaselineStore store;
     BaselineError err;
     ASSERT_TRUE(store.Load(root, err)) << err.message.AsCStr();
-    EXPECT_EQ(store.EntryCount(), 0u);
+    EXPECT_GT(store.EntryCount(), 0u);
     EXPECT_EQ(root["format"].asString(), std::string(BaselineStore::kFormat));
     EXPECT_EQ(root["version"].asInt(), BaselineStore::kVersion);
+    for (const std::string& world : root["worlds"].getMemberNames())
+    {
+        EXPECT_TRUE(world == "coast_range" || world == "dry_interior") << "unexpected world " << world;
+        const Json::Value& entries = root["worlds"][world];
+        for (const std::string& check : entries.getMemberNames())
+            EXPECT_TRUE(entries[check].isNumeric() || entries[check].isObject()) << world << "/" << check;
+    }
 }

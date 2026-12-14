@@ -4,6 +4,10 @@
 #include <Testbeds/WeatherTestbed/WeatherTestbedDistance.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedReopen.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DraoiHexWorldWeather/WindDirection.h>
+
+#include <cmath>
 #include <cstdio>
 #include <limits>
 
@@ -85,6 +89,50 @@ bool BuildBands(const IWeatherTrace& trace, const T1Thresholds& t, Bands& out)
     return true;
 }
 
+// True when walking upwind from `cell` (against the snapped wind of `week`) reaches an ocean cell within `steps` steps.
+bool UpwindReachesOcean(const IWeatherTrace& trace, const Dia::Geometry2D::HexTopology& topo, uint32_t cell, uint32_t week,
+                        uint32_t steps)
+{
+    const Draoi::HexWorld::Weather::WeatherTerrain& terrain = trace.Terrain();
+    const float angle = trace.Cell(IdOf(WeatherLayer::WindDirection), week, cell);
+    if (!std::isfinite(angle)) return false;   // no direction this week
+    const uint32_t up = (Draoi::HexWorld::Weather::SnapWindDirection(angle, cell % terrain.width) + 3u) % 6u;
+    uint32_t cur = cell;
+    for (uint32_t s = 0; s < steps; ++s)
+    {
+        cur = topo.NeighbourAt(cur, up);
+        if (cur == Dia::Geometry2D::kNoCell) return false;
+        if (terrain.waterSource[cur] == WaterSource::Ocean) return true;
+    }
+    return false;
+}
+
+// precip_weeks bands: the coast cells that are windward in at least windwardMinShare of the weeks, and the inland cells at
+// least inlandWaterMinDistance from any water. False when the terrain is inconsistent.
+bool BuildPrecipBands(const IWeatherTrace& trace, const T1Thresholds& t, Bands& out)
+{
+    Bands all;
+    if (!BuildBands(trace, t, all)) return false;
+    const Draoi::HexWorld::Weather::WeatherTerrain& terrain = trace.Terrain();
+    DynamicArray<uint32_t> anyWater;
+    if (!ComputeDistance(terrain, SourcePredicate::AnyWater, anyWater)) return false;
+    const Dia::Geometry2D::HexTopology topo(static_cast<int>(terrain.width), static_cast<int>(terrain.height));
+    const uint32_t weeks = t.lastWeek - t.firstWeek + 1;
+    out.coast.Reserve(all.coast.Size());
+    for (uint32_t i = 0; i < all.coast.Size(); ++i)
+    {
+        const uint32_t c = all.coast[i];
+        uint32_t windward = 0;
+        for (uint32_t w = t.firstWeek; w <= t.lastWeek; ++w)
+            if (UpwindReachesOcean(trace, topo, c, w, t.coastMaxDistance)) ++windward;
+        if (static_cast<double>(windward) >= t.windwardMinShare * static_cast<double>(weeks)) out.coast.Add(c);
+    }
+    out.inland.Reserve(all.inland.Size());
+    for (uint32_t i = 0; i < all.inland.Size(); ++i)
+        if (anyWater[all.inland[i]] >= t.inlandWaterMinDistance) out.inland.Add(all.inland[i]);
+    return true;
+}
+
 // Mean over weeks firstWeek..lastWeek of the band's per-week mean, in double.
 double BandMoisture(const IWeatherTrace& trace, const T1Thresholds& t, const DynamicArray<uint32_t>& cells)
 {
@@ -137,6 +185,13 @@ CheckRequirements T1Check::Requirements() const
     return req;
 }
 
+CheckRequirements PrecipWeeksCheck::Requirements() const
+{
+    CheckRequirements req = T1Check::Requirements();
+    req.layers.Add(IdOf(WeatherLayer::WindDirection));
+    return req;
+}
+
 CheckResult MoistureMonotonicCheck::EvaluateWeather(const IWeatherTrace& primary, const IWeatherTrace*, const CheckInputs&) const
 {
     CheckResult pending;
@@ -177,10 +232,11 @@ CheckResult PrecipWeeksCheck::EvaluateWeather(const IWeatherTrace& primary, cons
 {
     CheckResult pending;
     if (ShortData(*this, primary, mThresholds, WeatherLayer::Precipitation, pending)) return pending;
+    if (ShortData(*this, primary, mThresholds, WeatherLayer::WindDirection, pending)) return pending;
     Bands b;
-    if (!BuildBands(primary, mThresholds, b)) return Invalid(*this, "terrain is inconsistent");
-    if (b.coast.Size() == 0) return Invalid(*this, "coast band is empty");
-    if (b.inland.Size() == 0) return Invalid(*this, "inland band is empty");
+    if (!BuildPrecipBands(primary, mThresholds, b)) return Invalid(*this, "terrain is inconsistent");
+    if (b.coast.Size() == 0) return Invalid(*this, "windward coast band is empty");
+    if (b.inland.Size() == 0) return Invalid(*this, "inland band (away from lakes and rivers) is empty");
     const double coast = BandWetWeeks(primary, mThresholds, b.coast);
     const double inland = BandWetWeeks(primary, mThresholds, b.inland);
     CheckResult r = Begin(*this);
@@ -189,13 +245,15 @@ CheckResult PrecipWeeksCheck::EvaluateWeather(const IWeatherTrace& primary, cons
     if (coast > inland)
     {
         r.state = CheckState::Pass;
-        r.detail.FormatArgs("wet weeks per cell: coast %.2f > inland %.2f", coast, inland);
+        r.detail.FormatArgs("wet weeks per cell: windward coast %.2f > inland %.2f (%u and %u cells)", coast, inland,
+                            b.coast.Size(), b.inland.Size());
     }
     else
     {
         r.state = CheckState::Fail;
         r.reopenSection.SetText(kReopen);
-        r.detail.FormatArgs("wet weeks per cell: coast %.2f <= inland %.2f", coast, inland);
+        r.detail.FormatArgs("wet weeks per cell: windward coast %.2f <= inland %.2f (%u and %u cells)", coast, inland,
+                            b.coast.Size(), b.inland.Size());
     }
     return r;
 }

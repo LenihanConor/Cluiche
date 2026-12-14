@@ -55,7 +55,7 @@ The weather testbed's verdict. The generic machinery lives in `Draoi/HexWorld/Dr
 
 - **Parameters** come from the DraoiHexWorldWeather sidecar (`ParameterFile` plus `ParamBinding::Snapshot`). A sidecar fault fails the run; there is no compiled fallback. The test loads them with `LoadShippedWeatherParameters`.
 - **Traces.** A `RecordingTrace` keeps every committed week of the nine fields for runs that feed checks.
-- **Worlds.** The runner loads worlds through `IBakedWorldSource`. Until the baked bundle source serves them, the test uses hand-built stub worlds `coast_range` and `dry_interior` (`Testing/WeatherTestbedStubWorlds.h`, over `WeatherStubWorldSource`). The test hook is the only launcher.
+- **Worlds.** The runner loads worlds through `IBakedWorldSource`. Since 2026-12-14 the test serves the baked `coast_range` and `dry_interior` (`Global/WorldGen/Baked/*.wld.json`, imported and converted by `Testing/WeatherTestbedRealWorlds.h`, over `WeatherStubWorldSource`). The hand-built `Testing/WeatherTestbedStubWorlds.h` stays for unit tests. The test hook is the only launcher.
 - **Evaluation.** The registered checks run over their feeds. `BaselineStore::Compare` judges Default checks; recording absent entries is an explicit option (`recordBaseline`) that the test never turns on, reviewed like a re-bake.
 
 ### Verdict rule (`VerdictRule`)
@@ -99,7 +99,7 @@ Game data in `Cluiche/CoW/Testbeds/WeatherTestbed/`: `WeatherTestbedRunTable.h/.
 
 ### Verdict and baseline
 9. Each verdict row is produced by a scripted check set, and the precedence order holds (`TestSimRunnerVerdictRule`). Met.
-10. A baseline records absent entries only, and `recordBaseline` is off unless the caller sets it. Met in the shared runner's tests; `Stages/WeatherTestbed/baseline.json` holds no worlds yet (`{"worlds":{}}`), so every Default check is `unrecorded`.
+10. A baseline records absent entries only, and `recordBaseline` is off unless the caller sets it. Met in the shared runner's tests. The test loads `Stages/WeatherTestbed/baseline.json` and records only with `DIA_RECORD_BASELINE=1`, then writes the file back (first recorded 2026-12-14).
 
 ### Report
 11. The report validates against `draoi.simrunner_report` v1, is written atomically, and every check carries its feeding `runs[]`. Met.
@@ -124,7 +124,7 @@ Game data in `Cluiche/CoW/Testbeds/WeatherTestbed/`: `WeatherTestbedRunTable.h/.
 
 ## Test Plan
 
-Scripted check sets prove the verdict rows, stub world sources prove the runner, and `SLOW_WeatherTestbedVerdict` runs the real weather on the stub worlds. Scoped `--filter` while iterating, one full `--shards >= 2` run at the end. No mutation checks.
+Scripted check sets prove the verdict rows, stub world sources prove the runner, and `SLOW_WeatherTestbedVerdict` runs the real weather on the baked worlds. Scoped `--filter` while iterating, one full `--shards >= 2` run at the end. No mutation checks.
 
 ## GDD Deviations Introduced
 
@@ -139,7 +139,7 @@ Scripted check sets prove the verdict rows, stub world sources prove the runner,
 3. **No `cow.weathertestbed.run/report/baseline` commands** (2026-12-04). *Replaced:* four sim-hosted commands and a cross-feature command registrar. *Why:* with no stage verdict they have no caller. Baseline recording is an explicit flag on the test run, reviewed like a re-bake.
 4. **No DiaAutomation verdict** (2026-12-04). *Replaced:* a scenario that started the run and polled the report. *Why:* the GoogleTest is the single verdict path.
 5. **No `cow.weathertestbed.livesmoke`** (decided from the code 2026-12-14). *Replaced:* an in-stage 52-week smoke writing `livesmoke.json`. *Why:* it needed a live stage and was always informational. A repo-wide search finds no registration or code for it, so it was dropped; the open question is closed.
-6. **Baked worlds, checked at bake time** (2026-12-04). *Replaced:* generating curated worlds from preset and seed on every run, with prechecks and "re-pick the seed" at load time. *Why:* generator changes silently invalidated the worlds. Prechecks live in `Bake/`; `InvalidWorld` now means a bake or content problem. Narrowed 2026-12-10: the shipped bundles stay recipe bundles (baking dropped from WeatherTestbed scope), so the runner's `IBakedWorldSource` is served by stub worlds for now.
+6. **Baked worlds, checked at bake time** (2026-12-04). *Replaced:* generating curated worlds from preset and seed on every run, with prechecks and "re-pick the seed" at load time. *Why:* generator changes silently invalidated the worlds. Prechecks live in `Bake/`; `InvalidWorld` now means a bake or content problem. Narrowed 2026-12-10: the shipped bundles stay recipe bundles (baking dropped from WeatherTestbed scope), so the runner's `IBakedWorldSource` was served by stub worlds until 2026-12-14, when the test moved to the baked `.wld.json` files.
 7. **Runs R1 to R7 only; the "ten-run table" is gone** (2026-12-08). *Replaced:* a ten-run table that also held performance runs P1 (Small) and P2 (Large, exclusive). *Why:* the shipped plan holds no performance runs; see Status.
 8. **Parameters from the sidecar** (2026-11-18, world-sim review). *Replaced:* `DefaultWeatherParameters()`. *Why:* the sidecar owns ranges and defaults; a fault fails the run.
 9. **Real storm path for test 3** (2026-12-11). *Replaced:* the pressure-hold stand-in for R4. *Why:* a one-week `storm` influence seeds the carried anomaly, matching the live scenario.
@@ -149,9 +149,8 @@ Scripted check sets prove the verdict rows, stub world sources prove the runner,
 
 **Done.** The plan was archived on 2026-12-08 (commit feffc4c65). Findings, each with an owner:
 
-- **Known failure `t3.wind_converges`** (owner: WeatherTestbed / DraoiHexWorldWeather design, needs a decision in A4 §3). The prevailing wind (0.6) outweighs the pressure pull (0.4), so about 2 of 6 neighbours point at the centre. It stays a listed known failure in the test. `t3.centre_moves` passes; `t3.travel_5_cells` warns (1 cell in its 2 weeks, needs 2).
+- **`t3.wind_converges` passes** on the baked worlds (2026-12-14); the known-failure list is gone and the test is strict. `t3.travel_5_cells` is 1 cell against 5 (owner: DraoiHexWorldWeather storm tuning).
 - **`t1.coast_moisture` and `t1.ocean_moisture` warnings** (owner: BACKLOG row "WeatherTestbed coast and ocean moisture bars"): coast 0.283 against 0.6, ocean 0.694 against 0.8, on the stub coast world. Resolved 2026-12-14: the bars were wrong; now ocean ≥ 0.6 and coast ≥ 0.2 (see weather-checks.md).
-- **Stub worlds** (BACKLOG row "WeatherTestbed verdict on the real worlds"). The test runs on hand-built stub worlds until `coast_range` and `dry_interior` pass their prechecks.
+- **Real worlds** (2026-12-14). The verdict runs on the baked `coast_range` and `dry_interior`; it passed after the `t1.precip_weeks` band change (weather-checks.md Resolved Design Decision 18).
 - **Dropped 2026-12-14:** edge-case coverage, headless performance runs (`NotMeasured` stays), timestamped archive.
-- **Baseline unrecorded** (BACKLOG row "WeatherTestbed first baseline record"). `baseline.json` has no worlds, so Default checks use the GDD defaults until a baseline is recorded and reviewed.
-- Open question carried over: Hard fails in the SLOW test. The test is strict except for the listed known failures, which hide a regression of that very check; revisit when `t3.wind_converges` is decided.
+- **Baseline recorded** 2026-12-14 and reviewed by the user: 7 entries; `t3.travel_5_cells` left unrecorded so it keeps warning.

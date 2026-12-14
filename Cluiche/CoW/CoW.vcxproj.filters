@@ -1182,5 +1182,8 @@
     <ClInclude Include="World\Hydrology\HydrologyCause.h">
       <Filter>Hydrology</Filter>
     </ClInclude>
+    <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h">
+      <Filter>Testbeds\WeatherTestbed\Testing</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

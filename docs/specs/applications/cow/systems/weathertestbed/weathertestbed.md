@@ -118,10 +118,10 @@ Each check is a named, pure C++ predicate over a recorded trace of DraoiHexWorld
 
 ### Verdict: `SLOW_WeatherTestbedVerdict`
 
-- **Worlds.** The test runs on hand-built stub worlds (`Testbeds/WeatherTestbed/Testing/WeatherTestbedStubWorlds`), not on the `coast_range`/`dry_interior` bundles. Moving it onto the real worlds waits on the precheck decision (see Worlds).
+- **Worlds.** The test runs on the baked `coast_range` and `dry_interior` (`Testbeds/WeatherTestbed/Testing/WeatherTestbedRealWorlds.h`, since 2026-12-14).
 - **Runner.** `WeatherTestbedRunTable` turns the plan (runs R1–R7) into a DraoiHexWorldSimRunner `RunPlan`. The runner drives DraoiHexWorldWeather's pure `WeatherRunner` (the same sequence `WeatherModule` uses, so the two can't drift). Setup goes through DraoiHexWorldWeather's command executor bound to the runner's own simulation, so a scenario means the same thing live and headless. Run R4 seeds a real storm through a one-week `storm` influence, the same `cow.weather.influence add kind=storm` the live `t3` scenario uses. `headless-runner.md` (Feature 3) holds the run table.
 - **Verdict rule.** `VerdictRule` derives the result: `Pass`, `MagnitudeMisses` (a warning), `HardFail`, `InvalidWorld`, `Incomplete`, `Cancelled`. The test fails on `HardFail`, `InvalidWorld` and `Incomplete`; `MagnitudeMisses` warn.
-- **Baseline.** `Stages/WeatherTestbed/baseline.json` (envelope `draoi.simrunner_baseline`) holds one frozen value per Default check per world. **It is empty today (`worlds: {}`)**: nothing has been recorded, so Default checks compare with the GDD defaults. Later runs compare within ±10% relative. Recording is an explicit flag on the test and refuses to overwrite a frozen value without force. The file is committed so a change shows in review. Re-record deliberately after an intended DraoiHexWorldWeather change.
+- **Baseline.** `Stages/WeatherTestbed/baseline.json` (envelope `draoi.simrunner_baseline`) holds one frozen value per Default check per world. First recorded 2026-12-14 on the baked worlds; a Default check with no entry compares with the GDD default. Later runs compare within ±10% relative. Recording is an explicit flag on the test (`DIA_RECORD_BASELINE=1`) and refuses to overwrite a frozen value without force. The file is committed so a change shows in review. Re-record deliberately after an intended DraoiHexWorldWeather change.
 - **Report.** `out/CoW/weather_testbed/` (PD-009, envelope `draoi.simrunner_report` v1), with a same-name archive copy. It holds one `CheckResult` per check. The runner supports an edge-case table (`EdgeCaseTable`) and a performance block, but the weather test passes no edge-case table yet (there is no `edge_cases.json`).
 - **Performance is report-only and not measured headless.** The plan has no performance runs, so the block reads `NotMeasured`. Live step time is reported by the stage against the 4.2 ms Small budget. Performance never feeds the verdict.
 
@@ -235,7 +235,7 @@ All folded back and re-locked (CHANGE-043, CHANGE-048). Open fold-back items are
 - **Unit (Feature 2):** each helper against hand-built hex terrain with known answers, and a pass case and a fail case for every check. The season table matches GameSpeedController.
 - **Unit (Feature 4):** scenarios load and validate. Bad commands, checks and overlays are rejected with the file and line, and the vocabulary test passes.
 - **Integration:** runner vs live module on the same world give identical committed fields. Sync and Deferred commit identical fields over 52 weeks. Stage re-entry and the session-hint fallback are covered.
-- **Verdict:** `SLOW_WeatherTestbedVerdict` over the stub worlds at Small.
+- **Verdict:** `SLOW_WeatherTestbedVerdict` over the baked worlds at Small.
 - **E2E:** smoke (`test_weather_testbed.py`), view, params toggle, scenarios (all 14 validated against the real export) and the showcase.
 - **Sign-off gates (by eye):** playing the stage (layers with wind, seasons, rain shadow, storms), the showcase in watch mode with its report, and the scenario wording. All signed off 2026-12-11.
 
@@ -259,11 +259,11 @@ All folded back and re-locked (CHANGE-043, CHANGE-048). Open fold-back items are
 
 **Known findings (owned elsewhere, not WeatherTestbed work):**
 - Both test worlds fail their shape prechecks; the fix was decided 2026-12-14 (user): `dry_interior` far-from-water distance 8 → 6 steps (the drought preset's own definition), and a `highlands` seed sweep for `coast_range` with the thresholds kept. It is built in Bake Test Worlds row 6, then baked for your review.
-- `t3.wind_converges` is a known fail: 2 of 6 neighbours point at the centre, because the prevailing wind (0.6) outweighs the pressure pull (0.4). This needs a DraoiHexWorldWeather design decision (A4 §3).
+- `t3.wind_converges` passes on the baked worlds since Living Weather (2026-12-14).
 - `t3.travel_5_cells` warns: the storm travels 1 cell in its 2-week life and needs 2.
 - `t1.coast_moisture` and `t1.ocean_moisture`: resolved 2026-12-14 by recalibrating the bars (see weather-checks.md); GDD fold-back owed to the GDD session.
-- `baseline.json` is empty: BACKLOG row "WeatherTestbed first baseline record" (absorbs PARK-031).
-- The verdict runs on stub worlds: BACKLOG row "WeatherTestbed verdict on the real worlds", after the precheck fix above is baked.
+- `baseline.json` recorded and reviewed 2026-12-14 (absorbs PARK-031): 7 entries, `t3.travel_5_cells` left out so it keeps warning. Open finding: `t4.winter_summer_ratio` 18.0, summers nearly dry (owner DraoiHexWorldWeather).
+- The verdict runs on the baked worlds and passes (2026-12-14).
 - `scenario=<id>` works as a `scenario` config or preset-override value (five scenario presets ship); free-form ids from other tools wait on DiaViewLaunch (see scenarios-and-walkthrough S-4).
 - Dropped 2026-12-14 (not worth a row): edge-case coverage in the verdict report, headless performance runs, a timestamped report archive, and the STL in the CoW-Shared scenario headers (PD-004).
 - The GDD fold-back for CHANGE-058 (storm rain) is open with the GDD session.

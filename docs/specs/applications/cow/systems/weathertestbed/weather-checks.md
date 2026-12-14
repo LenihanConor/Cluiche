@@ -85,7 +85,7 @@ Bands use Small-map thresholds, held as data in each test's `T<n>Thresholds` str
 | Test | Id | Kind | Definition | Reopen |
 |---|---|---|---|---|
 | 1 | `t1.moisture_monotonic` | Hard | 52-week mean moisture: ocean cells (distance 0 from **ocean**) > coast (land, distance 1-2) > inland (distance ≥ 8) | A4 §3-§4 |
-| 1 | `t1.precip_weeks` | Hard | mean count of weeks with `precipitation > 0.02` per cell: coast > inland | A4 §3-§4 |
+| 1 | `t1.precip_weeks` | Hard | mean count of weeks with `precipitation > 0.02` per cell: windward coast > inland away from water. Windward coast = coast cells (1-2 from ocean) whose upwind walk along the snapped `weather.wind_direction` reaches ocean within 2 steps in at least half of weeks 1-52; inland = inland cells (≥ 8 from ocean) at least 3 steps from any water. Reads precipitation and wind direction | A4 §3-§4 |
 | 1 | `t1.ocean_moisture` / `t1.coast_moisture` / `t1.inland_moisture` | Default | band means ≥ 0.6 / ≥ 0.2 / ≤ 0.4 (ocean and coast recalibrated 2026-12-14 from the GDD's 0.8 / 0.6; see Status) | |
 | 2 | `t2.shadow_present` | Hard | among **crest cells**, at least `minShadowCrests` (default 3) are shadows: `windward > 0` and `leeward ≤ 0.5 × windward` (the `find rain_shadow` definition, the GDD §6.2 ratio) | A4 §5 |
 | 2 | `t2.windward_gt_leeward` | Hard | sum of windward means > sum of leeward means over all crests | A4 §5 |
@@ -142,7 +142,7 @@ The reopen text is defined once in `WeatherTestbedReopen.h`. A Hard `Fail` sets 
 
 ### Baseline store
 
-`BaselineStore` is the runner's (`DraoiHexWorldSimRunner/BaselineStore.h`). The file is `Cluiche/Assets/CoW/Stages/WeatherTestbed/baseline.json`, committed (envelope `draoi.simrunner_baseline`, version 1, `worlds` keyed by baked bundle; today `{"worlds":{}}`). One entry per Default check per baked bundle at Small.
+`BaselineStore` is the runner's (`DraoiHexWorldSimRunner/BaselineStore.h`). The file is `Cluiche/Assets/CoW/Stages/WeatherTestbed/baseline.json`, committed (envelope `draoi.simrunner_baseline`, version 1, `worlds` keyed by baked bundle; first recorded 2026-12-14 on `coast_range` (6 entries) and `dry_interior` (1); `t3.travel_5_cells` is deliberately left unrecorded so it keeps warning against the GDD default until storm transport is fixed). One entry per Default check per baked bundle at Small.
 
 ```cpp
 bool          Load(const Json::Value&, BaselineError&);    // atomic, unknown keys invalid
@@ -242,10 +242,11 @@ Pure GoogleTests only, no engine, no DraoiHexWorldWeather run: scripted traces o
 15. **First run and `Pass` (2026-11-16).** A Default check with no baseline entry is judged against the GDD default and passes if met. `Pass` does not need a recorded baseline; unrecorded checks are listed as informational.
 16. **Test 7 definitions (2026-11-16).** Thresholds 0.5% and r ≥ 0.9, recorded as tunable, not GDD values; a fail goes to the user.
 17. **Terrain prechecks are bake-time (2026-12-04).** They are HexWorldTestWorlds', not this spec's or Feature 1's.
+18. **`t1.precip_weeks` bands on real worlds (2026-12-14, user decision).** *Replaced:* coast (1-2 from ocean) against inland (≥ 8 from ocean), the same bands as the moisture checks. *Why:* on the baked `coast_range` it failed (coast 2.16 against inland 4.82 wet weeks). Cell data showed the band definitions, not the sim, were wrong: the wind flips with latitude, so two-thirds of the coast cells face a land wind (1.38 wet weeks against 3.64 for windward ones), and a 254-cell inland sea put rainy lake-shore uplands into "inland" (24 cells gave 73% of its wet weeks). The check now compares windward coast with inland away from any water; first real run 3.51 against 2.51. The moisture checks keep the ocean-distance bands.
 
 ## Open Design Questions
 
-1. **Will the hard direction checks survive DraoiHexWorldWeather's real output?** Several definitions are first guesses (Test 2's crest set, Test 8's upwind-edge band, Test 3's ±60° and 4-of-6, the 0.01 and 0.05 numbers). A hard fail on a real run is a finding about the definition **or** DraoiHexWorldWeather; the report shows the measured values so you can tell which. The first real finding is `t3.wind_converges` (see Status).
+1. **Will the hard direction checks survive DraoiHexWorldWeather's real output?** Several definitions are first guesses (Test 2's crest set, Test 8's upwind-edge band, Test 3's ±60° and 4-of-6, the 0.01 and 0.05 numbers). A hard fail on a real run is a finding about the definition **or** DraoiHexWorldWeather; the report shows the measured values so you can tell which. The first real findings were `t3.wind_converges` (fixed by Living Weather's anomaly pull) and `t1.precip_weeks` (Resolved Design Decision 18).
 2. **One Large world at all?** All checks are defined on Small bands. Checks at Large need scaling rules for the band thresholds (≥ 8 from ocean), which are not defined here.
 
 ## Status
@@ -253,8 +254,9 @@ Pure GoogleTests only, no engine, no DraoiHexWorldWeather run: scripted traces o
 **Status:** `Done` (2026-12-06). Verdict wiring: `SLOW_WeatherTestbedVerdict` (Feature 3). Plan: [weather-checks.plan.md](weather-checks.plan.md) (Done).
 
 **Open findings** (same list as the system spec; none is WeatherTestbed check work):
-- `t3.wind_converges` is a known fail: 2 of 6 neighbours point at the centre, because the prevailing wind (0.6) outweighs the pressure pull (0.4). Owner: DraoiHexWorldWeather, needs a design decision (A4 §3).
-- `t3.travel_5_cells` warns: the storm travels 1 cell in its 2-week life and needs 2. Owner: DraoiHexWorldWeather storm tuning.
+- `t3.wind_converges` passes on the baked worlds (5 of 6 neighbours, 2026-12-14) since Living Weather's anomaly pull; the test no longer lists it as a known failure.
+- `t3.travel_5_cells`: the storm travels 1 cell in its 5-week window on `coast_range` and needs 5. Owner: DraoiHexWorldWeather storm tuning (anomaly transport). Left out of the baseline on purpose (user, 2026-12-14) so the warning stays.
 - `t1.coast_moisture` and `t1.ocean_moisture`: resolved 2026-12-14. The bars were wrong, not the sim: the rain threshold is 0.6, so a band mean at or above it means the band rains out every week, and the sim never met 0.8 / 0.6 (ocean 0.72, coast 0.38 before Living Weather; ocean 0.69, coast 0.28 after). Bars are now ocean ≥ 0.6, coast ≥ 0.2; `t1.moisture_monotonic` (Hard) still guards the ordering. Experiment: with storm genesis, fronts and smooth seasons all off the ocean reaches ≥ 0.8 but the coast only 0.40, so storms and fronts cost the ocean about 0.07 each.
-- `baseline.json` is empty and baselines need a re-check after Living Weather. Owner: PARK-031.
+- `baseline.json` recorded 2026-12-14 on the baked worlds after Living Weather (absorbs PARK-031) and reviewed by the user: 7 entries, `t3.travel_5_cells` left out.
+- `t4.winter_summer_ratio` is 18.0 on `coast_range` (GDD ≥ 1.5): summers are nearly dry. Kept in the baseline as recorded; an open weather finding. Owner: DraoiHexWorldWeather seasonal precipitation (A4 §4).
 - The GDD fold-back for CHANGE-058 (storm rain) is open with the GDD session.

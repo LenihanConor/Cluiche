@@ -201,6 +201,83 @@ TEST(WeatherChecksT1, PrecipCountsPerCellMeanNotPerBand)
     EXPECT_NEAR(r.measured, 26.0, 1e-9);
 }
 
+// ---- precip_weeks bands on real worlds (2026-12-14): windward coast, inland away from lakes and rivers --------------
+namespace
+{
+constexpr float kWestward = 3.14159265f;   // wind blowing west: upwind is east, away from the x=0 ocean
+Draoi::HexWorld::SimRunner::LayerId Wind() { return IdOf(WeatherLayer::WindDirection); }
+std::vector<uint32_t> CoastRows(bool even)
+{
+    std::vector<uint32_t> out;
+    for (uint32_t y = even ? 0u : 1u; y < kH; y += 2) { out.push_back(y * kW + 1); out.push_back(y * kW + 2); }
+    return out;
+}
+}  // namespace
+
+TEST(WeatherChecksT1, PrecipLeewardCoastCellsAreLeftOut)
+{
+    // Even rows: the wind blows off the land and those cells never rain. Only the odd (windward) rows count: 40, not 20.
+    Values v; v.coastWetWeeks = 0;
+    auto tr = StripTrace(StripTerrain(), v);
+    tr->Script().DefineCells("lee", CoastRows(true)).DefineCells("windward", CoastRows(false));
+    tr->Script().SetRange(Wind(), "lee", 1, kWeeks, kWestward).SetRange(Precip(), "windward", 1, 40, 0.5f);
+    const CheckResult r = RunCheck(PrecipWeeksCheck(), *tr);
+    EXPECT_EQ(r.state, CheckState::Pass) << r.detail.AsCStr();
+    EXPECT_NEAR(r.measured, 40.0 - 10.0, 1e-9);
+    // 7 of the 8 odd-row cells: the bottom-row x=2 cell's upwind walk leaves the grid before it reaches the ocean.
+    EXPECT_TRUE(Has(r, "windward coast 40.00 > inland 10.00 (7 and")) << r.detail.AsCStr();
+}
+
+TEST(WeatherChecksT1, PrecipAllLeewardCoastIsInvalidWorld)
+{
+    auto tr = StripTrace(StripTerrain(), Values());
+    tr->Script().DefineCells("all", [] { std::vector<uint32_t> a; for (uint32_t c = 0; c < kW * kH; ++c) a.push_back(c); return a; }());
+    tr->Script().SetRange(Wind(), "all", 1, kWeeks, kWestward);
+    const CheckResult r = RunCheck(PrecipWeeksCheck(), *tr);
+    EXPECT_EQ(r.state, CheckState::InvalidWorld);
+    EXPECT_TRUE(Has(r, "windward coast band is empty")) << r.detail.AsCStr();
+}
+
+TEST(WeatherChecksT1, PrecipWindwardShareBoundaryIsInclusive)
+{
+    // Leeward rows keep 52 wet weeks, so including them lifts the coast mean above 40.
+    for (const uint32_t leeWeeks : {26u, 27u})
+    {
+        Values v; v.coastWetWeeks = 40;
+        auto tr = StripTrace(StripTerrain(), v);
+        tr->Script().DefineCells("lee", CoastRows(true));
+        tr->Script().SetRange(Wind(), "lee", 1, leeWeeks, kWestward).SetRange(Precip(), "lee", 1, kWeeks, 0.5f);
+        const CheckResult r = RunCheck(PrecipWeeksCheck(), *tr);
+        ASSERT_EQ(r.state, CheckState::Pass) << r.detail.AsCStr();
+        // 26 of 52 leeward weeks is still windward half the time (kept): (8*52 + 8*40)/16 = 46. 27 drops them: 40.
+        EXPECT_NEAR(r.measured + 10.0, leeWeeks == 26u ? 46.0 : 40.0, 1e-9) << "leeward weeks " << leeWeeks;
+    }
+}
+
+TEST(WeatherChecksT1, PrecipInlandCellsNearLakesAreLeftOut)
+{
+    // Lake column x=16: inland cells within 2 steps (x=14..18) rain every week; the check must not count them.
+    HWW::WeatherTerrain t = StripTerrain();
+    for (uint32_t y = 0; y < kH; ++y) WST::SetLake(t, 16, y);
+    Values v;
+    auto tr = StripTrace(std::move(t), v);
+    std::vector<uint32_t> shore;
+    for (uint32_t y = 0; y < kH; ++y)
+        for (uint32_t x : {14u, 15u, 17u, 18u}) shore.push_back(y * kW + x);
+    tr->Script().DefineCells("shore", shore).SetRange(Precip(), "shore", 1, kWeeks, 0.5f);
+    const CheckResult r = RunCheck(PrecipWeeksCheck(), *tr);
+    EXPECT_EQ(r.state, CheckState::Pass) << r.detail.AsCStr();
+    EXPECT_NEAR(r.measured, 40.0 - 10.0, 1e-9) << r.detail.AsCStr();
+}
+
+TEST(WeatherChecksT1, PrecipMissingWindWeekIsPending)
+{
+    auto tr = StripTrace(StripTerrain(), Values());
+    tr->Script().RemoveWeek(Wind(), 30);
+    EXPECT_EQ(RunCheck(PrecipWeeksCheck(), *tr).state, CheckState::Pending);
+    EXPECT_EQ(RunDirect(PrecipWeeksCheck(), *tr).state, CheckState::Pending);
+}
+
 // ---- default band-mean checks -----------------------------------------------------------------------------------
 TEST(WeatherChecksT1, OceanMoistureMeetsAndMissesDefault)
 {
@@ -431,10 +508,11 @@ TEST(WeatherChecksT1, RequirementsMatchSpec)
         EXPECT_EQ(req.minWeeks, 52u);
         EXPECT_EQ(req.firstWeek, 1u);
         EXPECT_FALSE(req.needsComparison);
-        ASSERT_EQ(req.layers.Size(), 1u);
         EXPECT_EQ(c->Test(), 1);
         const bool precip = c->Id() == Dia::Core::StringCRC("weather_testbed.t1.precip_weeks");
+        ASSERT_EQ(req.layers.Size(), precip ? 2u : 1u) << c->Id().AsChar();   // precip_weeks also reads the wind
         EXPECT_TRUE(req.layers[0] == (precip ? Precip() : Moist())) << c->Id().AsChar();
+        if (precip) EXPECT_TRUE(req.layers[1] == IdOf(WeatherLayer::WindDirection));
         const bool hard = precip || c->Id() == Dia::Core::StringCRC("weather_testbed.t1.moisture_monotonic");
         EXPECT_EQ(c->Kind(), hard ? CheckKind::Hard : CheckKind::Default);
     }

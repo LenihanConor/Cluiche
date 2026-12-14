@@ -388,6 +388,7 @@
     <ClInclude Include="World\Hydrology\HydrologyPackParticipant.h" />
     <ClInclude Include="World\Hydrology\HydrologySidecarSource.h" />
     <ClInclude Include="World\Hydrology\HydrologyCause.h" />
+    <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

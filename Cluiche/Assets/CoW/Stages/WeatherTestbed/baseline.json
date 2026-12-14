@@ -1,1 +1,41 @@
-{"format":"draoi.simrunner_baseline","version":1,"worlds":{}}
+{
+  "format" : "draoi.simrunner_baseline",
+  "version" : 1,
+  "worlds" : 
+  {
+    "coast_range" : 
+    {
+      "weather_testbed.t1.coast_moisture" : 
+      {
+        "value" : 0.3373967229826435
+      },
+      "weather_testbed.t1.inland_moisture" : 
+      {
+        "value" : 0.15080694432284283
+      },
+      "weather_testbed.t1.ocean_moisture" : 
+      {
+        "value" : 0.66387175633836037
+      },
+      "weather_testbed.t4.winter_summer_ratio" : 
+      {
+        "value" : 18.041390116543074
+      },
+      "weather_testbed.t5.gw_peak_week" : 
+      {
+        "value" : 65
+      },
+      "weather_testbed.t8.interior_tolerance" : 
+      {
+        "value" : 0.0015769343559504548
+      }
+    },
+    "dry_interior" : 
+    {
+      "weather_testbed.t6.dry_spell_4w" : 
+      {
+        "value" : 39
+      }
+    }
+  }
+}

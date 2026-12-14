@@ -241,14 +241,22 @@ TEST(WeatherChecksEdges, UpwindEdgeFinderTreatsANonFiniteWindAsNotUpwindOffMap)
 namespace
 {
 // A 10 x 1 strip: x0 ocean, x1 coast (distance 1), x2 lake (excluded), x3..x7 unbanded, x8 inland (distance 8), x9 river.
-// Each of the three bands is exactly one cell.
-std::unique_ptr<Trace> OneCellBands(float ocean, float coast, float inland, float coastPrecip, float inlandPrecip)
+// Each of the three bands is exactly one cell. withRiver = false leaves x9 land, so the inland cell is far from any water
+// (t1.precip_weeks drops inland cells within 2 steps of a lake or river).
+std::unique_ptr<Trace> OneCellBands(float ocean, float coast, float inland, float coastPrecip, float inlandPrecip, bool withRiver = true)
 {
     auto terrain = MakeFlatTerrain(10, 1);
     SetOcean(terrain, 0, 0);
     SetLake(terrain, 2, 0);
-    SetRiver(terrain, 9, 0);
+    if (withRiver) SetRiver(terrain, 9, 0);
     auto t = std::make_unique<Trace>(std::move(terrain), 52);
+    if (!withRiver)
+    {
+        // On a one-row strip the coast cell's upwind step must stay in the row: a wind just below east snaps (odd column)
+        // to direction 5, whose reverse reaches the ocean cell at x0.
+        t->Script().DefineCellRange("all", 0, 10);
+        t->Script().SetRange(IdOf(WeatherLayer::WindDirection), "all", 1, 52, -0.35f);
+    }
     t->Script().DefineCells("ocean", {0});
     t->Script().DefineCells("coast", {1});
     t->Script().DefineCells("inland", {8});
@@ -281,11 +289,13 @@ TEST(WeatherChecksEdges, SingleCellBandsFailTheMonotonicCheckWhenTheOneCoastCell
 TEST(WeatherChecksEdges, SingleCellBandsJudgeThePrecipWeeksAndTheDefaultMagnitudes)
 {
     auto t = OneCellBands(0.9f, 0.6f, 0.2f, 0.5f, 0.0f);
-    EXPECT_EQ(Eval(Find("weather_testbed.t1.precip_weeks"), *t, nullptr).state, CheckState::Pass);
+    // The river beside the one inland cell removes it from the precip_weeks inland band.
+    EXPECT_EQ(Eval(Find("weather_testbed.t1.precip_weeks"), *t, nullptr).state, CheckState::InvalidWorld);
+    EXPECT_EQ(Eval(Find("weather_testbed.t1.precip_weeks"), *OneCellBands(0.9f, 0.6f, 0.2f, 0.5f, 0.0f, false), nullptr).state, CheckState::Pass);
     EXPECT_EQ(Eval(Find("weather_testbed.t1.ocean_moisture"), *t, nullptr).state, CheckState::Pass);
     EXPECT_EQ(Eval(Find("weather_testbed.t1.coast_moisture"), *t, nullptr).state, CheckState::Pass);
     EXPECT_EQ(Eval(Find("weather_testbed.t1.inland_moisture"), *t, nullptr).state, CheckState::Pass);
-    auto wetInland = OneCellBands(0.9f, 0.6f, 0.2f, 0.0f, 0.5f);
+    auto wetInland = OneCellBands(0.9f, 0.6f, 0.2f, 0.0f, 0.5f, false);
     EXPECT_EQ(Eval(Find("weather_testbed.t1.precip_weeks"), *wetInland, nullptr).state, CheckState::Fail);
 }
 

@@ -1,19 +1,25 @@
 // WeatherTestbed Feature 3: the verdict. SLOW_WeatherTestbedVerdict runs the whole weather plan (R1-R7, no performance runs)
-// over the stub worlds through the shared SimRunner and fails on HardFail, InvalidWorld and Incomplete; MagnitudeMisses warn.
-// The reports go under out/CoW/weather_testbed/ (PD-009), with an archive copy.
+// over the baked coast_range and dry_interior worlds through the shared SimRunner, judging Default checks against the
+// shipped baseline (Stages/WeatherTestbed/baseline.json). It fails on HardFail, InvalidWorld and Incomplete; MagnitudeMisses
+// warn. The reports go under out/CoW/weather_testbed/ (PD-009), with an archive copy.
+// Record absent baseline entries (deliberate, reviewed like a re-bake; single process, NO --shards):
+//   $env:DIA_RECORD_BASELINE = "1"; dia run googletest --layer cow --filter="SLOW_WeatherTestbedVerdict*" --all; Remove-Item Env:DIA_RECORD_BASELINE
+#include <Testbeds/WeatherTestbed/Testing/WeatherTestbedRealWorlds.h>   // first: pulls the test import context
 #include <gtest/gtest.h>
 
-#include <Testbeds/WeatherTestbed/Testing/WeatherTestbedStubWorlds.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedRunTable.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedStormCell.h>
 #include <Testbeds/WeatherTestbed/WeatherTestbedWeatherChecks.h>
 
 #include <DraoiHexWorldSimRunner/Adapters/Weather/WeatherAdapter.h>
+#include <DraoiHexWorldSimRunner/BaselineStore.h>
 #include <DraoiHexWorldSimRunner/Testing/SlowVerdictHelper.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestExecutors.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 
-#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
 #include <string>
 
 using namespace CoW::WeatherTestbed;
@@ -23,23 +29,39 @@ namespace WT = Draoi::HexWorld::Weather::Testing;
 
 namespace
 {
-// Known failures (spec Open Design Question 1), downgraded to warnings in this test only. Each is a real mismatch between a
-// check and the simulation as built, so it stays visible on every run and is removed from here when the cause is fixed.
-// Run R4's storm is the real storm path since 2026-12-11 (a one-week storm influence seeds the carried anomaly, which advects
-// with the wind and decays x0.7 a week), so Test 3 now measures a real storm: centre_moves passes, and travel_5_cells takes its
-// window and bar from the storm's own life. What is left: wind_converges expects 4 of 6 neighbours to point at the centre, but
-// the wind blends the prevailing flow (0.6) with the pressure gradient (0.4), so a storm of this depth turns only about 2.
-// Needs a weather design decision (A4 §3): strengthen the pressure pull, or relax the check.
-struct KnownFailure { const char* checkId; const char* reason; };
-const KnownFailure kKnownFailures[] = {
-    {"weather_testbed.t3.wind_converges", "prevailing wind (0.6) outweighs the pressure pull (0.4): about 2 of 6 neighbours point at the centre"},
-};
+constexpr const char* kBaselineAsset = "Stages/WeatherTestbed/baseline.json";
 
-bool IsKnownFailure(const std::string& failure)
+bool RecordRequested()
 {
-    for (const KnownFailure& k : kKnownFailures)
-        if (failure.rfind(std::string("slow verdict HardFail: ") + k.checkId + " ", 0) == 0) return true;
-    return false;
+    const char* v = std::getenv("DIA_RECORD_BASELINE");
+    return v != nullptr && std::string(v) == "1";
+}
+
+bool LoadBaseline(const std::string& path, SR::BaselineStore& store, std::string& error)
+{
+    std::ifstream in(path, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    Json::Value root;
+    Json::Reader reader;
+    if (!reader.parse(text.str(), root)) { error = path + " is not valid JSON"; return false; }
+    SR::BaselineError err;
+    if (!store.Load(root, err)) { error = path + ": " + err.message.AsCStr(); return false; }
+    return true;
+}
+
+bool SaveBaseline(const std::string& path, const SR::BaselineStore& store, std::string& error)
+{
+    Json::Value root;
+    if (!store.Serialize(root)) { error = "baseline serialise failed"; return false; }
+    Json::StreamWriterBuilder b;
+    b["indentation"] = "  ";
+    b["precisionType"] = "significant";
+    b["precision"] = 17;
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << Json::writeString(b, root) << "\n";
+    if (!out) { error = "cannot write " + path; return false; }
+    return true;
 }
 }  // namespace
 
@@ -49,7 +71,8 @@ TEST(SLOW_WeatherTestbedVerdict, CuratedWorldsSmall)
     std::string error;
     ASSERT_TRUE(Testing::LoadShippedWeatherParameters(WT::TestRegistry(), params, error)) << error;
 
-    Testing::StubWorlds worlds;
+    Testing::RealWorlds worlds;
+    ASSERT_TRUE(worlds.Load(error)) << error;
     uint32_t stormCell = 0;
     ASSERT_TRUE(ChooseStormCell(worlds.CoastTerrain(), stormCell)) << "the coast world has no usable ocean cell";
 
@@ -63,8 +86,13 @@ TEST(SLOW_WeatherTestbedVerdict, CuratedWorldsSmall)
     SR::CheckRegistry registry;
     RegisterChecks(registry);
     const SR::RunPlan plan = BuildRunPlan(stormCell);
-    SR::BaselineStore baseline;
     const SR::NameLookup names = registry.AsNameLookup();
+
+    const std::string baselinePath = Testing::FindShippedAsset(kBaselineAsset);
+    ASSERT_FALSE(baselinePath.empty()) << kBaselineAsset << " not found under Cluiche/Assets/CoW";
+    SR::BaselineStore baseline;
+    ASSERT_TRUE(LoadBaseline(baselinePath, baseline, error)) << error;
+    const bool record = RecordRequested();
 
     SR::Testing::SlowRunOptions options;
     options.adapter = &adapter;
@@ -73,16 +101,16 @@ TEST(SLOW_WeatherTestbedVerdict, CuratedWorldsSmall)
     options.archiveDir = "out/CoW/weather_testbed/archive";
     options.reportFileName = "report_weather_testbed.json";
     options.names = &names;
+    options.recordBaseline = record;   // only through DIA_RECORD_BASELINE=1; absent entries only, never overwrites
 
     SR::Testing::SlowVerdictOutcome outcome;
     SR::Testing::RunPlanForSlowTest(plan, registry, baseline, options, outcome);
     ASSERT_TRUE(outcome.run.executed) << outcome.run.error.AsCStr();
-    // Strict except for the listed known failures, which print as warnings.
-    const SR::Testing::SlowVerdictDecision decision = SR::Testing::DecideSlowVerdict(outcome);
-    for (const std::string& w : decision.warnings) std::printf("[  SLOW WARN ] %s\n", w.c_str());
-    for (const std::string& f : decision.failures)
+    SR::Testing::ExpectSlowVerdict(outcome);
+
+    if (record)
     {
-        if (IsKnownFailure(f)) std::printf("[  KNOWN FAIL ] %s\n", f.c_str());
-        else ADD_FAILURE() << f;
+        ASSERT_TRUE(SaveBaseline(baselinePath, baseline, error)) << error;
+        std::printf("[  BASELINE  ] wrote %u entries to %s\n", baseline.EntryCount(), baselinePath.c_str());
     }
 }
