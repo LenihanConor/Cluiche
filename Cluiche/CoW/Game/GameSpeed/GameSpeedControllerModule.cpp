@@ -236,20 +236,22 @@ bool GameSpeedControllerModule::RegisterCommandsOn(Debug::ISimCommandHost& host)
     SimCommandEntry entries[2];
     entries[0].name = kSetSpeedCommandName;
     entries[0].kind = EntryKind::kCommand;
-    entries[0].help.description = "Set the game speed tier (0 Paused .. 4 Fastest)";
-    entries[0].help.category = "gamespeed";
-    entries[0].help.owner = "GameSpeedControllerModule";
-    entries[0].help.params = kSetSpeedParams;
-    entries[0].help.paramCount = 1;
+    entries[0].help.meta.description = "Set the game speed tier (0 Paused .. 4 Fastest)";
+    entries[0].help.meta.category = "gamespeed";
+    entries[0].help.meta.owner = "GameSpeedControllerModule";
+    entries[0].help.meta.effect = Dia::API::CommandEffect::kControl;
+    entries[0].help.meta.params = kSetSpeedParams;
+    entries[0].help.meta.paramCount = 1;
     entries[0].handler = [this](const Json::Value& args) { return HandleSetSpeed(args); };
 
     entries[1].name = kStepCommandName;
     entries[1].kind = EntryKind::kCommand;
-    entries[1].help.description = "Advance the paused game by whole days (rejected unless paused)";
-    entries[1].help.category = "gamespeed";
-    entries[1].help.owner = "GameSpeedControllerModule";
-    entries[1].help.params = kStepParams;
-    entries[1].help.paramCount = 1;
+    entries[1].help.meta.description = "Advance the paused game by whole days (rejected unless paused)";
+    entries[1].help.meta.category = "gamespeed";
+    entries[1].help.meta.owner = "GameSpeedControllerModule";
+    entries[1].help.meta.effect = Dia::API::CommandEffect::kControl;
+    entries[1].help.meta.params = kStepParams;
+    entries[1].help.meta.paramCount = 1;
     entries[1].handler = [this](const Json::Value& args) { return HandleStep(args); };
 
     mCommandsRegistered = mCommandSet.RegisterAll(host, entries, 2, "GameSpeedControllerModule");

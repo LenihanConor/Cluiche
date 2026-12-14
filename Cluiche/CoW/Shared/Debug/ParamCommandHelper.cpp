@@ -73,11 +73,12 @@ SimCommandEntry ParamCommandHelper::BuildEntry()
     SimCommandEntry entry;
     entry.name = mName.c_str();
     entry.kind = EntryKind::kCommand;
-    entry.help.description = "Read and change this system's tunable parameters (get, list, set, reload, save_defaults)";
-    entry.help.category = "worldsim";
-    entry.help.owner = "ParamCommandHelper";
-    entry.help.params = kParams;
-    entry.help.paramCount = sizeof(kParams) / sizeof(kParams[0]);
+    entry.help.meta.description = "Read and change this system's tunable parameters (get, list, set, reload, save_defaults)";
+    entry.help.meta.category = "worldsim";
+    entry.help.meta.owner = "ParamCommandHelper";
+    entry.help.meta.params = kParams;
+    entry.help.meta.paramCount = sizeof(kParams) / sizeof(kParams[0]);
+    entry.help.meta.effect = Dia::API::CommandEffect::kDestructive;   // set, reload and save_defaults share one command: worst case
     entry.handler = [this](const Json::Value& args) { return Handle(args); };
     return entry;
 }

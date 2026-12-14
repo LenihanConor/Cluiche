@@ -811,15 +811,23 @@ namespace Dia::CellLayers
 		Dia::DebugServer::SimHelpInfo ViewerHelp(const char* description, const ValueParam (&params)[N])
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells"; h.owner = "DiaCellLayers";
-			h.params = params; h.paramCount = static_cast<unsigned int>(N);
+			h.meta.description = description; h.meta.category = "cells"; h.meta.owner = "DiaCellLayers";
+			h.meta.params = params; h.meta.paramCount = static_cast<unsigned int>(N);
 			return h;
+		}
+
+		// cells.inspect and cells.query.check only compute stats (they record state for the card, they do not change the world).
+		Dia::API::CommandEffect ViewerEffect(const char* name)
+		{
+			if (strcmp(name, "cells.inspect") == 0 || strcmp(name, "cells.query.check") == 0)
+				return Dia::API::CommandEffect::kObserve;
+			return Dia::API::CommandEffect::kControl;
 		}
 
 		Dia::DebugServer::SimHelpInfo ViewerHelpNoArgs(const char* description)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells"; h.owner = "DiaCellLayers"; h.noArgs = true;
+			h.meta.description = description; h.meta.category = "cells"; h.meta.owner = "DiaCellLayers"; h.meta.noArgs = true;
 			return h;
 		}
 	}
@@ -897,7 +905,9 @@ namespace Dia::CellLayers
 
 		for (size_t i = 0; i < defs.size(); ++i)
 		{
-			if (registrar.RegisterCommand(defs[i].name, defs[i].help, defs[i].handler)) { continue; }
+			Dia::DebugServer::SimHelpInfo help = defs[i].help;
+			help.meta.effect = ViewerEffect(defs[i].name);
+			if (registrar.RegisterCommand(defs[i].name, help, defs[i].handler)) { continue; }
 			DIA_LOG_ERROR("CEL", "viewer commands: registering %s was rejected, rolling back", defs[i].name);
 			for (size_t k = 0; k < i; ++k) { registrar.Unregister(defs[k].name); }	// only the ones this call registered
 			return false;

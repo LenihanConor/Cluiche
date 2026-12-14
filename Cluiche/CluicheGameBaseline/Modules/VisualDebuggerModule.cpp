@@ -356,13 +356,14 @@ void VisualDebuggerModule::TryRegisterPanelCommand()
         { "args",   "object", false, "Command arguments object (under 512 bytes serialized)" } };
 
     Dia::DebugServer::SimHelpInfo help;
-    help.description = "Send a debug-panel command to a registered debug domain, exactly as the panel UI does (applied on the next sim tick)";
-    help.category = "debug";
-    help.owner = "VisualDebuggerModule";
-    help.params = kParams;
-    help.paramCount = 3;
-    help.noArgs = false;
+    help.meta.description = "Send a debug-panel command to a registered debug domain, exactly as the panel UI does (applied on the next sim tick)";
+    help.meta.category = "debug";
+    help.meta.owner = "VisualDebuggerModule";
+    help.meta.params = kParams;
+    help.meta.paramCount = 3;
+    help.meta.noArgs = false;
 
+    help.meta.effect = Dia::API::CommandEffect::kControl;
     mPanelCommandRegistered = host->RegisterCommand(kPanelCommandName, help,
         [this](const Json::Value& a) { return HandlePanelCommand(a); });
     if (!mPanelCommandRegistered)
@@ -372,12 +373,13 @@ void VisualDebuggerModule::TryRegisterPanelCommand()
     static const Dia::API::ValueParam kLatParams[] = {
         { "action", "string", false, "Action key '<domain>.<cmd>' (e.g. WorldGen.setScale); omit for all actions" } };
     Dia::DebugServer::SimHelpInfo latHelp;
-    latHelp.description = "Panel-command latency percentiles (last 40 per action): Sim receive to first published domain snapshot";
-    latHelp.category = "perf";
-    latHelp.owner = "VisualDebuggerModule";
-    latHelp.params = kLatParams;
-    latHelp.paramCount = 1;
-    latHelp.noArgs = false;
+    latHelp.meta.description = "Panel-command latency percentiles (last 40 per action): Sim receive to first published domain snapshot";
+    latHelp.meta.category = "perf";
+    latHelp.meta.owner = "VisualDebuggerModule";
+    latHelp.meta.params = kLatParams;
+    latHelp.meta.paramCount = 1;
+    latHelp.meta.noArgs = false;
+    latHelp.meta.effect = Dia::API::CommandEffect::kObserve;
     mLatencyQueryRegistered = host->RegisterCommand(kLatencyQueryName, latHelp,
         [this](const Json::Value& a) { return HandleLatencyQuery(a); });
     if (!mLatencyQueryRegistered)

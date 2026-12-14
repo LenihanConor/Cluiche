@@ -84,11 +84,11 @@ void Geometry2DTestStageModule::OnStart(Dia::Automation::AutomationService* serv
     if (Cluiche::AppFlow::SimQueryHostModule* host = mSimQueryHostRef.Get())
     {
         Dia::DebugServer::SimHelpInfo help;
-        help.category = "dia.geometry2d";
-        help.owner    = "CluicheTest";
-        help.noArgs   = true;
+        help.meta.category = "dia.geometry2d";
+        help.meta.owner    = "CluicheTest";
+        help.meta.noArgs   = true;
 
-        help.description = "Return the number of geometry shapes in the gallery";
+        help.meta.description = "Return the number of geometry shapes in the gallery";
         mShapeCountQuery = host->RegisterQuery("dia.geometry2d.shape_count", help,
             [this](const Json::Value&) -> Json::Value {
                 Json::Value data;
@@ -96,7 +96,7 @@ void Geometry2DTestStageModule::OnStart(Dia::Automation::AutomationService* serv
                 return data;
             });
 
-        help.description = "Return the number of intersection pairs evaluated";
+        help.meta.description = "Return the number of intersection pairs evaluated";
         mIntersectionPairsQuery = host->RegisterQuery("dia.geometry2d.intersection_pairs", help,
             [this](const Json::Value&) -> Json::Value {
                 Json::Value data;

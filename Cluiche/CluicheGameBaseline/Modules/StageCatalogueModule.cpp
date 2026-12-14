@@ -105,11 +105,11 @@ void StageCatalogueModule::RegisterQueries()
 
     auto help = [](const char* description, const Dia::API::ValueParam* params, unsigned int count) {
         Dia::DebugServer::SimHelpInfo info;
-        info.description = description;
-        info.category = "stages";
-        info.owner = "StageCatalogue";
-        info.params = params;
-        info.paramCount = count;
+        info.meta.description = description;
+        info.meta.category = "stages";
+        info.meta.owner = "StageCatalogue";
+        info.meta.params = params;
+        info.meta.paramCount = count;
         return info;
     };
 

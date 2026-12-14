@@ -377,7 +377,7 @@ namespace Dia::CellLayers
 		Dia::DebugServer::SimHelpInfo QueryHelp(const char* description)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells"; h.owner = "DiaCellLayers";
+			h.meta.description = description; h.meta.category = "cells"; h.meta.owner = "DiaCellLayers";
 			return h;
 		}
 	}
@@ -398,10 +398,10 @@ namespace Dia::CellLayers
 			QueryHelp("Read a layer's values for the active grid as little-endian float32, base64 encoded, in chunks."),
 			QueryHelp("Read the active grid's selection as ascending cell indices in chunks, with version and hash."),
 			QueryHelp("Aggregate per-layer stats over the active grid's selection; cached once per frame.") };
-		help[0].noArgs = true;
-		help[1].params = kValuesParams; help[1].paramCount = 3;
-		help[2].params = kGetParams;    help[2].paramCount = 2;
-		help[3].params = kStatsParams;  help[3].paramCount = 1;
+		help[0].meta.noArgs = true;
+		help[1].meta.params = kValuesParams; help[1].meta.paramCount = 3;
+		help[2].meta.params = kGetParams;    help[2].meta.paramCount = 2;
+		help[3].meta.params = kStatsParams;  help[3].meta.paramCount = 1;
 		for (int i = 0; i < 4; ++i)
 		{
 			if (registrar.Register(kQueryNames[i], help[i], handlers[i])) { continue; }

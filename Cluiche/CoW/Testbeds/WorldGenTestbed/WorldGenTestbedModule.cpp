@@ -198,11 +198,11 @@ void WorldGenTestbedModule::RegisterViewQuery()
     if (host == nullptr || mViewQueryRegistered)
         return;
     Dia::DebugServer::SimHelpInfo help;
-    help.description = "World generation map view status: built, layerVersion (revision last uploaded), uploadCount, readFailures, "
+    help.meta.description = "World generation map view status: built, layerVersion (revision last uploaded), uploadCount, readFailures, "
                        "droppedCount (largest DebugDraw dropped count seen), gridWidth/gridHeight, colourMode, selection";
-    help.category = "worldgen";
-    help.owner = "WorldGenTestbedModule";
-    help.noArgs = true;
+    help.meta.category = "worldgen";
+    help.meta.owner = "WorldGenTestbedModule";
+    help.meta.noArgs = true;
     mViewQueryRegistered = host->RegisterQuery("cow.worldgen.view", help, [this](const Json::Value&) -> Json::Value
     {
         Json::Value r(Json::objectValue);
@@ -237,9 +237,9 @@ void WorldGenTestbedModule::RegisterViewQuery()
 
     // Acceptance screenshots: queue a DiaObservation frame capture; the PNG lands in <out>/captures/run/<tag>.png.
     Dia::DebugServer::SimHelpInfo capHelp;
-    capHelp.description = "Queue a frame capture of the next presented frame under {tag} (PNG written to captures/run/<tag>.png)";
-    capHelp.category = "worldgen";
-    capHelp.owner = "WorldGenTestbedModule";
+    capHelp.meta.description = "Queue a frame capture of the next presented frame under {tag} (PNG written to captures/run/<tag>.png)";
+    capHelp.meta.category = "worldgen";
+    capHelp.meta.owner = "WorldGenTestbedModule";
     if (!host->RegisterQuery("cow.worldgen.capture", capHelp, [](const Json::Value& args) -> Json::Value
     {
         Json::Value r(Json::objectValue);

@@ -70,6 +70,7 @@ namespace Dia
 					name.AsChar(), SimHelpResultText(result));
 				return false;
 			}
+			stored->effect = Dia::API::CommandEffect::kObserve;   // queries observe by definition
 			if (!Register(name, std::move(handler)))
 				return false;
 			HelpEntry entry;

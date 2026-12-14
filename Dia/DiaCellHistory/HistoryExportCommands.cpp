@@ -120,11 +120,12 @@ namespace Dia::CellHistory
 	{
 		if (mRegistered) { return true; }
 		Dia::DebugServer::SimHelpInfo help;
-		help.description = "Export the recorded cell history to a dia.cell_history file (temp file + rename). Blocks the simulation while it writes. Relative paths go under out/<App>/history. Returns {ok, path, bytes, samples}.";
-		help.category = "cells.history";
-		help.owner = "DiaCellHistory";
-		help.params = kParams;
-		help.paramCount = 3u;
+		help.meta.description = "Export the recorded cell history to a dia.cell_history file (temp file + rename). Blocks the simulation while it writes. Relative paths go under out/<App>/history. Returns {ok, path, bytes, samples}.";
+		help.meta.category = "cells.history";
+		help.meta.owner = "DiaCellHistory";
+		help.meta.params = kParams;
+		help.meta.paramCount = 3u;
+		help.meta.effect = Dia::API::CommandEffect::kControl;
 		if (!registrar.RegisterCommand(kExportName, help, [this](const Json::Value& args) -> Json::Value { return Export(args); }))
 		{
 			DIA_LOG_ERROR("HIS", "export command: registering %s was rejected", kExportName);

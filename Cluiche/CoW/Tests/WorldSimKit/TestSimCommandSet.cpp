@@ -33,8 +33,8 @@ public:
 Dia::DebugServer::SimHelpInfo Help()
 {
     Dia::DebugServer::SimHelpInfo h;
-    h.description = "test entry";
-    h.noArgs = true;
+    h.meta.description = "test entry";
+    h.meta.noArgs = true;
     return h;
 }
 
@@ -163,7 +163,7 @@ TEST_F(SimCommandSetTest, AdapterRollbackRemovesARegisteredCommandFromTheRealHos
 {
     Dia::DebugServer::SimQueryHost real;
     SimQueryHostAdapter adapter(real);
-    entries[2].help.description = nullptr;              // the real host rejects help-less entries: entry 3 fails
+    entries[2].help.meta.description = nullptr;              // the real host rejects help-less entries: entry 3 fails
     EXPECT_FALSE(set.RegisterAll(adapter, entries, 4, "SimCmdTest"));
     EXPECT_FALSE(real.Has(Dia::Core::StringCRC("cow.test.first")));    // a command, rolled back
     EXPECT_FALSE(real.Has(Dia::Core::StringCRC("cow.test.second")));   // a query, rolled back

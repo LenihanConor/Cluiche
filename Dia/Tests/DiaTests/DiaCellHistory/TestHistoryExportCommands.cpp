@@ -110,7 +110,7 @@ TEST(HistoryExportCommands, RegisterFailsWhenTheNameIsTaken)
 	Fix f; f.Setup();
 	FakeMirrorRegistrar other;
 	Dia::DebugServer::SimHelpInfo help;
-	help.description = "taken";
+	help.meta.description = "taken";
 	ASSERT_TRUE(other.RegisterCommand(kName, help, [](const Json::Value&) { return Json::Value(); }));
 	HistoryExportCommands second(*f.r.rec);
 	EXPECT_FALSE(second.Register(other));

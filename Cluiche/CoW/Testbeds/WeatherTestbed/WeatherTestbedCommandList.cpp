@@ -69,21 +69,22 @@ bool WeatherTestbedCommandList::Register(Debug::ISimCommandHost& host)
     Debug::SimCommandEntry world;
     world.name = kWorldCommandName;
     world.kind = Debug::EntryKind::kCommand;
-    world.help.description = "Load a world bundle into the WeatherTestbed: {action:'load', bundle:'<id>'}";
-    world.help.category = kCategory;
-    world.help.owner = kOwner;
-    world.help.params = kWorldParams;
-    world.help.paramCount = 2;
+    world.help.meta.description = "Load a world bundle into the WeatherTestbed: {action:'load', bundle:'<id>'}";
+    world.help.meta.category = kCategory;
+    world.help.meta.owner = kOwner;
+    world.help.meta.params = kWorldParams;
+    world.help.meta.paramCount = 2;
+    world.help.meta.effect = Dia::API::CommandEffect::kControl;
     world.handler = [this](const Json::Value& args) { return HandleWorld(args); };
     entries.push_back(world);
 
     Debug::SimCommandEntry status;
     status.name = kStatusQueryName;
     status.kind = Debug::EntryKind::kQuery;
-    status.help.description = "WeatherTestbed status: bundle id, terrain hash, size, revision, bundle state, step mode, day, week, season and last step ms";
-    status.help.category = kCategory;
-    status.help.owner = kOwner;
-    status.help.noArgs = true;
+    status.help.meta.description = "WeatherTestbed status: bundle id, terrain hash, size, revision, bundle state, step mode, day, week, season and last step ms";
+    status.help.meta.category = kCategory;
+    status.help.meta.owner = kOwner;
+    status.help.meta.noArgs = true;
     status.handler = [this](const Json::Value& args) { return HandleStatus(args); };
     entries.push_back(status);
 

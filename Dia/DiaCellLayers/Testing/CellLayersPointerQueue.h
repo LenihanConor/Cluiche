@@ -181,16 +181,17 @@ inline bool RegisterPointerInjectionCommands(Dia::CellLayers::IMirrorQueryRegist
 		{ "q", "int", true, "Cell column (hex axial q)" },
 		{ "r", "int", true, "Cell row (hex axial r)" } };
 	Dia::DebugServer::SimHelpInfo framesHelp;
-	framesHelp.description = "Test only: queue pointer frames for the viewer's selection input and/or override its hover cursor. Returns {ok, queued, pending, hover?}.";
-	framesHelp.category = "test"; framesHelp.owner = "CluicheTest";
-	framesHelp.params = kFramesParams; framesHelp.paramCount = 2;
+	framesHelp.meta.description = "Test only: queue pointer frames for the viewer's selection input and/or override its hover cursor. Returns {ok, queued, pending, hover?}.";
+	framesHelp.meta.category = "test"; framesHelp.meta.owner = "CluicheTest";
+	framesHelp.meta.params = kFramesParams; framesHelp.meta.paramCount = 2;
+	framesHelp.meta.effect = Dia::API::CommandEffect::kControl;
 	Dia::DebugServer::SimHelpInfo pendingHelp;
-	pendingHelp.description = "Test only: number of injected pointer frames not yet consumed. Returns {pending}.";
-	pendingHelp.category = "test"; pendingHelp.owner = "CluicheTest"; pendingHelp.noArgs = true;
+	pendingHelp.meta.description = "Test only: number of injected pointer frames not yet consumed. Returns {pending}.";
+	pendingHelp.meta.category = "test"; pendingHelp.meta.owner = "CluicheTest"; pendingHelp.meta.noArgs = true;
 	Dia::DebugServer::SimHelpInfo pixelHelp;
-	pixelHelp.description = "Test only: screen pixel of a cell's centre under the current camera. Returns {x, y}.";
-	pixelHelp.category = "test"; pixelHelp.owner = "CluicheTest";
-	pixelHelp.params = kPixelParams; pixelHelp.paramCount = 2;
+	pixelHelp.meta.description = "Test only: screen pixel of a cell's centre under the current camera. Returns {x, y}.";
+	pixelHelp.meta.category = "test"; pixelHelp.meta.owner = "CluicheTest";
+	pixelHelp.meta.params = kPixelParams; pixelHelp.meta.paramCount = 2;
 	const bool ok =
 		registrar.RegisterCommand("cluichetest.celllayers.pointer_frames", framesHelp, [&queue, &hover](const Json::Value& params) -> Json::Value
 		{

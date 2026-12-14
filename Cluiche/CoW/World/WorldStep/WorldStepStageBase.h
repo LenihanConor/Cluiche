@@ -179,7 +179,12 @@ public:
     // ----- world events ----------------------------------------------------------------------------
 
     // The world failed: not ready, own job cancelled, the last world is not kept.
-    void OnWorldGenerationFailed()
+    void OnWorldGenerationFailed() { FailWorld("world_generation_failed", 0); }
+
+    // A world that cannot be used (generation failed, or the owner rejected it at ingest): same effect as
+    // OnWorldGenerationFailed, with the stage's own cause code. Failing here is not permanent (FailStage is): the next
+    // announced world recovers it.
+    void FailWorld(const char* reason, CauseCode cause)
     {
         mSpinUp.Cancel();
         TSim* result = nullptr;
@@ -188,9 +193,9 @@ public:
         mWorld.present = false;
         mRestoredValid = false;
         mHaveStash = false;
-        mCause = 0;
-        mHealth.SetFailing(Dia::Core::StringCRC("world_generation_failed"));
-        DIA_LOG_ERROR(mLogChannel, "%s: world generation failed, dropping the held world", mLogChannel);
+        mCause = cause;
+        mHealth.SetFailing(Dia::Core::StringCRC(reason));
+        DIA_LOG_ERROR(mLogChannel, "%s: world unusable (%s), dropping the held world", mLogChannel, reason);
         ClearQueue("world generation failed");
         if (mInFlight) { mDropAfterStep = true; }   // the worker may be reading the active sim
         else { DropSims(); }

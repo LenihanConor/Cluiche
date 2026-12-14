@@ -49,11 +49,11 @@ namespace Dia::CellHistory
 			{ "groupside", "string", false, "A or B: whose grouping defines the group table cells (default B). In delta only" },
 			{ "off", "bool", false, "true: leave delta mode and return to the view held before it" } };
 
-		Dia::DebugServer::SimHelpInfo Help(const char* description, const ValueParam* params, unsigned int count)
+		Dia::DebugServer::SimHelpInfo Help(const char* description, const ValueParam* params, unsigned int count, Dia::API::CommandEffect effect)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells.history"; h.owner = "DiaCellHistory";
-			if (params != nullptr) { h.params = params; h.paramCount = count; } else { h.noArgs = true; }
+			h.meta.description = description; h.meta.category = "cells.history"; h.meta.owner = "DiaCellHistory"; h.meta.effect = effect;
+			if (params != nullptr) { h.meta.params = params; h.meta.paramCount = count; } else { h.meta.noArgs = true; }
 			return h;
 		}
 	}
@@ -394,15 +394,15 @@ namespace Dia::CellHistory
 
 		struct Def { const char* name; Dia::DebugServer::SimHelpInfo help; Dia::CellLayers::MirrorQueryHandler handler; };
 		const Def defs[] = {
-			{ kViewName, Help("Show recorded sample <sample> (0 to latest). Enters scrub mode and stays on it as samples arrive. Returns {ok, mode, sample, label}.", kParamsView, 1u),
+			{ kViewName, Help("Show recorded sample <sample> (0 to latest). Enters scrub mode and stays on it as samples arrive. Returns {ok, mode, sample, label}.", kParamsView, 1u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value& args) -> Json::Value { return View(args); } },
-			{ kLiveName, Help("Return to live values. Returns {ok, mode, sample, label}.", nullptr, 0u),
+			{ kLiveName, Help("Return to live values. Returns {ok, mode, sample, label}.", nullptr, 0u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value&) -> Json::Value { return Live(); } },
-			{ kStepName, Help("Move the scrubbed sample by n (negative = earlier), or with band to the nearest sample of at least that band. Clamped. Returns {ok, mode, sample, label}.", kParamsStep, 2u),
+			{ kStepName, Help("Move the scrubbed sample by n (negative = earlier), or with band to the nearest sample of at least that band. Clamped. Returns {ok, mode, sample, label}.", kParamsStep, 2u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value& args) -> Json::Value { return Step(args); } },
-			{ kEventName, Help("Jump to the previous or next sample that has an event, optionally of one event type. Returns {ok, mode, sample, label}.", kParamsEvent, 2u),
+			{ kEventName, Help("Jump to the previous or next sample that has an event, optionally of one event type. Returns {ok, mode, sample, label}.", kParamsEvent, 2u, Dia::API::CommandEffect::kControl),
 					[this](const Json::Value& args) -> Json::Value { return Event(args); } },
-				{ kDeltaName, Help("Compare two views of a float layer (map shows B minus A). Give one of: layer+a+b (+scale) to enter; scale (number or auto); groupside (A or B); off (true) to leave. Returns {ok, mode, a, b, scale, layer, groupside}.", kParamsDelta, 6u),
+				{ kDeltaName, Help("Compare two views of a float layer (map shows B minus A). Give one of: layer+a+b (+scale) to enter; scale (number or auto); groupside (A or B); off (true) to leave. Returns {ok, mode, a, b, scale, layer, groupside}.", kParamsDelta, 6u, Dia::API::CommandEffect::kControl),
 					[this](const Json::Value& args) -> Json::Value { return Delta(args); } } };
 
 		for (size_t i = 0; i < sizeof(defs) / sizeof(defs[0]); ++i)

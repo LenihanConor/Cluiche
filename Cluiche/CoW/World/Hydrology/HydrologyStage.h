@@ -7,6 +7,7 @@
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
+#include <DraoiHexWorldHydrology/HydrologySnapshot.h>
 #include <World/Hydrology/HydrologyCause.h>
 #include <World/Hydrology/HydrologyEntry.h>
 #include <World/Hydrology/HydrologyInputResolver.h>
@@ -106,6 +107,7 @@ public:
     const Draoi::HexWorld::Hydrology::FixedWaterInput* fixedInput = nullptr;   // borrowed
     SinkTable sinks;
     const WorldStep::WorldView* worldView = nullptr;                           // the base's current world (set by the stage)
+    uint32_t ingestedRevision = 0;                                             // last revision OnWorldComplete handled (0 = none); ingest is idempotent per revision
 
     // Health seams the stage wires.
     std::function<void(const char*)> reportDegraded;
@@ -203,8 +205,22 @@ public:
     bool QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex biome);
 
     // A world revision was announced: copies terrain and parameters into a spin-up input and starts the spin-up. SimPU only.
+    // Idempotent per revision. A source that rejects the world (non-empty `err`, or no world) makes the stage Failing
+    // kInitFailed with an Error naming the reason and starts no job; an empty `err` means "superseded / nothing to ingest"
+    // and is ignored with a Warning.
     void OnWorldComplete(uint32_t revision);
     void OnWorldFailed();
+
+    // A snapshot over the committed sim (empty: GetCellCount() == 0 before a sim exists for the target world). SimPU only; valid
+    // until the next Commit, do not hold it across a Capture.
+    Draoi::HexWorld::Hydrology::HydrologySnapshot GetSnapshot() const
+    {
+        const Draoi::HexWorld::Hydrology::HydrologySimulation* sim = CommittedSim();
+        if (sim == nullptr) { return Draoi::HexWorld::Hydrology::HydrologySnapshot(); }
+        Draoi::HexWorld::Hydrology::HydrologyParameters params;
+        hooks.SnapshotParameters(params);
+        return Draoi::HexWorld::Hydrology::HydrologySnapshot(*sim, params);
+    }
 
     // The readable (committed) sim, or null before a sim exists for the target world. SimPU; not held across a Capture.
     const Draoi::HexWorld::Hydrology::HydrologySimulation* CommittedSim() const
@@ -219,6 +235,7 @@ protected:
 private:
     // Failing kNoWaterInput (one Error) while no view and no driver is set; recovers once one is.
     void CheckWaterInput();
+    void RejectWorld(uint32_t revision, const char* reason);
 
     bool Push(const HydrologyEntry& entry, bool usedSlot);   // Enqueue; hands the pack slot back when refused
 

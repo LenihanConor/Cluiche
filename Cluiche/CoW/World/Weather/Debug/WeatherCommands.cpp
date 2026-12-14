@@ -234,11 +234,11 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         SimCommandEntry& e = entries[n++];
         e.name = mNames[nameIndex].c_str();
         e.kind = kind;
-        e.help.description = description;
-        e.help.category = kCategory;
-        e.help.owner = kOwner;
-        e.help.params = params;
-        e.help.paramCount = count;
+        e.help.meta.description = description;
+        e.help.meta.category = kCategory;
+        e.help.meta.owner = kOwner;
+        e.help.meta.params = params;
+        e.help.meta.paramCount = count;
         e.handler = std::move(fn);
     };
     add(0, EntryKind::kCommand, "Force a storm (an influence, next weekly step), high pressure or rain (queued, next Capture) on a cell",
@@ -260,12 +260,19 @@ bool WeatherCommands::Register(Debug::ISimCommandHost& host)
         kInfluenceParams, sizeof(kInfluenceParams) / sizeof(kInfluenceParams[0]), [this](const Json::Value& a) { return Influence(a); });
 
     {
+        entries[0].help.meta.effect = Dia::API::CommandEffect::kControl;   // force
+    entries[1].help.meta.effect = Dia::API::CommandEffect::kControl;   // wind
+    entries[2].help.meta.effect = Dia::API::CommandEffect::kDestructive;   // params: reload / save_defaults share the command
+    entries[3].help.meta.effect = Dia::API::CommandEffect::kControl;   // state export / import
+    entries[4].help.meta.effect = Dia::API::CommandEffect::kControl;   // preset load
+    entries[7].help.meta.effect = Dia::API::CommandEffect::kDestructive;   // influences: remove / clear share the command
+
         // The kit's records helper builds its own entry (name cow.weather.records, help included); it must outlive the registration,
         // and the stage that owns it does. Slot 8 of kVerbs is the same name, kept for the count.
         SimCommandEntry& rec = entries[n++];
         rec = mStage.InfluenceKindRecords().BuildEntry();
-        rec.help.category = kCategory;
-        rec.help.owner = kOwner;
+        rec.help.meta.category = kCategory;
+        rec.help.meta.owner = kOwner;
     }
 
     mHost.Bind(&host);

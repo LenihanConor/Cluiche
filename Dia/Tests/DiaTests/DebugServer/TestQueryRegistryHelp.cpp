@@ -27,11 +27,11 @@ namespace
 	SimHelpInfo Info(const char* description)
 	{
 		SimHelpInfo info;
-		info.description = description;
-		info.category = "mainq";
-		info.owner = "TestOwner";
-		info.params = kParams;
-		info.paramCount = 2;
+		info.meta.description = description;
+		info.meta.category = "mainq";
+		info.meta.owner = "TestOwner";
+		info.meta.params = kParams;
+		info.meta.paramCount = 2;
 		return info;
 	}
 

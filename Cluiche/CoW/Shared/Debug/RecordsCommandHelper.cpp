@@ -19,11 +19,12 @@ SimCommandEntry RecordsCommandHelper::BuildEntry()
     SimCommandEntry entry;
     entry.name = mName.c_str();
     entry.kind = EntryKind::kCommand;
-    entry.help.description = "Serve this system's record files: list the record ids, or queue a strict reload";
-    entry.help.category = "worldsim";
-    entry.help.owner = "RecordsCommandHelper";
-    entry.help.params = kParams;
-    entry.help.paramCount = sizeof(kParams) / sizeof(kParams[0]);
+    entry.help.meta.description = "Serve this system's record files: list the record ids, or queue a strict reload";
+    entry.help.meta.category = "worldsim";
+    entry.help.meta.owner = "RecordsCommandHelper";
+    entry.help.meta.params = kParams;
+    entry.help.meta.paramCount = sizeof(kParams) / sizeof(kParams[0]);
+    entry.help.meta.effect = Dia::API::CommandEffect::kDestructive;   // includes a reload action
     entry.handler = [this](const Json::Value& args) { return Handle(args); };
     return entry;
 }

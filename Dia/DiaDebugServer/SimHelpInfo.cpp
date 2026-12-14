@@ -53,22 +53,22 @@ namespace Dia
 
 		SimHelpResult CopyHelp(const SimHelpInfo& info, SimHelpStored& out)
 		{
-			if (info.description == nullptr || info.description[0] == '\0')
+			if (info.meta.description == nullptr || info.meta.description[0] == '\0')
 				return SimHelpResult::MissingDescription;
-			if (BoundedLength(info.description, kSimHelpMaxDescription) == kBad)
+			if (BoundedLength(info.meta.description, kSimHelpMaxDescription) == kBad)
 				return SimHelpResult::DescriptionTooLong;
-			if (BoundedLength(info.category, kSimHelpMaxCategory) == kBad)
+			if (BoundedLength(info.meta.category, kSimHelpMaxCategory) == kBad)
 				return SimHelpResult::CategoryTooLong;
-			if (BoundedLength(info.owner, kSimHelpMaxOwner) == kBad)
+			if (BoundedLength(info.meta.owner, kSimHelpMaxOwner) == kBad)
 				return SimHelpResult::OwnerTooLong;
-			if (info.paramCount > kSimHelpMaxParams)
+			if (info.meta.paramCount > kSimHelpMaxParams)
 				return SimHelpResult::TooManyParams;
-			if (info.paramCount > 0 && info.params == nullptr)
+			if (info.meta.paramCount > 0 && info.meta.params == nullptr)
 				return SimHelpResult::NullParams;
 
-			for (unsigned int i = 0; i < info.paramCount; ++i)
+			for (unsigned int i = 0; i < info.meta.paramCount; ++i)
 			{
-				const Dia::API::ValueParam& p = info.params[i];
+				const Dia::API::ValueParam& p = info.meta.params[i];
 				if (p.name == nullptr || p.name[0] == '\0')
 					return SimHelpResult::ParamNameMissing;
 				if (BoundedLength(p.name, kSimHelpMaxParamName) == kBad)
@@ -87,14 +87,15 @@ namespace Dia
 
 			// Everything validated: copy (out is only written on success).
 			std::memset(&out, 0, sizeof(out));
-			CopyText(out.description, info.description);
-			CopyText(out.category, info.category);
-			CopyText(out.owner, info.owner);
-			out.noArgs = info.noArgs;
-			out.paramCount = info.paramCount;
-			for (unsigned int i = 0; i < info.paramCount; ++i)
+			CopyText(out.description, info.meta.description);
+			CopyText(out.category, info.meta.category);
+			CopyText(out.owner, info.meta.owner);
+			out.noArgs = info.meta.noArgs;
+			out.effect = info.meta.effect;
+			out.paramCount = info.meta.paramCount;
+			for (unsigned int i = 0; i < info.meta.paramCount; ++i)
 			{
-				const Dia::API::ValueParam& p = info.params[i];
+				const Dia::API::ValueParam& p = info.meta.params[i];
 				SimParamStored& d = out.params[i];
 				CopyText(d.name, p.name);
 				CopyText(d.type, p.type);

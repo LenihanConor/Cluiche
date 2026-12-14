@@ -252,11 +252,12 @@ void ToonShadingTestStageModule::RegisterCommands()
         { "key", "string", false, "Attribute key (default: all)" } };
 
     Dia::DebugServer::SimHelpInfo help;
-    help.category = "cluichetest";
-    help.owner = "CluicheTest";
+    help.meta.category = "cluichetest";
+    help.meta.owner = "CluicheTest";
 
-    help.description = "Set one ToonShading look attribute by key; applied on the next frame. Returns {key, applied, clamped}.";
-    help.params = kSetParams; help.paramCount = 2;
+    help.meta.description = "Set one ToonShading look attribute by key; applied on the next frame. Returns {key, applied, clamped}.";
+    help.meta.params = kSetParams; help.meta.paramCount = 2;
+    help.meta.effect = Dia::API::CommandEffect::kControl;
     const bool setOk = host->RegisterCommand(kSetCommand, help, [this](const Json::Value& params) -> Json::Value
     {
         Json::Value out(Json::objectValue);
@@ -280,8 +281,9 @@ void ToonShadingTestStageModule::RegisterCommands()
         return out;
     });
 
-    help.description = "Restore ToonShading attributes to the stage's starting values (one key, or all). Returns {restored}.";
-    help.params = kKeyParam; help.paramCount = 1;
+    help.meta.description = "Restore ToonShading attributes to the stage's starting values (one key, or all). Returns {restored}.";
+    help.meta.params = kKeyParam; help.meta.paramCount = 1;
+    help.meta.effect = Dia::API::CommandEffect::kControl;
     const bool restoreOk = host->RegisterCommand(kRestoreCommand, help, [this](const Json::Value& params) -> Json::Value
     {
         Json::Value out(Json::objectValue);
@@ -302,7 +304,7 @@ void ToonShadingTestStageModule::RegisterCommands()
         return out;
     });
 
-    help.description = "Read ToonShading attributes. With key: {key, value, min, max, default}; without: {controls:[...]} for every attribute.";
+    help.meta.description = "Read ToonShading attributes. With key: {key, value, min, max, default}; without: {controls:[...]} for every attribute.";
     const bool getOk = host->RegisterQuery(kGetQuery, help, [this](const Json::Value& params) -> Json::Value
     {
         if (params.isObject() && params["key"].isString())

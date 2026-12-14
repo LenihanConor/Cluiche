@@ -67,29 +67,31 @@ bool ScenarioCommandList::Register(Debug::ISimCommandHost& host)
 
     entries[0].name = kListName;
     entries[0].kind = Debug::EntryKind::kQuery;
-    entries[0].help.description = "List the loaded scenarios (id, world, check count) and any rejected scenario files";
-    entries[0].help.category = kCategory;
-    entries[0].help.owner = mOwner;
-    entries[0].help.params = kListParams;
-    entries[0].help.paramCount = 1;
+    entries[0].help.meta.description = "List the loaded scenarios (id, world, check count) and any rejected scenario files";
+    entries[0].help.meta.category = kCategory;
+    entries[0].help.meta.owner = mOwner;
+    entries[0].help.meta.params = kListParams;
+    entries[0].help.meta.paramCount = 1;
     entries[0].handler = [this](const Json::Value& a) { return HandleList(a); };
 
     entries[1].name = kRunName;
     entries[1].kind = Debug::EntryKind::kCommand;
-    entries[1].help.description = "Run a guided scenario: pause, load its world, run its setup, show its watch text. {id} or {action:'stop'}";
-    entries[1].help.category = kCategory;
-    entries[1].help.owner = mOwner;
-    entries[1].help.params = kRunParams;
-    entries[1].help.paramCount = 2;
+    entries[1].help.meta.description = "Run a guided scenario: pause, load its world, run its setup, show its watch text. {id} or {action:'stop'}";
+    entries[1].help.meta.category = kCategory;
+    entries[1].help.meta.owner = mOwner;
+    entries[1].help.meta.params = kRunParams;
+    entries[1].help.meta.paramCount = 2;
+    entries[1].help.meta.effect = Dia::API::CommandEffect::kControl;
     entries[1].handler = [this](const Json::Value& a) { return HandleRun(a); };
 
     entries[2].name = kWalkName;
     entries[2].kind = Debug::EntryKind::kCommand;
-    entries[2].help.description = "Step the running scenario's walkthrough: {action:'next'|'prev'}; each step switches the world view layer and overlays";
-    entries[2].help.category = kCategory;
-    entries[2].help.owner = mOwner;
-    entries[2].help.params = kWalkParams;
-    entries[2].help.paramCount = 1;
+    entries[2].help.meta.description = "Step the running scenario's walkthrough: {action:'next'|'prev'}; each step switches the world view layer and overlays";
+    entries[2].help.meta.category = kCategory;
+    entries[2].help.meta.owner = mOwner;
+    entries[2].help.meta.params = kWalkParams;
+    entries[2].help.meta.paramCount = 1;
+    entries[2].help.meta.effect = Dia::API::CommandEffect::kControl;
     entries[2].handler = [this](const Json::Value& a) { return HandleWalk(a); };
 
     return mSet.RegisterAll(host, entries, kEntryCount, mOwner);

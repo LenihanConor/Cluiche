@@ -108,9 +108,9 @@ void EntityInspectorModule::RegisterHandlers()
     else
     {
         Dia::DebugServer::SimHelpInfo help;
-        help.description = "Full inspect payload (components and fields) for one live entity, by index";
-        help.category    = "entity";
-        help.owner       = "EntityInspectorModule";
+        help.meta.description = "Full inspect payload (components and fields) for one live entity, by index";
+        help.meta.category    = "entity";
+        help.meta.owner       = "EntityInspectorModule";
         mQueryRegistered = host->RegisterQuery(
             "entity.inspect_request", help,
             [this](const Json::Value& args) -> Json::Value
@@ -141,11 +141,12 @@ void EntityInspectorModule::RegisterHandlers()
                 { "value",        "string", true, "New value (any JSON value)" },
             };
             Dia::DebugServer::SimHelpInfo writeHelp;
-            writeHelp.description = "Write a field value on a live entity component (editor only)";
-            writeHelp.category    = "debug";
-            writeHelp.owner       = "EntityInspectorModule";
-            writeHelp.params      = kWriteParams;
-            writeHelp.paramCount  = 4;
+            writeHelp.meta.description = "Write a field value on a live entity component (editor only)";
+            writeHelp.meta.category    = "debug";
+            writeHelp.meta.owner       = "EntityInspectorModule";
+            writeHelp.meta.params      = kWriteParams;
+            writeHelp.meta.paramCount  = 4;
+            writeHelp.meta.effect = Dia::API::CommandEffect::kControl;
             mWriteRegistered = host->RegisterCommand("entity.write_field", writeHelp,
                 [this](const Json::Value& params) -> Json::Value
             {
@@ -188,11 +189,11 @@ void EntityInspectorModule::RegisterHandlers()
                 { "name", "string", true, "Entity debug name" },
             };
             Dia::DebugServer::SimHelpInfo findHelp;
-            findHelp.description = "Find a live entity by debug name (O(N) scan)";
-            findHelp.category    = "debug";
-            findHelp.owner       = "EntityInspectorModule";
-            findHelp.params      = kFindParams;
-            findHelp.paramCount  = 1;
+            findHelp.meta.description = "Find a live entity by debug name (O(N) scan)";
+            findHelp.meta.category    = "debug";
+            findHelp.meta.owner       = "EntityInspectorModule";
+            findHelp.meta.params      = kFindParams;
+            findHelp.meta.paramCount  = 1;
             mFindRegistered = host->RegisterQuery("entity.find_by_name", findHelp,
                 [this](const Json::Value& params) -> Json::Value
             {

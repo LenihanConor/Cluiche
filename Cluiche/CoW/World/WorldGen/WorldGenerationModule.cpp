@@ -1434,12 +1434,16 @@ bool WorldGenerationModule::RegisterCommandsOn(Debug::ISimCommandHost& host)
         SimCommandEntry& e = entries[entryCount++];
         e.name = name;
         e.kind = isAction ? EntryKind::kCommand : EntryKind::kQuery;
-        e.help.description = desc;
-        e.help.category = "worldgen";
-        e.help.owner = "WorldGenerationModule";
-        e.help.params = params;
-        e.help.paramCount = count;
-        e.help.noArgs = (count == 0);
+        e.help.meta.description = desc;
+        e.help.meta.category = "worldgen";
+        e.help.meta.owner = "WorldGenerationModule";
+        e.help.meta.params = params;
+        e.help.meta.paramCount = count;
+        e.help.meta.noArgs = (count == 0);
+        e.help.meta.effect = !isAction ? Dia::API::CommandEffect::kObserve   // queries observe
+            : (std::strcmp(name, "cow.worldgen.import") == 0) ? Dia::API::CommandEffect::kDestructive   // replaces the world
+            : (std::strcmp(name, "cow.worldgen.validate") == 0) ? Dia::API::CommandEffect::kObserve   // changes nothing
+            : Dia::API::CommandEffect::kControl;
         if (isAction)
         {
             e.handler = [this, asObject, fn](const Json::Value& args) -> Json::Value
@@ -1518,8 +1522,8 @@ bool WorldGenerationModule::RegisterCommandsOn(Debug::ISimCommandHost& host)
     {
         SimCommandEntry& e = entries[entryCount++];
         e = mParamHelper->BuildEntry();
-        e.help.category = "worldgen";
-        e.help.owner = "WorldGenerationModule";
+        e.help.meta.category = "worldgen";
+        e.help.meta.owner = "WorldGenerationModule";
     }
     registerOne(false, "cow.worldgen.status", "Generation state, revision, seed, size and dimensions, plus the world shape parameters (params, ranges, effective, preset)", nullptr, 0,
                 [s](const Json::Value&)

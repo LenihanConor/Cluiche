@@ -725,7 +725,7 @@ namespace
 	void AddWithHelp(Rig& r, const char* name, const char* description, bool command = false)
 	{
 		Dia::DebugServer::SimHelpInfo info{ description };
-		info.category = "it.cat";
+		info.meta.category = "it.cat";
 		ASSERT_TRUE(command ? r.sim.RegisterCommand(name, info, &Ok) : r.sim.RegisterQuery(name, info, &Ok)) << name;
 	}
 

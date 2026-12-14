@@ -59,19 +59,20 @@ bool TestWorldCommands::Register(Debug::ISimCommandHost& host)
     Debug::SimCommandEntry entries[2];
     entries[0].name = kListName;
     entries[0].kind = Debug::EntryKind::kQuery;
-    entries[0].help.description = kListDescription;
-    entries[0].help.category = kCategory;
-    entries[0].help.owner = kOwner;
-    entries[0].help.noArgs = true;
+    entries[0].help.meta.description = kListDescription;
+    entries[0].help.meta.category = kCategory;
+    entries[0].help.meta.owner = kOwner;
+    entries[0].help.meta.noArgs = true;
     entries[0].handler = [this](const Json::Value& args) { return HandleList(args); };
 
     entries[1].name = kBakeName;
     entries[1].kind = Debug::EntryKind::kCommand;
-    entries[1].help.description = kBakeDescription;
-    entries[1].help.category = kCategory;
-    entries[1].help.owner = kOwner;
-    entries[1].help.params = kBakeParams;
-    entries[1].help.paramCount = 2;
+    entries[1].help.meta.description = kBakeDescription;
+    entries[1].help.meta.category = kCategory;
+    entries[1].help.meta.owner = kOwner;
+    entries[1].help.meta.params = kBakeParams;
+    entries[1].help.meta.paramCount = 2;
+    entries[1].help.meta.effect = Dia::API::CommandEffect::kControl;
     entries[1].handler = [this](const Json::Value& args) { return HandleBake(args); };
 
     const bool ok = mSet.RegisterAll(host, entries, 2, kOwner);

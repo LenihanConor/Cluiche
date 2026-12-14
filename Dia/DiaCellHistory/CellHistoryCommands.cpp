@@ -24,11 +24,11 @@ namespace Dia::CellHistory
 		const ValueParam kParamsLayers[] = {
 			{ "layers", "string", true, "JSON array of 1 to 16 layer ids on the recorded grid" } };
 
-		Dia::DebugServer::SimHelpInfo Help(const char* description, const ValueParam* params, unsigned int count)
+		Dia::DebugServer::SimHelpInfo Help(const char* description, const ValueParam* params, unsigned int count, Dia::API::CommandEffect effect)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells.history"; h.owner = "DiaCellHistory";
-			if (params != nullptr) { h.params = params; h.paramCount = count; } else { h.noArgs = true; }
+			h.meta.description = description; h.meta.category = "cells.history"; h.meta.owner = "DiaCellHistory"; h.meta.effect = effect;
+			if (params != nullptr) { h.meta.params = params; h.meta.paramCount = count; } else { h.meta.noArgs = true; }
 			return h;
 		}
 
@@ -166,11 +166,11 @@ namespace Dia::CellHistory
 
 		struct Def { const char* name; Dia::DebugServer::SimHelpInfo help; Dia::CellLayers::MirrorQueryHandler handler; };
 		const Def defs[] = {
-			{ kTrackName, Help("Start per-cell recording for layers on the recorded grid. All-or-nothing. Returns {ok, windowLength}.", kParamsLayers, 1u),
+			{ kTrackName, Help("Start per-cell recording for layers on the recorded grid. All-or-nothing. Returns {ok, windowLength}.", kParamsLayers, 1u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value& args) -> Json::Value { return Track(args); } },
-			{ kUntrackName, Help("Stop per-cell recording for layers and free their rings. All-or-nothing. Returns {ok, windowLength}.", kParamsLayers, 1u),
+			{ kUntrackName, Help("Stop per-cell recording for layers and free their rings. All-or-nothing. Returns {ok, windowLength}.", kParamsLayers, 1u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value& args) -> Json::Value { return Untrack(args); } },
-			{ kStatusName, Help("History status: sample count, retained ranges, memory and budgets by tier, tracked layers and gaps.", nullptr, 0u),
+			{ kStatusName, Help("History status: sample count, retained ranges, memory and budgets by tier, tracked layers and gaps.", nullptr, 0u, Dia::API::CommandEffect::kObserve),
 				[this](const Json::Value&) -> Json::Value { return Status(); } } };
 
 		for (size_t i = 0; i < sizeof(defs) / sizeof(defs[0]); ++i)

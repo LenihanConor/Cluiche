@@ -257,6 +257,8 @@ namespace Dia
 						return false;
 					}
 					mSimHelp[i] = info;   // same kind: replace the entry's help
+					if (kind == SimKind::Query)
+						mSimHelp[i].effect = Dia::API::CommandEffect::kObserve;
 					DIA_LOG_INFO("DebugServer", "Sim-hosted name '%s' re-registered (kind=%u), help replaced", name.AsChar(), static_cast<unsigned>(kind));
 					return true;
 				}
@@ -275,6 +277,8 @@ namespace Dia
 			entry.name = name;
 			entry.kind = kind;
 			mSimHelp[mSimNames.Size()] = info;
+			if (kind == SimKind::Query)
+				mSimHelp[mSimNames.Size()].effect = Dia::API::CommandEffect::kObserve;
 			mSimNames.Add(entry);
 			DIA_LOG_INFO("DebugServer", "Sim-hosted name '%s' registered (kind=%u)", name.AsChar(), static_cast<unsigned>(kind));
 			return true;
@@ -353,7 +357,11 @@ namespace Dia
 
 			// Commit: nothing below can fail.
 			for (unsigned int j = 0; j < next.Size(); ++j)
+			{
 				mSimHelp[j] = *src[j];
+				if (next[j].kind == SimKind::Query)
+					mSimHelp[j].effect = Dia::API::CommandEffect::kObserve;
+			}
 			mSimNames = next;
 			DIA_LOG_INFO("DebugServer", "Sim-hosted table replaced (%u names)", mSimNames.Size());
 			return true;

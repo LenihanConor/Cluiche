@@ -36,11 +36,13 @@ void HydrologyHooks::OnStopExtra()
     Invalidate();   // the spin-up input of the last visit must not seed a later one
     pendingEdits.RemoveAll();
     mNextSlot = 0;
+    ingestedRevision = 0;
     for (Json::Value& slot : mSlots) { slot = Json::Value(); }
 }
 
 // Runs on the spin-up job thread: reads only the revision's immutable input.
-// Task 17 owns the rest of ingest (reject reasons, idempotence per revision, snapshot readiness); Tasks 18-19 the spin-up weeks.
+// The sim handed back is the seed-only one (a fresh Initialise).
+// TODO(Task 18): run the spin-up weeks here before the sim is handed back; Task 17 readiness is the seed-only sim.
 bool HydrologyHooks::InitialiseSim(HydrologySimulation& sim, const WorldStep::WorldView& world,
                                    HydrologyStageBase::CauseCode& cause)
 {
@@ -345,6 +347,11 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
                       static_cast<unsigned>(revision));
         return;
     }
+    if (revision != 0 && revision == hooks.ingestedRevision)
+    {
+        DIA_LOG_INFO(kLogChannel, "HYD: world %u already ingested, ignored", static_cast<unsigned>(revision));
+        return;
+    }
     if (mSource == nullptr)
     {
         DIA_LOG_ERROR(kLogChannel, "HYD: world %u announced but no world source is set", static_cast<unsigned>(revision));
@@ -354,26 +361,52 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
     view.revision = revision;
     std::shared_ptr<HydrologySpinUpInput> input = std::make_shared<HydrologySpinUpInput>();
     Dia::Core::Containers::String256 err;
-    if (!mSource->GetWorld(view, input->terrain, err) || !view.present)
+    const bool got = mSource->GetWorld(view, input->terrain, err);
+    const bool hasReason = err.AsCStr()[0] != '\0';
+    if (!got && !hasReason)
     {
-        DIA_LOG_WARNING(kLogChannel, "HYD: world %u announced but the world source has no usable world (%s), ignored",
-                        static_cast<unsigned>(revision), err.AsCStr());
+        DIA_LOG_WARNING(kLogChannel, "HYD: world %u announced but the world source has no world for it (superseded?), ignored",
+                        static_cast<unsigned>(revision));
+        return;
+    }
+    if (!got || !view.present)
+    {
+        RejectWorld(revision, hasReason ? err.AsCStr() : "the world source reported no world");
         return;
     }
     view.revision = revision;
+    hooks.ingestedRevision = revision;
     DIA_LOG_INFO(kLogChannel, "HYD: world %u announced (%ux%u)", static_cast<unsigned>(revision),
                  static_cast<unsigned>(view.width), static_cast<unsigned>(view.height));
+    if (input->terrain.basinsFromLakesOnly)
+    {
+        DIA_LOG_INFO(kLogChannel, "HYD: world %u has no basin table; basins built from lakes only (lake-only path)",
+                     static_cast<unsigned>(revision));
+    }
     hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
     hooks.SnapshotParameters(input->params);
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
 }
 
+// The world cannot be ingested: not ready, no job, Failing kInitFailed. Not permanent: the next announced world recovers it.
+// WorldGeneration's own failure event is never published from here.
+void HydrologyStage::RejectWorld(uint32_t revision, const char* reason)
+{
+    DIA_LOG_ERROR(kLogChannel, "HYD: world %u rejected: %s", static_cast<unsigned>(revision), reason);
+    hooks.ingestedRevision = revision;
+    hooks.pendingEdits.RemoveAll();
+    hooks.Invalidate();
+    FailWorld(::CoW::Hydrology::CauseText(::CoW::Hydrology::CauseCode::kInitFailed),
+              static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kInitFailed));
+}
+
 void HydrologyStage::OnWorldFailed()
 {
     hooks.pendingEdits.RemoveAll();
     hooks.Invalidate();
-    OnWorldGenerationFailed();
+    hooks.ingestedRevision = 0;
+    FailWorld("world_generation_failed", static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kGenerationFailed));
 }
 
 void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)

@@ -27,12 +27,12 @@ namespace
 	SimHelpStored Help(const char* description, const Dia::API::ValueParam* params, unsigned count, bool noArgs = false)
 	{
 		SimHelpInfo info;
-		info.description = description;
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		info.params = params;
-		info.paramCount = count;
-		info.noArgs = noArgs;
+		info.meta.description = description;
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		info.meta.params = params;
+		info.meta.paramCount = count;
+		info.meta.noArgs = noArgs;
 		SimHelpStored out;
 		CopyHelp(info, out);
 		return out;
@@ -235,11 +235,11 @@ namespace
 		for (int i = 0; i < 16; ++i)
 			params[i] = { names[i].c_str(), i % 4 == 3 ? "enum" : "float", i % 2 == 0, "a parameter with a reasonably long description text", "m", true, -1.0f, 1.0f, i % 4 == 3 ? "a|b|c" : nullptr };
 		SimHelpInfo info;
-		info.description = description.c_str();
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		info.params = params.data();
-		info.paramCount = 16;
+		info.meta.description = description.c_str();
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		info.meta.params = params.data();
+		info.meta.paramCount = 16;
 		SimHelpStored out;
 		EXPECT_EQ(CopyHelp(info, out), Dia::DebugServer::SimHelpResult::Ok);
 		return out;

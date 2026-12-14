@@ -381,9 +381,9 @@ TEST_F(ParamCommandHelperSaveDefaultsTest, EntryHelpAcceptsSystemActionsOnTheRea
 {
     helper.SetSystemActionHandler([](const std::string&, const Json::Value&) { Json::Value r(Json::objectValue); r["success"] = true; return r; });
     const SimCommandEntry entry = helper.BuildEntry();
-    for (uint32_t i = 0; i < entry.help.paramCount; ++i)
+    for (uint32_t i = 0; i < entry.help.meta.paramCount; ++i)
     {
-        if (std::string(entry.help.params[i].name) == "action") { EXPECT_STREQ("string", entry.help.params[i].type); }
+        if (std::string(entry.help.meta.params[i].name) == "action") { EXPECT_STREQ("string", entry.help.meta.params[i].type); }
     }
 }
 

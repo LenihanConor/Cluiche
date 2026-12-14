@@ -50,8 +50,8 @@ namespace Dia::CellHistory
 		Dia::DebugServer::SimHelpInfo Help(const char* description, const ValueParam* params, unsigned int count)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = "cells.history"; h.owner = "DiaCellHistory";
-			h.params = params; h.paramCount = count;
+			h.meta.description = description; h.meta.category = "cells.history"; h.meta.owner = "DiaCellHistory";
+			h.meta.params = params; h.meta.paramCount = count;
 			return h;
 		}
 

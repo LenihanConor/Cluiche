@@ -30,7 +30,7 @@ namespace
         {
             ++attempts;
             if (attempts == failOnNth) { return false; }
-            entries.push_back({ name, help.description != nullptr ? help.description : "", help.category != nullptr ? help.category : "", kind });
+            entries.push_back({ name, help.meta.description != nullptr ? help.meta.description : "", help.meta.category != nullptr ? help.meta.category : "", kind });
             return true;
         }
         bool RegisterQuery(const Dia::Core::StringCRC& n, const Dia::DebugServer::SimHelpInfo& h, Handler) override

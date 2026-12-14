@@ -399,7 +399,7 @@ TEST(HistoryQueries, RegisterRollsBackWhenANameIsTaken)
 	QFix f; f.Setup();
 	FakeMirrorRegistrar other;
 	Dia::DebugServer::SimHelpInfo help;
-	help.description = "taken";
+	help.meta.description = "taken";
 	ASSERT_TRUE(other.Register(kEvents, help, [](const Json::Value&) { return Json::Value(); }));
 	HistoryQueries second(*f.r.rec);
 	EXPECT_FALSE(second.Register(other));

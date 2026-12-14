@@ -35,6 +35,8 @@ public:
 
     // True when the stage is ready for world `revision` (spun up and targeting it). SimPU only.
     bool IsReady(uint32_t revision) const { return mStage.IsReadyForRevision(revision); }
+    // Snapshot of the committed sim (SimPU, valid until the next Commit): GetCellCount() is 0 before the first world is ready.
+    Draoi::HexWorld::Hydrology::HydrologySnapshot GetSnapshot() const { return mStage.GetSnapshot(); }
     Hydrology::HydrologyStage& GetStage() { return mStage; }
     const Hydrology::HydrologyStage& GetStage() const { return mStage; }
 
@@ -77,6 +79,7 @@ protected:
 
 private:
     class WorldGenHold;           // IGenerationHold over WorldGenerationModule
+    class WorldGenSource;         // IHydrologyWorldSource over WorldGenerationModule (BuildHydrologyTerrain; never keeps the world pointer)
     class WeatherViewAdapter;     // IWeatherWorkingView over WeatherModule's working sim
 
     Dia::Core::StringCRC StageId() const;
@@ -92,6 +95,7 @@ private:
     Dia::MessageBus::BusSubscriptionHandle mSubscriptions[2];
     WorldGenerationModule* mWorldGen = nullptr;               // borrowed; null in test-hosts mode
     std::unique_ptr<WorldGenHold> mHold;
+    std::unique_ptr<WorldGenSource> mSource;
     std::unique_ptr<WeatherViewAdapter> mViewAdapter;
 
     Hydrology::IHydrologySidecarSource* mSidecarSource = nullptr;   // borrowed (injected) or points at mOwnedSource

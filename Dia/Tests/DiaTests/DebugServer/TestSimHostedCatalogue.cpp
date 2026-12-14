@@ -327,7 +327,10 @@ TEST(SimHostedCatalogue, ReplaceWithOneHundredNinetyTwoMaximalHelpsSucceedsAndAO
 	{
 		const SimHelpStored* h = s->FindSimHostedHelp(StringCRC(("max.n" + std::to_string(i)).c_str()));
 		ASSERT_NE(nullptr, h) << i;
-		EXPECT_EQ(0, std::memcmp(h, helps[i].get(), sizeof(SimHelpStored))) << i;
+		SimHelpStored expected = *helps[i];
+		if (i % 2 == 0)
+			expected.effect = Dia::API::CommandEffect::kObserve;   // queries are stored as observe
+		EXPECT_EQ(0, std::memcmp(h, &expected, sizeof(SimHelpStored))) << i;
 		EXPECT_NE(h, helps[i].get()) << "the catalogue must hold a copy";
 	}
 
@@ -340,7 +343,10 @@ TEST(SimHostedCatalogue, ReplaceWithOneHundredNinetyTwoMaximalHelpsSucceedsAndAO
 	{
 		const SimHelpStored* h = s->FindSimHostedHelp(StringCRC(("max.n" + std::to_string(i)).c_str()));
 		ASSERT_NE(nullptr, h) << i;
-		EXPECT_EQ(0, std::memcmp(h, helps[i].get(), sizeof(SimHelpStored))) << i;
+		SimHelpStored expected = *helps[i];
+		if (i % 2 == 0)
+			expected.effect = Dia::API::CommandEffect::kObserve;   // queries are stored as observe
+		EXPECT_EQ(0, std::memcmp(h, &expected, sizeof(SimHelpStored))) << i;
 	}
 	EXPECT_EQ(nullptr, s->FindSimHostedHelp(StringCRC("max.n192")));
 }
@@ -386,4 +392,22 @@ TEST(SimHostedCatalogue, ReplaceWithMixedNullHelpRejectsWholeSwapAndKeepsOldHelp
 	EXPECT_EQ(1u, s->SimHostedCount());
 	EXPECT_EQ("kept", Desc(*s, "keep.me"));
 	EXPECT_EQ("<none>", Desc(*s, "a.one"));
+}
+
+TEST(SimHostedCatalogue, EffectIsKeptForCommandsAndForcedToObserveForQueries)
+{
+	auto s = NewServer();
+	SimHelpStored help = MakeSimHelp("tagged");
+	help.effect = Dia::API::CommandEffect::kControl;
+	ASSERT_TRUE(s->RegisterSimHosted(StringCRC("eff.cmd"), SimKind::Command, help));
+	ASSERT_TRUE(s->RegisterSimHosted(StringCRC("eff.qry"), SimKind::Query, help));   // registrant's tag is ignored for a query
+
+	EXPECT_EQ(Dia::API::CommandEffect::kControl, s->FindSimHostedHelp(StringCRC("eff.cmd"))->effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kObserve, s->FindSimHostedHelp(StringCRC("eff.qry"))->effect);
+
+	// Wholesale replace: same rule.
+	SimHostedName names[2] = { Entry("eff.cmd2", SimKind::Command, &help), Entry("eff.qry2", SimKind::Query, &help) };
+	ASSERT_TRUE(s->ReplaceSimHosted(names, 2));
+	EXPECT_EQ(Dia::API::CommandEffect::kControl, s->FindSimHostedHelp(StringCRC("eff.cmd2"))->effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kObserve, s->FindSimHostedHelp(StringCRC("eff.qry2"))->effect);
 }

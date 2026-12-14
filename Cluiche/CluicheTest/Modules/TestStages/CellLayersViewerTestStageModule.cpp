@@ -701,9 +701,10 @@ bool CellLayersViewerTestStageModule::RegisterHistoryCommand()
         { "note", "string", false, "Short note stored in the event payload (default empty)" },
         { "value", "float", false, "Number stored in the event payload (default 0)" } };
     Dia::DebugServer::SimHelpInfo help;
-    help.description = "Test only: emit a cluichetest.celllayers.marker event into the cell history recorder. Returns {ok, sample, result}.";
-    help.category = "test"; help.owner = "CluicheTest";
-    help.params = kEmitParams; help.paramCount = 2;
+    help.meta.description = "Test only: emit a cluichetest.celllayers.marker event into the cell history recorder. Returns {ok, sample, result}.";
+    help.meta.category = "test"; help.meta.owner = "CluicheTest";
+    help.meta.params = kEmitParams; help.meta.paramCount = 2;
+    help.meta.effect = Dia::API::CommandEffect::kControl;
     mHistoryCommandRegistered = mHistoryRegistrar->RegisterCommand("cluichetest.celllayers.history_emit", help,
         [this](const Json::Value& params) -> Json::Value
         {

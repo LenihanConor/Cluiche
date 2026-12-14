@@ -125,7 +125,7 @@ TEST(HistoryViewCommands, RegisterRollsBackWhenTheRegistrarRejectsAName)
 	r.commands->Unregister(r.registrar);
 	FakeMirrorRegistrar taken;
 	Dia::DebugServer::SimHelpInfo help;
-	help.description = "taken";
+	help.meta.description = "taken";
 	ASSERT_TRUE(taken.RegisterCommand("cells.history.step", help, [](const Json::Value&) { return Json::Value(); }));
 	EXPECT_FALSE(r.commands->Register(taken));
 	EXPECT_FALSE(taken.Has("cells.history.view"));

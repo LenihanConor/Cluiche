@@ -16,7 +16,7 @@
 //   replay       {"register":{"name":"sim.echo","kind":"query","info":{...}},"replay":true}   (carries no seq)
 //
 // info (required on register and replay; a missing or invalid one makes the message Malformed):
-//   {"description":"..","category":"..","owner":"..","noArgs":false,
+//   {"description":"..","category":"..","owner":"..","noArgs":false,"effect":"observe|control|destructive",
 //    "params":[{"name":"..","type":"..","required":false,"description":"..","unit":"..","min":0,"max":1,"enum":"a|b"}]}
 // description is mandatory and non-empty.  category/owner/noArgs/params and a param's description/unit/min+max/enum
 // are omitted when empty or default; min and max appear together, only for a param with a range (both finite, min <= max, else
@@ -161,6 +161,8 @@ namespace Detail
         if (info.category[0] != '\0') out["category"] = info.category;
         if (info.owner[0] != '\0')    out["owner"]    = info.owner;
         if (info.noArgs)              out["noArgs"]   = true;
+        if (info.effect != Dia::API::CommandEffect::kUnspecified)
+            out["effect"] = Dia::API::CommandEffectToString(info.effect);
         if (info.paramCount > 0)
         {
             Json::Value params(Json::arrayValue);
@@ -230,6 +232,18 @@ namespace Detail
             noArgs = info["noArgs"].asBool();
         }
 
+        // effect: absent -> unspecified; otherwise one of the CommandEffectToString names.
+        Dia::API::CommandEffect effect = Dia::API::CommandEffect::kUnspecified;
+        if (info.isMember("effect"))
+        {
+            if (!info["effect"].isString()) return false;
+            const std::string name = info["effect"].asString();
+            if (name == "observe")          effect = Dia::API::CommandEffect::kObserve;
+            else if (name == "control")     effect = Dia::API::CommandEffect::kControl;
+            else if (name == "destructive") effect = Dia::API::CommandEffect::kDestructive;
+            else if (name != "unspecified") return false;
+        }
+
         uint32_t count = 0;
         if (info.isMember("params"))
         {
@@ -278,6 +292,7 @@ namespace Detail
         {
             o->paramCount = count;
             o->noArgs     = noArgs;
+            o->effect     = effect;
         }
         return true;
     }

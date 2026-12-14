@@ -57,11 +57,12 @@ WeatherTestbedModule::WeatherTestbedModule(const Dia::Core::StringCRC& instanceI
         Debug::SimCommandEntry cap;
         cap.name = "cow.weathertestbed.capture";
         cap.kind = Debug::EntryKind::kCommand;
-        cap.help.description = "Queue a frame capture of the next presented frame under {tag} (PNG written to captures/run/<tag>.png)";
-        cap.help.category = WeatherTestbedCommandList::kCategory;
-        cap.help.owner = WeatherTestbedCommandList::kOwner;
-        cap.help.params = kCaptureParams;
-        cap.help.paramCount = 1;
+        cap.help.meta.description = "Queue a frame capture of the next presented frame under {tag} (PNG written to captures/run/<tag>.png)";
+        cap.help.meta.category = WeatherTestbedCommandList::kCategory;
+        cap.help.meta.owner = WeatherTestbedCommandList::kOwner;
+        cap.help.meta.params = kCaptureParams;
+        cap.help.meta.paramCount = 1;
+        cap.help.meta.effect = Dia::API::CommandEffect::kControl;
         cap.handler = [](const Json::Value& args) -> Json::Value
         {
             Json::Value r(Json::objectValue);

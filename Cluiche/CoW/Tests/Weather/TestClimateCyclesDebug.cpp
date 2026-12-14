@@ -639,8 +639,8 @@ namespace
         {
             Entry e;
             e.name = name.AsChar();
-            e.description = help.description != nullptr ? help.description : "";
-            for (unsigned i = 0; i < help.paramCount; ++i) { e.params.push_back(help.params[i].name); }
+            e.description = help.meta.description != nullptr ? help.meta.description : "";
+            for (unsigned i = 0; i < help.meta.paramCount; ++i) { e.params.push_back(help.meta.params[i].name); }
             e.handler = handler;
             live.push_back(e);
             return true;

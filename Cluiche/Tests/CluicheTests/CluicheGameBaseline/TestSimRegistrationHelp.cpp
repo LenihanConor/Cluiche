@@ -51,6 +51,7 @@ namespace
         EXPECT_STREQ(a.category, b.category);
         EXPECT_STREQ(a.owner, b.owner);
         EXPECT_EQ(a.noArgs, b.noArgs);
+        EXPECT_EQ(a.effect, b.effect);
         ASSERT_EQ(a.paramCount, b.paramCount);
         for (uint32_t i = 0; i < a.paramCount; ++i)
         {
@@ -136,7 +137,7 @@ TEST(SimRegistrationHelp, TypicalInfoRoundTripsEveryParamFieldForRegisterAndRepl
 TEST(SimRegistrationHelp, NoArgsFlagRoundTrips)
 {
     SimHelpInfo info{ "no args" };
-    info.noArgs = true;
+    info.meta.noArgs = true;
     auto stored = Stored(info);
     auto reply = MakeReply();
     ASSERT_TRUE(BuildSimRegistrationReply(SimRegistrationOp::Register, "n.a", SimKind::Command, 1, stored.get(), *reply));
@@ -259,6 +260,30 @@ TEST(SimRegistrationHelp, BadDescriptionIsMalformed)
     EXPECT_EQ(ParseJson(RegJson(Info("\"description\":null"))).op, SimRegistrationOp::Malformed);
     EXPECT_EQ(ParseJson(RegJson(Info("\"description\":" + Q(over)))).op, SimRegistrationOp::Malformed);
     EXPECT_EQ(ParseJson(RegJson(Info("\"description\":" + Q(atMax)))).op, SimRegistrationOp::Register);
+}
+
+TEST(SimRegistrationHelp, EffectTagRoundTripsAndIsOmittedWhenUnspecified)
+{
+    const Dia::API::CommandEffect tags[] = { Dia::API::CommandEffect::kObserve, Dia::API::CommandEffect::kControl, Dia::API::CommandEffect::kDestructive };
+    for (const Dia::API::CommandEffect tag : tags)
+    {
+        SimHelpInfo info{ "tagged" };
+        info.meta.effect = tag;
+        auto stored = Stored(info);
+        auto reply = MakeReply();
+        ASSERT_TRUE(BuildSimRegistrationReply(SimRegistrationOp::Register, "t.a", SimKind::Command, 1, stored.get(), *reply));
+        SimHelpStored out;
+        std::memset(&out, 0, sizeof(out));
+        ASSERT_EQ(ParseSimRegistrationReply(*reply, &out).op, SimRegistrationOp::Register);
+        EXPECT_EQ(out.effect, tag);
+    }
+
+    auto plain = Stored(SimHelpInfo{ "untagged" });
+    auto reply = MakeReply();
+    ASSERT_TRUE(BuildSimRegistrationReply(SimRegistrationOp::Register, "t.b", SimKind::Command, 1, plain.get(), *reply));
+    EXPECT_EQ(std::string(reply->json).find("effect"), std::string::npos);
+    EXPECT_EQ(ParseJson(RegJson(Info("\"description\":\"d\",\"effect\":\"bogus\""))).op, SimRegistrationOp::Malformed);
+    EXPECT_EQ(ParseJson(RegJson(Info("\"description\":\"d\",\"effect\":3"))).op, SimRegistrationOp::Malformed);
 }
 
 TEST(SimRegistrationHelp, WrongTypedOptionalFieldsAreMalformed)

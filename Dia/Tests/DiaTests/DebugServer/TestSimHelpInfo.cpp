@@ -22,7 +22,7 @@ namespace
 	SimHelpInfo Info(const char* description)
 	{
 		SimHelpInfo h;
-		h.description = description;
+		h.meta.description = description;
 		return h;
 	}
 
@@ -115,7 +115,7 @@ TEST(SimHelpInfo, StoredHelpSurvivesMutatingAndFreeingCallerStrings)
 	p.name = pname; p.type = ptype; p.required = true; p.description = pdesc; p.unit = punit;
 	p.hasRange = true; p.min = -1.5f; p.max = 2.5f; p.enumValues = penum;
 	SimHelpInfo h;
-	h.description = description; h.category = category; h.owner = owner; h.params = &p; h.paramCount = 1; h.noArgs = false;
+	h.meta.description = description; h.meta.category = category; h.meta.owner = owner; h.meta.params = &p; h.meta.paramCount = 1; h.meta.noArgs = false;
 
 	ASSERT_TRUE(host.RegisterQuery(StringCRC("copy.q"), h, Ok));
 
@@ -148,7 +148,7 @@ TEST(SimHelpInfo, NullOptionalFieldsAreStoredAsEmptyAndNoArgsIsKept)
 {
 	SimQueryHost host;
 	SimHelpInfo h = Info("d");
-	h.noArgs = true;
+	h.meta.noArgs = true;
 	ASSERT_TRUE(host.RegisterCommand(StringCRC("n.c"), h, Ok));
 	const SimHelpStored* st = host.GetHelp(StringCRC("n.c"));
 	ASSERT_NE(st, nullptr);
@@ -173,7 +173,7 @@ TEST(SimHelpInfo, ParamWithNullOptionalStringsIsStoredAsEmpty)
 	Dia::API::ValueParam p;
 	p.name = "x";   // everything else null / default
 	SimHelpInfo h = Info("d");
-	h.params = &p; h.paramCount = 1;
+	h.meta.params = &p; h.meta.paramCount = 1;
 	ASSERT_TRUE(host.RegisterQuery(StringCRC("p.q"), h, Ok));
 	const SimParamStored& s = host.GetHelp(StringCRC("p.q"))->params[0];
 	EXPECT_STREQ(s.name, "x");
@@ -222,11 +222,11 @@ TEST(SimHelpInfo, CategoryAndOwnerLimitsAre64Bytes)
 	SimQueryHost host;
 	SimHelpInfo h = Info("d");
 	const std::string ok = Len(64), bad = Len(65);
-	h.category = ok.c_str(); h.owner = ok.c_str();
+	h.meta.category = ok.c_str(); h.meta.owner = ok.c_str();
 	EXPECT_TRUE(host.RegisterQuery(StringCRC("c.ok"), h, Ok));
-	h.category = bad.c_str(); h.owner = ok.c_str();
+	h.meta.category = bad.c_str(); h.meta.owner = ok.c_str();
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("c.bad"), h, Ok));
-	h.category = ok.c_str(); h.owner = bad.c_str();
+	h.meta.category = ok.c_str(); h.meta.owner = bad.c_str();
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("o.bad"), h, Ok));
 }
 
@@ -235,11 +235,11 @@ TEST(SimHelpInfo, ParamCountLimitIs16)
 	SimQueryHost host;
 	std::vector<Dia::API::ValueParam> params(17, Param("p"));
 	SimHelpInfo h = Info("d");
-	h.params = params.data();
-	h.paramCount = 16;
+	h.meta.params = params.data();
+	h.meta.paramCount = 16;
 	EXPECT_TRUE(host.RegisterQuery(StringCRC("n16"), h, Ok));
 	EXPECT_EQ(host.GetHelp(StringCRC("n16"))->paramCount, 16u);
-	h.paramCount = 17;
+	h.meta.paramCount = 17;
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("n17"), h, Ok));
 	EXPECT_FALSE(host.Has(StringCRC("n17")));
 }
@@ -248,7 +248,7 @@ TEST(SimHelpInfo, ParamCountWithNullParamsIsRejected)
 {
 	SimQueryHost host;
 	SimHelpInfo h = Info("d");
-	h.paramCount = 1;
+	h.meta.paramCount = 1;
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("np"), h, Ok));
 }
 
@@ -257,7 +257,7 @@ TEST(SimHelpInfo, ParamWithMissingOrEmptyNameIsRejected)
 	SimQueryHost host;
 	Dia::API::ValueParam p;   // name null
 	SimHelpInfo h = Info("d");
-	h.params = &p; h.paramCount = 1;
+	h.meta.params = &p; h.meta.paramCount = 1;
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("pn1"), h, Ok));
 	p.name = "";
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("pn2"), h, Ok));
@@ -288,7 +288,7 @@ TEST(SimHelpInfo, EachParamStringLimitIsEnforcedAtTheBoundary)
 			Dia::API::ValueParam p = Param("p");
 			c.set(p, atLimit.c_str());
 			SimHelpInfo h = Info("d");
-			h.params = &p; h.paramCount = 1;
+			h.meta.params = &p; h.meta.paramCount = 1;
 			EXPECT_TRUE(host.RegisterQuery(StringCRC("ok"), h, Ok));
 		}
 		{
@@ -296,7 +296,7 @@ TEST(SimHelpInfo, EachParamStringLimitIsEnforcedAtTheBoundary)
 			Dia::API::ValueParam p = Param("p");
 			c.set(p, over.c_str());
 			SimHelpInfo h = Info("d");
-			h.params = &p; h.paramCount = 1;
+			h.meta.params = &p; h.meta.paramCount = 1;
 			EXPECT_FALSE(host.RegisterQuery(StringCRC("bad"), h, Ok));
 			EXPECT_FALSE(host.Has(StringCRC("bad")));
 		}
@@ -327,8 +327,8 @@ TEST(SimHelpInfo, MaximalValidInfoIsStoredUnchanged)
 		p.required = (i % 2) == 0; p.hasRange = (i % 3) == 0; p.min = static_cast<float>(i); p.max = static_cast<float>(i) + 0.5f;
 	}
 	SimHelpInfo h;
-	h.description = description.c_str(); h.category = category.c_str(); h.owner = owner.c_str();
-	h.params = params.data(); h.paramCount = kSimHelpMaxParams; h.noArgs = true;
+	h.meta.description = description.c_str(); h.meta.category = category.c_str(); h.meta.owner = owner.c_str();
+	h.meta.params = params.data(); h.meta.paramCount = kSimHelpMaxParams; h.meta.noArgs = true;
 
 	SimQueryHost host;
 	ASSERT_TRUE(host.RegisterCommand(StringCRC("max"), h, Ok));
@@ -382,8 +382,8 @@ namespace
 		p.min = mn;
 		p.max = mx;
 		SimHelpInfo h = Info("d");
-		h.params = &p;
-		h.paramCount = 1;
+		h.meta.params = &p;
+		h.meta.paramCount = 1;
 		SimHelpStored out;
 		return CopyHelp(h, out);
 	}
@@ -398,7 +398,7 @@ TEST(SimHelpInfo, ParamRangeWithMinAboveMaxIsRejected)
 	Dia::API::ValueParam p = Param("r");
 	p.hasRange = true; p.min = 2.0f; p.max = 1.0f;
 	SimHelpInfo h = Info("d");
-	h.params = &p; h.paramCount = 1;
+	h.meta.params = &p; h.meta.paramCount = 1;
 	EXPECT_FALSE(host.RegisterQuery(StringCRC("range.bad"), h, Ok));
 	EXPECT_FALSE(host.Has(StringCRC("range.bad")));
 }
@@ -432,7 +432,7 @@ TEST(SimHelpInfo, DuplicateParamNamesAreAcceptedAndKeptInOrder)
 	params[0].description = "first";
 	params[1].description = "second";
 	SimHelpInfo h = Info("d");
-	h.params = params; h.paramCount = 2;
+	h.meta.params = params; h.meta.paramCount = 2;
 	SimQueryHost host;
 	ASSERT_TRUE(host.RegisterQuery(StringCRC("dup.params"), h, Ok));
 	const SimHelpStored* stored = host.GetHelp(StringCRC("dup.params"));
@@ -448,9 +448,9 @@ TEST(SimHelpInfo, NullAndEmptyOptionalStringsStoreIdentically)
 	Dia::API::ValueParam pEmpty = Param("p");
 	pEmpty.description = ""; pEmpty.unit = ""; pEmpty.enumValues = "";
 	SimHelpInfo a = Info("d"), b = Info("d");
-	a.params = &pNull;  a.paramCount = 1;
-	b.params = &pEmpty; b.paramCount = 1;
-	b.category = ""; b.owner = "";
+	a.meta.params = &pNull;  a.meta.paramCount = 1;
+	b.meta.params = &pEmpty; b.meta.paramCount = 1;
+	b.meta.category = ""; b.meta.owner = "";
 	SimHelpStored sa, sb;
 	ASSERT_EQ(CopyHelp(a, sa), SimHelpResult::Ok);
 	ASSERT_EQ(CopyHelp(b, sb), SimHelpResult::Ok);
@@ -462,7 +462,7 @@ TEST(SimHelpInfo, ParamTypeMayBeNullOrEmpty)
 	Dia::API::ValueParam p;
 	p.name = "untyped";
 	SimHelpInfo h = Info("d");
-	h.params = &p; h.paramCount = 1;
+	h.meta.params = &p; h.meta.paramCount = 1;
 	SimHelpStored out;
 	EXPECT_EQ(CopyHelp(h, out), SimHelpResult::Ok);
 	EXPECT_STREQ(out.params[0].type, "");
@@ -481,11 +481,11 @@ TEST(SimHelpInfo, EveryRejectionLogsAnErrorNamingTheName)
 	cases.push_back({ "err.nulldesc", SimHelpInfo{} });
 	cases.push_back({ "err.emptydesc", Info("") });
 	cases.push_back({ "err.longdesc", Info(longDesc.c_str()) });
-	{ SimHelpInfo h = Info("d"); h.category = longName.c_str(); cases.push_back({ "err.longcat", h }); }
-	{ SimHelpInfo h = Info("d"); h.owner = longName.c_str(); cases.push_back({ "err.longowner", h }); }
-	{ SimHelpInfo h = Info("d"); h.params = params.data(); h.paramCount = 17; cases.push_back({ "err.manyparams", h }); }
-	{ SimHelpInfo h = Info("d"); h.paramCount = 1; cases.push_back({ "err.nullparams", h }); }
-	{ bad = Param("p"); bad.type = longType.c_str(); SimHelpInfo h = Info("d"); h.params = &bad; h.paramCount = 1; cases.push_back({ "err.longtype", h }); }
+	{ SimHelpInfo h = Info("d"); h.meta.category = longName.c_str(); cases.push_back({ "err.longcat", h }); }
+	{ SimHelpInfo h = Info("d"); h.meta.owner = longName.c_str(); cases.push_back({ "err.longowner", h }); }
+	{ SimHelpInfo h = Info("d"); h.meta.params = params.data(); h.meta.paramCount = 17; cases.push_back({ "err.manyparams", h }); }
+	{ SimHelpInfo h = Info("d"); h.meta.paramCount = 1; cases.push_back({ "err.nullparams", h }); }
+	{ bad = Param("p"); bad.type = longType.c_str(); SimHelpInfo h = Info("d"); h.meta.params = &bad; h.meta.paramCount = 1; cases.push_back({ "err.longtype", h }); }
 
 	LogCapture log("DebugServer");
 	SimQueryHost host;
@@ -508,8 +508,43 @@ TEST(SimHelpInfo, EveryRejectionLogsAnErrorNamingTheName)
 	for (int i = 0; i < 5; ++i)
 	{
 		SimHelpInfo h = Info("d");
-		h.params = &pp[i]; h.paramCount = 1;
+		h.meta.params = &pp[i]; h.meta.paramCount = 1;
 		EXPECT_FALSE(host.RegisterQuery(StringCRC(pn[i]), h, Ok)) << pn[i];
 		EXPECT_GE(log.Errors(pn[i]), 1u) << pn[i];
 	}
+}
+
+// Command Effect Tags, Task 4: the effect tag travels with the help.
+TEST(SimHelpEffect, CopyHelpCarriesTheEffect)
+{
+	SimHelpInfo h = Info("tagged");
+	h.meta.effect = Dia::API::CommandEffect::kDestructive;
+	SimHelpStored out;
+	ASSERT_EQ(SimHelpResult::Ok, CopyHelp(h, out));
+	EXPECT_EQ(Dia::API::CommandEffect::kDestructive, out.effect);
+
+	SimHelpStored untagged;
+	ASSERT_EQ(SimHelpResult::Ok, CopyHelp(Info("untagged"), untagged));
+	EXPECT_EQ(Dia::API::CommandEffect::kUnspecified, untagged.effect);
+}
+
+TEST(SimHelpEffect, SimQueryHostForcesObserveForQueriesAndKeepsCommandTag)
+{
+	SimQueryHost host;
+	SimHelpInfo q = Info("a query");   // registrant leaves kUnspecified
+	SimHelpInfo qLying = Info("a query that claims destructive");
+	qLying.meta.effect = Dia::API::CommandEffect::kDestructive;
+	SimHelpInfo c = Info("a command");
+	c.meta.effect = Dia::API::CommandEffect::kControl;
+	SimHelpInfo cUntagged = Info("an untagged command");
+
+	ASSERT_TRUE(host.RegisterQuery(StringCRC("eff.q"), q, Ok));
+	ASSERT_TRUE(host.RegisterQuery(StringCRC("eff.q2"), qLying, Ok));
+	ASSERT_TRUE(host.RegisterCommand(StringCRC("eff.c"), c, Ok));
+	ASSERT_TRUE(host.RegisterCommand(StringCRC("eff.c2"), cUntagged, Ok));
+
+	EXPECT_EQ(Dia::API::CommandEffect::kObserve, host.GetHelp(StringCRC("eff.q"))->effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kObserve, host.GetHelp(StringCRC("eff.q2"))->effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kControl, host.GetHelp(StringCRC("eff.c"))->effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kUnspecified, host.GetHelp(StringCRC("eff.c2"))->effect);
 }

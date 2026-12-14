@@ -45,11 +45,11 @@ namespace
 			{ "mode", "enum", false, "how", nullptr, false, 0.0f, 0.0f, "a|b" },
 		};
 		SimHelpInfo info;
-		info.description = description;
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		info.params = params;
-		info.paramCount = 2;
+		info.meta.description = description;
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		info.meta.params = params;
+		info.meta.paramCount = 2;
 		SimHelpStored out;
 		CopyHelp(info, out);
 		return out;
@@ -238,11 +238,11 @@ namespace
 		for (int i = 0; i < 16; ++i)
 			params[i] = { names[i].c_str(), "float", i % 2 == 0, "a parameter with a reasonably long description text", "m", true, -1.0f, 1.0f, nullptr };
 		SimHelpInfo info;
-		info.description = description.c_str();
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		info.params = params.data();
-		info.paramCount = 16;
+		info.meta.description = description.c_str();
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		info.meta.params = params.data();
+		info.meta.paramCount = 16;
 		SimHelpStored out;
 		EXPECT_EQ(CopyHelp(info, out), Dia::DebugServer::SimHelpResult::Ok);
 		return out;
@@ -276,9 +276,9 @@ TEST_F(SimHostedCommandListTest, TrickyTextSurvivesTheJsonDocumentRoundTrip)
 	const std::string tricky = "say \"hi\" \\ back\\slash\nnew\tline caf\xC3\xA9 \xF0\x9F\x98\x80 <b>&</b> \x01";
 	auto s = NewServer();
 	SimHelpInfo info;
-	info.description = tricky.c_str();
-	info.category = "q\"c";
-	info.owner = "o\\o";
+	info.meta.description = tricky.c_str();
+	info.meta.category = "q\"c";
+	info.meta.owner = "o\\o";
 	SimHelpStored stored;
 	ASSERT_EQ(CopyHelp(info, stored), Dia::DebugServer::SimHelpResult::Ok);
 	ASSERT_TRUE(s->RegisterSimHosted(StringCRC("cmdlist.tricky"), SimKind::Command, stored));
@@ -338,8 +338,8 @@ TEST_F(SimHostedCommandListTest, NameAlsoRegisteredAsAJsonCommandIsReportedOnceW
 
 TEST_F(SimHostedCommandListTest, EmptyOptionalFieldsListAsEmptyStringsForNullAndEmptyAlike)
 {
-	SimHelpInfo a; a.description = "d";
-	SimHelpInfo b; b.description = "d"; b.category = ""; b.owner = "";
+	SimHelpInfo a; a.meta.description = "d";
+	SimHelpInfo b; b.meta.description = "d"; b.meta.category = ""; b.meta.owner = "";
 	SimHelpStored sa, sb;
 	ASSERT_EQ(CopyHelp(a, sa), Dia::DebugServer::SimHelpResult::Ok);
 	ASSERT_EQ(CopyHelp(b, sb), Dia::DebugServer::SimHelpResult::Ok);

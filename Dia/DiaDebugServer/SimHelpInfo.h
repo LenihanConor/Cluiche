@@ -1,6 +1,7 @@
 #ifndef DIA_DEBUG_SERVER_SIM_HELP_INFO_H
 #define DIA_DEBUG_SERVER_SIM_HELP_INFO_H
 
+#include <DiaAPI/CommandRegistry/CommandMeta.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
 
 #include <cmath>
@@ -15,12 +16,9 @@ namespace Dia
 		// the caller's storage need not outlive the call.
 		struct SimHelpInfo
 		{
-			const char*                 description = nullptr;   // required, non-empty
-			const char*                 category    = nullptr;   // optional, e.g. "cells"
-			const char*                 owner       = nullptr;   // optional, e.g. "DiaCellLayers"
-			const Dia::API::ValueParam* params      = nullptr;   // optional; same struct DiaAPI commands use
-			unsigned int                paramCount  = 0;
-			bool                        noArgs      = false;
+			// description required/non-empty; category, owner, params optional; same shape DiaAPI commands use.
+			// meta.effect is tagged by command registrants; queries are always stored as kObserve.
+			Dia::API::CommandMeta meta;
 		};
 
 		// Fixed limits (maximum string length in bytes, excluding the NUL).
@@ -58,6 +56,7 @@ namespace Dia
 			SimParamStored params[kSimHelpMaxParams];
 			uint32_t       paramCount;
 			bool           noArgs;
+			Dia::API::CommandEffect effect;   // copied from meta.effect; queries are forced to kObserve where stored
 		};
 
 		static_assert(std::is_trivially_copyable_v<SimHelpStored>, "SimHelpStored must be trivially copyable");

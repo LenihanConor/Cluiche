@@ -26,9 +26,9 @@ public:
     static Dia::DebugServer::SimHelpInfo HelpInfo()
     {
         Dia::DebugServer::SimHelpInfo help;
-        help.description = "Test fixture: echoes its arguments back with the thread it ran on ({echo, thread:\"sim\"}).";
-        help.category    = "test";
-        help.owner       = "CluicheTest";
+        help.meta.description = "Test fixture: echoes its arguments back with the thread it ran on ({echo, thread:\"sim\"}).";
+        help.meta.category    = "test";
+        help.meta.owner       = "CluicheTest";
         return help;
     }
 

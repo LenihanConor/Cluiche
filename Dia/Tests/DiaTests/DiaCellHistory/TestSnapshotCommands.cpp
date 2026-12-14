@@ -145,7 +145,7 @@ TEST(SnapshotCommands, RegisterRollsBackWhenTheRegistrarRejectsAName)
 	{
 		FakeMirrorRegistrar reg;
 		Dia::DebugServer::SimHelpInfo help;
-		help.description = "taken";
+		help.meta.description = "taken";
 		ASSERT_TRUE(reg.RegisterCommand(taken, help, [](const Json::Value&) { return Json::Value(); }));
 		EXPECT_FALSE(f.cmds->Register(reg)) << taken;
 		EXPECT_EQ(reg.Count(), 1u) << taken;

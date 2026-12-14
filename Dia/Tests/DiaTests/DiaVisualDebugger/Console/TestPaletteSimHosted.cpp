@@ -38,11 +38,11 @@ namespace
 			{ "mode", "enum", false, "how", nullptr, false, 0.0f, 0.0f, "a|b" },
 		};
 		SimHelpInfo info;
-		info.description = description;
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		if (withParams) { info.params = params; info.paramCount = 2; }
-		else { info.noArgs = true; }
+		info.meta.description = description;
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		if (withParams) { info.meta.params = params; info.meta.paramCount = 2; }
+		else { info.meta.noArgs = true; }
 		SimHelpStored out;
 		CopyHelp(info, out);
 		return out;
@@ -249,11 +249,11 @@ namespace
 		for (int i = 0; i < 16; ++i)
 			params[i] = { names[i].c_str(), i % 4 == 3 ? "enum" : "float", i % 2 == 0, "a parameter with a reasonably long description text", "m", true, -1.0f, 1.0f, i % 4 == 3 ? "a|b|c" : nullptr };
 		SimHelpInfo info;
-		info.description = description.c_str();
-		info.category = "cells";
-		info.owner = "DiaCellLayers";
-		info.params = params.data();
-		info.paramCount = 16;
+		info.meta.description = description.c_str();
+		info.meta.category = "cells";
+		info.meta.owner = "DiaCellLayers";
+		info.meta.params = params.data();
+		info.meta.paramCount = 16;
 		SimHelpStored out;
 		EXPECT_EQ(CopyHelp(info, out), Dia::DebugServer::SimHelpResult::Ok);
 		return out;
@@ -330,8 +330,8 @@ TEST_F(PaletteSimHostedTest, NameAlsoRegisteredAsAJsonCommandIsListedOnceAsTheSi
 
 TEST_F(PaletteSimHostedTest, NullAndEmptyCategoryProduceTheSameItem)
 {
-	SimHelpInfo a; a.description = "d";
-	SimHelpInfo b; b.description = "d"; b.category = ""; b.owner = "";
+	SimHelpInfo a; a.meta.description = "d";
+	SimHelpInfo b; b.meta.description = "d"; b.meta.category = ""; b.meta.owner = "";
 	SimHelpStored sa, sb;
 	ASSERT_EQ(CopyHelp(a, sa), Dia::DebugServer::SimHelpResult::Ok);
 	ASSERT_EQ(CopyHelp(b, sb), Dia::DebugServer::SimHelpResult::Ok);

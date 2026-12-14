@@ -47,11 +47,11 @@ namespace Dia::CellHistory
 			{ "offset", "int", false, "First cell of the chunk (default 0)" },
 			{ "count", "int", false, "Cells in the chunk (default and maximum: the chunk limit, 4096)" } };
 
-		Dia::DebugServer::SimHelpInfo Help(const char* description, const char* category, const ValueParam* params, unsigned int count)
+		Dia::DebugServer::SimHelpInfo Help(const char* description, const char* category, const ValueParam* params, unsigned int count, Dia::API::CommandEffect effect)
 		{
 			Dia::DebugServer::SimHelpInfo h;
-			h.description = description; h.category = category; h.owner = "DiaCellHistory";
-			if (params != nullptr) { h.params = params; h.paramCount = count; } else { h.noArgs = true; }
+			h.meta.description = description; h.meta.category = category; h.meta.owner = "DiaCellHistory"; h.meta.effect = effect;
+			if (params != nullptr) { h.meta.params = params; h.meta.paramCount = count; } else { h.meta.noArgs = true; }
 			return h;
 		}
 
@@ -396,15 +396,15 @@ namespace Dia::CellHistory
 
 		struct Def { const char* name; Dia::DebugServer::SimHelpInfo help; Dia::CellLayers::MirrorQueryHandler handler; };
 		const Def defs[kNameCount] = {
-			{ kTakeName, Help("Take snapshot <name>: game state plus a copy of every recorded layer. Returns {ok, pending}; finishes at the next frame boundary (see cells.snapshot.list). overwrite=true replaces an existing one.", "cells.snapshot", kParamsTake, 2u),
+			{ kTakeName, Help("Take snapshot <name>: game state plus a copy of every recorded layer. Returns {ok, pending}; finishes at the next frame boundary (see cells.snapshot.list). overwrite=true replaces an existing one.", "cells.snapshot", kParamsTake, 2u, Dia::API::CommandEffect::kControl),
 				[this](const Json::Value& args) -> Json::Value { return Take(args); } },
-			{ kRestoreName, Help("Restore snapshot <name> at the next frame boundary. Same run: history after the snapshot sample is dropped; another run: history is reset. Returns {ok, pending}.", "cells.snapshot", kParamsName, 1u),
+			{ kRestoreName, Help("Restore snapshot <name> at the next frame boundary. Same run: history after the snapshot sample is dropped; another run: history is reset. Returns {ok, pending}.", "cells.snapshot", kParamsName, 1u, Dia::API::CommandEffect::kDestructive),
 				[this](const Json::Value& args) -> Json::Value { return Restore(args); } },
-			{ kListName, Help("List snapshots: {snapshots:[{name, sample, label, createdUnix, world, bytes, sameRun, status: pending|ready|failed, reason?}], truncated?}. Includes snapshots from earlier sessions.", "cells.snapshot", nullptr, 0u),
+			{ kListName, Help("List snapshots: {snapshots:[{name, sample, label, createdUnix, world, bytes, sameRun, status: pending|ready|failed, reason?}], truncated?}. Includes snapshots from earlier sessions.", "cells.snapshot", nullptr, 0u, Dia::API::CommandEffect::kObserve),
 				[this](const Json::Value&) -> Json::Value { return List(); } },
-			{ kDeleteName, Help("Delete snapshot <name>: removes the game's state and the cell file (whichever exist). Refused while a take or restore is in flight. Returns {ok}.", "cells.snapshot", kParamsName, 1u),
+			{ kDeleteName, Help("Delete snapshot <name>: removes the game's state and the cell file (whichever exist). Refused while a take or restore is in flight. Returns {ok}.", "cells.snapshot", kParamsName, 1u, Dia::API::CommandEffect::kDestructive),
 				[this](const Json::Value& args) -> Json::Value { return Delete(args); } },
-			{ kLayerName, Help("Read one layer of snapshot <name> as stored (float: uint16 codes over min..max; category: uint8 ids), base64, at most 4096 cells per call (offset, count, total). Returns {name, layer, kind, min, max, width, height, encoding, offset, count, total, data}.", "cells.history", kParamsLayer, 4u),
+			{ kLayerName, Help("Read one layer of snapshot <name> as stored (float: uint16 codes over min..max; category: uint8 ids), base64, at most 4096 cells per call (offset, count, total). Returns {name, layer, kind, min, max, width, height, encoding, offset, count, total, data}.", "cells.history", kParamsLayer, 4u, Dia::API::CommandEffect::kObserve),
 				[this](const Json::Value& args) -> Json::Value { return Layer(args); } } };
 
 		for (size_t i = 0; i < kNameCount; ++i)

@@ -7,6 +7,7 @@
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <Shared/WorldSimNames.h>
 #include <World/Hydrology/HydrologySidecarSource.h>
+#include <World/Hydrology/HydrologyTerrainBuilder.h>
 
 namespace CoW {
 
@@ -17,6 +18,40 @@ public:
     explicit WorldGenHold(WorldGenerationModule& worldGen) : mWorldGen(worldGen) {}
     void Hold() override { mWorldGen.HoldGeneration(); }
     void Release() override { mWorldGen.ReleaseGeneration(); }
+
+private:
+    WorldGenerationModule& mWorldGen;
+};
+
+// The production world source: reads WorldGenerationModule's current world and terrain cell fields on SimPU and copies them
+// into a HydrologyTerrain through BuildHydrologyTerrain. Nothing from the world is kept after the call.
+// A false return with an empty `err` means "no world for this revision" (a newer one exists, or generation is mid-rebuild:
+// its own event follows); a non-empty `err` is a rejection.
+class HydrologyModule::WorldGenSource : public Hydrology::IHydrologyWorldSource
+{
+public:
+    explicit WorldGenSource(WorldGenerationModule& worldGen) : mWorldGen(worldGen) {}
+
+    bool GetWorld(WorldStep::WorldView& view, Draoi::HexWorld::Hydrology::HydrologyTerrain& terrain,
+                  Dia::Core::Containers::String256& err) override
+    {
+        const Draoi::HexWorld::WorldStructure* world = mWorldGen.GetCurrentWorld();
+        if (world == nullptr) { err.Format("no current world"); return false; }
+        if (mWorldGen.GetWorldRevision() != view.revision || mWorldGen.AreCellFieldReadsForbidden()) { return false; }
+        if (!mWorldGen.AreBiomesLoaded()) { err.Format("the biome registry is not loaded"); return false; }
+        const Draoi::HexWorld::TerrainRules* rules =
+            mWorldGen.GetSession().RulesLoaded() ? &mWorldGen.GetSession().Rules() : nullptr;
+        if (!Hydrology::BuildHydrologyTerrain(*world, mWorldGen.GetCellFields(), mWorldGen.GetBiomeRegistry(), rules, terrain, err))
+        {
+            if (err.AsCStr()[0] == '\0') { err.Format("the hydrology terrain could not be built"); }
+            return false;
+        }
+        view.present = true;
+        view.width = terrain.width;
+        view.height = terrain.height;
+        view.seed = world->provenance.seed;
+        return true;
+    }
 
 private:
     WorldGenerationModule& mWorldGen;
@@ -181,7 +216,9 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
         bus = &busHost->GetBus();
         mWorldGen = worldGen;
         mHold = std::make_unique<WorldGenHold>(*worldGen);
-        mStage.SetGenerationHold(mHold.get());   // the world source (ingest) is Task 17's
+        mStage.SetGenerationHold(mHold.get());
+        mSource = std::make_unique<WorldGenSource>(*worldGen);
+        mStage.SetWorldSource(mSource.get());
     }
     if (worldStep == nullptr)
         return StartResult::kLoading;
@@ -295,6 +332,7 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     mStage.SetSidecarSource(nullptr);
     mStage.SetRegistry(nullptr);
     mWorldGen = nullptr;
+    mSource.reset();
     mHold.reset();
     if (mOwnedSource) { mSidecarSource = nullptr; mOwnedSource.reset(); }
     mRegistry = nullptr;

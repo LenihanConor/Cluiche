@@ -72,9 +72,9 @@ private:
         if (attempts == failOnNth) { return false; }
         CapturedEntry e;
         e.kind = kind;
-        e.description = help.description ? help.description : "";
-        e.category = help.category ? help.category : "";
-        e.owner = help.owner ? help.owner : "";
+        e.description = help.meta.description ? help.meta.description : "";
+        e.category = help.meta.category ? help.meta.category : "";
+        e.owner = help.meta.owner ? help.meta.owner : "";
         e.handler = handler;
         entries[name.AsChar()] = e;
         return true;

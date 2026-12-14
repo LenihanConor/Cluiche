@@ -109,26 +109,26 @@ TEST(HexWorldTestWorldsCommands, HelpHasDescriptionCategoryOwnerParamsAndFitsThe
     ASSERT_EQ(host.entries.size(), 2u);
     for (const RecordingHost::Entry& e : host.entries)
     {
-        ASSERT_NE(e.help.description, nullptr);
-        EXPECT_GT(std::strlen(e.help.description), 0u);
-        EXPECT_LE(std::strlen(e.help.description), Dia::DebugServer::kSimHelpMaxDescription) << e.name.AsChar();
-        EXPECT_STREQ(e.help.category, "cow.world");
-        EXPECT_STREQ(e.help.owner, "HexWorldAssetBundleModule");
+        ASSERT_NE(e.help.meta.description, nullptr);
+        EXPECT_GT(std::strlen(e.help.meta.description), 0u);
+        EXPECT_LE(std::strlen(e.help.meta.description), Dia::DebugServer::kSimHelpMaxDescription) << e.name.AsChar();
+        EXPECT_STREQ(e.help.meta.category, "cow.world");
+        EXPECT_STREQ(e.help.meta.owner, "HexWorldAssetBundleModule");
         EXPECT_LE(std::strlen(e.name.AsChar()), 192u);
     }
     const Dia::DebugServer::SimHelpInfo& bake = host.entries[1].help;
-    ASSERT_EQ(bake.paramCount, 2u);
-    EXPECT_STREQ(bake.params[0].name, "id");
-    EXPECT_TRUE(bake.params[0].required);
-    EXPECT_STREQ(bake.params[1].name, "overwrite");
-    EXPECT_FALSE(bake.params[1].required);
-    for (unsigned i = 0; i < bake.paramCount; ++i)
-        EXPECT_LE(std::strlen(bake.params[i].description), Dia::DebugServer::kSimHelpMaxParamDescription);
+    ASSERT_EQ(bake.meta.paramCount, 2u);
+    EXPECT_STREQ(bake.meta.params[0].name, "id");
+    EXPECT_TRUE(bake.meta.params[0].required);
+    EXPECT_STREQ(bake.meta.params[1].name, "overwrite");
+    EXPECT_FALSE(bake.meta.params[1].required);
+    for (unsigned i = 0; i < bake.meta.paramCount; ++i)
+        EXPECT_LE(std::strlen(bake.meta.params[i].description), Dia::DebugServer::kSimHelpMaxParamDescription);
     // The bake help documents the sequence that loads a recipe.
-    EXPECT_TRUE(Has(bake.description, "preset.load")) << bake.description;
-    EXPECT_TRUE(Has(bake.description, "set_size")) << bake.description;
-    EXPECT_TRUE(Has(bake.description, "regenerate")) << bake.description;
-    EXPECT_TRUE(host.entries[0].help.noArgs);
+    EXPECT_TRUE(Has(bake.meta.description, "preset.load")) << bake.meta.description;
+    EXPECT_TRUE(Has(bake.meta.description, "set_size")) << bake.meta.description;
+    EXPECT_TRUE(Has(bake.meta.description, "regenerate")) << bake.meta.description;
+    EXPECT_TRUE(host.entries[0].help.meta.noArgs);
 }
 
 TEST(HexWorldTestWorldsCommands, ListShowsEveryRecipeWithPrechecksBakedFlagHashAndLoadSequence)

@@ -1323,17 +1323,17 @@ bool WorldStepModule::RegisterNames()
         { "mode",   "string", false, "With action set_mode: sync or deferred" } };
 
     SimHelpInfo statusHelp;
-    statusHelp.description = "World step status: mode, k, stages in order with readiness, retired and missing stages, day keys, pending week and in-flight state";
-    statusHelp.category = "worldstep";
-    statusHelp.owner = "WorldStepModule";
-    statusHelp.noArgs = true;
+    statusHelp.meta.description = "World step status: mode, k, stages in order with readiness, retired and missing stages, day keys, pending week and in-flight state";
+    statusHelp.meta.category = "worldstep";
+    statusHelp.meta.owner = "WorldStepModule";
+    statusHelp.meta.noArgs = true;
 
     SimHelpInfo stepHelp;
-    stepHelp.description = "Force one world step now regardless of the week gate (refused while a step is in flight, a week is pending or stages are not ready), or switch Sync/Deferred mode";
-    stepHelp.category = "worldstep";
-    stepHelp.owner = "WorldStepModule";
-    stepHelp.params = kStepParams;
-    stepHelp.paramCount = 2;
+    stepHelp.meta.description = "Force one world step now regardless of the week gate (refused while a step is in flight, a week is pending or stages are not ready), or switch Sync/Deferred mode";
+    stepHelp.meta.category = "worldstep";
+    stepHelp.meta.owner = "WorldStepModule";
+    stepHelp.meta.params = kStepParams;
+    stepHelp.meta.paramCount = 2;
 
     const bool statusOk = mQueryHost->RegisterQuery(kStatusQueryName, statusHelp,
         [this](const Json::Value&) { return BuildStatusPayload(); });
@@ -1342,6 +1342,7 @@ bool WorldStepModule::RegisterNames()
         DIA_LOG_ERROR(kLog, "WorldStepModule: registration of %s was rejected by the sim query host", kStatusQueryName);
         return false;
     }
+    stepHelp.meta.effect = Dia::API::CommandEffect::kControl;
     const bool stepOk = mQueryHost->RegisterCommand(kStepCommandName, stepHelp,
         [this](const Json::Value& args) { return RunStepCommand(args); });
     if (!stepOk)

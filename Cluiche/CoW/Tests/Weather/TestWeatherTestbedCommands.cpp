@@ -77,8 +77,8 @@ namespace
         Debug::SimCommandEntry e;
         e.name = name;
         e.kind = Debug::EntryKind::kQuery;
-        e.help.description = "extra entry from a later feature";
-        e.help.category = "weathertestbed";
+        e.help.meta.description = "extra entry from a later feature";
+        e.help.meta.category = "weathertestbed";
         e.handler = [](const Json::Value&) { return Json::Value(Json::objectValue); };
         return e;
     }
@@ -105,8 +105,8 @@ TEST(WeatherTestbedCommands, EveryEntryCarriesHelpAndCategory)
     {
         bool Take(const Dia::DebugServer::SimHelpInfo& h)
         {
-            ok = ok && h.description != nullptr && h.description[0] != 0 && h.category != nullptr
-                 && std::string(h.category) == "weathertestbed";
+            ok = ok && h.meta.description != nullptr && h.meta.description[0] != 0 && h.meta.category != nullptr
+                 && std::string(h.meta.category) == "weathertestbed";
             ++n;
             return true;
         }

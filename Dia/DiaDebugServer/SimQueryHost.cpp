@@ -71,6 +71,9 @@ namespace Dia
 				return false;
 			}
 
+			if (kind == SimKind::Query)
+				stored->effect = Dia::API::CommandEffect::kObserve;   // queries observe by definition
+
 			Entry entry;
 			entry.name = name;
 			entry.kind = kind;
