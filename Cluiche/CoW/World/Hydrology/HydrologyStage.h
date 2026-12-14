@@ -1,14 +1,16 @@
 // The hydrology world-step stage: WorldStepStageBase instantiated over the Draoi hydrology simulation (Task 11 skeleton).
-// Mirrors WeatherStage. Parameters (Task 13), ingest (Task 17), spin-up (Tasks 18-19), the module (Task 16) come later.
+// Mirrors WeatherStage. Parameters (Task 13) are here; ingest (Task 17), spin-up (Tasks 18-19), the module (Task 16) come later.
 // Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/hydrology-module.md
 #pragma once
 
+#include <DiaCore/Json/external/json/json.h>
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 #include <World/Hydrology/HydrologyCause.h>
 #include <World/Hydrology/HydrologyEntry.h>
 #include <World/Hydrology/HydrologyInputResolver.h>
+#include <World/Hydrology/HydrologyParameterStore.h>
 #include <World/Hydrology/HydrologyStepLatch.h>
 #include <World/Hydrology/SinkTable.h>
 #include <World/WorldStep/WorldStepStageBase.h>
@@ -16,6 +18,8 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <vector>
 
 namespace CoW {
 namespace Hydrology {
@@ -57,14 +61,34 @@ public:
 
     bool HasWaterInput() const { return weatherView != nullptr || fixedInput != nullptr; }
 
-    // The step's parameters. SEAM: Task 13 replaces this value with a ParamBinding<HydrologyParameters> snapshot.
-    void SnapshotParameters(Draoi::HexWorld::Hydrology::HydrologyParameters& out) const { out = params; }
+    // The step's parameters: a ParamBinding snapshot of the loaded sidecar. TEST HOOK: when no sidecar was loaded (the stage
+    // suites that hand the stage a parameter struct through SetParametersForTest) a copy of `params`. A production stage that
+    // failed its load never steps, so the fallback is never reached there.
+    void SnapshotParameters(Draoi::HexWorld::Hydrology::HydrologyParameters& out) const
+    {
+        if (store.IsLoaded()) { store.Snapshot(out); } else { out = params; }
+    }
 
     // SimPU: the spin-up input for a revision becomes current (an older one is dropped).
     void Publish(uint32_t revision, std::shared_ptr<const HydrologySpinUpInput> input);
     void Invalidate();
 
-    Draoi::HexWorld::Hydrology::HydrologyParameters params;
+    HydrologyParameterStore store;
+    Draoi::HexWorld::Hydrology::HydrologyParameters params;                // test hook value, see SnapshotParameters
+    Draoi::HexWorld::Hydrology::HydrologyParameters lastLatchedParams;     // what the latest Capture latched (SimPU; tests, debug)
+    // Biome edits applied at Capture and dropped only when the step commits, so a retried Capture re-applies them
+    // and a discarded step does not lose them. Cleared with the world (a new world's cells are not the old ones).
+    Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Hydrology::BiomeEdit> pendingEdits;
+    // Called after a drained entry changed the parameter values: (reloadOrPack). The stage refreshes the params hash and,
+    // for a reload or pack, tells the base the saved-hash warning no longer applies.
+    std::function<void(bool)> paramsChanged;
+    // Side store for pack payloads (HydrologyEntry::slot): a ring larger than the queue, so a slot still referenced by a
+    // queued entry is never recycled (the base drops entries without telling the hooks, so release-on-drain would leak).
+    static constexpr uint32_t kSlotCount = 256;
+    uint32_t AcquireSlot() { const uint32_t s = mNextSlot; mNextSlot = (mNextSlot + 1) % kSlotCount; return s; }
+    void RollbackSlot() { mNextSlot = (mNextSlot + kSlotCount - 1) % kSlotCount; }   // the last Acquire was never queued
+    Json::Value& Slot(uint32_t slot) { return mSlots[slot % kSlotCount]; }
+    void OnStopExtra() override;
     const Draoi::HexWorld::BiomeRegistry* registry = nullptr;
     const IWeatherWorkingView* weatherView = nullptr;                          // borrowed
     const Draoi::HexWorld::Hydrology::FixedWaterInput* fixedInput = nullptr;   // borrowed
@@ -83,6 +107,8 @@ private:
     std::shared_ptr<const HydrologySpinUpInput> mInput;
     bool mDegradedByHooks = false;      // a Degraded cause set here and not yet cleared
     bool mViewOverDriverLogged = false;
+    uint32_t mNextSlot = 0;
+    Json::Value mSlots[kSlotCount];
 };
 
 namespace Detail {
@@ -107,8 +133,26 @@ public:
     void SetLaunchMode(LaunchMode mode) { mMode = mode; }
     void SetWorldSource(IHydrologyWorldSource* source) { mSource = source; }
     void SetRegistry(const Draoi::HexWorld::BiomeRegistry* registry) { hooks.registry = registry; }
-    // SEAM (Task 13 replaces it with the ParamBinding snapshot): the parameters every step latches.
+    // TEST HOOK: the parameters every step latches while no sidecar is loaded (SnapshotParameters). Ignored once LoadParameters
+    // succeeded: the sidecar is then the only source.
     void SetParametersForTest(const Draoi::HexWorld::Hydrology::HydrologyParameters& params) { hooks.params = params; }
+
+    // ---- parameters (Task 13). SimPU. Strict: no compiled defaults, no fallback ----
+    // The sidecar source (borrowed, must outlive the stage's use: a queued reload reads it again) and the packs applied
+    // after every load and reload (copied).
+    void SetSidecarSource(IHydrologySidecarSource* source) { mSidecar = source; }
+    void SetActivePacks(const std::vector<Json::Value>& packs) { hooks.store.SetActivePacks(packs); }
+    // Loads the sidecar against the registry's biome ids (needs SetRegistry and SetSidecarSource first, before the first world
+    // is announced). Any fault (missing file, bad default, violated constraint, unknown format, binding mismatch) puts the
+    // stage in Failing (cause kParamLoadFailed, reason = the dotted key), logs one Error naming it, and the stage never
+    // becomes ready: no fallback.
+    bool LoadParameters(ParamError& err);
+    const HydrologyParameterStore& Parameters() const { return hooks.store; }
+    uint64_t ParametersHash() const { return hooks.store.Hash(); }
+    // The live parameter file (null until loaded; replaced by a Load, so re-fetch after one).
+    Dia::Attribute::ParameterFile* ParameterFile() { return hooks.store.File(); }
+    // What the latest Capture latched for its step.
+    const Draoi::HexWorld::Hydrology::HydrologyParameters& LastLatchedParameters() const { return hooks.lastLatchedParams; }
 
     // Water input. Borrowed pointers (null = none); a set view wins over a driver. Read only inside Capture on SimPU.
     void SetWeatherView(const IWeatherWorkingView* view) { hooks.weatherView = view; }
@@ -123,7 +167,18 @@ public:
     // HydrologyUpdated{week} on the bus from here.
     void SetPublishSeam(std::function<void(uint64_t)> fn) { hooks.publishHydrology = std::move(fn); }
 
-    // Queue API (SimPU; applied in arrival order at the next Capture). false = queue full (one Warning, Degraded kQueueFull).
+    // Queue API (SimPU; applied in arrival order at the next Capture, before the step latches).
+    // false = refused: invalid (err names the key; nothing queued) or the 128-entry queue is full (one Warning, Degraded).
+    // `dottedKey` is a scalar key (`freeze.rate`) or `hydro.biome.<column>.<BiomeId>` with the BiomeId's `Biome.` prefix
+    // (`hydro.biome.soil_capacity.Biome.Grassland`). Strict: an unknown key or an out-of-range value is refused here.
+    bool QueueParameterSet(const char* dottedKey, float value, ParamError& err);
+    bool QueueParameterPack(const Json::Value& pack, ParamError& err);   // lenient pack, atomic when drained
+    // Applies a pack to the live parameters now (SimPU, between Capture calls), lenient and atomic like the queued form, and
+    // hands the pack's warnings back. Takes effect at the next Capture (the step latches its parameters there) and at the
+    // next announced world's spin-up snapshot.
+    bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
+    bool QueueReload();   // re-reads the sidecar at the next Capture; a failure keeps the previous values (one Error)
+    // false = queue full (one Warning, Degraded kQueueFull).
     bool QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex biome);
 
     // A world revision was announced: copies terrain and parameters into a spin-up input and starts the spin-up. SimPU only.
@@ -144,7 +199,10 @@ private:
     // Failing kNoWaterInput (one Error) while no view and no driver is set; recovers once one is.
     void CheckWaterInput();
 
+    bool Push(const HydrologyEntry& entry, bool usedSlot);   // Enqueue; hands the pack slot back when refused
+
     IHydrologyWorldSource* mSource = nullptr;
+    IHydrologySidecarSource* mSidecar = nullptr;
     LaunchMode mMode = LaunchMode::kThread;
 };
 

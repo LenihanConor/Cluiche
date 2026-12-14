@@ -4,6 +4,9 @@
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <Shared/CoWCalendar.h>
 
+#include <cstdio>
+#include <cstring>
+
 namespace CoW {
 namespace Hydrology {
 
@@ -25,6 +28,13 @@ void HydrologyHooks::Invalidate()
     std::lock_guard<std::mutex> guard(mLock);
     mInputRevision = 0;
     mInput.reset();
+}
+
+void HydrologyHooks::OnStopExtra()
+{
+    pendingEdits.RemoveAll();
+    mNextSlot = 0;
+    for (Json::Value& slot : mSlots) { slot = Json::Value(); }
 }
 
 // Runs on the spin-up job thread: reads only the revision's immutable input.
@@ -61,6 +71,11 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
     const uint32_t day = static_cast<uint32_t>(key);
     latch.weekOfYear = static_cast<uint32_t>(WeekOf(day) % kWeeksPerYear);
     SnapshotParameters(latch.simLatch.params);
+    lastLatchedParams = latch.simLatch.params;
+    // The edits drained so far and not yet committed (a retried Capture latches them again; applying them twice is a no-op).
+    latch.simLatch.biomeEdits.RemoveAll();
+    latch.simLatch.biomeEdits.Reserve(pendingEdits.Size());
+    for (uint32_t i = 0; i < pendingEdits.Size(); ++i) { latch.simLatch.biomeEdits.Add(pendingEdits[i]); }
 
     const uint32_t cellCount = worldView != nullptr ? worldView->width * worldView->height : 0;
     const ResolveResult result =
@@ -94,23 +109,53 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
     return true;
 }
 
-void HydrologyHooks::ApplyEntry(HydrologySimulation&, HydrologyStepLatch& latch, const HydrologyEntry& entry)
+// Runs inside the base's Capture on SimPU, before LatchInputs: a queued set is visible to this step's snapshot.
+void HydrologyHooks::ApplyEntry(HydrologySimulation&, HydrologyStepLatch&, const HydrologyEntry& entry)
 {
-    if (entry.kind != EntryKind::kBiomeChange) { return; }
-    Draoi::HexWorld::Hydrology::BiomeEdit edit;
-    edit.cell = entry.cell;
-    edit.biome = entry.biome;
-    latch.simLatch.biomeEdits.Reserve(latch.simLatch.biomeEdits.Size() + 1);
-    latch.simLatch.biomeEdits.Add(edit);
+    ParamError err;
+    switch (entry.kind)
+    {
+    case EntryKind::kSetParam:
+        if (store.Set(entry.key, Json::Value(static_cast<double>(entry.value)), err))
+        {
+            if (paramsChanged) { paramsChanged(false); }
+        }
+        else { DIA_LOG_ERROR(kLogChannel, "HYD: queued set of '%s' refused at apply: %s", err.key, err.reason); }
+        break;
+    case EntryKind::kApplyPack:
+        if (store.ApplyPack(Slot(entry.slot), nullptr, err))
+        {
+            if (paramsChanged) { paramsChanged(true); }
+        }
+        else { DIA_LOG_ERROR(kLogChannel, "HYD: queued parameter pack rejected at '%s': %s", err.key, err.reason); }
+        Slot(entry.slot) = Json::Value();
+        break;
+    case EntryKind::kReload:
+        if (store.Reload(err))
+        {
+            DIA_LOG_INFO(kLogChannel, "HYD: parameter sidecar reloaded");
+            if (paramsChanged) { paramsChanged(true); }
+        }
+        else { DIA_LOG_ERROR(kLogChannel, "HYD: parameter reload failed at '%s': %s; previous values kept", err.key, err.reason); }
+        break;
+    case EntryKind::kBiomeChange:
+    {
+        Draoi::HexWorld::Hydrology::BiomeEdit edit;
+        edit.cell = entry.cell;
+        edit.biome = entry.biome;
+        pendingEdits.Reserve(pendingEdits.Size() + 1);
+        pendingEdits.Add(edit);
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 void HydrologyHooks::CaptureSim(HydrologySimulation& working, HydrologyStepLatch& latch)
 {
     DIA_TRACE_ZONE("HydrologyStage::Capture", Dia::Observation::Trace::Category::kNone);
     working.Capture(latch.simLatch);
-    // The sim copied the edits. Cleared so a committed edit is not re-applied each step (it lives in the committed biome).
-    // Note for Task 13: an edit captured but then discarded (a retried Capture) is lost.
-    latch.simLatch.biomeEdits.RemoveAll();
 }
 
 void HydrologyHooks::RunStep(HydrologySimulation& working, const HydrologyStepLatch& latch,
@@ -124,6 +169,7 @@ void HydrologyHooks::CommitSim(HydrologySimulation& sim, uint32_t stepDay)
     DIA_TRACE_ZONE("HydrologyStage::Commit", Dia::Observation::Trace::Category::kNone);
     sim.Commit();
     sim.SetCommittedWeek(WeekOf(stepDay));
+    pendingEdits.RemoveAll();   // the sim's committed biome now holds them
 }
 
 void HydrologyHooks::PublishCommit(const HydrologySimulation& committed, uint32_t)
@@ -138,6 +184,100 @@ HydrologyStage::HydrologyStage()
     hooks.worldView = &GetWorld();
     hooks.reportDegraded = [this](const char* cause) { ReportDegradedCause(cause); };
     hooks.clearDegraded = [this]() { ClearDegradedCause(); };
+    hooks.paramsChanged = [this](bool reloadOrPack) {
+        SetCurrentParamsHash(hooks.store.Hash());
+        if (reloadOrPack) { NotifyParamsReloaded(); }
+    };
+}
+
+bool HydrologyStage::LoadParameters(ParamError& err)
+{
+    err.Clear();
+    if (hooks.registry == nullptr) { err.Set("registry", "no biome registry to load the parameter sidecar against"); }
+    else if (mSidecar == nullptr) { err.Set("sidecar", "no parameter sidecar source is set"); }
+    else if (hooks.store.Load(*mSidecar, *hooks.registry, err))
+    {
+        SetCurrentParamsHash(hooks.store.Hash());
+        DIA_LOG_INFO(kLogChannel, "HYD: parameter sidecar loaded");
+        return true;
+    }
+    FailStage(err.key, static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kParamLoadFailed));
+    DIA_LOG_ERROR(kLogChannel, "HYD: parameter fault at '%s': %s (%s); stage is Failing, no fallback", err.key, err.reason,
+                  ::CoW::Hydrology::CauseText(::CoW::Hydrology::CauseCode::kParamLoadFailed));
+    return false;
+}
+
+bool HydrologyStage::Push(const HydrologyEntry& entry, bool usedSlot)
+{
+    if (Enqueue(entry)) { return true; }
+    if (usedSlot) { hooks.RollbackSlot(); }
+    return false;
+}
+
+bool HydrologyStage::QueueParameterSet(const char* dottedKey, float value, ParamError& err)
+{
+    err.Clear();
+    if (dottedKey == nullptr || std::strlen(dottedKey) >= kEntryKeyCapacity)
+    {
+        err.Set(dottedKey != nullptr ? dottedKey : "", "parameter key is missing or too long");
+        return false;
+    }
+    if (!hooks.store.CheckSet(dottedKey, Json::Value(static_cast<double>(value)), err)) { return false; }
+    HydrologyEntry entry;
+    entry.kind = EntryKind::kSetParam;
+    std::snprintf(entry.key, sizeof(entry.key), "%s", dottedKey);
+    entry.value = value;
+    if (!Push(entry, false))
+    {
+        err.Set(dottedKey, "mutation queue is full");
+        return false;
+    }
+    return true;
+}
+
+bool HydrologyStage::QueueParameterPack(const Json::Value& pack, ParamError& err)
+{
+    err.Clear();
+    if (!pack.isObject())
+    {
+        err.Set("pack", "a parameter pack must be a JSON object");
+        return false;
+    }
+    HydrologyEntry entry;
+    entry.kind = EntryKind::kApplyPack;
+    entry.slot = hooks.AcquireSlot();
+    hooks.Slot(entry.slot) = pack;
+    if (!Push(entry, true))
+    {
+        err.Set("pack", "mutation queue is full");
+        return false;
+    }
+    return true;
+}
+
+bool HydrologyStage::ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err)
+{
+    err.Clear();
+    if (warnings != nullptr) { warnings->clear(); }
+    if (!pack.isObject())
+    {
+        err.Set("pack", "a parameter pack must be a JSON object");
+        return false;
+    }
+    if (!hooks.store.ApplyPack(pack, warnings, err))
+    {
+        DIA_LOG_WARNING(kLogChannel, "HYD: parameter pack refused at '%s': %s", err.key, err.reason);
+        return false;
+    }
+    if (hooks.paramsChanged) { hooks.paramsChanged(true); }
+    return true;
+}
+
+bool HydrologyStage::QueueReload()
+{
+    HydrologyEntry entry;
+    entry.kind = EntryKind::kReload;
+    return Push(entry, false);
 }
 
 void HydrologyStage::Update()
@@ -166,11 +306,17 @@ bool HydrologyStage::QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex
     entry.kind = EntryKind::kBiomeChange;
     entry.cell = cell;
     entry.biome = biome;
-    return Enqueue(entry);
+    return Push(entry, false);
 }
 
 void HydrologyStage::OnWorldComplete(uint32_t revision)
 {
+    if (IsFaulted() && GetCauseCode() == static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kParamLoadFailed))
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: world %u announced but the stage has a parameter fault, not spinning up",
+                      static_cast<unsigned>(revision));
+        return;
+    }
     if (mSource == nullptr)
     {
         DIA_LOG_ERROR(kLogChannel, "HYD: world %u announced but no world source is set", static_cast<unsigned>(revision));
@@ -189,6 +335,7 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
     view.revision = revision;
     DIA_LOG_INFO(kLogChannel, "HYD: world %u announced (%ux%u)", static_cast<unsigned>(revision),
                  static_cast<unsigned>(view.width), static_cast<unsigned>(view.height));
+    hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
     hooks.SnapshotParameters(input->params);
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
@@ -196,6 +343,7 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
 
 void HydrologyStage::OnWorldFailed()
 {
+    hooks.pendingEdits.RemoveAll();
     hooks.Invalidate();
     OnWorldGenerationFailed();
 }

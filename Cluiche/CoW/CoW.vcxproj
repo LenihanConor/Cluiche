@@ -174,6 +174,7 @@
     <ClCompile Include="World\Hydrology\HydrologyInputResolver.cpp" />
     <ClCompile Include="World\Hydrology\SinkTable.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyParameterRules.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyParameterStore.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -387,6 +388,7 @@
     <ClInclude Include="World\Hydrology\HydrologyParameterRules.h" />
     <ClInclude Include="World\Hydrology\HydrologyPackParticipant.h" />
     <ClInclude Include="World\Hydrology\HydrologySidecarSource.h" />
+    <ClInclude Include="World\Hydrology\HydrologyParameterStore.h" />
     <ClInclude Include="World\Hydrology\HydrologyCause.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h" />
   </ItemGroup>
@@ -558,6 +560,9 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldWeather\DraoiHexWorldWeather.vcxproj">
       <Project>{9A3E5B71-CD6A-4F12-E5A3-8F0D4C6A2B17}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldHydrology\DraoiHexWorldHydrology.vcxproj">
+      <Project>{78C69785-0CD5-4B4B-92E6-9451A337F69C}</Project>
     </ProjectReference>
     <ProjectReference Include="..\..\Draoi\HexWorld\DraoiHexWorldAssetBundle\DraoiHexWorldAssetBundle.vcxproj">
       <Project>{A7B8C9D0-E1F2-3456-7890-ABCDEF012345}</Project>
