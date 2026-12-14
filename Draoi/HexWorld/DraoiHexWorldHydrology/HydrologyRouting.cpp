@@ -2,6 +2,7 @@
 
 #include <DiaPathfinding/GridSearch.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
+#include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
 #include <algorithm>
 #include <utility>
@@ -95,9 +96,77 @@ void BuildRoutingTrees(const HydrologyTerrain& terrain, const Dia::Core::Contain
         const uint32_t node = topoOrder[i];
         nodes[out.treeFirst[label[node]] + fill[label[node]]++] = node;
     }
+    // Cascade chunks: whole trees, cut where the node prefix sum crosses each k / kCascadeChunks of the total.
+    out.chunkFirst.Reserve(kCascadeChunks + 8);
+    out.chunkFirst.Add(0);
+    uint64_t prefix = 0;
+    uint32_t next = 1;
+    for (uint32_t t = 0; t < treeCount; ++t)
+    {
+        prefix += sizes[t];
+        if (prefix * kCascadeChunks >= static_cast<uint64_t>(total) * next)
+        {
+            out.chunkFirst.Add(t + 1);
+            while (next < kCascadeChunks && prefix * kCascadeChunks >= static_cast<uint64_t>(total) * next) ++next;
+        }
+    }
+    if (treeCount && out.chunkFirst[out.chunkFirst.Size() - 1] != treeCount) out.chunkFirst.Add(treeCount);
     out.treeNodes.Reserve(total + 8);
     out.treeOfNode.Reserve(total + 8);
     for (uint32_t i = 0; i < total; ++i) { out.treeNodes.Add(nodes[i]); out.treeOfNode.Add(label[i]); }
+}
+
+// P6 Cascade. Chunks of whole trees run in parallel; each tree runs serially in its stored topological order and writes
+// only its own nodes (a tree is a connected component, so every routed target is in the same tree).
+void RunCascade(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    const RoutingTrees& trees = *ctx.trees;
+    const uint32_t n = static_cast<uint32_t>(terrain.width) * terrain.height;
+    const uint32_t chunkCount = trees.ChunkCount();
+    if (chunkCount == 0) return;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint32_t* downstream = &(*ctx.downstream)[0];
+    const float* release = &(*ctx.releaseRate)[0];
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    double* inflow = &ctx.cascade->inflow[0];
+    double* chunkSea = &ctx.cascade->chunkSeaOut[0];
+
+    ctx.executor->ParallelFor(chunkCount, 1, [&](uint32_t begin, uint32_t end) {
+        for (uint32_t g = begin; g < end; ++g)
+        {
+            double sea = 0.0;
+            for (uint32_t t = trees.chunkFirst[g]; t < trees.chunkFirst[g + 1]; ++t)
+            {
+                const uint32_t first = trees.treeFirst[t], last = trees.treeFirst[t + 1];
+                for (uint32_t i = first; i < last; ++i) inflow[trees.treeNodes[i]] = 0.0;
+                for (uint32_t i = first; i < last; ++i)
+                {
+                    const uint32_t node = trees.treeNodes[i];
+                    if (node >= n) continue;   // SEAM (water-pipeline task 9): basin node behaviour goes here
+                    if (terrain.biome[node] == ocean) continue;   // Ocean cells are terminals and never accumulate
+                    if (inundated[node]) continue;   // SEAM (task 9): inundated footprint cells belong to their basin
+                    const double total = static_cast<double>(f.riverStore[node]) + inflow[node];
+                    const double out = static_cast<double>(release[node]) * total;
+                    f.riverStore[node] = static_cast<float>(total - out);
+                    f.riverFlow[node] = terrain.isRiver[node] ? static_cast<float>(out) : 0.0f;
+                    const uint32_t d = downstream[node];
+                    if (d == Dia::Geometry2D::kNoCell)
+                        f.surfaceWater[node] += static_cast<float>(out);   // land terminal (flow sink) keeps its water
+                    else if (terrain.biome[d] == ocean)
+                        sea += out;
+                    else
+                        inflow[d] += out;
+                }
+            }
+            chunkSea[g] = sea;
+        }
+    });
+
+    double seaOut = 0.0;
+    for (uint32_t g = 0; g < chunkCount; ++g) seaOut += chunkSea[g];   // range order: bit-identical at any executor split
+    ctx.totals->seaOut += seaOut;
 }
 
 } // Draoi::HexWorld::Hydrology

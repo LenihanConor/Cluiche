@@ -24,8 +24,22 @@ struct RoutingTrees
     Dia::Core::Containers::DynamicArray<uint32_t> treeNodes;    // every node exactly once
     Dia::Core::Containers::DynamicArray<uint32_t> treeOfNode;   // per node: its tree id
     uint32_t largestTreeNodes = 0;
+    // Cascade work ranges, fixed at build time: chunk g owns trees chunkFirst[g] .. chunkFirst[g + 1], balanced by prefix
+    // sums over tree node counts (whole trees only). The executor sees chunk indices, so results never depend on its split.
+    Dia::Core::Containers::DynamicArray<uint32_t> chunkFirst;    // ChunkCount() + 1 entries
 
+    uint32_t ChunkCount() const { return chunkFirst.Size() ? chunkFirst.Size() - 1 : 0; }
     uint32_t TreeCount() const { return treeFirst.Size() ? treeFirst.Size() - 1 : 0; }
+};
+
+// Target number of cascade chunks (fewer when there are fewer trees).
+static constexpr uint32_t kCascadeChunks = 64;
+
+// Per-Step cascade scratch, sized at Initialise (BuildRoutingTables); Step never allocates.
+struct CascadeScratch
+{
+    Dia::Core::Containers::DynamicArray<double> inflow;       // per node (cells then working basins)
+    Dia::Core::Containers::DynamicArray<double> chunkSeaOut;  // per chunk
 };
 
 // Builds `out` (replacing it). `basinPit[w]` is working basin w's pit cell; `topoOrder` is the topological order of all

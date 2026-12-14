@@ -126,6 +126,7 @@ private:
     BasinState       mWorkBasins;
     Dia::Core::Containers::DynamicArray<float> mReleaseRate;   // per cell, filled by RebuildParameterTables
     RoutingTrees     mTrees;
+    CascadeScratch   mCascade;
     float            mFloodAlpha = 0.0f;
     WaterTotals      mTotals;
     double           mStoragePrev = 0.0;

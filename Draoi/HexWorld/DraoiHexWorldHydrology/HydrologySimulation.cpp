@@ -433,6 +433,13 @@ void HydrologySimulation::BuildRoutingTables()
     mReleaseRate.Reserve(n + 8);
     for (uint32_t c = 0; c < n; ++c) mReleaseRate.Add(0.0f);
     BuildRoutingTrees(mTerrain, mWorkingBasins, mBasinOfCell, mDownstream, mBasinPit, mTopoOrder, mTrees);
+    const uint32_t nodes = mTrees.treeOfNode.Size();
+    mCascade.inflow.RemoveAll();
+    mCascade.inflow.Reserve(nodes + 8);
+    for (uint32_t i = 0; i < nodes; ++i) mCascade.inflow.Add(0.0);
+    mCascade.chunkSeaOut.RemoveAll();
+    mCascade.chunkSeaOut.Reserve(mTrees.ChunkCount() + 8);
+    for (uint32_t i = 0; i < mTrees.ChunkCount(); ++i) mCascade.chunkSeaOut.Add(0.0);
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 
@@ -489,6 +496,11 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     ctx.basins = &mWorkBasins;
     ctx.totals = &mTotals;
     ctx.storagePrev = mStoragePrev;
+    ctx.downstream = &mDownstream;
+    ctx.releaseRate = &mReleaseRate;
+    ctx.inundated = &mInundated;
+    ctx.trees = &mTrees;
+    ctx.cascade = &mCascade;
     RunPasses(ctx);
 
     mStoragePrev = mTotals.storage;

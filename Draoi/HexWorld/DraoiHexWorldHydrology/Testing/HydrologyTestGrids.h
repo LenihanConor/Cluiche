@@ -29,12 +29,12 @@ void FillArray(Dia::Core::Containers::DynamicArray<T>& a, uint32_t n, T v)
 }
 
 // Flat terrain at elevation 10, bed == elevation, every cell a sink, no rivers, no basins.
-inline HydrologyTerrain Blank()
+inline HydrologyTerrain BlankSized(uint32_t width, uint32_t height)
 {
     HydrologyTerrain t;
-    t.width = static_cast<uint16_t>(kWidth);
-    t.height = static_cast<uint16_t>(kHeight);
-    const uint32_t n = kWidth * kHeight;
+    t.width = static_cast<uint16_t>(width);
+    t.height = static_cast<uint16_t>(height);
+    const uint32_t n = width * height;
     FillArray<float>(t.elevation, n, 10.0f);
     FillArray<float>(t.bedElevation, n, 10.0f);
     FillArray<uint8_t>(t.flowDirection, n, 6);
@@ -51,6 +51,8 @@ inline HydrologyTerrain Blank()
     t.basins.Reserve(16);
     return t;
 }
+
+inline HydrologyTerrain Blank() { return BlankSized(kWidth, kHeight); }
 
 // A basin whose footprint is the vertical run (x, y0..y0+count-1) (N/S neighbours, so contiguous on any column parity).
 // The spill cell is the cell just south of the run, outside the footprint, at elevation spillHeight.
@@ -234,6 +236,47 @@ inline HydrologyTerrain MakeChain(uint32_t n, float drop)
         t.bedElevation[Idx(t, 2, i)] = t.elevation[Idx(t, 2, i)];
     }
     return t;
+}
+
+// AC 10, 10a, 12: a long river chain of n cells (any n) down column x=0 of a 2 x n grid, flowing S (4); the last cell is a sink.
+// Cell i has elevation 100 - i * drop (bed equal). Use MarkOcean on the last cell for a sea mouth.
+inline HydrologyTerrain MakeLongChain(uint32_t n, float drop)
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = BlankSized(2, n);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        const uint32_t c = Idx(t, 0, i);
+        t.isRiver[c] = 1;
+        t.flowDirection[c] = i + 1 < n ? 4 : 6;
+        t.elevation[c] = 100.0f - static_cast<float>(i) * drop;
+        t.bedElevation[c] = t.elevation[c];
+    }
+    return t;
+}
+
+// AC 12: two independent 4-cell river chains, columns x=2 (drop 2.0 per cell, steep) and x=6 (drop 0.1 per cell, flat),
+// from row 0 flowing S; the last cell of each is a sink.
+inline HydrologyTerrain MakeSteepAndFlatChains()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const uint8_t dirs[3] = { 4, 4, 4 };
+    AddRiverChain(t, 2, 0, dirs, 3);
+    AddRiverChain(t, 6, 0, dirs, 3);
+    for (uint32_t i = 0; i < 4; ++i)
+    {
+        t.elevation[Idx(t, 2, i)] = t.bedElevation[Idx(t, 2, i)] = 10.0f - static_cast<float>(i) * 2.0f;
+        t.elevation[Idx(t, 6, i)] = t.bedElevation[Idx(t, 6, i)] = 10.0f - static_cast<float>(i) * 0.1f;
+    }
+    return t;
+}
+
+// AC 10, 12 (Ocean terminal): marks each listed cell with the Ocean biome. Out-of-range indices are ignored.
+inline void MarkOcean(HydrologyTerrain& t, const Dia::Core::Containers::DynamicArray<uint32_t>& cells, BiomeIndex oceanBiome)
+{
+    for (uint32_t i = 0; i < cells.Size(); ++i)
+        if (cells[i] < t.biome.Size()) t.biome[cells[i]] = oceanBiome;
 }
 
 // AC 11: two independent river chains of 4 cells each, columns x=2 and x=6 from row 0, flowing S, drop 0.5 per cell.

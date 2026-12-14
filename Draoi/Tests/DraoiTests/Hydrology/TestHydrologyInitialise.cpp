@@ -1821,6 +1821,7 @@ TEST(HydrologyInitialiseRiverSeed, FirstStepErrorExcludesSeed)
     Dia::ParallelExecutor::SerialExecutor ex;
     r.sim.Step(r.params, WaterInput(), ex);
     const WaterTotals& tot = r.sim.LastTotals();
-    EXPECT_GE(tot.riverStore, static_cast<double>(g.SeededTotal(0.5f)) - 1e-6) << "the seed is stored water";
+    // The cascade (P6) now moves seeded river water on; it stays in stores or leaves through seaOut, never vanishes.
+    EXPECT_GE(tot.riverStore + tot.surfaceStore + tot.seaOut, static_cast<double>(g.SeededTotal(0.5f)) - 1e-6) << "the seed is stored water";
     EXPECT_LE(std::fabs(tot.error), 1e-4 * std::max({ tot.in, tot.seaOut + tot.etOut + tot.drawOut + tot.basinEvapOut, 1.0 }));
 }

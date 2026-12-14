@@ -43,7 +43,6 @@ void P2Glacier(StepContext&) {}
 void P3Infiltration(StepContext&) {}
 void P4EtAndSinks(StepContext&) {}
 void P5RunoffAndBaseflow(StepContext&) {}
-void P6Cascade(StepContext&) {}
 void P7BasinLevel(StepContext&) {}
 void P8FloodplainAndCounters(StepContext&) {}
 void P9Passability(StepContext&) {}
@@ -66,7 +65,7 @@ void RunPasses(StepContext& ctx)
     P3Infiltration(ctx);
     P4EtAndSinks(ctx);
     P5RunoffAndBaseflow(ctx);
-    P6Cascade(ctx);
+    RunCascade(ctx);
     P7BasinLevel(ctx);
     P8FloodplainAndCounters(ctx);
     P9Passability(ctx);
