@@ -393,3 +393,380 @@ TEST(HydrologyPipelineLifecycle, InitialiseCapacitiesComeFromTheTableRebuild)
     for (uint32_t c = 0; c < r.sim.EffectiveSoilCapacity().Size(); ++c)
         EXPECT_EQ(r.sim.EffectiveSoilCapacity()[c], r.params.soilCapacity[EffectiveBiome(r.sim, c)] * t.soilDepthMult[c]);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Exhaustive pass (water-pipeline task 27): edge cases through Step. Every test asserts the weekly balance
+// (|error| <= 1e-4 * max(in, out, 1)) and finite, non-negative fields after every week.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+    HydrologyTerrain EdgeLand(HydrologyTerrain t)
+    {
+        const BiomeIndex land = T::ShippedBiomeRegistry().Role(BiomeRole::Fallback);
+        for (uint32_t i = 0; i < t.biome.Size(); ++i) t.biome[i] = land;
+        return t;
+    }
+
+    void EdgeOcean(HydrologyTerrain& t, uint32_t cell) { t.biome[cell] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean); }
+
+    // Per-cell input arrays the test edits freely between weeks. Absent temperature would read 0, so it defaults to 0.5.
+    struct EdgeInput
+    {
+        std::vector<float> rain, temp, snow, glacier, extra, gwi, draw;
+        explicit EdgeInput(uint32_t n, float t = 0.5f) : rain(n, 0.0f), temp(n, t), snow(n, 0.0f), glacier(n, 0.0f),
+                                                         extra(n, 0.0f), gwi(n, 0.0f), draw(n, 0.0f) {}
+        WaterInput Make(uint32_t week)
+        {
+            WaterInput in;
+            in.waterToGround = rain.data();
+            in.temperature = temp.data();
+            in.snowPack = snow.data();
+            in.glacierInput = glacier.data();
+            in.extraWater = extra.data();
+            in.groundWaterInfluence = gwi.data();
+            in.sinks.draw = draw.data();
+            in.week = static_cast<uint8_t>(week % 52u);
+            return in;
+        }
+    };
+
+    void EdgeExpectSane(const HydrologySimulation& sim, uint32_t week)
+    {
+        const WaterTotals& t = sim.LastTotals();
+        const double out = t.seaOut + t.etOut + t.drawOut + t.basinEvapOut;
+        EXPECT_LE(std::abs(t.error), 1e-4 * std::max({ t.in, out, 1.0 }))
+            << "week " << week << " in=" << t.in << " out=" << out << " error=" << t.error;
+        const HydrologyFields& f = sim.Fields();
+        for (uint32_t c = 0; c < f.CellCount(); ++c)
+        {
+            const float v[9] = { f.surfaceWater[c], f.soilMoisture[c], f.groundWater[c], f.riverStore[c], f.riverFlow[c],
+                                 f.meanFlow[c], f.ice[c], f.glacier[c], f.openWater[c] };
+            for (int i = 0; i < 9; ++i)
+            {
+                EXPECT_TRUE(std::isfinite(v[i])) << "week " << week << " cell " << c << " field " << i;
+                EXPECT_GE(v[i], 0.0f) << "week " << week << " cell " << c << " field " << i;
+            }
+        }
+        const BasinState& b = sim.Basins();
+        for (uint32_t w = 0; w < b.volume.Size(); ++w)
+        {
+            EXPECT_TRUE(std::isfinite(b.volume[w])) << "week " << week << " basin " << w;
+            EXPECT_GE(b.volume[w], 0.0f) << "week " << week << " basin " << w;
+            EXPECT_GE(b.iceFraction[w], 0.0f);
+            EXPECT_LE(b.iceFraction[w], 1.0f);
+        }
+    }
+
+    // Steps `weeks` weeks; `edit(input, week)` runs before each step.
+    template <class Fn>
+    void EdgeRun(HydrologySimulation& sim, const HydrologyParameters& p, EdgeInput& in, uint32_t weeks, Fn edit)
+    {
+        Dia::ParallelExecutor::SerialExecutor ex;
+        for (uint32_t w = 0; w < weeks; ++w)
+        {
+            edit(in, w);
+            sim.Step(p, in.Make(w), ex);
+            EdgeExpectSane(sim, w);
+        }
+    }
+
+    // Shipped defaults, all passes live.
+    struct EdgeRig
+    {
+        HydrologySimulation sim;
+        HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
+        HydrologyFields& F() { return HT::MutableFields(sim); }
+    };
+
+    void EdgeRain(EdgeInput& in, uint32_t w)
+    {
+        for (uint32_t c = 0; c < in.rain.size(); ++c)
+            in.rain[c] = ((c + w) % 3u == 0u) ? 0.6f : 0.05f;
+    }
+
+    bool EdgeSameFields(const HydrologyFields& a, const HydrologyFields& b)
+    {
+        const size_t bytes = size_t(a.CellCount()) * sizeof(float);
+        return a.CellCount() == b.CellCount() &&
+               std::memcmp(&a.surfaceWater[0], &b.surfaceWater[0], bytes) == 0 &&
+               std::memcmp(&a.soilMoisture[0], &b.soilMoisture[0], bytes) == 0 &&
+               std::memcmp(&a.groundWater[0], &b.groundWater[0], bytes) == 0 &&
+               std::memcmp(&a.riverStore[0], &b.riverStore[0], bytes) == 0 &&
+               std::memcmp(&a.riverFlow[0], &b.riverFlow[0], bytes) == 0 &&
+               std::memcmp(&a.meanFlow[0], &b.meanFlow[0], bytes) == 0 &&
+               std::memcmp(&a.ice[0], &b.ice[0], bytes) == 0 &&
+               std::memcmp(&a.glacier[0], &b.glacier[0], bytes) == 0;
+    }
+
+    HydrologyTerrain EdgeChainGrid()
+    {
+        HydrologyTerrain t = EdgeLand(MakeLongChain(40, 0.5f));
+        EdgeOcean(t, TestGridDetail::Idx(t, 0, 39));
+        return t;
+    }
+}
+
+TEST(HydrologyPipelineEdges, OneCellTerrainBalancesAndHoldsItsWater)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeLand(TestGridDetail::BlankSized(1, 1));
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EdgeInput in(1);
+    EdgeRun(r.sim, r.params, in, 30, [](EdgeInput& i, uint32_t w) { i.rain[0] = (w < 10) ? 0.7f : 0.0f; });
+}
+
+TEST(HydrologyPipelineEdges, CellCountsAroundTheChunkSizeBalance)
+{
+    for (uint32_t n : { 2u, 80u, 255u, 256u, 257u, 513u })
+    {
+        EdgeRig r;
+        const HydrologyTerrain t = EdgeLand(TestGridDetail::BlankSized(n, 1));
+        ASSERT_TRUE(r.Init(t)) << "n " << n << ": " << r.err.AsCStr();
+        EdgeInput in(n);
+        EdgeRun(r.sim, r.params, in, 8, EdgeRain);
+        EXPECT_GT(r.sim.LastTotals().in, 0.0) << "n " << n;
+    }
+}
+
+TEST(HydrologyPipelineEdges, NoRiversWithBasinsBalances)
+{
+    EdgeRig r;
+    HydrologyTerrain t = EdgeLand(MakeTwoLakesDryBasinRiver());
+    for (uint32_t c = 0; c < t.isRiver.Size(); ++c) t.isRiver[c] = 0;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 60, EdgeRain);
+}
+
+TEST(HydrologyPipelineEdges, NoBasinsAndNoRiversBalances)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeLand(TestGridDetail::Blank());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 0u);
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 52, EdgeRain);
+}
+
+TEST(HydrologyPipelineEdges, NoBasinsRiverChainBalances)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeChainGrid();
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.sim.WorkingBasins().Size(), 0u);
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 52, EdgeRain);
+}
+
+TEST(HydrologyPipelineEdges, RiverCellThatIsABasinPitBalances)
+{
+    EdgeRig r;
+    HydrologyTerrain t = EdgeLand(MakeTwoLakesDryBasinRiver());
+    // The dry basin (column 8, rows 1..4): beds 8, 7.5, 7.5, 8.5; the pit is the lowest bed, ties by lowest index = (8, 2).
+    const uint32_t pit = TestGridDetail::Idx(t, 8, 2);
+    t.isRiver[pit] = 1;
+    t.flowDirection[pit] = 4;   // a river cell may not leave its footprint: the pit steps S, still inside it
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    bool isPit = false;
+    for (uint32_t w = 0; w < r.sim.BasinPitCells().Size(); ++w) isPit = isPit || r.sim.BasinPitCells()[w] == pit;
+    EXPECT_TRUE(isPit);
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 60, EdgeRain);
+}
+
+TEST(HydrologyPipelineEdges, SpillCellInsideAnotherBasinsFootprintDeliversIntoIt)
+{
+    EdgeRig r;
+    HydrologyTerrain t = EdgeLand(TestGridDetail::Blank());
+    const float bedsA[2] = { 8.0f, 7.5f };
+    const float bedsB[2] = { 8.0f, 7.5f };
+    TestGridDetail::AddColumnBasin(t, 1, 1, 2, bedsA, 9.0f, true);   // spill cell (1, 3)
+    TestGridDetail::AddColumnBasin(t, 1, 3, 2, bedsB, 9.0f, true);   // footprint (1, 3..4): contains A's spill cell
+    ASSERT_EQ(t.basins[0].spillCell, TestGridDetail::Idx(t, 1, 3));
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 80, [](EdgeInput& i, uint32_t w) {
+        for (uint32_t c = 0; c < i.rain.size(); ++c) i.rain[c] = (w < 40) ? 3.0f : 0.0f;
+    });
+    EXPECT_GT(r.sim.Basins().volume[1], 0.0f);
+}
+
+TEST(HydrologyPipelineEdges, OneCellBasinsKeptAtMinOneBalance)
+{
+    EdgeRig r;
+    r.params.basinMinCells = 1;
+    r.params.basinMinCapacity = 0.0f;
+    HydrologyTerrain t = EdgeLand(TestGridDetail::Blank());
+    const float bed = 8.0f;
+    TestGridDetail::AddColumnBasin(t, 2, 1, 1, &bed, 9.0f, true);
+    TestGridDetail::AddColumnBasin(t, 6, 1, 1, &bed, 9.0f, false);
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 60, [](EdgeInput& i, uint32_t w) {
+        for (uint32_t c = 0; c < i.rain.size(); ++c) i.rain[c] = (w % 5u < 2u) ? 1.0f : 0.0f;
+    });
+}
+
+// D7 pin (plan Open item 10): a footprint with a cell that cannot reach the pit is accepted; that cell keeps World
+// Generation's direction and water is conserved.
+TEST(HydrologyPipelineEdges, DisconnectedFootprintKeepsWorldGenerationDirectionAndConservesWater)
+{
+    EdgeRig r;
+    r.params.basinMinCells = 1;
+    r.params.basinMinCapacity = 0.0f;
+    HydrologyTerrain t = EdgeLand(TestGridDetail::Blank());
+    using TestGridDetail::Idx;
+    const uint32_t a = Idx(t, 1, 1), b = Idx(t, 1, 2), far = Idx(t, 6, 5);
+    BasinRecord rec{};
+    rec.firstCell = 0;
+    rec.cellCount = 3;
+    rec.spillHeight = 9.0f;
+    rec.spillCell = Idx(t, 1, 3);
+    rec.isLake = 0;
+    t.basinCells.Add(a);
+    t.basinCells.Add(b);
+    t.basinCells.Add(far);
+    t.bedElevation[a] = t.elevation[a] = 7.5f;
+    t.bedElevation[b] = t.elevation[b] = 8.0f;
+    t.bedElevation[far] = t.elevation[far] = 8.2f;
+    t.elevation[rec.spillCell] = t.bedElevation[rec.spillCell] = 9.0f;
+    t.flowDirection[far] = 4;   // World Generation says south; (6, 6) is a sink outside the footprint
+    t.basins.Add(rec);
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 1u);
+    EXPECT_EQ(r.sim.FlowDirection()[far], 4) << "an unreached footprint cell keeps World Generation's direction";
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 60, [](EdgeInput& i, uint32_t w) {
+        for (uint32_t c = 0; c < i.rain.size(); ++c) i.rain[c] = (w < 30) ? 0.8f : 0.0f;
+    });
+}
+
+TEST(HydrologyPipelineEdges, ZeroWaterToGroundForAYearBalances)
+{
+    for (float temp : { 0.0f, 0.5f, 1.0f })
+    {
+        EdgeRig r;
+        const HydrologyTerrain t = EdgeChainGrid();
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        EdgeInput in(t.biome.Size(), temp);
+        EdgeRun(r.sim, r.params, in, 52, [](EdgeInput&, uint32_t) {});
+        EXPECT_EQ(r.sim.LastTotals().in, 0.0) << "temperature " << temp;
+    }
+}
+
+TEST(HydrologyPipelineEdges, TemperatureAtEveryThresholdBalances)
+{
+    EdgeRig probe;
+    const HydrologyParameters& p = probe.params;
+    for (float temp : { 0.0f, 1.0f, p.freezeThreshold, p.freezeThawTemp, p.glacierMeltThreshold })
+    {
+        EdgeRig r;
+        const HydrologyTerrain t = EdgeChainGrid();
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        HydrologyFields& f = r.F();
+        for (uint32_t c = 0; c < f.CellCount(); ++c)
+        {
+            f.surfaceWater[c] = 0.3f;
+            f.soilMoisture[c] = 0.2f;
+            f.ice[c] = 0.25f;
+            f.glacier[c] = 0.4f;
+        }
+        r.sim.RebaselineStorage();
+        EdgeInput in(t.biome.Size(), temp);
+        EdgeRun(r.sim, r.params, in, 20, [](EdgeInput& i, uint32_t w) {
+            for (uint32_t c = 0; c < i.rain.size(); ++c) { i.rain[c] = (w % 4u == 0u) ? 0.5f : 0.0f; i.snow[c] = 0.3f; }
+        });
+    }
+}
+
+TEST(HydrologyPipelineEdges, EqualReleaseFloorAndCeilGiveOneUniformRate)
+{
+    EdgeRig r;
+    r.params.routingReleaseFloor = 0.5f;
+    r.params.routingReleaseCeil = 0.5f;
+    const HydrologyTerrain t = EdgeChainGrid();
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const auto& k = HT::SimulationAccess::ReleaseRate(r.sim);
+    for (uint32_t i = 0; i < 40; ++i)
+        EXPECT_EQ(k[TestGridDetail::Idx(t, 0, i)], 0.5f) << "chain cell " << i;
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 60, [](EdgeInput& i, uint32_t w) { i.rain[0] = (w == 0) ? 20.0f : 0.0f; });
+}
+
+TEST(HydrologyPipelineEdges, ZeroSoilDepthMultiplierHoldsNoSoilWater)
+{
+    EdgeRig r;
+    HydrologyTerrain t = EdgeChainGrid();
+    for (uint32_t c = 0; c < t.soilDepthMult.Size(); ++c) t.soilDepthMult[c] = 0.0f;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 40, EdgeRain);
+    for (uint32_t c = 0; c < t.biome.Size(); ++c) EXPECT_EQ(r.sim.Fields().soilMoisture[c], 0.0f) << "cell " << c;
+}
+
+TEST(HydrologyPipelineEdges, StepTwiceWithNoInputChangeMatchesAnIndependentRun)
+{
+    const HydrologyTerrain t = EdgeChainGrid();
+    EdgeRig a, b;
+    ASSERT_TRUE(a.Init(t)) << a.err.AsCStr();
+    ASSERT_TRUE(b.Init(t)) << b.err.AsCStr();
+    EdgeInput ia(t.biome.Size()), ib(t.biome.Size());
+    EdgeRain(ia, 0);
+    EdgeRain(ib, 0);
+    Dia::ParallelExecutor::SerialExecutor ex;
+    const WaterInput wa = ia.Make(0);   // the very same struct is passed twice
+    a.sim.Step(a.params, wa, ex);
+    EdgeExpectSane(a.sim, 0);
+    a.sim.Step(a.params, wa, ex);
+    EdgeExpectSane(a.sim, 1);
+    b.sim.Step(b.params, ib.Make(0), ex);
+    b.sim.Step(b.params, ib.Make(0), ex);
+    EXPECT_TRUE(EdgeSameFields(a.sim.Fields(), b.sim.Fields()));
+    EXPECT_EQ(a.sim.LastTotals().storage, b.sim.LastTotals().storage);
+}
+
+TEST(HydrologyPipelineEdges, RebaselineStorageRightAfterInitialiseThenAYearBalances)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeChainGrid();
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.sim.RebaselineStorage();
+    r.sim.RebaselineStorage();
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 52, EdgeRain);
+}
+
+TEST(HydrologyPipelineEdges, HugeExtraWaterBalancesAndStaysFinite)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeChainGrid();
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 30, [](EdgeInput& i, uint32_t w) {
+        EdgeRain(i, w);
+        i.extra[5] = 1.0e8f;
+        i.extra[20] = (w % 2u == 0u) ? 1.0e8f : 0.0f;
+    });
+    EXPECT_GT(r.sim.LastTotals().in, 1.0e8);
+}
+
+TEST(HydrologyPipelineEdges, NegativeExtraWaterAndInfluenceBeyondStoredClampAtZeroAndBalance)
+{
+    EdgeRig r;
+    const HydrologyTerrain t = EdgeChainGrid();
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EdgeInput in(t.biome.Size());
+    EdgeRun(r.sim, r.params, in, 20, [](EdgeInput& i, uint32_t w) {
+        EdgeRain(i, w);
+        for (uint32_t c = 0; c < i.extra.size(); ++c)
+        {
+            i.extra[c] = (w >= 5u) ? -1.0e6f : 0.0f;
+            i.gwi[c] = (w >= 5u) ? -1.0e6f : 0.0f;
+        }
+    });
+    EXPECT_GT(r.sim.LastTotals().drawUnmet, 0.0);
+}
