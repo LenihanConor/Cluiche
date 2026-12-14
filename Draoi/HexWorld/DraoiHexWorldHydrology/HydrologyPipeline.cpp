@@ -37,12 +37,12 @@ void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const Hyd
 namespace {
 
 // Pass table, fixed order (RunPasses calls P0..P11 in this order). Each pass is filled by the task named; a pass whose task has
-// not landed is an empty stub (P9 and P10 here), so Step stays valid and the balance holds meanwhile.
+// not landed is an empty stub, so Step stays valid and the balance holds meanwhile.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 15; lake-only in 16: no level change, the cascade pins the volume)
 //   P2  Glacier                (task 10)      P8  Floodplain flags, recharge      (tasks 17-18)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
-//   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
+//   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 20)
 //   P5  Runoff and baseflow    (task 14)      P11 Clamp and totals                (task 20-21)
 // Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet, etOut}, zeroed per
 // chunk), then folds the chunk partials into the totals in chunk order (bit-identical at any executor split).
@@ -625,7 +625,37 @@ void P9Passability(StepContext& ctx)
     ctx.totals->deepCells = deep;
     ctx.totals->glacierCells = glacier;
 }
-void P10GlacierCounters(StepContext&) {}
+// P10 Glacier counters. Only on the week equal to glacier.check_week (direct compare with WaterInput.week). Per non-Ocean cell
+// (each writes only its own): snowPack >= glacier.snow_floor (a value exactly at the floor counts) increments snowYears
+// (saturating), below resets it to 0. glacierEligible turns on at snowYears >= glacier.onset_years and off when the snow
+// clears (the reset). A null snowPack reads 0. Existing glacier mass is untouched (P2 keeps melting it); no water moves.
+void P10GlacierCounters(StepContext& ctx)
+{
+    if (static_cast<int32_t>(ctx.input->week) != ctx.params->glacierCheckWeek) return;
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const float* snowPack = ctx.input->snowPack;
+    const float floorSnow = ctx.params->glacierSnowFloor;
+    const int32_t onset = ctx.params->glacierOnsetYears;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) continue;
+            const float snow = snowPack ? snowPack[c] : 0.0f;
+            if (snow >= floorSnow)
+            {
+                f.snowYears[c] = static_cast<uint16_t>(std::min<uint32_t>(f.snowYears[c] + 1u, 65535u));
+                if (static_cast<int32_t>(f.snowYears[c]) >= onset) f.glacierEligible[c] = 1;
+            }
+            else
+            {
+                f.snowYears[c] = 0;
+                f.glacierEligible[c] = 0;
+            }
+        }
+    });
+}
 
 void P11ClampAndTotals(StepContext& ctx)
 {

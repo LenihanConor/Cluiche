@@ -2153,3 +2153,225 @@ TEST(HydrologyPipelineIceThaw, BitIdenticalAcrossExecutors)
     HT::ReverseRangeExecutor rev;
     expectSame(run(rev), "reverse");
 }
+
+// ---- P10 glacier counters (water-pipeline task 20; AC 21) ----
+namespace
+{
+    // Glacier counter rig: all-land floodplain-free grid, snow_floor 0.4, onset 3 years, check week 10, melt above T 0.5.
+    struct GlacierCounterRig
+    {
+        Rig r;
+        HydrologyTerrain t;
+        uint32_t n = 0;
+        std::vector<float> zero, temp, snow;
+        GlacierCounterRig()
+        {
+            r.params.glacierSnowFloor = 0.4f;
+            r.params.glacierOnsetYears = 3;
+            r.params.glacierCheckWeek = 10;
+            r.params.glacierMeltThreshold = 0.5f;
+            r.params.glacierMeltRate = 0.1f;
+            r.params.glacierBiomeMin = 0.5f;
+        }
+        bool Init()
+        {
+            t = AllLand(MakeBasinWithInflowAndOutflow());
+            n = static_cast<uint32_t>(t.width) * t.height;
+            zero.assign(n, 0.0f); temp.assign(n, 0.0f); snow.assign(n, 0.0f);
+            return r.Init(t);
+        }
+        void Step(uint32_t week, Dia::ParallelExecutor::IParallelExecutor& ex, bool nullSnow = false)
+        {
+            WaterInput in;
+            in.waterToGround = zero.data();
+            in.temperature = temp.data();
+            in.snowPack = nullSnow ? nullptr : snow.data();
+            in.week = static_cast<uint8_t>(week);
+            r.sim.Step(r.params, in, ex);
+            ExpectBalance(r.sim.LastTotals());
+        }
+        void Step(uint32_t week) { Dia::ParallelExecutor::SerialExecutor ex; Step(week, ex); }
+        // One 52-week year, every week stepped in order.
+        void Year() { for (uint32_t w = 0; w < 52; ++w) Step(w); }
+        uint16_t Years(uint32_t c) { return r.sim.Fields().snowYears[c]; }
+        uint8_t Elig(uint32_t c) { return r.sim.Fields().glacierEligible[c]; }
+    };
+}
+
+TEST(HydrologyPipelineGlacierCounters, UpdatesOncePerYearAtCheckWeek)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.snow[c] = 0.9f;
+    for (uint32_t w = 0; w < 10; ++w) { g.Step(w); EXPECT_EQ(g.Years(c), 0u) << "week " << w; }
+    g.Step(10);
+    EXPECT_EQ(g.Years(c), 1u);
+    for (uint32_t w = 11; w < 52; ++w) g.Step(w);
+    EXPECT_EQ(g.Years(c), 1u);
+    for (uint32_t y = 2; y <= 5; ++y) { g.Year(); EXPECT_EQ(g.Years(c), y); }
+}
+
+TEST(HydrologyPipelineGlacierCounters, SnowFloorBoundaryAndReset)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t atFloor = At(g.t, 6, 2), below = At(g.t, 7, 2), above = At(g.t, 6, 3);
+    g.snow[atFloor] = 0.4f;                      // exactly at the floor counts
+    g.snow[below] = std::nextafter(0.4f, 0.0f);  // just below does not
+    g.snow[above] = 0.8f;
+    g.r.F().snowYears[below] = 2;
+    g.Year();
+    EXPECT_EQ(g.Years(atFloor), 1u);
+    EXPECT_EQ(g.Years(below), 0u);
+    EXPECT_EQ(g.Years(above), 1u);
+    g.snow[above] = 0.1f;                        // snow clears: reset
+    g.Year();
+    EXPECT_EQ(g.Years(atFloor), 2u);
+    EXPECT_EQ(g.Years(above), 0u);
+}
+
+TEST(HydrologyPipelineGlacierCounters, EligibilityAtOnsetYearsAndOffWhenSnowClears)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.snow[c] = 0.9f;
+    g.Year(); g.Year();
+    EXPECT_EQ(g.Years(c), 2u);
+    EXPECT_EQ(g.Elig(c), 0u);          // onset_years - 1
+    g.Year();
+    EXPECT_EQ(g.Years(c), 3u);
+    EXPECT_EQ(g.Elig(c), 1u);          // onset_years exactly
+    g.Year();
+    EXPECT_EQ(g.Elig(c), 1u);
+    g.snow[c] = 0.0f;
+    g.Year();
+    EXPECT_EQ(g.Years(c), 0u);
+    EXPECT_EQ(g.Elig(c), 0u);
+}
+
+TEST(HydrologyPipelineGlacierCounters, SeededEligibleCellStaysUntilSnowClears)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.r.F().snowYears[c] = 3; g.r.F().glacierEligible[c] = 1;
+    g.snow[c] = 0.4f;
+    g.Year();
+    EXPECT_EQ(g.Elig(c), 1u);
+    g.snow[c] = 0.0f;
+    g.Step(9);
+    EXPECT_EQ(g.Elig(c), 1u);          // not the check week
+    g.Step(10);
+    EXPECT_EQ(g.Elig(c), 0u);
+}
+
+TEST(HydrologyPipelineGlacierCounters, SaturatesAtUint16Max)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.r.F().snowYears[c] = 65535;
+    g.snow[c] = 1.0f;
+    g.Step(10);
+    EXPECT_EQ(g.Years(c), 65535u);
+}
+
+TEST(HydrologyPipelineGlacierCounters, ExistingGlacierPersistsAndMeltsOffWeek)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.r.F().glacier[c] = 2.0f;
+    g.r.sim.RebaselineStorage();
+    g.temp[c] = 1.0f;                  // above melt threshold
+    g.snow[c] = 0.0f;
+    g.Step(3);                         // off-week: counters untouched, glacier melts
+    EXPECT_LT(g.r.sim.Fields().glacier[c], 2.0f);
+    EXPECT_GT(g.r.sim.Fields().glacier[c], 0.0f);
+    EXPECT_EQ(g.Years(c), 0u);
+    const float mid = g.r.sim.Fields().glacier[c];
+    g.Step(10);                        // check week: snow absent resets the counter; the mass stays and melts on
+    EXPECT_LT(g.r.sim.Fields().glacier[c], mid);
+    EXPECT_GT(g.r.sim.Fields().glacier[c], 0.0f);
+}
+
+TEST(HydrologyPipelineGlacierCounters, NoOtherWeekChangesCounters)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2), d = At(g.t, 7, 2);
+    g.r.F().snowYears[d] = 2; g.r.F().glacierEligible[d] = 1;
+    g.snow[c] = 0.9f;
+    g.snow[d] = 0.0f;
+    for (uint32_t w = 0; w < 52; ++w)
+    {
+        if (w == 10) continue;
+        g.Step(w);
+        EXPECT_EQ(g.Years(c), 0u) << "week " << w;
+        EXPECT_EQ(g.Years(d), 2u) << "week " << w;
+        EXPECT_EQ(g.Elig(d), 1u) << "week " << w;
+    }
+}
+
+TEST(HydrologyPipelineGlacierCounters, EdgeCheckWeeks)
+{
+    for (int32_t cw : { 0, 51 })
+    {
+        SCOPED_TRACE(cw);
+        GlacierCounterRig g;
+        g.r.params.glacierCheckWeek = cw;
+        ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+        const uint32_t c = At(g.t, 6, 2);
+        g.snow[c] = 0.9f;
+        g.Year();
+        EXPECT_EQ(g.Years(c), 1u);
+        g.Year();
+        EXPECT_EQ(g.Years(c), 2u);
+    }
+}
+
+TEST(HydrologyPipelineGlacierCounters, NullSnowPackReadsZero)
+{
+    GlacierCounterRig g;
+    ASSERT_TRUE(g.Init()) << g.r.err.AsCStr();
+    const uint32_t c = At(g.t, 6, 2);
+    g.r.F().snowYears[c] = 2; g.r.F().glacierEligible[c] = 1;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    g.Step(10, ex, true);
+    EXPECT_EQ(g.Years(c), 0u);
+    EXPECT_EQ(g.Elig(c), 0u);
+}
+
+namespace
+{
+    std::vector<uint16_t> RunGlacierCounterWorld(Dia::ParallelExecutor::IParallelExecutor& ex)
+    {
+        GlacierCounterRig g;
+        EXPECT_TRUE(g.Init()) << g.r.err.AsCStr();
+        std::vector<uint16_t> out;
+        for (uint32_t y = 0; y < 4; ++y)
+        {
+            for (uint32_t c = 0; c < g.n; ++c) g.snow[c] = (y == 3 && c % 3 == 0) ? 0.0f : ((c * 7) % 5) * 0.2f;
+            for (uint32_t w = 0; w < 52; ++w) g.Step(w, ex);
+            for (uint32_t c = 0; c < g.n; ++c) { out.push_back(g.Years(c)); out.push_back(g.Elig(c)); }
+        }
+        return out;
+    }
+}
+
+TEST(HydrologyPipelineGlacierCounters, IdenticalAtAnyRangeCount)
+{
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const std::vector<uint16_t> ref = RunGlacierCounterWorld(serial);
+    EXPECT_FALSE(ref.empty());
+    EXPECT_NE(std::count(ref.begin(), ref.end(), uint16_t(3)), 0);
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        EXPECT_TRUE(RunGlacierCounterWorld(ex) == ref) << "ranges " << ranges;
+    }
+    HT::ReverseRangeExecutor rev;
+    EXPECT_TRUE(RunGlacierCounterWorld(rev) == ref) << "reverse";
+}
