@@ -235,4 +235,4 @@ Pure GoogleTests only, with scripted series and hand-built grids (`--layer cow` 
 
 ## Status
 
-**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No code. Plan: hydrology-checks.plan.md. Next: implement (see the plan for the build order).

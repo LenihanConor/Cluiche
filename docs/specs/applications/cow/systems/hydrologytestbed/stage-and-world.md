@@ -51,7 +51,7 @@ The host holds:
 | Step mode (Sync/Deferred), step one week, step N days, command sink | `WeatherTestbedModule`, `IWeatherTestbedCommandSink`, `IWeatherTestbedWorldStep`, `WorldStepModuleAdapter` |
 | `<prefix>.world`, `<prefix>.status`, `<prefix>.capture` (Debug), registered all-or-nothing | `WeatherTestbedCommandList` |
 | Named selectors from a stage `selectors.json`, resolved on bundle Ready | `WeatherTestbedSelectors` |
-| Scenario host (setup through `SimQueryHost::Execute`, walkthrough on the shared view) | `WeatherScenarioHost` |
+| Scenario host (setup through `SimQueryHost::Execute`, walkthrough on the shared view, launch scenario from a `scenario` config key, a mode-provider seam for the Feature 4 mode guard) | `WeatherScenarioHost` (incl. `SetLaunchScenario`) |
 | View host: DraoiHexWorldView fed by one or more field offers, a view config and overlays | `WeatherViewHost` |
 | Card section skeleton (stage controls posting commands) and its model | `WeatherTestbedCardSection`, `WeatherTestbedCardModel` |
 | Observation: world-ready metric, step-ms readout against a budget, trace zones, health pass-through | `WeatherTestbedModule` |
@@ -82,10 +82,12 @@ Cluiche/Assets/CoW/Stages/HydrologyTestbed/
 | `coast-range` (default) | `coast_range` | `scripted` | `["hydro"]` | fixed (preset-driven) |
 | `dry-interior` | `dry_interior` | `scripted` | `["hydro"]` | fixed |
 | `coast-range-coupled` | `coast_range` | `coupled` | `["weather","hydro"]` | weather |
+| `scenario-<id>` (one per scenario) | the scenario's world | the scenario's `mode` | per mode | per mode |
 
 - **Scripted:** `HydrologyModule` runs on the fixed-input driver. `WeatherModule` is present but never stepped, and no weather health cause is raised for it.
 - **Default preset:** at bundle Ready the stage posts `cow.hydro.preset name=<default_preset>` (config, default `melt_pulse`) and pauses at the first week, so the setup is readable.
 - **Coupled:** DraoiHexWorldWeather supplies the input, and `cow.hydro.preset name=<n> mode=coupled` applies the fills only.
+- **Scenario presets:** each `scenario-<id>` preset sets the `scenario` key, and the host runs that scenario at bundle Ready, the same as WeatherTestbed (2026-12-14).
 - **Changing mode means relaunching** with the other preset. `status` reports the mode.
 
 ### Live tools
@@ -217,4 +219,4 @@ None open. The host shape (composition) and the showcase length (seconds) were s
 
 ## Status
 
-**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No code. Plan: stage-and-world.plan.md. Next: implement (see the plan for the build order).

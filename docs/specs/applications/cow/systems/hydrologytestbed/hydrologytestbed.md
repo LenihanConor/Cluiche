@@ -288,7 +288,7 @@ None open. The three questions from the first rewrite are settled under Resolved
 
 ## Status
 
-**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No code. Plan: hydrologytestbed.plan.md. Next: implement (see the plan for the build order).
 
 **Known blockers:**
 - Real worlds wait on the baked precheck fix (Bake Test Worlds row 6, decided 2026-12-14). Test 3 also waits for World Generation amendment 8 (consumer-amendments row 14).

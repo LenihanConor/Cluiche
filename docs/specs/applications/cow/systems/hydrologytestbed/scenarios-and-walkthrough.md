@@ -29,7 +29,7 @@ This feature also owns the vocabulary file and its sync test, a setup-agreement 
 
 - The shared format, loader, validator, host and commands (built, CoW-Shared). No validator rule is added here.
 - Showing check results in the game (PD-015). The checks, layers and verdict belong to other features.
-- A `scenario` launch value. WeatherTestbed has it (`WeatherScenarioHost::SetLaunchScenario` plus `scenario-*` presets); HydrologyTestbed reuses the same shape.
+- A new launch mechanism. The `scenario` launch value moves into the shared host with Feature 1, and HydrologyTestbed adds one `scenario-<id>` preset per scenario, the same as WeatherTestbed (2026-12-14).
 
 ## Design
 
@@ -153,4 +153,4 @@ Iterate with scoped filters, with one full run at the end. The gap audit is the 
 
 ## Status
 
-**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No code. Plan: scenarios-and-walkthrough.plan.md. Next: implement (see the plan for the build order).

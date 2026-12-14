@@ -80,8 +80,8 @@ Notes:
 - A registry-versus-plan test proves that every registered check in a mode is fed by at least one run of that mode.
 - **H2's dry year** uses a feature-local `ScaledWaterInput`. It scales rain only, and at scale 1.0 it equals the wrapped input bit for bit. This is the only place a scale is applied; the live stage uses presets.
 - **H8's base-weather tail** (`TailedWaterInput`, feature-local) repeats the preset's base-week values until week 1,300.
-- **Executors.** D1–D5 need range counts 1, 2, 7 and 16 plus serial. The runner's `ExecutorKind` has `Capped` and `ReverseOrder7` today. Adding the missing kinds is an **additive Draoi change**, covered by the user's 2026-12-14 confirmation of the Draoi runner work. It should be implemented with the adapter.
-- **Worlds.** Until the real bundles pass their prechecks, `Testing/HydrologyTestbedStubWorlds` serves hand-built `coast` and `dry` worlds (built over `HydrologyTestGrids.h`), with a long river, a crossing, a dry basin, a lake basin and cold high cells. This is the same arrangement as WeatherTestbed's stub worlds.
+- **Executors.** D1–D5 need range counts 1, 2, 7 and 16 plus serial. The runner's `ExecutorKind` has `Capped` and `ReverseOrder7` today. The new kinds are `Fixed1`, `Fixed2`, `Fixed7`, `Fixed16` and `Serial` (named 2026-12-14). Adding them is an **additive Draoi change**, covered by the user's 2026-12-14 confirmation of the Draoi runner work. It should be implemented with the adapter.
+- **Worlds.** Until the real bundles pass their prechecks, `Testing/HydrologyTestbedStubWorlds` serves hand-built `coast` and `dry` worlds (built over `HydrologyTestGrids.h`), with a long river, a crossing, a dry basin, a lake basin and cold high cells. This is the same arrangement as WeatherTestbed's stub worlds. When the hydrology prechecks are added to the shipped recipes, a re-seed is accepted if one is needed. It moves WeatherTestbed's baseline, which is still empty (2026-12-14); the seed is reviewed at the Bake row 6 gate.
 
 ### The two SLOW tests
 
@@ -165,4 +165,4 @@ Iterate with `--layer draoi` and `--layer cow` filters, with one full run at the
 
 ## Status
 
-**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No plan, no code. Next: write the plans.
+**Status:** `Approved` (2026-12-14, user). Rewritten the same day from the 2026-11-24 design. No code. Plan: headless-runner.plan.md. Next: implement (see the plan for the build order).
