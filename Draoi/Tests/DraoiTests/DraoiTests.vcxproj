@@ -260,6 +260,17 @@
     <ClCompile Include="Weather\TestWeatherStormGenesis.cpp" />
     <ClCompile Include="Weather\TestWeatherGenesisStep.cpp" />
     <ClCompile Include="Weather\TestWeatherFronts.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineRouting.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineCascade.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineLocal.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineBasin.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineFlood.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelinePassability.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineConservation.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineDeterminism.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineGolden.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPipelineLifecycle.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyWaterInput.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
