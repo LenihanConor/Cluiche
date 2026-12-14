@@ -1,7 +1,7 @@
 # Feature Spec: Bake Test Worlds (Feature 5)
 
 **Parent:** @docs/specs/applications/draoi/systems/draoihexworldsimrunner/draoihexworldsimrunner.md (Feature 5)
-**Status:** `Approved` (2026-12-10, user: "implement" after the draft was presented). Plan: @docs/specs/applications/draoi/systems/draoihexworldsimrunner/bake-test-worlds.plan.md
+**Status:** `Done` (2026-12-10, user: "implement" after the draft was presented). Plan: @docs/specs/applications/draoi/systems/draoihexworldsimrunner/bake-test-worlds.plan.md
 **Gameplay Domains:** world generation, weather
 **Origin:** Backlog task "HexWorldTestWorlds" (split from World Tooling 2026-12-05); PD-015 tool tiers (@docs/research/tool_tiers_hexworld_worldsim/summary.md). Interview 2026-12-10.
 **Depends on:** Feature 3 (`BakedWorld`, `IBakedWorldSource`, Done). `DraoiHexWorldTerrain` (`TerrainGenerator`, `WorldFiles.h`, `WorldJson.h`). `DraoiHexWorldWeather` (`PrevailingDirection`, already a dependency of this package through Feature 4). DraoiHexWorldAssetBundle (CoW; `cow.world_bundle`, `cow.world.terrain.bake`, `bundle.save_as`, all built).
@@ -41,7 +41,7 @@ The two bundles in `Cluiche/Assets/CoW/Global/Worlds/` are recipes. Any change t
 
 ## Acceptance Criteria
 
-1. **Recipes.** A recipe is `{id, displayName, preset, seed, size, prechecks[]}` (plain struct). The shipped table (CoW data, not Draoi) holds `coast_range` = highlands / 7 / Small and `dry_interior` = continental / 11 / Small, each with its declared precheck ids. Unknown precheck id in a recipe is rejected with the id named.
+1. **Recipes.** A recipe is `{id, displayName, preset, seed, size, prechecks[]}` (plain struct). The shipped table (CoW data, not Draoi) holds `coast_range` = highlands / 2 / Small and `dry_interior` = continental / 6 / Small, each with its declared precheck ids. Unknown precheck id in a recipe is rejected with the id named.
 2. **Prechecks.** Five pure functions over terrain: `ocean_present`, `coast_band`, `interior_far_from_water`, `ridge_crosses_wind`, `lowlands_downstream`. Each returns `{id, passed, measured, threshold, margin}`. The two wind prechecks take the prevailing wind direction as an input argument (the library does not read weather configuration). Thresholds come with the recipe or a defaults struct, never hard-coded in the check.
 3. **Prechecks over a world.** `RunPrechecks(recipe, world, wind)` runs exactly the recipe's declared prechecks over a finished `WorldStructure` and returns every result plus the first failure (id, measured value, margin). It generates nothing and writes nothing. The CoW bake generates the world with the same configured generation CoW uses at load (so baked equals what a load would produce), calls it, and on any failure refuses the bake.
 4. **Determinism.** Generating and exporting the same recipe twice in one process gives identical serialised terrain bytes and an identical hash.
@@ -127,8 +127,8 @@ New package dependency to confirm: `DraoiHexWorldSimRunner` gains `DraoiHexWorld
 1. **Where does the wind input come from?** The wind prechecks take one prevailing-wind angle per world, derived by CoW with `PrevailingDirection` from the sidecar band at the map's mid latitude and recorded in the report. Wind actually varies with latitude (the band flips sign across it), so one angle may be coarse. Revisit if `ridge_crosses_wind` proves unreliable. (Discovery 2026-12-10: convention radians, ccw, 0 = east, y down.)
 2. ~~Hash definition~~ **Resolved 2026-12-10:** the existing `WorldContentHash` (canonical JSON) and the catalogue `terrain_hash`. Note the exported world embeds `provenance` (seed, generator_version, rules_version, biome_registry_hash, preset_id), so the hash also changes on a rules, biome or generator change; that is intended, since the baked world is then stale.
 3. ~~Do the two worlds pass the prechecks?~~ **Resolved 2026-12-14 (user):** both failed the first diagnostic (`coast_range`: `ridge_crosses_wind` 4/6, `lowlands_downstream` 10/20; `dry_interior`: `interior_far_from_water` 0/30 on Small).
-   - **`dry_interior`:** `interiorMinDistance` goes from 8 to **6** steps, matching the drought preset's own `far_water` definition (6+ hex steps from water). Check that WeatherTestbed's Test 6 and 7 inland bands still agree with it.
-   - **`coast_range`:** re-pick the `highlands` seed with a sweep (seeds 1 to 200, the four declared prechecks; take the lowest passing seed) and keep the thresholds.
+   - **`dry_interior`:** (Done 2026-12-14: with 6, continental seed 11 had 0 interior cells, so seeds 1-200 were swept; lowest passing is 6, interior 45/30.) `interiorMinDistance` goes from 8 to **6** steps, matching the drought preset's own `far_water` definition (6+ hex steps from water). Check that WeatherTestbed's Test 6 and 7 inland bands still agree with it.
+   - **`coast_range`:** (Done 2026-12-14: lowest passing seed is 2, lowlands 22/20.) re-pick the `highlands` seed with a sweep (seeds 1 to 200, the four declared prechecks; take the lowest passing seed) and keep the thresholds.
    - **If no seed passes,** the cause is the mid-latitude wind choice (Question 1), and it goes back to the user. Thresholds are not relaxed silently.
    - Row 6 then bakes both worlds for the user's review.
 4. **Hand-authored bundle records.** `SourceWriter` refuses to overwrite catalogue records it did not author, and the two existing `.cowworld` entries are hand-authored. The bake command may need an ownership change on those two records; the plan's CoW task checks first and asks.

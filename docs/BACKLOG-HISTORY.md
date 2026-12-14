@@ -273,6 +273,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **Leaner `ApplicationManifestV3`** | 2026-12-14 | Moved by `dia docs backlog move` |
 | CoW | **`scenario=<id>` launch parameter** (with WeatherTestbed, HexWorldEditor, HexWorldInspector) | 2026-12-14 | Moved by `dia docs backlog move` |
 | CoW | **World-sim test inputs on one pattern** (with DraoiHexWorldWeather, DraoiHexWorldHydrology, DraoiHexWorldEcology) | 2026-12-14 | Moved by `dia docs backlog move` |
+| CoW | **HexWorldTestWorlds** (split from World Tooling 2026-12-05) | 2026-12-14 | Moved by `dia docs backlog move` |
 
 ---
 
