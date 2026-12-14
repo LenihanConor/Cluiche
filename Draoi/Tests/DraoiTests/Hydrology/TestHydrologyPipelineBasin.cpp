@@ -604,3 +604,197 @@ TEST(HydrologyPipelineBasinLevel, BitIdenticalAcrossExecutorsOverFillAndDryDown)
     HT::ReverseRangeExecutor rev;
     expectSame(run(rev), "reverse");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 16: lake-only worlds (basinsFromLakesOnly, AC 16 level and makeup half). Each lake's volume is pinned at its capacity (4.5 s on
+// the column footprint), inflow passes straight through to the spill cell the same week, and the evaporation the lake cannot take
+// without dropping below capacity is `fixedLakeMakeup`, which is also counted in `in`. Lake A is column x=1 (spill cell (1,5)),
+// lake B column x=4 (spill cell (4,5)). Evaporation per lake and week = basin.evap_rate * meanT * openCells (hand arithmetic).
+namespace
+{
+    struct LakeOnlyRig : BasinRig
+    {
+        uint32_t spillA = 0, spillB = 0;
+        HydrologyTerrain t;
+        explicit LakeOnlyRig(float evapRate = 0.0f)
+        {
+            params.basinEvapRate = evapRate;
+            lakeColumns = { 1, 4 };
+            t = MakeLakesOnlyWorld();
+            spillA = At(t, 1, 5);
+            spillB = At(t, 4, 5);
+        }
+        bool Init() { return BasinRig::Init(t); }
+        double Capacity() const { return 4.5 * static_cast<double>(params.basinDepthScale); }
+        double SpillStore(uint32_t cell) { return static_cast<double>(F().surfaceWater[cell]) + static_cast<double>(F().riverStore[cell]); }
+        void WarmLake(uint32_t column, float temperature)
+        {
+            for (uint32_t y = 1; y <= 4; ++y) temp[At(t, column, y)] = temperature;
+        }
+        void ExpectPinned(const char* what)
+        {
+            const double cap = Capacity();
+            for (uint32_t w = 0; w < sim.WorkingBasins().Size(); ++w)
+            {
+                EXPECT_FLOAT_EQ(sim.Basins().volume[w], static_cast<float>(cap)) << what << " basin " << w;
+                EXPECT_FLOAT_EQ(sim.Basins().level[w], kSpill) << what << " basin " << w;
+            }
+        }
+    };
+}
+
+TEST(HydrologyPipelineLakeOnly, LakeNeverChangesLevelOver52WeeksOfRainDroughtAndWarmth)
+{
+    LakeOnlyRig r(2.0f);
+    ASSERT_TRUE(r.Init()) << r.err.AsCStr();
+    ASSERT_EQ(r.sim.WorkingBasins().Size(), 2u);
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t week = 0; week < 52; ++week)
+    {
+        const float rainA = week < 13 ? 12.0f : (week < 26 ? 0.0f : (week < 39 ? 1.0f : 0.0f));
+        r.rain[At(r.t, 1, 2)] = rainA;
+        r.rain[At(r.t, 4, 3)] = (week % 5 == 0) ? 20.0f : 0.0f;
+        r.WarmLake(1, 0.3f + 0.6f * static_cast<float>(week % 13) / 12.0f);   // 0.3 .. 0.9
+        r.WarmLake(4, week < 26 ? 0.9f : 0.0f);
+        r.Step(ex);
+        r.ExpectPinned("week");
+        for (uint32_t y = 1; y <= 4; ++y)
+        {
+            EXPECT_TRUE(r.sim.Inundated()[At(r.t, 1, y)]) << week;
+            EXPECT_TRUE(r.sim.Inundated()[At(r.t, 4, y)]) << week;
+        }
+        ExpectBalanced(r.sim.LastTotals(), "52 weeks");
+    }
+}
+
+TEST(HydrologyPipelineLakeOnly, InflowPassesStraightThroughToTheSpillCellTheSameWeek)
+{
+    LakeOnlyRig r(0.0f);
+    ASSERT_TRUE(r.Init()) << r.err.AsCStr();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (float rain : { 7.0f, 3.0f, 0.5f })
+    {
+        const double beforeA = r.SpillStore(r.spillA), beforeB = r.SpillStore(r.spillB);
+        r.rain[At(r.t, 1, 2)] = rain;
+        r.Step(ex);
+        EXPECT_NEAR(r.SpillStore(r.spillA) - beforeA, rain, 1e-5) << rain;   // spill = inflow, no evaporation
+        EXPECT_NEAR(r.SpillStore(r.spillB) - beforeB, 0.0, 1e-9) << rain;
+        EXPECT_DOUBLE_EQ(r.sim.LastTotals().fixedLakeMakeup, 0.0);
+        EXPECT_DOUBLE_EQ(r.sim.LastTotals().basinEvapOut, 0.0);
+        r.ExpectPinned("passthrough");
+        ExpectBalanced(r.sim.LastTotals(), "passthrough");
+    }
+}
+
+// Lake A at T = 0.5 over four open cells with evap_rate 2: evap = 2 * 0.5 * 4 = 4 per week. Rain R on a lake cell: the lake
+// takes max(0, 4 - R) from the imaginary source and spills max(0, R - 4).
+TEST(HydrologyPipelineLakeOnly, EvaporationShortfallIsFixedLakeMakeupAndCountsInIn)
+{
+    struct Case { float rain; double makeup, spill; };
+    for (const Case c : { Case{ 0.0f, 4.0, 0.0 }, Case{ 1.5f, 2.5, 0.0 }, Case{ 4.0f, 0.0, 0.0 }, Case{ 6.0f, 0.0, 2.0 } })
+    {
+        LakeOnlyRig r(2.0f);
+        ASSERT_TRUE(r.Init()) << r.err.AsCStr();
+        r.WarmLake(1, 0.5f);
+        r.rain[At(r.t, 1, 2)] = c.rain;
+        Dia::ParallelExecutor::SerialExecutor ex;
+        const double before = r.SpillStore(r.spillA);
+        r.Step(ex);
+        const WaterTotals& tot = r.sim.LastTotals();
+        EXPECT_NEAR(tot.basinEvapOut, 4.0, 1e-6) << c.rain;
+        EXPECT_NEAR(tot.fixedLakeMakeup, c.makeup, 1e-6) << c.rain;
+        EXPECT_NEAR(tot.in, static_cast<double>(c.rain) + c.makeup, 1e-6) << c.rain;
+        EXPECT_NEAR(r.SpillStore(r.spillA) - before, c.spill, 1e-6) << c.rain;
+        r.ExpectPinned("shortfall");
+        ExpectBalanced(tot, "shortfall");
+    }
+}
+
+TEST(HydrologyPipelineLakeOnly, InflowAboveEvaporationHasNoMakeup)
+{
+    LakeOnlyRig r(2.0f);
+    ASSERT_TRUE(r.Init()) << r.err.AsCStr();
+    r.WarmLake(1, 0.5f);
+    r.rain[At(r.t, 1, 2)] = 9.0f;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t week = 0; week < 4; ++week)
+    {
+        const double before = r.SpillStore(r.spillA);
+        r.Step(ex);
+        EXPECT_DOUBLE_EQ(r.sim.LastTotals().fixedLakeMakeup, 0.0) << week;
+        EXPECT_NEAR(r.SpillStore(r.spillA) - before, 5.0, 1e-5) << week;   // 9 in, 4 evaporated
+        ExpectBalanced(r.sim.LastTotals(), "no makeup");
+    }
+}
+
+// A volume that starts below capacity (a phase seed or a restore) is refilled from the same source and counted the same way.
+TEST(HydrologyPipelineLakeOnly, VolumeStartingBelowCapacityIsRefilledAsMakeup)
+{
+    LakeOnlyRig r(0.0f);
+    ASSERT_TRUE(r.Init()) << r.err.AsCStr();
+    r.B().volume[0] = static_cast<float>(0.5 * r.Capacity());
+    r.sim.RebaselineStorage();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.Step(ex);
+    EXPECT_NEAR(r.sim.LastTotals().fixedLakeMakeup, 0.5 * r.Capacity(), 1e-4);
+    EXPECT_NEAR(r.sim.LastTotals().in, 0.5 * r.Capacity(), 1e-4);
+    r.ExpectPinned("refill");
+    ExpectBalanced(r.sim.LastTotals(), "refill");
+    r.Step(ex);
+    EXPECT_DOUBLE_EQ(r.sim.LastTotals().fixedLakeMakeup, 0.0);
+}
+
+TEST(HydrologyPipelineLakeOnly, BitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> surface, river, volume, level, openWater;
+        double makeup = 0.0, evap = 0.0, in = 0.0;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        LakeOnlyRig r(1.3f);
+        EXPECT_TRUE(r.Init()) << r.err.AsCStr();
+        Snapshot sn;
+        for (uint32_t week = 0; week < 30; ++week)
+        {
+            r.rain[At(r.t, 1, 2)] = (week % 7 < 3) ? 6.5f : 0.0f;
+            r.rain[At(r.t, 4, 3)] = (week % 4 == 0) ? 11.0f : 0.0f;
+            r.WarmLake(1, 0.2f + 0.05f * static_cast<float>(week % 9));
+            r.WarmLake(4, 0.7f);
+            r.Step(ex);
+            sn.makeup += r.sim.LastTotals().fixedLakeMakeup;
+            sn.evap += r.sim.LastTotals().basinEvapOut;
+            sn.in += r.sim.LastTotals().in;
+        }
+        const HydrologyFields& f = r.sim.Fields();
+        for (uint32_t i = 0; i < r.n; ++i)
+        {
+            sn.surface.push_back(f.surfaceWater[i]); sn.river.push_back(f.riverStore[i]); sn.openWater.push_back(f.openWater[i]);
+        }
+        for (uint32_t w = 0; w < 2; ++w) { sn.volume.push_back(r.sim.Basins().volume[w]); sn.level.push_back(r.sim.Basins().level[w]); }
+        return sn;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    EXPECT_GT(ref.makeup, 0.0);
+    auto same = [](const auto& a, const auto& b) {
+        return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0]));
+    };
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.river, ref.river)) << what;
+        EXPECT_TRUE(same(s.openWater, ref.openWater)) << what;
+        EXPECT_TRUE(same(s.volume, ref.volume)) << what;
+        EXPECT_TRUE(same(s.level, ref.level)) << what;
+        EXPECT_EQ(0, std::memcmp(&s.makeup, &ref.makeup, sizeof(double))) << what;
+        EXPECT_EQ(0, std::memcmp(&s.evap, &ref.evap, sizeof(double))) << what;
+        EXPECT_EQ(0, std::memcmp(&s.in, &ref.in, sizeof(double))) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}

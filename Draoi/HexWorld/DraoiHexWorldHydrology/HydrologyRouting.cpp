@@ -141,12 +141,14 @@ void RunCascade(StepContext& ctx)
     double* inflow = &ctx.cascade->inflow[0];
     double* chunkSea = &ctx.cascade->chunkSeaOut[0];
     double* chunkEvap = &ctx.cascade->chunkEvapOut[0];
+    double* chunkMakeup = &ctx.cascade->chunkMakeup[0];
+    const bool lakesOnly = terrain.basinsFromLakesOnly;
     double* direct = workingCount ? &ctx.cascade->basinDirect[0] : nullptr;
 
     ctx.executor->ParallelFor(chunkCount, 1, [&](uint32_t begin, uint32_t end) {
         for (uint32_t g = begin; g < end; ++g)
         {
-            double sea = 0.0, evapOut = 0.0;
+            double sea = 0.0, evapOut = 0.0, makeup = 0.0;
             // Delivers `amount` to cell `d`: Ocean is the sea; an inundated cell or a basin's pit is that basin's node;
             // anything else is that cell's inflow. `ownBasin` is the basin whose pit cell is delivering (kNoBasin otherwise):
             // a pit stepping into its own footprint has no cell edge, so that water joins the basin node as well.
@@ -181,10 +183,17 @@ void RunCascade(StepContext& ctx)
                                     if (inundated[terrain.basinCells[j]]) sumT += static_cast<double>(temperature[terrain.basinCells[j]]);
                             const double meanT = sumT / static_cast<double>(openCount[w]);
                             const double openCells = static_cast<double>(openCount[w]) * (1.0 - static_cast<double>(basins.iceFraction[w]));
-                            const double evap = std::min(evapRate * meanT * openCells, volume);
+                            // A lake-only lake evaporates its full share (the shortfall below capacity is made up next); a basin only what it holds.
+                            const double want = evapRate * meanT * openCells;
+                            const double evap = lakesOnly ? std::max(want, 0.0) : std::min(want, volume);
                             if (evap > 0.0) { volume -= evap; evapOut += evap; }
                         }
                         const double capacity = static_cast<double>(ctx.curves[w].Capacity());
+                        if (lakesOnly && volume < capacity)
+                        {
+                            makeup += capacity - volume;   // refilled from an imaginary source so the level never moves
+                            volume = capacity;
+                        }
                         if (volume > capacity)
                         {
                             route(volume - capacity, rec.spillCell, kNoBasin);
@@ -212,13 +221,16 @@ void RunCascade(StepContext& ctx)
             }
             chunkSea[g] = sea;
             chunkEvap[g] = evapOut;
+            chunkMakeup[g] = makeup;
         }
     });
 
-    double seaOut = 0.0, evap = 0.0;
-    for (uint32_t g = 0; g < chunkCount; ++g) { seaOut += chunkSea[g]; evap += chunkEvap[g]; }   // range order: bit-identical at any executor split
+    double seaOut = 0.0, evap = 0.0, fixedMakeup = 0.0;
+    for (uint32_t g = 0; g < chunkCount; ++g) { seaOut += chunkSea[g]; evap += chunkEvap[g]; fixedMakeup += chunkMakeup[g]; }   // range order: bit-identical at any executor split
     ctx.totals->seaOut += seaOut;
     ctx.totals->basinEvapOut += evap;
+    ctx.totals->fixedLakeMakeup += fixedMakeup;
+    ctx.totals->in += fixedMakeup;   // the imaginary source is new water: the balance closes
 }
 
 } // Draoi::HexWorld::Hydrology

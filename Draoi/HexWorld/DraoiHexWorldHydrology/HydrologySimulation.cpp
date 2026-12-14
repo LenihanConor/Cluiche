@@ -446,6 +446,9 @@ void HydrologySimulation::BuildRoutingTables()
     mCascade.chunkEvapOut.RemoveAll();
     mCascade.chunkEvapOut.Reserve(mTrees.ChunkCount() + 8);
     for (uint32_t i = 0; i < mTrees.ChunkCount(); ++i) mCascade.chunkEvapOut.Add(0.0);
+    mCascade.chunkMakeup.RemoveAll();
+    mCascade.chunkMakeup.Reserve(mTrees.ChunkCount() + 8);
+    for (uint32_t i = 0; i < mTrees.ChunkCount(); ++i) mCascade.chunkMakeup.Add(0.0);
     mCascade.basinDirect.RemoveAll();
     mCascade.basinDirect.Reserve(mWorkingBasins.Size() + 8);
     for (uint32_t w = 0; w < mWorkingBasins.Size(); ++w) mCascade.basinDirect.Add(0.0);

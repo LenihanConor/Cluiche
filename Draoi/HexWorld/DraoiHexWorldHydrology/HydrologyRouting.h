@@ -41,6 +41,7 @@ struct CascadeScratch
     Dia::Core::Containers::DynamicArray<double> inflow;       // per node (cells then working basins)
     Dia::Core::Containers::DynamicArray<double> chunkSeaOut;  // per chunk
     Dia::Core::Containers::DynamicArray<double> chunkEvapOut; // per chunk: basin open-water evaporation
+    Dia::Core::Containers::DynamicArray<double> chunkMakeup;  // per chunk: lake-only fixedLakeMakeup
     // Per working basin: rain / extra water that landed on its inundated cells this week (P0, task 10, fills it before the
     // cascade; the basin node consumes it and resets it to zero).
     Dia::Core::Containers::DynamicArray<double> basinDirect;

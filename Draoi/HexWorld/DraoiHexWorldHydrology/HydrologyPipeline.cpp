@@ -37,7 +37,7 @@ namespace {
 // Pass table, fixed order (RunPasses calls P0..P11 in this order). Each pass is filled by the task named; a pass whose task has
 // not landed is an empty stub (P8 to P10 here), so Step stays valid and the balance holds meanwhile.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
-//   P1  Freeze                 (task 11)      P7  Basin level                     (task 15, lake-only 16)
+//   P1  Freeze                 (task 11)      P7  Basin level                     (task 15; lake-only in 16: no level change, the cascade pins the volume)
 //   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
