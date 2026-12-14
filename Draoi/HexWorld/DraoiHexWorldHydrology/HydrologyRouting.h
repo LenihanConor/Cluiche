@@ -45,9 +45,9 @@ struct CascadeScratch
     // cascade; the basin node consumes it and resets it to zero).
     Dia::Core::Containers::DynamicArray<double> basinDirect;
     // Local passes (P0, P2): per-cell staging of water that landed on an inundated cell (gathered per basin in basin cell
-    // order, no atomics), and three per-chunk partial sums (in, drawOut, drawUnmet) over fixed kLocalChunkCells chunks.
+    // order, no atomics), and four per-chunk partial sums (in, drawOut, drawUnmet, etOut) over fixed kLocalChunkCells chunks.
     Dia::Core::Containers::DynamicArray<double> cellDirect;   // per cell
-    Dia::Core::Containers::DynamicArray<double> chunkAcc;     // 3 per local chunk
+    Dia::Core::Containers::DynamicArray<double> chunkAcc;     // 4 per local chunk
 };
 
 // Local passes run over fixed chunks of cells so per-chunk partial sums, combined in chunk order, are identical at any

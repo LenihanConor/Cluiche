@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -36,6 +37,7 @@ namespace
         {
             params.freezeRate = 0.0f;
             std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
+            params.evapEtRate = params.evapSurfaceRate = 0.0f;   // P4 has its own suite (HydrologyPipelineEt)
         }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
@@ -1127,6 +1129,431 @@ TEST(HydrologyPipelineSoil, BitIdenticalAcrossExecutors)
         EXPECT_TRUE(same(s.surface, ref.surface)) << what;
         EXPECT_TRUE(same(s.soil, ref.soil)) << what;
         EXPECT_TRUE(same(s.ground, ref.ground)) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 13: P4 ET and sinks (AC 7, 8, 26 array contract, AC 3 sink half). Expected values are hand arithmetic from the spec:
+//   etSoil = min(soil, et_rate * T * veg_factor[biome] * etMultiplier * soil);  etSurface = min(surface, surface_rate * T * surface)
+//   (the surface term ignores the multiplier); draw (sinks.draw + negative extraWater) comes from surface, then soil, never
+//   riverStore, clipped to what is there, the rest reported in drawUnmet; a draw on an inundated cell is entirely unmet.
+// ET runs on the stores P3 leaves (infil_rate is zero here, so they are the seeded ones); routing is held still.
+// The sum-of-providers and product-of-multipliers properties are tested at the CoW adapter (AC 26); the pipeline only sees
+// the already-combined arrays, so no test here.
+namespace
+{
+    struct EtRig : LakeRig
+    {
+        BiomeIndex a = kNoBiome, b = kNoBiome;   // every cell is biome a except (7,3), which is biome b
+        EtRig()
+        {
+            r.params.routingHillslopeRelease = 0.0f;
+            r.params.routingReleaseMin = 0.0f;
+            r.params.routingReleaseSlope = 0.0f;
+            r.params.routingReleaseFloor = 0.0f;
+            r.params.basinEvapRate = 0.0f;
+            r.params.soilPercolationRate = 0.0f;   // P3 would move soil above field capacity to ground water
+            r.params.evapEtRate = 0.5f;
+            r.params.evapSurfaceRate = 0.2f;
+            const std::vector<BiomeIndex> biomes = Land(r.params);
+            a = biomes[0];
+            b = biomes[1];
+            r.params.vegFactor[a] = 0.4f;
+            r.params.vegFactor[b] = 1.0f;
+        }
+        static std::vector<BiomeIndex> Land(const HydrologyParameters& p)
+        {
+            std::vector<BiomeIndex> out;
+            for (BiomeIndex x = 0; x < T::ShippedBiomeRegistry().Count(); ++x)
+                if (p.soilCapacity[x] > 0.0f) out.push_back(x);
+            return out;
+        }
+        bool InitEt()
+        {
+            t = MakeBasinWithInflowAndOutflow();
+            for (uint32_t i = 0; i < t.biome.Size(); ++i) t.biome[i] = a;
+            t.biome[At(t, 7, 3)] = b;
+            n = static_cast<uint32_t>(t.width) * t.height;
+            if (!r.Init(t)) return false;
+            SetLake(r, 3.0 * r.params.basinDepthScale);
+            return true;
+        }
+        uint32_t A() const { return At(t, 6, 3); }
+        uint32_t B() const { return At(t, 7, 3); }
+        void Seed(uint32_t c, float surface, float soil, float river = 0.0f)
+        {
+            r.F().surfaceWater[c] = surface;
+            r.F().soilMoisture[c] = soil;
+            r.F().riverStore[c] = river;
+            r.sim.RebaselineStorage();
+        }
+        const HydrologyFields& Fl() { return r.sim.Fields(); }
+        const WaterTotals& Tot() { return r.sim.LastTotals(); }
+        // One Step with per-cell temperature, optional multiplier / draw / extra arrays.
+        void StepWith(Inputs& in, const std::vector<float>* mult = nullptr, const std::vector<float>* draw = nullptr)
+        {
+            WaterInput w = in.Make();
+            if (mult) w.sinks.etMultiplier = mult->data();
+            if (draw) w.sinks.draw = draw->data();
+            Dia::ParallelExecutor::SerialExecutor ex;
+            r.sim.Step(r.params, w, ex);
+        }
+    };
+}
+
+TEST(HydrologyPipelineEt, ZeroTemperatureGivesExactlyZeroEt)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    L.Seed(L.A(), 1.0f, 2.0f);
+    Inputs in(L.n);   // T = 0
+    L.StepWith(in);
+    EXPECT_EQ(L.Fl().surfaceWater[L.A()], 1.0f);
+    EXPECT_EQ(L.Fl().soilMoisture[L.A()], 2.0f);
+    EXPECT_EQ(L.Tot().etOut, 0.0);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, SoilEtScalesWithVegFactorOfTheBiome)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    L.Seed(L.A(), 0.0f, 2.0f);
+    L.r.F().soilMoisture[L.B()] = 2.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.A()] = in.temp[L.B()] = 0.8f;
+    L.StepWith(in);
+    const double T8 = static_cast<double>(0.8f);
+    const double lossA = 0.5 * T8 * 0.4 * 2.0;   // 0.32
+    const double lossB = 0.5 * T8 * 1.0 * 2.0;   // 0.8
+    EXPECT_NEAR(L.Fl().soilMoisture[L.A()], 2.0 - lossA, 1e-5);
+    EXPECT_NEAR(L.Fl().soilMoisture[L.B()], 2.0 - lossB, 1e-5);
+    EXPECT_NEAR(L.Tot().etOut, lossA + lossB, 1e-5);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, EtMultiplierTwoRemovesTwiceTheNeutralEt)
+{
+    double neutralLoss = 0.0;
+    for (float m : { 1.0f, 2.0f })
+    {
+        EtRig L;
+        ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+        L.Seed(L.B(), 0.0f, 3.0f);
+        Inputs in(L.n);
+        in.temp[L.B()] = 0.5f;
+        std::vector<float> mult(L.n, 1.0f);
+        mult[L.B()] = m;
+        L.StepWith(in, &mult);
+        const double loss = 3.0 - static_cast<double>(L.Fl().soilMoisture[L.B()]);
+        EXPECT_NEAR(loss, 0.5 * 0.5 * 1.0 * m * 3.0, 1e-5) << "mult " << m;   // 0.75 * m
+        EXPECT_NEAR(L.Tot().etOut, loss, 1e-6);
+        if (m == 1.0f) neutralLoss = loss;
+        else EXPECT_NEAR(loss, 2.0 * neutralLoss, 1e-5);
+        ExpectBalance(L.Tot());
+    }
+}
+
+TEST(HydrologyPipelineEt, EtMultiplierIsClippedToWhatIsStored)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    L.r.params.evapEtRate = 0.6f;
+    L.Seed(L.B(), 0.0f, 3.0f);
+    Inputs in(L.n);
+    in.temp[L.B()] = 0.9f;   // 0.6 * 0.9 = 0.54 of the soil; x2 = 1.08 > 1: clipped
+    std::vector<float> mult(L.n, 1.0f);
+    mult[L.B()] = 2.0f;
+    L.StepWith(in, &mult);
+    EXPECT_NEAR(L.Fl().soilMoisture[L.B()], 0.0f, 1e-6);
+    EXPECT_NEAR(L.Tot().etOut, 3.0, 1e-5);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, SurfaceEvaporationIgnoresTheMultiplier)
+{
+    for (float m : { 1.0f, 3.0f })
+    {
+        EtRig L;
+        ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+        L.Seed(L.A(), 1.0f, 0.0f);
+        Inputs in(L.n);
+        in.temp[L.A()] = 0.5f;
+        std::vector<float> mult(L.n, 1.0f);
+        mult[L.A()] = m;
+        L.StepWith(in, &mult);
+        EXPECT_NEAR(L.Fl().surfaceWater[L.A()], 1.0 - 0.2 * 0.5 * 1.0, 1e-6) << "mult " << m;
+        EXPECT_NEAR(L.Tot().etOut, 0.1, 1e-6);
+        ExpectBalance(L.Tot());
+    }
+}
+
+TEST(HydrologyPipelineEt, DrawComesFromSurfaceThenSoilNeverRiverStore)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    L.Seed(L.A(), 0.3f, 0.5f, 0.7f);
+    Inputs in(L.n);   // T = 0: no ET
+    std::vector<float> draw(L.n, 0.0f);
+    draw[L.A()] = 0.6f;
+    L.StepWith(in, nullptr, &draw);
+    EXPECT_NEAR(L.Fl().surfaceWater[L.A()], 0.0f, 1e-6);
+    EXPECT_NEAR(L.Fl().soilMoisture[L.A()], 0.2f, 1e-6);
+    EXPECT_EQ(L.Fl().riverStore[L.A()], 0.7f);
+    EXPECT_NEAR(L.Tot().drawOut, 0.6, 1e-6);
+    EXPECT_NEAR(L.Tot().drawUnmet, 0.0, 1e-9);
+    EXPECT_NEAR(L.Tot().in, 0.0, 1e-9);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, DrawAboveStoredEmptiesBothAndReportsTheRest)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    L.Seed(L.A(), 0.3f, 0.5f, 0.7f);
+    Inputs in(L.n);
+    std::vector<float> draw(L.n, 0.0f);
+    draw[L.A()] = 2.0f;
+    L.StepWith(in, nullptr, &draw);
+    EXPECT_NEAR(L.Fl().surfaceWater[L.A()], 0.0f, 1e-6);
+    EXPECT_NEAR(L.Fl().soilMoisture[L.A()], 0.0f, 1e-6);
+    EXPECT_EQ(L.Fl().riverStore[L.A()], 0.7f);
+    EXPECT_NEAR(L.Tot().drawOut, 0.8, 1e-6);
+    EXPECT_NEAR(L.Tot().drawUnmet, 1.2, 1e-6);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, DrawOnInundatedCellIsEntirelyUnmet)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    const double volume = L.r.sim.Basins().volume[0];
+    Inputs in(L.n);
+    std::vector<float> draw(L.n, 0.0f);
+    draw[At(L.t, 1, 2)] = 0.4f;
+    L.StepWith(in, nullptr, &draw);
+    EXPECT_NEAR(L.Tot().drawOut, 0.0, 1e-9);
+    EXPECT_NEAR(L.Tot().drawUnmet, 0.4, 1e-6);
+    EXPECT_NEAR(L.r.sim.Basins().volume[0], volume, 1e-4);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, NegativeExtraWaterIsADrawWithTheSameRule)
+{
+    EtRig L;
+    ASSERT_TRUE(L.InitEt()) << L.r.err.AsCStr();
+    const uint32_t x = L.A(), y = L.B(), lake = At(L.t, 1, 2);
+    L.Seed(x, 0.2f, 0.1f, 0.4f);
+    L.r.F().surfaceWater[y] = 1.0f;
+    L.r.F().soilMoisture[y] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.extra[x] = -0.5f;   // 0.3 available, 0.2 unmet
+    in.extra[y] = -0.4f;   // plus a draw of 0.1: surface takes 0.5 in total
+    in.extra[lake] = -0.25f;   // inundated: unmet
+    std::vector<float> draw(L.n, 0.0f);
+    draw[y] = 0.1f;
+    L.StepWith(in, nullptr, &draw);
+    EXPECT_NEAR(L.Fl().surfaceWater[x], 0.0f, 1e-6);
+    EXPECT_NEAR(L.Fl().soilMoisture[x], 0.0f, 1e-6);
+    EXPECT_EQ(L.Fl().riverStore[x], 0.4f);
+    EXPECT_NEAR(L.Fl().surfaceWater[y], 0.5f, 1e-6);
+    EXPECT_NEAR(L.Fl().soilMoisture[y], 1.0f, 1e-6);
+    EXPECT_NEAR(L.Tot().drawOut, 0.3 + 0.5, 1e-6);
+    EXPECT_NEAR(L.Tot().drawUnmet, 0.2 + 0.25, 1e-6);
+    EXPECT_NEAR(L.Tot().in, 0.0, 1e-9);
+    ExpectBalance(L.Tot());
+}
+
+TEST(HydrologyPipelineEt, OceanCellsAreUntouched)
+{
+    HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    const uint32_t sea = At(t, 5, 5);
+    Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Reserve(4);
+    cells.Add(sea);
+    EtRig L;
+    MarkOcean(t, cells, L.r.ocean);
+    L.t = t;
+    L.n = static_cast<uint32_t>(t.width) * t.height;
+    ASSERT_TRUE(L.r.Init(t)) << L.r.err.AsCStr();
+    SetLake(L.r, 3.0 * L.r.params.basinDepthScale);
+    L.r.F().surfaceWater[sea] = 1.0f;
+    L.r.F().soilMoisture[sea] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[sea] = 0.9f;
+    in.extra[sea] = -0.5f;
+    std::vector<float> draw(L.n, 0.0f);
+    draw[sea] = 0.5f;
+    L.StepWith(in, nullptr, &draw);
+    EXPECT_EQ(L.Fl().surfaceWater[sea], 1.0f);
+    EXPECT_EQ(L.Fl().soilMoisture[sea], 1.0f);
+    EXPECT_EQ(L.Tot().etOut, 0.0);
+    EXPECT_EQ(L.Tot().drawOut, 0.0);
+    EXPECT_EQ(L.Tot().drawUnmet, 0.0);
+}
+
+namespace
+{
+    // Seeds a multi-chunk grid with stores and builds the weekly inputs; shared by the neutral-array and determinism tests.
+    struct EtGrid
+    {
+        static constexpr uint32_t kN = 40 * 20;
+        EtRig L;
+        bool Init()
+        {
+            L.r.params.evapEtRate = 0.3f;
+            L.r.params.evapSurfaceRate = 0.1f;
+            HydrologyTerrain t = TestGridDetail::BlankSized(40, 20);
+            const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+            TestGridDetail::AddColumnBasin(t, 3, 1, 4, beds, 9.0f, true);
+            for (uint32_t c = 0; c < kN; ++c) t.biome[c] = (c % 3 == 0) ? L.a : L.b;
+            L.t = t;
+            L.n = kN;
+            if (!L.r.Init(t)) return false;
+            for (uint32_t c = 0; c < kN; ++c)
+            {
+                L.r.F().surfaceWater[c] = 0.05f * static_cast<float>(c % 6);
+                L.r.F().soilMoisture[c] = 0.1f * static_cast<float>(c % 5);
+                L.r.F().riverStore[c] = 0.02f * static_cast<float>(c % 4);
+            }
+            L.r.sim.RebaselineStorage();
+            return true;
+        }
+        static Inputs Week(uint32_t w)
+        {
+            Inputs in(kN);
+            for (uint32_t c = 0; c < kN; ++c)
+            {
+                in.water[c] = 0.01f * static_cast<float>((c * 7 + w * 3) % 11);
+                in.temp[c] = static_cast<float>((c * 5 + w) % 10) / 10.0f;
+                in.extra[c] = (c % 31 == 0) ? -0.07f : 0.0f;
+            }
+            return in;
+        }
+    };
+}
+
+// AC 3 (sink half): null sink arrays behave as an explicit all-1 multiplier and an all-0 draw, bit for bit.
+TEST(HydrologyPipelineEt, NullSinkArraysEqualExplicitNeutralArrays)
+{
+    auto run = [](bool explicitArrays) {
+        EtGrid g;
+        EXPECT_TRUE(g.Init()) << g.L.r.err.AsCStr();
+        const std::vector<float> ones(EtGrid::kN, 1.0f), zeros(EtGrid::kN, 0.0f);
+        std::vector<float> s;
+        double etOut = 0.0, drawOut = 0.0, unmet = 0.0;
+        for (uint32_t w = 0; w < 8; ++w)
+        {
+            Inputs in = EtGrid::Week(w);
+            g.L.StepWith(in, explicitArrays ? &ones : nullptr, explicitArrays ? &zeros : nullptr);
+            etOut += g.L.Tot().etOut;
+            drawOut += g.L.Tot().drawOut;
+            unmet += g.L.Tot().drawUnmet;
+        }
+        for (uint32_t c = 0; c < EtGrid::kN; ++c)
+        {
+            s.push_back(g.L.Fl().surfaceWater[c]);
+            s.push_back(g.L.Fl().soilMoisture[c]);
+            s.push_back(g.L.Fl().riverStore[c]);
+        }
+        s.push_back(g.L.r.sim.Basins().volume[0]);
+        return std::make_tuple(s, etOut, drawOut, unmet);
+    };
+    const auto nullRun = run(false), explicitRun = run(true);
+    EXPECT_GT(std::get<1>(nullRun), 0.0);
+    EXPECT_GT(std::get<2>(nullRun), 0.0);
+    const auto& a = std::get<0>(nullRun);
+    const auto& b = std::get<0>(explicitRun);
+    ASSERT_EQ(a.size(), b.size());
+    EXPECT_EQ(0, std::memcmp(a.data(), b.data(), a.size() * sizeof(float)));
+    EXPECT_EQ(0, std::memcmp(&std::get<1>(nullRun), &std::get<1>(explicitRun), sizeof(double)));
+    EXPECT_EQ(0, std::memcmp(&std::get<2>(nullRun), &std::get<2>(explicitRun), sizeof(double)));
+    EXPECT_EQ(0, std::memcmp(&std::get<3>(nullRun), &std::get<3>(explicitRun), sizeof(double)));
+}
+
+// The balance closes every week with ET, draws and negative extraWater all active (etOut and drawOut are out terms).
+TEST(HydrologyPipelineEt, BalanceClosesEveryWeek)
+{
+    EtGrid g;
+    ASSERT_TRUE(g.Init()) << g.L.r.err.AsCStr();
+    std::vector<float> mult(EtGrid::kN), draw(EtGrid::kN);
+    for (uint32_t c = 0; c < EtGrid::kN; ++c)
+    {
+        mult[c] = 0.5f + 0.5f * static_cast<float>(c % 4);
+        draw[c] = (c % 11 == 0) ? 0.08f : 0.0f;
+    }
+    for (uint32_t w = 0; w < 10; ++w)
+    {
+        Inputs in = EtGrid::Week(w);
+        g.L.StepWith(in, &mult, &draw);
+        EXPECT_GT(g.L.Tot().etOut, 0.0) << "week " << w;
+        EXPECT_GT(g.L.Tot().drawOut, 0.0) << "week " << w;
+        ExpectBalance(g.L.Tot());
+    }
+}
+
+// Determinism: multi-chunk grid, ET + multiplier + draws + negative extraWater, bit-identical at 1, 2, 7, 16 ranges, serial, reverse.
+TEST(HydrologyPipelineEt, BitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> surface, soil, river;
+        double etOut = 0.0, drawOut = 0.0, drawUnmet = 0.0;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        EtGrid g;
+        EXPECT_TRUE(g.Init()) << g.L.r.err.AsCStr();
+        std::vector<float> mult(EtGrid::kN), draw(EtGrid::kN);
+        for (uint32_t c = 0; c < EtGrid::kN; ++c)
+        {
+            mult[c] = 0.5f + 0.5f * static_cast<float>(c % 4);
+            draw[c] = (c % 11 == 0) ? 0.08f : 0.0f;
+        }
+        Snapshot s;
+        for (uint32_t w = 0; w < 10; ++w)
+        {
+            Inputs in = EtGrid::Week(w);
+            WaterInput wi = in.Make();
+            wi.sinks.etMultiplier = mult.data();
+            wi.sinks.draw = draw.data();
+            g.L.r.sim.Step(g.L.r.params, wi, ex);
+            s.etOut += g.L.Tot().etOut;
+            s.drawOut += g.L.Tot().drawOut;
+            s.drawUnmet += g.L.Tot().drawUnmet;
+            ExpectBalance(g.L.Tot());
+        }
+        for (uint32_t c = 0; c < EtGrid::kN; ++c)
+        {
+            s.surface.push_back(g.L.Fl().surfaceWater[c]);
+            s.soil.push_back(g.L.Fl().soilMoisture[c]);
+            s.river.push_back(g.L.Fl().riverStore[c]);
+        }
+        return s;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    EXPECT_GT(ref.etOut, 0.0);
+    EXPECT_GT(ref.drawOut, 0.0);
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        auto same = [&](const std::vector<float>& a, const std::vector<float>& b) {
+            return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(float));
+        };
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.soil, ref.soil)) << what;
+        EXPECT_TRUE(same(s.river, ref.river)) << what;
+        EXPECT_EQ(0, std::memcmp(&s.etOut, &ref.etOut, sizeof(double))) << what;
+        EXPECT_EQ(0, std::memcmp(&s.drawOut, &ref.drawOut, sizeof(double))) << what;
+        EXPECT_EQ(0, std::memcmp(&s.drawUnmet, &ref.drawUnmet, sizeof(double))) << what;
     };
     for (uint32_t ranges : { 1u, 2u, 7u, 16u })
     {

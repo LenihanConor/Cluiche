@@ -39,9 +39,9 @@ namespace {
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 16)
 //   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
-//   P4  ET and sinks           (task 14)      P10 Glacier counters                (task 19)
+//   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
 //   P5  Runoff and baseflow    (task 15)      P11 Clamp and totals                (task 20-21)
-// Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet}, zeroed per
+// Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet, etOut}, zeroed per
 // chunk), then folds the chunk partials into the totals in chunk order (bit-identical at any executor split).
 template <class Body>
 void ForLocalChunks(StepContext& ctx, Body&& body)
@@ -52,18 +52,26 @@ void ForLocalChunks(StepContext& ctx, Body&& body)
     ctx.executor->ParallelFor(chunks, 1, [&](uint32_t begin, uint32_t end) {
         for (uint32_t g = begin; g < end; ++g)
         {
-            double acc[3] = { 0.0, 0.0, 0.0 };
+            double acc[4] = { 0.0, 0.0, 0.0, 0.0 };
             body(g * kLocalChunkCells, std::min(n, (g + 1) * kLocalChunkCells), acc);
-            partial[3 * g] = acc[0];
-            partial[3 * g + 1] = acc[1];
-            partial[3 * g + 2] = acc[2];
+            partial[4 * g] = acc[0];
+            partial[4 * g + 1] = acc[1];
+            partial[4 * g + 2] = acc[2];
+            partial[4 * g + 3] = acc[3];
         }
     });
-    double in = 0.0, drawOut = 0.0, drawUnmet = 0.0;
-    for (uint32_t g = 0; g < chunks; ++g) { in += partial[3 * g]; drawOut += partial[3 * g + 1]; drawUnmet += partial[3 * g + 2]; }
+    double in = 0.0, drawOut = 0.0, drawUnmet = 0.0, etOut = 0.0;
+    for (uint32_t g = 0; g < chunks; ++g)
+    {
+        in += partial[4 * g];
+        drawOut += partial[4 * g + 1];
+        drawUnmet += partial[4 * g + 2];
+        etOut += partial[4 * g + 3];
+    }
     ctx.totals->in += in;
     ctx.totals->drawOut += drawOut;
     ctx.totals->drawUnmet += drawUnmet;
+    ctx.totals->etOut += etOut;
 }
 
 // Adds each working basin's staged inundated-cell water (cellDirect, in basin cell order) to its direct input; the cascade
@@ -291,7 +299,56 @@ void P3Infiltration(StepContext& ctx)
         }
     });
 }
-void P4EtAndSinks(StepContext&) {}
+// P4 ET and sinks (land cells that are not inundated; ocean cells untouched).
+//   etSurface = min(surface, evap.surface_rate * T * surface)                          (ignores sinks.etMultiplier)
+//   etSoil    = min(soil, evap.et_rate * T * veg_factor[biome] * etMultiplier * soil)
+//   Then the draw (sinks.draw plus a negative extraWater) comes from surface, then soil, never riverStore, clipped to what is
+//   there; the rest is drawUnmet. A draw on an inundated cell is entirely unmet. ET -> etOut, draw -> drawOut.
+void P4EtAndSinks(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const WaterInput* input = ctx.input;
+    const HydrologyParameters& p = *ctx.params;
+    const double etRate = p.evapEtRate, surfaceRate = p.evapSurfaceRate;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double* acc) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean || !input) continue;
+            const double want = static_cast<double>(input->DrawAt(c)) + static_cast<double>(std::max(-input->ExtraWaterAt(c), 0.0f));
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin)
+            {
+                acc[2] += want;   // an inundated cell keeps no land stores: nothing to draw from
+                continue;
+            }
+            BiomeIndex b = terrain.biome[c];
+            if (b == kNoBiome || b >= ctx.biomeCount) b = ctx.fallbackBiome;
+            const double temperature = input->temperature ? static_cast<double>(input->temperature[c]) : 0.0;
+            double surface = static_cast<double>(f.surfaceWater[c]);
+            double soil = static_cast<double>(f.soilMoisture[c]);
+            const double etSurface = std::min(surface, surfaceRate * temperature * surface);
+            const double etSoil = std::min(soil, etRate * temperature * static_cast<double>(p.vegFactor[b]) *
+                                                     static_cast<double>(input->EtMultiplierAt(c)) * soil);
+            surface -= etSurface;
+            soil -= etSoil;
+            acc[3] += etSurface + etSoil;
+            if (want > 0.0)
+            {
+                const double fromSurface = std::min(surface, want);
+                surface -= fromSurface;
+                const double fromSoil = std::min(soil, want - fromSurface);
+                soil -= fromSoil;
+                acc[1] += fromSurface + fromSoil;
+                acc[2] += want - fromSurface - fromSoil;
+            }
+            f.surfaceWater[c] = static_cast<float>(surface);
+            f.soilMoisture[c] = static_cast<float>(soil);
+        }
+    });
+}
 void P5RunoffAndBaseflow(StepContext&) {}
 void P7BasinLevel(StepContext&) {}
 void P8FloodplainAndCounters(StepContext&) {}

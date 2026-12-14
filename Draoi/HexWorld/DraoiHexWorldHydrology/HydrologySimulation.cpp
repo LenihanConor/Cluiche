@@ -454,8 +454,8 @@ void HydrologySimulation::BuildRoutingTables()
     for (uint32_t c = 0; c < n; ++c) mCascade.cellDirect.Add(0.0);
     const uint32_t localChunks = (n + kLocalChunkCells - 1) / kLocalChunkCells;
     mCascade.chunkAcc.RemoveAll();
-    mCascade.chunkAcc.Reserve(3 * localChunks + 8);
-    for (uint32_t i = 0; i < 3 * localChunks; ++i) mCascade.chunkAcc.Add(0.0);
+    mCascade.chunkAcc.Reserve(4 * localChunks + 8);
+    for (uint32_t i = 0; i < 4 * localChunks; ++i) mCascade.chunkAcc.Add(0.0);
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 
