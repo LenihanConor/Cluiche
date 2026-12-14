@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DiaEditor/EditorAPI/EditorActionQueue.h>
+#include <DiaEditor/EditorActions/EditorActionQueue.h>
 #include <DiaCore/CRC/StringCRC.h>
 
 namespace Dia

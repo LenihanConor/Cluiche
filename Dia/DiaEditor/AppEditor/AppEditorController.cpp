@@ -3,8 +3,8 @@
 #include "DiaEditor/UI/WebUIBridge.h"
 #include "DiaEditor/Project/ProjectContext.h"
 #include "DiaEditor/Plugin/IPluginLoader.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
-#include "DiaEditor/EditorAPI/EditorActionDescriptor.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionDescriptor.h"
 #include <DiaObservation/Log/DiaLog.h>
 
 namespace Dia

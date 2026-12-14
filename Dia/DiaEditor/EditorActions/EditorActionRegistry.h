@@ -1,7 +1,7 @@
 #pragma once
 
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
-#include <DiaEditor/EditorAPI/EditorActionManifest.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Metric/Counter.h>

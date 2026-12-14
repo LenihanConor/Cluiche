@@ -4,8 +4,8 @@
 #include "DiaEditor/Plugin/PluginServiceLocator.h"
 #include "DiaEditor/MVC/EditorModel.h"
 #include "DiaEditor/Project/GameSwitchController.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistryService.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionRegistryService.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
 
 #include <DiaObservation/Log/DiaLog.h>
 

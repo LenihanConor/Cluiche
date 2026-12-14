@@ -1,4 +1,4 @@
-#include <DiaEditor/EditorAPI/EditorActionManifest.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
 #include <DiaCore/Core/Assert.h>
 #include <cmath>
 #include <cstring>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionQueue.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionQueue.h>
 
 namespace Dia
 {

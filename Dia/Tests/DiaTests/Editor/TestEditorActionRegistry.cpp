@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 

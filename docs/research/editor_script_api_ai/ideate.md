@@ -14,15 +14,15 @@ These are different things. The right relationship is:
 - DiaAPI = infrastructure (dispatch, discovery, JSON envelope, Python auto-gen)
 - New layer = consumer of DiaAPI + peer of WebUIBridge, adds the editor action contract on top
 
-The new layer has a name: candidates below use `DiaEditorAPI` as a working title, but naming is a design decision. The key distinction is: **DiaAPI is the plumbing; DiaEditorAPI is the contract.**
+The new layer has a name: candidates below use `Editor Actions` as a working title, but naming is a design decision. The key distinction is: **DiaAPI is the plumbing; Editor Actions is the contract.**
 
 ---
 
 ## Candidates
 
-### Candidate 1: DiaEditorAPI — Dual-Registration Action Layer
+### Candidate 1: Editor Actions — Dual-Registration Action Layer
 
-**Home module/system:** New module `DiaEditorAPI` (above DiaEditor, depends on DiaAPI + DiaEditor)
+**Home module/system:** New module `Editor Actions` (above DiaEditor, depends on DiaAPI + DiaEditor)
 **Size:** M
 
 **Description:**
@@ -32,11 +32,11 @@ The layer owns a JSON schema manifest (one entry per action: name, description, 
 
 **Primary value:** One registration, three callsites (script, UI, AI). Full editor action coverage with no drift between what the UI can do and what scripts can do.
 
-**DiaAPI boundary:** DiaAPI provides the JSON dispatch mechanism and Python auto-gen. DiaEditorAPI owns the editor action contract. DiaAPI never knows about editors or plugins.
+**DiaAPI boundary:** DiaAPI provides the JSON dispatch mechanism and Python auto-gen. Editor Actions owns the editor action contract. DiaAPI never knows about editors or plugins.
 
 ---
 
-### Candidate 2: DiaEditorAPI — WebSocket Script Server
+### Candidate 2: Editor Actions — WebSocket Script Server
 
 **Home module/system:** New module `DiaEditorScriptServer` (depends on DiaWebSocket + DiaEditor)
 **Size:** M
@@ -88,22 +88,22 @@ Automation test scripts use the MCP Python SDK — same protocol as the AI, no s
 
 ---
 
-### Candidate 5: DiaEditorAPI — Layered (Script + AI as separate consumers)
+### Candidate 5: Editor Actions — Layered (Script + AI as separate consumers)
 
-**Home module/system:** New module `DiaEditorAPI` with two consumer adapters
+**Home module/system:** New module `Editor Actions` with two consumer adapters
 **Size:** L
 
 **Description:**
 A three-layer design:
-1. **Action registry** (C++): `DiaEditorAPI` owns a registry of `EditorAction` descriptors (name, description, param schema, thread policy, handler). Plugin authors register here. Single source of truth.
+1. **Action registry** (C++): `Editor Actions` owns a registry of `EditorAction` descriptors (name, description, param schema, thread policy, handler). Plugin authors register here. Single source of truth.
 2. **Script adapter** (Python): auto-generated Python module `dia_editor` with one function per registered action. Callable from test scripts or automation harness.
 3. **AI adapter** (MCP or JSON-RPC): serves the action registry as an MCP tool manifest or OpenAI-compatible function list. Ollama/Claude read this to know what they can do.
 
-WebUIBridge is kept for push notifications only (UI ↔ C++ events). All request/response moves to DiaEditorAPI. DiaAPI remains the low-level plumbing.
+WebUIBridge is kept for push notifications only (UI ↔ C++ events). All request/response moves to Editor Actions. DiaAPI remains the low-level plumbing.
 
 **Primary value:** Clean separation of concerns. The registry is the single source of truth; adapters are swappable. Adding a new AI framework means writing a new adapter, not touching the registry.
 
-**DiaAPI boundary:** DiaAPI is the JSON dispatch mechanism that DiaEditorAPI's action registry invokes internally. DiaAPI handles the envelope; DiaEditorAPI handles the contract.
+**DiaAPI boundary:** DiaAPI is the JSON dispatch mechanism that Editor Actions's action registry invokes internally. DiaAPI handles the envelope; Editor Actions handles the contract.
 
 ---
 
@@ -123,9 +123,9 @@ No new module. No protocol design. No thread marshaling framework. Just fill the
 
 ---
 
-### Candidate 7: DiaEditorAPI — Headless Automation Mode
+### Candidate 7: Editor Actions — Headless Automation Mode
 
-**Home module/system:** New module `DiaEditorHeadless` + `DiaEditorAPI`
+**Home module/system:** New module `DiaEditorHeadless` + `Editor Actions`
 **Size:** XL
 
 **Description:**
@@ -143,7 +143,7 @@ Requires: headless CEF guard, script server (Candidate 2), DiaAutomation integra
 
 | Candidate | Scope | DiaAPI role | AI-ready | Size |
 |-----------|-------|-------------|----------|------|
-| 1. DiaEditorAPI Dual-Reg | Full editor actions | Dispatch backend | Via manifest | M |
+| 1. Editor Actions Dual-Reg | Full editor actions | Dispatch backend | Via manifest | M |
 | 2. WebSocket Script Server | Full editor actions | One dispatch backend | Via JSON-RPC | M |
 | 3. Extend DiaAPI | Full (DiaAPI absorbs all) | The layer itself | Via schema fields | L |
 | 4. DiaAgentAPI MCP-first | Full editor actions | Internal only | Native MCP | M |

@@ -7,8 +7,8 @@
 #include <DiaEditor/Plugin/IPluginLoader.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaEditor/Notification/NotificationService.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionQueueService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionQueueService.h>
 #include <DiaEditor/AppEditor/AppEditorController.h>
 #include <DiaEditor/Project/GameSwitchController.h>
 

@@ -1,5 +1,5 @@
 #include <gtest/gtest.h>
-#include <DiaEditor/EditorAPI/EditorActionManifest.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
 #include <DiaCore/CRC/StringCRC.h>
 
 using namespace Dia::Editor;

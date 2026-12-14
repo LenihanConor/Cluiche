@@ -4,8 +4,8 @@
 #include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
 #include <DiaEditor/Plugin/EditorPluginContext.h>
 #include <DiaEditor/UI/WebUIBridge.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionQueueService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionQueueService.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaPython/Lifecycle/Lifecycle.h>
 #include <DiaPython/Module/Module.h>

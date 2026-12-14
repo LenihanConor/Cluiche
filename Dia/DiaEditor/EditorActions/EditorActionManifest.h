@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 
 namespace Dia
 {

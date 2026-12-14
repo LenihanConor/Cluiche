@@ -1,4 +1,4 @@
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Metric/MetricRegistry.h>

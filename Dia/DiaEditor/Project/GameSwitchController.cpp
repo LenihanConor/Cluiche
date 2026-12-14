@@ -1,6 +1,6 @@
 #include "DiaEditor/Project/GameSwitchController.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
-#include "DiaEditor/EditorAPI/EditorActionDescriptor.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionDescriptor.h"
 #include "DiaEditor/MVC/IEditorContext.h"
 #include "DiaEditor/Plugin/IPluginLoader.h"
 #include "DiaEditor/UI/WebUIBridge.h"

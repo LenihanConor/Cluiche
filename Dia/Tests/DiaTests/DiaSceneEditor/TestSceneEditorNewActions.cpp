@@ -1,4 +1,4 @@
-// Tests for the 5 DiaEditorAPI actions added to DiaSceneEditorPlugin:
+// Tests for the 5 Editor Actions actions added to DiaSceneEditorPlugin:
 //   get_entities, place_entity, remove_entity, create_scene, create_asset
 //
 // These actions are registered via DualRegisterActions() into EditorActionRegistry —
@@ -9,8 +9,8 @@
 #include <DiaEditor/UI/WebUIBridge.h>
 #include <DiaEditor/MVC/EditorModel.h>
 #include <DiaEditor/Plugin/EditorPluginContext.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>

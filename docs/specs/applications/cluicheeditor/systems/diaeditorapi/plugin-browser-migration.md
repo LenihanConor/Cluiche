@@ -5,15 +5,15 @@
 
 ## Summary
 
-Completes the `plugin_browser.*` DiaEditorAPI surface. `load` and `unload` are already dual-registered; this feature adds the missing `get_available` action and ensures the deregistration path is wired up correctly on plugin unload. After this feature all three plugin-browser actions are callable from Python via `dia_editor.plugin_browser.*`.
+Completes the `plugin_browser.*` Editor Actions surface. `load` and `unload` are already dual-registered; this feature adds the missing `get_available` action and ensures the deregistration path is wired up correctly on plugin unload. After this feature all three plugin-browser actions are callable from Python via `dia_editor.plugin_browser.*`.
 
 ## Problem
 
-`plugin_browser.load` and `plugin_browser.unload` were dual-registered during the initial DiaEditorAPI scaffolding, but `plugin_browser.get_available` was not — it remains WebUIBridge-only. There is also no `DeregisterActionsForOwner` call in `OnPluginUnload`, so the two registered actions become stale if the plugin is unloaded and reloaded.
+`plugin_browser.load` and `plugin_browser.unload` were dual-registered during the initial Editor Actions scaffolding, but `plugin_browser.get_available` was not — it remains WebUIBridge-only. There is also no `DeregisterActionsForOwner` call in `OnPluginUnload`, so the two registered actions become stale if the plugin is unloaded and reloaded.
 
 ## Goals
 
-1. Register `plugin_browser.get_available` via DiaEditorAPI.
+1. Register `plugin_browser.get_available` via Editor Actions.
 2. Add `DeregisterActionsForOwner` call on plugin unload.
 3. Confirm the existing `load` and `unload` registrations match the Action Manifest format expected by Python gen.
 
@@ -110,7 +110,7 @@ returns:   { "ok": bool, "error"?: string }
 
 ## Binding Decisions
 
-No binding constraints beyond the DiaEditorAPI system spec (EAPI-001 through EAPI-009) apply.
+No binding constraints beyond the Editor Actions system spec (EAPI-001 through EAPI-009) apply.
 
 ## Open Design Questions
 

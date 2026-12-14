@@ -107,23 +107,23 @@
     <ClInclude Include="Plugin\LiveConnectionPluginBase.h">
       <Filter>Plugin</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorActionRegistry.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionRegistry.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorActionQueue.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionQueue.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorActionRegistryService.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionRegistryService.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorActionPythonModule.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionPythonModule.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorAPIHealthReporter.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionsHealthReporter.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
-    <ClInclude Include="EditorAPI\EditorActionQueueService.h">
-      <Filter>EditorAPI</Filter>
+    <ClInclude Include="EditorActions\EditorActionQueueService.h">
+      <Filter>EditorActions</Filter>
     </ClInclude>
     <ClInclude Include="Project\GamePath.h">
       <Filter>Project</Filter>
@@ -177,23 +177,23 @@
     <ClCompile Include="Plugin\LiveConnectionPluginBase.cpp">
       <Filter>Plugin</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorActionRegistry.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionRegistry.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorActionQueue.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionQueue.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorActionRegistryService.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionRegistryService.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorActionPythonModule.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionPythonModule.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorAPIHealthReporter.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionsHealthReporter.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
-    <ClCompile Include="EditorAPI\EditorActionQueueService.cpp">
-      <Filter>EditorAPI</Filter>
+    <ClCompile Include="EditorActions\EditorActionQueueService.cpp">
+      <Filter>EditorActions</Filter>
     </ClCompile>
     <ClCompile Include="Project\GamePath.cpp">
       <Filter>Project</Filter>

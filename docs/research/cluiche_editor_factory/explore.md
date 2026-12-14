@@ -86,7 +86,7 @@ The user chose **factory-first** (transcript msg 077; the assistant had proposed
 | Budget enforcement | Post-hoc warning / ledger reservation before dispatch + `--max-budget-usd` | Reported cost is an estimate. Charge the full reservation if the result is missing or zeroed |
 | Policy enforcement | Prompt rules / Claude hooks / permission rules + executor checks | Hooks fail open on exit 1 or timeout; the docs say to use permission rules for hard allow/deny |
 | Editor UI driving | Playwright over CDP (patched) / Puppeteer / raw CDP WebSocket / in-process `ExecuteDevToolsMethod` | CDP port 9222 exists in Debug builds only; Release needs a flag |
-| Editor state assertions | DOM only / external DiaEditorAPI channel (planned MCP on :7777, WS) / embedded Python | Today no external process can call editor actions. This is the largest gap |
+| Editor state assertions | DOM only / external Editor Actions channel (planned MCP on :7777, WS) / embedded Python | Today no external process can call editor actions. This is the largest gap |
 | UI quality gates | VLM judgement / ARIA snapshots + pixel diff / both | Literature: VLM judges are advisory only; deterministic checks are the gates |
 | Knowledge | Existing specs + module YAML + memory / dedicated pattern entries with validation state | Prior research (editor_ai_chat) found curated knowledge load-bearing |
 | Fabric host | `dia_console` web app / CluicheEditor plug-in / standalone app | The editor is rebuilt and relaunched during E2E, so hosting Fabric inside it kills the UI mid-run |
@@ -164,7 +164,7 @@ The user chose **factory-first** (transcript msg 077; the assistant had proposed
 
 ## Open Questions for Ideation
 
-1. **External editor channel:** build the planned DiaEditorAPI transport (MCP on :7777, or a WebSocket like DiaDebugServer), assert through embedded Python, or rely on DOM/CDP only? Without one, E2E can click the UI but not check native state.
+1. **External editor channel:** build the planned Editor Actions transport (MCP on :7777, or a WebSocket like DiaDebugServer), assert through embedded Python, or rely on DOM/CDP only? Without one, E2E can click the UI but not check native state.
 2. **Worker:** wrap `claude -p` headless, or extend the `dia agent` SDK loop? Is the headless cost and permission surface trustworthy enough to enforce budget against?
 3. **Run store:** a hand-rolled SQLite/JSONL journal, or DBOS on SQLite?
 4. **Playwright with a CEF patch, or raw CDP / in-process DevTools?** And how do we get a per-run port in Release?

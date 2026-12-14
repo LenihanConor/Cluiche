@@ -11,8 +11,8 @@
 #include <DiaEditor/MVC/EditorView.h>
 #include <DiaEditor/Layout/DockingLayout.h>
 #include <DiaEditor/Memory/EditorMemory.h>
-#include <DiaEditor/EditorAPI/EditorActionPythonModule.h>
-#include <DiaEditor/EditorAPI/EditorActionQueueService.h>
+#include <DiaEditor/EditorActions/EditorActionPythonModule.h>
+#include <DiaEditor/EditorActions/EditorActionQueueService.h>
 #include <DiaCore/Core/Assert.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <string>

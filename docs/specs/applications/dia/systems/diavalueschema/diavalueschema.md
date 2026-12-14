@@ -154,7 +154,7 @@ params[1].description = "Asset id for the new pack.";
 
 A survey found that no tool shows per-value descriptions today. Field labels are raw reflected names, and descriptions exist only per component, debug domain and command. It also found three pieces to reuse rather than duplicate:
 
-1. **Command arguments reuse `EditorActionParam`.** `Dia/DiaEditor/EditorAPI/EditorActionDescriptor.h` already has `EditorActionParam {name, type, required, description}`, with up to 8 per action, used by 6 editor plugins.
+1. **Command arguments reuse `EditorActionParam`.** `Dia/DiaEditor/EditorActions/EditorActionDescriptor.h` already has `EditorActionParam {name, type, required, description}`, with up to 8 per action, used by 6 editor plugins.
    - It moves down into DiaAPI as `Dia::API::ValueParam` and gains optional `unit`, `min`, `max` and `enumValues`.
    - `EditorActionParam` becomes an alias of it, so editor plugins keep compiling.
    - DiaAPI `CommandInfo` gains the same list.

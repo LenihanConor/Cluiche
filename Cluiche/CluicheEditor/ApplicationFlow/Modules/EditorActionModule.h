@@ -1,9 +1,9 @@
 #pragma once
 
 #include <DiaApplicationFlow/MainModule.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionQueue.h>
-#include <DiaEditor/EditorAPI/EditorAPIHealthReporter.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionQueue.h>
+#include <DiaEditor/EditorActions/EditorActionsHealthReporter.h>
 #include <DiaObservation/Metric/Gauge.h>
 #include <DiaObservation/Metric/Histogram.h>
 
@@ -32,7 +32,7 @@ namespace Cluiche
 		private:
 			Dia::Editor::EditorActionRegistry      mRegistry;
 			Dia::Editor::EditorActionQueue         mQueue;
-			Dia::Editor::EditorAPIHealthReporter   mHealthReporter{ &mRegistry, &mQueue };
+			Dia::Editor::EditorActionsHealthReporter   mHealthReporter{ &mRegistry, &mQueue };
 
 			Dia::Observation::Metric::Gauge*     mQueueDepthGauge       = nullptr;
 			Dia::Observation::Metric::Histogram* mDispatchMsHistogram   = nullptr;

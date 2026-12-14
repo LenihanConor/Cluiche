@@ -20,8 +20,8 @@
 #include <DiaEditor/MVC/EditorModel.h>
 #include <DiaEditor/MVC/EditorView.h>
 #include <DiaEditor/UI/WebUIBridge.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 #include <DiaAssetCatalogue/BuiltInAssetTypes.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Log/DiaLog.h>

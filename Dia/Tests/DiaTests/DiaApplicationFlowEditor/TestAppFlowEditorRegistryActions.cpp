@@ -1,4 +1,4 @@
-// Tests for the 10 DiaEditorAPI actions added to DiaApplicationFlowEditorPlugin:
+// Tests for the 10 Editor Actions actions added to DiaApplicationFlowEditorPlugin:
 //   manifest.load, manifest.save, manifest.getState, manifest.applyCommand
 //   history.undo, history.redo, history.getState
 //   validation.run, types.get, risk.check
@@ -12,8 +12,8 @@
 #include <DiaEditor/UI/WebUIBridge.h>
 #include <DiaEditor/MVC/EditorModel.h>
 #include <DiaEditor/Plugin/EditorPluginContext.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>

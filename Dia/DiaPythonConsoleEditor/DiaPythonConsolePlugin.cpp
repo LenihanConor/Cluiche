@@ -1,9 +1,9 @@
 #include "DiaPythonConsoleEditor/DiaPythonConsolePlugin.h"
 #include <DiaEditor/Plugin/EditorPluginRegistrationMacros.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaPython/DiaPython.h>

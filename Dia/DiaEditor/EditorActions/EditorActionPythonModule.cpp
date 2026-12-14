@@ -1,6 +1,6 @@
 #include "EditorActionPythonModule.h"
 
-#include <DiaEditor/EditorAPI/EditorActionManifest.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
 #include <DiaPython/Module/Module.h>
 #include <DiaPython/Lifecycle/Lifecycle.h>
 #include <DiaPython/TypeConversion/Conversion.h>

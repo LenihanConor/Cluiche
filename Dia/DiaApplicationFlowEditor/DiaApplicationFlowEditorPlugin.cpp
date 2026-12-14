@@ -5,8 +5,8 @@
 #include <DiaEditor/UI/WebUIBridge.h>
 #include <DiaEditor/AppEditor/AppEditorController.h>
 #include <DiaEditor/LiveConnection/GameConnectionManager.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaCore/Json/external/json/json.h>
@@ -1053,7 +1053,7 @@ namespace Dia { namespace Editor {
         DIA_LOG_INFO("Editor", "DiaApplicationFlowEditorPlugin::OnNavigate: navigating to stage '%s'", stageName);
 
         // Route through AppEditorController so the navigate call is observable, testable,
-        // and callable via the DiaEditorAPI Python interface without duplication.
+        // and callable via the Editor Actions Python interface without duplication.
         if (GetServices() != nullptr)
         {
             Dia::Editor::AppEditorController* ctrl =

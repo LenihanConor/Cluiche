@@ -13,7 +13,7 @@ The entity template editor has 9 WebUIBridge handlers covering project state, te
 
 ## Goals
 
-1. Expose all 9 existing handlers through DiaEditorAPI with correct thread dispatch.
+1. Expose all 9 existing handlers through Editor Actions with correct thread dispatch.
 2. No existing WebUIBridge behaviour changes — dual-registration only.
 
 ## Acceptance Criteria
@@ -219,11 +219,11 @@ returns:   { "success": bool, "error"?: string }
 
 ## Binding Decisions
 
-No binding constraints beyond the DiaEditorAPI system spec (EAPI-001 through EAPI-009) apply.
+No binding constraints beyond the Editor Actions system spec (EAPI-001 through EAPI-009) apply.
 
 ## Open Design Questions
 
 | # | Question |
 |---|----------|
 | ODQ-1 | `load` and other nominally read-only handlers use `mFileHandler` and `mSchemaReader` — plugin member variables not safe for concurrent access. **Resolved:** all 9 actions use `kMainThread`. |
-| ODQ-2 | The outbound push events (`entity_template_editor.navigated`, `entity_template_editor.navigate_failed`, `entity_template_editor.project_changed`) are C++→JS notifications — not request handlers, so they cannot be registered as DiaEditorAPI actions. **Resolved:** intentional exclusions. Navigation *to* an entity template is covered by `app_editor.navigate_to_entity` (already implemented). These push events are JS-only observation signals; they cannot be called or awaited from Python. |
+| ODQ-2 | The outbound push events (`entity_template_editor.navigated`, `entity_template_editor.navigate_failed`, `entity_template_editor.project_changed`) are C++→JS notifications — not request handlers, so they cannot be registered as Editor Actions actions. **Resolved:** intentional exclusions. Navigation *to* an entity template is covered by `app_editor.navigate_to_entity` (already implemented). These push events are JS-only observation signals; they cannot be called or awaited from Python. |

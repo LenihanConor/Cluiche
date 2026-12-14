@@ -1,4 +1,4 @@
-# System Spec: DiaEditorAPI
+# System Spec: Editor Actions
 
 ## Parent Application
 @docs/specs/applications/cluicheeditor/cluicheeditor.md
@@ -7,9 +7,9 @@
 
 ## Purpose
 
-DiaEditorAPI is the editor action contract layer for CluicheEditor. It owns a registry of all scriptable editor actions — project management, plugin control, pipeline operations, game connection — and exposes them through two derived surfaces: an auto-generated Python module (`dia_editor`) for automation test scripts, and a protocol-agnostic AI manifest with MCP as the first serialisation target for Ollama/Claude tool-calling.
+Editor Actions is the editor action contract layer for CluicheEditor. It owns a registry of all scriptable editor actions — project management, plugin control, pipeline operations, game connection — and exposes them through two derived surfaces: an auto-generated Python module (`dia_editor`) for automation test scripts, and a protocol-agnostic AI manifest with MCP as the first serialisation target for Ollama/Claude tool-calling.
 
-DiaAPI remains engine-layer plumbing (dispatch, JSON envelope, Python infrastructure). DiaEditorAPI is the editor-layer contract that sits above it. These are distinct responsibilities and must not be merged.
+DiaAPI remains engine-layer plumbing (dispatch, JSON envelope, Python infrastructure). Editor Actions is the editor-layer contract that sits above it. These are distinct responsibilities and must not be merged.
 
 **Target users:**
 - Automation engineers writing deterministic Python test scripts
@@ -30,11 +30,11 @@ DiaAPI remains engine-layer plumbing (dispatch, JSON envelope, Python infrastruc
 
 ## Not Responsible For
 
-- DiaAPI command registry internals — DiaEditorAPI calls into DiaAPI, does not replace it
-- WebUIBridge push notifications — WebUIBridge stays for C++→JS events; DiaEditorAPI only touches request/response
+- DiaAPI command registry internals — Editor Actions calls into DiaAPI, does not replace it
+- WebUIBridge push notifications — WebUIBridge stays for C++→JS events; Editor Actions only touches request/response
 - CEF-entangled UI actions (`save_layout`, `toggle_panel_visibility`) — these remain WebUIBridge-only and are not scriptable
 - AI model selection or prompt construction — that is the AI agent's concern
-- Headless editor mode — deferred; DiaEditorAPI is a prerequisite, not the solution
+- Headless editor mode — deferred; Editor Actions is a prerequisite, not the solution
 
 ## Architecture
 
@@ -47,7 +47,7 @@ Tier 3 — AI Adapter (MCP server, Phase 2)
         ↓
 Tier 2 — Python Adapter (auto-generated dia_editor module)
         ↓
-Tier 1 — EditorAction Registry (C++, DiaEditorAPI module)
+Tier 1 — EditorAction Registry (C++, Editor Actions module)
         ↓
 DiaAPI JSON path  +  WebUIBridge request handlers
 ```
@@ -71,18 +71,18 @@ struct EditorActionDescriptor {
 Registration API:
 ```cpp
 // Register an action — cross-registers with DiaAPI JSON path automatically
-bool DiaEditorAPI::RegisterAction(const EditorActionDescriptor& descriptor);
+bool Editor Actions::RegisterAction(const EditorActionDescriptor& descriptor);
 
 // Deregister all actions owned by a given plugin (called on plugin unload)
-void DiaEditorAPI::DeregisterActionsForOwner(StringCRC owner);
+void Editor Actions::DeregisterActionsForOwner(StringCRC owner);
 
 // Get the full manifest (used by Python gen + AI adapter)
-const EditorActionManifest& DiaEditorAPI::GetManifest() const;
+const EditorActionManifest& Editor Actions::GetManifest() const;
 ```
 
 ### Tier 2 — Python Adapter
 
-At startup, after all plugins have registered their actions, `DiaEditorAPI` calls `GeneratePythonModule()`. This introduces a **startup ordering constraint**: all plugins must be loaded before `GeneratePythonModule()` fires. CluicheEditor Phase 1 loads all plugins eagerly at startup to satisfy this. If on-demand plugin loading is added later, re-calling `GeneratePythonModule()` after each load is sufficient.
+At startup, after all plugins have registered their actions, `Editor Actions` calls `GeneratePythonModule()`. This introduces a **startup ordering constraint**: all plugins must be loaded before `GeneratePythonModule()` fires. CluicheEditor Phase 1 loads all plugins eagerly at startup to satisfy this. If on-demand plugin loading is added later, re-calling `GeneratePythonModule()` after each load is sufficient.
 - Enumerates all registered `EditorActionDescriptor`s
 - Creates Python callables in the `dia_editor` module via DiaPython's `AddFunction()`
 - Each callable validates params, calls `DiaAPI::ExecuteCommandJson()`, returns result dict
@@ -106,7 +106,7 @@ result = dia_editor.game_connection.connect(address="localhost", port=8080)
 
 A MCP server that serialises the `EditorActionManifest` to MCP tool descriptors:
 - `tools/list` → returns all registered actions as MCP tool schemas
-- `tools/call` → dispatches to `DiaEditorAPI::ExecuteAction()`, returns structured result
+- `tools/call` → dispatches to `Editor Actions ExecuteAction()`, returns structured result
 
 The registry is protocol-agnostic — the MCP adapter reads descriptors and serialises them. Adding an OpenAI function-calling adapter or a Gemini adapter means writing a new serialiser, not touching the registry.
 
@@ -137,7 +137,7 @@ Frame tick (main thread):
 
 ### Routing and Handler Uniqueness
 
-WebUIBridge and DiaAPI JSON are routing surfaces only. Both routes call `DiaEditorAPI::ExecuteAction(name, params)`. The handler is stored once in the registry — there is no divergence between the JS/CEF path and the Python/script path.
+WebUIBridge and DiaAPI JSON are routing surfaces only. Both routes call `Editor Actions ExecuteAction(name, params)`. The handler is stored once in the registry — there is no divergence between the JS/CEF path and the Python/script path.
 
 ### Action Coverage Plan
 
@@ -186,7 +186,7 @@ void StopMCPServer();
 
 ### Phase 1 — Automation Testing
 1. `EditorActionDescriptor` struct + `EditorActionManifest`
-2. `DiaEditorAPI::RegisterAction()` with DiaAPI JSON cross-registration
+2. `Editor Actions::RegisterAction()` with DiaAPI JSON cross-registration
 3. Thread-safe `EditorActionQueue` + `EditorActionModule` frame drain
 4. Plugin lifecycle deregistration (`DeregisterActionsForOwner`)
 5. Migrate 8 P0 actions from WebUIBridge to dual-registration
@@ -211,7 +211,7 @@ void StopMCPServer();
 
 ## Inherited Binding Decisions
 
-| Source | ID | Decision | Impact on DiaEditorAPI |
+| Source | ID | Decision | Impact on Editor Actions |
 |--------|----|----------|-----------------------|
 | Platform | PD-001 | StringCRC for all IDs | Action names, categories, owner IDs all use StringCRC constants |
 | Platform | PD-002 | PU/Phase/Module architecture | `EditorActionModule` is a Module on EditorPU; DrainQueue runs in `DoUpdate` |
@@ -225,7 +225,7 @@ void StopMCPServer();
 
 | ID | Decision | Rationale | Scope | Status | Binding |
 |----|----------|-----------|-------|--------|---------|
-| EAPI-001 | DiaAPI is plumbing; DiaEditorAPI is the editor action contract — never merge | DiaAPI is engine-layer with no editor dependency; pulling editor concepts into it would invert the dependency direction | System-wide | Accepted | Yes |
+| EAPI-001 | DiaAPI is plumbing; Editor Actions is the editor action contract — never merge | DiaAPI is engine-layer with no editor dependency; pulling editor concepts into it would invert the dependency direction | System-wide | Accepted | Yes |
 | EAPI-002 | Python adapter is auto-generated from the live registry, never hand-authored | Hand-authored facades drift as plugins are added; registry is the single source of truth | Python surface | Accepted | Yes |
 | EAPI-003 | AI adapter is protocol-agnostic at the registry level; MCP is the first serialisation target | AI protocols are evolving; binding the registry to MCP would require registry changes when the protocol landscape shifts | AI surface | Accepted | Yes |
 | EAPI-004 | Thread dispatch policy is declared per action, not inferred | Inferring thread safety is fragile; explicit policy is checked at registration and enforced by the marshal queue | Thread safety | Accepted | Yes |
@@ -238,7 +238,7 @@ void StopMCPServer();
 |----|----------|-----------|-------|--------|---------|
 | EAPI-007 | MCP server binds to a fixed port with a default of `7777`, overridable in `editor.diaapp` | Ollama requires a known address; dynamic port adds sidecar/stdout complexity with no benefit for single-editor desktop use. If a second editor instance fails to bind it logs a clear error. | AI surface (Phase 2) | Accepted | Yes |
 | EAPI-008 | No version field on `EditorActionDescriptor`; breaking param changes require a renamed action (e.g. `project.open_path_v2`) | A version integer defers the breaking-change decision; renaming forces it explicitly and gives callers a clear "action not found" error rather than silent misbehaviour. Same pattern as REST. | Action contract | Accepted | Yes |
-| EAPI-009 | Every feature spec that registers DiaEditorAPI actions must include an **Action Manifest** section defining, for each action: `description` (rich, AI-readable, ~2–4 sentences), `category`, `owner`, `dispatch`, `params` (name, type, required, description), and `returns`. Descriptions are the source of truth — copied verbatim into `EditorActionDescriptor` at implementation time. | Descriptions written at spec time are richer and more intentional than those written during coding. They flow into MCP `tools/list`, Python `.pyi` docstrings, and generated documentation without any extra work. Leaving them to implementers produces terse, inconsistent strings that degrade AI tool-calling quality. | All DiaEditorAPI feature specs | Accepted | Yes |
+| EAPI-009 | Every feature spec that registers Editor Actions actions must include an **Action Manifest** section defining, for each action: `description` (rich, AI-readable, ~2–4 sentences), `category`, `owner`, `dispatch`, `params` (name, type, required, description), and `returns`. Descriptions are the source of truth — copied verbatim into `EditorActionDescriptor` at implementation time. | Descriptions written at spec time are richer and more intentional than those written during coding. They flow into MCP `tools/list`, Python `.pyi` docstrings, and generated documentation without any extra work. Leaving them to implementers produces terse, inconsistent strings that degrade AI tool-calling quality. | All Editor Actions feature specs | Accepted | Yes |
 
 ## Features
 

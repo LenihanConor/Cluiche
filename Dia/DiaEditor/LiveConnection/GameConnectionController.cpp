@@ -1,6 +1,6 @@
 #include "DiaEditor/LiveConnection/GameConnectionController.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistry.h"
-#include "DiaEditor/EditorAPI/EditorActionDescriptor.h"
+#include "DiaEditor/EditorActions/EditorActionRegistry.h"
+#include "DiaEditor/EditorActions/EditorActionDescriptor.h"
 #include "DiaEditor/Project/GameSwitchController.h"
 
 #include <DiaDebugProtocol/DiaDebugProtocol.h>

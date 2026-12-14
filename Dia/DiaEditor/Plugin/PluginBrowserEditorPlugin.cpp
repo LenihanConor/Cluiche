@@ -4,8 +4,8 @@
 #include "DiaEditor/Plugin/IPluginLoader.h"
 #include "DiaEditor/Plugin/EditorPluginBase.h"
 #include "DiaEditor/Plugin/PluginServiceLocator.h"
-#include "DiaEditor/EditorAPI/EditorActionRegistryService.h"
-#include "DiaEditor/EditorAPI/EditorActionDescriptor.h"
+#include "DiaEditor/EditorActions/EditorActionRegistryService.h"
+#include "DiaEditor/EditorActions/EditorActionDescriptor.h"
 
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>

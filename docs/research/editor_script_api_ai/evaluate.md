@@ -29,7 +29,7 @@
 ### ✓ Good Ideas
 
 **Rank 1: C5 — Layered Registry (3.75)**
-**Why:** The only candidate that treats the action registry, Python surface, and AI manifest as separate concerns with separate owners. Adapters are swappable — add MCP today, swap to a different AI protocol tomorrow without touching the registry. Scores maximum on Engine Value and Cluiche Fit because it is the only design that perfectly respects the DiaAPI/DiaEditorAPI layer split. Directly enables the Ollama use case via the AI adapter.
+**Why:** The only candidate that treats the action registry, Python surface, and AI manifest as separate concerns with separate owners. Adapters are swappable — add MCP today, swap to a different AI protocol tomorrow without touching the registry. Scores maximum on Engine Value and Cluiche Fit because it is the only design that perfectly respects the DiaAPI/Editor Actions layer split. Directly enables the Ollama use case via the AI adapter.
 **Watch out for:** L-sized. The three tiers need to be built in sequence; the AI adapter is worthless before the registry and Python adapter exist. Needs disciplined scope management to not over-engineer tier 2 while tier 3 is still the goal.
 
 **Rank 2: C6 — Minimal Stubs (3.55)**

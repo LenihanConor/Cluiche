@@ -66,7 +66,7 @@ struct MetricInfo
 };
 ```
 
-- `EditorActionParam` becomes `using EditorActionParam = Dia::API::ValueParam;` in `Dia/DiaEditor/EditorAPI/EditorActionDescriptor.h`. The first four members keep their order, so aggregate initialisation in the 84 existing uses (8 files) still compiles. `EditorActionParamSchema` keeps its 8-slot `DynamicArrayC` of the same type. The editor-action manifest export gains the new fields only when set.
+- `EditorActionParam` becomes `using EditorActionParam = Dia::API::ValueParam;` in `Dia/DiaEditor/EditorActions/EditorActionDescriptor.h`. The first four members keep their order, so aggregate initialisation in the 84 existing uses (8 files) still compiles. `EditorActionParamSchema` keeps its 8-slot `DynamicArrayC` of the same type. The editor-action manifest export gains the new fields only when set.
 - The metric name and command name text come from `StringCRC::AsChar()`, so neither info repeats its name.
 - All strings follow the existing `CommandInfo` rule: string literals or otherwise outliving the registration. The registries store pointers, not copies.
 

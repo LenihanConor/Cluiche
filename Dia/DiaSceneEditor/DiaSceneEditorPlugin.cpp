@@ -10,8 +10,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <DiaEditor/EditorAPI/EditorActionRegistryService.h>
-#include <DiaEditor/EditorAPI/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 
 using namespace Dia::SceneEditor;
 

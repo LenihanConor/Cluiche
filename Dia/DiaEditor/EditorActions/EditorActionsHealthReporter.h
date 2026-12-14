@@ -10,16 +10,16 @@ namespace Dia
 		class EditorActionRegistry;
 		class EditorActionQueue;
 
-		// Health reporter for the EditorAPI subsystem.
+		// Health reporter for the Editor Actions subsystem.
 		//   OK       — >= 1 action registered and queue draining normally
 		//   Degraded — queue depth > 20 for 2+ consecutive frames
 		//   Failing  — no actions registered (Python module would be empty)
-		class EditorAPIHealthReporter : public Dia::Observation::Health::HealthReporterBase
+		class EditorActionsHealthReporter : public Dia::Observation::Health::HealthReporterBase
 		{
 		public:
-			static const Dia::Core::StringCRC kName;  // "EditorAPI"
+			static const Dia::Core::StringCRC kName;  // "EditorActions"
 
-			EditorAPIHealthReporter(const EditorActionRegistry* registry, const EditorActionQueue* queue);
+			EditorActionsHealthReporter(const EditorActionRegistry* registry, const EditorActionQueue* queue);
 
 			Dia::Core::StringCRC GetReporterName() const override { return kName; }
 

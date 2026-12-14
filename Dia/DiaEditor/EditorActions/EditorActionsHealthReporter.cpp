@@ -1,15 +1,15 @@
-#include "EditorAPIHealthReporter.h"
+#include "EditorActionsHealthReporter.h"
 
-#include <DiaEditor/EditorAPI/EditorActionRegistry.h>
-#include <DiaEditor/EditorAPI/EditorActionQueue.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionQueue.h>
 
 namespace Dia
 {
 	namespace Editor
 	{
-		const Dia::Core::StringCRC EditorAPIHealthReporter::kName("EditorAPI");
+		const Dia::Core::StringCRC EditorActionsHealthReporter::kName("EditorActions");
 
-		EditorAPIHealthReporter::EditorAPIHealthReporter(
+		EditorActionsHealthReporter::EditorActionsHealthReporter(
 			const EditorActionRegistry* registry,
 			const EditorActionQueue* queue)
 			: mRegistry(registry)
@@ -17,7 +17,7 @@ namespace Dia
 		{
 		}
 
-		void EditorAPIHealthReporter::Tick()
+		void EditorActionsHealthReporter::Tick()
 		{
 			if (mRegistry == nullptr || mQueue == nullptr)
 			{

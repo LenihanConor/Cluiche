@@ -1,4 +1,4 @@
-#include "DiaEditor/EditorAPI/EditorActionQueue.h"
+#include "DiaEditor/EditorActions/EditorActionQueue.h"
 #include <DiaObservation/Log/DiaLog.h>
 #include <chrono>
 

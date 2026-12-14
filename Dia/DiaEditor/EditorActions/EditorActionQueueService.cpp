@@ -1,4 +1,4 @@
-#include "DiaEditor/EditorAPI/EditorActionQueueService.h"
+#include "DiaEditor/EditorActions/EditorActionQueueService.h"
 
 namespace Dia
 {
