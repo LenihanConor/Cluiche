@@ -428,8 +428,13 @@ namespace Dia { namespace ApplicationFlow {
 #ifdef _DEBUG
                 if (mPerfPause) mPerfPause->ReleaseOwner(PerfPauseController::kLocalOwner);
 #endif
-                BeginStopAllActive();
+                DIA_LOG_INFO("Application", "Application shutdown: stopping all active modules");
             }
+
+            // Sweep every tick, not once: a module that was still kStarting when shutdown was
+            // requested turns kActive later and must be stopped then, or AllModulesInactive()
+            // never becomes true and the app hangs on quit.
+            BeginStopAllActive();
 
             // Tick the main PU so stopping modules can wind down.
             UpdateInlineProcessingUnits(deltaTime);
@@ -1312,9 +1317,7 @@ namespace Dia { namespace ApplicationFlow {
 
     void Application::BeginStopAllActive()
     {
-        DIA_LOG_INFO("Application", "Application shutdown: stopping all active modules");
-
-        // Reverse order across all PUs.
+        // Reverse order across all PUs. Called every shutdown tick; only kActive modules are touched.
         for (unsigned int p = 0; p < mProcessingUnitCount; ++p)
         {
             ProcessingUnit* pu = mProcessingUnits[p].Get();

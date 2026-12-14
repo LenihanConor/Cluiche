@@ -269,6 +269,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Draoi | **DraoiHexWorldView does not compile in Release** | 2026-12-13 | Moved by `dia docs backlog move` |
 | CoW | **Two CoWTests failures surfaced by the first Release run** | 2026-12-13 | Moved by `dia docs backlog move` |
 | CoW | **WeatherTestbed coast and ocean moisture bars** (with WeatherTestbed, DraoiHexWorldWeather) | 2026-12-14 | Moved by `dia docs backlog move` |
+| Cluiche | **Game hangs on quit during stage start** | 2026-12-14 | Fixed 2026-12-14: Application::BeginStopAllActive ran once and only stopped kActive modules, so modules still kStarting at quit (SimPU WeatherTestbed stack) went Active later and were never stopped; AllModulesInactive() never true. Now swept every shutdown tick. Regression test ModuleLifecycle.ShutdownWhileModuleStillStartingStopsItOnceActive; quit-during-start repro 6/6 clean. |
 
 ---
 

@@ -289,6 +289,41 @@ TEST(ModuleLifecycle, StartTimeoutCausesKFailed)
         << "Module should be kFailed after startTimeoutMs exceeded";
 }
 
+// A module still kStarting when shutdown is requested turns kActive later; the shutdown
+// sweep must stop it then, or the application never finishes quitting (the quit-during-
+// stage-start hang).
+TEST(ModuleLifecycle, ShutdownWhileModuleStillStartingStopsItOnceActive)
+{
+    TypeRegistry reg;
+    reg.Register(AsyncStartModule::kTypeId,
+        [](const StringCRC& id) -> Module*
+        {
+            auto* m = new AsyncStartModule(id);
+            m->loadingFrames = 5;   // still kLoading when shutdown is requested
+            return m;
+        });
+
+    auto manifest = BuildSingleModuleManifest("MainPU", "AsyncStartModule", "asyncMod", "Boot");
+    Application app(manifest, reg);
+    ASSERT_TRUE(app.Start());
+
+    // Two ticks: the module has begun starting but is not yet active.
+    app.Update(1.0f / 60.0f);
+    app.Update(1.0f / 60.0f);
+    DynamicArrayC<ModuleStateInfo, 64> infos;
+    app.GetActiveModules(StringCRC("MainPU"), infos);
+    ASSERT_EQ(infos.Size(), 1u);
+    ASSERT_NE(infos[0].state, ModuleState::kActive) << "precondition: module must not be active yet";
+
+    app.RequestShutdown();
+
+    bool finished = false;
+    for (int i = 0; i < 100 && !finished; ++i)
+        finished = !app.Update(1.0f / 60.0f);
+
+    EXPECT_TRUE(finished) << "Update() must return false once a late-starting module has been stopped";
+}
+
 // IsShuttingDown() returns true after RequestShutdown().
 TEST(ModuleLifecycle, IsShuttingDownAfterRequest)
 {
