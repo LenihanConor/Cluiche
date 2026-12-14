@@ -47,7 +47,7 @@ TEST(HexWorldTestWorldsRecipes, CoastRangeIsHighlandsSeed2SmallWithFourDeclaredP
     EXPECT_EQ(Declared(*r), want);
 }
 
-TEST(HexWorldTestWorldsRecipes, DryInteriorIsContinentalSeed11SmallWithInteriorPrecheckOnly)
+TEST(HexWorldTestWorldsRecipes, DryInteriorIsContinentalSeed6SmallWithInteriorPrecheckOnly)
 {
     const Bake::Recipe* r = FindTestWorldRecipe("dry_interior");
     ASSERT_NE(r, nullptr);

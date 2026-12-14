@@ -162,3 +162,21 @@ TEST(HexWorldTestWorldsBakedBoundary, SimRunnerSourcesIncludeNothingUnderCoW)
     }
     EXPECT_GT(scanned, 10u);
 }
+
+// AC 12: the prechecks read baked cell data only, never the generator layers (not rebuilt on import).
+TEST(HexWorldTestWorldsBakedBoundary, PrecheckSourcesNeverNameGeneratorLayers)
+{
+    const fs::path root = Dia::Testing::RepoPath("Draoi/HexWorld/DraoiHexWorldSimRunner/Bake");
+    ASSERT_TRUE(fs::exists(root));
+    unsigned scanned = 0;
+    for (const auto& e : fs::recursive_directory_iterator(root))
+    {
+        const std::string ext = e.path().extension().string();
+        if (!e.is_regular_file() || (ext != ".h" && ext != ".cpp")) continue;
+        ++scanned;
+        const std::string text = Slurp(e.path());
+        for (const char* layer : { "coastDistance", "waterDistance", "ridgeMask", "TerrainGenerator", "LayerStore" })
+            EXPECT_EQ(text.find(layer), std::string::npos) << e.path().generic_string() << " names generator layer " << layer;
+    }
+    EXPECT_GT(scanned, 3u);
+}

@@ -260,3 +260,57 @@ TEST(SimRunnerBakePrechecks, DefaultThresholdsAndIds)
     EXPECT_TRUE(kRidgeCrossesWind == Dia::Core::StringCRC("ridge_crosses_wind"));
     EXPECT_TRUE(kLowlandsDownstream == Dia::Core::StringCRC("lowlands_downstream"));
 }
+
+// ---- degenerate worlds through every precheck (gap audit) ------------------------------------------------------------
+
+namespace
+{
+    WorldStructure OneCell(WaterSource water)
+    {
+        WorldStructure ws;
+        ws.Resize({1, 1});
+        ws.At(0, 0).waterSource = water;
+        ws.At(0, 0).landmass    = water == WaterSource::None ? 1 : 0;
+        return ws;
+    }
+
+    WorldStructure AllOcean(int w, int h) { return MakeIsland(w, h, 100, 100, 100, 100); }
+}
+
+TEST(SimRunnerBakePrechecks, OneCellWorldsFailAllThreeWithoutCrash)
+{
+    const Thresholds t;
+    for (WaterSource water : {WaterSource::None, WaterSource::Ocean})
+    {
+        const WorldStructure ws = OneCell(water);
+        EXPECT_FALSE(CheckOceanPresent(ws, t).passed);
+        EXPECT_FALSE(CheckCoastBand(ws, t).passed);
+        EXPECT_FALSE(CheckInteriorFarFromWater(ws, t).passed);
+        EXPECT_DOUBLE_EQ(CheckOceanPresent(ws, t).measured, water == WaterSource::Ocean ? 1.0 : 0.0);
+    }
+}
+
+TEST(SimRunnerBakePrechecks, AllOceanWorldFailsCoastAndInteriorButPassesOcean)
+{
+    const WorldStructure ws = AllOcean(30, 20);   // 600 ocean cells, no land at all
+    const Thresholds t;
+    const PrecheckResult o = CheckOceanPresent(ws, t);
+    EXPECT_TRUE(o.passed);
+    EXPECT_DOUBLE_EQ(o.measured, 600.0);
+    const PrecheckResult c = CheckCoastBand(ws, t);
+    EXPECT_FALSE(c.passed);
+    EXPECT_DOUBLE_EQ(c.measured, 0.0);
+    EXPECT_DOUBLE_EQ(c.margin, -40.0);
+    EXPECT_FALSE(CheckInteriorFarFromWater(ws, t).passed);
+}
+
+TEST(SimRunnerBakePrechecks, AllLandWorldHasNoOceanNoCoastButAnInterior)
+{
+    const WorldStructure ws = MakeWorld(30, 20, 0);
+    const Thresholds t;
+    EXPECT_FALSE(CheckOceanPresent(ws, t).passed);
+    EXPECT_FALSE(CheckCoastBand(ws, t).passed);
+    const PrecheckResult i = CheckInteriorFarFromWater(ws, t);
+    EXPECT_TRUE(i.passed);   // no water anywhere: every land cell is far from it
+    EXPECT_DOUBLE_EQ(i.measured, 600.0);
+}

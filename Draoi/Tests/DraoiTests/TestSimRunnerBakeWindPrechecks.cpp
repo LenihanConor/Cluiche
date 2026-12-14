@@ -278,3 +278,49 @@ TEST(SimRunnerBakeWindPrechecks, EmptyWorldFailsBothWithoutCrash)
     EXPECT_DOUBLE_EQ(a.measured, 0.0);
     EXPECT_DOUBLE_EQ(b.measured, 0.0);
 }
+
+// ---- gap audit: degenerate worlds and negative angles ----------------------------------------------------------------
+
+TEST(SimRunnerBakeWindPrechecks, OneCellAndAllOceanWorldsFailBothWithoutCrash)
+{
+    WorldStructure one;
+    one.Resize({1, 1});
+    one.At(0, 0).waterSource = WaterSource::None;
+    one.At(0, 0).landmass = 1;
+    one.At(0, 0).elevation = 0.9f;
+    one.At(0, 0).terrainFlags = static_cast<uint8_t>(TF::Ridge);
+
+    WorldStructure ocean;
+    ocean.Resize({30, 20});
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 30; ++x)
+        {
+            ocean.At(x, y).waterSource = WaterSource::Ocean;
+            ocean.At(x, y).landmass = 0;
+        }
+
+    for (float angle : {0.0f, kPi, -kPi / 2.0f, 2.0f * kPi})
+    {
+        for (const WorldStructure* ws : {&one, &ocean})
+        {
+            const PrecheckResult a = CheckRidgeCrossesWind(*ws, Thresholds{}, WindInput{angle});
+            const PrecheckResult b = CheckLowlandsDownstream(*ws, Thresholds{}, WindInput{angle});
+            EXPECT_FALSE(a.passed) << angle;
+            EXPECT_FALSE(b.passed) << angle;
+            EXPECT_DOUBLE_EQ(a.measured, 0.0);
+            EXPECT_DOUBLE_EQ(b.measured, 0.0);
+        }
+    }
+}
+
+TEST(SimRunnerBakeWindPrechecks, NegativeAngleMatchesItsPositiveEquivalent)
+{
+    WorldStructure ws = MakeLand(30, 30);
+    Crest(ws, 14, 5, 8);
+    for (int x = 15; x < 22; ++x) for (int y = 0; y < 30; ++y) ws.At(x, y).elevation = 0.1f;
+    const float quarter = kPi / 2.0f;
+    EXPECT_DOUBLE_EQ(CheckRidgeCrossesWind(ws, Thresholds{}, WindInput{-quarter}).measured,
+                     CheckRidgeCrossesWind(ws, Thresholds{}, WindInput{3.0f * quarter}).measured);
+    EXPECT_DOUBLE_EQ(CheckLowlandsDownstream(ws, Low1(), WindInput{-quarter}).measured,
+                     CheckLowlandsDownstream(ws, Low1(), WindInput{3.0f * quarter}).measured);
+}

@@ -9,6 +9,7 @@
 
 #include <DraoiHexWorldAssetBundle/WorldContentHash.h>
 
+#include <cmath>
 #include <filesystem>
 #include <string>
 
@@ -359,4 +360,117 @@ TEST(HexWorldTestWorldsBaker, ResultCarriesTheWindAngleUsedAndSaysSoWhenItIsAnEa
     EXPECT_TRUE(res.windIsEastWestTie);
     EXPECT_TRUE(Has(res.windText, "exact east/west")) << res.windText;
     EXPECT_TRUE(Has(res.windText, "zigzag")) << res.windText;
+}
+
+// ---- gap audit: generation and write failures ----------------------------------------------------------------------------
+
+namespace
+{
+// ITerrainBaker whose accepted world is present but whose export fails (writes nothing).
+struct FailingTerrainBaker : ITerrainBaker
+{
+    int calls = 0;
+    bool HasAcceptedWorld() const override { return true; }
+    bool Bake(const std::string&, std::string& error) override { ++calls; error = "export failed"; return false; }
+};
+
+// Real file system, except Replace fails (disk full / read-only) for paths containing `failOn`.
+struct ReadOnlyFs : ICatalogueFileSystem
+{
+    ICatalogueFileSystem& real = RealCatalogueFileSystem();
+    std::string failOn;
+    int skipMatches = 0;   // let this many matching Replace calls succeed first
+    int failures = 0;
+    bool Read(const std::string& p, std::string& t, CatalogueStamp& s) override { return real.Read(p, t, s); }
+    CatalogueStamp Stat(const std::string& p) override { return real.Stat(p); }
+    bool Replace(const std::string& p, const std::string& t, std::string& e) override
+    {
+        if (p.find(failOn) != std::string::npos && skipMatches-- <= 0) { ++failures; e = "access denied (read-only)"; return false; }
+        return real.Replace(p, t, e);
+    }
+    bool Remove(const std::string& p) override { return real.Remove(p); }
+};
+}
+
+TEST(HexWorldTestWorldsBaker, ExportFailureRefusesNamingTheCauseAndLeavesNothingBehind)
+{
+    SourceTree tree("tw_export_fail");
+    FailingTerrainBaker failing;
+    TestWorldBaker baker(failing, tree.Source());
+    const Draoi::HexWorld::WorldStructure world = MakeBakeableWorld();
+    const std::string bundleBefore = ReadFile(tree.Bundle("coast_range"));
+    const std::string catalogueBefore = ReadFile(tree.Catalogue());
+
+    const TestWorldBakeResult res = baker.Bake("coast_range", AcceptedFor(world, "highlands", 2), true);
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.field, "bake");
+    EXPECT_TRUE(Has(res.error, "export failed")) << res.error;
+    EXPECT_EQ(failing.calls, 1);
+    EXPECT_FALSE(res.bakedWritten);
+    EXPECT_FALSE(res.bundleWritten);
+    EXPECT_TRUE(res.newHash.empty());
+    EXPECT_FALSE(fs::exists(tree.Baked("coast_range")));
+    EXPECT_EQ(ReadFile(tree.Bundle("coast_range")), bundleBefore);
+    EXPECT_EQ(ReadFile(tree.Catalogue()), catalogueBefore);
+}
+
+TEST(HexWorldTestWorldsBaker, UnwritableCatalogueFailsTheBakeAndRemovesTheNewBakedFile)
+{
+    SourceTree tree("tw_ro_catalogue");
+    CountingTerrainBaker tb;
+    ReadOnlyFs ro;
+    ro.failOn = "assets.catalogue.json";
+    TestWorldBaker baker(tb, tree.Source(), &ro);
+    const Draoi::HexWorld::WorldStructure world = MakeBakeableWorld();
+    const std::string bundleBefore = ReadFile(tree.Bundle("coast_range"));
+    const std::string catalogueBefore = ReadFile(tree.Catalogue());
+
+    const TestWorldBakeResult res = baker.Bake("coast_range", AcceptedFor(world, "highlands", 2), true);
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.field, "bake");
+    EXPECT_TRUE(Has(res.error, "read-only")) << res.error;
+    EXPECT_GT(ro.failures, 0);
+    EXPECT_FALSE(res.bundleWritten);
+    EXPECT_FALSE(fs::exists(tree.Baked("coast_range"))) << "no partial baked file";
+    EXPECT_EQ(ReadFile(tree.Bundle("coast_range")), bundleBefore);
+    EXPECT_EQ(ReadFile(tree.Catalogue()), catalogueBefore);
+}
+
+TEST(HexWorldTestWorldsBaker, UnwritableCatalogueOnTheBundleStepAfterTheBakedWorldNamesTheBundleField)
+{
+    SourceTree tree("tw_ro_bundle");
+    CountingTerrainBaker tb;
+    ReadOnlyFs ro;
+    ro.failOn = "assets.catalogue.json";
+    ro.skipMatches = 1;   // the baked world's catalogue update succeeds; the bundle's is refused
+    TestWorldBaker baker(tb, tree.Source(), &ro);
+    const Draoi::HexWorld::WorldStructure world = MakeBakeableWorld();
+
+    const TestWorldBakeResult res = baker.Bake("coast_range", AcceptedFor(world, "highlands", 2), true);
+    EXPECT_EQ(ro.failures, 1);
+    EXPECT_FALSE(res.ok);
+    EXPECT_EQ(res.field, "bundle");
+    EXPECT_TRUE(res.bakedWritten);
+    EXPECT_FALSE(res.bundleWritten);
+    EXPECT_TRUE(Has(res.error, "bundle was refused")) << res.error;
+}
+
+TEST(HexWorldTestWorldsBaker, EastWestTieWrapsAcrossFullTurnsAndNegativeAngles)
+{
+    constexpr float kPiF = 3.14159265f;
+    for (float a : {0.0f, 2.0f * kPiF, 4.0f * kPiF, -2.0f * kPiF, kPiF, 3.0f * kPiF, -kPiF, -3.0f * kPiF})
+        EXPECT_TRUE(TestWorldBaker::IsEastWestTie(a)) << a;
+    for (float a : {-kPiF / 2.0f, 3.0f * kPiF / 2.0f, -0.5f, 7.0f})
+        EXPECT_FALSE(TestWorldBaker::IsEastWestTie(a)) << a;
+    EXPECT_TRUE(TestWorldBaker::IsEastWestTie(0.00009f));    // inside the epsilon
+    EXPECT_FALSE(TestWorldBaker::IsEastWestTie(0.0002f));    // outside it
+}
+
+TEST(HexWorldTestWorldsBaker, WindAngleForAnEmptyWorldIsDefinedAndLatitudeZero)
+{
+    const Draoi::HexWorld::WorldStructure empty;
+    double lat = 1.0;
+    const float angle = TestWorldBaker::WindAngleFor(empty, Draoi::HexWorld::Weather::WesterlyBand{}, &lat);
+    EXPECT_DOUBLE_EQ(lat, 0.0);
+    EXPECT_TRUE(std::isfinite(angle));
 }
