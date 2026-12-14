@@ -13,8 +13,11 @@
 
 namespace Draoi::HexWorld::Hydrology {
 
+namespace Testing { struct SimulationAccess; }
+
 class HydrologySimulation
 {
+    friend struct Testing::SimulationAccess;   // Testing/HydrologyTestAccess.h: reaches BuildInundated()
 public:
     // Validates the terrain structurally, then copies it and sizes the committed state. All-or-nothing: on failure
     // returns false with `err` naming the first problem and the simulation is exactly as it was before the call.
@@ -49,6 +52,16 @@ public:
     // over the footprint); level, openWater and passability are re-derived. Safe no-op before a successful Initialise.
     void ApplyPhaseSeed(const float* coldness, const uint8_t* snowSurvivesSummer);
 
+    // Per working basin (indexed by working position): the pit cell, lowest bed elevation in the footprint, ties by
+    // lowest cell index. Sized at Initialise.
+    const Dia::Core::Containers::DynamicArray<uint32_t>& BasinPitCells() const { return mBasinPit; }
+    // Registry Lake / Ocean role biomes, resolved at Initialise (kNoBiome when the registry has no such role).
+    BiomeIndex LakeBiome() const  { return mLakeBiome; }
+    BiomeIndex OceanBiome() const { return mOceanBiome; }
+    // Per cell: 1 when the cell is inundated by the committed basin levels (IsInundated), else 0 (including cells with
+    // no basin). Sized at Initialise and rebuilt in place, never reallocated.
+    const Dia::Core::Containers::DynamicArray<uint8_t>& Inundated() const { return mInundated; }
+
     // Pure query over the working basin set: Lake / Dry for a footprint cell of a working lake / non-lake basin, None for
     // every other cell (including a dropped tiny depression), an out-of-range cell, or before a successful Initialise.
     BasinKind BasinKindOf(uint32_t cell) const;
@@ -62,6 +75,8 @@ private:
     void BuildWorkingBasins(const HydrologyTerrain& terrain, const HydrologyParameters& params,
                             Dia::Core::Containers::DynamicArray<uint32_t>& working, std::vector<BasinCurve>& curves,
                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
+    // Rebuilds mInundated from the committed basin levels. No allocation.
+    void BuildInundated();
     // Routing tables (Feature 2 fills this).
     void BuildRoutingTables();
 
@@ -76,7 +91,10 @@ private:
     Dia::Core::Containers::DynamicArray<uint32_t> mDownstream;
     Dia::Core::Containers::DynamicArray<uint32_t> mTopoOrder;
     HydrologyParameters mParams;       // copy taken at Initialise (ApplyPhaseSeed)
+    Dia::Core::Containers::DynamicArray<uint32_t> mBasinPit;     // per working basin
+    Dia::Core::Containers::DynamicArray<uint8_t>  mInundated;    // per cell
     BiomeIndex          mOceanBiome = kNoBiome;
+    BiomeIndex          mLakeBiome = kNoBiome;
     uint32_t         mDroppedBasinCount = 0;
     bool             mInitialised = false;
 };

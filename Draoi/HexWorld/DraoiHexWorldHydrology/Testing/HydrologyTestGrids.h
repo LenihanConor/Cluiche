@@ -8,6 +8,7 @@
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldHydrology/HydrologyTypes.h>
 
+#include <algorithm>
 #include <cstdint>
 
 namespace Draoi::HexWorld::Hydrology {
@@ -162,6 +163,20 @@ inline HydrologyTerrain MakeLakesOnlyWorldWithDryBasin()
     HydrologyTerrain t = MakeLakesOnlyWorld();
     const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
     AddColumnBasin(t, 8, 1, 4, beds, 9.0f, false);
+    return t;
+}
+
+// AC: pit tie rule (lowest bed, ties lowest cell index). Lake column x=3 rows 1..4, beds { 8, 7, 7, 7.5 }: rows 2 and 3
+// tie for the lowest bed. basinCells is then reversed so the tied cell listed first is NOT the lowest index; a pit
+// chosen by list order would be (3,3), the rule picks (3,2).
+inline HydrologyTerrain MakeTiedPitBasin()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[4] = { 8.0f, 7.0f, 7.0f, 7.5f };
+    AddColumnBasin(t, 3, 1, 4, beds, 9.0f, true);
+    uint32_t* cells = &t.basinCells[0];
+    std::reverse(cells, cells + 4);
     return t;
 }
 

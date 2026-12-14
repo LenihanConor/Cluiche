@@ -349,6 +349,13 @@ void HydrologySimulation::BuildFlowDirections(const HydrologyTerrain& terrain,
     }
 }
 
+void HydrologySimulation::BuildInundated()
+{
+    const uint32_t n = mInundated.Size();
+    for (uint32_t c = 0; c < n; ++c)
+        mInundated[c] = IsInundated(mTerrain, mBasins, c, mBasinOfCell[c]) ? 1 : 0;
+}
+
 void HydrologySimulation::BuildRoutingTables()
 {
 }
@@ -433,6 +440,14 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mDroppedBasinCount = newDropped;
     mParams = params;
     mOceanBiome = ocean;
+    mLakeBiome = biomes.Role(BiomeRole::Lake);
+    mBasinPit.RemoveAll();
+    mBasinPit.Reserve(workingCount + 8);
+    for (uint32_t w = 0; w < workingCount; ++w) mBasinPit.Add(PitOf(mTerrain, mTerrain.basins[mWorkingBasins[w]]));
+    mInundated.RemoveAll();
+    mInundated.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) mInundated.Add(0);
+    BuildInundated();
     DIA_LOG_INFO("Hydrology", "Initialise: %u basins dropped as tiny depressions", newDropped);
     BuildRoutingTables();
     mInitialised = true;
@@ -485,6 +500,7 @@ void HydrologySimulation::ApplyPhaseSeed(const float* coldness, const uint8_t* s
 
     RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
                       mWorkingBasins.Size(), mFields, mBasins);
+    BuildInundated();   // levels were re-derived
 }
 
 } // namespace Draoi::HexWorld::Hydrology

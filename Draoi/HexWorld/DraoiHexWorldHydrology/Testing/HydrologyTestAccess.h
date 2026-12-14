@@ -1,5 +1,29 @@
+// Test seam for HydrologySimulation: documented const_cast wrappers over the committed state, and a friend accessor for
+// private rebuilds. Test-only; production code never includes this header.
 #pragma once
 
-namespace Draoi::HexWorld::Hydrology {
+#include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
-} // Draoi::HexWorld::Hydrology
+namespace Draoi::HexWorld::Hydrology::Testing {
+
+// Non-const view of the committed per-cell fields. Legal: the simulation owns a non-const HydrologyFields and Fields()
+// only hides that behind a const reference. Edits are visible through sim.Fields().
+inline HydrologyFields& MutableFields(HydrologySimulation& sim)
+{
+    return const_cast<HydrologyFields&>(sim.Fields());
+}
+
+// Non-const view of the committed per-basin state (volume, iceFraction, level), indexed by working-basin position.
+inline BasinState& MutableBasins(HydrologySimulation& sim)
+{
+    return const_cast<BasinState&>(sim.Basins());
+}
+
+// Friend of HydrologySimulation: reaches private rebuilds so tests can run them after editing MutableBasins.
+struct SimulationAccess
+{
+    // Rebuilds the per-cell inundated bytes from the committed basin levels (what Step does at its start).
+    static void BuildInundated(HydrologySimulation& sim) { sim.BuildInundated(); }
+};
+
+} // Draoi::HexWorld::Hydrology::Testing
