@@ -34,7 +34,7 @@ HydrologyTerrain Sized(uint32_t w, uint32_t h, BiomeIndex biome)
     FillArray<uint8_t>(t.flowDirection, n, 6);
     FillArray<uint8_t>(t.waterSource, n, 0);
     FillArray<uint8_t>(t.isRiver, n, 0);
-    FillArray<uint8_t>(t.isCrossing, n, 0);
+    FillArray<uint8_t>(t.isProtected, n, 0);
     FillArray<uint8_t>(t.terrainType, n, 0);
     FillArray<float>(t.soilDepthMult, n, 1.0f);
     FillArray<BiomeIndex>(t.biome, n, biome);

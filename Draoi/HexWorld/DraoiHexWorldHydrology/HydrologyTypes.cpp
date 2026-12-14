@@ -37,7 +37,7 @@ bool HydrologyTerrain::IsConsistent() const
     const uint32_t n = static_cast<uint32_t>(width) * static_cast<uint32_t>(height);
     if (n == 0) return false;
     if (elevation.Size() != n || bedElevation.Size() != n || flowDirection.Size() != n || waterSource.Size() != n ||
-        isRiver.Size() != n || isCrossing.Size() != n || terrainType.Size() != n || soilDepthMult.Size() != n ||
+        isRiver.Size() != n || isProtected.Size() != n || terrainType.Size() != n || soilDepthMult.Size() != n ||
         biome.Size() != n)
         return false;
     const uint64_t total = basinCells.Size();

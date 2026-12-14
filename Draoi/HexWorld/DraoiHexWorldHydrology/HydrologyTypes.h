@@ -58,7 +58,7 @@ struct HydrologyTerrain
     Dia::Core::Containers::DynamicArray<float>     bedElevation;    // == elevation off-lake
     Dia::Core::Containers::DynamicArray<uint8_t>   flowDirection;   // 0..5, 6 = sink
     Dia::Core::Containers::DynamicArray<uint8_t>   waterSource;     // opaque id
-    Dia::Core::Containers::DynamicArray<uint8_t>   isRiver, isCrossing;
+    Dia::Core::Containers::DynamicArray<uint8_t>   isRiver, isProtected;
     Dia::Core::Containers::DynamicArray<uint8_t>   terrainType;     // opaque id
     Dia::Core::Containers::DynamicArray<float>     soilDepthMult;
     Dia::Core::Containers::DynamicArray<BiomeIndex> biome;

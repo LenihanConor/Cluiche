@@ -34,7 +34,7 @@ bool ValidateStructure(const HydrologyTerrain& t, String256& err)
     if (n == 0) { err.Format("terrain is empty (width %u, height %u)", static_cast<uint32_t>(t.width), static_cast<uint32_t>(t.height)); return false; }
     if (!CheckLen(t.elevation, n, "elevation", err) || !CheckLen(t.bedElevation, n, "bedElevation", err) ||
         !CheckLen(t.flowDirection, n, "flowDirection", err) || !CheckLen(t.waterSource, n, "waterSource", err) ||
-        !CheckLen(t.isRiver, n, "isRiver", err) || !CheckLen(t.isCrossing, n, "isCrossing", err) ||
+        !CheckLen(t.isRiver, n, "isRiver", err) || !CheckLen(t.isProtected, n, "isProtected", err) ||
         !CheckLen(t.terrainType, n, "terrainType", err) || !CheckLen(t.soilDepthMult, n, "soilDepthMult", err) ||
         !CheckLen(t.biome, n, "biome", err))
         return false;

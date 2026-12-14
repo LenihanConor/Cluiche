@@ -263,12 +263,12 @@ TEST(HydrologyInitialiseGrids, MarkProtectedIsExactUnion)
     MarkProtected(t, List({ 3, 4 }), List({ 10, 11 }), List({ 20 }), List({ 4, 30, 31 }));
     DynamicArray<uint32_t> expected = List({ 3, 4, 10, 11, 20, 30, 31 });
     uint32_t marked = 0;
-    for (uint32_t c = 0; c < t.isCrossing.Size(); ++c)
+    for (uint32_t c = 0; c < t.isProtected.Size(); ++c)
     {
         bool want = false;
         for (uint32_t e = 0; e < expected.Size(); ++e) want = want || expected[e] == c;
-        EXPECT_EQ(t.isCrossing[c] != 0, want) << c;
-        marked += t.isCrossing[c];
+        EXPECT_EQ(t.isProtected[c] != 0, want) << c;
+        marked += t.isProtected[c];
     }
     EXPECT_EQ(marked, expected.Size());
     EXPECT_TRUE(t.IsConsistent());
@@ -280,14 +280,14 @@ TEST(HydrologyInitialiseGrids, MarkProtectedResetsPreviousMarking)
     MarkProtected(t, List({ 1, 2 }), List({ 3 }), List({ 4 }), List({ 5 }));
     MarkProtected(t, List({ 40 }), List({}), List({}), List({ 41 }));
     uint32_t marked = 0;
-    for (uint32_t c = 0; c < t.isCrossing.Size(); ++c) marked += t.isCrossing[c];
+    for (uint32_t c = 0; c < t.isProtected.Size(); ++c) marked += t.isProtected[c];
     EXPECT_EQ(marked, 2u);
-    EXPECT_EQ(t.isCrossing[40], 1);
-    EXPECT_EQ(t.isCrossing[41], 1);
-    EXPECT_EQ(t.isCrossing[1], 0);
-    EXPECT_EQ(t.isCrossing[5], 0);
+    EXPECT_EQ(t.isProtected[40], 1);
+    EXPECT_EQ(t.isProtected[41], 1);
+    EXPECT_EQ(t.isProtected[1], 0);
+    EXPECT_EQ(t.isProtected[5], 0);
     MarkProtected(t, List({}), List({}), List({}), List({}));
-    for (uint32_t c = 0; c < t.isCrossing.Size(); ++c) EXPECT_EQ(t.isCrossing[c], 0);
+    for (uint32_t c = 0; c < t.isProtected.Size(); ++c) EXPECT_EQ(t.isProtected[c], 0);
 }
 
 
@@ -491,7 +491,7 @@ TEST(HydrologyDerive, PassabilityDeepFordableDry)
 TEST(HydrologyDerive, PassabilityProtectedDeepCellCappedAtFordable)
 {
     Rig r(MakePassabilityTerrain());
-    r.terrain.isCrossing[r.CellOf(0, 2)] = 1;
+    r.terrain.isProtected[r.CellOf(0, 2)] = 1;
     r.SetLevel(0, 8.0f);
     r.Derive();
     EXPECT_EQ(r.Pass(r.CellOf(0, 2)), Passability::Fordable);
@@ -503,7 +503,7 @@ TEST(HydrologyDerive, PassabilityFrozenBeatsDeepAndRespectsThreshold)
     Rig r(MakePassabilityTerrain());
     r.SetLevel(0, 8.0f);
     r.basins.iceFraction[0] = 0.7f;
-    r.terrain.isCrossing[r.CellOf(0, 2)] = 1;
+    r.terrain.isProtected[r.CellOf(0, 2)] = 1;
     r.Derive();
     EXPECT_EQ(r.Pass(r.CellOf(0, 0)), Passability::Frozen);
     EXPECT_EQ(r.Pass(r.CellOf(0, 1)), Passability::Frozen);
@@ -538,7 +538,7 @@ TEST(HydrologyDerive, PassabilityRiverIceFloodedAndOrder)
 TEST(HydrologyDerive, LakesOnlyWorldLakeCellsDeepProtectedFordable)
 {
     Rig r(MakeLakesOnlyWorld());
-    r.terrain.isCrossing[r.CellOf(0, 1)] = 1;
+    r.terrain.isProtected[r.CellOf(0, 1)] = 1;
     r.Derive();   // volume 0: no usable depth in lakes-only worlds
     for (uint32_t i = 0; i < 4; ++i)
         EXPECT_EQ(r.Pass(r.CellOf(0, i)), i == 1 ? Passability::Fordable : Passability::Deep) << i;
@@ -945,7 +945,7 @@ TEST(HydrologyInitialiseSeed, ProtectedLakeCellIsCappedAtFordable)
     SeedRig r;
     HydrologyTerrain t = SeedRig::Grassland(MakeTwoLakesDryBasinRiver());
     const uint32_t deep = t.basinCells[t.basins[0].firstCell + 1];
-    t.isCrossing[deep] = 1;
+    t.isProtected[deep] = 1;
     ASSERT_TRUE(r.Init(t));
     EXPECT_EQ(static_cast<Passability>(r.sim.Fields().passability[deep]), Passability::Fordable);
 }
@@ -1568,7 +1568,7 @@ void ExpectTerrainSame(const HydrologyTerrain& a, const HydrologyTerrain& b)
     EXPECT_EQ(a.width, b.width); EXPECT_EQ(a.height, b.height);
     EXPECT_EQ(a.basinsFromLakesOnly, b.basinsFromLakesOnly);
     LC_SAME(a.elevation, b.elevation); LC_SAME(a.bedElevation, b.bedElevation); LC_SAME(a.flowDirection, b.flowDirection);
-    LC_SAME(a.waterSource, b.waterSource); LC_SAME(a.isRiver, b.isRiver); LC_SAME(a.isCrossing, b.isCrossing);
+    LC_SAME(a.waterSource, b.waterSource); LC_SAME(a.isRiver, b.isRiver); LC_SAME(a.isProtected, b.isProtected);
     LC_SAME(a.terrainType, b.terrainType); LC_SAME(a.soilDepthMult, b.soilDepthMult); LC_SAME(a.biome, b.biome);
     LC_SAME(a.basinCells, b.basinCells); LC_SAME(a.basins, b.basins);
 }

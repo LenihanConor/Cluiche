@@ -50,7 +50,7 @@ HydrologyTerrain MakeTerrain()
     HydrologyTerrain t;
     t.width = kW; t.height = kH;
     Fix(t.elevation, kN); Fix(t.bedElevation, kN); Fix(t.flowDirection, kN); Fix(t.waterSource, kN);
-    Fix(t.isRiver, kN); Fix(t.isCrossing, kN); Fix(t.terrainType, kN); Fix(t.soilDepthMult, kN); Fix(t.biome, kN);
+    Fix(t.isRiver, kN); Fix(t.isProtected, kN); Fix(t.terrainType, kN); Fix(t.soilDepthMult, kN); Fix(t.biome, kN);
     t.basinCells.Reserve(8); t.basins.Reserve(8);
     t.basinCells.Add(0); t.basinCells.Add(1); t.basinCells.Add(2);
     BasinRecord r{}; r.firstCell = 0; r.cellCount = 3;
@@ -132,7 +132,7 @@ WRONG_LENGTH_CASE(BedElevation, bedElevation)
 WRONG_LENGTH_CASE(FlowDirection, flowDirection)
 WRONG_LENGTH_CASE(WaterSource, waterSource)
 WRONG_LENGTH_CASE(IsRiver, isRiver)
-WRONG_LENGTH_CASE(IsCrossing, isCrossing)
+WRONG_LENGTH_CASE(IsProtected, isProtected)
 WRONG_LENGTH_CASE(TerrainType, terrainType)
 WRONG_LENGTH_CASE(SoilDepthMult, soilDepthMult)
 WRONG_LENGTH_CASE(Biome, biome)

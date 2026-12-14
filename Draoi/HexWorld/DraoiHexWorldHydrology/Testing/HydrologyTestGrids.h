@@ -39,7 +39,7 @@ inline HydrologyTerrain Blank()
     FillArray<uint8_t>(t.flowDirection, n, 6);
     FillArray<uint8_t>(t.waterSource, n, 0);
     FillArray<uint8_t>(t.isRiver, n, 0);
-    FillArray<uint8_t>(t.isCrossing, n, 0);
+    FillArray<uint8_t>(t.isProtected, n, 0);
     FillArray<uint8_t>(t.terrainType, n, 0);
     FillArray<float>(t.soilDepthMult, n, 1.0f);
     FillArray<BiomeIndex>(t.biome, n, 0);
@@ -204,7 +204,7 @@ inline HydrologyTerrain MakeRiverLeavingFootprint()
     return t;
 }
 
-// AC 14: isCrossing = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
+// AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.
 inline void MarkProtected(HydrologyTerrain& t,
                           const Dia::Core::Containers::DynamicArray<uint32_t>& corridorSiteCells,
@@ -212,12 +212,12 @@ inline void MarkProtected(HydrologyTerrain& t,
                           const Dia::Core::Containers::DynamicArray<uint32_t>& riverCrossesBarrierCells,
                           const Dia::Core::Containers::DynamicArray<uint32_t>& fixedSiteCells)
 {
-    for (uint32_t i = 0; i < t.isCrossing.Size(); ++i) t.isCrossing[i] = 0;
+    for (uint32_t i = 0; i < t.isProtected.Size(); ++i) t.isProtected[i] = 0;
     const Dia::Core::Containers::DynamicArray<uint32_t>* lists[4] = { &corridorSiteCells, &passCells,
                                                                      &riverCrossesBarrierCells, &fixedSiteCells };
     for (const auto* list : lists)
         for (uint32_t i = 0; i < list->Size(); ++i)
-            if ((*list)[i] < t.isCrossing.Size()) t.isCrossing[(*list)[i]] = 1;
+            if ((*list)[i] < t.isProtected.Size()) t.isProtected[(*list)[i]] = 1;
 }
 
 } // namespace Draoi::HexWorld::Hydrology

@@ -45,7 +45,7 @@ void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameter
         fields.openWater[c] = openWater;
 
         Passability p = Passability::Dry;
-        const bool crossing = terrain.isCrossing[c] != 0;
+        const bool crossing = terrain.isProtected[c] != 0;
         if ((inundated && iceFrac >= params.freezeIceCrossingMin) || (river && fields.ice[c] >= params.freezeIceCrossingMin))
             p = Passability::Frozen;
         else if (inundated)
