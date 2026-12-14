@@ -2024,3 +2024,131 @@ TEST(HydrologyPipelineFull, BitIdenticalAcrossExecutorsOver26Weeks)
     HT::ReverseRangeExecutor rev;
     EXPECT_TRUE(SameBits(RunFull(rev, false, 26), ref)) << "reverse";
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 15 follow-up: ice on an inundated cell stays on the cell and thaws into the basin (spec pass 7).
+// Lake cells (1,1..4) are inundated at 3 * scale; freeze 0.25 / thaw 0.35, thaw rate 0.3, floor 0.5 (FreezeRig).
+namespace
+{
+    constexpr float kIceThawBetween = 0.30f;   // between freeze.threshold (0.25) and freeze.thaw_temp (0.35): nothing happens
+}
+
+TEST(HydrologyPipelineIceThaw, IceOnInundatedCellStaysBelowThawTemp)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.3f, 0.5f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const uint32_t lakeCell = At(L.t, 1, 2);
+    L.r.F().ice[lakeCell] = 2.0f;
+    L.r.sim.RebaselineStorage();
+    const float volume = L.r.sim.Basins().volume[0];
+    Inputs in(L.n);
+    std::fill(in.temp.begin(), in.temp.end(), kIceThawBetween);
+    L.Step(in);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().ice[lakeCell], 2.0f);
+    EXPECT_FLOAT_EQ(L.r.sim.Basins().volume[0], volume);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+TEST(HydrologyPipelineIceThaw, MeltOnInundatedCellGoesIntoBasinByTheFormula)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.3f, 0.5f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const uint32_t lakeCell = At(L.t, 1, 2);
+    L.r.F().ice[lakeCell] = 2.0f;
+    L.r.sim.RebaselineStorage();
+    const double volume = L.r.sim.Basins().volume[0];
+    Inputs in(L.n);
+    in.temp[lakeCell] = 0.65f;
+    L.Step(in);
+    const double melt = 0.3 * (static_cast<double>(0.65f) - static_cast<double>(0.35f)) * (2.0 + 0.5);   // 0.225
+    EXPECT_NEAR(L.r.sim.Fields().ice[lakeCell], 2.0 - melt, 1e-5);
+    EXPECT_NEAR(L.r.sim.Basins().volume[0], volume + melt, 1e-4);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().surfaceWater[lakeCell], 0.0f);   // the melt is in the basin, not on the cell
+    EXPECT_NEAR(L.r.sim.LastTotals().in, 0.0, 1e-9);                   // thaw is not new water
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+TEST(HydrologyPipelineIceThaw, ThinLastLayerOnInundatedCellMeltsInFiniteTime)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.2f, 0.02f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const uint32_t lakeCell = At(L.t, 1, 2);
+    L.r.F().ice[lakeCell] = 0.5f;
+    L.r.sim.RebaselineStorage();
+    const double volume = L.r.sim.Basins().volume[0];
+    Inputs in(L.n);
+    in.temp[lakeCell] = 0.6f;
+    uint32_t weeks = 0;
+    float previous = L.r.sim.Fields().ice[lakeCell];
+    while (L.r.sim.Fields().ice[lakeCell] > 0.0f && weeks < 400)
+    {
+        L.Step(in);
+        ++weeks;
+        EXPECT_LE(L.r.sim.Fields().ice[lakeCell], previous);
+        previous = L.r.sim.Fields().ice[lakeCell];
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().ice[lakeCell], 0.0f);
+    EXPECT_LT(weeks, 400u);
+    EXPECT_NEAR(L.r.sim.Basins().volume[0], volume + 0.5, 1e-4);
+}
+
+TEST(HydrologyPipelineIceThaw, InundatedCellDoesNotFreezeItsOwnStores)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.3f, 0.5f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const uint32_t lakeCell = At(L.t, 1, 2);
+    L.r.F().ice[lakeCell] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);   // T = 0: far below the freeze threshold
+    L.Step(in);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().ice[lakeCell], 1.0f);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+TEST(HydrologyPipelineIceThaw, BitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> ice, surface, volume;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        FreezeRig L(0.25f, 0.35f, 0.4f, 0.3f, 0.2f);
+        EXPECT_TRUE(L.Init()) << L.r.err.AsCStr();
+        for (uint32_t c = 0; c < L.n; ++c) L.r.F().ice[c] = 0.3f * static_cast<float>(c % 4);
+        for (uint32_t y = 1; y <= 4; ++y) L.r.F().ice[At(L.t, 1, y)] = 0.7f * static_cast<float>(y);
+        L.r.sim.RebaselineStorage();
+        for (uint32_t w = 0; w < 20; ++w)
+        {
+            Inputs in(L.n);
+            for (uint32_t c = 0; c < L.n; ++c) in.temp[c] = static_cast<float>((c * 3 + w) % 10) / 12.0f + (w < 10 ? 0.0f : 0.2f);
+            L.r.sim.Step(L.r.params, in.Make(), ex);
+            ExpectBalance(L.r.sim.LastTotals());
+        }
+        Snapshot s;
+        for (uint32_t c = 0; c < L.n; ++c)
+        {
+            s.ice.push_back(L.r.sim.Fields().ice[c]);
+            s.surface.push_back(L.r.sim.Fields().surfaceWater[c]);
+        }
+        s.volume.push_back(L.r.sim.Basins().volume[0]);
+        return s;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    auto same = [](const std::vector<float>& a, const std::vector<float>& b) {
+        return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(float));
+    };
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        EXPECT_TRUE(same(s.ice, ref.ice)) << what;
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.volume, ref.volume)) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}

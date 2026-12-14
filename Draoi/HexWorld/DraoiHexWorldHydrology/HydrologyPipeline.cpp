@@ -142,7 +142,8 @@ void P0Inputs(StepContext& ctx)
 // P1 Freeze/thaw. Cells (land, not inundated): T < freeze.threshold moves f = freeze.rate * (threshold - T) / threshold of
 // surfaceWater and of riverStore into `ice` (a non-positive threshold has no scale to divide by: any T below it freezes the
 // full rate); T > freeze.thaw_temp melts min(ice, thaw_rate * (T - thaw_temp) * (ice + ice_melt_floor)) back to
-// surfaceWater; in between nothing changes. Inundated cells hold no land stores (their water is in the basin).
+// surfaceWater; in between nothing changes. Inundated cells hold no land stores (their water is in the basin), but their `ice`
+// still thaws by the same formula, the melt going to the basin's direct input (staged per cell, gathered in basin cell order).
 // Basins: iceFraction rises by freeze.rate (to 1) while the mean T over the inundated cells is below the threshold, falls by
 // thaw_rate (to 0) above thaw_temp or with no inundated cells. Volume is never touched. Nothing is added or removed from the
 // system, so `in` and the outflow totals are unchanged.
@@ -157,12 +158,26 @@ void P1Freeze(StepContext& ctx)
     const double threshold = ctx.params->freezeThreshold, thawTemp = ctx.params->freezeThawTemp;
     const double rate = ctx.params->freezeRate, thawRate = ctx.params->freezeThawRate;
     const double floorMass = ctx.params->freezeIceMeltFloor;
+    double* staged = &ctx.cascade->cellDirect[0];
     ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
         for (uint32_t c = lo; c < hi; ++c)
         {
+            staged[c] = 0.0;   // P0's staged water was already gathered into the basin direct input
             if (terrain.biome[c] == ocean) continue;
-            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin) continue;
             const double temperature = (input && input->temperature) ? static_cast<double>(input->temperature[c]) : 0.0;
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin)
+            {
+                // Ice stays on an inundated cell and thaws into its basin; the cell's own stores are not frozen (their water is in the basin).
+                if (temperature > thawTemp && f.ice[c] > 0.0f)
+                {
+                    const double ice = static_cast<double>(f.ice[c]);
+                    const double melt = std::min(ice, thawRate * (temperature - thawTemp) * (ice + floorMass));
+                    if (melt <= 0.0) continue;
+                    f.ice[c] = static_cast<float>(ice - melt);
+                    staged[c] = melt;
+                }
+                continue;
+            }
             if (temperature < threshold)
             {
                 const double share = std::clamp(threshold > 0.0 ? rate * (threshold - temperature) / threshold : rate, 0.0, 1.0);
@@ -182,6 +197,7 @@ void P1Freeze(StepContext& ctx)
             }
         }
     });
+    GatherBasinDirect(ctx);
 
     const uint32_t wc = ctx.working->Size();
     if (wc == 0) return;
