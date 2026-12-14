@@ -567,6 +567,9 @@ TEST(HydrologyDerive, DroppedBasinCellIsNeverInundated)
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
 #include <cstring>
+#include <cmath>
+#include <algorithm>
+#include <DiaParallelExecutor/SerialExecutor.h>
 
 namespace
 {
@@ -1695,4 +1698,129 @@ TEST(HydrologyInitialiseLifecycle, ChangedParamsAndReinitialiseChangeDerivedStat
     ASSERT_TRUE(r.Init(t));
     EXPECT_FLOAT_EQ(r.sim.EffectiveSoilCapacity()[0], before * 2.0f);
     EXPECT_NE(r.sim.Fields().soilMoisture[0], soilBefore);
+}
+
+// ---- Water-pipeline task 6b: neutral-start river seed (AC 28, AC 29, AC 31 baseline plumbing) ----
+
+namespace
+{
+// Confluence with hand-set World Generation accumulation: feeders 1 and 2, target 3, outlet 6; a non-river cell carries 9.
+struct RiverSeedGrid
+{
+    HydrologyTerrain t;
+    uint32_t feederN, feederNW, target, down, dryCell;
+    RiverSeedGrid()
+    {
+        t = SeedRig::Grassland(MakeConfluence());
+        const HexTopology topo(t.width, t.height);
+        target = 4 * t.width + 4;
+        down = topo.NeighbourAt(target, 4);
+        feederN = topo.NeighbourAt(target, 1);
+        feederNW = topo.NeighbourAt(target, 2);
+        dryCell = 1 * t.width + 1;
+        t.flowAccumulation[feederN] = 1.0f;
+        t.flowAccumulation[feederNW] = 2.0f;
+        t.flowAccumulation[target] = 3.0f;
+        t.flowAccumulation[down] = 6.0f;
+        t.flowAccumulation[dryCell] = 9.0f;
+    }
+    float SeededTotal(float baseline) const { return baseline * (1.0f + 2.0f + 3.0f + 6.0f); }
+};
+}
+
+TEST(HydrologyInitialiseRiverSeed, RiverCellsSeededInProportionToAccumulationAndOthersUntouched)
+{
+    const RiverSeedGrid g;
+    SeedRig seeded, zero;
+    seeded.params.initRiverBaseline = 0.5f;
+    zero.params.initRiverBaseline = 0.0f;
+    ASSERT_TRUE(seeded.Init(g.t)) << seeded.err.AsCStr();
+    ASSERT_TRUE(zero.Init(g.t));
+    const HydrologyFields& f = seeded.sim.Fields();
+    const struct { uint32_t cell; float acc; } rivers[] = { { g.feederN, 1.0f }, { g.feederNW, 2.0f }, { g.target, 3.0f }, { g.down, 6.0f } };
+    for (const auto& r : rivers)
+    {
+        EXPECT_FLOAT_EQ(f.riverStore[r.cell], 0.5f * r.acc) << r.cell;   // independent hand value
+        EXPECT_FLOAT_EQ(f.meanFlow[r.cell], 0.5f * r.acc) << r.cell;
+    }
+    EXPECT_FLOAT_EQ(f.riverStore[g.target] / f.riverStore[g.feederN], 3.0f);
+    EXPECT_FLOAT_EQ(f.meanFlow[g.down] / f.meanFlow[g.feederNW], 3.0f);
+    const HydrologyFields& z = zero.sim.Fields();
+    for (uint32_t c = 0; c < g.t.width * g.t.height; ++c)
+    {
+        if (g.t.isRiver[c]) continue;
+        EXPECT_EQ(f.riverStore[c], z.riverStore[c]) << c;
+        EXPECT_EQ(f.meanFlow[c], z.meanFlow[c]) << c;
+        EXPECT_EQ(f.riverStore[c], 0.0f) << c;
+    }
+    // Nothing but the two river arrays differs from the baseline-0 start.
+    EXPECT_TRUE(SameBytes(f.soilMoisture, z.soilMoisture));
+    EXPECT_TRUE(SameBytes(f.groundWater, z.groundWater));
+    EXPECT_TRUE(SameBytes(f.surfaceWater, z.surfaceWater));
+    EXPECT_TRUE(SameBytes(f.riverFlow, z.riverFlow));
+}
+
+TEST(HydrologyInitialiseRiverSeed, OceanRiverCellIsNotSeeded)
+{
+    RiverSeedGrid g;
+    g.t.biome[g.down] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    SeedRig r;
+    r.params.initRiverBaseline = 0.5f;
+    ASSERT_TRUE(r.Init(g.t));
+    EXPECT_EQ(r.sim.Fields().riverStore[g.down], 0.0f);
+    EXPECT_EQ(r.sim.Fields().meanFlow[g.down], 0.0f);
+    EXPECT_FLOAT_EQ(r.sim.Fields().riverStore[g.target], 1.5f);
+}
+
+TEST(HydrologyInitialiseRiverSeed, BaselineZeroIsBitIdenticalToTheEmptyRiverSeed)
+{
+    const RiverSeedGrid g;
+    SeedRig withAcc, noAcc;
+    withAcc.params.initRiverBaseline = 0.0f;
+    noAcc.params.initRiverBaseline = 0.0f;
+    HydrologyTerrain flat = g.t;
+    for (uint32_t c = 0; c < flat.flowAccumulation.Size(); ++c) flat.flowAccumulation[c] = 0.0f;
+    ASSERT_TRUE(withAcc.Init(g.t));
+    ASSERT_TRUE(noAcc.Init(flat));
+    ExpectSimsSame(withAcc.sim, noAcc.sim);
+    const HydrologyFields& f = withAcc.sim.Fields();
+    DynamicArray<float> zeros;
+    zeros.Reserve(f.riverStore.Size() + 8);
+    for (uint32_t c = 0; c < f.riverStore.Size(); ++c) zeros.Add(0.0f);
+    EXPECT_TRUE(SameBytes(f.riverStore, zeros));
+    EXPECT_TRUE(SameBytes(f.meanFlow, zeros));
+}
+
+TEST(HydrologyInitialiseRiverSeed, ApplyPhaseSeedDoesNotClobberRiverSeed)
+{
+    const RiverSeedGrid g;
+    SeedRig r;
+    r.params.initRiverBaseline = 0.5f;
+    ASSERT_TRUE(r.Init(g.t));
+    const uint32_t n = g.t.width * g.t.height;
+    std::vector<float> store(n), mean(n), cold(n, 1.0f);
+    std::vector<uint8_t> snow(n, 1);
+    for (uint32_t c = 0; c < n; ++c) { store[c] = r.sim.Fields().riverStore[c]; mean[c] = r.sim.Fields().meanFlow[c]; }
+    r.sim.ApplyPhaseSeed(cold.data(), snow.data());
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        EXPECT_EQ(r.sim.Fields().riverStore[c], store[c]) << c;
+        EXPECT_EQ(r.sim.Fields().meanFlow[c], mean[c]) << c;
+    }
+    EXPECT_FLOAT_EQ(r.sim.Fields().riverStore[g.down], 3.0f);
+}
+
+TEST(HydrologyInitialiseRiverSeed, FirstStepErrorExcludesSeed)
+{
+    // Passes are still empty here, so this checks the storage-baseline plumbing only; water-pipeline task 21a covers the
+    // balance end to end.
+    const RiverSeedGrid g;
+    SeedRig r;
+    r.params.initRiverBaseline = 0.5f;
+    ASSERT_TRUE(r.Init(g.t));
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.sim.Step(r.params, WaterInput(), ex);
+    const WaterTotals& tot = r.sim.LastTotals();
+    EXPECT_GE(tot.riverStore, static_cast<double>(g.SeededTotal(0.5f)) - 1e-6) << "the seed is stored water";
+    EXPECT_LE(std::fabs(tot.error), 1e-4 * std::max({ tot.in, tot.seaOut + tot.etOut + tot.drawOut + tot.basinEvapOut, 1.0 }));
 }

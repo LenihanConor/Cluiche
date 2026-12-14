@@ -42,7 +42,7 @@ bool ValidateStructure(const HydrologyTerrain& t, String256& err)
         !CheckLen(t.flowDirection, n, "flowDirection", err) || !CheckLen(t.waterSource, n, "waterSource", err) ||
         !CheckLen(t.isRiver, n, "isRiver", err) || !CheckLen(t.isProtected, n, "isProtected", err) ||
         !CheckLen(t.terrainType, n, "terrainType", err) || !CheckLen(t.soilDepthMult, n, "soilDepthMult", err) ||
-        !CheckLen(t.biome, n, "biome", err))
+        !CheckLen(t.biome, n, "biome", err) || !CheckLen(t.flowAccumulation, n, "flowAccumulation", err))
         return false;
     const uint32_t basinCount = t.basins.Size();
     for (uint32_t b = 0; b < basinCount; ++b)
@@ -586,6 +586,18 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mTotals = WaterTotals();
     BuildRoutingTables();
     RebuildParameterTables(mParams);
+    // Neutral start: river cells begin with a running flow proportional to World Generation accumulation. This is initial
+    // storage (it is in the baseline below), never an `in` term. Baseline 0 writes nothing, leaving the empty-river seed.
+    if (mParams.initRiverBaseline != 0.0f)
+    {
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            if (mTerrain.isRiver[c] == 0 || mTerrain.biome[c] == mOceanBiome) continue;
+            const float seed = mTerrain.flowAccumulation[c] * mParams.initRiverBaseline;
+            mFields.riverStore[c] = seed;
+            mFields.meanFlow[c] = seed;
+        }
+    }
     mInitialised = true;
     {
         WaterTotals baseline;

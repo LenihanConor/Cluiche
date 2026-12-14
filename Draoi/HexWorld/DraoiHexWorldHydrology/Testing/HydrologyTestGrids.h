@@ -44,6 +44,7 @@ inline HydrologyTerrain Blank()
     FillArray<uint8_t>(t.terrainType, n, 0);
     FillArray<float>(t.soilDepthMult, n, 1.0f);
     FillArray<BiomeIndex>(t.biome, n, 0);
+    FillArray<float>(t.flowAccumulation, n, 0.0f);
     t.basinCells.RemoveAll();
     t.basinCells.Reserve(n + 8);
     t.basins.RemoveAll();

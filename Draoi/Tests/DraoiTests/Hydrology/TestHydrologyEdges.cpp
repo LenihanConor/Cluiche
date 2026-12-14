@@ -38,6 +38,7 @@ HydrologyTerrain Sized(uint32_t w, uint32_t h, BiomeIndex biome)
     FillArray<uint8_t>(t.terrainType, n, 0);
     FillArray<float>(t.soilDepthMult, n, 1.0f);
     FillArray<BiomeIndex>(t.biome, n, biome);
+    FillArray<float>(t.flowAccumulation, n, 0.0f);
     t.basinCells.RemoveAll();
     t.basinCells.Reserve(n + 8);
     t.basins.RemoveAll();
