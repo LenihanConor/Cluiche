@@ -25,7 +25,7 @@ struct WeatherStateResult
 // the command parser rejects these too).
 bool IsValidStateFileName(const std::string& file);
 
-// Writes the committed state as a `cow.weather_state` envelope to <directory>/<file>.json (the directory is created;
+// Writes the committed state as a `draoi.weather_state` envelope to <directory>/<file>.json (the directory is created;
 // an existing file is overwritten). Fails with ok false for a bad name, no committed sim, no registry or an IO error.
 WeatherStateResult ExportWeatherState(const WeatherStage& stage, const std::string& directory, const std::string& file);
 

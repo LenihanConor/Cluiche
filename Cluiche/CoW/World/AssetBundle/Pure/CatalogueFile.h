@@ -29,7 +29,7 @@ struct CatalogueValue
 // What a save wants recorded for one asset. Game records only; the shape is fixed by Upsert.
 struct CatalogueRecordSpec
 {
-    std::string id;                     // already formed, e.g. MakeRecordId("cow.weather_params", "lush")
+    std::string id;                     // already formed, e.g. MakeRecordId("draoi.weather_params", "lush")
     std::string type;                   // format id
     std::string sourcePath;             // "Global/<folder>/<file>"
     std::string displayName;            // written only when non-empty
@@ -39,7 +39,7 @@ struct CatalogueRecordSpec
     std::string terrainHash;            // baked world: written as a string when non-empty
 };
 
-// "cow.weather_params" + "lush" -> "cow.weather_params_lush" (formatId + "_" + assetId; one dot).
+// "draoi.weather_params" + "lush" -> "draoi.weather_params_lush" (formatId + "_" + assetId; one dot).
 std::string MakeRecordId(const std::string& formatId, const std::string& assetId);
 
 // Reader/writer reproducing Python json.dumps(indent=4, sort_keys=True, ensure_ascii=True), with the

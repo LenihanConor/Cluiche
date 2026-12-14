@@ -64,7 +64,7 @@ BundleModuleConfig TwoKinds()
 
 TEST(HexWorldAssetBundleConfig, RegistersPresentParticipants)
 {
-    FakeParticipant terrain("terrain"), weather("weather", "cow.weather_params");
+    FakeParticipant terrain("terrain"), weather("weather", "draoi.weather_params");
     Testing::FakeParticipantProvider gen, wx;
     gen.Add(&terrain);
     wx.Add(&weather);

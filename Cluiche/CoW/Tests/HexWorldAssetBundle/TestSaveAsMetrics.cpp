@@ -101,8 +101,8 @@ Json::Value Doc(const char* json)
 CatalogueRecordSpec Spec(const std::string& id)
 {
     CatalogueRecordSpec s;
-    s.id = MakeRecordId("cow.weather_params", id);
-    s.type = "cow.weather_params";
+    s.id = MakeRecordId("draoi.weather_params", id);
+    s.type = "draoi.weather_params";
     s.sourcePath = "Global/Weather/Packs/" + id + ".weather.json";
     return s;
 }
@@ -389,8 +389,8 @@ TEST(TestSaveAsMetrics, HandAuthoredRecordRefusalLogsError)
     Capture cap;
     PackRig r("sam_log_hand");
     WriteAll(r.tmp.Path("assets.catalogue.json"),
-        "{\n    \"assets\": [\n        {\n            \"id\": \"cow.weather_params_hand\",\n"
-        "            \"type\": \"cow.weather_params\"\n        }\n    ]\n}\n");
+        "{\n    \"assets\": [\n        {\n            \"id\": \"draoi.weather_params_hand\",\n"
+        "            \"type\": \"draoi.weather_params\"\n        }\n    ]\n}\n");
     PackSaver saver = r.Saver();
     EXPECT_FALSE(saver.Save(PackKind::Weather, "hand", "", true).ok);
     EXPECT_TRUE(cap.Has(LogLevel::kError, "hand-authored"));

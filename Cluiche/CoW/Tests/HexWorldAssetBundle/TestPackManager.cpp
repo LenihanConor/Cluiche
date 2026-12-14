@@ -149,7 +149,7 @@ TEST(PackManager, ClearAppliesEmptySparsePackAndForgetsCurrent)
     ASSERT_TRUE(pm.Clear(PackKind::Weather, err)) << err;
     ASSERT_EQ(2u, f.weather.mApplied.size());
     const Json::Value& empty = f.weather.mApplied[1];
-    EXPECT_EQ(std::string("cow.weather_params"), empty["format"].asString());
+    EXPECT_EQ(std::string("draoi.weather_params"), empty["format"].asString());
     EXPECT_EQ(f.seams.kinds.packVersion, empty["version"].asInt());
     EXPECT_EQ(2u, empty.getMemberNames().size());   // envelope only
     EXPECT_EQ("", pm.CurrentPack(PackKind::Weather));

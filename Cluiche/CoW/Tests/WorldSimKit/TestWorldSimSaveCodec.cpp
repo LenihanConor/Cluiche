@@ -215,7 +215,7 @@ TEST_F(WorldSimSaveCodecTest, StateFieldWithoutLayerEntryReadsTheStateSchema)
     const float v[4] = { 0.f, 1.f, 4.f, 4.f };
     const float tooBig[4] = { 0.f, 1.f, 4.f, 5.f };
     Dia::ValueSchema::ValueSchemaRegistry reg;
-    ASSERT_TRUE(AddDoc(reg, SchemaText("cow.weather_state", "snow_depth", 0.0, 4.0)));
+    ASSERT_TRUE(AddDoc(reg, SchemaText("draoi.weather_state", "snow_depth", 0.0, 4.0)));
     reg.Publish();
     SavedField f;
     SaveError err;
@@ -230,7 +230,7 @@ TEST_F(WorldSimSaveCodecTest, LayerEntryWinsOverStateEntry)
     const FieldDecl decl = { "cloud", SavedKind::F32, SavedScope::PerCell };
     Dia::ValueSchema::ValueSchemaRegistry reg;
     ASSERT_TRUE(AddDoc(reg, SchemaText("cow.weather.layers", "cloud", 0.0, 1.0)));
-    ASSERT_TRUE(AddDoc(reg, SchemaText("cow.weather_state", "cloud", 0.0, 9.0)));
+    ASSERT_TRUE(AddDoc(reg, SchemaText("draoi.weather_state", "cloud", 0.0, 9.0)));
     reg.Publish();
     SavedField f;
     SaveError err;

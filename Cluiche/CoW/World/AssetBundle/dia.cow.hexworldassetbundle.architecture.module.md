@@ -46,7 +46,7 @@ responsibilities:
   - AssetLocator: path resolution and containment validation; source-first fallback to world tree
   - LocatorBundleFileSource: adapter bridging AssetLocator to Draoi BundleFileSource interface
   - Module wiring: alias configuration, metrics registration, containment-rejection logging
-  - Runtime catalogue tolerance: format-id typed records (cow.weather_params, cow.world_bundle, etc.) load without error
+  - Runtime catalogue tolerance: format-id typed records (draoi.weather_params, cow.world_bundle, etc.) load without error
   - Consistency checking: catalogue records validated against kind table and deployed trees
   - Save orchestration: six command types (pack, terrain bake, startstate, bundle, set-default, preview) coordinate file writes and catalogue updates
   - Write coordination: SourceWriter, SafeSave (atomic temp-then-swap), and PackSaver handle per-asset writes; TerrainSaver, StartStateSaver, BundleSaver, DefaultWorldSetter are dedicated coordinators; WorldValidatedFlag tracks validation state
@@ -86,7 +86,7 @@ Compile-time `constexpr` array: single registry of asset types. Each row:
 - **kind**: StringCRC identifier (e.g., `kWeatherParameters`)
 - **folder**: path under `Global/` (e.g., `Weather/Packs`)
 - **extension**: file suffix (e.g., `.weather.json`, `.schema.json`)
-- **format_id**: catalogue type field (e.g., `cow.weather_params`)
+- **format_id**: catalogue type field (e.g., `draoi.weather_params`)
 - **owner**: enum Author (e.g., `Author::Game`, `Author::HandAuthoredTooling`)
 
 Lookup by format_id and by (folder, extension) pair. Extensions with longer suffixes (e.g., `.weather.json` vs `.json`) resolved by longest-suffix match.

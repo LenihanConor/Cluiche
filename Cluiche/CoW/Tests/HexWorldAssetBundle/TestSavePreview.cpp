@@ -227,7 +227,7 @@ TEST(TestSavePreview, PackHandAuthoredRecordMatchesSave)
 {
     Rig r("sp_pack_hand");
     r.f.weather.SetCapture(Doc(kWeatherEdited));
-    r.HandAuthor("cow.weather_params_mine");
+    r.HandAuthor("draoi.weather_params_mine");
     const SavePreviewResult p = r.preview.Preview("pack weather", "mine", true);
     ExpectBlockedSameAs(p, r.packSaver.Save(PackKind::Weather, "mine", "", true).error);
     EXPECT_FALSE(p.ownedByGame);
@@ -430,7 +430,7 @@ TEST(TestSavePreview, PreviewNeverWritesAnythingForAnyKind)
         r.preview.Preview(t, "fresh");
         r.preview.Preview(t, "Bad Id");
     }
-    r.HandAuthor("cow.weather_params_fresh");
+    r.HandAuthor("draoi.weather_params_fresh");
     const auto withCatalogue = r.Listing();
     for (const char* t : targets) r.preview.Preview(t, "fresh", true);
 

@@ -1,5 +1,5 @@
 // A decoded weather-state record, the payload of a StateReplace queue entry (A4 WeatherModule, Gap-pass amendment 1).
-// Filled by DecodeState (WeatherSaveFields.h) from a `cow.weather_state` export file. The StateReplace apply branch
+// Filled by DecodeState (WeatherSaveFields.h) from a `draoi.weather_state` export file. The StateReplace apply branch
 // belongs to Feature 5/6; until then a drained StateReplace is logged and not applied.
 #pragma once
 

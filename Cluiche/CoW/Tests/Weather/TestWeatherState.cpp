@@ -1,5 +1,5 @@
 // A4 weather-debug Feature 5, task 18: the StateReplace apply branch and the logic behind `cow.weather.state`
-// export / import (AC 16). Export writes a cow.weather_state file; import validates it fully and only then queues a
+// export / import (AC 16). Export writes a draoi.weather_state file; import validates it fully and only then queues a
 // replacement that the next Capture applies (reseed, then restore the saved committed state).
 #include <TestPaths.h>
 #include "WeatherParamTestKit.h"
@@ -271,7 +271,7 @@ TEST_F(WeatherStateTest, ExportOverwritesAnExistingFileAndSaysSo)
     const std::string b = ReadAll(PathOf("over"));
     EXPECT_NE(a, b);
     const Json::Value doc = ParseJson(b);
-    EXPECT_EQ("cow.weather_state", doc["format"].asString());
+    EXPECT_EQ("draoi.weather_state", doc["format"].asString());
 }
 
 TEST_F(WeatherStateTest, StateReplaceCountCountsEachAppliedReplaceOnceAndNotRejectedImports)

@@ -17,8 +17,8 @@ namespace
 {
 const char* kEmpty = "{\n    \"assets\": []\n}\n";
 const char* kHand =
-    "{\n    \"assets\": [\n        {\n            \"id\": \"cow.weather_params_lush\",\n"
-    "            \"type\": \"cow.weather_params\"\n        }\n    ]\n}\n";
+    "{\n    \"assets\": [\n        {\n            \"id\": \"draoi.weather_params_lush\",\n"
+    "            \"type\": \"draoi.weather_params\"\n        }\n    ]\n}\n";
 
 std::string ReadAll(const std::string& p)
 {
@@ -38,8 +38,8 @@ void WriteAll(const std::string& p, const std::string& text)
 CatalogueRecordSpec Spec(const std::string& id)
 {
     CatalogueRecordSpec s;
-    s.id = MakeRecordId("cow.weather_params", id);
-    s.type = "cow.weather_params";
+    s.id = MakeRecordId("draoi.weather_params", id);
+    s.type = "draoi.weather_params";
     s.sourcePath = "Global/Weather/Packs/" + id + ".weather.json";
     return s;
 }
@@ -107,7 +107,7 @@ TEST(TestCatalogueSafeWrite, CleanSaveWritesAssetThenCatalogue)
     EXPECT_TRUE(r.createdNew);
     EXPECT_FALSE(r.overwritten);
     EXPECT_TRUE(fake.assetExistedAtReplace); // asset first, catalogue second
-    EXPECT_NE(fake.catalogue.find("cow.weather_params_lush"), std::string::npos);
+    EXPECT_NE(fake.catalogue.find("draoi.weather_params_lush"), std::string::npos);
     EXPECT_EQ(ReadAll(tmp.Path("Global/Weather/Packs/lush.weather.json")), "{}\n");
 }
 
@@ -128,7 +128,7 @@ TEST(TestCatalogueSafeWrite, ChangedOnceRetriesAndSucceeds)
     ASSERT_TRUE(r.ok) << r.error;
     EXPECT_EQ(r.retries, 1);
     EXPECT_EQ(fake.replaces, 1);
-    EXPECT_NE(fake.catalogue.find("cow.weather_params_lush"), std::string::npos);
+    EXPECT_NE(fake.catalogue.find("draoi.weather_params_lush"), std::string::npos);
 }
 
 TEST(TestCatalogueSafeWrite, ChangedTwiceFailsAndReplacesNothing)
@@ -179,7 +179,7 @@ TEST(TestCatalogueSafeWrite, HandAuthoredRecordRefusedNothingWritten)
     fake.catalogue = kHand;
     const SafeSaveResult r = SafeSave(tmp.SourceRoot(), "weather", "lush", "{}\n", Spec("lush"), true, fake);
     EXPECT_FALSE(r.ok);
-    EXPECT_NE(r.error.find("cow.weather_params_lush"), std::string::npos);
+    EXPECT_NE(r.error.find("draoi.weather_params_lush"), std::string::npos);
     EXPECT_FALSE(fs::exists(tmp.Path("Global/Weather/Packs/lush.weather.json")));
     EXPECT_EQ(fake.replaces, 0);
     EXPECT_EQ(fake.catalogue, kHand);

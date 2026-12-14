@@ -26,16 +26,16 @@ inline constexpr std::array<AssetKind, 14> kWorldAssetKinds = { {
     { "world-shape preset",    "WorldGen/Presets/",    ".worldshape.json",              false, "cow.worldshape",       false, "World Generation" },
     { "baked world",           "WorldGen/Baked/",      ".wld.json",                     false, "cow.world",            false, "World Generation" },
     { "terrain rules sidecar", "WorldGen/Rules/",      "terrain_rules.schema.json",     true,  "cow.terrain_rules",    false, "World Generation" },
-    { "weather parameters",    "Weather/",             "weather_parameters.schema.json",true,  "cow.weather_params",   false, "DraoiHexWorldWeather" },
-    { "weather pack",          "Weather/Packs/",       ".weather.json",                 false, "cow.weather_params",   true,  "DraoiHexWorldWeather" },
+    { "weather parameters",    "Weather/",             "weather_parameters.schema.json",true,  "draoi.weather_params",   false, "DraoiHexWorldWeather" },
+    { "weather pack",          "Weather/Packs/",       ".weather.json",                 false, "draoi.weather_params",   true,  "DraoiHexWorldWeather" },
     { "ecology parameters",    "Ecology/",             "ecology_parameters.schema.json",true,  "cow.ecology_params",   false, "DraoiHexWorldEcology" },
     { "ecology pack",          "Ecology/Packs/",       ".ecology.json",                 false, "cow.ecology_params",   true,  "DraoiHexWorldEcology" },
     { "species",               "Ecology/",             "species.json",                  true,  "cow.species",          false, "DraoiHexWorldEcology" },
-    { "biomes",                "Ecology/",             "biomes.json",                   true,  "cow.biomes",           false, "DraoiHexWorldEcology" },
+    { "biomes",                "Ecology/",             "biomes.json",                   true,  "draoi.biomes",           false, "DraoiHexWorldEcology" },
     { "ecology start state",   "Ecology/StartStates/", ".ecostate.json",                false, "cow.ecology_start",    false, "DraoiHexWorldEcology" },
     { "succession rules",      "Succession/",          "succession_rules.json",         true,  "cow.succession_rules", false, "DraoiHexWorldEcologySuccession" },
-    { "hydrology parameters",  "Hydrology/",           "hydro_parameters.schema.json",  true,  "cow.hydro_params",     false, "DraoiHexWorldHydrology" },
-    { "hydrology pack",        "Hydrology/Packs/",     ".hydro.json",                   false, "cow.hydro_params",     true,  "DraoiHexWorldHydrology" },
+    { "hydrology parameters",  "Hydrology/",           "hydro_parameters.schema.json",  true,  "draoi.hydro_params",     false, "DraoiHexWorldHydrology" },
+    { "hydrology pack",        "Hydrology/Packs/",     ".hydro.json",                   false, "draoi.hydro_params",     true,  "DraoiHexWorldHydrology" },
     { "world bundle",          "Worlds/",              ".cowworld",                     false, "cow.world_bundle",     false, "DraoiHexWorldAssetBundle" },
 } };
 
@@ -69,7 +69,7 @@ inline const AssetKind* FindKindByFormatId(const char* formatId)
     return nullptr;
 }
 
-// Pack row for a sidecar format id (e.g. "cow.weather_params" -> Weather/Packs/). nullptr on miss.
+// Pack row for a sidecar format id (e.g. "draoi.weather_params" -> Weather/Packs/). nullptr on miss.
 inline const AssetKind* FindPackKindByFormatId(const char* formatId)
 {
     if (!formatId) return nullptr;

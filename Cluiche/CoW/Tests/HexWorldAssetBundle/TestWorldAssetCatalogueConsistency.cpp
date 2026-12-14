@@ -49,7 +49,7 @@ TEST(TestWorldAssetCatalogueConsistency, PassingFixture_NoFindings)
 {
     FakeAssetFileSystem fs;
     fs.AddFile(kSrc + "/" + kPack, "{}");
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("cow.weather_params_a", "cow.weather_params", kPack) }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("draoi.weather_params_a", "draoi.weather_params", kPack) }), fs, kSrc);
     EXPECT_TRUE(f.empty());
 }
 
@@ -57,7 +57,7 @@ TEST(TestWorldAssetCatalogueConsistency, RecordOutsideGlobal_Flagged)
 {
     FakeAssetFileSystem fs;
     fs.AddFile(kSrc + "/Weather/Packs/a.weather.json", "{}");
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "cow.weather_params", "Weather/Packs/a.weather.json") }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "draoi.weather_params", "Weather/Packs/a.weather.json") }), fs, kSrc);
     EXPECT_TRUE(Has(f, "outside Global/"));
 }
 
@@ -65,14 +65,14 @@ TEST(TestWorldAssetCatalogueConsistency, WrongExtensionForType_Flagged)
 {
     FakeAssetFileSystem fs;
     fs.AddFile(kSrc + "/Global/Weather/Packs/a.ecology.json", "{}");
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "cow.weather_params", "Global/Weather/Packs/a.ecology.json") }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "draoi.weather_params", "Global/Weather/Packs/a.ecology.json") }), fs, kSrc);
     EXPECT_TRUE(Has(f, "extension does not match type"));
 }
 
 TEST(TestWorldAssetCatalogueConsistency, MissingSourceFile_Flagged)
 {
     FakeAssetFileSystem fs;
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "cow.weather_params", kPack) }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "draoi.weather_params", kPack) }), fs, kSrc);
     EXPECT_TRUE(Has(f, "source file missing"));
 }
 
@@ -90,7 +90,7 @@ TEST(TestWorldAssetCatalogueConsistency, UnrecordedFileInKindFolder_Flagged)
     fs.AddFile(kSrc + "/" + kPack, "{}");
     fs.AddFile(kSrc + "/Global/Weather/Packs/b.weather.json", "{}");
     fs.AddFile(kSrc + "/Global/Weather/Packs/notes.txt", "x");
-    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "cow.weather_params", kPack) }), fs, kSrc);
+    auto f = CheckWorldAssetCatalogue(Cat({ Rec("r", "draoi.weather_params", kPack) }), fs, kSrc);
     EXPECT_TRUE(Has(f, "no catalogue record"));
     EXPECT_TRUE(Has(f, "b.weather.json"));
     EXPECT_FALSE(Has(f, "notes.txt"));

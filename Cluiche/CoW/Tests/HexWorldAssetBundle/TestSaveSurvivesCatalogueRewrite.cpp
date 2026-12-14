@@ -43,8 +43,8 @@ void WriteAll(const std::string& p, const std::string& text)
 CatalogueRecordSpec Spec(const std::string& id)
 {
     CatalogueRecordSpec s;
-    s.id = MakeRecordId("cow.weather_params", id);
-    s.type = "cow.weather_params";
+    s.id = MakeRecordId("draoi.weather_params", id);
+    s.type = "draoi.weather_params";
     s.sourcePath = "Global/Weather/Packs/" + id + ".weather.json";
     return s;
 }
@@ -92,8 +92,8 @@ TEST(TestSaveSurvivesCatalogueRewrite, PipelineAppendsHandRecordBetweenSaves)
     const std::string text = ReadAll(cat);
     EXPECT_EQ(Count(text, "\"id\": \"hand.keep\""), 1u);
     EXPECT_EQ(Count(text, "\"id\": \"hand.pipeline_added\""), 1u);
-    EXPECT_EQ(Count(text, "\"id\": \"cow.weather_params_a\""), 1u);
-    EXPECT_EQ(Count(text, "\"id\": \"cow.weather_params_b\""), 1u);
+    EXPECT_EQ(Count(text, "\"id\": \"draoi.weather_params_a\""), 1u);
+    EXPECT_EQ(Count(text, "\"id\": \"draoi.weather_params_b\""), 1u);
     EXPECT_EQ(Count(text, "\"author\": \"game\""), 2u);
     EXPECT_TRUE(fs::exists(tmp.Path("Global/Weather/Packs/a.weather.json")));
     EXPECT_TRUE(fs::exists(tmp.Path("Global/Weather/Packs/b.weather.json")));
@@ -114,8 +114,8 @@ TEST(TestSaveSurvivesCatalogueRewrite, PipelineOnlyChangesMtimeBetweenSaves)
 
     const std::string text = ReadAll(cat);
     EXPECT_EQ(Count(text, "\"id\": \"hand.keep\""), 1u);
-    EXPECT_EQ(Count(text, "\"id\": \"cow.weather_params_a\""), 1u);
-    EXPECT_EQ(Count(text, "\"id\": \"cow.weather_params_b\""), 1u);
+    EXPECT_EQ(Count(text, "\"id\": \"draoi.weather_params_a\""), 1u);
+    EXPECT_EQ(Count(text, "\"id\": \"draoi.weather_params_b\""), 1u);
     // Byte-stable: everything in A's catalogue is still there, B only adds its record.
     CatalogueFile parsedA, parsedB;
     ASSERT_TRUE(parsedA.Parse(afterA));

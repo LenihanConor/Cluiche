@@ -337,7 +337,7 @@ TEST(TestBundleSaveAs, BundleRecordContainsOneReferencePerPartRecord)
     EXPECT_EQ(rec->members.at("source_path").text, "Global/Worlds/mine.cowworld");
     const CatalogueValue& refs = rec->members.at("references");
     ASSERT_EQ(refs.items.size(), 3u);
-    const char* expected[3] = { "cow.world_isle", "cow.weather_params_a", "cow.ecology_start_base" };
+    const char* expected[3] = { "cow.world_isle", "draoi.weather_params_a", "cow.ecology_start_base" };
     for (size_t i = 0; i < 3; ++i)
     {
         EXPECT_EQ(refs.items[i].members.at("target").text, expected[i]);

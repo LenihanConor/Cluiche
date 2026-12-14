@@ -15,9 +15,9 @@ TEST(WorldSimNamesTest, BuildersForWeather)
     EXPECT_STREQ("cow.weather.params/snow.melt_threshold", ParamSchemaKey(kWeather, "snow.melt_threshold").c_str());
     EXPECT_STREQ("cow.weather.params", CommandName(kWeather, "params").c_str());
     EXPECT_STREQ("cow.weather", SaveId(kWeather).c_str());
-    EXPECT_STREQ("cow.weather_state", StateFormat(kWeather).c_str());
-    EXPECT_STREQ("cow.weather_params", ParamsFormat(kWeather).c_str());
-    EXPECT_STREQ("cow.weather_preset", PresetFormat(kWeather).c_str());
+    EXPECT_STREQ("draoi.weather_state", StateFormat(kWeather).c_str());
+    EXPECT_STREQ("draoi.weather_params", ParamsFormat(kWeather).c_str());
+    EXPECT_STREQ("draoi.weather_preset", PresetFormat(kWeather).c_str());
     EXPECT_STREQ("Global/Weather/Presets/x.weather_preset.json", PresetPath(kWeather, "x").c_str());
     EXPECT_STREQ("weather", StageId(kWeather).c_str());
     EXPECT_STREQ("cow.weather.step_ms", MetricName(kWeather, "step_ms").c_str());
@@ -30,10 +30,10 @@ TEST(WorldSimNamesTest, BuildersForHydro)
     EXPECT_STREQ("cow.hydro.params/k", ParamSchemaKey(kHydro, "k").c_str());
     EXPECT_STREQ("cow.hydro.set_param", CommandName(kHydro, "set_param").c_str());
     EXPECT_STREQ("cow.hydro", SaveId(kHydro).c_str());
-    EXPECT_STREQ("cow.hydro_state", StateFormat(kHydro).c_str());
-    EXPECT_STREQ("cow.hydro_params", ParamsFormat(kHydro).c_str());
-    EXPECT_STREQ("cow.hydro_preset", PresetFormat(kHydro).c_str());
-    EXPECT_STREQ("Global/Hydro/Presets/wet.hydro_preset.json", PresetPath(kHydro, "wet").c_str());
+    EXPECT_STREQ("draoi.hydro_state", StateFormat(kHydro).c_str());
+    EXPECT_STREQ("draoi.hydro_params", ParamsFormat(kHydro).c_str());
+    EXPECT_STREQ("draoi.hydro_preset", PresetFormat(kHydro).c_str());
+    EXPECT_STREQ("Global/Hydrology/Presets/wet.hydro_preset.json", PresetPath(kHydro, "wet").c_str());
     EXPECT_STREQ("hydro", StageId(kHydro).c_str());
     EXPECT_STREQ("cow.hydro.discarded_steps", MetricName(kHydro, "discarded_steps").c_str());
 }

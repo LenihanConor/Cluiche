@@ -210,7 +210,7 @@ bool DecodeState(const Json::Value& root, const WorldStep::RecordSpec& spec,
     if (!fmt.isString() || fmt.asString() != World::StateFormat(World::kWeather).c_str())
     {
         err.field.SetText("format");
-        err.reason.SetText("expected format cow.weather_state");
+        err.reason.SetText("expected format draoi.weather_state");
         return false;
     }
     const Json::Value& ver = root["version"];

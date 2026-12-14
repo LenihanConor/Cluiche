@@ -15,16 +15,16 @@ namespace {
         { "WorldGen/Presets/",     ".worldshape.json",             "cow.worldshape",         false, false },
         { "WorldGen/Baked/",       ".wld.json",                    "cow.world",              false, false },
         { "WorldGen/Rules/",       "terrain_rules.schema.json",    "cow.terrain_rules",      true,  false },
-        { "Weather/",              "weather_parameters.schema.json","cow.weather_params",    true,  false },
-        { "Weather/Packs/",        ".weather.json",                "cow.weather_params",     false, true  },
+        { "Weather/",              "weather_parameters.schema.json","draoi.weather_params",    true,  false },
+        { "Weather/Packs/",        ".weather.json",                "draoi.weather_params",     false, true  },
         { "Ecology/",              "ecology_parameters.schema.json","cow.ecology_params",    true,  false },
         { "Ecology/Packs/",        ".ecology.json",                "cow.ecology_params",     false, true  },
         { "Ecology/",              "species.json",                 "cow.species",            true,  false },
-        { "Ecology/",              "biomes.json",                  "cow.biomes",             true,  false },
+        { "Ecology/",              "biomes.json",                  "draoi.biomes",             true,  false },
         { "Ecology/StartStates/",  ".ecostate.json",               "cow.ecology_start",      false, false },
         { "Succession/",           "succession_rules.json",        "cow.succession_rules",   true,  false },
-        { "Hydrology/",            "hydro_parameters.schema.json", "cow.hydro_params",       true,  false },
-        { "Hydrology/Packs/",      ".hydro.json",                  "cow.hydro_params",       false, true  },
+        { "Hydrology/",            "hydro_parameters.schema.json", "draoi.hydro_params",       true,  false },
+        { "Hydrology/Packs/",      ".hydro.json",                  "draoi.hydro_params",       false, true  },
         { "Worlds/",               ".cowworld",                    "cow.world_bundle",       false, false },
     };
 }
@@ -62,7 +62,7 @@ TEST(WorldAssetKinds, NoDuplicateFormatIdAmongNonPackRows)
 
 TEST(WorldAssetKinds, FindByFormatIdReturnsSidecarRowNotPack)
 {
-    const AssetKind* k = FindKindByFormatId("cow.weather_params");
+    const AssetKind* k = FindKindByFormatId("draoi.weather_params");
     ASSERT_NE(nullptr, k);
     EXPECT_FALSE(k->isPack);
     EXPECT_STREQ("Weather/", k->folder);
@@ -80,14 +80,14 @@ TEST(WorldAssetKinds, FindByFormatIdReturnsSidecarRowNotPack)
 
 TEST(WorldAssetKinds, FindPackByFormatId)
 {
-    const AssetKind* w = FindPackKindByFormatId("cow.weather_params");
+    const AssetKind* w = FindPackKindByFormatId("draoi.weather_params");
     ASSERT_NE(nullptr, w);
     EXPECT_TRUE(w->isPack);
     EXPECT_STREQ("Weather/Packs/", w->folder);
     const AssetKind* e = FindPackKindByFormatId("cow.ecology_params");
     ASSERT_NE(nullptr, e);
     EXPECT_STREQ("Ecology/Packs/", e->folder);
-    const AssetKind* h = FindPackKindByFormatId("cow.hydro_params");
+    const AssetKind* h = FindPackKindByFormatId("draoi.hydro_params");
     ASSERT_NE(nullptr, h);
     EXPECT_STREQ("Hydrology/Packs/", h->folder);
     EXPECT_EQ(nullptr, FindPackKindByFormatId("cow.world"));
@@ -145,7 +145,7 @@ TEST(WorldAssetKinds, FindByPathFixedNameRows)
     EXPECT_STREQ("cow.species", k->formatId);
     k = FindKindByPath("Ecology/", "biomes.json");
     ASSERT_NE(nullptr, k);
-    EXPECT_STREQ("cow.biomes", k->formatId);
+    EXPECT_STREQ("draoi.biomes", k->formatId);
     k = FindKindByPath("Succession/", "succession_rules.json");
     ASSERT_NE(nullptr, k);
     EXPECT_STREQ("cow.succession_rules", k->formatId);

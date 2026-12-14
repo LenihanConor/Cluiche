@@ -28,13 +28,13 @@ namespace {
     }
 
     const char* kHand =
-        "{\n    \"assets\": [\n        {\n            \"id\": \"cow.weather_params_legacy\",\n"
-        "            \"type\": \"cow.weather_params\"\n        }\n    ]\n}\n";
+        "{\n    \"assets\": [\n        {\n            \"id\": \"draoi.weather_params_legacy\",\n"
+        "            \"type\": \"draoi.weather_params\"\n        }\n    ]\n}\n";
 }
 
 TEST(TestCatalogueUpsert, MakeRecordIdUsesOneDot)
 {
-    EXPECT_EQ(MakeRecordId("cow.weather_params", "lush"), "cow.weather_params_lush");
+    EXPECT_EQ(MakeRecordId("draoi.weather_params", "lush"), "draoi.weather_params_lush");
     EXPECT_EQ(MakeRecordId("cow.world_bundle", "a1"), "cow.world_bundle_a1");
 }
 
@@ -42,33 +42,33 @@ TEST(TestCatalogueUpsert, AddsAbsentRecordAtEnd)
 {
     CatalogueFile f;
     ASSERT_TRUE(f.Parse(kEmpty));
-    ASSERT_TRUE(f.Upsert(Spec("cow.weather_params", "a", "Global/Weather/Packs/a.weather.json")));
-    ASSERT_TRUE(f.Upsert(Spec("cow.weather_params", "b", "Global/Weather/Packs/b.weather.json")));
+    ASSERT_TRUE(f.Upsert(Spec("draoi.weather_params", "a", "Global/Weather/Packs/a.weather.json")));
+    ASSERT_TRUE(f.Upsert(Spec("draoi.weather_params", "b", "Global/Weather/Packs/b.weather.json")));
     const auto& items = f.Root().members.at("assets").items;
     ASSERT_EQ(items.size(), 2u);
-    EXPECT_EQ(items[0].members.at("id").text, "cow.weather_params_a");
-    EXPECT_EQ(items[1].members.at("id").text, "cow.weather_params_b");
+    EXPECT_EQ(items[0].members.at("id").text, "draoi.weather_params_a");
+    EXPECT_EQ(items[1].members.at("id").text, "draoi.weather_params_b");
 }
 
 TEST(TestCatalogueUpsert, UpdatesGameRecordInPlace)
 {
     CatalogueFile f;
     ASSERT_TRUE(f.Parse(kEmpty));
-    ASSERT_TRUE(f.Upsert(Spec("cow.weather_params", "a", "Global/Weather/Packs/a.weather.json")));
-    ASSERT_TRUE(f.Upsert(Spec("cow.weather_params", "b", "Global/Weather/Packs/b.weather.json")));
-    CatalogueRecordSpec changed = Spec("cow.weather_params", "a", "Global/Weather/Packs/moved.weather.json");
+    ASSERT_TRUE(f.Upsert(Spec("draoi.weather_params", "a", "Global/Weather/Packs/a.weather.json")));
+    ASSERT_TRUE(f.Upsert(Spec("draoi.weather_params", "b", "Global/Weather/Packs/b.weather.json")));
+    CatalogueRecordSpec changed = Spec("draoi.weather_params", "a", "Global/Weather/Packs/moved.weather.json");
     ASSERT_TRUE(f.Upsert(changed));
     const auto& items = f.Root().members.at("assets").items;
     ASSERT_EQ(items.size(), 2u);
     EXPECT_EQ(items[0].members.at("source_path").text, "Global/Weather/Packs/moved.weather.json");
-    EXPECT_EQ(items[1].members.at("id").text, "cow.weather_params_b");
+    EXPECT_EQ(items[1].members.at("id").text, "draoi.weather_params_b");
 }
 
 TEST(TestCatalogueUpsert, ReUpsertIsByteIdentical)
 {
     CatalogueRecordSpec s = Spec("cow.world_bundle", "w", "Global/Worlds/w.cowworld");
     s.displayName = "W";
-    s.contains = { "cow.world_a", "cow.weather_params_a" };
+    s.contains = { "cow.world_a", "draoi.weather_params_a" };
     CatalogueFile f;
     ASSERT_TRUE(f.Parse(kEmpty));
     ASSERT_TRUE(f.Upsert(s));
@@ -82,8 +82,8 @@ TEST(TestCatalogueUpsert, HandAuthoredIsRefusedAndUnchanged)
     CatalogueFile f;
     ASSERT_TRUE(f.Parse(kHand));
     std::string err;
-    EXPECT_FALSE(f.Upsert(Spec("cow.weather_params", "legacy", "Global/Weather/Packs/legacy.weather.json"), &err));
-    EXPECT_NE(err.find("cow.weather_params_legacy"), std::string::npos);
+    EXPECT_FALSE(f.Upsert(Spec("draoi.weather_params", "legacy", "Global/Weather/Packs/legacy.weather.json"), &err));
+    EXPECT_NE(err.find("draoi.weather_params_legacy"), std::string::npos);
     EXPECT_EQ(f.Write(), std::string(kHand));
 }
 
@@ -91,9 +91,9 @@ TEST(TestCatalogueUpsert, OwnershipResults)
 {
     CatalogueFile f;
     ASSERT_TRUE(f.Parse(kHand));
-    ASSERT_TRUE(f.Upsert(Spec("cow.weather_params", "mine", "Global/Weather/Packs/mine.weather.json")));
-    EXPECT_EQ(f.Ownership("cow.weather_params_legacy"), CatalogueOwnership::HandAuthored);
-    EXPECT_EQ(f.Ownership("cow.weather_params_mine"), CatalogueOwnership::GameOwned);
+    ASSERT_TRUE(f.Upsert(Spec("draoi.weather_params", "mine", "Global/Weather/Packs/mine.weather.json")));
+    EXPECT_EQ(f.Ownership("draoi.weather_params_legacy"), CatalogueOwnership::HandAuthored);
+    EXPECT_EQ(f.Ownership("draoi.weather_params_mine"), CatalogueOwnership::GameOwned);
     EXPECT_EQ(f.Ownership("cow.nothing"), CatalogueOwnership::NoRecord);
 }
 
@@ -103,16 +103,16 @@ TEST(TestCatalogueUpsert, WeatherPackGolden)
         "{\n    \"assets\": [\n        {\n"
         "            \"author\": \"game\",\n"
         "            \"content_hash\": 0,\n"
-        "            \"id\": \"cow.weather_params_lush\",\n"
+        "            \"id\": \"draoi.weather_params_lush\",\n"
         "            \"references\": [],\n"
         "            \"scope\": \"global\",\n"
         "            \"source_path\": \"Global/Weather/Packs/lush.weather.json\",\n"
         "            \"stage_name\": \"\",\n"
         "            \"status\": \"active\",\n"
         "            \"tags\": [\n                \"world\"\n            ],\n"
-        "            \"type\": \"cow.weather_params\"\n"
+        "            \"type\": \"draoi.weather_params\"\n"
         "        }\n    ]\n}\n";
-    EXPECT_EQ(UpsertOne(Spec("cow.weather_params", "lush", "Global/Weather/Packs/lush.weather.json")), expected);
+    EXPECT_EQ(UpsertOne(Spec("draoi.weather_params", "lush", "Global/Weather/Packs/lush.weather.json")), expected);
 }
 
 TEST(TestCatalogueUpsert, EcologyAndHydroPackRecords)
@@ -122,8 +122,8 @@ TEST(TestCatalogueUpsert, EcologyAndHydroPackRecords)
     EXPECT_NE(e.find("\"type\": \"cow.ecology_params\""), std::string::npos);
     EXPECT_EQ(e.find("validated"), std::string::npos);
     EXPECT_EQ(e.find("display_name"), std::string::npos);
-    const std::string h = UpsertOne(Spec("cow.hydro_params", "rivers", "Global/Hydrology/Packs/rivers.hydro.json"));
-    EXPECT_NE(h.find("\"id\": \"cow.hydro_params_rivers\""), std::string::npos);
+    const std::string h = UpsertOne(Spec("draoi.hydro_params", "rivers", "Global/Hydrology/Packs/rivers.hydro.json"));
+    EXPECT_NE(h.find("\"id\": \"draoi.hydro_params_rivers\""), std::string::npos);
     EXPECT_NE(h.find("\"source_path\": \"Global/Hydrology/Packs/rivers.hydro.json\""), std::string::npos);
 }
 
@@ -155,7 +155,7 @@ TEST(TestCatalogueUpsert, BundleContainsReferencesAndDisplayName)
 {
     CatalogueRecordSpec s = Spec("cow.world_bundle", "w", "Global/Worlds/w.cowworld");
     s.displayName = "Wild";
-    s.contains = { "cow.world_coast", "cow.weather_params_lush" };
+    s.contains = { "cow.world_coast", "draoi.weather_params_lush" };
     const std::string expected =
         "{\n    \"assets\": [\n        {\n"
         "            \"author\": \"game\",\n"
@@ -164,7 +164,7 @@ TEST(TestCatalogueUpsert, BundleContainsReferencesAndDisplayName)
         "            \"id\": \"cow.world_bundle_w\",\n"
         "            \"references\": [\n"
         "                {\n                    \"target\": \"cow.world_coast\",\n                    \"type\": \"contains\"\n                },\n"
-        "                {\n                    \"target\": \"cow.weather_params_lush\",\n                    \"type\": \"contains\"\n                }\n"
+        "                {\n                    \"target\": \"draoi.weather_params_lush\",\n                    \"type\": \"contains\"\n                }\n"
         "            ],\n"
         "            \"scope\": \"global\",\n"
         "            \"source_path\": \"Global/Worlds/w.cowworld\",\n"

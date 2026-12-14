@@ -22,14 +22,14 @@ inline std::string OneGameRecordFixture()
         {
             "author": "game",
             "content_hash": 0,
-            "id": "cow.weather_params_smoke",
+            "id": "draoi.weather_params_smoke",
             "references": [],
             "scope": "global",
             "source_path": "Global/Packs/smoke.weather.json",
             "stage_name": "",
             "status": "active",
             "tags": ["world"],
-            "type": "cow.weather_params"
+            "type": "draoi.weather_params"
         }
     ]
 })";
@@ -42,14 +42,14 @@ inline std::string OneHandAuthoredRecordFixture()
     "assets": [
         {
             "content_hash": 0,
-            "id": "cow.weather_params_legacy",
+            "id": "draoi.weather_params_legacy",
             "references": [],
             "scope": "global",
             "source_path": "Global/Packs/legacy.weather.json",
             "stage_name": "",
             "status": "active",
             "tags": ["world"],
-            "type": "cow.weather_params"
+            "type": "draoi.weather_params"
         }
     ]
 })";

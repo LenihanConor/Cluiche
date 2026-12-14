@@ -1,4 +1,4 @@
-// deploy-and-aliases row 9 (AC 11): catalogue records typed with CoW format ids ("cow.weather_params",
+// deploy-and-aliases row 9 (AC 11): catalogue records typed with CoW format ids ("draoi.weather_params",
 // "cow.world_bundle", ...) must load through the catalogue serializer and the runtime manifest path with no
 // Warning or Error logged about them. The runtime never reads a record's `type`; it keys handlers on the id
 // prefix ("cow") and falls back to auto-validation when no handler is registered, so nothing needs registering.
@@ -86,11 +86,11 @@ namespace
         return Dia::Testing::TempDir() / "CatalogueFormatIdTypes";
     }
 
-    // "cow.weather_params" -> runtime asset id "cow.weather_params_sample" (the one-dot id convention).
+    // "draoi.weather_params" -> runtime asset id "draoi.weather_params_sample" (the one-dot id convention).
     std::string AssetId(const std::string& formatId) { return formatId + "_sample"; }
 
     // The catalogue's AssetRegistry::IsValidAssetId accepts exactly one '.', so the two-dot contract id is
-    // rejected there; this single-dot id ("cow.weather_params_sample") keeps the record loadable so the test
+    // rejected there; this single-dot id ("draoi.weather_params_sample") keeps the record loadable so the test
     // can still check that the format-id `type` itself is tolerated.
     std::string CatalogueId(const std::string& formatId)
     {

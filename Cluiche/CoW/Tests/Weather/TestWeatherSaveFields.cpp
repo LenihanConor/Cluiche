@@ -389,7 +389,7 @@ TEST_F(WeatherSaveFieldsTest, AFieldWithNoSidecarEntryFailsNamingTheField)
     }
 }
 
-// A field missing from the layers but present in cow.weather_state resolves from the state entry.
+// A field missing from the layers but present in draoi.weather_state resolves from the state entry.
 TEST_F(WeatherSaveFieldsTest, AFieldMayTakeItsRangeFromTheStateEntry)
 {
     const std::vector<std::string> all = FieldNames();
@@ -400,7 +400,7 @@ TEST_F(WeatherSaveFieldsTest, AFieldMayTakeItsRangeFromTheStateEntry)
         Dia::ValueSchema::LoadResult a = Dia::ValueSchema::ValueSchemaLoader::LoadFromText(
             SchemaText("cow.weather.layers", names, 0.0, 1.0).c_str(), "layers.json");
         Dia::ValueSchema::LoadResult b = Dia::ValueSchema::ValueSchemaLoader::LoadFromText(
-            SchemaText("cow.weather_state", { all.back() }, -0.5, 0.5).c_str(), "state.json");
+            SchemaText("draoi.weather_state", { all.back() }, -0.5, 0.5).c_str(), "state.json");
         ASSERT_TRUE(a.mOk);
         ASSERT_TRUE(b.mOk);
         for (unsigned i = 0; i < a.mEntries.Size(); ++i) { ASSERT_EQ(Dia::ValueSchema::RegisterResult::Ok, both.Register(a.mEntries[i])); }
@@ -987,7 +987,7 @@ TEST_F(WeatherSaveRecordTest, APaletteLargerThanTheRegistryLoadsUpToTheKitLimitA
     EXPECT_EQ(0u, over.biomes.Size());
 }
 
-// ---- A4 weather-save Task 8: the cow.weather_state export file ----
+// ---- A4 weather-save Task 8: the draoi.weather_state export file ----
 namespace
 {
 class WeatherSaveStateTest : public WeatherSaveRecordTest
@@ -1020,7 +1020,7 @@ TEST_F(WeatherSaveStateTest, StateFileRoundTripsBitIdenticalThroughRealJsonText)
     WeatherSimulation sim;
     MakeSim(sim, reg, 5, 5);
     const Json::Value parsed = EncodeState(sim, reg);
-    EXPECT_EQ("cow.weather_state", parsed["format"].asString());
+    EXPECT_EQ("draoi.weather_state", parsed["format"].asString());
     EXPECT_EQ(1, parsed["version"].asInt());
     EXPECT_TRUE(parsed["ready"].asBool());
     EXPECT_FALSE(parsed.isMember("influences"));
@@ -1103,7 +1103,7 @@ TEST_F(WeatherSaveStateTest, ANotReadyBodyIsRejectedForAStateFile)
 {
     const BiomeRegistry& reg = WT::TestRegistry();
     Json::Value body(Json::objectValue);
-    body["format"] = "cow.weather_state";
+    body["format"] = "draoi.weather_state";
     body["version"] = 1;
     body["ready"] = false;
     CoW::Weather::WeatherRecord rec;

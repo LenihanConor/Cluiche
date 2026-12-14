@@ -80,7 +80,7 @@ bool DecodeRecord(const Json::Value& root, const WorldStep::RecordSpec& spec,
 
 constexpr uint32_t kWeatherStateVersion = 1;
 
-// The `cow.weather_state` export file: {"format":"cow.weather_state","version":1} plus the committed record's fields
+// The `draoi.weather_state` export file: {"format":"draoi.weather_state","version":1} plus the committed record's fields
 // (ready always true; no influences/climate). Returns false with `out` untouched for an uninitialised sim or a
 // week that overflows step_day.
 bool EncodeState(const Draoi::HexWorld::Weather::WeatherSimulation& sim, uint64_t paramsHash,

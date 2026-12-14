@@ -151,9 +151,9 @@ TEST(TestPackSaveAs, AllThreeKindsWriteToTheirFolderWithSidecarFormatIdAsType)
 {
     struct Row { PackKind kind; const char* folder; const char* ext; const char* type; const char* fmt; };
     const Row rows[] = {
-        { PackKind::Weather, "Weather/Packs/",   ".weather.json", "cow.weather_params", "pack.w" },
+        { PackKind::Weather, "Weather/Packs/",   ".weather.json", "draoi.weather_params", "pack.w" },
         { PackKind::Ecology, "Ecology/Packs/",   ".ecology.json", "cow.ecology_params", "pack.e" },
-        { PackKind::Hydro,   "Hydrology/Packs/", ".hydro.json",   "cow.hydro_params",   "pack.h" },
+        { PackKind::Hydro,   "Hydrology/Packs/", ".hydro.json",   "draoi.hydro_params",   "pack.h" },
     };
     Rig r("psa_kinds");
     r.f.weather.SetCapture(Doc("{\"format\":\"pack.w\",\"version\":1,\"basedOn\":\"a\"}"));
@@ -194,7 +194,7 @@ TEST(TestPackSaveAs, RefusesHandAuthoredRecordEvenWithOverwrite)
     Rig r("psa_hand");
     r.f.weather.SetCapture(Doc("{\"format\":\"pack.w\",\"version\":1,\"basedOn\":\"abc\"}"));
     WriteAll(r.tmp.Path("assets.catalogue.json"),
-        "{\n    \"assets\": [\n        {\n            \"id\": \"cow.weather_params_mine\",\n            \"type\": \"cow.weather_params\"\n        }\n    ]\n}\n");
+        "{\n    \"assets\": [\n        {\n            \"id\": \"draoi.weather_params_mine\",\n            \"type\": \"draoi.weather_params\"\n        }\n    ]\n}\n");
     PackSaver saver = r.Saver();
     const SafeSaveResult res = saver.Save(PackKind::Weather, "mine", "", true);
     EXPECT_FALSE(res.ok);
@@ -245,13 +245,13 @@ TEST(TestPackSaveAs, DisplayNameGoesOnTheCatalogueRecordNotInThePackFile)
     ASSERT_TRUE(saver.Save(PackKind::Weather, "named", "Harsh Winters", false).ok);
     EXPECT_EQ(ReadAll(r.tmp.Path("Global/Weather/Packs/named.weather.json")).find("displayName"), std::string::npos);
     const CatalogueFile cat = r.Catalogue();
-    const CatalogueValue* rec = FindRecord(cat, "cow.weather_params_named");
+    const CatalogueValue* rec = FindRecord(cat, "draoi.weather_params_named");
     ASSERT_NE(rec, nullptr);
     EXPECT_EQ(rec->members.at("display_name").text, "Harsh Winters");
 
     ASSERT_TRUE(saver.Save(PackKind::Weather, "unnamed", "", false).ok);
     const CatalogueFile cat2 = r.Catalogue();
-    const CatalogueValue* rec2 = FindRecord(cat2, "cow.weather_params_unnamed");
+    const CatalogueValue* rec2 = FindRecord(cat2, "draoi.weather_params_unnamed");
     ASSERT_NE(rec2, nullptr);
     EXPECT_EQ(rec2->members.count("display_name"), 0u);
 }

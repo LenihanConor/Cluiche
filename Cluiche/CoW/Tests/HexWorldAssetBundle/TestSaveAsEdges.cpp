@@ -140,8 +140,8 @@ bool AllAscii(const std::string& s)
 CatalogueRecordSpec WeatherSpec(const std::string& id)
 {
     CatalogueRecordSpec s;
-    s.id = MakeRecordId("cow.weather_params", id);
-    s.type = "cow.weather_params";
+    s.id = MakeRecordId("draoi.weather_params", id);
+    s.type = "draoi.weather_params";
     s.sourcePath = "Global/Weather/Packs/" + id + ".weather.json";
     return s;
 }
@@ -149,7 +149,7 @@ CatalogueRecordSpec WeatherSpec(const std::string& id)
 std::string RecordText(const std::string& id, bool game)
 {
     return std::string("        {\n            ") + (game ? "\"author\": \"game\",\n            " : "") + "\"id\": \"" + id +
-           "\",\n            \"type\": \"cow.weather_params\"\n        }";
+           "\",\n            \"type\": \"draoi.weather_params\"\n        }";
 }
 
 std::string CatalogueWith(const std::vector<std::string>& records)
@@ -273,7 +273,7 @@ TEST(TestSaveAsEdges, DisplayNameWithQuotesBackslashAndEmojiRoundTrips)
     const std::string text = ReadAll(CatalogueOf(r));
     EXPECT_TRUE(AllAscii(text)) << "catalogue is ensure_ascii";
     const Json::Value cat = ParseFile(CatalogueOf(r));
-    EXPECT_EQ(name, FindRecord(cat, "cow.weather_params_named")["display_name"].asString());
+    EXPECT_EQ(name, FindRecord(cat, "draoi.weather_params_named")["display_name"].asString());
     EXPECT_EQ(name, FindRecord(cat, "cow.world_bundle_namedb")["display_name"].asString());
     EXPECT_EQ(name, ParseFile(r.Global("Worlds/namedb.cowworld"))["displayName"].asString());
 
@@ -354,7 +354,7 @@ void ExpectRefusedIdentically(SaveRig& r, const char* id, bool overwrite, const 
 
 TEST(TestSaveAsEdges, DuplicateIdsInTheCatalogueAreRefusedWhicheverIsFirst)
 {
-    const std::string id = "cow.weather_params_dup";
+    const std::string id = "draoi.weather_params_dup";
     const std::vector<std::vector<std::string>> variants = {
         { RecordText(id, true), RecordText(id, true) },
         { RecordText(id, true), RecordText(id, false) },
@@ -375,7 +375,7 @@ TEST(TestSaveAsEdges, DuplicatesOfAnotherIdDoNotBlockASave)
 {
     SaveRig r("se_dup_other");
     r.f.weather.SetCapture(Doc(kWeatherEdited));
-    WriteAll(CatalogueOf(r), CatalogueWith({ RecordText("cow.weather_params_other", true), RecordText("cow.weather_params_other", true) }));
+    WriteAll(CatalogueOf(r), CatalogueWith({ RecordText("draoi.weather_params_other", true), RecordText("draoi.weather_params_other", true) }));
     ASSERT_TRUE(Ok(r.RunArgs("cow.world.pack.save_as", { "weather", "fresh" })));
     EXPECT_EQ(3u, ParseFile(CatalogueOf(r))["assets"].size());
 }
@@ -462,7 +462,7 @@ TEST(TestSaveAsEdges, CrlfCatalogueRoundTripsCrlf)
 {
     SaveRig r("se_crlf");
     r.f.weather.SetCapture(Doc(kWeatherEdited));
-    std::string lf = CatalogueWith({ RecordText("cow.weather_params_old", true) });
+    std::string lf = CatalogueWith({ RecordText("draoi.weather_params_old", true) });
     std::string crlf;
     for (char c : lf) { if (c == '\n') crlf += '\r'; crlf += c; }
     WriteAll(CatalogueOf(r), crlf);
@@ -474,7 +474,7 @@ TEST(TestSaveAsEdges, CrlfCatalogueRoundTripsCrlf)
     EXPECT_EQ("\r\n", out.substr(out.size() - 2));
     const Json::Value cat = ParseFile(CatalogueOf(r));
     EXPECT_EQ(2u, cat["assets"].size());
-    EXPECT_EQ("cow.weather_params_old", cat["assets"][0]["id"].asString());
+    EXPECT_EQ("draoi.weather_params_old", cat["assets"][0]["id"].asString());
 }
 
 // ---- crash leftovers and write failures -----------------------------------------------------------------------------
@@ -603,7 +603,7 @@ TEST(TestSaveAsEdges, DiskFullAtTheCatalogueWriteRemovesANewAssetAndKeepsTheOldC
 {
     TempSourceBuilder tmp("se_cat_diskfull");
     const std::string catPath = CataloguePathFor(tmp.SourceRoot());
-    const std::string oldCatalogue = CatalogueWith({ RecordText("cow.weather_params_keep", true) });
+    const std::string oldCatalogue = CatalogueWith({ RecordText("draoi.weather_params_keep", true) });
     WriteAll(catPath, oldCatalogue);
     const std::string asset = tmp.Path("Global/Weather/Packs/lush.weather.json");
     DiskFullFs fsys;
@@ -697,14 +697,14 @@ void HandAuthored(SaveRig& r, const std::string& what, const std::string& path)
 {
     (void)path;
     const std::string kind = KindOf(what);
-    const char* format = kind == "weather" ? "cow.weather_params" : kind == "ecology" ? "cow.ecology_params" : kind == "hydro" ? "cow.hydro_params"
+    const char* format = kind == "weather" ? "draoi.weather_params" : kind == "ecology" ? "cow.ecology_params" : kind == "hydro" ? "draoi.hydro_params"
                        : kind == "bake" ? "cow.world" : kind == "startstate" ? "cow.ecology_start" : "cow.world_bundle";
     WriteAll(CatalogueOf(r), CatalogueWith({ std::string("        {\n            \"id\": \"") + format + "_mine\",\n            \"type\": \"t\"\n        }" }));
 }
 void DuplicateRecords(SaveRig& r, const std::string& what, const std::string& path)
 {
     const std::string kind = KindOf(what);
-    const char* format = kind == "weather" ? "cow.weather_params" : kind == "ecology" ? "cow.ecology_params" : kind == "hydro" ? "cow.hydro_params"
+    const char* format = kind == "weather" ? "draoi.weather_params" : kind == "ecology" ? "cow.ecology_params" : kind == "hydro" ? "draoi.hydro_params"
                        : kind == "bake" ? "cow.world" : kind == "startstate" ? "cow.ecology_start" : "cow.world_bundle";
     (void)path;
     const std::string id = std::string(format) + "_mine";

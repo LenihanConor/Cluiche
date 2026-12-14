@@ -61,6 +61,17 @@ inline bool AppendCapitalised(Name& n, size_t& len, const char* token)
 
 }  // namespace Detail
 
+namespace Detail {
+
+// Per-system content folder under Global/: the capitalised token, except hydro -> Hydrology.
+inline bool AppendContentFolder(Name& n, size_t& len, const char* sys)
+{
+    if (StrEq(sys, "hydro")) { return Append(n, len, "Hydrology"); }
+    return AppendCapitalised(n, len, sys);
+}
+
+}  // namespace Detail
+
 inline bool IsKnownToken(const char* token)
 {
     if (token == nullptr) { return false; }
@@ -130,19 +141,19 @@ inline Name SaveId(const char* sys)
 inline Name StateFormat(const char* sys)
 {
     if (!IsKnownToken(sys)) { return Name(); }
-    return Detail::Build("cow.", sys, "_state");
+    return Detail::Build("draoi.", sys, "_state");
 }
 
 inline Name ParamsFormat(const char* sys)
 {
     if (!IsKnownToken(sys)) { return Name(); }
-    return Detail::Build("cow.", sys, "_params");
+    return Detail::Build("draoi.", sys, "_params");
 }
 
 inline Name PresetFormat(const char* sys)
 {
     if (!IsKnownToken(sys)) { return Name(); }
-    return Detail::Build("cow.", sys, "_preset");
+    return Detail::Build("draoi.", sys, "_preset");
 }
 
 inline Name PresetPath(const char* sys, const char* id)
@@ -150,7 +161,7 @@ inline Name PresetPath(const char* sys, const char* id)
     if (!IsKnownToken(sys) || id == nullptr || *id == '\0') { return Name(); }
     Name n;
     size_t len = 0;
-    if (!Detail::Append(n, len, "Global/") || !Detail::AppendCapitalised(n, len, sys)
+    if (!Detail::Append(n, len, "Global/") || !Detail::AppendContentFolder(n, len, sys)
         || !Detail::Append(n, len, "/Presets/") || !Detail::Append(n, len, id)
         || !Detail::Append(n, len, ".") || !Detail::Append(n, len, sys) || !Detail::Append(n, len, "_preset.json"))
     {
