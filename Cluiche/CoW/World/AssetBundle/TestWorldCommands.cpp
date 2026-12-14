@@ -106,23 +106,40 @@ Json::Value TestWorldCommands::HandleList(const Json::Value&)
 
 Json::Value TestWorldCommands::HandleBake(const Json::Value& args)
 {
-    if (!args.isObject()) return Fail("args: must be an object {id, overwrite?}", "args");
+    if (!args.isObject()) {
+        const std::string err = "args: must be an object {id, overwrite?}";
+        DIA_LOG_WARNING(kLog, "test world bake refused: %s", err.c_str());
+        return Fail(err, "args");
+    }
     const Json::Value& id = args["id"];
-    if (!id.isString() || id.asString().empty())
-        return Fail("id: required, one of: " + TestWorldRecipeIds(), "id");
+    if (!id.isString() || id.asString().empty()) {
+        const std::string err = "id: required, one of: " + TestWorldRecipeIds();
+        DIA_LOG_WARNING(kLog, "test world bake refused: %s", err.c_str());
+        return Fail(err, "id");
+    }
     bool overwrite = false;
     if (args.isMember("overwrite"))
     {
-        if (!args["overwrite"].isBool()) return Fail("overwrite: must be true or false", "overwrite");
+        if (!args["overwrite"].isBool()) {
+            const std::string err = "overwrite: must be true or false";
+            DIA_LOG_WARNING(kLog, "test world bake refused: %s", err.c_str());
+            return Fail(err, "overwrite");
+        }
         overwrite = args["overwrite"].asBool();
     }
-    if (FindTestWorldRecipe(id.asString()) == nullptr)
-        return Fail("id: unknown test world '" + id.asString() + "'; valid ids: " + TestWorldRecipeIds(), "id");
+    if (FindTestWorldRecipe(id.asString()) == nullptr) {
+        const std::string err = "id: unknown test world '" + id.asString() + "'; valid ids: " + TestWorldRecipeIds();
+        DIA_LOG_WARNING(kLog, "test world bake refused: %s", err.c_str());
+        return Fail(err, "id");
+    }
 
     AcceptedWorld accepted;
     std::string why;
-    if (!mAccepted || !mAccepted(accepted, why))
-        return Fail("world: " + (why.empty() ? std::string("no accepted world") : why), "world");
+    if (!mAccepted || !mAccepted(accepted, why)) {
+        const std::string err = "world: " + (why.empty() ? std::string("no accepted world") : why);
+        DIA_LOG_WARNING(kLog, "test world bake refused: %s", err.c_str());
+        return Fail(err, "world");
+    }
 
     const TestWorldBakeResult result = mBaker.Bake(id.asString(), accepted, overwrite);
 

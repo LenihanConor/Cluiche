@@ -6,6 +6,7 @@
 #include <World/AssetBundle/Pure/CatalogueFile.h>
 
 #include <DiaAttribute/AssetEnvelope.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DraoiHexWorldAssetBundle/BundleResolver.h>
 #include <DraoiHexWorldAssetBundle/WorldBundleSpec.h>
 
@@ -176,6 +177,7 @@ std::vector<TestWorldListRow> TestWorldBaker::List() const
 
 TestWorldBakeResult TestWorldBaker::Bake(const std::string& id, const AcceptedWorld& accepted, bool overwrite)
 {
+    DIA_PROFILE_SCOPE("TestWorldBaker::Bake", ::Dia::Observation::Profile::Category::kNone);
     TestWorldBakeResult r;
     ICatalogueFileSystem& fs = mFs ? *mFs : RealCatalogueFileSystem();
 
