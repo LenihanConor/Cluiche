@@ -1,1 +1,121 @@
 #pragma once
+// A5 HydrologyModule: the SimModule that hosts the hydrology stage and registers it with WorldStepModule (stage id `hydro`).
+// Mirrors WeatherModule. Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/hydrology-module.md (Lifecycle, Wiring).
+// Wiring only: world ingest, spin-up, config parsing and the pack participant arrive in later plan rows.
+#include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
+#include <DiaApplicationFlow/SimModule.h>
+#include <DiaApplicationFlow/PUAffinity.h>
+#include <DiaApplicationFlow/ModuleRefV2.h>
+#include <DiaApplicationFlow/Application.h>
+#include <DiaCore/CRC/StringCRC.h>
+#include <DiaMessageBus/Bus.h>
+#include <DiaMessageBus/BusSubscriptionHandle.h>
+#include <Modules/MessageBusHostModule.h>
+#include <World/Hydrology/HydrologyInputsProvider.h>
+#include <World/Hydrology/HydrologyMessages.h>
+#include <World/Hydrology/HydrologyStage.h>
+#include <World/Weather/WeatherModule.h>
+#include <World/WorldStep/WorldStepModule.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace CoW {
+
+class HydrologyModule : public Dia::ApplicationFlow::SimModule
+{
+public:
+    static const Dia::Core::StringCRC kTypeId;
+    static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
+    static constexpr const char* kDescription = "A5 hydrology: the world-step hydrology stage host";
+
+    explicit HydrologyModule(const Dia::Core::StringCRC& instanceId);
+    ~HydrologyModule() override;
+
+    // True when the stage is ready for world `revision` (spun up and targeting it). SimPU only.
+    bool IsReady(uint32_t revision) const { return mStage.IsReadyForRevision(revision); }
+    Hydrology::HydrologyStage& GetStage() { return mStage; }
+    const Hydrology::HydrologyStage& GetStage() const { return mStage; }
+
+    // Sink providers (forwarded to the stage; the module remembers the ids so DoStop can drop them: nothing survives a visit).
+    bool RegisterSinkProvider(Dia::Core::StringCRC id, Hydrology::IWaterSinkProvider* provider);
+    bool UnregisterSinkProvider(Dia::Core::StringCRC id);
+
+    // Water input. An explicit view (borrowed) wins over the real Weather view DoStart wires; a null clears it. The fixed
+    // driver is copied (the stage borrows the module's copy). Neither survives DoStop.
+    void SetWeatherView(const Hydrology::IWeatherWorkingView* view);
+    void SetFixedInput(const Draoi::HexWorld::Hydrology::FixedWaterInput& driver);
+    void ClearFixedInput();
+    // The view the stage currently reads (explicit or the Weather adapter); null when none.
+    const Hydrology::IWeatherWorkingView* GetWeatherView() const { return mViewWired; }
+    // True while a WeatherModule is wired (provider set on its stage, real view in use unless an explicit one was given).
+    bool WeatherCoupled() const { return mWeatherCoupled; }
+
+    // Parameters: the sidecar is read through this source (borrowed; null = production file source over the catalogue alias
+    // json.hydro_params_schema). Packs apply after each load and reload. The biome registry the sidecar loads against
+    // (borrowed; production takes it from WorldGenerationModule once the biomes are loaded).
+    void SetSidecarSource(Hydrology::IHydrologySidecarSource* source) { mSidecarSource = source; }
+    void SetActivePacks(const std::vector<Json::Value>& packs) { mPacks = packs; }
+    void SetBiomeRegistry(const Draoi::HexWorld::BiomeRegistry* registry) { mRegistry = registry; }
+
+    // Test seam: injects collaborators so the module runs without a ProcessingUnit (no ModuleRef resolution).
+    struct TestHosts
+    {
+        WorldStepModule* worldStep = nullptr;
+        Dia::MessageBus::Bus* bus = nullptr;                          // null: no subscriptions
+        Hydrology::IHydrologyWorldSource* worldSource = nullptr;      // hand-built terrain instead of WorldGenerationModule
+        WorldStep::IGenerationHold* generationHold = nullptr;
+        WeatherModule* weather = nullptr;                             // null: no Weather coupling
+    };
+    void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
+
+protected:
+    Dia::ApplicationFlow::StartResult DoStart() override;
+    void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
+    Dia::ApplicationFlow::StopResult DoStop() override;
+
+private:
+    class WorldGenHold;           // IGenerationHold over WorldGenerationModule
+    class WeatherViewAdapter;     // IWeatherWorkingView over WeatherModule's working sim
+
+    Dia::Core::StringCRC StageId() const;
+    void OnWorldComplete(const WorldGenerationComplete& msg);
+    void OnWorldFailed();
+    void TryLoadParameters();     // once per start, as soon as a registry and a sidecar source exist
+    void WireWeather(WeatherModule* weather);
+    void UnwireWeather();
+    WeatherModule* ResolveWeather();
+
+    Hydrology::HydrologyStage mStage;
+    Hydrology::HydrologyInputsProvider mProvider{ mStage };   // after mStage: borrows it
+    Dia::MessageBus::BusSubscriptionHandle mSubscriptions[2];
+    WorldGenerationModule* mWorldGen = nullptr;               // borrowed; null in test-hosts mode
+    std::unique_ptr<WorldGenHold> mHold;
+    std::unique_ptr<WeatherViewAdapter> mViewAdapter;
+
+    Hydrology::IHydrologySidecarSource* mSidecarSource = nullptr;   // borrowed (injected) or points at mOwnedSource
+    std::unique_ptr<Hydrology::IHydrologySidecarSource> mOwnedSource;
+    std::vector<Json::Value> mPacks;
+    const Draoi::HexWorld::BiomeRegistry* mRegistry = nullptr;
+    bool mParamsAttempted = false;
+
+    std::unique_ptr<Draoi::HexWorld::Hydrology::FixedWaterInput> mFixed;
+    const Hydrology::IWeatherWorkingView* mExplicitView = nullptr;
+    const Hydrology::IWeatherWorkingView* mViewWired = nullptr;     // what the stage reads
+    std::vector<Dia::Core::StringCRC> mSinkIds;
+    bool mWeatherCoupled = false;
+    bool mProviderSet = false;
+
+    WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered
+    bool mRegistered = false;
+    TestHosts mTestHosts;
+    bool mUseTestHosts = false;
+
+    Dia::ApplicationFlow::ModuleRef<WorldStepModule> mWorldStepRef{this};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};
+    Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
+    Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};   // soft: absent means the fixed driver
+};
+
+} // namespace CoW

@@ -33,6 +33,7 @@ void HydrologyHooks::Invalidate()
 
 void HydrologyHooks::OnStopExtra()
 {
+    Invalidate();   // the spin-up input of the last visit must not seed a later one
     pendingEdits.RemoveAll();
     mNextSlot = 0;
     for (Json::Value& slot : mSlots) { slot = Json::Value(); }

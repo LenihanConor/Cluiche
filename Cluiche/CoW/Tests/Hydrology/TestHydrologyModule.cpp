@@ -1,1 +1,389 @@
-#include <gtest/gtest.h>
+// Hydrology F3 Task 16: HydrologyModule wiring (ACs 3, 4 wiring half, 19, 56, 57). The module is driven headless through its
+// test seam (no ProcessingUnit), as WeatherModule's tests do.
+#include <World/Hydrology/HydrologyModule.h>   // first: pulls WorldGenerationModule.h before windows.h
+#include <World/Weather/WeatherModule.h>
+#include "HydrologyStageTestFixture.h"
+#include "../WorldStep/WorldStepTestRig.h"
+#include <DiaMessageBus/Bus.h>
+#include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
+#include <World/Hydrology/HydrologyMessages.h>
+#include <World/Weather/WeatherMessages.h>
+#include <World/WorldGen/WorldGenerationMessages.h>
+#include "../Weather/WeatherTestWorld.h"
+
+namespace
+{
+using Dia::ApplicationFlow::StartResult;
+using Dia::Core::StringCRC;
+using Dia::Observation::Health::HealthStatus;
+
+class HydrologyProbe : public CoW::HydrologyModule
+{
+public:
+    explicit HydrologyProbe(const StringCRC& id) : CoW::HydrologyModule(id) {}
+    StartResult CallStart() { return DoStart(); }
+    Dia::ApplicationFlow::StopResult CallStop() { return DoStop(); }
+    void CallUpdate()
+    {
+        Dia::SimTime::SimTimeContext ctx{ Dia::Core::TimeAbsolute::Zero(), Dia::Core::TimeRelative::Zero(), 0, 1.0f, false };
+        DoUpdate(ctx);
+    }
+};
+
+class WeatherProbe : public CoW::WeatherModule
+{
+public:
+    explicit WeatherProbe(const StringCRC& id) : CoW::WeatherModule(id) {}
+    StartResult CallStart() { return DoStart(); }
+    Dia::ApplicationFlow::StopResult CallStop() { return DoStop(); }
+};
+
+// Counts holds and releases; records how many bus handlers existed at the moment of the first release (AC 19).
+struct CountingHold : public CoW::WorldStep::IGenerationHold
+{
+    void Hold() override { ++holds; }
+    void Release() override
+    {
+        ++releases;
+        if (bus != nullptr && handlersAtRelease == ~0u) { handlersAtRelease = bus->GetHandlerCount(); }
+    }
+    uint32_t holds = 0, releases = 0;
+    uint32_t handlersAtRelease = ~0u;
+    Dia::MessageBus::Bus* bus = nullptr;
+};
+
+class OneWeatherWorld : public CoW::Weather::IWeatherWorldSource
+{
+public:
+    bool GetWorld(CoW::WorldStep::WorldView& view, Draoi::HexWorld::Weather::WeatherTerrain& terrain) override
+    {
+        Draoi::HexWorld::Weather::Testing::HexTerrainOptions o;
+        o.waterColumns = 1;
+        WeatherTestWorld::CopyTerrain(Draoi::HexWorld::Weather::Testing::MakeHexTerrain(6, 5, o), terrain);
+        view.present = true;
+        view.width = 6;
+        view.height = 5;
+        return true;
+    }
+};
+
+struct WeatherHold : public CoW::WorldStep::IGenerationHold
+{
+    void Hold() override {}
+    void Release() override {}
+};
+
+struct Rig
+{
+    explicit Rig(const char* order = "weather,hydro")
+        : harness(WsTest::Config(order, 7, true))
+        , module(StringCRC("HydrologyModule"))
+        , fixed(kN)
+    {
+        bus.Initialize();
+        bus.RegisterType<CoW::WorldGenerationComplete, 4>();
+        bus.RegisterType<CoW::WorldGenerationFailed, 4>();
+        bus.RegisterType<CoW::HydrologyUpdated, 4>();
+        updates = bus.Subscribe<CoW::HydrologyUpdated>(StringCRC("HydrologyModuleTestWatcher"),
+                                                       [this](const CoW::HydrologyUpdated& m) { ++updated; lastWeek = m.week; });
+        hold.bus = &bus;
+        CoW::HydrologyModule::TestHosts hosts;
+        hosts.worldStep = &harness.module;
+        hosts.bus = &bus;
+        hosts.worldSource = &source;
+        hosts.generationHold = &hold;
+        module.UseTestHosts(hosts);
+        module.SetBiomeRegistry(&T::ShippedBiomeRegistry());
+        module.GetStage().SetParametersForTest(params);
+        module.GetStage().SetLaunchMode(CoW::Hydrology::HydrologyStage::LaunchMode::kSynchronous);
+        fixed.SetConstant(0.2f, 0.5f);
+    }
+    ~Rig() { module.CallStop(); }
+
+    void Announce(uint32_t revision)
+    {
+        CoW::WorldGenerationComplete msg;
+        msg.worldRevision = revision;
+        ASSERT_TRUE(bus.Broadcast(msg));
+        bus.Update();
+        module.GetStage().Update();
+    }
+    void Step(uint64_t day)
+    {
+        auto& stage = module.GetStage();
+        stage.Capture(static_cast<Dia::DeferredStep::StepKey>(day));
+        stage.Run(exec);
+        stage.Commit();
+        bus.Update();
+    }
+
+    WsTest::Harness harness;
+    HydrologyProbe module;
+    Dia::MessageBus::Bus bus;
+    FakeWorldSource source;
+    CountingHold hold;
+    FixedWaterInput fixed;
+    HydrologyParameters params = Draoi::HexWorld::Hydrology::MakeTestParameters(T::ShippedBiomeRegistry());
+    Dia::ParallelExecutor::SerialExecutor exec;
+    Dia::MessageBus::BusSubscriptionHandle updates;
+    unsigned updated = 0;
+    uint64_t lastWeek = 0;
+};
+
+struct FakeSink : public CoW::Hydrology::IWaterSinkProvider
+{
+    void AddSinks(uint64_t, const CoW::Hydrology::WaterSinkBuffers&) override {}
+};
+}
+
+// AC 3
+TEST(HydrologyModule, RegistersStageIdHydroInDoStartAndUnregistersInDoStop)
+{
+    Rig rig;
+    WsTest::FakeStepStage probeStage{ StringCRC("hydro"), *new WsTest::CallLog() };   // leaked log is test-local
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_FALSE(rig.harness.module.RegisterStage(StringCRC("hydro"), probeStage));   // a duplicate proves the module owns the id
+
+    rig.module.CallStop();
+    EXPECT_TRUE(rig.harness.module.RegisterStage(StringCRC("hydro"), probeStage));
+    rig.harness.module.UnregisterStage(StringCRC("hydro"));
+}
+
+// AC 3: no timer, no SimulationTick subscription: the only bus handlers are WorldGenerationComplete and Failed.
+TEST(HydrologyModule, SubscribesToTheTwoWorldEventsOnlyNeverSimulationTick)
+{
+    Rig rig;
+    const uint32_t before = rig.bus.GetHandlerCount();
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(before + 2u, rig.bus.GetHandlerCount());
+    rig.module.CallStop();
+    EXPECT_EQ(before, rig.bus.GetHandlerCount());
+}
+
+TEST(HydrologyModule, StartWithoutWorldStepHostIsLoadingNotCrash)
+{
+    HydrologyProbe module(StringCRC("HydrologyModule"));
+    CoW::HydrologyModule::TestHosts hosts;   // worldStep null
+    module.UseTestHosts(hosts);
+    EXPECT_EQ(StartResult::kLoading, module.CallStart());
+}
+
+// AC 19 smoke
+TEST(HydrologyModule, HoldsGenerationInDoStartAndReleasesOnlyAfterTheSubscriptionsExist)
+{
+    Rig rig;
+    const uint32_t before = rig.bus.GetHandlerCount();
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(1u, rig.hold.holds);
+    EXPECT_EQ(1u, rig.hold.releases);
+    EXPECT_EQ(before + 2u, rig.hold.handlersAtRelease);   // released after both subscriptions were in place
+    rig.module.CallStop();
+    EXPECT_EQ(1u, rig.hold.releases);                    // Stop does not release a second time
+}
+
+TEST(HydrologyModule, WorldGenerationCompleteOnTheBusSpinsUpTheStageAndIsReadyForwards)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_FALSE(rig.module.IsReady(5));
+    rig.Announce(5);
+    EXPECT_TRUE(rig.module.IsReady(5));
+    EXPECT_FALSE(rig.module.IsReady(6));
+    EXPECT_EQ(0u, rig.updated);   // spin-up never publishes HydrologyUpdated
+}
+
+TEST(HydrologyModule, WorldGenerationFailedOnTheBusMakesTheStageFailing)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    ASSERT_TRUE(rig.module.IsReady(5));
+    CoW::WorldGenerationFailed failed;
+    ASSERT_TRUE(rig.bus.Broadcast(failed));
+    rig.bus.Update();
+    EXPECT_FALSE(rig.module.IsReady(5));
+    EXPECT_EQ(HealthStatus::kFailing, rig.module.GetStage().GetHealth().status);
+}
+
+TEST(HydrologyModule, AnAppliedStepPublishesHydrologyUpdatedWithTheCommittedWeek)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    ASSERT_TRUE(rig.module.IsReady(5));
+    rig.Step(CoW::kDaysPerWeek * 3);
+    EXPECT_EQ(1u, rig.updated);
+    EXPECT_EQ(3u, rig.lastWeek);
+}
+
+TEST(HydrologyModule, DoUpdatePollsTheStageSoANoWaterInputFaultAppearsAndRecovers)
+{
+    Rig rig;
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.module.CallUpdate();
+    EXPECT_EQ(HealthStatus::kFailing, rig.module.GetStage().GetHealth().status);   // no view, no driver
+    rig.module.SetFixedInput(rig.fixed);
+    rig.module.CallUpdate();
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+}
+
+TEST(HydrologyModule, ASidecarThatCannotBeReadFailsTheStageLoudlyAtStart)
+{
+    struct BadSource : public CoW::Hydrology::IHydrologySidecarSource
+    {
+        bool Read(std::string&, std::string& error) override { error = "cannot read (test)"; return false; }
+    } bad;
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    rig.module.SetSidecarSource(&bad);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(HealthStatus::kFailing, rig.module.GetStage().GetHealth().status);
+    EXPECT_EQ(static_cast<uint32_t>(CoW::Hydrology::CauseCode::kParamLoadFailed), rig.module.GetStage().GetCauseCode());
+    rig.Announce(5);
+    EXPECT_FALSE(rig.module.IsReady(5));
+}
+
+TEST(HydrologyModule, SinkProvidersForwardToTheStageAndDoNotSurviveStop)
+{
+    Rig rig;
+    FakeSink sink;
+    ASSERT_TRUE(rig.module.RegisterSinkProvider(StringCRC("farm"), &sink));
+    EXPECT_FALSE(rig.module.RegisterSinkProvider(StringCRC("farm"), &sink));
+    EXPECT_EQ(1u, rig.module.GetStage().Sinks().ProviderCount());
+    ASSERT_TRUE(rig.module.UnregisterSinkProvider(StringCRC("farm")));
+    ASSERT_TRUE(rig.module.RegisterSinkProvider(StringCRC("farm"), &sink));
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.module.CallStop();
+    EXPECT_EQ(0u, rig.module.GetStage().Sinks().ProviderCount());
+}
+
+// ---- AC 4 wiring half: with and without a WeatherModule ------------------------------------------------------------
+
+namespace
+{
+struct WeatherRig
+{
+    WeatherRig() : weather(StringCRC("WeatherModule"))
+    {
+        CoW::WeatherModule::TestHosts hosts;
+        hosts.worldStep = &rig.harness.module;
+        hosts.worldSource = &source;
+        hosts.generationHold = &hold;
+        weather.UseTestHosts(hosts);
+        weather.GetStage().SetRegistry(&Draoi::HexWorld::Weather::Testing::TestRegistry());
+        weather.GetStage().SetParameters(Draoi::HexWorld::Weather::Testing::MakeTestParams());
+        weather.GetStage().SetSpinupWeeks(4);
+        weather.GetStage().SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kSynchronous);
+    }
+    Rig rig;
+    WeatherProbe weather;
+    OneWeatherWorld source;
+    WeatherHold hold;
+};
+}
+
+TEST(HydrologyModule, WithAWeatherModuleTheProviderAndTheWeatherViewAreWiredAndClearedOnStop)
+{
+    WeatherRig w;
+    CoW::HydrologyModule::TestHosts hosts;
+    hosts.worldStep = &w.rig.harness.module;
+    hosts.bus = &w.rig.bus;
+    hosts.worldSource = &w.rig.source;
+    hosts.generationHold = &w.rig.hold;
+    hosts.weather = &w.weather;
+    w.rig.module.UseTestHosts(hosts);
+    ASSERT_EQ(StartResult::kReady, w.weather.CallStart());
+    ASSERT_EQ(StartResult::kReady, w.rig.module.CallStart());
+
+    EXPECT_NE(nullptr, w.weather.GetStage().GetHydrologyProvider());
+    ASSERT_NE(nullptr, w.rig.module.GetWeatherView());
+    w.rig.module.CallUpdate();
+    EXPECT_EQ(HealthStatus::kOK, w.rig.module.GetStage().GetHealth().status);   // a view is a water input; not Degraded
+
+    // The view reads the weather stage's working copy once a sim exists.
+    CoW::Hydrology::WeatherWorkingPointers ptrs;
+    EXPECT_FALSE(w.rig.module.GetWeatherView()->GetWorkingOutput(ptrs));   // no world announced yet
+    CoW::WorldGenerationComplete msg;
+    msg.worldRevision = 5;
+    ASSERT_TRUE(w.rig.bus.Broadcast(msg));
+    w.rig.bus.Update();
+    w.weather.GetStage().OnWorldComplete(5);
+    w.weather.GetStage().Update();
+    ASSERT_TRUE(w.weather.GetStage().IsReadyForRevision(5));
+    ASSERT_TRUE(w.rig.module.GetWeatherView()->GetWorkingOutput(ptrs));
+    EXPECT_EQ(30u, ptrs.cellCount);
+    EXPECT_NE(nullptr, ptrs.waterToGround);
+    EXPECT_NE(nullptr, ptrs.temperature);
+    EXPECT_NE(nullptr, ptrs.snowPack);
+    EXPECT_NE(nullptr, ptrs.glacierInput);
+
+    w.rig.module.CallStop();
+    EXPECT_EQ(nullptr, w.weather.GetStage().GetHydrologyProvider());
+    EXPECT_EQ(nullptr, w.rig.module.GetWeatherView());
+    w.weather.CallStop();
+}
+
+TEST(HydrologyModule, WithoutAWeatherModuleNeitherTheProviderNorTheViewIsSetAndTheModuleIsNotDegraded)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(nullptr, rig.module.GetWeatherView());
+    EXPECT_FALSE(rig.module.WeatherCoupled());
+    rig.module.CallUpdate();
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+}
+
+// ---- AC 56: enter, exit, enter ------------------------------------------------------------------------------------
+
+TEST(HydrologyModule, EnterExitEnterLeavesNothingFromTheFirstVisit)
+{
+    Rig rig;
+    FakeSink sink;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_TRUE(rig.module.RegisterSinkProvider(StringCRC("farm"), &sink));
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    ASSERT_TRUE(rig.module.IsReady(5));
+    ASSERT_TRUE(rig.module.GetStage().QueueBiomeChange(3, T::B("Biome.Grassland")));
+    ASSERT_EQ(1u, rig.module.GetStage().QueueCount());
+
+    rig.module.CallStop();
+    // Stage registration is gone.
+    WsTest::FakeStepStage probeStage{ StringCRC("hydro"), *new WsTest::CallLog() };
+    EXPECT_TRUE(rig.harness.module.RegisterStage(StringCRC("hydro"), probeStage));
+    rig.harness.module.UnregisterStage(StringCRC("hydro"));
+
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(0u, rig.module.GetStage().QueueCount());                      // no queued mutation
+    EXPECT_FALSE(rig.module.IsReady(5));                                    // no sim, no spin-up result
+    EXPECT_EQ(nullptr, rig.module.GetStage().CommittedSim());
+    EXPECT_FALSE(rig.module.GetStage().HasPending());                       // no pending sim
+    EXPECT_FALSE(rig.module.GetStage().HasActive());
+    EXPECT_EQ(0u, rig.module.GetStage().Sinks().ProviderCount());           // no sink provider
+    EXPECT_EQ(nullptr, rig.module.GetWeatherView());                        // no view
+    rig.module.CallUpdate();
+    EXPECT_EQ(HealthStatus::kFailing, rig.module.GetStage().GetHealth().status);   // the driver did not survive either
+    rig.Announce(5);
+    EXPECT_FALSE(rig.module.IsReady(5));                                    // failing: no water input
+}
+
+// ---- AC 57 smoke: DoStop during a running own job ----------------------------------------------------------------
+
+TEST(HydrologyModule, DoStopDuringARunningSpinUpJobCancelsAndJoinsWithoutACrash)
+{
+    Rig rig;
+    rig.module.GetStage().SetLaunchMode(CoW::Hydrology::HydrologyStage::LaunchMode::kThread);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    CoW::WorldGenerationComplete msg;
+    msg.worldRevision = 5;
+    ASSERT_TRUE(rig.bus.Broadcast(msg));
+    rig.bus.Update();                // launches the own worker job; no Update, so its result is never consumed
+    rig.module.CallStop();           // cancels and joins
+    EXPECT_FALSE(rig.module.IsReady(5));
+    EXPECT_FALSE(rig.module.GetStage().SpinUpRunning());
+}
