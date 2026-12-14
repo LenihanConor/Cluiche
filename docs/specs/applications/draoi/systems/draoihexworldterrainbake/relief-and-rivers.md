@@ -1,7 +1,7 @@
-# Feature Spec: DraoiHexWorldRelief Relief and Rivers
+# Feature Spec: DraoiHexWorldTerrainBake Relief and Rivers
 
 ## Parent System
-@docs/specs/applications/draoi/systems/draoihexworldrelief/draoihexworldrelief.md
+@docs/specs/applications/draoi/systems/draoihexworldterrainbake/draoihexworldterrainbake.md
 
 **Gameplay Domains:** rendering
 **Depends on:** DiaCellFieldBake Feature 1 (@docs/specs/applications/dia/systems/diacellfieldbake/fields-and-classes.md: scalar bake, `WarpedPoint`) and Feature 3 (@docs/specs/applications/dia/systems/diacellfieldbake/parallel-tiled-incremental.md: `ITilePostPass`)
@@ -95,7 +95,7 @@ struct RiverParams  { float halfWidthBase = 0.05f, halfWidthGain = 0.03f, halfWi
                       float maxDistance = 0.6f; };                                                  // MAXD, in cell units
 // Every field above has a DiaValueSchema range and default and is a live-tweakable attribute (goal 7).
 
-namespace Draoi::HexWorldRelief {
+namespace Draoi::HexWorldTerrainBake {
     void BuildReliefWeights(const ReliefInputs&, uint32_t cellCount, float* outWeightPerCell); // pre-pass: one Dia bake scalar layer
     class ReliefPostPass : public Dia::CellFieldBake::ITilePostPass {               // relief + rivers per tile
     public:

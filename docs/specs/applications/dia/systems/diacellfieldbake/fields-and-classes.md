@@ -8,7 +8,7 @@
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/world.js` (`World.buildFields`, `pointToCell`, `warp`, `cellAtWarped`)
 
 ## Status
-`Done` (2026-11-20, user). Plan: [fields-and-classes.plan.md](fields-and-classes.plan.md). Interview answers: inputs through DiaCellLayers views, hex flat-top odd-q with a generic seam, two generic class partitions, uint16 owner. **Amended 2026-11-23 (layer split, user; re-confirmed 2026-11-23):** `WarpedPoint` added to the public interface (AC 16) for DraoiHexWorldRelief; relief and rivers now point to Draoi. **Amended before approval (user, 2026-11-20):** tiled bake (`BakeRegion`) and packed output (half-float scalars, 8-bit fractions), so memory at Large stays near 60 MB and a renderer can bake only the visible tiles.
+`Done` (2026-11-20, user). Plan: [fields-and-classes.plan.md](fields-and-classes.plan.md). Interview answers: inputs through DiaCellLayers views, hex flat-top odd-q with a generic seam, two generic class partitions, uint16 owner. **Amended 2026-11-23 (layer split, user; re-confirmed 2026-11-23):** `WarpedPoint` added to the public interface (AC 16) for DraoiHexWorldTerrainBake; relief and rivers now point to Draoi. **Amended before approval (user, 2026-11-20):** tiled bake (`BakeRegion`) and packed output (half-float scalars, 8-bit fractions), so memory at Large stays near 60 MB and a renderer can bake only the visible tiles.
 
 ## Summary
 
@@ -23,7 +23,7 @@ For every texel it produces:
 
 The output is **compact** plain arrays (no GPU, no STL in the API: half-float scalars, 8-bit fractions and classes, about 17 bytes per texel with four scalars) with a `Hash()` for goldens. It can be baked **whole or one tile at a time**, because every texel depends only on its own position. It adds two queries, `OwnerAt` and `SampleAt`, so CPU code (prop placement, particle spawning) agrees with what is drawn.
 
-Relief, lake surface heights and the river distance field are DraoiHexWorldRelief (moved from Feature 2 on 2026-11-23); they use this feature's scalar layers and `WarpedPoint`. Parallel and incremental bake are Feature 3. Feature 1 delivers the per-region entry point that Feature 3 parallelises and streams.
+Relief, lake surface heights and the river distance field are DraoiHexWorldTerrainBake (moved from Feature 2 on 2026-11-23); they use this feature's scalar layers and `WarpedPoint`. Parallel and incremental bake are Feature 3. Feature 1 delivers the per-region entry point that Feature 3 parallelises and streams.
 
 ## Problem
 
@@ -42,7 +42,7 @@ Relief, lake surface heights and the river distance field are DraoiHexWorldRelie
 
 ## Non-Goals
 
-1. **Relief, lake surface height, ocean depth and rivers.** DraoiHexWorldRelief (Draoi).
+1. **Relief, lake surface height, ocean depth and rivers.** DraoiHexWorldTerrainBake (Draoi).
 2. **Parallel execution, tile scheduling/caching and incremental rebake.** Feature 3, which wraps this feature's `BakeRegion`.
 3. **GPU upload, textures, shaders.**
 4. **Topologies other than hex flat-top odd-q** in v1. The seam (`ITexelOwner`) lets another topology be added without an API change.
@@ -128,7 +128,7 @@ namespace Dia::CellFieldBake {
     class HexFlatTopOddQOwner : public ITexelOwner { /* closed-form cube rounding */ };
 
     // The warped sample point the bake uses for texel-space point (x, y), cell units. Exposed so extensions
-    // (DraoiHexWorldRelief through ITilePostPass, Feature 3) sample at exactly the point the class decision used.
+    // (DraoiHexWorldTerrainBake through ITilePostPass, Feature 3) sample at exactly the point the class decision used.
     void WarpedPoint(const BakeParams&, float x, float y, float& wx, float& wy);
 
     // A rectangle of texels in the global texel grid. A full bake is {0, 0, TW, TH}.

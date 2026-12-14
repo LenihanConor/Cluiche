@@ -41,7 +41,7 @@
 ## Non-Goals
 
 - Modules, streams, snapshots, commands, presets, capture commands, camera, input, selection, markers (CoW Strategic Map Feature 4).
-- Running the bake. The caller runs DiaCellFieldBake and DraoiHexWorldRelief on a worker and calls `SetWorld` or `ApplyRebake` after `Commit`.
+- Running the bake. The caller runs DiaCellFieldBake and DraoiHexWorldTerrainBake on a worker and calls `SetWorld` or `ApplyRebake` after `Commit`.
 
 ## Design
 
@@ -54,7 +54,7 @@ namespace Draoi::HexWorldRender3D {
 
     class HexWorldRenderer3D {
     public:
-        bool SetWorld(const Dia::CellFieldBake::BakedWorld&, const HexWorldRelief::ReliefFields&,
+        bool SetWorld(const Dia::CellFieldBake::BakedWorld&, const HexWorldTerrainBake::ReliefFields&,
                       const HexWorldVisuals&, const MapRenderers&);
         void ApplyRebake(Dia::CellFieldBake::TexelRect changed, const uint16_t* cells, uint32_t count);
         void UpdateChannel(Channel, const float* valuesPerCell, uint32_t version);

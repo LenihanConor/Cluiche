@@ -32,7 +32,7 @@ responsibilities:
 
 non_responsibilities:
   - GPU upload, textures, or shader code (owned by DiaBgfx/DiaBgfx3D)
-  - Terrain vocabulary such as relief, lakes, sea, rivers (owned by Draoi's DraoiHexWorldRelief)
+  - Terrain vocabulary such as relief, lakes, sea, rivers (owned by Draoi's DraoiHexWorldTerrainBake)
   - Per-tick channels or simulation updates
   - Runtime simulation logic
 

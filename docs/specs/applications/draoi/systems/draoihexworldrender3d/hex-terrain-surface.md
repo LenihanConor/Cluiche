@@ -4,7 +4,7 @@
 @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md
 
 **Gameplay Domains:** rendering
-**Depends on:** DiaCellFieldBake Features 1 and 3 (fields, whole-world bake, `Commit` rectangle); DraoiHexWorldRelief (relief, river field); DiaBgfx3D Feature A (dynamic textures with sub-rectangle `Update`) and Feature E (heightfield mesh, skirt, `HeightAt`)
+**Depends on:** DiaCellFieldBake Features 1 and 3 (fields, whole-world bake, `Commit` rectangle); DraoiHexWorldTerrainBake (relief, river field); DiaBgfx3D Feature A (dynamic textures with sub-rectangle `Update`) and Feature E (heightfield mesh, skirt, `HeightAt`)
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (`buildWorldGPU`, `commonUniforms`)
 
@@ -25,7 +25,7 @@ It owns the *textures and their updates*. DiaBgfx3D E owns the *geometry*; Featu
 
 ## Goals
 
-1. **Texture upload.** The baked world (DiaCellFieldBake plus DraoiHexWorldRelief) is uploaded to whole-world GPU textures once, and refreshed by rectangle when the bake commits an incremental rebake. A bake at a different resolution (the in-game editor's low-res preview) recreates the textures.
+1. **Texture upload.** The baked world (DiaCellFieldBake plus DraoiHexWorldTerrainBake) is uploaded to whole-world GPU textures once, and refreshed by rectangle when the bake commits an incremental rebake. A bake at a different resolution (the in-game editor's low-res preview) recreates the textures.
 2. **Standard channels** (Condition, Weather, Snow, Water, Events) as per-cell textures with a fixed layout, created once and updated by `UpdateChannel`.
 3. **Custom slots**: one RGBA16F per-cell texture holding the 4 custom overlay values, updated by `UpdateCustomSlots`.
 4. **Per-cell class data** (primary, secondary, stratum, health) by `SetCellData`.
@@ -46,10 +46,10 @@ It owns the *textures and their updates*. DiaBgfx3D E owns the *geometry*; Featu
 
 | Texture | Source | Format | Update |
 |---|---|---|---|
-| Field (first 4 baked scalars: elevation with relief, land, lake, a fourth static scalar) | baked world + DraoiHexWorldRelief | RGBA16F (the bake's half floats upload as they are) | whole, then rectangle on `Commit` |
+| Field (first 4 baked scalars: elevation with relief, land, lake, a fourth static scalar) | baked world + DraoiHexWorldTerrainBake | RGBA16F (the bake's half floats upload as they are) | whole, then rectangle on `Commit` |
 | Class (primary, secondary, margin) | baked world | RGBA8 | same |
 | Coast fractions (primary fractions, `kMaxPrimary` = 4) | baked world | RGBA8 | same. Needed for coast ink at fraction 0.5 |
-| River (dist, width, dir) | DraoiHexWorldRelief post-pass | RGBA8 | same, absent when the world has no rivers |
+| River (dist, width, dir) | DraoiHexWorldTerrainBake post-pass | RGBA8 | same, absent when the world has no rivers |
 | Standard channels: Condition (health, vegetation, succession fade, target class), Weather (cloud, precipitation, snow fraction, gust), Snow (pack, temperature), Water (lake level, flow state, flood, ice), Events (burn, scar) | game | RGBA16F each, one texel per cell, linear | `UpdateChannel` |
 | Custom slots 0–3 | game | RGBA16F, one texel per cell, linear | `UpdateCustomSlots` |
 | Per-cell class data (primary, secondary, stratum, health) | game | RGBA8, one texel per cell, nearest | `SetCellData` |
@@ -68,8 +68,8 @@ namespace Draoi::HexWorldRender3D {
     enum class Channel : uint8_t { Condition, Weather, Snow, Water, Events };
     class HexTerrainSurface {
     public:
-        bool Create(const Dia::CellFieldBake::BakedFields& world, const HexWorldRelief::ReliefFields&); // whole-world textures
-        bool UpdateRect(const Dia::CellFieldBake::BakedFields& world, const HexWorldRelief::ReliefFields&,
+        bool Create(const Dia::CellFieldBake::BakedFields& world, const HexWorldTerrainBake::ReliefFields&); // whole-world textures
+        bool UpdateRect(const Dia::CellFieldBake::BakedFields& world, const HexWorldTerrainBake::ReliefFields&,
                         Dia::CellFieldBake::TexelRect changed);                                         // after Commit
         void UpdateChannel(Channel, const float* rgbaPerCell);
         void UpdateCustomSlots(const float* rgbaPerCell);
@@ -99,7 +99,7 @@ namespace Draoi::HexWorldRender3D {
 | ID | Decision | How this feature complies |
 |---|---|---|
 | TMAP-002 | 3D heightfield, not tiles | This feature |
-| TMAP-004 | Mountains are terrain relief | Relief is in the field (DraoiHexWorldRelief), so the mesh only displaces |
+| TMAP-004 | Mountains are terrain relief | Relief is in the field (DraoiHexWorldTerrainBake), so the mesh only displaces |
 | TMAP-010 | Hybrid channels | Five standard channel textures plus one custom slot texture, fixed layout |
 | CFB-001..005 | DiaCellFieldBake | Uploads the baked world and committed rectangles only; no class lookups in the renderer; per-tick data is a channel (CFB-005) |
 | PD-004 | No STL in public APIs | Fixed tables, `DynamicArrayC` for the chunk list |

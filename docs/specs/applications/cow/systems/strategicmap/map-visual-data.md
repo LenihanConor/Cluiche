@@ -7,7 +7,7 @@
 
 **Gameplay Domains:** rendering
 **Depends on:** World Generation Biome Registry (@docs/specs/applications/cow/systems/worldgeneration/biome-registry.md; the ids and tags), DiaValueSchema (sidecars, `valuesFrom`, `keyEnum`, `data.incomplete-map`), DiaAttribute Parameter Files
-**Consumed by:** DraoiHexWorldRender3D (`HexWorldVisuals`, `HexWorldStyle`), DraoiHexWorldRelief (relief weights), Strategic Map Features 2–5
+**Consumed by:** DraoiHexWorldRender3D (`HexWorldVisuals`, `HexWorldStyle`), DraoiHexWorldTerrainBake (relief weights), Strategic Map Features 2–5
 **Design source:** GDD `03_VisualBible/ColourPaletteAndLighting.md` (Parts 1, 2, 3, 7), `AestheticStyleCore.md` Parts 4–5, `ShapeLanguageAndAnimation.md` Part 9
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (`BASE_PAL`, `seasonalPalette`, state defaults), `js/shaders.js` (`gradeOne`, zone weights, hatch coverage)
@@ -23,7 +23,7 @@ The renderer is now DraoiHexWorldRender3D (Draoi), built on DiaToonShading (Dia)
 - **AC 14, rendered ink weight.** Coast and border ink widths by stratum are in the ratio 1 : 1.2 : 1.5 (±10%).
 - **AC 15, rendered season grade.** For a known grey input, Bloom, Dry and Freeze produce the GDD tints (Screen and Multiply as specified, strengths 8%, 6%, 12%); Hunt leaves it unchanged; half-way between two seasons equals the average of the two.
 - **AC 16, rendered condition bands.** Saturation at health 0.15 / 0.5 / 0.9 falls inside the GDD bands (Collapsed −40–60%, Stressed −15–25%, Thriving up to +15%); a barren cell shows the bare blend.
-- **AC 17, relief weights.** The relief weights (`Mountain` 1.0, `Peak` 1.45, `Volcano` 1.3, `Hills` 0.22, `Highland` 0.18, `Cliff` 0.15, from the prototype) live in `map_visuals.json` and reach DraoiHexWorldRelief unchanged.
+- **AC 17, relief weights.** The relief weights (`Mountain` 1.0, `Peak` 1.45, `Volcano` 1.3, `Hills` 0.22, `Highland` 0.18, `Cliff` 0.15, from the prototype) live in `map_visuals.json` and reach DraoiHexWorldTerrainBake unchanged.
 - **Custom slots.** `map_style.json` gains the 4 custom slot bindings (`custom.slot[k] = { technique, colour, threshold, falloff, enabled }`). Which CoW states use them (for example magic snow) is decided with the GDD session; until then all slots are disabled.
 - **Added 2026-11-24 (spec review against the Draoi approvals).** (a) `BiomeVisual` gains a `wet` flag (wetland, rainforest and the like), which Draoi's prop rule `needsWet` reads. (b) `map_style.json` gains a `props` group holding the numbers Draoi defaults to neutral: the condition-to-density curve (the prototype's three segments), `deadBelow` 0.22, `deadChance` 0.6, `scatterRadius`, `densityScale` (the prototype's values; Draoi's own defaults are flat and off). (c) **Season palettes are blended here, on the CPU:** `ToHexWorldVisuals(out, seasonWeights)` produces one blended palette table (about 13 classes × 3 colours), re-pushed when the weights change, and the same blend fills the sprite palette table (DiaBgfx3D `SetPaletteTable`); Draoi does not blend palettes. AC 4 stands. (d) Every `map_style.json` number is a live-tweakable attribute with a sidecar (TOON-006, TMAP-013), including the new `bake.*` and `relief.*` groups (Feature 4).
 

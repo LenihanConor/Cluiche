@@ -8,7 +8,7 @@
 **Uses:** `IParallelExecutor` from the new `DiaParallelExecutor` module (namespace `Dia::ParallelExecutor::`; extracted from DiaDeferredStep, see the backlog row "DiaParallelExecutor")
 
 ## Status
-`Done` (2026-11-24, user, after spec review: tests on synthetic grids not CoW presets, `RebakeAll` added, AC 6 arithmetic corrected). Drafted 2026-11-20. **Rewritten 2026-11-22 (review):** whole-world bake at load (the visible-tile LRU cache is cut), progress callback for a load overlay, double-buffered incremental rebake, executor moved to DiaParallelExecutor. Awaiting user review. **Amended 2026-11-23 (layer split, user):** Feature 2 (relief and rivers) moved to Draoi (DraoiHexWorldRelief). This feature gains a generic tile post-pass hook (`ITilePostPass`) so Draoi relief and rivers still run in the parallel and incremental bake; river terms in the resolution policy and the dilation rule become the hook's `ExtraBytesPerTexel()` and `InfluenceRadius()`.
+`Done` (2026-11-24, user, after spec review: tests on synthetic grids not CoW presets, `RebakeAll` added, AC 6 arithmetic corrected). Drafted 2026-11-20. **Rewritten 2026-11-22 (review):** whole-world bake at load (the visible-tile LRU cache is cut), progress callback for a load overlay, double-buffered incremental rebake, executor moved to DiaParallelExecutor. Awaiting user review. **Amended 2026-11-23 (layer split, user):** Feature 2 (relief and rivers) moved to Draoi (DraoiHexWorldTerrainBake). This feature gains a generic tile post-pass hook (`ITilePostPass`) so Draoi relief and rivers still run in the parallel and incremental bake; river terms in the resolution policy and the dilation rule become the hook's `ExtraBytesPerTexel()` and `InfluenceRadius()`.
 
 ## Summary
 
@@ -17,7 +17,7 @@ Feature 1 bakes any texel rectangle correctly. Feature 3 decides **how a real ga
 1. **Parallel bake of the whole world at load.** Split into tiles, run them on `IParallelExecutor`, write into one world-sized `BakedFields`. A serial executor is the oracle. A progress callback drives the load overlay ("Baking 40 of 90 tiles").
 2. **Resolution policy.** A default texels-per-unit per map size, derived from a memory budget, so Large fits.
 3. **Incremental rebake, double-buffered.** When a few cells change class (DraoiHexWorldEcologySuccession succession) or an edit lands, rebake only the tiles they touch into a pending set, then swap them in at a frame boundary. The old data keeps drawing until the swap.
-4. **Tile post-pass hook.** A consumer registers post-passes that run on each tile after the bake, inside the same parallel and incremental paths (DraoiHexWorldRelief uses it for relief and rivers).
+4. **Tile post-pass hook.** A consumer registers post-passes that run on each tile after the bake, inside the same parallel and incremental paths (DraoiHexWorldTerrainBake uses it for relief and rivers).
 5. **Measured.** Timing and memory metrics, and goldens on World Generation Small, Standard and Large.
 
 ## Problem
@@ -43,7 +43,7 @@ Feature 1 bakes any texel rectangle correctly. Feature 3 decides **how a real ga
 - **A visible-tile cache with LRU eviction** (cut 2026-11-22). The whole world is baked at load; at Large it is about 58 MB. A cache is only needed for a world much larger than Large, and is a new feature if one ever exists.
 - **GPU upload and texture streaming.** The consumer (DraoiHexWorldRender3D) takes the world and the changed rectangle, and decides how to upload.
 - **Choosing when to bake or showing the overlay.** The consumer (the game's map module, CoW Strategic Map Feature 4) owns the bake state and the overlay.
-- **What a post-pass computes.** Relief and rivers are DraoiHexWorldRelief. This feature only provides the progress callback.
+- **What a post-pass computes.** Relief and rivers are DraoiHexWorldTerrainBake. This feature only provides the progress callback.
 - **A GPU bake.** The CPU bake stays the exact reference (see parent system).
 
 ## Design
@@ -96,7 +96,7 @@ struct ResolutionPolicy {
 float ChooseTexelsPerUnit(float extentX, float extentY, uint32_t scalarCount, uint32_t extraBytesPerTexel, const ResolutionPolicy&);
 ```
 
-`T = clamp(sqrt(budgetBytes / (bytesPerTexel × extentX × extentY)), tMin, tMax)`, where `bytesPerTexel = 2·scalarCount + 4 + 3 + 2 + extraBytesPerTexel` (the sum over registered post-passes; DraoiHexWorldRelief's river field adds 4). At Large (about 3.4 M texels at T = 14), 4 scalars plus a 4-byte post-pass is 21 B per texel, about 71 MB, which fits the default 80 MiB budget. Small, Standard and Large therefore get 14 at the default budget. A consumer with a tighter budget passes it in.
+`T = clamp(sqrt(budgetBytes / (bytesPerTexel × extentX × extentY)), tMin, tMax)`, where `bytesPerTexel = 2·scalarCount + 4 + 3 + 2 + extraBytesPerTexel` (the sum over registered post-passes; DraoiHexWorldTerrainBake's river field adds 4). At Large (about 3.4 M texels at T = 14), 4 scalars plus a 4-byte post-pass is 21 B per texel, about 71 MB, which fits the default 80 MiB budget. Small, Standard and Large therefore get 14 at the default budget. A consumer with a tighter budget passes it in.
 
 ### Incremental rebake (double-buffered)
 
@@ -134,7 +134,7 @@ Influence of one cell on a texel is limited to: the texel's neighbourhood is the
 3. **Sink order independence.** Delivering tiles to a stitch sink in reverse order gives the same result.
 4. **Progress.** `ProgressFn` is called exactly `tilesTotal` times, `tilesDone` never decreases, the last call has `tilesDone == tilesTotal`, and a null callback is accepted.
 5. **Whole bake match.** `BakedWorld::Fields()` is byte-identical to a single `Bake` of the same inputs.
-6. **Resolution policy.** `ChooseTexelsPerUnit` is clamped to [tMin, tMax], decreases as the grid grows, increases with the budget, and the resulting whole-world `ByteSize()` is within the budget unless clamped at `tMin`. At the default budget, Small, Standard and Large with 5 scalars (4 fields plus DraoiHexWorldRelief's weight layer) and 4 extra bytes per texel all get `tMax` (23 bytes per texel, about 74.6 MiB at Large).
+6. **Resolution policy.** `ChooseTexelsPerUnit` is clamped to [tMin, tMax], decreases as the grid grows, increases with the budget, and the resulting whole-world `ByteSize()` is within the budget unless clamped at `tMin`. At the default budget, Small, Standard and Large with 5 scalars (4 fields plus DraoiHexWorldTerrainBake's weight layer) and 4 extra bytes per texel all get `tMax` (23 bytes per texel, about 74.6 MiB at Large).
 7. **Affected rect.** For a single changed cell, `AffectedRect` contains every texel whose baked output differs between the old and new inputs, checked by baking both worlds at several seeds and warp amplitudes (including 0 and 1.5) on hand grids.
 8. **Incremental equals full.** After changing K random cells (class and scalar), `RebakeBegin` + `Commit` leaves `Fields()` byte-identical to a fresh `Bake` on the new inputs, for K = 1, 5 and 50.
 9. **Incremental does less.** Changing one cell rebakes at most the tiles overlapping its `AffectedRect`, asserted by a counter, and far fewer than all tiles on Large.

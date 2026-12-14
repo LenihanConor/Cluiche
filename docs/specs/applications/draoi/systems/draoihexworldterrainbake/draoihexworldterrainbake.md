@@ -1,4 +1,4 @@
-# System Spec: DraoiHexWorldRelief
+# System Spec: DraoiHexWorldTerrainBake
 
 ## Parent Application
 @docs/specs/applications/draoi/draoi.md
@@ -11,7 +11,7 @@
 
 ## Purpose
 
-DraoiHexWorldRelief adds hex-terrain shape to the generic DiaCellFieldBake output:
+DraoiHexWorldTerrainBake adds hex-terrain shape to the generic DiaCellFieldBake output:
 - **Relief:** extra height on mountain-like terrain classes, shaped by ridged noise, so ranges read as crags at 3D tilt (TMAP-004);
 - **Elevation composition:** flat lakes at their surface height, sea falling away below zero;
 - **River field:** wiggled segments from the hex river network, rasterised to a per-texel signed distance, width and flow direction.
@@ -19,7 +19,7 @@ DraoiHexWorldRelief adds hex-terrain shape to the generic DiaCellFieldBake outpu
 It runs on the CPU with no GPU code, so the drawn map and CPU queries agree. It is a plain library (PD-012). Relief weights per class are game data (TMAP-012).
 
 **Dependency chain:**
-`DraoiHexWorldRelief → DraoiHexWorld (hex grid, neighbour table), DiaCellFieldBake (scalar layers, WarpedPoint, ITilePostPass), DiaObservation, DiaCore`
+`DraoiHexWorldTerrainBake → DraoiHexWorld (hex grid, neighbour table), DiaCellFieldBake (scalar layers, WarpedPoint, ITilePostPass), DiaObservation, DiaCore`
 
 ## Responsibilities
 
@@ -47,15 +47,16 @@ It runs on the CPU with no GPU code, so the drawn map and CPU queries agree. It 
 | HWR-001 | Relief and rivers are a Draoi package over the Dia bake, not part of it (user 2026-11-23) | Accepted | Yes |
 | HWR-002 | Relief and rivers run only through DiaCellFieldBake's generic hooks (a scalar layer, `WarpedPoint`, `ITilePostPass`); no Draoi code inside the Dia loop | Accepted | Yes |
 | HWR-003 | Every number that shapes relief, rivers or sea is a live-tweakable parameter with a range and a neutral default; a change is a whole-world `RebakeAll`; river pack ranges travel with the data (`RiverDecode`), never hard-coded in a shader (user 2026-11-24) | Accepted | Yes |
+| HWR-004 | Renamed DraoiHexWorldRelief → DraoiHexWorldTerrainBake (user 2026-12-14): the package makes relief, elevation and the river field, and only exists as a post-pass on DiaCellFieldBake, so the name says "bake" and stops reading like a sim beside DraoiHexWorldTerrain. Decision IDs keep the HWR prefix | Accepted | No |
 
 ## Inherited Binding Decisions
 
-| ID | Decision | How it constrains DraoiHexWorldRelief |
+| ID | Decision | How it constrains DraoiHexWorldTerrainBake |
 |---|---|---|
 | PD-011 to PD-014 | Draoi layer rules | Plain library, scheduler-agnostic, depends down only |
 | CFB-002, CFB-003 | Majority + margin borders; deterministic and hashable | Same warped point as the class decision; post-pass output hashed |
 | TMAP-004 | Mountains are terrain relief | This package is where relief comes from |
-| AD-003 | Namespaces | `Draoi::HexWorldRelief::` |
+| AD-003 | Namespaces | `Draoi::HexWorldTerrainBake::` |
 
 ## Open Design Questions
 

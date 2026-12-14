@@ -93,7 +93,7 @@ Other `HexWorldStyle` groups belong to the other features and sit in the same `A
 
 The groups list the fields the prototype needs; the sidecar is the authoritative list, and any further look number found while building goes in as a field (goal 5), never as a shader literal.
 
-`HexWorldVisuals` (per class, from the game): `palette[class] = { primary, secondary, accent }` **already blended for the current season by the game** (a small table, about 13 classes × 3 colours, re-pushed when the season weights change; the sprite palette table is filled from the same blend), mark id and density, a `wet` flag, relief weights (passed to DraoiHexWorldRelief). Uploaded as a small uniform array or texture. Draoi does not blend seasons per palette: the season weights drive the grade cross-fade only.
+`HexWorldVisuals` (per class, from the game): `palette[class] = { primary, secondary, accent }` **already blended for the current season by the game** (a small table, about 13 classes × 3 colours, re-pushed when the season weights change; the sprite palette table is filled from the same blend), mark id and density, a `wet` flag, relief weights (passed to DraoiHexWorldTerrainBake). Uploaded as a small uniform array or texture. Draoi does not blend seasons per palette: the season weights drive the grade cross-fade only.
 
 ### Shader structure
 

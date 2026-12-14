@@ -8,12 +8,12 @@
 - `06_ScreenFlow/CanvasRenderingSortLayers.md`, Layers 1–2.
 
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
-**Renderer (Draoi):** @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md (3D hex-world map), with @docs/specs/applications/draoi/systems/draoihexworldrelief/draoihexworldrelief.md (relief and rivers)
+**Renderer (Draoi):** @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md (3D hex-world map), with @docs/specs/applications/draoi/systems/draoihexworldterrainbake/draoihexworldterrainbake.md (relief and rivers)
 **Engine (Dia):** @docs/specs/applications/dia/systems/diacellfieldbake/diacellfieldbake.md (data), @docs/specs/applications/dia/systems/diatoonshading/diatoonshading.md (techniques), and the DiaBgfx3D render-target, sprite, particle, post and heightfield features
 
 **Amendment 2026-11-23 (layer split, user).** DiaTerrainMap3D no longer exists. Three layers now share the map:
 - **Dia** owns generic techniques: DiaToonShading, the DiaBgfx3D features, DiaCellFieldBake.
-- **Draoi** owns the hex-world vocabulary: DraoiHexWorldRender3D (a plain library, `HexWorldRenderer3D`) and DraoiHexWorldRelief.
+- **Draoi** owns the hex-world vocabulary: DraoiHexWorldRender3D (a plain library, `HexWorldRenderer3D`) and DraoiHexWorldTerrainBake.
 - **CoW (this system)** owns the look and all wiring: every number (GDD palette, season tints and names, strata ink and hatch, ecology bands, relief weights), the sim-to-channel adapter, CoW-only effects through the 4 custom slots (for example magic snow), and the module, streams, bake jobs, camera, commands, presets and capture that used to sit in DiaTerrainMap3D Feature 4 (now Feature 4 here).
 
 Where the text below says "DiaTerrainMap3D", read "DraoiHexWorldRender3D (`HexWorldRenderer3D`)". `TMAP-*` decision ids are unchanged and now live in the Draoi spec.

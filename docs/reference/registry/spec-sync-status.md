@@ -191,7 +191,7 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | Spec | Spec Status | Sync | Symbols Found | Missing |
 |------|-------------|------|---------------|---------|
 | draoi | Unknown | — | — | no Public Interfaces |
-| draoihexworldrelief | Unknown | — | — | no Public Interfaces |
+| draoihexworldterrainbake | Unknown | — | — | no Public Interfaces |
 | draoihexworldrender3d | Unknown | ❌ | — | Channel, HexWorldRenderer3D |
 
 ## example-app

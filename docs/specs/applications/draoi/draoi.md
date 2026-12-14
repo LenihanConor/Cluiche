@@ -31,7 +31,7 @@ Nothing is built yet. Extraction order follows the CoW audit of 2026-11-20.
 | DraoiHexWorldWeather | DraoiHexWorldWeather spec | Pure sim; stage adapter lives in CoW |
 | DraoiHexWorldHydrology | DraoiHexWorldHydrology spec | Pure sim; stage adapter lives in CoW |
 | DraoiHexWorldEcology | DraoiHexWorldEcology spec | Pure sim; stage adapter lives in CoW |
-| DraoiHexWorldRelief | Former DiaCellFieldBake Feature 2 (2026-11-23) | Relief by terrain class, lake/sea elevation, river distance field over the Dia bake's hooks. System spec: @docs/specs/applications/draoi/systems/draoihexworldrelief/draoihexworldrelief.md (Draft) |
+| DraoiHexWorldTerrainBake | Former DiaCellFieldBake Feature 2 (2026-11-23) | Relief by terrain class, lake/sea elevation, river distance field over the Dia bake's hooks. System spec: @docs/specs/applications/draoi/systems/draoihexworldterrainbake/draoihexworldterrainbake.md (Draft) |
 | DraoiHexWorldRender3D | Former Dia system DiaTerrainMap3D (2026-11-23) | Hex-world 3D map: textures, material composed from DiaToonShading, standard channels + 4 custom slots, props, `HexWorldRenderer3D` facade; neutral defaults; CoW owns the look and all wiring. System spec: @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md (Draft) |
 
 The step chain (`IWorldStepStage`, `WorldStepChain`, config, listener) is not a Draoi package. It was audited as pure mechanism with no world knowledge, so it moves into Dia's `DiaDeferredStep` under generic names, pending its own feature spec (Dia placement needs sign-off under the escalation rule).
@@ -58,7 +58,7 @@ Package split (agreed 2026-11-21): `DraoiHexWorld` core (grid and world types, `
 ## Layer split of the 3D map (2026-11-23, user)
 The 3D map was specced as the Dia system DiaTerrainMap3D. Under the layer rule it splits three ways:
 - **Dia, generic techniques:** DiaToonShading (new), DiaBgfx3D Feature E Heightfield Mesh (new), DiaCellFieldBake (Features 1 and 3, plus the `ITilePostPass` and `WarpedPoint` hooks).
-- **Draoi, hex-world vocabulary:** DraoiHexWorldRender3D and DraoiHexWorldRelief. These are the first Draoi system specs; they live under `docs/specs/applications/draoi/systems/`.
+- **Draoi, hex-world vocabulary:** DraoiHexWorldRender3D and DraoiHexWorldTerrainBake. These are the first Draoi system specs; they live under `docs/specs/applications/draoi/systems/`.
 - **CoW, the look and wiring:** Strategic Map (module, streams, bake jobs, camera, commands, presets, capture, every GDD number, custom-slot content such as magic snow).
 
 Channel model (hybrid, TMAP-010): standard channels mirror Draoi sim outputs; 4 custom overlay slots carry game-only states, bound to DiaToonShading techniques in the game's style file.

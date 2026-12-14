@@ -4,7 +4,7 @@
 @docs/specs/applications/cow/systems/strategicmap/strategicmap.md (Feature 4)
 
 **Gameplay Domains:** rendering, camera, debug
-**Depends on:** Strategic Map Features 1 and 2; DraoiHexWorldRender3D (@docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md, `HexWorldRenderer3D`, Map Assembly); DiaCellFieldBake and DraoiHexWorldRelief (bake jobs); DiaBgfx3D Feature A (capture readback)
+**Depends on:** Strategic Map Features 1 and 2; DraoiHexWorldRender3D (@docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md, `HexWorldRenderer3D`, Map Assembly); DiaCellFieldBake and DraoiHexWorldTerrainBake (bake jobs); DiaBgfx3D Feature A (capture readback)
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md
 **Prototype:** `docs/research/tile_renderin_art_pipeline/lookdev/js/app.js` (input handlers, `camFor`, state, UI spec), `lookdev/README.md`
 
@@ -17,7 +17,7 @@ DiaTerrainMap3D is gone. Its renderer is now the Draoi library DraoiHexWorldRend
 
 **Taken over from the old DiaTerrainMap3D Feature 4:**
 1. **Owning the map.** `StrategicMapModule` owns a `Draoi::HexWorldRender3D::HexWorldRenderer3D` and the DiaBgfx3D sprite renderer, particle system and post stack it draws with. No `ModuleRef<TerrainMap3DModule>`.
-2. **Bake jobs.** On a world snapshot, run DiaCellFieldBake `BakedWorld::Bake` with the DraoiHexWorldRelief post-pass on a worker job (never the render thread), report progress into `HexWorldRenderer3D::SetBakeState`, and call `SetWorld` when done. On a class change, `RebakeBegin` on a worker, then `Commit` and `HexWorldRenderer3D::ApplyRebake` at a frame boundary.
+2. **Bake jobs.** On a world snapshot, run DiaCellFieldBake `BakedWorld::Bake` with the DraoiHexWorldTerrainBake post-pass on a worker job (never the render thread), report progress into `HexWorldRenderer3D::SetBakeState`, and call `SetWorld` when done. On a class change, `RebakeBegin` on a worker, then `Commit` and `HexWorldRenderer3D::ApplyRebake` at a frame boundary.
 3. **Stream contract.** The world and channel snapshots published by Feature 2 (`MapSnapshotPublisher`) are consumed here; versions pass through to `HexWorldRenderer3D::UpdateChannel`. Old ODQ 1 (snapshot size and cadence: about 150 KB world, 106 KB channel at Large; FrameStream copies by value, so either size the struct for the largest world or use a pointer-free blob on a ServiceStream) is now **ODQ 4 below**.
 4. **Map camera mechanism.** Zoom-dependent `pitch(z)` and `heightScale(z)` curves (smooth, monotonic, continuous), bounds clamp (`BoundsClamp3D`), smooth damping, on `DiaCamera3D` Orbit. The curve gives a **`heightScaleFactor`** that is passed to `HexWorldRenderer3D::Draw` each frame and multiplies the style's `heightScale`. (Was `MapCamera` in DiaTerrainMap3D; one consumer, so it stays in CoW until a second game needs it.)
 5. **Capture.** `cow.map.capture {path, w, h, frames, seed}` renders `frames` frames at a fixed time and seed (the boil and post-wobble frames derive from the time and the style's `boilHz` and `wobbleHz`; particles are driven with a fixed dt sequence), then reads the scene target back through DiaBgfx3D Feature A to a PNG. Two runs with the same arguments give byte-identical PNGs; a capture with post on matches the screen.
@@ -26,7 +26,7 @@ DiaTerrainMap3D is gone. Its renderer is now the Draoi library DraoiHexWorldRend
 8. **Health.** The `IHealthReporter` also reports Failing when the world snapshot is invalid or GPU resources fail.
 
 9. **Style is the live `AttributeSet`.** `cow.map.style.set` and the other commands run on the render PU and write `HexWorldRenderer3D::GetStyle()` (TMAP-013); edits from other PUs reach them through the command registry, so the library takes no locks. `style.set` clamps from the sidecar, and the next frame reflects it.
-10. **Bake and relief tuning.** Style paths `bake.*` (DiaCellFieldBake `BakeParams`, resolution) and `relief.*` (DraoiHexWorldRelief `ReliefParams`, `RiverParams`, `reliefScale`) are live-tweakable. A change to any of them, or to the relief weights in `map_visuals.json`, schedules one coalesced `RebakeAll` on a worker (at most one pending), with a coarser `texelsPerUnit` preview while the value is changing and the full-resolution bake on release (the World Generation Map view behaviour of ODQ 7), then `Commit` and `ApplyRebake` at a frame boundary.
+10. **Bake and relief tuning.** Style paths `bake.*` (DiaCellFieldBake `BakeParams`, resolution) and `relief.*` (DraoiHexWorldTerrainBake `ReliefParams`, `RiverParams`, `reliefScale`) are live-tweakable. A change to any of them, or to the relief weights in `map_visuals.json`, schedules one coalesced `RebakeAll` on a worker (at most one pending), with a coarser `texelsPerUnit` preview while the value is changing and the full-resolution bake on release (the World Generation Map view behaviour of ODQ 7), then `Commit` and `ApplyRebake` at a frame boundary.
 
 **Additional acceptance criteria:**
 - **AC 13, bake off the render thread.** A world snapshot never blocks a render frame for the bake (frame time during a Large bake stays within budget); the bake state goes Idle → Baking → Ready; a rebake while one is pending merges.

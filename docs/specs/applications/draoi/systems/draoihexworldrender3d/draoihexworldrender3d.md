@@ -15,7 +15,7 @@
 ## Purpose
 
 DraoiHexWorldRender3D draws a hex world as an illustrated, tilted 3D map from data. A game supplies:
-- the hex world and its baked fields (DraoiHexWorld, DiaCellFieldBake, DraoiHexWorldRelief);
+- the hex world and its baked fields (DraoiHexWorld, DiaCellFieldBake, DraoiHexWorldTerrainBake);
 - per-cell channel values;
 - a visual table (per-class palettes, marks, prop rules) and a style file (every number).
 
@@ -24,7 +24,7 @@ No per-cell or per-state art is needed. A game with no artist still gets a beaut
 It is a **plain library** (Draoi PD-012): no module, no streams, no commands, no PU affinity. The game's render-side module owns a `HexWorldRenderer3D` and calls it.
 
 **Dependency chain:**
-`DraoiHexWorldRender3D → DraoiHexWorld (grid, BiomeIndex, StratumIndex), DraoiHexWorldRelief (relief, river field), DiaCellFieldBake (fields, owner, margin, OwnerAt), DiaToonShading (techniques), DiaBgfx3D (A render targets and dynamic textures, B instanced sprites, C particles, D post stack, E heightfield mesh), DiaBgfx (BgfxTextureHandle, ShaderProgram), DiaCamera3D, DiaAttribute + DiaValueSchema, DiaObservation, DiaCore`
+`DraoiHexWorldRender3D → DraoiHexWorld (grid, BiomeIndex, StratumIndex), DraoiHexWorldTerrainBake (relief, river field), DiaCellFieldBake (fields, owner, margin, OwnerAt), DiaToonShading (techniques), DiaBgfx3D (A render targets and dynamic textures, B instanced sprites, C particles, D post stack, E heightfield mesh), DiaBgfx (BgfxTextureHandle, ShaderProgram), DiaCamera3D, DiaAttribute + DiaValueSchema, DiaObservation, DiaCore`
 
 It does **not** depend on DraoiHexWorldWeather, Hydrology or Ecology. Channels arrive as plain per-cell arrays, so a game can feed them from any source.
 
@@ -77,7 +77,7 @@ A game may also add to a standard channel (CoW can add magic snow into Snow if i
 
 ```
 Game render-side module (CoW StrategicMapModule)
-  ├─ world change ─▶ DiaCellFieldBake + DraoiHexWorldRelief ─▶ HexWorldRenderer3D::SetWorld
+  ├─ world change ─▶ DiaCellFieldBake + DraoiHexWorldTerrainBake ─▶ HexWorldRenderer3D::SetWorld
   ├─ channel snapshot ─▶ HexWorldRenderer3D::UpdateChannel / UpdateCustomSlots (versioned)
   ├─ style + visual table (parameter files) ─▶ HexWorldRenderer3D::SetStyle / SetVisuals
   └─ per frame ─▶ HexWorldRenderer3D::Draw(camera, time)
@@ -94,7 +94,7 @@ namespace Draoi::HexWorldRender3D {
     enum class Channel : uint8_t { Condition, Weather, Snow, Water, Events };
     class HexWorldRenderer3D {
     public:
-        bool SetWorld(const Dia::CellFieldBake::BakedWorld&, const HexWorldRelief::ReliefFields&, const HexWorldVisuals&);
+        bool SetWorld(const Dia::CellFieldBake::BakedWorld&, const HexWorldTerrainBake::ReliefFields&, const HexWorldVisuals&);
         void UpdateChannel(Channel, const float* valuesPerCell, uint32_t version);
         void UpdateCustomSlots(const float* rgbaPerCell, uint32_t version);
         void SetStyle(const HexWorldStyle&);
@@ -114,7 +114,7 @@ namespace Draoi::HexWorldRender3D {
 | 3 | Map Props and Emitters | Deterministic class-rule scatter scaled by condition, dynamic sprite layers, per-cell density into particles, fixed-frequency sway (no prop boil) | [map-props-and-emitters.md](map-props-and-emitters.md) | Approved 2026-11-24 |
 | 4 | Map Assembly | `HexWorldRenderer3D` facade, versioned uploads, draw order, data-view switch, `ScreenToWorld`/`WorldToCell`, bake-state query, observability | [map-assembly.md](map-assembly.md) | Approved 2026-11-24 |
 
-Build order: DiaCellFieldBake 1 → DraoiHexWorldRelief → DiaBgfx3D A, E → DiaToonShading 1–4 → 1 → 2 → 4 (first visible map, hosted by CoW Strategic Map Feature 4). Then 3, once DiaBgfx3D B and C exist.
+Build order: DiaCellFieldBake 1 → DraoiHexWorldTerrainBake → DiaBgfx3D A, E → DiaToonShading 1–4 → 1 → 2 → 4 (first visible map, hosted by CoW Strategic Map Feature 4). Then 3, once DiaBgfx3D B and C exist.
 
 ## Decisions
 

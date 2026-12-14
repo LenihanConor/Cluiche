@@ -1,7 +1,7 @@
 **Spec:** @docs/specs/applications/dia/systems/diacellfieldbake/diacellfieldbake.md
 **Status:** Done
 
-System plan: tasks are the feature specs. Build order 1 → 3 (Feature 2 moved to DraoiHexWorldRelief).
+System plan: tasks are the feature specs. Build order 1 → 3 (Feature 2 moved to DraoiHexWorldTerrainBake).
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|

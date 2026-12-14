@@ -5,9 +5,9 @@
 
 **Gameplay Domains:** rendering
 **Research:** docs/research/tile_renderin_art_pipeline/summary.md (prototype bake: `lookdev/js/world.js`)
-**Consumers:** DraoiHexWorldRender3D (3D map, first consumer, @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md) and DraoiHexWorldRelief (relief and rivers through the post-pass hook, @docs/specs/applications/draoi/systems/draoihexworldrelief/draoihexworldrelief.md). Optional: the 2D cellfield renderer (DiaBgfx `CellFieldRenderer`), to get smooth borders that don't follow the hex outline.
+**Consumers:** DraoiHexWorldRender3D (3D map, first consumer, @docs/specs/applications/draoi/systems/draoihexworldrender3d/draoihexworldrender3d.md) and DraoiHexWorldTerrainBake (relief and rivers through the post-pass hook, @docs/specs/applications/draoi/systems/draoihexworldterrainbake/draoihexworldterrainbake.md). Optional: the 2D cellfield renderer (DiaBgfx `CellFieldRenderer`), to get smooth borders that don't follow the hex outline.
 
-**Layer split (2026-11-23, user):** the name stays (`Dia*` marks a project; `Bake` is the precompute step in the CellField family: DiaGraphics `CellField` module = grid, `DiaCellFieldBake` = fields, DiaBgfx `CellFieldRenderer` = 2D drawing). Feature 2 Relief and Rivers moved to Draoi as DraoiHexWorldRelief, because relief classes, lakes, sea and rivers are terrain vocabulary (CFB-006).
+**Layer split (2026-11-23, user):** the name stays (`Dia*` marks a project; `Bake` is the precompute step in the CellField family: DiaGraphics `CellField` module = grid, `DiaCellFieldBake` = fields, DiaBgfx `CellFieldRenderer` = 2D drawing). Feature 2 Relief and Rivers moved to Draoi as DraoiHexWorldTerrainBake, because relief classes, lakes, sea and rivers are terrain vocabulary (CFB-006).
 
 ## Purpose
 
@@ -18,7 +18,7 @@ It exists because a renderer that stamps one value per cell shows the grid: hex 
 - keep a margin field so borders can be inked;
 - smooth the scalar layers.
 
-Relief by terrain class and the river distance field were also part of the prototype bake. They are terrain vocabulary, so they live in DraoiHexWorldRelief and plug in through this system's tile post-pass hook.
+Relief by terrain class and the river distance field were also part of the prototype bake. They are terrain vocabulary, so they live in DraoiHexWorldTerrainBake and plug in through this system's tile post-pass hook.
 
 Splitting it from the renderer (user decision, 2026-11-20) has three benefits:
 - it can be tested in isolation, with deterministic output hashes;
@@ -35,8 +35,8 @@ The approved browser prototype is the working reference for this system: `docs/r
 | Prototype code | Feature |
 |---|---|
 | `World.buildFields` (19-cell ring, warp, majority class, margin, smooth fields) | 1 |
-| `MOUNTAIN_WEIGHT` and `ridged()` relief, lake surface height, ocean depth | moved to DraoiHexWorldRelief |
-| `World.buildRivers` (wiggled segments, distance/width/direction field) | moved to DraoiHexWorldRelief |
+| `MOUNTAIN_WEIGHT` and `ridged()` relief, lake surface height, ocean depth | moved to DraoiHexWorldTerrainBake |
+| `World.buildRivers` (wiggled segments, distance/width/direction field) | moved to DraoiHexWorldTerrainBake |
 | `cellAtWarped` (owner lookup that matches what is drawn) | 1 (`OwnerAt`) |
 
 ## Responsibilities
@@ -50,7 +50,7 @@ The approved browser prototype is the working reference for this system: `docs/r
 
 **Margin field.** `(best − second) / (best + second)` per texel. It is zero on a class border, so renderers can ink borders at a constant width.
 
-**Extension hooks.** `WarpedPoint(params, x, y)` exposes the warped sample point the bake used for a texel, and `ITilePostPass` lets a consumer run its own per-tile pass inside the parallel and incremental bake (Feature 3). DraoiHexWorldRelief uses both for relief and rivers.
+**Extension hooks.** `WarpedPoint(params, x, y)` exposes the warped sample point the bake used for a texel, and `ITilePostPass` lets a consumer run its own per-tile pass inside the parallel and incremental bake (Feature 3). DraoiHexWorldTerrainBake uses both for relief and rivers.
 
 **Queries.** `OwnerAt(x, y)` and `SampleAt(field, x, y)`, so CPU code (prop placement, particle spawning) agrees with what is drawn.
 
@@ -65,7 +65,7 @@ The approved browser prototype is the working reference for this system: `docs/r
 ## Non-Responsibilities
 
 - **GPU upload, textures and shaders.** These belong to the consumers: DraoiHexWorldRender3D, or `CellFieldRenderer`.
-- **Terrain vocabulary.** Relief, lakes, sea and rivers are DraoiHexWorldRelief (CFB-006).
+- **Terrain vocabulary.** Relief, lakes, sea and rivers are DraoiHexWorldTerrainBake (CFB-006).
 - **Per-frame channels.** Condition, weather and events are per cell and upload as-is. They need no bake.
 - **The meaning of classes.** Biome identities are caller data.
 - **Simulation.**
@@ -79,10 +79,10 @@ The features own the signatures: [fields-and-classes.md](fields-and-classes.md) 
 | # | Feature | Summary | Spec | Status |
 |---|---|---|---|---|
 | 1 | Fields and Classes | Two-ring Gaussian bake, warp, smooth scalar fields, majority primary and secondary class, owner cell, margin field, `OwnerAt`/`SampleAt`, hashes; DiaCellLayers adapter | [fields-and-classes.md](fields-and-classes.md) | Approved 2026-11-20 |
-| 2 | ~~Relief and Rivers~~ | Moved 2026-11-23 to DraoiHexWorldRelief ([relief-and-rivers.md](../../../draoi/systems/draoihexworldrelief/relief-and-rivers.md)) | — | Moved |
+| 2 | ~~Relief and Rivers~~ | Moved 2026-11-23 to DraoiHexWorldTerrainBake ([relief-and-rivers.md](../../../draoi/systems/draoihexworldterrainbake/relief-and-rivers.md)) | — | Moved |
 | 3 | Parallel, Tiled and Incremental Bake | Whole-world bake at load over `IParallelExecutor` (serial oracle) with a progress callback, per-size default resolution, double-buffered incremental rebake (`RebakeBegin`/`Commit`), `ITilePostPass` hook, metrics, goldens on World Generation Small/Standard/Large | [parallel-tiled-incremental.md](parallel-tiled-incremental.md) | Approved 2026-11-24 |
 
-Build order: 1 → 3. DraoiHexWorldRelief builds on both.
+Build order: 1 → 3. DraoiHexWorldTerrainBake builds on both.
 
 ## Decisions
 
@@ -93,7 +93,7 @@ Build order: 1 → 3. DraoiHexWorldRelief builds on both.
 | CFB-003 | The bake is deterministic and hashable at any thread count | Accepted | Yes |
 | CFB-004 | The whole world is baked at load, with a progress callback; incremental rebakes are double-buffered and committed at a frame boundary (user, 2026-11-22) | Accepted | Yes |
 | CFB-005 | Only layers static between class/terrain changes are baked; per-tick data is a renderer channel (user, 2026-11-22) | Accepted | Yes |
-| CFB-006 | No terrain vocabulary: relief, lakes, sea and rivers are DraoiHexWorldRelief; consumers extend the bake only through scalar layers, `WarpedPoint` and `ITilePostPass` (user, 2026-11-23, layer split) | Accepted | Yes |
+| CFB-006 | No terrain vocabulary: relief, lakes, sea and rivers are DraoiHexWorldTerrainBake; consumers extend the bake only through scalar layers, `WarpedPoint` and `ITilePostPass` (user, 2026-11-23, layer split) | Accepted | Yes |
 
 ## Inherited Binding Decisions
 
@@ -111,7 +111,7 @@ Build order: 1 → 3. DraoiHexWorldRelief builds on both.
   - the margin is zero on the border;
   - no texel takes the class of a cell outside its two rings;
   - a test post-pass is tile independent and rebake safe.
-- Relief, lake and river tests moved to DraoiHexWorldRelief.
+- Relief, lake and river tests moved to DraoiHexWorldTerrainBake.
 - **Determinism:** the serial and parallel bakes give identical hashes, and the same hash on every run.
 - **Goldens:** synthetic Small, Standard and Large sized hex grids × seeds 1–3 (a builder in `DiaCellFieldBake/Testing/`; Dia tests do not depend on CoW), through the existing golden store pattern. Goldens on the real World Generation presets live with the CoW consumer (Strategic Map).
 - **Performance (Debug, ballpark):** bake time at each size. The prototype JS took 1.2 s at Small.
@@ -123,4 +123,4 @@ Build order: 1 → 3. DraoiHexWorldRelief builds on both.
 
 ## Status
 
-`Done` (2026-11-20, user: split out of DiaTerrainMap3D in the 3-way split). Specced now, built with CoW build order #18. Reviewed 2026-11-22: CFB-004/005 added, public sketch replaced by feature pointers, executor moved to DiaParallelExecutor; Features 2 and 3 revised and awaiting approval. **Amended 2026-11-23 (layer split, user):** Feature 2 moved to Draoi (DraoiHexWorldRelief); CFB-006 added; Feature 3 gains `ITilePostPass`; Feature 1 gains `WarpedPoint`. The Feature 1 amendment was re-confirmed 2026-11-23. **Feature 3 Approved 2026-11-24 (user, after spec review):** tests on synthetic grids not CoW presets, `RebakeAll` added so bake and post-pass parameters can be live-tweaked. **AD-001 signed off 2026-11-24 (user)** for the new module `Dia/DiaCellFieldBake` and the `ITilePostPass` hook.
+`Done` (2026-11-20, user: split out of DiaTerrainMap3D in the 3-way split). Specced now, built with CoW build order #18. Reviewed 2026-11-22: CFB-004/005 added, public sketch replaced by feature pointers, executor moved to DiaParallelExecutor; Features 2 and 3 revised and awaiting approval. **Amended 2026-11-23 (layer split, user):** Feature 2 moved to Draoi (DraoiHexWorldTerrainBake); CFB-006 added; Feature 3 gains `ITilePostPass`; Feature 1 gains `WarpedPoint`. The Feature 1 amendment was re-confirmed 2026-11-23. **Feature 3 Approved 2026-11-24 (user, after spec review):** tests on synthetic grids not CoW presets, `RebakeAll` added so bake and post-pass parameters can be live-tweaked. **AD-001 signed off 2026-11-24 (user)** for the new module `Dia/DiaCellFieldBake` and the `ITilePostPass` hook.
