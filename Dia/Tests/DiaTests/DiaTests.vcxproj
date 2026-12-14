@@ -1237,6 +1237,7 @@
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeWorld.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeResolution.cpp" />
     <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeAffected.cpp" />
+    <ClCompile Include="DiaCellFieldBake\TestCellFieldBakeIncremental.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

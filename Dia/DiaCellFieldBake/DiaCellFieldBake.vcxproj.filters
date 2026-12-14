@@ -33,6 +33,9 @@
     <ClInclude Include="AffectedRect.h">
       <Filter>DiaCellFieldBake</Filter>
     </ClInclude>
+    <ClInclude Include="BakedWorld.h">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp">
@@ -59,6 +62,9 @@
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
     <ClCompile Include="AffectedRect.cpp">
+      <Filter>DiaCellFieldBake</Filter>
+    </ClCompile>
+    <ClCompile Include="BakedWorld.cpp">
       <Filter>DiaCellFieldBake</Filter>
     </ClCompile>
   </ItemGroup>

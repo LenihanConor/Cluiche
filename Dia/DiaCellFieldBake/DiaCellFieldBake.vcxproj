@@ -32,6 +32,7 @@
     <ClInclude Include="BakeWorld.h" />
     <ClInclude Include="ResolutionPolicy.h" />
     <ClInclude Include="AffectedRect.h" />
+    <ClInclude Include="BakedWorld.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CellFieldBake.cpp" />
@@ -44,6 +45,7 @@
     <ClCompile Include="BakeWorld.cpp" />
     <ClCompile Include="ResolutionPolicy.cpp" />
     <ClCompile Include="AffectedRect.cpp" />
+    <ClCompile Include="BakedWorld.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DiaCore\DiaCore.vcxproj">
