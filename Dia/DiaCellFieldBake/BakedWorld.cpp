@@ -6,6 +6,7 @@
 #include <DiaParallelExecutor/IParallelExecutor.h>
 
 #include <atomic>
+#include <cstring>
 #include <mutex>
 
 namespace Dia::CellFieldBake
@@ -41,6 +42,61 @@ namespace Dia::CellFieldBake
         if (!mBaked || tileIndex >= mInfo.Count() || !mPendingFlag[tileIndex])
             return nullptr;
         return &mPending[tileIndex];
+    }
+
+    TexelRect BakedWorld::Commit()
+    {
+        if (!mBaked || mPendingCount == 0)
+            return TexelRect();
+
+        uint32_t x0 = mGrid.width, y0 = mGrid.height, x1 = 0, y1 = 0;
+        const uint32_t liveW = mLive.rect.w;
+        const uint32_t sc = mLive.scalarCount;
+        for (uint32_t i = 0; i < mInfo.Count(); ++i)
+        {
+            if (!mPendingFlag[i])
+                continue;
+            BakedFields& t = mPending[i];
+            const TexelRect& r = t.rect;
+            for (uint32_t row = 0; row < r.h; ++row)
+            {
+                const size_t src = static_cast<size_t>(row) * r.w;
+                const size_t dst = static_cast<size_t>(r.y + row - mLive.rect.y) * liveW + (r.x - mLive.rect.x);
+                std::memcpy(mLive.scalars + dst * sc, t.scalars + src * sc, static_cast<size_t>(r.w) * sc * sizeof(uint16_t));
+                std::memcpy(mLive.primaryFraction + dst * kMaxPrimary, t.primaryFraction + src * kMaxPrimary, static_cast<size_t>(r.w) * kMaxPrimary);
+                std::memcpy(mLive.primary + dst, t.primary + src, r.w);
+                std::memcpy(mLive.secondary + dst, t.secondary + src, r.w);
+                std::memcpy(mLive.margin + dst, t.margin + src, r.w);
+                std::memcpy(mLive.owner + dst, t.owner + src, static_cast<size_t>(r.w) * sizeof(uint16_t));
+            }
+            if (r.x < x0) x0 = r.x;
+            if (r.y < y0) y0 = r.y;
+            if (r.x + r.w > x1) x1 = r.x + r.w;
+            if (r.y + r.h > y1) y1 = r.y + r.h;
+            t.Free();
+            mPendingFlag[i] = 0;
+        }
+        mPendingCount = 0;
+        // TODO(task 9): forward Commit to ITilePostPass here.
+        TexelRect out;
+        out.x = x0; out.y = y0; out.w = x1 - x0; out.h = y1 - y0;
+        return out;
+    }
+
+    void BakedWorld::DiscardPending()
+    {
+        if (!mBaked)
+            return;
+        for (uint32_t i = 0; i < mInfo.Count(); ++i)
+        {
+            if (mPendingFlag[i])
+            {
+                mPending[i].Free();
+                mPendingFlag[i] = 0;
+            }
+        }
+        mPendingCount = 0;
+        // TODO(task 9): forward Discard to ITilePostPass here.
     }
 
     bool BakedWorld::RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,

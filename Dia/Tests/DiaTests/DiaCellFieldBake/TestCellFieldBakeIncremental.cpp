@@ -317,3 +317,192 @@ TEST(CellFieldBakeIncremental, ZeroCountIsNoOp)
     EXPECT_EQ(bw.LastRebakeTileCount(), 0u);
     EXPECT_EQ(bw.Fields().Hash(), hash);
 }
+
+// ---- Commit / DiscardPending (task 6, AC 10) ----
+
+namespace
+{
+    void ExpectFieldsIdentical(const BakedFields& a, const BakedFields& b)
+    {
+        EXPECT_EQ(a.Hash(), b.Hash());
+        ASSERT_EQ(a.rect.w, b.rect.w);
+        ASSERT_EQ(a.rect.h, b.rect.h);
+        ASSERT_EQ(a.scalarCount, b.scalarCount);
+        const size_t n = static_cast<size_t>(a.rect.w) * a.rect.h;
+        EXPECT_EQ(std::memcmp(a.scalars, b.scalars, n * a.scalarCount * 2), 0);
+        EXPECT_EQ(std::memcmp(a.primaryFraction, b.primaryFraction, n * kMaxPrimary), 0);
+        EXPECT_EQ(std::memcmp(a.primary, b.primary, n), 0);
+        EXPECT_EQ(std::memcmp(a.secondary, b.secondary, n), 0);
+        EXPECT_EQ(std::memcmp(a.margin, b.margin, n), 0);
+        EXPECT_EQ(std::memcmp(a.owner, b.owner, n * 2), 0);
+    }
+
+    bool InRect(TexelRect r, uint32_t x, uint32_t y)
+    {
+        return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    }
+
+    bool TexelsEqual(const BakedFields& a, const BakedFields& b, uint32_t x, uint32_t y)
+    {
+        const size_t i = static_cast<size_t>(y) * a.rect.w + x;
+        return std::memcmp(a.scalars + i * a.scalarCount, b.scalars + i * b.scalarCount, a.scalarCount * 2) == 0
+            && std::memcmp(a.primaryFraction + i * kMaxPrimary, b.primaryFraction + i * kMaxPrimary, kMaxPrimary) == 0
+            && a.primary[i] == b.primary[i] && a.secondary[i] == b.secondary[i]
+            && a.margin[i] == b.margin[i] && a.owner[i] == b.owner[i];
+    }
+
+    void CheckCommit(uint32_t k, Dia::ParallelExecutor::IParallelExecutor& ex)
+    {
+        Rig rig(24, 18, 8.0f);
+        World oldW(24, 18);
+        World newW = oldW;
+        std::mt19937 rng(777u + k);
+        std::vector<uint16_t> cells;
+        for (uint32_t i = 0; i < k; ++i)
+        {
+            const uint32_t c = rng() % (24 * 18);
+            cells.push_back(static_cast<uint16_t>(c));
+            newW.Mutate(c, i % 3);
+        }
+
+        BakedWorld bw;
+        ASSERT_TRUE(bw.Bake(oldW.Inputs(rig.grid), rig.owner, rig.params, 64, ex, ProgressFn()));
+        BakedFields oldCopy;   // a fresh bake of the old inputs is byte-identical to the live world
+        ASSERT_TRUE(Bake(oldW.Inputs(rig.grid), rig.owner, rig.params, oldCopy));
+        const uint64_t liveHash = bw.Fields().Hash();
+
+        const BakeInputs newIn = newW.Inputs(rig.grid);
+        ASSERT_TRUE(bw.RebakeBegin(newIn, cells.data(), k, ex));
+        ASSERT_TRUE(bw.HasPending());
+        ExpectFieldsIdentical(bw.Fields(), oldCopy);   // (a) untouched between RebakeBegin and Commit
+        EXPECT_EQ(bw.Fields().Hash(), liveHash);
+
+        const TexelRect r = bw.Commit();
+        EXPECT_FALSE(bw.HasPending());
+        EXPECT_EQ(bw.PendingTileCount(), 0u);
+
+        BakedFields freshNew;
+        ASSERT_TRUE(Bake(newIn, rig.owner, rig.params, freshNew));
+        ExpectFieldsIdentical(bw.Fields(), freshNew);   // (b)
+
+        // (c) every changed texel is inside r; every texel outside r is unchanged.
+        uint32_t changed = 0;
+        for (uint32_t y = 0; y < oldCopy.rect.h; ++y)
+            for (uint32_t x = 0; x < oldCopy.rect.w; ++x)
+            {
+                const bool same = TexelsEqual(oldCopy, bw.Fields(), x, y);
+                if (!same)
+                {
+                    ++changed;
+                    ASSERT_TRUE(InRect(r, x, y)) << x << "," << y;
+                }
+                if (!InRect(r, x, y))
+                    ASSERT_TRUE(same) << x << "," << y;
+            }
+        EXPECT_GT(changed, 0u);
+    }
+}
+
+TEST(CellFieldBakeCommit, MatchesFreshBakeSerial)
+{
+    Dia::ParallelExecutor::SerialExecutor serial;
+    for (uint32_t k : { 1u, 5u, 50u })
+        CheckCommit(k, serial);
+}
+
+TEST(CellFieldBakeCommit, MatchesFreshBakeThreaded)
+{
+    ThreadedTestExecutor ex(4);
+    for (uint32_t k : { 1u, 5u, 50u })
+        CheckCommit(k, ex);
+}
+
+TEST(CellFieldBakeCommit, DiscardLeavesLiveUntouchedAndLaterRebakeWorks)
+{
+    Rig rig(24, 18, 8.0f);
+    World oldW(24, 18);
+    Dia::ParallelExecutor::SerialExecutor serial;
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(oldW.Inputs(rig.grid), rig.owner, rig.params, 64, serial, ProgressFn()));
+    const uint64_t hash = bw.Fields().Hash();
+
+    const uint16_t c1 = 100;
+    World w1 = oldW;
+    w1.Mutate(c1, 0);
+    ASSERT_TRUE(bw.RebakeBegin(w1.Inputs(rig.grid), &c1, 1, serial));
+    ASSERT_TRUE(bw.HasPending());
+    bw.DiscardPending();
+    EXPECT_FALSE(bw.HasPending());
+    EXPECT_EQ(bw.PendingTileCount(), 0u);
+    EXPECT_EQ(bw.Fields().Hash(), hash);
+    EXPECT_EQ(bw.PendingTile(0), nullptr);
+
+    // Rebake against the (still old) live world with different inputs.
+    const uint16_t c2 = 300;
+    World w2 = oldW;
+    w2.Mutate(c2, 1);
+    ASSERT_TRUE(bw.RebakeBegin(w2.Inputs(rig.grid), &c2, 1, serial));
+    const TexelRect r = bw.Commit();
+    EXPECT_GT(r.w, 0u);
+    BakedFields fresh;
+    ASSERT_TRUE(Bake(w2.Inputs(rig.grid), rig.owner, rig.params, fresh));
+    ExpectFieldsIdentical(bw.Fields(), fresh);
+}
+
+TEST(CellFieldBakeCommit, SecondRebakeMergesThenCommitMatchesFinalInputs)
+{
+    Rig rig(40, 30, 8.0f);
+    World w0(40, 30);
+    Dia::ParallelExecutor::SerialExecutor serial;
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w0.Inputs(rig.grid), rig.owner, rig.params, 64, serial, ProgressFn()));
+
+    const uint16_t first = 0, second = 40 * 30 - 1;
+    World w1 = w0;
+    w1.Mutate(first, 0);
+    ASSERT_TRUE(bw.RebakeBegin(w1.Inputs(rig.grid), &first, 1, serial));
+    World w2 = w1;
+    w2.Mutate(second, 0);
+    ASSERT_TRUE(bw.RebakeBegin(w2.Inputs(rig.grid), &second, 1, serial));
+    std::set<uint32_t> u = ExpectedTiles(bw, rig, &first, 1);
+    const std::set<uint32_t> p2 = ExpectedTiles(bw, rig, &second, 1);
+    u.insert(p2.begin(), p2.end());
+    EXPECT_EQ(bw.PendingTileCount(), u.size());
+
+    bw.Commit();
+    BakedFields fresh;
+    ASSERT_TRUE(Bake(w2.Inputs(rig.grid), rig.owner, rig.params, fresh));
+    ExpectFieldsIdentical(bw.Fields(), fresh);
+}
+
+TEST(CellFieldBakeCommit, NothingPendingReturnsEmptyRectAndTwiceIsEmpty)
+{
+    Rig rig(24, 18, 8.0f);
+    World wd(24, 18);
+    Dia::ParallelExecutor::SerialExecutor serial;
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(wd.Inputs(rig.grid), rig.owner, rig.params, 64, serial, ProgressFn()));
+    const uint64_t hash = bw.Fields().Hash();
+
+    TexelRect r = bw.Commit();   // (f)
+    EXPECT_EQ(r.x, 0u); EXPECT_EQ(r.y, 0u); EXPECT_EQ(r.w, 0u); EXPECT_EQ(r.h, 0u);
+    EXPECT_EQ(bw.Fields().Hash(), hash);
+    bw.DiscardPending();   // no-op
+    EXPECT_EQ(bw.Fields().Hash(), hash);
+
+    const uint16_t c = 50;
+    World w1 = wd;
+    w1.Mutate(c, 0);
+    ASSERT_TRUE(bw.RebakeBegin(w1.Inputs(rig.grid), &c, 1, serial));
+    r = bw.Commit();
+    EXPECT_GT(r.w, 0u);
+    const uint64_t committed = bw.Fields().Hash();
+    r = bw.Commit();   // (g)
+    EXPECT_EQ(r.x, 0u); EXPECT_EQ(r.y, 0u); EXPECT_EQ(r.w, 0u); EXPECT_EQ(r.h, 0u);
+    EXPECT_EQ(bw.Fields().Hash(), committed);
+
+    BakedWorld unbaked;
+    r = unbaked.Commit();
+    EXPECT_EQ(r.w, 0u);
+    unbaked.DiscardPending();
+}

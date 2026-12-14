@@ -46,8 +46,14 @@ namespace Dia::CellFieldBake
         void  SetExtraRadius(float r) { mExtraRadius = r; }
         float ExtraRadius() const { return mExtraRadius; }
 
-        // (Commit / DiscardPending are added by the next task; the pending slot table is laid out so Commit can
-        // copy pending tiles into mLive and report the union TexelRect.)
+        // Copies the pending tiles into the live world (memcpy per tile row), frees them, clears the pending set.
+        // Returns the texel rectangle that changed (bounding rect of the committed tiles' rects, for the consumer's
+        // upload); empty rect {0,0,0,0} when nothing was pending. Render thread, frame boundary, when no
+        // RebakeBegin is in flight (the owner tracks that).
+        TexelRect Commit();
+
+        // Drops pending tiles; the live world is untouched.
+        void DiscardPending();
 
     private:
         BakedFields    mLive;
