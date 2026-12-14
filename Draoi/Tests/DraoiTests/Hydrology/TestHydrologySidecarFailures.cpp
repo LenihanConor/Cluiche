@@ -203,7 +203,7 @@ namespace
                 ++cases;
             }
         }
-        EXPECT_GE(cases, 43u + 3u * Reg().Count());
+        EXPECT_GE(cases, 44u + 3u * Reg().Count());
     }
 }
 

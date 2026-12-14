@@ -271,6 +271,7 @@ void ApplyInitOnly(HydrologyParameters& p, const HydrologyParameters& init)
     p.basinMinCapacity = init.basinMinCapacity;
     p.initSoilFraction = init.initSoilFraction;
     p.initGroundFraction = init.initGroundFraction;
+    p.initRiverBaseline = init.initRiverBaseline;
     p.spinupLakeSeedCold = init.spinupLakeSeedCold;
     p.spinupGlacierSeedMax = init.spinupGlacierSeedMax;
 }

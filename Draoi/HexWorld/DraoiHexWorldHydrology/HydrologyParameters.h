@@ -22,7 +22,7 @@ namespace Hydrology {
 struct HydrologyParameters
 {
     // Number of scalar (non-per-biome) members; one per row of the spec's scalar descriptor table.
-    static constexpr uint32_t kScalarParameterCount = 43;
+    static constexpr uint32_t kScalarParameterCount = 44;
 
     // freeze
     float freezeThreshold = 0.0f, freezeThawTemp = 0.0f, freezeRate = 0.0f, freezeThawRate = 0.0f, freezeIceMeltFloor = 0.0f,
@@ -49,7 +49,7 @@ struct HydrologyParameters
     // wetness
     float wetnessSurfaceScale = 0.0f, wetnessSoilWeight = 0.0f, wetnessRiverOpenWater = 0.0f;
     // init
-    float initSoilFraction = 0.0f, initGroundFraction = 0.0f;
+    float initSoilFraction = 0.0f, initGroundFraction = 0.0f, initRiverBaseline = 0.0f;
     // spinup
     float spinupLakeSeedCold = 0.0f, spinupGlacierSeedMax = 0.0f;
 

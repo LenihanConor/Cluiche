@@ -346,6 +346,7 @@ TEST(HydrologyPipelineLifecycle, InitOnlyKeysAreIgnoredUntilNextInitialise)
     changed.basinMinCapacity += 1.0f;
     changed.initSoilFraction = r.params.initSoilFraction * 0.5f + 0.01f;
     changed.initGroundFraction = r.params.initGroundFraction * 0.5f + 0.01f;
+    changed.initRiverBaseline = r.params.initRiverBaseline + 0.5f;
     changed.spinupLakeSeedCold += 0.01f;
     changed.spinupGlacierSeedMax += 1.0f;
 
@@ -354,6 +355,7 @@ TEST(HydrologyPipelineLifecycle, InitOnlyKeysAreIgnoredUntilNextInitialise)
     EXPECT_EQ(tp.basinDepthScale, r.params.basinDepthScale);
     EXPECT_EQ(tp.basinMinCells, r.params.basinMinCells);
     EXPECT_EQ(tp.initSoilFraction, r.params.initSoilFraction);
+    EXPECT_EQ(tp.initRiverBaseline, r.params.initRiverBaseline);
     EXPECT_EQ(std::memcmp(&tp, &r.params, sizeof(HydrologyParameters)), 0);
     ASSERT_EQ(r.sim.EffectiveSoilCapacity().Size(), ref.sim.EffectiveSoilCapacity().Size());
     for (uint32_t c = 0; c < r.sim.EffectiveSoilCapacity().Size(); ++c)

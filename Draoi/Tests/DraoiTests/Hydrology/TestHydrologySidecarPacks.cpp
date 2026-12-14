@@ -1,5 +1,5 @@
 // Hydrology Feature 1 task 18: packs, Set, Reload and Hash on Hydrology's own sidecar, through ParameterFile.
-// These assert Hydrology's data (43 scalars, 3 biome maps, 2 constraints); ParameterFile itself is tested in DiaAttribute.
+// These assert Hydrology's data (44 scalars, 3 biome maps, 2 constraints); ParameterFile itself is tested in DiaAttribute.
 #include <gtest/gtest.h>
 
 #include <DiaAttribute/ParameterFile.h>
@@ -177,7 +177,7 @@ namespace
 
 TEST(HydrologyParametersPacks, SlotTableCoversEveryScalarAndMapValue)
 {
-    EXPECT_EQ(Slots().size(), 43u + 3u * Reg().Count());
+    EXPECT_EQ(Slots().size(), 44u + 3u * Reg().Count());
     ASSERT_NE(FindSlot(kScalar), nullptr);
     ASSERT_NE(FindSlot(kMapValue), nullptr);
 }
@@ -361,6 +361,6 @@ TEST(HydrologyParametersPacks, HashChangesWhenAnyOneValueChangesByOneUlp)
         EXPECT_EQ(l.file.Hash(), baseHash) << "hash not restored for " << s.key;
         ++cases;
     }
-    EXPECT_EQ(cases, 43u + 3u * Reg().Count());
+    EXPECT_EQ(cases, 44u + 3u * Reg().Count());
     EXPECT_TRUE(l.SameAs(base));
 }

@@ -56,6 +56,7 @@ void BindHydrologyParameters(Dia::Attribute::ParamBinding<HydrologyParameters>& 
     b.Bind(StringCRC("wetness.river_open_water"), &P::wetnessRiverOpenWater);
     b.Bind(StringCRC("init.soil_fraction"), &P::initSoilFraction);
     b.Bind(StringCRC("init.ground_fraction"), &P::initGroundFraction);
+    b.Bind(StringCRC("init.river_baseline"), &P::initRiverBaseline);
     b.Bind(StringCRC("spinup.lake_seed_cold"), &P::spinupLakeSeedCold);
     b.Bind(StringCRC("spinup.glacier_seed_max"), &P::spinupGlacierSeedMax);
 

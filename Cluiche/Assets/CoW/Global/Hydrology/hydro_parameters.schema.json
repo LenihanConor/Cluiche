@@ -624,6 +624,16 @@
       "default": 0.3
     },
     {
+      "key": "init.river_baseline",
+      "kind": "parameter",
+      "label": "init.river_baseline",
+      "description": "Cluiche addition, no GDD constant. Initialise: initial riverStore per unit of World Generation flow accumulation (0 = empty-river seed).",
+      "type": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "default": 0.0
+    },
+    {
       "key": "spinup.lake_seed_cold",
       "kind": "parameter",
       "label": "spinup.lake_seed_cold",

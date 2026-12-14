@@ -1,5 +1,5 @@
 // Hydrology Feature 1 task 16: strict ParameterFile::Load of the Hydrology sidecar (valid path only; task 17 drives failures).
-// The 43 scalar defaults and the three per-biome maps are copied here as literals from hydrology-data.md so drift fails.
+// The 44 scalar defaults and the three per-biome maps are copied here as literals from hydrology-data.md so drift fails.
 #include <gtest/gtest.h>
 
 #include <DiaAttribute/ParameterFile.h>
@@ -71,7 +71,7 @@ namespace
         { "glacier.melt_threshold", 0.4 }, { "glacier.melt_rate", 0.02 }, { "glacier.snow_floor", 0.2 }, { "glacier.onset_years", 3 },
         { "glacier.check_week", 26 }, { "glacier.biome_min", 0.5 },
         { "wetness.surface_scale", 0.1 }, { "wetness.soil_weight", 0.25 }, { "wetness.river_open_water", 0.3 },
-        { "init.soil_fraction", 0.5 }, { "init.ground_fraction", 0.3 },
+        { "init.soil_fraction", 0.5 }, { "init.ground_fraction", 0.3 }, { "init.river_baseline", 0.0 },
         { "spinup.lake_seed_cold", 0.6 }, { "spinup.glacier_seed_max", 1.0 },
     };
 
@@ -94,9 +94,9 @@ TEST(HydrologyParametersLoad, SidecarLoadsStrictWithNoError)
     EXPECT_TRUE(l.file.IsLoaded());
 }
 
-TEST(HydrologyParametersLoad, AllFortyThreeScalarDefaultsMatchTheSpecTable)
+TEST(HydrologyParametersLoad, AllFortyFourScalarDefaultsMatchTheSpecTable)
 {
-    static_assert(sizeof(kScalars) / sizeof(kScalars[0]) == 43, "spec: 43 scalar rows");
+    static_assert(sizeof(kScalars) / sizeof(kScalars[0]) == 44, "spec: 44 scalar rows");
     Loaded l;
     ASSERT_TRUE(l.ok);
     for (const Scalar& s : kScalars)

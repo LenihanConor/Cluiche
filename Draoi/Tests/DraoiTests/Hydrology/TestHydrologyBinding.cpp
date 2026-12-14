@@ -117,10 +117,11 @@ namespace
         { "wetness.river_open_water", &HydrologyParameters::wetnessRiverOpenWater, nullptr, 0.3f },
         { "init.soil_fraction", &HydrologyParameters::initSoilFraction, nullptr, 0.5f },
         { "init.ground_fraction", &HydrologyParameters::initGroundFraction, nullptr, 0.3f },
+        { "init.river_baseline", &HydrologyParameters::initRiverBaseline, nullptr, 0.0f },
         { "spinup.lake_seed_cold", &HydrologyParameters::spinupLakeSeedCold, nullptr, 0.6f },
         { "spinup.glacier_seed_max", &HydrologyParameters::spinupGlacierSeedMax, nullptr, 1.0f },
     };
-    static_assert(sizeof(kMembers) / sizeof(kMembers[0]) == 43, "43 scalar rows");
+    static_assert(sizeof(kMembers) / sizeof(kMembers[0]) == 44, "44 scalar rows");
 
     struct BiomeRow { const char* id; float soil, infil, veg; };
     const BiomeRow kBiomes[] = {
@@ -177,8 +178,8 @@ TEST(HydrologyParametersBinding, SnapshotFillsEveryMemberFromItsOwnKey)
     ASSERT_TRUE(r.loaded && r.resolved);
     ParamError err;
     // Set each scalar to a distinct in-range value (default + a small step toward the range); wrong-member bindings show up.
-    float expected[43];
-    for (size_t k = 0; k < 43; ++k)
+    float expected[44];
+    for (size_t k = 0; k < 44; ++k)
     {
         const auto* a = r.file.Schema().FindAttribute(StringCRC(kMembers[k].key));
         ASSERT_NE(a, nullptr) << kMembers[k].key;
@@ -189,7 +190,7 @@ TEST(HydrologyParametersBinding, SnapshotFillsEveryMemberFromItsOwnKey)
     }
     HydrologyParameters p;
     r.binding.Snapshot(r.file.Values(), p);
-    for (size_t k = 0; k < 43; ++k)
+    for (size_t k = 0; k < 44; ++k)
     {
         if (kMembers[k].f != nullptr) EXPECT_FLOAT_EQ(p.*(kMembers[k].f), expected[k]) << kMembers[k].key;
         else                          EXPECT_EQ(p.*(kMembers[k].i), static_cast<int32_t>(expected[k])) << kMembers[k].key;

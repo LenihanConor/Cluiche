@@ -16,8 +16,8 @@ using namespace Draoi::HexWorld;
 using namespace Draoi::HexWorld::Hydrology;
 namespace T = Draoi::HexWorld::Testing;
 
-static_assert(HydrologyParameters::kScalarParameterCount == 43, "spec: 43 scalar rows");
-static_assert(sizeof(HydrologyParameters) == 40 * sizeof(float) + 3 * sizeof(int32_t) + 3 * BiomeRegistry::kMaxBiomes * sizeof(float),
+static_assert(HydrologyParameters::kScalarParameterCount == 44, "spec: 44 scalar rows");
+static_assert(sizeof(HydrologyParameters) == 41 * sizeof(float) + 3 * sizeof(int32_t) + 3 * BiomeRegistry::kMaxBiomes * sizeof(float),
               "adding a member requires updating kScalarParameterCount and this check");
 static_assert(std::is_standard_layout_v<HydrologyParameters>, "ParamBinding requires a standard-layout struct");
 
@@ -37,9 +37,9 @@ const Row kRows[] = {
 };
 }
 
-TEST(HydrologyParameters, ScalarCountIsFortyThree)
+TEST(HydrologyParameters, ScalarCountIsFortyFour)
 {
-    EXPECT_EQ(HydrologyParameters::kScalarParameterCount, 43u);
+    EXPECT_EQ(HydrologyParameters::kScalarParameterCount, 44u);
     EXPECT_EQ(sizeof(kRows) / sizeof(kRows[0]), 13u);
 }
 
@@ -170,7 +170,7 @@ TEST(HydrologyParametersSidecar, EnvelopeIsHydroParams)
     EXPECT_EQ(Sidecar()["for"].asString(), "draoi.hydro_params");
 }
 
-TEST(HydrologyParametersSidecar, ScalarParameterCountIsFortyThree)
+TEST(HydrologyParametersSidecar, ScalarParameterCountIsFortyFour)
 {
     const Json::Value& entries = Sidecar()["entries"];
     uint32_t scalars = 0, ints = 0;
