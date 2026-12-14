@@ -5,6 +5,7 @@
 #include "CellFieldTiles.h"
 #include "TilePostPass.h"
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 
@@ -38,6 +39,19 @@ namespace Dia::CellFieldBake
         bool RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,
                          Dia::ParallelExecutor::IParallelExecutor& executor);
 
+        // Every tile, into the pending set, for a changed BakeParams or post-pass parameter (no cell changed).
+        // Same threading, merge and Commit rules as RebakeBegin; runs the progress callback given to Bake. BLOCKS
+        // (worker job only). `newParams` must give the SAME texel grid as the live world: a changed texelsPerUnit
+        // is rejected (DIA_LOG_ERROR, false) and needs a fresh Bake; every other field (warpAmplitude, sigma2, seed,
+        // class ids) may change. Also false (state untouched) if never baked, scalarCount differs, null inputs, or
+        // any tile bake fails. Commit() adopts newParams as the live params (later RebakeBegin / AffectedRect use
+        // them); DiscardPending() drops them. A RebakeBegin issued while this is pending bakes with the pending
+        // params and merges into the same set. A RebakeAll issued while a RebakeBegin is pending replaces it
+        // (every tile is rebaked from `inputs`). Resident bytes double until Commit: expected. Commit() returns the
+        // whole texel grid as the changed rect; LastRebakeTileCount is the total tile count.
+        bool RebakeAll(const BakeInputs& inputs, const BakeParams& newParams,
+                       Dia::ParallelExecutor::IParallelExecutor& executor);
+
         bool     HasPending() const { return mPendingCount != 0; }
         uint32_t PendingTileCount() const { return mPendingCount; }
         uint32_t LastRebakeTileCount() const { return mLastRebakeTiles; }   // tiles baked by the latest RebakeBegin
@@ -61,10 +75,22 @@ namespace Dia::CellFieldBake
         void DiscardPending();
 
     private:
+        // Bakes `total` tiles (nx per row, from tile (tx0,ty0)) with `params` into `scratch`, running post passes and
+        // the progress callback. False (logged with `what`) on any tile failure.
+        bool BakeTilesToScratch(const char* what, const BakeInputs& inputs, const BakeParams& params, uint32_t tx0, uint32_t ty0,
+                                uint32_t nx, uint32_t total, BakedFields* scratch,
+                                Dia::ParallelExecutor::IParallelExecutor& executor);
+        // Moves scratch tiles into the pending set (replacing tiles already pending).
+        void MergeScratch(uint32_t tx0, uint32_t ty0, uint32_t nx, uint32_t total, BakedFields* scratch);
+        // rebake_ms / pending_tiles / resident_bytes gauges after a rebake; returns elapsed ms.
+        long long RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime);
+
         BakedFields    mLive;
         bool           mBaked = false;
         const ITexelOwner* mOwner = nullptr;
         BakeParams     mParams;
+        BakeParams     mPendingParams;         // valid while mHasPendingParams (a RebakeAll is pending)
+        bool           mHasPendingParams = false;
         uint32_t       mTileSize = 0;
         ProgressFn     mProgress;
         TexelGrid      mGrid;

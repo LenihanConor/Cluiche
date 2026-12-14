@@ -37,6 +37,7 @@ namespace Dia::CellFieldBake
         mPending.reset(new BakedFields[info.Count()]);
         mPendingFlag.reset(new uint8_t[info.Count()]());
         mPendingCount = 0;
+        mHasPendingParams = false;
         mLastRebakeTiles = 0;
         mBaked = true;
 
@@ -100,6 +101,11 @@ namespace Dia::CellFieldBake
             mPendingFlag[i] = 0;
         }
         mPendingCount = 0;
+        if (mHasPendingParams)
+        {
+            mParams = mPendingParams;
+            mHasPendingParams = false;
+        }
         TexelRect out;
         out.x = x0; out.y = y0; out.w = x1 - x0; out.h = y1 - y0;
         for (uint32_t p = 0; p < mPasses.count; ++p)
@@ -128,6 +134,7 @@ namespace Dia::CellFieldBake
             }
         }
         mPendingCount = 0;
+        mHasPendingParams = false;
         if (mPassesBegun)
         {
             for (uint32_t p = 0; p < mPasses.count; ++p)
@@ -140,6 +147,133 @@ namespace Dia::CellFieldBake
             Dia::Core::StringCRC(kMetricPendingTiles))->Set(0.0);
         Observation::Metric::MetricRegistry::Instance().RegisterGauge(
             Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(mLive.ByteSize()));
+    }
+
+    bool BakedWorld::BakeTilesToScratch(const char* what, const BakeInputs& inputs, const BakeParams& params, uint32_t tx0,
+                                        uint32_t ty0, uint32_t nx, uint32_t total, BakedFields* scratch,
+                                        Dia::ParallelExecutor::IParallelExecutor& executor)
+    {
+        std::atomic<bool> failed{ false };
+        std::mutex progressMutex;
+        uint32_t done = 0;
+        executor.ParallelFor(total, 1, [&](uint32_t begin, uint32_t end)
+        {
+            for (uint32_t i = begin; i < end; ++i)
+            {
+                if (failed.load())
+                    return;
+                const TileKey key{ tx0 + i % nx, ty0 + i / nx };
+                const TexelRect region = TileRect(mInfo, mGrid, key);
+                if (!BakeRegion(inputs, *mOwner, params, region, scratch[i]))
+                {
+                    DIA_LOG_ERROR("CFB", "%s: tile (%u,%u) failed", what, key.tx, key.ty);
+                    failed.store(true);
+                    return;
+                }
+                for (uint32_t p = 0; p < mPasses.count; ++p)
+                    mPasses.passes[p]->Run(region, params, scratch[i]);
+                std::lock_guard<std::mutex> lock(progressMutex);
+                ++done;
+                if (mProgress)
+                    mProgress(done, total);
+            }
+        });
+        return !failed.load();
+    }
+
+    void BakedWorld::MergeScratch(uint32_t tx0, uint32_t ty0, uint32_t nx, uint32_t total, BakedFields* scratch)
+    {
+        for (uint32_t i = 0; i < total; ++i)
+        {
+            const uint32_t idx = TileIndex(mInfo, TileKey{ tx0 + i % nx, ty0 + i / nx });
+            if (!mPendingFlag[idx])
+            {
+                mPendingFlag[idx] = 1;
+                ++mPendingCount;
+            }
+            mPending[idx] = static_cast<BakedFields&&>(scratch[i]);
+        }
+    }
+
+    long long BakedWorld::RecordRebakeMetrics(std::chrono::high_resolution_clock::time_point startTime)
+    {
+        const auto endTime = std::chrono::high_resolution_clock::now();
+        const long long rebakeMs = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count();
+
+        // Resident bytes = live + pending
+        size_t pendingBytes = 0;
+        for (uint32_t i = 0; i < mInfo.Count(); ++i)
+        {
+            if (mPendingFlag[i])
+                pendingBytes += mPending[i].ByteSize();
+        }
+        const size_t totalResident = mLive.ByteSize() + pendingBytes;
+
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricRebakeMs))->Set(static_cast<double>(rebakeMs));
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricPendingTiles))->Set(static_cast<double>(mPendingCount));
+        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
+            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(totalResident));
+        return rebakeMs;
+    }
+
+    bool BakedWorld::RebakeAll(const BakeInputs& inputs, const BakeParams& newParams,
+                               Dia::ParallelExecutor::IParallelExecutor& executor)
+    {
+        DIA_PROFILE_SCOPE("cellfieldbake.rebake_all", ::Dia::Observation::Profile::Category::kDiaGraphics);
+        if (!mBaked)
+        {
+            DIA_LOG_ERROR("CFB", "RebakeAll: no world baked yet");
+            return false;
+        }
+        if (inputs.scalarCount != mLive.scalarCount)
+        {
+            DIA_LOG_ERROR("CFB", "RebakeAll: scalarCount %u differs from live world's %u", inputs.scalarCount, mLive.scalarCount);
+            return false;
+        }
+        if (inputs.grid == nullptr || inputs.primaryClass == nullptr || inputs.secondaryClass == nullptr)
+        {
+            DIA_LOG_ERROR("CFB", "RebakeAll: null inputs (grid or class arrays)");
+            return false;
+        }
+        TexelGrid grid;
+        if (!ComputeTexelGrid(*mOwner, newParams, grid) || grid.width != mGrid.width || grid.height != mGrid.height
+            || newParams.texelsPerUnit != mParams.texelsPerUnit)
+        {
+            DIA_LOG_ERROR("CFB", "RebakeAll: newParams change the texel grid (texelsPerUnit %g -> %g); a fresh Bake is required",
+                          mParams.texelsPerUnit, newParams.texelsPerUnit);
+            return false;
+        }
+
+        const bool beginPasses = mPendingCount == 0 && !mPassesBegun;
+        if (beginPasses)
+        {
+            for (uint32_t p = 0; p < mPasses.count; ++p)
+                mPasses.passes[p]->RebakeBegin();
+            mPassesBegun = mPasses.count != 0;
+        }
+
+        const uint32_t total = mInfo.Count();
+        std::unique_ptr<BakedFields[]> scratch(new BakedFields[total]);
+        const auto startTime = std::chrono::high_resolution_clock::now();
+        if (!BakeTilesToScratch("RebakeAll", inputs, newParams, 0, 0, mInfo.tilesX, total, scratch.get(), executor))
+        {
+            if (beginPasses && mPassesBegun)
+            {
+                for (uint32_t p = 0; p < mPasses.count; ++p)
+                    mPasses.passes[p]->Discard();
+                mPassesBegun = false;
+            }
+            return false;
+        }
+        MergeScratch(0, 0, mInfo.tilesX, total, scratch.get());
+        mPendingParams = newParams;
+        mHasPendingParams = true;
+        mLastRebakeTiles = total;
+        const long long rebakeMs = RecordRebakeMetrics(startTime);
+        DIA_LOG_INFO("CFB", "RebakeAll: %u tiles rebaked, %lld ms, %u pending", total, rebakeMs, mPendingCount);
+        return true;
     }
 
     bool BakedWorld::RebakeBegin(const BakeInputs& newInputs, const uint16_t* cells, uint32_t count,
@@ -186,8 +320,9 @@ namespace Dia::CellFieldBake
             return false;
         };
 
+        const BakeParams& params = mHasPendingParams ? mPendingParams : mParams;
         const float radius = mExtraRadius > mPasses.MaxInfluenceRadius() ? mExtraRadius : mPasses.MaxInfluenceRadius();
-        const TexelRect r = AffectedRect(*mOwner, mParams, cells, count, radius);
+        const TexelRect r = AffectedRect(*mOwner, params, cells, count, radius);
         if (r.w == 0 || r.h == 0)
         {
             mLastRebakeTiles = 0;
@@ -204,67 +339,12 @@ namespace Dia::CellFieldBake
 
         // Bake into a scratch table first so a failure leaves the existing pending set untouched.
         std::unique_ptr<BakedFields[]> scratch(new BakedFields[total]);
-        std::atomic<bool> failed{ false };
-        std::mutex progressMutex;
-        uint32_t done = 0;
         const auto startTime = std::chrono::high_resolution_clock::now();
-
-        executor.ParallelFor(total, 1, [&](uint32_t begin, uint32_t end)
-        {
-            for (uint32_t i = begin; i < end; ++i)
-            {
-                if (failed.load())
-                    return;
-                const TileKey key{ tx0 + i % nx, ty0 + i / nx };
-                const TexelRect region = TileRect(mInfo, mGrid, key);
-                if (!BakeRegion(newInputs, *mOwner, mParams, region, scratch[i]))
-                {
-                    DIA_LOG_ERROR("CFB", "RebakeBegin: tile (%u,%u) failed", key.tx, key.ty);
-                    failed.store(true);
-                    return;
-                }
-                for (uint32_t p = 0; p < mPasses.count; ++p)
-                    mPasses.passes[p]->Run(region, mParams, scratch[i]);
-                std::lock_guard<std::mutex> lock(progressMutex);
-                ++done;
-                if (mProgress)
-                    mProgress(done, total);
-            }
-        });
-        if (failed.load())
+        if (!BakeTilesToScratch("RebakeBegin", newInputs, params, tx0, ty0, nx, total, scratch.get(), executor))
             return failRebake();
-
-        for (uint32_t i = 0; i < total; ++i)
-        {
-            const uint32_t idx = TileIndex(mInfo, TileKey{ tx0 + i % nx, ty0 + i / nx });
-            if (!mPendingFlag[idx])
-            {
-                mPendingFlag[idx] = 1;
-                ++mPendingCount;
-            }
-            mPending[idx] = static_cast<BakedFields&&>(scratch[i]);
-        }
+        MergeScratch(tx0, ty0, nx, total, scratch.get());
         mLastRebakeTiles = total;
-
-        // Record metrics
-        const auto endTime = std::chrono::high_resolution_clock::now();
-        const auto rebakeMs = std::chrono::duration_cast<std::chrono::milliseconds>(endTime - startTime).count();
-
-        // Calculate resident bytes = live + pending
-        size_t pendingBytes = 0;
-        for (uint32_t i = 0; i < mInfo.Count(); ++i)
-        {
-            if (mPendingFlag[i])
-                pendingBytes += mPending[i].ByteSize();
-        }
-        const size_t totalResident = mLive.ByteSize() + pendingBytes;
-
-        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
-            Dia::Core::StringCRC(kMetricRebakeMs))->Set(static_cast<double>(rebakeMs));
-        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
-            Dia::Core::StringCRC(kMetricPendingTiles))->Set(static_cast<double>(mPendingCount));
-        Observation::Metric::MetricRegistry::Instance().RegisterGauge(
-            Dia::Core::StringCRC(kMetricResidentBytes))->Set(static_cast<double>(totalResident));
+        const long long rebakeMs = RecordRebakeMetrics(startTime);
 
         DIA_LOG_INFO("CFB", "RebakeBegin: %u cells, %u tiles rebaked, %lld ms, %u pending",
                      count, total, rebakeMs, mPendingCount);
