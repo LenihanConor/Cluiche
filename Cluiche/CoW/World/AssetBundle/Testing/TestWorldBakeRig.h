@@ -81,15 +81,45 @@ struct CountingTerrainBaker : ITerrainBaker
     }
 };
 
+// Removes the catalogue record whose "id" is `recordId` (a flat object, no nested braces before its closing brace).
+inline std::string StripRecord(std::string text, const std::string& recordId)
+{
+    const size_t idPos = text.find("\"id\": \"" + recordId + "\"");
+    if (idPos == std::string::npos) return text;
+    const size_t open = text.rfind('{', idPos);
+    size_t close = text.find('}', idPos);
+    if (open == std::string::npos || close == std::string::npos) return text;
+    ++close;
+    // swallow the separating comma: trailing one if present, else the leading one
+    auto isWs = [](char c) { return c == ' ' || c == '\r' || c == '\n' || c == '\t'; };
+    size_t after = close;
+    while (after < text.size() && isWs(text[after])) ++after;
+    if (after < text.size() && text[after] == ',')
+    {
+        text.erase(open, after + 1 - open);
+        return text;
+    }
+    size_t before = open;
+    while (before > 0 && isWs(text[before - 1])) --before;
+    if (before > 0 && text[before - 1] == ',') --before; // the leading comma
+    text.erase(before, close - before);
+    return text;
+}
+
 // A temp source root with assets.catalogue.json = the real catalogue and Global/Worlds/{coast_range,dry_interior}.cowworld
 // = the shipped bundle files (the committed, hand-authored recipe bundles with game-owned records).
+// The shipped catalogue now carries the first bake's `cow.world_<id>` records; the seeded copy drops them so every test
+// starts from the pre-bake state (no baked record, no baked file) and exercises the first-bake path.
 struct SourceTree
 {
     TempSourceBuilder tmp;
 
     explicit SourceTree(const char* name) : tmp(name)
     {
-        WriteFile(tmp.Path("assets.catalogue.json"), ReadFile(Dia::Testing::RepoPath("Cluiche/Assets/CoW/assets.catalogue.json").generic_string()));
+        std::string catalogue = ReadFile(Dia::Testing::RepoPath("Cluiche/Assets/CoW/assets.catalogue.json").generic_string());
+        for (const char* id : { "coast_range", "dry_interior" })
+            catalogue = StripRecord(catalogue, std::string("cow.world_") + id);
+        WriteFile(tmp.Path("assets.catalogue.json"), catalogue);
         for (const char* id : { "coast_range", "dry_interior" })
         {
             const std::string rel = std::string("Global/Worlds/") + id + ".cowworld";

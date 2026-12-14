@@ -1232,6 +1232,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.h">
+    <ClCompile Include="..\World\Hydrology\HydrologyTerrainBuilder.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldsBaked.cpp">
+      <Filter>HexWorldAssetBundle</Filter>
+    </ClCompile>
       <Filter>CoW\Dia\Tests\GoogleTestsMain</Filter>
     </ClInclude>
     <ClInclude Include="..\World\WorldStep\WorldStepModule.h">

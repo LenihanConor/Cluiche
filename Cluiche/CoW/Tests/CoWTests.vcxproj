@@ -657,6 +657,7 @@
     <ClCompile Include="Hydrology\TestHydrologyDeterminism.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyMessages.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyTerrainBuilder.cpp" />
+    <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldsBaked.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
