@@ -27,6 +27,64 @@ StormMarkerConfig ClampStormMarkerConfig(const StormMarkerConfig& config)
     return c;
 }
 
+namespace
+{
+// One tweakable: {"value", "min", "max"}. Keeps `inout` on any malformed field.
+void ReadTweakable(const Json::Value& block, const char* key, float& inout, std::vector<std::string>* problems)
+{
+    if (!block.isMember(key)) { return; }
+    const Json::Value& e = block[key];
+    if (!e.isObject() || !e.isMember("value") || !e["value"].isNumeric())
+    {
+        if (problems) { problems->push_back(std::string("storm_markers.") + key + ": expected {\"value\": number, \"min\"?, \"max\"?}"); }
+        return;
+    }
+    float value = e["value"].asFloat();
+    const bool hasMin = e.isMember("min") && e["min"].isNumeric();
+    const bool hasMax = e.isMember("max") && e["max"].isNumeric();
+    const float lo = hasMin ? e["min"].asFloat() : value;
+    const float hi = hasMax ? e["max"].asFloat() : value;
+    if (hasMin && hasMax && lo > hi)
+    {
+        if (problems) { problems->push_back(std::string("storm_markers.") + key + ": min is greater than max"); }
+        return;
+    }
+    if (hasMin) { value = std::max(value, lo); }
+    if (hasMax) { value = std::min(value, hi); }
+    inout = value;
+}
+}
+
+StormMarkerConfig ParseStormMarkerConfig(const Json::Value& root, std::vector<std::string>* problems)
+{
+    StormMarkerConfig c;
+    if (!root.isObject() || !root.isMember("storm_markers")) { return c; }
+    const Json::Value& block = root["storm_markers"];
+    if (!block.isObject())
+    {
+        if (problems) { problems->push_back("storm_markers: expected an object"); }
+        return c;
+    }
+    ReadTweakable(block, "min_depth", c.minDepth, problems);
+    ReadTweakable(block, "ring_scale", c.ringScale, problems);
+    ReadTweakable(block, "ring_min_scale", c.ringMinScale, problems);
+    if (block.isMember("colour"))
+    {
+        const Json::Value& col = block["colour"];
+        bool ok = col.isArray() && col.size() == 4;
+        for (Json::ArrayIndex i = 0; ok && i < 4; ++i) { ok = col[i].isNumeric() && col[i].asInt() >= 0 && col[i].asInt() <= 255; }
+        if (ok)
+        {
+            c.red = static_cast<uint8_t>(col[0u].asInt());
+            c.green = static_cast<uint8_t>(col[1u].asInt());
+            c.blue = static_cast<uint8_t>(col[2u].asInt());
+            c.alpha = static_cast<uint8_t>(col[3u].asInt());
+        }
+        else if (problems) { problems->push_back("storm_markers.colour: expected [r, g, b, a] with each 0-255"); }
+    }
+    return ClampStormMarkerConfig(c);
+}
+
 StormMarkerFinder::StormMarkerFinder(uint32_t width, uint32_t height) : mWidth(width), mHeight(height)
 {
     const uint32_t n = width * height;

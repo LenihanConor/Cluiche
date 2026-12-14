@@ -120,6 +120,7 @@ private:
 
     std::unique_ptr<CoW::WeatherDebug::WeatherWindHexOverlay> mWindOverlay;   // before mView: destroyed after it
     std::unique_ptr<CoW::WeatherTestbed::WeatherStormMarkerOverlay> mStormOverlay;   // same rule
+    WeatherTestbed::StormMarkerConfig mStormConfig;   // from weather_view.json "storm_markers"; set before the overlay exists
     bool     mOverlayAdded = false;
     bool     mDetailAdded = false;
     bool     mObservationWired = false;

@@ -263,6 +263,8 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | weathertestbed | [spec](specs/) | 2026-12-13 | Marked done by `dia docs spec-done` |
 | 9 | WeatherTestbed | 2026-12-13 | Moved by `dia docs backlog move` |
 | CoW | **WeatherTestbed** | 2026-12-13 | Moved by `dia docs backlog move` |
+| CoW | **Weather card: clickable deepest low** | 2026-12-13 | Done 2026-12-13: select {x,y} on the CoW ViewerSection; the weather card's Deepest low row carries a viewer/select command (gridWidth in WeatherDebugStats). 3 ViewerSection tests + card test. |
+| CoW | **Storm markers: tweakables and E2E check** | 2026-12-13 | Done 2026-12-13: look numbers load from the storm_markers block of weather_view.json; E2E asserts the weather.storms overlay and loaded values. Live sliders not built. |
 
 ---
 

@@ -40,7 +40,8 @@ std::string ResolveAlias(const char* alias)
 // The weather view config lists the weather layers; the terrain base (Relief, and Elevation for its hillshade) is added here
 // from the worldgen sidecar so the "terrain under layer" shade and the fallback layer exist. Terrain layers carry no hotkey.
 HexWorldViewConfigResult LoadWeatherViewConfig(const std::string& configuredPath, const HexWorldOfferSource* sources,
-                                               const Dia::ValueSchema::ValueSchemaService* schema)
+                                               const Dia::ValueSchema::ValueSchemaService* schema,
+                                               WeatherTestbed::StormMarkerConfig& stormConfig)
 {
     const std::string path = configuredPath.empty() ? ResolveAlias(WeatherViewHost::kViewConfigAlias) : configuredPath;
     HexWorldViewConfigResult failed;
@@ -58,6 +59,10 @@ HexWorldViewConfigResult LoadWeatherViewConfig(const std::string& configuredPath
         DIA_LOG_ERROR(kLog, "WeatherViewHost: view config '%s' unreadable or invalid (%s)", path.c_str(), errs.c_str());
         return failed;
     }
+    std::vector<std::string> stormProblems;
+    stormConfig = WeatherTestbed::ParseStormMarkerConfig(root, &stormProblems);
+    for (const std::string& p : stormProblems)
+        DIA_LOG_WARNING(kLog, "WeatherViewHost: view config '%s': %s (default kept)", path.c_str(), p.c_str());
     HexWorldViewConfigResult result = HexWorldViewConfig::LoadFromJson(root, path.c_str(), sources, 2, schema,
                                                                        HexWorldViewConfig::DefaultReservedKeys());
     if (!result.loaded)
@@ -120,7 +125,7 @@ WeatherViewHost::WeatherViewHost(WeatherModule& weather, WorldGenSession& sessio
     vd.registrar = mDeps.registrar;
     vd.sources.push_back(HexWorldOfferSource{ &mTerrain, kTerrainOwner });
     vd.sources.push_back(HexWorldOfferSource{ &mOffer, kWeatherOwner });
-    vd.config = LoadWeatherViewConfig(mDeps.viewConfigPath, vd.sources.data(), mDeps.schema);
+    vd.config = LoadWeatherViewConfig(mDeps.viewConfigPath, vd.sources.data(), mDeps.schema, mStormConfig);
     vd.defaultLayerId = kBaseLayer;
     vd.windowSize = mDeps.windowSize;
     vd.getCamera = mDeps.getCamera;
@@ -247,6 +252,7 @@ bool WeatherViewHost::Build()
             return false;
         }
         mStormOverlay = std::make_unique<WeatherTestbed::WeatherStormMarkerOverlay>(mWeather.GetLayerSource());
+        mStormOverlay->SetConfig(mStormConfig);
         if (!mView->AddOverlay(mStormOverlay.get()))
             DIA_LOG_WARNING(kLog, "WeatherViewHost: hosting the storm-marker overlay failed; the view runs without storm markers");
         mOverlayAdded = true;
@@ -351,6 +357,15 @@ Json::Value WeatherViewHost::Status() const
         overlays.append(e);
     });
     r["overlays"] = overlays;
+    if (mStormOverlay)
+    {
+        const WeatherTestbed::StormMarkerConfig& s = mStormOverlay->Config();
+        Json::Value storm(Json::objectValue);
+        storm["minDepth"] = s.minDepth;
+        storm["ringScale"] = s.ringScale;
+        storm["ringMinScale"] = s.ringMinScale;
+        r["stormMarkers"] = storm;
+    }
     return r;
 }
 

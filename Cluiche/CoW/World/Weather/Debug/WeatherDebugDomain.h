@@ -91,6 +91,7 @@ struct WeatherDebugStats
     bool        lowKnown = false;               // the deepest low: the most negative committed pressureAnomaly
     float       lowAnomaly = 0.0f;
     uint32_t    lowCell = 0;
+    uint32_t    gridWidth = 0;                  // cells per row, to turn lowCell into {x,y} for the click (0: row not clickable)
     float       lowRainBoost = 1.0f;            // 1 + max(storm_rain_threshold - anomaly, 0) * storm_rain_gain
 
     std::vector<WeatherDebugInfluence> influences;

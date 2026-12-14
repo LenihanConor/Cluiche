@@ -19,6 +19,7 @@ namespace CoW { namespace DebugSections {
 //                                                 system's layers are greyed with the reason)
 //   looks   [{id, label, kind: "float"|"bool", value, enabled, note, min?, max?}]  the LOOK block; ranges come from the view config
 // Command `look {id, value}` sets one look live (value: number, or bool for a bool look); the page calls it, nothing else does.
+// Command `select {x, y}` selects one cell on the view (IWorldGenView::SelectCell); card rows with a `command` post it (the weather card's Deepest low).
 class ViewerSection : public Dia::VisualDebugger::ISection
 {
 public:

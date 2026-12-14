@@ -5,9 +5,11 @@
 
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
 #include <DiaCore/Colour/RGBA.h>
+#include <DiaCore/Json/external/json/json.h>
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #ifdef DIA_DEBUG
@@ -35,6 +37,13 @@ constexpr float kStormMarkerScaleMax = 4.0f;
 constexpr float kStormMarkerFullDepth = 0.5f;   // the pressureAnomaly clamp: a low this deep gets the full-size ring
 
 StormMarkerConfig ClampStormMarkerConfig(const StormMarkerConfig& config);
+
+// Reads the "storm_markers" block of weather_view.json:
+//   "storm_markers": { "min_depth": {"value":0.15,"min":0.02,"max":0.45}, "ring_scale": {...}, "ring_min_scale": {...},
+//                      "colour": [r, g, b, a] }
+// A missing block, key or field keeps the default. Each value is clamped to its own min/max (when given), then to the hard
+// ranges above. Anything malformed keeps the default for that key and appends a line to `problems` (may be null).
+StormMarkerConfig ParseStormMarkerConfig(const Json::Value& viewConfigRoot, std::vector<std::string>* problems);
 
 struct StormMarker
 {

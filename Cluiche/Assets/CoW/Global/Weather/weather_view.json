@@ -6,6 +6,12 @@
     "shade_strength": { "value": 0.35, "min": 0,   "max": 1 },
     "overlay_alpha":  { "value": 1,    "min": 0.2, "max": 1 }
   },
+  "storm_markers": {
+    "min_depth":      { "value": 0.15, "min": 0.02, "max": 0.45 },
+    "ring_scale":     { "value": 1.6,  "min": 0.3,  "max": 4.0 },
+    "ring_min_scale": { "value": 0.8,  "min": 0.3,  "max": 4.0 },
+    "colour": [255, 80, 220, 255]
+  },
   "fields": [
     { "id": "weather.moisture", "key": "moisture" },
     { "id": "weather.precipitation", "key": "precipitation" },

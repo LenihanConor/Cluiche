@@ -912,6 +912,7 @@ void WeatherModule::RefreshDebugStats()
                 s.lowCell = c;
             }
         }
+        s.gridWidth = sim->Terrain().width;
         if (s.lowKnown)
         {
             const float depth = params.stormRainThreshold - s.lowAnomaly;

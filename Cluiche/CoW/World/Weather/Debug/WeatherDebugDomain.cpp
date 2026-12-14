@@ -172,6 +172,16 @@ Json::Value NowSection(const WeatherDebugStats& s)
         std::string note = "cell " + std::to_string(s.lowCell) + " " + kDot + " ";
         note += s.lowRainBoost > 1.0005f ? std::string("rain ") + kTimes + Fmt("%.2f", s.lowRainBoost) : std::string("no rain boost");
         low["note"] = note;
+        if (s.gridWidth > 0)
+        {
+            // The panel posts this on click: the shared viewer section selects the cell (the row is plain text without a grid width).
+            Json::Value& cmd = low["command"] = Json::Value(Json::objectValue);
+            cmd["domain"] = "viewer";
+            cmd["name"] = "select";
+            Json::Value& args = cmd["args"] = Json::Value(Json::objectValue);
+            args["x"] = static_cast<int>(s.lowCell % s.gridWidth);
+            args["y"] = static_cast<int>(s.lowCell / s.gridWidth);
+        }
         rows.append(low);
     }
     return sec;

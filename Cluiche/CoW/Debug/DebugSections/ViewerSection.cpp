@@ -93,6 +93,21 @@ void ViewerSection::OnCommand(Dia::Core::StringCRC cmd, const Json::Value& args)
         }
         return;
     }
+    if (cmd == Dia::Core::StringCRC("select"))
+    {
+        const bool argsOk = args.isObject() && args["x"].isIntegral() && args["y"].isIntegral();
+        if (mView != nullptr && argsOk)
+        {
+            if (!mView->SelectCell(args["x"].asInt(), args["y"].asInt()))
+                DIA_LOG_WARNING("CoW", "ViewerSection: select (%d, %d) is outside the grid or the viewer is not built, ignored",
+                                args["x"].asInt(), args["y"].asInt());
+        }
+        else
+        {
+            DIA_LOG_WARNING("CoW", "ViewerSection: select needs a view and integer {x, y}, ignored");
+        }
+        return;
+    }
     DIA_LOG_WARNING("CoW", "ViewerSection: unknown command (the viewer domain card owns the others), ignored");
 }
 

@@ -638,6 +638,17 @@ TEST(WeatherDebugCard, DeepestLowRowShowsTheCellAndTheRainBoost)
     ASSERT_NE(nullptr, low);
     EXPECT_EQ("\xE2\x88\x92" "0.21", (*low)["value"].asString());
     EXPECT_EQ("cell 1417 \xC2\xB7 rain \xC3\x97" "1.24", (*low)["note"].asString());
+    EXPECT_FALSE(low->isMember("command"));   // no grid width known: plain text, not a dead click target
+
+    s.gridWidth = 104;   // 1417 = row 13, column 65
+    const Json::Value clickable = Card(s);
+    const Json::Value* click = Row(clickable, "Now", "Deepest low");
+    ASSERT_NE(nullptr, click);
+    ASSERT_TRUE((*click).isMember("command"));
+    EXPECT_EQ("viewer", (*click)["command"]["domain"].asString());
+    EXPECT_EQ("select", (*click)["command"]["name"].asString());
+    EXPECT_EQ(65, (*click)["command"]["args"]["x"].asInt());
+    EXPECT_EQ(13, (*click)["command"]["args"]["y"].asInt());
 
     s.lowAnomaly = -0.05f;   // above the storm line: no boost
     s.lowRainBoost = 1.0f;

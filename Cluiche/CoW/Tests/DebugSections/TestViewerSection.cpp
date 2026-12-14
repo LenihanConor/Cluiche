@@ -29,7 +29,16 @@ struct ViewerRig
 // A view that offers two systems (one not ready) and the four looks, enough to drive the section's look block.
 struct LookView : CoW::IWorldGenView
 {
-    bool SelectCell(int, int) override { return false; }
+    bool SelectCell(int x, int y) override
+    {
+        ++selectCalls;
+        lastX = x;
+        lastY = y;
+        return x >= 0 && x < 10 && y >= 0 && y < 10;   // a 10 x 10 grid
+    }
+    int selectCalls = 0;
+    int lastX = -1;
+    int lastY = -1;
     void ClearSelection() override {}
     bool HasSelection() override { return false; }
     bool GetSelection(int&, int&) override { return false; }
@@ -141,6 +150,56 @@ TEST(ViewerSection, LookCommandWithBadArgsOrNoViewIsANoOp)
     bare.GetJSONState(out);
     EXPECT_FALSE(out.isMember("looks"));
     EXPECT_FALSE(out.isMember("systems"));
+}
+
+TEST(ViewerSection, SelectCommandSelectsThatCellOnTheView)
+{
+    LookView view;
+    ViewerSection section(std::string("celllayers"), &view);
+    Json::Value args(Json::objectValue);
+    args["x"] = 3;
+    args["y"] = 7;
+    section.OnCommand(StringCRC("select"), args);
+    EXPECT_EQ(view.selectCalls, 1);
+    EXPECT_EQ(view.lastX, 3);
+    EXPECT_EQ(view.lastY, 7);
+}
+
+TEST(ViewerSection, SelectCommandOutsideTheGridStillReachesTheViewWhichRefusesIt)
+{
+    LookView view;
+    ViewerSection section(std::string("celllayers"), &view);
+    Json::Value args(Json::objectValue);
+    args["x"] = 99;
+    args["y"] = 0;
+    section.OnCommand(StringCRC("select"), args);   // refused by the view (returns false): logged, no crash
+    EXPECT_EQ(view.selectCalls, 1);
+    EXPECT_EQ(view.lastX, 99);
+}
+
+TEST(ViewerSection, SelectCommandWithBadArgsOrNoViewIsANoOp)
+{
+    LookView view;
+    ViewerSection section(std::string("celllayers"), &view);
+    section.OnCommand(StringCRC("select"), Json::Value());
+    Json::Value noY(Json::objectValue);
+    noY["x"] = 1;
+    section.OnCommand(StringCRC("select"), noY);
+    Json::Value text(Json::objectValue);
+    text["x"] = "1";
+    text["y"] = "2";
+    section.OnCommand(StringCRC("select"), text);
+    Json::Value fraction(Json::objectValue);
+    fraction["x"] = 1.5;
+    fraction["y"] = 2.5;
+    section.OnCommand(StringCRC("select"), fraction);
+    EXPECT_EQ(view.selectCalls, 0);
+
+    ViewerSection bare(std::string("celllayers"));
+    Json::Value ok(Json::objectValue);
+    ok["x"] = 1;
+    ok["y"] = 1;
+    bare.OnCommand(StringCRC("select"), ok);   // no view: ignored, no crash
 }
 
 TEST(ViewerSection, SetViewerDomainWithAViewRegistersASectionThatCarriesLooks)

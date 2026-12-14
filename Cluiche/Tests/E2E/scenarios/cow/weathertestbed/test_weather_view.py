@@ -57,6 +57,11 @@ def test_weather_testbed_hosts_the_shared_view_with_a_weather_layer(dia_client):
         wind = [o for o in v["overlays"] if o["id"].endswith("wind")]
         assert len(wind) == 1 and wind[0]["enabled"] is True and wind[0]["available"] is True, v["overlays"]
 
+        storms = [o for o in v["overlays"] if o["id"] == "weather.storms"]
+        assert len(storms) == 1 and storms[0]["enabled"] is True, v["overlays"]     # storm markers listed and on by default
+        sm = v["stormMarkers"]                                                      # look numbers came from weather_view.json
+        assert abs(sm["minDepth"] - 0.15) < 1e-3 and abs(sm["ringScale"] - 1.6) < 1e-3 and abs(sm["ringMinScale"] - 0.8) < 1e-3, sm
+
         assert v["gridWidth"] > 1 and v["gridHeight"] > 1, v                        # a real world's grid, not the placeholder
         v = _poll(c, lambda: _view(c), lambda s: s.get("uploadCount", 0) >= 1, "the viewer uploaded layer data")
         assert v["readFailures"] == 0, v
