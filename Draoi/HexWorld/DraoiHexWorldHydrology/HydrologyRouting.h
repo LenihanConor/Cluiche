@@ -48,7 +48,7 @@ struct CascadeScratch
     // Local passes (P0, P2): per-cell staging of water that landed on an inundated cell (gathered per basin in basin cell
     // order, no atomics), and four per-chunk partial sums (in, drawOut, drawUnmet, etOut) over fixed kLocalChunkCells chunks.
     Dia::Core::Containers::DynamicArray<double> cellDirect;   // per cell
-    Dia::Core::Containers::DynamicArray<double> chunkAcc;     // 4 per local chunk
+    Dia::Core::Containers::DynamicArray<double> chunkAcc;     // kChunkAccStride per local chunk (4 used by the local passes, 6 by P11)
     // P8 recharge: every non-Ocean river cell in ascending cell-id order, built once at Initialise (BuildRoutingTables). The
     // serial recharge loop walks it and skips the rivers not in flood this week, so Step never allocates.
     Dia::Core::Containers::DynamicArray<uint32_t> riverCells;
@@ -57,6 +57,7 @@ struct CascadeScratch
 // Local passes run over fixed chunks of cells so per-chunk partial sums, combined in chunk order, are identical at any
 // executor split.
 static constexpr uint32_t kLocalChunkCells = 256;
+static constexpr uint32_t kChunkAccStride = 8;   // doubles per local chunk in CascadeScratch::chunkAcc
 
 // Builds `out` (replacing it). `basinPit[w]` is working basin w's pit cell; `topoOrder` is the topological order of all
 // nodes. Allocates (called once at Initialise).

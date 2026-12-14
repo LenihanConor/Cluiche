@@ -5,33 +5,61 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace Draoi::HexWorld::Hydrology {
+
+namespace {
+
+// Per-chunk partial store sums, indexed soil, ground, surface, river, ice, glacier (Ocean cells hold nothing and are skipped).
+void SumChunkStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const HydrologyFields& f, uint32_t lo, uint32_t hi,
+                    double* acc)
+{
+    for (uint32_t i = 0; i < 6; ++i) acc[i] = 0.0;
+    for (uint32_t c = lo; c < hi; ++c)
+    {
+        if (terrain.biome[c] == oceanBiome) continue;
+        acc[0] += f.soilMoisture[c];
+        acc[1] += f.groundWater[c];
+        acc[2] += f.surfaceWater[c];
+        acc[3] += f.riverStore[c];
+        acc[4] += f.ice[c];
+        acc[5] += f.glacier[c];
+    }
+}
+
+// Folds chunk partials (stride kChunkAccStride) in chunk order, adds the basin volumes (basin order) and writes the per-store
+// split and `storage` = soil + ground + surface + river + basin + ice + glacier, so the split sums to storage exactly.
+void FoldStores(const double* partial, uint32_t chunks, const BasinState& basins, WaterTotals& totals)
+{
+    double s[6] = { 0, 0, 0, 0, 0, 0 };
+    for (uint32_t g = 0; g < chunks; ++g)
+        for (uint32_t i = 0; i < 6; ++i) s[i] += partial[kChunkAccStride * g + i];
+    double basin = 0.0;
+    for (uint32_t w = 0; w < basins.volume.Size(); ++w) basin += basins.volume[w];
+    totals.soilStore = s[0];
+    totals.groundStore = s[1];
+    totals.surfaceStore = s[2];
+    totals.riverStore = s[3];
+    totals.basinStore = basin;
+    totals.iceStore = s[4];
+    totals.glacierStore = s[5];
+    totals.storage = totals.soilStore + totals.groundStore + totals.surfaceStore + totals.riverStore + totals.basinStore +
+                     totals.iceStore + totals.glacierStore;
+}
+
+} // namespace
 
 void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const HydrologyFields& fields,
                const BasinState& basins, WaterTotals& totals)
 {
-    double soil = 0, ground = 0, surface = 0, river = 0, ice = 0, glacier = 0, basin = 0;
     const uint32_t n = fields.CellCount();
-    for (uint32_t c = 0; c < n; ++c)
-    {
-        if (terrain.biome[c] == oceanBiome) continue;
-        soil += fields.soilMoisture[c];
-        ground += fields.groundWater[c];
-        surface += fields.surfaceWater[c];
-        river += fields.riverStore[c];
-        ice += fields.ice[c];
-        glacier += fields.glacier[c];
-    }
-    for (uint32_t w = 0; w < basins.volume.Size(); ++w) basin += basins.volume[w];
-    totals.soilStore = soil;
-    totals.groundStore = ground;
-    totals.surfaceStore = surface;
-    totals.riverStore = river;
-    totals.iceStore = ice;
-    totals.glacierStore = glacier;
-    totals.basinStore = basin;
-    totals.storage = soil + ground + surface + river + ice + glacier + basin;
+    const uint32_t chunks = (n + kLocalChunkCells - 1) / kLocalChunkCells;
+    std::vector<double> partial(static_cast<size_t>(kChunkAccStride) * chunks, 0.0);
+    for (uint32_t g = 0; g < chunks; ++g)
+        SumChunkStores(terrain, oceanBiome, fields, g * kLocalChunkCells, std::min(n, (g + 1) * kLocalChunkCells),
+                       &partial[kChunkAccStride * g]);
+    FoldStores(partial.data(), chunks, basins, totals);
 }
 
 namespace {
@@ -657,10 +685,91 @@ void P10GlacierCounters(StepContext& ctx)
     });
 }
 
+// Pushes a negative store on to the next one in the chain (the cell's stores, in the order surface, soil, ground, river, ice,
+// glacier): the store is set to 0 and the shortfall is carried into the next, so the cell total is unchanged. A shortfall left
+// after the last store is taken back from the earlier stores (glacier first), so the total is still unchanged. NaN is not water
+// and reads as 0. Nothing is ever added to or removed from a cell with a non-negative total.
+void ClampCellStores(HydrologyFields& f, uint32_t c)
+{
+    float* store[6] = { &f.surfaceWater[c], &f.soilMoisture[c], &f.groundWater[c], &f.riverStore[c], &f.ice[c], &f.glacier[c] };
+    bool dirty = false;
+    for (float* s : store) dirty |= !(*s >= 0.0f);
+    if (!dirty) return;
+    double carry = 0.0;
+    for (float* s : store)
+    {
+        if (std::isnan(*s)) *s = 0.0f;
+        const double x = static_cast<double>(*s) + carry;
+        if (x < 0.0) { carry = x; *s = 0.0f; }
+        else { carry = 0.0; *s = static_cast<float>(x); }
+    }
+    for (int i = 5; i >= 0 && carry < 0.0; --i)
+    {
+        const double take = std::min(static_cast<double>(*store[i]), -carry);
+        *store[i] = static_cast<float>(static_cast<double>(*store[i]) - take);
+        carry += take;
+    }
+}
+
+// Non-negative clamp of a flow or counter-like float (not a store): NaN and negative read as 0.
+inline void ClampFlow(float& v) { if (!(v >= 0.0f)) v = 0.0f; }
+
+// P11 Clamp and totals. Clamps every field (see ClampCellStores; basin volumes push a negative on to the next basin, the last
+// one is covered from the earlier basins; iceFraction to [0, 1]; flows to >= 0), then sums every store per fixed chunk in double,
+// combined in chunk order (bit-identical at any executor split), and reports `error`. The clamp never touches a non-negative
+// store and never "corrects" the balance (GDD EC-12).
 void P11ClampAndTotals(StepContext& ctx)
 {
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    BasinState& basins = *ctx.basins;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint32_t n = f.CellCount();
+    const uint32_t chunks = (n + kLocalChunkCells - 1) / kLocalChunkCells;
+    double* partial = &ctx.cascade->chunkAcc[0];
+    ctx.executor->ParallelFor(chunks, 1, [&](uint32_t begin, uint32_t end) {
+        for (uint32_t g = begin; g < end; ++g)
+        {
+            const uint32_t lo = g * kLocalChunkCells, hi = std::min(n, (g + 1) * kLocalChunkCells);
+            for (uint32_t c = lo; c < hi; ++c)
+            {
+                ClampFlow(f.riverFlow[c]);
+                ClampFlow(f.meanFlow[c]);
+                if (terrain.biome[c] == ocean)
+                {
+                    ClampFlow(f.surfaceWater[c]); ClampFlow(f.soilMoisture[c]); ClampFlow(f.groundWater[c]);
+                    ClampFlow(f.riverStore[c]); ClampFlow(f.ice[c]); ClampFlow(f.glacier[c]);
+                }
+                else
+                    ClampCellStores(f, c);
+            }
+            SumChunkStores(terrain, ocean, f, lo, hi, &partial[kChunkAccStride * g]);
+        }
+    });
+
+    const uint32_t bn = basins.volume.Size();
+    double carry = 0.0;
+    for (uint32_t w = 0; w < bn; ++w)
+    {
+        if (std::isnan(basins.volume[w])) basins.volume[w] = 0.0f;
+        const double x = static_cast<double>(basins.volume[w]) + carry;
+        if (x < 0.0) { carry = x; basins.volume[w] = 0.0f; }
+        else { carry = 0.0; basins.volume[w] = static_cast<float>(x); }
+    }
+    for (uint32_t w = bn; w-- > 0 && carry < 0.0;)
+    {
+        const double take = std::min(static_cast<double>(basins.volume[w]), -carry);
+        basins.volume[w] = static_cast<float>(static_cast<double>(basins.volume[w]) - take);
+        carry += take;
+    }
+    for (uint32_t w = 0; w < bn; ++w)
+    {
+        float& ice = basins.iceFraction[w];
+        ice = std::isnan(ice) ? 0.0f : std::min(1.0f, std::max(0.0f, ice));
+    }
+
     WaterTotals& t = *ctx.totals;
-    SumStores(*ctx.terrain, ctx.oceanBiome, *ctx.fields, *ctx.basins, t);
+    FoldStores(partial, chunks, basins, t);
     t.error = t.in - (t.seaOut + t.etOut + t.drawOut + t.basinEvapOut) - (t.storage - ctx.storagePrev);
 }
 

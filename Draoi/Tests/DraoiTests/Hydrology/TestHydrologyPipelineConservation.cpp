@@ -1,3 +1,415 @@
-// Hydrology pipeline: conservation checks and mass balance validation tests.
+// Hydrology pipeline: P11 clamp, totals and the per-week water balance (water-pipeline task 21, ACs 22 and 24).
+// Spec: docs/specs/applications/cow/systems/draoihexworldhydrology/water-pipeline.md (pass 11, "Water balance")
 #include <gtest/gtest.h>
+
+#include <DiaParallelExecutor/SerialExecutor.h>
+#include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
+#include <DraoiHexWorldHydrology/HydrologySimulation.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestAccess.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestExecutors.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+namespace
+{
+    using namespace Draoi::HexWorld;
+    using namespace Draoi::HexWorld::Hydrology;
+    namespace HT = Draoi::HexWorld::Hydrology::Testing;
+    namespace T = Draoi::HexWorld::Testing;
+
+    HydrologyTerrain AllLand(HydrologyTerrain t)
+    {
+        const BiomeIndex land = T::ShippedBiomeRegistry().Role(BiomeRole::Fallback);
+        for (uint32_t i = 0; i < t.biome.Size(); ++i) t.biome[i] = land;
+        return t;
+    }
+
+    void SetOcean(HydrologyTerrain& t, uint32_t cell)
+    {
+        t.biome[cell] = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    }
+
+    uint32_t At(const HydrologyTerrain& t, uint32_t x, uint32_t y) { return TestGridDetail::Idx(t, x, y); }
+
+    void ExpectBalance(const WaterTotals& t, const char* what = "", uint32_t week = 0)
+    {
+        const double out = t.seaOut + t.etOut + t.drawOut + t.basinEvapOut;
+        const double scale = std::max({ t.in, out, 1.0 });
+        EXPECT_LE(std::abs(t.error), 1e-4 * scale)
+            << what << " week " << week << " in=" << t.in << " out=" << out << " error=" << t.error;
+    }
+
+    // Scripted weekly input over every cell (ocean cells included, so the land-only rules are exercised).
+    struct Script
+    {
+        std::vector<float> rain, temp, glacier, extra, gwi, draw;
+        bool extreme = false;
+        explicit Script(uint32_t n) : rain(n), temp(n), glacier(n), extra(n), gwi(n), draw(n) {}
+
+        WaterInput Week(uint32_t w)
+        {
+            const uint32_t n = static_cast<uint32_t>(rain.size());
+            const float base = w < 10 ? 0.02f : (w < 16 ? 0.2f : std::min(1.0f, 0.35f + 0.55f * (0.5f + 0.5f * std::sin(static_cast<float>(w)))));
+            for (uint32_t c = 0; c < n; ++c)
+            {
+                rain[c] = static_cast<float>((c * 37u + w * 13u) % 17u) / 17.0f * (extreme ? 1.0e4f : 0.8f);
+                temp[c] = std::min(1.0f, std::max(0.0f, base + 0.05f * (static_cast<float>(c % 3u) - 1.0f)));
+                glacier[c] = (c % 11u == 0u && w % 5u == 0u) ? 0.05f : 0.0f;
+                const float big = extreme ? 1.0e6f : 1.0f;
+                extra[c] = 0.0f;
+                if (c % 7u == 0u && w % 4u == 0u) extra[c] = 0.5f * big;
+                if (c % 13u == 0u && w % 3u == 0u) extra[c] = -0.3f * big;
+                gwi[c] = 0.0f;
+                if (c % 5u == 0u && w % 2u == 0u) gwi[c] = 0.05f * big;
+                if (c % 9u == 0u && w % 2u == 1u) gwi[c] = -0.2f * big;
+                draw[c] = (c % 6u == 0u) ? (extreme ? 1.0e5f : 0.1f) : 0.0f;
+            }
+            WaterInput in;
+            in.waterToGround = rain.data();
+            in.temperature = temp.data();
+            in.glacierInput = glacier.data();
+            in.extraWater = extra.data();
+            in.groundWaterInfluence = gwi.data();
+            in.sinks.draw = draw.data();
+            in.week = static_cast<uint8_t>(w % 52u);
+            return in;
+        }
+    };
+
+    struct Rig
+    {
+        HydrologySimulation sim;
+        HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
+        HydrologyFields& F() { return HT::MutableFields(sim); }
+        // Isolates P11: every other pass moves no water except what the test scripts.
+        void Quiet()
+        {
+            params.freezeRate = 0.0f;
+            std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
+            params.evapEtRate = params.evapSurfaceRate = 0.0f;
+            params.routingSurfaceRetention = 1.0e6f;
+            params.routingBaseflowRate = 0.0f;
+        }
+        void StepZero()
+        {
+            std::vector<float> zero(F().CellCount(), 0.0f);
+            WaterInput in;
+            in.waterToGround = zero.data();
+            in.temperature = zero.data();
+            Dia::ParallelExecutor::SerialExecutor ex;
+            sim.Step(params, in, ex);
+        }
+    };
+
+    void ExpectNonNegativeFinite(const HydrologySimulation& sim, uint32_t week)
+    {
+        const HydrologyFields& f = sim.Fields();
+        for (uint32_t c = 0; c < f.CellCount(); ++c)
+        {
+            const float v[8] = { f.surfaceWater[c], f.soilMoisture[c], f.groundWater[c], f.riverStore[c], f.riverFlow[c],
+                                 f.meanFlow[c], f.ice[c], f.glacier[c] };
+            for (int i = 0; i < 8; ++i)
+            {
+                EXPECT_TRUE(std::isfinite(v[i])) << "week " << week << " cell " << c << " field " << i;
+                EXPECT_GE(v[i], 0.0f) << "week " << week << " cell " << c << " field " << i;
+            }
+        }
+        const BasinState& b = sim.Basins();
+        for (uint32_t w = 0; w < b.volume.Size(); ++w)
+        {
+            EXPECT_GE(b.volume[w], 0.0f) << "week " << week << " basin " << w;
+            EXPECT_TRUE(std::isfinite(b.volume[w]));
+            EXPECT_GE(b.iceFraction[w], 0.0f);
+            EXPECT_LE(b.iceFraction[w], 1.0f);
+        }
+    }
+
+    // The three hand-built grids with Ocean mouths.
+    HydrologyTerrain MakeChainGrid()
+    {
+        HydrologyTerrain t = AllLand(MakeLongChain(40, 0.5f));
+        SetOcean(t, At(t, 0, 39));
+        return t;
+    }
+    HydrologyTerrain MakeBasinChainGrid()
+    {
+        HydrologyTerrain t = AllLand(MakeBasinChain3());
+        SetOcean(t, At(t, 1, 7));
+        return t;
+    }
+    HydrologyTerrain MakeFloodplainGrid()
+    {
+        HydrologyTerrain t = AllLand(MakeFloodplain());
+        SetOcean(t, At(t, 9, 7));
+        SetOcean(t, At(t, 0, 0));
+        return t;
+    }
+
+    void RunBalanceWeeks(const HydrologyTerrain& t, const char* what, uint32_t weeks)
+    {
+        Rig r;
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        Script script(t.biome.Size());
+        Dia::ParallelExecutor::SerialExecutor ex;
+        for (uint32_t w = 0; w < weeks; ++w)
+        {
+            r.sim.Step(r.params, script.Week(w), ex);
+            ExpectBalance(r.sim.LastTotals(), what, w);
+            ExpectNonNegativeFinite(r.sim, w);
+        }
+    }
+}
+
+// AC 22: |error| <= 1e-4 * max(in, out, 1) every week, shipped defaults (all passes live), scripted rain / freezing weeks /
+// glacier input / positive and negative groundWaterInfluence / signed extraWater / draws.
+TEST(HydrologyPipelineConservation, BalanceHoldsEveryWeekOnChain)
+{
+    RunBalanceWeeks(MakeChainGrid(), "chain", 52);
+}
+
+TEST(HydrologyPipelineConservation, BalanceHoldsEveryWeekOnBasinChain)
+{
+    RunBalanceWeeks(MakeBasinChainGrid(), "basin-chain", 52);
+}
+
+TEST(HydrologyPipelineConservation, BalanceHoldsEveryWeekOnFloodplain)
+{
+    RunBalanceWeeks(MakeFloodplainGrid(), "floodplain", 52);
+}
+
+// AC 24: no field is ever negative or non-finite after extreme and negative inputs, and the balance still closes.
+TEST(HydrologyPipelineConservation, NoNegativeFieldsAfterExtremeInputs)
+{
+    for (int grid = 0; grid < 2; ++grid)
+    {
+        const HydrologyTerrain t = grid == 0 ? MakeChainGrid() : MakeBasinChainGrid();
+        Rig r;
+        ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+        Script script(t.biome.Size());
+        script.extreme = true;
+        Dia::ParallelExecutor::SerialExecutor ex;
+        for (uint32_t w = 0; w < 24; ++w)
+        {
+            r.sim.Step(r.params, script.Week(w), ex);
+            ExpectNonNegativeFinite(r.sim, w);
+            const WaterTotals& tot = r.sim.LastTotals();
+            EXPECT_TRUE(std::isfinite(tot.storage)) << "week " << w;
+            ExpectBalance(tot, grid == 0 ? "extreme chain" : "extreme basin-chain", w);
+        }
+    }
+}
+
+// Clamping never changes the balance: a negative soil store is pushed on to the next store (ground water), so the total
+// is unchanged and nothing is added or removed to "fix" it (GDD EC-12).
+TEST(HydrologyPipelineConservation, NegativeSoilPushedToNextStore)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeFloodplain());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const uint32_t c = At(t, 1, 1);
+    HydrologyFields& f = r.F();
+    for (uint32_t i = 0; i < f.CellCount(); ++i) f.soilMoisture[i] = f.groundWater[i] = 0.0f;
+    f.soilMoisture[c] = -0.2f;
+    f.groundWater[c] = 0.5f;
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    const HydrologyFields& after = r.sim.Fields();
+    EXPECT_FLOAT_EQ(after.soilMoisture[c], 0.0f);
+    EXPECT_NEAR(after.groundWater[c], 0.3f, 1e-6f);
+    const WaterTotals& tot = r.sim.LastTotals();
+    EXPECT_NEAR(tot.storage, 0.3, 1e-6);
+    EXPECT_LE(std::abs(tot.error), 1e-6);
+    ExpectNonNegativeFinite(r.sim, 0);
+}
+
+// A negative store with no positive store after it in the chain is covered from the earlier stores, never dropped.
+TEST(HydrologyPipelineConservation, NegativeLastStoreCoveredByEarlierStores)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeFloodplain());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const uint32_t c = At(t, 1, 1);
+    HydrologyFields& f = r.F();
+    for (uint32_t i = 0; i < f.CellCount(); ++i) f.soilMoisture[i] = f.groundWater[i] = 0.0f;
+    f.glacier[c] = -0.5f;
+    f.surfaceWater[c] = 2.0f;
+    f.soilMoisture[c] = 0.1f;
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    const HydrologyFields& after = r.sim.Fields();
+    EXPECT_FLOAT_EQ(after.glacier[c], 0.0f);
+    EXPECT_NEAR(after.soilMoisture[c] + after.surfaceWater[c], 1.6, 1e-6);
+    const WaterTotals& tot = r.sim.LastTotals();
+    EXPECT_NEAR(tot.storage, 1.6, 1e-6);
+    EXPECT_LE(std::abs(tot.error), 1e-6);
+    ExpectNonNegativeFinite(r.sim, 0);
+}
+
+TEST(HydrologyPipelineConservation, NegativeFlowFieldsClampToZero)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeFloodplain());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const uint32_t c = At(t, 1, 1);
+    r.F().meanFlow[c] = -3.0f;
+    r.F().surfaceWater[c] = std::nanf("");
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    EXPECT_GE(r.sim.Fields().meanFlow[c], 0.0f);
+    EXPECT_TRUE(std::isfinite(r.sim.Fields().surfaceWater[c]));
+    EXPECT_GE(r.sim.Fields().surfaceWater[c], 0.0f);
+    EXPECT_TRUE(std::isfinite(r.sim.LastTotals().storage));
+}
+
+TEST(HydrologyPipelineConservation, IceFractionClampedToUnitRange)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeBasinChain3());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    BasinState& b = HT::MutableBasins(r.sim);
+    ASSERT_GE(b.iceFraction.Size(), 2u);
+    b.iceFraction[0] = 3.0f;
+    b.iceFraction[1] = -0.7f;
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    EXPECT_LE(r.sim.Basins().iceFraction[0], 1.0f);
+    EXPECT_GE(r.sim.Basins().iceFraction[0], 0.0f);
+    EXPECT_GE(r.sim.Basins().iceFraction[1], 0.0f);
+    EXPECT_LE(r.sim.Basins().iceFraction[1], 1.0f);
+}
+
+TEST(HydrologyPipelineConservation, NegativeBasinVolumeNeverNegativeAndBalanced)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeBasinChain3());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    BasinState& b = HT::MutableBasins(r.sim);
+    ASSERT_GE(b.volume.Size(), 3u);
+    b.volume[0] = 0.5f;
+    b.volume[1] = -0.2f;
+    b.volume[2] = 0.5f;
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    ExpectNonNegativeFinite(r.sim, 0);
+    EXPECT_LE(std::abs(r.sim.LastTotals().error), 1e-4 * std::max(1.0, r.sim.LastTotals().in));
+}
+
+// Totals equal an independent cell-order double reduction, and the per-store split sums to storage exactly.
+TEST(HydrologyPipelineConservation, TotalsMatchIndependentReductionAndSplitSumsToStorage)
+{
+    const HydrologyTerrain t = MakeChainGrid();
+    Rig r;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    Script script(t.biome.Size());
+    Dia::ParallelExecutor::SerialExecutor ex;
+    const BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
+    for (uint32_t w = 0; w < 30; ++w)
+    {
+        r.sim.Step(r.params, script.Week(w), ex);
+        const WaterTotals& tot = r.sim.LastTotals();
+        const HydrologyFields& f = r.sim.Fields();
+        double soil = 0, ground = 0, surface = 0, river = 0, ice = 0, glacier = 0, basin = 0;
+        for (uint32_t c = 0; c < f.CellCount(); ++c)
+        {
+            if (t.biome[c] == ocean) continue;
+            soil += f.soilMoisture[c];
+            ground += f.groundWater[c];
+            surface += f.surfaceWater[c];
+            river += f.riverStore[c];
+            ice += f.ice[c];
+            glacier += f.glacier[c];
+        }
+        for (uint32_t b = 0; b < r.sim.Basins().volume.Size(); ++b) basin += r.sim.Basins().volume[b];
+        auto near = [&](double ref, double got, const char* name) {
+            EXPECT_NEAR(ref, got, 1e-9 * std::max(1.0, std::abs(ref))) << name << " week " << w;
+        };
+        near(soil, tot.soilStore, "soil");
+        near(ground, tot.groundStore, "ground");
+        near(surface, tot.surfaceStore, "surface");
+        near(river, tot.riverStore, "river");
+        near(ice, tot.iceStore, "ice");
+        near(glacier, tot.glacierStore, "glacier");
+        near(basin, tot.basinStore, "basin");
+        const double split = tot.soilStore + tot.groundStore + tot.surfaceStore + tot.riverStore + tot.basinStore +
+                             tot.iceStore + tot.glacierStore;
+        EXPECT_TRUE(split == tot.storage) << "week " << w << " split " << split << " storage " << tot.storage;
+    }
+}
+
+// `in` counts land cells only (Ocean rain and Ocean groundWaterInfluence are excluded) and includes positive influence.
+TEST(HydrologyPipelineConservation, InCountsLandOnlyAndPositiveGroundInfluence)
+{
+    Rig r;
+    r.Quiet();
+    HydrologyTerrain t = AllLand(MakeFloodplain());
+    const uint32_t sea = At(t, 9, 7), land = At(t, 1, 1);
+    SetOcean(t, sea);
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    const uint32_t n = t.biome.Size();
+    std::vector<float> rain(n, 0.0f), temp(n, 0.0f), gwi(n, 0.0f), draw(n, 0.0f);
+    rain[sea] = 5.0f;
+    gwi[sea] = 4.0f;
+    gwi[land] = 0.25f;
+    draw[At(t, 2, 1)] = 3.0f;       // nothing to draw there: reported as unmet, not part of out
+    WaterInput in;
+    in.waterToGround = rain.data();
+    in.temperature = temp.data();
+    in.groundWaterInfluence = gwi.data();
+    in.sinks.draw = draw.data();
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.F().soilMoisture[At(t, 2, 1)] = r.F().groundWater[At(t, 2, 1)] = 0.0f;
+    r.sim.RebaselineStorage();
+    r.sim.Step(r.params, in, ex);
+    const WaterTotals& tot = r.sim.LastTotals();
+    EXPECT_NEAR(tot.in, 0.25, 1e-9);
+    EXPECT_NEAR(tot.drawUnmet, 3.0, 1e-9);
+    EXPECT_NEAR(tot.drawOut, 0.0, 1e-9);
+    EXPECT_LE(std::abs(tot.error), 1e-6);
+}
+
+// Totals (and the balance) are bit-identical at 1, 2, 7, 16 ranges, with the serial executor, and in reverse order.
+TEST(HydrologyPipelineConservation, TotalsBitIdenticalAtAnyRangeCount)
+{
+    HydrologyTerrain t = AllLand(MakeLongChain(400, 0.05f));    // 800 cells: four local chunks
+    SetOcean(t, At(t, 0, 399));
+    auto run = [&](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        Rig r;
+        EXPECT_TRUE(r.Init(t)) << r.err.AsCStr();
+        Script script(t.biome.Size());
+        std::vector<WaterTotals> out;
+        for (uint32_t w = 0; w < 52; ++w)
+        {
+            r.sim.Step(r.params, script.Week(w), ex);
+            out.push_back(r.sim.LastTotals());
+            ExpectBalance(r.sim.LastTotals(), "bit-identical", w);
+        }
+        return out;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const std::vector<WaterTotals> ref = run(serial);
+    auto expectSame = [&](const std::vector<WaterTotals>& got, const char* name) {
+        ASSERT_EQ(got.size(), ref.size());
+        for (size_t i = 0; i < ref.size(); ++i)
+            EXPECT_EQ(0, std::memcmp(&ref[i], &got[i], sizeof(WaterTotals))) << name << " week " << i;
+    };
+    for (uint32_t n : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(n);
+        expectSame(run(ex), "fixed");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}
