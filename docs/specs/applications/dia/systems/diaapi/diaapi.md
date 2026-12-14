@@ -94,7 +94,7 @@ DiaAPI <command> --help          # Show command-specific help
 | help-system | Auto-generated help text from registered commands | [help-system.md](help-system.md) | Done |
 | event-system | Lifecycle events for command execution | [event-system.md](event-system.md) | Done |
 | python-bindings | Automatic Python exposure of all registered commands via DiaPython | [python-bindings.md](python-bindings.md) | Done |
-| command-effect-tags | observe / control / destructive tag and per-call risk check across DiaAPI, sim-hosted and editor action registries; folds in the flow editor's RiskAssessor | [command-effect-tags.md](command-effect-tags.md) | Draft |
+| command-effect-tags | observe / control / destructive tag and per-call risk check across DiaAPI, sim-hosted and editor action registries; folds in the flow editor's RiskAssessor | [command-effect-tags.md](command-effect-tags.md) | Approved |
 
 ## Platform Primitives Used
 

@@ -1,7 +1,7 @@
 # Feature Spec: Command Effect Tags
 
 **Parent:** @docs/specs/applications/dia/systems/diaapi/diaapi.md
-**Status:** Draft
+**Status:** Approved
 **Research:** docs/research/tool_tiers_hexworld_worldsim/choose.md (C6)
 
 ## Summary
@@ -123,7 +123,7 @@ Today the same fields are declared separately in `CommandInfo`, `CommandInfoJson
 
 1. Add `RiskAssessor::AssessType(const char* commandType, bool isLiveConnected)`. `Assess(ICommand&, ...)` delegates to it, so one table of six conditions and descriptions remains.
 2. `manifest.applyCommand` is registered with `effect = kControl` and `riskCheck` = a lambda that reads `params["commandType"]`, asks `mGameConnection` whether the editor is live, and calls `AssessType`.
-3. `HandleRiskCheck` calls `RiskAssessor::AssessType` and its hardcoded list is deleted. `risk.check` stays as a thin alias for one release (see Open Design Question 3). `risk.confirm` (no-op) is removed.
+3. `HandleRiskCheck`, `risk.check` and `risk.confirm` are removed; `actions.check_risk` replaces them (Open Design Question 3).
 4. Other flow editor actions get tags: `manifest.load` / `manifest.save` = control, state and type queries = observe.
 
 ### DiaChat
@@ -152,7 +152,7 @@ Today the same fields are declared separately in `CommandInfo`, `CommandInfoJson
 | AC-5 | Editor manifest JSON carries `effect` and `hasRiskCheck` | GoogleTest |
 | AC-6 | `RiskAssessor::AssessType` returns the same six conditions as `Assess`, and none when not live; existing `TestRiskAssessor` passes unchanged | GoogleTest |
 | AC-7 | `manifest.applyCommand` risk check: RemovePU while live is risky, RemovePU offline is not, AddModule live is not | GoogleTest |
-| AC-8 | `HandleRiskCheck` has no hardcoded list; `risk.confirm` is gone | Code review + GoogleTest |
+| AC-8 | `risk.check`, `risk.confirm` and the hardcoded risk list are gone; the only risk table is in `RiskAssessor` | Code review + GoogleTest |
 | AC-9 | DiaChat asks for confirmation for a destructive action and for a risky `manifest.applyCommand`, and not for an observe action | pytest (dia_chat) |
 
 ## Binding Decisions
@@ -163,11 +163,13 @@ Today the same fields are declared separately in `CommandInfo`, `CommandInfoJson
 
 ## Open Design Questions
 
-1. **Inspector rule for control.** Should the Inspector confirm every control command sent to a live game (pause, step, set speed), or only risky ones as in the table above? Confirming everything is safer but noisy.
-2. **Tagging pass scope.** Tag only the commands HexWorldInspector and DiaChat expose (Inspector command set, flow editor actions), or survey and tag every registrant? Proposal: the first, plus any obviously destructive Dia command found on the way.
-3. **`risk.check` compatibility.** Keep it as an alias for one release, or remove it now? DiaChat is the only known caller, and it moves to `actions.check_risk` in this feature.
-4. **`CommandMeta` migration cost.** Embedding `meta` touches about 90 files. The lower-churn alternative keeps the flat fields on the input structs and has the registries copy them into a stored `CommandMeta`. That keeps call sites unchanged but leaves the fields declared four times. Proposal: embed and migrate (one mechanical haiku task per registry), since the point is to declare the fields once.
+All resolved 2026-12-13.
+
+1. ~~Inspector rule for control.~~ **Resolved:** confirm only destructive, or control when the risk check says risky (the caller-rule table above). Pause, step and set speed run without a prompt; they are recoverable, and a prompt on every step trains the user to click through. Every remote command is still recorded in the session command log.
+2. ~~Tagging pass scope.~~ **Resolved:** a full tagging pass. Because `kUnspecified` counts as control, a partial pass leaves read-only commands behind a needless prompt whenever their risk check fires, and misses destructive ones. Since the `CommandMeta` migration (4) already touches every registrant, each gets its tag in the same edit at no extra cost. Rule of thumb: queries/getters/list/describe = observe; set/pause/step/load = control; reload/reset/delete/overwrite/remove = destructive.
+3. ~~`risk.check` compatibility.~~ **Resolved:** remove `risk.check` and `risk.confirm` now. DiaChat is the only caller and moves to `actions.check_risk` in this feature; an alias with no other caller would only be dead code.
+4. ~~`CommandMeta` migration cost.~~ **Resolved:** embed `meta` and migrate all registrants, one mechanical haiku task per registry (DiaAPI CLI+JSON, sim-hosted, editor actions). The point of the feature is to declare the fields once; copying them internally would keep the four duplicate declarations.
 
 ## Status
 
-`Draft`
+`Approved` (2026-12-13)
