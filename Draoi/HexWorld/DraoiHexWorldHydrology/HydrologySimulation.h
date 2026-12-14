@@ -6,6 +6,7 @@
 #include <DiaCore/Strings/String256.h>
 #include <DraoiHexWorld/BiomeRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyParameters.h>
+#include <DraoiHexWorldHydrology/HydrologyRouting.h>
 #include <DraoiHexWorldHydrology/BasinCurve.h>
 #include <DraoiHexWorldHydrology/HydrologyTypes.h>
 #include <DraoiHexWorldHydrology/WaterInput.h>
@@ -48,6 +49,15 @@ public:
     // into its own footprint has no cell edge: the basin node subsumes it). Ready ties break by ascending node index.
     const Dia::Core::Containers::DynamicArray<uint32_t>& TopologicalOrder() const { return mTopoOrder; }
 
+    // Routing trees (water-pipeline task 6): weakly connected components of the node graph behind TopologicalOrder(),
+    // built once at Initialise. CSR: tree t holds TreeNodes()[TreeFirst()[t] .. TreeFirst()[t + 1]) in topological order.
+    // Every node (N cells + working basins) is in exactly one tree; TreeOfNode() is the per-node tree id.
+    uint32_t TreeCount() const { return mTrees.TreeCount(); }
+    const Dia::Core::Containers::DynamicArray<uint32_t>& TreeFirst() const { return mTrees.treeFirst; }
+    const Dia::Core::Containers::DynamicArray<uint32_t>& TreeNodes() const { return mTrees.treeNodes; }
+    const Dia::Core::Containers::DynamicArray<uint32_t>& TreeOfNode() const { return mTrees.treeOfNode; }
+    uint32_t LargestTreeNodes() const { return mTrees.largestTreeNodes; }
+
     // Phase-scaled seed for the slow stores; call once after Initialise, before spin-up. Per cell, N entries each.
     // coldness: 0 (warm point) .. 1 (coldest), clamped; null = 0 everywhere. snowSurvivesSummer: non-zero = glacier
     // seeded on that cell; null = none. Lake basins start at capacity * lerp(1, spinup.lake_seed_cold, mean coldness
@@ -62,7 +72,7 @@ public:
     // DIA_ASSERT in Debug, no-op in Release.
     void Step(const HydrologyParameters& params, const WaterInput& input, Dia::ParallelExecutor::IParallelExecutor& executor);
 
-    // Totals of the most recent Step (zero after Initialise).
+    // Totals of the most recent Step (zero after Initialise, except largestTreeNodes, which is structural).
     const WaterTotals& LastTotals() const { return mTotals; }
 
     // Rebuilds the parameter-derived tables (release rate, flood alpha, effective soil capacity) from `params` (the effective
@@ -97,7 +107,7 @@ private:
                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
     // Rebuilds mInundated from the committed basin levels. No allocation.
     void BuildInundated();
-    // Routing tables (sized here; the release-rate formula arrives with water-pipeline task 6).
+    // Routing tables: sizes the release-rate table and builds the routing trees.
     void BuildRoutingTables();
 
     HydrologyTerrain mTerrain;
@@ -114,7 +124,8 @@ private:
     HydrologyParameters mTablesParams; // effective set the parameter tables were last built from
     HydrologyFields  mWorkFields;      // working set for Step, sized at Initialise
     BasinState       mWorkBasins;
-    Dia::Core::Containers::DynamicArray<float> mReleaseRate;   // per cell, filled by task 6
+    Dia::Core::Containers::DynamicArray<float> mReleaseRate;   // per cell, filled by RebuildParameterTables
+    RoutingTrees     mTrees;
     float            mFloodAlpha = 0.0f;
     WaterTotals      mTotals;
     double           mStoragePrev = 0.0;

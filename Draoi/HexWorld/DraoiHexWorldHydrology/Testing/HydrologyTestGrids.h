@@ -219,6 +219,77 @@ inline HydrologyTerrain MakeRiverLeavingFootprint()
     return t;
 }
 
+// AC 10a, 11: one river chain of n cells (n <= 8) down column x=2 from row 0, flowing S (4); the last cell is a sink.
+// Cell i has elevation 10 - i * drop (bed equal), so every cell but the last has a downstream drop of exactly `drop`.
+inline HydrologyTerrain MakeChain(uint32_t n, float drop)
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const uint8_t dirs[8] = { 4, 4, 4, 4, 4, 4, 4, 4 };
+    AddRiverChain(t, 2, 0, dirs, n - 1);
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        t.elevation[Idx(t, 2, i)] = 10.0f - static_cast<float>(i) * drop;
+        t.bedElevation[Idx(t, 2, i)] = t.elevation[Idx(t, 2, i)];
+    }
+    return t;
+}
+
+// AC 11: two independent river chains of 4 cells each, columns x=2 and x=6 from row 0, flowing S, drop 0.5 per cell.
+inline HydrologyTerrain MakeTwoChains()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const uint8_t dirs[3] = { 4, 4, 4 };
+    AddRiverChain(t, 2, 0, dirs, 3);
+    AddRiverChain(t, 6, 0, dirs, 3);
+    for (uint32_t i = 0; i < 4; ++i)
+        for (uint32_t x : { 2u, 6u })
+        {
+            t.elevation[Idx(t, x, i)] = 10.0f - static_cast<float>(i) * 0.5f;
+            t.bedElevation[Idx(t, x, i)] = t.elevation[Idx(t, x, i)];
+        }
+    return t;
+}
+
+// AC 11: a confluence. Target T = (4,4) flows S to (4,5), a sink. Two river cells feed T: its N neighbour (4,3) flowing S
+// and its NW neighbour (flowing SE, the opposite direction). Elevations: feeders 10, T 9, (4,5) 8. The feeders share no
+// edge with each other: they are joined only through T, so one tree needs the adapter to visit upstream as well as down.
+inline HydrologyTerrain MakeConfluence()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const Dia::Geometry2D::HexTopology topo(t.width, t.height);
+    const uint32_t target = Idx(t, 4, 4);
+    const uint32_t down = topo.NeighbourAt(target, 4);
+    const uint32_t feederN = topo.NeighbourAt(target, 1);
+    const uint32_t feederNW = topo.NeighbourAt(target, 2);
+    t.isRiver[target] = 1; t.flowDirection[target] = 4;
+    t.isRiver[down] = 1;   t.flowDirection[down] = 6;
+    t.isRiver[feederN] = 1;  t.flowDirection[feederN] = 4;
+    t.isRiver[feederNW] = 1; t.flowDirection[feederNW] = 5;
+    t.elevation[feederN] = t.elevation[feederNW] = 10.0f;
+    t.elevation[target] = 9.0f;
+    t.elevation[down] = 8.0f;
+    for (uint32_t c : { feederN, feederNW, target, down }) t.bedElevation[c] = t.elevation[c];
+    return t;
+}
+
+// AC 11: a lake basin joined to rivers on both sides. Lake column x=1 rows 1..4 (spill height 9, spill cell (1,5)). An
+// inflow river cell (1,0) flows S into the footprint; the spill cell (1,5) is a river cell flowing S to the sink (1,6).
+inline HydrologyTerrain MakeBasinWithInflowAndOutflow()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 1, 1, 4, beds, 9.0f, true);
+    t.isRiver[Idx(t, 1, 0)] = 1; t.flowDirection[Idx(t, 1, 0)] = 4;
+    t.isRiver[Idx(t, 1, 5)] = 1; t.flowDirection[Idx(t, 1, 5)] = 4;
+    t.isRiver[Idx(t, 1, 6)] = 1; t.flowDirection[Idx(t, 1, 6)] = 6;
+    t.elevation[Idx(t, 1, 6)] = 8.0f; t.bedElevation[Idx(t, 1, 6)] = 8.0f;
+    return t;
+}
+
 // AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.
 inline void MarkProtected(HydrologyTerrain& t,

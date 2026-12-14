@@ -7,6 +7,7 @@
 #include <DiaPathfinding/HexNeighbours.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
+#include <DraoiHexWorldHydrology/HydrologyRouting.h>
 
 #include <algorithm>
 #include <cmath>
@@ -255,6 +256,13 @@ bool BuildRouting(const HydrologyTerrain& terrain, const Dia::Core::Containers::
     return false;
 }
 
+// LiveKeysEqual below memcmp's the whole struct, so a padding byte would make equal sets compare unequal. Every member is a
+// 4-byte float or int32_t (std::has_unique_object_representations is false for floats, so it cannot be used), so the struct
+// must be exactly the sum of its members: kScalarParameterCount scalars plus the three per-biome arrays.
+static_assert(sizeof(HydrologyParameters) ==
+                  sizeof(float) * (HydrologyParameters::kScalarParameterCount + 3u * BiomeRegistry::kMaxBiomes),
+              "HydrologyParameters has padding or an uncounted member: LiveKeysEqual (memcmp) is no longer valid");
+
 // Init-only members (basin.depth_scale, basin.min_cells, basin.min_capacity, init.*, spinup.*) of `p` take `init`'s values.
 void ApplyInitOnly(HydrologyParameters& p, const HydrologyParameters& init)
 {
@@ -423,11 +431,20 @@ void HydrologySimulation::BuildRoutingTables()
     mReleaseRate.RemoveAll();
     mReleaseRate.Reserve(n + 8);
     for (uint32_t c = 0; c < n; ++c) mReleaseRate.Add(0.0f);
+    BuildRoutingTrees(mTerrain, mWorkingBasins, mBasinOfCell, mDownstream, mBasinPit, mTopoOrder, mTrees);
+    mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 
 void HydrologySimulation::RebuildParameterTables(const HydrologyParameters& params)
 {
-    // Hook for task 6: per-cell release rate k[c] is filled here from the live routing.* keys (mReleaseRate is sized).
+    // Per-cell release rate from the live routing.* keys; drop is 0 at a terminal (mReleaseRate is sized at BuildRoutingTables).
+    const uint32_t n = mReleaseRate.Size();
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        const uint32_t d = mDownstream[c];
+        const float drop = d == Dia::Geometry2D::kNoCell ? 0.0f : std::max(0.0f, mTerrain.elevation[c] - mTerrain.elevation[d]);
+        mReleaseRate[c] = ReleaseRate(params, mTerrain.isRiver[c] != 0, drop);
+    }
     mFloodAlpha = params.floodMeanWeeks > 0.0f ? 1.0f - std::pow(0.5f, 1.0f / params.floodMeanWeeks) : 1.0f;
     FillEffectiveSoilCapacity(mEffectiveSoilCapacity, mTerrain, params, mBiomeCount, mFallbackBiome);
     mTablesParams = params;
@@ -459,6 +476,7 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     CopyArray(mWorkBasins.iceFraction, mBasins.iceFraction);
     CopyArray(mWorkBasins.level, mBasins.level);
     mTotals = WaterTotals();
+    mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 
     StepContext ctx;
     ctx.terrain = &mTerrain;
