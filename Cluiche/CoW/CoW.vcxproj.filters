@@ -88,6 +88,9 @@
     <Filter Include="Shared\Scenarios\Testing">
       <UniqueIdentifier>{aee5cc3b-78f4-43c7-a34e-677e9c182c45}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hydrology">
+      <UniqueIdentifier>{f5c395e7-5205-4a84-85f3-a375925ed94d}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -522,6 +525,27 @@
     </ClCompile>
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp">
       <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyModule.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyStage.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyTerrainBuilder.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyInputResolver.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\SinkTable.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyParameterRules.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp">
+      <Filter>Hydrology</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1121,6 +1145,42 @@
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.h">
       <Filter>Testbeds\WeatherTestbed</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyModule.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyStage.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyEntry.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyStepLatch.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyMessages.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyTerrainBuilder.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyInputResolver.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\SinkTable.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyParameterRules.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyPackParticipant.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologySidecarSource.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologyCause.h">
+      <Filter>Hydrology</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

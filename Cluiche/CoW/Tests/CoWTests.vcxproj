@@ -644,6 +644,17 @@
     <ClCompile Include="Weather\TestWeatherGenesisStage.cpp" />
     <ClCompile Include="Weather\TestWeatherStormMarkers.cpp" />
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyTerrainBuilder.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyInputResolver.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySinks.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyStage.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyParams.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyModule.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySpinUp.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyDataIO.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPackParticipant.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyDeterminism.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyMessages.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

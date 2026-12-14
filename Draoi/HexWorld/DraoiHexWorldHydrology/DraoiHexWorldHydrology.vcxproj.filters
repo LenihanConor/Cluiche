@@ -7,6 +7,9 @@
     <Filter Include="Testing">
       <UniqueIdentifier>{c3b1f0a2-5d44-4e6a-9a77-1c2f6e0b9d30}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DraoiHexWorldHydrology">
+      <UniqueIdentifier>{f7031e0b-90f3-4940-9c8d-70d994f3647f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DraoiHexWorldHydrology.h" />
@@ -31,6 +34,15 @@
     <ClInclude Include="Testing\HydrologyTestAccess.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="HydrologyLatch.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologyRunner.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="HydrologySnapshot.h">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />
@@ -43,6 +55,12 @@
     <ClCompile Include="HydrologyPipeline.cpp" />
     <ClCompile Include="HydrologyRouting.cpp" />
     <ClCompile Include="WaterInput.cpp" />
+    <ClCompile Include="HydrologyRunner.cpp">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="HydrologySnapshot.cpp">
+      <Filter>DraoiHexWorldHydrology</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldhydrology.architecture.module.md">

@@ -168,6 +168,13 @@
     <ClCompile Include="Shared\Scenarios\SimHostCatalogue.cpp" />
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherScenarioHost.cpp" />
     <ClCompile Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyModule.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyStage.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyTerrainBuilder.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyInputResolver.cpp" />
+    <ClCompile Include="World\Hydrology\SinkTable.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyParameterRules.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -369,6 +376,18 @@
     <ClInclude Include="Shared\Scenarios\SimHostCatalogue.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherScenarioHost.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.h" />
+    <ClInclude Include="World\Hydrology\HydrologyModule.h" />
+    <ClInclude Include="World\Hydrology\HydrologyStage.h" />
+    <ClInclude Include="World\Hydrology\HydrologyEntry.h" />
+    <ClInclude Include="World\Hydrology\HydrologyStepLatch.h" />
+    <ClInclude Include="World\Hydrology\HydrologyMessages.h" />
+    <ClInclude Include="World\Hydrology\HydrologyTerrainBuilder.h" />
+    <ClInclude Include="World\Hydrology\HydrologyInputResolver.h" />
+    <ClInclude Include="World\Hydrology\SinkTable.h" />
+    <ClInclude Include="World\Hydrology\HydrologyParameterRules.h" />
+    <ClInclude Include="World\Hydrology\HydrologyPackParticipant.h" />
+    <ClInclude Include="World\Hydrology\HydrologySidecarSource.h" />
+    <ClInclude Include="World\Hydrology\HydrologyCause.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

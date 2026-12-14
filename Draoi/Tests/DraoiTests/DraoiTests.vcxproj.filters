@@ -245,5 +245,14 @@
     <ClCompile Include="Hydrology\TestHydrologyWaterInput.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyCaptureRunCommit.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyRunner.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySnapshot.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

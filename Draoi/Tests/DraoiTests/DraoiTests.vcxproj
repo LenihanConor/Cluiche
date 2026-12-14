@@ -271,6 +271,9 @@
     <ClCompile Include="Hydrology\TestHydrologyPipelineGolden.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyPipelineLifecycle.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyWaterInput.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyCaptureRunCommit.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyRunner.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySnapshot.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

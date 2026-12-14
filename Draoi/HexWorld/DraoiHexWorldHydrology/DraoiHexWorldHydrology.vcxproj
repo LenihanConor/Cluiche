@@ -88,6 +88,9 @@
     <ClInclude Include="WaterInput.h" />
     <ClInclude Include="Testing\HydrologyTestExecutors.h" />
     <ClInclude Include="Testing\HydrologyTestAccess.h" />
+    <ClInclude Include="HydrologyLatch.h" />
+    <ClInclude Include="HydrologyRunner.h" />
+    <ClInclude Include="HydrologySnapshot.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />
@@ -100,6 +103,8 @@
     <ClCompile Include="HydrologyPipeline.cpp" />
     <ClCompile Include="HydrologyRouting.cpp" />
     <ClCompile Include="WaterInput.cpp" />
+    <ClCompile Include="HydrologyRunner.cpp" />
+    <ClCompile Include="HydrologySnapshot.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldhydrology.architecture.module.md" />

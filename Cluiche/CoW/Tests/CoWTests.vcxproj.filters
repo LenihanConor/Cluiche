@@ -100,6 +100,9 @@
     <Filter Include="Scenarios">
       <UniqueIdentifier>{465f35ee-3270-4273-873c-79da22ced2d2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hydrology">
+      <UniqueIdentifier>{779364ed-888b-40c3-837b-438903e2be97}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -1192,6 +1195,39 @@
     </ClCompile>
     <ClCompile Include="..\Testbeds\WeatherTestbed\WeatherStormMarkerOverlay.cpp">
       <Filter>Weather</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyTerrainBuilder.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyInputResolver.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySinks.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyStage.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyParams.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyModule.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologySpinUp.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyDataIO.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyPackParticipant.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyDeterminism.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyMessages.cpp">
+      <Filter>Hydrology</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
