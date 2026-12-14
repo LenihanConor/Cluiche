@@ -216,6 +216,7 @@
     <ClInclude Include="..\World\AssetBundle\Testing\TestWorldBakeRig.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyTerrainBuilder.h" />
     <ClInclude Include="..\World\Hydrology\SinkTable.h" />
+    <ClInclude Include="..\World\Hydrology\HydrologyInputResolver.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -659,6 +660,7 @@
     <ClCompile Include="Hydrology\TestHydrologyMessages.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyTerrainBuilder.cpp" />
     <ClCompile Include="..\World\Hydrology\SinkTable.cpp" />
+    <ClCompile Include="..\World\Hydrology\HydrologyInputResolver.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldsBaked.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleAsyncLoad.cpp" />
 </ItemGroup>
