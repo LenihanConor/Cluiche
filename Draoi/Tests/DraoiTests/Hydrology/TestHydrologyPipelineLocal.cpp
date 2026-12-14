@@ -40,6 +40,7 @@ namespace
             params.evapEtRate = params.evapSurfaceRate = 0.0f;   // P4 has its own suite (HydrologyPipelineEt)
             params.routingSurfaceRetention = 1.0e6f;   // P5 has its own suite (HydrologyPipelineRunoff): nothing runs off
             params.routingBaseflowRate = 0.0f;
+            params.floodRechargeShare = 0.0f;   // P8 has its own suite (HydrologyPipelineFlood): meanFlow 0 would flood every river week
         }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);

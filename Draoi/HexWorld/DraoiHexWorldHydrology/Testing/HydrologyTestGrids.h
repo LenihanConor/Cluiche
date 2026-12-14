@@ -356,6 +356,39 @@ inline HydrologyTerrain MakeBasinChain3()
     return t;
 }
 
+// AC 18, 18a: two single-cell sink rivers on flat ground (elevation 10), R1 = (4,4) and R2 = (4,6) (R2 is the S neighbour of
+// R1's S neighbour, so the two plains overlap on (4,5)). R1's neighbours by direction carry the elevations:
+//   0 NE 10.0 (level)   1 N 10.015 (above the river, inside the default 0.02 rise)   2 NW 10.5 (too high, never floods)
+//   3 SW 9.0 (lower)    4 S 10.0 (level, shared with R2's plain)                      5 SE 10.0 (level)
+// A test that needs a soil-room limit shrinks a cell's soilDepthMult itself.
+inline HydrologyTerrain MakeFloodplain()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    const Dia::Geometry2D::HexTopology topo(t.width, t.height);
+    const uint32_t r1 = Idx(t, 4, 4), r2 = Idx(t, 4, 6);
+    t.isRiver[r1] = 1;
+    t.isRiver[r2] = 1;
+    const float rise[6] = { 10.0f, 10.015f, 10.5f, 9.0f, 10.0f, 10.0f };
+    for (uint32_t d = 0; d < 6; ++d)
+    {
+        const uint32_t nb = topo.NeighbourAt(r1, d);
+        t.elevation[nb] = t.bedElevation[nb] = rise[d];
+    }
+    return t;
+}
+
+// AC 19: a small stream (1,1) and a large river (7,5), each a single-cell sink on flat ground with no neighbours of note.
+// The test seeds each cell's own mean flow (0.01 and 100) and gives each a pulse proportional to it.
+inline HydrologyTerrain MakeSmallAndLargeRiver()
+{
+    using namespace TestGridDetail;
+    HydrologyTerrain t = Blank();
+    t.isRiver[Idx(t, 1, 1)] = 1;
+    t.isRiver[Idx(t, 7, 5)] = 1;
+    return t;
+}
+
 // AC 14: isProtected = 1 for exactly the union of the four lists, 0 elsewhere. Resets any earlier marking first.
 // Out-of-range indices are ignored.
 inline void MarkProtected(HydrologyTerrain& t,

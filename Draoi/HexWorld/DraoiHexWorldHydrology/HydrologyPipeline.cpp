@@ -1,5 +1,6 @@
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <algorithm>
@@ -35,10 +36,10 @@ void SumStores(const HydrologyTerrain& terrain, BiomeIndex oceanBiome, const Hyd
 namespace {
 
 // Pass table, fixed order (RunPasses calls P0..P11 in this order). Each pass is filled by the task named; a pass whose task has
-// not landed is an empty stub (P8 to P10 here), so Step stays valid and the balance holds meanwhile.
+// not landed is an empty stub (P9 and P10 here), so Step stays valid and the balance holds meanwhile.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9, wired in 14)
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 15; lake-only in 16: no level change, the cascade pins the volume)
-//   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
+//   P2  Glacier                (task 10)      P8  Floodplain flags, recharge      (task 17; counters task 18)
 //   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 13)      P10 Glacier counters                (task 19)
 //   P5  Runoff and baseflow    (task 14)      P11 Clamp and totals                (task 20-21)
@@ -466,7 +467,91 @@ void P7BasinLevel(StepContext& ctx)
 
     RederiveCommitted(terrain, *ctx.params, ocean, ctx.curves, basinOfCell, wc, f, basins);
 }
-void P8FloodplainAndCounters(StepContext&) {}
+// P8 Floodplain flags and recharge (task 17). Counters (task 18) slot in here: the `meanFlow` update (river cells, alpha =
+// 1 - 0.5^(1/flood.mean_weeks)) goes FIRST, before the flags, because bankfull below is judged on the updated mean; lowFlowWeeks,
+// glacierWeeks and glacierFreeWeeks go last. P8 only READS meanFlow today.
+//   A river is in flood when it is a non-Ocean, non-inundated river cell and riverFlow > bankfull_factor * max(meanFlow, min_flow).
+//   Flags (gather, each cell writes only its own): a cell is flooded when it is itself in flood, or a neighbour river is in flood
+//   and the cell is at most floodplain_rise above that river's elevation (lower or level cells included). Ocean and inundated
+//   cells never flood (an inundated cell's flag is left untouched). Recomputed from this week's flows every week, so a flag clears the week after the flow drops.
+//   Recharge (serial, cell-id order over the pre-built river list, only rivers in flood): recharge = min(share * (flow -
+//   bankfull), riverStore) split equally over the plain (the river cell plus the neighbours it floods), each cell taking at most
+//   its soil room (capacity - soilMoisture); a full soil's share stays in the river. riverStore -> soilMoisture, store to store.
+void P8FloodplainAndCounters(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BasinState& basins = *ctx.basins;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint32_t* basinOfCell = &(*ctx.basinOfCell)[0];
+    const float* capacity = &(*ctx.soilCapacity)[0];
+    const double bankfullFactor = ctx.params->floodBankfullFactor, minFlow = ctx.params->floodMinFlow;
+    const double rise = ctx.params->floodFloodplainRise, share = ctx.params->floodRechargeShare;
+    const Dia::Geometry2D::HexTopology topo(terrain.width, terrain.height);
+    constexpr uint32_t kNone = Dia::Geometry2D::kNoCell;
+
+    // Inundation as P7 just committed it (not last week's bytes).
+    auto open = [&](uint32_t c) { return IsInundated(terrain, basins, c, basinOfCell[c]); };
+    auto bankfull = [&](uint32_t c) {
+        return bankfullFactor * std::max(static_cast<double>(f.meanFlow[c]), minFlow);
+    };
+    auto inFlood = [&](uint32_t c) {
+        return terrain.isRiver[c] != 0 && terrain.biome[c] != ocean && !open(c) &&
+               static_cast<double>(f.riverFlow[c]) > bankfull(c);
+    };
+    // A land cell a flooding river at `river` reaches: not Ocean, not inundated, at most `rise` above the river.
+    auto reached = [&](uint32_t cell, uint32_t river) {
+        return terrain.biome[cell] != ocean && !open(cell) &&
+               static_cast<double>(terrain.elevation[cell]) <= static_cast<double>(terrain.elevation[river]) + rise;
+    };
+
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) { f.flooded[c] = 0; continue; }
+            if (open(c)) continue;   // inundated cells skip the flood part: their flag is left as it is (AC 13b)
+            uint8_t flag = 0;
+            if (inFlood(c)) flag = 1;
+            else
+                for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections && !flag; ++d)
+                {
+                    const uint32_t nb = topo.NeighbourAt(c, d);
+                    if (nb != kNone && inFlood(nb) && reached(c, nb)) flag = 1;
+                }
+            f.flooded[c] = flag;
+        }
+    });
+
+    const uint32_t riverCount = ctx.cascade->riverCells.Size();
+    const uint32_t* rivers = riverCount ? &ctx.cascade->riverCells[0] : nullptr;
+    for (uint32_t i = 0; i < riverCount; ++i)
+    {
+        const uint32_t r = rivers[i];
+        if (!inFlood(r)) continue;
+        const double recharge = std::min(share * (static_cast<double>(f.riverFlow[r]) - bankfull(r)),
+                                         static_cast<double>(f.riverStore[r]));
+        if (recharge <= 0.0) continue;
+        uint32_t plain[7];
+        uint32_t m = 0;
+        plain[m++] = r;
+        for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
+        {
+            const uint32_t nb = topo.NeighbourAt(r, d);
+            if (nb != kNone && reached(nb, r)) plain[m++] = nb;
+        }
+        const double each = recharge / static_cast<double>(m);
+        double given = 0.0;
+        for (uint32_t k = 0; k < m; ++k)
+        {
+            const uint32_t c = plain[k];
+            const double soil = static_cast<double>(f.soilMoisture[c]);
+            const double take = std::min(each, std::max(0.0, static_cast<double>(capacity[c]) - soil));
+            f.soilMoisture[c] = static_cast<float>(soil + take);
+            given += take;
+        }
+        f.riverStore[r] = static_cast<float>(static_cast<double>(f.riverStore[r]) - given);
+    }
+}
 void P9Passability(StepContext&) {}
 void P10GlacierCounters(StepContext&) {}
 

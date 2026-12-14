@@ -459,6 +459,10 @@ void HydrologySimulation::BuildRoutingTables()
     mCascade.chunkAcc.RemoveAll();
     mCascade.chunkAcc.Reserve(4 * localChunks + 8);
     for (uint32_t i = 0; i < 4 * localChunks; ++i) mCascade.chunkAcc.Add(0.0);
+    mCascade.riverCells.RemoveAll();
+    mCascade.riverCells.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c)
+        if (mTerrain.isRiver[c] != 0 && mTerrain.biome[c] != mOceanBiome) mCascade.riverCells.Add(c);
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 

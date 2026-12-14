@@ -49,6 +49,9 @@ struct CascadeScratch
     // order, no atomics), and four per-chunk partial sums (in, drawOut, drawUnmet, etOut) over fixed kLocalChunkCells chunks.
     Dia::Core::Containers::DynamicArray<double> cellDirect;   // per cell
     Dia::Core::Containers::DynamicArray<double> chunkAcc;     // 4 per local chunk
+    // P8 recharge: every non-Ocean river cell in ascending cell-id order, built once at Initialise (BuildRoutingTables). The
+    // serial recharge loop walks it and skips the rivers not in flood this week, so Step never allocates.
+    Dia::Core::Containers::DynamicArray<uint32_t> riverCells;
 };
 
 // Local passes run over fixed chunks of cells so per-chunk partial sums, combined in chunk order, are identical at any
