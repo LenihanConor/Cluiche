@@ -780,7 +780,7 @@ struct SeedRig
     HydrologyParameters params;
     HydrologySimulation sim;
     String256 err;
-    SeedRig() : params(MakeTestParameters(T::ShippedBiomeRegistry())) {}
+    SeedRig() : params(MakeTestParameters(T::ShippedBiomeRegistry())) { params.freezeRate = 0.0f; }   // absent T reads as 0: keep P1 out of the seed tests
 
     static HydrologyTerrain Grassland(HydrologyTerrain t)
     {

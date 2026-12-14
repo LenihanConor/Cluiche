@@ -34,6 +34,8 @@ namespace
     {
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
+        Rig() { params.freezeRate = 0.0f; }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
 
@@ -598,6 +600,7 @@ TEST(HydrologyPipelineCascade, BasinEvaporationUsesOpenCellsAndMeanTemperature)
         Rig r;
         r.SetK(0.5f);
         r.params.basinEvapRate = 0.05f;
+        r.params.freezeThawRate = 0.0f;   // P1 would thaw the preset basin ice at this temperature; keep it for the evaporation check
         const HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
         ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
         const double s = r.params.basinDepthScale;

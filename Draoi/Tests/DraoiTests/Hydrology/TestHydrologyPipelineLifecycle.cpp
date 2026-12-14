@@ -27,6 +27,8 @@ namespace
     {
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
+        Rig() { params.freezeRate = 0.0f; }
         Dia::Core::Containers::String256 err;
         bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
     };

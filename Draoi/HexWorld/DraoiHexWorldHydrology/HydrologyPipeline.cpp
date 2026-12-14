@@ -130,7 +130,80 @@ void P0Inputs(StepContext& ctx)
     GatherBasinDirect(ctx);
 }
 
-void P1Freeze(StepContext&) {}
+// P1 Freeze/thaw. Cells (land, not inundated): T < freeze.threshold moves f = freeze.rate * (threshold - T) / threshold of
+// surfaceWater and of riverStore into `ice` (a non-positive threshold has no scale to divide by: any T below it freezes the
+// full rate); T > freeze.thaw_temp melts min(ice, thaw_rate * (T - thaw_temp) * (ice + ice_melt_floor)) back to
+// surfaceWater; in between nothing changes. Inundated cells hold no land stores (their water is in the basin).
+// Basins: iceFraction rises by freeze.rate (to 1) while the mean T over the inundated cells is below the threshold, falls by
+// thaw_rate (to 0) above thaw_temp or with no inundated cells. Volume is never touched. Nothing is added or removed from the
+// system, so `in` and the outflow totals are unchanged.
+void P1Freeze(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const WaterInput* input = ctx.input;
+    const double threshold = ctx.params->freezeThreshold, thawTemp = ctx.params->freezeThawTemp;
+    const double rate = ctx.params->freezeRate, thawRate = ctx.params->freezeThawRate;
+    const double floorMass = ctx.params->freezeIceMeltFloor;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) continue;
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin) continue;
+            const double temperature = (input && input->temperature) ? static_cast<double>(input->temperature[c]) : 0.0;
+            if (temperature < threshold)
+            {
+                const double share = std::clamp(threshold > 0.0 ? rate * (threshold - temperature) / threshold : rate, 0.0, 1.0);
+                const double fromSurface = static_cast<double>(f.surfaceWater[c]) * share;
+                const double fromRiver = static_cast<double>(f.riverStore[c]) * share;
+                f.surfaceWater[c] = static_cast<float>(static_cast<double>(f.surfaceWater[c]) - fromSurface);
+                f.riverStore[c] = static_cast<float>(static_cast<double>(f.riverStore[c]) - fromRiver);
+                f.ice[c] = static_cast<float>(static_cast<double>(f.ice[c]) + fromSurface + fromRiver);
+            }
+            else if (temperature > thawTemp && f.ice[c] > 0.0f)
+            {
+                const double ice = static_cast<double>(f.ice[c]);
+                const double melt = std::min(ice, thawRate * (temperature - thawTemp) * (ice + floorMass));
+                if (melt <= 0.0) continue;
+                f.ice[c] = static_cast<float>(ice - melt);
+                f.surfaceWater[c] = static_cast<float>(static_cast<double>(f.surfaceWater[c]) + melt);
+            }
+        }
+    });
+
+    const uint32_t wc = ctx.working->Size();
+    if (wc == 0) return;
+    const uint32_t* working = &(*ctx.working)[0];
+    float* iceFraction = &ctx.basins->iceFraction[0];
+    ctx.executor->ParallelFor(wc, 64, [&](uint32_t begin, uint32_t end) {
+        for (uint32_t w = begin; w < end; ++w)
+        {
+            const BasinRecord& rec = terrain.basins[working[w]];
+            double sumT = 0.0;
+            uint32_t open = 0;
+            for (uint32_t j = rec.firstCell; j < rec.firstCell + rec.cellCount; ++j)
+            {
+                const uint32_t cell = terrain.basinCells[j];
+                if (!inundated[cell]) continue;
+                ++open;
+                if (input && input->temperature) sumT += static_cast<double>(input->temperature[cell]);
+            }
+            double fraction = static_cast<double>(iceFraction[w]);
+            if (open == 0)
+                fraction -= thawRate;
+            else
+            {
+                const double meanT = sumT / static_cast<double>(open);
+                if (meanT < threshold) fraction += rate;
+                else if (meanT > thawTemp) fraction -= thawRate;
+            }
+            iceFraction[w] = static_cast<float>(std::clamp(fraction, 0.0, 1.0));
+        }
+    });
+}
 
 // P2 Glacier. glacier += glacierInput (the only place it is added; new water, counted in `in`). Above glacier.melt_threshold
 // melt = min(glacier, melt_rate * (T - threshold) * (glacier + ice_melt_floor)) leaves the glacier for the cell's surface

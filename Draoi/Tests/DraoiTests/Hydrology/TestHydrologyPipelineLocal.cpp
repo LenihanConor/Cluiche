@@ -30,6 +30,8 @@ namespace
     {
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
+        // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
+        Rig() { params.freezeRate = 0.0f; }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
 
@@ -401,6 +403,424 @@ TEST(HydrologyPipelineLocal, InputsAndGlacierBitIdenticalAcrossExecutors)
         EXPECT_EQ(0, std::memcmp(&s.in, &ref.in, sizeof(double))) << what;
         EXPECT_EQ(0, std::memcmp(&s.drawOut, &ref.drawOut, sizeof(double))) << what;
         EXPECT_EQ(0, std::memcmp(&s.drawUnmet, &ref.drawUnmet, sizeof(double))) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 11: P1 freeze and thaw (AC 4, 4a). Expected values are hand arithmetic from the spec formulas.
+// Routing is held still (no release, no lake evaporation) so the stores a test reads are the P1 result; P3 to P5 are not wired.
+namespace
+{
+    struct FreezeRig : LakeRig
+    {
+        FreezeRig(float threshold, float thawTemp, float rate, float thawRate, float floor)
+        {
+            r.params.freezeThreshold = threshold;
+            r.params.freezeThawTemp = thawTemp;
+            r.params.freezeRate = rate;
+            r.params.freezeThawRate = thawRate;
+            r.params.freezeIceMeltFloor = floor;
+            r.params.routingHillslopeRelease = 0.0f;
+            r.params.routingReleaseMin = 0.0f;
+            r.params.routingReleaseSlope = 0.0f;
+            r.params.routingReleaseFloor = 0.0f;
+            r.params.basinEvapRate = 0.0f;
+        }
+        uint32_t Cell() const { return At(t, 6, 3); }
+        float Surface() { return r.sim.Fields().surfaceWater[Cell()]; }
+        float River() { return r.sim.Fields().riverStore[Cell()]; }
+        float Ice() { return r.sim.Fields().ice[Cell()]; }
+    };
+}
+
+// Below the threshold the share rate * (threshold - T) / threshold of surface and river water moves to ice.
+TEST(HydrologyPipelineFreeze, ShareBelowThresholdMovesToIce)
+{
+    FreezeRig L(0.4f, 0.5f, 0.5f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().surfaceWater[L.Cell()] = 2.0f;
+    L.r.F().riverStore[L.Cell()] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = 0.1f;
+    L.Step(in);
+    const double share = 0.5 * (0.4 - static_cast<double>(0.1f)) / 0.4;   // 0.375
+    EXPECT_NEAR(L.Surface(), 2.0 * (1.0 - share), 1e-5);
+    EXPECT_NEAR(L.River(), 1.0 * (1.0 - share), 1e-5);
+    EXPECT_NEAR(L.Ice(), 3.0 * share, 1e-5);
+    EXPECT_NEAR(L.r.sim.LastTotals().iceStore, 3.0 * share, 1e-5);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// A colder cell freezes a larger share; at T = 0 the share is `rate`.
+TEST(HydrologyPipelineFreeze, ColderFreezesMore)
+{
+    FreezeRig L(0.4f, 0.5f, 0.8f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const uint32_t a = At(L.t, 6, 3), b = At(L.t, 7, 3);
+    L.r.F().surfaceWater[a] = 1.0f;
+    L.r.F().surfaceWater[b] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[a] = 0.3f;
+    in.temp[b] = 0.0f;
+    L.Step(in);
+    EXPECT_NEAR(L.r.sim.Fields().ice[a], 0.8 * (0.4 - static_cast<double>(0.3f)) / 0.4, 1e-5);
+    EXPECT_NEAR(L.r.sim.Fields().ice[b], 0.8, 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Frozen water is not routed: with a full release rate the liquid share leaves the cell, the ice stays.
+TEST(HydrologyPipelineFreeze, FrozenShareIsNotRouted)
+{
+    FreezeRig L(0.4f, 0.5f, 0.5f, 0.3f, 0.01f);
+    L.r.params.routingHillslopeRelease = 1.0f;
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().riverStore[L.Cell()] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = 0.0f;   // share = rate = 0.5
+    L.Step(in);
+    EXPECT_NEAR(L.Ice(), 0.5f, 1e-6);
+    EXPECT_NEAR(L.River(), 0.0f, 1e-6);   // the liquid 0.5 was released downstream
+    EXPECT_NEAR(L.r.sim.LastTotals().iceStore, 0.5, 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Hysteresis: nothing changes between the two temperatures; freeze and thaw act just outside each bound.
+TEST(HydrologyPipelineFreeze, HysteresisBetweenBoundsNothingChanges)
+{
+    for (float temperature : { 0.25f, 0.28f, 0.35f })   // at the threshold, between, at thaw_temp
+    {
+        FreezeRig L(0.25f, 0.35f, 0.5f, 0.6f, 0.01f);
+        ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+        L.r.F().surfaceWater[L.Cell()] = 2.0f;
+        L.r.F().riverStore[L.Cell()] = 1.0f;
+        L.r.F().ice[L.Cell()] = 0.7f;
+        L.r.sim.RebaselineStorage();
+        Inputs in(L.n);
+        in.temp[L.Cell()] = temperature;
+        L.Step(in);
+        EXPECT_FLOAT_EQ(L.Surface(), 2.0f) << "T " << temperature;
+        EXPECT_FLOAT_EQ(L.River(), 1.0f) << "T " << temperature;
+        EXPECT_FLOAT_EQ(L.Ice(), 0.7f) << "T " << temperature;
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+}
+
+TEST(HydrologyPipelineFreeze, JustInsideEachBoundActs)
+{
+    {
+        FreezeRig L(0.25f, 0.35f, 0.5f, 0.6f, 0.01f);
+        ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+        L.r.F().surfaceWater[L.Cell()] = 1.0f;
+        L.r.sim.RebaselineStorage();
+        Inputs in(L.n);
+        in.temp[L.Cell()] = 0.249f;
+        L.Step(in);
+        const double share = 0.5 * (0.25 - static_cast<double>(0.249f)) / 0.25;
+        EXPECT_GT(L.Ice(), 0.0f);
+        EXPECT_NEAR(L.Ice(), share, 1e-6);
+    }
+    {
+        FreezeRig L(0.25f, 0.35f, 0.5f, 0.6f, 0.01f);
+        ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+        L.r.F().ice[L.Cell()] = 1.0f;
+        L.r.sim.RebaselineStorage();
+        Inputs in(L.n);
+        in.temp[L.Cell()] = 0.351f;
+        L.Step(in);
+        const double melt = 0.6 * (static_cast<double>(0.351f) - static_cast<double>(0.35f)) * (1.0 + static_cast<double>(0.01f));
+        EXPECT_GT(melt, 0.0);
+        EXPECT_NEAR(L.Ice(), 1.0 - melt, 1e-6);
+        EXPECT_NEAR(L.Surface(), melt, 1e-6);
+    }
+}
+
+// Thaw: melt = min(ice, thaw_rate * (T - thaw_temp) * (ice + floor)) moves from ice to surface water.
+TEST(HydrologyPipelineFreeze, ThawFollowsTheFormula)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.3f, 0.5f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().ice[L.Cell()] = 2.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = 0.65f;
+    L.Step(in);
+    const double melt = 0.3 * (static_cast<double>(0.65f) - static_cast<double>(0.35f)) * (2.0 + 0.5);   // 0.225
+    EXPECT_NEAR(L.Ice(), 2.0 - melt, 1e-5);
+    EXPECT_NEAR(L.Surface(), melt, 1e-5);
+    EXPECT_NEAR(L.r.sim.LastTotals().in, 0.0, 1e-9);   // thaw is not new water
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Melt never exceeds the ice mass, and a thin last layer melts completely in finite weeks.
+TEST(HydrologyPipelineFreeze, ThinLastLayerMeltsInFiniteTime)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 0.2f, 0.02f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().ice[L.Cell()] = 0.5f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = 0.6f;
+    uint32_t weeks = 0;
+    float previous = L.Ice();
+    while (L.Ice() > 0.0f && weeks < 400)
+    {
+        L.Step(in);
+        ++weeks;
+        EXPECT_LE(L.Ice(), previous);
+        previous = L.Ice();
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+    EXPECT_FLOAT_EQ(L.Ice(), 0.0f);
+    EXPECT_LT(weeks, 400u);
+    EXPECT_NEAR(L.Surface(), 0.5f, 1e-5);
+}
+
+// A huge thaw rate melts everything at once (clamped to the ice mass).
+TEST(HydrologyPipelineFreeze, MeltIsClampedToIce)
+{
+    FreezeRig L(0.25f, 0.35f, 0.5f, 1.0f, 1.0f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().ice[L.Cell()] = 0.3f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = 3.0f;
+    L.Step(in);
+    EXPECT_FLOAT_EQ(L.Ice(), 0.0f);
+    EXPECT_NEAR(L.Surface(), 0.3f, 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// freeze.threshold == thaw_temp is legal: below freezes, above melts, equal does nothing; no NaN.
+TEST(HydrologyPipelineFreeze, ThresholdEqualToThawTemp)
+{
+    const float cases[3] = { 0.29f, 0.3f, 0.31f };
+    for (float temperature : cases)
+    {
+        FreezeRig L(0.3f, 0.3f, 0.5f, 0.6f, 0.01f);
+        ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+        L.r.F().surfaceWater[L.Cell()] = 1.0f;
+        L.r.F().ice[L.Cell()] = 1.0f;
+        L.r.sim.RebaselineStorage();
+        Inputs in(L.n);
+        in.temp[L.Cell()] = temperature;
+        L.Step(in);
+        EXPECT_FALSE(std::isnan(L.Ice()));
+        EXPECT_FALSE(std::isnan(L.Surface()));
+        if (temperature < 0.3f)
+        {
+            const double share = 0.5 * (static_cast<double>(0.3f) - static_cast<double>(temperature)) / static_cast<double>(0.3f);
+            EXPECT_NEAR(L.Ice(), 1.0 + share, 1e-5);
+            EXPECT_NEAR(L.Surface(), 1.0 - share, 1e-5);
+        }
+        else if (temperature > 0.3f)
+        {
+            const double melt = 0.6 * (static_cast<double>(temperature) - static_cast<double>(0.3f)) * (1.0 + 0.01);
+            EXPECT_NEAR(L.Ice(), 1.0 - melt, 1e-5);
+            EXPECT_NEAR(L.Surface(), 1.0 + melt, 1e-5);
+        }
+        else
+        {
+            EXPECT_FLOAT_EQ(L.Ice(), 1.0f);
+            EXPECT_FLOAT_EQ(L.Surface(), 1.0f);
+        }
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+}
+
+// freeze.threshold == 0 must not divide by zero: T < 0 is colder than the threshold, so the full rate freezes.
+TEST(HydrologyPipelineFreeze, ZeroThresholdDoesNotDivideByZero)
+{
+    FreezeRig L(0.0f, 0.1f, 0.4f, 0.6f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().surfaceWater[L.Cell()] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    in.temp[L.Cell()] = -0.2f;
+    L.Step(in);
+    EXPECT_FALSE(std::isnan(L.Ice()));
+    EXPECT_NEAR(L.Ice(), 0.4f, 1e-6);
+    EXPECT_NEAR(L.Surface(), 0.6f, 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// A null temperature array reads as 0 (colder than any positive threshold).
+TEST(HydrologyPipelineFreeze, NullTemperatureIsZero)
+{
+    FreezeRig L(0.4f, 0.5f, 0.5f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    L.r.F().surfaceWater[L.Cell()] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);
+    WaterInput w = in.Make();
+    w.temperature = nullptr;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    L.r.sim.Step(L.r.params, w, ex);
+    EXPECT_NEAR(L.Ice(), 0.5f, 1e-6);   // T = 0: share = rate
+    EXPECT_NEAR(L.Surface(), 0.5f, 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Ocean cells are untouched; inundated cells take no cell ice.
+TEST(HydrologyPipelineFreeze, OceanAndInundatedCellsKeepNoIce)
+{
+    HydrologyTerrain t = AllLand(MakeBasinWithInflowAndOutflow());
+    const uint32_t sea = At(t, 5, 5);
+    Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Reserve(4);
+    cells.Add(sea);
+    Rig r;
+    MarkOcean(t, cells, r.ocean);
+    r.params.freezeThreshold = 0.4f;
+    r.params.freezeRate = 0.5f;
+    r.params.basinEvapRate = 0.0f;
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    SetLake(r, 3.0 * r.params.basinDepthScale);
+    const uint32_t n = static_cast<uint32_t>(t.width) * t.height;
+    r.F().surfaceWater[sea] = 1.0f;
+    r.F().surfaceWater[At(t, 1, 2)] = 1.0f;
+    r.sim.RebaselineStorage();
+    Inputs in(n);   // T = 0 everywhere
+    Dia::ParallelExecutor::SerialExecutor ex;
+    r.sim.Step(r.params, in.Make(), ex);
+    EXPECT_FLOAT_EQ(r.sim.Fields().ice[sea], 0.0f);
+    EXPECT_FLOAT_EQ(r.sim.Fields().ice[At(t, 1, 2)], 0.0f);
+    EXPECT_FLOAT_EQ(r.sim.Fields().ice[At(t, 6, 3)], 0.0f);   // nothing to freeze there
+    EXPECT_EQ(r.sim.Fields().ice[At(t, 1, 2)], 0.0f);
+}
+
+// AC 4a: below the threshold on average the basin ice fraction rises at freeze.rate per week, clamps at 1, and the
+// volume never changes.
+TEST(HydrologyPipelineFreeze, BasinIceRisesAndClampsVolumeUnchanged)
+{
+    FreezeRig L(0.25f, 0.35f, 0.4f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const float volume = L.r.sim.Basins().volume[0];
+    Inputs in(L.n);
+    in.temp[At(L.t, 1, 1)] = 0.1f;
+    in.temp[At(L.t, 1, 2)] = 0.1f;
+    in.temp[At(L.t, 1, 3)] = 0.1f;
+    in.temp[At(L.t, 1, 4)] = 0.5f;   // mean 0.2 < 0.25 although one cell is warm
+    const float expected[4] = { 0.4f, 0.8f, 1.0f, 1.0f };
+    for (float e : expected)
+    {
+        L.Step(in);
+        EXPECT_NEAR(L.r.sim.Basins().iceFraction[0], e, 1e-6);
+        EXPECT_FLOAT_EQ(L.r.sim.Basins().volume[0], volume);
+        EXPECT_GE(L.r.sim.Basins().iceFraction[0], 0.0f);
+        EXPECT_LE(L.r.sim.Basins().iceFraction[0], 1.0f);
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+}
+
+// AC 4a: above thaw_temp the fraction falls at thaw_rate, clamps at 0; between the bounds it holds.
+TEST(HydrologyPipelineFreeze, BasinIceFallsClampsAndHolds)
+{
+    FreezeRig L(0.25f, 0.35f, 0.4f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    const float volume = L.r.sim.Basins().volume[0];
+    HT::MutableBasins(L.r.sim).iceFraction[0] = 0.5f;
+    Inputs mid(L.n), warm(L.n);
+    for (uint32_t y = 1; y <= 4; ++y)
+    {
+        mid.temp[At(L.t, 1, y)] = 0.3f;
+        warm.temp[At(L.t, 1, y)] = 0.6f;
+    }
+    L.Step(mid);
+    EXPECT_FLOAT_EQ(L.r.sim.Basins().iceFraction[0], 0.5f);
+    L.Step(warm);
+    EXPECT_NEAR(L.r.sim.Basins().iceFraction[0], 0.2f, 1e-6);
+    L.Step(warm);
+    EXPECT_NEAR(L.r.sim.Basins().iceFraction[0], 0.0f, 1e-6);
+    L.Step(warm);
+    EXPECT_FLOAT_EQ(L.r.sim.Basins().iceFraction[0], 0.0f);
+    EXPECT_FLOAT_EQ(L.r.sim.Basins().volume[0], volume);
+}
+
+// AC 4a: with no inundated cells the fraction falls (whatever the temperature).
+TEST(HydrologyPipelineFreeze, BasinWithNoInundatedCellsFalls)
+{
+    FreezeRig L(0.25f, 0.35f, 0.4f, 0.3f, 0.01f);
+    ASSERT_TRUE(L.Init()) << L.r.err.AsCStr();
+    HT::MutableBasins(L.r.sim).volume[0] = 0.0f;
+    HT::MutableBasins(L.r.sim).level[0] = 0.0f;   // below every bed
+    HT::MutableBasins(L.r.sim).iceFraction[0] = 0.5f;
+    L.r.sim.RebaselineStorage();
+    Inputs in(L.n);   // T = 0 is below the threshold, but there is no water to freeze
+    L.Step(in);
+    EXPECT_NEAR(L.r.sim.Basins().iceFraction[0], 0.2f, 1e-6);
+    EXPECT_FLOAT_EQ(L.r.sim.Basins().volume[0], 0.0f);
+}
+
+// Determinism: a 40 x 20 grid with a lake and mixed hot/cold temperatures, 14 weeks, bit-identical at 1, 2, 7, 16 ranges,
+// serial and reverse.
+TEST(HydrologyPipelineFreeze, BitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> surface, river, ice, iceFraction, volume;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        Rig r;
+        r.params.freezeThreshold = 0.3f;
+        r.params.freezeThawTemp = 0.4f;
+        r.params.freezeRate = 0.35f;
+        r.params.freezeThawRate = 0.25f;
+        r.params.freezeIceMeltFloor = 0.05f;
+        HydrologyTerrain t = TestGridDetail::BlankSized(40, 20);
+        const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+        TestGridDetail::AddColumnBasin(t, 3, 1, 4, beds, 9.0f, true);
+        t = AllLand(std::move(t));
+        EXPECT_TRUE(r.Init(t)) << r.err.AsCStr();
+        const uint32_t n = 40 * 20;
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            r.F().surfaceWater[c] = 0.1f * static_cast<float>(c % 7);
+            r.F().riverStore[c] = 0.05f * static_cast<float>(c % 5);
+            r.F().ice[c] = 0.2f * static_cast<float>(c % 3);
+        }
+        r.sim.RebaselineStorage();
+        for (uint32_t w = 0; w < 14; ++w)
+        {
+            Inputs in(n);
+            for (uint32_t c = 0; c < n; ++c) in.temp[c] = static_cast<float>((c * 3 + w * 2) % 10) / 20.0f + (w < 7 ? 0.0f : 0.2f);
+            r.sim.Step(r.params, in.Make(), ex);
+            ExpectBalance(r.sim.LastTotals());
+        }
+        Snapshot s;
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            s.surface.push_back(r.sim.Fields().surfaceWater[c]);
+            s.river.push_back(r.sim.Fields().riverStore[c]);
+            s.ice.push_back(r.sim.Fields().ice[c]);
+        }
+        s.iceFraction.push_back(r.sim.Basins().iceFraction[0]);
+        s.volume.push_back(r.sim.Basins().volume[0]);
+        return s;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    float iceSum = 0.0f;
+    for (float v : ref.ice) iceSum += v;
+    EXPECT_GT(iceSum, 0.0f);
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        auto same = [&](const std::vector<float>& a, const std::vector<float>& b) {
+            return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(float));
+        };
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.river, ref.river)) << what;
+        EXPECT_TRUE(same(s.ice, ref.ice)) << what;
+        EXPECT_TRUE(same(s.iceFraction, ref.iceFraction)) << what;
+        EXPECT_TRUE(same(s.volume, ref.volume)) << what;
     };
     for (uint32_t ranges : { 1u, 2u, 7u, 16u })
     {
