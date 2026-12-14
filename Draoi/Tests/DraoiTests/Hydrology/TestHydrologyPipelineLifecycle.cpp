@@ -1,6 +1,8 @@
 // Hydrology pipeline: lifecycle and state management tests.
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
@@ -28,7 +30,13 @@ namespace
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
         // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
-        Rig() { params.freezeRate = 0.0f; }
+        // P3 is wired: these tests are not about soil, so soil takes nothing from the surface and nothing percolates.
+        Rig()
+        {
+            params.freezeRate = 0.0f;
+            std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
+            params.soilPercolationRate = 0.0f;
+        }
         Dia::Core::Containers::String256 err;
         bool Init(const HydrologyTerrain& t) { return sim.Initialise(t, params, T::ShippedBiomeRegistry(), err); }
     };

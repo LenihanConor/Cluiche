@@ -35,7 +35,12 @@ namespace
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
         // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
-        Rig() { params.freezeRate = 0.0f; }
+        // P3 is wired: these tests are not about soil, so soil takes nothing from the surface.
+        Rig()
+        {
+            params.freezeRate = 0.0f;
+            std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
+        }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
 

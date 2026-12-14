@@ -506,6 +506,9 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     ctx.terrain = &mTerrain;
     ctx.oceanBiome = mOceanBiome;
     ctx.params = &effective;
+    ctx.soilCapacity = &mEffectiveSoilCapacity;
+    ctx.biomeCount = mBiomeCount;
+    ctx.fallbackBiome = mFallbackBiome;
     ctx.input = &input;
     ctx.executor = &executor;
     ctx.fields = &mWorkFields;

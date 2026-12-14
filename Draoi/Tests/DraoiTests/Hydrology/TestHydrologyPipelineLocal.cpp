@@ -1,6 +1,6 @@
 // Hydrology pipeline: local passes. Task 10: P0 inputs and P2 glacier (AC 5, the P0 half of AC 3).
 // Later local passes (tasks 11 to 20) append their tests here. Expected values are hand arithmetic in each test, never
-// taken from production helpers. P3 to P5 are not wired yet, so surface water stays where P0 / P2 put it.
+// taken from production helpers. P3 is wired but Rig zeroes infil_rate, so surface water stays where P0 / P2 put it.
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
@@ -31,7 +31,12 @@ namespace
         HydrologySimulation sim;
         HydrologyParameters params = MakeTestParameters(T::ShippedBiomeRegistry());
         // An absent temperature reads as 0, below freeze.threshold; these tests are not about freezing (P1 has its own suite).
-        Rig() { params.freezeRate = 0.0f; }
+        // P3 is wired: soil would absorb the surface water these tests read, so infil_rate is zeroed here (the soil suite restores it).
+        Rig()
+        {
+            params.freezeRate = 0.0f;
+            std::fill(std::begin(params.infilRate), std::end(params.infilRate), 0.0f);
+        }
         Dia::Core::Containers::String256 err;
         BiomeIndex ocean = T::ShippedBiomeRegistry().Role(BiomeRole::Ocean);
 
@@ -821,6 +826,307 @@ TEST(HydrologyPipelineFreeze, BitIdenticalAcrossExecutors)
         EXPECT_TRUE(same(s.ice, ref.ice)) << what;
         EXPECT_TRUE(same(s.iceFraction, ref.iceFraction)) << what;
         EXPECT_TRUE(same(s.volume, ref.volume)) << what;
+    };
+    for (uint32_t ranges : { 1u, 2u, 7u, 16u })
+    {
+        HT::FixedRangeExecutor ex(ranges);
+        expectSame(run(ex), "fixed ranges");
+    }
+    HT::ReverseRangeExecutor rev;
+    expectSame(run(rev), "reverse");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Task 12: P3 infiltration, percolation, springs (AC 6). Expected values are hand arithmetic from the spec formulas:
+//   infil = min(surfaceWater, rate, cap - soil), rate * frozen_ground_factor when T < freeze.threshold;
+//   perc = percolation_rate * max(0, soil - field_capacity * cap); ground > gw_capacity: the excess returns to surfaceWater.
+// Routing is held still, every cell is one biome with soilDepthMult `mult`, and the weather is warm unless a test says so.
+namespace
+{
+    struct SoilRig : LakeRig
+    {
+        BiomeIndex biome = kNoBiome;
+        float mult = 1.0f;
+        SoilRig()
+        {
+            const HydrologyParameters shipped = MakeTestParameters(T::ShippedBiomeRegistry());
+            std::memcpy(r.params.infilRate, shipped.infilRate, sizeof(r.params.infilRate));
+            r.params.routingHillslopeRelease = 0.0f;
+            r.params.routingReleaseMin = 0.0f;
+            r.params.routingReleaseSlope = 0.0f;
+            r.params.routingReleaseFloor = 0.0f;
+            r.params.basinEvapRate = 0.0f;
+        }
+        bool InitBiome(BiomeIndex b, float depthMult)
+        {
+            biome = b;
+            mult = depthMult;
+            t = MakeBasinWithInflowAndOutflow();
+            for (uint32_t i = 0; i < t.biome.Size(); ++i) { t.biome[i] = b; t.soilDepthMult[i] = depthMult; }
+            n = static_cast<uint32_t>(t.width) * t.height;
+            if (!r.Init(t)) return false;
+            SetLake(r, 3.0 * r.params.basinDepthScale);
+            return true;
+        }
+        uint32_t Cell() const { return At(t, 6, 3); }
+        double Cap() const { return static_cast<double>(r.params.soilCapacity[biome]) * mult; }
+        double Rate() const { return static_cast<double>(r.params.infilRate[biome]); }
+        Inputs Warm() const
+        {
+            Inputs in(n);
+            std::fill(in.temp.begin(), in.temp.end(), 0.9f);
+            return in;
+        }
+        void Seed(float surface, float soil, float ground)
+        {
+            r.F().surfaceWater[Cell()] = surface;
+            r.F().soilMoisture[Cell()] = soil;
+            r.F().groundWater[Cell()] = ground;
+            r.sim.RebaselineStorage();
+        }
+        float Soil() { return r.sim.Fields().soilMoisture[Cell()]; }
+        float Ground() { return r.sim.Fields().groundWater[Cell()]; }
+        float Surface() { return r.sim.Fields().surfaceWater[Cell()]; }
+        // Land biomes that hold soil (Ocean and Lake have zero capacity and zero rate).
+        static std::vector<BiomeIndex> SoilBiomes(const HydrologyParameters& p)
+        {
+            std::vector<BiomeIndex> out;
+            for (BiomeIndex b = 0; b < T::ShippedBiomeRegistry().Count(); ++b)
+                if (p.soilCapacity[b] > 0.0f && p.infilRate[b] > 0.0f) out.push_back(b);
+            return out;
+        }
+    };
+}
+
+// One value per biome: plenty of surface water, empty soil, warm. Soil takes min(rate, cap); the rest of the soil
+// (above field capacity) percolates at percolation_rate in the same pass.
+TEST(HydrologyPipelineSoil, EveryBiomeInfiltratesAtItsOwnRateAndCapacity)
+{
+    SoilRig probe;
+    const std::vector<BiomeIndex> biomes = SoilRig::SoilBiomes(probe.r.params);
+    ASSERT_GE(biomes.size(), 3u);
+    for (BiomeIndex b : biomes)
+    {
+        SoilRig L;
+        ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+        L.Seed(100.0f, 0.0f, 0.0f);
+        L.Step(L.Warm());
+        const double infil = std::min({ 100.0, L.Rate(), L.Cap() });
+        const double fc = static_cast<double>(L.r.params.soilFieldCapacity) * L.Cap();
+        const double perc = static_cast<double>(L.r.params.soilPercolationRate) * std::max(0.0, infil - fc);
+        EXPECT_NEAR(L.Soil(), infil - perc, 1e-5) << "biome " << T::ShippedBiomeRegistry().Name(b);
+        EXPECT_NEAR(L.Ground(), perc, 1e-5) << "biome " << T::ShippedBiomeRegistry().Name(b);
+        EXPECT_NEAR(L.Surface(), 100.0 - infil, 1e-4) << "biome " << T::ShippedBiomeRegistry().Name(b);
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+}
+
+// Soil fills to its capacity and no further, and surface water that does not fit stays on the surface.
+TEST(HydrologyPipelineSoil, FillsToCapacityAndNoFurther)
+{
+    SoilRig L;
+    const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+    L.r.params.soilPercolationRate = 0.0f;
+    L.r.params.infilRate[b] = 10.0f * L.r.params.soilCapacity[b];   // the rate is not the limit
+    ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+    const double cap = L.Cap();
+    L.Seed(static_cast<float>(cap) + 3.0f, static_cast<float>(cap) - 0.25f, 0.0f);
+    L.Step(L.Warm());
+    EXPECT_NEAR(L.Soil(), cap, 1e-5);
+    EXPECT_NEAR(L.Surface(), cap + 3.0 - 0.25, 1e-4) << "only the 0.25 that fits leaves the surface";
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Frozen ground (T < freeze.threshold) takes only frozen_ground_factor of the rate.
+TEST(HydrologyPipelineSoil, FrozenGroundTakesTheFactorOfTheRate)
+{
+    SoilRig L;
+    const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+    L.r.params.soilPercolationRate = 0.0f;
+    L.r.params.soilFrozenGroundFactor = 0.25f;
+    ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+    L.Seed(100.0f, 0.0f, 0.0f);
+    Inputs in = L.Warm();
+    in.temp[L.Cell()] = L.r.params.freezeThreshold - 0.01f;   // below: frozen
+    in.temp[At(L.t, 7, 3)] = L.r.params.freezeThreshold;      // at the threshold: not frozen
+    L.r.F().surfaceWater[At(L.t, 7, 3)] = 100.0f;
+    L.r.sim.RebaselineStorage();
+    L.Step(in);
+    EXPECT_NEAR(L.Soil(), 0.25 * std::min(L.Rate(), L.Cap()), 1e-6);
+    EXPECT_NEAR(L.r.sim.Fields().soilMoisture[At(L.t, 7, 3)], std::min(L.Rate(), L.Cap()), 1e-6);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Percolation: nothing at or below field capacity; above it percolation_rate of the excess moves to ground water.
+TEST(HydrologyPipelineSoil, PercolationThresholdAndRate)
+{
+    SoilRig L;
+    const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+    L.r.params.soilFieldCapacity = 0.5f;
+    L.r.params.soilPercolationRate = 0.2f;
+    ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+    const double cap = L.Cap();
+    const uint32_t atFc = L.Cell(), above = At(L.t, 7, 3);
+    L.r.F().soilMoisture[atFc] = static_cast<float>(0.5 * cap);
+    L.r.F().soilMoisture[above] = static_cast<float>(0.9 * cap);
+    L.r.sim.RebaselineStorage();
+    L.Step(L.Warm());
+    EXPECT_NEAR(L.r.sim.Fields().soilMoisture[atFc], 0.5 * cap, 1e-6);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().groundWater[atFc], 0.0f);
+    const double excess = 0.9 * cap - 0.5 * cap;
+    EXPECT_NEAR(L.r.sim.Fields().groundWater[above], 0.2 * excess, 1e-5);
+    EXPECT_NEAR(L.r.sim.Fields().soilMoisture[above], 0.9 * cap - 0.2 * excess, 1e-5);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Springs: ground water above gw_capacity returns as surface water and ground water is set to the capacity.
+TEST(HydrologyPipelineSoil, SpringsReturnTheExcessToSurface)
+{
+    SoilRig L;
+    const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+    L.r.params.soilGwCapacity = 1.5f;
+    ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+    const uint32_t below = At(L.t, 7, 3);
+    L.Seed(0.0f, 0.0f, 2.25f);
+    L.r.F().groundWater[below] = 1.5f;   // exactly at the capacity: nothing returns
+    L.r.sim.RebaselineStorage();
+    L.Step(L.Warm());
+    EXPECT_FLOAT_EQ(L.Ground(), 1.5f);
+    EXPECT_NEAR(L.Surface(), 0.75, 1e-6);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().groundWater[below], 1.5f);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().surfaceWater[below], 0.0f);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// A spring's water was in ground water before percolation: percolation can push ground water over the capacity in one pass.
+TEST(HydrologyPipelineSoil, PercolationIntoFullGroundWaterSprings)
+{
+    SoilRig L;
+    const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+    L.r.params.soilGwCapacity = 1.0f;
+    L.r.params.soilFieldCapacity = 0.0f;
+    L.r.params.soilPercolationRate = 0.5f;
+    ASSERT_TRUE(L.InitBiome(b, 1.0f)) << L.r.err.AsCStr();
+    L.Seed(0.0f, static_cast<float>(L.Cap()), 0.8f);
+    L.Step(L.Warm());
+    const double perc = 0.5 * L.Cap();
+    EXPECT_FLOAT_EQ(L.Ground(), 1.0f);
+    EXPECT_NEAR(L.Surface(), 0.8 + perc - 1.0, 1e-5);
+    EXPECT_NEAR(L.Soil(), L.Cap() - perc, 1e-5);
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// Inundated cells hold no land stores: P3 leaves them alone. Ocean cells too.
+TEST(HydrologyPipelineSoil, InundatedAndOceanCellsAreUntouched)
+{
+    HydrologyTerrain t = MakeBasinWithInflowAndOutflow();
+    SoilRig probe;
+    const BiomeIndex b = SoilRig::SoilBiomes(probe.r.params).front();
+    for (uint32_t i = 0; i < t.biome.Size(); ++i) t.biome[i] = b;
+    const uint32_t sea = At(t, 5, 5);
+    Dia::Core::Containers::DynamicArray<uint32_t> cells;
+    cells.Reserve(4);
+    cells.Add(sea);
+    SoilRig L;
+    MarkOcean(t, cells, L.r.ocean);
+    ASSERT_TRUE(L.r.Init(t)) << L.r.err.AsCStr();
+    SetLake(L.r, 3.0 * L.r.params.basinDepthScale);
+    L.t = t;
+    L.n = static_cast<uint32_t>(t.width) * t.height;
+    L.r.F().surfaceWater[sea] = 1.0f;
+    L.r.F().surfaceWater[At(t, 1, 2)] = 1.0f;
+    L.r.sim.RebaselineStorage();
+    L.Step(L.Warm());
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().soilMoisture[sea], 0.0f);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().groundWater[sea], 0.0f);
+    EXPECT_FLOAT_EQ(L.r.sim.Fields().surfaceWater[sea], 1.0f);
+    for (uint32_t y = 1; y <= 4; ++y)
+    {
+        EXPECT_FLOAT_EQ(L.r.sim.Fields().soilMoisture[At(t, 1, y)], 0.0f) << "row " << y;
+        EXPECT_FLOAT_EQ(L.r.sim.Fields().groundWater[At(t, 1, y)], 0.0f) << "row " << y;
+    }
+    ExpectBalance(L.r.sim.LastTotals());
+}
+
+// The same biome with soilDepthMult 1.0 and 0.4 caps at 1.0x and 0.4x the capacity.
+TEST(HydrologyPipelineSoil, SoilDepthMultiplierScalesTheCapacity)
+{
+    for (float mult : { 1.0f, 0.4f })
+    {
+        SoilRig L;
+        const BiomeIndex b = SoilRig::SoilBiomes(L.r.params).front();
+        L.r.params.soilPercolationRate = 0.0f;
+        L.r.params.infilRate[b] = 10.0f * L.r.params.soilCapacity[b];
+        ASSERT_TRUE(L.InitBiome(b, mult)) << L.r.err.AsCStr();
+        L.Seed(100.0f, 0.0f, 0.0f);
+        L.Step(L.Warm());
+        EXPECT_NEAR(L.Soil(), static_cast<double>(L.r.params.soilCapacity[b]) * static_cast<double>(mult), 1e-5) << "mult " << mult;
+        ExpectBalance(L.r.sim.LastTotals());
+    }
+}
+
+// Determinism: 40 x 20 grid (several local chunks), mixed biomes and depth multipliers, warm and cold cells, 14 weeks,
+// bit-identical at 1, 2, 7, 16 ranges, serial and reverse. The balance closes every week.
+TEST(HydrologyPipelineSoil, BitIdenticalAcrossExecutors)
+{
+    struct Snapshot
+    {
+        std::vector<float> surface, soil, ground;
+    };
+    auto run = [](Dia::ParallelExecutor::IParallelExecutor& ex) {
+        SoilRig L;
+        const std::vector<BiomeIndex> biomes = SoilRig::SoilBiomes(L.r.params);
+        L.r.params.soilGwCapacity = 0.6f;
+        HydrologyTerrain t = TestGridDetail::BlankSized(40, 20);
+        const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+        TestGridDetail::AddColumnBasin(t, 3, 1, 4, beds, 9.0f, true);
+        const uint32_t n = 40 * 20;
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            t.biome[c] = biomes[c % biomes.size()];
+            t.soilDepthMult[c] = 0.4f + 0.2f * static_cast<float>(c % 4);
+        }
+        EXPECT_TRUE(L.r.Init(t)) << L.r.err.AsCStr();
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            L.r.F().soilMoisture[c] = 0.05f * static_cast<float>(c % 9);
+            L.r.F().groundWater[c] = 0.1f * static_cast<float>(c % 7);
+        }
+        L.r.sim.RebaselineStorage();
+        for (uint32_t w = 0; w < 14; ++w)
+        {
+            Inputs in(n);
+            for (uint32_t c = 0; c < n; ++c)
+            {
+                in.water[c] = 0.03f * static_cast<float>((c * 7 + w * 3) % 13);
+                in.temp[c] = static_cast<float>((c * 3 + w) % 10) / 20.0f;   // 0 to 0.45, the threshold is inside the range
+            }
+            L.r.sim.Step(L.r.params, in.Make(), ex);
+            ExpectBalance(L.r.sim.LastTotals());
+        }
+        Snapshot s;
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            s.surface.push_back(L.r.sim.Fields().surfaceWater[c]);
+            s.soil.push_back(L.r.sim.Fields().soilMoisture[c]);
+            s.ground.push_back(L.r.sim.Fields().groundWater[c]);
+        }
+        return s;
+    };
+    Dia::ParallelExecutor::SerialExecutor serial;
+    const Snapshot ref = run(serial);
+    double soilSum = 0.0, groundSum = 0.0;
+    for (float v : ref.soil) soilSum += v;
+    for (float v : ref.ground) groundSum += v;
+    EXPECT_GT(soilSum, 0.0);
+    EXPECT_GT(groundSum, 0.0);
+    auto expectSame = [&](const Snapshot& s, const char* what) {
+        auto same = [&](const std::vector<float>& a, const std::vector<float>& b) {
+            return a.size() == b.size() && 0 == std::memcmp(a.data(), b.data(), a.size() * sizeof(float));
+        };
+        EXPECT_TRUE(same(s.surface, ref.surface)) << what;
+        EXPECT_TRUE(same(s.soil, ref.soil)) << what;
+        EXPECT_TRUE(same(s.ground, ref.ground)) << what;
     };
     for (uint32_t ranges : { 1u, 2u, 7u, 16u })
     {

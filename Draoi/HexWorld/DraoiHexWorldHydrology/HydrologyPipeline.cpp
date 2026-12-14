@@ -37,8 +37,8 @@ namespace {
 // Pass table, fixed order. Each pass is filled by the task named; until then it is an empty stub.
 //   P0  Inputs                 (task 10)      P6  Cascade (HydrologyRouting.cpp)  (tasks 8-9)
 //   P1  Freeze                 (task 11)      P7  Basin level                     (task 16)
-//   P2  Glacier                (task 12)      P8  Floodplain and counters         (task 17)
-//   P3  Infiltration           (task 13)      P9  Passability                     (task 18)
+//   P2  Glacier                (task 10)      P8  Floodplain and counters         (task 17)
+//   P3  Infiltration           (task 12)      P9  Passability                     (task 18)
 //   P4  ET and sinks           (task 14)      P10 Glacier counters                (task 19)
 //   P5  Runoff and baseflow    (task 15)      P11 Clamp and totals                (task 20-21)
 // Runs `body(lo, hi, acc)` over every fixed chunk of kLocalChunkCells cells (acc = {in, drawOut, drawUnmet}, zeroed per
@@ -243,7 +243,54 @@ void P2Glacier(StepContext& ctx)
     });
     GatherBasinDirect(ctx);
 }
-void P3Infiltration(StepContext&) {}
+// P3 Infiltration, percolation, springs (land cells that are not inundated; water only moves between stores).
+//   infil = min(surfaceWater, rate, cap - soilMoisture), rate = infil_rate[biome] (times soil.frozen_ground_factor when
+//   T < freeze.threshold), cap = soilCapacity[biome] * soilDepthMult; surfaceWater -> soilMoisture.
+//   perc = percolation_rate * max(0, soilMoisture - field_capacity * cap); soilMoisture -> groundWater.
+//   Springs: groundWater above soil.gw_capacity returns to surfaceWater and groundWater becomes the capacity.
+void P3Infiltration(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const uint8_t* inundated = &(*ctx.inundated)[0];
+    const uint32_t* basinOfCell = ctx.working->Size() ? &(*ctx.basinOfCell)[0] : nullptr;
+    const WaterInput* input = ctx.input;
+    const float* capacity = &(*ctx.soilCapacity)[0];
+    const HydrologyParameters& p = *ctx.params;
+    const double threshold = p.freezeThreshold, frozenFactor = p.soilFrozenGroundFactor;
+    const double fieldCapacity = p.soilFieldCapacity, percolationRate = p.soilPercolationRate, gwCapacity = p.soilGwCapacity;
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            if (terrain.biome[c] == ocean) continue;
+            if (inundated[c] && basinOfCell && basinOfCell[c] != kNoBasin) continue;
+            BiomeIndex b = terrain.biome[c];
+            if (b == kNoBiome || b >= ctx.biomeCount) b = ctx.fallbackBiome;
+            const double cap = static_cast<double>(capacity[c]);
+            const double temperature = (input && input->temperature) ? static_cast<double>(input->temperature[c]) : 0.0;
+            double rate = static_cast<double>(p.infilRate[b]);
+            if (temperature < threshold) rate *= frozenFactor;
+            double surface = static_cast<double>(f.surfaceWater[c]);
+            double soil = static_cast<double>(f.soilMoisture[c]);
+            double ground = static_cast<double>(f.groundWater[c]);
+            const double infil = std::max(0.0, std::min({ surface, rate, cap - soil }));
+            surface -= infil;
+            soil += infil;
+            const double perc = std::min(soil, percolationRate * std::max(0.0, soil - fieldCapacity * cap));
+            soil -= perc;
+            ground += perc;
+            if (ground > gwCapacity)
+            {
+                surface += ground - gwCapacity;
+                ground = gwCapacity;
+            }
+            f.surfaceWater[c] = static_cast<float>(surface);
+            f.soilMoisture[c] = static_cast<float>(soil);
+            f.groundWater[c] = static_cast<float>(ground);
+        }
+    });
+}
 void P4EtAndSinks(StepContext&) {}
 void P5RunoffAndBaseflow(StepContext&) {}
 void P7BasinLevel(StepContext&) {}

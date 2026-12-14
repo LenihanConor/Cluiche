@@ -17,6 +17,10 @@ struct StepContext
     const HydrologyTerrain*  terrain = nullptr;
     BiomeIndex               oceanBiome = kNoBiome;
     const HydrologyParameters* params = nullptr;      // effective parameters
+    // Per cell soilCapacity[biome] * soilDepthMult (owned by the simulation); biomes outside [0, biomeCount) read as the fallback.
+    const Dia::Core::Containers::DynamicArray<float>* soilCapacity = nullptr;
+    uint32_t                 biomeCount = 0;
+    BiomeIndex               fallbackBiome = kNoBiome;
     const WaterInput*        input = nullptr;
     Dia::ParallelExecutor::IParallelExecutor* executor = nullptr;
     HydrologyFields*         fields = nullptr;
