@@ -592,7 +592,39 @@ void P8FloodplainAndCounters(StepContext& ctx)
         }
     });
 }
-void P9Passability(StepContext&) {}
+// P9 Passability and counts. Runs after P8, so the flood flags are this week's and P7's level is committed. Per cell (each writes only
+// its own): DerivePassability (HydrologyDerive: Frozen, then Deep/Fordable by depth and `isProtected`, then Wet, else Dry; the
+// same rule Initialise and load use). Then the integer counts, folded serially: floodedCells (flood flag set), deepCells
+// (Passability::Deep), glacierCells (non-Ocean, glacier >= glacier.biome_min). No water store is touched.
+void P9Passability(StepContext& ctx)
+{
+    const HydrologyTerrain& terrain = *ctx.terrain;
+    HydrologyFields& f = *ctx.fields;
+    const BasinState& basins = *ctx.basins;
+    const uint32_t wc = ctx.working->Size();
+    const uint32_t* basinOfCell = &(*ctx.basinOfCell)[0];
+    ForLocalChunks(ctx, [&](uint32_t lo, uint32_t hi, double*) {
+        for (uint32_t c = lo; c < hi; ++c)
+        {
+            const uint32_t b = basinOfCell[c] < wc ? basinOfCell[c] : kNoBasin;
+            f.passability[c] = static_cast<uint8_t>(DerivePassability(terrain, *ctx.params, f, basins, c, b));
+        }
+    });
+
+    const BiomeIndex ocean = ctx.oceanBiome;
+    const double glacierMin = ctx.params->glacierBiomeMin;
+    uint32_t flooded = 0, deep = 0, glacier = 0;
+    const uint32_t n = f.CellCount();
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        flooded += f.flooded[c] != 0;
+        deep += f.passability[c] == static_cast<uint8_t>(Passability::Deep);
+        glacier += terrain.biome[c] != ocean && static_cast<double>(f.glacier[c]) >= glacierMin;
+    }
+    ctx.totals->floodedCells = flooded;
+    ctx.totals->deepCells = deep;
+    ctx.totals->glacierCells = glacier;
+}
 void P10GlacierCounters(StepContext&) {}
 
 void P11ClampAndTotals(StepContext& ctx)

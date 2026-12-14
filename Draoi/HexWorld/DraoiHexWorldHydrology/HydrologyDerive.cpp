@@ -11,6 +11,25 @@ bool IsInundated(const HydrologyTerrain& terrain, const BasinState& basins, uint
     return terrain.bedElevation[cell] < basins.level[basin];
 }
 
+Passability DerivePassability(const HydrologyTerrain& terrain, const HydrologyParameters& params, const HydrologyFields& fields,
+                              const BasinState& basins, uint32_t c, uint32_t b)
+{
+    const bool inundated = IsInundated(terrain, basins, c, b);
+    const bool river = terrain.isRiver[c] != 0;
+    const float iceFrac = b != kNoBasin ? basins.iceFraction[b] : 0.0f;
+    const bool crossing = terrain.isProtected[c] != 0;
+    if ((inundated && iceFrac >= params.freezeIceCrossingMin) || (river && fields.ice[c] >= params.freezeIceCrossingMin))
+        return Passability::Frozen;
+    if (inundated)
+    {
+        bool deep;
+        if (terrain.basinsFromLakesOnly) deep = !crossing;
+        else deep = (basins.level[b] - terrain.bedElevation[c]) * params.basinDepthScale > params.basinFordDepth && !crossing;
+        return deep ? Passability::Deep : Passability::Fordable;
+    }
+    return fields.flooded[c] != 0 ? Passability::Wet : Passability::Dry;
+}
+
 void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameters& params, const BiomeRegistry& biomes,
                        const BasinCurve* curves, const uint32_t* basinOfCell, uint32_t basinCount,
                        HydrologyFields& fields, BasinState& basins)
@@ -44,18 +63,7 @@ void RederiveCommitted(const HydrologyTerrain& terrain, const HydrologyParameter
         }
         fields.openWater[c] = openWater;
 
-        Passability p = Passability::Dry;
-        const bool crossing = terrain.isProtected[c] != 0;
-        if ((inundated && iceFrac >= params.freezeIceCrossingMin) || (river && fields.ice[c] >= params.freezeIceCrossingMin))
-            p = Passability::Frozen;
-        else if (inundated)
-        {
-            bool deep;
-            if (terrain.basinsFromLakesOnly) deep = !crossing;
-            else deep = (basins.level[b] - terrain.bedElevation[c]) * params.basinDepthScale > params.basinFordDepth && !crossing;
-            p = deep ? Passability::Deep : Passability::Fordable;
-        }
-        else if (fields.flooded[c] != 0) p = Passability::Wet;
+        const Passability p = DerivePassability(terrain, params, fields, basins, c, b);
         fields.passability[c] = static_cast<uint8_t>(p);
     }
 }
