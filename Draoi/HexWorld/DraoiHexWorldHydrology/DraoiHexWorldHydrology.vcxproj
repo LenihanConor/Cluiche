@@ -99,6 +99,7 @@
     <ClCompile Include="HydrologyFieldContribution.cpp" />
     <ClCompile Include="HydrologyPipeline.cpp" />
     <ClCompile Include="HydrologyRouting.cpp" />
+    <ClCompile Include="WaterInput.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldhydrology.architecture.module.md" />
