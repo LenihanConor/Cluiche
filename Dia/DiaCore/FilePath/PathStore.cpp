@@ -8,6 +8,7 @@
 #include <tuple>
 #include "DiaCore/FilePath/PathStoreConfig.h"
 #include <DiaCore/FilePath/SerializedFileLoad.h>
+#include <DiaCore/FilePath/PathStoreConfigSerializers.h>
 #include <DiaCore/Core/Log.h>
 
 namespace Dia
