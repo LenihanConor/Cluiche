@@ -1,10 +1,12 @@
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Profile/DiaProfile.h>
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -702,12 +704,14 @@ void P10GlacierCounters(StepContext& ctx)
 // glacier): the store is set to 0 and the shortfall is carried into the next, so the cell total is unchanged. A shortfall left
 // after the last store is taken back from the earlier stores (glacier first), so the total is still unchanged. NaN is not water
 // and reads as 0. Nothing is ever added to or removed from a cell with a non-negative total.
-void ClampCellStores(HydrologyFields& f, uint32_t c)
+// Returns 0 when nothing needed clamping, else 1 + the index (in the chain order above) of the first store that did.
+uint32_t ClampCellStores(HydrologyFields& f, uint32_t c)
 {
     float* store[6] = { &f.surfaceWater[c], &f.soilMoisture[c], &f.groundWater[c], &f.riverStore[c], &f.ice[c], &f.glacier[c] };
-    bool dirty = false;
-    for (float* s : store) dirty |= !(*s >= 0.0f);
-    if (!dirty) return;
+    uint32_t first = 0;
+    for (uint32_t i = 0; i < 6; ++i)
+        if (!(*store[i] >= 0.0f)) { first = i + 1; break; }
+    if (first == 0) return 0;
     double carry = 0.0;
     for (float* s : store)
     {
@@ -722,10 +726,22 @@ void ClampCellStores(HydrologyFields& f, uint32_t c)
         *store[i] = static_cast<float>(static_cast<double>(*store[i]) - take);
         carry += take;
     }
+    return first;
 }
 
-// Non-negative clamp of a flow or counter-like float (not a store): NaN and negative read as 0.
-inline void ClampFlow(float& v) { if (!(v >= 0.0f)) v = 0.0f; }
+// Non-negative clamp of a flow or counter-like float (not a store): NaN and negative read as 0. True when it clamped.
+inline bool ClampFlow(float& v) { if (!(v >= 0.0f)) { v = 0.0f; return true; } return false; }
+
+// Names for the clamp warning: field codes 1..6 are the cell stores, 7 and 8 the flows.
+const char* const kClampFieldNames[9] = { "none", "surfaceWater", "soilMoisture", "groundWater", "riverStore", "ice", "glacier",
+                                          "riverFlow", "meanFlow" };
+
+// Lock-free "smallest (cell, field) key so far" so the reported first clamp is the same at any executor split.
+inline void AtomicMin(std::atomic<uint64_t>& a, uint64_t v)
+{
+    uint64_t cur = a.load(std::memory_order_relaxed);
+    while (v < cur && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {}
+}
 
 // P11 Clamp and totals. Clamps every field (see ClampCellStores; basin volumes push a negative on to the next basin, the last
 // one is covered from the earlier basins; iceFraction to [0, 1]; flows to >= 0), then sums every store per fixed chunk in double,
@@ -741,30 +757,54 @@ void P11ClampAndTotals(StepContext& ctx)
     const uint32_t n = f.CellCount();
     const uint32_t chunks = (n + kLocalChunkCells - 1) / kLocalChunkCells;
     double* partial = &ctx.cascade->chunkAcc[0];
+    // Observability only: counts of clamped cells and the smallest (cell, field) key, logged once after the pass. Stack atomics,
+    // nothing here feeds a field or a total.
+    std::atomic<uint32_t> clampedCells{ 0 };
+    std::atomic<uint64_t> firstClamp{ ~0ull };
     ctx.executor->ParallelFor(chunks, 1, [&](uint32_t begin, uint32_t end) {
         for (uint32_t g = begin; g < end; ++g)
         {
             const uint32_t lo = g * kLocalChunkCells, hi = std::min(n, (g + 1) * kLocalChunkCells);
+            uint32_t localClamped = 0;
+            uint64_t localFirst = ~0ull;
             for (uint32_t c = lo; c < hi; ++c)
             {
-                ClampFlow(f.riverFlow[c]);
-                ClampFlow(f.meanFlow[c]);
+                uint32_t field = 0;   // first clamped field of this cell (0 = none)
+                if (ClampFlow(f.riverFlow[c])) field = 7;
+                if (ClampFlow(f.meanFlow[c]) && field == 0) field = 8;
                 if (terrain.biome[c] == ocean)
                 {
-                    ClampFlow(f.surfaceWater[c]); ClampFlow(f.soilMoisture[c]); ClampFlow(f.groundWater[c]);
-                    ClampFlow(f.riverStore[c]); ClampFlow(f.ice[c]); ClampFlow(f.glacier[c]);
+                    const uint32_t oc[6] = { ClampFlow(f.surfaceWater[c]), ClampFlow(f.soilMoisture[c]), ClampFlow(f.groundWater[c]),
+                                             ClampFlow(f.riverStore[c]), ClampFlow(f.ice[c]), ClampFlow(f.glacier[c]) };
+                    for (uint32_t i = 0; i < 6; ++i)
+                        if (oc[i]) { field = i + 1; break; }
                 }
                 else
-                    ClampCellStores(f, c);
+                {
+                    const uint32_t st = ClampCellStores(f, c);
+                    if (st != 0) field = st;
+                }
+                if (field != 0)
+                {
+                    ++localClamped;
+                    localFirst = std::min(localFirst, (static_cast<uint64_t>(c) << 8) | field);
+                }
+            }
+            if (localClamped != 0)
+            {
+                clampedCells.fetch_add(localClamped, std::memory_order_relaxed);
+                AtomicMin(firstClamp, localFirst);
             }
             SumChunkStores(terrain, ocean, f, lo, hi, &partial[kChunkAccStride * g]);
         }
     });
 
     const uint32_t bn = basins.volume.Size();
+    uint32_t clampedBasins = 0;
     double carry = 0.0;
     for (uint32_t w = 0; w < bn; ++w)
     {
+        if (!(basins.volume[w] >= 0.0f)) ++clampedBasins;
         if (std::isnan(basins.volume[w])) basins.volume[w] = 0.0f;
         const double x = static_cast<double>(basins.volume[w]) + carry;
         if (x < 0.0) { carry = x; basins.volume[w] = 0.0f; }
@@ -779,7 +819,20 @@ void P11ClampAndTotals(StepContext& ctx)
     for (uint32_t w = 0; w < bn; ++w)
     {
         float& ice = basins.iceFraction[w];
+        if (!(ice >= 0.0f && ice <= 1.0f)) ++clampedBasins;
         ice = std::isnan(ice) ? 0.0f : std::min(1.0f, std::max(0.0f, ice));
+    }
+
+    // One warning per Step (never per cell): the clamp is a silent correction otherwise.
+    const uint32_t clampedTotal = clampedCells.load(std::memory_order_relaxed);
+    if (clampedTotal != 0 || clampedBasins != 0)
+    {
+        const uint64_t key = firstClamp.load(std::memory_order_relaxed);
+        if (clampedTotal != 0)
+            DIA_LOG_WARNING("Hydrology", "P11 clamped %u cells and %u basin values; first cell %u field %s", clampedTotal,
+                            clampedBasins, static_cast<uint32_t>(key >> 8), kClampFieldNames[key & 0xFF]);
+        else
+            DIA_LOG_WARNING("Hydrology", "P11 clamped 0 cells and %u basin values", clampedBasins);
     }
 
     WaterTotals& t = *ctx.totals;

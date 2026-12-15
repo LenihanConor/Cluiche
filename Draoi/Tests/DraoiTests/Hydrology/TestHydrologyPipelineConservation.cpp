@@ -3,6 +3,9 @@
 #include <gtest/gtest.h>
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
+#include <DiaObservation/Log/ISink.h>
+#include <DiaObservation/Log/LogEntry.h>
+#include <DiaObservation/Log/Logger.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyPipeline.h>
@@ -766,4 +769,75 @@ TEST(SLOW_HydrologyPipelineConservation, Balance520WeeksOnConfluenceAndLakes)
 TEST(SLOW_HydrologyPipelineConservation, Drift100YearsOnSmallWorld)
 {
     RunLong(MakeSmallWorldGrid(), "small world", 5200, 6, true);
+}
+
+
+// P11 reports a clamp: one warning per Step (not per cell) with the clamped count and the first cell and field.
+namespace
+{
+    class ClampLogSink : public Dia::Observation::Log::ISink
+    {
+    public:
+        void OnLogEntry(const Dia::Observation::Log::LogEntry& e) override
+        {
+            if (e.level == Dia::Observation::Log::LogLevel::kWarning && std::strstr(e.message, "P11 clamped") != nullptr)
+            {
+                ++count;
+                last = e.message;
+            }
+        }
+        const char* GetName() const override { return "HydrologyClampLogSink"; }
+        unsigned count = 0;
+        std::string last;
+    };
+
+    class HydrologyClampLogTest : public ::testing::Test
+    {
+    protected:
+        void SetUp() override
+        {
+            auto& l = Dia::Observation::Log::Logger::Instance();
+            l.RegisterThreadBuffer();
+            l.RegisterSink(&sink);
+        }
+        void TearDown() override
+        {
+            auto& l = Dia::Observation::Log::Logger::Instance();
+            l.FlushSync();
+            l.UnregisterSink(&sink);
+            l.UnregisterThreadBuffer();
+        }
+        ClampLogSink sink;
+    };
+}
+
+TEST_F(HydrologyClampLogTest, SeveralClampedCellsLogOneWarningPerStep)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeFloodplain());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    HydrologyFields& f = r.F();
+    const uint32_t a = At(t, 1, 1), b = At(t, 2, 1), c = At(t, 3, 1);
+    f.surfaceWater[a] = std::nanf("");
+    f.surfaceWater[b] = std::nanf("");
+    f.surfaceWater[c] = std::nanf("");
+    r.sim.RebaselineStorage();
+    r.StepZero();
+    Dia::Observation::Log::Logger::Instance().FlushSync();
+    EXPECT_EQ(sink.count, 1u) << sink.last;
+    EXPECT_NE(sink.last.find("clamped 3 cells"), std::string::npos) << sink.last;
+    EXPECT_NE(sink.last.find("first cell " + std::to_string(std::min({ a, b, c }))), std::string::npos) << sink.last;
+    EXPECT_NE(sink.last.find("surfaceWater"), std::string::npos) << sink.last;
+}
+
+TEST_F(HydrologyClampLogTest, NothingClampedLogsNothing)
+{
+    Rig r;
+    r.Quiet();
+    const HydrologyTerrain t = AllLand(MakeFloodplain());
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    r.StepZero();
+    Dia::Observation::Log::Logger::Instance().FlushSync();
+    EXPECT_EQ(sink.count, 0u) << sink.last;
 }
