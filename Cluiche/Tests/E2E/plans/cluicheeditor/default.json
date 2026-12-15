@@ -3,6 +3,7 @@
     "port": 9003,
     "config": "Debug",
     "scenarios": [
-        "scenarios/cluicheeditor/pluginbrowser/test_load_plugin.py"
+        "scenarios/cluicheeditor/pluginbrowser/test_load_plugin.py",
+        "scenarios/cluicheeditor/pluginbrowser/test_missing_testid.py"
     ]
 }

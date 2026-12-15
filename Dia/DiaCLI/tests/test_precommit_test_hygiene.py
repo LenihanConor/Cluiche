@@ -33,3 +33,23 @@ def test_only_added_lines_are_checked(tmp_path):
     p = _f(tmp_path, "Dia/DiaX/Tests/A.cpp", "DISABLED_old\nfine\nDISABLED_new\n")
     issues = _check_test_hygiene([p], added_lines=lambda f: {3})
     assert [i[0] for i in issues] == ["A.cpp:3"]
+
+
+_E2E_EDITOR = "Cluiche/Tests/E2E/scenarios/cluicheeditor/"
+
+
+def test_flags_time_sleep_in_editor_scenarios(tmp_path):
+    p = _f(tmp_path, _E2E_EDITOR + "pluginbrowser/test_x.py", "import time\ntime.sleep(1)\n")
+    issues = _check_test_hygiene([p], added_lines=_all)
+    assert len(issues) == 1 and issues[0][0] == "test_x.py:2" and issues[0][2]
+
+
+def test_time_sleep_allowed_outside_editor_scenarios(tmp_path):
+    p = _f(tmp_path, "Cluiche/Tests/E2E/scenarios/cluichetest/test_x.py", "time.sleep(1)\n")
+    assert _check_test_hygiene([p], added_lines=_all) == []
+
+
+def test_time_sleep_only_checked_on_added_lines(tmp_path):
+    p = _f(tmp_path, _E2E_EDITOR + "test_old.py", "time.sleep(1)\nok()\ntime.sleep(2)\n")
+    issues = _check_test_hygiene([p], added_lines=lambda f: {3})
+    assert [i[0] for i in issues] == ["test_old.py:3"]

@@ -94,6 +94,15 @@ _TEST_HYGIENE_PATTERNS = [
 ]
 
 
+_E2E_EDITOR_DIR = "Cluiche/Tests/E2E/scenarios/cluicheeditor/"
+_E2E_SLEEP_PATTERN = (r"\btime\.sleep\s*\(",
+                      "time.sleep in an editor scenario - use the polled helpers (wait_for/wait_until/wait_native)")
+
+
+def _is_editor_scenario(f: Path) -> bool:
+    return _E2E_EDITOR_DIR in f.as_posix() and f.suffix == ".py"
+
+
 def _is_tests_file(f: Path) -> bool:
     return "Tests" in f.parts and f.suffix in (".h", ".hpp", ".cpp", ".inl")
 
@@ -118,14 +127,18 @@ def _check_test_hygiene(files: List[Path], added_lines) -> List[Tuple[str, str, 
     """Hard-fail disabled/skipped/hollow-test markers on added lines in Tests/ files."""
     issues: List[Tuple[str, str, bool]] = []
     for f in files:
-        if not _is_tests_file(f) or not f.exists():
+        editor_scenario = _is_editor_scenario(f)
+        if not (_is_tests_file(f) or editor_scenario) or not f.exists():
             continue
         try:
             text = f.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
         only = added_lines(f)
-        for pattern, message in _TEST_HYGIENE_PATTERNS:
+        patterns = list(_TEST_HYGIENE_PATTERNS) if _is_tests_file(f) else []
+        if editor_scenario:
+            patterns.append(_E2E_SLEEP_PATTERN)
+        for pattern, message in patterns:
             for m in re.finditer(pattern, text):
                 line_num = text[:m.start()].count("\n") + 1
                 if only is None or line_num in only:
