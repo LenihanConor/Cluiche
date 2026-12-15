@@ -47,6 +47,8 @@
     <ClCompile Include="ApplicationFlow\Modules\EditorActionModule.cpp" />
     <ClCompile Include="Plugins\DiaChatPlugin\DiaChatPlugin.cpp" />
     <ClCompile Include="Plugins\DiaChatPlugin\ChatPanelBridge.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorGateway.cpp" />
+    <ClCompile Include="ApplicationFlow\Modules\EditorGatewayModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\EditorModelModule.h" />
@@ -59,6 +61,8 @@
     <ClInclude Include="ApplicationFlow\Modules\EditorActionModule.h" />
     <ClInclude Include="Plugins\DiaChatPlugin\DiaChatPlugin.h" />
     <ClInclude Include="Plugins\DiaChatPlugin\ChatPanelBridge.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorGateway.h" />
+    <ClInclude Include="ApplicationFlow\Modules\EditorGatewayModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CluicheEditor.rc" />
@@ -144,6 +148,15 @@
     </ProjectReference>
     <ProjectReference Include="..\..\Dia\DiaObservation\DiaObservation.vcxproj">
       <Project>{7a8b9c0d-e1f2-3456-7890-abcdef012345}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaDebugServer\DiaDebugServer.vcxproj">
+      <Project>{6aafcccb-71d0-4d8d-a6be-081f5e02093d}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaDebugProtocol\DiaDebugProtocol.vcxproj">
+      <Project>{e9e22143-02a3-4d92-894d-079e8abd8bca}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\Dia\DiaProtobuf\DiaProtobuf.vcxproj">
+      <Project>{87758331-ba9e-4055-b3f0-a62671738d42}</Project>
     </ProjectReference>
   </ItemGroup>
   <PropertyGroup Label="Globals">

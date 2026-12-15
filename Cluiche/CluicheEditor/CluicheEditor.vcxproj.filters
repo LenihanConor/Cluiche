@@ -49,6 +49,12 @@
     <ClCompile Include="Plugins\DiaChatPlugin\ChatPanelBridge.cpp">
       <Filter>Plugins\DiaChatPlugin</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\Modules\EditorGateway.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="ApplicationFlow\Modules\EditorGatewayModule.cpp">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\CommandHistoryModule.h">
@@ -80,6 +86,12 @@
     </ClInclude>
     <ClInclude Include="Plugins\DiaChatPlugin\ChatPanelBridge.h">
       <Filter>Plugins\DiaChatPlugin</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\Modules\EditorGateway.h">
+      <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\Modules\EditorGatewayModule.h">
+      <Filter>ApplicationFlow\Modules</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

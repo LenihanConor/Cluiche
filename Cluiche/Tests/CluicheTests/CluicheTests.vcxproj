@@ -245,6 +245,8 @@
     <ClCompile Include="CluicheGameBaseline\TestDebugSectionBridge.cpp" />
     <ClCompile Include="CluicheTest\TestToonShadingParams.cpp" />
     <ClCompile Include="..\..\CluicheTest\Modules\TestStages\ToonShadingParams.cpp" />
+    <ClCompile Include="Editor\TestEditorGateway.cpp" />
+    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorGateway.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
