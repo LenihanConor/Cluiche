@@ -38,6 +38,7 @@ class DiaClient:
         self._topic_queues: dict = {}
         self._reader_thread = None
         self._reader_stop = threading.Event()
+        self._cmd_lock = threading.RLock()  # serialises send_command (responses are matched by command name)
 
     def connect(self, timeout=60.0, abort_if=None):
         """Retry connection every 500ms until success or timeout.
@@ -186,6 +187,10 @@ class DiaClient:
 
     def send_command(self, command: str, params: dict = None, timeout: float = 30.0) -> dict:
         """Send a command and return its response payload. Raises AutomationError on failure."""
+        with self._cmd_lock:
+            return self._send_command_locked(command, params, timeout)
+
+    def _send_command_locked(self, command, params, timeout):
         if self._ws is None:
             raise RuntimeError("DiaClient is not connected")
         request = {
