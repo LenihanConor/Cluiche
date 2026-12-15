@@ -40,6 +40,8 @@ namespace Cluiche
 			void OnConfigure(const char* configJson) override;
 
 			bool     IsActive() const { return mActive; }
+			// Active and the socket is actually listening.
+			bool     IsListening() const;
 			uint16_t GetPort() const  { return mPort; }
 
 			// Null unless active. For the sibling modules of this feature (announce tracking, automation service).

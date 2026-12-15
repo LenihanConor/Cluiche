@@ -46,14 +46,19 @@ namespace Cluiche
 			const WindowState& GetWindowState() const { return mWindowState; }
 			void SaveWindowState(int x, int y, int width, int height, bool maximized);
 
+			// Persisted editor_state (editor.cluicheproj) read/write. Off under --automation (set in DoStart):
+			// Read is then a no-op and Write never touches the file.
+			void SetPersistenceEnabled(bool enabled) { mPersist = enabled; }
+			bool IsPersistenceEnabled() const { return mPersist; }
+			void ReadEditorState(const char* cluicheprojPath);
+			void WriteEditorState();
+
 		protected:
 			Dia::ApplicationFlow::StartResult DoStart() override;
 			void DoUpdate(const Dia::SimTime::MainTimeContext& ctx) override;
 			Dia::ApplicationFlow::StopResult DoStop() override;
 
 		private:
-			void ReadEditorState(const char* cluicheprojPath);
-			void WriteEditorState();
 			void OnDiagameProjectChanged(const Dia::Editor::ProjectContext& ctx);
 
 			Dia::Editor::EditorModel       mModel;
@@ -70,6 +75,7 @@ namespace Cluiche
 			unsigned int mRecentCount;
 
 			WindowState mWindowState;
+			bool mPersist = true;
 		};
 	}
 }

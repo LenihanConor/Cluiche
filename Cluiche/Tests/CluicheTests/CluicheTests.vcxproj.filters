@@ -269,5 +269,14 @@
     <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorLaunchOptions.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorReadiness.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Editor\TestEditorPersistence.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Editor\TestEditorReadiness.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

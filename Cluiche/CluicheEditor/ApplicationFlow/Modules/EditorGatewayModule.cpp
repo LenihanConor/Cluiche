@@ -58,6 +58,11 @@ namespace Cluiche
 			return options;
 		}
 
+		bool EditorGatewayModule::IsListening() const
+		{
+			return mActive && mServer && mServer->IsServerRunning();
+		}
+
 		Dia::ApplicationFlow::StartResult EditorGatewayModule::DoStart()
 		{
 			const GatewayOptions options = ReadProcessOptions();

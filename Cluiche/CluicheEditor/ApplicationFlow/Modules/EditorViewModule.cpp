@@ -121,8 +121,9 @@ namespace Cluiche
 			bool restoreMax = mRestoreMaximized;
 			mView.GetWebUIBridge()->RegisterEventHandler(
 				Dia::Core::StringCRC("shell_ready"),
-				[splashModule, win, restoreMax](const Json::Value&)
+				[this, splashModule, win, restoreMax](const Json::Value&)
 				{
+					mShellReady = true;
 					if (splashModule)
 						splashModule->Dismiss();
 					ShowWindow(static_cast<HWND>(win->GetSystemHandle()),

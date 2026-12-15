@@ -130,6 +130,7 @@ namespace Cluiche
 				const EditorLaunchOptions& launch = EditorLaunchOptions::Get();
 				strncpy_s(mProjectPath, kMaxProjectPathLength, launch.ProjectPath().c_str(), _TRUNCATE);
 				strncpy_s(mDiagamePath, kMaxProjectPathLength, launch.DiagamePath().c_str(), _TRUNCATE);
+				mPersist = !launch.Automation();
 			}
 			DIA_LOG_INFO("Editor", "EditorModelModule::DoStart mProjectPath='%s' mDiagamePath='%s'",
 				mProjectPath[0] ? mProjectPath : "<empty>",
@@ -187,8 +188,13 @@ namespace Cluiche
 
 		void EditorModelModule::ReadEditorState(const char* cluicheprojPath)
 		{
-			strncpy_s(mCluicheproj, kMaxProjectPathLength, cluicheprojPath, _TRUNCATE);
 			mRestoredLastProject[0] = '\0';
+			if (!mPersist)
+			{
+				DIA_LOG_INFO("Editor", "EditorModelModule::ReadEditorState skipped (persistence off, --automation)");
+				return;
+			}
+			strncpy_s(mCluicheproj, kMaxProjectPathLength, cluicheprojPath, _TRUNCATE);
 
 			std::ifstream file(cluicheprojPath);
 			if (!file.is_open())
@@ -255,6 +261,8 @@ namespace Cluiche
 
 		void EditorModelModule::WriteEditorState()
 		{
+			if (!mPersist)
+				return;
 			if (mCluicheproj[0] == '\0')
 			{
 				DIA_LOG_WARNING("Editor", "EditorModelModule::WriteEditorState called but mCluicheproj is empty — skipping");

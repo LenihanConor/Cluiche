@@ -208,7 +208,7 @@ TEST_F(EditorGatewayTest, FailingActionAnswersSuccessFalseWithMessage)
 	EXPECT_EQ(1u, mGateway.Drain());
 	ASSERT_EQ(1u, mSent.size());
 	EXPECT_FALSE(Response(0).success());
-	EXPECT_FALSE(Response(0).message().empty());
+	EXPECT_EQ("boom", Response(0).message());   // the action's own error reaches the client
 }
 
 TEST_F(EditorGatewayTest, ThrowingActionAnswersSuccessFalse)
@@ -223,7 +223,7 @@ TEST_F(EditorGatewayTest, ThrowingActionAnswersSuccessFalse)
 	EXPECT_EQ(1u, mGateway.Drain());
 	ASSERT_EQ(1u, mSent.size());
 	EXPECT_FALSE(Response(0).success());
-	EXPECT_FALSE(Response(0).message().empty());
+	EXPECT_EQ("handler threw", Response(0).message());
 }
 
 TEST_F(EditorGatewayTest, ActionGoneAfterAnnounceAnswersUnknownName)
@@ -360,6 +360,33 @@ TEST_F(EditorGatewayTest, AnnouncedHelpComesFromCommandMeta)
 	EXPECT_STREQ("path", help->params[0].name);
 }
 
+TEST_F(EditorGatewayTest, OverlongDescriptionIsCutNotReplacedAndKeepsItsParams)
+{
+	static const Dia::API::ValueParam kParams[] = { { "typeId", "string", true, "Plugin type" } };
+	const std::string longText(400, 'd');
+	EditorActionDescriptor d;
+	d.name             = StringCRC("gwtest.longdesc");
+	d.meta.description = longText.c_str();
+	d.meta.category    = "gwtest";
+	d.meta.owner       = kOwner;
+	d.meta.effect      = Dia::API::CommandEffect::kControl;
+	d.meta.params      = kParams;
+	d.meta.paramCount  = 1;
+	d.handler          = [](const Json::Value&) { return Json::Value(Json::objectValue); };
+	ASSERT_TRUE(mRegistry.RegisterAction(d));
+	ASSERT_EQ(1u, mGateway.RebuildAnnouncements());
+
+	const Dia::DebugServer::SimHelpStored* help = mServer.FindSimHostedHelp(StringCRC("gwtest.longdesc"));
+	ASSERT_NE(nullptr, help);
+	const std::string text = help->description;
+	EXPECT_GT(text.size(), 100u);                       // still the real description, not the action name
+	EXPECT_LE(text.size(), 256u);
+	EXPECT_EQ(0u, text.find("dddd"));
+	EXPECT_EQ("...", text.substr(text.size() - 3));
+	ASSERT_EQ(1u, help->paramCount);                    // the params were not thrown away
+	EXPECT_STREQ("typeId", help->params[0].name);
+}
+
 TEST_F(EditorGatewayTest, ActionWithoutDescriptionIsStillAnnounced)
 {
 	EditorActionDescriptor d;
@@ -494,6 +521,23 @@ TEST(EditorGatewayHelpers, EnvelopeToReplyMapsStatusAndData)
 	fail["error"]   = "boom";
 	EditorGateway::EnvelopeToReply(11, fail, *r);
 	EXPECT_EQ(static_cast<uint32_t>(SimReplyStatus::HandlerFailed), r->status);
+	ASSERT_TRUE(Json::Reader().parse(r->json, parsed));          // failure text travels in the reply JSON
+	EXPECT_FALSE(parsed["success"].asBool());
+	EXPECT_EQ("boom", parsed["error"].asString());
+
+	Json::Value quoted;
+	quoted["success"] = false;
+	quoted["error"]   = std::string("bad \"x\"\n") + std::string(1000, 'z');   // quotes, newline, over-long
+	EditorGateway::EnvelopeToReply(13, quoted, *r);
+	ASSERT_TRUE(Json::Reader().parse(r->json, parsed));
+	EXPECT_EQ(0u, parsed["error"].asString().find("bad \"x\"\n"));
+	EXPECT_LE(parsed["error"].asString().size(), 256u);
+
+	Json::Value noText;
+	noText["success"] = false;
+	EditorGateway::EnvelopeToReply(14, noText, *r);
+	ASSERT_TRUE(Json::Reader().parse(r->json, parsed));
+	EXPECT_EQ("handler failed", parsed["error"].asString());
 
 	Json::Value big;
 	big["success"]      = true;

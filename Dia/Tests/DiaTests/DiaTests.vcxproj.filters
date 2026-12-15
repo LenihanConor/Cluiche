@@ -2958,5 +2958,8 @@
     <ClCompile Include="UICEF\TestCEFDevToolsPort.cpp">
       <Filter>UICEF</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\TestApplicationExitCode.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -1247,6 +1247,7 @@
     <ClCompile Include="DiaAPI\TestCommandMeta.cpp" />
     <ClCompile Include="CLI\TestCommandRegistryRisk.cpp" />
     <ClCompile Include="UICEF\TestCEFDevToolsPort.cpp" />
+    <ClCompile Include="ApplicationFlow\TestApplicationExitCode.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

@@ -59,6 +59,7 @@ namespace Cluiche
 			static const char kDevtools[] = "--devtools-port=";
 			static const char kCache[]    = "--cef-cache=";
 			static const char kProject[]  = "--project=";
+			static const char kReady[]    = "--ready-file=";
 
 			for (int i = 1; i < argc; ++i)
 			{
@@ -103,6 +104,10 @@ namespace Cluiche
 				else if (StartsWith(arg, kCache, sizeof(kCache) - 1))
 				{
 					out.mCefCache = arg + sizeof(kCache) - 1;
+				}
+				else if (StartsWith(arg, kReady, sizeof(kReady) - 1))
+				{
+					out.mReadyFile = arg + sizeof(kReady) - 1;
 				}
 				else if (StartsWith(arg, kProject, sizeof(kProject) - 1))
 				{

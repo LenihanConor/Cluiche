@@ -29,6 +29,9 @@ namespace Cluiche
 
 			Dia::Editor::EditorView& GetView() { return mView; }
 
+			// True once the React shell has fired shell_ready (the main CEF page is loaded and running).
+			bool IsShellReady() const { return mShellReady; }
+
 		protected:
 			Dia::ApplicationFlow::StartResult DoStart() override;
 			void DoUpdate(const Dia::SimTime::MainTimeContext& ctx) override;
@@ -40,6 +43,7 @@ namespace Cluiche
 			Dia::Window::IWindow*            mWindow;
 			Dia::UI::IUISystem*              mUISystem;
 			bool                             mRestoreMaximized;
+			bool                             mShellReady = false;
 
 			Dia::ApplicationFlow::ModuleRef<EditorModelModule>          mModelRef;
 			Dia::ApplicationFlow::ModuleRef<EditorViewControllerModule> mControllerRef;

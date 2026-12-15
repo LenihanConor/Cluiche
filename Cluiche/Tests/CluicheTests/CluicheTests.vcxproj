@@ -251,6 +251,9 @@
     <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorAutomation.cpp" />
     <ClCompile Include="Editor\TestEditorLaunchOptions.cpp" />
     <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorLaunchOptions.cpp" />
+    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorReadiness.cpp" />
+    <ClCompile Include="Editor\TestEditorPersistence.cpp" />
+    <ClCompile Include="Editor\TestEditorReadiness.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

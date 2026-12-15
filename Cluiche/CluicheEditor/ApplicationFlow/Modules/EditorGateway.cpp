@@ -24,6 +24,34 @@ namespace Cluiche
 				return Json::writeString(w, v);
 			}
 
+			// Longest error text sent to the client (bytes); the reply JSON must stay well inside kSimPayloadBytes.
+			const size_t kMaxWireErrorBytes = 200;
+
+			// Cuts to at most kMaxWireErrorBytes without splitting a UTF-8 sequence.
+			std::string TruncateForWire(const std::string& text)
+			{
+				if (text.size() <= kMaxWireErrorBytes)
+					return text;
+				size_t cut = kMaxWireErrorBytes;
+				while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80)
+					--cut;
+				return text.substr(0, cut);
+			}
+
+			// A description that fits SimHelp (kSimHelpMaxDescription bytes): cut at a UTF-8 boundary, "..." appended.
+			std::string ShortenDescription(const char* text)
+			{
+				const size_t kKeep = Dia::DebugServer::kSimHelpMaxDescription - 3;
+				std::string out(text != nullptr ? text : "");
+				if (out.size() <= Dia::DebugServer::kSimHelpMaxDescription)
+					return out;
+				size_t cut = kKeep;
+				while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80)
+					--cut;
+				out.resize(cut);
+				return out + "...";
+			}
+
 			std::string ErrorText(const Json::Value& error)
 			{
 				return error.isString() ? error.asString() : ToCompactString(error);
@@ -133,6 +161,14 @@ namespace Cluiche
 				std::memset(&help[i], 0, sizeof(help[i]));
 				Dia::DebugServer::SimHelpInfo info{ entry.GetMeta() };
 				Dia::DebugServer::SimHelpResult result = Dia::DebugServer::CopyHelp(info, help[i]);
+				if (result == Dia::DebugServer::SimHelpResult::DescriptionTooLong)
+				{
+					// Long descriptions are common and not an error: cut the text, keep the params and the rest.
+					const std::string shortened = ShortenDescription(entry.meta.description);
+					info.meta.description = shortened.c_str();
+					std::memset(&help[i], 0, sizeof(help[i]));
+					result = Dia::DebugServer::CopyHelp(info, help[i]);
+				}
 				if (result != Dia::DebugServer::SimHelpResult::Ok)
 				{
 					// Fall back to minimal help (name as description, no params) so the action still takes the
@@ -267,7 +303,7 @@ namespace Cluiche
 			const auto status = static_cast<Dia::DebugServer::SimReplyStatus>(reply.status);
 			if (status == Dia::DebugServer::SimReplyStatus::HandlerFailed)
 			{
-				// The wire carries only "handler failed"; the action's own error is kept in the log.
+				// The client gets the action's error (cut to 200 bytes); the log keeps it in full.
 				DIA_LOG_WARNING("EditorGateway", "EditorGateway: action '%s' failed: %s",
 					name.AsChar(), ErrorText(envelope["error"]).c_str());
 			}
@@ -310,6 +346,16 @@ namespace Cluiche
 			if (!envelope.get("success", false).asBool())
 			{
 				out.status = static_cast<uint32_t>(Dia::DebugServer::SimReplyStatus::HandlerFailed);
+				// DebugServer sends this text to the client in place of the generic "handler failed".
+				std::string text = envelope.isMember("error") ? TruncateForWire(ErrorText(envelope["error"])) : std::string();
+				if (text.empty())
+					text = "handler failed";
+				Json::Value body(Json::objectValue);
+				body["success"] = false;
+				body["error"]   = text;
+				const std::string wire = ToCompactString(body);
+				if (wire.size() < Dia::DebugServer::kSimPayloadBytes)
+					std::memcpy(out.json, wire.c_str(), wire.size() + 1);
 				return;
 			}
 

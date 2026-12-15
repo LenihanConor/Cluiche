@@ -1,4 +1,5 @@
 #include "PluginLoaderModule.h"
+#include "../EditorLaunchOptions.h"
 #include "EditorModelModule.h"
 #include "EditorViewModule.h"
 #include "EditorActionModule.h"
@@ -92,8 +93,12 @@ namespace Cluiche
 
 				// Layout config path must be set BEFORE RegisterView so NotifyPanelsChanged calls
 				// during plugin load can persist to the right file, and before LoadLayoutFromDisk.
-				view.SetLayoutPath("assets/configs/editor-layout.json");
-				view.LoadLayoutFromDisk();
+				// Automation runs leave no trace: no layout path means no layout read and no layout write.
+				if (!EditorLaunchOptions::Get().Automation())
+				{
+					view.SetLayoutPath("assets/configs/editor-layout.json");
+					view.LoadLayoutFromDisk();
+				}
 
 				RegisterView(&view);
 				SetBridge(view.GetWebUIBridge());
@@ -108,7 +113,8 @@ namespace Cluiche
 			// Restore plugins + layout from .memory.json (previous session)
 			static const char* kMemoryPath = "../../../../out/CluicheEditor/.memory.json";
 			Dia::Editor::EditorMemory memory;
-			bool memoryLoaded = memory.Load(kMemoryPath);
+			const bool automation = EditorLaunchOptions::Get().Automation();
+			bool memoryLoaded = !automation && memory.Load(kMemoryPath);
 
 			if (memoryLoaded)
 			{
@@ -257,7 +263,9 @@ namespace Cluiche
 			}
 
 			static const char* kMemoryPath = "../../../../out/CluicheEditor/.memory.json";
-			if (memory.Save(kMemoryPath))
+			if (EditorLaunchOptions::Get().Automation())
+				DIA_LOG_INFO("Application", "PluginLoaderModule: Automation run, editor memory not saved");
+			else if (memory.Save(kMemoryPath))
 				DIA_LOG_INFO("Application", "PluginLoaderModule: Saved editor memory to '%s'", kMemoryPath);
 			else
 				DIA_LOG_WARNING("Application", "PluginLoaderModule: Failed to save editor memory to '%s'", kMemoryPath);
