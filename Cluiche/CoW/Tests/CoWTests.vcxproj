@@ -720,6 +720,11 @@
     <ClCompile Include="..\World\Hydrology\Debug\InundationOverlayPlan.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\BasinFullnessOverlayPlan.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\FlowArrowsOverlayPlan.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyLayerSource.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyFieldOffer.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyInundationHexOverlay.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

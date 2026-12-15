@@ -5,6 +5,16 @@
 #include <World/Hydrology/Debug/BasinFullnessOverlayPlan.h>
 #include <World/Hydrology/Debug/FlowArrowsOverlayPlan.h>
 #include <World/Hydrology/Debug/InundationOverlayPlan.h>
+#include <World/Hydrology/Debug/HydrologyInundationHexOverlay.h>
+#include <World/Hydrology/Debug/HydrologyBasinFullnessHexOverlay.h>
+#include <World/Hydrology/Debug/HydrologyFlowArrowsHexOverlay.h>
+#include <DraoiHexWorld/Testing/FakeHexWorldFieldOffer.h>
+#include <DraoiHexWorldView/HexWorldView.h>
+#include <DiaCellLayers/Testing/CellLayerTestSupport.h>
+#include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
+#include <DiaGeometry2D/Grid/HexTopology.h>
+#include <World/Hydrology/Testing/HydrologyDebugFakes.h>
+#include <DiaDeferredStep/Testing/LogCapture.h>
 
 #include <World/Hydrology/Debug/HydroEventConfig.h>
 #include <Shared/WorldSimNames.h>
@@ -862,3 +872,568 @@ TEST(HydrologyLayerSidecar, OfferedButUnlistedFieldIsNotRegisteredAndListedButUn
     EXPECT_TRUE(cfg.diagnostics[0].isError);
     EXPECT_NE(std::string::npos, cfg.diagnostics[0].message.find("hydro.ice"));
 }
+
+// A5 hydrology-debug Task 21: HydrologyInundationHexOverlay (IHexWorldOverlay adapter). AC 5 draw half, AC 6.
+#ifdef DIA_DEBUG
+namespace
+{
+using CoW::Hydrology::HydrologyInundationHexOverlay;
+using CoW::Hydrology::RectRecordingDraw;
+
+struct FakeInundationSource : public CoW::Hydrology::IHydrologyLayerSource
+{
+    uint32_t CellCount() const override { return cells; }
+    const float* Field(CoW::Hydrology::HydrologyField) const override { return nullptr; }
+    uint64_t Version() const override { return version; }
+    uint32_t cells = 0;
+    uint64_t version = 1;
+};
+
+struct InundationHexRig
+{
+    InundationHexRig(uint16_t w, uint16_t h, uint32_t maxPrims, std::initializer_list<uint32_t> wet)
+        : plan(w, h, maxPrims), overlay(source, plan, &grid), water(static_cast<size_t>(w) * h, 0.0f)
+    {
+        centres.resize(2u * w * h);
+        for (uint32_t r = 0; r < h; ++r)
+            for (uint32_t c = 0; c < w; ++c)
+            {
+                centres[2 * (r * w + c)] = 10.0f * static_cast<float>(c);
+                centres[2 * (r * w + c) + 1] = 10.0f * static_cast<float>(r);
+            }
+        grid.width = w;
+        grid.height = h;
+        grid.cellSize = 6.0f;
+        grid.centresXY = centres.data();
+        for (uint32_t c : wet) { water[c] = 0.5f; }
+        source.cells = w * h;
+        overlay.SetOpenWater(water.data(), w * h);
+    }
+    FakeInundationSource source;
+    Dia::Graphics::CellGridDesc grid;
+    std::vector<float> centres;
+    InundationOverlayPlan plan;
+    HydrologyInundationHexOverlay overlay;
+    std::vector<float> water;
+    Draoi::HexWorld::OverlaySelection none{ false, 0 };
+};
+}
+
+TEST(HydrologyInundationHexOverlay, IdLabelAndDefaultOff)
+{
+    InundationHexRig r(4, 4, 100, { 5 });
+    EXPECT_STREQ("hydro.inundation", r.overlay.Id());
+    EXPECT_STREQ("Inundation", r.overlay.Label());
+    EXPECT_FALSE(r.overlay.DefaultEnabled());
+}
+
+TEST(HydrologyInundationHexOverlay, DrawsAFillPerWetCellAndTheOutline)   // AC 5 draw half
+{
+    InundationHexRig r(4, 4, 100, { 5, 6, 9, 10 });
+    ASSERT_TRUE(r.overlay.Available());
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(4u, draw.Fills());
+    EXPECT_EQ(r.plan.OutlineCount(), draw.Outlines());
+    EXPECT_GT(draw.Outlines(), 0u);
+    std::set<uint32_t> filled;
+    for (const RectRecordingDraw::Rect& rc : draw.rects)
+    {
+        if (rc.fill.A() == 0) { continue; }
+        const float cx = 0.5f * (rc.min.x + rc.max.x), cy = 0.5f * (rc.min.y + rc.max.y);
+        filled.insert(static_cast<uint32_t>(cy / 10.0f + 0.5f) * 4u + static_cast<uint32_t>(cx / 10.0f + 0.5f));
+    }
+    EXPECT_EQ((std::set<uint32_t>{ 5, 6, 9, 10 }), filled);
+}
+
+TEST(HydrologyInundationHexOverlay, DrawsNothingWhenUnavailableAndBeforeReady)
+{
+    InundationHexRig r(4, 4, 100, { 5 });
+    RectRecordingDraw draw;
+    r.source.cells = 0;                       // no world yet
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.source.cells = 9;                       // source does not match the grid
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.source.cells = 16;
+    r.overlay.SetOpenWater(nullptr, 0);       // no openWater handed over
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.overlay.SetOpenWater(r.water.data(), 16);
+    EXPECT_TRUE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_FALSE(draw.rects.empty());
+}
+
+TEST(HydrologyInundationHexOverlay, RecomputesOnlyOnAVersionChange)
+{
+    InundationHexRig r(4, 4, 100, { 5 });
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, r.plan.RecomputeCount());
+    r.source.version = 2;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, r.plan.RecomputeCount());
+}
+
+TEST(HydrologyInundationHexOverlay, TruncationWarnsOncePerWorld)   // AC 6
+{
+    InundationHexRig r(8, 8, 10, {});
+    for (float& v : r.water) { v = 1.0f; }
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    ASSERT_TRUE(r.plan.Truncated());
+    EXPECT_LE(draw.rects.size(), 10u);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.source.version = 2;                     // recompute, still truncated: no second warning
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.overlay.ResetWorld();                   // new world: warns again
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+
+TEST(HydrologyInundationHexOverlay, NoWarningWithoutTruncation)
+{
+    InundationHexRig r(4, 4, 100, { 5, 6 });
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(0u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+#endif // DIA_DEBUG
+
+// A5 hydrology-debug Task 21a: HydrologyBasinFullnessHexOverlay (IHexWorldOverlay adapter). AC 39 draw half, AC 37 (sim adapter).
+#ifdef DIA_DEBUG
+namespace
+{
+using CoW::Hydrology::HydrologyBasinFullnessHexOverlay;
+namespace HHy = Draoi::HexWorld::Hydrology;
+
+// Dia::Core::RGBA::operator== is an OR of the channels (engine bug, reported), so compare channels here.
+bool SameColour(const Dia::Core::RGBA& a, const Dia::Core::RGBA& b)
+{
+    return a.R() == b.R() && a.G() == b.G() && a.B() == b.B() && a.A() == b.A();
+}
+
+struct FullnessFakeSource : public CoW::Hydrology::IHydrologyLayerSource
+{
+    uint32_t CellCount() const override { return cells; }
+    const float* Field(CoW::Hydrology::HydrologyField) const override { return nullptr; }
+    uint64_t Version() const override { return version; }
+    uint32_t cells = 0;
+    uint64_t version = 1;
+};
+
+// MakeTwoLakesDryBasinRiver (10 x 8): three basins of capacity 90 (see TestHydrologyCellDetails), columns x = 1, 4, 8, rows 1..4.
+struct FullnessHexRig
+{
+    explicit FullnessHexRig(uint32_t maxPrims, float v0, float v1, float v2)
+        : plan(10, 8, maxPrims), overlay(source, plan, &grid)
+    {
+        HHy::HydrologyTerrain t = HHy::MakeTwoLakesDryBasinRiver();
+        const Draoi::HexWorld::BiomeIndex land = Draoi::HexWorld::Testing::B("Biome.Grassland");
+        for (uint32_t i = 0; i < t.biome.Size(); ++i) { t.biome[i] = land; }
+        params = HHy::MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        const bool ok = sim.Initialise(t, params, Draoi::HexWorld::Testing::ShippedBiomeRegistry(), err);
+        EXPECT_TRUE(ok) << err.AsCStr();
+        HHy::HydrologyFields f = sim.Fields();
+        HHy::BasinState b = sim.Basins();
+        b.volume[0] = v0; b.volume[1] = v1; b.volume[2] = v2;
+        EXPECT_TRUE(sim.RestoreCommitted(0, f, b, sim.Terrain().biome));
+        centres.resize(2u * 80u);
+        for (uint32_t r = 0; r < 8; ++r)
+            for (uint32_t c = 0; c < 10; ++c)
+            {
+                centres[2 * (r * 10 + c)] = 10.0f * static_cast<float>(c);
+                centres[2 * (r * 10 + c) + 1] = 10.0f * static_cast<float>(r);
+            }
+        grid.width = 10; grid.height = 8; grid.cellSize = 6.0f; grid.centresXY = centres.data();
+        source.cells = 80;
+        overlay.SetSim(&sim, &params);
+    }
+    static uint32_t CellOf(const RectRecordingDraw::Rect& rc)
+    {
+        const float cx = 0.5f * (rc.min.x + rc.max.x), cy = 0.5f * (rc.min.y + rc.max.y);
+        return static_cast<uint32_t>(cy / 10.0f + 0.5f) * 10u + static_cast<uint32_t>(cx / 10.0f + 0.5f);
+    }
+    HHy::HydrologySimulation sim;
+    HHy::HydrologyParameters params;
+    FullnessFakeSource source;
+    Dia::Graphics::CellGridDesc grid;
+    std::vector<float> centres;
+    BasinFullnessOverlayPlan plan;
+    HydrologyBasinFullnessHexOverlay overlay;
+    Draoi::HexWorld::OverlaySelection none{ false, 0 };
+};
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, IdLabelAndDefaultOff)
+{
+    FullnessHexRig r(100, 0, 0, 0);
+    EXPECT_STREQ("hydro.basin_fullness", r.overlay.Id());
+    EXPECT_STREQ("Basin fullness", r.overlay.Label());
+    EXPECT_FALSE(r.overlay.DefaultEnabled());
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, RealSimAdapterGivesVolumeOverCapacityColoursInOrder)   // AC 37 adapter, AC 39 draw half
+{
+    FullnessHexRig r(100, 0.0f, 45.0f, 90.0f);   // capacity 90 each: fullness 0, 0.5, 1
+    ASSERT_TRUE(r.overlay.Available());
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(12u, draw.rects.size());           // 3 basins x 4 footprint cells
+    ASSERT_EQ(12u, r.plan.PrimitiveCount());
+    float fullnessOf[3] = { -1, -1, -1 };
+    for (uint32_t i = 0; i < r.plan.PrimitiveCount(); ++i)
+    {
+        const uint32_t col = r.plan.Plan()[i].cell % 10u;
+        fullnessOf[col == 1 ? 0 : col == 4 ? 1 : 2] = r.plan.Plan()[i].fullness;
+    }
+    EXPECT_FLOAT_EQ(0.0f, fullnessOf[0]);
+    EXPECT_FLOAT_EQ(0.5f, fullnessOf[1]);
+    EXPECT_FLOAT_EQ(1.0f, fullnessOf[2]);
+    Dia::Core::RGBA colour[3];
+    for (const RectRecordingDraw::Rect& rc : draw.rects)
+    {
+        const uint32_t col = FullnessHexRig::CellOf(rc) % 10u;
+        colour[col == 1 ? 0 : col == 4 ? 1 : 2] = rc.fill;
+        EXPECT_GT(rc.fill.A(), 0);
+    }
+    EXPECT_TRUE(SameColour(colour[0], CoW::Hydrology::BasinFullnessRamp(0.0f)));
+    EXPECT_TRUE(SameColour(colour[1], CoW::Hydrology::BasinFullnessRamp(0.5f)));
+    EXPECT_TRUE(SameColour(colour[2], CoW::Hydrology::BasinFullnessRamp(1.0f)));
+    EXPECT_FALSE(SameColour(colour[0], colour[1]));
+    EXPECT_FALSE(SameColour(colour[1], colour[2]));
+    EXPECT_FALSE(SameColour(colour[0], colour[2]));
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, RampIsDeterministicClampedAndMonotoneInRed)
+{
+    using CoW::Hydrology::BasinFullnessRamp;
+    EXPECT_TRUE(SameColour(BasinFullnessRamp(0.3f), BasinFullnessRamp(0.3f)));
+    EXPECT_TRUE(SameColour(BasinFullnessRamp(-5.0f), BasinFullnessRamp(0.0f)));
+    EXPECT_TRUE(SameColour(BasinFullnessRamp(5.0f), BasinFullnessRamp(1.0f)));
+    EXPECT_GT(BasinFullnessRamp(0.0f).R(), BasinFullnessRamp(1.0f).R());   // pale at empty, dark at full
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, DrawsNothingWhenUnavailableAndBeforeReady)
+{
+    FullnessHexRig r(100, 0, 45, 90);
+    RectRecordingDraw draw;
+    r.overlay.SetSim(nullptr, nullptr);       // no committed sim yet
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.overlay.SetSim(&r.sim, &r.params);
+    r.source.cells = 0;                       // no world yet
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.source.cells = 42;                      // source does not match the grid
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    HHy::HydrologySimulation fresh;           // uninitialised sim
+    r.source.cells = 80;
+    r.overlay.SetSim(&fresh, &r.params);
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.rects.empty());
+    r.overlay.SetSim(&r.sim, &r.params);
+    EXPECT_TRUE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_FALSE(draw.rects.empty());
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, RecomputesOnlyOnAVersionChange)
+{
+    FullnessHexRig r(100, 0, 45, 90);
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, r.plan.RecomputeCount());
+    r.source.version = 2;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, r.plan.RecomputeCount());
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, TruncationWarnsOncePerWorld)   // AC 39
+{
+    FullnessHexRig r(5, 0, 45, 90);
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    ASSERT_TRUE(r.plan.Truncated());
+    EXPECT_LE(draw.rects.size(), 5u);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.source.version = 2;
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.overlay.ResetWorld();
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+
+TEST(HydrologyBasinFullnessHexOverlay, NoWarningWithoutTruncation)
+{
+    FullnessHexRig r(100, 0, 45, 90);
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    RectRecordingDraw draw;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(0u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+
+// ---- A5 hydrology-debug Task 21b: the flow arrows hex overlay (AC 39) ----
+namespace
+{
+using CoW::Hydrology::HydrologyFlowArrowsHexOverlay;
+using CoW::Hydrology::FlowArrowsOverlayPlan;
+using Dia::CellLayers::Testing::FakeDebugDraw;
+
+// MakeTwoLakesDryBasinRiver (10 x 8); every cell gets a distinct riverFlow 0.1 + 0.01 * cell, so with scale 1 and threshold 0
+// every non-sink cell is an arrow whose magnitude grows with the cell index.
+struct ArrowsHexRig
+{
+    explicit ArrowsHexRig(uint32_t maxPrims) : plan(10, 8, maxPrims), overlay(source, plan, &grid)
+    {
+        HHy::HydrologyTerrain t = HHy::MakeTwoLakesDryBasinRiver();
+        const Draoi::HexWorld::BiomeIndex land = Draoi::HexWorld::Testing::B("Biome.Grassland");
+        for (uint32_t i = 0; i < t.biome.Size(); ++i) { t.biome[i] = land; }
+        params = HHy::MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        EXPECT_TRUE(sim.Initialise(t, params, Draoi::HexWorld::Testing::ShippedBiomeRegistry(), err)) << err.AsCStr();
+        HHy::HydrologyFields f = sim.Fields();
+        for (uint32_t i = 0; i < 80; ++i) { f.riverFlow[i] = 0.1f + 0.01f * static_cast<float>(i); }
+        EXPECT_TRUE(sim.RestoreCommitted(0, f, sim.Basins(), sim.Terrain().biome));
+        centres.resize(2u * 80u);
+        for (uint32_t r = 0; r < 8; ++r)
+            for (uint32_t c = 0; c < 10; ++c)
+            {
+                centres[2 * (r * 10 + c)] = 10.0f * static_cast<float>(c);
+                centres[2 * (r * 10 + c) + 1] = 10.0f * static_cast<float>(r);
+            }
+        grid.width = 10; grid.height = 8; grid.cellSize = 6.0f; grid.centresXY = centres.data();
+        source.cells = 80;
+        plan.SetConfig(1.0f, 0.0f);
+        overlay.SetSim(&sim);
+    }
+    HHy::HydrologySimulation sim;
+    HHy::HydrologyParameters params;
+    FullnessFakeSource source;
+    Dia::Graphics::CellGridDesc grid;
+    std::vector<float> centres;
+    FlowArrowsOverlayPlan plan;
+    HydrologyFlowArrowsHexOverlay overlay;
+    Draoi::HexWorld::OverlaySelection none{ false, 0 };
+};
+
+float Len(const Dia::Maths::Vector2D& a, const Dia::Maths::Vector2D& b)
+{
+    return std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+}
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, IdLabelAndDefaultOff)
+{
+    ArrowsHexRig r(100);
+    EXPECT_STREQ("hydro.flow_arrows", r.overlay.Id());
+    EXPECT_STREQ("Flow arrows", r.overlay.Label());
+    EXPECT_FALSE(r.overlay.DefaultEnabled());
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, TipPointsAtTheNeighbourForEachOfTheSixDirections)
+{
+    // A true flat-top odd-q layout: the arrow tip for direction d must land on NeighbourAt(d)'s centre.
+    const Dia::Geometry2D::HexTopology topo(5, 5);
+    const float size = 10.0f;
+    const uint32_t cell = topo.ToIndex({ 2, 2 });
+    const Dia::Maths::Vector2D c = Dia::Geometry2D::HexTopology::CellCenter({ 2, 2 }, size);
+    for (uint32_t d = 0; d < 6; ++d)
+    {
+        const uint32_t nb = topo.NeighbourAt(cell, d);
+        ASSERT_NE(Dia::Geometry2D::kNoCell, nb);
+        const Dia::Maths::Vector2D n = Dia::Geometry2D::HexTopology::CellCenter(topo.ToCoord(nb), size);
+        const Dia::Maths::Vector2D tip = CoW::Hydrology::FlowArrowTip(c, d, Len(c, n));
+        EXPECT_NEAR(n.x, tip.x, 1e-3f) << "dir " << d;
+        EXPECT_NEAR(n.y, tip.y, 1e-3f) << "dir " << d;
+    }
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, LengthAndColourGrowWithMagnitude)
+{
+    using namespace CoW::Hydrology;
+    EXPECT_LT(FlowArrowLength(6.0f, 0.0f), FlowArrowLength(6.0f, 0.5f));
+    EXPECT_LT(FlowArrowLength(6.0f, 0.5f), FlowArrowLength(6.0f, 1.0f));
+    EXPECT_FLOAT_EQ(FlowArrowLength(6.0f, 1.0f), FlowArrowLength(6.0f, 7.0f));
+    EXPECT_FLOAT_EQ(FlowArrowLength(6.0f, 0.0f), FlowArrowLength(6.0f, -3.0f));
+    EXPECT_GT(FlowArrowRamp(0.0f).B(), 0);
+    EXPECT_GT(FlowArrowRamp(0.0f).R(), FlowArrowRamp(1.0f).R());   // darker at high magnitude
+    EXPECT_GT(FlowArrowRamp(0.0f).G(), FlowArrowRamp(1.0f).G());
+    EXPECT_TRUE(SameColour(FlowArrowRamp(0.3f), FlowArrowRamp(0.3f)));
+    EXPECT_TRUE(SameColour(FlowArrowRamp(-5.0f), FlowArrowRamp(0.0f)));
+    EXPECT_TRUE(SameColour(FlowArrowRamp(5.0f), FlowArrowRamp(1.0f)));
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, DrawsOneArrowPerPrimitiveWithPlanDirectionAndMagnitude)   // AC 39 draw half
+{
+    ArrowsHexRig r(1000);
+    ASSERT_TRUE(r.overlay.Available());
+    FakeDebugDraw draw;
+    r.overlay.Draw(draw, r.none);
+    const uint32_t n = r.plan.PrimitiveCount();
+    ASSERT_GT(n, 0u);
+    ASSERT_EQ(3u * n, draw.lines.size());   // shaft + two head lines per arrow
+    float shortest = 1e9f, longest = 0.0f;
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        const CoW::Hydrology::FlowArrowPrimitive& p = r.plan.Plan()[i];
+        const FakeDebugDraw::Line& shaft = draw.lines[3 * i];
+        EXPECT_FLOAT_EQ(10.0f * static_cast<float>(p.cell % 10u), shaft.a.x);
+        EXPECT_FLOAT_EQ(10.0f * static_cast<float>(p.cell / 10u), shaft.a.y);
+        const float len = CoW::Hydrology::FlowArrowLength(6.0f, p.magnitude);
+        const Dia::Maths::Vector2D tip = CoW::Hydrology::FlowArrowTip(shaft.a, p.direction, len);
+        EXPECT_NEAR(tip.x, shaft.b.x, 1e-3f);
+        EXPECT_NEAR(tip.y, shaft.b.y, 1e-3f);
+        EXPECT_NEAR(len, Len(shaft.a, shaft.b), 1e-3f);
+        EXPECT_TRUE(SameColour(CoW::Hydrology::FlowArrowRamp(p.magnitude), shaft.colour));
+        shortest = std::min(shortest, len);
+        longest = std::max(longest, len);
+    }
+    EXPECT_LT(shortest, longest);   // magnitudes differ across the plan
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, DrawsNothingWhenUnavailableAndBeforeReady)
+{
+    ArrowsHexRig r(100);
+    FakeDebugDraw draw;
+    r.overlay.SetSim(nullptr);
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.lines.empty());
+    r.overlay.SetSim(&r.sim);
+    r.source.cells = 0;
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.lines.empty());
+    r.source.cells = 42;
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.lines.empty());
+    HHy::HydrologySimulation fresh;
+    r.source.cells = 80;
+    r.overlay.SetSim(&fresh);
+    EXPECT_FALSE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_TRUE(draw.lines.empty());
+    r.overlay.SetSim(&r.sim);
+    EXPECT_TRUE(r.overlay.Available());
+    r.overlay.Draw(draw, r.none);
+    EXPECT_FALSE(draw.lines.empty());
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, RecomputesOnlyOnAVersionChange)
+{
+    ArrowsHexRig r(1000);
+    FakeDebugDraw draw;
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, r.plan.RecomputeCount());
+    r.source.version = 2;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, r.plan.RecomputeCount());
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, TruncationWarnsOncePerWorld)   // AC 39
+{
+    ArrowsHexRig r(5);
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    FakeDebugDraw draw;
+    r.overlay.Draw(draw, r.none);
+    ASSERT_TRUE(r.plan.Truncated());
+    EXPECT_LE(draw.lines.size(), 15u);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.source.version = 2;
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+    r.overlay.ResetWorld();
+    r.overlay.Draw(draw, r.none);
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(2u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+
+TEST(HydrologyFlowArrowsHexOverlay, NoWarningWithoutTruncation)
+{
+    ArrowsHexRig r(1000);
+    Dia::DeferredStep::Testing::LogCapture log("HYD");
+    FakeDebugDraw draw;
+    r.overlay.Draw(draw, r.none);
+    EXPECT_EQ(0u, log.Count(Dia::Observation::Log::LogLevel::kWarning));
+}
+
+// AC 39 "the three hydrology overlays are all registered with the viewer": a real HexWorldView hosts all three.
+TEST(HydrologyFlowArrowsHexOverlay, AllThreeHydrologyOverlaysRegisterTogetherWithTheView)
+{
+    FullnessFakeSource source;
+    source.cells = 16;
+    Dia::Graphics::CellGridDesc grid;
+    std::vector<float> centres(2u * 16u, 0.0f);
+    grid.width = 4; grid.height = 4; grid.cellSize = 6.0f; grid.centresXY = centres.data();
+    CoW::Hydrology::InundationOverlayPlan inPlan(4, 4, 100);
+    CoW::Hydrology::BasinFullnessOverlayPlan fullPlan(4, 4, 100);
+    FlowArrowsOverlayPlan arrowPlan(4, 4, 100);
+    CoW::Hydrology::HydrologyInundationHexOverlay inundation(source, inPlan, &grid);
+    HydrologyBasinFullnessHexOverlay fullness(source, fullPlan, &grid);
+    HydrologyFlowArrowsHexOverlay arrows(source, arrowPlan, &grid);
+
+    Draoi::HexWorld::FakeHexWorldFieldOffer offer{ { 4, 4 } };
+    Dia::Graphics::CellFieldRegistry cellField;
+    Dia::CellLayers::CellLayerRegistry registry{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    Dia::CellLayers::Testing::FakeMirrorRegistrar registrar;
+    Dia::CellLayers::Testing::FakePuId() = 1;
+    Draoi::HexWorld::HexWorldView::Deps d;
+    d.registry = &registry;
+    d.cellField = &cellField;
+    d.registrar = &registrar;
+    d.sources.push_back({ &offer, "Fake" });
+    Json::Value cfg, field(Json::objectValue), fields(Json::arrayValue);
+    field["id"] = "fake.height";
+    fields.append(field);
+    cfg["fields"] = fields;
+    d.config = Draoi::HexWorld::HexWorldViewConfig::LoadFromJson(cfg, "test_view.json", d.sources.data(),
+        static_cast<uint32_t>(d.sources.size()), nullptr, Draoi::HexWorld::HexWorldViewConfig::DefaultReservedKeys());
+    d.defaultLayerId = "fake.height";
+    d.windowSize = []() { return Dia::Maths::Vector2D(1280.0f, 720.0f); };
+    d.getCamera = [](float& x, float& y, float& z) { x = 0; y = 0; z = 1; };
+    d.setCamera = [](float, float, float) {};
+    d.readInput = [](Draoi::HexWorld::HexWorldView::InputSnapshot&) { return false; };
+    Draoi::HexWorld::HexWorldView view(d);
+    ASSERT_TRUE(view.Build());
+
+    EXPECT_STRNE(inundation.Id(), fullness.Id());
+    EXPECT_STRNE(inundation.Id(), arrows.Id());
+    EXPECT_STRNE(fullness.Id(), arrows.Id());
+    EXPECT_TRUE(view.AddOverlay(&inundation));
+    EXPECT_TRUE(view.AddOverlay(&fullness));
+    EXPECT_TRUE(view.AddOverlay(&arrows));
+    EXPECT_FALSE(view.AddOverlay(&arrows));   // duplicate id refused
+    EXPECT_EQ(3u, view.OverlayCount());
+    std::set<std::string> ids;
+    view.ListOverlays([&](const Draoi::HexWorld::HexWorldView::OverlayInfo& o) { ids.insert(o.id); });
+    EXPECT_EQ(3u, ids.size());
+    EXPECT_EQ(1u, ids.count("hydro.flow_arrows"));
+    EXPECT_TRUE(view.SetOverlayEnabled("hydro.flow_arrows", true));
+}
+#endif // DIA_DEBUG
