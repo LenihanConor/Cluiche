@@ -1930,4 +1930,84 @@ TEST(WorldGenValidateFileCommand, FileArgumentValidatesTheFileThroughTheHostAndT
 	EXPECT_FALSE(noArg.isMember("file"));
 }
 
+
+// World Generation amendment 8 (tasks 19, AC 34): bed elevation and the basin table are identical for a fresh generated
+// world, the same world exported then imported, and the same world handed off as a world_file.
+namespace
+{
+	struct BedCase { const char* preset; uint64_t seed; };
+
+	void GenerateFresh(CoW::WorldGeneration::TestSession& s, const std::string& presets, const BedCase& c)
+	{
+		s.SetPresetDirectories(presets, std::string());
+		Json::Value load = Obj(); load["id"] = c.preset;
+		ASSERT_TRUE(s.PresetLoad(load)["success"].asBool());
+		Json::Value size = Obj(); size["size"] = "Small";
+		ASSERT_TRUE(s.SetSize(size)["success"].asBool());
+		// Terrain-only (Set, no site pass): an imported world carries no node-limited excuses, so the WorldLayout
+		// guarantee would differ for worlds with regions regardless of bed data.
+		Json::Value regen = Obj(); regen["seed"] = static_cast<Json::UInt64>(c.seed);
+		ASSERT_TRUE(s.Set(regen)["success"].asBool());
+		Dia::Maths::RandomStream rng{ 1 };
+		for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) s.Tick(rng);
+		ASSERT_GT(s.Revision(), 0u);
+	}
+
+	void ExpectSameBedAndBasins(const Draoi::HexWorld::WorldStructure& a, const Draoi::HexWorld::WorldStructure& b, const char* what)
+	{
+		EXPECT_EQ(a.bedElevation, b.bedElevation) << what;
+		EXPECT_TRUE(a.basins == b.basins) << what;
+		EXPECT_EQ(a.basinsFromLakesOnly, b.basinsFromLakesOnly) << what;
+	}
+}
+
+TEST(WorldHandoff, BedAndBasinsMatchAcrossFreshImportedAndWorldFileWorlds)
+{
+	const std::string presets = FindShippedPresetDir();
+	ASSERT_FALSE(presets.empty());
+	const BedCase cases[] = { { "continental", 11 }, { "archipelago", 202 }, { "highlands", 3033 } };
+	for (const BedCase& c : cases)
+	{
+		SCOPED_TRACE(std::string(c.preset) + " seed " + std::to_string(c.seed));
+		WorldsDir dir;
+		CoW::WorldGeneration::TestSession fresh;
+		fresh.SetWorldDirectories(std::string(), dir.path.generic_string());
+		GenerateFresh(fresh, presets, c);
+		const Draoi::HexWorld::WorldStructure& fw = fresh.World();
+		ASSERT_EQ(fw.bedElevation.size(), static_cast<size_t>(fw.CellCount()));
+		EXPECT_FALSE(fw.basins.empty());
+		EXPECT_FALSE(fw.basinsFromLakesOnly);
+		Json::Value ex = Obj(); ex["name"] = "bed";
+		ASSERT_TRUE(fresh.ExportWorld(ex)["success"].asBool());
+
+		// Imported through a session.
+		CoW::WorldGeneration::TestSession imported;
+		imported.SetWorldDirectories(std::string(), dir.path.generic_string());
+		Json::Value in = Obj(); in["name"] = "bed";
+		ASSERT_TRUE(imported.ImportWorld(in)["success"].asBool());
+		ExpectSameBedAndBasins(fw, imported.World(), "imported");
+
+		// Handed off as a world_file.
+		Harness h(FileConfig(dir, "\"world_file\":\"bed\""));
+		ASSERT_TRUE(h.Start());
+		h.Pump(6);
+		ASSERT_NE(gWg->GetCurrentWorld(), nullptr);
+		ExpectSameBedAndBasins(fw, *gWg->GetCurrentWorld(), "world_file");
+
+		// The reachability validator sees the same world: identical guarantee results.
+		const Json::Value a = fresh.Validate(Obj());
+		const Json::Value b = imported.Validate(Obj());
+		ASSERT_TRUE(a["success"].asBool()) << a.toStyledString();
+		ASSERT_TRUE(b["success"].asBool()) << b.toStyledString();
+		EXPECT_EQ(a["ok"].asBool(), b["ok"].asBool());
+		ASSERT_EQ(a["guarantees"].size(), b["guarantees"].size());
+		for (Json::ArrayIndex i = 0; i < a["guarantees"].size(); ++i)
+		{
+			EXPECT_EQ(a["guarantees"][i]["name"], b["guarantees"][i]["name"]);
+			EXPECT_EQ(a["guarantees"][i]["ok"], b["guarantees"][i]["ok"]);
+			EXPECT_EQ(a["guarantees"][i]["counts"], b["guarantees"][i]["counts"]);
+		}
+	}
+}
+
 #endif

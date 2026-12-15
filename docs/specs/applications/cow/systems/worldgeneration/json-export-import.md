@@ -46,7 +46,7 @@ With export/import:
 
 ### JSON Schema (v1)
 
-> **Forward pointer (2026-11-17, DraoiHexWorldHydrology):** the world file will also carry raw/bed elevation and the basin table, with `version` 2. See consumer-amendments.md, amendment 8 (Proposed). This spec's schema below is version 1 until that is built. Version 1 files keep importing after the bump (lake-only basins, a Warning; amendment 8 AC 37), so the `version != 1` gate below becomes `version` 1 or 2.
+> **Version 3 (World Generation amendment 8, built).** The file is now `cow.world` **version 3**: `world` also carries `bed_elevation` and `basin_table` (see "Version 3: bed elevation and basin table" below). The JSON block below still shows the older layout for the rest of the document. Version 3 files are written; version 2 files still import (lake-only basins, one Warning); version 1 files are rejected.
 
 > **Amended 2026-10-19 (product review):** schema updated to match actual enums (Biome, TerrainType, RegionId), add missing terrain fields (`depthZone`, `landmass`, `terrainFlags`, `downstream`, `mainLandmass`), replace fixed site arrays with generic `sites` registry per Feature 9, add `provenance` per SD-S1-009, and use `format` + `version` convention (not `schema_version`) to match preset files and DraoiHexWorldAssetBundle envelope. Full text updated when this feature is built.
 
@@ -155,6 +155,34 @@ With export/import:
 - **`elevation`, `latitude`, `water_source`** *(amended 2026-10-14)*: DraoiHexWorldWeather's terrain inputs. `elevation` and `latitude` are floats in [0, 1], written with 9 significant digits; `water_source` is `None` / `Ocean` / `Lake` / `River`. Import fails if a float is outside [0, 1] or `water_source` is unknown
 - **Biome enum values** (amended 2026-10-19): `Ocean`, `Lake`, `GrasslandSteppe`, `TemperateForest`, `WetlandDelta`, `DesertBasin`, `AlpineMountain`, `TundraBoreal`, `Rainforest`, `VolcanicAshland` (Feature 8)
 - **TerrainType enum values** (amended 2026-10-19): `DeepWater`, `ShallowWater`, `Lake`, `River`, `Lowland`, `Hills`, `Highland`, `Mountain`, `Peak`, `Cliff`, `Pass`, `Volcano` (Feature 1)
+
+### Version 3: bed elevation and basin table
+
+Two members are added to `world` (both required in a version 3 file):
+
+```json
+"bed_elevation": [0.0, 0.31, 0.2, ...],
+"basin_table": {
+  "from_lakes_only": false,
+  "basins": [
+    { "cells": [1026, 1027, 1092], "spill_height": 0.32359, "spill_cell": 1427 }
+  ]
+}
+```
+
+- `bed_elevation`: one number per cell, parallel to `cells`, each in [0, 1]. It is the raw ground height under lakes; it equals the cell's surface `elevation` everywhere except lake cells (where surface >= bed). Count must equal the cell count.
+- `basin_table.from_lakes_only`: `true` when the table was rebuilt from lakes alone (no generator data), `false` for a generated world, which carries every Stage 5 depression, tiny ones included.
+- `basin_table.basins`: ordered by smallest cell index. Each basin has `cells` (cell indices, ascending, no duplicates, at least one), `spill_height` (finite number, the epsilon-free fill level) and `spill_cell` (the pour-point cell, or `-1` when the basin has none).
+- Unknown members of `basin_table` and of a basin object are kept out with a Warning, as elsewhere in the file.
+
+**Validation rules (import fails, nothing is adopted):** `bed_elevation` or `basin_table` missing, wrong type or wrong cell count; a bed value that is not a finite number in [0, 1]; a basin cell outside the grid, repeated or not ascending; an empty `cells` list; a non-finite `spill_height`; `spill_cell` outside `-1..cellCount-1`; and a **spill cell that lies inside its own basin** (the pour point is always outside it). Errors name the JSON path, for example `world.basin_table.basins[3].spill_cell`.
+
+**Round trip.** Export then import is exact: `bedElevation`, `basins` and `basinsFromLakesOnly` of the imported world equal the exported world's, and a `world_file` hand-off gives the same data as a session import and as a freshly generated world of the same seed and preset.
+
+**Older files.**
+- Version 2 (no bed, no table) still imports. Bed is set equal to the surface, the table is rebuilt from the world's lakes only (`BuildLakeOnlyBasins`: one basin per connected component of Lake cells, ordered by lowest cell index, `spill_height` = the lake surface, `spill_cell` = the outflow cell outside the lake or `-1`), `from_lakes_only` is true, and the import reports exactly one Warning: `world file "<name>" predates basin data (cow.world version 2); basins are lakes-only`.
+- Version 1 files are rejected (`Unsupported cow.world version: 1`); the depth-zone layout was a hard cutover.
+- Any other version (for example 4) is rejected with `Unsupported cow.world version: N`.
 
 ### Export Implementation
 
@@ -366,7 +394,7 @@ Hand-edit exported JSON to introduce errors: (a) missing "biome" field in cell, 
 Export world, hand-edit JSON to move one Hearth Site position (change x/y coordinates), re-import. **Pass:** Imported world reflects edited position (Hearth at new location), all other data unchanged. Proves hand-editing workflow.
 
 ### AC5 — Schema Version Enforcement
-Export world (schema v1). Hand-edit JSON to change `"version": 2`. Attempt import. **Pass:** Import returns Failure ("Unsupported cow.world version: 2", DraoiHexWorldAssetBundle version rule). Proves version gating works for future migration.
+Export world (schema v3). Hand-edit JSON to change `"version": 4`. Attempt import. **Pass:** Import returns Failure ("Unsupported cow.world version: 4", DraoiHexWorldAssetBundle version rule). Version 2 imports with one lake-only Warning; version 1 is rejected. Proves version gating works for future migration.
 
 ### AC6 — Export/Import Speed
 Export and import a Small world (66×42 = 2,772 cells, amended 2026-10-15), ~20 sites total. Measure time for each operation. **Target: <3 seconds per operation** (does not block iteration workflow; designers can export/hand-edit/re-import within ~10 seconds total).
