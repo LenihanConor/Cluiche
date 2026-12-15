@@ -74,7 +74,9 @@ public:
     virtual ~ITilePostPass() = default;
     virtual float    InfluenceRadius() const = 0;     // cell units a changed cell reaches through this pass; dilates AffectedRect
     virtual uint32_t ExtraBytesPerTexel() const = 0;  // the pass's own per-texel arrays, for the resolution policy
-    virtual void     Allocate(uint32_t texW, uint32_t texH) = 0;
+    virtual void     Allocate(uint32_t texW, uint32_t texH) = 0;   // stages new arrays; live untouched
+    virtual void     DiscardAllocate() = 0;                         // fresh bake failed: drop staged arrays; live and pending untouched
+    virtual void     CommitAllocate() = 0;                          // fresh bake succeeded: staged arrays go live (DiscardAllocate on failure)
     // Runs after the bake of `region`, on the same worker. Reads and may modify the tile's scalars; writes its own arrays.
     virtual void     Run(const TexelRect& region, const BakeParams&, BakedFields& tile) = 0;
     virtual void     RebakeBegin() = 0;               // start writing a pending copy
@@ -83,6 +85,8 @@ public:
     virtual uint64_t Hash() const = 0;                // folded into the world hash
 };
 ```
+
+**Amended 2026-12-14 (AD-001 signed off, user):** `Allocate` stages and `CommitAllocate`/`DiscardAllocate` were added so a failed fresh bake keeps the live arrays of reused passes.
 
 `BakeWorld` and `BakedWorld::Bake` take an optional array of post-passes, run in order per tile. A pass must be tile independent (any tile order gives the same bytes); AC 13 checks that for every registered pass. `WarpedPoint` (Feature 1) is available to passes so they sample at the same warped point as the class decision.
 

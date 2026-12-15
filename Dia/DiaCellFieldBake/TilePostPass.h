@@ -16,8 +16,13 @@ namespace Dia::CellFieldBake
         virtual float    InfluenceRadius() const = 0;
         // Bytes per texel of the pass's own world-sized arrays (feeds ChooseTexelsPerUnit).
         virtual uint32_t ExtraBytesPerTexel() const = 0;
-        // Called once per world bake with the texel grid size, before any Run.
+        // Called once per world bake with the texel grid size, before any Run. Stages the new world-sized arrays:
+        // Run writes to them, and any live arrays from an earlier bake stay untouched until CommitAllocate.
         virtual void     Allocate(uint32_t texW, uint32_t texH) = 0;
+        // The fresh bake succeeded: the staged arrays (sized by Allocate) replace the live arrays.
+        virtual void     CommitAllocate() = 0;
+        // The fresh bake failed: drop the staged arrays; live arrays and any pending rebake are untouched.
+        virtual void     DiscardAllocate() = 0;
         // After the bake of `region`, on the same worker. Reads/modifies the tile's scalars, writes own arrays.
         // Called concurrently for DIFFERENT regions.
         virtual void     Run(const TexelRect& region, const BakeParams& params, BakedFields& tile) = 0;
@@ -25,7 +30,7 @@ namespace Dia::CellFieldBake
         virtual void     RebakeBegin() = 0;
         // Pending results become live for `changed` (bounding rect of committed tiles).
         virtual void     Commit(const TexelRect& changed) = 0;
-        // Drop pending results; live untouched.
+        // Drop pending results ; live untouched.
         virtual void     Discard() = 0;
         virtual uint64_t Hash() const = 0;
     };

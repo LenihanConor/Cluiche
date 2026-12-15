@@ -20,7 +20,7 @@ namespace Dia::CellFieldBake::Testing
         uint32_t extraBytes = 4;
         float    constant = 1.0f;
         std::atomic<uint32_t> runCount{ 0 };
-        uint32_t commitCount = 0, discardCount = 0, rebakeBeginCount = 0;
+        uint32_t commitCount = 0, discardCount = 0, discardAllocateCount = 0, rebakeBeginCount = 0;
         TexelRect lastCommit;
 
         float    InfluenceRadius() const override { return radius; }
@@ -28,16 +28,24 @@ namespace Dia::CellFieldBake::Testing
 
         void Allocate(uint32_t texW, uint32_t texH) override
         {
-            mW = texW; mH = texH;
-            mLive.assign(static_cast<size_t>(texW) * texH, 0u);
-            mPending.clear();
-            mPendingMode = false;
+            mStageW = texW; mStageH = texH;
+            mStaged.assign(static_cast<size_t>(texW) * texH, 0u);
+            mStaging = true;
+        }
+
+        void CommitAllocate() override
+        {
+            mW = mStageW; mH = mStageH;
+            mLive = static_cast<std::vector<uint32_t>&&>(mStaged);
+            mStaged.clear();
+            mStaging = false;
         }
 
         void Run(const TexelRect& region, const BakeParams& params, BakedFields& tile) override
         {
             runCount.fetch_add(1);
-            std::vector<uint32_t>& dst = mPendingMode ? mPending : mLive;
+            std::vector<uint32_t>& dst = mStaging ? mStaged : (mPendingMode ? mPending : mLive);
+            const uint32_t w = mStaging ? mStageW : mW;
             const float invT = 1.0f / params.texelsPerUnit;
             for (uint32_t j = 0; j < region.h; ++j)
             {
@@ -52,7 +60,7 @@ namespace Dia::CellFieldBake::Testing
                     std::memcpy(&by, &wy, 4);
                     uint32_t h = bx * 0x9E3779B1u ^ (by + 0x7F4A7C15u) * 0x85EBCA6Bu;
                     h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12;
-                    dst[static_cast<size_t>(region.y + j) * mW + region.x + i] = h;
+                    dst[static_cast<size_t>(region.y + j) * w + region.x + i] = h;
                     if (tile.scalarCount > 0)
                     {
                         uint16_t& s = tile.scalars[(static_cast<size_t>(j) * region.w + i) * tile.scalarCount];
@@ -90,6 +98,13 @@ namespace Dia::CellFieldBake::Testing
             mPending.clear();
         }
 
+        void DiscardAllocate() override
+        {
+            ++discardAllocateCount;
+            mStaged.clear();
+            mStaging = false;
+        }
+
         uint64_t Hash() const override
         {
             uint64_t h = 1469598103934665603ull;
@@ -101,7 +116,8 @@ namespace Dia::CellFieldBake::Testing
 
     private:
         uint32_t mW = 0, mH = 0;
-        bool mPendingMode = false;
-        std::vector<uint32_t> mLive, mPending;
+        uint32_t mStageW = 0, mStageH = 0;
+        bool mPendingMode = false, mStaging = false;
+        std::vector<uint32_t> mLive, mPending, mStaged;
     };
 }

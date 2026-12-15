@@ -94,6 +94,8 @@ namespace
         float InfluenceRadius() const override { return 1.0f; }
         uint32_t ExtraBytesPerTexel() const override { return 0; }
         void Allocate(uint32_t, uint32_t) override {}
+        void CommitAllocate() override {}
+        void DiscardAllocate() override {}
         void Run(const TexelRect&, const BakeParams&, BakedFields&) override {}
         void RebakeBegin() override {}
         void Commit(const TexelRect&) override { ++generation; }
@@ -351,6 +353,35 @@ TEST(CellFieldBakeExhaustive, FailedSecondBakeKeepsPreviousWorldAndPending)
     EXPECT_TRUE(pass.PendingMode());
     EXPECT_EQ(pass.discardCount, 0u);
     bw.Commit();
+    EXPECT_EQ(bw.WorldHash(), FreshWorldHash(w, kTile));
+}
+
+TEST(CellFieldBakeExhaustive, MidBakeFailureOfFreshBakeKeepsLivePassArraysAndPending)
+{
+    World w(kSmall, 1, kBakeT);
+    SerialExecutor ex;
+    TestTilePostPass pass;
+    ITilePostPass* arr[] = { &pass };
+    BakedWorld bw;
+    ASSERT_TRUE(bw.Bake(w.inputs, w.owner, w.params, kTile, ex, {}, List(arr, 1)));
+    const uint64_t before = bw.WorldHash();
+    const uint64_t passHash = pass.Hash();
+    const std::vector<uint16_t> ids = w.ChangeCells(4, 2);
+    ASSERT_TRUE(bw.RebakeBegin(w.inputs, ids.data(), 4, ex));
+    const uint32_t pending = bw.PendingTileCount();
+
+    // Allocate runs, then every tile fails (scalar layers declared but null): the failure is mid-bake.
+    BakeInputs bad = w.inputs;
+    ASSERT_GT(bad.scalarCount, 0u);
+    bad.scalarLayers = nullptr;
+    EXPECT_FALSE(bw.Bake(bad, w.owner, w.params, kTile, ex, ProgressFn(), List(arr, 1)));
+
+    EXPECT_EQ(pass.discardAllocateCount, 1u);
+    EXPECT_EQ(pass.Hash(), passHash);                 // live pass arrays survived the failed bake
+    EXPECT_EQ(bw.PendingTileCount(), pending);        // pending rebake untouched
+    EXPECT_TRUE(pass.PendingMode());
+    bw.Commit();
+    EXPECT_NE(bw.WorldHash(), before);
     EXPECT_EQ(bw.WorldHash(), FreshWorldHash(w, kTile));
 }
 

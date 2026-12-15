@@ -87,9 +87,14 @@ namespace Dia::CellFieldBake
         {
             if (!failed.load())
                 DIA_LOG_ERROR("CFB", "BakeWorld: only %u of %u tiles delivered", sink.DeliveredCount(), total);
+            // Drop the staged arrays (a rebake still pending on the passes is untouched) so passes reused from an earlier bake keep their live data.
+            for (uint32_t p = 0; p < passes.count; ++p)
+                passes.passes[p]->DiscardAllocate();
             return false;
         }
         out = sink.Release();
+        for (uint32_t p = 0; p < passes.count; ++p)
+            passes.passes[p]->CommitAllocate();
 
         // Record metrics
         const auto endTime = std::chrono::high_resolution_clock::now();

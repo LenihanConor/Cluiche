@@ -77,6 +77,8 @@ namespace
         float InfluenceRadius() const override { return 0.0f; }
         uint32_t ExtraBytesPerTexel() const override { return 1; }
         void Allocate(uint32_t, uint32_t) override {}
+        void CommitAllocate() override {}
+        void DiscardAllocate() override {}
         void Run(const TexelRect& r, const BakeParams&, BakedFields& tile) override
         {
             std::lock_guard<std::mutex> lock(mutex);
