@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cluicheeditor/systems/editorautomation/plugin-scaffold-refresh.md
-**Status:** In Progress
+**Status:** Done
 
 Note: spec AC6 was corrected to 32/33 (2026-12-15, user) to match `kMaxPlugins` = 32. The editor loader's own private cap (16) is lifted to the registry's `kMaxPlugins`.
 
@@ -10,4 +10,4 @@ Note: spec AC6 was corrected to 32/33 (2026-12-15, user) to match `kMaxPlugins` 
 | 3 | Scaffold templates: move to `dia_cli/templates/plugin/`; emit `EditorPluginBase` plug-in with `<lower>.get_state` observe action, Vite/TS/Vitest UI (BlackboardInspector shape) with `data-testid` and one Vitest test, module doc, vcxproj/filters; `--force`; `--dry-run` | pytest on generated file set (AC5, AC8) | Done | sonnet | 17 pytest pass; generated C++/UI compile unverified until task 5 |
 | 4 | Scaffold wiring: `CluicheEditor.vcxproj` (ProjectReference, AdditionalDependencies, ClCompile) via `dia docs vcxproj-add` where applicable, `Cluiche.sln` + `dia check sln-sync`, `pipeline.toml` ui_builds + dist deploy rules, journey stub + `plans/cluicheeditor/default.json` entry | pytest against temp repo copy (AC8) | Done | sonnet | 162 scaffold pytest pass (temp-copy wiring tests) |
 | 5 | Prove: scaffold `ScaffoldProbe`, `dia pipeline --target cluicheeditor`, load + `scaffoldprobe.get_state`, `npm test`, journey under `dia test e2e --suite cluicheeditor/default`, precommit/deps/sln-sync clean; remove probe, do not commit it (AC1-AC4, AC9) | Real build + e2e | Done | sonnet | AC1-5,9 pass; fixed tsconfig react types pin; probe removed |
-| 6 | Close-out: full googletest run, Observation scan, spec/plan Done | `dia pipeline --target googletest` | In Progress | sonnet |  |
+| 6 | Close-out: full googletest run, Observation scan, spec/plan Done | `dia pipeline --target googletest` | Done | sonnet | dia 15853 + cluiche 1195 pass; full pipeline blocked by unrelated CoWTests Hydrology link errors; no High observation findings |

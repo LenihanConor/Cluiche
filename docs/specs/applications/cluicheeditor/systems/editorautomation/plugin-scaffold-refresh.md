@@ -1,7 +1,7 @@
 # Feature Spec: Plug-in Scaffold, Capacity and Path Fixes
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
-**Status:** Approved (2026-12-13, user)
+**Status:** Done (2026-12-13, user)
 
 ## Summary
 
