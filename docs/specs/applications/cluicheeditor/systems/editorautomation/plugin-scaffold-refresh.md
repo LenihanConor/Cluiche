@@ -15,7 +15,7 @@ After this feature, `dia scaffold plugin <Name>` produces a plug-in that matches
   - no actions, module doc or tests.
 
   The only wiring it does is a `pipeline.toml` copy rule. It then tells the user to add the project to the `.sln` and the editor by hand.
-- **The editor caps plug-ins at 16.** `PluginLoaderModule::kMaxPlugins` is 16, and a full table hits `DIA_ASSERT(false, ...)`. About 21 plug-ins exist already.
+- **A full plug-in table asserts.** `EditorPluginRegistry::kMaxPlugins` is now 32 (about 21 plug-ins exist), but a full table still hits an assert instead of refusing the load.
 - **Paths depend on the working directory.** `PluginLoaderModule.cpp` hard-codes `"../../../../out/CluicheEditor/.memory.json"` (two places) and the `dia_editor.pyi` stub path the same way. Both break when the editor runs from anywhere but its bin folder.
 
 ## Design
@@ -39,7 +39,7 @@ The generator is idempotent. Re-running it on an existing name refuses unless `-
 
 ### Plug-in capacity
 
-- Raise `kMaxPlugins` from 16 to 64.
+- Keep `kMaxPlugins` at 32: enough for now (2026-12-15, user). Raise it only when the plug-in count gets close.
 - A full table logs an error and refuses the load, and `plugin_browser.load` returns `success:false`, instead of asserting.
 - If the action count is close to `EditorActionManifest::kMaxActions` (128), raise it to 256 at the same time.
 
