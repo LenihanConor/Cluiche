@@ -22,6 +22,7 @@ class HydrologyProbe : public CoW::HydrologyModule
 public:
     explicit HydrologyProbe(const StringCRC& id) : CoW::HydrologyModule(id) {}
     StartResult CallStart() { return DoStart(); }
+    void CallConfigure(const char* json) { OnConfigure(json); }
     Dia::ApplicationFlow::StopResult CallStop() { return DoStop(); }
     void CallUpdate()
     {
@@ -191,6 +192,25 @@ TEST(HydrologyModule, WorldGenerationCompleteOnTheBusSpinsUpTheStageAndIsReadyFo
     EXPECT_TRUE(rig.module.IsReady(5));
     EXPECT_FALSE(rig.module.IsReady(6));
     EXPECT_EQ(0u, rig.updated);   // spin-up never publishes HydrologyUpdated
+}
+
+// Task 21: a config fixed_input is built once the world size is known, with no explicit SetFixedInput call, and again on a re-visit.
+TEST(HydrologyModule, ConfigFixedInputIsBuiltAtWorldIngestAndRebuiltEachVisit)
+{
+    Rig rig;
+    rig.module.CallConfigure(R"({"spinup_weeks":2,"fixed_input":{"mode":"script","water_to_ground":[0.2,0.4],"temperature":[0.5,0.5]}})");
+    ASSERT_TRUE(rig.module.ConfigOk());
+    for (int visit = 0; visit < 2; ++visit)
+    {
+        rig.module.SetBiomeRegistry(&T::ShippedBiomeRegistry());   // a stop drops the borrowed registry
+        ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+        const uint32_t revision = 5 + static_cast<uint32_t>(visit);
+        rig.Announce(revision);
+        EXPECT_TRUE(rig.module.IsReady(revision)) << "visit " << visit;
+        rig.module.CallUpdate();
+        EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status) << "visit " << visit;
+        rig.module.CallStop();
+    }
 }
 
 TEST(HydrologyModule, WorldGenerationFailedOnTheBusMakesTheStageFailing)

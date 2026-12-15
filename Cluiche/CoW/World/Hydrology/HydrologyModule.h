@@ -69,6 +69,16 @@ public:
     void SetActivePacks(const std::vector<Json::Value>& packs) { mPacks = packs; }
     void SetBiomeRegistry(const Draoi::HexWorld::BiomeRegistry* registry) { mRegistry = registry; }
 
+    // Config result (OnConfigure). A config error (key named) stops the module from starting: DoStart returns kFailed.
+    bool ConfigOk() const { return mConfigOk; }
+    const std::string& ConfigErrorKey() const { return mConfigErrorKey; }
+    const std::string& ConfigErrorReason() const { return mConfigErrorReason; }
+    uint32_t ConfiguredSpinUpWeeks() const { return mSpinUpWeeks; }
+    float ConfiguredStartColdness() const { return mStartColdness; }
+    bool HasConfiguredFixedInput() const { return mConfigFixed.present; }
+    const std::string& ConfiguredSidecarRef() const { return mSidecarRef; }
+    size_t ConfiguredPackCount() const { return mConfigPacks.size(); }
+
     // Test seam: injects collaborators so the module runs without a ProcessingUnit (no ModuleRef resolution).
     struct TestHosts
     {
@@ -83,6 +93,7 @@ public:
 
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
+    void OnConfigure(const char* configJson) override;
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
 
@@ -90,6 +101,7 @@ private:
     class WorldGenHold;           // IGenerationHold over WorldGenerationModule
     class WorldGenSource;         // IHydrologyWorldSource over WorldGenerationModule (BuildHydrologyTerrain; never keeps the world pointer)
     class WeatherViewAdapter;     // IWeatherWorkingView over WeatherModule's working sim
+    class ConfigDriverSource;     // IHydrologyWorldSource decorator: builds the config fixed driver once the cell count is known
     class LauncherAdapter;        // ILauncherSource over DeferredStepModule::GetLauncher
 
     Dia::Core::StringCRC StageId() const;
@@ -116,6 +128,25 @@ private:
     std::vector<Json::Value> mPacks;
     const Draoi::HexWorld::BiomeRegistry* mRegistry = nullptr;
     bool mParamsAttempted = false;
+
+    // Config (OnConfigure). `parameters` and each string pack are a catalogue alias or a file path.
+    struct ConfigFixed
+    {
+        bool present = false;
+        bool script = false;
+        float water = 0.0f, temperature = 0.0f;
+        std::vector<float> waterScript, temperatureScript;
+    };
+    bool mConfigOk = true;
+    std::string mConfigErrorKey;
+    std::string mConfigErrorReason;
+    std::string mSidecarRef = "json.hydro_params_schema";
+    uint32_t mSpinUpWeeks = 52;
+    float mStartColdness = 0.0f;
+    std::vector<Json::Value> mConfigPacks;   // objects (inline) or strings (alias/path)
+    ConfigFixed mConfigFixed;
+    std::unique_ptr<ConfigDriverSource> mDriverSource;
+    Hydrology::IHydrologyWorldSource* mInnerSource = nullptr;
 
     std::unique_ptr<Draoi::HexWorld::Hydrology::FixedWaterInput> mFixed;
     const Hydrology::IWeatherWorkingView* mExplicitView = nullptr;

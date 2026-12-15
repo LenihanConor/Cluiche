@@ -1,0 +1,16 @@
+{
+    "name": "hydrology_fixture",
+    "version": 3,
+    "config": {
+        "name": "hydrology_fixture",
+        "window": {
+            "title": "hydrology_fixture"
+        }
+    },
+    "imports": [
+        {
+            "path": "hydrology_missing_worldgeneration.diaapp",
+            "type": "manifest"
+        }
+    ]
+}

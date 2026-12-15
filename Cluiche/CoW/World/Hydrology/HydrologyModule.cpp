@@ -9,6 +9,10 @@
 #include <World/Hydrology/HydrologySidecarSource.h>
 #include <World/Hydrology/HydrologyTerrainBuilder.h>
 
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
 namespace CoW {
 
 // The generation hold over WorldGenerationModule (the stage takes it in Start and releases it via NotifySubscribed).
@@ -72,6 +76,48 @@ private:
     Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule>& mRef;
 };
 
+// Wraps the real world source. Once a world is read, the cell count is known: the config fixed driver is built for it and handed
+// to the module (the stage copies it for the spin-up job right after GetWorld returns).
+class HydrologyModule::ConfigDriverSource : public Hydrology::IHydrologyWorldSource
+{
+public:
+    ConfigDriverSource(HydrologyModule& module, Hydrology::IHydrologyWorldSource* inner) : mModule(module), mInner(inner) {}
+
+    bool GetWorld(WorldStep::WorldView& view, Draoi::HexWorld::Hydrology::HydrologyTerrain& terrain,
+                  Dia::Core::Containers::String256& err) override
+    {
+        if (mInner == nullptr) { return false; }
+        if (!mInner->GetWorld(view, terrain, err)) { return false; }
+        const ConfigFixed& cfg = mModule.mConfigFixed;
+        const uint32_t cells = static_cast<uint32_t>(terrain.width) * static_cast<uint32_t>(terrain.height);
+        if (cfg.present && cells > 0)
+        {
+            Draoi::HexWorld::Hydrology::FixedWaterInput driver(cells);
+            bool ok;
+            if (cfg.script)
+            {
+                Dia::Core::Containers::DynamicArray<float> water, temp;
+                water.Reserve(static_cast<unsigned int>(cfg.waterScript.size()));
+                temp.Reserve(static_cast<unsigned int>(cfg.temperatureScript.size()));
+                for (float v : cfg.waterScript) { water.Add(v); }
+                for (float v : cfg.temperatureScript) { temp.Add(v); }
+                ok = driver.SetScript(water, temp);
+            }
+            else
+            {
+                ok = driver.SetConstant(cfg.water, cfg.temperature);
+            }
+            if (ok) { mModule.SetFixedInput(driver); }
+            else { DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: config fixed_input rejected by the driver at world build"); }
+        }
+        return true;
+    }
+
+private:
+    HydrologyModule& mModule;
+    Hydrology::IHydrologyWorldSource* mInner;
+};
+
 // IWeatherWorkingView over the WeatherModule's stage: its working copy (valid Capture to Commit) and hand-off, read on SimPU
 // inside this stage's Capture. The sim is the stage's readable one; no pointer is kept between calls.
 class HydrologyModule::WeatherViewAdapter : public Hydrology::IWeatherWorkingView
@@ -122,6 +168,21 @@ std::string ResolveRef(const std::string& ref)
 
 constexpr const char* kSidecarAlias = "json.hydro_params_schema";
 
+bool ReadRef(const std::string& ref, std::string& text, std::string& error)
+{
+    const std::string path = ResolveRef(ref);
+    std::ifstream in(path, std::ios::binary);
+    if (!in.good())
+    {
+        error = "cannot read " + path + " ('" + ref + "')";
+        return false;
+    }
+    std::stringstream ss;
+    ss << in.rdbuf();
+    text = ss.str();
+    return true;
+}
+
 } // namespace
 
 const Dia::Core::StringCRC HydrologyModule::kTypeId("HydrologyModule");
@@ -132,6 +193,149 @@ HydrologyModule::HydrologyModule(const Dia::Core::StringCRC& instanceId)
 }
 
 HydrologyModule::~HydrologyModule() {}
+
+void HydrologyModule::OnConfigure(const char* configJson)
+{
+    mConfigOk = true;
+    mConfigErrorKey.clear();
+    mConfigErrorReason.clear();
+    mConfigPacks.clear();
+    mConfigFixed = ConfigFixed();
+    mSidecarRef = kSidecarAlias;
+    mSpinUpWeeks = 52;
+    mStartColdness = 0.0f;
+
+    auto fail = [this](const char* key, const char* reason) {
+        mConfigOk = false;
+        mConfigErrorKey = key;
+        mConfigErrorReason = reason;
+        DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: HydrologyModule config error at '%s': %s; the module will not start", key, reason);
+    };
+    auto apply = [this]() {
+        mStage.SetSpinUpWeeks(mSpinUpWeeks);
+        mStage.SetStartColdness(mStartColdness);
+    };
+
+    if (configJson == nullptr || configJson[0] == '\0') { apply(); return; }
+    Json::Value root;
+    Json::Reader reader;
+    if (!reader.parse(configJson, root) || !root.isObject()) { fail("config", "not a JSON object"); return; }
+
+    if (root.isMember("parameters"))
+    {
+        if (!root["parameters"].isString() || root["parameters"].asString().empty())
+        {
+            fail("parameters", "must be a non-empty string (catalogue alias or path)");
+            return;
+        }
+        mSidecarRef = root["parameters"].asString();
+    }
+    if (root.isMember("packs"))
+    {
+        const Json::Value& packs = root["packs"];
+        if (!packs.isArray()) { fail("packs", "must be an array"); return; }
+        for (Json::ArrayIndex i = 0; i < packs.size(); ++i)
+        {
+            if (!packs[i].isObject() && !(packs[i].isString() && !packs[i].asString().empty()))
+            {
+                fail("packs", "each pack must be an object or a non-empty alias/path string");
+                return;
+            }
+            mConfigPacks.push_back(packs[i]);
+        }
+    }
+    if (root.isMember("spinup_weeks"))
+    {
+        const Json::Value& v = root["spinup_weeks"];
+        const bool numeric = v.isNumeric();
+        const double d = numeric ? v.asDouble() : 0.0;
+        if (!numeric || d < 0.0 || d > 520.0 || d != static_cast<double>(static_cast<long long>(d)))
+        {
+            fail("spinup_weeks", "must be an integer in [0, 520]");
+            return;
+        }
+        mSpinUpWeeks = static_cast<uint32_t>(d);
+    }
+    if (root.isMember("start_coldness"))
+    {
+        const Json::Value& v = root["start_coldness"];
+        const double d = v.isNumeric() ? v.asDouble() : -1.0;
+        if (!v.isNumeric() || !std::isfinite(d) || d < 0.0 || d > 1.0)
+        {
+            fail("start_coldness", "must be a number in [0, 1]");
+            return;
+        }
+        mStartColdness = static_cast<float>(d);
+    }
+    if (root.isMember("fixed_input"))
+    {
+        const Json::Value& fi = root["fixed_input"];
+        if (!fi.isObject()) { fail("fixed_input", "must be an object"); return; }
+        if (!fi.isMember("mode") || !fi["mode"].isString())
+        {
+            fail("fixed_input.mode", "required string: \"constant\" or \"script\"");
+            return;
+        }
+        const std::string mode = fi["mode"].asString();
+        // Validate against the driver's own ranges (water >= 0 and finite, temperature in [0, 1]) with a one-cell dry run.
+        Draoi::HexWorld::Hydrology::FixedWaterInput probe(1);
+        ConfigFixed parsed;
+        if (mode == "constant")
+        {
+            if (!fi.isMember("water_to_ground") || !fi["water_to_ground"].isNumeric())
+            {
+                fail("fixed_input.water_to_ground", "required number >= 0");
+                return;
+            }
+            if (!fi.isMember("temperature") || !fi["temperature"].isNumeric())
+            {
+                fail("fixed_input.temperature", "required number in [0, 1]");
+                return;
+            }
+            parsed.water = static_cast<float>(fi["water_to_ground"].asDouble());
+            parsed.temperature = static_cast<float>(fi["temperature"].asDouble());
+            if (!probe.SetConstant(parsed.water, parsed.temperature))
+            {
+                fail(fi["temperature"].asDouble() >= 0.0 && fi["temperature"].asDouble() <= 1.0 ? "fixed_input.water_to_ground" : "fixed_input.temperature",
+                     "out of range (water_to_ground >= 0 and finite, temperature in [0, 1])");
+                return;
+            }
+        }
+        else if (mode == "script")
+        {
+            const Json::Value& w = fi["water_to_ground"];
+            const Json::Value& t = fi["temperature"];
+            if (!w.isArray() || w.empty()) { fail("fixed_input.water_to_ground", "required non-empty array of numbers"); return; }
+            if (!t.isArray() || t.empty()) { fail("fixed_input.temperature", "required non-empty array of numbers"); return; }
+            if (w.size() != t.size()) { fail("fixed_input", "water_to_ground and temperature scripts must have equal length"); return; }
+            Dia::Core::Containers::DynamicArray<float> wa, ta;
+            wa.Reserve(w.size()); ta.Reserve(w.size());
+            for (Json::ArrayIndex i = 0; i < w.size(); ++i)
+            {
+                if (!w[i].isNumeric()) { fail("fixed_input.water_to_ground", "entries must be numbers"); return; }
+                if (!t[i].isNumeric()) { fail("fixed_input.temperature", "entries must be numbers"); return; }
+                parsed.waterScript.push_back(static_cast<float>(w[i].asDouble()));
+                parsed.temperatureScript.push_back(static_cast<float>(t[i].asDouble()));
+                wa.Add(parsed.waterScript.back());
+                ta.Add(parsed.temperatureScript.back());
+            }
+            if (!probe.SetScript(wa, ta))
+            {
+                fail("fixed_input", "script entry out of range (water_to_ground >= 0 and finite, temperature in [0, 1])");
+                return;
+            }
+            parsed.script = true;
+        }
+        else
+        {
+            fail("fixed_input.mode", "unknown mode (expected \"constant\" or \"script\")");
+            return;
+        }
+        parsed.present = true;
+        mConfigFixed = parsed;
+    }
+    apply();
+}
 
 Dia::Core::StringCRC HydrologyModule::StageId() const
 {
@@ -225,6 +429,15 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     using Dia::ApplicationFlow::StartResult;
     DIA_TRACE_ZONE("HydrologyModule::DoStart", Dia::Observation::Trace::Category::kNone);
 
+    if (!mConfigOk)
+    {
+        DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: HydrologyModule not starting, config error at '%s': %s",
+                      mConfigErrorKey.c_str(), mConfigErrorReason.c_str());
+        return StartResult::kFailed;
+    }
+    mStage.SetSpinUpWeeks(mSpinUpWeeks);
+    mStage.SetStartColdness(mStartColdness);
+
     WorldStepModule* worldStep = nullptr;
     Dia::MessageBus::Bus* bus = nullptr;
     if (mUseTestHosts)
@@ -251,18 +464,47 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     if (worldStep == nullptr)
         return StartResult::kLoading;
 
+    // A config fixed_input is built once the world size is known (and rebuilt each visit): the source is wrapped for that.
+    if (mConfigFixed.present)
+    {
+        mInnerSource = mUseTestHosts ? mTestHosts.worldSource : mSource.get();
+        mDriverSource = std::make_unique<ConfigDriverSource>(*this, mInnerSource);
+        mStage.SetWorldSource(mDriverSource.get());
+    }
+
     // The production sidecar source unless one was injected; a test-hosts run without one keeps the parameters it was handed.
     if (mSidecarSource == nullptr && !mUseTestHosts)
     {
-        mOwnedSource = std::make_unique<Hydrology::HydrologyFileSidecarSource>(ResolveRef(kSidecarAlias));
+        mOwnedSource = std::make_unique<Hydrology::HydrologyFileSidecarSource>(ResolveRef(mSidecarRef));
         mSidecarSource = mOwnedSource.get();
     }
     if (mSidecarSource != nullptr)
     {
+        // Programmatic packs first, then the config packs (inline objects, or an alias/path to a JSON object file).
+        std::vector<Json::Value> active = mPacks;
+        bool packsOk = true;
+        for (const Json::Value& pack : mConfigPacks)
+        {
+            if (pack.isObject()) { active.push_back(pack); continue; }
+            std::string text, error;
+            Json::Value parsed;
+            Json::Reader reader;
+            if (!ReadRef(pack.asString(), text, error)) {}
+            else if (!reader.parse(text, parsed) || !parsed.isObject()) { error = "pack '" + pack.asString() + "' is not a JSON object"; }
+            if (!error.empty())
+            {
+                DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: HydrologyModule parameter pack failed: %s; stage is Failing", error.c_str());
+                mStage.FailStage("packs", static_cast<uint32_t>(Hydrology::CauseCode::kParamLoadFailed));
+                packsOk = false;
+                break;
+            }
+            active.push_back(parsed);
+        }
         mStage.SetSidecarSource(mSidecarSource);
-        mStage.SetActivePacks(mPacks);
+        mStage.SetActivePacks(active);
+        if (!packsOk) { mParamsAttempted = true; }   // the stage is already Failing: never load over it
         DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: HydrologyModule parameter source %s, %u pack(s)",
-                     mOwnedSource ? kSidecarAlias : "<injected>", static_cast<unsigned>(mPacks.size()));
+                     mOwnedSource ? mSidecarRef.c_str() : "<injected>", static_cast<unsigned>(active.size()));
     }
     // Spin-up runs through the DeferredStep launcher (the same strict worker cap as the weekly step); with no launcher the stage
     // runs it inline with one Warning.
@@ -383,6 +625,8 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     mStage.SetLauncherSource(nullptr);
     mLauncherAdapter.reset();
     mStage.SetWorldSource(nullptr);
+    mDriverSource.reset();
+    mInnerSource = nullptr;
     mStage.SetGenerationHold(nullptr);
     mStage.SetSidecarSource(nullptr);
     mStage.SetRegistry(nullptr);
