@@ -1,7 +1,7 @@
 # Feature Spec: Editor Journey Runner
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
-**Status:** Approved (2026-12-13, user)
+**Status:** Done (2026-12-13, user)
 
 **Consolidated 2026-12-15.** Folded: stdout→ready-file read (Task 0), DevTools helper iframe/session design (Task 0), helper implementation (`editor_ui.py`, `editor_native.py`), fixtures and teardown final form (Task 3), test ID contract (Task 4), suite and test coverage (Tasks 5–6), flake check results (Task 7).
 

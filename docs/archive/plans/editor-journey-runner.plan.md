@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editor-journey-runner.md
-**Status:** In Progress
+**Status:** Done
 
 Prerequisites Done: editor-command-gateway, automation-launch (both pushed 2026-12-15).
 
