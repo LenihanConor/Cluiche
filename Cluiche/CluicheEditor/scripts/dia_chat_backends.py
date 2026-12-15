@@ -304,7 +304,7 @@ class ClaudeBackend(ILLMBackend):
         Stream a chat completion from Anthropic Claude.
 
         Yields TokenChunk, ToolCall, Done, or Error events.
-        Maps DiaEditorAPI tool dicts to Anthropic's tool format.
+        Maps Editor Actions tool dicts to Anthropic's tool format.
         """
         try:
             import anthropic

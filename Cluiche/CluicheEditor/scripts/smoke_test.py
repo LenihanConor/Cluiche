@@ -1,5 +1,5 @@
 """
-EditorAPI smoke test — runs inside the CluicheEditor embedded Python interpreter.
+Editor Actions smoke test — runs inside the CluicheEditor embedded Python interpreter.
 
 Execute via the DiaPython script runner after the editor has started and
 dia_editor has been generated.  Example (from C++):
@@ -303,4 +303,4 @@ print(f"[smoke] DiaChatPlugin clear_history() OK")
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-print("[smoke] All EditorAPI smoke checks passed.")
+print("[smoke] All Editor Actions smoke checks passed.")
