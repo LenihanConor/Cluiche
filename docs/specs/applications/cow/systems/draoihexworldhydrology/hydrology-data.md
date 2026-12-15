@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldHydrology Data & Parameters
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (Feature 1)
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment)
+**Status:** Done (2026-11-17, user, after the locked-GDD alignment)
 **Design source:** the locked GDD `C:\GitHub\DesignDocs\COW\Output Docs\GDD\08_SystemsDeepDive\A5_Hydrology\` (locked 2026-11-17: `A5_TechnicalSpec.md` §1, §13 and `A5_TuningParameters.md`; DECISION-129..134, CHANGE-047/048). The GDD owns design intent and constants (AD-003). Amended to match it (aligned to locked GDD 2026-11-17).
 **Depends on:** World Generation consumer amendment 8 (basin table and bed elevation in the world record). Unit tests use hand-built terrain, so the amendment is needed only once Feature 3 reads real worlds.
 **Amended 2026-11-18 (world-sim review, user decisions):** see "World-sim review amendment" below.
@@ -414,6 +414,6 @@ Records what Feature 1 actually built where it differs from the text above, plus
 
 Aligned to the locked GDD on 2026-11-17: constants, the three-column biome table, protected fixed-site cells, tiny-depression filter, in-basin directions, phase-scaled seed. Approval is a separate step.
 
-Plan: [hydrology-data.plan.md](hydrology-data.plan.md) (re-planned 2026-12-08; tasks 0-21 Done).
+Plan: [hydrology-data.plan.md](../../../../../archive/plans/hydrology-data.plan.md) (re-planned 2026-12-08; tasks 0-21 Done).
 
 Amended 2026-11-18 (world-sim review decisions).
