@@ -260,5 +260,8 @@
     <ClCompile Include="Weather\TestWeatherTestInputs.cpp">
       <Filter>Weather</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyRestore.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

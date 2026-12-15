@@ -758,6 +758,80 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     return true;
 }
 
+namespace {
+
+template <class A>
+void CopyInPlace(A& dst, const A& src)
+{
+    if (src.Size() > 0) std::memcpy(&dst[0], &src[0], src.Size() * sizeof(src[0]));
+}
+
+bool FieldsSized(const HydrologyFields& f, uint32_t n)
+{
+    return f.surfaceWater.Size() == n && f.soilMoisture.Size() == n && f.groundWater.Size() == n &&
+           f.riverStore.Size() == n && f.riverFlow.Size() == n && f.meanFlow.Size() == n && f.ice.Size() == n &&
+           f.glacier.Size() == n && f.openWater.Size() == n && f.inundatedWeeks.Size() == n &&
+           f.exposedWeeks.Size() == n && f.snowYears.Size() == n && f.lowFlowWeeks.Size() == n &&
+           f.glacierWeeks.Size() == n && f.glacierFreeWeeks.Size() == n && f.glacierEligible.Size() == n &&
+           f.flooded.Size() == n && f.passability.Size() == n;
+}
+
+bool BasinsSized(const BasinState& b, uint32_t n)
+{
+    return b.volume.Size() == n && b.iceFraction.Size() == n && b.level.Size() == n;
+}
+
+void CopyBasins(BasinState& d, const BasinState& s)
+{
+    CopyInPlace(d.volume, s.volume); CopyInPlace(d.iceFraction, s.iceFraction); CopyInPlace(d.level, s.level);
+}
+
+} // namespace
+
+bool HydrologySimulation::RestoreCommitted(uint64_t week, const HydrologyFields& fields, const BasinState& basins,
+                                           const Dia::Core::Containers::DynamicArray<BiomeIndex>& biomes)
+{
+    DIA_PROFILE_SCOPE("Hydrology.RestoreCommitted", kHydrologyCategory);
+    if (!mInitialised || mStepInFlight) { DIA_LOG_WARNING("Hydrology", "RestoreCommitted rejected: not initialised or step in flight"); return false; }
+    const uint32_t n = mFields.CellCount();
+    if (!FieldsSized(fields, n) || !BasinsSized(basins, mWorkingBasins.Size()) || biomes.Size() != n)
+    {
+        DIA_LOG_WARNING("Hydrology", "RestoreCommitted rejected: size mismatch");
+        return false;
+    }
+    CopyFields(mFields, fields);
+    CopyBasins(mBasins, basins);
+    CopyInPlace(mTerrain.biome, biomes);
+    CopyInPlace(mWorkBiome, biomes);
+    mTablesFromEdits = true; // per-biome tables were built from the world's biome, not the record's; rebuild at next Capture
+    mCommittedWeek = week;
+    RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
+                      mWorkingBasins.Size(), mFields, mBasins);
+    BuildInundated();
+    RebaselineStorage();
+    return true;
+}
+
+bool HydrologySimulation::RestoreCompleted(const HydrologyFields& fields, const BasinState& basins, const WaterTotals& totals)
+{
+    DIA_PROFILE_SCOPE("Hydrology.RestoreCompleted", kHydrologyCategory);
+    if (!mInitialised) { DIA_LOG_WARNING("Hydrology", "RestoreCompleted rejected: not initialised"); return false; }
+    const uint32_t n = mFields.CellCount();
+    if (!FieldsSized(fields, n) || !BasinsSized(basins, mWorkingBasins.Size()))
+    {
+        DIA_LOG_WARNING("Hydrology", "RestoreCompleted rejected: size mismatch");
+        return false;
+    }
+    CopyFields(mWorkFields, fields);
+    CopyBasins(mWorkBasins, basins);
+    CopyInPlace(mWorkBiome, mTerrain.biome);
+    mTotals = totals;
+    RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
+                      mWorkingBasins.Size(), mWorkFields, mWorkBasins);
+    mStepInFlight = true;
+    return true;
+}
+
 BasinKind HydrologySimulation::BasinKindOf(uint32_t cell) const
 {
     if (!mInitialised || cell >= mBasinOfCell.Size()) return BasinKind::None;

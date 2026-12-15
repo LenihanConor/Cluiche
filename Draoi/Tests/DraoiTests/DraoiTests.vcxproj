@@ -276,6 +276,7 @@
     <ClCompile Include="Hydrology\TestHydrologySnapshot.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyTestInputs.cpp" />
     <ClCompile Include="Weather\TestWeatherTestInputs.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyRestore.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

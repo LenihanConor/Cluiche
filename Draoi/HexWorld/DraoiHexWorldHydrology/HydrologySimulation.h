@@ -90,6 +90,22 @@ public:
     void     SetCommittedWeek(uint64_t week) { mCommittedWeek = week; }
     uint64_t CommittedWeek() const           { return mCommittedWeek; }
 
+    // Save restore (hydrology-save plan row 3). Both validate every array length (cells, basins, biome) and return false
+    // with no state change on mismatch or before a successful Initialise. Copy in place; no allocation.
+    // RestoreCommitted: overwrites the committed stores, basin state, terrain biome and week, then re-derives basin level,
+    // openWater, passability, the inundation tables and the storage baseline.
+    bool RestoreCommitted(uint64_t week, const HydrologyFields& fields, const BasinState& basins,
+                          const Dia::Core::Containers::DynamicArray<BiomeIndex>& biomes);
+    // RestoreCompleted: fills the WORKING set (fields, basins, totals) as a completed, uncommitted step (IsStepInFlight()
+    // becomes true; working biome := committed biome), re-deriving its level/openWater/passability. A following Commit()
+    // swaps it in.
+    bool RestoreCompleted(const HydrologyFields& fields, const BasinState& basins, const WaterTotals& totals);
+    // Working-set accessors (same semantics as WorkingBasins() / LastTotals(); names for the restore surface).
+    const Dia::Core::Containers::DynamicArray<uint32_t>& GetWorkingBasins() const { return mWorkingBasins; }
+    const WaterTotals& GetWorkingTotals() const { return mTotals; }
+    // Working basin volumes and ice fractions (for the pending save blob). User-approved 2026-12-15.
+    const BasinState& GetWorkingBasinState() const { return mWorkBasins; }
+
     // Totals of the most recent Step (zero after Initialise, except largestTreeNodes, which is structural).
     const WaterTotals& LastTotals() const { return mTotals; }
 
