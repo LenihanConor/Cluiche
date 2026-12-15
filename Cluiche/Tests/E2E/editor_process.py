@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[5]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 EDITOR_OUT = REPO_ROOT / "Cluiche" / "out" / "CluicheEditor"
 
 
@@ -23,11 +23,20 @@ def free_port() -> int:
 
 
 class EditorProcess:
-    def __init__(self, config="Debug", gateway_port=None, devtools_port=None, extra_env=None, automation=True):
+    def __init__(self, config="Debug", gateway_port=None, devtools_port=None, extra_env=None, automation=True,
+                 workdir=None, output_path=None):
         self.config = config
         self.gateway_port = gateway_port or free_port()
         self.devtools_port = devtools_port or free_port()
-        self.workdir = Path(tempfile.mkdtemp(prefix="editor_e2e_"))
+        if workdir is None:
+            self.workdir = Path(tempfile.mkdtemp(prefix="editor_e2e_"))
+            self._owns_workdir = True
+        else:
+            self.workdir = Path(workdir)
+            self.workdir.mkdir(parents=True, exist_ok=True)
+            self._owns_workdir = False
+        self.output_path = Path(output_path) if output_path else None
+        self._output_file = None
         self.cache_dir = self.workdir / "cef_cache"
         self.ready_file = self.workdir / "ready.txt"
         self.extra_env = extra_env or {}
@@ -44,7 +53,12 @@ class EditorProcess:
         if self.automation:
             cmd += ["--automation", f"--gateway-port={self.gateway_port}", f"--devtools-port={self.devtools_port}",
                     f"--cef-cache={self.cache_dir}", f"--ready-file={self.ready_file}"]
-        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+        if self.output_path is not None:
+            self._output_file = open(self.output_path, "wb")
+            sink = self._output_file
+        else:
+            sink = subprocess.PIPE
+        self.proc = subprocess.Popen(cmd, stdout=sink, stderr=subprocess.STDOUT, env=env)
         return self
 
     def ready_lines(self):
@@ -100,4 +114,7 @@ class EditorProcess:
 
     def cleanup(self):
         self.kill()
-        shutil.rmtree(self.workdir, ignore_errors=True)
+        if self._output_file is not None:
+            self._output_file.close()
+        if self._owns_workdir:
+            shutil.rmtree(self.workdir, ignore_errors=True)

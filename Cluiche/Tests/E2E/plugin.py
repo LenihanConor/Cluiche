@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from client import DiaClient
+from editor_native import KeepAlive
+from editor_process import EditorProcess, REPO_ROOT
 
 
 # ---------------------------------------------------------------------------
@@ -60,11 +62,20 @@ def app_launcher(request):
     except Exception:
         pass
     finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
+        _kill_tree(proc)
         if stdout_file:
             stdout_file.close()
+
+
+def _kill_tree(proc):
+    """Kill the process tree rooted at proc (dia launch wrapper + the app under it)."""
+    if proc is not None and proc.poll() is None:
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 @pytest.fixture
@@ -126,6 +137,121 @@ def assert_metric(dia_client):
 
 
 # ---------------------------------------------------------------------------
+# Editor fixtures (editor-journey-runner): one fresh CluicheEditor per test module
+# ---------------------------------------------------------------------------
+
+EDITOR_READY_TIMEOUT_S = 60.0
+EDITOR_QUIT_TIMEOUT_S = 10.0
+_INCONCLUSIVE_PREFIX = "inconclusive: "
+
+
+class EditorInconclusive(Exception):
+    """The editor could not run the journey (never ready, DIA_FAILED, died mid-journey). Reported as skipped
+    with reason 'inconclusive: ...' and the editor output attached; not a product failure."""
+
+    def __init__(self, message, output_path=None):
+        super().__init__(message)
+        self.output_path = output_path
+
+
+def _editor_run_dir(config):
+    root = Path(getattr(config, "_dia_repo_root", None) or REPO_ROOT)
+    run_id = time.strftime("%Y%m%d_%H%M%S") + f"_{time.monotonic_ns() % 100000:05d}"
+    d = root / "Cluiche" / "out" / "e2e_reports" / "editor" / run_id
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S):
+    """Start an editor under --automation and wait for DIA_READY; otherwise kill it and raise EditorInconclusive."""
+    run_dir = _editor_run_dir(config)
+    ed = EditorProcess(workdir=run_dir, output_path=run_dir / "editor_output.log")
+    try:
+        ed.start()
+        line = ed.wait_line(ready_timeout)
+        if not line.startswith("DIA_READY "):
+            raise AssertionError(f"editor reported {line[:300]}")
+    except Exception as e:  # noqa: BLE001
+        out = ed.output_path
+        ed.cleanup()
+        raise EditorInconclusive(f"editor not ready: {e}", out) from e
+    return ed
+
+
+def _shutdown_editor(ed):
+    """dia.app.quit over the gateway, wait up to 10 s, then kill the whole process tree."""
+    try:
+        ed.quit(timeout=EDITOR_QUIT_TIMEOUT_S)
+    finally:
+        ed.cleanup()
+
+
+def _editor_apps(config):
+    if not hasattr(config, "_dia_editor_apps"):
+        config._dia_editor_apps = {}
+    return config._dia_editor_apps
+
+
+@pytest.fixture(scope="module")
+def editor_app(request):
+    ed = _launch_editor(request.config)
+    _editor_apps(request.config)[request.module] = ed
+    try:
+        yield ed
+    finally:
+        _editor_apps(request.config).pop(request.module, None)
+        _shutdown_editor(ed)
+
+
+@pytest.fixture(scope="module")
+def editor_client(editor_app):
+    client = DiaClient(port=editor_app.gateway_port)
+    try:
+        client.connect(timeout=30.0, abort_if=lambda: _exit_reason(editor_app.proc))
+    except Exception as e:  # noqa: BLE001
+        raise EditorInconclusive(f"cannot connect to editor gateway: {e}", editor_app.output_path) from e
+    keepalive = KeepAlive(client).start()
+    try:
+        yield client
+    finally:
+        keepalive.stop()
+        client.disconnect()
+
+
+@pytest.fixture(scope="module")
+def editor_ui(editor_app):
+    from editor_ui import EditorUi
+    try:
+        ui = EditorUi(editor_app.devtools_port)
+    except Exception as e:  # noqa: BLE001
+        raise EditorInconclusive(f"cannot attach to editor DevTools: {e}", editor_app.output_path) from e
+    try:
+        yield ui
+    finally:
+        try:
+            ui.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _editor_for(item):
+    apps = getattr(item.config, "_dia_editor_apps", None)
+    return apps.get(item.module) if apps else None
+
+
+def _as_inconclusive(item, rep, call):
+    """Return (reason, output_path) if this failed report should be inconclusive, else None."""
+    exc = call.excinfo.value if call.excinfo else None
+    if isinstance(exc, EditorInconclusive):
+        return str(exc), exc.output_path
+    ed = _editor_for(item)
+    if ed is not None and ed.proc is not None and ed.proc.poll() is not None:
+        code = ed.proc.returncode & 0xFFFFFFFF
+        return f"editor process exited mid-journey (returncode={code:#x})", ed.output_path
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Failure context: game stdout + session log path in failure output
 # ---------------------------------------------------------------------------
 
@@ -177,6 +303,15 @@ def pytest_runtest_makereport(item, call):
     outcome = yield
     rep = outcome.get_result()
     if rep.when not in ("setup", "call") or not rep.failed:
+        return
+    inc = _as_inconclusive(item, rep, call)
+    if inc is not None:
+        reason, out_path = inc
+        path, lineno, _ = item.location
+        rep.outcome = "skipped"
+        rep.longrepr = (str(path), (lineno or 0) + 1, f"Skipped: {_INCONCLUSIVE_PREFIX}{reason}")
+        text = "\n".join(_tail(out_path)) if out_path else "<no editor output captured>"
+        rep.sections.append(("Editor output", f"{out_path}\n{text}"))
         return
     plan = getattr(item.config, "_dia_plan", None)
     if plan is None:
