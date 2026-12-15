@@ -44,6 +44,9 @@ namespace Dia
 			CommandMeta             meta;
 			DispatchThread          dispatchThread = DispatchThread::kMainThread;
 			ActionHandler           handler;
+			// Optional per-call risk check (empty = never risky). Read-only hook; may run on any
+			// caller thread, so the owner must make it thread-safe.
+			Dia::API::CommandRiskCheck riskCheck;
 		};
 
 	} // namespace Editor

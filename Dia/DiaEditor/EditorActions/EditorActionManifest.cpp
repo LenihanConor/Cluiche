@@ -10,7 +10,7 @@ namespace Dia
 		{
 			Json::Value action(Json::objectValue);
 			action["name"]         = entry.name.AsChar() ? entry.name.AsChar() : "";
-			action["hasRiskCheck"] = false;
+			action["hasRiskCheck"] = entry.hasRiskCheck;
 			Dia::API::CommandMetaToJson(entry.GetMeta(), action);
 			return action;
 		}

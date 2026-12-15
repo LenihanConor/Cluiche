@@ -2,6 +2,7 @@
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
+#include <cstring>
 
 namespace Dia
 {
@@ -60,6 +61,7 @@ namespace Dia
 			HandlerEntry he;
 			he.name    = descriptor.name;
 			he.handler = descriptor.handler;
+			he.riskCheck = descriptor.riskCheck;
 			mHandlers.Add(he);
 
 			// Add handler-free entry to manifest (entry owns its params copy)
@@ -71,6 +73,7 @@ namespace Dia
 			for (unsigned int i = 0; i < descriptor.meta.paramCount; ++i)
 				entry.params.params.Add(descriptor.meta.params[i]);
 			entry.dispatchThread  = descriptor.dispatchThread;
+			entry.hasRiskCheck    = static_cast<bool>(descriptor.riskCheck);
 			mManifest.Add(entry);
 
 			// Cross-register with DiaAPI JSON command path.
@@ -83,6 +86,7 @@ namespace Dia
 				info.meta.params     = nullptr;
 				info.meta.paramCount = 0;
 				info.callback        = descriptor.handler;
+				info.riskCheck       = descriptor.riskCheck;
 				Dia::API::RegisterCommandJson(info);
 			}
 
@@ -145,6 +149,62 @@ namespace Dia
 			err["success"] = false;
 			err["reason"]  = "unknown_action";
 			return err;
+		}
+
+		Dia::API::CommandRisk EditorActionRegistry::CheckActionRisk(Dia::Core::StringCRC name, const Json::Value& params)
+		{
+			Dia::API::CommandRisk result;
+			for (unsigned int i = 0; i < mHandlers.Size(); ++i)
+			{
+				if (mHandlers[i].name != name)
+					continue;
+				if (!mHandlers[i].riskCheck)
+					return result;
+				try
+				{
+					result = mHandlers[i].riskCheck(params);
+				}
+				catch (...)
+				{
+					DIA_LOG_ERROR("EditorActionRegistry", "Risk check for '%s' threw; treating the call as risky",
+					              name.AsChar() ? name.AsChar() : "?");
+					result = Dia::API::CommandRisk();
+					result.risky = true;
+					std::strncpy(result.description, "risk check failed", sizeof(result.description) - 1);
+				}
+				result.description[sizeof(result.description) - 1] = '\0';
+				return result;
+			}
+			return result;
+		}
+
+		void EditorActionRegistry::RegisterBuiltinActions()
+		{
+			static const EditorActionParam kParams[] = {
+				{ "action", "string", true,  "Name of the action to check" },
+				{ "params", "object", false, "Params the action would be called with" },
+			};
+
+			EditorActionDescriptor d;
+			d.name                = Dia::Core::StringCRC("actions.check_risk");
+			d.meta.description    = "Ask whether a call to an action is risky before running it";
+			d.meta.category       = "actions";
+			d.meta.owner          = "EditorActionRegistry";
+			d.meta.effect         = Dia::API::CommandEffect::kObserve;
+			d.meta.params         = kParams;
+			d.meta.paramCount     = 2;
+			d.dispatchThread      = DispatchThread::kCallerThread;
+			d.handler             = [this](const Json::Value& p)
+			{
+				Json::Value out(Json::objectValue);
+				const Dia::API::CommandRisk r = CheckActionRisk(
+					Dia::Core::StringCRC(p.get("action", "").asString().c_str()),
+					p.isMember("params") ? p["params"] : Json::Value(Json::objectValue));
+				out["risky"]       = r.risky;
+				out["description"] = r.description;
+				return out;
+			};
+			RegisterAction(d);
 		}
 
 		const EditorActionManifest& EditorActionRegistry::GetManifest() const

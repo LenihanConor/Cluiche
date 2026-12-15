@@ -19,6 +19,7 @@ namespace Dia
 			CommandMeta             meta;                       // description/category/owner/effect/noArgs
 			EditorActionParamSchema params;                     // owned copy of the param list
 			DispatchThread          dispatchThread = DispatchThread::kMainThread;
+			bool                    hasRiskCheck   = false;     // true when the action registered a riskCheck
 
 			CommandMeta GetMeta() const
 			{
@@ -30,7 +31,7 @@ namespace Dia
 		};
 
 		// JSON for one entry: name + CommandMetaToJson (description/category/owner/noArgs/effect/params) +
-		// hasRiskCheck (false until risk checks exist). Reads params through entry.GetMeta().
+		// hasRiskCheck (entry.hasRiskCheck). Reads params through entry.GetMeta().
 		Json::Value EditorActionEntryToJson(const EditorActionEntry& entry);
 
 		// Full manifest: all registered actions, queryable by name or owner

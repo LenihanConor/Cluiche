@@ -3,6 +3,7 @@
 #include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <cstring>
 
 using namespace Dia::Editor;
 using namespace Dia::Core;
@@ -330,5 +331,137 @@ TEST(EditorActionRegistry, TooManyParams_Rejected)
 	EXPECT_FALSE(reg.RegisterAction(d));
 	EXPECT_EQ(reg.GetManifest().GetCount(), 0u);
 
+	reg.Shutdown();
+}
+
+// ---------------------------------------------------------------------------
+// Risk check (Command Effect Tags task 8)
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	Dia::API::CommandRisk MakeRisk(bool risky, const char* text)
+	{
+		Dia::API::CommandRisk r;
+		r.risky = risky;
+		std::strncpy(r.description, text, sizeof(r.description) - 1);
+		return r;
+	}
+}
+
+TEST(EditorActionRegistry, CheckActionRisk_UnknownAction_NotRisky)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	const Dia::API::CommandRisk r = reg.CheckActionRisk(StringCRC("no.such"), Json::Value());
+	EXPECT_FALSE(r.risky);
+	EXPECT_STREQ(r.description, "");
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CheckActionRisk_NoCheck_NotRisky)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	ASSERT_TRUE(reg.RegisterAction(MakeDescriptor("risk.none")));
+	EXPECT_FALSE(reg.CheckActionRisk(StringCRC("risk.none"), Json::Value()).risky);
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CheckActionRisk_WithCheck_ReturnsHookResultAndSeesParams)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	EditorActionDescriptor d = MakeDescriptor("risk.hook");
+	d.riskCheck = [](const Json::Value& p) {
+		return MakeRisk(p["n"].asInt() > 3, "too many");
+	};
+	ASSERT_TRUE(reg.RegisterAction(d));
+
+	Json::Value hi; hi["n"] = 9;
+	Json::Value lo; lo["n"] = 1;
+	const Dia::API::CommandRisk a = reg.CheckActionRisk(StringCRC("risk.hook"), hi);
+	EXPECT_TRUE(a.risky);
+	EXPECT_STREQ(a.description, "too many");
+	EXPECT_FALSE(reg.CheckActionRisk(StringCRC("risk.hook"), lo).risky);
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CheckActionRisk_ThrowingHook_Risky)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	EditorActionDescriptor d = MakeDescriptor("risk.throws");
+	d.riskCheck = [](const Json::Value&) -> Dia::API::CommandRisk { throw 1; };
+	ASSERT_TRUE(reg.RegisterAction(d));
+	const Dia::API::CommandRisk r = reg.CheckActionRisk(StringCRC("risk.throws"), Json::Value());
+	EXPECT_TRUE(r.risky);
+	EXPECT_STREQ(r.description, "risk check failed");
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, CheckActionRisk_DeregisteredAction_NotRisky)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	EditorActionDescriptor d = MakeDescriptor("risk.gone", "GoneOwner");
+	d.riskCheck = [](const Json::Value&) { return MakeRisk(true, "x"); };
+	ASSERT_TRUE(reg.RegisterAction(d));
+	EXPECT_TRUE(reg.CheckActionRisk(StringCRC("risk.gone"), Json::Value()).risky);
+	reg.DeregisterActionsForOwner(StringCRC("GoneOwner"));
+	EXPECT_FALSE(reg.CheckActionRisk(StringCRC("risk.gone"), Json::Value()).risky);
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ManifestJson_HasRiskCheckOnlyForHookedAction)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	EditorActionDescriptor withHook = MakeDescriptor("risk.with");
+	withHook.riskCheck = [](const Json::Value&) { return MakeRisk(false, ""); };
+	ASSERT_TRUE(reg.RegisterAction(withHook));
+	ASSERT_TRUE(reg.RegisterAction(MakeDescriptor("risk.without")));
+
+	const EditorActionEntry* a = reg.GetManifest().FindByName(StringCRC("risk.with"));
+	const EditorActionEntry* b = reg.GetManifest().FindByName(StringCRC("risk.without"));
+	ASSERT_NE(a, nullptr);
+	ASSERT_NE(b, nullptr);
+	EXPECT_TRUE(EditorActionEntryToJson(*a)["hasRiskCheck"].asBool());
+	EXPECT_FALSE(EditorActionEntryToJson(*b)["hasRiskCheck"].asBool());
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ChecksRiskAction_ExecutesThroughExecuteAction)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	reg.RegisterBuiltinActions();
+	EditorActionDescriptor d = MakeDescriptor("risk.target");
+	d.riskCheck = [](const Json::Value& p) {
+		return MakeRisk(p["force"].asBool(), "forced");
+	};
+	ASSERT_TRUE(reg.RegisterAction(d));
+
+	const EditorActionEntry* e = reg.GetManifest().FindByName(StringCRC("actions.check_risk"));
+	ASSERT_NE(e, nullptr);
+	EXPECT_EQ(e->dispatchThread, DispatchThread::kCallerThread);
+	EXPECT_EQ(e->meta.effect, Dia::API::CommandEffect::kObserve);
+
+	Json::Value args;
+	args["action"] = "risk.target";
+	args["params"]["force"] = true;
+	Json::Value out = reg.ExecuteAction(StringCRC("actions.check_risk"), args);
+	EXPECT_TRUE(out["risky"].asBool());
+	EXPECT_EQ(out["description"].asString(), "forced");
+
+	args["params"]["force"] = false;
+	out = reg.ExecuteAction(StringCRC("actions.check_risk"), args);
+	EXPECT_FALSE(out["risky"].asBool());
+
+	Json::Value unknown;
+	unknown["action"] = "no.such";
+	out = reg.ExecuteAction(StringCRC("actions.check_risk"), unknown);
+	EXPECT_FALSE(out["risky"].asBool());
+	EXPECT_EQ(out["description"].asString(), "");
 	reg.Shutdown();
 }

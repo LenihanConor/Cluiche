@@ -39,6 +39,17 @@ namespace Dia
 			// context). Returns {"success":false,"reason":"unknown_action"} on miss.
 			Json::Value ExecuteAction(Dia::Core::StringCRC name, const Json::Value& params);
 
+			// Per-call risk check for an action. Not risky if the action is unknown or has no
+			// riskCheck; otherwise the hook's result. A throwing hook counts as risky with
+			// description "risk check failed". description is always NUL-terminated.
+			// Looks up like ExecuteAction and runs the hook inline on the caller's thread: the
+			// hook is a read-only function whose owner must make it thread-safe.
+			Dia::API::CommandRisk CheckActionRisk(Dia::Core::StringCRC name, const Json::Value& params);
+
+			// Registers the registry's own built-in actions (actions.check_risk, kCallerThread +
+			// kObserve). Call once after Initialize(); Shutdown() removes them.
+			void RegisterBuiltinActions();
+
 			// Read-only manifest — all registered actions sans handlers.
 			const EditorActionManifest& GetManifest() const;
 
@@ -49,6 +60,7 @@ namespace Dia
 			{
 				Dia::Core::StringCRC name;
 				ActionHandler        handler;
+				Dia::API::CommandRiskCheck riskCheck;
 			};
 
 			// Parallel to mManifest — same index, stores the handler the manifest omits.

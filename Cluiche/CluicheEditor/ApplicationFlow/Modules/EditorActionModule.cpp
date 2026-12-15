@@ -20,6 +20,7 @@ namespace Cluiche
 		Dia::ApplicationFlow::StartResult EditorActionModule::DoStart()
 		{
 			mRegistry.Initialize();
+			mRegistry.RegisterBuiltinActions();
 
 			auto& reg = Dia::Observation::Metric::MetricRegistry::Instance();
 			mQueueDepthGauge = reg.RegisterGauge(Dia::Core::StringCRC("editor.action_queue_depth"));
