@@ -679,3 +679,74 @@ TEST(TerrainPerf, StageFiveDrainageReport)
     GTEST_SKIP() << "Release-only timing report";
 #endif
 }
+
+// ---------------------------------------------------------------------------
+// Amendment 8 task 15: persistable bed elevation + basin table on WorldStructure
+// ---------------------------------------------------------------------------
+namespace {
+
+struct BedRun
+{
+    Gen            g;
+    WorldStructure w;
+    void Go(uint64_t seed, const WorldShapeParams& s, GridDimensions d = kSmall) { g.Go(seed, s, d); g.gen.WriteTerrain(w); }
+};
+
+} // namespace
+
+TEST(BedBasinTable, BedIsRawUnderLakesAndSurfaceElsewhere)
+{
+    for (uint64_t seed : { 3ull, 11ull, 42ull })
+    {
+        BedRun r;
+        r.Go(seed, WorldShapeParams{});
+        ASSERT_EQ(static_cast<int>(r.w.bedElevation.size()), r.w.CellCount());
+        const float* raw = F(r.g.gen, "elevationRaw");
+        for (int i = 0; i < r.w.CellCount(); ++i)
+        {
+            const Cell& c = r.w.Cells()[i];
+            const float bedV = r.w.bedElevation[static_cast<size_t>(i)];
+            if (c.waterSource == WaterSource::Lake) { EXPECT_EQ(bedV, raw[i]); EXPECT_LE(bedV, c.elevation) << "lake cell " << i; }
+            else                                    { EXPECT_EQ(bedV, c.elevation) << "cell " << i; }
+        }
+    }
+}
+
+TEST(BedBasinTable, OneRecordPerStage5BasinWithStage5Data)
+{
+    BedRun r;
+    r.Go(7, WorldShapeParams{});
+    const std::vector<Basin>& src = r.g.gen.GetStage5Debug().basins;
+    ASSERT_EQ(r.w.basins.size(), src.size());
+    EXPECT_FALSE(r.w.basinsFromLakesOnly);
+    for (size_t b = 0; b < src.size(); ++b)
+    {
+        const WorldBasin& wb = r.w.basins[b];
+        EXPECT_EQ(wb.cells, src[b].cells);
+        EXPECT_EQ(wb.spillHeight, src[b].spillHeight);
+        EXPECT_EQ(wb.spillCell, src[b].spillCell);
+        EXPECT_TRUE(std::is_sorted(wb.cells.begin(), wb.cells.end()));
+        for (int c : wb.cells) { EXPECT_TRUE(c >= 0 && c < r.w.CellCount()); }
+        EXPECT_TRUE(wb.spillCell == -1 || (wb.spillCell >= 0 && wb.spillCell < r.w.CellCount()));
+    }
+}
+
+TEST(BedBasinTable, SpillCellIsOutsideItsBasin)
+{
+    BedRun r;
+    r.Go(7, WorldShapeParams{});
+    for (const WorldBasin& wb : r.w.basins)
+    {
+        if (wb.spillCell >= 0) { EXPECT_FALSE(std::binary_search(wb.cells.begin(), wb.cells.end(), wb.spillCell)); }
+    }
+}
+
+TEST(BedBasinTable, SameSeedIdenticalBedAndTable)
+{
+    BedRun a, b;
+    a.Go(21, WorldShapeParams{});
+    b.Go(21, WorldShapeParams{});
+    EXPECT_EQ(a.w.bedElevation, b.w.bedElevation);
+    ASSERT_EQ(a.w.basins.size(), b.w.basins.size());
+    for (size_t i = 0; i < a.w.basins.size(); ++i) { EXPECT_TRUE(a.w.basins[i] == b.w.basins[i]); }
+}

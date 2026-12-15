@@ -787,6 +787,14 @@ void TerrainGenerator::WriteTerrain(WorldStructure& world) const
 
     world.extraStrata = mExtraStrata;
 
+    world.basins.clear();
+    world.basins.reserve(mStage5.basins.size());
+    for (const Basin& b : mStage5.basins)
+    {
+        world.basins.push_back(WorldBasin{ b.cells, b.spillHeight, b.spillCell });
+    }
+    world.basinsFromLakesOnly = false;
+
     const int n = world.CellCount();
     if (n == 0)
     {
@@ -806,6 +814,8 @@ void TerrainGenerator::WriteTerrain(WorldStructure& world) const
     // Biome rows the generator may emit; anything else (and an unclassified layer) is written as the registry's ocean row.
     const Draoi::HexWorld::BiomeRegistry* biomes = mBiomes;
     const uint32_t              oceanRow = (biomes != nullptr && biomes->Count() > 0) ? static_cast<uint32_t>(biomes->Role(Draoi::HexWorld::BiomeRole::Ocean)) : 0u;
+    const float* bed = mLayers.GetFloat(mLayers.FindLayer("elevationRaw"));
+    world.bedElevation.resize(static_cast<size_t>(n));
     Cell* cells = world.Cells();
     for (int i = 0; i < n; ++i)
     {
@@ -822,6 +832,8 @@ void TerrainGenerator::WriteTerrain(WorldStructure& world) const
         c.terrainFlags = static_cast<uint8_t>(flags[i]);
         c.downstream   = (c.waterSource == WaterSource::River && flow[i] < 6u) ? static_cast<uint8_t>(flow[i]) : kNoDirection;
         std::memcpy(&cells[i], &c, sizeof(Cell));
+        // Bed: the raw ground under a lake; everywhere else the surface (Hydrology contract: bed == elevation off-lake).
+        world.bedElevation[static_cast<size_t>(i)] = (c.waterSource == WaterSource::Lake) ? bed[i] : c.elevation;
     }
 }
 

@@ -54,6 +54,8 @@ inline bool SameWorld(const WorldStructure& a, const WorldStructure& b)
 {
     return SameCells(a, b) && a.mainLandmass == b.mainLandmass && a.regions == b.regions && a.sites == b.sites &&
            SameProvenance(a.provenance, b.provenance) && a.extraStrata == b.extraStrata;
+    // bedElevation / basins / basinsFromLakesOnly are not compared yet: the JSON export/import of them lands in a later
+    // amendment-8 task, and until then a round trip does not carry them. Add them here with that task.
 }
 
 inline WorldStructure MakeTinyWorld()

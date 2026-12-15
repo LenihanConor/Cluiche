@@ -82,6 +82,15 @@ struct ExtraStratumLayer
     bool operator==(const ExtraStratumLayer&) const = default;
 };
 
+// One closed depression of the generated terrain (every Stage 5 basin, tiny ones included).
+struct WorldBasin
+{
+    std::vector<int> cells;                 // ascending cell indices
+    float            spillHeight = 0.0f;    // epsilon-free fill level of the basin
+    int              spillCell   = -1;      // pour point cell (outside `cells`), -1 if none
+    bool operator==(const WorldBasin&) const = default;
+};
+
 // Cell storage is heap-backed (grid sizes 1x1..128x128 exceed any fixed-capacity
 // DiaCore container); the public API exposes only pointers and counts.
 struct WorldStructure
@@ -93,6 +102,13 @@ struct WorldStructure
     SiteSet         sites;     // empty until RegionsAndSites::Place runs
     // Extra stratum sets, in table order; empty (zero cost) when the table declares only "depth".
     std::vector<ExtraStratumLayer> extraStrata;
+    // Bed elevation per cell (parallel to the cells; the surface `Cell::elevation` equals it off-lake, lake = surface >= bed).
+    // Empty when the world carries no bed data.
+    std::vector<float>      bedElevation;
+    // Closed depressions, ordered by smallest cell index. basinsFromLakesOnly is true when the table was rebuilt from lakes
+    // alone (no generator data); generated worlds carry every Stage 5 basin and leave it false.
+    std::vector<WorldBasin> basins;
+    bool                    basinsFromLakesOnly = false;
 
     // The extra layer of the set with this id, nullptr when absent.
     const ExtraStratumLayer* FindExtraStrata(const char* setId) const
@@ -112,6 +128,9 @@ struct WorldStructure
         regions = RegionTable{};
         sites.Clear();
         extraStrata.clear();
+        bedElevation.clear();
+        basins.clear();
+        basinsFromLakesOnly = false;
         const int n = (dims.width > 0 && dims.height > 0) ? dims.width * dims.height : 0;
         mCells.assign(static_cast<size_t>(n), Cell{});
     }
