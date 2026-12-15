@@ -1,0 +1,11 @@
+{
+    "name": "alpha",
+    "manifest": "stages/alpha.diaapp",
+    "tags": ["fixture"],
+    "description": "Fixture stage",
+    "config": {
+        "path_aliases": {
+            "stage_root": "."
+        }
+    }
+}

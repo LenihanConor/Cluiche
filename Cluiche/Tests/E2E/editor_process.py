@@ -24,7 +24,7 @@ def free_port() -> int:
 
 class EditorProcess:
     def __init__(self, config="Debug", gateway_port=None, devtools_port=None, extra_env=None, automation=True,
-                 workdir=None, output_path=None):
+                 workdir=None, output_path=None, project=None, cluicheproj=None):
         self.config = config
         self.gateway_port = gateway_port or free_port()
         self.devtools_port = devtools_port or free_port()
@@ -41,6 +41,8 @@ class EditorProcess:
         self.ready_file = self.workdir / "ready.txt"
         self.extra_env = extra_env or {}
         self.automation = automation
+        self.project = project            # .diagame to open at start-up (dia launch --project)
+        self.cluicheproj = cluicheproj    # .cluicheproj editor project file (dia launch --cluicheproj)
         self.proc = None
 
     def start(self):
@@ -53,6 +55,10 @@ class EditorProcess:
         if self.automation:
             cmd += ["--automation", f"--gateway-port={self.gateway_port}", f"--devtools-port={self.devtools_port}",
                     f"--cef-cache={self.cache_dir}", f"--ready-file={self.ready_file}"]
+        if self.project is not None:
+            cmd += ["--project", str(self.project)]
+        if self.cluicheproj is not None:
+            cmd += ["--cluicheproj", str(self.cluicheproj)]
         if self.output_path is not None:
             self._output_file = open(self.output_path, "wb")
             sink = self._output_file

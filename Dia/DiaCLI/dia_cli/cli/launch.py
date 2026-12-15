@@ -53,6 +53,21 @@ def automation_args(target: str, automation: bool, gateway_port: int | None = No
     return args
 
 
+def project_args(target: str, project: str | None, cluicheproj: str | None) -> list[str]:
+    """Exe args that make CluicheEditor open a project: --project=<.diagame> and the bare <.cluicheproj>. Pure."""
+    if project is None and cluicheproj is None:
+        return []
+    if target not in PORT_OPTION_TARGETS:
+        flag = "--project" if project is not None else "--cluicheproj"
+        raise click.UsageError(f"option {flag} not supported for this target ('{target}')")
+    args: list[str] = []
+    if project is not None:
+        args.append(f"--project={project}")
+    if cluicheproj is not None:
+        args.append(cluicheproj)
+    return args
+
+
 def perf_args(perf: str | None) -> list[str]:
     """Translate the --perf option value into game args: None -> [], "" -> ["--perf"], "30" -> ["--perf=30"]."""
     if perf is None:
@@ -129,6 +144,10 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
 @click.option("--ready-file", "ready_file", type=str, default=None, metavar="PATH",
               help="cluicheeditor with --automation: also write the DIA_READY / DIA_FAILED line to this file "
                    "(the editor is a GUI exe, so its stdout does not reach this terminal).")
+@click.option("--project", "project", type=str, default=None, metavar="PATH",
+              help="cluicheeditor: open this .diagame project at start-up (absolute path).")
+@click.option("--cluicheproj", "cluicheproj", type=str, default=None, metavar="PATH",
+              help="cluicheeditor: use this .cluicheproj as the editor project file (absolute path).")
 @click.option("--source", "source", default=None, metavar="PATH",
               help="Absolute path passed as --dev-alias source=PATH (default: Cluiche/Assets/<app>).")
 @click.option("--perf", "perf", is_flag=False, flag_value="", default=None, metavar="[SECONDS]",
@@ -139,7 +158,7 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
 @with_session_lock("dia launch")
-def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, gateway_port, devtools_port, cef_cache, ready_file, source, perf, stage, preset):
+def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, gateway_port, devtools_port, cef_cache, ready_file, project, cluicheproj, source, perf, stage, preset):
     """Launch an already-built target executable.
 
     TARGET is any launchable target in pipeline.toml (one with `exe` or `app_name`).
@@ -164,6 +183,8 @@ def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, a
         devtools_port=devtools_port,
         cef_cache=cef_cache,
         ready_file=ready_file,
+        project=project,
+        cluicheproj=cluicheproj,
     )
     ctx.exit(exit_code)
 
@@ -203,7 +224,8 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                   layers: "set[str] | None" = None,
                   suite_names: "list[str] | None" = None,
                   gateway_port: int | None = None, devtools_port: int | None = None,
-                  cef_cache: str | None = None, ready_file: str | None = None) -> int:
+                  cef_cache: str | None = None, ready_file: str | None = None,
+                  project: str | None = None, cluicheproj: str | None = None) -> int:
     config = _CONFIG_ALIASES.get(config, config)
     repo_root = find_repo_root(__file__)
 
@@ -223,6 +245,7 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
 
     try:
         automation_cmd_args = automation_args(target, automation, gateway_port, devtools_port, cef_cache, ready_file)
+        automation_cmd_args += project_args(target, project, cluicheproj)
     except click.ClickException as e:
         click.echo(f"ERROR: {e.format_message()}", err=True)
         return 2

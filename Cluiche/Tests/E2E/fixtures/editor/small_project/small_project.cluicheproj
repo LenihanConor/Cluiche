@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "name": "small_project",
+    "game_roots": [
+        "."
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "config": {
+        "asset_catalogue": "assets.catalogue.json",
+        "build": "dev-0.1",
+        "name": "large_project",
+        "path_aliases": {
+            "root": "."
+        }
+    },
+    "imports": [
+        {
+            "path": "main.diaapp",
+            "type": "manifest"
+        }
+    ],
+    "name": "large_project",
+    "version": "0.1"
+}

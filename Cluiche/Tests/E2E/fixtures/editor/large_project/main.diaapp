@@ -1,0 +1,10 @@
+{
+    "stages": [
+        {
+            "auto_advance": false,
+            "name": "Boot",
+            "transitions": []
+        }
+    ],
+    "version": 3
+}

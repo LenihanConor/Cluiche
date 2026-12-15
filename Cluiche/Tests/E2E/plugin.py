@@ -10,6 +10,7 @@ import pytest
 
 from client import DiaClient
 import editor_evidence
+import editor_fixtures
 from editor_evidence import pytest_addoption  # noqa: F401  (--evidence-dir, --retries)
 from editor_native import KeepAlive
 from editor_process import EditorProcess, REPO_ROOT
@@ -164,10 +165,14 @@ def _editor_run_dir(config):
     return d
 
 
-def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S):
+def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None):
     """Start an editor under --automation and wait for DIA_READY; otherwise kill it and raise EditorInconclusive."""
     run_dir = _editor_run_dir(config)
-    ed = EditorProcess(workdir=run_dir, output_path=run_dir / "editor_output.log")
+    kw = {}
+    if fixture:
+        cluicheproj, diagame = editor_fixtures.project_files(editor_fixtures.prepare_fixture(fixture, run_dir))
+        kw.update(project=diagame, cluicheproj=cluicheproj)
+    ed = EditorProcess(workdir=run_dir, output_path=run_dir / "editor_output.log", **kw)
     try:
         ed.start()
         line = ed.wait_line(ready_timeout)
@@ -194,9 +199,30 @@ def _editor_apps(config):
     return config._dia_editor_apps
 
 
+def _module_fixture(module):
+    """fixture= of the journey marker on the module's tests (pytestmark or test functions); None when none is named."""
+    names = set()
+    for m in ([m for m in _as_list(getattr(module, "pytestmark", [])) if m.name == "journey"]):
+        names.add(m.kwargs.get("fixture"))
+    for obj in vars(module).values():
+        if callable(obj) and getattr(obj, "__name__", "").startswith("test"):
+            for m in getattr(obj, "pytestmark", []):
+                if m.name == "journey":
+                    names.add(m.kwargs.get("fixture"))
+    names.discard(None)
+    if len(names) > 1:
+        raise pytest.UsageError(f"{module.__name__}: journeys in one module name different fixtures {sorted(names)}")
+    return names.pop() if names else None
+
+
+def _as_list(x):
+    return x if isinstance(x, (list, tuple)) else [x]
+
+
 @pytest.fixture(scope="module")
 def editor_app(request):
-    ed = _launch_editor(request.config)
+    fixture = _module_fixture(request.module)
+    ed = _launch_editor(request.config, fixture=fixture)
     _editor_apps(request.config)[request.module] = ed
     try:
         yield ed

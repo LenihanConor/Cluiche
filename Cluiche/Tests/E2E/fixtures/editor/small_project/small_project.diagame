@@ -1,0 +1,26 @@
+{
+    "config": {
+        "name": "small_project",
+        "build": "dev-0.1",
+        "asset_catalogue": "assets.catalogue.json",
+        "path_aliases": {
+            "root": "."
+        }
+    },
+    "imports": [
+        {
+            "path": "main.diaapp",
+            "type": "manifest"
+        },
+        {
+            "path": "stages/alpha.diastage",
+            "type": "stage"
+        },
+        {
+            "path": "stages/beta.diastage",
+            "type": "stage"
+        }
+    ],
+    "name": "small_project",
+    "version": "0.1"
+}
