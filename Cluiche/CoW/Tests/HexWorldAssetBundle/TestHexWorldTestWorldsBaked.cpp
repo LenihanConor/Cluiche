@@ -11,6 +11,8 @@
 #include <DraoiHexWorldWeather/WindDirection.h>
 #include <TestPaths.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+
 #include <json/json.h>
 #include <gtest/gtest.h>
 
@@ -94,6 +96,78 @@ void CheckImport(const Bake::Recipe&, const char* id)
     EXPECT_EQ(world.dimensions.height, 42) << "world '" << id << "'";
 }
 
+// Task 18 (AC 37): the shipped files are cow.world version 2, so import rebuilds a lakes-only basin table.
+void CheckLakeOnlyBasins(const Bake::Recipe&, const char* id)
+{
+    using namespace Draoi::HexWorld;
+    const std::string text = Slurp(Dia::Testing::RepoPath(BakedPath(id).c_str()));
+    WorldStructure world;
+    const auto r = ImportWorldText(text, CoW::WorldGeneration::Testing::TestImportContext(), world);
+    ASSERT_TRUE(r.ok) << "world '" << id << "'";
+    size_t basinWarnings = 0;
+    for (const std::string& w : r.warnings) { if (w.find("predates basin data") != std::string::npos) { ++basinWarnings; } }
+    EXPECT_EQ(basinWarnings, 1u) << "world '" << id << "'";
+    EXPECT_TRUE(world.basinsFromLakesOnly) << "world '" << id << "'";
+
+    const int w = world.dimensions.width, h = world.dimensions.height;
+    const size_t n = static_cast<size_t>(w * h);
+    ASSERT_EQ(world.bedElevation.size(), n);
+    const Cell* cells = world.Cells();
+    for (size_t i = 0; i < n; ++i) { ASSERT_EQ(world.bedElevation[i], cells[i].elevation) << "world '" << id << "' cell " << i; }
+
+    // Independent flood fill of the Lake cells.
+    const Dia::Geometry2D::HexTopology topo(w, h);
+    std::vector<int> label(n, -1);
+    int components = 0;
+    std::vector<int> expectedCells;
+    for (size_t s = 0; s < n; ++s)
+    {
+        if (cells[s].waterSource != WaterSource::Lake) { continue; }
+        expectedCells.push_back(static_cast<int>(s));
+        if (label[s] >= 0) { continue; }
+        std::vector<size_t> stack{ s };
+        label[s] = components;
+        while (!stack.empty())
+        {
+            const size_t c = stack.back();
+            stack.pop_back();
+            for (uint32_t d = 0; d < 6; ++d)
+            {
+                const uint32_t nb = topo.NeighbourAt(static_cast<uint32_t>(c), d);
+                if (nb != Dia::Geometry2D::kNoCell && cells[nb].waterSource == WaterSource::Lake && label[nb] < 0) { label[nb] = components; stack.push_back(nb); }
+            }
+        }
+        ++components;
+    }
+    ASSERT_EQ(world.basins.size(), static_cast<size_t>(components)) << "world '" << id << "'";
+    std::vector<int> unionCells;
+    int previousLowest = -1;
+    for (const WorldBasin& b : world.basins)
+    {
+        ASSERT_FALSE(b.cells.empty());
+        EXPECT_GT(b.cells.front(), previousLowest);
+        previousLowest = b.cells.front();
+        EXPECT_TRUE(std::is_sorted(b.cells.begin(), b.cells.end()));
+        for (int c : b.cells) { unionCells.push_back(c); EXPECT_EQ(cells[c].elevation, b.spillHeight) << "world '" << id << "'"; }
+        EXPECT_FALSE(std::binary_search(b.cells.begin(), b.cells.end(), b.spillCell)) << "world '" << id << "'";
+    }
+    std::sort(unionCells.begin(), unionCells.end());
+    EXPECT_EQ(unionCells, expectedCells) << "world '" << id << "'";
+
+    // v2 -> export -> import keeps the flag and the table, and re-export is byte-identical.
+    std::string v3;
+    JsonIssue issue;
+    ASSERT_TRUE(ExportWorldText(world, CoW::WorldGeneration::Testing::TestImportContext(), v3, issue)) << issue.message;
+    WorldStructure again;
+    const auto r2 = ImportWorldText(v3, CoW::WorldGeneration::Testing::TestImportContext(), again);
+    ASSERT_TRUE(r2.ok) << r2.error.field << ": " << r2.error.message;
+    EXPECT_TRUE(again.basinsFromLakesOnly);
+    EXPECT_EQ(again.basins, world.basins);
+    std::string v3b;
+    ASSERT_TRUE(ExportWorldText(again, CoW::WorldGeneration::Testing::TestImportContext(), v3b, issue));
+    EXPECT_EQ(v3, v3b);
+}
+
 void CheckPrechecks(const Bake::Recipe& recipe, const char* id)
 {
     Draoi::HexWorld::WorldStructure world;
@@ -124,6 +198,7 @@ void CheckProvenance(const Bake::Recipe& recipe, const char* id)
 
 TEST(HexWorldTestWorldsBaked, EveryShippedWorldHashesToItsCatalogueTerrainHash) { ForEachShipped(&CheckHash); }
 TEST(HexWorldTestWorldsBaked, EveryShippedWorldImportsAsA66By42World) { ForEachShipped(&CheckImport); }
+TEST(HexWorldTestWorldsBaked, EveryShippedWorldImportsWithLakeOnlyBasins) { ForEachShipped(&CheckLakeOnlyBasins); }
 TEST(HexWorldTestWorldsBaked, EveryShippedWorldPassesItsDeclaredPrechecks) { ForEachShipped(&CheckPrechecks); }
 TEST(HexWorldTestWorldsBaked, EveryShippedWorldCarriesItsRecipePresetAndSeed) { ForEachShipped(&CheckProvenance); }
 

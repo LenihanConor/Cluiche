@@ -7,6 +7,8 @@
 #include <DraoiHexWorldTerrain/RegionRepair.h>
 #include <DraoiHexWorldTerrain/WorldShapePreset.h>
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
+
 #include <DiaCore/Json/external/json/json.h>
 
 #include <algorithm>
@@ -622,11 +624,15 @@ static WorldImportResult ImportWorldTextImpl(const std::string& text, const Worl
         if (!sameNeighbours) { im.Warn(path + ".neighbours: file list differs from the cells; recomputed list used"); }
     }
 
-    // Bed elevation and basin table (version 3). Older files: bed = surface, no basins (the lakes-only table comes later).
+    // Bed elevation and basin table (version 3). Version 2 files carry neither: bed = surface, and the table is rebuilt
+    // from the lakes alone (flag true) with one warning, so a v2 world still feeds hydrology.
     if (!hasBedAndBasins)
     {
         world.bedElevation.resize(expectedCells);
         for (size_t i = 0; i < expectedCells; ++i) { world.bedElevation[i] = cells[i].elevation; }
+        BuildLakeOnlyBasins(world);
+        im.Warn(std::string("world file ") + (context.sourceName.empty() ? "(unnamed)" : "\"" + context.sourceName + "\"") +
+                " predates basin data (cow.world version 2); basins are lakes-only");
     }
     else
     {
@@ -756,6 +762,79 @@ static WorldImportResult ImportWorldTextImpl(const std::string& text, const Worl
 
     out = std::move(world);
     return finish(true);
+}
+
+void BuildLakeOnlyBasins(WorldStructure& world)
+{
+    world.basins.clear();
+    world.basinsFromLakesOnly = true;
+    const int w = world.dimensions.width, h = world.dimensions.height;
+    if (w <= 0 || h <= 0) { return; }
+    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
+    const Cell* cells = world.Cells();
+    const Dia::Geometry2D::HexTopology topo(w, h);
+    const auto neighbour = [&](size_t c, uint32_t d) -> int
+    {
+        const uint32_t nb = topo.NeighbourAt(static_cast<uint32_t>(c), d);
+        return nb == Dia::Geometry2D::kNoCell ? -1 : static_cast<int>(nb);
+    };
+    const auto isLake = [&](size_t c) { return cells[c].waterSource == WaterSource::Lake; };
+
+    std::vector<uint8_t> seen(n, 0);
+    for (size_t start = 0; start < n; ++start)   // ascending start = components ordered by lowest cell index
+    {
+        if (!isLake(start) || seen[start] != 0) { continue; }
+        WorldBasin basin;
+        std::vector<size_t> stack{ start };
+        seen[start] = 1;
+        while (!stack.empty())
+        {
+            const size_t c = stack.back();
+            stack.pop_back();
+            basin.cells.push_back(static_cast<int>(c));
+            for (uint32_t d = 0; d < 6; ++d)
+            {
+                const int nb = neighbour(c, d);
+                if (nb >= 0 && isLake(static_cast<size_t>(nb)) && seen[static_cast<size_t>(nb)] == 0)
+                {
+                    seen[static_cast<size_t>(nb)] = 1;
+                    stack.push_back(static_cast<size_t>(nb));
+                }
+            }
+        }
+        std::sort(basin.cells.begin(), basin.cells.end());
+        basin.spillHeight = cells[basin.cells[0]].elevation;
+        for (int c : basin.cells) { basin.spillHeight = std::max(basin.spillHeight, cells[c].elevation); }
+
+        // Outflow rule (the generator's Lake.spillCell is the pour point just outside the lake, where the flow path to
+        // the sea begins; the file keeps flow directions on river cells only). Candidates: non-lake neighbours of the
+        // lake that are Ocean cells, or River cells whose own downstream does not point back into the lake. The lowest
+        // elevation wins, ties go to the lowest cell index. No candidate: -1. Never a cell inside the lake.
+        int best = -1;
+        for (int c : basin.cells)
+        {
+            for (uint32_t d = 0; d < 6; ++d)
+            {
+                const int nb = neighbour(static_cast<size_t>(c), d);
+                if (nb < 0 || isLake(static_cast<size_t>(nb))) { continue; }
+                const Cell& nc = cells[nb];
+                bool candidate = nc.waterSource == WaterSource::Ocean;
+                if (nc.waterSource == WaterSource::River)
+                {
+                    candidate = true;
+                    if (nc.downstream < 6)
+                    {
+                        const int down = neighbour(static_cast<size_t>(nb), nc.downstream);
+                        candidate = !(down >= 0 && isLake(static_cast<size_t>(down)));
+                    }
+                }
+                if (!candidate) { continue; }
+                if (best < 0 || nc.elevation < cells[best].elevation || (nc.elevation == cells[best].elevation && nb < best)) { best = nb; }
+            }
+        }
+        basin.spillCell = best;
+        world.basins.push_back(std::move(basin));
+    }
 }
 
 WorldImportResult ImportWorldText(const std::string& text, const WorldJsonContext& context, WorldStructure& out)

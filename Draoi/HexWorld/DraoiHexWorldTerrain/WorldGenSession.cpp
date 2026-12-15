@@ -1436,6 +1436,7 @@ Json::Value WorldGenSession::ImportWorld(const Json::Value& args)
     context.registry = &Registry();
     context.biomes = mBiomes;
     context.rulesVersion = mRules.rulesVersion;
+    context.sourceName = name;
     WorldStructure imported;
     const WorldImportResult result = ImportWorldText(text, context, imported);
     if (!result.ok)
@@ -2588,6 +2589,7 @@ Json::Value WorldGenSession::ValidateFile(const std::string& absolutePath, const
     context.registry = &Registry();
     context.biomes = mBiomes;
     context.rulesVersion = mRules.rulesVersion;
+    context.sourceName = source.filename().string();
     WorldStructure loaded;
     const WorldImportResult result = ImportWorldText(text, context, loaded);
     if (!result.ok)

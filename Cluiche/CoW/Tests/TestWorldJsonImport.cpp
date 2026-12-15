@@ -13,6 +13,7 @@
 #include <DiaObservation/Log/ISink.h>
 #include <DiaObservation/Log/Logger.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -1050,19 +1051,97 @@ TEST(WorldJsonImportBedBasin, MissingOrBadBedAndBasinDataInVersion3IsAnError)
     ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"]["basin_table"].removeMember("basins"); }), "world.basin_table.basins");
 }
 
-TEST(WorldJsonImportBedBasin, Version2FilesStillImportWithBedEqualToSurface)
+namespace
 {
-    const std::string text = Edited(MakeTinyWorld(), [](Json::Value& r)
+std::string TinyAsVersion2(const std::function<void(Json::Value&)>& extra = {})
+{
+    return Edited(MakeTinyWorld(), [&](Json::Value& r)
     {
         r["version"] = 2;
         r["world"].removeMember("bed_elevation");
         r["world"].removeMember("basin_table");
+        if (extra) { extra(r); }
+    });
+}
+
+size_t CountWarnings(const WorldImportResult& r, const std::string& needle)
+{
+    size_t n = 0;
+    for (const std::string& w : r.warnings) { if (w.find(needle) != std::string::npos) { ++n; } }
+    return n;
+}
+}
+
+TEST(WorldJsonImportBedBasin, AC37_Version2ImportRebuildsLakeOnlyBasinsWithOneWarning)
+{
+    WorldStructure imported;
+    WorldJsonContext ctx;
+    ctx.sourceName = "old_world";
+    const WorldImportResult res = Import(TinyAsVersion2(), imported, ctx);
+    ASSERT_TRUE(res.ok) << res.error.field << ": " << res.error.message;
+    EXPECT_EQ(CountWarnings(res, "predates basin data"), 1u);
+    EXPECT_EQ(CountWarnings(res, "old_world"), 1u);   // the warning names the file
+    ASSERT_EQ(imported.bedElevation.size(), 12u);
+    for (int i = 0; i < 12; ++i) { EXPECT_EQ(imported.bedElevation[static_cast<size_t>(i)], imported.Cells()[i].elevation); }
+    EXPECT_TRUE(imported.basinsFromLakesOnly);
+    ASSERT_EQ(imported.basins.size(), 1u);   // the tiny world has one lake cell (4)
+    EXPECT_EQ(imported.basins[0].cells, std::vector<int>{ 4 });
+    EXPECT_EQ(imported.basins[0].spillHeight, imported.Cells()[4].elevation);
+    EXPECT_EQ(imported.basins[0].spillCell, 0);   // lowest outflow candidate next to the lake: ocean cell 0 (elevation 0) beats river cell 5 (0.41)
+}
+
+TEST(WorldJsonImportBedBasin, AC37_Version2WorldWithoutLakesGivesAnEmptyLakeOnlyTable)
+{
+    const std::string text = TinyAsVersion2([](Json::Value& r)
+    {
+        Json::Value& c = r["world"]["cells"][4];
+        c["water_source"] = "None";
+        c["terrain"] = "Lowland";
     });
     WorldStructure imported;
     const WorldImportResult res = Import(text, imported);
     ASSERT_TRUE(res.ok) << res.error.field << ": " << res.error.message;
-    ASSERT_EQ(imported.bedElevation.size(), 12u);
-    for (int i = 0; i < 12; ++i) { EXPECT_EQ(imported.bedElevation[static_cast<size_t>(i)], imported.Cells()[i].elevation); }
+    EXPECT_EQ(CountWarnings(res, "predates basin data"), 1u);
     EXPECT_TRUE(imported.basins.empty());
+    EXPECT_TRUE(imported.basinsFromLakesOnly);
+}
+
+TEST(WorldJsonImportBedBasin, AC37_Version2RoundTripKeepsFlagAndTableAndIsByteStable)
+{
+    WorldStructure first;
+    ASSERT_TRUE(Import(TinyAsVersion2(), first).ok);
+    const std::string v3 = Export(first);
+    const Json::Value root = Parse(v3);
+    EXPECT_EQ(root["version"].asUInt(), 3u);
+    EXPECT_TRUE(root["world"]["basin_table"]["from_lakes_only"].asBool());
+    WorldStructure second;
+    const WorldImportResult res = Import(v3, second);
+    ASSERT_TRUE(res.ok) << res.error.field << ": " << res.error.message;
+    EXPECT_EQ(CountWarnings(res, "predates basin data"), 0u);   // v3: the flag is read as written, no rebuild
+    EXPECT_TRUE(second.basinsFromLakesOnly);
+    EXPECT_EQ(second.basins, first.basins);
+    EXPECT_EQ(second.bedElevation, first.bedElevation);
+    EXPECT_EQ(Export(second), v3);
+}
+
+TEST(WorldJsonImportBedBasin, AC37_Version3FlagIsReadAsWrittenNeverOverwritten)
+{
+    WorldStructure imported;
+    ASSERT_TRUE(Import(Export(MakeTinyWorld()), imported).ok);   // from_lakes_only false
     EXPECT_FALSE(imported.basinsFromLakesOnly);
+    EXPECT_EQ(imported.basins, MakeTinyWorld().basins);
+}
+
+TEST(WorldJsonImportBedBasin, BuildLakeOnlyBasinsSpillCellIsNeverInsideTheLake)
+{
+    WorldStructure w = MakeTinyWorld();
+    w.basins.clear();
+    w.basinsFromLakesOnly = false;
+    BuildLakeOnlyBasins(w);
+    EXPECT_TRUE(w.basinsFromLakesOnly);
+    ASSERT_EQ(w.basins.size(), 1u);
+    for (const WorldBasin& b : w.basins)
+    {
+        EXPECT_FALSE(std::binary_search(b.cells.begin(), b.cells.end(), b.spillCell));
+    }
 }

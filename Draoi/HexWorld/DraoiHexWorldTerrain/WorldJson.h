@@ -53,6 +53,8 @@ struct WorldJsonContext
     std::string presetId;
     // Import: this build's terrain rules version (TerrainRules::rulesVersion); a file recorded with another one gets a warning. 0 = do not compare.
     uint32_t rulesVersion = 0;
+    // Import: file name (or world name) used in warnings; empty when unknown.
+    std::string sourceName;
 };
 
 // Biome ids are written with BiomeRegistry::IdText and read with ResolveOrFallback (an unknown id imports as the
@@ -86,6 +88,12 @@ constexpr size_t kMaxImportWarnings = 64;
 // Site kinds are kept whether or not they are registered; the original kind text is remembered in out.sites so a
 // re-export writes it back unchanged.
 WorldImportResult ImportWorldText(const std::string& text, const WorldJsonContext& context, WorldStructure& out);
+
+// Rebuilds world.basins as the world's lakes only: one basin per connected component of cells whose waterSource is Lake
+// (ordered by lowest cell index, cells ascending), spillHeight = the lake surface (the highest cell elevation),
+// spillCell = the outflow cell (see WorldJsonImport.cpp for the rule; -1 when none can be found, never inside the lake).
+// Sets basinsFromLakesOnly = true. Does not touch bedElevation.
+void BuildLakeOnlyBasins(WorldStructure& world);
 
 } // namespace HexWorld
 } // namespace Draoi
