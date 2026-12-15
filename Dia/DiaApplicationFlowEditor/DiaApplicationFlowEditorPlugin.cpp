@@ -25,6 +25,14 @@
 
 namespace Dia { namespace Editor {
 
+    // Returns a pointer into the request's own storage. Json::Value::get() returns a
+    // temporary by value, so `data.get(k, "").asCString()` dangles at end of statement.
+    static const char* RequestString(const Json::Value& data, const char* key, const char* fallback)
+    {
+        const Json::Value& v = data[key];   // const operator[]: null value when absent, no insert
+        return v.isString() ? v.asCString() : fallback;
+    }
+
     static const char* OverflowPolicyToString(Dia::ApplicationFlow::OverflowPolicy policy)
     {
         using OP = Dia::ApplicationFlow::OverflowPolicy;
@@ -464,73 +472,73 @@ namespace Dia { namespace Editor {
         // ----- Processing Unit commands -----
         if (cmdType == "AddPU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const float freq  = data.get("frequencyHz", 30.0f).asFloat();
             const bool thread = data.get("dedicatedThread", false).asBool();
             cmd = new AddPUCommand(Dia::Core::StringCRC(idStr), freq, thread);
         }
         else if (cmdType == "RemovePU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             cmd = new RemovePUCommand(Dia::Core::StringCRC(idStr));
         }
         else if (cmdType == "SetPUFrequency")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const float freq  = data.get("frequencyHz", 30.0f).asFloat();
             cmd = new SetPUFrequencyCommand(Dia::Core::StringCRC(idStr), freq);
         }
         else if (cmdType == "SetPUThread")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const bool thread = data.get("dedicatedThread", false).asBool();
             cmd = new SetPUThreadCommand(Dia::Core::StringCRC(idStr), thread);
         }
         else if (cmdType == "ReorderPU")
         {
-            const char* idStr = data.get("instanceId", "").asCString();
+            const char* idStr = RequestString(data, "instanceId", "");
             const int newIdx  = data.get("newIndex", 0).asInt();
             cmd = new ReorderPUCommand(Dia::Core::StringCRC(idStr), newIdx);
         }
         // ----- Module commands -----
         else if (cmdType == "AddModule")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* instStr = data.get("instanceId", "").asCString();
-            const char* typeStr = data.get("typeId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* instStr = RequestString(data, "instanceId", "");
+            const char* typeStr = RequestString(data, "typeId", "");
             cmd = new AddModuleCommand(Dia::Core::StringCRC(puId),
                                        Dia::Core::StringCRC(instStr),
                                        Dia::Core::StringCRC(typeStr));
         }
         else if (cmdType == "RemoveModule")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* instStr = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* instStr = RequestString(data, "instanceId", "");
             cmd = new RemoveModuleCommand(Dia::Core::StringCRC(puId),
                                           Dia::Core::StringCRC(instStr));
         }
         else if (cmdType == "AddModuleDep")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
-            const char* depStr  = data.get("dependency", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
+            const char* depStr  = RequestString(data, "dependency", "");
             cmd = new AddModuleDepCommand(Dia::Core::StringCRC(puId),
                                           Dia::Core::StringCRC(modStr),
                                           Dia::Core::StringCRC(depStr));
         }
         else if (cmdType == "RemoveModuleDep")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
-            const char* depStr  = data.get("dependency", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
+            const char* depStr  = RequestString(data, "dependency", "");
             cmd = new RemoveModuleDepCommand(Dia::Core::StringCRC(puId),
                                              Dia::Core::StringCRC(modStr),
                                              Dia::Core::StringCRC(depStr));
         }
         else if (cmdType == "SetModuleStages")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const Json::Value& stagesArr = data["stages"];
             const unsigned int count = stagesArr.isArray() ? stagesArr.size() : 0u;
             Dia::Core::StringCRC stageIds[64];
@@ -546,26 +554,26 @@ namespace Dia { namespace Editor {
         }
         else if (cmdType == "SetModuleStartTimeout")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const float v       = data.get("startTimeoutMs", 0.0f).asFloat();
             cmd = new SetModuleStartTimeoutCommand(Dia::Core::StringCRC(puId),
                                                    Dia::Core::StringCRC(modStr), v);
         }
         else if (cmdType == "SetModuleStopTimeout")
         {
-            const char* puId    = data.get("puId", "").asCString();
-            const char* modStr  = data.get("instanceId", "").asCString();
+            const char* puId    = RequestString(data, "puId", "");
+            const char* modStr  = RequestString(data, "instanceId", "");
             const float v       = data.get("stopTimeoutMs", 0.0f).asFloat();
             cmd = new SetModuleStopTimeoutCommand(Dia::Core::StringCRC(puId),
                                                   Dia::Core::StringCRC(modStr), v);
         }
         else if (cmdType == "AddModuleChannel")
         {
-            const char* puId   = data.get("puId", "").asCString();
-            const char* modStr = data.get("instanceId", "").asCString();
-            const char* sStr   = data.get("streamId", "").asCString();
-            const char* role   = data.get("role", "reads").asCString();
+            const char* puId   = RequestString(data, "puId", "");
+            const char* modStr = RequestString(data, "instanceId", "");
+            const char* sStr   = RequestString(data, "streamId", "");
+            const char* role   = RequestString(data, "role", "reads");
             cmd = new AddModuleChannelCommand(Dia::Core::StringCRC(puId),
                                               Dia::Core::StringCRC(modStr),
                                               Dia::Core::StringCRC(sStr),
@@ -573,10 +581,10 @@ namespace Dia { namespace Editor {
         }
         else if (cmdType == "RemoveModuleChannel")
         {
-            const char* puId   = data.get("puId", "").asCString();
-            const char* modStr = data.get("instanceId", "").asCString();
-            const char* sStr   = data.get("streamId", "").asCString();
-            const char* role   = data.get("role", "reads").asCString();
+            const char* puId   = RequestString(data, "puId", "");
+            const char* modStr = RequestString(data, "instanceId", "");
+            const char* sStr   = RequestString(data, "streamId", "");
+            const char* role   = RequestString(data, "role", "reads");
             cmd = new RemoveModuleChannelCommand(Dia::Core::StringCRC(puId),
                                                  Dia::Core::StringCRC(modStr),
                                                  Dia::Core::StringCRC(sStr),
@@ -585,118 +593,118 @@ namespace Dia { namespace Editor {
         // ----- Stage commands -----
         else if (cmdType == "AddStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
-            const char* mp      = data.get("manifestPath", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
+            const char* mp      = RequestString(data, "manifestPath", "");
             cmd = new AddStageCommand(Dia::Core::StringCRC(nameStr), mp);
         }
         else if (cmdType == "RemoveStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             cmd = new RemoveStageCommand(Dia::Core::StringCRC(nameStr));
         }
         else if (cmdType == "RenameStage")
         {
-            const char* oldStr  = data.get("oldName", "").asCString();
-            const char* newStr  = data.get("newName", "").asCString();
+            const char* oldStr  = RequestString(data, "oldName", "");
+            const char* newStr  = RequestString(data, "newName", "");
             cmd = new RenameStageCommand(Dia::Core::StringCRC(oldStr),
                                          Dia::Core::StringCRC(newStr));
         }
         else if (cmdType == "SetStageTrigger")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             const bool isAuto   = data.get("isAuto", false).asBool();
             cmd = new SetStageTriggerCommand(Dia::Core::StringCRC(nameStr), isAuto);
         }
         else if (cmdType == "AddStageTransition")
         {
-            const char* stageStr  = data.get("name", "").asCString();
-            const char* targetStr = data.get("target", "").asCString();
+            const char* stageStr  = RequestString(data, "name", "");
+            const char* targetStr = RequestString(data, "target", "");
             cmd = new AddStageTransitionCommand(Dia::Core::StringCRC(stageStr),
                                                 Dia::Core::StringCRC(targetStr));
         }
         else if (cmdType == "RemoveStageTransition")
         {
-            const char* stageStr  = data.get("name", "").asCString();
-            const char* targetStr = data.get("target", "").asCString();
+            const char* stageStr  = RequestString(data, "name", "");
+            const char* targetStr = RequestString(data, "target", "");
             cmd = new RemoveStageTransitionCommand(Dia::Core::StringCRC(stageStr),
                                                    Dia::Core::StringCRC(targetStr));
         }
         else if (cmdType == "SetInitialStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             cmd = new SetInitialStageCommand(Dia::Core::StringCRC(nameStr));
         }
         else if (cmdType == "ReorderStage")
         {
-            const char* nameStr = data.get("name", "").asCString();
+            const char* nameStr = RequestString(data, "name", "");
             const int newIdx    = data.get("newIndex", 0).asInt();
             cmd = new ReorderStageCommand(Dia::Core::StringCRC(nameStr), newIdx);
         }
         // ----- Stream commands -----
         else if (cmdType == "AddStream")
         {
-            const char* idStr   = data.get("id", "").asCString();
-            const char* kindStr = data.get("kind", "").asCString();
-            const char* plStr   = data.get("payloadType", "").asCString();
+            const char* idStr   = RequestString(data, "id", "");
+            const char* kindStr = RequestString(data, "kind", "");
+            const char* plStr   = RequestString(data, "payloadType", "");
             cmd = new AddStreamCommand(idStr,
                                        Dia::Core::StringCRC(kindStr),
                                        Dia::Core::StringCRC(plStr));
         }
         else if (cmdType == "RemoveStream")
         {
-            const char* idStr = data.get("streamId", data.get("id", "").asCString()).asCString();
+            const char* idStr = RequestString(data, "streamId", RequestString(data, "id", ""));
             cmd = new RemoveStreamCommand(Dia::Core::StringCRC(idStr));
         }
         else if (cmdType == "SetStreamKind")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamKindCommand(Dia::Core::StringCRC(idStr),
                                            Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamPayload" || cmdType == "SetStreamPayloadType")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamPayloadCommand(Dia::Core::StringCRC(idStr),
                                               Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamFromPU")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamFromPUCommand(Dia::Core::StringCRC(idStr),
                                              Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamToPU")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "");
             cmd = new SetStreamToPUCommand(Dia::Core::StringCRC(idStr),
                                            Dia::Core::StringCRC(vStr));
         }
         else if (cmdType == "SetStreamCapacity")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const unsigned int v = data.get("value", 0u).asUInt();
             cmd = new SetStreamCapacityCommand(Dia::Core::StringCRC(idStr), v);
         }
         else if (cmdType == "SetStreamMaxReaders")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const unsigned int v = data.get("value", 0u).asUInt();
             cmd = new SetStreamMaxReadersCommand(Dia::Core::StringCRC(idStr), v);
         }
         else if (cmdType == "SetStreamOverflow")
         {
-            const char* idStr = data.get("streamId", "").asCString();
-            const char* vStr  = data.get("value", "drop-oldest").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
+            const char* vStr  = RequestString(data, "value", "drop-oldest");
             const OverflowPolicy p = ParseOverflowPolicy(Dia::Core::StringCRC(vStr));
             cmd = new SetStreamOverflowCommand(Dia::Core::StringCRC(idStr), p);
         }
         else if (cmdType == "SetStreamMultiWriter")
         {
-            const char* idStr = data.get("streamId", "").asCString();
+            const char* idStr = RequestString(data, "streamId", "");
             const bool v      = data.get("value", false).asBool();
             cmd = new SetStreamMultiWriterCommand(Dia::Core::StringCRC(idStr), v);
         }

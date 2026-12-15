@@ -14,6 +14,8 @@
 #include <DiaEditor/Plugin/EditorPluginContext.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <cstdio>
+#include <string>
 
 using namespace Dia::Editor;
 using namespace Dia::Core;
@@ -236,3 +238,46 @@ TEST_F(AppFlowEditorPluginTest, HistoryGetState_NoManifest_ReturnsShape)
 	EXPECT_FALSE(r["canRedo"].asBool());
 }
 
+
+// ===========================================================================
+// manifest.apply_command AddStage — strings must survive the Json::Value
+// temporary returned by get() (regression: dangling asCString() pointers)
+// ===========================================================================
+
+TEST_F(AppFlowEditorPluginTest, ApplyCommand_AddStage_NameAndManifestPathRoundTripThroughGetState)
+{
+	const std::string path = "AppFlowEditorPluginTest_AddStage.diaapp";
+	{
+		FILE* f = nullptr;
+		ASSERT_EQ(fopen_s(&f, path.c_str(), "wb"), 0);
+		const char* body =
+			"{\"version\": 3,"
+			" \"stages\": [{\"name\": \"Boot\", \"transitions\": [], \"auto_advance\": false}],"
+			" \"initial_stage\": \"Boot\", \"streams\": [],"
+			" \"processing_units\": [{\"instance_id\": \"MainPU\", \"frequency_hz\": 30.0,"
+			" \"dedicated_thread\": false, \"modules\": []}]}";
+		fputs(body, f);
+		fclose(f);
+	}
+
+	Json::Value loadData;
+	loadData["path"] = path;
+	Json::Value loadR = Invoke("manifest.load", loadData);
+	ASSERT_TRUE(loadR["ok"].asBool());
+
+	Json::Value cmd;
+	cmd["commandType"]  = "AddStage";
+	cmd["name"]         = "Credits_LongerStageName";
+	cmd["manifestPath"] = "stages/credits_longer_path.diastage";
+	Json::Value applyR = Invoke("manifest.apply_command", cmd);
+	EXPECT_TRUE(applyR["ok"].asBool());
+
+	Json::Value state = Invoke("manifest.get_state");
+	ASSERT_TRUE(state["ok"].asBool());
+	const Json::Value& stages = state["state"]["manifest"]["stages"];
+	ASSERT_EQ(stages.size(), 2u);
+	EXPECT_EQ(stages[1]["name"].asString(), "Credits_LongerStageName");
+	EXPECT_EQ(stages[1]["manifestPath"].asString(), "stages/credits_longer_path.diastage");
+
+	std::remove(path.c_str());
+}
