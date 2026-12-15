@@ -32,13 +32,13 @@ namespace Dia
 	{
 		namespace
 		{
-			// Listing entry for a DiaAPI command. hasRiskCheck is false until risk checks exist.
-			Json::Value ApiDetail(const char* name, const Dia::API::CommandMeta& meta)
+			// Listing entry for a DiaAPI command. hasRiskCheck is true when the command has a per-call risk check.
+			Json::Value ApiDetail(const char* name, const Dia::API::CommandMeta& meta, bool hasRiskCheck)
 			{
 				Json::Value d(Json::objectValue);
 				d["name"] = name;
 				d["source"] = "api";
-				d["hasRiskCheck"] = false;
+				d["hasRiskCheck"] = hasRiskCheck;
 				Dia::API::CommandMetaToJson(meta, d, Dia::API::ParamJsonStyle::kFull);
 				return d;
 			}
@@ -80,7 +80,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.meta));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta, static_cast<bool>(ci.riskCheck)));
 			}
 			auto json = std::make_unique<Dia::Core::Containers::DynamicArrayC<Dia::API::CommandInfoJson, 256>>();
 			Dia::API::ListJsonCommandInfos(*json);
@@ -90,7 +90,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.meta));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta, static_cast<bool>(ci.riskCheck)));
 			}
 
 			for (uint32_t i = 0; sim != nullptr && i < sim->SimHostedCount(); ++i)

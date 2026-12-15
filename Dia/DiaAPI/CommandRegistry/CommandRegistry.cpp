@@ -726,5 +726,40 @@ namespace Dia
 			}
 			return response;
 		}
+
+		////////////////////////////////////////////////////////////////////////////////
+		// CheckCommandRisk
+		////////////////////////////////////////////////////////////////////////////////
+		CommandRisk CheckCommandRisk(const Dia::Core::StringCRC& name, const Json::Value& params)
+		{
+			using namespace Internal;
+
+			CommandRisk result;
+			// Held across the hook so the command's owner cannot be unregistered mid-call
+			ReadLock lock = AcquireReadLock();
+
+			const CommandRiskCheck* check = nullptr;
+			if (const CommandInfoJson* json = FindJsonCommandInternal(name))
+				check = &json->riskCheck;
+			else if (const CommandInfo* cli = FindCommandInternal(name.Value()))
+				check = &cli->riskCheck;
+
+			if (check == nullptr || !*check)
+				return result;
+
+			try
+			{
+				result = (*check)(params);
+			}
+			catch (...)
+			{
+				DIA_LOG_ERROR("API", "Risk check for '%s' threw; treating the call as risky", name.AsChar());
+				result = CommandRisk();
+				result.risky = true;
+				std::strncpy(result.description, "risk check failed", sizeof(result.description) - 1);
+			}
+			result.description[sizeof(result.description) - 1] = '\0';
+			return result;
+		}
 	}
 }

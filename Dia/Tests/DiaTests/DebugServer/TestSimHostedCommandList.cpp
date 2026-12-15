@@ -381,6 +381,40 @@ TEST_F(SimHostedCommandListTest, EntriesCarryEffectAndHasRiskCheck)
 	EXPECT_EQ("observe", (*sq)["effect"].asString());
 }
 
+TEST_F(SimHostedCommandListTest, HasRiskCheckTrueOnlyForCommandsWithAHook)
+{
+	Dia::API::CommandInfo cli;
+	cli.name = StringCRC("cmdlist.risk_cli");
+	cli.meta.description = "cli with hook";
+	cli.meta.category = "apicat";
+	cli.meta.owner = "TestSimHostedCommandList";
+	cli.version = "1.0.0";
+	cli.example = "";
+	cli.callback = [](const Dia::API::CommandArgs&) { return 0; };
+	cli.riskCheck = [](const Json::Value&) { return Dia::API::CommandRisk(); };
+	ASSERT_TRUE(Dia::API::RegisterCommand(cli));
+
+	Dia::API::CommandInfoJson js;
+	js.name = StringCRC("cmdlist.risk_json");
+	js.meta.description = "json with hook";
+	js.meta.category = "apicat";
+	js.meta.owner = "TestSimHostedCommandList";
+	js.callback = [](const Json::Value&) { return Json::Value(Json::objectValue); };
+	js.riskCheck = [](const Json::Value&) { return Dia::API::CommandRisk(); };
+	ASSERT_TRUE(Dia::API::RegisterCommandJson(js));
+
+	ASSERT_TRUE(RegisterApi("cmdlist.risk_none", "no hook"));
+
+	const Json::Value list = BuildMergedCommandList(nullptr);
+	const Json::Value* c = FindDetail(list, "cmdlist.risk_cli");
+	const Json::Value* j = FindDetail(list, "cmdlist.risk_json");
+	const Json::Value* n = FindDetail(list, "cmdlist.risk_none");
+	ASSERT_TRUE(c != nullptr && j != nullptr && n != nullptr);
+	EXPECT_TRUE((*c)["hasRiskCheck"].asBool());
+	EXPECT_TRUE((*j)["hasRiskCheck"].asBool());
+	EXPECT_FALSE((*n)["hasRiskCheck"].asBool());
+}
+
 TEST_F(SimHostedCommandListTest, ApiEffectIsTheRegisteredTag)
 {
 	Dia::API::CommandInfo info;

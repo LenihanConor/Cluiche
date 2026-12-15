@@ -8,6 +8,7 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaAPI/CommandRegistry/CommandEffect.h>
 #include <DiaAPI/CommandRegistry/CommandMeta.h>
 #include <DiaAPI/CommandRegistry/ValueParam.h>
 #include <functional>
@@ -67,6 +68,7 @@ namespace Dia
 			const char* version;                     // Version string (e.g., "1.0.0")
 			const char* example;                     // Usage example (e.g., "compile-asset model.fbx --format=gltf")
 			CommandCallback callback;                // Function to execute
+			CommandRiskCheck riskCheck;              // Optional per-call risk check (empty = never risky)
 		};
 
 		////////////////////////////////////////////////////////////////////////////////
@@ -186,6 +188,7 @@ namespace Dia
 			Dia::Core::StringCRC name;
 			CommandMeta meta;                        // caller-owned pointers, see CommandInfo
 			CommandCallbackJson callback;
+			CommandRiskCheck riskCheck;              // Optional per-call risk check (empty = never risky)
 		};
 
 		// Register a JSON-callback command.
@@ -201,6 +204,11 @@ namespace Dia
 		// Returns {"success":false,"error":"command not found"} for unknown commands.
 		// Returns {"success":false,"error":"<message>"} on handler exception.
 		Json::Value ExecuteCommandJson(const Dia::Core::StringCRC& name, const Json::Value& params);
+
+		// Per-call risk check. Looks the name up like ExecuteCommandJson (JSON registry, then CLI) and
+		// runs the command's riskCheck under the shared lock. Not risky if the command is unknown or
+		// has no check. A throwing check is reported as risky ("risk check failed").
+		CommandRisk CheckCommandRisk(const Dia::Core::StringCRC& name, const Json::Value& params);
 
 		// True if the calling thread is inside a command callback (registry mutation is rejected there).
 		bool IsInsideCommandCallback();

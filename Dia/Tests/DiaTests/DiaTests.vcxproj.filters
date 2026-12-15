@@ -2952,5 +2952,8 @@
     <ClCompile Include="DiaAPI\TestCommandMeta.cpp">
       <Filter>DiaAPI</Filter>
     </ClCompile>
+    <ClCompile Include="CLI\TestCommandRegistryRisk.cpp">
+      <Filter>CLI</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

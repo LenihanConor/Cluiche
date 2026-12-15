@@ -1245,6 +1245,7 @@
     <ClCompile Include="Core\Containers\TestGrowableArray.cpp" />
     <ClCompile Include="ApplicationFlow\TestManifestFootprint.cpp" />
     <ClCompile Include="DiaAPI\TestCommandMeta.cpp" />
+    <ClCompile Include="CLI\TestCommandRegistryRisk.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
