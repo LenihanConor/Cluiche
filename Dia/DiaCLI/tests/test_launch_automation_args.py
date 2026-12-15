@@ -65,3 +65,24 @@ def test_cli_rejects_gateway_port_for_cluichetest():
 def test_launch_target_returns_2_before_exe_lookup():
     assert launch.launch_target("cluichetest", "Debug", gateway_port=1) == 2
     assert launch.launch_target("cluicheeditor", "Debug", devtools_port=9222) == 2
+
+
+def test_editor_ready_file_flag_is_passed_through():
+    assert launch.automation_args("cluicheeditor", True, ready_file="C:/tmp/ready.txt") == [
+        "--automation", "--ready-file=C:/tmp/ready.txt"]
+
+
+def test_ready_file_unsupported_target_errors():
+    with pytest.raises(click.UsageError, match="not supported for this target"):
+        launch.automation_args("cluichetest", True, ready_file="x")
+
+
+def test_ready_file_without_automation_errors():
+    with pytest.raises(click.UsageError, match="requires --automation"):
+        launch.automation_args("cluicheeditor", False, ready_file="x")
+
+
+def test_cli_rejects_ready_file_for_cluichetest():
+    result = CliRunner().invoke(launch.cli, ["cluichetest", "--ready-file=x"])
+    assert result.exit_code == 2
+    assert "--ready-file" in result.output and "not supported for this target" in result.output

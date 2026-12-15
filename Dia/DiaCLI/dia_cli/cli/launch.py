@@ -22,7 +22,7 @@ TIMEOUT_EXIT_CODE = 124
 # Targets whose Main understands `--automation` (CluicheTest parses it; CoW's Main does not).
 AUTOMATION_TARGETS = frozenset({"cluichetest", "cluicheeditor"})
 
-# Targets whose Main accepts --gateway-port / --devtools-port / --cef-cache (only meaningful with --automation).
+# Targets whose Main accepts --gateway-port / --devtools-port / --cef-cache / --ready-file (only meaningful with --automation).
 PORT_OPTION_TARGETS = frozenset({"cluicheeditor"})
 
 
@@ -31,17 +31,19 @@ def supports_automation(target: str) -> bool:
 
 
 def automation_args(target: str, automation: bool, gateway_port: int | None = None,
-                    devtools_port: int | None = None, cef_cache: str | None = None) -> list[str]:
+                    devtools_port: int | None = None, cef_cache: str | None = None,
+                    ready_file: str | None = None) -> list[str]:
     """Exe args for the automation-mode options. Pure; raises click.UsageError/BadParameter on misuse."""
     given = [(flag, value) for flag, value in (("--gateway-port", gateway_port),
                                                ("--devtools-port", devtools_port),
-                                               ("--cef-cache", cef_cache)) if value is not None]
+                                               ("--cef-cache", cef_cache),
+                                               ("--ready-file", ready_file)) if value is not None]
     for flag, value in given:
         if target not in PORT_OPTION_TARGETS:
             raise click.UsageError(f"option {flag} not supported for this target ('{target}')")
         if not automation:
             raise click.UsageError(f"option {flag} requires --automation")
-        if flag != "--cef-cache" and not (1 <= value <= 65535):
+        if flag in ("--gateway-port", "--devtools-port") and not (1 <= value <= 65535):
             raise click.BadParameter(f"{flag} must be in 1..65535, got {value}")
     args: list[str] = []
     if supports_automation(target) and automation:
@@ -124,6 +126,9 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
               help="cluicheeditor with --automation: CEF devtools port (1..65535).")
 @click.option("--cef-cache", "cef_cache", type=str, default=None, metavar="DIR",
               help="cluicheeditor with --automation: CEF cache directory.")
+@click.option("--ready-file", "ready_file", type=str, default=None, metavar="PATH",
+              help="cluicheeditor with --automation: also write the DIA_READY / DIA_FAILED line to this file "
+                   "(the editor is a GUI exe, so its stdout does not reach this terminal).")
 @click.option("--source", "source", default=None, metavar="PATH",
               help="Absolute path passed as --dev-alias source=PATH (default: Cluiche/Assets/<app>).")
 @click.option("--perf", "perf", is_flag=False, flag_value="", default=None, metavar="[SECONDS]",
@@ -134,7 +139,7 @@ def _terminate_tree(proc: "subprocess.Popen") -> None:
               help="With --stage: launch preset declared by that stage.")
 @click.pass_context
 @with_session_lock("dia launch")
-def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, gateway_port, devtools_port, cef_cache, source, perf, stage, preset):
+def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, automation, gateway_port, devtools_port, cef_cache, ready_file, source, perf, stage, preset):
     """Launch an already-built target executable.
 
     TARGET is any launchable target in pipeline.toml (one with `exe` or `app_name`).
@@ -158,6 +163,7 @@ def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, a
         gateway_port=gateway_port,
         devtools_port=devtools_port,
         cef_cache=cef_cache,
+        ready_file=ready_file,
     )
     ctx.exit(exit_code)
 
@@ -197,7 +203,7 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
                   layers: "set[str] | None" = None,
                   suite_names: "list[str] | None" = None,
                   gateway_port: int | None = None, devtools_port: int | None = None,
-                  cef_cache: str | None = None) -> int:
+                  cef_cache: str | None = None, ready_file: str | None = None) -> int:
     config = _CONFIG_ALIASES.get(config, config)
     repo_root = find_repo_root(__file__)
 
@@ -216,7 +222,7 @@ def launch_target(target: str, config: str, filter_pattern: str = None,
         return 2
 
     try:
-        automation_cmd_args = automation_args(target, automation, gateway_port, devtools_port, cef_cache)
+        automation_cmd_args = automation_args(target, automation, gateway_port, devtools_port, cef_cache, ready_file)
     except click.ClickException as e:
         click.echo(f"ERROR: {e.format_message()}", err=True)
         return 2
