@@ -1,0 +1,80 @@
+{
+  "known_gaps": [
+    {
+      "plugin": "DiaAIInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaApplicationFlowInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaAssetCatalogueEditorPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaAssetRuntimeInspectorPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaBlackboardInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaChatPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaEntityInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaEntityTemplateEditor",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaPerfInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaPipelineEditor",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaPythonConsole",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaScalarFieldInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaSceneEditor",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "DiaSchemaBrowser",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "EconomyInspector",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "GameConnectionEditorPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "HelloEditorPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "HomeEditorPlugin",
+      "reason": "pre-existing"
+    },
+    {
+      "plugin": "OutputConsoleEditorPlugin",
+      "reason": "pre-existing"
+    }
+  ]
+}

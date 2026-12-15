@@ -42,6 +42,12 @@ def pytest_addoption(parser):
                     help="Directory for journey evidence JSON (default: Cluiche/out/e2e_reports/editor/<run-id>/)")
     group.addoption("--retries", action="store", type=int, default=0,
                     help="Retry INCONCLUSIVE journey attempts up to N times (product failures are never retried)")
+    _coverage_opt(group)
+
+
+def _coverage_opt(parser_group):
+    parser_group.addoption("--editor-coverage", action="store_true", default=False,
+                           help="Run the plug-in journey coverage check; record missing in run.json, fail if any non-gap plug-in has no journey")
 
 
 def configure(config, default_dir_factory=None):
@@ -329,6 +335,16 @@ class EvidenceCollector:
         self.journeys.append({"journey": jid, "status": report["status"], "report": path.name})
 
     def pytest_sessionfinish(self, session, exitstatus):
+        if self.config.getoption("--editor-coverage", default=False):
+            self._write_run()
+            import editor_coverage
+            cov = editor_coverage.check_coverage(evidence_dir=self.evidence_dir())
+            if cov["missing"]:
+                session.exitstatus = 1
+            return
+        self._write_run()
+
+    def _write_run(self):
         if not self.journeys:
             return
         counts = {s: 0 for s in ALL_STATUSES}
