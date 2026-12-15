@@ -402,4 +402,169 @@ TEST_F(HydrologyCommandSinkTest, ListsPresetNamesFromTheLoader)
     EXPECT_STREQ("dry_year", names[1u].AsCStr());
 }
 
+// ---- QueuedSink (Feature 5 task 8): posts into the stage queue, applies at the next Capture (AC 19 queued half, 26, 27) ----
+
+class SidecarText : public CoW::Hydrology::IHydrologySidecarSource
+{
+public:
+    bool Read(std::string& text, std::string&) override
+    {
+        text = Draoi::HexWorld::Hydrology::TestParamsDetail::ReadSidecar();
+        return true;
+    }
+};
+
+// A loaded, spun-up stage on the shipped sidecar.
+struct StageRig
+{
+    StageRig()
+    {
+        stage.SetWorldSource(&source);
+        stage.SetRegistry(&T::ShippedBiomeRegistry());
+        stage.SetGenerationHold(&hold);
+        stage.SetLaunchMode(HydrologyStage::LaunchMode::kSynchronous);
+        stage.SetWeatherView(&view);
+        stage.SetSidecarSource(&sidecar);
+        stage.Start();
+        CoW::Hydrology::ParamError err;
+        loaded = stage.LoadParameters(err);
+        stage.OnWorldComplete(1);
+        stage.Update();
+    }
+    ~StageRig() { stage.Stop(); }
+    void Step(uint64_t day)
+    {
+        stage.Capture(static_cast<Dia::DeferredStep::StepKey>(day));
+        stage.Run(exec);
+        stage.Commit();
+    }
+    float Value(const char* key) { return stage.ParameterFile()->Values().GetValue(Dia::Core::StringCRC(key)); }
+
+    FakeWorldSource source;
+    FakeHold hold;
+    FakeView view;
+    SidecarText sidecar;
+    HydrologyStage stage;
+    Dia::ParallelExecutor::SerialExecutor exec;
+    bool loaded = false;
+};
+
+TEST(HydrologyCommandSinkQueued, SetIsQueuedAndEffectiveAtTheNextCapture)
+{
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    QueuedSink sink(rig.stage);
+    const float before = rig.Value("evap.et_rate");
+    const SinkResult r = sink.SetParameter("evap.et_rate", Json::Value(0.0));
+    ASSERT_TRUE(r.success) << r.message.AsCStr();
+    EXPECT_NE(nullptr, std::strstr(r.message.AsCStr(), "next Capture"));
+    EXPECT_EQ(1u, rig.stage.QueueCount());
+    EXPECT_EQ(before, rig.Value("evap.et_rate"));   // not applied yet
+    rig.Step(0);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+    EXPECT_EQ(0.0f, rig.Value("evap.et_rate"));
+    EXPECT_EQ(0.0f, rig.stage.LastLatchedParameters().evapEtRate);
+}
+
+TEST(HydrologyCommandSinkQueued, RejectedRequestsQueueNothing)
+{
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    QueuedSink sink(rig.stage);
+    EXPECT_FALSE(sink.SetParameter("no.such.key", Json::Value(1.0)).success);
+    EXPECT_FALSE(sink.SetParameter("evap.et_rate", Json::Value(99.0)).success);
+    EXPECT_FALSE(sink.SetParameter("evap.et_rate", Json::Value("high")).success);
+    EXPECT_FALSE(sink.SetParameter("", Json::Value(1.0)).success);
+    EXPECT_FALSE(sink.SetParameter("basin.min_cells", Json::Value(5)).success);   // init-only
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(HydrologyCommandSinkQueued, PresetIsRefusedAndListsComeFromTheLoader)
+{
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    FakePresetLoader loader;
+    QueuedSink sink(rig.stage, &loader);
+    const SinkResult r = sink.ApplyPreset("wet_year");
+    EXPECT_FALSE(r.success);
+    EXPECT_EQ(0, loader.applyCalls);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+    Dia::Core::Containers::DynamicArray<Dia::Core::Containers::String64> names;
+    sink.ListPresetNames(names);
+    EXPECT_EQ(2u, names.Size());
+}
+
+TEST(HydrologyCommandSinkQueued, FullQueueIsAnErrorReplyChangesNothingAndRecoversAfterDrain)
+{
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    QueuedSink sink(rig.stage);
+    uint32_t accepted = 0;
+    while (accepted < 1000u && sink.SetParameter("freeze.rate", Json::Value(0.25)).success) { ++accepted; }
+    ASSERT_EQ(128u, accepted);
+    const uint32_t queued = rig.stage.QueueCount();
+    const uint64_t hash = rig.stage.ParametersHash();
+
+    const SinkResult full = sink.SetParameter("freeze.rate", Json::Value(0.75));
+    EXPECT_FALSE(full.success);
+    EXPECT_NE(nullptr, std::strstr(full.message.AsCStr(), "full"));
+    EXPECT_EQ(queued, rig.stage.QueueCount());
+    EXPECT_EQ(hash, rig.stage.ParametersHash());
+
+    rig.Step(0);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+    EXPECT_EQ(0.25f, rig.Value("freeze.rate"));   // the refused 0.75 never landed
+    EXPECT_TRUE(sink.SetParameter("freeze.rate", Json::Value(0.5)).success);
+    rig.Step(CoW::kDaysPerWeek);
+    EXPECT_EQ(0.5f, rig.Value("freeze.rate"));
+}
+
+TEST(HydrologyCommandSinkQueued, DirectAndQueuedSinksGiveIdenticalState)
+{
+    StageRig direct;
+    StageRig queued;
+    ASSERT_TRUE(direct.loaded);
+    ASSERT_TRUE(queued.loaded);
+
+    Dia::Attribute::ParameterFile& file = *direct.stage.ParameterFile();
+    Dia::Attribute::ParamBinding<HydrologyParameters> binding;
+    Draoi::HexWorld::Hydrology::BindHydrologyParameters(binding, T::ShippedBiomeRegistry().Count());
+    Dia::Attribute::BindingReport report;
+    ASSERT_TRUE(binding.Resolve(file.Schema(), report));
+    HydrologySimulation unusedSim;   // only a preset would touch it, and no loader is attached
+    DirectSink directSink(unusedSim, file, binding);
+    QueuedSink queuedSink(queued.stage);
+
+    struct Req { const char* key; Json::Value value; };
+    const Req requests[] = {
+        { "evap.et_rate", Json::Value(0.3) },
+        { "evap.et_rate", Json::Value(5.0) },          // out of range
+        { "no.such.key", Json::Value(1.0) },           // unknown
+        { "freeze.rate", Json::Value(0.2) },
+        { "evap.et_rate", Json::Value("high") },       // wrong kind
+        { "", Json::Value(1.0) },                      // missing key
+        { "freeze.rate", Json::Value(0.4) },
+    };
+    for (const Req& q : requests)
+    {
+        const SinkResult d = directSink.SetParameter(q.key, q.value);
+        const SinkResult w = queuedSink.SetParameter(q.key, q.value);
+        EXPECT_EQ(d.success, w.success) << q.key;
+    }
+    EXPECT_FALSE(directSink.ApplyPreset("wet_year").success);
+    EXPECT_FALSE(queuedSink.ApplyPreset("wet_year").success);
+
+    for (uint32_t week = 0; week < 3; ++week)
+    {
+        direct.Step(static_cast<uint64_t>(week) * CoW::kDaysPerWeek);
+        queued.Step(static_cast<uint64_t>(week) * CoW::kDaysPerWeek);
+    }
+    EXPECT_EQ(direct.stage.ParameterFile()->Hash(), queued.stage.ParameterFile()->Hash());
+    const HydrologySimulation* a = direct.stage.CommittedSim();
+    const HydrologySimulation* b = queued.stage.CommittedSim();
+    ASSERT_NE(nullptr, a);
+    ASSERT_NE(nullptr, b);
+    EXPECT_TRUE(SameFields(a->Fields(), b->Fields()));
+}
+
 }  // namespace
