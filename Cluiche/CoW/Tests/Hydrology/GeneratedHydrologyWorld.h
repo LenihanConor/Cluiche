@@ -63,7 +63,10 @@ struct SessionTerrainFields
 };
 
 // Generates a world for `seed` (size "" keeps the generator default, otherwise e.g. "Small") and builds its terrain.
-inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char* size = "Small")
+// `preset` (optional, with `presetDir` = the WorldGen Presets directory) loads that shipped preset before generating, the way
+// TestWorldGenLayerGoldens does; nullptr / "default" keeps the generator defaults.
+inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char* size = "Small", const char* preset = nullptr,
+                                                      const char* presetDir = nullptr)
 {
     GeneratedHydrologyWorld out;
     out.seed = seed;
@@ -73,7 +76,21 @@ inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char*
     Json::Value a(Json::objectValue);
     a["seed"] = static_cast<Json::UInt64>(seed);
     if (!out.size.empty()) { a["size"] = out.size; }
-    if (!s.Set(a)["success"].asBool()) { out.error = "TestSession::Set failed"; return out; }
+    const bool usePreset = preset != nullptr && std::string(preset) != "default";
+    if (usePreset)
+    {
+        s.SetPresetDirectories(presetDir != nullptr ? presetDir : "", "");
+        Json::Value sz(Json::objectValue);
+        sz["size"] = out.size.empty() ? "Small" : out.size;
+        if (!s.SetSize(sz)["success"].asBool()) { out.error = "SetSize failed"; return out; }
+        Json::Value p(Json::objectValue);
+        p["id"] = preset;
+        if (!s.PresetLoad(p)["success"].asBool()) { out.error = std::string("PresetLoad failed: ") + preset; return out; }
+        Json::Value r(Json::objectValue);
+        r["seed"] = static_cast<Json::UInt64>(seed);
+        if (!s.Regenerate(r)["success"].asBool()) { out.error = "Regenerate refused"; return out; }
+    }
+    else if (!s.Set(a)["success"].asBool()) { out.error = "TestSession::Set failed"; return out; }
     Dia::Maths::RandomStream rng{ 1 };
     for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) { s.Tick(rng); }
     const Draoi::HexWorld::WorldStructure& w = s.World();

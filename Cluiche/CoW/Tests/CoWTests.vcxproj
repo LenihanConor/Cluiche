@@ -689,6 +689,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleAsyncLoad.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyRealWorld.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyGeneratedConservation.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyLayerGoldens.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
