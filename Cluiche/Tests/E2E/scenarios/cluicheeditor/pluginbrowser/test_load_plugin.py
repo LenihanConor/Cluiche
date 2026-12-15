@@ -9,6 +9,7 @@ from client import AutomationError
 from editor_native import wait_native
 
 PLUGIN = "DiaEntityTemplateEditor"
+PANEL_DIR = "EntityTemplateEditor"                 # dia://plugins/<dir>/index.html (GetUIPath)
 
 
 def _entry(client):
@@ -42,6 +43,11 @@ def test_load_then_unload_plugin_from_the_browser(editor_client, editor_ui):
     pb.click(f"pb-row-{PLUGIN}")
     pb.wait_until(lambda: pb.text("pb-detail-badge") == "Loaded")
 
+    # The plug-in's own panel appears in the dock and its UI actually loaded (dia://plugins/EntityTemplateEditor/).
+    panel = editor_ui.plugin(PANEL_DIR)
+    panel.wait_panel(timeout=30)
+    panel.wait_for("app-root", timeout=30)
+
     wait_native(editor_client, "plugin_browser.get_available",
                 lambda r: any(p["typeId"] == PLUGIN and p["loaded"] for p in r["plugins"]))
     added = wait_native(editor_client, "list_commands",
@@ -59,5 +65,6 @@ def test_load_then_unload_plugin_from_the_browser(editor_client, editor_ui):
     wait_native(editor_client, "plugin_browser.get_available",
                 lambda r: any(p["typeId"] == PLUGIN and not p["loaded"] for p in r["plugins"]))
     wait_native(editor_client, "list_commands", lambda r: action not in r["api_commands"])
+    panel.wait_panel_gone(timeout=30)
     with pytest.raises(AutomationError, match="Unknown command"):
         editor_client.send_command(action, {}, timeout=10)

@@ -236,3 +236,17 @@ def test_reply_matching_skips_events_and_foreign_replies(stub, ui):
 def test_selector_escapes_quotes(stub, ui):
     stub.elements['we"ird'] = el(text="t")
     assert ui.plugin(PLUGIN).text('we"ird') == "t"
+
+
+def test_panel_presence_follows_iframe_element_on_page(stub, ui):
+    h = ui.plugin(PLUGIN)
+    assert h.panel_present()
+    h.wait_panel(timeout=1)
+    stub.iframe = None
+    assert not h.panel_present()
+    h.wait_panel_gone(timeout=1)
+    with pytest.raises(EditorUiTimeout, match="panel iframe to appear"):
+        h.wait_panel(timeout=0.2)
+    stub.iframe = {"x": 1, "y": 1, "w": 5, "h": 5}
+    with pytest.raises(EditorUiTimeout, match="panel iframe to be removed"):
+        h.wait_panel_gone(timeout=0.2)

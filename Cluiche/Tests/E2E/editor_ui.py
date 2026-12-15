@@ -154,6 +154,20 @@ class PluginHandle:
                 return None
             time.sleep(POLL_S)
 
+    def panel_present(self):
+        """True while the plug-in's panel iframe element exists on the main page."""
+        return self._ui.evaluate("iframeRect", {"src": self._prefix + "index.html"}) is not None
+
+    def wait_panel(self, timeout=10):
+        """Wait for the plug-in's panel iframe to appear on the page."""
+        if not self._poll(self.panel_present, timeout):
+            raise self._timeout("its panel iframe to appear on the page", timeout)
+
+    def wait_panel_gone(self, timeout=10):
+        """Wait for the plug-in's panel iframe to be removed from the page."""
+        if not self._poll(lambda: not self.panel_present(), timeout):
+            raise self._timeout("its panel iframe to be removed from the page", timeout)
+
     def wait_for(self, testid, timeout=10):
         if not self._poll(lambda: (self._eval("probe", testid=testid) or {}).get("visible"), timeout):
             raise self._timeout(f"test ID '{testid}' to exist and be visible", timeout)
