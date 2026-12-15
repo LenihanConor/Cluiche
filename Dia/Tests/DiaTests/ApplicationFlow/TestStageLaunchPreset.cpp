@@ -484,6 +484,7 @@ TEST(StageReady, InterfaceDefaultIsTrueForImplementationsThatDoNotTrack)
         void TransitionTo(const StringCRC&) override {}
         void TransitionTo(const StringCRC&, const StringCRC&) override {}
         void RequestShutdown() override {}
+        void RequestShutdown(int) override {}
         StringCRC GetCurrentStage() const override { return StringCRC(); }
         StringCRC GetCurrentPreset() const override { return StringCRC(); }
         void GetStageTransitions(const StringCRC&, Dia::Core::Containers::DynamicArrayC<StringCRC, 64>&) const override {}

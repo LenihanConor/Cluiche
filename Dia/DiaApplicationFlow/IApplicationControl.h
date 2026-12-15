@@ -45,6 +45,11 @@ namespace Dia { namespace ApplicationFlow {
         // Thread-safe.  Idempotent.
         virtual void RequestShutdown() = 0;
 
+        // Same, and records the process exit code the host should return (non-zero = failure). The first
+        // shutdown request wins: later requests, with or without a code, do not change it. RequestShutdown()
+        // is exit code 0. Thread-safe.
+        virtual void RequestShutdown(int exitCode) = 0;
+
         // Read-only: which stage is the Application currently in.
         [[nodiscard]] virtual Dia::Core::StringCRC GetCurrentStage() const = 0;
 

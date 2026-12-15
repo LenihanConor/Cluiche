@@ -96,6 +96,10 @@ namespace Dia { namespace ApplicationFlow {
         // IApplicationControl — thread-safe; stops all dedicated threads and
         // begins stopping every active module.
         void RequestShutdown() override;
+        void RequestShutdown(int exitCode) override;
+
+        // Exit code recorded by the first shutdown request (0 if none or a plain RequestShutdown()).
+        [[nodiscard]] int GetExitCode() const { return mExitCode.load(); }
 
         // IApplicationControl — read-only stage graph query.
         void GetStageTransitions(const Dia::Core::StringCRC& stage,
@@ -296,6 +300,7 @@ namespace Dia { namespace ApplicationFlow {
         bool                 mStarted = false;
         bool                 mRegisteredMainTraceBuffer = false;     // this Application registered the Main thread's tracer span buffer
         bool                 mRegisteredMainProfileBuffer = false;   // this Application registered the Main thread's profiler buffer
+        std::atomic<int>     mExitCode{0};
         bool                 mShutdownInitiated = false;  // tracks whether BeginStopAllActive has been called
         // Registry-owned stream metrics, resolved once in the constructor.
         Observation::Metric::Counter* mServiceStreamCommitCount     = nullptr;

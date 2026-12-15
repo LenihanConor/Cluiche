@@ -674,11 +674,17 @@ namespace Dia { namespace ApplicationFlow {
 
     void Application::RequestShutdown()
     {
+        RequestShutdown(0);
+    }
+
+    void Application::RequestShutdown(int exitCode)
+    {
         mStageReady.store(false);   // the shutdown path in Update returns before UpdateStageReady runs
         if (mShuttingDown.exchange(true))
         {
-            return; // Already requested.
+            return; // Already requested; the first request's exit code stands.
         }
+        mExitCode.store(exitCode);
 
         DIA_LOG_INFO("Application", "Application shutdown requested");
 
