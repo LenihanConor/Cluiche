@@ -174,15 +174,15 @@ All actions are called via `ExecuteAction(action_id, params)` from Python or `ed
 |--------|-------------|--------|
 | `manifest.load` | Load .diaapp manifest | `path` (string, required) |
 | `manifest.save` | Save manifest to disk | — |
-| `manifest.getState` | Full manifest state (stages, PUs, streams, initialStage) | — |
-| `manifest.applyCommand` | Execute manifest edit (25+ command types) | `commandType` (string, required) |
+| `manifest.get_state` | Full manifest state (stages, PUs, streams, initialStage) | — |
+| `manifest.apply_command` | Execute manifest edit (25+ command types) | `commandType` (string, required) |
 
 ### history (3 actions)
 | Action | Description | Params |
 |--------|-------------|--------|
 | `history.undo` | Undo last manifest command | — |
 | `history.redo` | Redo last undone command | — |
-| `history.getState` | Undo/redo state (canUndo, canRedo, count) | — |
+| `history.get_state` | Undo/redo state (canUndo, canRedo, count) | — |
 
 ### validation (1 action)
 | Action | Description | Params |

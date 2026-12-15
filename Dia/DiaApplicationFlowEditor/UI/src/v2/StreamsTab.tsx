@@ -39,7 +39,7 @@ const StreamDetailInspector: React.FC<StreamDetailInspectorProps> = ({ stream, m
     const isService = stream.kind === 'ServiceStream';
 
     const sendCommand = (commandType: string, value: unknown) => {
-        bridgeRequest('manifest.applyCommand', { commandType, streamId: stream.id, value });
+        bridgeRequest('manifest.apply_command', { commandType, streamId: stream.id, value });
     };
 
     const fieldStyle: React.CSSProperties = {

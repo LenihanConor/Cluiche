@@ -17,7 +17,7 @@ export const StageConfiguration: React.FC = () => {
     const handleAddStage = () => {
         const name = addInputRef.current?.value.trim();
         if (!name) { setAddingStage(false); return; }
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddStage',
             name,
             manifestPath: '',
@@ -26,21 +26,21 @@ export const StageConfiguration: React.FC = () => {
     };
 
     const handleRemoveStage = (name: string) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RemoveStage',
             name,
         });
     };
 
     const handleSetInitial = (name: string) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetInitialStage',
             name,
         });
     };
 
     const handleToggleAuto = (name: string, currentAutoAdvance: boolean) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'SetStageTrigger',
             name,
             isAuto: !currentAutoAdvance,
@@ -50,7 +50,7 @@ export const StageConfiguration: React.FC = () => {
     const handleRenameConfirm = (oldName: string) => {
         const newName = editInputRef.current?.value.trim();
         if (!newName || newName === oldName) { setEditingStage(null); return; }
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RenameStage',
             oldName,
             newName,
@@ -61,7 +61,7 @@ export const StageConfiguration: React.FC = () => {
     const handleAddTransition = (stageName: string) => {
         const target = transitionInputRef.current?.value.trim();
         if (!target) { setAddingTransitionFor(null); return; }
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddStageTransition',
             name: stageName,
             target,
@@ -70,7 +70,7 @@ export const StageConfiguration: React.FC = () => {
     };
 
     const handleRemoveTransition = (stageName: string, target: string) => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'RemoveStageTransition',
             name: stageName,
             target,

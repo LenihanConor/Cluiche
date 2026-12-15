@@ -143,11 +143,11 @@ namespace Dia { namespace Editor {
 
     static const Dia::Core::StringCRC kReqManifestLoad("manifest.load");
     static const Dia::Core::StringCRC kReqManifestSave("manifest.save");
-    static const Dia::Core::StringCRC kReqManifestGetState("manifest.getState");
-    static const Dia::Core::StringCRC kReqManifestApplyCommand("manifest.applyCommand");
+    static const Dia::Core::StringCRC kReqManifestGetState("manifest.get_state");
+    static const Dia::Core::StringCRC kReqManifestApplyCommand("manifest.apply_command");
     static const Dia::Core::StringCRC kReqHistoryUndo("history.undo");
     static const Dia::Core::StringCRC kReqHistoryRedo("history.redo");
-    static const Dia::Core::StringCRC kReqHistoryGetState("history.getState");
+    static const Dia::Core::StringCRC kReqHistoryGetState("history.get_state");
     static const Dia::Core::StringCRC kReqValidationRun("validation.run");
     static const Dia::Core::StringCRC kReqTypesGet("types.get");
     static const Dia::Core::StringCRC kReqTypesRefresh("types.refresh");
@@ -406,7 +406,7 @@ namespace Dia { namespace Editor {
     {
         Json::Value result;
 
-        DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.getState called, hasManifest=%d pendingPath='%s'",
+        DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.get_state called, hasManifest=%d pendingPath='%s'",
             (int)mEditorState.hasManifest,
             mPendingManifestPath.IsEmpty() ? "<none>" : mPendingManifestPath.AsCStr());
 
@@ -424,7 +424,7 @@ namespace Dia { namespace Editor {
         {
             result["ok"]    = false;
             result["error"] = "no manifest loaded";
-            DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.getState — still no manifest after retry");
+            DIA_LOG_INFO("Editor", "AppFlowEditor: manifest.get_state — still no manifest after retry");
             return result;
         }
 
@@ -715,7 +715,7 @@ namespace Dia { namespace Editor {
             return result;
         }
 
-        DIA_LOG_INFO("Editor", "AppFlowEditor: applyCommand %s", cmdType.c_str());
+        DIA_LOG_INFO("Editor", "AppFlowEditor: apply_command %s", cmdType.c_str());
         if (mMetricCommandsTotal) mMetricCommandsTotal->Inc();
         mCommandHistory.Execute(cmd, mEditorState);
         mEditorState.isDirty = !mCommandHistory.IsAtSavePoint();
@@ -1062,15 +1062,15 @@ namespace Dia { namespace Editor {
             api->RegisterAction(d);
         };
 
-        // 1. manifest.getState
-        reg("manifest.getState",
+        // 1. manifest.get_state
+        reg("manifest.get_state",
             "Returns the full current manifest state: file path, dirty flag, and the complete manifest structure (stages, processingUnits, streams, initialStage, version). If no manifest is loaded but a pending path exists (set during project open), retries the load before responding. Use this to read the manifest after load or after applying commands.",
             "manifest",
             Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestGetState(d); });
 
-        // 2. history.getState
-        reg("history.getState",
+        // 2. history.get_state
+        reg("history.get_state",
             "Returns the current command history state without modifying it. Use before calling history.undo or history.redo to check whether those operations are available.",
             "history",
             Dia::API::CommandEffect::kObserve,
@@ -1078,7 +1078,7 @@ namespace Dia { namespace Editor {
 
         // 3. types.get
         reg("types.get",
-            "Returns the list of all known module types and processing unit types available to be added to the manifest. Each entry has a typeId and a description. Use typeId values with manifest.applyCommand AddModule and AddPU commands. Types are loaded from registeredtypes.diaschema at plugin load time.",
+            "Returns the list of all known module types and processing unit types available to be added to the manifest. Each entry has a typeId and a description. Use typeId values with manifest.apply_command AddModule and AddPU commands. Types are loaded from registeredtypes.diaschema at plugin load time.",
             "types",
             Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleTypesGet(d); });
@@ -1091,7 +1091,7 @@ namespace Dia { namespace Editor {
             params[0].required    = true;
             params[0].description = "Absolute path to the .diaapp manifest file to load.";
             regP("manifest.load",
-                "Loads a .diaapp manifest from disk into the editor. Parses the file, populates the in-memory manifest state, resets the command history, and starts the file watcher. Call this before any manifest.applyCommand or manifest.save calls. Returns ok=false with an error string if the file is missing, malformed, or fails schema validation.",
+                "Loads a .diaapp manifest from disk into the editor. Parses the file, populates the in-memory manifest state, resets the command history, and starts the file watcher. Call this before any manifest.apply_command or manifest.save calls. Returns ok=false with an error string if the file is missing, malformed, or fails schema validation.",
                 "manifest",
                 Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestLoad(d); },
@@ -1105,7 +1105,7 @@ namespace Dia { namespace Editor {
             Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleManifestSave(d); });
 
-        // 6. manifest.applyCommand
+        // 6. manifest.apply_command
         {
             Dia::Editor::EditorActionParam params[1];
             params[0].name        = "commandType";
@@ -1125,8 +1125,8 @@ namespace Dia { namespace Editor {
                 snprintf(risk.description, sizeof(risk.description), "%s", report.description);
                 return risk;
             };
-            regP("manifest.applyCommand",
-                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Before risky commands while the editor is live-connected to a running game, call actions.check_risk with action=manifest.applyCommand and params containing commandType. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
+            regP("manifest.apply_command",
+                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Before risky commands while the editor is live-connected to a running game, call actions.check_risk with action=manifest.apply_command and params containing commandType. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
                 "manifest",
                 Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestApplyCommand(d); },
@@ -1135,21 +1135,21 @@ namespace Dia { namespace Editor {
 
         // 7. validation.run
         reg("validation.run",
-            "Validates the loaded manifest against all structural rules — duplicate IDs, missing dependencies, unreachable stages, stream routing errors. Returns the full issue list with severity, target entity, human-readable message, and an optional suggestedCommand that can be passed directly to manifest.applyCommand to auto-fix the issue. Returns ok=false if no manifest is loaded.",
+            "Validates the loaded manifest against all structural rules — duplicate IDs, missing dependencies, unreachable stages, stream routing errors. Returns the full issue list with severity, target entity, human-readable message, and an optional suggestedCommand that can be passed directly to manifest.apply_command to auto-fix the issue. Returns ok=false if no manifest is loaded.",
             "validation",
             Dia::API::CommandEffect::kObserve,
             [this](const Json::Value& d) -> Json::Value { return HandleValidationRun(d); });
 
         // 8. history.undo
         reg("history.undo",
-            "Undoes the last manifest.applyCommand operation. Returns ok=false if there is nothing to undo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canUndo.",
+            "Undoes the last manifest.apply_command operation. Returns ok=false if there is nothing to undo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.get_state first to check canUndo.",
             "history",
             Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryUndo(d); });
 
         // 9. history.redo
         reg("history.redo",
-            "Redoes the last undone manifest.applyCommand operation. Returns ok=false if there is nothing to redo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.getState first to check canRedo.",
+            "Redoes the last undone manifest.apply_command operation. Returns ok=false if there is nothing to redo. On success, pushes the updated manifest state to the UI and returns updated canUndo/canRedo/isDirty flags. Call history.get_state first to check canRedo.",
             "history",
             Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryRedo(d); });

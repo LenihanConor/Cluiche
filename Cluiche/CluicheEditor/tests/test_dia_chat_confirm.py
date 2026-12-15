@@ -62,20 +62,20 @@ def test_destructive_cancelled_does_not_execute():
 
 
 def test_risky_apply_command_confirms_with_description():
-    h = Harness([_entry("manifest.applyCommand", "control", True)],
+    h = Harness([_entry("manifest.apply_command", "control", True)],
                 risk={"risky": True, "description": "removes 3 nodes"})
-    h.call("manifest.applyCommand", {"x": 1})
-    assert h.confirms == [("manifest.applyCommand", "removes 3 nodes")]
-    assert h.risk_calls == [{"action": "manifest.applyCommand", "params": {"x": 1}}]
-    assert h.executed == ["manifest.applyCommand"]
+    h.call("manifest.apply_command", {"x": 1})
+    assert h.confirms == [("manifest.apply_command", "removes 3 nodes")]
+    assert h.risk_calls == [{"action": "manifest.apply_command", "params": {"x": 1}}]
+    assert h.executed == ["manifest.apply_command"]
 
 
 def test_non_risky_apply_command_executes_without_confirmation():
-    h = Harness([_entry("manifest.applyCommand", "control", True)],
+    h = Harness([_entry("manifest.apply_command", "control", True)],
                 risk={"risky": False, "description": ""})
-    h.call("manifest.applyCommand")
+    h.call("manifest.apply_command")
     assert h.confirms == []
-    assert h.executed == ["manifest.applyCommand"]
+    assert h.executed == ["manifest.apply_command"]
 
 
 def test_observe_never_confirms_and_skips_risk_check():

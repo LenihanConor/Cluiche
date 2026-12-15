@@ -159,14 +159,14 @@ describe('GraphView', () => {
         expect(ghost).toBeTruthy();
     });
 
-    it('clicking ghost node calls bridgeRequest with manifest.applyCommand', () => {
+    it('clicking ghost node calls bridgeRequest with manifest.apply_command', () => {
         mockUseManifestStore.mockReturnValue({ manifest: mockManifest } as any);
         render(<GraphView />);
         const ghost = screen.getByTestId('ghost-node');
 
         fireEvent.click(ghost);
 
-        expect(mockBridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(mockBridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'AddPU',
             instanceId: 'NewPU',
             frequencyHz: 60,

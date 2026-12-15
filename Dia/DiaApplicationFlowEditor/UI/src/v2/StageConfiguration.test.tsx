@@ -46,7 +46,7 @@ describe('StageConfiguration', () => {
         const confirmBtn = screen.getByText('Add');
         fireEvent.click(confirmBtn);
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'AddStage',
             name: 'Credits',
             manifestPath: '',
@@ -58,7 +58,7 @@ describe('StageConfiguration', () => {
         const removeBtns = screen.getAllByTestId('remove-stage-btn');
         // Remove the first stage (Boot)
         fireEvent.click(removeBtns[0]);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'RemoveStage',
             name: 'Boot',
         });
@@ -82,7 +82,7 @@ describe('StageConfiguration', () => {
         const mainRow = rows.find(r => r.getAttribute('data-stage-name') === 'Main')!;
         const mainIndicator = mainRow.querySelector('[data-testid="initial-indicator"]')!;
         fireEvent.click(mainIndicator);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'SetInitialStage',
             name: 'Main',
         });
@@ -109,7 +109,7 @@ describe('StageConfiguration', () => {
         const mainRow = rows.find(r => r.getAttribute('data-stage-name') === 'Main')!;
         const mainAutoIndicator = mainRow.querySelector('[data-testid="auto-indicator"]')!;
         fireEvent.click(mainAutoIndicator);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'SetStageTrigger',
             name: 'Main',
             isAuto: false,
@@ -122,7 +122,7 @@ describe('StageConfiguration', () => {
         const bootRow = rows.find(r => r.getAttribute('data-stage-name') === 'Boot')!;
         const bootAutoIndicator = bootRow.querySelector('[data-testid="auto-indicator"]')!;
         fireEvent.click(bootAutoIndicator);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'SetStageTrigger',
             name: 'Boot',
             isAuto: true,
@@ -141,7 +141,7 @@ describe('StageConfiguration', () => {
         render(<StageConfiguration />);
         const removeBtn = screen.getByTestId('remove-transition-btn');
         fireEvent.click(removeBtn);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'RemoveStageTransition',
             name: 'Main',
             target: 'Boot',
@@ -159,7 +159,7 @@ describe('StageConfiguration', () => {
         fireEvent.change(input, { target: { value: 'Main' } });
         fireEvent.keyDown(input, { key: 'Enter' });
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', {
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', {
             commandType: 'AddStageTransition',
             name: 'Boot',
             target: 'Main',

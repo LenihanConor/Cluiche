@@ -176,7 +176,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ onStreamLabelClick, onPUSe
     }, [onPUSelect]);
 
     const handleGhostClick = useCallback(() => {
-        bridgeRequest('manifest.applyCommand', {
+        bridgeRequest('manifest.apply_command', {
             commandType: 'AddPU',
             instanceId: 'NewPU',
             frequencyHz: 60,

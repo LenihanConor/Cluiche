@@ -74,7 +74,7 @@ describe('ModuleInspector', () => {
             el.getAttribute('data-stage-name') === 'Boot'
         )!;
         fireEvent.click(bootDotEl);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'SetModuleStages',
             instanceId: 'RenderModule',
             puId: 'MainPU',
@@ -103,7 +103,7 @@ describe('ModuleInspector', () => {
         const confirmBtn = screen.getByText('Add');
         fireEvent.click(confirmBtn);
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'AddModuleDep',
             instanceId: 'RenderModule',
             dependency: 'AudioModule',
@@ -114,7 +114,7 @@ describe('ModuleInspector', () => {
         render(<ModuleInspector moduleId="RenderModule" puId="MainPU" />);
         const removeBtn = screen.getByTitle('Remove PhysicsModule');
         fireEvent.click(removeBtn);
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'RemoveModuleDep',
             instanceId: 'RenderModule',
             puId: 'MainPU',
@@ -154,7 +154,7 @@ describe('ModuleInspector', () => {
         fireEvent.change(input, { target: { value: 'AudioModule' } });
         fireEvent.keyDown(input, { key: 'Enter' });
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'AddModuleDep',
             dependency: 'AudioModule',
         }));
@@ -164,7 +164,7 @@ describe('ModuleInspector', () => {
         render(<ModuleInspector moduleId="RenderModule" puId="MainPU" />);
         expect(screen.getByText('PositionStream')).toBeTruthy();
         fireEvent.click(screen.getByTitle('Remove PositionStream'));
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'RemoveModuleChannel',
             instanceId: 'RenderModule',
             puId: 'MainPU',
@@ -181,7 +181,7 @@ describe('ModuleInspector', () => {
         fireEvent.change(input, { target: { value: 'NewReadStream' } });
         fireEvent.keyDown(input, { key: 'Enter' });
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'AddModuleChannel',
             instanceId: 'RenderModule',
             streamId: 'NewReadStream',
@@ -193,7 +193,7 @@ describe('ModuleInspector', () => {
         render(<ModuleInspector moduleId="RenderModule" puId="MainPU" />);
         expect(screen.getByText('RenderStream')).toBeTruthy();
         fireEvent.click(screen.getByTitle('Remove RenderStream'));
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'RemoveModuleChannel',
             instanceId: 'RenderModule',
             puId: 'MainPU',
@@ -214,7 +214,7 @@ describe('ModuleInspector', () => {
         fireEvent.change(input, { target: { value: 'NewWriteStream' } });
         fireEvent.keyDown(input, { key: 'Enter' });
 
-        expect(bridgeRequest).toHaveBeenCalledWith('manifest.applyCommand', expect.objectContaining({
+        expect(bridgeRequest).toHaveBeenCalledWith('manifest.apply_command', expect.objectContaining({
             commandType: 'AddModuleChannel',
             instanceId: 'RenderModule',
             streamId: 'NewWriteStream',

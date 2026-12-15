@@ -4,7 +4,7 @@
 // editor plugin integration tests. No mocking required; null UISystem is safe.
 //
 // Scope: lifecycle (OnLoad/OnUnload), handler registration, and the no-manifest
-// state returned by manifest.getState. Full preload round-trips (loading a real
+// state returned by manifest.get_state. Full preload round-trips (loading a real
 // .diaapp from disk) are covered by TestManifestLoader.cpp + the pipeline tests.
 
 #include <gtest/gtest.h>
@@ -101,12 +101,12 @@ TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_ManifestSave)
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_ManifestGetState)
 {
-	EXPECT_FALSE(Invoke("manifest.getState").isNull());
+	EXPECT_FALSE(Invoke("manifest.get_state").isNull());
 }
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_ManifestApplyCommand)
 {
-	EXPECT_FALSE(Invoke("manifest.applyCommand").isNull());
+	EXPECT_FALSE(Invoke("manifest.apply_command").isNull());
 }
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_HistoryUndo)
@@ -121,7 +121,7 @@ TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_HistoryRedo)
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_HistoryGetState)
 {
-	EXPECT_FALSE(Invoke("history.getState").isNull());
+	EXPECT_FALSE(Invoke("history.get_state").isNull());
 }
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_ValidationRun)
@@ -141,7 +141,7 @@ TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_TypesRefresh)
 
 TEST_F(AppFlowEditorPluginTest, OnLoad_RiskHandlersNotRegistered)
 {
-	// Replaced by the manifest.applyCommand riskCheck + actions.check_risk.
+	// Replaced by the manifest.apply_command riskCheck + actions.check_risk.
 	EXPECT_TRUE(Invoke("risk.check").isNull());
 	EXPECT_TRUE(Invoke("risk.confirm").isNull());
 }
@@ -157,11 +157,11 @@ TEST_F(AppFlowEditorPluginTest, OnUnload_RemovesAllHandlers)
 
 	EXPECT_TRUE(Invoke("manifest.load").isNull());
 	EXPECT_TRUE(Invoke("manifest.save").isNull());
-	EXPECT_TRUE(Invoke("manifest.getState").isNull());
-	EXPECT_TRUE(Invoke("manifest.applyCommand").isNull());
+	EXPECT_TRUE(Invoke("manifest.get_state").isNull());
+	EXPECT_TRUE(Invoke("manifest.apply_command").isNull());
 	EXPECT_TRUE(Invoke("history.undo").isNull());
 	EXPECT_TRUE(Invoke("history.redo").isNull());
-	EXPECT_TRUE(Invoke("history.getState").isNull());
+	EXPECT_TRUE(Invoke("history.get_state").isNull());
 	EXPECT_TRUE(Invoke("validation.run").isNull());
 	EXPECT_TRUE(Invoke("types.get").isNull());
 	EXPECT_TRUE(Invoke("types.refresh").isNull());
@@ -177,18 +177,18 @@ TEST_F(AppFlowEditorPluginTest, OnUnload_RemovesAllHandlers)
 }
 
 // ===========================================================================
-// manifest.getState — no manifest loaded
+// manifest.get_state — no manifest loaded
 // ===========================================================================
 
 TEST_F(AppFlowEditorPluginTest, ManifestGetState_NoManifestLoaded_ReturnsOkFalse)
 {
-	Json::Value r = Invoke("manifest.getState");
+	Json::Value r = Invoke("manifest.get_state");
 	EXPECT_FALSE(r["ok"].asBool());
 }
 
 TEST_F(AppFlowEditorPluginTest, ManifestGetState_NoManifestLoaded_HasErrorField)
 {
-	Json::Value r = Invoke("manifest.getState");
+	Json::Value r = Invoke("manifest.get_state");
 	EXPECT_TRUE(r.isMember("error"));
 	EXPECT_FALSE(r["error"].asString().empty());
 }
@@ -222,12 +222,12 @@ TEST_F(AppFlowEditorPluginTest, ManifestLoad_NonexistentFile_ReturnsError)
 }
 
 // ===========================================================================
-// history.getState — returns valid shape with no manifest loaded
+// history.get_state — returns valid shape with no manifest loaded
 // ===========================================================================
 
 TEST_F(AppFlowEditorPluginTest, HistoryGetState_NoManifest_ReturnsShape)
 {
-	Json::Value r = Invoke("history.getState");
+	Json::Value r = Invoke("history.get_state");
 	EXPECT_FALSE(r.isNull());
 	EXPECT_TRUE(r["ok"].asBool());
 	EXPECT_TRUE(r.isMember("canUndo"));

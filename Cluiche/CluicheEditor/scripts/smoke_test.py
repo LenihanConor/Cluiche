@@ -215,7 +215,7 @@ print(f"[smoke] scene_editor.get_entities() OK: {len(ents['entities'])} entities
 
 
 # ---------------------------------------------------------------------------
-# app_flow_editor.manifest.getState, history.getState, validation.run, types.get, actions.check_risk
+# app_flow_editor.manifest.get_state, history.get_state, validation.run, types.get, actions.check_risk
 # ---------------------------------------------------------------------------
 manifest = _ensure_plugin("DiaApplicationFlowEditorPlugin", "manifest")
 # Import the sub-modules that are generated after plugin load
@@ -225,23 +225,23 @@ types = importlib.import_module("dia_editor.types")
 actions = importlib.import_module("dia_editor.actions")
 
 
-# manifest.getState() returns dict with 'ok' key (no crash with no manifest loaded)
-raw = manifest.getState()
-assert isinstance(raw, str), f"manifest.getState() should return str, got {type(raw)}"
+# manifest.get_state() returns dict with 'ok' key (no crash with no manifest loaded)
+raw = manifest.get_state()
+assert isinstance(raw, str), f"manifest.get_state() should return str, got {type(raw)}"
 state = _parse(raw)
-assert isinstance(state, dict), "manifest.getState() must return a JSON dict"
-assert "ok" in state, "manifest.getState() missing 'ok' key"
-print(f"[smoke] manifest.getState() OK: {state}")
+assert isinstance(state, dict), "manifest.get_state() must return a JSON dict"
+assert "ok" in state, "manifest.get_state() missing 'ok' key"
+print(f"[smoke] manifest.get_state() OK: {state}")
 
 
-# history.getState() returns dict with required keys (canUndo, canRedo, count, isDirty)
-raw = history.getState()
-assert isinstance(raw, str), f"history.getState() should return str, got {type(raw)}"
+# history.get_state() returns dict with required keys (canUndo, canRedo, count, isDirty)
+raw = history.get_state()
+assert isinstance(raw, str), f"history.get_state() should return str, got {type(raw)}"
 hist_state = _parse(raw)
-assert isinstance(hist_state, dict), "history.getState() must return a JSON dict"
+assert isinstance(hist_state, dict), "history.get_state() must return a JSON dict"
 for key in ("ok", "canUndo", "canRedo", "count", "isDirty"):
-    assert key in hist_state, f"history.getState() missing key '{key}'"
-print(f"[smoke] history.getState() OK: canUndo={hist_state['canUndo']}, canRedo={hist_state['canRedo']}, count={hist_state['count']}, isDirty={hist_state['isDirty']}")
+    assert key in hist_state, f"history.get_state() missing key '{key}'"
+print(f"[smoke] history.get_state() OK: canUndo={hist_state['canUndo']}, canRedo={hist_state['canRedo']}, count={hist_state['count']}, isDirty={hist_state['isDirty']}")
 
 
 # validation.run() returns dict with 'ok' key (no crash with no manifest loaded)
@@ -265,7 +265,7 @@ print(f"[smoke] types.get() OK: moduleTypes present, puTypes present")
 
 
 # actions.check_risk() returns dict with 'risky' and 'description' keys
-raw = actions.check_risk('{"action": "manifest.applyCommand", "params": {"commandType": "RemovePU"}}')
+raw = actions.check_risk('{"action": "manifest.apply_command", "params": {"commandType": "RemovePU"}}')
 assert isinstance(raw, str), f"actions.check_risk() should return str, got {type(raw)}"
 risk_result = _parse(raw)
 assert isinstance(risk_result, dict), "actions.check_risk() must return a JSON dict"

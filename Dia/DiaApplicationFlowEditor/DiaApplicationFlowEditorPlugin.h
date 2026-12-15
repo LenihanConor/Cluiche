@@ -53,7 +53,7 @@ namespace Dia { namespace Editor {
         Dia::Core::FileWatcher mFileWatcher;
         bool mSuppressFileWatchDuringSave = false;
 
-        // Path stored so React can pull it via manifest.getState after mounting
+        // Path stored so React can pull it via manifest.get_state after mounting
         Dia::Core::Containers::String512 mPendingManifestPath;
 
         // Live connection state (used by health reporter via reference)

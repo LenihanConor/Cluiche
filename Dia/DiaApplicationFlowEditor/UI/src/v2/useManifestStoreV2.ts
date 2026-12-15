@@ -42,7 +42,7 @@ export const useManifestStoreV2 = create<ManifestStoreV2State>((set) => ({
     },
 
     refreshState: async () => {
-        const res = await bridgeRequest('manifest.getState') as any;
+        const res = await bridgeRequest('manifest.get_state') as any;
         if (res?.ok && res?.state) {
             set({
                 filePath: res.state.filePath,
