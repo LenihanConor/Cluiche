@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from client import DiaClient
+import editor_evidence
+from editor_evidence import pytest_addoption  # noqa: F401  (--evidence-dir, --retries)
 from editor_native import KeepAlive
 from editor_process import EditorProcess, REPO_ROOT
 
@@ -302,11 +304,16 @@ def _failure_context(config, plan: dict) -> str:
 def pytest_runtest_makereport(item, call):
     outcome = yield
     rep = outcome.get_result()
+    ed = _editor_for(item)
+    if ed is not None:
+        editor_evidence.note_editor(item, ed.output_path, getattr(ed, "workdir", None))
     if rep.when not in ("setup", "call") or not rep.failed:
         return
     inc = _as_inconclusive(item, rep, call)
     if inc is not None:
         reason, out_path = inc
+        if out_path:
+            editor_evidence.note_editor(item, out_path)
         path, lineno, _ = item.location
         rep.outcome = "skipped"
         rep.longrepr = (str(path), (lineno or 0) + 1, f"Skipped: {_INCONCLUSIVE_PREFIX}{reason}")
@@ -492,3 +499,4 @@ def pytest_configure(config):
         "markers",
         "allow_log_errors: skip implicit log-error assertion for this test",
     )
+    editor_evidence.configure(config, lambda: _editor_run_dir(config))

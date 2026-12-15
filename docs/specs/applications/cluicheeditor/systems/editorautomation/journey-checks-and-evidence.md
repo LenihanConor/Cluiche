@@ -2,6 +2,7 @@
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
 **Status:** Approved (2026-12-13, user)
+**Plan:** @docs/specs/applications/cluicheeditor/systems/editorautomation/journey-checks-and-evidence.plan.md
 
 ## Summary
 
