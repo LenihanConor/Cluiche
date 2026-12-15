@@ -2374,6 +2374,9 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCellDetails.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

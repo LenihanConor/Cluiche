@@ -904,3 +904,182 @@ TEST(HydrologyBalanceRun, UninitialisedSimulationAndBadInputAreErrors)
     EXPECT_STREQ("input", b.field);
 }
 }
+
+// Task 22 (AC 8, AC 22). Suite prefix HydrologyCellDetails. Reuses ExplainWorld above.
+#include <World/Hydrology/Debug/HydrologyCellDetails.h>
+#include <World/Hydrology/Debug/HydrologyLayerSource.h>
+#include <Shared/WorldSimNames.h>
+#ifdef DIA_DEBUG
+#include <World/Hydrology/Debug/HydrologyFieldOffer.h>
+#include <DraoiHexWorldView/HexWorldView.h>
+#include <DiaCellLayers/Testing/CellLayerTestSupport.h>
+#include <DiaCellLayers/Testing/FakeMirrorRegistrar.h>
+#include <memory>
+#endif
+
+namespace
+{
+using Dia::CellLayers::CellDetailBuilder;
+using Dia::CellLayers::CellDetailResult;
+using Dia::CellLayers::CellDetailRowKind;
+using CoW::Hydrology::HydrologyCellDetails;
+using CoW::Hydrology::HydrologyExplainInputs;
+using CoW::Hydrology::IHydrologyExplainSource;
+
+class FakeExplainSource : public IHydrologyExplainSource
+{
+public:
+    bool Inputs(HydrologyExplainInputs& out) const override
+    {
+        if (!ready) return false;
+        out.sim = sim;
+        out.params = params;
+        return true;
+    }
+    bool ready = true;
+    const HydrologySimulation* sim = nullptr;
+    const HydrologyParameters* params = nullptr;
+};
+
+uint32_t CountKind(const CellDetailResult& r, CellDetailRowKind k)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < r.Count(); ++i) if (r.At(i).kind == k) ++n;
+    return n;
+}
+
+TEST(HydrologyCellDetails, OneCellGivesValueRowsThroughTheHydroKeysAndTextRows)   // AC 8
+{
+    ExplainWorld w; w.Build();
+    StepWeeks(w, 2);
+    FakeExplainSource src; src.sim = &w.sim; src.params = &w.p;
+    HydrologyCellDetails d(src);
+    CellDetailResult result;
+    CellDetailBuilder b(result, nullptr);
+    d.Build(kRiverCell, b);
+    EXPECT_LE(result.Count(), CellDetailBuilder::kMaxRowsPerProvider);
+    EXPECT_FALSE(result.Truncated());
+    EXPECT_EQ(6u, CountKind(result, CellDetailRowKind::Value));
+    EXPECT_GT(CountKind(result, CellDetailRowKind::Text), 0u);
+    const Dia::Core::StringCRC flow(CoW::World::LayerSchemaKey(CoW::World::kHydro, "river_flow").c_str());
+    bool found = false;
+    const HydroCellExplanation e = ExplainHydroCell(w.sim, w.p, kRiverCell);
+    for (uint32_t i = 0; i < result.Count(); ++i)
+    {
+        const Dia::CellLayers::CellDetailRow& row = result.At(i);
+        if (row.kind == CellDetailRowKind::Value && row.schemaKey == flow) { found = true; EXPECT_EQ(e.riverFlow, row.value); }
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST(HydrologyCellDetails, TextRowsEqualTheStateReplyRowsForTheCell)   // AC 22
+{
+    ExplainWorld w; w.Build();
+    StepWeeks(w, 2);
+    FakeExplainSource src; src.sim = &w.sim; src.params = &w.p;
+    HydrologyCellDetails d(src);
+    CellDetailResult result;
+    CellDetailBuilder b(result, nullptr);
+    d.Build(kRiverCell, b);
+    HydrologyCommand c = StateCmd(); c.hasCell = true; c.cell = kRiverCell;
+    const Json::Value r = BuildStateReply(w.sim, w.p, c, HydroStateInputs());
+    ASSERT_TRUE(r["success"].asBool());
+    ASSERT_GT(r["rows"].size(), 0u);
+    uint32_t j = 0;
+    for (uint32_t i = 0; i < result.Count(); ++i)
+    {
+        const Dia::CellLayers::CellDetailRow& row = result.At(i);
+        if (row.kind != CellDetailRowKind::Text) continue;
+        ASSERT_LT(j, r["rows"].size());
+        EXPECT_EQ(r["rows"][j]["label"].asString(), std::string(row.label.AsCStr()));
+        EXPECT_EQ(r["rows"][j]["text"].asString(), std::string(row.text.AsCStr()));
+        ++j;
+    }
+    EXPECT_EQ(r["rows"].size(), j);
+}
+
+TEST(HydrologyCellDetails, UnavailableSourceOrBadCellGivesNoRows)
+{
+    ExplainWorld w; w.Build();
+    FakeExplainSource src; src.sim = &w.sim; src.params = &w.p;
+    HydrologyCellDetails d(src);
+    {
+        CellDetailResult r; CellDetailBuilder b(r, nullptr);
+        d.Build(kN, b);
+        EXPECT_EQ(0u, r.Count());
+    }
+    {
+        CellDetailResult r; CellDetailBuilder b(r, nullptr);
+        d.Build(0xFFFFFFFFu, b);   // the "none" cell
+        EXPECT_EQ(0u, r.Count());
+    }
+    src.ready = false;
+    {
+        CellDetailResult r; CellDetailBuilder b(r, nullptr);
+        d.Build(kRiverCell, b);
+        EXPECT_EQ(0u, r.Count());
+    }
+    src.ready = true;
+    HydrologySimulation empty;
+    src.sim = &empty;
+    {
+        CellDetailResult r; CellDetailBuilder b(r, nullptr);
+        d.Build(kRiverCell, b);
+        EXPECT_EQ(0u, r.Count());
+    }
+}
+
+#ifdef DIA_DEBUG
+TEST(HydrologyCellDetails, RegistersInARealHexWorldViewAndReturnsRowsForTheSelectedCell)
+{
+    using namespace Draoi::HexWorld;
+    ExplainWorld w; w.Build();
+    StepWeeks(w, 1);
+    CoW::Hydrology::HydrologyLayerSource layers;
+    layers.CaptureFrom(w.sim);
+    CoW::Hydrology::HydrologyFieldOffer offer{ layers };
+    offer.SetDimensions({ kW, kH });
+    FakeExplainSource src; src.sim = &w.sim; src.params = &w.p;
+    HydrologyCellDetails details(src);
+    EXPECT_STREQ("Hydrology detail", HydrologyCellDetails::kViewProviderName);
+
+    Dia::Graphics::CellFieldRegistry cellField;
+    Dia::CellLayers::CellLayerRegistry registry{ nullptr, &Dia::CellLayers::Testing::FakePuIdFn };
+    Dia::CellLayers::Testing::FakeMirrorRegistrar registrar;
+    Dia::CellLayers::Testing::FakePuId() = 1;
+    HexWorldView::Deps dep;
+    dep.registry = &registry;
+    dep.cellField = &cellField;
+    dep.registrar = &registrar;
+    dep.sources.push_back({ &offer, "Hydrology" });
+    Json::Value cfg, field(Json::objectValue), fields(Json::arrayValue);
+    field["id"] = "hydro.river_flow";
+    fields.append(field);
+    cfg["fields"] = fields;
+    dep.config = HexWorldViewConfig::LoadFromJson(cfg, "hydrology_view.json", dep.sources.data(),
+        static_cast<uint32_t>(dep.sources.size()), nullptr, HexWorldViewConfig::DefaultReservedKeys());
+    dep.defaultLayerId = "hydro.river_flow";
+    dep.windowSize = []() { return Dia::Maths::Vector2D(1280.0f, 720.0f); };
+    dep.getCamera = [](float& x, float& y, float& z) { x = 0; y = 0; z = 1; };
+    dep.setCamera = [](float, float, float) {};
+    dep.readInput = [](HexWorldView::InputSnapshot&) { return false; };
+    auto view = std::make_unique<HexWorldView>(dep);
+    ASSERT_TRUE(view->Build());
+    ASSERT_TRUE(details.AddTo(*view));
+    ASSERT_TRUE(view->SelectCell(static_cast<int>(kRiverCell % kW), static_cast<int>(kRiverCell / kW)));
+
+    CellDetailResult result;
+    uint32_t cell = 0;
+    ASSERT_TRUE(Dia::CellLayers::ShouldRunProviders(registry.SelectionView(&view->Grid().Desc()), true, cell));
+    EXPECT_EQ(kRiverCell, cell);
+    registry.Details().Build(&view->Grid().Desc(), cell, nullptr, result);
+    bool hasSection = false;
+    for (uint32_t i = 0; i < result.Count(); ++i)
+        if (result.At(i).kind == CellDetailRowKind::Section && std::string(result.At(i).label.AsCStr()) == "Hydrology detail") hasSection = true;
+    EXPECT_TRUE(hasSection);
+    EXPECT_GT(CountKind(result, CellDetailRowKind::Value), 0u);
+    EXPECT_GT(CountKind(result, CellDetailRowKind::Text), 0u);
+    view->Teardown();
+}
+#endif
+}
