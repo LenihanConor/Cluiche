@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cluicheeditor/systems/editorautomation/journey-checks-and-evidence.md
-**Status:** In Progress
+**Status:** Done
 
 Prerequisite Done: editor-journey-runner (fixtures `editor_app`/`editor_client`/`editor_ui` in `Cluiche/Tests/E2E/plugin.py`, `editor_ui.py`, `editor_native.py`, `editor_process.py`).
 Open Design Qs (spec): coverage scope defaults to "touched and new only" (task 7, known-gaps list); large fixture size measured in task 2.
