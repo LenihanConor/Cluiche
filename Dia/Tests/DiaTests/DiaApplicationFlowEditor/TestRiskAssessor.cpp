@@ -141,3 +141,47 @@ TEST(RiskAssessor, SafeCommand_LiveConnected_NoRisk)
     RiskReport report = RiskAssessor::Assess(cmd, state, true);
     EXPECT_FALSE(report.HasRisk());
 }
+
+// AssessType - string-keyed entry point, same table as Assess
+
+TEST(RiskAssessor, AssessType_SixRiskyConditions_Live)
+{
+    struct Row { const char* type; RiskCondition cond; };
+    const Row rows[] = {
+        { "RemovePU",             RiskCondition::RemovePU },
+        { "RemoveModule",         RiskCondition::RemoveModule },
+        { "SetStreamCapacity",    RiskCondition::ChangeStreamCapacity },
+        { "SetStreamMaxReaders",  RiskCondition::ChangeStreamMaxReaders },
+        { "SetPUFrequency",       RiskCondition::ChangeFrequency },
+        { "RemoveStage",          RiskCondition::RemoveStage },
+    };
+    for (const Row& r : rows)
+    {
+        RiskReport report = RiskAssessor::AssessType(r.type, true);
+        EXPECT_TRUE(report.HasRisk()) << r.type;
+        EXPECT_EQ(report.condition, r.cond) << r.type;
+        EXPECT_NE(report.description[0], '\0') << r.type;
+    }
+}
+
+TEST(RiskAssessor, AssessType_NotLive_NoRisk)
+{
+    EXPECT_FALSE(RiskAssessor::AssessType("RemovePU", false).HasRisk());
+    EXPECT_FALSE(RiskAssessor::AssessType("RemoveStage", false).HasRisk());
+}
+
+TEST(RiskAssessor, AssessType_SafeOrNullType_NoRisk)
+{
+    EXPECT_FALSE(RiskAssessor::AssessType("AddModule", true).HasRisk());
+    EXPECT_FALSE(RiskAssessor::AssessType("", true).HasRisk());
+    EXPECT_FALSE(RiskAssessor::AssessType(nullptr, true).HasRisk());
+}
+
+TEST(RiskAssessor, AssessType_MatchesAssessDescription)
+{
+    RemovePUCommand cmd(StringCRC("TestPU"));
+    ManifestEditorState state = MakeEmptyState();
+    RiskReport a = RiskAssessor::Assess(cmd, state, true);
+    RiskReport b = RiskAssessor::AssessType("RemovePU", true);
+    EXPECT_STREQ(a.description, b.description);
+}

@@ -1,7 +1,8 @@
 // Tests for the 10 Editor Actions actions added to DiaApplicationFlowEditorPlugin:
 //   manifest.load, manifest.save, manifest.getState, manifest.applyCommand
 //   history.undo, history.redo, history.getState
-//   validation.run, types.get, risk.check
+//   validation.run, types.get
+//   (risk.check was replaced by manifest.applyCommand riskCheck + actions.check_risk)
 //
 // These actions are registered via DualRegisterActions() into EditorActionRegistry —
 // they are NOT WebUIBridge handlers. Tests call ExecuteAction() on the registry.
@@ -15,6 +16,8 @@
 #include <DiaEditor/EditorActions/EditorActionRegistry.h>
 #include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
+#include <DiaEditor/EditorActions/EditorActionManifest.h>
+#include <DiaEditor/LiveConnection/GameConnectionManager.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 
@@ -28,6 +31,14 @@ using namespace Dia::Core;
 // the 10 actions. Tests call ExecuteAction() instead of InvokeRequestHandler().
 // ===========================================================================
 
+// GameConnectionManager whose live state the test controls (IsConnected is virtual).
+class FakeLiveConnection : public GameConnectionManager
+{
+public:
+    bool IsConnected() const override { return mLive; }
+    bool mLive = false;
+};
+
 class AppFlowEditorRegistryActionsTest : public ::testing::Test
 {
 protected:
@@ -40,6 +51,7 @@ protected:
         mRegSvc   = new EditorActionRegistryService(mRegistry);
         mServices = new PluginServiceLocator();
         mServices->RegisterService<EditorActionRegistryService>(mRegSvc);
+        mServices->RegisterService<GameConnectionManager>(&mConnection);
 
         EditorPluginContext ctx;
         ctx.mBridge       = mBridge;
@@ -53,6 +65,7 @@ protected:
 
     void TearDown() override
     {
+        mConnection.mLive = false;   // OnUnload would Disconnect() a live connection
         mPlugin.OnUnload();
         mRegistry->Shutdown();
         delete mServices;
@@ -69,6 +82,7 @@ protected:
     }
 
     DiaApplicationFlowEditorPlugin  mPlugin;
+    FakeLiveConnection              mConnection;
     WebUIBridge*                    mBridge   = nullptr;
     EditorModel*                    mModel    = nullptr;
     EditorActionRegistry*           mRegistry = nullptr;
@@ -134,10 +148,12 @@ TEST_F(AppFlowEditorRegistryActionsTest, TypesGet_Registered)
     EXPECT_NE(r.get("reason", "").asString(), "unknown_action");
 }
 
-TEST_F(AppFlowEditorRegistryActionsTest, RiskCheck_Registered)
+TEST_F(AppFlowEditorRegistryActionsTest, RiskCheckAndConfirm_NoLongerRegistered)
 {
-    Json::Value r = Execute("risk.check");
-    EXPECT_NE(r.get("reason", "").asString(), "unknown_action");
+    EXPECT_EQ(Execute("risk.check").get("reason", "").asString(), "unknown_action");
+    EXPECT_EQ(Execute("risk.confirm").get("reason", "").asString(), "unknown_action");
+    EXPECT_EQ(mRegistry->GetManifest().FindByName(StringCRC("risk.check")), nullptr);
+    EXPECT_EQ(mRegistry->GetManifest().FindByName(StringCRC("risk.confirm")), nullptr);
 }
 
 // ===========================================================================
@@ -151,7 +167,7 @@ TEST_F(AppFlowEditorRegistryActionsTest, OnUnload_RemovesAllRegistryActions)
     static const char* kActions[] = {
         "manifest.load", "manifest.save", "manifest.getState", "manifest.applyCommand",
         "history.undo", "history.redo", "history.getState",
-        "validation.run", "types.get", "risk.check"
+        "validation.run", "types.get"
     };
     for (const char* action : kActions)
     {
@@ -208,14 +224,66 @@ TEST_F(AppFlowEditorRegistryActionsTest, TypesGet_ReturnsRequiredShape)
     EXPECT_TRUE(r["puTypes"].isArray());
 }
 
-TEST_F(AppFlowEditorRegistryActionsTest, RiskCheck_NotLiveConnected_HasRiskFalse)
+static Json::Value CommandParams(const char* commandType)
 {
-    Json::Value data;
-    data["commandType"] = "RemovePU";
-    Json::Value r = Execute("risk.check", data);
-    EXPECT_TRUE(r["ok"].asBool());
-    EXPECT_TRUE(r.isMember("hasRisk"));
-    EXPECT_FALSE(r["hasRisk"].asBool());
+    Json::Value p(Json::objectValue);
+    p["commandType"] = commandType;
+    return p;
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ApplyCommandRisk_RemovePU_Live_Risky)
+{
+    mConnection.mLive = true;
+    Dia::API::CommandRisk r =
+        mRegistry->CheckActionRisk(StringCRC("manifest.applyCommand"), CommandParams("RemovePU"));
+    EXPECT_TRUE(r.risky);
+    EXPECT_NE(r.description[0], '\0');
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ApplyCommandRisk_RemovePU_Offline_NotRisky)
+{
+    mConnection.mLive = false;
+    EXPECT_FALSE(
+        mRegistry->CheckActionRisk(StringCRC("manifest.applyCommand"), CommandParams("RemovePU")).risky);
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ApplyCommandRisk_AddModule_Live_NotRisky)
+{
+    mConnection.mLive = true;
+    EXPECT_FALSE(
+        mRegistry->CheckActionRisk(StringCRC("manifest.applyCommand"), CommandParams("AddModule")).risky);
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ApplyCommandRisk_MissingOrNonStringCommandType_NotRisky)
+{
+    mConnection.mLive = true;
+    EXPECT_FALSE(
+        mRegistry->CheckActionRisk(StringCRC("manifest.applyCommand"), Json::Value(Json::objectValue)).risky);
+    Json::Value p(Json::objectValue);
+    p["commandType"] = 42;
+    EXPECT_FALSE(mRegistry->CheckActionRisk(StringCRC("manifest.applyCommand"), p).risky);
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ApplyCommandRisk_ManifestShowsHasRiskCheckAndControlEffect)
+{
+    const EditorActionEntry* e = mRegistry->GetManifest().FindByName(StringCRC("manifest.applyCommand"));
+    ASSERT_NE(e, nullptr);
+    EXPECT_TRUE(EditorActionEntryToJson(*e)["hasRiskCheck"].asBool());
+    EXPECT_EQ(e->GetMeta().effect, Dia::API::CommandEffect::kControl);
+    const EditorActionEntry* load = mRegistry->GetManifest().FindByName(StringCRC("manifest.load"));
+    ASSERT_NE(load, nullptr);
+    EXPECT_EQ(load->GetMeta().effect, Dia::API::CommandEffect::kControl);
+}
+
+TEST_F(AppFlowEditorRegistryActionsTest, ActionsCheckRisk_ThroughBuiltIn_Live)
+{
+    mRegistry->RegisterBuiltinActions();
+    mConnection.mLive = true;
+    Json::Value args(Json::objectValue);
+    args["action"] = "manifest.applyCommand";
+    args["params"] = CommandParams("RemoveStage");
+    Json::Value r = Execute("actions.check_risk", args);
+    EXPECT_TRUE(r["risky"].asBool()) << r.toStyledString();
 }
 
 TEST_F(AppFlowEditorRegistryActionsTest, HistoryUndo_NothingToUndo_ReturnsOkFalse)

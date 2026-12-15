@@ -139,14 +139,11 @@ TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_TypesRefresh)
 	EXPECT_FALSE(Invoke("types.refresh").isNull());
 }
 
-TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_RiskCheck)
+TEST_F(AppFlowEditorPluginTest, OnLoad_RiskHandlersNotRegistered)
 {
-	EXPECT_FALSE(Invoke("risk.check").isNull());
-}
-
-TEST_F(AppFlowEditorPluginTest, OnLoad_HandlerRegistered_RiskConfirm)
-{
-	EXPECT_FALSE(Invoke("risk.confirm").isNull());
+	// Replaced by the manifest.applyCommand riskCheck + actions.check_risk.
+	EXPECT_TRUE(Invoke("risk.check").isNull());
+	EXPECT_TRUE(Invoke("risk.confirm").isNull());
 }
 
 

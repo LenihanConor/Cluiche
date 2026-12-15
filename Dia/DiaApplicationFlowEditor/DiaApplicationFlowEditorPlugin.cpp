@@ -13,6 +13,7 @@
 #include <DiaApplicationFlowEditor/V2/ManifestLoader.h>
 #include <DiaApplicationFlowEditor/V2/ManifestSaver.h>
 #include <DiaApplicationFlowEditor/V2/ManifestValidator.h>
+#include <DiaApplicationFlowEditor/V2/RiskAssessor.h>
 #include <DiaApplicationFlowEditor/V2/Commands/PUCommands.h>
 #include <DiaApplicationFlowEditor/V2/Commands/ModuleCommands.h>
 #include <DiaApplicationFlowEditor/V2/Commands/StageCommands.h>
@@ -150,8 +151,6 @@ namespace Dia { namespace Editor {
     static const Dia::Core::StringCRC kReqValidationRun("validation.run");
     static const Dia::Core::StringCRC kReqTypesGet("types.get");
     static const Dia::Core::StringCRC kReqTypesRefresh("types.refresh");
-    static const Dia::Core::StringCRC kReqRiskCheck("risk.check");
-    static const Dia::Core::StringCRC kReqRiskConfirm("risk.confirm");
 
     DiaApplicationFlowEditorPlugin::DiaApplicationFlowEditorPlugin()
         : EditorPluginBase({
@@ -211,8 +210,6 @@ namespace Dia { namespace Editor {
         RegisterHandler(kReqValidationRun,        [this](const Json::Value& d) { return HandleValidationRun(d); });
         RegisterHandler(kReqTypesGet,             [this](const Json::Value& d) { return HandleTypesGet(d); });
         RegisterHandler(kReqTypesRefresh,         [this](const Json::Value& d) { return HandleTypesRefresh(d); });
-        RegisterHandler(kReqRiskCheck,            [this](const Json::Value& d) { return HandleRiskCheck(d); });
-        RegisterHandler(kReqRiskConfirm,          [this](const Json::Value& d) { return HandleRiskConfirm(d); });
 
         DualRegisterActions();
 
@@ -976,58 +973,6 @@ namespace Dia { namespace Editor {
         return HandleTypesGet(data);
     }
 
-    Json::Value DiaApplicationFlowEditorPlugin::HandleRiskCheck(const Json::Value& data)
-    {
-        Json::Value result;
-        result["ok"] = true;
-
-        if (mGameConnection == nullptr || !mGameConnection->IsConnected())
-        {
-            result["hasRisk"] = false;
-            return result;
-        }
-
-        static const char* const kRiskyCommands[] = {
-            "RemovePU", "RemoveModule",
-            "SetStreamCapacity", "SetStreamMaxReaders",
-            "SetPUFrequency", "RemoveStage"
-        };
-        static const char* const kRiskyDescriptions[] = {
-            "Removing a processing unit while live may crash the runtime.",
-            "Removing a module while live may crash the runtime.",
-            "Changing stream capacity while live will cause a runtime reconfiguration.",
-            "Changing stream max readers while live will cause a runtime reconfiguration.",
-            "Changing PU frequency while live will affect timing of the running simulation.",
-            "Removing a stage while live may leave the runtime in an inconsistent state."
-        };
-        static const unsigned int kRiskyCount =
-            sizeof(kRiskyCommands) / sizeof(kRiskyCommands[0]);
-
-        const std::string cmdType = data.isMember("commandType")
-                                    ? data["commandType"].asString() : "";
-
-        for (unsigned int i = 0; i < kRiskyCount; ++i)
-        {
-            if (cmdType == kRiskyCommands[i])
-            {
-                result["hasRisk"]     = true;
-                result["condition"]   = kRiskyCommands[i];
-                result["description"] = kRiskyDescriptions[i];
-                return result;
-            }
-        }
-
-        result["hasRisk"] = false;
-        return result;
-    }
-
-    Json::Value DiaApplicationFlowEditorPlugin::HandleRiskConfirm(const Json::Value& /*data*/)
-    {
-        Json::Value result;
-        result["ok"] = true;
-        return result;
-    }
-
     void DiaApplicationFlowEditorPlugin::OnNavigate(const Dia::Core::StringCRC& instanceId)
     {
         DIA_LOG_INFO("Editor", "DiaApplicationFlowEditorPlugin::OnNavigate: instanceId='%s'", instanceId.AsChar());
@@ -1100,7 +1045,8 @@ namespace Dia { namespace Editor {
         auto regP = [&](const char* name, const char* description, const char* category,
                         Dia::API::CommandEffect effect,
                         Dia::Editor::ActionHandler handler,
-                        const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount)
+                        const Dia::Editor::EditorActionParam* paramArr, unsigned int paramCount,
+                        Dia::API::CommandRiskCheck riskCheck = Dia::API::CommandRiskCheck())
         {
             Dia::Editor::EditorActionDescriptor d;
             d.name           = Dia::Core::StringCRC(name);
@@ -1112,6 +1058,7 @@ namespace Dia { namespace Editor {
             d.handler        = std::move(handler);
             d.meta.params     = paramArr;
             d.meta.paramCount = paramCount;
+            d.riskCheck       = std::move(riskCheck);
             api->RegisterAction(d);
         };
 
@@ -1165,12 +1112,25 @@ namespace Dia { namespace Editor {
             params[0].type        = "string";
             params[0].required    = true;
             params[0].description = "Command type string — see description for full list.";
+            Dia::API::CommandRiskCheck applyRisk = [this](const Json::Value& p) -> Dia::API::CommandRisk
+            {
+                Dia::API::CommandRisk risk;
+                if (!p.isObject() || !p.isMember("commandType") || !p["commandType"].isString())
+                    return risk;
+                const bool live = (mGameConnection != nullptr && mGameConnection->IsConnected());
+                const std::string cmdType = p["commandType"].asString();
+                const Dia::ApplicationFlow::Editor::RiskReport report =
+                    Dia::ApplicationFlow::Editor::RiskAssessor::AssessType(cmdType.c_str(), live);
+                risk.risky = report.HasRisk();
+                snprintf(risk.description, sizeof(risk.description), "%s", report.description);
+                return risk;
+            };
             regP("manifest.applyCommand",
-                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Use risk.check before risky commands when the editor is live-connected to a running game. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
+                "Executes a structural edit command against the loaded manifest and pushes the updated state to the UI. All commands are undoable via history.undo. Returns ok=true with updated canUndo/canRedo/isDirty flags on success. Use types.get to enumerate valid typeId values for AddModule/AddPU. Before risky commands while the editor is live-connected to a running game, call actions.check_risk with action=manifest.applyCommand and params containing commandType. Supported commandTypes: AddPU, RemovePU, SetPUFrequency, SetPUThread, ReorderPU, AddModule, RemoveModule, AddModuleDep, RemoveModuleDep, SetModuleStages, SetModuleStartTimeout, SetModuleStopTimeout, AddModuleChannel, RemoveModuleChannel, AddStage, RemoveStage, RenameStage, SetStageTrigger, AddStageTransition, RemoveStageTransition, SetInitialStage, ReorderStage, AddStream, RemoveStream, SetStreamKind, SetStreamPayloadType, SetStreamFromPU, SetStreamToPU, SetStreamCapacity, SetStreamMaxReaders, SetStreamOverflow, SetStreamMultiWriter.",
                 "manifest",
                 Dia::API::CommandEffect::kControl,
                 [this](const Json::Value& d) -> Json::Value { return HandleManifestApplyCommand(d); },
-                params, 1);
+                params, 1, applyRisk);
         }
 
         // 7. validation.run
@@ -1193,21 +1153,6 @@ namespace Dia { namespace Editor {
             "history",
             Dia::API::CommandEffect::kControl,
             [this](const Json::Value& d) -> Json::Value { return HandleHistoryRedo(d); });
-
-        // 10. risk.check
-        {
-            Dia::Editor::EditorActionParam params[1];
-            params[0].name        = "commandType";
-            params[0].type        = "string";
-            params[0].required    = true;
-            params[0].description = "The commandType string you are about to pass to manifest.applyCommand.";
-            regP("risk.check",
-                "Checks whether a given commandType is considered risky when the editor is live-connected to a running game instance. Returns hasRisk=false if not live-connected or if the command is safe. Returns hasRisk=true with a human-readable description of the risk if the command could destabilise the running process. Call this before manifest.applyCommand for any structural change (RemovePU, RemoveModule, SetStreamCapacity, SetStreamMaxReaders, SetPUFrequency, RemoveStage) when automation is driving a live session.",
-                "risk",
-                Dia::API::CommandEffect::kObserve,
-                [this](const Json::Value& d) -> Json::Value { return HandleRiskCheck(d); },
-                params, 1);
-        }
     }
 
 }} // namespace Dia::Editor

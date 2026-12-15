@@ -41,8 +41,6 @@ namespace Dia { namespace Editor {
         Json::Value HandleValidationRun(const Json::Value& data);
         Json::Value HandleTypesGet(const Json::Value& data);
         Json::Value HandleTypesRefresh(const Json::Value& data);
-        Json::Value HandleRiskCheck(const Json::Value& data);
-        Json::Value HandleRiskConfirm(const Json::Value& data);
 
         void DualRegisterActions();
 
