@@ -7,6 +7,7 @@
 #include <World/WorldGen/WorldGenerationModule.h>   // first: RandomStream.h must precede windows.h (min/max macros)
 #include <World/WorldGen/TerrainParticipant.h>
 #include <World/WorldGen/WorldGenTerrainSignal.h>
+#include <World/Hydrology/HydrologyModule.h>
 #include <World/AssetBundle/HexWorldAssetBundleModule.h>
 #include <World/AssetBundle/ParticipantProviders.h>
 #include <World/AssetBundle/Testing/BundleLoaderFixture.h>
@@ -63,6 +64,8 @@ namespace
     Module* CreateRng(const StringCRC& id) { return new RandomStreamModule(id); }
     Module* CreateBundle(const StringCRC& id) { g_bundle = new HexWorldAssetBundleModule(id); return g_bundle; }
     Module* CreateWg(const StringCRC& id) { g_wg = new WorldGenerationModule(id); PrepareWorldGen(*g_wg); return g_wg; }
+    HydrologyModule* g_hydro = nullptr;
+    Module* CreateHydro(const StringCRC& id) { g_hydro = new HydrologyModule(id); return g_hydro; }
 
     // Boot (initial) holds the always-on modules; World adds World Generation, as WeatherTestbed does.
     struct StagedBundleApp
@@ -73,7 +76,8 @@ namespace
 
         StagedBundleApp()
         {
-            g_bundle = nullptr; g_wg = nullptr;
+            g_bundle = nullptr; g_wg = nullptr; g_hydro = nullptr;
+            reg.Register(StringCRC("HydrologyModule"), &CreateHydro);
             reg.Register(StringCRC("MessageBusHostModule"), &CreateBus);
             reg.Register(StringCRC("RandomStreamModule"), &CreateRng);
             reg.Register(StringCRC("WorldGenerationModule"), &CreateWg);
@@ -107,7 +111,18 @@ namespace
             add("WorldGenerationModule", "World", { "MessageBusHostModule", "RandomStreamModule" }, nullptr);
             manifest.processingUnits.Add(pu);
         }
-        ~StagedBundleApp() { app.reset(); g_bundle = nullptr; g_wg = nullptr; }
+        ~StagedBundleApp() { app.reset(); g_bundle = nullptr; g_wg = nullptr; g_hydro = nullptr; }
+
+        // Adds HydrologyModule (created through its registered factory, so its type id is set). Call before Boot().
+        // It has no WorldStep/WorldGen here, so it stays Loading; only its identity is under test.
+        void AddHydrology()
+        {
+            ModuleDeclaration d;
+            d.instanceId = StringCRC("HydrologyModule");
+            d.typeId = StringCRC("HydrologyModule");
+            d.stages.Add(StringCRC("all"));
+            manifest.processingUnits[0].modules.Add(d);
+        }
 
         void Pump(int frames) { for (int i = 0; i < frames; ++i) app->Update(1.0f / 30.0f); }
 
@@ -221,6 +236,32 @@ TEST(HexWorldAssetBundleStageWiring, ProvidersAreFoundByModuleTypeIdNotRtti)
     EXPECT_EQ(AsWorldGeneration(bundleModule), nullptr);
     EXPECT_EQ(ParticipantProviderOf(nullptr), nullptr);
     EXPECT_EQ(AsWorldGeneration(nullptr), nullptr);
+}
+
+// The hydro branch: only a factory-created module has its type id set (SetTypeId is factory-only).
+TEST(HexWorldAssetBundleStageWiring, HydrologyProviderIsFoundByTypeIdWhenCreatedByTheFactory)
+{
+    StagedBundleApp f;
+    f.AddHydrology();
+    ASSERT_TRUE(f.Boot());
+    ASSERT_NE(g_hydro, nullptr);
+    Module* hydroModule = g_hydro;
+    EXPECT_EQ(hydroModule->GetTypeId(), HydrologyModule::kTypeId);
+    IWorldAssetParticipantProvider* provider = ParticipantProviderOf(hydroModule);
+    ASSERT_NE(provider, nullptr);
+    EXPECT_EQ(provider, static_cast<IWorldAssetParticipantProvider*>(g_hydro));
+    auto* participant = provider->GetParticipant(StringCRC("hydro"));
+    ASSERT_NE(participant, nullptr);
+    EXPECT_EQ(participant->Kind(), StringCRC("hydro"));
+    EXPECT_EQ(participant, g_hydro->GetParticipant(StringCRC("hydro")));
+    EXPECT_EQ(provider->GetParticipant(StringCRC("terrain")), nullptr);
+
+    // Not a provider-by-accident: the bundle module still resolves to null, and a bare (non-factory) module does too.
+    Module* bundleModule = g_bundle;
+    EXPECT_EQ(ParticipantProviderOf(bundleModule), nullptr);
+    HydrologyModule bare{ StringCRC("HydrologyModule") };
+    Module* bareModule = &bare;
+    EXPECT_EQ(ParticipantProviderOf(bareModule), nullptr);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

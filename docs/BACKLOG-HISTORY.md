@@ -279,6 +279,8 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **DiaCellFieldBake** | 2026-12-14 | F1 Fields/Classes and F3 Parallel/Tiled/Incremental Done (CellFieldBake* 241/241, goldens green); F2 moved to DraoiHexWorldRelief |
 | Dia | **DiaCellFieldBake: failed fresh Bake resets live post-pass arrays** | 2026-12-14 | Moved by `dia docs backlog move` |
 | Dia | **Command tags** (raised 2026-12-04) | 2026-12-14 | Done 2026-12-14: effect tags on all 3 registries, CommandMeta, risk checks, DiaChat gate, EditorAPI->EditorActions |
+| CoW | **Hydrology real-world ingest checks** | 2026-12-15 | Done 2026-12-15: TestHydrologyRealWorld.cpp, 5 tests |
+| CoW | **ParticipantProviderOf hydro-branch test** | 2026-12-15 | Done 2026-12-15 |
 
 ---
 

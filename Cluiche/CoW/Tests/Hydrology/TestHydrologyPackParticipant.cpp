@@ -476,7 +476,7 @@ TEST(HydrologyParticipantRegistration, OtherKindsAreNotProvided)
 
 // ParticipantProviderOf resolves by Module::GetTypeId(), which only the module factory sets (SetTypeId is private),
 // so a bare module is not found and nullptr is safe. The hydro branch itself is reached through the factory in the
-// stage-wiring path; a booted-app test for it needs HydrologyModule registered in that fixture (see Task 26 gap list).
+// stage-wiring path; the booted-app test is HexWorldAssetBundleStageWiring.HydrologyProviderIsFoundByTypeIdWhenCreatedByTheFactory.
 TEST(HydrologyParticipantRegistration, ParticipantProviderOfIsNullForAnUnregisteredModuleAndForNull)
 {
     CoW::HydrologyModule module{ StringCRC("HydrologyModule") };
