@@ -322,6 +322,56 @@ bool ExportWorldText(const WorldStructure& world, const WorldJsonContext& contex
             static_cast<unsigned>(world.regions.absorbedCells), static_cast<unsigned>(world.regions.fragmentCells),
             StratumName(biomes.Strata(), world.regions.limitedBy));
 
+    // Bed elevation (version 3): one grid row per line. A world that never filled the bed exports its surface elevation.
+    if (!world.bedElevation.empty() && world.bedElevation.size() != static_cast<size_t>(n))
+    {
+        return Fail(error, "world.bed_elevation", "bed elevation count does not match the grid");
+    }
+    out += "    \"bed_elevation\": [\n";
+    for (int y = 0; y < height; ++y)
+    {
+        out += "      ";
+        for (int x = 0; x < width; ++x)
+        {
+            const int i = y * width + x;
+            const float bed = world.bedElevation.empty() ? cells[i].elevation : world.bedElevation[static_cast<size_t>(i)];
+            if (!std::isfinite(bed))
+            {
+                char field[64];
+                std::snprintf(field, sizeof(field), "world.bed_elevation[%d]", i);
+                return Fail(error, field, "bed elevation is not finite");
+            }
+            AppendFloat(out, bed);
+            if (x + 1 < width) { out += ", "; }
+        }
+        out += (y + 1 < height) ? ",\n" : "\n";
+    }
+    out += "    ],\n";
+
+    // Basin table (version 3): one basin per line.
+    out += "    \"basin_table\": {\n";
+    Appendf(out, "      \"from_lakes_only\": %s,\n", world.basinsFromLakesOnly ? "true" : "false");
+    out += "      \"basins\": [";
+    for (size_t b = 0; b < world.basins.size(); ++b)
+    {
+        const WorldBasin& basin = world.basins[b];
+        char field[64];
+        std::snprintf(field, sizeof(field), "world.basin_table.basins[%zu]", b);
+        if (!std::isfinite(basin.spillHeight)) { return Fail(error, std::string(field) + ".spill_height", "spill height is not finite"); }
+        if (basin.spillCell < -1 || basin.spillCell >= n) { return Fail(error, std::string(field) + ".spill_cell", "spill cell is outside the grid"); }
+        out += (b == 0) ? "\n        { \"cells\": [" : ",\n        { \"cells\": [";
+        for (size_t k = 0; k < basin.cells.size(); ++k)
+        {
+            if (basin.cells[k] < 0 || basin.cells[k] >= n) { return Fail(error, std::string(field) + ".cells", "basin cell is outside the grid"); }
+            Appendf(out, k == 0 ? "%d" : ", %d", basin.cells[k]);
+        }
+        out += "], \"spill_height\": ";
+        AppendFloat(out, basin.spillHeight);
+        Appendf(out, ", \"spill_cell\": %d }", basin.spillCell);
+    }
+    out += world.basins.empty() ? "]\n" : "\n      ]\n";
+    out += "    },\n";
+
     // Sites grouped by kind, kinds sorted by their key text so the order does not depend on CRC values.
     struct KindGroup { std::string key; uint32_t crc; };
     std::vector<KindGroup> groups;

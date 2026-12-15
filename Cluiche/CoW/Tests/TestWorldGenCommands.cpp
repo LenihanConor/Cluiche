@@ -1396,12 +1396,12 @@ TEST(WorldGenCommands, ExportAndImportErrorsAreStructuredAndChangeNothing)
 
 	// A corrupt file: structured error naming the problem, session untouched.
 	std::filesystem::create_directories(dir.path);
-	{ std::ofstream f(dir.path / "broken.wld.json"); f << "{ \"format\": \"cow.world\", \"version\": 3 }"; }
+	{ std::ofstream f(dir.path / "broken.wld.json"); f << "{ \"format\": \"cow.world\", \"version\": 4 }"; }
 	Json::Value broken = Obj(); broken["name"] = "broken";
 	const Json::Value r = h.Call("cow.worldgen.import", broken);
 	EXPECT_TRUE(Failed(r));
 	EXPECT_EQ(r["field"].asString(), "version");
-	EXPECT_NE(r["error"].asString().find("Unsupported cow.world version: 3"), std::string::npos);
+	EXPECT_NE(r["error"].asString().find("Unsupported cow.world version: 4"), std::string::npos);
 	EXPECT_EQ(h.Rev(), rev);
 	EXPECT_FALSE(h.Call("cow.worldgen.status")["locked"].asBool());
 }

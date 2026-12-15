@@ -9,6 +9,7 @@
 
 #include <DiaCore/Json/external/json/json.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -364,7 +365,9 @@ static WorldImportResult ImportWorldTextImpl(const std::string& text, const Worl
     }
     {
         const Json::Value& v = root["version"];
-        if (!(v.isInt64() && v.asInt64() == static_cast<int64_t>(kWorldJsonVersion)))
+        // Version 2 (no bed / basin table) is still read; version 1 (depth_zone) is a hard cutover.
+        const int64_t kOldestReadable = 2;
+        if (!(v.isInt64() && v.asInt64() >= kOldestReadable && v.asInt64() <= static_cast<int64_t>(kWorldJsonVersion)))
         {
             const std::string shown = v.isInt64() ? std::to_string(v.asInt64()) : (v.isUInt64() ? std::to_string(v.asUInt64()) : std::string("?"));
             im.Fail("version", "Unsupported cow.world version: " + shown);
@@ -379,7 +382,9 @@ static WorldImportResult ImportWorldTextImpl(const std::string& text, const Worl
 
     const Json::Value* w = nullptr;
     if (!im.ReadObject(root, "world", "", w)) { im.issue.field = "world"; return finish(false); }
-    im.WarnUnknownFields(*w, "world", { "topology", "dimensions", "main_landmass", "cells", "strata_sets", "regions", "region_table", "sites" });
+    const bool hasBedAndBasins = root["version"].asInt64() >= 3;
+    im.WarnUnknownFields(*w, "world", { "topology", "dimensions", "main_landmass", "cells", "strata_sets", "regions", "region_table",
+                                        "bed_elevation", "basin_table", "sites" });
 
     std::string topology;
     if (!im.ReadString(*w, "topology", "world", topology)) { return finish(false); }
@@ -615,6 +620,79 @@ static WorldImportResult ImportWorldTextImpl(const std::string& text, const Worl
             sameNeighbours = fs.neighbours[k] == static_cast<int64_t>(rec.neighbours[static_cast<unsigned>(k)]);
         }
         if (!sameNeighbours) { im.Warn(path + ".neighbours: file list differs from the cells; recomputed list used"); }
+    }
+
+    // Bed elevation and basin table (version 3). Older files: bed = surface, no basins (the lakes-only table comes later).
+    if (!hasBedAndBasins)
+    {
+        world.bedElevation.resize(expectedCells);
+        for (size_t i = 0; i < expectedCells; ++i) { world.bedElevation[i] = cells[i].elevation; }
+    }
+    else
+    {
+        const Json::Value* bedJson = nullptr;
+        if (!im.ReadArray(*w, "bed_elevation", "world", bedJson)) { return finish(false); }
+        if (bedJson->size() != expectedCells)
+        {
+            im.Fail("world.bed_elevation", "Cell count mismatch: expected " + std::to_string(expectedCells) + ", got " + std::to_string(bedJson->size()));
+            return finish(false);
+        }
+        world.bedElevation.resize(expectedCells);
+        for (size_t i = 0; i < expectedCells; ++i)
+        {
+            const Json::Value& bv = (*bedJson)[static_cast<Json::ArrayIndex>(i)];
+            const std::string bpath = Index("world.bed_elevation", i);
+            if (!bv.isNumeric() || bv.isBool()) { im.Fail(bpath, "must be a number"); return finish(false); }
+            const double d = bv.asDouble();
+            if (!std::isfinite(d)) { im.Fail(bpath, "must be finite"); return finish(false); }
+            if (d < 0.0 || d > 1.0) { im.Fail(bpath, "value is outside [0, 1]"); return finish(false); }
+            world.bedElevation[i] = static_cast<float>(d);
+        }
+
+        const Json::Value* table = nullptr;
+        if (!im.ReadObject(*w, "basin_table", "world", table)) { return finish(false); }
+        im.WarnUnknownFields(*table, "world.basin_table", { "from_lakes_only", "basins" });
+        if (!im.RequireMember(*table, "from_lakes_only", "world.basin_table")) { return finish(false); }
+        if (!(*table)["from_lakes_only"].isBool()) { im.Fail("world.basin_table.from_lakes_only", "must be true or false"); return finish(false); }
+        world.basinsFromLakesOnly = (*table)["from_lakes_only"].asBool();
+        const Json::Value* basinsJson = nullptr;
+        if (!im.ReadArray(*table, "basins", "world.basin_table", basinsJson)) { return finish(false); }
+        const int64_t last = static_cast<int64_t>(expectedCells) - 1;
+        for (Json::ArrayIndex b = 0; b < basinsJson->size(); ++b)
+        {
+            const std::string bpath = Index("world.basin_table.basins", b);
+            const Json::Value& bj = (*basinsJson)[b];
+            if (!bj.isObject()) { im.Fail(bpath, "must be an object"); return finish(false); }
+            im.WarnUnknownFields(bj, bpath, { "cells", "spill_height", "spill_cell" });
+            WorldBasin basin;
+            const Json::Value* bc = nullptr;
+            if (!im.ReadArray(bj, "cells", bpath, bc)) { return finish(false); }
+            if (bc->empty()) { im.Fail(bpath + ".cells", "a basin must have at least one cell"); return finish(false); }
+            for (Json::ArrayIndex k = 0; k < bc->size(); ++k)
+            {
+                const Json::Value& cv = (*bc)[k];
+                const std::string cpath = Index(bpath + ".cells", k);
+                if (!cv.isNumeric() || cv.isBool() || !cv.isIntegral() || !cv.isInt64()) { im.Fail(cpath, "must be a cell index"); return finish(false); }
+                const int64_t ci = cv.asInt64();
+                if (ci < 0 || ci > last) { im.Fail(cpath, "cell " + std::to_string(ci) + " is outside the grid (0.." + std::to_string(last) + ")"); return finish(false); }
+                if (!basin.cells.empty() && ci <= basin.cells.back()) { im.Fail(cpath, "basin cells must be ascending with no duplicates"); return finish(false); }
+                basin.cells.push_back(static_cast<int>(ci));
+            }
+            if (!im.RequireMember(bj, "spill_height", bpath)) { return finish(false); }
+            const Json::Value& sh = bj["spill_height"];
+            if (!sh.isNumeric() || sh.isBool()) { im.Fail(bpath + ".spill_height", "must be a number"); return finish(false); }
+            if (!std::isfinite(sh.asDouble())) { im.Fail(bpath + ".spill_height", "must be finite"); return finish(false); }
+            basin.spillHeight = static_cast<float>(sh.asDouble());
+            int64_t spill = 0;
+            if (!im.ReadInt(bj, "spill_cell", bpath, -1, last, spill)) { return finish(false); }
+            if (spill >= 0 && std::binary_search(basin.cells.begin(), basin.cells.end(), static_cast<int>(spill)))
+            {
+                im.Fail(bpath + ".spill_cell", "spill cell " + std::to_string(spill) + " is inside the basin; the pour point lies outside it");
+                return finish(false);
+            }
+            basin.spillCell = static_cast<int>(spill);
+            world.basins.push_back(std::move(basin));
+        }
     }
 
     // Sites.

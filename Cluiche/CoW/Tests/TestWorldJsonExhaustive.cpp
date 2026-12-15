@@ -213,6 +213,7 @@ TEST(WorldJsonEdge, OneByOneWorldRoundTrips)
     WorldStructure w;
     w.Resize(GridDimensions{ 1, 1 });
     w.Cells()[0] = MakeCell(B("Biome.Grassland"), TerrainType::Lowland, kStratumFirst, WaterSource::None, 0.4f, 0.3f, 1, 1);
+    w.bedElevation.assign(1, 0.4f);
     RegionRecord r; r.id = 1; r.stratum = kStratumFirst; r.landmass = 1;
     w.regions.AddRegion(r);
     RecomputeRegionRecords(w, ::Draoi::HexWorld::Testing::ShippedBiomeRegistry());
@@ -258,6 +259,7 @@ TEST(WorldJsonEdge, RegionWithMoreThanSixteenNeighboursRoundTripsStably)
             w.Cells()[y * 40 + x] = MakeCell(B("Biome.Grassland"), TerrainType::Lowland, kStratumWild, WaterSource::None, 0.4f, 0.3f, region, 1);
         }
     }
+    w.bedElevation.assign(120, 0.4f);
     for (unsigned id = 1; id <= 41; ++id)
     {
         RegionRecord r; r.id = static_cast<RegionId>(id); r.stratum = kStratumWild; r.landmass = 1;

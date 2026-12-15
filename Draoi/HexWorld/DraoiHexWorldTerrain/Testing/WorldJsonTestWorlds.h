@@ -53,9 +53,8 @@ inline bool SameProvenance(const WorldProvenance& a, const WorldProvenance& b)
 inline bool SameWorld(const WorldStructure& a, const WorldStructure& b)
 {
     return SameCells(a, b) && a.mainLandmass == b.mainLandmass && a.regions == b.regions && a.sites == b.sites &&
-           SameProvenance(a.provenance, b.provenance) && a.extraStrata == b.extraStrata;
-    // bedElevation / basins / basinsFromLakesOnly are not compared yet: the JSON export/import of them lands in a later
-    // amendment-8 task, and until then a round trip does not carry them. Add them here with that task.
+           SameProvenance(a.provenance, b.provenance) && a.extraStrata == b.extraStrata &&
+           a.bedElevation == b.bedElevation && a.basins == b.basins && a.basinsFromLakesOnly == b.basinsFromLakesOnly;
 }
 
 inline WorldStructure MakeTinyWorld()
@@ -86,6 +85,13 @@ inline WorldStructure MakeTinyWorld()
     c[9]  = MakeCell(BL("Biome.Rainforest"),      TerrainType::Pass,         kStratumAncient, WaterSource::None,  0.8f,   1.0f, 2, 1, TerrainFlag::Pass);
     c[10] = MakeCell(BL("Biome.Volcanic"), TerrainType::Volcano,      kStratumAncient, WaterSource::None,  0.85f,  0.0f, 2, 1, TerrainFlag::Volcanic);
     c[11] = MakeCell(BL("Biome.Grassland"), TerrainType::Cliff,        kStratumWild,      WaterSource::None,  0.1f,   1.0f / 3.0f, 0, 2);
+
+    // Bed under the lake (cell 4) is lower than its surface; one basin spills to cell 3 (outside the basin).
+    w.bedElevation.resize(12);
+    for (int i = 0; i < 12; ++i) { w.bedElevation[static_cast<size_t>(i)] = c[i].elevation; }
+    w.bedElevation[4] = 0.3f;
+    w.basins.push_back(WorldBasin{ std::vector<int>{ 4 }, 0.45f, 3 });
+    w.basinsFromLakesOnly = false;
 
     RegionRecord r1;
     r1.id = 1; r1.stratum = kStratumFirst; r1.landmass = 1; r1.isIsland = false; r1.primaryBiome = BL("Biome.Grassland");

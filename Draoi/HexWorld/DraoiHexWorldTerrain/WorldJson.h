@@ -1,4 +1,4 @@
-// S-1 World Generation: JSON export and import of a WorldStructure (schema "cow.world" v1).
+// S-1 World Generation: JSON export and import of a WorldStructure (schema "cow.world" v3).
 // Pure logic (no files, no Dia module state): text in, text out. File handling is WorldFiles.h, the session
 // lock is WorldGenSession.
 //
@@ -22,7 +22,7 @@ namespace Draoi {
 namespace HexWorld {
 
 constexpr const char* kWorldJsonFormat   = "cow.world";
-constexpr uint32_t    kWorldJsonVersion  = 2;
+constexpr uint32_t    kWorldJsonVersion  = 3;   // 3: bed_elevation + basin_table; 2: depth_zone became stratum
 constexpr const char* kWorldJsonTopology = "hex_flat_odd_q";
 constexpr const char* kWorldFileExtension = ".wld.json";
 

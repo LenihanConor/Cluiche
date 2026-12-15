@@ -140,6 +140,9 @@ TEST(WorldJsonImport, AC2_GeneratedWorldsRoundTripExactly_TwentyWorldsAcrossShap
             ASSERT_TRUE(r.ok) << shape.name << " " << seed << ": " << r.error.field << ": " << r.error.message;
             EXPECT_TRUE(r.warnings.empty()) << shape.name << " " << seed << ": " << r.warnings.front();
             EXPECT_TRUE(SameCells(original, imported)) << shape.name << " " << seed;
+            EXPECT_TRUE(original.bedElevation == imported.bedElevation) << shape.name << " " << seed;
+            EXPECT_TRUE(original.basins == imported.basins) << shape.name << " " << seed;
+            EXPECT_EQ(original.basinsFromLakesOnly, imported.basinsFromLakesOnly) << shape.name << " " << seed;
             EXPECT_TRUE(original.regions == imported.regions) << shape.name << " " << seed;
             EXPECT_TRUE(original.sites == imported.sites) << shape.name << " " << seed;
             EXPECT_TRUE(SameProvenance(original.provenance, imported.provenance)) << shape.name << " " << seed;
@@ -270,7 +273,7 @@ TEST_F(WorldJsonBiomeIds, ExportWritesTheRegistryHashAsHex)
     const Json::Value root = Parse(Export(MakeTinyWorld()));
     ASSERT_TRUE(root["provenance"].isMember("biome_registry_hash"));
     EXPECT_EQ(root["provenance"]["biome_registry_hash"].asString(), HexOf(ShippedBiomeRegistry().Hash()));
-    EXPECT_EQ(root["version"].asUInt(), kWorldJsonVersion);   // 2: depth_zone became stratum
+    EXPECT_EQ(root["version"].asUInt(), kWorldJsonVersion);   // 3: bed_elevation + basin_table
 }
 
 TEST_F(WorldJsonBiomeIds, DifferentHashLogsExactlyOneWarningAndStillImports)
@@ -414,7 +417,7 @@ TEST(WorldJsonImport, AC3b_CellCountNotMatchingTheDimensionsIsRejected)
 
 TEST(WorldJsonImport, AC3d_AC5_UnsupportedVersionIsRejectedWithTheSpecMessage)
 {
-    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["version"] = 3; }), "version", "Unsupported cow.world version: 3");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["version"] = 4; }), "version", "Unsupported cow.world version: 4");
     ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["version"] = 1; }), "version", "Unsupported cow.world version: 1");   // hard cutover: v1 (depth_zone) files are refused
     ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["version"] = 0; }), "version", "Unsupported cow.world version: 0");
     ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["version"] = -1; }), "version", "Unsupported cow.world version: -1");
@@ -583,7 +586,7 @@ TEST(WorldJsonImport, DuplicateKeysCommentsNaNAndTrailingTextAreRejected)
     WorldStructure out;
     // Duplicate "version" key.
     std::string dup = good;
-    dup.replace(dup.find("\"version\": 2,"), 13, "\"version\": 2, \"version\": 2,");
+    dup.replace(dup.find("\"version\": 3,"), 13, "\"version\": 3, \"version\": 3,");
     EXPECT_FALSE(Import(dup, out).ok);
     // NaN where a number belongs (not valid JSON).
     std::string nan = good;
@@ -970,4 +973,96 @@ TEST(WorldJsonImport, WorldSavedUnderRenamedZonesIsRefusedByTheDefaultTable)
     EXPECT_TRUE(Import(text, back, ctx).ok);        // round trips under its own table
     WorldStructure refused;
     EXPECT_FALSE(Import(text, refused).ok);          // the default table lacks the names
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Amendment 8 (AC 32, 33, 35): version 3 carries the bed elevation and the basin table
+// ---------------------------------------------------------------------------------------------------------------------
+
+TEST(WorldJsonImportBedBasin, AC32_ExportWritesVersion3BedAndBasinTable)
+{
+    const Json::Value root = Parse(Export(MakeTinyWorld()));
+    EXPECT_EQ(root["version"].asUInt(), 3u);
+    const Json::Value& w = root["world"];
+    ASSERT_TRUE(w["bed_elevation"].isArray());
+    EXPECT_EQ(w["bed_elevation"].size(), 12u);
+    ASSERT_TRUE(w["basin_table"].isObject());
+    EXPECT_FALSE(w["basin_table"]["from_lakes_only"].asBool());
+    ASSERT_EQ(w["basin_table"]["basins"].size(), 1u);
+    EXPECT_EQ(w["basin_table"]["basins"][0]["spill_cell"].asInt(), 3);
+}
+
+TEST(WorldJsonImportBedBasin, AC33_TinyWorldBedBasinsAndFlagRoundTripExactly)
+{
+    WorldStructure original = MakeTinyWorld();
+    original.basinsFromLakesOnly = true;
+    original.basins.push_back(WorldBasin{ std::vector<int>{ 9, 10 }, 0.9f, -1 });
+    WorldStructure imported;
+    const WorldImportResult r = Import(Export(original), imported);
+    ASSERT_TRUE(r.ok) << r.error.field << ": " << r.error.message;
+    EXPECT_EQ(imported.bedElevation, original.bedElevation);
+    EXPECT_EQ(imported.basins, original.basins);
+    EXPECT_TRUE(imported.basinsFromLakesOnly);
+    EXPECT_TRUE(SameWorld(original, imported));
+    EXPECT_EQ(Export(original), Export(imported));
+}
+
+TEST(WorldJsonImportBedBasin, AC33_EmptyBasinTableRoundTrips)
+{
+    WorldStructure original = MakeTinyWorld();
+    original.basins.clear();
+    WorldStructure imported;
+    ASSERT_TRUE(Import(Export(original), imported).ok);
+    EXPECT_TRUE(imported.basins.empty());
+    EXPECT_EQ(Export(original), Export(imported));
+}
+
+TEST(WorldJsonImportBedBasin, MalformedBasinTableNamesTheField)
+{
+    const auto basin = [](Json::Value& r) -> Json::Value& { return r["world"]["basin_table"]["basins"][0]; };
+    const auto cellsOf = [](Json::Value& b, std::initializer_list<int> list)
+    {
+        Json::Value arr(Json::arrayValue);
+        for (int c : list) { arr.append(c); }
+        b["cells"] = arr;
+    };
+    const std::string f = "world.basin_table.basins[0]";
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { cellsOf(basin(r), { 4, 12 }); }), f + ".cells[1]");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { cellsOf(basin(r), { -1 }); }), f + ".cells[0]");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { cellsOf(basin(r), {}); }), f + ".cells");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { cellsOf(basin(r), { 5, 4 }); }), f + ".cells[1]");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { cellsOf(basin(r), { 4, 4 }); }), f + ".cells[1]");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { basin(r)["spill_cell"] = 12; }), f + ".spill_cell");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { basin(r)["spill_cell"] = -2; }), f + ".spill_cell");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { basin(r)["spill_cell"] = 4; }), f + ".spill_cell", "inside");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { basin(r)["spill_height"] = "high"; }), f + ".spill_height");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { basin(r).removeMember("spill_cell"); }), f + ".spill_cell");
+    ExpectRejected(Edited(MakeTinyWorld(), [&](Json::Value& r) { r["world"]["basin_table"]["from_lakes_only"] = 1; }), "world.basin_table.from_lakes_only");
+}
+
+TEST(WorldJsonImportBedBasin, MissingOrBadBedAndBasinDataInVersion3IsAnError)
+{
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"].removeMember("bed_elevation"); }), "world.bed_elevation");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"].removeMember("basin_table"); }), "world.basin_table");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"]["bed_elevation"].append(0.5); }), "world.bed_elevation", "expected 12");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"]["bed_elevation"][3] = "x"; }), "world.bed_elevation[3]");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"]["bed_elevation"][3] = 1.5; }), "world.bed_elevation[3]");
+    ExpectRejected(Edited(MakeTinyWorld(), [](Json::Value& r) { r["world"]["basin_table"].removeMember("basins"); }), "world.basin_table.basins");
+}
+
+TEST(WorldJsonImportBedBasin, Version2FilesStillImportWithBedEqualToSurface)
+{
+    const std::string text = Edited(MakeTinyWorld(), [](Json::Value& r)
+    {
+        r["version"] = 2;
+        r["world"].removeMember("bed_elevation");
+        r["world"].removeMember("basin_table");
+    });
+    WorldStructure imported;
+    const WorldImportResult res = Import(text, imported);
+    ASSERT_TRUE(res.ok) << res.error.field << ": " << res.error.message;
+    ASSERT_EQ(imported.bedElevation.size(), 12u);
+    for (int i = 0; i < 12; ++i) { EXPECT_EQ(imported.bedElevation[static_cast<size_t>(i)], imported.Cells()[i].elevation); }
+    EXPECT_TRUE(imported.basins.empty());
+    EXPECT_FALSE(imported.basinsFromLakesOnly);
 }

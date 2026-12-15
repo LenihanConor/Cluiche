@@ -427,7 +427,7 @@ TEST(WorldJsonExport, GoldenTextForTheTinyWorld)
     const std::string text = Export(MakeTinyWorld());
     static const char kExpected[] = R"JSON({
   "format": "cow.world",
-  "version": 2,
+  "version": 3,
   "provenance": {
     "seed": 1311768467294899695,
     "generator_version": 1,
@@ -480,6 +480,17 @@ TEST(WorldJsonExport, GoldenTextForTheTinyWorld)
       { "id": 2, "stratum": "AncientInteriors", "landmass": 1, "is_island": false, "primary_biome": "Biome.Desert", "purity": 0.200000003, "cell_count": 5, "centre_cell": 10, "neighbours": [1] }
     ],
     "region_table": { "absorbed_cells": 2, "fragment_cells": 1, "limited_by": "WildReaches" },
+    "bed_elevation": [
+      0, 0, 0.349999994, 0.5,
+      0.300000012, 0.409999996, 0.899999976, 0.699999988,
+      1, 0.800000012, 0.850000024, 0.100000001
+    ],
+    "basin_table": {
+      "from_lakes_only": false,
+      "basins": [
+        { "cells": [4], "spill_height": 0.449999988, "spill_cell": 3 }
+      ]
+    },
     "sites": {
       "CoW.Node.Corridor": [
         { "cell": 6, "region": 2, "variant": 0, "flags": 261 },
