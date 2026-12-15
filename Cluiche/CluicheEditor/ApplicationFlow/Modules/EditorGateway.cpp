@@ -17,28 +17,6 @@ namespace Cluiche
 	{
 		namespace
 		{
-			const char kPortPrefix[] = "--gateway-port=";
-
-			// Digits only, 1..65535.
-			bool ParsePort(const char* text, uint16_t& out)
-			{
-				if (text == nullptr || text[0] == '\0')
-					return false;
-				uint32_t value = 0;
-				for (const char* p = text; *p != '\0'; ++p)
-				{
-					if (*p < '0' || *p > '9')
-						return false;
-					value = value * 10u + static_cast<uint32_t>(*p - '0');
-					if (value > 65535u)
-						return false;
-				}
-				if (value == 0u)
-					return false;
-				out = static_cast<uint16_t>(value);
-				return true;
-			}
-
 			std::string ToCompactString(const Json::Value& v)
 			{
 				Json::StreamWriterBuilder w;
@@ -54,34 +32,19 @@ namespace Cluiche
 
 		void ParseGatewayArgs(int argc, const char* const* argv, GatewayOptions& out)
 		{
+			GatewayOptionsFrom(EditorLaunchOptions::Parse(argc, argv), out);
+		}
+
+		void GatewayOptionsFrom(const EditorLaunchOptions& launch, GatewayOptions& out)
+		{
 			out = GatewayOptions();
-			if (argv == nullptr)
-				return;
-			const size_t prefixLen = sizeof(kPortPrefix) - 1;
-			for (int i = 1; i < argc; ++i)
+			out.automation = launch.Automation();
+			if (launch.GatewayPortInvalid())
+				out.portInvalid = true;
+			else if (launch.GatewayPortGiven())
 			{
-				const char* arg = argv[i];
-				if (arg == nullptr)
-					continue;
-				if (std::strcmp(arg, "--automation") == 0)
-				{
-					out.automation = true;
-				}
-				else if (std::strncmp(arg, kPortPrefix, prefixLen) == 0)
-				{
-					uint16_t port = 0;
-					if (ParsePort(arg + prefixLen, port))
-					{
-						out.port            = port;
-						out.hasPortOverride = true;
-						out.portInvalid     = false;
-					}
-					else
-					{
-						out.hasPortOverride = false;
-						out.portInvalid     = true;
-					}
-				}
+				out.hasPortOverride = true;
+				out.port            = launch.GatewayPort();
 			}
 		}
 

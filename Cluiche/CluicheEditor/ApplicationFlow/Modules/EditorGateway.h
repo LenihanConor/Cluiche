@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../EditorLaunchOptions.h"
+
 #include <DiaDebugServer/ISimRequestSink.h>
 #include <DiaDebugServer/SimHostedTypes.h>
 #include <DiaEditor/EditorActions/EditorActionManifest.h>
@@ -30,6 +32,9 @@ namespace Cluiche
 
 		// Parses argv[1..argc-1] (argv[0] is the exe and is skipped). Unknown arguments are ignored.
 		void ParseGatewayArgs(int argc, const char* const* argv, GatewayOptions& out);
+
+		// Maps the shared launch options onto the gateway view of them.
+		void GatewayOptionsFrom(const EditorLaunchOptions& launch, GatewayOptions& out);
 
 		// The editor side of the deferred dispatch (EAU-004), kept free of the module lifecycle so it can be tested
 		// against an in-memory DebugServer (no socket).

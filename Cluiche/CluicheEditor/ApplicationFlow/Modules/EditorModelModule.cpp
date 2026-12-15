@@ -1,4 +1,5 @@
 #include "EditorModelModule.h"
+#include "../EditorLaunchOptions.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -24,75 +25,6 @@ namespace Cluiche
 
 		namespace
 		{
-			// Parse command-line arguments from GetCommandLineW():
-			//   - Bare path (no prefix)       -> outProjectPath  (.cluicheproj)
-			//   - --project=<path>            -> outDiagamePath  (.diagame)
-			// Strips the exe argv[0] first.
-			void ParseCommandLine(char* outProjectPath, unsigned int projectPathSize,
-			                      char* outDiagamePath, unsigned int diagamePathSize)
-			{
-				if (projectPathSize > 0) outProjectPath[0] = '\0';
-				if (diagamePathSize > 0) outDiagamePath[0]  = '\0';
-
-				LPWSTR fullCmd = GetCommandLineW();
-				if (fullCmd == nullptr || fullCmd[0] == L'\0') return;
-
-				// Skip exe argv[0].
-				LPWSTR p = fullCmd;
-				if (*p == L'"')
-				{
-					++p;
-					while (*p && *p != L'"') ++p;
-					if (*p == L'"') ++p;
-				}
-				else
-				{
-					while (*p && *p != L' ' && *p != L'\t') ++p;
-				}
-
-				while (*p == L' ' || *p == L'\t') ++p;
-
-				// Process each argument.
-				while (*p != L'\0')
-				{
-					// Skip leading whitespace between args.
-					while (*p == L' ' || *p == L'\t') ++p;
-					if (*p == L'\0') break;
-
-					// Extract the argument token into a wide buffer.
-					wchar_t arg[512] = {0};
-					wchar_t* dest = arg;
-					wchar_t* end  = arg + (sizeof(arg) / sizeof(arg[0])) - 1;
-
-					if (*p == L'"')
-					{
-						++p;
-						while (*p && *p != L'"' && dest < end) *dest++ = *p++;
-						if (*p == L'"') ++p;
-					}
-					else
-					{
-						while (*p && *p != L' ' && *p != L'\t' && dest < end) *dest++ = *p++;
-					}
-					*dest = L'\0';
-
-					// Check for --project=<path>
-					static const wchar_t kProjectPrefix[] = L"--project=";
-					static const int kProjectPrefixLen = 10;
-					if (wcsncmp(arg, kProjectPrefix, kProjectPrefixLen) == 0)
-					{
-						WideCharToMultiByte(CP_UTF8, 0, arg + kProjectPrefixLen, -1,
-						                    outDiagamePath, static_cast<int>(diagamePathSize), nullptr, nullptr);
-					}
-					else if (arg[0] != L'-' && outProjectPath[0] == '\0')
-					{
-						// First non-flag argument is the .cluicheproj path.
-						WideCharToMultiByte(CP_UTF8, 0, arg, -1,
-						                    outProjectPath, static_cast<int>(projectPathSize), nullptr, nullptr);
-					}
-				}
-			}
-
 			// Startup game-scope discovery (see GameScopeDiscovery). Known games = union of
 			//   - editor.cluicheproj "game_roots" (paths relative to the file; default: "assets" next to the exe)
 			//   - editor_state.last_project and editor_state.recent_projects
@@ -194,7 +126,11 @@ namespace Cluiche
 
 		Dia::ApplicationFlow::StartResult EditorModelModule::DoStart()
 		{
-			ParseCommandLine(mProjectPath, kMaxProjectPathLength, mDiagamePath, kMaxProjectPathLength);
+			{
+				const EditorLaunchOptions& launch = EditorLaunchOptions::Get();
+				strncpy_s(mProjectPath, kMaxProjectPathLength, launch.ProjectPath().c_str(), _TRUNCATE);
+				strncpy_s(mDiagamePath, kMaxProjectPathLength, launch.DiagamePath().c_str(), _TRUNCATE);
+			}
 			DIA_LOG_INFO("Editor", "EditorModelModule::DoStart mProjectPath='%s' mDiagamePath='%s'",
 				mProjectPath[0] ? mProjectPath : "<empty>",
 				mDiagamePath[0] ? mDiagamePath : "<empty>");

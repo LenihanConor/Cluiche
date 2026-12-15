@@ -51,6 +51,7 @@
     <ClCompile Include="ApplicationFlow\Modules\EditorGatewayModule.cpp" />
     <ClCompile Include="ApplicationFlow\Modules\EditorAutomation.cpp" />
     <ClCompile Include="ApplicationFlow\Modules\EditorAutomationModule.cpp" />
+    <ClCompile Include="ApplicationFlow\EditorLaunchOptions.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\EditorModelModule.h" />
@@ -67,6 +68,7 @@
     <ClInclude Include="ApplicationFlow\Modules\EditorGatewayModule.h" />
     <ClInclude Include="ApplicationFlow\Modules\EditorAutomation.h" />
     <ClInclude Include="ApplicationFlow\Modules\EditorAutomationModule.h" />
+    <ClInclude Include="ApplicationFlow\EditorLaunchOptions.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CluicheEditor.rc" />

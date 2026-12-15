@@ -61,6 +61,9 @@
     <ClCompile Include="ApplicationFlow\Modules\EditorAutomationModule.cpp">
       <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\EditorLaunchOptions.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\CommandHistoryModule.h">
@@ -104,6 +107,9 @@
     </ClInclude>
     <ClInclude Include="ApplicationFlow\Modules\EditorAutomationModule.h">
       <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\EditorLaunchOptions.h">
+      <Filter>ApplicationFlow</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

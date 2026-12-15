@@ -2,11 +2,6 @@
 #include "EditorActionModule.h"
 #include "EditorModelModule.h"
 
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <shellapi.h>
-#pragma comment(lib, "shell32.lib")
-
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaDebugServer/DebugServer.h>
 #include <DiaEditor/Project/ProjectContext.h>
@@ -59,30 +54,7 @@ namespace Cluiche
 		GatewayOptions EditorGatewayModule::ReadProcessOptions()
 		{
 			GatewayOptions options;
-			int argc = 0;
-			LPWSTR* argvW = CommandLineToArgvW(GetCommandLineW(), &argc);
-			if (argvW == nullptr)
-			{
-				DIA_LOG_WARNING("EditorGateway", "EditorGatewayModule: could not read the command line, gateway stays off");
-				return options;
-			}
-
-			std::vector<std::string> utf8(static_cast<size_t>(argc));
-			std::vector<const char*> argv(static_cast<size_t>(argc));
-			for (int i = 0; i < argc; ++i)
-			{
-				const int bytes = WideCharToMultiByte(CP_UTF8, 0, argvW[i], -1, nullptr, 0, nullptr, nullptr);
-				if (bytes > 0)
-				{
-					utf8[i].resize(static_cast<size_t>(bytes));
-					WideCharToMultiByte(CP_UTF8, 0, argvW[i], -1, &utf8[i][0], bytes, nullptr, nullptr);
-					utf8[i].resize(static_cast<size_t>(bytes - 1));
-				}
-				argv[i] = utf8[i].c_str();
-			}
-			LocalFree(argvW);
-
-			ParseGatewayArgs(argc, argv.data(), options);
+			GatewayOptionsFrom(EditorLaunchOptions::Get(), options);
 			return options;
 		}
 
