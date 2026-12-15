@@ -177,6 +177,8 @@
     <ClCompile Include="World\Hydrology\HydrologyParameterRules.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyParameterStore.cpp" />
     <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologySaveFields.cpp" />
+    <ClCompile Include="World\Hydrology\HydrologySaveParticipant.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -393,6 +395,8 @@
     <ClInclude Include="World\Hydrology\HydrologyParameterStore.h" />
     <ClInclude Include="World\Hydrology\HydrologyCause.h" />
     <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h" />
+    <ClInclude Include="World\Hydrology\HydrologySaveFields.h" />
+    <ClInclude Include="World\Hydrology\HydrologySaveParticipant.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

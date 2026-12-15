@@ -6,6 +6,7 @@
 #include <DiaCore/FilePath/PathStore.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
 #include <Shared/WorldSimNames.h>
+#include <World/Hydrology/HydrologySaveFields.h>
 #include <World/Hydrology/HydrologySidecarSource.h>
 #include <World/Hydrology/HydrologyTerrainBuilder.h>
 
@@ -54,6 +55,7 @@ public:
         view.width = terrain.width;
         view.height = terrain.height;
         view.seed = world->provenance.seed;
+        view.contentHash = Hydrology::ParseWorldContentHash(mWorldGen.GetWorldContentHash());   // 0 = absent
         return true;
     }
 
@@ -456,6 +458,57 @@ Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* HydrologyModule::GetPartic
     return kind == mPackParticipant.Kind() ? &mPackParticipant : nullptr;
 }
 
+// Registers cow.hydro with SaveLoadModule (soft: no SaveLoadModule means no registration and the module still runs).
+// Registered after GameSpeed and RandomStreams (their DoStart runs first) and before DeferredStep's participant, which attaches on
+// its first DoUpdate. There is no world ISaveable (TerrainParticipant is an asset-bundle participant), so nothing else to order against.
+void HydrologyModule::RegisterSaveParticipant(SaveLoadModule* saveLoad)
+{
+    if (saveLoad == nullptr || mSaveLoad != nullptr) { return; }
+    const Dia::Core::StringCRC id(World::SaveId(World::kHydro).c_str());
+    if (saveLoad->RegisterParticipant(id, &mSaveParticipant))
+    {
+        mSaveLoad = saveLoad;
+        DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: save participant '%s' registered", World::SaveId(World::kHydro).c_str());
+    }
+    else
+    {
+        DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: save participant '%s' could not be registered", World::SaveId(World::kHydro).c_str());
+    }
+}
+
+void HydrologyModule::UnregisterSaveParticipant()
+{
+    if (mSaveLoad != nullptr)
+        mSaveLoad->UnregisterParticipant(Dia::Core::StringCRC(World::SaveId(World::kHydro).c_str()));
+    mSaveLoad = nullptr;
+}
+
+// Hands the state sidecar schema (ValueSchemaService stream, or the injected registry) to the save participant. Until it
+// succeeds Validate accepts only a ready:false record. One attempt per start once a source exists; a failure is logged once.
+void HydrologyModule::TryConfigureSaveSchema()
+{
+    if (mSchemaAttempted || mSaveParticipant.IsConfigured()) { return; }
+    Draoi::HexWorld::SaveError err;
+    bool ok = false;
+    if (mUseTestHosts)
+    {
+        if (mTestHosts.schema == nullptr) { return; }
+        mSchemaAttempted = true;
+        ok = mSaveParticipant.ConfigureSchema(*mTestHosts.schema, err);
+    }
+    else
+    {
+        if (!mSchemaReader.IsConnected() || !mSchemaReader.IsAvailable()) { return; }
+        mSchemaAttempted = true;
+        ok = mSaveParticipant.ConfigureSchema(mSchemaReader.Get(), err);
+    }
+    if (!ok)
+    {
+        DIA_LOG_WARNING(Hydrology::kLogChannel, "HYD: hydrology save schema not configured (field '%s'); only a ready:false record will load",
+                        err.field.AsCStr());
+    }
+}
+
 Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
 {
     using Dia::ApplicationFlow::StartResult;
@@ -564,6 +617,8 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     mWorldStep = worldStep;
     mRegistered = true;
     WireWeather(ResolveWeather());
+    RegisterSaveParticipant(mUseTestHosts ? mTestHosts.saveLoad : mSaveLoadRef.Get());
+    TryConfigureSaveSchema();
 
     if (bus != nullptr)
     {
@@ -682,6 +737,7 @@ void HydrologyModule::StartDataWatch()
 
 void HydrologyModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
+    TryConfigureSaveSchema();
     mWatcher.Update();
     if (mReloadWanted)
     {
@@ -721,6 +777,8 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
         mWorldStep->UnregisterStage(StageId());
     mRegistered = false;
     mWorldStep = nullptr;
+    UnregisterSaveParticipant();
+    mSchemaAttempted = false;
     mFieldSource.SetSimulation(nullptr);
     mCellFields.Clear();
     mCellReadsForbidden = false;

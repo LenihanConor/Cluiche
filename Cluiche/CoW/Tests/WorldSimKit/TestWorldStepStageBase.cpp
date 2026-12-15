@@ -484,6 +484,39 @@ TEST_F(WorldStepStageBaseTest, RestoreWithNotReadyRecordClearsTheMutationQueue)
     EXPECT_EQ(0u, stage.QueueCount());
 }
 
+TEST_F(WorldStepStageBaseTest, RestoreWithNotReadyRecordOverALiveActiveSimLeavesItUntouched)
+{
+    stage.SpinUpNow(1);
+    stage.Capture(5);
+    stage.Run(exec);
+    stage.Commit();
+    ASSERT_TRUE(stage.HasActive());
+    ASSERT_TRUE(stage.IsReady());
+    hooks.log.Clear();
+    Json::Value record(Json::objectValue);
+    record["ready"] = false;
+    EXPECT_EQ(RestoreResult::kNotReady, stage.Restore(record));
+    EXPECT_FALSE(stage.SpinUpRunning()) << "no spin-up over a live sim";
+    EXPECT_TRUE(stage.HasActive());
+    EXPECT_TRUE(stage.IsReady());
+    stage.Update();
+    EXPECT_FALSE(stage.HasPending()) << "nothing to promote over the live sim";
+    EXPECT_EQ(1u, stage.TargetRevision());
+    EXPECT_TRUE(stage.IsReadyForRevision(1));
+}
+
+TEST_F(WorldStepStageBaseTest, RestoreWithNotReadyRecordOverALivePendingSimLeavesItUntouched)
+{
+    stage.SpinUpNow(1);
+    ASSERT_TRUE(stage.HasPending());
+    Json::Value record(Json::objectValue);
+    record["ready"] = false;
+    EXPECT_EQ(RestoreResult::kNotReady, stage.Restore(record));
+    EXPECT_FALSE(stage.SpinUpRunning());
+    EXPECT_TRUE(stage.HasPending());
+    EXPECT_TRUE(stage.IsReady());
+}
+
 TEST_F(WorldStepStageBaseTest, AfterRestoreAReAnnounceOfTheSameRevisionDoesNotClearTheQueue)
 {
     // Spin up revision 1

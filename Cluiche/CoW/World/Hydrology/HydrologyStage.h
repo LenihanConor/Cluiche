@@ -86,6 +86,20 @@ public:
     // without superseding the revision.
     std::function<bool(uint32_t)> spinUpCancelProbe;
     bool ExtraReady() const override { return HasWaterInput(); }
+    // Restore step 3: `basin_count` must be an integer within the world's own basin table (and the record cap). The exact
+    // working-basin count is checked by sim.RestoreCommitted's array-length validation (a mismatch discards the restore).
+    // Also compares the saved world_hash with the world's content hash, only when BOTH are non-zero (absent skips the check).
+    // false = discard; ExtraCountMismatchReason names both values for the one discard Warning.
+    bool ExtraCountMatches(const Json::Value& record, const WorldStep::WorldView& world) const override;
+    const char* ExtraCountMismatchReason() const override { return mMismatchReason; }
+    // Restore step 4: DecodeRecord against saveSpec/registry, then sim.RestoreCommitted (committed fields, basins, biome, week).
+    bool RestoreCommitted(Sim& sim, const Json::Value& record) override;
+    // Pending blob: the working set (the in-flight step's result) after the kit header; the committed set is not touched.
+    void WritePendingFields(Json::Value& blob, const Sim& sim) override;
+    // Pending blob: decode (arrays against the active sim's counts, finite totals), then sim.RestoreCompleted fills the working
+    // set. The base re-arms the captured day, step validity and revision from step_day. false = the stage is not ready.
+    bool RestorePending(Sim& sim, const Json::Value& blob, const Json::Value& committed) override;
+    const WorldStep::RecordSpec* saveSpec = nullptr;   // borrowed from the save participant
     bool LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::StepKey key) override;
     void ApplyEntry(Sim& working, HydrologyStepLatch& latch, const HydrologyEntry& entry) override;
     void RunStep(Sim& working, const HydrologyStepLatch& latch, Dia::ParallelExecutor::IParallelExecutor& executor) override;
@@ -117,6 +131,12 @@ public:
     Draoi::HexWorld::Hydrology::HydrologyParameters params;                // test hook value, see SnapshotParameters
     Draoi::HexWorld::Hydrology::HydrologyParameters lastLatchedParams;     // what the latest Capture latched (SimPU; tests, debug)
     bool hasLatchedParams = false;                                         // a Capture has latched lastLatchedParams
+    // The ParameterFile::Hash() of the snapshot the latest Capture latched, and of the one the committed state was computed
+    // under (set at Commit). The save writes the committed one, so a reload applied for a step still in flight, or queued and
+    // not applied, never reaches a record whose state predates it. Cleared with the world; the live hash stands in until a step commits.
+    uint64_t latchedParamsHash = 0;
+    uint64_t committedParamsHash = 0;
+    bool hasCommittedParamsHash = false;
     // Biome edits applied at Capture and dropped only when the step commits, so a retried Capture re-applies them
     // and a discarded step does not lose them. Cleared with the world (a new world's cells are not the old ones).
     Dia::Core::Containers::DynamicArray<Draoi::HexWorld::Hydrology::BiomeEdit> pendingEdits;
@@ -159,6 +179,7 @@ private:
     bool mViewOverDriverLogged = false;
     uint32_t mNextSlot = 0;
     Json::Value mSlots[kSlotCount];
+    mutable char mMismatchReason[160] = "saved counts do not match the world";   // SimPU (Restore), set by ExtraCountMatches
 };
 
 namespace Detail {
@@ -215,6 +236,9 @@ public:
     void SetSpinUpCancelProbeForTest(std::function<bool(uint32_t)> probe) { hooks.spinUpCancelProbe = std::move(probe); }
     void SetWorldSource(IHydrologyWorldSource* source) { mSource = source; }
     void SetRegistry(const Draoi::HexWorld::BiomeRegistry* registry) { hooks.registry = registry; }
+    // The record spec the save participant resolved: the hooks decode against it and the base validates pending blobs with it.
+    void SetSaveSpec(const WorldStep::RecordSpec* spec) { hooks.saveSpec = spec; SetRecordSpec(spec); }
+    const Draoi::HexWorld::BiomeRegistry* GetRegistry() const { return hooks.registry; }
     // TEST HOOK: the parameters every step latches while no sidecar is loaded (SnapshotParameters). Ignored once LoadParameters
     // succeeded: the sidecar is then the only source.
     void SetParametersForTest(const Draoi::HexWorld::Hydrology::HydrologyParameters& params) { hooks.params = params; }
@@ -231,6 +255,8 @@ public:
     bool LoadParameters(ParamError& err);
     const HydrologyParameterStore& Parameters() const { return hooks.store; }
     uint64_t ParametersHash() const { return hooks.store.Hash(); }
+    // The params_hash a save writes: the hash of the parameters the committed state was computed under (D1).
+    uint64_t CommittedParametersHash() const { return hooks.hasCommittedParamsHash ? hooks.committedParamsHash : hooks.store.Hash(); }
     // The live parameter file (null until loaded; replaced by a Load, so re-fetch after one).
     Dia::Attribute::ParameterFile* ParameterFile() { return hooks.store.File(); }
     // The parameters the latest sim Initialise received (the init-only values the running sim lives with).
@@ -299,6 +325,8 @@ public:
     }
 
 protected:
+    // The kit's blob check, plus the hydrology `totals` object (finite doubles, unsigned counters).
+    bool ValidatePendingBlob(Dia::SaveGame::LoadContext& ctx) const override;
     // First step of Stop: cancels a running spin-up (it checks between weeks), then waits for the launcher tokens.
     void UnregisterStage() override
     {

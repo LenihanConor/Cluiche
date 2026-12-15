@@ -52,8 +52,10 @@ public:
         view.present = true;
         view.width = kW;
         view.height = kH;
+        view.contentHash = contentHash;
         return true;
     }
+    uint64_t contentHash = 0;   // the world content hash the source reports (0 = absent)
 };
 
 struct FakeHold : public CoW::WorldStep::IGenerationHold

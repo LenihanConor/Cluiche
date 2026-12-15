@@ -35,6 +35,7 @@ struct WorldView
     bool present = false;
     uint32_t width = 0;     // cell dimensions, compared with a restored record (step 3)
     uint32_t height = 0;
+    uint64_t contentHash = 0;   // the world's content hash (WorldGenerationModule::GetWorldContentHash parsed from hex; 0 = absent). A stage that saves it compares it on restore
     uint64_t seed = 0;      // the world's generation seed (set by the source; 0 = unknown). Weather climate cycles' seeded start reads it
     std::vector<uint16_t> regionOfCell;   // per-cell region id (0 = none), width*height entries; empty = no regions known. Climate REGIONS cycles read it
 };
@@ -102,6 +103,8 @@ public:
         virtual void OnStopExtra() {}
         // Restore (step 3): the system's own count check (e.g. basin_count) against the announced world.
         virtual bool ExtraCountMatches(const Json::Value& /*record*/, const WorldView& /*world*/) const { return true; }
+        // The discard Warning's reason after ExtraCountMatches returned false (read right after, same thread). Name both values.
+        virtual const char* ExtraCountMismatchReason() const { return "saved counts do not match the world"; }
         // Restore (step 4): load the committed record into a freshly initialised sim. false -> discard.
         virtual bool RestoreCommitted(TSim& /*sim*/, const Json::Value& /*record*/) { return true; }
         // Pending blob: the system arrays of the in-flight step result (added after the common header).
@@ -234,6 +237,19 @@ public:
     // The shared 7-step restore of a committed record (already passed Validate). SimPU only.
     RestoreResult Restore(const Json::Value& record)
     {
+        // 2 (early). ready:false over a live sim is a no-op: the committed state, its week and the stage's readiness are
+        // left as they are, with no spin-up started, so no fresh sim is promoted over the live one. Only the queued
+        // mutations are dropped, as for any restore.
+        const bool liveSim = ReadableSim() != nullptr;
+        const bool recordIsReady = record.isObject() && record["ready"].isBool() && record["ready"].asBool();
+        if (!recordIsReady && liveSim)
+        {
+            DIA_LOG_INFO(mLogChannel, "%s: saved record is not ready, live sim left untouched", mLogChannel);
+            ClearQueue("restore");
+            mHaveStashPending = false;
+            mStashPending = Json::Value();
+            return RestoreResult::kNotReady;
+        }
         // 1. cancel the job, drop pending; a late completion of the cancelled job is rejected by the slot
         mSpinUp.Cancel();
         TSim* result = nullptr;
@@ -571,7 +587,7 @@ private:
         }
         if (!mHooks.ExtraCountMatches(record, mWorld))
         {
-            return DiscardRestore("saved counts do not match the world");
+            return DiscardRestore(mHooks.ExtraCountMismatchReason());
         }
         // 4. Init, then the committed record
         TSim* sim = new TSim();

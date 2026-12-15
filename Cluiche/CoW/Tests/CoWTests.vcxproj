@@ -229,6 +229,8 @@
     <ClInclude Include="..\World\Hydrology\HydrologySidecarSource.h" />
     <ClInclude Include="Hydrology\HydrologyStageTestFixture.h" />
     <ClInclude Include="Hydrology\GeneratedHydrologyWorld.h" />
+    <ClInclude Include="..\World\Hydrology\HydrologySaveFields.h" />
+    <ClInclude Include="..\World\Hydrology\HydrologySaveParticipant.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -690,6 +692,13 @@
     <ClCompile Include="Hydrology\TestHydrologyRealWorld.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyGeneratedConservation.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyLayerGoldens.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySaveFields.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySaveParticipant.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyPendingSave.cpp" />
+    <ClCompile Include="..\World\Hydrology\HydrologySaveFields.cpp" />
+    <ClCompile Include="..\World\Hydrology\HydrologySaveParticipant.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyModuleSaveRegistration.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologySaveSize.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

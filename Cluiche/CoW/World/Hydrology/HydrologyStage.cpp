@@ -2,11 +2,13 @@
 
 #include <DiaDeferredStep/IDeferredStep.h>
 #include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldHydrology/HydrologyRunner.h>
 #include <Shared/CoWCalendar.h>
 #include <World/Hydrology/HydrologyParameterRules.h>
+#include <World/Hydrology/HydrologySaveFields.h>
 
 #include <cstdio>
 #include <cstring>
@@ -126,6 +128,7 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
     latch.weekOfYear = static_cast<uint32_t>(WeekOf(day) % kWeeksPerYear);
     SnapshotParameters(latch.simLatch.params);
     lastLatchedParams = latch.simLatch.params;
+    latchedParamsHash = store.Hash();
     hasLatchedParams = true;
     // The edits drained so far and not yet committed (a retried Capture latches them again; applying them twice is a no-op).
     latch.simLatch.biomeEdits.RemoveAll();
@@ -237,12 +240,111 @@ void HydrologyHooks::CommitSim(HydrologySimulation& sim, uint32_t stepDay)
     DIA_TRACE_ZONE("HydrologyStage::Commit", Dia::Observation::Trace::Category::kNone);
     sim.Commit();
     sim.SetCommittedWeek(WeekOf(stepDay));
+    committedParamsHash = latchedParamsHash;
+    hasCommittedParamsHash = true;
     pendingEdits.RemoveAll();   // the sim's committed biome now holds them
 }
 
 void HydrologyHooks::PublishCommit(const HydrologySimulation& committed, uint32_t)
 {
     if (publishHydrology) { publishHydrology(committed.CommittedWeek()); }
+}
+
+bool HydrologyHooks::ExtraCountMatches(const Json::Value& record, const WorldStep::WorldView& world) const
+{
+    snprintf(mMismatchReason, sizeof(mMismatchReason), "saved basin_count is not a valid count");
+    if (!record["basin_count"].isUInt()) { return false; }
+    const uint32_t saved = record["basin_count"].asUInt();
+    if (saved > kHydrologyMaxBasins)
+    {
+        snprintf(mMismatchReason, sizeof(mMismatchReason), "saved basin_count %u is past the cap %u",
+                 static_cast<unsigned>(saved), static_cast<unsigned>(kHydrologyMaxBasins));
+        return false;
+    }
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        // No terrain to compare: the sim's length check decides.
+        if (mInput != nullptr && mInputRevision == world.revision && saved > mInput->terrain.basins.Size())
+        {
+            snprintf(mMismatchReason, sizeof(mMismatchReason), "saved basin_count %u does not match the world's %u",
+                     static_cast<unsigned>(saved), static_cast<unsigned>(mInput->terrain.basins.Size()));
+            return false;
+        }
+    }
+    const uint64_t savedHash = record["world_hash"].isUInt64() ? record["world_hash"].asUInt64() : 0u;
+    if (savedHash != 0 && world.contentHash != 0 && savedHash != world.contentHash)
+    {
+        snprintf(mMismatchReason, sizeof(mMismatchReason), "saved world_hash %016llx does not match the world's %016llx",
+                 static_cast<unsigned long long>(savedHash), static_cast<unsigned long long>(world.contentHash));
+        return false;
+    }
+    return true;
+}
+
+bool HydrologyHooks::RestoreCommitted(HydrologySimulation& sim, const Json::Value& record)
+{
+    DIA_TRACE_ZONE("HydrologyStage::RestoreCommitted", Dia::Observation::Trace::Category::kNone);
+    DIA_PROFILE_SCOPE("HydrologyStage::RestoreCommitted", Dia::Observation::Profile::Category::kNone);
+    if (saveSpec == nullptr || registry == nullptr)
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: restore has no record spec or biome registry, discarding the saved hydrology");
+        return false;
+    }
+    HydrologyRecord rec;
+    Draoi::HexWorld::SaveError err;
+    if (!DecodeRecord(record, *saveSpec, *registry, rec, err) || !rec.ready)
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: saved hydrology could not be decoded at '%s': %s", err.field.AsCStr(), err.reason.AsCStr());
+        return false;
+    }
+    if (!sim.RestoreCommitted(rec.week, rec.fields, rec.basins, rec.biomes))
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: saved hydrology does not fit the simulation, discarding it");
+        return false;
+    }
+    // The restored state was computed under the saved parameters: a re-save before any step writes them, not the current ones.
+    committedParamsHash = rec.paramsHash;
+    hasCommittedParamsHash = true;
+    return true;
+}
+
+void HydrologyHooks::WritePendingFields(Json::Value& blob, const HydrologySimulation& sim)
+{
+    CoW::Hydrology::WritePendingFields(blob, sim);
+}
+
+bool HydrologyHooks::RestorePending(HydrologySimulation& sim, const Json::Value& blob, const Json::Value& committed)
+{
+    DIA_TRACE_ZONE("HydrologyStage::RestorePending", Dia::Observation::Trace::Category::kNone);
+    DIA_PROFILE_SCOPE("HydrologyStage::RestorePending", Dia::Observation::Profile::Category::kNone);
+    if (saveSpec == nullptr)
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: pending restore has no record spec, discarding the in-flight step");
+        return false;
+    }
+    HydrologyPending pending;
+    Draoi::HexWorld::SaveError err;
+    if (!DecodePending(blob, &committed, *saveSpec, pending, err) || !pending.valid)
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: pending blob could not be decoded at '%s': %s, discarding the in-flight step",
+                      err.field.AsCStr(), err.reason.AsCStr());
+        return false;
+    }
+    if (!sim.RestoreCompleted(pending.fields, pending.basins, pending.totals))
+    {
+        DIA_LOG_ERROR(kLogChannel, "HYD: pending blob does not fit the simulation, discarding the in-flight step");
+        return false;
+    }
+    return true;
+}
+
+bool HydrologyStage::ValidatePendingBlob(Dia::SaveGame::LoadContext& ctx) const
+{
+    if (!HydrologyStageBase::ValidatePendingBlob(ctx)) { return false; }
+    Draoi::HexWorld::SaveError err;
+    if (ValidatePendingTotals(ctx.CurrentNode(), err)) { return true; }
+    DIA_LOG_WARNING(kLogChannel, "HYD: pending blob rejected at field %s: %s", err.field.AsCStr(), err.reason.AsCStr());
+    return false;
 }
 
 HydrologyStage::HydrologyStage()
@@ -440,6 +542,7 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
                      static_cast<unsigned>(revision));
     }
     hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
+    hooks.hasCommittedParamsHash = false;
     hooks.SnapshotParameters(input->params);
     mReportedIncomplete = 0;
     // The job's own copy: ForWeek writes mutable caches, so the live driver (read on SimPU) must never be shared with it.
@@ -460,6 +563,7 @@ void HydrologyStage::RejectWorld(uint32_t revision, const char* reason)
     DIA_LOG_ERROR(kLogChannel, "HYD: world %u rejected: %s", static_cast<unsigned>(revision), reason);
     hooks.ingestedRevision = revision;
     hooks.pendingEdits.RemoveAll();
+    hooks.hasCommittedParamsHash = false;
     hooks.Invalidate();
     FailWorld(::CoW::Hydrology::CauseText(::CoW::Hydrology::CauseCode::kInitFailed),
               static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kInitFailed));
@@ -468,6 +572,7 @@ void HydrologyStage::RejectWorld(uint32_t revision, const char* reason)
 void HydrologyStage::OnWorldFailed()
 {
     hooks.pendingEdits.RemoveAll();
+    hooks.hasCommittedParamsHash = false;
     hooks.Invalidate();
     hooks.ingestedRevision = 0;
     FailWorld("world_generation_failed", static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kGenerationFailed));

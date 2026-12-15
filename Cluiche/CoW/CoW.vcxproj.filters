@@ -547,6 +547,12 @@
     <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologySaveFields.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\HydrologySaveParticipant.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -1184,6 +1190,12 @@
     </ClInclude>
     <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h">
       <Filter>Testbeds\WeatherTestbed\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologySaveFields.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\HydrologySaveParticipant.h">
+      <Filter>Hydrology</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

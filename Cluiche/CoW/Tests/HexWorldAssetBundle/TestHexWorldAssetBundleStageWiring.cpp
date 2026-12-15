@@ -17,6 +17,9 @@
 #include <DiaApplicationFlow/Application.h>
 #include <DiaApplicationFlow/TypeRegistry.h>
 #include <DiaApplicationFlow/ProcessingUnit.h>
+#include <DiaApplicationFlow/SimModule.h>
+#include <DiaStreams/ServiceStreamWriter.h>
+#include <DiaValueSchema/ValueSchemaService.h>
 #include <DiaApplicationFlow/Manifest/ApplicationManifestV3.h>
 #include <Modules/MessageBusHostModule.h>
 #include <Game/Plumbing/RandomStreamModule.h>
@@ -64,6 +67,23 @@ namespace
     Module* CreateRng(const StringCRC& id) { return new RandomStreamModule(id); }
     Module* CreateBundle(const StringCRC& id) { g_bundle = new HexWorldAssetBundleModule(id); return g_bundle; }
     Module* CreateWg(const StringCRC& id) { g_wg = new WorldGenerationModule(id); PrepareWorldGen(*g_wg); return g_wg; }
+    // Test-only provider of the ValueSchemaService stream HydrologyModule consumes (its save schema). It never publishes, so the
+    // stream stays uncommitted and Hydrology skips configuring a schema; the manifest only needs a declared provider.
+    class StubValueSchemaProvider : public SimModule
+    {
+    public:
+        explicit StubValueSchemaProvider(const StringCRC& id)
+            : SimModule(id), mStream(this, StringCRC("ValueSchemaService")) {}
+    protected:
+        StartResult DoStart() override { return StartResult::kReady; }
+        void DoUpdate(const Dia::SimTime::SimTimeContext&) override {}
+        StopResult DoStop() override { return StopResult::kDone; }
+        void OnConnectStreams(Application& app) override { mStream.Connect(app); }
+    private:
+        ServiceStreamWriter<Dia::ValueSchema::ValueSchemaService> mStream;
+    };
+    Module* CreateSchemaStub(const StringCRC& id) { return new StubValueSchemaProvider(id); }
+
     HydrologyModule* g_hydro = nullptr;
     Module* CreateHydro(const StringCRC& id) { g_hydro = new HydrologyModule(id); return g_hydro; }
 
@@ -78,6 +98,7 @@ namespace
         {
             g_bundle = nullptr; g_wg = nullptr; g_hydro = nullptr;
             reg.Register(StringCRC("HydrologyModule"), &CreateHydro);
+            reg.Register(StringCRC("StubValueSchemaProvider"), &CreateSchemaStub);
             reg.Register(StringCRC("MessageBusHostModule"), &CreateBus);
             reg.Register(StringCRC("RandomStreamModule"), &CreateRng);
             reg.Register(StringCRC("WorldGenerationModule"), &CreateWg);
@@ -117,10 +138,26 @@ namespace
         // It has no WorldStep/WorldGen here, so it stays Loading; only its identity is under test.
         void AddHydrology()
         {
+            // HydrologyModule connects the ValueSchemaService stream (save schema): declared here, provided by a stub module.
+            StreamDeclaration schema;
+            schema.id = StringCRC("ValueSchemaService");
+            schema.kind = StringCRC("ServiceStream");
+            schema.fromPU = StringCRC("SimPU");
+            manifest.streams.Add(schema);
+            ModuleDeclaration schemaStub;
+            schemaStub.instanceId = StringCRC("StubValueSchemaProvider");
+            schemaStub.typeId = StringCRC("StubValueSchemaProvider");
+            schemaStub.stages.Add(StringCRC("all"));
+            ChannelBinding provides; provides.id = StringCRC("ValueSchemaService"); provides.role = StringCRC("provides");
+            schemaStub.channels.Add(provides);
+            manifest.processingUnits[0].modules.Add(schemaStub);
+
             ModuleDeclaration d;
             d.instanceId = StringCRC("HydrologyModule");
             d.typeId = StringCRC("HydrologyModule");
             d.stages.Add(StringCRC("all"));
+            ChannelBinding consumes; consumes.id = StringCRC("ValueSchemaService"); consumes.role = StringCRC("consumes");
+            d.channels.Add(consumes);
             manifest.processingUnits[0].modules.Add(d);
         }
 

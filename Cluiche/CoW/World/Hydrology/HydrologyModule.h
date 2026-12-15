@@ -19,6 +19,11 @@
 #include <World/Hydrology/HydrologyMessages.h>
 #include <World/Hydrology/HydrologyStage.h>
 #include <World/Hydrology/HydrologyPackParticipant.h>
+#include <World/Hydrology/HydrologySaveParticipant.h>
+#include <DiaStreams/ServiceStreamReader.h>
+#include <DiaValueSchema/ValueSchemaRegistry.h>
+#include <DiaValueSchema/ValueSchemaService.h>
+#include <Game/Plumbing/SaveLoadModule.h>
 #include <World/AssetBundle/IWorldAssetParticipantProvider.h>
 #include <World/Weather/WeatherModule.h>
 #include <World/WorldStep/WorldStepModule.h>
@@ -89,6 +94,9 @@ public:
     // test-hosts without `dev_reload`).
     size_t DataWatchCount() const { return mWatcher.GetWatchCount(); }
 
+    // The cow.hydro save participant (registered with SaveLoadModule in DoStart when one exists).
+    Hydrology::HydrologySaveParticipant& GetSaveParticipant() { return mSaveParticipant; }
+
     // TEST HOOK: the sim the hydro.* readers currently point at (null = reads give 0).
     const Draoi::HexWorld::Hydrology::HydrologySimulation* FieldSourceSimulationForTest() const { return mFieldSource.Simulation(); }
 
@@ -101,12 +109,15 @@ public:
         WorldStep::IGenerationHold* generationHold = nullptr;
         WeatherModule* weather = nullptr;                             // null: no Weather coupling
         Hydrology::ILauncherSource* launcherSource = nullptr;         // null: the spin-up keeps its configured launch mode
+        SaveLoadModule* saveLoad = nullptr;                           // null: the participant is not registered
+        const Dia::ValueSchema::ValueSchemaRegistry* schema = nullptr;   // null: no save schema is configured from hosts
     };
     void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
 
 protected:
     Dia::ApplicationFlow::StartResult DoStart() override;
     void OnConfigure(const char* configJson) override;
+    void OnConnectStreams(Dia::ApplicationFlow::Application& app) override { mSchemaReader.Connect(app); }
     void DoUpdate(const Dia::SimTime::SimTimeContext& ctx) override;
     Dia::ApplicationFlow::StopResult DoStop() override;
 
@@ -126,6 +137,9 @@ private:
     bool BuildActivePacks(std::vector<Json::Value>& out, std::string& error) const;
     void RefreshPacksIfDirty();   // called from PackRefreshSource::Read: a bad pack file keeps the previous packs and logs one Error
     void StartDataWatch();        // dev-only FileWatcher over the sidecar and the file packs; a change queues one reload
+    void RegisterSaveParticipant(SaveLoadModule* saveLoad);
+    void UnregisterSaveParticipant();
+    void TryConfigureSaveSchema();   // once per start, as soon as a schema source is available
     void WireWeather(WeatherModule* weather);
     void UnwireWeather();
     void RebuildCellFields();     // clear + re-register hydro.* (a world was announced)
@@ -134,6 +148,9 @@ private:
 
     Hydrology::HydrologyStage mStage;
     HydrologyPackParticipant mPackParticipant{*this};   // asset-bundle "hydro" kind; reaches the stage only when called
+    Hydrology::HydrologySaveParticipant mSaveParticipant{ mStage };   // after mStage: borrows it
+    SaveLoadModule* mSaveLoad = nullptr;   // borrowed; set while the participant is registered
+    bool mSchemaAttempted = false;
     Hydrology::HydrologyInputsProvider mProvider{ mStage };   // after mStage: borrows it
     Dia::MessageBus::BusSubscriptionHandle mSubscriptions[2];
     WorldGenerationModule* mWorldGen = nullptr;               // borrowed; null in test-hosts mode
@@ -199,6 +216,8 @@ private:
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::MessageBusHostModule> mBusRef{this};
     Dia::ApplicationFlow::ModuleRef<WorldGenerationModule> mWorldGenRef{this};
     Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule> mDeferredRef{this};   // spin-up capped launcher (WorldStepModule already hard-depends on it)
+    Dia::ApplicationFlow::ModuleRef<SaveLoadModule> mSaveLoadRef{this};   // soft: absent means nothing is registered
+    Dia::ApplicationFlow::ServiceStreamReader<Dia::ValueSchema::ValueSchemaService> mSchemaReader{this, "ValueSchemaService"};
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};   // soft: absent means the fixed driver
 };
 
