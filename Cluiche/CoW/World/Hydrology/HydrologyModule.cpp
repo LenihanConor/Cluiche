@@ -76,6 +76,23 @@ private:
     Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule>& mRef;
 };
 
+// The stage's sidecar source. Every read (the initial load and each reload, at Capture) first lets the module re-read the pack
+// files a watcher flagged, so a pack file edit is read at the same moment as a sidecar edit, never at the file event.
+class HydrologyModule::PackRefreshSource : public Hydrology::IHydrologySidecarSource
+{
+public:
+    PackRefreshSource(HydrologyModule& module, Hydrology::IHydrologySidecarSource* inner) : mModule(module), mInner(inner) {}
+    bool Read(std::string& text, std::string& error) override
+    {
+        mModule.RefreshPacksIfDirty();
+        return mInner->Read(text, error);
+    }
+
+private:
+    HydrologyModule& mModule;
+    Hydrology::IHydrologySidecarSource* mInner;
+};
+
 // Wraps the real world source. Once a world is read, the cell count is known: the config fixed driver is built for it and handed
 // to the module (the stage copies it for the spin-up job right after GetWorld returns).
 class HydrologyModule::ConfigDriverSource : public Hydrology::IHydrologyWorldSource
@@ -201,6 +218,9 @@ void HydrologyModule::OnConfigure(const char* configJson)
     mConfigErrorReason.clear();
     mConfigPacks.clear();
     mConfigFixed = ConfigFixed();
+    mDevReload = false;
+    mDevReloadGiven = false;
+    mSidecarGiven = false;
     mSidecarRef = kSidecarAlias;
     mSpinUpWeeks = 52;
     mStartColdness = 0.0f;
@@ -229,6 +249,13 @@ void HydrologyModule::OnConfigure(const char* configJson)
             return;
         }
         mSidecarRef = root["parameters"].asString();
+        mSidecarGiven = true;
+    }
+    if (root.isMember("dev_reload"))
+    {
+        if (!root["dev_reload"].isBool()) { fail("dev_reload", "must be a boolean"); return; }
+        mDevReload = root["dev_reload"].asBool();
+        mDevReloadGiven = true;
     }
     if (root.isMember("packs"))
     {
@@ -424,6 +451,11 @@ void HydrologyModule::RebuildCellFields()
     mCellFields.SetReadsForbiddenFlag(&mCellReadsForbidden);
 }
 
+Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* HydrologyModule::GetParticipant(Dia::Core::StringCRC kind)
+{
+    return kind == mPackParticipant.Kind() ? &mPackParticipant : nullptr;
+}
+
 Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
 {
     using Dia::ApplicationFlow::StartResult;
@@ -473,34 +505,26 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     }
 
     // The production sidecar source unless one was injected; a test-hosts run without one keeps the parameters it was handed.
-    if (mSidecarSource == nullptr && !mUseTestHosts)
+    // (A test-hosts run that names `parameters` in its config gets the file source too.)
+    if (mSidecarSource == nullptr && (!mUseTestHosts || mSidecarGiven))
     {
         mOwnedSource = std::make_unique<Hydrology::HydrologyFileSidecarSource>(ResolveRef(mSidecarRef));
         mSidecarSource = mOwnedSource.get();
     }
     if (mSidecarSource != nullptr)
     {
-        // Programmatic packs first, then the config packs (inline objects, or an alias/path to a JSON object file).
-        std::vector<Json::Value> active = mPacks;
-        bool packsOk = true;
-        for (const Json::Value& pack : mConfigPacks)
+        std::vector<Json::Value> active;
+        std::string error;
+        const bool packsOk = BuildActivePacks(active, error);
+        if (!packsOk)
         {
-            if (pack.isObject()) { active.push_back(pack); continue; }
-            std::string text, error;
-            Json::Value parsed;
-            Json::Reader reader;
-            if (!ReadRef(pack.asString(), text, error)) {}
-            else if (!reader.parse(text, parsed) || !parsed.isObject()) { error = "pack '" + pack.asString() + "' is not a JSON object"; }
-            if (!error.empty())
-            {
-                DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: HydrologyModule parameter pack failed: %s; stage is Failing", error.c_str());
-                mStage.FailStage("packs", static_cast<uint32_t>(Hydrology::CauseCode::kParamLoadFailed));
-                packsOk = false;
-                break;
-            }
-            active.push_back(parsed);
+            DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: HydrologyModule parameter pack failed: %s; stage is Failing", error.c_str());
+            mStage.FailStage("packs", static_cast<uint32_t>(Hydrology::CauseCode::kParamLoadFailed));
+            active.clear();
         }
-        mStage.SetSidecarSource(mSidecarSource);
+        mPackFilesDirty = false;
+        mReloadSource = std::make_unique<PackRefreshSource>(*this, mSidecarSource);
+        mStage.SetSidecarSource(mReloadSource.get());
         mStage.SetActivePacks(active);
         if (!packsOk) { mParamsAttempted = true; }   // the stage is already Failing: never load over it
         DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: HydrologyModule parameter source %s, %u pack(s)",
@@ -526,6 +550,7 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded()) { mRegistry = &mWorldGen->GetBiomeRegistry(); }
     if (mRegistry != nullptr) { mStage.SetRegistry(mRegistry); }
     TryLoadParameters();   // strict: a fault leaves the stage Failing (logged), never a fallback
+    StartDataWatch();
 
     if (!worldStep->RegisterStage(StageId(), mStage))
     {
@@ -577,8 +602,89 @@ void HydrologyModule::TryLoadParameters()
     mStage.LoadParameters(err);
 }
 
+bool HydrologyModule::BuildActivePacks(std::vector<Json::Value>& out, std::string& error) const
+{
+    out = mPacks;
+    for (const Json::Value& pack : mConfigPacks)
+    {
+        if (pack.isObject()) { out.push_back(pack); continue; }
+        std::string text;
+        Json::Value parsed;
+        Json::Reader reader;
+        error.clear();
+        if (!ReadRef(pack.asString(), text, error)) { return false; }
+        if (!reader.parse(text, parsed) || !parsed.isObject())
+        {
+            error = "pack '" + pack.asString() + "' is not a JSON object";
+            return false;
+        }
+        out.push_back(parsed);
+    }
+    return true;
+}
+
+// Runs inside the reload's sidecar read (Capture on SimPU). A bad pack file keeps the previous packs, so the reload goes on
+// with the values it had.
+void HydrologyModule::RefreshPacksIfDirty()
+{
+    if (!mPackFilesDirty) { return; }
+    mPackFilesDirty = false;
+    std::vector<Json::Value> active;
+    std::string error;
+    if (!BuildActivePacks(active, error))
+    {
+        DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: parameter pack file reload failed: %s; previous packs kept", error.c_str());
+        return;
+    }
+    mStage.SetActivePacks(active);
+}
+
+// Dev builds (not COW_SHIPPING_BUILD), or config `dev_reload`: watch the sidecar and each file pack. Test-hosts runs watch only
+// when asked. A change only sets flags; DoUpdate queues one reload, which still applies (and reads) at Capture.
+void HydrologyModule::StartDataWatch()
+{
+    bool enable = mDevReloadGiven ? mDevReload : false;
+#ifndef COW_SHIPPING_BUILD
+    if (!mDevReloadGiven && !mUseTestHosts) { enable = true; }
+#endif
+    mWatcher.Stop();
+    mReloadWanted = false;
+    if (!enable) { return; }
+
+    std::vector<std::string> packPaths;
+    for (const Json::Value& pack : mConfigPacks)
+    {
+        if (pack.isString()) { packPaths.push_back(ResolveRef(pack.asString())); }
+    }
+    const bool watchSidecar = mOwnedSource != nullptr || mSidecarGiven;
+    if (!watchSidecar && packPaths.empty()) { return; }
+    mWatcher.Start();
+    if (watchSidecar)
+    {
+        const std::string path = ResolveRef(mSidecarRef);
+        mWatcher.Watch(path.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
+            DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: sidecar '%s' changed, reload queued", changed);
+            mReloadWanted = true;
+        });
+    }
+    for (const std::string& packPath : packPaths)
+    {
+        mWatcher.Watch(packPath.c_str(), [this](const char* changed, Dia::Core::FileWatchEvent) {
+            DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: pack file '%s' changed, reload queued", changed);
+            mPackFilesDirty = true;
+            mReloadWanted = true;
+        });
+    }
+}
+
 void HydrologyModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
+    mWatcher.Update();
+    if (mReloadWanted)
+    {
+        mReloadWanted = false;
+        mStage.QueueReload();   // one per update however many files changed; applied (and read) at the next Capture
+    }
     mStage.Update();   // spin-up slot poll and the no-water-input fault check
     mCellReadsForbidden = mWorldGen != nullptr && mWorldGen->AreCellFieldReadsForbidden();
     RefreshFieldSource();   // a spun-up world becomes readable here
@@ -628,7 +734,11 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     mDriverSource.reset();
     mInnerSource = nullptr;
     mStage.SetGenerationHold(nullptr);
+    mWatcher.Stop();
+    mReloadWanted = false;
+    mPackFilesDirty = false;
     mStage.SetSidecarSource(nullptr);
+    mReloadSource.reset();
     mStage.SetRegistry(nullptr);
     mWorldGen = nullptr;
     mSource.reset();

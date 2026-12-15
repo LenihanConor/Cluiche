@@ -219,6 +219,7 @@
     <ClInclude Include="..\World\Hydrology\HydrologyInputsProvider.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyInputResolver.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyModule.h" />
+    <ClInclude Include="..\World\Hydrology\HydrologyPackParticipant.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyStage.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyEntry.h" />
     <ClInclude Include="..\World\Hydrology\HydrologyStepLatch.h" />
@@ -678,6 +679,7 @@
     <ClCompile Include="..\World\Hydrology\HydrologyInputsProvider.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyInputResolver.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyModule.cpp" />
+    <ClCompile Include="..\World\Hydrology\HydrologyPackParticipant.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyStage.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyParameterStore.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyParameterRules.cpp" />

@@ -8,6 +8,7 @@
 #include <DiaApplicationFlow/ModuleRefV2.h>
 #include <DiaApplicationFlow/Application.h>
 #include <DiaCore/CRC/StringCRC.h>
+#include <DiaCore/FilePath/FileWatcher.h>
 #include <DiaMessageBus/Bus.h>
 #include <DraoiHexWorld/WorldCellFields.h>
 #include <DraoiHexWorldHydrology/HydrologyFieldContribution.h>
@@ -17,6 +18,8 @@
 #include <World/Hydrology/HydrologyInputsProvider.h>
 #include <World/Hydrology/HydrologyMessages.h>
 #include <World/Hydrology/HydrologyStage.h>
+#include <World/Hydrology/HydrologyPackParticipant.h>
+#include <World/AssetBundle/IWorldAssetParticipantProvider.h>
 #include <World/Weather/WeatherModule.h>
 #include <World/WorldStep/WorldStepModule.h>
 
@@ -26,7 +29,7 @@
 
 namespace CoW {
 
-class HydrologyModule : public Dia::ApplicationFlow::SimModule
+class HydrologyModule : public Dia::ApplicationFlow::SimModule, public IWorldAssetParticipantProvider
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
@@ -35,6 +38,10 @@ public:
 
     explicit HydrologyModule(const Dia::Core::StringCRC& instanceId);
     ~HydrologyModule() override;
+
+    // IWorldAssetParticipantProvider: kind "hydro" -> the HydrologyPackParticipant owned here (returned by reference);
+    // any other kind is null.
+    Draoi::HexWorld::AssetBundle::IWorldAssetParticipant* GetParticipant(Dia::Core::StringCRC kind) override;
 
     // True when the stage is ready for world `revision` (spun up and targeting it). SimPU only.
     bool IsReady(uint32_t revision) const { return mStage.IsReadyForRevision(revision); }
@@ -78,6 +85,9 @@ public:
     bool HasConfiguredFixedInput() const { return mConfigFixed.present; }
     const std::string& ConfiguredSidecarRef() const { return mSidecarRef; }
     size_t ConfiguredPackCount() const { return mConfigPacks.size(); }
+    // Dev reload (Task 23): files under watch (the sidecar plus each file pack); 0 when no watcher runs (shipping config, or
+    // test-hosts without `dev_reload`).
+    size_t DataWatchCount() const { return mWatcher.GetWatchCount(); }
 
     // Test seam: injects collaborators so the module runs without a ProcessingUnit (no ModuleRef resolution).
     struct TestHosts
@@ -103,11 +113,16 @@ private:
     class WeatherViewAdapter;     // IWeatherWorkingView over WeatherModule's working sim
     class ConfigDriverSource;     // IHydrologyWorldSource decorator: builds the config fixed driver once the cell count is known
     class LauncherAdapter;        // ILauncherSource over DeferredStepModule::GetLauncher
+    class PackRefreshSource;      // sidecar source decorator: re-reads changed pack files inside the reload's own read (at Capture)
 
     Dia::Core::StringCRC StageId() const;
     void OnWorldComplete(const WorldGenerationComplete& msg);
     void OnWorldFailed();
     void TryLoadParameters();     // once per start, as soon as a registry and a sidecar source exist
+    // Programmatic packs, then the config packs (inline objects, or an alias/path to a JSON object file). false + error when a file pack is unreadable.
+    bool BuildActivePacks(std::vector<Json::Value>& out, std::string& error) const;
+    void RefreshPacksIfDirty();   // called from PackRefreshSource::Read: a bad pack file keeps the previous packs and logs one Error
+    void StartDataWatch();        // dev-only FileWatcher over the sidecar and the file packs; a change queues one reload
     void WireWeather(WeatherModule* weather);
     void UnwireWeather();
     void RebuildCellFields();     // clear + re-register hydro.* (a world was announced)
@@ -115,6 +130,7 @@ private:
     WeatherModule* ResolveWeather();
 
     Hydrology::HydrologyStage mStage;
+    HydrologyPackParticipant mPackParticipant{*this};   // asset-bundle "hydro" kind; reaches the stage only when called
     Hydrology::HydrologyInputsProvider mProvider{ mStage };   // after mStage: borrows it
     Dia::MessageBus::BusSubscriptionHandle mSubscriptions[2];
     WorldGenerationModule* mWorldGen = nullptr;               // borrowed; null in test-hosts mode
@@ -128,6 +144,16 @@ private:
     std::vector<Json::Value> mPacks;
     const Draoi::HexWorld::BiomeRegistry* mRegistry = nullptr;
     bool mParamsAttempted = false;
+
+    // Data I/O (Task 23). Dev builds (not COW_SHIPPING_BUILD) outside test-hosts, or config `dev_reload`: watch the sidecar and the
+    // file packs. Callbacks only set flags; DoUpdate queues ONE reload per update, and nothing is read until the next Capture.
+    std::unique_ptr<PackRefreshSource> mReloadSource;
+    Dia::Core::FileWatcher mWatcher;
+    bool mDevReload = false;
+    bool mDevReloadGiven = false;
+    bool mSidecarGiven = false;       // config `parameters` present
+    bool mReloadWanted = false;       // a watched file changed since the last update
+    bool mPackFilesDirty = false;     // a watched pack file changed: the next reload read re-reads the pack files
 
     // Config (OnConfigure). `parameters` and each string pack are a catalogue alias or a file path.
     struct ConfigFixed

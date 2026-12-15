@@ -865,7 +865,8 @@
                     "config": {
                         "participants": [
                             { "kind": "terrain", "module": "WorldGenerationModule" },
-                            { "kind": "weather", "module": "WeatherModule" }
+                            { "kind": "weather", "module": "WeatherModule" },
+                            { "kind": "hydro", "module": "HydrologyModule" }
                         ]
                     },
                     "channels": []
