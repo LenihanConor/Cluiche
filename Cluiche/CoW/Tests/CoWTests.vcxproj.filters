@@ -2347,6 +2347,9 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydroFindQueries.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\BalanceRun.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

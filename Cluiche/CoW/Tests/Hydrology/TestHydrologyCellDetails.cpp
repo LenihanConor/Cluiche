@@ -411,6 +411,7 @@ TEST(HydrologyExplainCell, LakesOnlyWorldInundatedCellIsDeepLakesOnlyUnlessProte
 }
 
 // Task 16 (AC 22 to 25 live-record half). Suite prefix HydrologyFindQueries. Reuses ExplainWorld above.
+#include <World/Hydrology/Debug/BalanceRun.h>
 #include <World/Hydrology/Debug/HydroFindQueries.h>
 #include <World/Hydrology/Debug/LakeRecordTracker.h>
 #include <DiaCore/Containers/Arrays/DynamicArray.h>
@@ -769,5 +770,137 @@ TEST(HydrologyFindQueries, UninitialisedSimulationIsAnError)
     EXPECT_FALSE(BuildStateReply(sim, p, StateCmd(), HydroStateInputs())["success"].asBool());
     EXPECT_FALSE(BuildBasinsReply(sim, p, BasinsCmd())["success"].asBool());
     EXPECT_FALSE(BuildFindReply(sim, p, FindCmd(HydrologyFindKind::Deep), HydroFindInputs())["success"].asBool());
+}
+}
+
+// Task 17 (AC 20, AC 25). Suite prefix HydrologyBalanceRun.
+namespace
+{
+using namespace Draoi::HexWorld::Hydrology;
+using CoW::Hydrology::BalanceRunInput;
+using CoW::Hydrology::BalanceRunResult;
+using CoW::Hydrology::RunBalance;
+
+struct BalanceWorld
+{
+    HydrologySimulation sim;
+    HydrologyParameters params;
+    void Build()
+    {
+        params = MakeTestParameters(T::ShippedBiomeRegistry());
+        Dia::Core::Containers::String256 err;
+        ASSERT_TRUE(sim.Initialise(MakeLandTerrain(), params, T::ShippedBiomeRegistry(), err)) << err.AsCStr();
+        FixedWaterInput driver(kW * kH);
+        ASSERT_TRUE(driver.SetConstant(0.6f, 0.7f));
+        Dia::ParallelExecutor::SerialExecutor ex;
+        for (uint32_t k = 0; k < 3; ++k) { sim.Step(params, driver.ForWeek(k), ex); sim.SetCommittedWeek(k); }
+    }
+};
+
+template <class A>
+bool BalSameBits(const Dia::Core::Containers::DynamicArray<A>& a, const Dia::Core::Containers::DynamicArray<A>& b)
+{
+    return a.Size() == b.Size() && (a.Size() == 0 || std::memcmp(&a[0], &b[0], a.Size() * sizeof(A)) == 0);
+}
+
+bool BalSameFields(const HydrologyFields& a, const HydrologyFields& b)
+{
+    return BalSameBits(a.surfaceWater, b.surfaceWater) && BalSameBits(a.soilMoisture, b.soilMoisture)
+        && BalSameBits(a.groundWater, b.groundWater) && BalSameBits(a.riverStore, b.riverStore)
+        && BalSameBits(a.riverFlow, b.riverFlow) && BalSameBits(a.meanFlow, b.meanFlow) && BalSameBits(a.ice, b.ice)
+        && BalSameBits(a.glacier, b.glacier) && BalSameBits(a.openWater, b.openWater)
+        && BalSameBits(a.inundatedWeeks, b.inundatedWeeks) && BalSameBits(a.exposedWeeks, b.exposedWeeks)
+        && BalSameBits(a.snowYears, b.snowYears) && BalSameBits(a.lowFlowWeeks, b.lowFlowWeeks)
+        && BalSameBits(a.glacierWeeks, b.glacierWeeks) && BalSameBits(a.glacierFreeWeeks, b.glacierFreeWeeks)
+        && BalSameBits(a.glacierEligible, b.glacierEligible) && BalSameBits(a.flooded, b.flooded)
+        && BalSameBits(a.passability, b.passability);
+}
+
+BalanceRunInput Wet() { BalanceRunInput i; i.waterToGround = 0.6f; i.temperature = 0.7f; return i; }
+
+TEST(HydrologyBalanceRun, WeeksOutsideOneToFourAreRejectedNamingWeeks)
+{
+    BalanceWorld w; w.Build();
+    for (uint32_t bad : {0u, 5u, 52u})
+    {
+        const BalanceRunResult r = RunBalance(w.sim, w.params, bad, Wet());
+        EXPECT_FALSE(r.ok) << bad;
+        EXPECT_STREQ("weeks", r.field) << bad;
+        EXPECT_NE(nullptr, std::strstr(r.error, "weeks")) << bad;
+    }
+}
+
+TEST(HydrologyBalanceRun, WeeksOneAndFourAreAccepted)
+{
+    BalanceWorld w; w.Build();
+    const BalanceRunResult one = RunBalance(w.sim, w.params, 1, Wet());
+    ASSERT_TRUE(one.ok);
+    EXPECT_EQ(1u, one.weeks);
+    const BalanceRunResult four = RunBalance(w.sim, w.params, 4, Wet());
+    ASSERT_TRUE(four.ok);
+    EXPECT_EQ(4u, four.weeks);
+}
+
+TEST(HydrologyBalanceRun, WorstErrorBelowToleranceAndMatchesPerWeekList)
+{
+    BalanceWorld w; w.Build();
+    const BalanceRunResult r = RunBalance(w.sim, w.params, 4, Wet());
+    ASSERT_TRUE(r.ok);
+    double worst = 0.0;
+    for (uint32_t k = 0; k < r.weeks; ++k) worst = std::max(worst, std::fabs(r.weekError[k]));
+    EXPECT_EQ(worst, r.worstError);
+    EXPECT_LT(r.worstError, 1e-3);
+    EXPECT_GT(r.finalStores.in, 0.0);
+    EXPECT_TRUE(r.finalStores.largestTreeNodesKnown);
+    EXPECT_EQ(r.weekError[3], r.finalStores.error);
+}
+
+TEST(HydrologyBalanceRun, MatchesAnIndependentStepOfTheSameState)
+{
+    BalanceWorld w; w.Build();
+    BalanceWorld ref; ref.Build();
+    FixedWaterInput driver(kW * kH);
+    ASSERT_TRUE(driver.SetConstant(0.6f, 0.7f));
+    Dia::ParallelExecutor::SerialExecutor ex;
+    ref.sim.Step(ref.params, driver.ForWeek(0), ex);
+    const BalanceRunResult r = RunBalance(w.sim, w.params, 1, Wet());
+    ASSERT_TRUE(r.ok);
+    EXPECT_EQ(ref.sim.LastTotals().error, r.weekError[0]);
+    EXPECT_EQ(ref.sim.LastTotals().storage, r.finalStores.storage);
+}
+
+TEST(HydrologyBalanceRun, CommittedAndWorkingStateByteIdenticalAfterwards)
+{
+    BalanceWorld w; w.Build();
+    const HydrologyFields fields = w.sim.Fields();
+    const HydrologyFields working = w.sim.WorkingFields();
+    const BasinState basins = w.sim.Basins();
+    const WaterTotals totals = w.sim.LastTotals();
+    const uint64_t week = w.sim.CommittedWeek();
+    const Dia::Core::Containers::DynamicArray<uint8_t> biome(w.sim.Terrain().biome);
+    const BalanceRunResult r = RunBalance(w.sim, w.params, 4, Wet());
+    ASSERT_TRUE(r.ok);
+    EXPECT_TRUE(BalSameFields(fields, w.sim.Fields()));
+    EXPECT_TRUE(BalSameFields(working, w.sim.WorkingFields()));
+    EXPECT_TRUE(BalSameBits(basins.volume, w.sim.Basins().volume));
+    EXPECT_TRUE(BalSameBits(basins.iceFraction, w.sim.Basins().iceFraction));
+    EXPECT_TRUE(BalSameBits(biome, w.sim.Terrain().biome));
+    EXPECT_EQ(0, std::memcmp(&totals, &w.sim.LastTotals(), sizeof(WaterTotals)));
+    EXPECT_EQ(week, w.sim.CommittedWeek());
+    EXPECT_FALSE(w.sim.IsStepInFlight());
+}
+
+TEST(HydrologyBalanceRun, UninitialisedSimulationAndBadInputAreErrors)
+{
+    HydrologySimulation sim;
+    const HydrologyParameters p = MakeTestParameters(T::ShippedBiomeRegistry());
+    const BalanceRunResult a = RunBalance(sim, p, 2, Wet());
+    EXPECT_FALSE(a.ok);
+    EXPECT_STREQ("simulation", a.field);
+    BalanceWorld w; w.Build();
+    BalanceRunInput bad = Wet(); bad.temperature = 2.0f;
+    const BalanceRunResult b = RunBalance(w.sim, w.params, 2, bad);
+    EXPECT_FALSE(b.ok);
+    EXPECT_STREQ("input", b.field);
 }
 }
