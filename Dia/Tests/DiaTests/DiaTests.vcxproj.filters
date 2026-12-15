@@ -2955,5 +2955,8 @@
     <ClCompile Include="CLI\TestCommandRegistryRisk.cpp">
       <Filter>CLI</Filter>
     </ClCompile>
+    <ClCompile Include="UICEF\TestCEFDevToolsPort.cpp">
+      <Filter>UICEF</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

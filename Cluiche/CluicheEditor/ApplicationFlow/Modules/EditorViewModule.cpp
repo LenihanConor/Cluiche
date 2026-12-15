@@ -2,6 +2,7 @@
 #include "EditorModelModule.h"
 #include "EditorViewControllerModule.h"
 #include "SplashScreenModule.h"
+#include "../EditorLaunchOptions.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -89,6 +90,15 @@ namespace Cluiche
 			uiConfig.subprocessPath    = "CluicheEditor.exe";
 			uiConfig.assetBasePath     = "";
 			uiConfig.windowedRendering = true;
+			// --automation: enable DevTools in every configuration (and optional cache dir)
+			const EditorLaunchOptions& launch = EditorLaunchOptions::Get();
+			const std::string cefCache = launch.EffectiveCefCache();
+			if (launch.Automation())
+			{
+				uiConfig.remoteDebuggingPort = launch.EffectiveDevtoolsPort();
+				if (!cefCache.empty())
+					uiConfig.cachePath = cefCache.c_str();
+			}
 			mUISystem = Dia::UICEF::CreateEditorUISystem(mWindow, uiConfig);
 
 			Dia::Maths::Vector2D size = mWindow->GetSize();

@@ -122,6 +122,7 @@
     <ClInclude Include="CEFJavaScriptBridge.h" />
     <ClInclude Include="CEFUtils.h" />
     <ClInclude Include="EditorUISystemFactory.h" />
+    <ClInclude Include="CEFDevToolsPort.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CEFUISystem.cpp" />
