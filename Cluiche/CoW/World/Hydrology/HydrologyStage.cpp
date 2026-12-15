@@ -121,6 +121,7 @@ bool HydrologyHooks::InitialiseImpl(HydrologySimulation& sim, const WorldStep::W
 // Runs inside the base's Capture on SimPU after the queue has been applied. Everything Run reads is latched here.
 bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::StepKey key)
 {
+    DIA_TRACE_ZONE("HydrologyStage::LatchInputs", Dia::Observation::Trace::Category::kNone);
     const uint32_t day = static_cast<uint32_t>(key);
     latch.weekOfYear = static_cast<uint32_t>(WeekOf(day) % kWeeksPerYear);
     SnapshotParameters(latch.simLatch.params);
@@ -227,6 +228,7 @@ void HydrologyHooks::CaptureSim(HydrologySimulation& working, HydrologyStepLatch
 void HydrologyHooks::RunStep(HydrologySimulation& working, const HydrologyStepLatch& latch,
                              Dia::ParallelExecutor::IParallelExecutor& executor)
 {
+    DIA_TRACE_ZONE("HydrologyStage::Run", Dia::Observation::Trace::Category::kNone);
     working.Run(latch.resolved.input, executor);
 }
 
@@ -590,6 +592,7 @@ void HydrologyStage::DrainLauncherTokens()
 
 void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
 {
+    DIA_TRACE_ZONE("HydrologyStage::LaunchJob", Dia::Observation::Trace::Category::kNone);
     switch (mMode)
     {
     case LaunchMode::kSynchronous:

@@ -391,6 +391,9 @@ TEST_F(HydrologyCappedSpinUpTest, PoolSpinUpIsBitIdenticalAtSeveralRangeCounts)
         EXPECT_TRUE(SameFields(ref.Fields(), stage.CommittedSim()->Fields())) << "ranges " << ranges;
         EXPECT_TRUE(SameBasins(ref, *stage.CommittedSim())) << "ranges " << ranges;
         EXPECT_GT(launcher->GetCapGate().GetStats().admitted, 0u) << "ranges " << ranges;   // it ran on the capped executor
+        // The job may report ready a moment before its token is reaped: wait for the reap, then assert.
+        const auto reapDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        while (stage.LiveLauncherTokens() != 0 && std::chrono::steady_clock::now() < reapDeadline) { stage.Update(); std::this_thread::yield(); }
         EXPECT_EQ(0u, stage.LiveLauncherTokens());
         EXPECT_TRUE(published.empty());
     }
