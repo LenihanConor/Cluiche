@@ -17,7 +17,12 @@ namespace Dia
 
 			static EditorPluginRegistry& Instance();
 
-			void RegisterPlugin(const Dia::Core::StringCRC& typeId, IEditorPluginFactory* factory);
+			// Public so tests can fill a private instance to capacity; production code uses Instance().
+			EditorPluginRegistry() = default;
+			~EditorPluginRegistry() = default;
+
+			// False (and an error is logged) when the table is full; the registry stays usable.
+			bool RegisterPlugin(const Dia::Core::StringCRC& typeId, IEditorPluginFactory* factory);
 			IEditorPlugin* CreatePlugin(const Dia::Core::StringCRC& typeId);
 			bool IsPluginRegistered(const Dia::Core::StringCRC& typeId) const;
 
@@ -63,8 +68,6 @@ namespace Dia
 		private:
 			void ChangeActiveGame(const Dia::Core::StringCRC& newGame);
 
-			EditorPluginRegistry() = default;
-			~EditorPluginRegistry() = default;
 			EditorPluginRegistry(const EditorPluginRegistry&) = delete;
 			EditorPluginRegistry& operator=(const EditorPluginRegistry&) = delete;
 

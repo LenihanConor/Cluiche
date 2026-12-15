@@ -5,6 +5,7 @@
 #include <DiaCore/Containers/Arrays/DynamicArrayC.h>
 #include <DiaEditor/Plugin/EditorPluginContext.h>
 #include <DiaEditor/Plugin/IPluginLoader.h>
+#include <DiaEditor/Plugin/EditorPluginRegistry.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaEditor/Notification/NotificationService.h>
 #include <DiaEditor/EditorActions/EditorActionRegistryService.h>
@@ -70,7 +71,7 @@ namespace Cluiche
 			Dia::Editor::NotificationService  mNotificationService;
 			Dia::Editor::EditorView*          mView;
 
-			static const unsigned int kMaxPlugins = 16;
+			static const unsigned int kMaxPlugins = Dia::Editor::EditorPluginRegistry::kMaxPlugins;
 			Dia::Core::Containers::DynamicArrayC<LoadedPluginEntry, kMaxPlugins> mLoadedPlugins;
 
 			Dia::ApplicationFlow::ModuleRef<EditorModelModule>  mModelRef;

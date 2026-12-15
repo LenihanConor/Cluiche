@@ -56,7 +56,7 @@ The generator is idempotent. Re-running it on an existing name refuses unless `-
 | AC3 | Its generated Vitest test passes (`npm test` in its UI folder), and its generated journey passes under `dia test e2e --suite cluicheeditor/default` |
 | AC4 | `dia docs precommit`, `dia check deps` and `dia check sln-sync` are clean after scaffolding |
 | AC5 | `--dry-run` writes nothing; re-running without `--force` refuses |
-| AC6 | GoogleTest loads 64 plug-ins successfully; the 65th is refused without an assert and the loader stays usable |
+| AC6 | GoogleTest loads 32 plug-ins (`kMaxPlugins`) successfully; the 33rd is refused without an assert and the loader stays usable |
 | AC7 | Launching the editor from a different working directory reads and writes the same `.memory.json`, and writes the stub to the same path |
 | AC8 | DiaCLI pytest checks the generated file set and wiring edits against a temp copy (no full build) |
 | AC9 | The probe plug-in is removed after AC1–AC3 are proven; it is not committed |

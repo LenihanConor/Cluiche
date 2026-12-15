@@ -22,13 +22,20 @@ namespace
     class RecordingLoader : public IPluginLoader
     {
     public:
-        void LoadPlugin(const StringCRC& typeId, const StringCRC&) override { mLoaded = typeId; ++mLoadCalls; }
+        void LoadPlugin(const StringCRC& typeId, const StringCRC&) override
+        {
+            mLoaded = typeId;
+            ++mLoadCalls;
+            mIsLoaded = !mRefuse;
+        }
         bool UnloadPlugin(const StringCRC&) override { return false; }
-        bool IsPluginTypeLoaded(const StringCRC&) const override { return false; }
+        bool IsPluginTypeLoaded(const StringCRC&) const override { return mIsLoaded; }
         bool IsPluginPinned(const StringCRC&) const override { return false; }
 
         unsigned int mLoadCalls = 0;
         StringCRC mLoaded;
+        bool mRefuse = false;   // simulates a full loader table
+        bool mIsLoaded = false;
     };
 
     BrowserStubFactory sFactory;
@@ -240,4 +247,14 @@ TEST_F(PluginBrowserGameScope, UnloadRemovesPaletteCommandsAndListener)
     // Scope change after unload must not touch the destroyed/unloaded browser (no listener left)
     EditorPluginRegistry::Instance().SetGameScope(kGameIdB, List(kGameB));
     EXPECT_FALSE(PaletteLoadExists("pbscopetest_gameb"));
+}
+
+TEST_F(PluginBrowserGameScope, LoadHandlerReportsFailureWhenLoaderRefuses)
+{
+    LoadBrowser();
+    mLoader.mRefuse = true;
+    Json::Value r = Load("PBScopeTest_BuiltIn");
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_EQ(r["error"].asString(), "plugin load refused (capacity or load error)");
+    EXPECT_EQ(mLoader.mLoadCalls, 1u);
 }

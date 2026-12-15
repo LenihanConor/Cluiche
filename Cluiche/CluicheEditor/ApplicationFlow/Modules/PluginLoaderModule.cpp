@@ -555,7 +555,8 @@ namespace Cluiche
 
 			if (mLoadedPlugins.IsFull())
 			{
-				DIA_ASSERT(false, "PluginLoaderModule: max plugin capacity reached");
+				DIA_LOG_ERROR("Application", "PluginLoaderModule::LoadPlugin: capacity (%u) reached, refusing '%s'",
+					kMaxPlugins, typeId.AsChar());
 				return;
 			}
 

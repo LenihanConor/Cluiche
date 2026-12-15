@@ -2,6 +2,7 @@
 #include <DiaEditor/Plugin/EditorPluginRegistry.h>
 #include <DiaEditor/Plugin/IEditorPlugin.h>
 #include <cstring>
+#include <cstdio>
 
 using namespace Dia::Editor;
 using namespace Dia::Core;
@@ -120,4 +121,30 @@ TEST(EditorPluginRegistry, GetPluginInfo_FromFactory)
             break;
         }
     }
+}
+
+TEST(EditorPluginRegistry, RegisterPastCapacityIsRefusedAndRegistryStaysUsable)
+{
+    // Private instance (not the singleton) so filling it cannot affect other tests.
+    EditorPluginRegistry registry;
+    static TestPluginFactory factory;
+
+    char name[48];
+    for (unsigned int i = 0; i < EditorPluginRegistry::kMaxPlugins; ++i)
+    {
+        sprintf_s(name, "CapacityTest_%u", i);
+        EXPECT_TRUE(registry.RegisterPlugin(StringCRC(name), &factory)) << "entry " << i;
+    }
+    EXPECT_EQ(registry.GetRegisteredCount(), EditorPluginRegistry::kMaxPlugins);
+
+    const StringCRC overflow("CapacityTest_Overflow");
+    EXPECT_FALSE(registry.RegisterPlugin(overflow, &factory));
+    EXPECT_FALSE(registry.IsPluginRegistered(overflow));
+    EXPECT_EQ(registry.GetRegisteredCount(), EditorPluginRegistry::kMaxPlugins);
+
+    // Still usable after the refusal
+    EXPECT_TRUE(registry.IsPluginRegistered(StringCRC("CapacityTest_0")));
+    IEditorPlugin* plugin = registry.CreatePlugin(StringCRC("CapacityTest_31"));
+    ASSERT_NE(plugin, nullptr);
+    delete plugin;
 }

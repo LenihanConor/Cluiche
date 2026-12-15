@@ -13,11 +13,15 @@ namespace Dia
 			return instance;
 		}
 
-		void EditorPluginRegistry::RegisterPlugin(const Dia::Core::StringCRC& typeId, IEditorPluginFactory* factory)
+		bool EditorPluginRegistry::RegisterPlugin(const Dia::Core::StringCRC& typeId, IEditorPluginFactory* factory)
 		{
 			DIA_ASSERT(factory != nullptr, "EditorPluginRegistry: factory must not be null");
 			DIA_ASSERT(!IsPluginRegistered(typeId), "EditorPluginRegistry: plugin type already registered");
-			DIA_ASSERT(!mEntries.IsFull(), "EditorPluginRegistry: max plugin capacity reached");
+			if (mEntries.IsFull())
+			{
+				DIA_LOG_ERROR("Editor", "EditorPluginRegistry: capacity (%u) reached, refusing typeId='%s'", kMaxPlugins, typeId.AsChar());
+				return false;
+			}
 
 			PluginEntry entry;
 			entry.typeId = typeId;
@@ -29,6 +33,7 @@ namespace Dia
 			// would construct a temp plugin instance early. Display names are logged at PluginLoaderModule
 			// startup (RestoreLayoutPlugins) when the registry is enumerated against the saved layout.
 			DIA_LOG_INFO("Editor", "EditorPluginRegistry: Registered typeId='%s' (count=%u)", typeId.AsChar(), mEntries.Size());
+				return true;
 		}
 
 		IEditorPlugin* EditorPluginRegistry::CreatePlugin(const Dia::Core::StringCRC& typeId)

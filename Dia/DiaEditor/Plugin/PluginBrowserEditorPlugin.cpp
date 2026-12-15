@@ -237,6 +237,9 @@ namespace Dia
 			Dia::Core::StringCRC instanceId((std::string(typeIdStr) + instanceSuffix).c_str());
 			GetPluginLoader()->LoadPlugin(typeId, instanceId);
 
+			if (!GetPluginLoader()->IsPluginTypeLoaded(typeId))
+				return MakeErrorResponse("plugin load refused (capacity or load error)");
+
 			return MakeSuccessResponse();
 		}
 
