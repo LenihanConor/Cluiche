@@ -29,8 +29,9 @@ namespace Dia
 			}
 		};
 
-		// JSON for one param (name/type/required/description; extra keys only when set)
-		Json::Value EditorActionParamToJson(const EditorActionParam& param);
+		// JSON for one entry: name + CommandMetaToJson (description/category/owner/noArgs/effect/params) +
+		// hasRiskCheck (false until risk checks exist). Reads params through entry.GetMeta().
+		Json::Value EditorActionEntryToJson(const EditorActionEntry& entry);
 
 		// Full manifest: all registered actions, queryable by name or owner
 		class EditorActionManifest

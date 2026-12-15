@@ -6,6 +6,7 @@
 #include <DiaProtobuf/ProtoStructConverter.h>
 #include <DiaWebSocket/Server.h>
 #include <DiaDebugProtocol/DiaDebugProtocol.h>
+#include <DiaAPI/CommandRegistry/CommandMeta.h>
 #include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Time/TimeAbsolute.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -31,41 +32,34 @@ namespace Dia
 	{
 		namespace
 		{
-			void AppendParams(Json::Value& details, const Dia::API::ValueParam* params, unsigned int count)
-			{
-				Json::Value list(Json::arrayValue);
-				for (unsigned int i = 0; params != nullptr && i < count; ++i)
-				{
-					const Dia::API::ValueParam& p = params[i];
-					Json::Value v(Json::objectValue);
-					v["name"] = p.name != nullptr ? p.name : "";
-					v["type"] = p.type != nullptr ? p.type : "";
-					v["required"] = p.required;
-					v["description"] = p.description != nullptr ? p.description : "";
-					v["unit"] = p.unit != nullptr ? p.unit : "";
-					v["hasRange"] = p.hasRange;
-					if (p.hasRange)
-					{
-						v["min"] = p.min;
-						v["max"] = p.max;
-					}
-					v["enum"] = p.enumValues != nullptr ? p.enumValues : "";
-					list.append(v);
-				}
-				details["params"] = list;
-			}
-
-			Json::Value ApiDetail(const char* name, const char* description, const char* category, const char* owner,
-				bool noArgs, const Dia::API::ValueParam* params, unsigned int paramCount)
+			// Listing entry for a DiaAPI command. hasRiskCheck is false until risk checks exist.
+			Json::Value ApiDetail(const char* name, const Dia::API::CommandMeta& meta)
 			{
 				Json::Value d(Json::objectValue);
 				d["name"] = name;
 				d["source"] = "api";
-				d["description"] = description != nullptr ? description : "";
-				d["category"] = category != nullptr ? category : "";
-				d["owner"] = owner != nullptr ? owner : "";
-				d["noArgs"] = noArgs;
-				AppendParams(d, params, paramCount);
+				d["hasRiskCheck"] = false;
+				Dia::API::CommandMetaToJson(meta, d, Dia::API::ParamJsonStyle::kFull);
+				return d;
+			}
+
+			// Listing entry for a sim-hosted or main-hosted name; 'params' is scratch (capacity kSimHelpMaxParams).
+			Json::Value StoredHelpDetail(const char* name, const char* source, const char* kind, const SimHelpStored& help,
+				Dia::API::CommandEffect effect, Dia::API::ValueParam* params)
+			{
+				Dia::API::CommandMeta meta;
+				meta.description = help.description;
+				meta.category    = help.category;
+				meta.owner       = help.owner;
+				meta.noArgs      = help.noArgs;
+				meta.effect      = effect;
+				meta.paramCount  = SimHelpToParams(help, params);
+				meta.params      = params;
+				Json::Value d(Json::objectValue);
+				d["name"] = name;
+				d["source"] = source;
+				d["kind"] = kind;
+				Dia::API::CommandMetaToJson(meta, d, Dia::API::ParamJsonStyle::kFull);
 				return d;
 			}
 		}
@@ -86,7 +80,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.meta.description, ci.meta.category, ci.meta.owner, ci.meta.noArgs, ci.meta.params, ci.meta.paramCount));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta));
 			}
 			auto json = std::make_unique<Dia::Core::Containers::DynamicArrayC<Dia::API::CommandInfoJson, 256>>();
 			Dia::API::ListJsonCommandInfos(*json);
@@ -96,7 +90,7 @@ namespace Dia
 				if (!seen.insert(ci.name.AsChar()).second)
 					continue;
 				names.append(ci.name.AsChar());
-				details.append(ApiDetail(ci.name.AsChar(), ci.meta.description, ci.meta.category, ci.meta.owner, ci.meta.noArgs, ci.meta.params, ci.meta.paramCount));
+				details.append(ApiDetail(ci.name.AsChar(), ci.meta));
 			}
 
 			for (uint32_t i = 0; sim != nullptr && i < sim->SimHostedCount(); ++i)
@@ -113,16 +107,8 @@ namespace Dia
 				names.append(name);
 
 				Dia::API::ValueParam params[kSimHelpMaxParams];
-				const uint32_t count = SimHelpToParams(*view.help, params);
-				Json::Value d(Json::objectValue);
-				d["name"] = name;
-				d["source"] = "sim";
-				d["kind"] = view.kind == SimKind::Query ? "query" : "command";
-				d["description"] = view.help->description;
-				d["category"] = view.help->category;
-				d["owner"] = view.help->owner;
-				d["noArgs"] = view.help->noArgs;
-				AppendParams(d, params, count);
+				const Dia::API::CommandEffect effect = view.kind == SimKind::Query ? Dia::API::CommandEffect::kObserve : view.help->effect;
+				const Json::Value d = StoredHelpDetail(name, "sim", view.kind == SimKind::Query ? "query" : "command", *view.help, effect, params);
 				details.append(d);
 			}
 
@@ -140,16 +126,7 @@ namespace Dia
 				names.append(name);
 
 				Dia::API::ValueParam params[kSimHelpMaxParams];
-				const uint32_t count = SimHelpToParams(*help, params);
-				Json::Value d(Json::objectValue);
-				d["name"] = name;
-				d["source"] = "main";
-				d["kind"] = "query";
-				d["description"] = help->description;
-				d["category"] = help->category;
-				d["owner"] = help->owner;
-				d["noArgs"] = help->noArgs;
-				AppendParams(d, params, count);
+				const Json::Value d = StoredHelpDetail(name, "main", "query", *help, Dia::API::CommandEffect::kObserve, params);
 				details.append(d);
 			}
 

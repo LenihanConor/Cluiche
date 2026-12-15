@@ -165,3 +165,55 @@ TEST(CommandMeta, ValueParamToJson_NaNRangeOmitted)
 	EXPECT_FALSE(j.isMember("min"));
 	EXPECT_FALSE(j.isMember("max"));
 }
+
+TEST(CommandMeta, ParamStyle_DefaultIsCompact)
+{
+	ValueParam p;
+	p.name = "x";
+	EXPECT_EQ(ValueParamToJson(p).toStyledString(), ValueParamToJson(p, ParamJsonStyle::kCompact).toStyledString());
+}
+
+TEST(CommandMeta, ParamStyle_FullAlwaysEmitsEveryKey)
+{
+	ValueParam p;
+	p.name = "x";
+	Json::Value j = ValueParamToJson(p, ParamJsonStyle::kFull);
+	EXPECT_EQ(j["name"].asString(), "x");
+	EXPECT_EQ(j["type"].asString(), "");
+	EXPECT_FALSE(j["required"].asBool());
+	EXPECT_EQ(j["description"].asString(), "");
+	ASSERT_TRUE(j.isMember("unit"));
+	EXPECT_EQ(j["unit"].asString(), "");
+	ASSERT_TRUE(j.isMember("hasRange"));
+	EXPECT_FALSE(j["hasRange"].asBool());
+	EXPECT_FALSE(j.isMember("min"));
+	EXPECT_FALSE(j.isMember("max"));
+	ASSERT_TRUE(j.isMember("enum"));
+	EXPECT_EQ(j["enum"].asString(), "");
+	EXPECT_FALSE(j.isMember("values"));
+}
+
+TEST(CommandMeta, ParamStyle_FullRangeAndEnum)
+{
+	ValueParam p;
+	p.name = "s"; p.type = "enum"; p.unit = "m"; p.hasRange = true; p.min = 1.0f; p.max = 5.0f; p.enumValues = "a|b";
+	Json::Value j = ValueParamToJson(p, ParamJsonStyle::kFull);
+	EXPECT_EQ(j["unit"].asString(), "m");
+	EXPECT_TRUE(j["hasRange"].asBool());
+	EXPECT_FLOAT_EQ(j["min"].asFloat(), 1.0f);
+	EXPECT_FLOAT_EQ(j["max"].asFloat(), 5.0f);
+	EXPECT_EQ(j["enum"].asString(), "a|b");
+}
+
+TEST(CommandMeta, ParamStyle_MetaToJsonPassesStyleThrough)
+{
+	ValueParam ps[1];
+	ps[0].name = "x";
+	CommandMeta m;
+	m.params = ps; m.paramCount = 1;
+	Json::Value compact(Json::objectValue), full(Json::objectValue);
+	CommandMetaToJson(m, compact);
+	CommandMetaToJson(m, full, ParamJsonStyle::kFull);
+	EXPECT_FALSE(compact["params"][0].isMember("hasRange"));
+	EXPECT_TRUE(full["params"][0].isMember("hasRange"));
+}

@@ -354,7 +354,7 @@ namespace CluicheEditor
 			"token_callback(text, done) -> None");
 
 		// manifest_getter() -> str (JSON)  — serialises the live EditorActionRegistry manifest.
-		// Returns a JSON array of {name, description, category, params:[{name,type,required,description}]}.
+		// Returns a JSON array of {name, description, category, owner, noArgs, effect, hasRiskCheck, params:[...]} (CommandMetaToJson).
 		// Returns None if the registry is not available (knowledge-only mode).
 		Dia::Editor::EditorActionRegistry* registry = mRegistry;
 		Dia::Python::AddFunction(mod, "manifest_getter",
@@ -373,21 +373,7 @@ namespace CluicheEditor
 					if (e.name.AsChar() == nullptr)
 						continue;
 
-					Json::Value action(Json::objectValue);
-					action["name"]        = e.name.AsChar();
-					action["description"] = e.meta.description ? e.meta.description : "";
-					action["category"]    = e.meta.category    ? e.meta.category    : "";
-
-					Json::Value params(Json::arrayValue);
-					for (unsigned int p = 0; p < e.params.params.Size(); ++p)
-					{
-						const Dia::Editor::EditorActionParam& param = e.params.params[p];
-						if (param.name == nullptr)
-							continue;
-						Json::Value pj = Dia::Editor::EditorActionParamToJson(param);
-						params.append(pj);
-					}
-					action["params"] = params;
+					Json::Value action = Dia::Editor::EditorActionEntryToJson(e);
 					actions.append(action);
 				}
 

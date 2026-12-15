@@ -6,8 +6,25 @@ namespace Dia
 {
 	namespace API
 	{
-		Json::Value ValueParamToJson(const ValueParam& param)
+		Json::Value ValueParamToJson(const ValueParam& param, ParamJsonStyle style)
 		{
+			if (style == ParamJsonStyle::kFull)
+			{
+				Json::Value v(Json::objectValue);
+				v["name"]        = param.name        ? param.name        : "";
+				v["type"]        = param.type        ? param.type        : "";
+				v["required"]    = param.required;
+				v["description"] = param.description ? param.description : "";
+				v["unit"]        = param.unit        ? param.unit        : "";
+				v["hasRange"]    = param.hasRange;
+				if (param.hasRange)
+				{
+					v["min"] = param.min;
+					v["max"] = param.max;
+				}
+				v["enum"]        = param.enumValues  ? param.enumValues  : "";
+				return v;
+			}
 			Json::Value pj(Json::objectValue);
 			pj["name"]        = param.name        ? param.name        : "";
 			pj["type"]        = param.type        ? param.type        : "string";
@@ -24,7 +41,7 @@ namespace Dia
 			return pj;
 		}
 
-		void CommandMetaToJson(const CommandMeta& meta, Json::Value& out)
+		void CommandMetaToJson(const CommandMeta& meta, Json::Value& out, ParamJsonStyle style)
 		{
 			out["description"] = meta.description ? meta.description : "";
 			out["category"]    = meta.category    ? meta.category    : "";
@@ -36,7 +53,7 @@ namespace Dia
 			{
 				for (unsigned int i = 0; i < meta.paramCount; ++i)
 				{
-					params.append(ValueParamToJson(meta.params[i]));
+					params.append(ValueParamToJson(meta.params[i], style));
 				}
 			}
 			out["params"] = params;

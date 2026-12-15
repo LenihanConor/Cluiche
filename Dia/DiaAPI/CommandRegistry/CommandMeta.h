@@ -23,10 +23,21 @@ namespace Dia
 			CommandEffect     effect      = CommandEffect::kUnspecified;
 		};
 
-		// Serialise one param: name, type, required, description, plus unit/min/max/values only when set.
-		Json::Value ValueParamToJson(const ValueParam& param);
+		// Param JSON shapes (one writer, two shapes; both pinned by tests).
+		//   kCompact (editor manifest): name, type (default "string"), required, description;
+		//            unit only when non-empty, min/max only when hasRange and both finite, "values" only when set.
+		//   kFull (DebugServer list_commands): name, type (default ""), required, description, unit, hasRange and
+		//            "enum" always present ("" when unset); min/max only when hasRange.
+		enum class ParamJsonStyle
+		{
+			kCompact,
+			kFull
+		};
+
+		// Serialise one param in the given style.
+		Json::Value ValueParamToJson(const ValueParam& param, ParamJsonStyle style = ParamJsonStyle::kCompact);
 
 		// Adds description, category, owner, noArgs, effect, params[] to an existing object.
-		void CommandMetaToJson(const CommandMeta& meta, Json::Value& out);
+		void CommandMetaToJson(const CommandMeta& meta, Json::Value& out, ParamJsonStyle style = ParamJsonStyle::kCompact);
 	} // namespace API
 } // namespace Dia

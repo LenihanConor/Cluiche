@@ -1,6 +1,6 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Filename: TestEditorActionParamJsonEdge.cpp
-// Description: Edge tests for EditorActionParamToJson (ValueParam -> manifest JSON).
+// Description: Edge tests for ValueParamToJson (ValueParam -> manifest JSON).
 // Spec: docs/specs/applications/dia/systems/diavalueschema/code-side-descriptions.md
 ////////////////////////////////////////////////////////////////////////////////
 #include <gtest/gtest.h>
@@ -63,7 +63,7 @@ TEST(EditorActionParamJsonEdge, NullNameEmitsEmptyString)
 {
 	EditorActionParam p = Base();
 	p.name = nullptr;
-	const Json::Value j = EditorActionParamToJson(p);
+	const Json::Value j = Dia::API::ValueParamToJson(p);
 	ASSERT_TRUE(j.isMember("name"));
 	EXPECT_TRUE(j["name"].isString());
 	EXPECT_EQ("", j["name"].asString());
@@ -72,7 +72,7 @@ TEST(EditorActionParamJsonEdge, NullNameEmitsEmptyString)
 TEST(EditorActionParamJsonEdge, AllNullFieldsStillValidJson)
 {
 	EditorActionParam p;  // every pointer null
-	const Json::Value j = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value j = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_EQ("", j["name"].asString());
 	EXPECT_EQ("string", j["type"].asString());   // null type defaults to "string"
 	EXPECT_FALSE(j["required"].asBool());
@@ -86,7 +86,7 @@ TEST(EditorActionParamJsonEdge, EmptyStringFieldsPreserved)
 	p.name = "";
 	p.type = "";
 	p.description = "";
-	const Json::Value j = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value j = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_EQ("", j["name"].asString());
 	EXPECT_EQ("", j["type"].asString());          // empty (non-null) type is kept, not defaulted
 	EXPECT_EQ("", j["description"].asString());
@@ -96,9 +96,9 @@ TEST(EditorActionParamJsonEdge, EmptyUnitIsOmitted)
 {
 	EditorActionParam p = Base();
 	p.unit = "";
-	EXPECT_FALSE(EditorActionParamToJson(p).isMember("unit"));
+	EXPECT_FALSE(Dia::API::ValueParamToJson(p).isMember("unit"));
 	p.unit = "m";
-	EXPECT_EQ("m", EditorActionParamToJson(p)["unit"].asString());
+	EXPECT_EQ("m", Dia::API::ValueParamToJson(p)["unit"].asString());
 }
 
 // PIN: enumValues are emitted as the raw string whenever non-null, including "".
@@ -108,18 +108,18 @@ TEST(EditorActionParamJsonEdge, PinValuesAreRawStringEvenWhenEmpty)
 	EditorActionParam p = Base();
 	p.type = "enum";
 	p.enumValues = "a|b|c";
-	Json::Value j = EditorActionParamToJson(p);
+	Json::Value j = Dia::API::ValueParamToJson(p);
 	ASSERT_TRUE(j["values"].isString());
 	EXPECT_EQ("a|b|c", j["values"].asString());
 
 	p.enumValues = "";
-	j = EditorActionParamToJson(p);
+	j = Dia::API::ValueParamToJson(p);
 	ASSERT_TRUE(j.isMember("values"));
 	EXPECT_TRUE(j["values"].isString());
 	EXPECT_EQ("", j["values"].asString());
 
 	p.enumValues = nullptr;
-	EXPECT_FALSE(EditorActionParamToJson(p).isMember("values"));
+	EXPECT_FALSE(Dia::API::ValueParamToJson(p).isMember("values"));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -139,7 +139,7 @@ TEST(EditorActionParamJsonEdge, NonFiniteRangeIsOmittedAndJsonStaysValid)
 		p.hasRange = true;
 		p.min = pr[0];
 		p.max = pr[1];
-		const Json::Value direct = EditorActionParamToJson(p);
+		const Json::Value direct = Dia::API::ValueParamToJson(p);
 		EXPECT_FALSE(direct.isMember("min")) << pr[0] << ".." << pr[1];
 		EXPECT_FALSE(direct.isMember("max")) << pr[0] << ".." << pr[1];
 
@@ -156,7 +156,7 @@ TEST(EditorActionParamJsonEdge, NegativeZeroRangeIsEmittedAndRoundTrips)
 	p.hasRange = true;
 	p.min = -0.0f;
 	p.max = 0.0f;
-	const Json::Value parsed = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value parsed = RoundTrip(Dia::API::ValueParamToJson(p));
 	ASSERT_TRUE(parsed.isMember("min"));
 	ASSERT_TRUE(parsed.isMember("max"));
 	EXPECT_EQ(0.0, parsed["min"].asDouble());
@@ -169,7 +169,7 @@ TEST(EditorActionParamJsonEdge, FiniteExtremeRangeRoundTrips)
 	p.hasRange = true;
 	p.min = -std::numeric_limits<float>::max();
 	p.max = std::numeric_limits<float>::max();
-	const Json::Value parsed = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value parsed = RoundTrip(Dia::API::ValueParamToJson(p));
 	ASSERT_TRUE(parsed["min"].isNumeric());
 	ASSERT_TRUE(parsed["max"].isNumeric());
 	EXPECT_FLOAT_EQ(p.min, (float)parsed["min"].asDouble());
@@ -177,11 +177,11 @@ TEST(EditorActionParamJsonEdge, FiniteExtremeRangeRoundTrips)
 
 	p.min = std::numeric_limits<float>::denorm_min();
 	p.max = 5.0f;   // min <= max is not required; both are emitted verbatim
-	const Json::Value parsed2 = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value parsed2 = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_TRUE(parsed2.isMember("min"));
 	p.min = 9.0f;
 	p.max = 1.0f;
-	const Json::Value parsed3 = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value parsed3 = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_FLOAT_EQ(9.0f, (float)parsed3["min"].asDouble());
 	EXPECT_FLOAT_EQ(1.0f, (float)parsed3["max"].asDouble());
 }
@@ -192,7 +192,7 @@ TEST(EditorActionParamJsonEdge, RangeNotEmittedWithoutHasRangeEvenIfNonFinite)
 	p.hasRange = false;
 	p.min = std::numeric_limits<float>::quiet_NaN();
 	p.max = std::numeric_limits<float>::infinity();
-	const Json::Value j = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value j = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_FALSE(j.isMember("min"));
 	EXPECT_FALSE(j.isMember("max"));
 }
@@ -217,7 +217,7 @@ TEST(EditorActionParamJsonEdge, SpecialCharactersRoundTrip)
 		p.description = s;
 		p.unit = s;
 		p.enumValues = s;
-		const Json::Value parsed = RoundTrip(EditorActionParamToJson(p));
+		const Json::Value parsed = RoundTrip(Dia::API::ValueParamToJson(p));
 		EXPECT_EQ(std::string(s), parsed["name"].asString());
 		EXPECT_EQ(std::string(s), parsed["description"].asString());
 		EXPECT_EQ(std::string(s), parsed["unit"].asString());
@@ -230,7 +230,7 @@ TEST(EditorActionParamJsonEdge, LongStringsRoundTrip)
 	const std::string longText(5000, 'x');
 	EditorActionParam p = Base();
 	p.description = longText.c_str();
-	const Json::Value parsed = RoundTrip(EditorActionParamToJson(p));
+	const Json::Value parsed = RoundTrip(Dia::API::ValueParamToJson(p));
 	EXPECT_EQ(longText, parsed["description"].asString());
 }
 
@@ -242,10 +242,10 @@ TEST(EditorActionParamJsonEdge, LegacyAggregateAndMemberAssignGiveSameJson)
 	EditorActionParam agg = { "kind", "enum", true, "desc" };
 	EditorActionParam mem;
 	mem.name = "kind"; mem.type = "enum"; mem.required = true; mem.description = "desc";
-	EXPECT_EQ(Fast(EditorActionParamToJson(mem)), Fast(EditorActionParamToJson(agg)));
+	EXPECT_EQ(Fast(Dia::API::ValueParamToJson(mem)), Fast(Dia::API::ValueParamToJson(agg)));
 
 	EditorActionParam two = { "n", "int" };
-	const Json::Value j = EditorActionParamToJson(two);
+	const Json::Value j = Dia::API::ValueParamToJson(two);
 	EXPECT_FALSE(j["required"].asBool());
 	EXPECT_EQ("", j["description"].asString());
 }
@@ -254,7 +254,7 @@ TEST(EditorActionParamJsonEdge, MinimalAndFullKeySets)
 {
 	const EditorActionParam minimal = Base();
 	EXPECT_EQ((std::set<std::string>{ "name", "type", "required", "description" }),
-	          Keys(EditorActionParamToJson(minimal)));
+	          Keys(Dia::API::ValueParamToJson(minimal)));
 
 	EditorActionParam full = Base();
 	full.unit = "m";
@@ -263,7 +263,7 @@ TEST(EditorActionParamJsonEdge, MinimalAndFullKeySets)
 	full.max = 2.0f;
 	full.enumValues = "a|b";
 	EXPECT_EQ((std::set<std::string>{ "name", "type", "required", "description", "unit", "min", "max", "values" }),
-	          Keys(EditorActionParamToJson(full)));
+	          Keys(Dia::API::ValueParamToJson(full)));
 }
 
 // PIN: the editor manifest and the VisualDebugger palette ("args" in ConsoleJson) use the same
@@ -280,7 +280,7 @@ TEST(EditorActionParamJsonEdge, PinManifestVsPaletteSchemaDivergence)
 	p.description = nullptr;
 	p.type = nullptr;
 	p.enumValues = "a|b";
-	const Json::Value j = EditorActionParamToJson(p);
+	const Json::Value j = Dia::API::ValueParamToJson(p);
 	EXPECT_TRUE(j.isMember("description"));               // palette would omit
 	EXPECT_EQ("string", j["type"].asString());             // palette would not default
 	EXPECT_TRUE(j["values"].isString());                   // palette: array ["a","b"]
@@ -289,7 +289,7 @@ TEST(EditorActionParamJsonEdge, PinManifestVsPaletteSchemaDivergence)
 	const std::set<std::string> paletteVocabulary = { "name", "type", "required", "description", "unit", "min", "max", "values" };
 	EditorActionParam full = Base();
 	full.unit = "m"; full.hasRange = true; full.min = 0; full.max = 1; full.enumValues = "x";
-	for (const std::string& k : Keys(EditorActionParamToJson(full)))
+	for (const std::string& k : Keys(Dia::API::ValueParamToJson(full)))
 		EXPECT_EQ(1u, paletteVocabulary.count(k)) << k;
 }
 
@@ -297,15 +297,15 @@ TEST(EditorActionParamJsonEdge, RequiredFlagBothValues)
 {
 	EditorActionParam p = Base();
 	p.required = false;
-	EXPECT_FALSE(EditorActionParamToJson(p)["required"].asBool());
+	EXPECT_FALSE(Dia::API::ValueParamToJson(p)["required"].asBool());
 	p.required = true;
-	EXPECT_TRUE(EditorActionParamToJson(p)["required"].asBool());
-	EXPECT_TRUE(EditorActionParamToJson(p)["required"].isBool());
+	EXPECT_TRUE(Dia::API::ValueParamToJson(p)["required"].asBool());
+	EXPECT_TRUE(Dia::API::ValueParamToJson(p)["required"].isBool());
 }
 
 TEST(EditorActionParamJsonEdge, ResultIsAlwaysAnObject)
 {
 	EditorActionParam p;
-	EXPECT_TRUE(EditorActionParamToJson(p).isObject());
-	EXPECT_TRUE(EditorActionParamToJson(Base()).isObject());
+	EXPECT_TRUE(Dia::API::ValueParamToJson(p).isObject());
+	EXPECT_TRUE(Dia::API::ValueParamToJson(Base()).isObject());
 }

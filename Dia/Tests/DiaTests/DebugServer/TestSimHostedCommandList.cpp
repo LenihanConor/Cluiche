@@ -355,3 +355,46 @@ TEST_F(SimHostedCommandListTest, EmptyOptionalFieldsListAsEmptyStringsForNullAnd
 	EXPECT_EQ((*n)["owner"], (*e)["owner"]);
 	EXPECT_EQ((*n)["params"].size(), (*e)["params"].size());
 }
+
+TEST_F(SimHostedCommandListTest, EntriesCarryEffectAndHasRiskCheck)
+{
+	ASSERT_TRUE(RegisterApi("cmdlist.api_only", "api help"));
+	auto s = NewServer();
+	SimHelpStored ctl = RichHelp("sim control");
+	ctl.effect = Dia::API::CommandEffect::kControl;
+	ASSERT_TRUE(s->RegisterSimHosted(StringCRC("cmdlist.sim_cmd"), SimKind::Command, ctl));
+	SimHelpStored q = RichHelp("sim query");
+	q.effect = Dia::API::CommandEffect::kDestructive;   // a query is always reported as observe
+	ASSERT_TRUE(s->RegisterSimHosted(StringCRC("cmdlist.sim_q"), SimKind::Query, q));
+
+	const Json::Value list = BuildMergedCommandList(s.get());
+	const Json::Value* api = FindDetail(list, "cmdlist.api_only");
+	const Json::Value* sc = FindDetail(list, "cmdlist.sim_cmd");
+	const Json::Value* sq = FindDetail(list, "cmdlist.sim_q");
+	ASSERT_NE(nullptr, api);
+	ASSERT_NE(nullptr, sc);
+	ASSERT_NE(nullptr, sq);
+	EXPECT_EQ("unspecified", (*api)["effect"].asString());
+	ASSERT_TRUE((*api).isMember("hasRiskCheck"));
+	EXPECT_FALSE((*api)["hasRiskCheck"].asBool());
+	EXPECT_EQ("control", (*sc)["effect"].asString());
+	EXPECT_EQ("observe", (*sq)["effect"].asString());
+}
+
+TEST_F(SimHostedCommandListTest, ApiEffectIsTheRegisteredTag)
+{
+	Dia::API::CommandInfo info;
+	info.name = StringCRC("cmdlist.api_only");
+	info.meta.description = "tagged";
+	info.meta.category = "apicat";
+	info.meta.owner = "TestSimHostedCommandList";
+	info.meta.effect = Dia::API::CommandEffect::kDestructive;
+	info.version = "1.0.0";
+	info.example = "";
+	info.callback = [](const Dia::API::CommandArgs&) { return 0; };
+	ASSERT_TRUE(Dia::API::RegisterCommand(info));
+	const Json::Value list = BuildMergedCommandList(nullptr);
+	const Json::Value* d = FindDetail(list, "cmdlist.api_only");
+	ASSERT_NE(nullptr, d);
+	EXPECT_EQ("destructive", (*d)["effect"].asString());
+}

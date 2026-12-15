@@ -21,7 +21,7 @@ TEST(ValueParam, ManifestJson_OldFourFields_Unchanged)
 {
     EditorActionParam p;
     p.name = "kind"; p.type = "enum"; p.required = true; p.description = "desc";
-    EXPECT_EQ(Compact(EditorActionParamToJson(p)),
+    EXPECT_EQ(Compact(Dia::API::ValueParamToJson(p)),
         "{\"description\":\"desc\",\"name\":\"kind\",\"required\":true,\"type\":\"enum\"}");
 }
 
@@ -57,7 +57,7 @@ TEST(ValueParam, ManifestJson_NewFields_Emitted)
 {
     EditorActionParam p = {"layer", "enum", true, "desc"};
     p.unit = "m"; p.hasRange = true; p.min = 1.0f; p.max = 5.0f; p.enumValues = "weather|ecology";
-    const Json::Value j = EditorActionParamToJson(p);
+    const Json::Value j = Dia::API::ValueParamToJson(p);
     EXPECT_STREQ(j["unit"].asCString(), "m");
     EXPECT_FLOAT_EQ(j["min"].asFloat(), 1.0f);
     EXPECT_FLOAT_EQ(j["max"].asFloat(), 5.0f);
@@ -68,9 +68,29 @@ TEST(ValueParam, ManifestJson_RangeOnlyWhenHasRange)
 {
     EditorActionParam p = {"n", "int", false, "d"};
     p.min = 3.0f; p.max = 9.0f;
-    const Json::Value j = EditorActionParamToJson(p);
+    const Json::Value j = Dia::API::ValueParamToJson(p);
     EXPECT_FALSE(j.isMember("min"));
     EXPECT_FALSE(j.isMember("max"));
     EXPECT_FALSE(j.isMember("unit"));
     EXPECT_FALSE(j.isMember("values"));
+}
+
+TEST(ValueParam, EntryJson_CarriesEffectAndHasRiskCheck)
+{
+    EditorActionEntry e;
+    e.name = Dia::Core::StringCRC("test.entry");
+    e.meta.description = "desc"; e.meta.category = "cat"; e.meta.owner = "own";
+    e.meta.effect = Dia::API::CommandEffect::kControl;
+    e.params.params.Add(EditorActionParam{"kind", "enum", true, "pd"});
+    const Json::Value j = EditorActionEntryToJson(e);
+    EXPECT_EQ(j["name"].asString(), "test.entry");
+    EXPECT_EQ(j["description"].asString(), "desc");
+    EXPECT_EQ(j["category"].asString(), "cat");
+    EXPECT_EQ(j["owner"].asString(), "own");
+    EXPECT_EQ(j["effect"].asString(), "control");
+    ASSERT_TRUE(j.isMember("hasRiskCheck"));
+    EXPECT_FALSE(j["hasRiskCheck"].asBool());
+    ASSERT_EQ(j["params"].size(), 1u);
+    EXPECT_EQ(j["params"][0]["name"].asString(), "kind");
+    EXPECT_FALSE(j["params"][0].isMember("hasRange"));
 }

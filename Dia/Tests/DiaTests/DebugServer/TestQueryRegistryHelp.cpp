@@ -132,6 +132,7 @@ TEST(QueryRegistryHelp, MergedListShowsMainHelpEntriesWithSourceMain)
 	EXPECT_EQ("stage", (*d)["params"][0]["name"].asString());
 	EXPECT_TRUE((*d)["params"][0]["required"].asBool());
 	EXPECT_EQ("a|b", (*d)["params"][1]["enum"].asString());
+	EXPECT_EQ("observe", (*d)["effect"].asString());
 	EXPECT_EQ(nullptr, FindDetail(list, "mainq.nohelp"));
 
 	bool inNames = false;
