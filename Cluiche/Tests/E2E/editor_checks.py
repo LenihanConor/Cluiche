@@ -8,6 +8,7 @@ Every check drives the UI, then confirms native state (EVR-003). Screenshots are
 Failures raise AssertionError naming the check and step; the current ``check:step`` is also published through
 ``current_step()`` so editor_evidence can record it as the attempt's failing_step.
 """
+import time
 from contextlib import contextmanager
 
 from editor_fixtures import snapshot_tree
@@ -238,3 +239,199 @@ def no_mutation(client, get_state_cmd, fixture_dir, project=_identity):
                 added = sorted(files_after.keys() - files_before.keys())
                 removed = sorted(files_before.keys() - files_after.keys())
                 fail(f"fixture files changed: modified {changed}, added {added}, removed {removed}")
+
+
+# ---------------------------------------------------------------------------
+# Log helper
+# ---------------------------------------------------------------------------
+
+def editor_log_errors(config, plan):
+    """Build a `log_errors` callable for the checks below: ERROR entries logged after this call, read with the
+    same session-log scan plugin.py uses for the implicit log-error assertion. `plan` is the app plan dict."""
+    import plugin as _plugin
+    mark = _plugin._count_log_lines(config, plan)
+
+    def log_errors():
+        return _plugin._collect_log_errors(config, plan, skip_lines=mark)
+    return log_errors
+
+
+def _no_log_errors(log_errors, what):
+    errors = list(log_errors())
+    if errors:
+        fail(f"{what}: {len(errors)} error(s) in the editor log, first: {errors[0]!r}")
+
+
+# ---------------------------------------------------------------------------
+# filtering
+# ---------------------------------------------------------------------------
+
+def filtering(*, plugin, client, filter_testid, filter_text, count_rows, get_state_cmd, project=_identity,
+              timeout=10):
+    """Typing `filter_text` into `filter_testid` narrows the visible list; native data is unchanged.
+
+    count_rows(plugin) -> int: number of visible row test IDs (e.g. plugin.count('row-')).
+    """
+    with check("filtering"):
+        with step("read rows and native data before filtering"):
+            rows_before = count_rows(plugin)
+            data_before = project(_native(client, get_state_cmd))
+            if rows_before < 2:
+                fail(f"need at least 2 rows to prove filtering, found {rows_before}")
+        with step("type the filter"):
+            plugin.fill(filter_testid, filter_text)
+        with step("visible list narrowed"):
+            try:
+                plugin.wait_until(lambda: count_rows(plugin) < rows_before, timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"filter '{filter_text}' left {count_rows(plugin)} of {rows_before} rows visible ({e})")
+        with step("native data unchanged"):
+            data_after = project(_native(client, get_state_cmd))
+            if data_after != data_before:
+                fail(f"filtering changed native data: before {data_before!r}, after {data_after!r}")
+
+
+# ---------------------------------------------------------------------------
+# empty_data
+# ---------------------------------------------------------------------------
+
+def empty_data(*, plugin, empty_testid, log_errors, timeout=10):
+    """With the empty fixture the plug-in shows its empty state and the editor log has no errors."""
+    with check("empty_data"):
+        with step("empty state shown"):
+            plugin.wait_for(empty_testid, timeout=timeout)
+        with step("no errors in the editor log"):
+            _no_log_errors(log_errors, "empty fixture")
+
+
+# ---------------------------------------------------------------------------
+# invalid_selection
+# ---------------------------------------------------------------------------
+
+def invalid_selection(*, plugin, client, item_testid, delete, get_state_cmd, native_selected, log_errors,
+                      timeout=10):
+    """Select an item, delete it: no stale selection natively and no error in the log.
+
+    delete: callable(plugin) (UI) or native command name. native_selected(state) -> bool (anything selected).
+    """
+    with check("invalid_selection"):
+        with step("select the item"):
+            plugin.click(item_testid)
+            try:
+                wait_native(client, get_state_cmd, native_selected, timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"selecting '{item_testid}' did not reach native state ({e})")
+        with step("delete the selected item"):
+            _run_action(delete, plugin, client)
+        with step("no stale selection natively"):
+            try:
+                wait_native(client, get_state_cmd, lambda r: not native_selected(r), timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"selection still set natively after deleting '{item_testid}' ({e})")
+        with step("no error in the editor log"):
+            _no_log_errors(log_errors, "after deleting the selected item")
+
+
+# ---------------------------------------------------------------------------
+# large_dataset
+# ---------------------------------------------------------------------------
+
+def large_dataset(*, plugin, client, list_testid, item_testid, get_state_cmd, native_selected, count_rows=None,
+                  min_rows=1, limit_s=10.0, timeout=10):
+    """With the large fixture the list renders and a selection works within `limit_s` seconds in total."""
+    with check("large_dataset"):
+        start = time.monotonic()
+        with step("list renders"):
+            plugin.wait_for(list_testid, timeout=timeout)
+            if count_rows is not None:
+                n = count_rows(plugin)
+                if n < min_rows:
+                    fail(f"only {n} rows rendered, expected at least {min_rows}")
+        with step("selection works"):
+            plugin.click(item_testid)
+            try:
+                wait_native(client, get_state_cmd, native_selected, timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"selecting '{item_testid}' did not reach native state ({e})")
+        with step("within the time limit"):
+            elapsed = time.monotonic() - start
+            if elapsed > limit_s:
+                fail(f"took {elapsed:.1f}s, limit {limit_s:.1f}s")
+
+
+# ---------------------------------------------------------------------------
+# persistence
+# ---------------------------------------------------------------------------
+
+def persistence(*, plugin, client, edit, save, get_state_cmd, project=_identity, reopen=None, project_path=None,
+                project_name=None, timeout=30):
+    """Edit, save, then reopen the project through actions: the change survives.
+
+    save: callable(plugin) or native command name. reopen: callable(client), or default project.close then
+    project.open_path(project_path), waiting for project.get_state name == project_name (if given).
+    """
+    def view():
+        return project(_native(client, get_state_cmd))
+
+    def default_reopen(c):
+        _native(c, "project.close", {})
+        wait_native(c, "project.get_state", lambda r: r.get("name") == "", timeout=timeout)
+        _native(c, "project.open_path", {"path": str(project_path)})
+        if project_name is not None:
+            wait_native(c, "project.get_state", lambda r: r.get("name") == project_name, timeout=timeout)
+
+    if reopen is None:
+        if project_path is None:
+            raise ValueError("persistence needs reopen or project_path")
+        reopen = default_reopen
+
+    with check("persistence"):
+        with step("read the original state"):
+            original = view()
+        with step("edit through the UI"):
+            edit(plugin)
+        with step("edit changed native state"):
+            try:
+                wait_native(client, get_state_cmd, lambda r: project(r) != original, timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"edit did not change native state ({e})")
+            edited = view()
+        with step("save"):
+            _run_action(save, plugin, client)
+        with step("reopen the project"):
+            reopen(client)
+        with step("change survived the reopen"):
+            try:
+                wait_native(client, get_state_cmd, lambda r: project(r) == edited, timeout=timeout)
+            except Exception as e:  # noqa: BLE001
+                fail(f"change lost after reopen (native state now {view()!r}, expected {edited!r}; {e})")
+
+
+# ---------------------------------------------------------------------------
+# reconnect
+# ---------------------------------------------------------------------------
+
+def reconnect(*, plugin, client, connect, disconnect, connection_cmd, is_connected, timeout=30):
+    """Disconnect then reconnect a game connection; native state follows each step.
+
+    Run against a real CluicheTest started by the `app_launcher` fixture (plugin.py); the journey supplies
+    the actions. connect / disconnect: callable(plugin) or native command name. connection_cmd: native
+    command returning the connection state; is_connected(state) -> bool.
+    """
+    def wait_conn(label, expected):
+        try:
+            wait_native(client, connection_cmd, lambda r: bool(is_connected(r)) == expected, timeout=timeout)
+        except Exception as e:  # noqa: BLE001
+            fail(f"{label} (connection state {_native(client, connection_cmd)!r}; {e})")
+
+    with check("reconnect"):
+        with step("connected before the check"):
+            wait_conn("not connected at the start", True)
+        with step("disconnect"):
+            _run_action(disconnect, plugin, client)
+        with step("native state reports disconnected"):
+            wait_conn("still connected after disconnect", False)
+        with step("reconnect"):
+            _run_action(connect, plugin, client)
+        with step("native state reports connected again"):
+            wait_conn("did not recover after reconnect", True)

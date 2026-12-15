@@ -262,3 +262,244 @@ def test_no_mutation_does_not_mask_body_exception(env, tmp_path):
     with pytest.raises(KeyError):
         with ec.no_mutation(c, "foo.get_state", tmp_path):
             raise KeyError("boom")
+
+
+# --- new checks: shared stubs -----------------------------------------------
+
+class RowPlugin(FakePlugin):
+    def __init__(self, ui, pid):
+        super().__init__(ui, pid)
+        self.rows, self.present, self.fills = 5, set(), []
+
+    def wait_for(self, testid, timeout=10):
+        if self.present and testid not in self.present:
+            raise AssertionError(f"{testid} never appeared")
+
+    def fill(self, testid, text):
+        self.fills.append((testid, text))
+        if self.on_fill:
+            self.on_fill(text)
+
+    on_fill = None
+
+
+def row_plugin(ui):
+    return ui.handles.setdefault("FooPanel", RowPlugin(ui, "FooPanel"))
+
+
+# --- filtering --------------------------------------------------------------
+
+def filt_args(ui, c):
+    p = row_plugin(ui)
+    return p, dict(plugin=p, client=c, filter_testid="flt", filter_text="a", count_rows=lambda pl: pl.rows,
+                   get_state_cmd="foo.get_state", timeout=0.05)
+
+
+def test_filtering_passes(env):
+    ui, c = env
+    p, a = filt_args(ui, c)
+    p.on_fill = lambda t: setattr(p, "rows", 2)
+    ec.filtering(**a)
+    assert p.fills == [("flt", "a")]
+
+
+def test_filtering_fails_when_list_not_narrowed(env):
+    ui, c = env
+    p, a = filt_args(ui, c)
+    with pytest.raises(AssertionError, match=r"filtering.*visible list narrowed.*left 5 of 5"):
+        ec.filtering(**a)
+    assert ec.current_step() == "filtering:visible list narrowed"
+
+
+def test_filtering_fails_when_native_data_changes(env):
+    ui, c = env
+    p, a = filt_args(ui, c)
+    p.on_fill = lambda t: (setattr(p, "rows", 2), c.state.update(v=9))
+    with pytest.raises(AssertionError, match=r"filtering.*native data unchanged.*changed native data"):
+        ec.filtering(**a)
+
+
+# --- empty_data -------------------------------------------------------------
+
+def test_empty_data_passes(env):
+    ui, c = env
+    p = row_plugin(ui)
+    p.present = {"empty"}
+    ec.empty_data(plugin=p, empty_testid="empty", log_errors=lambda: [], timeout=0.05)
+
+
+def test_empty_data_fails_without_empty_state(env):
+    ui, c = env
+    p = row_plugin(ui)
+    p.present = {"other"}
+    with pytest.raises(AssertionError):
+        ec.empty_data(plugin=p, empty_testid="empty", log_errors=lambda: [], timeout=0.05)
+    assert ec.current_step() == "empty_data:empty state shown"
+
+
+def test_empty_data_fails_on_log_error(env):
+    ui, c = env
+    p = row_plugin(ui)
+    with pytest.raises(AssertionError, match=r"empty_data.*no errors in the editor log.*'bad thing'"):
+        ec.empty_data(plugin=p, empty_testid="empty", log_errors=lambda: ["bad thing"], timeout=0.05)
+
+
+# --- invalid_selection ------------------------------------------------------
+
+def inv_args(ui, c, delete, errors=()):
+    p = row_plugin(ui)
+    ui.item_effect = lambda t: c.state.update(sel=t)
+    return dict(plugin=p, client=c, item_testid="item-1", delete=delete, get_state_cmd="foo.get_state",
+                native_selected=lambda s: s["sel"] is not None, log_errors=lambda: list(errors), timeout=0.05)
+
+
+def test_invalid_selection_passes(env):
+    ui, c = env
+    ec.invalid_selection(**inv_args(ui, c, lambda p: c.state.update(sel=None)))
+
+
+def test_invalid_selection_fails_on_stale_selection(env):
+    ui, c = env
+    with pytest.raises(AssertionError, match=r"invalid_selection.*no stale selection natively.*still set"):
+        ec.invalid_selection(**inv_args(ui, c, lambda p: None))
+
+
+def test_invalid_selection_fails_on_log_error(env):
+    ui, c = env
+    with pytest.raises(AssertionError, match=r"invalid_selection.*no error in the editor log"):
+        ec.invalid_selection(**inv_args(ui, c, lambda p: c.state.update(sel=None), errors=["boom"]))
+
+
+# --- large_dataset ----------------------------------------------------------
+
+def large_args(ui, c, **kw):
+    p = row_plugin(ui)
+    return dict(plugin=p, client=c, list_testid="list", item_testid="item-1", get_state_cmd="foo.get_state",
+                native_selected=lambda s: s["sel"] == "item-1", count_rows=lambda pl: pl.rows, min_rows=3,
+                timeout=0.05, **kw)
+
+
+def test_large_dataset_passes(env):
+    ui, c = env
+    ui.item_effect = lambda t: c.state.update(sel=t)
+    ec.large_dataset(**large_args(ui, c))
+
+
+def test_large_dataset_fails_when_list_too_small(env):
+    ui, c = env
+    row_plugin(ui).rows = 1
+    with pytest.raises(AssertionError, match=r"large_dataset.*list renders.*only 1 rows"):
+        ec.large_dataset(**large_args(ui, c))
+
+
+def test_large_dataset_fails_when_selection_does_not_land(env):
+    ui, c = env
+    with pytest.raises(AssertionError, match=r"large_dataset.*selection works"):
+        ec.large_dataset(**large_args(ui, c))
+
+
+def test_large_dataset_fails_over_time_limit(env, monkeypatch):
+    ui, c = env
+    ui.item_effect = lambda t: c.state.update(sel=t)
+    import types
+    ticks = iter([0.0, 50.0])
+    monkeypatch.setattr(ec, "time", types.SimpleNamespace(monotonic=lambda: next(ticks)))
+    with pytest.raises(AssertionError, match=r"large_dataset.*within the time limit.*limit 10.0s"):
+        ec.large_dataset(**large_args(ui, c))
+
+
+# --- persistence ------------------------------------------------------------
+
+def pers_args(ui, c, save, reopen):
+    return dict(plugin=row_plugin(ui), client=c, edit=lambda p: c.state.update(v=2), save=save, reopen=reopen,
+                get_state_cmd="foo.get_state", project=lambda s: s["v"], timeout=0.05)
+
+
+def test_persistence_passes(env):
+    ui, c = env
+    disk = {}
+    ec.persistence(**pers_args(ui, c, lambda p: disk.update(v=c.state["v"]),
+                               lambda cl: cl.state.update(v=disk.get("v", 1))))
+    assert c.state["v"] == 2
+
+
+def test_persistence_fails_when_change_lost(env):
+    ui, c = env
+    with pytest.raises(AssertionError, match=r"persistence.*change survived the reopen.*change lost"):
+        ec.persistence(**pers_args(ui, c, lambda p: None, lambda cl: cl.state.update(v=1)))
+
+
+def test_persistence_fails_when_edit_does_nothing(env):
+    ui, c = env
+    a = pers_args(ui, c, lambda p: None, lambda cl: None)
+    a["edit"] = lambda p: None
+    with pytest.raises(AssertionError, match=r"persistence.*edit changed native state"):
+        ec.persistence(**a)
+
+
+def test_persistence_default_reopen_uses_project_commands(env):
+    ui, c = env
+    calls = []
+    orig = c.send_command
+
+    def send(command, params=None, timeout=None):
+        calls.append((command, params))
+        if command == "project.get_state":
+            return {"name": "" if ("project.close", {}) in calls and ("project.open_path", {"path": "p"}) not in calls
+                    else "proj"}
+        if command in ("project.close", "project.open_path"):
+            return {}
+        return orig(command, params, timeout)
+    c.send_command = send
+    a = pers_args(ui, c, lambda p: None, None)
+    del a["reopen"]
+    ec.persistence(**a, project_path="p", project_name="proj")
+    assert [x[0] for x in calls if x[0].startswith("project.") and x[0] != "project.get_state"] == \
+        ["project.close", "project.open_path"]
+
+
+# --- reconnect --------------------------------------------------------------
+
+class Conn(FakeClient):
+    def __init__(self):
+        super().__init__()
+        self.connected = True
+
+    def send_command(self, command, params=None, timeout=None):
+        if command == "foo.conn":
+            return {"connected": self.connected}
+        if command == "foo.disc":
+            self.connected = False
+            return {}
+        if command == "foo.conn_do":
+            self.connected = self.reconnect_works
+            return {}
+        return super().send_command(command, params, timeout)
+
+    reconnect_works = True
+
+
+def rc_args(c, **kw):
+    a = dict(plugin=None, client=c, connect="foo.conn_do", disconnect="foo.disc", connection_cmd="foo.conn",
+             is_connected=lambda s: s["connected"], timeout=0.05)
+    a.update(kw)
+    return a
+
+
+def test_reconnect_passes():
+    c = Conn()
+    ec.reconnect(**rc_args(c))
+    assert c.connected
+
+
+def test_reconnect_fails_when_not_recovered():
+    c = Conn()
+    c.reconnect_works = False
+    with pytest.raises(AssertionError, match=r"reconnect.*native state reports connected again.*did not recover"):
+        ec.reconnect(**rc_args(c))
+
+
+def test_reconnect_fails_when_disconnect_ignored():
+    c = Conn()
+    with pytest.raises(AssertionError, match=r"reconnect.*native state reports disconnected.*still connected"):
+        ec.reconnect(**rc_args(c, disconnect=lambda p: None))
