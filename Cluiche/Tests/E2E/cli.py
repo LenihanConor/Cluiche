@@ -50,6 +50,8 @@ def run_orchestration(
     repo_root: Path = None,
     scenario_glob: str = None,
     list_only: bool = False,
+    retries: int = 0,
+    evidence_dir: str = None,
 ) -> int:
     """Invoke pytest with the scenario list from the plan.
 
@@ -82,6 +84,10 @@ def run_orchestration(
     pytest_args.extend(scenario_paths)
     if filter_expr:
         pytest_args.extend(["-k", filter_expr])
+    if retries:
+        pytest_args.extend(["--retries", str(retries)])
+    if evidence_dir:
+        pytest_args.extend(["--evidence-dir", str(evidence_dir)])
 
     # Prepare log file in the standard out/ directory
     log_path = None

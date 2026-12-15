@@ -142,8 +142,12 @@ def _get_e2e_root(repo_root):
               help="Skip app launch; connect to an already-running app")
 @click.option("--no-build", "no_build", is_flag=True, default=False,
               help="Skip the build and run the last built exe (default: build the plan's app first)")
+@click.option("--retries", type=int, default=0, show_default=True,
+              help="Editor journeys: retry INCONCLUSIVE attempts up to N times (product failures are never retried)")
+@click.option("--evidence-dir", default=None, metavar="DIR",
+              help="Editor journeys: directory for the JSON evidence reports and run.json")
 @click.pass_context
-def e2e(ctx, suite, filter_expr, scenario_glob, list_only, port, no_launch, no_build):
+def e2e(ctx, suite, filter_expr, scenario_glob, list_only, port, no_launch, no_build, retries, evidence_dir):
     """Run E2E automation scenarios against a Dia application.
 
     Loads plan from Cluiche/Tests/E2E/plans/<suite>.json, launches the app,
@@ -158,6 +162,7 @@ def e2e(ctx, suite, filter_expr, scenario_glob, list_only, port, no_launch, no_b
         dia test e2e --list --scenario="*rigidbody*"
         dia test e2e --no-launch --port=9876
         dia test e2e --no-build
+        dia test e2e --suite=cluicheeditor/default --retries 1 --evidence-dir out/evidence
     """
     repo_root = find_repo_root(__file__)
     e2e_root = _get_e2e_root(repo_root)
@@ -200,5 +205,7 @@ def e2e(ctx, suite, filter_expr, scenario_glob, list_only, port, no_launch, no_b
         repo_root=repo_root,
         scenario_glob=scenario_glob,
         list_only=list_only,
+        retries=retries,
+        evidence_dir=evidence_dir,
     )
     ctx.exit(exit_code)

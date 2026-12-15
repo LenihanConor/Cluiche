@@ -1,0 +1,9 @@
+{
+    "app": "cluicheeditor",
+    "port": 9003,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cluicheeditor/forcedfailure/test_forced_product_failure.py",
+        "scenarios/cluicheeditor/forcedfailure/test_forced_env_failure.py"
+    ]
+}

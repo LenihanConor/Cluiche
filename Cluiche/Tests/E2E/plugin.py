@@ -1,5 +1,6 @@
 """pytest plugin for DiaAutomation E2E scenarios."""
 import json
+import os
 import shutil
 import subprocess
 import time
@@ -168,6 +169,12 @@ def _editor_run_dir(config):
 def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None):
     """Start an editor under --automation and wait for DIA_READY; otherwise kill it and raise EditorInconclusive."""
     run_dir = _editor_run_dir(config)
+    # Test-only hook (forced-failure proofs): if DIA_E2E_FORCE_UNREADY_ONCE names an existing file, delete it and give this
+    # launch an unreachable readiness deadline, so the real editor start ends 'inconclusive'. The next launch is normal.
+    flag = os.environ.get("DIA_E2E_FORCE_UNREADY_ONCE")
+    if flag and Path(flag).exists():
+        Path(flag).unlink()
+        ready_timeout = 0.2
     kw = {}
     if fixture:
         cluicheproj, diagame = editor_fixtures.project_files(editor_fixtures.prepare_fixture(fixture, run_dir))
