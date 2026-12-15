@@ -158,3 +158,41 @@ def test_filter_scenarios_accepts_comma_separated_globs():
     assert mod.filter_scenarios(scenarios, "*boot*,*arena*") == scenarios[:2]
     assert mod.filter_scenarios(scenarios, "*other*") == scenarios[2:]
     assert mod.filter_scenarios(scenarios, None) == scenarios
+
+
+# ---------------------------------------------------------------------------
+# --retries / --evidence-dir forwarding (journey-checks-and-evidence task 9)
+# ---------------------------------------------------------------------------
+
+def test_e2e_help_shows_retries_and_evidence_dir():
+    result = CliRunner().invoke(cli, ["test", "e2e", "--help"])
+    assert "--retries" in result.output
+    assert "--evidence-dir" in result.output
+
+
+def test_e2e_forwards_retries_and_evidence_dir():
+    mock_cli_module, _, mock_run_orch = _make_e2e_mock(load_plan_return={"port": 1})
+    with patch.dict(sys.modules, {"cli": mock_cli_module}):
+        result = CliRunner().invoke(cli, ["test", "e2e", "--no-launch", "--retries", "2",
+                                          "--evidence-dir", "out/evidence"])
+    assert result.exit_code == 0, result.output
+    kw = mock_run_orch.call_args[1]
+    assert kw["retries"] == 2
+    assert kw["evidence_dir"] == "out/evidence"
+
+
+def test_e2e_retries_and_evidence_dir_defaults():
+    mock_cli_module, _, mock_run_orch = _make_e2e_mock(load_plan_return={"port": 1})
+    with patch.dict(sys.modules, {"cli": mock_cli_module}):
+        CliRunner().invoke(cli, ["test", "e2e", "--no-launch"])
+    kw = mock_run_orch.call_args[1]
+    assert kw["retries"] == 0
+    assert kw["evidence_dir"] is None
+
+
+def test_e2e_non_integer_retries_is_usage_error():
+    mock_cli_module, _, mock_run_orch = _make_e2e_mock(load_plan_return={"port": 1})
+    with patch.dict(sys.modules, {"cli": mock_cli_module}):
+        result = CliRunner().invoke(cli, ["test", "e2e", "--no-launch", "--retries", "many"])
+    assert result.exit_code == 2
+    assert not mock_run_orch.called
