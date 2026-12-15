@@ -46,8 +46,10 @@ namespace Cluiche
 			// The editor is a Windows-subsystem exe: the CRT's stdout is not wired to an inherited pipe or file, so
 			// printf output is lost. Write straight to the process's standard output handle instead.
 			const HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-			if (h == nullptr || h == INVALID_HANDLE_VALUE)
-				return false;
+			// No usable standard output (GUI-subsystem exe started without redirected handles) means there is no
+			// stdout sink to write to; that is not a failure. The --ready-file sink is the reliable channel.
+			if (h == nullptr || h == INVALID_HANDLE_VALUE || GetFileType(h) == FILE_TYPE_UNKNOWN)
+				return true;
 			const std::string text = line + "\n";
 			DWORD written = 0;
 			if (!WriteFile(h, text.data(), static_cast<DWORD>(text.size()), &written, nullptr))

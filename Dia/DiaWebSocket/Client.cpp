@@ -367,9 +367,15 @@ namespace Dia
 			{
 				try
 				{
+					// Closing a connection that is not open (never opened, already closing or closed) reports
+					// invalid_state. That is the expected end state of a disconnect, not an error.
+					websocketpp::lib::error_code closeEc;
 					mImpl->mClient->close(mImpl->mConnection,
 						websocketpp::close::status::normal,
-						"Client disconnecting");
+						"Client disconnecting",
+						closeEc);
+					if (closeEc && closeEc != websocketpp::error::invalid_state)
+						DIA_LOG_ERROR("WebSocket", "Client: Disconnect error: %s", closeEc.message().c_str());
 				}
 				catch (const std::exception& e)
 				{

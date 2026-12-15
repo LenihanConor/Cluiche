@@ -6,8 +6,7 @@ import editor_checks
 
 PLUGIN = "DiaEntityTemplateEditor"
 
-pytestmark = [pytest.mark.journey(plugin="pluginbrowser", checks=["no_mutation"], fixture="small_project"),
-              pytest.mark.allow_log_errors]   # implicit scan reads the newest session log, which carries an unrelated EmitPythonStubs error
+pytestmark = [pytest.mark.journey(plugin="pluginbrowser", checks=["no_mutation"], fixture="small_project")]
 
 
 def _loaded(reply):

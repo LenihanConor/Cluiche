@@ -8,10 +8,6 @@ from client import DiaClient
 from editor_fixtures import prepare_fixture, project_files, snapshot_tree, fixture_source
 from editor_native import wait_native
 
-# The implicit log-error scan reads the newest CluicheEditor session log, which pre-exists these tests and carries an unrelated
-# EmitPythonStubs error (same for pluginbrowser journeys); these tests assert on native state instead.
-pytestmark = pytest.mark.allow_log_errors
-
 NAMES = ["empty_project", "small_project", "large_project"]
 
 

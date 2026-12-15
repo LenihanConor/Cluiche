@@ -20,7 +20,8 @@ pytestmark = [pytest.mark.journey(plugin="applicationfloweditor", checks=["edit_
 
 def _stages_and_dirty(reply):
     state = reply["state"]
-    return (len(state["manifest"]["stages"]), state["isDirty"])
+    stages = state["manifest"]["stages"]
+    return (tuple(st.get("name") for st in stages), tuple(st.get("manifestPath") for st in stages), state["isDirty"])
 
 
 def test_add_stage_undo_redo(editor_client):

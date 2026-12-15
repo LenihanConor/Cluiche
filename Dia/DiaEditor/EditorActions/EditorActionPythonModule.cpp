@@ -8,6 +8,7 @@
 #include <DiaCore/Json/external/json/json.h>
 
 #include <cstdio>
+#include <filesystem>
 #include <cstring>
 
 namespace Dia
@@ -208,6 +209,14 @@ namespace Dia
 			{
 				DIA_LOG_ERROR("Editor", "EditorActionPythonModule::EmitPythonStubs: null registry or path");
 				return false;
+			}
+
+			// The output directory (e.g. out/CluicheEditor/scripts) does not exist on a fresh checkout.
+			{
+				std::error_code ec;
+				const std::filesystem::path parent = std::filesystem::path(outputPath).parent_path();
+				if (!parent.empty())
+					std::filesystem::create_directories(parent, ec);
 			}
 
 			FILE* f = nullptr;

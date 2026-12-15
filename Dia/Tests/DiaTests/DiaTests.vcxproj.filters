@@ -2961,5 +2961,8 @@
     <ClCompile Include="ApplicationFlow\TestApplicationExitCode.cpp">
       <Filter>ApplicationFlow</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\TestEditorActionPythonStubs.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
