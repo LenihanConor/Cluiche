@@ -4,6 +4,8 @@
     "config": "Debug",
     "scenarios": [
         "scenarios/cluicheeditor/pluginbrowser/test_load_plugin.py",
-        "scenarios/cluicheeditor/pluginbrowser/test_missing_testid.py"
+        "scenarios/cluicheeditor/pluginbrowser/test_missing_testid.py",
+        "scenarios/cluicheeditor/pluginbrowser/test_no_mutation.py",
+        "scenarios/cluicheeditor/applicationfloweditor/test_edit_undo_redo.py"
     ]
 }
