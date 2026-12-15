@@ -412,3 +412,19 @@ TEST_F(SceneEditorNewActionsTest, CreateAsset_HandlerRegistered_NotUnknownAction
 
 	EXPECT_NE(r.get("reason", "").asString(), "unknown_action");
 }
+
+// Command Effect Tags AC-1c: every kCallerThread action this plugin registers is kObserve.
+TEST_F(SceneEditorNewActionsTest, EveryCallerThreadAction_IsObserve)
+{
+	const EditorActionManifest& m = mRegistry->GetManifest();
+	unsigned int callerThread = 0;
+	for (unsigned int i = 0; i < m.GetCount(); ++i)
+	{
+		const EditorActionEntry& e = m.GetAt(i);
+		if (e.dispatchThread != DispatchThread::kCallerThread)
+			continue;
+		++callerThread;
+		EXPECT_EQ(e.meta.effect, Dia::API::CommandEffect::kObserve) << e.name.AsChar();
+	}
+	EXPECT_GT(callerThread, 0u);
+}

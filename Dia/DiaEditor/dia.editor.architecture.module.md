@@ -19,6 +19,7 @@ responsibilities:
   - Layout save/restore
   - Toast notification service
   - Plugin lifecycle (init / update / shutdown)
+  - Editor Actions registry: each action carries a `CommandEffect` tag and an optional per-call `riskCheck`; `actions.check_risk` exposes `CheckActionRisk` to Python and DiaChat
 
 non_responsibilities:
   - Game simulation (CluicheTest / CluicheEditor app)
@@ -55,6 +56,9 @@ public_api:
     - DiaEditor/Project/GameScopeDiscovery.h
     - DiaEditor/Plugin/AssetRoutes.h
     - DiaEditor/Schema/SchemaReader.h
+    - DiaEditor/EditorActions/EditorActionDescriptor.h   # EditorActionDescriptor (holds Dia::API::CommandMeta meta + riskCheck), DispatchThread
+    - DiaEditor/EditorActions/EditorActionRegistry.h     # RegisterAction (rejects kCallerThread + non-observe), CheckActionRisk, RegisterBuiltinActions (actions.check_risk)
+    - DiaEditor/EditorActions/EditorActionManifest.h     # EditorActionEntry (meta, hasRiskCheck), EditorActionEntryToJson (via CommandMetaToJson)
   namespaces:
     - Dia::Editor
   entry_points:

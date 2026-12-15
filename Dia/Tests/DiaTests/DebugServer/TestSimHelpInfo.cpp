@@ -548,3 +548,24 @@ TEST(SimHelpEffect, SimQueryHostForcesObserveForQueriesAndKeepsCommandTag)
 	EXPECT_EQ(Dia::API::CommandEffect::kControl, host.GetHelp(StringCRC("eff.c"))->effect);
 	EXPECT_EQ(Dia::API::CommandEffect::kUnspecified, host.GetHelp(StringCRC("eff.c2"))->effect);
 }
+
+TEST(SimHelpEffect, DefaultsToUnspecified)
+{
+	EXPECT_EQ(Dia::API::CommandEffect::kUnspecified, SimHelpInfo().meta.effect);
+	EXPECT_EQ(Dia::API::CommandEffect::kUnspecified, SimHelpStored().effect);
+}
+
+TEST(SimHelpEffect, CopyHelpRoundTripsEveryEffectValue)
+{
+	const Dia::API::CommandEffect all[] = {
+		Dia::API::CommandEffect::kUnspecified, Dia::API::CommandEffect::kObserve,
+		Dia::API::CommandEffect::kControl,     Dia::API::CommandEffect::kDestructive };
+	for (Dia::API::CommandEffect e : all)
+	{
+		SimHelpInfo h = Info("tagged");
+		h.meta.effect = e;
+		SimHelpStored out;
+		ASSERT_EQ(SimHelpResult::Ok, CopyHelp(h, out));
+		EXPECT_EQ(e, out.effect);
+	}
+}

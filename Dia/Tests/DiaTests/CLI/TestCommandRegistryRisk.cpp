@@ -160,3 +160,20 @@ TEST_F(CommandRegistryRiskTest, CopyCommandInfo_KeepsHook)
     ASSERT_TRUE(CopyCommandInfo(StringCRC("risk-copy"), out));
     EXPECT_TRUE(static_cast<bool>(out.riskCheck));
 }
+
+TEST_F(CommandRegistryRiskTest, NullAndEmptyParams_HookStillRuns)
+{
+    ASSERT_TRUE(RegisterCommandJson(MakeJson("risk-null", [](const Json::Value& p) { return p.empty() ? Risky("empty") : CommandRisk(); })));
+    EXPECT_TRUE(CheckCommandRisk(StringCRC("risk-null"), Json::Value()).risky);
+    EXPECT_TRUE(CheckCommandRisk(StringCRC("risk-null"), Json::Value(Json::objectValue)).risky);
+    Json::Value full(Json::objectValue);
+    full["a"] = 1;
+    EXPECT_FALSE(CheckCommandRisk(StringCRC("risk-null"), full).risky);
+}
+
+TEST_F(CommandRegistryRiskTest, NullParams_UnknownAndNoCheck_NotRisky)
+{
+    ASSERT_TRUE(RegisterCommand(MakeCli("risk-plain-null", CommandRiskCheck())));
+    EXPECT_FALSE(CheckCommandRisk(StringCRC("risk-plain-null"), Json::Value()).risky);
+    EXPECT_FALSE(CheckCommandRisk(StringCRC("risk-never-registered"), Json::Value()).risky);
+}

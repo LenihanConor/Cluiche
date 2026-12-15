@@ -215,14 +215,14 @@ print(f"[smoke] scene_editor.get_entities() OK: {len(ents['entities'])} entities
 
 
 # ---------------------------------------------------------------------------
-# app_flow_editor.manifest.getState, history.getState, validation.run, types.get, risk.check
+# app_flow_editor.manifest.getState, history.getState, validation.run, types.get, actions.check_risk
 # ---------------------------------------------------------------------------
 manifest = _ensure_plugin("DiaApplicationFlowEditorPlugin", "manifest")
 # Import the sub-modules that are generated after plugin load
 history = importlib.import_module("dia_editor.history")
 validation = importlib.import_module("dia_editor.validation")
 types = importlib.import_module("dia_editor.types")
-risk = importlib.import_module("dia_editor.risk")
+actions = importlib.import_module("dia_editor.actions")
 
 
 # manifest.getState() returns dict with 'ok' key (no crash with no manifest loaded)
@@ -264,14 +264,14 @@ assert "puTypes" in types_result, "types.get() missing 'puTypes' key"
 print(f"[smoke] types.get() OK: moduleTypes present, puTypes present")
 
 
-# risk.check() returns dict with 'ok' and 'hasRisk' keys
-raw = risk.check('{"commandType": "RemovePU"}')
-assert isinstance(raw, str), f"risk.check() should return str, got {type(raw)}"
+# actions.check_risk() returns dict with 'risky' and 'description' keys
+raw = actions.check_risk('{"action": "manifest.applyCommand", "params": {"commandType": "RemovePU"}}')
+assert isinstance(raw, str), f"actions.check_risk() should return str, got {type(raw)}"
 risk_result = _parse(raw)
-assert isinstance(risk_result, dict), "risk.check() must return a JSON dict"
-assert "ok" in risk_result, "risk.check() missing 'ok' key"
-assert "hasRisk" in risk_result, "risk.check() missing 'hasRisk' key"
-print(f"[smoke] risk.check() OK: hasRisk={risk_result['hasRisk']}")
+assert isinstance(risk_result, dict), "actions.check_risk() must return a JSON dict"
+assert "risky" in risk_result, "actions.check_risk() missing 'risky' key"
+assert "description" in risk_result, "actions.check_risk() missing 'description' key"
+print(f"[smoke] actions.check_risk() OK: risky={risk_result['risky']}")
 
 
 # ---------------------------------------------------------------------------

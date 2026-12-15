@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <DiaAPI/CommandRegistry/CommandEffect.h>
 #include <DiaAPI/CommandRegistry/CommandMeta.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <cmath>
 #include <cstring>
@@ -216,4 +217,14 @@ TEST(CommandMeta, ParamStyle_MetaToJsonPassesStyleThrough)
 	CommandMetaToJson(m, full, ParamJsonStyle::kFull);
 	EXPECT_FALSE(compact["params"][0].isMember("hasRange"));
 	EXPECT_TRUE(full["params"][0].isMember("hasRange"));
+}
+
+TEST(CommandMeta, CommandInfoStructs_EffectDefaultsToUnspecifiedAndNoRiskCheck)
+{
+	const CommandInfo cli = CommandInfo();
+	EXPECT_EQ(cli.meta.effect, CommandEffect::kUnspecified);
+	EXPECT_FALSE(static_cast<bool>(cli.riskCheck));
+	const CommandInfoJson json = CommandInfoJson();
+	EXPECT_EQ(json.meta.effect, CommandEffect::kUnspecified);
+	EXPECT_FALSE(static_cast<bool>(json.riskCheck));
 }

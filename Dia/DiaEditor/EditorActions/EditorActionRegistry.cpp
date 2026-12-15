@@ -197,9 +197,17 @@ namespace Dia
 			d.handler             = [this](const Json::Value& p)
 			{
 				Json::Value out(Json::objectValue);
-				const Dia::API::CommandRisk r = CheckActionRisk(
-					Dia::Core::StringCRC(p.get("action", "").asString().c_str()),
-					p.isMember("params") ? p["params"] : Json::Value(Json::objectValue));
+				Dia::API::CommandRisk r;
+				if (p.isObject() && p["action"].isString())
+				{
+					r = CheckActionRisk(
+						Dia::Core::StringCRC(p["action"].asCString()),
+						p.isMember("params") ? p["params"] : Json::Value(Json::objectValue));
+				}
+				else
+				{
+					DIA_LOG_WARNING("EditorActionRegistry", "actions.check_risk called without a string 'action' - reporting not risky");
+				}
 				out["risky"]       = r.risky;
 				out["description"] = r.description;
 				return out;

@@ -465,3 +465,84 @@ TEST(EditorActionRegistry, ChecksRiskAction_ExecutesThroughExecuteAction)
 	EXPECT_EQ(out["description"].asString(), "");
 	reg.Shutdown();
 }
+
+TEST(EditorActionRegistry, CheckActionRisk_NullAndEmptyParams_HookStillRuns)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	EditorActionDescriptor d = MakeDescriptor("risk.nullparams");
+	d.riskCheck = [](const Json::Value& p) { return MakeRisk(p.isNull() || p.empty(), "no params"); };
+	ASSERT_TRUE(reg.RegisterAction(d));
+	EXPECT_TRUE(reg.CheckActionRisk(StringCRC("risk.nullparams"), Json::Value()).risky);
+	EXPECT_TRUE(reg.CheckActionRisk(StringCRC("risk.nullparams"), Json::Value(Json::objectValue)).risky);
+	Json::Value full(Json::objectValue);
+	full["a"] = 1;
+	EXPECT_FALSE(reg.CheckActionRisk(StringCRC("risk.nullparams"), full).risky);
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ChecksRiskAction_MissingActionParam_NotRisky)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	reg.RegisterBuiltinActions();
+	const Json::Value out = reg.ExecuteAction(StringCRC("actions.check_risk"), Json::Value(Json::objectValue));
+	EXPECT_FALSE(out["risky"].asBool());
+	EXPECT_EQ(out["description"].asString(), "");
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ChecksRiskAction_MalformedArgs_CleanNotRiskyAnswer)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	reg.RegisterBuiltinActions();
+	EditorActionDescriptor d = MakeDescriptor("risk.target2");
+	d.riskCheck = [](const Json::Value&) { return MakeRisk(true, "always"); };
+	ASSERT_TRUE(reg.RegisterAction(d));
+
+	Json::Value badArgs[4];
+	badArgs[0] = Json::Value();                          // null
+	badArgs[1] = Json::Value(Json::arrayValue);          // array
+	badArgs[2] = Json::Value("risk.target2");            // bare string
+	badArgs[3] = Json::Value(Json::objectValue);         // "action" is not a string
+	badArgs[3]["action"] = Json::Value(Json::objectValue);
+	for (const Json::Value& args : badArgs)
+	{
+		const Json::Value out = reg.ExecuteAction(StringCRC("actions.check_risk"), args);
+		EXPECT_TRUE(out.isMember("risky")) << args.toStyledString();
+		EXPECT_FALSE(out["risky"].asBool()) << args.toStyledString();
+	}
+
+	// A non-object "params" is passed through to the hook untouched.
+	Json::Value scalarParams(Json::objectValue);
+	scalarParams["action"] = "risk.target2";
+	scalarParams["params"] = 5;
+	EXPECT_TRUE(reg.ExecuteAction(StringCRC("actions.check_risk"), scalarParams)["risky"].asBool());
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ManifestJson_EffectForEveryValue)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	const struct { const char* name; Dia::API::CommandEffect effect; const char* text; } kCases[] = {
+		{ "eff.unspec",  Dia::API::CommandEffect::kUnspecified, "unspecified" },
+		{ "eff.observe", Dia::API::CommandEffect::kObserve,     "observe" },
+		{ "eff.control", Dia::API::CommandEffect::kControl,     "control" },
+		{ "eff.destroy", Dia::API::CommandEffect::kDestructive, "destructive" },
+	};
+	for (const auto& c : kCases)
+	{
+		EditorActionDescriptor d = MakeDescriptor(c.name);
+		d.meta.effect = c.effect;
+		ASSERT_TRUE(reg.RegisterAction(d)) << c.name;
+	}
+	for (const auto& c : kCases)
+	{
+		const EditorActionEntry* e = reg.GetManifest().FindByName(StringCRC(c.name));
+		ASSERT_NE(e, nullptr) << c.name;
+		EXPECT_EQ(EditorActionEntryToJson(*e)["effect"].asString(), c.text) << c.name;
+	}
+	reg.Shutdown();
+}

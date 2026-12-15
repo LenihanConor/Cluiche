@@ -59,7 +59,7 @@ responsibilities:
     GetSimHostedEntry, FindSimHostedHelp) and injected into consumers (no static accessor). The catalogue is replaced atomically by
     ReplaceSimHosted. The `list_commands` query returns query_commands, api_commands (merged DiaAPI + sim-hosted names, each once;
     a DiaAPI/sim name clash reports the Main-hosted entry and logs a Warning) and command_details (name, source "api"|"sim", kind,
-    description, category, owner, noArgs, params). The visual debugger palette index and the DiaValueSchema code-side collector read
+    description, category, owner, noArgs, effect, params, written by Dia::API::CommandMetaToJson; plus hasRiskCheck for DiaAPI entries; queries report effect observe). The visual debugger palette index and the DiaValueSchema code-side collector read
     the same catalogue by injection
   - Client-disconnect hooks: GetCurrentCommandConnId() (returns Main-thread command dispatch client id, set around HandleCommand), AddDisconnectObserver(fn, context) and RemoveDisconnectObserver(fn, context) — cap 8 observers; invoked on client disconnect to release session-owned resources (e.g., pause sets from Task 5)
   - Test seams: DebugServer::SetNowMsFunction (clock) and SetSendHook (outgoing messages, no socket)
@@ -84,7 +84,7 @@ public_api:
     - Dia/DiaDebugServer/SimHostedTypes.h     # SimKind (Query/Command/Resync), SimHostedName, SimReplyStatus, SimRequestEvent, SimReplyEvent, kSimPayloadBytes
     - Dia/DiaDebugServer/ISimRequestSink.h
     - Dia/DiaDebugServer/ISimHostedCatalogue.h  # read-only sim-hosted catalogue + SimHelpToParams
-    - Dia/DiaDebugServer/SimHelpInfo.h        # SimHelpInfo (registration input), SimHelpStored (fixed-size copy), kSimHelpMax* limits
+    - Dia/DiaDebugServer/SimHelpInfo.h        # SimHelpInfo (registration input, holds Dia::API::CommandMeta meta incl. effect), SimHelpStored (fixed-size copy, carries effect), kSimHelpMax* limits; queries always report effect observe
     - Dia/DiaDebugServer/SimPendingTable.h
     - Dia/DiaDebugServer/SimQueryHost.h       # SimQueryHost (SetResyncHandler), ISimRequestSource, ISimReplySink
   namespaces:
