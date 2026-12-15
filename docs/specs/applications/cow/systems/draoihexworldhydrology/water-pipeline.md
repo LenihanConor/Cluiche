@@ -337,6 +337,8 @@ New ACs:
 30. **No flood storm at week one:** on a seeded hand-built grid, the first wet week does not flag floods on every river cell (flood flags only where the pulse exceeds `bankfull_factor` x the seeded mean).
 31. **Balance with a seed:** the weekly balance holds from week one with a seeded start; the seeded water is not counted in `in`.
 
+**Follow-up decision (2026-12-15, user): meanFlow seeds from equilibrium flow.** Found in Task 21a: seeding both `riverStore` and `meanFlow` as flow accumulation x `init.river_baseline` makes upstream seeds stack (flow is `k x (store + inflow)`, so flow grows roughly quadratically downstream while the mean grows linearly), and 36 of 39 cells of a 40-cell chain flood in week 1. Replacement: `riverStore` still seeds as flow accumulation x `init.river_baseline` (proportional, unchanged). `meanFlow` instead seeds from the flow the seeded stores produce (the first-week equilibrium flow, computed in the cascade order from the seeded stores with no new water), so flood judging starts calm. AC 28 is amended: `riverStore` is in proportion to flow accumulation; `meanFlow` equals the equilibrium flow the seeded stores produce (non-zero wherever the store is). AC 29 and 31 are unchanged; AC 30 gets a number: on a seeded 40-cell chain with baseline > 0 at most 10% of river cells flag a flood in the first wet weeks. Implemented by plan Task 31.
+
 **Audit corrections:**
 1. `Step(const HydrologyParameters&, const WaterInput&, Dia::ParallelExecutor::IParallelExecutor&)`; the caller passes the snapshot every step.
 2. `RebuildParameterTables(const HydrologyParameters&)` rebuilds release rate `k`, flood `alpha` and effective soil capacity; called from `Initialise` and from `Step` when a live key changed.
