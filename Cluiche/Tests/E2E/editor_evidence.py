@@ -17,6 +17,8 @@ from pathlib import Path
 import pytest
 from _pytest.runner import runtestprotocol
 
+import editor_checks
+
 PASSED = "passed"
 FAILED = "failed"
 FLAKY = "flaky"
@@ -219,8 +221,11 @@ class EvidenceCollector:
         while True:
             item._evidence_artifacts = {}
             item._evidence_editor = None
+            editor_checks.reset_step()
             reports = runtestprotocol(item, nextitem=nextitem, log=False)
             status, message, step, duration = _classify(reports)
+            if status in (FAILED, INCONCLUSIVE) and editor_checks.current_step():
+                step = editor_checks.current_step()  # '<check>:<step>' beats the pytest phase name
             arts = {k: None for k in ARTIFACT_KEYS}
             arts.update(getattr(item, "_evidence_artifacts", None) or {})
             attempts.append({
