@@ -120,6 +120,15 @@ class TestFullRun:
         found = sorted(str(p.relative_to(base)).replace("\\", "/") for p in base.rglob("*") if p.is_file())
         assert found == sorted(EXPECTED)
 
+    def test_tsconfig_pins_single_react_types(self, tmp_path):
+        # DiaEditorUI ships its own node_modules; without paths a fresh install drifts
+        # @types/react/csstype between the two and tsc fails inside DiaEditorUI sources.
+        repo = _build_fake_repo(tmp_path)
+        _run(repo)
+        import json
+        paths = json.loads(_read(repo, "UI/tsconfig.json"))["compilerOptions"]["paths"]
+        assert paths["react"] == ["./node_modules/@types/react"]
+
     def test_plugin_content(self, tmp_path):
         repo = _build_fake_repo(tmp_path)
         _run(repo)
