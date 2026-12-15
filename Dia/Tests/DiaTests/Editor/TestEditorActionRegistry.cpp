@@ -3,6 +3,7 @@
 #include <DiaEditor/EditorActions/EditorActionDescriptor.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <cstring>
 
 using namespace Dia::Editor;
@@ -146,6 +147,62 @@ TEST(EditorActionRegistry, ExecuteAction_UnknownName_ReturnsUnknownAction)
 	EXPECT_FALSE(result["success"].asBool());
 	EXPECT_STREQ(result["reason"].asCString(), "unknown_action");
 
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, ExecuteAction_UnknownName_ReportsErrorAndReason)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	Json::Value result = reg.ExecuteAction(StringCRC("editor.does_not_exist"), Json::Value{});
+
+	EXPECT_FALSE(result["success"].asBool());
+	ASSERT_TRUE(result["error"].isString());
+	EXPECT_FALSE(result["error"].asString().empty());
+	ASSERT_TRUE(result["reason"].isString());
+	EXPECT_FALSE(result["reason"].asString().empty());
+
+	reg.Shutdown();
+}
+
+namespace
+{
+	bool HasJsonCommand(const char* name)
+	{
+		static Dia::Core::Containers::DynamicArrayC<Dia::API::CommandInfoJson, 256> infos;
+		infos.RemoveAll();
+		Dia::API::ListJsonCommandInfos(infos);
+		for (unsigned int i = 0; i < infos.Size(); ++i)
+		{
+			if (infos[i].name == StringCRC(name))
+				return true;
+		}
+		return false;
+	}
+}
+
+TEST(EditorActionRegistry, DeregisterActionsForOwner_UnregistersFromDiaAPI_AndAllowsReRegister)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	ASSERT_TRUE(reg.RegisterAction(MakeDescriptor("editor.dereg_api_a", "DeregApiOwner")));
+	ASSERT_TRUE(reg.RegisterAction(MakeDescriptor("editor.dereg_api_b", "DeregApiOwner")));
+	ASSERT_TRUE(HasJsonCommand("editor.dereg_api_a"));
+	ASSERT_TRUE(HasJsonCommand("editor.dereg_api_b"));
+
+	reg.DeregisterActionsForOwner(StringCRC("DeregApiOwner"));
+
+	EXPECT_EQ(Dia::API::GetCommand(StringCRC("editor.dereg_api_a")), nullptr);
+	EXPECT_EQ(Dia::API::GetCommand(StringCRC("editor.dereg_api_b")), nullptr);
+	EXPECT_FALSE(HasJsonCommand("editor.dereg_api_a"));
+	EXPECT_FALSE(HasJsonCommand("editor.dereg_api_b"));
+
+	EXPECT_TRUE(reg.RegisterAction(MakeDescriptor("editor.dereg_api_a", "DeregApiOwner")));
+	EXPECT_TRUE(HasJsonCommand("editor.dereg_api_a"));
+
+	reg.DeregisterActionsForOwner(StringCRC("DeregApiOwner"));
 	reg.Shutdown();
 }
 

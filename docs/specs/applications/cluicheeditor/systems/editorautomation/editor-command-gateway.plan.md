@@ -1,0 +1,15 @@
+**Spec:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editor-command-gateway.md
+**Status:** In Progress
+
+Prerequisite: DiaAPI Command Effect Tags is Done (commit 675b240e0).
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 1 | Registry fixes in `Dia/DiaEditor/EditorActions/`: `DeregisterActionsForOwner` calls `UnregisterCommandJson`; `RegisterAction` warns on failed `RegisterCommandJson`; `ExecuteAction` misses return `error` + `reason` | RED-GREEN: unload then reload re-registers without "already registered" (AC5); miss envelope has `error` | Done | sonnet | RED 2 failing, GREEN 59 EditorAction* pass |
+| 2 | Rename `manifest.getState`, `history.getState`, `manifest.applyCommand` to snake_case across plug-in, risk check, UI (+ vitest), WebUIBridge handlers, DiaChat, stubs, smoke test, ai_context, tests | Existing C++ tests and vitest updated; grep for old names empty outside archive/history docs (AC7) | Pending | sonnet | Mechanical but wide (about 30 files) |
+| 3 | `EditorGatewayModule`: DebugServer host, `--automation` gate, port config + `--gateway-port`, `ISimRequestSink`, pending queue, main-thread drain with `CompleteSimReply`, Query/Command announce by effect tag | RED-GREEN: fake client request, same-frame reply (AC11) | Pending | opus | Escalates if ODQ 1 (16 KB cap) is hit |
+| 4 | Announce-table tracking of plug-in load/unload (replace within one frame) | RED-GREEN: replace on register and deregister (AC11, AC4, AC5) | Pending | sonnet | |
+| 5 | `EditorAutomationModule`: AutomationService, heartbeat (default 30 s), disconnect observer | Unit test with timeout set low (AC10) | Pending | sonnet | |
+| 6 | Wire into `editor.diaapp`, `CluicheEditor.vcxproj` references, `dia docs vcxproj-add`, module docs, `dia check deps/arch` | Build passes; deps/arch clean | Pending | haiku | |
+| 7 | pytest E2E smoke over `DiaClient`: handshake, `project.get_state`, `plugin_browser.load`, `list_commands`, unknown action, `dia.app.quit`, heartbeat shutdown | AC1-AC4, AC6, AC8-AC10 | Pending | sonnet | Needs `--automation` launch; Feature 2 supplies the flag path, so use direct exe args for now via `dia launch` |
+| 8 | Gap audit and edge tests (exhaustive pass) | `/gen-tests` audit | Pending | sonnet | |

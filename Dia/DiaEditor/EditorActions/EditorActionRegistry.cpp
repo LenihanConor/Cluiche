@@ -87,7 +87,11 @@ namespace Dia
 				info.meta.paramCount = 0;
 				info.callback        = descriptor.handler;
 				info.riskCheck       = descriptor.riskCheck;
-				Dia::API::RegisterCommandJson(info);
+				if (!Dia::API::RegisterCommandJson(info))
+				{
+					DIA_LOG_WARNING("EditorActionRegistry", "DiaAPI RegisterCommandJson failed for '%s'",
+					                descriptor.name.AsChar() ? descriptor.name.AsChar() : "?");
+				}
 			}
 
 			if (mRegisteredCounter)
@@ -108,6 +112,9 @@ namespace Dia
 				const EditorActionEntry* entry = mManifest.FindByName(mHandlers[i].name);
 				if (entry && entry->meta.owner != nullptr && Dia::Core::StringCRC(entry->meta.owner) == owner)
 				{
+					// Drop the DiaAPI entry too, or it keeps the dead owner's captured state
+					// and blocks re-registration on reload.
+					Dia::API::UnregisterCommandJson(mHandlers[i].name);
 					mHandlers.RemoveAt(i);
 					++removed;
 				}
@@ -140,6 +147,7 @@ namespace Dia
 					Json::Value err;
 					err["success"] = false;
 					err["reason"]  = "no_handler";
+						err["error"]   = "no_handler";
 					return err;
 				}
 			}
@@ -148,6 +156,7 @@ namespace Dia
 			Json::Value err;
 			err["success"] = false;
 			err["reason"]  = "unknown_action";
+			err["error"]   = "unknown_action";
 			return err;
 		}
 
