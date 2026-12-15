@@ -6,12 +6,24 @@
 #include <World/Hydrology/Debug/FlowArrowsOverlayPlan.h>
 #include <World/Hydrology/Debug/InundationOverlayPlan.h>
 
+#include <World/Hydrology/Debug/HydroEventConfig.h>
+#include <Shared/WorldSimNames.h>
+
+#include <DiaValueSchema/ValueSchemaLoader.h>
+#include <DiaValueSchema/ValueSchemaRegistry.h>
+#include <DiaValueSchema/ValueSchemaService.h>
+#include <DraoiHexWorld/IHexWorldFieldOffer.h>
+#include <DraoiHexWorldView/HexWorldViewConfig.h>
+#include <DraoiHexWorldHydrology/HydrologyTypes.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
 
 #include <cmath>
+#include <memory>
+#include <sstream>
+#include <string>
 #include <set>
 #include <vector>
 
@@ -558,4 +570,295 @@ TEST(HydrologyFlowArrowsOverlayPlan, AdapterUsesInBasinOverriddenDirection)
     }
     EXPECT_TRUE(found);
     EXPECT_FALSE(plan.Update(1, sim));
+}
+
+
+// ---- A5 hydrology-debug Task 19: the shipped sidecar + view config (AC 1 data half, 4, 17, 33 config half, 34, 40) ----
+namespace
+{
+using Dia::Core::StringCRC;
+
+std::string ReadShippedHydro(const char* relative)
+{
+    const std::string path = Draoi::HexWorld::Testing::Detail::FindUpwards(relative, false);
+    EXPECT_FALSE(path.empty()) << relative;
+    return Draoi::HexWorld::Testing::Detail::ReadFileText(path);
+}
+
+Json::Value ParseHydro(const std::string& text)
+{
+    Json::Value v;
+    Json::CharReaderBuilder b;
+    std::string errs;
+    std::istringstream in(text);
+    EXPECT_TRUE(Json::parseFromStream(b, in, &v, &errs)) << errs;
+    return v;
+}
+
+const char* const kHydroLayersPath = "Cluiche/Assets/CoW/Global/Hydrology/hydrology_layers.schema.json";
+const char* const kHydroViewPath = "Cluiche/Assets/CoW/Global/Hydrology/hydrology_view.json";
+const char* const kEightFields[8] = { "soil_moisture", "ground_water", "surface_water", "river_flow", "ice", "glacier", "flooded", "passability" };
+
+struct HydroSchemaFixture
+{
+    HydroSchemaFixture() : service(nullptr)
+    {
+        const std::string text = ReadShippedHydro(kHydroLayersPath);
+        Dia::ValueSchema::LoadResult r = Dia::ValueSchema::ValueSchemaLoader::LoadFromText(text.c_str(), "hydrology_layers.schema.json");
+        EXPECT_TRUE(r.mOk);
+        for (unsigned i = 0; i < r.mEntries.Size(); ++i)
+        {
+            EXPECT_EQ(Dia::ValueSchema::RegisterResult::Ok, registry.Register(r.mEntries[i]));
+        }
+        registry.Publish();
+        service = std::make_unique<Dia::ValueSchema::ValueSchemaService>(registry);
+    }
+    const Dia::ValueSchema::ValueInfo* Field(const char* field) const
+    {
+        return service->Find(StringCRC(CoW::World::LayerSchemaKey(CoW::World::kHydro, field).c_str()));
+    }
+    Dia::ValueSchema::ValueSchemaRegistry registry;
+    std::unique_ptr<Dia::ValueSchema::ValueSchemaService> service;
+};
+
+// An offer exposing a chosen list of ids (the real one is task 20).
+class IdListOffer : public Draoi::HexWorld::IHexWorldFieldOffer
+{
+public:
+    explicit IdListOffer(std::vector<std::string> ids) : mIds(std::move(ids)) {}
+    Draoi::HexWorld::GridDimensions Dimensions() const override { return { 4, 3 }; }
+    uint64_t Revision() const override { return 1; }
+    Draoi::HexWorld::Availability GetAvailability() const override { return { true, "" }; }
+    uint32_t OfferCount() const override { return static_cast<uint32_t>(mIds.size()); }
+    Draoi::HexWorld::FieldOffer OfferAt(uint32_t i) const override
+    {
+        return { mIds[i].c_str(), "Hydrology", Draoi::HexWorld::FieldKind::Continuous, 0, &Read, &Version, nullptr };
+    }
+private:
+    static void Read(void*, float* out, uint32_t n) { for (uint32_t i = 0; i < n; ++i) { out[i] = 0.0f; } }
+    static uint64_t Version(void*) { return 1; }
+    std::vector<std::string> mIds;
+};
+
+std::vector<std::string> AllIds()
+{
+    std::vector<std::string> ids;
+    for (const char* f : kEightFields) { ids.push_back(CoW::World::LayerId(CoW::World::kHydro, f).c_str()); }
+    return ids;
+}
+
+Draoi::HexWorld::HexWorldViewConfigResult LoadView(const std::vector<std::string>& offered, const Dia::ValueSchema::ValueSchemaService* schema)
+{
+    IdListOffer offer(offered);
+    const Draoi::HexWorld::HexWorldOfferSource sources[1] = { { &offer, "Hydrology" } };
+    return Draoi::HexWorld::HexWorldViewConfig::LoadFromJson(ParseHydro(ReadShippedHydro(kHydroViewPath)), "hydrology_view.json",
+        sources, 1, schema, Draoi::HexWorld::HexWorldViewConfig::DefaultReservedKeys());
+}
+}
+
+TEST(HydrologyLayerSidecar, EightFieldLayersWithLabelRangeAndSchemaKey)
+{
+    HydroSchemaFixture schema;
+    const struct { const char* name; double mx; } ranges[7] = {
+        { "soil_moisture", 1.0 }, { "ground_water", 2.0 }, { "surface_water", 1.0 }, { "river_flow", 20.0 },
+        { "ice", 1.0 }, { "glacier", 10.0 }, { "flooded", 1.0 } };
+    for (const auto& r : ranges)
+    {
+        const Dia::ValueSchema::ValueInfo* info = schema.Field(r.name);
+        ASSERT_NE(nullptr, info) << r.name;
+        EXPECT_EQ(Dia::ValueSchema::ValueKind::Field, info->mKind) << r.name;
+        EXPECT_EQ(std::string("cow.hydro.layers"), std::string(info->mFor.AsCStr())) << r.name;
+        EXPECT_GT(info->mLabel.Length(), 0u) << r.name;
+        EXPECT_GT(info->mDescription.Length(), 0u) << r.name;
+        ASSERT_TRUE(info->mHasMin && info->mHasMax) << r.name;
+        EXPECT_DOUBLE_EQ(0.0, info->mMin) << r.name;
+        EXPECT_DOUBLE_EQ(r.mx, info->mMax) << r.name;
+    }
+    const Dia::ValueSchema::ValueInfo* pass = schema.Field("passability");
+    ASSERT_NE(nullptr, pass);
+    EXPECT_GT(pass->mLabel.Length(), 0u);
+    EXPECT_EQ(Dia::ValueSchema::ValueType::Enum, pass->mType);
+}
+
+TEST(HydrologyLayerSidecar, DisplayRangesStayInsideTheSaveGuards)
+{
+    HydroSchemaFixture layers;
+    const std::string text = ReadShippedHydro("Cluiche/Assets/CoW/Global/Hydrology/hydro_state.schema.json");
+    const Json::Value state = ParseHydro(text);
+    for (const char* f : { "soil_moisture", "ground_water", "surface_water", "river_flow", "ice", "glacier" })
+    {
+        const Dia::ValueSchema::ValueInfo* info = layers.Field(f);
+        ASSERT_NE(nullptr, info) << f;
+        bool found = false;
+        for (const Json::Value& e : state["entries"])
+        {
+            if (e["key"].asString() != f) { continue; }
+            found = true;
+            EXPECT_GE(info->mMin, e["min"].asDouble()) << f;
+            EXPECT_LE(info->mMax, e["max"].asDouble()) << f;
+        }
+        EXPECT_TRUE(found) << f;
+    }
+}
+
+TEST(HydrologyLayerSidecar, PassabilityEnumFollowsThePassabilityEnumWithFiveSwatches)
+{
+    using Draoi::HexWorld::Hydrology::Passability;
+    HydroSchemaFixture schema;
+    const Dia::ValueSchema::ValueInfo* pass = schema.Field("passability");
+    ASSERT_NE(nullptr, pass);
+    ASSERT_EQ(5u, pass->mEnumValues.Size());
+    const char* ids[5] = { "dry", "wet", "fordable", "deep", "frozen" };
+    const char* colours[5] = { "grey", "tan", "yellow", "navy", "white" };
+    // The sidecar's value order is the enum's order: index == the value the layer reads.
+    EXPECT_EQ(0u, static_cast<unsigned>(Passability::Dry));
+    EXPECT_EQ(1u, static_cast<unsigned>(Passability::Wet));
+    EXPECT_EQ(2u, static_cast<unsigned>(Passability::Fordable));
+    EXPECT_EQ(3u, static_cast<unsigned>(Passability::Deep));
+    EXPECT_EQ(4u, static_cast<unsigned>(Passability::Frozen));
+    const Json::Value raw = ParseHydro(ReadShippedHydro(kHydroLayersPath));
+    for (unsigned i = 0; i < 5; ++i)
+    {
+        EXPECT_EQ(std::string(ids[i]), std::string(pass->mEnumValues[i].mId.AsCStr())) << i;
+        EXPECT_TRUE(pass->mEnumValues[i].mHasColour) << i;
+        EXPECT_GT(pass->mEnumValues[i].mLabel.Length(), 0u) << i;
+        EXPECT_GT(pass->mEnumValues[i].mDescription.Length(), 0u) << i;
+    }
+    // Swatch intent (grey, tan, yellow, navy, white) is recorded in the value descriptions' colours: all distinct.
+    for (unsigned i = 0; i < 5; ++i)
+    {
+        for (unsigned j = i + 1; j < 5; ++j)
+        {
+            EXPECT_NE(std::string(pass->mEnumValues[i].mColour.AsCStr()), std::string(pass->mEnumValues[j].mColour.AsCStr())) << colours[i] << "/" << colours[j];
+        }
+    }
+}
+
+TEST(HydrologyLayerSidecar, FiveEventEntriesCarryTheDetectorPayloadNames)
+{
+    HydroSchemaFixture schema;
+    const struct { const char* key; std::vector<const char*> payload; } events[5] = {
+        { "hydro.flood_start", { "id", "size", "anchor", "peakRatio" } },
+        { "hydro.flood_end", { "id", "weeks", "peakSize" } },
+        { "hydro.river_dry", { "id", "size", "anchor", "region" } },
+        { "hydro.lake_record", { "basin", "level", "kind", "previous" } },
+        { "hydro.freeze_up", { "riverFraction", "week" } } };
+    for (const auto& e : events)
+    {
+        const Dia::ValueSchema::ValueInfo* info = schema.service->FindEvent(StringCRC(e.key));
+        ASSERT_NE(nullptr, info) << e.key;
+        EXPECT_EQ(Dia::ValueSchema::ValueKind::Event, info->mKind) << e.key;
+        EXPECT_GT(info->mLabel.Length(), 0u) << e.key;
+        ASSERT_EQ(e.payload.size(), info->mPayload.Size()) << e.key;
+        for (unsigned i = 0; i < e.payload.size(); ++i)
+        {
+            EXPECT_EQ(std::string(e.payload[i]), std::string(info->mPayload[i].mName.AsCStr())) << e.key << " field " << i;
+            EXPECT_GT(info->mPayload[i].mDescription.Length(), 0u) << e.key << " field " << i;
+        }
+    }
+}
+
+TEST(HydrologyLayerSidecar, ViewConfigLoadsWithNoIssueAndKeysMatchTheSchemaKeys)
+{
+    HydroSchemaFixture schema;
+    const Draoi::HexWorld::HexWorldViewConfigResult cfg = LoadView(AllIds(), schema.service.get());
+    EXPECT_TRUE(cfg.loaded);
+    EXPECT_TRUE(cfg.diagnostics.empty());
+    ASSERT_EQ(8u, cfg.layers.size());
+    for (const char* f : kEightFields)
+    {
+        const std::string id = CoW::World::LayerId(CoW::World::kHydro, f).c_str();
+        const Draoi::HexWorld::HexWorldViewLayer* l = cfg.FindLayer(id.c_str());
+        ASSERT_NE(nullptr, l) << id;
+        EXPECT_EQ(std::string(CoW::World::LayerSchemaKey(CoW::World::kHydro, f).c_str()), l->schemaKey) << id;
+        EXPECT_TRUE(l->fromSidecar) << id;
+        EXPECT_FALSE(l->label.empty()) << id;
+    }
+    EXPECT_TRUE(cfg.tweakables.transitionMs.present);
+    EXPECT_TRUE(cfg.tweakables.shadeStrength.present);
+    EXPECT_TRUE(cfg.tweakables.overlayAlpha.present);
+}
+
+TEST(HydrologyLayerSidecar, HotkeysAreTheSpecTableAndNeverClash)
+{
+    HydroSchemaFixture schema;
+    const Draoi::HexWorld::HexWorldViewConfigResult cfg = LoadView(AllIds(), schema.service.get());
+    const struct { const char* field; const char* key; } want[8] = {
+        { "river_flow", "f" }, { "surface_water", "u" }, { "soil_moisture", "o" }, { "ground_water", "g" },
+        { "ice", "i" }, { "flooded", "n" }, { "glacier", "" }, { "passability", "" } };
+    for (const auto& w : want)
+    {
+        const std::string id = CoW::World::LayerId(CoW::World::kHydro, w.field).c_str();
+        const Draoi::HexWorld::HexWorldViewLayer* l = cfg.FindLayer(id.c_str());
+        ASSERT_NE(nullptr, l) << id;
+        EXPECT_EQ(std::string(w.key), l->hotkey) << id;
+    }
+
+    std::vector<std::string> keys;
+    for (const Draoi::HexWorld::HexWorldViewLayer& l : cfg.layers) { if (!l.hotkey.empty()) { keys.push_back(l.hotkey); } }
+    const Json::Value overlay = ParseHydro(ReadShippedHydro(kHydroViewPath))["hydro_overlay"];
+    EXPECT_EQ("b", overlay["basin_fullness"]["hotkey"].asString());
+    EXPECT_EQ("v", overlay["flow_arrows"]["hotkey"].asString());
+    for (const char* block : { "inundation", "basin_fullness", "flow_arrows" })
+    {
+        if (overlay[block]["hotkey"].isString()) { keys.push_back(overlay[block]["hotkey"].asString()); }
+    }
+    EXPECT_EQ(8u, keys.size());   // six layer keys + two overlay keys
+
+    std::vector<std::string> taken = Draoi::HexWorld::HexWorldViewConfig::DefaultReservedKeys();
+    for (const char* weather : { "m", "t", "p", "r", "c", "k" }) { taken.push_back(weather); }
+    for (size_t i = 0; i < keys.size(); ++i)
+    {
+        for (const std::string& t : taken) { EXPECT_NE(t, keys[i]) << "clashes with a reserved or Weather key"; }
+        for (size_t j = i + 1; j < keys.size(); ++j) { EXPECT_NE(keys[i], keys[j]); }
+    }
+}
+
+TEST(HydrologyLayerSidecar, OverlayBlocksPassValidationWithLiveTweakableRanges)
+{
+    const Json::Value view = ParseHydro(ReadShippedHydro(kHydroViewPath));
+    CoW::Hydrology::HydroOverlayConfig out;
+    CoW::Hydrology::HydroConfigError err;
+    EXPECT_TRUE(CoW::Hydrology::ValidateHydroOverlayConfig(view["hydro_overlay"], out, err)) << err.key.AsCStr() << ": " << err.message.AsCStr();
+    EXPECT_FALSE(err.IsSet());
+    ASSERT_TRUE(view["hydro_overlay"].isObject());
+    // Every tunable carries a live range, and the shipped value sits inside it.
+    const struct { const char* block; const char* key; double value; } tunables[] = {
+        { "inundation", "max_primitives", out.inundation.maxPrimitives },
+        { "basin_fullness", "max_primitives", out.basinFullness.maxPrimitives },
+        { "flow_arrows", "max_primitives", out.flowArrows.maxPrimitives },
+        { "flow_arrows", "scale", out.flowArrows.scale },
+        { "flow_arrows", "threshold", out.flowArrows.threshold } };
+    for (const auto& t : tunables)
+    {
+        ASSERT_TRUE(view["hydro_overlay"][t.block].isObject()) << t.block;
+        const Json::Value& r = view["hydro_overlay"][t.block]["ranges"][t.key];
+        ASSERT_TRUE(r.isObject()) << t.block << "." << t.key;
+        EXPECT_LE(r["min"].asDouble(), t.value) << t.block << "." << t.key;
+        EXPECT_GE(r["max"].asDouble(), t.value) << t.block << "." << t.key;
+        EXPECT_LT(r["min"].asDouble(), r["max"].asDouble()) << t.block << "." << t.key;
+    }
+    EXPECT_LE(out.inundation.maxPrimitives, CoW::Hydrology::HydroOverlayConfig::kMaxPrimitivesCeiling);
+    EXPECT_GT(out.flowArrows.scale, 0.0f);
+    EXPECT_GE(out.flowArrows.threshold, 0.0f);
+}
+
+TEST(HydrologyLayerSidecar, OfferedButUnlistedFieldIsNotRegisteredAndListedButUnofferedErrorsOnce)   // AC 33 config half
+{
+    HydroSchemaFixture schema;
+    std::vector<std::string> offered = AllIds();
+    offered.push_back("hydro.open_water");   // offered, not in the config
+    for (auto it = offered.begin(); it != offered.end(); ++it)
+    {
+        if (*it == "hydro.ice") { offered.erase(it); break; }   // in the config, not offered
+    }
+    const Draoi::HexWorld::HexWorldViewConfigResult cfg = LoadView(offered, schema.service.get());
+    EXPECT_EQ(nullptr, cfg.FindLayer("hydro.open_water"));
+    EXPECT_EQ(nullptr, cfg.FindLayer("hydro.ice"));
+    EXPECT_EQ(7u, cfg.layers.size());
+    EXPECT_EQ(1u, cfg.Count(Draoi::HexWorld::ViewConfigIssue::UnknownOfferId));
+    EXPECT_EQ(1u, cfg.ErrorCount());
+    ASSERT_EQ(1u, cfg.diagnostics.size());
+    EXPECT_TRUE(cfg.diagnostics[0].isError);
+    EXPECT_NE(std::string::npos, cfg.diagnostics[0].message.find("hydro.ice"));
 }

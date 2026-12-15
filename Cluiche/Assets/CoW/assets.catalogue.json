@@ -255,6 +255,32 @@
         },
         {
             "content_hash": 0,
+            "id": "json.hydro_layers_schema",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Hydrology/hydrology_layers.schema.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "json.hydro_view",
+            "references": [],
+            "scope": "global",
+            "source_path": "Global/Hydrology/hydrology_view.json",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "World"
+            ],
+            "type": "json"
+        },
+        {
+            "content_hash": 0,
             "id": "json.hydro_params_schema",
             "references": [],
             "scope": "global",
