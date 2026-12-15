@@ -1,0 +1,100 @@
+// Test helper: generate an S-1 world and assemble its HydrologyTerrain (generate -> BuildHydrologyTerrain), the way
+// FreshWorldCarriesTheGeneratedBasinTable does. Everything the terrain needs is copied into it, so the result owns its data
+// and the generation session can die when GenerateHydrologyWorld returns.
+#pragma once
+
+#include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldHydrology/HydrologyTypes.h>
+#include <DraoiHexWorldTerrain/WorldGenSession.h>
+#include <DraoiHexWorldTerrain/WorldLayerSource.h>
+#include <World/Hydrology/HydrologyTerrainBuilder.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace CoW
+{
+namespace Testing
+{
+
+struct GeneratedHydrologyWorld
+{
+    bool ok = false;
+    std::string error;                              // why `ok` is false
+    uint64_t seed = 0;
+    std::string size;                               // the size argument used ("" = generator default)
+    Draoi::HexWorld::Hydrology::HydrologyTerrain terrain;
+    uint32_t lakeBasins = 0;
+    uint32_t nonLakeBasins = 0;
+    bool basinsFromLakesOnly = true;                // false for a freshly generated world
+};
+
+// Terrain-slot fields read from the generator's own flow_direction / terrain_type / river_mask layers.
+struct SessionTerrainFields
+{
+    std::vector<float> flow, type, river, prot;
+    Draoi::HexWorld::WorldCellFields fields;
+
+    static float Read(const void* ctx, uint32_t cell) { return (*static_cast<const std::vector<float>*>(ctx))[cell]; }
+    void Reg(const char* name, const std::vector<float>& v)
+    {
+        Draoi::HexWorld::FieldReader r{};
+        r.getFloat = &Read;
+        r.ctx = &v;
+        fields.Register(Dia::Core::StringCRC("terrain"), Dia::Core::StringCRC(name), r);
+    }
+    SessionTerrainFields(const Draoi::HexWorld::WorldStructure& w, const Draoi::HexWorld::WorldGenSession& session, std::string& error)
+    {
+        const uint32_t count = static_cast<uint32_t>(w.CellCount());
+        flow.assign(count, 0.0f); type.assign(count, 0.0f); river.assign(count, 0.0f); prot.assign(count, 0.0f);
+        const struct { const char* id; std::vector<float>* dst; } layers[] = {
+            { "worldgen.flow_direction", &flow }, { "worldgen.terrain_type", &type }, { "worldgen.river_mask", &river } };
+        for (const auto& l : layers)
+        {
+            const Draoi::HexWorld::WorldLayerDesc* d = Draoi::HexWorld::WorldLayerSource::Find(l.id);
+            if (d == nullptr) { error = std::string("missing world layer ") + l.id; return; }
+            d->read(session, l.dst->data(), count);
+        }
+        Reg("flow_direction", flow); Reg("terrain_type", type); Reg("is_river", river); Reg("is_protected", prot);
+    }
+};
+
+// Generates a world for `seed` (size "" keeps the generator default, otherwise e.g. "Small") and builds its terrain.
+inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char* size = "Small")
+{
+    GeneratedHydrologyWorld out;
+    out.seed = seed;
+    out.size = size != nullptr ? size : "";
+
+    CoW::WorldGeneration::TestSession s;
+    Json::Value a(Json::objectValue);
+    a["seed"] = static_cast<Json::UInt64>(seed);
+    if (!out.size.empty()) { a["size"] = out.size; }
+    if (!s.Set(a)["success"].asBool()) { out.error = "TestSession::Set failed"; return out; }
+    Dia::Maths::RandomStream rng{ 1 };
+    for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) { s.Tick(rng); }
+    const Draoi::HexWorld::WorldStructure& w = s.World();
+    if (w.CellCount() <= 0) { out.error = "generation produced no cells"; return out; }
+
+    SessionTerrainFields f(w, s, out.error);
+    if (!out.error.empty()) { return out; }
+    Dia::Core::Containers::String256 err;
+    if (!CoW::Hydrology::BuildHydrologyTerrain(w, f.fields, Draoi::HexWorld::Testing::ShippedBiomeRegistry(), nullptr, out.terrain, err))
+    {
+        out.error = err.AsCStr();
+        return out;
+    }
+    out.basinsFromLakesOnly = out.terrain.basinsFromLakesOnly;
+    for (uint32_t b = 0; b < out.terrain.basins.Size(); ++b)
+    {
+        if (out.terrain.basins[b].isLake) { ++out.lakeBasins; } else { ++out.nonLakeBasins; }
+    }
+    out.ok = true;
+    return out;
+}
+
+} // namespace Testing
+} // namespace CoW

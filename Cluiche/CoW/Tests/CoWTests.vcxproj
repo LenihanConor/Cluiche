@@ -228,6 +228,7 @@
     <ClInclude Include="..\World\Hydrology\HydrologyParameterRules.h" />
     <ClInclude Include="..\World\Hydrology\HydrologySidecarSource.h" />
     <ClInclude Include="Hydrology\HydrologyStageTestFixture.h" />
+    <ClInclude Include="Hydrology\GeneratedHydrologyWorld.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Dia\Tests\GoogleTestsMain\pch.cpp">
@@ -687,6 +688,7 @@
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldTestWorldsBaked.cpp" />
     <ClCompile Include="HexWorldAssetBundle\TestHexWorldAssetBundleAsyncLoad.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyRealWorld.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyGeneratedConservation.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
