@@ -202,6 +202,9 @@
     <Filter Include="World">
       <UniqueIdentifier>{e91294fc-640d-4265-9613-d6c2e0d6229b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="CoW\World\Hydrology\Debug">
+      <UniqueIdentifier>{2c5e929e-f337-4b7d-b89f-e340db168013}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
 
   <ItemGroup>
@@ -2313,6 +2316,12 @@
     </ClCompile>
     <ClCompile Include="Hydrology\TestHydrologyDebugDomain.cpp">
       <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommand.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommandSink.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
   </ItemGroup>
 

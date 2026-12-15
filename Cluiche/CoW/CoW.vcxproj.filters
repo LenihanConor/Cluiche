@@ -613,6 +613,27 @@
     <ClCompile Include="World\Hydrology\Debug\HydrologyCommands.cpp">
       <Filter>Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyHistoryEvents.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyMetrics.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyObservation.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyInundationHexOverlay.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyDebugDomain.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -1312,6 +1333,27 @@
       <Filter>Hydrology\Debug</Filter>
     </ClInclude>
     <ClInclude Include="World\Hydrology\Debug\HydrologyCommands.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyHistoryEvents.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyMetrics.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyObservation.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyInundationHexOverlay.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyDebugDomain.h">
       <Filter>Hydrology\Debug</Filter>
     </ClInclude>
   </ItemGroup>

@@ -706,6 +706,8 @@
     <ClCompile Include="Hydrology\TestHydrologyFieldOffer.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyObservation.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyDebugDomain.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommand.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommandSink.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
