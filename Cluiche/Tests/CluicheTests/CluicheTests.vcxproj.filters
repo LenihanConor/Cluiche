@@ -257,5 +257,11 @@
     <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorGateway.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\TestEditorAutomation.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\Modules\EditorAutomation.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
