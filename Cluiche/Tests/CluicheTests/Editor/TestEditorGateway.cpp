@@ -388,6 +388,43 @@ TEST_F(EditorGatewayTest, RebuildReplacesTheWholeTable)
 	EXPECT_NE(nullptr, mServer.FindSimHostedHelp(StringCRC("gwtest.b")));
 }
 
+// --- AC11: announce table follows register / deregister ---------------------------------------------------------
+
+TEST_F(EditorGatewayTest, RefreshAnnouncesNewlyRegisteredAction)
+{
+	auto empty = [](const Json::Value&) { return Json::Value(Json::objectValue); };
+	ASSERT_EQ(0u, mGateway.RebuildAnnouncements());
+	Register("gwtest.late", Dia::API::CommandEffect::kControl, empty);
+	EXPECT_EQ(nullptr, mServer.FindSimHostedHelp(StringCRC("gwtest.late")));
+
+	EXPECT_TRUE(mGateway.RefreshAnnouncementsIfChanged());
+	EXPECT_NE(nullptr, mServer.FindSimHostedHelp(StringCRC("gwtest.late")));
+}
+
+TEST_F(EditorGatewayTest, RefreshDropsDeregisteredActions)
+{
+	auto empty = [](const Json::Value&) { return Json::Value(Json::objectValue); };
+	Register("gwtest.old", Dia::API::CommandEffect::kControl, empty);
+	ASSERT_EQ(1u, mGateway.RebuildAnnouncements());
+
+	mRegistry.DeregisterActionsForOwner(StringCRC(kOwner));
+	EXPECT_TRUE(mGateway.RefreshAnnouncementsIfChanged());
+	EXPECT_EQ(nullptr, mServer.FindSimHostedHelp(StringCRC("gwtest.old")));
+	EXPECT_EQ(0u, mServer.SimHostedCount());
+
+	Register("gwtest.old", Dia::API::CommandEffect::kControl, empty);   // load again re-registers
+	EXPECT_TRUE(mGateway.RefreshAnnouncementsIfChanged());
+	EXPECT_NE(nullptr, mServer.FindSimHostedHelp(StringCRC("gwtest.old")));
+}
+
+TEST_F(EditorGatewayTest, RefreshWithNoChangeDoesNotRebuild)
+{
+	Register("gwtest.same", Dia::API::CommandEffect::kControl, [](const Json::Value&) { return Json::Value(Json::objectValue); });
+	ASSERT_EQ(1u, mGateway.RebuildAnnouncements());
+	EXPECT_FALSE(mGateway.RefreshAnnouncementsIfChanged());
+	EXPECT_FALSE(mGateway.RefreshAnnouncementsIfChanged());
+}
+
 TEST_F(EditorGatewayTest, NullRegistryClearsTheTable)
 {
 	Register("gwtest.c", Dia::API::CommandEffect::kControl, [](const Json::Value&) { return Json::Value(Json::objectValue); });

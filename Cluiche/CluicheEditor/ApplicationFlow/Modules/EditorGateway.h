@@ -63,6 +63,11 @@ namespace Cluiche
 			// fallback). A null registry clears the table.
 			uint32_t RebuildAnnouncements();
 
+			// Rebuilds the announcements when the registered action set differs from the one last announced (plug-in
+			// load/unload). Cheap per-frame check: a hash of the manifest's action-name CRCs. Call it AFTER Drain(), never
+			// from inside an action handler, so the rebuild cannot touch a request still in flight. True if it rebuilt.
+			bool RefreshAnnouncementsIfChanged();
+
 			// Executes and answers every queued request. Returns the number answered.
 			uint32_t Drain();
 
@@ -84,6 +89,10 @@ namespace Cluiche
 		private:
 			const Dia::Editor::EditorActionEntry* FindEntry(uint32_t nameCrc) const;
 			void Answer(const Dia::DebugServer::SimRequestEvent& request);
+			uint64_t ComputeSignature() const;
+
+			uint64_t mAnnouncedSignature = 0;   // signature of the set last announced (valid when mHasSignature)
+			bool     mHasSignature       = false;
 
 			Dia::DebugServer::DebugServer&     mServer;
 			Dia::Editor::EditorActionRegistry* mRegistry;

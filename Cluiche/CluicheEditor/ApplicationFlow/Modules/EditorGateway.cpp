@@ -109,8 +109,42 @@ namespace Cluiche
 			return true;
 		}
 
+		uint64_t EditorGateway::ComputeSignature() const
+		{
+			// FNV-1a over count + each action-name CRC, in manifest order.
+			uint64_t h = 14695981039346656037ull;
+			auto mix = [&h](uint32_t v)
+			{
+				for (int i = 0; i < 4; ++i)
+				{
+					h ^= (v >> (i * 8)) & 0xFFu;
+					h *= 1099511628211ull;
+				}
+			};
+			if (mRegistry == nullptr)
+				return h;
+			const Dia::Editor::EditorActionManifest& manifest = mRegistry->GetManifest();
+			const unsigned int count = manifest.GetCount();
+			mix(count);
+			for (unsigned int i = 0; i < count; ++i)
+				mix(manifest.GetAt(i).name.Value());
+			return h;
+		}
+
+		bool EditorGateway::RefreshAnnouncementsIfChanged()
+		{
+			if (mHasSignature && ComputeSignature() == mAnnouncedSignature)
+				return false;
+			DIA_LOG_INFO("EditorGateway", "EditorGateway: registered editor actions changed, re-announcing");
+			RebuildAnnouncements();
+			return true;
+		}
+
 		uint32_t EditorGateway::RebuildAnnouncements()
 		{
+			mAnnouncedSignature = ComputeSignature();
+			mHasSignature       = true;
+
 			if (mRegistry == nullptr)
 			{
 				mServer.ReplaceSimHosted(nullptr, 0);

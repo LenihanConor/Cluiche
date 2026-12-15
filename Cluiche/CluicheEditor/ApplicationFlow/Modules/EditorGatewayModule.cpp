@@ -143,6 +143,9 @@ namespace Cluiche
 			// Tick receives client commands (editor actions land in the gateway queue); Drain answers them this frame.
 			mServer->Tick(ctx.wallClockDt);
 			mGateway->Drain();
+			// After the drain: plug-in load/unload actions run inside Drain, so the table is replaced only once every
+			// in-flight request has been answered. New actions are callable from the next Tick (same frame budget).
+			mGateway->RefreshAnnouncementsIfChanged();
 		}
 
 		Dia::ApplicationFlow::StopResult EditorGatewayModule::DoStop()
