@@ -3,6 +3,7 @@
 #include "EditorModelModule.h"
 #include "EditorViewModule.h"
 #include "EditorActionModule.h"
+#include "../EditorPaths.h"
 
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
@@ -96,7 +97,7 @@ namespace Cluiche
 				// Automation runs leave no trace: no layout path means no layout read and no layout write.
 				if (!EditorLaunchOptions::Get().Automation())
 				{
-					view.SetLayoutPath("assets/configs/editor-layout.json");
+					view.SetLayoutPath(ResolveEditorPaths(GetExeDirectory()).layoutPath.c_str());
 					view.LoadLayoutFromDisk();
 				}
 
@@ -111,7 +112,8 @@ namespace Cluiche
 			PruneHeadlessPanels();
 
 			// Restore plugins + layout from .memory.json (previous session)
-			static const char* kMemoryPath = "../../../../out/CluicheEditor/.memory.json";
+			const std::string memoryPathStr = ResolveEditorPaths(GetExeDirectory()).memoryPath;
+			const char* kMemoryPath = memoryPathStr.c_str();
 			Dia::Editor::EditorMemory memory;
 			const bool automation = EditorLaunchOptions::Get().Automation();
 			bool memoryLoaded = !automation && memory.Load(kMemoryPath);
@@ -262,7 +264,8 @@ namespace Cluiche
 					memory.SetLastProject(projectPath);
 			}
 
-			static const char* kMemoryPath = "../../../../out/CluicheEditor/.memory.json";
+			const std::string memoryPathStr = ResolveEditorPaths(GetExeDirectory()).memoryPath;
+			const char* kMemoryPath = memoryPathStr.c_str();
 			if (EditorLaunchOptions::Get().Automation())
 				DIA_LOG_INFO("Application", "PluginLoaderModule: Automation run, editor memory not saved");
 			else if (memory.Save(kMemoryPath))

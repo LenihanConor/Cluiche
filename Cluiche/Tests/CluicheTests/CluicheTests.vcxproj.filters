@@ -278,5 +278,11 @@
     <ClCompile Include="Editor\TestEditorReadiness.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Editor\TestEditorPaths.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorPaths.cpp">
+      <Filter>Editor</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>

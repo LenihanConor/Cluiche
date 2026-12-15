@@ -70,6 +70,9 @@
     <ClCompile Include="ApplicationFlow\Modules\EditorReadinessModule.cpp">
       <Filter>ApplicationFlow\Modules</Filter>
     </ClCompile>
+    <ClCompile Include="ApplicationFlow\EditorPaths.cpp">
+      <Filter>ApplicationFlow</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ApplicationFlow\Modules\CommandHistoryModule.h">
@@ -122,6 +125,9 @@
     </ClInclude>
     <ClInclude Include="ApplicationFlow\Modules\EditorReadinessModule.h">
       <Filter>ApplicationFlow\Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="ApplicationFlow\EditorPaths.h">
+      <Filter>ApplicationFlow</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
