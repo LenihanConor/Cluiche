@@ -6,6 +6,7 @@
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
 
+#include <string>
 #include <vector>
 
 using namespace Draoi::HexWorld;
@@ -1253,6 +1254,83 @@ TEST(HydrologyInitialiseDirections, LakeBasinsOnNormalWorldAreOverriddenToo)
     EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 1)], 4);
     EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 4)], 1);
     EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 1, 2)], 6);   // pit keeps its direction
+}
+
+// Dead-end local minimum next to a higher cell must not produce an A -> B -> A flow cycle (amendment 8 task 20).
+namespace
+{
+// Walks FlowDirection() from every footprint cell: stays in the footprint, never repeats a cell, reaches the pit.
+void ExpectAcyclicToPit(DirRig& r, const HydrologyTerrain& t, uint32_t b, const char* label)
+{
+    const HexTopology topo(t.width, t.height);
+    const BasinRecord& rec = t.basins[b];
+    const uint32_t pit = r.Pit(t, b);
+    for (uint32_t k = 0; k < rec.cellCount; ++k)
+    {
+        uint32_t cur = t.basinCells[rec.firstCell + k];
+        std::vector<uint8_t> seen(t.width * t.height, 0);
+        while (cur != pit)
+        {
+            ASSERT_EQ(seen[cur], 0) << label << ": repeated cell " << cur;
+            seen[cur] = 1;
+            const uint8_t d = r.sim.FlowDirection()[cur];
+            ASSERT_LT(d, 6) << label << ": cell " << cur;
+            const uint32_t next = topo.NeighbourAt(cur, d);
+            ASSERT_NE(next, kNoCell) << label;
+            ASSERT_TRUE(InBasin(t, b, next)) << label << ": leaves footprint from " << cur;
+            cur = next;
+        }
+    }
+}
+}
+
+TEST(HydrologyInitialiseDirections, DeadEndMinimumNextToHigherCellDoesNotCycle)
+{
+    DirRig r;
+    HydrologyTerrain t = SeedRig::Grassland(TestGridDetail::Blank());
+    // pit 5.0, C 8.5, B 8.0, A 7.0: A is a dead end whose only neighbour B is higher; B's lowest lower neighbour is A.
+    const float beds[4] = { 5.0f, 8.5f, 8.0f, 7.0f };
+    TestGridDetail::AddColumnBasin(t, 2, 1, 4, beds, 9.0f, false);
+    ASSERT_TRUE(r.Init(t)) << r.err.AsCStr();
+    EXPECT_EQ(r.Pit(t, 0), Cell(t, 2, 1));
+    ExpectAcyclicToPit(r, t, 0, "column");
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 2, 4)], 1);   // A steps N to B (closer to the pit)
+    EXPECT_EQ(r.sim.FlowDirection()[Cell(t, 2, 3)], 1);   // B steps N to C (the only closer cell), not back to A
+}
+
+TEST(HydrologyInitialiseDirections, BumpyBedsAlwaysReachThePitWithoutCycles)
+{
+    uint32_t state = 12345u;
+    auto rnd = [&state]() { state = state * 1664525u + 1013904223u; return static_cast<float>((state >> 8) & 0xFFFF) / 65535.0f; };
+    const uint32_t sizes[2] = { 8, 16 };
+    for (uint32_t s = 0; s < 2; ++s)
+        for (uint32_t trial = 0; trial < 12; ++trial)
+        {
+            const uint32_t w = sizes[s], h = sizes[s];
+            DirRig r;
+            HydrologyTerrain t = SeedRig::Grassland(TestGridDetail::BlankSized(w, h));
+            BasinRecord rec{};
+            rec.firstCell = 0;
+            rec.spillHeight = 9.0f;
+            rec.spillCell = Cell(t, 0, 0);
+            rec.isLake = 0;
+            for (uint32_t y = 1; y + 1 < h; ++y)
+                for (uint32_t x = 1; x + 1 < w; ++x)
+                {
+                    const uint32_t c = Cell(t, x, y);
+                    const float bed = 1.0f + 7.0f * rnd();
+                    t.basinCells.Add(c);
+                    t.bedElevation[c] = bed;
+                    t.elevation[c] = bed;
+                    ++rec.cellCount;
+                }
+            t.elevation[rec.spillCell] = 9.0f;
+            t.bedElevation[rec.spillCell] = 9.0f;
+            t.basins.Add(rec);
+            const std::string label = "size " + std::to_string(w) + " trial " + std::to_string(trial);
+            ASSERT_TRUE(r.Init(t)) << label << ": " << r.err.AsCStr();
+            ExpectAcyclicToPit(r, t, 0, label.c_str());
+        }
 }
 
 // ---- Feature 1 task 10: downstream index, topological order and EC-14 failures (AC 18, AC 11 EC-14 half) ----

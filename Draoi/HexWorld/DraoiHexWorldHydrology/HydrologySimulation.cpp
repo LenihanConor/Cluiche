@@ -405,17 +405,20 @@ void HydrologySimulation::BuildFlowDirections(const HydrologyTerrain& terrain,
                 // World Generation's.
                 continue;
             }
+            // Candidates are in-basin neighbours strictly closer to the pit by hop count, so every path strictly
+            // decreases steps and cannot cycle. Among them: the lowest bed that is strictly below this cell's bed;
+            // otherwise the smallest hop distance (ties: lowest direction index).
             uint32_t bestLow = 6;      // strictly lower bed, lowest bed
             uint32_t bestHop = 6;      // smallest hop distance
             for (uint32_t d = 0; d < Dia::Geometry2D::kHexDirections; ++d)
             {
                 const uint32_t nb = topo.NeighbourAt(c, d);
                 if (nb == Dia::Geometry2D::kNoCell || basinOfCell[nb] != w) continue;
+                if (steps[nb] == Dia::Pathfinding::kUnreached || steps[nb] >= steps[c]) continue;
                 if (terrain.bedElevation[nb] < terrain.bedElevation[c] &&
                     (bestLow == 6 || terrain.bedElevation[nb] < terrain.bedElevation[topo.NeighbourAt(c, bestLow)]))
                     bestLow = d;
-                if (steps[nb] != Dia::Pathfinding::kUnreached &&
-                    (bestHop == 6 || steps[nb] < steps[topo.NeighbourAt(c, bestHop)]))
+                if (bestHop == 6 || steps[nb] < steps[topo.NeighbourAt(c, bestHop)])
                     bestHop = d;
             }
             const uint32_t pick = bestLow != 6 ? bestLow : bestHop;
