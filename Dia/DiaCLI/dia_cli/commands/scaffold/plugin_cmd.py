@@ -1,6 +1,7 @@
 """dia scaffold plugin — create all boilerplate for a new Dia editor plugin."""
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -161,9 +162,139 @@ def _patched_pipeline_toml(n: dict, text: str) -> Tuple[str, List[str]]:
     return text, added
 
 
-# Hook for task 4 (editor wiring, solution entry, pipeline journey). Returns descriptions of edits.
+# ---------------------------------------------------------------------------
+# Editor wiring, solution entry, journey stub
+# ---------------------------------------------------------------------------
+
+_EDITOR_VCXPROJ = Path("Cluiche") / "CluicheEditor" / "CluicheEditor.vcxproj"
+_EDITOR_FILTERS = Path("Cluiche") / "CluicheEditor" / "CluicheEditor.vcxproj.filters"
+_EDITOR_PLAN = Path("Cluiche") / "Tests" / "E2E" / "plans" / "cluicheeditor" / "default.json"
+
+
+def _journey_rel(n: dict) -> str:
+    lower = n["plugin_id_lower"]
+    return f"scenarios/cluicheeditor/{lower}/test_{lower}_load.py"
+
+
+def _add_lib_dependency(text: str, lib: str) -> Tuple[str, int]:
+    """Prepend $(LibOutDir)<lib>; to every AdditionalDependencies that lacks it. Returns (text, edits)."""
+    token = f"$(LibOutDir){lib};"
+    edits = 0
+
+    def repl(m):
+        nonlocal edits
+        if token in m.group(2):
+            return m.group(0)
+        edits += 1
+        return m.group(1) + token + m.group(2) + m.group(3)
+
+    text = re.sub(r"(<AdditionalDependencies>)(.*?)(</AdditionalDependencies>)", repl, text)
+    return text, edits
+
+
+def _patch_editor_project(n: dict, repo_root: Path, apply: bool) -> List[str]:
+    from dia_cli.commands.docs.vcxproj_cmd import add_to_filters, add_to_vcxproj
+    from dia_cli.utils.vcxproj_edit import edit_project_file
+
+    project = n["project_name"]
+    proj_path = repo_root / _EDITOR_VCXPROJ
+    if not proj_path.exists():
+        raise click.ClickException(f"{_EDITOR_VCXPROJ} not found")
+    done: List[str] = []
+    text = proj_path.read_bytes().decode("utf-8")
+
+    cpp_rel = f"..\\..\\Dia\\{project}\\{n['plugin_class']}.cpp"
+    if f'Include="{cpp_rel}"' not in text:
+        done.append(f"{_EDITOR_VCXPROJ.as_posix()}  (ClCompile {n['plugin_class']}.cpp)")
+        if apply:
+            add_to_vcxproj(proj_path, cpp_rel, is_header=False)
+            filters_path = repo_root / _EDITOR_FILTERS
+            if filters_path.exists():
+                add_to_filters(filters_path, cpp_rel, is_header=False, filter_name=None)
+
+    ref_rel = f"..\\..\\Dia\\{project}\\{project}.vcxproj"
+    if f'<ProjectReference Include="{ref_rel}"' not in text:
+        done.append(f"{_EDITOR_VCXPROJ.as_posix()}  (ProjectReference {project})")
+        if apply:
+            block = (f'    <ProjectReference Include="{ref_rel}">\n'
+                     f'      <Project>{_make_guid(project)}</Project>\n'
+                     f'    </ProjectReference>')
+            edit_project_file(proj_path, [("ProjectReference", block)])
+
+    if apply:
+        text = proj_path.read_bytes().decode("utf-8")
+    new_text, lib_edits = _add_lib_dependency(text, f"{project}.lib")
+    if lib_edits:
+        done.append(f"{_EDITOR_VCXPROJ.as_posix()}  (AdditionalDependencies {project}.lib x{lib_edits})")
+        if apply:
+            proj_path.write_bytes(new_text.encode("utf-8"))
+    return done
+
+
+def _wire_solution(n: dict, repo_root: Path, apply: bool) -> List[str]:
+    from dia_cli.commands.check.sln_sync import run_sln_sync
+    from dia_cli.commands.scaffold.sln_cmd import add_project_to_solution, solution_has_project
+
+    project = n["project_name"]
+    sln_path = repo_root / "Cluiche" / "Cluiche.sln"
+    if not sln_path.exists():
+        raise click.ClickException(f"Solution not found: {sln_path}")
+    done: List[str] = []
+    if not solution_has_project(sln_path.read_text(encoding="utf-8"), project):
+        done.append(f"Cluiche/Cluiche.sln  (add {project})")
+        if apply:
+            add_project_to_solution(repo_root, project, folder="library")
+    if apply:
+        changes, _warnings, _code = run_sln_sync(repo_root=repo_root, dry_run=False)
+        done.extend(f"Cluiche/Cluiche.sln  (sln-sync: {c})" for c in changes if "already in sync" not in c)
+    return done
+
+
+def _patch_plan(n: dict, repo_root: Path, apply: bool) -> List[str]:
+    path = repo_root / _EDITOR_PLAN
+    if not path.exists():
+        return []
+    rel = _journey_rel(n)
+    text = path.read_bytes().decode("utf-8")
+    if f'"{rel}"' in text:
+        return []
+    if apply:
+        m = re.search(r'("scenarios"\s*:\s*\[)(.*?)(\n?[ \t]*\])', text, re.S)
+        if not m:
+            raise click.ClickException(f"{_EDITOR_PLAN.as_posix()}: no scenarios list")
+        nl = "\r\n" if "\r\n" in text else "\n"
+        indent = re.search(r'\n([ \t]*)"', m.group(2))
+        pad = indent.group(1) if indent else "        "
+        body = m.group(2).rstrip()
+        sep = "," if body.strip() else ""
+        text = text[:m.start()] + m.group(1) + body + sep + nl + pad + f'"{rel}"' + m.group(3) + text[m.end():]
+        path.write_bytes(text.encode("utf-8"))
+    return [f"{_EDITOR_PLAN.as_posix()}  (scenario {rel})"]
+
+
+def _write_journey(n: dict, repo_root: Path, apply: bool) -> List[str]:
+    tokens = {"Name": n["name"], "Project": n["project_name"], "Lower": n["plugin_id_lower"]}
+    dest = repo_root / "Cluiche" / "Tests" / "E2E" / _journey_rel(n)
+    text = _substitute((TEMPLATE_DIR / "journey.py.tmpl").read_text(encoding="utf-8"), tokens)
+    if dest.exists() and dest.read_text(encoding="utf-8") == text:
+        return []
+    if apply:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return [f"Cluiche/Tests/E2E/{_journey_rel(n)}  (journey stub)"]
+
+
 def _editor_wiring(n: dict, repo_root: Path, apply: bool) -> List[str]:
-    return []
+    """Wire the plug-in into CluicheEditor, the solution and the editor journey plan.
+
+    Idempotent. With apply=False nothing is written; returns what would be edited."""
+    done: List[str] = []
+    done += _patch_editor_project(n, repo_root, apply)
+    done += _wire_solution(n, repo_root, apply)
+    done += _write_journey(n, repo_root, apply)
+    done += _patch_plan(n, repo_root, apply)
+    return done
 
 
 # ---------------------------------------------------------------------------
@@ -227,7 +358,7 @@ def plugin(name: str, layout: str, dry_run: bool, force: bool) -> None:
             click.echo(f"  Patch   {edit}")
         if plugin_dir.exists():
             click.echo(f"\n  Note: {rel(plugin_dir)} already exists; a real run needs --force.")
-        click.echo(f"\nNext: Add {n['project_name']} to Cluiche.sln and register in PluginLoaderModule.cpp")
+        click.echo("\nA real run also wires CluicheEditor.vcxproj, Cluiche.sln and the editor journey plan.")
         return
 
     if plugin_dir.exists() and not force:
@@ -257,4 +388,6 @@ def plugin(name: str, layout: str, dry_run: bool, force: bool) -> None:
         click.echo("  Skipped  pipeline.toml  (already wired)")
     for edit in wiring:
         click.echo(f"  Patched  {edit}")
-    click.echo(f"\nNext: Add {n['project_name']} to Cluiche.sln and register in PluginLoaderModule.cpp")
+    click.echo(f"\nWired {n['project_name']}: CluicheEditor.vcxproj (ClCompile, ProjectReference, lib), "
+               "Cluiche.sln (+ sln-sync), journey stub + plan, pipeline.toml.")
+    click.echo(f"Next: build, then run the {n['plugin_id_lower']} journey.")

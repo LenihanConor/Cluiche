@@ -17,9 +17,14 @@ from dia_cli.commands.scaffold.plugin_cmd import _derive_names, plugin
 
 def _build_fake_repo(tmp_path: Path) -> Path:
     """Create minimum fake repo for scaffold plugin."""
-    sln_dir = tmp_path / "Cluiche"
-    sln_dir.mkdir(parents=True)
-    (sln_dir / "Cluiche.sln").write_text("", encoding="utf-8")
+    real = Path(__file__).resolve().parents[3]
+    for rel in ("Cluiche/Cluiche.sln", "Cluiche/CluicheEditor/CluicheEditor.vcxproj",
+                "Cluiche/CluicheEditor/CluicheEditor.vcxproj.filters",
+                "Cluiche/Tests/E2E/plans/cluicheeditor/default.json"):
+        dest = tmp_path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((real / rel).read_bytes())
+    (tmp_path / "docs/specs/applications/dia/systems/diaarchitecture").mkdir(parents=True)  # sln-sync folders doc
     (tmp_path / "pipeline.toml").write_text(
         '[targets.cluicheeditor.deploy]\nui_builds = [\n  { cwd = "Dia/DiaA/UI", cmd = "x" }\n]\n'
         'rules = [\n  { src = "Dia/DiaPipelineEditor/UI/dist/*", dest = "$(OutDir)plugins/pipelineeditor/" },\n]\n',
@@ -223,4 +228,56 @@ class TestDryRunAndForce:
         before = _snapshot(repo)
         result = _run(repo)
         assert result.exit_code != 0
+        assert _snapshot(repo) == before
+
+
+class TestEditorWiring:
+    PROJ = "Cluiche/CluicheEditor/CluicheEditor.vcxproj"
+
+    def _wired(self, repo):
+        proj = (repo / self.PROJ).read_text(encoding="utf-8")
+        sln = (repo / "Cluiche/Cluiche.sln").read_text(encoding="utf-8")
+        plan = (repo / "Cluiche/Tests/E2E/plans/cluicheeditor/default.json").read_text(encoding="utf-8")
+        return proj, sln, plan
+
+    def test_each_edit_lands(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        result = _run(repo)
+        assert result.exit_code == 0, result.output
+        proj, sln, plan = self._wired(repo)
+        assert '<ClCompile Include="..\\..\\Dia\\DiaTestEditor\\DiaTestEditorPlugin.cpp" />' in proj
+        assert '<ProjectReference Include="..\\..\\Dia\\DiaTestEditor\\DiaTestEditor.vcxproj">' in proj
+        assert proj.count("$(LibOutDir)DiaTestEditor.lib;") == 2
+        assert 'Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "DiaTestEditor"' in sln
+        import json
+        scenarios = json.loads(plan)["scenarios"]
+        assert "scenarios/cluicheeditor/testeditor/test_testeditor_load.py" in scenarios
+        assert scenarios[:4] == json.loads(
+            (Path(__file__).resolve().parents[3] / "Cluiche/Tests/E2E/plans/cluicheeditor/default.json")
+            .read_text(encoding="utf-8"))["scenarios"][:4]
+        journey = (repo / "Cluiche/Tests/E2E/scenarios/cluicheeditor/testeditor/test_testeditor_load.py")
+        text = journey.read_text(encoding="utf-8")
+        assert 'get_state_cmd="testeditor.get_state"' in text
+        assert 'ready_testid="testeditor-root"' in text
+        assert 'PLUGIN = "DiaTestEditor"' in text
+        assert "{{" not in text
+        compile(text, "journey", "exec")
+        assert "testeditor-root" in _read(repo, "UI/src/App.tsx").replace("{{Lower}}", "testeditor") or \
+            'data-testid="testeditor-root"' in _read(repo, "UI/src/App.tsx")
+
+    def test_idempotent_with_force(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        assert _run(repo).exit_code == 0
+        after_first = _snapshot(repo)
+        result = _run(repo, "--force")
+        assert result.exit_code == 0, result.output
+        assert _snapshot(repo) == after_first
+
+    def test_dry_run_lists_wiring_and_writes_nothing(self, tmp_path):
+        repo = _build_fake_repo(tmp_path)
+        before = _snapshot(repo)
+        result = _run(repo, "--dry-run")
+        assert result.exit_code == 0, result.output
+        for needle in ("CluicheEditor.vcxproj", "Cluiche.sln", "default.json", "test_testeditor_load.py"):
+            assert needle in result.output
         assert _snapshot(repo) == before
