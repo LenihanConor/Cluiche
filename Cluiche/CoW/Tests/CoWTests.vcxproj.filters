@@ -2293,6 +2293,27 @@
     <ClCompile Include="Hydrology\TestHydrologySaveSize.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyCommands.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyDetectors.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyCellDetails.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyLayers.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyFieldOffer.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyObservation.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyDebugDomain.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

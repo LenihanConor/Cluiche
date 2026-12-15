@@ -91,6 +91,12 @@
     <Filter Include="Hydrology">
       <UniqueIdentifier>{f5c395e7-5205-4a84-85f3-a375925ed94d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hydrology\Debug">
+      <UniqueIdentifier>{26714ebd-b1d5-4fe8-a983-d0c309ebf41f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Hydrology\Testing">
+      <UniqueIdentifier>{2ad50280-4fc5-40d5-bdcc-cd16cebe3346}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Main.cpp" />
@@ -552,6 +558,60 @@
     </ClCompile>
     <ClCompile Include="World\Hydrology\HydrologySaveParticipant.cpp">
       <Filter>Hydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommand.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommandSink.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\FloodEpisodeDetector.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\DryRiverDetector.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\LakeRecordTracker.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\FreezeUpDetector.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydroEventConfig.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\WaterByStore.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\ExplainHydroCell.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydroFindQueries.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\BalanceRun.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\InundationOverlayPlan.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\BasinFullnessOverlayPlan.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\FlowArrowsOverlayPlan.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyLayerSource.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyFieldOffer.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCellDetails.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommands.cpp">
+      <Filter>Hydrology\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1196,6 +1256,63 @@
     </ClInclude>
     <ClInclude Include="World\Hydrology\HydrologySaveParticipant.h">
       <Filter>Hydrology</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommand.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommandSink.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\FloodEpisodeDetector.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\DryRiverDetector.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\LakeRecordTracker.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\FreezeUpDetector.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydroEventConfig.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\WaterByStore.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Testing\HydrologyDebugFakes.h">
+      <Filter>Hydrology\Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\ExplainHydroCell.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydroFindQueries.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\BalanceRun.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\InundationOverlayPlan.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\BasinFullnessOverlayPlan.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\FlowArrowsOverlayPlan.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyLayerSource.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyFieldOffer.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCellDetails.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommands.h">
+      <Filter>Hydrology\Debug</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

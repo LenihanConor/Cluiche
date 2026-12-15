@@ -699,6 +699,13 @@
     <ClCompile Include="..\World\Hydrology\HydrologySaveParticipant.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyModuleSaveRegistration.cpp" />
     <ClCompile Include="Hydrology\TestHydrologySaveSize.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyCommands.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyDetectors.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyCellDetails.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyLayers.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyFieldOffer.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyObservation.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyDebugDomain.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

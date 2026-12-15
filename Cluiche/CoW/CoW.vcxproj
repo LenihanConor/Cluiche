@@ -179,6 +179,24 @@
     <ClCompile Include="World\Hydrology\HydrologyPackParticipant.cpp" />
     <ClCompile Include="World\Hydrology\HydrologySaveFields.cpp" />
     <ClCompile Include="World\Hydrology\HydrologySaveParticipant.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommand.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommandSink.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\FloodEpisodeDetector.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\DryRiverDetector.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\LakeRecordTracker.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\FreezeUpDetector.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydroEventConfig.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\WaterByStore.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\ExplainHydroCell.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydroFindQueries.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\BalanceRun.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\InundationOverlayPlan.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\BasinFullnessOverlayPlan.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\FlowArrowsOverlayPlan.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyLayerSource.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyFieldOffer.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCellDetails.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -397,6 +415,25 @@
     <ClInclude Include="Testbeds\WeatherTestbed\Testing\WeatherTestbedRealWorlds.h" />
     <ClInclude Include="World\Hydrology\HydrologySaveFields.h" />
     <ClInclude Include="World\Hydrology\HydrologySaveParticipant.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommand.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommandSink.h" />
+    <ClInclude Include="World\Hydrology\Debug\FloodEpisodeDetector.h" />
+    <ClInclude Include="World\Hydrology\Debug\DryRiverDetector.h" />
+    <ClInclude Include="World\Hydrology\Debug\LakeRecordTracker.h" />
+    <ClInclude Include="World\Hydrology\Debug\FreezeUpDetector.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydroEventConfig.h" />
+    <ClInclude Include="World\Hydrology\Debug\WaterByStore.h" />
+    <ClInclude Include="World\Hydrology\Testing\HydrologyDebugFakes.h" />
+    <ClInclude Include="World\Hydrology\Debug\ExplainHydroCell.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydroFindQueries.h" />
+    <ClInclude Include="World\Hydrology\Debug\BalanceRun.h" />
+    <ClInclude Include="World\Hydrology\Debug\InundationOverlayPlan.h" />
+    <ClInclude Include="World\Hydrology\Debug\BasinFullnessOverlayPlan.h" />
+    <ClInclude Include="World\Hydrology\Debug\FlowArrowsOverlayPlan.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyLayerSource.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyFieldOffer.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCellDetails.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyCommands.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">
