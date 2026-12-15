@@ -140,6 +140,7 @@ EVR-* IDs were carried over from the former EditorVerification spec so existing 
 4. ~~**Patch maintenance.**~~ Gone: no Playwright, no patch (EVR-004).
 5. **Selector coverage.** There are 422 `data-testid` today (corrected from 26), unevenly spread. Feature 3 ODQ 1 proposes a lint for new plug-ins, with old ones retrofitted when touched.
 6. ~~**Screenshot baselines.**~~ Gone: screenshots are evidence only (EVR-002).
+7. **Python test runner in `dia`.** There is no `dia` command for plain Python tests: the DiaChat confirmation tests (`Cluiche/CluicheEditor/tests/test_dia_chat_confirm.py`, from Command Effect Tags) run only by hand with `python -I -m pytest Cluiche/CluicheEditor/tests`. Decide whether the journey runner's pytest harness (`dia test e2e`) should also run such plain pytest folders, or whether a separate `dia test python` is needed. Raised 2026-12-14 by the user; to be judged when Feature 4 is specced in detail.
 
 ## Status
 

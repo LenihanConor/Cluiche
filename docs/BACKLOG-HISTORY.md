@@ -278,6 +278,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | CoW | **WeatherTestbed first baseline record** (with DraoiHexWorldWeather) | 2026-12-14 | Moved by `dia docs backlog move` |
 | Dia | **DiaCellFieldBake** | 2026-12-14 | F1 Fields/Classes and F3 Parallel/Tiled/Incremental Done (CellFieldBake* 241/241, goldens green); F2 moved to DraoiHexWorldRelief |
 | Dia | **DiaCellFieldBake: failed fresh Bake resets live post-pass arrays** | 2026-12-14 | Moved by `dia docs backlog move` |
+| Dia | **Command tags** (raised 2026-12-04) | 2026-12-14 | Done 2026-12-14: effect tags on all 3 registries, CommandMeta, risk checks, DiaChat gate, EditorAPI->EditorActions |
 
 ---
 

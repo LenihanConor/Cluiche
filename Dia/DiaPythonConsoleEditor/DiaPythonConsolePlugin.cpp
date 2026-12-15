@@ -120,6 +120,7 @@ void DiaPythonConsolePlugin::OnPluginLoad()
             executeAction.meta.description    = "Execute a Python code string in the editor's embedded interpreter. Required param: code (string). Returns { stdout, stderr, returnValue }. Runs on main thread.";
             executeAction.meta.category       = "python_console";
             executeAction.meta.owner          = "DiaPythonConsolePlugin";
+            executeAction.meta.effect         = Dia::API::CommandEffect::kDestructive;  // arbitrary code can do anything
             executeAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             executeAction.handler        = HandleExecute;
             api->RegisterAction(executeAction);
@@ -129,6 +130,7 @@ void DiaPythonConsolePlugin::OnPluginLoad()
             runFileAction.meta.description    = "Execute a Python script file. Required param: path (string, absolute). Returns { stdout, stderr, exitCode }. Runs on main thread.";
             runFileAction.meta.category       = "python_console";
             runFileAction.meta.owner          = "DiaPythonConsolePlugin";
+            runFileAction.meta.effect         = Dia::API::CommandEffect::kDestructive;  // arbitrary code can do anything
             runFileAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             runFileAction.handler        = HandleRunFile;
             api->RegisterAction(runFileAction);

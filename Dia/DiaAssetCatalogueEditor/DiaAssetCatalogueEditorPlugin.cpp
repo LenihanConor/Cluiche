@@ -2053,7 +2053,7 @@ namespace Dia
 					    "Loads an asset catalogue manifest from the given file path. Replaces the current "
 					    "manifest in memory; any unsaved changes are discarded. The path must be an absolute "
 					    "path to a valid .diacatalogue file.",
-					    DT::kMainThread, Dia::API::CommandEffect::kControl, &p, 1);
+					    DT::kMainThread, Dia::API::CommandEffect::kDestructive, &p, 1);
 				}
 
 				reg("asset_catalogue.browse_open",
