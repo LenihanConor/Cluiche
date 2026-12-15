@@ -185,6 +185,21 @@ public:
 
     // Polls the spin-up slot (base), releases finished launcher tokens, then re-evaluates the water-input fault. SimPU only.
     void Update();
+
+    // The base replaces or deletes its sims inside Capture (promotion) and Commit (a world dropped mid-step), and the module
+    // keeps a raw pointer to the committed sim for the hydro.* cell fields. The seam runs at the end of Capture, Commit and
+    // OnWorldFailed (SimPU) so the owner can re-point that reader before anything reads again.
+    void SetSimReplacedSeam(std::function<void()> fn) { mSimReplaced = std::move(fn); }
+    void Capture(Dia::DeferredStep::StepKey key) override
+    {
+        HydrologyStageBase::Capture(key);
+        NotifySimReplaced();
+    }
+    void Commit() override
+    {
+        HydrologyStageBase::Commit();
+        NotifySimReplaced();
+    }
     // Test seam: capped spin-up launches not yet released.
     uint32_t LiveLauncherTokens() const;
     void SetLauncherSource(ILauncherSource* source) { mLauncherSource = source; }
@@ -324,6 +339,8 @@ private:
     uint32_t mSpinUpWeeks = 0;
     float mStartColdness = 0.0f;
     uint32_t mReportedIncomplete = 0;   // revision whose incomplete spin-up was already reported
+    std::function<void()> mSimReplaced;
+    void NotifySimReplaced() { if (mSimReplaced) { mSimReplaced(); } }
 };
 
 } // namespace Hydrology

@@ -546,6 +546,9 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
         mStage.SetLauncherSource(mLauncherAdapter.get());
         mStage.SetLaunchMode(Hydrology::HydrologyStage::LaunchMode::kCappedLauncher);
     }
+    // The stage replaces or drops sims inside Capture and Commit: re-point the cell-field reader the moment it does, so a read
+    // before the next DoUpdate never reaches a deleted sim.
+    mStage.SetSimReplacedSeam([this]() { RefreshFieldSource(); });
     mStage.Start();   // takes the generation hold
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded()) { mRegistry = &mWorldGen->GetBiomeRegistry(); }
     if (mRegistry != nullptr) { mStage.SetRegistry(mRegistry); }
@@ -728,6 +731,7 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     for (auto& handle : mSubscriptions) { handle = Dia::MessageBus::BusSubscriptionHandle(); }
     mStage.SetPublishSeam(nullptr);
     mStage.Stop();   // joins any own or capped spin-up job; releases the hold if still held
+    mStage.SetSimReplacedSeam(nullptr);
     mStage.SetLauncherSource(nullptr);
     mLauncherAdapter.reset();
     mStage.SetWorldSource(nullptr);

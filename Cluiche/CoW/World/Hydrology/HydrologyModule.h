@@ -89,6 +89,9 @@ public:
     // test-hosts without `dev_reload`).
     size_t DataWatchCount() const { return mWatcher.GetWatchCount(); }
 
+    // TEST HOOK: the sim the hydro.* readers currently point at (null = reads give 0).
+    const Draoi::HexWorld::Hydrology::HydrologySimulation* FieldSourceSimulationForTest() const { return mFieldSource.Simulation(); }
+
     // Test seam: injects collaborators so the module runs without a ProcessingUnit (no ModuleRef resolution).
     struct TestHosts
     {

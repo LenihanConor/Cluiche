@@ -673,6 +673,7 @@
     <ClCompile Include="Hydrology\TestHydrologyDataIO.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyPackParticipant.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyDeterminism.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyEdge.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyMessages.cpp" />
     <ClCompile Include="..\World\Hydrology\HydrologyTerrainBuilder.cpp" />
     <ClCompile Include="..\World\Hydrology\SinkTable.cpp" />

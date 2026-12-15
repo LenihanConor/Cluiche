@@ -469,6 +469,7 @@ void HydrologyStage::OnWorldFailed()
     hooks.Invalidate();
     hooks.ingestedRevision = 0;
     FailWorld("world_generation_failed", static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kGenerationFailed));
+    NotifySimReplaced();   // an idle stage dropped its sims at once; an in-flight step drops them at Commit (notified there)
 }
 
 // The spin-up as a deferred step: Capture/Apply/pending are no-ops (the world was copied into the HydrologySpinUpInput on SimPU
