@@ -9,6 +9,8 @@
 #include <DiaApplicationFlow/Application.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaMessageBus/Bus.h>
+#include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldHydrology/HydrologyFieldContribution.h>
 #include <DiaMessageBus/BusSubscriptionHandle.h>
 #include <Modules/MessageBusHostModule.h>
 #include <Modules/DeferredStepModule.h>
@@ -40,6 +42,11 @@ public:
     Draoi::HexWorld::Hydrology::HydrologySnapshot GetSnapshot() const { return mStage.GetSnapshot(); }
     Hydrology::HydrologyStage& GetStage() { return mStage; }
     const Hydrology::HydrologyStage& GetStage() const { return mStage; }
+
+    // The WorldCellFields slot 'hydro' (committed hydro.* fields by cell index; empty before the first world is ready and after
+    // DoStop; cleared and re-registered on every WorldGenerationComplete). A read between Capture and Commit returns the
+    // previous committed value. SimPU only. Reads assert in Debug while world generation is rebuilding the world.
+    Draoi::HexWorld::WorldCellFields& GetCellFields() { return mCellFields; }
 
     // Sink providers (forwarded to the stage; the module remembers the ids so DoStop can drop them: nothing survives a visit).
     bool RegisterSinkProvider(Dia::Core::StringCRC id, Hydrology::IWaterSinkProvider* provider);
@@ -91,6 +98,8 @@ private:
     void TryLoadParameters();     // once per start, as soon as a registry and a sidecar source exist
     void WireWeather(WeatherModule* weather);
     void UnwireWeather();
+    void RebuildCellFields();     // clear + re-register hydro.* (a world was announced)
+    void RefreshFieldSource();    // points the field source at the stage's committed sim (null before one is ready)
     WeatherModule* ResolveWeather();
 
     Hydrology::HydrologyStage mStage;
@@ -114,6 +123,12 @@ private:
     std::vector<Dia::Core::StringCRC> mSinkIds;
     bool mWeatherCoupled = false;
     bool mProviderSet = false;
+
+    // hydro.* cell fields: the readers point into mFieldSource, which points at the stage's committed sim (re-pointed by
+    // RefreshFieldSource; the stage deletes a replaced sim, so it is nulled before a world change and on stop).
+    Draoi::HexWorld::Hydrology::HydrologyFieldSource mFieldSource;
+    Draoi::HexWorld::WorldCellFields mCellFields;
+    bool mCellReadsForbidden = false;   // mirrors WorldGenerationModule::AreCellFieldReadsForbidden, refreshed each update
 
     WorldStepModule* mWorldStep = nullptr;   // borrowed; set while registered
     bool mRegistered = false;

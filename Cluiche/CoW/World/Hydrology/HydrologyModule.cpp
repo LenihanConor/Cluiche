@@ -207,6 +207,19 @@ void HydrologyModule::UnwireWeather()
     mViewAdapter.reset();
 }
 
+void HydrologyModule::RefreshFieldSource()
+{
+    mFieldSource.SetSimulation(mStage.CommittedSim());
+}
+
+// Clear first (the readers point into mFieldSource), then register again: no duplicates, no stale readers.
+void HydrologyModule::RebuildCellFields()
+{
+    mCellFields.Clear();
+    Draoi::HexWorld::Hydrology::RegisterHydrologyFields(mCellFields, mFieldSource);
+    mCellFields.SetReadsForbiddenFlag(&mCellReadsForbidden);
+}
+
 Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
 {
     using Dia::ApplicationFlow::StartResult;
@@ -305,6 +318,7 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
     if (mWorldGen != nullptr && mWorldGen->GetWorldRevision() > 0)
     {
         // A world already exists (imported before we started): ingest it now.
+        RebuildCellFields();
         mStage.OnWorldComplete(mWorldGen->GetWorldRevision());
     }
     DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: HydrologyModule: stage '%s' registered", World::StageId(World::kHydro).c_str());
@@ -324,10 +338,14 @@ void HydrologyModule::TryLoadParameters()
 void HydrologyModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
 {
     mStage.Update();   // spin-up slot poll and the no-water-input fault check
+    mCellReadsForbidden = mWorldGen != nullptr && mWorldGen->AreCellFieldReadsForbidden();
+    RefreshFieldSource();   // a spun-up world becomes readable here
 }
 
 void HydrologyModule::OnWorldComplete(const WorldGenerationComplete& msg)
 {
+    mFieldSource.SetSimulation(nullptr);   // the target revision changes: the old sim is no longer readable
+    RebuildCellFields();
     if (mWorldGen != nullptr && mWorldGen->AreBiomesLoaded())
     {
         mRegistry = &mWorldGen->GetBiomeRegistry();
@@ -339,6 +357,7 @@ void HydrologyModule::OnWorldComplete(const WorldGenerationComplete& msg)
 
 void HydrologyModule::OnWorldFailed()
 {
+    mFieldSource.SetSimulation(nullptr);   // the stage drops its sims
     mStage.OnWorldFailed();
 }
 
@@ -351,6 +370,9 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
         mWorldStep->UnregisterStage(StageId());
     mRegistered = false;
     mWorldStep = nullptr;
+    mFieldSource.SetSimulation(nullptr);
+    mCellFields.Clear();
+    mCellReadsForbidden = false;
     UnwireWeather();
     for (Dia::Core::StringCRC& id : mSinkIds) { mStage.UnregisterSinkProvider(id); }
     mSinkIds.clear();
