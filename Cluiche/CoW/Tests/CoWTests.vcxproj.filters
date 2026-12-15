@@ -2335,6 +2335,12 @@
     <ClCompile Include="..\World\Hydrology\Debug\FreezeUpDetector.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydroEventConfig.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\WaterByStore.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

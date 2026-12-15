@@ -2,11 +2,16 @@
 #include <World/Hydrology/Debug/DryRiverDetector.h>
 #include <World/Hydrology/Debug/FreezeUpDetector.h>
 #include <World/Hydrology/Debug/FloodEpisodeDetector.h>
+#include <World/Hydrology/Debug/HydroEventConfig.h>
 #include <World/Hydrology/Debug/LakeRecordTracker.h>
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <vector>
+#include <cmath>
+#include <limits>
+#include <sstream>
+#include <string>
 
 namespace
 {
@@ -657,6 +662,320 @@ TEST_F(HydrologyFreezeUp, ResetRearmsAndRestartsWeeks)
     Step(5);
     ASSERT_EQ(mEvents.Size(), 1u);
     EXPECT_EQ(mEvents[0].week, 1u);
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------- HydroEventConfig (task 13)
+
+namespace
+{
+using CoW::Hydrology::ApplyEventCaps;
+using CoW::Hydrology::EventCapResult;
+using CoW::Hydrology::HydroConfigError;
+using CoW::Hydrology::HydroEventConfig;
+using CoW::Hydrology::HydroOverlayConfig;
+using CoW::Hydrology::ValidateHydroEventConfig;
+using CoW::Hydrology::ValidateHydroOverlayConfig;
+
+Json::Value ParseJson(const char* json)
+{
+    Json::Value v;
+    if (json != nullptr)
+    {
+        Json::CharReaderBuilder b;
+        std::string errs;
+        std::istringstream in(json);
+        EXPECT_TRUE(Json::parseFromStream(b, in, &v, &errs)) << errs;
+    }
+    return v;
+}
+
+bool ValidEvents(const char* json, HydroEventConfig& out, HydroConfigError& err)
+{
+    return ValidateHydroEventConfig(ParseJson(json), out, err);
+}
+
+bool ValidOverlay(const char* json, HydroOverlayConfig& out, HydroConfigError& err)
+{
+    return ValidateHydroOverlayConfig(ParseJson(json), out, err);
+}
+
+void ExpectEventDefaults(const HydroEventConfig& c)
+{
+    EXPECT_EQ(c.floodMinCells, 3u);
+    EXPECT_EQ(c.dryMinCells, 3u);
+    EXPECT_FLOAT_EQ(c.recordMargin, 0.05f);
+    EXPECT_EQ(c.recordWarmupWeeks, 4u);
+    EXPECT_FLOAT_EQ(c.freezeUpFraction, 0.5f);
+}
+
+void ExpectOverlayDefaults(const HydroOverlayConfig& c)
+{
+    EXPECT_EQ(c.inundation.maxPrimitives, 4000u);
+    EXPECT_EQ(c.basinFullness.maxPrimitives, 4000u);
+    EXPECT_EQ(c.flowArrows.maxPrimitives, 4000u);
+    EXPECT_FLOAT_EQ(c.flowArrows.scale, 1.0f);
+    EXPECT_FLOAT_EQ(c.flowArrows.threshold, 0.05f);
+    EXPECT_STREQ(c.basinFullness.ramp.AsCStr(), "basin_fullness");
+    EXPECT_STREQ(c.flowArrows.ramp.AsCStr(), "river_flow");
+}
+
+// Each case: block JSON, expected key substring.
+struct BadCase { const char* json; const char* key; };
+
+TEST(HydroEventConfig, NullAndEmptyBlockAreDefaults)
+{
+    HydroEventConfig c; HydroConfigError err;
+    EXPECT_TRUE(ValidEvents(nullptr, c, err));
+    ExpectEventDefaults(c);
+    EXPECT_TRUE(ValidEvents("{}", c, err));
+    ExpectEventDefaults(c);
+    EXPECT_FALSE(err.IsSet());
+}
+
+TEST(HydroEventConfig, ValidValuesAreRead)
+{
+    HydroEventConfig c; HydroConfigError err;
+    ASSERT_TRUE(ValidEvents(R"({"flood_min_cells":5,"dry_min_cells":7,"record_margin":0.25,"record_warmup_weeks":0,"freeze_up_fraction":1.0})", c, err));
+    EXPECT_EQ(c.floodMinCells, 5u);
+    EXPECT_EQ(c.dryMinCells, 7u);
+    EXPECT_FLOAT_EQ(c.recordMargin, 0.25f);
+    EXPECT_EQ(c.recordWarmupWeeks, 0u);
+    EXPECT_FLOAT_EQ(c.freezeUpFraction, 1.0f);
+}
+
+TEST(HydroEventConfig, EveryBadEventKeyIsRejectedWithKeyNamedAndDefaultsUsed)
+{
+    const BadCase cases[] = {
+        {R"({"flood_min_cells":0})", "flood_min_cells"},
+        {R"({"flood_min_cells":-1})", "flood_min_cells"},
+        {R"({"flood_min_cells":2.5})", "flood_min_cells"},
+        {R"({"flood_min_cells":1000001})", "flood_min_cells"},
+        {R"({"flood_min_cells":"3"})", "flood_min_cells"},
+        {R"({"dry_min_cells":0})", "dry_min_cells"},
+        {R"({"dry_min_cells":-4})", "dry_min_cells"},
+        {R"({"dry_min_cells":1.5})", "dry_min_cells"},
+        {R"({"dry_min_cells":1000001})", "dry_min_cells"},
+        {R"({"dry_min_cells":true})", "dry_min_cells"},
+        {R"({"record_margin":-0.1})", "record_margin"},
+        {R"({"record_margin":"x"})", "record_margin"},
+        {R"({"record_margin":null})", "record_margin"},
+        {R"({"record_warmup_weeks":-1})", "record_warmup_weeks"},
+        {R"({"record_warmup_weeks":521})", "record_warmup_weeks"},
+        {R"({"record_warmup_weeks":1.5})", "record_warmup_weeks"},
+        {R"({"freeze_up_fraction":0})", "freeze_up_fraction"},
+        {R"({"freeze_up_fraction":-0.5})", "freeze_up_fraction"},
+        {R"({"freeze_up_fraction":1.01})", "freeze_up_fraction"},
+        {R"({"freeze_up_fraction":"half"})", "freeze_up_fraction"},
+    };
+    for (const BadCase& bc : cases)
+    {
+        HydroEventConfig c; c.dryMinCells = 99;   // must be reset to defaults on rejection
+        HydroConfigError err;
+        EXPECT_FALSE(ValidEvents(bc.json, c, err)) << bc.json;
+        EXPECT_STREQ(err.key.AsCStr(), bc.key) << bc.json;
+        EXPECT_FALSE(err.message.IsEmpty()) << bc.json;
+        ExpectEventDefaults(c);
+    }
+}
+
+TEST(HydroEventConfig, NaNAndInfinityAreRejected)
+{
+    // JSON text cannot carry NaN, so build the values directly.
+    const double bad[] = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()};
+    for (double d : bad)
+    {
+        for (const char* key : {"record_margin", "freeze_up_fraction"})
+        {
+            Json::Value block(Json::objectValue);
+            block[key] = d;
+            HydroEventConfig c; HydroConfigError err;
+            EXPECT_FALSE(ValidateHydroEventConfig(block, c, err)) << key;
+            EXPECT_STREQ(err.key.AsCStr(), key);
+            ExpectEventDefaults(c);
+        }
+    }
+}
+
+TEST(HydroEventConfig, NonObjectBlockIsRejectedNamingTheBlock)
+{
+    HydroEventConfig c; HydroConfigError err;
+    EXPECT_FALSE(ValidEvents("[1]", c, err));
+    EXPECT_STREQ(err.key.AsCStr(), "hydro_events");
+    ExpectEventDefaults(c);
+}
+
+TEST(HydroEventConfig, BuildsDetectorConfigs)
+{
+    HydroEventConfig c; HydroConfigError err;
+    ASSERT_TRUE(ValidEvents(R"({"flood_min_cells":5,"dry_min_cells":7,"record_margin":0.25,"record_warmup_weeks":9,"freeze_up_fraction":0.75})", c, err));
+    EXPECT_EQ(c.FloodConfig().minSize, 5u);
+    const DryRiverConfig d = c.DryConfig(0.1f, 0.3f);
+    EXPECT_EQ(d.dryMinCells, 7u);
+    EXPECT_FLOAT_EQ(d.lowFlowFraction, 0.1f);
+    EXPECT_FLOAT_EQ(d.floodMinFlow, 0.3f);
+    EXPECT_FLOAT_EQ(c.LakeConfig().recordMargin, 0.25f);
+    EXPECT_EQ(c.LakeConfig().recordWarmupWeeks, 9u);
+    const FreezeUpConfig f = c.FreezeConfig(0.6f, 0.3f);
+    EXPECT_FLOAT_EQ(f.freezeUpFraction, 0.75f);
+    EXPECT_FLOAT_EQ(f.iceCrossingMin, 0.6f);
+    EXPECT_FLOAT_EQ(f.floodMinFlow, 0.3f);
+}
+
+TEST(HydroEventConfig, OverlayNullAndEmptyAreDefaults)
+{
+    HydroOverlayConfig c; HydroConfigError err;
+    EXPECT_TRUE(ValidOverlay(nullptr, c, err));
+    ExpectOverlayDefaults(c);
+    EXPECT_TRUE(ValidOverlay(R"({"inundation":{},"flow_arrows":{}})", c, err));
+    ExpectOverlayDefaults(c);
+}
+
+TEST(HydroEventConfig, OverlayValidValuesAreRead)
+{
+    HydroOverlayConfig c; HydroConfigError err;
+    ASSERT_TRUE(ValidOverlay(R"({"inundation":{"max_primitives":10},
+        "basin_fullness":{"max_primitives":20000,"ramp":"blues"},
+        "flow_arrows":{"max_primitives":5,"ramp":"flow","scale":2.5,"threshold":0}})", c, err));
+    EXPECT_EQ(c.inundation.maxPrimitives, 10u);
+    EXPECT_EQ(c.basinFullness.maxPrimitives, 20000u);
+    EXPECT_STREQ(c.basinFullness.ramp.AsCStr(), "blues");
+    EXPECT_EQ(c.flowArrows.maxPrimitives, 5u);
+    EXPECT_STREQ(c.flowArrows.ramp.AsCStr(), "flow");
+    EXPECT_FLOAT_EQ(c.flowArrows.scale, 2.5f);
+    EXPECT_FLOAT_EQ(c.flowArrows.threshold, 0.0f);
+}
+
+TEST(HydroEventConfig, EveryBadOverlayKeyIsRejectedWithKeyNamedAndDefaultsUsed)
+{
+    const BadCase cases[] = {
+        {R"({"inundation":{"max_primitives":0}})", "inundation.max_primitives"},
+        {R"({"inundation":{"max_primitives":-3}})", "inundation.max_primitives"},
+        {R"({"inundation":{"max_primitives":20001}})", "inundation.max_primitives"},
+        {R"({"inundation":{"max_primitives":1.5}})", "inundation.max_primitives"},
+        {R"({"inundation":{"max_primitives":"many"}})", "inundation.max_primitives"},
+        {R"({"basin_fullness":{"max_primitives":0}})", "basin_fullness.max_primitives"},
+        {R"({"basin_fullness":{"max_primitives":20001}})", "basin_fullness.max_primitives"},
+        {R"({"basin_fullness":{"ramp":""}})", "basin_fullness.ramp"},
+        {R"({"basin_fullness":{"ramp":5}})", "basin_fullness.ramp"},
+        {R"({"basin_fullness":{"ramp":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}})", "basin_fullness.ramp"},
+        {R"({"flow_arrows":{"max_primitives":0}})", "flow_arrows.max_primitives"},
+        {R"({"flow_arrows":{"max_primitives":99999}})", "flow_arrows.max_primitives"},
+        {R"({"flow_arrows":{"ramp":""}})", "flow_arrows.ramp"},
+        {R"({"flow_arrows":{"ramp":false}})", "flow_arrows.ramp"},
+        {R"({"flow_arrows":{"scale":0}})", "flow_arrows.scale"},
+        {R"({"flow_arrows":{"scale":-1}})", "flow_arrows.scale"},
+        {R"({"flow_arrows":{"scale":"big"}})", "flow_arrows.scale"},
+        {R"({"flow_arrows":{"threshold":-0.01}})", "flow_arrows.threshold"},
+        {R"({"flow_arrows":{"threshold":"low"}})", "flow_arrows.threshold"},
+        {R"({"flow_arrows":3})", "flow_arrows"},
+        {R"({"inundation":[]})", "inundation"},
+    };
+    for (const BadCase& bc : cases)
+    {
+        HydroOverlayConfig c; c.flowArrows.scale = 9.0f;   // must be reset to defaults on rejection
+        HydroConfigError err;
+        EXPECT_FALSE(ValidOverlay(bc.json, c, err)) << bc.json;
+        EXPECT_STREQ(err.key.AsCStr(), bc.key) << bc.json;
+        EXPECT_FALSE(err.message.IsEmpty()) << bc.json;
+        ExpectOverlayDefaults(c);
+    }
+}
+
+TEST(HydroEventConfig, OverlayNaNAndInfinityAreRejected)
+{
+    const double bad[] = {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity()};
+    for (double d : bad)
+    {
+        for (const char* key : {"scale", "threshold"})
+        {
+            Json::Value block(Json::objectValue);
+            block["flow_arrows"][key] = d;
+            HydroOverlayConfig c; HydroConfigError err;
+            EXPECT_FALSE(ValidateHydroOverlayConfig(block, c, err)) << key;
+            EXPECT_EQ(std::string(err.key.AsCStr()), std::string("flow_arrows.") + key);
+            ExpectOverlayDefaults(c);
+        }
+    }
+}
+
+TEST(HydroEventConfig, OverlayNonObjectBlockIsRejected)
+{
+    HydroOverlayConfig c; HydroConfigError err;
+    EXPECT_FALSE(ValidOverlay("5", c, err));
+    EXPECT_STREQ(err.key.AsCStr(), "hydro_overlay");
+    ExpectOverlayDefaults(c);
+}
+
+TEST(HydroEventConfig, CapKeepsFourLargestFirstAndCountsFive)
+{
+    const float sizes[] = {3, 9, 5, 7, 4};
+    const EventCapResult r = ApplyEventCaps(sizes, 5);
+    ASSERT_EQ(r.keptCount, 4u);
+    EXPECT_EQ(r.kept[0], 1u);
+    EXPECT_EQ(r.kept[1], 3u);
+    EXPECT_EQ(r.kept[2], 2u);
+    EXPECT_EQ(r.kept[3], 4u);
+    EXPECT_EQ(r.dropped, 1u);
+}
+
+TEST(HydroEventConfig, CapOfExactlyFourDropsNothing)
+{
+    const float sizes[] = {1, 2, 3, 4};
+    const EventCapResult r = ApplyEventCaps(sizes, 4);
+    EXPECT_EQ(r.keptCount, 4u);
+    EXPECT_EQ(r.dropped, 0u);
+    EXPECT_EQ(r.kept[0], 3u);
+    EXPECT_EQ(r.kept[3], 0u);
+}
+
+TEST(HydroEventConfig, CapOfZeroOrNullIsEmpty)
+{
+    const EventCapResult r = ApplyEventCaps(nullptr, 0);
+    EXPECT_EQ(r.keptCount, 0u);
+    EXPECT_EQ(r.dropped, 0u);
+}
+
+TEST(HydroEventConfig, CapUnderFourKeepsAllRanked)
+{
+    const float sizes[] = {2, 8};
+    const EventCapResult r = ApplyEventCaps(sizes, 2);
+    EXPECT_EQ(r.keptCount, 2u);
+    EXPECT_EQ(r.kept[0], 1u);
+    EXPECT_EQ(r.kept[1], 0u);
+    EXPECT_EQ(r.dropped, 0u);
+}
+
+TEST(HydroEventConfig, CapTiesGoToLowestIndexAndOrderIsDeterministic)
+{
+    const float sizes[] = {5, 5, 5, 5, 5, 5};
+    const EventCapResult r = ApplyEventCaps(sizes, 6);
+    ASSERT_EQ(r.keptCount, 4u);
+    for (uint32_t i = 0; i < 4; ++i) { EXPECT_EQ(r.kept[i], i); }
+    EXPECT_EQ(r.dropped, 2u);
+}
+
+TEST(HydroEventConfig, CapManyEventsCountsEveryExcess)
+{
+    std::vector<float> sizes;
+    for (int i = 0; i < 100; ++i) { sizes.push_back(static_cast<float>(i)); }
+    const EventCapResult r = ApplyEventCaps(sizes.data(), 100);
+    EXPECT_EQ(r.keptCount, 4u);
+    EXPECT_EQ(r.dropped, 96u);
+    EXPECT_EQ(r.kept[0], 99u);
+    EXPECT_EQ(r.kept[3], 96u);
+}
+
+TEST(HydroEventConfig, CapRanksNaNLast)
+{
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float sizes[] = {nan, 1, 2, 3, 4};
+    const EventCapResult r = ApplyEventCaps(sizes, 5);
+    ASSERT_EQ(r.keptCount, 4u);
+    EXPECT_EQ(r.kept[0], 4u);
+    EXPECT_EQ(r.kept[3], 1u);
+    EXPECT_EQ(r.dropped, 1u);
 }
 
 }  // namespace

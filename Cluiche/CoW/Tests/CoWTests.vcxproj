@@ -712,6 +712,8 @@
     <ClCompile Include="..\World\Hydrology\Debug\DryRiverDetector.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\LakeRecordTracker.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\FreezeUpDetector.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydroEventConfig.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\WaterByStore.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
