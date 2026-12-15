@@ -99,6 +99,10 @@ class EditorUi:
             f.write(base64.b64decode(data))
 
 
+    def plugins_in_use(self):
+        return list(self._plugins)
+
+
 class PluginHandle:
     def __init__(self, ui, plugin_id):
         self._ui = ui
@@ -139,6 +143,10 @@ class PluginHandle:
         if dom is None:
             return "<plug-in iframe target not found>"
         return dom if len(dom) <= DOM_DUMP_LIMIT else dom[:DOM_DUMP_LIMIT] + f"... [truncated, {len(dom)} chars]"
+
+    def dom_dump(self):
+        """Truncated plug-in DOM text (never raises); used for evidence artifacts."""
+        return self._dump()
 
     def _timeout(self, what, timeout):
         return EditorUiTimeout(f"timed out after {timeout}s waiting for {what} in plug-in '{self.plugin_id}'\n"

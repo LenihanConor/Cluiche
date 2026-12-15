@@ -1,4 +1,5 @@
 """DiaClient — sync WebSocket client for DiaAutomation commands."""
+import collections
 import json
 import queue
 import threading
@@ -38,6 +39,7 @@ class DiaClient:
         self._topic_queues: dict = {}
         self._reader_thread = None
         self._reader_stop = threading.Event()
+        self.recent_commands = collections.deque(maxlen=20)  # bounded: last send_command outcomes (evidence)
         self._cmd_lock = threading.RLock()  # serialises send_command (responses are matched by command name)
 
     def connect(self, timeout=60.0, abort_if=None):
@@ -188,7 +190,13 @@ class DiaClient:
     def send_command(self, command: str, params: dict = None, timeout: float = 30.0) -> dict:
         """Send a command and return its response payload. Raises AutomationError on failure."""
         with self._cmd_lock:
-            return self._send_command_locked(command, params, timeout)
+            try:
+                result = self._send_command_locked(command, params, timeout)
+            except Exception as e:
+                self.recent_commands.append({"command": command, "params": params, "error": f"{type(e).__name__}: {e}"})
+                raise
+            self.recent_commands.append({"command": command, "params": params, "result": result})
+            return result
 
     def _send_command_locked(self, command, params, timeout):
         if self._ws is None:

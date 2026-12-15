@@ -209,6 +209,53 @@ class EvidenceCollector:
             self._revision = collect_revision(self._repo_root())
         return self._revision
 
+    # -- artifacts (evidence only; nothing ever compares or gates on them) --
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_makereport(self, item, call):
+        yield
+        if call.when != "call" or item.get_closest_marker("journey") is None:
+            return
+        try:
+            self._capture_artifacts(item, failed=call.excinfo is not None)
+        except Exception as e:  # noqa: BLE001 - capture must never change the attempt status
+            item._evidence_artifacts["capture_error"] = f"{type(e).__name__}: {e}"
+
+    def _capture_artifacts(self, item, failed):
+        fa = getattr(item, "funcargs", {}) or {}
+        ui, ed = fa.get("editor_ui"), fa.get("editor_app")
+        proc = getattr(ed, "proc", None)
+        if ui is None or (proc is not None and proc.poll() is not None):
+            return  # no live editor: artifacts stay null
+        arts = item._evidence_artifacts
+        jid = journey_id(item.nodeid)
+        rel = Path("artifacts") / jid
+        out = self.evidence_dir() / rel
+        out.mkdir(parents=True, exist_ok=True)
+        stem = f"attempt{getattr(item, '_evidence_attempt', 1)}"
+        try:
+            ui.screenshot(str(out / f"{stem}.png"))
+            arts["screenshot"] = (rel / f"{stem}.png").as_posix()
+        except Exception as e:  # noqa: BLE001
+            arts["screenshot_error"] = f"{type(e).__name__}: {e}"
+        if not failed:
+            return
+        marker = item.get_closest_marker("journey")
+        try:
+            ids = list(ui.plugins_in_use()) or ([marker.kwargs["plugin"]] if marker.kwargs.get("plugin") else [])
+            dumps = {pid: ui.plugin(pid).dom_dump() for pid in ids}
+            (out / f"{stem}.dom.json").write_text(json.dumps(dumps, indent=2), encoding="utf-8")
+            arts["dom_dump"] = (rel / f"{stem}.dom.json").as_posix()
+        except Exception as e:  # noqa: BLE001
+            arts["dom_dump_error"] = f"{type(e).__name__}: {e}"
+        client = fa.get("editor_client")
+        if client is not None:
+            try:
+                (out / f"{stem}.native.json").write_text(
+                    json.dumps(list(client.recent_commands), indent=2, default=repr), encoding="utf-8")
+                arts["native_responses"] = (rel / f"{stem}.native.json").as_posix()
+            except Exception as e:  # noqa: BLE001
+                arts["native_responses_error"] = f"{type(e).__name__}: {e}"
+
     # -- protocol ------------------------------------------------------
     @pytest.hookimpl(tryfirst=True)
     def pytest_runtest_protocol(self, item, nextitem):
@@ -220,6 +267,7 @@ class EvidenceCollector:
         attempts = []
         while True:
             item._evidence_artifacts = {}
+            item._evidence_attempt = len(attempts) + 1
             item._evidence_editor = None
             editor_checks.reset_step()
             reports = runtestprotocol(item, nextitem=nextitem, log=False)

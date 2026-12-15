@@ -166,3 +166,103 @@ def test_resolve_status():
     assert r(["failed"]) == "failed"
     assert r(["inconclusive", "passed"]) == "flaky"
     assert r(["inconclusive", "inconclusive"]) == "inconclusive"
+
+
+# ---------------------------------------------------------------------------
+# Task 5: screenshot / DOM / native-response artifacts (evidence only, AC8)
+# ---------------------------------------------------------------------------
+
+ART_CONFTEST_EXTRA = '''
+import collections, pytest
+
+class StubPlugin:
+    def dom_dump(self): return "<html>stub</html>"
+
+class StubUi:
+    boom = {boom}
+    def __init__(self): self._p = {{}}
+    def plugin(self, pid): return self._p.setdefault(pid, StubPlugin())
+    def plugins_in_use(self): return list(self._p)
+    def screenshot(self, path):
+        if StubUi.boom: raise RuntimeError("capture exploded")
+        open(path, "wb").write(b"PNG")
+
+class StubClient:
+    def __init__(self): self.recent_commands = collections.deque([{{"command": "dia.x", "result": {{"ok": 1}}}}], maxlen=20)
+
+@pytest.fixture(scope="module")
+def editor_ui(editor_app):
+    return StubUi()
+
+@pytest.fixture(scope="module")
+def editor_client(editor_app):
+    return StubClient()
+'''
+
+ART_PASS = '''
+import pytest
+@pytest.mark.journey(plugin="pluginbrowser", checks=["selection"], fixture="small_project")
+def test_journey(editor_app, editor_ui):
+    editor_ui.plugin("PluginBrowser")
+'''
+
+ART_FAIL = '''
+import pytest
+@pytest.mark.journey(plugin="pluginbrowser", checks=["selection"], fixture="small_project")
+def test_journey(editor_app, editor_ui, editor_client):
+    editor_ui.plugin("PluginBrowser")
+    assert False, "product failure"
+'''
+
+
+def _art_run(pytester, src, boom=False):
+    out = pytester.path / "run"
+    out.mkdir(exist_ok=True)
+    ev = pytester.path / "evidence"
+    pytester.makeconftest(CONFTEST.format(e2e=str(E2E_DIR), out=str(out), fail_launches=0)
+                          + ART_CONFTEST_EXTRA.format(boom=boom))
+    pytester.makepyfile(test_x=src)
+    result = pytester.runpytest_subprocess("-p", "no:cacheprovider", "--evidence-dir", str(ev))
+    return result, ev
+
+
+def test_failed_attempt_has_screenshot_dom_and_native_artifacts(pytester):
+    result, ev = _art_run(pytester, ART_FAIL)
+    result.assert_outcomes(failed=1)
+    arts = _only_report(ev)["attempts"][0]["artifacts"]
+    for kind in ("screenshot", "dom_dump", "native_responses"):
+        assert arts[kind] and not Path(arts[kind]).is_absolute()
+        assert (ev / arts[kind]).is_file()
+    assert arts["screenshot"].endswith("attempt1.png")
+    assert "PluginBrowser" in json.loads((ev / arts["dom_dump"]).read_text())
+    assert json.loads((ev / arts["native_responses"]).read_text())[0]["command"] == "dia.x"
+
+
+def test_passing_journey_gets_last_step_screenshot_only(pytester):
+    result, ev = _art_run(pytester, ART_PASS)
+    result.assert_outcomes(passed=1)
+    arts = _only_report(ev)["attempts"][0]["artifacts"]
+    assert (ev / arts["screenshot"]).is_file()
+    assert arts["dom_dump"] is None and arts["native_responses"] is None
+
+
+def test_screenshot_exception_never_changes_status(pytester):
+    result, ev = _art_run(pytester, ART_PASS, boom=True)
+    result.assert_outcomes(passed=1)
+    rep = _only_report(ev)
+    assert rep["status"] == "passed"
+    arts = rep["attempts"][0]["artifacts"]
+    assert arts["screenshot"] is None and "capture exploded" in arts["screenshot_error"]
+
+
+def test_no_live_editor_leaves_artifacts_null(pytester):
+    result, ev = _run(pytester, PASS_TEST)
+    arts = _only_report(ev)["attempts"][0]["artifacts"]
+    assert arts == {"screenshot": None, "dom_dump": None, "native_responses": None}
+
+
+def test_harness_never_compares_images():
+    import re
+    pat = re.compile(r"PIL|pixelmatch|imagehash|ssim|image_diff|compare_images|ImageChops|cv2", re.I)
+    for f in ("editor_evidence.py", "editor_checks.py", "editor_ui.py", "editor_native.py", "plugin.py"):
+        assert not pat.search((E2E_DIR / f).read_text(encoding="utf-8")), f
