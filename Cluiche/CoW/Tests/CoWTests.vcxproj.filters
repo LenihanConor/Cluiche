@@ -2323,6 +2323,18 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommandSink.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\FloodEpisodeDetector.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\DryRiverDetector.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\LakeRecordTracker.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\FreezeUpDetector.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

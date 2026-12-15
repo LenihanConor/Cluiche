@@ -708,6 +708,10 @@
     <ClCompile Include="Hydrology\TestHydrologyDebugDomain.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommand.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommandSink.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\FloodEpisodeDetector.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\DryRiverDetector.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\LakeRecordTracker.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\FreezeUpDetector.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
