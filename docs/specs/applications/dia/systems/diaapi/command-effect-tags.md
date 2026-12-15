@@ -1,7 +1,7 @@
 # Feature Spec: Command Effect Tags
 
 **Parent:** @docs/specs/applications/dia/systems/diaapi/diaapi.md
-**Status:** Approved
+**Status:** Done
 **Research:** docs/research/tool_tiers_hexworld_worldsim/choose.md (C6)
 
 ## Summary
@@ -172,4 +172,4 @@ All resolved 2026-12-13.
 
 ## Status
 
-`Approved` (2026-12-13)
+`Done` (2026-12-14). Plan: command-effect-tags.plan.md

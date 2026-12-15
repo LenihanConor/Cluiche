@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diaapi/command-effect-tags.md
-**Status:** In Progress
+**Status:** Done
 
 Task order follows the spec: rename first so later tasks edit final paths; types; per-registry migration (embed `CommandMeta` and tag in the same edit); risk checks; flow editor fold-in; DiaChat; gap audit.
 
