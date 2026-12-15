@@ -120,7 +120,16 @@ class PluginHandle:
 
     def _eval(self, op, **args):
         sid = self._sid()
-        return None if sid is None else self._ui.evaluate(op, args, sid)
+        if sid is None:
+            return None
+        try:
+            return self._ui.evaluate(op, args, sid)
+        except RuntimeError as e:
+            if "Session with given id not found" not in str(e):
+                raise
+            self._session = None                 # the iframe was reloaded/replaced: re-attach to the new target
+            sid = self._sid()
+            return None if sid is None else self._ui.evaluate(op, args, sid)
 
     def _dump(self):
         try:

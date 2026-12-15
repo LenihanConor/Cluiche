@@ -1,0 +1,8 @@
+{
+    "app": "cluicheeditor",
+    "port": 9003,
+    "config": "Debug",
+    "scenarios": [
+        "scenarios/cluicheeditor/pluginbrowser/test_load_plugin.py"
+    ]
+}
