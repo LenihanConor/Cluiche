@@ -52,6 +52,114 @@ uint32_t FindSpill(const std::vector<uint32_t>& cells, const std::vector<uint32_
     return flowSpill != Dia::Geometry2D::kNoCell ? flowSpill : anySpill;
 }
 
+// Fallback for a world with no bed array: lake-only table from the connected components of Lake-role cells, bed =
+// surface minus terrain.basin_depth on lake cells.
+bool BuildLakeOnlyTable(const Cell* cells, uint32_t n, const GridDimensions& dims, BiomeIndex lakeBiome,
+                        const std::vector<float>& elevation, const std::vector<float>& depth,
+                        const std::vector<uint8_t>& flow, HydrologyTerrain& t, String256& err)
+{
+    const Dia::Geometry2D::HexTopology topo(dims.width, dims.height);
+    const Dia::Pathfinding::HexNeighbours graph(topo);
+    Dia::Pathfinding::GridSearchScratch scratch;
+    std::vector<uint32_t> label(n, Dia::Pathfinding::kUnreached), sizes(n, 0u);
+    const uint32_t lakeCount = Dia::Pathfinding::ConnectedComponents(
+        graph, [&](uint32_t c) { return lakeBiome != kNoBiome && cells[c].biome == lakeBiome; }, label.data(),
+        sizes.data(), scratch);
+    std::vector<std::vector<uint32_t>> footprint(lakeCount);
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        if (label[c] != Dia::Pathfinding::kUnreached) { footprint[label[c]].push_back(c); }
+    }
+    t.basinCells.Reserve(n + 8);
+    t.basins.Reserve(lakeCount + 8);
+    for (uint32_t id = 0; id < lakeCount; ++id)
+    {
+        const std::vector<uint32_t>& fp = footprint[id];
+        float surface = elevation[fp[0]];
+        for (uint32_t c : fp) { surface = std::max(surface, elevation[c]); }
+        const uint32_t spill = FindSpill(fp, label, id, flow, elevation, topo);
+        if (spill == Dia::Geometry2D::kNoCell)
+        {
+            err.Format("lake basin %u (first cell %u) has no cell outside its footprint", id, fp[0]);
+            return false;
+        }
+        if (elevation[spill] > surface)
+        {
+            err.Format("spill cell above spill height: lake basin %u, cell %u (elevation %.4f > %.4f)", id, spill,
+                       elevation[spill], surface);
+            return false;
+        }
+        BasinRecord r{};
+        r.firstCell = t.basinCells.Size();
+        r.cellCount = static_cast<uint32_t>(fp.size());
+        r.spillHeight = surface;
+        r.spillCell = spill;
+        r.isLake = 1;
+        for (uint32_t c : fp)
+        {
+            t.basinCells.Add(c);
+            t.elevation[c] = surface;
+            t.bedElevation[c] = surface - depth[c];
+            t.isRiver[c] = 0;
+        }
+        t.basins.Add(r);
+    }
+    t.basinsFromLakesOnly = true;
+    return true;
+}
+
+// Persisted path: bedElevation, the basin table and the lakes-only flag come from the world. A basin is a lake when all of
+// its cells are lake cells (waterSource == Lake); lake cells are never rivers. A basin with no pour point (spillCell -1)
+// cannot hold or route water and is left out of the table. Every basin of a lakes-only table is a lake.
+bool CopyPersistedBasins(const WorldStructure& world, uint32_t n, HydrologyTerrain& t, String256& err)
+{
+    const Cell* cells = world.Cells();
+    for (uint32_t i = 0; i < n; ++i) { t.bedElevation[i] = world.bedElevation[i]; }
+    t.basinCells.Reserve(n + 8);
+    t.basins.Reserve(static_cast<uint32_t>(world.basins.size()) + 8);
+    for (size_t b = 0; b < world.basins.size(); ++b)
+    {
+        const WorldBasin& wb = world.basins[b];
+        if (wb.cells.empty() || wb.spillCell < 0) { continue; }
+        if (static_cast<uint32_t>(wb.spillCell) >= n)
+        {
+            err.Format("basin %u spill cell %d is outside the grid", static_cast<uint32_t>(b), wb.spillCell);
+            return false;
+        }
+        bool lake = true;
+        bool spillInside = false;
+        for (int c : wb.cells)
+        {
+            if (c < 0 || static_cast<uint32_t>(c) >= n)
+            {
+                err.Format("basin %u has cell %d outside the grid", static_cast<uint32_t>(b), c);
+                return false;
+            }
+            lake = lake && cells[c].waterSource == WaterSource::Lake;
+            spillInside = spillInside || c == wb.spillCell;
+        }
+        if (spillInside)
+        {
+            err.Format("basin %u spill cell %d lies inside its own basin", static_cast<uint32_t>(b), wb.spillCell);
+            return false;
+        }
+        BasinRecord r{};
+        r.firstCell = t.basinCells.Size();
+        r.cellCount = static_cast<uint32_t>(wb.cells.size());
+        r.spillHeight = wb.spillHeight;
+        r.spillCell = static_cast<uint32_t>(wb.spillCell);
+        r.isLake = (lake || world.basinsFromLakesOnly) ? 1 : 0;
+        for (int c : wb.cells)
+        {
+            t.basinCells.Add(static_cast<uint32_t>(c));
+            if (r.isLake) { t.isRiver[c] = 0; }
+        }
+        t.basins.Add(r);
+    }
+    t.basinsFromLakesOnly = world.basinsFromLakesOnly;
+    return true;
+}
+
 } // namespace
 
 bool BuildHydrologyTerrain(const WorldStructure& world, WorldCellFields& terrain, const BiomeRegistry& biomes,
@@ -113,56 +221,21 @@ bool BuildHydrologyTerrain(const WorldStructure& world, WorldCellFields& terrain
         t.biome.Add(cells[i].biome);
     }
 
-    // Lake-only basin table: connected components of Lake-role cells.
-    const Dia::Geometry2D::HexTopology topo(world.dimensions.width, world.dimensions.height);
-    const Dia::Pathfinding::HexNeighbours graph(topo);
-    Dia::Pathfinding::GridSearchScratch scratch;
-    std::vector<uint32_t> label(n, Dia::Pathfinding::kUnreached), sizes(n, 0u);
-    const uint32_t lakeCount = Dia::Pathfinding::ConnectedComponents(
-        graph, [&](uint32_t c) { return lakeBiome != kNoBiome && cells[c].biome == lakeBiome; }, label.data(),
-        sizes.data(), scratch);
-    std::vector<std::vector<uint32_t>> footprint(lakeCount);
-    for (uint32_t c = 0; c < n; ++c)
+    if (world.bedElevation.size() == n)
     {
-        if (label[c] != Dia::Pathfinding::kUnreached) { footprint[label[c]].push_back(c); }
-    }
-    t.basinCells.Reserve(n + 8);
-    t.basins.Reserve(lakeCount + 8);
-    for (uint32_t id = 0; id < lakeCount; ++id)
-    {
-        const std::vector<uint32_t>& fp = footprint[id];
-        float surface = elevation[fp[0]];
-        for (uint32_t c : fp) { surface = std::max(surface, elevation[c]); }
-        const uint32_t spill = FindSpill(fp, label, id, flow, elevation, topo);
-        if (spill == Dia::Geometry2D::kNoCell)
+        // Persisted data (World Generation amendment 8): bed and the basin table come from the world.
+        if (!CopyPersistedBasins(world, n, t, err))
         {
-            err.Format("lake basin %u (first cell %u) has no cell outside its footprint", id, fp[0]);
             out = HydrologyTerrain();
             return false;
         }
-        if (elevation[spill] > surface)
-        {
-            err.Format("spill cell above spill height: lake basin %u, cell %u (elevation %.4f > %.4f)", id, spill,
-                       elevation[spill], surface);
-            out = HydrologyTerrain();
-            return false;
-        }
-        BasinRecord r{};
-        r.firstCell = t.basinCells.Size();
-        r.cellCount = static_cast<uint32_t>(fp.size());
-        r.spillHeight = surface;
-        r.spillCell = spill;
-        r.isLake = 1;
-        for (uint32_t c : fp)
-        {
-            t.basinCells.Add(c);
-            t.elevation[c] = surface;
-            t.bedElevation[c] = surface - depth[c];
-            t.isRiver[c] = 0;
-        }
-        t.basins.Add(r);
     }
-    t.basinsFromLakesOnly = true;
+    else if (!BuildLakeOnlyTable(cells, n, world.dimensions, lakeBiome, elevation, depth, flow, t, err))
+    {
+        // Hand-built world without bed data: lake-only table from the Lake-role cells, bed = elevation - basin_depth.
+        out = HydrologyTerrain();
+        return false;
+    }
 
     if (!t.IsConsistent())
     {

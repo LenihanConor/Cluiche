@@ -3,10 +3,16 @@
 
 #include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorldHydrology/HydrologySimulation.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
+#include <DraoiHexWorldTerrain/WorldGenSession.h>
+#include <DraoiHexWorldTerrain/WorldLayerSource.h>
+#include <World/WorldGen/CoWTesting/CoWTerrainRulesTestHelpers.h>
 #include <DraoiHexWorldTerrain/TerrainRules.h>
 #include <World/Hydrology/HydrologyTerrainBuilder.h>
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -38,7 +44,7 @@ struct Fixture
 
     explicit Fixture(bool registerAll = true)
     {
-        const BiomeRegistry& reg = Testing::ShippedBiomeRegistry();
+        const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
         lake = reg.Role(BiomeRole::Lake);
         land = reg.Role(BiomeRole::Fallback);
         world.Resize({ kW, kH });
@@ -69,7 +75,7 @@ struct Fixture
 
 bool Build(Fixture& f, HydrologyTerrain& out, String256& err, const TerrainRules* rules = nullptr)
 {
-    return CoW::Hydrology::BuildHydrologyTerrain(f.world, f.fields, Testing::ShippedBiomeRegistry(), rules, out, err);
+    return CoW::Hydrology::BuildHydrologyTerrain(f.world, f.fields, Draoi::HexWorld::Testing::ShippedBiomeRegistry(), rules, out, err);
 }
 
 } // namespace
@@ -238,4 +244,213 @@ TEST(HydrologyTerrainBuilder, RejectsAMissingRequiredFieldByName)
     String256 err;
     EXPECT_FALSE(Build(f, t, err));
     EXPECT_NE(std::string(err.AsCStr()).find("terrain.flow_direction"), std::string::npos) << err.AsCStr();
+}
+
+// ---- World Generation amendment 8 (task 20): bed and basin table come from the world ---------------------------------------
+
+namespace
+{
+
+// Terrain-slot fields read off a real world's cells (flow = Cell::downstream, type = Cell::terrain, river = water source).
+struct WorldFields
+{
+    std::vector<float> flow, type, river, prot;
+    WorldCellFields fields;
+
+    static float Read(const void* ctx, uint32_t cell) { return (*static_cast<const std::vector<float>*>(ctx))[cell]; }
+    void Reg(const char* name, const std::vector<float>& v)
+    {
+        FieldReader r{};
+        r.getFloat = &Read;
+        r.ctx = &v;
+        fields.Register(StringCRC("terrain"), StringCRC(name), r);
+    }
+    // `session` (optional) supplies the generator's own flow_direction, terrain_type and river_mask layers; without it
+    // they are read off the cells.
+    explicit WorldFields(const WorldStructure& w, const WorldGenSession* session = nullptr)
+    {
+        const int n = w.CellCount();
+        if (session != nullptr)
+        {
+            const uint32_t count = static_cast<uint32_t>(n);
+            flow.assign(count, 0.0f); type.assign(count, 0.0f); river.assign(count, 0.0f); prot.assign(count, 0.0f);
+            const struct { const char* id; std::vector<float>* dst; } layers[] = {
+                { "worldgen.flow_direction", &flow }, { "worldgen.terrain_type", &type }, { "worldgen.river_mask", &river } };
+            for (const auto& l : layers)
+            {
+                const WorldLayerDesc* d = WorldLayerSource::Find(l.id);
+                if (d == nullptr) { ADD_FAILURE() << l.id; } else { d->read(*session, l.dst->data(), count); }
+            }
+            Reg("flow_direction", flow); Reg("terrain_type", type); Reg("is_river", river); Reg("is_protected", prot);
+            return;
+        }
+        for (int i = 0; i < n; ++i)
+        {
+            const Cell& c = w.Cells()[i];
+            flow.push_back(static_cast<float>(c.downstream));
+            type.push_back(static_cast<float>(c.terrain));
+            river.push_back(c.waterSource == WaterSource::River ? 1.0f : 0.0f);
+            prot.push_back(0.0f);
+        }
+        Reg("flow_direction", flow); Reg("terrain_type", type); Reg("is_river", river); Reg("is_protected", prot);
+    }
+};
+
+bool BuildFromWorld(const WorldStructure& w, HydrologyTerrain& out, String256& err, const WorldGenSession* session = nullptr)
+{
+    WorldFields f(w, session);
+    return CoW::Hydrology::BuildHydrologyTerrain(w, f.fields, Draoi::HexWorld::Testing::ShippedBiomeRegistry(), nullptr, out, err);
+}
+
+bool HasNonLakeBasin(const HydrologyTerrain& t)
+{
+    for (uint32_t b = 0; b < t.basins.Size(); ++b) { if (!t.basins[b].isLake) { return true; } }
+    return false;
+}
+
+void ExpectInitialises(const HydrologyTerrain& t)
+{
+    String256 err;
+    HydrologySimulation sim;
+    EXPECT_TRUE(sim.Initialise(t, Draoi::HexWorld::Hydrology::MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry()), Draoi::HexWorld::Testing::ShippedBiomeRegistry(), err))
+        << err.AsCStr();
+}
+
+bool SameTerrain(const HydrologyTerrain& a, const HydrologyTerrain& b)
+{
+    if (a.basins.Size() != b.basins.Size() || a.basinCells.Size() != b.basinCells.Size()) { return false; }
+    for (uint32_t i = 0; i < a.basinCells.Size(); ++i) { if (a.basinCells[i] != b.basinCells[i]) { return false; } }
+    for (uint32_t i = 0; i < a.basins.Size(); ++i)
+    {
+        const BasinRecord &x = a.basins[i], &y = b.basins[i];
+        if (x.firstCell != y.firstCell || x.cellCount != y.cellCount || x.spillHeight != y.spillHeight
+            || x.spillCell != y.spillCell || x.isLake != y.isLake) { return false; }
+    }
+    for (uint32_t i = 0; i < a.bedElevation.Size(); ++i) { if (a.bedElevation[i] != b.bedElevation[i]) { return false; } }
+    return a.basinsFromLakesOnly == b.basinsFromLakesOnly;
+}
+
+} // namespace
+
+// A freshly generated world carries every Stage 5 basin: the terrain has more than the lakes, bed from the world, flag false.
+TEST(HydrologyTerrainBuilder, FreshWorldCarriesTheGeneratedBasinTable)
+{
+    bool found = false;
+    for (uint64_t run = 0; run < 24; ++run)
+    {
+        const uint64_t seed = run % 12 + 1;
+        const bool small = run >= 12;
+        CoW::WorldGeneration::TestSession s;
+        Json::Value a(Json::objectValue);
+        a["seed"] = static_cast<Json::UInt64>(seed);
+        if (small) { a["size"] = "Small"; }
+        ASSERT_TRUE(s.Set(a)["success"].asBool());
+        Dia::Maths::RandomStream rng{ 1 };
+        for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) { s.Tick(rng); }
+        const WorldStructure& w = s.World();
+        ASSERT_FALSE(w.basinsFromLakesOnly);
+        ASSERT_EQ(w.bedElevation.size(), static_cast<size_t>(w.CellCount()));
+
+        HydrologyTerrain t;
+        String256 err;
+        ASSERT_TRUE(BuildFromWorld(w, t, err, &s)) << "seed " << seed << ": " << err.AsCStr();
+        EXPECT_FALSE(t.basinsFromLakesOnly);
+        EXPECT_TRUE(t.IsConsistent());
+        for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], w.bedElevation[i]) << i; }
+        if (!HasNonLakeBasin(t)) { continue; }
+        found = true;
+        EXPECT_GT(t.basins.Size(), 0u);
+        for (uint32_t b = 0; b < t.basins.Size(); ++b)
+        {
+            const BasinRecord& r = t.basins[b];
+            bool allLake = true;
+            for (uint32_t k = 0; k < r.cellCount; ++k)
+            {
+                allLake = allLake && w.Cells()[t.basinCells[r.firstCell + k]].waterSource == WaterSource::Lake;
+            }
+            EXPECT_EQ(r.isLake != 0, allLake) << "basin " << b;
+        }
+        {
+            String256 initErr;
+            HydrologySimulation sim;
+            const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
+            EXPECT_TRUE(sim.Initialise(t, Draoi::HexWorld::Hydrology::MakeTestParameters(reg), reg, initErr))
+                << "seed " << seed << (small ? " Small" : " default") << ": " << initErr.AsCStr();
+        }
+        HydrologyTerrain again;
+        ASSERT_TRUE(BuildFromWorld(w, again, err, &s)) << err.AsCStr();
+        EXPECT_TRUE(SameTerrain(t, again)) << "building twice must give identical terrain";
+    }
+    EXPECT_TRUE(found) << "no seed in 1..12 produced a non-lake basin";
+}
+
+// A version 2 world (baked coast_range) imports lake-only: the table is the lakes, the flag is true, bed = surface.
+TEST(HydrologyTerrainBuilder, VersionTwoImportGivesALakeOnlyTableAndTheFlag)
+{
+    namespace fs = std::filesystem;
+    std::string file;
+    std::error_code ec;
+    for (fs::path dir = fs::absolute(fs::path(__FILE__), ec).parent_path(); !dir.empty(); dir = dir.parent_path())
+    {
+        const fs::path candidate = dir / "Cluiche/Assets/CoW/Global/WorldGen/Baked/coast_range.wld.json";
+        if (fs::is_regular_file(candidate, ec)) { file = candidate.string(); break; }
+        if (dir.parent_path() == dir) { break; }
+    }
+    ASSERT_FALSE(file.empty()) << "coast_range.wld.json not found";
+    CoW::WorldGeneration::TestSession s;
+    ASSERT_TRUE(s.ImportWorldFromPath(file)["success"].asBool());
+    const WorldStructure& w = s.World();
+    ASSERT_TRUE(w.basinsFromLakesOnly);
+
+    HydrologyTerrain t;
+    String256 err;
+    ASSERT_TRUE(BuildFromWorld(w, t, err)) << err.AsCStr();
+    EXPECT_TRUE(t.basinsFromLakesOnly);
+    EXPECT_TRUE(t.IsConsistent());
+    EXPECT_FALSE(HasNonLakeBasin(t));
+    EXPECT_GT(t.basins.Size(), 0u);
+    for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], t.elevation[i]) << i; }
+    ExpectInitialises(t);
+    HydrologyTerrain again;
+    ASSERT_TRUE(BuildFromWorld(w, again, err)) << err.AsCStr();
+    EXPECT_TRUE(SameTerrain(t, again));
+}
+
+// A hand-built world with bed data maps its basin table one to one: lake basin pinned, dry basin kept, bed from the world.
+TEST(HydrologyTerrainBuilder, PersistedTableMapsBasinsAndRejectsASpillInsideTheBasin)
+{
+    Fixture f;
+    const uint32_t a = f.Idx(1, 1), dry = f.Idx(4, 3), spillA = f.Idx(2, 1), spillDry = f.Idx(5, 3);
+    f.world.Cells()[a].waterSource = WaterSource::Lake;
+    f.world.Cells()[a].elevation = 9.0f;
+    f.world.Cells()[spillA].elevation = 8.0f;
+    f.world.Cells()[dry].elevation = 5.0f;
+    f.world.Cells()[spillDry].elevation = 6.0f;
+    f.world.bedElevation.assign(kW * kH, 0.0f);
+    for (int i = 0; i < kW * kH; ++i) { f.world.bedElevation[i] = f.world.Cells()[i].elevation; }
+    f.world.bedElevation[a] = 7.5f;
+    WorldBasin lake;  lake.cells = { static_cast<int>(a) };   lake.spillHeight = 9.0f; lake.spillCell = static_cast<int>(spillA);
+    WorldBasin dryB;  dryB.cells = { static_cast<int>(dry) }; dryB.spillHeight = 6.0f; dryB.spillCell = static_cast<int>(spillDry);
+    WorldBasin none;  none.cells = { static_cast<int>(f.Idx(0, 4)) };
+    f.world.basins = { lake, dryB, none };   // `none` has no pour point: left out
+    f.world.basinsFromLakesOnly = false;
+    f.river[a] = 1.0f;
+
+    HydrologyTerrain t;
+    String256 err;
+    ASSERT_TRUE(Build(f, t, err)) << err.AsCStr();
+    EXPECT_FALSE(t.basinsFromLakesOnly);
+    ASSERT_EQ(t.basins.Size(), 2u);
+    EXPECT_EQ(t.basins[0].isLake, 1);
+    EXPECT_EQ(t.basins[1].isLake, 0);
+    EXPECT_EQ(t.basins[0].spillCell, spillA);
+    EXPECT_EQ(t.basins[1].spillHeight, 6.0f);
+    EXPECT_EQ(t.basinCells[t.basins[1].firstCell], dry);
+    EXPECT_EQ(t.bedElevation[a], 7.5f);
+    EXPECT_EQ(t.isRiver[a], 0);
+    EXPECT_TRUE(t.IsConsistent());
+
+    f.world.basins[1].spillCell = static_cast<int>(dry);   // spill inside its own basin
+    EXPECT_FALSE(Build(f, t, err));
+    EXPECT_NE(std::string(err.AsCStr()).find("inside its own basin"), std::string::npos) << err.AsCStr();
 }

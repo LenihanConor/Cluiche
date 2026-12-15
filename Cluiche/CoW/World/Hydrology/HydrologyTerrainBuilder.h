@@ -20,13 +20,17 @@ namespace Hydrology {
 //   * elevation, waterSource and BiomeIndex come from the world cells; terrainType from terrain.terrain_type.
 //   * soilDepthMult is rules->terrainSoilDepthMult[terrainType]; 1.0 when `rules` is null or the type is out of range.
 //   * isProtected is terrain.is_protected.
-//   * Basin table: WorldStructure carries no basin table yet (World Generation amendment 8 is pending; seam below), so
-//     the table is built from the connected components of Lake-role cells. out.basinsFromLakesOnly is set true: the
-//     caller logs the one Info. bedElevation is elevation minus terrain.basin_depth on lake cells (clamped >= 0, equal to
-//     elevation when the field is absent) and equal to elevation elsewhere. Lake footprint cells are never rivers.
+//   * Bed and basin table: when the world carries bed data (bedElevation sized to the grid) bedElevation comes from
+//     WorldStructure::bedElevation, the table from WorldStructure::basins (cells ascending, spillHeight, spillCell) and
+//     out.basinsFromLakesOnly from the world's flag (true for v2 imports, whose table is rebuilt from lakes alone; the
+//     caller logs the one Info). A basin is a lake (isLake) when all its cells are waterSource Lake, or when the table is
+//     lakes-only; lake footprint cells are never rivers. A basin with no pour point (spillCell -1) is left out.
+//   * A world with no bed data (hand-built) falls back to a lake-only table from the connected components of Lake-role
+//     cells, flagged lakes-only; bedElevation is elevation minus terrain.basin_depth on lake cells (clamped >= 0, equal to
+//     elevation when the field is absent) and equal to elevation elsewhere.
 // Returns false with `err` naming the first problem (and `out` left empty) for a world the simulation's Initialise
-// would reject: empty or mismatched dimensions, a missing required field, a lake with no cell outside its footprint,
-// or a lake whose spill cell lies above the lake surface.
+// would reject: empty or mismatched dimensions, a missing required field, a basin whose spill cell is out of range or
+// inside the basin, or (fallback path) a lake with no cell outside its footprint or whose spill cell lies above its surface.
 bool BuildHydrologyTerrain(const Draoi::HexWorld::WorldStructure& world, Draoi::HexWorld::WorldCellFields& terrain,
                            const Draoi::HexWorld::BiomeRegistry& biomes, const Draoi::HexWorld::TerrainRules* rules,
                            Draoi::HexWorld::Hydrology::HydrologyTerrain& out, Dia::Core::Containers::String256& err);
