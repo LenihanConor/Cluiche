@@ -5,6 +5,7 @@
 #include <DraoiHexWorldHydrology/HydrologyDerive.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestAccess.h>
 
 #include <string>
 #include <vector>
@@ -1819,10 +1820,19 @@ TEST(HydrologyInitialiseRiverSeed, RiverCellsSeededInProportionToAccumulationAnd
     for (const auto& r : rivers)
     {
         EXPECT_FLOAT_EQ(f.riverStore[r.cell], 0.5f * r.acc) << r.cell;   // independent hand value
-        EXPECT_FLOAT_EQ(f.meanFlow[r.cell], 0.5f * r.acc) << r.cell;
     }
     EXPECT_FLOAT_EQ(f.riverStore[g.target] / f.riverStore[g.feederN], 3.0f);
-    EXPECT_FLOAT_EQ(f.meanFlow[g.down] / f.meanFlow[g.feederNW], 3.0f);
+    // meanFlow is the equilibrium flow the seeded stores produce: k x (store + upstream flow), cascade order, no new water.
+    const auto& k = Draoi::HexWorld::Hydrology::Testing::SimulationAccess::ReleaseRate(seeded.sim);
+    const float flowN  = k[g.feederN]  * 0.5f * 1.0f;
+    const float flowNW = k[g.feederNW] * 0.5f * 2.0f;
+    const float flowT  = k[g.target]   * (0.5f * 3.0f + flowN + flowNW);
+    const float flowD  = k[g.down]     * (0.5f * 6.0f + flowT);
+    EXPECT_FLOAT_EQ(f.meanFlow[g.feederN], flowN);
+    EXPECT_FLOAT_EQ(f.meanFlow[g.feederNW], flowNW);
+    EXPECT_FLOAT_EQ(f.meanFlow[g.target], flowT);
+    EXPECT_FLOAT_EQ(f.meanFlow[g.down], flowD);
+    for (const auto& r : rivers) EXPECT_GT(f.meanFlow[r.cell], 0.0f) << r.cell;   // non-zero wherever the store is
     const HydrologyFields& z = zero.sim.Fields();
     for (uint32_t c = 0; c < g.t.width * g.t.height; ++c)
     {

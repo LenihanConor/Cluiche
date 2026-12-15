@@ -734,7 +734,19 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
             if (mTerrain.isRiver[c] == 0 || mTerrain.biome[c] == mOceanBiome) continue;
             const float seed = mTerrain.flowAccumulation[c] * mParams.initRiverBaseline;
             mFields.riverStore[c] = seed;
-            mFields.meanFlow[c] = seed;
+        }
+        // meanFlow seeds from the flow those stores produce (the cascade's first-week equilibrium: k x (store + upstream flow),
+        // in topological order, no new water), so flood judging starts calm instead of stacking every upstream seed.
+        std::vector<double> inflow(n, 0.0);
+        for (uint32_t i = 0; i < mTopoOrder.Size(); ++i)
+        {
+            const uint32_t c = mTopoOrder[i];
+            if (c >= n || mTerrain.biome[c] == mOceanBiome || mInundated[c]) continue;
+            const double total = static_cast<double>(mFields.riverStore[c]) + inflow[c];
+            const double out = static_cast<double>(mReleaseRate[c]) * total;
+            if (mTerrain.isRiver[c]) mFields.meanFlow[c] = static_cast<float>(out);
+            const uint32_t d = mDownstream[c];
+            if (d != Dia::Geometry2D::kNoCell && d < n) inflow[d] += out;
         }
     }
     mInitialised = true;

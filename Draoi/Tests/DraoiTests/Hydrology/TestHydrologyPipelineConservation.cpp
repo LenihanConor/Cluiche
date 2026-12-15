@@ -506,12 +506,11 @@ namespace
         }
     };
 
-    // Hand reasoning for the flood tests. A river cell with accumulation A starts with riverStore = meanFlow = 0.5 A. In week
-    // one the running mean is updated first (it moves from 0.5 A towards the flow, never past it), then flow is judged against
-    // bankfull = 1.8 x mean. riverFlow is release rate (<= 1) x (store + inflow), and the rain landing on the river cells
-    // (0.1 per cell) is a small addition to the seed, so riverFlow <= 0.5 A + rain through the channel (<= 0.1 A for the
-    // accumulation-proportional upstream) < 0.9 A = 1.8 x 0.5 A, and the mean can only rise towards that flow. So no river
-    // cell floods in the first weeks, whereas the zero baseline has mean 0 and bankfull 1.8 x min_flow.
+    // Hand reasoning for the flood tests. A river cell with accumulation A starts with riverStore = 0.5 A and meanFlow = the
+    // equilibrium flow those stores produce, k x (store + upstream flow), walked in cascade order with no new water (spec
+    // amendment 2026-12-15; seeding meanFlow = 0.5 A stacked upstream seeds and flooded 36 of 39 chain cells in week one).
+    // The first weeks' flow is that equilibrium plus a small rain addition, so it stays below bankfull = 1.8 x mean and at
+    // most 10% of river cells flag a flood, whereas the zero baseline has mean 0 and bankfull 1.8 x min_flow.
     constexpr float kModestRain = 0.1f;
 }
 
@@ -530,6 +529,19 @@ TEST(HydrologyPipelineSeededStart, ChainFirstWetWeekDoesNotFloodEveryRiverCell)
         // Later weeks: the seeded stores pass downstream as a wave (inflow + store can exceed 1.8 x the seeded mean mid-chain), so
         // some cells may flood, but never every river cell.
         EXPECT_LT(run.FloodedRivers(), run.g.rivers.size()) << "week " << w;
+    }
+}
+
+// AC 30: meanFlow seeds from the equilibrium flow of the seeded stores, so upstream seeds do not stack into a flood wave.
+TEST(HydrologyPipelineSeededStart, ChainFirstWetWeeksFloodAtMostTenPercentOfRiverCells)
+{
+    SeededRun run(SeededChain(0.5f), 0.5f, kModestRain);
+    ASSERT_TRUE(run.Init()) << run.r.err.AsCStr();
+    const uint32_t allowed = static_cast<uint32_t>(run.g.rivers.size() / 10);
+    for (uint32_t w = 1; w <= 4; ++w)
+    {
+        run.Step();
+        EXPECT_LE(run.FloodedRivers(), allowed) << "week " << w << " flooded " << run.FloodedRivers() << " of " << run.g.rivers.size();
     }
 }
 
