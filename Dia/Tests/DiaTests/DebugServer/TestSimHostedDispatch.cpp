@@ -124,6 +124,35 @@ TEST_F(SimHostedDispatchTest, DeferralSendsNoReplyUntilCompleted)
 	EXPECT_EQ(mSent[0].connId, 3);
 }
 
+TEST_F(SimHostedDispatchTest, HandlerFailedReplyCarriesTheHandlersOwnErrorText)
+{
+	ASSERT_TRUE(mServer.RegisterSimHosted(StringCRC("sim.cmd"), SimKind::Command, Dia::DebugServer::Testing::DefaultSimHelp()));
+	Send(1, "sim.cmd");
+	mServer.CompleteSimReply(MakeReply(mSink.posted[0].requestId, SimReplyStatus::HandlerFailed,
+		"{\"success\":false,\"error\":\"plugin is not loaded\"}"));
+	ASSERT_EQ(mSent.size(), 1u);
+	const auto& r = mSent[0].msg.command_response();
+	EXPECT_FALSE(r.success());
+	EXPECT_EQ(r.message(), "plugin is not loaded");
+	EXPECT_EQ(PayloadOf(0)["error"].asString(), "plugin is not loaded");
+}
+
+TEST_F(SimHostedDispatchTest, HandlerFailedWithoutUsableJsonKeepsTheGenericText)
+{
+	ASSERT_TRUE(mServer.RegisterSimHosted(StringCRC("sim.cmd"), SimKind::Command, Dia::DebugServer::Testing::DefaultSimHelp()));
+	const char* bodies[] = { "", "not json", "{\"error\":5}", "{\"error\":\"\"}", "{\"x\":1}" };
+	for (const char* body : bodies)
+	{
+		mSent.clear();
+		mSink.posted.clear();
+		Send(1, "sim.cmd");
+		ASSERT_EQ(mSink.posted.size(), 1u);
+		mServer.CompleteSimReply(MakeReply(mSink.posted[0].requestId, SimReplyStatus::HandlerFailed, body));
+		ASSERT_EQ(mSent.size(), 1u) << body;
+		EXPECT_EQ(mSent[0].msg.command_response().message(), "handler failed") << body;
+	}
+}
+
 TEST_F(SimHostedDispatchTest, PostRequestReceivesIdNameKindAndArgs)
 {
 	ASSERT_TRUE(mServer.RegisterSimHosted(StringCRC("sim.cmd"), SimKind::Command, Dia::DebugServer::Testing::DefaultSimHelp()));

@@ -3,12 +3,20 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaObservation/Metric/MetricRegistry.h>
 #include <cstring>
+#include <memory>
+#include <vector>
 
 namespace Dia
 {
 	namespace Editor
 	{
 		EditorActionRegistry::EditorActionRegistry() = default;
+
+		EditorActionRegistry::~EditorActionRegistry()
+		{
+			for (unsigned int i = 0; i < mHandlers.Size(); ++i)
+				Dia::API::UnregisterCommandJson(mHandlers[i].name);
+		}
 
 		void EditorActionRegistry::Initialize()
 		{
@@ -21,6 +29,9 @@ namespace Dia
 
 		void EditorActionRegistry::Shutdown()
 		{
+			// DiaAPI points at this registry's param copies and handlers: drop its entries before they go.
+			for (unsigned int i = 0; i < mHandlers.Size(); ++i)
+				Dia::API::UnregisterCommandJson(mHandlers[i].name);
 			mHandlers.RemoveAll();
 			mManifest  = EditorActionManifest{};
 			mInitialized = false;
@@ -76,8 +87,8 @@ namespace Dia
 			entry.hasRiskCheck    = static_cast<bool>(descriptor.riskCheck);
 			mManifest.Add(entry);
 
-			// Cross-register with DiaAPI JSON command path.
-			// Params are not propagated: the caller-owned array need not outlive this call (task 6 revisits).
+			// Cross-register with DiaAPI JSON command path. DiaAPI keeps the params pointer, so it gets a copy this
+			// registry owns (in the handler entry) and frees after the command is unregistered.
 			if (descriptor.handler)
 			{
 				Dia::API::CommandInfoJson info;
@@ -85,6 +96,13 @@ namespace Dia
 				info.meta            = descriptor.meta;
 				info.meta.params     = nullptr;
 				info.meta.paramCount = 0;
+				if (descriptor.meta.paramCount > 0)
+				{
+					mHandlers[mHandlers.Size() - 1].apiParams = std::make_shared<const std::vector<Dia::API::ValueParam>>(
+						descriptor.meta.params, descriptor.meta.params + descriptor.meta.paramCount);
+					info.meta.params     = mHandlers[mHandlers.Size() - 1].apiParams->data();
+					info.meta.paramCount = descriptor.meta.paramCount;
+				}
 				info.callback        = descriptor.handler;
 				info.riskCheck       = descriptor.riskCheck;
 				if (!Dia::API::RegisterCommandJson(info))

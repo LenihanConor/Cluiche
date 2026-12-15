@@ -93,6 +93,8 @@ namespace Dia
 				details.append(ApiDetail(ci.name.AsChar(), ci.meta, static_cast<bool>(ci.riskCheck)));
 			}
 
+			static const uint32_t kMaxNamedBothWarnings = 3;
+			uint32_t bothCount = 0;
 			for (uint32_t i = 0; sim != nullptr && i < sim->SimHostedCount(); ++i)
 			{
 				SimHostedEntryView view;
@@ -101,7 +103,10 @@ namespace Dia
 				const char* name = view.name.AsChar();
 				if (!seen.insert(name).second)
 				{
-					DIA_LOG_WARNING("DebugServer", "Command list: '%s' is both a DiaAPI command and sim-hosted; reporting the Main-hosted entry only", name);
+					// A host that registers every action on both paths (the editor gateway) would warn once per
+					// action on each list_commands call: name the first few, then one summary line.
+					if (++bothCount <= kMaxNamedBothWarnings)
+						DIA_LOG_WARNING("DebugServer", "Command list: '%s' is both a DiaAPI command and sim-hosted; reporting the Main-hosted entry only", name);
 					continue;
 				}
 				names.append(name);
@@ -111,6 +116,10 @@ namespace Dia
 				const Json::Value d = StoredHelpDetail(name, "sim", view.kind == SimKind::Query ? "query" : "command", *view.help, effect, params);
 				details.append(d);
 			}
+
+			if (bothCount > kMaxNamedBothWarnings)
+				DIA_LOG_WARNING("DebugServer", "Command list: %u more names are both DiaAPI commands and sim-hosted (not named)",
+					bothCount - kMaxNamedBothWarnings);
 
 			for (uint32_t i = 0; mainQueries != nullptr && i < mainQueries->HelpCount(); ++i)
 			{
@@ -416,6 +425,35 @@ namespace Dia
 			SetSimPendingGauge(mSimPending.Count());
 		}
 
+		namespace
+		{
+			// Text for a failed sim reply: the handler's own {"error":"..."} when the reply JSON carries a non-empty
+			// string there (capped at 256 bytes), else the generic "handler failed".
+			std::string SimFailureText(const SimReplyEvent& reply)
+			{
+				static const char kGeneric[] = "handler failed";
+				const void* nul = std::memchr(reply.json, 0, kSimPayloadBytes);
+				if (!nul || reply.json[0] == '\0')
+					return kGeneric;
+				Json::Value body;
+				Json::CharReaderBuilder builder;
+				std::string errs;
+				std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
+				if (!reader->parse(reply.json, static_cast<const char*>(nul), &body, &errs)
+					|| !body.isObject() || !body["error"].isString() || body["error"].asString().empty())
+					return kGeneric;
+				std::string text = body["error"].asString();
+				if (text.size() > 256)
+				{
+					size_t cut = 256;   // never split a UTF-8 sequence (protobuf strings must stay valid)
+					while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80)
+						--cut;
+					text.resize(cut);
+				}
+				return text;
+			}
+		}
+
 		void DebugServer::CompleteSimReply(const SimReplyEvent& reply)
 		{
 			SimPendingTable::Entry entry;
@@ -448,7 +486,7 @@ namespace Dia
 			case SimReplyStatus::HandlerFailed:
 			default:
 				BumpSimMetric("dia.debugserver.sim.handler_failed");
-				SendSimError(entry.connectionId, name, "handler failed");
+				SendSimError(entry.connectionId, name, SimFailureText(reply).c_str());
 				return;
 			}
 

@@ -184,6 +184,35 @@ TEST_F(SimHostedCommandListTest, NameInBothIsReportedOnceFromTheMainHostedEntryW
 	EXPECT_EQ(1u, log.Warnings("cmdlist.dup"));
 }
 
+TEST_F(SimHostedCommandListTest, ManyNamesInBothWarnForTheFirstFewThenOneSummary)
+{
+	auto s = NewServer();
+	for (int i = 0; i < 8; ++i)
+	{
+		char name[48];
+		sprintf_s(name, "cmdlist.many%d", i);
+		ASSERT_TRUE(RegisterApi(name, "from the api"));
+		ASSERT_TRUE(s->RegisterSimHosted(StringCRC(name), SimKind::Command, RichHelp("from the sim")));
+	}
+
+	LogCapture log("DebugServer");
+	const Json::Value list = BuildMergedCommandList(s.get());
+	for (int i = 0; i < 8; ++i)
+	{
+		char name[48];
+		sprintf_s(name, "cmdlist.many%d", i);
+		EXPECT_EQ(1u, CountName(list, name));       // reporting itself is unchanged
+	}
+	EXPECT_EQ(3u, log.Warnings("cmdlist.many"));    // named warnings stop at three
+	EXPECT_EQ(1u, log.Warnings("5 more"));          // then one line counts the rest
+	for (int i = 0; i < 8; ++i)
+	{
+		char name[48];
+		sprintf_s(name, "cmdlist.many%d", i);
+		Dia::API::UnregisterCommand(StringCRC(name));
+	}
+}
+
 TEST_F(SimHostedCommandListTest, EmptyCatalogueAddsNothingAndNullCatalogueIsAccepted)
 {
 	ASSERT_TRUE(RegisterApi("cmdlist.api_only", "api help"));

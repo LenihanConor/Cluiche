@@ -206,6 +206,97 @@ TEST(EditorActionRegistry, DeregisterActionsForOwner_UnregistersFromDiaAPI_AndAl
 	reg.Shutdown();
 }
 
+namespace
+{
+	bool FindJsonInfo(const char* name, Dia::API::CommandInfoJson& out)
+	{
+		static Dia::Core::Containers::DynamicArrayC<Dia::API::CommandInfoJson, 256> infos;
+		infos.RemoveAll();
+		Dia::API::ListJsonCommandInfos(infos);
+		for (unsigned int i = 0; i < infos.Size(); ++i)
+		{
+			if (infos[i].name == StringCRC(name))
+			{
+				out = infos[i];
+				return true;
+			}
+		}
+		return false;
+	}
+}
+
+TEST(EditorActionRegistry, RegisterAction_ParamsReachDiaAPI_EvenAfterCallerArrayIsGone)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	{
+		Dia::API::ValueParam local[2];
+		local[0].name = "typeId";   local[0].type = "string"; local[0].required = true;  local[0].description = "Plugin type";
+		local[1].name = "force";    local[1].type = "bool";   local[1].required = false; local[1].description = "Force it";
+		EditorActionDescriptor d = MakeDescriptor("editor.params_api", "ParamsApiOwner");
+		d.meta.params     = local;
+		d.meta.paramCount = 2;
+		ASSERT_TRUE(reg.RegisterAction(d));
+		local[0].name = "clobbered";   // the caller's array is reused after registration
+	}
+
+	Dia::API::CommandInfoJson info;
+	ASSERT_TRUE(FindJsonInfo("editor.params_api", info));
+	ASSERT_EQ(2u, info.meta.paramCount);
+	ASSERT_NE(nullptr, info.meta.params);
+	EXPECT_STREQ("typeId", info.meta.params[0].name);
+	EXPECT_TRUE(info.meta.params[0].required);
+	EXPECT_STREQ("force", info.meta.params[1].name);
+
+	reg.DeregisterActionsForOwner(StringCRC("ParamsApiOwner"));
+	reg.Shutdown();
+}
+
+TEST(EditorActionRegistry, Shutdown_UnregistersEveryActionFromDiaAPI)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+	Dia::API::ValueParam p[1];
+	p[0].name = "x"; p[0].type = "int"; p[0].required = true; p[0].description = "x";
+	EditorActionDescriptor d = MakeDescriptor("editor.shutdown_api", "ShutdownApiOwner");
+	d.meta.params = p; d.meta.paramCount = 1;
+	ASSERT_TRUE(reg.RegisterAction(d));
+	ASSERT_TRUE(HasJsonCommand("editor.shutdown_api"));
+
+	reg.Shutdown();
+
+	EXPECT_FALSE(HasJsonCommand("editor.shutdown_api"));   // would dangle into the freed param copy
+}
+
+TEST(EditorActionRegistry, RegisterAction_ParamsSurviveOtherRegistrationsAndRemovals)
+{
+	EditorActionRegistry reg;
+	reg.Initialize();
+
+	Dia::API::ValueParam p[1];
+	p[0].name = "x"; p[0].type = "int"; p[0].required = true; p[0].description = "x";
+	EditorActionDescriptor keep = MakeDescriptor("editor.params_keep", "ParamsKeepOwner");
+	keep.meta.params = p; keep.meta.paramCount = 1;
+	ASSERT_TRUE(reg.RegisterAction(keep));
+
+	for (int i = 0; i < 20; ++i)   // churn: register and remove other owners' actions around it
+	{
+		char name[64];
+		sprintf_s(name, "editor.params_churn_%d", i);
+		ASSERT_TRUE(reg.RegisterAction(MakeDescriptor(name, "ParamsChurnOwner")));
+	}
+	reg.DeregisterActionsForOwner(StringCRC("ParamsChurnOwner"));
+
+	Dia::API::CommandInfoJson info;
+	ASSERT_TRUE(FindJsonInfo("editor.params_keep", info));
+	ASSERT_EQ(1u, info.meta.paramCount);
+	EXPECT_STREQ("x", info.meta.params[0].name);
+
+	reg.DeregisterActionsForOwner(StringCRC("ParamsKeepOwner"));
+	reg.Shutdown();
+}
+
 TEST(EditorActionRegistry, ExecuteAction_ParamsPassedToHandler)
 {
 	EditorActionRegistry reg;

@@ -5,6 +5,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaObservation/Metric/Counter.h>
+#include <memory>
+#include <vector>
 
 namespace Dia
 {
@@ -21,6 +23,7 @@ namespace Dia
 		{
 		public:
 			EditorActionRegistry();
+			~EditorActionRegistry();   // unregisters any DiaAPI entries still pointing at this registry
 
 			void Initialize();
 			void Shutdown();
@@ -61,6 +64,9 @@ namespace Dia
 				Dia::Core::StringCRC name;
 				ActionHandler        handler;
 				Dia::API::CommandRiskCheck riskCheck;
+				// Params copy the DiaAPI entry points at (DiaAPI keeps the pointer, not a copy). Shared so the
+				// array's address survives this entry being copied or moved inside mHandlers.
+				std::shared_ptr<const std::vector<Dia::API::ValueParam>> apiParams;
 			};
 
 			// Parallel to mManifest — same index, stores the handler the manifest omits.
