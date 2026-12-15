@@ -166,7 +166,12 @@ Requested by @docs/specs/applications/cow/systems/hexworldinspector/space-over-t
 
 ## Amendment 8 — persist bed elevation and the basin table, and keep fixed sites out of real basins (2026-11-17, DraoiHexWorldHydrology; aligned to locked GDD 2026-11-17, CHANGE-048)
 
-**Status:** `Proposed` (decided by the user 2026-11-17; not built, no AD-001 sign-off needed).
+**Status:** `Approved` (decided by the user 2026-11-17; approved to build 2026-12-14, ACs 32-37; **AC 38 deferred**, see Corrections 2026-12-14). Touches Draoi (`DraoiHexWorld`, `DraoiHexWorldTerrain`); the user signed off the new Draoi fields 2026-12-14.
+
+**Corrections 2026-12-14 (found against the code):**
+- `kWorldJsonVersion` is already 2 (bumped for depth_zone to stratum). This amendment bumps **2 to 3**. Wherever the text below says 1 to 2 or version 1, read 2 to 3 and version 2 (and version 1 if still accepted): older files import lakes-only.
+- The terrain, basin and `WorldJson` code lives in `Draoi/HexWorld/DraoiHexWorldTerrain/`, and `WorldStructure` in `DraoiHexWorld`, not CoW. New fields: a bed elevation array, a basin table and `basinsFromLakesOnly` on `WorldStructure`.
+- **AC 38 is deferred** (user, 2026-12-14): no Hearth, Nexus or world-throne placer exists in non-test code, so there is nothing to filter. Revisit when those placers are built. The threshold source (Hydrology `basin.min_cells` / `basin.min_capacity`, helper in the lower library) is decided then.
 
 Requested by @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (Grid and terrain ingest). The GDD World Generation locked the same two items on 2026-11-17 (CHANGE-048, World Generation decisions 11 and 12). The goal is that DraoiHexWorldHydrology gets the same data from an imported, `world_file` or DraoiHexWorldAssetBundle baked world as from a freshly generated one.
 
@@ -184,7 +189,7 @@ Requested by @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihe
 - Rejected: rebuilding the basin table on import, and DraoiHexWorldHydrology running its own priority-flood.
 - **World Generation writes every basin.** World Generation does not filter. Tiny depressions (fewer than 3 cells, or capacity below 1.0 wu) are in the table like any other. **DraoiHexWorldHydrology decides which are real basins** (DraoiHexWorldHydrology `MIN_BASIN_CELLS` 3, `MIN_BASIN_CAPACITY` 1.0 wu, GDD A5 TechnicalSpec 1.2); the rest route through and never flood. Note only, no World Generation work.
 - **Fixed sites stay out of real basins (new).** World Generation never places a Hearth Site, Nexus Node or world-throne cell below a real basin's spill height, so no lake DraoiHexWorldHydrology grows can drown one. Only **real** basins constrain placement, so tiny depressions do not. Corridors and crossings may lie in basins: DraoiHexWorldHydrology protects them and keeps them at worst `Fordable`. The site-placement code (World Generation Feature 9, built) needs a placement filter. The "real basin" test uses DraoiHexWorldHydrology's two thresholds. Where those two numbers live for World Generation (a shared constant or a `world_parameters` value) is TBD.
-- CoW code only (`Cluiche/CoW/`), so no AD-001 sign-off.
+- Draoi code (see Corrections 2026-12-14); the user signed off the new fields.
 
 **Acceptance criteria**
 
