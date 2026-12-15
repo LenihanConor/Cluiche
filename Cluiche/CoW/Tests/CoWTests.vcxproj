@@ -718,6 +718,8 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydroFindQueries.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\BalanceRun.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\InundationOverlayPlan.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\BasinFullnessOverlayPlan.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\FlowArrowsOverlayPlan.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

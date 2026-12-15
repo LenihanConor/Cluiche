@@ -2353,6 +2353,12 @@
     <ClCompile Include="..\World\Hydrology\Debug\InundationOverlayPlan.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\BasinFullnessOverlayPlan.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\FlowArrowsOverlayPlan.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>
