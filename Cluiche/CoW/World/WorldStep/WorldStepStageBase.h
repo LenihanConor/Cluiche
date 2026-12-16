@@ -99,6 +99,11 @@ public:
         // (non-discarded steps only), with the sim that is about to become the committed one.
         virtual void CaptureSim(TSim& /*working*/, TLatch& /*latch*/) {}
         virtual void CommitSim(TSim& /*sim*/, uint32_t /*stepDay*/) {}
+        // A spin-up result for `revision` was resolved on SimPU: accepted (promoted to pending) or dropped (stale, failed, or
+        // discarded by a cancel/restore/teardown). Also called from the job thread when the job's own result is refused by
+        // the slot. May be called more than once for a revision (a dropped result and the job's own end): idempotent by
+        // contract. Default no-op, so systems that hold nothing per spin-up are unaffected.
+        virtual void OnSpinUpResolved(uint32_t /*revision*/, bool /*accepted*/) {}
         virtual void OnStartExtra() {}
         virtual void OnStopExtra() {}
         // Restore (step 3): the system's own count check (e.g. basin_count) against the announced world.
@@ -163,10 +168,12 @@ public:
             DIA_LOG_INFO(mLogChannel, "%s: stale spin-up result for revision %u dropped", mLogChannel,
                          static_cast<unsigned>(revision));
             delete sim;
+            mHooks.OnSpinUpResolved(revision, false);
             return;
         }
         if (sim == nullptr)
         {
+            mHooks.OnSpinUpResolved(revision, false);
             const CauseCode cause = mJobCause.load(std::memory_order_acquire);
             mCause = cause;
             mHealth.SetFailing(Dia::Core::StringCRC(CauseText(cause)));
@@ -177,6 +184,7 @@ public:
         delete mPending;
         mPending = sim;
         mPendingRevision = revision;
+        mHooks.OnSpinUpResolved(revision, true);
     }
 
     // ----- world events ----------------------------------------------------------------------------
@@ -192,7 +200,7 @@ public:
         mSpinUp.Cancel();
         TSim* result = nullptr;
         uint32_t resultRevision = 0;
-        if (mSpinUp.TryTake(result, resultRevision)) { delete result; }
+        if (mSpinUp.TryTake(result, resultRevision)) { delete result; mHooks.OnSpinUpResolved(resultRevision, false); }
         mWorld.present = false;
         mRestoredValid = false;
         mHaveStash = false;
@@ -254,7 +262,7 @@ public:
         mSpinUp.Cancel();
         TSim* result = nullptr;
         uint32_t resultRevision = 0;
-        if (mSpinUp.TryTake(result, resultRevision)) { delete result; }
+        if (mSpinUp.TryTake(result, resultRevision)) { delete result; mHooks.OnSpinUpResolved(resultRevision, false); }
         delete mPending;
         mPending = nullptr;
         mRestoredValid = false;
@@ -564,7 +572,11 @@ protected:
             mJobCause.store(cause, std::memory_order_release);
         }
         mResultGeneration.store(generation, std::memory_order_release);
-        if (!mSpinUp.Complete(sim, revision)) { delete sim; }
+        if (!mSpinUp.Complete(sim, revision))
+        {
+            delete sim;
+            mHooks.OnSpinUpResolved(revision, false);
+        }
     }
 
 private:
@@ -694,7 +706,11 @@ private:
         uint32_t staleRevision = 0;
         while (!mSpinUp.TryBegin(world.revision))
         {
-            if (mSpinUp.TryTake(stale, staleRevision)) { delete stale; }   // unconsumed result of an older revision
+            if (mSpinUp.TryTake(stale, staleRevision))   // unconsumed result of an older revision
+            {
+                delete stale;
+                mHooks.OnSpinUpResolved(staleRevision, false);
+            }
             else { std::this_thread::yield(); }                             // worker mid-publish
         }
         LaunchJob(world.revision, mVisitGeneration, world);
@@ -708,7 +724,11 @@ private:
         if (mJob.joinable()) { mJob.join(); }
         TSim* leftover = nullptr;
         uint32_t leftoverRevision = 0;
-        if (mSpinUp.TryTake(leftover, leftoverRevision)) { delete leftover; }
+        if (mSpinUp.TryTake(leftover, leftoverRevision))
+        {
+            delete leftover;
+            if (callHooks) { mHooks.OnSpinUpResolved(leftoverRevision, false); }   // else ~WeatherHooks-style owners clean up
+        }
         mSpinUp.Reset();
         DropSims();
         mStepValid = false;       // Run/Commit after Stop must not touch the dropped sim

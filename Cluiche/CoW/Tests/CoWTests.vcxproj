@@ -737,6 +737,7 @@
     <ClCompile Include="Draoi/TestHydrologyPresetCatalogue.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyReach.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyScenarioGoldens.cpp" />
+    <ClCompile Include="Weather\TestWeatherCoupledSpinUpHost.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

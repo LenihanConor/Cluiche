@@ -13,6 +13,7 @@
 #include <Shared/Debug/RecordsCommandHelper.h>
 #include <World/Weather/BiomeSeasonalBaseline.h>
 #include <World/Weather/HydrologyInputsProvider.h>
+#include <World/Weather/HydrologySpinUpHost.h>
 #include <World/Weather/WeatherCause.h>
 #include <World/Weather/WeatherEntry.h>
 #include <World/Weather/WeatherLatch.h>
@@ -83,7 +84,12 @@ struct SpinUpInput
     Draoi::HexWorld::Weather::ClimateCycles climate;
     bool hasClimate = false;
     uint64_t climateFreezeDay = 0;   // the day the spin-up's cycle offsets are frozen at (the calendar start; 0 when unknown)
+    // The coupled spin-up host as it was when this world was announced (null = Weather spins up alone). Snapshotted on SimPU so
+    // the job thread never reads the stage's mutable pointer.
+    IHydrologySpinUpHost* hydrologyHost = nullptr;
 };
+
+enum class CoupledDecision : uint8_t { kPending, kTaken, kNull, kCancelled };
 
 // A read-only view over the committed fields. cellCount 0 (fields null) before the stage has a sim for the target world.
 struct WeatherSnapshot
@@ -135,6 +141,23 @@ public:
     void AddGenesisStorms(const Draoi::HexWorld::Weather::WeatherSimulation& working, WeatherLatch& latch);
 
     void OnStopExtra() override { side.Reset(); }
+
+    ~WeatherHooks() override;
+
+    // ----- coupled spin-up (the IHydrologySpinUpHost seam) -----------------------------------------------------------------
+    // One record per announced revision, under mLock. The ticket is held from BeginSpinUp until exactly one of
+    // CompleteSpinUp / Destroy takes it (erasing it from the record), so a second resolve is a no-op.
+    // The host pointer SetHydrologySpinUpHost sets; read on SimPU only (OnWorldComplete copies it into the SpinUpInput).
+    IHydrologySpinUpHost* hydrologySpinUpHost = nullptr;
+    // SimPU, at announce: the revision's decision is Pending with a host, Null without one.
+    void RegisterCoupling(uint32_t revision, IHydrologySpinUpHost* host);
+    // Job thread: asks the host for a ticket and records the answer. Returns the ticket (null = Weather alone).
+    void* BeginCoupling(uint32_t revision, IHydrologySpinUpHost& host, const HydrologySpinUpStart& start);
+    // Completes (accepted) or destroys (not accepted) the revision's ticket if it still holds one. Any thread.
+    void ResolveCoupling(uint32_t revision, bool accepted);
+    CoupledDecision GetCoupledDecision(uint32_t revision) const;
+    // Spin-up result resolution (the base calls it at the accept site and every drop site).
+    void OnSpinUpResolved(uint32_t revision, bool accepted) override { ResolveCoupling(revision, accepted); }
 
     // Bumped (SimPU) whenever the committed fields change: a commit, a restore, an applied preset. The cell layers use it
     // as their version (task 11); a fresh sim is detected by its address, not here.
@@ -309,7 +332,18 @@ private:
     bool mProviderLogged = false;
     bool mBaselineDegraded = false;
 
+    struct Coupling
+    {
+        uint32_t revision = 0;
+        IHydrologySpinUpHost* host = nullptr;
+        void* ticket = nullptr;
+        CoupledDecision decision = CoupledDecision::kPending;
+    };
+    static constexpr size_t kCouplingHistory = 8;
+    Coupling* FindCoupling(uint32_t revision);   // caller holds mLock
+
     mutable std::mutex mLock;
+    std::vector<Coupling> mCouplings;
     std::vector<std::pair<uint32_t, std::shared_ptr<const SpinUpInput>>> mInputs;
     std::atomic<uint32_t> mLatestRevision{0};   // 0 = none; a job whose revision differs has been superseded
 };
@@ -368,6 +402,12 @@ public:
     void SetBaselineProvider(IBiomeSeasonalBaseline* provider) { hooks.baselineProvider = provider; }
     void SetHydrologyProvider(IHydrologyInputsProvider* provider) { hooks.hydrologyProvider = provider; }
     IHydrologyInputsProvider* GetHydrologyProvider() const { return hooks.hydrologyProvider; }
+    // The coupled spin-up host (null = Weather spins up alone). Borrowed; SimPU only. Snapshotted into each world's
+    // SpinUpInput at OnWorldComplete, so the spin-up job never reads this member.
+    void SetHydrologySpinUpHost(IHydrologySpinUpHost* host) { hooks.hydrologySpinUpHost = host; }
+    // SimPU-readable (thread-safe): how the coupling for a revision went. Pending until BeginSpinUp answers (or the revision
+    // is unknown); Taken = a ticket is held (or was completed); Null = no host or the host declined; Cancelled = destroyed.
+    CoupledDecision CoupledSpinUpDecision(uint32_t revision) const { return hooks.GetCoupledDecision(revision); }
     bool HasBaselineProvider() const { return hooks.baselineProvider != nullptr; }   // for the debug info query
     // Called after commit with the step's week and season; the module posts WeatherUpdated on the bus.
     void SetPublishSeam(std::function<void(uint64_t, Draoi::HexWorld::Weather::Season)> fn) { hooks.publishWeather = std::move(fn); }

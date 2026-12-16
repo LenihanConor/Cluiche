@@ -51,6 +51,106 @@ void WeatherHooks::Publish(uint32_t revision, std::shared_ptr<const SpinUpInput>
     mLatestRevision.store(revision, std::memory_order_release);
 }
 
+WeatherHooks::~WeatherHooks()
+{
+    // Every job has been joined by now (the base's Teardown ran first): destroy any ticket still held.
+    for (Coupling& c : mCouplings)
+    {
+        if (c.ticket != nullptr && c.host != nullptr) { c.host->Destroy(c.ticket); c.ticket = nullptr; }
+    }
+}
+
+WeatherHooks::Coupling* WeatherHooks::FindCoupling(uint32_t revision)
+{
+    for (Coupling& c : mCouplings)
+    {
+        if (c.revision == revision) { return &c; }
+    }
+    return nullptr;
+}
+
+void WeatherHooks::RegisterCoupling(uint32_t revision, IHydrologySpinUpHost* host)
+{
+    IHydrologySpinUpHost* oldHost = nullptr;
+    void* oldTicket = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        for (size_t i = 0; i < mCouplings.size(); ++i)
+        {
+            if (mCouplings[i].revision == revision)
+            {
+                oldHost = mCouplings[i].host;
+                oldTicket = mCouplings[i].ticket;
+                mCouplings.erase(mCouplings.begin() + i);
+                break;
+            }
+        }
+        Coupling c;
+        c.revision = revision;
+        c.decision = host != nullptr ? CoupledDecision::kPending : CoupledDecision::kNull;
+        mCouplings.push_back(c);
+        // Trim the oldest records, but never one still holding a ticket.
+        for (size_t i = 0; i < mCouplings.size() && mCouplings.size() > kCouplingHistory;)
+        {
+            if (mCouplings[i].ticket == nullptr) { mCouplings.erase(mCouplings.begin() + i); }
+            else { ++i; }
+        }
+    }
+    if (oldTicket != nullptr && oldHost != nullptr) { oldHost->Destroy(oldTicket); }   // the same revision announced again
+}
+
+void* WeatherHooks::BeginCoupling(uint32_t revision, IHydrologySpinUpHost& host, const HydrologySpinUpStart& start)
+{
+    void* ticket = host.BeginSpinUp(revision, start);
+    std::lock_guard<std::mutex> guard(mLock);
+    Coupling* c = FindCoupling(revision);
+    if (c == nullptr)
+    {
+        mCouplings.emplace_back();
+        c = &mCouplings.back();
+        c->revision = revision;
+    }
+    c->host = &host;
+    c->ticket = ticket;
+    c->decision = ticket != nullptr ? CoupledDecision::kTaken : CoupledDecision::kNull;
+    return ticket;
+}
+
+void WeatherHooks::ResolveCoupling(uint32_t revision, bool accepted)
+{
+    IHydrologySpinUpHost* host = nullptr;
+    void* ticket = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        Coupling* c = FindCoupling(revision);
+        if (c == nullptr || c->ticket == nullptr) { return; }   // nothing held, or already resolved
+        host = c->host;
+        ticket = c->ticket;
+        c->ticket = nullptr;
+        if (!accepted) { c->decision = CoupledDecision::kCancelled; }
+    }
+    if (accepted)
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: coupled spin-up for world %u accepted", static_cast<unsigned>(revision));
+        host->CompleteSpinUp(ticket, revision);
+    }
+    else
+    {
+        DIA_LOG_INFO(kLogChannel, "WTH: coupled spin-up for world %u ended without a result", static_cast<unsigned>(revision));
+        host->Destroy(ticket);
+    }
+}
+
+CoupledDecision WeatherHooks::GetCoupledDecision(uint32_t revision) const
+{
+    std::lock_guard<std::mutex> guard(mLock);
+    for (const Coupling& c : mCouplings)
+    {
+        if (c.revision == revision) { return c.decision; }
+    }
+    return CoupledDecision::kPending;
+}
+
 void WeatherHooks::Invalidate()
 {
     std::lock_guard<std::mutex> guard(mLock);
@@ -120,12 +220,42 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
         uint32_t revision;
         bool cancelled;
         const WeatherSimulation* sim;
-    } progress{this, world.revision, false, &sim};
+        Draoi::HexWorld::Weather::WeatherRunner* runner;
+        IHydrologySpinUpHost* host;
+        Dia::ParallelExecutor::IParallelExecutor* executor;
+        void* ticket;
+        bool coupled;
+    } progress{this, world.revision, false, &sim, nullptr, input->hydrologyHost, &executor, nullptr, false};
     // Called with the weeks done: 0 before the first week, then after each week. A completed week i fires onSpinUpWeek(i).
     auto onProgress = [](void* context, uint32_t weeksDone) -> bool {
         Progress& p = *static_cast<Progress*>(context);
         if (weeksDone > 0 && p.hooks->onSpinUpWeek) { p.hooks->onSpinUpWeek(weeksDone - 1); }
         if (weeksDone > 0 && p.hooks->onSpinUpWeekSim) { p.hooks->onSpinUpWeekSim(weeksDone - 1, *p.sim); }
+        if (weeksDone == 0 && p.host != nullptr && p.runner != nullptr)
+        {
+            // The start arrays are valid here (all 0 with no climate cycles); the host copies what it keeps.
+            HydrologySpinUpStart start;
+            start.coldness = p.runner->StartColdnessArray();
+            start.snowSurvivesSummer = p.runner->StartSnowSurvivesSummerArray();
+            start.cellCount = p.runner->GetStartCellCount();
+            p.ticket = p.hooks->BeginCoupling(p.revision, *p.host, start);
+            p.coupled = p.ticket != nullptr;
+            if (p.coupled)
+            {
+                DIA_LOG_INFO(kLogChannel, "WTH: coupled spin-up started for world %u", static_cast<unsigned>(p.revision));
+            }
+        }
+        else if (weeksDone > 0 && p.coupled)
+        {
+            // The week is committed: the host reads the committed fields. A false return abandons the coupling only.
+            if (!p.host->Step(p.ticket, *p.sim, weeksDone - 1, *p.executor))
+            {
+                p.coupled = false;
+                DIA_LOG_WARNING(kLogChannel, "WTH: coupled spin-up for world %u abandoned by the host after week %u, Weather continues alone",
+                                static_cast<unsigned>(p.revision), static_cast<unsigned>(weeksDone));
+                p.hooks->ResolveCoupling(p.revision, false);
+            }
+        }
         if (p.hooks->mLatestRevision.load(std::memory_order_acquire) != p.revision) { p.cancelled = true; return false; }
         return true;
     };
@@ -133,15 +263,21 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
     // The climate is the input's own copy (initialised at announce, immutable here); frozen at the start day for all weeks
     // (F8 AC 37-38). The live climate is bound later, at the first Capture (BindClimate). Calendar offset 0.
     WeatherRunner runner(*input->registry, sim);
+    progress.runner = &runner;
     const bool started = runner.Start(input->terrain, input->params, nullptr, input->spinupWeeks, executor, 0,
                                       input->hasClimate ? &input->climate : nullptr, input->climateFreezeDay, onProgress, &progress);
     sim.SetClimate(nullptr);   // the input may be dropped once the job ends: the sim must not keep a pointer into it
     if (!started)
     {
         if (!progress.cancelled) { failCause(); }
+        ResolveCoupling(world.revision, false);   // no result: a ticket still held is destroyed here
         return false;
     }
-    if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { return false; }
+    if (mLatestRevision.load(std::memory_order_acquire) != world.revision)
+    {
+        ResolveCoupling(world.revision, false);
+        return false;
+    }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - spinUpStart).count();
     DIA_LOG_INFO(kLogChannel, "WTH: spin-up finished for world %u in %.1f ms", static_cast<unsigned>(world.revision), ms);
     return true;
@@ -1559,6 +1695,7 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     hooks.SnapshotParameters(input->params);
     input->registry = hooks.registry;
     input->spinupWeeks = hooks.spinupWeeks;
+    input->hydrologyHost = hooks.hydrologySpinUpHost;   // snapshot: the job reads only this copy
     // The spin-up's own climate (AC 37-38): built here on SimPU from this world, so the worker reads it const. Frozen at day 0:
     // the stage has no calendar start at announce time. A failed init leaves the spin-up climate-less; BindClimate reports it.
     if (hooks.climateSet.cycles.Size() > 0)
@@ -1569,6 +1706,7 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
             DIA_LOG_INFO(kLogChannel, "WTH: world %u spin-up runs without climate cycles (not initialised)", static_cast<unsigned>(revision));
         }
     }
+    hooks.RegisterCoupling(revision, input->hydrologyHost);
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
 }

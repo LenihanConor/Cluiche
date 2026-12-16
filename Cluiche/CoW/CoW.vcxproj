@@ -450,6 +450,7 @@
     <ClInclude Include="World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.h" />
     <ClInclude Include="World\Hydrology\Debug\HydrologyDebugDomain.h" />
     <ClInclude Include="World\Hydrology\Debug\HydrologyDebugStats.h" />
+    <ClInclude Include="World\Weather\HydrologySpinUpHost.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

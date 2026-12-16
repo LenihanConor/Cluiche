@@ -2410,6 +2410,9 @@
     <ClCompile Include="Hydrology\TestHydrologyScenarioGoldens.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Weather\TestWeatherCoupledSpinUpHost.cpp">
+      <Filter>Weather</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>
