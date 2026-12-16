@@ -8,8 +8,8 @@
   </style>
 </head>
 <body>
-  <main>
-    <h1>Hello Editor Plugin</h1>
+  <main data-testid="hello-root">
+    <h1 data-testid="hello-title">Hello Editor Plugin</h1>
     <p>This panel was loaded through the full plugin discovery pipeline:</p>
     <p><code>REGISTER_EDITOR_PLUGIN</code> &rarr; <code>EditorPluginRegistry</code>
        &rarr; <code>EditorManifestLoader</code> &rarr; <code>OnLoad</code>

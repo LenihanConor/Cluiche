@@ -11,6 +11,9 @@
         "scenarios/cluicheeditor/blackboardinspector/test_live_blackboard.py",
         "scenarios/cluicheeditor/economyinspector/test_live_economy.py",
         "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_dummy.py",
-        "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_arena.py"
+        "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_arena.py",
+        "scenarios/cluicheeditor/hello/test_load_hello.py",
+        "scenarios/cluicheeditor/home/test_reload_home.py",
+        "scenarios/cluicheeditor/outputconsole/test_filter_log.py"
     ]
 }

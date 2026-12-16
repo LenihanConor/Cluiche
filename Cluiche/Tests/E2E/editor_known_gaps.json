@@ -63,18 +63,6 @@
     {
       "plugin": "GameConnectionEditorPlugin",
       "reason": "pre-existing"
-    },
-    {
-      "plugin": "HelloEditorPlugin",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "HomeEditorPlugin",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "OutputConsoleEditorPlugin",
-      "reason": "pre-existing"
     }
   ]
 }

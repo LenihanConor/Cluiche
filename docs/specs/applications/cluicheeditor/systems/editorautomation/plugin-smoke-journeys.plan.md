@@ -18,7 +18,7 @@ Reference journeys: `Cluiche/Tests/E2E/scenarios/cluicheeditor/applicationflowin
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 1 | Deploy-rule check over all plug-ins; fix any missing `UI/dist/*` rule | RED-GREEN: check fails for a removed rule, passes for all | Done | sonnet | 9 tests pass. DiaAIInspector has no UI source (allowlisted); decision needed before task 5 |
-| 2 | Tier A group 1: Hello, Home, OutputConsole (testids, get_state, journey, known-gap removal) | Journey passes; coverage drops the 3 gaps | Pending | sonnet | |
+| 2 | Tier A group 1: Hello, Home, OutputConsole (testids, get_state, journey, known-gap removal) | Journey passes; coverage drops the 3 gaps | Done | sonnet | 3 journeys pass; Hello/Home/OutputConsole UIs are static so click = Plugin Browser load/unload (Home) or filter toggle (OutputConsole, DOM-asserted) |
 | 3 | Tier A group 2: SchemaBrowser, PythonConsole (`1+1`), Pipeline | Journeys pass; gaps removed | Pending | sonnet | |
 | 4 | Tier A group 3: AssetCatalogue, EntityTemplate, Scene on `small_project` | Journeys pass; gaps removed | Pending | sonnet | |
 | 5 | Tier B group 1: Entity, AI, Perf on the live-game fixture | Journeys pass serially; gaps removed | Pending | sonnet | |

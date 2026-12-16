@@ -25,6 +25,7 @@ namespace Dia
 
 		private:
 			bool mLoaded;
+			PluginServiceLocator* mServices = nullptr;
 		};
 	}
 }
