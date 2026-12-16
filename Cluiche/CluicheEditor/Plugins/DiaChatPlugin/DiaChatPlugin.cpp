@@ -5,6 +5,9 @@
 #include <DiaEditor/Plugin/EditorPluginContext.h>
 #include <DiaEditor/UI/WebUIBridge.h>
 #include <DiaEditor/EditorActions/EditorActionRegistryService.h>
+#include <DiaEditor/EditorActions/EditorActionDescriptor.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 #include <DiaEditor/EditorActions/EditorActionQueueService.h>
 #include <DiaEditor/Plugin/PluginServiceLocator.h>
 #include <DiaPython/Lifecycle/Lifecycle.h>
@@ -112,6 +115,8 @@ namespace CluicheEditor
 			mBridge = new ChatPanelBridge(mWebBridge);
 		else
 			mBridge->Initialize(mWebBridge);
+
+		RegisterGetStateAction();
 
 		// ------------------------------------------------------------------
 		// 1. Ensure Python is initialized and scripts/ is on sys.path.
@@ -252,6 +257,7 @@ namespace CluicheEditor
 					DIA_LOG_INFO("Chat", "chat.send_message received");
 					std::string text = data.get("text", "").asString();
 					std::string mode = data.get("context_mode", "full_context").asString();
+					if (mBridge) mBridge->OnUserMessageSent();
 					DispatchSendMessage(text, mode);
 				});
 
@@ -301,9 +307,10 @@ namespace CluicheEditor
 
 			mWebBridge->RegisterEventHandler(
 				Dia::Core::StringCRC("chat.clear_history"),
-				[](const Json::Value& /*data*/)
+				[this](const Json::Value& /*data*/)
 				{
 					DIA_LOG_INFO("Chat", "chat.clear_history received");
+						if (mBridge) mBridge->OnHistoryCleared();
 					Dia::Python::ExecuteString("import dia_chat; dia_chat.clear_history()");
 				});
 
@@ -489,6 +496,31 @@ namespace CluicheEditor
 			"notify_bridge(topic, payload_json) -> None");
 	}
 
+	// Registers chat.get_state (read-only): the minimum the F7 smoke journey asserts.
+	void DiaChatPlugin::RegisterGetStateAction()
+	{
+		if (mRegistry == nullptr)
+			return;
+
+		Dia::Editor::EditorActionDescriptor getState;
+		getState.name = Dia::Core::StringCRC("chat.get_state");
+		getState.meta.description = "Returns { loaded, backend, model, available, message_count, last_role } for the AI chat panel. Read-only; used by the editor smoke journey.";
+		getState.meta.category = "chat";
+		getState.meta.owner = "DiaChatPlugin";
+		getState.meta.effect = Dia::API::CommandEffect::kObserve;
+		getState.dispatchThread = Dia::Editor::DispatchThread::kCallerThread;
+		getState.handler = [this](const Json::Value& /*params*/) -> Json::Value
+		{
+			Json::Value result;
+			std::lock_guard<std::mutex> lock(mBridgeMutex);
+			if (mBridge != nullptr)
+				result = mBridge->GetStateSnapshot();
+			result["loaded"] = (mBridge != nullptr);
+			return result;
+		};
+		mRegistry->RegisterAction(getState);
+	}
+
 	void DiaChatPlugin::RegisterStubHandlers()
 	{
 		// Fallback when Python init fails — just log; UI stays silent.
@@ -508,6 +540,9 @@ namespace CluicheEditor
 		if (mSendThread.joinable())
 			mSendThread.join();
 
+		if (mRegistry != nullptr)
+			mRegistry->DeregisterActionsForOwner(Dia::Core::StringCRC("DiaChatPlugin"));
+
 		if (mWebBridge != nullptr)
 		{
 			mWebBridge->UnregisterEventHandler(Dia::Core::StringCRC("chat.send_message"));
@@ -520,9 +555,13 @@ namespace CluicheEditor
 			mWebBridge = nullptr;
 		}
 
-		delete mBridge;
-		mBridge = nullptr;
+		{
+			std::lock_guard<std::mutex> lock(mBridgeMutex);
+			delete mBridge;
+			mBridge = nullptr;
+		}
 		mActionQueue = nullptr;
+		mRegistry = nullptr;
 	}
 
 	void DiaChatPlugin::OnUpdate(float deltaTime)

@@ -25,6 +25,7 @@
         "scenarios/cluicheeditor/pipeline/test_toggle_force.py",
         "scenarios/cluicheeditor/assetcatalogue/test_delete_record.py",
         "scenarios/cluicheeditor/entitytemplateeditor/test_select_template.py",
-        "scenarios/cluicheeditor/sceneeditor/test_select_entity.py"
+        "scenarios/cluicheeditor/sceneeditor/test_select_entity.py",
+        "scenarios/cluicheeditor/chatplugin/test_send_message.py"
     ]
 }

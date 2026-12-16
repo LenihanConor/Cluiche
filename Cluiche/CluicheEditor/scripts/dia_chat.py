@@ -32,6 +32,16 @@ def _history_path(project_path):
 _SETTINGS_PATH = os.path.join('Cluiche', 'out', 'CluicheEditor', 'chat', 'settings.json')
 
 
+# Editor automation only: DIA_CHAT_BACKEND=fake swaps in the offline FakeBackend (dia_chat_backends)
+# for the whole session and makes chat read/write no saved state (settings, history).
+_FAKE_BACKEND_NAME = "fake"
+_FAKE_MODEL = "fake-model"
+
+
+def _fake_backend_requested():
+    return os.environ.get("DIA_CHAT_BACKEND", "").strip().lower() == _FAKE_BACKEND_NAME
+
+
 def _load_backend_settings():
     """Return (backend_name, model) from persisted settings, or defaults."""
     try:
@@ -1026,6 +1036,8 @@ def initialize(token_callback, manifest_getter, execute_action, confirm_callback
     """
     global _orchestrator, _notify_bridge
     _notify_bridge = notify_bridge
+    if _fake_backend_requested():
+        project_path = ""  # automation: no persisted history read or written
     _orchestrator = ChatOrchestrator(
         token_callback=token_callback,
         manifest_getter=manifest_getter,
@@ -1079,7 +1091,8 @@ def set_backend(backend_name, model):
         backend = create_backend(backend_name, model)
         if _orchestrator is not None:
             _orchestrator.set_backend(backend, backend_name_hint=backend_name)
-            _save_backend_settings(backend_name, model)
+            if not _fake_backend_requested():
+                _save_backend_settings(backend_name, model)
         else:
             _LOG.warning(
                 "dia_chat: set_backend called before initialize(); "
@@ -1102,6 +1115,10 @@ def startup_probe():
     Called by C++ at plugin startup instead of the hardcoded set_backend().
     Falls back to ollama/qwen2.5-coder:14b if no settings file exists.
     """
+    if _fake_backend_requested():
+        _LOG.info("dia_chat: startup_probe: DIA_CHAT_BACKEND=fake, using the offline fake backend")
+        set_backend(_FAKE_BACKEND_NAME, _FAKE_MODEL)
+        return
     backend_name, model = _load_backend_settings()
     _LOG.info("dia_chat: startup_probe: loaded backend=%s model=%s", backend_name, model)
     set_backend(backend_name, model)
@@ -1115,6 +1132,20 @@ def query_model_list(backend_name):
     dropdown can be refreshed without switching the active backend.
     Pushes chat.backend_status { status: 'model_list', backend, models }.
     """
+    if _fake_backend_requested():
+        # Automation: never probe a real backend; (re)announce the fake so a late-mounting UI picks it up.
+        if _notify_bridge is not None:
+            try:
+                _notify_bridge('chat.backend_status', {
+                    'status': 'ok',
+                    'backend': _FAKE_BACKEND_NAME,
+                    'model': _FAKE_MODEL,
+                    'models': [_FAKE_MODEL],
+                    'available': True,
+                })
+            except Exception as exc:
+                _LOG.warning("dia_chat: query_model_list notify failed: %s", exc)
+        return
     try:
         from dia_chat_backends import create_backend
         backend = create_backend(backend_name)

@@ -94,4 +94,22 @@ describe('ChatPanel', () => {
 
         expect(screen.getByText('Hello! Ask me anything about Dia.')).toBeTruthy();
     });
+
+    // UI contract (EditorAutomation F7): stable data-testids used by the chat smoke journey and listed in
+    // diachatplugin.module.md. Keep this list and that section in step.
+    it('renders the data-testid contract', () => {
+        render(<ChatPanel />);
+        for (const id of ['chat-root', 'chat-input', 'chat-send', 'chat-backend-status']) {
+            expect(screen.getByTestId(id)).toBeTruthy();
+        }
+        expect(screen.getByTestId('chat-backend-status').getAttribute('data-available')).toBe('false');
+    });
+
+    it('renders chat-message-user after a send', () => {
+        render(<ChatPanel />);
+        const textarea = screen.getByTestId('chat-input');
+        fireEvent.change(textarea, { target: { value: 'ping' } });
+        fireEvent.click(screen.getByTestId('chat-send'));
+        expect(screen.getByTestId('chat-message-user').textContent).toBe('ping');
+    });
 });

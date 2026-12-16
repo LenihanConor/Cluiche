@@ -201,7 +201,7 @@ function MessageBubble({
                 justifyContent: 'center',
                 marginBottom: 8,
             }}>
-                <span style={{
+                <span data-testid="chat-message-system" style={{
                     color: C.textMuted,
                     fontSize: 11,
                     fontStyle: 'italic',
@@ -224,7 +224,7 @@ function MessageBubble({
         }}>
             <Avatar role={msg.role} />
             <div style={{ maxWidth: '75%', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <div style={{
+                <div data-testid={`chat-message-${msg.role}`} style={{
                     background: isUser ? C.userAvatarBg : '#222',
                     border: `1px solid ${isUser ? '#3a6090' : C.border}`,
                     borderRadius: 6,
@@ -851,7 +851,7 @@ export function ChatPanel() {
     const showEmpty = messages.length === 0 && !isStreaming;
 
     return (
-        <div style={{
+        <div data-testid="chat-root" style={{
             height: '100%',
             display: 'flex',
             flexDirection: 'column',
@@ -872,7 +872,12 @@ export function ChatPanel() {
                 flexShrink: 0,
             }}>
                 {/* Status dot */}
-                <div style={{
+                <div
+                    data-testid="chat-backend-status"
+                    data-backend={backendStatus.backend}
+                    data-model={backendStatus.model}
+                    data-available={backendStatus.available ? 'true' : 'false'}
+                    style={{
                     width: 8,
                     height: 8,
                     borderRadius: '50%',
@@ -905,6 +910,7 @@ export function ChatPanel() {
                     <option value="ollama">Ollama</option>
                     <option value="claude">Claude</option>
                     <option value="gemini">Gemini</option>
+                    {backendStatus.backend === 'fake' && <option value="fake">Fake (automation)</option>}
                 </select>
 
                 {/* Model dropdown */}
@@ -1137,6 +1143,7 @@ export function ChatPanel() {
                 {/* Textarea + send button row */}
                 <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end' }}>
                     <textarea
+                        data-testid="chat-input"
                         value={inputText}
                         onChange={e => setInputText(e.target.value)}
                         onKeyDown={handleKeyDown}
@@ -1161,6 +1168,7 @@ export function ChatPanel() {
                         }}
                     />
                     <button
+                        data-testid="chat-send"
                         onClick={() => handleSend()}
                         disabled={!inputText.trim() || isStreaming}
                         title="Send (Enter)"

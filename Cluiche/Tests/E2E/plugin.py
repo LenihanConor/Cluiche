@@ -244,6 +244,14 @@ def _as_list(x):
     return x if isinstance(x, (list, tuple)) else [x]
 
 
+def _module_env(module):
+    """env= of the journey marker on the module (pytestmark): extra environment variables for the editor process."""
+    env = {}
+    for m in [m for m in _as_list(getattr(module, "pytestmark", [])) if m.name == "journey"]:
+        env.update(m.kwargs.get("env") or {})
+    return env
+
+
 def _module_game(module):
     """game= of the journey marker on the module's tests ('<app>/<stage>'); None when no journey names a game."""
     games = set()
@@ -281,7 +289,7 @@ def editor_app(request):
     fixture = _module_fixture(request.module)
     game = _module_game(request.module)
     if game is None:
-        ed = _launch_editor(request.config, fixture=fixture)
+        ed = _launch_editor(request.config, fixture=fixture, extra_env=_module_env(request.module) or None)
         _editor_apps(request.config)[request.module] = ed
         try:
             yield ed
