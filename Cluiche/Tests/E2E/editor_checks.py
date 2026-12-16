@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager
 
 from editor_fixtures import snapshot_tree
-from editor_native import wait_native
+from editor_native import NativeWaitTimeout, wait_native
 
 # ---------------------------------------------------------------------------
 # Shared helpers: step tracking
@@ -435,3 +435,78 @@ def reconnect(*, plugin, client, connect, disconnect, connection_cmd, is_connect
             _run_action(connect, plugin, client)
         with step("native state reports connected again"):
             wait_conn("did not recover after reconnect", True)
+
+
+# ---------------------------------------------------------------------------
+# topic_coverage
+# ---------------------------------------------------------------------------
+
+# type id -> native prefix (LiveConnectionPluginBase ctor arg; every such plug-in answers <prefix>.get_state with the
+# topics it subscribed to). DiaAssetRuntimeInspector is not a LiveConnectionPluginBase (it talks to the game through
+# commands, not state topics), so it has no get_state topics and is not covered here.
+TOPIC_INSPECTORS = {
+    "DiaBlackboardInspector": "blackboard_inspector",
+    "DiaAIInspector": "ai_inspector",
+    "DiaEconomyInspector": "economy_inspector",
+    "DiaScalarFieldInspector": "scalarfield_inspector",
+    "DiaPerfInspector": "perf_inspector",
+    "DiaApplicationFlowInspector": "app_flow_inspector",
+    "DiaEntityInspector": "entity_inspector",
+}
+
+# DiaAIInspector has no UI (backlog row "DiaAIInspector UI"): loading it logs this one error, tolerated here only.
+_KNOWN_LOG_ERRORS = ("dia://plugins/aiinspector/index.html", "ERR_UNKNOWN_URL_SCHEME")
+
+
+def topic_coverage(*, stage, ui, client, game_client, log_errors=None, inspectors=None, gaps_file=None,
+                   connect_timeout=30, settle_timeout=10):
+    """Every live inspector's subscribed topics (<prefix>.get_state) vs the topics the game published (debug.topics).
+
+    Loads each inspector through the Plugin Browser UI, waits (bounded) for them to connect, then compares via
+    topic_coverage.compute_coverage. Fails with format_failures output. `log_errors` (editor_log_errors) when given:
+    the editor log may hold only the known AI-inspector no-UI error."""
+    import topic_coverage as tc
+    inspectors = inspectors or TOPIC_INSPECTORS
+    gaps = tc.load_gaps(gaps_file or tc.TOPIC_GAPS_FILE)
+    with check("topic_coverage"):
+        pb = ui.plugin("pluginbrowser")
+        with step("load every live inspector from the plugin browser UI"):
+            pb.wait_for("pb-list", timeout=30)
+            for type_id in inspectors:
+                pb.wait_for(f"pb-load-{type_id}")
+                pb.click(f"pb-load-{type_id}")
+                pb.wait_for(f"pb-unload-{type_id}")
+            wait_native(client, "plugin_browser.get_available",
+                        lambda r: all(any(p["typeId"] == t and p["loaded"] for p in r["plugins"]) for t in inspectors),
+                        timeout=30)
+
+        with step("inspectors connect to the game"):
+            for prefix in inspectors.values():
+                wait_native(client, f"{prefix}.get_state", lambda r: r.get("connected") is True, timeout=connect_timeout)
+
+        verdict = {}
+
+        def settled(reply):
+            # Topics arrive a few frames after connect: poll until the verdict is clean, keep the last one on timeout.
+            subscribed = {prefix: tc.subscribed_from_get_state(prefix, _native(client, f"{prefix}.get_state"))
+                          for prefix in inspectors.values()}
+            verdict["failures"] = tc.compute_coverage(stage, subscribed, reply.get("topics", []), gaps)
+            return not verdict["failures"]
+
+        with step("read subscribed and published topics"):
+            try:
+                wait_native(game_client, "debug.topics", settled, timeout=settle_timeout)
+            except NativeWaitTimeout:
+                if "failures" not in verdict:
+                    raise
+        failures = verdict["failures"]
+
+        if log_errors is not None:
+            with step("editor log holds only the known AI-inspector no-UI error"):
+                other = [e for e in log_errors() if not all(k in str(e) for k in _KNOWN_LOG_ERRORS)]
+                if other:
+                    fail(f"unexpected editor log error(s): {other[:3]!r}")
+
+        with step("coverage verdict"):
+            if failures:
+                fail(tc.format_failures(failures))

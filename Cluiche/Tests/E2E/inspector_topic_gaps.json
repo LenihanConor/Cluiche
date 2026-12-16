@@ -1,0 +1,158 @@
+{
+  "gaps": [
+    {
+      "stage": "DummyStage",
+      "inspector": "scalarfield_inspector",
+      "topic": "scalarfield.state",
+      "reason": "No game publishes scalarfield.state.",
+      "owner": "Feature 5 gap list; fix is a SimPU publisher module in the ScalarField test stage"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "scalarfield_inspector",
+      "topic": "scalarfield.state",
+      "reason": "No game publishes scalarfield.state.",
+      "owner": "Feature 5 gap list; fix is a SimPU publisher module in the ScalarField test stage"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "ai_inspector",
+      "topic": "ai_budget.state",
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "ai_inspector",
+      "topic": "utility_ai.state",
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "ai_inspector",
+      "topic": "rules.state",
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "ai_inspector",
+      "topic": "htn.state",
+      "reason": "DummyStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "ai_inspector",
+      "topic": "ai_budget.state",
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "ai_inspector",
+      "topic": "utility_ai.state",
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "ai_inspector",
+      "topic": "rules.state",
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "ai_inspector",
+      "topic": "htn.state",
+      "reason": "ArenaTestStage hosts no AIBudgetModule or AI entities, and the AI plug-in has no UI.",
+      "owner": "Feature 4 / backlog row DiaAIInspector UI"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "app_flow_inspector",
+      "topic": "app.event",
+      "reason": "Event-only topic: published since game start, but no application event occurs after the inspector connects, so it receives nothing.",
+      "owner": "Feature 5 gap list; needs a stage that triggers an app event after connect"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "entity_inspector",
+      "topic": "entity.inspect",
+      "reason": "Published only in answer to an entity.inspect_request; nothing requests an inspect on this stage.",
+      "owner": "Feature 5 gap list; entity-inspect needs a request driver (EntityTestStage journey)"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.schema",
+      "reason": "DummyStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.instances",
+      "reason": "DummyStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.modifiers",
+      "reason": "DummyStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "DummyStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.events",
+      "reason": "DummyStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "app_flow_inspector",
+      "topic": "app.event",
+      "reason": "Event-only topic: published since game start, but no application event occurs after the inspector connects, so it receives nothing.",
+      "owner": "Feature 5 gap list; needs a stage that triggers an app event after connect"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "entity_inspector",
+      "topic": "entity.inspect",
+      "reason": "Published only in answer to an entity.inspect_request; nothing requests an inspect on this stage.",
+      "owner": "Feature 5 gap list; entity-inspect needs a request driver (EntityTestStage journey)"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.schema",
+      "reason": "ArenaTestStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.instances",
+      "reason": "ArenaTestStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.modifiers",
+      "reason": "ArenaTestStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    },
+    {
+      "stage": "ArenaTestStage",
+      "inspector": "economy_inspector",
+      "topic": "economy.events",
+      "reason": "ArenaTestStage hosts no economy simulation (EconomyInspectorModule publishes only on EconomyTestStage).",
+      "owner": "Feature 5 gap list; covered by test_live_economy on EconomyTestStage"
+    }
+  ]
+}
