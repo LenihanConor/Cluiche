@@ -8,6 +8,7 @@
 #include <Types/InspectorPublishStreamSink.h>
 #include <DiaCellLayers/Testing/LogCapture.h>
 #include <DiaDebugServer/InspectorDataSourceBase.h>
+#include <DiaEntity/DebugDataTypes.h>
 
 #include <memory>
 #include <vector>
@@ -195,6 +196,25 @@ TEST(InspectorPublishChannel, AppStateSource_PublishesStateLatestAndRepublishesO
     src.Tick(0.016f, 1, 1);
     ASSERT_EQ(sink.published.size(), 3u);
     EXPECT_STREQ(sink.published[2].payload["stage"].asCString(), "Game");
+}
+
+// migrate-economy-entity-ai AC2: EntityInspectorModule builds its event with the default mode and the host forwards
+// the mode untouched, so entity.inspect reaches DebugServer::Publish as kLatest, which retains and replays it to a
+// late subscriber (SLOW_DebugServerPublishTopicTest.SubscribeAfterPublish_ReplaysRetainedValue).
+TEST(InspectorPublishChannel, EntityInspect_DefaultsToLatestAndHostForwardsItAsLatest)
+{
+    InspectorPublishEvent evt;
+    evt.topic = Dia::Entity::DebugDataType::kEntityInspect;
+    evt.payload["frame"] = 7;
+    EXPECT_EQ(evt.mode, PublishMode::kLatest);
+
+    FakeSink sink;
+    DebugServerHostModule::ForwardInspectorPublishes(sink, &evt, 1u);
+
+    ASSERT_EQ(sink.published.size(), 1u);
+    EXPECT_EQ(sink.published[0].topic, StringCRC("entity.inspect"));
+    EXPECT_EQ(sink.published[0].mode, PublishMode::kLatest);
+    EXPECT_EQ(sink.published[0].payload["frame"].asInt(), 7);
 }
 
 #endif // DIA_DEBUG
