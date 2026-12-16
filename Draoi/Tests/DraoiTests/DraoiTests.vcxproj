@@ -282,7 +282,6 @@
     <ClCompile Include="Hydrology/TestScriptedWaterInput.cpp" />
     <ClCompile Include="Hydrology/TestHydrologyRegression.cpp" />
     <ClCompile Include="Hydrology/TestHydrologyReach.cpp" />
-    <ClCompile Include="Hydrology/TestHydrologyGolden.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

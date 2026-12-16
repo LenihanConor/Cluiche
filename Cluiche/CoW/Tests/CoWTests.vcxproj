@@ -736,6 +736,7 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyDebugDomain.cpp" />
     <ClCompile Include="Draoi/TestHydrologyPresetCatalogue.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyReach.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyScenarioGoldens.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

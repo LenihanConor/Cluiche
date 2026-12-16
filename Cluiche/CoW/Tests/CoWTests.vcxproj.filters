@@ -2407,6 +2407,9 @@
     <ClCompile Include="Hydrology\TestHydrologyReach.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyScenarioGoldens.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>
