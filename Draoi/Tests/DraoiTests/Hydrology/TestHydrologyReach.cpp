@@ -109,3 +109,17 @@ TEST(HydrologyReachDecorator, AC26a_ProtectedLakeCellIsFordableAndReachable)
     EXPECT_TRUE(Passes(w, profile, start, crossing));
     EXPECT_FALSE(Passes(w, profile, start, unprotected));   // non-vacuous: an unprotected Deep lake cell is water
 }
+
+// R-Reach cycle script shape (the generated-world run lives in the game-side tests, which own world generation).
+TEST(HydrologyReachScript, CycleIs5200WeeksInElevenPhases)
+{
+    HydrologyPreset preset;
+    std::string error;
+    ASSERT_TRUE(BuildReachCyclePreset(preset, &error)) << error;
+    EXPECT_EQ(preset.TotalWeeks(), kReachCycleWeeks);
+    EXPECT_EQ(preset.TotalWeeks(), 5200u);
+    EXPECT_EQ(preset.phases.Size(), kReachCyclePhases);
+    EXPECT_LE(preset.phases.Size(), kMaxPresetPhases);
+    for (uint32_t i = 0; i < preset.phases.Size(); ++i)
+        EXPECT_TRUE(preset.phases[i].temperature.present) << "phase " << i << " must set temperature explicitly";
+}

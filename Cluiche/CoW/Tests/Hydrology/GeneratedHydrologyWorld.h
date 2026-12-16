@@ -65,6 +65,34 @@ struct SessionTerrainFields
 // Generates a world for `seed` (size "" keeps the generator default, otherwise e.g. "Small") and builds its terrain.
 // `preset` (optional, with `presetDir` = the WorldGen Presets directory) loads that shipped preset before generating, the way
 // TestWorldGenLayerGoldens does; nullptr / "default" keeps the generator defaults.
+// Generates the world for `seed` into `s` (see GenerateHydrologyWorld for the arguments). False with `error` filled on failure.
+inline bool GenerateIntoSession(CoW::WorldGeneration::TestSession& s, uint64_t seed, const std::string& size, const char* preset,
+                                const char* presetDir, std::string& error)
+{
+    Json::Value a(Json::objectValue);
+    a["seed"] = static_cast<Json::UInt64>(seed);
+    if (!size.empty()) { a["size"] = size; }
+    const bool usePreset = preset != nullptr && std::string(preset) != "default";
+    if (usePreset)
+    {
+        s.SetPresetDirectories(presetDir != nullptr ? presetDir : "", "");
+        Json::Value sz(Json::objectValue);
+        sz["size"] = size.empty() ? "Small" : size;
+        if (!s.SetSize(sz)["success"].asBool()) { error = "SetSize failed"; return false; }
+        Json::Value p(Json::objectValue);
+        p["id"] = preset;
+        if (!s.PresetLoad(p)["success"].asBool()) { error = std::string("PresetLoad failed: ") + preset; return false; }
+        Json::Value r(Json::objectValue);
+        r["seed"] = static_cast<Json::UInt64>(seed);
+        if (!s.Regenerate(r)["success"].asBool()) { error = "Regenerate refused"; return false; }
+    }
+    else if (!s.Set(a)["success"].asBool()) { error = "TestSession::Set failed"; return false; }
+    Dia::Maths::RandomStream rng{ 1 };
+    for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) { s.Tick(rng); }
+    if (s.World().CellCount() <= 0) { error = "generation produced no cells"; return false; }
+    return true;
+}
+
 inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char* size = "Small", const char* preset = nullptr,
                                                       const char* presetDir = nullptr)
 {
@@ -73,28 +101,8 @@ inline GeneratedHydrologyWorld GenerateHydrologyWorld(uint64_t seed, const char*
     out.size = size != nullptr ? size : "";
 
     CoW::WorldGeneration::TestSession s;
-    Json::Value a(Json::objectValue);
-    a["seed"] = static_cast<Json::UInt64>(seed);
-    if (!out.size.empty()) { a["size"] = out.size; }
-    const bool usePreset = preset != nullptr && std::string(preset) != "default";
-    if (usePreset)
-    {
-        s.SetPresetDirectories(presetDir != nullptr ? presetDir : "", "");
-        Json::Value sz(Json::objectValue);
-        sz["size"] = out.size.empty() ? "Small" : out.size;
-        if (!s.SetSize(sz)["success"].asBool()) { out.error = "SetSize failed"; return out; }
-        Json::Value p(Json::objectValue);
-        p["id"] = preset;
-        if (!s.PresetLoad(p)["success"].asBool()) { out.error = std::string("PresetLoad failed: ") + preset; return out; }
-        Json::Value r(Json::objectValue);
-        r["seed"] = static_cast<Json::UInt64>(seed);
-        if (!s.Regenerate(r)["success"].asBool()) { out.error = "Regenerate refused"; return out; }
-    }
-    else if (!s.Set(a)["success"].asBool()) { out.error = "TestSession::Set failed"; return out; }
-    Dia::Maths::RandomStream rng{ 1 };
-    for (int i = 0; i < 400 && (s.IsDirty() || s.IsGenerating() || s.Revision() == 0); ++i) { s.Tick(rng); }
+    if (!GenerateIntoSession(s, seed, out.size, preset, presetDir, out.error)) { return out; }
     const Draoi::HexWorld::WorldStructure& w = s.World();
-    if (w.CellCount() <= 0) { out.error = "generation produced no cells"; return out; }
 
     SessionTerrainFields f(w, s, out.error);
     if (!out.error.empty()) { return out; }

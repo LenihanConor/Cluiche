@@ -2404,6 +2404,9 @@
     <ClCompile Include="Draoi/TestHydrologyPresetCatalogue.cpp">
       <Filter>Draoi</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyReach.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>
