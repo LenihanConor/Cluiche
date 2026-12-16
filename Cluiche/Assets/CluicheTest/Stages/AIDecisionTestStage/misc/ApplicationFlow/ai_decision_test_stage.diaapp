@@ -13,22 +13,37 @@
             "dedicated_thread": true,
             "modules": [
                 {
-                    "instance_id": "AIDecisionTestStageModule",
-                    "type_id": "AIDecisionTestStageModule",
-                    "stages": ["AIDecisionTestStage"],
-                    "dependencies": ["AIInspectorModule"],
+                    "instance_id": "AIInspectorModule",
+                    "type_id": "AIInspectorModule",
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [],
                     "channels": [
-                        { "id": "AutomationService", "role": "consumes" },
-                        { "id": "RenderToSim", "role": "reads" }
+                        {
+                            "id": "InspectorPublish",
+                            "role": "writes"
+                        }
                     ]
                 },
                 {
-                    "instance_id": "AIInspectorModule",
-                    "type_id": "AIInspectorModule",
-                    "stages": ["AIDecisionTestStage"],
-                    "dependencies": [],
+                    "instance_id": "AIDecisionTestStageModule",
+                    "type_id": "AIDecisionTestStageModule",
+                    "stages": [
+                        "AIDecisionTestStage"
+                    ],
+                    "dependencies": [
+                        "AIInspectorModule"
+                    ],
                     "channels": [
-                        { "id": "InspectorPublish", "role": "writes" }
+                        {
+                            "id": "AutomationService",
+                            "role": "consumes"
+                        },
+                        {
+                            "id": "RenderToSim",
+                            "role": "reads"
+                        }
                     ]
                 }
             ]
