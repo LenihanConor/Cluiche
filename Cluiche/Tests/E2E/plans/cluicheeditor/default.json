@@ -7,6 +7,7 @@
         "scenarios/cluicheeditor/pluginbrowser/test_missing_testid.py",
         "scenarios/cluicheeditor/pluginbrowser/test_no_mutation.py",
         "scenarios/cluicheeditor/applicationfloweditor/test_edit_undo_redo.py",
-        "scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py"
+        "scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py",
+        "scenarios/cluicheeditor/blackboardinspector/test_live_blackboard.py"
     ]
 }

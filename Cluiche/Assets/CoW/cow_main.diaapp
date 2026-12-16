@@ -221,7 +221,8 @@
             "payload_type": "InspectorPublishEvent",
             "overflow": "drop-oldest",
             "from": "SimPU",
-            "to": "MainPU"
+            "to": "MainPU",
+            "multi_writer": true
         },
         {
             "id": "SimQueryRequest",
