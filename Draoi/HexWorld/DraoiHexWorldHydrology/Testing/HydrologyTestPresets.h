@@ -1,7 +1,7 @@
-// Inline copies of the four shipped hydrology presets so Draoi tests need no CoW assets.
-// SOURCE OF TRUTH: Cluiche/Assets/CoW/Global/Hydrology/Presets/<name>.hydro_preset.json. When a shipped file is tuned,
-// update the matching constant here. CoW's TestCoWHydrologyShipped.InlineTestPresetsEqualShippedFiles parses both and
-// compares them, so drift fails that test (nothing else compares them).
+// Inline copies of the four shipped hydrology presets so Draoi tests need no game assets.
+// SOURCE OF TRUTH: the shipped <name>.hydro_preset.json files owned by the application. When a shipped file is tuned,
+// update the matching constant here. The application-side shipped-preset test parses both and compares them, so
+// drift fails that test (nothing else compares them).
 #pragma once
 
 #include <DiaCore/Json/external/json/json.h>

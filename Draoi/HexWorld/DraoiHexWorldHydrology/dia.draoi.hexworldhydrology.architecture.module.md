@@ -11,6 +11,7 @@ version: "1.0"
 dependencies:
   required:
     - draoi.hexworld
+    - draoi.hexworldterrain
     - draoi.hexworldweather
     - dia.core
     - dia.maths
