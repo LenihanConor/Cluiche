@@ -9,5 +9,5 @@ The spec has no task list; tasks are derived from its Design and acceptance crit
 | 2 | Baseline: `InspectorPublishEvent`, `InspectorPublishStreamSink`; Entity/AI write it; host drains before `Tick`; `DebugServerPushEvent` and stream removed; 3 manifests updated | AC3, AC7: sink + forward tests | Done | sonnet | |
 | 3 | Open host: `RegisterSource`/`UnregisterSource`, cap 32; `InspectorSourcesModule` wires the Main sources | AC4: cap test | Done | sonnet | New module added to cluiche_main + cow_main |
 | 4 | `AppStateSource` publishing `app.state` | AC6 unit side | Done | sonnet | Payload: stage, transitioning, shuttingDown |
-| 5 | F6 ApplicationFlow journey asserts `app.state`; live run proves AC5 (Entity/AI) and AC6 | E2E | Pending | sonnet | |
+| 5 | F6 ApplicationFlow journey asserts `app.state`; live run proves AC5 (Entity/AI) and AC6 | E2E | Done | sonnet | F6 journey passes live (app.state); entity.inspect arrives over InspectorPublish live. AIInspectorModule is in no manifest, so AI is covered by unit tests only |
 | 6 | Close-out: full suite, observation scan, spec Done | `dia pipeline --target googletest` | Pending | sonnet | |

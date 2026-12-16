@@ -12,7 +12,6 @@ from editor_native import wait_native
 PLUGIN = "DiaApplicationFlowInspector"
 PREFIX = "app_flow_inspector"
 STAGE_MODULE = "DummyLevelModule"                  # declared by DummyStage's .diaapp (SimPU)
-# NOTE: app.state is not asserted: no game-side source publishes it yet (count stays 0).
 
 pytestmark = pytest.mark.journey(plugin="applicationflowinspector", checks=["load_and_register"],
                                  game="cluichetest/DummyStage")
@@ -33,11 +32,16 @@ def test_inspector_receives_live_application_state(editor_client, editor_ui, liv
             wait_native(editor_client, "plugin_browser.get_available",
                         lambda r: any(p["typeId"] == PLUGIN and p["loaded"] for p in r["plugins"]), timeout=30)
 
-        with editor_checks.step("inspector connected with app.modules and app.streams"):
+        with editor_checks.step("inspector connected with app.modules, app.streams and app.state"):
             state = wait_native(
                 editor_client, f"{PREFIX}.get_state",
                 lambda r: r.get("connected") is True and _topic_count(r, "app.modules") >= 1
-                and _topic_count(r, "app.streams") >= 1, timeout=30)
+                and _topic_count(r, "app.streams") >= 1 and _topic_count(r, "app.state") >= 1, timeout=30)
+
+        with editor_checks.step("app.state carries the current stage"):
+            payload = state["topics"]["app.state"]["payload"]
+            editor_checks.fail(f"app.state payload has no stage: {payload}") \
+                if not (isinstance(payload, dict) and payload.get("stage")) else None
 
         with editor_checks.step("app.modules names a module of the declared stage"):
             payload = state["topics"]["app.modules"]["payload"]
