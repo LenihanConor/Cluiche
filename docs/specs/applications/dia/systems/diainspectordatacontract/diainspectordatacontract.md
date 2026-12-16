@@ -3,7 +3,7 @@
 ## Parent Application
 @docs/specs/applications/dia/dia.md
 
-**Status:** Approved (2026-12-15, user)
+**Status:** Approved (2026-12-15, user); all five features Done
 **Research:** @docs/research/inspector-data-contract/summary.md
 **Gameplay Domains:** tools
 
@@ -57,7 +57,7 @@ Live data reaches the eight inspectors over four different paths with different 
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it; sources publish through a sink interface; adds the missing `app.state` source | [inspector-publish-channel.md](inspector-publish-channel.md) | Done |
 | 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Done |
 | 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Done |
-| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Approved |
+| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Done |
 
 **Build order:** 1, then 2, then 3 and 4 (independent), then 5. EditorAutomation F6 starts after 1; F7 after 3–5.
 
@@ -83,4 +83,4 @@ Live data reaches the eight inspectors over four different paths with different 
 
 ## Status
 
-Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1-4 Done. Feature 5 Draft.
+Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1-5 Done (2026-12-16); Feature 5 carried its AD-001 sign-off for `DebugServer` topic bookkeeping. Remaining: DiaAIInspector UI and AI content for the AI live journey, and ScalarField and AssetRuntime publishers. Each is listed in `inspector_topic_gaps.json` (or the Feature 5 Initial Known Gaps) and its entry must be removed when fixed.
