@@ -8,11 +8,15 @@
 
 #include "GeneratedHydrologyWorld.h"
 
+#include <DiaGeometry2D/Grid/HexTopology.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
+#include <DraoiHexWorldHydrology/HydrologyFieldContribution.h>
+#include <DraoiHexWorldHydrology/HydrologyPresetApply.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 #include <DraoiHexWorldHydrology/ScriptedWaterInput.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestPresets.h>
 #include <DraoiHexWorldHydrology/Testing/ReachCycleScript.h>
 #include <DraoiHexWorldHydrology/WaterInput.h>
 #include <DraoiHexWorldTerrain/ReachabilityValidator.h>
@@ -22,6 +26,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -129,6 +134,55 @@ struct GuaranteeSet
         all.push_back(owned.back().get());
     }
 };
+
+// F6 R-Balance (plan task 23): weekly |error| <= 1e-4 * max(in, out, 1); cumulative |sum error| < 1e-3 * cumulative throughput.
+struct BalanceTracker
+{
+    double worstRel = 0.0;          // worst weekly |error| / max(in, out, 1)
+    uint32_t worstWeek = 0;
+    double cumErr = 0.0, cumIn = 0.0;
+    uint32_t weeks = 0, weekFailures = 0;
+    uint32_t firstFailWeek = 0;
+    double firstFailErr = 0.0, firstFailScale = 0.0;
+
+    void Add(const WaterTotals& t, uint32_t week)
+    {
+        const double out = t.seaOut + t.etOut + t.drawOut + t.basinEvapOut;
+        const double scale = std::max({ t.in, out, 1.0 });
+        const double rel = std::abs(t.error) / scale;
+        if (rel > worstRel) { worstRel = rel; worstWeek = week; }
+        if (std::abs(t.error) > 1e-4 * scale)
+        {
+            if (++weekFailures == 1) { firstFailWeek = week; firstFailErr = t.error; firstFailScale = scale; }
+        }
+        cumErr += t.error;
+        cumIn += t.in;
+        ++weeks;
+    }
+    double DriftRatio() const { return cumIn > 0.0 ? std::abs(cumErr) / cumIn : std::abs(cumErr); }
+
+    void Report(const char* tag, const char* preset, const char* what, double sec) const
+    {
+        std::printf("[%s] %s %s: %u weeks, %.1f s, worst weekly rel err %.3e (week %u), cum err %.3e / throughput %.3e = %.3e, weekly failures %u\n",
+                    tag, preset, what, weeks, sec, worstRel, worstWeek, cumErr, cumIn, DriftRatio(), weekFailures);
+    }
+    void Expect(const char* preset, const char* what) const
+    {
+        EXPECT_EQ(weekFailures, 0u) << preset << " " << what << ": first weekly failure at week " << firstFailWeek << " error "
+                                    << firstFailErr << " scale " << firstFailScale;
+        EXPECT_LT(std::abs(cumErr), 1e-3 * cumIn) << preset << " " << what << ": cumulative drift " << cumErr << " vs throughput " << cumIn;
+    }
+};
+
+uint32_t ShortenedWeeks(uint32_t total)
+{
+    if (const char* e = std::getenv("DIA_REACH_WEEKS"))
+    {
+        const long v = std::atol(e);
+        if (v > 0 && static_cast<uint32_t>(v) < total) { return static_cast<uint32_t>(v); }
+    }
+    return total;
+}
 
 uint32_t FindingCount(const ValidationResult& r)
 {
@@ -283,4 +337,134 @@ TEST(SLOW_HydrologyReach, ReachLongRun)
         EXPECT_EQ(deepProtectedWeeks, 0u);
         EXPECT_EQ(validateFailures, 0u);
     }
+}
+
+// F6 R-Balance (task 23, AC 20 World Generation half): the R-Reach 100-year cycle on the four Small presets, seed 1.
+TEST(SLOW_HydrologyBalance, GeneratedSmallWorldsHundredYears)
+{
+    const fs::path root = FindRepoRoot();
+    ASSERT_FALSE(root.empty()) << "repo root not found from " << __FILE__;
+    const std::string presetDir = (root / "Cluiche/Assets/CoW/Global/WorldGen/Presets").string();
+    const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
+    const HydrologyParameters params = MakeTestParameters(reg);
+
+    const char* const presets[] = { "default", "continental", "archipelago", "highlands" };
+    for (const char* preset : presets)
+    {
+        SCOPED_TRACE(preset);
+        const auto t0 = std::chrono::steady_clock::now();
+        ReachWorld world;
+        ASSERT_TRUE(world.Build(1, preset, presetDir.c_str())) << world.error;
+        const uint32_t n = static_cast<uint32_t>(world.terrain.biome.Size());
+
+        HydrologySimulation sim;
+        Dia::Core::Containers::String256 err;
+        ASSERT_TRUE(sim.Initialise(world.terrain, params, reg, err)) << err.AsCStr();
+
+        HydrologyPreset cycle;
+        std::string perr;
+        ASSERT_TRUE(BuildReachCyclePreset(cycle, &perr)) << perr;
+        SelectorError serr;
+        ASSERT_TRUE(cycle.selectors.Resolve(world.fields, n, serr)) << serr.item.AsCStr();
+        ScriptedWaterInput script;
+        Dia::Core::Containers::String256 berr;
+        ASSERT_TRUE(script.Build(cycle, cycle.selectors, world.fields, berr)) << berr.AsCStr();
+        const uint32_t weeks = ShortenedWeeks(script.TotalWeeks());
+
+        Dia::ParallelExecutor::SerialExecutor ex;
+        BalanceTracker bal;
+        FixedWaterInput neutral(n);
+        ASSERT_TRUE(neutral.SetConstant(0.02f, 0.4f));
+        for (uint32_t i = 0; i < kSpinUpWeeks; ++i)
+        {
+            sim.Step(params, neutral.ForWeek(i), ex);
+            bal.Add(sim.LastTotals(), i);
+        }
+        for (uint32_t week = 0; week < weeks; ++week)
+        {
+            sim.Step(params, script.ForWeek(week, sim), ex);
+            bal.Add(sim.LastTotals(), kSpinUpWeeks + week);
+        }
+        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        bal.Report("R-Balance", preset, "reach cycle", sec);
+        bal.Expect(preset, "reach cycle");
+    }
+}
+
+// The four shipped-equivalent presets (inline copies) applied to the generated Small worlds, balance checked every week.
+TEST(SLOW_HydrologyBalance, ShippedPresetsOnGeneratedWorlds)
+{
+    const fs::path root = FindRepoRoot();
+    ASSERT_FALSE(root.empty()) << "repo root not found from " << __FILE__;
+    const std::string presetDir = (root / "Cluiche/Assets/CoW/Global/WorldGen/Presets").string();
+    const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
+    const HydrologyParameters params = MakeTestParameters(reg);
+
+    const struct { const char* name; const char* json; } shipped[] = {
+        { "melt_pulse", kMeltPulseJson }, { "wet_then_dry", kWetThenDryJson },
+        { "ice_age", kIceAgeJson }, { "flash_flood_fords", kFlashFloodFordsJson } };
+    const char* const presets[] = { "default", "continental", "archipelago", "highlands" };
+    std::vector<std::string> notApplicable;
+    for (const char* preset : presets)
+    {
+        ReachWorld world;
+        ASSERT_TRUE(world.Build(1, preset, presetDir.c_str())) << world.error;
+        const uint32_t n = static_cast<uint32_t>(world.terrain.biome.Size());
+        for (const auto& sp : shipped)
+        {
+            SCOPED_TRACE(std::string(preset) + "/" + sp.name);
+            const auto t0 = std::chrono::steady_clock::now();
+            HydrologySimulation sim;
+            Dia::Core::Containers::String256 err;
+            ASSERT_TRUE(sim.Initialise(world.terrain, params, reg, err)) << err.AsCStr();
+
+            // Local field set: terrain fields plus hydro.* over this simulation (hydro readers point into `sim`).
+            WorldCellFields fields;
+            RegisterTerrainFields(fields, *world.source);
+            HydrologyFieldSource hydroSource(&sim);
+            RegisterHydrologyFields(fields, hydroSource);
+
+            HydrologyPreset loaded;
+            std::string lerr;
+            ASSERT_TRUE(LoadTestPreset(sp.json, loaded, &lerr)) << lerr;
+            SelectorError serr;
+            const Dia::Geometry2D::HexTopology topo(world.terrain.width, world.terrain.height);
+            ASSERT_TRUE(loaded.selectors.Resolve(fields, topo, serr)) << "resolve " << serr.item.AsCStr();
+            std::string counts;
+            for (uint32_t s = 0; s < loaded.selectors.SelectorCount(); ++s)
+            {
+                counts += std::string(loaded.selectors.SelectorName(s)) + "=" + std::to_string(loaded.selectors.ResolvedCount(s)) + " ";
+            }
+            const HydrologyPresetResult res = ApplyHydrologyPreset(sim, loaded, loaded.selectors, world.terrain, params);
+            if (!res.ok)
+            {
+                // Spec "Selectors and world independence": a preset needing a feature the world lacks fails apply, naming the
+                // selector (here: exactly the zero-cell case), and changes nothing. Recorded as not applicable.
+                EXPECT_STREQ(res.error.key.AsCStr(), "dry_basins") << "unexpected apply failure: " << res.error.reason.AsCStr();
+                EXPECT_NE(std::string(res.error.reason.AsCStr()).find("selects no cells"), std::string::npos) << res.error.reason.AsCStr();
+                std::printf("[R-Balance] %s %s: NOT APPLICABLE (%s: %s)\n", preset, sp.name, res.error.key.AsCStr(), res.error.reason.AsCStr());
+                notApplicable.push_back(std::string(sp.name) + " on " + preset);
+                continue;
+            }
+            ScriptedWaterInput script;
+            Dia::Core::Containers::String256 berr;
+            ASSERT_TRUE(script.Build(loaded, loaded.selectors, fields, berr)) << berr.AsCStr();
+            const uint32_t weeks = ShortenedWeeks(script.TotalWeeks());
+
+            Dia::ParallelExecutor::SerialExecutor ex;
+            BalanceTracker bal;
+            for (uint32_t week = 0; week < weeks; ++week)
+            {
+                sim.Step(params, script.ForWeek(week, sim), ex);
+                bal.Add(sim.LastTotals(), week);
+            }
+            const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+            std::printf("[R-Balance] %s/%s selectors: %s\n", preset, sp.name, counts.c_str());
+            bal.Report("R-Balance", preset, sp.name, sec);
+            bal.Expect(preset, sp.name);
+        }
+    }
+    std::printf("[R-Balance] not applicable pairs: %zu\n", notApplicable.size());
+    const std::vector<std::string> expected = { "wet_then_dry on archipelago", "wet_then_dry on highlands" };
+    EXPECT_EQ(notApplicable, expected);
 }
