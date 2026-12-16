@@ -226,20 +226,20 @@
 
 <div class="panel-title">
   ScalarField Inspector
-  <span class="conn-badge disconnected" id="conn-badge">disconnected</span>
+  <span class="conn-badge disconnected" id="conn-badge" data-testid="sf-conn-badge">disconnected</span>
 </div>
 
-<div class="main-layout">
+<div class="main-layout" data-testid="sf-root">
 
   <!-- Sidebar: field selector -->
   <div class="sidebar">
     <div class="sidebar-title">Fields</div>
-    <div class="sidebar-list" id="field-list"></div>
+    <div class="sidebar-list" id="field-list" data-testid="sf-field-list"></div>
   </div>
 
   <!-- Content: stats + heatmap + scrub + write panels -->
   <div class="content-area" id="content-area">
-    <div class="empty-state" id="placeholder">Select a field</div>
+    <div class="empty-state" id="placeholder" data-testid="sf-placeholder">Select a field</div>
 
     <div id="field-view" style="display:none; flex:1; display:none; flex-direction:column; overflow:hidden;">
       <!-- Stats bar -->
@@ -706,6 +706,7 @@
       sliderValue   = 59;
       document.getElementById('disconnect-overlay').style.display = '';
       document.getElementById('conn-badge').textContent = 'disconnected';
+      document.getElementById('conn-badge').setAttribute('data-state', 'disconnected');
       document.getElementById('conn-badge').classList.add('disconnected');
       rebuildUI();
     },
@@ -713,6 +714,7 @@
       if (topic === 'scalarfield_inspector.state') {
         document.getElementById('disconnect-overlay').style.display = 'none';
         document.getElementById('conn-badge').textContent = 'connected';
+        document.getElementById('conn-badge').setAttribute('data-state', 'connected');
         document.getElementById('conn-badge').classList.remove('disconnected');
         onStateUpdate(data);
       }

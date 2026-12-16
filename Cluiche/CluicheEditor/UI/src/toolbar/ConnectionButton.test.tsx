@@ -129,3 +129,16 @@ describe("ConnectionButton – connect/disconnect actions", () => {
     expect(screen.queryByText("Disconnect")).not.toBeInTheDocument();
   });
 });
+
+describe("ConnectionButton – UI contract testids (EditorAutomation F7)", () => {
+  it("exposes gc-root, gc-toggle (data-state), gc-connect and gc-disconnect", async () => {
+    render(<ConnectionButton />);
+    expect(screen.getByTestId("gc-root")).toBeInTheDocument();
+    expect(screen.getByTestId("gc-toggle")).toHaveAttribute("data-state", "disconnected");
+    await userEvent.click(screen.getByTestId("gc-toggle"));
+    expect(screen.getByTestId("gc-connect")).toBeInTheDocument();
+    act(() => { gameConnectionCallback!({ state: "connected" }); });
+    expect(screen.getByTestId("gc-toggle")).toHaveAttribute("data-state", "connected");
+    expect(screen.getByTestId("gc-disconnect")).toBeInTheDocument();
+  });
+});

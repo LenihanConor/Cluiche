@@ -64,3 +64,7 @@ dependencies:
     - dia.application
     - dia.graphics
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s in `UI/index.html`, enforced by `Cluiche/Tests/E2E/scenarios/cluicheeditor/test_scalarfield_testids.py`: `sf-root`, `sf-conn-badge` (`data-state` = `connected` once the first `scalarfield.state` arrives, else `disconnected`), `sf-field-list`, `sf-placeholder`. Native state: `scalarfield_inspector.get_state` returns `{connected, topics{scalarfield.state}}`. No game publishes `scalarfield.state` yet (`inspector_topic_gaps.json`), so the journey `scenarios/cluicheeditor/scalarfieldinspector/test_live_scalarfield.py` proves load + native connection + empty panel only; it has no field to click.

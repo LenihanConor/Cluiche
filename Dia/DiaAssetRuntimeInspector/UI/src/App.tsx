@@ -128,7 +128,7 @@ export default function App() {
     };
 
     return (
-        <div style={rootStyle}>
+        <div style={rootStyle} data-testid="ar-root">
             {/* Disconnect overlay */}
             {!connected && (
                 <div style={overlayStyle} data-testid="disconnect-overlay">
@@ -148,6 +148,7 @@ export default function App() {
                 tabs={TABS}
                 activeTab={activeTab}
                 onTabChange={(id) => setActiveTab(id as ActiveTab)}
+                testIdPrefix="ar-tab-"
             />
 
             {/* Tab content (placeholders — replaced in Tasks 5–8) */}

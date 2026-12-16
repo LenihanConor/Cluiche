@@ -11,11 +11,13 @@ export interface TabBarProps {
   tabs: Tab[];
   activeTab: string;
   onTabChange: (id: string) => void;
+  /** When set, each tab button gets data-testid=`${testIdPrefix}${tab.id}` (E2E hook). */
+  testIdPrefix?: string;
 }
 
 const FONT_FAMILY = "'Segoe UI', system-ui, sans-serif";
 
-export const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, onTabChange }) => {
+export const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, onTabChange, testIdPrefix }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const containerStyle: React.CSSProperties = {
@@ -47,6 +49,7 @@ export const TabBar: React.FC<TabBarProps> = ({ tabs, activeTab, onTabChange }) 
           role="tab"
           aria-selected={tab.id === activeTab}
           data-tab-id={tab.id}
+          data-testid={testIdPrefix ? `${testIdPrefix}${tab.id}` : undefined}
           onClick={() => onTabChange(tab.id)}
           onMouseEnter={() => setHoveredId(tab.id)}
           onMouseLeave={() => setHoveredId(null)}

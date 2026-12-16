@@ -88,10 +88,17 @@ class EditorUi:
             raise RuntimeError(f"{op}: {r['exceptionDetails']}")
         return r.get("result", {}).get("value")
 
-    def plugin(self, plugin_id):
+    def plugin(self, plugin_id, index="index.html"):
+        """`index` is the panel page under dia://plugins/<id>/ (a vite panel may be 'dist/index.html')."""
         if plugin_id not in self._plugins:
-            self._plugins[plugin_id] = PluginHandle(self, plugin_id)
+            self._plugins[plugin_id] = PluginHandle(self, plugin_id, index)
         return self._plugins[plugin_id]
+
+    def shell(self):
+        """Handle for the editor's own page (toolbar, docking shell): same API as a plug-in handle, no iframe."""
+        if "<shell>" not in self._plugins:
+            self._plugins["<shell>"] = ShellHandle(self)
+        return self._plugins["<shell>"]
 
     def screenshot(self, path):
         data = self.call("Page.captureScreenshot", {"format": "png"})["data"]
@@ -104,9 +111,10 @@ class EditorUi:
 
 
 class PluginHandle:
-    def __init__(self, ui, plugin_id):
+    def __init__(self, ui, plugin_id, index="index.html"):
         self._ui = ui
         self.plugin_id = plugin_id
+        self._index = index
         self._session = None
         self._prefix = f"dia://plugins/{plugin_id}/"
 
@@ -164,7 +172,7 @@ class PluginHandle:
 
     def panel_present(self):
         """True while the plug-in's panel iframe element exists on the main page."""
-        return self._ui.evaluate("iframeRect", {"src": self._prefix + "index.html"}) is not None
+        return self._ui.evaluate("iframeRect", {"src": self._prefix + self._index}) is not None
 
     def wait_panel(self, timeout=10):
         """Wait for the plug-in's panel iframe to appear on the page."""
@@ -188,7 +196,7 @@ class PluginHandle:
         self.wait_for(testid)
         self._eval("scroll", testid=testid)
         r = self._eval("probe", testid=testid)
-        frame = self._ui.evaluate("iframeRect", {"src": self._prefix + "index.html"})  # fresh before every click
+        frame = self._ui.evaluate("iframeRect", {"src": self._prefix + self._index})  # fresh before every click
         if frame is None:
             raise self._timeout("its iframe element on the page", 0)
         x = r["x"] + r["w"] / 2 + frame["x"]
@@ -213,3 +221,29 @@ class PluginHandle:
 
     def count(self, testid_prefix):
         return self._eval("count", prefix=testid_prefix) or 0
+
+
+class ShellHandle(PluginHandle):
+    """The main editor page (not a plug-in iframe): elements live on the page session, so no frame offset."""
+
+    def __init__(self, ui):
+        super().__init__(ui, "<shell>")
+
+    def _eval(self, op, **args):
+        return self._ui.evaluate(op, args)
+
+    def panel_present(self):
+        return True
+
+    def click(self, testid):
+        self.wait_for(testid)
+        self._eval("scroll", testid=testid)
+        r = self._eval("probe", testid=testid)
+        x = r["x"] + r["w"] / 2
+        y = r["y"] + r["h"] / 2
+        mouse = {"x": x, "y": y, "button": "left", "clickCount": 1}
+        self._ui.call("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+        time.sleep(0.1)
+        self._ui.call("Input.dispatchMouseEvent", {"type": "mousePressed", "buttons": 1, **mouse})
+        time.sleep(0.05)
+        self._ui.call("Input.dispatchMouseEvent", {"type": "mouseReleased", "buttons": 0, **mouse})

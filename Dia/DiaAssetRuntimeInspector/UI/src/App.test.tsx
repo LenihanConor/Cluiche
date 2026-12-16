@@ -18,7 +18,7 @@ vi.mock('@dia/editor-ui', () => ({
     ConnectionStatus: ({ state }: any) => (
         <span data-testid="conn-status" data-state={state} />
     ),
-    TabBar: ({ tabs, activeTab, onTabChange }: any) => (
+    TabBar: ({ tabs, activeTab, onTabChange, testIdPrefix }: any) => (
         <div role="tablist">
             {tabs.map((t: any) => (
                 <button
@@ -26,6 +26,7 @@ vi.mock('@dia/editor-ui', () => ({
                     role="tab"
                     aria-selected={activeTab === t.id}
                     data-tab-id={t.id}
+                    data-testid={testIdPrefix ? `${testIdPrefix}${t.id}` : undefined}
                     onClick={() => onTabChange(t.id)}
                 >
                     {t.label}
@@ -314,5 +315,19 @@ describe('App — priming connection_state request', () => {
             }));
         });
         expect(useAssetRuntimeStore.getState().connected).toBe(false);
+    });
+});
+
+// ─── UI contract (EditorAutomation F7) ──────────────────────────────────────────
+
+describe('App — UI contract testids', () => {
+    it('renders the panel root and one testid per tab, and a tab click shows its content', () => {
+        render(<App />);
+        expect(screen.getByTestId('ar-root')).toBeInTheDocument();
+        for (const id of ['table', 'tree', 'inspector', 'log']) {
+            expect(screen.getByTestId(`ar-tab-${id}`)).toBeInTheDocument();
+        }
+        fireEvent.click(screen.getByTestId('ar-tab-log'));
+        expect(screen.getByTestId('tab-log')).toBeInTheDocument();
     });
 });

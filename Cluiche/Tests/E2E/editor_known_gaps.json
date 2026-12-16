@@ -9,10 +9,6 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaAssetRuntimeInspector",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaBlackboardInspector",
       "reason": "pre-existing"
     },
@@ -21,15 +17,7 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaScalarFieldInspector",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaEconomyInspector",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "GameConnectionEditorPlugin",
       "reason": "pre-existing"
     }
   ]
