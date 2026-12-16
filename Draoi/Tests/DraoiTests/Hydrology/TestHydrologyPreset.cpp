@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 #include <DraoiHexWorldHydrology/HydrologyPreset.h>
 #include <DraoiHexWorld/WorldCellFields.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestFields.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
 
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -260,4 +263,87 @@ TEST(HydrologyPreset, AcceptsBoundaryValues)
         d["fills"] = Json::Value(Json::arrayValue);
         for (int i = 0; i < 16; ++i) d["fills"].append(ValidFill()); }));
     EXPECT_TRUE(loads([](Json::Value& d) { SetPhases(d, { 1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1 }); }));
+}
+
+
+// Feature 6 task 6 (AC 3): hydro.* fields read committed state by cell index; selectors over hydro.basin_kind.
+// Grid MakeTwoLakesDryBasinRiver (10x8): lakes at x=1 and x=4, dry basin at x=8, each rows 1..4.
+namespace
+{
+    std::vector<uint32_t> Column(uint32_t x) { return { 10 + x, 20 + x, 30 + x, 40 + x }; }
+
+    std::vector<uint32_t> Select(HydrologyTestFields& tf, const char* json, const char* name)
+    {
+        Json::Value block;
+        EXPECT_TRUE(Parse(json, block));
+        Draoi::HexWorld::CellSelectorSet set;
+        Draoi::HexWorld::SelectorError err;
+        EXPECT_TRUE(set.Load(block, tf.fields, err)) << err.reason.AsCStr();
+        EXPECT_TRUE(set.Resolve(tf.fields, tf.CellCount(), err)) << err.reason.AsCStr();
+        const int s = set.FindSelector(Dia::Core::StringCRC(name));
+        EXPECT_GE(s, 0);
+        std::vector<uint32_t> out;
+        if (s < 0) return out;
+        const uint32_t* cells = set.ResolvedCells(static_cast<uint32_t>(s));
+        for (uint32_t i = 0; i < set.ResolvedCount(static_cast<uint32_t>(s)); ++i) out.push_back(cells[i]);
+        return out;
+    }
+
+    const char* kBasinSelectors = R"({"selectors":{
+        "lake": { "op": "==", "slot": "hydro", "field": "basin_kind", "value": 1 },
+        "dry":  { "op": "==", "slot": "hydro", "field": "basin_kind", "value": 2 },
+        "any":  { "op": "!=", "slot": "hydro", "field": "basin_kind", "value": 0 },
+        "flow": { "op": ">=", "slot": "hydro", "field": "river_flow", "value": 5 } }})";
+}
+
+TEST(HydrologyTestFields, BasinKindSelectorsSelectExactCells)
+{
+    HydrologyTestFields tf(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(tf.initialised);
+
+    std::vector<uint32_t> lakes = Column(1), c4 = Column(4), dry = Column(8);
+    lakes.insert(lakes.end(), c4.begin(), c4.end());
+    std::vector<uint32_t> any = lakes;
+    any.insert(any.end(), dry.begin(), dry.end());
+    auto sorted = [](std::vector<uint32_t> v) { std::sort(v.begin(), v.end()); return v; };
+
+    EXPECT_EQ(sorted(Select(tf, kBasinSelectors, "lake")), sorted(lakes));
+    EXPECT_EQ(sorted(Select(tf, kBasinSelectors, "dry")), sorted(dry));
+    EXPECT_EQ(sorted(Select(tf, kBasinSelectors, "any")), sorted(any));
+}
+
+TEST(HydrologyTestFields, TerrainFieldsReadTerrainArrays)
+{
+    HydrologyTestFields tf(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(tf.initialised);
+    const Dia::Core::StringCRC terrain("terrain");
+    for (uint32_t c = 0; c < tf.CellCount(); ++c)
+    {
+        tf.fields.SetCell(c);
+        EXPECT_EQ(tf.fields.GetFloat(terrain, Dia::Core::StringCRC("elevation")), tf.terrain.elevation[c]) << c;
+        EXPECT_EQ(tf.fields.GetBool(terrain, Dia::Core::StringCRC("is_river")), tf.terrain.isRiver[c] != 0) << c;
+        EXPECT_EQ(tf.fields.GetBool(terrain, Dia::Core::StringCRC("is_protected")), tf.terrain.isProtected[c] != 0) << c;
+    }
+}
+
+TEST(HydrologyTestFields, HydroFieldsReadCommittedStateByIndex)
+{
+    HydrologyTestFields tf(MakeTwoLakesDryBasinRiver());
+    ASSERT_TRUE(tf.initialised);
+    const Dia::Core::StringCRC hydro("hydro");
+    const Dia::Core::StringCRC flow("river_flow");
+    for (const char* f : { "surface_water", "soil_moisture", "ground_water", "river_flow", "open_water", "ice", "glacier",
+                           "passability", "basin_kind", "flooded" })
+        EXPECT_TRUE(tf.fields.Has(hydro, Dia::Core::StringCRC(f))) << f;
+
+    const uint32_t cell = 6 * 10 + 6;
+    tf.fields.SetCell(cell);
+    const float before = tf.fields.GetFloat(hydro, flow);
+    tf.MutableFields().riverFlow[cell] = before + 12.5f;
+    EXPECT_EQ(tf.fields.GetFloat(hydro, flow), before + 12.5f);
+    tf.fields.SetCell(cell + 1);
+    EXPECT_NE(tf.fields.GetFloat(hydro, flow), before + 12.5f);
+
+    const std::vector<uint32_t> hit = Select(tf, kBasinSelectors, "flow");
+    EXPECT_NE(std::find(hit.begin(), hit.end(), cell), hit.end());
 }
