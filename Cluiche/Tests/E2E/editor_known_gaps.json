@@ -21,14 +21,6 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaEntityInspector",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "DiaPerfInspector",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaScalarFieldInspector",
       "reason": "pre-existing"
     },

@@ -27,6 +27,18 @@ describe('perf.timing store', () => {
     });
 });
 
+describe('App shell UI contract (EditorAutomation F7)', () => {
+    it('renders the root and toggles tabs through pi-tab-* ids', async () => {
+        const user = userEvent.setup();
+        render(<App />);
+        expect(screen.getByTestId('pi-root')).toBeInTheDocument();
+        expect(screen.getByTestId('pi-tab-frames')).toHaveAttribute('aria-selected', 'true');
+        await user.click(screen.getByTestId('pi-tab-workers'));
+        expect(screen.getByTestId('pi-tab-workers')).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByTestId('pi-tab-frames')).toHaveAttribute('aria-selected', 'false');
+    });
+});
+
 describe('App shell', () => {
     it('renders the disconnected banner and lanes area with no lane rows', () => {
         render(<App />);

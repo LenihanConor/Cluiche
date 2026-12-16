@@ -65,13 +65,13 @@ export default function App() {
     }, [connection]);
 
     return (
-        <div className="perf-inspector">
+        <div className="perf-inspector" data-testid="pi-root">
             <div data-testid="connection-banner" data-state={connection}>
                 {connection === 'connected' ? 'Connected to game' : 'Disconnected: waiting for a game connection'}
             </div>
             <div data-testid="tabs" role="tablist" style={{ display: 'flex', gap: 0, padding: '4px 8px 0' }}>
-                <button type="button" role="tab" aria-selected={tab === 'frames'} style={tabStyle(tab === 'frames')} onClick={() => setTab('frames')}>Frames</button>
-                <button type="button" role="tab" aria-selected={tab === 'workers'} style={tabStyle(tab === 'workers')} onClick={() => setTab('workers')}>Workers</button>
+                <button type="button" role="tab" aria-selected={tab === 'frames'} data-testid="pi-tab-frames" style={tabStyle(tab === 'frames')} onClick={() => setTab('frames')}>Frames</button>
+                <button type="button" role="tab" aria-selected={tab === 'workers'} data-testid="pi-tab-workers" style={tabStyle(tab === 'workers')} onClick={() => setTab('workers')}>Workers</button>
             </div>
             {tab === 'workers' && <WorkersView />}
             {tab === 'frames' && <>

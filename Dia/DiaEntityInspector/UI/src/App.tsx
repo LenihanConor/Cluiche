@@ -184,7 +184,7 @@ export default function App() {
     };
 
     return (
-        <div style={rootStyle}>
+        <div style={rootStyle} data-testid="ei-root">
             {/* Disconnect overlay */}
             {!connected && (
                 <div style={overlayStyle} data-testid="disconnect-overlay">

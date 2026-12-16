@@ -48,6 +48,19 @@ beforeEach(() => {
     useInspectorStore.setState(initialState);
 });
 
+describe('App - UI contract (EditorAutomation F7)', () => {
+    it('renders the panel root and one selectable row per entity', () => {
+        act(() => { useInspectorStore.setState({ connected: true, entities: [{ i: 3, g: 1, n: 'Player', t: ['T'], d: 0 }] }); });
+        render(<App />);
+        expect(screen.getByTestId('ei-root')).toBeInTheDocument();
+        expect(screen.getByTestId('entity-list')).toBeInTheDocument();
+        const row = screen.getByTestId('entity-row-3');
+        expect(row).toHaveAttribute('data-selected', 'false');
+        fireEvent.click(row);
+        expect(screen.getByTestId('entity-row-3')).toHaveAttribute('data-selected', 'true');
+    });
+});
+
 describe('App — disconnect overlay', () => {
     it('shows disconnect overlay when not connected', () => {
         render(<App />);

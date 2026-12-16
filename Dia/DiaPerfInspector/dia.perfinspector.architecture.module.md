@@ -31,3 +31,7 @@ non_responsibilities:
 # DiaPerfInspector
 
 CluicheEditor Inspector-tier plugin showing live frame and module timing of a running Dia application over DiaDebugServer. Game-side data comes from CluicheGameBaseline (`PerfWindowCommands`, `PerfTimingPublisher`) over the `$perfcoarse` and `$perfjobs` streams. Trips, markers, latency, the live chain and deferred-step summaries have no game-side feed yet; the UI shows them as unavailable (plan: `docs/specs/applications/dia/systems/diaobservation/perf-inspector.plan.md`, rows 3b, 6b, 10b).
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/perfinspector/test_live_perf.py`: `pi-root`, `pi-tab-frames`, `pi-tab-workers` (both carry `aria-selected`), plus the existing `connection-banner` and `lanes`. Native state: `perf_inspector.get_state` is the base-class `LiveConnectionPluginBase` reply `{connected, topics{<topic>:{count, ageMs, payload}}}`; the journey asserts `perf.timing` was received. The active tab is UI-only state (no native tab state). Vitest in `UI/src/App.test.tsx` enforces the ids render.
