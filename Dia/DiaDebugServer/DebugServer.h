@@ -371,6 +371,20 @@ namespace Dia
 			unsigned int             mOrderedCount;
 			unsigned int             mOrderedDropped;
 
+			// Published-topic bookkeeping for the debug.topics query (any-thread writers).  Guarded by mTopicBookkeepingMutex.
+			enum class TopicPublishMode { kLatest, kOrdered, kDirect };
+			struct PublishedTopicRecord {
+				Dia::Core::StringCRC topic;
+				TopicPublishMode     mode;
+				unsigned int         count;
+				uint64_t             lastPublishMs;
+			};
+			static const unsigned int kMaxTopicRecords = 128;
+			void RecordTopicPublished(const Dia::Core::StringCRC& topic, TopicPublishMode mode);
+			mutable Dia::Core::Mutex mTopicBookkeepingMutex;
+			Dia::Core::Containers::DynamicArrayC<PublishedTopicRecord, kMaxTopicRecords> mTopicRecords;
+			bool mLoggedTopicRecordsFull;
+
 			// Per-topic distinct-connection subscriber counts.  Written on Main (RebuildSubscriberCounts), read from any thread.
 			struct TopicSubscribers {
 				Dia::Core::StringCRC topic;

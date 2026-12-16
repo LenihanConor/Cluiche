@@ -2967,5 +2967,8 @@
     <ClCompile Include="DebugServer/TestInspectorDataSourceBases.cpp">
       <Filter>DebugServer</Filter>
     </ClCompile>
+    <ClCompile Include="DebugServer\TestDebugServerTopicBookkeeping.cpp">
+      <Filter>DebugServer</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

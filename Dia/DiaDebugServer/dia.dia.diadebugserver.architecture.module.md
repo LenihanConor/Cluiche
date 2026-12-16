@@ -57,7 +57,7 @@ responsibilities:
     SimQueryHostModule::RegisterQuery/RegisterCommand take a help argument and a missing description is rejected. Main keeps the
     catalogue (name, kind, help) in DebugServer, exposed read-only, Main thread only, by ISimHostedCatalogue (SimHostedCount,
     GetSimHostedEntry, FindSimHostedHelp) and injected into consumers (no static accessor). The catalogue is replaced atomically by
-    ReplaceSimHosted. The `list_commands` query returns query_commands, api_commands (merged DiaAPI + sim-hosted names, each once;
+    ReplaceSimHosted. The `debug.topics` query returns `{topics:[{name,mode,count,lastPublishMs}]}` for every topic published since start (PublishTopic = latest, PublishTopicOrdered = ordered, NotifySubscribers = direct; bounded at 128 topics). The `list_commands` query returns query_commands, api_commands (merged DiaAPI + sim-hosted names, each once;
     a DiaAPI/sim name clash reports the Main-hosted entry and logs a Warning) and command_details (name, source "api"|"sim", kind,
     description, category, owner, noArgs, effect, params, written by Dia::API::CommandMetaToJson; plus hasRiskCheck for DiaAPI entries; queries report effect observe). The visual debugger palette index and the DiaValueSchema code-side collector read
     the same catalogue by injection

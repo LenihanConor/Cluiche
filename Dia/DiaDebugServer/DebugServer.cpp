@@ -161,6 +161,7 @@ namespace Dia
 			, mStartTimestamp(0)
 			, mStarted(false)
 		{
+			mLoggedTopicRecordsFull = false;
 			mOrderedHead    = 0;
 			mOrderedCount   = 0;
 			mOrderedDropped = 0;
@@ -1205,7 +1206,51 @@ namespace Dia
 		void DebugServer::NotifySubscribers(const Dia::Core::StringCRC& dataType,
 		                                     const Json::Value& payload)
 		{
+			RecordTopicPublished(dataType, TopicPublishMode::kDirect);
 			NotifySubscribersMainThread(dataType, payload);
+		}
+
+		void DebugServer::RecordTopicPublished(const Dia::Core::StringCRC& topic, TopicPublishMode mode)
+		{
+			const uint64_t now = Dia::DebugProtocol::GetTimestampNow();
+			const uint64_t ms  = (mStartTimestamp > 0 && now > mStartTimestamp) ? (now - mStartTimestamp) / 1000 : 0;
+			bool logFull = false;
+			{
+				Dia::Core::ScopedLock<Dia::Core::Mutex> lock(mTopicBookkeepingMutex);
+				bool found = false;
+				for (unsigned int i = 0; i < mTopicRecords.Size(); ++i)
+				{
+					if (mTopicRecords[i].topic == topic)
+					{
+						++mTopicRecords[i].count;
+						mTopicRecords[i].lastPublishMs = ms;
+						found = true;
+						break;
+					}
+				}
+				if (!found)
+				{
+					if (mTopicRecords.IsFull())
+					{
+						logFull = !mLoggedTopicRecordsFull;
+						mLoggedTopicRecordsFull = true;
+					}
+					else
+					{
+						PublishedTopicRecord rec;
+						rec.topic = topic;
+						rec.mode = mode;
+						rec.count = 1;
+						rec.lastPublishMs = ms;
+						mTopicRecords.Add(rec);
+					}
+				}
+			}
+			if (logFull)
+			{
+				DIA_LOG_WARNING("DebugServer", "Published-topic bookkeeping full (%u), topic '%s' not recorded",
+					kMaxTopicRecords, topic.AsChar());
+			}
 		}
 
 		void DebugServer::NotifySubscribersMainThread(const Dia::Core::StringCRC& dataType,
@@ -1320,6 +1365,7 @@ namespace Dia
 
 		void DebugServer::PublishTopic(const Dia::Core::StringCRC& topic, const Json::Value& payload)
 		{
+			RecordTopicPublished(topic, TopicPublishMode::kLatest);
 			Dia::Core::ScopedLock<Dia::Core::Mutex> lock(mPublishMutex);
 			for (unsigned int i = 0; i < mPublished.Size(); ++i)
 			{
@@ -1365,6 +1411,7 @@ namespace Dia
 
 		void DebugServer::PublishTopicOrdered(const Dia::Core::StringCRC& topic, const Json::Value& payload)
 		{
+			RecordTopicPublished(topic, TopicPublishMode::kOrdered);
 			unsigned int droppedTotal = 0;
 			{
 				Dia::Core::ScopedLock<Dia::Core::Mutex> lock(mOrderedMutex);
@@ -1483,12 +1530,38 @@ namespace Dia
 					queryCmds.append("get_state");
 					queryCmds.append("list_commands");
 					queryCmds.append("get_server_stats");
+					queryCmds.append("debug.topics");
 					result["query_commands"] = queryCmds;
 
 					const Json::Value merged = BuildMergedCommandList(this, &mQueryRegistry);
 					result["api_commands"] = merged["api_commands"];
 					result["command_details"] = merged["command_details"];
 
+					return result;
+				}
+			);
+
+			mQueryRegistry.Register(
+				Dia::Core::StringCRC("debug.topics"),
+				[this](const Json::Value& /*args*/) -> Json::Value {
+					Json::Value result;
+					Json::Value topics(Json::arrayValue);
+					{
+						Dia::Core::ScopedLock<Dia::Core::Mutex> lock(mTopicBookkeepingMutex);
+						for (unsigned int i = 0; i < mTopicRecords.Size(); ++i)
+						{
+							const PublishedTopicRecord& rec = mTopicRecords[i];
+							Json::Value entry;
+							const char* name = rec.topic.AsChar();
+							entry["name"] = name ? name : "";
+							entry["mode"] = rec.mode == TopicPublishMode::kLatest  ? "latest"
+							              : rec.mode == TopicPublishMode::kOrdered ? "ordered" : "direct";
+							entry["count"] = rec.count;
+							entry["lastPublishMs"] = static_cast<Json::UInt64>(rec.lastPublishMs);
+							topics.append(entry);
+						}
+					}
+					result["topics"] = topics;
 					return result;
 				}
 			);
