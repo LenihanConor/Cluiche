@@ -9,7 +9,7 @@ import pytest
 import editor_checks
 from editor_native import wait_native
 
-PLUGIN = "EconomyInspector"
+PLUGIN = "DiaEconomyInspector"
 PREFIX = "economy_inspector"
 TOPICS = ["economy.schema", "economy.instances", "economy.modifiers"]
 

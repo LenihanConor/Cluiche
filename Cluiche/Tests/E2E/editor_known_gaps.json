@@ -9,11 +9,11 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaAssetCatalogueEditorPlugin",
+      "plugin": "DiaAssetCatalogueEditor",
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaAssetRuntimeInspectorPlugin",
+      "plugin": "DiaAssetRuntimeInspector",
       "reason": "pre-existing"
     },
     {
@@ -57,7 +57,7 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "EconomyInspector",
+      "plugin": "DiaEconomyInspector",
       "reason": "pre-existing"
     },
     {

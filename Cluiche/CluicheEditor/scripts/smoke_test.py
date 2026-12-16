@@ -156,7 +156,7 @@ print(f"[smoke] entity_template_editor.get_project_state() OK: {state}")
 # ---------------------------------------------------------------------------
 # asset_catalogue.get_state returns a dict with required keys
 # ---------------------------------------------------------------------------
-asset_catalogue = _ensure_plugin("DiaAssetCatalogueEditorPlugin", "asset_catalogue")
+asset_catalogue = _ensure_plugin("DiaAssetCatalogueEditor", "asset_catalogue")
 raw = asset_catalogue.get_state()
 assert isinstance(raw, str), f"asset_catalogue.get_state() should return str, got {type(raw)}"
 state = _parse(raw)

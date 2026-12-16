@@ -5,7 +5,7 @@
 
 using namespace Dia::EconomyInspector;
 
-REGISTER_EDITOR_PLUGIN(DiaEconomyInspectorPlugin, "EconomyInspector")
+REGISTER_EDITOR_PLUGIN(DiaEconomyInspectorPlugin, "DiaEconomyInspector")
 
 namespace Dia::EconomyInspector {
 

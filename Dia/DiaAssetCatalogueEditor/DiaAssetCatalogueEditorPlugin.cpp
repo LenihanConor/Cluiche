@@ -176,7 +176,7 @@ namespace Dia
 					if (regSvc != nullptr && regSvc->GetRegistry() != nullptr)
 					{
 						regSvc->GetRegistry()->DeregisterActionsForOwner(
-							Dia::Core::StringCRC("DiaAssetCatalogueEditorPlugin"));
+							Dia::Core::StringCRC("DiaAssetCatalogueEditor"));
 					}
 				}
 				mSessionContext.Save(mOutputDir);
@@ -1892,7 +1892,7 @@ namespace Dia
 					d.name           = handlerKey;
 					d.meta.description = description;
 					d.meta.category    = "asset_catalogue";
-					d.meta.owner       = "DiaAssetCatalogueEditorPlugin";
+					d.meta.owner       = "DiaAssetCatalogueEditor";
 					d.meta.effect      = effect;
 					d.dispatchThread   = dispatch;
 					d.handler        = [this, handlerKey](const Json::Value& data) -> Json::Value {
@@ -2032,7 +2032,7 @@ namespace Dia
 					                   "before any asset_catalogue.* action to confirm the plugin is active. If not loaded, "
 					                   "use plugin_browser.load to activate it first.";
 					d.meta.category    = "asset_catalogue";
-					d.meta.owner       = "DiaAssetCatalogueEditorPlugin";
+					d.meta.owner       = "DiaAssetCatalogueEditor";
 					d.meta.effect      = Dia::API::CommandEffect::kObserve;
 					d.dispatchThread   = DT::kCallerThread;
 					d.handler        = [](const Json::Value& /*data*/) -> Json::Value {
@@ -2244,4 +2244,4 @@ namespace Dia
 
 using namespace Dia::AssetCatalogue::Editor;
 
-REGISTER_EDITOR_PLUGIN(DiaAssetCatalogueEditorPlugin, "DiaAssetCatalogueEditorPlugin")
+REGISTER_EDITOR_PLUGIN(DiaAssetCatalogueEditorPlugin, "DiaAssetCatalogueEditor")

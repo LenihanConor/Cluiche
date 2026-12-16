@@ -102,7 +102,7 @@ private:
 
 } // namespace Dia::EconomyInspector
 
-REGISTER_EDITOR_PLUGIN(Dia::EconomyInspector::DiaEconomyInspectorPlugin, "EconomyInspector")
+REGISTER_EDITOR_PLUGIN(Dia::EconomyInspector::DiaEconomyInspectorPlugin, "DiaEconomyInspector")
 ```
 
 ### Controllers (editor side)

@@ -25,7 +25,7 @@ The asset catalogue has 33 WebUIBridge handlers covering the full lifecycle of m
 | AC2 | All 33 are callable from Python via `dia_editor.asset_catalogue.*` |
 | AC3 | `asset_catalogue.get_available` returns `{ "loaded": true/false }` |
 | AC4 | Read-only handlers use `kCallerThread`; mutating handlers use `kMainThread` (see thread column in Action Manifest) |
-| AC5 | `DeregisterActionsForOwner(StringCRC("DiaAssetCatalogueEditorPlugin"))` removes all actions on plugin unload |
+| AC5 | `DeregisterActionsForOwner(StringCRC("DiaAssetCatalogueEditor"))` removes all actions on plugin unload |
 | AC6 | Python smoke test: `dia_editor.asset_catalogue.get_state()` returns expected shape when a manifest is open |
 
 ## Action Manifest
