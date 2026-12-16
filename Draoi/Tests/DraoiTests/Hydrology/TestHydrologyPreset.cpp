@@ -652,3 +652,40 @@ TEST(HydrologyPresetUpstream, NoProtectedCellSelectsNothing)
     const std::string sel = UpstreamSelectors(100);
     EXPECT_TRUE(SelectTopo(tf, sel.c_str(), "hit").empty());
 }
+
+// Feature 6 task 26 (exhaustive pass): selector extremes and a repeated fill field.
+TEST(HydrologyPresetClauses, SelectorMatchingEveryCellAndExactlyOneCell)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    const char* sel = R"({"selectors":{
+        "every": { "op": ">=", "slot": "terrain", "field": "elevation", "value": -1000000 },
+        "none":  { "op": ">=", "slot": "terrain", "field": "elevation", "value": 1000000 },
+        "one":   { "op": "==", "slot": "terrain", "field": "is_protected", "value": 1 } }})";
+    std::vector<uint32_t> all(tf.CellCount());
+    for (uint32_t c = 0; c < all.size(); ++c) all[c] = c;
+    EXPECT_EQ(Sorted(Select(tf, sel, "every")), all);
+    EXPECT_TRUE(Select(tf, sel, "none").empty());
+    EXPECT_EQ(Select(tf, sel, "one"), std::vector<uint32_t>{ G::kCrossing });
+}
+
+TEST(HydrologyPreset, SameFillFieldTwiceLoadsInFileOrder)
+{
+    Json::Value doc;
+    ASSERT_TRUE(Parse(kValidPreset, doc));
+    doc["fills"] = Json::Value(Json::arrayValue);
+    Json::Value a = ValidFill(), b = ValidFill();
+    a["value"] = 1.0;
+    b["value"] = 2.0;
+    doc["fills"].append(a);
+    doc["fills"].append(b);
+    HydrologyPreset p;
+    PresetError err;
+    ASSERT_TRUE(LoadHydrologyPreset(doc, p, err)) << err.key.AsCStr() << ": " << err.reason.AsCStr();
+    ASSERT_EQ(p.fills.Size(), 2u);
+    EXPECT_EQ(p.fills[0].field, HydroFillField::Glacier);
+    EXPECT_EQ(p.fills[1].field, HydroFillField::Glacier);
+    EXPECT_FLOAT_EQ(p.fills[0].value, 1.0f);
+    EXPECT_FLOAT_EQ(p.fills[1].value, 2.0f);
+}

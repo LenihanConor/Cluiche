@@ -680,3 +680,140 @@ TEST(HydrologyPresetShipped, FlashFloodFordsAppliesOnRiverWithCrossing)
 {
     LoadResolveApply(kFlashFloodFordsJson, MakeRiverWithCrossing(), "flash_flood_fords");
 }
+
+// Feature 6 task 26 (exhaustive pass): apply edges.
+namespace
+{
+    struct EdgeRig
+    {
+        HydrologyTestFields tf;
+        Draoi::HexWorld::CellSelectorSet set;
+        HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+
+        EdgeRig(HydrologyTerrain grid, const char* selectorsJson) : tf(std::move(grid))
+        {
+            EXPECT_TRUE(tf.initialised);
+            Json::Value block;
+            Json::Reader reader;
+            Draoi::HexWorld::SelectorError serr;
+            EXPECT_TRUE(reader.parse(selectorsJson, block));
+            EXPECT_TRUE(set.Load(block, tf.fields, serr));
+            const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+            EXPECT_TRUE(set.Resolve(tf.fields, topo, serr));
+        }
+        uint32_t Sel(const char* n) const { return static_cast<uint32_t>(set.FindSelector(Dia::Core::StringCRC(n))); }
+        HydrologyPresetResult Apply(const HydrologyPreset& p) { return ApplyHydrologyPreset(tf.sim, p, set, tf.terrain, params); }
+        PresetFill Fill(HydroFillField field, const char* sel, float v, bool fraction) const
+        {
+            PresetFill f;
+            f.field = field;
+            f.isFraction = fraction;
+            f.value = v;
+            f.selectorName = Dia::Core::Containers::String64(sel);
+            f.selector = Sel(sel);
+            return f;
+        }
+    };
+
+    HydrologyPreset OneFill(const PresetFill& f, uint32_t startWeek = 0)
+    {
+        HydrologyPreset p;
+        p.startWeek = startWeek;
+        p.fills.Reserve(4);
+        p.fills.Add(f);
+        return p;
+    }
+}
+
+TEST(HydrologyPresetApplyEdges, StartWeekZeroAndFiftyOneAreReturned)
+{
+    Rig r;
+    for (uint32_t w : { 0u, 51u })
+    {
+        HydrologyPreset p = MakeGood(r);
+        p.startWeek = w;
+        const HydrologyPresetResult res = r.Apply(p);
+        ASSERT_TRUE(res.ok) << res.error.reason.AsCStr();
+        EXPECT_EQ(res.startWeek, static_cast<uint8_t>(w));
+    }
+}
+
+TEST(HydrologyPresetApplyEdges, SelectorOfEveryCellEqualsAllAndOneCellFillsOnlyThatCell)
+{
+    const char* sels = R"({"selectors":{
+        "every": { "op": ">=", "slot": "terrain", "field": "elevation", "value": -1000000 },
+        "one":   { "op": "==", "slot": "terrain", "field": "is_protected", "value": 1 } }})";
+    EdgeRig every(MakeRiverWithCrossing(), sels), all(MakeRiverWithCrossing(), sels), one(MakeRiverWithCrossing(), sels), fresh(MakeRiverWithCrossing(), sels);
+    ASSERT_TRUE(every.Apply(OneFill(every.Fill(HydroFillField::SurfaceWater, "every", 3.0f, false))).ok);
+    ASSERT_TRUE(all.Apply(OneFill(all.Fill(HydroFillField::SurfaceWater, "all", 3.0f, false))).ok);
+    EXPECT_TRUE(SameFields(every.tf.sim.Fields(), all.tf.sim.Fields()));
+
+    ASSERT_TRUE(one.Apply(OneFill(one.Fill(HydroFillField::SurfaceWater, "one", 3.0f, false))).ok);
+    namespace G = TestGridCells::RiverWithCrossing;
+    for (uint32_t c = 0; c < one.tf.CellCount(); ++c)
+        EXPECT_EQ(one.tf.sim.Fields().surfaceWater[c], c == G::kCrossing ? 3.0f : fresh.tf.sim.Fields().surfaceWater[c]) << c;
+}
+
+TEST(HydrologyPresetApplyEdges, FractionFillOnZeroCapacityCellIsZeroAndOthersScale)
+{
+    HydrologyTerrain grid = MakeColdUplands();
+    constexpr uint32_t kZero = 55;
+    grid.soilDepthMult[kZero] = 0.0f;
+    EdgeRig r(std::move(grid), R"({"selectors":{}})");
+    const auto& cap = r.tf.sim.EffectiveSoilCapacity();
+    ASSERT_EQ(cap[kZero], 0.0f);
+    ASSERT_GT(cap[kZero + 1], 0.0f);
+    HydrologyPreset p = OneFill(r.Fill(HydroFillField::SoilMoisture, "all", 0.5f, true));
+    p.fills.Add(r.Fill(HydroFillField::GroundWater, "all", 7.0f, false));   // absolute value clamps to the zero capacity
+    const HydrologyPresetResult res = r.Apply(p);
+    ASSERT_TRUE(res.ok) << res.error.reason.AsCStr();
+    EXPECT_EQ(r.tf.sim.Fields().soilMoisture[kZero], 0.0f);
+    EXPECT_EQ(r.tf.sim.Fields().groundWater[kZero], 0.0f);
+    EXPECT_EQ(r.tf.sim.Fields().soilMoisture[kZero + 1], 0.5f * cap[kZero + 1]);
+}
+
+TEST(HydrologyPresetApplyEdges, TerrainWithNoRiversFailsNamingTheRiversSelectorWithoutMutation)
+{
+    EdgeRig r(TestGridDetail::Blank(), R"({"selectors":{
+        "rivers": { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 } }})");
+    { HydrologyFields& f = r.tf.MutableFields(); for (uint32_t i = 0; i < f.CellCount(); ++i) f.groundWater[i] = 0.5f; }
+    const Before before(r.tf.sim);
+    const HydrologyPresetResult res = r.Apply(OneFill(r.Fill(HydroFillField::SoilMoisture, "rivers", 0.5f, true)));
+    EXPECT_FALSE(res.ok);
+    EXPECT_STREQ(res.error.key.AsCStr(), "rivers");
+    EXPECT_TRUE(Unchanged(before, r.tf.sim));
+}
+
+TEST(HydrologyPresetApplyEdges, WorldWithNoProtectedCellsFailsFlashFloodFordsNamingTheSelector)
+{
+    HydrologyTestFields tf{ MakeChain(6, 1.0f) };
+    ASSERT_TRUE(tf.initialised);
+    HydrologyPreset preset;
+    std::string loadErr;
+    ASSERT_TRUE(LoadTestPreset(kFlashFloodFordsJson, preset, &loadErr)) << loadErr;
+    Draoi::HexWorld::SelectorError serr;
+    const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+    ASSERT_TRUE(preset.selectors.Resolve(tf.fields, topo, serr)) << serr.item.AsCStr();
+    // Make the sim distinguishable, then prove a failed apply leaves it untouched.
+    HydrologyFields& f = tf.MutableFields();
+    for (uint32_t i = 0; i < f.CellCount(); ++i) f.soilMoisture[i] = 0.02f * static_cast<float>(i % 5);
+    const Before before(tf.sim);
+    const HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+    const HydrologyPresetResult res = ApplyHydrologyPreset(tf.sim, preset, preset.selectors, tf.terrain, params);
+    EXPECT_FALSE(res.ok);
+    const std::string text = std::string(res.error.key.AsCStr()) + " " + res.error.reason.AsCStr();
+    EXPECT_TRUE(text.find("upstreamOfCrossing") != std::string::npos || text.find("protected") != std::string::npos) << text;
+    EXPECT_TRUE(Unchanged(before, tf.sim));
+}
+
+TEST(HydrologyPresetApplyEdges, ApplyFillApplyAgainRestoresTheFirstState)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    const Before first(r.tf.sim);
+    ASSERT_TRUE(r.Apply(PresetWith({ FillOf(r, HydroFillField::Ice, "all", 0.9f, false),
+                                     FillOf(r, HydroFillField::GroundWater, "upl", 0.1f, true) })).ok);
+    EXPECT_FALSE(Unchanged(first, r.tf.sim));
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    EXPECT_TRUE(Unchanged(first, r.tf.sim));
+}

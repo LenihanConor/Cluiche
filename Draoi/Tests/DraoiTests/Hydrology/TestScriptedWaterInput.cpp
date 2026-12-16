@@ -235,3 +235,34 @@ TEST(ScriptedWaterInput, BuildFailsNamingUnresolvableSelector)
     EXPECT_FALSE(in.Build(q, r.set, r.tf.fields, err));
     EXPECT_NE(std::strstr(err.AsCStr(), "ghost"), nullptr) << err.AsCStr();
 }
+
+// Feature 6 task 26 (exhaustive pass): a melt window longer than its phase stops at the phase end.
+TEST(ScriptedWaterInput, MeltWindowLongerThanItsPhaseStopsAtPhaseEnd)
+{
+    Rig r;
+    ASSERT_TRUE(r.tf.initialised);
+    HydrologyPreset p;
+    PresetPhase a;
+    a.weeks = 2;
+    SetInput(a.waterToGround, 0.1f);
+    a.melt.present = true;
+    a.melt.selectorName = Dia::Core::Containers::String64("upl");
+    a.melt.selector = r.Sel("upl");
+    a.melt.perWeek = 0.25f;
+    a.melt.weeks = 10;   // longer than the 2-week phase
+    AddPhase(p, a);
+    PresetPhase b;
+    b.weeks = 3;
+    SetInput(b.waterToGround, 0.1f);
+    AddPhase(p, b);
+    ScriptedWaterInput in;
+    Dia::Core::Containers::String256 err;
+    ASSERT_TRUE(in.Build(p, r.set, r.tf.fields, err));
+    const uint32_t n = r.tf.CellCount();
+    for (uint32_t week = 0; week < 5; ++week)
+    {
+        const Snapshot s = Grab(in.ForWeek(week, r.tf.sim), n);
+        for (uint32_t c = 0; c < n; ++c)
+            EXPECT_EQ(s.w[c], (week < 2 && c < 30) ? 0.1f + 0.25f : 0.1f) << "week " << week << " cell " << c;
+    }
+}
