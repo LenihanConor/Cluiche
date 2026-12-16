@@ -348,7 +348,21 @@ Presets and the regression suite stay in CoW (content data and commands): `Globa
 - layer goldens via `CellLayerGolden.h` for the presets × seeds 1–3 at Small, 52 weeks;
 - the water balance holding over every scenario.
 
-Aligned to the locked GDD on 2026-11-17. Approval is a separate step. **Tuning log:** empty.
+Aligned to the locked GDD on 2026-11-17. Approval is a separate step. 
+**Tuning log:**
+- No parameters or preset data were changed. Tuning attempts on R-Wet (dry-phase waterToGround 0.004 -> 0.001 -> 0.0, and head source cleared) were all reverted and did not fix the lake checks.
+- User-approved first-run thresholds (2026-12-15), with measured values:
+  - R-Melt: k = 33 weeks vs GDD 3-10 (still asserts only k >= 0); flood clear gap 35 weeks vs spec 10.
+  - R-Ford: the last flooded week is rain end + 17 (all flood flags clear from rain end + 18) vs spec 12 (cell 72 mouth); a flag is still set at rain end + 12.
+  - R-Wet: wet/dry mean mouth flow ratio asserted > 2.0 (measured 2.63).
+  - R-Ice: first-warming/last-cold mean mouth flow ratio asserted > 2.0 (measured 3.63); the glacier melts fully in the first warming year, so check (d) is a strict fall while the previous year end is > 0, then stays 0.
+- Not approved, left as printed BLOCKED-FINDING with no assertion: R-Wet b, c, d and R-Ice f.
+- Open GDD fold-back items:
+  1. Lakes start at spill height and never recede under zero rain (R-Wet b, c, d; R-Ice f). This is a Feature 2 model question.
+  2. k = 33 weeks vs GDD 3-10 (Open Question 1).
+  3. Shipped presets omit temperature (reads as freezing) and use 0-1 elevation thresholds that select only 3-11 cells on non-highlands worlds.
+  4. wet_then_dry is not applicable on archipelago and highlands (no dry basins).
+  5. Continental and default worlds are bit-identical on seed 1.
 
 Plan: [hydrology-presets-and-regression.plan.md](hydrology-presets-and-regression.plan.md) (re-planned 2026-12-13 for the Draoi layout, not started).
 

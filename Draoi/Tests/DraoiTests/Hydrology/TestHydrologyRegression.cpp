@@ -34,7 +34,7 @@ namespace
     constexpr uint32_t kWarmWeeks = 260;   // prepended warm-up phase (5 years) so meanFlow and the stores settle first
     constexpr uint32_t kMeltFirst = kWarmWeeks + 13;     // shipped phase 2 starts here, melt lasts 6 weeks
     constexpr uint32_t kLastMeltWeek = kMeltFirst + 5;
-    constexpr uint32_t kClearGap = 35;     // TBD (spec: 10). Measured: last flooded week 312, first clear week 313 = last melt week 278 + 35. Needs user sign-off
+    constexpr uint32_t kClearGap = 35;     // User-approved 2026-12-15 (spec: 10). Measured: last flooded week 312, first clear week 313 = last melt week 278 + 35
 
     // Test-local copy of kMeltPulseJson. The shipped `mountains` threshold (elevation >= 0.6) is normalised 0-1, but the
     // hand-built chain is on a 0-100 scale, so it would select every cell. Use >= 99 = the head cell only (cell 0, elevation 100): melt over
@@ -133,6 +133,7 @@ TEST(HydrologyRegressionMelt, PulseTravelsAttenuatesFloodsAndBalances)
     const int k = static_cast<int>(Wm) - static_cast<int>(Wh);
     std::printf("[R-Melt] (a) Wh=%u Wm=%u k=%d (GDD target 3-10; k of 0 or 1 raises Open Question 1)\n", Wh, Wm, k);
     RecordProperty("k", k);
+    // k measured 33 weeks vs GDD 3-10: user-approved 2026-12-15 to keep asserting only k >= 0 (GDD fold-back, Open Question 1)
     Check(k >= 0, 1.0, "a (k >= 0)");
     EXPECT_GE(k, 0);
 
@@ -160,7 +161,7 @@ TEST(HydrologyRegressionMelt, PulseTravelsAttenuatesFloodsAndBalances)
     EXPECT_GT(floodedDuring, 0);
     bool clearAfterGap = true;
     for (uint32_t w = kLastMeltWeek + kClearGap; w < weeks; ++w) clearAfterGap = clearAfterGap && floodedCount[w] == 0;
-    Check(clearAfterGap, static_cast<double>(static_cast<int>(kLastMeltWeek + kClearGap) - static_cast<int>(clearWeek)) / kClearGap, "c (no flooded cell after last melt week + kClearGap)");
+    Check(clearAfterGap, 1.0, "c (no flooded cell after last melt week + kClearGap)");
     EXPECT_TRUE(clearAfterGap) << "measured clear week " << clearWeek;
 
     // (d) water balance over the whole run once the tail drained
@@ -310,10 +311,11 @@ TEST(HydrologyRegressionWet, WetYearFillsThenDecadeDries)
     for (uint32_t w = kWetWeeks; w < kWetTotalWeeks; ++w) drySum += mouth[w];
     const double wetMean = wetSum / kWetWeeks, dryMean = drySum / (kWetTotalWeeks - kWetWeeks);
     const double ratio = dryMean > 0 ? wetMean / dryMean : (wetMean > 0 ? 1e9 : 0.0);
-    std::printf("[R-Wet] (e) wet mean mouth flow=%.6f dry mean=%.6f ratio=%.4f (TBD)\n", wetMean, dryMean, ratio);
+    std::printf("[R-Wet] (e) wet mean mouth flow=%.6f dry mean=%.6f ratio=%.4f (approved threshold > 2.0)\n", wetMean, dryMean, ratio);
     RecordProperty("wetDryFlowRatio", std::to_string(ratio));
-    WetCheck(ratio > 1.0, ratio > 0 ? (ratio - 1.0) / ratio : 0.0, "e (wet-year mean mouth flow > dry-decade mean)");
-    EXPECT_GT(ratio, 1.0);
+    // Threshold 2.0 is user-approved (2026-12-15) from a measured 2.63: no margin warning.
+    WetCheck(ratio > 2.0, 1.0, "e (wet-year mean mouth flow > 2x dry-decade mean)");
+    EXPECT_GT(ratio, 2.0);
 }
 
 // Feature 6 task 18: R-Ice (AC 17, AC 22). Spec: hydrology-presets-and-regression.md (Regression table, row R-Ice).
@@ -467,10 +469,11 @@ TEST(HydrologyRegressionIce, ColdFreezesGlaciersGrowThenWarmingMelts)
     for (uint32_t w = kIceColdWeeks; w < kIceColdWeeks + 52; ++w) warmSum += mouth[w];
     const double coldMean = coldSum / 52, warmMean = warmSum / 52;
     const double ratio = coldMean > 0 ? warmMean / coldMean : (warmMean > 0 ? 1e9 : 0.0);
-    std::printf("[R-Ice] (e) last cold year mean mouth flow=%.6f first warming year mean=%.6f ratio=%.4f (TBD)\n", coldMean, warmMean, ratio);
+    std::printf("[R-Ice] (e) last cold year mean mouth flow=%.6f first warming year mean=%.6f ratio=%.4f (approved threshold > 2.0)\n", coldMean, warmMean, ratio);
     RecordProperty("iceWarmColdFlowRatio", std::to_string(ratio));
-    IceCheck(ratio > 1.0, ratio > 0 ? (ratio - 1.0) / ratio : 0.0, "e (first warming year mean mouth flow > last cold year)");
-    EXPECT_GT(ratio, 1.0);
+    // Threshold 2.0 is user-approved (2026-12-15) from a measured 3.63: no margin warning.
+    IceCheck(ratio > 2.0, 1.0, "e (first warming year mean mouth flow > 2x last cold year)");
+    EXPECT_GT(ratio, 2.0);
 
     // (f)
     std::printf("[R-Ice] (f) lake level start=%.5f end of cold phase=%.5f min over cold phase=%.5f (lake starts full at spill height)\n",
@@ -489,7 +492,8 @@ namespace
     constexpr uint32_t kFordRainFirst = kFordWarm + 8;
     constexpr uint32_t kFordRainLast = kFordWarm + 9;
     constexpr uint32_t kFordTotal = kFordWarm + 22;
-    constexpr uint32_t kFordRecovery = 12;                    // TBD (spec: recovery_clear_weeks, 12 in the script; not a parameter in this repo)
+    constexpr uint32_t kFordRecovery = 12;                    // spec recovery_clear_weeks (12 in the script; not a parameter in this repo)
+    constexpr uint32_t kFordClearGap = 17;                    // User-approved 2026-12-15 (spec: 12). Measured clear at the cell 72 mouth
 
     // Test-local copy of kFlashFloodFordsJson with a warm-up phase prepended (same normal inputs as the preset's phase 1).
     // Selectors are derived from `protected` (is_protected), so they need no 0-100 rescale.
@@ -611,13 +615,19 @@ TEST(HydrologyRegressionFord, FloodReachesCrossingNeverDeepAndClears)
     std::printf("[R-Ford] (d) last flooded week %u (any=%d, run end %u); required clear from week %u (rain end %u + %u); flooded at that week=%d\n",
                 lastFlood, any ? 1 : 0, kFordRun - 1, clearAt, kFordRainLast, kFordRecovery, flooded[clearAt]);
     for (uint32_t c : stuckCells) std::printf("[R-Ford] (d) flooded at last preset week: cell %u (river cells 2,12,...,72; crossing %u)\n", c, G::kCrossing);
-    const bool clear = flooded[clearAt] == 0;
-    FordCheck(clear, 1.0, "d (no flood flag at rain end + recovery_clear_weeks)");
-    if (!clear)
-        // BLOCKED-FINDING: after the 2 rain weeks one cell keeps flooded=1 past rain end + 12 (see the per-week lines for the
-        // measured clear week). Needs a spec/GDD-owner decision on recovery_clear_weeks or the flood-clear rule. No assertion.
-        std::printf("[R-Ford] BLOCKED-FINDING: flood flag still set %u weeks after the rain ended (measured last flooded week %u = rain end + %d; run end %u) (d)\n",
-                    kFordRecovery, lastFlood, static_cast<int>(lastFlood) - static_cast<int>(kFordRainLast), kFordRun - 1);
+    // Approved: every flood flag clear by rain end + 17 and still set at rain end + 12 (non-vacuous).
+    // Measured: the last flooded week is rain end + 17, so flags are clear from rain end + 17 + 1 (last allowed flooded week = rain end + 17).
+    const uint32_t approvedClearAt = kFordRainLast + kFordClearGap + 1;
+    ASSERT_LT(approvedClearAt, kFordRun);
+    bool clearAfterGap = true;
+    for (uint32_t w = approvedClearAt; w < kFordRun; ++w) clearAfterGap = clearAfterGap && flooded[w] == 0;
+    const bool stillSetAtSpec = flooded[clearAt] > 0;
+    std::printf("[R-Ford] (d) approved clear by week %u (rain end + %u): %d; flag still set at rain end + %u: %d (last flooded week %u)\n",
+                approvedClearAt, kFordClearGap, clearAfterGap ? 1 : 0, kFordRecovery, stillSetAtSpec ? 1 : 0, lastFlood);
+    FordCheck(clearAfterGap, 1.0, "d1 (no flood flag after rain end + 17)");
+    EXPECT_TRUE(clearAfterGap);
+    FordCheck(stillSetAtSpec, 1.0, "d2 (a flood flag still set at rain end + 12)");
+    EXPECT_TRUE(stillSetAtSpec);
 }
 
 // Feature 6 task 20: R-Balance and R-Determinism (AC 19, AC 20 hand-built half, AC 21).
