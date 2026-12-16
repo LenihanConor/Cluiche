@@ -529,3 +529,105 @@ TEST(HydrologyPresetApplyBasinFill, ApplyingTwiceGivesIdenticalState)
     ASSERT_TRUE(r.Apply(p).ok);
     EXPECT_TRUE(Unchanged(once, r.tf.sim));
 }
+
+// Feature 6 task 14 (AC 10 first-step half): the first Step after an apply balances because storage was rebaselined.
+namespace
+{
+    bool WithinBalance(const WaterTotals& t)
+    {
+        return std::fabs(t.error) <= 1e-4 * std::max({ t.in, t.seaOut + t.etOut + t.drawOut + t.basinEvapOut, 1.0 });
+    }
+
+    HydrologyPreset BigFillPreset(const Rig& r)
+    {
+        return PresetWith({ FillOf(r, HydroFillField::SoilMoisture, "all", 1.0f, true),
+                            FillOf(r, HydroFillField::GroundWater, "all", 1.0f, true),
+                            FillOf(r, HydroFillField::Glacier, "all", 50.0f, false),
+                            FillOf(r, HydroFillField::Ice, "all", 20.0f, false) });
+    }
+
+    // Same fills as BigFillPreset, written straight into committed state (no baseline reset).
+    void EditBigFills(HydrologySimulation& sim)
+    {
+        const auto& cap = sim.EffectiveSoilCapacity();
+        HydrologyFields& f = sim.EditCommittedFields();
+        for (uint32_t c = 0; c < f.CellCount(); ++c)
+        {
+            f.soilMoisture[c] = cap[c];
+            f.groundWater[c] = cap[c];
+            f.glacier[c] = 50.0f;
+            f.ice[c] = 20.0f;
+        }
+    }
+
+    void StepOne(HydrologySimulation& sim, const HydrologyParameters& params, uint32_t week)
+    {
+        FixedWaterInput in(sim.Fields().CellCount());
+        ASSERT_TRUE(in.SetConstant(0.7f, 0.6f));
+        Dia::ParallelExecutor::SerialExecutor ex;
+        sim.Step(params, in.ForWeek(week), ex);
+    }
+}
+
+TEST(HydrologyPresetApplyBalance, FirstStepAfterBigFillsOnColdUplandsBalancesThenTenMoreWeeks)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(BigFillPreset(r)).ok);
+    StepOne(r.tf.sim, r.params, 0);
+    EXPECT_TRUE(WithinBalance(r.tf.sim.LastTotals())) << "error " << r.tf.sim.LastTotals().error;
+    for (uint32_t w = 1; w <= 10; ++w)
+    {
+        StepOne(r.tf.sim, r.params, w);
+        EXPECT_TRUE(WithinBalance(r.tf.sim.LastTotals())) << "week " << w << " error " << r.tf.sim.LastTotals().error;
+    }
+}
+
+TEST(HydrologyPresetApplyBalance, NegativeControlEditWithoutRebaselineBreaksFirstStepBalance)
+{
+    Rig r;
+    EditBigFills(r.tf.sim);
+    StepOne(r.tf.sim, r.params, 0);
+    EXPECT_FALSE(WithinBalance(r.tf.sim.LastTotals())) << "error " << r.tf.sim.LastTotals().error;
+
+    Rig fixed;
+    EditBigFills(fixed.tf.sim);
+    fixed.tf.sim.RebaselineStorage();
+    StepOne(fixed.tf.sim, fixed.params, 0);
+    EXPECT_TRUE(WithinBalance(fixed.tf.sim.LastTotals())) << "error " << fixed.tf.sim.LastTotals().error;
+}
+
+TEST(HydrologyPresetApplyBalance, FirstStepAfterBigFillsOnWetBasinBalancesThenTenMoreWeeks)
+{
+    WetRig r;
+    HydrologyPreset p = BasinFillPreset(r, { { "lakes", 1.0f }, { "dry_one", 1.0f } });
+    for (HydroFillField fld : { HydroFillField::SoilMoisture, HydroFillField::GroundWater })
+    {
+        PresetFill f;
+        f.field = fld;
+        f.isFraction = true;
+        f.value = 1.0f;
+        f.selectorName = Dia::Core::Containers::String64("all");
+        f.selector = r.Sel("all");
+        p.fills.Reserve(p.fills.Size() + 4);
+        p.fills.Add(f);
+    }
+    for (HydroFillField fld : { HydroFillField::Glacier, HydroFillField::Ice })
+    {
+        PresetFill f;
+        f.field = fld;
+        f.isFraction = false;
+        f.value = fld == HydroFillField::Glacier ? 50.0f : 20.0f;
+        f.selectorName = Dia::Core::Containers::String64("all");
+        f.selector = r.Sel("all");
+        p.fills.Reserve(p.fills.Size() + 4);
+        p.fills.Add(f);
+    }
+    ASSERT_TRUE(r.Apply(p).ok);
+    StepOne(r.tf.sim, r.params, 0);
+    EXPECT_TRUE(WithinBalance(r.tf.sim.LastTotals())) << "error " << r.tf.sim.LastTotals().error;
+    for (uint32_t w = 1; w <= 10; ++w)
+    {
+        StepOne(r.tf.sim, r.params, w);
+        EXPECT_TRUE(WithinBalance(r.tf.sim.LastTotals())) << "week " << w << " error " << r.tf.sim.LastTotals().error;
+    }
+}
