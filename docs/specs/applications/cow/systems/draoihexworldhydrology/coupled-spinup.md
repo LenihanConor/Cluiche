@@ -1,7 +1,7 @@
 # Feature Spec: Coupled Weather + Hydrology Spin-up
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (system plan row 11; readiness decision 6, Resolved Design Decision "coupled spin-up")
-**Status:** Draft (2026-12-16, design choices from the user's interview the same day)
+**Status:** Approved (2026-12-16, user)
 **Depends on:** DraoiHexWorldHydrology Feature 3 (stage, alone spin-up, seed-only path) and Feature 4 (save); DraoiHexWorldWeather Feature 3 (spin-up job); World Step.
 **Closes:** DraoiHexWorldWeather `weather-module.md` AC 37 and the coupled halves of ACs 33-36 (task 0 lists exactly which); Hydrology Save ACs 18 and 19.
 **Gameplay Domains:** world-sim
@@ -57,10 +57,19 @@ world announced
 1. **Publish ordering.** Hydrology's input for `rev` must be published before Weather's job calls `BeginSpinUp`; stage announce order is not guaranteed to match World Step order. If the race shows up in the real-pool test, announce order is fixed here, not by a wait (the fallback stays both-alone).
 2. **Executor.** The coupled week runs Hydrology on Weather's capped spin-up executor (one cap, not two). Confirm no deadlock with the shared pool in the real-pool test.
 
+## Resolved Design Decisions (2026-12-16, after the row 0 readiness check)
+
+1. **Deferred alone launch (user).** Hydrology's alone job used to launch on SimPU at announce time, before Weather's job could answer `BeginSpinUp`. While a host is attached, Hydrology now holds its alone launch for the revision. Weather's job records its answer (taken ticket, null ticket, or cancelled) for that revision; Hydrology's `Update` poll on SimPU launches the alone job on a null ticket or a cancel, and never on a taken ticket. If Weather's stage is faulted or runs no spin-up for the revision, Hydrology launches alone. No wasted 52-week run, no cancel race. Replaces the Goal 3 wording "runs its existing alone path" only in timing: the path itself is unchanged.
+2. **Committed fields, not working fields.** Weather's per-week callback fires after the week is committed (buffers rotated), so `Step` reads `sim.Fields()` plus `GetHandoff()`. Replaces "working fields" in Goal 2 and AC 1. The AC 4 oracle uses the same data.
+3. **Job-thread view.** The live `WeatherViewAdapter` reads `CommittedSim()` and is SimPU-only. Spin-up uses a small new CoW view over a `const WeatherSimulation&`; ground-water influence is absent in spin-up.
+4. **Host pointer** is snapshotted into Weather's immutable `SpinUpInput` on SimPU at announce, never read as a mutable member from the job thread. Detach in Hydrology's `DoStop` cancels and waits for the job.
+5. **Weather ACs.** Weather module ACs 35 and 36 are already closed by Hydrology F3 (adapter-filled design); this feature closes 33, 34 and 37.
+6. **Result seam.** The base `WorldStepStageBase::Update` takes the spin-up result; it gains one virtual hook (accepted or dropped) where `CompleteSpinUp` and `Destroy` are called.
+
 ## Files Touched
 
 New: `Cluiche/CoW/World/Weather/HydrologySpinUpHost.h`. Edited: `WeatherStage.h/.cpp` (host pointer, job calls), `HydrologyStage.h/.cpp` (implements host, skips alone job), `HydrologyModule` (attach in `DoStart`, detach in `DoStop`). Tests under `Cluiche/CoW/Tests/Hydrology/` and `.../Weather/`.
 
 ## Status
 
-**Status:** Draft. Plan: [coupled-spinup.plan.md](coupled-spinup.plan.md). Awaiting approval.
+**Status:** Approved 2026-12-16 (user). Plan: [coupled-spinup.plan.md](coupled-spinup.plan.md).
