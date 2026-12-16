@@ -1,7 +1,7 @@
 # Feature Spec: DraoiHexWorldHydrology Debug & History
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (Feature 5)
-**Status:** Approved (2026-11-17, user, after the locked-GDD alignment)
+**Status:** Done (2026-11-17, user, after the locked-GDD alignment)
 **Design source:** the locked GDD `C:\GitHub\DesignDocs\COW\Output Docs\GDD\08_SystemsDeepDive\A5_Hydrology\` (locked 2026-11-17: `A5_AuthoringDebug.md` §1–§5a, `A5_TuningParameters.md`; DECISION-129..134), the DraoiHexWorldHydrology brief in `Cluiche/out/CoW/gdd-foldback-hydrology-weather-2026-11-17.md`, and the user decisions of 2026-11-17. The GDD owns design intent (AD-003). Aligned to it (aligned to locked GDD 2026-11-17). Where the GDD differs from the user decisions, the decisions win (see "GDD differences").
 **Depends on:**
 - DraoiHexWorldHydrology Features 1–2 (fields, parameters, `WaterTotals`, `Passability`, `SetParam`).
