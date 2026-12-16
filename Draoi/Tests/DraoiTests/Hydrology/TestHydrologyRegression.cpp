@@ -489,10 +489,12 @@ TEST(HydrologyRegressionIce, ColdFreezesGlaciersGrowThenWarmingMelts)
     // (f)
     std::printf("[R-Ice] (f) lake level start=%.5f end of cold phase=%.5f min over cold phase=%.5f (lake starts full at spill height)\n",
                 lakeLevelStart, lakeLevelColdEnd, lakeLevelColdMin);
-    // BLOCKED-FINDING: the lake starts full at its spill height (9.0) and never drops below it in the cold phase (no net loss
-    // under the shipped params with this inflow), so 'level at end of cold < start' cannot hold. Needs a GDD-owner decision. No assertion.
-    std::printf("[R-Ice] BLOCKED-FINDING: lake level does not fall in the cold phase (start %.5f, end %.5f, min %.5f) (f)\n",
-                lakeLevelStart, lakeLevelColdEnd, lakeLevelColdMin);
+    // A frozen lake does not evaporate (open cells = cells x (1 - iceFraction) = 0) and inflow continues, so a lake that starts at
+    // spill height stays pinned there for the whole cold phase (spec amendment 2026-12-16; GDD fold-back).
+    const bool pinned = lakeLevelColdMin >= lakeLevelStart && lakeLevelColdEnd == lakeLevelStart;
+    IceCheck(pinned, 1.0, "f (frozen lake pinned at its starting spill height through the cold phase)");
+    EXPECT_FLOAT_EQ(lakeLevelColdEnd, lakeLevelStart);
+    EXPECT_GE(lakeLevelColdMin, lakeLevelStart);
 }
 
 // Feature 6 task 18: R-Ford (AC 18, AC 22). Spec: hydrology-presets-and-regression.md (Regression table, row R-Ford).
