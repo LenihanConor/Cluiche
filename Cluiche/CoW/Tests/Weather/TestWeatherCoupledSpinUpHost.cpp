@@ -556,3 +556,95 @@ TEST_F(WeatherCoupledSpinUpHost, NoWorldSourceAnswersNull)
     stage.OnWorldComplete(1);
     EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
 }
+
+// ---- row 8 edges: a job that ends without ever reaching BeginCoupling must still resolve the decision -----------------------
+
+// The runner refuses the terrain before its first progress call, so no ticket is ever asked for. Hydrology waits on Pending
+// for the revision, so the decision has to leave Pending when the job ends.
+TEST_F(WeatherCoupledSpinUpHost, ARunnerRefusedWorldResolvesTheDecisionSoAWaitingHydrologyLaunchesAlone)
+{
+    source.waterColumns = 0;
+    stage.OnWorldComplete(1);
+    stage.Update();
+    ASSERT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(1));   // the job has not run yet
+    ASSERT_TRUE(stage.RunNextJob());
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
+    EXPECT_EQ(0u, host.begins.size());
+    EXPECT_EQ(0u, host.Destroys());
+}
+
+// Stopped between the launch and the job starting: the queued job finds its input gone and ends without a ticket.
+TEST_F(WeatherCoupledSpinUpHost, AStopBetweenLaunchAndJobStartResolvesTheDecisionAndNeverTouchesTheHost)
+{
+    stage.OnWorldComplete(1);
+    stage.Update();   // the job is queued
+    ASSERT_EQ(1u, stage.QueuedJobCount());
+    stage.Stop();
+    stage.RunNextJob();   // the stale job, if the stage kept it, must end quietly
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
+    EXPECT_EQ(0u, host.begins.size());
+    EXPECT_EQ(0u, host.Steps());
+    EXPECT_EQ(0u, host.Destroys());
+    EXPECT_EQ(0u, host.Completes());
+}
+
+// A world announced again while the first job is still queued supersedes it: the stale job never calls the host (Hydrology drops
+// its own deferred launch for the stale revision, so its decision is never read) and the new revision couples.
+TEST_F(WeatherCoupledSpinUpHost, ASupersededQueuedJobNeverTouchesTheHostAndTheNewRevisionCouples)
+{
+    stage.OnWorldComplete(1);
+    stage.Update();   // revision 1's job is queued
+    stage.OnWorldComplete(2);
+    ASSERT_TRUE(stage.RunNextJob());   // the stale job for revision 1
+    EXPECT_EQ(0u, host.begins.size());
+    EXPECT_EQ(0u, host.Steps());
+    EXPECT_EQ(0u, host.Destroys());
+    stage.Update();
+    ASSERT_TRUE(stage.RunNextJob());
+    stage.Update();
+    ASSERT_EQ(1u, host.begins.size());
+    EXPECT_EQ(2u, host.begins[0].revision);
+    EXPECT_EQ(CoupledDecision::kTaken, stage.CoupledSpinUpDecision(2));
+    EXPECT_EQ(1u, host.Completes());
+    EXPECT_EQ(0u, host.Destroys());
+}
+
+// Stop with a deferred launch and a host attached: the record is cleared and the decision answers Null, never Pending.
+TEST_F(WeatherCoupledSpinUpHost, StopDuringADeferredLaunchAnswersNullAndNeverCallsTheHost)
+{
+    stage.OnWorldComplete(1);
+    ASSERT_TRUE(stage.HasDeferredLaunch());
+    ASSERT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(1));
+    stage.Stop();
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
+    EXPECT_EQ(0u, host.begins.size());
+    EXPECT_EQ(0u, host.Destroys());
+    EXPECT_EQ(0u, host.Completes());
+}
+
+// Two worlds in a row, both completing: each revision has its own decision and ticket.
+TEST_F(WeatherCoupledSpinUpHost, TwoWorldsInARowEachBeginAndCompleteTheirOwnTicket)
+{
+    stage.OnWorldComplete(1);
+    stage.Update();
+    ASSERT_TRUE(stage.RunNextJob());
+    stage.Update();
+    ASSERT_TRUE(stage.IsReadyForRevision(1));
+    stage.OnWorldComplete(2);
+    EXPECT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(2));   // no kTaken leaks over from revision 1
+    stage.Update();
+    ASSERT_TRUE(stage.RunNextJob());
+    stage.Update();
+    ASSERT_TRUE(stage.IsReadyForRevision(2));
+    ASSERT_EQ(2u, host.begins.size());
+    EXPECT_EQ(1u, host.begins[0].revision);
+    EXPECT_EQ(2u, host.begins[1].revision);
+    ASSERT_EQ(2u, host.Completes());
+    EXPECT_EQ(1u, host.completes[0].second);
+    EXPECT_EQ(2u, host.completes[1].second);
+    EXPECT_EQ(host.begins[1].ticket, host.completes[1].first);
+    EXPECT_EQ(0u, host.Destroys());
+    EXPECT_EQ(CoupledDecision::kTaken, stage.CoupledSpinUpDecision(1));
+    EXPECT_EQ(CoupledDecision::kTaken, stage.CoupledSpinUpDecision(2));
+}

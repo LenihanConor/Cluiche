@@ -204,11 +204,13 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
     const std::shared_ptr<const SpinUpInput> input = Find(world.revision);
     if (input == nullptr || input->registry == nullptr)
     {
-        // Superseded (input dropped) or no biome registry: nothing to build.
+        // Superseded (input dropped) or no biome registry: nothing to build. No ticket will ever be asked for, so the
+        // revision's decision must not stay Pending (a waiting Hydrology launches alone).
         cause = static_cast<uint32_t>(input == nullptr ? CauseCode::kNone : CauseCode::kInitialiseFailed);
+        NoteUncoupled(world.revision);
         return false;
     }
-    if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { return false; }
+    if (mLatestRevision.load(std::memory_order_acquire) != world.revision) { NoteUncoupled(world.revision); return false; }
 
     using Draoi::HexWorld::Weather::WeatherRunner;
     Dia::ParallelExecutor::SerialExecutor serialExecutor;
@@ -291,6 +293,7 @@ bool WeatherHooks::InitialiseImpl(WeatherSimulation& sim, const WorldStep::World
     {
         if (!progress.cancelled) { failCause(); }
         ResolveCoupling(world.revision, false);   // no result: a ticket still held is destroyed here
+        NoteUncoupled(world.revision);            // the job ended before BeginCoupling (runner refused the world): not Pending
         return false;
     }
     if (mLatestRevision.load(std::memory_order_acquire) != world.revision)

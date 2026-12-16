@@ -548,6 +548,141 @@ TEST(HydrologyModule, AStoppedWeatherStageFallsBackToTheAloneJob)
     EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
 }
 
+// ---- coupled spin-up row 8 edges, through the module rig -----------------------------------------------------------------------
+
+namespace
+{
+// Delegates to Hydrology's real host; Step reports false from a chosen week (the host abandoning mid-run).
+class AbandoningHost : public CoW::Weather::IHydrologySpinUpHost
+{
+public:
+    void* BeginSpinUp(uint32_t revision, const CoW::Weather::HydrologySpinUpStart& start) override { return inner->BeginSpinUp(revision, start); }
+    bool Step(void* ticket, const Draoi::HexWorld::Weather::WeatherSimulation& weather, uint32_t weekIndex,
+              Dia::ParallelExecutor::IParallelExecutor& executor) override
+    {
+        ++steps;
+        if (weekIndex >= abandonAtWeek) { return false; }
+        return inner->Step(ticket, weather, weekIndex, executor);
+    }
+    void CompleteSpinUp(void* ticket, uint32_t revision) override { ++completes; inner->CompleteSpinUp(ticket, revision); }
+    void Destroy(void* ticket) override { ++destroys; inner->Destroy(ticket); }
+    CoW::Weather::IHydrologySpinUpHost* inner = nullptr;
+    uint32_t abandonAtWeek = 2;
+    uint32_t steps = 0, completes = 0, destroys = 0;
+};
+}
+
+// Weather vanishes (the module reference resolves to null) while Hydrology waits on Pending: the coupling source answers Null
+// and the alone job launches. Previously only a stopped or faulted Weather stage was covered.
+TEST(HydrologyModule, AWeatherModuleThatVanishesWhileHydrologyWaitsFallsBackToTheAloneJob)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.HStage().Update();
+    ASSERT_EQ(0u, c.HStage().AloneLaunchCount());   // Pending while Weather is there
+    ASSERT_TRUE(c.HStage().HasDeferredLaunch());
+
+    CoW::HydrologyModule::TestHosts gone;
+    gone.worldStep = &c.w.rig.harness.module;
+    gone.bus = &c.w.rig.bus;
+    gone.worldSource = &c.w.rig.source;
+    gone.generationHold = &c.w.rig.hold;
+    gone.weather = nullptr;   // ResolveWeather() now returns null inside the coupling lambda
+    c.Hydro().UseTestHosts(gone);
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+    EXPECT_FALSE(c.HStage().HasDeferredLaunch());
+    EXPECT_TRUE(c.Hydro().IsReady(5));
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());   // exactly once
+
+    CoW::HydrologyModule::TestHosts back = gone;    // so the teardown can detach the host from the Weather stage
+    back.weather = &c.w.weather;
+    c.Hydro().UseTestHosts(back);
+}
+
+// Hydrology stops after Weather's job finished but before its result was accepted: the ticket is freed exactly once, the later
+// CompleteSpinUp is dropped, nothing launches alone.
+TEST(HydrologyModule, HydrologyStopWithATicketOutstandingFreesItAndTheLateCompletionIsDropped)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.WStage().SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kManual);   // the result stays in the slot until Update
+    c.WStage().OnWorldComplete(5);
+    c.WStage().Update();
+    ASSERT_TRUE(c.WStage().RunNextJob());
+    ASSERT_EQ(CoW::Weather::CoupledDecision::kTaken, c.WStage().CoupledSpinUpDecision(5));
+    ASSERT_EQ(1u, c.HStage().LiveCoupledTickets());
+
+    c.Hydro().CallStop();
+    EXPECT_EQ(nullptr, c.WStage().GetHydrologySpinUpHost());
+    EXPECT_FALSE(c.HStage().HasDeferredLaunch());
+
+    c.WStage().Update();   // accepts Weather's result: CompleteSpinUp reaches the stopped host
+    EXPECT_EQ(0u, c.HStage().LiveCoupledTickets());
+    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
+    EXPECT_FALSE(c.HStage().HasDeferredLaunch());
+    EXPECT_FALSE(c.HStage().IsReady());
+    EXPECT_TRUE(c.WStage().IsReadyForRevision(5));   // Weather is unaffected
+}
+
+// Hydrology stops while Weather's job is mid-run (from inside its week callback): the job keeps stepping the live ticket, the
+// host pointer it snapshotted stays valid, and the result is dropped at the accepting poll.
+TEST(HydrologyModule, HydrologyStopWhileWeatherSpinsUpLeavesNoTicketAndNoDeferredLaunch)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.WStage().SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kManual);
+    bool stopped = false;
+    uint32_t ticketsAtStop = 0;
+    c.WStage().SetSpinUpWeekObserver([&](uint32_t) {
+        if (stopped) { return; }
+        stopped = true;
+        ticketsAtStop = c.HStage().LiveCoupledTickets();
+        c.Hydro().CallStop();
+    });
+    c.WStage().OnWorldComplete(5);
+    c.WStage().Update();
+    ASSERT_TRUE(c.WStage().RunNextJob());
+    ASSERT_TRUE(stopped);
+    EXPECT_EQ(1u, ticketsAtStop);
+    EXPECT_EQ(nullptr, c.WStage().GetHydrologySpinUpHost());
+    c.WStage().Update();
+    EXPECT_EQ(0u, c.HStage().LiveCoupledTickets());
+    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
+    EXPECT_FALSE(c.HStage().HasDeferredLaunch());
+    EXPECT_TRUE(c.WStage().IsReadyForRevision(5));
+}
+
+// A host that returns false from Step mid-run: Weather finishes alone, the ticket is destroyed once, and Hydrology falls back
+// to its alone job for that revision and ends ready.
+TEST(HydrologyModule, AHostThatAbandonsMidRunLetsHydrologyLaunchAloneAndEndReady)
+{
+    AbandoningHost wrapper;
+    CoupledRig c;
+    c.StartBoth();
+    wrapper.inner = c.HStage().GetSpinUpHost();
+    c.WStage().SetHydrologySpinUpHost(&wrapper);   // Weather snapshots this at the announce
+    c.AnnounceHydrology(5);
+    c.WStage().OnWorldComplete(5);
+    c.WStage().Update();   // the job runs inline; Step is false from week 2
+    EXPECT_EQ(CoW::Weather::CoupledDecision::kCancelled, c.WStage().CoupledSpinUpDecision(5));
+    EXPECT_EQ(3u, wrapper.steps);          // weeks 0, 1, 2; nothing after the false
+    EXPECT_EQ(1u, wrapper.destroys);
+    EXPECT_EQ(0u, wrapper.completes);
+    EXPECT_EQ(0u, c.HStage().LiveCoupledTickets());
+    c.HStage().Update();
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+    EXPECT_TRUE(c.Hydro().IsReady(5));
+    EXPECT_TRUE(c.WStage().IsReadyForRevision(5));
+    EXPECT_EQ(HealthStatus::kOK, c.HStage().GetHealth().status);
+    c.WStage().SetHydrologySpinUpHost(nullptr);   // before the wrapper goes
+}
+
 TEST(HydrologyModule, WithoutAWeatherModuleNeitherTheProviderNorTheViewIsSetAndTheModuleIsNotDegraded)
 {
     Rig rig;

@@ -423,3 +423,146 @@ TEST(HydrologyCoupledSpinUpPool, ARejectedWeatherWorldFallsBackToTheAloneJobOnTh
     EXPECT_EQ(1u, env.world->hydro.AloneLaunchCount());
     EXPECT_EQ(WDecision::kNull, env.world->weather.CoupledSpinUpDecision(3));
 }
+
+// ---- row 8 edges: lifecycle and ordering through the real Hydrology host ---------------------------------------------------------
+
+namespace
+{
+// A Weather source whose world has no water: the runner refuses it before its first progress call, so no ticket is ever asked for.
+class WaterlessWeatherSource : public CoW::Weather::IWeatherWorldSource
+{
+public:
+    bool GetWorld(CoW::WorldStep::WorldView& view, Draoi::HexWorld::Weather::WeatherTerrain& terrain) override
+    {
+        WT::HexTerrainOptions o;
+        o.waterColumns = 0;
+        o.latitudeRamp = true;
+        WeatherTestWorld::CopyTerrain(WT::MakeHexTerrain(kW, kH, o), terrain);
+        view.present = true;
+        view.width = kW;
+        view.height = kH;
+        return true;
+    }
+};
+}
+
+// AC 5 end to end: after a real coupled spin-up the log has no seed-only Info and Hydrology never launched alone.
+TEST(HydrologyCoupledSpinUpEdges, ACoupledSpinUpLogsNoSeedOnlyStartAndLaunchesNothingAlone)
+{
+    Dia::CellLayers::Testing::LogCapture log{ "HYD" };
+    CoupledWorld c;
+    Announce(c, 3, Order::kWeatherFirst);
+    ASSERT_TRUE(c.PumpUntilReady(3));
+    ExpectCoupledPathTaken(c, 3);
+    EXPECT_EQ(0u, log.Count(Dia::Observation::Log::LogLevel::kInfo, "seed-only start"));
+}
+
+// A Weather job that never reaches BeginCoupling (the runner refuses the terrain): Hydrology must not stay Pending forever.
+TEST(HydrologyCoupledSpinUpEdges, AWeatherJobThatEndsBeforeBeginningLetsAWaitingHydrologyLaunchAlone)
+{
+    WaterlessWeatherSource waterless;
+    CoupledWorld c;
+    c.weather.SetWorldSource(&waterless);
+    Announce(c, 3, Order::kHydrologyFirst);
+    for (int i = 0; i < 6; ++i) { c.Poll(); }
+    EXPECT_NE(WDecision::kPending, c.weather.CoupledSpinUpDecision(3));
+    EXPECT_EQ(1u, c.hydro.AloneLaunchCount());
+    EXPECT_TRUE(c.hydro.IsReadyForRevision(3));
+    EXPECT_FALSE(c.weather.IsReady());
+    EXPECT_EQ(0u, c.hydro.LiveCoupledTickets());
+    EXPECT_FALSE(c.hydro.HasDeferredLaunch());
+}
+
+// Two worlds in a row, both coupled: each equals the oracle, each takes its own ticket, no kTaken leaks across.
+TEST(HydrologyCoupledSpinUpEdges, TwoWorldsInARowBothCoupleAndTheSecondDoesNotInheritTheFirstsDecision)
+{
+    Reference ref;
+    ASSERT_TRUE(ref.ok);
+    CoupledWorld c;
+    Announce(c, 3, Order::kHydrologyFirst);
+    ASSERT_TRUE(c.PumpUntilReady(3));
+    ExpectCoupledPathTaken(c, 3);
+    ExpectEqualsReference(ref, c, "first world");
+
+    Announce(c, 4, Order::kHydrologyFirst);
+    EXPECT_EQ(WDecision::kPending, c.weather.CoupledSpinUpDecision(4));   // nothing inherited from revision 3
+    EXPECT_TRUE(c.hydro.HasDeferredLaunch());
+    ASSERT_TRUE(c.PumpUntilReady(4));
+    ExpectCoupledPathTaken(c, 4);
+    ExpectEqualsReference(ref, c, "second world");
+    EXPECT_EQ(WDecision::kTaken, c.weather.CoupledSpinUpDecision(3));   // decisions are per revision
+}
+
+// A coupled first world, then a second whose Weather world is rejected: the stale kTaken of the first must not hold Hydrology.
+TEST(HydrologyCoupledSpinUpEdges, ARejectedSecondWorldLaunchesAloneDespiteTheFirstWorldsTakenDecision)
+{
+    CoupledWorld c;
+    Announce(c, 3, Order::kHydrologyFirst);
+    ASSERT_TRUE(c.PumpUntilReady(3));
+    ASSERT_EQ(0u, c.hydro.AloneLaunchCount());
+
+    c.weatherSource.hasWorld = false;
+    Announce(c, 4, Order::kHydrologyFirst);
+    for (int i = 0; i < 6; ++i) { c.Poll(); }
+    EXPECT_EQ(WDecision::kNull, c.weather.CoupledSpinUpDecision(4));
+    EXPECT_EQ(1u, c.hydro.AloneLaunchCount());
+    EXPECT_TRUE(c.hydro.IsReadyForRevision(4));
+    EXPECT_EQ(0u, c.hydro.LiveCoupledTickets());
+}
+
+// A new world announced while the first one's coupled ticket is live: the old ticket is freed, no result of the old revision
+// is accepted, and the new revision couples.
+TEST(HydrologyCoupledSpinUpEdges, AWorldReplacedMidSpinUpFreesTheOldTicketAndTheNewRevisionCouples)
+{
+    Reference ref;
+    ASSERT_TRUE(ref.ok);
+    CoupledWorld c;
+    c.weather.SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kManual);
+    bool replaced = false;
+    uint32_t ticketsAtReplace = 0;
+    c.weather.SetSpinUpWeekObserver([&](uint32_t) {
+        if (replaced) { return; }
+        replaced = true;
+        ticketsAtReplace = c.hydro.LiveCoupledTickets();
+        Announce(c, 4, Order::kHydrologyFirst);   // the replacement world, announced from inside the running job
+    });
+    Announce(c, 3, Order::kHydrologyFirst);
+    c.weather.Update();   // queues revision 3's job
+    ASSERT_TRUE(c.weather.RunNextJob());
+    ASSERT_TRUE(replaced);
+    EXPECT_EQ(1u, ticketsAtReplace);                           // the old coupled ticket was live
+    EXPECT_EQ(0u, c.hydro.LiveCoupledTickets());               // and the cancelled job destroyed it
+    EXPECT_EQ(WDecision::kCancelled, c.weather.CoupledSpinUpDecision(3));
+    c.Poll();
+    EXPECT_FALSE(c.hydro.IsReadyForRevision(3));
+    EXPECT_FALSE(c.weather.IsReadyForRevision(3));
+
+    c.weather.Update();   // revision 4's deferred launch
+    ASSERT_TRUE(c.weather.RunNextJob());
+    ASSERT_TRUE(c.PumpUntilReady(4));
+    ExpectCoupledPathTaken(c, 4);
+    ExpectEqualsReference(ref, c, "replacement world");
+    EXPECT_FALSE(c.hydro.IsReadyForRevision(3));
+}
+
+// AC 9: zero spin-up weeks. The real host declines (seed-only is the alone path), so Weather's decision is Null, no ticket is
+// ever live, and Hydrology launches its alone seed-only job: health OK with exactly one seed-only Info.
+TEST(HydrologyCoupledSpinUpEdges, ZeroSpinUpWeeksStaysSeedOnlyOnTheAlonePathWithNoTicket)
+{
+    Dia::CellLayers::Testing::LogCapture log{ "HYD" };
+    CoupledWorld c;
+    c.hydro.SetSpinUpWeeks(0);
+    c.weather.SetSpinupWeeks(0);
+    Announce(c, 3, Order::kHydrologyFirst);
+    for (int i = 0; i < 6; ++i)
+    {
+        c.Poll();
+        EXPECT_EQ(0u, c.hydro.LiveCoupledTickets());
+    }
+    EXPECT_EQ(WDecision::kNull, c.weather.CoupledSpinUpDecision(3));
+    EXPECT_EQ(1u, c.hydro.AloneLaunchCount());
+    EXPECT_TRUE(c.BothReady(3));
+    EXPECT_EQ(HealthStatus::kOK, c.hydro.GetHealth().status);
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kInfo, "seed-only start"));
+    EXPECT_EQ(0u, c.hydro.CommittedSim()->CommittedWeek());   // no weeks were run
+}
