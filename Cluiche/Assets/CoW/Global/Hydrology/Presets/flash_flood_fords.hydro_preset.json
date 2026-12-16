@@ -1,0 +1,21 @@
+{
+    "format": "draoi.hydro_preset",
+    "version": 1,
+    "name": "flash_flood_fords",
+    "startWeek": 0,
+    "derived": {
+        "upstream_of_crossing": { "upstream": { "of": "protected", "maxSteps": 40 } }
+    },
+    "selectors": {
+        "protected":          { "op": "==", "slot": "terrain", "field": "is_protected", "value": 1 },
+        "upstreamOfCrossing": { "op": "==", "slot": "derived", "field": "upstream_of_crossing", "value": 1 }
+    },
+    "fills": [
+        { "field": "soilMoisture", "fraction": 0.8, "where": "all" }
+    ],
+    "phases": [
+        { "weeks": 8,  "waterToGround": { "base": 0.02 } },
+        { "weeks": 2,  "waterToGround": { "base": 0.02, "where": [ { "selector": "upstreamOfCrossing", "value": 0.4 } ] } },
+        { "weeks": 12, "waterToGround": { "base": 0.02 } }
+    ]
+}
