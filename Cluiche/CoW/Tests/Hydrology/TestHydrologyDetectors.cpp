@@ -978,4 +978,153 @@ TEST(HydroEventConfig, CapRanksNaNLast)
     EXPECT_EQ(r.dropped, 1u);
 }
 
+// ---- Task 32 edge tests (exhaustive pass): empty and one-cell grids, merge then split, the cap on a long list ----
+
+// The flood and dry-river detectors build a HexTopology, which requires a grid of at least 1 x 1 (DIA_ASSERT); the history
+// events class never builds them for a 0 x 0 commit view (see HydrologyHistoryEvents.AZeroByZeroViewIsSkipped...). The two
+// detectors with no topology take zero cells and zero basins.
+TEST(HydrologyDetectorEdges, FreezeUpAndLakeRecordWithZeroCellsAndZeroBasinsAreSilentAndRepeatable)
+{
+    Dia::Core::Containers::DynamicArray<FreezeUp> freeze;
+    FreezeUpDetector detector;
+    detector.Detect(freeze, nullptr, nullptr, 0, FreezeUpConfig());
+    EXPECT_EQ(0u, freeze.Size());   // no river cells: fraction 0, never a division by zero
+    EXPECT_EQ(1u, detector.WeeksSeen());
+
+    Dia::Core::Containers::DynamicArray<LakeRecord> records;
+    LakeRecordTracker tracker;
+    tracker.Detect(records, nullptr, nullptr, 0, LakeRecordConfig());
+    EXPECT_EQ(0u, records.Size());
+}
+
+TEST(HydrologyDetectorEdges, FloodDetectorOnAOneCellGridStartsPersistsAndEnds)
+{
+    FloodEpisodeDetector flood(1, 1);
+    FloodEpisodeConfig fc;
+    Dia::Core::Containers::DynamicArray<FloodStart> starts;
+    Dia::Core::Containers::DynamicArray<FloodEnd> ends;
+    const uint8_t wet[1] = { 1 };
+    const uint8_t dry[1] = { 0 };
+    const float ratio[1] = { 3.0f };
+    flood.Detect(starts, ends, wet, ratio, fc);
+    ASSERT_EQ(1u, starts.Size());
+    EXPECT_EQ(1u, starts[0].size);
+    EXPECT_EQ(0u, starts[0].anchor);
+    EXPECT_FLOAT_EQ(3.0f, starts[0].peakRatio);
+    flood.Detect(starts, ends, wet, ratio, fc);
+    EXPECT_EQ(0u, starts.Size());
+    EXPECT_EQ(0u, ends.Size());
+    flood.Detect(starts, ends, dry, ratio, fc);
+    ASSERT_EQ(1u, ends.Size());
+    EXPECT_EQ(2u, ends[0].weeks);
+    EXPECT_EQ(1u, ends[0].peakSize);
+}
+
+TEST(HydrologyDetectorEdges, DryRiverDetectorOnAOneCellGridNeedsDryMinCellsOfOne)
+{
+    const float flow[1] = { 0.0f };
+    const float mean[1] = { 1.0f };
+    Dia::Core::Containers::DynamicArray<RiverDry> events;
+    DryRiverConfig cfg;
+    cfg.floodMinFlow = 0.5f;
+    cfg.dryMinCells = 2;
+    DryRiverDetector tooMany(1, 1);
+    tooMany.Detect(events, flow, mean, nullptr, cfg);
+    EXPECT_EQ(0u, events.Size());
+    cfg.dryMinCells = 1;
+    DryRiverDetector exact(1, 1);
+    exact.Detect(events, flow, mean, nullptr, cfg);
+    ASSERT_EQ(1u, events.Size());
+    EXPECT_EQ(1u, events[0].size);
+    EXPECT_EQ(0u, events[0].region);
+}
+
+TEST(HydrologyDetectorEdges, FreezeUpAndLakeRecordOnOneCellOneBasin)
+{
+    FreezeUpConfig fc;
+    fc.freezeUpFraction = 1.0f;
+    fc.iceCrossingMin = 0.5f;
+    fc.floodMinFlow = 0.0f;
+    FreezeUpDetector freeze;
+    Dia::Core::Containers::DynamicArray<FreezeUp> events;
+    const float mean[1] = { 1.0f };
+    const float thaw[1] = { 0.0f };
+    const float ice[1] = { 1.0f };
+    freeze.Detect(events, thaw, mean, 1, fc);
+    EXPECT_EQ(0u, events.Size());
+    freeze.Detect(events, ice, mean, 1, fc);   // 1 of 1 river cells: fraction 1.0 == threshold
+    ASSERT_EQ(1u, events.Size());
+    EXPECT_FLOAT_EQ(1.0f, events[0].riverFraction);
+
+    LakeRecordConfig lc;
+    lc.recordMargin = 0.05f;
+    lc.recordWarmupWeeks = 0;
+    LakeRecordTracker tracker;
+    Dia::Core::Containers::DynamicArray<LakeRecord> records;
+    const float cap[1] = { 10.0f };
+    const float l1[1] = { 1.0f };
+    const float l2[1] = { 1.5f };
+    tracker.Detect(records, l1, cap, 1, lc);
+    EXPECT_EQ(0u, records.Size());
+    tracker.Detect(records, l2, cap, 1, lc);
+    ASSERT_EQ(1u, records.Size());
+    EXPECT_EQ(0u, records[0].basin);
+    EXPECT_EQ(LakeRecordKind::High, records[0].kind);
+}
+
+// AC 12: two floods merge (older id keeps), then the merged flood splits (one part gets a fresh id), then every part ends.
+TEST_F(HydrologyFloodEpisode, TwoFloodsMergeThenSplitThenEveryEpisodeEndsOnce)
+{
+    Flood({Idx(1, 1), Idx(3, 1)});
+    Step();
+    ASSERT_EQ(2u, mStarts.Size());   // ids 1 and 2
+    Flood({Idx(1, 1), Idx(2, 1), Idx(3, 1)});
+    Step();
+    EXPECT_EQ(0u, mStarts.Size());
+    ASSERT_EQ(1u, mEnds.Size());     // id 2 absorbed
+    EXPECT_EQ(2u, mEnds[0].id);
+
+    Flood({Idx(1, 1), Idx(3, 1)});   // the middle cell dries: two equal parts
+    Step();
+    ASSERT_EQ(1u, mStarts.Size());   // one part is a new episode with the next id, never a reuse of 2
+    EXPECT_EQ(3u, mStarts[0].id);
+    EXPECT_EQ(0u, mEnds.Size());
+    EXPECT_EQ(2u, mDetector.ActiveCount());
+
+    Flood({});
+    Step();
+    ASSERT_EQ(2u, mEnds.Size());
+    EXPECT_EQ(1u, mEnds[0].id);
+    EXPECT_EQ(3u, mEnds[1].id);
+    EXPECT_EQ(0u, mDetector.ActiveCount());
+    Step();
+    EXPECT_EQ(0u, mEnds.Size());     // nothing ends twice
+}
+
+// AC 16: more than four dry reaches at once are all detected by the detector; the cap is the caller's (ApplyEventCaps).
+TEST(HydrologyDetectorEdges, SixDryReachesAreAllReportedAndTheCapKeepsTheFourLargest)
+{
+    const uint32_t w = 8, h = 20;
+    DryRiverDetector detector(w, h);
+    std::vector<float> flow(w * h, 1.0f), mean(w * h, 1.0f);
+    DryRiverConfig cfg;
+    cfg.dryMinCells = 1;
+    cfg.floodMinFlow = 0.5f;
+    // Six reaches in column 0, three rows apart (never adjacent). Two of them get a second cell directly below.
+    const uint32_t anchors[6] = { 0 * w, 3 * w, 6 * w, 9 * w, 12 * w, 15 * w };
+    for (uint32_t a : anchors) { flow[a] = 0.0f; }
+    flow[anchors[5] + w] = 0.0f;       // set 5 has two cells (the cell below it is vertically adjacent)
+    flow[anchors[4] + w] = 0.0f;       // and so does set 4
+    Dia::Core::Containers::DynamicArray<RiverDry> events;
+    detector.Detect(events, flow.data(), mean.data(), nullptr, cfg);
+    ASSERT_EQ(6u, events.Size());
+    std::vector<float> sizes;
+    for (uint32_t i = 0; i < events.Size(); ++i) { sizes.push_back(static_cast<float>(events[i].size)); }
+    const CoW::Hydrology::EventCapResult capped = CoW::Hydrology::ApplyEventCaps(sizes.data(), 6);
+    EXPECT_EQ(4u, capped.keptCount);
+    EXPECT_EQ(2u, capped.dropped);
+    EXPECT_EQ(2.0f, sizes[capped.kept[0]]);   // the two-cell sets come first
+    EXPECT_EQ(2.0f, sizes[capped.kept[1]]);
+}
+
 }  // namespace

@@ -3,6 +3,7 @@
 #include <World/Hydrology/Debug/HydrologyCommand.h>
 #include <World/Hydrology/Debug/HydrologyCommandSink.h>
 #include <World/Hydrology/Debug/HydrologyCommands.h>
+#include <World/Hydrology/HydrologyParameterRules.h>
 #include <Shared/Debug/Testing/FakeSimCommandHost.h>
 #include <DiaCellLayers/Testing/LogCapture.h>
 #include "HydrologyStageTestFixture.h"
@@ -1292,6 +1293,138 @@ TEST(HydrologyCommandPreset, WithoutALoaderTheQueuedSinkRefusalIsTheReply)
     EXPECT_FALSE(r["success"].asBool());
     EXPECT_NE(std::string::npos, r["error"].asString().find("queued sink")) << r["error"].asString();
     EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+// ---- Task 32 edge tests (exhaustive pass): suite prefix HydrologyCommandEdges ----
+
+// AC 35 in full: every exact init-only key and every init-only prefix the rules list is refused, read from the rules (not copied).
+TEST(HydrologyCommandEdges, EveryInitOnlyKeyAndPrefixFromTheRulesIsRefusedNamingTheKeyAndQueuingNothing)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+
+    std::vector<std::string> keys;
+    uint32_t exactCount = 0, prefixCount = 0;
+    const char* const* exact = CoW::Hydrology::ParameterRules::InitOnlyKeys(exactCount);
+    const char* const* prefixes = CoW::Hydrology::ParameterRules::InitOnlyPrefixes(prefixCount);
+    ASSERT_GT(exactCount, 0u);
+    for (uint32_t i = 0; i < exactCount; ++i) { keys.push_back(exact[i]); }
+    for (uint32_t i = 0; i < prefixCount; ++i) { keys.push_back(std::string(prefixes[i]) + "anything"); }
+    for (const std::string& key : keys) { ASSERT_TRUE(CoW::Hydrology::ParameterRules::IsInitOnlyKey(key.c_str())) << key; }
+
+    for (const std::string& key : keys)
+    {
+        rig.log.Clear();
+        Json::Value args(Json::objectValue);
+        args["action"] = "set";
+        args["key"] = key;
+        args["value"] = 1;
+        const Json::Value r = host.Call("cow.hydro.params", args);
+        EXPECT_FALSE(r["success"].asBool()) << key;
+        EXPECT_EQ("key", r["field"].asString()) << key;
+        EXPECT_NE(std::string::npos, r["error"].asString().find(key)) << r["error"].asString();
+        EXPECT_NE(std::string::npos, r["error"].asString().find("init-only")) << r["error"].asString();
+        EXPECT_EQ(1u, rig.log.Warnings(key.c_str())) << key;
+        EXPECT_EQ(0u, rig.rig.stage.QueueCount()) << key;
+    }
+}
+
+// AC 20/21: a biome table key for a biome id that does not exist, for a column that does (and the reverse), changes nothing.
+TEST(HydrologyCommandEdges, ParamsSetForAnUnknownBiomeIdNamesItQueuesNothingAndKeepsEveryOtherBiomeUntouched)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const float before = rig.rig.Value("hydro.biome.soil_capacity.Biome.Grassland");
+    for (const char* bad : { "hydro.biome.soil_capacity.Biome.Atlantis", "hydro.biome.soil_capacity.Atlantis",
+                             "hydro.biome.soil_capacity.", "hydro.biome.soil_capacity" })
+    {
+        rig.log.Clear();
+        Json::Value args(Json::objectValue);
+        args["action"] = "set";
+        args["key"] = bad;
+        args["value"] = 0.5;
+        const Json::Value r = host.Call("cow.hydro.params", args);
+        EXPECT_FALSE(r["success"].asBool()) << bad << " " << r.toStyledString();
+        EXPECT_NE(std::string::npos, r["error"].asString().find(bad)) << r["error"].asString();
+        EXPECT_EQ(0u, rig.rig.stage.QueueCount()) << bad;
+    }
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    EXPECT_EQ(before, rig.rig.Value("hydro.biome.soil_capacity.Biome.Grassland"));
+}
+
+// "Commands before the first world is ready": the four queries are covered by the handlers suite; params and preset are here.
+TEST(HydrologyCommandEdges, ParamsAndPresetBeforeTheFirstWorldAreErrorRepliesAndQueueNothing)
+{
+    CallableHost host;   // declared first: the rig unregisters from it on destruction
+    CommandRegistrationRig rig;
+    ASSERT_TRUE(rig.commands.Register(host));
+    ASSERT_EQ(nullptr, rig.stage.CommittedSim());
+
+    const char* paramCalls[] = {
+        "{\"action\":\"set\",\"key\":\"freeze.rate\",\"value\":0.25}",
+        "{\"action\":\"get\",\"key\":\"freeze.rate\"}",
+        "{\"action\":\"reload\"}",
+        "{\"action\":\"save_defaults\"}",
+    };
+    for (const char* call : paramCalls)
+    {
+        const Json::Value r = host.Call("cow.hydro.params", JArgs(call));
+        EXPECT_FALSE(r["success"].asBool()) << call << " " << r.toStyledString();
+        EXPECT_EQ(0u, rig.stage.QueueCount()) << call;
+    }
+    const Json::Value preset = host.Call("cow.hydro.preset", JArgs("{\"name\":\"wet_year\"}"));
+    EXPECT_FALSE(preset["success"].asBool()) << preset.toStyledString();
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+// AC 18: the last of the six failing, after five succeeded, leaves none behind.
+TEST(HydrologyCommandEdges, TheSixthRegistrationFailingAfterFiveSucceededRollsAllFiveBack)
+{
+    HelpHost host;
+    CommandRegistrationRig rig;
+    host.failOnNth = 6;
+    EXPECT_FALSE(rig.commands.Register(host));
+    EXPECT_FALSE(rig.commands.IsRegistered());
+    EXPECT_EQ(5u, host.regCount);     // five went in
+    EXPECT_EQ(5u, host.unregCount);   // and all five came out
+    EXPECT_STREQ("cow.hydro.params", rig.commands.FailedEntryName());
+    for (uint32_t i = 0; i < host.unregCount; ++i)
+    {
+        bool matched = false;
+        for (uint32_t j = 0; j < host.regCount; ++j) { matched = matched || host.unregNames[i] == host.regNames[j]; }
+        EXPECT_TRUE(matched) << i;
+    }
+}
+
+// AC 20: the inclusive bounds at the handler level (the parser level is in HydrologyCommandParse.LimitBounds).
+TEST(HydrologyCommandEdges, LimitOneAndTwoHundredAndBasinIdZeroAndOnePastTheLastAtTheHandlers)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    for (const char* limit : { "1", "200" })
+    {
+        const std::string find = std::string("{\"kind\":\"floods\",\"limit\":") + limit + "}";
+        const Json::Value f = host.Call("cow.hydro.find", JArgs(find.c_str()));
+        EXPECT_TRUE(f["success"].asBool()) << find << " " << f.toStyledString();
+        const std::string basins = std::string("{\"limit\":") + limit + "}";
+        const Json::Value b = host.Call("cow.hydro.basins", JArgs(basins.c_str()));
+        EXPECT_TRUE(b["success"].asBool()) << basins << " " << b.toStyledString();
+    }
+    const uint32_t count = rig.rig.stage.CommittedSim()->WorkingBasins().Size();
+    ASSERT_GE(count, 1u);
+    EXPECT_TRUE(host.Call("cow.hydro.basins", JArgs("{\"id\":0}"))["success"].asBool());
+    Json::Value last(Json::objectValue);
+    last["id"] = count - 1;
+    EXPECT_TRUE(host.Call("cow.hydro.basins", last)["success"].asBool());
+    Json::Value past(Json::objectValue);
+    past["id"] = count;
+    const Json::Value bad = host.Call("cow.hydro.basins", past);
+    EXPECT_FALSE(bad["success"].asBool());
+    EXPECT_EQ("id", bad["field"].asString());
+    EXPECT_EQ(0u, rig.rig.stage.QueueCount());
 }
 
 }  // namespace

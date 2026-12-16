@@ -507,4 +507,21 @@ TEST_F(HydrologyHistoryEventsTest, AViewWithMissingArraysIsSkippedWithOneWarning
     EXPECT_TRUE(sink.events.empty());
     EXPECT_EQ(1u, log.Warnings("missing array"));
 }
+
+// Task 32: a 0 x 0 commit view (no world) is skipped with one Warning per world and never reaches the detectors, whose
+// HexTopology needs at least 1 x 1; a following real view works.
+TEST_F(HydrologyHistoryEventsTest, AZeroByZeroViewIsSkippedWithOneWarningAndALaterRealViewStillWorks)
+{
+    Dia::CellLayers::Testing::LogCapture log("HYD");
+    HydrologyCommitView v = View();
+    v.width = 0;
+    v.height = 0;
+    events.OnCommit(v);
+    events.OnCommit(v);
+    EXPECT_TRUE(sink.events.empty());
+    EXPECT_EQ(1u, log.Warnings("0x0 grid"));
+    SetFlooded({Cell(1, 1), Cell(2, 1)});
+    Commit();
+    EXPECT_EQ(1u, sink.Count("hydro.flood_start"));
+}
 }

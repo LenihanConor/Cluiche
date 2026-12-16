@@ -691,3 +691,61 @@ TEST(HydrologyModuleStats, EventCountsThisWorldMatchTheEventsTheSinkAcceptedAndR
     rig.Announce(6);
     EXPECT_EQ(0u, rec.all.back().events.Total());
 }
+
+// Task 32 (flagged by task 28): the equality test above can pass with 0 == 0. This one makes the pipeline really flood through
+// the module's commit path, so the published count is compared with events the sink really saw, and is known to be non-zero.
+namespace
+{
+struct TypedEventSink : public CoW::Hydrology::IHydrologyEventSink
+{
+    Dia::CellHistory::EmitResult Emit(const char* type, uint32_t, const char*, const char*) override
+    {
+        ++total;
+        if (std::strcmp(type, "hydro.flood_start") == 0) { ++floodStart; }
+        else if (std::strcmp(type, "hydro.flood_end") == 0) { ++floodEnd; }
+        else if (std::strcmp(type, "hydro.river_dry") == 0) { ++riverDry; }
+        else if (std::strcmp(type, "hydro.lake_record") == 0) { ++lakeRecord; }
+        else if (std::strcmp(type, "hydro.freeze_up") == 0) { ++freezeUp; }
+        return Dia::CellHistory::EmitResult::Ok;
+    }
+    uint32_t total = 0, floodStart = 0, floodEnd = 0, riverDry = 0, lakeRecord = 0, freezeUp = 0;
+};
+}
+
+TEST(HydrologyModuleStats, ARealFloodThroughTheCommitPathIsCountedInThePublishedStatsExactly)
+{
+    StatsRecorder rec;   // before the rig: the rig's stop publishes once more
+    Rig rig;
+    rig.module.CallConfigure(R"({"hydro_events":{"flood_min_cells":1}})");
+    ASSERT_TRUE(rig.module.ConfigOk());
+    rig.params.floodBankfullFactor = 0.01f;   // any flowing river cell is over its bankfull flow
+    rig.params.floodMinFlow = 0.0001f;
+    rig.module.GetStage().SetParametersForTest(rig.params);
+    rec.Attach(rig.module);
+    TypedEventSink events;
+    rig.module.GetHistoryEvents().SetEventSink(&events);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    for (unsigned w = 1; w <= 6; ++w) { rig.Step(CoW::kDaysPerWeek * w); }
+
+    uint32_t floodedCells = 0;
+    const auto* sim = rig.module.GetStage().CommittedSim();
+    ASSERT_NE(nullptr, sim);
+    for (uint32_t c = 0; c < sim->Fields().CellCount(); ++c) { floodedCells += sim->Fields().flooded[c] != 0 ? 1u : 0u; }
+    ASSERT_GT(floodedCells, 0u) << "the scenario must flood or this test proves nothing";
+    ASSERT_GT(events.floodStart, 0u) << "a real flood must emit at least one hydro.flood_start";
+
+    const CoW::Hydrology::HydrologyEventCounts& published = rec.all.back().events;
+    EXPECT_EQ(events.floodStart, published.floodStart);
+    EXPECT_EQ(events.floodEnd, published.floodEnd);
+    EXPECT_EQ(events.riverDry, published.riverDry);
+    EXPECT_EQ(events.lakeRecord, published.lakeRecord);
+    EXPECT_EQ(events.freezeUp, published.freezeUp);
+    EXPECT_EQ(events.total, published.Total());
+    EXPECT_GT(published.Total(), 0u);
+    EXPECT_EQ(published.floodStart, rig.module.GetHistoryEvents().EventCounts().floodStart);
+
+    rig.Announce(6);   // a new world restarts the per-world counts
+    EXPECT_EQ(0u, rec.all.back().events.Total());
+}

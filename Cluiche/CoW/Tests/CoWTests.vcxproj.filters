@@ -2395,6 +2395,9 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyDebugStats.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyDebugEdges.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

@@ -2212,3 +2212,35 @@ TEST(HydrologySaveEdges, AVeryLargeStepDayRoundTripsAndOneStepPastInt32WritesRea
     EXPECT_EQ(1u, refused.size());
     EXPECT_GE(a.logCapture.Errors("overflows step_day"), 1u);
 }
+
+// Task 32 (flagged by task 26): the history events reset when a load replaces the committed state, which they learn from the
+// stage's replace counter. A successful restore must advance it by one, and a discarded one must leave it alone.
+TEST(HydrologyRestoreHooks, ASuccessfulRestoreAdvancesStateReplaceCountByOneAndADiscardedOneDoesNot)
+{
+    const std::string slot = WsTest::UniqueSlot();
+    WsTest::SlotFile file(slot);
+    {
+        HydroSaveWorld a(slot);
+        a.Announce(5);
+        EXPECT_EQ(0u, a.stage.StateReplaceCount()) << "a normal spin-up is not a replacement";
+        StepScripted(a, 1, 2);
+        EXPECT_EQ(0u, a.stage.StateReplaceCount()) << "stepping is not a replacement";
+        ASSERT_TRUE(a.Save().Ok());
+        EXPECT_EQ(0u, a.stage.StateReplaceCount()) << "saving is not a replacement";
+    }
+    HydroSaveWorld b(slot);
+    b.Announce(5);
+    ASSERT_EQ(0u, b.stage.StateReplaceCount());
+    ASSERT_TRUE(b.Load().Ok());
+    ASSERT_EQ(5u, b.stage.RestoredRevision());
+    EXPECT_EQ(1u, b.stage.StateReplaceCount());
+
+    // A record the sim cannot take is discarded and the counter stays where it was.
+    HydroSaveWorld c(WsTest::UniqueSlot());
+    c.Announce(5);
+    StepScripted(c, 1, 2);
+    Json::Value record = c.Record();
+    record["basin_count"] = static_cast<Json::UInt>(record["basin_count"].asUInt() + 500);
+    EXPECT_EQ(CoW::WorldStep::RestoreResult::kDiscarded, c.stage.Restore(record));
+    EXPECT_EQ(0u, c.stage.StateReplaceCount());
+}
