@@ -1,0 +1,46 @@
+# Feature Spec: Inspector Topic Coverage
+
+**Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
+**Status:** Draft
+**Depends on:** Features 1–4
+
+## Summary
+
+After this feature, a missing data source or a mismatched topic name fails a check instead of showing an empty panel. The game reports which topics it publishes. The editor already reports which topics each inspector subscribes to. A check compares the two per game and stage, and fails unless the gap is listed with a reason and an owner.
+
+## Problem
+
+Nothing tells you an inspector has no publisher in a given game. The Blackboard inspector was empty in every game, `app.state` was never published, and the AI inspector subscribed to names the game never sent. Each was found by hand.
+
+## Design
+
+- **Game side:** a Main query `debug.topics` on the game's `QueryRegistry` returns `{topics: [{name, mode, count, lastPublishMs}]}` for every topic published since start. `DebugServer` records this when it publishes; that covers sources, the inspector stream and direct `PublishTopic` callers such as Perf.
+- **Editor side:** each inspector's `<prefix>.get_state` already lists its subscribed topics (Feature 1).
+- **Check:** a Feature 5 style E2E check `topic_coverage` in `Cluiche/Tests/E2E/editor_checks.py`. Against a live game (F6 fixture) it loads every live inspector and waits a bounded time. It then fails for each subscribed topic missing from `debug.topics`, and for each topic with a publisher but no data in the inspector, unless the pair is listed in `Cluiche/Tests/E2E/inspector_topic_gaps.json`.
+- **Gaps file:** entries keyed by `<app>/<stage>` and `<inspector prefix>/<topic>`, each with a reason and an owner (backlog row or spec). A listed gap that no longer reproduces fails too, so the file cannot go stale.
+- **Journey:** `scenarios/cluicheeditor/topiccoverage/test_topic_coverage.py`, run for `cluichetest/DummyStage` and `cluichetest/ArenaTestStage` at first.
+
+## Acceptance Criteria
+
+| # | Criterion |
+|---|-----------|
+| AC1 | `debug.topics` lists every topic published since start, including direct `PublishTopic` callers (GoogleTest) |
+| AC2 | The check fails on an unlisted missing publisher and on an unlisted name mismatch (harness unit tests with fakes) |
+| AC3 | A listed gap passes; a listed gap that no longer reproduces fails |
+| AC4 | The coverage journey passes on both stages with the gaps file stating every remaining gap, each with an owner |
+| AC5 | Seeding the old AI names in a fake reproduces the mismatch as a failure (the regression this feature exists for) |
+
+## Binding Decisions
+
+| Decision | How this feature complies |
+|----------|---------------------------|
+| IDC-005 | Editor topic lists come from the base-class `get_state` |
+| EVR-002 | Pass/fail is native state with bounded waits |
+| EVR-005 | The journey is an ordinary pytest test with the `journey` marker |
+
+**Sign-off needed at approval:** `DebugServer` (Dia) gains published-topic bookkeeping and a `debug.topics` query. No new Dia header.
+
+## Open Design Questions
+
+1. **A static check as well?** A `dia check` that greps `RegisterGameTopic` names against game-side `GetTopic()` names would catch mismatches without running a game. It is cheap, but name strings are spread across constants. Recommendation: add it only if the runtime check proves too slow for precommit use.
+2. **Which stages to cover.** Coverage is per stage, because content inspectors depend on stage content. Start with two stages. Add a stage when a content inspector's journey lands (F7).

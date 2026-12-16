@@ -1,7 +1,7 @@
 # Feature Spec: Live-Game Inspector Fixture
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
-**Status:** Approved (2026-12-15, user; re-approved after the Task 1 spike rework)
+**Status:** Done (2026-12-15, user; re-approved after the Task 1 spike rework)
 **Depends on:** DiaInspectorDataContract Feature 1, @docs/specs/applications/dia/systems/diainspectordatacontract/editor-topic-retention.md (native `<plugin>.get_state` for inspectors)
 **Research:** @docs/research/inspector-data-contract/summary.md
 
@@ -47,7 +47,7 @@ The Feature 5 evidence report records the game, stage, port and time to connecte
 
 ### First journey
 
-`Cluiche/Tests/E2E/scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py` uses the fixture and the Feature 5 `load_and_register` check. It then asserts that `<applicationflowinspector prefix>.get_state` returns non-empty `app.state` and `app.modules` topics, and that `app.modules` names at least one module of the declared stage. It is added to `plans/cluicheeditor/default.json`.
+`Cluiche/Tests/E2E/scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py` uses the fixture and the Feature 5 `load_and_register` check. It then asserts that `<applicationflowinspector prefix>.get_state` returns non-empty `app.modules` and `app.streams` topics, and that `app.modules` names at least one module of the declared stage (`DummyLevelModule` on `cluichetest/DummyStage`). `app.state` is asserted once DiaInspectorDataContract Feature 2 publishes it. It is added to `plans/cluicheeditor/default.json`.
 
 The Blackboard live journey moves to DiaInspectorDataContract Feature 3, because no game publishes blackboard data until then.
 
@@ -58,7 +58,7 @@ The Blackboard live journey moves to DiaInspectorDataContract Feature 3, because
 | AC1 | A journey declares `game=<app>/<stage>`. The fixture starts that game and tears down the game and editor, with their process trees, on pass or fail |
 | AC2 | The editor connects with no UI clicks. The fixture returns only once `game_connection.get_state` reports connected, or fails with a message naming the stalled step |
 | AC3 | No fixed sleeps in the fixture. Every wait is a bounded poll on a native signal |
-| AC4 | The ApplicationFlow inspector journey passes under `dia test e2e --suite cluicheeditor/default`. Its `get_state` returns non-empty `app.state` and `app.modules` from the declared stage |
+| AC4 | The ApplicationFlow inspector journey passes under `dia test e2e --suite cluicheeditor/default`. Its `get_state` returns non-empty `app.modules` and `app.streams` from the declared stage. The `app.state` assertion is added by DiaInspectorDataContract Feature 2 (AC6), which adds the game-side source |
 | AC5 | Both processes' logs are scanned for errors. Evidence records game, stage, port and time to connected |
 | AC6 | Port 9002 in use, a game that fails to start, or a connection that never forms is reported as a fixture failure, not a plug-in failure |
 | AC7 | Harness unit tests (Python, no editor) cover step ordering, the auto-connect branch, the failure attribution and the teardown on error, using fakes for the processes |
@@ -80,6 +80,9 @@ The Blackboard live journey moves to DiaInspectorDataContract Feature 3, because
 - **Fixed game port, serialised journeys (2026-12-15, user).** The game has no port override; adding one is deferred.
 - **Game readiness is a WebSocket accept, not `DIA_READY`.** Only the editor writes `DIA_READY`.
 
+- **AC4 narrowed to `app.modules` and `app.streams` (2026-12-15, user).** No game publishes `app.state`; DiaInspectorDataContract Feature 2 adds the source and the assertion.
+- **`game_connection.get_state` reports `state`, not a `connected` flag.** The spike misread the reply; the fixture compares `state == "connected"`.
+
 ## Open Design Questions
 
-1. **Stage lifetime.** A stage can hit its frame budget and return to Boot during a journey (seen on Arena in the spike). The journey declares a stage whose `app.modules` stays stable under `--automation`, or the fixture checks the stage is still current before asserting.
+1. **Stage lifetime.** Resolved for the first journey by `DummyStage`, which has no frame budget. Stages with budgets (Arena) need a check that the stage is still current; see DiaInspectorDataContract Feature 3 ODQ 1.

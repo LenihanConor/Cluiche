@@ -54,19 +54,30 @@ Live data reaches the eight inspectors over four different paths with different 
 | # | Feature | Summary | Spec | Status |
 |---|---------|---------|------|--------|
 | 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Done |
-| 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it | Spec needed | Not started |
-| 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | Spec needed | Not started |
-| 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | Spec needed | Not started |
-| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | Spec needed | Not started |
+| 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it; sources publish through a sink interface; adds the missing `app.state` source | [inspector-publish-channel.md](inspector-publish-channel.md) | Draft |
+| 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Draft |
+| 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Draft |
+| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Draft |
 
 **Build order:** 1, then 2, then 3 and 4 (independent), then 5. EditorAutomation F6 starts after 1; F7 after 3–5.
 
+## Resolved Design Decisions
+
+- **One generic stream, not a FrameStream per domain (2026-12-15, user).** Debug Domain State Snapshots used a FrameStream per domain; a per-domain stream would make the host know each domain (IDC-003). `PublishTopic` already coalesces to the latest per topic, which gives snapshot semantics.
+- **`entity.inspect` stays a retained push (2026-12-15, user).** It is the currently inspected entity; latest-wins fits. Its request/reply queries are unchanged.
+- **`app.state` source added in Feature 2 (2026-12-15, user).** No game published it; EditorAutomation F6 AC4 waits for it.
+- **Coverage fails, with a known-gaps file (2026-12-15, user).** Feature 5.
+
 ## Open Design Questions
 
-1. **One generic stream or a FrameStream per domain?** Debug Domain State Snapshots chose a FrameStream snapshot per domain (2026-11-02). A per-domain stream needs the host to know each stream, which breaks IDC-003 unless streams self-register. Recommendation: one generic EventStream for `{topic, payload, mode}`; `PublishTopic` already coalesces to latest per topic, which gives snapshot semantics.
-2. **Entity inspect replies.** Entity pushes look like replies to inspect requests. They may belong on Sim-hosted queries (request/reply), not on a retained topic. Decide in Feature 4.
-3. **Retention cap.** Default byte cap per topic for editor retention, and N for ordered topics. Recommendation: 256 KB per topic, last 64 events.
+1. **Retention cap.** Feature 1 shipped 256 KB per topic and the last 64 events. Revisit if a domain needs more.
+
+## Findings
+
+- **AI topic mismatch (2026-12-15).** `AIInspectorModule` publishes `ai.budget`, `ai.utility`, `ai.rules` and `ai.htn`; `DiaAIInspectorPlugin` subscribes to `ai_budget.state`, `utility_ai.state`, `rules.state` and `htn.state`. Owner: Feature 4.
+- **State topics not retained (2026-12-15).** All three source bases publish with `PublishTopicOrdered`. Owner: Feature 2.
+- **DiaAIInspector has no UI.** Owner: backlog row "DiaAIInspector UI".
 
 ## Status
 
-Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Feature 1 Approved.
+Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Feature 1 Done. Features 2–5 Draft (2026-12-15).

@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/cluicheeditor/systems/editorautomation/live-game-inspector-fixture.md
-**Status:** In Progress (paused: spec reworked, waits on DiaInspectorDataContract F1 and re-approval)
+**Status:** Done (paused: spec reworked, waits on DiaInspectorDataContract F1 and re-approval)
 
 ## Implementation Patterns
 
