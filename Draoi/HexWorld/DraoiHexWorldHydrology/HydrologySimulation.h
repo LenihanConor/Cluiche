@@ -116,6 +116,18 @@ public:
     // Resets the stored-water baseline to the committed state so the next Step's `error` excludes edits made between steps.
     void RebaselineStorage();
 
+    // Preset apply support (between steps only; refused while a step is in flight or before Initialise).
+    // ReseedCommitted: resets the committed state IN PLACE (no allocation, addresses stable) to exactly what Initialise
+    // built: lakes full, soil / ground at the init fractions, river baseline, everything else zero; re-derives level,
+    // openWater, passability and the inundation tables, and rebuilds the parameter tables from the Initialise-time
+    // parameters. Does not touch the storage baseline (call RebaselineStorage after) or the committed week.
+    bool ReseedCommitted();
+    // Writable committed fields / basins for a start-state edit; follow with RederiveCommittedState().
+    HydrologyFields& EditCommittedFields() { return mFields; }
+    BasinState&      EditCommittedBasins() { return mBasins; }
+    // Re-derives basin level, openWater, passability and the inundation tables from the stored committed values.
+    void RederiveCommittedState();
+
     // Per working basin (indexed by working position): the pit cell, lowest bed elevation in the footprint, ties by
     // lowest cell index. Sized at Initialise.
     const Dia::Core::Containers::DynamicArray<uint32_t>& BasinPitCells() const { return mBasinPit; }
@@ -146,6 +158,8 @@ private:
     void BuildInundated();
     // Routing tables: sizes the release-rate table and builds the routing trees.
     void BuildRoutingTables();
+    // Seeds riverStore / meanFlow from init.river_baseline (no-op at 0). Initialise and ReseedCommitted.
+    void SeedRiverBaseline();
 
     HydrologyTerrain mTerrain;
     HydrologyFields  mFields;

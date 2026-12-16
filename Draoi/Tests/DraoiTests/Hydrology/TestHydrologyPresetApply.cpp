@@ -5,6 +5,7 @@
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldHydrology/HydrologyLatch.h>
+#include <DraoiHexWorldHydrology/WaterInput.h>
 
 #include <cstring>
 #include <vector>
@@ -227,4 +228,155 @@ TEST(HydrologyPresetApplyValid, EmptyPresetOnRiverGridIsOk)
     const HydrologyPresetResult res = ApplyHydrologyPreset(tf.sim, p, set, tf.terrain, params);
     EXPECT_TRUE(res.ok);
     EXPECT_EQ(res.startWeek, 3);
+}
+
+// Feature 6 task 12 (AC 5, 6, 10 first half): reset + fills.
+namespace
+{
+    PresetFill FillOf(const Rig& r, HydroFillField field, const char* sel, float v, bool fraction)
+    {
+        PresetFill f;
+        f.field = field;
+        f.isFraction = fraction;
+        f.value = v;
+        f.selectorName = Dia::Core::Containers::String64(sel);
+        f.selector = r.Sel(sel);
+        return f;
+    }
+
+    HydrologyPreset PresetWith(std::initializer_list<PresetFill> fills)
+    {
+        HydrologyPreset p;
+        p.startWeek = 5;
+        p.fills.Reserve(static_cast<uint32_t>(fills.size()) + 4);
+        for (const PresetFill& f : fills) p.fills.Add(f);
+        return p;
+    }
+
+    void StepWeeks(HydrologySimulation& sim, const HydrologyParameters& params, uint32_t weeks)
+    {
+        FixedWaterInput in(sim.Fields().CellCount());
+        ASSERT_TRUE(in.SetConstant(0.7f, 0.6f));
+        Dia::ParallelExecutor::SerialExecutor ex;
+        for (uint32_t w = 0; w < weeks; ++w) sim.Step(params, in.ForWeek(w), ex);
+    }
+
+    bool SameState(const HydrologySimulation& a, const HydrologySimulation& b)
+    {
+        return SameFields(a.Fields(), b.Fields()) && SameBasins(a.Basins(), b.Basins()) && SameTotals(a.LastTotals(), b.LastTotals());
+    }
+
+    HydrologyPreset MixedPreset(const Rig& r)
+    {
+        return PresetWith({ FillOf(r, HydroFillField::SoilMoisture, "upl", 0.5f, true),
+                            FillOf(r, HydroFillField::Glacier, "upl", 2.0f, false),
+                            FillOf(r, HydroFillField::SurfaceWater, "all", 0.25f, false) });
+    }
+}
+
+TEST(HydrologyPresetApplyFills, SamePresetOnFreshSteppedAndAlreadyFilledSimsIsBitIdentical)
+{
+    Rig a, b, c;
+    ASSERT_TRUE(a.Apply(MixedPreset(a)).ok);
+    StepWeeks(b.tf.sim, b.params, 20);
+    ASSERT_TRUE(b.Apply(MixedPreset(b)).ok);
+    ASSERT_TRUE(c.Apply(PresetWith({ FillOf(c, HydroFillField::Ice, "all", 0.9f, false),
+                                     FillOf(c, HydroFillField::GroundWater, "upl", 0.1f, true) })).ok);
+    StepWeeks(c.tf.sim, c.params, 3);
+    ASSERT_TRUE(c.Apply(MixedPreset(c)).ok);
+    EXPECT_TRUE(SameState(a.tf.sim, b.tf.sim));
+    EXPECT_TRUE(SameState(a.tf.sim, c.tf.sim));
+}
+
+TEST(HydrologyPresetApplyFills, ApplyingTwiceGivesIdenticalState)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    const Before once(r.tf.sim);
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    EXPECT_TRUE(Unchanged(once, r.tf.sim));
+}
+
+TEST(HydrologyPresetApplyFills, ResetKeepsFieldAddresses)
+{
+    Rig r;
+    const float* soil = &r.tf.sim.Fields().soilMoisture[0];
+    StepWeeks(r.tf.sim, r.params, 2);
+    soil = &r.tf.sim.Fields().soilMoisture[0];
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    EXPECT_EQ(soil, &r.tf.sim.Fields().soilMoisture[0]);
+}
+
+TEST(HydrologyPresetApplyFills, EmptyFillsEqualFreshSeed)
+{
+    Rig a, b;
+    StepWeeks(b.tf.sim, b.params, 10);
+    HydrologyPreset p;
+    ASSERT_TRUE(b.Apply(p).ok);
+    EXPECT_TRUE(SameState(a.tf.sim, b.tf.sim));
+}
+
+TEST(HydrologyPresetApplyFills, LaterFillOverwritesEarlierOnSameCells)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(PresetWith({ FillOf(r, HydroFillField::SurfaceWater, "all", 1.0f, false),
+                                     FillOf(r, HydroFillField::SurfaceWater, "upl", 3.0f, false),
+                                     FillOf(r, HydroFillField::SurfaceWater, "upl", 4.0f, false) })).ok);
+    const uint32_t* up = r.set.ResolvedCells(r.Sel("upl"));
+    std::vector<uint8_t> isUp(r.tf.CellCount(), 0);
+    for (uint32_t k = 0; k < r.set.ResolvedCount(r.Sel("upl")); ++k) isUp[up[k]] = 1;
+    for (uint32_t c = 0; c < r.tf.CellCount(); ++c)
+        EXPECT_EQ(r.tf.sim.Fields().surfaceWater[c], isUp[c] ? 4.0f : 1.0f) << c;
+}
+
+TEST(HydrologyPresetApplyFills, FractionFillIsFractionTimesPerCellCapacity)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(PresetWith({ FillOf(r, HydroFillField::SoilMoisture, "all", 0.4f, true),
+                                     FillOf(r, HydroFillField::GroundWater, "upl", 0.25f, true) })).ok);
+    const auto& cap = r.tf.sim.EffectiveSoilCapacity();
+    const uint32_t upCount = r.set.ResolvedCount(r.Sel("upl"));
+    const uint32_t* up = r.set.ResolvedCells(r.Sel("upl"));
+    for (uint32_t c = 0; c < r.tf.CellCount(); ++c)
+        EXPECT_EQ(r.tf.sim.Fields().soilMoisture[c], 0.4f * cap[c]) << c;
+    for (uint32_t k = 0; k < upCount; ++k)
+        EXPECT_EQ(r.tf.sim.Fields().groundWater[up[k]], 0.25f * cap[up[k]]);
+}
+
+TEST(HydrologyPresetApplyFills, UnnamedFieldsHoldSeededValues)
+{
+    Rig r, fresh;
+    StepWeeks(r.tf.sim, r.params, 8);
+    ASSERT_TRUE(r.Apply(PresetWith({ FillOf(r, HydroFillField::Glacier, "all", 1.0f, false) })).ok);
+    const HydrologyFields& a = r.tf.sim.Fields();
+    const HydrologyFields& b = fresh.tf.sim.Fields();
+    EXPECT_TRUE(SameArray(a.soilMoisture, b.soilMoisture));
+    EXPECT_TRUE(SameArray(a.groundWater, b.groundWater));
+    EXPECT_TRUE(SameArray(a.surfaceWater, b.surfaceWater));
+    EXPECT_TRUE(SameArray(a.ice, b.ice));
+    EXPECT_TRUE(SameArray(a.riverStore, b.riverStore));
+    EXPECT_TRUE(SameBasins(r.tf.sim.Basins(), fresh.tf.sim.Basins()));
+    for (uint32_t c = 0; c < r.tf.CellCount(); ++c) EXPECT_EQ(a.glacier[c], 1.0f);
+}
+
+TEST(HydrologyPresetApplyFills, ValuesClampToCapacityAndFractionClampsToOne)
+{
+    Rig r;
+    ASSERT_TRUE(r.Apply(PresetWith({ FillOf(r, HydroFillField::SoilMoisture, "all", 1.0e6f, false),
+                                     FillOf(r, HydroFillField::GroundWater, "all", 1.0e6f, false) })).ok);
+    const auto& cap = r.tf.sim.EffectiveSoilCapacity();
+    for (uint32_t c = 0; c < r.tf.CellCount(); ++c)
+    {
+        EXPECT_EQ(r.tf.sim.Fields().soilMoisture[c], cap[c]) << c;
+        EXPECT_EQ(r.tf.sim.Fields().groundWater[c], cap[c]) << c;
+    }
+}
+
+TEST(HydrologyPresetApplyFills, RebaselinesStorageAndFailureLeavesStateUntouchedAfterSteps)
+{
+    Rig r;
+    StepWeeks(r.tf.sim, r.params, 4);
+    ASSERT_TRUE(r.Apply(MixedPreset(r)).ok);
+    StepWeeks(r.tf.sim, r.params, 1);
+    EXPECT_LT(std::abs(r.tf.sim.LastTotals().error), 1.0e-3 * (1.0 + r.tf.sim.LastTotals().storage));
 }

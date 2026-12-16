@@ -627,6 +627,92 @@ void HydrologySimulation::Step(const HydrologyParameters& params, const WaterInp
     Commit();
 }
 
+void HydrologySimulation::SeedRiverBaseline()
+{
+    const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
+    // Neutral start: river cells begin with a running flow proportional to World Generation accumulation. This is initial
+    // storage (it is in the baseline below), never an `in` term. Baseline 0 writes nothing, leaving the empty-river seed.
+    if (mParams.initRiverBaseline != 0.0f)
+    {
+        for (uint32_t c = 0; c < n; ++c)
+        {
+            if (mTerrain.isRiver[c] == 0 || mTerrain.biome[c] == mOceanBiome) continue;
+            const float seed = mTerrain.flowAccumulation[c] * mParams.initRiverBaseline;
+            mFields.riverStore[c] = seed;
+        }
+        // meanFlow seeds from the flow those stores produce (the cascade's first-week equilibrium: k x (store + upstream flow),
+        // in topological order, no new water), so flood judging starts calm instead of stacking every upstream seed.
+        std::vector<double> inflow(n, 0.0);
+        for (uint32_t i = 0; i < mTopoOrder.Size(); ++i)
+        {
+            const uint32_t c = mTopoOrder[i];
+            if (c >= n || mTerrain.biome[c] == mOceanBiome || mInundated[c]) continue;
+            const double total = static_cast<double>(mFields.riverStore[c]) + inflow[c];
+            const double out = static_cast<double>(mReleaseRate[c]) * total;
+            if (mTerrain.isRiver[c]) mFields.meanFlow[c] = static_cast<float>(out);
+            const uint32_t d = mDownstream[c];
+            if (d != Dia::Geometry2D::kNoCell && d < n) inflow[d] += out;
+        }
+    }
+}
+
+namespace {
+template <class A>
+void ZeroArray(A& a)
+{
+    if (a.Size() > 0) std::memset(&a[0], 0, a.Size() * sizeof(a[0]));
+}
+} // namespace
+
+bool HydrologySimulation::ReseedCommitted()
+{
+    if (!mInitialised || mStepInFlight) return false;
+    DIA_PROFILE_SCOPE("Hydrology.ReseedCommitted", kHydrologyCategory);
+    const uint32_t n = static_cast<uint32_t>(mTerrain.width) * mTerrain.height;
+    ZeroArray(mFields.surfaceWater); ZeroArray(mFields.soilMoisture); ZeroArray(mFields.groundWater);
+    ZeroArray(mFields.riverStore);   ZeroArray(mFields.riverFlow);    ZeroArray(mFields.meanFlow);
+    ZeroArray(mFields.ice);          ZeroArray(mFields.glacier);      ZeroArray(mFields.openWater);
+    ZeroArray(mFields.inundatedWeeks); ZeroArray(mFields.exposedWeeks); ZeroArray(mFields.snowYears);
+    ZeroArray(mFields.lowFlowWeeks); ZeroArray(mFields.glacierWeeks); ZeroArray(mFields.glacierFreeWeeks);
+    ZeroArray(mFields.glacierEligible); ZeroArray(mFields.flooded);   ZeroArray(mFields.passability);
+    ZeroArray(mBasins.volume); ZeroArray(mBasins.iceFraction); ZeroArray(mBasins.level);
+    ZeroArray(mWorkBasins.volume); ZeroArray(mWorkBasins.iceFraction); ZeroArray(mWorkBasins.level);
+
+    RebuildParameterTables(mParams);   // capacity from the Initialise-time parameters, as Initialise seeded with
+
+    Dia::Core::Containers::DynamicArray<uint8_t> inLake;
+    inLake.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) inLake.Add(0);
+    for (uint32_t w = 0; w < mWorkingBasins.Size(); ++w)
+    {
+        const BasinRecord& r = mTerrain.basins[mWorkingBasins[w]];
+        if (!r.isLake) continue;
+        for (uint32_t k = 0; k < r.cellCount; ++k) inLake[mTerrain.basinCells[r.firstCell + k]] = 1;
+    }
+    const float groundSeed = mParams.initGroundFraction * mParams.soilGwCapacity;
+    for (uint32_t c = 0; c < n; ++c)
+    {
+        if (inLake[c] || mTerrain.biome[c] == mOceanBiome) continue;
+        mFields.soilMoisture[c] = mParams.initSoilFraction * mEffectiveSoilCapacity[c];
+        mFields.groundWater[c]  = groundSeed;
+    }
+    for (uint32_t w = 0; w < mWorkingBasins.Size(); ++w)
+        mBasins.volume[w] = mTerrain.basins[mWorkingBasins[w]].isLake ? mCurves[w].Capacity() : 0.0f;
+    mTotals = WaterTotals();
+    mTotals.largestTreeNodes = mTrees.largestTreeNodes;
+    RederiveCommittedState();   // inundation first: the river seed skips inundated cells (same order as Initialise)
+    SeedRiverBaseline();
+    return true;
+}
+
+void HydrologySimulation::RederiveCommittedState()
+{
+    if (!mInitialised) return;
+    RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
+                      mWorkingBasins.Size(), mFields, mBasins);
+    BuildInundated();
+}
+
 bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const HydrologyParameters& params,
                                      const Draoi::HexWorld::BiomeRegistry& biomes, String256& err)
 {
@@ -725,30 +811,7 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     mTotals = WaterTotals();
     BuildRoutingTables();
     RebuildParameterTables(mParams);
-    // Neutral start: river cells begin with a running flow proportional to World Generation accumulation. This is initial
-    // storage (it is in the baseline below), never an `in` term. Baseline 0 writes nothing, leaving the empty-river seed.
-    if (mParams.initRiverBaseline != 0.0f)
-    {
-        for (uint32_t c = 0; c < n; ++c)
-        {
-            if (mTerrain.isRiver[c] == 0 || mTerrain.biome[c] == mOceanBiome) continue;
-            const float seed = mTerrain.flowAccumulation[c] * mParams.initRiverBaseline;
-            mFields.riverStore[c] = seed;
-        }
-        // meanFlow seeds from the flow those stores produce (the cascade's first-week equilibrium: k x (store + upstream flow),
-        // in topological order, no new water), so flood judging starts calm instead of stacking every upstream seed.
-        std::vector<double> inflow(n, 0.0);
-        for (uint32_t i = 0; i < mTopoOrder.Size(); ++i)
-        {
-            const uint32_t c = mTopoOrder[i];
-            if (c >= n || mTerrain.biome[c] == mOceanBiome || mInundated[c]) continue;
-            const double total = static_cast<double>(mFields.riverStore[c]) + inflow[c];
-            const double out = static_cast<double>(mReleaseRate[c]) * total;
-            if (mTerrain.isRiver[c]) mFields.meanFlow[c] = static_cast<float>(out);
-            const uint32_t d = mDownstream[c];
-            if (d != Dia::Geometry2D::kNoCell && d < n) inflow[d] += out;
-        }
-    }
+    SeedRiverBaseline();
     mInitialised = true;
     {
         WaterTotals baseline;

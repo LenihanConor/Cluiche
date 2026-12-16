@@ -2,6 +2,7 @@
 
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace Draoi::HexWorld::Hydrology {
@@ -62,7 +63,40 @@ HydrologyPresetResult ApplyHydrologyPreset(HydrologySimulation& sim, const Hydro
         if (ph.melt.present && !CheckSelector(r, resolved, ph.melt.selector, ph.melt.selectorName.AsCStr(), "a melt")) return r;
     }
 
-    // TASK 12/13 HOOK: reset path (RebaselineStorage etc.), fills and basin fills are applied here. Not implemented yet.
+    // Reset to the Initialise seed (in place; same result whatever the simulation held), then the fills in file order.
+    if (!sim.ReseedCommitted())
+    {
+        Fail(r, "simulation", "the simulation is not initialised");
+        return r;
+    }
+    HydrologyFields& f = sim.EditCommittedFields();
+    const Dia::Core::Containers::DynamicArray<float>& capacity = sim.EffectiveSoilCapacity();
+    for (unsigned int i = 0; i < preset.fills.Size(); ++i)
+    {
+        const PresetFill& fill = preset.fills[i];
+        const uint32_t count = resolved.ResolvedCount(fill.selector);
+        const uint32_t* cells = resolved.ResolvedCells(fill.selector);
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            const uint32_t c = cells[k];
+            if (c >= f.CellCount()) continue;
+            const bool hasCapacity = fill.field == HydroFillField::SoilMoisture || fill.field == HydroFillField::GroundWater;
+            float v = fill.isFraction ? fill.value * capacity[c] : fill.value;
+            v = std::max(v, 0.0f);
+            if (hasCapacity) v = std::min(v, capacity[c]);
+            switch (fill.field)
+            {
+            case HydroFillField::SoilMoisture: f.soilMoisture[c] = v; break;
+            case HydroFillField::GroundWater:  f.groundWater[c] = v; break;
+            case HydroFillField::SurfaceWater: f.surfaceWater[c] = v; break;
+            case HydroFillField::Glacier:      f.glacier[c] = v; break;
+            case HydroFillField::Ice:          f.ice[c] = v; break;
+            }
+        }
+    }
+    // TASK 13 HOOK: basin fills are applied here (before the rederive).
+    sim.RederiveCommittedState();
+    sim.RebaselineStorage();
 
     r.ok = true;
     r.startWeek = static_cast<uint8_t>(preset.startWeek);
