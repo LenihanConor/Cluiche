@@ -54,3 +54,7 @@ The gaps file starts with these entries (decided 2026-12-16, user: fold into the
 
 1. **A static check as well?** A `dia check` that greps `RegisterGameTopic` names against game-side `GetTopic()` names would catch mismatches without running a game. It is cheap, but name strings are spread across constants. Recommendation: add it only if the runtime check proves too slow for precommit use.
 2. **Which stages to cover.** Coverage is per stage, because content inspectors depend on stage content. Start with two stages. Add a stage when a content inspector's journey lands (F7).
+
+## Status
+
+Approved (2026-12-16, user). Plan: [topic-coverage.plan.md](topic-coverage.plan.md).
