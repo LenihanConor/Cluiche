@@ -14,9 +14,14 @@ using namespace Draoi::HexWorld::Hydrology;
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestPresets.h>
 
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestExecutors.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace
@@ -614,3 +619,215 @@ TEST(HydrologyRegressionFord, FloodReachesCrossingNeverDeepAndClears)
         std::printf("[R-Ford] BLOCKED-FINDING: flood flag still set %u weeks after the rain ended (measured last flooded week %u = rain end + %d; run end %u) (d)\n",
                     kFordRecovery, lastFlood, static_cast<int>(lastFlood) - static_cast<int>(kFordRainLast), kFordRun - 1);
 }
+
+// Feature 6 task 20: R-Balance and R-Determinism (AC 19, AC 20 hand-built half, AC 21).
+// Spec: hydrology-presets-and-regression.md. Each of the four presets runs its whole length (including the test-local warm-up
+// phases used by R-Melt / R-Ford) on its scenario grid with the same setup as the R-Melt / R-Wet / R-Ice / R-Ford tests.
+namespace
+{
+    enum class Scn { Melt, Wet, Ice, Ford };
+
+    struct ScenarioRig
+    {
+        std::unique_ptr<HydrologyTestFields> tf;
+        HydrologyPreset preset;
+        HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+        ScriptedWaterInput script;
+        std::string error;
+    };
+
+    std::unique_ptr<ScenarioRig> BuildScenario(Scn which)
+    {
+        auto r = std::make_unique<ScenarioRig>();
+        const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
+        SelectorError serr;
+        switch (which)
+        {
+        case Scn::Melt:
+        {
+            HydrologyTerrain chain = MakeLongChain(kChain, 2.5f);
+            for (uint32_t i = 0; i < kChain; ++i) chain.flowAccumulation[2 * i] = static_cast<float>(i + 1);
+            chain.waterSource[kHead] = 1;
+            r->tf = std::make_unique<HydrologyTestFields>(static_cast<HydrologyTerrain&&>(chain));
+            Dia::Core::Containers::DynamicArray<uint32_t> mouth;
+            mouth.Reserve(4);
+            mouth.Add(kOcean);
+            MarkOcean(r->tf->terrain, mouth, reg.Role(BiomeRole::Ocean));
+            Dia::Core::Containers::String256 ierr;
+            if (!r->tf->sim.Initialise(r->tf->terrain, r->params, reg, ierr)) { r->error = ierr.AsCStr(); return r; }
+            if (!LoadChainPreset(r->preset)) { r->error = "preset load"; return r; }
+            if (!r->preset.selectors.Resolve(r->tf->fields, r->tf->CellCount(), serr)) { r->error = serr.item.AsCStr(); return r; }
+            break;
+        }
+        case Scn::Wet:
+        {
+            namespace G = TestGridCells::WetBasin;
+            HydrologyTerrain grid = MakeWetBasin();
+            for (uint32_t i = 0; i < 6; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);
+            r->tf = std::make_unique<HydrologyTestFields>(static_cast<HydrologyTerrain&&>(grid));
+            Json::Value doc; Json::Reader reader; PresetError perr;
+            if (!reader.parse(kWetThenDryJson, doc) || !LoadHydrologyPreset(doc, r->preset, perr)) { r->error = "preset load"; return r; }
+            if (!r->preset.selectors.Resolve(r->tf->fields, r->tf->CellCount(), serr)) { r->error = serr.item.AsCStr(); return r; }
+            break;
+        }
+        case Scn::Ice:
+        {
+            namespace G = TestGridCells::ColdUplands;
+            HydrologyTerrain grid = MakeColdUplands();
+            for (uint32_t i = 0; i < 8; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);
+            r->tf = std::make_unique<HydrologyTestFields>(static_cast<HydrologyTerrain&&>(grid));
+            if (!LoadIcePreset(r->preset)) { r->error = "preset load"; return r; }
+            if (!r->preset.selectors.Resolve(r->tf->fields, r->tf->CellCount(), serr)) { r->error = serr.item.AsCStr(); return r; }
+            break;
+        }
+        case Scn::Ford:
+        {
+            namespace G = TestGridCells::RiverWithCrossing;
+            HydrologyTerrain grid = MakeRiverWithCrossing();
+            for (uint32_t i = 0; i < 8; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);
+            r->tf = std::make_unique<HydrologyTestFields>(static_cast<HydrologyTerrain&&>(grid));
+            if (!LoadFordPreset(r->preset)) { r->error = "preset load"; return r; }
+            const Dia::Geometry2D::HexTopology topo(r->tf->terrain.width, r->tf->terrain.height);
+            if (!r->preset.selectors.Resolve(r->tf->fields, topo, serr)) { r->error = serr.item.AsCStr(); return r; }
+            break;
+        }
+        }
+        if (!ApplyHydrologyPreset(r->tf->sim, r->preset, r->preset.selectors, r->tf->terrain, r->params).ok) { r->error = "apply"; return r; }
+        Dia::Core::Containers::String256 berr;
+        if (!r->script.Build(r->preset, r->preset.selectors, r->tf->fields, berr)) { r->error = berr.AsCStr(); return r; }
+        return r;
+    }
+
+    // First violation found in one week's committed state (empty string when healthy).
+    std::string WeekViolation(const HydrologySimulation& sim)
+    {
+        char buf[160];
+        const HydrologyFields& f = sim.Fields();
+        const uint32_t n = f.CellCount();
+        struct Arr { const char* name; const Dia::Core::Containers::DynamicArray<float>* a; float hi; };
+        const Arr arrs[] = { { "surfaceWater", &f.surfaceWater, INFINITY }, { "soilMoisture", &f.soilMoisture, INFINITY },
+                             { "groundWater", &f.groundWater, INFINITY }, { "riverStore", &f.riverStore, INFINITY },
+                             { "riverFlow", &f.riverFlow, INFINITY }, { "meanFlow", &f.meanFlow, INFINITY },
+                             { "ice", &f.ice, INFINITY }, { "glacier", &f.glacier, INFINITY }, { "openWater", &f.openWater, 1.0f } };
+        for (const Arr& a : arrs)
+            for (uint32_t c = 0; c < n; ++c)
+            {
+                const float v = (*a.a)[c];
+                if (!std::isfinite(v) || v < 0.0f || v > a.hi) { std::snprintf(buf, sizeof buf, "%s[%u]=%g", a.name, c, v); return buf; }
+            }
+        for (uint32_t c = 0; c < n; ++c)
+            if (f.passability[c] > static_cast<uint8_t>(Passability::Frozen)) { std::snprintf(buf, sizeof buf, "passability[%u]=%u", c, f.passability[c]); return buf; }
+        const BasinState& b = sim.Basins();
+        for (uint32_t i = 0; i < b.volume.Size(); ++i)
+        {
+            if (!std::isfinite(b.volume[i]) || b.volume[i] < 0.0f) { std::snprintf(buf, sizeof buf, "basin volume[%u]=%g", i, b.volume[i]); return buf; }
+            if (!std::isfinite(b.iceFraction[i]) || b.iceFraction[i] < 0.0f || b.iceFraction[i] > 1.0f) { std::snprintf(buf, sizeof buf, "basin iceFraction[%u]=%g", i, b.iceFraction[i]); return buf; }
+            if (!std::isfinite(b.level[i])) { std::snprintf(buf, sizeof buf, "basin level[%u]=%g", i, b.level[i]); return buf; }
+        }
+        const WaterTotals& t = sim.LastTotals();
+        const double tv[] = { t.in, t.seaOut, t.etOut, t.drawOut, t.drawUnmet, t.basinEvapOut, t.fixedLakeMakeup, t.storage, t.error,
+                              t.soilStore, t.groundStore, t.surfaceStore, t.riverStore, t.basinStore, t.iceStore, t.glacierStore };
+        for (size_t i = 0; i < sizeof tv / sizeof tv[0]; ++i)
+            if (!std::isfinite(tv[i])) { std::snprintf(buf, sizeof buf, "totals[%zu]=%g", i, tv[i]); return buf; }
+        for (size_t i = 0; i < 7; ++i)   // in .. fixedLakeMakeup, then stores, are non-negative (error may be signed)
+            if (tv[i] < 0.0) { std::snprintf(buf, sizeof buf, "totals[%zu]=%g negative", i, tv[i]); return buf; }
+        return std::string();
+    }
+
+    void RunScenarioHealth(Scn which, const char* name, uint32_t expectedWeeks)
+    {
+        auto r = BuildScenario(which);
+        ASSERT_TRUE(r->error.empty()) << name << " setup: " << r->error;
+        ASSERT_EQ(r->script.TotalWeeks(), expectedWeeks);
+        Dia::ParallelExecutor::SerialExecutor ex;
+        double errSum = 0.0, throughput = 0.0, worstRel = 0.0;
+        uint32_t balanceBreaches = 0, healthBreaches = 0;
+        for (uint32_t w = 0; w < expectedWeeks; ++w)
+        {
+            r->tf->sim.Step(r->params, r->script.ForWeek(w, r->tf->sim), ex);
+            const WaterTotals& t = r->tf->sim.LastTotals();
+            const double out = t.seaOut + t.etOut + t.drawOut + t.basinEvapOut;
+            const double scale = std::max({ t.in, out, 1.0 });
+            worstRel = std::max(worstRel, std::fabs(t.error) / scale);
+            errSum += t.error;
+            throughput += std::max(t.in, out);
+            if (std::fabs(t.error) > 1e-4 * scale && balanceBreaches++ < 5)
+                ADD_FAILURE() << name << " week " << w << " balance in=" << t.in << " out=" << out << " error=" << t.error;
+            const std::string bad = WeekViolation(r->tf->sim);
+            if (!bad.empty() && healthBreaches++ < 5) ADD_FAILURE() << name << " week " << w << " invalid: " << bad;
+        }
+        std::printf("[R-Balance] %s weeks=%u worstRel=%.3e errSum=%.3e throughput=%.4f drift/throughput=%.3e\n",
+                    name, expectedWeeks, worstRel, errSum, throughput, throughput > 0 ? std::fabs(errSum) / throughput : 0.0);
+        EXPECT_LE(std::fabs(errSum), 1e-3 * throughput) << name << " cumulative drift";
+        EXPECT_GT(throughput, 0.0) << name << " moved no water";
+    }
+}
+
+TEST(HydrologyScenarioHealth, MeltPulseWholeLength)       { RunScenarioHealth(Scn::Melt, "melt_pulse", kWarmWeeks + 52); }
+TEST(HydrologyScenarioHealth, FlashFloodFordsWholeLength) { RunScenarioHealth(Scn::Ford, "flash_flood_fords", kFordTotal); }
+TEST(SLOW_HydrologyBalance, WetThenDryWholeLength)        { RunScenarioHealth(Scn::Wet, "wet_then_dry", kWetTotalWeeks); }
+TEST(SLOW_HydrologyBalance, IceAgeWholeLength)            { RunScenarioHealth(Scn::Ice, "ice_age", kIceTotalWeeks); }
+
+// AC 21: melt_pulse and flash_flood_fords are bit-identical at 1, 2, 7 and 16 ranges and serial vs a 3-range executor.
+// The whole preset length (longer than the 104-week minimum) plus a repeat-last-week tail, compared every week.
+namespace
+{
+    template <class A>
+    bool SameArr(const A& a, const A& b)
+    {
+        if (a.Size() != b.Size()) return false;
+        return a.Size() == 0 || std::memcmp(&a[0u], &b[0u], a.Size() * sizeof(a[0u])) == 0;
+    }
+
+    std::string Diff(const HydrologySimulation& a, const HydrologySimulation& b)
+    {
+        const HydrologyFields& x = a.Fields();
+        const HydrologyFields& y = b.Fields();
+#define DIA_REG_SAME(m) if (!SameArr(x.m, y.m)) return #m;
+        DIA_REG_SAME(surfaceWater) DIA_REG_SAME(soilMoisture) DIA_REG_SAME(groundWater) DIA_REG_SAME(riverStore)
+        DIA_REG_SAME(riverFlow) DIA_REG_SAME(meanFlow) DIA_REG_SAME(ice) DIA_REG_SAME(glacier) DIA_REG_SAME(openWater)
+        DIA_REG_SAME(inundatedWeeks) DIA_REG_SAME(exposedWeeks) DIA_REG_SAME(snowYears) DIA_REG_SAME(lowFlowWeeks)
+        DIA_REG_SAME(glacierWeeks) DIA_REG_SAME(glacierFreeWeeks) DIA_REG_SAME(glacierEligible) DIA_REG_SAME(flooded)
+        DIA_REG_SAME(passability)
+#undef DIA_REG_SAME
+        if (!SameArr(a.Basins().volume, b.Basins().volume)) return "basin volume";
+        if (!SameArr(a.Basins().iceFraction, b.Basins().iceFraction)) return "basin iceFraction";
+        if (!SameArr(a.Basins().level, b.Basins().level)) return "basin level";
+        if (std::memcmp(&a.LastTotals(), &b.LastTotals(), sizeof(WaterTotals)) != 0) return "totals";
+        return std::string();
+    }
+
+    void RunScenarioDeterminism(Scn which, const char* name, uint32_t presetWeeks)
+    {
+        struct Lane { std::string name; std::unique_ptr<ScenarioRig> rig; std::unique_ptr<Dia::ParallelExecutor::IParallelExecutor> ex; };
+        std::vector<Lane> lanes;
+        auto add = [&](const std::string& laneName, std::unique_ptr<Dia::ParallelExecutor::IParallelExecutor> ex) {
+            Lane l;
+            l.name = laneName;
+            l.rig = BuildScenario(which);
+            l.ex = static_cast<std::unique_ptr<Dia::ParallelExecutor::IParallelExecutor>&&>(ex);
+            lanes.push_back(static_cast<Lane&&>(l));
+        };
+        add("serial", std::make_unique<Dia::ParallelExecutor::SerialExecutor>());
+        for (uint32_t k : { 1u, 2u, 3u, 7u, 16u })
+            add("ranges " + std::to_string(k), std::make_unique<Draoi::HexWorld::Hydrology::Testing::FixedRangeExecutor>(k));
+        for (Lane& l : lanes) ASSERT_TRUE(l.rig->error.empty()) << name << " " << l.name << ": " << l.rig->error;
+        ASSERT_EQ(lanes[0].rig->script.TotalWeeks(), presetWeeks);
+
+        const uint32_t weeks = presetWeeks + 4;   // + repeat-last-week tail
+        for (uint32_t w = 0; w < weeks; ++w)
+        {
+            for (Lane& l : lanes) l.rig->tf->sim.Step(l.rig->params, l.rig->script.ForWeek(w, l.rig->tf->sim), *l.ex);
+            for (size_t i = 1; i < lanes.size(); ++i)
+            {
+                const std::string why = Diff(lanes[0].rig->tf->sim, lanes[i].rig->tf->sim);
+                ASSERT_TRUE(why.empty()) << name << " week " << w << " '" << lanes[i].name << "' differs from serial: " << why;
+            }
+        }
+        std::printf("[R-Determinism] %s weeks=%u lanes=%zu bit-identical\n", name, weeks, lanes.size());
+        EXPECT_GT(lanes[0].rig->tf->sim.LastTotals().storage, 0.0) << name << ": nothing to compare";
+    }
+}
+
+TEST(HydrologyScenarioDeterminism, MeltPulseBitIdenticalAcrossRanges)       { RunScenarioDeterminism(Scn::Melt, "melt_pulse", kWarmWeeks + 52); }
+TEST(HydrologyScenarioDeterminism, FlashFloodFordsBitIdenticalAcrossRanges) { RunScenarioDeterminism(Scn::Ford, "flash_flood_fords", kFordTotal); }
