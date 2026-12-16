@@ -86,7 +86,10 @@ public:
     // Seconds since start, for sources that timestamp events. Valid for the module's lifetime.
     const double* GetUptimeSecsPtr() const { return &mUptimeSecs; }
 
-    // Stream ID for the cross-PU DebugServer service.
+    // Stream ID for the cross-PU DebugServer service. Kept for Main/Render-PU readers and for the CluicheTest
+    // SimPU reader CellLayersViewerTestStageModule. SimPU baseline modules must NOT read it: they publish over
+    // the InspectorPublish stream (precommit rule: no DebugServer in Cluiche/CluicheGameBaseline/Modules SimPU
+    // modules; Main/Render host modules are allow-listed in precommit_cmd.py).
     static constexpr const char* kServiceStreamId = "DebugServerService";
 
 protected:

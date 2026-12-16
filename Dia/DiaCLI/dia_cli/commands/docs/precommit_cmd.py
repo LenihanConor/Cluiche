@@ -26,6 +26,16 @@ _SCOPED_FORBIDDEN_PATTERNS = [
     # std::__non_rtti_object in the game. Resolve by type id + static_cast (see ParticipantProviders.h).
     (r'\bdynamic_cast\s*<', "dynamic_cast in CoW game code: CoW.exe has no RTTI (use a type id + static_cast)", True,
      r'(^|/)Cluiche/CoW/', r'/(Tests|Testing)/'),
+    # DiaInspectorDataContract: SimPU modules publish over the InspectorPublish stream and never touch the DebugServer.
+    # Allow-listed: the Main/Render-PU host modules, the Main-PU InspectorSources/, and ValueSchemaModule (kAny; it
+    # resolves the server for its query registry). DebugServerService stays for the CluicheTest SimPU reader
+    # (CellLayersViewerTestStageModule), which lives outside this directory.
+    (r'Dia::DebugServer::DebugServer\s*\*|\bDebugServerService\b|DebugServerHostModule(?:\.h|::)',
+     "DebugServer reached from a SimPU baseline module: publish over the InspectorPublish stream instead "
+     "(allow-list: Main/Render-PU host modules)", True,
+     r'(^|/)Cluiche/CluicheGameBaseline/Modules/',
+     r'/(Tests|Testing)/|/InspectorSources/|/(DebugServerHostModule|DebugPanelPage|DebugPanelPageModule|'
+     r'InspectorSourcesModule|StageCatalogueModule|BootMenuModule|ValueSchemaModule)\.(h|cpp)$'),
 ]
 
 
