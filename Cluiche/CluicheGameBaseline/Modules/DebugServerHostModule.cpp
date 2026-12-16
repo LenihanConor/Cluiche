@@ -198,6 +198,8 @@ Dia::ApplicationFlow::StartResult DebugServerHostModule::DoStart()
         mMetricConnections   = reg.RegisterGauge(Dia::Core::StringCRC("dia.debugserver.connections"));
         mMetricSubscriptions = reg.RegisterGauge(Dia::Core::StringCRC("dia.debugserver.subscriptions"));
         mMetricMessagesSent  = reg.RegisterCounter(Dia::Core::StringCRC("dia.debugserver.messages_sent"));
+        mMetricInspectorPublishes = reg.RegisterCounter(Dia::Core::StringCRC("dia.debugserver.inspector_publishes"));
+        mMetricInspectorSources   = reg.RegisterGauge(Dia::Core::StringCRC("dia.debugserver.inspector_sources"));
         static const float kTickBuckets[] = { 0.0f, 1.0f, 2.0f, 5.0f, 10.0f, 20.0f };
         mMetricTickMs = reg.RegisterHistogram(
             Dia::Core::StringCRC("dia.debugserver.tick_ms"), kTickBuckets, 6);
@@ -252,6 +254,8 @@ void DebugServerHostModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
         for (unsigned int i = 0; i < publishEvents.Size(); ++i)
             ForwardInspectorPublishes(mServer, &publishEvents[i].payload, 1);
         mInspectorPublishCount += publishEvents.Size();
+        if (mMetricInspectorPublishes && publishEvents.Size() > 0)
+            mMetricInspectorPublishes->Inc(publishEvents.Size());
     }
 
     mServer.Tick(deltaTime);
@@ -267,6 +271,8 @@ void DebugServerHostModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
 
     // Update debug server metrics from current ServerStats.
     const auto& stats = mServer.GetStats();
+    if (mMetricInspectorSources)
+        mMetricInspectorSources->Set(static_cast<double>(mSources.size()));
     if (mMetricConnections)
         mMetricConnections->Set(static_cast<double>(stats.connectionCount));
     if (mMetricSubscriptions)
@@ -544,6 +550,8 @@ Dia::ApplicationFlow::StopResult DebugServerHostModule::DoStop()
     mMetricConnections   = nullptr;
     mMetricSubscriptions = nullptr;
     mMetricMessagesSent  = nullptr;
+    mMetricInspectorPublishes = nullptr;
+    mMetricInspectorSources   = nullptr;
     mMetricTickMs        = nullptr;
     mMetricAnnounceGaps = mMetricDigestMismatches = mMetricResyncsRequested = nullptr;
     mMetricResyncsCompleted = mMetricResyncTimeouts = nullptr;

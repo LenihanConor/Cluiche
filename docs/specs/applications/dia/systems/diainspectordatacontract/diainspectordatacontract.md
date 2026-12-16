@@ -75,6 +75,7 @@ Live data reaches the eight inspectors over four different paths with different 
 ## Findings
 
 - **AI topic mismatch (2026-12-15).** `AIInspectorModule` publishes `ai.budget`, `ai.utility`, `ai.rules` and `ai.htn`; `DiaAIInspectorPlugin` subscribes to `ai_budget.state`, `utility_ai.state`, `rules.state` and `htn.state`. Owner: Feature 4.
+- **AIInspectorModule is in no manifest (2026-12-15).** No game or stage declares it, so no AI data has ever been published, and the AI path of the publish channel (inspector-publish-channel AC5) has no live check. Owner: Feature 4 (wire it into the AI decision stage and add a live `ai.*` subscription check).
 - **State topics not retained (2026-12-15).** All three source bases publish with `PublishTopicOrdered`. Owner: Feature 2.
 - **DiaAIInspector has no UI.** Owner: backlog row "DiaAIInspector UI".
 

@@ -172,6 +172,8 @@ private:
     Dia::Observation::Metric::Gauge*     mMetricConnections   = nullptr;
     Dia::Observation::Metric::Gauge*     mMetricSubscriptions = nullptr;
     Dia::Observation::Metric::Counter*   mMetricMessagesSent  = nullptr;
+    Dia::Observation::Metric::Counter*   mMetricInspectorPublishes = nullptr;  // SimPU publishes forwarded to the server
+    Dia::Observation::Metric::Gauge*     mMetricInspectorSources   = nullptr;  // registered inspector data sources
     Dia::Observation::Metric::Histogram* mMetricTickMs        = nullptr;
     int                                  mPrevMessagesSent    = 0;
 
