@@ -56,7 +56,7 @@ Live data reaches the eight inspectors over four different paths with different 
 | 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Done |
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it; sources publish through a sink interface; adds the missing `app.state` source | [inspector-publish-channel.md](inspector-publish-channel.md) | Done |
 | 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Done |
-| 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Approved |
+| 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Done |
 | 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Draft |
 
 **Build order:** 1, then 2, then 3 and 4 (independent), then 5. EditorAutomation F6 starts after 1; F7 after 3–5.
@@ -74,8 +74,8 @@ Live data reaches the eight inspectors over four different paths with different 
 
 ## Findings
 
-- **AI topic mismatch (2026-12-15).** `AIInspectorModule` publishes `ai.budget`, `ai.utility`, `ai.rules` and `ai.htn`; `DiaAIInspectorPlugin` subscribes to `ai_budget.state`, `utility_ai.state`, `rules.state` and `htn.state`. Owner: Feature 4.
-- **AIInspectorModule is in no manifest (2026-12-15).** No game or stage declares it, so no AI data has ever been published, and the AI path of the publish channel (inspector-publish-channel AC5) has no live check. Owner: Feature 4 (wire it into the AI decision stage and add a live `ai.*` subscription check).
+- **AI topic mismatch (2026-12-15).** `AIInspectorModule` publishes `ai.budget`, `ai.utility`, `ai.rules` and `ai.htn`; `DiaAIInspectorPlugin` subscribes to `ai_budget.state`, `utility_ai.state`, `rules.state` and `htn.state`. Fixed by Feature 4 (2026-12-16): the game renamed to the plug-in's names.
+- **AIInspectorModule is in no manifest (2026-12-15).** No game or stage declares it, so no AI data has ever been published, and the AI path of the publish channel (inspector-publish-channel AC5) has no live check. Fixed by Feature 4 (2026-12-16): declared in the AI decision stage manifest. The live `ai.*` check is deferred: that stage has no AI content, so it sits in Feature 5's gap list.
 - **ScalarField inspector has no publisher (2026-12-15).** `DiaScalarFieldInspectorPlugin` subscribes to `scalarfield.state`; nothing in any game publishes it. Owner: Feature 5 lists it in the gaps file; no separate backlog row (decided 2026-12-16): the gap stays in Feature 5's gap list until a publisher is built in the ScalarField test stage.
 - **AssetRuntime inspector has no game-side feed (2026-12-15).** It uses commands, not state topics: `asset-runtime-get-all-states` and `asset-runtime-get-stage-deps`, plus the topic `asset_runtime.transitions`. `RegisterAssetRuntimeCommands` (`Dia/DiaAssetRuntime/AssetRuntimeDebugCommands.cpp`) is called only from tests, never from a game, and nothing publishes `asset_runtime.transitions`. The panels are empty in every game. Owner: Feature 5 lists it in the gaps file (its check covers topics, not commands); no separate backlog row (decided 2026-12-16): the gap stays in Feature 5's gap list until the commands are registered in a game and the transitions topic is published.
 - **State topics not retained (2026-12-15).** All three source bases publish with `PublishTopicOrdered`. Owner: Feature 2.
@@ -83,4 +83,4 @@ Live data reaches the eight inspectors over four different paths with different 
 
 ## Status
 
-Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1, 2 and 3 Done. Feature 4 Approved (2026-12-16, user). Feature 5 Draft.
+Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1-4 Done. Feature 5 Draft.

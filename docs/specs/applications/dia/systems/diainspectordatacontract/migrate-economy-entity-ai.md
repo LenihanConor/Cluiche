@@ -1,7 +1,7 @@
 # Feature Spec: Migrate Economy, Entity and AI Inspector Data
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Approved (2026-12-16, user)
+**Status:** Done (2026-12-16)
 **Depends on:** Feature 2, @docs/specs/applications/dia/systems/diainspectordatacontract/inspector-publish-channel.md
 
 ## Summary
@@ -41,7 +41,13 @@ After this feature, no SimPU module holds a `DebugServer*`. Economy, Entity and 
 | IDC-002 | Modes chosen per topic: state `kLatest`, events `kOrdered` |
 | IDC-005 | Live checks use the base-class `<prefix>.get_state` |
 
-## Open Design Questions
+## Resolved Design Decisions
 
-1. **Which side renames for AI?** Renaming the game side keeps the editor unchanged; renaming the editor side keeps any other game publishers unchanged. Task 1 checks for other publishers or subscribers of these names before choosing.
-2. **Economy live proof.** No CluicheTest stage may host economy content. If none does, Economy stays unit-tested here and its live journey moves to F7.
+- **AI renames on the game side (2026-12-16).** The editor, plug-in docs and the diaaiinspector spec all use `ai_budget.state`, `utility_ai.state`, `rules.state` and `htn.state`; only the game deviated, so the game renamed and payloads follow the spec schemas.
+- **Economy live proof ran (2026-12-16).** `EconomyTestStage` hosts economy content, so `economyinspector/test_live_economy.py` passes live (schema, instances and modifiers topics; events only on an event).
+- **AI live journey deferred, AC3 unit-only (2026-12-16, user).** `AIDecisionTestStage` hosts no `AIBudgetModule` or AI entities, and `DiaAIInspector` has no UI (its panel logs `ERR_UNKNOWN_URL_SCHEME`, which fails every journey at teardown). The AI topics are listed in Feature 5's Initial Known Gaps, owned by the backlog row "DiaAIInspector UI".
+- **Inspector modules list before their stage module (2026-12-16).** Array order is startup order; the manifests declare `EconomyInspectorModule` and `AIInspectorModule` first.
+
+## Status
+
+Done (2026-12-16). Plan: [migrate-economy-entity-ai.plan.md](migrate-economy-entity-ai.plan.md). Follow-up: AI live journey via Feature 5's gap list.
