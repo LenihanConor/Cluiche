@@ -460,7 +460,8 @@
                     ],
                     "dependencies": [
                         "DebugServerHostModule"
-                    ]
+                    ],
+                    "channels": []
                 },
                 {
                     "instance_id": "ValueSchemaModule",
@@ -822,6 +823,20 @@
                         },
                         {
                             "id": "SimQueryReply",
+                            "role": "writes"
+                        }
+                    ]
+                },
+                {
+                    "instance_id": "BlackboardInspectorModule",
+                    "type_id": "BlackboardInspectorModule",
+                    "stages": [
+                        "all"
+                    ],
+                    "dependencies": [],
+                    "channels": [
+                        {
+                            "id": "InspectorPublish",
                             "role": "writes"
                         }
                     ]

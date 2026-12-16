@@ -32,7 +32,6 @@
 #include <memory>
 #include <vector>
 
-#include <DiaBlackboard/BlackboardRegistry.h>
 #include "Types/InspectorPublishEvent.h"
 #include "Types/SimAnnounceTracker.h"
 #include "Types/PerfPauseCommands.h"
@@ -86,10 +85,6 @@ public:
     const Dia::DebugServer::IDebugStateProvider* GetStateProvider() const { return this; }
     // Seconds since start, for sources that timestamp events. Valid for the module's lifetime.
     const double* GetUptimeSecsPtr() const { return &mUptimeSecs; }
-
-    // Exposes the blackboard registry owned by this module so game modules
-    // can register/unregister boards without a separate SimPU module.
-    Dia::Blackboard::BlackboardRegistry& GetBlackboardRegistry() { return mBlackboardRegistry; }
 
     // Stream ID for the cross-PU DebugServer service.
     static constexpr const char* kServiceStreamId = "DebugServerService";
@@ -212,10 +207,6 @@ private:
     SimAnnounceTracker mAnnounce;
     // Decode target for the help carried by register/replay messages (~7 KB): allocated once, reused per message.
     std::unique_ptr<Dia::DebugServer::SimHelpStored> mParsedHelp;
-
-    // Blackboard registry owned here (MainPU); game modules register/unregister
-    // boards via GetBlackboardRegistry(). the blackboard source (wired by InspectorSourcesModule) polls this.
-    Dia::Blackboard::BlackboardRegistry mBlackboardRegistry;
 
     // perf.window / perf.frame (all builds).  Created once and kept across stop/start: it owns a reader on
     // $perfcoarse, which has no unregister, and the store only has 2 reader slots.

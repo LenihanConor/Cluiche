@@ -7,7 +7,6 @@
 #include <DiaObservation/Log/DiaLog.h>
 #include <Modules/DebugServerHostModule.h>
 #include <Modules/InspectorSources/AppStateSource.h>
-#include <Modules/InspectorSources/BlackboardInspectorSource.h>
 #include <Modules/InspectorSources/LifecycleEventSource.h>
 #include <Modules/InspectorSources/ModuleStateSource.h>
 #include <Modules/InspectorSources/StreamStateSource.h>
@@ -41,7 +40,6 @@ Dia::ApplicationFlow::StartResult InspectorSourcesModule::DoStart()
     host->RegisterSource(std::make_unique<StreamStateSource>(app));
     host->RegisterSource(std::make_unique<TimingAggregateSource>(app));
     host->RegisterSource(std::make_unique<LifecycleEventSource>(app, host->GetUptimeSecsPtr(), host->GetServer()));
-    host->RegisterSource(std::make_unique<BlackboardInspectorSource>(host->GetBlackboardRegistry()));
     host->RegisterSource(std::make_unique<AppStateSource>(host->GetStateProvider()));
     return Dia::ApplicationFlow::StartResult::kReady;
 }
@@ -57,7 +55,7 @@ Dia::ApplicationFlow::StopResult InspectorSourcesModule::DoStop()
     DebugServerHostModule* host = mHostOverride ? mHostOverride : mHost.Get();
     if (host)
     {
-        for (const char* topic : { "app.modules", "app.streams", "app.timings", "app.event", "blackboard.state", "app.state" })
+        for (const char* topic : { "app.modules", "app.streams", "app.timings", "app.event", "app.state" })
             host->UnregisterSource(Dia::Core::StringCRC(topic));
     }
     return Dia::ApplicationFlow::StopResult::kDone;
