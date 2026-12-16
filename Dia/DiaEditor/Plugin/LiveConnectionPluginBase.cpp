@@ -202,6 +202,11 @@ void LiveConnectionPluginBase::OnTopicReceived(unsigned int index, const Json::V
     const size_t size = SerialisedSize(payload);
     if (size > kMaxRetainedBytes)
     {
+        if (!reg.truncated)
+        {
+            DIA_LOG_WARNING("LiveConnectionPluginBase", "%s: topic '%s' payload %u bytes exceeds retention cap %u; not retained",
+                mPrefix, reg.topic.AsChar(), static_cast<unsigned int>(size), static_cast<unsigned int>(kMaxRetainedBytes));
+        }
         reg.truncated = true;
         reg.truncatedSize = static_cast<unsigned int>(size);
         if (reg.mode == TopicRetention::kLatest)
