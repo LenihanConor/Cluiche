@@ -144,6 +144,14 @@ public:
     // every other cell (including a dropped tiny depression), an out-of-range cell, or before a successful Initialise.
     BasinKind BasinKindOf(uint32_t cell) const;
 
+    // Working position of the basin whose footprint holds `cell`, or 0xFFFFFFFF (no basin, out of range, or before Initialise).
+    uint32_t WorkingBasinOfCell(uint32_t cell) const
+    {
+        return (mInitialised && cell < mBasinOfCell.Size() && mBasinOfCell[cell] < mWorkingBasins.Size()) ? mBasinOfCell[cell] : 0xFFFFFFFFu;
+    }
+    // Spill volume (capacity) of working basin `w`; 0 when `w` is out of range.
+    float WorkingBasinCapacity(uint32_t w) const { return w < mCurves.size() ? mCurves[w].Capacity() : 0.0f; }
+
 private:
     void CaptureImpl(const HydrologyParameters& params, const BiomeEdit* edits, uint32_t editCount);
     // Builds the effective flow directions (see FlowDirection()).

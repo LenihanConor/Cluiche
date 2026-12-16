@@ -53,6 +53,21 @@ HydrologyPresetResult ApplyHydrologyPreset(HydrologySimulation& sim, const Hydro
         if (!CheckSelector(r, resolved, preset.fills[i].selector, preset.fills[i].selectorName.AsCStr(), "a fill")) return r;
     for (unsigned int i = 0; i < preset.basinFills.Size(); ++i)
         if (!CheckSelector(r, resolved, preset.basinFills[i].selector, preset.basinFills[i].selectorName.AsCStr(), "a basinFill")) return r;
+    for (unsigned int i = 0; i < preset.basinFills.Size(); ++i)
+    {
+        const PresetBasinFill& bf = preset.basinFills[i];
+        const uint32_t count = resolved.ResolvedCount(bf.selector);
+        const uint32_t* cells = resolved.ResolvedCells(bf.selector);
+        bool touches = false;
+        for (uint32_t k = 0; k < count && !touches; ++k) touches = sim.WorkingBasinOfCell(cells[k]) != 0xFFFFFFFFu;
+        if (!touches)
+        {
+            char reason[256];
+            std::snprintf(reason, sizeof(reason), "selector '%s' used by a basinFill selects no basin cell", bf.selectorName.AsCStr());
+            Fail(r, bf.selectorName.AsCStr(), reason);
+            return r;
+        }
+    }
     for (unsigned int i = 0; i < preset.phases.Size(); ++i)
     {
         const PresetPhase& ph = preset.phases[i];
@@ -94,7 +109,22 @@ HydrologyPresetResult ApplyHydrologyPreset(HydrologySimulation& sim, const Hydro
             }
         }
     }
-    // TASK 13 HOOK: basin fills are applied here (before the rederive).
+    // Basin fills, file order: every basin holding a selected cell goes to fraction x spill volume, clamped to [0, spill].
+    BasinState& basins = sim.EditCommittedBasins();
+    for (unsigned int i = 0; i < preset.basinFills.Size(); ++i)
+    {
+        const PresetBasinFill& bf = preset.basinFills[i];
+        const uint32_t count = resolved.ResolvedCount(bf.selector);
+        const uint32_t* cells = resolved.ResolvedCells(bf.selector);
+        const float fraction = std::min(std::max(bf.fraction, 0.0f), 1.0f);
+        for (uint32_t k = 0; k < count; ++k)
+        {
+            const uint32_t w = sim.WorkingBasinOfCell(cells[k]);
+            if (w >= basins.volume.Size()) continue;
+            const float spill = sim.WorkingBasinCapacity(w);
+            basins.volume[w] = fraction >= 1.0f ? spill : std::min(std::max(fraction * spill, 0.0f), spill);
+        }
+    }
     sim.RederiveCommittedState();
     sim.RebaselineStorage();
 

@@ -380,3 +380,152 @@ TEST(HydrologyPresetApplyFills, RebaselinesStorageAndFailureLeavesStateUntouched
     StepWeeks(r.tf.sim, r.params, 1);
     EXPECT_LT(std::abs(r.tf.sim.LastTotals().error), 1.0e-3 * (1.0 + r.tf.sim.LastTotals().storage));
 }
+
+// Feature 6 task 13 (AC 7): basinFill. MakeWetBasin: lakes A (x=1) and B (x=4) start full; dry basin (x=8) starts empty.
+// Selectors: `dry_one` = bed 8.5 cell of the dry basin only (cell 48); `dry_low` = the two 7.5 cells; `lakes` = elevation 9
+// (both lake footprints plus their spill cells); `flat` = elevation 10 (no basin cell at all).
+namespace
+{
+    const char* kWetSelectors = R"({"selectors":{
+        "dry_one": { "op": "==", "slot": "terrain", "field": "elevation", "value": 8.5 },
+        "dry_low": { "op": "<=", "slot": "terrain", "field": "elevation", "value": 7.6 },
+        "lakes":   { "op": "==", "slot": "terrain", "field": "elevation", "value": 9 },
+        "flat":    { "op": "==", "slot": "terrain", "field": "elevation", "value": 10 } }})";
+
+    struct WetRig
+    {
+        HydrologyTestFields tf{ MakeWetBasin() };
+        Draoi::HexWorld::CellSelectorSet set;
+        Draoi::HexWorld::SelectorError   serr;
+        HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+
+        WetRig()
+        {
+            Json::Value block;
+            Json::Reader reader;
+            EXPECT_TRUE(reader.parse(kWetSelectors, block));
+            EXPECT_TRUE(set.Load(block, tf.fields, serr));
+            EXPECT_TRUE(set.Resolve(tf.fields, tf.CellCount(), serr));
+            EXPECT_TRUE(tf.initialised);
+        }
+        uint32_t Sel(const char* n) const { return static_cast<uint32_t>(set.FindSelector(Dia::Core::StringCRC(n))); }
+        HydrologyPresetResult Apply(const HydrologyPreset& p) { return ApplyHydrologyPreset(tf.sim, p, set, tf.terrain, params); }
+        uint32_t BasinOf(uint32_t cell) const { return tf.sim.WorkingBasinOfCell(cell); }
+        float Cap(uint32_t cell) const { return tf.sim.WorkingBasinCapacity(BasinOf(cell)); }
+        float Vol(uint32_t cell) const { return tf.sim.Basins().volume[BasinOf(cell)]; }
+    };
+
+    HydrologyPreset BasinFillPreset(const WetRig& r, std::initializer_list<std::pair<const char*, float>> fills)
+    {
+        HydrologyPreset p;
+        p.startWeek = 2;
+        p.basinFills.Reserve(static_cast<uint32_t>(fills.size()) + 4);
+        for (const auto& f : fills)
+        {
+            PresetBasinFill bf;
+            bf.selectorName = Dia::Core::Containers::String64(f.first);
+            bf.selector = r.Sel(f.first);
+            bf.fraction = f.second;
+            p.basinFills.Add(bf);
+        }
+        return p;
+    }
+
+    namespace WB = TestGridCells::WetBasin;
+}
+
+TEST(HydrologyPresetApplyBasinFill, OneCellSelectorFillsWholeBasinToFractionOfSpillVolume)
+{
+    WetRig r;
+    const float cap = r.Cap(WB::kDryBasinCells[0]);
+    ASSERT_GT(cap, 0.0f);
+    ASSERT_NE(r.BasinOf(WB::kDryBasinCells[0]), 0xFFFFFFFFu);
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "dry_one", 0.5f } })).ok);
+    for (uint32_t c : WB::kDryBasinCells) EXPECT_FLOAT_EQ(r.Vol(c), 0.5f * cap) << c;
+    // Other basins keep the reset seed (lakes full).
+    for (uint32_t c : WB::kLakeACells) EXPECT_FLOAT_EQ(r.Vol(c), r.Cap(c)) << c;
+    for (uint32_t c : WB::kLakeBCells) EXPECT_FLOAT_EQ(r.Vol(c), r.Cap(c)) << c;
+}
+
+TEST(HydrologyPresetApplyBasinFill, FractionZeroEmptiesAndFractionOneIsExactlySpillVolume)
+{
+    WetRig r;
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "lakes", 0.0f }, { "dry_low", 1.0f } })).ok);
+    for (uint32_t c : WB::kLakeACells) EXPECT_EQ(r.Vol(c), 0.0f) << c;
+    for (uint32_t c : WB::kLakeBCells) EXPECT_EQ(r.Vol(c), 0.0f) << c;
+    for (uint32_t c : WB::kDryBasinCells) EXPECT_EQ(r.Vol(c), r.Cap(c)) << c;
+}
+
+TEST(HydrologyPresetApplyBasinFill, OneSelectorFillsEveryBasinItTouches)
+{
+    WetRig r;
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "lakes", 0.25f } })).ok);
+    for (uint32_t c : WB::kLakeACells) EXPECT_FLOAT_EQ(r.Vol(c), 0.25f * r.Cap(c)) << c;
+    for (uint32_t c : WB::kLakeBCells) EXPECT_FLOAT_EQ(r.Vol(c), 0.25f * r.Cap(c)) << c;
+    for (uint32_t c : WB::kDryBasinCells) EXPECT_EQ(r.Vol(c), 0.0f) << c;
+}
+
+TEST(HydrologyPresetApplyBasinFill, FractionsClampAndLaterEntryOverwritesEarlier)
+{
+    WetRig r;
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "dry_one", 3.0f }, { "dry_low", -2.0f }, { "dry_one", 7.0f } })).ok);
+    for (uint32_t c : WB::kDryBasinCells) EXPECT_EQ(r.Vol(c), r.Cap(c)) << c;
+    WetRig r2;
+    ASSERT_TRUE(r2.Apply(BasinFillPreset(r2, { { "dry_one", 1.0f }, { "dry_low", -2.0f } })).ok);
+    for (uint32_t c : WB::kDryBasinCells) EXPECT_EQ(r2.Vol(c), 0.0f) << c;
+}
+
+TEST(HydrologyPresetApplyBasinFill, DerivedFieldsMatchTheSimDerivation)
+{
+    WetRig r, ref;
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "dry_one", 0.5f }, { "lakes", 0.3f } })).ok);
+    // Independent route: write the volumes directly into a fresh sim and rederive.
+    BasinState& rb = ref.tf.sim.EditCommittedBasins();
+    rb.volume[ref.BasinOf(WB::kDryBasinCells[0])] = 0.5f * ref.Cap(WB::kDryBasinCells[0]);
+    rb.volume[ref.BasinOf(WB::kLakeACells[0])] = 0.3f * ref.Cap(WB::kLakeACells[0]);
+    rb.volume[ref.BasinOf(WB::kLakeBCells[0])] = 0.3f * ref.Cap(WB::kLakeBCells[0]);
+    ref.tf.sim.RederiveCommittedState();
+    EXPECT_TRUE(SameFields(r.tf.sim.Fields(), ref.tf.sim.Fields()));
+    EXPECT_TRUE(SameBasins(r.tf.sim.Basins(), ref.tf.sim.Basins()));
+    // Levels rose from empty: the half-filled dry basin sits above its lowest bed and below the spill height.
+    const float level = r.tf.sim.Basins().level[r.BasinOf(WB::kDryBasinCells[0])];
+    EXPECT_GT(level, 7.5f);
+    EXPECT_LT(level, 9.0f);
+}
+
+TEST(HydrologyPresetApplyBasinFill, EmptyAndFullDryBasinDeriveOpenWaterAndPassability)
+{
+    WetRig empty, full;
+    ASSERT_TRUE(empty.Apply(BasinFillPreset(empty, { { "dry_one", 0.0f } })).ok);
+    ASSERT_TRUE(full.Apply(BasinFillPreset(full, { { "dry_one", 1.0f } })).ok);
+    EXPECT_FLOAT_EQ(full.tf.sim.Basins().level[full.BasinOf(WB::kDryBasinCells[0])], 9.0f);
+    for (uint32_t c : WB::kDryBasinCells)
+    {
+        EXPECT_EQ(empty.tf.sim.Fields().openWater[c], 0.0f) << c;
+        EXPECT_EQ(empty.tf.sim.Fields().passability[c], static_cast<uint8_t>(Passability::Dry)) << c;
+        EXPECT_GT(full.tf.sim.Fields().openWater[c], 0.0f) << c;
+        EXPECT_NE(full.tf.sim.Fields().passability[c], static_cast<uint8_t>(Passability::Dry)) << c;
+    }
+}
+
+TEST(HydrologyPresetApplyBasinFill, SelectorTouchingNoBasinFailsNamingItWithoutMutation)
+{
+    WetRig r;
+    ASSERT_TRUE(r.Apply(BasinFillPreset(r, { { "dry_one", 0.5f } })).ok);
+    const Before before(r.tf.sim);
+    const HydrologyPresetResult res = r.Apply(BasinFillPreset(r, { { "dry_one", 1.0f }, { "flat", 0.5f } }));
+    EXPECT_FALSE(res.ok);
+    EXPECT_STREQ(res.error.key.AsCStr(), "flat");
+    EXPECT_NE(std::strstr(res.error.reason.AsCStr(), "selects no basin cell"), nullptr);
+    EXPECT_TRUE(Unchanged(before, r.tf.sim));
+}
+
+TEST(HydrologyPresetApplyBasinFill, ApplyingTwiceGivesIdenticalState)
+{
+    WetRig r;
+    const HydrologyPreset p = BasinFillPreset(r, { { "dry_one", 0.5f }, { "lakes", 0.25f } });
+    ASSERT_TRUE(r.Apply(p).ok);
+    const Before once(r.tf.sim);
+    ASSERT_TRUE(r.Apply(p).ok);
+    EXPECT_TRUE(Unchanged(once, r.tf.sim));
+}
