@@ -3,6 +3,11 @@
 #include "HydrologyStageTestFixture.h"
 
 #include <World/Hydrology/Debug/HydrologyDebugStats.h>
+#ifdef DIA_DEBUG
+#include <DiaCellLayers/Testing/LogCapture.h>
+#include <DiaCore/DebugDomain/DebugGroupAccents.h>
+#include <World/Hydrology/Debug/HydrologyDebugDomain.h>
+#endif
 #include <World/Hydrology/HydrologyParameterRules.h>
 
 #include <filesystem>
@@ -315,3 +320,322 @@ TEST_F(HydrologyDebugStatsTest, AStoredInitOnlyChangeIsPendingUntilTheNextWorldA
     EXPECT_EQ(0u, next.pendingInitOnlyCount);
 }
 }
+
+// ---- Task 29: the DIA_DEBUG domain and card (AC 28, AC 42). Suite HydrologyDebugDomain ----------------------------------------
+#ifdef DIA_DEBUG
+namespace
+{
+using CoW::Hydrology::HydrologyDebugDomain;
+using Dia::CellLayers::Testing::LogCapture;
+
+HydrologyDebugStats ReadyStats()
+{
+    HydrologyDebugStats s;
+    s.committed = true;
+    s.week = 22;
+    s.inputKnown = true;
+    s.paramsLoaded = true;
+    s.parameterSource = "file";
+    s.water.soil = 4210; s.water.ground = 6880; s.water.surface = 640; s.water.riverStore = 910;
+    s.water.basins = 3120; s.water.ice = 980; s.water.glacier = 1680;
+    s.water.in = 1240; s.water.seaOut = 610; s.water.etOut = 530; s.water.error = 0.0003;
+    s.water.largestTreeNodes = 212; s.water.largestTreeNodesKnown = true;
+    s.presetNames = { "temperate", "monsoon" };
+    s.presetName = "temperate";
+    s.params.push_back(MakeParamRow("soil.field_capacity", 0.62f, 0.2f, 1.0f, false, false, 0.0f));
+    s.params.push_back(MakeParamRow("basin.depth_scale", 1.5f, 0.5f, 2.5f, true, true, 1.2f));
+    s.params.push_back(MakeParamRow("basin.min_cells", 6.0f, 2.0f, 14.0f, true, true, 6.0f));
+    s.pendingInitOnlyCount = 1;
+    return s;
+}
+
+Json::Value Render(HydrologyDebugDomain& d)
+{
+    Json::Value out;
+    d.GetJSONState(out);
+    return out;
+}
+
+std::string Text(const Json::Value& v) { return Json::FastWriter().write(v); }
+
+const Json::Value* Section(const Json::Value& card, const char* title)
+{
+    for (const Json::Value& s : card["sections"]) { if (s["title"].asString() == title) { return &s; } }
+    return nullptr;
+}
+
+const Json::Value* RowOf(const Json::Value& sec, const char* label)
+{
+    for (const Json::Value& r : sec["rows"]) { if (r["label"].asString() == label) { return &r; } }
+    return nullptr;
+}
+}
+
+TEST(HydrologyDebugDomainIdentity, DescriptionAtMostEightyCharsAccentIsAGroupConstantAndIdsAreStable)   // AC 28
+{
+    HydrologyDebugDomain d;
+    ASSERT_NE(nullptr, d.GetDescription());
+    EXPECT_GT(std::strlen(d.GetDescription()), 0u);
+    EXPECT_LE(std::strlen(d.GetDescription()), 80u);
+    EXPECT_TRUE(d.GetAccentColour() == Dia::VisualDebugger::DebugGroupAccents::kSpatial);
+    EXPECT_EQ(StringCRC("Hydrology"), d.GetDomainId());
+    EXPECT_STREQ("Hydrology", d.GetDisplayName());
+    EXPECT_EQ(StringCRC("Systems"), d.GetGroup());
+    EXPECT_FALSE(d.HasWorldDrawers());
+}
+
+TEST(HydrologyDebugDomainIdentity, TheDescriptorUsesExactlyWorldClockHealthViewer)
+{
+    const Dia::VisualDebugger::CardDescriptor desc = CoW::Hydrology::MakeHydrologyCardDescriptor();
+    ASSERT_EQ(4u, desc.uses.size());
+    EXPECT_EQ(StringCRC("world"), desc.uses[0]);
+    EXPECT_EQ(StringCRC("clock"), desc.uses[1]);
+    EXPECT_EQ(StringCRC("health"), desc.uses[2]);
+    EXPECT_EQ(StringCRC("viewer"), desc.uses[3]);
+}
+
+TEST(HydrologyDebugDomainHeadline, WaitingSpinningReadyAndFailingPrecedence)
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s;
+    d.SetStats(s);
+    EXPECT_NE(std::string::npos, Render(d)["headline"].asString().find("waiting for world"));
+
+    s = ReadyStats();
+    s.inputKnown = false;
+    d.SetStats(s);
+    EXPECT_NE(std::string::npos, Render(d)["headline"].asString().find("spinning up"));
+
+    s = ReadyStats();
+    d.SetStats(s);
+    const std::string ready = Render(d)["headline"].asString();
+    EXPECT_NE(std::string::npos, ready.find("wk 22"));
+    EXPECT_EQ(std::string::npos, ready.find("degraded"));
+
+    s.degraded = true;
+    s.healthText = "balance out of tolerance";
+    d.SetStats(s);
+    EXPECT_NE(std::string::npos, Render(d)["headline"].asString().find("degraded"));
+
+    s.failing = true;
+    s.healthText = "non-finite water total";
+    s.committed = false;   // failing wins over waiting
+    d.SetStats(s);
+    const std::string failing = Render(d)["headline"].asString();
+    EXPECT_NE(std::string::npos, failing.find("failing: non-finite water total"));
+}
+
+TEST(HydrologyDebugDomainStatus, DegradedIsAWarnChipWithTheCauseAndFailingIsABadBanner)
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    d.SetStats(s);
+    Json::Value card = Render(d);
+    EXPECT_EQ("ok", card["status"]["chips"][0]["tone"].asString());
+    EXPECT_TRUE(card["status"]["banner"].isNull());
+
+    s.degraded = true;
+    s.healthText = "water balance out of tolerance";
+    d.SetStats(s);
+    card = Render(d);
+    EXPECT_EQ("warn", card["status"]["chips"][0]["tone"].asString());
+    EXPECT_NE(std::string::npos, card["status"]["chips"][0]["text"].asString().find("water balance out of tolerance"));
+
+    s.failing = true;
+    d.SetStats(s);
+    card = Render(d);
+    EXPECT_EQ("bad", card["status"]["chips"][0]["tone"].asString());
+    EXPECT_EQ("bad", card["status"]["banner"]["tone"].asString());
+    EXPECT_EQ("water balance out of tolerance", card["status"]["banner"]["why"].asString());
+}
+
+TEST(HydrologyDebugDomainCard, SectionsAreInMockupOrderAndSuccessionIsNotAvailable)   // AC 28
+{
+    HydrologyDebugDomain d;
+    d.SetStats(ReadyStats());
+    const Json::Value card = Render(d);
+    const char* expected[] = { "Water input", "Parameters", "Water by store", "Balance & flows", "Succession" };
+    ASSERT_EQ(5u, card["sections"].size());
+    for (Json::ArrayIndex i = 0; i < 5; ++i) { EXPECT_EQ(expected[i], card["sections"][i]["title"].asString()); }
+    const Json::Value* succ = Section(card, "Succession");
+    ASSERT_NE(nullptr, succ);
+    ASSERT_NE(nullptr, RowOf(*succ, "Counters"));
+    EXPECT_EQ("not available", (*RowOf(*succ, "Counters"))["value"].asString());
+}
+
+TEST(HydrologyDebugDomainCard, ReadoutsShowWaterByStoreBalanceErrorAsPlainNumberAndFlows)
+{
+    HydrologyDebugDomain d;
+    d.SetStats(ReadyStats());
+    const Json::Value card = Render(d);
+    const Json::Value* stores = Section(card, "Water by store");
+    ASSERT_NE(nullptr, stores);
+    for (const char* name : { "Soil", "Ground", "Surface", "River", "Basin", "Ice", "Glacier" })
+    {
+        const Json::Value* r = RowOf(*stores, name);
+        ASSERT_NE(nullptr, r) << name;
+        EXPECT_TRUE((*r)["bar"].isObject()) << name;
+    }
+    EXPECT_EQ("4210", (*RowOf(*stores, "Soil"))["value"].asString());
+    const Json::Value* flows = Section(card, "Balance & flows");
+    ASSERT_NE(nullptr, flows);
+    const Json::Value* err = RowOf(*flows, "Balance error");
+    ASSERT_NE(nullptr, err);
+    EXPECT_EQ("0.0003", (*err)["value"].asString());
+    EXPECT_TRUE((*err)["bar"].isNull());   // a plain number, not a gauge
+    EXPECT_EQ("1240", (*RowOf(*flows, "In (rain, melt)"))["value"].asString());
+    EXPECT_EQ("610", (*RowOf(*flows, "To sea"))["value"].asString());
+    EXPECT_EQ("530", (*RowOf(*flows, "Evaporation"))["value"].asString());
+    EXPECT_EQ("212", (*RowOf(*flows, "Largest river tree"))["value"].asString());
+}
+
+TEST(HydrologyDebugDomainPending, TheMarkerAppearsOnlyForADifferingInitOnlyRow)   // AC 42
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    d.SetStats(s);
+    Json::Value card = Render(d);
+    const Json::Value* params = Section(card, "Parameters");
+    ASSERT_NE(nullptr, params);
+    size_t pendingRows = 0;
+    for (const Json::Value& r : (*params)["rows"])
+    {
+        if (r["value"].asString() == "pending until next world") { ++pendingRows; }
+    }
+    EXPECT_EQ(1u, pendingRows);
+    EXPECT_EQ(1u, Text(card).find("pending until next world") == std::string::npos ? 0u : 1u);
+    // The row right after basin.depth_scale carries it; the matching init-only row and the live row do not.
+    const Json::Value& rows = (*params)["rows"];
+    ASSERT_EQ(4u, rows.size());
+    EXPECT_EQ("basin.depth_scale", rows[1]["label"].asString());
+    EXPECT_EQ("pending until next world", rows[2]["value"].asString());
+    EXPECT_EQ("basin.min_cells", rows[3]["label"].asString());
+
+    s.params[1] = MakeParamRow("basin.depth_scale", 1.2f, 0.5f, 2.5f, true, true, 1.2f);   // now matches
+    s.pendingInitOnlyCount = 0;
+    d.SetStats(s);
+    EXPECT_EQ(std::string::npos, Text(Render(d)).find("pending until"));
+}
+
+TEST(HydrologyDebugDomainParams, RowsCarryTheStoredValueAndTheSidecarRangeAsABar)
+{
+    HydrologyDebugDomain d;
+    d.SetStats(ReadyStats());
+    const Json::Value card = Render(d);
+    const Json::Value* params = Section(card, "Parameters");
+    ASSERT_NE(nullptr, params);
+    const Json::Value* r = RowOf(*params, "soil.field_capacity");
+    ASSERT_NE(nullptr, r);
+    EXPECT_EQ("0.62", (*r)["value"].asString());
+    EXPECT_NEAR(0.2, (*r)["bar"]["min"].asDouble(), 1e-6);
+    EXPECT_DOUBLE_EQ(1.0, (*r)["bar"]["max"].asDouble());
+    EXPECT_NEAR(0.62, (*r)["bar"]["value"].asDouble(), 1e-6);
+}
+
+TEST(HydrologyDebugDomainPresets, ListNamesAnEmptyListShowsEmptyTextAndForcedYearsDisableWithAReason)
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    d.SetStats(s);
+    Json::Value card = Render(d);
+    const Json::Value* in = Section(card, "Water input");
+    ASSERT_NE(nullptr, in);
+    ASSERT_NE(nullptr, RowOf(*in, "temperate"));
+    ASSERT_NE(nullptr, RowOf(*in, "monsoon"));
+    const Json::Value* wet = RowOf(*in, "Force wet year");
+    ASSERT_NE(nullptr, wet);
+    EXPECT_TRUE((*wet)["disabled"].asBool());
+    EXPECT_FALSE((*wet)["reason"].asString().empty());
+    EXPECT_TRUE((*wet)["command"].isNull());
+
+    s.forcedYearPresetsAvailable = true;
+    s.presetNames.clear();
+    d.SetStats(s);
+    card = Render(d);
+    in = Section(card, "Water input");
+    ASSERT_NE(nullptr, in);
+    EXPECT_FALSE((*in)["empty"].asString().empty());
+    wet = RowOf(*in, "Force wet year");
+    ASSERT_NE(nullptr, wet);
+    EXPECT_TRUE((*wet)["disabled"].isNull() || !(*wet)["disabled"].asBool());
+    EXPECT_EQ("force_year", (*wet)["command"]["name"].asString());
+}
+
+TEST(HydrologyDebugDomainJson, NoOverlayToggleOrStepMsAnywhereInTheCard)   // AC 28
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    s.forcedYearPresetsAvailable = true;
+    s.degraded = true;
+    s.healthText = "balance";
+    d.SetStats(s);
+    const std::string text = Text(Render(d));
+    EXPECT_EQ(std::string::npos, text.find("step_ms"));
+    EXPECT_EQ(std::string::npos, text.find("overlay"));
+    EXPECT_EQ(std::string::npos, text.find("toggle"));
+    EXPECT_EQ(std::string::npos, std::string(d.GetDescription()).find("overlay"));
+}
+
+TEST(HydrologyDebugDomainJson, RendersFromTheStoredCopyOnly)   // AC 28
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    d.SetStats(s);
+    const std::string before = Text(Render(d));
+    s.week = 99;
+    s.water.soil = 1;
+    s.degraded = true;
+    s.params.clear();
+    s.presetNames.clear();
+    EXPECT_EQ(before, Text(Render(d)));
+    d.SetStats(s);
+    EXPECT_NE(before, Text(Render(d)));
+}
+
+TEST(HydrologyDebugDomainFooter, ParamsAndCmdsItemsFollowTheStats)
+{
+    HydrologyDebugDomain d;
+    HydrologyDebugStats s = ReadyStats();
+    s.commandsRegistered = true;
+    d.SetStats(s);
+    const Json::Value card = Render(d);
+    ASSERT_EQ(2u, card["footer"].size());
+    EXPECT_EQ("params", card["footer"][0]["label"].asString());
+    EXPECT_EQ("file", card["footer"][0]["value"].asString());
+    EXPECT_EQ("cmds", card["footer"][1]["label"].asString());
+    EXPECT_EQ("registered", card["footer"][1]["value"].asString());
+}
+
+TEST(HydrologyDebugDomainCommands, ActionsArePostedAsHydroRequestsAndUnknownCommandsWarnOnce)
+{
+    LogCapture log("HYD");
+    HydrologyDebugDomain d;
+    std::vector<std::pair<std::string, Json::Value>> posted;
+    d.SetCommandPoster([&posted](const char* c, const Json::Value& a) { posted.emplace_back(c, a); });
+
+    Json::Value args(Json::objectValue);
+    args["name"] = "monsoon";
+    d.OnCommand(StringCRC("preset"), args);
+    Json::Value year(Json::objectValue);
+    year["kind"] = "dry";
+    d.OnCommand(StringCRC("force_year"), year);
+    Json::Value set(Json::objectValue);
+    set["action"] = "set";
+    set["key"] = "river.min_flow";
+    set["value"] = 0.5;
+    d.OnCommand(StringCRC("params"), set);
+    ASSERT_EQ(3u, posted.size());
+    EXPECT_EQ("cow.hydro.preset", posted[0].first);
+    EXPECT_EQ("monsoon", posted[0].second["name"].asString());
+    EXPECT_EQ("cow.hydro.preset", posted[1].first);
+    EXPECT_EQ("forced_dry_year", posted[1].second["name"].asString());
+    EXPECT_EQ("cow.hydro.params", posted[2].first);
+    EXPECT_EQ("river.min_flow", posted[2].second["key"].asString());
+    EXPECT_EQ(0u, log.Count(Dia::Observation::Log::LogLevel::kWarning, "unknown command"));
+
+    d.OnCommand(StringCRC("toggle_overlay"), Json::Value(Json::objectValue));
+    d.OnCommand(StringCRC("force_year"), Json::Value(Json::objectValue));   // malformed: ignored, not posted
+    EXPECT_EQ(3u, posted.size());
+    EXPECT_EQ(1u, log.Count(Dia::Observation::Log::LogLevel::kWarning, "unknown command"));
+}
+#endif // DIA_DEBUG
