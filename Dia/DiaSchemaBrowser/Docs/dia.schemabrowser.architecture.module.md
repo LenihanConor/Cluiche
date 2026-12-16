@@ -24,3 +24,7 @@ dependencies:
     - dia.messagebus
     - dia.debugserver
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/schemabrowser/test_select_message.py`: `sb-root`, `sb-msg-list`, `sb-msg-<index>` (carries `data-message-id` and `aria-selected`). Native state: `schema_browser.get_state` returns the loaded flag and the selected message. Vitest in `UI/src/components/MessageList.test.tsx` enforces the ids render.

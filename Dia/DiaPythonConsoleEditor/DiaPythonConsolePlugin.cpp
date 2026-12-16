@@ -7,7 +7,9 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaObservation/Log/DiaLog.h>
 #include <DiaPython/DiaPython.h>
+#include <DiaAPI/CommandRegistry/CommandRegistry.h>
 
+#include <atomic>
 #include <string>
 
 using namespace Dia::PythonConsole;
@@ -22,6 +24,40 @@ namespace
     {
         ~OutputRedirectionGuard() { Dia::Python::RestoreOutput(); }
     };
+
+    std::atomic<int> gExecuteCount{0};
+    std::atomic<int> gLastExitCode{0};
+
+    // Console semantics: a bare expression echoes its repr (like a REPL), anything else runs as statements.
+    // The user's code travels hex-encoded so no quoting or escaping can break the wrapper.
+    std::string WrapForConsole(const std::string& code)
+    {
+        static const char* kHex = "0123456789abcdef";
+        std::string hex;
+        hex.reserve(code.size() * 2);
+        for (unsigned char c : code)
+        {
+            hex += kHex[c >> 4];
+            hex += kHex[c & 0xF];
+        }
+        std::string wrapped =
+            "__dia_src = bytes.fromhex('" + hex + "').decode('utf-8')\n"
+            "try:\n"
+            "    __dia_code = compile(__dia_src, '<console>', 'eval')\n"
+            "except SyntaxError:\n"
+            "    __dia_code = None\n"
+            "try:\n"
+            "    if __dia_code is not None:\n"
+            "        __dia_val = eval(__dia_code, globals())\n"
+            "        if __dia_val is not None:\n"
+            "            print(repr(__dia_val))\n"
+            "    else:\n"
+            "        exec(compile(__dia_src, '<console>', 'exec'), globals())\n"
+            "finally:\n"
+            "    for __dia_n in ('__dia_src', '__dia_code', '__dia_val', '__dia_n'):\n"
+            "        globals().pop(__dia_n, None)\n";
+        return wrapped;
+    }
 
     Json::Value HandleExecute(const Json::Value& params)
     {
@@ -41,7 +77,9 @@ namespace
         );
         OutputRedirectionGuard guard;
 
-        Dia::Python::ExecuteString(code.c_str());
+        const int exitCode = Dia::Python::ExecuteString(WrapForConsole(code).c_str());
+        gLastExitCode = exitCode;
+        ++gExecuteCount;
 
         Json::Value result;
         result["stdout"] = capturedStdout;
@@ -134,6 +172,24 @@ void DiaPythonConsolePlugin::OnPluginLoad()
             runFileAction.dispatchThread = Dia::Editor::DispatchThread::kMainThread;
             runFileAction.handler        = HandleRunFile;
             api->RegisterAction(runFileAction);
+
+            Dia::Editor::EditorActionDescriptor getStateAction;
+            getStateAction.name           = Dia::Core::StringCRC("python_console.get_state");
+            getStateAction.meta.description    = "Returns { loaded, python_initialized, execute_count, last_exit_code } for the Python console. Read-only; used by the editor smoke journey.";
+            getStateAction.meta.category       = "python_console";
+            getStateAction.meta.owner          = "DiaPythonConsolePlugin";
+            getStateAction.meta.effect         = Dia::API::CommandEffect::kObserve;
+            getStateAction.dispatchThread = Dia::Editor::DispatchThread::kCallerThread;
+            getStateAction.handler        = [](const Json::Value& /*params*/) -> Json::Value
+            {
+                Json::Value result;
+                result["loaded"] = true;
+                result["python_initialized"] = Dia::Python::IsInitialized();
+                result["execute_count"] = gExecuteCount.load();
+                result["last_exit_code"] = gLastExitCode.load();
+                return result;
+            };
+            api->RegisterAction(getStateAction);
 
             DIA_LOG_INFO("Editor", "DiaPythonConsolePlugin: Dual-registered execute/run_file actions in EditorActionRegistry");
         }

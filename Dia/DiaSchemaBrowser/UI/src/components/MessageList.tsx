@@ -13,13 +13,16 @@ export const MessageList: FC<MessageListProps> = ({ messages, selected, onSelect
             <span className="pll">Message Types</span>
             <span className="cnt">{messages.length}</span>
         </div>
-        <div className="msg-list">
-            {messages.map((m) => {
+        <div className="msg-list" data-testid="sb-msg-list">
+            {messages.map((m, index) => {
                 const hasDupe = m.dupes.length > 0;
                 const isSel = selected === m.id;
                 return (
                     <div
                         key={m.id}
+                        data-testid={`sb-msg-${index}`}
+                        data-message-id={m.id}
+                        aria-selected={isSel}
                         className={`mrow ${hasDupe ? 'has-dupe' : ''} ${isSel ? 'sel' : ''}`.replace(/\s+/g, ' ').trim()}
                         onClick={() => onSelect(m.id)}
                     >

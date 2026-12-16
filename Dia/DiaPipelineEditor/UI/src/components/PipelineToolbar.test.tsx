@@ -224,3 +224,16 @@ describe('PipelineToolbar', () => {
         expect(screen.queryByText('↻ Resume')).not.toBeInTheDocument();
     });
 });
+
+// data-testid contract for the F7 smoke journey: pl-config, pl-force (aria-checked mirrors the box), pl-build.
+describe('PipelineToolbar test-id contract', () => {
+    it('exposes config, force and build, and force toggles aria-checked on click', () => {
+        render(<PipelineToolbar {...defaultProps()} />);
+        expect(screen.getByTestId('pl-config')).toBeInTheDocument();
+        expect(screen.getByTestId('pl-build')).toBeInTheDocument();
+        const force = screen.getByTestId('pl-force');
+        expect(force).toHaveAttribute('aria-checked', 'false');
+        fireEvent.click(force);
+        expect(force).toHaveAttribute('aria-checked', 'true');
+    });
+});

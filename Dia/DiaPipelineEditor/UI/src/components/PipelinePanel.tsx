@@ -107,9 +107,9 @@ export const PipelinePanel: FC<PipelinePanelProps> = ({ state, dispatch }) => {
     }, []);
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
+        <div data-testid="pl-root" style={{ display: 'flex', flexDirection: 'column', height: '100%', position: 'relative' }}>
             {!state.isProjectLoaded && (
-                <div style={{
+                <div data-testid="pl-no-project" style={{
                     position: 'absolute',
                     top: 0,
                     left: 0,

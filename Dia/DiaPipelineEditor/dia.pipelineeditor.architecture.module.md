@@ -29,3 +29,7 @@ dependencies:
     - dia.observation
   forbidden: []
 ---
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by the editor journey `scenarios/cluicheeditor/pipeline/test_toggle_force.py`: `pl-root`, `pl-no-project`, `pl-config`, `pl-force` (`aria-checked`), `pl-build`. Native state: `pipeline.get_state` returns `{loaded, project_loaded, build_running}`. Vitest in `UI/src/components/PipelineToolbar.test.tsx` and `PipelinePanel.test.tsx` enforces the ids render.

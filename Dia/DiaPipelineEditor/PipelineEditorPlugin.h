@@ -34,6 +34,7 @@ namespace Dia
 
 			void PushEventsToUI();
 			void RegisterCommands();
+			void RegisterGetStateAction();
 			void PollLaunchProcess();
 			void DrainLaunchPipe();
 			void CleanupLaunchProcess();

@@ -115,3 +115,14 @@ describe('PipelinePanel', () => {
         expect(screen.getByText('1.5s')).toBeInTheDocument();
     });
 });
+
+// data-testid contract for the F7 smoke journey: pl-root always; pl-no-project only while no project is loaded.
+describe('PipelinePanel test-id contract', () => {
+    it('exposes pl-root and shows pl-no-project only without a project', () => {
+        const { rerender } = render(<PipelinePanel state={{ ...initialPipelineState, isProjectLoaded: false }} dispatch={vi.fn()} />);
+        expect(screen.getByTestId('pl-root')).toBeInTheDocument();
+        expect(screen.getByTestId('pl-no-project')).toBeInTheDocument();
+        rerender(<PipelinePanel state={{ ...initialPipelineState, isProjectLoaded: true }} dispatch={vi.fn()} />);
+        expect(screen.queryByTestId('pl-no-project')).not.toBeInTheDocument();
+    });
+});

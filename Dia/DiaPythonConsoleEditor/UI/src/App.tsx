@@ -99,10 +99,11 @@ export const App = () => {
     }, []);
 
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: theme.bg, color: theme.text, fontFamily: "'Consolas', 'Courier New', monospace", fontSize: 12 }}>
+        <div data-testid="pc-root" style={{ height: '100%', display: 'flex', flexDirection: 'column', background: theme.bg, color: theme.text, fontFamily: "'Consolas', 'Courier New', monospace", fontSize: 12 }}>
             {/* Toolbar */}
             <div style={{ display: 'flex', gap: 6, padding: '4px 8px', borderBottom: `1px solid ${theme.border}`, flexShrink: 0, background: theme.bgPanel }}>
                 <button
+                    data-testid="pc-run-file"
                     onClick={handleRunFile}
                     disabled={busy}
                     style={{ padding: '2px 10px', background: theme.accent, color: '#fff', border: 'none', borderRadius: 3, cursor: busy ? 'not-allowed' : 'pointer', fontSize: 12 }}
@@ -110,6 +111,7 @@ export const App = () => {
                     Run File
                 </button>
                 <button
+                    data-testid="pc-clear"
                     onClick={handleClear}
                     style={{ padding: '2px 10px', background: theme.bgInput, color: theme.text, border: `1px solid ${theme.border}`, borderRadius: 3, cursor: 'pointer', fontSize: 12 }}
                 >
@@ -119,9 +121,9 @@ export const App = () => {
             </div>
 
             {/* Output area */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <div data-testid="pc-output" style={{ flex: 1, overflowY: 'auto', padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 1 }}>
                 {output.map((line, i) => (
-                    <div key={i} style={{ color: kindColor[line.kind], whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                    <div key={i} data-testid={`pc-line-${line.kind}`} style={{ color: kindColor[line.kind], whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
                         {line.text}
                     </div>
                 ))}
@@ -132,6 +134,7 @@ export const App = () => {
             <div style={{ display: 'flex', borderTop: `1px solid ${theme.border}`, flexShrink: 0, background: theme.bgPanel }}>
                 <span style={{ color: theme.textMuted, padding: '6px 8px', alignSelf: 'center', flexShrink: 0 }}>{'>>>'}</span>
                 <input
+                    data-testid="pc-input"
                     type="text"
                     value={input}
                     onChange={e => setInput(e.target.value)}
@@ -151,6 +154,7 @@ export const App = () => {
                     autoFocus
                 />
                 <button
+                    data-testid="pc-run"
                     onClick={handleExecute}
                     disabled={busy || !input.trim()}
                     style={{ padding: '0 12px', background: theme.accent, color: '#fff', border: 'none', cursor: busy ? 'not-allowed' : 'pointer', flexShrink: 0, fontSize: 12 }}

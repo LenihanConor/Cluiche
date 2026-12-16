@@ -37,23 +37,11 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaPipelineEditor",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "DiaPythonConsole",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaScalarFieldInspector",
       "reason": "pre-existing"
     },
     {
       "plugin": "DiaSceneEditor",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "DiaSchemaBrowser",
       "reason": "pre-existing"
     },
     {

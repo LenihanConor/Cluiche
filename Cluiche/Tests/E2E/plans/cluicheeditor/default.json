@@ -14,6 +14,9 @@
         "scenarios/cluicheeditor/topiccoverage/test_topic_coverage_arena.py",
         "scenarios/cluicheeditor/hello/test_load_hello.py",
         "scenarios/cluicheeditor/home/test_reload_home.py",
-        "scenarios/cluicheeditor/outputconsole/test_filter_log.py"
+        "scenarios/cluicheeditor/outputconsole/test_filter_log.py",
+        "scenarios/cluicheeditor/schemabrowser/test_select_message.py",
+        "scenarios/cluicheeditor/pythonconsole/test_run_expression.py",
+        "scenarios/cluicheeditor/pipeline/test_toggle_force.py"
     ]
 }
