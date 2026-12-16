@@ -15,6 +15,7 @@
 #include <DiaCore/Json/external/json/json.h>
 #include <DiaDebugServer/DebugServer.h>
 
+#include <Modules/EconomyInspectorModule.h>
 #include <Modules/InspectorSources/EconomySchemaSource.h>
 #include <Modules/InspectorSources/EconomyInstancesSource.h>
 #include <Modules/InspectorSources/EconomyModifiersSource.h>
@@ -1149,3 +1150,51 @@ TEST(EconomyInspector_Events, FrameCounterIncrementsOnTick)
     EXPECT_GE(src.lastPayload["events"][0]["frame"].asUInt(), 2u);
     src.Deactivate();
 }
+
+// ===========================================================================
+// EconomyInspectorModule: publishes through an explicit sink (no DebugServer)
+// ===========================================================================
+
+namespace
+{
+    struct EconRecorded { StringCRC topic; Dia::DebugServer::PublishMode mode; };
+
+    class EconFakeSink : public Dia::DebugServer::IInspectorPublishSink
+    {
+    public:
+        void Publish(StringCRC topic, const Json::Value&, Dia::DebugServer::PublishMode mode) override { published.push_back({ topic, mode }); }
+        unsigned int GetSubscriberCount(StringCRC) const override { return kUnknownSubscribers; }
+        std::vector<EconRecorded> published;
+    };
+
+    const EconRecorded* FindTopic(const EconFakeSink& s, const char* topic)
+    {
+        for (const auto& r : s.published)
+            if (r.topic == StringCRC(topic)) return &r;
+        return nullptr;
+    }
+}
+
+// AC1
+TEST(EconomyInspector_Module, BindPublishesFourTopicsThroughTheSink)
+{
+    using Dia::DebugServer::PublishMode;
+    EconomySchema schema = MakeSimpleSchema("gold");
+    EconomySystem sys;
+    Cluiche::AppFlow::EconomyInspectorModule mod(StringCRC("EconInspectorTest"));
+    EconFakeSink sink;
+    mod.ActivateSources(sink);
+    mod.Bind(sys, schema);
+    mod.TickSources(0.016f);
+
+    const EconRecorded* schemaT = FindTopic(sink, "economy.schema");
+    const EconRecorded* instT   = FindTopic(sink, "economy.instances");
+    const EconRecorded* modT    = FindTopic(sink, "economy.modifiers");
+    ASSERT_NE(schemaT, nullptr);
+    ASSERT_NE(instT, nullptr);
+    ASSERT_NE(modT, nullptr);
+    EXPECT_EQ(schemaT->mode, PublishMode::kLatest);
+    EXPECT_EQ(instT->mode,   PublishMode::kLatest);
+    EXPECT_EQ(modT->mode,    PublishMode::kLatest);
+}
+
