@@ -478,13 +478,12 @@ TEST(HydrologyModule, TheCoupledResultLandsWithoutAnAloneJobAndHydrologyIsHealth
     CoupledRig c;
     c.StartBoth();
     c.AnnounceHydrology(5);
-    c.WStage().OnWorldComplete(5);   // Weather's job runs inline: it asks Hydrology's host for a ticket
+    c.WStage().OnWorldComplete(5);   // with a host attached Weather's launch waits for its next Update
+    EXPECT_TRUE(c.WStage().HasDeferredLaunch());
+    EXPECT_EQ(CoW::Weather::CoupledDecision::kPending, c.WStage().CoupledSpinUpDecision(5));
+    c.WStage().Update();   // the job runs inline: it asks Hydrology's host for a ticket, and its result is accepted in this poll
     EXPECT_EQ(CoW::Weather::CoupledDecision::kTaken, c.WStage().CoupledSpinUpDecision(5));
     c.HStage().Update();   // Taken: never launches alone
-    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
-    EXPECT_TRUE(c.HStage().HasDeferredLaunch());
-    c.WStage().Update();   // Weather accepts its result: CompleteSpinUp hands Hydrology the coupled sim
-    c.HStage().Update();
     ASSERT_TRUE(c.WStage().IsReadyForRevision(5));
     EXPECT_TRUE(c.Hydro().IsReady(5));
     EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
@@ -500,6 +499,7 @@ TEST(HydrologyModule, ANullDecisionFromWeatherLaunchesHydrologyAloneOnce)
     c.StartBoth();
     c.AnnounceHydrology(5);
     c.WStage().OnWorldComplete(5);
+    c.WStage().Update();
     ASSERT_EQ(CoW::Weather::CoupledDecision::kNull, c.WStage().CoupledSpinUpDecision(5));
     c.HStage().Update();
     c.HStage().Update();
@@ -512,7 +512,10 @@ TEST(HydrologyModule, ACancelledDecisionFromWeatherLaunchesHydrologyAlone)
     CoupledRig c;
     c.StartBoth();
     c.AnnounceHydrology(5);
+    c.WStage().SetLaunchMode(CoW::Weather::WeatherStage::LaunchMode::kManual);   // the result stays in the slot until Update
     c.WStage().OnWorldComplete(5);
+    c.WStage().Update();   // the deferred launch queues its job
+    ASSERT_TRUE(c.WStage().RunNextJob());
     ASSERT_EQ(CoW::Weather::CoupledDecision::kTaken, c.WStage().CoupledSpinUpDecision(5));
     c.WStage().OnWorldFailed();   // the result in the slot is dropped: the ticket is destroyed
     ASSERT_EQ(CoW::Weather::CoupledDecision::kCancelled, c.WStage().CoupledSpinUpDecision(5));

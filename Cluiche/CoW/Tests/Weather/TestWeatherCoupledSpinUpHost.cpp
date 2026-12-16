@@ -18,6 +18,7 @@
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <DraoiHexWorldWeather/WeatherRunner.h>
 #include <World/Weather/HydrologySpinUpHost.h>
+#include <World/Weather/WeatherCause.h>
 #include <World/Weather/WeatherStage.h>
 
 #include "WeatherTestWorld.h"
@@ -42,6 +43,7 @@ class FakeWorldSource : public IWeatherWorldSource
 public:
     bool GetWorld(CoW::WorldStep::WorldView& view, WeatherTerrain& terrain) override
     {
+        if (!hasWorld) { return false; }
         WT::HexTerrainOptions o;
         o.waterColumns = waterColumns;
         o.latitudeRamp = true;
@@ -52,6 +54,7 @@ public:
         return true;
     }
     uint32_t width = 8, height = 6, waterColumns = 2;
+    bool hasWorld = true;
 };
 
 struct FakeHold : public CoW::WorldStep::IGenerationHold
@@ -220,6 +223,7 @@ TEST_F(WeatherCoupledSpinUpHost, BeginOnceStepPerWeekAndCompleteAtTheAcceptingPo
     };
 
     stage.OnWorldComplete(7);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     ASSERT_EQ(1u, host.begins.size());
     EXPECT_EQ(7u, host.begins[0].revision);
@@ -257,6 +261,7 @@ TEST_F(WeatherCoupledSpinUpHost, NullTicketMeansNoFurtherCallsAndTheSameResult)
 {
     host.returnNull = true;
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     stage.Update();
     EXPECT_EQ(1u, host.begins.size());
@@ -280,6 +285,7 @@ TEST_F(WeatherCoupledSpinUpHost, SupersededMidSpinUpDestroysItsTicketOnceAndNewe
         }
     });
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     ASSERT_EQ(1u, host.begins.size());
     EXPECT_EQ(1u, host.Steps());                  // week 0 was stepped, then the job noticed
@@ -287,6 +293,7 @@ TEST_F(WeatherCoupledSpinUpHost, SupersededMidSpinUpDestroysItsTicketOnceAndNewe
     EXPECT_EQ(host.begins[0].ticket, host.destroys[0]);
     EXPECT_EQ(0u, host.Completes());
 
+    stage.Update();                               // revision 2's launch was deferred by its announce inside the job
     ASSERT_TRUE(stage.RunNextJob());
     stage.Update();
     ASSERT_EQ(2u, host.begins.size());
@@ -300,10 +307,12 @@ TEST_F(WeatherCoupledSpinUpHost, SupersededMidSpinUpDestroysItsTicketOnceAndNewe
 TEST_F(WeatherCoupledSpinUpHost, FinishedResultMadeStaleBeforeThePollIsDestroyedNotCompleted)
 {
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());   // revision 1 finished, its result untaken
     ASSERT_EQ(1u, host.begins.size());
     EXPECT_EQ(0u, host.Destroys());
     stage.OnWorldComplete(2);          // announces a newer world: the old result is stale
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_EQ(1u, host.Destroys());
     EXPECT_EQ(host.begins[0].ticket, host.destroys[0]);
     ASSERT_TRUE(stage.RunNextJob());
@@ -325,6 +334,7 @@ TEST_F(WeatherCoupledSpinUpHost, CancelMidRunDestroysOnceAndNeverCompletes)
         }
     });
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     stage.Update();
     ASSERT_EQ(1u, host.begins.size());
@@ -339,6 +349,7 @@ TEST_F(WeatherCoupledSpinUpHost, StepReturningFalseAbandonsTheCouplingButWeather
 {
     host.stepFalseAt = 2;
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     EXPECT_EQ(3u, host.Steps());       // weeks 0, 1, 2; the third returned false, no further calls
     EXPECT_EQ(1u, host.Destroys());
@@ -356,6 +367,7 @@ TEST_F(WeatherCoupledSpinUpHost, AFailedSpinUpBeforeAnyWeekNeverBeginsTheHost)
 {
     source.waterColumns = 0;   // the runner refuses the terrain before its first progress call
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     stage.Update();
     EXPECT_FALSE(stage.IsReady());
@@ -370,6 +382,7 @@ TEST_F(WeatherCoupledSpinUpHost, ZeroSpinUpWeeksBeginsWithoutAnyStepAndCompletes
 {
     stage.SetSpinupWeeks(0);
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     EXPECT_EQ(1u, host.begins.size());
     EXPECT_EQ(0u, host.Steps());
@@ -385,6 +398,7 @@ TEST_F(WeatherCoupledSpinUpHost, DecisionGoesPendingThenTakenOrNullOrCancelled)
 {
     EXPECT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(1));   // unknown revision
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     EXPECT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(1));   // announced, job not run
     ASSERT_TRUE(stage.RunNextJob());
     EXPECT_EQ(CoupledDecision::kTaken, stage.CoupledSpinUpDecision(1));
@@ -393,12 +407,14 @@ TEST_F(WeatherCoupledSpinUpHost, DecisionGoesPendingThenTakenOrNullOrCancelled)
 
     host.returnNull = true;
     stage.OnWorldComplete(2);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(2));
 
     host.returnNull = false;
     host.stepFalseAt = 0;
     stage.OnWorldComplete(3);
+    stage.Update();   // with a host the launch waits for the next poll
     ASSERT_TRUE(stage.RunNextJob());
     EXPECT_EQ(CoupledDecision::kCancelled, stage.CoupledSpinUpDecision(3));
 }
@@ -407,6 +423,7 @@ TEST_F(WeatherCoupledSpinUpHost, NoHostAttachedDecisionIsNullAndNothingIsCalled)
 {
     stage.SetHydrologySpinUpHost(nullptr);
     stage.OnWorldComplete(1);
+    stage.Update();   // with a host the launch waits for the next poll
     EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
     ASSERT_TRUE(stage.RunNextJob());
     stage.Update();
@@ -420,9 +437,9 @@ TEST_F(WeatherCoupledSpinUpHost, SynchronousModeCompletesAtTheFirstPoll)
 {
     stage.SetLaunchMode(WeatherStage::LaunchMode::kSynchronous);
     stage.OnWorldComplete(4);
+    EXPECT_EQ(0u, host.Steps());       // the launch waits for the next poll
+    stage.Update();                    // runs the job inline, then accepts its result in the same poll
     EXPECT_EQ(6u, host.Steps());
-    EXPECT_EQ(0u, host.Completes());
-    stage.Update();
     ASSERT_EQ(1u, host.Completes());
     EXPECT_EQ(4u, host.completes[0].second);
 }
@@ -445,4 +462,97 @@ TEST_F(WeatherCoupledSpinUpHost, CappedLauncherSpinUpStepsOnTheCappedExecutorAnd
     ExpectResultEqualsReference(6);
     stage.Stop();
     js.Shutdown();
+}
+
+// ---- coupled spin-up row 6: the launch waits for the next Update when a host is attached ------------------------------------
+
+// Announce order is fixed here, not by a wait: Weather's job must not run until every subscriber of the announce (Hydrology)
+// has published its input, so the launch is deferred to the next SimPU poll.
+TEST_F(WeatherCoupledSpinUpHost, WithAHostTheLaunchWaitsForTheNextUpdate)
+{
+    stage.OnWorldComplete(1);
+    EXPECT_TRUE(stage.HasDeferredLaunch());
+    EXPECT_EQ(0u, stage.QueuedJobCount());
+    EXPECT_EQ(0u, host.begins.size());
+    EXPECT_EQ(CoupledDecision::kPending, stage.CoupledSpinUpDecision(1));
+    stage.Update();
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(1u, stage.QueuedJobCount());
+    ASSERT_TRUE(stage.RunNextJob());
+    ASSERT_EQ(1u, host.begins.size());
+    EXPECT_EQ(1u, host.begins[0].revision);
+    stage.Update();
+    EXPECT_TRUE(stage.IsReadyForRevision(1));
+    EXPECT_EQ(1u, host.Completes());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, WithNoHostTheJobLaunchesAtTheAnnounceAsBefore)
+{
+    stage.SetHydrologySpinUpHost(nullptr);
+    stage.OnWorldComplete(1);
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(1u, stage.QueuedJobCount());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, ASupersededDeferredLaunchNeverRuns)
+{
+    stage.OnWorldComplete(1);
+    stage.OnWorldComplete(2);   // supersedes before any Update
+    stage.Update();
+    EXPECT_EQ(1u, stage.QueuedJobCount());
+    ASSERT_TRUE(stage.RunNextJob());
+    ASSERT_EQ(1u, host.begins.size());
+    EXPECT_EQ(2u, host.begins[0].revision);
+    EXPECT_FALSE(stage.RunNextJob());
+    stage.Update();
+    EXPECT_TRUE(stage.IsReadyForRevision(2));
+    EXPECT_EQ(1u, host.Completes());
+    EXPECT_EQ(0u, host.Destroys());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, AFailedWorldClearsTheDeferredLaunchAndAnswersNull)
+{
+    stage.OnWorldComplete(1);
+    ASSERT_TRUE(stage.HasDeferredLaunch());
+    stage.OnWorldFailed();
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));   // a waiting Hydrology launches alone
+    stage.Update();
+    EXPECT_EQ(0u, stage.QueuedJobCount());
+    EXPECT_EQ(0u, host.begins.size());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, StopClearsTheDeferredLaunch)
+{
+    stage.OnWorldComplete(1);
+    ASSERT_TRUE(stage.HasDeferredLaunch());
+    stage.Stop();
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(0u, host.begins.size());
+}
+
+// ---- a healthy Weather whose world is rejected or ignored answers Null (Hydrology must not wait forever) --------------------
+
+TEST_F(WeatherCoupledSpinUpHost, AParameterFaultAnswersNullInsteadOfStayingPending)
+{
+    stage.FailStage("test_fault", static_cast<uint32_t>(CoW::Weather::CauseCode::kParameterFault));
+    stage.OnWorldComplete(1);
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+    EXPECT_EQ(0u, stage.QueuedJobCount());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, ANoWorldFromTheSourceAnswersNull)
+{
+    source.hasWorld = false;
+    stage.OnWorldComplete(1);
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
+    EXPECT_FALSE(stage.HasDeferredLaunch());
+}
+
+TEST_F(WeatherCoupledSpinUpHost, NoWorldSourceAnswersNull)
+{
+    stage.SetWorldSource(nullptr);
+    stage.OnWorldComplete(1);
+    EXPECT_EQ(CoupledDecision::kNull, stage.CoupledSpinUpDecision(1));
 }

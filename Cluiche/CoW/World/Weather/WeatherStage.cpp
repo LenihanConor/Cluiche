@@ -99,6 +99,26 @@ void WeatherHooks::RegisterCoupling(uint32_t revision, IHydrologySpinUpHost* hos
     if (oldTicket != nullptr && oldHost != nullptr) { oldHost->Destroy(oldTicket); }   // the same revision announced again
 }
 
+void WeatherHooks::NoteUncoupled(uint32_t revision)
+{
+    std::lock_guard<std::mutex> guard(mLock);
+    Coupling* c = FindCoupling(revision);
+    if (c != nullptr)
+    {
+        if (c->ticket == nullptr && c->decision == CoupledDecision::kPending) { c->decision = CoupledDecision::kNull; }
+        return;
+    }
+    Coupling record;
+    record.revision = revision;
+    record.decision = CoupledDecision::kNull;
+    mCouplings.push_back(record);
+    for (size_t i = 0; i < mCouplings.size() && mCouplings.size() > kCouplingHistory;)
+    {
+        if (mCouplings[i].ticket == nullptr) { mCouplings.erase(mCouplings.begin() + i); }
+        else { ++i; }
+    }
+}
+
 void* WeatherHooks::BeginCoupling(uint32_t revision, IHydrologySpinUpHost& host, const HydrologySpinUpStart& start)
 {
     void* ticket = host.BeginSpinUp(revision, start);
@@ -1661,11 +1681,13 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: world %u announced but the stage has a parameter fault, not spinning up",
                       static_cast<unsigned>(revision));
+        NoteNotCoupled(revision);
         return;
     }
     if (mSource == nullptr)
     {
         DIA_LOG_ERROR(kLogChannel, "WTH: world %u announced but no world source is set", static_cast<unsigned>(revision));
+        NoteNotCoupled(revision);
         return;
     }
     WorldStep::WorldView view;
@@ -1675,6 +1697,7 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     {
         DIA_LOG_WARNING(kLogChannel, "WTH: world %u announced but the world source has no world for it, ignored",
                         static_cast<unsigned>(revision));
+        NoteNotCoupled(revision);
         return;
     }
     view.revision = revision;
@@ -1711,8 +1734,15 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     OnWorldGenerationComplete(view);
 }
 
+// A world this stage will not spin up while a host is attached: a waiting Hydrology must launch alone, not wait forever.
+void WeatherStage::NoteNotCoupled(uint32_t revision)
+{
+    if (hooks.hydrologySpinUpHost != nullptr) { hooks.NoteUncoupled(revision); }
+}
+
 void WeatherStage::OnWorldFailed()
 {
+    ClearDeferredLaunch();
     ++hooks.climateEpoch;   // the sims are about to be dropped; a later sim at a reused address must re-bind
     hooks.Invalidate();
     OnWorldGenerationFailed();
@@ -1899,11 +1929,51 @@ void WeatherStage::DrainLauncherTokens()
 
 void WeatherStage::Update()
 {
+    PollDeferredLaunch();   // before the base poll, so a synchronous job's result is taken in this same Update
     WeatherStageBase::Update();
     ReapLauncherTokens();
 }
 
+// With a coupled spin-up host attached the job waits for the next Update (SimPU): by then every subscriber of the announce
+// (Hydrology) has handled it and published its input, whatever the bus order. No timer, no wait; without a host the job
+// launches at the announce exactly as before.
 void WeatherStage::LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
+{
+    if (mDeferred.active && mDeferred.revision != revision) { ClearDeferredLaunch(); }
+    mDeferred = DeferredLaunch();
+    if (hooks.hydrologySpinUpHost != nullptr)
+    {
+        mDeferred.active = true;
+        mDeferred.revision = revision;
+        mDeferred.generation = generation;
+        mDeferred.world = world;
+        return;
+    }
+    LaunchNow(revision, generation, world);
+}
+
+void WeatherStage::PollDeferredLaunch()
+{
+    if (!mDeferred.active) { return; }
+    if (mDeferred.revision != TargetRevision() || !SpinUpRunning())
+    {
+        ClearDeferredLaunch();   // superseded, cancelled or failed since the announce: its job never runs
+        return;
+    }
+    const DeferredLaunch launch = mDeferred;
+    mDeferred = DeferredLaunch();
+    LaunchNow(launch.revision, launch.generation, launch.world);
+}
+
+void WeatherStage::ClearDeferredLaunch()
+{
+    if (!mDeferred.active) { return; }
+    const uint32_t revision = mDeferred.revision;
+    mDeferred = DeferredLaunch();
+    hooks.NoteUncoupled(revision);   // a Hydrology waiting on this revision launches alone
+}
+
+void WeatherStage::LaunchNow(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
 {
     switch (mMode)
     {

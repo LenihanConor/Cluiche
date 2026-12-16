@@ -151,6 +151,9 @@ public:
     IHydrologySpinUpHost* hydrologySpinUpHost = nullptr;
     // SimPU, at announce: the revision's decision is Pending with a host, Null without one.
     void RegisterCoupling(uint32_t revision, IHydrologySpinUpHost* host);
+    // SimPU: this revision will not spin up (rejected, ignored, dropped before it ran). Records Null for a waiting Hydrology,
+    // unless a ticket is already held (a job of that revision is running; it keeps its coupling).
+    void NoteUncoupled(uint32_t revision);
     // Job thread: asks the host for a ticket and records the answer. Returns the ticket (null = Weather alone).
     void* BeginCoupling(uint32_t revision, IHydrologySpinUpHost& host, const HydrologySpinUpStart& start);
     // Completes (accepted) or destroys (not accepted) the revision's ticket if it still holds one. Any thread.
@@ -388,6 +391,9 @@ public:
     void SetJobSubmitter(JobSubmitter submitter) { mSubmitter = std::move(submitter); }
     size_t QueuedJobCount() const { return mQueued.size(); }
     bool RunNextJob();   // kManual: runs the oldest queued job; false if none
+    // Test seam: with a spin-up host attached the launch waits for the next Update (so every subscriber of the announce,
+    // Hydrology included, has published its input first); true while one is waiting.
+    bool HasDeferredLaunch() const { return mDeferred.active; }
 
     // Spin-up settings (Task 4 loads the parameters from the sidecar; until then the module leaves the defaults).
     void SetWorldSource(IWeatherWorldSource* source) { mSource = source; }
@@ -564,6 +570,7 @@ protected:
     // First step of Stop: cancels a running spin-up job (it checks between weeks) before the base joins it.
     void UnregisterStage() override
     {
+        ClearDeferredLaunch();
         hooks.Invalidate();
         WaitForPoolJobs();   // pool jobs are not the base's mJob: Stop must not return while one still touches the stage
         DrainLauncherTokens();   // same for capped-launcher jobs: cancelled between weeks, then waited and released
@@ -618,6 +625,21 @@ private:
     uint32_t mPoolActive = 0;   // pool jobs submitted and not yet finished (guarded by mPoolLock)
     LaunchMode mMode = LaunchMode::kThread;
     std::vector<std::function<void()>> mQueued;
+
+    // The coupled launch waiting for the next Update (SimPU only). Cleared by supersede, cancel, failure and Stop.
+    struct DeferredLaunch
+    {
+        bool active = false;
+        uint32_t revision = 0;
+        uint32_t generation = 0;
+        WorldStep::WorldView world;
+    };
+    DeferredLaunch mDeferred;
+    void PollDeferredLaunch();
+    void NoteNotCoupled(uint32_t revision);
+    void LaunchNow(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world);
+    // Drops a waiting launch; its revision's coupling decision becomes Null so a waiting Hydrology launches alone.
+    void ClearDeferredLaunch();
 };
 
 } // namespace Weather
