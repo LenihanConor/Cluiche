@@ -16,10 +16,19 @@
                     "instance_id": "AIDecisionTestStageModule",
                     "type_id": "AIDecisionTestStageModule",
                     "stages": ["AIDecisionTestStage"],
-                    "dependencies": [],
+                    "dependencies": ["AIInspectorModule"],
                     "channels": [
                         { "id": "AutomationService", "role": "consumes" },
                         { "id": "RenderToSim", "role": "reads" }
+                    ]
+                },
+                {
+                    "instance_id": "AIInspectorModule",
+                    "type_id": "AIInspectorModule",
+                    "stages": ["AIDecisionTestStage"],
+                    "dependencies": [],
+                    "channels": [
+                        { "id": "InspectorPublish", "role": "writes" }
                     ]
                 }
             ]

@@ -16,10 +16,19 @@
                     "instance_id": "EconomyTestStageModule",
                     "type_id": "EconomyTestStageModule",
                     "stages": ["EconomyTestStage"],
-                    "dependencies": [],
+                    "dependencies": ["EconomyInspectorModule"],
                     "channels": [
                         { "id": "AutomationService", "role": "consumes" },
                         { "id": "RenderToSim", "role": "reads" }
+                    ]
+                },
+                {
+                    "instance_id": "EconomyInspectorModule",
+                    "type_id": "EconomyInspectorModule",
+                    "stages": ["EconomyTestStage"],
+                    "dependencies": [],
+                    "channels": [
+                        { "id": "InspectorPublish", "role": "writes" }
                     ]
                 }
             ]
