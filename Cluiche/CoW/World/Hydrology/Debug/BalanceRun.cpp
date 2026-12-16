@@ -1,5 +1,6 @@
 #include <World/Hydrology/Debug/BalanceRun.h>
 
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldHydrology/WaterInput.h>
 
@@ -22,6 +23,8 @@ BalanceRunResult RunBalance(const Draoi::HexWorld::Hydrology::HydrologySimulatio
                             uint32_t weeks, const BalanceRunInput& input)
 {
     using namespace Draoi::HexWorld::Hydrology;
+    // Copies the whole simulation and steps it up to 4 weeks serially, per command.
+    DIA_PROFILE_SCOPE("RunBalance", Dia::Observation::Profile::Category::kNone);
     if (weeks < kBalanceRunMinWeeks || weeks > kBalanceRunMaxWeeks)
         return Fail("weeks", "weeks: must be 1 to 4");
     if (!sim.IsInitialised())
