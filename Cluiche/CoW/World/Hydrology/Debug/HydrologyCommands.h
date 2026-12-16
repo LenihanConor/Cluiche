@@ -92,7 +92,6 @@ private:
     };
 
     void EnsureParams();   // (re)builds the ParamCommandHelper over the stage's current ParameterFile
-    static Json::Value NotImplemented(const char* verb);
     static Json::Value Reject(const char* verb, const char* field, const char* message);
     // Parses `args` against the committed sim; on failure `reply` is the error reply. `sim` is non-null on success.
     bool ParseQuery(HydrologyVerb verb, const char* verbName, const Json::Value& args,

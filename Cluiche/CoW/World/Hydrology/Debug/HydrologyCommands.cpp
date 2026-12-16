@@ -94,14 +94,6 @@ void HydrologyCommands::EnsureParams()
     if (mSidecarRead && mSidecarWrite) { mParams->SetSidecarIO(mSidecarRead, mSidecarWrite); }
 }
 
-Json::Value HydrologyCommands::NotImplemented(const char* verb)
-{
-    Json::Value r(Json::objectValue);
-    r["success"] = false;
-    r["error"] = std::string("cow.hydro.") + verb + " is not implemented yet";
-    return r;
-}
-
 // A parse or readiness failure: Warning naming the verb and field, nothing queued, a HydroQueryError-shaped reply.
 Json::Value HydrologyCommands::Reject(const char* verb, const char* field, const char* message)
 {

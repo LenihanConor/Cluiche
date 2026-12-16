@@ -114,3 +114,10 @@ Paths: K = `Cluiche/CoW`, Hydrology = `K/World/Hydrology`, Weather debug = `K/Wo
 - Hotkeys taken: Weather `m t p r c k`; camera `w a s d q e + - home up down left right` (`HexWorldViewConfig::DefaultReservedKeys()`). Hydrology: river_flow `f`, surface_water `u`, soil_moisture `o`, ground_water `g`, ice `i`, flooded `n`; glacier and passability none; overlays `b` basin fullness, `v` flow arrows. Free: `h j l x y z`.
 - World Generation `regions` layer has no `history.group:true`; record only, flag to WeatherTestbed F5.
 - Layer contribution (`HydrologyFieldContribution.h`) already registers `hydro.<field>` in `WorldCellFields` (nine fields incl. `open_water`, `basin_kind`).
+
+## Gap dispositions (2026-12-15, task 0-34 close-out)
+
+- **Fixed now:** `RGBA::operator==` ORed its channels (Dia, one line, with 3 regression tests; Dia, Draoi and CoW consumers rechecked green); unused `HydrologyCommands::NotImplemented` deleted; AC 9 no-scalar-series assertion added (nearest honest form, the recorder cannot enumerate scalar series); `DIA_PROFILE_SCOPE` on `HydrologyLayerSource::Copy`.
+- **Promoted:** feeding the offer, overlays, detail provider, event sink, region ids and stats sink moves to HydrologyTestbed stage-and-world plan row 16 (note added); preset stage queue entry, `mode=coupled` and real preset names move to hydrology-presets-and-regression plan row 11 (note added).
+- **Dropped:** detectors asserting on a 0x0 grid (production skips 0x0 views); `RestoreCommitted` not clamping basin `iceFraction` above 1 (only the save decoder can reach it); duplicated `SimQueryModuleAdapter` (cosmetic); Succession counters row (no Succession module or plan exists; the card shows "not available"); provisional thresholds and display ranges (spec open question, tuned in HydrologyTestbed).
+- **Still open, user gate:** tasks 5, 29, 30; task 31 is owned by the World Step weather-stack close-out; task 35 follows.

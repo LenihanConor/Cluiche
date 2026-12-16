@@ -252,6 +252,75 @@ TEST(HydrologyHistoryEventsLayers, TrackedLayersHaveWorldAggregatesAndTheEventsN
     EXPECT_EQ(1u, recorder.Events(0, after).Count());
 }
 
+// AC 9, scalar half. The recorder API has no way to enumerate scalar series (only per-layer world aggregates, cell windows and
+// events), so the honest check is: the recorder holds exactly the eight layers, tracks exactly the four, and a multi-week run of
+// OnCommit adds no samples and no tracked or recorded entries (nothing scalar-shaped is registered through the events path).
+TEST(HydrologyHistoryEventsLayers, HistoryTracksNoScalarSeriesAndEventsAddNoSamplesOrSeries)
+{
+    Dia::CellHistory::Testing::StubGrid grid(kGW, kGH, "hex.flat.oddq");
+    HistoryRig::SchemaSet schema;
+    std::vector<std::string> entries;
+    for (uint32_t i = 0; i < kHydrologyFieldCount; ++i)
+    {
+        const std::string id = CoW::World::LayerId(CoW::World::kHydro, HydrologyFieldName(static_cast<HydrologyField>(i))).c_str();
+        grid.AddFloatLayer(id.c_str(), 1.0f, "hydro");
+        entries.push_back(HistoryRig::FloatEntry(id.c_str(), 0.0, 100.0));
+    }
+    ASSERT_TRUE(schema.Load(entries));
+    Dia::CellLayers::CellLayerRegistry registry;
+    HistoryRig::RegisterWithKeys(grid, registry);
+    Dia::CellHistory::HistoryConfig config;
+    config.mGrid.SetText("test.stubgrid");
+    config.mMaxAggregateLayers = 64;
+    config.mCellBudgetMB = 10;
+    config.mAggregateBudgetMB = 10;
+    config.mEventBudgetMB = 10;
+    Dia::CellHistory::CellHistoryRecorder recorder(registry, schema.service.get(), config, 1);
+    Dia::CellHistory::SampleInfo info;
+    info.tick = 0;
+    info.label = "week";
+    recorder.Sample(info);
+    Dia::CellHistory::CellHistoryRecorder::TrackResult tr;
+    ASSERT_TRUE(recorder.Track(TrackedHydroLayers(), kDefaultTrackedHydroLayerCount, tr)) << tr.mError;
+
+    Dia::CellHistory::CellHistoryRecorder::HistoryStatus before;
+    recorder.BuildStatus(before);
+    EXPECT_EQ(kDefaultTrackedHydroLayerCount, before.mTrackedCount);
+    EXPECT_EQ(8u, before.mRecordedLayers);
+
+    RecorderEventSink recorderSink(recorder);
+    HydrologyHistoryEvents ev;
+    ev.SetEventSink(&recorderSink);
+    HydroEventConfig cfg;
+    cfg.floodMinCells = 1;
+    ev.SetConfig(cfg);
+    std::vector<uint8_t> fl(kGN, 0);
+    std::vector<float> zero(kGN, 0.0f);
+    int token = 0;
+    for (uint32_t week = 1; week <= 12; ++week)
+    {
+        fl[3] = (week % 2 == 0) ? 1 : 0;
+        HydrologyCommitView v;
+        v.source = &token;
+        v.width = kGW;
+        v.height = kGH;
+        v.week = week;
+        v.flooded = fl.data();
+        v.riverFlow = zero.data();
+        v.meanFlow = zero.data();
+        v.ice = zero.data();
+        ev.OnCommit(v);
+    }
+
+    Dia::CellHistory::CellHistoryRecorder::HistoryStatus afterStatus;
+    recorder.BuildStatus(afterStatus);
+    EXPECT_EQ(before.mSampleCount, afterStatus.mSampleCount);
+    EXPECT_EQ(before.mTrackedCount, afterStatus.mTrackedCount);
+    EXPECT_EQ(before.mRecordedLayers, afterStatus.mRecordedLayers);
+    // Series exist only per tracked layer; a scalar-style name is neither tracked nor recorded.
+    EXPECT_FALSE(recorder.IsTracked(Dia::Core::StringCRC("hydro.total_surface_water")));
+}
+
 // ---- AC 12: floods ----
 
 TEST_F(HydrologyHistoryEventsTest, FloodStartsOnceAndEndsOnce)

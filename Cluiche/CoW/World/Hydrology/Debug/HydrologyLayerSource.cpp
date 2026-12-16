@@ -1,5 +1,6 @@
 #include <World/Hydrology/Debug/HydrologyLayerSource.h>
 
+#include <DiaObservation/Profile/DiaProfile.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
 namespace CoW {
@@ -25,6 +26,7 @@ const char* HydrologyFieldName(HydrologyField field)
 
 void HydrologyLayerSource::Copy(const HydrologyFields& f)
 {
+    DIA_PROFILE_SCOPE("HydrologyLayerSource::CaptureFrom", Dia::Observation::Profile::Category::kNone);
     const uint32_t n = f.CellCount();
     const Dia::Core::Containers::DynamicArray<float>* floats[6] = {
         &f.soilMoisture, &f.groundWater, &f.surfaceWater, &f.riverFlow, &f.ice, &f.glacier };
