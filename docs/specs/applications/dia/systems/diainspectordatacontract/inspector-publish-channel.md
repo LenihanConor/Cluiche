@@ -1,7 +1,8 @@
 # Feature Spec: Inspector Publish Channel and Open Host
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Approved
+**Status:** Done
+**Plan:** @docs/specs/applications/dia/systems/diainspectordatacontract/inspector-publish-channel.plan.md
 **Research:** @docs/research/inspector-data-contract/summary.md
 
 ## Summary
