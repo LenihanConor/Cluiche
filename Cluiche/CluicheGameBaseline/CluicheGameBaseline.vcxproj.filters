@@ -231,6 +231,9 @@
     <ClCompile Include="Modules/InspectorSources/AppStateSource.cpp">
       <Filter>Modules\InspectorSources</Filter>
     </ClCompile>
+    <ClCompile Include="Modules\BlackboardInspectorModule.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\EntityModule.h">
@@ -484,6 +487,9 @@
     </ClInclude>
     <ClInclude Include="Modules/InspectorSources/AppStateSource.h">
       <Filter>Modules\InspectorSources</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules\BlackboardInspectorModule.h">
+      <Filter>Modules</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

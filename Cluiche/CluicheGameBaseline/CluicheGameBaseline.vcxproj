@@ -99,6 +99,7 @@
     <ClCompile Include="Types/InspectorPublishStreamSink.cpp" />
     <ClCompile Include="Modules/InspectorSourcesModule.cpp" />
     <ClCompile Include="Modules/InspectorSources/AppStateSource.cpp" />
+    <ClCompile Include="Modules\BlackboardInspectorModule.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\AutomationModule.h" />
@@ -193,6 +194,7 @@
     <ClInclude Include="Types/InspectorPublishStreamSink.h" />
     <ClInclude Include="Modules/InspectorSourcesModule.h" />
     <ClInclude Include="Modules/InspectorSources/AppStateSource.h" />
+    <ClInclude Include="Modules\BlackboardInspectorModule.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Dia\DiaApplicationFlow\DiaApplicationFlow.vcxproj">

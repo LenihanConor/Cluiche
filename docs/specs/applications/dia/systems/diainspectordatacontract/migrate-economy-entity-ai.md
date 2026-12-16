@@ -1,7 +1,7 @@
 # Feature Spec: Migrate Economy, Entity and AI Inspector Data
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Draft
+**Status:** Approved (2026-12-16, user)
 **Depends on:** Feature 2, @docs/specs/applications/dia/systems/diainspectordatacontract/inspector-publish-channel.md
 
 ## Summary

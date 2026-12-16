@@ -287,5 +287,8 @@
     <ClCompile Include="CluicheGameBaseline/TestInspectorPublishChannel.cpp">
       <Filter>CluicheGameBaseline</Filter>
     </ClCompile>
+    <ClCompile Include="CluicheGameBaseline\TestBlackboardInspectorModule.cpp">
+      <Filter>CluicheGameBaseline</Filter>
+    </ClCompile>
 </ItemGroup>
 </Project>
