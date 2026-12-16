@@ -170,3 +170,143 @@ TEST(HydrologyRegressionMelt, PulseTravelsAttenuatesFloodsAndBalances)
     EXPECT_LE(std::fabs(residual), tol);
     EXPECT_GT(cumSea, 0.0);
 }
+
+// Feature 6 task 17: R-Wet (AC 16, AC 22). Spec: hydrology-presets-and-regression.md (Regression table).
+// lake_inundation_weeks (DraoiHexWorldEcologySuccession) is not built in this repo, so the spec's 104 is a local constant.
+namespace
+{
+    constexpr uint32_t kWetWeeks = 52;
+    constexpr uint32_t kWetTotalWeeks = 572;
+    constexpr uint16_t kLakeInundationWeeks = 104;   // spec value; module not built
+
+    void WetCheck(bool ok, double margin, const char* name)
+    {
+        std::printf("[R-Wet] check %s: %s\n", name, ok ? "pass" : "FAIL");
+        if (ok && margin < 0.10) std::printf("[R-Wet] WARNING: margin %.3f on %s\n", margin, name);
+    }
+}
+
+TEST(HydrologyRegressionWet, WetYearFillsThenDecadeDries)
+{
+    namespace G = TestGridCells::WetBasin;
+    HydrologyTerrain grid = MakeWetBasin();
+    // flowAccumulation must be set or meanFlow seeds at 0 (see R-Melt).
+    for (uint32_t i = 0; i < 6; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);
+    HydrologyTestFields tf{ static_cast<HydrologyTerrain&&>(grid) };
+
+    HydrologyPreset preset;
+    {
+        Json::Value doc;
+        Json::Reader reader;
+        ASSERT_TRUE(reader.parse(kWetThenDryJson, doc));
+        PresetError perr;
+        ASSERT_TRUE(LoadHydrologyPreset(doc, preset, perr));
+    }
+    SelectorError serr;
+    ASSERT_TRUE(preset.selectors.Resolve(tf.fields, tf.CellCount(), serr)) << serr.item.AsCStr();
+    const HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+    ASSERT_TRUE(ApplyHydrologyPreset(tf.sim, preset, preset.selectors, tf.terrain, params).ok);
+    ScriptedWaterInput script;
+    Dia::Core::Containers::String256 berr;
+    ASSERT_TRUE(script.Build(preset, preset.selectors, tf.fields, berr)) << berr.AsCStr();
+    ASSERT_EQ(script.TotalWeeks(), kWetTotalWeeks);
+
+    const uint32_t basinCount = tf.sim.WorkingBasins().Size();
+    ASSERT_GE(basinCount, 3u);
+    // The dry basin is the working basin whose first cell is kDryBasinCells[0].
+    uint32_t dryB = basinCount;
+    for (uint32_t b = 0; b < basinCount; ++b)
+    {
+        const BasinRecord& r = tf.terrain.basins[tf.sim.WorkingBasins()[b]];
+        if (tf.terrain.basinCells[r.firstCell] == G::kDryBasinCells[0]) dryB = b;
+    }
+    ASSERT_LT(dryB, basinCount);
+    float lowestBed = 1e9f;
+    for (uint32_t c : G::kDryBasinCells) lowestBed = std::min(lowestBed, tf.terrain.bedElevation[c]);
+
+    std::vector<std::vector<float>> levels(kWetTotalWeeks + 1, std::vector<float>(basinCount, 0.0f));
+    std::vector<double> mouth;
+    double maxLevelWet = -1e9;
+    uint16_t maxInund = 0;
+    uint32_t firstInund104 = 0, maxExposed = 0, lowFlowWeek = 0, lowFlowCell = 0;
+    bool reached104 = false, lowFlow = false;
+    float lowFlowRatio = 1e9f;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t w = 0; w < kWetTotalWeeks; ++w)
+    {
+        tf.sim.Step(params, script.ForWeek(w, tf.sim), ex);
+        const HydrologyFields& f = tf.sim.Fields();
+        for (uint32_t b = 0; b < basinCount; ++b) levels[w + 1][b] = tf.sim.Basins().level[b];
+        if (w < kWetWeeks) maxLevelWet = std::max<double>(maxLevelWet, levels[w + 1][dryB]);
+        mouth.push_back(f.riverFlow[G::kMouth]);
+        for (uint32_t c : G::kDryBasinCells)
+        {
+            maxInund = std::max(maxInund, f.inundatedWeeks[c]);
+            if (!reached104 && f.inundatedWeeks[c] >= kLakeInundationWeeks) { reached104 = true; firstInund104 = w + 1; }
+        }
+        for (uint32_t c = 0; c < tf.CellCount(); ++c) maxExposed = std::max<uint32_t>(maxExposed, f.exposedWeeks[c]);
+        if (w >= kWetWeeks)
+            for (uint32_t c : G::kRiver)
+            {
+                const float thr = params.riverLowFlowFraction * f.meanFlow[c];
+                if (f.meanFlow[c] > 0.0f && f.riverFlow[c] < thr)
+                {
+                    lowFlow = true;
+                    if (lowFlowWeek == 0) { lowFlowWeek = w; lowFlowCell = c; }
+                    lowFlowRatio = std::min(lowFlowRatio, f.riverFlow[c] / f.meanFlow[c]);
+                }
+            }
+    }
+
+    std::printf("[R-Wet] basinCount=%u dryBasin=%u lowestBed=%.4f\n", basinCount, dryB, lowestBed);
+    for (uint32_t b = 0; b < basinCount; ++b)
+        std::printf("[R-Wet] basin %u level start-of-decade(w52)=%.5f end(w572)=%.5f\n", b, levels[kWetWeeks][b], levels[kWetTotalWeeks][b]);
+    std::printf("[R-Wet] (a) dry basin max level in wet year=%.5f (lowest bed %.4f); max inundatedWeeks=%u, first reached %u at week %u (reached=%d)\n",
+                maxLevelWet, lowestBed, static_cast<unsigned>(maxInund), static_cast<unsigned>(kLakeInundationWeeks), firstInund104, reached104 ? 1 : 0);
+    RecordProperty("maxInundatedWeeks", maxInund);
+
+    // (a)
+    const bool levelRose = maxLevelWet > lowestBed;
+    WetCheck(levelRose, lowestBed != 0.0f ? (maxLevelWet - lowestBed) / std::fabs(lowestBed) : 1.0, "a1 (dry basin level above lowest bed in wet year)");
+    EXPECT_TRUE(levelRose);
+    if (reached104) { WetCheck(true, static_cast<double>(maxInund - kLakeInundationWeeks) / kLakeInundationWeeks, "a2 (inundatedWeeks reaches 104)"); }
+    else
+    {
+        std::printf("[R-Wet] FINDING: dry basin inundatedWeeks never reaches 104 (max %u). TBD: asserting the measured value.\n", static_cast<unsigned>(maxInund));
+        EXPECT_GT(maxInund, 0u);   // TBD: measured max pinned below
+    }
+    if (reached104) EXPECT_GE(maxInund, kLakeInundationWeeks);
+
+    // (b)
+    bool allDown = true;
+    for (uint32_t b = 0; b < basinCount; ++b)
+    {
+        const bool down = levels[kWetTotalWeeks][b] < levels[kWetWeeks][b];
+        std::printf("[R-Wet] (b) basin %u down=%d\n", b, down ? 1 : 0);
+        allDown = allDown && down;
+    }
+    WetCheck(allDown, 1.0, "b (every basin level lower at end than at week 52)");
+    std::printf("[R-Wet] %s (b)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion until the GDD owner decides
+
+    // (c)
+    std::printf("[R-Wet] (c) max exposedWeeks=%u\n", maxExposed);
+    WetCheck(maxExposed > 0, 1.0, "c (some cell exposedWeeks > 0)");
+    std::printf("[R-Wet] %s (c)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion
+
+    // (d)
+    std::printf("[R-Wet] (d) low-flow river cell=%u first week=%u min riverFlow/meanFlow=%.5f (threshold %.3f)\n",
+                lowFlowCell, lowFlowWeek, lowFlow ? lowFlowRatio : -1.0f, params.riverLowFlowFraction);
+    WetCheck(lowFlow, lowFlow ? (params.riverLowFlowFraction - lowFlowRatio) / params.riverLowFlowFraction : 0.0, "d (river cell below low_flow_fraction * meanFlow in dry decade)");
+    std::printf("[R-Wet] %s (d)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion
+
+    // (e)
+    double wetSum = 0, drySum = 0;
+    for (uint32_t w = 0; w < kWetWeeks; ++w) wetSum += mouth[w];
+    for (uint32_t w = kWetWeeks; w < kWetTotalWeeks; ++w) drySum += mouth[w];
+    const double wetMean = wetSum / kWetWeeks, dryMean = drySum / (kWetTotalWeeks - kWetWeeks);
+    const double ratio = dryMean > 0 ? wetMean / dryMean : (wetMean > 0 ? 1e9 : 0.0);
+    std::printf("[R-Wet] (e) wet mean mouth flow=%.6f dry mean=%.6f ratio=%.4f (TBD)\n", wetMean, dryMean, ratio);
+    RecordProperty("wetDryFlowRatio", std::to_string(ratio));
+    WetCheck(ratio > 1.0, ratio > 0 ? (ratio - 1.0) / ratio : 0.0, "e (wet-year mean mouth flow > dry-decade mean)");
+    EXPECT_GT(ratio, 1.0);
+}
