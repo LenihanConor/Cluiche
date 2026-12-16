@@ -27,8 +27,18 @@ Nothing tells you an inspector has no publisher in a given game. The Blackboard 
 | AC1 | `debug.topics` lists every topic published since start, including direct `PublishTopic` callers (GoogleTest) |
 | AC2 | The check fails on an unlisted missing publisher and on an unlisted name mismatch (harness unit tests with fakes) |
 | AC3 | A listed gap passes; a listed gap that no longer reproduces fails |
-| AC4 | The coverage journey passes on both stages with the gaps file stating every remaining gap, each with an owner |
+| AC4 | The coverage journey passes on both stages with the gaps file stating every remaining gap (at least the three in Initial Known Gaps), each with an owner |
 | AC5 | Seeding the old AI names in a fake reproduces the mismatch as a failure (the regression this feature exists for) |
+
+## Initial Known Gaps
+
+The gaps file starts with these entries (decided 2026-12-16, user: fold into the gap list, no separate backlog rows). Each is listed for every covered stage and fails the check once it stops reproducing, so it must be removed when fixed.
+
+| Inspector | Topic or command | Reason | Owner |
+|-----------|------------------|--------|-------|
+| `scalarfield_inspector` | `scalarfield.state` | No game publishes it; the data lives in the ScalarField test stage | This feature's gap list; fix is a SimPU publisher module in that stage |
+| `asset_runtime_inspector` | `asset_runtime.transitions`, `asset-runtime-get-all-states`, `asset-runtime-get-stage-deps` | `RegisterAssetRuntimeCommands` is called only from tests and nothing publishes the transitions topic; the plug-in uses commands, not state topics | This feature's gap list; fix is to register the commands in a game and publish transitions |
+| `ai_inspector` | `ai_budget.state`, `utility_ai.state`, `rules.state`, `htn.state` | `AIDecisionTestStage` hosts no `AIBudgetModule` or AI entities, and the plug-in has no UI (Feature 4 AC3 blocked) | Feature 4; backlog row "DiaAIInspector UI" |
 
 ## Binding Decisions
 
