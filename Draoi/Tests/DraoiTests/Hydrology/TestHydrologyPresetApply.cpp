@@ -3,11 +3,14 @@
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestFields.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestGrids.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestPresets.h>
 #include <DiaParallelExecutor/SerialExecutor.h>
 #include <DraoiHexWorldHydrology/HydrologyLatch.h>
 #include <DraoiHexWorldHydrology/WaterInput.h>
 
 #include <cstring>
+#include <iostream>
+#include <string>
 #include <vector>
 
 using namespace Draoi::HexWorld::Hydrology;
@@ -630,4 +633,50 @@ TEST(HydrologyPresetApplyBalance, FirstStepAfterBigFillsOnWetBasinBalancesThenTe
         StepOne(r.tf.sim, r.params, w);
         EXPECT_TRUE(WithinBalance(r.tf.sim.LastTotals())) << "week " << w << " error " << r.tf.sim.LastTotals().error;
     }
+}
+
+// Feature 6 task 15 (AC 19 partial): the four shipped presets (inline copies) load and apply on a suitable hand-built grid.
+// Grid elevations are 0-100 while shipped selectors use 0-1, so `>= 0.4/0.6` selects every cell above ~0.
+namespace
+{
+    void LoadResolveApply(const char* json, HydrologyTerrain grid, const char* label)
+    {
+        HydrologyTestFields tf{ std::move(grid) };
+        ASSERT_TRUE(tf.initialised) << label;
+        HydrologyPreset preset;
+        std::string loadErr;
+        ASSERT_TRUE(LoadTestPreset(json, preset, &loadErr)) << label << ": " << loadErr;
+        Draoi::HexWorld::SelectorError serr;
+        const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+        ASSERT_TRUE(preset.selectors.Resolve(tf.fields, topo, serr)) << label << ": " << serr.item.AsCStr();
+        for (uint32_t s = 0; s < preset.selectors.SelectorCount(); ++s)
+        {
+            std::cout << "[shipped] " << label << " selector " << preset.selectors.SelectorName(s) << " = "
+                      << preset.selectors.ResolvedCount(s) << " cells\n";
+            EXPECT_GE(preset.selectors.ResolvedCount(s), 1u) << label << " " << preset.selectors.SelectorName(s);
+        }
+        const HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+        const HydrologyPresetResult res = ApplyHydrologyPreset(tf.sim, preset, preset.selectors, tf.terrain, params);
+        EXPECT_TRUE(res.ok) << label << ": " << res.error.key.AsCStr() << ": " << res.error.reason.AsCStr();
+    }
+}
+
+TEST(HydrologyPresetShipped, MeltPulseAppliesOnColdUplands)
+{
+    LoadResolveApply(kMeltPulseJson, MakeColdUplands(), "melt_pulse");
+}
+
+TEST(HydrologyPresetShipped, WetThenDryAppliesOnWetBasin)
+{
+    LoadResolveApply(kWetThenDryJson, MakeWetBasin(), "wet_then_dry");
+}
+
+TEST(HydrologyPresetShipped, IceAgeAppliesOnColdUplands)
+{
+    LoadResolveApply(kIceAgeJson, MakeColdUplands(), "ice_age");
+}
+
+TEST(HydrologyPresetShipped, FlashFloodFordsAppliesOnRiverWithCrossing)
+{
+    LoadResolveApply(kFlashFloodFordsJson, MakeRiverWithCrossing(), "flash_flood_fords");
 }

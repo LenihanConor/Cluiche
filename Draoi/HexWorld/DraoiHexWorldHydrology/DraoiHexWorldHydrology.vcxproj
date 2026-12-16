@@ -97,6 +97,7 @@
     <ClInclude Include="ScriptedWaterInput.h" />
     <ClInclude Include="Testing/HydrologyTestFields.h" />
     <ClInclude Include="Testing/ReachCycleScript.h" />
+    <ClInclude Include="Testing\HydrologyTestPresets.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />

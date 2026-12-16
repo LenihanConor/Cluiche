@@ -4,6 +4,7 @@
 
 #include <DiaCore/Json/external/json/json.h>
 #include <DraoiHexWorldHydrology/HydrologyPreset.h>
+#include <DraoiHexWorldHydrology/Testing/HydrologyTestPresets.h>
 #include <Shared/WorldSimNames.h>
 
 #include <filesystem>
@@ -116,4 +117,25 @@ TEST(CoWHydrologyShipped, PresetLengthsAreSane)
     EXPECT_LE(wet.preset.TotalWeeks(), Draoi::HexWorld::Hydrology::kMaxPresetWeeks);
     EXPECT_GT(ice.preset.TotalWeeks(), 1040u);
     EXPECT_LE(ice.preset.TotalWeeks(), Draoi::HexWorld::Hydrology::kMaxPresetWeeks);
+}
+
+// The Draoi tests read inline copies of the shipped presets (Testing/HydrologyTestPresets.h); this keeps them from drifting.
+TEST(CoWHydrologyShipped, InlineTestPresetsEqualShippedFiles)
+{
+    namespace H = Draoi::HexWorld::Hydrology;
+    const fs::path root = FindRepoRoot();
+    ASSERT_FALSE(root.empty());
+    const struct { const char* id; const char* inlineJson; } cases[] = {
+        { "melt_pulse", H::kMeltPulseJson }, { "wet_then_dry", H::kWetThenDryJson },
+        { "ice_age", H::kIceAgeJson }, { "flash_flood_fords", H::kFlashFloodFordsJson } };
+    for (const auto& c : cases)
+    {
+        const std::string text = ReadText(root / "Cluiche/Assets/CoW/Global/Hydrology/Presets" / (std::string(c.id) + ".hydro_preset.json"));
+        ASSERT_FALSE(text.empty()) << c.id;
+        Json::Value shipped, inlined;
+        Json::Reader r1, r2;
+        ASSERT_TRUE(r1.parse(text, shipped)) << c.id;
+        ASSERT_TRUE(r2.parse(c.inlineJson, inlined)) << c.id;
+        EXPECT_TRUE(shipped == inlined) << c.id << " inline constant drifted from the shipped file";
+    }
 }
