@@ -1,12 +1,15 @@
 #include <DraoiHexWorldHydrology/ScriptedWaterInput.h>
 
 #include <DiaCore/CRC/StringCRC.h>
+#include <DiaObservation/Profile/DiaProfile.h>
 
 #include <cstdio>
 
 namespace Draoi::HexWorld::Hydrology {
 
 using Dia::Core::Containers::DynamicArray;
+
+static constexpr Dia::Observation::Profile::ProfileCategory kHydrologyCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
 
 namespace
 {
@@ -110,6 +113,8 @@ void ScriptedWaterInput::Apply(const ResolvedPhase& rp, uint32_t input, uint32_t
 
 WaterInput ScriptedWaterInput::ForWeek(uint32_t week, const HydrologySimulation& sim)
 {
+    DIA_PROFILE_SCOPE("Hydrology.ScriptedWaterInput.ForWeek", kHydrologyCategory);
+
     const uint32_t cells = sim.Fields().glacierEligible.Size();
     Size(mWater, cells); Size(mTemp, cells); Size(mSnow, cells); Size(mGlacier, cells);
 

@@ -2,6 +2,9 @@
 
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 
+#include <DiaObservation/Log/DiaLog.h>
+#include <DiaObservation/Profile/DiaProfile.h>
+
 #include <algorithm>
 #include <cstdio>
 
@@ -9,11 +12,14 @@ namespace Draoi::HexWorld::Hydrology {
 
 namespace {
 
+static constexpr Dia::Observation::Profile::ProfileCategory kHydrologyCategory = Dia::Observation::Profile::Category::kDiaDeferredStep;
+
 void Fail(HydrologyPresetResult& r, const char* key, const char* reason)
 {
     r.ok = false;
     r.error.key = Dia::Core::Containers::String128(key);
     r.error.reason = Dia::Core::Containers::String256(reason);
+    DIA_LOG_WARNING("Hydrology", "ApplyPreset rejected at %s: %s", key, reason);
 }
 
 // True when `selector` resolves to at least one cell. On failure fills `r` naming `name`.
@@ -40,6 +46,7 @@ HydrologyPresetResult ApplyHydrologyPreset(HydrologySimulation& sim, const Hydro
                                            const HydrologyParameters& /*params*/)
 {
     HydrologyPresetResult r;
+    DIA_PROFILE_SCOPE("Hydrology.ApplyPreset", kHydrologyCategory);
 
     // In-flight guard: error in both configurations (deviation from the spec's Debug assertion), no mutation.
     if (sim.IsStepInFlight())
