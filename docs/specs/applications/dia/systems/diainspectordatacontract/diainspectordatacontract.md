@@ -3,7 +3,7 @@
 ## Parent Application
 @docs/specs/applications/dia/dia.md
 
-**Status:** Draft
+**Status:** Approved (2026-12-15, user)
 **Research:** @docs/research/inspector-data-contract/summary.md
 **Gameplay Domains:** tools
 
@@ -35,11 +35,11 @@ Live data reaches the eight inspectors over four different paths with different 
 
 | ID | Decision | Status | Binding |
 |----|----------|--------|---------|
-| IDC-001 | Game data crosses from SimPU to MainPU only by stream. No SimPU code holds a `DebugServer*` (follows the 2026-10-30 PU-boundary rule) | Proposed | Yes |
-| IDC-002 | State topics are retained at both ends: the server replays the latest on subscribe (`PublishTopic`), the editor keeps the latest per topic. Event topics are ordered and keep only the last N in the editor | Proposed | Yes |
-| IDC-003 | The debug host has no per-domain code or headers. Domains register publishers; the app wires them | Proposed | Yes |
-| IDC-004 | A content registry lives on the PU that owns the content; games register content there, never across a PU | Proposed | Yes |
-| IDC-005 | Every `LiveConnectionPluginBase` inspector answers `<plugin>.get_state` natively, from the base class, with no per-inspector code | Proposed | Yes |
+| IDC-001 | Game data crosses from SimPU to MainPU only by stream. No SimPU code holds a `DebugServer*` (follows the 2026-10-30 PU-boundary rule) | Accepted | Yes |
+| IDC-002 | State topics are retained at both ends: the server replays the latest on subscribe (`PublishTopic`), the editor keeps the latest per topic. Event topics are ordered and keep only the last N in the editor | Accepted | Yes |
+| IDC-003 | The debug host has no per-domain code or headers. Domains register publishers; the app wires them | Accepted | Yes |
+| IDC-004 | A content registry lives on the PU that owns the content; games register content there, never across a PU | Accepted | Yes |
+| IDC-005 | Every `LiveConnectionPluginBase` inspector answers `<plugin>.get_state` natively, from the base class, with no per-inspector code | Accepted | Yes |
 
 ## Inherited Binding Decisions
 
@@ -53,7 +53,7 @@ Live data reaches the eight inspectors over four different paths with different 
 
 | # | Feature | Summary | Spec | Status |
 |---|---------|---------|------|--------|
-| 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Draft |
+| 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Approved |
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it | Spec needed | Not started |
 | 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | Spec needed | Not started |
 | 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | Spec needed | Not started |
@@ -69,4 +69,4 @@ Live data reaches the eight inspectors over four different paths with different 
 
 ## Status
 
-Draft (2026-12-15). Needs approval; Feature 1 is drafted alongside.
+Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Feature 1 Approved.

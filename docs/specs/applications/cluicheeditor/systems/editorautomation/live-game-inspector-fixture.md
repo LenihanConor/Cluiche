@@ -1,7 +1,7 @@
 # Feature Spec: Live-Game Inspector Fixture
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
-**Status:** Draft (re-approval needed; first approved 2026-12-15, reworked the same day after the Task 1 spike)
+**Status:** Approved (2026-12-15, user; re-approved after the Task 1 spike rework)
 **Depends on:** DiaInspectorDataContract Feature 1, @docs/specs/applications/dia/systems/diainspectordatacontract/editor-topic-retention.md (native `<plugin>.get_state` for inspectors)
 **Research:** @docs/research/inspector-data-contract/summary.md
 
