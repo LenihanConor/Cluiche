@@ -57,7 +57,7 @@ Live data reaches the eight inspectors over four different paths with different 
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it; sources publish through a sink interface; adds the missing `app.state` source | [inspector-publish-channel.md](inspector-publish-channel.md) | Done |
 | 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Done |
 | 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Done |
-| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Draft |
+| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Approved |
 
 **Build order:** 1, then 2, then 3 and 4 (independent), then 5. EditorAutomation F6 starts after 1; F7 after 3–5.
 

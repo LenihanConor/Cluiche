@@ -1198,3 +1198,45 @@ TEST(EconomyInspector_Module, BindPublishesFourTopicsThroughTheSink)
     EXPECT_EQ(modT->mode,    PublishMode::kLatest);
 }
 
+// Bind before the sink exists (a stage binds in its DoStart, the inspector module starts first or later): the
+// sources are created inactive and ActivateSources attaches them.
+TEST(EconomyInspector_Module, BindBeforeTheSinkExistsActivatesWhenTheSinkArrives)
+{
+    EconomySchema schema = MakeSimpleSchema("gold");
+    EconomySystem sys;
+    Cluiche::AppFlow::EconomyInspectorModule mod(StringCRC("EconInspectorTest"));
+    EconFakeSink sink;
+
+    mod.Bind(sys, schema);
+    mod.TickSources(0.016f);
+    EXPECT_TRUE(sink.published.empty());
+
+    mod.ActivateSources(sink);
+    mod.TickSources(0.016f);
+    EXPECT_NE(FindTopic(sink, "economy.schema"), nullptr);
+    EXPECT_NE(FindTopic(sink, "economy.instances"), nullptr);
+}
+
+TEST(EconomyInspector_Module, RebindWhileActiveSwitchesToTheNewSystem)
+{
+    EconomySchema schema = MakeSimpleSchema("gold");
+    EconomySystem first, second;
+    Cluiche::AppFlow::EconomyInspectorModule mod(StringCRC("EconInspectorTest"));
+    EconFakeSink sink;
+    mod.ActivateSources(sink);
+
+    mod.Bind(first, schema);
+    mod.TickSources(0.016f);
+    const size_t afterFirst = sink.published.size();
+    EXPECT_GT(afterFirst, 0u);
+
+    mod.Bind(second, schema);
+    mod.TickSources(0.016f);
+    EXPECT_GT(sink.published.size(), afterFirst);   // fresh sources publish their first tick again
+
+    mod.Unbind();
+    const size_t afterUnbind = sink.published.size();
+    mod.TickSources(0.016f);
+    EXPECT_EQ(sink.published.size(), afterUnbind);
+}
+

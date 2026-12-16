@@ -1,7 +1,7 @@
 # Feature Spec: Inspector Topic Coverage
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Draft
+**Status:** Approved (2026-12-16, user)
 **Depends on:** Features 1–4
 
 ## Summary
@@ -48,7 +48,7 @@ The gaps file starts with these entries (decided 2026-12-16, user: fold into the
 | EVR-002 | Pass/fail is native state with bounded waits |
 | EVR-005 | The journey is an ordinary pytest test with the `journey` marker |
 
-**Sign-off needed at approval:** `DebugServer` (Dia) gains published-topic bookkeeping and a `debug.topics` query. No new Dia header.
+**Sign-off (AD-001), given 2026-12-16 with the approval:** `DebugServer` (Dia) gains published-topic bookkeeping and a `debug.topics` query. No new Dia header.
 
 ## Open Design Questions
 

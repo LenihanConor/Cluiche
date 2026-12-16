@@ -77,8 +77,14 @@ void EconomyInspectorModule::Bind(Dia::Economy::EconomySystem& system,
     mEventsSource    = std::make_unique<EconomyEventsSource>(system);
 
     if (mSink)
+    {
         ActivateSources(*mSink);
-    DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources activated");
+        DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources activated");
+    }
+    else
+    {
+        DIA_LOG_INFO("Application", "EconomyInspectorModule::Bind — 4 sources created, activation deferred until a sink is attached (DoStart)");
+    }
 }
 
 void EconomyInspectorModule::Unbind()
