@@ -26,3 +26,19 @@ TEST(TextureHandlerTest, GetLoadedCount_Empty_ReturnsZero)
     Dia::AssetRuntime::TextureHandler handler;
     EXPECT_EQ(handler.GetLoadedCount(), 0u);
 }
+
+TEST(TextureHandlerTest, SequenceSource_InstalledThenCleared_Roundtrips)
+{
+    Dia::AssetRuntime::TextureHandler handler;
+    handler.SetFrameSequenceSource([] { return Dia::Core::FrameRetireQueue::Sequences{1, 2}; });
+    handler.DrainRetired(0, 10);   // nothing retired: no-op
+    handler.SetFrameSequenceSource(nullptr);
+    EXPECT_EQ(handler.GetRetiredCount(), 0u);
+}
+
+TEST(TextureHandlerTest, Tick_WithoutSequenceSource_LeavesNothingRetired)
+{
+    Dia::AssetRuntime::TextureHandler handler;
+    handler.Tick();
+    EXPECT_EQ(handler.GetRetiredCount(), 0u);
+}

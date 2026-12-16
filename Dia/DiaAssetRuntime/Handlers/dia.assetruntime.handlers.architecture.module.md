@@ -19,6 +19,7 @@ dependent_modules:
   - dia.core.memory
   - dia.core.crc
   - dia.core.core
+  - dia.core
 
 dependencies:
   required:

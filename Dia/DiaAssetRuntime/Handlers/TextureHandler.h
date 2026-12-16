@@ -3,6 +3,7 @@
 #include <DiaAsset/IAssetTypeHandler.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaGraphics/Assets/ITexture.h>
+#include <DiaCore/Threading/FrameRetireQueue.h>
 #include <DiaThreading/JobSystem.h>
 
 #include <memory>
@@ -67,13 +68,23 @@ namespace Dia
 			// Must be called on the render thread each frame.
 			void Tick();
 
+			// Render-frame retirement (see Dia::Core::FrameRetireQueue). The render module installs a
+			// source returning the write count of each frame stream it draws from, and calls
+			// DrainRetired(channel, count-read-before-fetch) each frame. Unloaded textures are freed only
+			// once the renderer holds a frame published after the unload. Without a source (no render
+			// module in the host) Unload frees the texture straight away, as before.
+			void SetFrameSequenceSource(Dia::Core::FrameRetireQueue::SequenceSource source);
+			void DrainRetired(unsigned channel, uint64_t heldSequenceLowerBound);
+
+			// Textures unloaded but not yet freed.
+			size_t GetRetiredCount() const;
+
 			// Drain all pending work and destroy remaining textures.
 			// Must be called on the render thread before bgfx shutdown.
 			void Shutdown();
 
 		private:
 			void UnloadAll();
-			void ProcessDeferredDeletions();
 
 			mutable std::shared_mutex mMutex;
 			std::unordered_map<unsigned int, Dia::Bgfx::BgfxTextureHandle*> mAssetIdToTexture;
@@ -81,8 +92,7 @@ namespace Dia
 			std::mutex mPendingUploadsMutex;
 			std::vector<std::shared_ptr<PendingUpload>> mPendingUploads;
 
-			std::mutex mDeferredDeleteMutex;
-			std::vector<Dia::Bgfx::BgfxTextureHandle*> mDeferredDeletes;
+			Dia::Core::FrameRetireQueue mRetired;
 
 			Dia::Core::JobSystem* mJobSystem = nullptr;
 		};

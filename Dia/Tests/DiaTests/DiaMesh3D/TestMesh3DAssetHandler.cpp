@@ -17,6 +17,9 @@
 #include <DiaGeometry3D/Shapes/AABB.h>
 #include <DiaMaths/Vector/Vector3D.h>
 
+#include <DiaCore/Threading/FrameRetireQueue.h>
+
+#include <atomic>
 #include <string.h>
 #include <stdio.h>
 
@@ -407,4 +410,104 @@ TEST_F(Mesh3DAssetHandlerTest, RegisterMesh_ReplacingInFlightLoad_TickDoesNotUse
     // The registered replacement survives and is what lookups return.
     EXPECT_EQ(mHandler.LookupMesh(assetId), replacement);
     EXPECT_EQ(mHandler.GetLoadedCount(), 1u);
+}
+
+// ---------------------------------------------------------------------------
+// Frame retirement: an unloaded mesh is evicted from the GPU cache and freed on the render thread,
+// only once the renderer holds a frame published after the unload. (The GPU cache is render-thread
+// only and the renderer may be mid-draw holding the looked-up pointer.)
+// ---------------------------------------------------------------------------
+namespace
+{
+    struct FrameSeq
+    {
+        std::atomic<uint64_t> ch0{0};
+        Dia::Core::FrameRetireQueue::SequenceSource Fn()
+        {
+            return [this] { return Dia::Core::FrameRetireQueue::Sequences{ch0.load(), 0}; };
+        }
+    };
+}
+
+TEST_F(Mesh3DAssetHandlerTest, Unload_WithRenderer_DefersEvictUntilANewerFrameIsHeld)
+{
+    FrameSeq seq; seq.ch0 = 5;
+    mHandler.SetFrameSequenceSource(seq.Fn());
+    int evicts = 0;
+    uint32_t evictedId = 0;
+    mHandler.SetEvictCallback([&](uint32_t id) { ++evicts; evictedId = id; });
+
+    Dia::Core::StringCRC assetId("mesh3d.retire_defer");
+    mHandler.RegisterMesh(new Dia::Mesh3D::Mesh3DAsset(assetId));
+    mHandler.Unload(assetId);
+
+    EXPECT_EQ(mHandler.LookupMesh(assetId), nullptr);   // new draws skip it straight away
+    EXPECT_EQ(evicts, 0);
+    EXPECT_EQ(mHandler.GetRetiredCount(), 1u);
+
+    mHandler.DrainRetired(0, 5);
+    EXPECT_EQ(evicts, 0);
+    mHandler.DrainRetired(0, 6);
+    EXPECT_EQ(evicts, 1);
+    EXPECT_EQ(evictedId, assetId.Value());
+    EXPECT_EQ(mHandler.GetRetiredCount(), 0u);
+}
+
+TEST_F(Mesh3DAssetHandlerTest, Unload_WithoutRenderer_EvictsImmediately)
+{
+    int evicts = 0;
+    mHandler.SetEvictCallback([&](uint32_t) { ++evicts; });
+    Dia::Core::StringCRC assetId("mesh3d.retire_nosource");
+    mHandler.RegisterMesh(new Dia::Mesh3D::Mesh3DAsset(assetId));
+    mHandler.Unload(assetId);
+    EXPECT_EQ(evicts, 1);
+}
+
+TEST_F(Mesh3DAssetHandlerTest, Unload_UnknownAsset_RetiresNothing)
+{
+    FrameSeq seq;
+    mHandler.SetFrameSequenceSource(seq.Fn());
+    mHandler.Unload(Dia::Core::StringCRC("mesh3d.retire_unknown"));
+    EXPECT_EQ(mHandler.GetRetiredCount(), 0u);
+}
+
+TEST_F(Mesh3DAssetHandlerTest, RegisterMesh_Replace_WithRenderer_RetiresOldAssetWithoutEvicting)
+{
+    FrameSeq seq; seq.ch0 = 3;
+    mHandler.SetFrameSequenceSource(seq.Fn());
+    int evicts = 0;
+    mHandler.SetEvictCallback([&](uint32_t) { ++evicts; });
+
+    Dia::Core::StringCRC assetId("mesh3d.retire_replace");
+    mHandler.RegisterMesh(new Dia::Mesh3D::Mesh3DAsset(assetId));
+    Dia::Mesh3D::Mesh3DAsset* second = new Dia::Mesh3D::Mesh3DAsset(assetId);
+    mHandler.RegisterMesh(second);
+
+    EXPECT_EQ(mHandler.LookupMesh(assetId), second);
+    EXPECT_EQ(mHandler.GetRetiredCount(), 1u);
+    mHandler.DrainRetired(0, 4);
+    EXPECT_EQ(mHandler.GetRetiredCount(), 0u);
+    EXPECT_EQ(evicts, 0);   // replace never evicted before; unchanged
+}
+
+TEST_F(Mesh3DAssetHandlerTest, Shutdown_DrainsEverythingAndDropsTheEvictCallback)
+{
+    FrameSeq seq; seq.ch0 = 1;
+    mHandler.SetFrameSequenceSource(seq.Fn());
+    int evicts = 0;
+    mHandler.SetEvictCallback([&](uint32_t) { ++evicts; });
+
+    Dia::Core::StringCRC a("mesh3d.retire_shutdown_a"), b("mesh3d.retire_shutdown_b");
+    mHandler.RegisterMesh(new Dia::Mesh3D::Mesh3DAsset(a));
+    mHandler.RegisterMesh(new Dia::Mesh3D::Mesh3DAsset(b));
+    mHandler.Unload(a);
+    EXPECT_EQ(mHandler.GetRetiredCount(), 1u);
+
+    mHandler.Shutdown();
+    EXPECT_EQ(evicts, 1);
+    EXPECT_EQ(mHandler.GetRetiredCount(), 0u);
+
+    mHandler.Unload(b);          // after shutdown the GPU cache may be gone: no callback
+    EXPECT_EQ(evicts, 1);
+    EXPECT_EQ(mHandler.LookupMesh(b), nullptr);
 }

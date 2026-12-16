@@ -40,6 +40,19 @@ Dia::ApplicationFlow::StartResult SceneRenderModule::DoStart()
     if (mCanvas3D && mMeshHandlerService.IsAvailable())
         mCanvas3D->SetMeshHandler(&mMeshHandlerService.Get());
 
+    // Unloaded textures are freed only once this thread holds a frame published after the unload
+    // (frames carry raw ITexture*). Channel 0 = SimToRender, channel 1 = SimToRender3D.
+    const auto frameSequences = [this]
+    {
+        return Dia::Core::FrameRetireQueue::Sequences{
+            mFrameInput.GetWriteCount(), mFrame3DInput.GetWriteCount()};
+    };
+    if (mTextureHandlerService.IsAvailable())
+        mTextureHandlerService.Get().SetFrameSequenceSource(frameSequences);
+    // Meshes: freed and GPU-evicted here on the render thread (the GPU cache is render-thread only).
+    if (mMeshHandlerService.IsAvailable())
+        mMeshHandlerService.Get().SetFrameSequenceSource(frameSequences);
+
     DIA_LOG_INFO("Application", "RenderModule DoStart: canvas acquired");
 
     // Reset the cross-PU stop fence on every (re-)entry. KernelModule::DoStop
@@ -73,10 +86,13 @@ void SceneRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*ctx*/)
     bool rendered3D = false;
     if (mCanvas3D != nullptr && mFrame3DInput.IsConnected())
     {
+        // Write count read BEFORE the fetch: the frame fetched is at least this new.
+        const uint64_t seq3D = mFrame3DInput.GetWriteCount();
         const Dia::Graphics3D::FrameData3D* frame3D = mFrame3DInput.FetchLatest();
         if (frame3D != nullptr && frame3D->ShouldRender3D())
         {
             mLastFrame3D.Copy(*frame3D);
+            DrainRetiredAssets(1, seq3D);
             // StartFrame and EndFrame take FrameData& — FrameData3D IS-A FrameData
             mCanvas3D->StartFrame(mLastFrame3D);
             mCanvas3D->ProcessFrame(mLastFrame3D);
@@ -87,6 +103,7 @@ void SceneRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*ctx*/)
 
     if (!rendered3D)
     {
+        const uint64_t seq2D = mFrameInput.GetWriteCount();
         const Dia::Graphics::FrameData* frame = mFrameInput.FetchLatest();
         if (frame != nullptr)
         {
@@ -95,6 +112,7 @@ void SceneRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*ctx*/)
             // RenderModule can present it verbatim without any preservation
             // heuristics.
             mLastFrame = *frame;
+            DrainRetiredAssets(0, seq2D);
         }
         mCanvas->RenderFrame(mLastFrame);
     }
@@ -107,6 +125,11 @@ void SceneRenderModule::DoUpdate(const Dia::SimTime::RenderTimeContext& /*ctx*/)
 Dia::ApplicationFlow::StopResult SceneRenderModule::DoStop()
 {
     DIA_LOG_INFO("Application", "RenderModule DoStop entry");
+
+    // Meshes: drain retired assets (evicting their GPU buffers) and drop the evict callback while
+    // the GPU cache is still alive; it dies with the canvas below.
+    if (mMeshHandlerService.IsAvailable())
+        mMeshHandlerService.Get().Shutdown();
 
     // Shutdown TextureHandler on the render thread BEFORE bgfx::shutdown —
     // BgfxTextureHandle destructors call bgfx::destroy() which requires a live context.
@@ -134,6 +157,14 @@ Dia::ApplicationFlow::StopResult SceneRenderModule::DoStop()
 
     DIA_LOG_INFO("Application", "RenderModule DoStop exit");
     return Dia::ApplicationFlow::StopResult::kDone;
+}
+
+void SceneRenderModule::DrainRetiredAssets(unsigned channel, uint64_t seqReadBeforeFetch)
+{
+    if (mTextureHandlerService.IsAvailable())
+        mTextureHandlerService.Get().DrainRetired(channel, seqReadBeforeFetch);
+    if (mMeshHandlerService.IsAvailable())
+        mMeshHandlerService.Get().DrainRetired(channel, seqReadBeforeFetch);
 }
 
 void SceneRenderModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)

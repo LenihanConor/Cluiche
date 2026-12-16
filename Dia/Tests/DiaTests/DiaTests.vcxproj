@@ -1251,6 +1251,7 @@
     <ClCompile Include="Editor\TestEditorActionPythonStubs.cpp" />
     <ClCompile Include="DebugServer/TestInspectorDataSourceBases.cpp" />
     <ClCompile Include="DebugServer\TestDebugServerTopicBookkeeping.cpp" />
+    <ClCompile Include="Core\TestFrameRetireQueue.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

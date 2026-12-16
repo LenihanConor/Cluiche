@@ -47,6 +47,9 @@ public:
 
     // Reader side (lock-free for single-writer)
     const T* FetchLatest() const;
+    // Number of completed Write() calls. Release-ordered after the slot publish, so a count read
+    // BEFORE FetchLatest never exceeds the sequence of the frame FetchLatest returns.
+    uint64_t GetWriteCount() const { return mWriteCount.load(std::memory_order_acquire); }
     const T* FetchLatestLinked(StreamLink& outLink) const;
     // FetchClosestTo: returns a pointer to the ALREADY-STORED sample whose
     // timestamp is nearest the requested time (nearest-sample selection, not a
@@ -93,6 +96,7 @@ private:
     Dia::Core::StringCRC  mPayloadType;
     bool                  mMultiWriter;
     Slot                  mSlots[kRingCapacity];
+    std::atomic<uint64_t> mWriteCount{0};    // completed Write() calls (frame sequence)
     std::atomic<int>      mWriteCursor{-1};  // index of most recently written slot; -1 = never written
     mutable std::mutex    mWriteMutex;       // only used when mMultiWriter == true
     mutable std::atomic<bool> mWarnedNoData{false};  // fire-once warn when a Fetch returns nullptr
@@ -175,6 +179,7 @@ inline void FrameStreamStore<T>::Write(const T& data, const Dia::Core::TimeAbsol
         mSlots[next].spanId        = link.spanId;
         mSlots[next].writeSteadyNs = writeStartNs;
         mWriteCursor.store(next, std::memory_order_release);
+        mWriteCount.fetch_add(1, std::memory_order_release);
     };
 
     if (mMultiWriter)

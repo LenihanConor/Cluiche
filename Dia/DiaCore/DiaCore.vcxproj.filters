@@ -696,6 +696,9 @@
     <ClInclude Include="FilePath\PathStoreConfigSerializers.h">
       <Filter>FilePath</Filter>
     </ClInclude>
+    <ClInclude Include="Threading\FrameRetireQueue.h">
+      <Filter>Threading</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Metadata\DescriptionRegistry.cpp">
@@ -706,6 +709,9 @@
     </ClCompile>
     <ClCompile Include="SimTime\SimTimeDomainRegistry.cpp">
       <Filter>SimTime</Filter>
+    </ClCompile>
+    <ClCompile Include="Threading\FrameRetireQueue.cpp">
+      <Filter>Threading</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

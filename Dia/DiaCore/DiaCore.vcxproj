@@ -206,6 +206,7 @@
     <ClInclude Include="DebugDomain\IDebugDomain.h" />
     <ClInclude Include="DebugDomain\DebugGroupAccents.h" />
     <ClInclude Include="FilePath\PathStoreConfigSerializers.h" />
+    <ClInclude Include="Threading\FrameRetireQueue.h" />
   </ItemGroup>
   <ItemGroup>
 
@@ -244,6 +245,7 @@
     <ClCompile Include="Metadata\DescriptionRegistry.cpp" />
     <ClCompile Include="SimTime\SimTimeDomain.cpp" />
     <ClCompile Include="SimTime\SimTimeDomainRegistry.cpp" />
+    <ClCompile Include="Threading\FrameRetireQueue.cpp" />
   </ItemGroup>
   <ItemGroup>
 

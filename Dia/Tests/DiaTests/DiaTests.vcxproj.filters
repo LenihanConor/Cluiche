@@ -2970,5 +2970,8 @@
     <ClCompile Include="DebugServer\TestDebugServerTopicBookkeeping.cpp">
       <Filter>DebugServer</Filter>
     </ClCompile>
+    <ClCompile Include="Core\TestFrameRetireQueue.cpp">
+      <Filter>Core</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>
