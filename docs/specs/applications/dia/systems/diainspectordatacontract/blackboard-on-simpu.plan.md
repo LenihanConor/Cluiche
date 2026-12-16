@@ -1,5 +1,5 @@
 **Spec:** @docs/specs/applications/dia/systems/diainspectordatacontract/blackboard-on-simpu.md
-**Status:** In Progress
+**Status:** Done
 
 The spec has no task list; tasks are derived from its Design and acceptance criteria. Order matters: 1 → 2 → 3 → 4 (each touches code the next reads).
 

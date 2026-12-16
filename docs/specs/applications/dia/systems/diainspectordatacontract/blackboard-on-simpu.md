@@ -1,7 +1,8 @@
 # Feature Spec: Blackboard Inspector Data on SimPU
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Approved (2026-12-16, user; sign-off given for `BlackboardInspectorModule` and its manifest entries; ODQ 2: register other boards when their F7 journeys come)
+**Status:** Done (2026-12-16)
+**Plan:** @docs/specs/applications/dia/systems/diainspectordatacontract/blackboard-on-simpu.plan.md
 **Depends on:** Feature 2, @docs/specs/applications/dia/systems/diainspectordatacontract/inspector-publish-channel.md
 
 ## Summary

@@ -55,7 +55,7 @@ Live data reaches the eight inspectors over four different paths with different 
 |---|---------|---------|------|--------|
 | 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Done |
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it; sources publish through a sink interface; adds the missing `app.state` source | [inspector-publish-channel.md](inspector-publish-channel.md) | Done |
-| 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Approved |
+| 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | [blackboard-on-simpu.md](blackboard-on-simpu.md) | Done |
 | 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | [migrate-economy-entity-ai.md](migrate-economy-entity-ai.md) | Approved |
 | 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | [topic-coverage.md](topic-coverage.md) | Draft |
 
@@ -83,4 +83,4 @@ Live data reaches the eight inspectors over four different paths with different 
 
 ## Status
 
-Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1 and 2 Done. Features 3 and 4 Approved (2026-12-16, user); F3 in progress. Feature 5 Draft.
+Approved (2026-12-15, user), including EAU-003 sign-off for Feature 1. Features 1, 2 and 3 Done. Feature 4 Approved (2026-12-16, user). Feature 5 Draft.
