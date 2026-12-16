@@ -577,3 +577,78 @@ TEST(HydrologyPresetClauses, WetBasinSelectorsSelectBasinsAndRiver)
     EXPECT_EQ(Sorted(Select(tf, kBasinSelectors, "lake")),
               Union(V(G::kLakeACells), V(G::kLakeBCells)));
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Feature 6 task 8 (AC 4): derived `upstream {of: protected, maxSteps}` against a hand-built river with one protected
+// cell. Kit semantics (CellSelector.h): a cell scores 1 when following flow from it reaches an `of` cell within maxSteps
+// steps INCLUSIVE; `of` cells themselves are step 0 and so are selected too.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+    std::string UpstreamSelectors(int maxSteps)
+    {
+        return std::string(R"({
+            "derived": { "up": { "upstream": { "of": "prot", "maxSteps": )") + std::to_string(maxSteps) + R"( } } },
+            "selectors": {
+                "prot": { "op": "==", "slot": "terrain", "field": "is_protected", "value": 1 },
+                "hit":  { "op": "==", "slot": "derived", "field": "up", "value": 1 } } })";
+    }
+}
+
+TEST(HydrologyPresetUpstream, LargeMaxStepsSelectsWholeUpstreamReachAndCrossing)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    // Head (4 steps away) down to the crossing itself (step 0). Downstream cells and floodplain never reach it.
+    const std::string sel = UpstreamSelectors(100);
+    EXPECT_EQ(Sorted(SelectTopo(tf, sel.c_str(), "hit")), Union(V(G::kUpstream), { G::kCrossing }));
+}
+
+TEST(HydrologyPresetUpstream, MaxStepsOneSelectsOnlyImmediateUpstreamAndCrossing)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    const std::string sel = UpstreamSelectors(1);
+    const std::vector<uint32_t> expected = { G::kUpstream[3], G::kCrossing };   // 32 and 42
+    EXPECT_EQ(Sorted(SelectTopo(tf, sel.c_str(), "hit")), expected);
+}
+
+TEST(HydrologyPresetUpstream, MaxStepsBoundaryIsInclusive)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    // Head is exactly 3 steps above the crossing's upstream neighbour chain: 2 -> 12 -> 22 -> 32 -> 42 is 4 steps.
+    const std::string three = UpstreamSelectors(3);
+    const std::string four  = UpstreamSelectors(4);
+    const std::vector<uint32_t> hit3 = Sorted(SelectTopo(tf, three.c_str(), "hit"));
+    const std::vector<uint32_t> hit4 = Sorted(SelectTopo(tf, four.c_str(), "hit"));
+    EXPECT_EQ(std::find(hit3.begin(), hit3.end(), G::kHead), hit3.end());
+    EXPECT_NE(std::find(hit4.begin(), hit4.end(), G::kHead), hit4.end());
+    EXPECT_EQ(hit3.size() + 1, hit4.size());
+}
+
+TEST(HydrologyPresetUpstream, DownstreamAndFloodplainCellsAreExcluded)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    const std::string sel = UpstreamSelectors(100);
+    const std::vector<uint32_t> hit = SelectTopo(tf, sel.c_str(), "hit");
+    for (uint32_t c : { 52u, 62u, 72u })
+        EXPECT_EQ(std::find(hit.begin(), hit.end(), c), hit.end()) << "downstream " << c;
+    for (uint32_t c : G::kFloodplain)
+        EXPECT_EQ(std::find(hit.begin(), hit.end(), c), hit.end()) << "floodplain " << c;
+    EXPECT_EQ(hit.size(), std::size(G::kUpstream) + 1);
+}
+
+TEST(HydrologyPresetUpstream, NoProtectedCellSelectsNothing)
+{
+    HydrologyTestFields tf(MakeChain(6, 1.0f));
+    ASSERT_TRUE(tf.initialised);
+    for (uint32_t c = 0; c < tf.CellCount(); ++c) ASSERT_FALSE(tf.terrain.isProtected[c]) << c;
+    const std::string sel = UpstreamSelectors(100);
+    EXPECT_TRUE(SelectTopo(tf, sel.c_str(), "hit").empty());
+}
