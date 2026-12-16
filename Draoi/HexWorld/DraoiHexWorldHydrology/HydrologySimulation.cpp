@@ -474,6 +474,14 @@ void HydrologySimulation::BuildRoutingTables()
     mTotals.largestTreeNodes = mTrees.largestTreeNodes;
 }
 
+void HydrologySimulation::FreezeCommittedTables()
+{
+    const uint32_t n = std::min(mInundated.Size(), mCommittedInundated.Size());
+    for (uint32_t c = 0; c < n; ++c) mCommittedInundated[c] = mInundated[c];
+    const uint32_t m = std::min(mEffectiveSoilCapacity.Size(), mCommittedSoilCapacity.Size());
+    for (uint32_t c = 0; c < m; ++c) mCommittedSoilCapacity[c] = mEffectiveSoilCapacity[c];
+}
+
 void HydrologySimulation::RebuildParameterTables(const HydrologyParameters& params)
 {
     // Per-cell release rate from the live routing.* keys; drop is 0 at a terminal (mReleaseRate is sized at BuildRoutingTables).
@@ -521,6 +529,7 @@ void HydrologySimulation::CaptureImpl(const HydrologyParameters& params, const B
         return;
     }
     DIA_PROFILE_SCOPE("Hydrology.Capture", kHydrologyCategory);
+    if (!mStepInFlight) FreezeCommittedTables();   // before the working rebuild below; a restarted capture keeps its freeze
     mRunParams = params;
     ApplyInitOnly(mRunParams, mParams);
 
@@ -812,6 +821,13 @@ bool HydrologySimulation::Initialise(const HydrologyTerrain& terrain, const Hydr
     BuildRoutingTables();
     RebuildParameterTables(mParams);
     SeedRiverBaseline();
+    mCommittedInundated.RemoveAll();
+    mCommittedInundated.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) mCommittedInundated.Add(0);
+    mCommittedSoilCapacity.RemoveAll();
+    mCommittedSoilCapacity.Reserve(n + 8);
+    for (uint32_t c = 0; c < n; ++c) mCommittedSoilCapacity.Add(0.0f);
+    FreezeCommittedTables();
     mInitialised = true;
     {
         WaterTotals baseline;
@@ -891,6 +907,7 @@ bool HydrologySimulation::RestoreCompleted(const HydrologyFields& fields, const 
     mTotals = totals;
     RederiveCommitted(mTerrain, mParams, mOceanBiome, mCurves.data(), mBasinOfCell.Size() ? &mBasinOfCell[0] : nullptr,
                       mWorkingBasins.Size(), mWorkFields, mWorkBasins);
+    if (!mStepInFlight) FreezeCommittedTables();
     mStepInFlight = true;
     return true;
 }

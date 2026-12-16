@@ -36,8 +36,12 @@ public:
     // Working basins (indices into Terrain().basins); BasinState arrays and curves are indexed by position in this list.
     const Dia::Core::Containers::DynamicArray<uint32_t>& WorkingBasins() const { return mWorkingBasins; }
     uint32_t DroppedBasinCount() const { return mDroppedBasinCount; }
-    // Per cell: soilCapacity[biome] * soilDepthMult, computed once at Initialise.
-    const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const { return mEffectiveSoilCapacity; }
+    // Per cell: soilCapacity[biome] * soilDepthMult. Always the COMMITTED week's values: between Capture and Commit this is the
+    // copy frozen at Capture, so a reader never sees the live parameters or biome edits a step is still applying.
+    const Dia::Core::Containers::DynamicArray<float>& EffectiveSoilCapacity() const
+    {
+        return mStepInFlight ? mCommittedSoilCapacity : mEffectiveSoilCapacity;
+    }
 
     // Effective per-cell flow directions (0..5 = hex direction, 6 = sink): World Generation's, except inside real
     // basins where they descend the bed toward the basin's pit. Terrain().flowDirection stays the original.
@@ -136,7 +140,11 @@ public:
     BiomeIndex OceanBiome() const { return mOceanBiome; }
     // Per cell: 1 when the cell is inundated by the committed basin levels (IsInundated), else 0 (including cells with
     // no basin). Sized at Initialise and rebuilt in place, never reallocated.
-    const Dia::Core::Containers::DynamicArray<uint8_t>& Inundated() const { return mInundated; }
+    // Like EffectiveSoilCapacity(), the committed week's values: the frozen copy while a step is in flight.
+    const Dia::Core::Containers::DynamicArray<uint8_t>& Inundated() const
+    {
+        return mStepInFlight ? mCommittedInundated : mInundated;
+    }
     // Per working basin: number of its inundated cells (sum of Inundated() over the footprint); rebuilt with Inundated().
     const Dia::Core::Containers::DynamicArray<uint32_t>& InundatedCounts() const { return mInundatedCount; }
 
@@ -164,6 +172,9 @@ private:
                             Dia::Core::Containers::DynamicArray<uint32_t>& basinOfCell, uint32_t& dropped) const;
     // Rebuilds mInundated from the committed basin levels. No allocation.
     void BuildInundated();
+    // Copies mInundated and mEffectiveSoilCapacity (the committed values, when no step is in flight) into the frozen
+    // committed copies that Inundated() / EffectiveSoilCapacity() serve during a step. No allocation after Initialise.
+    void FreezeCommittedTables();
     // Routing tables: sizes the release-rate table and builds the routing trees.
     void BuildRoutingTables();
     // Seeds riverStore / meanFlow from init.river_baseline (no-op at 0). Initialise and ReseedCommitted.
@@ -194,6 +205,8 @@ private:
     Dia::Core::Containers::DynamicArray<uint32_t> mBasinPit;     // per working basin
     Dia::Core::Containers::DynamicArray<uint8_t>  mInundated;    // per cell
     Dia::Core::Containers::DynamicArray<uint32_t> mInundatedCount; // per working basin
+    Dia::Core::Containers::DynamicArray<uint8_t>  mCommittedInundated;     // frozen at Capture; served while a step is in flight
+    Dia::Core::Containers::DynamicArray<float>    mCommittedSoilCapacity;  // same
     BiomeIndex          mOceanBiome = kNoBiome;
     BiomeIndex          mLakeBiome = kNoBiome;
     uint32_t         mDroppedBasinCount = 0;

@@ -28,39 +28,16 @@ bool FillWeatherInputs(const Draoi::HexWorld::Hydrology::HydrologySimulation& co
     return true;
 }
 
-// Element-wise: the struct's DynamicArray members are copied by value, never aliased.
-static void CopyInputs(const Draoi::HexWorld::Weather::HydrologyInputs& from, Draoi::HexWorld::Weather::HydrologyInputs& to)
-{
-    const uint32_t n = from.surfaceWetness.Size();
-    to.Resize(n);
-    for (uint32_t i = 0; i < n; ++i)
-    {
-        to.surfaceWetness[i] = from.surfaceWetness[i];
-        to.openWater[i] = from.openWater[i];
-        to.glacierEligible[i] = from.glacierEligible[i];
-    }
-    to.glacierCheckWeek = from.glacierCheckWeek;
-    to.glacierSnowFloor = from.glacierSnowFloor;
-    to.present = from.present;
-}
-
 bool HydrologyInputsProvider::GetInputs(Draoi::HexWorld::Weather::HydrologyInputs& out)
 {
     const Draoi::HexWorld::Hydrology::HydrologySimulation* sim = mStage.CommittedSim();
     if (sim == nullptr) { return false; }
 
-    // HydrologySnapshot::SoilMoisture reads sim.Inundated() and sim.EffectiveSoilCapacity(), which Capture/Run rebuild from the
-    // WORKING biome and live parameters. So between Capture and Commit a fresh fill would leak the working set (AC 43). While a
-    // step is in flight serve the copy taken at the last quiescent call (the committed week); refill whenever none is in flight.
-    if (!sim->IsStepInFlight() || mCachedSim != sim || !mCache.present)
-    {
-        Draoi::HexWorld::Hydrology::HydrologyParameters params;
-        mStage.ParametersForWeather(params);
-        if (!FillWeatherInputs(*sim, params, mCache)) { return false; }
-        mCachedSim = sim;
-    }
-    CopyInputs(mCache, out);
-    return true;
+    // The sim's Inundated() / EffectiveSoilCapacity() are the committed week's values even between Capture and Commit (AC 43),
+    // so a fresh fill is always the committed week.
+    Draoi::HexWorld::Hydrology::HydrologyParameters params;
+    mStage.ParametersForWeather(params);
+    return FillWeatherInputs(*sim, params, out);
 }
 
 } // namespace Hydrology

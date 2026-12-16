@@ -101,6 +101,29 @@ TEST(HydrologySnapshotSoil, InundatedCellIsOne)
     EXPECT_FLOAT_EQ(f.Snap().SoilMoisture(kLakeCell), 1.0f);
 }
 
+// The snapshot is the committed week: a Capture that changes the live soil capacity (or applies a biome edit) must not show
+// through a snapshot until Commit.
+TEST(HydrologySnapshotCommitted, SoilCapacityLatchedByCaptureIsInvisibleUntilCommit)
+{
+    Fixture f;
+    const float before = f.sim.EffectiveSoilCapacity()[kLandCell];
+    ASSERT_GT(before, 0.0f);
+    f.F().soilMoisture[kLandCell] = 0.5f * before;
+    ASSERT_NEAR(f.Snap().SoilMoisture(kLandCell), 0.5f, 1e-5f);
+
+    HydrologyLatch latch;
+    latch.params = f.p;
+    latch.params.soilCapacity[f.land] = 2.0f * f.p.soilCapacity[f.land];
+    f.sim.Capture(latch);
+    ASSERT_TRUE(f.sim.IsStepInFlight());
+    EXPECT_FLOAT_EQ(before, f.sim.EffectiveSoilCapacity()[kLandCell]) << "the committed capacity, not the working one";
+    EXPECT_NEAR(f.Snap().SoilMoisture(kLandCell), 0.5f, 1e-5f) << "snapshot taken between Capture and Commit";
+
+    f.sim.Commit();
+    EXPECT_FLOAT_EQ(2.0f * before, f.sim.EffectiveSoilCapacity()[kLandCell]);
+    EXPECT_NEAR(f.Snap().SoilMoisture(kLandCell), 0.25f, 1e-5f);
+}
+
 TEST(HydrologySnapshotWetness, FormulaAndClamp)
 {
     Fixture f;

@@ -29,8 +29,6 @@ public:
 
 private:
     const HydrologyStage& mStage;
-    Draoi::HexWorld::Weather::HydrologyInputs mCache;                       // the committed week as of the last quiescent call
-    const Draoi::HexWorld::Hydrology::HydrologySimulation* mCachedSim = nullptr;
 };
 
 } // namespace Hydrology
