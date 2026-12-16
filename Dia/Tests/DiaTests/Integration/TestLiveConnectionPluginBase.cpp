@@ -7,6 +7,8 @@
 #include <DiaEditor/LiveConnection/GameConnectionManager.h>
 #include <DiaUI/IUISystem.h>
 #include <DiaInput/EMouseButton.h>
+#include <DiaEditor/EditorActions/EditorActionRegistry.h>
+#include <DiaEditor/EditorActions/EditorActionRegistryService.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 
@@ -68,9 +70,20 @@ public:
     bool IsConnected() const override { return mFakeConnected; }
 
     void Subscribe(const Dia::Core::StringCRC& topic,
-                   GameConnectionManager::DataCallback /*cb*/) override
+                   GameConnectionManager::DataCallback cb) override
     {
         subscribeCalls.push_back({ topic });
+        callbacks.push_back({ topic, cb });
+    }
+
+    struct CallbackEntry { Dia::Core::StringCRC topic; GameConnectionManager::DataCallback cb; };
+    std::vector<CallbackEntry> callbacks;
+
+    // Deliver a payload to the most recent subscription of a topic.
+    void Deliver(const Dia::Core::StringCRC& topic, const Json::Value& payload)
+    {
+        for (size_t i = callbacks.size(); i > 0; --i)
+            if (callbacks[i - 1].topic == topic) { callbacks[i - 1].cb(payload); return; }
     }
 
     void Unsubscribe(const Dia::Core::StringCRC& topic) override
@@ -117,9 +130,10 @@ public:
     float lastDelta       = 0.0f;
 
     void RegisterTopic(const Dia::Core::StringCRC& topic,
-                       GameConnectionManager::DataCallback cb)
+                       GameConnectionManager::DataCallback cb,
+                       TopicRetention mode = TopicRetention::kLatest)
     {
-        RegisterGameTopic(topic, cb);
+        RegisterGameTopic(topic, cb, mode);
     }
 
     using LiveConnectionPluginBase::IsGameConnected;
@@ -149,6 +163,11 @@ protected:
 
         mServices.RegisterService<GameConnectionManager>(&mFake);
 
+        mRegistry = new EditorActionRegistry();
+        mRegistry->Initialize();
+        mRegSvc = new EditorActionRegistryService(mRegistry);
+        mServices.RegisterService<EditorActionRegistryService>(mRegSvc);
+
         mContext.mBridge      = mBridge;
         mContext.mModel       = nullptr;
         mContext.mView        = nullptr;
@@ -161,6 +180,8 @@ protected:
     {
         delete mBridge;
         delete mController;
+        delete mRegSvc;
+        delete mRegistry;
         delete mUISystem;
     }
 
@@ -180,8 +201,12 @@ protected:
     EditorViewController*   mController = nullptr;
     FakeGameConnectionManager mFake;
     PluginServiceLocator    mServices;
+    EditorActionRegistry*   mRegistry = nullptr;
+    EditorActionRegistryService* mRegSvc = nullptr;
     EditorPluginContext     mContext;
     TestLivePlugin          mPlugin;
+
+    Json::Value GetState() { return mRegistry->ExecuteAction(StringCRC("test_plugin.get_state"), Json::Value()); }
 };
 
 // ==============================================================================
@@ -577,4 +602,148 @@ TEST_F(LiveConnectionPluginBaseTest, Reload_HandlersRewiredAfterCycle)
     EXPECT_FALSE(result.isNull());
 
     mPlugin.OnUnload();
+}
+
+// ==============================================================================
+// 9. Topic retention + native get_state (editor-topic-retention AC1-AC5)
+// ==============================================================================
+
+static Json::Value MakePayload(int v)
+{
+    Json::Value p;
+    p["v"] = v;
+    return p;
+}
+
+TEST_F(LiveConnectionPluginBaseTest, Retention_Latest_ReplacesAndCounts)
+{
+    static const StringCRC kT("t.latest");
+    mFake.mFakeConnected = true;
+    mPlugin.OnLoad(mContext);
+    int callbackHits = 0;
+    mPlugin.RegisterTopic(kT, [&](const Json::Value&) { ++callbackHits; });
+
+    mFake.Deliver(kT, MakePayload(1));
+    Json::Value s = GetState();
+    EXPECT_TRUE(s["connected"].asBool());
+    EXPECT_EQ(s["topics"]["t.latest"]["count"].asInt(), 1);
+    EXPECT_EQ(s["topics"]["t.latest"]["payload"]["v"].asInt(), 1);
+    EXPECT_FALSE(s["topics"]["t.latest"]["truncated"].asBool());
+
+    mFake.Deliver(kT, MakePayload(2));
+    s = GetState();
+    EXPECT_EQ(s["topics"]["t.latest"]["count"].asInt(), 2);
+    EXPECT_EQ(s["topics"]["t.latest"]["payload"]["v"].asInt(), 2);
+    EXPECT_EQ(callbackHits, 2) << "Plug-in callback must still run for every payload";
+
+    mPlugin.OnUnload();
+}
+
+TEST_F(LiveConnectionPluginBaseTest, Retention_Ordered_KeepsLastNDropsOldest)
+{
+    static const StringCRC kT("t.events");
+    mFake.mFakeConnected = true;
+    mPlugin.OnLoad(mContext);
+    mPlugin.RegisterTopic(kT, [](const Json::Value&) {}, TopicRetention::kOrdered);
+
+    const int n = static_cast<int>(LiveConnectionPluginBase::kOrderedCapacity);
+    for (int i = 0; i < n; ++i) mFake.Deliver(kT, MakePayload(i));
+    Json::Value s = GetState();
+    ASSERT_EQ(static_cast<int>(s["topics"]["t.events"]["events"].size()), n);
+    EXPECT_EQ(s["topics"]["t.events"]["events"][0]["v"].asInt(), 0);
+
+    mFake.Deliver(kT, MakePayload(n));
+    s = GetState();
+    const Json::Value& ev = s["topics"]["t.events"]["events"];
+    ASSERT_EQ(static_cast<int>(ev.size()), n);
+    EXPECT_EQ(ev[0]["v"].asInt(), 1) << "Oldest dropped";
+    EXPECT_EQ(ev[n - 1]["v"].asInt(), n) << "Newest last";
+    EXPECT_EQ(s["topics"]["t.events"]["count"].asInt(), n + 1);
+    EXPECT_FALSE(s["topics"]["t.events"].isMember("payload"));
+
+    mPlugin.OnUnload();
+}
+
+TEST_F(LiveConnectionPluginBaseTest, Retention_OverCapPayload_NotStoredTruncatedCallbackRuns)
+{
+    static const StringCRC kT("t.big");
+    mFake.mFakeConnected = true;
+    mPlugin.OnLoad(mContext);
+    int callbackHits = 0;
+    mPlugin.RegisterTopic(kT, [&](const Json::Value&) { ++callbackHits; });
+
+    mFake.Deliver(kT, MakePayload(7));
+    Json::Value big;
+    big["blob"] = std::string(LiveConnectionPluginBase::kMaxRetainedBytes + 16, 'x');
+    mFake.Deliver(kT, big);
+
+    Json::Value s = GetState();
+    EXPECT_TRUE(s["topics"]["t.big"]["truncated"].asBool());
+    EXPECT_GT(s["topics"]["t.big"]["size"].asUInt(), LiveConnectionPluginBase::kMaxRetainedBytes);
+    EXPECT_TRUE(s["topics"]["t.big"]["payload"].isNull()) << "Over-cap payload must not be stored";
+    EXPECT_EQ(s["topics"]["t.big"]["count"].asInt(), 2);
+    EXPECT_EQ(callbackHits, 2);
+
+    mPlugin.OnUnload();
+}
+
+TEST_F(LiveConnectionPluginBaseTest, Retention_Disconnect_ClearsAndReportsDisconnected)
+{
+    static const StringCRC kT("t.clear");
+    mFake.mFakeConnected = true;
+    mPlugin.OnLoad(mContext);
+    mPlugin.RegisterTopic(kT, [](const Json::Value&) {});
+    mFake.Deliver(kT, MakePayload(1));
+
+    mFake.mFakeConnected = false;
+    Tick();
+
+    Json::Value s = GetState();
+    EXPECT_FALSE(s["connected"].asBool());
+    EXPECT_EQ(s["topics"]["t.clear"]["count"].asInt(), 0);
+    EXPECT_TRUE(s["topics"]["t.clear"]["payload"].isNull());
+
+    // Reconnect re-subscribes and retains again.
+    mFake.subscribeCalls.clear();
+    mFake.mFakeConnected = true;
+    Tick();
+    EXPECT_TRUE(mFake.HasSubscribed(kT));
+    mFake.Deliver(kT, MakePayload(5));
+    s = GetState();
+    EXPECT_TRUE(s["connected"].asBool());
+    EXPECT_EQ(s["topics"]["t.clear"]["count"].asInt(), 1);
+
+    mPlugin.OnUnload();
+}
+
+TEST_F(LiveConnectionPluginBaseTest, GetStateAction_RegisteredOnLoad_GoneAfterUnload)
+{
+    const StringCRC name("test_plugin.get_state");
+    EXPECT_EQ(mRegistry->GetManifest().FindByName(name), nullptr);
+
+    mPlugin.OnLoad(mContext);
+    const EditorActionEntry* entry = mRegistry->GetManifest().FindByName(name);
+    ASSERT_NE(entry, nullptr);
+    EXPECT_EQ(entry->meta.effect, Dia::API::CommandEffect::kObserve);
+
+    mPlugin.OnUnload();
+    EXPECT_EQ(mRegistry->GetManifest().FindByName(name), nullptr);
+}
+
+TEST_F(LiveConnectionPluginBaseTest, GetStateAction_ExistingAction_Kept)
+{
+    EditorActionDescriptor own;
+    own.name = StringCRC("test_plugin.get_state");
+    own.meta.description = "own";
+    own.meta.owner = "SomeoneElse";
+    own.meta.effect = Dia::API::CommandEffect::kObserve;
+    own.handler = [](const Json::Value&) { Json::Value r; r["own"] = true; return r; };
+    ASSERT_TRUE(mRegistry->RegisterAction(own));
+
+    mPlugin.OnLoad(mContext);
+    EXPECT_TRUE(GetState()["own"].asBool());
+    mPlugin.OnUnload();
+
+    EXPECT_NE(mRegistry->GetManifest().FindByName(StringCRC("test_plugin.get_state")), nullptr)
+        << "Foreign action must survive plug-in unload";
 }

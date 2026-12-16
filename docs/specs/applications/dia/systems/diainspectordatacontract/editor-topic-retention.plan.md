@@ -11,6 +11,6 @@
 
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
-| 1 | Base-class retention (`kLatest` / `kOrdered`, byte cap, clear on disconnect) and auto `<prefix>.get_state` observe action, skip when an action of that name exists | RED-GREEN: GoogleTest with fakes (AC1-5, AC7) | Not Started | sonnet | |
-| 2 | Pass `kOrdered` for `app.event`, `economy.events`, `perf.trip`; prove all eight inspectors answer `<prefix>.get_state` over the gateway in a real editor | Real editor run over the gateway (AC6) | Not Started | sonnet | |
+| 1 | Base-class retention (`kLatest` / `kOrdered`, byte cap, clear on disconnect) and auto `<prefix>.get_state` observe action, skip when an action of that name exists | RED-GREEN: GoogleTest with fakes (AC1-5, AC7) | Done | sonnet | RED = compile errors vs original; LiveConnection 34 pass, Editor/Inspector 663 pass; cluicheeditor builds |
+| 2 | Pass `kOrdered` for `app.event`, `economy.events`, `perf.trip`; prove all eight inspectors answer `<prefix>.get_state` over the gateway in a real editor | Real editor run over the gateway (AC6) | In Progress | sonnet |  |
 | 3 | Close-out: scoped Dia + Cluiche googletest, observation scan, spec/plan Done | `dia run googletest --layer dia` and `--layer cluiche` | Not Started | sonnet | Full pipeline blocked by unrelated CoWTests Hydrology link errors |
