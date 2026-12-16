@@ -281,6 +281,9 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **Command tags** (raised 2026-12-04) | 2026-12-14 | Done 2026-12-14: effect tags on all 3 registries, CommandMeta, risk checks, DiaChat gate, EditorAPI->EditorActions |
 | CoW | **Hydrology real-world ingest checks** | 2026-12-15 | Done 2026-12-15: TestHydrologyRealWorld.cpp, 5 tests |
 | CoW | **ParticipantProviderOf hydro-branch test** | 2026-12-15 | Done 2026-12-15 |
+| CoW | **Hydrology sim-replaced seam on Restore** | 2026-12-16 | Done 2026-12-16: HydrologyStage::Restore and DeserializePending now raise the sim-replaced seam; test HydrologyRestoreHooks.ARestoreRaisesTheSimReplacedSeamWithTheRestoredSimReadable; Hydrology* 755/755. |
+| CoW | **HydrologySnapshot committed copies** | 2026-12-16 | Done 2026-12-16: HydrologySimulation freezes Inundated/EffectiveSoilCapacity at Capture and serves them until Commit; HydrologyInputsProvider cache removed; test HydrologySnapshotCommitted.SoilCapacityLatchedByCaptureIsInvisibleUntilCommit; Draoi Hydrology 559, CoW Hydrology+Weather 2062 green. |
+| CoW | **Re-bake shipped test worlds to v3** | 2026-12-16 | Done 2026-12-16: coast_range 877e780e227945ea -> 34207f8cf827f051, dry_interior 0277dfd1cf779f3e -> 8b3d70f21bb11d4d via cow.world.testworld.bake (all prechecks pass); 4 tests updated from lakes-only to persisted basin table and bed; SLOW_WeatherTestbedVerdict passes (only the known t3.travel_5_cells warning); CoW layer 5166 green. |
 
 ---
 

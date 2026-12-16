@@ -215,9 +215,9 @@ struct RealRig
 constexpr uint32_t kRealCauseInit = static_cast<uint32_t>(CoW::Hydrology::CauseCode::kInitFailed);
 } // namespace
 
-// The shipped baked worlds are version 2 files: they carry no basin table or bed, so they import lake-only (flag true,
-// bed = surface, table = the lakes). Building and Initialise succeed on both.
-TEST(HydrologyRealWorld, ShippedBakedWorldsGiveALakesOnlyTableThatInitialises)
+// The shipped baked worlds are version 3 files (re-baked 2026-12-16): they carry the persisted basin table and bed, so they
+// import with the flag false and the builder maps both through. Building and Initialise succeed on both.
+TEST(HydrologyRealWorld, ShippedBakedWorldsCarryThePersistedTableAndBedAndInitialise)
 {
     for (const char* id : kBakedIds)
     {
@@ -225,16 +225,16 @@ TEST(HydrologyRealWorld, ShippedBakedWorldsGiveALakesOnlyTableThatInitialises)
         WorldStructure w;
         std::string error;
         ASSERT_TRUE(LoadBaked(id, w, error)) << error;
-        ASSERT_TRUE(w.basinsFromLakesOnly);
+        ASSERT_FALSE(w.basinsFromLakesOnly);
         HydrologyTerrain t;
         String256 err;
         ASSERT_TRUE(BuildFromWorld(w, t, err)) << err.AsCStr();
-        EXPECT_TRUE(t.basinsFromLakesOnly);
+        EXPECT_FALSE(t.basinsFromLakesOnly);
         EXPECT_TRUE(t.IsConsistent());
         EXPECT_EQ(t.width * t.height, w.CellCount());
         ASSERT_EQ(t.bedElevation.Size(), static_cast<uint32_t>(w.CellCount()));
-        for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], t.elevation[i]) << i; }
-        for (uint32_t b = 0; b < t.basins.Size(); ++b) { EXPECT_EQ(t.basins[b].isLake, 1) << b; }
+        for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], w.bedElevation[i]) << i; }
+        EXPECT_EQ(t.basins.Size(), static_cast<uint32_t>(w.basins.size()));
         String256 initErr;
         EXPECT_TRUE(Initialises(t, initErr)) << initErr.AsCStr();
     }
@@ -300,7 +300,7 @@ TEST(HydrologyRealWorld, ExportedGeneratedWorldCarriesBasinTableAndBedThroughRei
     EXPECT_TRUE(found) << "no seed in 1..12 gave a world with a non-lake basin";
 }
 
-// AC 6 stepped half on the shipped worlds through the module: lakes-only Info once, lake cells Deep, a protected lake cell
+// AC 6 stepped half on the shipped worlds through the module: no lakes-only Info, lake cells Deep, a protected lake cell
 // Fordable. The baked files carry no protected-cell data (is_protected is a runtime field), so one lake cell is marked.
 TEST(HydrologyRealWorld, ShippedWorldSteppedThroughModuleHasDeepLakesAndAFordableProtectedCell)
 {
@@ -324,13 +324,21 @@ TEST(HydrologyRealWorld, ShippedWorldSteppedThroughModuleHasDeepLakesAndAFordabl
         rig.Announce(9);   // idempotent
         ASSERT_TRUE(rig.module.IsReady(9));
         EXPECT_EQ(1u, rig.source.calls);
-        EXPECT_EQ(1u, rig.log.Count(Level::kInfo, "lakes only"));
+        EXPECT_EQ(0u, rig.log.Count(Level::kInfo, "lakes only")) << "a version 3 world has its basin table";
         for (uint64_t week = 1; week <= 3; ++week) { rig.Step(7 * week); }
 
         const auto snap = rig.module.GetSnapshot();
         ASSERT_EQ(static_cast<uint32_t>(w.CellCount()), snap.GetCellCount());
         EXPECT_EQ(Passability::Fordable, snap.PassabilityAt(lakes.front()));
-        for (size_t i = 1; i < lakes.size(); ++i) { EXPECT_EQ(Passability::Deep, snap.PassabilityAt(lakes[i])) << "lake cell " << lakes[i]; }
+        // With a real bed a lake's shallow shore cells are Fordable by depth; the rest are Deep, and every lake has some.
+        size_t deep = 0;
+        for (size_t i = 1; i < lakes.size(); ++i)
+        {
+            const Passability p = snap.PassabilityAt(lakes[i]);
+            EXPECT_TRUE(p == Passability::Deep || p == Passability::Fordable) << "lake cell " << lakes[i];
+            if (p == Passability::Deep) { ++deep; }
+        }
+        EXPECT_GT(deep, 0u) << "a lake with no deep cell";
         EXPECT_GT(lakes.size(), 1u);
     }
 }

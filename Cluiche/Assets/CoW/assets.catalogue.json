@@ -903,7 +903,7 @@
             "tags": [
                 "world"
             ],
-            "terrain_hash": "877e780e227945ea",
+            "terrain_hash": "34207f8cf827f051",
             "type": "cow.world",
             "validated": true
         },
@@ -919,7 +919,7 @@
             "tags": [
                 "world"
             ],
-            "terrain_hash": "0277dfd1cf779f3e",
+            "terrain_hash": "8b3d70f21bb11d4d",
             "type": "cow.world",
             "validated": true
         }

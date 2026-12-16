@@ -384,8 +384,9 @@ TEST(HydrologyTerrainBuilder, FreshWorldCarriesTheGeneratedBasinTable)
     EXPECT_TRUE(found) << "no seed in 1..12 produced a non-lake basin";
 }
 
-// A version 2 world (baked coast_range) imports lake-only: the table is the lakes, the flag is true, bed = surface.
-TEST(HydrologyTerrainBuilder, VersionTwoImportGivesALakeOnlyTableAndTheFlag)
+// The shipped baked coast_range is a version 3 file: it imports with its persisted basin table and bed (flag false), and the
+// builder maps them through. (The version 2 lakes-only import path is covered by the World Generation import tests.)
+TEST(HydrologyTerrainBuilder, ShippedVersionThreeImportCarriesThePersistedTableAndBed)
 {
     namespace fs = std::filesystem;
     std::string file;
@@ -400,16 +401,18 @@ TEST(HydrologyTerrainBuilder, VersionTwoImportGivesALakeOnlyTableAndTheFlag)
     CoW::WorldGeneration::TestSession s;
     ASSERT_TRUE(s.ImportWorldFromPath(file)["success"].asBool());
     const WorldStructure& w = s.World();
-    ASSERT_TRUE(w.basinsFromLakesOnly);
+    ASSERT_FALSE(w.basinsFromLakesOnly);
+    ASSERT_EQ(w.bedElevation.size(), static_cast<size_t>(w.CellCount()));
 
     HydrologyTerrain t;
     String256 err;
     ASSERT_TRUE(BuildFromWorld(w, t, err)) << err.AsCStr();
-    EXPECT_TRUE(t.basinsFromLakesOnly);
+    EXPECT_FALSE(t.basinsFromLakesOnly);
     EXPECT_TRUE(t.IsConsistent());
-    EXPECT_FALSE(HasNonLakeBasin(t));
     EXPECT_GT(t.basins.Size(), 0u);
-    for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], t.elevation[i]) << i; }
+    EXPECT_EQ(t.basins.Size(), static_cast<uint32_t>(w.basins.size())) << "the persisted table maps one to one";
+    ASSERT_EQ(t.bedElevation.Size(), static_cast<uint32_t>(w.CellCount()));
+    for (uint32_t i = 0; i < t.bedElevation.Size(); ++i) { ASSERT_EQ(t.bedElevation[i], w.bedElevation[i]) << i; }
     ExpectInitialises(t);
     HydrologyTerrain again;
     ASSERT_TRUE(BuildFromWorld(w, again, err)) << err.AsCStr();
