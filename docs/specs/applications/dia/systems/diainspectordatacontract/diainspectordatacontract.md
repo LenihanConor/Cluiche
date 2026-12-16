@@ -1,0 +1,72 @@
+# System Spec: DiaInspectorDataContract
+
+## Parent Application
+@docs/specs/applications/dia/dia.md
+
+**Status:** Draft
+**Research:** @docs/research/inspector-data-contract/summary.md
+**Gameplay Domains:** tools
+
+## Purpose
+
+One contract for how live game data reaches editor inspectors, so that every inspector, in every game, behaves the same way and can be tested natively. Game content publishes from the PU it lives on; only streams cross PUs; the debug host has no per-domain code; the newest state is kept at both ends, so a late subscriber or a test always sees current data; and every live inspector answers a native `<plugin>.get_state`.
+
+## Problem
+
+Live data reaches the eight inspectors over four different paths with different threading and delivery rules (see research). Content inspectors (Blackboard, Economy, Entity, AI) either read SimPU data from MainPU, hold a raw `DebugServer*` on SimPU, or lose data sent before the editor subscribed. The host (`DebugServerHostModule`) has a fixed source list. The editor keeps nothing natively, so no inspector can be checked without reading its UI. A missing data source is invisible: the Blackboard inspector is empty in every game today.
+
+## Responsibilities
+
+- Editor side: retain the latest payload per subscribed topic in `LiveConnectionPluginBase`, and expose it as an auto-registered observe action `<plugin>.get_state`
+- Game side: one Sim→Main publish stream carrying `{topic, payload, mode}`; the MainPU host drains it into `DebugServer::PublishTopic` (latest) or `PublishTopicOrdered` (ordered)
+- Open publisher registration on the host: no fixed source list, no domain headers in the host
+- Content registries (Blackboard first) on the content's PU, inside a SimPU inspector module
+- Migrate the existing Sim paths (Economy raw pointer, Entity/AI `DebugServerPush`) onto the contract
+- A `debug.topics` query on the game, and an E2E coverage report of inspectors with no publisher
+
+## Non-Responsibilities
+
+- Visual debug domains and the in-game debug panel (covered by DiaDebugDomain and Debug Domain State Snapshots)
+- Main-owned application data sources (module state, streams, timing, lifecycle) beyond registering through the open host
+- New inspectors or UI changes
+- Wire protocol changes (`diadebugprotocol`)
+
+## Decisions
+
+| ID | Decision | Status | Binding |
+|----|----------|--------|---------|
+| IDC-001 | Game data crosses from SimPU to MainPU only by stream. No SimPU code holds a `DebugServer*` (follows the 2026-10-30 PU-boundary rule) | Proposed | Yes |
+| IDC-002 | State topics are retained at both ends: the server replays the latest on subscribe (`PublishTopic`), the editor keeps the latest per topic. Event topics are ordered and keep only the last N in the editor | Proposed | Yes |
+| IDC-003 | The debug host has no per-domain code or headers. Domains register publishers; the app wires them | Proposed | Yes |
+| IDC-004 | A content registry lives on the PU that owns the content; games register content there, never across a PU | Proposed | Yes |
+| IDC-005 | Every `LiveConnectionPluginBase` inspector answers `<plugin>.get_state` natively, from the base class, with no per-inspector code | Proposed | Yes |
+
+## Inherited Binding Decisions
+
+| Decision | How this system complies |
+|----------|--------------------------|
+| PU boundaries are streams (user rule, 2026-10-30) | IDC-001 |
+| Layer boundary (CLAUDE.md) | Generic pieces in Dia (`DiaEditor`, `DiaDebugServer`) and the shared baseline; content registration stays in each game |
+| EAU-003 (EditorAutomation) | Feature 1 changes an existing `DiaEditor` class; signed off at this spec's approval |
+
+## Features
+
+| # | Feature | Summary | Spec | Status |
+|---|---------|---------|------|--------|
+| 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Draft |
+| 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it | Spec needed | Not started |
+| 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | Spec needed | Not started |
+| 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | Spec needed | Not started |
+| 5 | Topic coverage | Game answers `debug.topics`; inspectors declare their topics; E2E coverage reports inspectors with no publisher per game | Spec needed | Not started |
+
+**Build order:** 1, then 2, then 3 and 4 (independent), then 5. EditorAutomation F6 starts after 1; F7 after 3–5.
+
+## Open Design Questions
+
+1. **One generic stream or a FrameStream per domain?** Debug Domain State Snapshots chose a FrameStream snapshot per domain (2026-11-02). A per-domain stream needs the host to know each stream, which breaks IDC-003 unless streams self-register. Recommendation: one generic EventStream for `{topic, payload, mode}`; `PublishTopic` already coalesces to latest per topic, which gives snapshot semantics.
+2. **Entity inspect replies.** Entity pushes look like replies to inspect requests. They may belong on Sim-hosted queries (request/reply), not on a retained topic. Decide in Feature 4.
+3. **Retention cap.** Default byte cap per topic for editor retention, and N for ordered topics. Recommendation: 256 KB per topic, last 64 events.
+
+## Status
+
+Draft (2026-12-15). Needs approval; Feature 1 is drafted alongside.
