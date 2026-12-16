@@ -194,7 +194,7 @@ class LiveGame:
                 self._fail("connect", f"{CONNECT_CMD} {GAME_URL} failed: {type(e).__name__}: {e}", self._editor_out())
         self._begin("connected")
         try:
-            wait_native(editor_client, CONNECTION_STATE_CMD, lambda r: bool(r.get("connected")),
+            wait_native(editor_client, CONNECTION_STATE_CMD, lambda r: r.get("state") == "connected",
                         timeout=self.connect_timeout)
         except NativeWaitTimeout as e:
             last = self._last_state()

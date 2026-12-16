@@ -115,7 +115,7 @@ class FakeGateway:
             self.polls_left -= 1
         elif self.state == "disconnected" and self.can_connect is None:
             pass
-        return {"state": self.state, "connected": self.state == "connected", "lastError": "boom" if self.state != "connected" else ""}
+        return {"state": self.state, "lastError": "boom" if self.state != "connected" else ""}
 
 
 def make(log, *, gateway=None, editor_fails=False, backend=None, scan=None, connect_timeout=0.3, **bk):
@@ -408,7 +408,7 @@ class FakeClient:
     def __init__(self, port=0): pass
     def connect(self, **kw): pass
     def disconnect(self): pass
-    def send_command(self, cmd, params=None, timeout=0): return {{"state": "connected", "connected": True, "lastError": ""}}
+    def send_command(self, cmd, params=None, timeout=0): return {{"state": "connected", "lastError": ""}}
 
 plugin.EditorProcess = FakeEditor
 plugin.DiaClient = FakeClient
