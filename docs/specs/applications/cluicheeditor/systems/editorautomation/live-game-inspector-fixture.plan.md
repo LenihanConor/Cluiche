@@ -13,6 +13,6 @@
 | # | Task | Test | Status | Model | Notes |
 |---|------|------|--------|-------|-------|
 | 1 | Spike (read-only, no commits): answer ODQ 1-3 | Findings report | Done | sonnet | Findings in @docs/research/inspector-data-contract/summary.md; spec reworked (prover → ApplicationFlow, fixed port 9002, session-lock env, auto-connect) |
-| 2 | `editor_live_game.py` fixture: port pre-check, start game, game ready, start editor, auto-connect branch, poll connected, teardown, fixture-failure attribution, evidence fields | RED-GREEN: Python unit tests with fake processes (AC1-3, 5-7) | Not Started | sonnet | Can start before DiaInspectorDataContract F1 lands |
+| 2 | `editor_live_game.py` fixture: port pre-check, start game, game ready, start editor, auto-connect branch, poll connected, teardown, fixture-failure attribution, evidence fields | RED-GREEN: Python unit tests with fake processes (AC1-3, 5-7) | Done | sonnet | Can start before DiaInspectorDataContract F1 lands; 77 harness tests pass (25 new); RED shown for plugin/evidence wiring only; real dia launch path unproven until task 3 |
 | 3 | ApplicationFlow inspector journey `scenarios/cluicheeditor/applicationflowinspector/test_live_applicationflow.py` + `plans/cluicheeditor/default.json` entry | Real run: `dia test e2e --suite cluicheeditor/default` (AC4) | Not Started | sonnet | Needs DiaInspectorDataContract F1 (native get_state) |
 | 4 | Close-out: three runs in a row (AC8), coverage check, spec/plan Done | `dia test e2e` x3, harness pytest | Not Started | sonnet | |

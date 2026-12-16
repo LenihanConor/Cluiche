@@ -54,7 +54,7 @@ def configure(config, default_dir_factory=None):
     """Register the marker and the evidence collector (called from plugin.pytest_configure)."""
     config.addinivalue_line(
         "markers",
-        "journey(plugin, checks, fixture): editor journey; produces a JSON evidence report")
+        "journey(plugin, checks, fixture, game): editor journey; produces a JSON evidence report")
     if config.pluginmanager.get_plugin("editor-evidence-collector") is None:
         config.pluginmanager.register(EvidenceCollector(config, default_dir_factory), "editor-evidence-collector")
 
@@ -167,6 +167,12 @@ def note_editor(item, output_path=None, workdir=None):
     item._evidence_editor = info
 
 
+def note_live_game(item, evidence):
+    """Remember the live-game fixture's evidence dict (game, stage, port, time to connected, log scans, teardown).
+    The dict is live: teardown fills it in after this call."""
+    item._evidence_live_game = evidence
+
+
 def add_artifact(item, kind, path):
     """For checks/screenshot code: attach an artifact path to the current attempt."""
     if kind not in ARTIFACT_KEYS:
@@ -275,6 +281,7 @@ class EvidenceCollector:
             item._evidence_artifacts = {}
             item._evidence_attempt = len(attempts) + 1
             item._evidence_editor = None
+            item._evidence_live_game = None
             editor_checks.reset_step()
             reports = runtestprotocol(item, nextitem=nextitem, log=False)
             status, message, step, duration = _classify(reports)
@@ -290,6 +297,7 @@ class EvidenceCollector:
                 "failing_step": step,
                 "artifacts": arts,
                 "editor": getattr(item, "_evidence_editor", None) or {"stdout_log": None, "session_folder": None},
+                "live_game": getattr(item, "_evidence_live_game", None),
             })
             for r in reports:
                 item.ihook.pytest_runtest_logreport(report=r)
@@ -312,8 +320,10 @@ class EvidenceCollector:
             if a["editor"]["stdout_log"]:
                 editor = a["editor"]
                 break
+        live_game = next((a["live_game"] for a in reversed(attempts) if a.get("live_game")), None)
         for a in attempts:
             a.pop("editor", None)
+            a.pop("live_game", None)
         build_config = plan.get("config")
         report = {
             "journey": jid,
@@ -321,6 +331,8 @@ class EvidenceCollector:
             "plugin": kw.get("plugin"),
             "checks": list(kw.get("checks") or []),
             "fixture": kw.get("fixture"),
+            "game": kw.get("game"),
+            "live_game": live_game,
             "revision": self.revision(),
             "config": {"build_config": build_config or "unknown",
                        "app": plan.get("app", "unknown"),

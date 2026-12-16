@@ -14,6 +14,8 @@ import editor_evidence
 import editor_fixtures
 from editor_evidence import pytest_addoption  # noqa: F401  (--evidence-dir, --retries)
 from editor_native import KeepAlive
+import editor_live_game
+from editor_live_game import LiveGameFixtureError
 from editor_process import EditorProcess, REPO_ROOT
 
 
@@ -37,18 +39,10 @@ def app_launcher(request):
     app = plan["app"]
     config = plan.get("config", "Debug")
 
-    dia_exe = shutil.which("dia")
-    if dia_exe is None:
-        raise RuntimeError("'dia' not found on PATH — run 'dia env setup' to configure the CLI")
-
     stdout_path = _new_stdout_path(request.config)
-    stdout_file = open(stdout_path, "wb") if stdout_path else None
     request.config._dia_game_stdout = stdout_path
-    proc = subprocess.Popen(
-        [dia_exe, "launch", app, "--config", config, "--automation"],
-        stdout=stdout_file if stdout_file else subprocess.DEVNULL,
-        stderr=subprocess.STDOUT if stdout_file else subprocess.DEVNULL,
-    )
+    proc = launch_game(app, config, stdout_path=stdout_path)
+    stdout_file = getattr(proc, "_dia_stdout_file", None)
 
     yield proc
 
@@ -69,6 +63,28 @@ def app_launcher(request):
         _kill_tree(proc)
         if stdout_file:
             stdout_file.close()
+
+
+def launch_game(app, config="Debug", stage=None, extra_env=None, stdout_path=None):
+    """Start `dia launch <app> [--stage S] --automation` and return the Popen (its stdout file, when any, is on
+    proc._dia_stdout_file). Shared by app_launcher and the live-game fixture; extra_env is merged over os.environ."""
+    dia_exe = shutil.which("dia")
+    if dia_exe is None:
+        raise RuntimeError("'dia' not found on PATH - run 'dia env setup' to configure the CLI")
+    cmd = [dia_exe, "launch", app, "--config", config]
+    if stage:
+        cmd += ["--stage", stage]
+    cmd.append("--automation")
+    stdout_file = open(stdout_path, "wb") if stdout_path else None
+    env = {**os.environ, **extra_env} if extra_env else None
+    proc = subprocess.Popen(
+        cmd,
+        stdout=stdout_file if stdout_file else subprocess.DEVNULL,
+        stderr=subprocess.STDOUT if stdout_file else subprocess.DEVNULL,
+        env=env,
+    )
+    proc._dia_stdout_file = stdout_file
+    return proc
 
 
 def _kill_tree(proc):
@@ -166,7 +182,7 @@ def _editor_run_dir(config):
     return d
 
 
-def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None):
+def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None, extra_env=None):
     """Start an editor under --automation and wait for DIA_READY; otherwise kill it and raise EditorInconclusive."""
     run_dir = _editor_run_dir(config)
     # Test-only hook (forced-failure proofs): if DIA_E2E_FORCE_UNREADY_ONCE names an existing file, delete it and give this
@@ -179,6 +195,8 @@ def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None):
     if fixture:
         cluicheproj, diagame = editor_fixtures.project_files(editor_fixtures.prepare_fixture(fixture, run_dir))
         kw.update(project=diagame, cluicheproj=cluicheproj)
+    if extra_env:
+        kw["extra_env"] = extra_env
     ed = EditorProcess(workdir=run_dir, output_path=run_dir / "editor_output.log", **kw)
     try:
         ed.start()
@@ -226,16 +244,86 @@ def _as_list(x):
     return x if isinstance(x, (list, tuple)) else [x]
 
 
+def _module_game(module):
+    """game= of the journey marker on the module's tests ('<app>/<stage>'); None when no journey names a game."""
+    games = set()
+    for m in [m for m in _as_list(getattr(module, "pytestmark", [])) if m.name == "journey"]:
+        games.add(m.kwargs.get("game"))
+    for obj in vars(module).values():
+        if callable(obj) and getattr(obj, "__name__", "").startswith("test"):
+            for m in getattr(obj, "pytestmark", []):
+                if m.name == "journey":
+                    games.add(m.kwargs.get("game"))
+    games.discard(None)
+    if len(games) > 1:
+        raise pytest.UsageError(f"{module.__name__}: journeys in one module name different games {sorted(games)}")
+    return games.pop() if games else None
+
+
+def _live_game_backend():
+    return editor_live_game.RealBackend()
+
+
+def _live_games(config):
+    if not hasattr(config, "_dia_live_games"):
+        config._dia_live_games = {}
+    return config._dia_live_games
+
+
+def _scan_app_logs(config):
+    def scan(app):
+        return _collect_log_errors(config, {"app": app}, lock_retry_s=2.0)
+    return scan
+
+
 @pytest.fixture(scope="module")
 def editor_app(request):
     fixture = _module_fixture(request.module)
-    ed = _launch_editor(request.config, fixture=fixture)
-    _editor_apps(request.config)[request.module] = ed
+    game = _module_game(request.module)
+    if game is None:
+        ed = _launch_editor(request.config, fixture=fixture)
+        _editor_apps(request.config)[request.module] = ed
+        try:
+            yield ed
+        finally:
+            _editor_apps(request.config).pop(request.module, None)
+            _shutdown_editor(ed)
+        return
+
+    # Live-game journey: game first, then the editor (DIA_SESSION_LOCK_HELD so its `dia launch` is not blocked).
+    plan = getattr(request.config, "_dia_plan", None) or {}
+    lg = editor_live_game.LiveGame(game, config=plan.get("config", "Debug"), run_dir=_editor_run_dir(request.config),
+                                   backend=_live_game_backend(), scan_logs=_scan_app_logs(request.config))
+    _live_games(request.config)[request.module] = lg
+    ed = None
+    try:
+        lg.start_game()
+
+        def launcher(env):
+            try:
+                return _launch_editor(request.config, fixture=fixture, extra_env=env)
+            except EditorInconclusive as e:
+                raise LiveGameFixtureError("editor_start", str(e), e.output_path) from e
+        ed = lg.start_editor(launcher)
+        _editor_apps(request.config)[request.module] = ed
+    except BaseException:
+        lg.teardown(_shutdown_editor)
+        raise
     try:
         yield ed
     finally:
         _editor_apps(request.config).pop(request.module, None)
-        _shutdown_editor(ed)
+        lg.teardown(_shutdown_editor)
+
+
+@pytest.fixture(scope="module")
+def live_game(request, editor_app, editor_client):
+    """Connected live game for journeys declaring game="<app>/<stage>": returns the LiveGameHandle."""
+    lg = _live_games(request.config).get(request.module)
+    if lg is None:
+        pytest.fail("live_game requires a journey marker with game='<app>/<stage>' in this module")
+    lg.connect(editor_client)
+    return lg.handle()
 
 
 @pytest.fixture(scope="module")
@@ -277,6 +365,8 @@ def _editor_for(item):
 def _as_inconclusive(item, rep, call):
     """Return (reason, output_path) if this failed report should be inconclusive, else None."""
     exc = call.excinfo.value if call.excinfo else None
+    if isinstance(exc, LiveGameFixtureError):  # a fixture failure, never a plug-in failure; retried like inconclusive
+        return str(exc), exc.output_path
     if isinstance(exc, EditorInconclusive):
         return str(exc), exc.output_path
     ed = _editor_for(item)
@@ -340,6 +430,9 @@ def pytest_runtest_makereport(item, call):
     ed = _editor_for(item)
     if ed is not None:
         editor_evidence.note_editor(item, ed.output_path, getattr(ed, "workdir", None))
+    lgame = _live_games(item.config).get(item.module) if hasattr(item.config, "_dia_live_games") else None
+    if lgame is not None:
+        editor_evidence.note_live_game(item, lgame.evidence)
     if rep.when not in ("setup", "call") or not rep.failed:
         return
     inc = _as_inconclusive(item, rep, call)
