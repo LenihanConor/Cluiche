@@ -522,7 +522,8 @@ TEST_F(PerfPauseFixture, DedicatedThreadPU_PausedModuleStopsUpdatingAndResumes)
     g_atomicMod = nullptr;
     reg.Register(kAtomicType, [](const StringCRC& id) -> Module* { auto* m = new AtomicCounterModule(id); g_atomicMod = m; return m; });
 
-    ApplicationManifestV3 manifest;
+    auto manifestOwner = std::make_unique<ApplicationManifestV3>();   // 2.4 MB: heap, not the test stack
+    ApplicationManifestV3& manifest = *manifestOwner;
     manifest.version = 3;
     StageDeclaration st; st.name = StringCRC("PPD");
     manifest.stages.Add(st);
