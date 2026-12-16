@@ -252,6 +252,19 @@ public:
         HydrologyStageBase::Commit();
         NotifySimReplaced();
     }
+    // A restore replaces (or, on a discard, drops) the active sim, and a pending blob that fails to apply drops it too. The base
+    // methods are not virtual, so callers must go through HydrologyStage (the save participant does).
+    WorldStep::RestoreResult Restore(const Json::Value& record)
+    {
+        const WorldStep::RestoreResult result = HydrologyStageBase::Restore(record);
+        NotifySimReplaced();
+        return result;
+    }
+    void DeserializePending(Dia::SaveGame::LoadContext& ctx) override
+    {
+        HydrologyStageBase::DeserializePending(ctx);
+        NotifySimReplaced();
+    }
     // ---- coupled spin-up (HexWorldHydrology coupled spin-up spec; Weather spins this stage up in the same job) ----
     // How Weather's coupling for a revision went (mirrors CoW::Weather::CoupledDecision; the module maps it and applies the
     // safety fallbacks: Weather faulted, or Weather has no spin-up for the revision, reads as kNull).

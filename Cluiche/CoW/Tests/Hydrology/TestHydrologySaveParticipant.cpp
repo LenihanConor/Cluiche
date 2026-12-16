@@ -768,6 +768,28 @@ void ExpectRestoreMatchesUninterrupted(uint32_t savedWeeks, uint32_t n)
 }
 }
 
+// The module's hydro.* cell-field reader holds a raw sim pointer and re-points it from the stage's sim-replaced seam. A restore
+// replaces the active sim, so it must raise the seam too, with the restored sim already readable.
+TEST(HydrologyRestoreHooks, ARestoreRaisesTheSimReplacedSeamWithTheRestoredSimReadable)
+{
+    const std::string slot = WsTest::UniqueSlot();
+    WsTest::SlotFile file(slot);
+    HydroSaveWorld a(slot);
+    a.Announce(5);
+    StepScripted(a, 1, 3);
+    ASSERT_TRUE(a.Save().Ok());
+
+    HydroSaveWorld b(slot);
+    b.Announce(5);
+    uint32_t calls = 0;
+    const HydrologySimulation* seen = nullptr;
+    b.stage.SetSimReplacedSeam([&]() { ++calls; seen = b.stage.CommittedSim(); });
+    ASSERT_TRUE(b.Load().Ok());
+    ASSERT_NE(nullptr, b.stage.CommittedSim());
+    EXPECT_GT(calls, 0u) << "Restore replaced the sim without telling the owner";
+    EXPECT_EQ(b.stage.CommittedSim(), seen) << "the last notification saw a sim that is not the restored one";
+}
+
 TEST(HydrologyRestoreHooks, AfterRestoreOneWeekMatchesAnUninterruptedRun)  { ExpectRestoreMatchesUninterrupted(3, 1); }
 TEST(HydrologyRestoreHooks, AfterRestoreThirteenWeeksMatchAnUninterruptedRun) { ExpectRestoreMatchesUninterrupted(3, 13); }
 TEST(HydrologyRestoreHooks, AfterRestoreFiftyTwoWeeksMatchAnUninterruptedRun) { ExpectRestoreMatchesUninterrupted(3, 52); }
