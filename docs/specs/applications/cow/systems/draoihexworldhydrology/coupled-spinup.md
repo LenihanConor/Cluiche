@@ -1,7 +1,7 @@
 # Feature Spec: Coupled Weather + Hydrology Spin-up
 
 **Parent:** @docs/specs/applications/cow/systems/draoihexworldhydrology/draoihexworldhydrology.md (system plan row 11; readiness decision 6, Resolved Design Decision "coupled spin-up")
-**Status:** Approved (2026-12-16, user)
+**Status:** Done (2026-12-16, user)
 **Depends on:** DraoiHexWorldHydrology Feature 3 (stage, alone spin-up, seed-only path) and Feature 4 (save); DraoiHexWorldWeather Feature 3 (spin-up job); World Step.
 **Closes:** DraoiHexWorldWeather `weather-module.md` AC 37 and the coupled halves of ACs 33-36 (task 0 lists exactly which); Hydrology Save ACs 18 and 19.
 **Gameplay Domains:** world-sim
