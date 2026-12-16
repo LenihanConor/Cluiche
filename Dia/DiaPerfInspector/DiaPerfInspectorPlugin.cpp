@@ -55,7 +55,7 @@ namespace Dia
 			{
 				if (GetBridge())
 					GetBridge()->NotifyUIDataChanged("perf_inspector.trip", d);
-			});
+			}, TopicRetention::kOrdered);
 		}
 
 		void DiaPerfInspectorPlugin::OnLivePluginUnload()
