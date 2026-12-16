@@ -129,7 +129,8 @@ bool ValidateHydroEventConfig(const Json::Value& block, HydroEventConfig& out, H
                  && ReadUInt(block, none, "dry_min_cells", 1u, 1000000u, c.dryMinCells, err)
                  && ReadFloat(block, none, "record_margin", Bound::NonNegative, c.recordMargin, err)
                  && ReadUInt(block, none, "record_warmup_weeks", 0u, 520u, c.recordWarmupWeeks, err)
-                 && ReadFloat(block, none, "freeze_up_fraction", Bound::UnitOpenClosed, c.freezeUpFraction, err);
+                 && ReadFloat(block, none, "freeze_up_fraction", Bound::UnitOpenClosed, c.freezeUpFraction, err)
+                 && ReadFloat(block, none, "balance_tolerance", Bound::Positive, c.balanceTolerance, err);
     if (!ok) { return false; }
     out = c;
     return true;

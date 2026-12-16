@@ -15,6 +15,14 @@
 #include <DiaMessageBus/BusSubscriptionHandle.h>
 #include <Modules/MessageBusHostModule.h>
 #include <Modules/DeferredStepModule.h>
+#include <Modules/SimQueryHostModule.h>
+#include <Shared/Debug/SimCommandSet.h>
+#include <World/Hydrology/Debug/HydroEventConfig.h>
+#include <World/Hydrology/Debug/HydrologyCommandSink.h>
+#include <World/Hydrology/Debug/HydrologyCommands.h>
+#include <World/Hydrology/Debug/HydrologyHistoryEvents.h>
+#include <World/Hydrology/Debug/HydrologyMetrics.h>
+#include <World/Hydrology/Debug/HydrologyObservation.h>
 #include <World/Hydrology/HydrologyInputsProvider.h>
 #include <World/Hydrology/HydrologyMessages.h>
 #include <World/Hydrology/HydrologyStage.h>
@@ -97,6 +105,13 @@ public:
     // The cow.hydro save participant (registered with SaveLoadModule in DoStart when one exists).
     Hydrology::HydrologySaveParticipant& GetSaveParticipant() { return mSaveParticipant; }
 
+    // Hydrology debug (task 27). The history events (a host sets their event sink and region ids), the six cow.hydro.* commands,
+    // and the event config parsed from the `hydro_events` block (defaults when absent).
+    Hydrology::HydrologyHistoryEvents& GetHistoryEvents() { return mHistoryEvents; }
+    Hydrology::HydrologyCommands& GetCommands() { return mCommands; }
+    const Hydrology::HydroEventConfig& EventConfig() const { return mEventConfig; }
+    bool CommandsRegistered() const { return mCommands.IsRegistered(); }
+
     // TEST HOOK: the sim the hydro.* readers currently point at (null = reads give 0).
     const Draoi::HexWorld::Hydrology::HydrologySimulation* FieldSourceSimulationForTest() const { return mFieldSource.Simulation(); }
 
@@ -111,6 +126,7 @@ public:
         Hydrology::ILauncherSource* launcherSource = nullptr;         // null: the spin-up keeps its configured launch mode
         SaveLoadModule* saveLoad = nullptr;                           // null: the participant is not registered
         const Dia::ValueSchema::ValueSchemaRegistry* schema = nullptr;   // null: no save schema is configured from hosts
+        Debug::ISimCommandHost* commandHost = nullptr;                   // null: the cow.hydro commands are not registered
     };
     void UseTestHosts(const TestHosts& hosts) { mTestHosts = hosts; mUseTestHosts = true; }
 
@@ -144,9 +160,22 @@ private:
     void UnwireWeather();
     void RebuildCellFields();     // clear + re-register hydro.* (a world was announced)
     void RefreshFieldSource();    // points the field source at the stage's committed sim (null before one is ready)
+    void ApplyEventConfig();      // the parsed hydro_events block -> history events, commands, balance tolerance
+    void OnStageCommit(const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week);   // the one commit observer
+    void TryRegisterCommands();   // soft: needs a command host; a refusal leaves none registered and the stage Degraded
     WeatherModule* ResolveWeather();
 
     Hydrology::HydrologyStage mStage;
+    // Debug and observation (after mStage: all borrow it). One commit observer fans out to history events, observation
+    // (health and Warnings) and metrics, once per applied step.
+    Hydrology::HydroEventConfig mEventConfig;
+    Hydrology::HydrologyMetrics mMetrics;
+    Hydrology::HydrologyHistoryEvents mHistoryEvents;
+    Hydrology::HydrologyObservation mObservation{ mStage };
+    Hydrology::QueuedSink mQueuedSink{ mStage };
+    Hydrology::HydrologyCommands mCommands{ mStage, mQueuedSink };
+    std::unique_ptr<Debug::ISimCommandHost> mCommandHostAdapter;
+    bool mCommandsPending = false;
     HydrologyPackParticipant mPackParticipant{*this};   // asset-bundle "hydro" kind; reaches the stage only when called
     Hydrology::HydrologySaveParticipant mSaveParticipant{ mStage };   // after mStage: borrows it
     SaveLoadModule* mSaveLoad = nullptr;   // borrowed; set while the participant is registered
@@ -218,6 +247,7 @@ private:
     Dia::ApplicationFlow::ModuleRef<Dia::DeferredStep::DeferredStepModule> mDeferredRef{this};   // spin-up capped launcher (WorldStepModule already hard-depends on it)
     Dia::ApplicationFlow::ModuleRef<SaveLoadModule> mSaveLoadRef{this};   // soft: absent means nothing is registered
     Dia::ApplicationFlow::ServiceStreamReader<Dia::ValueSchema::ValueSchemaService> mSchemaReader{this, "ValueSchemaService"};
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::SimQueryHostModule> mSimQueryRef{this};   // soft: absent means no commands
     Dia::ApplicationFlow::ModuleRef<WeatherModule> mWeatherRef{this};   // soft: absent means the fixed driver
 };
 

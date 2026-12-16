@@ -729,6 +729,8 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommands.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyHistoryEvents.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyHistoryEvents.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyMetrics.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyObservation.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

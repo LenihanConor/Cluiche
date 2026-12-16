@@ -5,6 +5,11 @@
 #include "HydrologyStageTestFixture.h"
 #include "../WorldStep/WorldStepTestRig.h"
 #include <DiaMessageBus/Bus.h>
+#include <DiaObservation/Metric/Counter.h>
+#include <DiaObservation/Metric/Gauge.h>
+#include <DiaObservation/Metric/MetricRegistry.h>
+#include <Shared/Debug/Testing/FakeSimCommandHost.h>
+#include <Shared/WorldSimNames.h>
 #include <DraoiHexWorldWeather/Testing/WeatherTestFixtures.h>
 #include <World/Hydrology/HydrologyMessages.h>
 #include <World/Weather/WeatherMessages.h>
@@ -406,4 +411,158 @@ TEST(HydrologyModule, DoStopDuringARunningSpinUpJobCancelsAndJoinsWithoutACrash)
     rig.module.CallStop();           // cancels and joins
     EXPECT_FALSE(rig.module.IsReady(5));
     EXPECT_FALSE(rig.module.GetStage().SpinUpRunning());
+}
+
+// ---- Task 27: observation wiring (metrics, health, commands) through the one commit observer ------------------------------
+// ACs 29 to 31 at module level; the unit-level cases are in TestHydrologyObservation.cpp.
+
+namespace
+{
+using CoW::Debug::Testing::FakeSimCommandHost;
+
+void UseHosts(Rig& rig, FakeSimCommandHost* commandHost)
+{
+    CoW::HydrologyModule::TestHosts hosts;
+    hosts.worldStep = &rig.harness.module;
+    hosts.bus = &rig.bus;
+    hosts.worldSource = &rig.source;
+    hosts.generationHold = &rig.hold;
+    hosts.commandHost = commandHost;
+    rig.module.UseTestHosts(hosts);
+}
+
+Dia::Observation::Metric::Gauge* BalanceGauge()
+{
+    return Dia::Observation::Metric::MetricRegistry::Instance().FindGauge(
+        StringCRC(CoW::World::MetricName(CoW::World::kHydro, "balance_error").c_str()));
+}
+
+struct CountingEventSink : public CoW::Hydrology::IHydrologyEventSink
+{
+    Dia::CellHistory::EmitResult Emit(const char*, uint32_t, const char*, const char*) override { ++count; return Dia::CellHistory::EmitResult::Ok; }
+    uint32_t count = 0;
+};
+}
+
+TEST(HydrologyModuleObservation, StartRegistersTheSixCommandsAndStopUnregistersThem)
+{
+    FakeSimCommandHost host;   // before the rig: the rig's stop unregisters through it
+    Rig rig;
+    UseHosts(rig, &host);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_EQ(6u, host.regCount);
+    EXPECT_TRUE(rig.module.CommandsRegistered());
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+    rig.module.CallStop();
+    EXPECT_EQ(6u, host.unregCount);
+    EXPECT_FALSE(rig.module.CommandsRegistered());
+}
+
+TEST(HydrologyModuleObservation, NoCommandHostMeansNoCommandsAndNoFault)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_FALSE(rig.module.CommandsRegistered());
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+}
+
+// AC 30: registration failure is Degraded naming the entry; a retry at the next world clears it
+TEST(HydrologyModuleObservation, ARefusedRegistrationIsDegradedNamingTheEntryAndANewWorldRetries)
+{
+    FakeSimCommandHost host;   // before the rig: the rig's stop unregisters through it
+    Rig rig;
+    host.failOnNth = 2;
+    UseHosts(rig, &host);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    EXPECT_FALSE(rig.module.CommandsRegistered());
+    EXPECT_EQ(HealthStatus::kDegraded, rig.module.GetStage().GetHealth().status);
+    EXPECT_EQ(StringCRC("cow.hydro.basins"), rig.module.GetStage().GetHealth().reason);
+    EXPECT_STREQ("cow.hydro.basins", rig.module.GetCommands().FailedEntryName());
+
+    host.failOnNth = 0;
+    rig.Announce(5);   // a new world re-attempts the registration
+    EXPECT_TRUE(rig.module.CommandsRegistered());
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+}
+
+// AC 29: written once per applied step from the committed totals; a discarded step writes nothing
+TEST(HydrologyModuleObservation, TheBalanceGaugeIsWrittenOncePerAppliedStepAndNotByADiscardedOne)
+{
+    Rig rig;
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    ASSERT_TRUE(rig.module.IsReady(5));
+    Dia::Observation::Metric::Gauge* gauge = BalanceGauge();
+    ASSERT_NE(nullptr, gauge);
+
+    gauge->Set(12345.0);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    const double expected = std::fabs(rig.module.GetStage().CommittedSim()->LastTotals().error);
+    EXPECT_DOUBLE_EQ(expected, gauge->Value());
+    EXPECT_NE(12345.0, gauge->Value());
+
+    gauge->Set(12345.0);
+    auto& stage = rig.module.GetStage();
+    stage.Capture(static_cast<Dia::DeferredStep::StepKey>(CoW::kDaysPerWeek * 2));
+    stage.Run(rig.exec);
+    stage.OnWorldComplete(6);   // the world changes mid-step: the step is discarded at Commit
+    stage.Commit();
+    EXPECT_DOUBLE_EQ(12345.0, gauge->Value());
+}
+
+TEST(HydrologyModuleObservation, OneAppliedStepRunsHistoryOnceAndHealthStaysOkOnACleanWeek)
+{
+    Rig rig;
+    CountingEventSink sink;
+    rig.module.GetHistoryEvents().SetEventSink(&sink);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    EXPECT_EQ(1u, rig.module.GetHistoryEvents().AppliedWeeks());
+    rig.Step(CoW::kDaysPerWeek * 2);
+    EXPECT_EQ(2u, rig.module.GetHistoryEvents().AppliedWeeks());
+    EXPECT_EQ(HealthStatus::kOK, rig.module.GetStage().GetHealth().status);
+}
+
+TEST(HydrologyModuleObservation, TheCommitObserverIsRemovedOnStop)
+{
+    Rig rig;
+    CountingEventSink sink;
+    rig.module.GetHistoryEvents().SetEventSink(&sink);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    ASSERT_EQ(1u, rig.module.GetHistoryEvents().AppliedWeeks());
+    rig.module.CallStop();
+    EXPECT_EQ(0u, rig.module.GetHistoryEvents().AppliedWeeks());   // reset on stop, not fed after it
+}
+
+// AC 30 at module level: a tolerance far below the pipeline's float noise makes the week a breach, then a generous one clears it
+TEST(HydrologyModuleObservation, AnOverToleranceWeekIsDegradedAndTheConfiguredToleranceIsRead)
+{
+    Rig rig;
+    rig.module.CallConfigure(R"({"hydro_events":{"balance_tolerance":1e-30}})");
+    ASSERT_TRUE(rig.module.ConfigOk());
+    EXPECT_FLOAT_EQ(1e-30f, rig.module.EventConfig().balanceTolerance);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    ASSERT_NE(0.0, rig.module.GetStage().CommittedSim()->LastTotals().error) << "the test needs a non-zero balance error";
+    EXPECT_EQ(HealthStatus::kDegraded, rig.module.GetStage().GetHealth().status);
+    EXPECT_EQ(StringCRC(CoW::Hydrology::kCauseBalanceOverTolerance), rig.module.GetStage().GetHealth().reason);
+}
+
+TEST(HydrologyModuleObservation, ABadHydroEventsKeyIsAConfigErrorNamingTheKey)
+{
+    HydrologyProbe module(StringCRC("HydrologyModule"));
+    module.CallConfigure(R"({"hydro_events":{"balance_tolerance":-1}})");
+    EXPECT_FALSE(module.ConfigOk());
+    EXPECT_EQ("hydro_events.balance_tolerance", module.ConfigErrorKey());
 }

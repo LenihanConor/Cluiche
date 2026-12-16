@@ -133,6 +133,13 @@ public:
     // Hooks OnCommit to `stage.SetCommitObserver` (builds the view from the committed sim, the stage's latched parameters
     // and StateReplaceCount()). `this` must outlive the stage's commits; call again or set an empty observer to detach.
     void AttachToStage(HydrologyStage& stage);
+    // What the AttachToStage observer does for one applied commit. A host that fans one commit observer out to several
+    // consumers (the module) calls this instead of AttachToStage.
+    void OnStageCommit(const HydrologyStage& stage, const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week);
+
+    // The lake-record tracker `find kind=records` reads; null before the first commit. Valid until the grid size changes
+    // (the next commit may replace it), so re-fetch after each commit.
+    const LakeRecordTracker* RecordTracker() const;
 
     // Events beyond the per-type cap since construction (a running total; never reset by ResetWorld).
     uint64_t EventsDropped() const { return mEventsDropped; }

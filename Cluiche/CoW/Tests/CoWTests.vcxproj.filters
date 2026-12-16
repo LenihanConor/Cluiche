@@ -2386,6 +2386,12 @@
     <ClCompile Include="Hydrology\TestHydrologyHistoryEvents.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyMetrics.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyObservation.cpp">
+      <Filter>CoW\World\Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

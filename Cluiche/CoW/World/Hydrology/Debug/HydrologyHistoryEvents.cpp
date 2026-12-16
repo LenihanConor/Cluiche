@@ -276,13 +276,24 @@ void HydrologyHistoryEvents::RunDetectors(const HydrologyCommitView& view)
     mEventsDropped += mLastDropped;
 }
 
+void HydrologyHistoryEvents::OnStageCommit(const HydrologyStage& stage, const Draoi::HexWorld::Hydrology::HydrologySimulation& sim,
+                                           uint64_t week)
+{
+    const HydrologyCommitView view = HydrologyCommitView::FromSim(sim, week, stage.LastLatchedParameters(), stage.StateReplaceCount(),
+                                                                  mRegionIds, mCapacityScratch);
+    OnCommit(view);
+}
+
+const LakeRecordTracker* HydrologyHistoryEvents::RecordTracker() const
+{
+    return mDet ? &mDet->lakes : nullptr;
+}
+
 void HydrologyHistoryEvents::AttachToStage(HydrologyStage& stage)
 {
     HydrologyStage* s = &stage;
     stage.SetCommitObserver([this, s](const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week) {
-        const HydrologyCommitView view = HydrologyCommitView::FromSim(sim, week, s->LastLatchedParameters(), s->StateReplaceCount(),
-                                                                      mRegionIds, mCapacityScratch);
-        OnCommit(view);
+        OnStageCommit(*s, sim, week);
     });
 }
 

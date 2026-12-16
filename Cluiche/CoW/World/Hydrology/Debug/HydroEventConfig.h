@@ -29,7 +29,7 @@ struct HydroConfigError
 };
 
 // The `hydro_events` block. Keys: flood_min_cells, dry_min_cells, record_margin, record_warmup_weeks,
-// freeze_up_fraction.
+// freeze_up_fraction, balance_tolerance.
 struct HydroEventConfig
 {
     uint32_t floodMinCells = 3;        // `flood_min_cells`, 1 to 1,000,000
@@ -37,6 +37,10 @@ struct HydroEventConfig
     float    recordMargin = 0.05f;     // `record_margin`, finite and >= 0 (level units)
     uint32_t recordWarmupWeeks = 4;    // `record_warmup_weeks`, 0 to 520
     float    freezeUpFraction = 0.5f;  // `freeze_up_fraction`, in (0, 1]
+    // `balance_tolerance`, finite and > 0: relative weekly water-balance tolerance. A week is over tolerance when
+    // |error| > balanceTolerance * max(in, out, 1) (spec Instrumentation: Feature 2's weekly tolerance; Feature 2 exports no
+    // constant, so 1e-4 is this feature's provisional default).
+    float    balanceTolerance = 1e-4f;
 
     FloodEpisodeConfig FloodConfig() const;
     DryRiverConfig     DryConfig(float lowFlowFraction, float floodMinFlow) const;

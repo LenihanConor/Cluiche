@@ -5,6 +5,7 @@
 #include <DiaObservation/Trace/DiaTrace.h>
 #include <DiaCore/FilePath/PathStore.h>
 #include <DraoiHexWorldWeather/WeatherInfluence.h>
+#include <Shared/CoWCalendar.h>
 #include <Shared/WorldSimNames.h>
 #include <World/Hydrology/HydrologySaveFields.h>
 #include <World/Hydrology/HydrologySidecarSource.h>
@@ -176,6 +177,28 @@ private:
 
 namespace {
 
+// Registration surface over the SimQueryHostModule, so every name is also announced to the Main-side DebugServer.
+class SimQueryModuleAdapter : public Debug::ISimCommandHost
+{
+public:
+    explicit SimQueryModuleAdapter(Cluiche::AppFlow::SimQueryHostModule& host) : mHost(host) {}
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterQuery(name.AsChar(), help, handler);
+    }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler handler) override
+    {
+        return mHost.RegisterCommand(name.AsChar(), help, handler);
+    }
+    bool Unregister(const Dia::Core::StringCRC& name, Debug::EntryKind) override
+    {
+        mHost.UnregisterQuery(name.AsChar());
+        return true;
+    }
+private:
+    Cluiche::AppFlow::SimQueryHostModule& mHost;
+};
+
 // `ref` is a catalogue alias (registered by AssetServiceModule::DoStart) or a literal path. Resolved when the module starts.
 std::string ResolveRef(const std::string& ref)
 {
@@ -236,7 +259,9 @@ void HydrologyModule::OnConfigure(const char* configJson)
     auto apply = [this]() {
         mStage.SetSpinUpWeeks(mSpinUpWeeks);
         mStage.SetStartColdness(mStartColdness);
+        ApplyEventConfig();
     };
+    mEventConfig = Hydrology::HydroEventConfig();
 
     if (configJson == nullptr || configJson[0] == '\0') { apply(); return; }
     Json::Value root;
@@ -272,6 +297,19 @@ void HydrologyModule::OnConfigure(const char* configJson)
             }
             mConfigPacks.push_back(packs[i]);
         }
+    }
+    if (root.isMember("hydro_events"))
+    {
+        Hydrology::HydroEventConfig parsed;
+        Hydrology::HydroConfigError cfgErr;
+        if (!Hydrology::ValidateHydroEventConfig(root["hydro_events"], parsed, cfgErr))
+        {
+            const std::string key = cfgErr.key.AsCStr()[0] == '\0' || std::string(cfgErr.key.AsCStr()) == "hydro_events"
+                                        ? std::string("hydro_events") : std::string("hydro_events.") + cfgErr.key.AsCStr();
+            fail(key.c_str(), cfgErr.message.AsCStr());
+            return;
+        }
+        mEventConfig = parsed;
     }
     if (root.isMember("spinup_weeks"))
     {
@@ -445,6 +483,57 @@ void HydrologyModule::RefreshFieldSource()
     mFieldSource.SetSimulation(mStage.CommittedSim());
 }
 
+void HydrologyModule::ApplyEventConfig()
+{
+    mHistoryEvents.SetConfig(mEventConfig);
+    mCommands.SetEventConfig(mEventConfig);
+    mObservation.SetBalanceTolerance(mEventConfig.balanceTolerance);
+}
+
+// The stage's one commit observer, once per APPLIED step on SimPU (never for a discarded one).
+void HydrologyModule::OnStageCommit(const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week)
+{
+    mHistoryEvents.OnStageCommit(mStage, sim, week);
+    mCommands.SetRecordTracker(mHistoryEvents.RecordTracker());   // the history may have rebuilt its detectors
+    const Draoi::HexWorld::Hydrology::WaterTotals& totals = sim.LastTotals();
+    mObservation.OnCommit(totals, week);
+    mMetrics.RecordBalance(totals.error);
+    mMetrics.RecordEventsDropped(mHistoryEvents.EventsDropped());
+}
+
+// Registers the six cow.hydro names once a command host exists (DoUpdate retries until it does; a new world retries a failed
+// registration). All-or-nothing: a refusal leaves no name registered and the stage Degraded naming the refused entry.
+void HydrologyModule::TryRegisterCommands()
+{
+    if (!mCommandsPending) { return; }
+    Debug::ISimCommandHost* host = nullptr;
+    if (mUseTestHosts)
+    {
+        host = mTestHosts.commandHost;
+    }
+    else
+    {
+        Cluiche::AppFlow::SimQueryHostModule* queryHost = mSimQueryRef.Get();
+        if (queryHost == nullptr) { return; }
+        if (!mCommandHostAdapter) { mCommandHostAdapter = std::make_unique<SimQueryModuleAdapter>(*queryHost); }
+        host = mCommandHostAdapter.get();
+    }
+    if (host == nullptr) { return; }
+    mCommandsPending = false;
+    if (!mCommands.IsRegistered())
+    {
+        if (!mCommands.Register(*host))
+        {
+            DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: cow.hydro command registration refused at '%s'; none registered, stage Degraded",
+                          mCommands.FailedEntryName());
+            mObservation.ReportCommandRegistrationFailure(mCommands.FailedEntryName());
+            return;
+        }
+        DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: %u cow.hydro commands registered", static_cast<unsigned>(Hydrology::HydrologyCommands::kCommandCount));
+    }
+    if (mObservation.CommandRegistrationFailed()) { mObservation.ClearCommandRegistrationFailure(); }
+}
+
 // Clear first (the readers point into mFieldSource), then register again: no duplicates, no stale readers.
 void HydrologyModule::RebuildCellFields()
 {
@@ -564,6 +653,33 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
         mOwnedSource = std::make_unique<Hydrology::HydrologyFileSidecarSource>(ResolveRef(mSidecarRef));
         mSidecarSource = mOwnedSource.get();
     }
+    if (mOwnedSource)
+    {
+        // params save_defaults: the production sidecar read and write (the file the source reads).
+        mCommands.SetSidecarIO(
+            [this](std::string& text, std::string& path) {
+                path = ResolveRef(mSidecarRef);
+                std::string error;
+                return ReadRef(mSidecarRef, text, error);
+            },
+            [this](const std::string& text) {
+                std::ofstream out(ResolveRef(mSidecarRef), std::ios::binary | std::ios::trunc);
+                out << text;
+                return out.good();
+            });
+    }
+    // The day the next weekly Capture runs (strictly after the latest key, weeks sit on multiples of 7) and the defer lag.
+    mCommands.SetDayProvider([this]() {
+        Debug::ParamDayInfo d;
+        if (mWorldStep != nullptr)
+        {
+            const uint64_t latest = static_cast<uint64_t>(mWorldStep->GetCurrentKey());
+            d.effectiveDay = static_cast<uint32_t>((latest / kDaysPerWeek + 1u) * kDaysPerWeek);
+            d.deferLag = mWorldStep->IsDeferred() ? mWorldStep->GetConfig().applyAfterSteps : 0u;
+        }
+        return d;
+    });
+    ApplyEventConfig();
     if (mSidecarSource != nullptr)
     {
         std::vector<Json::Value> active;
@@ -639,6 +755,11 @@ Dia::ApplicationFlow::StartResult HydrologyModule::DoStart()
             DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: a bus subscription failed (handler pool full?)");
         }
     }
+    mStage.SetCommitObserver([this](const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week) {
+        OnStageCommit(sim, week);
+    });
+    mCommandsPending = true;
+    TryRegisterCommands();
     mStage.NotifySubscribed();   // generation may now announce worlds: we are listening
     if (mWorldGen != nullptr && mWorldGen->GetWorldRevision() > 0)
     {
@@ -745,6 +866,7 @@ void HydrologyModule::DoUpdate(const Dia::SimTime::SimTimeContext&)
         mStage.QueueReload();   // one per update however many files changed; applied (and read) at the next Capture
     }
     mStage.Update();   // spin-up slot poll and the no-water-input fault check
+    TryRegisterCommands();
     mCellReadsForbidden = mWorldGen != nullptr && mWorldGen->AreCellFieldReadsForbidden();
     RefreshFieldSource();   // a spun-up world becomes readable here
 }
@@ -759,7 +881,11 @@ void HydrologyModule::OnWorldComplete(const WorldGenerationComplete& msg)
         mStage.SetRegistry(mRegistry);
     }
     TryLoadParameters();
-    mStage.OnWorldComplete(msg.worldRevision);
+    mHistoryEvents.ResetWorld();
+    mObservation.ResetWorld();
+    mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so a failed registration is re-attempted (and re-reported) after it
+    mCommandsPending = true;
+    TryRegisterCommands();
 }
 
 void HydrologyModule::OnWorldFailed()
@@ -778,6 +904,16 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     mRegistered = false;
     mWorldStep = nullptr;
     UnregisterSaveParticipant();
+    mCommands.Unregister();   // before the adapter and the host go
+    mCommandHostAdapter.reset();
+    mCommands.SetRecordTracker(nullptr);
+    mCommands.SetDayProvider(nullptr);
+    mCommands.SetSidecarIO(nullptr, nullptr);
+    mCommandsPending = false;
+    mObservation.ClearCommandRegistrationFailure();
+    mObservation.ResetWorld();
+    mHistoryEvents.ResetWorld();
+    mStage.SetCommitObserver(nullptr);
     mSchemaAttempted = false;
     mFieldSource.SetSimulation(nullptr);
     mCellFields.Clear();
