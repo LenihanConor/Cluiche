@@ -12,7 +12,6 @@
 #include "Types/InspectorPublishEvent.h"
 #include "Types/InspectorPublishStreamSink.h"
 
-namespace Dia { namespace DebugServer { class DebugServer; } }
 namespace Dia { namespace AIBudget    { class AIBudgetModule; } }
 
 namespace Cluiche { namespace AppFlow {
@@ -21,6 +20,12 @@ class AIInspectorModule : public Dia::ApplicationFlow::SimModule
 {
 public:
     static const Dia::Core::StringCRC kTypeId;
+
+    // Topics the DiaAIInspector editor plugin subscribes to.
+    static const Dia::Core::StringCRC kBudgetTopic;   // "ai_budget.state"
+    static const Dia::Core::StringCRC kUtilityTopic;  // "utility_ai.state"
+    static const Dia::Core::StringCRC kRulesTopic;    // "rules.state"
+    static const Dia::Core::StringCRC kHTNTopic;      // "htn.state"
     static constexpr Dia::ApplicationFlow::PUAffinity kAllowedPUs = Dia::ApplicationFlow::PUAffinity::kSim;
     static constexpr const char* kDescription = "Pushes AI inspector payloads (budget/utility/rules/HTN) to the debug server";
 
@@ -36,6 +41,7 @@ protected:
 private:
 protected:
     void PushBudget(float deltaTime);
+    Json::Value BuildBudgetPayload() const;
 
     // AIBudgetModule resolved at DoStart() — uses kInstanceId, not kTypeId,
     // so cannot use ModuleRef<T> default. Resolved manually via PU module search.
@@ -72,8 +78,6 @@ private:
     // Sim-side sink: kLatest/kOrdered publishes travel to Main over the InspectorPublish stream.
     InspectorPublishStreamSink mPublishSink{
         [this](const InspectorPublishEvent& e) { return mPublishWriter.Send(e); }};
-
-    Dia::DebugServer::DebugServer* mDebugServer = nullptr;
 
     // UtilityAI/Rules/HTN: last hash for change detection
     unsigned int mUtilityAILastHash = 0;

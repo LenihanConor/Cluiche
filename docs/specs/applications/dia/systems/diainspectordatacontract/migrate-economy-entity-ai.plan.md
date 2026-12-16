@@ -1,0 +1,14 @@
+**Spec:** @docs/specs/applications/dia/systems/diainspectordatacontract/migrate-economy-entity-ai.md
+**Status:** In Progress
+
+The spec has no task list; tasks are derived from its Design and acceptance criteria. Findings that shaped the tasks: `AIInspectorModule` and `EconomyInspectorModule` are declared in no stage manifest today (only in `registeredtypes.diaschema`), so neither is instantiated live; `DiaAIInspector` has no UI html in the tree, so the diaaiinspector spec's payload schemas are the contract; `CluicheTest` `CellLayersViewerTestStageModule` (SimPU) still reads `DebugServerService`, so that stream stays.
+
+| # | Task | Test | Status | Model | Notes |
+|---|------|------|--------|-------|-------|
+| 1 | AI: ODQ 1 decided = rename game side to `ai_budget.state`/`utility_ai.state`/`rules.state`/`htn.state` (editor, plugin docs and diaaiinspector spec all use these; only the game deviates). Align payloads to the diaaiinspector spec schemas (budget keys, utility `id`). Drop `mDebugServer` and the `DebugServerService` lookup from `AIInspectorModule`. All four `kLatest` | RED-GREEN: AC3 unit side, AC5 (update `TestAIInspectorModule`: topic names + shapes) | Pending | sonnet | |
+| 2 | Economy: `EconomyInspectorModule` owns an `InspectorPublishStreamSink` over an `InspectorPublish` writer; activate sources with it; tick with constant (1,1) counts as Blackboard does; drop `mDebugServer`; test seam `ActivateSources(sink)` | RED-GREEN: AC1 (fake-sink GoogleTest: 4 topics arrive, modes schema/instances/modifiers `kLatest`, events `kOrdered`) | Pending | sonnet | |
+| 3 | Manifests: declare `EconomyInspectorModule` (EconomyTestStage) and `AIInspectorModule` (AIDecisionTestStage) with `InspectorPublish` writes and dependencies; `dia validate manifest` | AC1/AC3 wiring: `dia validate manifest`, `dia check deps`, build | Pending | sonnet | |
+| 4 | Entity: test that `entity.inspect` is retained (`kLatest`; late subscriber sees last push) | AC2: GoogleTest through the host sink path | Pending | sonnet | |
+| 5 | Live: F6 journey `aiinspector/test_live_ai.py` (`game="cluichetest/AIDecisionTestStage"`, count >= 1 per AI topic); Economy live per ODQ 2 (EconomyTestStage hosts economy content: add `economyinspector` journey if the plugin exists, else unit only and F7) | AC3, AC1 live: `dia test e2e --suite cluicheeditor/default` | Pending | sonnet | |
+| 6 | Precommit rule: no `DebugServer*` in SimPU modules under `Cluiche/CluicheGameBaseline/Modules/` (allow-list the Main-PU host modules); document in `DebugServerHostModule.h` why `DebugServerService` stays (CluicheTest SimPU reader) | RED-GREEN: AC4 (pytest: fails on a seeded SimPU module, passes on the tree) | Pending | sonnet | |
+| 7 | Close-out: full suite, observation scan, spec Done | `dia pipeline --target googletest` | Pending | sonnet | |

@@ -35,6 +35,7 @@ public:
     }
 
     using AIInspectorModule::PushBudget;
+    using AIInspectorModule::BuildBudgetPayload;
 };
 
 // Minimal stand-in for AIBudgetModule — exposes only Configure so tests can
@@ -163,6 +164,39 @@ TEST(DiaAIInspectorModule_Budget, FrameFields_BudgetMsFromConfigure)
     EXPECT_EQ(frame.systemsRun,      0);
     EXPECT_EQ(frame.systemsDeferred, 0);
     EXPECT_FLOAT_EQ(frame.budgetMs,  2.0f);
+}
+
+TEST(DiaAIInspectorModule_Topics, MatchEditorPluginSubscriptions)
+{
+    EXPECT_EQ(Cluiche::AppFlow::AIInspectorModule::kBudgetTopic,  Dia::Core::StringCRC("ai_budget.state"));
+    EXPECT_EQ(Cluiche::AppFlow::AIInspectorModule::kUtilityTopic, Dia::Core::StringCRC("utility_ai.state"));
+    EXPECT_EQ(Cluiche::AppFlow::AIInspectorModule::kRulesTopic,   Dia::Core::StringCRC("rules.state"));
+    EXPECT_EQ(Cluiche::AppFlow::AIInspectorModule::kHTNTopic,     Dia::Core::StringCRC("htn.state"));
+}
+
+TEST(DiaAIInspectorModule_Budget, Payload_FollowsSpecShape)
+{
+    auto mod       = std::make_unique<AIInspectorModuleTestable>();
+    auto budgetMod = std::make_unique<AIBudgetModuleStub>();
+    budgetMod->Configure("{\"budgetUs\":2000}");
+    mod->SetBudgetModule(budgetMod.get());
+    mod->PushBudget(0.016f);
+    mod->PushBudget(0.016f);
+
+    const Json::Value p = mod->BuildBudgetPayload();
+    EXPECT_TRUE(p.isMember("frame"));
+    EXPECT_EQ(p["budget_us"].asInt(), 2000);
+    EXPECT_EQ(p["used_us"].asInt(), 0);
+    EXPECT_EQ(p["systems_run"].asInt(), 0);
+    EXPECT_EQ(p["systems_deferred"].asInt(), 0);
+    EXPECT_FALSE(p.isMember("frames"));
+    EXPECT_FALSE(p.isMember("budgetMs"));
+    ASSERT_TRUE(p["history"].isArray());
+    ASSERT_EQ(p["history"].size(), 2u);
+    EXPECT_TRUE(p["history"][0].isMember("frame"));
+    EXPECT_TRUE(p["history"][0].isMember("used_us"));
+    EXPECT_TRUE(p["history"][0].isMember("systems_run"));
+    EXPECT_TRUE(p["history"][0].isMember("systems_deferred"));
 }
 
 #endif // DIA_DEBUG

@@ -4,8 +4,6 @@
 
 #include <DiaApplicationFlow/RegistrationMacrosV2.h>
 #include <DiaApplicationFlow/Application.h>
-#include <DiaApplicationFlow/IApplicationInspectable.h>
-#include <DiaApplicationFlow/Streams/ServiceStreamStore.h>
 #include <DiaApplicationFlow/ProcessingUnit.h>
 #include <DiaEntity/Domain.h>
 #include <DiaObservation/Log/DiaLog.h>
@@ -26,7 +24,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "Modules/DebugServerHostModule.h"
 #include "Modules/EntityModule.h"
 
 // ---------------------------------------------------------------------------
@@ -58,6 +55,10 @@ std::unordered_map<uint32_t, EntityHTNState> sHTNHistory;
 namespace Cluiche { namespace AppFlow {
 
 const Dia::Core::StringCRC AIInspectorModule::kTypeId("AIInspectorModule");
+const Dia::Core::StringCRC AIInspectorModule::kBudgetTopic("ai_budget.state");
+const Dia::Core::StringCRC AIInspectorModule::kUtilityTopic("utility_ai.state");
+const Dia::Core::StringCRC AIInspectorModule::kRulesTopic("rules.state");
+const Dia::Core::StringCRC AIInspectorModule::kHTNTopic("htn.state");
 
 AIInspectorModule::AIInspectorModule(const Dia::Core::StringCRC& instanceId)
     : SimModule(instanceId)
@@ -73,23 +74,6 @@ void AIInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
 Dia::ApplicationFlow::StartResult AIInspectorModule::DoStart()
 {
     DIA_LOG_INFO("Application", "AIInspectorModule::DoStart");
-
-    // Resolve the DebugServer pointer via the cross-PU service stream.
-    auto* app = dynamic_cast<Dia::ApplicationFlow::IApplicationInspectable*>(GetApplication());
-    if (app)
-    {
-        auto* store = app->FindStream(
-            Dia::Core::StringCRC(DebugServerHostModule::kServiceStreamId));
-        auto* typed = dynamic_cast<
-            Dia::ApplicationFlow::ServiceStreamStore<Dia::DebugServer::DebugServer*>*>(store);
-        if (typed)
-            mDebugServer = typed->Get();
-        else
-            DIA_LOG_WARNING("Application", "AIInspectorModule: DebugServerService stream not found or wrong type");
-    }
-
-    if (!mDebugServer)
-        DIA_LOG_WARNING("Application", "AIInspectorModule: no DebugServer — AI data will still be streamed");
 
     // Resolve AIBudgetModule from the same PU (graceful — may not be present on all stages).
     // AIBudgetModule uses kInstanceId rather than kTypeId, so we use FindModule directly.
@@ -124,7 +108,6 @@ void AIInspectorModule::DoUpdate(const Dia::SimTime::SimTimeContext& ctx)
 Dia::ApplicationFlow::StopResult AIInspectorModule::DoStop()
 {
     DIA_LOG_INFO("Application", "AIInspectorModule::DoStop");
-    mDebugServer  = nullptr;
     mBudgetModule = nullptr;
     return Dia::ApplicationFlow::StopResult::kDone;
 }
@@ -165,8 +148,19 @@ void AIInspectorModule::PushBudget(float deltaTime)
 
     mBudgetAccSec -= kBudgetPeriodSec;
 
-    // Build JSON payload from ring buffer (oldest first)
-    Json::Value frames(Json::arrayValue);
+    InspectorPublishEvent evt;
+    evt.topic   = kBudgetTopic;
+    evt.payload = BuildBudgetPayload();
+
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
+}
+
+// Spec shape (diaaiinspector ai_budget.state): ms converted to integer microseconds.
+Json::Value AIInspectorModule::BuildBudgetPayload() const
+{
+    auto toUs = [](float ms) { return static_cast<int>(ms * 1000.0f + 0.5f); };
+
+    Json::Value history(Json::arrayValue);
     const int count = mBudgetHistoryCount;
     const int head  = mBudgetHistoryHead;
     for (int i = 0; i < count; ++i)
@@ -174,22 +168,34 @@ void AIInspectorModule::PushBudget(float deltaTime)
         const int idx = (head - count + i + kBudgetHistoryDepth) % kBudgetHistoryDepth;
         const BudgetFrame& f = mBudgetHistory[idx];
         Json::Value entry;
-        entry["frameIndex"]      = f.frameIndex;
-        entry["usedMs"]          = f.usedMs;
-        entry["systemsRun"]      = f.systemsRun;
-        entry["systemsDeferred"] = f.systemsDeferred;
-        entry["budgetMs"]        = f.budgetMs;
-        frames.append(entry);
+        entry["frame"]            = f.frameIndex;
+        entry["used_us"]          = toUs(f.usedMs);
+        entry["systems_run"]      = f.systemsRun;
+        entry["systems_deferred"] = f.systemsDeferred;
+        history.append(entry);
     }
 
-    InspectorPublishEvent evt;
-    evt.topic = Dia::Core::StringCRC("ai.budget");
-    evt.payload["frames"]       = frames;
-    evt.payload["frameCount"]   = count;
-    evt.payload["budgetMs"]     = budgetMs;
-    evt.payload["registeredSystems"] = budgetMod->GetScheduler().GetRegisteredCount();
-
-    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
+    Json::Value payload;
+    if (count > 0)
+    {
+        const int lastIdx = (head - 1 + kBudgetHistoryDepth) % kBudgetHistoryDepth;
+        const BudgetFrame& last = mBudgetHistory[lastIdx];
+        payload["frame"]            = last.frameIndex;
+        payload["budget_us"]        = toUs(last.budgetMs);
+        payload["used_us"]          = toUs(last.usedMs);
+        payload["systems_run"]      = last.systemsRun;
+        payload["systems_deferred"] = last.systemsDeferred;
+    }
+    else
+    {
+        payload["frame"]            = 0;
+        payload["budget_us"]        = 0;
+        payload["used_us"]          = 0;
+        payload["systems_run"]      = 0;
+        payload["systems_deferred"] = 0;
+    }
+    payload["history"] = history;
+    return payload;
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +252,15 @@ void AIInspectorModule::PushUtilityAI()
 
         // Build entity entry
         Json::Value entityEntry;
-        entityEntry["index"]     = static_cast<int>(entity.GetIndex());
+        entityEntry["id"]        = static_cast<int>(entity.GetIndex());
+        if (ids.Size() > 0)
+        {
+            int w = 0;
+            for (uint32_t s2 = 1; s2 < scores.Size() && s2 < ids.Size(); ++s2)
+                if (scores[s2] > scores[w])
+                    w = static_cast<int>(s2);
+            entityEntry["winner"] = ids[w].Value();
+        }
 
         const char* dbgName = domain.GetDebugName(entity);
         entityEntry["name"] = dbgName ? dbgName : "";
@@ -271,7 +285,7 @@ void AIInspectorModule::PushUtilityAI()
     mUtilityAILastHash = newHash;
 
     InspectorPublishEvent evt;
-    evt.topic            = Dia::Core::StringCRC("ai.utility");
+    evt.topic            = kUtilityTopic;
     evt.payload["entities"] = entities;
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
 
@@ -351,7 +365,7 @@ void AIInspectorModule::PushRules()
     mRulesLastHash = hashAccum;
 
     InspectorPublishEvent evt;
-    evt.topic              = Dia::Core::StringCRC("ai.rules");
+    evt.topic              = kRulesTopic;
     evt.payload["frame"]      = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["debug_only"] = true;
     evt.payload["entities"]   = entities;
@@ -499,7 +513,7 @@ void AIInspectorModule::PushHTN()
     mHTNLastHash = newHash;
 
     InspectorPublishEvent evt;
-    evt.topic            = Dia::Core::StringCRC("ai.htn");
+    evt.topic            = kHTNTopic;
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["entities"] = entities;
 
