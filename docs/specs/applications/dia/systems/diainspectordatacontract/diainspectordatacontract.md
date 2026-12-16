@@ -53,7 +53,7 @@ Live data reaches the eight inspectors over four different paths with different 
 
 | # | Feature | Summary | Spec | Status |
 |---|---------|---------|------|--------|
-| 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Approved |
+| 1 | Editor topic retention and native state | `LiveConnectionPluginBase` keeps the latest payload per topic (byte cap; last N for ordered topics) and registers `<plugin>.get_state` → `{connected, topics:{t:{count, ageMs, payload}}}`. Unblocks EditorAutomation F6 | [editor-topic-retention.md](editor-topic-retention.md) | Done |
 | 2 | Inspector publish channel and open host | One Sim→Main `InspectorPublish` stream `{topic, payload, mode}`; host drains to `PublishTopic`/`PublishTopicOrdered`; publishers register instead of `mSources[5]`; `DebugServerPush` folds into it | Spec needed | Not started |
 | 3 | Blackboard on SimPU | SimPU `BlackboardInspectorModule` owns the registry and source; host drops `DiaBlackboard`; Arena registers its board (CluicheTest wiring); Blackboard live journey | Spec needed | Not started |
 | 4 | Migrate Economy, Entity and AI | Economy stops holding `DebugServer*`; Entity/AI move from `NotifySubscribers` to the channel with the right mode per topic | Spec needed | Not started |

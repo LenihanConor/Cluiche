@@ -1,7 +1,7 @@
 # Feature Spec: Editor Topic Retention and Native State
 
 **Parent:** @docs/specs/applications/dia/systems/diainspectordatacontract/diainspectordatacontract.md
-**Status:** Approved (2026-12-15, user)
+**Status:** Done (2026-12-15, user)
 
 ## Summary
 
