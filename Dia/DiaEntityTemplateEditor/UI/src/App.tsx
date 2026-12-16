@@ -250,7 +250,7 @@ export default function App() {
     };
 
     return (
-        <div style={rootStyle} data-testid="app-root">
+        <div style={rootStyle} data-testid="et-root">
             {!projectValid && (
                 <div
                     data-testid="project-overlay"

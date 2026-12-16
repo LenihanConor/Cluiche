@@ -60,9 +60,9 @@ beforeEach(() => {
 });
 
 describe('App', () => {
-    it('renders app-root without crashing', () => {
+    it('renders et-root without crashing', () => {
         render(<App />);
-        expect(screen.getByTestId('app-root')).toBeInTheDocument();
+        expect(screen.getByTestId('et-root')).toBeInTheDocument();
     });
 
     it('shows project-overlay when projectValid is false (initial state)', () => {

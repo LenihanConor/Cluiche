@@ -103,6 +103,32 @@
                 "fixture"
             ],
             "type": "json"
+        },
+        {
+            "content_hash": 0,
+            "id": "diaentitytemplate.small_hero",
+            "references": [],
+            "scope": "global",
+            "source_path": "content/small_hero.diaentitytemplate",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "fixture"
+            ],
+            "type": "diaentitytemplate"
+        },
+        {
+            "content_hash": 0,
+            "id": "diascene.small_alpha",
+            "references": [],
+            "scope": "global",
+            "source_path": "stages/alpha.diascene",
+            "stage_name": "",
+            "status": "active",
+            "tags": [
+                "fixture"
+            ],
+            "type": "diascene"
         }
     ]
 }

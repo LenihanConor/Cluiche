@@ -1,6 +1,7 @@
 {
     "name": "alpha",
     "manifest": "stages/alpha.diaapp",
+    "scene": "alpha.diascene",
     "tags": ["fixture"],
     "description": "Fixture stage",
     "config": {

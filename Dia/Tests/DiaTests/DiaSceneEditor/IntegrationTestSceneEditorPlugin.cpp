@@ -75,6 +75,26 @@ TEST_F(SceneEditorPluginTest, OnLoad_HandlerRegistered_GetStageList)
 	EXPECT_TRUE(r.isMember("success"));
 }
 
+TEST_F(SceneEditorPluginTest, GetState_NothingLoaded_ReportsLoadedWithNoSceneAndNoSelection)
+{
+	Json::Value r = Invoke("scene_editor.get_state");
+	EXPECT_TRUE(r["loaded"].asBool());
+	EXPECT_FALSE(r["scene_loaded"].asBool());
+	EXPECT_EQ(r["scene_path"].asString(), "");
+	EXPECT_EQ(r["selection"]["id"].asString(), "");
+}
+
+TEST_F(SceneEditorPluginTest, GetState_AfterSetSelection_ReportsSelection)
+{
+	Json::Value sel(Json::objectValue);
+	sel["type"] = "entity";
+	sel["id"]   = "spawn";
+	Invoke("scene_editor.set_selection", sel);
+	Json::Value r = Invoke("scene_editor.get_state");
+	EXPECT_EQ(r["selection"]["type"].asString(), "entity");
+	EXPECT_EQ(r["selection"]["id"].asString(), "spawn");
+}
+
 // ===========================================================================
 // OnUnload removes all handlers
 // ===========================================================================

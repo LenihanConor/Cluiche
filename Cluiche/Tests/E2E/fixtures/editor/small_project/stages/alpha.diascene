@@ -1,0 +1,19 @@
+{
+  "scene2d": {
+    "world_bounds": { "mBottomLeft": [0, 0], "mTopRight": [100, 100] },
+    "layers": [
+      { "id": {"value": "main"}, "sort_order": 0, "parallax": [1.0, 1.0], "sort_policy": {"value": "insertion"}, "enabled": true }
+    ],
+    "cameras": [],
+    "lights": [],
+    "entities": [
+      {
+        "id": {"value": "small_spawn"},
+        "name": {"value": "small_spawn"},
+        "blueprint": {"value": "small_hero"},
+        "enabled": true,
+        "instance_data": {}
+      }
+    ]
+  }
+}

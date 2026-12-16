@@ -1,0 +1,13 @@
+{
+	"entity_template" : 
+	{
+		"components" : 
+		[
+			{
+				"fields" : {},
+				"type" : "cluichetest.transform"
+			}
+		],
+		"id" : ""
+	}
+}

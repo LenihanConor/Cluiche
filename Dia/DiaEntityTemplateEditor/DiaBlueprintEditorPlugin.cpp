@@ -129,6 +129,7 @@ namespace Dia
 			else
 				DIA_LOG_WARNING("Editor", "DiaEntityTemplateEditorPlugin: OnPluginLoad — model is null");
 
+			mLoadedPath[0] = '\0';
 			RegisterRequestHandlers();
 
 			// T2: register this plugin as the handler for blueprint asset types in the catalogue.
@@ -405,6 +406,7 @@ namespace Dia
 
 					const char* ext    = strrchr(resolvedPath, '.');
 					const char* topKey = BlueprintFileHandler::TopLevelKeyForExtension(ext ? ext : "");
+					strncpy_s(mLoadedPath, kDiagamePathLength, data["path"].asCString(), _TRUNCATE);
 					Json::Value result;
 					result["success"]    = true;
 					result["properties"] = mPropertyController.BuildPropertyJson(blueprintRoot, topKey, mSchemaReader);
@@ -678,6 +680,21 @@ namespace Dia
 				d.meta.paramCount = paramCount;
 				api->RegisterAction(d);
 			};
+
+			// 0. get_state (read-only): the minimum the F7 smoke journey asserts.
+			reg("entity_template_editor.get_state",
+			    "Returns { loaded, project_valid, loaded_path } for the Entity Template Editor: the catalogue-relative "
+			    "path of the blueprint most recently loaded into the panel (empty if none). Read-only; used by the "
+			    "editor smoke journey.",
+			    "entity_template_editor",
+			    Dia::API::CommandEffect::kObserve,
+			    [this](const Json::Value& /*data*/) -> Json::Value {
+			        Json::Value r;
+			        r["loaded"]        = true;
+			        r["project_valid"] = mDiagamePath[0] != '\0';
+			        r["loaded_path"]   = mLoadedPath;
+			        return r;
+			    });
 
 			// 1. get_project_state
 			reg("entity_template_editor.get_project_state",

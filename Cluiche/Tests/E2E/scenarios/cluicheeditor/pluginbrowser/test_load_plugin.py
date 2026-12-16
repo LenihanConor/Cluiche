@@ -16,5 +16,5 @@ pytestmark = pytest.mark.journey(plugin="pluginbrowser", checks=["load_and_regis
 
 def test_load_then_unload_plugin_from_the_browser(editor_client, editor_ui):
     added = editor_checks.load_and_register(ui=editor_ui, client=editor_client, plugin_type=PLUGIN,
-                                            panel_dir=PANEL_DIR, ready_testid="app-root")
+                                            panel_dir=PANEL_DIR, ready_testid="et-root")
     assert added, "loading registered no actions"

@@ -6,7 +6,7 @@ directly: `editor_fixtures.prepare_fixture(name, run_dir)` copies one into the r
 | Fixture | Content |
 |---|---|
 | `empty_project` | No assets, one boot stage |
-| `small_project` | 8 catalogue entries, 2 stages |
+| `small_project` | 10 catalogue entries (incl. one entity template and one scene), 2 stages (alpha has a scene with one entity) |
 | `large_project` | 120 catalogue entries (generated) |
 
 ## Large fixture size

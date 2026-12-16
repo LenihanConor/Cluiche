@@ -17,6 +17,9 @@
         "scenarios/cluicheeditor/outputconsole/test_filter_log.py",
         "scenarios/cluicheeditor/schemabrowser/test_select_message.py",
         "scenarios/cluicheeditor/pythonconsole/test_run_expression.py",
-        "scenarios/cluicheeditor/pipeline/test_toggle_force.py"
+        "scenarios/cluicheeditor/pipeline/test_toggle_force.py",
+        "scenarios/cluicheeditor/assetcatalogue/test_delete_record.py",
+        "scenarios/cluicheeditor/entitytemplateeditor/test_select_template.py",
+        "scenarios/cluicheeditor/sceneeditor/test_select_entity.py"
     ]
 }

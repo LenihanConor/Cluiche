@@ -9,10 +9,6 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaAssetCatalogueEditor",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaAssetRuntimeInspector",
       "reason": "pre-existing"
     },
@@ -29,19 +25,11 @@
       "reason": "pre-existing"
     },
     {
-      "plugin": "DiaEntityTemplateEditor",
-      "reason": "pre-existing"
-    },
-    {
       "plugin": "DiaPerfInspector",
       "reason": "pre-existing"
     },
     {
       "plugin": "DiaScalarFieldInspector",
-      "reason": "pre-existing"
-    },
-    {
-      "plugin": "DiaSceneEditor",
       "reason": "pre-existing"
     },
     {

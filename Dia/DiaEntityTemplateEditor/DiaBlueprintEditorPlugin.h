@@ -49,6 +49,7 @@ namespace Dia
 			static const unsigned int kDiagameDirLength  = 512;
 			char mDiagamePath[kDiagamePathLength] = {};
 			char mDiagameDir[kDiagameDirLength]   = {};
+			char mLoadedPath[kDiagamePathLength]  = {};   // catalogue-relative path of the blueprint last loaded (get_state)
 		};
 	}
 }

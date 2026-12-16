@@ -64,3 +64,7 @@ dependencies:
 # DiaAssetCatalogueEditor
 
 **Asset-type editor routes:** `AssetTypeEditorRegistry` maps assetTypeId to editor plugin type, seeded with built-in routes and consulted by `asset_catalogue.open_asset` (no route: OS default app). Other plugins add and remove routes via bridge handlers `asset_catalogue.register_type_editor` and `asset_catalogue.unregister_type_editor`, both taking `{assetType, editorPluginType}` (responses: `registered` / `removed`). Register never overrides an existing route; unregister only removes a route mapped to the same editor, so built-ins and other plugins routes are safe. Game-scoped plugins use the `DiaEditor/Plugin/AssetRoutes.h` helpers from OnLoad/OnUnload.
+
+## UI contract (EditorAutomation F7)
+
+Stable `data-testid`s used by `scenarios/cluicheeditor/assetcatalogue/test_delete_record.py`: `ac-root`, `ac-row-<record id>` (one per listed record; its `class` gains `selected` when selected), `ac-delete`, `ac-delete-confirm`. Native state: the existing `asset_catalogue.get_state` (`path`, `dirty`, `records[]`); no new command. Enforced by `scenarios/cluicheeditor/test_catalogue_scene_testids.py`. The panel is pinned, so the journey does not use `load_and_register`.

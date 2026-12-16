@@ -488,7 +488,7 @@
   <div class="spacer"></div>
 </div>
 
-<div class="main">
+<div class="main" data-testid="se-root">
   <div class="lcol" id="lcol">
     <div class="no-scene-overlay" id="no-scene-overlay" style="display:none">
       <span class="hint">No scene assigned to this stage.</span>
@@ -1221,6 +1221,8 @@ function buildItemRow(item) {
   row.className = `item${isSel ? ' sel' : ''}${isDisabled && item._type !== 'camera' ? ' disabled' : ''}`;
   row.dataset.type = item._type;
   row.dataset.id = item.id;
+  row.setAttribute('data-testid', 'se-item-' + item._type + '-' + item.id);
+  row.setAttribute('aria-selected', isSel ? 'true' : 'false');
 
   let iconCssClass, iconChar;
   switch (item._type) {

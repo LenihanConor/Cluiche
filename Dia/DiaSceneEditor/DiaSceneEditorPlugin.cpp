@@ -652,6 +652,20 @@ namespace Dia
 					return result;
 				});
 
+			// <prefix>.get_state (read-only): the minimum the F7 smoke journey asserts.
+			RegisterHandler(
+				Dia::Core::StringCRC("scene_editor.get_state"),
+				[this](const Json::Value& /*data*/) -> Json::Value
+				{
+					Json::Value result;
+					result["loaded"]       = true;
+					result["scene_loaded"] = !mLoadedSceneRoot.isNull();
+					result["scene_path"]   = mLoadedScenePath;
+					result["selection"]    = mHierarchyController.GetSelectionJson();
+					result["dirty"]        = IsDirty();
+					return result;
+				});
+
 			RegisterHandler(
 				Dia::Core::StringCRC("scene_editor.get_dirty_state"),
 				[this](const Json::Value& /*data*/) -> Json::Value
@@ -1300,6 +1314,11 @@ namespace Dia
 			}
 
 			// get_dirty_state
+			reg("scene_editor.get_state",
+			    "Returns { loaded, scene_loaded, scene_path, selection {type,id}, dirty } for the Scene Editor. "
+			    "Read-only; used by the editor smoke journey.",
+			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
+
 			reg("scene_editor.get_dirty_state",
 			    "Returns whether the currently loaded scene has unsaved changes.",
 			    DT::kCallerThread, Dia::API::CommandEffect::kObserve);
