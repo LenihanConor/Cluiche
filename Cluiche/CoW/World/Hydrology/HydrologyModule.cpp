@@ -499,6 +499,20 @@ void HydrologyModule::OnStageCommit(const Draoi::HexWorld::Hydrology::HydrologyS
     mObservation.OnCommit(totals, week);
     mMetrics.RecordBalance(totals.error);
     mMetrics.RecordEventsDropped(mHistoryEvents.EventsDropped());
+    PublishDebugStatsFor(&sim, week);   // last: health and the event counts are final for this week
+}
+
+// Builds the stats value on SimPU and hands the copy to the sink; nothing is built without one. The committed sim is only
+// attached for a publish at a commit (a world announce or stop has no committed week to show).
+void HydrologyModule::PublishDebugStats()
+{
+    PublishDebugStatsFor(nullptr, 0);
+}
+
+void HydrologyModule::PublishDebugStatsFor(const Draoi::HexWorld::Hydrology::HydrologySimulation* sim, uint64_t week)
+{
+    if (!mStatsSink) { return; }
+    mStatsSink(Hydrology::BuildHydrologyDebugStats(mStage, sim, week, mHistoryEvents.EventCounts(), mCommands.IsRegistered()));
 }
 
 // Registers the six cow.hydro names once a command host exists (DoUpdate retries until it does; a new world retries a failed
@@ -527,11 +541,13 @@ void HydrologyModule::TryRegisterCommands()
             DIA_LOG_ERROR(Hydrology::kLogChannel, "HYD: cow.hydro command registration refused at '%s'; none registered, stage Degraded",
                           mCommands.FailedEntryName());
             mObservation.ReportCommandRegistrationFailure(mCommands.FailedEntryName());
+            PublishDebugStats();
             return;
         }
         DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: %u cow.hydro commands registered", static_cast<unsigned>(Hydrology::HydrologyCommands::kCommandCount));
     }
     if (mObservation.CommandRegistrationFailed()) { mObservation.ClearCommandRegistrationFailure(); }
+    PublishDebugStats();   // the registration state changed
 }
 
 // Clear first (the readers point into mFieldSource), then register again: no duplicates, no stale readers.
@@ -886,6 +902,7 @@ void HydrologyModule::OnWorldComplete(const WorldGenerationComplete& msg)
     mStage.OnWorldComplete(msg.worldRevision);   // may reset health, so a failed registration is re-attempted (and re-reported) after it
     mCommandsPending = true;
     TryRegisterCommands();
+    PublishDebugStats();   // a new world: nothing is committed for it yet
 }
 
 void HydrologyModule::OnWorldFailed()
@@ -944,6 +961,7 @@ Dia::ApplicationFlow::StopResult HydrologyModule::DoStop()
     if (mOwnedSource) { mSidecarSource = nullptr; mOwnedSource.reset(); }
     mRegistry = nullptr;
     mParamsAttempted = false;
+    PublishDebugStats();   // the stopped module: nothing committed, no commands
     return Dia::ApplicationFlow::StopResult::kDone;
 }
 

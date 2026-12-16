@@ -20,6 +20,7 @@
 #include <World/Hydrology/Debug/HydroEventConfig.h>
 #include <World/Hydrology/Debug/HydrologyCommandSink.h>
 #include <World/Hydrology/Debug/HydrologyCommands.h>
+#include <World/Hydrology/Debug/HydrologyDebugStats.h>
 #include <World/Hydrology/Debug/HydrologyHistoryEvents.h>
 #include <World/Hydrology/Debug/HydrologyMetrics.h>
 #include <World/Hydrology/Debug/HydrologyObservation.h>
@@ -36,6 +37,7 @@
 #include <World/Weather/WeatherModule.h>
 #include <World/WorldStep/WorldStepModule.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -112,6 +114,14 @@ public:
     const Hydrology::HydroEventConfig& EventConfig() const { return mEventConfig; }
     bool CommandsRegistered() const { return mCommands.IsRegistered(); }
 
+    // Debug card stats (task 28). The module builds a HydrologyDebugStats VALUE COPY on SimPU and hands it to this sink once per
+    // applied commit, whenever the command registration changes, on world announce and at stop. No sink = nothing is built.
+    // The DIA_DEBUG domain (task 29) subscribes here; this module has no dependency on it.
+    typedef std::function<void(const Hydrology::HydrologyDebugStats&)> StatsSink;
+    void SetStatsSink(StatsSink sink) { mStatsSink = std::move(sink); }
+    // Builds the stats now and hands them to the sink (if any). SimPU only.
+    void PublishDebugStats();
+
     // TEST HOOK: the sim the hydro.* readers currently point at (null = reads give 0).
     const Draoi::HexWorld::Hydrology::HydrologySimulation* FieldSourceSimulationForTest() const { return mFieldSource.Simulation(); }
 
@@ -162,6 +172,7 @@ private:
     void RefreshFieldSource();    // points the field source at the stage's committed sim (null before one is ready)
     void ApplyEventConfig();      // the parsed hydro_events block -> history events, commands, balance tolerance
     void OnStageCommit(const Draoi::HexWorld::Hydrology::HydrologySimulation& sim, uint64_t week);   // the one commit observer
+    void PublishDebugStatsFor(const Draoi::HexWorld::Hydrology::HydrologySimulation* sim, uint64_t week);
     void TryRegisterCommands();   // soft: needs a command host; a refusal leaves none registered and the stage Degraded
     WeatherModule* ResolveWeather();
 
@@ -176,6 +187,7 @@ private:
     Hydrology::HydrologyCommands mCommands{ mStage, mQueuedSink };
     std::unique_ptr<Debug::ISimCommandHost> mCommandHostAdapter;
     bool mCommandsPending = false;
+    StatsSink mStatsSink;
     HydrologyPackParticipant mPackParticipant{*this};   // asset-bundle "hydro" kind; reaches the stage only when called
     Hydrology::HydrologySaveParticipant mSaveParticipant{ mStage };   // after mStage: borrows it
     SaveLoadModule* mSaveLoad = nullptr;   // borrowed; set while the participant is registered

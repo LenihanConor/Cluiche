@@ -204,6 +204,7 @@
     <ClCompile Include="World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.cpp" />
     <ClCompile Include="World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.cpp" />
     <ClCompile Include="World\Hydrology\Debug\HydrologyDebugDomain.cpp" />
+    <ClCompile Include="World\Hydrology\Debug\HydrologyDebugStats.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h" />
@@ -448,6 +449,7 @@
     <ClInclude Include="World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.h" />
     <ClInclude Include="World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.h" />
     <ClInclude Include="World\Hydrology\Debug\HydrologyDebugDomain.h" />
+    <ClInclude Include="World\Hydrology\Debug\HydrologyDebugStats.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\CluicheGameBaseline\CluicheGameBaseline.vcxproj">

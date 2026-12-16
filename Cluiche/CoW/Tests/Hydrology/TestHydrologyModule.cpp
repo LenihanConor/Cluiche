@@ -566,3 +566,128 @@ TEST(HydrologyModuleObservation, ABadHydroEventsKeyIsAConfigErrorNamingTheKey)
     EXPECT_FALSE(module.ConfigOk());
     EXPECT_EQ("hydro_events.balance_tolerance", module.ConfigErrorKey());
 }
+
+// ---- Task 28: the debug card stats are published as a value copy through the stats sink ---------------------------------------
+// Unit-level cases (the struct, the builder, AC 28 and AC 42) are the HydrologyDebugStats suite in TestHydrologyDebugDomain.cpp.
+
+namespace
+{
+struct StatsRecorder
+{
+    void Attach(CoW::HydrologyModule& module)
+    {
+        module.SetStatsSink([this](const CoW::Hydrology::HydrologyDebugStats& s) { all.push_back(s); });
+    }
+    std::vector<CoW::Hydrology::HydrologyDebugStats> all;
+};
+}
+
+TEST(HydrologyModuleStats, TheSinkGetsOneCommittedCopyPerAppliedStepMatchingTheCommittedTotals)
+{
+    StatsRecorder rec;   // before the rig: the rig's stop publishes once more
+    Rig rig;
+    rec.Attach(rig.module);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    const size_t afterAnnounce = rec.all.size();
+    ASSERT_GE(afterAnnounce, 1u);
+    EXPECT_FALSE(rec.all.back().committed);   // a world was announced: nothing committed yet
+
+    const unsigned weeks = 4;
+    for (unsigned w = 1; w <= weeks; ++w)
+    {
+        rig.Step(CoW::kDaysPerWeek * w);
+        ASSERT_EQ(afterAnnounce + w, rec.all.size()) << "exactly one publication per applied step";
+        const CoW::Hydrology::HydrologyDebugStats& s = rec.all.back();
+        const auto* sim = rig.module.GetStage().CommittedSim();
+        ASSERT_NE(nullptr, sim);
+        const CoW::Hydrology::WaterByStore expected = CoW::Hydrology::WaterByStore::FromTotals(sim->LastTotals());
+        EXPECT_TRUE(s.committed);
+        EXPECT_EQ(static_cast<uint64_t>(w), s.week);
+        EXPECT_DOUBLE_EQ(expected.surface, s.water.surface);
+        EXPECT_DOUBLE_EQ(expected.soil, s.water.soil);
+        EXPECT_DOUBLE_EQ(expected.ground, s.water.ground);
+        EXPECT_DOUBLE_EQ(expected.riverStore, s.water.riverStore);
+        EXPECT_DOUBLE_EQ(expected.basins, s.water.basins);
+        EXPECT_DOUBLE_EQ(expected.in, s.water.in);
+        EXPECT_DOUBLE_EQ(expected.error, s.water.error);
+        EXPECT_EQ(expected.largestTreeNodes, s.water.largestTreeNodes);
+        EXPECT_EQ("fixed", s.inputSource);
+        EXPECT_FALSE(s.successionKnown);
+    }
+}
+
+TEST(HydrologyModuleStats, ADiscardedStepPublishesNothing)
+{
+    StatsRecorder rec;   // before the rig: the rig's stop publishes once more
+    Rig rig;
+    rec.Attach(rig.module);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    const size_t before = rec.all.size();
+    auto& stage = rig.module.GetStage();
+    stage.Capture(static_cast<Dia::DeferredStep::StepKey>(CoW::kDaysPerWeek * 2));
+    stage.Run(rig.exec);
+    stage.OnWorldComplete(6);   // the world changes mid-step: discarded at Commit
+    stage.Commit();
+    const size_t committedPublishes = [&]() {
+        size_t n = 0;
+        for (size_t i = before; i < rec.all.size(); ++i) { n += rec.all[i].committed ? 1u : 0u; }
+        return n;
+    }();
+    EXPECT_EQ(0u, committedPublishes);
+}
+
+TEST(HydrologyModuleStats, StopPublishesAnUncommittedCopyAndNoSinkMeansNoPublication)
+{
+    StatsRecorder rec;   // before the rig: the rig's stop publishes once more
+    Rig rig;
+    rec.Attach(rig.module);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    rig.Step(CoW::kDaysPerWeek * 1);
+    ASSERT_TRUE(rec.all.back().committed);
+    const size_t before = rec.all.size();
+    rig.module.CallStop();
+    ASSERT_EQ(before + 1, rec.all.size());
+    EXPECT_FALSE(rec.all.back().committed);
+    EXPECT_EQ(0u, rec.all.back().events.Total());
+
+    rig.module.SetStatsSink(nullptr);
+    rig.module.PublishDebugStats();   // no sink: a no-op, not a crash
+    EXPECT_EQ(before + 1, rec.all.size());
+}
+
+TEST(HydrologyModuleStats, CommandRegistrationIsPublishedAndTheCardSeesIt)
+{
+    FakeSimCommandHost host;
+    StatsRecorder rec;
+    Rig rig;
+    UseHosts(rig, &host);
+    rec.Attach(rig.module);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    ASSERT_FALSE(rec.all.empty());
+    EXPECT_TRUE(rec.all.back().commandsRegistered);
+}
+
+TEST(HydrologyModuleStats, EventCountsThisWorldMatchTheEventsTheSinkAcceptedAndResetWithTheWorld)
+{
+    StatsRecorder rec;   // before the rig: the rig's stop publishes once more
+    Rig rig;
+    rec.Attach(rig.module);
+    CountingEventSink events;
+    rig.module.GetHistoryEvents().SetEventSink(&events);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    for (unsigned w = 1; w <= 6; ++w) { rig.Step(CoW::kDaysPerWeek * w); }
+    EXPECT_EQ(events.count, rec.all.back().events.Total());
+    EXPECT_EQ(events.count, rig.module.GetHistoryEvents().EventCounts().Total());
+    rig.Announce(6);
+    EXPECT_EQ(0u, rec.all.back().events.Total());
+}

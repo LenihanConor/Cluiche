@@ -634,6 +634,9 @@
     <ClCompile Include="World\Hydrology\Debug\HydrologyDebugDomain.cpp">
       <Filter>Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="World\Hydrology\Debug\HydrologyDebugStats.cpp">
+      <Filter>Hydrology\Debug</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Game\FrontEnd\FrontEndModule.h">
@@ -1354,6 +1357,9 @@
       <Filter>Hydrology\Debug</Filter>
     </ClInclude>
     <ClInclude Include="World\Hydrology\Debug\HydrologyDebugDomain.h">
+      <Filter>Hydrology\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="World\Hydrology\Debug\HydrologyDebugStats.h">
       <Filter>Hydrology\Debug</Filter>
     </ClInclude>
   </ItemGroup>

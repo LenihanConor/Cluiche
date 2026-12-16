@@ -16,6 +16,7 @@
 #pragma once
 
 #include <World/Hydrology/Debug/HydroEventConfig.h>
+#include <World/Hydrology/Debug/HydrologyDebugStats.h>
 
 #include <DiaCellHistory/EventLog.h>
 #include <DiaCore/CRC/StringCRC.h>
@@ -145,6 +146,8 @@ public:
     uint64_t EventsDropped() const { return mEventsDropped; }
     uint32_t LastEventsDropped() const { return mLastDropped; }
     uint32_t AppliedWeeks() const { return mApplied; }
+    // Events accepted by the sink since the world was announced (task 28: the card's "events this world" row).
+    const HydrologyEventCounts& EventCounts() const { return mCounts; }
     uint64_t LastWeek() const { return mLastWeek; }
 
 private:
@@ -165,6 +168,7 @@ private:
     uint32_t mReplaceCount = 0;
     bool mHaveCommit = false;
     uint32_t mApplied = 0;
+    HydrologyEventCounts mCounts;
     uint64_t mLastWeek = 0;
     uint64_t mEventsDropped = 0;
     uint32_t mLastDropped = 0;

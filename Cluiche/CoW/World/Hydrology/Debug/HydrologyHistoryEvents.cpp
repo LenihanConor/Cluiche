@@ -1,5 +1,7 @@
 #include <World/Hydrology/Debug/HydrologyHistoryEvents.h>
 
+#include <cstring>
+
 #include <Shared/WorldSimNames.h>
 #include <World/Hydrology/HydrologyStage.h>
 
@@ -117,6 +119,7 @@ void HydrologyHistoryEvents::ResetState()
     }
     mApplied = 0;
     mLastDropped = 0;
+    mCounts = HydrologyEventCounts();
 }
 
 void HydrologyHistoryEvents::ResetWorld()
@@ -135,6 +138,14 @@ void HydrologyHistoryEvents::EmitEvent(const char* type, uint32_t cell, const ch
     {
         mEmitFailLogged = true;
         DIA_LOG_WARNING(kChannel, "HYD: history refused a %s event (result %d); logged once per world", type, static_cast<int>(r));
+    }
+    if (r == Dia::CellHistory::EmitResult::Ok)
+    {
+        if (std::strcmp(type, HydroEventType::kFloodStart) == 0) { ++mCounts.floodStart; }
+        else if (std::strcmp(type, HydroEventType::kFloodEnd) == 0) { ++mCounts.floodEnd; }
+        else if (std::strcmp(type, HydroEventType::kRiverDry) == 0) { ++mCounts.riverDry; }
+        else if (std::strcmp(type, HydroEventType::kLakeRecord) == 0) { ++mCounts.lakeRecord; }
+        else if (std::strcmp(type, HydroEventType::kFreezeUp) == 0) { ++mCounts.freezeUp; }
     }
 }
 
