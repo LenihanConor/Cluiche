@@ -284,5 +284,47 @@ bool HydrologyParameterStore::Reload(ParamError& err)
     return true;
 }
 
+bool HydrologyParameterStore::PreviewReload(std::vector<std::string>& deferredKeys, ParamError& err)
+{
+    err.Clear();
+    deferredKeys.clear();
+    if (!mLoaded || mSource == nullptr)
+    {
+        err.Set("sidecar", "parameters are not loaded");
+        return false;
+    }
+    std::string text, error;
+    if (!mSource->Read(text, error))
+    {
+        err.Set("sidecar", error.c_str());
+        return false;
+    }
+    std::vector<const Json::Value*> packs;
+    for (const Json::Value& p : mPacks) { packs.push_back(&p); }
+    const Json::Value* const* packPtr = packs.empty() ? nullptr : packs.data();
+    const uint32_t packCount = static_cast<uint32_t>(packs.size());
+
+    // The probe takes the new text, is compared with the live file, then goes back in step with it.
+    Dia::Attribute::ParamError perr;
+    ParamWarnings warn;
+    if (!mProbe->Reload(text.c_str(), packPtr, packCount, warn, perr))
+    {
+        Copy(perr, err);
+        return false;
+    }
+    const Dia::Attribute::AttributeSchema& schema = mProbe->Schema();
+    for (unsigned i = 0; i < schema.GetAttributeCount(); ++i)
+    {
+        const char* key = schema.GetAttributeByIndex(i).fullKey.AsCStr();
+        if (!ParameterRules::IsInitOnlyKey(key)) { continue; }
+        const Dia::Core::StringCRC crc(key);
+        if (mFile->Schema().FindAttribute(crc) == nullptr) { continue; }
+        if (mProbe->Values().GetValue(crc) != mFile->Values().GetValue(crc)) { deferredKeys.push_back(key); }
+    }
+    ParamWarnings ignored;
+    mProbe->Reload(mText.c_str(), packPtr, packCount, ignored, perr);
+    return true;
+}
+
 } // namespace Hydrology
 } // namespace CoW

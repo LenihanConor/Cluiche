@@ -2,9 +2,14 @@
 #include <gtest/gtest.h>
 #include <World/Hydrology/Debug/HydrologyCommand.h>
 #include <World/Hydrology/Debug/HydrologyCommandSink.h>
+#include <World/Hydrology/Debug/HydrologyCommands.h>
+#include <Shared/Debug/Testing/FakeSimCommandHost.h>
+#include <DiaCellLayers/Testing/LogCapture.h>
 #include "HydrologyStageTestFixture.h"
 
 #include <cstring>
+#include <initializer_list>
+#include <sstream>
 #include <string>
 
 namespace
@@ -409,9 +414,10 @@ class SidecarText : public CoW::Hydrology::IHydrologySidecarSource
 public:
     bool Read(std::string& text, std::string&) override
     {
-        text = Draoi::HexWorld::Hydrology::TestParamsDetail::ReadSidecar();
+        text = replacement.empty() ? Draoi::HexWorld::Hydrology::TestParamsDetail::ReadSidecar() : replacement;
         return true;
     }
+    std::string replacement;   // non-empty: what the next Read returns (a hand-edited sidecar)
 };
 
 // A loaded, spun-up stage on the shipped sidecar.
@@ -565,6 +571,727 @@ TEST(HydrologyCommandSinkQueued, DirectAndQueuedSinksGiveIdenticalState)
     ASSERT_NE(nullptr, a);
     ASSERT_NE(nullptr, b);
     EXPECT_TRUE(SameFields(a->Fields(), b->Fields()));
+}
+
+// ---- HydrologyCommands registration (Feature 5 task 23, AC 18) ----
+
+// Records the full help of every registered entry on top of the kit's fake.
+struct HelpHost : public CoW::Debug::Testing::FakeSimCommandHost
+{
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler h) override
+    {
+        Keep(help);
+        return FakeSimCommandHost::RegisterQuery(name, help, h);
+    }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo& help, Handler h) override
+    {
+        Keep(help);
+        return FakeSimCommandHost::RegisterCommand(name, help, h);
+    }
+    void Keep(const Dia::DebugServer::SimHelpInfo& help)
+    {
+        if (helpCount < 16u)
+        {
+            descriptions[helpCount] = help.meta.description != nullptr ? help.meta.description : "";
+            categories[helpCount] = help.meta.category != nullptr ? help.meta.category : "";
+            ++helpCount;
+        }
+    }
+    uint32_t helpCount = 0;
+    std::string descriptions[16];
+    std::string categories[16];
+};
+
+struct CommandRegistrationRig
+{
+    CommandRegistrationRig() : sink(stage), commands(stage, sink) {}
+    Dia::CellLayers::Testing::LogCapture log{ "HYD" };   // registers the thread log buffer the registration logs through
+    HydrologyStage stage;
+    QueuedSink sink;
+    HydrologyCommands commands;
+};
+
+static const char* const kExpectedNames[6] = { "cow.hydro.state", "cow.hydro.basins", "cow.hydro.find", "cow.hydro.preset", "cow.hydro.balance", "cow.hydro.params" };
+
+static bool IsRegisteredName(const HelpHost& host, const char* name)
+{
+    for (uint32_t i = 0; i < host.regCount; ++i)
+    {
+        if (host.regNames[i] == Dia::Core::StringCRC(name)) { return true; }
+    }
+    return false;
+}
+
+TEST(HydrologyCommandRegistration, RegistersExactlySixNamesWithHelp)
+{
+    HelpHost host;   // declared first: the rig unregisters from it on destruction
+    CommandRegistrationRig rig;
+    ASSERT_TRUE(rig.commands.Register(host));
+    EXPECT_TRUE(rig.commands.IsRegistered());
+    EXPECT_STREQ("", rig.commands.FailedEntryName());
+    ASSERT_EQ(6u, host.regCount);
+    for (const char* name : kExpectedNames) { EXPECT_TRUE(IsRegisteredName(host, name)) << name; }
+    ASSERT_EQ(6u, host.helpCount);
+    for (uint32_t i = 0; i < host.helpCount; ++i)
+    {
+        EXPECT_GE(host.descriptions[i].size(), 1u) << i;
+        EXPECT_LE(host.descriptions[i].size(), 256u) << i;
+        EXPECT_EQ("hydrology", host.categories[i]) << i;
+    }
+}
+
+TEST(HydrologyCommandRegistration, KindsAreFiveQueriesAndPresetAndParamsCommands)
+{
+    HelpHost host;   // declared first: the rig unregisters from it on destruction
+    CommandRegistrationRig rig;
+    ASSERT_TRUE(rig.commands.Register(host));
+    uint32_t commands = 0;
+    for (uint32_t i = 0; i < host.regCount; ++i)
+    {
+        if (host.regKinds[i] == CoW::Debug::EntryKind::kCommand) { ++commands; }
+    }
+    EXPECT_EQ(2u, commands);   // preset, params
+}
+
+TEST(HydrologyCommandRegistration, ForcedFailureOfTheNthRegistrationLeavesNoneAndNamesTheEntry)
+{
+    for (uint32_t nth = 1; nth <= 6; ++nth)
+    {
+        HelpHost host;
+        CommandRegistrationRig rig;
+        host.failOnNth = nth;
+        EXPECT_FALSE(rig.commands.Register(host)) << nth;
+        EXPECT_FALSE(rig.commands.IsRegistered()) << nth;
+        EXPECT_STREQ(kExpectedNames[nth - 1], rig.commands.FailedEntryName()) << nth;
+        EXPECT_EQ(host.regCount, host.unregCount) << nth;   // everything that got in was rolled back
+    }
+}
+
+TEST(HydrologyCommandRegistration, RegisterUnregisterRegisterAgainWorksAndBalances)
+{
+    HelpHost host;   // declared first: the rig unregisters from it on destruction
+    CommandRegistrationRig rig;
+    ASSERT_TRUE(rig.commands.Register(host));
+    EXPECT_EQ(0u, host.unregCount);
+    rig.commands.Unregister();
+    EXPECT_FALSE(rig.commands.IsRegistered());
+    EXPECT_EQ(6u, host.unregCount);
+    EXPECT_EQ(host.regCount, host.unregCount);
+    ASSERT_TRUE(rig.commands.Register(host));
+    EXPECT_EQ(12u, host.regCount);
+    rig.commands.Unregister();
+    EXPECT_EQ(host.regCount, host.unregCount);
+}
+
+TEST(HydrologyCommandRegistration, FailureThenSuccessClearsTheFailedName)
+{
+    HelpHost bad;
+    HelpHost good;
+    CommandRegistrationRig rig;
+    bad.failOnNth = 2;
+    EXPECT_FALSE(rig.commands.Register(bad));
+    EXPECT_STREQ("cow.hydro.basins", rig.commands.FailedEntryName());
+    EXPECT_TRUE(rig.commands.Register(good));
+    EXPECT_STREQ("", rig.commands.FailedEntryName());
+}
+
+TEST(HydrologyCommandRegistration, DestructorUnregistersAll)
+{
+    HelpHost host;
+    {
+        CommandRegistrationRig rig;
+        ASSERT_TRUE(rig.commands.Register(host));
+    }
+    EXPECT_EQ(6u, host.regCount);
+    EXPECT_EQ(6u, host.unregCount);
+}
+
+// ---- HydrologyCommands handlers (Feature 5 task 24, AC 20, 22 to 25) ----
+
+// Keeps the handlers so the registered names can be called, like the Weather suite's CapturingHost.
+class CallableHost : public CoW::Debug::ISimCommandHost
+{
+public:
+    bool RegisterQuery(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo&, Handler h) override { return Add(name, h); }
+    bool RegisterCommand(const Dia::Core::StringCRC& name, const Dia::DebugServer::SimHelpInfo&, Handler h) override { return Add(name, h); }
+    bool Unregister(const Dia::Core::StringCRC& name, CoW::Debug::EntryKind) override
+    {
+        for (size_t i = 0; i < live.size(); ++i)
+        {
+            if (live[i].first == name.AsChar()) { live.erase(live.begin() + static_cast<long>(i)); return true; }
+        }
+        return false;
+    }
+    Json::Value Call(const char* name, const Json::Value& args)
+    {
+        for (auto& e : live) { if (e.first == name) { return e.second(args); } }
+        ADD_FAILURE() << "not registered: " << name;
+        return Json::Value();
+    }
+    std::vector<std::pair<std::string, Handler>> live;
+
+private:
+    bool Add(const Dia::Core::StringCRC& name, Handler h) { live.emplace_back(name.AsChar(), h); return true; }
+};
+
+Json::Value JArgs(const char* json)
+{
+    Json::Value v;
+    Json::Reader reader;
+    EXPECT_TRUE(reader.parse(json, v)) << json;
+    return v;
+}
+
+// A loaded stage stepped `weeks` times on the FakeView (water 0.3, temperature 0.6), with the commands registered on `host`.
+struct HandlerRig
+{
+    explicit HandlerRig(CallableHost& host, uint32_t weeks = 3) : sink(rig.stage), commands(rig.stage, sink)
+    {
+        for (uint32_t w = 0; w < weeks; ++w) { rig.Step(static_cast<uint64_t>(w) * CoW::kDaysPerWeek); }
+        commands.SetRecordTracker(&tracker);
+        registered = commands.Register(host);
+    }
+    Dia::CellLayers::Testing::LogCapture log{ "HYD" };
+    StageRig rig;
+    QueuedSink sink;
+    HydrologyCommands commands;
+    LakeRecordTracker tracker;
+    bool registered = false;
+};
+
+TEST(HydrologyCommandHandlers, BeforeTheFirstWorldEveryQueryRepliesASimulationError)
+{
+    CallableHost host;   // declared first: the rig unregisters from it on destruction
+    CommandRegistrationRig rig;
+    ASSERT_TRUE(rig.commands.Register(host));
+    const char* names[4] = { "cow.hydro.state", "cow.hydro.basins", "cow.hydro.find", "cow.hydro.balance" };
+    const char* args[4] = { "{}", "{}", "{\"kind\":\"floods\"}", "{\"weeks\":2}" };
+    for (int i = 0; i < 4; ++i)
+    {
+        const Json::Value r = host.Call(names[i], JArgs(args[i]));
+        EXPECT_FALSE(r["success"].asBool()) << names[i];
+        EXPECT_EQ("simulation", r["field"].asString()) << names[i];
+        EXPECT_EQ(0u, rig.stage.QueueCount());
+    }
+}
+
+TEST(HydrologyCommandHandlers, StateWithoutACellReportsTotalsAndSources)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    ASSERT_TRUE(rig.rig.loaded);
+    const Json::Value r = host.Call("cow.hydro.state", JArgs("{}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_EQ(kN, r["cellCount"].asUInt());
+    EXPECT_EQ(rig.rig.stage.CommittedSim()->CommittedWeek(), r["week"].asUInt64());
+    EXPECT_EQ("weather", r["inputSource"].asString());
+    EXPECT_EQ("file", r["parameterSource"].asString());
+    EXPECT_EQ(rig.rig.stage.CommittedSim()->LargestTreeNodes(), r["largestTreeNodes"].asUInt());
+    EXPECT_TRUE(r.isMember("water"));
+    EXPECT_TRUE(r.isMember("flows"));
+}
+
+TEST(HydrologyCommandHandlers, StateReportsTheFixedSourceWhenNoWeatherViewFeedsIt)
+{
+    CallableHost host;
+    HandlerRig rig(host, 1);
+    rig.rig.stage.SetWeatherView(nullptr);
+    FixedWaterInput driver(kN);
+    driver.SetConstant(0.2f, 0.5f);
+    rig.rig.stage.SetFixedInput(&driver);
+    rig.rig.Step(static_cast<uint64_t>(1) * CoW::kDaysPerWeek);
+    EXPECT_EQ("fixed", host.Call("cow.hydro.state", JArgs("{}"))["inputSource"].asString());
+}
+
+TEST(HydrologyCommandHandlers, StateWithACellGivesItsDetailRowsByIndexOrQR)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value a = host.Call("cow.hydro.state", JArgs("{\"cell\":23}"));
+    ASSERT_TRUE(a["success"].asBool()) << a.toStyledString();
+    EXPECT_EQ(23u, a["cell"].asUInt());
+    EXPECT_GT(a["rows"].size(), 0u);
+    const Json::Value b = host.Call("cow.hydro.state", JArgs("{\"cell\":{\"q\":3,\"r\":2}}"));
+    ASSERT_TRUE(b["success"].asBool()) << b.toStyledString();
+    EXPECT_EQ(23u, b["cell"].asUInt());   // r * width + q
+}
+
+TEST(HydrologyCommandHandlers, BasinsListsPagesAndFollowsTheNextCursor)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value all = host.Call("cow.hydro.basins", JArgs("{}"));
+    ASSERT_TRUE(all["success"].asBool()) << all.toStyledString();
+    const uint32_t count = all["count"].asUInt();
+    ASSERT_GE(count, 2u);
+    EXPECT_EQ(count, all["basins"].size());
+
+    const Json::Value p1 = host.Call("cow.hydro.basins", JArgs("{\"limit\":1}"));
+    ASSERT_TRUE(p1["success"].asBool()) << p1.toStyledString();
+    EXPECT_EQ(1u, p1["basins"].size());
+    ASSERT_TRUE(p1.isMember("next"));
+    const uint32_t from = p1["next"]["from"].asUInt();
+    EXPECT_EQ(1u, from);
+
+    // `from`, `next:{from}` and `cursor` all page the same way.
+    Json::Value viaFrom = JArgs("{\"limit\":1}"); viaFrom["from"] = from;
+    Json::Value viaNext = JArgs("{\"limit\":1}"); viaNext["next"] = p1["next"];
+    Json::Value viaCursor = JArgs("{\"limit\":1}"); viaCursor["cursor"] = from;
+    const Json::Value p2 = host.Call("cow.hydro.basins", viaFrom);
+    ASSERT_TRUE(p2["success"].asBool()) << p2.toStyledString();
+    EXPECT_EQ(from, p2["from"].asUInt());
+    EXPECT_EQ(all["basins"][from]["id"], p2["basins"][0u]["id"]);
+    EXPECT_EQ(p2, host.Call("cow.hydro.basins", viaNext));
+    EXPECT_EQ(p2, host.Call("cow.hydro.basins", viaCursor));
+}
+
+TEST(HydrologyCommandHandlers, BasinsOneByIdAndUnknownIdNamesTheField)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value one = host.Call("cow.hydro.basins", JArgs("{\"id\":0}"));
+    ASSERT_TRUE(one["success"].asBool()) << one.toStyledString();
+    EXPECT_TRUE(one["basin"].isMember("footprintCells"));
+    const Json::Value bad = host.Call("cow.hydro.basins", JArgs("{\"id\":999}"));
+    EXPECT_FALSE(bad["success"].asBool());
+    EXPECT_EQ("id", bad["field"].asString());
+}
+
+TEST(HydrologyCommandHandlers, FindAnswersEveryKindAndLimitTruncationSaysSo)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    for (const char* kind : { "floods", "dry_rivers", "records", "deep" })
+    {
+        Json::Value a(Json::objectValue);
+        a["kind"] = kind;
+        const Json::Value r = host.Call("cow.hydro.find", a);
+        ASSERT_TRUE(r["success"].asBool()) << kind << " " << r.toStyledString();
+        EXPECT_EQ(std::string(kind), r["kind"].asString());
+        EXPECT_EQ(50u, r["limit"].asUInt());
+    }
+    const Json::Value deep = host.Call("cow.hydro.find", JArgs("{\"kind\":\"deep\"}"));
+    ASSERT_GT(deep["count"].asUInt(), 1u);
+    EXPECT_FALSE(deep.isMember("truncated"));
+    const Json::Value cut = host.Call("cow.hydro.find", JArgs("{\"kind\":\"deep\",\"limit\":1}"));
+    ASSERT_TRUE(cut["success"].asBool());
+    EXPECT_EQ(deep["count"], cut["count"]);
+    EXPECT_EQ(1u, cut["deep"].size());
+    EXPECT_TRUE(cut["truncated"].asBool());
+}
+
+TEST(HydrologyCommandHandlers, FindRecordsWithoutATrackerNamesTheKind)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    rig.commands.SetRecordTracker(nullptr);
+    const Json::Value r = host.Call("cow.hydro.find", JArgs("{\"kind\":\"records\"}"));
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_EQ("kind", r["field"].asString());
+}
+
+TEST(HydrologyCommandHandlers, BalanceWithoutWeeksReportsTheLiveRecord)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value r = host.Call("cow.hydro.balance", JArgs("{}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_EQ("live", r["mode"].asString());
+    EXPECT_EQ(rig.rig.stage.CommittedSim()->LastTotals().error, r["error"].asDouble());
+    EXPECT_EQ(rig.rig.stage.CommittedSim()->CommittedWeek(), r["week"].asUInt64());
+}
+
+TEST(HydrologyCommandHandlers, BalanceWithWeeksRunsOnACopyAndLeavesTheCommittedStateUntouched)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const HydrologySimulation& committed = *rig.rig.stage.CommittedSim();
+    for (uint32_t weeks = 1; weeks <= 4; ++weeks)
+    {
+        const HydrologySimulation before(committed);
+        const double errorBefore = committed.LastTotals().error;
+
+        Json::Value a(Json::objectValue);
+        a["weeks"] = weeks;
+        const Json::Value r = host.Call("cow.hydro.balance", a);
+        ASSERT_TRUE(r["success"].asBool()) << weeks << " " << r.toStyledString();
+        EXPECT_EQ("run", r["mode"].asString());
+        EXPECT_EQ(weeks, r["weeks"].asUInt());
+        EXPECT_EQ(weeks, r["weekErrors"].size());
+
+        // Same as the pure run over the last applied week's mean input (water 0.3, temperature 0.6) and the latched parameters.
+        HydrologyParameters params;
+        rig.rig.stage.ParametersForWeather(params);
+        BalanceRunInput in;
+        in.waterToGround = 0.3f;
+        in.temperature = 0.6f;
+        const BalanceRunResult direct = RunBalance(committed, params, weeks, in);
+        ASSERT_TRUE(direct.ok);
+        EXPECT_EQ(direct.worstError, r["worstError"].asDouble());
+
+        EXPECT_TRUE(SameFields(before.Fields(), committed.Fields())) << weeks;
+        EXPECT_EQ(before.CommittedWeek(), committed.CommittedWeek());
+        EXPECT_EQ(errorBefore, committed.LastTotals().error);
+        EXPECT_EQ(0, std::memcmp(&before.LastTotals(), &committed.LastTotals(), sizeof(Draoi::HexWorld::Hydrology::WaterTotals)));
+    }
+}
+
+TEST(HydrologyCommandHandlers, BalanceWithWeeksBeforeAnyAppliedWeekNamesTheInput)
+{
+    CallableHost host;
+    HandlerRig rig(host, 0);
+    ASSERT_TRUE(rig.registered);
+    ASSERT_NE(nullptr, rig.rig.stage.CommittedSim());
+    const Json::Value r = host.Call("cow.hydro.balance", JArgs("{\"weeks\":2}"));
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_EQ("input", r["field"].asString());
+}
+
+TEST(HydrologyCommandHandlers, BadArgumentsNameTheFieldQueueNothingAndLogOneWarning)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    struct Case { const char* name; const char* args; const char* field; };
+    const Case cases[] = {
+        { "cow.hydro.balance", "{\"weeks\":0}", "weeks" },
+        { "cow.hydro.balance", "{\"weeks\":5}", "weeks" },
+        { "cow.hydro.balance", "{\"weeks\":1.5}", "weeks" },
+        { "cow.hydro.balance", "{\"weeks\":\"two\"}", "weeks" },
+        { "cow.hydro.state", "{\"cell\":80}", "cell" },
+        { "cow.hydro.state", "{\"bogus\":1}", "bogus" },
+        { "cow.hydro.basins", "{\"limit\":0}", "limit" },
+        { "cow.hydro.find", "{}", "kind" },
+        { "cow.hydro.find", "{\"kind\":\"floods\",\"limit\":201}", "limit" },
+        { "cow.hydro.find", "{\"kind\":\"tornadoes\"}", "kind" },
+    };
+    for (const Case& c : cases)
+    {
+        rig.log.Clear();
+        const Json::Value r = host.Call(c.name, JArgs(c.args));
+        EXPECT_FALSE(r["success"].asBool()) << c.name << " " << c.args;
+        EXPECT_EQ(c.field, r["field"].asString()) << c.name << " " << c.args;
+        EXPECT_EQ(0u, r["error"].asString().find(std::string(c.field) + ": ")) << r["error"].asString();
+        EXPECT_EQ(1u, rig.log.Warnings(c.field)) << c.name << " " << c.args;
+        EXPECT_EQ(0u, rig.rig.stage.QueueCount());
+    }
+}
+
+// ---- HydrologyCommands params and preset (Feature 5 task 25, AC 19 to 21, 27, 35, 41) ----
+
+// The shipped sidecar text with these `default` values changed (a hand-edited sidecar).
+std::string SidecarEdited(std::initializer_list<std::pair<const char*, double>> edits)
+{
+    Json::Value doc;
+    Json::CharReaderBuilder builder;
+    std::string errs;
+    std::istringstream in(Draoi::HexWorld::Hydrology::TestParamsDetail::ReadSidecar());
+    EXPECT_TRUE(Json::parseFromStream(builder, in, &doc, &errs)) << errs;
+    for (const auto& edit : edits)
+    {
+        bool found = false;
+        for (Json::Value& e : doc["entries"])
+        {
+            if (e["key"].asString() == edit.first) { e["default"] = edit.second; found = true; }
+        }
+        EXPECT_TRUE(found) << edit.first;
+    }
+    Json::StreamWriterBuilder w;
+    w["indentation"] = "";
+    return Json::writeString(w, doc);
+}
+
+void WireDay(HydrologyCommands& commands)
+{
+    commands.SetDayProvider([]() { CoW::Debug::ParamDayInfo d; d.effectiveDay = 42; d.deferLag = 3; return d; });
+}
+
+TEST(HydrologyCommandParams, SetIsQueuedEffectiveAtTheNextCaptureAndTheReplyNamesTheDays)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    WireDay(rig.commands);
+    const float before = rig.rig.Value("evap.et_rate");
+    const Json::Value r = host.Call("cow.hydro.params", JArgs("{\"action\":\"set\",\"key\":\"evap.et_rate\",\"value\":0}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_TRUE(r["queued"].asBool());
+    EXPECT_EQ(42u, r["effectiveDay"].asUInt());
+    EXPECT_EQ(45u, r["visibleDay"].asUInt());
+    EXPECT_EQ(1u, rig.rig.stage.QueueCount());
+    EXPECT_EQ(before, rig.rig.Value("evap.et_rate"));   // not applied before the Capture
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    EXPECT_EQ(0u, rig.rig.stage.QueueCount());
+    EXPECT_EQ(0.0f, rig.rig.Value("evap.et_rate"));
+    EXPECT_EQ(0.0f, rig.rig.stage.LastLatchedParameters().evapEtRate);
+}
+
+TEST(HydrologyCommandParams, WithoutADayProviderTheReplyOmitsTheDays)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value r = host.Call("cow.hydro.params", JArgs("{\"action\":\"set\",\"key\":\"freeze.rate\",\"value\":0.25}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_FALSE(r.isMember("effectiveDay"));
+    EXPECT_FALSE(r.isMember("visibleDay"));
+}
+
+TEST(HydrologyCommandParams, GetAndListWork)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value g = host.Call("cow.hydro.params", JArgs("{\"action\":\"get\",\"key\":\"freeze.rate\"}"));
+    ASSERT_TRUE(g["success"].asBool()) << g.toStyledString();
+    const Json::Value l = host.Call("cow.hydro.params", JArgs("{\"action\":\"list\",\"prefix\":\"freeze.\"}"));
+    ASSERT_TRUE(l["success"].asBool()) << l.toStyledString();
+    EXPECT_NE(std::string::npos, l.toStyledString().find("freeze.rate"));
+}
+
+TEST(HydrologyCommandParams, AcceptsWhatTheParameterFileAcceptsAndAMapKeyGoesThrough)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value r = host.Call("cow.hydro.params",
+        JArgs("{\"action\":\"set\",\"key\":\"hydro.biome.soil_capacity.Biome.Grassland\",\"value\":0.75}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    EXPECT_EQ(0.75f, rig.rig.Value("hydro.biome.soil_capacity.Biome.Grassland"));
+}
+
+TEST(HydrologyCommandParams, RejectedRequestsNameTheKeyQueueNothingAndLogAWarning)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const char* cases[] = {
+        "{\"action\":\"set\",\"key\":\"no.such.key\",\"value\":1}",
+        "{\"action\":\"set\",\"key\":\"hydro.biome.soil_capacity.Biome.NoSuchBiome\",\"value\":0.5}",
+        "{\"action\":\"set\",\"key\":\"hydro.biome.no_such_column.Biome.Grassland\",\"value\":0.5}",
+        "{\"action\":\"set\",\"key\":\"evap.et_rate\",\"value\":99}",
+        "{\"action\":\"set\",\"key\":\"evap.et_rate\",\"value\":\"high\"}",
+    };
+    const char* keys[] = { "no.such.key", "NoSuchBiome", "no_such_column", "evap.et_rate", "evap.et_rate" };
+    for (size_t i = 0; i < 5; ++i)
+    {
+        rig.log.Clear();
+        const Json::Value r = host.Call("cow.hydro.params", JArgs(cases[i]));
+        EXPECT_FALSE(r["success"].asBool()) << cases[i];
+        EXPECT_NE(std::string::npos, r["error"].asString().find(keys[i])) << r["error"].asString();
+        EXPECT_EQ(1u, rig.log.Warnings(keys[i])) << cases[i];
+        EXPECT_EQ(0u, rig.rig.stage.QueueCount()) << cases[i];
+    }
+}
+
+TEST(HydrologyCommandParams, EveryInitOnlyKeyIsRefusedNamingTheKeyWithOneWarningAndNothingQueued)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const char* keys[] = { "basin.depth_scale", "basin.min_cells", "basin.min_capacity", "init.soil_fraction", "spinup.lake_seed_cold" };
+    for (const char* key : keys)
+    {
+        rig.log.Clear();
+        Json::Value args(Json::objectValue);
+        args["action"] = "set";
+        args["key"] = key;
+        args["value"] = 1;
+        const Json::Value r = host.Call("cow.hydro.params", args);
+        EXPECT_FALSE(r["success"].asBool()) << key;
+        EXPECT_EQ("key", r["field"].asString()) << key;
+        EXPECT_NE(std::string::npos, r["error"].asString().find(key)) << r["error"].asString();
+        EXPECT_NE(std::string::npos, r["error"].asString().find("init-only")) << r["error"].asString();
+        EXPECT_EQ(1u, rig.log.Warnings(key)) << key;
+        EXPECT_EQ(0u, rig.rig.stage.QueueCount()) << key;
+    }
+}
+
+TEST(HydrologyCommandParams, AFullQueueIsAnErrorReplyAndNothingIsPartiallyQueued)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value req = JArgs("{\"action\":\"set\",\"key\":\"freeze.rate\",\"value\":0.25}");
+    uint32_t accepted = 0;
+    while (accepted < 1000u && host.Call("cow.hydro.params", req)["success"].asBool()) { ++accepted; }
+    ASSERT_EQ(128u, accepted);
+    const uint64_t hash = rig.rig.stage.ParametersHash();
+    const Json::Value full = host.Call("cow.hydro.params", JArgs("{\"action\":\"set\",\"key\":\"freeze.rate\",\"value\":0.75}"));
+    EXPECT_FALSE(full["success"].asBool());
+    EXPECT_NE(std::string::npos, full["error"].asString().find("full"));
+    EXPECT_EQ(128u, rig.rig.stage.QueueCount());
+    EXPECT_EQ(hash, rig.rig.stage.ParametersHash());
+    const Json::Value reload = host.Call("cow.hydro.params", JArgs("{\"action\":\"reload\"}"));
+    EXPECT_FALSE(reload["success"].asBool());
+    EXPECT_EQ(128u, rig.rig.stage.QueueCount());
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    EXPECT_EQ(0.25f, rig.rig.Value("freeze.rate"));   // the refused 0.75 never landed
+}
+
+TEST(HydrologyCommandParams, ReloadAppliesLiveKeysAtTheNextStepAndNamesTheDeferredInitOnlyKeysWithOneWarning)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    WireDay(rig.commands);
+    const float initBefore = rig.rig.stage.LastInitialiseParameters().initSoilFraction;
+    rig.rig.sidecar.replacement = SidecarEdited({ { "freeze.rate", 0.6 }, { "init.soil_fraction", 0.8 } });
+    rig.log.Clear();
+    const Json::Value r = host.Call("cow.hydro.params", JArgs("{\"action\":\"reload\"}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_TRUE(r["queued"].asBool());
+    EXPECT_EQ(42u, r["effectiveDay"].asUInt());
+    EXPECT_EQ(45u, r["visibleDay"].asUInt());
+    ASSERT_TRUE(r["deferred"].isArray()) << r.toStyledString();
+    ASSERT_EQ(1u, r["deferred"].size()) << r.toStyledString();
+    EXPECT_EQ("init.soil_fraction", r["deferred"][0u].asString());
+    EXPECT_EQ(0u, rig.log.Warnings("init-only"));   // nothing is logged before the Capture applies it
+    EXPECT_EQ(1u, rig.rig.stage.QueueCount());
+
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    EXPECT_EQ(0.6f, rig.rig.stage.LastLatchedParameters().freezeRate);                        // live: this step
+    EXPECT_EQ(0.8f, rig.rig.Value("init.soil_fraction"));                                    // init-only: stored
+    EXPECT_EQ(initBefore, rig.rig.stage.LastInitialiseParameters().initSoilFraction);        // the running sim keeps its own
+    EXPECT_EQ(1u, rig.log.Warnings("init-only"));
+    EXPECT_EQ(1u, rig.log.Warnings("init.soil_fraction"));
+}
+
+TEST(HydrologyCommandParams, ReloadWithNoInitOnlyChangeNamesNoDeferredKeysAndABadSidecarQueuesNothing)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    rig.rig.sidecar.replacement = SidecarEdited({ { "freeze.rate", 0.6 } });
+    const Json::Value r = host.Call("cow.hydro.params", JArgs("{\"action\":\"reload\"}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_EQ(0u, r["deferred"].size());
+    EXPECT_EQ(1u, rig.rig.stage.QueueCount());
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+
+    rig.rig.sidecar.replacement = "{ not json";
+    const Json::Value bad = host.Call("cow.hydro.params", JArgs("{\"action\":\"reload\"}"));
+    EXPECT_FALSE(bad["success"].asBool());
+    EXPECT_EQ(0u, rig.rig.stage.QueueCount());
+}
+
+TEST(HydrologyCommandParams, SaveDefaultsIsReachableWithTheSidecarIO)
+{
+    CallableHost host;
+    HandlerRig rig(host);
+    ASSERT_TRUE(rig.registered);
+    const Json::Value unwired = host.Call("cow.hydro.params", JArgs("{\"action\":\"save_defaults\"}"));
+    EXPECT_FALSE(unwired["success"].asBool());   // no sidecar IO yet: a clear error, not a crash
+
+    std::string written;
+    rig.commands.SetSidecarIO(
+        [](std::string& text, std::string& path)
+        {
+            text = Draoi::HexWorld::Hydrology::TestParamsDetail::ReadSidecar();
+            path = "hydro_parameters.schema.json";
+            return true;
+        },
+        [&written](const std::string& text) { written = text; return true; });
+    // A changed live value is what save_defaults writes back as the sidecar default.
+    ASSERT_TRUE(host.Call("cow.hydro.params", JArgs("{\"action\":\"set\",\"key\":\"freeze.rate\",\"value\":0.3}"))["success"].asBool());
+    rig.rig.Step(3 * CoW::kDaysPerWeek);
+    const Json::Value r = host.Call("cow.hydro.params", JArgs("{\"action\":\"save_defaults\"}"));
+    EXPECT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_FALSE(written.empty());
+}
+
+// A stage, a direct sink over a fake loader and the commands: the preset path with the (unbuilt) presets feature faked.
+class HydrologyCommandPresetTest : public HydrologyCommandSinkTest
+{
+protected:
+    HydrologyCommandPresetTest() : sink(sim, file, binding, &loader), commands(stageRig.stage, sink) {}
+
+    CallableHost host;   // declared before the commands: it outlives their unregister
+    StageRig stageRig;
+    Dia::CellLayers::Testing::LogCapture log{ "HYD" };
+    DirectSink sink;
+    HydrologyCommands commands;
+};
+
+TEST_F(HydrologyCommandPresetTest, AKnownPresetGoesThroughTheSinkAndTheReplySaysSo)
+{
+    ASSERT_TRUE(commands.Register(host));
+    const Json::Value r = host.Call("cow.hydro.preset", JArgs("{\"name\":\"wet_year\"}"));
+    ASSERT_TRUE(r["success"].asBool()) << r.toStyledString();
+    EXPECT_EQ("wet_year", loader.applied);
+    EXPECT_EQ(1, loader.applyCalls);
+}
+
+TEST_F(HydrologyCommandPresetTest, AnUnknownPresetNamesTheFieldAndListsTheAvailableNames)
+{
+    ASSERT_TRUE(commands.Register(host));
+    log.Clear();
+    const Json::Value r = host.Call("cow.hydro.preset", JArgs("{\"name\":\"monsoon\"}"));
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_EQ("name", r["field"].asString());
+    EXPECT_EQ(0u, r["error"].asString().find("name: ")) << r["error"].asString();
+    EXPECT_NE(std::string::npos, r["error"].asString().find("wet_year")) << r["error"].asString();
+    EXPECT_NE(std::string::npos, r["error"].asString().find("dry_year")) << r["error"].asString();
+    ASSERT_TRUE(r["available"].isArray());
+    EXPECT_EQ(2u, r["available"].size());
+    EXPECT_EQ(0, loader.applyCalls);   // nothing changed
+    EXPECT_EQ(1u, log.Warnings("name"));
+}
+
+TEST_F(HydrologyCommandPresetTest, BadArgumentsNameTheFieldAndApplyNothing)
+{
+    ASSERT_TRUE(commands.Register(host));
+    const char* cases[] = { "{}", "{\"name\":3}", "{\"name\":\"wet_year\",\"mode\":\"sideways\"}", "{\"name\":\"wet_year\",\"bogus\":1}" };
+    const char* fields[] = { "name", "name", "mode", "bogus" };
+    for (size_t i = 0; i < 4; ++i)
+    {
+        const Json::Value r = host.Call("cow.hydro.preset", JArgs(cases[i]));
+        EXPECT_FALSE(r["success"].asBool()) << cases[i];
+        EXPECT_EQ(fields[i], r["field"].asString()) << cases[i];
+    }
+    EXPECT_EQ(0, loader.applyCalls);
+}
+
+TEST(HydrologyCommandPreset, TheQueuedSinkRefusesAKnownPresetAndListsTheNamesForAnUnknownOne)
+{
+    CallableHost host;
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    FakePresetLoader loader;
+    QueuedSink sink(rig.stage, &loader);
+    HydrologyCommands commands(rig.stage, sink);
+    ASSERT_TRUE(commands.Register(host));
+    const Json::Value known = host.Call("cow.hydro.preset", JArgs("{\"name\":\"wet_year\"}"));
+    EXPECT_FALSE(known["success"].asBool());
+    EXPECT_NE(std::string::npos, known["error"].asString().find("queued sink")) << known["error"].asString();
+    const Json::Value unknown = host.Call("cow.hydro.preset", JArgs("{\"name\":\"monsoon\"}"));
+    EXPECT_FALSE(unknown["success"].asBool());
+    EXPECT_NE(std::string::npos, unknown["error"].asString().find("dry_year")) << unknown["error"].asString();
+    EXPECT_EQ(0, loader.applyCalls);
+    EXPECT_EQ(0u, rig.stage.QueueCount());
+}
+
+TEST(HydrologyCommandPreset, WithoutALoaderTheQueuedSinkRefusalIsTheReply)
+{
+    CallableHost host;
+    StageRig rig;
+    ASSERT_TRUE(rig.loaded);
+    QueuedSink sink(rig.stage);
+    HydrologyCommands commands(rig.stage, sink);
+    ASSERT_TRUE(commands.Register(host));
+    const Json::Value r = host.Call("cow.hydro.preset", JArgs("{\"name\":\"wet_year\"}"));
+    EXPECT_FALSE(r["success"].asBool());
+    EXPECT_NE(std::string::npos, r["error"].asString().find("queued sink")) << r["error"].asString();
+    EXPECT_EQ(0u, rig.stage.QueueCount());
 }
 
 }  // namespace

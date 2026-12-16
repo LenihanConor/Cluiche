@@ -2,6 +2,8 @@
 // 50 smoke, 53). Smoke only for base behaviour: promotion, discard and queue rules are proved in the kit suite.
 #include "HydrologyStageTestFixture.h"
 
+#include <World/Hydrology/Debug/HydrologyHistoryEvents.h>
+
 // AC 20: the committed week is WeekOf(stepDay); the input week is WeekOf % (weeks per season * seasons per year), never a literal.
 TEST_F(HydrologyStageTest, WeekOfYearComesFromTheRealCalendarConstants)
 {
@@ -203,4 +205,38 @@ TEST_F(HydrologyStageTest, LastStepMsUpdatesOnlyOnAnAppliedStep)
     stage.Run(slowest);
     stage.Commit();
     EXPECT_GE(StepMs(), 4.0);
+}
+
+// Hydrology-debug task 26: the commit observer fires once per applied step with the committed sim and its week.
+TEST_F(HydrologyStageTest, CommitObserverFiresOncePerAppliedStepWithTheCommittedWeek)
+{
+    struct Seen { uint64_t week; uint64_t simWeek; const void* sim; };
+    std::vector<Seen> seen;
+    stage.SetCommitObserver([&seen](const HydrologySimulation& sim, uint64_t week) { seen.push_back({week, sim.CommittedWeek(), &sim}); });
+    SpinUp(1);
+    EXPECT_TRUE(seen.empty());   // spin-up is not a commit
+    for (uint32_t i = 0; i < 3; ++i)
+    {
+        Step(i * CoW::kDaysPerWeek);
+        ASSERT_EQ(i + 1u, seen.size());
+        EXPECT_EQ(CoW::WeekOf(i * CoW::kDaysPerWeek), seen[i].week);
+        EXPECT_EQ(seen[i].week, seen[i].simWeek);   // the week was already set when the observer ran
+        EXPECT_EQ(static_cast<const void*>(stage.CommittedSim()), seen[i].sim);
+    }
+}
+
+TEST_F(HydrologyStageTest, HistoryEventsAttachedToTheStageSeeEveryAppliedWeek)
+{
+    HydrologyHistoryEvents events;
+    struct Sink : public IHydrologyEventSink
+    {
+        Dia::CellHistory::EmitResult Emit(const char*, uint32_t, const char*, const char*) override { ++count; return Dia::CellHistory::EmitResult::Ok; }
+        uint32_t count = 0;
+    } sink;
+    events.SetEventSink(&sink);
+    events.AttachToStage(stage);
+    SpinUp(1);
+    for (uint32_t i = 0; i < 3; ++i) { Step(i * CoW::kDaysPerWeek); }
+    EXPECT_EQ(3u, events.AppliedWeeks());
+    EXPECT_EQ(CoW::WeekOf(2 * CoW::kDaysPerWeek), events.LastWeek());
 }

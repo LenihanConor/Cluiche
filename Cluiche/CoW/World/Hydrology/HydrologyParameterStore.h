@@ -48,6 +48,9 @@ public:
     bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
     // Re-reads the source and reloads with the active packs. A failure changes nothing.
     bool Reload(ParamError& err);
+    // Reads the source and reports, without changing the live file, which init-only keys a Reload would change (the ones
+    // that would be stored and deferred to the next world). false + err when the sidecar is unreadable or invalid, as Reload.
+    bool PreviewReload(std::vector<std::string>& deferredKeys, ParamError& err);
     // Init-only keys (HydrologyParameterRules) whose stored value the latest successful ApplyPack or Reload changed: they take
     // effect at the next Initialise. Cleared at the start of every ApplyPack, Reload and Load.
     const std::vector<std::string>& LastDeferredKeys() const { return mDeferred; }

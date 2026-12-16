@@ -726,6 +726,9 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyBasinFullnessHexOverlay.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyFlowArrowsHexOverlay.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyCellDetails.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyCommands.cpp" />
+    <ClCompile Include="..\World\Hydrology\Debug\HydrologyHistoryEvents.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyHistoryEvents.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

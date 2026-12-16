@@ -127,6 +127,17 @@ public:
         return mLastInitParams;
     }
 
+    // Hydrology-debug task 24: the water input of the latest APPLIED (committed) week, for `cow.hydro.state` and a headless
+    // `cow.hydro.balance weeks=N`. Latched at LatchInputs (mean over the cells), promoted at CommitSim; SimPU only.
+    struct AppliedInput
+    {
+        bool  valid = false;          // a step has been applied for the current world
+        bool  fromWeather = false;    // the weather view fed it (else the fixed driver)
+        float meanWater = 0.0f;       // mean waterToGround per cell
+        float meanTemperature = 0.5f; // mean temperature per cell, 0..1
+    };
+    AppliedInput lastAppliedInput;
+
     HydrologyParameterStore store;
     Draoi::HexWorld::Hydrology::HydrologyParameters params;                // test hook value, see SnapshotParameters
     Draoi::HexWorld::Hydrology::HydrologyParameters lastLatchedParams;     // what the latest Capture latched (SimPU; tests, debug)
@@ -167,6 +178,10 @@ public:
     std::function<void()> clearDegraded;
     // Called once per APPLIED step after sim.Commit and SetCommittedWeek (never for a discarded step): the committed week.
     std::function<void(uint64_t)> publishHydrology;
+    // Hydrology-debug task 26: called once per APPLIED step (same moment as publishHydrology) with the committed sim and its week.
+    std::function<void(const Draoi::HexWorld::Hydrology::HydrologySimulation&, uint64_t)> onCommitted;
+    // Counts committed-state replacements by a load (RestoreCommitted); the history events reset when it changes.
+    std::atomic<uint32_t> stateReplaceCount{0};
 
 private:
     mutable std::mutex mLock;
@@ -174,6 +189,7 @@ private:
     std::atomic<uint32_t> mIncompleteRevision{0};
     Draoi::HexWorld::Hydrology::HydrologyParameters mLastInitParams;
     uint32_t mInputRevision = 0;
+    AppliedInput mLatchedInput;         // the input of the step between Capture and Commit
     std::shared_ptr<const HydrologySpinUpInput> mInput;
     bool mDegradedByHooks = false;      // a Degraded cause set here and not yet cleared
     bool mViewOverDriverLogged = false;
@@ -259,6 +275,14 @@ public:
     uint64_t CommittedParametersHash() const { return hooks.hasCommittedParamsHash ? hooks.committedParamsHash : hooks.store.Hash(); }
     // The live parameter file (null until loaded; replaced by a Load, so re-fetch after one).
     Dia::Attribute::ParameterFile* ParameterFile() { return hooks.store.File(); }
+    // The water input of the latest applied week (valid = false before the first applied step of the current world).
+    const HydrologyHooks::AppliedInput& LastAppliedInput() const { return hooks.lastAppliedInput; }
+    // "weather" or "fixed": the latest applied week's source, else the configured one (a set view wins over a driver).
+    const char* InputSourceName() const
+    {
+        const bool weather = hooks.lastAppliedInput.valid ? hooks.lastAppliedInput.fromWeather : hooks.weatherView != nullptr;
+        return weather ? "weather" : "fixed";
+    }
     // The parameters the latest sim Initialise received (the init-only values the running sim lives with).
     Draoi::HexWorld::Hydrology::HydrologyParameters LastInitialiseParameters() const { return hooks.LastInitialiseParameters(); }
     // What the latest Capture latched for its step.
@@ -282,6 +306,14 @@ public:
     // Called once per applied step with the committed week (after sim.Commit and SetCommittedWeek). The module posts
     // HydrologyUpdated{week} on the bus from here.
     void SetPublishSeam(std::function<void(uint64_t)> fn) { hooks.publishHydrology = std::move(fn); }
+    // Hydrology-debug task 26: called once per applied step, after sim.Commit and SetCommittedWeek (never for a discarded
+    // step), with the committed sim and its week (WeekOf(stepDay)). Same shape as WeatherStage::SetCommitObserver. SimPU.
+    void SetCommitObserver(std::function<void(const Draoi::HexWorld::Hydrology::HydrologySimulation&, uint64_t)> fn)
+    {
+        hooks.onCommitted = std::move(fn);
+    }
+    // Number of saved states restored into the committed sim (a load); lets an observer reset its tracking.
+    uint32_t StateReplaceCount() const { return hooks.stateReplaceCount.load(std::memory_order_relaxed); }
 
     // Queue API (SimPU; applied in arrival order at the next Capture, before the step latches).
     // false = refused: invalid (err names the key; nothing queued) or the 128-entry queue is full (one Warning, Degraded).
@@ -293,6 +325,9 @@ public:
     // hands the pack's warnings back. Takes effect at the next Capture (the step latches its parameters there) and at the
     // next announced world's spin-up snapshot.
     bool ApplyPack(const Json::Value& pack, std::vector<std::string>* warnings, ParamError& err);
+    // Reads the sidecar and names the init-only keys a reload would store but defer to the next world; changes nothing.
+    // false + err when a reload would fail (unreadable or invalid sidecar). SimPU.
+    bool PreviewReloadDeferredKeys(std::vector<std::string>& keys, ParamError& err) { return hooks.store.PreviewReload(keys, err); }
     bool QueueReload();   // re-reads the sidecar at the next Capture; a failure keeps the previous values (one Error)
     // false = queue full (one Warning, Degraded kQueueFull).
     bool QueueBiomeChange(uint32_t cell, Draoi::HexWorld::BiomeIndex biome);

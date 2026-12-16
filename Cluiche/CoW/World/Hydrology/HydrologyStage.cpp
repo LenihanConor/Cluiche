@@ -151,6 +151,21 @@ bool HydrologyHooks::LatchInputs(HydrologyStepLatch& latch, Dia::DeferredStep::S
         mViewOverDriverLogged = true;
         DIA_LOG_INFO(kLogChannel, "HYD: a weather view and a fixed driver are both set, using the view");
     }
+    {
+        // Mean input of the step, kept for the debug balance run (promoted to lastAppliedInput at Commit).
+        const Draoi::HexWorld::Hydrology::WaterInput& in = latch.resolved.input;
+        double water = 0.0, temp = 0.0;
+        if (cellCount > 0 && in.waterToGround != nullptr && in.temperature != nullptr)
+        {
+            for (uint32_t i = 0; i < cellCount; ++i) { water += in.waterToGround[i]; temp += in.temperature[i]; }
+            water /= cellCount;
+            temp /= cellCount;
+        }
+        mLatchedInput.valid = cellCount > 0;
+        mLatchedInput.fromWeather = weatherView != nullptr;
+        mLatchedInput.meanWater = static_cast<float>(water);
+        mLatchedInput.meanTemperature = static_cast<float>(temp);
+    }
     sinks.Fill(day, cellCount);
     latch.resolved.input.sinks = sinks.Inputs();
     if (sinks.BadProviderOutput())
@@ -242,12 +257,14 @@ void HydrologyHooks::CommitSim(HydrologySimulation& sim, uint32_t stepDay)
     sim.SetCommittedWeek(WeekOf(stepDay));
     committedParamsHash = latchedParamsHash;
     hasCommittedParamsHash = true;
+    lastAppliedInput = mLatchedInput;
     pendingEdits.RemoveAll();   // the sim's committed biome now holds them
 }
 
-void HydrologyHooks::PublishCommit(const HydrologySimulation& committed, uint32_t)
+void HydrologyHooks::PublishCommit(const HydrologySimulation& committed, uint32_t stepDay)
 {
     if (publishHydrology) { publishHydrology(committed.CommittedWeek()); }
+    if (onCommitted) { onCommitted(committed, WeekOf(stepDay)); }
 }
 
 bool HydrologyHooks::ExtraCountMatches(const Json::Value& record, const WorldStep::WorldView& world) const
@@ -305,6 +322,7 @@ bool HydrologyHooks::RestoreCommitted(HydrologySimulation& sim, const Json::Valu
     // The restored state was computed under the saved parameters: a re-save before any step writes them, not the current ones.
     committedParamsHash = rec.paramsHash;
     hasCommittedParamsHash = true;
+    stateReplaceCount.fetch_add(1, std::memory_order_relaxed);
     return true;
 }
 
@@ -543,6 +561,7 @@ void HydrologyStage::OnWorldComplete(uint32_t revision)
     }
     hooks.pendingEdits.RemoveAll();   // edits of the old world mean nothing on this one
     hooks.hasCommittedParamsHash = false;
+    hooks.lastAppliedInput = HydrologyHooks::AppliedInput();
     hooks.SnapshotParameters(input->params);
     mReportedIncomplete = 0;
     // The job's own copy: ForWeek writes mutable caches, so the live driver (read on SimPU) must never be shared with it.
