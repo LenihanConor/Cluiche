@@ -10,7 +10,8 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include "Modules/EntityModule.h"
 #include "Modules/SimQueryHostModule.h"
-#include "Types/DebugServerPushEvent.h"
+#include "Types/InspectorPublishEvent.h"
+#include "Types/InspectorPublishStreamSink.h"
 
 
 namespace Cluiche { namespace AppFlow {
@@ -40,8 +41,11 @@ private:
     // entity.inspect_request is sim-hosted: the handler runs on this PU (SimPU), next to the entity domain.
     Dia::ApplicationFlow::ModuleRef<SimQueryHostModule> mSimQueryHostRef{this};
 
-    Dia::ApplicationFlow::EventStreamWriter<DebugServerPushEvent> mInspectWriter{
-        this, Dia::Core::StringCRC("DebugServerPush")};
+    Dia::ApplicationFlow::EventStreamWriter<InspectorPublishEvent> mPublishWriter{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    // Sim-side sink: kLatest/kOrdered publishes travel to Main over the InspectorPublish stream.
+    InspectorPublishStreamSink mPublishSink{
+        [this](const InspectorPublishEvent& e) { return mPublishWriter.Send(e); }};
 
     bool mQueryRegistered = false;
     bool mWriteRegistered = false;

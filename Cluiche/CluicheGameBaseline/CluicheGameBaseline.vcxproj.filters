@@ -10,6 +10,9 @@
     <Filter Include="Testing">
       <UniqueIdentifier>{e3fc2e7b-917c-4977-bcaa-743299937f7b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\InspectorSources">
+      <UniqueIdentifier>{4d6908ee-c77d-498d-bc79-24477eeb2b97}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Modules\EntityModule.cpp">
@@ -85,9 +88,6 @@
       <Filter>Types</Filter>
     </ClCompile>
     <ClCompile Include="Types\SimToMainEvent.cpp">
-      <Filter>Types</Filter>
-    </ClCompile>
-    <ClCompile Include="Types\DebugServerPushEvent.cpp">
       <Filter>Types</Filter>
     </ClCompile>
     <ClCompile Include="Types\UICommand.cpp">
@@ -219,6 +219,18 @@
     <ClCompile Include="Modules\DebugSectionBridge.cpp">
       <Filter>Modules</Filter>
     </ClCompile>
+    <ClCompile Include="Types/InspectorPublishEvent.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="Types/InspectorPublishStreamSink.cpp">
+      <Filter>Types</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules/InspectorSourcesModule.cpp">
+      <Filter>Modules</Filter>
+    </ClCompile>
+    <ClCompile Include="Modules/InspectorSources/AppStateSource.cpp">
+      <Filter>Modules\InspectorSources</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Modules\EntityModule.h">
@@ -294,9 +306,6 @@
       <Filter>Types</Filter>
     </ClInclude>
     <ClInclude Include="Types\SimToMainEvent.h">
-      <Filter>Types</Filter>
-    </ClInclude>
-    <ClInclude Include="Types\DebugServerPushEvent.h">
       <Filter>Types</Filter>
     </ClInclude>
     <ClInclude Include="Types\UICommand.h">
@@ -463,6 +472,18 @@
     </ClInclude>
     <ClInclude Include="Modules\DebugSectionBridge.h">
       <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Types/InspectorPublishEvent.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Types/InspectorPublishStreamSink.h">
+      <Filter>Types</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules/InspectorSourcesModule.h">
+      <Filter>Modules</Filter>
+    </ClInclude>
+    <ClInclude Include="Modules/InspectorSources/AppStateSource.h">
+      <Filter>Modules\InspectorSources</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

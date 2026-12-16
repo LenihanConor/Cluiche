@@ -2964,5 +2964,8 @@
     <ClCompile Include="Editor\TestEditorActionPythonStubs.cpp">
       <Filter>Editor</Filter>
     </ClCompile>
+    <ClCompile Include="DebugServer/TestInspectorDataSourceBases.cpp">
+      <Filter>DebugServer</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -1249,6 +1249,7 @@
     <ClCompile Include="UICEF\TestCEFDevToolsPort.cpp" />
     <ClCompile Include="ApplicationFlow\TestApplicationExitCode.cpp" />
     <ClCompile Include="Editor\TestEditorActionPythonStubs.cpp" />
+    <ClCompile Include="DebugServer/TestInspectorDataSourceBases.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

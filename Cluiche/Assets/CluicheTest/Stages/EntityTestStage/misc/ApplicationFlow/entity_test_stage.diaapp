@@ -71,7 +71,7 @@
                     ],
                     "channels": [
                         {
-                            "id": "DebugServerPush",
+                            "id": "InspectorPublish",
                             "role": "writes"
                         }
                     ]

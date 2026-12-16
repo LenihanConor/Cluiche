@@ -30,9 +30,10 @@
 #include <DiaDebugServer/IInspectorDataSource.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include <memory>
+#include <vector>
 
 #include <DiaBlackboard/BlackboardRegistry.h>
-#include "Types/DebugServerPushEvent.h"
+#include "Types/InspectorPublishEvent.h"
 #include "Types/SimAnnounceTracker.h"
 #include "Types/PerfPauseCommands.h"
 #include "Types/PerfChainCommands.h"
@@ -66,6 +67,25 @@ public:
     // has started.  Returns the same pointer for the lifetime of the
     // module — may be null before DoStart.
     Dia::DebugServer::DebugServer* GetServer() { return &mServer; }
+
+    // Inspector data sources (IDC-003). The app wires them (see InspectorSourcesModule); this host has no
+    // domain code. Main PU only. Sources registered before DoStart activate at start; after it, at once.
+    // Returns false (and logs an error) when kMaxSources are already registered; the host keeps running.
+    static constexpr unsigned int kMaxSources = 32;
+    bool         RegisterSource(std::unique_ptr<Dia::DebugServer::IInspectorDataSource> source);
+    // Deactivates and removes the registered source publishing `topic`. False if none matches.
+    bool         UnregisterSource(const Dia::Core::StringCRC& topic);
+    unsigned int GetSourceCount() const { return static_cast<unsigned int>(mSources.size()); }
+
+    // Publishes each event to `sink` with its mode preserved. The host's per-update drain of the
+    // InspectorPublish stream is this call; public and static so it can be tested against a fake sink.
+    static void ForwardInspectorPublishes(Dia::DebugServer::IInspectorPublishSink& sink,
+                                          const InspectorPublishEvent* events, unsigned int count);
+
+    // Read-only app state for sources that describe it (e.g. app.state). Valid for the module's lifetime.
+    const Dia::DebugServer::IDebugStateProvider* GetStateProvider() const { return this; }
+    // Seconds since start, for sources that timestamp events. Valid for the module's lifetime.
+    const double* GetUptimeSecsPtr() const { return &mUptimeSecs; }
 
     // Exposes the blackboard registry owned by this module so game modules
     // can register/unregister boards without a separate SimPU module.
@@ -168,15 +188,16 @@ private:
     unsigned int mLoggedForeignCrc       = 0;
     uint32_t     mForeignAnnounceIgnored = 0;
 
-    // Inspector data sources — created in DoStart, activated, ticked, deactivated.
-    static constexpr unsigned int kSourceCount = 5;
-    std::unique_ptr<Dia::DebugServer::IInspectorDataSource> mSources[kSourceCount];
+    // Inspector data sources: registered by the app, activated at DoStart, ticked every update,
+    // deactivated at DoStop (kept registered across a host stop/start).
+    std::vector<std::unique_ptr<Dia::DebugServer::IInspectorDataSource>> mSources;
+    bool mSourcesActive = false;
 
-    // Single reader for all SimPU→MainPU debug push events.
-    // EntityInspectorModule and AIInspectorModule both write to this stream;
-    // DebugServerHostModule forwards each event without knowing the sender.
-    Dia::ApplicationFlow::EventStreamReader<DebugServerPushEvent> mDebugPushReader{
-        this, Dia::Core::StringCRC("DebugServerPush")};
+    // Single reader for all SimPU→MainPU inspector publishes. Sim-side modules (Entity, AI, ...) write
+    // InspectorPublishEvent to this stream; the host forwards each to the server without knowing the sender.
+    Dia::ApplicationFlow::EventStreamReader<InspectorPublishEvent> mInspectorPublishReader{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    uint64_t mInspectorPublishCount = 0;   // events forwarded to the server in total
 
     // Sim-hosted queries: Main -> Sim requests, Sim -> Main replies (and name registrations).
     // Counterpart on the SimPU is SimQueryHostModule.
@@ -191,7 +212,7 @@ private:
     std::unique_ptr<Dia::DebugServer::SimHelpStored> mParsedHelp;
 
     // Blackboard registry owned here (MainPU); game modules register/unregister
-    // boards via GetBlackboardRegistry(). mSources[4] polls this directly.
+    // boards via GetBlackboardRegistry(). the blackboard source (wired by InspectorSourcesModule) polls this.
     Dia::Blackboard::BlackboardRegistry mBlackboardRegistry;
 
     // perf.window / perf.frame (all builds).  Created once and kept across stop/start: it owns a reader on

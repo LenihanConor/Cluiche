@@ -24,7 +24,7 @@ EntityInspectorModule::~EntityInspectorModule() = default;
 
 void EntityInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
 {
-    mInspectWriter.Connect(app);
+    mPublishWriter.Connect(app);
 }
 
 Dia::ApplicationFlow::StartResult EntityInspectorModule::DoStart()
@@ -87,14 +87,14 @@ void EntityInspectorModule::PushInspect(uint32_t /*selectedId*/)
     }
 
     ++mFrameCounter;
-    DebugServerPushEvent evt;
-    evt.dataType = Dia::Entity::DebugDataType::kEntityInspect;
+    InspectorPublishEvent evt;
+    evt.topic = Dia::Entity::DebugDataType::kEntityInspect;
     evt.payload  = Dia::EntityInspector::SerializeInspectPayload(
         inspectable, &infos[0], infos.Size(), mFrameCounter);
 
     DIA_LOG_INFO("Application", "EntityInspectorModule::PushInspect — frame=%llu entities=%u payloadNull=%d",
         mFrameCounter, infos.Size(), evt.payload.isNull() ? 1 : 0);
-    mInspectWriter.Send(evt);
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
 }
 
 void EntityInspectorModule::RegisterHandlers()

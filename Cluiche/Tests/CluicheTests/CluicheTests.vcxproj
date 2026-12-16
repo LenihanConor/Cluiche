@@ -256,6 +256,7 @@
     <ClCompile Include="Editor\TestEditorReadiness.cpp" />
     <ClCompile Include="Editor\TestEditorPaths.cpp" />
     <ClCompile Include="..\..\CluicheEditor\ApplicationFlow\EditorPaths.cpp" />
+    <ClCompile Include="CluicheGameBaseline/TestInspectorPublishChannel.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

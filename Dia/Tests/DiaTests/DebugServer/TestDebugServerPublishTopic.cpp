@@ -590,3 +590,40 @@ TEST(DebugServerPublishTopicUnstarted, PublishAndCountNeverCrashAndCountIsZero)
     EXPECT_EQ(server.GetTopicSubscriberCount(Dia::Core::StringCRC("cells.view.state")), 0u);
     EXPECT_EQ(server.GetTopicSubscriberCount(Dia::Core::StringCRC("never.published")), 0u);
 }
+
+// ---- DebugServer as IInspectorPublishSink (inspector-publish-channel AC2) ----
+
+TEST_F(SLOW_DebugServerPublishTopicTest, Sink_LatestPublishedBeforeSubscribe_IsReplayedAfterTheAck)
+{
+    Dia::DebugServer::IInspectorPublishSink& sink = mServer;
+    sink.Publish(Dia::Core::StringCRC(kTopic), Make(7), Dia::DebugServer::PublishMode::kLatest);
+    Pump();
+    EXPECT_TRUE(mReceived.empty());
+
+    SendSubscribe(true);
+    Pump();
+    ASSERT_EQ(mAckCount, 1);
+    ASSERT_EQ(mReceived.size(), 1u);
+    EXPECT_EQ(mReceived[0], 7);
+}
+
+TEST_F(SLOW_DebugServerPublishTopicTest, Sink_OrderedPublishedBeforeSubscribe_IsNotReplayed)
+{
+    Dia::DebugServer::IInspectorPublishSink& sink = mServer;
+    sink.Publish(Dia::Core::StringCRC(kTopic), Make(7), Dia::DebugServer::PublishMode::kOrdered);
+    Pump();
+
+    SendSubscribe(true);
+    Pump();
+    ASSERT_EQ(mAckCount, 1);
+    EXPECT_TRUE(mReceived.empty());
+}
+
+TEST_F(SLOW_DebugServerPublishTopicTest, Sink_SubscriberCountFollowsSubscribe)
+{
+    Dia::DebugServer::IInspectorPublishSink& sink = mServer;
+    EXPECT_EQ(sink.GetSubscriberCount(Dia::Core::StringCRC(kTopic)), 0u);
+    SendSubscribe(true);
+    Pump();
+    EXPECT_EQ(sink.GetSubscriberCount(Dia::Core::StringCRC(kTopic)), 1u);
+}

@@ -389,9 +389,9 @@
             "from": "MainPU"
         },
         {
-            "id": "DebugServerPush",
+            "id": "InspectorPublish",
             "kind": "EventStream",
-            "payload_type": "DebugServerPushEvent",
+            "payload_type": "InspectorPublishEvent",
             "overflow": "drop-oldest",
             "from": "SimPU",
             "to": "MainPU"
@@ -726,7 +726,7 @@
                             "role": "provides"
                         },
                         {
-                            "id": "DebugServerPush",
+                            "id": "InspectorPublish",
                             "role": "reads"
                         },
                         {
@@ -737,6 +737,16 @@
                             "id": "SimQueryReply",
                             "role": "reads"
                         }
+                    ]
+                },
+                {
+                    "instance_id": "InspectorSourcesModule",
+                    "type_id": "InspectorSourcesModule",
+                    "stages": [
+                        "all"
+                    ],
+                    "dependencies": [
+                        "DebugServerHostModule"
                     ]
                 },
                 {

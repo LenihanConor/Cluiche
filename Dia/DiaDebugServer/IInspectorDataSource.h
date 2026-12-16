@@ -14,7 +14,30 @@
 
 namespace Dia { namespace DebugServer {
 
-class DebugServer;
+// kLatest:  newest payload per topic is retained and replayed to late subscribers (state topics).
+// kOrdered: every payload delivered in order, nothing retained (event topics).
+enum class PublishMode : unsigned int
+{
+    kLatest  = 0,
+    kOrdered = 1,
+};
+
+// Where a data source publishes. On MainPU this is the DebugServer itself; on
+// SimPU it is a stream-backed sink drained by the host. Sources never need to
+// know which.
+class IInspectorPublishSink
+{
+public:
+    virtual ~IInspectorPublishSink() = default;
+
+    virtual void Publish(Dia::Core::StringCRC topic, const Json::Value& payload, PublishMode mode) = 0;
+
+    // Number of distinct connections subscribed to the topic. A sink that cannot
+    // know returns kUnknownSubscribers.
+    virtual unsigned int GetSubscriberCount(Dia::Core::StringCRC topic) const = 0;
+
+    static constexpr unsigned int kUnknownSubscribers = 0xFFFFFFFFu;
+};
 
 enum class SourceStrategy : unsigned int
 {
@@ -40,8 +63,8 @@ public:
     virtual Dia::Core::StringCRC GetTopic()  const = 0;
     virtual SourcePolicy         GetPolicy() const = 0;
 
-    // Called once when the server is ready. Cache server pointer here.
-    virtual void Activate(DebugServer* server) = 0;
+    // Called once when the sink is ready. Cache the sink pointer here.
+    virtual void Activate(IInspectorPublishSink* sink) = 0;
 
     // Called every host tick. connectionCount and subscriptionCount are passed
     // so sources can early-out without coupling to DebugServer internals.

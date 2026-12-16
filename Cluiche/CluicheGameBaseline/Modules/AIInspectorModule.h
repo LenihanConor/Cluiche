@@ -9,7 +9,8 @@
 #include <DiaStreams/EventStreamWriter.h>
 #include <DiaCore/CRC/StringCRC.h>
 #include "Modules/EntityModule.h"
-#include "Types/DebugServerPushEvent.h"
+#include "Types/InspectorPublishEvent.h"
+#include "Types/InspectorPublishStreamSink.h"
 
 namespace Dia { namespace DebugServer { class DebugServer; } }
 namespace Dia { namespace AIBudget    { class AIBudgetModule; } }
@@ -66,8 +67,11 @@ private:
 
     Dia::ApplicationFlow::ModuleRef<EntityModule> mEntityRef{this};
 
-    Dia::ApplicationFlow::EventStreamWriter<DebugServerPushEvent> mAIInspectWriter{
-        this, Dia::Core::StringCRC("DebugServerPush")};
+    Dia::ApplicationFlow::EventStreamWriter<InspectorPublishEvent> mPublishWriter{
+        this, Dia::Core::StringCRC("InspectorPublish")};
+    // Sim-side sink: kLatest/kOrdered publishes travel to Main over the InspectorPublish stream.
+    InspectorPublishStreamSink mPublishSink{
+        [this](const InspectorPublishEvent& e) { return mPublishWriter.Send(e); }};
 
     Dia::DebugServer::DebugServer* mDebugServer = nullptr;
 

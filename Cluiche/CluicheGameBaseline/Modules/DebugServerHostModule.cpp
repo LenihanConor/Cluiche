@@ -15,11 +15,6 @@
 #include <DiaObservation/Metric/Counter.h>
 #include <DiaObservation/Metric/MetricInfo.h>
 
-#include "Modules/InspectorSources/ModuleStateSource.h"
-#include "Modules/InspectorSources/StreamStateSource.h"
-#include "Modules/InspectorSources/TimingAggregateSource.h"
-#include "Modules/InspectorSources/LifecycleEventSource.h"
-#include "Modules/InspectorSources/BlackboardInspectorSource.h"
 #include "Types/SimRegistrationMessage.h"
 
 #include <chrono>
@@ -55,11 +50,11 @@ void DebugServerHostModule::OnConnectStreams(Dia::ApplicationFlow::Application& 
 {
     DIA_LOG_INFO("Application", "DebugServerHostModule::OnConnectStreams entry");
     mServerService.Connect(app);
-    mDebugPushReader.Connect(app);
+    mInspectorPublishReader.Connect(app);
     mSimRequests.Connect(app);
     mSimReplies.Connect(app);
     DIA_LOG_INFO("Application", "DebugServerHostModule::OnConnectStreams reader_connected=%d",
-        mDebugPushReader.IsConnected() ? 1 : 0);
+        mInspectorPublishReader.IsConnected() ? 1 : 0);
 }
 
 void DebugServerHostModule::OnConfigure(const char* configJson)
@@ -178,20 +173,10 @@ Dia::ApplicationFlow::StartResult DebugServerHostModule::DoStart()
     }
 #endif
 
-    // Create and activate inspector data sources.
-    {
-        auto* ctrl = GetApplication();
-        auto* app = dynamic_cast<Dia::ApplicationFlow::IApplicationInspectable*>(ctrl);
-
-        mSources[0] = std::make_unique<ModuleStateSource>(app);
-        mSources[1] = std::make_unique<StreamStateSource>(app);
-        mSources[2] = std::make_unique<TimingAggregateSource>(app);
-        mSources[3] = std::make_unique<LifecycleEventSource>(app, &mUptimeSecs);
-        mSources[4] = std::make_unique<BlackboardInspectorSource>(mBlackboardRegistry);
-
-        for (auto& src : mSources)
-            src->Activate(&mServer);
-    }
+    // Activate the inspector data sources the app registered before start.
+    for (auto& src : mSources)
+        src->Activate(&mServer);
+    mSourcesActive = true;
 
     // ObservationBridge: now subscription-gated and batched — safe to enable.
     // Only sends to clients subscribed to observation.log / .trace / .metric / .health.
@@ -258,6 +243,17 @@ void DebugServerHostModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
     QueryMemory();
     DrainSimReplies();
     TickAnnounce(SteadyNowMs());
+
+    // Drain SimPU->MainPU inspector publishes into the server sink, before the server ticks so
+    // subscribers get them this update.
+    {
+        Dia::Core::Containers::DynamicArrayC<Dia::ApplicationFlow::Event<InspectorPublishEvent>, 32> publishEvents;
+        mInspectorPublishReader.Consume(publishEvents);
+        for (unsigned int i = 0; i < publishEvents.Size(); ++i)
+            ForwardInspectorPublishes(mServer, &publishEvents[i].payload, 1);
+        mInspectorPublishCount += publishEvents.Size();
+    }
+
     mServer.Tick(deltaTime);
 
     // Tick all inspector data sources.
@@ -267,22 +263,6 @@ void DebugServerHostModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
         int subCount  = static_cast<int>(stats.subscriptionCount);
         for (auto& src : mSources)
             if (src) src->Tick(deltaTime, connCount, subCount);
-    }
-
-    // Drain all SimPU→MainPU debug push events and forward to subscribers.
-    {
-        Dia::Core::Containers::DynamicArrayC<Dia::ApplicationFlow::Event<DebugServerPushEvent>, 32> pushEvents;
-        mDebugPushReader.Consume(pushEvents);
-        if (pushEvents.Size() > 0)
-        {
-            DIA_LOG_INFO("DebugServer", "DebugServerHostModule: drained %u push events, subscribers=%u",
-                pushEvents.Size(), mServer.GetStats().subscriptionCount);
-        }
-        for (unsigned int i = 0; i < pushEvents.Size(); ++i)
-        {
-            const DebugServerPushEvent& evt = pushEvents[i].payload;
-            mServer.NotifySubscribers(evt.dataType, evt.payload);
-        }
     }
 
     // Update debug server metrics from current ServerStats.
@@ -299,6 +279,43 @@ void DebugServerHostModule::DoUpdate(const Dia::SimTime::MainTimeContext& ctx)
         mMetricMessagesSent->Inc(static_cast<uint64_t>(stats.messagesSentTotal - mPrevMessagesSent));
         mPrevMessagesSent = stats.messagesSentTotal;
     }
+}
+
+void DebugServerHostModule::ForwardInspectorPublishes(Dia::DebugServer::IInspectorPublishSink& sink,
+                                                     const InspectorPublishEvent* events, unsigned int count)
+{
+    for (unsigned int i = 0; i < count; ++i)
+        sink.Publish(events[i].topic, events[i].payload, events[i].mode);
+}
+
+bool DebugServerHostModule::RegisterSource(std::unique_ptr<Dia::DebugServer::IInspectorDataSource> source)
+{
+    if (!source)
+        return false;
+    if (mSources.size() >= kMaxSources)
+    {
+        DIA_LOG_ERROR("DebugServer", "DebugServerHostModule::RegisterSource: source table full (%u), topic '%s' refused",
+            kMaxSources, source->GetTopic().AsChar());
+        return false;
+    }
+    if (mSourcesActive)
+        source->Activate(&mServer);
+    mSources.push_back(std::move(source));
+    return true;
+}
+
+bool DebugServerHostModule::UnregisterSource(const Dia::Core::StringCRC& topic)
+{
+    for (auto it = mSources.begin(); it != mSources.end(); ++it)
+    {
+        if ((*it)->GetTopic() == topic)
+        {
+            (*it)->Deactivate();
+            mSources.erase(it);
+            return true;
+        }
+    }
+    return false;
 }
 
 bool DebugServerHostModule::PostRequest(const Dia::DebugServer::SimRequestEvent& request)
@@ -498,10 +515,8 @@ Dia::ApplicationFlow::StopResult DebugServerHostModule::DoStop()
 {
     // Deactivate and destroy inspector data sources before stopping the server.
     for (auto& src : mSources)
-    {
-        if (src) src->Deactivate();
-        src.reset();
-    }
+        src->Deactivate();
+    mSourcesActive = false;
 
     mPerfTimingPublisher.reset();
     mPerfTimingSink.reset();

@@ -30,9 +30,9 @@ Dia::DebugServer::SourcePolicy EconomyEventsSource::GetPolicy() const
     return { Dia::DebugServer::SourceStrategy::kEventDriven, 0.0f, 0, 0.0f };
 }
 
-void EconomyEventsSource::Activate(Dia::DebugServer::DebugServer* server)
+void EconomyEventsSource::Activate(Dia::DebugServer::IInspectorPublishSink* sink)
 {
-    mServer = server;
+    mServer = sink;
     mSystem.GetObserverSubject().Subscribe(this);
 }
 
@@ -135,7 +135,7 @@ void EconomyEventsSource::SendFullRing()
     payload["full_ring"] = true;
     payload["events"]    = events;
 
-    mServer->PublishTopicOrdered(GetTopic(), payload);
+    mServer->Publish(GetTopic(), payload, Dia::DebugServer::PublishMode::kOrdered);
 }
 
 void EconomyEventsSource::SendDelta(const Json::Value& ev)
@@ -152,7 +152,7 @@ void EconomyEventsSource::SendDelta(const Json::Value& ev)
     payload["full_ring"] = false;
     payload["events"]    = events;
 
-    mServer->PublishTopicOrdered(GetTopic(), payload);
+    mServer->Publish(GetTopic(), payload, Dia::DebugServer::PublishMode::kOrdered);
 }
 
 }} // namespace Cluiche::AppFlow

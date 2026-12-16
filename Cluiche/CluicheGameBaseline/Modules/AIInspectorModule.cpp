@@ -67,7 +67,7 @@ AIInspectorModule::~AIInspectorModule() = default;
 
 void AIInspectorModule::OnConnectStreams(Dia::ApplicationFlow::Application& app)
 {
-    mAIInspectWriter.Connect(app);
+    mPublishWriter.Connect(app);
 }
 
 Dia::ApplicationFlow::StartResult AIInspectorModule::DoStart()
@@ -182,14 +182,14 @@ void AIInspectorModule::PushBudget(float deltaTime)
         frames.append(entry);
     }
 
-    DebugServerPushEvent evt;
-    evt.dataType = Dia::Core::StringCRC("ai.budget");
+    InspectorPublishEvent evt;
+    evt.topic = Dia::Core::StringCRC("ai.budget");
     evt.payload["frames"]       = frames;
     evt.payload["frameCount"]   = count;
     evt.payload["budgetMs"]     = budgetMs;
     evt.payload["registeredSystems"] = budgetMod->GetScheduler().GetRegisteredCount();
 
-    mAIInspectWriter.Send(evt);
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
 }
 
 // ---------------------------------------------------------------------------
@@ -270,12 +270,12 @@ void AIInspectorModule::PushUtilityAI()
         return;
     mUtilityAILastHash = newHash;
 
-    DebugServerPushEvent evt;
-    evt.dataType            = Dia::Core::StringCRC("ai.utility");
+    InspectorPublishEvent evt;
+    evt.topic            = Dia::Core::StringCRC("ai.utility");
     evt.payload["entities"] = entities;
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
 
-    mAIInspectWriter.Send(evt);
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
 }
 
 // ---------------------------------------------------------------------------
@@ -350,13 +350,13 @@ void AIInspectorModule::PushRules()
         return;
     mRulesLastHash = hashAccum;
 
-    DebugServerPushEvent evt;
-    evt.dataType              = Dia::Core::StringCRC("ai.rules");
+    InspectorPublishEvent evt;
+    evt.topic              = Dia::Core::StringCRC("ai.rules");
     evt.payload["frame"]      = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["debug_only"] = true;
     evt.payload["entities"]   = entities;
 
-    mAIInspectWriter.Send(evt);
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
 }
 
 // ---------------------------------------------------------------------------
@@ -498,12 +498,12 @@ void AIInspectorModule::PushHTN()
         return;
     mHTNLastHash = newHash;
 
-    DebugServerPushEvent evt;
-    evt.dataType            = Dia::Core::StringCRC("ai.htn");
+    InspectorPublishEvent evt;
+    evt.topic            = Dia::Core::StringCRC("ai.htn");
     evt.payload["frame"]    = static_cast<Json::UInt64>(mFrameCounter);
     evt.payload["entities"] = entities;
 
-    mAIInspectWriter.Send(evt);
+    mPublishSink.Publish(evt.topic, evt.payload, evt.mode);
 }
 
 } } // namespace Cluiche::AppFlow

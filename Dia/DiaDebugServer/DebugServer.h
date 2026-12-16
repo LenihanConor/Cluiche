@@ -27,6 +27,7 @@
 #include "DiaDebugServer/SimHelpInfo.h"
 #include "DiaDebugServer/SimHostedTypes.h"
 #include "DiaDebugServer/SimPendingTable.h"
+#include "DiaDebugServer/IInspectorDataSource.h"
 
 #include <cstdint>
 #include <functional>
@@ -120,7 +121,7 @@ namespace Dia
 		// 'mainQueries' (optional) adds the Main-hosted queries registered with help: source "main", kind "query".
 		Json::Value BuildMergedCommandList(const ISimHostedCatalogue* sim, const QueryRegistry* mainQueries = nullptr);
 
-		class DebugServer : public ISimHostedCatalogue
+		class DebugServer : public ISimHostedCatalogue, public IInspectorPublishSink
 		{
 		public:
 			DebugServer();
@@ -215,6 +216,14 @@ namespace Dia
 
 			// Number of distinct connections currently subscribed to `topic` (0 if none/unknown).  Callable from ANY thread.
 			unsigned int GetTopicSubscriberCount(const Dia::Core::StringCRC& topic) const;
+
+			// IInspectorPublishSink: kLatest -> PublishTopic (retained, replayed), kOrdered -> PublishTopicOrdered.
+			void Publish(Dia::Core::StringCRC topic, const Json::Value& payload, PublishMode mode) override
+			{
+				if (mode == PublishMode::kLatest) PublishTopic(topic, payload);
+				else                              PublishTopicOrdered(topic, payload);
+			}
+			unsigned int GetSubscriberCount(Dia::Core::StringCRC topic) const override { return GetTopicSubscriberCount(topic); }
 
 			// --- Sim-hosted queries (Main thread only) --------------------------
 			// A sim-hosted name is not executed on Main: HandleCommand posts a SimRequestEvent
