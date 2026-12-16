@@ -13,6 +13,7 @@
 #include <DraoiHexWorld/Testing/BiomeTestRegistry.h>
 #include <DraoiHexWorldHydrology/HydrologyFieldContribution.h>
 #include <DraoiHexWorldHydrology/HydrologyPresetApply.h>
+#include <DraoiHexWorldHydrology/HydrologyRunner.h>
 #include <DraoiHexWorldHydrology/HydrologySimulation.h>
 #include <DraoiHexWorldHydrology/ScriptedWaterInput.h>
 #include <DraoiHexWorldHydrology/Testing/HydrologyTestParams.h>
@@ -23,6 +24,13 @@
 #include <DraoiHexWorldTerrain/SiteRules.h>
 #include <DraoiHexWorldTerrain/TerrainFieldContribution.h>
 #include <DraoiHexWorldTerrain/TerrainTableNavigationProfile.h>
+#include <DraoiHexWorldWeather/ClimateCycleFile.h>
+#include <DraoiHexWorldWeather/ClimateCycles.h>
+#include <DraoiHexWorldWeather/WeatherRunner.h>
+#include <World/Hydrology/HydrologyInputsProvider.h>
+#include <World/Weather/WeatherParameterStore.h>
+#include <World/Weather/WeatherTerrainBuilder.h>
+#include <DiaCore/Json/external/json/json.h>
 
 #include <algorithm>
 #include <chrono>
@@ -30,6 +38,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,6 +64,15 @@ fs::path FindRepoRoot()
         dir = dir.parent_path();
     }
     return {};
+}
+
+bool ParseJsonFile(const fs::path& path, Json::Value& out)
+{
+    std::ifstream in(path, std::ios::binary);
+    Json::Reader reader;
+    const bool ok = in.good() && reader.parse(in, out);
+    if (!ok) { ADD_FAILURE() << "cannot read JSON " << path.string(); }
+    return ok;
 }
 
 uint32_t PlayedWeeks()
@@ -208,6 +226,124 @@ std::string NewFindings(const ValidationResult& base, const ValidationResult& no
     }
     return out;
 }
+
+// The R-Reach per-week and per-year assertions, shared by the scripted long run and the coupled A4/A5 run.
+// Protected cells (terrain flags) and corridor-site cells (sites of the corridor node kind) must never be Deep; once a simulated
+// year the ReachabilityValidator with DeepBlockingProfile must find nothing worse than the unflooded baseline.
+class ReachChecks
+{
+public:
+    ReachChecks(const ReachWorld& world, const char* preset)
+        : mPreset(preset), mWorld(world), mBase(world.session.Rules())
+    {
+        const WorldStructure& w = world.session.World();
+        mCellCount = static_cast<uint32_t>(world.terrain.biome.Size());
+        const uint32_t corridorKind = world.session.Registry().NodeKinds().corridor.Value();
+        for (uint32_t c = 0; c < mCellCount; ++c)
+        {
+            if (world.terrain.isProtected[c] != 0) { mProtected.push_back(c); }
+            const SitesAtCell sites = w.sites.At(c);
+            for (uint32_t i = 0; i < sites.Size(); ++i)
+            {
+                if (sites[i].kindCrc == corridorKind) { mCorridor.push_back(c); break; }
+            }
+        }
+        std::vector<uint32_t> sample;
+        for (uint32_t i = 0; i < kMaxReferenceCells && !mProtected.empty(); ++i)
+        {
+            sample.push_back(mProtected[static_cast<size_t>(i) * mProtected.size() / kMaxReferenceCells]);
+            if (sample.size() >= mProtected.size()) break;
+        }
+        sample.erase(std::unique(sample.begin(), sample.end()), sample.end());
+        mSampleCount = sample.size();
+
+        mGuarantees = std::make_unique<GuaranteeSet>(world.session, std::move(sample));
+        ValidationParams plainParams;
+        plainParams.AddProfile(&mBase);
+        for (const IWorldGuarantee* g : mGuarantees->all) { plainParams.AddGuarantee(g); }
+        mBaseline = ReachabilityValidator::Validate(w, plainParams);
+        std::printf("[R-Reach] %s: cells %u, protected %zu (sampled %zu), corridor-site cells %zu, baseline findings %u (passed=%d)\n",
+                    preset, mCellCount, mProtected.size(), mSampleCount, mCorridor.size(), FindingCount(mBaseline),
+                    mBaseline.passed ? 1 : 0);
+    }
+    ReachChecks(const ReachChecks&) = delete;
+    ReachChecks& operator=(const ReachChecks&) = delete;
+
+    // Call once the simulation is spun up; `sim` must outlive every Week call.
+    void Arm(const HydrologySimulation& sim)
+    {
+        mDeepBlocking = std::make_unique<DeepBlockingProfile>(&mBase, sim);
+        mDeepParams.AddProfile(mDeepBlocking.get());
+        for (const IWorldGuarantee* g : mGuarantees->all) { mDeepParams.AddGuarantee(g); }
+    }
+
+    // After each live week: protected/corridor cells not Deep (every week); validator no worse than the baseline (each year).
+    void Week(const HydrologySimulation& sim, uint32_t week)
+    {
+        const HydrologyFields& f = sim.Fields();
+        uint32_t badCell = 0xFFFFFFFFu;
+        const char* badKind = "";
+        uint32_t deepCount = 0, floodedCount = 0;
+        for (uint32_t c = 0; c < mCellCount; ++c)
+        {
+            deepCount += f.passability[c] == static_cast<uint8_t>(Passability::Deep) ? 1u : 0u;
+            floodedCount += f.flooded[c] != 0 ? 1u : 0u;
+        }
+        mMaxDeep = std::max(mMaxDeep, deepCount);
+        mMaxFlooded = std::max(mMaxFlooded, floodedCount);
+        for (uint32_t c : mProtected)
+        {
+            if (f.passability[c] == static_cast<uint8_t>(Passability::Deep)) { badCell = c; badKind = "protected"; break; }
+        }
+        if (badCell == 0xFFFFFFFFu)
+        {
+            for (uint32_t c : mCorridor)
+            {
+                if (f.passability[c] == static_cast<uint8_t>(Passability::Deep)) { badCell = c; badKind = "corridor-site"; break; }
+            }
+        }
+        if (badCell != 0xFFFFFFFFu)
+        {
+            ++mDeepProtectedWeeks;
+            if (mDeepProtectedWeeks == 1)
+                ADD_FAILURE() << mPreset << ": " << badKind << " cell " << badCell << " is Deep at cycle week " << week;
+        }
+
+        if (week % kWeeksPerYear == 0)
+        {
+            ++mValidateRuns;
+            const ValidationResult now = ReachabilityValidator::Validate(mWorld.session.World(), mDeepParams);
+            const std::string worse = NewFindings(mBaseline, now);
+            if (!worse.empty())
+            {
+                ++mValidateFailures;
+                if (mValidateFailures == 1)
+                    ADD_FAILURE() << mPreset << ": validator finds new problems at cycle week " << week << ": " << worse;
+            }
+        }
+    }
+
+    void ReportAndExpect(const char* tag, double sec) const
+    {
+        std::printf("[%s] %s: %.1f s, protected/corridor Deep weeks %u, validator runs %u (worse %u), peak Deep cells %u, peak flooded %u\n",
+                    tag, mPreset, sec, mDeepProtectedWeeks, mValidateRuns, mValidateFailures, mMaxDeep, mMaxFlooded);
+        EXPECT_EQ(mDeepProtectedWeeks, 0u);
+        EXPECT_EQ(mValidateFailures, 0u);
+    }
+
+private:
+    const char* mPreset;
+    const ReachWorld& mWorld;
+    TerrainTableNavigationProfile mBase;
+    uint32_t mCellCount = 0;
+    std::vector<uint32_t> mProtected, mCorridor;
+    size_t mSampleCount = 0;
+    std::unique_ptr<GuaranteeSet> mGuarantees;
+    ValidationResult mBaseline;
+    std::unique_ptr<DeepBlockingProfile> mDeepBlocking;
+    ValidationParams mDeepParams;
+    uint32_t mDeepProtectedWeeks = 0, mValidateRuns = 0, mValidateFailures = 0, mMaxDeep = 0, mMaxFlooded = 0;
+};
 }
 
 TEST(SLOW_HydrologyReach, ReachLongRun)
@@ -227,28 +363,7 @@ TEST(SLOW_HydrologyReach, ReachLongRun)
         const auto t0 = std::chrono::steady_clock::now();
         ReachWorld world;
         ASSERT_TRUE(world.Build(1, preset, presetDir.c_str())) << world.error;
-        const WorldStructure& w = world.session.World();
         const uint32_t n = static_cast<uint32_t>(world.terrain.biome.Size());
-
-        // Protected cells (terrain flags) and corridor-site cells (sites of the corridor node kind).
-        std::vector<uint32_t> protectedCells, corridorCells;
-        const uint32_t corridorKind = world.session.Registry().NodeKinds().corridor.Value();
-        for (uint32_t c = 0; c < n; ++c)
-        {
-            if (world.terrain.isProtected[c] != 0) { protectedCells.push_back(c); }
-            const SitesAtCell sites = w.sites.At(c);
-            for (uint32_t i = 0; i < sites.Size(); ++i)
-            {
-                if (sites[i].kindCrc == corridorKind) { corridorCells.push_back(c); break; }
-            }
-        }
-        std::vector<uint32_t> sample;
-        for (uint32_t i = 0; i < kMaxReferenceCells && !protectedCells.empty(); ++i)
-        {
-            sample.push_back(protectedCells[static_cast<size_t>(i) * protectedCells.size() / kMaxReferenceCells]);
-            if (sample.size() >= protectedCells.size()) break;
-        }
-        sample.erase(std::unique(sample.begin(), sample.end()), sample.end());
 
         HydrologySimulation sim;
         Dia::Core::Containers::String256 err;
@@ -264,80 +379,104 @@ TEST(SLOW_HydrologyReach, ReachLongRun)
         ASSERT_TRUE(script.Build(cycle, cycle.selectors, world.fields, berr)) << berr.AsCStr();
         ASSERT_EQ(script.TotalWeeks(), kReachCycleWeeks);
 
-        const TerrainTableNavigationProfile base(world.session.Rules());
-        const GuaranteeSet guarantees(world.session, sample);
-        ValidationParams plainParams;
-        plainParams.AddProfile(&base);
-        for (const IWorldGuarantee* g : guarantees.all) { plainParams.AddGuarantee(g); }
-        const ValidationResult baseline = ReachabilityValidator::Validate(w, plainParams);
-        std::printf("[R-Reach] %s: cells %u, protected %zu (sampled %zu), corridor-site cells %zu, baseline findings %u (passed=%d)\n",
-                    preset, n, protectedCells.size(), sample.size(), corridorCells.size(), FindingCount(baseline), baseline.passed ? 1 : 0);
+        ReachChecks checks(world, preset);
 
         Dia::ParallelExecutor::SerialExecutor ex;
         FixedWaterInput neutral(n);
         ASSERT_TRUE(neutral.SetConstant(0.02f, 0.4f));
         for (uint32_t i = 0; i < kSpinUpWeeks; ++i) { sim.Step(params, neutral.ForWeek(i), ex); }
 
-        const DeepBlockingProfile deepBlocking(&base, sim);
-        ValidationParams deepParams;
-        deepParams.AddProfile(&deepBlocking);
-        for (const IWorldGuarantee* g : guarantees.all) { deepParams.AddGuarantee(g); }
-
-        uint32_t deepProtectedWeeks = 0, validateRuns = 0, validateFailures = 0;
-        uint32_t maxDeep = 0, maxFlooded = 0;
+        checks.Arm(sim);
         for (uint32_t week = 0; week < weeks; ++week)
         {
             sim.Step(params, script.ForWeek(week, sim), ex);
-            const HydrologyFields& f = sim.Fields();
-
-            uint32_t badCell = 0xFFFFFFFFu;
-            const char* badKind = "";
-            uint32_t deepCount = 0, floodedCount = 0;
-            for (uint32_t c = 0; c < n; ++c)
-            {
-                deepCount += f.passability[c] == static_cast<uint8_t>(Passability::Deep) ? 1u : 0u;
-                floodedCount += f.flooded[c] != 0 ? 1u : 0u;
-            }
-            maxDeep = std::max(maxDeep, deepCount);
-            maxFlooded = std::max(maxFlooded, floodedCount);
-            for (uint32_t c : protectedCells)
-            {
-                if (f.passability[c] == static_cast<uint8_t>(Passability::Deep)) { badCell = c; badKind = "protected"; break; }
-            }
-            if (badCell == 0xFFFFFFFFu)
-            {
-                for (uint32_t c : corridorCells)
-                {
-                    if (f.passability[c] == static_cast<uint8_t>(Passability::Deep)) { badCell = c; badKind = "corridor-site"; break; }
-                }
-            }
-            if (badCell != 0xFFFFFFFFu)
-            {
-                ++deepProtectedWeeks;
-                if (deepProtectedWeeks == 1)
-                    ADD_FAILURE() << preset << ": " << badKind << " cell " << badCell << " is Deep at cycle week " << week;
-            }
-
-            if (week % kWeeksPerYear == 0)
-            {
-                ++validateRuns;
-                const ValidationResult now = ReachabilityValidator::Validate(w, deepParams);
-                const std::string worse = NewFindings(baseline, now);
-                if (!worse.empty())
-                {
-                    ++validateFailures;
-                    if (validateFailures == 1)
-                        ADD_FAILURE() << preset << ": validator finds new problems at cycle week " << week << ": " << worse;
-                }
-            }
+            checks.Week(sim, week);
         }
-        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        std::printf("[R-Reach] %s: %.1f s, protected/corridor Deep weeks %u, validator runs %u (worse %u), peak Deep cells %u, peak flooded %u\n",
-                    preset, sec, deepProtectedWeeks, validateRuns, validateFailures, maxDeep, maxFlooded);
-        EXPECT_EQ(deepProtectedWeeks, 0u);
-        EXPECT_EQ(validateFailures, 0u);
+        checks.ReportAndExpect("R-Reach", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
     }
 }
+
+// F6 R-Reach coupled (plan task 25, AC 27): the same assertions with real DraoiHexWorldWeather (ice-age and oscillation climate
+// cycles on) driving hydrology in World Step order: WeatherRunner::StepWeek, then its committed output is the water input of
+// HydrologyRunner::StepWeek, then hydrology's committed week is fed back to the next weather week. 100 years at Small.
+TEST(SLOW_HydrologyReach, ReachCoupledA4A5)
+{
+    const fs::path root = FindRepoRoot();
+    ASSERT_FALSE(root.empty()) << "repo root not found from " << __FILE__;
+    const std::string presetDir = (root / "Cluiche/Assets/CoW/Global/WorldGen/Presets").string();
+    const fs::path weatherDir = root / "Cluiche/Assets/CoW/Global/Weather";
+    const uint32_t weeks = PlayedWeeks();
+    const BiomeRegistry& reg = Draoi::HexWorld::Testing::ShippedBiomeRegistry();
+    const HydrologyParameters hparams = MakeTestParameters(reg);
+    std::printf("[R-ReachCoupled] playing %u of %u weeks per preset\n", weeks, kReachCycleWeeks);
+
+    Json::Value climateData, climateSidecar;
+    ASSERT_TRUE(ParseJsonFile(weatherDir / "climate_cycles.json", climateData));
+    ASSERT_TRUE(ParseJsonFile(weatherDir / "climate_cycles.schema.json", climateSidecar));
+    Weather::ClimateCycleSet cycleSet;
+    Weather::ClimateCycleError cerr;
+    ASSERT_TRUE(Weather::LoadClimateCycles(climateData, climateSidecar, "climate_cycles.json", cycleSet, cerr))
+        << cerr.Message().AsCStr();
+
+    CoW::Weather::FileSidecarSource sidecarSource((weatherDir / "weather_parameters.schema.json").string());
+    CoW::Weather::WeatherParameterStore store;
+    CoW::Weather::ParamError perr;
+    ASSERT_TRUE(store.Load(sidecarSource, reg, perr)) << perr.key << ": " << perr.reason;
+    Weather::WeatherParameters wparams;
+    store.Snapshot(wparams);
+
+    const char* const presets[] = { "default", "continental", "archipelago", "highlands" };
+    for (const char* preset : presets)
+    {
+        SCOPED_TRACE(preset);
+        const auto t0 = std::chrono::steady_clock::now();
+        ReachWorld world;
+        ASSERT_TRUE(world.Build(1, preset, presetDir.c_str())) << world.error;
+        const uint32_t n = static_cast<uint32_t>(world.terrain.biome.Size());
+
+        Weather::WeatherTerrain wterrain;
+        ASSERT_TRUE(CoW::Weather::BuildWeatherTerrain(world.session.World(), wterrain));
+        ASSERT_EQ(wterrain.width * wterrain.height, n);
+        Weather::ClimateCycles climate;
+        ASSERT_TRUE(climate.Initialise(cycleSet, wterrain, Weather::ClimateStartSpec(), 1, nullptr));
+
+        Dia::ParallelExecutor::SerialExecutor ex;
+        Weather::WeatherRunner weather(reg);
+        ASSERT_TRUE(weather.Start(wterrain, wparams, nullptr, kSpinUpWeeks, ex, 0, &climate, 0));
+
+        HydrologySimulation sim;
+        Dia::Core::Containers::String256 err;
+        ASSERT_TRUE(sim.Initialise(world.terrain, hparams, reg, err)) << err.AsCStr();
+        sim.ApplyPhaseSeed(weather.StartColdnessArray(), weather.StartSnowSurvivesSummerArray());
+        HydrologyRunner hydro(sim);
+
+        ReachChecks checks(world, preset);
+
+        FixedWaterInput neutral(n);
+        ASSERT_TRUE(neutral.SetConstant(0.02f, 0.4f));
+        ASSERT_TRUE(hydro.RunFixed(neutral, kSpinUpWeeks, hparams, ex));
+        checks.Arm(sim);
+
+        Weather::HydrologyInputs feedback;
+        const Weather::InfluenceSnapshot noInfluences;
+        for (uint32_t week = 0; week < weeks; ++week)
+        {
+            ASSERT_TRUE(weather.StepWeek(static_cast<uint64_t>(week) * 7u, wparams, feedback, noInfluences, ex));
+            const Weather::WeatherFields& wf = weather.Sim().Fields();
+            const Weather::WeatherHandoff& handoff = weather.Sim().GetHandoff();
+            WaterInput input;
+            input.waterToGround = &wf.waterToGround[0u];
+            input.temperature = &wf.temperature[0u];
+            input.snowPack = &wf.snowPack[0u];
+            input.glacierInput = handoff.glacierInput.Size() == n ? &handoff.glacierInput[0u] : nullptr;
+            ASSERT_TRUE(hydro.StepWeek(week, hparams, input, ex));
+            ASSERT_TRUE(CoW::Hydrology::FillWeatherInputs(sim, hparams, feedback));
+            checks.Week(sim, week);
+        }
+        checks.ReportAndExpect("R-ReachCoupled", std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    }
+}
+
 
 // F6 R-Balance (task 23, AC 20 World Generation half): the R-Reach 100-year cycle on the four Small presets, seed 1.
 TEST(SLOW_HydrologyBalance, GeneratedSmallWorldsHundredYears)
