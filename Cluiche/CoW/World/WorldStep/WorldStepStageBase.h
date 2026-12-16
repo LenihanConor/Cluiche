@@ -315,6 +315,7 @@ public:
         mHealth.SetFailing(Dia::Core::StringCRC(reason));
     }
     bool IsFaulted() const { return mFault; }
+    bool IsStarted() const { return mStarted; }
     // Clears a FailStage fault raised with exactly `cause` (a strict reload that now succeeds). false = no such fault, so a
     // different permanent fault (a parameter fault) is never cleared by it.
     bool RecoverStage(CauseCode cause)

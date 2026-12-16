@@ -460,6 +460,24 @@ void HydrologyModule::WireWeather(WeatherModule* weather)
     mStage.SetWeatherView(mViewWired);
     weather->GetStage().SetHydrologyProvider(&mProvider);
     mProviderSet = true;
+    // Coupled spin-up: Weather's job drives this stage through the host; this stage defers its alone launch to Weather's answer.
+    // kPending is held while Weather can still answer (the two WorldGenerationComplete handlers run in either order). It falls
+    // back to kNull only when Weather can never answer: the module is gone, its stage is stopped or faulted.
+    mStage.SetSpinUpHostAttached(true);
+    weather->GetStage().SetHydrologySpinUpHost(mStage.GetSpinUpHost());
+    mCoupledHostSet = true;
+    mStage.SetCoupledSpinUpSource([this](uint32_t revision) -> Hydrology::HydrologyStage::CoupledSpinUpState {
+        typedef Hydrology::HydrologyStage::CoupledSpinUpState State;
+        WeatherModule* w = ResolveWeather();
+        if (w == nullptr || !w->GetStage().IsStarted() || w->GetStage().IsFaulted()) { return State::kNull; }
+        switch (w->GetStage().CoupledSpinUpDecision(revision))
+        {
+        case Weather::CoupledDecision::kTaken: return State::kTaken;
+        case Weather::CoupledDecision::kNull: return State::kNull;
+        case Weather::CoupledDecision::kCancelled: return State::kCancelled;
+        default: return State::kPending;
+        }
+    });
     mWeatherCoupled = true;
     DIA_LOG_INFO(Hydrology::kLogChannel, "HYD: HydrologyModule coupled to WeatherModule (provider and working view wired)");
 }
@@ -471,6 +489,15 @@ void HydrologyModule::UnwireWeather()
         if (WeatherModule* weather = ResolveWeather()) { weather->GetStage().SetHydrologyProvider(nullptr); }
     }
     mProviderSet = false;
+    // Detach the coupled spin-up. A Weather job may still hold the host: it stays alive (stage lifetime) and refuses new
+    // tickets once detached; a ticket it already holds is resolved by Weather (Complete is dropped as stale, Destroy frees it).
+    if (mCoupledHostSet)
+    {
+        if (WeatherModule* weather = ResolveWeather()) { weather->GetStage().SetHydrologySpinUpHost(nullptr); }
+        mCoupledHostSet = false;
+    }
+    mStage.SetCoupledSpinUpSource(Hydrology::HydrologyStage::CoupledSpinUpSource());
+    mStage.SetSpinUpHostAttached(false);
     mWeatherCoupled = false;
     mStage.SetWeatherView(nullptr);
     mViewWired = nullptr;

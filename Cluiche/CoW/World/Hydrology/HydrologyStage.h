@@ -251,6 +251,9 @@ public:
     void SetCoupledSpinUpSource(CoupledSpinUpSource source) { mCoupledSource = std::move(source); }
     // The host Weather's spin-up job drives (owned by the stage; valid for its lifetime).
     CoW::Weather::IHydrologySpinUpHost* GetSpinUpHost();
+    // false = the host refuses new coupled spin-ups (BeginSpinUp returns null) and, once this returns, no BeginSpinUp is still
+    // reading the stage's registry. The module detaches on stop (a Weather job may still hold the host); true re-enables it.
+    void SetSpinUpHostAttached(bool attached);
     // Test seams: alone-job launches so far, a launch still waiting on the coupling decision, coupled tickets not yet resolved.
     uint32_t AloneLaunchCount() const { return mLaunchCount; }
     bool HasDeferredLaunch() const { return mDeferred.active; }

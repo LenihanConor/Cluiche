@@ -405,6 +405,7 @@ public:
     // The coupled spin-up host (null = Weather spins up alone). Borrowed; SimPU only. Snapshotted into each world's
     // SpinUpInput at OnWorldComplete, so the spin-up job never reads this member.
     void SetHydrologySpinUpHost(IHydrologySpinUpHost* host) { hooks.hydrologySpinUpHost = host; }
+    IHydrologySpinUpHost* GetHydrologySpinUpHost() const { return hooks.hydrologySpinUpHost; }
     // SimPU-readable (thread-safe): how the coupling for a revision went. Pending until BeginSpinUp answers (or the revision
     // is unknown); Taken = a ticket is held (or was completed); Null = no host or the host declined; Cancelled = destroyed.
     CoupledDecision CoupledSpinUpDecision(uint32_t revision) const { return hooks.GetCoupledDecision(revision); }

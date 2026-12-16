@@ -241,6 +241,7 @@ private:
     std::vector<Dia::Core::StringCRC> mSinkIds;
     bool mWeatherCoupled = false;
     bool mProviderSet = false;
+    bool mCoupledHostSet = false;   // Weather's stage holds our spin-up host (cleared in UnwireWeather)
 
     // hydro.* cell fields: the readers point into mFieldSource, which points at the stage's committed sim (re-pointed by
     // RefreshFieldSource; the stage deletes a replaced sim, so it is nulled before a world change and on stop).

@@ -788,8 +788,16 @@ public:
         for (Ticket* ticket : mTickets) { delete ticket; }
     }
 
+    void SetAttached(bool attached)
+    {
+        std::lock_guard<std::mutex> guard(mBeginLock);   // waits out a BeginSpinUp in flight
+        mAttached = attached;
+    }
+
     void* BeginSpinUp(uint32_t revision, const Weather::HydrologySpinUpStart& start) override
     {
+        std::lock_guard<std::mutex> beginGuard(mBeginLock);
+        if (!mAttached) { return nullptr; }   // the module stopped: Weather spins up alone
         const std::shared_ptr<const HydrologySpinUpInput> input = mStage.hooks.FindInput(revision);
         if (input == nullptr || mStage.hooks.registry == nullptr) { return nullptr; }   // no world for it (a parameter fault publishes none)
         if (input->spinupWeeks == 0) { return nullptr; }   // seed-only: the alone path does it
@@ -892,6 +900,8 @@ private:
     }
 
     HydrologyStage& mStage;
+    std::mutex mBeginLock;   // held across BeginSpinUp so a detach cannot overlap a registry read
+    bool mAttached = true;
     mutable std::mutex mLock;
     std::vector<Ticket*> mTickets;
 };
@@ -907,6 +917,13 @@ Weather::IHydrologySpinUpHost* HydrologyStage::GetSpinUpHost()
 {
     if (mHost == nullptr) { mHost = new SpinUpHost(*this); }
     return mHost;
+}
+
+void HydrologyStage::SetSpinUpHostAttached(bool attached)
+{
+    if (mHost == nullptr && attached) { return; }   // never handed out: nothing to enable
+    GetSpinUpHost();
+    mHost->SetAttached(attached);
 }
 
 uint32_t HydrologyStage::LiveCoupledTickets() const { return mHost != nullptr ? mHost->Live() : 0; }

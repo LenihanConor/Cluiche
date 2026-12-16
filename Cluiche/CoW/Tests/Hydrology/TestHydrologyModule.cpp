@@ -351,6 +351,200 @@ TEST(HydrologyModule, WithAWeatherModuleTheProviderAndTheWeatherViewAreWiredAndC
     w.weather.CallStop();
 }
 
+// ---- coupled spin-up wiring (HexWorldHydrology coupled-spinup row 5) -------------------------------------------------------
+
+namespace
+{
+// A Weather world the size of Hydrology's fake world (the coupled start must match its cell count).
+class MatchingWeatherWorld : public CoW::Weather::IWeatherWorldSource
+{
+public:
+    bool GetWorld(CoW::WorldStep::WorldView& view, Draoi::HexWorld::Weather::WeatherTerrain& terrain) override
+    {
+        Draoi::HexWorld::Weather::Testing::HexTerrainOptions o;
+        o.waterColumns = 1;
+        WeatherTestWorld::CopyTerrain(Draoi::HexWorld::Weather::Testing::MakeHexTerrain(kW, kH, o), terrain);
+        view.present = true;
+        view.width = kW;
+        view.height = kH;
+        return true;
+    }
+};
+
+// Weather + Hydrology on one world-step harness. Hydrology is announced first by default (the bus order is not fixed; the
+// other order is covered by the decision accessor, which is Pending until Weather announces).
+struct CoupledRig
+{
+    CoupledRig()
+    {
+        CoW::HydrologyModule::TestHosts hosts;
+        hosts.worldStep = &w.rig.harness.module;
+        hosts.bus = &w.rig.bus;
+        hosts.worldSource = &w.rig.source;
+        hosts.generationHold = &w.rig.hold;
+        hosts.weather = &w.weather;
+        w.rig.module.UseTestHosts(hosts);
+        w.rig.module.GetStage().SetSpinUpWeeks(4);
+        CoW::WeatherModule::TestHosts weatherHosts;
+        weatherHosts.worldStep = &w.rig.harness.module;
+        weatherHosts.worldSource = &matching;
+        weatherHosts.generationHold = &w.hold;
+        w.weather.UseTestHosts(weatherHosts);
+    }
+    ~CoupledRig() { w.rig.module.CallStop(); w.weather.CallStop(); }
+    HydrologyProbe& Hydro() { return w.rig.module; }
+    CoW::Hydrology::HydrologyStage& HStage() { return w.rig.module.GetStage(); }
+    CoW::Weather::WeatherStage& WStage() { return w.weather.GetStage(); }
+    void UseSmallerWeatherWorld()
+    {
+        CoW::WeatherModule::TestHosts weatherHosts;
+        weatherHosts.worldStep = &w.rig.harness.module;
+        weatherHosts.worldSource = &w.source;   // 6x5, Hydrology's world is 10x8
+        weatherHosts.generationHold = &w.hold;
+        w.weather.UseTestHosts(weatherHosts);
+    }
+    void StartBoth()
+    {
+        ASSERT_EQ(StartResult::kReady, w.weather.CallStart());
+        ASSERT_EQ(StartResult::kReady, w.rig.module.CallStart());
+    }
+    // Hydrology's announce (bus), then Weather's (its job runs inline and leaves its result in the slot).
+    void AnnounceHydrology(uint32_t revision)
+    {
+        CoW::WorldGenerationComplete msg;
+        msg.worldRevision = revision;
+        ASSERT_TRUE(w.rig.bus.Broadcast(msg));
+        w.rig.bus.Update();
+    }
+    WeatherRig w;
+    MatchingWeatherWorld matching;
+};
+}
+
+TEST(HydrologyModule, StartAttachesTheSpinUpHostToWeatherAndStopDetachesIt)
+{
+    CoupledRig c;
+    EXPECT_EQ(nullptr, c.WStage().GetHydrologySpinUpHost());
+    c.StartBoth();
+    EXPECT_NE(nullptr, c.WStage().GetHydrologySpinUpHost());
+    EXPECT_EQ(c.HStage().GetSpinUpHost(), c.WStage().GetHydrologySpinUpHost());
+    c.Hydro().CallStop();
+    EXPECT_EQ(nullptr, c.WStage().GetHydrologySpinUpHost());
+}
+
+TEST(HydrologyModule, EnterExitEnterReattachesTheHostAndLeavesNoTicketBehind)
+{
+    CoupledRig c;
+    for (int visit = 0; visit < 2; ++visit)
+    {
+        c.Hydro().SetBiomeRegistry(&T::ShippedBiomeRegistry());
+        if (visit == 0) { c.StartBoth(); }
+        else { ASSERT_EQ(StartResult::kReady, c.Hydro().CallStart()); }
+        EXPECT_EQ(c.HStage().GetSpinUpHost(), c.WStage().GetHydrologySpinUpHost()) << "visit " << visit;
+        c.AnnounceHydrology(5 + static_cast<uint32_t>(visit));
+        EXPECT_TRUE(c.HStage().HasDeferredLaunch()) << "visit " << visit;
+        c.Hydro().CallStop();
+        EXPECT_EQ(nullptr, c.WStage().GetHydrologySpinUpHost()) << "visit " << visit;
+        EXPECT_FALSE(c.HStage().HasDeferredLaunch()) << "visit " << visit;
+        EXPECT_EQ(0u, c.HStage().LiveCoupledTickets()) << "visit " << visit;
+    }
+}
+
+TEST(HydrologyModule, WithoutAWeatherModuleNothingIsAttachedAndTheAloneJobLaunchesAtAnnounce)
+{
+    Rig rig;
+    rig.module.GetStage().SetSpinUpWeeks(4);
+    rig.module.SetFixedInput(rig.fixed);
+    ASSERT_EQ(StartResult::kReady, rig.module.CallStart());
+    rig.Announce(5);
+    EXPECT_EQ(1u, rig.module.GetStage().AloneLaunchCount());
+    EXPECT_FALSE(rig.module.GetStage().HasDeferredLaunch());
+    EXPECT_TRUE(rig.module.IsReady(5));
+}
+
+TEST(HydrologyModule, WithWeatherPresentTheAloneJobWaitsAndThePendingStateHasNoTimeout)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);   // Weather not announced yet: Pending, not a fallback case
+    for (int i = 0; i < 5; ++i) { c.HStage().Update(); }
+    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
+    EXPECT_TRUE(c.HStage().HasDeferredLaunch());
+    EXPECT_FALSE(c.Hydro().IsReady(5));
+}
+
+TEST(HydrologyModule, TheCoupledResultLandsWithoutAnAloneJobAndHydrologyIsHealthy)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.WStage().OnWorldComplete(5);   // Weather's job runs inline: it asks Hydrology's host for a ticket
+    EXPECT_EQ(CoW::Weather::CoupledDecision::kTaken, c.WStage().CoupledSpinUpDecision(5));
+    c.HStage().Update();   // Taken: never launches alone
+    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
+    EXPECT_TRUE(c.HStage().HasDeferredLaunch());
+    c.WStage().Update();   // Weather accepts its result: CompleteSpinUp hands Hydrology the coupled sim
+    c.HStage().Update();
+    ASSERT_TRUE(c.WStage().IsReadyForRevision(5));
+    EXPECT_TRUE(c.Hydro().IsReady(5));
+    EXPECT_EQ(0u, c.HStage().AloneLaunchCount());
+    EXPECT_FALSE(c.HStage().HasDeferredLaunch());
+    EXPECT_EQ(0u, c.HStage().LiveCoupledTickets());
+    EXPECT_EQ(HealthStatus::kOK, c.HStage().GetHealth().status);
+}
+
+TEST(HydrologyModule, ANullDecisionFromWeatherLaunchesHydrologyAloneOnce)
+{
+    CoupledRig c;
+    c.UseSmallerWeatherWorld();   // a cell-count mismatch: the host declines, so Weather's decision is Null
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.WStage().OnWorldComplete(5);
+    ASSERT_EQ(CoW::Weather::CoupledDecision::kNull, c.WStage().CoupledSpinUpDecision(5));
+    c.HStage().Update();
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+    EXPECT_TRUE(c.Hydro().IsReady(5));
+}
+
+TEST(HydrologyModule, ACancelledDecisionFromWeatherLaunchesHydrologyAlone)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.WStage().OnWorldComplete(5);
+    ASSERT_EQ(CoW::Weather::CoupledDecision::kTaken, c.WStage().CoupledSpinUpDecision(5));
+    c.WStage().OnWorldFailed();   // the result in the slot is dropped: the ticket is destroyed
+    ASSERT_EQ(CoW::Weather::CoupledDecision::kCancelled, c.WStage().CoupledSpinUpDecision(5));
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+    EXPECT_EQ(0u, c.HStage().LiveCoupledTickets());
+}
+
+TEST(HydrologyModule, AFaultedWeatherStageFallsBackToTheAloneJob)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.HStage().Update();
+    ASSERT_EQ(0u, c.HStage().AloneLaunchCount());   // Pending while Weather is healthy
+    c.WStage().FailStage("test_fault", 1);
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+}
+
+TEST(HydrologyModule, AStoppedWeatherStageFallsBackToTheAloneJob)
+{
+    CoupledRig c;
+    c.StartBoth();
+    c.AnnounceHydrology(5);
+    c.HStage().Update();
+    ASSERT_EQ(0u, c.HStage().AloneLaunchCount());
+    c.w.weather.CallStop();
+    c.HStage().Update();
+    EXPECT_EQ(1u, c.HStage().AloneLaunchCount());
+}
+
 TEST(HydrologyModule, WithoutAWeatherModuleNeitherTheProviderNorTheViewIsSetAndTheModuleIsNotDegraded)
 {
     Rig rig;
