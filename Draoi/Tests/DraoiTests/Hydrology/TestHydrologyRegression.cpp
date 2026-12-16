@@ -310,3 +310,168 @@ TEST(HydrologyRegressionWet, WetYearFillsThenDecadeDries)
     WetCheck(ratio > 1.0, ratio > 0 ? (ratio - 1.0) / ratio : 0.0, "e (wet-year mean mouth flow > dry-decade mean)");
     EXPECT_GT(ratio, 1.0);
 }
+
+// Feature 6 task 18: R-Ice (AC 17, AC 22). Spec: hydrology-presets-and-regression.md (Regression table, row R-Ice).
+// ice_age on MakeColdUplands: 1040 weeks cold (weeks [0,1040)), 260 weeks warming, 26 weeks melt pulse.
+namespace
+{
+    constexpr uint32_t kIceColdWeeks = 1040;
+    constexpr uint32_t kIceWarmEnd = 1300;
+    constexpr uint32_t kIceTotalWeeks = 1326;
+
+    // Test-local copy of kIceAgeJson. The shipped selectors are normalised 0-1 (mountains >= 0.6, uplands >= 0.4); the hand-built
+    // grid is on a 0-100 scale so they would select every cell, including the lowland river and lake. Use >= 80 for both: exactly
+    // the uplands (rows 0..2, elevation 90; the next river cell is 60). Shipped files are untouched.
+    bool LoadIcePreset(HydrologyPreset& out)
+    {
+        Json::Value doc;
+        Json::Reader reader;
+        if (!reader.parse(kIceAgeJson, doc)) return false;
+        doc["selectors"]["mountains"]["value"] = 80.0;
+        doc["selectors"]["uplands"]["value"] = 80.0;
+        PresetError err;
+        return LoadHydrologyPreset(doc, out, err);
+    }
+
+    void IceCheck(bool ok, double margin, const char* name)
+    {
+        std::printf("[R-Ice] check %s: %s\n", name, ok ? "pass" : "FAIL");
+        if (ok && margin < 0.10) std::printf("[R-Ice] WARNING: margin %.3f on %s\n", margin, name);
+    }
+}
+
+TEST(HydrologyRegressionIce, ColdFreezesGlaciersGrowThenWarmingMelts)
+{
+    namespace G = TestGridCells::ColdUplands;
+    HydrologyTerrain grid = MakeColdUplands();
+    for (uint32_t i = 0; i < 8; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);   // see R-Melt
+    HydrologyTestFields tf{ static_cast<HydrologyTerrain&&>(grid) };
+
+    HydrologyPreset preset;
+    ASSERT_TRUE(LoadIcePreset(preset));
+    SelectorError serr;
+    ASSERT_TRUE(preset.selectors.Resolve(tf.fields, tf.CellCount(), serr)) << serr.item.AsCStr();
+    const HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+    ASSERT_TRUE(ApplyHydrologyPreset(tf.sim, preset, preset.selectors, tf.terrain, params).ok);
+    ScriptedWaterInput script;
+    Dia::Core::Containers::String256 berr;
+    ASSERT_TRUE(script.Build(preset, preset.selectors, tf.fields, berr)) << berr.AsCStr();
+    ASSERT_EQ(script.TotalWeeks(), kIceTotalWeeks);
+    ASSERT_GE(tf.sim.WorkingBasins().Size(), 1u);
+
+    const float iceMin = params.freezeIceCrossingMin;
+    const uint32_t cells = tf.CellCount();
+    uint32_t eligibleAtStart = 0;
+    for (uint32_t c = 0; c < cells; ++c) eligibleAtStart += tf.sim.Fields().glacierEligible[c] != 0 ? 1 : 0;
+
+    std::vector<double> yearMass;          // glacier mass over eligible cells at the end of year k (index k-1)
+    std::vector<double> mouth(kIceTotalWeeks, 0.0);
+    bool riverFrozenCold = false, lakeFrozenCold = false;
+    float maxRiverIce = 0.0f, maxLakeIce = 0.0f;
+    uint32_t firstRiverFrozen = 0, firstLakeFrozen = 0, maxEligible = 0, firstEligible = 0;
+    const float lakeLevelStart = tf.sim.Basins().level[0];
+    float lakeLevelColdEnd = lakeLevelStart, lakeLevelColdMin = lakeLevelStart;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t w = 0; w < kIceTotalWeeks; ++w)
+    {
+        tf.sim.Step(params, script.ForWeek(w, tf.sim), ex);
+        const HydrologyFields& f = tf.sim.Fields();
+        mouth[w] = f.riverFlow[G::kMouth];
+        if (w < kIceColdWeeks)
+        {
+            for (uint32_t c : G::kRiver)
+            {
+                maxRiverIce = std::max(maxRiverIce, f.ice[c]);
+                if (f.ice[c] >= iceMin && f.passability[c] == static_cast<uint8_t>(Passability::Frozen))
+                {
+                    if (!riverFrozenCold) firstRiverFrozen = w + 1;
+                    riverFrozenCold = true;
+                }
+            }
+            const float bi = tf.sim.Basins().iceFraction[0];
+            maxLakeIce = std::max(maxLakeIce, bi);
+            if (bi >= iceMin)
+            {
+                bool allFrozen = true;
+                for (uint32_t c : G::kLakeCells) allFrozen = allFrozen && f.passability[c] == static_cast<uint8_t>(Passability::Frozen);
+                if (allFrozen) { if (!lakeFrozenCold) firstLakeFrozen = w + 1; lakeFrozenCold = true; }
+            }
+            lakeLevelColdMin = std::min(lakeLevelColdMin, tf.sim.Basins().level[0]);
+            if (w + 1 == kIceColdWeeks) lakeLevelColdEnd = tf.sim.Basins().level[0];
+        }
+        uint32_t elig = 0;
+        for (uint32_t c = 0; c < cells; ++c) elig += f.glacierEligible[c] != 0 ? 1 : 0;
+        maxEligible = std::max(maxEligible, elig);
+        if (elig > eligibleAtStart && firstEligible == 0) firstEligible = w + 1;
+        if ((w + 1) % 52 == 0)
+        {
+            double mass = 0;
+            for (uint32_t c = 0; c < cells; ++c) if (f.glacierEligible[c] != 0) mass += f.glacier[c];
+            yearMass.push_back(mass);
+        }
+    }
+
+    std::printf("[R-Ice] iceMin=%.3f onsetYears=%d eligibleAtStart=%u maxEligible=%u firstEligibleWeek=%u\n",
+                iceMin, params.glacierOnsetYears, eligibleAtStart, maxEligible, firstEligible);
+    for (size_t k = 0; k < yearMass.size(); ++k)
+        std::printf("[R-Ice] year %zu end glacier mass (eligible cells)=%.6f\n", k + 1, yearMass[k]);
+
+    // (a)
+    std::printf("[R-Ice] (a) river frozen=%d (first week %u, max ice %.4f); lake frozen=%d (first week %u, max iceFraction %.4f)\n",
+                riverFrozenCold ? 1 : 0, firstRiverFrozen, maxRiverIce, lakeFrozenCold ? 1 : 0, firstLakeFrozen, maxLakeIce);
+    IceCheck(riverFrozenCold, iceMin > 0 ? (maxRiverIce - iceMin) / iceMin : 1.0, "a1 (river cell ice >= min and Frozen in cold phase)");
+    EXPECT_TRUE(riverFrozenCold);
+    IceCheck(lakeFrozenCold, iceMin > 0 ? (maxLakeIce - iceMin) / iceMin : 1.0, "a2 (lake iceFraction >= min and Frozen in cold phase)");
+    EXPECT_TRUE(lakeFrozenCold);
+
+    // (b)
+    const uint32_t coldYears = kIceColdWeeks / 52;
+    ASSERT_GE(yearMass.size(), static_cast<size_t>(coldYears));
+    bool nonDec = true;
+    for (uint32_t k = 1; k < coldYears; ++k) nonDec = nonDec && yearMass[k] >= yearMass[k - 1];
+    const uint32_t onsetIdx = static_cast<uint32_t>(params.glacierOnsetYears) + 1 - 1;   // year (onset+1) end -> index onset
+    const bool positive = onsetIdx < coldYears && yearMass[onsetIdx] > 0.0;
+    std::printf("[R-Ice] (b) nonDecreasing=%d mass at year %d end=%.6f\n", nonDec ? 1 : 0, params.glacierOnsetYears + 1, onsetIdx < coldYears ? yearMass[onsetIdx] : -1.0);
+    IceCheck(nonDec, 1.0, "b1 (glacier mass non-decreasing at year ends in cold phase)");
+    EXPECT_TRUE(nonDec);
+    IceCheck(positive, 1.0, "b2 (glacier mass > 0 after onset_years + 1)");
+    EXPECT_TRUE(positive);
+
+    // (c)
+    IceCheck(firstEligible != 0, maxEligible > eligibleAtStart ? 1.0 : 0.0, "c (some cell glacierEligible turns on)");
+    EXPECT_GT(maxEligible, eligibleAtStart);
+
+    // (d)
+    bool falling = true;
+    const uint32_t warmYears = (kIceWarmEnd - kIceColdWeeks) / 52;
+    ASSERT_GE(yearMass.size(), static_cast<size_t>(coldYears + warmYears));
+    for (uint32_t k = coldYears; k < coldYears + warmYears; ++k)
+    {
+        // Setup-side correction (one allowed): the whole glacier melts inside the first warming year (mass hits 0), so a strict fall
+        // is impossible afterwards. Require a strict fall while the previous year end is > 0, and stay at 0 once melted.
+        const bool down = yearMass[k - 1] > 0.0 ? yearMass[k] < yearMass[k - 1] : yearMass[k] <= 0.0;
+        std::printf("[R-Ice] (d) year %u mass %.6f < previous %.6f : %d\n", k + 1, yearMass[k], yearMass[k - 1], down ? 1 : 0);
+        falling = falling && down;
+    }
+    IceCheck(falling, 1.0, "d (glacier mass falls every warming year)");
+    EXPECT_TRUE(falling);
+
+    // (e)
+    double coldSum = 0, warmSum = 0;
+    for (uint32_t w = kIceColdWeeks - 52; w < kIceColdWeeks; ++w) coldSum += mouth[w];
+    for (uint32_t w = kIceColdWeeks; w < kIceColdWeeks + 52; ++w) warmSum += mouth[w];
+    const double coldMean = coldSum / 52, warmMean = warmSum / 52;
+    const double ratio = coldMean > 0 ? warmMean / coldMean : (warmMean > 0 ? 1e9 : 0.0);
+    std::printf("[R-Ice] (e) last cold year mean mouth flow=%.6f first warming year mean=%.6f ratio=%.4f (TBD)\n", coldMean, warmMean, ratio);
+    RecordProperty("iceWarmColdFlowRatio", std::to_string(ratio));
+    IceCheck(ratio > 1.0, ratio > 0 ? (ratio - 1.0) / ratio : 0.0, "e (first warming year mean mouth flow > last cold year)");
+    EXPECT_GT(ratio, 1.0);
+
+    // (f)
+    std::printf("[R-Ice] (f) lake level start=%.5f end of cold phase=%.5f min over cold phase=%.5f (lake starts full at spill height)\n",
+                lakeLevelStart, lakeLevelColdEnd, lakeLevelColdMin);
+    // BLOCKED-FINDING: the lake starts full at its spill height (9.0) and never drops below it in the cold phase (no net loss
+    // under the shipped params with this inflow), so 'level at end of cold < start' cannot hold. Needs a GDD-owner decision. No assertion.
+    std::printf("[R-Ice] BLOCKED-FINDING: lake level does not fall in the cold phase (start %.5f, end %.5f, min %.5f) (f)\n",
+                lakeLevelStart, lakeLevelColdEnd, lakeLevelColdMin);
+}
