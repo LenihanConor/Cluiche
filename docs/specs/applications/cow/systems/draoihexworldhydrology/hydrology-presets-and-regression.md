@@ -356,7 +356,8 @@ Aligned to the locked GDD on 2026-11-17. Approval is a separate step.
   - R-Ford: the last flooded week is rain end + 17 (all flood flags clear from rain end + 18) vs spec 12 (cell 72 mouth); a flag is still set at rain end + 12.
   - R-Wet: wet/dry mean mouth flow ratio asserted > 2.0 (measured 2.63).
   - R-Ice: first-warming/last-cold mean mouth flow ratio asserted > 2.0 (measured 3.63); the glacier melts fully in the first warming year, so check (d) is a strict fall while the previous year end is > 0, then stays 0.
-- Not approved, left as printed BLOCKED-FINDING with no assertion: R-Wet b, c, d and R-Ice f.
+- R-Wet b, c, d resolved 2026-12-16 (two causes, both rig/preset data, no model change): (1) `wet_then_dry` omitted `temperature`, which reads as 0, so lake evaporation (`basin.evap_rate` x temperature) was 0 and lakes never receded; shipped file and `kWetThenDryJson` now set `temperature` 0.4 (wet year) and 0.8 (dry decade), measured wet/dry flow ratio 7.85; (2) `HydrologyTestFields` sets every biome to Grassland, so `exposedWeeks` (Lake-biome cells only) could never count; the R-Wet test now gives lake footprints the Lake biome and re-runs `Initialise`. b, c (max 243 weeks), d are asserted. Fold-back item 1 is closed.
+- Still not asserted, printed BLOCKED-FINDING: R-Ice f. Likely the same family: the cold phase freezes the lake (`iceFraction` -> 1), open-cell evaporation is 0 and inflow continues, so the level stays at spill. Needs a decision: is a frozen lake meant to stay full (then change the check) or should cold weeks draw it down (then the preset needs a sink)?
 - Open GDD fold-back items:
   1. Lakes start at spill height and never recede under zero rain (R-Wet b, c, d; R-Ice f). This is a Feature 2 model question.
   2. k = 33 weeks vs GDD 3-10 (Open Question 1).

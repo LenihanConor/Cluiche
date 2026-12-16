@@ -1815,54 +1815,54 @@
       "hydro.ground_water" : 
       {
         "count" : 2772,
-        "hash" : "0x5AD6253BB29471A9",
-        "max" : 1.4004672765731812,
-        "mean" : 0.18892115705027038,
+        "hash" : "0x6708870AE10AA669",
+        "max" : 1.4194873571395874,
+        "mean" : 0.17816407081884739,
         "min" : 0,
         "nanCount" : 0
       },
       "hydro.ice" : 
       {
         "count" : 2772,
-        "hash" : "0x53011123C3F34452",
-        "max" : 25.524633407592773,
-        "mean" : 0.59438524267556947,
+        "hash" : "0xFE983CD3AB9FFF43",
+        "max" : 0,
+        "mean" : 0,
         "min" : 0,
         "nanCount" : 0
       },
       "hydro.passability" : 
       {
         "count" : 2772,
-        "hash" : "0x23F66E27415E0C43",
-        "max" : 4,
-        "mean" : 0.15007215007215008,
+        "hash" : "0x85B5644F9E9863EA",
+        "max" : 3,
+        "mean" : 0.075036075036075039,
         "min" : 0,
         "nanCount" : 0
       },
       "hydro.river_flow" : 
       {
         "count" : 2772,
-        "hash" : "0x60AE358D2034EB9A",
-        "max" : 1.1378868818283081,
-        "mean" : 0.0042770982845612461,
+        "hash" : "0xBE7D3E4B8E75E973",
+        "max" : 2.4285039901733398,
+        "mean" : 0.014985948763411455,
         "min" : 0,
         "nanCount" : 0
       },
       "hydro.soil_moisture" : 
       {
         "count" : 2772,
-        "hash" : "0x33D7C25C2D316C57",
+        "hash" : "0xE688CC1057320EF7",
         "max" : 1,
-        "mean" : 0.18115735192706575,
+        "mean" : 0.15720333988962407,
         "min" : 0,
         "nanCount" : 0
       },
       "hydro.surface_water" : 
       {
         "count" : 2772,
-        "hash" : "0x7369FAF62DD6E099",
+        "hash" : "0xB9506D784788F5DF",
         "max" : 0.019999999552965164,
-        "mean" : 0.0056303397209409084,
+        "mean" : 0.0030378923842295049,
         "min" : 0,
         "nanCount" : 0
       }

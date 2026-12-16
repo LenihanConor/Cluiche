@@ -11,7 +11,7 @@
     ],
     "basinFill": [ { "where": "dry_basins", "fraction": 0.0 } ],
     "phases": [
-        { "weeks": 52, "waterToGround": { "base": 0.035 } },
-        { "weeks": 520, "waterToGround": { "base": 0.004 } }
+        { "weeks": 52, "temperature": { "base": 0.4 }, "waterToGround": { "base": 0.035 } },
+        { "weeks": 520, "temperature": { "base": 0.8 }, "waterToGround": { "base": 0.004 } }
     ]
 }

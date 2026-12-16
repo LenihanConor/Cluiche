@@ -199,6 +199,17 @@ TEST(HydrologyRegressionWet, WetYearFillsThenDecadeDries)
     // flowAccumulation must be set or meanFlow seeds at 0 (see R-Melt).
     for (uint32_t i = 0; i < 6; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);
     HydrologyTestFields tf{ static_cast<HydrologyTerrain&&>(grid) };
+    // exposedWeeks only counts cells under the Lake biome; HydrologyTestFields sets every biome to Grassland, so give lake basin footprints that biome.
+    const BiomeIndex lakeBiome = Draoi::HexWorld::Testing::ShippedBiomeRegistry().Role(BiomeRole::Lake);
+    for (uint32_t b = 0; b < tf.terrain.basins.Size(); ++b)
+        if (tf.terrain.basins[b].isLake)
+            for (uint32_t j = tf.terrain.basins[b].firstCell; j < tf.terrain.basins[b].firstCell + tf.terrain.basins[b].cellCount; ++j)
+                tf.terrain.biome[tf.terrain.basinCells[j]] = lakeBiome;
+    {
+        Dia::Core::Containers::String256 initErr;
+        ASSERT_TRUE(tf.sim.Initialise(tf.terrain, MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry()),
+                                      Draoi::HexWorld::Testing::ShippedBiomeRegistry(), initErr)) << initErr.AsCStr();
+    }
 
     HydrologyPreset preset;
     {
@@ -292,18 +303,18 @@ TEST(HydrologyRegressionWet, WetYearFillsThenDecadeDries)
         allDown = allDown && down;
     }
     WetCheck(allDown, 1.0, "b (every basin level lower at end than at week 52)");
-    std::printf("[R-Wet] %s (b)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion until the GDD owner decides
+    EXPECT_TRUE(allDown);
 
     // (c)
     std::printf("[R-Wet] (c) max exposedWeeks=%u\n", maxExposed);
     WetCheck(maxExposed > 0, 1.0, "c (some cell exposedWeeks > 0)");
-    std::printf("[R-Wet] %s (c)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion
+    EXPECT_GT(maxExposed, 0u);
 
     // (d)
     std::printf("[R-Wet] (d) low-flow river cell=%u first week=%u min riverFlow/meanFlow=%.5f (threshold %.3f)\n",
                 lowFlowCell, lowFlowWeek, lowFlow ? lowFlowRatio : -1.0f, params.riverLowFlowFraction);
     WetCheck(lowFlow, lowFlow ? (params.riverLowFlowFraction - lowFlowRatio) / params.riverLowFlowFraction : 0.0, "d (river cell below low_flow_fraction * meanFlow in dry decade)");
-    std::printf("[R-Wet] %s (d)\n", "BLOCKED-FINDING: model keeps lakes at spill height / dry basin rises / exposedWeeks 0 - needs GDD-owner decision (spec R-Wet b,c,d)");  // measured only: no assertion
+    EXPECT_TRUE(lowFlow);
 
     // (e)
     double wetSum = 0, drySum = 0;
