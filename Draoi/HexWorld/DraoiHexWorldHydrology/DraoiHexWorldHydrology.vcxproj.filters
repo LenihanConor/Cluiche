@@ -46,6 +46,15 @@
     <ClInclude Include="Testing\HydrologyTestInputs.h">
       <Filter>Testing</Filter>
     </ClInclude>
+    <ClInclude Include="HydrologyPreset.h" />
+    <ClInclude Include="HydrologyPresetApply.h" />
+    <ClInclude Include="ScriptedWaterInput.h" />
+    <ClInclude Include="Testing/HydrologyTestFields.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
+    <ClInclude Include="Testing/ReachCycleScript.h">
+      <Filter>Testing</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />
@@ -63,6 +72,12 @@
     </ClCompile>
     <ClCompile Include="HydrologySnapshot.cpp">
       <Filter>DraoiHexWorldHydrology</Filter>
+    </ClCompile>
+    <ClCompile Include="HydrologyPreset.cpp" />
+    <ClCompile Include="HydrologyPresetApply.cpp" />
+    <ClCompile Include="ScriptedWaterInput.cpp" />
+    <ClCompile Include="Testing/ReachCycleScript.cpp">
+      <Filter>Testing</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

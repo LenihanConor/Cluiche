@@ -92,6 +92,11 @@
     <ClInclude Include="HydrologyRunner.h" />
     <ClInclude Include="HydrologySnapshot.h" />
     <ClInclude Include="Testing\HydrologyTestInputs.h" />
+    <ClInclude Include="HydrologyPreset.h" />
+    <ClInclude Include="HydrologyPresetApply.h" />
+    <ClInclude Include="ScriptedWaterInput.h" />
+    <ClInclude Include="Testing/HydrologyTestFields.h" />
+    <ClInclude Include="Testing/ReachCycleScript.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DraoiHexWorldHydrology.cpp" />
@@ -106,6 +111,10 @@
     <ClCompile Include="WaterInput.cpp" />
     <ClCompile Include="HydrologyRunner.cpp" />
     <ClCompile Include="HydrologySnapshot.cpp" />
+    <ClCompile Include="HydrologyPreset.cpp" />
+    <ClCompile Include="HydrologyPresetApply.cpp" />
+    <ClCompile Include="ScriptedWaterInput.cpp" />
+    <ClCompile Include="Testing/ReachCycleScript.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="dia.draoi.hexworldhydrology.architecture.module.md" />

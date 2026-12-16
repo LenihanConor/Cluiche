@@ -277,6 +277,12 @@
     <ClCompile Include="Hydrology\TestHydrologyTestInputs.cpp" />
     <ClCompile Include="Weather\TestWeatherTestInputs.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyRestore.cpp" />
+    <ClCompile Include="Hydrology/TestHydrologyPreset.cpp" />
+    <ClCompile Include="Hydrology/TestHydrologyPresetApply.cpp" />
+    <ClCompile Include="Hydrology/TestScriptedWaterInput.cpp" />
+    <ClCompile Include="Hydrology/TestHydrologyRegression.cpp" />
+    <ClCompile Include="Hydrology/TestHydrologyReach.cpp" />
+    <ClCompile Include="Hydrology/TestHydrologyGolden.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

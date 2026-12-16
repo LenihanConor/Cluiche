@@ -734,6 +734,7 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyDebugStats.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyDebugEdges.cpp" />
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyDebugDomain.cpp" />
+    <ClCompile Include="Draoi/TestHydrologyPresetCatalogue.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">

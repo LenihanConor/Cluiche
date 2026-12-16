@@ -154,6 +154,7 @@ files = [
   { src = "Cluiche/Assets/CoW/cow.diaobservation", dest = "$(OutDir)assets/" },
   { src = "Cluiche/Assets/CoW/assets.catalogue.json", dest = "$(OutDir)assets/" },
   { src = "Cluiche/Assets/CoW/cow_main.diaapp", dest = "$(OutDir)assets/global/misc/ApplicationFlow/" },
+  { src = "Cluiche/Assets/CoW/Global/Hydrology/**", dest = "$(OutDir)assets/global/hydrology/" },
   { src = "Cluiche/Assets/CoW/Stages/**", dest = "$(OutDir)assets/stages/" }
 ]
 

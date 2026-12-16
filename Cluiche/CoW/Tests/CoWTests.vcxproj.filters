@@ -2401,6 +2401,9 @@
     <ClCompile Include="..\World\Hydrology\Debug\HydrologyDebugDomain.cpp">
       <Filter>CoW\World\Hydrology\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Draoi/TestHydrologyPresetCatalogue.cpp">
+      <Filter>Draoi</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>
