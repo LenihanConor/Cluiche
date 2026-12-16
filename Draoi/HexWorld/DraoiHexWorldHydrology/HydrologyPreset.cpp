@@ -54,11 +54,22 @@ bool ReadFloat(const Json::Value& v, const std::string& key, float& out, PresetE
     return true;
 }
 
+// Fill bounds: fractions are in [0, 1]; absolute values are >= 0 and <= kMaxFillAbsolute.
+constexpr float kMaxFillAbsolute = 10000.0f;
+
+bool ReadRanged(const Json::Value& v, const std::string& key, float lo, float hi, float& out, PresetError& err)
+{
+    if (!ReadFloat(v, key, out, err)) return false;
+    if (out < lo || out > hi)
+        return Fail(err, key, "'" + key + "' must be in [" + std::to_string(lo) + ", " + std::to_string(hi) + "], got " + std::to_string(out));
+    return true;
+}
+
 bool ReadWeeks(const Json::Value& v, const std::string& key, uint32_t& out, PresetError& err)
 {
     if (!v.isIntegral()) return Fail(err, key, "'" + key + "' must be an integer");
     const Json::Int64 w = v.asInt64();
-    if (w < 0 || w > kMaxPresetWeeks) return Fail(err, key, "'" + key + "' must be in [0, 5200], got " + std::to_string(w));
+    if (w < 1 || w > kMaxPresetWeeks) return Fail(err, key, "'" + key + "' must be in [1, 5200], got " + std::to_string(w));
     out = static_cast<uint32_t>(w);
     return true;
 }
@@ -106,9 +117,9 @@ bool LoadFills(const Json::Value& arr, const CellSelectorSet& set, HydrologyPres
             if (fill.field != HydroFillField::SoilMoisture && fill.field != HydroFillField::GroundWater)
                 return Fail(err, path + ".fraction", "'fraction' is only valid for soilMoisture and groundWater");
             fill.isFraction = true;
-            if (!ReadFloat(f["fraction"], path + ".fraction", fill.value, err)) return false;
+            if (!ReadRanged(f["fraction"], path + ".fraction", 0.0f, 1.0f, fill.value, err)) return false;
         }
-        else if (!ReadFloat(f["value"], path + ".value", fill.value, err)) return false;
+        else if (!ReadRanged(f["value"], path + ".value", 0.0f, kMaxFillAbsolute, fill.value, err)) return false;
 
         if (!f.isMember("where")) return Fail(err, path + ".where", "missing key 'where'");
         if (!ReadSelector(f["where"], set, path + ".where", fill.selector, fill.selectorName, err)) return false;
@@ -132,7 +143,7 @@ bool LoadBasinFills(const Json::Value& arr, const CellSelectorSet& set, Hydrolog
         if (!f.isMember("where")) return Fail(err, path + ".where", "missing key 'where'");
         if (!ReadSelector(f["where"], set, path + ".where", b.selector, b.selectorName, err)) return false;
         if (!f.isMember("fraction")) return Fail(err, path + ".fraction", "missing key 'fraction'");
-        if (!ReadFloat(f["fraction"], path + ".fraction", b.fraction, err)) return false;
+        if (!ReadRanged(f["fraction"], path + ".fraction", 0.0f, 1.0f, b.fraction, err)) return false;
         out.basinFills.Add(b);
     }
     return true;
@@ -292,6 +303,8 @@ bool LoadHydrologyPreset(const Json::Value& doc, const WorldCellFields& baseFiel
     if (doc.isMember("fills") && !LoadFills(doc["fills"], local.selectors, local, err)) return false;
     if (doc.isMember("basinFill") && !LoadBasinFills(doc["basinFill"], local.selectors, local, err)) return false;
     if (doc.isMember("phases") && !LoadPhases(doc["phases"], local.selectors, local, err)) return false;
+    if (local.TotalWeeks() > kMaxPresetWeeks)
+        return Fail(err, "phases", "total phase weeks must be at most 5200, got " + std::to_string(local.TotalWeeks()));
 
     out = std::move(local);
     return true;
