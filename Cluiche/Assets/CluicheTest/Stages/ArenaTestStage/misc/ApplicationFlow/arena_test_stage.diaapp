@@ -22,7 +22,7 @@
                     "instance_id": "ArenaTestStageModule",
                     "type_id": "ArenaTestStageModule",
                     "stages": ["ArenaTestStage"],
-                    "dependencies": ["DiaSimTime", "VisualDebuggerModule"],
+                    "dependencies": ["DiaSimTime", "VisualDebuggerModule", "BlackboardInspectorModule"],
                     "channels": [
                         { "id": "AutomationService", "role": "consumes" },
                         { "id": "RenderToSim", "role": "reads" }

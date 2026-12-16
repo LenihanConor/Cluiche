@@ -32,6 +32,8 @@ namespace Dia::Observation::Metric { class Gauge; }
 
 #ifdef DIA_DEBUG
 #include "Modules/VisualDebuggerModule.h"
+#include "Modules/BlackboardInspectorModule.h"
+#include <DiaBlackboard/BlackboardRegistry.h>
 #include "Modules/Camera2DModule.h"
 #include <DiaCore/DebugDraw/IVisualDebugger.h>
 #include <DiaCore/DebugDraw/IDebugDraw.h>
@@ -344,6 +346,11 @@ private:
     // since Camera2DModule is global (not stage-scoped) and other stages share it.
     Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::Camera2DModule> mCameraRef{this};
     float mSavedCameraZoom = 1.0f;
+
+    // Inspector registration of mGlobalBlackboard. The registry pointer is cached at start because
+    // ModuleRef::Get() returns nullptr during OnStop (all outgoing modules leave kActive together).
+    Dia::ApplicationFlow::ModuleRef<Cluiche::AppFlow::BlackboardInspectorModule> mBlackboardInspectorRef{this};
+    Dia::Blackboard::BlackboardRegistry* mBlackboardRegistry = nullptr;
 #endif
 };
 
