@@ -9,6 +9,7 @@
 #include <Shared/CoWCalendar.h>
 #include <World/Hydrology/HydrologyParameterRules.h>
 #include <World/Hydrology/HydrologySaveFields.h>
+#include <World/Hydrology/WeatherCommittedView.h>
 
 #include <cstdio>
 #include <cstring>
@@ -479,6 +480,7 @@ bool HydrologyStage::QueueReload()
 
 void HydrologyStage::Update()
 {
+    PollDeferredLaunch();   // before the base poll, so a synchronous alone job's result is taken in this same Update
     HydrologyStageBase::Update();
     ReapLauncherTokens();
     CheckWaterInput();
@@ -584,6 +586,7 @@ void HydrologyStage::RejectWorld(uint32_t revision, const char* reason)
     hooks.pendingEdits.RemoveAll();
     hooks.hasCommittedParamsHash = false;
     hooks.Invalidate();
+    mDeferred = DeferredLaunch();
     FailWorld(::CoW::Hydrology::CauseText(::CoW::Hydrology::CauseCode::kInitFailed),
               static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kInitFailed));
 }
@@ -594,6 +597,7 @@ void HydrologyStage::OnWorldFailed()
     hooks.hasCommittedParamsHash = false;
     hooks.Invalidate();
     hooks.ingestedRevision = 0;
+    mDeferred = DeferredLaunch();
     FailWorld("world_generation_failed", static_cast<uint32_t>(::CoW::Hydrology::CauseCode::kGenerationFailed));
     NotifySimReplaced();   // an idle stage dropped its sims at once; an in-flight step drops them at Commit (notified there)
 }
@@ -714,9 +718,41 @@ void HydrologyStage::DrainLauncherTokens()
     }
 }
 
+// With a coupled source (Weather present) the alone job waits for Weather's decision (PollDeferredLaunch, from Update).
 void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
 {
+    if (mCoupledSource)
+    {
+        mDeferred.active = true;
+        mDeferred.revision = revision;
+        mDeferred.generation = generation;
+        mDeferred.world = world;
+        return;
+    }
+    LaunchNow(revision, generation, world);
+}
+
+void HydrologyStage::PollDeferredLaunch()
+{
+    if (!mDeferred.active) { return; }
+    if (mDeferred.revision != TargetRevision())
+    {
+        mDeferred = DeferredLaunch();   // superseded: its slot was re-begun for the newer revision
+        return;
+    }
+    const CoupledSpinUpState state = mCoupledSource ? mCoupledSource(mDeferred.revision) : CoupledSpinUpState::kNull;
+    if (state == CoupledSpinUpState::kPending || state == CoupledSpinUpState::kTaken) { return; }
+    const DeferredLaunch launch = mDeferred;
+    mDeferred = DeferredLaunch();
+    DIA_LOG_INFO(kLogChannel, "HYD: world %u: coupled spin-up %s, spinning up alone", static_cast<unsigned>(launch.revision),
+                 state == CoupledSpinUpState::kNull ? "not taken" : "cancelled");
+    LaunchNow(launch.revision, launch.generation, launch.world);
+}
+
+void HydrologyStage::LaunchNow(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world)
+{
     DIA_TRACE_ZONE("HydrologyStage::LaunchJob", Dia::Observation::Trace::Category::kNone);
+    ++mLaunchCount;
     switch (mMode)
     {
     case LaunchMode::kSynchronous:
@@ -738,6 +774,153 @@ void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const Wor
         HydrologyStageBase::LaunchJob(revision, generation, world);
         break;
     }
+}
+
+// ---- coupled spin-up host ----------------------------------------------------------------------------------------------
+// Weather's spin-up job thread calls BeginSpinUp / Step (and Destroy on an abandon); SimPU calls CompleteSpinUp / Destroy.
+// A ticket owns the sim being spun up; it is in mTickets from BeginSpinUp until exactly one of Complete / Destroy takes it.
+class HydrologyStage::SpinUpHost final : public Weather::IHydrologySpinUpHost
+{
+public:
+    explicit SpinUpHost(HydrologyStage& stage) : mStage(stage) {}
+    ~SpinUpHost() override
+    {
+        for (Ticket* ticket : mTickets) { delete ticket; }
+    }
+
+    void* BeginSpinUp(uint32_t revision, const Weather::HydrologySpinUpStart& start) override
+    {
+        const std::shared_ptr<const HydrologySpinUpInput> input = mStage.hooks.FindInput(revision);
+        if (input == nullptr || mStage.hooks.registry == nullptr) { return nullptr; }   // no world for it (a parameter fault publishes none)
+        if (input->spinupWeeks == 0) { return nullptr; }   // seed-only: the alone path does it
+        std::unique_ptr<Ticket> ticket(new Ticket());
+        ticket->revision = revision;
+        ticket->input = input;
+        ticket->sim.reset(new HydrologySimulation());
+        Dia::Core::Containers::String256 err;
+        if (!ticket->sim->Initialise(input->terrain, input->params, *mStage.hooks.registry, err))
+        {
+            DIA_LOG_ERROR(kLogChannel, "HYD: world %u rejected by Initialise: %s", static_cast<unsigned>(revision), err.AsCStr());
+            return nullptr;   // the alone job fails the same way and sets the cause
+        }
+        ticket->cellCount = static_cast<uint32_t>(input->terrain.width) * input->terrain.height;
+        if (start.cellCount != ticket->cellCount)
+        {
+            DIA_LOG_WARNING(kLogChannel, "HYD: world %u: coupled spin-up start has %u cells, the world has %u; spinning up alone",
+                            static_cast<unsigned>(revision), static_cast<unsigned>(start.cellCount),
+                            static_cast<unsigned>(ticket->cellCount));
+            return nullptr;
+        }
+        ticket->sim->ApplyPhaseSeed(start.coldness, start.snowSurvivesSummer);
+        DIA_LOG_INFO(kLogChannel, "HYD: coupled spin-up start for world %u", static_cast<unsigned>(revision));
+        Ticket* raw = ticket.release();
+        std::lock_guard<std::mutex> guard(mLock);
+        mTickets.push_back(raw);
+        return raw;
+    }
+
+    bool Step(void* ticket, const Draoi::HexWorld::Weather::WeatherSimulation& weather, uint32_t weekIndex,
+              Dia::ParallelExecutor::IParallelExecutor& executor) override
+    {
+        Ticket* t = static_cast<Ticket*>(ticket);
+        if (t == nullptr || t->sim == nullptr) { return false; }
+        const WeatherCommittedView view(weather);
+        ResolvedWaterInput resolved;
+        const ResolveResult result = HydrologyInputResolver::Resolve(weekIndex % 52u, t->cellCount, &view, nullptr, resolved);
+        if (result != ResolveResult::Ok)
+        {
+            DIA_LOG_WARNING(kLogChannel, "HYD: world %u: coupled spin-up week %u has no usable weather input, spinning up alone",
+                            static_cast<unsigned>(t->revision), static_cast<unsigned>(weekIndex));
+            return false;
+        }
+        Draoi::HexWorld::Hydrology::HydrologyRunner runner(*t->sim);
+        return runner.StepWeek(weekIndex, t->input->params, resolved.input, executor);
+    }
+
+    void CompleteSpinUp(void* ticket, uint32_t revision) override
+    {
+        std::unique_ptr<Ticket> t(Take(ticket));
+        if (t == nullptr) { return; }
+        if (t->revision != revision)
+        {
+            DIA_LOG_WARNING(kLogChannel, "HYD: coupled ticket of world %u completed for world %u, dropped",
+                            static_cast<unsigned>(t->revision), static_cast<unsigned>(revision));
+            return;
+        }
+        DIA_LOG_INFO(kLogChannel, "HYD: coupled spin-up finished for world %u", static_cast<unsigned>(revision));
+        mStage.AcceptCoupledResult(std::move(t->sim), revision);
+    }
+
+    void Destroy(void* ticket) override
+    {
+        std::unique_ptr<Ticket> t(Take(ticket));
+        if (t != nullptr)
+        {
+            DIA_LOG_INFO(kLogChannel, "HYD: coupled spin-up for world %u dropped", static_cast<unsigned>(t->revision));
+        }
+    }
+
+    uint32_t Live() const
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        return static_cast<uint32_t>(mTickets.size());
+    }
+
+private:
+    struct Ticket
+    {
+        uint32_t revision = 0;
+        uint32_t cellCount = 0;
+        std::shared_ptr<const HydrologySpinUpInput> input;
+        std::unique_ptr<HydrologySimulation> sim;
+    };
+
+    // Removes the ticket from the live list and returns it; null when it is not (or no longer) live.
+    Ticket* Take(void* ticket)
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        for (size_t i = 0; i < mTickets.size(); ++i)
+        {
+            if (mTickets[i] == ticket)
+            {
+                Ticket* found = mTickets[i];
+                mTickets.erase(mTickets.begin() + static_cast<std::ptrdiff_t>(i));
+                return found;
+            }
+        }
+        return nullptr;
+    }
+
+    HydrologyStage& mStage;
+    mutable std::mutex mLock;
+    std::vector<Ticket*> mTickets;
+};
+
+HydrologyStage::~HydrologyStage()
+{
+    hooks.Invalidate();
+    DrainLauncherTokens();
+    delete mHost;
+}
+
+Weather::IHydrologySpinUpHost* HydrologyStage::GetSpinUpHost()
+{
+    if (mHost == nullptr) { mHost = new SpinUpHost(*this); }
+    return mHost;
+}
+
+uint32_t HydrologyStage::LiveCoupledTickets() const { return mHost != nullptr ? mHost->Live() : 0; }
+
+void HydrologyStage::AcceptCoupledResult(std::unique_ptr<HydrologySimulation> sim, uint32_t revision)
+{
+    if (!mDeferred.active || mDeferred.revision != revision)
+    {
+        DIA_LOG_INFO(kLogChannel, "HYD: coupled result for world %u is stale, dropped", static_cast<unsigned>(revision));
+        return;   // sim is deleted here
+    }
+    const uint32_t generation = mDeferred.generation;
+    mDeferred = DeferredLaunch();
+    PublishSpinUpResult(sim.release(), revision, generation);   // the slot and Update apply the same staleness checks as an alone job
 }
 
 } // namespace Hydrology

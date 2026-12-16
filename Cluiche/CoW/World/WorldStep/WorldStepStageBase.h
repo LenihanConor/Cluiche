@@ -571,6 +571,14 @@ protected:
             sim = nullptr;
             mJobCause.store(cause, std::memory_order_release);
         }
+        PublishSpinUpResult(sim, revision, generation);
+    }
+
+    // Hands a finished spin-up result (null = failed, cause in mJobCause) for (revision, generation) to the slot. Takes
+    // ownership of `sim`: a result the slot refuses (cancelled or superseded) is deleted. Used by RunJob and by a stage that
+    // produces its result elsewhere (the coupled spin-up). The Update poll applies the same staleness checks either way.
+    void PublishSpinUpResult(TSim* sim, uint32_t revision, uint32_t generation)
+    {
         mResultGeneration.store(generation, std::memory_order_release);
         if (!mSpinUp.Complete(sim, revision))
         {

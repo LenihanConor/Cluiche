@@ -15,6 +15,7 @@
 #include <World/Hydrology/HydrologyParameterStore.h>
 #include <World/Hydrology/HydrologyStepLatch.h>
 #include <World/Hydrology/SinkTable.h>
+#include <World/Weather/HydrologySpinUpHost.h>
 #include <World/WorldStep/WorldStepStageBase.h>
 
 #include <atomic>
@@ -120,6 +121,12 @@ public:
     // SimPU: the spin-up input for a revision becomes current (an older one is dropped).
     void Publish(uint32_t revision, std::shared_ptr<const HydrologySpinUpInput> input);
     void Invalidate();
+    // The spin-up input published for `revision`, or null (none, or a different revision). Any thread (coupled spin-up).
+    std::shared_ptr<const HydrologySpinUpInput> FindInput(uint32_t revision) const
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        return mInputRevision == revision ? mInput : nullptr;
+    }
     // What the latest InitialiseSim handed the sim (job thread writes, any thread reads; tests and debug).
     Draoi::HexWorld::Hydrology::HydrologyParameters LastInitialiseParameters() const
     {
@@ -214,11 +221,7 @@ public:
     enum class LaunchMode : uint8_t { kThread, kSynchronous, kCappedLauncher };
 
     HydrologyStage();
-    ~HydrologyStage() override
-    {
-        hooks.Invalidate();
-        DrainLauncherTokens();
-    }
+    ~HydrologyStage() override;
 
     // Polls the spin-up slot (base), releases finished launcher tokens, then re-evaluates the water-input fault. SimPU only.
     void Update();
@@ -237,6 +240,22 @@ public:
         HydrologyStageBase::Commit();
         NotifySimReplaced();
     }
+    // ---- coupled spin-up (HexWorldHydrology coupled spin-up spec; Weather spins this stage up in the same job) ----
+    // How Weather's coupling for a revision went (mirrors CoW::Weather::CoupledDecision; the module maps it and applies the
+    // safety fallbacks: Weather faulted, or Weather has no spin-up for the revision, reads as kNull).
+    enum class CoupledSpinUpState : uint8_t { kPending, kTaken, kNull, kCancelled };
+    typedef std::function<CoupledSpinUpState(uint32_t revision)> CoupledSpinUpSource;
+    // With a source set (Weather present) the alone spin-up job is NOT launched at announce: it waits at Update until the
+    // revision's state is kNull or kCancelled. kTaken never launches alone (the result arrives through the host's
+    // CompleteSpinUp); kPending keeps waiting. No source = launch at announce, exactly as before. SimPU.
+    void SetCoupledSpinUpSource(CoupledSpinUpSource source) { mCoupledSource = std::move(source); }
+    // The host Weather's spin-up job drives (owned by the stage; valid for its lifetime).
+    CoW::Weather::IHydrologySpinUpHost* GetSpinUpHost();
+    // Test seams: alone-job launches so far, a launch still waiting on the coupling decision, coupled tickets not yet resolved.
+    uint32_t AloneLaunchCount() const { return mLaunchCount; }
+    bool HasDeferredLaunch() const { return mDeferred.active; }
+    uint32_t LiveCoupledTickets() const;
+
     // Test seam: capped spin-up launches not yet released.
     uint32_t LiveLauncherTokens() const;
     void SetLauncherSource(ILauncherSource* source) { mLauncherSource = source; }
@@ -365,12 +384,30 @@ protected:
     // First step of Stop: cancels a running spin-up (it checks between weeks), then waits for the launcher tokens.
     void UnregisterStage() override
     {
+        mDeferred = DeferredLaunch();
         hooks.Invalidate();
         DrainLauncherTokens();
     }
     void LaunchJob(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world) override;
 
 private:
+    class SpinUpHost;   // IHydrologySpinUpHost over this stage (defined in the .cpp)
+    void LaunchNow(uint32_t revision, uint32_t generation, const WorldStep::WorldView& world);
+    void PollDeferredLaunch();
+    // SimPU: the coupled spin-up for `revision` finished (Weather's result was accepted). Publishes the sim like an alone job's.
+    void AcceptCoupledResult(std::unique_ptr<Draoi::HexWorld::Hydrology::HydrologySimulation> sim, uint32_t revision);
+    struct DeferredLaunch
+    {
+        bool active = false;
+        uint32_t revision = 0;
+        uint32_t generation = 0;
+        WorldStep::WorldView world;
+    };
+    DeferredLaunch mDeferred;
+    CoupledSpinUpSource mCoupledSource;
+    uint32_t mLaunchCount = 0;
+    SpinUpHost* mHost = nullptr;
+
     void LaunchViaLauncher(Dia::DeferredStep::IStepLauncher& launcher, uint32_t revision, uint32_t generation,
                            const WorldStep::WorldView& world);
     void ReapLauncherTokens();    // releases finished tokens (and drops those of a swapped-out launcher)

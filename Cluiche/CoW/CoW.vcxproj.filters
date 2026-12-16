@@ -1365,5 +1365,8 @@
     <ClInclude Include="World\Weather\HydrologySpinUpHost.h">
       <Filter>World\Weather</Filter>
     </ClInclude>
+    <ClInclude Include="World\Hydrology\WeatherCommittedView.h">
+      <Filter>Hydrology</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
