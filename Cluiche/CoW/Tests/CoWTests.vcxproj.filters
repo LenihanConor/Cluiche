@@ -2419,6 +2419,9 @@
     <ClCompile Include="Hydrology\TestHydrologyCoupledSpinUpEquality.cpp">
       <Filter>Hydrology</Filter>
     </ClCompile>
+    <ClCompile Include="Hydrology\TestHydrologyCoupledSpinUpSave.cpp">
+      <Filter>Hydrology</Filter>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

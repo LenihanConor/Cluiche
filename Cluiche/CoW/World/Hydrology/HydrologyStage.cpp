@@ -30,6 +30,7 @@ void HydrologyHooks::Publish(uint32_t revision, std::shared_ptr<const HydrologyS
     std::lock_guard<std::mutex> guard(mLock);
     mInputRevision = revision;
     mInput = std::move(input);
+    mRestoredRevision = 0;   // a (re)ingest: only a restore applied after it marks the revision restored
     mLatestRevision.store(revision, std::memory_order_release);
     mIncompleteRevision.store(0, std::memory_order_release);
 }
@@ -39,6 +40,7 @@ void HydrologyHooks::Invalidate()
     std::lock_guard<std::mutex> guard(mLock);
     mInputRevision = 0;
     mInput.reset();
+    mRestoredRevision = 0;
     mLatestRevision.store(0, std::memory_order_release);   // cancels a running spin-up between weeks
 }
 
@@ -324,6 +326,7 @@ bool HydrologyHooks::RestoreCommitted(HydrologySimulation& sim, const Json::Valu
     committedParamsHash = rec.paramsHash;
     hasCommittedParamsHash = true;
     stateReplaceCount.fetch_add(1, std::memory_order_relaxed);
+    NoteRestored();   // a coupled BeginSpinUp for this revision now answers null: no spin-up over restored state
     return true;
 }
 
@@ -735,9 +738,9 @@ void HydrologyStage::LaunchJob(uint32_t revision, uint32_t generation, const Wor
 void HydrologyStage::PollDeferredLaunch()
 {
     if (!mDeferred.active) { return; }
-    if (mDeferred.revision != TargetRevision())
+    if (mDeferred.revision != TargetRevision() || !SpinUpRunning())
     {
-        mDeferred = DeferredLaunch();   // superseded: its slot was re-begun for the newer revision
+        mDeferred = DeferredLaunch();   // superseded (its slot was re-begun for the newer revision), or cancelled by a restore
         return;
     }
     const CoupledSpinUpState state = mCoupledSource ? mCoupledSource(mDeferred.revision) : CoupledSpinUpState::kNull;
@@ -798,6 +801,7 @@ public:
     {
         std::lock_guard<std::mutex> beginGuard(mBeginLock);
         if (!mAttached) { return nullptr; }   // the module stopped: Weather spins up alone
+        if (mStage.hooks.IsRestoredRevision(revision)) { return nullptr; }   // restored state stands: no coupled spin-up over it
         const std::shared_ptr<const HydrologySpinUpInput> input = mStage.hooks.FindInput(revision);
         if (input == nullptr || mStage.hooks.registry == nullptr) { return nullptr; }   // no world for it (a parameter fault publishes none)
         if (input->spinupWeeks == 0) { return nullptr; }   // seed-only: the alone path does it
@@ -930,8 +934,9 @@ uint32_t HydrologyStage::LiveCoupledTickets() const { return mHost != nullptr ? 
 
 void HydrologyStage::AcceptCoupledResult(std::unique_ptr<HydrologySimulation> sim, uint32_t revision)
 {
-    if (!mDeferred.active || mDeferred.revision != revision)
+    if (!mDeferred.active || mDeferred.revision != revision || !SpinUpRunning())
     {
+        if (mDeferred.active && mDeferred.revision == revision) { mDeferred = DeferredLaunch(); }   // cancelled by a restore
         DIA_LOG_INFO(kLogChannel, "HYD: coupled result for world %u is stale, dropped", static_cast<unsigned>(revision));
         return;   // sim is deleted here
     }

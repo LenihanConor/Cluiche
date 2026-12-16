@@ -1732,6 +1732,10 @@ void WeatherStage::OnWorldComplete(uint32_t revision)
     hooks.RegisterCoupling(revision, input->hydrologyHost);
     hooks.Publish(revision, input);
     OnWorldGenerationComplete(view);
+    // A host is attached but no job was deferred for this revision: the base ignored the announce (the revision was restored,
+    // or the stage is not started), so no spin-up will ever resolve the decision just registered Pending. A waiting Hydrology
+    // must launch alone, not wait forever.
+    if (hooks.hydrologySpinUpHost != nullptr && !(mDeferred.active && mDeferred.revision == revision)) { hooks.NoteUncoupled(revision); }
 }
 
 // A world this stage will not spin up while a host is attached: a waiting Hydrology must launch alone, not wait forever.

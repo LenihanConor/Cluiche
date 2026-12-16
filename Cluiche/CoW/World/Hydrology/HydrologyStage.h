@@ -121,6 +121,17 @@ public:
     // SimPU: the spin-up input for a revision becomes current (an older one is dropped).
     void Publish(uint32_t revision, std::shared_ptr<const HydrologySpinUpInput> input);
     void Invalidate();
+    // A restore was applied to the revision whose input is current (SimPU, from RestoreCommitted); Publish/Invalidate clear it.
+    void NoteRestored()
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        mRestoredRevision = mInputRevision;
+    }
+    bool IsRestoredRevision(uint32_t revision) const
+    {
+        std::lock_guard<std::mutex> guard(mLock);
+        return revision != 0 && mRestoredRevision == revision;
+    }
     // The spin-up input published for `revision`, or null (none, or a different revision). Any thread (coupled spin-up).
     std::shared_ptr<const HydrologySpinUpInput> FindInput(uint32_t revision) const
     {
@@ -196,6 +207,7 @@ private:
     std::atomic<uint32_t> mIncompleteRevision{0};
     Draoi::HexWorld::Hydrology::HydrologyParameters mLastInitParams;
     uint32_t mInputRevision = 0;
+    uint32_t mRestoredRevision = 0;   // guarded by mLock: the revision a restore was applied to (0 = none)
     AppliedInput mLatchedInput;         // the input of the step between Capture and Commit
     std::shared_ptr<const HydrologySpinUpInput> mInput;
     bool mDegradedByHooks = false;      // a Degraded cause set here and not yet cleared

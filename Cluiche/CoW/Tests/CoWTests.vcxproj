@@ -740,6 +740,7 @@
     <ClCompile Include="Weather\TestWeatherCoupledSpinUpHost.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyCoupledSpinUp.cpp" />
     <ClCompile Include="Hydrology\TestHydrologyCoupledSpinUpEquality.cpp" />
+    <ClCompile Include="Hydrology\TestHydrologyCoupledSpinUpSave.cpp" />
 </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Dia\Tests\GoogleTestsMain\GoogleTestsMain.vcxproj">
