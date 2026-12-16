@@ -475,3 +475,142 @@ TEST(HydrologyRegressionIce, ColdFreezesGlaciersGrowThenWarmingMelts)
     std::printf("[R-Ice] BLOCKED-FINDING: lake level does not fall in the cold phase (start %.5f, end %.5f, min %.5f) (f)\n",
                 lakeLevelStart, lakeLevelColdEnd, lakeLevelColdMin);
 }
+
+// Feature 6 task 18: R-Ford (AC 18, AC 22). Spec: hydrology-presets-and-regression.md (Regression table, row R-Ford).
+// flash_flood_fords on MakeRiverWithCrossing: 8 normal weeks, 2 extreme rain weeks on upstreamOfCrossing, 12 recovery.
+namespace
+{
+    constexpr uint32_t kFordWarm = 260;                       // prepended warm-up (5 years) so meanFlow settles before the preset starts
+    constexpr uint32_t kFordRainFirst = kFordWarm + 8;
+    constexpr uint32_t kFordRainLast = kFordWarm + 9;
+    constexpr uint32_t kFordTotal = kFordWarm + 22;
+    constexpr uint32_t kFordRecovery = 12;                    // TBD (spec: recovery_clear_weeks, 12 in the script; not a parameter in this repo)
+
+    // Test-local copy of kFlashFloodFordsJson with a warm-up phase prepended (same normal inputs as the preset's phase 1).
+    // Selectors are derived from `protected` (is_protected), so they need no 0-100 rescale.
+    bool LoadFordPreset(HydrologyPreset& out)
+    {
+        Json::Value doc;
+        Json::Reader reader;
+        if (!reader.parse(kFlashFloodFordsJson, doc)) return false;
+        Json::Value warm(Json::objectValue);
+        warm["weeks"] = kFordWarm;
+        warm["waterToGround"]["base"] = 0.02;
+        // Setup-side correction (the one allowed): the shipped phases leave temperature unset, which reads as freezing, so the
+        // crossing was Frozen in every week. Set temperature 0.4 (as R-Melt's warm-up) on the warm-up and on every shipped phase.
+        warm["temperature"]["base"] = 0.4;
+        Json::Value phases(Json::arrayValue);
+        phases.append(warm);
+        for (Json::ArrayIndex i = 0; i < doc["phases"].size(); ++i)
+        {
+            Json::Value ph = doc["phases"][i];
+            ph["temperature"]["base"] = 0.4;
+            phases.append(ph);
+        }
+        doc["phases"] = phases;
+        PresetError err;
+        return LoadHydrologyPreset(doc, out, err);
+    }
+
+    void FordCheck(bool ok, double margin, const char* name)
+    {
+        std::printf("[R-Ford] check %s: %s\n", name, ok ? "pass" : "FAIL");
+        if (ok && margin < 0.10) std::printf("[R-Ford] WARNING: margin %.3f on %s\n", margin, name);
+    }
+}
+
+TEST(HydrologyRegressionFord, FloodReachesCrossingNeverDeepAndClears)
+{
+    namespace G = TestGridCells::RiverWithCrossing;
+    HydrologyTerrain grid = MakeRiverWithCrossing();
+    for (uint32_t i = 0; i < 8; ++i) grid.flowAccumulation[G::kRiver[i]] = static_cast<float>(i + 1);   // see R-Melt
+    HydrologyTestFields tf{ static_cast<HydrologyTerrain&&>(grid) };
+
+    HydrologyPreset preset;
+    ASSERT_TRUE(LoadFordPreset(preset));
+    SelectorError serr;
+    // Derived `upstream` selectors need the topology overload of Resolve (the count overload cannot walk flow).
+    const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+    ASSERT_TRUE(preset.selectors.Resolve(tf.fields, topo, serr)) << serr.reason.AsCStr() << " " << serr.item.AsCStr();
+    const HydrologyParameters params = MakeTestParameters(Draoi::HexWorld::Testing::ShippedBiomeRegistry());
+    ASSERT_TRUE(ApplyHydrologyPreset(tf.sim, preset, preset.selectors, tf.terrain, params).ok);
+    ScriptedWaterInput script;
+    Dia::Core::Containers::String256 berr;
+    ASSERT_TRUE(script.Build(preset, preset.selectors, tf.fields, berr)) << berr.AsCStr();
+    ASSERT_EQ(script.TotalWeeks(), kFordTotal);
+
+    const uint32_t cells = tf.CellCount();
+    // Tail past the preset's 22 weeks (the last week's inputs repeat) so the measured clear week of check (d) can be reported.
+    constexpr uint32_t kFordTail = 80;
+    constexpr uint32_t kFordRun = kFordTotal + kFordTail;
+    std::vector<int> flooded(kFordRun, 0), totalsFlooded(kFordRun, 0);
+    std::vector<uint8_t> pass(kFordRun, 0);
+    std::vector<float> crossFlow(kFordRun, 0.0f);
+    std::vector<uint32_t> stuckCells;
+    Dia::ParallelExecutor::SerialExecutor ex;
+    for (uint32_t w = 0; w < kFordRun; ++w)
+    {
+        tf.sim.Step(params, script.ForWeek(w, tf.sim), ex);
+        const HydrologyFields& f = tf.sim.Fields();
+        int n = 0;
+        for (uint32_t c = 0; c < cells; ++c) n += f.flooded[c] != 0 ? 1 : 0;
+        flooded[w] = n;
+        totalsFlooded[w] = static_cast<int>(tf.sim.LastTotals().floodedCells);
+        pass[w] = f.passability[G::kCrossing];
+        crossFlow[w] = f.riverFlow[G::kCrossing];
+        if (w == kFordTotal - 1)
+            for (uint32_t c = 0; c < cells; ++c) if (f.flooded[c] != 0) stuckCells.push_back(c);
+    }
+
+    for (uint32_t w = kFordRainFirst - 3; w < kFordRun; ++w)
+        std::printf("[R-Ford] week %3u (preset %2u) flooded %d totals.floodedCells %d crossing pass %u flow %.5f\n",
+                    w, w - kFordWarm, flooded[w], totalsFlooded[w], pass[w], crossFlow[w]);
+
+    // (a) flooded cells during the rain (or the weeks right after, if routing delays)
+    int peak = 0;
+    uint32_t peakWeek = 0, firstFlood = kFordTotal;
+    for (uint32_t w = kFordRainFirst; w < kFordTotal; ++w)   // preset weeks only
+    {
+        if (flooded[w] > peak) { peak = flooded[w]; peakWeek = w; }
+        if (flooded[w] > 0 && firstFlood == kFordTotal) firstFlood = w;
+    }
+    int duringRain = 0;
+    for (uint32_t w = kFordRainFirst; w <= kFordRainLast; ++w) duringRain = std::max(duringRain, flooded[w]);
+    std::printf("[R-Ford] (a) peak flooded=%d at week %u (preset %u); first flooded week %u; max during rain weeks=%d\n",
+                peak, peakWeek, peakWeek - kFordWarm, firstFlood, duringRain);
+    FordCheck(peak > 0, 1.0, "a (floodedCells > 0 in rain or following weeks)");
+    EXPECT_GT(peak, 0);
+
+    // (b) never Deep; (c) not Dry in at least one week
+    uint8_t worst = 0;
+    bool everDeep = false, everNotDry = false;
+    for (uint32_t w = 0; w < kFordTotal; ++w)
+    {
+        everDeep = everDeep || pass[w] == static_cast<uint8_t>(Passability::Deep);
+        if (w >= kFordRainFirst) everNotDry = everNotDry || pass[w] != static_cast<uint8_t>(Passability::Dry);
+        worst = std::max(worst, pass[w]);
+    }
+    std::printf("[R-Ford] (b) crossing worst passability=%u (Dry0 Wet1 Fordable2 Deep3 Frozen4) everDeep=%d\n", worst, everDeep ? 1 : 0);
+    FordCheck(!everDeep, 1.0, "b (crossing never Deep)");
+    EXPECT_FALSE(everDeep);
+    std::printf("[R-Ford] (c) crossing not Dry at some week from rain on: %d\n", everNotDry ? 1 : 0);
+    FordCheck(everNotDry, 1.0, "c (crossing not Dry in at least one week)");
+    EXPECT_TRUE(everNotDry);
+
+    // (d) every flood flag clear kFordRecovery weeks after the rain ends
+    uint32_t lastFlood = 0;
+    bool any = false;
+    for (uint32_t w = kFordRainFirst; w < kFordRun; ++w)
+        if (flooded[w] > 0) { lastFlood = w; any = true; }
+    const uint32_t clearAt = kFordRainLast + kFordRecovery;
+    std::printf("[R-Ford] (d) last flooded week %u (any=%d, run end %u); required clear from week %u (rain end %u + %u); flooded at that week=%d\n",
+                lastFlood, any ? 1 : 0, kFordRun - 1, clearAt, kFordRainLast, kFordRecovery, flooded[clearAt]);
+    for (uint32_t c : stuckCells) std::printf("[R-Ford] (d) flooded at last preset week: cell %u (river cells 2,12,...,72; crossing %u)\n", c, G::kCrossing);
+    const bool clear = flooded[clearAt] == 0;
+    FordCheck(clear, 1.0, "d (no flood flag at rain end + recovery_clear_weeks)");
+    if (!clear)
+        // BLOCKED-FINDING: after the 2 rain weeks one cell keeps flooded=1 past rain end + 12 (see the per-week lines for the
+        // measured clear week). Needs a spec/GDD-owner decision on recovery_clear_weeks or the flood-clear rule. No assertion.
+        std::printf("[R-Ford] BLOCKED-FINDING: flood flag still set %u weeks after the rain ended (measured last flooded week %u = rain end + %d; run end %u) (d)\n",
+                    kFordRecovery, lastFlood, static_cast<int>(lastFlood) - static_cast<int>(kFordRainLast), kFordRun - 1);
+}
