@@ -452,4 +452,93 @@ inline void MarkProtected(HydrologyTerrain& t,
             if ((*list)[i] < t.isProtected.Size()) t.isProtected[(*list)[i]] = 1;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Feature 6 task 7: scenario grids for the preset regression suite (R-Ford, R-Ice, R-Wet; R-Melt uses MakeLongChain(40, 2.5f):
+// 2 x 40, head 100 at cell 0, mouth 2.5 at cell 78, mark the mouth Ocean with MarkOcean). 10 x 8, no RNG. Cell indices are
+// y * 10 + x. The named cells below are what tests and scenarios reference; each builder's comment says what they are.
+// ---------------------------------------------------------------------------------------------------------------------
+namespace TestGridCells {
+
+namespace RiverWithCrossing {
+constexpr uint32_t kHead = 2;                                    // (2,0) mountain head, water_source = 1
+constexpr uint32_t kMouth = 72;                                  // (2,7) lowland mouth (sink)
+constexpr uint32_t kCrossing = 42;                               // (2,4) protected corridor crossing on the river
+constexpr uint32_t kUpstream[4] = { 2, 12, 22, 32 };             // river cells above the crossing, head first
+constexpr uint32_t kRiver[8] = { 2, 12, 22, 32, 42, 52, 62, 72 };
+constexpr uint32_t kFloodplain[6] = { 31, 33, 41, 43, 51, 53 };  // non-river cells either side of rows 3..5
+}
+
+namespace ColdUplands {
+constexpr uint32_t kUplandsFirst = 0;                            // uplands are rows 0..2: cells 0..29, elevation 90
+constexpr uint32_t kUplandsCount = 30;
+constexpr uint32_t kRiverHead = 5;                               // (5,0), water_source = 1
+constexpr uint32_t kMouth = 75;                                  // (5,7) lowland mouth (sink)
+constexpr uint32_t kRiver[8] = { 5, 15, 25, 35, 45, 55, 65, 75 };
+constexpr uint32_t kLakeCells[4] = { 38, 48, 58, 68 };           // lake basin 0, column x=8 rows 3..6
+constexpr uint32_t kLakeSpillCell = 78;
+}
+
+namespace WetBasin {
+constexpr uint32_t kLakeACells[4] = { 11, 21, 31, 41 };          // lake basin 0 (column x=1)
+constexpr uint32_t kLakeBCells[4] = { 14, 24, 34, 44 };          // lake basin 1 (column x=4)
+constexpr uint32_t kDryBasinCells[4] = { 18, 28, 38, 48 };       // basin 2 (column x=8), initially empty, can fill
+constexpr uint32_t kRiverHead = 72;                              // (2,7), water_source = 1
+constexpr uint32_t kMouth = 67;                                  // (7,6) river sink
+constexpr uint32_t kRiver[6] = { 72, 63, 74, 65, 76, 67 };
+}
+
+} // namespace TestGridCells
+
+// R-Ford: one river down column x=2 (head (2,0) at 80, falling 11 per row to the mouth (2,7) at 3, flowing S, sink at the
+// mouth). Crossing (2,4) is isProtected (via MarkProtected, a riverCrossesBarrier cell). Floodplain: the non-river cells
+// either side of rows 3..5, 0.01 above the river bed at their row. Other cells are flat at 10.
+inline HydrologyTerrain MakeRiverWithCrossing()
+{
+    using namespace TestGridDetail;
+    namespace G = TestGridCells::RiverWithCrossing;
+    HydrologyTerrain t = Blank();
+    const uint8_t dirs[7] = { 4, 4, 4, 4, 4, 4, 4 };
+    AddRiverChain(t, 2, 0, dirs, 7);
+    for (uint32_t y = 0; y < 8; ++y)
+        t.elevation[Idx(t, 2, y)] = t.bedElevation[Idx(t, 2, y)] = 80.0f - static_cast<float>(y) * 11.0f;
+    for (uint32_t c : G::kFloodplain)
+        t.elevation[c] = t.bedElevation[c] = t.elevation[Idx(t, 2, c / t.width)] + 0.01f;
+    t.waterSource[G::kHead] = 1;
+    Dia::Core::Containers::DynamicArray<uint32_t> none, crossing;
+    none.Reserve(1);
+    crossing.Reserve(1);
+    crossing.Add(G::kCrossing);
+    MarkProtected(t, none, none, crossing, none);
+    return t;
+}
+
+// R-Ice: uplands = rows 0..2 (cells 0..29) at elevation 90 (cold-biome-ish; `terrain.elevation >= 80` selects exactly them).
+// A river down column x=5 from the uplands head (5,0) (rows 0..2 at 90, then 60, 40, 25, 15, 8) to the lowland mouth (5,7).
+// A lake basin (column x=8, rows 3..6, spill cell (8,7), spill height 9) sits in the lowland (flat at 10).
+inline HydrologyTerrain MakeColdUplands()
+{
+    using namespace TestGridDetail;
+    namespace G = TestGridCells::ColdUplands;
+    HydrologyTerrain t = Blank();
+    for (uint32_t c = G::kUplandsFirst; c < G::kUplandsFirst + G::kUplandsCount; ++c)
+        t.elevation[c] = t.bedElevation[c] = 90.0f;
+    const uint8_t dirs[7] = { 4, 4, 4, 4, 4, 4, 4 };
+    AddRiverChain(t, 5, 0, dirs, 7);
+    const float riverElev[5] = { 60.0f, 40.0f, 25.0f, 15.0f, 8.0f };
+    for (uint32_t y = 3; y < 8; ++y) t.elevation[Idx(t, 5, y)] = t.bedElevation[Idx(t, 5, y)] = riverElev[y - 3];
+    const float beds[4] = { 8.0f, 7.5f, 7.5f, 8.5f };
+    AddColumnBasin(t, 8, 3, 4, beds, 9.0f, true);
+    t.waterSource[G::kRiverHead] = 1;
+    return t;
+}
+
+// R-Wet: MakeTwoLakesDryBasinRiver (lakes at x=1 and x=4, dry basin at x=8 that can fill, 6-cell river (2,7)->(7,6)), with
+// the river head tagged water_source = 1. No other change, so Feature 1's cell lists carry over.
+inline HydrologyTerrain MakeWetBasin()
+{
+    HydrologyTerrain t = MakeTwoLakesDryBasinRiver();
+    t.waterSource[TestGridCells::WetBasin::kRiverHead] = 1;
+    return t;
+}
+
 } // namespace Draoi::HexWorld::Hydrology

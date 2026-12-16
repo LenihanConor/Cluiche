@@ -347,3 +347,233 @@ TEST(HydrologyTestFields, HydroFieldsReadCommittedStateByIndex)
     const std::vector<uint32_t> hit = Select(tf, kBasinSelectors, "flow");
     EXPECT_NE(std::find(hit.begin(), hit.end(), cell), hit.end());
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Feature 6 task 7 (AC 3): clause boundaries and the new scenario grids (MakeRiverWithCrossing, MakeColdUplands,
+// MakeWetBasin; MakeLongChain(40, ...) serves R-Melt).
+// ---------------------------------------------------------------------------------------------------------------------
+namespace
+{
+    using namespace Draoi::HexWorld::Hydrology::TestGridCells;
+
+    std::vector<uint32_t> Sorted(std::vector<uint32_t> v) { std::sort(v.begin(), v.end()); return v; }
+
+    template <size_t N>
+    std::vector<uint32_t> V(const uint32_t (&a)[N]) { return std::vector<uint32_t>(a, a + N); }
+
+    // Resolves with the grid topology so derived fields are computed.
+    std::vector<uint32_t> SelectTopo(HydrologyTestFields& tf, const char* json, const char* name)
+    {
+        Json::Value block;
+        EXPECT_TRUE(Parse(json, block));
+        Draoi::HexWorld::CellSelectorSet set;
+        Draoi::HexWorld::SelectorError err;
+        EXPECT_TRUE(set.Load(block, tf.fields, err)) << err.reason.AsCStr();
+        const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+        EXPECT_TRUE(set.Resolve(tf.fields, topo, err)) << err.reason.AsCStr();
+        const int s = set.FindSelector(Dia::Core::StringCRC(name));
+        EXPECT_GE(s, 0);
+        std::vector<uint32_t> out;
+        if (s < 0) return out;
+        const uint32_t* cells = set.ResolvedCells(static_cast<uint32_t>(s));
+        for (uint32_t i = 0; i < set.ResolvedCount(static_cast<uint32_t>(s)); ++i) out.push_back(cells[i]);
+        return out;
+    }
+
+    std::vector<uint32_t> Union(std::vector<uint32_t> a, const std::vector<uint32_t>& b)
+    {
+        a.insert(a.end(), b.begin(), b.end());
+        return Sorted(a);
+    }
+}
+
+TEST(HydrologyPresetClauses, RiverWithCrossingGridSanity)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    const HydrologyTerrain& t = tf.terrain;
+    namespace G = RiverWithCrossing;
+    const uint32_t n = tf.CellCount();
+    ASSERT_LT(G::kCrossing, n);
+    EXPECT_TRUE(t.isRiver[G::kCrossing]);
+    EXPECT_TRUE(t.isProtected[G::kCrossing]);
+    uint32_t protectedCount = 0, riverCount = 0;
+    for (uint32_t c = 0; c < n; ++c) { protectedCount += t.isProtected[c] ? 1 : 0; riverCount += t.isRiver[c] ? 1 : 0; }
+    EXPECT_EQ(protectedCount, 1u);
+    EXPECT_EQ(riverCount, static_cast<uint32_t>(std::size(G::kRiver)));
+    for (uint32_t c : G::kRiver) { ASSERT_LT(c, n); EXPECT_TRUE(t.isRiver[c]) << c; }
+    for (uint32_t c : G::kUpstream) { ASSERT_LT(c, n); EXPECT_TRUE(t.isRiver[c]) << c; EXPECT_GT(t.elevation[c], t.elevation[G::kCrossing]); }
+    for (uint32_t c : G::kFloodplain) { ASSERT_LT(c, n); EXPECT_FALSE(t.isRiver[c]) << c; EXPECT_FALSE(t.isProtected[c]) << c; }
+    EXPECT_GE(t.elevation[G::kHead], 70.0f);   // mountain head
+    EXPECT_LE(t.elevation[G::kMouth], 5.0f);   // lowland mouth
+    EXPECT_EQ(t.flowDirection[G::kMouth], 6);
+}
+
+TEST(HydrologyPresetClauses, ColdUplandsGridSanity)
+{
+    HydrologyTestFields tf(MakeColdUplands());
+    ASSERT_TRUE(tf.initialised);
+    const HydrologyTerrain& t = tf.terrain;
+    namespace G = ColdUplands;
+    const uint32_t n = tf.CellCount();
+    for (uint32_t c = G::kUplandsFirst; c < G::kUplandsFirst + G::kUplandsCount; ++c) EXPECT_GE(t.elevation[c], 80.0f) << c;
+    for (uint32_t c = G::kUplandsFirst + G::kUplandsCount; c < n; ++c) EXPECT_LT(t.elevation[c], 80.0f) << c;
+    for (uint32_t c : G::kRiver) { ASSERT_LT(c, n); EXPECT_TRUE(t.isRiver[c]) << c; }
+    EXPECT_LT(t.elevation[G::kMouth], 10.0f);
+    ASSERT_EQ(t.basins.Size(), 1u);
+    EXPECT_EQ(t.basins[0].isLake, 1);
+    ASSERT_EQ(t.basins[0].cellCount, static_cast<uint32_t>(std::size(G::kLakeCells)));
+    for (uint32_t i = 0; i < t.basins[0].cellCount; ++i)
+        EXPECT_EQ(t.basinCells[t.basins[0].firstCell + i], G::kLakeCells[i]);
+    EXPECT_EQ(t.basins[0].spillCell, G::kLakeSpillCell);
+}
+
+TEST(HydrologyPresetClauses, WetBasinGridSanity)
+{
+    HydrologyTestFields tf(MakeWetBasin());
+    ASSERT_TRUE(tf.initialised);
+    const HydrologyTerrain& t = tf.terrain;
+    namespace G = WetBasin;
+    const uint32_t n = tf.CellCount();
+    ASSERT_EQ(t.basins.Size(), 3u);
+    uint32_t lakes = 0, dry = 0;
+    for (uint32_t i = 0; i < t.basins.Size(); ++i) { lakes += t.basins[i].isLake ? 1 : 0; dry += t.basins[i].isLake ? 0 : 1; }
+    EXPECT_EQ(lakes, 2u);
+    EXPECT_EQ(dry, 1u);
+    for (uint32_t c : G::kDryBasinCells) { ASSERT_LT(c, n); EXPECT_EQ(t.elevation[c], t.bedElevation[c]) << c; }
+    for (uint32_t c : G::kLakeACells) EXPECT_GT(t.elevation[c], t.bedElevation[c]) << c;
+    for (uint32_t c : G::kLakeBCells) EXPECT_GT(t.elevation[c], t.bedElevation[c]) << c;
+    for (uint32_t c : G::kRiver) { ASSERT_LT(c, n); EXPECT_TRUE(t.isRiver[c]) << c; }
+    EXPECT_EQ(t.flowDirection[G::kMouth], 6);
+    EXPECT_EQ(t.waterSource[G::kRiverHead], 1);
+}
+
+TEST(HydrologyPresetClauses, MeltChain40GridSuitsRMelt)
+{
+    HydrologyTestFields tf(MakeLongChain(40, 2.5f));
+    ASSERT_TRUE(tf.initialised);
+    const HydrologyTerrain& t = tf.terrain;
+    ASSERT_EQ(tf.CellCount(), 80u);
+    EXPECT_GE(t.elevation[0], 90.0f);         // mountain head, cell (0,0)
+    EXPECT_LE(t.elevation[2 * 39], 5.0f);     // lowland mouth, cell (0,39)
+    EXPECT_EQ(t.flowDirection[2 * 39], 6);
+}
+
+TEST(HydrologyPresetClauses, ElevationBoundsAreInclusive)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    // River column elevation 80 - 11 * row, so the crossing (row 4) is exactly 36.
+    const char* both = R"({"selectors":{
+        "ge": { "op": "and", "conditions": [
+            { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 },
+            { "op": ">=", "slot": "terrain", "field": "elevation", "value": 36 } ] },
+        "le": { "op": "and", "conditions": [
+            { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 },
+            { "op": "<=", "slot": "terrain", "field": "elevation", "value": 36 } ] },
+        "eq": { "op": "and", "conditions": [
+            { "op": ">=", "slot": "terrain", "field": "elevation", "value": 36 },
+            { "op": "<=", "slot": "terrain", "field": "elevation", "value": 36 },
+            { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 } ] } }})";
+    EXPECT_EQ(Select(tf, both, "eq"), std::vector<uint32_t>{ G::kCrossing });
+    EXPECT_EQ(Sorted(Select(tf, both, "ge")), Union(V(G::kUpstream), { G::kCrossing }));
+    std::vector<uint32_t> below = { 52, 62, 72 };   // rows 5..7 of column 2: 25, 14, 3
+    EXPECT_EQ(Sorted(Select(tf, both, "le")), Union(below, { G::kCrossing }));
+}
+
+TEST(HydrologyPresetClauses, LatitudeBoundsAreInclusive)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    // latitude = row / 7: exactly 0 on row 0 and exactly 1 on row 7.
+    const char* sel = R"({"selectors":{
+        "south":   { "op": ">=", "slot": "terrain", "field": "latitude", "value": 1 },
+        "north":   { "op": "<=", "slot": "terrain", "field": "latitude", "value": 0 },
+        "southRv": { "op": "and", "conditions": [
+            { "op": ">=", "slot": "terrain", "field": "latitude", "value": 1 },
+            { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 } ] } }})";
+    std::vector<uint32_t> row0, row7;
+    for (uint32_t x = 0; x < 10; ++x) { row0.push_back(x); row7.push_back(70 + x); }
+    EXPECT_EQ(Sorted(Select(tf, sel, "north")), row0);
+    EXPECT_EQ(Sorted(Select(tf, sel, "south")), row7);
+    EXPECT_EQ(Select(tf, sel, "southRv"), std::vector<uint32_t>{ G::kMouth });
+}
+
+TEST(HydrologyPresetClauses, DerivedDistanceBoundariesSelectExactRing)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    const char* sel = R"({
+        "derived": { "dist_river": { "distance": { "from": "rivers" } } },
+        "selectors": {
+            "rivers": { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 },
+            "d0":   { "op": "<=", "slot": "derived", "field": "dist_river", "value": 0 },
+            "d1":   { "op": "<=", "slot": "derived", "field": "dist_river", "value": 1 },
+            "ring": { "op": "and", "conditions": [
+                { "op": ">=", "slot": "derived", "field": "dist_river", "value": 1 },
+                { "op": "<=", "slot": "derived", "field": "dist_river", "value": 1 } ] } } })";
+
+    const Dia::Geometry2D::HexTopology topo(tf.terrain.width, tf.terrain.height);
+    std::vector<uint32_t> riverCells, ring;
+    for (uint32_t c = 0; c < tf.CellCount(); ++c)
+    {
+        if (tf.terrain.isRiver[c]) { riverCells.push_back(c); continue; }
+        for (uint32_t d = 0; d < 6; ++d)
+        {
+            const uint32_t nb = topo.NeighbourAt(c, d);
+            if (nb != Dia::Geometry2D::kNoCell && tf.terrain.isRiver[nb]) { ring.push_back(c); break; }
+        }
+    }
+    EXPECT_EQ(Sorted(SelectTopo(tf, sel, "d0")), riverCells);
+    EXPECT_EQ(Sorted(SelectTopo(tf, sel, "ring")), ring);
+    EXPECT_EQ(Sorted(SelectTopo(tf, sel, "d1")), Union(riverCells, ring));
+    EXPECT_EQ(riverCells, Sorted(V(G::kRiver)));
+    for (uint32_t c : G::kFloodplain) EXPECT_NE(std::find(ring.begin(), ring.end(), c), ring.end()) << c;
+}
+
+TEST(HydrologyPresetClauses, TerrainWaterSourceIsRiverIsProtectedSelect)
+{
+    HydrologyTestFields tf(MakeRiverWithCrossing());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = RiverWithCrossing;
+    const char* sel = R"({"selectors":{
+        "src":  { "op": "==", "slot": "terrain", "field": "water_source", "value": 1 },
+        "rv":   { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 },
+        "prot": { "op": "==", "slot": "terrain", "field": "is_protected", "value": 1 },
+        "rvNotProt": { "op": "and", "conditions": [
+            { "op": "==", "slot": "terrain", "field": "is_river", "value": 1 },
+            { "op": "==", "slot": "terrain", "field": "is_protected", "value": 0 } ] } }})";
+    EXPECT_EQ(Select(tf, sel, "src"), std::vector<uint32_t>{ G::kHead });
+    EXPECT_EQ(Sorted(Select(tf, sel, "rv")), Sorted(V(G::kRiver)));
+    EXPECT_EQ(Select(tf, sel, "prot"), std::vector<uint32_t>{ G::kCrossing });
+    EXPECT_EQ(Sorted(Select(tf, sel, "rvNotProt")), Sorted(Union(V(G::kUpstream), { 52, 62, 72 })));
+}
+
+TEST(HydrologyPresetClauses, ColdUplandsSelectorsCatchUplands)
+{
+    HydrologyTestFields tf(MakeColdUplands());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = ColdUplands;
+    const char* sel = R"({"selectors":{
+        "high": { "op": ">=", "slot": "terrain", "field": "elevation", "value": 80 },
+        "src":  { "op": "==", "slot": "terrain", "field": "water_source", "value": 1 },
+        "lakeCells": { "op": "==", "slot": "hydro", "field": "basin_kind", "value": 1 } }})";
+    std::vector<uint32_t> uplands;
+    for (uint32_t c = 0; c < G::kUplandsCount; ++c) uplands.push_back(G::kUplandsFirst + c);
+    EXPECT_EQ(Sorted(Select(tf, sel, "high")), uplands);
+    EXPECT_EQ(Select(tf, sel, "src"), std::vector<uint32_t>{ G::kRiverHead });
+    EXPECT_EQ(Sorted(Select(tf, sel, "lakeCells")), Sorted(V(G::kLakeCells)));
+}
+
+TEST(HydrologyPresetClauses, WetBasinSelectorsSelectBasinsAndRiver)
+{
+    HydrologyTestFields tf(MakeWetBasin());
+    ASSERT_TRUE(tf.initialised);
+    namespace G = WetBasin;
+    EXPECT_EQ(Sorted(Select(tf, kBasinSelectors, "dry")), Sorted(V(G::kDryBasinCells)));
+    EXPECT_EQ(Sorted(Select(tf, kBasinSelectors, "lake")),
+              Union(V(G::kLakeACells), V(G::kLakeBCells)));
+}
