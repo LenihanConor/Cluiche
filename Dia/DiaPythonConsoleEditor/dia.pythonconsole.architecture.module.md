@@ -10,6 +10,7 @@ dependencies:
   required:
     - dia.editor
     - dia.python
+    - dia.api
     - dia.core
     - dia.observation
 ---

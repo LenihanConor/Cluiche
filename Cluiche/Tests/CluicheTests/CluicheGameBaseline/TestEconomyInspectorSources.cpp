@@ -4,6 +4,7 @@
 //   EconomySchemaSource, EconomyInstancesSource,
 //   EconomyModifiersSource, EconomyEventsSource
 ////////////////////////////////////////////////////////////////////////////////
+#ifdef DIA_DEBUG
 #include <gtest/gtest.h>
 
 #include <DiaEconomy/EconomySchema.h>
@@ -1239,4 +1240,4 @@ TEST(EconomyInspector_Module, RebindWhileActiveSwitchesToTheNewSystem)
     mod.TickSources(0.016f);
     EXPECT_EQ(sink.published.size(), afterUnbind);
 }
-
+#endif // DIA_DEBUG

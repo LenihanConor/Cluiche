@@ -1,3 +1,4 @@
+#ifdef DIA_DEBUG
 #include <gtest/gtest.h>
 
 #include <DiaCore/Json/external/json/json.h>
@@ -160,3 +161,4 @@ TEST(DebugSectionBridge, BuildSectionCommandIsANoOp)
 
 	EXPECT_TRUE(RouteSectionCommand(registry, "build", "anything", "{}"));
 }
+#endif // DIA_DEBUG

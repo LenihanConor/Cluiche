@@ -17,6 +17,7 @@ summary: >
 
 dependencies:
   required:
+    - dia.api
     - dia.core
     - dia.editor
     - dia.observation

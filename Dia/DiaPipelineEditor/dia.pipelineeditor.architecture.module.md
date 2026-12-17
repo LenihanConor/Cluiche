@@ -24,6 +24,7 @@ non_responsibilities:
 dependencies:
   required:
     - dia.editor
+    - dia.api
     - dia.core
     - dia.json
     - dia.observation
