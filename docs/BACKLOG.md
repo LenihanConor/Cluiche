@@ -128,7 +128,7 @@ Every feature below is Approved (DiaBgfx3D Feature E signed off 2026-11-25, with
 
 | Project | Item | Description | Spec | Status and open steps |
 |---|---|---|---|---|
-| CoW | **DraoiHexWorldWeather** | Weather simulation | [draoihexworldweather.md](specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md) | F1–F9 built 2026-12-04 (the `.diaapp` climate block now lives in the `WeatherTestbed` stage). Open follow-ups are plan rows: presets 10a, weather-save 16a, climate-cycles 24b to 24d, system 6e. Close-out Done 2026-12-16. |
+| ~~CoW~~ | ~~**DraoiHexWorldWeather**~~ | Weather simulation | [draoihexworldweather.md](specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md) | F1–F9 built 2026-12-04 (the `.diaapp` climate block now lives in the `WeatherTestbed` stage). Open follow-ups are plan rows: presets 10a, weather-save 16a, climate-cycles 24b to 24d, system 6e. Close-out Done 2026-12-16. |
 
 ---
 

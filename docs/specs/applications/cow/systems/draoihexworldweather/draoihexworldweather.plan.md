@@ -3,7 +3,7 @@
 > **Rebuilt 2026-11-18 (world-sim review):** feature plans re-planned against the amended specs; build order below is foundation-first. Rows 1–9 are unchanged trackers (row 6d stays Done).
 
 **Spec:** @docs/specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md
-**Status:** In Progress
+**Status:** Done
 
 System-level tracker. Each row is a feature spec with its own plan; the detailed tasks live there. A feature is Done only when its own plan's final task is Done. The three weather systems share one cross-system order: see `worldstep.plan.md` and `weathertestbed.plan.md`.
 

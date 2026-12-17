@@ -287,6 +287,7 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | Dia | **DiaInspectorDataContract** (one contract for live game data to editor inspectors: Sim publishes by stream, host has no per-domain code, latest state kept at both ends, native `<plugin>.get_state`) | 2026-12-16 | System Done 2026-12-16: F1-F5 all Done (topic coverage F5 closed) |
 | Dia | **Crash in `ProcessingUnitTrace.DedicatedThreadTraceZonesAreRecorded`** | 2026-12-16 | Done 2026-12-16: threads exiting without Unregister left dangling TLS rings in Tracer; exit guard unregisters and flushes; regression test added; Dia layer green Debug and Release |
 | draoihexworldhydrology | [spec](specs/) | 2026-12-16 | Marked done by `dia docs spec-done` |
+| draoihexworldweather | [spec](specs/) | 2026-12-16 | Marked done by `dia docs spec-done` |
 
 ---
 
