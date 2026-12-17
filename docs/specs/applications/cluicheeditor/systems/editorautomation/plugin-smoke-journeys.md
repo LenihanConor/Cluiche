@@ -1,7 +1,7 @@
 # Feature Spec: Plug-in Smoke Journeys
 
 **Parent:** @docs/specs/applications/cluicheeditor/systems/editorautomation/editorautomation.md
-**Status:** `Approved` (2026-12-16, user)
+**Status:** `In Progress` (Approved 2026-12-16, user; AC6 and AC7 open, see plan Task 8)
 **Depends on:** Feature 4 (journey runner), Feature 5 (checks, coverage check), Feature 6 (live-game fixture), DiaInspectorDataContract (native `get_state` for inspectors, Done)
 
 ## Summary
