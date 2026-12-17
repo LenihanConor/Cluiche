@@ -134,3 +134,28 @@ TEST_F(TracerRingOverflowTest, DoubleRegisterIsNoOp)
     Tracer::Instance().OnSpanClose(rec);
     Tracer::Instance().UnregisterThreadSpanBuffer();
 }
+
+// A thread that registers a span buffer and exits without unregistering must not leave its ring in the Tracer:
+// the ring lives in that thread's TLS, so a stale entry is a dangling pointer for the drain thread, and enough
+// of them fill the registry so later threads cannot register.
+TEST_F(TracerRingOverflowTest, ThreadsExitingWithoutUnregisterDoNotLeakRings)
+{
+    ASSERT_TRUE(Tracer::Instance().Start(kTestTracePath, Category::kAll, "leak", 0));
+
+    for (int i = 0; i < 40; ++i)   // well past the 16-ring registry
+    {
+        std::thread t([] { Tracer::Instance().RegisterThreadSpanBuffer(); });
+        t.join();
+    }
+
+    bool registered = false;
+    std::thread fresh([&registered]
+    {
+        Tracer::Instance().RegisterThreadSpanBuffer();
+        registered = Tracer::Instance().IsThreadSpanBufferRegistered();
+        Tracer::Instance().UnregisterThreadSpanBuffer();
+    });
+    fresh.join();
+
+    EXPECT_TRUE(registered) << "registry was filled by rings of exited threads";
+}

@@ -69,6 +69,8 @@ namespace Dia
 				std::atomic<unsigned int>* tail;
 			};
 
+			void DrainRing(ThreadRingRef& ref);   // caller holds mRegistryMutex
+
 			static const unsigned int kMaxThreadRings = 16;
 
 			ThreadRingRef    mThreadRings[kMaxThreadRings];

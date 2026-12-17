@@ -30,6 +30,20 @@ namespace Dia
 		static thread_local std::atomic<unsigned int> tClosedTail{0};
 		static thread_local bool tRegistered = false;
 
+		// The closed ring lives in this thread's TLS, so a registration that outlives its thread leaves the Tracer
+		// holding a dangling pointer (the drain thread then reads freed memory) and uses up a registry slot. A thread
+		// that registers arms this guard; when the thread exits it unregisters itself. Unregister is idempotent.
+		struct ThreadRingExitGuard
+		{
+			bool armed = false;
+			~ThreadRingExitGuard()
+			{
+				if (armed)
+					Tracer::Instance().UnregisterThreadSpanBuffer();
+			}
+		};
+		static thread_local ThreadRingExitGuard tRingExitGuard;
+
 		Tracer& Tracer::Instance()
 		{
 			static Tracer sInstance;
@@ -152,6 +166,7 @@ namespace Dia
 			}
 
 			tRegistered = true;
+			tRingExitGuard.armed = true;
 		}
 
 		void Tracer::UnregisterThreadSpanBuffer()
@@ -165,6 +180,7 @@ namespace Dia
 				{
 					if (mThreadRings[i].closedRing == tClosedRing)
 					{
+						DrainRing(mThreadRings[i]);   // flush spans this thread closed but the drain has not yet taken
 						mThreadRings[i] = mThreadRings[mThreadRingCount - 1];
 						std::memset(&mThreadRings[mThreadRingCount - 1], 0, sizeof(ThreadRingRef));
 						--mThreadRingCount;
@@ -293,32 +309,34 @@ namespace Dia
 			std::lock_guard<std::mutex> lock(mRegistryMutex);
 
 			for (unsigned int i = 0; i < mThreadRingCount; ++i)
+				DrainRing(mThreadRings[i]);
+		}
+
+		void Tracer::DrainRing(ThreadRingRef& ref)
+		{
+			if (ref.closedRing == nullptr)
+				return;
+
+			unsigned int tail = ref.tail->load(std::memory_order_acquire);
+			unsigned int head = ref.head->load(std::memory_order_acquire);
+
+			while (tail != head)
 			{
-				ThreadRingRef& ref = mThreadRings[i];
-				if (ref.closedRing == nullptr)
-					continue;
+				const SpanRecord& span = ref.closedRing[tail];
 
-				unsigned int tail = ref.tail->load(std::memory_order_acquire);
-				unsigned int head = ref.head->load(std::memory_order_acquire);
+				if (mSink)
+					mSink->OnSpan(span);
 
-				while (tail != head)
+				for (unsigned int s = 0; s < mTraceSinkCount; ++s)
 				{
-					const SpanRecord& span = ref.closedRing[tail];
-
-					if (mSink)
-						mSink->OnSpan(span);
-
-					for (unsigned int s = 0; s < mTraceSinkCount; ++s)
-					{
-						if (mTraceSinks[s])
-							mTraceSinks[s]->OnSpan(span);
-					}
-
-					tail = (tail + 1) % kClosedRingCapacity;
+					if (mTraceSinks[s])
+						mTraceSinks[s]->OnSpan(span);
 				}
 
-				ref.tail->store(tail, std::memory_order_release);
+				tail = (tail + 1) % kClosedRingCapacity;
 			}
+
+			ref.tail->store(tail, std::memory_order_release);
 		}
 
 		TraceLink Tracer::GetCurrentLink()
