@@ -23,7 +23,7 @@ Build in this order (grouped into phases, reordered 2026-11-24: Weather, Hydrolo
 |---|------|----------|------------------|
 | **Phase 1: Weather** | | | |
 | 2 | World Step (F1 Step Chain first, then F2, F3) | Owns the `world` channel; World-Sim Kit needs its F1 interface | — (F1 is pure logic on fakes) |
-| 4 | DraoiHexWorldWeather (F1–F9 built 2026-12-04, incl. the former extensions phase; `WeatherTestbed` stage exists). Open: F3 ACs 33–35 and 37 wait for DraoiHexWorldHydrology; the system close-out rides the Weather-stack close-out (worldstep.plan.md row 6) | Unblocks WeatherTestbed and DraoiHexWorldHydrology | — |
+| 4 | DraoiHexWorldWeather (F1–F9 built 2026-12-04, incl. the former extensions phase; `WeatherTestbed` stage exists). Weather-stack close-out Done 2026-12-16 (worldstep.plan.md row 6; system row 7 Done) | Unblocks WeatherTestbed and DraoiHexWorldHydrology | — |
 | ~~9~~ | ~~WeatherTestbed~~ | Proves DraoiHexWorldWeather. Mockup v5 signed off 2026-12-05; Feature 1 re-planned (extends the built `WeatherTestbed` stage, adds its debug view). `HistoryDriverModule` built 2026-12-05 ([history-driver.plan.md](specs/applications/cow/systems/fullworldtestbed/history-driver.plan.md); not yet in any manifest). Feature 2 (31 weather checks) Done 2026-12-06. Feature 1 rows 1, 14a, 30-34, 37 Done 2026-12-08 (real bundle adapter, shared-section wiring, weather debug hand-offs, showcase report). Next: Feature 1 row 36 (showcase E2E, WIP), rows 15, 18 (card), 38, 35 (bake test worlds), then Feature 3 Done 2026-12-08 (`SLOW_WeatherTestbedVerdict` runs R1-R7 over stub worlds; `SLOW_` green 2026-12-08: stub latitude band fixed Tests 4-5; Test 3 (storm travel, 6-10 weeks) is a known failure in the test: anomaly decays 0.7/week with no advection, so a storm lives 3 weeks in place (A4 §2 weather decision needed); re-run on baked bundles from row 35) | — |
 | **Phase 3: Hydrology** | | | |
 | ~~11~~ | ~~DraoiHexWorldHydrology~~ | Needs World Step, DraoiHexWorldWeather F3. World Generation amendment 8 Done 2026-12-14 (bed + basin table in `cow.world` v3; real-world ingest unblocked; in-basin flow-cycle bug on real beds fixed; `BuildHydrologyTerrain` reads the persisted table). Adopts DraoiHexWorldAssetBundle as it is built. **F1-F6 built, coupled spin-up Done 2026-12-16.** Open: system close-out rides the weather-stack close-out (worldstep.plan.md row 6); F5 live-card eyeball is HydrologyTestbed row 16a | — |
@@ -128,7 +128,7 @@ Every feature below is Approved (DiaBgfx3D Feature E signed off 2026-11-25, with
 
 | Project | Item | Description | Spec | Status and open steps |
 |---|---|---|---|---|
-| CoW | **DraoiHexWorldWeather** | Weather simulation | [draoihexworldweather.md](specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md) | F1–F9 built 2026-12-04 (the `.diaapp` climate block now lives in the `WeatherTestbed` stage). Open follow-ups are plan rows: presets 10a, weather-save 16a, climate-cycles 24b to 24d, system 6e. The system close-out rides the weather-stack close-out (worldstep.plan.md row 6). |
+| CoW | **DraoiHexWorldWeather** | Weather simulation | [draoihexworldweather.md](specs/applications/cow/systems/draoihexworldweather/draoihexworldweather.md) | F1–F9 built 2026-12-04 (the `.diaapp` climate block now lives in the `WeatherTestbed` stage). Open follow-ups are plan rows: presets 10a, weather-save 16a, climate-cycles 24b to 24d, system 6e. Close-out Done 2026-12-16. |
 
 ---
 
