@@ -1,6 +1,7 @@
 """pytest plugin for DiaAutomation E2E scenarios."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -75,6 +76,7 @@ def launch_game(app, config="Debug", stage=None, extra_env=None, stdout_path=Non
     if stage:
         cmd += ["--stage", stage]
     cmd.append("--automation")
+    register_owned_source(stdout_path)
     stdout_file = open(stdout_path, "wb") if stdout_path else None
     env = {**os.environ, **extra_env} if extra_env else None
     proc = subprocess.Popen(
@@ -198,6 +200,7 @@ def _launch_editor(config, ready_timeout=EDITOR_READY_TIMEOUT_S, fixture=None, e
     if extra_env:
         kw["extra_env"] = extra_env
     ed = EditorProcess(workdir=run_dir, output_path=run_dir / "editor_output.log", **kw)
+    register_owned_source(getattr(ed, "ready_file", None))
     try:
         ed.start()
         line = ed.wait_line(ready_timeout)
@@ -490,19 +493,34 @@ def pytest_runtest_teardown(item, nextitem):
         pytest.fail("Log errors detected in session logs:\n" + "\n".join(errors))
 
 
-def _count_log_lines(config, plan: dict) -> int:
-    """Return the current line count of the most-recent session log."""
-    log_path = _find_log_path(config, plan)
-    if log_path is None:
-        return 0
-    try:
-        return len(log_path.read_text(encoding="utf-8", errors="replace").splitlines())
-    except Exception as e:
-        if _is_lock_error(e):
-            return 0  # expected while the game runs; the scan is deferred
+class LogMark(int):
+    """High-water mark: int line count of the first owned log (back-compat), plus per-log counts in .per_log."""
 
-        warnings.warn(f"Could not read session log {log_path} for line count: {e}", RuntimeWarning)
-        return 0
+    def __new__(cls, per_log=None):
+        per_log = dict(per_log or {})
+        obj = super().__new__(cls, next(iter(per_log.values()), 0))
+        obj.per_log = per_log
+        return obj
+
+
+def _skip_for(skip_lines, log_path) -> int:
+    per_log = getattr(skip_lines, "per_log", None)
+    if per_log is not None:
+        return per_log.get(log_path, 0)
+    return int(skip_lines or 0)
+
+
+def _count_log_lines(config, plan: dict) -> LogMark:
+    """Return the current line counts of the session logs this run owns (LogMark; int-compatible)."""
+    counts = {}
+    for log_path in _find_log_paths(config, plan):
+        try:
+            counts[log_path] = len(log_path.read_text(encoding="utf-8", errors="replace").splitlines())
+        except Exception as e:
+            counts[log_path] = 0
+            if not _is_lock_error(e):  # lock is expected while the game runs; the scan is deferred
+                warnings.warn(f"Could not read session log {log_path} for line count: {e}", RuntimeWarning)
+    return LogMark(counts)
 
 
 def _is_lock_error(e: Exception) -> bool:
@@ -510,12 +528,8 @@ def _is_lock_error(e: Exception) -> bool:
     return isinstance(e, PermissionError) or getattr(e, "winerror", None) in (32, 33)
 
 
-def _scan_log(config, plan: dict, skip_lines: int = 0, lock_retry_s: float = 10.0):
-    """Return (errors, locked). locked=True if the log stayed locked after retries."""
-    log_path = _find_log_path(config, plan)
-    if log_path is None:
-        return [], False
-
+def _scan_one_log(log_path: Path, skip: int, lock_retry_s: float):
+    """Return (errors, locked) for one log file."""
     deadline = time.monotonic() + lock_retry_s
     while True:
         try:
@@ -531,7 +545,7 @@ def _scan_log(config, plan: dict, skip_lines: int = 0, lock_retry_s: float = 10.
 
     errors = []
     malformed = 0
-    for line in lines[skip_lines:]:
+    for line in lines[skip:]:
         if not line.strip():
             continue
         try:
@@ -546,7 +560,17 @@ def _scan_log(config, plan: dict, skip_lines: int = 0, lock_retry_s: float = 10.
     return errors, False
 
 
-def _collect_log_errors(config, plan: dict, skip_lines: int = 0, lock_retry_s: float = 10.0) -> list:
+def _scan_log(config, plan: dict, skip_lines=0, lock_retry_s: float = 10.0):
+    """Return (errors, locked) over the session logs this run owns. locked=True if any stayed locked."""
+    errors, locked = [], False
+    for log_path in _find_log_paths(config, plan):
+        e, l = _scan_one_log(log_path, _skip_for(skip_lines, log_path), lock_retry_s)
+        errors.extend(e)
+        locked = locked or l
+    return errors, locked
+
+
+def _collect_log_errors(config, plan: dict, skip_lines=0, lock_retry_s: float = 10.0) -> list:
     """Return ERROR-level messages from the most-recent session log after skip_lines.
 
     Non-UTF-8 bytes are replaced, not fatal. Malformed JSON lines are skipped
@@ -570,8 +594,7 @@ def pytest_sessionfinish(session, exitstatus):
     plan = getattr(config, "_dia_plan", None)
     if not deferred or plan is None:
         return
-    skip = min(h for _, h in deferred)
-    errors = _collect_log_errors(config, plan, skip_lines=skip)
+    errors = _collect_log_errors(config, plan, skip_lines=_merge_marks([h for _, h in deferred]))
     if errors:
         tr = config.pluginmanager.get_plugin("terminalreporter")
         msg = "Log errors detected in session logs:\n" + "\n".join(errors)
@@ -582,23 +605,101 @@ def pytest_sessionfinish(session, exitstatus):
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
-def _find_log_path(config, plan: dict):
-    """Return the Path to the current session's log.jsonl, or None."""
+def _merge_marks(marks) -> LogMark:
+    """Per-log minimum across marks, so every deferred test's window is covered. A bare int applies to all logs."""
+    ints = [int(m) for m in marks if getattr(m, "per_log", None) is None]
+    merged = {}
+    for m in marks:
+        for path, n in (getattr(m, "per_log", None) or {}).items():
+            merged[path] = min(n, merged.get(path, n))
+    if ints:
+        floor = min(ints)
+        merged = {p: min(n, floor) for p, n in merged.items()}
+    return LogMark(merged)
+
+
+_SESSION_ID_PATTERNS = (
+    r'"session"\s*:\s*"([^"]+)"',             # editor ready file: DIA_READY json with a session key
+    r"Session started:\s*(\S+)",               # game stdout line announcing the started session
+)
+
+# Capture files of the processes this run started (ready.txt, game stdout); each names its own session folder.
+_OWNED_SOURCES: list = []
+_fallback_warned = False
+
+
+def register_owned_source(path) -> None:
+    """Record a file captured from a process we started; it names that process's session folder."""
+    if path is not None and Path(path) not in _OWNED_SOURCES:
+        _OWNED_SOURCES.append(Path(path))
+
+
+def _owned_sources(config) -> list:
+    own = getattr(config, "_dia_owned_sources", None)
+    return list(_OWNED_SOURCES if own is None else own)
+
+
+def _session_id_from_text(text: str):
+    for pat in _SESSION_ID_PATTERNS:
+        m = re.search(pat, text)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _owned_session_ids(config) -> list:
+    ids = []
+    for src in _owned_sources(config):
+        try:
+            sid = _session_id_from_text(Path(src).read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if sid and sid not in ids:
+            ids.append(sid)
+    return ids
+
+
+def _sessions_dir(config, plan: dict):
     repo_root = getattr(config, "_dia_repo_root", None)
     if repo_root is None:
         return None
-
     app = plan.get("app", "")
-    sessions_dir = Path(repo_root) / "Cluiche" / "out" / _app_out_name(app, repo_root) / "sessions"
-    if not sessions_dir.exists():
-        return None
+    d = Path(repo_root) / "Cluiche" / "out" / _app_out_name(app, repo_root) / "sessions"
+    return d if d.exists() else None
 
-    session_dirs = sorted(sessions_dir.iterdir(), key=lambda p: p.name, reverse=True)
-    if not session_dirs:
-        return None
 
-    log_path = session_dirs[0] / "log.jsonl"
-    return log_path if log_path.exists() else None
+def _newest_log_path(sessions_dir: Path):
+    for d in sorted(sessions_dir.iterdir(), key=lambda p: p.name, reverse=True):
+        return d / "log.jsonl" if (d / "log.jsonl").exists() else None
+    return None
+
+
+def _find_log_paths(config, plan: dict) -> list:
+    """Session logs of the processes this run started. If none can be identified, fall back to the newest log
+    (may belong to another process) and warn once."""
+    global _fallback_warned
+    sessions_dir = _sessions_dir(config, plan)
+    if sessions_dir is None:
+        return []
+    owned = [sessions_dir / sid / "log.jsonl" for sid in _owned_session_ids(config)]
+    owned = [p for p in owned if p.exists()]
+    if owned:
+        return owned
+    if not _fallback_warned:
+        _fallback_warned = True
+        warnings.warn(
+            "Could not identify the session log of the process this run started; using the newest session log, "
+            "which may belong to another process (foreign errors may be blamed on this run)",
+            RuntimeWarning,
+        )
+    newest = _newest_log_path(sessions_dir)
+    return [newest] if newest else []
+
+
+def _find_log_path(config, plan: dict):
+    """First session log this run owns (for failure context), or None."""
+    paths = _find_log_paths(config, plan)
+    return paths[0] if paths else None
 
 
 def _googletest_out_name(repo_root) -> str:
