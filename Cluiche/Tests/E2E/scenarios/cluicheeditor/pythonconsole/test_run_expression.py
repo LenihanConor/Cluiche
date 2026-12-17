@@ -1,8 +1,8 @@
 """Python Console journey (EditorAutomation F7 task 3): load the plug-in through the Plugin Browser UI
-(load_and_register), reload it, type the fixed expression `1+1` into the input, click Run, and assert the output `2`
+(load_and_register), reload it, type the fixed statement `print(1+1)` into the input, click Run, and assert the output `2`
 in the console (pc-line-stdout) and that native python_console.get_state counted exactly one execution that exited 0.
 
-Only the fixed expression is ever run, never arbitrary code. Wiring proof only.
+Only the fixed statement is ever run, never arbitrary code. Wiring proof only.
 """
 import pytest
 
@@ -12,7 +12,7 @@ from editor_native import wait_native
 PLUGIN = "DiaPythonConsole"
 PANEL_DIR = "pythonconsole"                          # dia://plugins/pythonconsole/index.html
 GET_STATE = "python_console.get_state"
-EXPRESSION = "1+1"
+EXPRESSION = "print(1+1)"
 
 pytestmark = pytest.mark.journey(plugin="pythonconsole", checks=["load_and_register"], fixture="small_project")
 

@@ -28,37 +28,6 @@ namespace
     std::atomic<int> gExecuteCount{0};
     std::atomic<int> gLastExitCode{0};
 
-    // Console semantics: a bare expression echoes its repr (like a REPL), anything else runs as statements.
-    // The user's code travels hex-encoded so no quoting or escaping can break the wrapper.
-    std::string WrapForConsole(const std::string& code)
-    {
-        static const char* kHex = "0123456789abcdef";
-        std::string hex;
-        hex.reserve(code.size() * 2);
-        for (unsigned char c : code)
-        {
-            hex += kHex[c >> 4];
-            hex += kHex[c & 0xF];
-        }
-        std::string wrapped =
-            "__dia_src = bytes.fromhex('" + hex + "').decode('utf-8')\n"
-            "try:\n"
-            "    __dia_code = compile(__dia_src, '<console>', 'eval')\n"
-            "except SyntaxError:\n"
-            "    __dia_code = None\n"
-            "try:\n"
-            "    if __dia_code is not None:\n"
-            "        __dia_val = eval(__dia_code, globals())\n"
-            "        if __dia_val is not None:\n"
-            "            print(repr(__dia_val))\n"
-            "    else:\n"
-            "        exec(compile(__dia_src, '<console>', 'exec'), globals())\n"
-            "finally:\n"
-            "    for __dia_n in ('__dia_src', '__dia_code', '__dia_val', '__dia_n'):\n"
-            "        globals().pop(__dia_n, None)\n";
-        return wrapped;
-    }
-
     Json::Value HandleExecute(const Json::Value& params)
     {
         if (!params.isMember("code"))
@@ -77,7 +46,7 @@ namespace
         );
         OutputRedirectionGuard guard;
 
-        const int exitCode = Dia::Python::ExecuteString(WrapForConsole(code).c_str());
+        const int exitCode = Dia::Python::ExecuteString(code.c_str());
         gLastExitCode = exitCode;
         ++gExecuteCount;
 
