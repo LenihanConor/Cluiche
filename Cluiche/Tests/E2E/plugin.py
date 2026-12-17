@@ -470,6 +470,18 @@ def pytest_runtest_makereport(item, call):
 # Implicit log-error assertion
 # ---------------------------------------------------------------------------
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """Mark every owned log's line count before this test's fixtures start any process (see teardown)."""
+    plan = getattr(item.config, "_dia_plan", None)
+    if plan is None:
+        return
+    try:
+        item._dia_log_hwm_pre = _count_log_lines(item.config, plan)
+    except Exception:  # never fail a test because the mark could not be taken
+        pass
+
+
 def pytest_runtest_teardown(item, nextitem):
     """After each test, assert no ERROR-level log entries unless allow_log_errors."""
     marker_names = {m.name for m in item.iter_markers()}
@@ -480,7 +492,13 @@ def pytest_runtest_teardown(item, nextitem):
     if plan is None:
         return
 
-    hwm = getattr(item, "_dia_log_hwm", 0)
+    # Game tests record the mark in their client fixture; every other test (editor journeys) gets one from
+    # pytest_runtest_setup below. Without a mark an earlier process's whole log would be blamed on this test.
+    hwm = getattr(item, "_dia_log_hwm", None)
+    if hwm is None:
+        hwm = getattr(item, "_dia_log_hwm_pre", None)
+    if hwm is None:
+        return
     # The game holds log.jsonl open (read-denying) for the whole session, so a
     # per-test read normally hits a lock. Do not wait here: defer the scan to
     # pytest_sessionfinish, after the app has exited and flushed.

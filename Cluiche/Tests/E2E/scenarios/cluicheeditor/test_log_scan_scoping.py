@@ -129,3 +129,37 @@ def test_session_id_parsing():
     assert plugin._session_id_from_text('DIA_READY {"session":"S-1","pid":2}') == "S-1"
     assert plugin._session_id_from_text("[INFO][Observation] Session started: S-2\n") == "S-2"
     assert plugin._session_id_from_text("nothing here") is None
+
+
+def _item(cfg):
+    return types.SimpleNamespace(config=cfg, iter_markers=lambda: iter(()))
+
+
+def test_earlier_process_errors_are_not_blamed_on_a_test_whose_process_never_started(tmp_path):
+    """Editor tests have no client-fixture mark: the pre-test mark stops an earlier editor's log being blamed."""
+    _make_session(tmp_path, "20260101-000001-aaaa", [_entry("error", "earlier editor boom")])
+    cfg = _config(tmp_path, [_ready(tmp_path, "20260101-000001-aaaa")])
+    cfg._dia_plan = PLAN
+    item = _item(cfg)
+    plugin.pytest_runtest_setup(item)          # the next editor is never launched (no new owned source)
+    plugin.pytest_runtest_teardown(item, None)  # must not raise: the old error predates this test
+
+
+def test_new_error_after_the_pre_test_mark_is_still_reported(tmp_path):
+    d = _make_session(tmp_path, "20260101-000001-aaaa", [_entry("info", "before")])
+    cfg = _config(tmp_path, [_ready(tmp_path, "20260101-000001-aaaa")])
+    cfg._dia_plan = PLAN
+    item = _item(cfg)
+    plugin.pytest_runtest_setup(item)
+    with (d / "log.jsonl").open("a", encoding="utf-8") as f:
+        f.write(_entry("error", "during this test") + "\n")
+    with pytest.raises(pytest.fail.Exception) as ei:
+        plugin.pytest_runtest_teardown(item, None)
+    assert "during this test" in str(ei.value)
+
+
+def test_teardown_without_any_mark_scans_nothing(tmp_path):
+    _make_session(tmp_path, "20260101-000001-aaaa", [_entry("error", "old")])
+    cfg = _config(tmp_path, [_ready(tmp_path, "20260101-000001-aaaa")])
+    cfg._dia_plan = PLAN
+    plugin.pytest_runtest_teardown(_item(cfg), None)   # setup hook never ran: nothing to attribute
