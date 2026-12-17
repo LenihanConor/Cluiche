@@ -67,6 +67,9 @@ def cli(ctx, target, config, filter_pattern, verbose, no_build, build_only, forc
     repo_root = find_repo_root(__file__)
     layer_set = parse_layers(layers)
 
+    from dia_cli.cli.launch import auto_clean_for_target
+    auto_clean_for_target(repo_root, target)
+
     if stage or preset:
         from dia_cli.cli.launch import check_launch_selection
         from dia_cli.commands.pipeline.pipeline_config import load_pipeline_config, PipelineConfigError

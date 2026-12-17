@@ -187,6 +187,10 @@ def e2e(ctx, suite, filter_expr, scenario_glob, list_only, port, no_launch, no_b
     if port is not None:
         plan["port"] = port
 
+    if not list_only:
+        from dia_cli.cli.launch import auto_clean_for_target
+        auto_clean_for_target(repo_root, plan["app"], e2e=True)
+
     # The e2e run launches the last built exe, so build first unless told not to.
     # --list and --no-launch never start the app, so they skip the build too.
     if not (no_build or no_launch or list_only):

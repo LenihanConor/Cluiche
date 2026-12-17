@@ -57,6 +57,7 @@ This is a Visual Studio C++ project using MSBuild.
 | `dia check cppcheck` | Run cppcheck static analysis; write SARIF to out/check/findings.sarif. |
 | `dia check sanitizer` | Build and run googletest under ASan/UBSan. |
 | `dia check sln-sync` | Sync Cluiche.sln solution folders to module layer assignments. |
+| `dia clean out [--keep N] [--older-than DAYS] [--include e2e,sessions] [--apply] [--json]` | Prune old `Cluiche/out` session and E2E run folders (keep newest 25 and anything under 2 days old; dry run unless `--apply`; skips loose files, in-use folders and anything modified in the last 10 min). `dia run`/`dia launch`/`dia test e2e` auto-prune their own collections at start; `DIA_NO_AUTO_CLEAN=1` disables. |
 | `dia perf convert <session-dir\|profile.jsonl>` | Convert profile.jsonl (+ trips.jsonl) to Chrome-trace JSON for Perfetto; `--out`, `--from/--to` seconds. |
 | `dia check spec-sync` | Check spec Public Interface symbols against Dia/Draoi/application headers; write spec-sync-status.md. |
 | `dia validate manifest` | Validate .diaapp/.diagame/.diastage against schemas. |

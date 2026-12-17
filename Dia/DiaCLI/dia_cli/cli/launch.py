@@ -166,6 +166,7 @@ def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, a
     This does NOT build — use 'dia run <target>' to pipeline + launch.
     """
     layer_set = parse_layers(layers)
+    auto_clean_for_target(find_repo_root(__file__), target)
     exit_code = launch_target(
         target=target,
         config=config,
@@ -187,6 +188,22 @@ def cli(ctx, target, config, filter_pattern, verbose, run_all, shards, layers, a
         cluicheproj=cluicheproj,
     )
     ctx.exit(exit_code)
+
+
+def auto_clean_for_target(repo_root: Path, target: str, e2e: bool = False) -> None:
+    """Quiet start-of-command prune of old run folders this target produces. Never raises; DIA_NO_AUTO_CLEAN=1 disables."""
+    try:
+        from dia_cli.commands.clean import prune
+        names = {target}
+        try:
+            t = load_pipeline_config(repo_root).targets.get(target)
+            if t is not None and t.app_name:
+                names.add(t.app_name)
+        except PipelineConfigError:
+            pass
+        prune.auto_prune(repo_root / "Cluiche" / "out", apps=sorted(names), e2e=e2e, echo=click.echo)
+    except Exception:  # noqa: BLE001 - housekeeping must never break a run
+        pass
 
 
 def check_launch_selection(repo_root: Path, pipeline_config, target: str,
