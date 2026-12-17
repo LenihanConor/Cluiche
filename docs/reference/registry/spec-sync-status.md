@@ -14,8 +14,18 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | applicationflow | Unknown | ✅ | EditorModelModule | — |
 | diachatplugin | Done | — | — | no Public Interfaces |
 | diaeditorapi | Unknown | — | — | no Public Interfaces |
+| editorautomation | Unknown | — | — | no Public Interfaces |
 | pluginbrowser | Unknown | — | — | no Public Interfaces |
 | rendertestplugin | Unknown | — | — | no Public Interfaces |
+
+## cluicheeditorfactory
+
+| Spec | Spec Status | Sync | Symbols Found | Missing |
+|------|-------------|------|---------------|---------|
+| cluicheeditorfactory | Unknown | — | — | no Public Interfaces |
+| fabric | Unknown | — | — | no Public Interfaces |
+| factorycatalogue | Unknown | — | — | no Public Interfaces |
+| factoryruntime | Unknown | — | — | no Public Interfaces |
 
 ## cluichetest
 
@@ -35,22 +45,22 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | cow | Unknown | — | — | no Public Interfaces |
 | cowtestbedhost | Done | — | — | no Public Interfaces |
 | draoihexworldassetbundle | Unknown | — | — | no Public Interfaces |
-| draoihexworldecology | Unknown | ❌ | — | EcologySimulation, IEcologyWeatherInput, ISuccessionResolver, EcologyData, CompiledFlowGraph, EcologyModule |
+| draoihexworldecology | Unknown | ❌ | — | EcologyWeekInput, EcologyRecords, CompiledFlowGraph, EcologySimulation, ISuccessionResolver, IEcologyBandHooks, EcologyModule |
 | draoihexworldecologyherds | Unknown | — | — | no Public Interfaces |
-| draoihexworldecologysuccession | Unknown | ❌ | — | SuccessionSimulation, SuccessionData, SuccessionModule |
-| draoihexworldhydrology | Unknown | ❌ | — | HydrologySimulation, WaterInput, HydrologyRunner, HydrologyStage, HydrologySnapshot |
+| draoihexworldecologysuccession | Unknown | ❌ | — | ISuccessionResolver, SuccessionSimulation, SuccessionData, SuccessionModule |
+| draoihexworldhydrology | Unknown | ✅ | HydrologySimulation, WaterInput, HydrologyRunner, HydrologyStage, HydrologySnapshot | — |
 | draoihexworldweather | Unknown | ✅ | WeatherSimulation, WeatherParameters, WeatherRunner, WeatherStage, WeatherModule | — |
 | e1-saveload | Unknown | ✅ | SaveLoadModule | — |
-| ecologytestbed | Unknown | ❌ | — | EcologyMode, EcologyTestbedClimateInput, EcologyTestbedClimatologyInput, EcologyTestbedModule |
+| ecologytestbed | Unknown | ❌ | — | HexWorldTestbedHost, EcologyTestbedMode, EcologyTestbedModule, EcologyTestbedClimateInput, EcologyTestbedRunData, EcologyAdapter |
 | f2-core-runtime | Done | — | — | no Public Interfaces |
 | fullworldtestbed | Unknown | — | — | no Public Interfaces |
 | gamespeedcontroller | Done | ✅ | GameSpeedController, GameSpeedControllerModule | — |
 | hexworldeditor | Unknown | — | — | no Public Interfaces |
 | hexworldinspector | Unknown | — | — | no Public Interfaces |
-| hydrologytestbed | Unknown | ❌ | — | HydrologyTestbedHydrologyChecks, HydrologyTestbedMode, HydrologyTestbedRunParams, HydrologyTestbedRunReport, HydrologyTestbedHeadlessRunner, HydrologyTestbedModule |
+| hydrologytestbed | Unknown | ❌ | — | HexWorldTestbedHost, HydrologyTestbedMode, HydrologyTestbedModule, HydrologyTestbedWeekSummary, HydrologyTestbedWorldInfo, HydrologyAdapter |
 | strategicmap | Unknown | — | — | no Public Interfaces |
 | strategicmaptestbed | Unknown | — | — | no Public Interfaces |
-| weathertestbed | Unknown | ⚠️ | Scenario | WeatherTestbedWeatherChecks, WeatherTestbedRunParams, WeatherTestbedRunReport, WeatherTestbedHeadlessRunner, WeatherTestbedModule, CheckRegistry |
+| weathertestbed | Unknown | ✅ | WeatherTestbedModule, WeatherViewHost, WeatherScenarioHost, Scenario, ScenarioLoader, ScenarioValidator | — |
 | worldstep | Unknown | ✅ | IStepStage, StepChain, StepChainConfig, StepChainApplied, IStepChainListener, WorldStepModule | — |
 
 ## dia
@@ -125,6 +135,7 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | diahtn | Done | ✅ | TaskResult, OperatorRegistry, HTNDomain, HTNTask, HTNPlan, HTNPlanner, HTNPlannerComponent, MockHTNContext | — |
 | diahtnvisualdebugger | Done | ✅ | HTNPlannerComponent, HTNVisualDebugger | — |
 | diaik2d | Unknown | — | — | no Public Interfaces |
+| diainspectordatacontract | Unknown | — | — | no Public Interfaces |
 | dialighting2d | Done | ✅ | PointLight2D, LightRegistry2D | — |
 | dialighting3d | Unknown | — | — | no Public Interfaces |
 | dialighting3dvisualdebugger | Draft | — | — | no Public Interfaces |
@@ -171,7 +182,7 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | diasteeringvisualdebugger | Done | ✅ | SteeringSystem, SteeringVisualDebugger | — |
 | diatest | Unknown | — | — | no Public Interfaces |
 | diatestharness | Unknown | — | — | no Public Interfaces |
-| diatestsuites | Unknown | — | — | no Public Interfaces |
+| diatestsuites | Done | — | — | no Public Interfaces |
 | diathreading | Unknown | — | — | no Public Interfaces |
 | diatoonshading | Unknown | — | — | no Public Interfaces |
 | diatriggerscript | Done | ⚠️ | TriggerType, SpatialParams, TemporalParams, StateParams, CountParams, ActionDef, TriggerDef, ActionContext, ITriggerActionHandler, TriggerActionRegistry, TriggerFiredEvent, MockActionHandler, Call | TriggerScriptModule |
@@ -191,8 +202,10 @@ Limits: this checks class/struct names only. It cannot see prose drift (stale st
 | Spec | Spec Status | Sync | Symbols Found | Missing |
 |------|-------------|------|---------------|---------|
 | draoi | Unknown | — | — | no Public Interfaces |
+| draoihexworldrender3d | Unknown | ⚠️ | Channel | HexWorldRenderer3D |
+| draoihexworldsimrunner | Unknown | — | — | no Public Interfaces |
 | draoihexworldterrainbake | Unknown | — | — | no Public Interfaces |
-| draoihexworldrender3d | Unknown | ❌ | — | Channel, HexWorldRenderer3D |
+| draoitestdatasets | Unknown | — | — | no Public Interfaces |
 
 ## example-app
 

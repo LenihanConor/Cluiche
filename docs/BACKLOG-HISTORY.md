@@ -284,6 +284,9 @@ Completed items moved from BACKLOG.md. For active work see [BACKLOG.md](BACKLOG.
 | CoW | **Hydrology sim-replaced seam on Restore** | 2026-12-16 | Done 2026-12-16: HydrologyStage::Restore and DeserializePending now raise the sim-replaced seam; test HydrologyRestoreHooks.ARestoreRaisesTheSimReplacedSeamWithTheRestoredSimReadable; Hydrology* 755/755. |
 | CoW | **HydrologySnapshot committed copies** | 2026-12-16 | Done 2026-12-16: HydrologySimulation freezes Inundated/EffectiveSoilCapacity at Capture and serves them until Commit; HydrologyInputsProvider cache removed; test HydrologySnapshotCommitted.SoilCapacityLatchedByCaptureIsInvisibleUntilCommit; Draoi Hydrology 559, CoW Hydrology+Weather 2062 green. |
 | CoW | **Re-bake shipped test worlds to v3** | 2026-12-16 | Done 2026-12-16: coast_range 877e780e227945ea -> 34207f8cf827f051, dry_interior 0277dfd1cf779f3e -> 8b3d70f21bb11d4d via cow.world.testworld.bake (all prechecks pass); 4 tests updated from lakes-only to persisted basin table and bed; SLOW_WeatherTestbedVerdict passes (only the known t3.travel_5_cells warning); CoW layer 5166 green. |
+| Dia | **DiaInspectorDataContract** (one contract for live game data to editor inspectors: Sim publishes by stream, host has no per-domain code, latest state kept at both ends, native `<plugin>.get_state`) | 2026-12-16 | System Done 2026-12-16: F1-F5 all Done (topic coverage F5 closed) |
+| Dia | **Crash in `ProcessingUnitTrace.DedicatedThreadTraceZonesAreRecorded`** | 2026-12-16 | Done 2026-12-16: threads exiting without Unregister left dangling TLS rings in Tracer; exit guard unregisters and flushes; regression test added; Dia layer green Debug and Release |
+| draoihexworldhydrology | [spec](specs/) | 2026-12-16 | Marked done by `dia docs spec-done` |
 
 ---
 
