@@ -43,8 +43,14 @@ namespace Dia
             // { "rules": [ { "id": "...", "guard": <ConditionExpr>, "actions": ["ActionA", ...] } ] }
             static RuleSet LoadFromJson(const Json::Value& root);
 
+            // As above, and reports load faults (bad counter, bad on_fail, counter without id, empty
+            // rule, duplicate id), each naming the rule by index and id. The messages are owned by the
+            // returned set: the pointers in outErrors are valid only while that set is alive.
+            static RuleSet LoadFromJson(const Json::Value& root,
+                                        Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors);
+
             // Validate: non-empty action lists, no duplicate named rule IDs (unnamed rules OK).
-            // Returns false + populates outErrors on failure.
+            // Returns false + populates outErrors on failure; messages name the rule and are owned by this set.
             bool Validate(Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors) const;
 
             // Evaluate all rules. Fires every action for every rule whose guard passes.

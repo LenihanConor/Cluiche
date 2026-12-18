@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <vector>
 #include <unordered_set>
+#include <deque>
+#include <string>
 
 namespace Dia
 {
@@ -21,6 +23,9 @@ namespace Dia
         {
             std::vector<RuleDef> rules;
             Json::Value documentExtra;
+            // Faults found at load, each naming the rule. deque: push_back keeps element addresses stable,
+            // so const char* handed out stays valid for the life of the set.
+            std::deque<std::string> faults;
 
 #ifdef DIA_DEBUG
             mutable std::vector<RuleFireEntry> lastFireReport;
@@ -83,45 +88,68 @@ namespace Dia
                 return v.isNumeric() && std::isfinite(v.asDouble());
             }
 
-            // Returns false if the counter object is invalid (silently skipped by the old overload).
-            bool LoadCounter(const Json::Value& node, CounterDef& out)
+            // Returns nullptr when valid, else a static reason string (invalid counters are skipped).
+            const char* LoadCounter(const Json::Value& node, CounterDef& out)
             {
                 if (!node.isObject())
-                    return false;
+                    return "counter must be an object";
                 CounterDef c;
                 if (!node.isMember("increment") || !IsFiniteNumber(node["increment"]))
-                    return false;
+                    return "counter increment missing or not a finite number";
                 c.increment = node["increment"].asFloat();
                 if (!(c.increment > 0.f))
-                    return false;
+                    return "counter increment must be positive";
                 if (node.isMember("decay"))
                 {
                     if (!IsFiniteNumber(node["decay"]))
-                        return false;
+                        return "counter decay must be a finite number";
                     c.decay = node["decay"].asFloat();
                     if (c.decay < 0.f)
-                        return false;
+                        return "counter decay must not be negative";
                 }
                 if (node.isMember("threshold"))
                 {
                     if (!IsFiniteNumber(node["threshold"]))
-                        return false;
+                        return "counter threshold must be a finite number";
                     c.threshold = node["threshold"].asFloat();
                     if (!(c.threshold > 0.f))
-                        return false;
+                        return "counter threshold must be positive";
                 }
                 if (node.isMember("on_trigger"))
                 {
                     if (!node["on_trigger"].isString())
-                        return false;
+                        return "counter on_trigger must be \"reset\" or \"hold\"";
                     const std::string& t = node["on_trigger"].asString();
                     if (t == "hold")
                         c.holdOnTrigger = true;
                     else if (t != "reset")
-                        return false;
+                        return "counter on_trigger must be \"reset\" or \"hold\"";
                 }
                 out = c;
+                return nullptr;
+            }
+
+            bool IsStringArray(const Json::Value& node)
+            {
+                if (!node.isArray())
+                    return false;
+                for (Json::ArrayIndex j = 0; j < node.size(); ++j)
+                {
+                    if (!node[j].isString())
+                        return false;
+                }
                 return true;
+            }
+
+            std::string RuleLabel(Json::ArrayIndex index, const Json::Value& ruleNode)
+            {
+                std::string label = "rule " + std::to_string(index);
+                if (ruleNode.isObject() && ruleNode.isMember("id") && ruleNode["id"].isString() &&
+                    !ruleNode["id"].asString().empty())
+                    label += " (id '" + ruleNode["id"].asString() + "')";
+                else
+                    label += " (unnamed)";
+                return label;
             }
         }
 
@@ -151,6 +179,7 @@ namespace Dia
                 // Non-object entries (e.g. numbers, strings) produce an empty RuleDef
                 if (!ruleNode.isObject())
                 {
+                    rs.mImpl->faults.push_back(RuleLabel(i, ruleNode) + ": RuleDef has empty actions list");
                     rs.mImpl->rules.push_back(std::move(def));
                     continue;
                 }
@@ -174,11 +203,27 @@ namespace Dia
                 if (ruleNode.isMember("actions"))
                     LoadActionList(ruleNode["actions"], def.actions);
 
+                const std::string label = RuleLabel(i, ruleNode);
+
                 if (ruleNode.isMember("on_fail"))
+                {
                     LoadActionList(ruleNode["on_fail"], def.onFail);
+                    if (!IsStringArray(ruleNode["on_fail"]))
+                        rs.mImpl->faults.push_back(label + ": on_fail must be an array of strings");
+                }
 
                 if (ruleNode.isMember("counter"))
-                    def.hasCounter = LoadCounter(ruleNode["counter"], def.counter);
+                {
+                    const char* reason = LoadCounter(ruleNode["counter"], def.counter);
+                    def.hasCounter = (reason == nullptr);
+                    if (reason)
+                        rs.mImpl->faults.push_back(label + ": " + reason);
+                    if (def.id.Value() == Dia::Core::StringCRC::kZero.Value())
+                        rs.mImpl->faults.push_back(label + ": counter rule requires an id");
+                }
+
+                if (def.actions.Size() == 0 && def.onFail.Size() == 0 && !def.hasCounter)
+                    rs.mImpl->faults.push_back(label + ": RuleDef has empty actions list");
 
                 for (const std::string& name : ruleNode.getMemberNames())
                 {
@@ -191,6 +236,31 @@ namespace Dia
                 rs.mImpl->rules.push_back(std::move(def));
             }
 
+            // Duplicate named ids (unnamed rules use kZero and may repeat)
+            std::unordered_set<unsigned int> seen;
+            for (Json::ArrayIndex i = 0; i < rulesArray.size(); ++i)
+            {
+                const RuleDef& r = rs.mImpl->rules[i];
+                if (r.id.Value() == Dia::Core::StringCRC::kZero.Value())
+                    continue;
+                if (!seen.insert(r.id.Value()).second)
+                    rs.mImpl->faults.push_back(RuleLabel(i, rulesArray[i]) + ": RuleSet has duplicate rule ID");
+            }
+
+            return rs;
+        }
+
+        RuleSet RuleSet::LoadFromJson(const Json::Value& root,
+                                      Dia::Core::Containers::DynamicArrayC<const char*, 32>& outErrors)
+        {
+            RuleSet rs = LoadFromJson(root);
+            // Messages live in the set's Impl; pointers stay valid while the returned set lives.
+            for (const std::string& f : rs.mImpl->faults)
+            {
+                if (outErrors.IsFull())
+                    break;
+                outErrors.Add(f.c_str());
+            }
             return rs;
         }
 
@@ -201,33 +271,12 @@ namespace Dia
         {
             if (!mImpl) return true;  // moved-from / empty — treat as valid
 
-            bool valid = true;
-
-            // Check for empty action lists
-            for (const RuleDef& rule : mImpl->rules)
+            // Faults (each naming its rule) were gathered at load. Pointers stay valid while the set lives.
+            bool valid = mImpl->faults.empty();
+            for (const std::string& f : mImpl->faults)
             {
-                if (rule.actions.Size() == 0 && rule.onFail.Size() == 0 && !rule.hasCounter)
-                {
-                    if (!outErrors.IsFull())
-                        outErrors.Add("RuleDef has empty actions list");
-                    valid = false;
-                }
-            }
-
-            // Check for duplicate named rule IDs (unnamed rules use kZero — allowed to repeat)
-            std::unordered_set<unsigned int> seen;
-            for (const RuleDef& rule : mImpl->rules)
-            {
-                // kZero means unnamed — skip duplicate check
-                if (rule.id.Value() == Dia::Core::StringCRC::kZero.Value())
-                    continue;
-
-                if (!seen.insert(rule.id.Value()).second)
-                {
-                    if (!outErrors.IsFull())
-                        outErrors.Add("RuleSet has duplicate rule ID");
-                    valid = false;
-                }
+                if (!outErrors.IsFull())
+                    outErrors.Add(f.c_str());
             }
 
             return valid;

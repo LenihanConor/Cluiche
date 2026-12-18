@@ -6,6 +6,9 @@
 #include <DiaCore/CRC/StringCRC.h>
 #include <DiaCore/Json/external/json/json.h>
 
+#include <limits>
+#include <string>
+
 namespace
 {
     using Dia::Core::StringCRC;
@@ -252,4 +255,147 @@ TEST(DiaRules_CounterLoad, MovedRuleSet_KeepsExtraAndCounters)
     EXPECT_NE(b.GetCounter(0), nullptr);
     EXPECT_EQ(b.GetRuleExtra(0)["e"].asInt(), 2);
     EXPECT_EQ(b.DocumentExtra()["top"].asInt(), 1);
+}
+
+// AC3 load faults: LoadFromJson(root, outErrors) and Validate both report, naming the rule
+namespace
+{
+    using ErrorList = Dia::Core::Containers::DynamicArrayC<const char*, 32>;
+
+    bool AnyContains(const ErrorList& errors, const char* needle)
+    {
+        for (unsigned int i = 0; i < errors.Size(); ++i)
+        {
+            if (std::string(errors[i]).find(needle) != std::string::npos)
+                return true;
+        }
+        return false;
+    }
+
+    // Loads via both entry points; each must report exactly one error containing every needle.
+    void ExpectFault(const char* json, const char* needleA, const char* needleB)
+    {
+        Json::Value root = ParseCounterJson(json);
+        ErrorList loadErrors;
+        Dia::Rules::RuleSet rs = Dia::Rules::RuleSet::LoadFromJson(root, loadErrors);
+        EXPECT_EQ(loadErrors.Size(), 1u) << json;
+        EXPECT_TRUE(AnyContains(loadErrors, needleA)) << json;
+        EXPECT_TRUE(AnyContains(loadErrors, needleB)) << json;
+
+        ErrorList validateErrors;
+        EXPECT_FALSE(rs.Validate(validateErrors)) << json;
+        EXPECT_EQ(validateErrors.Size(), 1u) << json;
+        EXPECT_TRUE(AnyContains(validateErrors, needleA)) << json;
+        EXPECT_TRUE(AnyContains(validateErrors, needleB)) << json;
+    }
+}
+
+TEST(DiaRules_CounterValidate, CounterNotObject_ReportedNoCrash)
+{
+    ExpectFault(R"({"rules":[{"id":"Ok","actions":["X"]},{"id":"Bad","actions":["X"],"counter":5}]})", "rule 1", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":"s"}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":[1]}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":null}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, IncrementMissingZeroNegativeNonNumeric)
+{
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":0}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":-2}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":"1"}}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, IncrementNonFinite)
+{
+    Json::Value root = ParseCounterJson(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1.0}}]})");
+    root["rules"][0]["counter"]["increment"] = Json::Value(std::numeric_limits<double>::infinity());
+    ErrorList loadErrors;
+    Dia::Rules::RuleSet rs = Dia::Rules::RuleSet::LoadFromJson(root, loadErrors);
+    EXPECT_EQ(loadErrors.Size(), 1u);
+    EXPECT_TRUE(AnyContains(loadErrors, "Bad"));
+    ErrorList validateErrors;
+    EXPECT_FALSE(rs.Validate(validateErrors));
+    EXPECT_EQ(validateErrors.Size(), 1u);
+
+    root["rules"][0]["counter"]["increment"] = Json::Value(std::numeric_limits<double>::quiet_NaN());
+    ErrorList nanErrors;
+    Dia::Rules::RuleSet rs2 = Dia::Rules::RuleSet::LoadFromJson(root, nanErrors);
+    EXPECT_EQ(nanErrors.Size(), 1u);
+}
+
+TEST(DiaRules_CounterValidate, DecayNegativeOrNonFinite)
+{
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"decay":-0.5}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"decay":"x"}}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, ThresholdNonPositive)
+{
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"threshold":0}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"threshold":-3}}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, OnTriggerInvalid)
+{
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"on_trigger":"explode"}}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"counter":{"increment":1,"on_trigger":3}}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, OnFailNotArrayOfStrings)
+{
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"on_fail":"F"}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"on_fail":["F",2]}]})", "rule 0", "Bad");
+    ExpectFault(R"({"rules":[{"id":"Bad","actions":["X"],"on_fail":{"a":"b"}}]})", "rule 0", "Bad");
+}
+
+TEST(DiaRules_CounterValidate, CounterWithoutId)
+{
+    ExpectFault(R"({"rules":[{"actions":["X"]},{"actions":["X"],"counter":{"increment":1}}]})", "rule 1", "counter");
+}
+
+TEST(DiaRules_CounterValidate, NoActionsNoOnFailNoCounter)
+{
+    ExpectFault(R"({"rules":[{"id":"A","actions":["X"]},{"id":"Empty"}]})", "rule 1", "Empty");
+}
+
+TEST(DiaRules_CounterValidate, DuplicateNamedIds)
+{
+    ExpectFault(R"({"rules":[{"id":"Dup","actions":["X"]},{"id":"Dup","actions":["Y"]}]})", "rule 1", "Dup");
+}
+
+TEST(DiaRules_CounterValidate, ValidDocument_ZeroErrors)
+{
+    Json::Value root = ParseCounterJson(R"({"rules":[
+        {"id":"A","actions":["X"],"on_fail":["F"],"counter":{"increment":1,"decay":0.5,"threshold":3,"on_trigger":"hold"}},
+        {"id":"B","on_fail":["F"]},{"id":"C","counter":{"increment":2}},{"actions":["Y"]}]})");
+    ErrorList loadErrors;
+    Dia::Rules::RuleSet rs = Dia::Rules::RuleSet::LoadFromJson(root, loadErrors);
+    EXPECT_EQ(loadErrors.Size(), 0u);
+    ErrorList validateErrors;
+    EXPECT_TRUE(rs.Validate(validateErrors));
+    EXPECT_EQ(validateErrors.Size(), 0u);
+}
+
+TEST(DiaRules_CounterValidate, MultipleFaults_AllReported_AndPointersSurviveMove)
+{
+    Json::Value root = ParseCounterJson(R"({"rules":[
+        {"id":"A","actions":["X"],"counter":5},
+        {"id":"B","actions":["X"],"on_fail":7},
+        {"id":"B","actions":["X"]}]})");
+    ErrorList loadErrors;
+    Dia::Rules::RuleSet rs = Dia::Rules::RuleSet::LoadFromJson(root, loadErrors);
+    Dia::Rules::RuleSet moved = std::move(rs);
+    EXPECT_EQ(loadErrors.Size(), 3u);
+    EXPECT_TRUE(AnyContains(loadErrors, "rule 0"));
+    EXPECT_TRUE(AnyContains(loadErrors, "rule 1"));
+    EXPECT_TRUE(AnyContains(loadErrors, "rule 2"));
+}
+
+TEST(DiaRules_CounterValidate, OldOverload_SilentlySkipsInvalidCounter)
+{
+    Dia::Rules::RuleSet rs = LoadCounterRuleSet(R"({"rules":[{"id":"A","actions":["X"],"counter":5}]})");
+    ASSERT_EQ(rs.GetRuleCount(), 1);
+    EXPECT_EQ(rs.GetCounter(0), nullptr);
+    EXPECT_EQ(rs.GetRuleAt(0)->actions.Size(), 1u);
 }
