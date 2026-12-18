@@ -58,6 +58,15 @@ public:
         registeredHandler = handler;
     }
 
+    void UnregisterJSHandler(const char* name) override
+    {
+        if (name && registeredHandlerName == name)
+        {
+            registeredHandler = nullptr;
+            registeredHandlerName.clear();
+        }
+    }
+
     void CallJSFunction(const char* functionName, const char* argsJson) override
     {
         jsCalls.push_back({ functionName, argsJson ? argsJson : "" });
@@ -359,4 +368,19 @@ TEST_F(WebUIBridgeDispatchTest, NotifyUIDataChanged_NullUISystem_NoCrash)
     Json::Value data;
     bridgeNoUI.NotifyUIDataChanged("topic", data);
     // must not crash
+}
+
+// Regression: the editor crashed (assert in HandleEditorCall) when CEF delivered a JS call after
+// the bridge was destroyed, because the JS handler captured a dangling `this`.
+TEST(WebUIBridgeLifetime, Destructor_UnregistersJSHandler)
+{
+    MockUISystem ui;
+    EditorViewController controller;
+    {
+        WebUIBridge bridge(&ui);
+        bridge.Initialize(&controller);
+        ASSERT_TRUE(static_cast<bool>(ui.registeredHandler));
+    }
+    EXPECT_FALSE(static_cast<bool>(ui.registeredHandler));
+    EXPECT_EQ(ui.SimulateJSCall("{}"), "{}");
 }

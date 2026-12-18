@@ -56,6 +56,13 @@ namespace Dia
 				mJSBridge->RegisterFunction(name, handler);
 			}
 
+			void UnregisterJSHandler(const char* name)
+			{
+				if (!name)
+					return;
+				mJSBridge->UnregisterFunction(name);
+			}
+
 			void CallJSFunction(const char* functionName, const char* argsJson)
 			{
 				if (!mPrimaryPage)
@@ -473,6 +480,15 @@ namespace Dia
 			DIA_ASSERT(mImpl, "mImpl is NULL");
 			std::lock_guard<std::recursive_mutex> lock(mSystemMutex);
 			mImpl->RegisterJSHandler(name, handler);
+		}
+
+		//-------------------------------------------------------------------
+		void CEFUISystem::UnregisterJSHandler(const char* name)
+		{
+			if (!mImpl)
+				return;
+			std::lock_guard<std::recursive_mutex> lock(mSystemMutex);
+			mImpl->UnregisterJSHandler(name);
 		}
 
 		//-------------------------------------------------------------------

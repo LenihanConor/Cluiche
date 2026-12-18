@@ -48,6 +48,7 @@ namespace Dia
 
 			// JS bridge
 			virtual void RegisterJSHandler(const char* name, JSHandler handler) override;
+			virtual void UnregisterJSHandler(const char* name) override;
 			virtual void CallJSFunction(const char* functionName, const char* argsJson) override;
 
 			// CEF-specific configuration (call before Initialize)

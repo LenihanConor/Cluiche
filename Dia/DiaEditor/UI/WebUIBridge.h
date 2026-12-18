@@ -33,6 +33,9 @@ namespace Dia
 			// bridge doesn't depend on the domain-tier DiaUI module for its JS plumbing.
 			explicit WebUIBridge(Dia::Core::IJSBridge* uiSystem);
 
+			// Unregisters the JS handler (it captures `this`) so CEF can't call a destroyed bridge.
+			~WebUIBridge();
+
 			void Initialize(EditorViewController* controller);
 
 			void RegisterEventHandler(const Dia::Core::StringCRC& eventType, EventHandler handler);

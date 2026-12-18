@@ -19,6 +19,12 @@ namespace Dia
 		{
 		}
 
+		WebUIBridge::~WebUIBridge()
+		{
+			if (mUISystem && mController)
+				mUISystem->UnregisterJSHandler(kEditorCallName);
+		}
+
 		void WebUIBridge::Initialize(EditorViewController* controller)
 		{
 			DIA_ASSERT(controller != nullptr, "WebUIBridge: controller must not be null");
