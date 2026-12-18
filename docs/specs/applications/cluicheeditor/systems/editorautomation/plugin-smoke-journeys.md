@@ -44,7 +44,7 @@ DiaChatPlugin talks to an AI backend. The journey replaces the backend with a lo
 
 ### Completion rule
 
-Feature 5's coverage check (`python -m editor_coverage coverage`) reports `missing: []`. The known-gaps file stays in the repo so a future plug-in with no journey is `missing`; `DiaAIInspector` is excluded from F7 by decision (2026-12-18).
+Feature 5's coverage check (`python -m editor_coverage coverage`) reports `missing: []` **and** `known_gaps: []`. The known-gaps file stays in the repo, empty, so a future plug-in with no journey is `missing`.
 
 ## Acceptance Criteria
 
@@ -55,7 +55,7 @@ Feature 5's coverage check (`python -m editor_coverage coverage`) reports `missi
 | AC3 | The deploy-rule check fails by plug-in name when `UI/dist/*` is not copied, and passes for all 21 plug-ins |
 | AC4 | Tier B journeys declare their game through the Feature 6 fixture and wait on native data with bounded polls; no fixed sleeps (EVR-002) |
 | AC5 | Chat's journey uses a fake provider; no network access or API key is needed |
-| AC6 | The coverage check reports no `missing` plug-in. `DiaAIInspector` is excluded from F7 (user, 2026-12-18): it has no UI, and the backlog row 'DiaAIInspector UI' owns its journey. |
+| AC6 | `editor_known_gaps.json` is empty and the coverage check reports no `missing` plug-in |
 | AC7 | `dia test e2e --suite cluicheeditor/default` passes with all new journeys, three runs in a row, each tier B journey serialised on port 9002 |
 | AC8 | A journey for a plug-in with a deliberately removed `data-testid` fails with a message naming the missing id (not a timeout) |
 
